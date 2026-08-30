@@ -11,7 +11,7 @@
  * an ACL that denied without saying so) and none of them were found by the
  * thing that broke.
  */
-/* @req FMT-1 */
+/* @req FMT-1 begin */
 /* @req LIC-1 */
 #include "lumilang.h"
 
@@ -425,3 +425,4 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
     if (state) cJSON_Delete(state);
     return ESP_OK;
 }
+/* @req end */

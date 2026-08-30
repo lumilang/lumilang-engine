@@ -8,6 +8,8 @@
  * no XML loader, so it runs on any LVGL 9.x and does not pin the project to
  * 9.4.
  */
+/* @req FMT-1 */
+/* @req LIC-1 */
 #include <stdbool.h>
 #include "esp_err.h"
 #include "lvgl.h"
