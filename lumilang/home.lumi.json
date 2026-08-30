@@ -1,0 +1,65 @@
+{
+  "lumilang": 1,
+  "id": "home",
+  "styles": {
+    "card":    { "bg": "surface", "radius": 10, "pad": 8 },
+    "title":   { "font": "lg", "color": "fg" },
+    "value":   { "font": "xl", "color": "fg" },
+    "muted":   { "color": "muted" },
+    "primary": { "bg": "accent", "radius": 8 },
+    "ghost":   { "bg": "surface", "radius": 8 }
+  },
+  "root": {
+    "t": "col", "w": "fill", "h": "fill", "pad": 10, "gap": 8,
+    "children": [
+      { "t": "row", "w": "fill", "align": "center",
+        "children": [
+          { "t": "label", "s": "title", "text": "Thermostat" },
+          { "t": "spacer" },
+          { "t": "label", "id": "status", "s": "muted", "text": { "$": "status_txt" } }
+        ] },
+
+      { "t": "row", "w": "fill", "grow": 1, "gap": 8,
+        "when": { "compact": { "t": "col", "gap": 6 } },
+        "children": [
+          { "t": "box", "s": "card", "grow": 2, "h": "fill", "pad": 6,
+            "children": [
+              { "t": "arc", "id": "dial", "w": "fill", "h": "fill",
+                "s": "value",
+                "value": { "$": "setpoint", "min": 5, "max": 30 },
+                "text": { "$": "setpoint_txt" } }
+            ] },
+
+          { "t": "col", "grow": 1, "gap": 6, "justify": "start",
+            "when": { "compact": { "t": "row", "gap": 6 } },
+            "children": [
+              { "t": "button", "id": "plus", "s": "primary", "w": "fill", "h": 44,
+                "on": { "tap": { "emit": "setpoint.up" } },
+                "children": [ { "t": "label", "text": "+", "s": "value" } ] },
+              { "t": "button", "id": "minus", "s": "ghost", "w": "fill", "h": 44,
+                "on": { "tap": { "emit": "setpoint.down" } },
+                "children": [ { "t": "label", "text": "-", "s": "value" } ] },
+              { "t": "row", "w": "fill", "align": "center", "gap": 6,
+                "when": { "compact": { "hidden": true } },
+                "children": [
+                  { "t": "label", "text": "Heater" },
+                  { "t": "spacer" },
+                  { "t": "toggle", "id": "heater",
+                    "value": { "$": "heating" },
+                    "on": { "change": { "emit": "heater.toggle" } } }
+                ] }
+            ] }
+        ] },
+
+      { "t": "row", "w": "fill", "align": "center",
+        "children": [
+          { "t": "label", "s": "muted", "text": "Backlight" },
+          { "t": "spacer" },
+          { "t": "label", "id": "bright", "text": { "$": "bright_txt" } }
+        ] },
+      { "t": "slider", "id": "backlight", "w": "fill", "h": 14,
+        "value": { "$": "bright", "min": 0, "max": 100 },
+        "on": { "change": { "emit": "backlight.set" } } }
+    ]
+  }
+}
