@@ -410,9 +410,20 @@ open, with no way back and no keyboard.
 ## 19. This guide is meant to be enforceable
 
 The numbers here are numbers so that something other than a reviewer can check
-them. `lumilang/lumilangcheck.py` already validates documents in CI, and the rules
-above are written to be added to it: a minimum height per size class, an
-overlap test, a gap test, a clickable-container test.
+them. This paragraph used to say they were written to be added to
+`lumilang/lumilangcheck.py` — a minimum height per size class, an overlap test, a gap
+test, a clickable-container test — and that was the wrong address, which is
+most of why none of them arrived. `lumilangcheck.py` validates a document *before*
+anything is laid out, and every rule in that list is about pixels that do not
+exist until something has laid it out.
+
+They live in `lumilang/uicheck.py` instead, which reads a **tree dump** — the
+screen as the thing that laid it out reports it, described in
+`lumilang/TREEDUMP.md`. That keeps every check a pure function of the dump, so
+they run on a host in milliseconds against fixtures written by hand, and the
+same checks serve the emulator's `@@W` stream and a host harness alike. The
+document checker still owns everything that is true before layout; this owns
+everything that is only true after it (`UI-2`).
 
 Two consequences worth stating now, before that exists:
 

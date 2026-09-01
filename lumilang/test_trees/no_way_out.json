@@ -1,0 +1,93 @@
+{
+  "panel": {
+    "w": 320,
+    "h": 240,
+    "dpi": 167,
+    "shape": "rect",
+    "classes": [
+      "compact"
+    ]
+  },
+  "doc": "no_way_out",
+  "manifest": {
+    "kind": "app",
+    "designed_for": {
+      "shape": "rect",
+      "class": "compact",
+      "min": [
+        320,
+        240
+      ]
+    }
+  },
+  "widgets": [
+    {
+      "name": "scr",
+      "type": "obj",
+      "depth": 0,
+      "x": 0,
+      "y": 0,
+      "w": 320,
+      "h": 240,
+      "cx": 160,
+      "cy": 120,
+      "text": "",
+      "hidden": false,
+      "clickable": true,
+      "enabled": true,
+      "emit": "",
+      "emit_change": ""
+    },
+    {
+      "name": "btn_prev",
+      "type": "button",
+      "depth": 1,
+      "x": 20,
+      "y": 95,
+      "w": 62,
+      "h": 62,
+      "cx": 51,
+      "cy": 126,
+      "text": "Prev",
+      "hidden": false,
+      "clickable": true,
+      "enabled": true,
+      "emit": "prev",
+      "emit_change": ""
+    },
+    {
+      "name": "btn_play",
+      "type": "button",
+      "depth": 1,
+      "x": 129,
+      "y": 95,
+      "w": 62,
+      "h": 62,
+      "cx": 160,
+      "cy": 126,
+      "text": "Play",
+      "hidden": false,
+      "clickable": true,
+      "enabled": true,
+      "emit": "play",
+      "emit_change": ""
+    },
+    {
+      "name": "btn_next",
+      "type": "button",
+      "depth": 1,
+      "x": 238,
+      "y": 95,
+      "w": 62,
+      "h": 62,
+      "cx": 269,
+      "cy": 126,
+      "text": "Next",
+      "hidden": false,
+      "clickable": true,
+      "enabled": true,
+      "emit": "next",
+      "emit_change": ""
+    }
+  ]
+}

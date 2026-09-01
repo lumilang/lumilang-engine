@@ -1,0 +1,110 @@
+{
+  "panel": {
+    "w": 320,
+    "h": 240,
+    "dpi": 167,
+    "shape": "rect",
+    "classes": [
+      "compact"
+    ]
+  },
+  "doc": "clipped",
+  "manifest": {
+    "kind": "app",
+    "designed_for": {
+      "shape": "rect",
+      "class": "compact",
+      "min": [
+        320,
+        240
+      ]
+    }
+  },
+  "widgets": [
+    {
+      "name": "scr",
+      "type": "obj",
+      "depth": 0,
+      "x": 0,
+      "y": 0,
+      "w": 320,
+      "h": 240,
+      "cx": 160,
+      "cy": 120,
+      "text": "",
+      "hidden": false,
+      "clickable": true,
+      "enabled": true,
+      "emit": "",
+      "emit_change": ""
+    },
+    {
+      "name": "scroller",
+      "type": "obj",
+      "depth": 1,
+      "x": 0,
+      "y": 60,
+      "w": 320,
+      "h": 100,
+      "cx": 160,
+      "cy": 110,
+      "text": "",
+      "hidden": false,
+      "clickable": false,
+      "enabled": true,
+      "emit": "",
+      "emit_change": ""
+    },
+    {
+      "name": "btn_in_list",
+      "type": "button",
+      "depth": 2,
+      "x": 10,
+      "y": 120,
+      "w": 120,
+      "h": 60,
+      "cx": 70,
+      "cy": 150,
+      "text": "One",
+      "hidden": false,
+      "clickable": true,
+      "enabled": true,
+      "emit": "pick.1",
+      "emit_change": ""
+    },
+    {
+      "name": "btn_off_bottom",
+      "type": "button",
+      "depth": 1,
+      "x": 10,
+      "y": 210,
+      "w": 120,
+      "h": 50,
+      "cx": 70,
+      "cy": 235,
+      "text": "Two",
+      "hidden": false,
+      "clickable": true,
+      "enabled": true,
+      "emit": "pick.2",
+      "emit_change": ""
+    },
+    {
+      "name": "btn_home",
+      "type": "button",
+      "depth": 1,
+      "x": 246,
+      "y": 6,
+      "w": 60,
+      "h": 46,
+      "cx": 276,
+      "cy": 29,
+      "text": "home",
+      "hidden": false,
+      "clickable": true,
+      "enabled": true,
+      "emit": "home",
+      "emit_change": ""
+    }
+  ]
+}

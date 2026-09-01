@@ -1,0 +1,77 @@
+{
+  "panel": {
+    "w": 240,
+    "h": 240,
+    "dpi": 265,
+    "shape": "round",
+    "classes": [
+      "round",
+      "compact"
+    ]
+  },
+  "doc": "round_corner",
+  "manifest": {
+    "kind": "app",
+    "designed_for": {
+      "shape": "round",
+      "class": "compact",
+      "min": [
+        240,
+        240
+      ]
+    }
+  },
+  "widgets": [
+    {
+      "name": "scr",
+      "type": "obj",
+      "depth": 0,
+      "x": 0,
+      "y": 0,
+      "w": 240,
+      "h": 240,
+      "cx": 120,
+      "cy": 120,
+      "text": "",
+      "hidden": false,
+      "clickable": true,
+      "enabled": true,
+      "emit": "",
+      "emit_change": ""
+    },
+    {
+      "name": "btn_mid",
+      "type": "button",
+      "depth": 1,
+      "x": 60,
+      "y": 84,
+      "w": 120,
+      "h": 74,
+      "cx": 120,
+      "cy": 121,
+      "text": "Play",
+      "hidden": false,
+      "clickable": true,
+      "enabled": true,
+      "emit": "play",
+      "emit_change": ""
+    },
+    {
+      "name": "btn_corner",
+      "type": "button",
+      "depth": 1,
+      "x": 4,
+      "y": 4,
+      "w": 74,
+      "h": 74,
+      "cx": 41,
+      "cy": 41,
+      "text": "home",
+      "hidden": false,
+      "clickable": true,
+      "enabled": true,
+      "emit": "home",
+      "emit_change": ""
+    }
+  ]
+}

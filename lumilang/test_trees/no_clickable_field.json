@@ -1,0 +1,40 @@
+{
+  "panel": {
+    "w": 320,
+    "h": 240,
+    "dpi": 167,
+    "shape": "rect",
+    "classes": [
+      "compact"
+    ]
+  },
+  "doc": "no_clickable_field",
+  "widgets": [
+    {
+      "name": "scr",
+      "type": "obj",
+      "depth": 0,
+      "x": 0,
+      "y": 0,
+      "w": 320,
+      "h": 240,
+      "cx": 160,
+      "cy": 120,
+      "text": "",
+      "hidden": false
+    },
+    {
+      "name": "btn_play",
+      "type": "button",
+      "depth": 1,
+      "x": 20,
+      "y": 90,
+      "w": 120,
+      "h": 60,
+      "cx": 80,
+      "cy": 120,
+      "text": "Play",
+      "hidden": false
+    }
+  ]
+}

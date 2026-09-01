@@ -1,0 +1,127 @@
+{
+  "panel": {
+    "w": 320,
+    "h": 240,
+    "dpi": 167,
+    "shape": "rect",
+    "classes": [
+      "compact"
+    ]
+  },
+  "doc": "swallowed_row",
+  "manifest": {
+    "kind": "app",
+    "designed_for": {
+      "shape": "rect",
+      "class": "compact",
+      "min": [
+        320,
+        240
+      ]
+    }
+  },
+  "widgets": [
+    {
+      "name": "scr",
+      "type": "obj",
+      "depth": 0,
+      "x": 0,
+      "y": 0,
+      "w": 320,
+      "h": 240,
+      "cx": 160,
+      "cy": 120,
+      "text": "",
+      "hidden": false,
+      "clickable": true,
+      "enabled": true,
+      "emit": "",
+      "emit_change": ""
+    },
+    {
+      "name": "btn_play",
+      "type": "button",
+      "depth": 1,
+      "x": 20,
+      "y": 90,
+      "w": 120,
+      "h": 60,
+      "cx": 80,
+      "cy": 120,
+      "text": "",
+      "hidden": false,
+      "clickable": true,
+      "enabled": true,
+      "emit": "play",
+      "emit_change": ""
+    },
+    {
+      "name": "row_icon_and_text",
+      "type": "obj",
+      "depth": 2,
+      "x": 20,
+      "y": 90,
+      "w": 120,
+      "h": 60,
+      "cx": 80,
+      "cy": 120,
+      "text": "",
+      "hidden": false,
+      "clickable": true,
+      "enabled": true,
+      "emit": "",
+      "emit_change": ""
+    },
+    {
+      "name": "icon",
+      "type": "label",
+      "depth": 3,
+      "x": 28,
+      "y": 110,
+      "w": 20,
+      "h": 20,
+      "cx": 38,
+      "cy": 120,
+      "text": "\u25b6",
+      "hidden": false,
+      "clickable": false,
+      "enabled": true,
+      "emit": "",
+      "emit_change": ""
+    },
+    {
+      "name": "cap",
+      "type": "label",
+      "depth": 3,
+      "x": 56,
+      "y": 110,
+      "w": 60,
+      "h": 20,
+      "cx": 86,
+      "cy": 120,
+      "text": "Play",
+      "hidden": false,
+      "clickable": false,
+      "enabled": true,
+      "emit": "",
+      "emit_change": ""
+    },
+    {
+      "name": "btn_home",
+      "type": "button",
+      "depth": 1,
+      "x": 246,
+      "y": 12,
+      "w": 60,
+      "h": 48,
+      "cx": 276,
+      "cy": 36,
+      "text": "home",
+      "hidden": false,
+      "clickable": true,
+      "enabled": true,
+      "emit": "home",
+      "emit_change": ""
+    }
+  ]
+}

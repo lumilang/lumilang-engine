@@ -1,0 +1,132 @@
+{
+  "panel": {
+    "w": 320,
+    "h": 240,
+    "dpi": 167,
+    "shape": "rect",
+    "classes": [
+      "compact"
+    ]
+  },
+  "doc": "tiny_but_stated",
+  "manifest": {
+    "kind": "app",
+    "designed_for": {
+      "shape": "rect",
+      "class": "compact",
+      "min": [
+        320,
+        240
+      ]
+    }
+  },
+  "widgets": [
+    {
+      "name": "scr",
+      "type": "obj",
+      "depth": 0,
+      "x": 0,
+      "y": 0,
+      "w": 320,
+      "h": 240,
+      "cx": 160,
+      "cy": 120,
+      "text": "",
+      "hidden": false,
+      "clickable": true,
+      "enabled": true,
+      "emit": "",
+      "emit_change": "",
+      "note": "under the floor: the fifth source does not fit at 46 and dropping one costs more than the millimetres do"
+    },
+    {
+      "name": "s1",
+      "type": "button",
+      "depth": 1,
+      "x": 20,
+      "y": 100,
+      "w": 30,
+      "h": 30,
+      "cx": 35,
+      "cy": 115,
+      "text": "0",
+      "hidden": false,
+      "clickable": true,
+      "enabled": true,
+      "emit": "src.1",
+      "emit_change": "",
+      "note": "under the floor: the fifth source does not fit at 46 and dropping one costs more than the millimetres do"
+    },
+    {
+      "name": "s2",
+      "type": "button",
+      "depth": 1,
+      "x": 52,
+      "y": 100,
+      "w": 30,
+      "h": 30,
+      "cx": 67,
+      "cy": 115,
+      "text": "1",
+      "hidden": false,
+      "clickable": true,
+      "enabled": true,
+      "emit": "src.2",
+      "emit_change": "",
+      "note": "under the floor: the fifth source does not fit at 46 and dropping one costs more than the millimetres do"
+    },
+    {
+      "name": "s3",
+      "type": "button",
+      "depth": 1,
+      "x": 84,
+      "y": 100,
+      "w": 30,
+      "h": 30,
+      "cx": 99,
+      "cy": 115,
+      "text": "2",
+      "hidden": false,
+      "clickable": true,
+      "enabled": true,
+      "emit": "src.3",
+      "emit_change": "",
+      "note": "under the floor: the fifth source does not fit at 46 and dropping one costs more than the millimetres do"
+    },
+    {
+      "name": "s4",
+      "type": "button",
+      "depth": 1,
+      "x": 116,
+      "y": 100,
+      "w": 30,
+      "h": 30,
+      "cx": 131,
+      "cy": 115,
+      "text": "3",
+      "hidden": false,
+      "clickable": true,
+      "enabled": true,
+      "emit": "src.4",
+      "emit_change": "",
+      "note": "under the floor: the fifth source does not fit at 46 and dropping one costs more than the millimetres do"
+    },
+    {
+      "name": "btn_home",
+      "type": "button",
+      "depth": 1,
+      "x": 246,
+      "y": 12,
+      "w": 60,
+      "h": 48,
+      "cx": 276,
+      "cy": 36,
+      "text": "home",
+      "hidden": false,
+      "clickable": true,
+      "enabled": true,
+      "emit": "home",
+      "emit_change": ""
+    }
+  ]
+}
