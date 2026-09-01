@@ -686,10 +686,12 @@ EXIT_VERBS = {"home", "back", "close", "exit", "quit"}
 def check_exit(s, manifest=None):
     """TOUCH.md rule 18: every app screen carries a visible way out.
 
-    There is no window chrome here, no back gesture and no home button in
-    hardware. If the document does not draw the way out there is not one, and
-    the failure is a person in front of a wall panel, in an app they did not
-    mean to open, with no way back and no keyboard.
+    There is no window chrome here and no home button in hardware. There is a
+    system back gesture now (rule 20), and rule 18 is deliberately not relaxed
+    by it: an edge swipe is invisible, so it is an escape for somebody who
+    knows it is there and none at all for the person meeting the panel for the
+    first time - which is the person this rule is about. If the document does
+    not draw the way out there is still not one.
 
     Mechanically: some actionable widget emits an exit verb, or the manifest
     claims one of rule 18's exemptions. The exemptions are real and the check
@@ -707,7 +709,12 @@ def check_exit(s, manifest=None):
         return [Finding("advice", "TOUCH-18", "",
                         f"no way out, exempted: {why}")]
     for w in s.targets:
-        if w.emit.split(".")[0] in EXIT_VERBS:
+        # Any dotted segment, not just the first. Verbs here are namespaced -
+        # `open.<id>` from a launcher, `sys.close` from the runtime's own
+        # sheet - and a check that only read the first segment saw "sys" and
+        # reported a screen with a close button on it as a screen that strands
+        # you. @req UI-3
+        if any(part in EXIT_VERBS for part in w.emit.split(".")):
             return []
     return [Finding("error", "TOUCH-18", "",
                     "no actionable widget emits an exit verb "

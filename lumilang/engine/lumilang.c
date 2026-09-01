@@ -162,6 +162,8 @@ static lv_flex_align_t flex_align(const cJSON *v, lv_flex_align_t dflt)
     return LV_FLEX_ALIGN_START;
 }
 
+static int32_t size_of(const cJSON *v, int32_t dflt);
+
 /* --------------------------------------------------------------- styles --- */
 
 static void apply_style_obj(lv_obj_t *o, const cJSON *st)
@@ -180,7 +182,7 @@ static void apply_style_obj(lv_obj_t *o, const cJSON *st)
     if ((v = cJSON_GetObjectItem(st, "radius")))
         lv_obj_set_style_radius(o, (int32_t) v->valuedouble, LV_PART_MAIN);
     if ((v = cJSON_GetObjectItem(st, "pad")))
-        lv_obj_set_style_pad_all(o, (int32_t) v->valuedouble, LV_PART_MAIN);
+        lv_obj_set_style_pad_all(o, size_of(v, 0), LV_PART_MAIN);
     if ((v = cJSON_GetObjectItem(st, "opa")))
         lv_obj_set_style_opa(o, (lv_opa_t) v->valuedouble, LV_PART_MAIN);
     if ((v = cJSON_GetObjectItem(st, "font"))) {
@@ -216,7 +218,7 @@ void lumilang_set_emit_cb(lumilang_emit_cb_t cb)
     s_emit_cb = cb;
 }
 
-static void on_event(lv_event_t *e)
+static void emitted(lv_event_t *e)
 {
     const char *emit = lv_event_get_user_data(e);
     lv_obj_t *obj = lv_event_get_target_obj(e);
@@ -226,6 +228,32 @@ static void on_event(lv_event_t *e)
     if (s_emit_cb) {
         s_emit_cb(emit ? emit : "", id ? id : "");
     }
+}
+
+/* Two callbacks doing the same thing, so that the *kind* of action a node
+ * carries can be read back off the object afterwards.
+ *
+ * LVGL stores an event descriptor's filter in a private struct, so there is no
+ * way to ask "what does this node emit on tap" from outside - only "what
+ * callbacks does it have, and what user data did they get". Registering a
+ * distinct function per action makes the callback pointer the discriminator,
+ * and keeps the knowledge here in the file that did the registering rather
+ * than in whoever is reading the tree. @req UI-2 */
+static void on_tap(lv_event_t *e)    { emitted(e); }
+static void on_change(lv_event_t *e) { emitted(e); }
+
+const char *lumilang_emit_of(lv_obj_t *o, bool change)
+{
+    lv_event_cb_t want = change ? on_change : on_tap;
+    uint32_t n = lv_obj_get_event_count(o);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_event_dsc_t *d = lv_obj_get_event_dsc(o, i);
+        if (d && lv_event_dsc_get_cb(d) == want) {
+            const char *v = (const char *) lv_event_dsc_get_user_data(d);
+            return v ? v : "";
+        }
+    }
+    return "";
 }
 
 /* ----------------------------------------------------------------- build -- */
@@ -323,13 +351,23 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
             flex_align(P(c, node, "align"), LV_FLEX_ALIGN_CENTER),
             LV_FLEX_ALIGN_START);
     }
+    /* Gaps and padding go through size_of, so they may be written in
+     * millimetres like everything else a finger has to clear.
+     *
+     * They were plain numbers, which meant the one measurement TOUCH.md rule 3
+     * states in millimetres - "at least 2 mm between two tappable edges" - was
+     * the one measurement a document could not express. 2 mm is 13 px on the
+     * bench and 36 px on a 1.43" round panel, so a document that wrote 13 had
+     * a correct gap on one panel and a third of one on another. A bare number
+     * still means pixels, so nothing that already worked changes. */
     const cJSON *gap = P(c, node, "gap");
     if (gap) {
-        lv_obj_set_style_pad_column(o, (int32_t) gap->valuedouble, LV_PART_MAIN);
-        lv_obj_set_style_pad_row(o, (int32_t) gap->valuedouble, LV_PART_MAIN);
+        int32_t g = size_of(gap, 0);
+        lv_obj_set_style_pad_column(o, g, LV_PART_MAIN);
+        lv_obj_set_style_pad_row(o, g, LV_PART_MAIN);
     }
     const cJSON *pad = P(c, node, "pad");
-    if (pad) lv_obj_set_style_pad_all(o, (int32_t) pad->valuedouble, LV_PART_MAIN);
+    if (pad) lv_obj_set_style_pad_all(o, size_of(pad, 0), LV_PART_MAIN);
 
     /* Sizing depends on which axis you are on, and the axes swap when a size
      * class flips a row into a column. Two rules make one document survive
@@ -434,10 +472,11 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
             /* Whatever this node is, it is tappable now - including a bare
              * row or box the document hung an action on. */
             lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
-            lv_obj_add_event_cb(o, on_event, LV_EVENT_CLICKED, (void *) emit->valuestring);
+            lv_obj_add_event_cb(o, on_tap, LV_EVENT_CLICKED, (void *) emit->valuestring);
         }
         if (chg && (emit = cJSON_GetObjectItem(chg, "emit")))
-            lv_obj_add_event_cb(o, on_event, LV_EVENT_VALUE_CHANGED, (void *) emit->valuestring);
+            lv_obj_add_event_cb(o, on_change, LV_EVENT_VALUE_CHANGED,
+                                (void *) emit->valuestring);
     }
 
     /* --- the system gesture strips --- @req UI-4

@@ -52,6 +52,13 @@ int  lumilang_dpi(void);
  * than carrying a second one that drifts from it. @req UI-3 */
 lv_color_t lumilang_token(const char *name);
 
+/* The verb a node emits, on tap or on change, or "" for a node that emits
+ * nothing. Read back off the widget so a tree dump can carry it, which is what
+ * separates a touch *target* from a mere blocker in lumilang/uicheck.py - and
+ * without which every geometry check passes for want of anything to check.
+ * @req UI-2 */
+const char *lumilang_emit_of(lv_obj_t *o, bool change);
+
 /* The system gesture strips, in device pixels, as a safe-area inset applied to
  * the root of every document that does not say `"bleed": true`. @req UI-4
  *
