@@ -16,6 +16,8 @@
 
 typedef struct {
     int  nodes;                       /* how many widgets were actually built */
+    int  excluded;                    /* nodes that claimed a gesture strip back */
+    int  inset;                       /* the safe-area inset actually applied */
     int  n_ids;
     char ids[LUMILANG_MAX_REPORT_IDS][24];
     int  unknown_types;               /* named in the log; counted here */
@@ -44,6 +46,28 @@ void lumilang_set_emit_cb(lumilang_emit_cb_t cb);
  */
 void lumilang_set_dpi(int dpi);
 int  lumilang_dpi(void);
+
+/* A theme colour by name, for the few things the core draws that are not
+ * documents - the gesture overlay - so they follow the same palette rather
+ * than carrying a second one that drifts from it. @req UI-3 */
+lv_color_t lumilang_token(const char *name);
+
+/* The system gesture strips, in device pixels, as a safe-area inset applied to
+ * the root of every document that does not say `"bleed": true`. @req UI-4
+ *
+ * This is what makes "defined once, so all apps can use them" true rather than
+ * aspirational: a plugin author declares nothing and changes nothing, and
+ * their content is out of the strips because the renderer put it there. */
+void lumilang_set_safe_inset(int px);
+int  lumilang_safe_inset(void);
+
+/* Render a document into a container somebody else owns, without touching the
+ * active screen. The settings sheet is drawn this way, onto lv_layer_top(), so
+ * that pulling it down over an app neither disturbs the app nor is disturbed
+ * by the app repainting. No safe-area inset is applied: a sheet on the top
+ * layer is not competing with the gesture strips. */
+esp_err_t lumilang_render_into(lv_obj_t *parent, const char *doc_json,
+                            const char *state_json, lumilang_report_t *report);
 
 /* Render `doc_json` onto a fresh screen and load it. `state_json` supplies
  * values for bindings and may be NULL, in which case bound properties fall

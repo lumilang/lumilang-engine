@@ -1,0 +1,130 @@
+{
+  "panel": {
+    "w": 320,
+    "h": 240,
+    "dpi": 167,
+    "shape": "rect",
+    "safe": 26,
+    "classes": [
+      "compact"
+    ]
+  },
+  "doc": "gesture_strips",
+  "manifest": {
+    "kind": "app",
+    "designed_for": {
+      "shape": "rect",
+      "class": "compact",
+      "min": [
+        320,
+        240
+      ]
+    }
+  },
+  "widgets": [
+    {
+      "name": "scr",
+      "type": "obj",
+      "depth": 0,
+      "x": 0,
+      "y": 0,
+      "w": 320,
+      "h": 240,
+      "cx": 160,
+      "cy": 120,
+      "text": "",
+      "hidden": false,
+      "clickable": true,
+      "enabled": true,
+      "emit": "",
+      "emit_change": ""
+    },
+    {
+      "name": "btn_edge",
+      "type": "button",
+      "depth": 1,
+      "x": 0,
+      "y": 8,
+      "w": 90,
+      "h": 48,
+      "cx": 45,
+      "cy": 32,
+      "text": "",
+      "hidden": false,
+      "clickable": true,
+      "enabled": true,
+      "emit": "a",
+      "emit_change": ""
+    },
+    {
+      "name": "sld_wide",
+      "type": "slider",
+      "depth": 1,
+      "x": 0,
+      "y": 70,
+      "w": 320,
+      "h": 48,
+      "cx": 160,
+      "cy": 94,
+      "text": "",
+      "hidden": false,
+      "clickable": true,
+      "enabled": true,
+      "emit": "",
+      "emit_change": "vol"
+    },
+    {
+      "name": "sld_said",
+      "type": "slider",
+      "depth": 1,
+      "x": 0,
+      "y": 132,
+      "w": 320,
+      "h": 46,
+      "cx": 160,
+      "cy": 155,
+      "text": "",
+      "hidden": false,
+      "clickable": true,
+      "enabled": true,
+      "emit": "",
+      "emit_change": "bass",
+      "note": "the full width is the point of a balance control, and the ends of it are reachable by tapping rather than dragging"
+    },
+    {
+      "name": "sld_bottom",
+      "type": "slider",
+      "depth": 1,
+      "x": 40,
+      "y": 192,
+      "w": 200,
+      "h": 46,
+      "cx": 140,
+      "cy": 215,
+      "text": "",
+      "hidden": false,
+      "clickable": true,
+      "enabled": true,
+      "emit": "",
+      "emit_change": "fade",
+      "gesture": "exclude"
+    },
+    {
+      "name": "btn_home",
+      "type": "button",
+      "depth": 1,
+      "x": 250,
+      "y": 8,
+      "w": 60,
+      "h": 48,
+      "cx": 280,
+      "cy": 32,
+      "text": "",
+      "hidden": false,
+      "clickable": true,
+      "enabled": true,
+      "emit": "home",
+      "emit_change": ""
+    }
+  ]
+}

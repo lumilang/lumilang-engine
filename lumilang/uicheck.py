@@ -78,6 +78,9 @@ class Widget:
         # that reports all-clear on a dump it cannot read is worse than one
         # that reports nothing at all.
         self.clickable = bool(d.get("clickable", False))
+        # "exclude" where the document claimed its rectangle back from the
+        # system gesture strips. @req UI-4
+        self.gesture = d.get("gesture", "")
         self.enabled = bool(d.get("enabled", True))
         self.emit = d.get("emit") or ""
         self.emit_change = d.get("emit_change") or ""
@@ -170,6 +173,12 @@ class Panel:
         self.dpi = int(d.get("dpi", 150))
         self.shape = d.get("shape", "rect")
         self.classes = list(d.get("classes", []))
+        # The system gesture strips, in device pixels: the inset lumilang.c
+        # applies to every document's root. Zero for a dump from a panel with
+        # no gestures, which is what every dump written before UI-3 is - so
+        # check_gesture_strips has nothing to say about them rather than
+        # failing them all. @req UI-4
+        self.safe = int(d.get("safe", 0))
 
     def px(self, mm):
         """Millimetres to device pixels, rounded as lumilang.c rounds them."""
@@ -738,6 +747,81 @@ def check_designed_for(s, manifest=None):
     return out
 
 
+# Widgets whose whole interaction is a drag. A tap on any of these is fine
+# anywhere - the strips do not consume taps - so it is only the draggable ones
+# that a strip can take anything from.
+DRAGGABLE = ("slider", "arc", "bar", "switch", "chart")
+
+
+def check_gesture_strips(s):
+    """Rule 20: nothing draggable in the system gesture strips. @req UI-4
+
+    This is the check that makes the strips visible to something other than a
+    reviewer, and the shape of it follows from what a strip actually is.
+
+    A strip is a motion filter, not a touch surface: a press inside one goes to
+    the app, and the stroke is claimed only after the finger has travelled
+    inward past a threshold. So a *button* at the edge of the panel is fine and
+    is deliberately not reported - reporting it would put a finding on almost
+    every screen in the fleet for a conflict that does not exist, and a check
+    that cries wolf is a check somebody switches off.
+
+    What a strip does take is a drag. A slider or an arc with part of itself
+    inside a strip loses exactly the interaction it exists for, and only when
+    dragged from that part, which is the worst way for it to fail: it works
+    when you grab the middle and does nothing when you grab the end.
+
+    A node may say `"gesture": "exclude"` and keep its drag - on the left and
+    right strips only. The bottom and top carry home and settings, gesture.c
+    ignores an exclusion there, and a document claiming one is stating
+    something untrue about its own behaviour. That is an error even though
+    nothing unsafe happens, because a claim the runtime silently drops is how a
+    plugin author comes to believe a thing that is not so.
+    """
+    if not s.panel.safe:
+        return []
+    out = []
+    k = s.panel.safe
+    strips = {
+        "left":   (0, 0, k, s.panel.h),
+        "right":  (s.panel.w - k, 0, k, s.panel.h),
+        "top":    (0, 0, s.panel.w, k),
+        "bottom": (0, s.panel.h - k, s.panel.w, k),
+    }
+    claimable = ("left", "right")
+
+    for w in s.widgets:
+        if w.hidden:
+            continue
+        hit = [name for name, r in strips.items()
+               if _inter((w.x, w.y, w.w, w.h), r) > 0]
+        if not hit:
+            continue
+
+        if w.gesture == "exclude":
+            forbidden = [n for n in hit if n not in claimable]
+            if forbidden:
+                out.append(Finding(
+                    "error", "TOUCH-20", w.name or w.type,
+                    f"claims the {'/'.join(sorted(forbidden))} gesture strip. "
+                    f"Only left and right may be claimed: the bottom and top "
+                    f"carry home and settings, and the runtime ignores this "
+                    f"claim - so the document says something about itself "
+                    f"that is not true"))
+            continue
+
+        if w.type in DRAGGABLE or w.emit_change:
+            level = "advice" if _excused(w, "TOUCH-20") else "error"
+            out.append(Finding(
+                level, "TOUCH-20", w.name or w.type,
+                f"is dragged, and overlaps the {'/'.join(sorted(hit))} gesture "
+                f"strip ({k} px, {s.panel.mm(k):.1f} mm). A drag starting "
+                f"there is taken by the system gesture. Move it inside the "
+                f"safe area, or say \"gesture\": \"exclude\" if it is on the "
+                f"left or right"))
+    return out
+
+
 def check_nested_actionable(s):
     """A touch target inside a touch target — ambiguous by construction.
 
@@ -767,7 +851,8 @@ def check_nested_actionable(s):
 # can fail a correct screen. A required check that cries wolf gets disabled,
 # and the checks that mattered go out with it.
 REQUIRED = [check_dump_fields, check_ids, check_reachable, check_inert_clickable, check_hit_spread,
-            check_overlap, check_onscreen, check_size_floor, check_round]
+            check_overlap, check_onscreen, check_size_floor, check_round,
+            check_gesture_strips]
 # Required too, but they need the manifest, so they take a second argument.
 REQUIRED_APP = [check_exit, check_designed_for]
 OPTIONAL = [check_separation, check_bottom_edge, check_nested_actionable]

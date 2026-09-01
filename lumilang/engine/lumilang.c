@@ -36,7 +36,7 @@ typedef struct {
 
 /* ---------------------------------------------------------------- theme --- */
 
-static lv_color_t token(const char *name)
+lv_color_t lumilang_token(const char *name)
 {
     if (!name) return lv_color_hex(0xe6edf3);
     if (name[0] == '#') return lv_color_hex((uint32_t) strtoul(name + 1, NULL, 16));
@@ -168,13 +168,13 @@ static void apply_style_obj(lv_obj_t *o, const cJSON *st)
 {
     const cJSON *v;
     if ((v = cJSON_GetObjectItem(st, "bg"))) {
-        lv_obj_set_style_bg_color(o, token(v->valuestring), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(o, lumilang_token(v->valuestring), LV_PART_MAIN);
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
     }
     if ((v = cJSON_GetObjectItem(st, "color")))
-        lv_obj_set_style_text_color(o, token(v->valuestring), LV_PART_MAIN);
+        lv_obj_set_style_text_color(o, lumilang_token(v->valuestring), LV_PART_MAIN);
     if ((v = cJSON_GetObjectItem(st, "border")))
-        lv_obj_set_style_border_color(o, token(v->valuestring), LV_PART_MAIN);
+        lv_obj_set_style_border_color(o, lumilang_token(v->valuestring), LV_PART_MAIN);
     if ((v = cJSON_GetObjectItem(st, "border_w")))
         lv_obj_set_style_border_width(o, (int32_t) v->valuedouble, LV_PART_MAIN);
     if ((v = cJSON_GetObjectItem(st, "radius")))
@@ -275,7 +275,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
         c->rep->unknown_types++;
         o = lv_obj_create(parent);
         lv_obj_set_size(o, 24, 24);
-        lv_obj_set_style_bg_color(o, token("danger"), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(o, lumilang_token("danger"), LV_PART_MAIN);
         return o;
     }
 
@@ -303,7 +303,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
         /* LVGL's theme sets text colour on every lv_obj, which blocks
          * inheritance from the screen — so an unstyled label came out in
          * theme grey instead of the document's `fg`. Set it per container. */
-        lv_obj_set_style_text_color(o, token("fg"), LV_PART_MAIN);
+        lv_obj_set_style_text_color(o, lumilang_token("fg"), LV_PART_MAIN);
     }
 
     const cJSON *idv = P(c, node, "id");
@@ -440,6 +440,30 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
             lv_obj_add_event_cb(o, on_event, LV_EVENT_VALUE_CHANGED, (void *) emit->valuestring);
     }
 
+    /* --- the system gesture strips --- @req UI-4
+     *
+     * A node whose whole interaction is a drag - a slider or an arc against
+     * the edge of the panel - is the one thing the gesture strips genuinely
+     * take away, because a drag starting in a strip is claimed. Such a node
+     * may ask for its rectangle back.
+     *
+     * The bound is not here; it is in gesture.c, where the host test can see
+     * it. This only marks the node. The recogniser honours the mark on the
+     * left and right strips and ignores it on the top and bottom ones,
+     * because home and settings are how a person leaves an app that has gone
+     * wrong and an app that could switch them off could trap somebody.
+     *
+     * The mark is an LVGL flag rather than an entry in a table of rectangles.
+     * A table would have to be invalidated every time a screen was replaced,
+     * and the first thing it would hold after a mid-gesture re-render is a
+     * pointer to a deleted widget. A flag on the object is true exactly as
+     * long as the object is. */
+    const cJSON *gx = P(c, node, "gesture");
+    if (cJSON_IsString(gx) && !strcmp(gx->valuestring, "exclude")) {
+        lv_obj_add_flag(o, LV_OBJ_FLAG_USER_1);
+        c->rep->excluded++;
+    }
+
     if (container && strcmp(t, "spacer")) build_children(c, o, node, flow);
     return o;
 }
@@ -464,13 +488,58 @@ static void resolve_classes(ctx_t *c, int32_t w, int32_t h)
     }
 }
 
-/* The document behind the widgets currently on screen. */
-static cJSON *s_doc_owned;
+/* The safe-area inset, in device pixels: the width of the system gesture
+ * strips. @req UI-4
+ *
+ * Applied to the root of every document by default, which is the whole of
+ * "defined once so all apps can use them". A plugin author does not opt in,
+ * does not declare anything, and does not have to have heard of gestures; a
+ * document written before any of this existed keeps its content out of the
+ * strips because the renderer puts it there. The alternative - asking every
+ * document to pad itself - is the version where the newest plugin decides
+ * whether the panel's escapes work.
+ *
+ * A document that genuinely wants the whole panel says `"bleed": true`. The
+ * settings sheet does, because it is not an app and is not competing with the
+ * strips for anything. */
+static int32_t s_safe_inset;
 
-esp_err_t lumilang_render(const char *doc_json, const char *state_json,
-                       lumilang_report_t *report)
+void lumilang_set_safe_inset(int px)
+{
+    s_safe_inset = px > 0 ? px : 0;
+}
+
+int lumilang_safe_inset(void)
+{
+    return (int) s_safe_inset;
+}
+
+/* The ground a document is built on: the screen, or the container a sheet is
+ * rendered into. Identical either way, so a sheet is themed like a screen. */
+static void style_ground(lv_obj_t *o)
+{
+    lv_obj_set_style_bg_color(o, lumilang_token("bg"), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
+    /* Unstyled text takes the document's `fg` token, not LVGL's theme grey.
+     * Without this every label that did not name a style rendered dim, which
+     * reads as a bug in the document rather than a missing default here. */
+    lv_obj_set_style_text_color(o, lumilang_token("fg"), LV_PART_MAIN);
+    lv_obj_set_style_text_font(o, font_role("md"), LV_PART_MAIN);
+    lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
+    lv_obj_set_style_radius(o, 0, LV_PART_MAIN);
+    lv_obj_set_style_pad_all(o, 0, LV_PART_MAIN);
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+}
+
+/* Build `doc_json` into `parent`, insetting by `inset` unless the document
+ * asks to bleed. Hands the parsed document back: the widgets point into it for
+ * their ids, so it has to outlive the call and the caller decides where. */
+static esp_err_t render_tree(lv_obj_t *parent, const char *doc_json,
+                             const char *state_json, lumilang_report_t *report,
+                             int32_t inset, cJSON **doc_out)
 {
     memset(report, 0, sizeof(*report));
+    *doc_out = NULL;
 
     cJSON *doc = cJSON_Parse(doc_json);
     if (!doc) return ESP_ERR_INVALID_ARG;
@@ -488,23 +557,40 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
     resolve_classes(&c, lv_display_get_horizontal_resolution(NULL),
                         lv_display_get_vertical_resolution(NULL));
 
-    lv_obj_t *scr = lv_obj_create(NULL);
-    lv_obj_set_style_bg_color(scr, token("bg"), LV_PART_MAIN);
-    /* Unstyled text takes the document's `fg` token, not LVGL's theme grey.
-     * Without this every label that did not name a style rendered dim, which
-     * reads as a bug in the document rather than a missing default here. */
-    lv_obj_set_style_text_color(scr, token("fg"), LV_PART_MAIN);
-    lv_obj_set_style_text_font(scr, font_role("md"), LV_PART_MAIN);
-    lv_obj_set_style_pad_all(scr, 0, LV_PART_MAIN);
-    lv_obj_remove_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
+    const cJSON *bleed = cJSON_GetObjectItem(doc, "bleed");
+    bool wants_bleed = bleed && cJSON_IsTrue(bleed);
+    report->inset = wants_bleed ? 0 : inset;
+    /* Before the children are built, so the flow lays out inside it rather
+     * than being pushed around by a padding that arrived afterwards. */
+    lv_obj_set_style_pad_all(parent, report->inset, LV_PART_MAIN);
 
     const cJSON *root = cJSON_GetObjectItem(doc, "root");
-    lv_obj_t *built = root ? build(&c, scr, root, FLOW_NONE) : NULL;
+    lv_obj_t *built = root ? build(&c, parent, root, FLOW_NONE) : NULL;
 
+    if (state) cJSON_Delete(state);
     if (!built || report->nodes == 0) {
-        lv_obj_delete(scr);
-        cJSON_Delete(doc); if (state) cJSON_Delete(state);
+        cJSON_Delete(doc);
         return ESP_ERR_INVALID_RESPONSE;         /* refuse to show nothing */
+    }
+    *doc_out = doc;
+    return ESP_OK;
+}
+
+/* The document behind the widgets currently on screen. */
+static cJSON *s_doc_owned;
+
+esp_err_t lumilang_render(const char *doc_json, const char *state_json,
+                       lumilang_report_t *report)
+{
+    lv_obj_t *scr = lv_obj_create(NULL);
+    style_ground(scr);
+
+    cJSON *doc = NULL;
+    esp_err_t err = render_tree(scr, doc_json, state_json, report,
+                                s_safe_inset, &doc);
+    if (err != ESP_OK) {
+        lv_obj_delete(scr);
+        return err;
     }
 
     lv_obj_t *old = lv_screen_active();
@@ -518,11 +604,52 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
      * to name widgets. Freeing the document here left every one of those
      * dangling: it happened to survive in lumilang-render/, where the heap was
      * quiet enough that the freed block was still readable, and it came apart
-     * here the moment a plugin's init() allocated in between — `espsim tree`
+     * here the moment a plugin's init() allocated in between - `espsim tree`
      * reported widget names like "$E?$E?tle". A screen that has been replaced
      * no longer references the previous document, so that one goes now. */
     cJSON_Delete(s_doc_owned);
     s_doc_owned = doc;
-    if (state) cJSON_Delete(state);
     return ESP_OK;
+}
+
+/* Documents rendered into somebody else's container - the settings sheet on
+ * the top layer, today, and nothing else. Keyed by the container, because a
+ * container is reused across renders where a screen is not, so this is a fixed
+ * two-slot table and not a leak waiting to be found. */
+#define LUMILANG_SHEETS 2
+static struct { lv_obj_t *at; cJSON *doc; } s_sheets[LUMILANG_SHEETS];
+
+esp_err_t lumilang_render_into(lv_obj_t *parent, const char *doc_json,
+                            const char *state_json, lumilang_report_t *report)
+{
+    if (!parent) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    /* The previous contents go before the new document is parsed, so a sheet
+     * that fails to render leaves an empty container rather than the last
+     * one's widgets pointing into a document about to be freed. */
+    lv_obj_clean(parent);
+    style_ground(parent);
+
+    cJSON *doc = NULL;
+    esp_err_t err = render_tree(parent, doc_json, state_json, report, 0, &doc);
+    if (err != ESP_OK) {
+        return err;
+    }
+
+    for (int i = 0; i < LUMILANG_SHEETS; i++) {
+        if (s_sheets[i].at == parent || s_sheets[i].at == NULL) {
+            s_sheets[i].at = parent;
+            cJSON_Delete(s_sheets[i].doc);
+            s_sheets[i].doc = doc;
+            return ESP_OK;
+        }
+    }
+    /* Nowhere to record it. Refusing is the honest answer: rendering anyway
+     * would leave widgets pointing into a document nothing owns, which is the
+     * dangling-id bug above, reintroduced. */
+    ESP_LOGE(TAG, "no sheet slot left; %d is the bound", LUMILANG_SHEETS);
+    lv_obj_clean(parent);
+    cJSON_Delete(doc);
+    return ESP_ERR_NO_MEM;
 }

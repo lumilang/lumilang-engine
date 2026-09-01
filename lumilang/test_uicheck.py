@@ -156,6 +156,24 @@ def test_fixtures(fail):
           [("TOUCH-16", "btn_in_list"), ("TOUCH-16", "btn_off_bottom"),
            ("TOUCH-1", "btn_in_list"), ("TOUCH-1", "btn_off_bottom")])
 
+    # The system gesture strips. @req UI-4
+    #
+    # Three cases in one fixture, and the one that is *not* reported is the
+    # important one: btn_edge sits hard against the left rim and produces
+    # nothing, because a strip does not consume taps. If that ever starts
+    # failing, the check has been rewritten as "no target near an edge", which
+    # would land on nearly every screen in this tree and be switched off within
+    # a week.
+    check(fail, "gesture_strips.json",
+          [("TOUCH-20", "sld_wide"), ("TOUCH-20", "sld_bottom")],
+          "a slider whose ends are in the back strips loses the drag it exists "
+          "for; a slider claiming the bottom strip is claiming something the "
+          "runtime ignores. A button on the rim is neither.")
+    check(fail, "gesture_safe.json", [],
+          "the same panel laid out correctly: a slider inset to the safe area, "
+          "one that claimed a strip it is allowed to claim, and a button on "
+          "the rim. None of these is a finding.")
+
     check(fail, "round_corner.json",
           [("TOUCH-13", "btn_corner"), ("TOUCH-3", "")],
           "A corner of a round display is not there, and every rectangular "

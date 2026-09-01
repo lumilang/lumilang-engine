@@ -108,6 +108,14 @@ There is also no keyboard focus ring to lean on and no second button. Any
 action reachable only by long-press or double-tap is, in practice,
 undiscoverable — so it may be a *shortcut*, never the only route.
 
+This now has a concrete case to be measured against. The panel provides system
+gestures (rule 20): swipe in from an edge for back, up for home, down for
+settings. Every one of them is a shortcut under this rule, and none of them
+discharges anything. Back does not excuse an app from drawing its own way out
+(rule 18); the settings sheet the top edge opens still carries a visible
+control that closes it. A person who has never been told about the gestures
+must be able to use the panel, because most people will be that person.
+
 ## 6. Feedback within 100 ms, or the tap is repeated
 
 A person who gets no acknowledgement in about a tenth of a second concludes the
@@ -369,9 +377,19 @@ describing pixels that do not exist.
 ## 18. Every app has a way out, on screen
 
 An app that owns the whole screen and offers no way back is a panel that needs
-a power cycle. There is no window chrome here, no back gesture the system
-provides and no home button in hardware — if the document does not draw the way
-out, there is not one.
+a power cycle. There is no window chrome here and no home button in hardware.
+
+There *is* now a back gesture the system provides (rule 20), and this rule is
+deliberately not relaxed by it. The reason is rule 5: an edge swipe is
+invisible. It is a real escape for somebody who knows it is there and no escape
+at all for the person standing in front of a wall panel for the first time,
+which is exactly the person this rule exists for. So the gesture is a second
+way out for those who know, and the drawn control remains the first one — if
+the document does not draw the way out, there still is not one.
+
+The gesture does change one thing, and it is worth saying plainly: an app that
+breaks this rule is now recoverable rather than fatal. That is a reduction in
+severity, not permission.
 
 So: **every app plugin's view carries a visible control that leaves it**, on
 the first screen and on every screen it can reach. `plug_home()` is where it
@@ -406,6 +424,85 @@ An exemption that is none of these is a design decision to argue for in the
 plugin, not a default. The failure mode being prevented is specific and
 unpleasant: a person in front of a wall panel, in an app they did not mean to
 open, with no way back and no keyboard.
+
+## 20. The system gesture strips are a motion filter, not a touch surface
+
+The panel reserves a **4 mm strip along each edge**. Swiping inward from the
+left or right is back, up from the bottom is home, down from the top opens
+device settings. They are recognised in the core, before any widget is offered
+the pointer, so no app can capture them and no set can be composed without
+them.
+
+That is a strip of glass overlapping whatever an app has drawn there, which
+reads at first as a direct contradiction of rule 2. It is not, and the reason
+is the single property the whole design rests on:
+
+> **A press inside a strip goes to the app. Only a drag is taken.**
+
+The stroke is claimed only once the finger has travelled **4 mm inward,
+perpendicular to the edge, within 300 ms of the press**, and mostly inward
+rather than along. Until that moment the app owns the pointer and nothing has
+been intercepted — a button on the very rim of the panel receives every tap
+aimed at it, exactly as it did before gestures existed. Nothing is in front of
+it; the recogniser *observes* the pointer rather than sitting in the hit path.
+When a stroke is claimed, the widget under the finger is sent
+`LV_EVENT_PRESS_LOST` rather than a click, so it un-highlights and the app sees
+what actually happened.
+
+So rule 2 holds: there are no two touch surfaces sharing a pixel, because a
+strip is not a touch surface.
+
+### What it does cost
+
+One thing, and it is real: **a control whose whole interaction is a drag**. A
+slider or an arc with part of itself inside a strip loses the drag it exists
+for, and only when grabbed by that part — it works from the middle and does
+nothing from the end, which is the most confusing way for a control to fail.
+
+Three things answer that, in order of preference:
+
+1. **The safe area, which costs the author nothing.** The renderer insets every
+   document's root by the strip width. A document written before any of this
+   existed keeps its content out of the strips without its author having heard
+   of them. A document that genuinely wants the whole panel — a sheet drawn
+   over an app, not an app — says `"bleed": true`.
+2. **Move the control.** Almost always the right answer.
+3. **Claim the rectangle back**, on a node whose drag really does need the
+   edge:
+
+   ```json
+   { "t": "slider", "id": "balance", "w": "fill", "gesture": "exclude" }
+   ```
+
+   **Bounded to the left and right edges.** The bottom and the top carry home
+   and settings; those are how a person leaves an app that has gone wrong, and
+   an app able to switch them off could trap somebody in front of a wall panel.
+   The runtime ignores an exclusion there, and `uicheck.py` fails a document
+   that claims one — not because anything unsafe happens, but because a claim
+   the runtime silently drops is how an author comes to believe something that
+   is not so. Back is claimable only because a second back gesture inside
+   1.5 s reaches the runtime whatever the app said.
+
+### The numbers
+
+| | Physical | At 167 dpi | Why |
+|---|---|---|---|
+| Strip width | **4 mm** | 26 px | Deliberately under the 7 mm floor in rule 1, which it is allowed to be because it is not a target. Wide enough that a finger arriving from off the glass lands in it; narrow enough to be a minority of any control at the edge. Capped at an eighth of the short axis so a dense little panel is not mostly strip. |
+| Claim | **4 mm inward, within 300 ms** | 26 px | The finger has left the strip before anything is taken. The time window is what separates a swipe in from the bezel from somebody dragging a control that happens to start there. |
+| Commit | **12 mm** | 79 px | Far enough to be unambiguous, near enough not to need a second hand. |
+| Floor | **6 mm** | 39 px | Nothing commits below this, however fast. A twitch against the bezel must not navigate. |
+| Fling | past the floor at **30 mm/s** | 197 px/s | A thrown finger commits short; a placed one does not. |
+
+They are millimetres for the reason rule 1 is: 26 px is 4 mm on the bench and
+1.4 mm on a 1.43" round panel, and only one of those is a strip a finger can
+find. On a **round** panel the strips are 90° sectors of the annulus outside
+the inscribed square — space rule 13 already says no document can use — so
+there they cost nothing at all.
+
+Every number above is a threshold in `panel/main/gesture.c`, which has no LVGL
+in it, and every one of them is asserted in `panel/test/test_gesture.c` on a
+host in a millisecond. They are starting values chosen with reasons, not
+measurements; changing one is an edit to a test as well as to the code.
 
 ## 19. This guide is meant to be enforceable
 
@@ -456,3 +553,5 @@ Two consequences worth stating now, before that exists:
 - [ ] The document renders identically twice for the same state
 - [ ] Nothing is clipped at any edge, at any tested size
 - [ ] Every app screen carries a visible way out, or is exempt and says why
+- [ ] Nothing draggable sits in a system gesture strip, or it claims the strip
+      back — and only the left or right one
