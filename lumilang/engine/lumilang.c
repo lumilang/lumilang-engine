@@ -14,6 +14,7 @@
 #include "lumilang.h"
 /* @req UI-1 */
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -105,6 +106,22 @@ static bool truthy(const ctx_t *c, const cJSON *v)
 /* ------------------------------------------------------------- sizing ----- */
 
 /* "fill" -> take the space, "hug" -> fit the content, N -> pixels, "N%". */
+/* "rect" until told otherwise. See lumilang.h for why a shape cannot be derived
+ * from a resolution and therefore has to be told. */
+static char s_shape[8] = "rect";
+
+void lumilang_set_shape(const char *shape)
+{
+    if (shape && (!strcmp(shape, "rect") || !strcmp(shape, "round"))) {
+        snprintf(s_shape, sizeof(s_shape), "%s", shape);
+    }
+}
+
+const char *lumilang_shape(void)
+{
+    return s_shape;
+}
+
 /* 150 dpi until told otherwise - mid-range for the rectangular boards here.
  * See lumilang.h for why this is a stated default rather than a silent one. */
 static int s_dpi = 150;
@@ -216,6 +233,10 @@ void lumilang_set_emit_cb(lumilang_emit_cb_t cb)
     s_emit_cb = cb;
 }
 
+/* Two callbacks with one body, and the split is not cosmetic: LVGL publishes
+ * no getter for an event descriptor's filter, so the only way a reader can
+ * tell a tap verb from a value-change verb is which function is registered.
+ * lumilang_node_verbs() below is that reader. */
 static void on_event(lv_event_t *e)
 {
     const char *emit = lv_event_get_user_data(e);
@@ -225,6 +246,27 @@ static void on_event(lv_event_t *e)
     fflush(stdout);
     if (s_emit_cb) {
         s_emit_cb(emit ? emit : "", id ? id : "");
+    }
+}
+
+static void on_change(lv_event_t *e)
+{
+    on_event(e);
+}
+
+void lumilang_node_verbs(lv_obj_t *obj, const char **tap, const char **change)
+{
+    if (tap) *tap = NULL;
+    if (change) *change = NULL;
+    if (!obj) return;
+    uint32_t n = lv_obj_get_event_count(obj);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_event_dsc_t *d = lv_obj_get_event_dsc(obj, i);
+        if (!d) continue;
+        lv_event_cb_t cb = lv_event_dsc_get_cb(d);
+        const char *verb = (const char *) lv_event_dsc_get_user_data(d);
+        if (cb == on_event && tap) *tap = verb;
+        else if (cb == on_change && change) *change = verb;
     }
 }
 
@@ -437,7 +479,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
             lv_obj_add_event_cb(o, on_event, LV_EVENT_CLICKED, (void *) emit->valuestring);
         }
         if (chg && (emit = cJSON_GetObjectItem(chg, "emit")))
-            lv_obj_add_event_cb(o, on_event, LV_EVENT_VALUE_CHANGED, (void *) emit->valuestring);
+            lv_obj_add_event_cb(o, on_change, LV_EVENT_VALUE_CHANGED, (void *) emit->valuestring);
     }
 
     if (container && strcmp(t, "spacer")) build_children(c, o, node, flow);
@@ -449,6 +491,11 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
 static void resolve_classes(ctx_t *c, int32_t w, int32_t h)
 {
     int32_t lo = w < h ? w : h, hi = w > h ? w : h;
+    /* `round` is the one class that is not a function of the resolution, and
+     * for a long time it was the one class nothing ever set: it was first in
+     * CLASS_ORDER, documents could patch on it, and no display activated it.
+     * A 466x466 round panel came out as regular,landscape. */
+    c->active[0] = !strcmp(s_shape, "round");   /* round    */
     c->active[1] = lo < 360;                    /* compact  */
     c->active[2] = lo >= 360 && lo <= 600;      /* regular  */
     c->active[3] = hi > 600;                    /* wide     */
@@ -466,6 +513,17 @@ static void resolve_classes(ctx_t *c, int32_t w, int32_t h)
 
 /* The document behind the widgets currently on screen. */
 static cJSON *s_doc_owned;
+
+/* The last successful render's report, for whoever has to describe the screen
+ * afterwards. A copy rather than the caller's pointer: the caller owns a
+ * stack variable and it is gone by the time a dump is taken. */
+static lumilang_report_t s_last;
+static bool s_have_last;
+
+const lumilang_report_t *lumilang_last_report(void)
+{
+    return s_have_last ? &s_last : NULL;
+}
 
 esp_err_t lumilang_render(const char *doc_json, const char *state_json,
                        lumilang_report_t *report)
@@ -524,5 +582,7 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
     cJSON_Delete(s_doc_owned);
     s_doc_owned = doc;
     if (state) cJSON_Delete(state);
+    s_last = *report;
+    s_have_last = true;
     return ESP_OK;
 }
