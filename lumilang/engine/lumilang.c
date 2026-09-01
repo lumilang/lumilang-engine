@@ -14,6 +14,7 @@
 #include "lumilang.h"
 /* @req UI-1 */
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "cJSON.h"
@@ -104,6 +105,34 @@ static bool truthy(const ctx_t *c, const cJSON *v)
 /* ------------------------------------------------------------- sizing ----- */
 
 /* "fill" -> take the space, "hug" -> fit the content, N -> pixels, "N%". */
+/* 150 dpi until told otherwise - mid-range for the rectangular boards here.
+ * See lumilang.h for why this is a stated default rather than a silent one. */
+static int s_dpi = 150;
+
+void lumilang_set_dpi(int dpi)
+{
+    /* A density outside this range is a measurement gone wrong rather than an
+     * unusual panel: 60 dpi is a television and 700 is a phone nobody is
+     * touching at arm's length. Refusing keeps one bad board file from
+     * shrinking every target on the panel. */
+    if (dpi >= 60 && dpi <= 700) {
+        s_dpi = dpi;
+    }
+}
+
+int lumilang_dpi(void)
+{
+    return s_dpi;
+}
+
+/* Millimetres to device pixels, rounded to nearest. The rounding matters at
+ * these sizes: 7 mm at 167 dpi is 46.03 px and truncation would put every
+ * target one pixel under the floor it was asked to meet. */
+static int32_t mm_to_px(double mm)
+{
+    return (int32_t) ((mm * s_dpi / 25.4) + 0.5);
+}
+
 static int32_t size_of(const cJSON *v, int32_t dflt)
 {
     if (cJSON_IsNumber(v)) return (int32_t) v->valuedouble;
@@ -113,6 +142,12 @@ static int32_t size_of(const cJSON *v, int32_t dflt)
         if (!strcmp(s, "hug"))  return LV_SIZE_CONTENT;
         size_t n = strlen(s);
         if (n > 1 && s[n - 1] == '%') return lv_pct(atoi(s));
+        /* "7mm" - a physical size, converted with the panel's own density.
+         * This is the unit lumilang/TOUCH.md is written in, and the only one that
+         * means the same thing on a 167 dpi rectangle and a 461 dpi round. */
+        if (n > 2 && s[n - 2] == 'm' && s[n - 1] == 'm') {
+            return mm_to_px(atof(s));
+        }
     }
     return dflt;
 }
@@ -339,16 +374,16 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
      * of a 320 px panel. A floor is the constraint that is actually meant:
      * grow freely, never shrink past this. */
     const cJSON *min_w = P(c, node, "min_w"), *min_h = P(c, node, "min_h");
-    if (cJSON_IsNumber(min_w))
-        lv_obj_set_style_min_width(o, (int32_t) min_w->valuedouble, LV_PART_MAIN);
-    if (cJSON_IsNumber(min_h))
-        lv_obj_set_style_min_height(o, (int32_t) min_h->valuedouble, LV_PART_MAIN);
+    if (min_w)
+        lv_obj_set_style_min_width(o, size_of(min_w, 0), LV_PART_MAIN);
+    if (min_h)
+        lv_obj_set_style_min_height(o, size_of(min_h, 0), LV_PART_MAIN);
 
     const cJSON *max_w = P(c, node, "max_w"), *max_h = P(c, node, "max_h");
-    if (cJSON_IsNumber(max_w))
-        lv_obj_set_style_max_width(o, (int32_t) max_w->valuedouble, LV_PART_MAIN);
-    if (cJSON_IsNumber(max_h))
-        lv_obj_set_style_max_height(o, (int32_t) max_h->valuedouble, LV_PART_MAIN);
+    if (max_w)
+        lv_obj_set_style_max_width(o, size_of(max_w, LV_COORD_MAX), LV_PART_MAIN);
+    if (max_h)
+        lv_obj_set_style_max_height(o, size_of(max_h, LV_COORD_MAX), LV_PART_MAIN);
 
     const cJSON *grow = P(c, node, "grow");
     if (grow) lv_obj_set_flex_grow(o, (uint8_t) grow->valuedouble);
