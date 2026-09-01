@@ -23,6 +23,14 @@ guide is stated in millimetres and converted per panel:
 
     px = mm x dpi / 25.4          dpi = sqrt(w_px^2 + h_px^2) / diagonal_inch
 
+**and it rounds up**, because these are minima. 7 mm at 165 dpi is 45.47 px;
+rounding to nearest gives 45 px, which is 6.93 mm — a document that asked for
+the floor coming out under it, on a board this project owns. `lumilang.c` and
+`uicheck.py` both round up, both allow a twentieth of a pixel of tolerance so
+that 46.02 stays 46, and `test_uicheck.py` asserts the result against the
+table below. They agree on purpose; they used to agree by coincidence, on the
+wrong number.
+
 | | Physical | Why |
 |---|---|---|
 | **Floor** | **7 mm** | Below this the miss rate climbs sharply, and misses land on the neighbour. |
@@ -36,7 +44,7 @@ it was wrong in a way that only showed up on some panels:
 | Panel | dpi | 7 mm is | A flat 44 px would be |
 |---|---|---|---|
 | 320x240 @ 2.4" | 167 | 46 px | 6.7 mm — about right |
-| 480x320 @ 3.5" | 165 | 45 px | 6.8 mm — about right |
+| 480x320 @ 3.5" | 165 | 46 px | 6.8 mm — about right |
 | 800x480 @ 7" | 133 | 37 px | 8.4 mm — generous |
 | 240x240 round @ 1.28" | 265 | 73 px | **4.2 mm — unusable** |
 | 466x466 round @ 1.43" | 461 | **127 px** | **2.4 mm — unusable** |
@@ -209,7 +217,7 @@ on all of them and to be *looked at* on the starred ones.
 |---|---|---|---|---|---|---|
 | **★ Bench** | 320x240 | 2.4" | 167 | 46 px | rect | The QEMU machine (`board.h`). Every emulator assertion is at this size. |
 | **★ Small panel** | 320x240 | 2.4" | 167 | 46 px | rect | The 2.4" family (`esp32_2432s024`). Cheapest board, tightest budget. |
-| **★ Mid panel** | 480x320 | 3.5" | 165 | 45 px | rect | Elecrow CrowPanel 3.5" (`dlc35010r`) — a board this project owns. |
+| **★ Mid panel** | 480x320 | 3.5" | 165 | 46 px | rect | Elecrow CrowPanel 3.5" (`dlc35010r`) — a board this project owns. |
 | Large panel | 800x480 | 7.0" | 133 | 37 px | rect | Elecrow 7" (`esp32_8048s070c`). |
 | **★ Small round** | 240x240 | 1.28" | 265 | **73 px** | round | GC9A01 1.28". Only ~3 targets across. |
 | Large round | 466x466 | 1.43" | 461 | **127 px** | round | AMOLED. Densest panel here by a factor of three. |
@@ -309,6 +317,15 @@ Rules for using it well:
 - **Classes are additive and later wins** — `round` then `compact` then
   `regular` then `wide`, then orientation. A 240x240 round panel is `round`
   *and* `compact`.
+- **The boundaries are millimetres**: `compact` is a short side under 42 mm —
+  fewer than six 7 mm targets across — `regular` runs to 100 mm, and `wide` is
+  a long side past it. This is rule 1's argument applied to the media query:
+  as pixel counts, the boundary sat above *both* rectangular boards here, so
+  the 2.4" bench panel and the 3.5" board were the same class and every
+  `regular` patch anybody wrote was dead on the only larger panel in the
+  building. The Samsung remote is what made it visible — it asks for 9 mm rows
+  when there is room, and left 98 px of empty panel below 7 mm ones at
+  480x320.
 - **Reach for flow first.** Most differences are handled by `fill`, `hug` and
   `spacer`. `when` is for the cases where the arrangement genuinely differs,
   not for hand-placing a layout per panel — that is coordinates with extra
@@ -435,6 +452,94 @@ Two consequences worth stating now, before that exists:
   fail one that is simply small. A rule nobody can measure is advice, and
   advice does not survive a deadline.
 
+## 20. A view that scrolls says so, and never hides the way out
+
+LumiLang containers are pinned. A node opts out with `"scroll": "y"`, and that is
+the only way anything on a panel moves under a finger. The default is off
+because a layout that cannot slide is one a screenshot describes completely,
+and because a mis-aimed tap on a pinned panel misses visibly instead of
+quietly dragging something.
+
+**Scroll only for overflow that is genuinely overflow.** A wall panel is used
+by feel and often in the dark, and *muscle memory is the feature*: a control
+in the same place every time can be hit without looking, and a list that has
+to be read first cannot. Paging and scrolling are not interchangeable — a page
+is a fixed layout you learn, a scroll is a position you have to check. Reach
+for a fixed layout, then for a size-class patch, then for a second page with a
+name; scrolling is what is left when the content genuinely does not fit and
+cannot be split into pages that mean anything.
+
+Where it does fit, the rules are these.
+
+**It has to look like one.** Either a scrollbar or a partly visible next row
+must be on the glass. There is no hover to reveal a scrollbar (rule 5), no
+wheel, and no momentum bounce at the end of the travel — so a person with no
+visible cue does not experiment, they conclude the ninth item does not exist.
+`lumilang.c` draws a scrollbar in millimetres and reserves its lane rather than
+drawing over the content; `uicheck.py` fails a scrolling view that hides
+content and shows neither cue. This is an error, not advice: a hidden half of
+a screen is indistinguishable from a screen that does not have it.
+
+**The way out is never below the fold.** Rule 18 says every app screen carries
+a *visible* control that leaves it, and a control you have to go looking for is
+not visible — it is a long-press with extra steps. Keep the exit outside the
+scrolling node, in a header or a footer that does not move. `check_exit` fails
+a screen whose only exit verb is below a fold, and that is deliberately not
+excusable by a `note`.
+
+**Below the fold is a third state, and it is not "clipped".** Before scrolling
+existed a target was on the glass or it was cut off, and cut off meant gone
+forever. Now the same geometry can mean "further down". `uicheck.py` reports
+them separately — `TOUCH-16` for content the panel will never show, `TOUCH-20`
+for content one drag away — and the only thing that distinguishes them is
+whether an ancestor scrolls, which is why the tree dump carries `scroll`.
+
+**A drag is 2 mm of travel.** Below that the stroke is a tap, above it the
+list moves and the tap is cancelled — LVGL sends no click once a scroll has
+started. LVGL's own threshold is a fixed 10 device pixels, which is 1.5 mm on
+the bench and **0.55 mm on the 1.43" round panel**, where the tremor of a
+deliberate press is enough to swallow the tap and leave a button looking dead.
+So it is stated in millimetres like everything else here, and 2 mm is chosen
+against both neighbours: above the wobble of a wet or gloved finger (rule 10),
+below the 4 mm a system edge gesture needs to claim a stroke, and under a
+third of the 7 mm floor so that a row does not need half its own height of
+travel before anything moves.
+
+**The floor and the fold interact, and the fold wins.** A row straddling the
+fold is a sliver, and a contact aimed at the middle of a sliver reaches its
+neighbour. That is a real mis-tap and it is *not* a fault in the document:
+how much of a row is showing depends on where the list is scrolled. The
+checker says so and does not gate on it. What follows for a designer is
+simple: on a small panel, prefer fewer, larger rows in a scrolling view over
+many small ones, because every fold manufactures one sub-floor target and
+more rows mean more folds.
+
+**No momentum, no rubber band.** Both are off. A view that keeps moving after
+the finger has left has no settled state, and rule 11 and `SPEC.md` §9 require
+that a document plus a state produce identical pixels — the screenshot oracle
+that every assertion in this tree depends on. Some panels here are resistive
+too, where a flick is a scrape and the glide after it reads as a fault. The
+lists this format describes are a screenful or two; nobody needs to throw one.
+
+**The bottom edge belongs to the system, not to the document.** A vertical
+scroll that begins at the very bottom of the screen is ambiguous with a swipe
+up from the edge, which is how a panel gets Home. The rule is that **movement
+beginning inside the bottom 4 mm never scrolls**: that strip is offered to the
+gesture layer, a press that does not move is still a tap on whatever is under
+it, and a stroke that starts 4 mm higher scrolls normally. The reasoning is
+one-sided on purpose — Home has exactly one place to start from and scrolling
+has a whole screen of them, so the scarce resource wins. The alternative,
+where whichever recogniser claims first takes the stroke, would make the
+system's only way home depend on whether the app happened to put a list at the
+bottom of the screen, and a guarantee that a document can revoke is not one.
+
+**On a round panel this is worse, not the same.** The fold is a chord rather
+than a line, so the partly visible row is partly visible *and* trimmed at both
+ends, and the panel that has least room for content is the one where scrolling
+is most tempting. There is no inscribed-square constraint in the renderer yet
+(rule 13 describes the intent; nothing enforces it), so a scrolling view on a
+round panel is currently the least trustworthy thing in this guide.
+
 ---
 
 ## Checklist
@@ -456,3 +561,7 @@ Two consequences worth stating now, before that exists:
 - [ ] The document renders identically twice for the same state
 - [ ] Nothing is clipped at any edge, at any tested size
 - [ ] Every app screen carries a visible way out, or is exempt and says why
+- [ ] Nothing scrolls that did not ask to, and what does has an `id`
+- [ ] Every scrolling view shows a scrollbar or a partly visible next row
+- [ ] The way out is outside the scrolling node, never below the fold
+- [ ] Scrolling is for overflow, not a substitute for a layout worth learning

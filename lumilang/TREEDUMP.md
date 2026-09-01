@@ -56,6 +56,8 @@ Carrying it here means one file describes one whole case.
 | **`emit`** | **no** | the verb the node emits on tap, `""` for none |
 | **`emit_change`** | **no** | the verb it emits on value change |
 | **`enabled`** | **no** | not `LV_STATE_DISABLED` |
+| **`scroll`** | **no** | `""`, `"x"`, `"y"` or `"xy"` — which way this node moves |
+| **`scrollbar`** | **no** | whether it draws one |
 | `note` | no | the document's stated exemption, if it carries one |
 
 ### The three that matter, and why
@@ -81,6 +83,22 @@ measured against a millimetre floor it was never meant to meet.
 It is also what makes the exit rule mechanical. Rule 18 asks whether a screen
 has a visible way out; with the verbs in the dump that is "does some target
 emit `home`", and without them it is prose.
+
+**`scroll`.** It is the one fact no geometry carries, and without it a
+checker has to give the wrong verdict on every scrolling view. A widget
+outside the box of a container that cannot scroll is *clipped* — content the
+panel will never show, which is an error and has been one since the
+calculator's bottom key row fell off a 240 px panel. A widget outside the box
+of a container that can scroll is *below the fold*: reachable, one drag away,
+a different finding with a different fix. The two are indistinguishable in the
+coordinates, so the producer says which, and `scrollbar` comes with it because
+a scrolling view that shows no sign of scrolling is its own failure
+(`TOUCH.md` rule 20) and `lumilang.c` is not the only thing that builds a screen —
+`launcher.c` writes its view in C and could make one without a hint.
+
+A dump that predates these fields says nothing, and nothing is the right
+answer for it: every container in it was pinned, so every check computes what
+it computed before they existed.
 
 **`panel.dpi`.** See above. Without it every millimetre in `TOUCH.md` is a
 guess, and the guess is wrong by a factor of three between the panels this
@@ -135,7 +153,7 @@ The emulator's format is this document, serialised a line at a time:
 
 ```
 @@TREE_BEGIN
-@@W {"name":"k7","type":"button","depth":2, ... ,"clickable":true,"emit":"d.7"}
+@@W {"name":"k7","type":"button","depth":2, ... ,"clickable":true,"emit":"d.7","scroll":"","scrollbar":false}
 @@TREE_END
 ```
 

@@ -82,6 +82,12 @@ class Widget:
         self.emit = d.get("emit") or ""
         self.emit_change = d.get("emit_change") or ""
         self.note = d.get("note") or ""
+        # "" | "x" | "y" | "xy". A dump that predates scrolling says nothing,
+        # and nothing is the right answer for it: every container in it was
+        # pinned, so every check below computes exactly what it computed
+        # before these fields existed.
+        self.scroll = d.get("scroll") or ""
+        self.scrollbar = bool(d.get("scrollbar", False))
         self.has = set(d.keys())
         self.parent = None
 
@@ -149,6 +155,69 @@ class Widget:
         x2, y2 = min(x2, panel.w), min(y2, panel.h)
         return (x1, y1, max(0, x2 - x1), max(0, y2 - y1))
 
+    def reachable_rect(self, panel):
+        """The rect a drag could bring onto the glass — the size to grade.
+
+        `visible_rect` is what is on the glass now, and for a pinned layout
+        that is also everything there will ever be. Inside a scrolling
+        container it is not: a row half over the fold is a whole row that
+        happens to be half shown, and grading it at its clipped height would
+        fail a correct screen for the crime of not being scrolled to the top.
+
+        So on an axis an ancestor scrolls, the widget is clipped to that
+        ancestor's *size* rather than to its position — it can be anywhere
+        inside, but never larger than the viewport. A row taller than the
+        container it scrolls in really is unshowable, and comes out short here
+        the way it deserves to.
+        """
+        x1, y1, x2, y2 = self.x, self.y, self.x + self.w, self.y + self.h
+        set_x = set_y = False
+        a = self.parent
+        while a is not None:
+            # A scrolling ancestor settles its axis and every ancestor above
+            # it stops mattering on that axis. The drag moves the widget
+            # inside the viewport, and the viewport is already inside
+            # everything further out - so the box that bounds what a drag can
+            # show is this one, not the screen. Getting this wrong reads a row
+            # near the bottom of a list as 29 px tall, because the *outer*
+            # column's edge was applied to a widget that will never be there.
+            if not set_x:
+                if "x" in a.scroll:
+                    x2, set_x = x1 + min(x2 - x1, a.w), True
+                else:
+                    x1, x2 = max(x1, a.x), min(x2, a.x + a.w)
+            if not set_y:
+                if "y" in a.scroll:
+                    y2, set_y = y1 + min(y2 - y1, a.h), True
+                else:
+                    y1, y2 = max(y1, a.y), min(y2, a.y + a.h)
+            a = a.parent
+        if not set_x:
+            x1, x2 = max(x1, 0), min(x2, panel.w)
+        if not set_y:
+            y1, y2 = max(y1, 0), min(y2, panel.h)
+        return (x1, y1, max(0, x2 - x1), max(0, y2 - y1))
+
+    def scrolled_under(self):
+        """The scrolling ancestor whose box this widget is outside, or None.
+
+        The one fact no geometry carries. A widget outside the box of a
+        container that cannot scroll is clipped — TOUCH.md rule 16, an error,
+        content the panel will never show. A widget outside the box of one
+        that can is *below the fold*: it is one drag from the glass, which is
+        a different finding with a different fix, and telling the two apart is
+        the whole reason the dump reports `scroll`.
+        """
+        a = self.parent
+        while a is not None:
+            if a.scroll:
+                out_y = self.y < a.y or self.y + self.h > a.y + a.h
+                out_x = self.x < a.x or self.x + self.w > a.x + a.w
+                if (out_y and "y" in a.scroll) or (out_x and "x" in a.scroll):
+                    return a
+            a = a.parent
+        return None
+
     def is_ancestor_of(self, other):
         a = other.parent
         while a is not None:
@@ -172,8 +241,25 @@ class Panel:
         self.classes = list(d.get("classes", []))
 
     def px(self, mm):
-        """Millimetres to device pixels, rounded as lumilang.c rounds them."""
-        return int((mm * self.dpi / 25.4) + 0.5)
+        """Millimetres to device pixels, rounded up, as lumilang.c rounds them.
+
+        The two have to agree, and they have to agree *deliberately*. They
+        used to agree by both rounding to nearest, which meant they were both
+        wrong in the same direction: 7 mm at 165 dpi is 45.47 px, both made it
+        45, and 45 px at 165 dpi is 6.93 mm. A document asked for the floor,
+        got less than the floor, and the checker said the floor was met. Two
+        halves of one guide agreeing on a wrong answer is worse than either
+        being wrong alone, because it produces a green run.
+
+        A minimum rounds up. The 0.05 px tolerance is what stops that being
+        pedantic: 7 mm at 167 dpi is 46.02 px, and calling 46 a violation over
+        two hundredths of a pixel would be arithmetic rather than touch. With
+        it, this reproduces TOUCH.md rule 1's table exactly, and
+        test_uicheck.py asserts that against the table itself.
+        """
+        raw = mm * self.dpi / 25.4
+        down = int(raw)
+        return down if raw - down <= 0.05 else down + 1
 
     def mm(self, px):
         return px * 25.4 / self.dpi
@@ -203,6 +289,34 @@ class Screen:
     @property
     def targets(self):
         return [w for w in self.widgets if w.target]
+
+    @property
+    def on_glass(self):
+        """Targets a finger can reach without scrolling anything first.
+
+        Every check about what happens *now* — what a contact patch hits, what
+        two neighbours do to each other — is about these. A target below a
+        fold has no position on the glass to compare anything against, and
+        scoring one produces findings about a place nobody is looking.
+        """
+        out = []
+        for w in self.targets:
+            _, _, vw, vh = w.visible_rect(self.panel)
+            if vw > 0 and vh > 0:
+                out.append(w)
+        return out
+
+    def folded(self, w):
+        """Entirely below a fold: nothing of it is on the glass, and a
+        scrolling ancestor is why.
+
+        Partly over the fold is deliberately not this. A row half shown at the
+        bottom of a list is the affordance rather than a fault — it is the
+        thing that tells a person the list continues — so it stays a target
+        like any other and is graded like one.
+        """
+        _, _, vw, vh = w.visible_rect(self.panel)
+        return (vw <= 0 or vh <= 0) and w.scrolled_under() is not None
 
     @property
     def blockers(self):
@@ -378,7 +492,10 @@ def check_size_floor(s, floor_mm=7.0):
     out = []
     floor = s.panel.px(floor_mm)
     for w in s.targets:
-        _, _, vw, vh = w.visible_rect(s.panel)
+        # The rect a drag can bring onto the glass, not the rect on it now.
+        # Inside a scrolling container these differ, and grading the second
+        # fails a correct row for being scrolled halfway past.
+        _, _, vw, vh = w.reachable_rect(s.panel)
         small = min(vw, vh)
         if small >= floor:
             continue
@@ -428,6 +545,12 @@ def check_reachable(s):
     """
     out = []
     for w in s.targets:
+        if s.folded(w):
+            # Not on the glass, and that is not this check's finding: it is
+            # below a fold, it is one drag away, and check_below_fold says so
+            # in the words that fit. Reporting it here as "absent from the
+            # glass" would be true of the pixels and wrong about the screen.
+            continue
         vx, vy, vw, vh = w.visible_rect(s.panel)
         if vw <= 0 or vh <= 0:
             out.append(Finding("error", "TOUCH-2", w.name or "?",
@@ -549,6 +672,25 @@ def check_hit_spread(s, finger_mm=8.0, misfire_frac=0.05, miss_advice=0.34):
             msg = (f"an {finger_mm:.0f} mm contact aimed at its centre also "
                    f"reaches {who}: a mis-aim does the wrong thing, not nothing")
             level = "error" if worst >= misfire_frac else "advice"
+            if level == "error" and w.scrolled_under() is not None:
+                # A row straddling a fold is a sliver, and a contact aimed at
+                # the middle of a sliver reaches its neighbour. That is true,
+                # and it is not a fault in the document: how much of the row
+                # is showing depends on where the list happens to be scrolled,
+                # which is the person's business and changes with every drag.
+                # A gate that fires on a transient scroll offset is a gate
+                # that fails a correct screen, and this file's whole argument
+                # is that such a check gets switched off and takes the useful
+                # ones with it. So it is said, and it does not gate.
+                #
+                # It is worth saying because it is the real cost of scrolling
+                # on a panel with a 7 mm floor: the fold manufactures targets
+                # below the floor out of rows that meet it, and the defence is
+                # to scroll before tapping rather than to tap what is half
+                # there.
+                level = "advice"
+                msg += (" — a row straddling the fold: a sliver of a target "
+                        "that is the right size when it is scrolled into view")
             if level == "error" and _excused(w, "TOUCH-3"):
                 level, msg = "advice", msg + f" — excused: {w.note}"
             out.append(Finding(level, "TOUCH-3", w.name or "?", msg))
@@ -576,7 +718,7 @@ def check_separation(s, gap_mm=2.0):
     """
     out = []
     need = s.panel.px(gap_mm)
-    acts = s.targets
+    acts = s.on_glass
     close = []
     for i, a in enumerate(acts):
         for b in acts[i + 1:]:
@@ -610,6 +752,8 @@ def check_onscreen(s):
     """
     out = []
     for w in s.targets:
+        if w.scrolled_under() is not None:
+            continue                       # check_below_fold owns this one
         vx, vy, vw, vh = w.visible_rect(s.panel)
         if (vx, vy, vw, vh) == w.rect:
             continue
@@ -619,6 +763,84 @@ def check_onscreen(s):
         out.append(Finding("error", "TOUCH-16", w.name or "?",
                            f"{w.w}x{w.h} at {w.x},{w.y} is clipped by {where} "
                            f"to {vw}x{vh} ({lost} px² lost)"))
+    return out
+
+
+def check_below_fold(s):
+    """TOUCH.md rule 20: what a scrolling view hides is a third state.
+
+    Before scrolling existed a target was on the glass or it was clipped, and
+    clipped meant gone: with every container pinned, content past an edge was
+    content the panel would never show. That is still the right verdict for a
+    pinned layout — the calculator's bottom key row really is 2 px shorter
+    than it asked to be, forever — and it is the wrong one for a list, where
+    the same geometry means "further down".
+
+    So: reachable, not visible. Advice, because a list that does not fit is
+    what a list is for and a checker cannot know that the ninth app is one
+    somebody needs to see immediately. What it can say is how much of the
+    screen is not on the screen, which is the number a person deciding
+    between scrolling and a second page actually wants.
+
+    The exception is rule 18's way out, and it is not this check's to make:
+    check_exit asks whether the exit is *visible*, and a control you have to
+    go looking for is not.
+    """
+    out = []
+    folded = [w for w in s.targets if s.folded(w)]
+    if not folded:
+        return out
+    by_box = {}
+    for w in folded:
+        by_box.setdefault(id(w.scrolled_under()), []).append(w)
+    for ws in by_box.values():
+        box = ws[0].scrolled_under()
+        out.append(Finding("advice", "TOUCH-20", box.name or box.type,
+                           f"{len(ws)} target(s) are below the fold of this "
+                           f"scrolling view — reachable, not visible: "
+                           f"{', '.join(w.name or '?' for w in ws)}"))
+    return out
+
+
+def check_scroll_affordance(s):
+    """TOUCH.md rule 20: a view that scrolls has to look like one.
+
+    There is no hover here to reveal a scrollbar (rule 5), no wheel, no
+    momentum bounce at the end of the travel, and a mounted panel gives no
+    other hint that a surface moves. A person who cannot see that content
+    continues does not drag experimentally to find out; they conclude the
+    ninth app is not installed. This is the classic wall-panel failure and it
+    is an error rather than advice, because a hidden half of a screen is
+    indistinguishable from a screen that does not have it.
+
+    Two things count as saying so, and either is enough: a scrollbar, or a
+    child straddling the fold — the next row half in view, which is the older
+    and better of the two because it says *what* continues as well as that
+    something does.
+    """
+    out = []
+    for box in s.widgets:
+        if not box.scroll:
+            continue
+        kids = [w for w in s.widgets if box.is_ancestor_of(w)]
+        overflows = any(w.scrolled_under() is box for w in kids)
+        if not overflows:
+            continue                       # nothing hidden, nothing to hint at
+        if box.scrollbar:
+            continue
+        straddles = False
+        for w in kids:
+            vx, vy, vw, vh = w.visible_rect(s.panel)
+            if vw > 0 and vh > 0 and (vw, vh) != (w.w, w.h):
+                straddles = True
+                break
+        if straddles:
+            continue
+        out.append(Finding("error", "TOUCH-20", box.name or box.type,
+                           "scrolls, hides content, and shows no sign of it: "
+                           "no scrollbar and nothing straddling the fold. On a "
+                           "panel with no hover and no wheel, content nobody "
+                           "can see continuing is content nobody finds"))
     return out
 
 
@@ -656,7 +878,7 @@ def check_bottom_edge(s, px=10):
     """
     out = []
     band = s.panel.h - px
-    for w in s.targets:
+    for w in s.on_glass:
         vx, vy, vw, vh = w.visible_rect(s.panel)
         if vy + vh > band:
             out.append(Finding("advice", "TOUCH-9", w.name or "?",
@@ -697,9 +919,24 @@ def check_exit(s, manifest=None):
     if why:
         return [Finding("advice", "TOUCH-18", "",
                         f"no way out, exempted: {why}")]
+    below = []
     for w in s.targets:
-        if w.emit.split(".")[0] in EXIT_VERBS:
+        if w.emit.split(".")[0] not in EXIT_VERBS:
+            continue
+        if not s.folded(w):
             return []
+        below.append(w)
+    if below:
+        # "Visible" is doing work in rule 18's sentence, and this is the case
+        # it was doing it for. An exit control below the fold of a scrolling
+        # view is exactly as reachable as one behind a long-press: it is there,
+        # and the person who needs it is the one person who does not know to
+        # go looking. Scrolling does not get to weaken the one rule that keeps
+        # somebody from being stranded in front of a wall panel.
+        return [Finding("error", "TOUCH-18", below[0].name or "?",
+                        f"the only way out ({'/'.join(w.name or '?' for w in below)}) "
+                        f"is below the fold of a scrolling view: reachable, "
+                        f"not visible, and rule 18 asks for visible")]
     return [Finding("error", "TOUCH-18", "",
                     "no actionable widget emits an exit verb "
                     f"({'/'.join(sorted(EXIT_VERBS))}) and the manifest claims "
@@ -767,10 +1004,12 @@ def check_nested_actionable(s):
 # can fail a correct screen. A required check that cries wolf gets disabled,
 # and the checks that mattered go out with it.
 REQUIRED = [check_dump_fields, check_ids, check_reachable, check_inert_clickable, check_hit_spread,
-            check_overlap, check_onscreen, check_size_floor, check_round]
+            check_overlap, check_onscreen, check_size_floor, check_round,
+            check_scroll_affordance]
 # Required too, but they need the manifest, so they take a second argument.
 REQUIRED_APP = [check_exit, check_designed_for]
-OPTIONAL = [check_separation, check_bottom_edge, check_nested_actionable]
+OPTIONAL = [check_separation, check_bottom_edge, check_nested_actionable,
+            check_below_fold]
 
 ALL = {f.__name__: f for f in REQUIRED + REQUIRED_APP + OPTIONAL}
 
