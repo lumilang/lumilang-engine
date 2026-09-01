@@ -97,6 +97,11 @@ that — both learned by rendering this document at two sizes and looking at it:
   its parent; a label is the size of its text. Defaulting everything to hug
   collapses a column into a thin strip.
 
+`min_w` / `min_h` / `max_w` / `max_h` bound the result, in device pixels.
+A floor is how a document says "share the space, but never come out smaller
+than a finger" — `{"h": "fill", "min_h": 44}` — which neither `fill` nor a
+fixed size can express on its own. See `TOUCH.md` rule 1.
+
 `grow` weights how multiple `fill` siblings divide space (default `1`).
 `gap` spaces children; `pad` insets them. Alignment is `align` (cross axis) and
 `justify` (main axis), both taking `start` / `center` / `end` / `between`.

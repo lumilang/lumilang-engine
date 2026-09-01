@@ -12,6 +12,7 @@
  * thing that broke.
  */
 #include "lumilang.h"
+/* @req UI-1 */
 
 #include <string.h>
 
@@ -253,6 +254,17 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
         lv_obj_set_style_pad_all(o, 0, LV_PART_MAIN);
         lv_obj_set_style_radius(o, 0, LV_PART_MAIN);
         lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+        /* And not clickable, unless the document gives it something to do -
+         * which the `on` handling below puts back.
+         *
+         * LVGL hit-tests the topmost clickable object, so a row used purely to
+         * arrange an icon beside a label inside a button was eating the tap:
+         * the button highlighted, the row consumed the click, and no emit ever
+         * reached the plugin. The symptom is a button that visibly responds
+         * and does nothing, which reads as a broken handler rather than as a
+         * layout node standing in front of one. Structure should be
+         * transparent to input; only nodes that asked to be tapped are. */
+        lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
         /* LVGL's theme sets text colour on every lv_obj, which blocks
          * inheritance from the screen — so an unstyled label came out in
          * theme grey instead of the document's `fg`. Set it per container. */
@@ -312,6 +324,32 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
     if (!strcmp(t, "toggle")) { if (!P(c, node, "w")) w = 52; if (!P(c, node, "h")) h = 28; }
     lv_obj_set_size(o, w, h);
 
+    /* A floor, in device pixels, under whatever the flow works out.
+     *
+     * This exists for lumilang/TOUCH.md rule 1. Without it a document can ask for
+     * a share of the space (`"h": "fill"`) or a fixed size, but it cannot say
+     * "share the space, and never come out smaller than a finger" - and those
+     * are different claims. A keypad that fills its panel is right at 480x320
+     * and, on a shorter panel with the same document, silently arrives at
+     * 30 px keys: correct flow, unusable result, and nothing in the document
+     * to catch it.
+     *
+     * Stated as a minimum rather than a fixed height because a fixed height is
+     * the other failure - it was what left 82 px of dead space at the bottom
+     * of a 320 px panel. A floor is the constraint that is actually meant:
+     * grow freely, never shrink past this. */
+    const cJSON *min_w = P(c, node, "min_w"), *min_h = P(c, node, "min_h");
+    if (cJSON_IsNumber(min_w))
+        lv_obj_set_style_min_width(o, (int32_t) min_w->valuedouble, LV_PART_MAIN);
+    if (cJSON_IsNumber(min_h))
+        lv_obj_set_style_min_height(o, (int32_t) min_h->valuedouble, LV_PART_MAIN);
+
+    const cJSON *max_w = P(c, node, "max_w"), *max_h = P(c, node, "max_h");
+    if (cJSON_IsNumber(max_w))
+        lv_obj_set_style_max_width(o, (int32_t) max_w->valuedouble, LV_PART_MAIN);
+    if (cJSON_IsNumber(max_h))
+        lv_obj_set_style_max_height(o, (int32_t) max_h->valuedouble, LV_PART_MAIN);
+
     const cJSON *grow = P(c, node, "grow");
     if (grow) lv_obj_set_flex_grow(o, (uint8_t) grow->valuedouble);
     else if (grow_from_fill) lv_obj_set_flex_grow(o, 1);
@@ -357,8 +395,12 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
         const cJSON *tap = cJSON_GetObjectItem(on, "tap");
         const cJSON *chg = cJSON_GetObjectItem(on, "change");
         const cJSON *emit;
-        if (tap && (emit = cJSON_GetObjectItem(tap, "emit")))
+        if (tap && (emit = cJSON_GetObjectItem(tap, "emit"))) {
+            /* Whatever this node is, it is tappable now - including a bare
+             * row or box the document hung an action on. */
+            lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
             lv_obj_add_event_cb(o, on_event, LV_EVENT_CLICKED, (void *) emit->valuestring);
+        }
         if (chg && (emit = cJSON_GetObjectItem(chg, "emit")))
             lv_obj_add_event_cb(o, on_event, LV_EVENT_VALUE_CHANGED, (void *) emit->valuestring);
     }

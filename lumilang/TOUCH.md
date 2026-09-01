@@ -1,0 +1,447 @@
+# Designing for a panel somebody touches
+
+A design guide for LumiLang documents, and for the widgets a plugin puts on
+screen. It is about the properties a *finger* imposes, which are not the
+properties a mouse imposes, and most of the entries here exist because
+something in this tree got one of them wrong first.
+
+The rules are stated as numbers where a number is checkable, because "make it
+big enough to tap" is not a thing CI can fail on and `>= 44 px` is.
+
+Panel geometry is 320x240 on the bench (`board.h`), and the boards this
+project owns are 320x240 and 480x320. Every number below is in device pixels
+at those sizes. A panel with a very different density would need them
+restated, which is `SRV-6`'s problem and not solved here.
+
+---
+
+## 1. A touch target is at least 7 mm, measured on the glass
+
+**Sizes here are physical, not pixels.** A fingertip is about 8-10 mm across
+and does not care what the panel's resolution is, so every target size in this
+guide is stated in millimetres and converted per panel:
+
+    px = mm x dpi / 25.4          dpi = sqrt(w_px^2 + h_px^2) / diagonal_inch
+
+| | Physical | Why |
+|---|---|---|
+| **Floor** | **7 mm** | Below this the miss rate climbs sharply, and misses land on the neighbour. |
+| **Comfortable** | **9 mm** | What a frequently-hit control should be. |
+| **Destructive or primary** | **10 mm**, with 3 mm clear | Worth the space. |
+
+This replaces the pixel floor an earlier draft of this guide carried, and the
+reason is worth keeping, because the pixel version was not merely imprecise -
+it was wrong in a way that only showed up on some panels:
+
+| Panel | dpi | 7 mm is | A flat 44 px would be |
+|---|---|---|---|
+| 320x240 @ 2.4" | 167 | 46 px | 6.7 mm — about right |
+| 480x320 @ 3.5" | 165 | 45 px | 6.8 mm — about right |
+| 800x480 @ 7" | 133 | 37 px | 8.4 mm — generous |
+| 240x240 round @ 1.28" | 265 | 73 px | **4.2 mm — unusable** |
+| 466x466 round @ 1.43" | 461 | **127 px** | **2.4 mm — unusable** |
+
+A flat pixel floor is a floor calibrated to whichever panel the author had.
+It happened to be roughly right for the three rectangular boards this project
+owns, and it permitted a 2.4 mm button on a high-density round panel — which
+is a quarter of a fingertip and cannot be hit deliberately.
+
+The corollary is a real product constraint, not a layout detail: **a 1.43"
+round panel fits about 3.7 minimum-size targets across, and fewer inside its
+inscribed square.** That panel holds three or four controls. Designing six onto
+it is not a tight layout; it is a panel nobody can use.
+
+**A label is not a target.** If tapping the text next to a switch should work,
+the switch and its label go inside one tappable row. Half the "unresponsive"
+reports on any touch UI are people tapping the word.
+
+**Spend the budget where the taps are.** Within one screen the controls hit
+constantly get 9 mm and the rare ones may sit at 7. A keypad's digits earn
+more than its "home" button does.
+
+## 2. Touch surfaces must not overlap, and structure must be transparent
+
+Two tappable things must not share a pixel. If they do, which one fires is
+decided by z-order, which is decided by document order, which nobody writing
+the document is thinking about.
+
+The subtler half, and the one that actually bit:
+
+> **A container that does not act must not be clickable.**
+
+A `row` used only to put an icon beside a label inside a button is *structure*.
+It has no action. But it sits in front of the button, so a hit test that finds
+the topmost clickable object finds the row, and the button never fires. The
+symptom is the worst kind: the button highlights — because the press still
+reaches it — and then nothing happens. That reads as a broken event handler and
+sends you looking in the plugin, which is the one place the fault is not.
+
+`lumilang.c` now removes `LV_OBJ_FLAG_CLICKABLE` from every container and puts it
+back only for nodes carrying an `on` handler. Layout is invisible to input.
+
+## 3. Leave a gap between adjacent targets
+
+At least **2 mm** between two tappable edges, and **3 mm** if one of them is
+destructive.
+
+Contact patches are wider than the point the driver reports. Two 44 px buttons
+flush against each other behave like one 88 px button with an ambiguous middle.
+The gap is not decoration; it is the error margin.
+
+## 4. Put nothing important where the finger is
+
+The hand covers the thing it touches and a good deal below it. So:
+
+- Feedback for a tap belongs **above** or **around** the target, not inside it.
+- A value that changes as you drag (a slider's number) goes at the far end of
+  the panel from the control, not next to the thumb.
+- Transient confirmations under the point of contact are invisible by
+  construction. Nobody sees the toast that appeared under their thumb.
+
+## 5. There is no hover, no cursor, and no right-click
+
+The whole hover vocabulary is unavailable: tooltips, hover-reveal, "click the
+row to select, hover for actions". If a control's meaning is not visible
+before the touch, it is not visible.
+
+There is also no keyboard focus ring to lean on and no second button. Any
+action reachable only by long-press or double-tap is, in practice,
+undiscoverable — so it may be a *shortcut*, never the only route.
+
+## 6. Feedback within 100 ms, or the tap is repeated
+
+A person who gets no acknowledgement in about a tenth of a second concludes the
+tap missed and taps again. On a panel that then processes both, the second tap
+lands on whatever the first one navigated to.
+
+This project has already paid for this one twice:
+
+- Direct rendering exists in `board_qemu.c` because partial rendering cost
+  189 ms a frame (`LAB-9`) — five frames a second, and every tap felt dropped.
+- `sim_control.c` holds a synthesised tap for 150 ms and the UI loop runs at
+  10 ms on the bench, because a tap has to outlive **two** input reads to
+  register as press-then-release. At a 100 ms loop the release was missed and
+  `espsim click` hung waiting for a `@@TAPEND` that never came.
+
+So: acknowledge the press immediately and visibly, do the slow thing after. A
+plugin that fetches something on tap should change the screen *first* — see
+`plugin-manager`, which shows "asking the store..." before the socket opens.
+
+## 7. Say what happened, where they are looking
+
+After a tap, the change must be visible without hunting. A state that changed
+off-screen, or in a corner, or only in a log, did not change as far as the
+person is concerned. A toggle shows its state; it does not merely accept a
+change.
+
+## 8. Separate the destructive from the ordinary
+
+Do not put "forget this network" next to "connect". Mis-taps are routine, and
+the cost of the two neighbours is wildly different.
+
+Distance is the cheap defence and is usually enough. A confirmation step is the
+expensive one — it costs every correct user a tap to protect against a rare
+wrong one, so it is for actions that genuinely cannot be undone.
+
+## 9. The panel is mounted, not held
+
+This is where a wall panel and a phone part company, and copying phone layouts
+gets it wrong.
+
+A phone puts primary actions at the **bottom**, because a thumb reaches there.
+A panel on a wall is touched with an index finger from directly in front,
+every part of it equally reachable — but it may be **above eye level**, which
+makes the bottom edge the part that is hardest to see and easiest to smear.
+Nothing critical in the last 10 px.
+
+It also does not rotate. A panel has one orientation for its whole life, so
+layouts do not need to survive rotation — but they *do* need to survive being
+composed onto a different board, which is `SRV-6` and is the real variability
+here.
+
+## 10. Assume a wet, gloved, or dirty finger
+
+A mounted panel in a workshop or kitchen gets touched with whatever is on the
+hand at the time. That degrades precision further and makes rules 1 and 3
+firmer rather than softer. It is also an argument against gestures needing
+sustained contact: a drag that breaks halfway becomes a tap somewhere
+unintended.
+
+## 11. Determinism, because a screenshot is a test oracle
+
+Not a finger property, but it belongs with these because it constrains the same
+documents. No free-running animation, no timer that redraws on its own: two
+screenshots of the same state must be identical, which is what makes
+`espsim shot` usable as an assertion. Drive live data from an explicit update.
+
+## 12. Where the density comes from
+
+A panel cannot convert millimetres without knowing its own dpi, and it cannot
+derive dpi from resolution alone — 240x240 is a 1.28" round display or a
+2.4" square one, and those differ by a factor of two in what a finger needs.
+The physical size has to be told to it. There are three sources and they are
+ordered by how much they can be trusted:
+
+1. **The board file.** `boards/*.yml` carries `diagonal_inch`, traced from the
+   vendor's own schematic — `dlc35010r.yml` says 3.5. With that and the
+   resolution the probe measures, dpi falls out. This is the good case.
+2. **The flasher.** The bring-up page already sends a measured configuration
+   over the console after flashing (`WEB-3`), and the board's physical size
+   belongs in that payload alongside the pin map. It is the same handover and
+   it is where a board not in `boards/` gets its number.
+3. **A default, stated as one.** A panel that was told nothing assumes
+   **150 dpi** — mid-range for the rectangular boards here — and says so in
+   its report. A default that is silent is a measurement nobody can question.
+
+Density is a property of the board, not of the document, so it belongs in
+`panel_config_t` next to the geometry the probe measured, and travels the same
+route. A document asks for millimetres; the device owns the conversion. That is
+the same division as size classes: the panel computes its own class and the
+document declares what it wants per class.
+
+## 13. The panels we design for
+
+Designing "for any screen" produces a layout tuned for none of them. These are
+the form factors this project actually targets; a document is expected to work
+on all of them and to be *looked at* on the starred ones.
+
+| | Geometry | Diagonal | dpi | 7 mm | Shape | Where it comes from |
+|---|---|---|---|---|---|---|
+| **★ Bench** | 320x240 | 2.4" | 167 | 46 px | rect | The QEMU machine (`board.h`). Every emulator assertion is at this size. |
+| **★ Small panel** | 320x240 | 2.4" | 167 | 46 px | rect | The 2.4" family (`esp32_2432s024`). Cheapest board, tightest budget. |
+| **★ Mid panel** | 480x320 | 3.5" | 165 | 45 px | rect | Elecrow CrowPanel 3.5" (`dlc35010r`) — a board this project owns. |
+| Large panel | 800x480 | 7.0" | 133 | 37 px | rect | Elecrow 7" (`esp32_8048s070c`). |
+| **★ Small round** | 240x240 | 1.28" | 265 | **73 px** | round | GC9A01 1.28". Only ~3 targets across. |
+| Large round | 466x466 | 1.43" | 461 | **127 px** | round | AMOLED. Densest panel here by a factor of three. |
+
+The three starred rows are the check set for rule 16. Note what the dpi
+column does to the round panels: they are the *densest* and the *physically
+smallest*, so they need the largest pixel targets and have the least room for
+them. That is the pair of facts a pixel-based guide hides. They are chosen to be
+maximally different rather than representative: the tightest rectangle, a
+larger rectangle where flow has room to go wrong, and a round panel where the
+corners are not there at all.
+
+### Round is not a small rectangle
+
+On a round panel the corners do not exist, and a layout that fills a bounding
+box puts controls in pixels the glass does not have. Two consequences:
+
+- **The usable area is the inscribed square**, about 70% of the diameter —
+  170x170 on a 240 px round panel. That is the budget, not 240x240.
+- **Edges cost more than centres.** Text near the rim clips on the curve
+  before it clips on the bounding box, and a target at a corner may be half
+  absent. Put the important things toward the middle.
+
+`when: { "round": ... }` is how a document says this, and `round` sorts before
+the size classes so a later class can still adjust within it.
+
+## 14. A plugin states what it was designed for
+
+A document laid out for a wide rectangle can be *rendered* on a small round
+panel. Whether it is any good there is a different question, and the honest
+thing is for the plugin to answer it rather than for the panel to discover it.
+
+So every app plugin declares the shape it was drawn for:
+
+```json
+"designed_for": { "shape": "rect", "class": "compact", "min": [320, 240] }
+```
+
+- `shape` — `rect`, `round`, or `any` for a document that genuinely does not
+  care (a single centred readout usually does not).
+- `class` — the size class the layout was composed against.
+- `min` — the smallest geometry it was actually looked at on.
+
+This is not a gate. It is what lets a home screen and the store say *"designed
+for a rectangular panel; this one is round"* instead of presenting every
+plugin as equally at home everywhere, and it is what makes a bug report
+legible: a layout complaint from a panel outside a plugin's declared range is
+a different bug from one inside it.
+
+### A rectangular app must still run on a round panel
+
+**Declaring `rect` does not lock a plugin out of a round display.** A panel
+that refuses every plugin not drawn for it is a panel with almost no plugins,
+and that is a worse outcome than an imperfect layout.
+
+The fallback is to **scale the document into the inscribed square** and render
+it there. What that costs is real and should be said plainly:
+
+- Targets shrink by the same factor. A 44 px key inside a 320-wide layout
+  scaled into a 170 px square is about 23 px — **under the floor in rule 1**,
+  and this is a case where the floor is knowingly broken.
+- That is acceptable *because the alternative is not running at all*, and
+  because the person on a round panel running a plugin drawn for a rectangle
+  can see that is what is happening.
+- It is not acceptable as a design method. Scaling is a fallback for plugins
+  somebody else wrote, never a substitute for a `when: {"round": ...}` patch
+  in a plugin that could have carried one.
+
+A plugin that expects to be used on round panels declares `shape: "round"` or
+`"any"` and lays itself out for the inscribed square, at full target size. A
+plugin that declares `rect` still runs, scaled, and both the store and the
+home screen may say so.
+
+## 15. Size classes are the media query — use them
+
+LumiLang has the mechanism already (`SPEC.md` §4): any node may carry `when`, and
+the device patches properties for the classes it is in. That is where a
+target's size belongs when one number does not serve every panel.
+
+```json
+{ "t": "button", "id": "k7", "h": 40, "text": "7",
+  "when": {
+    "regular": { "h": 44 },
+    "wide":    { "h": 48 }
+  } }
+```
+
+Rules for using it well:
+
+- **The base value is the smallest panel.** Write the compact case as the
+  literal property and let `when` grow it. A document whose base is a 600 px
+  layout renders unusably on the panel that cannot patch it.
+- **Patch properties, never structure.** `when` may change a size, a gap, a
+  `hidden`, or flip a `row` to a `col`. It may not add or remove children:
+  the tree stays one tree, which is what keeps a document reviewable and
+  validation mechanical.
+- **Classes are additive and later wins** — `round` then `compact` then
+  `regular` then `wide`, then orientation. A 240x240 round panel is `round`
+  *and* `compact`.
+- **Reach for flow first.** Most differences are handled by `fill`, `hug` and
+  `spacer`. `when` is for the cases where the arrangement genuinely differs,
+  not for hand-placing a layout per panel — that is coordinates with extra
+  steps, and LumiLang does not have coordinates on purpose.
+
+## 16. Render it at more than one size before believing it
+
+A layout is not responsive because it uses `fill`. It is responsive when
+somebody has looked at it at more than one size — the starred rows in rule 12.
+
+The emulator retargets by changing `BOARD_LCD_H_RES` / `BOARD_LCD_V_RES` in
+`board.h` and rebuilding — QEMU's framebuffer goes up to 800x600 — so this is
+a rebuild, not a hardware order. Check at least:
+
+| | Why |
+|---|---|
+| **320x240** | the bench, and the small board. The tightest budget. |
+| **480x320** | the other board this project owns. |
+| **800x480** | wide. Catches layouts that stretch into a stripe of controls with an ocean of background. |
+
+What to look for, because "it did not crash" is not the bar:
+
+- Nothing clipped at an edge — the failure this guide's own calculator had
+  first, where the bottom key row fell off a 240 px panel and the screenshot
+  looked plausible.
+- No target under its class floor.
+- Text not truncated mid-word into meaninglessness.
+- Nothing stretched so wide it stops reading as one control.
+
+Screenshot each size and *look at it*. The widget tree tells you where things
+are, not whether they are legible.
+
+## 17. Exemptions, when the trade is real
+
+A rule that can never be broken gets worked around silently, which is worse
+than one broken in the open. So a document may sit under the floor when the
+alternative is genuinely worse — but it says so:
+
+```json
+{ "t": "button", "id": "kdot", "h": 34,
+  "note": "under the compact floor: the fifth key row does not fit at 40 and
+           dropping the decimal point costs more than the 6 px does" }
+```
+
+An exemption is legitimate when **the function would otherwise not fit**, and
+it is not legitimate to make room for decoration, or because a comfortable
+layout was more work. Two tests worth applying:
+
+- Would a person, holding this panel, make the same trade? (Usually yes for a
+  dense keypad. Usually no for a destructive action.)
+- Is the exempted control a rare one? Never shrink the target somebody hits
+  most, and never shrink a destructive one — those get *more* room, not less.
+
+`round` panels get a standing exemption from the rectangular grid entirely:
+a corner of a round display is not there, so a layout that fills one is
+describing pixels that do not exist.
+
+## 18. Every app has a way out, on screen
+
+An app that owns the whole screen and offers no way back is a panel that needs
+a power cycle. There is no window chrome here, no back gesture the system
+provides and no home button in hardware — if the document does not draw the way
+out, there is not one.
+
+So: **every app plugin's view carries a visible control that leaves it**, on
+the first screen and on every screen it can reach. `plug_home()` is where it
+goes; `PLG-9` is what guarantees there is somewhere defined to go back to.
+
+"Visible" is doing work in that sentence. A long-press, an edge swipe, or a
+tap in a corner that looks like nothing is not a way out — see rule 5. The
+control does not have to be large (rule 1 lets a rare control sit at the
+floor) but it has to be *there*, and it has to look like a control.
+
+### Exemptions
+
+The rule is about not stranding a person, so it lifts exactly where nobody can
+be stranded:
+
+- **The home app itself.** There is nothing to return to; it *is* the
+  destination. A launcher drawing a "home" button that reopens itself is
+  noise.
+- **An app that is its own navigation.** If the launcher were a carousel — apps
+  side by side, a swipe or an arrow moving between them — then leaving one app
+  and arriving at the next is the same act, and a separate exit control would
+  be a second way to do the thing the interface already is. What matters is
+  that the way onward is *visible and continuous*, not that it is a button
+  labelled "home".
+- **A single-app set.** A set composed with one app has nowhere to go back
+  to. This is a legitimate thing to compose (`plugin/store/store.json` lists
+  the calculator on its own), and such an image is a kiosk by construction.
+- **A modal that resolves itself.** A confirmation with "yes" and "cancel"
+  does not additionally need "home": both buttons already leave it.
+
+An exemption that is none of these is a design decision to argue for in the
+plugin, not a default. The failure mode being prevented is specific and
+unpleasant: a person in front of a wall panel, in an app they did not mean to
+open, with no way back and no keyboard.
+
+## 19. This guide is meant to be enforceable
+
+The numbers here are numbers so that something other than a reviewer can check
+them. `lumilang/lumilangcheck.py` already validates documents in CI, and the rules
+above are written to be added to it: a minimum height per size class, an
+overlap test, a gap test, a clickable-container test.
+
+Two consequences worth stating now, before that exists:
+
+- **A plugin that violates these is a plugin to fix, not a rule to relax.**
+  The tree already contains plugins written before this guide, and they are
+  expected to fail it. That is the backlog, not a reason to lower the floor.
+- **An exemption must be machine-visible.** That is what the `note` field
+  above is for: a checker can pass a node that carries a stated reason and
+  fail one that is simply small. A rule nobody can measure is advice, and
+  advice does not survive a deadline.
+
+---
+
+## Checklist
+
+- [ ] Every tappable node is at least 7 mm on the glass, target not glyph
+- [ ] Frequently-hit controls are 9 mm; destructive ones 10 mm with 3 mm clear
+- [ ] Anything under the floor carries a stated reason
+- [ ] Rendered and looked at on 320x240, 480x320 and a 240x240 round panel
+- [ ] The manifest declares `designed_for`, and the layout matches the claim
+- [ ] `when` patches properties only, and the base case is the smallest panel
+- [ ] No two tappable nodes overlap
+- [ ] Containers that do not act are not clickable
+- [ ] At least 2 mm between adjacent targets; 3 mm near destructive ones
+- [ ] Feedback is outside the contact area
+- [ ] Nothing depends on hover, long-press or double-tap alone
+- [ ] Something visible changes within 100 ms of every tap
+- [ ] Destructive actions are not adjacent to common ones
+- [ ] Nothing critical in the bottom 10 px
+- [ ] The document renders identically twice for the same state
+- [ ] Nothing is clipped at any edge, at any tested size
+- [ ] Every app screen carries a visible way out, or is exempt and says why
