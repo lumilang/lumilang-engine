@@ -102,6 +102,29 @@ A floor is how a document says "share the space, but never come out smaller
 than a finger" — `{"h": "fill", "min_h": 44}` — which neither `fill` nor a
 fixed size can express on its own. See `TOUCH.md` rule 1.
 
+**Nothing scrolls unless it says so.** A container is pinned: what is laid out
+is what is on the glass, and content that does not fit is content that is not
+shown. `"scroll": "y"` (or `"x"`, or `"xy"`) on a `row`, `col` or `box` opts
+that one node into moving under a finger.
+
+```json
+{ "t": "col", "id": "keys", "h": "fill", "scroll": "y", "children": [ ... ] }
+```
+
+The default is off and stays off, because a predictable layout is worth more
+than the convenience: a screenshot of a pinned screen is a fact about it, and
+a panel where any container might slide is one where a mis-aimed tap moves
+something instead of missing visibly. A scrolling node needs an `id` — that is
+how its position survives a re-render, and losing it on every refresh is what
+makes a scrolling list unusable on a panel that republishes on a timer.
+
+What the device guarantees for a scrolling node, none of it optional: a
+visible scrollbar sized in millimetres, no momentum and no elastic overscroll
+(§9 requires that a document and a state produce identical pixels, and a view
+still moving after the finger has gone has no such state), no chaining to a
+parent, and a drag-versus-tap threshold of 2 mm rather than LVGL's fixed 10
+pixels. `TOUCH.md` rule 20 is the design side of the same decisions.
+
 `grow` weights how multiple `fill` siblings divide space (default `1`).
 `gap` spaces children; `pad` insets them. Alignment is `align` (cross axis) and
 `justify` (main axis), both taking `start` / `center` / `end` / `between`.
@@ -137,10 +160,19 @@ its manifest, so the server always knows which patches will apply:
 | Class | When |
 |---|---|
 | `round` | The panel is not rectangular |
-| `compact` | Smaller dimension < 360 px |
-| `regular` | 360–600 px |
-| `wide` | Larger dimension > 600 px |
+| `compact` | The short side is under 42 mm — fewer than six 7 mm targets |
+| `regular` | The short side is 42–100 mm |
+| `wide` | The long side is over 100 mm |
 | `portrait`, `landscape` | Orientation |
+
+**The boundaries are millimetres, not pixels,** for the same reason
+`TOUCH.md` rule 1's floor is: a pixel boundary is calibrated to whichever
+panel the author had. Stated in pixels, `compact` covered both rectangular
+boards this project owns — a 2.4" panel and a 3.5" one, 33% apart on the axis
+the class measures — so a `when: {"regular": ...}` patch was dead on every
+panel here except the 7". It also called the 1.43" round AMOLED `regular`,
+a panel with room for three and a half targets. Both are fixed by measuring
+the glass instead of the framebuffer.
 
 Classes are additive — a 240×240 round panel is `round` **and** `compact`.
 Patches apply in the order listed above, so a later class wins.
