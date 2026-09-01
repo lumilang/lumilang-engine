@@ -45,6 +45,42 @@ void lumilang_set_emit_cb(lumilang_emit_cb_t cb);
 void lumilang_set_dpi(int dpi);
 int  lumilang_dpi(void);
 
+/* The panel's shape: "rect" or "round".
+ *
+ * Advisory to the renderer in exactly one way - it is what activates the
+ * `round` size class, which documents may patch on. That class has been first
+ * in CLASS_ORDER since size classes existed and was never activated by
+ * anything, because resolve_classes() derives every other class from the
+ * resolution and a shape cannot be derived from a resolution: 240x240 is a
+ * 1.28" round display or a 2.4" square one, which is the same argument
+ * lumilang_set_dpi() exists for.
+ *
+ * Nothing on a device tells it yet. panel_config_t carries a diagonal and no
+ * shape, so a real panel is "rect" until the board files carry one; the host
+ * harness passes it on the command line, which is how a document laid out for
+ * a round panel can be looked at at all. Stated here rather than left as a
+ * silent default. */
+/* @req PLG-21 */
+void lumilang_set_shape(const char *shape);
+const char *lumilang_shape(void);
+
+/* The report from the last successful render, for a consumer that has to
+ * describe the screen it is looking at - the widget-tree dump's `panel`
+ * header needs the size classes, and recomputing them somewhere else would be
+ * a second copy of the rule in resolve_classes(). NULL before the first
+ * render. */
+const lumilang_report_t *lumilang_last_report(void);
+
+/* The verbs a node emits, or NULL for a node that emits nothing.
+ *
+ * A dump has to say which widgets are touch *targets* and which are merely
+ * clickable - LVGL leaves the screen object clickable, and grading a 320x240
+ * ancestor of everything as a touch target puts a failure on every screen in
+ * the fleet. The verb is the difference, and it is held in the event
+ * callback's user data, so the only place that can read it back is the file
+ * that put it there. lumilang/TREEDUMP.md is the contract this serves. */
+void lumilang_node_verbs(lv_obj_t *obj, const char **tap, const char **change);
+
 /* Render `doc_json` onto a fresh screen and load it. `state_json` supplies
  * values for bindings and may be NULL, in which case bound properties fall
  * back to the document's declared defaults. */

@@ -13,5 +13,11 @@
 /* @req PLG-21 */
 #include "lvgl.h"
 
-/* @@TREE_BEGIN, one @@W line per widget depth-first, @@TREE_END. */
+/* @@PANEL, then @@TREE_BEGIN, one @@W line per widget depth-first,
+ * @@TREE_END. The wire form of the document lumilang/TREEDUMP.md describes;
+ * lumilang/uicheck.py is the consumer this exists for. */
 void lumilang_dump_tree(lv_obj_t *root);
+
+/* The @@PANEL line on its own, for a producer that dumps a panel description
+ * without a tree. */
+void lumilang_dump_panel(void);
