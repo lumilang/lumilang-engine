@@ -21,7 +21,7 @@ typed by hand, which is how the tests in `test_uicheck.py` exist at all.
 ```json
 {
   "panel":  { "w": 320, "h": 240, "dpi": 167,
-              "shape": "rect", "classes": ["compact"] },
+              "shape": "rect", "classes": ["compact"], "safe": 26 },
   "doc":      "calculator",
   "manifest": { "kind": "app", "designed_for": {...} },
   "widgets":  [ { ... }, { ... } ]
@@ -58,6 +58,7 @@ Carrying it here means one file describes one whole case.
 | **`enabled`** | **no** | not `LV_STATE_DISABLED` |
 | **`scroll`** | **no** | `""`, `"x"`, `"y"` or `"xy"` — which way this node moves |
 | **`scrollbar`** | **no** | whether it draws one |
+| **`gesture`** | **yes** | `"exclude"` where the node claimed a system gesture strip back, `""` otherwise |
 | `note` | no | the document's stated exemption, if it carries one |
 
 ### The three that matter, and why
@@ -103,6 +104,18 @@ it computed before they existed.
 **`panel.dpi`.** See above. Without it every millimetre in `TOUCH.md` is a
 guess, and the guess is wrong by a factor of three between the panels this
 project already owns.
+
+**`panel.safe`.** The width of the system gesture strips in device pixels
+(`TOUCH.md` rule 21), which is also the inset the renderer applies to every
+document's root. Without it a checker cannot see the strips at all, and the
+one conflict the gestures genuinely create — a slider whose end is inside a
+back strip — is invisible to everything except a person who happens to try it.
+Absent or `0` means a panel with no system gestures, which is every dump
+written before they existed; `check_gesture_strips` says nothing about those
+rather than failing all of them.
+
+Both fields are emitted by `sim_control.c` today, along with `clickable`, so
+the emulator is now a producer these checks can actually read.
 
 `enabled` and `note` are smaller. A disabled control is visible and not
 operable, and without the flag it reads as a reachability failure; the default
@@ -157,7 +170,12 @@ The emulator's format is this document, serialised a line at a time:
 @@TREE_END
 ```
 
+The stream now carries an `@@PANEL` line with the block above, and the walk
+covers the display's **top layer** as well as the active screen — the settings
+sheet and the gesture overlay live there, and a dump that stopped at the active
+screen would describe a panel that is not the one in front of anybody.
+
 `uicheck.load_at_stream()` reads it, given a panel description from elsewhere,
-because the console has no place to put one. That is the only difference
+because the console had no place to put one. That is the only difference
 between the two producers, and it is the reason `panel` is a separate object in
 the document rather than fields on every widget.
