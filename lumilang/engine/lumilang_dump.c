@@ -59,11 +59,38 @@ static void dump_obj(lv_obj_t *obj, int depth)
     const char *tap = NULL, *change = NULL;
     lumilang_node_verbs(obj, &tap, &change);
 
+    /* Which way this node moves, and whether it says so.
+     *
+     * Without these a checker reading the dump has to grade a widget below a
+     * scrolling container's fold as clipped - "on screen in the tree, absent
+     * from the glass" - which is the correct verdict for a pinned layout and
+     * the wrong one here: the widget is reachable, it is one drag away. The
+     * two states are different findings with different fixes, and the only
+     * thing that separates them is whether an ancestor scrolls, which is not
+     * derivable from any geometry.
+     *
+     * `scrollbar` is reported rather than assumed because a document is not
+     * the only way a screen gets built. lumilang.c always draws one; a plugin
+     * that assembles its view in C against LVGL directly could make a
+     * scrollable object with no hint that it is one, and the whole point of
+     * checking a dump rather than a document is that both routes arrive
+     * here.
+     */
+    const char *scroll = "";
+    bool scrollbar = false;
+    if (lv_obj_has_flag(obj, LV_OBJ_FLAG_SCROLLABLE)) {
+        lv_dir_t d = lv_obj_get_scroll_dir(obj);
+        bool ver = (d & LV_DIR_VER) != 0, hor = (d & LV_DIR_HOR) != 0;
+        scroll = ver && hor ? "xy" : ver ? "y" : hor ? "x" : "";
+        scrollbar = lv_obj_get_scrollbar_mode(obj) != LV_SCROLLBAR_MODE_OFF;
+    }
+
     /* One JSON object per line — trivial for the host to parse incrementally. */
     printf("@@W {\"name\":\"%s\",\"type\":\"%s\",\"depth\":%d,"
            "\"x\":%d,\"y\":%d,\"w\":%d,\"h\":%d,\"cx\":%d,\"cy\":%d,"
            "\"text\":\"%s\",\"hidden\":%s,\"clickable\":%s,"
-           "\"enabled\":%s,\"emit\":\"%s\",\"emit_change\":\"%s\"}\n",
+           "\"enabled\":%s,\"emit\":\"%s\",\"emit_change\":\"%s\","
+           "\"scroll\":\"%s\",\"scrollbar\":%s}\n",
            name ? name : "",
            widget_type(obj), depth,
            (int) a.x1, (int) a.y1,
@@ -74,7 +101,9 @@ static void dump_obj(lv_obj_t *obj, int depth)
            clickable ? "true" : "false",
            enabled ? "true" : "false",
            tap ? tap : "",
-           change ? change : "");
+           change ? change : "",
+           scroll,
+           scrollbar ? "true" : "false");
 
     uint32_t n = lv_obj_get_child_count(obj);
     for (uint32_t i = 0; i < n; i++) {
