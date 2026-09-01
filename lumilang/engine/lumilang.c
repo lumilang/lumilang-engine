@@ -218,11 +218,20 @@ static lv_flex_align_t flex_align(const cJSON *v, lv_flex_align_t dflt)
  *
  * 2 mm is chosen against its neighbours rather than in isolation. It is
  * comfortably above the wobble of a deliberate press with a wet or gloved
- * finger (rule 10), and comfortably below the 4 mm a system edge gesture
- * needs to claim a stroke - so the two never race on the same numbers. It is
- * also under a third of the 7 mm floor, which matters in the other direction:
- * a threshold approaching the height of a row means half a row of dead travel
- * before anything moves, and the list feels stuck rather than pinned.
+ * finger (rule 10), and under a third of the 7 mm floor, which matters in the
+ * other direction: a threshold approaching the height of a row means half a
+ * row of dead travel before anything moves, and the list feels stuck rather
+ * than pinned.
+ *
+ * It is *not* chosen to stay clear of the system edge gesture, and the
+ * comment here used to say it was. It cannot be: a gesture is claimed after
+ * GEST_CLAIM_MM of inward travel, which is 4, and 2 is less than 4, so on any
+ * screen with a scrolling container at the bottom the scroll wins the race and
+ * the panel's only guaranteed way home is swallowed. Two numbers cannot be
+ * ordered out of that; the strip has to belong to one recogniser. It belongs
+ * to the gesture layer, and gest_scroll_allowed() in panel/main/gesture.c is
+ * where that is decided and panel_gesture.c is where it is enforced -
+ * TOUCH.md rule 20's last paragraph is the argument. @req UI-5
  */
 #define SCROLL_LIMIT_MM 2.0
 
@@ -383,6 +392,30 @@ static void on_event(lv_event_t *e)
 static void on_change(lv_event_t *e)
 {
     on_event(e);
+}
+
+/* The carrier for a node's `note`. It does nothing and is never expected to
+ * run for any reason but the object going away; what it is for is being a
+ * distinct function pointer with a string attached, which is the same trick
+ * on_event/on_change play above and is documented there. DELETE is the filter
+ * because it is the one event every object gets exactly once and no document
+ * can ask for, so nothing else is ever competing to be found here. */
+static void note_carrier(lv_event_t *e)
+{
+    (void) e;
+}
+
+const char *lumilang_node_note(lv_obj_t *obj)
+{
+    if (!obj) return NULL;
+    uint32_t n = lv_obj_get_event_count(obj);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_event_dsc_t *d = lv_obj_get_event_dsc(obj, i);
+        if (d && lv_event_dsc_get_cb(d) == note_carrier) {
+            return (const char *) lv_event_dsc_get_user_data(d);
+        }
+    }
+    return NULL;
 }
 
 void lumilang_node_verbs(lv_obj_t *obj, const char **tap, const char **change)
@@ -659,6 +692,17 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
      * and the first thing it would hold after a mid-gesture re-render is a
      * pointer to a deleted widget. A flag on the object is true exactly as
      * long as the object is. */
+    /* Rule 17's exemption, hung on the widget so the tree dump can carry it
+     * to a checker. Read straight off `node` rather than through P(): a note
+     * is a statement about this node in the document, and a `when` patch that
+     * could silently replace one class's stated reason with another's would
+     * make the exemption harder to audit than no exemption at all. @req UI-5 */
+    const cJSON *nt = cJSON_GetObjectItem(node, "note");
+    if (cJSON_IsString(nt) && nt->valuestring[0]) {
+        lv_obj_add_event_cb(o, note_carrier, LV_EVENT_DELETE,
+                            (void *) nt->valuestring);
+    }
+
     const cJSON *gx = P(c, node, "gesture");
     if (cJSON_IsString(gx) && !strcmp(gx->valuestring, "exclude")) {
         lv_obj_add_flag(o, LV_OBJ_FLAG_USER_1);

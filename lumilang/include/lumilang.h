@@ -83,6 +83,18 @@ const lumilang_report_t *lumilang_last_report(void);
  * that put it there. lumilang/TREEDUMP.md is the contract this serves. */
 void lumilang_node_verbs(lv_obj_t *obj, const char **tap, const char **change);
 
+/* The node's stated exemption, or NULL for a node that carries none.
+ *
+ * `TOUCH.md` rule 17 makes a per-node `note` the only sanctioned way to record
+ * a design-guide exemption, and `uicheck.py` has read one off a dump since it
+ * was written - but no producer emitted it, so the only notes that ever
+ * reached a checker were the ones in hand-typed fixtures. On a real panel the
+ * escape hatch did not exist. It is carried the same way a verb is, and for
+ * the same reason: an LVGL object has one user-data slot, the id already has
+ * it, and an event descriptor is the one other place a string can be hung off
+ * a widget and read back. UI-2 and TOUCH-20 both lean on this. @req UI-5 */
+const char *lumilang_node_note(lv_obj_t *obj);
+
 /* A theme colour by name, for the few things the core draws that are not
  * documents - the gesture overlay - so they follow the same palette rather
  * than carrying a second one that drifts from it. @req UI-3 */

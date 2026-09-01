@@ -373,10 +373,18 @@ than one broken in the open. So a document may sit under the floor when the
 alternative is genuinely worse — but it says so:
 
 ```json
-{ "t": "button", "id": "kdot", "h": 34,
-  "note": "under the compact floor: the fifth key row does not fit at 40 and
-           dropping the decimal point costs more than the 6 px does" }
+{ "t": "button", "id": "kdot", "h": "5mm",
+  "note": "under the 7 mm floor: the fifth key row does not fit at 7 and dropping the decimal point costs more than 2 mm does" }
 ```
+
+It is one JSON string on one line, and the height is a physical distance —
+this example was neither, and both were the sort of wrong that only shows up
+when somebody tries it. `note` is a schema property with
+`additionalProperties: false` around it, so a node that carries one is valid
+and a node that carries `notes` or `reason` is rejected rather than silently
+ignored; `lumilang_dump.c` puts it on the widget's `@@W` line, so the reason
+reaches a checker rather than stopping at the document. An exemption nothing
+can read is a comment.
 
 An exemption is legitimate when **the function would otherwise not fit**, and
 it is not legitimate to make room for decoration, or because a comfortable

@@ -89,6 +89,10 @@ class Widget:
         # and nothing is the right answer for it: every container in it was
         # pinned, so every check below computes exactly what it computed
         # before these fields existed.
+        # Which way this node moves, and whether it says so. The one fact no
+        # geometry carries: outside a pinned container is clipped, outside a
+        # scrolling one is below the fold, and the coordinates are identical.
+        # @req UI-5
         self.scroll = d.get("scroll") or ""
         self.scrollbar = bool(d.get("scrollbar", False))
         self.has = set(d.keys())
@@ -776,7 +780,7 @@ def check_onscreen(s):
 
 
 def check_below_fold(s):
-    """TOUCH.md rule 20: what a scrolling view hides is a third state.
+    """TOUCH.md rule 20: what a scrolling view hides is a third state. @req UI-5
 
     Before scrolling existed a target was on the glass or it was clipped, and
     clipped meant gone: with every container pinned, content past an edge was
@@ -812,7 +816,7 @@ def check_below_fold(s):
 
 
 def check_scroll_affordance(s):
-    """TOUCH.md rule 20: a view that scrolls has to look like one.
+    """TOUCH.md rule 20: a view that scrolls has to look like one. @req UI-5
 
     There is no hover here to reveal a scrollbar (rule 5), no wheel, no
     momentum bounce at the end of the travel, and a mounted panel gives no
