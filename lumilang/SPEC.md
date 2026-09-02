@@ -289,11 +289,31 @@ ladder uses.
 **The device decides what a token is, and it derives rather than looks up.**
 One seed colour — one thing a person picked, or the dominant hue of a room
 photograph — becomes all sixteen, in OKLCH, gamut mapped into sRGB by shrinking
-chroma and never lightness, and then snapped to what the glass can physically
-show. What the panel can show *is* the token: a colour that only exists at 24
-bits is not a colour anybody sees. The derivation is
+chroma and never lightness. The derivation is
 `panel/main/theme/lumilang_theme.c` on the device and `lumilang/theme.py` on a host,
 and `lumilang/test_theme.py` holds the two to the same bytes.
+
+**The derivation happens ON the panel's lattice, not into it and then onto
+it.** What the panel can show *is* the token: a colour that only exists at 24
+bits is not a colour anybody sees, so the ideal OKLCH value is an intermediate
+and never the answer. Each token is placed by evaluating its floors on the
+**representable** value and walking its lightness — the coordinate every floor
+is stated in — until the representable value satisfies them, against partners
+that are already lattice points themselves. `surface3` is the nearest
+representable colour a full ladder step from the *snapped* `surface2`;
+`on_accent` is the nearest representable near-black or near-white that reaches
+its floor on the *snapped* `accent`, because that pair is what a person
+actually looks at. The floors and the ladder therefore hold by construction
+rather than by inspection, and no source constant has to be hand-tuned until a
+snap happens to land clear of one.
+
+The walk is a fixed count of fixed steps, nearest first, positive before
+negative on a tie: no tolerance, no convergence test and no optimiser, because
+the two implementations have to take the same path and land on the same byte
+on two compilers. **A floor no representable colour can reach is refused, and
+the refusal names the token, the constraint, the floor and the display class.**
+Returning the closest miss is not an option — a near miss nobody is told about
+is how a hand-made table starts.
 
 Three **modes**: `dark`, `light` and `night`. Dark and light follow the seed;
 night is amber for every seed and every house style, because a seed that made

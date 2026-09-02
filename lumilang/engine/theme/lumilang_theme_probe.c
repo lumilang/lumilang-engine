@@ -31,7 +31,11 @@ int main(int argc, char **argv)
     if (!lumilang_theme_mode_from(argv[3], &mode)) { fprintf(stderr, "bad mode\n"); return 2; }
     if (!lumilang_theme_display_from(argv[4], &disp)) { fprintf(stderr, "bad display\n"); return 2; }
     if (!lumilang_theme_set(argv[1], seed, mode, disp, argv[5])) {
-        fprintf(stderr, "refused\n");
+        /* The refusal carries the token, the constraint, the floor and the
+         * display class. Printing the closest miss instead would be the exact
+         * failure this probe exists to make visible. */
+        const char *why = lumilang_theme_error();
+        fprintf(stderr, "refused: %s\n", why && *why ? why : "unknown direction or palette");
         return 1;
     }
     printf("id %s\n", lumilang_theme_id());

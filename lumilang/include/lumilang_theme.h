@@ -63,6 +63,16 @@ typedef struct {
 bool lumilang_theme_set(const char *direction, uint32_t seed, lumilang_mode_t mode,
                      lumilang_display_t display, const char *palette);
 
+/* Why the last lumilang_theme_set() refused, or "" if it did not.
+ *
+ * A floor that no representable colour can reach is a real case, not a
+ * defensive branch: the panel is a lattice and some ladders do not fit on it.
+ * What must never happen is the closest miss being returned as though it were
+ * the answer - that is how the grey tables came to be made by hand. So a
+ * refusal names the token, the constraint, the floor and the display class,
+ * and changes nothing. @req UI-11 */
+const char *lumilang_theme_error(void);
+
 /* The compiled default, then LUMILANG_THEME / LUMILANG_THEME_SEED /
  * LUMILANG_THEME_DISPLAY / LUMILANG_THEME_PALETTE from the environment if they are
  * set. On the panel getenv() returns NULL for all four and this is exactly the
