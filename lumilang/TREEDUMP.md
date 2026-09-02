@@ -72,6 +72,9 @@ Carrying it here means one file describes one whole case.
 | `emit_hold` | yes | the verb the node emits on a long press, `""` for none |
 | `snap` | yes | `"child"` where a scrolling node settles on a child boundary, `""` otherwise |
 | `layer` | yes | the document layer (`SPEC.md` §11) the node belongs to, `""` on the base document |
+| **`virt`** | **no** | on a container: `"scroll"` or `"page"` where its children are built for the viewport rather than for the list, with `items`, `real_first`, `real_n`, `view_first`, `view_n`, `margin`, `offset` and `offset_max` beside it. See “A virtualised container” |
+| **`item`** | **no** | on a realised item's root: which logical item it is showing, never the slot it was built in |
+| **`state`** | **no** | the LVGL states this node is in — `"pressed"`, `"focused"`, `"checked"`. Absent means none |
 
 ### The top layer
 
@@ -152,6 +155,206 @@ is `true`, so a producer that never disables anything can leave it out. `note`
 is `TOUCH.md` rule 17's stated exemption, and a consumer that does not get it
 can still read the document — carrying it just means the dump is sufficient on
 its own.
+
+## A virtualised container
+
+A container bound to a list with `each` does not build the list. It builds what
+its viewport shows plus a margin either side, and rebinds those objects as the
+viewport moves — so the widget count is proportional to the viewport and not to
+the length of the list, which is the whole of `UI-15`.
+
+That breaks this document's oldest assumption. Every consumer above reads the
+dump as *the screen*, and on a virtualised screen the widgets are **a window**:
+three rows out of forty, and the other thirty-seven have no nodes at all. A
+checker that graded that window and reported green would be reporting on six
+per cent of the list.
+
+So the dump carries three things rather than one, and they answer three
+different questions:
+
+| in the dump | answers |
+|---|---|
+| the **realised window** — ordinary `@@W` lines | where the items that exist are, right now |
+| the **item template** — a `@@TEMPLATE` block | what an item *is*, independent of where it is |
+| the **counts** on the container | how much list there is that the window is not |
+
+The alternative — dumping the whole logical list with a `realised` flag on each
+node — was considered and rejected. It means laying out N items in order to
+report them, which is most of the cost being removed.
+
+### On the container
+
+Nine fields, all of them absent or zero on every node that is not a virtualised
+container, which is every node in every dump written before this existed.
+
+| field | what it is |
+|---|---|
+| `virt` | `"scroll"` or `"page"` — what the viewport does. `""` or absent: an ordinary container, and everything below is ignored |
+| `items` | **N**, the logical item count after `each.max`. Without it a reader cannot tell a short list from a long one scrolled to the top |
+| `real_first`, `real_n` | the realised window: items `[real_first, real_first + real_n)`. Two scalars rather than a pair, because every off-by-one this format could have is an argument about whether a range's end is inclusive |
+| `view_first`, `view_n` | what the viewport actually shows. **Not** derivable from the window and the margin — at offset 0 there is no margin above — and the two ends are exactly what gets graded |
+| `margin` | items realised either side of the viewport, ahead of being needed |
+| `offset`, `offset_max` | where the viewport is and how far it goes: device pixels for `scroll`, a page index for `page` |
+
+`virt` is one field with two values on purpose. **Realisation is about what the
+viewport shows, not about how the viewport moves.** A paged container realises
+the current page and nothing else, for the same reason and with the same
+benefit as a scroller realising its window; the e-paper variant (#41) is this
+code with a viewport that jumps instead of sliding, not a second mechanism.
+A consumer that branches on `virt` to decide *what is realised* has got it
+wrong; the only thing `virt` changes is what `offset` counts in.
+
+### On a realised item
+
+The root of each realised item carries `item`: **the logical index**, never the
+slot it was built in. A recycled object changes item and its `name` changes
+with it — ids are `<id>_<n>` for the logical `n` — so an `@@FEV` always names a
+list position and never an object that has since moved.
+
+Every node carries `state`: the LVGL states it is in, from `"pressed"`,
+`"focused"`, `"checked"`. Absent means none, which is what every older dump
+means. It is here for one reason, and it is the failure mode of recycling: a
+row that scrolls out and comes back still looking pressed, or a focus ring left
+on whatever took the object next. Neither is visible in any coordinate.
+
+### The item template
+
+```json
+"templates": [
+  { "of": "rooms", "item": 0, "widgets": [ ... ] }
+]
+```
+
+A pre-order walk like `widgets`, of one item laid out on its own — **at its own
+origin**, so the template root is at `0,0` and every coordinate under it is
+relative to that. Two consequences, both wanted. It is byte-identical at every
+scroll offset, which makes it a determinism check that costs nothing: if the
+template block differs between two offsets of one screen, something
+position-dependent has leaked into it. And it cannot be graded against a
+position it does not have, which is the point — see below.
+
+`of` names the container. `item` says which logical item was bound to produce
+it, and it is **always 0**: a fixed, stated choice rather than whichever item
+happened to be at hand, because the template's bindings differ per item — a
+`lit` row and a `dim` row are one template with different styles — and a
+template that changed with the scroll offset would not be one.
+
+### How `uicheck` grades it: template plus extremes
+
+This is the question the issue said to settle before writing the renderer, and
+it is settled: **the item template is graded once, and the realised window is
+graded at each end of the travel.**
+
+- The **per-item rules** — touch target size, contrast, verb presence, text
+  that does not fit — are properties of the template. They are answered once,
+  against the template block, and *not* against each realised copy: grading
+  forty copies of one template establishes the same thing forty times, and on a
+  virtualised screen there are not forty copies to grade. `uicheck.TEMPLATE`
+  is that list, and the four rules in it skip any widget inside a virtualised
+  container.
+
+- The **position-dependent rules** — clipping, the safe inset, whether anything
+  sits under the navbar, whether anything is off the glass of a round panel —
+  are answered on the realised window, at `offset` 0 and at `offset_max`.
+  Those are the two places an item can be somewhere it should not be, and the
+  case that motivated the whole split is a key at the *end* of the list under
+  the bottom bar: invisible at offset 0, because at offset 0 that key has no
+  nodes, and invisible to any amount of template grading.
+
+Three cheap checks, and between them they cover what grading all N would.
+The command is
+
+```bash
+python3 lumilang/uicheck.py --extremes rooms-at-0.json rooms-at-max.json
+```
+
+which grades the template once, grades each window, and refuses a run that was
+given only one end — a caller who grades one offset and reports green has
+graded a window, which is exactly the regression this would otherwise
+introduce. `uicheck.run()` on a single dump still runs the template pass, so a
+one-dump run is never silently missing the per-item rules; it is missing the
+other end, and `run_extremes` is what says so.
+
+### A worked example
+
+Forty rooms in a 312x141 list on a 320x240 panel at 167 dpi, in `buttons`
+navigation mode, scrolled to the end. Rows are 46 px (7 mm) with a 14 px (2 mm)
+gap, so the content is 2386 px and `offset_max` is 2245. Elided for length:
+`cx`/`cy`, the unchanged fields, and the system bar's own subtree.
+
+```json
+{
+  "panel": { "w": 320, "h": 240, "dpi": 167, "shape": "rect",
+             "classes": ["compact", "landscape"], "nav": "buttons", "bar": 53 },
+  "doc": "virt_rooms",
+  "widgets": [
+    { "name": "scr",   "type": "obj",   "depth": 0, "x": 0, "y": 0,
+      "w": 320, "h": 240, "clickable": true, "emit": "" },
+    { "name": "title", "type": "label", "depth": 1, "x": 4, "y": 4,
+      "w": 312, "h": 22, "text": "Rooms" },
+
+    { "name": "rooms", "type": "obj",   "depth": 1, "x": 4, "y": 32,
+      "w": 312, "h": 141, "scroll": "y", "scrollbar": true,
+      "virt": "scroll", "items": 40,
+      "real_first": 36, "real_n": 4,
+      "view_first": 37, "view_n": 3,
+      "margin": 1, "offset": 2245, "offset_max": 2245 },
+
+    { "name": "room_36", "type": "button", "depth": 2, "x": 8, "y": -53,
+      "w": 304, "h": 46, "clickable": true, "emit": "room.36",
+      "item": 36, "state": [] },
+    { "name": "room_36_name", "type": "label", "depth": 3, "x": 14, "y": -42,
+      "w": 200, "h": 24, "text": "Cellar" },
+
+    { "name": "room_39", "type": "button", "depth": 2, "x": 8, "y": 127,
+      "w": 304, "h": 46, "clickable": true, "emit": "room.39",
+      "item": 39, "state": [] },
+    { "name": "room_39_name", "type": "label", "depth": 3, "x": 14, "y": 138,
+      "w": 200, "h": 24, "text": "Loft" }
+  ],
+  "templates": [
+    { "of": "rooms", "item": 0, "widgets": [
+      { "name": "room",      "type": "button", "depth": 0, "x": 0, "y": 0,
+        "w": 304, "h": 46, "clickable": true, "emit": "room.<n>" },
+      { "name": "room_name", "type": "label",  "depth": 1, "x": 6, "y": 11,
+        "w": 200, "h": 24, "text": "Kitchen" },
+      { "name": "room_temp", "type": "label",  "depth": 1, "x": 240, "y": 11,
+        "w": 58,  "h": 24, "text": "21.5" }
+    ] }
+  ]
+}
+```
+
+Read it in the order the checks do. `items: 40` and `real_n: 4` say this is a
+list of forty with four objects in it — the figure the issue exists to produce.
+`room_36` is at `y: -53`, above the top of its container: realised because the
+margin asked for it, one drag from the glass, and *not* clipped, which is what
+`scroll: "y"` on the container is for. `room_39` ends at 173, which is 18 px
+clear of the bar's first button — 2 mm, the separation floor, and the reason
+the container is 141 px and not the 155 px that would reach the bar's edge.
+And the template is graded once, for all forty.
+
+Both fixtures are committed: `lumilang/test_trees/virt_rooms_top.json` is the same
+screen at offset 0, and `virt_under_bar_top.json` / `virt_under_bar_end.json`
+are the same document with the container not inset by the bar, which is a
+`TOUCH-22` error naming `room_3` at one end and `room_39` at the other.
+
+### In the console stream
+
+```
+@@TREE_BEGIN
+@@W {"name":"rooms","type":"obj","depth":1,...,"virt":"scroll","items":40,...}
+@@W {"name":"room_39",...,"item":39,"state":[]}
+@@TEMPLATE {"of":"rooms","item":0}
+@@TW {"name":"room","type":"button","depth":0,"x":0,"y":0,"w":304,"h":46,...}
+@@TW {"name":"room_name","type":"label","depth":1,...}
+@@TREE_END
+```
+
+`@@TW` rather than `@@W` on purpose: a consumer that matches `@@W ` — which is
+every consumer written before this — reads the realised window and skips the
+template blocks, rather than folding template nodes into the screen at
+coordinates that would put them in the top-left corner.
 
 ## Ordering is part of the format
 

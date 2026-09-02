@@ -29,7 +29,7 @@
  * bytes of .bss against 61 KB of LVGL heap - and keeps the chain in the single
  * table below, which is also the table lumilang/glyphcheck.py reads.
  * @req UI-11
- * @req UI-13
+ * @req UI-14
  */
 
 #include "lumilang_fonts.h"

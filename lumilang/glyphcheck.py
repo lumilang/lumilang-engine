@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # @req UI-11
-# @req UI-13
+# @req UI-14
 """
 Every codepoint a document draws must exist in the face its role resolves to.
 
@@ -682,7 +682,7 @@ def main(argv):
     # A check that cannot fail is a check that has stopped running, and this one
     # would report success just as cheerfully with a parser that returned every
     # codepoint. So it grades a codepoint it knows is in no face first, and
-    # refuses if that came back clean. @req UI-13
+    # refuses if that came back clean. @req UI-14
     probe = Check.__new__(Check)
     probe.__dict__.update(c.__dict__)
     probe.bad, probe.checked = [], 0

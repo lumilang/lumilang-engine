@@ -433,10 +433,67 @@ The one child is the **template**. Inside it, a binding whose key begins with
 `emit` may be bound this way, so a list of rooms emits `room.kitchen` rather
 than one verb for every row. `max` (default 16, at most the device's
 `each_max`) caps the rows built: items past it are dropped, counted in the
-report as `truncated`, and logged — never silently. The budget (§8) counts the
-template once per `max`, because that is what the pool sees. A list whose
+report as `truncated`, and logged — never silently. A list whose
 length changes is a state update, not a new document: the container is
 rebuilt with the new count and everything else stays put.
+
+#### The container builds the viewport, not the list
+
+An `each` container is **virtualised**: the renderer instantiates the items
+inside the viewport plus `margin` either side, and rebinds those objects as the
+viewport moves. A document that says "repeat this row for each item" is already
+declaring what it wants; taking it literally is what made a list of forty rooms
+cost forty rooms' worth of pool for the six that were on the glass.
+
+Three properties, and they are the requirement rather than the implementation:
+
+- **The widget count is proportional to the viewport, not to N.** That is what
+  makes a scrolling remote, a launcher with thirty apps and a scan with a
+  hundred hosts possible on the same 64 KB.
+- **Identity does not travel.** A recycled object is reset to the template
+  before it is rebound — pressed, focused, checked, all of it. A key that
+  scrolls out and comes back must not still look pressed, and a row must not
+  hand its focus to whatever occupies its object next. `id`s are `<id>_<n>` for
+  the item's **logical** index, so a recycled object changes name with the item
+  it shows and an `@@FEV` always names a list position.
+- **It is deterministic.** See §9: the viewport's offset is render state.
+
+`overflow` on the `each` says what the viewport *does* when the list does not
+fit — `scroll` slides, `page` jumps — and an author does not normally write it,
+because it is defaulted from the display class. On an LCD a collection is a
+scroller; on e-paper every scroll is a full refresh, so the same collection
+paginates. The precedent is `nav`, where a round panel refuses `buttons` and
+falls back to `edge`, logged rather than silent. `#41` owns that policy; this
+is the property it sets.
+
+What it does **not** change is what gets realised. A paged container realises
+the current page and nothing else, for the same reason and with the same
+benefit as a scroller realising its window — the rule is about what the
+viewport shows, not about how the viewport moves. There is one mechanism, and
+`overflow` picks what `offset` counts in.
+
+**A document may not encode a page count or a grid size.** It declares the
+items; the container fills the space it has. A 3x3 grid of keys is wrong on a
+480x320 panel and wrong again on a seven-inch one, and the only thing the
+document actually knows is that it has twenty-seven keys and they are all
+equal. `wrap` and millimetre sizes already do the rest: a wrapped row of 7 mm
+keys puts as many on a line as the glass allows, at every geometry, with no
+page count anywhere. `fixtures/each_paged.lumi.json` is that shape.
+
+`margin` is how many items either side of the viewport are built ahead of being
+shown, so that a row exists before it is needed rather than being built during
+the frame that reveals it — which is the moment the panel can least afford it.
+One row for a scroller. Zero for a pager, because a page turn is a full refresh
+the panel is already paying for and there is no frame to protect.
+
+The budget (§8) counts the template once per `max`, because that is what the
+pool sees. **That arithmetic is what virtualisation retires**, and it has not
+been retired yet: until the renderer builds windows rather than lists, `max` is
+still what gets built, so `lumilangcheck` still counts it. Over-counting refuses
+documents that would fit; under-counting accepts documents that would exhaust
+the pool silently, which is the failure `CAP-1` exists to prevent. So the
+conservative count stays until the thing it is conservative about is true.
+`UI-15` in the register carries which half has landed.
 
 ## 7. Actions
 
@@ -501,7 +558,17 @@ A document, a state and a size class must produce identical pixels **at a
 given tick**. The input to that rule is everything §6 can read: the state
 values, and with them every state-dependent binding — a conditional style, a
 bound `hidden`, a list's length — so two renders with the same state agree and
-two with different state are allowed not to. No time-dependent defaults, no
+two with different state are allowed not to.
+
+A virtualised container (§6) adds one input, because which items have nodes at
+all depends on where the container is scrolled. So **the viewport's offset is
+render state**: settable from the harness, reported in the tree dump as
+`offset` beside `offset_max`, and part of what `render --tick N --seed S` fixes.
+A virtualised list whose contents depend on where it happens to be scrolled is
+a test that passes differently on Tuesdays. The item template is dumped at its
+own origin and from a fixed item, so it is byte-identical at every offset —
+which is a check as much as a convenience, and `uicheck --extremes` makes it
+one. No time-dependent defaults, no
 iteration order that depends on hashing, no randomness the renderer did not
 get from a seed. This is what makes screenshot comparison usable as a test
 oracle (`LAB-5`), and it is a requirement on the renderer as much as the

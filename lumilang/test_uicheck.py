@@ -479,6 +479,200 @@ def test_theme_grading(fail):
              "error and not silence")
 
 
+
+# ------------------------------------------------------------ lazy lists
+
+
+def test_virtualised(fail):
+    """A container that builds what its viewport shows. @req UI-15
+
+    The regression this capability would introduce if nobody answered for it:
+    a dump that carries only the realised nodes describes a *window*, so the
+    per-item rules would be checked for the three rows on the glass and not
+    for the forty in the state. The answer is template plus extremes, and
+    these are the assertions that it is actually what happens.
+    """
+    # The correct pair, at both ends of the travel. If either of these reports
+    # an error then every virtualised document in the fleet reports one and the
+    # checks come straight back out - which is how the useful half goes too.
+    check(fail, "virt_rooms_top.json", [],
+          "A correctly inset list at offset 0: three rows realised, one "
+          "prefetched below the fold, forty in the state.")
+    check(fail, "virt_rooms_end.json", [],
+          "The same list scrolled to the end. The last row is flush with the "
+          "bottom of the container and 2 mm clear of the bar's first button.")
+
+    top, end = load("virt_rooms_top.json"), load("virt_rooms_end.json")
+    box = next(w for w in top.widgets if w.name == "rooms")
+    if box.items != 40:
+        fail("the dump must say how many items the list has, or a reader "
+             "cannot tell a short list from a long one scrolled to the top")
+    if box.real_n > box.view_n + 2 * box.margin:
+        fail("more items realised than the viewport plus its margin")
+
+    # The number the whole issue is about: widgets proportional to the
+    # viewport, not to N. Forty items, four realised, at both ends.
+    for s, name in ((top, "top"), (end, "end")):
+        b = next(w for w in s.widgets if w.name == "rooms")
+        built = len([w for w in s.widgets if w.item_root is w and w.parent is b])
+        if built != b.real_n:
+            fail(f"{name}: {built} realised item roots for a window of "
+                 f"{b.real_n}")
+        if b.real_n >= b.items:
+            fail(f"{name}: {b.real_n} of {b.items} items realised — that is "
+                 f"not virtualisation, it is a list with a scrollbar")
+
+    # `room_39` is the row a person scrolling to the end stops on, and it does
+    # not exist in the offset-0 dump. That is the entire argument for grading
+    # the end, stated as an assertion rather than as a paragraph.
+    if any(w.name == "room_39" for w in top.widgets):
+        fail("room_39 is realised at offset 0: the fixture is not virtualised")
+    if not any(w.name == "room_39" for w in end.widgets):
+        fail("room_39 must be realised at the end of the travel")
+
+
+def test_template_is_graded_once(fail):
+    """A per-item rule is answered against the template, not once per copy."""
+    s = load("virt_small_template.json")
+    found = uicheck.run(s)
+    floors = [f for f in uicheck.errors(found) if f.rule == "TOUCH-1"]
+    if [f.where for f in floors] != ["rooms/room"]:
+        fail(f"a 30 px row is one finding against the item template, not one "
+             f"per realised copy of it; got {[f.where for f in floors]}")
+    if uicheck.errors(uicheck.check_size_floor(s)):
+        fail("the realised copies must not be graded against the floor as "
+             "well: grading forty copies of one template establishes the same "
+             "thing forty times, and there are not forty copies to grade")
+
+    # ...and the template pass is not a way of grading nothing. Take the
+    # template block away and the finding must disappear, which is what proves
+    # it came from the template rather than from a realised row.
+    dump = json.loads((TREES / "virt_small_template.json").read_text())
+    dump.pop("templates")
+    if [f for f in uicheck.errors(uicheck.run(uicheck.load(dump)))
+            if f.rule == "TOUCH-1"]:
+        fail("the floor finding survived the template being removed, so it "
+             "was not the template that produced it")
+
+    # A pinned screen must be graded exactly as it was before any of this
+    # existed: no template, no virt, every per-item rule on every widget.
+    if not uicheck.errors(uicheck.check_size_floor(load("tiny_and_crowded.json"))):
+        fail("the per-item skip must apply only inside a virtualised "
+             "container; a pinned screen still grades every target")
+
+
+def test_virtualised_dump_is_about_the_list(fail):
+    """The dump has to say enough that the window is not mistaken for it."""
+    check(fail, "virt_no_template.json", [("UI-15/dump", "rooms")],
+          "Virtualised and carrying no item template: the per-item rules have "
+          "nothing to grade and nobody is told.")
+
+    dump = json.loads((TREES / "virt_rooms_top.json").read_text())
+    box = next(w for w in dump["widgets"] if w["name"] == "rooms")
+
+    for field, rule in (("items", "UI-15/dump"), ("offset", "UI-15/det")):
+        d = json.loads(json.dumps(dump))
+        b = next(w for w in d["widgets"] if w["name"] == "rooms")
+        b.pop(field)
+        got = {f.rule for f in uicheck.check_virtualised(uicheck.load(d))}
+        if rule not in got:
+            fail(f"a virtualised container with no `{field}` must be "
+                 f"reported: got {sorted(got)}")
+
+    # Realisation proportional to N is the thing this capability exists to
+    # stop, so a producer that does it has to fail rather than be slow.
+    d = json.loads(json.dumps(dump))
+    b = next(w for w in d["widgets"] if w["name"] == "rooms")
+    b["real_n"] = 40
+    if not [f for f in uicheck.check_virtualised(uicheck.load(d))
+            if f.rule == "UI-15/window"]:
+        fail("forty items realised for a three-item viewport must be reported")
+
+
+def test_identity_does_not_travel(fail):
+    """A recycled object is reset to the template before it is rebound."""
+    s = load("virt_identity_leak.json")
+    found = [f for f in uicheck.errors(uicheck.run(s))
+             if f.rule == "UI-15/identity"]
+    where = sorted(f.where for f in found)
+    if where != ["room_3", "rooms"]:
+        fail(f"a row prefetched ahead of the viewport that still reads "
+             f"pressed, and two rows focused at once, are both findings; "
+             f"got {where}")
+    if not uicheck.errors(uicheck.run(load("virt_rooms_top.json"))) == []:
+        fail("the same list with no state left on it must be clean")
+
+
+def test_extremes(fail):
+    """Three cheap checks, and the refusal to accept fewer."""
+    top = load("virt_rooms_top.json")
+    end = load("virt_rooms_end.json")
+    if uicheck.errors(uicheck.run_extremes([top, end])):
+        fail("a correct list graded at both ends must be clean")
+
+    one = uicheck.run_extremes([top, load("virt_rooms_top.json")])
+    if not [f for f in uicheck.errors(one) if f.rule == "UI-15/extremes"]:
+        fail("grading one end twice is grading a window, and has to say so — "
+             "otherwise a green run means the top of the list is fine")
+
+    # The end is where the fault is, and it names a row the other dump does
+    # not contain. Both ends, one command, and the two rows it can name.
+    bad = uicheck.run_extremes([load("virt_under_bar_top.json"),
+                                load("virt_under_bar_end.json")])
+    named = {f.where for f in uicheck.errors(bad) if f.rule == "TOUCH-22"}
+    if named != {"room_3", "room_39"}:
+        fail(f"a list running under the system bar is a finding at each end, "
+             f"naming the row that is under it there; got {named}")
+
+    # The template is laid out at its own origin, so it is byte-identical at
+    # every offset. A producer that dumped whatever was at hand instead is
+    # caught here and nowhere else.
+    d = json.loads((TREES / "virt_rooms_end.json").read_text())
+    d["templates"][0]["widgets"][0]["h"] = 30
+    drift = uicheck.run_extremes([top, uicheck.load(d)])
+    if not [f for f in uicheck.errors(drift) if f.rule == "UI-15/det"]:
+        fail("a template that changes with the scroll offset is not a "
+             "template, and the two dumps are the only thing that can see it")
+
+
+def test_paged_is_the_same_mechanism(fail):
+    """A viewport that jumps rather than slides, and the same rule. @req UI-15
+
+    The realisation rule is about what the viewport shows, not about how the
+    viewport moves — so a paged container realises the current page and
+    nothing else, for the same reason and with the same benefit. If this
+    needed a second code path then the first one was built as a scroll
+    feature and pagination was bolted onto it, which is the wrong artifact.
+    """
+    check(fail, "virt_page_remote.json", [],
+          "Twenty-seven keys, nine on a page, one page realised.")
+    s = load("virt_page_remote.json")
+    box = next(w for w in s.widgets if w.name == "keys")
+    if box.virt != "page":
+        fail("a paged collection says so in the same field a scrolling one "
+             "uses, or the two are separate mechanisms")
+    if box.items != 27 or box.real_n != 9:
+        fail(f"nine of twenty-seven keys realised; got {box.real_n} of "
+             f"{box.items}")
+    if box.margin != 0:
+        fail("a page turn is a full refresh the panel is already paying for; "
+             "there is no frame to protect and no reason to prefetch")
+    built = len([w for w in s.widgets if w.item_root is w and w.parent is box])
+    if built != 9:
+        fail(f"{built} keys built for a nine-key page")
+
+
+def test_margin_is_one_number(fail):
+    """The prefetch margin is a named constant in one place. @req UI-15"""
+    schema = json.loads((HERE / "lumilang.schema.json").read_text())
+    each = schema["$defs"]["node"]["properties"]["each"]["properties"]
+    if each["margin"]["default"] != uicheck.LAZY_MARGIN_ROWS:
+        fail(f"the schema's default margin "
+             f"({each['margin']['default']}) and uicheck's "
+             f"LAZY_MARGIN_ROWS ({uicheck.LAZY_MARGIN_ROWS}) are two copies "
+             f"of one measurement and they disagree")
+
+
 def main():
     bad = []
 
@@ -488,7 +682,11 @@ def main():
     for t in (test_hit_model, test_geometry, test_clipping, test_fixtures,
               test_exemptions, test_exit_rule, test_scrolling,
               test_millimetres_agree, test_derived_documents,
-              test_contrast, test_theme_grading):
+              test_contrast, test_theme_grading,
+              test_virtualised, test_template_is_graded_once,
+              test_virtualised_dump_is_about_the_list,
+              test_identity_does_not_travel, test_extremes,
+              test_paged_is_the_same_mechanism, test_margin_is_one_number):
         t(fail)
 
     n = len(list(TREES.glob("*.json")))
