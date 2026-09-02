@@ -377,7 +377,7 @@ void lumilang_set_emit_cb(lumilang_emit_cb_t cb)
  * no getter for an event descriptor's filter, so the only way a reader can
  * tell a tap verb from a value-change verb is which function is registered.
  * lumilang_node_verbs() below is that reader. */
-static void on_event(lv_event_t *e)
+static void on_tap(lv_event_t *e)
 {
     const char *emit = lv_event_get_user_data(e);
     lv_obj_t *obj = lv_event_get_target_obj(e);
@@ -391,13 +391,13 @@ static void on_event(lv_event_t *e)
 
 static void on_change(lv_event_t *e)
 {
-    on_event(e);
+    on_tap(e);
 }
 
 /* The carrier for a node's `note`. It does nothing and is never expected to
  * run for any reason but the object going away; what it is for is being a
  * distinct function pointer with a string attached, which is the same trick
- * on_event/on_change play above and is documented there. DELETE is the filter
+ * on_tap/on_change play above and is documented there. DELETE is the filter
  * because it is the one event every object gets exactly once and no document
  * can ask for, so nothing else is ever competing to be found here. */
 static void note_carrier(lv_event_t *e)
@@ -429,7 +429,7 @@ void lumilang_node_verbs(lv_obj_t *obj, const char **tap, const char **change)
         if (!d) continue;
         lv_event_cb_t cb = lv_event_dsc_get_cb(d);
         const char *verb = (const char *) lv_event_dsc_get_user_data(d);
-        if (cb == on_event && tap) *tap = verb;
+        if (cb == on_tap && tap) *tap = verb;
         else if (cb == on_change && change) *change = verb;
     }
 }
