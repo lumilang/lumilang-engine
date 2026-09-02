@@ -104,8 +104,24 @@ const char *lumilang_node_note(lv_obj_t *obj);
 
 /* A theme colour by name, for the few things the core draws that are not
  * documents - the gesture overlay - so they follow the same palette rather
- * than carrying a second one that drifts from it. @req UI-3 */
+ * than carrying a second one that drifts from it. @req UI-3
+ *
+ * The names, the derivation and the display classes are theme/lumilang_theme.h;
+ * this is the renderer's door to it, and it also accepts a `#rrggbb` literal
+ * for the rare thing that genuinely is a colour rather than a role. An
+ * unrecognised name resolves to `fg`, so a bad document is readable while it
+ * is being fixed. @req UI-11 */
 lv_color_t lumilang_token(const char *name);
+
+/* Whether `name` is a token this build knows (or a hex literal). For a
+ * checker: an unknown name is silently readable at render time on purpose, and
+ * something has to be able to say it was unknown. */
+bool lumilang_token_known(const char *name);
+
+/* Which of the six type roles a face is, or "" for one this build did not
+ * compile. The tree dump carries it so a contrast floor can be stated per
+ * role rather than guessed from a box height. @req UI-11 */
+const char *lumilang_font_role(const lv_font_t *f);
 
 /* The system gesture strips, in device pixels, as a safe-area inset applied to
  * the root of every document that does not say `"bleed": true`. @req UI-4

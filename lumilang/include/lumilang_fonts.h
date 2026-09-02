@@ -1,0 +1,29 @@
+/*
+ * The faces this build carries, and the six roles they answer to.
+ *
+ * Hearth's compact set, generated with lv_font_conv at 4 bpp from faces whose
+ * digits were frozen tabular first (`pyftfeatfreeze -f tnum`). That freeze is
+ * not decoration: Montserrat's digit advances are 299/166/257 units for 0/1/2,
+ * which is why every stock LVGL clock in the world twitches once a minute.
+ * lumilang/test_theme.py measures the advances rather than trusting the tool ran.
+ *
+ * Sizes are the compact size class at 167 dpi (design-language.md section 3),
+ * derived from x-height in millimetres. The regular, wide and round classes
+ * want 1.1x, 1.5x and 0.9x of these and are not compiled: composing a set per
+ * board is a build step that does not exist yet, and shipping four sets of six
+ * faces to a 4 MB part to avoid writing it would be the wrong trade. What a
+ * larger panel gets today is the compact set, which is small rather than
+ * wrong; research/decisions.md section 7's open question 5 is where that is decided.
+ */
+#pragma once
+
+#include "lvgl.h"
+
+LV_FONT_DECLARE(hearth_display_62)
+LV_FONT_DECLARE(hearth_numeral_44)
+LV_FONT_DECLARE(hearth_title_22)
+LV_FONT_DECLARE(hearth_body_17)
+LV_FONT_DECLARE(hearth_label_14)
+LV_FONT_DECLARE(hearth_caption_12)
+LV_FONT_DECLARE(icons_regular_24)
+LV_FONT_DECLARE(icons_fill_24)
