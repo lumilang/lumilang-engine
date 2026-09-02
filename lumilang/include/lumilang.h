@@ -61,11 +61,14 @@ int  lumilang_dpi(void);
  * 1.28" round display or a 2.4" square one, which is the same argument
  * lumilang_set_dpi() exists for.
  *
- * Nothing on a device tells it yet. panel_config_t carries a diagonal and no
- * shape, so a real panel is "rect" until the board files carry one; the host
- * harness passes it on the command line, which is how a document laid out for
- * a round panel can be looked at at all. Stated here rather than left as a
- * silent default. */
+ * A device tells it from its board file: panel.shape reaches panel_config_t
+ * through tools/boardgen.py and the probe's handover, and
+ * panel_display_start() sets it from there before the first layout (HW-11).
+ * The host harness still passes it on the command line, which is how a
+ * document laid out for a round panel is looked at where no such board
+ * exists, and a board that states a shape overrides that. A board that
+ * states none is "rect" - stated here rather than left as a silent default,
+ * and announced by panel_shape() rather than assumed quietly. */
 /* @req PLG-21 */
 void lumilang_set_shape(const char *shape);
 const char *lumilang_shape(void);
