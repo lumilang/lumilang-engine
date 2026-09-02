@@ -89,10 +89,10 @@
     "font",
     "opa"
   ],
-  "max_nodes": 60,
+  "max_nodes": 180,
   "max_layers": 4,
   "each_max": 64,
-  "pool_bytes_per_node": 800,
+  "pool_bytes_per_node": 576,
   "nav": {
     "mode": "gesture",
     "modes": [
