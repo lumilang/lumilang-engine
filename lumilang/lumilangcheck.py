@@ -206,8 +206,18 @@ def count_nodes(node):
     """Widgets this node will become. A template under `each` is built once
     per item up to `max` (16 when the document does not say), and that is
     what the pool sees; the checker has to count the same way or a list of
-    rooms passes with 20 nodes and exhausts the pool with 200."""
+    rooms passes with 20 nodes and exhausts the pool with 200.
+
+    A `button` or an `arc` that carries `text` is two widgets and not one: the
+    renderer centres a label inside it (lumilang.c, build()), counts it in its own
+    report, and the pool pays for it. Counting it as one was a 67% under-count
+    on the screen that most needs the arithmetic - the calculator's keypad is
+    24 document nodes and 40 widgets - which is a budget check that passes the
+    document that exhausts the pool. @req CAP-1
+    """
     own = 1
+    if node.get("t") in ("button", "arc") and "text" in node:
+        own += 1
     kids = node.get("children", [])
     if "each" in node and kids:
         return own + node["each"].get("max", 16) * count_nodes(kids[0])

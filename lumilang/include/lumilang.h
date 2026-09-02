@@ -9,6 +9,7 @@
  * 9.4.
  */
 #include <stdbool.h>
+#include <stddef.h>
 #include "esp_err.h"
 #include "lvgl.h"
 
@@ -148,6 +149,56 @@ float lumilang_scale(void);
 void     lumilang_set_seed(uint32_t seed);
 uint32_t lumilang_seed(void);
 uint32_t lumilang_rand(void);
+
+/* The widget budget, and the device's own refusal to build past it. @req CAP-1
+ *
+ * `lumilangcheck` has counted a document's nodes against a manifest since CAP-1
+ * was first answered, and that is the right place for it: an error can be
+ * reported on a server. What was still open is the other end - a device
+ * receiving an over-budget document from an older or buggy server built it
+ * anyway, and LVGL does not truncate quietly when its pool runs out, it halts
+ * inside LV_ASSERT_MALLOC's `while (1)`. A panel that stops where it stands is
+ * a DEV-9 failure as well as a CAP-1 one.
+ *
+ * So the same arithmetic runs here, before a single widget is created, and the
+ * render is refused with ESP_ERR_NO_MEM rather than attempted. A refusal
+ * leaves the screen that is already on the glass exactly as it was, which is
+ * what makes it safe to be strict: the cost of refusing is a screen that did
+ * not change, and the cost of not refusing is a panel that never comes back.
+ *
+ * Two ceilings, because they answer different questions:
+ *
+ *  - `lumilang_max_nodes()` is the stated one - "the maximum widgets per screen
+ *    is documented and enforced", CAP-1's first line. Zero means derive it
+ *    from the pool at first use (total / LUMILANG_POOL_BYTES_PER_NODE), so a
+ *    board with a bigger pool is not held to a smaller board's constant.
+ *  - the pool's *free* space at the moment of the render, which is the one
+ *    that actually caught this: three resident OS screens and a keypad each
+ *    fit on their own and did not fit together.
+ */
+#define LUMILANG_POOL_BYTES_PER_NODE 800
+void lumilang_set_max_nodes(int n);
+int  lumilang_max_nodes(void);
+
+/* Copy `in` into `out` as the body of a JSON string - `"` and `\` escaped,
+ * control characters as \u00XX - truncating rather than overrunning.
+ *
+ * Here because the panel's own screens build their state documents out of
+ * strings nobody in this tree chose: an SSID is whatever a router broadcast,
+ * a version is whatever was compiled in, an OTA progress line is whatever the
+ * update server said. One of those containing a quote is a state document
+ * that does not parse, a render that is refused, and - before this existed -
+ * a screen that did not come back. */
+void lumilang_json_escape(char *out, size_t n, const char *in);
+
+/* Whether a finger is on the glass right now.
+ *
+ * A screen built from a document is replaced wholesale when its state
+ * changes, so a press whose target is deleted between the finger going down
+ * and coming up is a press that does nothing. A screen that re-renders on a
+ * timer therefore asks this first and waits: one late tick is cheaper than a
+ * button that ignores one press in five. lumilang/TOUCH.md rule 6. */
+bool lumilang_touch_down(void);
 
 /* Render a document into a container somebody else owns, without touching the
  * active screen. The settings sheet is drawn this way, onto lv_layer_top(), so

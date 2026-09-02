@@ -1080,6 +1080,15 @@ def check_round(s):
     a layout that fills a bounding box puts controls in pixels the glass does
     not have, and every emulator screenshot of it looks fine because the
     emulator's framebuffer is a rectangle.
+
+    A row scrolled entirely out of a list is not this, and used to be reported
+    as it: `visible_rect` clips it to nothing somewhere off the curve, all four
+    of a zero-sized rectangle's corners are the same point, and the point is
+    outside the circle - so a network picker on a round panel failed on its
+    fourth row, which is not on the glass at all and is one drag from being
+    both on it and the right size. That is the finding `check_below_fold`
+    already makes in the words that fit, and `check_reachable` skips folded
+    targets for the same reason.
     """
     out = []
     if s.panel.shape != "round":
@@ -1087,7 +1096,14 @@ def check_round(s):
     cx, cy = s.panel.w / 2.0, s.panel.h / 2.0
     rad = min(cx, cy)
     for w in s.targets:
+        if s.folded(w):
+            continue
         vx, vy, vw, vh = w.visible_rect(s.panel)
+        if vw <= 0 or vh <= 0:
+            # Clipped to nothing by something that is not a fold. That is a
+            # finding, and check_reachable's - "on screen in the tree, absent
+            # from the glass" - not a statement about corners.
+            continue
         corners = [(vx, vy), (vx + vw, vy), (vx, vy + vh), (vx + vw, vy + vh)]
         outside = [c for c in corners if math.hypot(c[0] - cx, c[1] - cy) > rad]
         if outside:

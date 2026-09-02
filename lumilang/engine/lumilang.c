@@ -57,6 +57,43 @@ lv_color_t lumilang_token(const char *name)
     return lv_color_hex(0xe6edf3);
 }
 
+/* Copy `in` into `out` as the body of a JSON string. lumilang.h says why this is
+ * the renderer's business and not each caller's. Truncates rather than
+ * overrunning, and truncates on a whole escape: half a
+ * six-character \u sequence is a document that does not parse, which is the failure this exists to prevent. */
+void lumilang_json_escape(char *out, size_t n, const char *in)
+{
+    size_t at = 0;
+    if (!out || n == 0) return;
+    for (const unsigned char *p = (const unsigned char *) (in ? in : ""); *p; p++) {
+        char esc[8];
+        int len;
+        if (*p == '"' || *p == '\\') {
+            esc[0] = '\\'; esc[1] = (char) *p; len = 2;
+        } else if (*p < 0x20) {
+            len = snprintf(esc, sizeof(esc), "\\u%04x", *p);
+        } else {
+            esc[0] = (char) *p; len = 1;
+        }
+        if (at + (size_t) len + 1 > n) break;
+        memcpy(out + at, esc, (size_t) len);
+        at += (size_t) len;
+    }
+    out[at] = '\0';
+}
+
+/* Whether a finger is on the glass. See lumilang.h. */
+bool lumilang_touch_down(void)
+{
+    for (lv_indev_t *d = lv_indev_get_next(NULL); d; d = lv_indev_get_next(d)) {
+        if (lv_indev_get_type(d) == LV_INDEV_TYPE_POINTER &&
+            lv_indev_get_state(d) == LV_INDEV_STATE_PRESSED) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /* Font *roles*, never pixel sizes: a document cannot ask for a face the
  * device does not carry. */
 static const lv_font_t *font_role(const char *role)
@@ -1163,6 +1200,24 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
         if (chg)  lv_obj_add_event_cb(o, on_change, LV_EVENT_VALUE_CHANGED, (void *) chg);
     }
 
+    /* A value *display* takes no press. SPEC.md section 2 divides the three
+     * value types the way LVGL does not: `slider` is also an input, `arc` and
+     * `bar` are readings. LVGL makes all three clickable in their
+     * constructors, so a progress bar in a document arrived on the glass as a
+     * widget that takes a press and does nothing with it - which is exactly
+     * the finding uicheck reports as TOUCH-2, on a screen whose document had
+     * no way to silence it, because there is no property that says "not a
+     * control". Found by grading the clock screen while an update was
+     * running (@req UI-10); the same bar has been in every document with a
+     * progress reading since layers landed.
+     *
+     * Only when the node carries no action of its own: a document may hang a
+     * tap on anything, and one that did has just had CLICKABLE put back on
+     * above. @req UI-2 */
+    if ((!strcmp(t, "bar") || !strcmp(t, "arc")) && !P(c, node, "on")) {
+        lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
+    }
+
     /* --- the system gesture strips --- @req UI-4
      *
      * A node whose whole interaction is a drag - a slider or an arc against
@@ -1618,6 +1673,127 @@ static void build_layers(ctx_t *c, const cJSON *doc, int32_t disp_w, int32_t dis
     }
 }
 
+/* --------------------------------------------------------------- budget --- */
+
+/* What a document will cost, counted the way lumilang/lumilangcheck.py counts it.
+ *
+ * The two have to agree or the check is theatre: a server that passes a
+ * document the device then refuses is a fleet that cannot publish, and a
+ * server that passes one the device cannot build is CAP-1 unfixed. So this is
+ * lumilangcheck's count_nodes() transliterated - a node is one widget, a
+ * template under `each` is built once per `max` (16 when the document does
+ * not say) because that is what the pool sees, and a layer costs its holder,
+ * its scrim and its sheet before its first node.
+ *
+ * It counts the document rather than the size class, which is deliberately
+ * pessimistic: a `when` patch may hide a subtree on this panel, and counting
+ * the branch not taken means the budget is the same number on every panel in
+ * the fleet. A ceiling that moved with the geometry would be a ceiling nobody
+ * could state. @req CAP-1 */
+static int count_nodes(const cJSON *node)
+{
+    if (!cJSON_IsObject(node)) return 0;
+    /* A `button` or an `arc` carrying `text` is two widgets: build() centres a
+     * label inside it and counts it in the report, and the pool pays for both.
+     * Counting it as one under-counted a keypad in this tree by 67% - 24
+     * document nodes, 40 widgets - which is the shape of screen the budget
+     * exists for. Counted even when the text is a binding that may resolve to
+     * nothing: a ceiling that depended on the state would not be a ceiling. */
+    int own = 1;
+    const cJSON *t = cJSON_GetObjectItem(node, "t");
+    if (cJSON_IsString(t) && cJSON_GetObjectItem(node, "text") &&
+        (!strcmp(t->valuestring, "button") || !strcmp(t->valuestring, "arc"))) {
+        own++;
+    }
+    const cJSON *kids = cJSON_GetObjectItem(node, "children");
+    const cJSON *each = cJSON_GetObjectItem(node, "each");
+    if (cJSON_IsObject(each) && cJSON_IsArray(kids) && cJSON_GetArraySize(kids)) {
+        const cJSON *mx = cJSON_GetObjectItem(each, "max");
+        int max = cJSON_IsNumber(mx) ? (int) mx->valuedouble : LUMILANG_EACH_DEFAULT_MAX;
+        if (max < 0) max = 0;
+        return own + max * count_nodes(cJSON_GetArrayItem(kids, 0));
+    }
+    int n = own;
+    const cJSON *k;
+    cJSON_ArrayForEach(k, kids) n += count_nodes(k);
+    return n;
+}
+
+static int count_doc(const cJSON *doc)
+{
+    int n = count_nodes(cJSON_GetObjectItem(doc, "root"));
+    const cJSON *layers = cJSON_GetObjectItem(doc, "layers"), *l;
+    cJSON_ArrayForEach(l, layers) {
+        n += 3 + count_nodes(cJSON_GetObjectItem(l, "root"));
+    }
+    return n;
+}
+
+static int s_max_nodes;
+
+void lumilang_set_max_nodes(int n)
+{
+    s_max_nodes = n > 0 ? n : 0;
+}
+
+int lumilang_max_nodes(void)
+{
+    if (s_max_nodes > 0) {
+        return s_max_nodes;
+    }
+    /* Derived from the pool this build actually has, once, and then stated.
+     * A constant here would be a second copy of a number the linker already
+     * knows - and the wrong copy on the first board with more memory. */
+    lv_mem_monitor_t m;
+    lv_mem_monitor(&m);
+    int derived = (int) (m.total_size / LUMILANG_POOL_BYTES_PER_NODE);
+    return derived > 0 ? derived : 1;
+}
+
+/* Refuse a document that will not fit, before anything is built.
+ *
+ * Two questions, and a document has to pass both. The stated ceiling is what
+ * CAP-1 asks to be "documented and enforced" and it does not move: a
+ * document over it is over it on an empty panel too, and is a bug in whoever
+ * sent it. The live headroom is what actually failed here - three OS screens
+ * that fit, plus a keypad that fits, that did not fit together - and it moves
+ * with whatever else is on the glass.
+ *
+ * The estimate is deliberately the same 800 bytes a node that lumilangcheck and
+ * the capability manifest use, and it is an over-estimate of what most nodes
+ * cost. That direction is the safe one: the cost of refusing a render that
+ * would have fitted is a screen that did not change and a line in the log
+ * saying so, and the cost of the other direction is a panel in
+ * `while (1)`. */
+static esp_err_t budget_check(const cJSON *doc, int *counted)
+{
+    int nodes = count_doc(doc);
+    if (counted) *counted = nodes;
+
+    int limit = lumilang_max_nodes();
+    if (nodes > limit) {
+        ESP_LOGE(TAG, "refusing a %d-node document: this panel builds at most "
+                      "%d (%d bytes of pool per node). Nothing was drawn and "
+                      "the screen that is up stays up.",
+                 nodes, limit, LUMILANG_POOL_BYTES_PER_NODE);
+        return ESP_ERR_NO_MEM;
+    }
+
+    lv_mem_monitor_t m;
+    lv_mem_monitor(&m);
+    size_t need = (size_t) nodes * LUMILANG_POOL_BYTES_PER_NODE;
+    if (need > m.free_size) {
+        ESP_LOGE(TAG, "refusing a %d-node document: it needs about %u bytes of "
+                      "widget pool and %u are free (%u%% used, largest block "
+                      "%u). Nothing was drawn and the screen that is up stays "
+                      "up.",
+                 nodes, (unsigned) need, (unsigned) m.free_size,
+                 (unsigned) m.used_pct, (unsigned) m.free_biggest_size);
+        return ESP_ERR_NO_MEM;
+    }
+    return ESP_OK;
+}
+
 /* The ground a document is built on: the screen, or the container a sheet is
  * rendered into. Identical either way, so a sheet is themed like a screen. */
 static void style_ground(lv_obj_t *o)
@@ -1665,6 +1841,15 @@ static esp_err_t render_tree(lv_obj_t *parent, const char *doc_json,
         return ESP_ERR_NOT_SUPPORTED;
     }
 
+    /* Before anything is built, and before the caller has given up the
+     * screen that is on the glass: a refusal here has to cost nothing but a
+     * log line. @req CAP-1 */
+    esp_err_t fit = budget_check(doc, NULL);
+    if (fit != ESP_OK) {
+        cJSON_Delete(doc); if (state) cJSON_Delete(state);
+        return fit;
+    }
+
     ctx_t c = { .styles = cJSON_GetObjectItem(doc, "styles"),
                 .state = state, .rep = report };
     resolve_classes(&c, disp_w, disp_h);
@@ -1689,6 +1874,12 @@ static esp_err_t render_tree(lv_obj_t *parent, const char *doc_json,
         return ESP_ERR_INVALID_RESPONSE;         /* refuse to show nothing */
     }
     if (with_layers) {
+        /* The layers belong to the document that is being replaced, and they
+         * come down here rather than in lumilang_render() so that a render
+         * refused for budget leaves the screen on the glass *with* its
+         * overlays. A modal taken away by a render that never happened is
+         * exactly the kind of half-state DEV-9 is about. */
+        layers_clear();
         build_layers(&c, doc, disp_w, disp_h, report->inset);
     } else if (cJSON_GetObjectItem(doc, "layers")) {
         /* A sheet is already on the top layer; a layer over a sheet is a
@@ -1743,25 +1934,32 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
     s_n_keep = 0;
     if (lv_screen_active()) collect_scroll(lv_screen_active());
 
-    /* The old screen's layers go with the old screen, and before the new
-     * ones are built: on_screen_deleted() clears whatever layers exist when
-     * a tracked screen dies, so the old screen is detached from tracking
-     * here and its layers taken down by hand, in that order. */
     lv_obj_t *old = lv_screen_active();
-    s_scr = NULL;
-    layers_clear();
-
     lv_obj_t *scr = lv_obj_create(NULL);
     style_ground(scr);
 
+    /* Nothing that cannot be undone happens before this returns. render_tree()
+     * refuses a document that does not fit the pool (@req CAP-1) and takes the
+     * old screen's layers down only once it is past that point, so a refusal
+     * leaves the panel exactly as it was: the screen still loaded, its
+     * overlays still up, and a line in the log saying which document was too
+     * big for what was free. That is the answer CAP-1 has been owed - "an
+     * error, not a quiet partial screen" - and it is DEV-9's answer too,
+     * because the thing that is still on the glass is the last thing that
+     * worked rather than a blank. */
     cJSON *doc = NULL, *state = NULL;
     esp_err_t err = render_tree(scr, doc_json, state_json, report,
                                 s_safe_inset, true, &doc, &state);
     if (err != ESP_OK) {
         lv_obj_delete(scr);
-        layers_clear();
         return err;
     }
+
+    /* From here the replacement is going to happen, so the old screen stops
+     * being the tracked one: on_screen_deleted() clears whatever layers exist
+     * when a tracked screen dies, and the layers that exist now are the new
+     * document's. */
+    s_scr = NULL;
 
     /* Layout first, then put each list back where it was: scrolling to an
      * offset means nothing until the content has a height. */
