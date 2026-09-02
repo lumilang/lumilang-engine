@@ -1,0 +1,720 @@
+#!/usr/bin/env python3
+# @req UI-11
+# @req UI-13
+"""
+Every codepoint a document draws must exist in the face its role resolves to.
+
+The render checks prove determinism and grade tree dumps. A dump records that a
+label exists, carries font role `label`, and has text U+F015. It cannot record
+that hearth_label_14 has no glyph at 0xF015, so LVGL drew a hollow box. Tofu is
+byte-identical between runs, so it passes uicheck and it passes the determinism
+check, and it reached a person's board as "the icons are just rectangles".
+
+This closes that gap, and it needs neither a board nor a render. Both halves are
+in the tree and both are exact:
+
+  * the faces      panel/main/theme/*.c are lv_font_conv output, and their
+                   `lv_font_fmt_txt_cmap_t` tables say precisely which
+                   codepoints they carry. Parsed, not assumed - the generator
+                   line at the top of the file is a comment and comments drift.
+  * the documents   lumilang documents, the OS screens' documents built as C string
+                   literals in panel/main, and every plugin manifest's `icon`.
+
+...joined by the renderer's own role table, read out of lumilang.c's font_role() so
+this cannot drift from what the panel actually does.
+
+    python3 lumilang/glyphcheck.py            # every document in the tree
+    python3 lumilang/glyphcheck.py --list     # what each face carries
+"""
+
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PANEL_MAIN = ROOT / "panel" / "main"
+THEME = PANEL_MAIN / "theme"
+PLUGINS = ROOT / "plugin" / "plugins"
+
+
+class Refused(Exception):
+    """The check could not be performed. Never a pass."""
+
+
+# ---------------------------------------------------------------- the faces
+
+# lv_font_conv writes one of four cmap forms. TINY means the glyph ids run
+# consecutively from glyph_id_start; FULL carries an offset list. Only the
+# codepoints matter here, and for those the pairs behave identically: FORMAT0
+# is a contiguous run from range_start, SPARSE is range_start plus each entry
+# of unicode_list.
+_CMAP_ENTRY = re.compile(
+    r"\.range_start\s*=\s*(\d+)\s*,\s*"
+    r"\.range_length\s*=\s*(\d+)\s*,\s*"
+    r"\.glyph_id_start\s*=\s*\d+\s*,\s*"
+    r"\.unicode_list\s*=\s*(NULL|[A-Za-z_][A-Za-z0-9_]*)\s*,\s*"
+    r"\.glyph_id_ofs_list\s*=\s*(?:NULL|[A-Za-z_][A-Za-z0-9_]*)\s*,\s*"
+    r"\.list_length\s*=\s*(\d+)\s*,\s*"
+    r"\.type\s*=\s*LV_FONT_FMT_TXT_CMAP_(\w+)",
+    re.S,
+)
+
+_UNI_LIST = re.compile(
+    r"static\s+const\s+uint16_t\s+([A-Za-z_][A-Za-z0-9_]*)\s*\[\s*\]\s*=\s*\{(.*?)\}\s*;",
+    re.S,
+)
+
+# `const lv_font_t hearth_label_14 = {` - the name the linker and font_role() use.
+_FONT_SYM = re.compile(r"\b(?:const\s+)?lv_font_t\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\{")
+
+
+def strip_c_comments(src):
+    """Comments only. String literals are preserved intact, because the
+    documents this file also has to read live inside them."""
+    out = []
+    i, n = 0, len(src)
+    while i < n:
+        c = src[i]
+        if c == '"':
+            j = i + 1
+            while j < n:
+                if src[j] == "\\":
+                    j += 2
+                    continue
+                if src[j] == '"':
+                    break
+                j += 1
+            out.append(src[i:j + 1])
+            i = j + 1
+        elif c == "'":
+            j = i + 1
+            while j < n:
+                if src[j] == "\\":
+                    j += 2
+                    continue
+                if src[j] == "'":
+                    break
+                j += 1
+            out.append(src[i:j + 1])
+            i = j + 1
+        elif src.startswith("/*", i):
+            j = src.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            out.append("\n" * src.count("\n", i, j) or " " * (j - i))
+            i = j
+        elif src.startswith("//", i):
+            j = src.find("\n", i)
+            i = n if j < 0 else j
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
+def parse_font(path):
+    """(symbol, set-of-codepoints, line_height) from one lv_font_conv .c file."""
+    src = strip_c_comments(path.read_text(errors="replace"))
+
+    lists = {}
+    for name, body in _UNI_LIST.findall(src):
+        vals = [v.strip() for v in body.replace("\n", " ").split(",") if v.strip()]
+        lists[name] = [int(v, 0) for v in vals]
+
+    cps = set()
+    seen = 0
+    for rs, rl, ulist, llen, kind in _CMAP_ENTRY.findall(src):
+        seen += 1
+        rs, rl, llen = int(rs), int(rl), int(llen)
+        if kind.startswith("FORMAT0"):
+            cps.update(range(rs, rs + rl))
+        elif kind.startswith("SPARSE"):
+            if ulist == "NULL":
+                raise Refused(f"{path.name}: a SPARSE cmap with no unicode_list")
+            got = lists.get(ulist)
+            if got is None:
+                raise Refused(f"{path.name}: cmap names {ulist}, which is not in the file")
+            if len(got) != llen:
+                raise Refused(f"{path.name}: {ulist} has {len(got)} entries, "
+                              f"cmap says list_length {llen}")
+            cps.update(rs + off for off in got)
+        else:
+            raise Refused(f"{path.name}: unknown cmap type {kind}")
+    if not seen:
+        raise Refused(f"{path.name}: no lv_font_fmt_txt_cmap_t entries - "
+                      f"this parser no longer understands lv_font_conv's output")
+
+    syms = _FONT_SYM.findall(src)
+    if not syms:
+        raise Refused(f"{path.name}: no lv_font_t definition found")
+    # The file guards LVGL 8 and 9 forms of the same symbol; they are one font.
+    sym = syms[0]
+    if any(s != sym for s in syms):
+        raise Refused(f"{path.name}: more than one lv_font_t: {sorted(set(syms))}")
+
+    m = re.search(r"\.line_height\s*=\s*(\d+)", src)
+    return sym, cps, int(m.group(1)) if m else 0
+
+
+def load_faces(wanted):
+    """Every face this build compiles, by its linker symbol.
+
+    panel/main/CMakeLists.txt is the list, because that is what decides what is
+    in the image; a .c in theme/ that nobody compiles is not a face you can draw
+    with, and one compiled from elsewhere still is.
+    """
+    cml = (PANEL_MAIN / "CMakeLists.txt").read_text()
+    names = re.findall(r'"(theme/[A-Za-z0-9_]+\.c)"', cml)
+    faces = {}
+    for rel in names:
+        p = PANEL_MAIN / rel
+        if not p.exists():
+            raise Refused(f"CMakeLists.txt compiles {rel}, which is not in the tree")
+        try:
+            sym, cps, lh = parse_font(p)
+        except Refused:
+            continue                      # theme/lumilang_theme.c is not a face
+        faces[sym] = {"cps": cps, "line_height": lh, "path": p}
+
+    # The built-in faces are compiled by LVGL itself when sdkconfig asks for
+    # them, so they are as real as the generated ones and a fallback may name
+    # them. Same parser: they are lv_font_conv output too. Only the ones the
+    # chain actually names are read - sdkconfig enables four sizes, the chain
+    # uses one, and parsing the other three is most of this check's runtime.
+    enabled = set()
+    for name in ("sdkconfig.defaults", "sdkconfig.qemu"):
+        cfg = ROOT / "panel" / name
+        if cfg.exists():
+            enabled.update("lv_font_montserrat_" + n for n in
+                           re.findall(r"^CONFIG_LV_FONT_MONTSERRAT_(\d+)=y",
+                                      cfg.read_text(), re.M))
+    for sym in sorted(wanted):
+        if sym in faces or not sym.startswith("lv_font_"):
+            continue
+        if sym not in enabled:
+            raise Refused("the fallback chain names " + sym + ", which no "
+                          "sdkconfig enables - the image would not link")
+        fp = lvgl_font_path(sym + ".c")
+        if fp is None:
+            raise Refused(sym + " is named by the fallback chain and its source "
+                          "is not reachable, so this check cannot say what it carries")
+        s2, cps, lh = parse_font(fp)
+        faces[s2] = {"cps": cps, "line_height": lh, "path": fp}
+    return faces
+
+
+def lvgl_font_path(name):
+    """LVGL's own font sources, wherever this environment keeps them."""
+    roots = []
+    if os.environ.get("LVGL_DIR"):
+        roots.append(Path(os.environ["LVGL_DIR"]))
+    roots += [ROOT / "panel" / "managed_components", Path("/opt/tinylab/lvgl")]
+    for r in roots:
+        if not r.exists():
+            continue
+        p = r / "src" / "font" / name
+        if p.exists():
+            return p
+        hit = next(iter(sorted(r.rglob(f"src/font/{name}"))), None)
+        if hit:
+            return hit
+    return None
+
+
+# ------------------------------------------------------- the renderer's roles
+
+_ROLE_LINE = re.compile(r'!strcmp\(role,\s*"([a-z_]+)"\)', re.S)
+
+
+def load_roles():
+    """role -> face symbol, read out of lumilang.c's font_role().
+
+    Reversing this by hand into a table here is the mistake that makes a check
+    pass while the panel draws something else, so it is read from the function
+    that decides it. The default arm is a role too - documents that name no font
+    get it - and it is recorded under the empty name.
+    """
+    src = strip_c_comments((PANEL_MAIN / "lumilang.c").read_text())
+    m = re.search(r"static\s+const\s+lv_font_t\s*\*font_role\(const\s+char\s*\*role\)\s*\{(.*?)\n\}",
+                  src, re.S)
+    if not m:
+        raise Refused("lumilang.c: font_role() is not where this check expects it; "
+                      "the role table cannot be read and nothing can be graded")
+    body = m.group(1)
+    roles = {}
+    for line in body.splitlines():
+        ret = re.search(r"return\s+&([A-Za-z_][A-Za-z0-9_]*)\s*;", line)
+        if not ret:
+            continue
+        names = _ROLE_LINE.findall(line)
+        if names:
+            for n in names:
+                roles[n] = ret.group(1)
+        else:
+            roles[""] = ret.group(1)      # the default arm
+    if "" not in roles:
+        raise Refused("lumilang.c: font_role() has no default arm this check can find")
+    return roles
+
+
+def chain_rows():
+    """LUMILANG_FALLBACK(wrapper, base, behind), as written in lumilang_fonts.c."""
+    src_path = THEME / "lumilang_fonts.c"
+    if not src_path.exists():
+        raise Refused("panel/main/theme/lumilang_fonts.c is missing: the fallback "
+                      "chain cannot be read, and without it this check would "
+                      "grade every role against a face LVGL may not stop at")
+    src = strip_c_comments(src_path.read_text())
+    rows = re.findall(r"LUMILANG_FALLBACK\(\s*([A-Za-z0-9_]+)\s*,\s*"
+                      r"([A-Za-z0-9_]+)\s*,\s*([A-Za-z0-9_]+)\s*\)", src)
+    rows = [r for r in rows if r[0] != "wrapper"]      # the #define itself
+    if not rows:
+        raise Refused("lumilang_fonts.c states no LUMILANG_FALLBACK rows")
+    return rows
+
+
+def chain_symbols():
+    """The faces the chain names, so load_faces() reads those and no others."""
+    return {n for row in chain_rows() for n in row[1:]}
+
+
+def load_fallbacks(faces):
+    """The face a role names -> the concrete faces LVGL will search, in order.
+
+    lv_font_t.fallback is resolved recursively (lv_font.c walks `f = f->fallback`
+    until a face has the glyph), so what a role can actually draw is the union
+    along its chain. The chain is one table - LUMILANG_FALLBACK(wrapper, base,
+    behind) in panel/main/theme/lumilang_fonts.c - and this reads that table rather
+    than restating it, because a check that carries its own copy of the thing it
+    is checking is a check that can agree with itself while the panel disagrees.
+    """
+    rows = chain_rows()
+
+    base = {w: b for w, b, _ in rows}
+    behind = {w: n for w, _, n in rows}
+    for w, b, n in rows:
+        if b not in faces:
+            raise Refused(f"lumilang_fonts.c: {w} wraps {b}, which this build does "
+                          f"not compile")
+        if n not in faces and n not in base:
+            raise Refused(f"lumilang_fonts.c: {w} falls back to {n}, which is neither "
+                          f"a compiled face nor another wrapper - on the panel that "
+                          f"is a font pointer into nothing")
+
+    chains = {}
+    for w in base:
+        chain, seen, cur = [], set(), w
+        while cur:
+            if cur in seen:
+                raise Refused(f"the fallback chain from {w} is a cycle through "
+                              f"{cur}; lv_font_get_glyph_dsc walks it until it "
+                              f"runs out, and it never would")
+            seen.add(cur)
+            if cur in base:
+                chain.append(base[cur])
+                cur = behind[cur]
+            else:
+                chain.append(cur)
+                cur = None
+        chains[w] = chain
+    # A face named directly by a role, with no wrapper, is its own chain.
+    for sym in faces:
+        chains.setdefault(sym, [sym])
+    return chains
+
+
+# ------------------------------------------------------------- the documents
+
+# A node's font comes from a *style*, never from the node (apply_style_obj in
+# lumilang.c reads "font" off the style object), and LVGL inherits text_font from
+# the parent. So the role a string is drawn in is the nearest `font` at or above
+# it, and the ground is `body` (style_ground). A conditional `s` may take either
+# branch at runtime, so both count: a glyph that is only in one branch's face is
+# a box the moment the state flips.
+def _style_fonts(styles, ref, out):
+    if isinstance(ref, str):
+        st = styles.get(ref)
+        if isinstance(st, dict) and isinstance(st.get("font"), str):
+            out.add(st["font"])
+    elif isinstance(ref, list):
+        for r in ref:
+            _style_fonts(styles, r, out)
+    elif isinstance(ref, dict) and "$" in ref:
+        for branch in ("then", "else"):
+            if branch in ref:
+                _style_fonts(styles, ref[branch], out)
+
+
+def walk_doc(doc, on_text, on_state_role):
+    """Every literal string a document draws, with the roles it may be drawn in.
+
+    `on_text(text, roles, where)` for a literal; `on_state_role(key, roles)` for
+    text bound to the state, whose value this check cannot see but whose faces
+    it can still name.
+    """
+    styles = doc.get("styles") if isinstance(doc.get("styles"), dict) else {}
+
+    def rec(node, roles, path):
+        if not isinstance(node, dict):
+            return
+        here = set()
+        if "s" in node:
+            _style_fonts(styles, node["s"], here)
+        roles = here if here else roles
+
+        for key in ("text", "label", "title"):
+            v = node.get(key)
+            where = f"{path}.{key}"
+            if isinstance(v, str):
+                on_text(v, roles, where)
+            elif isinstance(v, dict) and "$" in v:
+                on_state_role(v["$"], roles)
+
+        kids = node.get("children")
+        if isinstance(kids, list):
+            for i, k in enumerate(kids):
+                rec(k, roles, f"{path}.children[{i}]")
+
+    # style_ground: the document's ground is `body`, and every node inherits it
+    # until a style says otherwise.
+    rec(doc.get("root"), {"body"}, "root")
+
+
+# ------------------------------------- OS screens, built as C string literals
+
+_SYMBOL_DEF = re.compile(r'#define\s+(LV_SYMBOL_[A-Z0-9_]+)\s+"((?:[^"\\]|\\.)*)"')
+_LOCAL_DEF = re.compile(r'^\s*#define\s+([A-Z][A-Z0-9_]*)\s+"((?:[^"\\]|\\.)*)"\s*$', re.M)
+
+
+def c_unescape(s):
+    """C string escapes, including the \\xNN bytes LVGL writes its symbols as.
+    The result is bytes-then-UTF-8, because "\\xEF\\x80\\x95" is one codepoint
+    and decoding it byte by byte would make it three."""
+    out = bytearray()
+    i, n = 0, len(s)
+    while i < n:
+        if s[i] != "\\":
+            out.extend(s[i].encode())
+            i += 1
+            continue
+        c = s[i + 1]
+        if c == "x":
+            j = i + 2
+            while j < n and j < i + 4 and s[j] in "0123456789abcdefABCDEF":
+                j += 1
+            out.append(int(s[i + 2:j], 16))
+            i = j
+        elif c in "01234567":
+            j = i + 1
+            while j < n and j < i + 4 and s[j] in "01234567":
+                j += 1
+            out.append(int(s[i + 1:j], 8))
+            i = j
+        else:
+            out.extend({"n": b"\n", "t": b"\t", "r": b"\r", "0": b"\0",
+                        "\\": b"\\", '"': b'"', "'": b"'"}.get(c, c.encode()))
+            i += 2
+    return out.decode("utf-8", errors="replace")
+
+
+def load_symbols():
+    """LV_SYMBOL_* -> the text it expands to, from LVGL's own header."""
+    p = lvgl_font_path("../font/lv_symbol_def.h")
+    if p is None or not p.exists():
+        for r in ([Path(os.environ["LVGL_DIR"])] if os.environ.get("LVGL_DIR") else []) + \
+                 [ROOT / "panel" / "managed_components", Path("/opt/tinylab/lvgl")]:
+            hit = next(iter(sorted(r.rglob("lv_symbol_def.h"))), None) if r.exists() else None
+            if hit:
+                p = hit
+                break
+    if p is None or not p.exists():
+        raise Refused("lv_symbol_def.h is not reachable, so LV_SYMBOL_* in the OS "
+                      "screens cannot be resolved and this check would be blind to them")
+    return {n: c_unescape(v) for n, v in _SYMBOL_DEF.findall(p.read_text())}
+
+
+_LITERAL = re.compile(r'"((?:[^"\\]|\\.)*)"')
+_FMT = re.compile(r"%[-+ #0]*[0-9.*]*(?:hh|h|ll|l|j|z|t|L)?([diouxXeEfgGaAcspn%])")
+
+
+def c_runs(src, macros):
+    """Maximal runs of adjacent string literals, in source order, with macros
+    expanded. A run is one C string constant however many lines it was typed
+    across, which is how every document in panel/main is written."""
+    runs = []
+    tokens = re.finditer(r'"(?:[^"\\]|\\.)*"|[A-Za-z_][A-Za-z0-9_]*|\S', src)
+    cur, start = None, 0
+    for t in tokens:
+        text = t.group(0)
+        if text.startswith('"'):
+            piece = c_unescape(text[1:-1])
+        elif text in macros:
+            piece = macros[text]
+        else:
+            if cur is not None:
+                runs.append((start, cur))
+                cur = None
+            continue
+        if cur is None:
+            cur, start = piece, src.count("\n", 0, t.start()) + 1
+        else:
+            cur += piece
+    if cur is not None:
+        runs.append((start, cur))
+    return runs
+
+
+def defmt(s):
+    """printf conversions stand in for text this check cannot see. A %s is a
+    runtime string and is graded where it is written, not here."""
+    return _FMT.sub(lambda m: "%" if m.group(1) == "%" else
+                    ("0" if m.group(1) in "diouxX" else "X"), s)
+
+
+def c_documents(path, macros):
+    """The lumilang documents a panel source builds, reconstructed.
+
+    They are string constants - `static const char DOC[] = "{\\"lumilang\\":1..."`
+    or a run of snprintf format strings appended in order - so concatenating the
+    runs from the one that opens `{"lumilang":` until the braces balance gives back
+    the document the renderer will parse. Returns (line, doc) pairs and the runs
+    that were not part of any document.
+    """
+    src = strip_c_comments(path.read_text(errors="replace"))
+    runs = c_runs(src, macros)
+    docs, loose = [], []
+    buf, line, depth, open_ = None, 0, 0, False
+    for ln, text in runs:
+        if buf is None and not text.lstrip().startswith('{"lumilang"'):
+            loose.append((ln, text))
+            continue
+        if buf is None:
+            buf, line, depth, open_ = "", ln, 0, False
+        buf += defmt(text)
+        for ch in defmt(text):
+            if ch == "{":
+                depth += 1
+                open_ = True
+            elif ch == "}":
+                depth -= 1
+        if open_ and depth <= 0:
+            try:
+                docs.append((line, json.loads(buf)))
+            except json.JSONDecodeError as e:
+                raise Refused(f"{path.name}:{line}: this check reconstructed the "
+                              f"document from its string literals and could not parse "
+                              f"the result ({e}). It cannot grade what it cannot read, "
+                              f"so it refuses rather than passing.")
+            buf = None
+    if buf is not None:
+        raise Refused(f"{path.name}:{line}: a document literal that never closes")
+    return docs, loose
+
+
+# --------------------------------------------------------------- the check
+
+def os_screen_sources():
+    """Every panel source that puts text on the glass.
+
+    Discovered, not listed. A hand-kept list is a list that a new screen is not
+    added to, and the failure mode of forgetting is silent - which is the exact
+    shape of the bug this file exists to catch. Anything under panel/main that
+    builds a lumilang document, or that carries a string literal with a codepoint
+    outside ASCII in it, is text somebody will see.
+    """
+    out = []
+    for p in sorted(PANEL_MAIN.glob("*.c")):
+        src = strip_c_comments(p.read_text(errors="replace"))
+        if '{\\"lumilang\\"' in src or "LV_SYMBOL_" in src or \
+           any(ord(c) > 0x7F for c in "".join(_LITERAL.findall(src))):
+            out.append(p)
+    if not out:
+        raise Refused("no panel source appears to draw any text, which cannot be "
+                      "true - this check has lost sight of the OS screens")
+    return out
+
+
+class Check:
+    def __init__(self):
+        # The chain is read first, because it says which of LVGL's own faces are
+        # worth parsing at all.
+        self.faces = load_faces(chain_symbols())
+        self.roles = load_roles()
+        self.chains = load_fallbacks(self.faces)
+        self.symbols = load_symbols()
+        self.bad = []
+        self.checked = 0
+
+        for role, face in self.roles.items():
+            if face not in self.chains:
+                raise Refused(f"font_role() returns &{face} for role "
+                              f"'{role or '(default)'}', which is neither a compiled "
+                              f"face nor a wrapper lumilang_fonts.c gives a chain")
+
+    def face_for(self, role):
+        return self.roles.get(role, self.roles[""])
+
+    def reach(self, role):
+        """Every codepoint that role can draw, following lv_font_t.fallback."""
+        face = self.face_for(role)
+        cps = set()
+        for f in self.chains[face]:
+            cps |= self.faces[f]["cps"]
+        return cps
+
+    def text(self, s, roles, where, what):
+        """One string, and every role it may be drawn in."""
+        if not s:
+            return
+        for role in sorted(roles):
+            reachable = self.reach(role)
+            face = self.face_for(role)
+            for ch in s:
+                cp = ord(ch)
+                self.checked += 1
+                if cp in (0x0A, 0x0D, 0x09):
+                    continue
+                if cp not in reachable:
+                    chain = " -> ".join(self.chains[face])
+                    self.bad.append(
+                        f"{what}\n"
+                        f"      {where}\n"
+                        f"      U+{cp:04X} {describe(cp, self.symbols)}\n"
+                        f"      role '{role or 'body'}' resolves to {face}"
+                        + (f" (fallback {chain})" if len(self.chains[face]) > 1 else "")
+                        + f", which has no glyph there.\n"
+                        f"      LVGL draws a {self.faces[self.chains[face][0]]['line_height'] // 2} px "
+                        f"hollow box (LV_USE_FONT_PLACEHOLDER).")
+
+    # -- the three kinds of document ------------------------------------
+
+    def lumilang_documents(self):
+        docs = sorted(ROOT.glob("lumilang/*.lumi.json")) + \
+               sorted(PLUGINS.glob("*/*.lumi.json"))
+        for p in docs:
+            doc = json.loads(p.read_text())
+            rel = p.relative_to(ROOT)
+            walk_doc(doc,
+                     lambda t, r, w: self.text(t, r, f"{rel}  {w}", f"  {rel}"),
+                     lambda k, r: None)
+
+    def os_screens(self):
+        for p in os_screen_sources():
+            macros = dict(self.symbols)
+            macros.update({n: c_unescape(v) for n, v
+                           in _LOCAL_DEF.findall(strip_c_comments(p.read_text()))})
+            docs, loose = c_documents(p, macros)
+            rel = p.relative_to(ROOT)
+            # Roles that runtime text can land in: every role a state-bound text
+            # node may be drawn in. A literal built at runtime and written into
+            # the state is drawn in one of these, and this check cannot tell
+            # which, so it must hold for all of them.
+            sinks = set()
+            for line, doc in docs:
+                walk_doc(doc,
+                         lambda t, r, w, l=line: self.text(
+                             t, r, f"{rel}:{l}  {w}", f"  {rel} (OS screen)"),
+                         lambda k, r: sinks.update(r))
+            # Text the screen builds at runtime - an SSID row, a status line -
+            # and hands to the state or straight to a label.
+            for ln, text in loose:
+                if all(ord(c) < 0x80 for c in text):
+                    continue
+                self.text(text, sinks or {"body"}, f"{rel}:{ln}  text {text!r}",
+                          f"  {rel} (runtime string)")
+
+    def manifest_icons(self):
+        role = launcher_icon_role()
+        for p in sorted(PLUGINS.glob("*/plugin.json")):
+            m = json.loads(p.read_text())
+            icon = m.get("icon")
+            if not icon:
+                continue
+            rel = p.relative_to(ROOT)
+            self.text(icon, {role}, f'{rel}  "icon"', f"  {rel}")
+
+
+def launcher_icon_role():
+    """The role the launcher draws a manifest's icon in.
+
+    Read from launcher.c rather than assumed, because the whole point of the
+    `icon` field is that somebody decided which face it is drawn in, and this
+    check has to grade it against that decision and not against the one it
+    would have made.
+    """
+    p = PLUGINS / "launcher" / "launcher.c"
+    src = strip_c_comments(p.read_text())
+    runs = c_runs(src, {})
+    for _, text in runs:
+        m = re.search(r'"icon"\s*:\s*\{[^}]*"font"\s*:\s*"([a-z_]+)"', defmt(text))
+        if m:
+            return m.group(1)
+    raise Refused("launcher.c: cannot see which font role the app icon is drawn in")
+
+
+def describe(cp, symbols):
+    for name, val in symbols.items():
+        if val == chr(cp):
+            return f"({name})"
+    if 0xF000 <= cp <= 0xF8FF:
+        return "(a Font Awesome codepoint in the private use area)"
+    if 0x20 <= cp < 0x7F:
+        return f"'{chr(cp)}'"
+    return ""
+
+
+def main(argv):
+    try:
+        c = Check()
+    except Refused as e:
+        print(f"glyphcheck: {e}", file=sys.stderr)
+        return 2
+
+    if "--list" in argv:
+        for role in sorted(c.roles):
+            face = c.roles[role]
+            chain = " -> ".join(c.chains[face])
+            print(f"  {role or '(default)':10} {chain:52} "
+                  f"{len(c.reach(role)):5d} codepoints")
+        return 0
+
+    # A check that cannot fail is a check that has stopped running, and this one
+    # would report success just as cheerfully with a parser that returned every
+    # codepoint. So it grades a codepoint it knows is in no face first, and
+    # refuses if that came back clean. @req UI-13
+    probe = Check.__new__(Check)
+    probe.__dict__.update(c.__dict__)
+    probe.bad, probe.checked = [], 0
+    probe.text("\uE0FF", {"body"}, "selftest", "selftest")
+    if not probe.bad:
+        print("glyphcheck: the self-test codepoint U+E0FF was reported as present "
+              "in hearth_body_17, which it is not. This check is not checking "
+              "anything and its pass means nothing.", file=sys.stderr)
+        return 2
+
+    try:
+        c.lumilang_documents()
+        c.os_screens()
+        c.manifest_icons()
+    except Refused as e:
+        print(f"glyphcheck: {e}", file=sys.stderr)
+        return 2
+
+    if c.bad:
+        print(f"glyphcheck: {len(c.bad)} glyph(s) no face can draw.\n")
+        for b in c.bad:
+            print(b + "\n")
+        print("A missing glyph is not a blank. LVGL draws a hollow rectangle, and a\n"
+              "rectangle is byte-identical between runs and has the node type, the\n"
+              "coordinates and the colours the tree dump grades - which is why the\n"
+              "render checks pass while the panel shows boxes.")
+        return 1
+
+    print(f"glyphcheck: {c.checked} codepoint(s) across every document, "
+          f"OS screen and manifest icon - all present in the face their role resolves to.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

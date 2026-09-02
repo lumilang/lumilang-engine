@@ -27,3 +27,21 @@ LV_FONT_DECLARE(hearth_label_14)
 LV_FONT_DECLARE(hearth_caption_12)
 LV_FONT_DECLARE(icons_regular_24)
 LV_FONT_DECLARE(icons_fill_24)
+
+/* The faces a document is actually drawn with. Each is a RAM copy of the
+ * generated table above with lv_font_t.fallback set, so a codepoint the subset
+ * does not carry resolves instead of becoming a hollow box; lumilang_fonts.c
+ * carries the chain and the reasoning. Call lumilang_fonts_ready() before the
+ * first use - font_role() does. */
+LV_FONT_DECLARE(lv_font_montserrat_14)
+
+extern lv_font_t lumilang_display_62;
+extern lv_font_t lumilang_numeral_44;
+extern lv_font_t lumilang_title_22;
+extern lv_font_t lumilang_body_17;
+extern lv_font_t lumilang_label_14;
+extern lv_font_t lumilang_caption_12;
+extern lv_font_t lumilang_icon_24;
+extern lv_font_t lumilang_icon_fill_24;
+
+void lumilang_fonts_ready(void);
