@@ -21,6 +21,9 @@
 #include "cJSON.h"
 #include "esp_log.h"
 
+#include "theme/lumilang_fonts.h"
+#include "theme/lumilang_theme.h"
+
 static const char *TAG = "lumilang";
 
 /* Size classes, in application order — a later class overrides an earlier one. */
@@ -43,28 +46,78 @@ typedef struct {
 
 /* ---------------------------------------------------------------- theme --- */
 
+/* A token is a name, and the model behind lumilang_theme.h decides what it is.
+ *
+ * There used to be seven colours written out here, one dark theme, and no way
+ * for a panel to be anything else - which is why the same seven greys and the
+ * same LVGL blue are on every device in this category. What replaced them is
+ * sixteen names derived from a seed, in three modes, for four kinds of glass.
+ * The names are the interface; the colours are nobody's business, including
+ * this function's. @req UI-11
+ *
+ * The `#rrggbb` escape stays, for the one thing that genuinely is a colour
+ * rather than a role - a brand mark, a photograph's mount. It is also the only
+ * way a document can look wrong at night, which is why lumilangcheck.py warns on
+ * it. */
 lv_color_t lumilang_token(const char *name)
 {
-    if (!name) return lv_color_hex(0xe6edf3);
-    if (name[0] == '#') return lv_color_hex((uint32_t) strtoul(name + 1, NULL, 16));
-    if (!strcmp(name, "bg"))      return lv_color_hex(0x11161d);
-    if (!strcmp(name, "surface")) return lv_color_hex(0x1b232e);
-    if (!strcmp(name, "fg"))      return lv_color_hex(0xe6edf3);
-    if (!strcmp(name, "muted"))   return lv_color_hex(0x8b98a5);
-    if (!strcmp(name, "accent"))  return lv_color_hex(0x4fa3ff);
-    if (!strcmp(name, "warn"))    return lv_color_hex(0xff8a4c);
-    if (!strcmp(name, "danger"))  return lv_color_hex(0xe5534b);
-    return lv_color_hex(0xe6edf3);
+    if (name && name[0] == '#')
+        return lv_color_hex((uint32_t) strtoul(name + 1, NULL, 16));
+    return lv_color_hex(lumilang_theme_rgb(name));
+}
+
+bool lumilang_token_known(const char *name)
+{
+    return name && (name[0] == '#' || lumilang_theme_is_token(name));
 }
 
 /* Font *roles*, never pixel sizes: a document cannot ask for a face the
- * device does not carry. */
+ * device does not carry.
+ *
+ * Six roles, because six is what a screen at arm's length actually uses: a
+ * caption under a tile, a label on a control, body text, a title, a numeral in
+ * a dial, and the display face on an idle clock. They are one family at fixed
+ * sizes rather than a scale a document may sample from, so two documents
+ * written by two people still look like one product.
+ *
+ * `xs`..`xl` are the names documents used before the roles existed and are
+ * kept mapped onto them. Retiring them would break every document already in
+ * the field to save one strcmp, which is not a trade this change is entitled
+ * to make; they are aliases and they are cheap. @req UI-11 */
 static const lv_font_t *font_role(const char *role)
 {
     if (!role) return NULL;
-    if (!strcmp(role, "xl")) return &lv_font_montserrat_28;
-    if (!strcmp(role, "lg")) return &lv_font_montserrat_20;
-    return &lv_font_montserrat_14;          /* xs, sm, md */
+    if (!strcmp(role, "display"))                        return &hearth_display_62;
+    if (!strcmp(role, "numeral"))                        return &hearth_numeral_44;
+    if (!strcmp(role, "title")   || !strcmp(role, "xl")) return &hearth_title_22;
+    if (!strcmp(role, "body")    || !strcmp(role, "md")) return &hearth_body_17;
+    if (!strcmp(role, "label")   || !strcmp(role, "sm")) return &hearth_label_14;
+    if (!strcmp(role, "caption") || !strcmp(role, "xs")) return &hearth_caption_12;
+    if (!strcmp(role, "icon"))                           return &icons_regular_24;
+    if (!strcmp(role, "icon_fill"))                      return &icons_fill_24;
+    /* `lg` sat between title and body and there is no face between them; it
+     * reads as a title, which is what it was used for. */
+    if (!strcmp(role, "lg"))                             return &hearth_title_22;
+    return &hearth_body_17;
+}
+
+/* The role a face answers to, for anything that has a font and needs to say
+ * which of the six it is. The tree dump is the caller: a contrast floor is
+ * stated per role (body text wants APCA Lc 75, a title 60, a numeral 45) and
+ * a consumer that had only the laid-out box height would be guessing at the
+ * boundary between them. Reversing the map here is exact, and it keeps the
+ * roles' definition in the one place that has it. @req UI-11 */
+const char *lumilang_font_role(const lv_font_t *f)
+{
+    if (f == &hearth_display_62) return "display";
+    if (f == &hearth_numeral_44) return "numeral";
+    if (f == &hearth_title_22)   return "title";
+    if (f == &hearth_body_17)    return "body";
+    if (f == &hearth_label_14)   return "label";
+    if (f == &hearth_caption_12) return "caption";
+    if (f == &icons_regular_24)  return "icon";
+    if (f == &icons_fill_24)     return "icon_fill";
+    return "";
 }
 
 /* A text-size preference is a step along the role ladder, never a pixel
@@ -120,12 +173,27 @@ uint32_t lumilang_rand(void)
     return s_rng = x;
 }
 
-static const char *ROLE_LADDER[] = {"xs", "sm", "md", "lg", "xl"};
+/* The ladder a text-size preference walks. It is the six roles in size order,
+ * with the old xs..xl names folded onto the rungs they always meant, so a
+ * preference set on a device running old documents still steps the same
+ * distance. `display` is on the ladder but `numeral` is deliberately not the
+ * rung below it: they are 62 px and 44 px of the same face and a round panel
+ * wants both at once, which is why they are two roles rather than one scaled
+ * twice (decisions.md section 7, open question 3). @req UI-11 */
+static const char *ROLE_LADDER[] = {"caption", "label", "body", "title",
+                                    "numeral", "display"};
 #define N_ROLES (sizeof(ROLE_LADDER) / sizeof(ROLE_LADDER[0]))
+
+static const struct { const char *from, *to; } ROLE_ALIASES[] = {
+    {"xs", "caption"}, {"sm", "label"}, {"md", "body"},
+    {"lg", "title"},   {"xl", "title"},
+};
 
 static const char *scaled_role(const char *role)
 {
     if (!role || s_scale == 1.0f) return role;
+    for (unsigned i = 0; i < sizeof(ROLE_ALIASES) / sizeof(ROLE_ALIASES[0]); i++)
+        if (!strcmp(role, ROLE_ALIASES[i].from)) { role = ROLE_ALIASES[i].to; break; }
     int at = -1;
     for (int i = 0; i < (int) N_ROLES; i++) {
         if (!strcmp(role, ROLE_LADDER[i])) { at = i; break; }
@@ -441,12 +509,43 @@ static int32_t size_of(const cJSON *v, int32_t dflt);
 
 /* --------------------------------------------------------------- styles --- */
 
+/* A card on a panel with no tones between paper and ink.
+ *
+ * Depth in this design language is a tint - `surface2` on `bg` and the eye
+ * reads a card. On 1-bit e-paper and on a fixed colour palette there is no
+ * `surface2`: every neutral is the paper, so the fill says nothing and the
+ * card disappears, which is exactly what the first mono render showed. The
+ * substitute is the one thing those panels do have, a hairline, and it is put
+ * on here rather than asked of every document - a document that had to know
+ * which panel it was on would not be a LumiLang document. decisions.md section 7
+ * calls this "elevation by outline and hairline"; this is that sentence.
+ *
+ * Skipped when the document set its own border, because then it has said what
+ * it wants and this would be arguing with it. @req UI-11 */
+static void hairline_if_no_ladder(lv_obj_t *o, const cJSON *st, const char *bg)
+{
+    if (lumilang_theme_has_ladder()) return;
+    if (!bg || bg[0] == '#') return;
+    if (!strcmp(bg, "bg")) return;                   /* the page is not a card */
+    /* A hairline round a run of text is not elevation, it is a box round some
+     * text. It matters here because a button with a `text` property gets its
+     * style applied twice - once to the button and once to the label lumilang.c
+     * makes for it - so without this the first mono render came out with every
+     * digit in its own little frame inside its own key. */
+    if (lv_obj_check_type(o, &lv_label_class)) return;
+    if (st && cJSON_GetObjectItem(st, "border_w")) return;
+    lv_obj_set_style_border_width(o, 1, LV_PART_MAIN);
+    lv_obj_set_style_border_color(o, lumilang_token("outline"), LV_PART_MAIN);
+    lv_obj_set_style_border_opa(o, LV_OPA_COVER, LV_PART_MAIN);
+}
+
 static void apply_style_obj(lv_obj_t *o, const cJSON *st)
 {
     const cJSON *v;
     if ((v = cJSON_GetObjectItem(st, "bg"))) {
         lv_obj_set_style_bg_color(o, lumilang_token(v->valuestring), LV_PART_MAIN);
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
+        hairline_if_no_ladder(o, st, v->valuestring);
     }
     if ((v = cJSON_GetObjectItem(st, "color")))
         lv_obj_set_style_text_color(o, lumilang_token(v->valuestring), LV_PART_MAIN);
@@ -884,6 +983,61 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
     }
 
     c->rep->nodes++;
+
+    /* Stock LVGL parts carry lv_theme_default's blue and its greys, and no
+     * amount of styling the container fixes that: an arc's track, a slider's
+     * knob and a switch's indicator are *parts*, and the theme reaches them
+     * directly. Retinting every part from the token table here is what stops a
+     * LumiLang document looking like a LumiLang document with LVGL widgets in it,
+     * and it is the single most visible half of "not default LVGL" - the
+     * #2196F3 arc is the tell everyone in this category has. @req UI-11
+     *
+     * Depth is the surface ladder, so a track is `surface3` rather than a
+     * border, and the indicator is the accent. A document that wants something
+     * else says so in its style, and apply_style_obj() runs after this. */
+    if (!strcmp(t, "arc")) {
+        lv_obj_set_style_arc_color(o, lumilang_token("surface3"), LV_PART_MAIN);
+        lv_obj_set_style_arc_color(o, lumilang_token("accent"), LV_PART_INDICATOR);
+        lv_obj_set_style_arc_rounded(o, true, LV_PART_MAIN);
+        lv_obj_set_style_arc_rounded(o, true, LV_PART_INDICATOR);
+        lv_obj_set_style_bg_color(o, lumilang_token("fg"), LV_PART_KNOB);
+        lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_KNOB);
+        lv_obj_set_style_pad_all(o, 0, LV_PART_KNOB);
+        lv_obj_set_style_border_width(o, 0, LV_PART_KNOB);
+        lv_obj_set_style_shadow_width(o, 0, LV_PART_KNOB);
+    } else if (!strcmp(t, "bar") || !strcmp(t, "slider")) {
+        lv_obj_set_style_bg_color(o, lumilang_token("surface3"), LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
+        lv_obj_set_style_bg_color(o, lumilang_token("accent"), LV_PART_INDICATOR);
+        lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_INDICATOR);
+        lv_obj_set_style_bg_color(o, lumilang_token("fg"), LV_PART_KNOB);
+        lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_KNOB);
+        lv_obj_set_style_border_width(o, 0, LV_PART_KNOB);
+        lv_obj_set_style_shadow_width(o, 0, LV_PART_KNOB);
+    } else if (!strcmp(t, "toggle")) {
+        lv_obj_set_style_bg_color(o, lumilang_token("surface3"), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(o, lumilang_token("surface3"), LV_PART_INDICATOR);
+        lv_obj_set_style_bg_color(o, lumilang_token("accent"),
+                                  LV_PART_INDICATOR | LV_STATE_CHECKED);
+        lv_obj_set_style_bg_color(o, lumilang_token("muted"), LV_PART_KNOB);
+        lv_obj_set_style_bg_color(o, lumilang_token("on_accent"),
+                                  LV_PART_KNOB | LV_STATE_CHECKED);
+        lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
+        lv_obj_set_style_border_width(o, 0, LV_PART_KNOB);
+        lv_obj_set_style_shadow_width(o, 0, LV_PART_KNOB);
+    } else if (!strcmp(t, "button")) {
+        lv_obj_set_style_bg_color(o, lumilang_token("surface2"), LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
+        lv_obj_set_style_text_color(o, lumilang_token("fg"), LV_PART_MAIN);
+        lv_obj_set_style_shadow_width(o, 0, LV_PART_MAIN);
+        /* The pressed state is not cosmetic. On an e-paper panel it is the
+         * only tap feedback there is - a 0.26 s partial refresh into this
+         * exact style - so it is set here rather than left to a document that
+         * might forget. decisions.md section 7, e-paper. */
+        lv_obj_set_style_bg_color(o, lumilang_token("surface3"),
+                                  LV_PART_MAIN | LV_STATE_PRESSED);
+        hairline_if_no_ladder(o, NULL, "surface2");
+    }
 
     /* What this node says that this renderer will not do, counted and named
      * before anything else so the log reads top-down like the document. The
@@ -1628,7 +1782,7 @@ static void style_ground(lv_obj_t *o)
      * Without this every label that did not name a style rendered dim, which
      * reads as a bug in the document rather than a missing default here. */
     lv_obj_set_style_text_color(o, lumilang_token("fg"), LV_PART_MAIN);
-    lv_obj_set_style_text_font(o, font_role(scaled_role("md")), LV_PART_MAIN);
+    lv_obj_set_style_text_font(o, font_role(scaled_role("body")), LV_PART_MAIN);
     lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
     lv_obj_set_style_radius(o, 0, LV_PART_MAIN);
     lv_obj_set_style_pad_all(o, 0, LV_PART_MAIN);

@@ -30,7 +30,7 @@ C API instead, and could map onto something else entirely.
 {
   "lumilang": 1,
   "id": "home",
-  "styles": { "card": { "bg": "surface", "radius": "1.5mm", "pad": "1mm" } },
+  "styles": { "card": { "bg": "surface2", "radius": "1.5mm", "pad": "1mm" } },
   "root": { "t": "col", "children": [] }
 }
 ```
@@ -241,7 +241,7 @@ document reviewable and keeps validation mechanical.
 Styles are named bundles, defined once:
 
 ```json
-"styles": { "card": { "bg": "surface", "radius": "1.5mm", "pad": "1mm" } }
+"styles": { "card": { "bg": "surface2", "radius": "1.5mm", "pad": "1mm" } }
 ```
 
 referenced as `"s": "card"` or `"s": ["card", "raised"]`, later wins.
@@ -259,25 +259,107 @@ lights up when its state says so, without a second node and a pair of
 `hidden` bindings that flip between them. The condition is evaluated at
 render; a state update re-evaluates it.
 
-Colours are either a hex literal (`"#4fa3ff"`) or a **theme token**
-(`bg`, `surface`, `fg`, `muted`, `accent`, `warn`, `danger`) resolved by the
-device. Tokens are preferred: they keep a fleet visually coherent and let a
-device theme itself for its own panel.
+### Colour: a token is a name, not a colour
 
-Text with no style takes the `fg` token and the `md` role. A document should
+A colour in a document is a **token** — a name out of a closed set of sixteen —
+or, rarely, a hex literal.
+
+```
+bg  surface1  surface2  surface3  outline  muted  fg
+accent  on_accent  accent_container  on_accent_container
+ok  warn  danger  heat  cool
+```
+
+The first seven are the neutrals. `bg` is the page; `surface1`, `surface2` and
+`surface3` are cards on it, each a measurably lighter (or darker) tint than the
+last; `outline` is a hairline; `muted` is secondary text and `fg` is text.
+Depth is that ladder and nothing else — a card is a tint, not a border and not
+a shadow. The accent four are a family: the accent, what goes legibly on it,
+a quieter container of it, and what goes on that. The last five are fixed
+meanings, and they are fixed on purpose: `warn` is not seedable, because a
+person who chose a green theme did not choose a green warning.
+
+Five more names are **aliases** for tokens that already exist, for a document
+that would rather say what a thing means than which colour it wants:
+`state_on` (`accent`), `state_off` (`muted`), `state_unavailable` (`outline`),
+`state_heating` (`heat`), `state_cooling` (`cool`). `surface` is an alias for
+`surface1`, kept because it is the name every document written before the
+ladder uses.
+
+**The device decides what a token is, and it derives rather than looks up.**
+One seed colour — one thing a person picked, or the dominant hue of a room
+photograph — becomes all sixteen, in OKLCH, gamut mapped into sRGB by shrinking
+chroma and never lightness, and then snapped to what the glass can physically
+show. What the panel can show *is* the token: a colour that only exists at 24
+bits is not a colour anybody sees. The derivation is
+`panel/main/theme/lumilang_theme.c` on the device and `lumilang/theme.py` on a host,
+and `lumilang/test_theme.py` holds the two to the same bytes.
+
+Three **modes**: `dark`, `light` and `night`. Dark and light follow the seed;
+night is amber for every seed and every house style, because a seed that made
+the room blue at noon must not make it blue at three in the morning. Every
+token exists in every mode. A document that needs a mode-specific colour is
+a document that has misunderstood this: mode is a table swap, and it happens
+underneath.
+
+Four **display classes**, which are a property of the panel and not a
+preference: `colour` (any 565 screen), `grey` (4-bit e-paper), `mono` (1-bit
+e-paper, and the high-contrast accessibility theme on an LCD) and `palette`
+(colour e-paper, where the inks are fixed and few). The same document is
+correct in all four, which is the point, but the model does not pretend: a
+reflective panel has no night mode — there is nothing emitting to turn down —
+and a 1-bit panel has no surface ladder, so on those the renderer draws a
+hairline where it would otherwise have drawn a tint.
+
+Every derived set is checked before it is used, on the snapped values: APCA
+`Lc` and a WCAG 2 ratio for eighteen text pairs, and the surface ladder for a
+step big enough to survive the panel's own quantisation. `lumilang/uicheck.py`
+runs the same check on a real screen, where it can also see whether the
+*document* named a readable pair — four tokens exist to be read (`fg`, `muted`,
+`on_accent`, `on_accent_container`) and the other twelve are marks. A label
+coloured `accent` looks fine in dark mode and is unreadable at night, and that
+is a finding rather than a matter of taste.
+
+A hex literal (`"#4fa3ff"`) still works, for the one thing that genuinely is a
+colour rather than a role — a brand mark, the mount around a photograph. It is
+also the only way a document can look wrong at night, so `lumilangcheck.py` warns
+on it.
+
+### Type: six roles, and the device owns the sizes
+
+Fonts are **roles**, never pixel sizes:
+
+```
+caption   label   body   title   numeral   display        (+ icon, icon_fill)
+```
+
+`caption` is a line under a tile, `label` sits on a control, `body` is text,
+`title` heads a screen, `numeral` is the reading in a dial and `display` is the
+time on an idle clock. A device maps roles to the faces it has, at sizes it
+derives from its own physical size class — asking for a size the device does
+not carry is a whole class of bug the format simply does not permit, and
+asking for a *pixel* size is how one document ends up correct on one panel.
+
+`xs`, `sm`, `md`, `lg` and `xl` are the names documents used before the roles
+existed and still resolve, onto `caption`, `label`, `body`, `title` and
+`title`. They are aliases, not a second ladder. One consequence is worth
+stating: sizes now come from the size class, so `xl` on a compact panel is
+22 px where it used to be a hard-coded 28.
+
+Digits are **tabular** in every face — every digit the same width. Proportional
+digits are why a stock clock twitches once a minute, and it is not a detail a
+document can fix.
+
+Text with no style takes the `fg` token and the `body` role. A document should
 not have to say the obvious thing on every label.
-
-Fonts are **roles**, never pixel sizes: `xs`, `sm`, `md`, `lg`, `xl`. A device
-maps roles to the faces it actually has. Asking for a size the device does not
-carry is a whole class of bug the format simply does not permit.
 
 A person's preference for larger text is a device setting, not a document
 property: `lumilang_set_scale()` steps every role up or down the ladder (1.25
-per step, so 1.25 reads `md` as `lg`, 0.8 as `sm`), and the document does not
-know. Millimetre sizes are not scaled — a 7 mm target is a fact about the
-finger, and a preference for bigger text is not a preference for a bigger
-thumb. A label whose box is sized in pixels to fit `md` will not fit `lg`;
-size boxes in lines (`lines`) and floors (`min_h`), not in pixels.
+per step, so 1.25 reads `body` as `title`, 0.8 as `label`), and the document
+does not know. Millimetre sizes are not scaled — a 7 mm target is a fact about
+the finger, and a preference for bigger text is not a preference for a bigger
+thumb. A label whose box is sized in pixels to fit `body` will not fit
+`title`; size boxes in lines (`lines`) and floors (`min_h`), not in pixels.
 
 ## 6. State binding
 

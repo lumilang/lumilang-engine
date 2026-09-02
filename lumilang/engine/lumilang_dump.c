@@ -2,6 +2,7 @@
 #include "lumilang_dump.h"
 
 #include "lumilang.h"
+#include "theme/lumilang_theme.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -158,6 +159,27 @@ static void dump_obj(lv_obj_t *obj, int depth)
     }
     const char *hold = lumilang_node_hold_verb(obj);
 
+    /* The two colours a contrast check needs, and the one fact no geometry
+     * carries: what this node's text is drawn in, and what it is drawn ON.
+     *
+     * The second is not a property of the node. LVGL's background is
+     * transparent by default, so the ground under a label is the nearest
+     * ancestor that actually paints - which is a walk, and a walk the consumer
+     * cannot do because the dump does not carry opacity. Doing it here means
+     * lumilang/uicheck.py can grade a real screen against the APCA floors instead
+     * of grading the token table and hoping the document used it. A node with
+     * no painted ancestor at all reports the screen's own colour, which is
+     * what a person would see. @req UI-11 */
+    const char *font = lumilang_font_role(lv_obj_get_style_text_font(obj, LV_PART_MAIN));
+    lv_color_t fg = lv_obj_get_style_text_color(obj, LV_PART_MAIN);
+    lv_color_t bg = lv_obj_get_style_bg_color(obj, LV_PART_MAIN);
+    for (lv_obj_t *a = obj; a; a = lv_obj_get_parent(a)) {
+        if (lv_obj_get_style_bg_opa(a, LV_PART_MAIN) >= LV_OPA_80) {
+            bg = lv_obj_get_style_bg_color(a, LV_PART_MAIN);
+            break;
+        }
+    }
+
     char esc_name[64], esc_text[192], esc_note[512];
 
     /* One JSON object per line — trivial for the host to parse incrementally. */
@@ -167,7 +189,8 @@ static void dump_obj(lv_obj_t *obj, int depth)
            "\"enabled\":%s,\"emit\":\"%s\",\"emit_change\":\"%s\","
            "\"scroll\":\"%s\",\"scrollbar\":%s,\"gesture\":\"%s\","
            "\"layer\":\"%s\",\"note\":\"%s\",\"snap\":\"%s\","
-           "\"emit_hold\":\"%s\"}\n",
+           "\"emit_hold\":\"%s\",\"fg\":\"#%02x%02x%02x\","
+           "\"bg\":\"#%02x%02x%02x\",\"font\":\"%s\"}\n",
            json_str(name, esc_name, sizeof(esc_name)),
            widget_type(obj), depth,
            (int) a.x1, (int) a.y1,
@@ -185,7 +208,8 @@ static void dump_obj(lv_obj_t *obj, int depth)
            s_layer,
            json_str(note, esc_note, sizeof(esc_note)),
            snap,
-           hold ? hold : "");
+           hold ? hold : "",
+           fg.red, fg.green, fg.blue, bg.red, bg.green, bg.blue, font);
 
     uint32_t n = lv_obj_get_child_count(obj);
     for (uint32_t i = 0; i < n; i++) {
@@ -212,12 +236,21 @@ void lumilang_dump_panel(void)
      * modes bar is 0 and the edge pill is in the tree like any other widget
      * on the top layer, named sys_nav, so what it covers is hit-tested
      * rather than declared. */
+    /* `theme` and `display` say which of the token model's answers these
+     * pixels came out of. Without them a contrast finding is unactionable: the
+     * same document passes in hearth-dark and can fail in hearth-night, and a
+     * dump that does not say which one it is describes neither. @req UI-11 */
+    const lumilang_theme_cfg_t *th = lumilang_theme_cfg();
     printf("@@PANEL {\"w\":%d,\"h\":%d,\"dpi\":%d,\"shape\":\"%s\","
-           "\"classes\":\"%s\",\"safe\":%d,\"nav\":\"%s\",\"bar\":%d}\n",
+           "\"classes\":\"%s\",\"safe\":%d,\"nav\":\"%s\",\"bar\":%d,"
+           "\"theme\":\"%s\",\"mode\":\"%s\",\"display\":\"%s\","
+           "\"seed\":\"#%06x\"}\n",
            (int) lv_display_get_horizontal_resolution(NULL),
            (int) lv_display_get_vertical_resolution(NULL),
            lumilang_dpi(), lumilang_shape(), r ? r->classes : "",
-           lumilang_safe_inset(), lumilang_nav(), lumilang_bar_inset());
+           lumilang_safe_inset(), lumilang_nav(), lumilang_bar_inset(),
+           lumilang_theme_id(), lumilang_theme_mode_name(th->effective),
+           lumilang_theme_display_name(th->display), (unsigned) th->seed);
 }
 
 void lumilang_dump_tree(lv_obj_t *root)

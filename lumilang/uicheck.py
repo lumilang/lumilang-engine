@@ -107,6 +107,22 @@ class Widget:
         # the hit model already knew from root order. What it did not know is
         # *whose* widget it hit - see `chrome` and `overlay`.
         self.layer = d.get("layer") or "screen"
+        # What this node's text is drawn in and what it is drawn ON, as
+        # "#rrggbb". The second is not a property of the node - LVGL's
+        # background is transparent by default, so the ground under a label is
+        # the nearest ancestor that actually paints - which is why the producer
+        # resolves it (lumilang_dump.c) rather than the consumer guessing. A dump
+        # from before the token model carries neither, and check_contrast has
+        # nothing to say about it rather than failing every old fixture.
+        # @req UI-11
+        self.fg = d.get("fg") or ""
+        self.bg = d.get("bg") or ""
+        # Which of the six type roles this node's text is in. Reported rather
+        # than inferred from the box: a contrast floor is stated per role and
+        # the boundary between "body" and "large" is a font size, which no
+        # laid-out rectangle carries. "" for a dump that predates the roles,
+        # and check_contrast falls back to the box height for those.
+        self.font = d.get("font") or ""
         self.has = set(d.keys())
         self.parent = None
 
@@ -326,6 +342,15 @@ class Panel:
         # view is above the bar, not at the glass's edge.
         self.nav = d.get("nav", "gesture")
         self.bar = int(d.get("bar", 0))
+        # Which of the token model's answers these pixels came out of. The same
+        # document passes in hearth-dark and can fail in hearth-night, so a
+        # contrast finding that does not say which theme it is about is not
+        # actionable. Absent in a dump from before the model, which is the
+        # signal check_contrast uses to stay quiet. @req UI-11
+        self.theme = d.get("theme", "")
+        self.mode = d.get("mode", "")
+        self.display = d.get("display", "colour")
+        self.seed = d.get("seed", "")
 
     @property
     def viewport_h(self):
@@ -1319,9 +1344,174 @@ def check_nested_actionable(s):
 # division is not about which rules matter — they all do — but about which ones
 # can fail a correct screen. A required check that cries wolf gets disabled,
 # and the checks that mattered go out with it.
+# ------------------------------------------------------- rules about colour
+#
+# Everything above this line is about where things are. These two are about
+# whether they can be read, which is the other half of "can this screen be
+# used" and the half that has never been checked here: TOUCH.md sizes a target
+# for a finger, and nothing sized the text for an eye.
+#
+# APCA (Lc) rather than WCAG 2's ratio, and both are computed. WCAG 2 is
+# generous to light text on a dark ground, which is most of this design
+# language, so a pair that passes WCAG and fails APCA is exactly the pair that
+# reads badly at two metres in a lit room - which is where these panels are.
+# theme.py carries the maths; it is imported rather than copied so the figure
+# in a uicheck finding and the figure in `theme.py check` cannot drift.
+# @req UI-11
+
+try:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import theme as _theme
+except Exception:                                    # pragma: no cover
+    _theme = None
+
+
+def _rgb(s):
+    s = (s or "").lstrip("#")
+    if len(s) != 6:
+        return None
+    try:
+        return tuple(int(s[i:i + 2], 16) for i in (0, 2, 4))
+    except ValueError:
+        return None
+
+
+# APCA states a floor for body text and a lower one for large text, because a
+# larger glyph carries the same information at less contrast. The six type
+# roles are either side of that line by construction, so the floor is per role:
+# caption, label and body are body text; a title is 22 px at weight 600 and a
+# numeral is 44 px, both comfortably inside APCA's large band; the display face
+# at 62 px is a mark you read across a room.
+ROLE_FLOORS = {"caption": 75, "label": 75, "body": 75,
+               "title": 60, "numeral": 60, "display": 45,
+               "icon": 45, "icon_fill": 45}
+
+# Four of the sixteen tokens exist to be read. `fg` is body text, `muted` is
+# the secondary line under it, and `on_accent` / `on_accent_container` are what
+# goes on a filled control. The model already states a floor for each of them
+# against each ground, per mode - `muted/bg` is Lc 60 in daylight and 30 at
+# night, because night is less light on purpose - so those pairs are graded by
+# the model's own number rather than by a second one invented here. A checker
+# arguing with the model it is checking is a checker somebody turns off.
+#
+# The other twelve are *marks*. `accent`, `danger`, `heat`, `outline` are
+# promised to read as a coloured shape on a surface (Lc 45), and a document
+# that sets them as a label's colour is asking for something the model never
+# promised. Those get the role's APCA floor with no relief, which is how the
+# calculator's operator keys turn out to be unreadable at night while looking
+# fine in dark - the exact failure this check exists to find. @req UI-11
+TEXT_TOKENS = ("fg", "muted", "on_accent", "on_accent_container")
+
+# What to do when the dump does not say. Box height in millimetres, which is
+# the best a pre-roles dump offers; the boundary is where the body role's line
+# box (20 px at 167 dpi, 3.0 mm) and the title's (27 px, 4.1 mm) fall either
+# side.
+TEXT_FLOORS = ((3.5, 75), (8.0, 60), (1e9, 45))
+
+
+def check_contrast(s):
+    """Can the text on this screen be read, at the size it was drawn.
+
+    Quiet on a dump that carries no colours: that is every dump written before
+    the token model, and failing all of them would say nothing about any of
+    them. Also quiet on a node with no text - a coloured rectangle is a
+    decision, not a legibility problem.
+    """
+    out = []
+    if _theme is None:
+        return out
+    # The theme's own answers, so a colour in the dump can be recognised as the
+    # token it came from. Two tokens can share a colour after quantisation; the
+    # first name wins, which is the order they are declared in.
+    names, floors = {}, {}
+    parts = (s.panel.theme or "").split("-")
+    if parts and parts[0] in _theme.DATA["directions"]:
+        try:
+            mode = s.panel.mode or "dark"
+            display = s.panel.display or "colour"
+            tok, _m = _theme.derive(parts[0], s.panel.seed, mode, display)
+            for k in _theme.DATA["tokens"]:
+                names.setdefault(_theme.hexs(tok[k]), k)
+            floors = _theme.floors_for(_m["mode"], display)
+        except Exception:                            # pragma: no cover
+            names, floors = {}, {}
+    for w in s.widgets:
+        if w.hidden or not w.text.strip():
+            continue
+        fg, bg = _rgb(w.fg), _rgb(w.bg)
+        if not fg or not bg:
+            continue
+        mm = s.panel.mm(w.h)
+        if w.font in ROLE_FLOORS:
+            floor, what = ROLE_FLOORS[w.font], f"the {w.font} role"
+        else:
+            floor = next(f for lim, f in TEXT_FLOORS if mm < lim)
+            what = f"text {mm:.1f} mm tall"
+        fgt, bgt = names.get(w.fg.lower()), names.get(w.bg.lower())
+        if fgt in TEXT_TOKENS and bgt:
+            stated = floors.get(f"{fgt}/{bgt}") or floors.get("*")
+            if stated:
+                floor = stated[0]
+                what = f"{fgt} on {bgt}, which {s.panel.theme} states at Lc {floor}"
+        lc = _theme.apca(fg, bg)
+        if abs(lc) >= floor:
+            continue
+        where = w.name or (w.text[:18] if w.text else f"#{w.index}")
+        msg = (f"{w.fg} on {w.bg} is APCA Lc {abs(lc):.1f}, below {floor} for "
+               f"{what} (WCAG {_theme.wcag(fg, bg):.2f}). "
+               f"{s.panel.theme or 'this theme'} has readable pairs for this; "
+               f"the document has named the wrong one.")
+        if _excused(w, "UI-11"):
+            out.append(Finding("advice", "UI-11", where, msg + f" [{w.note}]"))
+        else:
+            out.append(Finding("error", "UI-11", where, msg))
+    return out
+
+
+def check_theme(s):
+    """The theme these pixels came out of, graded on its own terms.
+
+    check_contrast asks whether the document picked readable tokens.
+    This asks whether there were any: every text pair in the sixteen, the
+    surface ladder after the panel's own quantisation, and the banding a
+    gradient down that ladder would show. It is the same run as
+    `python3 lumilang/theme.py check`, aimed at one theme instead of all of them,
+    and it is here so that a screen and the palette it was drawn with are
+    graded by one command.
+    """
+    out = []
+    if _theme is None or not s.panel.theme:
+        return out
+    parts = s.panel.theme.split("-")
+    direction = parts[0]
+    if direction not in _theme.DATA["directions"]:
+        return [Finding("advice", "UI-11", "",
+                        f"dump names theme {s.panel.theme!r}, which this "
+                        f"checker does not carry a derivation for")]
+    try:
+        g = _theme.graded(direction, s.panel.seed, s.panel.mode or "dark",
+                          s.panel.display or "colour")
+    except Exception as e:                           # pragma: no cover
+        return [Finding("advice", "UI-11", "", f"cannot derive {s.panel.theme}: {e}")]
+    for f in g["fails"]:
+        if "pair" in f:
+            out.append(Finding("error", "UI-11", "",
+                               f"{s.panel.theme}: {f['pair']} is Lc {f['lc']} "
+                               f"(floor {f['floor_lc']}), WCAG {f['wcag']} "
+                               f"(floor {f['floor_wcag']})"))
+        else:
+            out.append(Finding("error", "UI-11", "",
+                               f"{s.panel.theme}: surface ladder step "
+                               f"{f['step']} is dL {f.get('dL')} after the "
+                               f"panel's quantisation; nothing separates those "
+                               f"two surfaces on this glass"))
+    return out
+
+
 REQUIRED = [check_dump_fields, check_ids, check_reachable, check_covered_by_chrome, check_inert_clickable, check_hit_spread,
             check_overlap, check_onscreen, check_size_floor, check_round,
-            check_scroll_affordance, check_gesture_strips]
+            check_scroll_affordance, check_gesture_strips,
+            check_contrast, check_theme]
 # Required too, but they need the manifest, so they take a second argument.
 REQUIRED_APP = [check_exit, check_designed_for]
 OPTIONAL = [check_separation, check_bottom_edge, check_nested_actionable,

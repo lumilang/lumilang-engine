@@ -1,0 +1,140 @@
+{
+  "_": "The design language's colour data. One file, two readers: lumilang/theme.py derives from it on a host, and tools/gen_theme.py turns the same numbers into panel/main/theme/lumilang_theme_data.h so panel/main/theme/lumilang_theme.c derives the same tokens on the panel. Nothing here is a colour a document may name; documents name the tokens below, and these are what the tokens are made out of. See lumilang/SPEC.md section 5 and ~/research/design-language.md section 4.",
+  "version": 1,
+
+  "tokens": ["bg", "surface1", "surface2", "surface3", "outline", "muted", "fg",
+             "accent", "on_accent", "accent_container", "on_accent_container",
+             "ok", "warn", "danger", "heat", "cool"],
+
+  "aliases": {
+    "surface": "surface1",
+    "state_on": "accent",
+    "state_off": "muted",
+    "state_unavailable": "outline",
+    "state_heating": "heat",
+    "state_cooling": "cool"
+  },
+
+  "default": {"direction": "hearth", "seed": "#c9743a", "mode": "dark", "display": "colour"},
+
+  "directions": {
+    "hearth": {
+      "name": "Hearth", "default_hue": 40.0, "tint": 0.016, "accent_c": [0.08, 0.15],
+      "seed": "#c9743a",
+      "dark":  {"bg": 0.19,  "s1": 0.24,  "s2": 0.29, "s3": 0.35,  "outline": 0.42, "muted": 0.78, "fg": 0.95, "accent": 0.80, "acc_c": 0.34, "on_acc_c": 0.90},
+      "light": {"bg": 0.955, "s1": 0.995, "s2": 0.93, "s3": 0.885, "outline": 0.78, "muted": 0.50, "fg": 0.24, "accent": 0.54, "acc_c": 0.90, "on_acc_c": 0.30}
+    },
+    "instrument": {
+      "name": "Instrument", "default_hue": 38.0, "tint": 0.004, "accent_c": [0.10, 0.18],
+      "seed": "#e8632b",
+      "dark":  {"bg": 0.13,  "s1": 0.17,  "s2": 0.22, "s3": 0.28, "outline": 0.36, "muted": 0.77, "fg": 0.97, "accent": 0.78, "acc_c": 0.30, "on_acc_c": 0.92},
+      "light": {"bg": 0.985, "s1": 0.948, "s2": 0.91, "s3": 0.87, "outline": 0.74, "muted": 0.48, "fg": 0.17, "accent": 0.52, "acc_c": 0.92, "on_acc_c": 0.28}
+    },
+    "lumen": {
+      "name": "Lumen", "default_hue": 250.0, "tint": 0.011, "accent_c": [0.09, 0.16],
+      "seed": "#5b8def",
+      "dark":  {"bg": 0.21,  "s1": 0.26, "s2": 0.31, "s3": 0.37, "outline": 0.44, "muted": 0.79, "fg": 0.96, "accent": 0.82, "acc_c": 0.36, "on_acc_c": 0.92},
+      "light": {"bg": 0.955, "s1": 1.0,  "s2": 0.93, "s3": 0.89, "outline": 0.78, "muted": 0.50, "fg": 0.26, "accent": 0.53, "acc_c": 0.91, "on_acc_c": 0.32}
+    }
+  },
+
+  "night": {
+    "_": "One table for every direction and every seed. Night is not a dark theme with the lights down; it is a different intent, and a seed that made the room blue at noon must not make it blue at 03:00. The seed may pull the accent hue at most 20 degrees off amber and does nothing else here.",
+    "hue": 68.0, "tint": 0.014, "hue_pull_max": 40.0, "hue_pull_factor": 0.5,
+    "semantic_chroma": 0.55,
+    "L": {"bg": 0.12, "s1": 0.16, "s2": 0.20, "s3": 0.245, "outline": 0.33, "muted": 0.60, "fg": 0.86, "accent": 0.72, "acc_c": 0.26, "on_acc_c": 0.86}
+  },
+
+  "semantic": {
+    "_": "Hue and chroma fixed across every direction and every seed: warn is not seedable. L per mode.",
+    "ok":     {"h": 150.0, "c": 0.13, "L": {"dark": 0.76, "light": 0.52, "night": 0.66}},
+    "warn":   {"h": 78.0,  "c": 0.15, "L": {"dark": 0.83, "light": 0.62, "night": 0.72}},
+    "danger": {"h": 25.0,  "c": 0.17, "L": {"dark": 0.70, "light": 0.54, "night": 0.63}},
+    "heat":   {"h": 48.0,  "c": 0.16, "L": {"dark": 0.77, "light": 0.60, "night": 0.70}},
+    "cool":   {"h": 235.0, "c": 0.12, "L": {"dark": 0.75, "light": 0.56, "night": 0.66}}
+  },
+
+  "grey_seed_chroma": 0.03,
+  "grey_seed_accent_c": 0.11,
+
+  "grey": {
+    "_": "4-bit grey e-paper, 16 levels. Not the colour ladder desaturated: one 4-bit step is 0.067 of sRGB, which swallows the 0.037 the colour ladder leaves between surfaces, so the levels are chosen on the quantised ladder rather than snapped onto it. Values are grey levels 0..15; 8-bit is level*17. Semantics keep their ORDER, not their hue: danger is the heaviest mark on the page, cool the lightest. Colour never carries meaning alone (decisions.md section 7, accessibility), so this is a legibility ladder and the icon carries the meaning.",
+    "light": {"bg": 15, "surface1": 13, "surface2": 12, "surface3": 11, "outline": 8, "muted": 5, "fg": 0,
+              "accent": 2, "on_accent": 15, "accent_container": 13, "on_accent_container": 2,
+              "ok": 6, "warn": 4, "danger": 1, "heat": 3, "cool": 8},
+    "dark":  {"bg": 0, "surface1": 1, "surface2": 3, "surface3": 5, "outline": 9, "muted": 11, "fg": 15,
+              "accent": 13, "on_accent": 0, "accent_container": 3, "on_accent_container": 13,
+              "ok": 11, "warn": 13, "danger": 15, "heat": 12, "cool": 10}
+  },
+
+  "mono": {
+    "_": "1-bit. There is no ladder: every surface is the ground and elevation is an outline, which is the Instrument stance arrived at by force. muted is the ink too - a lighter grey does not exist, so a caption is smaller, not fainter, and the renderer may hatch it. This is also the LCD high-contrast accessibility theme (decisions.md section 7), where mode picks the polarity.",
+    "light": {"ink": "#000000", "paper": "#ffffff"},
+    "dark":  {"ink": "#ffffff", "paper": "#000000"},
+    "ink_tokens": ["outline", "muted", "fg", "accent", "on_accent_container", "ok", "warn", "danger", "heat", "cool"],
+    "paper_tokens": ["bg", "surface1", "surface2", "surface3", "on_accent", "accent_container"]
+  },
+
+  "palettes": {
+    "_": "Colour e-paper. Each token is derived as colour/light and then snapped to the nearest entry in OKLab. The seed still chooses a hue where the palette can express one; on B/W/R it cannot, and the accent lands on red or on ink.",
+    "bwr":      ["#ffffff", "#000000", "#c02020"],
+    "bwry":     ["#ffffff", "#000000", "#c02020", "#d8b020"],
+    "spectra6": ["#ffffff", "#000000", "#c02020", "#d8b020", "#2050a0", "#308040"],
+    "acep7":    ["#ffffff", "#000000", "#c02020", "#d8b020", "#2050a0", "#308040", "#c06010"]
+  },
+
+  "pairs": [
+    ["fg", "bg"], ["fg", "surface1"], ["fg", "surface2"], ["fg", "surface3"],
+    ["muted", "bg"], ["muted", "surface1"], ["muted", "surface3"],
+    ["on_accent", "accent"], ["on_accent_container", "accent_container"],
+    ["accent", "bg"], ["accent", "surface1"],
+    ["ok", "bg"], ["warn", "bg"], ["danger", "bg"], ["heat", "bg"], ["cool", "bg"],
+    ["outline", "bg"], ["outline", "surface1"]
+  ],
+
+  "floors": {
+    "_": "APCA Lc floor and WCAG 2 ratio floor per pair. 75 is body text, 60 large or secondary, 45 a non-text mark that must still read, 15 a hairline. Night relaxes the floors because the whole point of it is less light in a dark room; mono and palette are graded by the two-colour tables below.",
+    "colour": {
+      "fg/bg": [75, 7.0], "fg/surface1": [75, 7.0], "fg/surface2": [75, 4.5], "fg/surface3": [60, 4.5],
+      "muted/bg": [60, 4.5], "muted/surface1": [60, 4.5], "muted/surface3": [45, 3.0],
+      "on_accent/accent": [60, 4.5], "on_accent_container/accent_container": [60, 4.5],
+      "accent/bg": [45, 3.0], "accent/surface1": [45, 3.0],
+      "ok/bg": [45, 3.0], "warn/bg": [45, 3.0], "danger/bg": [45, 3.0], "heat/bg": [45, 3.0], "cool/bg": [45, 3.0],
+      "outline/bg": [0, 1.3], "outline/surface1": [0, 1.3]
+    },
+    "night": {
+      "fg/bg": [60, 7.0], "fg/surface1": [60, 7.0], "fg/surface2": [60, 4.5], "fg/surface3": [55, 4.5],
+      "muted/bg": [30, 3.0], "muted/surface1": [30, 3.0], "muted/surface3": [25, 2.5],
+      "on_accent/accent": [50, 4.5], "on_accent_container/accent_container": [50, 4.5],
+      "outline/bg": [0, 1.3], "outline/surface1": [0, 1.3],
+      "*": [30, 3.0]
+    },
+    "grey": {
+      "_": "The hairline is graded here, unlike on a colour panel: 4-bit grey leaves the surface ladder one quantisation step per rung (see ladder.grey_dL), so the outline is doing most of the work of separating a card from the page and a floor of 1.3 on it would be a floor on nothing.",
+      "fg/bg": [75, 7.0], "fg/surface1": [75, 7.0], "fg/surface2": [75, 4.5], "fg/surface3": [60, 4.5],
+      "muted/bg": [60, 4.5], "muted/surface1": [60, 4.5], "muted/surface3": [45, 3.0],
+      "on_accent/accent": [60, 4.5], "on_accent_container/accent_container": [60, 4.5],
+      "outline/bg": [45, 3.0], "outline/surface1": [30, 1.3],
+      "*": [45, 3.0]
+    },
+    "mono": {
+      "_": "No exception for the hairline: in mono the outline IS the ink, so a pair that does not reach the ink/paper maximum means a token landed on the wrong side of the two colours there are.",
+      "*": [75, 7.0]
+    },
+    "palette": {
+      "_": "Neutrals on a colour e-paper panel are the same two colours mono has, so they are graded the same way; the accent and the semantics are marks in whatever inks the panel carries and only have to read.",
+      "fg/bg": [75, 7.0], "fg/surface1": [75, 7.0], "fg/surface2": [75, 4.5], "fg/surface3": [75, 4.5],
+      "muted/bg": [75, 4.5], "muted/surface1": [75, 4.5], "muted/surface3": [75, 4.5],
+      "outline/bg": [75, 4.5], "outline/surface1": [75, 4.5],
+      "on_accent/accent": [45, 3.0], "on_accent_container/accent_container": [45, 3.0],
+      "*": [45, 3.0]
+    }
+  },
+
+  "ladder": {
+    "_": "bg -> surface1 -> surface2 -> surface3 is the whole depth model: a card is a tint, not a border and not a shadow. A step has to survive the panel's quantisation, so the floor is stated on the SNAPPED values. 0.030 of OKLCH L is about one and a half 5-bit steps at these luminances. On 4-bit grey the step is coarser and the floor with it; mono has no ladder at all and is graded on the outline instead.",
+    "colour_dL": 0.030,
+    "grey_dL": 0.050,
+    "mono_outline_lc": 75
+  }
+}
