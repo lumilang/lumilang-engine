@@ -1,0 +1,17 @@
+{
+  "_": "A minute clock, for displaysim's ghosting run. clock-face's own document draws a fixed '--:--' because this tree publishes no time source; this one binds the string to state so a sequence of minutes can be rendered. Same shape, same styles, same tabular digits.",
+  "lumilang": 1,
+  "id": "displaysim_clock",
+  "styles": {
+    "big":  { "font": "xl", "color": "fg" },
+    "sub":  { "font": "sm", "color": "muted" }
+  },
+  "root": {
+    "t": "col", "w": "fill", "h": "fill", "justify": "center",
+    "align": "center", "gap": "0.6mm",
+    "children": [
+      { "t": "label", "id": "clock_time", "text": { "$": "time" }, "s": "big" },
+      { "t": "label", "id": "clock_note", "text": { "$": "note" }, "s": "sub" }
+    ]
+  }
+}
