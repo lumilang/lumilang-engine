@@ -23,6 +23,14 @@ guide is stated in millimetres and converted per panel:
 
     px = mm x dpi / 25.4          dpi = sqrt(w_px^2 + h_px^2) / diagonal_inch
 
+**and it rounds up**, because these are minima. 7 mm at 165 dpi is 45.47 px;
+rounding to nearest gives 45 px, which is 6.93 mm — a document that asked for
+the floor coming out under it, on a board this project owns. `lumilang.c` and
+`uicheck.py` both round up, both allow a twentieth of a pixel of tolerance so
+that 46.02 stays 46, and `test_uicheck.py` asserts the result against the
+table below. They agree on purpose; they used to agree by coincidence, on the
+wrong number.
+
 | | Physical | Why |
 |---|---|---|
 | **Floor** | **7 mm** | Below this the miss rate climbs sharply, and misses land on the neighbour. |
@@ -36,7 +44,7 @@ it was wrong in a way that only showed up on some panels:
 | Panel | dpi | 7 mm is | A flat 44 px would be |
 |---|---|---|---|
 | 320x240 @ 2.4" | 167 | 46 px | 6.7 mm — about right |
-| 480x320 @ 3.5" | 165 | 45 px | 6.8 mm — about right |
+| 480x320 @ 3.5" | 165 | 46 px | 6.8 mm — about right |
 | 800x480 @ 7" | 133 | 37 px | 8.4 mm — generous |
 | 240x240 round @ 1.28" | 265 | 73 px | **4.2 mm — unusable** |
 | 466x466 round @ 1.43" | 461 | **127 px** | **2.4 mm — unusable** |
@@ -107,6 +115,14 @@ before the touch, it is not visible.
 There is also no keyboard focus ring to lean on and no second button. Any
 action reachable only by long-press or double-tap is, in practice,
 undiscoverable — so it may be a *shortcut*, never the only route.
+
+This now has a concrete case to be measured against. The panel provides system
+gestures (rule 21): swipe in from an edge for back, up for home, down for
+settings. Every one of them is a shortcut under this rule, and none of them
+discharges anything. Back does not excuse an app from drawing its own way out
+(rule 18); the settings sheet the top edge opens still carries a visible
+control that closes it. A person who has never been told about the gestures
+must be able to use the panel, because most people will be that person.
 
 ## 6. Feedback within 100 ms, or the tap is repeated
 
@@ -209,7 +225,7 @@ on all of them and to be *looked at* on the starred ones.
 |---|---|---|---|---|---|---|
 | **★ Bench** | 320x240 | 2.4" | 167 | 46 px | rect | The QEMU machine (`board.h`). Every emulator assertion is at this size. |
 | **★ Small panel** | 320x240 | 2.4" | 167 | 46 px | rect | The 2.4" family (`esp32_2432s024`). Cheapest board, tightest budget. |
-| **★ Mid panel** | 480x320 | 3.5" | 165 | 45 px | rect | Elecrow CrowPanel 3.5" (`dlc35010r`) — a board this project owns. |
+| **★ Mid panel** | 480x320 | 3.5" | 165 | 46 px | rect | Elecrow CrowPanel 3.5" (`dlc35010r`) — a board this project owns. |
 | Large panel | 800x480 | 7.0" | 133 | 37 px | rect | Elecrow 7" (`esp32_8048s070c`). |
 | **★ Small round** | 240x240 | 1.28" | 265 | **73 px** | round | GC9A01 1.28". Only ~3 targets across. |
 | Large round | 466x466 | 1.43" | 461 | **127 px** | round | AMOLED. Densest panel here by a factor of three. |
@@ -309,6 +325,15 @@ Rules for using it well:
 - **Classes are additive and later wins** — `round` then `compact` then
   `regular` then `wide`, then orientation. A 240x240 round panel is `round`
   *and* `compact`.
+- **The boundaries are millimetres**: `compact` is a short side under 42 mm —
+  fewer than six 7 mm targets across — `regular` runs to 100 mm, and `wide` is
+  a long side past it. This is rule 1's argument applied to the media query:
+  as pixel counts, the boundary sat above *both* rectangular boards here, so
+  the 2.4" bench panel and the 3.5" board were the same class and every
+  `regular` patch anybody wrote was dead on the only larger panel in the
+  building. The Samsung remote is what made it visible — it asks for 9 mm rows
+  when there is room, and left 98 px of empty panel below 7 mm ones at
+  480x320.
 - **Reach for flow first.** Most differences are handled by `fill`, `hug` and
   `spacer`. `when` is for the cases where the arrangement genuinely differs,
   not for hand-placing a layout per panel — that is coordinates with extra
@@ -348,10 +373,18 @@ than one broken in the open. So a document may sit under the floor when the
 alternative is genuinely worse — but it says so:
 
 ```json
-{ "t": "button", "id": "kdot", "h": 34,
-  "note": "under the compact floor: the fifth key row does not fit at 40 and
-           dropping the decimal point costs more than the 6 px does" }
+{ "t": "button", "id": "kdot", "h": "5mm",
+  "note": "under the 7 mm floor: the fifth key row does not fit at 7 and dropping the decimal point costs more than 2 mm does" }
 ```
+
+It is one JSON string on one line, and the height is a physical distance —
+this example was neither, and both were the sort of wrong that only shows up
+when somebody tries it. `note` is a schema property with
+`additionalProperties: false` around it, so a node that carries one is valid
+and a node that carries `notes` or `reason` is rejected rather than silently
+ignored; `lumilang_dump.c` puts it on the widget's `@@W` line, so the reason
+reaches a checker rather than stopping at the document. An exemption nothing
+can read is a comment.
 
 An exemption is legitimate when **the function would otherwise not fit**, and
 it is not legitimate to make room for decoration, or because a comfortable
@@ -369,9 +402,19 @@ describing pixels that do not exist.
 ## 18. Every app has a way out, on screen
 
 An app that owns the whole screen and offers no way back is a panel that needs
-a power cycle. There is no window chrome here, no back gesture the system
-provides and no home button in hardware — if the document does not draw the way
-out, there is not one.
+a power cycle. There is no window chrome here and no home button in hardware.
+
+There *is* now a back gesture the system provides (rule 21), and this rule is
+deliberately not relaxed by it. The reason is rule 5: an edge swipe is
+invisible. It is a real escape for somebody who knows it is there and no escape
+at all for the person standing in front of a wall panel for the first time,
+which is exactly the person this rule exists for. So the gesture is a second
+way out for those who know, and the drawn control remains the first one — if
+the document does not draw the way out, there still is not one.
+
+The gesture does change one thing, and it is worth saying plainly: an app that
+breaks this rule is now recoverable rather than fatal. That is a reduction in
+severity, not permission.
 
 So: **every app plugin's view carries a visible control that leaves it**, on
 the first screen and on every screen it can reach. `plug_home()` is where it
@@ -435,7 +478,174 @@ Two consequences worth stating now, before that exists:
   fail one that is simply small. A rule nobody can measure is advice, and
   advice does not survive a deadline.
 
+## 20. A view that scrolls says so, and never hides the way out
+
+LumiLang containers are pinned. A node opts out with `"scroll": "y"`, and that is
+the only way anything on a panel moves under a finger. The default is off
+because a layout that cannot slide is one a screenshot describes completely,
+and because a mis-aimed tap on a pinned panel misses visibly instead of
+quietly dragging something.
+
+**Scroll only for overflow that is genuinely overflow.** A wall panel is used
+by feel and often in the dark, and *muscle memory is the feature*: a control
+in the same place every time can be hit without looking, and a list that has
+to be read first cannot. Paging and scrolling are not interchangeable — a page
+is a fixed layout you learn, a scroll is a position you have to check. Reach
+for a fixed layout, then for a size-class patch, then for a second page with a
+name; scrolling is what is left when the content genuinely does not fit and
+cannot be split into pages that mean anything.
+
+Where it does fit, the rules are these.
+
+**It has to look like one.** Either a scrollbar or a partly visible next row
+must be on the glass. There is no hover to reveal a scrollbar (rule 5), no
+wheel, and no momentum bounce at the end of the travel — so a person with no
+visible cue does not experiment, they conclude the ninth item does not exist.
+`lumilang.c` draws a scrollbar in millimetres and reserves its lane rather than
+drawing over the content; `uicheck.py` fails a scrolling view that hides
+content and shows neither cue. This is an error, not advice: a hidden half of
+a screen is indistinguishable from a screen that does not have it.
+
+**The way out is never below the fold.** Rule 18 says every app screen carries
+a *visible* control that leaves it, and a control you have to go looking for is
+not visible — it is a long-press with extra steps. Keep the exit outside the
+scrolling node, in a header or a footer that does not move. `check_exit` fails
+a screen whose only exit verb is below a fold, and that is deliberately not
+excusable by a `note`.
+
+**Below the fold is a third state, and it is not "clipped".** Before scrolling
+existed a target was on the glass or it was cut off, and cut off meant gone
+forever. Now the same geometry can mean "further down". `uicheck.py` reports
+them separately — `TOUCH-16` for content the panel will never show, `TOUCH-20`
+for content one drag away — and the only thing that distinguishes them is
+whether an ancestor scrolls, which is why the tree dump carries `scroll`.
+
+**A drag is 2 mm of travel.** Below that the stroke is a tap, above it the
+list moves and the tap is cancelled — LVGL sends no click once a scroll has
+started. LVGL's own threshold is a fixed 10 device pixels, which is 1.5 mm on
+the bench and **0.55 mm on the 1.43" round panel**, where the tremor of a
+deliberate press is enough to swallow the tap and leave a button looking dead.
+So it is stated in millimetres like everything else here, and 2 mm is chosen
+against both neighbours: above the wobble of a wet or gloved finger (rule 10),
+below the 4 mm a system edge gesture needs to claim a stroke, and under a
+third of the 7 mm floor so that a row does not need half its own height of
+travel before anything moves.
+
+**The floor and the fold interact, and the fold wins.** A row straddling the
+fold is a sliver, and a contact aimed at the middle of a sliver reaches its
+neighbour. That is a real mis-tap and it is *not* a fault in the document:
+how much of a row is showing depends on where the list is scrolled. The
+checker says so and does not gate on it. What follows for a designer is
+simple: on a small panel, prefer fewer, larger rows in a scrolling view over
+many small ones, because every fold manufactures one sub-floor target and
+more rows mean more folds.
+
+**No momentum, no rubber band.** Both are off. A view that keeps moving after
+the finger has left has no settled state, and rule 11 and `SPEC.md` §9 require
+that a document plus a state produce identical pixels — the screenshot oracle
+that every assertion in this tree depends on. Some panels here are resistive
+too, where a flick is a scrape and the glide after it reads as a fault. The
+lists this format describes are a screenful or two; nobody needs to throw one.
+
+**The bottom edge belongs to the system, not to the document.** A vertical
+scroll that begins at the very bottom of the screen is ambiguous with a swipe
+up from the edge, which is how a panel gets Home. The rule is that **movement
+beginning inside the bottom 4 mm never scrolls**: that strip is offered to the
+gesture layer, a press that does not move is still a tap on whatever is under
+it, and a stroke that starts 4 mm higher scrolls normally. The reasoning is
+one-sided on purpose — Home has exactly one place to start from and scrolling
+has a whole screen of them, so the scarce resource wins. The alternative,
+where whichever recogniser claims first takes the stroke, would make the
+system's only way home depend on whether the app happened to put a list at the
+bottom of the screen, and a guarantee that a document can revoke is not one.
+
+**On a round panel this is worse, not the same.** The fold is a chord rather
+than a line, so the partly visible row is partly visible *and* trimmed at both
+ends, and the panel that has least room for content is the one where scrolling
+is most tempting. There is no inscribed-square constraint in the renderer yet
+(rule 13 describes the intent; nothing enforces it), so a scrolling view on a
+round panel is currently the least trustworthy thing in this guide.
+
 ---
+
+## 21. The system gesture strips are a motion filter, not a touch surface
+
+The panel reserves a **4 mm strip along each edge**. Swiping inward from the
+left or right is back, up from the bottom is home, down from the top opens
+device settings. They are recognised in the core, before any widget is offered
+the pointer, so no app can capture them and no set can be composed without
+them.
+
+That is a strip of glass overlapping whatever an app has drawn there, which
+reads at first as a direct contradiction of rule 2. It is not, and the reason
+is the single property the whole design rests on:
+
+> **A press inside a strip goes to the app. Only a drag is taken.**
+
+The stroke is claimed only once the finger has travelled **4 mm inward,
+perpendicular to the edge, within 300 ms of the press**, and mostly inward
+rather than along. Until that moment the app owns the pointer and nothing has
+been intercepted — a button on the very rim of the panel receives every tap
+aimed at it, exactly as it did before gestures existed. Nothing is in front of
+it; the recogniser *observes* the pointer rather than sitting in the hit path.
+When a stroke is claimed, the widget under the finger is sent
+`LV_EVENT_PRESS_LOST` rather than a click, so it un-highlights and the app sees
+what actually happened.
+
+So rule 2 holds: there are no two touch surfaces sharing a pixel, because a
+strip is not a touch surface.
+
+### What it does cost
+
+One thing, and it is real: **a control whose whole interaction is a drag**. A
+slider or an arc with part of itself inside a strip loses the drag it exists
+for, and only when grabbed by that part — it works from the middle and does
+nothing from the end, which is the most confusing way for a control to fail.
+
+Three things answer that, in order of preference:
+
+1. **The safe area, which costs the author nothing.** The renderer insets every
+   document's root by the strip width. A document written before any of this
+   existed keeps its content out of the strips without its author having heard
+   of them. A document that genuinely wants the whole panel — a sheet drawn
+   over an app, not an app — says `"bleed": true`.
+2. **Move the control.** Almost always the right answer.
+3. **Claim the rectangle back**, on a node whose drag really does need the
+   edge:
+
+   ```json
+   { "t": "slider", "id": "balance", "w": "fill", "gesture": "exclude" }
+   ```
+
+   **Bounded to the left and right edges.** The bottom and the top carry home
+   and settings; those are how a person leaves an app that has gone wrong, and
+   an app able to switch them off could trap somebody in front of a wall panel.
+   The runtime ignores an exclusion there, and `uicheck.py` fails a document
+   that claims one — not because anything unsafe happens, but because a claim
+   the runtime silently drops is how an author comes to believe something that
+   is not so. Back is claimable only because a second back gesture inside
+   1.5 s reaches the runtime whatever the app said.
+
+### The numbers
+
+| | Physical | At 167 dpi | Why |
+|---|---|---|---|
+| Strip width | **4 mm** | 26 px | Deliberately under the 7 mm floor in rule 1, which it is allowed to be because it is not a target. Wide enough that a finger arriving from off the glass lands in it; narrow enough to be a minority of any control at the edge. Capped at an eighth of the short axis so a dense little panel is not mostly strip. |
+| Claim | **4 mm inward, within 300 ms** | 26 px | The finger has left the strip before anything is taken. The time window is what separates a swipe in from the bezel from somebody dragging a control that happens to start there. |
+| Commit | **12 mm** | 79 px | Far enough to be unambiguous, near enough not to need a second hand. |
+| Floor | **6 mm** | 39 px | Nothing commits below this, however fast. A twitch against the bezel must not navigate. |
+| Fling | past the floor at **30 mm/s** | 197 px/s | A thrown finger commits short; a placed one does not. |
+
+They are millimetres for the reason rule 1 is: 26 px is 4 mm on the bench and
+1.4 mm on a 1.43" round panel, and only one of those is a strip a finger can
+find. On a **round** panel the strips are 90° sectors of the annulus outside
+the inscribed square — space rule 13 already says no document can use — so
+there they cost nothing at all.
+
+Every number above is a threshold in `panel/main/gesture.c`, which has no LVGL
+in it, and every one of them is asserted in `panel/test/test_gesture.c` on a
+host in a millisecond. They are starting values chosen with reasons, not
+measurements; changing one is an edit to a test as well as to the code.
 
 ## Checklist
 
@@ -456,3 +666,9 @@ Two consequences worth stating now, before that exists:
 - [ ] The document renders identically twice for the same state
 - [ ] Nothing is clipped at any edge, at any tested size
 - [ ] Every app screen carries a visible way out, or is exempt and says why
+- [ ] Nothing scrolls that did not ask to, and what does has an `id`
+- [ ] Every scrolling view shows a scrollbar or a partly visible next row
+- [ ] The way out is outside the scrolling node, never below the fold
+- [ ] Scrolling is for overflow, not a substitute for a layout worth learning
+- [ ] Nothing draggable sits in a system gesture strip, or it claims the strip
+      back — and only the left or right one

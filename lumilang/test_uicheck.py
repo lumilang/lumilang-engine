@@ -156,6 +156,24 @@ def test_fixtures(fail):
           [("TOUCH-16", "btn_in_list"), ("TOUCH-16", "btn_off_bottom"),
            ("TOUCH-1", "btn_in_list"), ("TOUCH-1", "btn_off_bottom")])
 
+    # The system gesture strips. @req UI-4
+    #
+    # Three cases in one fixture, and the one that is *not* reported is the
+    # important one: btn_edge sits hard against the left rim and produces
+    # nothing, because a strip does not consume taps. If that ever starts
+    # failing, the check has been rewritten as "no target near an edge", which
+    # would land on nearly every screen in this tree and be switched off within
+    # a week.
+    check(fail, "gesture_strips.json",
+          [("TOUCH-21", "sld_wide"), ("TOUCH-21", "sld_bottom")],
+          "a slider whose ends are in the back strips loses the drag it exists "
+          "for; a slider claiming the bottom strip is claiming something the "
+          "runtime ignores. A button on the rim is neither.")
+    check(fail, "gesture_safe.json", [],
+          "the same panel laid out correctly: a slider inset to the safe area, "
+          "one that claimed a strip it is allowed to claim, and a button on "
+          "the rim. None of these is a finding.")
+
     check(fail, "round_corner.json",
           [("TOUCH-13", "btn_corner"), ("TOUCH-3", "")],
           "A corner of a round display is not there, and every rectangular "
@@ -202,6 +220,70 @@ def test_exit_exemptions(fail):
              "advice — TOUCH.md rule 18's carousel case")
 
 
+def test_scrolling(fail):
+    """A view that scrolls, and the three things that makes different."""
+    check(fail, "scrolling_list.json", [],
+          "A correct scrolling view: a bar, a row straddling the fold, two "
+          "rows past it. If this reports an error, every scrolling document "
+          "in the fleet reports one and the check comes straight back out.")
+    check(fail, "scroll_no_hint.json", [("TOUCH-20", "list")],
+          "The same list with no scrollbar and no row peeking: nothing on the "
+          "glass says the content continues.")
+    check(fail, "scrolled_exit.json", [("TOUCH-18", "home")],
+          "The way out is one drag below the fold. Rule 18 asks for visible, "
+          "and this is the case the word was doing work for.")
+
+    s = load("scrolling_list.json")
+    folded = [w.name for w in s.targets if s.folded(w)]
+    if folded != ["row4", "row5"]:
+        fail(f"below the fold should be row4 and row5, got {folded}")
+    if uicheck.errors(uicheck.check_onscreen(s)):
+        fail("a row below a fold is not clipped: clipped means the panel will "
+             "never show it, and this one is a drag away. Reporting both is "
+             "how the distinction stops meaning anything")
+    if uicheck.errors(uicheck.check_size_floor(s)):
+        fail("a row straddling the fold must be graded at the size a drag "
+             "brings into view, not at the sliver currently showing — "
+             "otherwise a correct list fails the floor for being scrolled")
+    if not uicheck.check_below_fold(s):
+        fail("nine rows in a five-row viewport and nothing said about it: "
+             "the third state has to be reported, or it is not a state")
+
+    # The same geometry with the scrolling taken away. Every one of those rows
+    # is then genuinely unreachable, and the verdict must flip back — which is
+    # what proves the dump's `scroll` field is what separates the two and not
+    # something the checker inferred.
+    dump = json.loads((TREES / "scrolling_list.json").read_text())
+    for w in dump["widgets"]:
+        w["scroll"] = ""
+    pinned = uicheck.load(dump)
+    if not uicheck.errors(uicheck.check_onscreen(pinned)):
+        fail("with nothing scrolling, rows past the bottom of their container "
+             "are clipped and must be reported as such")
+
+
+def test_millimetres_agree(fail):
+    """The checker converts millimetres the way lumilang.c does — on purpose.
+
+    TOUCH.md rule 1 carries the table, lumilang.c's mm_to_px produces it, and
+    this asserts the checker's Panel.px against the same figures. They used to
+    agree by both rounding to nearest, which made them agree on 45 px for a
+    7 mm floor at 165 dpi — 6.93 mm, under the floor, reported as meeting it.
+    Two implementations of one rule agreeing on a wrong answer is the failure
+    mode this file exists for.
+    """
+    table = [(167, 46), (165, 46), (133, 37), (265, 73), (461, 127), (150, 42)]
+    for dpi, want in table:
+        got = uicheck.Panel({"w": 320, "h": 240, "dpi": dpi}).px(7.0)
+        if got != want:
+            fail(f"7 mm at {dpi} dpi should be {want} px, got {got}: the "
+                 f"checker and lumilang.c must convert identically or the guide "
+                 f"means two different things")
+        if uicheck.Panel({"w": 320, "h": 240, "dpi": dpi}).mm(got) < 6.99:
+            fail(f"{got} px at {dpi} dpi is under 7 mm: a floor that rounds "
+                 f"down is not a floor")
+
+
 def test_derived_documents(fail):
     """The two documents this project ships, at bench size.
 
@@ -237,7 +319,8 @@ def main():
         bad.append(msg)
 
     for t in (test_hit_model, test_geometry, test_clipping, test_fixtures,
-              test_exemptions, test_exit_exemptions, test_derived_documents):
+              test_exemptions, test_exit_exemptions, test_scrolling,
+              test_millimetres_agree, test_derived_documents):
         t(fail)
 
     n = len(list(TREES.glob("*.json")))

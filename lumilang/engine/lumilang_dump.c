@@ -4,6 +4,7 @@
 #include "lumilang.h"
 
 #include <stdio.h>
+#include <string.h>
 
 static const char *widget_type(lv_obj_t *obj)
 {
@@ -34,6 +35,60 @@ static const char *widget_text(lv_obj_t *obj)
     return "";
 }
 
+/* A JSON string body, escaped.
+ *
+ * Every string on a @@W line comes out of a document somebody wrote, and one
+ * of them is now free prose: rule 17's `note` is a sentence explaining a
+ * trade, and a sentence is where an apostrophe, a quotation mark or a stray
+ * backslash turns up. Printing it raw produced a line that is not JSON, and
+ * the consumer's failure for that is to skip the widget - so the node with the
+ * stated exemption is the one node missing from the dump, which is the exact
+ * opposite of what stating it was for.
+ *
+ * Truncation is at a whole escape, never in the middle of one. `note` is
+ * capped at 240 characters by the schema and the buffer is larger than any
+ * line this can produce, so this is a bound rather than a behaviour.
+ */
+static const char *json_str(const char *in, char *out, size_t cap)
+{
+    size_t o = 0;
+    if (!in) in = "";
+    for (const unsigned char *p = (const unsigned char *) in; *p; p++) {
+        char esc[8];
+        size_t n;
+        switch (*p) {
+        case '"':  memcpy(esc, "\\\"", 2); n = 2; break;
+        case '\\': memcpy(esc, "\\\\", 2); n = 2; break;
+        case '\n': memcpy(esc, "\\n", 2);  n = 2; break;
+        case '\r': memcpy(esc, "\\r", 2);  n = 2; break;
+        case '\t': memcpy(esc, "\\t", 2);  n = 2; break;
+        default:
+            if (*p < 0x20) {
+                n = (size_t) snprintf(esc, sizeof(esc), "\\u%04x", *p);
+            } else {
+                esc[0] = (char) *p; n = 1;
+            }
+        }
+        if (o + n >= cap) break;
+        memcpy(out + o, esc, n);
+        o += n;
+    }
+    out[o] = '\0';
+    return out;
+}
+
+/* Which plane the current walk is on. A dump that stopped at the active
+ * screen would describe a panel that is not the one in front of anybody: the
+ * settings sheet and the gesture overlay live on lv_layer_top(), which belongs
+ * to the display rather than to a screen.
+ *
+ * It is a second plane rather than more of the same tree, and it is labelled
+ * as one. A consumer that merged them without noticing grades the screen
+ * underneath an opaque sheet against the sheet on top of it, and reports
+ * overlaps between two things that are not on the same surface - which is
+ * exactly what happened the first time this was fed to uicheck.py. @req UI-2 */
+static const char *s_layer = "screen";
+
 /* Children in z-order, earliest first, depth first, parent before child.
  * lumilang/TREEDUMP.md makes this part of the format rather than an accident of
  * how the walk happens to be written: `depth` plus line order is the only way
@@ -59,22 +114,68 @@ static void dump_obj(lv_obj_t *obj, int depth)
     const char *tap = NULL, *change = NULL;
     lumilang_node_verbs(obj, &tap, &change);
 
+    /* Which way this node moves, and whether it says so.
+     *
+     * Without these a checker reading the dump has to grade a widget below a
+     * scrolling container's fold as clipped - "on screen in the tree, absent
+     * from the glass" - which is the correct verdict for a pinned layout and
+     * the wrong one here: the widget is reachable, it is one drag away. The
+     * two states are different findings with different fixes, and the only
+     * thing that separates them is whether an ancestor scrolls, which is not
+     * derivable from any geometry.
+     *
+     * `scrollbar` is reported rather than assumed because a document is not
+     * the only way a screen gets built. lumilang.c always draws one; a plugin
+     * that assembles its view in C against LVGL directly could make a
+     * scrollable object with no hint that it is one, and the whole point of
+     * checking a dump rather than a document is that both routes arrive
+     * here.
+     */
+    /* The node's claim on a system gesture strip, so the same checker can
+     * tell a control that is knowingly in a strip from one that wandered
+     * there. lumilang.c marks it with LV_OBJ_FLAG_USER_1. @req UI-4 */
+    const char *gesture = lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_1) ? "exclude" : "";
+
+    /* Rule 17's stated exemption. Without it in the dump, the only escape
+     * hatch TOUCH.md sanctions works on hand-typed fixtures and on nothing a
+     * panel ever drew: UI-2's per-node excuse and TOUCH-20's demotion to
+     * advice both read this field. @req UI-5 */
+    const char *note = lumilang_node_note(obj);
+
+    const char *scroll = "";
+    bool scrollbar = false;
+    if (lv_obj_has_flag(obj, LV_OBJ_FLAG_SCROLLABLE)) {
+        lv_dir_t d = lv_obj_get_scroll_dir(obj);
+        bool ver = (d & LV_DIR_VER) != 0, hor = (d & LV_DIR_HOR) != 0;
+        scroll = ver && hor ? "xy" : ver ? "y" : hor ? "x" : "";
+        scrollbar = lv_obj_get_scrollbar_mode(obj) != LV_SCROLLBAR_MODE_OFF;
+    }
+
+    char esc_name[64], esc_text[192], esc_note[512];
+
     /* One JSON object per line — trivial for the host to parse incrementally. */
     printf("@@W {\"name\":\"%s\",\"type\":\"%s\",\"depth\":%d,"
            "\"x\":%d,\"y\":%d,\"w\":%d,\"h\":%d,\"cx\":%d,\"cy\":%d,"
            "\"text\":\"%s\",\"hidden\":%s,\"clickable\":%s,"
-           "\"enabled\":%s,\"emit\":\"%s\",\"emit_change\":\"%s\"}\n",
-           name ? name : "",
+           "\"enabled\":%s,\"emit\":\"%s\",\"emit_change\":\"%s\","
+           "\"scroll\":\"%s\",\"scrollbar\":%s,\"gesture\":\"%s\","
+           "\"layer\":\"%s\",\"note\":\"%s\"}\n",
+           json_str(name, esc_name, sizeof(esc_name)),
            widget_type(obj), depth,
            (int) a.x1, (int) a.y1,
            (int) lv_area_get_width(&a), (int) lv_area_get_height(&a),
            (int) ((a.x1 + a.x2) / 2), (int) ((a.y1 + a.y2) / 2),
-           text ? text : "",
+           json_str(text, esc_text, sizeof(esc_text)),
            hidden ? "true" : "false",
            clickable ? "true" : "false",
            enabled ? "true" : "false",
            tap ? tap : "",
-           change ? change : "");
+           change ? change : "",
+           scroll,
+           scrollbar ? "true" : "false",
+           gesture,
+           s_layer,
+           json_str(note, esc_note, sizeof(esc_note)));
 
     uint32_t n = lv_obj_get_child_count(obj);
     for (uint32_t i = 0; i < n; i++) {
@@ -96,19 +197,27 @@ void lumilang_dump_panel(void)
 {
     const lumilang_report_t *r = lumilang_last_report();
     printf("@@PANEL {\"w\":%d,\"h\":%d,\"dpi\":%d,\"shape\":\"%s\","
-           "\"classes\":\"%s\"}\n",
+           "\"classes\":\"%s\",\"safe\":%d}\n",
            (int) lv_display_get_horizontal_resolution(NULL),
            (int) lv_display_get_vertical_resolution(NULL),
-           lumilang_dpi(), lumilang_shape(), r ? r->classes : "");
+           lumilang_dpi(), lumilang_shape(), r ? r->classes : "",
+           lumilang_safe_inset());
 }
 
 void lumilang_dump_tree(lv_obj_t *root)
 {
     lumilang_dump_panel();
     printf("@@TREE_BEGIN\n");
+    s_layer = "screen";
     if (root) {
         dump_obj(root, 0);
     }
+    /* The other plane. Empty on a panel with no sheet up, and empty in the
+     * host harness, which has no top layer of its own - so a consumer that
+     * knows nothing about layers reads exactly what it read before. */
+    s_layer = "top";
+    dump_obj(lv_layer_top(), 0);
+    s_layer = "screen";
     printf("@@TREE_END\n");
     fflush(stdout);
 }
