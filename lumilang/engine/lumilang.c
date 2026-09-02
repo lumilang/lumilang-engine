@@ -1845,58 +1845,126 @@ static void build_layers(ctx_t *c, const cJSON *doc, int32_t disp_w, int32_t dis
 
 /* --------------------------------------------------------------- budget --- */
 
-/* What a document will cost, counted the way lumilang/lumilangcheck.py counts it.
+/* What a document will cost: how many widgets, and how many bytes of pool.
  *
- * The two have to agree or the check is theatre: a server that passes a
- * document the device then refuses is a fleet that cannot publish, and a
- * server that passes one the device cannot build is CAP-1 unfixed. So this is
- * lumilangcheck's count_nodes() transliterated - a node is one widget, a
- * template under `each` is built once per `max` (16 when the document does
- * not say) because that is what the pool sees, and a layer costs its holder,
- * its scrim and its sheet before its first node.
+ * The count and the cost come out of one cost_walk on purpose. They were two
+ * numbers derived from the same tree by two functions, and the comment on the
+ * first one warned that the count had to agree with lumilang/lumilangcheck.py or the
+ * check was theatre; a second cost_walk that could disagree with the first would be
+ * the same failure one level closer in.
+ *
+ * The count is lumilangcheck's count_nodes() transliterated - a node is one
+ * widget, a template under `each` is built once per `max` (16 when the
+ * document does not say) because that is what the pool sees, and a layer costs
+ * its holder, its scrim and its sheet before its first node.
  *
  * It counts the document rather than the size class, which is deliberately
  * pessimistic: a `when` patch may hide a subtree on this panel, and counting
  * the branch not taken means the budget is the same number on every panel in
  * the fleet. A ceiling that moved with the geometry would be a ceiling nobody
  * could state. @req CAP-1 */
-static int count_nodes(const cJSON *node)
+
+/* Bytes of pool one widget of each kind occupies - measured, not averaged.
+ *
+ * `800` for every kind was wrong in both directions at once, which is how a
+ * safety margin came to cost more than it protected: it is about twice what a
+ * label or a container costs, and it is *under* what a fully styled slider
+ * costs (804 measured). So the arithmetic, not the pool, is what refused the
+ * densest screen in this tree its redraw - a 40-widget keypad charged 32,000
+ * bytes against 26,936 free, when the widgets themselves measure 18,712. Every
+ * number below is the delta over forty nodes of that kind, on the host tier,
+ * with every style property a document may carry set on every one of them:
+ *
+ *   python3 plugin/host/harness.py render APP --doc DOC --no-tree \
+ *           --size 480x320 --nav buttons
+ *
+ * which prints an @@MEM line before and after the render. Geometry does not
+ * move them - the same probe at 320x240 and 466x466 gives the same bytes -
+ * and the host is 64-bit, so each is an over-estimate of the same widget on a
+ * 32-bit target. Over-estimating is the safe direction and this table keeps
+ * about a tenth in hand on top: the cost of refusing a render that would have
+ * fitted is a screen that did not change, and the cost of admitting one that
+ * does not fit is a panel in LV_ASSERT_MALLOC's `while (1)`. */
+static size_t node_bytes(const char *t)
+{
+    if (!t)                    return LUMILANG_NODE_BYTES_MAX;
+    if (!strcmp(t, "spacer"))  return 384;   /* 328 measured */
+    if (!strcmp(t, "row") || !strcmp(t, "col") || !strcmp(t, "box"))
+                               return 416;   /* 360 - a row's flex costs more
+                                                than a plain box's 312 */
+    if (!strcmp(t, "label"))   return 512;   /* 448, plus the text below */
+    if (!strcmp(t, "button"))  return 640;   /* 565 for the button itself; the
+                                                label it centres is a widget of
+                                                its own and is charged as one */
+    if (!strcmp(t, "bar"))     return 704;   /* 615 */
+    if (!strcmp(t, "arc"))     return 736;   /* 668 */
+    if (!strcmp(t, "toggle"))  return 800;   /* 735 */
+    if (!strcmp(t, "slider"))  return LUMILANG_NODE_BYTES_MAX;   /* 804 */
+    /* A type this build does not know. build() falls back to a container, but
+     * a document written against a newer renderer is exactly the case where
+     * guessing low is unaffordable. */
+    return LUMILANG_NODE_BYTES_MAX;
+}
+
+/* A label copies its text into the pool, so the string is part of the cost.
+ * A binding is charged a line's worth because its value is not known here and
+ * will not be until the state arrives. */
+static size_t text_bytes(const cJSON *text)
+{
+    if (cJSON_IsString(text)) return strlen(text->valuestring) + 1;
+    return text ? 64 : 0;
+}
+
+static size_t cost_walk(const cJSON *node, int *nodes)
 {
     if (!cJSON_IsObject(node)) return 0;
+    const cJSON *t = cJSON_GetObjectItem(node, "t");
+    const char *type = cJSON_IsString(t) ? t->valuestring : NULL;
+    const cJSON *text = cJSON_GetObjectItem(node, "text");
+
+    *nodes += 1;
+    size_t own = node_bytes(type);
+    if (type && !strcmp(type, "label")) own += text_bytes(text);
+
     /* A `button` or an `arc` carrying `text` is two widgets: build() centres a
      * label inside it and counts it in the report, and the pool pays for both.
      * Counting it as one under-counted a keypad in this tree by 67% - 24
      * document nodes, 40 widgets - which is the shape of screen the budget
      * exists for. Counted even when the text is a binding that may resolve to
      * nothing: a ceiling that depended on the state would not be a ceiling. */
-    int own = 1;
-    const cJSON *t = cJSON_GetObjectItem(node, "t");
-    if (cJSON_IsString(t) && cJSON_GetObjectItem(node, "text") &&
-        (!strcmp(t->valuestring, "button") || !strcmp(t->valuestring, "arc"))) {
-        own++;
+    if (type && text && (!strcmp(type, "button") || !strcmp(type, "arc"))) {
+        *nodes += 1;
+        own += node_bytes("label") + text_bytes(text);
     }
+
     const cJSON *kids = cJSON_GetObjectItem(node, "children");
     const cJSON *each = cJSON_GetObjectItem(node, "each");
     if (cJSON_IsObject(each) && cJSON_IsArray(kids) && cJSON_GetArraySize(kids)) {
         const cJSON *mx = cJSON_GetObjectItem(each, "max");
         int max = cJSON_IsNumber(mx) ? (int) mx->valuedouble : LUMILANG_EACH_DEFAULT_MAX;
         if (max < 0) max = 0;
-        return own + max * count_nodes(cJSON_GetArrayItem(kids, 0));
+        int one = 0;
+        size_t each_bytes = cost_walk(cJSON_GetArrayItem(kids, 0), &one);
+        *nodes += one * max;
+        return own + (size_t) max * each_bytes;
     }
-    int n = own;
+
     const cJSON *k;
-    cJSON_ArrayForEach(k, kids) n += count_nodes(k);
-    return n;
+    cJSON_ArrayForEach(k, kids) own += cost_walk(k, nodes);
+    return own;
 }
 
-static int count_doc(const cJSON *doc)
+/* The whole document: the screen it is built on, its root, and its layers. */
+static size_t cost_doc(const cJSON *doc, int *nodes)
 {
-    int n = count_nodes(cJSON_GetObjectItem(doc, "root"));
+    *nodes = 0;
+    size_t bytes = LUMILANG_SCREEN_BYTES + cost_walk(cJSON_GetObjectItem(doc, "root"), nodes);
     const cJSON *layers = cJSON_GetObjectItem(doc, "layers"), *l;
     cJSON_ArrayForEach(l, layers) {
-        n += 3 + count_nodes(cJSON_GetObjectItem(l, "root"));
+        *nodes += 3;
+        bytes += 3 * node_bytes("box") + cost_walk(cJSON_GetObjectItem(l, "root"), nodes);
     }
-    return n;
+    return bytes;
 }
 
 static int s_max_nodes;
@@ -1911,13 +1979,41 @@ int lumilang_max_nodes(void)
     if (s_max_nodes > 0) {
         return s_max_nodes;
     }
-    /* Derived from the pool this build actually has, once, and then stated.
+    /* Derived from the pool this build actually has - once, and then kept.
      * A constant here would be a second copy of a number the linker already
-     * knows - and the wrong copy on the first board with more memory. */
+     * knows, and the wrong copy on the first board with more memory.
+     *
+     * Kept rather than re-derived because lv_mem_monitor()'s total_size is not
+     * constant: it is the sum of the allocator's blocks and it shrinks as the
+     * pool fills, 61,896 bytes on an idle panel against 57,848 with a busy
+     * screen up. Re-deriving gave a "stated ceiling" that wandered between 79
+     * and 71 while nothing about the board changed, which is not a ceiling.
+     *
+     * It is the cheapest widget that sets it, so the number means what CAP-1
+     * says it means: the maximum widgets a screen can hold, whatever they are.
+     * It is a bound and not a budget, and it is deliberately not reachable:
+     * the same pool holds the navigation bar, the sheet on the top layer and
+     * the transient the draw needs, so nothing gets all of it. The byte check
+     * below is what actually decides, and lumilang_fit_nodes() - which sees what
+     * that chrome has already taken - is what a document should be written
+     * against. */
+    static int s_derived;
+    if (s_derived == 0) {
+        lv_mem_monitor_t m;
+        lv_mem_monitor(&m);
+        int derived = (int) (m.total_size / LUMILANG_NODE_BYTES_MIN);
+        s_derived = derived > 0 ? derived : 1;
+    }
+    return s_derived;
+}
+
+int lumilang_fit_nodes(void)
+{
     lv_mem_monitor_t m;
     lv_mem_monitor(&m);
-    int derived = (int) (m.total_size / LUMILANG_POOL_BYTES_PER_NODE);
-    return derived > 0 ? derived : 1;
+    size_t free_now = m.free_size > LUMILANG_POOL_RESERVE
+                          ? m.free_size - LUMILANG_POOL_RESERVE : 0;
+    return (int) (free_now / LUMILANG_NODE_BYTES_TYPICAL);
 }
 
 /* Refuse a document that will not fit, before anything is built.
@@ -1929,36 +2025,46 @@ int lumilang_max_nodes(void)
  * that fit, plus a keypad that fits, that did not fit together - and it moves
  * with whatever else is on the glass.
  *
- * The estimate is deliberately the same 800 bytes a node that lumilangcheck and
- * the capability manifest use, and it is an over-estimate of what most nodes
- * cost. That direction is the safe one: the cost of refusing a render that
- * would have fitted is a screen that did not change and a line in the log
- * saying so, and the cost of the other direction is a panel in
- * `while (1)`. */
+ * The live one is the *effective* ceiling and it is roughly half the stated
+ * one, for a reason that is a property of lumilang_render() rather than of the
+ * pool: the replacement screen is built before the screen it replaces is
+ * deleted, so a document that is redrawing itself is charged against a pool
+ * that still holds the copy on the glass. That ordering is not an oversight
+ * and this function is what pays for it - see lumilang_render(). A document is
+ * usable only if it can be redrawn, so lumilang_fit_nodes() with the app's own
+ * screen up is the number to write a document against, not lumilang_max_nodes().
+ *
+ * The reserve is not padding. This returns with the widgets built and the
+ * frame not yet drawn, and drawing takes pool too - measured at 768 bytes of
+ * transient on this tree, near enough independent of what is on the screen. A
+ * document admitted with nothing at all to spare would build and then halt in
+ * the draw, which is the same `while (1)` reached by a later route. */
 static esp_err_t budget_check(const cJSON *doc, int *counted)
 {
-    int nodes = count_doc(doc);
+    int nodes = 0;
+    size_t need = cost_doc(doc, &nodes);
     if (counted) *counted = nodes;
 
     int limit = lumilang_max_nodes();
     if (nodes > limit) {
         ESP_LOGE(TAG, "refusing a %d-node document: this panel builds at most "
-                      "%d (%d bytes of pool per node). Nothing was drawn and "
-                      "the screen that is up stays up.",
-                 nodes, limit, LUMILANG_POOL_BYTES_PER_NODE);
+                      "%d widgets on one screen. Nothing was drawn and the "
+                      "screen that is up stays up.",
+                 nodes, limit);
         return ESP_ERR_NO_MEM;
     }
 
     lv_mem_monitor_t m;
     lv_mem_monitor(&m);
-    size_t need = (size_t) nodes * LUMILANG_POOL_BYTES_PER_NODE;
-    if (need > m.free_size) {
-        ESP_LOGE(TAG, "refusing a %d-node document: it needs about %u bytes of "
-                      "widget pool and %u are free (%u%% used, largest block "
-                      "%u). Nothing was drawn and the screen that is up stays "
-                      "up.",
+    if (need + LUMILANG_POOL_RESERVE > m.free_size) {
+        ESP_LOGE(TAG, "refusing a %d-node document: its widgets cost about %u "
+                      "bytes of pool and %u are free (%u%% used, largest block "
+                      "%u), of which %u is reserved for the draw. This panel "
+                      "has room for about %d more widgets right now. Nothing "
+                      "was drawn and the screen that is up stays up.",
                  nodes, (unsigned) need, (unsigned) m.free_size,
-                 (unsigned) m.used_pct, (unsigned) m.free_biggest_size);
+                 (unsigned) m.used_pct, (unsigned) m.free_biggest_size,
+                 (unsigned) LUMILANG_POOL_RESERVE, lumilang_fit_nodes());
         return ESP_ERR_NO_MEM;
     }
     return ESP_OK;
@@ -2116,7 +2222,19 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
      * big for what was free. That is the answer CAP-1 has been owed - "an
      * error, not a quiet partial screen" - and it is DEV-9's answer too,
      * because the thing that is still on the glass is the last thing that
-     * worked rather than a blank. */
+     * worked rather than a blank.
+     *
+     * It has a price and the price is stated rather than hidden: the screen
+     * being replaced is still resident while its replacement is built, so a
+     * document that is redrawing itself is charged against a pool that holds
+     * a copy of it already. That is why lumilang_fit_nodes() asked with an app's
+     * own screen up - which is when plug_refresh() asks it - is about half
+     * lumilang_max_nodes(), and why the effective ceiling is the one a document
+     * should be written against. The two ways out both cost more than
+     * arithmetic: rebinding changed values in place instead of rebuilding, or
+     * deleting the old screen first and re-rendering it from the document we
+     * still hold if the replacement then does not fit. Neither is this
+     * function's ordering being wrong. */
     cJSON *doc = NULL, *state = NULL;
     esp_err_t err = render_tree(scr, doc_json, state_json, report,
                                 s_safe_inset, true, &doc, &state);

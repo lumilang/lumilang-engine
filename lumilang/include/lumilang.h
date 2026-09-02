@@ -185,19 +185,41 @@ uint32_t lumilang_rand(void);
  * what makes it safe to be strict: the cost of refusing is a screen that did
  * not change, and the cost of not refusing is a panel that never comes back.
  *
- * Two ceilings, because they answer different questions:
+ * Three numbers, because they answer three different questions:
  *
- *  - `lumilang_max_nodes()` is the stated one - "the maximum widgets per screen
- *    is documented and enforced", CAP-1's first line. Zero means derive it
- *    from the pool at first use (total / LUMILANG_POOL_BYTES_PER_NODE), so a
- *    board with a bigger pool is not held to a smaller board's constant.
- *  - the pool's *free* space at the moment of the render, which is the one
- *    that actually caught this: three resident OS screens and a keypad each
- *    fit on their own and did not fit together.
+ *  - `lumilang_max_nodes()` is the stated ceiling - "the maximum widgets per
+ *    screen is documented and enforced", CAP-1's first line. It is derived
+ *    from this build's pool and the *cheapest* widget in it, so it is a bound
+ *    rather than a budget: no screen can hold more widgets than this, whatever
+ *    kind they are. It is not reachable and is not meant to be - the same pool
+ *    holds the navigation bar and the draw - so it is the number to check a
+ *    document against for absurdity, not the number to write one against. Zero
+ *    means derive it at first use and keep it; a board with a bigger pool is
+ *    not held to a smaller board's constant.
+ *  - `lumilang_fit_nodes()` is the effective ceiling and it is the number a
+ *    document should be written against. It is what is free right now, less
+ *    the reserve, in average widgets - and asked with the app's own screen
+ *    already up, which is when a refresh asks it, it is about *half* the
+ *    stated ceiling. It also moves with the chrome: the bar's own widgets come
+ *    out of this pool, so a panel in `nav: gesture` carries about 9% more
+ *    document than the same panel in `nav: buttons`.
+ *    lumilang_render() builds the replacement screen before
+ *    deleting the one it replaces, so a document redrawing itself is charged
+ *    against a pool that still holds the copy on the glass. That ordering is
+ *    what makes a refusal survivable and this is its price.
+ *  - the per-kind cost below, which is what the check actually spends. One
+ *    number for every widget was twice what a label costs and less than a
+ *    slider costs; panel/main/lumilang.c has the measurements and the command
+ *    that reproduces them.
  */
-#define LUMILANG_POOL_BYTES_PER_NODE 800
+#define LUMILANG_NODE_BYTES_MIN      384   /* the cheapest widget: a spacer      */
+#define LUMILANG_NODE_BYTES_TYPICAL  576   /* the average one in this tree       */
+#define LUMILANG_NODE_BYTES_MAX      896   /* the dearest: a styled slider       */
+#define LUMILANG_SCREEN_BYTES        512   /* the screen a document is built on  */
+#define LUMILANG_POOL_RESERVE       2048   /* left free for the frame to draw in */
 void lumilang_set_max_nodes(int n);
 int  lumilang_max_nodes(void);
+int  lumilang_fit_nodes(void);
 
 /* Copy `in` into `out` as the body of a JSON string - `"` and `\` escaped,
  * control characters as \u00XX - truncating rather than overrunning.
