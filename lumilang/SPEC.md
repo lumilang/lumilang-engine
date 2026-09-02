@@ -569,7 +569,7 @@ Three properties, and they are the requirement rather than the implementation:
 
 - **The widget count is proportional to the viewport, not to N.** That is what
   makes a scrolling remote, a launcher with thirty apps and a scan with a
-  hundred hosts possible on the same 192 KB.
+  hundred hosts possible on the same 128 KB.
 - **Identity does not travel.** A recycled object is reset to the template
   before it is rebound — pressed, focused, checked, all of it. A key that
   scrolls out and comes back must not still look pressed, and a row must not
