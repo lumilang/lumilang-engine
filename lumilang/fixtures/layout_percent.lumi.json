@@ -1,0 +1,35 @@
+{
+  "lumilang": 1, "id": "fx_layout_percent",
+  "styles": {"cell": {"bg": "accent", "radius": 0, "pad": 0}, "frame": {"bg": "surface2", "radius": 0, "pad": 0}},
+  "root": { "t": "col", "w": "fill", "h": "fill", "pad": 4, "gap": 4, "align": "start", "justify": "start", "children": [
+      { "t": "row", "id": "pc_50_gap", "w": "fill", "h": 16, "pad": 0, "gap": 8, "children": [
+          {"t": "box", "id": "pc_50_gap_1", "w": "50%", "h": 16, "s": "cell"},
+          {"t": "box", "id": "pc_50_gap_2", "w": "50%", "h": 16, "s": "cell"}
+        ] },
+      { "t": "row", "id": "pc_50_nogap", "w": "fill", "h": 16, "pad": 0, "gap": 0, "children": [
+          {"t": "box", "id": "pc_50_nogap_1", "w": "50%", "h": 16, "s": "cell"},
+          {"t": "box", "id": "pc_50_nogap_2", "w": "50%", "h": 16, "s": "cell"}
+        ] },
+      { "t": "row", "id": "pc_33_gap", "w": "fill", "h": 16, "pad": 0, "gap": 6, "children": [
+          {"t": "box", "id": "pc_33_gap_1", "w": "33%", "h": 16, "s": "cell"},
+          {"t": "box", "id": "pc_33_gap_2", "w": "33%", "h": 16, "s": "cell"},
+          {"t": "box", "id": "pc_33_gap_3", "w": "33%", "h": 16, "s": "cell"}
+        ] },
+      { "t": "row", "id": "pc_pad", "w": "fill", "h": 16, "pad": 8, "gap": 0, "children": [
+          {"t": "box", "id": "pc_pad_1", "w": "50%", "h": 16, "s": "cell"},
+          {"t": "box", "id": "pc_pad_2", "w": "50%", "h": 16, "s": "cell"}
+        ] },
+      { "t": "row", "id": "pc_nested", "w": "50%", "h": 16, "pad": 0, "gap": 0, "children": [
+          {"t": "box", "id": "pc_nested_1", "w": "50%", "h": 16, "s": "cell"}
+        ] },
+      { "t": "row", "id": "pc_mixed", "w": "fill", "h": 16, "pad": 0, "gap": 4, "children": [
+          {"t": "box", "id": "pc_mixed_pct", "w": "25%", "h": 16, "s": "cell"},
+          {"t": "box", "id": "pc_mixed_fill", "w": "fill", "h": 16, "s": "cell"},
+          {"t": "box", "id": "pc_mixed_px", "w": 24, "h": 16, "s": "cell"}
+        ] },
+      { "t": "col", "id": "pc_col", "w": 48, "h": 96, "pad": 0, "gap": 8, "children": [
+          {"t": "box", "id": "pc_col_1", "w": 48, "h": "50%", "s": "cell"},
+          {"t": "box", "id": "pc_col_2", "w": 48, "h": "50%", "s": "cell"}
+        ] }
+    ] }
+}

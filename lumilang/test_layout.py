@@ -1,0 +1,349 @@
+#!/usr/bin/env python3
+# @req UI-12
+"""Does the layout engine still do the arithmetic it did yesterday?
+
+Nothing else in this tree asks that. `test_lumilang.py` checks that the schema,
+`lumilang.c`'s reads and the manifest describe one property set, which is drift.
+`uicheck.py` grades a dump against the rules in `TOUCH.md`, which is policy. A
+document can satisfy both and still have moved 73 pixels: that is exactly what
+`clock-face` did when the `align` fix landed in `b717a64`, and `uicheck`'s
+output was byte-identical across both sixty-document runs. Geometry is a third
+question and it needs a third test.
+
+It matters because `panel/main/lumilang.c` has produced four layout defects and no
+test found any of them - `align` never placing its track, `wrap` accepted and
+never implemented, `%` plus `gap` overflowing the parent, `resolve_classes()`
+never setting `round`. Each was found by a person reading code or looking at a
+render. The `align` one had been in the tree long enough that `ui_lock.c`
+carried a workaround whose comment stated the defect as if it were the
+renderer's contract. That is what an undetected layout bug turns into: first
+documentation, then a foundation.
+
+## What this is
+
+Eight documents under `fixtures/layout_*.lumi.json`, each rendered at every
+geometry in GEOMETRIES, against a committed dump of where every node landed.
+The documents are chosen to exercise the engine, not to look like screens:
+
+    layout_align_col      col x align{start,center,end}, children narrower
+                          than the container, exactly it, and wider
+    layout_align_row      the same on a row, where the cross axis is height
+    layout_justify_row    row x justify{start,center,end,between}, content
+                          shorter than the container, exactly it, and longer
+    layout_justify_col    the same on a col
+    layout_wrap           wrap into two tracks and three, `align` on a
+                          wrapping container (which is align-content as well
+                          as align-items, SPEC section 3), `justify` on a
+                          wrapping container, and a col that wraps
+    layout_percent        `%` against fill, against padding, nested, mixed
+                          with `fill` and pixels, and on the cross axis -
+                          each with and without a gap
+    layout_mm             millimetres for size, gap, padding and fractions,
+                          which is why GEOMETRIES carries four densities
+    layout_classes        one box per size class, a row that becomes a col on
+                          a round panel, a patched pad and gap
+
+There are no labels and no text anywhere in them. A label hugs its glyphs, so
+a font change in `lumilang/theme.json` would move one, and this suite would then
+fail for a reason that is not the layout engine. Every box states its own size.
+
+Note while reading them that `start`, `end` and `between` appear nowhere else:
+every `align` in the whole tree is `center`, so those paths had never been
+rendered by anything before these fixtures.
+
+## The failure output is the point
+
+A boolean pass/fail would be nearly useless here. What makes a layout change
+safe to land is knowing *which node moved and by how much* - the table in
+`~/research/lumilang-track.md` is what a person had to produce by hand to land a
+one-line change, and this is that table, generated. So a failure names the
+document, the geometry, the node, the axis and the delta.
+
+## An intended layout change
+
+    python3 lumilang/test_layout.py --regen
+
+is the one command, and it prints the same table before it writes. The point
+is not that layout never changes; it is that it never changes silently, and
+that the diff of the expected dumps sits in the same commit as the change that
+caused it.
+
+## What is deliberately not here
+
+`align: "between"` has no fixture, and it should. `flex_align()` in `lumilang.c`
+accepts it, `SPEC.md` section 3 says `align` takes it, and on a wrapping
+container it does spread the tracks - but `lumilang.schema.json` restricts `align`
+to `start`/`center`/`end`, so `lumilangcheck` refuses any document that asks, and
+`test_lumilang.py` would then refuse the fixture. The schema is what has to move
+first. Recorded in UI-12's note rather than worked around here.
+
+## What it costs
+
+Tier 2: LVGL and a compiler, so a tinylab or the host-suite CI job - not the
+`lumilang documents` job, which has neither. Measured in `esp32-lab-layout`:
+23.6s from an empty `plugin/host/build`, of which 7.8s is host LVGL that the
+host suite has already paid for by the time this runs, and 15-17s warm. The
+render itself is 11 ms x 40; the rest is starting `harness.py` 32 times.
+
+    python3 lumilang/test_layout.py                 # check
+    python3 lumilang/test_layout.py --regen         # accept
+    python3 lumilang/test_layout.py align           # just the ones matching
+"""
+import argparse
+import collections
+import difflib
+import json
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+HARNESS = ROOT / "plugin" / "host" / "harness.py"
+FIXTURES = HERE / "fixtures"
+EXPECTED = FIXTURES / "expected"
+
+Geom = collections.namedtuple("Geom", "w h dpi shape")
+
+# A small fixed set, and every one of them is a panel this project has
+# measured against rather than a number somebody liked. Between them they
+# raise every size class `resolve_classes()` can set - round, compact,
+# regular, wide, portrait, landscape - and four densities, which is what
+# gives `layout_mm` something to say.
+GEOMETRIES = (
+    Geom(240, 320, 167, "rect"),    # compact, portrait
+    Geom(320, 240, 167, "rect"),    # compact, landscape - the bench
+    Geom(480, 320, 165, "rect"),    # regular, landscape - dlc35010r
+    Geom(800, 480, 133, "rect"),    # regular, wide, landscape
+    Geom(466, 466, 461, "round"),   # round, compact, landscape
+)
+
+# `harness.py render` draws a plugin's view, and `--doc` replaces the document
+# it draws. The carrier only supplies a set for plugc to resolve; it has no
+# capabilities and contributes nothing to the tree, which is why the dumps
+# below start at the screen. Any app would do; this one is named so that the
+# choice is a decision somebody can find rather than an argument in a string.
+CARRIER = "clock-face"
+
+# The producer's fields, minus everything that is not geometry. Colour and
+# font live in the dump too (`fg`, `bg`, `font`) and they are the theme's
+# business, not this suite's: including them would make every palette change a
+# layout failure, and would put this file in a fight with `lumilang/theme.json`
+# over what a green run means. `cx`/`cy` are dropped as well - they are
+# x + w/2, so carrying them doubles the size of every diff and says nothing.
+PANEL_KEYS = ("w", "h", "dpi", "shape", "classes", "safe", "nav", "bar")
+NODE_KEYS = ("depth", "type", "name", "x", "y", "w", "h",
+             "hidden", "clickable", "scroll", "scrollbar", "gesture", "layer")
+GEOM_KEYS = ("x", "y", "w", "h")
+
+
+def documents(pattern=None):
+    docs = sorted(FIXTURES.glob("layout_*.lumi.json"))
+    if pattern:
+        docs = [d for d in docs if pattern in d.name]
+    return docs
+
+
+def stem(doc):
+    return doc.name[:-len(".lumi.json")]
+
+
+def expected_path(doc, g):
+    return EXPECTED / f"{stem(doc)}-{g.w}x{g.h}.tree.jsonl"
+
+
+def project(dump):
+    """A tree dump reduced to the panel and the geometry of every node."""
+    panel = {k: dump["panel"].get(k) for k in PANEL_KEYS}
+    nodes = [{k: w.get(k) for k in NODE_KEYS} for w in dump["widgets"]]
+    return panel, nodes
+
+
+def serialise(panel, nodes):
+    """One JSON object per line: readable in a diff, parsed without a parser.
+
+    A node per line is the whole reason this is not `json.dumps(indent=2)`.
+    A node that moves is one changed line naming itself, rather than two
+    changed lines reading `"x": 26,` somewhere inside three hundred."""
+    out = [json.dumps({"panel": panel}, separators=(",", ":"))]
+    out += [json.dumps(n, separators=(",", ":")) for n in nodes]
+    return "\n".join(out) + "\n"
+
+
+def parse(text):
+    lines = [l for l in text.splitlines() if l.strip()]
+    panel = json.loads(lines[0])["panel"]
+    return panel, [json.loads(l) for l in lines[1:]]
+
+
+def render(docs, tmp):
+    """Render every document at every geometry. Returns {(doc, geom): (panel, nodes)}.
+
+    `--dpi` and `--shape` are per invocation and `--size` is not, so the
+    geometries are grouped by the two that cannot vary within a run. The
+    executable is built once and reused across all of them.
+    """
+    by_run = collections.defaultdict(list)
+    for g in GEOMETRIES:
+        by_run[(g.dpi, g.shape)].append(g)
+
+    out, failed = {}, []
+    for doc in docs:
+        for (dpi, shape), geoms in sorted(by_run.items()):
+            prefix = Path(tmp) / f"{stem(doc)}-{dpi}-{shape}"
+            r = subprocess.run(
+                [sys.executable, str(HARNESS), "render", CARRIER,
+                 "--doc", str(doc),
+                 "--size", ",".join(f"{g.w}x{g.h}" for g in geoms),
+                 "--dpi", str(dpi), "--shape", shape,
+                 # pinned rather than defaulted: a change to what the harness
+                 # assumes must not silently re-render this suite
+                 "--nav", "gesture", "--scale", "1.0",
+                 "--tick", "1000", "--seed", "1",
+                 "--dump", str(prefix)],
+                capture_output=True, text=True, cwd=str(ROOT))
+            if r.returncode != 0:
+                failed.append(f"{stem(doc)} at {dpi} dpi {shape}: "
+                              f"render exited {r.returncode}\n{r.stderr.strip()}")
+                continue
+            for g in geoms:
+                f = Path(f"{prefix}-{g.w}x{g.h}.json")
+                if not f.exists():
+                    failed.append(f"{stem(doc)} at {g.w}x{g.h}: no dump written")
+                    continue
+                out[(doc, g)] = project(json.loads(f.read_text()))
+    return out, failed
+
+
+def ident(n):
+    """What makes a node the same node across two runs: its place in the tree
+    and its name. Not its coordinates - those are the thing under test."""
+    return (n["depth"], n["type"], n["name"])
+
+
+def label(n, i):
+    return n["name"] or f"<{n['type']} #{i}>"
+
+
+def compare(want_panel, want, got_panel, got):
+    """The moved-node table, as lines. Empty means identical."""
+    lines = []
+    for k in PANEL_KEYS:
+        if want_panel.get(k) != got_panel.get(k):
+            lines.append(f"    panel.{k}: {want_panel.get(k)!r} -> "
+                         f"{got_panel.get(k)!r}")
+
+    sm = difflib.SequenceMatcher(a=[ident(n) for n in want],
+                                 b=[ident(n) for n in got], autojunk=False)
+    moved = resized = 0
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == "equal":
+            for i, j in zip(range(i1, i2), range(j1, j2)):
+                a, b = want[i], got[j]
+                deltas = [f"{k} {a[k]} -> {b[k]} ({b[k] - a[k]:+d})"
+                          for k in GEOM_KEYS if a[k] != b[k]]
+                other = [f"{k} {a[k]!r} -> {b[k]!r}" for k in NODE_KEYS
+                         if k not in GEOM_KEYS and k not in ("depth", "type",
+                                                             "name")
+                         and a[k] != b[k]]
+                if deltas or other:
+                    if any(d.startswith(("x ", "y ")) for d in deltas):
+                        moved += 1
+                    if any(d.startswith(("w ", "h ")) for d in deltas):
+                        resized += 1
+                    lines.append(f"    {label(a, i)}  ({a['type']}, depth "
+                                 f"{a['depth']})  " + "; ".join(deltas + other))
+            continue
+        for i in range(i1, i2):
+            lines.append(f"    - {label(want[i], i)}  ({want[i]['type']}, "
+                         f"depth {want[i]['depth']})  gone")
+        for j in range(j1, j2):
+            lines.append(f"    + {label(got[j], j)}  ({got[j]['type']}, "
+                         f"depth {got[j]['depth']})  new, at "
+                         f"x={got[j]['x']} y={got[j]['y']} "
+                         f"w={got[j]['w']} h={got[j]['h']}")
+    if lines:
+        tail = f"  {moved} node(s) moved, {resized} resized"
+        if len(want) != len(got):
+            tail += f", node count {len(want)} -> {len(got)}"
+        lines.append("  " + tail.strip())
+    return lines
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("pattern", nargs="?",
+                    help="only documents whose file name contains this")
+    ap.add_argument("--regen", action="store_true",
+                    help="write the expected dumps from this run, after "
+                         "printing what it is about to change")
+    a = ap.parse_args(argv)
+
+    docs = documents(a.pattern)
+    if not docs:
+        print("FAIL no fixtures matched")
+        return 1
+
+    t0 = time.time()
+    with tempfile.TemporaryDirectory() as tmp:
+        rendered, bad = render(docs, tmp)
+    took = time.time() - t0
+
+    changed = missing = 0
+    report = []
+    for doc in docs:
+        for g in GEOMETRIES:
+            if (doc, g) not in rendered:
+                continue
+            got_panel, got = rendered[(doc, g)]
+            p = expected_path(doc, g)
+            where = (f"{stem(doc)} @ {g.w}x{g.h} "
+                     f"({g.dpi} dpi, {g.shape})")
+            if not p.exists():
+                missing += 1
+                report.append(f"{where}\n    no expected dump committed "
+                              f"({p.relative_to(ROOT)}); --regen writes it")
+                continue
+            want_panel, want = parse(p.read_text())
+            lines = compare(want_panel, want, got_panel, got)
+            if lines:
+                changed += 1
+                report.append(where + "\n" + "\n".join(lines))
+
+    n = len(rendered)
+    print(f"layout: {len(docs)} document(s) x {len(GEOMETRIES)} geometries "
+          f"= {n} render(s), {sum(len(v[1]) for v in rendered.values())} "
+          f"nodes, {took:.1f}s")
+
+    if a.regen:
+        EXPECTED.mkdir(exist_ok=True)
+        for line in report:
+            print("\n" + line)
+        wrote = 0
+        for (doc, g), (panel, nodes) in rendered.items():
+            p = expected_path(doc, g)
+            text = serialise(panel, nodes)
+            if not p.exists() or p.read_text() != text:
+                p.write_text(text)
+                wrote += 1
+        print(f"\nregenerated: {wrote} of {n} expected dump(s) rewritten "
+              f"under {EXPECTED.relative_to(ROOT)}")
+        print("commit them beside the change that moved them.")
+        return 1 if bad else 0
+
+    for line in report:
+        print("\nFAIL " + line)
+    for line in bad:
+        print("\nFAIL " + line)
+    if changed or missing or bad:
+        print(f"\n{changed} dump(s) differ, {missing} not committed, "
+              f"{len(bad)} render(s) failed. If the move is intended, "
+              f"`python3 lumilang/test_layout.py --regen` and commit the diff.")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

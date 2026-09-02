@@ -1,0 +1,48 @@
+{
+  "lumilang": 1, "id": "fx_layout_align_row",
+  "styles": {"cell": {"bg": "accent", "radius": 0, "pad": 0}, "frame": {"bg": "surface2", "radius": 0, "pad": 0}},
+  "root": { "t": "col", "w": "fill", "h": "fill", "pad": 4, "gap": 4, "align": "start", "justify": "start", "children": [
+      { "t": "row", "id": "ar_band_short", "w": "hug", "h": "hug", "pad": 0, "gap": 4, "children": [
+          { "t": "row", "id": "ar_short_start", "s": "frame", "w": 64, "h": 56, "pad": 0, "gap": 4, "align": "start", "children": [
+              {"t": "box", "id": "ar_short_start_1", "w": 24, "h": 20, "s": "cell"},
+              {"t": "box", "id": "ar_short_start_2", "w": 24, "h": 20, "s": "cell"}
+            ] },
+          { "t": "row", "id": "ar_short_center", "s": "frame", "w": 64, "h": 56, "pad": 0, "gap": 4, "align": "center", "children": [
+              {"t": "box", "id": "ar_short_center_1", "w": 24, "h": 20, "s": "cell"},
+              {"t": "box", "id": "ar_short_center_2", "w": 24, "h": 20, "s": "cell"}
+            ] },
+          { "t": "row", "id": "ar_short_end", "s": "frame", "w": 64, "h": 56, "pad": 0, "gap": 4, "align": "end", "children": [
+              {"t": "box", "id": "ar_short_end_1", "w": 24, "h": 20, "s": "cell"},
+              {"t": "box", "id": "ar_short_end_2", "w": 24, "h": 20, "s": "cell"}
+            ] }
+        ] },
+      { "t": "row", "id": "ar_band_equal", "w": "hug", "h": "hug", "pad": 0, "gap": 4, "children": [
+          { "t": "row", "id": "ar_equal_start", "s": "frame", "w": 64, "h": 56, "pad": 0, "gap": 4, "align": "start", "children": [
+              {"t": "box", "id": "ar_equal_start_1", "w": 24, "h": 56, "s": "cell"},
+              {"t": "box", "id": "ar_equal_start_2", "w": 24, "h": 56, "s": "cell"}
+            ] },
+          { "t": "row", "id": "ar_equal_center", "s": "frame", "w": 64, "h": 56, "pad": 0, "gap": 4, "align": "center", "children": [
+              {"t": "box", "id": "ar_equal_center_1", "w": 24, "h": 56, "s": "cell"},
+              {"t": "box", "id": "ar_equal_center_2", "w": 24, "h": 56, "s": "cell"}
+            ] },
+          { "t": "row", "id": "ar_equal_end", "s": "frame", "w": 64, "h": 56, "pad": 0, "gap": 4, "align": "end", "children": [
+              {"t": "box", "id": "ar_equal_end_1", "w": 24, "h": 56, "s": "cell"},
+              {"t": "box", "id": "ar_equal_end_2", "w": 24, "h": 56, "s": "cell"}
+            ] }
+        ] },
+      { "t": "row", "id": "ar_band_tall", "w": "hug", "h": "hug", "pad": 0, "gap": 4, "children": [
+          { "t": "row", "id": "ar_tall_start", "s": "frame", "w": 64, "h": 56, "pad": 0, "gap": 4, "align": "start", "children": [
+              {"t": "box", "id": "ar_tall_start_1", "w": 24, "h": 72, "s": "cell"},
+              {"t": "box", "id": "ar_tall_start_2", "w": 24, "h": 72, "s": "cell"}
+            ] },
+          { "t": "row", "id": "ar_tall_center", "s": "frame", "w": 64, "h": 56, "pad": 0, "gap": 4, "align": "center", "children": [
+              {"t": "box", "id": "ar_tall_center_1", "w": 24, "h": 72, "s": "cell"},
+              {"t": "box", "id": "ar_tall_center_2", "w": 24, "h": 72, "s": "cell"}
+            ] },
+          { "t": "row", "id": "ar_tall_end", "s": "frame", "w": 64, "h": 56, "pad": 0, "gap": 4, "align": "end", "children": [
+              {"t": "box", "id": "ar_tall_end_1", "w": 24, "h": 72, "s": "cell"},
+              {"t": "box", "id": "ar_tall_end_2", "w": 24, "h": 72, "s": "cell"}
+            ] }
+        ] }
+    ] }
+}

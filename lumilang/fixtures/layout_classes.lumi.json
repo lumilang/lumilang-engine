@@ -1,0 +1,22 @@
+{
+  "lumilang": 1, "id": "fx_layout_classes",
+  "styles": {"cell": {"bg": "accent", "radius": 0, "pad": 0}, "frame": {"bg": "surface2", "radius": 0, "pad": 0}},
+  "root": { "t": "col", "w": "fill", "h": "fill", "pad": 4, "gap": 4, "align": "start", "justify": "start", "when": {"round": {"pad": 12}}, "children": [
+      { "t": "row", "id": "cl_boxes", "w": "hug", "h": "hug", "pad": 0, "gap": 4, "children": [
+          {"t": "box", "id": "cl_round", "w": 24, "h": 24, "s": "cell", "when": {"round": {"w": 96}}},
+          {"t": "box", "id": "cl_compact", "w": 24, "h": 24, "s": "cell", "when": {"compact": {"w": 96}}},
+          {"t": "box", "id": "cl_regular", "w": 24, "h": 24, "s": "cell", "when": {"regular": {"w": 96}}},
+          {"t": "box", "id": "cl_wide", "w": 24, "h": 24, "s": "cell", "when": {"wide": {"w": 96}}},
+          {"t": "box", "id": "cl_portrait", "w": 24, "h": 24, "s": "cell", "when": {"portrait": {"w": 96}}},
+          {"t": "box", "id": "cl_landscape", "w": 24, "h": 24, "s": "cell", "when": {"landscape": {"w": 96}}}
+        ] },
+      { "t": "row", "id": "cl_turn", "s": "frame", "w": "hug", "h": "hug", "pad": 0, "gap": 4, "when": {"round": {"t": "col"}}, "children": [
+          {"t": "box", "id": "cl_turn_1", "w": 32, "h": 16, "s": "cell"},
+          {"t": "box", "id": "cl_turn_2", "w": 32, "h": 16, "s": "cell"}
+        ] },
+      { "t": "row", "id": "cl_pad", "s": "frame", "w": "hug", "h": "hug", "pad": 2, "gap": 2, "when": {"round": {"pad": "3mm", "gap": "2mm"}, "compact": {"pad": 6}}, "children": [
+          {"t": "box", "id": "cl_pad_1", "w": 32, "h": 16, "s": "cell"},
+          {"t": "box", "id": "cl_pad_2", "w": 32, "h": 16, "s": "cell"}
+        ] }
+    ] }
+}

@@ -1,0 +1,25 @@
+{
+  "lumilang": 1, "id": "fx_layout_mm",
+  "styles": {"cell": {"bg": "accent", "radius": 0, "pad": 0}, "frame": {"bg": "surface2", "radius": 0, "pad": 0}},
+  "root": { "t": "col", "w": "fill", "h": "fill", "pad": 4, "gap": 4, "align": "start", "justify": "start", "children": [
+      { "t": "row", "id": "mm_targets", "w": "hug", "h": "hug", "pad": "1mm", "gap": "2mm", "s": "frame", "children": [
+          {"t": "box", "id": "mm_targets_1", "w": "7mm", "h": "7mm", "s": "cell"},
+          {"t": "box", "id": "mm_targets_2", "w": "7mm", "h": "7mm", "s": "cell"},
+          {"t": "box", "id": "mm_targets_3", "w": "7mm", "h": "7mm", "s": "cell"}
+        ] },
+      { "t": "row", "id": "mm_frac", "w": "hug", "h": "hug", "pad": 0, "gap": "0.5mm", "children": [
+          {"t": "box", "id": "mm_frac_a", "w": "0.3mm", "h": "4mm", "s": "cell"},
+          {"t": "box", "id": "mm_frac_b", "w": "1.5mm", "h": "4mm", "s": "cell"},
+          {"t": "box", "id": "mm_frac_c", "w": "5.6mm", "h": "4mm", "s": "cell"},
+          {"t": "box", "id": "mm_frac_d", "w": "12mm", "h": "4mm", "s": "cell"}
+        ] },
+      { "t": "row", "id": "mm_pct", "w": "fill", "h": "10mm", "pad": 0, "gap": "2mm", "children": [
+          {"t": "box", "id": "mm_pct_pct", "w": "50%", "h": "6mm", "s": "cell"},
+          {"t": "box", "id": "mm_pct_mm", "w": "12mm", "h": "6mm", "s": "cell"}
+        ] },
+      { "t": "col", "id": "mm_col", "w": "20mm", "h": "hug", "pad": "2mm", "gap": "1mm", "s": "frame", "children": [
+          {"t": "box", "id": "mm_col_1", "w": "fill", "h": "6mm", "s": "cell"},
+          {"t": "box", "id": "mm_col_2", "w": "fill", "h": "6mm", "s": "cell"}
+        ] }
+    ] }
+}
