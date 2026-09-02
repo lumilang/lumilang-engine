@@ -159,6 +159,28 @@ static void dump_obj(lv_obj_t *obj, int depth)
     }
     const char *hold = lumilang_node_hold_verb(obj);
 
+    /* Whether this node was laid out as a grid, and how wide its cell is.
+     *
+     * A checker cannot tell a four-column grid from a row that happens to wrap
+     * four across: the coordinates are the same coordinates. That matters
+     * because lumilang.c falls back to the flow when a grid asks for more rows
+     * than it will lay out, and a fallback nobody can see is the failure this
+     * whole file exists to prevent - a document that says `cols: 4`, gets a
+     * flow, and looks right on the geometry somebody checked.
+     *
+     * Both are read back out of LVGL rather than out of the document, so they
+     * report what was laid out and not what was asked for. `cols` is 0 on
+     * anything that is not a grid, `span` 0 on anything whose parent is not
+     * one. lumilang/TREEDUMP.md. @req UI-16 */
+    int cols = 0, span = 0;
+    if (lv_obj_get_style_layout(obj, LV_PART_MAIN) == LV_LAYOUT_GRID) {
+        const int32_t *dsc = lv_obj_get_style_grid_column_dsc_array(obj, LV_PART_MAIN);
+        while (dsc && cols < 64 && dsc[cols] != LV_GRID_TEMPLATE_LAST) cols++;
+    }
+    lv_obj_t *gparent = lv_obj_get_parent(obj);
+    if (gparent && lv_obj_get_style_layout(gparent, LV_PART_MAIN) == LV_LAYOUT_GRID)
+        span = (int) lv_obj_get_style_grid_cell_column_span(obj, LV_PART_MAIN);
+
     /* The two colours a contrast check needs, and the one fact no geometry
      * carries: what this node's text is drawn in, and what it is drawn ON.
      *
@@ -189,7 +211,8 @@ static void dump_obj(lv_obj_t *obj, int depth)
            "\"enabled\":%s,\"emit\":\"%s\",\"emit_change\":\"%s\","
            "\"scroll\":\"%s\",\"scrollbar\":%s,\"gesture\":\"%s\","
            "\"layer\":\"%s\",\"note\":\"%s\",\"snap\":\"%s\","
-           "\"emit_hold\":\"%s\",\"fg\":\"#%02x%02x%02x\","
+           "\"emit_hold\":\"%s\",\"cols\":%d,\"span\":%d,"
+           "\"fg\":\"#%02x%02x%02x\","
            "\"bg\":\"#%02x%02x%02x\",\"font\":\"%s\"}\n",
            json_str(name, esc_name, sizeof(esc_name)),
            widget_type(obj), depth,
@@ -209,6 +232,7 @@ static void dump_obj(lv_obj_t *obj, int depth)
            json_str(note, esc_note, sizeof(esc_note)),
            snap,
            hold ? hold : "",
+           cols, span,
            fg.red, fg.green, fg.blue, bg.red, bg.green, bg.blue, font);
 
     uint32_t n = lv_obj_get_child_count(obj);

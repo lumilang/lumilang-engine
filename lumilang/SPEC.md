@@ -152,6 +152,126 @@ is one line, always, and what does not fit is not shown. Wrapping is for
 things whose count varies — chips, a keypad that is three-wide on a compact
 panel and five-wide on a wide one — and not for text, which has `lines`.
 
+**Grids: `"cols": 4` on a `row`, when the count is the point.** Wrapping
+computes the column count from the glass, and for a keypad that is the wrong
+answer. The calculator is the worked example: one document, `wrap: true` and a
+key width in millimetres, came out three across in six rows at 320x240 and
+167 dpi — `7 8 9` / `/ 4 5` / `6 * 1`, which is not a calculator — six on the
+first line at 480x320, and four across only at the one geometry somebody
+checked. Two fixes moved the millimetres and each was right on one panel.
+**A calculator keypad being four columns is semantic**, a fact about the
+calculator and not about the panel, and `cols` is how a document says it.
+
+```json
+{ "t": "row", "id": "keys", "w": "fill", "h": "fill", "cols": 4, "gap": "2mm",
+  "children": [ { "t": "button", "text": "7", "on": {"tap": {"emit": "d.7"}} },
+                "..." ] }
+```
+
+Note what is *not* in that: no width, no height, no millimetre, no `when`. The
+columns divide the content box evenly after the `gap` is taken out — the same
+arithmetic `fill` does on a row, and the one `%` cannot do (see the percent
+rule above: four `25%` children with any gap overflow their row).
+
+- **`cols` is honoured on a `row` and nowhere else.** `row` already means
+  "children advance along x", so `cols: 4` adds only where the line breaks and
+  the reading carries over from `wrap` unchanged. On a `col` it would have to
+  mean a second fill order — down a column and then across — and a language
+  with two of those is one where a reader has to work out which of them a
+  given node is in. The symmetric property for a column would be `rows`, and
+  it is deliberately not here: nothing has asked for it, and `wrap` on a `col`
+  still does down-then-across.
+- **`cols` and `wrap` on the same node is refused**, by `lumilangcheck` and again
+  in the report. `cols` *is* the wrap point; a node carrying both states it
+  twice and differently, and in practice it is a line somebody forgot to
+  delete while migrating.
+- **`cols` is patchable in `when`,** which is the point of having it there:
+  four on a compact panel and eight on a wide one is one document, and the
+  count is *stated* in both rather than inferred in either.
+
+**Inside a grid, `fill` means "fill your cell", and that is the one place the
+"containers stretch, leaves hug" rule above does not hold.** Every child is
+stretched to its cell unless it states a size on that axis; a child that
+states one keeps it and is placed inside the cell, centred by default, with
+`justify` placing it horizontally and `align` vertically — the axes those two
+words already mean on a row. `justify: "between"` is refused: the columns are
+already even, so there is nothing left to distribute.
+
+The default is stretch rather than hug because the cell *is* the layout. A
+grid whose children all hugged would look like the ragged wrapping row the
+author was escaping, and would put the size back in every child — which is
+sixteen `when` blocks on a keypad, which is where this started.
+
+**Row heights follow `h`, and there is nothing new to write.** A grid whose
+height is definite — `fill`, a percentage, millimetres, pixels, or the stretch
+a container gets on its parent's cross axis — has **equal rows** dividing that
+height after the gaps, so a keypad that fills its panel has equal keys and no
+dead strip under the last one. A grid that **hugs** has rows as tall as their
+tallest child and is the sum of them.
+
+**A scrolling grid takes content rows whatever its `h` says**, and that is the
+one place the rule is not simply `h`. A scrolling container's height is its
+viewport and not its content, so equal rows would divide the viewport, fit it
+exactly, and leave nothing to scroll to — `scroll` on a grid would be a
+property that did nothing. Content rows are what make it mean something: the
+children state a row height, the rows are that tall, and what does not fit is
+one drag away. It is also the only way a keypad keeps 7 mm rows on a panel too
+short for four of them, which the bench at 320x240 under a button bar is.
+
+A grid never grows a row to rescue a cell whose content is too tall. With equal
+rows the row cannot grow and the content is clipped, which is what every pinned
+container does with content that does not fit; with content rows the row grows,
+the grid grows with it, and whichever ancestor has a definite height clips that.
+
+**Inside a grid, `min_w` / `min_h` on a stretched child do nothing.** The cell
+is applied by setting the child's rectangle outright, so a floor written on the
+child is overwritten by it. That is a real loss and it is stated rather than
+worked around: a floor belongs on the grid, or the child states a size on that
+axis and keeps it, or — the usual answer — the count is what gives way and
+`when` states a smaller one. It also means a grid's failure mode when the panel
+runs out is a cell that **shrinks**, which `uicheck` sees as a rule 1 finding at
+the geometry where it happens; a wrapping row's failure mode is a line that
+**re-wraps**, which nothing in this tree can see. Prefer the mistake a checker
+can catch.
+
+**Spanning: `"span": 2` on a child**, for the `0` or the `=` that is two keys
+wide. Without it the first keypad that wants one goes back to nested rows and
+the grid has bought nothing.
+
+```json
+{ "t": "button", "id": "k0", "text": "0", "span": 2 }
+```
+
+Columns only. There is no row span, and that is a decision rather than an
+omission: a column span consumes cells in reading order and can never leave a
+hole a later child should have filled, whereas a row span makes a child occupy
+cells that later children must walk around — a placement cursor with
+backtracking, whose failure mode is a key laid out somewhere nobody can see it
+was laid out.
+
+The placement rule is one sentence: **a child whose span does not fit what is
+left of the line starts the next line, and the tail of the line it left stays
+empty.** That is the only hole the rule can produce, it is deterministic, and
+`lumilangcheck` warns when a document produces one, because it is nearly always a
+span somebody did not mean.
+
+Two things a grid does not change. A `%` size on a grid child is a share of the
+**grid's** content box and not of the cell — a cell is not an object for a
+percentage to resolve against — so `fill` is what a document means there, and
+`lumilangcheck` warns on the other. And a grid on a round panel lays out into its
+container's box like everything else, so the inscribed-square inset belongs on
+the grid or an ancestor exactly as it does for a row (`TOUCH.md` rule 13); a
+grid that fills a round panel's bounding box puts its corner cells in pixels
+the glass does not have.
+
+Two bounds, both stated in `lumilang.c` and re-stated in `lumilangcheck.py`, and both
+derived from `TOUCH.md` rule 1 rather than chosen: **at most 12 columns**,
+because a thirteenth on the widest panel this project targets is 4.6 mm before
+any gap against a 7 mm floor; and **at most 16 rows**, because sixteen rows on
+the shortest panel are 11 px each against a 46 px target. A document past
+either is refused by the checker, and a renderer that meets one anyway falls
+back to the flow and says so in the report and in the tree dump.
+
 **Nothing scrolls unless it says so.** A container is pinned: what is laid out
 is what is on the glass, and content that does not fit is content that is not
 shown. `"scroll": "y"` (or `"x"`, or `"xy"`) on a `row`, `col` or `box` opts

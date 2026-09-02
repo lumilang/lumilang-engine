@@ -40,6 +40,13 @@ typedef struct {
      * see bound(). */
     const cJSON *scope;
     int scope_idx;
+    /* Where the next child lands in the grid its parent declared, how many
+     * columns that grid has, and where a child sits inside its cell. Saved and
+     * restored round build_children() exactly as `scope` is, so a grid nested
+     * inside a grid does not finish its parent's line for it. `grid_cols` of 0
+     * means the parent is not a grid, which is every other container. */
+    int grid_cols, grid_col, grid_row;
+    lv_grid_align_t grid_x, grid_y;
     bool active[N_CLASSES];
     lumilang_report_t *rep;
 } ctx_t;
@@ -412,6 +419,247 @@ static lv_flex_align_t flex_align(const cJSON *v, lv_flex_align_t dflt)
     return LV_FLEX_ALIGN_START;
 }
 
+/* Which way the parent lays its children out. A node's *cross axis* default
+ * depends on this, and getting it wrong is what makes a document that works
+ * in a row collapse when a size class flips it to a column. */
+typedef enum { FLOW_NONE, FLOW_ROW, FLOW_COL, FLOW_GRID } flow_t;
+
+/* The bound an `each` takes when the document states none. Up here because
+ * grid_row_count() below has to count the cells an `each` will fill, and it
+ * has to count them exactly as build_children() will fill them. */
+#define LUMILANG_EACH_DEFAULT_MAX 16
+
+/* ----------------------------------------------------------------- grid --- */
+
+/* @req UI-16 */
+/* `cols` on a row: the document states how many columns there are, instead of
+ * the count being whatever `usable width / child width` happens to come to.
+ *
+ * That difference is the entire feature. A wrapping keypad's column count is a
+ * property of the glass: the densest screen in this tree came up three across
+ * in six rows at 320x240/167dpi - `7 8 9` / `/ 4 5` / `6 * 1`, which is not a
+ * keypad - six on the first line at 480x320, and four across only at the one
+ * geometry somebody happened to check. Two separate fixes moved the millimetres
+ * and each was correct on one panel. That a keypad is four columns is a fact
+ * about the document and not about the panel, and until `cols` the language had
+ * no way to say it. lumilang/SPEC.md section 3 has the worked example, where
+ * naming a plugin is allowed and here it is not.
+ *
+ * LVGL's grid takes its track descriptors BY POINTER and does not copy them:
+ * lv_obj_set_grid_dsc_array() calls lv_obj_set_style_grid_column_dsc_array(),
+ * which stores the pointer in the style, and lv_grid.c dereferences it on every
+ * layout pass for as long as the object lives. A descriptor on the stack, or
+ * one freed with the render that built it, is a use-after-free that surfaces as
+ * layout corruption several frames later in something unrelated.
+ *
+ * So every track array this renderer hands out is a slice of one of the two
+ * tables below: `static const`, in flash, outliving every object by
+ * construction. There is no lifetime to manage, no pool to account for and no
+ * RAM to spend - which is a better answer than owning the arrays carefully,
+ * because carefully is a thing that stops being true when somebody edits this.
+ *
+ * Every column is one free unit, so the content box divides evenly after the
+ * gaps are taken out. That is the arithmetic `%` cannot do: SPEC.md section 3
+ * records that percent is of the content box and gaps are added after it, so
+ * four 25% children with any gap at all overflow their row and the fourth is
+ * cut off at the edge. lv_grid.c's calc_cols() subtracts `pad_column *
+ * (col_num - 1)` before it divides, which is the same thing `fill` does on a
+ * row and the reason `cols` composes with the `gap` the language already has.
+ *
+ * GT(n) expands to n free units followed by the terminator and GC(n) to n
+ * content tracks. Entry n starts at (n-1)(n+2)/2 in the flat table, which is
+ * the length of entries 1..n-1 including their terminators. */
+
+/* Twelve columns, because a thirteenth on the widest panel in lumilang/TOUCH.md
+ * section 13 - 800 px at 133 dpi - is 4.6 mm before any gap, and the touch
+ * floor is 7 mm (TOUCH.md rule 1). A grid wider than this cannot hold a target
+ * on any panel in the fleet. */
+#define LUMILANG_GRID_MAX_COLS 12
+/* Sixteen rows, for the same reason at the other end: the shortest panel is
+ * 240 px and gives a document 187 of them under a 53 px button bar, so sixteen
+ * rows are 11 px each against a 46 px target. Deeper than this is refused
+ * rather than laid out. lumilang/lumilangcheck.py carries the same number and refuses
+ * the document before it ever reaches a panel. */
+#define LUMILANG_GRID_MAX_ROWS 16
+
+#define GT1  LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST
+#define GT2  LV_GRID_FR(1), GT1
+#define GT3  LV_GRID_FR(1), GT2
+#define GT4  LV_GRID_FR(1), GT3
+#define GT5  LV_GRID_FR(1), GT4
+#define GT6  LV_GRID_FR(1), GT5
+#define GT7  LV_GRID_FR(1), GT6
+#define GT8  LV_GRID_FR(1), GT7
+#define GT9  LV_GRID_FR(1), GT8
+#define GT10 LV_GRID_FR(1), GT9
+#define GT11 LV_GRID_FR(1), GT10
+#define GT12 LV_GRID_FR(1), GT11
+#define GT13 LV_GRID_FR(1), GT12
+#define GT14 LV_GRID_FR(1), GT13
+#define GT15 LV_GRID_FR(1), GT14
+#define GT16 LV_GRID_FR(1), GT15
+
+#define GC1  LV_GRID_CONTENT, LV_GRID_TEMPLATE_LAST
+#define GC2  LV_GRID_CONTENT, GC1
+#define GC3  LV_GRID_CONTENT, GC2
+#define GC4  LV_GRID_CONTENT, GC3
+#define GC5  LV_GRID_CONTENT, GC4
+#define GC6  LV_GRID_CONTENT, GC5
+#define GC7  LV_GRID_CONTENT, GC6
+#define GC8  LV_GRID_CONTENT, GC7
+#define GC9  LV_GRID_CONTENT, GC8
+#define GC10 LV_GRID_CONTENT, GC9
+#define GC11 LV_GRID_CONTENT, GC10
+#define GC12 LV_GRID_CONTENT, GC11
+#define GC13 LV_GRID_CONTENT, GC12
+#define GC14 LV_GRID_CONTENT, GC13
+#define GC15 LV_GRID_CONTENT, GC14
+#define GC16 LV_GRID_CONTENT, GC15
+
+static const int32_t GRID_FR[] = {
+    GT1, GT2, GT3, GT4, GT5, GT6, GT7, GT8,
+    GT9, GT10, GT11, GT12, GT13, GT14, GT15, GT16,
+};
+static const int32_t GRID_CONTENT_TRACKS[] = {
+    GC1, GC2, GC3, GC4, GC5, GC6, GC7, GC8,
+    GC9, GC10, GC11, GC12, GC13, GC14, GC15, GC16,
+};
+#define GRID_TRACK(tbl, n) (&(tbl)[((n) - 1) * ((n) + 2) / 2])
+
+/* How many columns this child covers. Columns only: a row span would let a
+ * child occupy cells that later children have to walk around, which turns
+ * placement into a cursor with backtracking, and the failure mode of getting
+ * that wrong is a key laid out somewhere nobody can see it was laid out. A
+ * column span never leaves a hole a later child could have filled. */
+static int grid_span_of(const ctx_t *c, const cJSON *node, int cols)
+{
+    const cJSON *s = P(c, node, "span");
+    if (!cJSON_IsNumber(s)) return 1;
+    int v = (int) s->valuedouble;
+    if (v < 1) v = 1;
+    if (v > cols) v = cols;
+    return v;
+}
+
+/* Place a child of `span` columns at the cursor, report the cell it landed in,
+ * and advance the cursor past it.
+ *
+ * The one hole this can leave is deliberate and stated: a child whose span does
+ * not fit what is left of the line starts the next line, and the tail of the
+ * line it left stays empty. lumilangcheck.py warns when a document does that,
+ * because it is nearly always a span somebody did not mean. */
+static void grid_place(int *row, int *col, int span, int cols,
+                       int *at_row, int *at_col)
+{
+    if (*col + span > cols) { (*row)++; *col = 0; }
+    *at_row = *row;
+    *at_col = *col;
+    *col += span;
+    if (*col >= cols) { *col = 0; (*row)++; }
+}
+
+/* How many rows this container's children will need. Walked before the tracks
+ * are set because the row descriptor has to state a count, and counted the same
+ * way build() will place them - hidden children take no cell, an `each` builds
+ * its template once per item up to `max` - or the tracks and the placement
+ * disagree and the last row is laid out into a track that is not there. */
+static int grid_row_count(const ctx_t *c, const cJSON *node, int cols)
+{
+    const cJSON *kids = cJSON_GetObjectItem(node, "children");
+    const cJSON *each = cJSON_GetObjectItem(node, "each");
+    int row = 0, col = 0, ar, ac;
+
+    if (cJSON_IsObject(each)) {
+        const cJSON *tmpl = cJSON_IsArray(kids) ? cJSON_GetArrayItem(kids, 0) : NULL;
+        if (!tmpl) return 1;
+        const cJSON *arr = bound(c, each);
+        const cJSON *mx = cJSON_GetObjectItem(each, "max");
+        int max = cJSON_IsNumber(mx) ? (int) mx->valuedouble : LUMILANG_EACH_DEFAULT_MAX;
+        int n = cJSON_IsArray(arr) ? cJSON_GetArraySize(arr) : 0;
+        if (n > max) n = max;
+        int span = grid_span_of(c, tmpl, cols);
+        for (int i = 0; i < n; i++) grid_place(&row, &col, span, cols, &ar, &ac);
+    } else {
+        const cJSON *k;
+        cJSON_ArrayForEach(k, kids) {
+            const cJSON *hid = P(c, k, "hidden");
+            if (hid && (cJSON_IsTrue(hid) || truthy(c, hid))) continue;
+            grid_place(&row, &col, grid_span_of(c, k, cols), cols, &ar, &ac);
+        }
+    }
+    int rows = col ? row + 1 : row;
+    return rows < 1 ? 1 : rows;
+}
+
+/* Uniform rows or content rows, decided by a property the document already
+ * writes rather than by a new one.
+ *
+ * A grid whose height is definite - `fill`, a percentage, millimetres, pixels,
+ * or the stretch a container gets on its parent's cross axis - divides that
+ * height into equal rows, so a keypad that fills its panel has equal keys and
+ * no dead strip under the last one. A grid that hugs has rows as tall as their
+ * tallest child and is the sum of them. Nothing in between, and nothing new to
+ * write: `h` already decides exactly this for a column.
+ *
+ * A scrolling grid takes content rows whatever its height says, and that is the
+ * one place the rule is not simply `h`. A scrolling container's height is its
+ * viewport and not its content, so equal rows would divide the viewport, fit it
+ * exactly, and leave nothing to scroll to - `scroll` on a grid would be a
+ * property that did nothing. Content rows are what makes it mean something: the
+ * children state a row height, the rows are that tall, and what does not fit
+ * the viewport is one drag away. That is also the only way a keypad keeps 7 mm
+ * rows on a panel too short for four of them, which is the case the bench
+ * actually is at 320x240 under a button bar.
+ *
+ * A grid never grows a row to rescue a cell whose content is too tall for it.
+ * With equal rows the row cannot grow and the content is clipped, which is what
+ * SPEC.md section 3 says every pinned container does with content that does not
+ * fit; with content rows the row grows, the grid grows with it, and whichever
+ * ancestor has a definite height clips that instead. */
+static const int32_t *grid_rows_dsc(const ctx_t *c, const cJSON *node,
+                                    flow_t pflow, int rows)
+{
+    const cJSON *sc = P(c, node, "scroll");
+    if (cJSON_IsString(sc) && strcmp(sc->valuestring, "none"))
+        return GRID_TRACK(GRID_CONTENT_TRACKS, rows);
+
+    const cJSON *h = P(c, node, "h");
+    bool hug;
+    if (cJSON_IsNumber(h)) hug = false;
+    else if (cJSON_IsString(h)) hug = strcmp(h->valuestring, "hug") == 0;
+    else hug = !(pflow == FLOW_ROW || pflow == FLOW_GRID);
+    return GRID_TRACK(hug ? GRID_CONTENT_TRACKS : GRID_FR, rows);
+}
+
+/* Where a child sits inside its cell, on one axis.
+ *
+ * `between` has nothing left to do in a grid - the columns are already even,
+ * which is the point of declaring them - so it is reported rather than quietly
+ * read as something else. */
+static lv_grid_align_t grid_align_of(ctx_t *c, const cJSON *v)
+{
+    const char *s = cJSON_IsString(v) ? v->valuestring : "";
+    if (!strcmp(s, "start")) return LV_GRID_ALIGN_START;
+    if (!strcmp(s, "end"))   return LV_GRID_ALIGN_END;
+    if (!strcmp(s, "between")) {
+        ESP_LOGW(TAG, "'between' on a grid: its columns are already even");
+        c->rep->ignored_props++;
+    }
+    return LV_GRID_ALIGN_CENTER;
+}
+
+/* A child that says nothing about its size on an axis, or says `fill`, is
+ * stretched to its cell; one that states a size keeps it and is placed inside
+ * the cell. LV_GRID_ALIGN_STRETCH overwrites the item's width outright
+ * (lv_grid.c, item_repos), so this is the only way a stated size survives. */
+static lv_grid_align_t grid_cell_align(const cJSON *size, lv_grid_align_t stated)
+{
+    if (!size) return LV_GRID_ALIGN_STRETCH;
+    if (cJSON_IsString(size) && !strcmp(size->valuestring, "fill"))
+        return LV_GRID_ALIGN_STRETCH;
+    return stated;
+}
+
 /* ---------------------------------------------------------- scrolling ----- */
 
 /* LVGL decides a drag from a tap at a fixed 10 device pixels, and that number
@@ -748,11 +996,6 @@ void lumilang_node_verbs(lv_obj_t *obj, const char **tap, const char **change)
 
 /* ----------------------------------------------------------------- build -- */
 
-/* Which way the parent lays its children out. A node's *cross axis* default
- * depends on this, and getting it wrong is what makes a document that works
- * in a row collapse when a size class flips it to a column. */
-typedef enum { FLOW_NONE, FLOW_ROW, FLOW_COL } flow_t;
-
 static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pflow);
 
 /* The verb an action emits, or NULL for an action that emits nothing here.
@@ -822,6 +1065,11 @@ static const struct { const char *key; unsigned kinds; } KNOWN_PROPS[] = {
     {"when", K_ANY}, {"note", K_ANY}, {"gesture", K_ANY},
     {"gap", K_BOX | K_BUTTON}, {"pad", K_BOX | K_BUTTON},
     {"align", K_BOX}, {"justify", K_BOX}, {"wrap", K_BOX},
+    /* `cols` is a row's - a col or a box carrying it is told so by name in
+     * build(), which gives a better message than this table can. `span` is a
+     * child's, on any kind, and is likewise reported when its parent turns out
+     * not to be a grid. */
+    {"cols", K_BOX}, {"span", K_ANY},
     {"scroll", K_BOX}, {"snap", K_BOX},
     {"children", K_BOX | K_BUTTON}, {"each", K_BOX},
     {"text", K_LABEL | K_BUTTON | K_ARC},
@@ -879,12 +1127,11 @@ static void count_ignored(ctx_t *c, const cJSON *obj, unsigned kind, const char 
  * Instance ids are the template's with `_N` appended, from a fixed pool:
  * the id has to outlive the state (it is the widget's name in the dump and
  * the `from` of every emit), and the state is freed after the build. */
-#define LUMILANG_EACH_DEFAULT_MAX 16
 #define LUMILANG_INSTANCE_IDS 64
 static char s_inst_ids[LUMILANG_INSTANCE_IDS][24];
 static int  s_n_inst_ids;
 
-static void build_children(ctx_t *c, lv_obj_t *o, const cJSON *node, flow_t flow)
+static void build_children_inner(ctx_t *c, lv_obj_t *o, const cJSON *node, flow_t flow)
 {
     const cJSON *kids = cJSON_GetObjectItem(node, "children"), *k;
     const cJSON *each = cJSON_GetObjectItem(node, "each");
@@ -923,6 +1170,36 @@ static void build_children(ctx_t *c, lv_obj_t *o, const cJSON *node, flow_t flow
     }
     c->scope = saved;
     c->scope_idx = saved_idx;
+}
+
+/* The grid cursor is this container's, so it is saved and restored round its
+ * children exactly as `scope` is. Without that, a grid nested inside a grid
+ * would carry on filling its parent's line and every cell after it would be one
+ * place out - a defect that looks like an off-by-one in the placement rule and
+ * is not. */
+static void build_children(ctx_t *c, lv_obj_t *o, const cJSON *node, flow_t flow)
+{
+    int s_cols = c->grid_cols, s_col = c->grid_col, s_row = c->grid_row;
+    lv_grid_align_t s_x = c->grid_x, s_y = c->grid_y;
+
+    if (flow == FLOW_GRID) {
+        const cJSON *cv = P(c, node, "cols");
+        c->grid_cols = cJSON_IsNumber(cv) ? (int) cv->valuedouble : 0;
+        c->grid_col = 0;
+        c->grid_row = 0;
+        c->grid_x = grid_align_of(c, P(c, node, "justify"));
+        c->grid_y = grid_align_of(c, P(c, node, "align"));
+    } else {
+        c->grid_cols = 0;
+    }
+
+    build_children_inner(c, o, node, flow);
+
+    c->grid_cols = s_cols;
+    c->grid_col = s_col;
+    c->grid_row = s_row;
+    c->grid_x = s_x;
+    c->grid_y = s_y;
 }
 
 /* SPEC.md section 9: motion is declared, classed and halted at a tick.
@@ -1002,11 +1279,47 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
     lv_obj_t *o = NULL;
     bool container = false, is_spacer = false;
     flow_t flow = FLOW_NONE;
+    int grid_cols = 0, grid_rows = 0;
 
     if (!strcmp(t, "row") || !strcmp(t, "col") || !strcmp(t, "box")) {
         o = lv_obj_create(parent); container = true;
         if (!strcmp(t, "row")) flow = FLOW_ROW;
         else if (!strcmp(t, "col")) flow = FLOW_COL;
+
+        /* `cols` turns a row into a grid, and is honoured on a `row` and
+         * nowhere else. `row` already means "children advance along x", so
+         * `cols: 4` adds only where the line breaks and the reading carries
+         * over from `wrap` unchanged. On a `col` it would have to mean a second
+         * fill order - down a column and then across - and a language with two
+         * of those is one where a reader has to work out which of them this
+         * node is in. lumilang/SPEC.md section 3 states the restriction and
+         * lumilangcheck.py refuses the document before it ever gets here. */
+        const cJSON *cv = P(c, node, "cols");
+        if (cv && flow != FLOW_ROW) {
+            ESP_LOGW(TAG, "'cols' on a %s is not read here; it is a row's", t);
+            c->rep->ignored_props++;
+        } else if (cv) {
+            int n = cJSON_IsNumber(cv) ? (int) cv->valuedouble : 0;
+            if (n < 1 || n > LUMILANG_GRID_MAX_COLS) {
+                ESP_LOGW(TAG, "cols %d is outside 1..%d; laid out as a row",
+                         n, LUMILANG_GRID_MAX_COLS);
+                c->rep->ignored_props++;
+            } else if ((grid_rows = grid_row_count(c, node, n)) > LUMILANG_GRID_MAX_ROWS) {
+                /* Refused rather than clamped. Clamping would stack every child
+                 * past the last row on top of the ones already in it, which
+                 * reads as a fault in something else entirely; falling back to
+                 * the flow is at least what the document did before it asked
+                 * for a grid, and the dump reports cols 0 so the fallback is
+                 * visible rather than inferred. */
+                ESP_LOGW(TAG, "cols %d needs %d rows and %d is the bound; "
+                         "laid out as a row", n, grid_rows, LUMILANG_GRID_MAX_ROWS);
+                c->rep->ignored_props++;
+                grid_rows = 0;
+            } else {
+                grid_cols = n;
+                flow = FLOW_GRID;
+            }
+        }
     } else if (!strcmp(t, "spacer")) {
         o = lv_obj_create(parent); container = true; is_spacer = true;
     } else if (!strcmp(t, "label"))  o = lv_label_create(parent);
@@ -1166,7 +1479,26 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
     }
 
     /* --- layout --- */
-    if (flow != FLOW_NONE) {
+    if (flow == FLOW_GRID) {
+        /* @req UI-16
+         * The columns are equal by construction, so `justify` and `align` have
+         * nothing left to distribute along a track and are free to answer the
+         * question a grid actually has: where a child sits inside its cell.
+         * `justify` is the horizontal answer and `align` the vertical one -
+         * which is what both words already mean on a row, so a document that
+         * swaps `wrap: true` for `cols: 4` does not have to relearn either.
+         *
+         * `wrap` beside `cols` is a contradiction and is reported: `cols` IS
+         * the wrap point. It is nearly always a line somebody forgot to delete
+         * while migrating, which is why it is said out loud rather than
+         * resolved by precedence. */
+        if (P(c, node, "wrap")) {
+            ESP_LOGW(TAG, "wrap beside cols: the column count is the wrap point");
+            c->rep->ignored_props++;
+        }
+        lv_obj_set_grid_dsc_array(o, GRID_TRACK(GRID_FR, grid_cols),
+                                  grid_rows_dsc(c, node, pflow, grid_rows));
+    } else if (flow != FLOW_NONE) {
         /* `wrap`: a row that runs out of width starts a second line rather
          * than pushing its last child off the glass. The property was in
          * the schema and in no renderer, so a document that asked for it
@@ -1239,8 +1571,15 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
     if (pflow == FLOW_ROW) hd = cross_default;
     else if (pflow == FLOW_COL) wd = cross_default;
 
-    int32_t w = (w_fill && w_is_main) ? LV_SIZE_CONTENT : size_of(wv, wd);
-    int32_t h = (h_fill && h_is_main) ? LV_SIZE_CONTENT : size_of(hv, hd);
+    /* In a grid, `fill` means "fill your cell", and the cell is applied by
+     * LV_GRID_ALIGN_STRETCH below rather than by a size set here. Leaving
+     * pct(100) on the object would have it claim the whole grid's width for
+     * the pass before the grid repositions it - against a container that may
+     * be sizing to its own content, which is the circular case LVGL resolves
+     * by guessing. */
+    bool fill_is_cell = (pflow == FLOW_GRID);
+    int32_t w = (w_fill && (w_is_main || fill_is_cell)) ? LV_SIZE_CONTENT : size_of(wv, wd);
+    int32_t h = (h_fill && (h_is_main || fill_is_cell)) ? LV_SIZE_CONTENT : size_of(hv, hd);
     if ((!strcmp(t, "slider") || !strcmp(t, "bar")) && !P(c, node, "h")) h = 14;
     if (!strcmp(t, "toggle")) { if (!P(c, node, "w")) w = 52; if (!P(c, node, "h")) h = 28; }
     lv_obj_set_size(o, w, h);
@@ -1275,6 +1614,29 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
     if (grow) lv_obj_set_flex_grow(o, (uint8_t) grow->valuedouble);
     else if (grow_from_fill) lv_obj_set_flex_grow(o, 1);
     if (is_spacer) { lv_obj_set_flex_grow(o, 1); lv_obj_set_size(o, 1, 1); }
+
+    /* This node's cell in the grid its parent declared.
+     *
+     * lv_obj_set_grid_cell() writes six local style properties on this object
+     * and creates nothing: a grid cell is not a widget. So a grid costs the
+     * widget pool nothing over the same children in a row, and rather less than
+     * the nested rows it replaces - those are one container each, and four of
+     * them is four widgets and 1,664 bytes that buy no content. */
+    if (pflow == FLOW_GRID && c->grid_cols > 0) {
+        int span = grid_span_of(c, node, c->grid_cols);
+        int cell_row = 0, cell_col = 0;
+        grid_place(&c->grid_row, &c->grid_col, span, c->grid_cols,
+                   &cell_row, &cell_col);
+        lv_obj_set_grid_cell(o, grid_cell_align(wv, c->grid_x), cell_col, span,
+                                grid_cell_align(hv, c->grid_y), cell_row, 1);
+    } else if (P(c, node, "span")) {
+        /* A span with no grid over it. Reported rather than ignored because a
+         * document that says `span` has a shape in mind, and the shape it gets
+         * without a `cols` on the parent is a plain row. */
+        ESP_LOGW(TAG, "'span' on a child of a %s: only a grid has cells",
+                 pflow == FLOW_ROW ? "row" : pflow == FLOW_COL ? "col" : "non-container");
+        c->rep->ignored_props++;
+    }
 
     /* After `pad`, because the scrollbar's lane is added to whatever padding
      * the document asked for rather than replacing it. */
@@ -1922,6 +2284,34 @@ static size_t text_bytes(const cJSON *text)
     return text ? 64 : 0;
 }
 
+/* What a grid cell costs the pool, over the same child in a row.
+ *
+ * A cell is not a widget: lv_obj_set_grid_cell() creates nothing and writes six
+ * local style properties on the child that is already there. So the measurement
+ * is a resize of an allocation, not a new one, and `used_cnt` in the @@MEM line
+ * does not move at all - 327 objects either way.
+ *
+ * Measured the way node_bytes() above was, forty children of one container at
+ * 480x320 with `--nav buttons`, once with `cols: 4` and once with `wrap: true`:
+ *
+ *   wrap   open used 24,144, boot 12,856 -> 11,288 for 41 nodes
+ *   cols   open used 26,008, boot 12,856 -> 13,152 for 41 nodes
+ *
+ * 1,864 bytes over forty cells, so 47 each on the 64-bit host, where a style
+ * value is 8 bytes and a property 2: (8 + 2) x 6 is 60 before the allocator
+ * rounds and after whatever local style the child already had. On a 32-bit
+ * target the same six properties are (4 + 2) x 6 = 36. 64 is the number
+ * charged, which keeps the same tenth in hand the rest of this table does.
+ *
+ * It is charged rather than left to that tenth because the tenth is what the
+ * table is careful about, and a grid that quietly spent it would be the same
+ * unstated cost this file's header is about. A four-column keypad of sixteen
+ * keys is 1,024 bytes of cells - and it saves the four container widgets and
+ * 1,664 bytes that four nested rows would have cost, so a grid is cheaper than
+ * the arrangement it replaces as well as being the one that survives a
+ * different panel. */
+#define LUMILANG_GRID_CELL_BYTES 64
+
 static size_t cost_walk(const cJSON *node, int *nodes)
 {
     if (!cJSON_IsObject(node)) return 0;
@@ -1952,12 +2342,21 @@ static size_t cost_walk(const cJSON *node, int *nodes)
         if (max < 0) max = 0;
         int one = 0;
         size_t each_bytes = cost_walk(cJSON_GetArrayItem(kids, 0), &one);
+        if (cJSON_IsNumber(cJSON_GetObjectItem(node, "cols")))
+            each_bytes += LUMILANG_GRID_CELL_BYTES;
         *nodes += one * max;
         return own + (size_t) max * each_bytes;
     }
 
+    /* Every direct child of a grid carries a cell. Counted off the document's
+     * `cols` rather than off the resolved size class, for the reason the
+     * header gives: a ceiling that moved with the geometry would not be a
+     * ceiling anybody could state. */
+    size_t cell = cJSON_IsNumber(cJSON_GetObjectItem(node, "cols"))
+                ? LUMILANG_GRID_CELL_BYTES : 0;
+
     const cJSON *k;
-    cJSON_ArrayForEach(k, kids) own += cost_walk(k, nodes);
+    cJSON_ArrayForEach(k, kids) own += cost_walk(k, nodes) + cell;
     return own;
 }
 

@@ -134,8 +134,14 @@ CARRIER = "clock-face"
 # over what a green run means. `cx`/`cy` are dropped as well - they are
 # x + w/2, so carrying them doubles the size of every diff and says nothing.
 PANEL_KEYS = ("w", "h", "dpi", "shape", "classes", "safe", "nav", "bar")
+# `cols` and `span` are geometry in the only sense that matters here: they are
+# the difference between a four-column grid and a row that happens to wrap four
+# across, and no coordinate distinguishes those. lumilang.c falls back to a flow
+# when a grid asks for more rows than it will lay out, and without these two
+# fields in the projection that fallback is a change this suite cannot see.
 NODE_KEYS = ("depth", "type", "name", "x", "y", "w", "h",
-             "hidden", "clickable", "scroll", "scrollbar", "gesture", "layer")
+             "hidden", "clickable", "scroll", "scrollbar", "gesture", "layer",
+             "cols", "span")
 GEOM_KEYS = ("x", "y", "w", "h")
 
 
@@ -244,10 +250,13 @@ def compare(want_panel, want, got_panel, got):
                 a, b = want[i], got[j]
                 deltas = [f"{k} {a[k]} -> {b[k]} ({b[k] - a[k]:+d})"
                           for k in GEOM_KEYS if a[k] != b[k]]
-                other = [f"{k} {a[k]!r} -> {b[k]!r}" for k in NODE_KEYS
+                # `.get`, not `[k]`: an expected dump committed before a
+                # field existed has no key for it, and the run that adds one
+                # should print a diff rather than a KeyError.
+                other = [f"{k} {a.get(k)!r} -> {b.get(k)!r}" for k in NODE_KEYS
                          if k not in GEOM_KEYS and k not in ("depth", "type",
                                                              "name")
-                         and a[k] != b[k]]
+                         and a.get(k) != b.get(k)]
                 if deltas or other:
                     if any(d.startswith(("x ", "y ")) for d in deltas):
                         moved += 1

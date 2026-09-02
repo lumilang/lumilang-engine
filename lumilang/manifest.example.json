@@ -30,6 +30,7 @@
   "features": [
     "mm",
     "wrap",
+    "grid",
     "snap",
     "overflow",
     "each",

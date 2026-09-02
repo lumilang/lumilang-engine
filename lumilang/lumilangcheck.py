@@ -134,6 +134,7 @@ FEATURES = {
     "hold":     lambda n: "hold" in n.get("on", {}),
     "mm":       lambda n: any(isinstance(v, str) and v.endswith("mm") for v in n.values()),
     "transition": lambda n: "transition" in n,
+    "grid":     lambda n: "cols" in n or "span" in n,
 }
 
 
@@ -319,6 +320,11 @@ def check_percent(doc, problems):
         kids = n.get("children", [])
         if n.get("t") not in ("row", "col") or len(kids) < 2 or n.get("scroll"):
             continue
+        # A grid's children are not siblings sharing one line, so this
+        # arithmetic says nothing about them. check_grid() has the percent
+        # rule that does apply there.
+        if "cols" in n:
+            continue
         axis = "w" if n["t"] == "row" else "h"
         shares = [_pct(k.get(axis)) for k in kids]
         if any(s is None for s in shares):
@@ -329,6 +335,160 @@ def check_percent(doc, problems):
             problems.append(("warn", f"{path}: children ask for {total}% of the {axis} "
                                      f"plus gap {gap!r} between them - the last one "
                                      f"overflows; use `fill` for shares"))
+
+
+# --- grid -------------------------------------------------------------------
+
+# Both bounds are `panel/main/lumilang.c`'s, and they are here as well because a
+# document that exceeds them has to be refused before it reaches a panel: the
+# renderer's answer is to fall back to a flow, which is safe but is not what
+# the document asked for. lumilang/test_lumilang.py holds the two copies equal.
+GRID_MAX_COLS = 12
+GRID_MAX_ROWS = 16
+
+CLASSES = ("round", "compact", "regular", "wide", "portrait", "landscape")
+
+
+def _patched(node, cls):
+    """A node as one size class leaves it.
+
+    Classes are additive and a later one wins (SPEC.md section 4), so the true
+    set of effective nodes is a lattice. This checks the base and each class
+    alone, which is what documents actually write - a `cols` in one class at a
+    time - and is the difference between catching `when: {compact: {cols: 2}}`
+    against a `span: 4` child and catching nothing at all."""
+    if cls is None:
+        return node
+    patch = node.get("when", {}).get(cls)
+    return {**node, **patch} if patch else node
+
+
+def _grid_rows(node, cls, cols):
+    """Rows the children need, counted the way lumilang.c places them: a child
+    whose span does not fit what is left of the line starts the next line."""
+    row = col = 0
+    kids = node.get("children", [])
+    n = node["each"].get("max", 16) if "each" in node and kids else None
+    seq = [kids[0]] * n if n is not None else kids
+    for k in seq:
+        span = min(max(int(_patched(k, cls).get("span", 1)), 1), cols)
+        if col + span > cols:
+            row += 1
+            col = 0
+        col += span
+        if col >= cols:
+            col = 0
+            row += 1
+    return max(row + (1 if col else 0), 1)
+
+
+def _grid_findings(n, cls, path):
+    """Everything wrong with one container read as one size class leaves it.
+
+    Returned as (kind, text) without the class in the text, so the caller can
+    tell a finding that is true of the base document from one that only a
+    patch creates - which is the difference between saying a thing once and
+    saying it seven times."""
+    out = []
+    kids = n.get("children", [])
+    e = _patched(n, cls)
+    cols = e.get("cols")
+
+    if cols is None:
+        if any("span" in _patched(k, cls) for k in kids):
+            out.append(("grid", f"{path}: a child says `span` and this container "
+                                f"has no `cols` — only a grid has cells to span"))
+        return out
+
+    if e.get("t") != "row":
+        out.append(("grid", f"{path}: `cols` on a `{e.get('t')}`. It is honoured "
+                            f"on a `row` and nowhere else — on a `col` it would "
+                            f"have to mean a second fill order (SPEC.md "
+                            f"section 3)"))
+        return out
+    if e.get("wrap"):
+        out.append(("grid", f"{path}: `wrap` beside `cols`. `cols` IS the wrap "
+                            f"point; delete the `wrap`"))
+    if e.get("justify") == "between":
+        out.append(("grid", f"{path}: `justify: between` on a grid — its columns "
+                            f"are already even, so there is nothing to "
+                            f"distribute"))
+
+    for i, k in enumerate(kids):
+        span = _patched(k, cls).get("span")
+        if span is not None and span > cols:
+            out.append(("grid", f"{path}/{i}: `span` {span} in a grid {cols} "
+                                f"columns wide"))
+
+    rows = _grid_rows(e, cls, cols)
+    if rows > GRID_MAX_ROWS:
+        out.append(("grid", f"{path}: {len(kids)} children in {cols} columns is "
+                            f"{rows} rows and {GRID_MAX_ROWS} is the bound — "
+                            f"sixteen rows on the shortest panel in TOUCH.md "
+                            f"section 13 are 11 px each against a 46 px target. "
+                            f"The renderer falls back to a flow, which is not "
+                            f"what this document asked for"))
+
+    # A span that does not fit the rest of its line leaves the tail of that
+    # line empty. Deterministic and stated in SPEC.md section 3, and nearly
+    # always a span somebody did not mean - so it is said, and said as a
+    # warning because a document may want exactly that.
+    col = 0
+    for i, k in enumerate(kids):
+        span = min(max(int(_patched(k, cls).get("span", 1)), 1), cols)
+        if col + span > cols:
+            out.append(("warn", f"{path}/{i}: a `span` of {span} does not fit "
+                                f"the {cols - col} column(s) left on its line, "
+                                f"so it starts the next one and leaves them "
+                                f"empty"))
+            col = 0
+        col = (col + span) % cols
+
+    # `%` on a grid child is a share of the grid's content box and not of the
+    # cell: LVGL resolves a percentage against the parent object, and a cell is
+    # not an object. Almost nobody means that, and `fill` is the cell.
+    for i, k in enumerate(kids):
+        for axis in ("w", "h"):
+            if _pct(_patched(k, cls).get(axis)) is not None:
+                out.append(("warn", f"{path}/{i}: `{axis}` in percent inside a "
+                                    f"grid is a share of the whole grid, not of "
+                                    f"the cell — `fill` is the cell"))
+    return out
+
+
+def check_grid(doc, problems):
+    # @req UI-16
+    """`cols` and `span`, against the shape the renderer will actually build.
+
+    The column count is the whole reason the property exists, so every check
+    here is about the count staying the count. A `cols` on a `col` is not a
+    grid at all; a `span` with no `cols` over it is a child with a shape in
+    mind and a plain row underneath; a `wrap` beside a `cols` states the wrap
+    point twice and differently, and is a line somebody forgot to delete while
+    migrating off `wrap`.
+
+    Checked once on the base document and then again as each size class leaves
+    it, because `when` is where a column count is *meant* to vary and is
+    therefore where a `cols: 2` meets the `span: 4` that was fine at eight. A
+    class is only looked at when something in this container is actually
+    patched for it, and a finding already true of the base is not repeated —
+    otherwise one mistake is seven lines of output and the one that is a real
+    patch failure is the hardest of them to spot."""
+    for path, n in walk_doc(doc):
+        base = _grid_findings(n, None, path)
+        problems.extend(base)
+        seen = {text for _, text in base}
+        patched = {c for c in CLASSES
+                   if c in n.get("when", {})
+                   or any(c in k.get("when", {}) for k in n.get("children", []))}
+        for cls in CLASSES:
+            if cls not in patched:
+                continue
+            for kind, text in _grid_findings(n, cls, path):
+                if text in seen:
+                    continue
+                seen.add(text)
+                problems.append((kind, f"on `{cls}`, {text}"))
 
 
 # --- layers -----------------------------------------------------------------
@@ -372,6 +532,7 @@ def main():
     check_ids(doc, problems)
     check_layers(doc, problems)
     check_percent(doc, problems)
+    check_grid(doc, problems)
     check_bindings(doc, load(a.state) if a.state else None, problems)
     if a.manifest:
         man = load(a.manifest)
