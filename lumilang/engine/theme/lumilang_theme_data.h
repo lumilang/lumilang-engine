@@ -88,7 +88,7 @@ static const unsigned char LUMILANG_MONO_INK_DARK[LUMILANG_N_TOKENS] = {0,0,0,0,
 #define LUMILANG_MONO_DARK_INK 0xffffffU
 #define LUMILANG_MONO_DARK_PAPER 0x000000U
 
-static const struct { const char *name; int n; unsigned int c[8]; } LUMILANG_PALETTES[] = {
+static const struct { const char *name; int n; uint32_t c[8]; } LUMILANG_PALETTES[] = {
   {"bwr", 3, {0xffffffU,0x000000U,0xc02020U}},
   {"bwry", 4, {0xffffffU,0x000000U,0xc02020U,0xd8b020U}},
   {"spectra6", 6, {0xffffffU,0x000000U,0xc02020U,0xd8b020U,0x2050a0U,0x308040U}},

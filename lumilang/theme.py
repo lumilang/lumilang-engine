@@ -496,7 +496,7 @@ def header(out=None):
     w('#define LUMILANG_MONO_DARK_INK 0x%sU' % m["dark"]["ink"].lstrip("#"))
     w('#define LUMILANG_MONO_DARK_PAPER 0x%sU' % m["dark"]["paper"].lstrip("#"))
     w("")
-    w("static const struct { const char *name; int n; unsigned int c[8]; } LUMILANG_PALETTES[] = {")
+    w("static const struct { const char *name; int n; uint32_t c[8]; } LUMILANG_PALETTES[] = {")
     for k, v in DATA["palettes"].items():
         if k.startswith("_"):
             continue
