@@ -1,0 +1,23 @@
+{
+  "lumilang": 1, "id": "fx_mm",
+  "styles": { "key": { "bg": "surface", "radius": "1.5mm", "border": "muted", "border_w": "0.3mm", "pad": "1mm", "font": "md", "color": "fg" } },
+  "root": { "t": "col", "w": "fill", "h": "fill", "pad": "2mm", "gap": "2mm",
+    "children": [
+      { "t": "label", "w": "fill", "text": "7 mm keys, 2 mm gaps, 1.5 mm radius" },
+      { "t": "row", "w": "fill", "h": "hug", "gap": "2mm", "children": [
+        { "t": "button", "id": "a", "w": "fill", "h": "7mm", "s": "key", "text": "A", "on": { "tap": { "emit": "a" } } },
+        { "t": "button", "id": "b", "w": "fill", "h": "7mm", "s": "key", "text": "B", "on": { "tap": { "emit": "b" } } },
+        { "t": "button", "id": "c", "w": "fill", "h": "7mm", "s": "key", "text": "C", "on": { "tap": { "emit": "c" } } }
+      ] },
+      { "t": "label", "w": "fill", "text": "percent + gap: 50% + 50% + 2mm overflows" },
+      { "t": "row", "id": "pct", "w": "fill", "h": "hug", "gap": "2mm", "children": [
+        { "t": "button", "id": "p1", "w": "50%", "h": "7mm", "s": "key", "text": "50%", "on": { "tap": { "emit": "p1" } } },
+        { "t": "button", "id": "p2", "w": "50%", "h": "7mm", "s": "key", "text": "50%", "on": { "tap": { "emit": "p2" } } }
+      ] },
+      { "t": "label", "w": "fill", "text": "fill + fill + 2mm shares the width" },
+      { "t": "row", "id": "fills", "w": "fill", "h": "hug", "gap": "2mm", "children": [
+        { "t": "button", "id": "f1", "w": "fill", "h": "7mm", "s": "key", "text": "fill", "on": { "tap": { "emit": "f1" } } },
+        { "t": "button", "id": "f2", "w": "fill", "h": "7mm", "s": "key", "text": "fill", "on": { "tap": { "emit": "f2" } } }
+      ] }
+    ] }
+}

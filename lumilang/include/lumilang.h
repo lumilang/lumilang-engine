@@ -22,6 +22,9 @@ typedef struct {
     char ids[LUMILANG_MAX_REPORT_IDS][24];
     int  unknown_types;               /* named in the log; counted here */
     int  ignored_props;
+    int  motion_declared;             /* `motion` nodes: declared, not yet drawn */
+    int  layers;                      /* document layers built on the top layer */
+    int  truncated;                   /* `each` items past the declared max, dropped and logged */
     char classes[64];                 /* the size classes this device resolved */
 } lumilang_report_t;
 
@@ -82,6 +85,9 @@ const lumilang_report_t *lumilang_last_report(void);
  * callback's user data, so the only place that can read it back is the file
  * that put it there. lumilang/TREEDUMP.md is the contract this serves. */
 void lumilang_node_verbs(lv_obj_t *obj, const char **tap, const char **change);
+/* And the verb `on.hold` emits, kept apart so the two-pointer reader above
+ * did not have to change shape for a third verb. */
+const char *lumilang_node_hold_verb(lv_obj_t *obj);
 
 /* The node's stated exemption, or NULL for a node that carries none.
  *
@@ -108,6 +114,40 @@ lv_color_t lumilang_token(const char *name);
  * their content is out of the strips because the renderer put it there. */
 void lumilang_set_safe_inset(int px);
 int  lumilang_safe_inset(void);
+
+/* The system navigation bar, in device pixels, taken off the *bottom* of every
+ * document - including one that bleeds, because the strips are transparent
+ * glass a document may draw under and the bar is not. Zero in `gesture` and
+ * `edge` navigation (panel.h: panel_nav_mode_t), where nothing opaque sits on
+ * the glass; the bar height in `buttons`. Reported in the tree dump's @@PANEL
+ * as `bar`, so lumilang/uicheck.py grades against the glass a document actually
+ * has rather than the framebuffer. */
+void lumilang_set_bar_inset(int px);
+int  lumilang_bar_inset(void);
+
+/* The navigation mode the panel is in - "gesture", "buttons" or "edge" - as
+ * told by the runtime (panel_nav_mode() in panel.h) or the host harness.
+ * Advisory: it changes nothing the renderer draws, and exists so the tree
+ * dump's @@PANEL can say which mode a screen was graded in. */
+void        lumilang_set_nav(const char *mode);
+const char *lumilang_nav(void);
+
+/* A person's text-size preference, as a factor: 1.0 is the document as
+ * written. Applied to font *roles* only - the role ladder xs/sm/md/lg/xl is
+ * stepped up or down by round(log(scale) / log(1.25)), so 1.25 reads every
+ * `md` as `lg` and 0.8 reads it as `sm`. What each role maps to is the design
+ * language's and is not touched here. Millimetre sizes are not scaled: a 7 mm
+ * target is a property of the finger, and a preference for bigger text is not
+ * a preference for a bigger thumb. Refused outside 0.5..2.0. */
+void  lumilang_set_scale(float scale);
+float lumilang_scale(void);
+
+/* The renderer's one random source, seeded by whoever needs the picture at
+ * tick N to be the same picture twice - the host harness, for uicheck and
+ * for screenshots that can be compared. SPEC.md section 9. */
+void     lumilang_set_seed(uint32_t seed);
+uint32_t lumilang_seed(void);
+uint32_t lumilang_rand(void);
 
 /* Render a document into a container somebody else owns, without touching the
  * active screen. The settings sheet is drawn this way, onto lv_layer_top(), so

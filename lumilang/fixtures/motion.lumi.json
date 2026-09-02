@@ -1,0 +1,20 @@
+{
+  "lumilang": 1,
+  "id": "fx_motion",
+  "styles": {
+    "key": { "bg": "surface", "color": "fg", "font": "md", "radius": "1mm", "pad": "1mm" },
+    "cap": { "font": "sm", "color": "muted" }
+  },
+  "root": {
+    "t": "col", "w": "fill", "h": "fill", "pad": "2mm", "gap": "2mm",
+    "children": [
+      { "t": "label", "text": "transition: bg eases over 180 ms on press", "s": "cap", "w": "fill" },
+      { "t": "button", "id": "fade", "w": "fill", "h": "7mm", "s": "key", "text": "press me",
+        "transition": { "prop": "bg", "ms": 180 },
+        "on": { "tap": { "emit": "fade" } } },
+      { "t": "label", "text": "motion: declared, drawn by no kind yet", "s": "cap", "w": "fill" },
+      { "t": "box", "id": "sky", "w": "fill", "h": "fill",
+        "motion": { "kind": "rain", "density": 0.3 } }
+    ]
+  }
+}

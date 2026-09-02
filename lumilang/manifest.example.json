@@ -1,13 +1,86 @@
 {
   "lumilang": 1,
   "device": "000000000000",
-  "panel": { "w": 320, "h": 240, "shape": "rect" },
-  "classes": ["compact", "portrait"],
-  "types": ["box", "row", "col", "spacer", "label", "button", "arc", "bar", "slider", "toggle"],
-  "actions": ["emit", "nav", "set"],
-  "fonts": ["sm", "md", "lg", "xl"],
-  "tokens": ["bg", "surface", "fg", "muted", "accent", "warn", "danger"],
-  "style_keys": ["bg", "color", "border", "border_w", "radius", "pad", "font", "opa"],
+  "panel": {
+    "w": 320,
+    "h": 240,
+    "dpi": 150,
+    "shape": "rect"
+  },
+  "classes": [
+    "compact",
+    "portrait"
+  ],
+  "types": [
+    "box",
+    "row",
+    "col",
+    "spacer",
+    "label",
+    "button",
+    "arc",
+    "bar",
+    "slider",
+    "toggle"
+  ],
+  "actions": [
+    "emit",
+    "nav"
+  ],
+  "features": [
+    "mm",
+    "wrap",
+    "snap",
+    "overflow",
+    "each",
+    "style_if",
+    "hold",
+    "layers",
+    "scale",
+    "transition"
+  ],
+  "fonts": [
+    "xs",
+    "sm",
+    "md",
+    "lg",
+    "xl"
+  ],
+  "tokens": [
+    "bg",
+    "surface",
+    "fg",
+    "muted",
+    "accent",
+    "warn",
+    "danger"
+  ],
+  "style_keys": [
+    "bg",
+    "color",
+    "border",
+    "border_w",
+    "radius",
+    "pad",
+    "font",
+    "opa"
+  ],
   "max_nodes": 60,
-  "pool_bytes_per_node": 800
+  "max_layers": 4,
+  "each_max": 64,
+  "pool_bytes_per_node": 800,
+  "nav": {
+    "mode": "gesture",
+    "modes": [
+      "gesture",
+      "buttons",
+      "edge"
+    ],
+    "bar_mm": 8,
+    "edge_mm": [
+      12,
+      7
+    ]
+  },
+  "motion_kinds": []
 }

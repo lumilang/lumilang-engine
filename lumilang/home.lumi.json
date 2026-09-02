@@ -2,15 +2,15 @@
   "lumilang": 1,
   "id": "home",
   "styles": {
-    "card":    { "bg": "surface", "radius": 10, "pad": 8 },
+    "card":    { "bg": "surface", "radius": "1.5mm", "pad": "1.2mm" },
     "title":   { "font": "lg", "color": "fg" },
     "value":   { "font": "xl", "color": "fg" },
     "muted":   { "color": "muted" },
-    "primary": { "bg": "accent", "radius": 8 },
-    "ghost":   { "bg": "surface", "radius": 8 }
+    "primary": { "bg": "accent", "radius": "1.2mm" },
+    "ghost":   { "bg": "surface", "radius": "1.2mm" }
   },
   "root": {
-    "t": "col", "w": "fill", "h": "fill", "pad": 10, "gap": 8,
+    "t": "col", "w": "fill", "h": "fill", "pad": "1.5mm", "gap": "1.2mm",
     "children": [
       { "t": "row", "w": "fill", "align": "center",
         "children": [
@@ -19,10 +19,10 @@
           { "t": "label", "id": "status", "s": "muted", "text": { "$": "status_txt" } }
         ] },
 
-      { "t": "row", "w": "fill", "grow": 1, "gap": 8,
-        "when": { "compact": { "t": "col", "gap": 6 } },
+      { "t": "row", "w": "fill", "grow": 1, "gap": "1.2mm",
+        "when": { "compact": { "t": "col", "gap": "0.9mm" } },
         "children": [
-          { "t": "box", "s": "card", "grow": 2, "h": "fill", "pad": 6,
+          { "t": "box", "s": "card", "grow": 2, "h": "fill", "pad": "0.9mm",
             "children": [
               { "t": "arc", "id": "dial", "w": "fill", "h": "fill",
                 "s": "value",
@@ -30,16 +30,16 @@
                 "text": { "$": "setpoint_txt" } }
             ] },
 
-          { "t": "col", "grow": 1, "gap": 6, "justify": "start",
-            "when": { "compact": { "t": "row", "gap": 6 } },
+          { "t": "col", "grow": 1, "gap": "0.9mm", "justify": "start",
+            "when": { "compact": { "t": "row", "gap": "0.9mm" } },
             "children": [
-              { "t": "button", "id": "plus", "s": "primary", "w": "fill", "h": 44,
+              { "t": "button", "id": "plus", "s": "primary", "w": "fill", "h": "7mm",
                 "on": { "tap": { "emit": "setpoint.up" } },
                 "children": [ { "t": "label", "text": "+", "s": "value" } ] },
-              { "t": "button", "id": "minus", "s": "ghost", "w": "fill", "h": 44,
+              { "t": "button", "id": "minus", "s": "ghost", "w": "fill", "h": "7mm",
                 "on": { "tap": { "emit": "setpoint.down" } },
                 "children": [ { "t": "label", "text": "-", "s": "value" } ] },
-              { "t": "row", "w": "fill", "align": "center", "gap": 6,
+              { "t": "row", "w": "fill", "align": "center", "gap": "0.9mm",
                 "when": { "compact": { "hidden": true } },
                 "children": [
                   { "t": "label", "text": "Heater" },
@@ -57,7 +57,7 @@
           { "t": "spacer" },
           { "t": "label", "id": "bright", "text": { "$": "bright_txt" } }
         ] },
-      { "t": "slider", "id": "backlight", "w": "fill", "h": 14,
+      { "t": "slider", "id": "backlight", "w": "fill", "h": "2mm",
         "value": { "$": "bright", "min": 0, "max": 100 },
         "on": { "change": { "emit": "backlight.set" } } }
     ]

@@ -67,23 +67,6 @@
       "emit_change": ""
     },
     {
-      "name": "calc_home",
-      "type": "button",
-      "depth": 2,
-      "x": 252,
-      "y": 4,
-      "w": 64,
-      "h": 46,
-      "cx": 284,
-      "cy": 27,
-      "text": "home",
-      "hidden": false,
-      "clickable": true,
-      "enabled": true,
-      "emit": "home",
-      "emit_change": ""
-    },
-    {
       "name": "row1",
       "type": "obj",
       "depth": 1,

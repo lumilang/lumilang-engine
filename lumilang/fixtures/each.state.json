@@ -1,0 +1,9 @@
+{ "title": "Rooms", "rooms": [
+  { "name": "Kitchen", "temp": "21.5", "on": 1, "verb": "room.kitchen" },
+  { "name": "Living room", "temp": "22.0", "on": 0, "verb": "room.living" },
+  { "name": "Bedroom", "temp": "18.5", "on": 1, "verb": "room.bed" },
+  { "name": "Office", "temp": "20.0", "on": 0, "verb": "room.office" },
+  { "name": "Bath", "temp": "23.0", "on": 1, "verb": "room.bath" },
+  { "name": "Hall", "temp": "19.0", "on": 0, "verb": "room.hall" },
+  { "name": "Cellar", "temp": "15.0", "on": 0, "verb": "room.cellar" }
+] }

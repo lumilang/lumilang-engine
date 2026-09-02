@@ -179,15 +179,37 @@ def test_fixtures(fail):
           "A corner of a round display is not there, and every rectangular "
           "screenshot of it looks fine.")
 
-    check(fail, "no_way_out.json", [("TOUCH-18", "")],
-          "Three transport buttons and no way back: a person in front of a "
-          "wall panel with no keyboard.")
+    check(fail, "no_way_out.json", [],
+          "Three transport buttons and nothing else. This used to be the "
+          "rule 18 failure - no way back - and is now the rule 18 pass: the "
+          "way out is the system's (strips, bar, edge pill), and an app that "
+          "draws none is an app that drew the right number.")
 
     check(fail, "no_clickable_field.json",
-          [("UI-2/dump", ""), ("TOUCH-18", ""), ("TOUCH-14", "")],
+          [("UI-2/dump", ""), ("TOUCH-14", "")],
           "Today's @@W line, unchanged. It must fail loudly for want of the "
           "fields, because the alternative is a green run that means "
           "'unreadable' and reads as 'fine'.")
+
+    check(fail, "under_pill.json", [("TOUCH-22", "under")],
+          "Edge mode: nothing is inset, and a button the document put at the "
+          "bottom centre has the system's pill over its middle. This is the "
+          "finding that makes running uicheck in every nav mode mean "
+          "something; the button beside it is untouched and stays clean.")
+
+    check(fail, "under_bar.json", [("TOUCH-22", "low")],
+          "Buttons mode: the renderer insets every document by the bar, so "
+          "the only way under it is to bleed or overflow. This one did, and "
+          "a press at its centre goes to the system's home key. The bar's own "
+          "keys, on the top layer, are not the app's and are not graded "
+          "against it - no overlap, no spread finding between the layers.")
+
+    check(fail, "overlay_up.json", [],
+          "A document layer is up: its scrim covers two app buttons, and that "
+          "is what a modal is for - blocked, said as advice, not broken. The "
+          "sheet is clickable so a press on its padding does not fall through "
+          "to the scrim and dismiss it, and that is not rule 2's inert "
+          "container either.")
 
 
 def test_exemptions(fail):
@@ -204,20 +226,40 @@ def test_exemptions(fail):
              "that disappears from the output is an exemption nobody reviews")
 
 
-def test_exit_exemptions(fail):
-    """Rule 18 lifts where nobody can be stranded, and only there."""
+def test_exit_rule(fail):
+    """Rule 18, inverted: the exit is the system's and an app must not draw
+    one. `back` and `close` stay the app's."""
     s = load("no_way_out.json")
-    if not uicheck.check_exit(s, {"kind": "app"}):
-        fail("an app with no exit verb must fail")
-    if uicheck.check_exit(s, {"kind": "app", "home": True}):
-        fail("the home app is exempt: there is nothing to return to")
-    if uicheck.check_exit(s, {"kind": "library"}):
-        fail("a library plugin draws no screen and has no way out to draw")
-    ex = uicheck.check_exit(s, {"kind": "app", "ui_exempt": {
-        "exit": "a carousel launcher: the way onward is the way out"}})
-    if uicheck.errors(ex) or not ex:
-        fail("a stated exemption must pass, and must still be visible as "
-             "advice — TOUCH.md rule 18's carousel case")
+    if uicheck.check_exit(s, {"kind": "app"}):
+        fail("an app with no exit verb is correct now: the system owns the "
+             "way out, and this must not be reported")
+    own = load("scrolled_exit.json")             # has a `home` button
+    if not uicheck.errors(uicheck.check_exit(own, {"kind": "app"})):
+        fail("an app emitting `home` draws its own home button, which is "
+             "the system's to draw - rule 18 must fail it")
+    if uicheck.check_exit(own, {"kind": "library"}):
+        fail("a library plugin draws no screen and is not graded")
+    ok = load("scrolling_list.json")             # `back`, the app's own
+    if uicheck.check_exit(ok, {"kind": "app"}):
+        fail("`back` moves within the app and stays allowed")
+    # The system's own bar emits `sys.home` from the top layer, and grading
+    # that as the app's would fail every screen in buttons mode.
+    dump = json.loads((TREES / "scrolled_exit.json").read_text())
+    for w in dump["widgets"]:
+        if w["name"] == "home":
+            w["layer"] = "top"
+    dump["widgets"].append({"name": "sys_nav", "type": "obj", "depth": 0, "x": 0,
+                            "y": 200, "w": 320, "h": 40, "layer": "top",
+                            "clickable": False, "emit": ""})
+    dump["widgets"].append({"name": "nav_home", "type": "button", "depth": 1,
+                            "x": 100, "y": 200, "w": 60, "h": 40, "layer": "top",
+                            "clickable": True, "emit": "sys.home"})
+    for w in dump["widgets"]:
+        if w["name"] == "home":
+            w["emit"] = "back"
+    if uicheck.check_exit(uicheck.load(dump), {"kind": "app"}):
+        fail("the system bar's own `sys.home` on the top layer is not the "
+             "app's button and must not be reported")
 
 
 def test_scrolling(fail):
@@ -230,8 +272,9 @@ def test_scrolling(fail):
           "The same list with no scrollbar and no row peeking: nothing on the "
           "glass says the content continues.")
     check(fail, "scrolled_exit.json", [("TOUCH-18", "home")],
-          "The way out is one drag below the fold. Rule 18 asks for visible, "
-          "and this is the case the word was doing work for.")
+          "An app's own home button, one drag below the fold. It used to fail "
+          "for being below the fold; it fails now for existing at all, since "
+          "the way out is the system's and is never below anything.")
 
     s = load("scrolling_list.json")
     folded = [w.name for w in s.targets if s.folded(w)]
@@ -294,18 +337,19 @@ def test_derived_documents(fail):
     calculator has a way out and the Sonos remote does not.
     """
     calc = load("derived_calculator_320x240.json")
-    if uicheck.errors(uicheck.check_exit(calc, {"kind": "app"})):
-        fail("the calculator draws calc_home emitting 'home' and must pass "
-             "rule 18")
+    if uicheck.check_exit(calc, {"kind": "app"}):
+        fail("the calculator draws no exit of its own - calc_home went with "
+             "rule 18's inversion - and must pass")
     if not uicheck.errors(uicheck.check_onscreen(calc)):
         fail("five rows at a 7 mm minimum plus padding come to 246 px on a "
              "240 px panel: the bottom key row cannot fit and the check must "
              "say so")
 
     sonos = load("derived_sonos_320x240.json")
-    if not uicheck.errors(uicheck.check_exit(sonos, {"kind": "app"})):
-        fail("sonos.lumi.json contains no exit verb at all — this finding "
-             "needs no layout and must not depend on the derived geometry")
+    if uicheck.check_exit(sonos, {"kind": "app"}):
+        fail("sonos.lumi.json contains no exit verb, which is what rule 18 "
+             "asks of it now; this needs no layout and must not depend on "
+             "the derived geometry")
     vol = next(w for w in sonos.widgets if w.name == "sonos_vol")
     if not vol.target:
         fail("a slider emits on change rather than on tap and is still a "
@@ -319,7 +363,7 @@ def main():
         bad.append(msg)
 
     for t in (test_hit_model, test_geometry, test_clipping, test_fixtures,
-              test_exemptions, test_exit_exemptions, test_scrolling,
+              test_exemptions, test_exit_rule, test_scrolling,
               test_millimetres_agree, test_derived_documents):
         t(fail)
 

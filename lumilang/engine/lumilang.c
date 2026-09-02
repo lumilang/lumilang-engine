@@ -31,6 +31,12 @@ static const char *CLASS_ORDER[] = {"round", "compact", "regular", "wide",
 typedef struct {
     const cJSON *styles;
     const cJSON *state;
+    /* The item an `each` template is being built for, and its index, so a
+     * binding written `{"$": ".name"}` reads the item rather than the state.
+     * NULL outside a list, where a dotted key resolves to nothing - loudly,
+     * see bound(). */
+    const cJSON *scope;
+    int scope_idx;
     bool active[N_CLASSES];
     lumilang_report_t *rep;
 } ctx_t;
@@ -61,6 +67,81 @@ static const lv_font_t *font_role(const char *role)
     return &lv_font_montserrat_14;          /* xs, sm, md */
 }
 
+/* A text-size preference is a step along the role ladder, never a pixel
+ * size: the ladder is the only vocabulary a document has for text, so it is
+ * the only thing a preference can act on without giving documents a second
+ * one. font_role() decides what a role looks like and is not consulted here;
+ * this only decides which role it is asked for. 1.25 per step because that is
+ * roughly the ratio between neighbouring roles (14, 20, 28 are 1.4 apart, and
+ * the smaller roles share a face today), so one step of preference is one
+ * visible step of text. Clamped to the ends of the ladder: `xl` at 2.0 is
+ * still `xl`, which is honest - there is nothing bigger to give. @req UI-7 */
+static float s_scale = 1.0f;
+
+void lumilang_set_scale(float scale)
+{
+    if (scale >= 0.5f && scale <= 2.0f) {
+        s_scale = scale;
+    }
+}
+
+float lumilang_scale(void)
+{
+    return s_scale;
+}
+
+/* The one source of randomness a document may draw on. Ambient motion - a
+ * `motion` node, once a kind of it exists - takes its jitter from here and
+ * from nowhere else, so that a render at tick N is the same picture on every
+ * run: the harness seeds it, the tree dump carries the seed, and a test that
+ * fails at tick 1200 can be re-run at tick 1200. A renderer that called
+ * rand() would be untestable in exactly the place motion needs testing. The
+ * generator is xorshift32, which is small and is not being asked to be more
+ * than reproducible. */
+static uint32_t s_seed = 1, s_rng = 1;
+
+void lumilang_set_seed(uint32_t seed)
+{
+    s_seed = seed ? seed : 1;
+    s_rng = s_seed;
+}
+
+uint32_t lumilang_seed(void)
+{
+    return s_seed;
+}
+
+uint32_t lumilang_rand(void)
+{
+    uint32_t x = s_rng;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    return s_rng = x;
+}
+
+static const char *ROLE_LADDER[] = {"xs", "sm", "md", "lg", "xl"};
+#define N_ROLES (sizeof(ROLE_LADDER) / sizeof(ROLE_LADDER[0]))
+
+static const char *scaled_role(const char *role)
+{
+    if (!role || s_scale == 1.0f) return role;
+    int at = -1;
+    for (int i = 0; i < (int) N_ROLES; i++) {
+        if (!strcmp(role, ROLE_LADDER[i])) { at = i; break; }
+    }
+    if (at < 0) return role;                /* not a ladder role: leave it */
+    /* round(log(scale) / log(1.25)) without <math.h>: count 1.25 steps. */
+    int step = 0;
+    float s = s_scale;
+    while (s >= 1.118f) { s /= 1.25f; step++; }      /* sqrt(1.25) is the rounding boundary */
+    while (s <= 0.894f) { s *= 1.25f; step--; }
+    at += step;
+    if (at < 0) at = 0;
+    if (at >= (int) N_ROLES) at = (int) N_ROLES - 1;
+    return ROLE_LADDER[at];
+}
+
 /* ------------------------------------------------------- property lookup --- */
 
 /* A node's effective property: the last active size-class patch that defines
@@ -79,13 +160,28 @@ static const cJSON *P(const ctx_t *c, const cJSON *node, const char *key)
     return cJSON_GetObjectItem(node, key);
 }
 
-/* Resolve a value that may be a literal or a {"$": key} binding. */
+/* Resolve a value that may be a literal or a {"$": key} binding.
+ *
+ * A key beginning with "." reads the current `each` item instead of the
+ * state: `{"$": ".name"}` inside a template is the item's `name`. Outside a
+ * template there is no item, and the lookup resolves to nothing, which the
+ * caller turns into its default - the same thing an absent state key does.
+ * It is logged rather than silent because a template binding that landed
+ * outside a list is a document error, not a missing value. */
 static const cJSON *bound(const ctx_t *c, const cJSON *v)
 {
     if (!cJSON_IsObject(v)) return v;
     const cJSON *key = cJSON_GetObjectItem(v, "$");
     if (!cJSON_IsString(key)) return v;
-    const cJSON *st = c->state ? cJSON_GetObjectItem(c->state, key->valuestring) : NULL;
+    const char *k = key->valuestring;
+    if (k[0] == '.') {
+        if (!c->scope) {
+            ESP_LOGW(TAG, "binding '%s' outside an each: nothing to read", k);
+            return NULL;
+        }
+        return cJSON_GetObjectItem(c->scope, k + 1);
+    }
+    const cJSON *st = c->state ? cJSON_GetObjectItem(c->state, k) : NULL;
     return st;                    /* NULL -> caller keeps its default */
 }
 
@@ -165,6 +261,9 @@ int lumilang_dpi(void)
  * so, and lumilang/test_uicheck.py checks it against that table. The two agreeing
  * is now a decision with a test behind it rather than a coincidence.
  */
+/* One rounding rule, shared with uicheck.py's Panel.mm: up, past a 5% slack,
+ * so a 7 mm floor is never 6.9 mm after the trip through a framebuffer.
+ * @req UI-7 */
 static int32_t mm_to_px(double mm)
 {
     double px = mm * s_dpi / 25.4;
@@ -314,6 +413,27 @@ static void apply_scroll(const ctx_t *c, lv_obj_t *o, const cJSON *node)
             LV_PART_MAIN);
     }
 
+    /* `"snap": "child"` - the view settles on a child's leading edge, and
+     * moves at most one child per stroke.
+     *
+     * Both halves are about the same thing as the missing momentum above: a
+     * view whose rest position is a function of the stroke's speed has no
+     * rest position to screenshot or to hit-test. With snapping, the set of
+     * positions the view can be left in is the set of children, which is
+     * finite, stated by the document, and reachable one stroke at a time.
+     * SCROLL_ONE is what makes "one stroke, one page" true on a resistive
+     * panel where a long scrape could otherwise skip three.
+     *
+     * START rather than CENTER because a paged view is a stack of pages and a
+     * page starts at the top; centring the middle page of three would leave
+     * half a page showing above and below it. */
+    const cJSON *snap = P(c, node, "snap");
+    if (cJSON_IsString(snap) && !strcmp(snap->valuestring, "child")) {
+        if (dir & LV_DIR_VER) lv_obj_set_scroll_snap_y(o, LV_SCROLL_SNAP_START);
+        if (dir & LV_DIR_HOR) lv_obj_set_scroll_snap_x(o, LV_SCROLL_SNAP_START);
+        lv_obj_add_flag(o, LV_OBJ_FLAG_SCROLL_ONE);
+    }
+
     apply_scroll_threshold();
 }
 
@@ -332,17 +452,51 @@ static void apply_style_obj(lv_obj_t *o, const cJSON *st)
         lv_obj_set_style_text_color(o, lumilang_token(v->valuestring), LV_PART_MAIN);
     if ((v = cJSON_GetObjectItem(st, "border")))
         lv_obj_set_style_border_color(o, lumilang_token(v->valuestring), LV_PART_MAIN);
+    /* Every length in a style goes through size_of, so it may be written in
+     * millimetres. `radius` and `border_w` were raw pixel counts while `pad`
+     * was not, which meant a card's corner was 8 px on the bench and 8 px on
+     * a panel with three times the density - a quarter of the radius, on the
+     * same document. There is no reason for two of the four lengths in a
+     * style to be in a different unit from the other two. */
     if ((v = cJSON_GetObjectItem(st, "border_w")))
-        lv_obj_set_style_border_width(o, (int32_t) v->valuedouble, LV_PART_MAIN);
+        lv_obj_set_style_border_width(o, size_of(v, 0), LV_PART_MAIN);
     if ((v = cJSON_GetObjectItem(st, "radius")))
-        lv_obj_set_style_radius(o, (int32_t) v->valuedouble, LV_PART_MAIN);
+        lv_obj_set_style_radius(o, size_of(v, 0), LV_PART_MAIN);
     if ((v = cJSON_GetObjectItem(st, "pad")))
         lv_obj_set_style_pad_all(o, size_of(v, 0), LV_PART_MAIN);
     if ((v = cJSON_GetObjectItem(st, "opa")))
         lv_obj_set_style_opa(o, (lv_opa_t) v->valuedouble, LV_PART_MAIN);
     if ((v = cJSON_GetObjectItem(st, "font"))) {
-        const lv_font_t *f = font_role(v->valuestring);
+        const lv_font_t *f = font_role(scaled_role(v->valuestring));
         if (f) lv_obj_set_style_text_font(o, f, LV_PART_MAIN);
+    }
+}
+
+/* One entry of `s`: a style name, or a condition choosing between two.
+ *
+ * `{"$": "on", "eq": 1, "then": "lit", "else": "dim"}` is the whole of
+ * conditional styling, and it is deliberately not more than that. The
+ * alternative - a document that mutates its own styles, or a `set` action
+ * that flips a class locally - would give a document a second source of
+ * truth beside the state, and the same document plus the same state would no
+ * longer produce the same pixels (SPEC.md section 9). A condition on the
+ * state keeps the screen a pure function of its inputs; the plugin changes
+ * the state and the style follows. Either branch may be absent, in which
+ * case that branch applies nothing. A branch may itself be a name or an
+ * array of names, so a condition can swap a whole look, not just one key. */
+/* @req UI-8 */
+static void apply_style_ref(ctx_t *c, lv_obj_t *o, const cJSON *ref)
+{
+    if (cJSON_IsString(ref)) {
+        const cJSON *st = cJSON_GetObjectItem(c->styles, ref->valuestring);
+        if (st) apply_style_obj(o, st);
+        else ESP_LOGW(TAG, "style '%s' is not in the document", ref->valuestring);
+    } else if (cJSON_IsArray(ref)) {
+        const cJSON *r;
+        cJSON_ArrayForEach(r, ref) apply_style_ref(c, o, r);
+    } else if (cJSON_IsObject(ref) && cJSON_GetObjectItem(ref, "$")) {
+        const cJSON *branch = cJSON_GetObjectItem(ref, truthy(c, ref) ? "then" : "else");
+        if (branch) apply_style_ref(c, o, branch);
     }
 }
 
@@ -350,16 +504,7 @@ static void apply_styles(ctx_t *c, lv_obj_t *o, const cJSON *node)
 {
     const cJSON *s = P(c, node, "s");
     if (!s || !c->styles) return;
-    if (cJSON_IsString(s)) {
-        const cJSON *st = cJSON_GetObjectItem(c->styles, s->valuestring);
-        if (st) apply_style_obj(o, st);
-    } else if (cJSON_IsArray(s)) {
-        const cJSON *ref;
-        cJSON_ArrayForEach(ref, s) {
-            const cJSON *st = cJSON_GetObjectItem(c->styles, ref->valuestring);
-            if (st) apply_style_obj(o, st);
-        }
-    }
+    apply_style_ref(c, o, s);
 }
 
 /* --------------------------------------------------------------- actions -- */
@@ -392,6 +537,30 @@ static void on_tap(lv_event_t *e)
 static void on_change(lv_event_t *e)
 {
     on_tap(e);
+}
+
+/* `on.hold`: LVGL's long press, which it recognises after 400 ms of a press
+ * that has not moved past the scroll threshold. A third function for the
+ * same reason there are two above - it is how lumilang_node_hold_verb() reads
+ * the verb back for the tree dump. A hold is delivered once; LVGL's repeat
+ * event is not registered because a document has no way to say how often it
+ * wants to be told, and an unasked-for stream of emits is not a feature. */
+static void on_hold(lv_event_t *e)
+{
+    on_tap(e);
+}
+
+const char *lumilang_node_hold_verb(lv_obj_t *obj)
+{
+    if (!obj) return NULL;
+    uint32_t n = lv_obj_get_event_count(obj);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_event_dsc_t *d = lv_obj_get_event_dsc(obj, i);
+        if (d && lv_event_dsc_get_cb(d) == on_hold) {
+            return (const char *) lv_event_dsc_get_user_data(d);
+        }
+    }
+    return NULL;
 }
 
 /* The carrier for a node's `note`. It does nothing and is never expected to
@@ -443,10 +612,239 @@ typedef enum { FLOW_NONE, FLOW_ROW, FLOW_COL } flow_t;
 
 static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pflow);
 
+/* The verb an action emits, or NULL for an action that emits nothing here.
+ *
+ * `emit` is the one action kind this renderer performs. The verb may be a
+ * binding - `{"emit": {"$": ".verb"}}` inside an each template is how a list
+ * item says which room it is - and a bound verb points into the state, which
+ * is why the state is kept alive beside the document (s_state_owned).
+ *
+ * `nav` is delivered as the verb `nav.<target>`: the runtime's navigation
+ * stack is per app (plug.c), and which of its pages an app shows is the
+ * app's state, so a nav is a request to the app and not a thing the
+ * renderer can do alone. `set` is not performed at all - a document that
+ * writes its own state is the second source of truth SPEC.md section 9
+ * forbids - and is counted as ignored, so the report says it was asked for. */
+#define LUMILANG_NAV_VERBS 16
+static char s_navs[LUMILANG_NAV_VERBS][40];
+static int  s_n_navs;
+
+static const char *action_verb(ctx_t *c, const cJSON *act)
+{
+    if (!cJSON_IsObject(act)) return NULL;
+    const cJSON *emit = cJSON_GetObjectItem(act, "emit");
+    if (emit) {
+        const cJSON *v = bound(c, emit);
+        if (cJSON_IsString(v) && v->valuestring[0]) return v->valuestring;
+        ESP_LOGW(TAG, "emit resolves to no verb");
+        c->rep->ignored_props++;
+        return NULL;
+    }
+    const cJSON *nav = cJSON_GetObjectItem(act, "nav");
+    if (cJSON_IsString(nav)) {
+        /* The verb string has to outlive the build; a fixed pool per render,
+         * bounded and loud, like the instance ids below. */
+        if (s_n_navs >= LUMILANG_NAV_VERBS) {
+            ESP_LOGW(TAG, "nav: no room for '%s'; %d is the bound", nav->valuestring,
+                     LUMILANG_NAV_VERBS);
+            c->rep->ignored_props++;
+            return NULL;
+        }
+        char *slot = s_navs[s_n_navs++];
+        snprintf(slot, sizeof(s_navs[0]), "nav.%s", nav->valuestring);
+        return slot;
+    }
+    if (cJSON_GetObjectItem(act, "set")) {
+        ESP_LOGW(TAG, "set: a document does not write its own state; ignored");
+        c->rep->ignored_props++;
+    }
+    return NULL;
+}
+
+/* Which node kinds read a property. A property on a kind that does not read
+ * it is counted in `ignored_props` and named in the log, which is the
+ * renderer's half of SPEC.md section 8: a document that says something the
+ * device will not do must be told so, because the alternative was found the
+ * hard way - `wrap` sat in the schema for months, no renderer ever read it,
+ * and the report said nothing. lumilang/test_lumilang.py holds this table against
+ * the schema in both directions. */
+enum { K_BOX = 1, K_SPACER = 2, K_LABEL = 4, K_BUTTON = 8, K_ARC = 16,
+       K_BAR = 32, K_SLIDER = 64, K_TOGGLE = 128, K_ANY = 255 };
+#define K_VALUE (K_ARC | K_BAR | K_SLIDER | K_TOGGLE)
+
+static const struct { const char *key; unsigned kinds; } KNOWN_PROPS[] = {
+    {"t", K_ANY}, {"id", K_ANY}, {"s", K_ANY}, {"w", K_ANY}, {"h", K_ANY},
+    {"min_w", K_ANY}, {"min_h", K_ANY}, {"max_w", K_ANY}, {"max_h", K_ANY},
+    {"grow", K_ANY}, {"hidden", K_ANY}, {"disabled", K_ANY}, {"on", K_ANY},
+    {"when", K_ANY}, {"note", K_ANY}, {"gesture", K_ANY},
+    {"gap", K_BOX | K_BUTTON}, {"pad", K_BOX | K_BUTTON},
+    {"align", K_BOX}, {"justify", K_BOX}, {"wrap", K_BOX},
+    {"scroll", K_BOX}, {"snap", K_BOX},
+    {"children", K_BOX | K_BUTTON}, {"each", K_BOX},
+    {"text", K_LABEL | K_BUTTON | K_ARC},
+    {"overflow", K_LABEL}, {"lines", K_LABEL}, {"text_align", K_LABEL},
+    {"value", K_VALUE},
+    {"transition", K_ANY}, {"motion", K_ANY},
+};
+#define N_KNOWN (sizeof(KNOWN_PROPS) / sizeof(KNOWN_PROPS[0]))
+
+static unsigned kind_of(const char *t)
+{
+    if (!strcmp(t, "row") || !strcmp(t, "col") || !strcmp(t, "box")) return K_BOX;
+    if (!strcmp(t, "spacer")) return K_SPACER;
+    if (!strcmp(t, "label"))  return K_LABEL;
+    if (!strcmp(t, "button")) return K_BUTTON;
+    if (!strcmp(t, "arc"))    return K_ARC;
+    if (!strcmp(t, "bar"))    return K_BAR;
+    if (!strcmp(t, "slider")) return K_SLIDER;
+    if (!strcmp(t, "toggle")) return K_TOGGLE;
+    return 0;
+}
+
+static void count_ignored(ctx_t *c, const cJSON *obj, unsigned kind, const char *t)
+{
+    const cJSON *v;
+    cJSON_ArrayForEach(v, obj) {
+        if (!v->string) continue;
+        bool read = false;
+        for (size_t i = 0; i < N_KNOWN; i++) {
+            if (!strcmp(v->string, KNOWN_PROPS[i].key)) {
+                read = (KNOWN_PROPS[i].kinds & kind) != 0;
+                break;
+            }
+        }
+        if (!read) {
+            c->rep->ignored_props++;
+            ESP_LOGW(TAG, "'%s' on a %s is not read here", v->string, t);
+        }
+    }
+}
+
+/* `each` (@req UI-8): the container's one child is a template, built once per item of
+ * the bound array.
+ *
+ * The array lives in the state and the template in the document, which is
+ * the split SPEC.md section 6 already makes for every other value: a list
+ * that gains a room is a state update, and the document that shows rooms
+ * does not change. The bound is the document's - `max` - because a budget
+ * has to be checkable before anything is rendered, and a checker can only
+ * count template nodes times a number the document states. Items past it
+ * are dropped and counted in `truncated`, never silently: a list that shows
+ * eight of nine rooms and says nothing is the widget-pool truncation this
+ * file's header complains about, one layer up.
+ *
+ * Instance ids are the template's with `_N` appended, from a fixed pool:
+ * the id has to outlive the state (it is the widget's name in the dump and
+ * the `from` of every emit), and the state is freed after the build. */
+#define LUMILANG_EACH_DEFAULT_MAX 16
+#define LUMILANG_INSTANCE_IDS 64
+static char s_inst_ids[LUMILANG_INSTANCE_IDS][24];
+static int  s_n_inst_ids;
+
 static void build_children(ctx_t *c, lv_obj_t *o, const cJSON *node, flow_t flow)
 {
     const cJSON *kids = cJSON_GetObjectItem(node, "children"), *k;
-    cJSON_ArrayForEach(k, kids) build(c, o, k, flow);
+    const cJSON *each = cJSON_GetObjectItem(node, "each");
+    if (!cJSON_IsObject(each)) {
+        cJSON_ArrayForEach(k, kids) build(c, o, k, flow);
+        return;
+    }
+    const cJSON *tmpl = cJSON_IsArray(kids) ? cJSON_GetArrayItem(kids, 0) : NULL;
+    if (!tmpl || cJSON_GetArraySize(kids) != 1) {
+        ESP_LOGW(TAG, "each needs exactly one template child, has %d",
+                 kids ? cJSON_GetArraySize(kids) : 0);
+        c->rep->ignored_props++;
+        return;
+    }
+    const cJSON *mx = cJSON_GetObjectItem(each, "max");
+    int max = cJSON_IsNumber(mx) ? (int) mx->valuedouble : LUMILANG_EACH_DEFAULT_MAX;
+    const cJSON *arr = bound(c, each);
+    if (!cJSON_IsArray(arr)) return;              /* no items: an empty list */
+
+    const cJSON *saved = c->scope;
+    int saved_idx = c->scope_idx;
+    int i = 0;
+    const cJSON *item;
+    cJSON_ArrayForEach(item, arr) {
+        if (i >= max) {
+            c->rep->truncated++;
+            continue;
+        }
+        c->scope = item;
+        c->scope_idx = i;
+        build(c, o, tmpl, flow);
+        i++;
+    }
+    if (c->rep->truncated) {
+        ESP_LOGW(TAG, "each: %d item(s) past max %d were dropped", c->rep->truncated, max);
+    }
+    c->scope = saved;
+    c->scope_idx = saved_idx;
+}
+
+/* SPEC.md section 9: motion is declared, classed and halted at a tick.
+ *
+ * `transition` is the finite class: one style property eases to its new
+ * value over `ms` and is then settled, and a settled tree is what every
+ * check grades. It maps onto LVGL's style transitions, which run off
+ * lv_tick - the same clock the host harness owns - so `render --tick N`
+ * shows the picture at exactly N ms into the change. The descriptor has to
+ * outlive the call; it is hung on the widget and freed with it.
+ *
+ * `motion` is the ambient class - rain on a weather face, a breathing
+ * indicator - which never settles. No kind of it is rendered yet: the slot
+ * is here so a document can declare one and the report can say so
+ * (`motion_declared`), which is the difference between "not rendered" and
+ * "not understood". A kind that does get built takes its jitter from
+ * lumilang_rand() and nothing else, for the reason given at lumilang_set_seed().
+ */
+static void free_transition(lv_event_t *e)
+{
+    free(lv_event_get_user_data(e));
+}
+
+/* @req UI-9 */
+static void apply_motion(ctx_t *c, lv_obj_t *o, const cJSON *node)
+{
+    const cJSON *tr = P(c, node, "transition");
+    if (cJSON_IsObject(tr)) {
+        const cJSON *prop = cJSON_GetObjectItem(tr, "prop");
+        const cJSON *ms = cJSON_GetObjectItem(tr, "ms");
+        lv_style_prop_t sp = 0;
+        const char *pn = cJSON_IsString(prop) ? prop->valuestring : "";
+        if (!strcmp(pn, "bg"))         sp = LV_STYLE_BG_COLOR;
+        else if (!strcmp(pn, "color")) sp = LV_STYLE_TEXT_COLOR;
+        else if (!strcmp(pn, "opa"))   sp = LV_STYLE_OPA;
+        else if (!strcmp(pn, "border")) sp = LV_STYLE_BORDER_COLOR;
+        if (!sp || !cJSON_IsNumber(ms) || ms->valueint <= 0) {
+            ESP_LOGW(TAG, "transition prop '%s' / ms: not a transition here", pn);
+            c->rep->ignored_props++;
+        } else {
+            /* Two allocations in one: the descriptor and the two-entry
+             * property list it points at, freed together. */
+            struct { lv_style_transition_dsc_t dsc; lv_style_prop_t props[2]; } *t
+                = calloc(1, sizeof(*t));
+            if (t) {
+                t->props[0] = sp;
+                t->props[1] = 0;
+                lv_style_transition_dsc_init(&t->dsc, t->props, lv_anim_path_ease_out,
+                                             (uint32_t) ms->valueint, 0, NULL);
+                lv_obj_set_style_transition(o, &t->dsc, LV_PART_MAIN);
+                lv_obj_add_event_cb(o, free_transition, LV_EVENT_DELETE, t);
+            }
+        }
+    } else if (tr) {
+        c->rep->ignored_props++;
+    }
+    const cJSON *mo = P(c, node, "motion");
+    if (cJSON_IsObject(mo)) {
+        const cJSON *kind = cJSON_GetObjectItem(mo, "kind");
+        ESP_LOGW(TAG, "motion '%s' declared; no ambient kind is rendered yet",
+                 cJSON_IsString(kind) ? kind->valuestring : "?");
+        c->rep->motion_declared++;
+    } else if (mo) {
+        c->rep->ignored_props++;
+    }
 }
 
 static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pflow)
@@ -486,6 +884,17 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
     }
 
     c->rep->nodes++;
+
+    /* What this node says that this renderer will not do, counted and named
+     * before anything else so the log reads top-down like the document. The
+     * `when` patches are walked too: a patch is the same vocabulary applied
+     * later, so a key nobody reads is just as unread inside one. */
+    unsigned kind = kind_of(t);
+    count_ignored(c, node, kind, t);
+    const cJSON *when = cJSON_GetObjectItem(node, "when"), *patch;
+    cJSON_ArrayForEach(patch, when) {
+        if (cJSON_IsObject(patch)) count_ignored(c, patch, kind, t);
+    }
 
     /* Nothing scrolls until a node asks to.
      *
@@ -527,16 +936,50 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
 
     const cJSON *idv = P(c, node, "id");
     if (cJSON_IsString(idv)) {
-        lv_obj_set_user_data(o, (void *) idv->valuestring);
+        const char *id = idv->valuestring;
+        if (c->scope) {
+            /* Inside an each: the template's id, numbered. A pool that runs
+             * out leaves the template's own id on the widget, which the log
+             * says and check_ids in uicheck then sees as a duplicate - loud
+             * in two places rather than quiet in one. */
+            if (s_n_inst_ids < LUMILANG_INSTANCE_IDS) {
+                char *slot = s_inst_ids[s_n_inst_ids++];
+                snprintf(slot, sizeof(s_inst_ids[0]), "%.19s_%d", id, c->scope_idx);
+                id = slot;
+            } else {
+                ESP_LOGW(TAG, "each: no room to number '%s'; %d is the bound",
+                         id, LUMILANG_INSTANCE_IDS);
+            }
+        }
+        lv_obj_set_user_data(o, (void *) id);
         if (c->rep->n_ids < LUMILANG_MAX_REPORT_IDS)
-            snprintf(c->rep->ids[c->rep->n_ids++], 24, "%s", idv->valuestring);
+            snprintf(c->rep->ids[c->rep->n_ids++], 24, "%s", id);
     }
 
     apply_styles(c, o, node);
 
+    /* `disabled`: the node stays where it is, drawn in LVGL's disabled
+     * state, and answers no press. The tree dump reports it as
+     * enabled:false, which is what lets uicheck tell a control that is
+     * deliberately off from one that is broken. */
+    const cJSON *dis = P(c, node, "disabled");
+    if (dis && (cJSON_IsTrue(dis) || truthy(c, dis))) {
+        lv_obj_add_state(o, LV_STATE_DISABLED);
+    }
+
     /* --- layout --- */
     if (flow != FLOW_NONE) {
-        lv_obj_set_flex_flow(o, flow == FLOW_ROW ? LV_FLEX_FLOW_ROW : LV_FLEX_FLOW_COLUMN);
+        /* `wrap`: a row that runs out of width starts a second line rather
+         * than pushing its last child off the glass. The property was in
+         * the schema and in no renderer, so a document that asked for it
+         * got the overflow it was asking to avoid, with nothing in the
+         * report to say so. Cross-axis alignment of the lines themselves is
+         * `justify` reused, which is how LVGL's flex reads it too. */
+        const cJSON *wrap = P(c, node, "wrap");
+        bool wraps = wrap && cJSON_IsTrue(wrap);
+        lv_obj_set_flex_flow(o, flow == FLOW_ROW
+            ? (wraps ? LV_FLEX_FLOW_ROW_WRAP : LV_FLEX_FLOW_ROW)
+            : (wraps ? LV_FLEX_FLOW_COLUMN_WRAP : LV_FLEX_FLOW_COLUMN));
         lv_obj_set_flex_align(o,
             flex_align(P(c, node, "justify"), LV_FLEX_ALIGN_START),
             flex_align(P(c, node, "align"), LV_FLEX_ALIGN_CENTER),
@@ -646,6 +1089,53 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
         const char *str = cJSON_IsString(s) ? s->valuestring : NULL;
         if (!strcmp(t, "label")) {
             lv_label_set_text(o, str ? str : "");
+
+            /* What a label does with text it has no room for, and how many
+             * lines it may take. LVGL's default is to wrap forever, which on
+             * a fixed-height row means the second line is drawn over the
+             * row below - the Sonos track title did exactly that on the
+             * bench. The default here is one line with an ellipsis, which
+             * is what a title in a row wants; `lines` above one switches the
+             * default to wrapping, because a label that asked for three lines
+             * wants to use them. Either default is overridden by `overflow`.
+             *
+             * `lines` is a height, computed from the font this label ended
+             * up with, because LVGL has no line count of its own: DOTS mode
+             * truncates to whatever height the object has, so a maximum
+             * height of N lines is exactly "at most N lines, then dots".
+             *
+             * A hug-width label is as wide as its text and never overflows,
+             * so none of this shows on one; overflow is a property of a
+             * label that was given a width, and SPEC.md says so. */
+            const cJSON *ov = P(c, node, "overflow"), *ln = P(c, node, "lines");
+            int lines = cJSON_IsNumber(ln) && ln->valuedouble >= 1 ? (int) ln->valuedouble : 0;
+            const char *mode = cJSON_IsString(ov) ? ov->valuestring
+                             : (lines > 1 ? "wrap" : "ellipsis");
+            if (!strcmp(mode, "clip"))      lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_CLIP);
+            else if (!strcmp(mode, "wrap")) lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_WRAP);
+            else                            lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_DOTS);
+            if (lines > 0 || strcmp(mode, "wrap")) {
+                const lv_font_t *f = lv_obj_get_style_text_font(o, LV_PART_MAIN);
+                int32_t lh = lv_font_get_line_height(f) +
+                             lv_obj_get_style_text_line_space(o, LV_PART_MAIN);
+                int32_t n = lines > 0 ? lines : 1;
+                /* The object's height, not the text's: a padded label
+                 * capped at one bare line height had no room left for the
+                 * line, and DOTS mode, truncating to the height it has,
+                 * drew nothing at all. */
+                int32_t chrome = lv_obj_get_style_pad_top(o, LV_PART_MAIN) +
+                                 lv_obj_get_style_pad_bottom(o, LV_PART_MAIN) +
+                                 2 * lv_obj_get_style_border_width(o, LV_PART_MAIN);
+                lv_obj_set_style_max_height(o, n * lh + chrome, LV_PART_MAIN);
+            }
+            const cJSON *ta = P(c, node, "text_align");
+            if (cJSON_IsString(ta)) {
+                const char *a = ta->valuestring;
+                lv_obj_set_style_text_align(o,
+                    !strcmp(a, "center") ? LV_TEXT_ALIGN_CENTER
+                  : !strcmp(a, "end")    ? LV_TEXT_ALIGN_RIGHT
+                  : LV_TEXT_ALIGN_LEFT, LV_PART_MAIN);
+            }
         } else if (str) {
             /* An arc's reading belongs at its centre; this is the one place a
              * child is positioned rather than flowed. */
@@ -660,18 +1150,17 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
     /* --- actions --- */
     const cJSON *on = P(c, node, "on");
     if (on) {
-        const cJSON *tap = cJSON_GetObjectItem(on, "tap");
-        const cJSON *chg = cJSON_GetObjectItem(on, "change");
-        const cJSON *emit;
-        if (tap && (emit = cJSON_GetObjectItem(tap, "emit"))) {
+        const char *tap = action_verb(c, cJSON_GetObjectItem(on, "tap"));
+        const char *hold = action_verb(c, cJSON_GetObjectItem(on, "hold"));
+        const char *chg = action_verb(c, cJSON_GetObjectItem(on, "change"));
+        if (tap || hold) {
             /* Whatever this node is, it is tappable now - including a bare
              * row or box the document hung an action on. */
             lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
-            lv_obj_add_event_cb(o, on_tap, LV_EVENT_CLICKED, (void *) emit->valuestring);
         }
-        if (chg && (emit = cJSON_GetObjectItem(chg, "emit")))
-            lv_obj_add_event_cb(o, on_change, LV_EVENT_VALUE_CHANGED,
-                                (void *) emit->valuestring);
+        if (tap)  lv_obj_add_event_cb(o, on_tap, LV_EVENT_CLICKED, (void *) tap);
+        if (hold) lv_obj_add_event_cb(o, on_hold, LV_EVENT_LONG_PRESSED, (void *) hold);
+        if (chg)  lv_obj_add_event_cb(o, on_change, LV_EVENT_VALUE_CHANGED, (void *) chg);
     }
 
     /* --- the system gesture strips --- @req UI-4
@@ -708,6 +1197,8 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
         lv_obj_add_flag(o, LV_OBJ_FLAG_USER_1);
         c->rep->excluded++;
     }
+
+    apply_motion(c, o, node);
 
     if (container && strcmp(t, "spacer")) build_children(c, o, node, flow);
     return o;
@@ -879,13 +1370,22 @@ static void restore_scroll(lv_obj_t *o)
  */
 static lv_obj_t *s_scr;                 /* the screen we loaded, or NULL */
 static char *s_doc_txt, *s_state_txt;
-static int32_t s_key_w, s_key_h;
+static int32_t s_key_w, s_key_h, s_key_bar;
 static int s_key_dpi;
+static float s_key_scale;
 static char s_key_shape[8];
+
+static void layers_clear(void);
 
 static void on_screen_deleted(lv_event_t *e)
 {
-    if (lv_event_get_target(e) == s_scr) s_scr = NULL;
+    if (lv_event_get_target(e) == s_scr) {
+        s_scr = NULL;
+        /* The layers belong to the document that just went; a layer left on
+         * the top layer over a screen the core loaded would be an overlay
+         * with nothing under it. */
+        layers_clear();
+    }
 }
 
 static bool same_txt(const char *a, const char *b)
@@ -924,6 +1424,200 @@ int lumilang_safe_inset(void)
     return (int) s_safe_inset;
 }
 
+static int32_t s_bar_inset;
+
+void lumilang_set_bar_inset(int px)
+{
+    s_bar_inset = px > 0 ? px : 0;
+}
+
+int lumilang_bar_inset(void)
+{
+    return (int) s_bar_inset;
+}
+
+/* Told, like the shape, because the renderer cannot derive it and the dump
+ * has to report it: a checker grading a screen has to know whether the
+ * bottom of the glass is a bar, a pill, or strips. */
+static char s_nav[8] = "gesture";
+
+void lumilang_set_nav(const char *mode)
+{
+    if (mode && (!strcmp(mode, "gesture") || !strcmp(mode, "buttons") ||
+                 !strcmp(mode, "edge"))) {
+        snprintf(s_nav, sizeof(s_nav), "%s", mode);
+    }
+}
+
+const char *lumilang_nav(void)
+{
+    return s_nav;
+}
+
+/* ----------------------------------------------------------- layers ------- */
+
+/* A document's overlays: `layers`, each a sheet on lv_layer_top() with a
+ * scrim behind it, the same construction ui_settings.c uses for the panel's
+ * own sheet and for the same reasons - it survives the screen being
+ * replaced, and an app repainting under it does not disturb it.
+ *
+ * Two things are decided here rather than left to the document. The first
+ * is that a layer is modal: the scrim is clickable, so a press outside the
+ * sheet stops at the scrim rather than reaching the app, and that is true
+ * whether or not the scrim does anything with the press. The other reading -
+ * a layer you can tap through - is a tooltip, and a tooltip on a wall panel
+ * is a control somebody will hit by accident. The second is that showing and
+ * dismissing a layer are state changes: the layer's `hidden` binding says
+ * whether it is up, and the scrim of a `tap-outside` layer emits the layer's
+ * dismiss verb for the plugin to answer by changing that state. A layer that
+ * hid itself locally would be a screen the state does not describe, which is
+ * the section 9 promise broken - and it would come straight back on the next
+ * refresh anyway, because the state still says it is up.
+ *
+ * What the system gestures do over a layer is not decided here at all. The
+ * recogniser wraps the pointer below LVGL (panel_gesture.c), so a stroke from
+ * an edge is claimed whatever is on the top layer; a modal with
+ * `dismiss: none` still lets back and home reach the runtime, and the
+ * double-back rule there is what makes that a guarantee rather than a
+ * courtesy. TOUCH.md's modal rule is that sentence.
+ *
+ * Four layers because a document with five stacked overlays has the same
+ * problem as one with nine scrolling views. Later layers draw over earlier
+ * ones; the panel's own sheet and navigation bar are raised above all of
+ * them by their owners. */
+#define LUMILANG_MAX_LAYERS 4
+static lv_obj_t *s_layer_objs[LUMILANG_MAX_LAYERS];
+static void style_ground(lv_obj_t *o);
+static int s_n_layers;
+
+static void on_layer_deleted(lv_event_t *e)
+{
+    lv_obj_t *o = lv_event_get_target_obj(e);
+    for (int i = 0; i < LUMILANG_MAX_LAYERS; i++) {
+        if (s_layer_objs[i] == o) s_layer_objs[i] = NULL;
+    }
+}
+
+static void layers_clear(void)
+{
+    for (int i = 0; i < LUMILANG_MAX_LAYERS; i++) {
+        if (s_layer_objs[i]) lv_obj_delete(s_layer_objs[i]);
+        s_layer_objs[i] = NULL;
+    }
+    s_n_layers = 0;
+}
+
+/* The scrim's one-line statement for the tree dump, so uicheck can tell a
+ * modal's deliberate blocking from a row that swallows a tap. */
+static const char *SCRIM_NOTE_NONE   = "layer scrim: modal, dismiss none";
+static const char *SCRIM_NOTE_BUTTON = "layer scrim: modal, dismiss by a button in the sheet";
+static const char *SCRIM_NOTE_TAP    = "layer scrim: modal, tap outside emits the dismiss verb";
+
+/* @req UI-8 */
+static void build_layers(ctx_t *c, const cJSON *doc, int32_t disp_w, int32_t disp_h,
+                         int32_t inset)
+{
+    const cJSON *layers = cJSON_GetObjectItem(doc, "layers"), *l;
+    if (!cJSON_IsArray(layers)) return;
+    cJSON_ArrayForEach(l, layers) {
+        const cJSON *hid = cJSON_GetObjectItem(l, "hidden");
+        if (hid && (cJSON_IsTrue(hid) || truthy(c, hid))) continue;
+        const cJSON *root = cJSON_GetObjectItem(l, "root");
+        const cJSON *idv = cJSON_GetObjectItem(l, "id");
+        if (!cJSON_IsObject(root) || !cJSON_IsString(idv)) {
+            ESP_LOGW(TAG, "a layer needs an id and a root");
+            c->rep->ignored_props++;
+            continue;
+        }
+        if (s_n_layers >= LUMILANG_MAX_LAYERS) {
+            ESP_LOGW(TAG, "layer '%s' not built; %d is the bound", idv->valuestring,
+                     LUMILANG_MAX_LAYERS);
+            c->rep->ignored_props++;
+            continue;
+        }
+        const cJSON *av = cJSON_GetObjectItem(l, "anchor"), *dv = cJSON_GetObjectItem(l, "dismiss");
+        const char *anchor  = cJSON_IsString(av) ? av->valuestring : "center";
+        const char *dismiss = cJSON_IsString(dv) ? dv->valuestring : "none";
+
+        /* The holder: the glass a layer may use - the panel minus the
+         * navigation bar - and, inside it, the safe-area inset, so a sheet's
+         * controls land out of the strips the way an app's do. */
+        lv_obj_t *hold = lv_obj_create(lv_layer_top());
+        lv_obj_remove_style_all(hold);
+        lv_obj_set_pos(hold, 0, 0);
+        lv_obj_set_size(hold, disp_w, disp_h - s_bar_inset);
+        lv_obj_set_style_pad_all(hold, inset, LV_PART_MAIN);
+        lv_obj_remove_flag(hold, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_user_data(hold, (void *) idv->valuestring);
+        lv_obj_add_event_cb(hold, on_layer_deleted, LV_EVENT_DELETE, NULL);
+        s_layer_objs[s_n_layers++] = hold;
+
+        lv_obj_t *scrim = lv_obj_create(hold);
+        lv_obj_remove_style_all(scrim);
+        lv_obj_set_pos(scrim, -inset, -inset);
+        lv_obj_set_size(scrim, disp_w, disp_h - s_bar_inset);
+        lv_obj_set_style_bg_color(scrim, lumilang_token("bg"), LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(scrim, LV_OPA_60, LV_PART_MAIN);
+        lv_obj_add_flag(scrim, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_remove_flag(scrim, LV_OBJ_FLAG_SCROLLABLE);
+        const char *note = SCRIM_NOTE_NONE;
+        if (!strcmp(dismiss, "tap-outside")) {
+            const cJSON *on = cJSON_GetObjectItem(l, "on");
+            const char *verb = on ? action_verb(c, cJSON_GetObjectItem(on, "dismiss")) : NULL;
+            if (verb) {
+                lv_obj_add_event_cb(scrim, on_tap, LV_EVENT_CLICKED, (void *) verb);
+                note = SCRIM_NOTE_TAP;
+            } else {
+                ESP_LOGW(TAG, "layer '%s': dismiss tap-outside with no on.dismiss verb",
+                         idv->valuestring);
+                c->rep->ignored_props++;
+            }
+        } else if (!strcmp(dismiss, "button")) {
+            note = SCRIM_NOTE_BUTTON;
+        }
+        lv_obj_add_event_cb(scrim, note_carrier, LV_EVENT_DELETE, (void *) note);
+        /* Named after its layer so the dump ties the two together. */
+        static char scrim_ids[LUMILANG_MAX_LAYERS][32];
+        snprintf(scrim_ids[s_n_layers - 1], 32, "%.25s.scrim", idv->valuestring);
+        lv_obj_set_user_data(scrim, scrim_ids[s_n_layers - 1]);
+
+        /* The sheet: the document's ground, positioned by anchor and nothing
+         * else. Top and bottom sheets span the width and hug their content;
+         * a centred one takes 80% of the width, because a hugging sheet with
+         * a filling root is a circular size LVGL resolves to nothing; fill
+         * takes it all. */
+        lv_obj_t *sheet = lv_obj_create(hold);
+        style_ground(sheet);
+        /* Clickable, and deliberately so: a press on the sheet's own padding
+         * has to stop at the sheet. With CLICKABLE stripped - the rule for
+         * every other container - it fell through to the scrim, and on a
+         * tap-outside layer a finger that landed a few pixels beside a key,
+         * well inside the sheet, dismissed the whole sheet. uicheck knows
+         * the sheet by its `.sheet` name and does not grade it as the inert
+         * clickable container rule 2 is about. */
+        lv_obj_add_flag(sheet, LV_OBJ_FLAG_CLICKABLE);
+        static char sheet_ids[LUMILANG_MAX_LAYERS][32];
+        snprintf(sheet_ids[s_n_layers - 1], 32, "%.25s.sheet", idv->valuestring);
+        lv_obj_set_user_data(sheet, sheet_ids[s_n_layers - 1]);
+        if (!strcmp(anchor, "top")) {
+            lv_obj_set_size(sheet, lv_pct(100), LV_SIZE_CONTENT);
+            lv_obj_align(sheet, LV_ALIGN_TOP_MID, 0, 0);
+        } else if (!strcmp(anchor, "bottom")) {
+            lv_obj_set_size(sheet, lv_pct(100), LV_SIZE_CONTENT);
+            lv_obj_align(sheet, LV_ALIGN_BOTTOM_MID, 0, 0);
+        } else if (!strcmp(anchor, "fill")) {
+            lv_obj_set_size(sheet, lv_pct(100), lv_pct(100));
+            lv_obj_align(sheet, LV_ALIGN_TOP_MID, 0, 0);
+        } else {
+            lv_obj_set_size(sheet, lv_pct(80), LV_SIZE_CONTENT);
+            lv_obj_align(sheet, LV_ALIGN_CENTER, 0, 0);
+        }
+        lv_obj_set_style_max_height(sheet, lv_pct(100), LV_PART_MAIN);
+        build(c, sheet, root, FLOW_NONE);
+        c->rep->layers++;
+    }
+}
+
 /* The ground a document is built on: the screen, or the container a sheet is
  * rendered into. Identical either way, so a sheet is themed like a screen. */
 static void style_ground(lv_obj_t *o)
@@ -934,7 +1628,7 @@ static void style_ground(lv_obj_t *o)
      * Without this every label that did not name a style rendered dim, which
      * reads as a bug in the document rather than a missing default here. */
     lv_obj_set_style_text_color(o, lumilang_token("fg"), LV_PART_MAIN);
-    lv_obj_set_style_text_font(o, font_role("md"), LV_PART_MAIN);
+    lv_obj_set_style_text_font(o, font_role(scaled_role("md")), LV_PART_MAIN);
     lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
     lv_obj_set_style_radius(o, 0, LV_PART_MAIN);
     lv_obj_set_style_pad_all(o, 0, LV_PART_MAIN);
@@ -946,10 +1640,16 @@ static void style_ground(lv_obj_t *o)
  * their ids, so it has to outlive the call and the caller decides where. */
 static esp_err_t render_tree(lv_obj_t *parent, const char *doc_json,
                              const char *state_json, lumilang_report_t *report,
-                             int32_t inset, cJSON **doc_out)
+                             int32_t inset, bool with_layers,
+                             cJSON **doc_out, cJSON **state_out)
 {
     memset(report, 0, sizeof(*report));
     *doc_out = NULL;
+    *state_out = NULL;
+    /* The per-render pools: instance ids and nav verbs are handed out from
+     * the top of each build. */
+    s_n_inst_ids = 0;
+    s_n_navs = 0;
 
     int32_t disp_w = lv_display_get_horizontal_resolution(NULL);
     int32_t disp_h = lv_display_get_vertical_resolution(NULL);
@@ -973,23 +1673,39 @@ static esp_err_t render_tree(lv_obj_t *parent, const char *doc_json,
     bool wants_bleed = bleed && cJSON_IsTrue(bleed);
     report->inset = wants_bleed ? 0 : inset;
     /* Before the children are built, so the flow lays out inside it rather
-     * than being pushed around by a padding that arrived afterwards. */
+     * than being pushed around by a padding that arrived afterwards. The
+     * navigation bar comes off the bottom whether or not the document
+     * bleeds: bleeding is permission to draw under the transparent strips,
+     * and the bar is not transparent. */
     lv_obj_set_style_pad_all(parent, report->inset, LV_PART_MAIN);
+    lv_obj_set_style_pad_bottom(parent, report->inset + s_bar_inset, LV_PART_MAIN);
 
     const cJSON *root = cJSON_GetObjectItem(doc, "root");
     lv_obj_t *built = root ? build(&c, parent, root, FLOW_NONE) : NULL;
 
-    if (state) cJSON_Delete(state);
     if (!built || report->nodes == 0) {
         cJSON_Delete(doc);
+        if (state) cJSON_Delete(state);
         return ESP_ERR_INVALID_RESPONSE;         /* refuse to show nothing */
     }
+    if (with_layers) {
+        build_layers(&c, doc, disp_w, disp_h, report->inset);
+    } else if (cJSON_GetObjectItem(doc, "layers")) {
+        /* A sheet is already on the top layer; a layer over a sheet is a
+         * stack nobody has needed and nothing here would order. */
+        ESP_LOGW(TAG, "layers on a document rendered into a sheet are not built");
+        report->ignored_props++;
+    }
     *doc_out = doc;
+    /* Kept, not freed: a bound verb points into it. See action_verb(). */
+    *state_out = state;
     return ESP_OK;
 }
 
-/* The document behind the widgets currently on screen. */
-static cJSON *s_doc_owned;
+/* The document behind the widgets currently on screen, and the state: a
+ * verb bound from an each item points into the state, so it lives as long
+ * as the widgets that can emit it. */
+static cJSON *s_doc_owned, *s_state_owned;
 
 esp_err_t lumilang_render(const char *doc_json, const char *state_json,
                        lumilang_report_t *report)
@@ -1016,6 +1732,7 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
     memset(report, 0, sizeof(*report));
     if (s_scr && s_scr == lv_screen_active() && s_have_last &&
         s_key_w == disp_w && s_key_h == disp_h && s_key_dpi == s_dpi &&
+        s_key_bar == s_bar_inset && s_key_scale == s_scale &&
         !strcmp(s_key_shape, s_shape) &&
         same_txt(s_doc_txt, doc_json) && same_txt(s_state_txt, state_json)) {
         *report = s_last;
@@ -1026,14 +1743,23 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
     s_n_keep = 0;
     if (lv_screen_active()) collect_scroll(lv_screen_active());
 
+    /* The old screen's layers go with the old screen, and before the new
+     * ones are built: on_screen_deleted() clears whatever layers exist when
+     * a tracked screen dies, so the old screen is detached from tracking
+     * here and its layers taken down by hand, in that order. */
+    lv_obj_t *old = lv_screen_active();
+    s_scr = NULL;
+    layers_clear();
+
     lv_obj_t *scr = lv_obj_create(NULL);
     style_ground(scr);
 
-    cJSON *doc = NULL;
+    cJSON *doc = NULL, *state = NULL;
     esp_err_t err = render_tree(scr, doc_json, state_json, report,
-                                s_safe_inset, &doc);
+                                s_safe_inset, true, &doc, &state);
     if (err != ESP_OK) {
         lv_obj_delete(scr);
+        layers_clear();
         return err;
     }
 
@@ -1042,7 +1768,6 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
     lv_obj_update_layout(scr);
     if (s_n_keep) restore_scroll(scr);
 
-    lv_obj_t *old = lv_screen_active();
     lv_screen_load(scr);
     if (old && old != scr) lv_obj_delete(old);
     lv_obj_add_event_cb(scr, on_screen_deleted, LV_EVENT_DELETE, NULL);
@@ -1060,6 +1785,8 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
      * no longer references the previous document, so that one goes now. */
     cJSON_Delete(s_doc_owned);
     s_doc_owned = doc;
+    cJSON_Delete(s_state_owned);
+    s_state_owned = state;
 
     s_last = *report;
     s_have_last = true;
@@ -1071,16 +1798,32 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
     s_key_w = disp_w;
     s_key_h = disp_h;
     s_key_dpi = s_dpi;
+    s_key_bar = s_bar_inset;
+    s_key_scale = s_scale;
     snprintf(s_key_shape, sizeof(s_key_shape), "%s", s_shape);
     return ESP_OK;
 }
 
 /* Documents rendered into somebody else's container - the settings sheet on
- * the top layer, today, and nothing else. Keyed by the container, because a
- * container is reused across renders where a screen is not, so this is a fixed
- * two-slot table and not a leak waiting to be found. */
-#define LUMILANG_SHEETS 2
-static struct { lv_obj_t *at; cJSON *doc; } s_sheets[LUMILANG_SHEETS];
+ * the top layer, and the navigation bar's two containers (navbar.c). Keyed by
+ * the container, because a container is reused across renders where a screen
+ * is not, so this is a fixed three-slot table and not a leak waiting to be
+ * found. */
+#define LUMILANG_SHEETS 3
+static struct { lv_obj_t *at; cJSON *doc, *state; } s_sheets[LUMILANG_SHEETS];
+
+static void on_sheet_deleted(lv_event_t *e)
+{
+    lv_obj_t *o = lv_event_get_target_obj(e);
+    for (int i = 0; i < LUMILANG_SHEETS; i++) {
+        if (s_sheets[i].at == o) {
+            cJSON_Delete(s_sheets[i].doc);
+            cJSON_Delete(s_sheets[i].state);
+            s_sheets[i].doc = s_sheets[i].state = NULL;
+            s_sheets[i].at = NULL;
+        }
+    }
+}
 
 esp_err_t lumilang_render_into(lv_obj_t *parent, const char *doc_json,
                             const char *state_json, lumilang_report_t *report)
@@ -1094,17 +1837,27 @@ esp_err_t lumilang_render_into(lv_obj_t *parent, const char *doc_json,
     lv_obj_clean(parent);
     style_ground(parent);
 
-    cJSON *doc = NULL;
-    esp_err_t err = render_tree(parent, doc_json, state_json, report, 0, &doc);
+    cJSON *doc = NULL, *state = NULL;
+    esp_err_t err = render_tree(parent, doc_json, state_json, report, 0, false,
+                                &doc, &state);
     if (err != ESP_OK) {
         return err;
     }
 
     for (int i = 0; i < LUMILANG_SHEETS; i++) {
         if (s_sheets[i].at == parent || s_sheets[i].at == NULL) {
+            if (s_sheets[i].at == NULL) {
+                /* The slot follows the container out: the host harness opens
+                 * a display per geometry, and the top layer - with the bar on
+                 * it - goes with the old one. Three geometries would otherwise
+                 * use up three slots on containers that no longer exist. */
+                lv_obj_add_event_cb(parent, on_sheet_deleted, LV_EVENT_DELETE, NULL);
+            }
             s_sheets[i].at = parent;
             cJSON_Delete(s_sheets[i].doc);
+            cJSON_Delete(s_sheets[i].state);
             s_sheets[i].doc = doc;
+            s_sheets[i].state = state;
             return ESP_OK;
         }
     }
@@ -1114,5 +1867,6 @@ esp_err_t lumilang_render_into(lv_obj_t *parent, const char *doc_json,
     ESP_LOGE(TAG, "no sheet slot left; %d is the bound", LUMILANG_SHEETS);
     lv_obj_clean(parent);
     cJSON_Delete(doc);
+    cJSON_Delete(state);
     return ESP_ERR_NO_MEM;
 }

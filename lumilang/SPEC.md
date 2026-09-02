@@ -30,7 +30,7 @@ C API instead, and could map onto something else entirely.
 {
   "lumilang": 1,
   "id": "home",
-  "styles": { "card": { "bg": "surface", "radius": 10, "pad": 8 } },
+  "styles": { "card": { "bg": "surface", "radius": "1.5mm", "pad": "1mm" } },
   "root": { "t": "col", "children": [] }
 }
 ```
@@ -71,6 +71,23 @@ server must not send a type the device did not declare — and if one arrives
 anyway, the device renders a visible placeholder and names it in its report.
 Unknown *properties* are ignored and listed. Neither is ever silent.
 
+**Text.** A `label` is one line, cut with an ellipsis, unless it says
+otherwise:
+
+| Property | Values | Meaning |
+|---|---|---|
+| `overflow` | `ellipsis` (default), `clip`, `wrap` | What happens past the box |
+| `lines` | 1..16, default 1 | Lines the label may take; more than one wraps |
+| `text_align` | `start` (default), `center`, `end` | Where the text sits in its box |
+
+`overflow: wrap` with `lines: 3` is a three-line description that ends in an
+ellipsis on its last line; `lines` alone is enough to turn wrapping on. The
+label's box is capped at `lines` line-heights plus its own padding, so a
+bound string that grows never pushes its siblings off the panel — the failure
+this exists for was a track title that did.
+
+A `button` carries `text` too, and it centres. Anything richer is children.
+
 ## 3. Layout — how responsiveness actually works
 
 **There are no coordinates in LumiLang.** Not `x`, not `y`. A node's position is
@@ -83,8 +100,27 @@ Sizing, on either axis:
 |---|---|
 | `"fill"` | Take the available space, sharing it with siblings that also fill |
 | `"hug"` | Exactly as large as the content needs |
-| *number* | Fixed, in device pixels |
-| `"50%"` | A share of the parent |
+| `"7mm"` | Fixed, in millimetres of glass — the preferred fixed unit |
+| *number* | Fixed, in device pixels — the escape hatch |
+| `"50%"` | A share of the parent's content box |
+
+**Millimetres are the unit for anything a finger meets or an eye measures.**
+A touch target is a property of the hand, not of the framebuffer: 44 px is
+6.7 mm on the 2.4" board this project owns and 2.4 mm on a 1.43" round panel
+(`TOUCH.md` rule 1). So `w`, `h`, `min_*`, `max_*`, `pad`, `gap` and the
+style keys `radius` and `border_w` all accept `"Nmm"`, converted with the
+panel's declared density and rounded *up* — a 7 mm floor that rounded down
+would be a 6.9 mm floor. Pixels remain for the things that are genuinely
+pixels: a 1 px rule, a bar 10 px tall, a value read off a screenshot. The
+rounding is one function in `lumilang.c` and one in `uicheck.py`, and a test
+keeps them agreeing.
+
+| Say | Not | Because |
+|---|---|---|
+| `"h": "7mm"` | `"h": 46` | 46 is 7 mm on one panel only |
+| `"gap": "2mm"` | `"gap": 13` | the gap is what keeps a mis-aim from firing the neighbour |
+| `"pad": "1mm"` | `"pad": 6` | inset is spacing, and spacing is physical |
+| `"h": 1` | `"h": "0.15mm"` | a hairline is a pixel |
 
 **Which axis you are on changes what a value means, and the axes swap when a
 size class flips a row into a column.** Two rules make one document survive
@@ -97,10 +133,24 @@ that — both learned by rendering this document at two sizes and looking at it:
   its parent; a label is the size of its text. Defaulting everything to hug
   collapses a column into a thin strip.
 
-`min_w` / `min_h` / `max_w` / `max_h` bound the result, in device pixels.
-A floor is how a document says "share the space, but never come out smaller
-than a finger" — `{"h": "fill", "min_h": 44}` — which neither `fill` nor a
-fixed size can express on its own. See `TOUCH.md` rule 1.
+`min_w` / `min_h` / `max_w` / `max_h` bound the result, in millimetres or
+pixels. A floor is how a document says "share the space, but never come out
+smaller than a finger" — `{"h": "fill", "min_h": "7mm"}` — which neither
+`fill` nor a fixed size can express on its own. See `TOUCH.md` rule 1.
+
+**Percent is of the content box, and gaps are added after it.** Two `50%`
+children with any `gap` are wider than their row, and the second one is cut
+off at the edge — nothing in the flow says so. Shares are therefore written
+as `fill` (with `grow` for unequal ones), which divides what is left *after*
+the gaps; percent is for a part that must stay a part, a `30%` caption
+beside a `fill` slider. `lumilangcheck` warns when siblings' percentages plus a
+gap exceed the box.
+
+**Wrapping.** `"wrap": true` on a `row` or `col` lets children that do not
+fit start a new line (flex wrap) instead of being cut off. Without it a row
+is one line, always, and what does not fit is not shown. Wrapping is for
+things whose count varies — chips, a keypad that is three-wide on a compact
+panel and five-wide on a wide one — and not for text, which has `lines`.
 
 **Nothing scrolls unless it says so.** A container is pinned: what is laid out
 is what is on the glass, and content that does not fit is content that is not
@@ -125,12 +175,18 @@ still moving after the finger has gone has no such state), no chaining to a
 parent, and a drag-versus-tap threshold of 2 mm rather than LVGL's fixed 10
 pixels. `TOUCH.md` rule 20 is the design side of the same decisions.
 
+**Snapping.** `"snap": "child"` on a scrolling container makes a drag settle
+on a child boundary: whichever child is nearest the container's start when
+the finger lifts is aligned to it, immediately, with no momentum to carry it
+past. A page of keys never rests half-shown. The dump reports `snap` per
+widget so a checker can tell a paged list from a free one.
+
 `grow` weights how multiple `fill` siblings divide space (default `1`).
 `gap` spaces children; `pad` insets them. Alignment is `align` (cross axis) and
 `justify` (main axis), both taking `start` / `center` / `end` / `between`.
 
 ```json
-{ "t": "row", "gap": 8, "pad": 12, "align": "center",
+{ "t": "row", "gap": "1mm", "pad": "2mm", "align": "center",
   "children": [
     { "t": "label", "text": "Temperature", "w": "hug" },
     { "t": "spacer" },
@@ -147,9 +203,9 @@ genuinely different arrangement from a wide dashboard. For that, any node may
 carry `when` — a patch applied if the device is in that class.
 
 ```json
-{ "t": "row", "gap": 12,
+{ "t": "row", "gap": "2mm",
   "when": {
-    "compact": { "t": "col", "gap": 4 },
+    "compact": { "t": "col", "gap": "0.5mm" },
     "round":   { "hidden": true }
   } }
 ```
@@ -185,10 +241,23 @@ document reviewable and keeps validation mechanical.
 Styles are named bundles, defined once:
 
 ```json
-"styles": { "card": { "bg": "surface", "radius": 10, "pad": 8 } }
+"styles": { "card": { "bg": "surface", "radius": "1.5mm", "pad": "1mm" } }
 ```
 
 referenced as `"s": "card"` or `"s": ["card", "raised"]`, later wins.
+
+A style reference may be **conditional on state**, in the same comparison
+form a `hidden` binding uses (§6):
+
+```json
+"s": ["row", { "$": "on", "eq": 1, "then": "lit", "else": "dim" }]
+```
+
+`then` and `else` are style references themselves — a name, a list, or
+another condition — and either may be omitted. This is how a room's row
+lights up when its state says so, without a second node and a pair of
+`hidden` bindings that flip between them. The condition is evaluated at
+render; a state update re-evaluates it.
 
 Colours are either a hex literal (`"#4fa3ff"`) or a **theme token**
 (`bg`, `surface`, `fg`, `muted`, `accent`, `warn`, `danger`) resolved by the
@@ -201,6 +270,14 @@ not have to say the obvious thing on every label.
 Fonts are **roles**, never pixel sizes: `xs`, `sm`, `md`, `lg`, `xl`. A device
 maps roles to the faces it actually has. Asking for a size the device does not
 carry is a whole class of bug the format simply does not permit.
+
+A person's preference for larger text is a device setting, not a document
+property: `lumilang_set_scale()` steps every role up or down the ladder (1.25
+per step, so 1.25 reads `md` as `lg`, 0.8 as `sm`), and the document does not
+know. Millimetre sizes are not scaled — a 7 mm target is a fact about the
+finger, and a preference for bigger text is not a preference for a bigger
+thumb. A label whose box is sized in pixels to fit `md` will not fit `lg`;
+size boxes in lines (`lines`) and floors (`min_h`), not in pixels.
 
 ## 6. State binding
 
@@ -222,6 +299,29 @@ State keys are declared by the server with a type and a default. **A restored
 document with no fresh state shows declared defaults, never a stale reading and
 never a placeholder** — the failure `DEV-7` exists to fix.
 
+### Lists
+
+A container may be built once per item of a state array:
+
+```json
+{ "t": "col", "id": "rooms", "scroll": "y", "snap": "child",
+  "each": { "$": "rooms", "max": 8 },
+  "children": [
+    { "t": "button", "s": ["row", { "$": ".on", "eq": 1, "then": "lit", "else": "dim" }],
+      "text": { "$": ".name" }, "on": { "tap": { "emit": { "$": ".verb" } } } }
+  ] }
+```
+
+The one child is the **template**. Inside it, a binding whose key begins with
+`.` reads the current item (`.name`), and a plain key still reads the state.
+`emit` may be bound this way, so a list of rooms emits `room.kitchen` rather
+than one verb for every row. `max` (default 16, at most the device's
+`each_max`) caps the rows built: items past it are dropped, counted in the
+report as `truncated`, and logged — never silently. The budget (§8) counts the
+template once per `max`, because that is what the pool sees. A list whose
+length changes is a state update, not a new document: the container is
+rebuilt with the new count and everything else stays put.
+
 ## 7. Actions
 
 ```json
@@ -236,6 +336,16 @@ never a placeholder** — the failure `DEV-7` exists to fix.
 
 Navigation and local state resolve on the device, so screen changes never wait
 on the network. Only actions with real side effects cost a round trip.
+
+What the renderer does with each today, so that a document is not written
+against a promise: `emit` is delivered to the plugin as written, and may be
+bound (`{"$": ".verb"}`) inside a list. `nav` is delivered to the runtime as
+the verb `nav.<target>`, which is what pushes the app's navigation stack
+(§12). `set` is accepted by the schema and **not implemented**: a node
+carrying it is counted in `ignored_props` and logged, and `lumilangcheck`
+refuses it against a manifest that does not list `set` among its actions.
+A tap on a node may also carry `hold` — `"on": {"hold": {"emit": ...}}` —
+delivered on a long press; a node with only `hold` is still a target.
 
 Actions are a closed vocabulary the firmware declares. A document cannot ship
 behaviour; it selects from what the device already knows how to do. That is a
@@ -269,12 +379,40 @@ per widget, with the pool exhausting silently. The manifest carries
 The server compares against what it sent. `DEV-5`, generalised: "rendered" is
 only true when both ends agree on what exists.
 
-## 9. Determinism
+## 9. Determinism and motion
 
-A document plus a size class must produce identical pixels every time. No
-implicit animation, no time-dependent defaults, no iteration order that depends
-on hashing. This is what makes screenshot comparison usable as a test oracle
-(`LAB-5`), and it is a requirement on the renderer as much as the format.
+A document, a state and a size class must produce identical pixels **at a
+given tick**. The input to that rule is everything §6 can read: the state
+values, and with them every state-dependent binding — a conditional style, a
+bound `hidden`, a list's length — so two renders with the same state agree and
+two with different state are allowed not to. No time-dependent defaults, no
+iteration order that depends on hashing, no randomness the renderer did not
+get from a seed. This is what makes screenshot comparison usable as a test
+oracle (`LAB-5`), and it is a requirement on the renderer as much as the
+format.
+
+Determinism comes from the tick, not from forbidding motion. Motion is
+**declared, classed, and halted at a tick for a test**:
+
+| Class | Property | Settles? | Rendered today |
+|---|---|---|---|
+| transition | `"transition": {"prop": "bg", "ms": 180}` | yes — finite, then still | yes, as an LVGL style transition on `bg`, `color`, `opa`, `border` |
+| ambient | `"motion": {"kind": "rain", ...}` | never | no kind yet: declared, counted (`motion_declared`), drawn still |
+
+The host harness owns the LVGL clock: `render --tick N` produces the picture
+at exactly N ms with every transition advanced deterministically to that
+point, and `--seed S` fixes the renderer's PRNG (`lumilang_rand()`), the only
+randomness an ambient kind may draw on. The default tick is *settled* — past
+the end of any transition (`ms` is capped at 1000) — and that is what
+`uicheck` grades: a target still easing into place is not yet where a finger
+will find it. A device declares the ambient kinds it draws in its manifest
+(`motion_kinds`); a document that names one the device lacks renders still
+and is reported, not refused.
+
+Effects that are not motion — gradients, shadows, blur — are not spec rules
+either way: they are per-board display-class decisions, budgeted by the
+device and verified from a screenshot at a tick (`TOUCH.md`, and the design
+language's own notes).
 
 ## 10. Forward compatibility
 
@@ -289,3 +427,81 @@ Every one of these degrades **loudly**. A newer server talking to an older
 device produces a panel that is visibly incomplete and a report that says
 exactly what was dropped — which is the difference between a bug you find in
 testing and one you find in the field.
+
+## 11. Layers
+
+A document may carry overlays — a confirmation, a bottom sheet of options —
+without coordinates, as **layers**:
+
+```json
+"layers": [
+  { "id": "sheet", "anchor": "bottom", "dismiss": "tap-outside",
+    "hidden": { "$": "sheet_open", "eq": 0 },
+    "on": { "dismiss": { "emit": "sheet.close" } },
+    "root": { "t": "col", "children": [ ... ] } },
+  { "id": "confirm", "anchor": "center", "dismiss": "button",
+    "hidden": { "$": "asking", "eq": 0 },
+    "root": { "t": "col", "children": [ ..., { "t": "button", "text": "Delete",
+              "on": { "tap": { "emit": "confirm.yes" } } } ] } }
+]
+```
+
+| Field | Values | Meaning |
+|---|---|---|
+| `anchor` | `top`, `bottom`, `center`, `fill` | Where the sheet sits; it spans the width at top and bottom, takes 80% centred, or everything |
+| `dismiss` | `tap-outside`, `button`, `none` | How it goes away: a tap on the scrim emits `on.dismiss`; a button inside the sheet; or only a state change |
+| `hidden` | binding | Whether it is up — a state key, so showing it is a state update |
+
+A layer is built on the display's top layer, the way the settings sheet is,
+over a **scrim** that is clickable: a layer is modal, a press outside the
+sheet stops at the scrim whether or not the scrim does anything with it, and
+the app underneath is untouched. Layers stack in document order (at most
+`max_layers`, 4), later on top. The sheet itself is clickable too, so a press
+on its padding stays in the sheet rather than dismissing it through the scrim.
+`dismiss: none` is for a state the app must resolve — a pairing code — and it
+still does not trap anybody: the system gestures (§12) work over every layer,
+and a modal cannot stop `back` or `home` from reaching the runtime.
+
+The tree dump names the parts — `<id>` for the holder, `<id>.scrim`,
+`<id>.sheet` — so `uicheck` hit-tests overlays like anything else: an app
+target under a scrim is reported as *blocked while the layer is up*, which is
+what a modal is for, not a fault. `lumilangcheck` insists on the way out:
+`button` needs a tap inside the sheet, `tap-outside` needs an `on.dismiss`.
+
+## 12. Navigation and the system chrome
+
+**The way out of an app belongs to the system, and an app never draws it.**
+A document must not emit `home`, `exit` or `quit`; `uicheck` fails one that
+does (`TOUCH.md` rule 18). `back` and `close` remain the app's — they move
+within it. The launcher is the home document. `nav` moves within an app's own
+documents and pushes its navigation stack (depth 8, `PLUG_NAV_MAX`); a system
+back pops within the app first and leaves the app when the stack is empty; a
+system home pops everything and stops the app (what it declared under
+`cap_keep` persists); system settings opens over whatever is showing. The
+runtime exposes `plug_back_consumed` so an app can answer a back it handled
+itself, and exposes **no** way to suppress home: an app that could switch it
+off could trap somebody.
+
+How the system's three verbs reach a finger is a device setting, `nav`, in
+the settings sheet and stored with the other device preferences:
+
+| Mode | What is drawn | Inset on every document |
+|---|---|---|
+| `gesture` (default) | nothing; the edge strips of `TOUCH.md` rule 19 | the strips' safe area only |
+| `buttons` | an opaque bar across the bottom: back, home, settings, each 7 mm | the bar's height, 8 mm |
+| `edge` | one pill hugging the bottom edge, 12 x 7 mm, centred | none |
+
+The bar and the pill are themselves a LumiLang document, rendered by the
+runtime onto the top layer under a holder named `sys_nav`, using tokens only.
+A tap on the pill goes home; a hold on it (`on.hold`) expands the full bar
+transiently, which retracts after a choice or 4 s. Gestures keep working in
+every mode. In `edge` mode nothing is inset — a full-width inset for a 12 mm
+tab would waste the bottom of every screen — so the pill covers whatever a
+document put at the bottom centre, and `uicheck` reports an app target under
+it as covered (`TOUCH-22`, an error when the centre is gone). A document is
+checked in every mode a device can be in, and one that only fits in `gesture`
+mode is a finding. On a round panel `buttons` is refused and becomes `edge`:
+a bar across a circle's chord leaves a crescent below it that is neither
+content nor bar, and the pill at the bottom of the circle is the natural
+shape. The tree dump's `@@PANEL` line carries `nav` and `bar` so a checker
+grades clipping and the fold against the viewport a document actually got.

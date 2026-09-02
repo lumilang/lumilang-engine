@@ -120,7 +120,7 @@
       "hidden": false,
       "clickable": true,
       "enabled": true,
-      "emit": "home",
+      "emit": "back",
       "emit_change": ""
     }
   ]

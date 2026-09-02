@@ -21,7 +21,8 @@ typed by hand, which is how the tests in `test_uicheck.py` exist at all.
 ```json
 {
   "panel":  { "w": 320, "h": 240, "dpi": 167,
-              "shape": "rect", "classes": ["compact"], "safe": 26 },
+              "shape": "rect", "classes": ["compact"], "safe": 26,
+              "nav": "buttons", "bar": 53 },
   "doc":      "calculator",
   "manifest": { "kind": "app", "designed_for": {...} },
   "widgets":  [ { ... }, { ... } ]
@@ -35,6 +36,14 @@ target is 46 px on the bench and 127 px on the 1.43" round panel, which is the
 whole argument of rule 1. A dump without `dpi` gets graded against 150, the
 same default `lumilang.c` states when nothing told it otherwise, and it should be
 assumed wrong.
+
+`nav` and `bar` say which navigation mode the panel was in (`gesture`,
+`buttons`, `edge`; `TOUCH.md` rule 18) and how many pixels the system bar
+took off the bottom of every document — `53` for the 8 mm bar at 167 dpi,
+`0` in the other modes. The checker subtracts `bar` from the viewport before
+it decides what is clipped or below the fold, because a document that was
+laid out into 267 px must not be graded as if it had 320. Missing means
+`gesture` and `0`.
 
 `manifest` is optional and carries the plugin's own claims — whether it is an
 app, whether it is the home app, what shape it was drawn for. Those are the
@@ -60,6 +69,26 @@ Carrying it here means one file describes one whole case.
 | **`scrollbar`** | **no** | whether it draws one |
 | **`gesture`** | **yes** | `"exclude"` where the node claimed a system gesture strip back, `""` otherwise |
 | `note` | no | the document's stated exemption, if it carries one |
+| `emit_hold` | yes | the verb the node emits on a long press, `""` for none |
+| `snap` | yes | `"child"` where a scrolling node settles on a child boundary, `""` otherwise |
+| `layer` | yes | the document layer (`SPEC.md` §11) the node belongs to, `""` on the base document |
+
+### The top layer
+
+The walk covers `lv_layer_top()` after the active screen, as a nameless
+root at depth 0 whose children at depth 1 are **holders**, and the holder's
+name says what its subtree is:
+
+- `sys_*` — system chrome: the navigation bar or the edge pill (`sys_nav`),
+  with its targets `nav_back`, `nav_home`, `nav_settings`, or `nav_edge`
+  emitting `sys.home` on tap and `sys.nav.expand` on hold. A checker treats an
+  app target under one of these as covered (`TOUCH-22`), and never asks the
+  chrome for a way out — it *is* the way out.
+- `<layer id>` — a document layer, with `<id>.scrim` (clickable, so a press
+  outside the sheet stops there) and `<id>.sheet` (clickable, so a press on
+  its padding stays in the sheet) beneath it. An app target under a scrim is
+  *blocked while the layer is up*, reported as advice, not an error.
+- anything else — the settings sheet, the gesture overlay.
 
 ### The three that matter, and why
 
@@ -174,6 +203,12 @@ The stream now carries an `@@PANEL` line with the block above, and the walk
 covers the display's **top layer** as well as the active screen — the settings
 sheet and the gesture overlay live there, and a dump that stopped at the active
 screen would describe a panel that is not the one in front of anybody.
+
+Two more lines travel with a dump. `@@NAV {"mode":"edge","bar":0}` is the
+runtime's own statement of the navigation mode it applied, and `@@TICK
+{"ms":1000,"seed":1}` is the host harness saying at which LVGL tick the
+picture was taken and with which seed (`SPEC.md` §9) — a screenshot that is
+compared against another must have been taken at the same tick.
 
 `uicheck.load_at_stream()` reads it, given a panel description from elsewhere,
 because the console had no place to put one. That is the only difference

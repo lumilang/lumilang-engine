@@ -120,7 +120,8 @@ This now has a concrete case to be measured against. The panel provides system
 gestures (rule 21): swipe in from an edge for back, up for home, down for
 settings. Every one of them is a shortcut under this rule, and none of them
 discharges anything. Back does not excuse an app from drawing its own way out
-(rule 18); the settings sheet the top edge opens still carries a visible
+(rule 18 — the system's way out is drawn in `buttons` and `edge` mode, and
+the gesture alone only in `gesture` mode); the settings sheet the top edge opens still carries a visible
 control that closes it. A person who has never been told about the gestures
 must be able to use the panel, because most people will be that person.
 
@@ -399,56 +400,55 @@ layout was more work. Two tests worth applying:
 a corner of a round display is not there, so a layout that fills one is
 describing pixels that do not exist.
 
-## 18. Every app has a way out, on screen
+## 18. The way out belongs to the system, and an app never draws it
 
 An app that owns the whole screen and offers no way back is a panel that needs
 a power cycle. There is no window chrome here and no home button in hardware.
+The earlier form of this rule made every app draw its own way out, and the
+fleet then had three different "home" buttons in three different corners,
+each one a decision a plugin author had to get right and each one a place a
+person had to learn anew. That was the wrong owner.
 
-There *is* now a back gesture the system provides (rule 21), and this rule is
-deliberately not relaxed by it. The reason is rule 5: an edge swipe is
-invisible. It is a real escape for somebody who knows it is there and no escape
-at all for the person standing in front of a wall panel for the first time,
-which is exactly the person this rule exists for. So the gesture is a second
-way out for those who know, and the drawn control remains the first one — if
-the document does not draw the way out, there still is not one.
+So: **the way out of an app is the operating system's, on every screen, and
+an app does not draw one.** A document must not emit `home`, `exit` or
+`quit`; `uicheck` fails one that does, and `lumilangcheck` refuses it against
+the manifest. What an app may draw is the way *within* itself — `back` and
+`close` stay the app's, because only the app knows what a step back means in
+it — and `nav` between its own documents (`SPEC.md` §12).
 
-The gesture does change one thing, and it is worth saying plainly: an app that
-breaks this rule is now recoverable rather than fatal. That is a reduction in
-severity, not permission.
+The system provides the way out in one of three modes, chosen in the
+settings sheet (`nav`), never by an app:
 
-So: **every app plugin's view carries a visible control that leaves it**, on
-the first screen and on every screen it can reach. `plug_home()` is where it
-goes; `PLG-9` is what guarantees there is somewhere defined to go back to.
+- **`gesture`** — the edge strips of rule 21. Left or right goes back, the
+  bottom goes home, the top opens settings. Invisible, which rule 5 does not
+  forgive, and so not the whole answer on its own: it is the default because
+  it costs no glass, and the drawn modes exist for the person in front of a
+  wall panel for the first time.
+- **`buttons`** — an opaque bar across the bottom with back, home and
+  settings, each a 7 mm target, and every document inset by its 8 mm so
+  nothing an app draws sits under it. Refused on a round panel and turned
+  into `edge`: a bar across a circle's chord leaves a crescent that is
+  neither content nor bar.
+- **`edge`** — one pill hugging the bottom edge, 12 x 7 mm, drawn smaller
+  than it is hit. Tap goes home; hold expands the full bar for one choice or
+  4 s. Nothing is inset, so the pill covers what a document put at the
+  bottom centre, and rule 22 says what that costs.
 
-"Visible" is doing work in that sentence. A long-press, an edge swipe, or a
-tap in a corner that looks like nothing is not a way out — see rule 5. The
-control does not have to be large (rule 1 lets a rare control sit at the
-floor) but it has to be *there*, and it has to look like a control.
+Home is not suppressible. The runtime exposes `plug_back_consumed` so an app
+can say it handled a back itself — a nested view, a dialog — and exposes
+nothing that turns home off, because an app that could switch it off could
+trap somebody, and this whole rule exists for that person.
 
-### Exemptions
+### What still lifts
 
-The rule is about not stranding a person, so it lifts exactly where nobody can
-be stranded:
+- **The home app** does not need a back: there is nothing to return to.
+- **A modal that resolves itself** — "yes" and "cancel" — does not need a
+  way out of its own; both buttons already leave it, and the system's way out
+  works over every layer (`SPEC.md` §11).
+- **A single-app set** is a kiosk by construction, and the settings sheet is
+  still the way to its configuration.
 
-- **The home app itself.** There is nothing to return to; it *is* the
-  destination. A launcher drawing a "home" button that reopens itself is
-  noise.
-- **An app that is its own navigation.** If the launcher were a carousel — apps
-  side by side, a swipe or an arrow moving between them — then leaving one app
-  and arriving at the next is the same act, and a separate exit control would
-  be a second way to do the thing the interface already is. What matters is
-  that the way onward is *visible and continuous*, not that it is a button
-  labelled "home".
-- **A single-app set.** A set composed with one app has nowhere to go back
-  to. This is a legitimate thing to compose (`plugin/store/store.json` lists
-  the calculator on its own), and such an image is a kiosk by construction.
-- **A modal that resolves itself.** A confirmation with "yes" and "cancel"
-  does not additionally need "home": both buttons already leave it.
-
-An exemption that is none of these is a design decision to argue for in the
-plugin, not a default. The failure mode being prevented is specific and
-unpleasant: a person in front of a wall panel, in an app they did not mean to
-open, with no way back and no keyboard.
+None of these lifts the prohibition: even an exempt app does not draw `home`.
 
 ## 19. This guide is meant to be enforceable
 
@@ -647,6 +647,28 @@ in it, and every one of them is asserted in `panel/test/test_gesture.c` on a
 host in a millisecond. They are starting values chosen with reasons, not
 measurements; changing one is an edit to a test as well as to the code.
 
+## 22. System chrome covers, and a document is graded under it
+
+In `buttons` mode the bar takes 8 mm off the bottom of every document, and
+the renderer applies that inset itself: the document is laid out into the
+space that is left, which for a keypad that filled the panel at 320x240 in
+`gesture` mode may be a bottom row cut to nothing. In `edge` mode nothing is
+inset, and the pill sits on top of whatever the document put at the bottom
+centre — the `=` of a calculator, the "clear" beside it.
+
+Neither is a bug in the chrome. The chrome is the same on every panel and
+every app, and that sameness is its value (rule 18). It is the document's
+job to be checked in every mode, and `uicheck` does so from the `@@PANEL`
+line's `nav` and `bar`: a target whose centre a `sys_*` widget takes is an
+error (`TOUCH-22`, the finger goes to the chrome), one only partly under it
+is advice, and what the bar pushed below the fold is the ordinary clipping
+finding. A document that only passes in `gesture` mode is not finished.
+
+The chrome is drawn from the same tokens and rules as any document, as a
+LumiLang document itself under the top-layer holder `sys_nav`, so it is graded
+by the same checker — its own targets are 7 mm and its own gaps are 2 mm,
+and a change to it that breaks that fails the same test.
+
 ## Checklist
 
 - [ ] Every tappable node is at least 7 mm on the glass, target not glyph
@@ -665,7 +687,10 @@ measurements; changing one is an edit to a test as well as to the code.
 - [ ] Nothing critical in the bottom 10 px
 - [ ] The document renders identically twice for the same state
 - [ ] Nothing is clipped at any edge, at any tested size
-- [ ] Every app screen carries a visible way out, or is exempt and says why
+- [ ] No node emits `home`, `exit` or `quit` — the way out is the system's
+- [ ] Checked in every `nav` mode a device can be in; nothing needed sits under
+      the bar or the pill, or its cover is stated
+- [ ] Anything a finger meets is sized in millimetres, not pixels
 - [ ] Nothing scrolls that did not ask to, and what does has an `id`
 - [ ] Every scrolling view shows a scrollbar or a partly visible next row
 - [ ] The way out is outside the scrolling node, never below the fold

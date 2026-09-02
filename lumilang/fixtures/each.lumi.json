@@ -1,0 +1,23 @@
+{
+  "lumilang": 1, "id": "fx_each",
+  "styles": { "row": { "bg": "surface", "radius": "1mm", "pad": "1mm", "font": "md", "color": "fg" },
+              "lit": { "bg": "accent", "color": "bg" }, "dim": { "bg": "surface", "color": "muted" },
+              "muted": { "font": "sm", "color": "muted" } },
+  "root": { "t": "col", "w": "fill", "h": "fill", "pad": "1mm", "gap": "2mm",
+    "children": [
+      { "t": "label", "text": { "$": "title" } },
+      { "t": "col", "id": "rooms", "w": "fill", "h": "fill", "gap": "2mm", "scroll": "y", "snap": "child",
+        "each": { "$": "rooms", "max": 6 },
+        "children": [
+          { "t": "button", "id": "room", "w": "fill", "h": "hug", "min_h": "7mm",
+            "s": ["row", { "$": ".on", "eq": 1, "then": "lit", "else": "dim" }],
+            "on": { "tap": { "emit": { "$": ".verb" } } },
+            "children": [
+              { "t": "row", "w": "fill", "align": "center", "gap": "2mm", "children": [
+                { "t": "label", "id": "room_name", "w": "fill", "text": { "$": ".name" } },
+                { "t": "label", "id": "room_temp", "s": "muted", "text": { "$": ".temp" } }
+              ] }
+            ] }
+        ] }
+    ] }
+}

@@ -95,8 +95,71 @@ class Widget:
         # @req UI-5
         self.scroll = d.get("scroll") or ""
         self.scrollbar = bool(d.get("scrollbar", False))
+        # A long press is a target's action as much as a tap is; the edge
+        # pill's whole second function is one. Absent from older dumps, and
+        # absent means none.
+        self.emit_hold = d.get("emit_hold") or ""
+        # "child" for a scrolling container that settles on a child boundary.
+        self.snap = d.get("snap") or ""
+        # "screen" or "top": which of the display's layers this widget is on.
+        # The top layer holds the system chrome and a document's overlays;
+        # everything on it is in front of everything on the screen, which
+        # the hit model already knew from root order. What it did not know is
+        # *whose* widget it hit - see `chrome` and `overlay`.
+        self.layer = d.get("layer") or "screen"
         self.has = set(d.keys())
         self.parent = None
+
+    @property
+    def root(self):
+        w = self
+        while w.parent is not None:
+            w = w.parent
+        return w
+
+    @property
+    def is_scrim(self):
+        """A document layer's scrim (lumilang.c names it `<layer>.scrim`): the
+        modal ground, clickable so presses stop at it, a target only when
+        the layer dismisses on tap-outside."""
+        return self.overlay and self.name.endswith(".scrim")
+
+    @property
+    def is_sheet(self):
+        """A document layer's sheet (`<layer>.sheet`): clickable so a press
+        on its padding stops at it instead of reaching the scrim, which on
+        a tap-outside layer would dismiss the sheet from inside it."""
+        return self.overlay and self.name.endswith(".sheet")
+
+    @property
+    def holder(self):
+        """The top-layer holder this widget lives in - the child of the top
+        layer itself - or None on the screen. lv_layer_top() is dumped as a
+        nameless root of its own, so the holder is one below it, not the
+        root: the first version compared the root's name and never found a
+        `sys_*` in a real dump, only in the hand-typed fixtures."""
+        if self.layer != "top":
+            return None
+        w = self
+        while w.parent is not None and w.parent.parent is not None:
+            w = w.parent
+        return w if w.parent is not None else None
+
+    @property
+    def chrome(self):
+        """Part of the system's own navigation - the button bar or the edge
+        pill (navbar.c), in a top-layer holder named `sys_*`. An app target
+        under it is covered by something the app did not draw and cannot
+        move, which is a finding against the app's layout."""
+        h = self.holder
+        return h is not None and h.name.startswith("sys_")
+
+    @property
+    def overlay(self):
+        """On the top layer and not the system's: a document layer (SPEC.md
+        section 11) or the settings sheet. What it covers is blocked for as
+        long as it is up, which is what a modal is for, and not a fault."""
+        return self.holder is not None and not self.chrome
 
     # Coordinates as dumped, before any ancestor clips them.
     @property
@@ -141,7 +204,7 @@ class Widget:
         thereby forgiven — check_inert_clickable is where they answer for
         themselves, and it is the mechanical form of TOUCH.md rule 2.
         """
-        return self.live and bool(self.emit or self.emit_change)
+        return self.live and bool(self.emit or self.emit_change or self.emit_hold)
 
     def visible_rect(self, panel):
         """The rect after every ancestor has clipped it, and then the screen.
@@ -252,6 +315,22 @@ class Panel:
         # check_gesture_strips has nothing to say about them rather than
         # failing them all. @req UI-4
         self.safe = int(d.get("safe", 0))
+        # The navigation setting the dump was made under, and what it costs
+        # in pixels: `buttons` puts an opaque bar across the bottom and every
+        # document is inset by it; `edge` puts one pill at the bottom edge
+        # and insets nothing; `gesture` draws nothing. Both bar and pill are
+        # in the dump as top-layer widgets under a `sys_nav` root, so the hit
+        # model covers what they cover without a rule of its own. What the
+        # numbers are for is the viewport: a target in the bar's rectangle is
+        # not clipped, it is behind a button, and the fold of a scrolling
+        # view is above the bar, not at the glass's edge.
+        self.nav = d.get("nav", "gesture")
+        self.bar = int(d.get("bar", 0))
+
+    @property
+    def viewport_h(self):
+        """The height a document actually gets: the glass less the bar."""
+        return self.h - self.bar
 
     def px(self, mm):
         """Millimetres to device pixels, rounded up, as lumilang.c rounds them.
@@ -334,6 +413,15 @@ class Screen:
     @property
     def blockers(self):
         return [w for w in self.widgets if w.live and not w.target]
+
+    @property
+    def chrome_rects(self):
+        """The rectangles the system navigation occupies, as drawn now."""
+        out = []
+        for w in self.widgets:
+            if w.chrome and not w.hidden and w.holder is w:
+                out.append(w.visible_rect(self.panel))
+        return [r for r in out if r[2] > 0 and r[3] > 0]
 
     def children(self, w):
         return [c for c in self.widgets if c.parent is w]
@@ -538,6 +626,17 @@ def check_overlap(s):
         for b in acts[i + 1:]:
             if a.is_ancestor_of(b) or b.is_ancestor_of(a):
                 continue
+            if (a.chrome or a.overlay) != (b.chrome or b.overlay):
+                # One is on the top layer and one is not: which fires is not
+                # document order, it is the layer, and the top one wins every
+                # time. check_reachable and check_covered_by_chrome report
+                # that in words that say so.
+                continue
+            if a.is_scrim or b.is_scrim:
+                # A tap-outside scrim is a target that spans the glass, and
+                # the sheet sits on it by construction; the sheet's keys are
+                # in front of it by z-order, which here is not chance.
+                continue
             area = _inter(a.visible_rect(s.panel), b.visible_rect(s.panel))
             if area > 0:
                 out.append(Finding("error", "TOUCH-2", a.name or "?",
@@ -582,10 +681,72 @@ def check_reachable(s):
                                f"action of its own, and sits in front of this: "
                                f"the press lands, the widget highlights, and "
                                f"nothing happens"))
+        elif hit.chrome and not w.chrome:
+            # The system's navigation sits in front of it. The bar is opaque
+            # and never moves; the pill is small, but what is under it is
+            # under it in every document on the panel. Either way the fix is
+            # in the app's layout, and check_covered_by_chrome says which
+            # mode did it.
+            out.append(Finding("error", "TOUCH-22", w.name or "?",
+                               f"covered by the system navigation "
+                               f"({hit.name}) in `{s.panel.nav}` mode: a press "
+                               f"at its centre goes to the system, not the app"))
+        elif hit.overlay and not w.overlay:
+            # A layer is up and this is under it. That is the layer working:
+            # a modal's scrim exists to take these presses. Advice, so the
+            # reviewer sees what the layer blocks; not an error, because the
+            # same document with the layer hidden has no finding here.
+            out.append(Finding("advice", "TOUCH-2", w.name or "?",
+                               f"blocked while the overlay ({hit.holder.name or 'layer'}) "
+                               f"is up: a press at its centre reaches the scrim"))
         else:
             out.append(Finding("error", "TOUCH-2", w.name or "?",
                                f"a press at its own centre operates "
                                f"{hit.name or hit.type}, not it"))
+    return out
+
+
+def check_covered_by_chrome(s):
+    # @req UI-6
+    """TOUCH.md rule 22: nothing of the app's under the system navigation.
+
+    In `buttons` mode the renderer insets every document by the bar, so a
+    target can only end up under it by bleeding or by overflowing. In `edge`
+    mode nothing is inset - the pill is small, and a full-width inset for a
+    12 mm tab would waste the bottom of every screen - so the pill covers
+    whatever the document put at the bottom centre. The Thermostat's
+    backlight slider is the first casualty: fine in gesture mode, half under
+    the pill in edge mode. A document has to be checked in every mode the
+    device can be in, and this is the finding that makes the edge run mean
+    something.
+
+    Any overlap is reported: the centre case is check_reachable's error, in
+    the words of a press that went to the wrong owner, and this check adds
+    the partial case - a target the pill takes a corner of is one a finger
+    aimed at that corner loses. Advice, since the centre still works; the
+    centre-gone case is left to check_reachable rather than reported twice.
+    """
+    out = []
+    rects = s.chrome_rects
+    if not rects:
+        return out
+    for w in s.on_glass:
+        if w.chrome or w.overlay:
+            continue
+        vx, vy, vw, vh = w.visible_rect(s.panel)
+        for cx, cy, cw, ch in rects:
+            area = _inter((vx, vy, vw, vh), (cx, cy, cw, ch))
+            if area <= 0:
+                continue
+            centre_gone = cx <= vx + vw // 2 < cx + cw and cy <= vy + vh // 2 < cy + ch
+            if centre_gone:
+                break
+            frac = area / max(1, vw * vh)
+            out.append(Finding("advice", "TOUCH-22", w.name or "?",
+                               f"{int(frac * 100)}% under the system navigation "
+                               f"in `{s.panel.nav}` mode: a press at that "
+                               f"part of it goes to the system"))
+            break
     return out
 
 
@@ -607,6 +768,13 @@ def check_inert_clickable(s):
     for b in s.blockers:
         if b.parent is None:
             continue                       # the screen; LVGL always leaves it
+        if b.is_scrim or b.is_sheet:
+            # A layer's scrim with no tap-outside dismissal: clickable so the
+            # press stops there instead of reaching the app, and that is its
+            # whole job. The layer's own way out is lumilangcheck's to insist on.
+            # The sheet likewise: clickable so a press beside a key stays in
+            # the sheet rather than dismissing it through the scrim.
+            continue
         covered = [w for w in s.targets
                    if b.is_ancestor_of(w) and _inter(b.visible_rect(s.panel),
                                                      w.visible_rect(s.panel)) > 0]
@@ -666,6 +834,15 @@ def check_hit_spread(s, finger_mm=8.0, misfire_frac=0.05, miss_advice=0.34):
         for (px_, py_) in pts:
             hit = s.resolve(px_, py_)
             if hit is w:
+                continue
+            if hit is not None and (hit.chrome or hit.overlay) != (w.chrome or w.overlay):
+                # Across the layer boundary: the system's bar or a modal's
+                # scrim in the spread of an app target, or the app showing
+                # through beside a bar key. The bar covering an app target is
+                # TOUCH-22's finding and a scrim covering one is the modal
+                # doing its job; either counted here would put a second
+                # finding, in the wrong words, on every screen in buttons
+                # mode. Neither wrong nor a miss: not this check's.
                 continue
             if hit is None or hit.is_ancestor_of(w) or not hit.target:
                 # Falling through to the container the target sits in — or to
@@ -795,9 +972,9 @@ def check_below_fold(s):
     screen is not on the screen, which is the number a person deciding
     between scrolling and a second page actually wants.
 
-    The exception is rule 18's way out, and it is not this check's to make:
-    check_exit asks whether the exit is *visible*, and a control you have to
-    go looking for is not.
+    The way out is not this check's concern any more: since rule 18 made it
+    the system's, nothing an app scrolls off the fold is the thing that gets
+    a person home.
     """
     out = []
     folded = [w for w in s.targets if s.folded(w)]
@@ -812,6 +989,45 @@ def check_below_fold(s):
                            f"{len(ws)} target(s) are below the fold of this "
                            f"scrolling view — reachable, not visible: "
                            f"{', '.join(w.name or '?' for w in ws)}"))
+    return out
+
+
+def check_content_overflow(s):
+    """SPEC.md section 3's percent rule, seen from the pixels.
+
+    A row whose children are wider than it - two 50% keys and a gap, or a
+    hug label longer than the panel - does one of two things in LVGL: the
+    last child runs off the row's edge, or, with the default centre
+    alignment, every sibling is centred in a track wider than the row and
+    the whole column shifts sideways. The first is check_onscreen's when a
+    target is what is lost. This is for the rest - the label, the spacer,
+    the wrapper row - because a clipped caption is not a touch fault but it
+    is the tell for the layout fault under it, and the pixels are right
+    there in the dump.
+
+    Advice: a container may be meant to overflow (a marquee, a scrolling
+    view is skipped outright), and the checker cannot tell which.
+    """
+    out = []
+    for w in s.widgets:
+        a = w.parent
+        if a is None or a.parent is None or w.hidden or w.chrome or w.overlay:
+            continue
+        if w.target or a.scroll or w.w <= 0 or w.h <= 0:
+            continue
+        over_x = w.x < a.x or w.x + w.w > a.x + a.w
+        over_y = w.y < a.y or w.y + w.h > a.y + a.h
+        if not (over_x or over_y):
+            continue
+        # A clipped label is the usual tell; a container carrying targets
+        # that are themselves fine is not worth a line of its own.
+        if w.type != "label" and any(w.is_ancestor_of(t) for t in s.targets):
+            continue
+        out.append(Finding("advice", "TOUCH-16", w.name or f"{w.type}@{w.x},{w.y}",
+                           f"{w.w}x{w.h} does not fit its {a.name or a.type} "
+                           f"({a.w}x{a.h}): a percent-plus-gap or a hug label "
+                           f"wider than the panel; siblings shift to make room "
+                           f"for it"))
     return out
 
 
@@ -890,8 +1106,10 @@ def check_bottom_edge(s, px=10):
     a checker cannot tell which control that is.
     """
     out = []
-    band = s.panel.h - px
+    band = s.panel.viewport_h - px
     for w in s.on_glass:
+        if w.chrome or w.is_scrim:
+            continue
         vx, vy, vw, vh = w.visible_rect(s.panel)
         if vy + vh > band:
             out.append(Finding("advice", "TOUCH-9", w.name or "?",
@@ -906,61 +1124,59 @@ def check_bottom_edge(s, px=10):
 # carry: what the plugin claimed for itself. That lives in plugin.json, and it
 # is passed in rather than read, so these stay as testable as the rest.
 
-EXIT_VERBS = {"home", "back", "close", "exit", "quit"}
+# The verbs that are the system's. An app that emits one is drawing a home
+# button, and the home button is not the app's to draw.
+SYSTEM_VERBS = {"home", "exit", "quit"}
+# Still the app's: leaving a sub-document, closing a sheet of its own.
+EXIT_VERBS = {"back", "close"}
 
 
 def check_exit(s, manifest=None):
-    """TOUCH.md rule 18: every app screen carries a visible way out.
+    """TOUCH.md rule 18: the way out is the system's, and an app does not @req UI-6
+    draw its own.
 
-    There is no window chrome here and no home button in hardware. There is a
-    system back gesture now (rule 21), and rule 18 is deliberately not relaxed
-    by it: an edge swipe is invisible, so it is an escape for somebody who
-    knows it is there and none at all for the person meeting the panel for the
-    first time - which is the person this rule is about. If the document does
-    not draw the way out there is still not one.
+    This check used to say the opposite - every app screen had to carry a
+    visible exit - and three plugins grew a home button apiece to satisfy
+    it, each in a different corner, each 7 mm of every screen spent on a
+    thing the runtime already provides. The gesture strips, the button bar
+    and the edge pill are the way out now, on every screen, in the same
+    place, drawn by the OS on the top layer (navbar.c); what an app owes
+    rule 18 is not covering them, which check_gesture_strips and
+    check_covered_by_chrome grade.
 
-    Mechanically: some actionable widget emits an exit verb, or the manifest
-    claims one of rule 18's exemptions. The exemptions are real and the check
-    honours them — a launcher that drew a "home" button reopening itself would
-    be noise — but it will not honour one that is merely absent, which is the
-    difference between an exemption and an oversight.
+    So: an app document must not emit `home`, `exit` or `quit`. A second
+    home button beside the system's is not redundancy, it is two buttons
+    that mean the same thing and behave differently - the app's cannot pop
+    the navigation stack, cannot reach a runtime that is wedged, and stops
+    working the moment the app does. `back` and `close` stay the app's: they
+    move within it, and the system's back pops the same stack first.
+
+    An error, not a warning: the three buttons this rule was written
+    against are gone, and nothing else in the tree emits these. Rule 17's
+    note does not excuse it - there is no layout reason to own the exit.
     """
     m = manifest or {}
     if m.get("kind") not in (None, "app"):
         return []
-    if m.get("home"):
-        return []                              # rule 18: the home app itself
-    why = m.get("ui_exempt", {}).get("exit") if isinstance(m.get("ui_exempt"), dict) else None
-    if why:
-        return [Finding("advice", "TOUCH-18", "",
-                        f"no way out, exempted: {why}")]
-    below = []
+    out = []
     for w in s.targets:
-        # Any dotted segment, not just the first. Verbs here are namespaced -
-        # `open.<id>` from a launcher, `sys.close` from the runtime's own
-        # sheet - and a check that only read the first segment saw "sys" and
-        # reported a screen with a close button on it as a screen that strands
-        # you. @req UI-3
-        if not any(part in EXIT_VERBS for part in w.emit.split(".")):
-            continue
-        if not s.folded(w):
-            return []
-        below.append(w)
-    if below:
-        # "Visible" is doing work in rule 18's sentence, and this is the case
-        # it was doing it for. An exit control below the fold of a scrolling
-        # view is exactly as reachable as one behind a long-press: it is there,
-        # and the person who needs it is the one person who does not know to
-        # go looking. Scrolling does not get to weaken the one rule that keeps
-        # somebody from being stranded in front of a wall panel.
-        return [Finding("error", "TOUCH-18", below[0].name or "?",
-                        f"the only way out ({'/'.join(w.name or '?' for w in below)}) "
-                        f"is below the fold of a scrolling view: reachable, "
-                        f"not visible, and rule 18 asks for visible")]
-    return [Finding("error", "TOUCH-18", "",
-                    "no actionable widget emits an exit verb "
-                    f"({'/'.join(sorted(EXIT_VERBS))}) and the manifest claims "
-                    "no exemption: this screen strands whoever opens it")]
+        if w.chrome or w.overlay:
+            continue                           # the system's own, or a sheet's
+        for verb in (w.emit, w.emit_hold):
+            # Any dotted segment, not just the first: verbs here are
+            # namespaced (`open.<id>`, `sys.close`), and `nav.home` would be
+            # an app naming a document "home", which is not this. @req UI-3
+            parts = verb.split(".")
+            if parts[0] == "nav":
+                continue
+            if any(part in SYSTEM_VERBS for part in parts):
+                out.append(Finding("error", "TOUCH-18", w.name or "?",
+                                   f"emits `{verb}`: the exit is the system's "
+                                   f"(strips, bar or edge pill), and an app that "
+                                   f"draws its own home button spends a target "
+                                   f"on a thing that already exists in the same "
+                                   f"place on every screen"))
+    return out
 
 
 def check_designed_for(s, manifest=None):
@@ -988,6 +1204,11 @@ def check_designed_for(s, manifest=None):
                            f"{s.panel.shape} one: findings below may be the "
                            f"scaling fallback rather than the layout"))
     mn = d.get("min")
+    if isinstance(mn, str) and "x" in mn:
+        # samsung-tv writes it "320x240"; the fixtures write [320, 240].
+        # Both are a size, and a checker that crashed on one of them graded
+        # nothing on that plugin at all.
+        mn = [int(v) for v in mn.split("x", 1)]
     if mn and (s.panel.w < mn[0] or s.panel.h < mn[1]):
         out.append(Finding("advice", "TOUCH-14", "",
                            f"checked at {s.panel.w}x{s.panel.h}, below the "
@@ -1098,13 +1319,13 @@ def check_nested_actionable(s):
 # division is not about which rules matter — they all do — but about which ones
 # can fail a correct screen. A required check that cries wolf gets disabled,
 # and the checks that mattered go out with it.
-REQUIRED = [check_dump_fields, check_ids, check_reachable, check_inert_clickable, check_hit_spread,
+REQUIRED = [check_dump_fields, check_ids, check_reachable, check_covered_by_chrome, check_inert_clickable, check_hit_spread,
             check_overlap, check_onscreen, check_size_floor, check_round,
             check_scroll_affordance, check_gesture_strips]
 # Required too, but they need the manifest, so they take a second argument.
 REQUIRED_APP = [check_exit, check_designed_for]
 OPTIONAL = [check_separation, check_bottom_edge, check_nested_actionable,
-            check_below_fold]
+            check_below_fold, check_content_overflow]
 
 ALL = {f.__name__: f for f in REQUIRED + REQUIRED_APP + OPTIONAL}
 

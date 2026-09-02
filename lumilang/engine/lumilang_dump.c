@@ -142,14 +142,21 @@ static void dump_obj(lv_obj_t *obj, int depth)
      * advice both read this field. @req UI-5 */
     const char *note = lumilang_node_note(obj);
 
-    const char *scroll = "";
+    const char *scroll = "", *snap = "";
     bool scrollbar = false;
     if (lv_obj_has_flag(obj, LV_OBJ_FLAG_SCROLLABLE)) {
         lv_dir_t d = lv_obj_get_scroll_dir(obj);
         bool ver = (d & LV_DIR_VER) != 0, hor = (d & LV_DIR_HOR) != 0;
         scroll = ver && hor ? "xy" : ver ? "y" : hor ? "x" : "";
         scrollbar = lv_obj_get_scrollbar_mode(obj) != LV_SCROLLBAR_MODE_OFF;
+        /* Whether the view settles on a child. A consumer that models where
+         * a scroll can come to rest needs this: with snapping the answer is
+         * "at a child's leading edge" and without it "anywhere". */
+        bool sy = lv_obj_get_scroll_snap_y(obj) != LV_SCROLL_SNAP_NONE;
+        bool sx = lv_obj_get_scroll_snap_x(obj) != LV_SCROLL_SNAP_NONE;
+        snap = sy && sx ? "xy" : sy ? "y" : sx ? "x" : "";
     }
+    const char *hold = lumilang_node_hold_verb(obj);
 
     char esc_name[64], esc_text[192], esc_note[512];
 
@@ -159,7 +166,8 @@ static void dump_obj(lv_obj_t *obj, int depth)
            "\"text\":\"%s\",\"hidden\":%s,\"clickable\":%s,"
            "\"enabled\":%s,\"emit\":\"%s\",\"emit_change\":\"%s\","
            "\"scroll\":\"%s\",\"scrollbar\":%s,\"gesture\":\"%s\","
-           "\"layer\":\"%s\",\"note\":\"%s\"}\n",
+           "\"layer\":\"%s\",\"note\":\"%s\",\"snap\":\"%s\","
+           "\"emit_hold\":\"%s\"}\n",
            json_str(name, esc_name, sizeof(esc_name)),
            widget_type(obj), depth,
            (int) a.x1, (int) a.y1,
@@ -175,7 +183,9 @@ static void dump_obj(lv_obj_t *obj, int depth)
            scrollbar ? "true" : "false",
            gesture,
            s_layer,
-           json_str(note, esc_note, sizeof(esc_note)));
+           json_str(note, esc_note, sizeof(esc_note)),
+           snap,
+           hold ? hold : "");
 
     uint32_t n = lv_obj_get_child_count(obj);
     for (uint32_t i = 0; i < n; i++) {
@@ -196,12 +206,18 @@ static void dump_obj(lv_obj_t *obj, int depth)
 void lumilang_dump_panel(void)
 {
     const lumilang_report_t *r = lumilang_last_report();
+    /* `nav` and `bar`: which navigation mode the panel is in and how much of
+     * the bottom of the glass the system bar takes in it. A consumer grades
+     * clipping and the fold against h - bar, not h; in gesture and edge
+     * modes bar is 0 and the edge pill is in the tree like any other widget
+     * on the top layer, named sys_nav, so what it covers is hit-tested
+     * rather than declared. */
     printf("@@PANEL {\"w\":%d,\"h\":%d,\"dpi\":%d,\"shape\":\"%s\","
-           "\"classes\":\"%s\",\"safe\":%d}\n",
+           "\"classes\":\"%s\",\"safe\":%d,\"nav\":\"%s\",\"bar\":%d}\n",
            (int) lv_display_get_horizontal_resolution(NULL),
            (int) lv_display_get_vertical_resolution(NULL),
            lumilang_dpi(), lumilang_shape(), r ? r->classes : "",
-           lumilang_safe_inset());
+           lumilang_safe_inset(), lumilang_nav(), lumilang_bar_inset());
 }
 
 void lumilang_dump_tree(lv_obj_t *root)
