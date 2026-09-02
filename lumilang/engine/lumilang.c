@@ -2046,6 +2046,43 @@ int lumilang_fit_nodes(void)
  * transient on this tree, near enough independent of what is on the screen. A
  * document admitted with nothing at all to spare would build and then halt in
  * the draw, which is the same `while (1)` reached by a later route. */
+/* Screens that would otherwise be torn down whole when navigation replaces
+ * them, plug.c and lumilang_render() together leave nothing cached: the
+ * outgoing tree is deleted before the new one needs its pool. The one
+ * exception is a container a screen builds once and only ever hides -
+ * ui_settings.c's pull-down sheet, today - which is a genuine resident cost
+ * that this file has no business reaching into by name. A screen that owns
+ * one registers an eviction callback here instead; lumilang.c stays the generic
+ * side of that relationship and screens stay the specific side, same as
+ * every other dependency in this file.
+ *
+ * The callback's job is to free whatever it can *without* disturbing a view
+ * that is actually in front of the user right now - ui_settings.c's own
+ * callback only cleans its sheet while the sheet is hidden, which is also
+ * why it is safe for ui_settings.c to ask for the sheet's own re-render:
+ * lumilang_render_into() has already emptied the container before budget_check()
+ * runs, so an evictor that only acts while hidden finds nothing left to do
+ * and does not evict the very content the caller is asking for. */
+#define LUMILANG_EVICTABLE_MAX 4
+static struct { const char *name; void (*evict)(void); } s_evictable[LUMILANG_EVICTABLE_MAX];
+static int s_n_evictable;
+
+void lumilang_register_evictable(const char *name, void (*evict)(void))
+{
+    if (!evict) return;
+    for (int i = 0; i < s_n_evictable; i++) {
+        if (s_evictable[i].evict == evict) return;   /* already registered */
+    }
+    if (s_n_evictable >= LUMILANG_EVICTABLE_MAX) {
+        ESP_LOGE(TAG, "no evictable slot left for %s; %d is the bound",
+                 name ? name : "?", LUMILANG_EVICTABLE_MAX);
+        return;
+    }
+    s_evictable[s_n_evictable].name = name;
+    s_evictable[s_n_evictable].evict = evict;
+    s_n_evictable++;
+}
+
 static esp_err_t budget_check(const cJSON *doc, int *counted)
 {
     int nodes = 0;
@@ -2063,6 +2100,24 @@ static esp_err_t budget_check(const cJSON *doc, int *counted)
 
     lv_mem_monitor_t m;
     lv_mem_monitor(&m);
+    bool evicted = false;
+    if (need + LUMILANG_POOL_RESERVE > m.free_size && s_n_evictable > 0) {
+        /* Getting close is not yet the refusal. Ask everything registered to
+         * give back what it is only holding onto as a cache, then measure
+         * again once - not in a loop, because an evictor that cannot help
+         * this document will not start helping on a second call, and a
+         * refusal has to stay a bounded amount of work. */
+        ESP_LOGW(TAG, "tight on pool for a %d-node document (%u needed, "
+                      "%u free): trying %d registered evictor(s) before "
+                      "refusing",
+                 nodes, (unsigned) need, (unsigned) m.free_size,
+                 s_n_evictable);
+        for (int i = 0; i < s_n_evictable; i++) {
+            s_evictable[i].evict();
+        }
+        lv_mem_monitor(&m);
+        evicted = true;
+    }
     if (need + LUMILANG_POOL_RESERVE > m.free_size) {
         ESP_LOGE(TAG, "refusing a %d-node document: its widgets cost about %u "
                       "bytes of pool and %u are free (%u%% used, largest block "
@@ -2073,6 +2128,10 @@ static esp_err_t budget_check(const cJSON *doc, int *counted)
                  (unsigned) m.used_pct, (unsigned) m.free_biggest_size,
                  (unsigned) LUMILANG_POOL_RESERVE, lumilang_fit_nodes());
         return ESP_ERR_NO_MEM;
+    }
+    if (evicted) {
+        ESP_LOGI(TAG, "eviction freed enough pool for the %d-node document: "
+                      "%u now free", nodes, (unsigned) m.free_size);
     }
     return ESP_OK;
 }
