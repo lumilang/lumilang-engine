@@ -1164,8 +1164,24 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
          * than pushing its last child off the glass. The property was in
          * the schema and in no renderer, so a document that asked for it
          * got the overflow it was asking to avoid, with nothing in the
-         * report to say so. Cross-axis alignment of the lines themselves is
-         * `justify` reused, which is how LVGL's flex reads it too. */
+         * report to say so.
+         *
+         * `align` is the cross axis, and LVGL splits that axis in two:
+         * `cross_place` aligns the items within their track, and
+         * `track_cross_place` places the track - or the block of tracks, once
+         * it wraps - within the container. Both take `align`, which is CSS's
+         * `align-items` and `align-content` moving together. Driving only the
+         * first is what made `align: center` on a single-track column centre
+         * nothing: LVGL sizes the one track to its content, so the items were
+         * centred inside a track still pinned to the start, and a column of
+         * narrow children stayed at the left edge. One property cannot ask for
+         * centred items inside a start-pinned block, and that is the trade a
+         * single `align` makes.
+         *
+         * The two fallbacks differ on purpose. With no `align` the items still
+         * centre within their track and the track stays at the start, which is
+         * what this has always done, so a document that never mentions `align`
+         * lays out exactly as it did before. */
         const cJSON *wrap = P(c, node, "wrap");
         bool wraps = wrap && cJSON_IsTrue(wrap);
         lv_obj_set_flex_flow(o, flow == FLOW_ROW
@@ -1174,7 +1190,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
         lv_obj_set_flex_align(o,
             flex_align(P(c, node, "justify"), LV_FLEX_ALIGN_START),
             flex_align(P(c, node, "align"), LV_FLEX_ALIGN_CENTER),
-            LV_FLEX_ALIGN_START);
+            flex_align(P(c, node, "align"), LV_FLEX_ALIGN_START));
     }
     /* Gaps and padding go through size_of, so they may be written in
      * millimetres like everything else a finger has to clear.

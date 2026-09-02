@@ -185,6 +185,20 @@ widget so a checker can tell a paged list from a free one.
 `gap` spaces children; `pad` insets them. Alignment is `align` (cross axis) and
 `justify` (main axis), both taking `start` / `center` / `end` / `between`.
 
+**`align` aligns the whole block, not only the items in it.** A flex container
+lays its children out in *tracks* - one track when it does not wrap, one per
+line when it does - and the cross axis has two questions: where each item sits
+within its track, and where the track sits within the container. `align`
+answers both, which is CSS's `align-items` and `align-content` moving together.
+`"align": "center"` on a `col` whose children are narrower than it therefore
+centres them on the panel, and on a wrapping `row` it centres the block of
+lines in the container's height as well as centring each child in its line.
+The consequence of one property answering two questions is that a document
+cannot ask for centred items inside a start-pinned block; if you need that,
+put the block in a `box` of its own. A container that says nothing about
+`align` keeps the default: items centred in their track, the track at the
+start.
+
 ```json
 { "t": "row", "gap": "1mm", "pad": "2mm", "align": "center",
   "children": [
