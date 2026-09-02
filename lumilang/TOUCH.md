@@ -67,6 +67,20 @@ reports on any touch UI are people tapping the word.
 constantly get 9 mm and the rare ones may sit at 7. A keypad's digits earn
 more than its "home" button does.
 
+### In a grid, the cell is the target
+
+A grid's cell size is `(content box - gaps) / cols`, so the column count and
+the panel width decide the target and no property in the child does. Four
+columns in the 244 px a 320x240 panel gives a document, with 2 mm gaps, is a
+59 px cell — 9.0 mm, comfortably over the floor. Eight columns in the same
+place is 24 px, which is 3.6 mm and half a target, and nothing in the document
+says so: the keys simply come out small.
+
+So the count is the thing to check against this rule, and the arithmetic is
+worth doing before the render: **`cols` is at most `usable_mm / 7` on the
+narrowest panel the document claims** (§14). `uicheck` catches the result at
+whatever geometry it is run at, which is the backstop and not the design.
+
 ## 2. Touch surfaces must not overlap, and structure must be transparent
 
 Two tappable things must not share a pixel. If they do, which one fires is
@@ -350,6 +364,22 @@ Rules for using it well:
   `spacer`. `when` is for the cases where the arrangement genuinely differs,
   not for hand-placing a layout per panel — that is coordinates with extra
   steps, and LumiLang does not have coordinates on purpose.
+- **If the arrangement is a fact about the app, state it rather than tune a
+  width until it falls out.** A keypad that must read as a calculator is four
+  columns on every panel; a wrapping row's column count is `usable width / key
+  width`, so the same document was three across at 320x240 and 167 dpi, six
+  across at 480x320, and four across at neither of the boards this project
+  owns. Two attempts to fix it in millimetres each fixed one geometry. `cols`
+  on a `row` (`SPEC.md` §3) says the count once and it holds at every geometry
+  and every density, and `when` varies the *count* — `"cols": 4` compact,
+  `"cols": 8` wide — which is a claim a reviewer can check against a
+  screenshot. A millimetre tuned until the wrapping came out right is not.
+
+  The failure mode changes with it, and that is half the argument. A key width
+  that no longer fits **wraps**, which nothing in this guide can see: the
+  document is still four keys and the panel is still a panel. A cell that is
+  too small **shrinks**, which is a rule 1 finding at the geometry where it
+  happens. Prefer the mistake a checker can catch.
 
 ## 16. Render it at more than one size before believing it
 

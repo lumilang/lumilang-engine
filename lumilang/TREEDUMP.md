@@ -72,9 +72,25 @@ Carrying it here means one file describes one whole case.
 | `emit_hold` | yes | the verb the node emits on a long press, `""` for none |
 | `snap` | yes | `"child"` where a scrolling node settles on a child boundary, `""` otherwise |
 | `layer` | yes | the document layer (`SPEC.md` §11) the node belongs to, `""` on the base document |
+| `cols` | yes | on a container laid out as a grid (`SPEC.md` §3): how many columns it has, `0` on everything else |
+| `span` | yes | how many of its parent's columns this node's cell covers, `0` where the parent is not a grid |
 | **`virt`** | **no** | on a container: `"scroll"` or `"page"` where its children are built for the viewport rather than for the list, with `items`, `real_first`, `real_n`, `view_first`, `view_n`, `margin`, `offset` and `offset_max` beside it. See “A virtualised container” |
 | **`item`** | **no** | on a realised item's root: which logical item it is showing, never the slot it was built in |
 | **`state`** | **no** | the LVGL states this node is in — `"pressed"`, `"focused"`, `"checked"`. Absent means none |
+
+### Why a grid says so
+
+`cols` and `span` are the two fields here that a consumer could not derive from
+any coordinate. A four-column grid and a row that happens to wrap four across
+produce the same rectangles, and `lumilang.c` deliberately falls back to the flow
+when a document asks for more grid rows than it will lay out — so without these
+two fields that fallback is invisible, and a document that said `cols: 4`, got a
+flow, and looked right on the geometry somebody checked would pass every check
+in this tree. That is the exact shape of failure this format exists to prevent.
+
+Both are read back out of the layout engine rather than off the document, so
+they report what was laid out and not what was asked for. `lumilang/test_layout.py`
+carries them in its projection for the same reason.
 
 ### The top layer
 
