@@ -124,18 +124,25 @@ bool lumilang_touch_down(void)
 static const lv_font_t *font_role(const char *role)
 {
     if (!role) return NULL;
-    if (!strcmp(role, "display"))                        return &hearth_display_62;
-    if (!strcmp(role, "numeral"))                        return &hearth_numeral_44;
-    if (!strcmp(role, "title")   || !strcmp(role, "xl")) return &hearth_title_22;
-    if (!strcmp(role, "body")    || !strcmp(role, "md")) return &hearth_body_17;
-    if (!strcmp(role, "label")   || !strcmp(role, "sm")) return &hearth_label_14;
-    if (!strcmp(role, "caption") || !strcmp(role, "xs")) return &hearth_caption_12;
-    if (!strcmp(role, "icon"))                           return &icons_regular_24;
-    if (!strcmp(role, "icon_fill"))                      return &icons_fill_24;
+    /* The faces below are theme/lumilang_fonts.c's wrappers, not the generated
+     * tables directly: same glyphs, plus a fallback behind each so a codepoint
+     * the subset does not carry resolves instead of drawing a hollow box. Every
+     * LV_SYMBOL_* on this panel is a Font Awesome codepoint in 0xF0xx that no
+     * Hearth or Phosphor subset has, which is what "the icons are just
+     * rectangles" was. lumilang/glyphcheck.py is what keeps it fixed. */
+    lumilang_fonts_ready();
+    if (!strcmp(role, "display"))                        return &lumilang_display_62;
+    if (!strcmp(role, "numeral"))                        return &lumilang_numeral_44;
+    if (!strcmp(role, "title")   || !strcmp(role, "xl")) return &lumilang_title_22;
+    if (!strcmp(role, "body")    || !strcmp(role, "md")) return &lumilang_body_17;
+    if (!strcmp(role, "label")   || !strcmp(role, "sm")) return &lumilang_label_14;
+    if (!strcmp(role, "caption") || !strcmp(role, "xs")) return &lumilang_caption_12;
+    if (!strcmp(role, "icon"))                           return &lumilang_icon_24;
+    if (!strcmp(role, "icon_fill"))                      return &lumilang_icon_fill_24;
     /* `lg` sat between title and body and there is no face between them; it
      * reads as a title, which is what it was used for. */
-    if (!strcmp(role, "lg"))                             return &hearth_title_22;
-    return &hearth_body_17;
+    if (!strcmp(role, "lg"))                             return &lumilang_title_22;
+    return &lumilang_body_17;
 }
 
 /* The role a face answers to, for anything that has a font and needs to say
@@ -146,14 +153,14 @@ static const lv_font_t *font_role(const char *role)
  * roles' definition in the one place that has it. @req UI-11 */
 const char *lumilang_font_role(const lv_font_t *f)
 {
-    if (f == &hearth_display_62) return "display";
-    if (f == &hearth_numeral_44) return "numeral";
-    if (f == &hearth_title_22)   return "title";
-    if (f == &hearth_body_17)    return "body";
-    if (f == &hearth_label_14)   return "label";
-    if (f == &hearth_caption_12) return "caption";
-    if (f == &icons_regular_24)  return "icon";
-    if (f == &icons_fill_24)     return "icon_fill";
+    if (f == &lumilang_display_62)   return "display";
+    if (f == &lumilang_numeral_44)   return "numeral";
+    if (f == &lumilang_title_22)     return "title";
+    if (f == &lumilang_body_17)      return "body";
+    if (f == &lumilang_label_14)     return "label";
+    if (f == &lumilang_caption_12)   return "caption";
+    if (f == &lumilang_icon_24)      return "icon";
+    if (f == &lumilang_icon_fill_24) return "icon_fill";
     return "";
 }
 

@@ -1,0 +1,104 @@
+/*
+ * The drawable faces: the generated tables, each with a fallback behind it.
+ *
+ * A glyph that is not in a face is not a blank. LVGL sets is_placeholder and
+ * draws a hollow rectangle line_height/2 wide (lv_font.c, LV_USE_FONT_PLACEHOLDER,
+ * which is on by default and on in both sdkconfig.defaults and the host tier).
+ * That rectangle is byte-identical between runs, has the node type, the box and
+ * the colours a tree dump grades, and passes uicheck - so the panel shipped with
+ * every LV_SYMBOL_* in the navigation bar, the Wi-Fi screen, the lock screen and
+ * four plugin documents drawn as boxes, and nothing in the suite could see it.
+ * lumilang/glyphcheck.py is the check that now can; this file is what makes the
+ * failure impossible to reintroduce silently rather than merely visible.
+ *
+ * Why a fallback and not a bigger subset. The Hearth faces are lv_font_conv
+ * output from static/Figtree-500.ttf over 0x20-0x7E, 0xA0-0xFF and a handful of
+ * punctuation. Figtree has no Font Awesome glyphs at all, so "add 0xF0xx to the
+ * subset" is not a range the generator could have filled even if the TTF and
+ * lv_font_conv were in this tree, which they are not - only their output is.
+ * The faces that do carry those codepoints are LVGL's own Montserrat, which
+ * sdkconfig.defaults has been compiling into the image at four sizes the whole
+ * time. So the glyphs were already paid for and simply unreachable.
+ *
+ * Why a wrapper and not an edit to the generated tables. lv_font_t.fallback is
+ * a field on the font, and the generated fonts are `const lv_font_t` - .rodata,
+ * which on the target is flash. Writing to one is a fault, not an assignment.
+ * Editing eight generated files to add a designated initializer would work and
+ * would be lost by the next regeneration, and it would put the chain in eight
+ * places. One RAM copy per face costs sizeof(lv_font_t) each - a few hundred
+ * bytes of .bss against 61 KB of LVGL heap - and keeps the chain in the single
+ * table below, which is also the table lumilang/glyphcheck.py reads.
+ * @req UI-11
+ * @req UI-13
+ */
+
+#include "lumilang_fonts.h"
+
+/* Every text face falls back to montserrat_14, and only to montserrat_14.
+ *
+ * The obvious rule would be "the largest Montserrat whose line_height does not
+ * exceed the face's", so a fallback glyph never grows the row it lands in, and
+ * it would put montserrat_20 behind the title face and montserrat_28 behind the
+ * numeral. It is the wrong rule here, because UI-11's note in requirements.yml
+ * records that Montserrat 20, 28 and 48 are referenced by nothing and that
+ * turning them off in sdkconfig is 58 942 bytes waiting to be reclaimed. A
+ * fallback chain that names them is a chain that quietly spends that saving,
+ * and spends it on the appearance of the error path.
+ *
+ * montserrat_14 is the one face that is linked either way: it is what
+ * net_console.c draws with and what LV_FONT_DEFAULT resolves to, so the whole
+ * chain below costs zero bytes of image. What it buys is that a symbol in a
+ * 22 px title renders at 14 px instead of as a hollow box - small, legible, and
+ * a great deal better than the rectangle a person photographed and sent in.
+ *
+ * That it looks slightly small is the honest signal that this is a safety net
+ * and not the design. The design is Phosphor through the `icon` role, which is
+ * what the two icon faces in this directory are for and what nothing uses yet;
+ * choosing those codepoints needs the Phosphor name table, which is not in this
+ * tree. lumilang/glyphcheck.py is what makes that a deliberate change rather than
+ * a discovery on somebody's desk.
+ *
+ * The icon faces fall back to body text rather than to Montserrat: a document
+ * that puts words in the `icon` role wants the words. From there the chain
+ * continues, so `icon` reaches Montserrat too. */
+#define LUMILANG_FALLBACK(wrapper, base, behind) { &wrapper, &base, &behind },
+
+static const struct {
+    lv_font_t       *wrapper;
+    const lv_font_t *base;
+    const lv_font_t *behind;
+} CHAIN[] = {
+    LUMILANG_FALLBACK(lumilang_display_62,   hearth_display_62,  lv_font_montserrat_14)
+    LUMILANG_FALLBACK(lumilang_numeral_44,   hearth_numeral_44,  lv_font_montserrat_14)
+    LUMILANG_FALLBACK(lumilang_title_22,     hearth_title_22,    lv_font_montserrat_14)
+    LUMILANG_FALLBACK(lumilang_body_17,      hearth_body_17,     lv_font_montserrat_14)
+    LUMILANG_FALLBACK(lumilang_label_14,     hearth_label_14,    lv_font_montserrat_14)
+    LUMILANG_FALLBACK(lumilang_caption_12,   hearth_caption_12,  lv_font_montserrat_14)
+    LUMILANG_FALLBACK(lumilang_icon_24,      icons_regular_24,   lumilang_body_17)
+    LUMILANG_FALLBACK(lumilang_icon_fill_24, icons_fill_24,      lumilang_body_17)
+};
+
+lv_font_t lumilang_display_62;
+lv_font_t lumilang_numeral_44;
+lv_font_t lumilang_title_22;
+lv_font_t lumilang_body_17;
+lv_font_t lumilang_label_14;
+lv_font_t lumilang_caption_12;
+lv_font_t lumilang_icon_24;
+lv_font_t lumilang_icon_fill_24;
+
+/* Lazy rather than called from app_main, because the ordering bug this would
+ * otherwise introduce - a face used before it is filled, which is a font with
+ * a NULL get_glyph_dsc and an immediate crash - is worse than the branch. It
+ * runs on the LVGL task like everything else that draws, so the flag needs no
+ * lock. */
+void lumilang_fonts_ready(void)
+{
+    static bool done;
+    if (done) return;
+    done = true;
+    for (unsigned i = 0; i < sizeof(CHAIN) / sizeof(CHAIN[0]); i++) {
+        *CHAIN[i].wrapper = *CHAIN[i].base;
+        CHAIN[i].wrapper->fallback = CHAIN[i].behind;
+    }
+}
