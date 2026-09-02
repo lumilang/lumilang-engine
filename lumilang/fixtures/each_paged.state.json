@@ -1,0 +1,113 @@
+{
+ "title": "Living room TV",
+ "keys": [
+  {
+   "label": "1",
+   "verb": "tv.key0"
+  },
+  {
+   "label": "2",
+   "verb": "tv.key1"
+  },
+  {
+   "label": "3",
+   "verb": "tv.key2"
+  },
+  {
+   "label": "4",
+   "verb": "tv.key3"
+  },
+  {
+   "label": "5",
+   "verb": "tv.key4"
+  },
+  {
+   "label": "6",
+   "verb": "tv.key5"
+  },
+  {
+   "label": "7",
+   "verb": "tv.key6"
+  },
+  {
+   "label": "8",
+   "verb": "tv.key7"
+  },
+  {
+   "label": "9",
+   "verb": "tv.key8"
+  },
+  {
+   "label": "0",
+   "verb": "tv.key9"
+  },
+  {
+   "label": "CH+",
+   "verb": "tv.key10"
+  },
+  {
+   "label": "CH-",
+   "verb": "tv.key11"
+  },
+  {
+   "label": "VOL+",
+   "verb": "tv.key12"
+  },
+  {
+   "label": "VOL-",
+   "verb": "tv.key13"
+  },
+  {
+   "label": "Mute",
+   "verb": "tv.key14"
+  },
+  {
+   "label": "Menu",
+   "verb": "tv.key15"
+  },
+  {
+   "label": "Home",
+   "verb": "tv.key16"
+  },
+  {
+   "label": "Back",
+   "verb": "tv.key17"
+  },
+  {
+   "label": "Up",
+   "verb": "tv.key18"
+  },
+  {
+   "label": "Down",
+   "verb": "tv.key19"
+  },
+  {
+   "label": "Left",
+   "verb": "tv.key20"
+  },
+  {
+   "label": "Right",
+   "verb": "tv.key21"
+  },
+  {
+   "label": "OK",
+   "verb": "tv.key22"
+  },
+  {
+   "label": "Info",
+   "verb": "tv.key23"
+  },
+  {
+   "label": "Guide",
+   "verb": "tv.key24"
+  },
+  {
+   "label": "Src",
+   "verb": "tv.key25"
+  },
+  {
+   "label": "Pwr",
+   "verb": "tv.key26"
+  }
+ ]
+}

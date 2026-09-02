@@ -123,6 +123,49 @@ class Widget:
         # laid-out rectangle carries. "" for a dump that predates the roles,
         # and check_contrast falls back to the box height for those.
         self.font = d.get("font") or ""
+        # --- lazy realisation ------------------------------------ @req UI-13
+        # A virtualised container builds the items its viewport shows plus a
+        # margin, and rebinds them as the viewport moves. Everything below is
+        # "" or 0 for a node that is not one, which is every node in every
+        # dump written before this existed - so a pinned dump computes exactly
+        # what it computed before, and `virt` is the one field that switches
+        # any of it on.
+        #
+        # `virt` is about what the viewport *shows*, not about how it moves:
+        # "scroll" slides and "page" jumps, and the realisation rule is the
+        # same one. That is why there is one field with two values rather than
+        # a scroll feature with pagination bolted to it.
+        self.virt = d.get("virt") or ""            # "" | "scroll" | "page"
+        self.items = int(d.get("items", 0))        # N, the logical item count
+        # The realised window: items [real_first, real_first + real_n).
+        # Two scalars rather than a pair, because every off-by-one this format
+        # could have is an argument about whether a range's end is inclusive.
+        self.real_first = int(d.get("real_first", 0))
+        self.real_n = int(d.get("real_n", 0))
+        # What the viewport actually shows. Not derivable from the window and
+        # the margin at the two ends - at offset 0 there is no margin above -
+        # and the two ends are exactly what gets graded, so it is reported.
+        self.view_first = int(d.get("view_first", 0))
+        self.view_n = int(d.get("view_n", 0))
+        # Items realised either side of the viewport so that a row is built
+        # before it is needed rather than during the frame that reveals it.
+        self.margin = int(d.get("margin", 0))
+        # Where the viewport is, and how far it goes: pixels for "scroll",
+        # page index for "page". `None` means the producer did not say, which
+        # `check_virtualised` reports - a dump that cannot state its own
+        # offset describes a picture nobody can reproduce.
+        self.offset = d.get("offset", None)
+        self.offset_max = d.get("offset_max", None)
+        # On a realised item's root: which logical item it is showing. The
+        # *logical* index, never the slot - a recycled object changes item and
+        # its name changes with it, or an @@FEV names a row that has moved.
+        self.item = d.get("item", None)
+        # The LVGL states this node is in: "pressed", "focused", "checked".
+        # Absent means none, which is what every older dump means. It is here
+        # for one reason: the failure mode of recycling is a row that comes
+        # back still looking pressed, or a focus ring left on whatever took
+        # the object next, and neither is visible in any coordinate.
+        self.state = list(d.get("state") or [])
         self.has = set(d.keys())
         self.parent = None
 
@@ -304,6 +347,34 @@ class Widget:
             a = a.parent
         return None
 
+    @property
+    def realiser(self):
+        """The virtualised container whose item this widget is part of.
+
+        None for everything on a pinned screen. What it gates is the half of
+        the grading split that has to *stop* happening: a rule about the item
+        template is answered once, against the template, and running it again
+        on each realised copy establishes the same thing once per row.
+        @req UI-13
+        """
+        a = self.parent
+        while a is not None:
+            if a.virt:
+                return a
+            a = a.parent
+        return None
+
+    @property
+    def item_root(self):
+        """This widget's realised item root, or None - the node carrying
+        `item`, which is the template's root object as bound for one item."""
+        w = self
+        while w is not None:
+            if w.item is not None and w.parent is not None and w.parent.virt:
+                return w
+            w = w.parent
+        return None
+
     def is_ancestor_of(self, other):
         a = other.parent
         while a is not None:
@@ -382,6 +453,103 @@ class Panel:
         return px * 25.4 / self.dpi
 
 
+# How many items either side of the viewport a virtualised container realises,
+# so that a row is built before it is needed rather than during the frame that
+# reveals it. Building a row while the finger is moving is the moment the panel
+# can least afford it.
+#
+# One row, and it is a named constant rather than a literal because the number
+# is a measurement and the measurement belongs beside it:
+#
+#   realisation cost, one row of `fixtures/each.lumi.json` ... not yet measured
+#   frame budget at 30 fps ................................... 33 ms
+#
+# The figure comes from the renderer half of UI-13 (issue #52), which is what
+# can time a realisation; until it lands this is a stated starting point and
+# not a justified one. `panel/main/lumilang.c` must define
+# LUMILANG_LAZY_MARGIN_ROWS to the same number, and `lumilang.schema.json`'s default
+# for `each.margin` is asserted equal to it in `test_uicheck.py` so the two
+# copies cannot drift.  @req UI-13
+LAZY_MARGIN_ROWS = 1
+
+
+def _link(widgets):
+    """Parents from the depth column, for a pre-order walk in z-order.
+
+    This works only because the dump is a pre-order walk with children in
+    z-order, which is a property of the producer rather than of the format and
+    is therefore written down in TREEDUMP.md. Factored out because a template
+    block is the same walk, at its own origin.
+    """
+    stack = []
+    for w in widgets:
+        del stack[w.depth:]
+        w.parent = stack[-1] if stack else None
+        stack.append(w)
+    return widgets
+
+
+class Template:
+    """One virtualised container's item, laid out once and graded once.
+
+    The answer to the question the issue said to settle first. If a dump
+    carries only the realised nodes then it describes a *window* rather than a
+    list, and a per-item rule - a touch target's size, a contrast pair, a verb,
+    a caption that does not fit - would be checked for the six rows on the
+    glass and not for the forty in the state.
+
+    The alternative was to dump the whole logical list with a realised flag,
+    and it was rejected for the reason the feature exists: it means laying out
+    N items in order to check them, which is most of the cost being removed.
+
+    So the dump carries the template once, laid out, at its own origin - and
+    the per-item rules are answered here instead of once per realised copy.
+    The rules that are *not* answered here are the ones that are about where
+    the item is rather than what it is: clipping, the safe inset, the system
+    bar, the curve of a round panel. Those are graded on the realised window,
+    at the two offsets where an item can be somewhere it should not be - the
+    top of the list and the bottom of it. Template plus extremes: three cheap
+    checks that cover what grading all N would.  @req UI-13
+    """
+
+    def __init__(self, d):
+        self.of = d.get("of", "")
+        # Which logical item was laid out to produce it. Reported rather than
+        # assumed, because a template's bindings differ per item - a `lit` row
+        # and a `dim` row are the same template with different styles - and a
+        # reader is owed the knowledge of which one they are looking at.
+        self.item = d.get("item", None)
+        self.raw = list(d.get("widgets", []))
+
+    def screen(self, panel, box):
+        """A Screen holding just this template, on a synthetic panel.
+
+        The synthetic panel carries the real one's density, theme and size
+        classes - the inputs to every per-item rule - on a glass the size of
+        the container's viewport, with no system bar, no gesture strips and no
+        curve. Every one of those omissions is deliberate: they are the
+        position-dependent facts, and grading them here would grade them
+        against a position the template does not have.
+
+        A synthetic root is prepended so the sub-screen has the same shape as
+        a real one - a root at depth 0 whose child is the item. Without it the
+        item root *is* the root, and two checks that skip the screen object
+        (`check_inert_clickable`, `check_content_overflow`) would skip the
+        thing they were pointed at.
+        """
+        w, h = box
+        p = {"w": w, "h": h, "dpi": panel.dpi, "shape": "rect",
+             "classes": panel.classes, "safe": 0, "nav": "gesture", "bar": 0,
+             "theme": panel.theme, "mode": panel.mode,
+             "display": panel.display, "seed": panel.seed}
+        root = {"name": f"{self.of}#template", "type": "obj", "depth": 0,
+                "x": 0, "y": 0, "w": w, "h": h, "text": "", "hidden": False,
+                "clickable": False, "enabled": True, "emit": "",
+                "emit_change": "", "scroll": "", "scrollbar": False}
+        kids = [dict(d, depth=int(d.get("depth", 0)) + 1) for d in self.raw]
+        return Screen({"panel": p, "widgets": [root] + kids})
+
+
 class Screen:
     def __init__(self, dump):
         self.panel = Panel(dump["panel"])
@@ -392,16 +560,13 @@ class Screen:
         # describe one whole case instead of two files that must be kept
         # together by hand.
         self.manifest = dump.get("manifest")
-        self.widgets = [Widget(d, i) for i, d in enumerate(dump["widgets"])]
-        # Parents from the depth column. This works only because the dump is a
-        # pre-order walk with children in z-order, which is a property of the
-        # producer rather than of the format, and is therefore written down in
-        # TREEDUMP.md rather than left to be noticed.
-        stack = []
-        for w in self.widgets:
-            del stack[w.depth:]
-            w.parent = stack[-1] if stack else None
-            stack.append(w)
+        self.widgets = _link([Widget(d, i)
+                              for i, d in enumerate(dump["widgets"])])
+        # The item template of every virtualised container on this screen,
+        # laid out once at its own origin. Empty for every pinned screen and
+        # for every dump written before UI-13, which is what keeps those
+        # computing exactly what they computed before.  @req UI-13
+        self.templates = [Template(t) for t in dump.get("templates", [])]
 
     @property
     def targets(self):
@@ -453,6 +618,16 @@ class Screen:
 
     def roots(self):
         return [c for c in self.widgets if c.parent is None]
+
+    def viewport_box(self, name):
+        """The size of a named container's viewport - the glass an item of it
+        gets. The template is graded inside this rather than inside the panel,
+        because an item wider than its own list is a fault the template can
+        have and the panel cannot see.  @req UI-13"""
+        for w in self.widgets:
+            if w.name == name:
+                return (w.w, w.h)
+        return (self.panel.w, self.panel.viewport_h)
 
     # ------------------------------------------------------------ hit model
 
@@ -618,6 +793,8 @@ def check_size_floor(s, floor_mm=7.0):
     out = []
     floor = s.panel.px(floor_mm)
     for w in s.targets:
+        if w.realiser is not None:
+            continue        # graded once against the template. @req UI-13
         # The rect a drag can bring onto the glass, not the rect on it now.
         # Inside a scrolling container these differ, and grading the second
         # fails a correct row for being scrolled halfway past.
@@ -793,6 +970,8 @@ def check_inert_clickable(s):
     for b in s.blockers:
         if b.parent is None:
             continue                       # the screen; LVGL always leaves it
+        if b.realiser is not None:
+            continue        # graded once against the template. @req UI-13
         if b.is_scrim or b.is_sheet:
             # A layer's scrim with no tap-outside dismissal: clickable so the
             # press stops there instead of reaching the app, and that is its
@@ -1038,6 +1217,8 @@ def check_content_overflow(s):
         a = w.parent
         if a is None or a.parent is None or w.hidden or w.chrome or w.overlay:
             continue
+        if w.realiser is not None:
+            continue        # graded once against the template. @req UI-13
         if w.target or a.scroll or w.w <= 0 or w.h <= 0:
             continue
         over_x = w.x < a.x or w.x + w.w > a.x + a.w
@@ -1454,6 +1635,8 @@ def check_contrast(s):
     for w in s.widgets:
         if w.hidden or not w.text.strip():
             continue
+        if w.realiser is not None:
+            continue        # graded once against the template. @req UI-13
         fg, bg = _rgb(w.fg), _rgb(w.bg)
         if not fg or not bg:
             continue
@@ -1524,16 +1707,168 @@ def check_theme(s):
     return out
 
 
+def check_virtualised(s):
+    """A virtualised container has to describe the list, not just the window.
+
+    Every other check here grades the nodes it is given. On a virtualised
+    screen the nodes it is given are the realised window, and a window that
+    passes says nothing about the thirty-four items that were not built. What
+    closes that gap is not another geometry rule; it is the dump saying enough
+    about itself that a reader - and `run_extremes` below - can tell a short
+    list from a long one that happens to be scrolled to the top.
+
+    Five things, and each of them is a way a green run could mean nothing:
+
+      the template is missing        the per-item rules had nothing to grade
+      `items` is missing            six rows on the glass; six items, or six
+                                    hundred? Nothing in the dump says
+      `offset` is missing           the picture cannot be reproduced, so a
+                                    byte-identical re-render is not a claim
+                                    anybody can make about it
+      the window is inconsistent    it names items the list does not have
+      the window is not viewport-   realisation proportional to N is the
+      sized                         thing this whole capability is for
+
+    And one that is about recycling rather than about the dump: state must not
+    travel with the object. A row that scrolls out and comes back must not
+    still look pressed, and a row must not hand its focus to whatever occupies
+    its object next. Neither is visible in a coordinate, which is why `state`
+    is in the dump at all.  @req UI-13
+    """
+    out = []
+    boxes = [w for w in s.widgets if w.virt]
+    have = {t.of for t in s.templates}
+    for t in s.templates:
+        if t.of not in {b.name for b in boxes}:
+            out.append(Finding("error", "UI-13/dump", t.of,
+                               "a template for a container that is not in the "
+                               "dump, or is not marked `virt`"))
+    for b in boxes:
+        w = b.name or f"{b.type}@{b.x},{b.y}"
+        if b.virt not in ("scroll", "page"):
+            out.append(Finding("error", "UI-13/dump", w,
+                               f"`virt` is {b.virt!r}; it says what the "
+                               f"viewport does, and it is `scroll` or `page`"))
+        if b.name not in have:
+            out.append(Finding("error", "UI-13/dump", w,
+                               "virtualised and carries no item template: the "
+                               "per-item rules (size, contrast, a verb, text "
+                               "that fits) have nothing to grade, and the "
+                               "realised window is not a list. See "
+                               "lumilang/TREEDUMP.md"))
+        if b.items <= 0:
+            out.append(Finding("error", "UI-13/dump", w,
+                               "virtualised and does not say how many items it "
+                               "has: a reader cannot tell a short list from a "
+                               "long one scrolled to the top"))
+        if b.offset is None or b.offset_max is None:
+            out.append(Finding("error", "UI-13/det", w,
+                               "virtualised and does not report its offset: "
+                               "which items are realised depends on it, so a "
+                               "dump without it is a picture nobody can "
+                               "reproduce. SPEC.md section 9"))
+        # The window must name items the list actually has.
+        if b.items > 0 and (b.real_first < 0
+                            or b.real_first + b.real_n > b.items
+                            or b.real_n < 0):
+            out.append(Finding("error", "UI-13/window", w,
+                               f"realises items [{b.real_first}, "
+                               f"{b.real_first + b.real_n}) of {b.items}"))
+        if b.view_n > 0 and (b.view_first < b.real_first
+                             or b.view_first + b.view_n
+                             > b.real_first + b.real_n):
+            out.append(Finding("error", "UI-13/window", w,
+                               f"shows items [{b.view_first}, "
+                               f"{b.view_first + b.view_n}) and realises only "
+                               f"[{b.real_first}, {b.real_first + b.real_n}): "
+                               f"the viewport is showing something that was "
+                               f"never built"))
+        # The whole point of the issue, stated as a rule rather than as a
+        # measurement: what is built is the viewport plus a margin either
+        # side, and nothing is proportional to N.
+        ceiling = b.view_n + 2 * b.margin
+        if b.view_n > 0 and b.real_n > ceiling:
+            out.append(Finding("error", "UI-13/window", w,
+                               f"realises {b.real_n} items for a viewport "
+                               f"showing {b.view_n} with a margin of "
+                               f"{b.margin}: at most {ceiling}. Widget count "
+                               f"has to be proportional to the viewport, not "
+                               f"to the {b.items} items"))
+        # Every realised item root says which item it is, by logical index.
+        for k in s.children(b):
+            if k.item is None:
+                out.append(Finding("error", "UI-13/id", k.name or k.type,
+                                   f"a realised child of {w} that does not say "
+                                   f"which item it is: an @@FEV naming it "
+                                   f"cannot be tied to a list position"))
+        out.extend(_check_recycling(s, b, w))
+    return out
+
+
+def _check_recycling(s, b, w):
+    """Identity must not travel with a recycled object.  @req UI-13"""
+    out = []
+    kids = [k for k in s.children(b) if k.item is not None]
+    focused = [k for k in kids if "focused" in k.state]
+    if len(focused) > 1:
+        out.append(Finding("error", "UI-13/identity", w,
+                           f"{len(focused)} realised items are focused at once "
+                           f"({', '.join(k.name or '?' for k in focused)}): a "
+                           f"row has handed its focus to whatever occupied its "
+                           f"object next"))
+    shown = range(b.view_first, b.view_first + b.view_n)
+    for k in kids:
+        if "pressed" in k.state and k.item not in shown:
+            out.append(Finding("error", "UI-13/identity", k.name or "?",
+                               f"item {k.item} is realised ahead of the "
+                               f"viewport and reads as pressed; nobody has "
+                               f"touched it. A recycled object is reset to the "
+                               f"template before it is rebound"))
+    return out
+
 REQUIRED = [check_dump_fields, check_ids, check_reachable, check_covered_by_chrome, check_inert_clickable, check_hit_spread,
             check_overlap, check_onscreen, check_size_floor, check_round,
             check_scroll_affordance, check_gesture_strips,
-            check_contrast, check_theme]
+            check_contrast, check_theme, check_virtualised]
 # Required too, but they need the manifest, so they take a second argument.
 REQUIRED_APP = [check_exit, check_designed_for]
 OPTIONAL = [check_separation, check_bottom_edge, check_nested_actionable,
             check_below_fold, check_content_overflow]
 
 ALL = {f.__name__: f for f in REQUIRED + REQUIRED_APP + OPTIONAL}
+
+
+# The per-item rules: the ones whose answer is a property of the item template
+# and not of where the item ended up. They are graded once, against the
+# template, and *not* against each realised copy - grading forty copies of one
+# template establishes the same thing forty times, and on a virtualised screen
+# there are not forty copies to grade anyway.
+#
+# What is deliberately not here is everything position-dependent: clipping, the
+# safe inset, the system bar, the curve of a round panel, the hit spread. Those
+# are graded on the realised window at scroll 0 and at scroll max, which is
+# where an item can be somewhere it should not be - and the case that motivated
+# the split is a key at the end of a list sitting under the bottom bar, which
+# no amount of template grading would ever see.  @req UI-13
+TEMPLATE = [check_size_floor, check_contrast, check_content_overflow,
+            check_inert_clickable]
+
+
+def run_templates(s, checks=None):
+    """The per-item rules, once per virtualised container. @req UI-13"""
+    out = []
+    for t in s.templates:
+        box = s.viewport_box(t.of)
+        n = next((b.items for b in s.widgets if b.name == t.of), 0)
+        ts = t.screen(s.panel, box)
+        for c in (checks if checks is not None else TEMPLATE):
+            for f in c(ts):
+                where = f"{t.of}/{f.where}" if f.where else t.of
+                out.append(Finding(
+                    f.level, f.rule, where,
+                    f.message + f" — in the item template of `{t.of}`, "
+                    f"graded once for all {n} item(s)"))
+    return out
 
 
 def run(s, checks=None, manifest=None):
@@ -1543,14 +1878,109 @@ def run(s, checks=None, manifest=None):
     a plugin that shipped without a manifest is exactly the plugin whose claims
     nobody can check, and answering that with silence would make the absence of
     a manifest the cheapest way to pass.
+
+    On a screen with a virtualised container this is *one* of the three cheap
+    checks — the template pass plus the window as dumped. It is not the whole
+    grading, because one dump is one offset; `run_extremes` is.
     """
     out = []
     for c in (checks if checks is not None else REQUIRED + OPTIONAL):
         out.extend(c(s))
     if checks is None:
+        out.extend(run_templates(s))
         m = manifest if manifest is not None else (s.manifest or {})
         for c in REQUIRED_APP:
             out.extend(c(s, m))
+    return out
+
+
+def run_extremes(screens, manifest=None):
+    """Grade a virtualised screen properly: the template once, the window at
+    each end.  @req UI-13
+
+    This is the whole of the "template plus extremes" answer, and it is three
+    cheap checks rather than N: the item template graded once for the per-item
+    rules, and the realised window graded at scroll 0 and at scroll max for the
+    ones that are about where an item is. Between them they cover what grading
+    all N would, including the case that motivated it — a key at the end of the
+    list sitting under the bottom bar, which is invisible at offset 0 and
+    invisible to any amount of template grading.
+
+    Two things it does that running `run()` twice does not.
+
+    It **insists on both ends**. A caller who grades one offset and reports
+    green has graded a window; that is exactly the regression this capability
+    would otherwise introduce, so it is an error here rather than an omission
+    nobody notices.
+
+    And it **compares the template blocks across the dumps**, which is a
+    determinism check for free. The template is laid out at its own origin, so
+    it must be byte-identical at every offset; if it is not, something
+    position-dependent has leaked into it and every per-item finding above is
+    about a different item than the reader thinks.
+    """
+    if len(screens) < 2:
+        return [Finding("error", "UI-13/extremes", "",
+                        "a virtualised screen is graded at both ends of its "
+                        "travel or not at all; one dump is one window")]
+    out = []
+    for name, blocks in _templates_by_container(screens).items():
+        first = json.dumps(blocks[0], sort_keys=True)
+        for other in blocks[1:]:
+            if json.dumps(other, sort_keys=True) != first:
+                out.append(Finding(
+                    "error", "UI-13/det", name,
+                    "the item template differs between two offsets of the "
+                    "same screen: it is laid out at its own origin and must "
+                    "not depend on where the list is scrolled"))
+                break
+    ends = {}
+    for s in screens:
+        for b in s.widgets:
+            if b.virt and b.offset is not None:
+                ends.setdefault(b.name, set()).add(
+                    (b.offset, b.offset_max))
+    for name, seen in ends.items():
+        offs = {o for o, _ in seen}
+        maxes = {m for _, m in seen if m is not None}
+        top = 0 in offs
+        end = bool(maxes & offs)
+        if not (top and end):
+            out.append(Finding(
+                "error", "UI-13/extremes", name,
+                f"graded at offset(s) {sorted(offs)} of "
+                f"{sorted(maxes) or ['?']}: both ends are needed. The end is "
+                f"where an item sits under the system bar, and the top is "
+                f"where nothing does"))
+    out.extend(run(screens[0], manifest=manifest))
+    for s in screens[1:]:
+        for c in REQUIRED + OPTIONAL:
+            out.extend(c(s))
+    return _dedupe(out)
+
+
+def _templates_by_container(screens):
+    by = {}
+    for s in screens:
+        for t in s.templates:
+            by.setdefault(t.of, []).append({"item": t.item, "widgets": t.raw})
+    return by
+
+
+def _dedupe(findings):
+    """The same finding from two offsets is one finding.
+
+    Both ends of a list produce the same verdict about everything that did not
+    move, so without this a virtualised screen reports every one of its faults
+    twice and the report reads as if the second offset found new ones.
+    """
+    seen, out = set(), []
+    for f in findings:
+        k = (f.level, f.rule, f.where, f.message)
+        if k in seen:
+            continue
+        seen.add(k)
+        out.append(f)
     return out
 
 
@@ -1566,11 +1996,27 @@ def main(argv):
         print(__doc__.strip().splitlines()[0])
         print("usage: uicheck.py [--manifest=plugin.json] <tree-dump.json> ..."
               "   (see lumilang/TREEDUMP.md)")
+        print("       uicheck.py --extremes <at-0.json> <at-max.json>"
+              "   (a virtualised document, both ends)")
         return 2
     bad = 0
-    args = [a for a in argv[1:] if not a.startswith("--manifest=")]
+    args = [a for a in argv[1:] if not a.startswith("--")]
     mf = [a.split("=", 1)[1] for a in argv[1:] if a.startswith("--manifest=")]
     manifest = json.loads(Path(mf[0]).read_text()) if mf else None
+    # One screen at two offsets, rather than two screens: the dumps of a
+    # virtualised document at each end of its travel are graded together,
+    # because neither of them on its own is a statement about the list.
+    if "--extremes" in argv[1:]:
+        screens = [load(a) for a in args]
+        found = run_extremes(screens, manifest=manifest)
+        s = screens[0]
+        errs = errors(found)
+        print(f"{s.doc or 'extremes'}: {len(screens)} offset(s), "
+              f"{len(s.templates)} item template(s), "
+              f"{len(errs)} error(s), {len(found) - len(errs)} advice")
+        for f in found:
+            print("  " + str(f))
+        return 1 if errs else 0
     for path in args:
         s = load(path)
         found = run(s, manifest=manifest)

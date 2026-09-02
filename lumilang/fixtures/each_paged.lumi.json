@@ -1,0 +1,17 @@
+{
+  "lumilang": 1, "id": "fx_each_paged",
+  "styles": { "key": { "bg": "surface", "radius": "1mm", "font": "md", "color": "fg" } },
+  "root": { "t": "col", "w": "fill", "h": "fill", "pad": "1mm", "gap": "2mm",
+    "children": [
+      { "t": "label", "w": "fill", "text": { "$": "title" } },
+      { "t": "row", "id": "keys", "w": "fill", "h": "fill", "wrap": true,
+        "gap": "2mm", "justify": "start", "align": "start",
+        "scroll": "y", "snap": "child",
+        "each": { "$": "keys", "max": 27, "overflow": "page", "margin": 1 },
+        "children": [
+          { "t": "button", "id": "key", "w": "16mm", "h": "8mm", "s": "key",
+            "text": { "$": ".label" },
+            "on": { "tap": { "emit": { "$": ".verb" } } } }
+        ] }
+    ] }
+}
