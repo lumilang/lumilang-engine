@@ -226,6 +226,19 @@ static void dump_obj(lv_obj_t *obj, int depth)
  * this and that a consumer therefore had to be told the panel from elsewhere.
  * It has somewhere now. A dump that carries its own panel is a complete case
  * on its own, which is what makes a fixture worth keeping.
+ *
+ * `dpi` and `shape` used to be the host's arguments wherever they were not the
+ * defaults - the only things that ever called lumilang_set_dpi() and
+ * lumilang_set_shape() with a real value were the harness's own flags, because
+ * panel_config_t carried a diagonal nothing wrote and no shape at all. Both
+ * are now the board's own facts on a device: the board file states them,
+ * tools/boardgen.py generates them, the probe's handover carries them, and
+ * panel_display_start() and main.c hand them to the renderer before the first
+ * layout. So a dump taken on a real panel describes that panel, and
+ * lumilang/uicheck.py grades it by what it is rather than by what it was told.
+ * A board that stated neither still reaches here as 150 and rect - and says so
+ * on the console on its way past, which is the difference between a default
+ * and a silent one. @req HW-11
  */
 void lumilang_dump_panel(void)
 {

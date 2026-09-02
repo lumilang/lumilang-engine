@@ -199,16 +199,27 @@ derive dpi from resolution alone — 240x240 is a 1.28" round display or a
 The physical size has to be told to it. There are three sources and they are
 ordered by how much they can be trusted:
 
-1. **The board file.** `boards/*.yml` carries `diagonal_inch`, traced from the
-   vendor's own schematic — `dlc35010r.yml` says 3.5. With that and the
-   resolution the probe measures, dpi falls out. This is the good case.
+1. **The board file.** `boards/*.yml` carries the panel's physical size under
+   `panel:` — `width_mm` and `height_mm` where the active area of the glass is
+   published, and `diagonal_mm` where only the diagonal is, which is the case
+   for all three panels here (`dlc35010r.yml` says 88.9, the 3.5 inches in its
+   own product name). With that and the resolution, dpi falls out.
+   `tools/boardgen.py` generates it, the probe's handover carries it, and
+   `panel_config_t` receives it. This is the good case. `HW-11`.
 2. **The flasher.** The bring-up page already sends a measured configuration
    over the console after flashing (`WEB-3`), and the board's physical size
    belongs in that payload alongside the pin map. It is the same handover and
-   it is where a board not in `boards/` gets its number.
+   it is where a board not in `boards/` gets its number: `wmm`, `hmm`, `dmm`.
 3. **A default, stated as one.** A panel that was told nothing assumes
    **150 dpi** — mid-range for the rectangular boards here — and says so in
    its report. A default that is silent is a measurement nobody can question.
+
+**Shape travels the same route and for the same reason.** `panel.shape` is
+`rect` or `round`, it is the only thing that activates the `round` size class,
+and it is the one property here that cannot be derived even in principle: the
+framebuffer of a 240x240 round panel is identical to a square one's. A board
+that says nothing is `rect`, announced rather than assumed — the wrong answer
+puts widgets in corners the glass does not have.
 
 Density is a property of the board, not of the document, so it belongs in
 `panel_config_t` next to the geometry the probe measured, and travels the same
