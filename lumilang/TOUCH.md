@@ -680,6 +680,82 @@ LumiLang document itself under the top-layer holder `sys_nav`, so it is graded
 by the same checker — its own targets are 7 mm and its own gaps are 2 mm,
 and a change to it that breaks that fails the same test.
 
+## 23. Four layers can claim a stroke, and a claim is never partial
+
+Rules 20, 21 and the wake rule each describe one claimant. This is what they
+are together, because the interesting failures are all at the boundaries
+between them and none of them is visible in any one rule.
+
+Four things can take a stroke, and they are strictly ordered:
+
+| | Layer | Claims when | Enforced in |
+|---|---|---|---|
+| 1 | **Wake** | the panel was off when the finger landed | `panel/main/gesture.c` (`wake_t`), wired in `panel_gesture.c`'s read callback |
+| 2 | **System gesture** | the press was in an edge strip and travelled 4 mm inward within 300 ms | `panel/main/gesture.c` (`gest_t`), same read callback |
+| 3 | **Scroll** | the press was on a view that can scroll and travelled 2 mm | LVGL, with the threshold set by `lumilang.c` |
+| 4 | **Tap** | the finger lifted and nothing above took it | `lumilang.c`, on `LV_EVENT_CLICKED` |
+
+> **A layer that claims a stroke cancels every layer below it, and a claim is
+> never partial.**
+
+"Never partial" is the whole sentence. A stroke is not half-claimed: whatever
+takes it takes the press, every sample of the movement, and the lift. The
+three classic bugs are all a partial claim —
+
+- swallow a waking **press** and let the **release** through, and a button
+  fires on lift from a panel that was asleep;
+- swallow press and release but feed the movement to the recogniser anyway,
+  and a sideways brush past a sleeping panel navigates;
+- scroll a list and *also* deliver the tap it started on, and every drag
+  presses something.
+
+Each layer cancels the one below it by a different mechanism, and it is worth
+knowing which, because they fail differently:
+
+1. **Wake** rewrites the sample to a release before anything sees it. LVGL is
+   never told a press happened, so no widget is pressed, no scroll starts and
+   the gesture recogniser is not fed — which is why nothing downstream is left
+   holding half a stroke.
+2. **A system gesture** takes the pointer with `lv_indev_wait_release()`.
+   LVGL's own primitive: the widget under the finger gets
+   `LV_EVENT_PRESS_LOST` instead of a click, and every further press sample is
+   dropped until the finger lifts.
+3. **A scroll** is LVGL's, and this is the one that rests on a single line.
+   The renderer binds a document's `tap` to `LV_EVENT_CLICKED`, and LVGL does
+   not send `CLICKED` when it has turned the press into a scroll. Bind
+   `LV_EVENT_RELEASED` instead — a one-word change that looks harmless — and
+   every scroll fires whatever it started on, silently and on every screen.
+   That is why `plugin/host/scenarios/stroke-precedence.yml` exists and why
+   this rule is written down: the behaviour is correct by construction, and
+   correct-by-construction is exactly what nothing fails when it changes.
+
+### Where the order and the numbers disagree
+
+Layer 2 claims at 4 mm and layer 3 at 2 mm, so on the numbers alone the scroll
+reaches its threshold first and a list at the bottom of the screen would eat
+the way home. Two thresholds cannot be ordered out of that; the strip has to
+belong to one recogniser. It belongs to the gesture layer: **a stroke that
+begins inside the bottom strip never scrolls** (rule 20's last paragraph),
+which `panel_gesture.c` enforces by taking `LV_OBJ_FLAG_SCROLLABLE` off every
+scrolling view for the length of that one stroke — on the screen **and on the
+top layer**, where the settings sheet and the navigation bar live. That second
+half was missing until the stack was written down here and each boundary was
+given a test, and it was invisible for the best possible reason: no document
+in the tree scrolled at all, so there was nothing to pin.
+
+The scroll threshold is 2 mm and not LVGL's own. LVGL decides a drag from a
+tap at a fixed **10 device pixels**, which is 1.5 mm on the bench panel,
+1.9 mm on the 7", 1.0 mm on the 1.28" round one and **0.55 mm** on a 466x466
+AMOLED — a finger's own tremor. `lumilang.c` states it in millimetres like
+everything else here (`SCROLL_LIMIT_MM`, applied with
+`lv_indev_set_scroll_limit()`), because a threshold in pixels is a different
+distance on every panel we ship.
+
+And the opposite failure is worth as much attention as the first one. A press
+that wobbles a pixel or two **must still be a tap**. A threshold set too low
+gives a panel where half the presses do nothing, and nobody reports that as a
+bug — they stop using it.
+
 ## Checklist
 
 - [ ] Every tappable node is at least 7 mm on the glass, target not glyph
@@ -708,3 +784,7 @@ and a change to it that breaks that fails the same test.
 - [ ] Scrolling is for overflow, not a substitute for a layout worth learning
 - [ ] Nothing draggable sits in a system gesture strip, or it claims the strip
       back — and only the left or right one
+- [ ] A stroke that scrolls does not also fire what it started on, and one that
+      moves less than 2 mm still does
+- [ ] Every layer that can claim a stroke claims all of it — the press, the
+      movement and the lift
