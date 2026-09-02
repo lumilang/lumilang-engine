@@ -178,25 +178,100 @@ class TestChecksActuallyRun(unittest.TestCase):
         self.assertEqual(bad, [], "\n".join(bad[:30]))
 
     def test_a_deliberately_bad_ramp_is_caught(self):
-        # A check nobody has seen fail is a check nobody should trust. Flatten
-        # the surface ladder and the ladder rule must say so.
+        # A check nobody has seen fail is a check nobody should trust.
+        #
+        # This used to flatten a source constant and expect the check to
+        # report it. It cannot any more, and that is the change working: the
+        # derivation places surfaces ON the lattice against the surface below,
+        # so a flattened ramp is walked back apart before anything is graded.
+        # What is still worth proving is that `check` itself can say no, so it
+        # is handed a token set directly rather than through the deriver.
+        tok, _ = T.derive("hearth", "", "dark", "colour")
+        tok = dict(tok)
+        tok["surface2"] = tok["surface1"]
+        _, ladder, _ = T.check(tok, "dark", "colour")
+        self.assertIn("surface1->surface2",
+                      [l["step"] for l in ladder if not l["distinct"]])
+
+    def test_a_deliberately_bad_fg_is_caught(self):
+        tok, _ = T.derive("hearth", "", "dark", "colour")
+        tok = dict(tok)
+        tok["fg"] = T.oklch_to_rgb(0.30, 0.01, 40.0)
+        rows, _, _ = T.check(tok, "dark", "colour")
+        self.assertIn("fg/bg", [r["pair"] for r in rows if not r["ok"]])
+
+    def test_a_flattened_ramp_is_repaired_rather_than_reported(self):
+        """The other half of the same statement: what the old test injected is
+        now fixed by construction, and the ladder comes out clear of the floor
+        rather than under it. If this ever fails, the derivation has stopped
+        deriving onto the lattice."""
         saved = dict(T.DATA["directions"]["hearth"]["dark"])
         try:
             T.DATA["directions"]["hearth"]["dark"]["s2"] = saved["s1"]
             g = T.graded("hearth", "", "dark", "colour")
-            steps = [l["step"] for l in g["ladder"] if not l["distinct"]]
-            self.assertIn("surface1->surface2", steps)
+            self.assertEqual(g["fails"], [])
+            step = [l for l in g["ladder"] if l["step"] == "surface1->surface2"][0]
+            self.assertGreaterEqual(step["dL"], T.DATA["ladder"]["colour_dL"])
         finally:
             T.DATA["directions"]["hearth"]["dark"] = saved
 
-    def test_a_deliberately_bad_fg_is_caught(self):
-        saved = T.DATA["directions"]["hearth"]["dark"]["fg"]
+
+class TestRefusalIsVisible(unittest.TestCase):
+    """A floor no representable colour can reach must be SAID, naming the
+    token, the floor and the display class - never answered with the closest
+    miss. That is not a defensive branch: it is the failure mode that produced
+    the hand-made grey tables in the first place, so both implementations are
+    made to do it here, in front of a person.
+
+    The lever is theme.json's own ladder floor, raised past what 0..1 of
+    lightness can hold: four surfaces 0.5 apart need a range of 1.5.
+    """
+
+    FLOOR = 0.5
+
+    def test_python_refuses_and_says_why(self):
+        saved = T.DATA["ladder"]["colour_dL"]
         try:
-            T.DATA["directions"]["hearth"]["dark"]["fg"] = 0.30
-            g = T.graded("hearth", "", "dark", "colour")
-            self.assertIn("fg/bg", [f.get("pair") for f in g["fails"]])
+            T.DATA["ladder"]["colour_dL"] = self.FLOOR
+            with self.assertRaises(T.Unsatisfiable) as e:
+                T.derive("hearth", "", "dark", "colour")
+            msg = str(e.exception)
+            self.assertIn("surface2", msg)          # the token
+            self.assertIn("0.5", msg)               # the floor
+            self.assertIn("colour", msg)            # the display class
+            self.assertEqual(e.exception.token, "surface2")
         finally:
-            T.DATA["directions"]["hearth"]["dark"]["fg"] = saved
+            T.DATA["ladder"]["colour_dL"] = saved
+
+    def test_c_refuses_and_says_why(self):
+        """Same floor, same refusal, from the panel's own deriver - compiled
+        against a header generated from the same mutated numbers, so the two
+        implementations are held to each other on the failure path too."""
+        saved = T.DATA["ladder"]["colour_dL"]
+        try:
+            T.DATA["ladder"]["colour_dL"] = self.FLOOR
+            with tempfile.TemporaryDirectory() as tmp:
+                inc = Path(tmp) / "theme"
+                inc.mkdir()
+                T.header(str(inc / "lumilang_theme_data.h"))
+                exe = Path(tmp) / "probe"
+                cc = shutil.which("cc") or shutil.which("gcc") or "cc"
+                r = subprocess.run(
+                    [cc, "-std=c99", "-O1", "-Wall", "-Wextra", "-Werror",
+                     "-I", tmp, "-I", str(PANEL),
+                     str(PANEL / "theme" / "lumilang_theme.c"),
+                     str(PANEL / "theme" / "lumilang_theme_probe.c"),
+                     "-lm", "-o", str(exe)], capture_output=True, text=True)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                r = subprocess.run([str(exe), "hearth", "-", "dark", "colour", "bwr"],
+                                   capture_output=True, text=True)
+                self.assertNotEqual(r.returncode, 0,
+                                    "the panel returned a near miss instead of refusing")
+                self.assertIn("surface2", r.stderr)
+                self.assertIn("0.5", r.stderr)
+                self.assertIn("colour", r.stderr)
+        finally:
+            T.DATA["ladder"]["colour_dL"] = saved
 
 
 if __name__ == "__main__":

@@ -209,57 +209,285 @@ def apca(txt, bg):
     return 0 if s > -0.1 else (s + 0.027) * 100
 
 
+# ---------------------------------------------------------- the lattice ----
+#
+# The panel cannot show anything but a lattice point. There is no "intended
+# colour" that differs from the one on the glass, so the ideal OKLCH value is
+# an intermediate and not the answer: a constraint is evaluated on the
+# REPRESENTABLE value, and the token walks until the representable value
+# satisfies it. Snapping afterwards and checking that nothing broke is the
+# same work in the wrong order, and the record of what that cost is in
+# ~/research/hearth.md - two source constants hand-tuned until a snap happened
+# to land clear of a floor.
+
+LAT = DATA["lattice"]
+SURFACES = ("bg", "surface1", "surface2", "surface3")
+
+
+class Unsatisfiable(Exception):
+    """No representable colour reaches a floor.
+
+    This is a real case and not a defensive branch. The previous model met it
+    by silently returning the closest miss, and that is how the grey tables
+    came to be made by hand: nobody was told, so somebody noticed by eye and
+    nudged a constant. Naming the token, the constraint, the floor and the
+    display class is the whole difference between "this panel cannot do this"
+    and "this panel is doing something slightly wrong and nobody said".
+    """
+
+    def __init__(self, token, constraint, floor, display, got):
+        self.token, self.constraint = token, constraint
+        self.floor, self.display, self.got = floor, display, got
+        super().__init__(
+            f"{display}: token `{token}` cannot be placed - no representable "
+            f"colour satisfies {constraint} at floor {floor} "
+            f"(closest miss {got})")
+
+
+def _pair_floor(fl, a, b):
+    return fl.get(f"{a}/{b}", fl.get("*", (30, 3.0)))
+
+
+def _bindings(name, placed, fl, ladder, tint=None):
+    """Every floor this token is subject to whose other side is already fixed.
+
+    A pair binds when the LATER of its two tokens is placed, so one pass over
+    the tokens in order enforces each pair exactly once, always against a
+    partner that is already a colour the panel can show. Nothing is checked
+    twice and nothing is checked against an intention.
+    """
+    out = []
+    for a, b in DATA["pairs"]:
+        flc, fw = _pair_floor(fl, a, b)
+        if a == name and b in placed:
+            out.append(("apca", f"{a}/{b}", placed[b], True, flc, fw))
+        elif b == name and a in placed:
+            out.append(("apca", f"{a}/{b}", placed[a], False, flc, fw))
+    if name in ladder:
+        prev, floor, sign = ladder[name]
+        out.append(("ladder", f"{prev}->{name}", placed[prev], sign, floor, None))
+        # A step against the surface below is not enough on a coarse lattice.
+        # The ramp is deliberately not monotone - light mode raises surface1
+        # ABOVE the page and sends surface2 and surface3 below it - so three
+        # consecutive steps can be satisfied by a ladder that folds back onto
+        # itself. On 565 the tint keeps the two apart; on a 16-level grey
+        # panel there is no tint, and the first derived light ladder put
+        # surface2 on exactly the level bg was already using. A card that is
+        # the same colour as the page is not an elevation.
+        for other in SURFACES:
+            if other == name:
+                break
+            out.append(("distinct", f"{other}!={name}", placed[other],
+                        None, floor, None))
+    if name == "accent" and tint is not None:
+        # The one binding that looks forward rather than back. `on_accent` is
+        # placed after `accent`, so without this the accent could settle on a
+        # colour no representable label reads on - which is exactly what
+        # Instrument light did at L 0.55 on a yellow-green seed, and was
+        # answered by hand-tuning the source constant to 0.52 for every seed.
+        flc, fw = _pair_floor(fl, "on_accent", "accent")
+        out.append(("legible", "on_accent/accent", tint, None, flc, fw))
+    return out
+
+
+def _poles(tint):
+    """The two colours `on_accent` is chosen between: near-black and
+    near-white at the theme's own tint, so the label on a button belongs to
+    the same room as the button. The hue is the caller's."""
+    return ((0.16, tint), (0.985, tint * 0.5))
+
+
+def _pole_reaches(accent, i, tint, nh, snap, flc, fw):
+    """Whether pole `i` can reach the floor on this accent AT ALL.
+
+    A pole's |Lc| only grows as it walks outward, so its extreme - the darkest
+    black or the lightest white this panel has - is the whole answer, in one
+    evaluation rather than a walk. Everything else here rests on that: the
+    pole to walk is chosen by reachability, so the walk that runs is the one
+    that succeeds, and `accent` can be asked the forward-looking question
+    below without nesting one search inside another.
+    """
+    c = snap(oklch_to_rgb(0.0 if i == 0 else 1.0, _poles(tint)[i][1], nh))
+    return abs(apca(c, accent)) >= flc and wcag(c, accent) >= fw
+
+
+def _legible_on(accent, tint, nh, snap, flc, fw):
+    """Whether ANY representable on_accent reaches the floor on this accent.
+    It is not enough for an accent to read against the background: it has to
+    be a colour something can be written ON."""
+    return (_pole_reaches(accent, 0, tint, nh, snap, flc, fw) or
+            _pole_reaches(accent, 1, tint, nh, snap, flc, fw))
+
+
+def _unmet(c, bindings, snap):
+    """The first floor this candidate misses, or None. Everything is measured
+    on `c` itself - the snapped colour - and on the snapped partner."""
+    for kind, label, other, sense, flc, fw in bindings:
+        if kind == "apca":
+            txt, bg = (c, other) if sense else (other, c)
+            if abs(apca(txt, bg)) < flc or wcag(txt, bg) < fw:
+                return label, flc
+        elif kind == "distinct":
+            if c == other:
+                return label, flc
+        elif kind == "legible":
+            if not _legible_on(c, other[0], other[1], snap, flc, fw):
+                return label, flc
+        elif kind == "ladder":
+            # Signed on purpose: the ladder is an ORDER, and a surface that
+            # satisfied the step by landing on the wrong side of the one below
+            # it would invert the elevation it exists to express.
+            if c == other or sense * (rgb_to_oklch(c)[0] -
+                                      rgb_to_oklch(other)[0]) < flc:
+                return label, flc
+    return None
+
+
+def _walk(name, L0, C, h, snap, bindings, display):
+    """The nearest representable point at (C, h) that meets every binding.
+
+    Lightness is the search axis because it is the coordinate every floor is
+    stated in; chroma is left to the gamut mapper, which is the one thing that
+    must not move L. The walk is a fixed count of fixed steps, nearest first,
+    positive before negative on a tie - no tolerance, no convergence test, no
+    optimiser - so this file and lumilang_theme.c take the same path and land on
+    the same byte on any compiler.
+
+    Returns (colour, steps), or (None, -1) when the walk runs out - which it
+    does only after covering the whole 0..1 range, so a failure here is a
+    statement about the panel and not about the search. The caller turns that
+    into `Unsatisfiable` once it has run out of alternatives to try.
+    """
+    step, n = LAT["step_L"], LAT["max_steps"]
+    for k in range(n + 1):
+        for sgn in ((0,) if k == 0 else (1, -1)):
+            L = L0 + sgn * k * step
+            if L < 0.0:
+                L = 0.0
+            elif L > 1.0:
+                L = 1.0
+            c = snap(oklch_to_rgb(L, C, h))
+            if _unmet(c, bindings, snap) is None:
+                return c, k
+    return None, -1
+
+
+def _refuse(name, L0, C, h, snap, bindings, display):
+    """Say which token, which floor and which display class - the closest miss
+    is the one thing that must not be returned."""
+    c = snap(oklch_to_rgb(L0, C, h))
+    label, floor = _unmet(c, bindings, snap)
+    raise Unsatisfiable(name, label, floor, display, hexs(c))
+
+
 # --------------------------------------------------------------- derivation --
 
-def _colour_tokens(direction, seed_hex, mode):
+def _colour_tokens(direction, seed_hex, mode, snap=lambda c: c,
+                   display="colour", constrain=True):
+    """The sixteen, derived ONTO what the panel can show.
+
+    Each token gets an ideal (L, C, h) from the direction's ramp exactly as
+    before; what changed is that it is then placed on the lattice by `_walk`,
+    against partners that are themselves already lattice points. `surface3` is
+    the nearest representable colour a full ladder step from the SNAPPED
+    `surface2`, and `on_accent` is the nearest representable near-black or
+    near-white that reaches its floor on the SNAPPED `accent`, because that
+    pair is what a person actually looks at.
+
+    Order is the whole mechanism: a pair binds when the later of its two
+    tokens is placed, so the neutrals go down first and everything that has to
+    read against them follows. `constrain=False` gives the old unbounded
+    derivation, which is what the palette path wants - there the lattice is
+    the ink set and `snap_palette` is the walk.
+    """
     d = DATA["directions"][direction]
     Ls, Cs, hs = rgb_to_oklch(unhex(seed_hex))
     grey_seed = Cs < DATA["grey_seed_chroma"]
     hue = d["default_hue"] if grey_seed else hs
     lo, hi = d["accent_c"]
     accC = DATA["grey_seed_accent_c"] if grey_seed else min(max(Cs, lo), hi)
-    t = {}
     if mode == "night":
         n = DATA["night"]
         r, nh, tint = n["L"], n["hue"], n["tint"]
         pull = ((hue - nh + 540) % 360) - 180
         m = n["hue_pull_max"]
         ah = (nh + max(-m, min(m, pull)) * n["hue_pull_factor"]) % 360
-        def neutral(L, k=1.0):
-            return oklch_to_rgb(L, tint * k, nh)
-        t["fg"] = oklch_to_rgb(r["fg"], 0.045, 75.0)
-        t["accent"] = oklch_to_rgb(r["accent"], 0.09, ah)
-        t["accent_container"] = oklch_to_rgb(r["acc_c"], 0.05, ah)
-        t["on_accent_container"] = oklch_to_rgb(r["on_acc_c"], 0.06, ah)
-        muted_k, sem_c = 2.2, DATA["night"]["semantic_chroma"]
+        muted_k, sem_c = 2.2, n["semantic_chroma"]
+        acc = [("accent", r["accent"], 0.09, ah),
+               ("accent_container", r["acc_c"], 0.05, ah),
+               ("on_accent_container", r["on_acc_c"], 0.06, ah)]
+        fg = ("fg", r["fg"], 0.045, 75.0)
     else:
-        r, tint = d[mode], d["tint"]
-        def neutral(L, k=1.0):
-            return oklch_to_rgb(L, tint * k, hue)
-        t["fg"] = neutral(r["fg"], 0.6)
-        t["accent"] = oklch_to_rgb(r["accent"], accC, hue)
-        t["accent_container"] = oklch_to_rgb(r["acc_c"], accC * 0.5, hue)
-        t["on_accent_container"] = oklch_to_rgb(r["on_acc_c"], accC * 0.6, hue)
+        r, tint, nh = d[mode], d["tint"], hue
         muted_k, sem_c = 2.0, 1.0
-    t["bg"] = neutral(r["bg"])
-    t["surface1"] = neutral(r["s1"])
-    t["surface2"] = neutral(r["s2"])
-    t["surface3"] = neutral(r["s3"])
-    t["outline"] = neutral(r["outline"], 1.6)
-    t["muted"] = neutral(r["muted"], muted_k)
-    # on_accent is whichever of near-black and near-white reads better on the
-    # accent. Deciding it rather than fixing it is what keeps a yellow seed
-    # legible: a fixed white would be unreadable on it and a fixed black
-    # unreadable on a navy one.
-    nh_ = DATA["night"]["hue"] if mode == "night" else hue
-    nt = DATA["night"]["tint"] if mode == "night" else d["tint"]
-    cand = [oklch_to_rgb(0.16, nt, nh_), oklch_to_rgb(0.985, nt * 0.5, nh_)]
-    t["on_accent"] = max(cand, key=lambda c: abs(apca(c, t["accent"])))
-    for k, s in DATA["semantic"].items():
-        if k.startswith("_"):
+        acc = [("accent", r["accent"], accC, hue),
+               ("accent_container", r["acc_c"], accC * 0.5, hue),
+               ("on_accent_container", r["on_acc_c"], accC * 0.6, hue)]
+        fg = ("fg", r["fg"], tint * 0.6, hue)
+
+    # The ladder, as a signed step against the surface below. The floor is the
+    # panel's, and the sign comes from the ramp so a solved surface can never
+    # end up on the wrong side of its neighbour: light mode's s1 sits ABOVE
+    # bg and its s3 BELOW s2, and both of those are elevation.
+    lad_floor = DATA["ladder"]["grey_dL" if display == "grey" else "colour_dL"]
+    ladder = {}
+    for prev, cur, pk, ck in (("bg", "surface1", "bg", "s1"),
+                              ("surface1", "surface2", "s1", "s2"),
+                              ("surface2", "surface3", "s2", "s3")):
+        ladder[cur] = (prev, lad_floor, 1.0 if r[ck] >= r[pk] else -1.0)
+
+    specs = [("bg", r["bg"], tint, nh),
+             ("surface1", r["s1"], tint, nh),
+             ("surface2", r["s2"], tint, nh),
+             ("surface3", r["s3"], tint, nh),
+             fg,
+             ("muted", r["muted"], tint * muted_k, nh),
+             ("outline", r["outline"], tint * 1.6, nh),
+             acc[0], None, acc[1], acc[2]]
+    for k, sm in DATA["semantic"].items():
+        if not k.startswith("_"):
+            specs.append((k, sm["L"][mode], sm["c"] * sem_c, sm["h"]))
+
+    fl = floors_for(mode, display)
+    t, steps = {}, {}
+    for spec in specs:
+        if spec is None:
+            # on_accent is DECIDED, not fixed: whichever of near-black and
+            # near-white has the larger |Lc| on the accent the panel will
+            # SHOW, not on the one that was meant. Then it walks that pole
+            # outward toward the panel's own black or white, and if that pole
+            # cannot reach the floor the other one is tried - the choice is
+            # between two families of representable colours, so both get
+            # asked before anything is called impossible.
+            poles = _poles(tint)
+            c0 = snap(oklch_to_rgb(poles[0][0], poles[0][1], nh))
+            c1 = snap(oklch_to_rgb(poles[1][0], poles[1][1], nh))
+            first = 1 if abs(apca(c1, t["accent"])) > abs(apca(c0, t["accent"])) else 0
+            if not constrain:
+                t["on_accent"], steps["on_accent"] = (c1 if first else c0), 0
+                continue
+            bind = _bindings("on_accent", t, fl, ladder)
+            flc, fw = _pair_floor(fl, "on_accent", "accent")
+            if not _pole_reaches(t["accent"], first, tint, nh, snap, flc, fw):
+                first = 1 - first
+            if not _pole_reaches(t["accent"], first, tint, nh, snap, flc, fw):
+                _refuse("on_accent", poles[first][0], poles[first][1], nh, snap,
+                        bind, display)
+            c, k = _walk("on_accent", poles[first][0], poles[first][1], nh,
+                         snap, bind, display)
+            t["on_accent"], steps["on_accent"] = c, k
             continue
-        t[k] = oklch_to_rgb(s["L"][mode], s["c"] * sem_c, s["h"])
-    return t, dict(hue=round(hue), accent_chroma=round(accC, 3), grey_seed=grey_seed)
+        name, L, C, h = spec
+        if not constrain:
+            t[name], steps[name] = snap(oklch_to_rgb(L, C, h)), 0
+            continue
+        bind = _bindings(name, t, fl, ladder, (tint, nh))
+        c, k = _walk(name, L, C, h, snap, bind, display)
+        if c is None:
+            _refuse(name, L, C, h, snap, bind, display)
+        t[name], steps[name] = c, k
+    return t, dict(hue=round(hue), accent_chroma=round(accC, 3),
+                   grey_seed=grey_seed, walk=steps)
 
 
 def _palette_tokens(direction, seed_hex, palette):
@@ -280,7 +508,12 @@ def _palette_tokens(direction, seed_hex, palette):
     pal = [unhex(h) for h in DATA["palettes"][palette]]
     paper = max(pal, key=lambda c: rgb_to_oklch(c)[0])
     ink = min(pal, key=lambda c: rgb_to_oklch(c)[0])
-    base, meta = _colour_tokens(direction, seed_hex, "light")
+    # The base is an intermediate here and nothing else: what the palette
+    # path actually needs from it is which hue each mark wants, and
+    # `snap_palette` is already a walk onto a lattice - the ink set - chosen
+    # by hue rather than by a distance that lightness would dominate. So the
+    # base is derived unconstrained and the inks do the constraining.
+    base, meta = _colour_tokens(direction, seed_hex, "light", constrain=False)
     marks = [c for c in pal if c != paper]
     danger_ink = snap_palette(base["danger"], marks)
     free = [c for c in marks if c != danger_ink] or [ink]
@@ -325,7 +558,7 @@ def derive(direction, seed_hex="", mode="dark", display="colour", palette="bwr")
     elif display == "palette":
         t, meta = _palette_tokens(direction, seed_hex, palette)
     else:
-        t, meta = _colour_tokens(direction, seed_hex, mode)
+        t, meta = _colour_tokens(direction, seed_hex, mode, snap565, "colour")
     snap = snapper(display, palette)
     tok = {k: snap(v) for k, v in t.items()}
     for a, real in DATA["aliases"].items():
@@ -420,6 +653,22 @@ def header(out=None):
     d, n, s = DATA["directions"], DATA["night"], DATA["semantic"]
     L = []
     w = L.append
+
+    def dbl(x):
+        """A literal C will read as a double.
+
+        `%.17g` of 68.0 is `68`, and `#define LUMILANG_NIGHT_HUE 68` is an int
+        macro whose type depends on where it lands - the same class of defect
+        as LUMILANG_PALETTES being `unsigned int` (24f08f4): fine on the host,
+        fine here by promotion, and a trap the day somebody writes integer
+        arithmetic with it. A generated declaration should be typed by its
+        declaration and never by its literal.
+        """
+        t = "%.17g" % x
+        return t if ("." in t or "e" in t or "E" in t) else t + ".0"
+
+    def u32(h):
+        return "((uint32_t)0x%su)" % h.lstrip("#")
     w("/* GENERATED by lumilang/theme.py header - do not edit.")
     w(" * The numbers behind the token model, from lumilang/theme.json. The")
     w(" * derivation that uses them is in lumilang_theme.c, and lumilang/theme.py is")
@@ -427,39 +676,46 @@ def header(out=None):
     w(" * same answer. Regenerate with:  python3 lumilang/theme.py header  */")
     w("#pragma once")
     w("")
+    w("/* Self-contained: this file names uint8_t and uint32_t, so it includes")
+    w(" * what defines them rather than relying on its includer having done")
+    w(" * so first. */")
+    w("#include <stdint.h>")
+    w("")
     w("typedef struct { double bg, s1, s2, s3, outline, muted, fg, accent, acc_c, on_acc_c; } lumilang_ramp_t;")
     w("typedef struct { const char *id; double default_hue, tint, accent_c_lo, accent_c_hi;")
     w("                 const char *seed; lumilang_ramp_t dark, light; } lumilang_dir_t;")
     w("typedef struct { const char *name; double h, c, L_dark, L_light, L_night; } lumilang_sem_t;")
     w("")
     def ramp(r):
-        return ("{%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g}" %
-                (r["bg"], r["s1"], r["s2"], r["s3"], r["outline"], r["muted"],
-                 r["fg"], r["accent"], r["acc_c"], r["on_acc_c"]))
+        return "{%s}" % ",".join(
+            dbl(r[k]) for k in ("bg", "s1", "s2", "s3", "outline", "muted",
+                                "fg", "accent", "acc_c", "on_acc_c"))
     w("static const lumilang_dir_t LUMILANG_DIRS[] = {")
     for k, v in d.items():
-        w('  {"%s", %.17g, %.17g, %.17g, %.17g, "%s",' %
-          (k, v["default_hue"], v["tint"], v["accent_c"][0], v["accent_c"][1], v["seed"]))
+        w('  {"%s", %s, %s, %s, %s, "%s",' %
+          (k, dbl(v["default_hue"]), dbl(v["tint"]), dbl(v["accent_c"][0]),
+           dbl(v["accent_c"][1]), v["seed"]))
         w("   %s," % ramp(v["dark"]))
         w("   %s}," % ramp(v["light"]))
     w("};")
     w("#define LUMILANG_N_DIRS (sizeof(LUMILANG_DIRS) / sizeof(LUMILANG_DIRS[0]))")
     w("")
     w("static const lumilang_ramp_t LUMILANG_NIGHT = %s;" % ramp(n["L"]))
-    w("#define LUMILANG_NIGHT_HUE %.17g" % n["hue"])
-    w("#define LUMILANG_NIGHT_TINT %.17g" % n["tint"])
-    w("#define LUMILANG_NIGHT_PULL_MAX %.17g" % n["hue_pull_max"])
-    w("#define LUMILANG_NIGHT_PULL_FACTOR %.17g" % n["hue_pull_factor"])
-    w("#define LUMILANG_NIGHT_SEM_C %.17g" % n["semantic_chroma"])
-    w("#define LUMILANG_GREY_SEED_C %.17g" % DATA["grey_seed_chroma"])
-    w("#define LUMILANG_GREY_SEED_ACCENT_C %.17g" % DATA["grey_seed_accent_c"])
+    w("#define LUMILANG_NIGHT_HUE %s" % dbl(n["hue"]))
+    w("#define LUMILANG_NIGHT_TINT %s" % dbl(n["tint"]))
+    w("#define LUMILANG_NIGHT_PULL_MAX %s" % dbl(n["hue_pull_max"]))
+    w("#define LUMILANG_NIGHT_PULL_FACTOR %s" % dbl(n["hue_pull_factor"]))
+    w("#define LUMILANG_NIGHT_SEM_C %s" % dbl(n["semantic_chroma"]))
+    w("#define LUMILANG_GREY_SEED_C %s" % dbl(DATA["grey_seed_chroma"]))
+    w("#define LUMILANG_GREY_SEED_ACCENT_C %s" % dbl(DATA["grey_seed_accent_c"]))
     w("")
     w("static const lumilang_sem_t LUMILANG_SEM[] = {")
     for k, v in s.items():
         if k.startswith("_"):
             continue
-        w('  {"%s", %.17g, %.17g, %.17g, %.17g, %.17g},' %
-          (k, v["h"], v["c"], v["L"]["dark"], v["L"]["light"], v["L"]["night"]))
+        w('  {"%s", %s},' % (k, ",".join(
+            dbl(x) for x in (v["h"], v["c"], v["L"]["dark"], v["L"]["light"],
+                             v["L"]["night"]))))
     w("};")
     w("#define LUMILANG_N_SEM (sizeof(LUMILANG_SEM) / sizeof(LUMILANG_SEM[0]))")
     w("")
@@ -484,25 +740,58 @@ def header(out=None):
     w("")
     w("/* 4-bit grey and 1-bit: not derived, chosen. See theme.json. */")
     for pol in ("light", "dark"):
-        w("static const unsigned char LUMILANG_GREY_%s[LUMILANG_N_TOKENS] = {%s};" %
+        w("static const uint8_t LUMILANG_GREY_%s[LUMILANG_N_TOKENS] = {%s};" %
           (pol.upper(), ",".join(str(DATA["grey"][pol][t]) for t in DATA["tokens"])))
     m = DATA["mono"]
     for pol in ("light", "dark"):
         bits = ["1" if t in m["ink_tokens"] else "0" for t in DATA["tokens"]]
-        w("static const unsigned char LUMILANG_MONO_INK_%s[LUMILANG_N_TOKENS] = {%s};" %
+        w("static const uint8_t LUMILANG_MONO_INK_%s[LUMILANG_N_TOKENS] = {%s};" %
           (pol.upper(), ",".join(bits)))
-    w('#define LUMILANG_MONO_LIGHT_INK 0x%sU' % m["light"]["ink"].lstrip("#"))
-    w('#define LUMILANG_MONO_LIGHT_PAPER 0x%sU' % m["light"]["paper"].lstrip("#"))
-    w('#define LUMILANG_MONO_DARK_INK 0x%sU' % m["dark"]["ink"].lstrip("#"))
-    w('#define LUMILANG_MONO_DARK_PAPER 0x%sU' % m["dark"]["paper"].lstrip("#"))
+    w("#define LUMILANG_MONO_LIGHT_INK %s" % u32(m["light"]["ink"]))
+    w("#define LUMILANG_MONO_LIGHT_PAPER %s" % u32(m["light"]["paper"]))
+    w("#define LUMILANG_MONO_DARK_INK %s" % u32(m["dark"]["ink"]))
+    w("#define LUMILANG_MONO_DARK_PAPER %s" % u32(m["dark"]["paper"]))
     w("")
     w("static const struct { const char *name; int n; uint32_t c[8]; } LUMILANG_PALETTES[] = {")
     for k, v in DATA["palettes"].items():
         if k.startswith("_"):
             continue
-        w('  {"%s", %d, {%s}},' % (k, len(v), ",".join("0x%sU" % h.lstrip("#") for h in v)))
+        w('  {"%s", %d, {%s}},' % (k, len(v), ",".join(u32(h) for h in v)))
     w("};")
     w("#define LUMILANG_N_PALETTES (sizeof(LUMILANG_PALETTES) / sizeof(LUMILANG_PALETTES[0]))")
+    w("")
+    w("/* The floors, as the DERIVATION reads them and not only the check.")
+    w(" * A token is placed on the lattice by walking until the representable")
+    w(" * value clears its floor, so the two implementations and the checker")
+    w(" * all have to be reading one table - which is this one, generated from")
+    w(" * lumilang/theme.json, with the `*` fallback already resolved per pair so")
+    w(" * the panel carries no lookup logic of its own. */")
+    w("typedef struct { uint8_t a, b; } lumilang_pair_t;")
+    idx = {t: i for i, t in enumerate(DATA["tokens"])}
+    w("static const lumilang_pair_t LUMILANG_PAIRS[] = {%s};" %
+      ",".join("{%d,%d}" % (idx[a_], idx[b_]) for a_, b_ in DATA["pairs"]))
+    w("#define LUMILANG_N_PAIRS (sizeof(LUMILANG_PAIRS) / sizeof(LUMILANG_PAIRS[0]))")
+    w("")
+    w("typedef struct { const char *id; uint8_t lc[LUMILANG_N_PAIRS];")
+    w("                 double wc[LUMILANG_N_PAIRS]; } lumilang_floors_t;")
+    w("static const lumilang_floors_t LUMILANG_FLOORS[] = {")
+    classes = ("colour", "night", "grey", "mono", "palette")
+    for i, cls in enumerate(classes):
+        fl = DATA["floors"][cls]
+        res = [fl.get("%s/%s" % (a_, b_), fl.get("*", (30, 3.0)))
+               for a_, b_ in DATA["pairs"]]
+        w('  {"%s", {%s},' % (cls, ",".join(str(int(r[0])) for r in res)))
+        w("   {%s}}," % ",".join(dbl(float(r[1])) for r in res))
+    w("};")
+    for i, cls in enumerate(classes):
+        w("#define LUMILANG_FLOOR_%s %d" % (cls.upper(), i))
+    w("")
+    w("/* The walk. Fixed step, fixed count, no tolerance and no convergence")
+    w(" * test, so this file and lumilang/theme.py take the same path. */")
+    w("#define LUMILANG_LATTICE_STEP %s" % dbl(DATA["lattice"]["step_L"]))
+    w("#define LUMILANG_LATTICE_MAX_STEPS %d" % int(DATA["lattice"]["max_steps"]))
+    w("#define LUMILANG_LADDER_DL %s" % dbl(DATA["ladder"]["colour_dL"]))
+    w("#define LUMILANG_LADDER_GREY_DL %s" % dbl(DATA["ladder"]["grey_dL"]))
     text = "\n".join(L) + "\n"
     if out:
         Path(out).write_text(text)

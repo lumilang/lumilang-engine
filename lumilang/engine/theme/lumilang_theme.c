@@ -163,6 +163,10 @@ static uint32_t snap_mono(uint32_t c)
     return luma(c) >= 128.0 ? 0xffffffu : 0x000000u;
 }
 
+/* The palette path's base is 24-bit: its lattice is the ink set, and
+ * snap_palette below is the walk onto it. */
+static uint32_t snap_none(uint32_t c) { return c; }
+
 static double hue_dist(double a, double b)
 {
     double d = fmod(a - b + 540.0, 360.0) - 180.0;
@@ -202,6 +206,148 @@ static uint32_t snap_palette(uint32_t c, const uint32_t *pal, int n)
     return pal[best];
 }
 
+/* ------------------------------------------------------------ the lattice --
+ *
+ * The panel cannot show anything but a lattice point. There is no "intended
+ * colour" that differs from the one on the glass, so the ideal OKLCH value is
+ * an intermediate and not the answer: a constraint is evaluated on the
+ * REPRESENTABLE value, and a token walks until the representable value
+ * satisfies it. Deriving into continuous space and snapping afterwards is the
+ * same work in the wrong order, and what that cost is on the record - two
+ * source constants hand-tuned until a snap happened to land clear of a floor.
+ *
+ * The walk is a fixed count of fixed steps in lightness - the coordinate every
+ * floor is stated in - nearest first, positive before negative on a tie. No
+ * tolerance, no convergence test, no optimiser: lumilang/theme.py takes exactly
+ * this path and lumilang/test_theme.py holds the two to the same byte, which a
+ * floating-point solver that converged differently on two compilers would
+ * destroy. Cost is one oklch_to_rgb, one snap and at most a handful of APCA
+ * evaluations per step; over every direction, mode and seed measured, 0.19 %
+ * of token placements walk at all and the worst walks 6 steps.
+ */
+
+typedef uint32_t (*lumilang_snap_fn)(uint32_t);
+
+enum { BIND_APCA, BIND_LADDER, BIND_DISTINCT, BIND_LEGIBLE };
+
+typedef struct {
+    int kind;
+    int a, b;            /* token indices, so a refusal can name the constraint */
+    uint32_t other;      /* the partner, itself already a lattice point */
+    double sense;        /* apca: >0 = the candidate is the text. ladder: sign */
+    double flc, fw;      /* the floors, from LUMILANG_FLOORS */
+} lumilang_bind_t;
+
+#define LUMILANG_MAX_BINDS 8
+
+/* WCAG 2's ratio, kept alongside APCA because theme.json states both and the
+ * derivation has to clear the same two floors the check grades against. */
+static double rel_lum(uint32_t c)
+{
+    return 0.2126 * srgb_to_lin(((c >> 16) & 0xff) / 255.0) +
+           0.7152 * srgb_to_lin(((c >> 8) & 0xff) / 255.0) +
+           0.0722 * srgb_to_lin((c & 0xff) / 255.0);
+}
+
+static double wcag(uint32_t a, uint32_t b)
+{
+    double la = rel_lum(a), lb = rel_lum(b);
+    double hi = la > lb ? la : lb, lo = la > lb ? lb : la;
+    return (hi + 0.05) / (lo + 0.05);
+}
+
+/* The two colours `on_accent` is chosen between: near-black and near-white at
+ * the theme's own tint, so the label on a button belongs to the same room as
+ * the button. Index 0 is the dark pole and 1 the light one. */
+static void pole(int i, double tint, double *L, double *C)
+{
+    *L = i == 0 ? 0.16 : 0.985;
+    *C = i == 0 ? tint : tint * 0.5;
+}
+
+/* Whether pole `i` can reach the floor on this accent AT ALL.
+ *
+ * A pole's |Lc| only grows as it walks outward, so its extreme - the darkest
+ * black or the lightest white this panel has - is the whole answer, in one
+ * evaluation rather than a walk. Everything else rests on that: the pole that
+ * gets walked is chosen by reachability, so the walk that runs is the one that
+ * succeeds, and `accent` can be asked the forward-looking question below
+ * without nesting one search inside another. */
+static bool pole_reaches(uint32_t accent, int i, double tint, double nh,
+                         lumilang_snap_fn snap, double flc, double fw)
+{
+    double pl, pc;
+    pole(i, tint, &pl, &pc);
+    uint32_t c = snap(oklch_to_rgb(i == 0 ? 0.0 : 1.0, pc, nh));
+    double lc = apca(c, accent);
+    if (lc < 0) lc = -lc;
+    return lc >= flc && wcag(c, accent) >= fw;
+}
+
+/* It is not enough for an accent to read against the background: it has to be
+ * a colour something can be written ON. */
+static bool legible_on(uint32_t accent, double tint, double nh,
+                       lumilang_snap_fn snap, double flc, double fw)
+{
+    return pole_reaches(accent, 0, tint, nh, snap, flc, fw) ||
+           pole_reaches(accent, 1, tint, nh, snap, flc, fw);
+}
+
+/* The first floor this candidate misses, or none. Everything is measured on
+ * `c` itself - the snapped colour - and on the snapped partner. */
+static bool unmet(uint32_t c, const lumilang_bind_t *b, int nb, lumilang_snap_fn snap,
+                  double tint, double nh, const lumilang_bind_t **why)
+{
+    for (int i = 0; i < nb; i++) {
+        bool bad = false;
+        if (b[i].kind == BIND_APCA) {
+            uint32_t txt = b[i].sense > 0 ? c : b[i].other;
+            uint32_t bg = b[i].sense > 0 ? b[i].other : c;
+            double lc = apca(txt, bg);
+            if (lc < 0) lc = -lc;
+            bad = lc < b[i].flc || wcag(txt, bg) < b[i].fw;
+        } else if (b[i].kind == BIND_DISTINCT) {
+            bad = c == b[i].other;
+        } else if (b[i].kind == BIND_LEGIBLE) {
+            bad = !legible_on(c, tint, nh, snap, b[i].flc, b[i].fw);
+        } else {
+            /* Signed on purpose: the ladder is an ORDER, and a surface that
+             * satisfied the step by landing on the wrong side of the one below
+             * it would invert the elevation it exists to express. */
+            bad = c == b[i].other ||
+                  b[i].sense * (rgb_to_oklch(c).L - rgb_to_oklch(b[i].other).L) < b[i].flc;
+        }
+        if (bad) {
+            if (why) *why = &b[i];
+            return true;
+        }
+    }
+    return false;
+}
+
+/* The nearest representable point at (C, h) meeting every binding. Returns
+ * false when the walk runs out, which it does only after covering the whole
+ * 0..1 range - so a failure here is a statement about the panel. */
+static bool lattice_walk(double L0, double C, double h, lumilang_snap_fn snap,
+                         const lumilang_bind_t *b, int nb, double tint, double nh,
+                         uint32_t *out)
+{
+    for (int k = 0; k <= LUMILANG_LATTICE_MAX_STEPS; k++) {
+        for (int j = 0; j < (k == 0 ? 1 : 2); j++) {
+            int sgn = j == 0 ? 1 : -1;
+            double L = L0 + (double) (sgn * k) * LUMILANG_LATTICE_STEP;
+            if (L < 0.0) L = 0.0;
+            else if (L > 1.0) L = 1.0;
+            uint32_t c = snap(oklch_to_rgb(L, C, h));
+            if (!unmet(c, b, nb, snap, tint, nh, NULL)) {
+                *out = c;
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 /* ------------------------------------------------------------------ state -- */
 
 static lumilang_theme_cfg_t s_cfg;
@@ -218,7 +364,7 @@ static int tok_index(const char *name)
     return -1;
 }
 
-#define T(name) s_tok[tok_index(name)]
+#define T(name) tok[tok_index(name)]
 
 static const lumilang_dir_t *find_dir(const char *id)
 {
@@ -248,8 +394,106 @@ static lumilang_mode_t effective_mode(lumilang_mode_t m, lumilang_display_t d)
     return m;
 }
 
-/* The sixteen, before quantisation. Writes into s_tok. */
-static void derive_colour(const lumilang_dir_t *d, uint32_t seed, lumilang_mode_t mode)
+/* Which of theme.json's floor tables grades this combination. Saying it once,
+ * here, is why the derivation and the check cannot drift apart. */
+static int floor_class(lumilang_mode_t mode, lumilang_display_t display)
+{
+    switch (display) {
+    case LUMILANG_DISPLAY_GREY:    return LUMILANG_FLOOR_GREY;
+    case LUMILANG_DISPLAY_MONO:    return LUMILANG_FLOOR_MONO;
+    case LUMILANG_DISPLAY_PALETTE: return LUMILANG_FLOOR_PALETTE;
+    default: return mode == LUMILANG_MODE_NIGHT ? LUMILANG_FLOOR_NIGHT : LUMILANG_FLOOR_COLOUR;
+    }
+}
+
+/* Why a theme was refused: the token, the floor and the display class.
+ *
+ * Returning the closest miss instead is how the grey tables came to be made by
+ * hand - the model said nothing, somebody noticed by eye, and a constant got
+ * nudged. A refusal that names what could not be satisfied is the difference
+ * between "this panel cannot do this" and "this panel is doing something
+ * slightly wrong and nobody said". */
+static char s_err[160];
+
+const char *lumilang_theme_error(void) { return s_err; }
+
+/* Every floor this token is subject to whose other side is already fixed.
+ *
+ * A pair binds when the LATER of its two tokens is placed, so one pass over
+ * the tokens in order enforces each pair exactly once, always against a
+ * partner that is already a colour the panel can show. */
+static const char *const LUMILANG_SURFACES[] = {"bg", "surface1", "surface2", "surface3"};
+#define LUMILANG_N_SURFACES (sizeof(LUMILANG_SURFACES) / sizeof(LUMILANG_SURFACES[0]))
+
+static int bindings(lumilang_bind_t *b, int idx, const uint32_t *tok,
+                    const bool *placed, const lumilang_floors_t *fl,
+                    const int *lad_prev, const double *lad_sign, double lad_dl)
+{
+    int n = 0;
+    for (unsigned i = 0; i < LUMILANG_N_PAIRS; i++) {
+        int pa = LUMILANG_PAIRS[i].a, pb = LUMILANG_PAIRS[i].b;
+        if (pa == idx && placed[pb]) {
+            lumilang_bind_t x = {BIND_APCA, pa, pb, tok[pb], 1.0, fl->lc[i], fl->wc[i]};
+            b[n++] = x;
+        } else if (pb == idx && placed[pa]) {
+            lumilang_bind_t x = {BIND_APCA, pa, pb, tok[pa], -1.0, fl->lc[i], fl->wc[i]};
+            b[n++] = x;
+        }
+    }
+    if (lad_prev[idx] >= 0) {
+        lumilang_bind_t x = {BIND_LADDER, lad_prev[idx], idx, tok[lad_prev[idx]],
+                          lad_sign[idx], lad_dl, 0.0};
+        b[n++] = x;
+        /* A step against the surface below is not enough on a coarse lattice.
+         * The ramp is deliberately not monotone - light mode raises surface1
+         * ABOVE the page and sends surface2 and surface3 below it - so three
+         * consecutive steps can be satisfied by a ladder that folds back onto
+         * itself. On 565 the tint keeps the two apart; on a 16-level grey
+         * panel there is no tint, and the first derived light ladder put
+         * surface2 on exactly the level bg was already using. A card the same
+         * colour as the page is not an elevation. */
+        for (unsigned j = 0; j < LUMILANG_N_SURFACES; j++) {
+            int sj = tok_index(LUMILANG_SURFACES[j]);
+            if (sj == idx) break;
+            lumilang_bind_t y = {BIND_DISTINCT, sj, idx, tok[sj], 0.0, lad_dl, 0.0};
+            b[n++] = y;
+        }
+    }
+    return n;
+}
+
+static void refuse(const lumilang_bind_t *w, int idx, lumilang_display_t display,
+                   uint32_t miss)
+{
+    const char *sep = w->kind == BIND_LADDER ? "->"
+                    : w->kind == BIND_DISTINCT ? "!=" : "/";
+    snprintf(s_err, sizeof(s_err),
+             "%s: token `%s` cannot be placed - no representable colour "
+             "satisfies %s%s%s at floor %g (closest miss #%06x)",
+             lumilang_theme_display_name(display), LUMILANG_TOKENS[idx],
+             LUMILANG_TOKENS[w->a], sep, LUMILANG_TOKENS[w->b], w->flc,
+             (unsigned) miss);
+}
+
+typedef struct { const char *name; double L, C, h; } lumilang_spec_t;
+
+/* The sixteen, derived ONTO what the panel can show.
+ *
+ * Each token gets an ideal (L, C, h) from the direction's ramp exactly as
+ * before; what changed is that it is then placed on the lattice, against
+ * partners that are themselves already lattice points. `surface3` is the
+ * nearest representable colour a full ladder step from the SNAPPED
+ * `surface2`, and `on_accent` is the nearest representable near-black or
+ * near-white that reaches its floor on the SNAPPED `accent`, because that
+ * pair is what a person actually looks at.
+ *
+ * Order is the whole mechanism: the neutrals go down first and everything
+ * that has to read against them follows. `constrain == false` gives the old
+ * unbounded derivation, which is what the palette path wants - there the
+ * lattice is the ink set and snap_palette is the walk. */
+static bool derive_colour(uint32_t *tok, const lumilang_dir_t *d, uint32_t seed,
+                          lumilang_mode_t mode, lumilang_snap_fn snap, int fclass,
+                          bool constrain, lumilang_display_t display)
 {
     lch_t s = rgb_to_oklch(seed);
     bool grey_seed = s.C < LUMILANG_GREY_SEED_C;
@@ -258,7 +502,7 @@ static void derive_colour(const lumilang_dir_t *d, uint32_t seed, lumilang_mode_
                             : (s.C < d->accent_c_lo ? d->accent_c_lo
                                : s.C > d->accent_c_hi ? d->accent_c_hi : s.C);
     const lumilang_ramp_t *r;
-    double nh, tint, muted_k, sem_c;
+    double nh, tint, muted_k, sem_c, ah = hue;
 
     if (mode == LUMILANG_MODE_NIGHT) {
         r = &LUMILANG_NIGHT;
@@ -272,61 +516,166 @@ static void derive_colour(const lumilang_dir_t *d, uint32_t seed, lumilang_mode_
         double pull = fmod(hue - LUMILANG_NIGHT_HUE + 540.0, 360.0) - 180.0;
         if (pull > LUMILANG_NIGHT_PULL_MAX) pull = LUMILANG_NIGHT_PULL_MAX;
         if (pull < -LUMILANG_NIGHT_PULL_MAX) pull = -LUMILANG_NIGHT_PULL_MAX;
-        double ah = fmod(LUMILANG_NIGHT_HUE + pull * LUMILANG_NIGHT_PULL_FACTOR, 360.0);
+        ah = fmod(LUMILANG_NIGHT_HUE + pull * LUMILANG_NIGHT_PULL_FACTOR, 360.0);
         if (ah < 0) ah += 360.0;
-        T("fg") = oklch_to_rgb(r->fg, 0.045, 75.0);
-        T("accent") = oklch_to_rgb(r->accent, 0.09, ah);
-        T("accent_container") = oklch_to_rgb(r->acc_c, 0.05, ah);
-        T("on_accent_container") = oklch_to_rgb(r->on_acc_c, 0.06, ah);
     } else {
         r = mode == LUMILANG_MODE_DARK ? &d->dark : &d->light;
         nh = hue;
         tint = d->tint;
         muted_k = 2.0;
         sem_c = 1.0;
-        T("fg") = oklch_to_rgb(r->fg, tint * 0.6, hue);
-        T("accent") = oklch_to_rgb(r->accent, accC, hue);
-        T("accent_container") = oklch_to_rgb(r->acc_c, accC * 0.5, hue);
-        T("on_accent_container") = oklch_to_rgb(r->on_acc_c, accC * 0.6, hue);
     }
-    T("bg") = oklch_to_rgb(r->bg, tint, nh);
-    T("surface1") = oklch_to_rgb(r->s1, tint, nh);
-    T("surface2") = oklch_to_rgb(r->s2, tint, nh);
-    T("surface3") = oklch_to_rgb(r->s3, tint, nh);
-    T("outline") = oklch_to_rgb(r->outline, tint * 1.6, nh);
-    T("muted") = oklch_to_rgb(r->muted, tint * muted_k, nh);
 
-    /* on_accent is whichever of near-black and near-white reads better ON the
-     * accent, decided rather than fixed. A fixed white is unreadable on a
-     * yellow seed's accent and a fixed black on a navy one, and a person who
-     * picked yellow did not ask for an unreadable button. */
-    uint32_t cand[2] = {oklch_to_rgb(0.16, tint, nh), oklch_to_rgb(0.985, tint * 0.5, nh)};
-    double a0 = fabs(apca(cand[0], T("accent"))), a1 = fabs(apca(cand[1], T("accent")));
-    T("on_accent") = a1 > a0 ? cand[1] : cand[0];
-
+    lumilang_spec_t spec[LUMILANG_N_TOKENS];
+    int ns = 0;
+    spec[ns].name = "bg";       spec[ns].L = r->bg;      spec[ns].C = tint;         spec[ns++].h = nh;
+    spec[ns].name = "surface1"; spec[ns].L = r->s1;      spec[ns].C = tint;         spec[ns++].h = nh;
+    spec[ns].name = "surface2"; spec[ns].L = r->s2;      spec[ns].C = tint;         spec[ns++].h = nh;
+    spec[ns].name = "surface3"; spec[ns].L = r->s3;      spec[ns].C = tint;         spec[ns++].h = nh;
+    if (mode == LUMILANG_MODE_NIGHT) {
+        spec[ns].name = "fg";   spec[ns].L = r->fg;      spec[ns].C = 0.045;        spec[ns++].h = 75.0;
+    } else {
+        spec[ns].name = "fg";   spec[ns].L = r->fg;      spec[ns].C = tint * 0.6;   spec[ns++].h = hue;
+    }
+    spec[ns].name = "muted";    spec[ns].L = r->muted;   spec[ns].C = tint * muted_k; spec[ns++].h = nh;
+    spec[ns].name = "outline";  spec[ns].L = r->outline; spec[ns].C = tint * 1.6;   spec[ns++].h = nh;
+    if (mode == LUMILANG_MODE_NIGHT) {
+        spec[ns].name = "accent";              spec[ns].L = r->accent;   spec[ns].C = 0.09; spec[ns++].h = ah;
+        spec[ns].name = NULL;                  spec[ns].L = 0;           spec[ns].C = 0;    spec[ns++].h = 0;
+        spec[ns].name = "accent_container";    spec[ns].L = r->acc_c;    spec[ns].C = 0.05; spec[ns++].h = ah;
+        spec[ns].name = "on_accent_container"; spec[ns].L = r->on_acc_c; spec[ns].C = 0.06; spec[ns++].h = ah;
+    } else {
+        spec[ns].name = "accent";              spec[ns].L = r->accent;   spec[ns].C = accC;       spec[ns++].h = hue;
+        spec[ns].name = NULL;                  spec[ns].L = 0;           spec[ns].C = 0;          spec[ns++].h = 0;
+        spec[ns].name = "accent_container";    spec[ns].L = r->acc_c;    spec[ns].C = accC * 0.5; spec[ns++].h = hue;
+        spec[ns].name = "on_accent_container"; spec[ns].L = r->on_acc_c; spec[ns].C = accC * 0.6; spec[ns++].h = hue;
+    }
     for (unsigned i = 0; i < LUMILANG_N_SEM; i++) {
         const lumilang_sem_t *e = &LUMILANG_SEM[i];
-        double L = mode == LUMILANG_MODE_DARK ? e->L_dark
-                 : mode == LUMILANG_MODE_LIGHT ? e->L_light : e->L_night;
-        s_tok[tok_index(e->name)] = oklch_to_rgb(L, e->c * sem_c, e->h);
+        spec[ns].name = e->name;
+        spec[ns].L = mode == LUMILANG_MODE_DARK ? e->L_dark
+                   : mode == LUMILANG_MODE_LIGHT ? e->L_light : e->L_night;
+        spec[ns].C = e->c * sem_c;
+        spec[ns++].h = e->h;
     }
+
+    /* The ladder, as a signed step against the surface below. The floor is the
+     * panel's, and the sign comes from the ramp, so a solved surface can never
+     * end up on the wrong side of its neighbour: light mode's s1 sits ABOVE bg
+     * and its s3 BELOW s2, and both of those are elevation. */
+    double lad_dl = display == LUMILANG_DISPLAY_GREY ? LUMILANG_LADDER_GREY_DL
+                                                  : LUMILANG_LADDER_DL;
+    int lad_prev[LUMILANG_N_TOKENS];
+    double lad_sign[LUMILANG_N_TOKENS];
+    bool placed[LUMILANG_N_TOKENS];
+    for (unsigned i = 0; i < LUMILANG_N_TOKENS; i++) {
+        lad_prev[i] = -1;
+        lad_sign[i] = 0.0;
+        placed[i] = false;
+    }
+    const double rung[LUMILANG_N_SURFACES] = {r->bg, r->s1, r->s2, r->s3};
+    for (unsigned i = 1; i < LUMILANG_N_SURFACES; i++) {
+        int idx = tok_index(LUMILANG_SURFACES[i]);
+        lad_prev[idx] = tok_index(LUMILANG_SURFACES[i - 1]);
+        lad_sign[idx] = rung[i] >= rung[i - 1] ? 1.0 : -1.0;
+    }
+
+    const lumilang_floors_t *fl = &LUMILANG_FLOORS[fclass];
+    int i_accent = tok_index("accent"), i_on_accent = tok_index("on_accent");
+    int i_oa_pair = -1;
+    for (unsigned i = 0; i < LUMILANG_N_PAIRS; i++)
+        if (LUMILANG_PAIRS[i].a == i_on_accent && LUMILANG_PAIRS[i].b == i_accent)
+            i_oa_pair = (int) i;
+
+    for (int si = 0; si < ns; si++) {
+        lumilang_bind_t b[LUMILANG_MAX_BINDS];
+        if (spec[si].name == NULL) {
+            /* on_accent is DECIDED, not fixed: whichever of near-black and
+             * near-white has the larger |Lc| on the accent the panel will
+             * SHOW, not on the one that was meant. Then it walks that pole
+             * outward toward the panel's own black or white. The pole is
+             * chosen by reachability first, so the walk that runs is the one
+             * that succeeds. */
+            double l0, c0_, l1, c1_;
+            pole(0, tint, &l0, &c0_);
+            pole(1, tint, &l1, &c1_);
+            uint32_t cd = snap(oklch_to_rgb(l0, c0_, nh));
+            uint32_t cw = snap(oklch_to_rgb(l1, c1_, nh));
+            double ad = fabs(apca(cd, tok[i_accent])), aw = fabs(apca(cw, tok[i_accent]));
+            int first = aw > ad ? 1 : 0;
+            if (!constrain) {
+                tok[i_on_accent] = first ? cw : cd;
+                placed[i_on_accent] = true;
+                continue;
+            }
+            double flc = LUMILANG_FLOORS[fclass].lc[i_oa_pair];
+            double fw = LUMILANG_FLOORS[fclass].wc[i_oa_pair];
+            int nb = bindings(b, i_on_accent, tok, placed, fl, lad_prev, lad_sign, lad_dl);
+            if (!pole_reaches(tok[i_accent], first, tint, nh, snap, flc, fw))
+                first = 1 - first;
+            if (!pole_reaches(tok[i_accent], first, tint, nh, snap, flc, fw)) {
+                double pl, pc;
+                pole(first, tint, &pl, &pc);
+                uint32_t miss = snap(oklch_to_rgb(pl, pc, nh));
+                const lumilang_bind_t *why = NULL;
+                unmet(miss, b, nb, snap, tint, nh, &why);
+                if (why) refuse(why, i_on_accent, display, miss);
+                return false;
+            }
+            double pl, pc;
+            pole(first, tint, &pl, &pc);
+            if (!lattice_walk(pl, pc, nh, snap, b, nb, tint, nh, &tok[i_on_accent]))
+                return false;
+            placed[i_on_accent] = true;
+            continue;
+        }
+        int idx = tok_index(spec[si].name);
+        if (!constrain) {
+            tok[idx] = snap(oklch_to_rgb(spec[si].L, spec[si].C, spec[si].h));
+            placed[idx] = true;
+            continue;
+        }
+        int nb = bindings(b, idx, tok, placed, fl, lad_prev, lad_sign, lad_dl);
+        if (idx == i_accent) {
+            /* The one binding that looks forward rather than back. `on_accent`
+             * is placed after `accent`, so without this the accent could
+             * settle on a colour no representable label reads on - which is
+             * exactly what Instrument light did at L 0.55 on a yellow-green
+             * seed, and was answered by hand-tuning the source constant to
+             * 0.52 for every seed. */
+            lumilang_bind_t x = {BIND_LEGIBLE, i_on_accent, i_accent, 0, 0.0,
+                              LUMILANG_FLOORS[fclass].lc[i_oa_pair],
+                              LUMILANG_FLOORS[fclass].wc[i_oa_pair]};
+            b[nb++] = x;
+        }
+        if (!lattice_walk(spec[si].L, spec[si].C, spec[si].h, snap, b, nb,
+                          tint, nh, &tok[idx])) {
+            uint32_t miss = snap(oklch_to_rgb(spec[si].L, spec[si].C, spec[si].h));
+            const lumilang_bind_t *why = NULL;
+            unmet(miss, b, nb, snap, tint, nh, &why);
+            if (why) refuse(why, idx, display, miss);
+            return false;
+        }
+        placed[idx] = true;
+    }
+    return true;
 }
 
-static void derive_mono(lumilang_mode_t mode)
+static void derive_mono(uint32_t *tok, lumilang_mode_t mode)
 {
     uint32_t ink = mode == LUMILANG_MODE_DARK ? LUMILANG_MONO_DARK_INK : LUMILANG_MONO_LIGHT_INK;
     uint32_t paper = mode == LUMILANG_MODE_DARK ? LUMILANG_MONO_DARK_PAPER : LUMILANG_MONO_LIGHT_PAPER;
     const unsigned char *isink = mode == LUMILANG_MODE_DARK ? LUMILANG_MONO_INK_DARK
                                                          : LUMILANG_MONO_INK_LIGHT;
-    for (unsigned i = 0; i < LUMILANG_N_TOKENS; i++) s_tok[i] = isink[i] ? ink : paper;
+    for (unsigned i = 0; i < LUMILANG_N_TOKENS; i++) tok[i] = isink[i] ? ink : paper;
 }
 
-static void derive_grey(lumilang_mode_t mode)
+static void derive_grey(uint32_t *tok, lumilang_mode_t mode)
 {
     const unsigned char *lv = mode == LUMILANG_MODE_DARK ? LUMILANG_GREY_DARK : LUMILANG_GREY_LIGHT;
     for (unsigned i = 0; i < LUMILANG_N_TOKENS; i++) {
         uint32_t v = (uint32_t) lv[i] * 17u;
-        s_tok[i] = (v << 16) | (v << 8) | v;
+        tok[i] = (v << 16) | (v << 8) | v;
     }
 }
 
@@ -336,11 +685,17 @@ static void derive_grey(lumilang_mode_t mode)
  * its ink exclusively - on a panel with two inks red has to mean one thing,
  * and a warning sharing a colour with an alarm is worse than a warning with no
  * colour at all. */
-static void derive_palette(const lumilang_dir_t *d, uint32_t seed, int pi)
+static void derive_palette(uint32_t *tok, const lumilang_dir_t *d, uint32_t seed, int pi)
 {
-    derive_colour(d, seed, LUMILANG_MODE_LIGHT);
+    /* The base is an intermediate here and nothing else: what the palette path
+     * needs from it is which hue each mark wants, and snap_palette is already
+     * a walk onto a lattice - the ink set - chosen by hue rather than by a
+     * distance that lightness would dominate. So the base is derived
+     * unconstrained and the inks do the constraining. */
+    derive_colour(tok, d, seed, LUMILANG_MODE_LIGHT, snap_none, LUMILANG_FLOOR_PALETTE,
+                  false, LUMILANG_DISPLAY_PALETTE);
     uint32_t base[LUMILANG_N_TOKENS];
-    memcpy(base, s_tok, sizeof(base));
+    memcpy(base, tok, sizeof(base));
 
     const uint32_t *pal = LUMILANG_PALETTES[pi].c;
     int n = LUMILANG_PALETTES[pi].n;
@@ -386,22 +741,34 @@ bool lumilang_theme_set(const char *direction, uint32_t seed, lumilang_mode_t mo
     if (seed > 0xFFFFFFu) seed = (uint32_t) strtoul(d->seed + 1, NULL, 16);
 
     lumilang_mode_t eff = effective_mode(mode, display);
+    /* Derived into a local and committed only if every token could be placed.
+     * A theme that half-applied because one floor was unreachable would be a
+     * screen nobody can read, arrived at silently - which is the failure this
+     * whole change exists to stop. */
+    uint32_t tok[LUMILANG_N_TOKENS];
+    s_err[0] = 0;
+    bool ok = true;
     switch (display) {
-    case LUMILANG_DISPLAY_MONO:    derive_mono(eff); break;
-    case LUMILANG_DISPLAY_GREY:    derive_grey(eff); break;
-    case LUMILANG_DISPLAY_PALETTE: derive_palette(d, seed, pi); break;
-    default:                    derive_colour(d, seed, eff); break;
+    case LUMILANG_DISPLAY_MONO:    derive_mono(tok, eff); break;
+    case LUMILANG_DISPLAY_GREY:    derive_grey(tok, eff); break;
+    case LUMILANG_DISPLAY_PALETTE: derive_palette(tok, d, seed, pi); break;
+    default:
+        ok = derive_colour(tok, d, seed, eff, snap565,
+                           floor_class(eff, display), true, display);
+        break;
     }
+    if (!ok) return false;
     for (unsigned i = 0; i < LUMILANG_N_TOKENS; i++) {
         switch (display) {
-        case LUMILANG_DISPLAY_MONO:    s_tok[i] = snap_mono(s_tok[i]); break;
-        case LUMILANG_DISPLAY_GREY:    s_tok[i] = snap_grey4(s_tok[i]); break;
+        case LUMILANG_DISPLAY_MONO:    tok[i] = snap_mono(tok[i]); break;
+        case LUMILANG_DISPLAY_GREY:    tok[i] = snap_grey4(tok[i]); break;
         case LUMILANG_DISPLAY_PALETTE:
-            s_tok[i] = snap_palette(s_tok[i], LUMILANG_PALETTES[pi].c, LUMILANG_PALETTES[pi].n);
+            tok[i] = snap_palette(tok[i], LUMILANG_PALETTES[pi].c, LUMILANG_PALETTES[pi].n);
             break;
-        default:                    s_tok[i] = snap565(s_tok[i]); break;
+        default:                    tok[i] = snap565(tok[i]); break;
         }
     }
+    memcpy(s_tok, tok, sizeof(tok));
     memset(&s_cfg, 0, sizeof(s_cfg));
     snprintf(s_cfg.direction, sizeof(s_cfg.direction), "%s", d->id);
     snprintf(s_cfg.palette, sizeof(s_cfg.palette), "%s", palette);
@@ -478,9 +845,18 @@ void lumilang_theme_init(void)
     const char *p = getenv("LUMILANG_THEME_PALETTE");
     if (p && *p) pal = p;
 
-    if (!lumilang_theme_set(dir, seed, mode, disp, pal))
-        lumilang_theme_set(LUMILANG_DIRS[0].id, LUMILANG_SEED_DEFAULT, LUMILANG_MODE_DARK,
-                        LUMILANG_DISPLAY_COLOUR, NULL);
+    if (!lumilang_theme_set(dir, seed, mode, disp, pal) &&
+        !lumilang_theme_set(LUMILANG_DIRS[0].id, LUMILANG_SEED_DEFAULT, LUMILANG_MODE_DARK,
+                         LUMILANG_DISPLAY_COLOUR, NULL)) {
+        /* The compiled default can now be refused too - a floor is a number in
+         * theme.json and somebody can raise one past what a lattice holds. The
+         * last resort is the one derivation that cannot fail because it is a
+         * table of two colours: ink on paper. A panel that has fallen this far
+         * is misconfigured, but it is still readable, and it is still ready -
+         * without this it would re-derive on every single token lookup. */
+        lumilang_theme_set(LUMILANG_DIRS[0].id, LUMILANG_SEED_DEFAULT, LUMILANG_MODE_LIGHT,
+                        LUMILANG_DISPLAY_MONO, NULL);
+    }
 }
 
 /* ----------------------------------------------------------------- lookup -- */

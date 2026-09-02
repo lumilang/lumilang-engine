@@ -22,13 +22,13 @@
       "name": "Hearth", "default_hue": 40.0, "tint": 0.016, "accent_c": [0.08, 0.15],
       "seed": "#c9743a",
       "dark":  {"bg": 0.19,  "s1": 0.24,  "s2": 0.29, "s3": 0.35,  "outline": 0.42, "muted": 0.78, "fg": 0.95, "accent": 0.80, "acc_c": 0.34, "on_acc_c": 0.90},
-      "light": {"bg": 0.955, "s1": 0.995, "s2": 0.93, "s3": 0.885, "outline": 0.78, "muted": 0.50, "fg": 0.24, "accent": 0.54, "acc_c": 0.90, "on_acc_c": 0.30}
+      "light": {"bg": 0.955, "s1": 0.995, "s2": 0.93, "s3": 0.895, "outline": 0.78, "muted": 0.50, "fg": 0.24, "accent": 0.54, "acc_c": 0.90, "on_acc_c": 0.30}
     },
     "instrument": {
       "name": "Instrument", "default_hue": 38.0, "tint": 0.004, "accent_c": [0.10, 0.18],
       "seed": "#e8632b",
       "dark":  {"bg": 0.13,  "s1": 0.17,  "s2": 0.22, "s3": 0.28, "outline": 0.36, "muted": 0.77, "fg": 0.97, "accent": 0.78, "acc_c": 0.30, "on_acc_c": 0.92},
-      "light": {"bg": 0.985, "s1": 0.948, "s2": 0.91, "s3": 0.87, "outline": 0.74, "muted": 0.48, "fg": 0.17, "accent": 0.52, "acc_c": 0.92, "on_acc_c": 0.28}
+      "light": {"bg": 0.985, "s1": 0.948, "s2": 0.91, "s3": 0.87, "outline": 0.74, "muted": 0.48, "fg": 0.17, "accent": 0.55, "acc_c": 0.92, "on_acc_c": 0.28}
     },
     "lumen": {
       "name": "Lumen", "default_hue": 250.0, "tint": 0.011, "accent_c": [0.09, 0.16],
@@ -58,7 +58,7 @@
   "grey_seed_accent_c": 0.11,
 
   "grey": {
-    "_": "4-bit grey e-paper, 16 levels. Not the colour ladder desaturated: one 4-bit step is 0.067 of sRGB, which swallows the 0.037 the colour ladder leaves between surfaces, so the levels are chosen on the quantised ladder rather than snapped onto it. Values are grey levels 0..15; 8-bit is level*17. Semantics keep their ORDER, not their hue: danger is the heaviest mark on the page, cool the lightest. Colour never carries meaning alone (decisions.md section 7, accessibility), so this is a legibility ladder and the icon carries the meaning.",
+    "_": "4-bit grey e-paper, 16 levels. Not the colour ladder desaturated: one 4-bit step is 0.067 of sRGB, which swallows the 0.037 the colour ladder leaves between surfaces, so the levels are chosen on the quantised ladder rather than snapped onto it. MEASURED 2026-09-02 (issue #40): the seven NEUTRALS here are in fact derivable on the lattice - running the same walk with snap_grey4 places bg/surface1/surface2/surface3/outline/muted/fg on four distinct levels that clear every floor above, for all three directions and both polarities, with no refusal. A 4-level tonal ladder does not fit was a conclusion about deriving into the lattice and snapping afterwards, not about the panel. What is NOT derivable is the nine marks: a hueless panel gives them by luma, and Hearth light comes out ok=6 warn=7 danger=5 heat=6 cool=6 - three of the five on one level. They pass their floors (each only has to reach Lc 45 on bg) and are still indistinguishable from each other, because what makes them right is the ORDER below, which no floor in this file states. So the marks stay chosen, and the neutrals stay chosen with them rather than splitting one table in half. Values are grey levels 0..15; 8-bit is level*17. Semantics keep their ORDER, not their hue: danger is the heaviest mark on the page, cool the lightest. Colour never carries meaning alone (decisions.md section 7, accessibility), so this is a legibility ladder and the icon carries the meaning.",
     "light": {"bg": 15, "surface1": 13, "surface2": 12, "surface3": 11, "outline": 8, "muted": 5, "fg": 0,
               "accent": 2, "on_accent": 15, "accent_container": 13, "on_accent_container": 2,
               "ok": 6, "warn": 4, "danger": 1, "heat": 3, "cool": 8},
@@ -131,8 +131,14 @@
     }
   },
 
+  "lattice": {
+    "_": "The search that puts a token ON the panel's lattice instead of near it. A constraint is evaluated on the value the panel can actually show, and the token walks its own lightness - the coordinate every floor is stated in - until the representable value satisfies it. The walk is a fixed integer number of fixed-size steps, nearest first, +ve before -ve on a tie: no tolerance, no convergence test, no optimiser, so lumilang/theme.py and panel/main/theme/lumilang_theme.c take the same path and land on the same byte. step_L is under the smallest gap a 565 neutral ramp leaves between adjacent representable points, so the walk cannot step over the answer; max_steps covers the whole 0..1 range from any starting point, so a walk that runs out has genuinely run out and the caller is told which token, which floor and which display class rather than being handed the closest miss.",
+    "step_L": 0.001,
+    "max_steps": 1000
+  },
+
   "ladder": {
-    "_": "bg -> surface1 -> surface2 -> surface3 is the whole depth model: a card is a tint, not a border and not a shadow. A step has to survive the panel's quantisation, so the floor is stated on the SNAPPED values. 0.030 of OKLCH L is about one and a half 5-bit steps at these luminances. On 4-bit grey the step is coarser and the floor with it; mono has no ladder at all and is graded on the outline instead.",
+    "_": "bg -> surface1 -> surface2 -> surface3 is the whole depth model: a card is a tint, not a border and not a shadow. A step has to survive the panel's quantisation, so the floor is stated on the SNAPPED values and, since the lattice block above, MET on them too: surface3 is the nearest representable colour a full step from the snapped surface2, not the snap of a colour that was a full step above an ideal one. The step is also signed and the four surfaces must be mutually distinct, because the ramp is deliberately not monotone - light mode raises surface1 above the page - and three consecutive steps can otherwise be satisfied by a ladder that folds back onto itself. 0.030 of OKLCH L is about one and a half 5-bit steps at these luminances. On 4-bit grey the step is coarser and the floor with it; mono has no ladder at all and is graded on the outline instead.",
     "colour_dL": 0.030,
     "grey_dL": 0.050,
     "mono_outline_lc": 75
