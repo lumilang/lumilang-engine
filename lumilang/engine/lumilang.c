@@ -14,6 +14,7 @@
 #include "lumilang.h"
 /* @req UI-1 */
 
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -49,6 +50,11 @@ typedef struct {
     lv_grid_align_t grid_x, grid_y;
     bool active[N_CLASSES];
     lumilang_report_t *rep;
+    /* Building the one hidden copy of an `each` template that the tree dump
+     * shows as `@@TEMPLATE`/`@@TW` (lumilang/TREEDUMP.md, @req UI-15). It binds
+     * item 0 like any other instance - the template's ids do not, because the
+     * block describes the template itself and not a realised copy of it. */
+    bool template_mode;
 } ctx_t;
 
 /* ---------------------------------------------------------------- theme --- */
@@ -1131,6 +1137,365 @@ static void count_ignored(ctx_t *c, const cJSON *obj, unsigned kind, const char 
 static char s_inst_ids[LUMILANG_INSTANCE_IDS][24];
 static int  s_n_inst_ids;
 
+/* ------------------------------------------------------- virtualised each -- */
+/* @req UI-15
+ *
+ * A container bound to a list with `each` does not build the list; it builds
+ * what its viewport shows plus `margin` items either side, and rebinds that
+ * window as the viewport moves. Building all N and letting most of it sit off
+ * the glass was the renderer's behaviour before this existed, and it is what
+ * requirements.yml UI-15 measured as unusable: a ten-room document that costs
+ * 45 widgets to show four of them, refused outright past fifty rooms.
+ *
+ * The state a virtualised container needs outlives any one loop: the bound
+ * array, the template, the styles and classes a rebuild needs to call
+ * build() again, and the window last realised, so a scroll that lands where
+ * it already was does nothing. It is hung on the container the same way a
+ * transition descriptor is hung on a widget (see free_transition() above) -
+ * allocated once, found again by the event callback that owns it, freed when
+ * the widget is - because a table keyed by lv_obj_t* elsewhere would have to
+ * be invalidated every time a screen was replaced, and the first thing it
+ * would hold after a re-render is a pointer to a deleted widget.
+ *
+ * `pub` is the small, stable view lumilang_dump.c is allowed to read
+ * (lumilang_node_virt(), declared in lumilang.h); everything after it is this
+ * file's own bookkeeping and never crosses the header. */
+typedef struct {
+    lumilang_virt_t pub;
+
+    /* Point into the document/state this render parsed, which outlives the
+     * container - see lumilang_render()'s s_doc_owned/s_state_owned. */
+    const cJSON *styles;
+    const cJSON *state;
+    const cJSON *tmpl;           /* the each's one template child */
+    const cJSON *arr;            /* the bound array */
+    bool active[N_CLASSES];
+
+    flow_t flow;
+    bool wrap;
+    bool scroll_x;                /* which axis the container scrolls on */
+    int max;
+
+    bool measured;
+    int pitch;                    /* item extent along the scroll axis, +gap */
+    int ipl;                      /* items realised per line across it */
+    int total_lines;
+    int total_extent;             /* the scrollable range LVGL is told the
+                                    * list has - see virt_measure() on why
+                                    * this is not simply the content height
+                                    * when the container pages */
+    int viewport;                 /* content extent along the scroll axis;
+                                    * fixed once the container has a layout */
+    int page_items, page_count;   /* only meaningful when pub.paged */
+
+    lv_obj_t *holder;             /* hidden, holds the template item */
+    lv_obj_t *tmpl_root;          /* the template item itself, item 0 */
+    lv_obj_t *sizer;              /* invisible child at the list's true end, so
+                                    * LVGL's own scroll bound is the whole list
+                                    * and not just what happens to be realised */
+
+    lumilang_report_t rep_scratch;   /* a rebuild past the first has no caller-
+                                    * owned report left to add to */
+} lumilang_virt_state_t;
+
+#define LUMILANG_LAZY_MARGIN_ROWS 1
+#define LUMILANG_VIRT_MAX 8
+static lv_obj_t          *s_virt_objs[LUMILANG_VIRT_MAX];
+static lumilang_virt_state_t *s_virt_states[LUMILANG_VIRT_MAX];
+static int s_n_virt;
+
+static void virt_free_cb(lv_event_t *e)
+{
+    free(lv_event_get_user_data(e));
+}
+
+/* Two functions with one job each, in the on_tap/note_carrier tradition
+ * above: a distinct callback pointer is how lumilang_node_virt() and
+ * lumilang_node_item() find what was hung on a widget from another file. */
+static void virt_scroll_cb(lv_event_t *e);
+
+const lumilang_virt_t *lumilang_node_virt(lv_obj_t *obj)
+{
+    if (!obj) return NULL;
+    uint32_t n = lv_obj_get_event_count(obj);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_event_dsc_t *d = lv_obj_get_event_dsc(obj, i);
+        if (d && lv_event_dsc_get_cb(d) == virt_scroll_cb) {
+            lumilang_virt_state_t *vt = (lumilang_virt_state_t *) lv_event_dsc_get_user_data(d);
+            return vt ? &vt->pub : NULL;
+        }
+    }
+    return NULL;
+}
+
+lv_obj_t *lumilang_node_template(lv_obj_t *obj)
+{
+    if (!obj) return NULL;
+    uint32_t n = lv_obj_get_event_count(obj);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_event_dsc_t *d = lv_obj_get_event_dsc(obj, i);
+        if (d && lv_event_dsc_get_cb(d) == virt_scroll_cb) {
+            lumilang_virt_state_t *vt = (lumilang_virt_state_t *) lv_event_dsc_get_user_data(d);
+            return vt ? vt->tmpl_root : NULL;
+        }
+    }
+    return NULL;
+}
+
+/* A realised item root's logical index, encoded straight into the DELETE
+ * callback's user data - one word, no allocation, freed with the object it
+ * marks. Never on a template node: the template's item is a property of the
+ * `@@TEMPLATE` block, not of any one widget in it. */
+static void virt_item_cb(lv_event_t *e) { (void) e; }
+
+static void mark_item(lv_obj_t *o, int item)
+{
+    lv_obj_add_event_cb(o, virt_item_cb, LV_EVENT_DELETE, (void *) (intptr_t) (item + 1));
+}
+
+int lumilang_node_item(lv_obj_t *obj)
+{
+    if (!obj) return -1;
+    uint32_t n = lv_obj_get_event_count(obj);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_event_dsc_t *d = lv_obj_get_event_dsc(obj, i);
+        if (d && lv_event_dsc_get_cb(d) == virt_item_cb) {
+            return (int) (intptr_t) lv_event_dsc_get_user_data(d) - 1;
+        }
+    }
+    return -1;
+}
+
+/* Item `i` of `vt->arr`, built fresh under `parent`. Numbered `<id>_<i>` by
+ * the same machinery build() already uses inside an each - `i` is the
+ * item's logical index, never the slot - and marked with it so
+ * lumilang_node_item() can read it back for the dump. */
+static lv_obj_t *virt_build_item(lumilang_virt_state_t *vt, lv_obj_t *parent, int i)
+{
+    ctx_t c = { .styles = vt->styles, .state = vt->state, .rep = &vt->rep_scratch };
+    memcpy(c.active, vt->active, sizeof(c.active));
+    c.scope = cJSON_GetArrayItem(vt->arr, i);
+    c.scope_idx = i;
+    lv_obj_t *root = build(&c, parent, vt->tmpl, vt->flow);
+    if (root) mark_item(root, i);
+    return root;
+}
+
+/* Measured once, from a template item built at index 0 in a hidden holder
+ * parented on the document's own screen - its own origin, per
+ * lumilang/TREEDUMP.md, so it is byte-identical at every scroll offset. This is
+ * also where the pitch comes from: a virtualised row has no size until one
+ * copy of it has been laid out, so one copy is what gets laid out, off the
+ * screen the person sees. */
+static void virt_measure(lv_obj_t *o, lumilang_virt_state_t *vt)
+{
+    lv_obj_t *scr = lv_obj_get_screen(o);
+    lv_obj_t *holder = lv_obj_create(scr);
+    /* LV_OBJ_FLAG_USER_2: not a document node, so lumilang_dump.c's dump_obj()
+     * skips it and everything under it - it is reached for the dump through
+     * lumilang_node_template() instead, once, as `@@TEMPLATE`/`@@TW`. */
+    lv_obj_add_flag(holder, LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_IGNORE_LAYOUT
+                          | LV_OBJ_FLAG_USER_2);
+    lv_obj_remove_flag(holder, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_pad_all(holder, 0, LV_PART_MAIN);
+    lv_obj_set_style_border_width(holder, 0, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(holder, LV_OPA_TRANSP, LV_PART_MAIN);
+    /* Matches the real container's inner box, so a template that reads a `%`
+     * size resolves the same number a realised copy would. */
+    lv_obj_set_size(holder, lv_obj_get_content_width(o), lv_obj_get_content_height(o));
+    lv_obj_set_pos(holder, 0, 0);
+    vt->holder = holder;
+
+    lv_obj_t *item = NULL;
+    if (cJSON_GetArraySize(vt->arr) > 0) {
+        ctx_t c = { .styles = vt->styles, .state = vt->state, .rep = &vt->rep_scratch,
+                    .template_mode = true };
+        memcpy(c.active, vt->active, sizeof(c.active));
+        c.scope = cJSON_GetArrayItem(vt->arr, 0);
+        c.scope_idx = 0;
+        item = build(&c, holder, vt->tmpl, vt->flow);
+    }
+    vt->tmpl_root = item;
+    lv_obj_update_layout(holder);
+
+    int32_t item_w = item ? lv_obj_get_width(item)  : 1;
+    int32_t item_h = item ? lv_obj_get_height(item) : 1;
+    if (item_w < 1) item_w = 1;
+    if (item_h < 1) item_h = 1;
+    int32_t item_main  = (vt->flow == FLOW_ROW) ? item_w : item_h;
+    int32_t item_cross = (vt->flow == FLOW_ROW) ? item_h : item_w;
+    int32_t gap = lv_obj_get_style_pad_row(o, LV_PART_MAIN);
+
+    int32_t content_main = (vt->flow == FLOW_ROW) ? lv_obj_get_content_width(o)
+                                                   : lv_obj_get_content_height(o);
+
+    lv_dir_t dir = lv_obj_get_scroll_dir(o);
+    vt->scroll_x = (dir & LV_DIR_HOR) != 0 && !(dir & LV_DIR_VER);
+    bool scroll_is_main = (vt->flow == FLOW_ROW) == vt->scroll_x;
+
+    if (vt->wrap && !scroll_is_main) {
+        /* A wrapping grid, paging or scrolling across the lines: as many
+         * items fit on one line as the container's main axis holds, and the
+         * scroll axis moves a line at a time. lumilang/fixtures/each_paged. */
+        vt->ipl = (content_main + gap) / (item_main + gap);
+        if (vt->ipl < 1) vt->ipl = 1;
+        vt->pitch = item_cross + gap;
+    } else {
+        /* The ordinary case: one item per line, scrolling along the same
+         * axis the items stack on. lumilang/fixtures/each. */
+        vt->ipl = 1;
+        vt->pitch = item_main + gap;
+    }
+    if (vt->pitch < 1) vt->pitch = 1;
+
+    vt->pub.items = cJSON_GetArraySize(vt->arr);
+    if (vt->pub.items > vt->max) vt->pub.items = vt->max;
+    vt->total_lines = vt->pub.items > 0
+        ? (vt->pub.items + vt->ipl - 1) / vt->ipl : 0;
+    vt->viewport = vt->scroll_x ? lv_obj_get_content_width(o)
+                                 : lv_obj_get_content_height(o);
+    if (vt->viewport < 1) vt->viewport = 1;
+
+    if (!vt->pub.paged) {
+        vt->total_extent = vt->total_lines > 0
+            ? (vt->total_lines - 1) * vt->pitch + (scroll_is_main ? item_main : item_cross)
+            : 0;
+    } else {
+        /* A page turn moves exactly one viewport, so the pixel range LVGL is
+         * told the list has must be a whole number of viewports too - the
+         * continuous, line-by-line extent above disagrees with that by up
+         * to one line, which is enough for the last page to be past
+         * whatever LVGL will actually let this container scroll to.
+         * `--scroll ID=999999` landing one page short of the true end is
+         * this bug; computed here instead. */
+        int lines_per_page = vt->viewport / vt->pitch;
+        if (lines_per_page < 1) lines_per_page = 1;
+        vt->page_items = lines_per_page * vt->ipl;
+        vt->page_count = vt->pub.items > 0
+            ? (vt->pub.items + vt->page_items - 1) / vt->page_items : 0;
+        vt->total_extent = vt->page_count * vt->viewport;
+    }
+
+    /* An invisible child at the true end of the list, so
+     * lv_obj_get_scroll_bottom()/_right() - which LVGL derives from the
+     * children actually present, not from a number this file could hand it -
+     * reports the whole list's extent rather than whatever is realised right
+     * now. LV_OBJ_FLAG_USER_2 excludes it from the tree dump: it is not a
+     * document node. */
+    lv_obj_t *sizer = lv_obj_create(o);
+    lv_obj_remove_flag(sizer, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(sizer, LV_OBJ_FLAG_IGNORE_LAYOUT | LV_OBJ_FLAG_USER_2);
+    lv_obj_set_style_bg_opa(sizer, LV_OPA_TRANSP, LV_PART_MAIN);
+    lv_obj_set_style_border_width(sizer, 0, LV_PART_MAIN);
+    lv_obj_set_size(sizer, 1, 1);
+    int32_t end = vt->total_extent > 0 ? vt->total_extent - 1 : 0;
+    if (vt->scroll_x) lv_obj_set_pos(sizer, end, 0);
+    else               lv_obj_set_pos(sizer, 0, end);
+    vt->sizer = sizer;
+
+    vt->measured = true;
+}
+
+/* Recomputes the realised window from the container's current scroll
+ * position and, if it moved, deletes what fell out of it and builds what
+ * fell in - which is where recycled pool space actually comes from
+ * (UI-15): an item outside the window has no LVGL object at all, not a
+ * hidden one, so deleting it is what returns its widgets to the pool.
+ * Rebuilding rather than patching also keeps "no state travels" true by
+ * construction: a fresh object has no press, no focus, nothing left over
+ * from whatever item last used it. */
+static void virt_resync(lv_obj_t *o, lumilang_virt_state_t *vt)
+{
+    if (!vt->measured) virt_measure(o, vt);
+
+    int32_t px = vt->scroll_x ? lv_obj_get_scroll_x(o) : lv_obj_get_scroll_y(o);
+    if (px < 0) px = -px;      /* LVGL's own sign convention; a defensive floor */
+    int32_t viewport = vt->viewport;
+
+    int items = vt->pub.items;
+    int view_first = 0, view_n = 0, offset = 0, offset_max = 0;
+
+    if (items > 0 && vt->total_lines > 0) {
+        if (!vt->pub.paged) {
+            int first_line = px / vt->pitch;
+            if (first_line > vt->total_lines - 1) first_line = vt->total_lines - 1;
+            int last_line = (px + viewport - 1) / vt->pitch;
+            if (last_line > vt->total_lines - 1) last_line = vt->total_lines - 1;
+            if (last_line < first_line) last_line = first_line;
+            view_first = first_line * vt->ipl;
+            int view_end = (last_line + 1) * vt->ipl;
+            if (view_end > items) view_end = items;
+            view_n = view_end - view_first;
+            offset = px;
+            offset_max = vt->total_extent > viewport ? vt->total_extent - viewport : 0;
+        } else {
+            /* Pixels are still what the container physically scrolls -
+             * `--scroll ID=PX` and a real drag both move it - but a page
+             * turn is exactly one viewport, computed once in virt_measure()
+             * so this and the sizer that bounds LVGL's own scroll agree on
+             * where the last page is. */
+            int cur_page = px / viewport;
+            if (cur_page > vt->page_count - 1) cur_page = vt->page_count > 0 ? vt->page_count - 1 : 0;
+            if (cur_page < 0) cur_page = 0;
+            view_first = cur_page * vt->page_items;
+            int view_end = view_first + vt->page_items;
+            if (view_end > items) view_end = items;
+            view_n = view_end - view_first;
+            offset = cur_page;
+            offset_max = vt->page_count > 0 ? vt->page_count - 1 : 0;
+        }
+    }
+
+    int margin = vt->pub.margin;
+    int real_first = view_first - margin;
+    if (real_first < 0) real_first = 0;
+    int real_end = view_first + view_n + margin;
+    if (real_end > items) real_end = items;
+    int real_n = real_end > real_first ? real_end - real_first : 0;
+
+    vt->pub.view_first = view_first;
+    vt->pub.view_n = view_n;
+    vt->pub.offset = offset;
+    vt->pub.offset_max = offset_max;
+
+    if (real_first == vt->pub.real_first && real_n == vt->pub.real_n) {
+        return;                              /* the window did not move */
+    }
+
+    uint32_t n = lv_obj_get_child_count(o);
+    for (uint32_t i = n; i > 0; i--) {
+        lv_obj_t *ch = lv_obj_get_child(o, i - 1);
+        if (ch != vt->sizer) lv_obj_delete(ch);
+    }
+    for (int i = real_first; i < real_first + real_n; i++) {
+        virt_build_item(vt, o, i);
+    }
+    lv_obj_update_layout(o);
+
+    vt->pub.real_first = real_first;
+    vt->pub.real_n = real_n;
+}
+
+static void virt_scroll_cb(lv_event_t *e)
+{
+    lv_obj_t *o = lv_event_get_target_obj(e);
+    lumilang_virt_state_t *vt = (lumilang_virt_state_t *) lv_event_get_user_data(e);
+    virt_resync(o, vt);
+}
+
+/* Called once per render, after the whole tree has one layout pass (so every
+ * virtualised container's own box - which does not depend on how many of its
+ * items are built, only on its own w/h - is a real number) and before any
+ * remembered scroll position is restored. Registration happens in
+ * build_children() below; this is what turns a registration into an actual
+ * realised window. */
+static void settle_virt(void)
+{
+    for (int i = 0; i < s_n_virt; i++) {
+        virt_resync(s_virt_objs[i], s_virt_states[i]);
+    }
+}
+
 static void build_children_inner(ctx_t *c, lv_obj_t *o, const cJSON *node, flow_t flow)
 {
     const cJSON *kids = cJSON_GetObjectItem(node, "children"), *k;
@@ -1151,25 +1516,54 @@ static void build_children_inner(ctx_t *c, lv_obj_t *o, const cJSON *node, flow_
     const cJSON *arr = bound(c, each);
     if (!cJSON_IsArray(arr)) return;              /* no items: an empty list */
 
-    const cJSON *saved = c->scope;
-    int saved_idx = c->scope_idx;
-    int i = 0;
-    const cJSON *item;
-    cJSON_ArrayForEach(item, arr) {
-        if (i >= max) {
-            c->rep->truncated++;
-            continue;
-        }
-        c->scope = item;
-        c->scope_idx = i;
-        build(c, o, tmpl, flow);
-        i++;
+    /* `overflow`/`margin`: the mechanism this whole file exists for -
+     * realise the viewport plus a margin either side, or realise a page,
+     * never the list. Neither goes through P(): they describe how the list
+     * behaves, not a per-class presentation choice. @req UI-15 */
+    const cJSON *ov = cJSON_GetObjectItem(each, "overflow");
+    bool paged = cJSON_IsString(ov) && !strcmp(ov->valuestring, "page");
+    const cJSON *mg = cJSON_GetObjectItem(each, "margin");
+    int margin = cJSON_IsNumber(mg) ? (int) mg->valuedouble
+               : (paged ? 0 : LUMILANG_LAZY_MARGIN_ROWS);
+
+    /* The logical count, and the budget's own truncation notice - unchanged
+     * from the eager builder, just no longer paid for by building the items
+     * being counted. */
+    int total = cJSON_GetArraySize(arr);
+    if (total > max) {
+        c->rep->truncated += total - max;
+        ESP_LOGW(TAG, "each: %d item(s) past max %d were dropped", total - max, max);
     }
-    if (c->rep->truncated) {
-        ESP_LOGW(TAG, "each: %d item(s) past max %d were dropped", c->rep->truncated, max);
+
+    if (s_n_virt >= LUMILANG_VIRT_MAX) {
+        ESP_LOGW(TAG, "each: no room to virtualise a %dth list on one screen",
+                 s_n_virt + 1);
+        return;
     }
-    c->scope = saved;
-    c->scope_idx = saved_idx;
+    lumilang_virt_state_t *vt = calloc(1, sizeof(*vt));
+    if (!vt) return;
+    vt->styles = c->styles;
+    vt->state = c->state;
+    vt->tmpl = tmpl;
+    vt->arr = arr;
+    memcpy(vt->active, c->active, sizeof(vt->active));
+    vt->flow = flow;
+    const cJSON *wrapv = P(c, node, "wrap");
+    vt->wrap = wrapv && cJSON_IsTrue(wrapv);
+    vt->max = max;
+    vt->pub.paged = paged;
+    vt->pub.margin = margin;
+
+    /* Realisation happens once the whole tree has a layout - see
+     * settle_virt() - and again whenever this container scrolls, including
+     * programmatically (render --scroll ID=PX, restore_scroll()): both go
+     * through lv_obj_scroll_to_y/x(), which is what fires LV_EVENT_SCROLL. */
+    lv_obj_add_event_cb(o, virt_scroll_cb, LV_EVENT_SCROLL, vt);
+    lv_obj_add_event_cb(o, virt_free_cb, LV_EVENT_DELETE, vt);
+
+    s_virt_objs[s_n_virt] = o;
+    s_virt_states[s_n_virt] = vt;
+    s_n_virt++;
 }
 
 /* The grid cursor is this container's, so it is saved and restored round its
@@ -1448,7 +1842,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
     const cJSON *idv = P(c, node, "id");
     if (cJSON_IsString(idv)) {
         const char *id = idv->valuestring;
-        if (c->scope) {
+        if (c->scope && !c->template_mode) {
             /* Inside an each: the template's id, numbered. A pool that runs
              * out leaves the template's own id on the widget, which the log
              * says and check_ids in uicheck then sees as a duplicate - loud
@@ -2508,6 +2902,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const char *doc_json,
      * the top of each build. */
     s_n_inst_ids = 0;
     s_n_navs = 0;
+    s_n_virt = 0;
 
     int32_t disp_w = lv_display_get_horizontal_resolution(NULL);
     int32_t disp_h = lv_display_get_vertical_resolution(NULL);
@@ -2658,6 +3053,7 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
     /* Layout first, then put each list back where it was: scrolling to an
      * offset means nothing until the content has a height. */
     lv_obj_update_layout(scr);
+    settle_virt();
     if (s_n_keep) restore_scroll(scr);
 
     lv_screen_load(scr);
@@ -2735,6 +3131,10 @@ esp_err_t lumilang_render_into(lv_obj_t *parent, const char *doc_json,
     if (err != ESP_OK) {
         return err;
     }
+    /* Same as lumilang_render(): a virtualised container's own box has to be a
+     * real number before its window can be realised. */
+    lv_obj_update_layout(parent);
+    settle_virt();
 
     for (int i = 0; i < LUMILANG_SHEETS; i++) {
         if (s_sheets[i].at == parent || s_sheets[i].at == NULL) {

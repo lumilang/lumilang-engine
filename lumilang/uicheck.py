@@ -678,12 +678,19 @@ def load_at_stream(lines, panel):
     @@TREE_END and says nothing about the panel, so the geometry has to be
     supplied. That is the whole of the difference between the two producers.
     """
-    widgets = []
+    widgets, templates, cur_tmpl = [], [], None
     for line in lines:
         line = line.strip()
         if line.startswith("@@W "):
             widgets.append(json.loads(line[4:]))
-    return Screen({"panel": panel, "widgets": widgets})
+        elif line.startswith("@@TEMPLATE "):
+            cur_tmpl = json.loads(line[11:])
+            cur_tmpl["widgets"] = []
+            templates.append(cur_tmpl)
+        elif line.startswith("@@TW "):
+            if cur_tmpl is not None:
+                cur_tmpl["widgets"].append(json.loads(line[5:]))
+    return Screen({"panel": panel, "widgets": widgets, "templates": templates})
 
 
 # -------------------------------------------------------------- geometry aid
@@ -1794,13 +1801,39 @@ def check_virtualised(s):
                                f"{b.margin}: at most {ceiling}. Widget count "
                                f"has to be proportional to the viewport, not "
                                f"to the {b.items} items"))
-        # Every realised item root says which item it is, by logical index.
+        # Every realised item root says which item it is, by logical index -
+        # never the slot it was built in. Three ways a renderer could lie
+        # about that and still pass everything above: say nothing (caught
+        # above), name an item outside the list or outside the window it
+        # just claimed to realise, or name the same item twice - the tell
+        # for a recycled object rebound without its old copy being deleted.
+        seen_items = {}
         for k in s.children(b):
             if k.item is None:
                 out.append(Finding("error", "UI-15/id", k.name or k.type,
                                    f"a realised child of {w} that does not say "
                                    f"which item it is: an @@FEV naming it "
                                    f"cannot be tied to a list position"))
+                continue
+            if k.item < 0 or k.item >= b.items or not (
+                    b.real_first <= k.item < b.real_first + b.real_n):
+                out.append(Finding("error", "UI-15/id", k.name or k.type,
+                                   f"item {k.item}, but {w} has {b.items} "
+                                   f"item(s) and claims to realise "
+                                   f"[{b.real_first}, "
+                                   f"{b.real_first + b.real_n}): this is a "
+                                   f"slot, not a logical index, or the "
+                                   f"container's own window is wrong"))
+            if k.item in seen_items:
+                out.append(Finding("error", "UI-15/id", k.name or k.type,
+                                   f"item {k.item} realised twice in {w} "
+                                   f"({seen_items[k.item]} and "
+                                   f"{k.name or k.type}): two slots claiming "
+                                   f"one list position, which is what a "
+                                   f"recycled object not deleted before its "
+                                   f"replacement looks like"))
+            else:
+                seen_items[k.item] = k.name or k.type
         out.extend(_check_recycling(s, b, w))
     return out
 
@@ -1934,6 +1967,27 @@ def run_extremes(screens, manifest=None):
                     "same screen: it is laid out at its own origin and must "
                     "not depend on where the list is scrolled"))
                 break
+    # `items` is the logical count after `each.max` - a property of the list,
+    # not of where it happens to be scrolled. Comparing it across the two
+    # dumps is the only check this file can make of "items is the count
+    # after max" without the state JSON in hand: it cannot know the true
+    # count, but it can catch a renderer that answers the same question two
+    # different ways, which is the shape every other bug in this window has
+    # taken. `margin` and `virt` are the container's own stated policy and
+    # are checked alongside it for the same reason. @req UI-15
+    facts = {}
+    for s in screens:
+        for b in s.widgets:
+            if b.virt:
+                facts.setdefault(b.name, set()).add(
+                    (b.items, b.margin, b.virt))
+    for name, seen in facts.items():
+        if len(seen) > 1:
+            out.append(Finding(
+                "error", "UI-15/det", name,
+                f"reports (items, margin, virt) as {sorted(seen)} across the "
+                f"two offsets: none of the three can depend on where the "
+                f"list is scrolled"))
     ends = {}
     for s in screens:
         for b in s.widgets:

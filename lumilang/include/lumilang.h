@@ -105,6 +105,31 @@ const char *lumilang_node_hold_verb(lv_obj_t *obj);
  * a widget and read back. UI-2 and TOUCH-20 both lean on this. @req UI-5 */
 const char *lumilang_node_note(lv_obj_t *obj);
 
+/* A virtualised `each` container's current state: what lumilang/TREEDUMP.md's
+ * "A virtualised container" calls the nine fields, minus `virt` itself
+ * (`paged` says the same thing as a bool, since a node either has this
+ * struct or does not). NULL from lumilang_node_virt() for a node that is not
+ * one. @req UI-15 */
+typedef struct {
+    bool paged;                 /* false: "scroll", true: "page" */
+    int  items;                 /* N, the logical count after each.max */
+    int  real_first, real_n;    /* the realised window: [real_first, +real_n) */
+    int  view_first, view_n;    /* what the viewport actually shows */
+    int  margin;                /* items realised either side of the viewport */
+    int  offset, offset_max;    /* device pixels for scroll, a page index for page */
+} lumilang_virt_t;
+
+const lumilang_virt_t *lumilang_node_virt(lv_obj_t *obj);
+
+/* The logical item a realised item's root is showing, or -1 for a node that
+ * is not one - never the slot it was built in. @req UI-15 */
+int lumilang_node_item(lv_obj_t *obj);
+
+/* One item's template, laid out once at its own origin (item 0, always) -
+ * NULL for a container that is not virtualised, or has nothing bound. The
+ * tree dump's `@@TEMPLATE`/`@@TW` block. @req UI-15 */
+lv_obj_t *lumilang_node_template(lv_obj_t *obj);
+
 /* A theme colour by name, for the few things the core draws that are not
  * documents - the gesture overlay - so they follow the same palette rather
  * than carrying a second one that drifts from it. @req UI-3
