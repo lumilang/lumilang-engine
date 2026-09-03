@@ -589,6 +589,45 @@ def test_virtualised_dump_is_about_the_list(fail):
         fail("forty items realised for a three-item viewport must be reported")
 
 
+def test_empty_list_is_not_a_silent_producer(fail):
+    """An empty virtualised list is a screen, not a defective dump.
+
+    The panel's own network picker boots into it: `wifi_list` is an `each`
+    over the scan results and the first scan has not answered yet, so the
+    array is empty. `items: 0`, no `@@TEMPLATE` block, and both are the only
+    honest things the producer can emit - `item` in a template block is always
+    0, and a list with no items has no item 0 to bind one from.
+
+    Reading "no `items` field" and "`items: 0`" as one value is what failed
+    that screen at all five geometries with the complaint that it did not say
+    how many items it had, which it did. So the rule tests for the field.
+    The half that has to keep biting is right below it: a producer that omits
+    the field entirely is still a fault, and so is a list that has items and
+    no template.  @req UI-15
+    """
+    check(fail, "virt_empty.json", [],
+          "An empty list: `items: 0`, no template, nothing realised. Every "
+          "part of that is correct and none of it may be an error.")
+
+    dump = json.loads((TREES / "virt_empty.json").read_text())
+
+    # Absent is still absent. Same fixture, one field removed.
+    d = json.loads(json.dumps(dump))
+    next(w for w in d["widgets"] if w["name"] == "rooms").pop("items")
+    if not [f for f in uicheck.check_virtualised(uicheck.load(d))
+            if f.rule == "UI-15/dump"]:
+        fail("a virtualised container with no `items` field must still be "
+             "reported: zero is an answer, silence is not")
+
+    # And a list that has items still owes a template.
+    d = json.loads(json.dumps(dump))
+    next(w for w in d["widgets"] if w["name"] == "rooms")["items"] = 40
+    if not [f for f in uicheck.check_virtualised(uicheck.load(d))
+            if f.rule == "UI-15/dump"]:
+        fail("forty items and no template must still be reported: the "
+             "exemption is for an empty list, not for a missing template")
+
+
 def test_identity_does_not_travel(fail):
     """A recycled object is reset to the template before it is rebound."""
     s = load("virt_identity_leak.json")
@@ -685,6 +724,7 @@ def main():
               test_contrast, test_theme_grading,
               test_virtualised, test_template_is_graded_once,
               test_virtualised_dump_is_about_the_list,
+              test_empty_list_is_not_a_silent_producer,
               test_identity_does_not_travel, test_extremes,
               test_paged_is_the_same_mechanism, test_margin_is_one_number):
         t(fail)

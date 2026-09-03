@@ -136,7 +136,17 @@ class Widget:
         # same one. That is why there is one field with two values rather than
         # a scroll feature with pagination bolted to it.
         self.virt = d.get("virt") or ""            # "" | "scroll" | "page"
-        self.items = int(d.get("items", 0))        # N, the logical item count
+        # N, the logical item count - and whether the producer said it at all,
+        # which is a different fact from what it said. `items: 0` is a list
+        # with nothing in it, an ordinary and correct state of the network
+        # picker before the first scan answers; no `items` key is a producer
+        # that did not disclose, and only the second is a fault. Collapsing
+        # the two into one integer failed every empty list with the message
+        # "does not say how many items it has", which was not true of it.
+        # `offset` below has always drawn this distinction; `items` now does
+        # too.  @req UI-15
+        self.items_stated = d.get("items") is not None
+        self.items = int(d.get("items", 0))
         # The realised window: items [real_first, real_first + real_n).
         # Two scalars rather than a pair, because every off-by-one this format
         # could have is an argument about whether a range's end is inclusive.
@@ -1736,6 +1746,13 @@ def check_virtualised(s):
       the window is not viewport-   realisation proportional to N is the
       sized                         thing this whole capability is for
 
+    None of them is about a list that is simply empty. `items: 0` with no
+    template is the network picker before the first scan answers, and it is
+    a complete and correct dump of it: the count is stated, and there is no
+    item 0 to lay out a template from. What the rules are for is a producer
+    that did not say - which is why the test is whether the field is there,
+    not whether it is positive.
+
     And one that is about recycling rather than about the dump: state must not
     travel with the object. A row that scrolls out and comes back must not
     still look pressed, and a row must not hand its focus to whatever occupies
@@ -1756,18 +1773,35 @@ def check_virtualised(s):
             out.append(Finding("error", "UI-15/dump", w,
                                f"`virt` is {b.virt!r}; it says what the "
                                f"viewport does, and it is `scroll` or `page`"))
-        if b.name not in have:
+        # A template is one item laid out on its own, and `item` in the block
+        # is always 0 - so a list with no items has no item 0 and there is
+        # nothing to lay out. lumilang.c's virt_measure() builds one only when
+        # the bound array is non-empty, and that is right: a template built
+        # with no item bound would carry whatever the unbound `{"$": ".verb"}`
+        # and `{"$": ".label"}` resolve to, which is nothing, and grading it
+        # would report a row with no verb and no caption - a false failure on
+        # a screen that is behaving. Nothing goes ungraded either: with no
+        # items there are no realised copies for the per-item rules to have
+        # skipped.  @req UI-15
+        if b.items > 0 and b.name not in have:
             out.append(Finding("error", "UI-15/dump", w,
                                "virtualised and carries no item template: the "
                                "per-item rules (size, contrast, a verb, text "
                                "that fits) have nothing to grade, and the "
                                "realised window is not a list. See "
                                "lumilang/TREEDUMP.md"))
-        if b.items <= 0:
+        if not b.items_stated:
             out.append(Finding("error", "UI-15/dump", w,
                                "virtualised and does not say how many items it "
                                "has: a reader cannot tell a short list from a "
-                               "long one scrolled to the top"))
+                               "long one scrolled to the top, or either from an "
+                               "empty one. `items: 0` is an answer; no `items` "
+                               "field is not"))
+        elif b.items < 0:
+            out.append(Finding("error", "UI-15/dump", w,
+                               f"says it has {b.items} items: a count is what "
+                               f"the window is measured against, and this one "
+                               f"cannot be"))
         if b.offset is None or b.offset_max is None:
             out.append(Finding("error", "UI-15/det", w,
                                "virtualised and does not report its offset: "
