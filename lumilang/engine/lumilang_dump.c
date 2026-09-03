@@ -1,4 +1,6 @@
 /* @req PLG-21 */
+/* One dump, shared by every producer, so what a consumer judges does not
+ * depend on which tier laid the screen out. @req LAB-13 */
 #include "lumilang_dump.h"
 
 #include "lumilang.h"
