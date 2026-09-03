@@ -206,7 +206,7 @@ container, which is every node in every dump written before this existed.
 | field | what it is |
 |---|---|
 | `virt` | `"scroll"` or `"page"` — what the viewport does. `""` or absent: an ordinary container, and everything below is ignored |
-| `items` | **N**, the logical item count after `each.max`. Without it a reader cannot tell a short list from a long one scrolled to the top |
+| `items` | **N**, the logical item count after `each.max`. Without it a reader cannot tell a short list from a long one scrolled to the top. **Always emitted, `0` included**: absent and zero are different facts and a consumer must not read them as one |
 | `real_first`, `real_n` | the realised window: items `[real_first, real_first + real_n)`. Two scalars rather than a pair, because every off-by-one this format could have is an argument about whether a range's end is inclusive |
 | `view_first`, `view_n` | what the viewport actually shows. **Not** derivable from the window and the margin — at offset 0 there is no margin above — and the two ends are exactly what gets graded |
 | `margin` | items realised either side of the viewport, ahead of being needed |
@@ -254,6 +254,35 @@ it, and it is **always 0**: a fixed, stated choice rather than whichever item
 happened to be at hand, because the template's bindings differ per item — a
 `lit` row and a `dim` row are one template with different styles — and a
 template that changed with the scroll offset would not be one.
+
+### An empty list has no template, and says so with `items: 0`
+
+`items` is `0` on a container bound to an array with nothing in it, and there
+is **no `@@TEMPLATE` block for it**. This is not a producer falling short; it
+is the only honest thing it can emit, and it follows from `item` being always
+0: a list with no items has no item 0, so there is no binding to lay a
+template out from. A template built with nothing bound would carry whatever
+`{"$": ".label"}` and `{"$": ".verb"}` resolve to when there is no item —
+nothing — and a consumer grading it would report a row with no caption and no
+verb against a screen that is behaving perfectly. `lumilang.c`'s `virt_measure()`
+builds one only when the bound array is non-empty, for exactly this reason.
+
+Nor is anything left ungraded by the absence. The per-item rules are skipped
+on realised copies *because* the template answers them; with no items there
+are no realised copies, so there is nothing the skip hid.
+
+**The consumer's obligation is the other half of this.** A dump with no
+`items` field is a producer that did not disclose, and that is a fault. A dump
+with `items: 0` is a producer that disclosed an empty list, and that is not.
+Reading "absent" and "zero" as one value fails every empty list with the
+complaint that it did not say how many items it has — which it did. `offset`
+has always been read this way (absent is a fault, `0` is a position); `items`
+is read the same way. `lumilang/uicheck.py`'s `check_virtualised` is the
+reference consumer, and it tests for the field, not for a positive count.
+
+The panel's own Wi-Fi picker is where this is met in practice: `wifi_list` is
+an `each` over the scan results, and before the first scan answers — which is
+the state the screen boots into — that array is empty.
 
 ### How `uicheck` grades it: template plus extremes
 
