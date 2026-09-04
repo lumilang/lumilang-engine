@@ -26,6 +26,17 @@ not edit it expecting anything to change; if you touch rendering, work in
   byte-for-byte equal to `panel/main/theme/`: two implementations on purpose,
   shared numbers and shared test, no shared code.
 - `displaysim.py` — board simulation.
+- `test_render_boundary.py` — UI-20: LVGL is the renderer's dependency,
+  not the panel's. Five classes may name an `lv_*` symbol (the renderer,
+  the port, the `lvmock` double and the test that asserts against it,
+  generated/vendored code, and the benchmark that measures LVGL itself);
+  everything else in `lumilang/`, `panel/`, `plugin/` and `plugin-host/`
+  fails. The files that break it today are seeded in an allowlist that
+  can only shrink, each line carrying the route that retires it —
+  `migrate` (the file stops naming LVGL) or `delete` (the file goes,
+  once lumilang covers its work). The two are counted, printed and failed
+  differently, because a `delete` line is a lumilang coverage gap and not
+  debt owed by the file's owner.
 
 ## Verifying (all plain python3; a tinylab suffices)
 
@@ -33,6 +44,7 @@ not edit it expecting anything to change; if you touch rendering, work in
     python3 test_uicheck.py && python3 test_lumilang.py
     python3 theme.py check && python3 test_theme.py
     python3 test_layout.py && python3 test_displaysim.py
+    python3 test_render_boundary.py        # from the repo root, or anywhere
 
 CI's `validate` job runs exactly these; `test_lumilang.py` is what keeps schema,
 renderer reads and manifest from drifting apart (UI-7).
