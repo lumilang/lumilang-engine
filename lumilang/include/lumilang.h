@@ -290,6 +290,15 @@ esp_err_t lumilang_render_into(lv_obj_t *parent, const char *doc_json,
 
 /* Render `doc_json` onto a fresh screen and load it. `state_json` supplies
  * values for bindings and may be NULL, in which case bound properties fall
- * back to the document's declared defaults. */
+ * back to the document's declared defaults.
+ *
+ * On failure the glass is never left blank (DEV-9), but what is on it is not
+ * the same screen object as before: a screen this file built is deleted
+ * before its replacement is built, so that a redraw is not charged for two
+ * trees (CAP-1), and if the replacement is refused the previous document is
+ * rebuilt from the text this file retains. A caller that compares
+ * lv_screen_active() across a call to learn whether it was refused can only
+ * do so when the screen it started from was not one of ours - main.c's boot
+ * check - and should otherwise read the return value. */
 esp_err_t lumilang_render(const char *doc_json, const char *state_json,
                        lumilang_report_t *report);

@@ -2355,6 +2355,14 @@ static void restore_scroll(lv_obj_t *o)
  * tap in flight. The remaining answers are to update bound values in place
  * instead of rebuilding, or to defer a rebuild while a press is unreleased,
  * and both are larger than this. This is the half that is certain.
+ *
+ * The retained text has a second job since the double-tree fix: it is what
+ * lumilang_render() rebuilds the previous screen from when it has deleted that
+ * screen to make room for a replacement and the replacement is then refused.
+ * That makes it load-bearing for DEV-9 and not only a skip optimisation, and
+ * it is why the text - and not the parsed document, which the widgets point
+ * into and which goes with them - is what is kept. It lives on the system
+ * heap, so holding it costs the LVGL pool nothing.
  */
 static lv_obj_t *s_scr;                 /* the screen we loaded, or NULL */
 static char *s_doc_txt, *s_state_txt;
@@ -2816,23 +2824,42 @@ int lumilang_fit_nodes(void)
     return (int) (free_now / LUMILANG_NODE_BYTES_TYPICAL);
 }
 
+/* One parsed document, and what the budget already knows about it.
+ *
+ * Everything that can refuse a document without looking at the pool happens
+ * in parse_doc(): the parse, the version, and CAP-1's stated ceiling. Those
+ * refusals are the same on an empty panel as on a busy one, and lumilang_render()
+ * needs to know about them before it has given anything up - a document that
+ * cannot be built at all must cost a log line and nothing on the glass. The
+ * live check, which depends on what is free at that moment, stays in
+ * budget_check() and runs where the pool is what it will be when the widgets
+ * are made. */
+typedef struct {
+    cJSON *doc, *state;
+    size_t need;                /* what the widgets will cost, in pool bytes */
+    int nodes;                  /* how many of them */
+} parsed_t;
+
 /* Refuse a document that will not fit, before anything is built.
  *
  * Two questions, and a document has to pass both. The stated ceiling is what
  * CAP-1 asks to be "documented and enforced" and it does not move: a
  * document over it is over it on an empty panel too, and is a bug in whoever
- * sent it. The live headroom is what actually failed here - three OS screens
+ * sent it - parse_doc() asks that one, before lumilang_render() has touched the
+ * glass. The live headroom is what actually failed here - three OS screens
  * that fit, plus a keypad that fits, that did not fit together - and it moves
  * with whatever else is on the glass.
  *
- * The live one is the *effective* ceiling and it is roughly half the stated
- * one, for a reason that is a property of lumilang_render() rather than of the
- * pool: the replacement screen is built before the screen it replaces is
- * deleted, so a document that is redrawing itself is charged against a pool
- * that still holds the copy on the glass. That ordering is not an oversight
- * and this function is what pays for it - see lumilang_render(). A document is
- * usable only if it can be redrawn, so lumilang_fit_nodes() with the app's own
- * screen up is the number to write a document against, not lumilang_max_nodes().
+ * The live one is the *effective* ceiling. It used to be roughly half the
+ * stated one, because lumilang_render() built the replacement screen before
+ * deleting the one it replaced and a document redrawing itself was charged
+ * against a pool that still held the copy on the glass. It no longer is:
+ * lumilang_render() deletes a screen it can put back before building its
+ * replacement, so this check sees the pool without the old tree, and what a
+ * redraw has to fit is the chrome plus the reserve - see lumilang_render() for
+ * the ordering and what it costs on the refusal path. lumilang_fit_nodes() still
+ * answers with what is free *now*, which is the right number for a document
+ * going up beside the screen (a sheet) and a conservative one for a redraw.
  *
  * The reserve is not padding. This returns with the widgets built and the
  * frame not yet drawn, and drawing takes pool too - measured at 768 bytes of
@@ -2876,20 +2903,10 @@ void lumilang_register_evictable(const char *name, void (*evict)(void))
     s_n_evictable++;
 }
 
-static esp_err_t budget_check(const cJSON *doc, int *counted)
+static esp_err_t budget_check(const parsed_t *p)
 {
-    int nodes = 0;
-    size_t need = cost_doc(doc, &nodes);
-    if (counted) *counted = nodes;
-
-    int limit = lumilang_max_nodes();
-    if (nodes > limit) {
-        ESP_LOGE(TAG, "refusing a %d-node document: this panel builds at most "
-                      "%d widgets on one screen. Nothing was drawn and the "
-                      "screen that is up stays up.",
-                 nodes, limit);
-        return ESP_ERR_NO_MEM;
-    }
+    int nodes = p->nodes;
+    size_t need = p->need;
 
     lv_mem_monitor_t m;
     lv_mem_monitor(&m);
@@ -2946,17 +2963,52 @@ static void style_ground(lv_obj_t *o)
     lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
 }
 
-/* Build `doc_json` into `parent`, insetting by `inset` unless the document
- * asks to bleed. Hands the parsed document back: the widgets point into it for
- * their ids, so it has to outlive the call and the caller decides where. */
-static esp_err_t render_tree(lv_obj_t *parent, const char *doc_json,
-                             const char *state_json, lumilang_report_t *report,
-                             int32_t inset, bool with_layers,
-                             cJSON **doc_out, cJSON **state_out)
+static void parsed_free(parsed_t *p)
+{
+    cJSON_Delete(p->doc);
+    cJSON_Delete(p->state);
+    p->doc = p->state = NULL;
+}
+
+/* @req CAP-1 */
+static esp_err_t parse_doc(const char *doc_json, const char *state_json, parsed_t *p)
+{
+    memset(p, 0, sizeof(*p));
+    cJSON *doc = cJSON_Parse(doc_json);
+    if (!doc) return ESP_ERR_INVALID_ARG;
+
+    const cJSON *ver = cJSON_GetObjectItem(doc, "lumilang");
+    if (!cJSON_IsNumber(ver) || (int) ver->valuedouble != 1) {
+        ESP_LOGE(TAG, "unsupported document version");
+        cJSON_Delete(doc);
+        return ESP_ERR_NOT_SUPPORTED;
+    }
+
+    p->need = cost_doc(doc, &p->nodes);
+    int limit = lumilang_max_nodes();
+    if (p->nodes > limit) {
+        ESP_LOGE(TAG, "refusing a %d-node document: this panel builds at most "
+                      "%d widgets on one screen. Nothing was drawn and the "
+                      "screen that is up stays up.",
+                 p->nodes, limit);
+        cJSON_Delete(doc);
+        return ESP_ERR_NO_MEM;
+    }
+
+    p->doc = doc;
+    p->state = state_json ? cJSON_Parse(state_json) : NULL;
+    return ESP_OK;
+}
+
+/* Build a parsed document into `parent`, insetting by `inset` unless the
+ * document asks to bleed. The parsed document stays the caller's: the widgets
+ * point into it for their ids, so on success the caller has to keep it alive
+ * for as long as the widgets are, and decides where. */
+static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
+                             lumilang_report_t *report, int32_t inset,
+                             bool with_layers)
 {
     memset(report, 0, sizeof(*report));
-    *doc_out = NULL;
-    *state_out = NULL;
     /* The per-render pools: instance ids and nav verbs are handed out from
      * the top of each build. */
     s_n_inst_ids = 0;
@@ -2966,28 +3018,15 @@ static esp_err_t render_tree(lv_obj_t *parent, const char *doc_json,
     int32_t disp_w = lv_display_get_horizontal_resolution(NULL);
     int32_t disp_h = lv_display_get_vertical_resolution(NULL);
 
-    cJSON *doc = cJSON_Parse(doc_json);
-    if (!doc) return ESP_ERR_INVALID_ARG;
-    cJSON *state = state_json ? cJSON_Parse(state_json) : NULL;
+    /* Before anything is built: a refusal here has to cost nothing but a log
+     * line. Whether the screen on the glass is still up at this point is
+     * lumilang_render()'s decision, not this function's - see there. @req CAP-1 */
+    esp_err_t fit = budget_check(p);
+    if (fit != ESP_OK) return fit;
 
-    const cJSON *ver = cJSON_GetObjectItem(doc, "lumilang");
-    if (!cJSON_IsNumber(ver) || (int) ver->valuedouble != 1) {
-        ESP_LOGE(TAG, "unsupported document version");
-        cJSON_Delete(doc); if (state) cJSON_Delete(state);
-        return ESP_ERR_NOT_SUPPORTED;
-    }
-
-    /* Before anything is built, and before the caller has given up the
-     * screen that is on the glass: a refusal here has to cost nothing but a
-     * log line. @req CAP-1 */
-    esp_err_t fit = budget_check(doc, NULL);
-    if (fit != ESP_OK) {
-        cJSON_Delete(doc); if (state) cJSON_Delete(state);
-        return fit;
-    }
-
+    cJSON *doc = p->doc;
     ctx_t c = { .styles = cJSON_GetObjectItem(doc, "styles"),
-                .state = state, .rep = report };
+                .state = p->state, .rep = report };
     resolve_classes(&c, disp_w, disp_h);
 
     const cJSON *bleed = cJSON_GetObjectItem(doc, "bleed");
@@ -3005,14 +3044,12 @@ static esp_err_t render_tree(lv_obj_t *parent, const char *doc_json,
     lv_obj_t *built = root ? build(&c, parent, root, FLOW_NONE) : NULL;
 
     if (!built || report->nodes == 0) {
-        cJSON_Delete(doc);
-        if (state) cJSON_Delete(state);
         return ESP_ERR_INVALID_RESPONSE;         /* refuse to show nothing */
     }
     if (with_layers) {
-        /* The layers belong to the document that is being replaced, and they
-         * come down here rather than in lumilang_render() so that a render
-         * refused for budget leaves the screen on the glass *with* its
+        /* The layers of the document being replaced come down here, past the
+         * budget check, so that a render refused for budget while that
+         * document is still on the glass leaves it there *with* its
          * overlays. A modal taken away by a render that never happened is
          * exactly the kind of half-state DEV-9 is about. */
         layers_clear();
@@ -3023,9 +3060,6 @@ static esp_err_t render_tree(lv_obj_t *parent, const char *doc_json,
         ESP_LOGW(TAG, "layers on a document rendered into a sheet are not built");
         report->ignored_props++;
     }
-    *doc_out = doc;
-    /* Kept, not freed: a bound verb points into it. See action_verb(). */
-    *state_out = state;
     return ESP_OK;
 }
 
@@ -3033,6 +3067,79 @@ static esp_err_t render_tree(lv_obj_t *parent, const char *doc_json,
  * verb bound from an each item points into the state, so it lives as long
  * as the widgets that can emit it. */
 static cJSON *s_doc_owned, *s_state_owned;
+
+/* Build a document onto `scr`, lay it out, and put each list back where the
+ * person left it. The screen is the caller's - loaded or not, kept or
+ * deleted - and on failure it may hold whatever build() managed before it
+ * gave up, which the caller cleans or deletes. */
+static esp_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_report_t *report)
+{
+    esp_err_t err = render_tree(scr, p, report, s_safe_inset, true);
+    if (err != ESP_OK) return err;
+    /* Layout first, then put each list back where it was: scrolling to an
+     * offset means nothing until the content has a height. */
+    lv_obj_update_layout(scr);
+    settle_virt();
+    if (s_n_keep) restore_scroll(scr);
+    return ESP_OK;
+}
+
+/* The bookkeeping that makes `scr` the screen this file is tracking: the
+ * document its widgets point into, the report a dump reads, the geometry the
+ * skip in lumilang_render() compares. Called once the screen is loaded and
+ * built, never before.
+ *
+ * The document outlives the call, because the widgets point into it.
+ *
+ * build() hands each node's id straight to lv_obj_set_user_data() as a
+ * pointer into the parsed document, and the widget tree dump reads it back
+ * to name widgets. Freeing the document at the end of the render left every
+ * one of those dangling: it happened to survive in lumilang-render/, where the
+ * heap was quiet enough that the freed block was still readable, and it came
+ * apart here the moment a plugin's init() allocated in between - `espsim
+ * tree` reported widget names like "$E?$E?tle". A screen that has been
+ * replaced no longer references the previous document, so that one goes. */
+static void adopt_screen(lv_obj_t *scr, parsed_t *p, const lumilang_report_t *report)
+{
+    lv_obj_add_event_cb(scr, on_screen_deleted, LV_EVENT_DELETE, NULL);
+    s_scr = scr;
+
+    cJSON_Delete(s_doc_owned);
+    s_doc_owned = p->doc;
+    cJSON_Delete(s_state_owned);
+    s_state_owned = p->state;
+    p->doc = p->state = NULL;
+
+    s_last = *report;
+    s_have_last = true;
+
+    s_key_w = lv_display_get_horizontal_resolution(NULL);
+    s_key_h = lv_display_get_vertical_resolution(NULL);
+    s_key_dpi = s_dpi;
+    s_key_bar = s_bar_inset;
+    s_key_scale = s_scale;
+    snprintf(s_key_shape, sizeof(s_key_shape), "%s", s_shape);
+}
+
+/* The floor under DEV-9. The screen that was up has been deleted, its
+ * replacement was refused, and the previous document would not go back up
+ * either: the one thing left that is not a blank is to say so. Two objects,
+ * which is what an all-but-empty pool can still afford, and a wrap so the
+ * whole line is readable on a narrow panel. Nothing here is a screen anybody
+ * wanted; it is what a technician reads instead of a dead device. */
+static void reason_screen(lv_obj_t *scr, esp_err_t refused, esp_err_t restore)
+{
+    lv_obj_clean(scr);
+    layers_clear();
+    style_ground(scr);
+    lv_obj_t *l = lv_label_create(scr);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(l, LV_PCT(90));
+    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+    lv_label_set_text_fmt(l, "Screen refused: %s\nPrevious screen not restored: %s",
+                          esp_err_to_name(refused), esp_err_to_name(restore));
+    lv_obj_center(l);
+}
 
 esp_err_t lumilang_render(const char *doc_json, const char *state_json,
                        lumilang_report_t *report)
@@ -3066,6 +3173,13 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
         return ESP_OK;
     }
 
+    /* Parsed, versioned and counted before anything on the glass is touched:
+     * a document that cannot be built on any panel is refused here for a log
+     * line, in either ordering below. */
+    parsed_t p;
+    esp_err_t err = parse_doc(doc_json, state_json, &p);
+    if (err != ESP_OK) return err;
+
     /* Where the person left each list, before the tree carrying it goes. */
     s_n_keep = 0;
     if (lv_screen_active()) collect_scroll(lv_screen_active());
@@ -3074,80 +3188,110 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
     lv_obj_t *scr = lv_obj_create(NULL);
     style_ground(scr);
 
-    /* Nothing that cannot be undone happens before this returns. render_tree()
-     * refuses a document that does not fit the pool (@req CAP-1) and takes the
-     * old screen's layers down only once it is past that point, so a refusal
-     * leaves the panel exactly as it was: the screen still loaded, its
-     * overlays still up, and a line in the log saying which document was too
-     * big for what was free. That is the answer CAP-1 has been owed - "an
-     * error, not a quiet partial screen" - and it is DEV-9's answer too,
-     * because the thing that is still on the glass is the last thing that
-     * worked rather than a blank.
+    /* Two orderings, and which one runs is decided by one question: can this
+     * file put the screen on the glass back if the replacement is refused?
      *
-     * It has a price and the price is stated rather than hidden: the screen
-     * being replaced is still resident while its replacement is built, so a
-     * document that is redrawing itself is charged against a pool that holds
-     * a copy of it already. That is why lumilang_fit_nodes() asked with an app's
-     * own screen up - which is when plug_refresh() asks it - is about half
-     * lumilang_max_nodes(), and why the effective ceiling is the one a document
-     * should be written against. The two ways out both cost more than
-     * arithmetic: rebinding changed values in place instead of rebuilding, or
-     * deleting the old screen first and re-rendering it from the document we
-     * still hold if the replacement then does not fit. Neither is this
-     * function's ordering being wrong. */
-    cJSON *doc = NULL, *state = NULL;
-    esp_err_t err = render_tree(scr, doc_json, state_json, report,
-                                s_safe_inset, true, &doc, &state);
-    if (err != ESP_OK) {
-        lv_obj_delete(scr);
-        return err;
+     * It can when that screen is one it built and it still holds the text
+     * the screen was built from - s_doc_txt and s_state_txt, on the system
+     * heap and not in the pool. Then the old tree is deleted *first* and the
+     * replacement is built into a pool that no longer holds it. That is the
+     * common case - every app on this panel redraws itself on every
+     * interaction - and it used to be the expensive one: with the old tree
+     * resident while the new one was built, a redraw peaked at 60% more pool
+     * than the screen it produced (measured on a 38-node keypad: 51,096 bytes
+     * against a finished 31,872, 300 objects held twice), and deleting the
+     * old tree out from under the new one left the pool a quarter fragmented
+     * (`~/research/lumilang-lvgl-efficiency.md` section 2). If the replacement
+     * is refused - which after the delete means it does not fit an all-but-
+     * empty pool - the previous document is rebuilt from the held text, so
+     * what is on the glass is still the last thing that worked. That keeps
+     * DEV-9's guarantee on the retry path at the price of one rebuild, and
+     * only a document that fits nowhere pays it. If even that rebuild fails,
+     * the panel says so on the glass rather than showing nothing; that path
+     * has never been reached, and reason_screen() exists so that it cannot
+     * be a blank if it ever is. @req CAP-1 @req DEV-9
+     *
+     * It cannot when the screen is somebody else's - LVGL's default screen
+     * at boot, a hand-built one in main.c - or when the text was not kept
+     * (dup_txt() ran out of heap). Then the replacement is built beside the
+     * old screen and the old one is deleted only once the new one has
+     * loaded, exactly as before: a refusal leaves the glass untouched, and
+     * main.c reads the screen's identity across a render to tell a refused
+     * picker from a drawn one (the DEV-9 check at its boot), which this
+     * ordering is what preserves. */
+    bool restorable = old && old == s_scr && s_doc_txt;
+    if (!restorable) {
+        err = build_screen(scr, &p, report);
+        if (err != ESP_OK) {
+            parsed_free(&p);
+            lv_obj_delete(scr);
+            return err;
+        }
+        /* From here the replacement is going to happen, so the old screen
+         * stops being the tracked one: on_screen_deleted() clears whatever
+         * layers exist when a tracked screen dies, and the layers that exist
+         * now are the new document's. */
+        s_scr = NULL;
+        lv_screen_load(scr);
+        if (old && old != scr) lv_obj_delete(old);
+    } else {
+        /* The empty replacement is loaded before the old screen goes, so the
+         * display is never without an active screen: LVGL answers a deleted
+         * active screen by setting it to NULL, and nothing below wants to
+         * meet that. The layers and the parsed document belonged to the tree
+         * that just went, and nothing points into them any more. */
+        s_scr = NULL;
+        lv_screen_load(scr);
+        lv_obj_delete(old);
+        layers_clear();
+        cJSON_Delete(s_doc_owned);
+        cJSON_Delete(s_state_owned);
+        s_doc_owned = s_state_owned = NULL;
+
+        err = build_screen(scr, &p, report);
+        if (err != ESP_OK) {
+            parsed_free(&p);
+            /* Whatever build() managed before it gave up goes, and the
+             * previous document goes back up in its place, laid out and
+             * scrolled to where the person left it. @req DEV-9 */
+            lv_obj_clean(scr);
+            layers_clear();
+            style_ground(scr);
+            parsed_t q;
+            lumilang_report_t back;
+            esp_err_t restore = parse_doc(s_doc_txt, s_state_txt, &q);
+            if (restore == ESP_OK) {
+                restore = build_screen(scr, &q, &back);
+                if (restore != ESP_OK) parsed_free(&q);
+            }
+            if (restore == ESP_OK) {
+                ESP_LOGW(TAG, "the previous screen is back up (%d nodes) after "
+                              "its replacement was refused (%s)",
+                         back.nodes, esp_err_to_name(err));
+                adopt_screen(scr, &q, &back);   /* the held text is still true */
+            } else {
+                ESP_LOGE(TAG, "the previous screen would not go back up either "
+                              "(%s); saying so on the glass",
+                         esp_err_to_name(restore));
+                reason_screen(scr, err, restore);
+                /* The text no longer describes a screen that fits, and the
+                 * report no longer describes the glass. */
+                free(s_doc_txt);
+                free(s_state_txt);
+                s_doc_txt = s_state_txt = NULL;
+                s_have_last = false;
+                lv_obj_add_event_cb(scr, on_screen_deleted, LV_EVENT_DELETE, NULL);
+                s_scr = scr;
+            }
+            return err;
+        }
     }
 
-    /* From here the replacement is going to happen, so the old screen stops
-     * being the tracked one: on_screen_deleted() clears whatever layers exist
-     * when a tracked screen dies, and the layers that exist now are the new
-     * document's. */
-    s_scr = NULL;
-
-    /* Layout first, then put each list back where it was: scrolling to an
-     * offset means nothing until the content has a height. */
-    lv_obj_update_layout(scr);
-    settle_virt();
-    if (s_n_keep) restore_scroll(scr);
-
-    lv_screen_load(scr);
-    if (old && old != scr) lv_obj_delete(old);
-    lv_obj_add_event_cb(scr, on_screen_deleted, LV_EVENT_DELETE, NULL);
-    s_scr = scr;
-
-    /* The document outlives the call, because the widgets point into it.
-     *
-     * build() hands each node's id straight to lv_obj_set_user_data() as a
-     * pointer into the parsed document, and the widget tree dump reads it back
-     * to name widgets. Freeing the document here left every one of those
-     * dangling: it happened to survive in lumilang-render/, where the heap was
-     * quiet enough that the freed block was still readable, and it came apart
-     * here the moment a plugin's init() allocated in between - `espsim tree`
-     * reported widget names like "$E?$E?tle". A screen that has been replaced
-     * no longer references the previous document, so that one goes now. */
-    cJSON_Delete(s_doc_owned);
-    s_doc_owned = doc;
-    cJSON_Delete(s_state_owned);
-    s_state_owned = state;
-
-    s_last = *report;
-    s_have_last = true;
-
+    adopt_screen(scr, &p, report);
     free(s_doc_txt);
     free(s_state_txt);
     s_doc_txt = dup_txt(doc_json);
     s_state_txt = dup_txt(state_json);
-    s_key_w = disp_w;
-    s_key_h = disp_h;
-    s_key_dpi = s_dpi;
-    s_key_bar = s_bar_inset;
-    s_key_scale = s_scale;
-    snprintf(s_key_shape, sizeof(s_key_shape), "%s", s_shape);
     return ESP_OK;
 }
 
@@ -3184,12 +3328,18 @@ esp_err_t lumilang_render_into(lv_obj_t *parent, const char *doc_json,
     lv_obj_clean(parent);
     style_ground(parent);
 
-    cJSON *doc = NULL, *state = NULL;
-    esp_err_t err = render_tree(parent, doc_json, state_json, report, 0, false,
-                                &doc, &state);
+    parsed_t p;
+    esp_err_t err = parse_doc(doc_json, state_json, &p);
     if (err != ESP_OK) {
+        memset(report, 0, sizeof(*report));
         return err;
     }
+    err = render_tree(parent, &p, report, 0, false);
+    if (err != ESP_OK) {
+        parsed_free(&p);
+        return err;
+    }
+    cJSON *doc = p.doc, *state = p.state;
     /* Same as lumilang_render(): a virtualised container's own box has to be a
      * real number before its window can be realised. */
     lv_obj_update_layout(parent);
