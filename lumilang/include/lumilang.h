@@ -13,14 +13,17 @@
 #include "esp_err.h"
 #include "lvgl.h"
 
-#define LUMILANG_MAX_REPORT_IDS 48
-
+/* @req CAP-1 - lumilang_report_t used to carry a second copy of every node id
+ * (ids[48][24], 1152 bytes) alongside n_ids. Nothing read it: the ids are
+ * already on the objects (lv_obj_set_user_data) and lumilang_dump.c's @@W walk
+ * already reads them back for every consumer that exists. It nested on the
+ * LVGL task's stack across seven render call sites at once and cost 1152
+ * bytes of static DIRAM and of every lumilang_virt_state_t on the heap.
+ * ~/research/lumilang-lvgl-duplicate-state.md has the measurements. */
 typedef struct {
     int  nodes;                       /* how many widgets were actually built */
     int  excluded;                    /* nodes that claimed a gesture strip back */
     int  inset;                       /* the safe-area inset actually applied */
-    int  n_ids;
-    char ids[LUMILANG_MAX_REPORT_IDS][24];
     int  unknown_types;               /* named in the log; counted here */
     int  ignored_props;
     int  motion_declared;             /* `motion` nodes: declared, not yet drawn */

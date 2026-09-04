@@ -1857,8 +1857,6 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
             }
         }
         lv_obj_set_user_data(o, (void *) id);
-        if (c->rep->n_ids < LUMILANG_MAX_REPORT_IDS)
-            snprintf(c->rep->ids[c->rep->n_ids++], 24, "%s", id);
     }
 
     apply_styles(c, o, node);
