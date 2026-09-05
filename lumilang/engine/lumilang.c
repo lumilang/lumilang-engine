@@ -3908,11 +3908,28 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
      * path - same document, same state, same screen still loaded - so it lives
      * on this path. */
     memset(report, 0, sizeof(*report));
+
+    /* "Is this the same document text?" is asked by both guards below - the
+     * identical-render skip and the fast patch - and it is the one comparison
+     * here whose cost is the length of the document rather than a word. Asked
+     * twice it was the whole of the patch path's growth with document size:
+     * at 4.7 KB (a 60-key pad) two passes are 1,902 of a 33,427-instruction
+     * patched render, and the second pass is pure repetition, because nothing
+     * between the two guards can change either side of it.
+     *
+     * So it is asked once. Measured, host tier, real LVGL, -Os, per
+     * lumilang_render() on a state change (~/research/reports/
+     * state-change-residual.md): value/1 41,339 -> 41,196, grid/24 29,997 ->
+     * 29,526 (-1.57%), grid/60 33,427 -> 32,483 (-2.82%). Builds unchanged.
+     * The saving is proportional to the document, so it grows with the
+     * documents this renderer is being asked to draw. */
+    const bool doc_same = same_txt(s_doc_txt, doc_json);
+
     if (s_scr && s_scr == lv_screen_active() && s_have_last &&
         s_key_w == disp_w && s_key_h == disp_h && s_key_dpi == s_dpi &&
         s_key_bar == s_bar_inset && s_key_scale == s_scale &&
         !strcmp(s_key_shape, s_shape) &&
-        same_txt(s_doc_txt, doc_json) && same_txt(s_state_txt, state_json)) {
+        doc_same && same_txt(s_state_txt, state_json)) {
         *report = s_last;
         return ESP_OK;
     }
@@ -3944,7 +3961,7 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
         s_have_last &&
         s_key_w == disp_w && s_key_h == disp_h && s_key_dpi == s_dpi &&
         s_key_bar == s_bar_inset && s_key_scale == s_scale &&
-        !strcmp(s_key_shape, s_shape) && same_txt(s_doc_txt, doc_json)) {
+        !strcmp(s_key_shape, s_shape) && doc_same) {
         cJSON *st = state_json ? cJSON_Parse(state_json) : NULL;
         int moved = 0;
         if (st || !state_json) {
