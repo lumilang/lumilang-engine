@@ -1008,6 +1008,141 @@ void lumilang_node_verbs(lv_obj_t *obj, const char **tap, const char **change)
 
 /* ----------------------------------------------------------------- build -- */
 
+/* ------------------------------------------------- one refresh per object --
+ *
+ * `lv_obj_set_style_*()` is a setter that is also a notification.  Each one
+ * ends in `lv_obj_refresh_style(obj, selector, prop)`, which invalidates the
+ * object twice, sends `LV_EVENT_STYLE_CHANGED`, marks the object's and its
+ * parent's layout dirty, recomputes the cached layer type and the extended
+ * draw area, and walks the whole subtree telling the children.  build() writes
+ * about twenty local style properties per node - 761 of them for a 39-object
+ * keypad - and during a build every one of those notifications is thrown away
+ * by the next one, on a screen that is not even loaded yet.
+ *
+ * LVGL solves exactly this problem in its own constructor path
+ * (`lv_obj_class_init_obj()`, lv_obj_class.c): disable refreshing, write, and
+ * refresh once when the object is finished.  This is that, moved out one
+ * level - across a whole build instead of across one constructor - and the
+ * measurements are in ~/research/lumilang-style-batch.md.
+ *
+ * Three things about LVGL 9.4's mechanism decide the shape of the code below,
+ * and all three are read out of the pinned source rather than assumed:
+ *
+ * 1. `lv_obj_enable_style_refresh()` writes ONE GLOBAL BOOL - `style_refr` is
+ *    `LV_GLOBAL_DEFAULT()->style_refresh` (lv_obj_style.c:22).  It is not per
+ *    display and not per object, and LVGL offers no getter, so this file has
+ *    to carry its own idea of whether it is inside a batch: s_batch_depth.
+ *
+ * 2. LVGL RE-ENABLES IT UNCONDITIONALLY, in two places: at the end of
+ *    `lv_obj_class_init_obj()` (every object creation) and at the end of
+ *    `lv_obj_destructor()` (every object deletion).  Those two are the
+ *    complete list in 9.4.  So a batch has to be re-armed after every create
+ *    and every delete inside it - which is what batch_rearm() is for, and why
+ *    forgetting one is a performance bug rather than a correctness bug.
+ *
+ * 3. ONE REFRESH AT THE TOP IS NOT ENOUGH.  `lv_obj_refresh_style(scr,
+ *    LV_PART_ANY, LV_STYLE_PROP_ANY)` does recurse into the children - but
+ *    `refresh_children_style()` (lv_obj_style.c) only invalidates them and
+ *    sends them `LV_EVENT_STYLE_CHANGED`.  It does NOT call
+ *    `lv_obj_refresh_ext_draw_size()` or `lv_obj_update_layer_type()` on a
+ *    descendant, and those two are the state a tree dump cannot see.  So the
+ *    refresh is done PER OBJECT - the same call LVGL makes per object, just
+ *    after this file's writes instead of after the constructor's.  That is 39
+ *    refreshes for the keypad in place of 761, not 1 in place of 761, and it
+ *    costs about 3% of a render (~/research/lumilang-style-batch.md §2).
+ *
+ *    Be honest about what that 3% currently buys, because the first version
+ *    of this comment was not: NOTHING IN THIS TREE CAN OBSERVE THE
+ *    DIFFERENCE.  A control arm with batch_finish() reduced to a no-op draws
+ *    131 of 131 framebuffers byte-identically to main, over every document in
+ *    the tree at three geometries.  The extended draw size is refreshed by
+ *    the layout pass anyway (lv_obj_pos.c:220), and the layer type cannot go
+ *    stale because calculate_layer_type() (lv_obj_style.c:1047) keys off
+ *    transforms, `opa_layered`, `bitmap_mask_src` and `blend_mode` - and this
+ *    file writes none of them; a document's `opa` is LV_STYLE_OPA, which is
+ *    not in that list.  The per-object refresh is kept as the shape that
+ *    stays correct when one of those properties IS written, not as a bug it
+ *    has been shown to prevent.  ~/research/lumilang-style-batch.md §3.
+ *
+ * The rule the rest of the file has to keep: a batch is a span of style
+ * WRITES with no geometry READ inside it.  Anything that reads computed
+ * geometry mid-build - virt_measure(), virt_resync() - ends its batch first,
+ * which is why batch_end() re-enables and refreshes even when it is nested
+ * inside an outer batch, and re-suppresses afterwards. */
+
+static int s_batch_depth;
+
+/* Put the suppression back after an LVGL call that lifted it. Cheap enough
+ * (one global store) to be unconditional, but the guard keeps it a no-op
+ * outside a batch, where LVGL's own state is the one that must win. */
+static inline lv_obj_t *batch_rearm(lv_obj_t *o)
+{
+    if (s_batch_depth) lv_obj_enable_style_refresh(false);
+    return o;
+}
+
+static void batch_begin(void)
+{
+    s_batch_depth++;
+    lv_obj_enable_style_refresh(false);
+}
+
+/* The one refresh an object gets, standing in for every notification
+ * suppressed while this file was writing that object's styles. It is the
+ * same call lv_obj_class_init_obj() makes; the only thing that has moved is
+ * WHEN - after lumilang's writes instead of after the constructor's.
+ *
+ * Where it is called from matters as much as that it is called. build() calls
+ * it at the point where a node's own styling is complete and BEFORE
+ * build_children() has made any children, which is also where LVGL calls it.
+ * `lv_obj_refresh_style(o, LV_PART_ANY, LV_STYLE_PROP_ANY)` ends in
+ * refresh_children_style(), a walk of the whole subtree; done from every
+ * ancestor of a finished tree that walk runs once per level and re-measures
+ * every label under it each time, which measured 8.4% of a keypad render for
+ * nothing. Done before the children exist it is free, and each child pays its
+ * own when its turn comes. So the invariant build() has to keep is: a node's
+ * style writes all happen before its children are built. They do today - the
+ * last write to `o` is apply_motion()'s, and build_children() is the line
+ * after this call. */
+static void batch_finish(lv_obj_t *o)
+{
+    if (!o) return;
+    lv_obj_enable_style_refresh(true);
+    lv_obj_refresh_style(o, LV_PART_ANY, LV_STYLE_PROP_ANY);
+    batch_rearm(NULL);
+}
+
+/* Close a batch: put the switch back the way the enclosing scope had it.
+ *
+ * There is deliberately no sweep of the built tree here, and the reason is
+ * worth stating because a sweep looks like cheap insurance and is not. The
+ * only sweep the public API offers is
+ * `lv_obj_refresh_style(root, LV_PART_ANY, LV_STYLE_PROP_ANY)`, and what it
+ * does to a DESCENDANT is invalidate it and send it LV_EVENT_STYLE_CHANGED -
+ * not lv_obj_refresh_ext_draw_size(), not lv_obj_update_layer_type(). Those
+ * two are exactly the state that goes wrong when a batch_finish() is missed,
+ * so a sweep would cost a walk of the whole tree per render and would not
+ * rescue the one failure it appears to insure against.
+ *
+ * What catches a missed batch_finish() today is lvmock's refresh account in
+ * panel/test/test_lumilang_algo.c, and only that. A pixel comparison does not:
+ * an arm that never refreshes at all draws this tree's documents identically
+ * (~/research/lumilang-style-batch.md §3). Anything that makes the layer type
+ * reachable - writing `opa_layered`, a `blend_mode` or a transform - has to
+ * bring its own pixel test with it, because none of the existing ones would
+ * go red.
+ *
+ * Nesting: the depth counter is what stops an inner batch from un-suppressing
+ * an outer one. An inner batch exists so that something can read geometry out
+ * of what it just built (virt_measure), and its objects have each been
+ * finished by then, so re-enabling here is all that is owed. */
+static void batch_end(void)
+{
+    if (s_batch_depth > 0) s_batch_depth--;
+    lv_obj_enable_style_refresh(true);
+    batch_rearm(NULL);
+}
+
 static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pflow);
 
 /* The verb an action emits, or NULL for an action that emits nothing here.
@@ -1357,7 +1492,15 @@ static void virt_measure(lv_obj_t *o, lumilang_virt_state_t *vt)
         memcpy(c.active, vt->active, sizeof(c.active));
         c.scope = cJSON_GetArrayItem(vt->arr, 0);
         c.scope_idx = 0;
+        /* A batch of its own, closed before the layout below, because the
+         * whole point of this function is to READ the size the template
+         * came out. A style write with refreshing suppressed does not mark
+         * the object's layout dirty, so laying out inside the batch would
+         * measure the item at whatever size it had before this file styled
+         * it - a stale pitch, which is a layout bug rather than a crash. */
+        batch_begin();
         item = build(&c, holder, vt->tmpl, vt->flow);
+        batch_end();
     }
     vt->tmpl_root = item;
     lv_obj_update_layout(holder);
@@ -1557,9 +1700,16 @@ static void virt_resync(lv_obj_t *o, lumilang_virt_state_t *vt)
         lv_obj_t *ch = lv_obj_get_child(o, i - 1);
         if (ch != vt->sizer) lv_obj_delete(ch);
     }
+    /* Same shape as virt_measure(): batch the window's worth of items, and
+     * close it before the layout that this function's caller reads. Nested
+     * inside render_tree()'s batch when a scroll callback fires from within
+     * a build; the depth counter is what stops this batch_end() from
+     * un-suppressing that one. */
+    batch_begin();
     for (int i = real_first; i < real_first + real_n; i++) {
         virt_build_item(vt, o, i);
     }
+    batch_end();
     lv_obj_update_layout(o);
 
     vt->pub.real_first = real_first;
@@ -1817,11 +1967,19 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
          * a visible placeholder and names it, rather than dropping it. */
         ESP_LOGW(TAG, "unknown node type '%s' — placeholder", t);
         c->rep->unknown_types++;
-        o = lv_obj_create(parent);
+        o = batch_rearm(lv_obj_create(parent));
         lv_obj_set_size(o, 24, 24);
         lv_obj_set_style_bg_color(o, lumilang_token("danger"), LV_PART_MAIN);
+        batch_finish(o);
         return o;
     }
+
+    /* Every branch above ends in an lv_*_create(), and every lv_*_create()
+     * ends in lv_obj_class_init_obj(), which turns style refreshing back on.
+     * One re-arm here covers all of them; the placeholder branch above
+     * returns early and does its own. Nothing between a create and this line
+     * writes a style. */
+    batch_rearm(o);
 
     c->rep->nodes++;
 
@@ -2197,10 +2355,11 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
         } else if (str) {
             /* An arc's reading belongs at its centre; this is the one place a
              * child is positioned rather than flowed. */
-            lv_obj_t *l = lv_label_create(o);
+            lv_obj_t *l = batch_rearm(lv_label_create(o));
             lv_label_set_text(l, str);
             lv_obj_center(l);
             apply_styles(c, l, node);
+            batch_finish(l);
             c->rep->nodes++;
         }
     }
@@ -2275,6 +2434,11 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
     }
 
     apply_motion(c, o, node);
+
+    /* This node's styling is complete and it has no children yet: the one
+     * refresh that replaces the ~20 this file suppressed while writing them.
+     * Nothing below may write a style to `o`. */
+    batch_finish(o);
 
     if (container && strcmp(t, "spacer")) build_children(c, o, node, flow);
     return o;
@@ -2585,7 +2749,7 @@ static void on_layer_deleted(lv_event_t *e)
 static void layers_clear(void)
 {
     for (int i = 0; i < LUMILANG_MAX_LAYERS; i++) {
-        if (s_layer_objs[i]) lv_obj_delete(s_layer_objs[i]);
+        if (s_layer_objs[i]) { lv_obj_delete(s_layer_objs[i]); batch_rearm(NULL); }
         s_layer_objs[i] = NULL;
     }
     s_n_layers = 0;
@@ -2626,7 +2790,7 @@ static void build_layers(ctx_t *c, const cJSON *doc, int32_t disp_w, int32_t dis
         /* The holder: the glass a layer may use - the panel minus the
          * navigation bar - and, inside it, the safe-area inset, so a sheet's
          * controls land out of the strips the way an app's do. */
-        lv_obj_t *hold = lv_obj_create(lv_layer_top());
+        lv_obj_t *hold = batch_rearm(lv_obj_create(lv_layer_top()));
         lv_obj_remove_style_all(hold);
         lv_obj_set_pos(hold, 0, 0);
         lv_obj_set_size(hold, disp_w, disp_h - s_bar_inset);
@@ -2634,9 +2798,10 @@ static void build_layers(ctx_t *c, const cJSON *doc, int32_t disp_w, int32_t dis
         lv_obj_remove_flag(hold, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_set_user_data(hold, (void *) idv->valuestring);
         lv_obj_add_event_cb(hold, on_layer_deleted, LV_EVENT_DELETE, NULL);
+        batch_finish(hold);
         s_layer_objs[s_n_layers++] = hold;
 
-        lv_obj_t *scrim = lv_obj_create(hold);
+        lv_obj_t *scrim = batch_rearm(lv_obj_create(hold));
         lv_obj_remove_style_all(scrim);
         lv_obj_set_pos(scrim, -inset, -inset);
         lv_obj_set_size(scrim, disp_w, disp_h - s_bar_inset);
@@ -2664,13 +2829,14 @@ static void build_layers(ctx_t *c, const cJSON *doc, int32_t disp_w, int32_t dis
         static char scrim_ids[LUMILANG_MAX_LAYERS][32];
         snprintf(scrim_ids[s_n_layers - 1], 32, "%.25s.scrim", idv->valuestring);
         lv_obj_set_user_data(scrim, scrim_ids[s_n_layers - 1]);
+        batch_finish(scrim);
 
         /* The sheet: the document's ground, positioned by anchor and nothing
          * else. Top and bottom sheets span the width and hug their content;
          * a centred one takes 80% of the width, because a hugging sheet with
          * a filling root is a circular size LVGL resolves to nothing; fill
          * takes it all. */
-        lv_obj_t *sheet = lv_obj_create(hold);
+        lv_obj_t *sheet = batch_rearm(lv_obj_create(hold));
         style_ground(sheet);
         /* Clickable, and deliberately so: a press on the sheet's own padding
          * has to stop at the sheet. With CLICKABLE stripped - the rule for
@@ -2697,6 +2863,7 @@ static void build_layers(ctx_t *c, const cJSON *doc, int32_t disp_w, int32_t dis
             lv_obj_align(sheet, LV_ALIGN_CENTER, 0, 0);
         }
         lv_obj_set_style_max_height(sheet, lv_pct(100), LV_PART_MAIN);
+        batch_finish(sheet);
         build(c, sheet, root, FLOW_NONE);
         c->rep->layers++;
     }
@@ -3181,6 +3348,14 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
                 .state = p->state, .rep = report };
     resolve_classes(&c, disp_w, disp_h);
 
+    /* From here to the batch_end() below, every lv_obj_set_style_*() writes
+     * the property and sends no notification; the notifications are paid once
+     * per object at the end. Nothing in this span reads computed geometry -
+     * the `each` branch of build_children() only registers a virtualised
+     * container, and realising it (virt_resync, which does read geometry)
+     * happens in settle_virt() after this returns. */
+    batch_begin();
+
     const cJSON *bleed = cJSON_GetObjectItem(doc, "bleed");
     bool wants_bleed = bleed && cJSON_IsTrue(bleed);
     report->inset = wants_bleed ? 0 : inset;
@@ -3191,6 +3366,11 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
      * and the bar is not transparent. */
     lv_obj_set_style_pad_all(parent, report->inset, LV_PART_MAIN);
     lv_obj_set_style_pad_bottom(parent, report->inset + s_bar_inset, LV_PART_MAIN);
+    /* The screen (or the sheet's container) is a node like any other: these
+     * two are the only styles this file writes to it, and it has no children
+     * yet, so this is its batch_finish() and it costs a childless refresh
+     * rather than a walk of the finished tree. */
+    batch_finish(parent);
 
     const cJSON *root = cJSON_GetObjectItem(doc, "root");
     lv_obj_t *built = root ? build(&c, parent, root, FLOW_NONE) : NULL;
@@ -3199,6 +3379,11 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
      * looks like, and showing it would replace a working screen with a blank
      * one. Refused rather than displayed. @req DEV-5 */
     if (!built || report->nodes == 0) {
+        /* The refusal path still closes the batch: whatever build() managed
+         * before it gave up is the caller's to clean or delete, and it must
+         * not be handed back with the display's style refreshing switched
+         * off. @req DEV-9 */
+        batch_end();
         return ESP_ERR_INVALID_RESPONSE;         /* refuse to show nothing */
     }
     if (with_layers) {
@@ -3215,6 +3400,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
         ESP_LOGW(TAG, "layers on a document rendered into a sheet are not built");
         report->ignored_props++;
     }
+    batch_end();
     return ESP_OK;
 }
 
