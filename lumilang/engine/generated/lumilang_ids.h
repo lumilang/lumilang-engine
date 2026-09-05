@@ -201,6 +201,12 @@ int lumilang_key_id(const char *s, unsigned len);
  * whose spelling is the document's, not the schema's. */
 const char *lumilang_key_name(int id);
 
+/* The schema's own spelling of a value id, for the two closed
+ * vocabularies the renderer hands on to another subsystem as a C
+ * string - a colour token and a font role. NULL for LUMIVV_FREE and
+ * for the non-word syntaxes. */
+const char *lumilang_value_name(int id);
+
 /* The word `p` as a VALUE of `key`, or LUMIVV_FREE. A word that the
  * schema does not admit under this key is free text, so
  * {"w": "accent"} does not resolve to a colour. */

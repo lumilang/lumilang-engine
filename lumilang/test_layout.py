@@ -372,6 +372,72 @@ def compare(want_panel, want, got_panel, got):
     return lines
 
 
+# ------------------------------------------------------- a scrolled `each` --
+
+# A virtualised list whose template carries a NOTE and a LITERAL `emit`, and
+# the two offsets that matter. @req UI-15 @req FMT-2
+#
+# This is here because nothing else in the tree scrolls one. `each` re-enters
+# `build()` on every window move, for the screen's life and long after
+# `lumilang_render()` has returned, and until FMT-2 that path touched only
+# `s_inst_ids` - a static pool - so no fixture ever needed a name that outlives
+# the build. It does now: a node's `id`, its `note` and a literal `emit` verb
+# are copied into an arena the parsed document owns.
+#
+# Two defects were found here and neither was visible to any other check.
+# The arena was sized for one copy of each name and asked for a fresh one per
+# realised row, so the second row onwards got NULL: six rows with no tap verb
+# and no exemption, against `main`'s six with both. And a pointer to the arena
+# was taken from a STACK LOCAL of lumilang_render(), so the first scroll wrote a
+# decoded name through a dangling `buf` - an arbitrary heap write that landed
+# in the LVGL pool and surfaced as a segfault inside lv_obj_get_parent().
+#
+# The assertion is deliberately about behaviour and not a recorded dump: what
+# has to hold is that every realised row carries what the document gave it, at
+# any offset, however many times the window has moved.
+EACH_DOC = FIXTURES / "each_names.lumi.json"
+EACH_STATE = FIXTURES / "each_names.state.json"
+EACH_OFFSETS = (0, 400, 800, 1200)
+
+
+def check_scrolled_each():
+    """Every realised row of a scrolled `each` keeps its verb and its note."""
+    report, runs = [], 0
+    if not EACH_DOC.exists() or not EACH_STATE.exists():
+        return 0, [f"{EACH_DOC.name}: the fixture is not in the tree"]
+    want_note = json.loads(EACH_DOC.read_text())["root"]["children"][0] \
+                    ["children"][0]["note"]
+    for px in EACH_OFFSETS:
+        r = subprocess.run(
+            [sys.executable, str(HARNESS), "render", CARRIER,
+             "--doc", str(EACH_DOC), "--state", EACH_STATE.read_text(),
+             "--size", "320x240", "--dpi", "150", "--shape", "rect",
+             "--nav", "gesture", "--scale", "1.0", "--tick", "1000",
+             "--seed", "1", "--scroll", f"lst={px}"],
+            capture_output=True, text=True, cwd=str(ROOT))
+        if r.returncode != 0:
+            report.append(f"each_names @ scroll {px}: render exited "
+                          f"{r.returncode} - a crash here is the dangling "
+                          f"arena, see this section's header\n"
+                          f"{r.stderr.strip()[-400:]}")
+            continue
+        runs += 1
+        rows = [json.loads(l[4:]) for l in r.stdout.splitlines()
+                if l.startswith("@@W ") and json.loads(l[4:])["type"] == "button"]
+        if not rows:
+            report.append(f"each_names @ scroll {px}: no row was realised; "
+                          f"the window moved past the list or nothing built")
+            continue
+        for w in rows:
+            if w["emit"] != "pick":
+                report.append(f"each_names @ scroll {px}: row {w['name']} has "
+                              f"emit {w['emit']!r}, wanted 'pick'")
+            if w["note"] != want_note:
+                report.append(f"each_names @ scroll {px}: row {w['name']} has "
+                              f"note {w['note']!r}, wanted {want_note!r}")
+    return runs, report
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("pattern", nargs="?",
@@ -393,6 +459,7 @@ def main(argv=None):
         # one document, and a pair check that ran anyway would make the narrow
         # run slower than the whole suite.
         n_eq, eq_bad = (0, []) if a.pattern else check_equivalence(tmp)
+        n_each, each_bad = (0, []) if a.pattern else check_scrolled_each()
     took = time.time() - t0
 
     changed = missing = 0
@@ -420,7 +487,8 @@ def main(argv=None):
     print(f"layout: {len(docs)} document(s) x {len(GEOMETRIES)} geometries "
           f"= {n} render(s), {sum(len(v[1]) for v in rendered.values())} "
           f"nodes, {len(EQUIVALENT) if n_eq else 0} hoisted pair(s) over "
-          f"{n_eq} geometry render(s), {took:.1f}s")
+          f"{n_eq} geometry render(s), {n_each} scrolled each render(s), "
+          f"{took:.1f}s")
 
     if a.regen:
         EXPECTED.mkdir(exist_ok=True)
@@ -444,13 +512,17 @@ def main(argv=None):
         print("\nFAIL " + line)
     for line in eq_bad:
         print("\nFAIL " + line)
-    if changed or missing or bad or eq_bad:
+    for line in each_bad:
+        print("\nFAIL " + line)
+    if changed or missing or bad or eq_bad or each_bad:
         print(f"\n{changed} dump(s) differ, {missing} not committed, "
               f"{len(bad)} render(s) failed, {len(eq_bad)} hoisted-pair "
-              f"difference(s). If the move is intended, "
-              f"`python3 lumilang/test_layout.py --regen` and commit the diff — "
-              f"but a hoisted pair that differs is never intended: the two "
-              f"documents are meant to be the same screen.")
+              f"difference(s), {len(each_bad)} scrolled-each fault(s). If the "
+              f"move is intended, `python3 lumilang/test_layout.py --regen` and "
+              f"commit the diff — but a hoisted pair that differs is never "
+              f"intended (the two documents are meant to be the same screen), "
+              f"and a scrolled-each fault is never a recorded figure moving: "
+              f"it is a row that lost what its document gave it.")
         return 1
     return 0
 

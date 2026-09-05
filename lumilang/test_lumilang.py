@@ -19,7 +19,7 @@ this test fails loudly and gets fixed.
 A class carries layout as well as paint (UI-19), and those two halves reach
 the object by different routes: paint through apply_style_obj(), layout
 through P()'s walk of the node's classes, gated on lumilang.c's own
-CLASS_LAYOUT_KEYS table. So `$defs/style` is checked against the union of the
+CLASS_IDX1 table. So `$defs/style` is checked against the union of the
 three - the paint keys the writer reads, that table, and `when` - and the
 table is checked against `$defs/patch` as well, because the layout subset is
 defined as "what a patch takes, minus four" and a key added to a patch and
@@ -48,28 +48,59 @@ sys.path.insert(0, str(HERE))
 import lumilangcheck  # noqa: E402
 
 
+# lumilang.c names a key by its generated id now, not by a string, so this reads
+# the id -> spelling map out of the generated header and translates. The map is
+# the one lumilanggen.py wrote from the schema, which is the same schema this file
+# is checking the renderer against - so a mistranslation here would be a
+# generator bug and shows up in panel/test/test_luminode.py, not silently as a
+# pass. @req FMT-2
+IDS_H = ROOT / "panel" / "main" / "generated" / "lumilang_ids.h"
+
+
+def key_names():
+    """`LUMIK_SPAN` -> `span`, from the generated header's own comments."""
+    out = {}
+    for m in re.finditer(r'^\s*(LUMIK_[A-Z0-9_]+)\s*=\s*\d+,\s*/\* "(.*?)" \*/',
+                         IDS_H.read_text(), re.M):
+        out[m.group(1)] = m.group(2)
+    assert out, "lumilang_ids.h no longer carries LUMIK_* = n, /* \"name\" */"
+    return out
+
+
+FK = key_names()
+
+
+def spell(ids):
+    """A set of LUMIK_* identifiers as the schema spells them."""
+    return {FK[i] for i in ids if i in FK}
+
+
 def renderer_node_props(src):
-    out = set(re.findall(r'P\(c, node, "([a-z_]+)"\)', src))
-    out |= set(re.findall(r'(?:jget|cJSON_GetObjectItem)\(node, "([a-z_]+)"\)', src))
-    # KNOWN_PROPS is the renderer's own statement of what it reads; a key in
+    out = set(re.findall(r'P\(c, node, (LUMIK_[A-Z0-9_]+)\)', src))
+    out |= set(re.findall(r'lumiv_get\(node, (LUMIK_[A-Z0-9_]+)\)', src))
+    # KNOWN_KINDS is the renderer's own statement of what it reads; a key in
     # it that no read backs is caught here as much as a read the table lacks.
-    m = re.search(r"KNOWN_PROPS\[\] = \{(.*?)\};", src, re.S)
-    known = set(re.findall(r'\{"([a-z_]+)",', m.group(1))) if m else set()
-    return out, known
+    m = re.search(r"KNOWN_KINDS\[LUMIK__COUNT\] = \{(.*?)\};", src, re.S)
+    known = set(re.findall(r'\[(LUMIK_[A-Z0-9_]+)\]', m.group(1))) if m else set()
+    return spell(out), spell(known)
 
 
 def renderer_style_keys(src):
     """The paint keys a class carries, as apply_style_obj() reads them."""
     m = re.search(r"static void apply_style_obj\(.*?\n\}\n", src, re.S)
     assert m, "apply_style_obj() is not in lumilang.c in the shape this reads"
-    return set(re.findall(r'patched_in\(c, st, when, "([a-z_]+)"\)', m.group(0)))
+    return spell(re.findall(r'patched_in\(c, st, when, (LUMIK_[A-Z0-9_]+)\)',
+                            m.group(0)))
 
 
 def renderer_table(src, name):
-    """A `static const char *NAME[] = { "a", "b" };` table in lumilang.c."""
-    m = re.search(r"static const char \*" + name + r"\[\] = \{(.*?)\};", src, re.S)
+    """A designated-initialiser table over key ids in lumilang.c."""
+    m = re.search(r"static const unsigned char " + name + r"\[[^\]]*\] = \{(.*?)\};",
+                  src, re.S)
     assert m, f"{name} is not in lumilang.c in the shape this reads"
-    return set(re.findall(r'"([a-z_]+)"', m.group(1)))
+    body = m.group(1)
+    ids = re.findall(r'\[(LUMIK_[A-Z0-9_]+)\]', body) or re.findall(r'(LUMIK_[A-Z0-9_]+)', body)
+    return spell(ids)
 
 
 def test_schema_matches_renderer(fail):
@@ -88,7 +119,7 @@ def test_schema_matches_renderer(fail):
         fail(f"lumilang.c reads node property '{k}' and the schema refuses it: "
              f"a feature nobody can use")
     for k in sorted(node - known):
-        fail(f"'{k}' is in the schema and not in lumilang.c's KNOWN_PROPS, so a "
+        fail(f"'{k}' is in the schema and not in lumilang.c's KNOWN_KINDS, so a "
              f"document using it is counted as ignored_props")
     for k in sorted(patch - node):
         fail(f"patch property '{k}' is not a node property")
@@ -96,8 +127,8 @@ def test_schema_matches_renderer(fail):
     # A class carries paint, the layout subset of a `when` patch, and its own
     # `when`. @req UI-19
     paint = renderer_style_keys(src)
-    layout = renderer_table(src, "CLASS_LAYOUT_KEYS")
-    declared = renderer_table(src, "STYLE_PAINT_KEYS")
+    layout = renderer_table(src, "CLASS_IDX1")
+    declared = renderer_table(src, "STYLE_PAINT_ID")
     carried = paint | layout | {"when"}
     for k in sorted(style - carried):
         fail(f"schema accepts style key '{k}' and lumilang.c never reads it")
@@ -111,7 +142,7 @@ def test_schema_matches_renderer(fail):
     # a key added to a patch and to no class is a promise half-kept.
     for k in sorted(layout ^ (patch - {"t", "s", "hidden", "pad"})):
         fail(f"'{k}' is in exactly one of $defs/patch (minus t/s/hidden/pad) "
-             f"and lumilang.c's CLASS_LAYOUT_KEYS")
+             f"and lumilang.c's CLASS_IDX1")
     # A `when` inside a class takes the class's keys minus `when` itself.
     sp = set(defs["style_patch"]["properties"])
     for k in sorted(sp ^ (style - {"when"})):

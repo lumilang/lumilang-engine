@@ -21,63 +21,179 @@
 #include <string.h>
 #include <strings.h>
 
-#include "cJSON.h"
 #include "esp_log.h"
+#include "luminode.h"
 
 #include "theme/lumilang_fonts.h"
 #include "theme/lumilang_theme.h"
 
 static const char *TAG = "lumilang";
 
-/* ------------------------------------------------------- object lookup --- */
+/* --------------------------------------------------------- a value ------- */
 
-/* A key's item in a JSON object — what cJSON_GetObjectItem() does, done in
- * one pass and without a function call per key that does not match.
+/* A parsed value is a document and an index into it, and it has to be both.
  *
- * This is the hottest string operation in a build and the reason is
- * structural rather than accidental: every property lumilang reads is a linear
- * walk of its node's keys, and a node is read ten to twenty times. cJSON's
- * own compare is case-insensitive and pays for that per *character* — its
- * loop calls tolower() on both sides, which in glibc reaches
- * __ctype_tolower_loc() and a table index, and on newlib is no cheaper. So
- * the cost of a probe that misses is a call plus a table lookup for every
- * key in the node.
+ * `bound()` is the whole of "named state bound to widgets" and its return
+ * value comes out of one of two separately parsed documents - the document
+ * for a literal, the state for a `{"$": ...}` binding - and every caller
+ * type-tests and reads the result without knowing which. With cJSON that was
+ * free, because a handle was an absolute pointer. With luminode a handle is a
+ * `uint16_t` into one particular node array, so the array has to travel with
+ * it or the two would be silently interchangeable. Eight bytes on the
+ * target's 32-bit pointers, on the stack, and it makes the mistake a compile
+ * error rather than a wrong read.
  *
- * Nearly every key is decided by its first character, so that is the test
- * this makes first, inline, with no call at all. Only a key whose first
- * character matches exactly gets a strcmp, and only one whose first
- * character matches after an ASCII fold gets a strcasecmp.
- *
- * The item returned is the one cJSON would return for any document that does
- * not spell the same key two different ways: an exact match always wins, and
- * a case-insensitive one is the answer only when no exact match exists. The
- * single divergence is a node carrying both "bg" and "BG", where cJSON
- * returns whichever comes first and this returns the exact one. No schema in
- * lumilang/SPEC.md admits such a node.
- */
-static cJSON *jget(const cJSON *obj, const char *key)
+ * The one place a bare index is used instead is `lumip_entry_t.spec`, and it is
+ * sound for a stated reason: `state_binding()` is true only of a binding IN
+ * THE DOCUMENT, so every entry in that table indexes the one retained
+ * document, whose identity the fast path already checks. See there.
+ * @req FMT-2 @req CAP-3 */
+typedef struct { const luminode_doc_t *d; uint16_t h; } lumiv_t;
+
+static inline lumiv_t lumiv_none(void) { lumiv_t v = { NULL, 0 }; return v; }
+static inline lumiv_t lumiv_of(const luminode_doc_t *d, uint16_t h)
+{ lumiv_t v; v.d = h ? d : NULL; v.h = h; return v; }
+
+static inline bool lumiv_ok(lumiv_t v)   { return v.d != NULL && v.h != 0; }
+static inline int  lumiv_type(lumiv_t v) { return lumiv_ok(v) ? v.d->node[v.h].type : (int) LUMIN_NONE; }
+static inline bool lumiv_is_str(lumiv_t v)  { return lumiv_type(v) == LUMIN_STRING; }
+static inline bool lumiv_is_obj(lumiv_t v)  { return lumiv_type(v) == LUMIN_OBJECT; }
+static inline bool lumiv_is_arr(lumiv_t v)  { return lumiv_type(v) == LUMIN_ARRAY; }
+static inline bool lumiv_is_true(lumiv_t v) { return lumiv_type(v) == LUMIN_TRUE; }
+static inline bool lumiv_is_bool(lumiv_t v) { int t = lumiv_type(v); return t == LUMIN_TRUE || t == LUMIN_FALSE; }
+static inline bool lumiv_is_num(lumiv_t v)  { int t = lumiv_type(v); return t == LUMIN_INT || t == LUMIN_NUMBER; }
+static inline int  lumiv_vocab(lumiv_t v)   { return lumiv_ok(v) ? v.d->node[v.h].vocab : (int) LUMIVV_FREE; }
+static inline int  lumiv_key(lumiv_t v)     { return lumiv_ok(v) ? v.d->node[v.h].key : (int) LUMIK_NONE; }
+
+/* A member of an object, by the key id the schema gave it. One integer
+ * compare per member and no string anywhere: this is the operation the whole
+ * representation exists for, and it replaces jget(), which was the hottest
+ * string operation in a build (#183). */
+static inline lumiv_t lumiv_get(lumiv_t obj, int key)
 {
-    if (!obj) return NULL;
-    const int k0 = (unsigned char) key[0];
-    const int k0f = k0 | 0x20;                       /* ASCII case fold */
-    cJSON *ci = NULL;
-    for (cJSON *it = obj->child; it; it = it->next) {
-        const char *s = it->string;
-        if (!s) continue;
-        const int s0 = (unsigned char) s[0];
-        if (s0 == k0) {
-            if (!strcmp(s + 1, key + 1)) return it;
-        } else if (!ci && (s0 | 0x20) == k0f && !strcasecmp(s, key)) {
-            ci = it;
-        }
-    }
-    return ci;
+    if (!lumiv_ok(obj)) return lumiv_none();
+    return lumiv_of(obj.d, luminode_get(obj.d, obj.h, key));
 }
 
-/* Size classes, in application order — a later class overrides an earlier one. */
-static const char *CLASS_ORDER[] = {"round", "compact", "regular", "wide",
-                                    "portrait", "landscape"};
-#define N_CLASSES (sizeof(CLASS_ORDER) / sizeof(CLASS_ORDER[0]))
+/* A member by NAME, for the two namespaces a schema structurally cannot
+ * close: a style name, which the document invents, and a state key, which
+ * the plugin invents. Matched on the document's own raw bytes.
+ *
+ * CASE-SENSITIVE, where cJSON's lookup was case-insensitive. That is the
+ * stricter side and no document or state in this tree has two keys differing
+ * only in case (panel/test/test_luminode.py's 79 documents are the corpus
+ * that would have to hold one), but it
+ * is a behaviour change and it is stated in the PR rather than discovered. */
+static lumiv_t lumiv_get_name(lumiv_t obj, const char *name, unsigned len)
+{
+    if (!lumiv_ok(obj) || obj.d->node[obj.h].type != LUMIN_OBJECT || !name) return lumiv_none();
+    for (uint16_t k = obj.d->node[obj.h].kid; k; k = obj.d->node[k].sib) {
+        unsigned klen = 0;
+        const char *ks = luminode_key_span(obj.d, k, &klen);
+        if (ks && klen == len && !memcmp(ks, name, len)) return lumiv_of(obj.d, k);
+    }
+    return lumiv_none();
+}
+
+static inline lumiv_t lumiv_first(lumiv_t v)
+{ return lumiv_ok(v) ? lumiv_of(v.d, v.d->node[v.h].kid) : lumiv_none(); }
+static inline lumiv_t lumiv_next(lumiv_t v)
+{ return lumiv_ok(v) ? lumiv_of(v.d, v.d->node[v.h].sib) : lumiv_none(); }
+
+#define LUMIV_FOREACH(it, parent) \
+    for (lumiv_t it = lumiv_first(parent); lumiv_ok(it); it = lumiv_next(it))
+
+static unsigned lumiv_len(lumiv_t v)
+{ return lumiv_ok(v) ? luminode_len(v.d, v.h) : 0u; }
+
+static lumiv_t lumiv_at(lumiv_t v, unsigned i)
+{
+    if (!lumiv_ok(v)) return lumiv_none();
+    for (uint16_t k = v.d->node[v.h].kid; k; k = v.d->node[k].sib)
+        if (i-- == 0) return lumiv_of(v.d, k);
+    return lumiv_none();
+}
+
+/* The raw span of a string value. NOT NUL-terminated and not escape-decoded:
+ * every caller here either compares it, measures it, or hands it to
+ * lumiv_text() below. */
+static const char *lumiv_span(lumiv_t v, unsigned *len)
+{
+    if (!lumiv_ok(v)) { if (len) *len = 0; return NULL; }
+    return luminode_span(v.d, v.h, len);
+}
+
+/* A string value, decoded and NUL-terminated into the caller's buffer.
+ * Returns "" rather than NULL for anything that is not a string, so a caller
+ * that is about to hand it to LVGL does not need a second test. */
+static const char *lumiv_text(lumiv_t v, char *buf, size_t cap)
+{
+    if (cap == 0) return "";
+    buf[0] = '\0';
+    if (!lumiv_is_str(v)) return buf;
+    if (luminode_str_copy(v.d, v.h, buf, cap) < 0) {
+        /* Longer than the buffer: truncated on a whole character rather than
+         * refused, which is what lumilang_json_escape() already does one layer
+         * out and for the same reason - half a UTF-8 sequence is worse than a
+         * short string. */
+        unsigned len = 0;
+        const char *p = luminode_span(v.d, v.h, &len);
+        size_t n = len < cap - 1 ? len : cap - 1;
+        while (n > 0 && (((unsigned char) p[n]) & 0xC0) == 0x80) n--;
+        memcpy(buf, p, n);
+        buf[n] = '\0';
+    }
+    return buf;
+}
+
+/* The one place a double survives, and it is not the document's fault: the
+ * other side of the comparison is a state value, which has no schema and may
+ * be fractional. truthy() is the only caller. */
+static double lumiv_dbl(lumiv_t v)
+{
+    if (!lumiv_ok(v)) return 0;
+    const luminode_t *n = &v.d->node[v.h];
+    if (n->type == LUMIN_INT) return (double) n->v.num;
+    if (n->type == LUMIN_NUMBER) {
+        char buf[32];
+        unsigned len = 0;
+        const char *p = luminode_span(v.d, v.h, &len);
+        if (!p || len >= sizeof buf) return 0;
+        memcpy(buf, p, len);
+        buf[len] = '\0';
+        return strtod(buf, NULL);
+    }
+    return 0;
+}
+
+/* An integer. Every number this renderer reads is one - all 27 of them are
+ * cast to an integer type immediately today, and the whole corpus holds one
+ * fractional literal, on a `motion` node nothing implements. So the read path
+ * carries no floating point at all. */
+static int32_t lumiv_int(lumiv_t v, int32_t dflt)
+{
+    if (!lumiv_ok(v)) return dflt;
+    const luminode_t *n = &v.d->node[v.h];
+    if (n->type == LUMIN_INT) return n->v.num;
+    /* Not an integer: fractional, or out of int32_t range. No document in
+     * this tree holds one that this renderer reads, but a plugin's STATE may,
+     * and a bound `value` truncated exactly this way before. */
+    if (n->type == LUMIN_NUMBER) return (int32_t) lumiv_dbl(v);
+    return dflt;
+}
+
+/* Size classes, in application order - a later class overrides an earlier
+ * one. They are key ids because a `when` patch names them as keys, and the
+ * generated header happens to number them contiguously, so the block below
+ * is an index rather than a table walk. */
+#define LUMIK_CLASS_FIRST LUMIK_ROUND
+#define N_CLASSES 6
+static const char *CLASS_NAMES[N_CLASSES] = {"round", "compact", "regular",
+                                             "wide", "portrait", "landscape"};
+/* The generator numbers `round`..`landscape` consecutively. If it stops doing
+ * so this stops compiling rather than resolving the wrong breakpoint. */
+_Static_assert(LUMIK_LANDSCAPE - LUMIK_ROUND == N_CLASSES - 1,
+               "the six size-class keys are no longer contiguous in lumilang_ids.h");
 
 /* How many style classes one node's `s` may resolve to. A list, a condition's
  * branches and any nesting of the two all flatten into this; past it the tail
@@ -87,6 +203,22 @@ static const char *CLASS_ORDER[] = {"round", "compact", "regular", "wide",
  * here would report a number that depends on traversal order. Eight is well
  * past anything in the tree: the busiest `s` in a shipped document names two.
  * @req UI-19 */
+/* The longest label text this renderer will draw, and why there is a bound at
+ * all now when there was not one before.
+ *
+ * With cJSON the document owned a NUL-terminated copy of every string and a
+ * label's text was handed on by pointer. An luminode string is a span, so the
+ * text is decoded into a stack buffer for the one call that consumes it -
+ * LVGL copies it into the label - and a stack buffer needs a size.
+ *
+ * 256 rather than a round 1024 because issue #76 is an open stack-overflow
+ * bug on this firmware and build() is already the deepest recursion here. The
+ * longest label in any tracked document is 46 bytes; the longest a plugin
+ * composes is a Wi-Fi SSID at 32 plus chrome. Past it the text is truncated
+ * on a whole UTF-8 character rather than refused - see lumiv_text() - which is
+ * what lumilang_json_escape() already does one layer out. */
+#define LUMILANG_TEXT_MAX 256
+
 #define LUMILANG_NODE_CLASSES 8
 
 /* How many classes' key masks one render keeps.
@@ -102,13 +234,17 @@ static const char *CLASS_ORDER[] = {"round", "compact", "regular", "wide",
 #define LUMILANG_STYLE_MASKS 8
 
 typedef struct {
-    const cJSON *styles;
-    const cJSON *state;
+    /* The document being rendered. Every bare handle in this struct indexes
+     * it; the state has its own and travels as an lumiv_t. */
+    const luminode_doc_t *doc;
+    lumiv_t styles;
+    lumiv_t state;
     /* The item an `each` template is being built for, and its index, so a
      * binding written `{"$": ".name"}` reads the item rather than the state.
-     * NULL outside a list, where a dotted key resolves to nothing - loudly,
-     * see bound(). */
-    const cJSON *scope;
+     * Absent outside a list, where a dotted key resolves to nothing - loudly,
+     * see bound(). It is an lumiv_t and not a document handle because an `each`
+     * array comes out of the STATE. */
+    lumiv_t scope;
     int scope_idx;
     /* Where the next child lands in the grid its parent declared, how many
      * columns that grid has, and where a child sits inside its cell. Saved and
@@ -124,21 +260,27 @@ typedef struct {
      * a flatten of that list on the hot path of every render. `cls_node` and
      * `cls_scope` are the key: the item is part of it because a conditional
      * `s` can read the item (`{"$": ".on", ...}`), so the same node inside an
-     * `each` resolves differently per row. @req UI-19 */
-    const cJSON *cls_node, *cls_scope;
+     * `each` resolves differently per row. @req UI-19
+     *
+     * `cls_node` is a document handle and `cls_scope` a state one, and the
+     * pair is what the memo is keyed on - which is also #183's
+     * pointer-to-index change, taken here rather than deferred: a uint16_t
+     * key cannot be confused with a live pointer into a document that has
+     * been freed, which is the hazard the old comment on lumip_entry_t was
+     * about. */
+    uint16_t cls_node;
+    lumiv_t cls_scope;
     /* The `s` that resolution read, kept so apply_styles() can record its
      * conditional branches without asking the node for `s` a second time. */
-    const cJSON *cls_ref;
-    const cJSON *cls[LUMILANG_NODE_CLASSES];
+    uint16_t cls_ref;
+    uint16_t cls[LUMILANG_NODE_CLASSES];
     int n_cls;
     bool cls_valid;
     /* Which of the eighteen layout keys any of `cls` states, as a bitmask, so
      * that P() can answer "no class of this node carries `align`" with one
      * test instead of a walk of every class. Without it the class walk was
      * 2-4% of a build's instructions on every document in the suite,
-     * class-carried layout or not, because most of the eighteen keys are
-     * absent from most classes and finding that out cost a cJSON walk each.
-     * @req CAP-3 @req UI-19 */
+     * class-carried layout or not. @req CAP-3 @req UI-19 */
     uint32_t cls_keys;
     /* One mask per class, computed once per render rather than once per node
      * that names it: a keypad's twenty-four keys name the same class, and the
@@ -146,9 +288,11 @@ typedef struct {
      * both of which are fixed for a render. Overflowing means a document with
      * more than LUMILANG_STYLE_MASKS classes in play recomputes rather than
      * caches - slower, never wrong. */
-    struct { const cJSON *of; uint32_t keys; } masks[LUMILANG_STYLE_MASKS];
+    struct { uint16_t of; uint32_t keys; } masks[LUMILANG_STYLE_MASKS];
     int n_masks;
     lumilang_report_t *rep;
+    /* Where a name a widget keeps has been copied to. See name_of(). */
+    struct names_s *names;
     /* Building the one hidden copy of an `each` template that the tree dump
      * shows as `@@TEMPLATE`/`@@TW` (lumilang/TREEDUMP.md, @req UI-15). It binds
      * item 0 like any other instance - the template's ids do not, because the
@@ -161,6 +305,9 @@ typedef struct {
      * state change, patched in" below. */
     bool record;
 } ctx_t;
+
+/* A node of the document being rendered, as a value. */
+static inline lumiv_t N(const ctx_t *c, uint16_t h) { return lumiv_of(c->doc, h); }
 
 /* ---------------------------------------------------------------- theme --- */
 
@@ -372,6 +519,88 @@ static const char *scaled_role(const char *role)
     return ROLE_LADDER[at];
 }
 
+/* The same three lookups, keyed on the value id the parser already resolved.
+ *
+ * These are the "keyword scans" a string-free representation removes rather
+ * than shrinks: `bg`, `color` and `border` each cost a walk of a colour token
+ * table, `font` a walk of a role table plus its five legacy aliases, and
+ * every one of them ran on every styled node of every render. The parser has
+ * already answered the question - `lumilang_classify()` resolved the span to an
+ * `LUMIVV_*` at parse time, once - so what is left here is an index.
+ *
+ * `lumilang_token()` and `font_role()` themselves are unchanged and still take a
+ * name: they are the theme's and the font table's interface, and one of them
+ * is public (ui_wifi.c, panel_gesture.c and lvglcmp all call it). What has
+ * gone is deciding WHICH name by comparing characters. @req UI-11 */
+static lv_color_t token_of(lumiv_t v)
+{
+    int voc = lumiv_vocab(v);
+    if (voc > LUMIVV_FREE && voc < LUMIVV_PX) {
+        const char *n = lumilang_value_name(voc);
+        if (n) return lumilang_token(n);
+    }
+    /* `#rrggbb`, or a name the schema does not know - which lumilang_token()
+     * reports for itself. Both are rare and both need a C string. */
+    char buf[32];
+    return lumilang_token(lumiv_text(v, buf, sizeof buf));
+}
+
+/* A font role, as a value id. The alias rungs (`xs`..`xl`) are ids like any
+ * other, so the fold that used to be five strcmps is a switch arm. */
+static const lv_font_t *font_role_v(int voc)
+{
+    lumilang_fonts_ready();
+    switch (voc) {
+    case LUMIVV_DISPLAY:   return &lumilang_display_62;
+    case LUMIVV_NUMERAL:   return &lumilang_numeral_44;
+    case LUMIVV_TITLE:
+    case LUMIVV_XL:
+    case LUMIVV_LG:        return &lumilang_title_22;   /* `lg` sat between title and
+                                                     body and there is no face
+                                                     between them */
+    case LUMIVV_BODY:
+    case LUMIVV_MD:        return &lumilang_body_17;
+    case LUMIVV_LABEL:
+    case LUMIVV_SM:        return &lumilang_label_14;
+    case LUMIVV_CAPTION:
+    case LUMIVV_XS:        return &lumilang_caption_12;
+    case LUMIVV_ICON:      return &lumilang_icon_24;
+    case LUMIVV_ICON_FILL: return &lumilang_icon_fill_24;
+    default:            return &lumilang_body_17;
+    }
+}
+
+/* The role ladder, as ids. Same six rungs in the same order as ROLE_LADDER
+ * above, which font_role_v() and this share; the alias fold is the switch. */
+static const unsigned char ROLE_LADDER_V[N_ROLES] = {
+    LUMIVV_CAPTION, LUMIVV_LABEL, LUMIVV_BODY, LUMIVV_TITLE, LUMIVV_NUMERAL, LUMIVV_DISPLAY,
+};
+
+static int scaled_role_v(int voc)
+{
+    if (s_scale == 1.0f) return voc;
+    switch (voc) {                              /* the aliases, onto their rung */
+    case LUMIVV_XS: voc = LUMIVV_CAPTION; break;
+    case LUMIVV_SM: voc = LUMIVV_LABEL;   break;
+    case LUMIVV_MD: voc = LUMIVV_BODY;    break;
+    case LUMIVV_LG:
+    case LUMIVV_XL: voc = LUMIVV_TITLE;   break;
+    default: break;
+    }
+    int at = -1;
+    for (int i = 0; i < (int) N_ROLES; i++)
+        if (ROLE_LADDER_V[i] == voc) { at = i; break; }
+    if (at < 0) return voc;                     /* not a ladder role: leave it */
+    int step = 0;
+    float sc = s_scale;
+    while (sc >= 1.118f) { sc /= 1.25f; step++; }
+    while (sc <= 0.894f) { sc *= 1.25f; step--; }
+    at += step;
+    if (at < 0) at = 0;
+    if (at >= (int) N_ROLES) at = (int) N_ROLES - 1;
+    return ROLE_LADDER_V[at];
+}
+
 /* ------------------------------------------------------- property lookup --- */
 
 /* The layout keys a style class may carry: the keys a `when` patch takes
@@ -380,110 +609,114 @@ static const char *scaled_role(const char *role)
  * already does for KNOWN_PROPS. SPEC.md section 5 says why those four are
  * out: `t` and `hidden` are the document's structure and the widget budget
  * counts structure without resolving classes; `s` would make a class
- * reference a class; `pad` is already a style key. @req UI-19 */
-static const char *CLASS_LAYOUT_KEYS[] = {
-    "w", "h", "min_w", "min_h", "max_w", "max_h", "grow", "span",
-    "gap", "align", "justify", "wrap", "cols",
-    "lines", "text_align", "overflow", "scroll", "snap",
+ * reference a class; `pad` is already a style key. @req UI-19
+ *
+ * It is a table indexed BY KEY ID now, not a list to be searched. The lookup
+ * under it, `class_key_index()`, was a linear scan with a first-character
+ * shortcut on the hot path of every render (#183 put the shortcut there); an
+ * id makes it one load. The eighteen names are kept in CLASS_LAYOUT_KEYS
+ * beside it because lumilang/test_lumilang.py reads them and because a person
+ * reading the mask wants to know which bit is which. */
+/* Where a key sits in that set, or -1 if a class may not carry it. The
+ * eighteen names are gone: a designated initialiser over key ids says the
+ * same thing once instead of twice, and lumilang/test_lumilang.py reads THIS
+ * against `$defs/patch` (through the spellings lumilang_ids.h carries beside
+ * every id) rather than a second list that could drift from it.
+ *
+ * The bit position is the index, so the mask in ctx_t.cls_keys is eighteen
+ * bits wide and its bit N is the Nth key below. */
+static const unsigned char CLASS_IDX1[LUMIK__COUNT] = {
+    [LUMIK_W] = 1,  [LUMIK_H] = 2,  [LUMIK_MIN_W] = 3,  [LUMIK_MIN_H] = 4,
+    [LUMIK_MAX_W] = 5, [LUMIK_MAX_H] = 6, [LUMIK_GROW] = 7, [LUMIK_SPAN] = 8,
+    [LUMIK_GAP] = 9, [LUMIK_ALIGN] = 10, [LUMIK_JUSTIFY] = 11, [LUMIK_WRAP] = 12,
+    [LUMIK_COLS] = 13, [LUMIK_LINES] = 14, [LUMIK_TEXT_ALIGN] = 15,
+    [LUMIK_OVERFLOW] = 16, [LUMIK_SCROLL] = 17, [LUMIK_SNAP] = 18,
 };
-#define N_CLASS_LAYOUT (sizeof(CLASS_LAYOUT_KEYS) / sizeof(CLASS_LAYOUT_KEYS[0]))
 
-/* Where a key sits in CLASS_LAYOUT_KEYS, or -1 if a class may not carry it.
- * Asked on every property P() does not find on the node *and* whose node
- * names a class, so it is on the hot path of every render. The first
- * character settles all but a handful of the eighteen without a call. */
-static int class_key_index(const char *key)
+/* One-based, so an unstated key is a zero rather than needing a range
+ * designator (a GCC extension this tree does not otherwise use). */
+static inline int class_key_index(int key)
 {
-    for (unsigned i = 0; i < N_CLASS_LAYOUT; i++)
-        if (key[0] == CLASS_LAYOUT_KEYS[i][0] && !strcmp(key, CLASS_LAYOUT_KEYS[i]))
-            return (int) i;
-    return -1;
+    return (key > LUMIK_UNKNOWN && key < LUMIK__COUNT)
+         ? (int) CLASS_IDX1[key] - 1 : -1;
 }
 
 /* One declaration - a node, or one class - read for one key: the most
  * specific active size class's patch of it, otherwise its own value.
  *
  * Size classes are additive and a later one wins (SPEC.md section 4), so the
- * walk is from the last class in CLASS_ORDER down. This is the whole of what
- * P() used to be; it is a function of its own now because a class is read
- * exactly the same way a node is, and two copies of this loop would be two
- * chances for a class's breakpoints to behave differently from a node's.
- * @req UI-19 */
-static const cJSON *patched_in(const ctx_t *c, const cJSON *obj,
-                               const cJSON *when, const char *key)
+ * walk is from the last class down. @req UI-19 */
+static lumiv_t patched_in(const ctx_t *c, lumiv_t obj, lumiv_t when, int key)
 {
-    if (when) {
-        for (int i = (int) N_CLASSES - 1; i >= 0; i--) {
+    if (lumiv_ok(when)) {
+        for (int i = N_CLASSES - 1; i >= 0; i--) {
             if (!c->active[i]) continue;
-            const cJSON *patch = jget(when, CLASS_ORDER[i]);
-            const cJSON *v = patch ? jget(patch, key) : NULL;
-            if (v) return v;
+            lumiv_t v = lumiv_get(lumiv_get(when, LUMIK_CLASS_FIRST + i), key);
+            if (lumiv_ok(v)) return v;
         }
     }
-    return jget(obj, key);
+    return lumiv_get(obj, key);
 }
 
 /* The same, finding the `when` block itself. A caller reading several keys off
- * one declaration should find it once and use patched_in(): "when" is a key
- * like any other to cJSON, so asking for it is a walk of the declaration, and
- * a reader of eight keys that asked eight times walked it eight times for
- * nothing. @req CAP-3 */
-static const cJSON *patched(const ctx_t *c, const cJSON *obj, const char *key)
+ * one declaration should find it once and use patched_in(). @req CAP-3 */
+static lumiv_t patched(const ctx_t *c, lumiv_t obj, int key)
 {
-    return patched_in(c, obj, jget(obj, "when"), key);
+    return patched_in(c, obj, lumiv_get(obj, LUMIK_WHEN), key);
 }
 
-static bool truthy(const ctx_t *c, const cJSON *v);
+static bool truthy(const ctx_t *c, lumiv_t v);
 
 /* Flatten one `s` entry - a name, a list, or a condition on state - onto the
  * end of `out`, in application order: first named, first applied, so the last
- * one named is the one that wins. The same three shapes apply_styles() has
- * always resolved, and the same order. @req UI-8 @req UI-19 */
-static void flatten_ref(ctx_t *c, const cJSON *ref, const cJSON **out, int *n,
-                        int depth)
+ * one named is the one that wins. @req UI-8 @req UI-19
+ *
+ * A style name is the first of the two namespaces a schema cannot close: the
+ * document invents it, so it stays a by-name lookup into the top-level
+ * `styles` map, from a node at any depth and after the whole document has
+ * been parsed. That is inventory section 7.2, unchanged. */
+static void flatten_ref(ctx_t *c, lumiv_t ref, uint16_t *out, int *n, int depth)
 {
     if (depth > LUMILANG_NODE_CLASSES) return;   /* a condition nested past reason */
-    if (cJSON_IsString(ref)) {
-        const cJSON *st = jget(c->styles, ref->valuestring);
-        if (!st) {
-            ESP_LOGW(TAG, "style '%s' is not in the document", ref->valuestring);
+    if (lumiv_is_str(ref)) {
+        unsigned len = 0;
+        const char *nm = lumiv_span(ref, &len);
+        lumiv_t st = lumiv_get_name(c->styles, nm, len);
+        if (!lumiv_ok(st)) {
+            ESP_LOGW(TAG, "style '%.*s' is not in the document", (int) len, nm);
             return;
         }
         if (*n >= LUMILANG_NODE_CLASSES) {
-            ESP_LOGW(TAG, "'%s' is past the %d classes one node may name; "
-                          "it is not applied", ref->valuestring, LUMILANG_NODE_CLASSES);
+            ESP_LOGW(TAG, "'%.*s' is past the %d classes one node may name; "
+                          "it is not applied", (int) len, nm, LUMILANG_NODE_CLASSES);
             return;
         }
-        out[(*n)++] = st;
-    } else if (cJSON_IsArray(ref)) {
-        const cJSON *r;
-        cJSON_ArrayForEach(r, ref) flatten_ref(c, r, out, n, depth + 1);
-    } else if (cJSON_IsObject(ref) && jget(ref, "$")) {
-        const cJSON *branch = jget(ref, truthy(c, ref) ? "then" : "else");
-        if (branch) flatten_ref(c, branch, out, n, depth + 1);
+        out[(*n)++] = st.h;
+    } else if (lumiv_is_arr(ref)) {
+        LUMIV_FOREACH(r, ref) flatten_ref(c, r, out, n, depth + 1);
+    } else if (lumiv_is_obj(ref) && lumiv_ok(lumiv_get(ref, LUMIK__))) {
+        lumiv_t branch = lumiv_get(ref, truthy(c, ref) ? LUMIK_THEN : LUMIK_ELSE);
+        if (lumiv_ok(branch)) flatten_ref(c, branch, out, n, depth + 1);
     }
 }
 
 /* Which layout keys one class states: its own, and those in the `when`
  * patches for the size classes this panel is actually in. The inactive
- * patches are left out because P() would not read them either - the mask has
- * to say exactly what the walk below it would find, or it would be a filter
- * that hides a value rather than a shortcut to it. @req UI-19 */
-static uint32_t class_key_mask(const ctx_t *c, const cJSON *st)
+ * patches are left out because P() would not read them either. @req UI-19 */
+static uint32_t class_key_mask(const ctx_t *c, lumiv_t st)
 {
     uint32_t m = 0;
-    const cJSON *v;
-    cJSON_ArrayForEach(v, st) {
-        int i = v->string ? class_key_index(v->string) : -1;
+    LUMIV_FOREACH(v, st) {
+        int i = class_key_index(lumiv_key(v));
         if (i >= 0) m |= 1u << i;
     }
-    const cJSON *when = jget(st, "when");
-    if (!when) return m;
-    for (int k = 0; k < (int) N_CLASSES; k++) {
+    lumiv_t when = lumiv_get(st, LUMIK_WHEN);
+    if (!lumiv_ok(when)) return m;
+    for (int k = 0; k < N_CLASSES; k++) {
         if (!c->active[k]) continue;
-        const cJSON *patch = jget(when, CLASS_ORDER[k]);
-        cJSON_ArrayForEach(v, patch) {
-            int i = v->string ? class_key_index(v->string) : -1;
+        lumiv_t patch = lumiv_get(when, LUMIK_CLASS_FIRST + k);
+        LUMIV_FOREACH(v, patch) {
+            int i = class_key_index(lumiv_key(v));
             if (i >= 0) m |= 1u << i;
         }
     }
@@ -494,10 +727,10 @@ static uint32_t class_key_mask(const ctx_t *c, const cJSON *st)
  * the top of the render, so this is a lookup. It recomputes only for a
  * document with more classes than the cache holds, which is slower and never
  * wrong. */
-static uint32_t class_keys_of(ctx_t *c, const cJSON *st)
+static uint32_t class_keys_of(ctx_t *c, lumiv_t st)
 {
     for (int i = 0; i < c->n_masks; i++)
-        if (c->masks[i].of == st) return c->masks[i].keys;
+        if (c->masks[i].of == st.h) return c->masks[i].keys;
     return class_key_mask(c, st);
 }
 
@@ -509,92 +742,79 @@ static uint32_t class_keys_of(ctx_t *c, const cJSON *st)
  * classes a conditional reference picked, or about where the eight-class
  * bound fell, and a node painted by one class and sized by another is not a
  * failure any check in this tree would name. @req UI-19 */
-static void resolve_node_classes(ctx_t *c, const cJSON *node)
+static void resolve_node_classes(ctx_t *c, lumiv_t node)
 {
-    if (c->cls_valid && c->cls_node == node && c->cls_scope == c->scope) return;
-    c->cls_node = node;
+    if (c->cls_valid && c->cls_node == node.h &&
+        c->cls_scope.d == c->scope.d && c->cls_scope.h == c->scope.h) return;
+    c->cls_node = node.h;
     c->cls_scope = c->scope;
     c->cls_valid = true;
     c->n_cls = 0;
     c->cls_keys = 0;
-    c->cls_ref = NULL;
-    if (!c->styles) return;
+    c->cls_ref = 0;
+    if (!lumiv_ok(c->styles)) return;
     /* `s` itself is not a class key, so this cannot recurse: patched() reads
      * the node's own `s` and the `s` a `when` patch may swap in, and stops. */
-    const cJSON *s = patched(c, node, "s");
-    if (!s) return;
-    c->cls_ref = s;
-    flatten_ref(c, s, c->cls, &c->n_cls, 0);
-    for (int i = 0; i < c->n_cls; i++) c->cls_keys |= class_keys_of(c, c->cls[i]);
+    lumiv_t sref = patched(c, node, LUMIK_S);
+    if (!lumiv_ok(sref)) return;
+    c->cls_ref = sref.h;
+    flatten_ref(c, sref, c->cls, &c->n_cls, 0);
+    for (int i = 0; i < c->n_cls; i++)
+        c->cls_keys |= class_keys_of(c, N(c, c->cls[i]));
 }
 
-/* The last node P() was asked about, the "when" it carries, and which first
- * characters its keys use.
+/* The last node P() was asked about and the `when` it carries.
  *
  * P() is called once per property and a node has ten to twenty of them, so
- * the "when" probe used to be repeated ten to twenty times per node — and it
- * is the most expensive probe there is, because a node that carries no size
- * classes at all (almost all of them) makes it walk every key and find
- * nothing. The calls arrive grouped by node, so remembering the last answer
- * turns that into one probe per node. This is the node level only; the class
- * walk below keeps using patched(), because the memo would thrash if it
- * followed P() into the classes and c->cls_valid already memoises those.
+ * the `when` probe used to be repeated ten to twenty times per node. The
+ * calls arrive grouped by node, so remembering the last answer turns that
+ * into one probe per node. This is #183's memo, kept, and it is the half of
+ * #183 that survives the representation change.
  *
- * s_p_first is one bit per first character of a key the node carries, folded
- * to five bits so that it costs nothing to be case-blind: ASCII upper and
- * lower case differ only in bit 5, which this masks away, exactly as jget()'s
- * fallback is case-blind. A property whose first character has no bit set is
- * not in the node under any spelling, so the walk can be skipped outright.
- * That is what makes the *absent* probe cheap, and most probes are absent: a
- * node states three or four of the thirty-odd properties build() asks it
- * about, and every one of the others used to be a full walk ending in
- * nothing.
+ * The other half does NOT, and dropping it is a decision rather than an
+ * omission: `s_p_first` was one bit per first character of a key the node
+ * carries, and it existed because a probe that MISSED cost a walk of the
+ * node's keys with a strcmp at each. An luminode walk of the same node is four
+ * or five `uint8_t` compares down a sibling chain, so the mask would cost a
+ * scan of the node to build and save less than the walk it replaced. #183's
+ * measured -3.3% was against cJSON's per-character compare, and that compare
+ * no longer exists to be avoided.
  *
- * Three words of internal DRAM, and they are only ever compared against a
- * node the caller is holding. Cleared at the top of every render — see
- * p_forget()'s call sites for why that is about address reuse and not about
- * the previous document being gone. */
-static const cJSON *s_p_node;
-static const cJSON *s_p_when;
-static uint32_t s_p_first;
+ * A node handle rather than a pointer, which is also #183's own stated
+ * follow-up (the comment on lumip_entry_t tied the two together): a uint16_t
+ * cannot alias a node of a document that has since been freed, so the
+ * address-reuse hazard p_forget() guards against stops being reachable. It is
+ * still cleared per render, because a handle is only meaningful against the
+ * document it indexes and that is what changes between two renders. */
+static uint16_t s_p_node;
+static uint16_t s_p_when;
+static const luminode_doc_t *s_p_doc;
 
 static void p_forget(void)
 {
-    s_p_node = NULL;
-    s_p_when = NULL;
-    s_p_first = 0;
-}
-
-#define P_BIT(c) (1u << ((unsigned char) (c) & 31))
-
-static void p_scan(const cJSON *node)
-{
-    uint32_t bits = 0;
-    for (const cJSON *it = node ? node->child : NULL; it; it = it->next)
-        if (it->string) bits |= P_BIT(it->string[0]);
-    s_p_node = node;
-    s_p_first = bits;
-    s_p_when = (bits & P_BIT('w')) ? jget(node, "when") : NULL;
+    s_p_node = 0;
+    s_p_when = 0;
+    s_p_doc = NULL;
 }
 
 /* patched(), for the one declaration P() reads on every call: the node. Same
- * answer, with the `when` found once per node rather than once per property
- * and the node's own lookup skipped when no key even starts with that
- * character. @req CAP-3 */
-static const cJSON *patched_node(const ctx_t *c, const cJSON *node,
-                                 const char *key)
+ * answer, with the `when` found once per node rather than once per property.
+ * @req CAP-3 */
+static lumiv_t patched_node(const ctx_t *c, lumiv_t node, int key)
 {
-    if (node != s_p_node) p_scan(node);
+    if (node.d != s_p_doc || node.h != s_p_node) {
+        s_p_doc = node.d;
+        s_p_node = node.h;
+        s_p_when = lumiv_get(node, LUMIK_WHEN).h;
+    }
     if (s_p_when) {
-        for (int i = (int) N_CLASSES - 1; i >= 0; i--) {
+        for (int i = N_CLASSES - 1; i >= 0; i--) {
             if (!c->active[i]) continue;
-            const cJSON *patch = jget(s_p_when, CLASS_ORDER[i]);
-            const cJSON *v = patch ? jget(patch, key) : NULL;
-            if (v) return v;
+            lumiv_t v = lumiv_get(lumiv_get(lumiv_of(node.d, s_p_when), LUMIK_CLASS_FIRST + i), key);
+            if (lumiv_ok(v)) return v;
         }
     }
-    if (!(s_p_first & P_BIT(key[0]))) return NULL;
-    return jget(node, key);
+    return lumiv_get(node, key);
 }
 
 /* A node's effective property, over the four levels SPEC.md section 5 states:
@@ -607,74 +827,76 @@ static const cJSON *patched_node(const ctx_t *c, const cJSON *node,
  * 3 and 4 are read per class from the last name in the `s` list to the first,
  * so a later class beats an earlier one whether or not either wrote its value
  * inside a `when`. A `when` is a refinement of the declaration it sits in and
- * not a claim on the declarations beside it - otherwise appending a class to
- * an `s` list would stop being enough to override it, and which of two
- * classes won would depend on whether the loser happened to use a breakpoint.
+ * not a claim on the declarations beside it.
  *
  * Only the eighteen keys a class may carry reach the class walk at all. That
  * is what keeps `t`, `id`, `text`, `hidden` and the rest reading exactly as
- * they did - and it is what lets the widget budget count a document's
- * structure without resolving anything. @req UI-19 */
-static const cJSON *P(ctx_t *c, const cJSON *node, const char *key)
+ * they did. @req UI-19 */
+static lumiv_t P(ctx_t *c, lumiv_t node, int key)
 {
-    const cJSON *v = patched_node(c, node, key);
-    if (v || !c->styles) return v;
+    lumiv_t v = patched_node(c, node, key);
+    if (lumiv_ok(v) || !lumiv_ok(c->styles)) return v;
     /* The order is the cheap test first: most nodes name no class at all, and
-     * those that do state a handful of the eighteen keys. Resolving is three
-     * pointer comparisons on the memo, and `cls_keys` then answers for every
-     * key none of this node's classes mentions without looking at any of
-     * them. Only what survives both is worth naming the key for. @req CAP-3 */
-    resolve_node_classes(c, node);
-    if (!c->cls_keys) return NULL;
+     * those that do state a handful of the eighteen keys. @req CAP-3 */
     int idx = class_key_index(key);
-    if (idx < 0 || !(c->cls_keys & (1u << idx))) return NULL;
-    for (int i = c->n_cls - 1; i >= 0; i--)
-        if ((v = patched(c, c->cls[i], key))) return v;
-    return NULL;
+    if (idx < 0) return lumiv_none();
+    resolve_node_classes(c, node);
+    if (!(c->cls_keys & (1u << idx))) return lumiv_none();
+    for (int i = c->n_cls - 1; i >= 0; i--) {
+        v = patched(c, N(c, c->cls[i]), key);
+        if (lumiv_ok(v)) return v;
+    }
+    return lumiv_none();
 }
 
 /* Resolve a value that may be a literal or a {"$": key} binding.
  *
  * This is the whole of "named state, bound to widgets": a node names a key
  * and reads whatever the state document carries under it, so a value can
- * change without the layout being rewritten. What is missing is the cheap
- * separate *message* - see DEV-3's note. @req DEV-3
+ * change without the layout being rewritten. @req DEV-3
  *
  * A key beginning with "." reads the current `each` item instead of the
  * state: `{"$": ".name"}` inside a template is the item's `name`. Outside a
  * template there is no item, and the lookup resolves to nothing, which the
- * caller turns into its default - the same thing an absent state key does.
- * It is logged rather than silent because a template binding that landed
- * outside a list is a document error, not a missing value. */
-static const cJSON *bound(const ctx_t *c, const cJSON *v)
+ * caller turns into its default. It is logged rather than silent because a
+ * template binding that landed outside a list is a document error.
+ *
+ * THIS IS WHERE THE TWO DOCUMENTS MEET, and it is why a value carries the
+ * document it came from. The literal returns are in the DOCUMENT; both
+ * lookups return a node of the STATE. With cJSON that was invisible because a
+ * handle was an absolute pointer; here the type says it. A state key is the
+ * second namespace a schema cannot close - the plugin invents it - so it
+ * stays a by-name lookup on the state's own raw bytes. */
+static lumiv_t bound(const ctx_t *c, lumiv_t v)
 {
-    if (!cJSON_IsObject(v)) return v;
-    const cJSON *key = jget(v, "$");
-    if (!cJSON_IsString(key)) return v;
-    const char *k = key->valuestring;
-    if (k[0] == '.') {
-        if (!c->scope) {
-            ESP_LOGW(TAG, "binding '%s' outside an each: nothing to read", k);
-            return NULL;
+    if (!lumiv_is_obj(v)) return v;
+    lumiv_t key = lumiv_get(v, LUMIK__);
+    if (!lumiv_is_str(key)) return v;
+    unsigned len = 0;
+    const char *k = lumiv_span(key, &len);
+    if (len && k[0] == '.') {
+        if (!lumiv_ok(c->scope)) {
+            ESP_LOGW(TAG, "binding '%.*s' outside an each: nothing to read",
+                     (int) len, k);
+            return lumiv_none();
         }
-        return jget(c->scope, k + 1);
+        return lumiv_get_name(c->scope, k + 1, len - 1);
     }
-    const cJSON *st = c->state ? jget(c->state, k) : NULL;
-    return st;                    /* NULL -> caller keeps its default */
+    return lumiv_get_name(c->state, k, len);   /* absent -> caller keeps its default */
 }
 
-static bool truthy(const ctx_t *c, const cJSON *v)
+static bool truthy(const ctx_t *c, lumiv_t v)
 {
-    if (cJSON_IsBool(v)) return cJSON_IsTrue(v);
-    if (!cJSON_IsObject(v)) return false;
-    const cJSON *val = bound(c, v);
-    double n = cJSON_IsNumber(val) ? val->valuedouble : 0;
-    const cJSON *t;
-    if ((t = jget(v, "eq"))) return n == t->valuedouble;
-    if ((t = jget(v, "ne"))) return n != t->valuedouble;
-    if ((t = jget(v, "gt"))) return n >  t->valuedouble;
-    if ((t = jget(v, "lt"))) return n <  t->valuedouble;
-    return cJSON_IsNumber(val) && val->valuedouble != 0;
+    if (lumiv_is_bool(v)) return lumiv_is_true(v);
+    if (!lumiv_is_obj(v)) return false;
+    lumiv_t val = bound(c, v);
+    double n = lumiv_is_num(val) ? lumiv_dbl(val) : 0;
+    lumiv_t t;
+    if (lumiv_ok(t = lumiv_get(v, LUMIK_EQ))) return n == lumiv_dbl(t);
+    if (lumiv_ok(t = lumiv_get(v, LUMIK_NE))) return n != lumiv_dbl(t);
+    if (lumiv_ok(t = lumiv_get(v, LUMIK_GT))) return n >  lumiv_dbl(t);
+    if (lumiv_ok(t = lumiv_get(v, LUMIK_LT))) return n <  lumiv_dbl(t);
+    return lumiv_is_num(val) && lumiv_dbl(val) != 0;
 }
 
 /* ----------------------------------------- a state change, patched in ----- */
@@ -758,34 +980,31 @@ typedef enum {
     LUMIP_COND,        /* structural: this must resolve the same way again      */
 } lumip_kind_t;
 
-/* `spec` is a POINTER INTO THE RETAINED PARSED DOCUMENT, and that is a
- * constraint on a change somebody will want to make.
+/* `spec` is a HANDLE into the retained document, and it is eight bytes.
  *
- * The largest single RAM win available in this file is to stop retaining the
- * parsed document once a screen is built: `s_doc_owned`, `s_state_owned`,
- * `s_doc_txt` and `s_state_txt` hold 5-25 KB of internal DRAM for as long as a
- * screen is up and beyond it - measured at 13.9 KB resident with the clock up,
- * against about 1.5 KB if the tree went and only what points at it stayed
- * (~/research/reports/lumilang-vs-raw-lvgl.md). On a board with 36-47 KB free
- * that is the difference between one document and three.
+ * This used to be a `const cJSON *` and this comment used to be twenty-five
+ * lines explaining what would have to happen before the parsed document could
+ * be freed - the entries had to become self-contained, at about +500 bytes of
+ * static DRAM for the resolved keys. That whole argument is gone rather than
+ * satisfied: `spec` is now a `uint16_t` index, the entry is 8 bytes instead
+ * of 12 on the target's 32-bit pointers, and the table is 256 bytes instead
+ * of 384. **-128 bytes, not +500.** #183's `P()` memo took the same
+ * pointer-to-index change in the same commit, which is what that comment
+ * asked for when it said the two had to be retired together.
  *
- * This table is one of the two things standing in the way, and it is the
- * cheaper one to fix: fast_patch() re-resolves each binding by walking `spec`
- * against the state, so every entry here is a live pointer into the cJSON tree
- * and freeing that tree turns all of them into dangling reads on the next
- * state change. Making the entries **self-contained** - carrying the resolved
- * key and the comparison it needs, rather than a pointer - is what unblocks
- * it, and it is about 500 bytes more static DRAM on the widest document in
- * this tree (32 entries x the longest key), against 5-25 KB of heap returned.
- *
- * Do not free the document without doing that first, and do not "simplify"
- * this struct into holding a `const char *` borrowed from the tree either -
- * that is the same pointer with a different type. #183 records the same
- * constraint for `P()`'s memo; the two have to be retired together or not at
- * all. @req DEV-3 */
+ * A bare index and not an `lumiv_t`, and the reason is a property of what gets
+ * recorded rather than a saving: `state_binding()` is true only of a
+ * `{"$": ...}` object IN THE DOCUMENT, so every entry here indexes the one
+ * retained document. `fast_patch()` walks these handles against a freshly
+ * parsed STATE - `ctx_t c = { .doc = s_doc_owned, .state = st }` - and the
+ * two never mix, because `bound()` returns the state's own handle and the
+ * caller reads it through the `lumiv_t` that carries the state's node array.
+ * Which document `spec` indexes is checked before any of this runs: the fast
+ * path requires `doc_same` (the document text is byte-identical) and
+ * `s_lumip_valid` (this table describes the screen on the glass). @req DEV-3 */
 typedef struct {
     lv_obj_t    *obj;    /* NULL for a COND on a node that was not built */
-    const cJSON *spec;   /* the binding, in the retained document        */
+    uint16_t     spec;   /* the binding, in the retained document        */
     uint8_t      kind;
     bool         was;    /* LUMIP_COND: how it resolved when it was built   */
 } lumip_entry_t;
@@ -800,11 +1019,13 @@ static bool s_lumip_valid;    /* the table describes the screen on the glass */
  * document off this path anyway). This is the one predicate that decides
  * whether a resolution is worth recording, and it is deliberately the same
  * question bound() asks. */
-static bool state_binding(const cJSON *v)
+static bool state_binding(lumiv_t v)
 {
-    if (!cJSON_IsObject(v)) return false;
-    const cJSON *k = jget(v, "$");
-    return cJSON_IsString(k) && k->valuestring[0] != '.';
+    if (!lumiv_is_obj(v)) return false;
+    lumiv_t k = lumiv_get(v, LUMIK__);
+    unsigned len = 0;
+    const char *p = lumiv_span(k, &len);
+    return lumiv_is_str(k) && len > 0 && p[0] != '.';
 }
 
 /* This build cannot be patched. Not a warning: for a document with a list or
@@ -814,8 +1035,7 @@ static void lumip_off(void)
     s_lumip_broken = true;
 }
 
-static void lumip_add(ctx_t *c, lv_obj_t *o, const cJSON *spec, lumip_kind_t kind,
-                   bool was)
+static void lumip_add(ctx_t *c, lv_obj_t *o, lumiv_t spec, lumip_kind_t kind, bool was)
 {
     if (!c->record || s_lumip_broken) return;
     if (s_n_fp >= LUMILANG_FAST_ENTRIES) {
@@ -825,7 +1045,7 @@ static void lumip_add(ctx_t *c, lv_obj_t *o, const cJSON *spec, lumip_kind_t kin
         return;
     }
     s_fp[s_n_fp].obj = o;
-    s_fp[s_n_fp].spec = spec;
+    s_fp[s_n_fp].spec = spec.h;
     s_fp[s_n_fp].kind = (uint8_t) kind;
     s_fp[s_n_fp].was = was;
     s_n_fp++;
@@ -903,38 +1123,116 @@ static int32_t mm_to_px(double mm)
     return (px - down <= 0.05) ? down : down + 1;
 }
 
-static int32_t size_of(const cJSON *v, int32_t dflt)
+/* The number in front of an `mm` suffix. The parser has already established
+ * the shape - `LUMIVV_MM` means the span matched `[0-9]+(\.[0-9]+)?mm`, from the
+ * schema's own regex - so this reads digits and cannot fail, and it does not
+ * need strtod() on a span that is not NUL-terminated. */
+static double mm_of(lumiv_t v)
 {
-    if (cJSON_IsNumber(v)) return (int32_t) v->valuedouble;
-    if (cJSON_IsString(v)) {
-        const char *s = v->valuestring;
-        if (!strcmp(s, "fill")) return lv_pct(100);
-        if (!strcmp(s, "hug"))  return LV_SIZE_CONTENT;
-        size_t n = strlen(s);
-        if (n > 1 && s[n - 1] == '%') return lv_pct(atoi(s));
-        /* "7mm" - a physical size, converted with the panel's own density.
-         * This is the unit lumilang/TOUCH.md is written in, and the only one that
-         * means the same thing on a 167 dpi rectangle and a 461 dpi round. */
-        if (n > 2 && s[n - 2] == 'm' && s[n - 1] == 'm') {
-            return mm_to_px(atof(s));
+    unsigned len = 0, i = 0;
+    const char *p = lumiv_span(v, &len);
+    double whole = 0, frac = 0, scale = 1;
+    if (!p) return 0;
+    for (; i < len && p[i] >= '0' && p[i] <= '9'; i++)
+        whole = whole * 10 + (p[i] - '0');
+    if (i < len && p[i] == '.') {
+        for (i++; i < len && p[i] >= '0' && p[i] <= '9'; i++) {
+            frac = frac * 10 + (p[i] - '0');
+            scale *= 10;
+        }
+    }
+    return whole + frac / scale;
+}
+
+/* Two return domains, and they are two functions now. That is issue #65.
+ *
+ * `size_of()` returns an LVGL *coordinate*, not a pixel count:
+ * `lv_pct(50)` is `50 | (1 << LV_COORD_TYPE_SHIFT)` and
+ * LV_COORD_TYPE_SHIFT is 29, so `size_of("50%")` is 536,870,962. LVGL
+ * decodes those bits for width, height, x/y, translate, min/max width and
+ * height, and pivot - and nowhere else. So the eleven call sites this one
+ * function had split into six that decode the bits and five that take the
+ * result as a raw `int32_t`: `border_w`, `radius`, a style's `pad`, a node's
+ * `gap` and a node's `pad`. Those five turned `"50%"` into a half-billion
+ * pixel inset, silently and with nothing in the report.
+ *
+ * The schema has always separated them - `pad` and `gap` are `$defs/length`
+ * (an integer 0..4096 or "Nmm"), only `w`/`h` are `$defs/size`, which is the
+ * one domain that admits `%` - and `lumilangcheck` has always refused
+ * `{"pad": "50%"}`. What was missing was the renderer refusing it too. Typed
+ * parsing is what supplies that, in two places rather than one:
+ *
+ *   1. the PARSER no longer classifies `"50%"` as a percentage under a key
+ *      whose schema class does not admit one (tools/lumilanggen.py's
+ *      LUMIDIM_SUFFIX gained the FC_* bit its pattern came from), so
+ *      `pad: "50%"` arrives here as LUMIVV_FREE rather than LUMIVV_PCT;
+ *   2. `length_of()` below admits only the value ids a length may be, and
+ *      NAMES the node and the property when it refuses.
+ *
+ * The second is what closes #65's third ask - the renderer must not merely
+ * fail to honour it, it must say so - and the first is what makes the refusal
+ * come from the schema rather than from a list in this file. @req UI-7 */
+static int32_t size_of(lumiv_t v, int32_t dflt)
+{
+    if (lumiv_type(v) == LUMIN_INT) return v.d->node[v.h].v.num;   /* px */
+    if (lumiv_is_str(v)) {
+        switch (lumiv_vocab(v)) {
+        case LUMIVV_FILL: return lv_pct(100);
+        case LUMIVV_HUG:  return LV_SIZE_CONTENT;
+        case LUMIVV_PCT: {
+            unsigned len = 0;
+            const char *p = lumiv_span(v, &len);
+            int n = 0;
+            for (unsigned i = 0; i < len && p[i] >= '0' && p[i] <= '9'; i++)
+                n = n * 10 + (p[i] - '0');
+            return lv_pct(n);
+        }
+        case LUMIVV_MM:   return mm_to_px(mm_of(v));
+        default: break;
         }
     }
     return dflt;
 }
 
-static lv_flex_align_t flex_align(const cJSON *v, lv_flex_align_t dflt)
+/* A LENGTH: pixels or millimetres, and nothing else. The five call sites
+ * above whose destination is a raw int32_t take this one. @req UI-7 */
+static int32_t length_of(ctx_t *c, lumiv_t v, int key, const char *what,
+                         int32_t dflt)
 {
-    if (!cJSON_IsString(v)) return dflt;
-    const char *s = v->valuestring;
-    if (!strcmp(s, "center"))  return LV_FLEX_ALIGN_CENTER;
-    if (!strcmp(s, "end"))     return LV_FLEX_ALIGN_END;
-    if (!strcmp(s, "between")) return LV_FLEX_ALIGN_SPACE_BETWEEN;
-    return LV_FLEX_ALIGN_START;
+    if (lumiv_type(v) == LUMIN_INT) return v.d->node[v.h].v.num;   /* px */
+    if (lumiv_is_str(v)) {
+        if (lumiv_vocab(v) == LUMIVV_MM) return mm_to_px(mm_of(v));
+        unsigned len = 0;
+        const char *p = lumiv_span(v, &len);
+        /* Named, because a document that wrote it meant something by it and
+         * the alternative is the half-billion-pixel inset of issue #65. */
+        ESP_LOGW(TAG, "'%s' on a %s is a length - device pixels or \"Nmm\" - "
+                      "and '%.*s' is neither; %d used instead",
+                 lumilang_key_name(key) ? lumilang_key_name(key) : "?",
+                 what, (int) len, p, (int) dflt);
+        if (c && c->rep) c->rep->ignored_props++;
+        return dflt;
+    }
+    if (lumiv_ok(v)) {
+        ESP_LOGW(TAG, "'%s' on a %s is not a length; %d used instead",
+                 lumilang_key_name(key) ? lumilang_key_name(key) : "?", what,
+                 (int) dflt);
+        if (c && c->rep) c->rep->ignored_props++;
+    }
+    return dflt;
 }
 
-/* Which way the parent lays its children out. A node's *cross axis* default
- * depends on this, and getting it wrong is what makes a document that works
- * in a row collapse when a size class flips it to a column. */
+static lv_flex_align_t flex_align(lumiv_t v, lv_flex_align_t dflt)
+{
+    if (!lumiv_is_str(v)) return dflt;
+    switch (lumiv_vocab(v)) {
+    case LUMIVV_CENTER:  return LV_FLEX_ALIGN_CENTER;
+    case LUMIVV_END:     return LV_FLEX_ALIGN_END;
+    case LUMIVV_BETWEEN: return LV_FLEX_ALIGN_SPACE_BETWEEN;
+    default:          return LV_FLEX_ALIGN_START;
+    }
+}
+
 typedef enum { FLOW_NONE, FLOW_ROW, FLOW_COL, FLOW_GRID } flow_t;
 
 /* The bound an `each` takes when the document states none. Up here because
@@ -1044,11 +1342,11 @@ static const int32_t GRID_CONTENT_TRACKS[] = {
  * placement into a cursor with backtracking, and the failure mode of getting
  * that wrong is a key laid out somewhere nobody can see it was laid out. A
  * column span never leaves a hole a later child could have filled. */
-static int grid_span_of(ctx_t *c, const cJSON *node, int cols)
+static int grid_span_of(ctx_t *c, lumiv_t node, int cols)
 {
-    const cJSON *s = P(c, node, "span");
-    if (!cJSON_IsNumber(s)) return 1;
-    int v = (int) s->valuedouble;
+    lumiv_t sv = P(c, node, LUMIK_SPAN);
+    if (!lumiv_is_num(sv)) return 1;
+    int v = lumiv_int(sv, 1);
     if (v < 1) v = 1;
     if (v > cols) v = cols;
     return v;
@@ -1076,27 +1374,27 @@ static void grid_place(int *row, int *col, int span, int cols,
  * way build() will place them - hidden children take no cell, an `each` builds
  * its template once per item up to `max` - or the tracks and the placement
  * disagree and the last row is laid out into a track that is not there. */
-static int grid_row_count(ctx_t *c, const cJSON *node, int cols)
+static int grid_row_count(ctx_t *c, lumiv_t node, int cols)
 {
-    const cJSON *kids = jget(node, "children");
-    const cJSON *each = jget(node, "each");
+    lumiv_t kids = lumiv_get(node, LUMIK_CHILDREN);
+    lumiv_t each = lumiv_get(node, LUMIK_EACH);
     int row = 0, col = 0, ar, ac;
 
-    if (cJSON_IsObject(each)) {
-        const cJSON *tmpl = cJSON_IsArray(kids) ? cJSON_GetArrayItem(kids, 0) : NULL;
-        if (!tmpl) return 1;
-        const cJSON *arr = bound(c, each);
-        const cJSON *mx = jget(each, "max");
-        int max = cJSON_IsNumber(mx) ? (int) mx->valuedouble : LUMILANG_EACH_DEFAULT_MAX;
-        int n = cJSON_IsArray(arr) ? cJSON_GetArraySize(arr) : 0;
+    if (lumiv_is_obj(each)) {
+        lumiv_t tmpl = lumiv_is_arr(kids) ? lumiv_at(kids, 0) : lumiv_none();
+        if (!lumiv_ok(tmpl)) return 1;
+        lumiv_t arr = bound(c, each);
+        lumiv_t mx = lumiv_get(each, LUMIK_MAX);
+        int max = lumiv_is_num(mx) ? lumiv_int(mx, LUMILANG_EACH_DEFAULT_MAX)
+                                : LUMILANG_EACH_DEFAULT_MAX;
+        int n = lumiv_is_arr(arr) ? (int) lumiv_len(arr) : 0;
         if (n > max) n = max;
         int span = grid_span_of(c, tmpl, cols);
         for (int i = 0; i < n; i++) grid_place(&row, &col, span, cols, &ar, &ac);
     } else {
-        const cJSON *k;
-        cJSON_ArrayForEach(k, kids) {
-            const cJSON *hid = P(c, k, "hidden");
-            if (hid && (cJSON_IsTrue(hid) || truthy(c, hid))) continue;
+        LUMIV_FOREACH(k, kids) {
+            lumiv_t hid = P(c, k, LUMIK_HIDDEN);
+            if (lumiv_ok(hid) && (lumiv_is_true(hid) || truthy(c, hid))) continue;
             grid_place(&row, &col, grid_span_of(c, k, cols), cols, &ar, &ac);
         }
     }
@@ -1129,17 +1427,16 @@ static int grid_row_count(ctx_t *c, const cJSON *node, int cols)
  * SPEC.md section 3 says every pinned container does with content that does not
  * fit; with content rows the row grows, the grid grows with it, and whichever
  * ancestor has a definite height clips that instead. */
-static const int32_t *grid_rows_dsc(ctx_t *c, const cJSON *node,
-                                    flow_t pflow, int rows)
+static const int32_t *grid_rows_dsc(ctx_t *c, lumiv_t node, flow_t pflow, int rows)
 {
-    const cJSON *sc = P(c, node, "scroll");
-    if (cJSON_IsString(sc) && strcmp(sc->valuestring, "none"))
+    lumiv_t sc = P(c, node, LUMIK_SCROLL);
+    if (lumiv_is_str(sc) && lumiv_vocab(sc) != LUMIVV_NONE)
         return GRID_TRACK(GRID_CONTENT_TRACKS, rows);
 
-    const cJSON *h = P(c, node, "h");
+    lumiv_t h = P(c, node, LUMIK_H);
     bool hug;
-    if (cJSON_IsNumber(h)) hug = false;
-    else if (cJSON_IsString(h)) hug = strcmp(h->valuestring, "hug") == 0;
+    if (lumiv_is_num(h)) hug = false;
+    else if (lumiv_is_str(h)) hug = lumiv_vocab(h) == LUMIVV_HUG;
     else hug = !(pflow == FLOW_ROW || pflow == FLOW_GRID);
     return GRID_TRACK(hug ? GRID_CONTENT_TRACKS : GRID_FR, rows);
 }
@@ -1149,14 +1446,16 @@ static const int32_t *grid_rows_dsc(ctx_t *c, const cJSON *node,
  * `between` has nothing left to do in a grid - the columns are already even,
  * which is the point of declaring them - so it is reported rather than quietly
  * read as something else. */
-static lv_grid_align_t grid_align_of(ctx_t *c, const cJSON *v)
+static lv_grid_align_t grid_align_of(ctx_t *c, lumiv_t v)
 {
-    const char *s = cJSON_IsString(v) ? v->valuestring : "";
-    if (!strcmp(s, "start")) return LV_GRID_ALIGN_START;
-    if (!strcmp(s, "end"))   return LV_GRID_ALIGN_END;
-    if (!strcmp(s, "between")) {
+    switch (lumiv_is_str(v) ? lumiv_vocab(v) : (int) LUMIVV_FREE) {
+    case LUMIVV_START: return LV_GRID_ALIGN_START;
+    case LUMIVV_END:   return LV_GRID_ALIGN_END;
+    case LUMIVV_BETWEEN:
         ESP_LOGW(TAG, "'between' on a grid: its columns are already even");
         c->rep->ignored_props++;
+        break;
+    default: break;
     }
     return LV_GRID_ALIGN_CENTER;
 }
@@ -1165,11 +1464,10 @@ static lv_grid_align_t grid_align_of(ctx_t *c, const cJSON *v)
  * stretched to its cell; one that states a size keeps it and is placed inside
  * the cell. LV_GRID_ALIGN_STRETCH overwrites the item's width outright
  * (lv_grid.c, item_repos), so this is the only way a stated size survives. */
-static lv_grid_align_t grid_cell_align(const cJSON *size, lv_grid_align_t stated)
+static lv_grid_align_t grid_cell_align(lumiv_t size, lv_grid_align_t stated)
 {
-    if (!size) return LV_GRID_ALIGN_STRETCH;
-    if (cJSON_IsString(size) && !strcmp(size->valuestring, "fill"))
-        return LV_GRID_ALIGN_STRETCH;
+    if (!lumiv_ok(size)) return LV_GRID_ALIGN_STRETCH;
+    if (lumiv_is_str(size) && lumiv_vocab(size) == LUMIVV_FILL) return LV_GRID_ALIGN_STRETCH;
     return stated;
 }
 
@@ -1253,13 +1551,19 @@ static void apply_scroll_threshold(void)
  * a parent. Nothing above a scrolling node scrolls, so chaining could only
  * ever move the screen itself, which is the one thing that must not move.
  */
-static void apply_scroll(ctx_t *c, lv_obj_t *o, const cJSON *node)
+static void apply_scroll(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
-    const cJSON *v = P(c, node, "scroll");
-    if (!cJSON_IsString(v)) return;
+    lumiv_t v = P(c, node, LUMIK_SCROLL);
+    if (!lumiv_is_str(v)) return;
     lv_dir_t dir = 0;
-    if (strchr(v->valuestring, 'y')) dir |= LV_DIR_VER;
-    if (strchr(v->valuestring, 'x')) dir |= LV_DIR_HOR;
+    /* `scroll` is a closed set read by character - "x", "y", "xy" - so the
+     * value id answers it outright and the two strchr()s go. */
+    switch (lumiv_vocab(v)) {
+    case LUMIVV_X:  dir = LV_DIR_HOR; break;
+    case LUMIVV_Y:  dir = LV_DIR_VER; break;
+    case LUMIVV_XY: dir = LV_DIR_HOR | LV_DIR_VER; break;
+    default: break;
+    }
     if (!dir) return;                       /* "none", and anything unknown */
 
     lv_obj_add_flag(o, LV_OBJ_FLAG_SCROLLABLE);
@@ -1300,8 +1604,8 @@ static void apply_scroll(ctx_t *c, lv_obj_t *o, const cJSON *node)
      * START rather than CENTER because a paged view is a stack of pages and a
      * page starts at the top; centring the middle page of three would leave
      * half a page showing above and below it. */
-    const cJSON *snap = P(c, node, "snap");
-    if (cJSON_IsString(snap) && !strcmp(snap->valuestring, "child")) {
+    lumiv_t snap = P(c, node, LUMIK_SNAP);
+    if (lumiv_is_str(snap) && lumiv_vocab(snap) == LUMIVV_CHILD) {
         if (dir & LV_DIR_VER) lv_obj_set_scroll_snap_y(o, LV_SCROLL_SNAP_START);
         if (dir & LV_DIR_HOR) lv_obj_set_scroll_snap_x(o, LV_SCROLL_SNAP_START);
         lv_obj_add_flag(o, LV_OBJ_FLAG_SCROLL_ONE);
@@ -1310,7 +1614,7 @@ static void apply_scroll(ctx_t *c, lv_obj_t *o, const cJSON *node)
     apply_scroll_threshold();
 }
 
-static int32_t size_of(const cJSON *v, int32_t dflt);
+static int32_t size_of(lumiv_t v, int32_t dflt);
 
 /* --------------------------------------------------------------- styles --- */
 
@@ -1327,19 +1631,19 @@ static int32_t size_of(const cJSON *v, int32_t dflt);
  *
  * Skipped when the document set its own border, because then it has said what
  * it wants and this would be arguing with it. @req UI-11 */
-static void hairline_if_no_ladder(const ctx_t *c, lv_obj_t *o, const cJSON *st,
-                                  const cJSON *when, const char *bg)
+static void hairline_if_no_ladder(const ctx_t *c, lv_obj_t *o, lumiv_t st,
+                                  lumiv_t when, int bg_vocab)
 {
     if (lumilang_theme_has_ladder()) return;
-    if (!bg || bg[0] == '#') return;
-    if (!strcmp(bg, "bg")) return;                   /* the page is not a card */
+    if (bg_vocab == LUMIVV_FREE || bg_vocab == LUMIVV_HEX) return;
+    if (bg_vocab == LUMIVV_BG) return;                  /* the page is not a card */
     /* A hairline round a run of text is not elevation, it is a box round some
      * text. It matters here because a button with a `text` property gets its
      * style applied twice - once to the button and once to the label lumilang.c
      * makes for it - so without this the first mono render came out with every
      * digit in its own little frame inside its own key. */
     if (lv_obj_check_type(o, &lv_label_class)) return;
-    if (st && patched_in(c, st, when, "border_w")) return;
+    if (lumiv_ok(st) && lumiv_ok(patched_in(c, st, when, LUMIK_BORDER_W))) return;
     lv_obj_set_style_border_width(o, 1, LV_PART_MAIN);
     lv_obj_set_style_border_color(o, lumilang_token("outline"), LV_PART_MAIN);
     lv_obj_set_style_border_opa(o, LV_OPA_COVER, LV_PART_MAIN);
@@ -1348,10 +1652,17 @@ static void hairline_if_no_ladder(const ctx_t *c, lv_obj_t *o, const cJSON *st,
 /* The paint keys a class carries, as one list, so that the writer below and
  * count_ignored_styles() cannot disagree about what a class is allowed to
  * say. lumilang/test_lumilang.py holds the two equal. @req UI-19 */
-static const char *STYLE_PAINT_KEYS[] = {
-    "bg", "color", "border", "border_w", "radius", "pad", "opa", "font",
+static const unsigned char STYLE_PAINT_ID[] = {
+    LUMIK_BG, LUMIK_COLOR, LUMIK_BORDER, LUMIK_BORDER_W, LUMIK_RADIUS, LUMIK_PAD, LUMIK_OPA, LUMIK_FONT,
 };
-#define N_STYLE_PAINT (sizeof(STYLE_PAINT_KEYS) / sizeof(STYLE_PAINT_KEYS[0]))
+#define N_STYLE_PAINT (sizeof(STYLE_PAINT_ID) / sizeof(STYLE_PAINT_ID[0]))
+
+static bool is_style_paint_key(int key)
+{
+    for (unsigned i = 0; i < N_STYLE_PAINT; i++)
+        if (STYLE_PAINT_ID[i] == key) return true;
+    return false;
+}
 
 /* One class's paint onto one object.
  *
@@ -1360,35 +1671,38 @@ static const char *STYLE_PAINT_KEYS[] = {
  * shape. The layout half of a class does not come through here at all - it
  * reaches the object through P(), which is what keeps a class's `w` and a
  * node's `w` written by exactly the same code as before. @req UI-19 */
-static void apply_style_obj(const ctx_t *c, lv_obj_t *o, const cJSON *st)
+static void apply_style_obj(ctx_t *c, lv_obj_t *o, lumiv_t st)
 {
-    const cJSON *when = jget(st, "when");
-    const cJSON *v;
-    if ((v = patched_in(c, st, when, "bg"))) {
-        lv_obj_set_style_bg_color(o, lumilang_token(v->valuestring), LV_PART_MAIN);
+    lumiv_t when = lumiv_get(st, LUMIK_WHEN);
+    lumiv_t v;
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BG))) {
+        lv_obj_set_style_bg_color(o, token_of(v), LV_PART_MAIN);
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
-        hairline_if_no_ladder(c, o, st, when, v->valuestring);
+        hairline_if_no_ladder(c, o, st, when, lumiv_vocab(v));
     }
-    if ((v = patched_in(c, st, when, "color")))
-        lv_obj_set_style_text_color(o, lumilang_token(v->valuestring), LV_PART_MAIN);
-    if ((v = patched_in(c, st, when, "border")))
-        lv_obj_set_style_border_color(o, lumilang_token(v->valuestring), LV_PART_MAIN);
-    /* Every length in a style goes through size_of, so it may be written in
-     * millimetres. `radius` and `border_w` were raw pixel counts while `pad`
-     * was not, which meant a card's corner was 8 px on the bench and 8 px on
-     * a panel with three times the density - a quarter of the radius, on the
-     * same document. There is no reason for two of the four lengths in a
-     * style to be in a different unit from the other two. */
-    if ((v = patched_in(c, st, when, "border_w")))
-        lv_obj_set_style_border_width(o, size_of(v, 0), LV_PART_MAIN);
-    if ((v = patched_in(c, st, when, "radius")))
-        lv_obj_set_style_radius(o, size_of(v, 0), LV_PART_MAIN);
-    if ((v = patched_in(c, st, when, "pad")))
-        lv_obj_set_style_pad_all(o, size_of(v, 0), LV_PART_MAIN);
-    if ((v = patched_in(c, st, when, "opa")))
-        lv_obj_set_style_opa(o, (lv_opa_t) v->valuedouble, LV_PART_MAIN);
-    if ((v = patched_in(c, st, when, "font"))) {
-        const lv_font_t *f = font_role(scaled_role(v->valuestring));
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_COLOR)))
+        lv_obj_set_style_text_color(o, token_of(v), LV_PART_MAIN);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER)))
+        lv_obj_set_style_border_color(o, token_of(v), LV_PART_MAIN);
+    /* Every length in a style is a length: device pixels or millimetres, and
+     * never a percentage. `radius` and `border_w` were raw pixel counts while
+     * `pad` was not, which meant a card's corner was 8 px on the bench and
+     * 8 px on a panel with three times the density. All three go through
+     * length_of() now, which is also what refuses the percentage issue #65 is
+     * about - see there. */
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_W)))
+        lv_obj_set_style_border_width(o, length_of(c, v, LUMIK_BORDER_W, "style", 0),
+                                      LV_PART_MAIN);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_RADIUS)))
+        lv_obj_set_style_radius(o, length_of(c, v, LUMIK_RADIUS, "style", 0),
+                                LV_PART_MAIN);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_PAD)))
+        lv_obj_set_style_pad_all(o, length_of(c, v, LUMIK_PAD, "style", 0),
+                                 LV_PART_MAIN);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_OPA)))
+        lv_obj_set_style_opa(o, (lv_opa_t) lumiv_int(v, 0), LV_PART_MAIN);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_FONT))) {
+        const lv_font_t *f = font_role_v(scaled_role_v(lumiv_vocab(v)));
         if (f) lv_obj_set_style_text_font(o, f, LV_PART_MAIN);
     }
 }
@@ -1421,17 +1735,15 @@ static void apply_style_obj(const ctx_t *c, lv_obj_t *o, const cJSON *st)
  * one condition several times into a table sized to the document's real
  * bindings. This runs once per built object, which is where the recording
  * was before an `s` list was resolved in one place. @req UI-8 @req DEV-3 */
-static void record_cond_refs(ctx_t *c, lv_obj_t *o, const cJSON *ref, int depth)
+static void record_cond_refs(ctx_t *c, lv_obj_t *o, lumiv_t ref, int depth)
 {
-    if (!ref || depth > LUMILANG_NODE_CLASSES) return;
-    if (cJSON_IsArray(ref)) {
-        const cJSON *r;
-        cJSON_ArrayForEach(r, ref) record_cond_refs(c, o, r, depth + 1);
-    } else if (cJSON_IsObject(ref) && jget(ref, "$")) {
+    if (!lumiv_ok(ref) || depth > LUMILANG_NODE_CLASSES) return;
+    if (lumiv_is_arr(ref)) {
+        LUMIV_FOREACH(r, ref) record_cond_refs(c, o, r, depth + 1);
+    } else if (lumiv_is_obj(ref) && lumiv_ok(lumiv_get(ref, LUMIK__))) {
         bool on = truthy(c, ref);
         if (state_binding(ref)) lumip_add(c, o, ref, LUMIP_COND, on);
-        record_cond_refs(c, o, jget(ref, on ? "then" : "else"),
-                         depth + 1);
+        record_cond_refs(c, o, lumiv_get(ref, on ? LUMIK_THEN : LUMIK_ELSE), depth + 1);
     }
 }
 
@@ -1441,12 +1753,12 @@ static void record_cond_refs(ctx_t *c, lv_obj_t *o, const cJSON *ref, int depth)
  * resolves the three shapes of `s` once and both halves read the result, in
  * application order here so that the last class named is the one whose paint
  * survives, and in reverse there so that the same class wins a property. */
-static void apply_styles(ctx_t *c, lv_obj_t *o, const cJSON *node)
+static void apply_styles(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
-    if (!c->styles) return;
+    if (!lumiv_ok(c->styles)) return;
     resolve_node_classes(c, node);
-    record_cond_refs(c, o, c->cls_ref, 0);
-    for (int i = 0; i < c->n_cls; i++) apply_style_obj(c, o, c->cls[i]);
+    record_cond_refs(c, o, N(c, c->cls_ref), 0);
+    for (int i = 0; i < c->n_cls; i++) apply_style_obj(c, o, N(c, c->cls[i]));
 }
 
 /* What a `styles` map says that this renderer will not do.
@@ -1461,38 +1773,37 @@ static void apply_styles(ctx_t *c, lv_obj_t *o, const cJSON *node)
  *
  * Once per render over the map, not once per reference: a class named by
  * forty nodes says the same wrong thing once. @req UI-19 */
-static void count_ignored_style_body(ctx_t *c, const cJSON *body,
-                                     const char *name, bool in_when,
-                                     bool active, uint32_t *mask)
+static void count_ignored_style_body(ctx_t *c, lumiv_t body, const char *name,
+                                     int namelen, bool in_when, bool active,
+                                     uint32_t *mask)
 {
-    const cJSON *v;
-    cJSON_ArrayForEach(v, body) {
-        if (!v->string) continue;
-        if (!strcmp(v->string, "when")) {
+    LUMIV_FOREACH(v, body) {
+        int key = lumiv_key(v);
+        if (key == LUMIK_NONE) continue;
+        if (key == LUMIK_WHEN) {
             /* A `when` inside a `when` is the only thing a class cannot
              * nest, and saying so by name beats reporting its contents as
              * eighteen unknown keys. */
             if (in_when) {
                 c->rep->ignored_props++;
-                ESP_LOGW(TAG, "style '%s': a `when` inside a `when` is not read here",
-                         name);
+                ESP_LOGW(TAG, "style '%.*s': a `when` inside a `when` is not read here",
+                         namelen, name);
                 continue;
             }
-            const cJSON *patch;
-            cJSON_ArrayForEach(patch, v) {
-                if (!cJSON_IsObject(patch)) continue;
+            LUMIV_FOREACH(patch, v) {
+                if (!lumiv_is_obj(patch)) continue;
                 /* Which size class this patch is for decides only whether its
                  * keys enter the mask; whether they are READ by this
                  * renderer at all does not depend on the panel. */
+                int pk = lumiv_key(patch);
                 bool on = false;
-                for (int k = 0; k < (int) N_CLASSES; k++)
-                    if (patch->string && !strcmp(patch->string, CLASS_ORDER[k]))
-                        { on = c->active[k]; break; }
-                count_ignored_style_body(c, patch, name, true, on, mask);
+                if (pk >= LUMIK_CLASS_FIRST && pk < LUMIK_CLASS_FIRST + N_CLASSES)
+                    on = c->active[pk - LUMIK_CLASS_FIRST];
+                count_ignored_style_body(c, patch, name, namelen, true, on, mask);
             }
             continue;
         }
-        int idx = class_key_index(v->string);
+        int idx = class_key_index(key);
         bool known = idx >= 0;
         if (known) {
             /* The same classification the mask wants, so it is made once. A
@@ -1502,12 +1813,14 @@ static void count_ignored_style_body(ctx_t *c, const cJSON *body,
              * under P() would actually find. */
             if (mask && !(in_when && !active)) *mask |= 1u << idx;
         } else {
-            for (unsigned i = 0; !known && i < N_STYLE_PAINT; i++)
-                known = !strcmp(v->string, STYLE_PAINT_KEYS[i]);
+            known = is_style_paint_key(key);
         }
         if (!known) {
+            unsigned klen = 0;
+            const char *ks = luminode_key_span(v.d, v.h, &klen);
             c->rep->ignored_props++;
-            ESP_LOGW(TAG, "'%s' in style '%s' is not read here", v->string, name);
+            ESP_LOGW(TAG, "'%.*s' in style '%.*s' is not read here",
+                     (int) klen, ks ? ks : "", namelen, name);
         }
     }
 }
@@ -1517,16 +1830,17 @@ static void count_ignored_style_body(ctx_t *c, const cJSON *body,
  * keys each class states. The two questions ask the same thing of the same
  * key, so they are asked together and the answer is kept for the render.
  * @req UI-19 @req CAP-3 */
-static void count_ignored_styles(ctx_t *c, const cJSON *styles)
+static void count_ignored_styles(ctx_t *c, lumiv_t styles)
 {
-    const cJSON *st;
-    cJSON_ArrayForEach(st, styles) {
-        if (!cJSON_IsObject(st)) continue;
+    LUMIV_FOREACH(st, styles) {
+        if (!lumiv_is_obj(st)) continue;
         uint32_t m = 0;
-        count_ignored_style_body(c, st, st->string ? st->string : "?", false,
-                                 true, &m);
+        unsigned nlen = 0;
+        const char *nm = luminode_key_span(st.d, st.h, &nlen);
+        count_ignored_style_body(c, st, nm ? nm : "?", nm ? (int) nlen : 1,
+                                 false, true, &m);
         if (c->n_masks < LUMILANG_STYLE_MASKS) {
-            c->masks[c->n_masks].of = st;
+            c->masks[c->n_masks].of = st.h;
             c->masks[c->n_masks].keys = m;
             c->n_masks++;
         }
@@ -1766,58 +2080,217 @@ static void batch_end(void)
     batch_rearm(NULL);
 }
 
-static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pflow);
+static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow);
+
+/* ------------------------------------------------------- names that stay -- */
+
+/* The three strings a widget keeps a bare `const char *` to, and where they
+ * live now.
+ *
+ * A node's `id` goes to `lv_obj_set_user_data()` and is read back by
+ * `lumilang_dump.c`, `ctrl_channel.c`, `plugin/host/os/host_scenario.c` and by
+ * `collect_scroll()` here; a `note` and an `emit` verb are hung on an event
+ * callback the same way. All three outlive the build.
+ *
+ * With cJSON they were pointers into the parsed document, because cJSON owned
+ * a NUL-terminated copy of every string in it. An luminode string is a span into
+ * the document TEXT and is not NUL-terminated, so those three - and only
+ * those three - are copied out.
+ *
+ * Not by punching a NUL over each closing quote, which costs nothing and
+ * breaks both readers of the retained text: `same_txt()`'s byte comparison
+ * (#190) and DEV-9's restore, which re-parses `s_doc_txt` and would meet a
+ * truncated document. Not into a static pool either, because `.bss` is the
+ * scarce thing on this board and this is not a fixed cost.
+ *
+ * One heap block per parsed document instead, sized EXACTLY by a walk of the
+ * node array before anything is built, and freed with the document it belongs
+ * to. The widest document in this tree needs 851 bytes; a screen's is a few
+ * hundred, against the 5-25 KB the cJSON tree held. There is no bound to
+ * overflow: the arena is as big as the document's names and cannot be asked
+ * for more than it was sized for. */
+typedef struct names_s { char *buf; size_t cap, at; } names_t;
+
+/* The ARENA ITSELF is on the heap, not inside parsed_t, and that is a
+ * correctness requirement rather than a style choice.
+ *
+ * `lumilang_virt_state_t` keeps a pointer to it for the life of the container -
+ * `virt_build_item()` re-enters build() on every scroll, long after
+ * lumilang_render() has returned - and parsed_t is a STACK LOCAL of
+ * lumilang_render(). A pointer into it is dangling the moment that function
+ * returns, and the first scroll then writes a decoded name through a garbage
+ * `buf` and `at`: an arbitrary heap write, which lands in the LVGL pool and
+ * surfaces as a segfault inside lv_obj_get_parent() several frames later.
+ * Measured, on a 40-row list scrolled to 800 px, before this was a pointer.
+ *
+ * Everything else a virtualised container keeps is already stable for the
+ * same reason - `doc`, `state` and `arr` hold pointers to heap luminode_doc_t
+ * whose VALUE moves to a static on adoption but does not change. This was the
+ * one field that pointed INTO the transient struct rather than at something
+ * it owned. */
+static size_t names_needed(const luminode_doc_t *d)
+{
+    size_t n = 0;
+    for (uint16_t h = 1; h < d->n; h++) {
+        const luminode_t *v = &d->node[h];
+        if (v->type != LUMIN_STRING) continue;
+        if (v->key == LUMIK_ID || v->key == LUMIK_NOTE || v->key == LUMIK_EMIT)
+            n += (size_t) v->v.span.len + 1;
+    }
+    return n;
+}
+
+static void names_free(names_t **n)
+{
+    if (!*n) return;
+    free((*n)->buf);
+    free(*n);
+    *n = NULL;
+}
+
+/* NULL when the document names nothing, and when there is no room - both of
+ * which name_of() answers with NULL, which every caller already handles. */
+static names_t *names_new(size_t cap)
+{
+    names_t *n;
+    if (cap == 0) return NULL;
+    n = calloc(1, sizeof *n);
+    if (!n) return NULL;
+    n->buf = malloc(cap);
+    if (!n->buf) { free(n); return NULL; }
+    n->cap = cap;
+    return n;
+}
+
+/* `v` as a C string that outlives the build, or NULL.
+ *
+ * A NAME ALREADY IN THE ARENA IS RETURNED RATHER THAN COPIED AGAIN, and that
+ * is not a saving - it is what makes the sizing correct. The arena is sized by
+ * ONE walk of the node array, and `build()` is not called once per node:
+ * `virt_build_item()` re-enters it over the same `each` template on every
+ * window move, for the screen's life (inventory section 7.1). A template
+ * carrying a `note` or a literal `emit` asks for the same bytes again on every
+ * scroll, and without this it exhausts the arena on the second item - which
+ * reads as a tap handler and an exemption that were simply absent. Measured
+ * against `main` on a 40-row list: six rows with no verb and no note against
+ * six with both.
+ *
+ * THE LOOKUP IS BEFORE THE COPY, not after, and that is the whole of the fix:
+ * a trial copy into the remaining room is what exhausts the arena, so asking
+ * "is it already here" afterwards answers only while there is still room to
+ * ask. An unescaped name is compared against the arena's entries directly -
+ * the span is the value. An escaped one is rare (nothing in this tree has
+ * one), needs decoding to compare, and so is copied first and de-duplicated
+ * after; that path can still run out, and returns NULL rather than a
+ * half-written name.
+ *
+ * A node's `id` inside an `each` does not come here at all - it is numbered
+ * into s_inst_ids - which is why the shipped documents never reached this. */
+static const char *name_of(ctx_t *c, lumiv_t v)
+{
+    if (!lumiv_is_str(v) || !c->names || !c->names->buf) return NULL;
+    names_t *n = c->names;
+    unsigned len = 0;
+    const char *sp = lumiv_span(v, &len);
+    if (!sp) return NULL;
+
+    if (!(v.d->node[v.h].flags & LUMINODE_F_ESCAPED)) {
+        for (size_t at = 0; at < n->at; at += strlen(n->buf + at) + 1) {
+            size_t have = strlen(n->buf + at);
+            if (have == len && !memcmp(n->buf + at, sp, len)) return n->buf + at;
+        }
+    }
+
+    int w = luminode_str_copy(v.d, v.h, n->buf + n->at, n->cap - n->at);
+    if (w < 0) return NULL;
+    for (size_t at = 0; at < n->at; at += strlen(n->buf + at) + 1) {
+        if (!strcmp(n->buf + at, n->buf + n->at)) return n->buf + at;
+    }
+    const char *out = n->buf + n->at;
+    n->at += (size_t) w + 1;
+    return out;
+}
 
 /* The verb an action emits, or NULL for an action that emits nothing here.
  *
  * `emit` is the one action kind this renderer performs. The verb may be a
  * binding - `{"emit": {"$": ".verb"}}` inside an each template is how a list
- * item says which room it is - and a bound verb points into the state, which
- * is why the state is kept alive beside the document (s_state_owned).
+ * item says which room it is.
  *
  * `nav` is delivered as the verb `nav.<target>`: the runtime's navigation
  * stack is per app (plug.c), and which of its pages an app shows is the
  * app's state, so a nav is a request to the app and not a thing the
  * renderer can do alone. `set` is not performed at all - a document that
  * writes its own state is the second source of truth SPEC.md section 9
- * forbids - and is counted as ignored, so the report says it was asked for. */
+ * forbids - and is counted as ignored, so the report says it was asked for.
+ *
+ * Three verbs, three lifetimes, and the object is a parameter because of the
+ * third:
+ *
+ *   a LITERAL `emit` is a document string, and the name arena is sized for it;
+ *   a `nav` is composed here and goes in the per-render pool it always did;
+ *   a BOUND `emit` resolves out of the state or out of an `each` item, and
+ *     neither is a document string. It used to be a `char *` into the retained
+ *     cJSON state and cost nothing; an luminode value is a span, so it has to be
+ *     copied, and the copy is hung on the widget and freed with it - the same
+ *     construction free_transition() and virt_free_cb() use here already.
+ *     That is what makes it survive a virtualised list: virt_build_item()
+ *     rebuilds an item on every window move, for the screen's life, and a
+ *     per-render pool would be exhausted by scrolling. @req UI-15
+ */
 #define LUMILANG_NAV_VERBS 16
 static char s_navs[LUMILANG_NAV_VERBS][40];
 static int  s_n_navs;
 
-static const char *action_verb(ctx_t *c, const cJSON *act)
+static void free_verb(lv_event_t *e)
 {
-    if (!cJSON_IsObject(act)) return NULL;
-    const cJSON *emit = jget(act, "emit");
-    if (emit) {
-        /* A verb bound out of the state is a `char *` INTO the state, hung on
-         * an event callback that outlives this call. The patch path adopts a
-         * new state and frees the old one, and nothing here can go back and
-         * re-point that callback - so a document that binds a verb keeps the
-         * full rebuild, which is what keeps the pointer and the state the
-         * same age. */
+    free(lv_event_get_user_data(e));
+}
+
+static const char *action_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
+{
+    if (!lumiv_is_obj(act)) return NULL;
+    lumiv_t emit = lumiv_get(act, LUMIK_EMIT);
+    if (lumiv_ok(emit)) {
+        /* A verb bound out of the state is read on every state change by a
+         * path that adopts a new state and frees the old one, and nothing
+         * here can go back and re-point the callback - so a document that
+         * binds a verb keeps the full rebuild, which is what keeps the
+         * callback and the state the same age. */
         if (c->record && state_binding(emit)) lumip_off();
-        const cJSON *v = bound(c, emit);
-        if (cJSON_IsString(v) && v->valuestring[0]) return v->valuestring;
+        lumiv_t v = bound(c, emit);
+        unsigned len = 0;
+        const char *sp = lumiv_is_str(v) ? lumiv_span(v, &len) : NULL;
+        if (sp && len) {
+            if (v.d == c->doc) return name_of(c, v);   /* a document literal */
+            char *own = malloc((size_t) len + 1);      /* the state, or an item */
+            if (!own) return NULL;
+            memcpy(own, sp, len);
+            own[len] = '\0';
+            if (o) lv_obj_add_event_cb(o, free_verb, LV_EVENT_DELETE, own);
+            return own;
+        }
         ESP_LOGW(TAG, "emit resolves to no verb");
         c->rep->ignored_props++;
         return NULL;
     }
-    const cJSON *nav = jget(act, "nav");
-    if (cJSON_IsString(nav)) {
+    lumiv_t nav = lumiv_get(act, LUMIK_NAV);
+    if (lumiv_is_str(nav)) {
+        unsigned len = 0;
+        const char *sp = lumiv_span(nav, &len);
         /* The verb string has to outlive the build; a fixed pool per render,
          * bounded and loud, like the instance ids below. */
         if (s_n_navs >= LUMILANG_NAV_VERBS) {
-            ESP_LOGW(TAG, "nav: no room for '%s'; %d is the bound", nav->valuestring,
-                     LUMILANG_NAV_VERBS);
+            ESP_LOGW(TAG, "nav: no room for '%.*s'; %d is the bound",
+                     (int) len, sp, LUMILANG_NAV_VERBS);
             c->rep->ignored_props++;
             return NULL;
         }
         char *slot = s_navs[s_n_navs++];
-        snprintf(slot, sizeof(s_navs[0]), "nav.%s", nav->valuestring);
+        snprintf(slot, sizeof(s_navs[0]), "nav.%.*s", (int) len, sp);
         return slot;
     }
-    if (jget(act, "set")) {
+    if (lumiv_ok(lumiv_get(act, LUMIK_SET))) {
         ESP_LOGW(TAG, "set: a document does not write its own state; ignored");
         c->rep->ignored_props++;
     }
@@ -1835,61 +2308,68 @@ enum { K_BOX = 1, K_SPACER = 2, K_LABEL = 4, K_BUTTON = 8, K_ARC = 16,
        K_BAR = 32, K_SLIDER = 64, K_TOGGLE = 128, K_ANY = 255 };
 #define K_VALUE (K_ARC | K_BAR | K_SLIDER | K_TOGGLE)
 
-static const struct { const char *key; unsigned kinds; } KNOWN_PROPS[] = {
-    {"t", K_ANY}, {"id", K_ANY}, {"s", K_ANY}, {"w", K_ANY}, {"h", K_ANY},
-    {"min_w", K_ANY}, {"min_h", K_ANY}, {"max_w", K_ANY}, {"max_h", K_ANY},
-    {"grow", K_ANY}, {"hidden", K_ANY}, {"disabled", K_ANY}, {"on", K_ANY},
-    {"when", K_ANY}, {"note", K_ANY}, {"gesture", K_ANY},
-    {"gap", K_BOX | K_BUTTON}, {"pad", K_BOX | K_BUTTON},
-    {"align", K_BOX}, {"justify", K_BOX}, {"wrap", K_BOX},
-    /* `cols` is a row's - a col or a box carrying it is told so by name in
-     * build(), which gives a better message than this table can. `span` is a
-     * child's, on any kind, and is likewise reported when its parent turns out
-     * not to be a grid. */
-    {"cols", K_BOX}, {"span", K_ANY},
-    {"scroll", K_BOX}, {"snap", K_BOX},
-    {"children", K_BOX | K_BUTTON}, {"each", K_BOX},
-    {"text", K_LABEL | K_BUTTON | K_ARC},
-    {"overflow", K_LABEL}, {"lines", K_LABEL}, {"text_align", K_LABEL},
-    {"value", K_VALUE},
-    {"transition", K_ANY}, {"motion", K_ANY},
+/* The same thirty-five entries, indexed by key id rather than searched.
+ *
+ * It was a table of `{const char *key, unsigned kinds}` walked for EVERY KEY
+ * OF EVERY NODE purely to decide whether to warn - thirty-five entries, a
+ * first-character gate and a strcmp behind it (#183 put the gate there). A
+ * key id indexes straight into this, so the walk and its comparison are both
+ * gone; a key the schema does not name is LUMIK_UNKNOWN, which is 1, and 1 is
+ * not in the list, so it is reported exactly as it was. 75 bytes of flash.
+ *
+ * `cols` is a row's - a col or a box carrying it is told so by name in
+ * build(), which gives a better message than this table can. `span` is a
+ * child's, on any kind, and is likewise reported when its parent turns out
+ * not to be a grid. */
+static const unsigned char KNOWN_KINDS[LUMIK__COUNT] = {
+    [LUMIK_T] = K_ANY, [LUMIK_ID] = K_ANY, [LUMIK_S] = K_ANY,
+    [LUMIK_W] = K_ANY, [LUMIK_H] = K_ANY,
+    [LUMIK_MIN_W] = K_ANY, [LUMIK_MIN_H] = K_ANY,
+    [LUMIK_MAX_W] = K_ANY, [LUMIK_MAX_H] = K_ANY,
+    [LUMIK_GROW] = K_ANY, [LUMIK_HIDDEN] = K_ANY, [LUMIK_DISABLED] = K_ANY,
+    [LUMIK_ON] = K_ANY, [LUMIK_WHEN] = K_ANY, [LUMIK_NOTE] = K_ANY,
+    [LUMIK_GESTURE] = K_ANY,
+    [LUMIK_GAP] = K_BOX | K_BUTTON, [LUMIK_PAD] = K_BOX | K_BUTTON,
+    [LUMIK_ALIGN] = K_BOX, [LUMIK_JUSTIFY] = K_BOX, [LUMIK_WRAP] = K_BOX,
+    [LUMIK_COLS] = K_BOX, [LUMIK_SPAN] = K_ANY,
+    [LUMIK_SCROLL] = K_BOX, [LUMIK_SNAP] = K_BOX,
+    [LUMIK_CHILDREN] = K_BOX | K_BUTTON, [LUMIK_EACH] = K_BOX,
+    [LUMIK_TEXT] = K_LABEL | K_BUTTON | K_ARC,
+    [LUMIK_OVERFLOW] = K_LABEL, [LUMIK_LINES] = K_LABEL, [LUMIK_TEXT_ALIGN] = K_LABEL,
+    [LUMIK_VALUE] = K_VALUE,
+    [LUMIK_TRANSITION] = K_ANY, [LUMIK_MOTION] = K_ANY,
 };
-#define N_KNOWN (sizeof(KNOWN_PROPS) / sizeof(KNOWN_PROPS[0]))
 
-static unsigned kind_of(const char *t)
+/* The widget kind a `t` names, as a value id. Ten strcmps become a switch on
+ * the number the parser already resolved. */
+static unsigned kind_of(int voc)
 {
-    if (!strcmp(t, "row") || !strcmp(t, "col") || !strcmp(t, "box")) return K_BOX;
-    if (!strcmp(t, "spacer")) return K_SPACER;
-    if (!strcmp(t, "label"))  return K_LABEL;
-    if (!strcmp(t, "button")) return K_BUTTON;
-    if (!strcmp(t, "arc"))    return K_ARC;
-    if (!strcmp(t, "bar"))    return K_BAR;
-    if (!strcmp(t, "slider")) return K_SLIDER;
-    if (!strcmp(t, "toggle")) return K_TOGGLE;
-    return 0;
+    switch (voc) {
+    case LUMIVV_ROW: case LUMIVV_COL: case LUMIVV_BOX: return K_BOX;
+    case LUMIVV_SPACER: return K_SPACER;
+    case LUMIVV_LABEL:  return K_LABEL;
+    case LUMIVV_BUTTON: return K_BUTTON;
+    case LUMIVV_ARC:    return K_ARC;
+    case LUMIVV_BAR:    return K_BAR;
+    case LUMIVV_SLIDER: return K_SLIDER;
+    case LUMIVV_TOGGLE: return K_TOGGLE;
+    default: return 0;
+    }
 }
 
-static void count_ignored(ctx_t *c, const cJSON *obj, unsigned kind, const char *t)
+static void count_ignored(ctx_t *c, lumiv_t obj, unsigned kind, const char *t)
 {
-    const cJSON *v;
-    cJSON_ArrayForEach(v, obj) {
-        if (!v->string) continue;
-        bool read = false;
-        /* Thirty-five entries, walked for every key of every node, purely to
-         * decide whether to warn. Gating on the first character keeps the
-         * answer identical and drops the strcmp call for the entries that
-         * cannot match. */
-        const int c0 = (unsigned char) v->string[0];
-        for (size_t i = 0; i < N_KNOWN; i++) {
-            if ((unsigned char) KNOWN_PROPS[i].key[0] == c0 &&
-                !strcmp(KNOWN_PROPS[i].key + 1, v->string + 1)) {
-                read = (KNOWN_PROPS[i].kinds & kind) != 0;
-                break;
-            }
-        }
+    LUMIV_FOREACH(v, obj) {
+        int key = lumiv_key(v);
+        if (key == LUMIK_NONE) continue;
+        bool read = key > LUMIK_UNKNOWN && key < LUMIK__COUNT
+                 && (KNOWN_KINDS[key] & kind) != 0;
         if (!read) {
+            unsigned klen = 0;
+            const char *ks = luminode_key_span(v.d, v.h, &klen);
             c->rep->ignored_props++;
-            ESP_LOGW(TAG, "'%s' on a %s is not read here", v->string, t);
+            ESP_LOGW(TAG, "'%.*s' on a %s is not read here",
+                     (int) klen, ks ? ks : "", t);
         }
     }
 }
@@ -1940,12 +2420,24 @@ static int  s_n_inst_ids;
 typedef struct {
     lumilang_virt_t pub;
 
-    /* Point into the document/state this render parsed, which outlives the
-     * container - see lumilang_render()'s s_doc_owned/s_state_owned. */
-    const cJSON *styles;
-    const cJSON *state;
-    const cJSON *tmpl;           /* the each's one template child */
-    const cJSON *arr;            /* the bound array */
+    /* Handles into the document and the state this render parsed, both of
+      * which outlive the container - see lumilang_render()'s s_doc_owned /
+      * s_state_owned. `styles` and `tmpl` are the DOCUMENT's; `arr` is the
+      * STATE's, because an each's items are state. That difference used to be
+      * invisible - four pointers of the same type - and is now in the types.
+      *
+      * The document must be randomly re-readable long after the build:
+      * virt_build_item() re-runs the whole of build() over `tmpl` at an
+      * arbitrary index at an arbitrary later time, for the screen's life
+      * (inventory section 7.1). An luminode handle is exactly that, and it
+      * cannot dangle the way a pointer could - a freed document is a NULL
+      * `doc`, not a stale address. */
+    const luminode_doc_t *doc;
+    uint16_t styles;
+    uint16_t tmpl;               /* the each's one template child */
+    lumiv_t state;
+    lumiv_t arr;                    /* the bound array, in the state */
+    struct names_s *names;
     bool active[N_CLASSES];
 
     flow_t flow;
@@ -2087,11 +2579,12 @@ int lumilang_node_item(lv_obj_t *obj)
  * lumilang_node_item() can read it back for the dump. */
 static lv_obj_t *virt_build_item(lumilang_virt_state_t *vt, lv_obj_t *parent, int i)
 {
-    ctx_t c = { .styles = vt->styles, .state = vt->state, .rep = &vt->rep_scratch };
+    ctx_t c = { .doc = vt->doc, .styles = lumiv_of(vt->doc, vt->styles),
+                .state = vt->state, .names = vt->names, .rep = &vt->rep_scratch };
     memcpy(c.active, vt->active, sizeof(c.active));
-    c.scope = cJSON_GetArrayItem(vt->arr, i);
+    c.scope = lumiv_at(vt->arr, (unsigned) i);
     c.scope_idx = i;
-    lv_obj_t *root = build(&c, parent, vt->tmpl, vt->flow);
+    lv_obj_t *root = build(&c, parent, lumiv_of(vt->doc, vt->tmpl), vt->flow);
     if (root) mark_item(root, i);
     return root;
 }
@@ -2122,11 +2615,12 @@ static void virt_measure(lv_obj_t *o, lumilang_virt_state_t *vt)
     vt->holder = holder;
 
     lv_obj_t *item = NULL;
-    if (cJSON_GetArraySize(vt->arr) > 0) {
-        ctx_t c = { .styles = vt->styles, .state = vt->state, .rep = &vt->rep_scratch,
-                    .template_mode = true };
+    if (lumiv_len(vt->arr) > 0) {
+        ctx_t c = { .doc = vt->doc, .styles = lumiv_of(vt->doc, vt->styles),
+                    .state = vt->state, .names = vt->names,
+                    .rep = &vt->rep_scratch, .template_mode = true };
         memcpy(c.active, vt->active, sizeof(c.active));
-        c.scope = cJSON_GetArrayItem(vt->arr, 0);
+        c.scope = lumiv_at(vt->arr, 0);
         c.scope_idx = 0;
         /* A batch of its own, closed before the layout below, because the
          * whole point of this function is to READ the size the template
@@ -2135,7 +2629,7 @@ static void virt_measure(lv_obj_t *o, lumilang_virt_state_t *vt)
          * measure the item at whatever size it had before this file styled
          * it - a stale pitch, which is a layout bug rather than a crash. */
         batch_begin();
-        item = build(&c, holder, vt->tmpl, vt->flow);
+        item = build(&c, holder, lumiv_of(vt->doc, vt->tmpl), vt->flow);
         batch_end();
     }
     vt->tmpl_root = item;
@@ -2171,7 +2665,7 @@ static void virt_measure(lv_obj_t *o, lumilang_virt_state_t *vt)
     }
     if (vt->pitch < 1) vt->pitch = 1;
 
-    vt->pub.items = cJSON_GetArraySize(vt->arr);
+    vt->pub.items = (int) lumiv_len(vt->arr);
     if (vt->pub.items > vt->max) vt->pub.items = vt->max;
     vt->total_lines = vt->pub.items > 0
         ? (vt->pub.items + vt->ipl - 1) / vt->ipl : 0;
@@ -2372,49 +2866,47 @@ static void settle_virt(void)
     }
 }
 
-static void build_children_inner(ctx_t *c, lv_obj_t *o, const cJSON *node, flow_t flow)
+static void build_children_inner(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow)
 {
-    const cJSON *kids = jget(node, "children"), *k;
-    const cJSON *each = jget(node, "each");
-    if (!cJSON_IsObject(each)) {
-        cJSON_ArrayForEach(k, kids) build(c, o, k, flow);
+    lumiv_t kids = lumiv_get(node, LUMIK_CHILDREN);
+    lumiv_t each = lumiv_get(node, LUMIK_EACH);
+    if (!lumiv_is_obj(each)) {
+        LUMIV_FOREACH(k, kids) build(c, o, k, flow);
         return;
     }
     /* A list is off the patch path entirely, and this is the widest of the
      * fallbacks by design. Every `each` here is virtualised: its items are
      * realised and freed by virt_resync() as the container scrolls, long
      * after build() has returned, so a recorded widget pointer inside one is
-     * a pointer with a lifetime this file does not control. The design note's
-     * "compare the array's length" would catch a list that grew; it would not
-     * catch a realised item that had been recycled underneath the entry.
-     * @req UI-15 */
+     * a pointer with a lifetime this file does not control. @req UI-15 */
     if (c->record) lumip_off();
-    const cJSON *tmpl = cJSON_IsArray(kids) ? cJSON_GetArrayItem(kids, 0) : NULL;
-    if (!tmpl || cJSON_GetArraySize(kids) != 1) {
-        ESP_LOGW(TAG, "each needs exactly one template child, has %d",
-                 kids ? cJSON_GetArraySize(kids) : 0);
+    unsigned nkids = lumiv_is_arr(kids) ? lumiv_len(kids) : 0;
+    lumiv_t tmpl = nkids ? lumiv_at(kids, 0) : lumiv_none();
+    if (!lumiv_ok(tmpl) || nkids != 1) {
+        ESP_LOGW(TAG, "each needs exactly one template child, has %u", nkids);
         c->rep->ignored_props++;
         return;
     }
-    const cJSON *mx = jget(each, "max");
-    int max = cJSON_IsNumber(mx) ? (int) mx->valuedouble : LUMILANG_EACH_DEFAULT_MAX;
-    const cJSON *arr = bound(c, each);
-    if (!cJSON_IsArray(arr)) return;              /* no items: an empty list */
+    lumiv_t mx = lumiv_get(each, LUMIK_MAX);
+    int max = lumiv_is_num(mx) ? lumiv_int(mx, LUMILANG_EACH_DEFAULT_MAX)
+                            : LUMILANG_EACH_DEFAULT_MAX;
+    lumiv_t arr = bound(c, each);
+    if (!lumiv_is_arr(arr)) return;                  /* no items: an empty list */
 
     /* `overflow`/`margin`: the mechanism this whole file exists for -
      * realise the viewport plus a margin either side, or realise a page,
      * never the list. Neither goes through P(): they describe how the list
      * behaves, not a per-class presentation choice. @req UI-15 */
-    const cJSON *ov = jget(each, "overflow");
-    bool paged = cJSON_IsString(ov) && !strcmp(ov->valuestring, "page");
-    const cJSON *mg = jget(each, "margin");
-    int margin = cJSON_IsNumber(mg) ? (int) mg->valuedouble
+    lumiv_t ov = lumiv_get(each, LUMIK_OVERFLOW);
+    bool paged = lumiv_is_str(ov) && lumiv_vocab(ov) == LUMIVV_PAGE;
+    lumiv_t mg = lumiv_get(each, LUMIK_MARGIN);
+    int margin = lumiv_is_num(mg) ? lumiv_int(mg, 0)
                : (paged ? 0 : LUMILANG_LAZY_MARGIN_ROWS);
 
     /* The logical count, and the budget's own truncation notice - unchanged
      * from the eager builder, just no longer paid for by building the items
      * being counted. */
-    int total = cJSON_GetArraySize(arr);
+    int total = (int) lumiv_len(arr);
     if (total > max) {
         c->rep->truncated += total - max;
         ESP_LOGW(TAG, "each: %d item(s) past max %d were dropped", total - max, max);
@@ -2427,14 +2919,16 @@ static void build_children_inner(ctx_t *c, lv_obj_t *o, const cJSON *node, flow_
     }
     lumilang_virt_state_t *vt = calloc(1, sizeof(*vt));
     if (!vt) return;
-    vt->styles = c->styles;
+    vt->doc = c->doc;
+    vt->styles = c->styles.h;
     vt->state = c->state;
-    vt->tmpl = tmpl;
+    vt->names = c->names;
+    vt->tmpl = tmpl.h;
     vt->arr = arr;
     memcpy(vt->active, c->active, sizeof(vt->active));
     vt->flow = flow;
-    const cJSON *wrapv = P(c, node, "wrap");
-    vt->wrap = wrapv && cJSON_IsTrue(wrapv);
+    lumiv_t wrapv = P(c, node, LUMIK_WRAP);
+    vt->wrap = lumiv_is_true(wrapv);
     vt->max = max;
     vt->pub.paged = paged;
     vt->pub.margin = margin;
@@ -2456,18 +2950,17 @@ static void build_children_inner(ctx_t *c, lv_obj_t *o, const cJSON *node, flow_
  * would carry on filling its parent's line and every cell after it would be one
  * place out - a defect that looks like an off-by-one in the placement rule and
  * is not. */
-static void build_children(ctx_t *c, lv_obj_t *o, const cJSON *node, flow_t flow)
+static void build_children(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow)
 {
     int s_cols = c->grid_cols, s_col = c->grid_col, s_row = c->grid_row;
     lv_grid_align_t s_x = c->grid_x, s_y = c->grid_y;
 
     if (flow == FLOW_GRID) {
-        const cJSON *cv = P(c, node, "cols");
-        c->grid_cols = cJSON_IsNumber(cv) ? (int) cv->valuedouble : 0;
+        c->grid_cols = lumiv_int(P(c, node, LUMIK_COLS), 0);
         c->grid_col = 0;
         c->grid_row = 0;
-        c->grid_x = grid_align_of(c, P(c, node, "justify"));
-        c->grid_y = grid_align_of(c, P(c, node, "align"));
+        c->grid_x = grid_align_of(c, P(c, node, LUMIK_JUSTIFY));
+        c->grid_y = grid_align_of(c, P(c, node, LUMIK_ALIGN));
     } else {
         c->grid_cols = 0;
     }
@@ -2503,20 +2996,26 @@ static void free_transition(lv_event_t *e)
 }
 
 /* @req UI-9 */
-static void apply_motion(ctx_t *c, lv_obj_t *o, const cJSON *node)
+static void apply_motion(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
-    const cJSON *tr = P(c, node, "transition");
-    if (cJSON_IsObject(tr)) {
-        const cJSON *prop = jget(tr, "prop");
-        const cJSON *ms = jget(tr, "ms");
+    lumiv_t tr = P(c, node, LUMIK_TRANSITION);
+    if (lumiv_is_obj(tr)) {
+        lumiv_t prop = lumiv_get(tr, LUMIK_PROP);
+        lumiv_t ms = lumiv_get(tr, LUMIK_MS);
         lv_style_prop_t sp = 0;
-        const char *pn = cJSON_IsString(prop) ? prop->valuestring : "";
-        if (!strcmp(pn, "bg"))         sp = LV_STYLE_BG_COLOR;
-        else if (!strcmp(pn, "color")) sp = LV_STYLE_TEXT_COLOR;
-        else if (!strcmp(pn, "opa"))   sp = LV_STYLE_OPA;
-        else if (!strcmp(pn, "border")) sp = LV_STYLE_BORDER_COLOR;
-        if (!sp || !cJSON_IsNumber(ms) || ms->valueint <= 0) {
-            ESP_LOGW(TAG, "transition prop '%s' / ms: not a transition here", pn);
+        switch (lumiv_is_str(prop) ? lumiv_vocab(prop) : (int) LUMIVV_FREE) {
+        case LUMIVV_BG:     sp = LV_STYLE_BG_COLOR;     break;
+        case LUMIVV_COLOR:  sp = LV_STYLE_TEXT_COLOR;   break;
+        case LUMIVV_OPA:    sp = LV_STYLE_OPA;          break;
+        case LUMIVV_BORDER: sp = LV_STYLE_BORDER_COLOR; break;
+        default: break;
+        }
+        int32_t msv = lumiv_int(ms, 0);
+        if (!sp || !lumiv_is_num(ms) || msv <= 0) {
+            unsigned plen = 0;
+            const char *pn = lumiv_span(prop, &plen);
+            ESP_LOGW(TAG, "transition prop '%.*s' / ms: not a transition here",
+                     (int) plen, pn ? pn : "");
             c->rep->ignored_props++;
         } else {
             /* Two allocations in one: the descriptor and the two-entry
@@ -2527,36 +3026,43 @@ static void apply_motion(ctx_t *c, lv_obj_t *o, const cJSON *node)
                 t->props[0] = sp;
                 t->props[1] = 0;
                 lv_style_transition_dsc_init(&t->dsc, t->props, lv_anim_path_ease_out,
-                                             (uint32_t) ms->valueint, 0, NULL);
+                                             (uint32_t) msv, 0, NULL);
                 lv_obj_set_style_transition(o, &t->dsc, LV_PART_MAIN);
                 lv_obj_add_event_cb(o, free_transition, LV_EVENT_DELETE, t);
             }
         }
-    } else if (tr) {
+    } else if (lumiv_ok(tr)) {
         c->rep->ignored_props++;
     }
-    const cJSON *mo = P(c, node, "motion");
-    if (cJSON_IsObject(mo)) {
-        const cJSON *kind = jget(mo, "kind");
-        ESP_LOGW(TAG, "motion '%s' declared; no ambient kind is rendered yet",
-                 cJSON_IsString(kind) ? kind->valuestring : "?");
+    lumiv_t mo = P(c, node, LUMIK_MOTION);
+    if (lumiv_is_obj(mo)) {
+        lumiv_t kind = lumiv_get(mo, LUMIK_KIND);
+        unsigned klen = 0;
+        const char *ks = lumiv_is_str(kind) ? lumiv_span(kind, &klen) : NULL;
+        ESP_LOGW(TAG, "motion '%.*s' declared; no ambient kind is rendered yet",
+                 ks ? (int) klen : 1, ks ? ks : "?");
         c->rep->motion_declared++;
-    } else if (mo) {
+    } else if (lumiv_ok(mo)) {
         c->rep->ignored_props++;
     }
 }
 
-static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pflow)
+static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
 {
-    const cJSON *tv = P(c, node, "t");
-    if (!cJSON_IsString(tv)) return NULL;
-    const char *t = tv->valuestring;
+    lumiv_t tv = P(c, node, LUMIK_T);
+    if (!lumiv_is_str(tv)) return NULL;
+    /* The widget kind is a value id from here down. Ten strcmps per node
+     * became one integer, and `t` never becomes a string again except in the
+     * two log lines that name it for a person. */
+    const int t = lumiv_vocab(tv);
+    unsigned tlen = 0;
+    const char *tname = lumiv_span(tv, &tlen);
 
     /* Recorded before the early return, and that is the point: a node that is
      * hidden right now builds nothing, so a later state that unhides it is a
      * widget appearing out of nothing. The entry is what notices. */
-    const cJSON *hid = P(c, node, "hidden");
-    bool is_hidden = hid && (cJSON_IsTrue(hid) || truthy(c, hid));
+    lumiv_t hid = P(c, node, LUMIK_HIDDEN);
+    bool is_hidden = lumiv_ok(hid) && (lumiv_is_true(hid) || truthy(c, hid));
     if (state_binding(hid)) lumip_add(c, NULL, hid, LUMIP_COND, is_hidden);
     if (is_hidden) return NULL;
 
@@ -2565,10 +3071,10 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
     flow_t flow = FLOW_NONE;
     int grid_cols = 0, grid_rows = 0;
 
-    if (!strcmp(t, "row") || !strcmp(t, "col") || !strcmp(t, "box")) {
+    if (t == LUMIVV_ROW || t == LUMIVV_COL || t == LUMIVV_BOX) {
         o = lv_obj_create(parent); container = true;
-        if (!strcmp(t, "row")) flow = FLOW_ROW;
-        else if (!strcmp(t, "col")) flow = FLOW_COL;
+        if (t == LUMIVV_ROW) flow = FLOW_ROW;
+        else if (t == LUMIVV_COL) flow = FLOW_COL;
 
         /* `cols` turns a row into a grid, and is honoured on a `row` and
          * nowhere else. `row` already means "children advance along x", so
@@ -2578,12 +3084,13 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
          * of those is one where a reader has to work out which of them this
          * node is in. lumilang/SPEC.md section 3 states the restriction and
          * lumilangcheck.py refuses the document before it ever gets here. */
-        const cJSON *cv = P(c, node, "cols");
-        if (cv && flow != FLOW_ROW) {
-            ESP_LOGW(TAG, "'cols' on a %s is not read here; it is a row's", t);
+        lumiv_t cv = P(c, node, LUMIK_COLS);
+        if (lumiv_ok(cv) && flow != FLOW_ROW) {
+            ESP_LOGW(TAG, "'cols' on a %.*s is not read here; it is a row's",
+                     (int) tlen, tname);
             c->rep->ignored_props++;
-        } else if (cv) {
-            int n = cJSON_IsNumber(cv) ? (int) cv->valuedouble : 0;
+        } else if (lumiv_ok(cv)) {
+            int n = lumiv_int(cv, 0);
             if (n < 1 || n > LUMILANG_GRID_MAX_COLS) {
                 ESP_LOGW(TAG, "cols %d is outside 1..%d; laid out as a row",
                          n, LUMILANG_GRID_MAX_COLS);
@@ -2604,18 +3111,20 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
                 flow = FLOW_GRID;
             }
         }
-    } else if (!strcmp(t, "spacer")) {
+    } else if (t == LUMIVV_SPACER) {
         o = lv_obj_create(parent); container = true; is_spacer = true;
-    } else if (!strcmp(t, "label"))  o = lv_label_create(parent);
-    else if (!strcmp(t, "button"))   { o = lv_button_create(parent); container = true; }
-    else if (!strcmp(t, "arc"))      o = lv_arc_create(parent);
-    else if (!strcmp(t, "bar"))      o = lv_bar_create(parent);
-    else if (!strcmp(t, "slider"))   o = lv_slider_create(parent);
-    else if (!strcmp(t, "toggle"))   o = lv_switch_create(parent);
+    } else if (t == LUMIVV_LABEL)  o = lv_label_create(parent);
+    else if (t == LUMIVV_BUTTON)   { o = lv_button_create(parent); container = true; }
+    else if (t == LUMIVV_ARC)      o = lv_arc_create(parent);
+    else if (t == LUMIVV_BAR)      o = lv_bar_create(parent);
+    else if (t == LUMIVV_SLIDER)   o = lv_slider_create(parent);
+    else if (t == LUMIVV_TOGGLE)   o = lv_switch_create(parent);
     else {
         /* Forward compatibility: a device that meets a newer document renders
-         * a visible placeholder and names it, rather than dropping it. */
-        ESP_LOGW(TAG, "unknown node type '%s' — placeholder", t);
+         * a visible placeholder and names it, rather than dropping it. A `t`
+         * the schema does not know arrives here as LUMIVV_FREE, which is exactly
+         * the same question the strcmp chain used to answer. */
+        ESP_LOGW(TAG, "unknown node type '%.*s' — placeholder", (int) tlen, tname);
         c->rep->unknown_types++;
         o = batch_rearm(lv_obj_create(parent));
         lv_obj_set_size(o, 24, 24);
@@ -2644,7 +3153,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
      * Depth is the surface ladder, so a track is `surface3` rather than a
      * border, and the indicator is the accent. A document that wants something
      * else says so in its style, and apply_style_obj() runs after this. */
-    if (!strcmp(t, "arc")) {
+    if (t == LUMIVV_ARC) {
         lv_obj_set_style_arc_color(o, lumilang_token("surface3"), LV_PART_MAIN);
         lv_obj_set_style_arc_color(o, lumilang_token("accent"), LV_PART_INDICATOR);
         lv_obj_set_style_arc_rounded(o, true, LV_PART_MAIN);
@@ -2654,7 +3163,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
         lv_obj_set_style_pad_all(o, 0, LV_PART_KNOB);
         lv_obj_set_style_border_width(o, 0, LV_PART_KNOB);
         lv_obj_set_style_shadow_width(o, 0, LV_PART_KNOB);
-    } else if (!strcmp(t, "bar") || !strcmp(t, "slider")) {
+    } else if (t == LUMIVV_BAR || t == LUMIVV_SLIDER) {
         lv_obj_set_style_bg_color(o, lumilang_token("surface3"), LV_PART_MAIN);
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
         lv_obj_set_style_bg_color(o, lumilang_token("accent"), LV_PART_INDICATOR);
@@ -2663,7 +3172,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_KNOB);
         lv_obj_set_style_border_width(o, 0, LV_PART_KNOB);
         lv_obj_set_style_shadow_width(o, 0, LV_PART_KNOB);
-    } else if (!strcmp(t, "toggle")) {
+    } else if (t == LUMIVV_TOGGLE) {
         lv_obj_set_style_bg_color(o, lumilang_token("surface3"), LV_PART_MAIN);
         lv_obj_set_style_bg_color(o, lumilang_token("surface3"), LV_PART_INDICATOR);
         lv_obj_set_style_bg_color(o, lumilang_token("accent"),
@@ -2674,7 +3183,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
         lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
         lv_obj_set_style_border_width(o, 0, LV_PART_KNOB);
         lv_obj_set_style_shadow_width(o, 0, LV_PART_KNOB);
-    } else if (!strcmp(t, "button")) {
+    } else if (t == LUMIVV_BUTTON) {
         lv_obj_set_style_bg_color(o, lumilang_token("surface2"), LV_PART_MAIN);
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
         lv_obj_set_style_text_color(o, lumilang_token("fg"), LV_PART_MAIN);
@@ -2685,7 +3194,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
          * might forget. decisions.md section 7, e-paper. */
         lv_obj_set_style_bg_color(o, lumilang_token("surface3"),
                                   LV_PART_MAIN | LV_STATE_PRESSED);
-        hairline_if_no_ladder(c, o, NULL, NULL, "surface2");
+        hairline_if_no_ladder(c, o, lumiv_none(), lumiv_none(), LUMIVV_SURFACE2);
     }
 
     /* What this node says that this renderer will not do, counted and named
@@ -2693,10 +3202,11 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
      * `when` patches are walked too: a patch is the same vocabulary applied
      * later, so a key nobody reads is just as unread inside one. */
     unsigned kind = kind_of(t);
-    count_ignored(c, node, kind, t);
-    const cJSON *when = jget(node, "when"), *patch;
-    cJSON_ArrayForEach(patch, when) {
-        if (cJSON_IsObject(patch)) count_ignored(c, patch, kind, t);
+    char tbuf[24];
+    const char *tstr = lumiv_text(tv, tbuf, sizeof tbuf);
+    count_ignored(c, node, kind, tstr);
+    LUMIV_FOREACH(patch, lumiv_get(node, LUMIK_WHEN)) {
+        if (lumiv_is_obj(patch)) count_ignored(c, patch, kind, tstr);
     }
 
     /* Nothing scrolls until a node asks to.
@@ -2737,24 +3247,30 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
         lv_obj_set_style_text_color(o, lumilang_token("fg"), LV_PART_MAIN);
     }
 
-    const cJSON *idv = P(c, node, "id");
-    if (cJSON_IsString(idv)) {
-        const char *id = idv->valuestring;
-        if (c->scope && !c->template_mode) {
+    lumiv_t idv = P(c, node, LUMIK_ID);
+    if (lumiv_is_str(idv)) {
+        const char *id = NULL;
+        if (c->scope.d && !c->template_mode) {
             /* Inside an each: the template's id, numbered. A pool that runs
              * out leaves the template's own id on the widget, which the log
              * says and check_ids in uicheck then sees as a duplicate - loud
              * in two places rather than quiet in one. */
+            unsigned ilen = 0;
+            const char *isp = lumiv_span(idv, &ilen);
             if (s_n_inst_ids < LUMILANG_INSTANCE_IDS) {
                 char *slot = s_inst_ids[s_n_inst_ids++];
-                snprintf(slot, sizeof(s_inst_ids[0]), "%.19s_%d", id, c->scope_idx);
+                snprintf(slot, sizeof(s_inst_ids[0]), "%.*s_%d",
+                         (int) (ilen > 19 ? 19u : ilen), isp, c->scope_idx);
                 id = slot;
             } else {
-                ESP_LOGW(TAG, "each: no room to number '%s'; %d is the bound",
-                         id, LUMILANG_INSTANCE_IDS);
+                ESP_LOGW(TAG, "each: no room to number '%.*s'; %d is the bound",
+                         (int) ilen, isp, LUMILANG_INSTANCE_IDS);
+                id = name_of(c, idv);
             }
+        } else {
+            id = name_of(c, idv);
         }
-        lv_obj_set_user_data(o, (void *) id);
+        if (id) lv_obj_set_user_data(o, (void *) id);
     }
 
     apply_styles(c, o, node);
@@ -2763,8 +3279,8 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
      * state, and answers no press. The tree dump reports it as
      * enabled:false, which is what lets uicheck tell a control that is
      * deliberately off from one that is broken. */
-    const cJSON *dis = P(c, node, "disabled");
-    bool is_disabled = dis && (cJSON_IsTrue(dis) || truthy(c, dis));
+    lumiv_t dis = P(c, node, LUMIK_DISABLED);
+    bool is_disabled = lumiv_ok(dis) && (lumiv_is_true(dis) || truthy(c, dis));
     if (is_disabled) {
         lv_obj_add_state(o, LV_STATE_DISABLED);
     }
@@ -2786,7 +3302,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
          * the wrap point. It is nearly always a line somebody forgot to delete
          * while migrating, which is why it is said out loud rather than
          * resolved by precedence. */
-        if (P(c, node, "wrap")) {
+        if (lumiv_ok(P(c, node, LUMIK_WRAP))) {
             ESP_LOGW(TAG, "wrap beside cols: the column count is the wrap point");
             c->rep->ignored_props++;
         }
@@ -2815,33 +3331,32 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
          * centre within their track and the track stays at the start, which is
          * what this has always done, so a document that never mentions `align`
          * lays out exactly as it did before. */
-        const cJSON *wrap = P(c, node, "wrap");
-        bool wraps = wrap && cJSON_IsTrue(wrap);
+        bool wraps = lumiv_is_true(P(c, node, LUMIK_WRAP));
         lv_obj_set_flex_flow(o, flow == FLOW_ROW
             ? (wraps ? LV_FLEX_FLOW_ROW_WRAP : LV_FLEX_FLOW_ROW)
             : (wraps ? LV_FLEX_FLOW_COLUMN_WRAP : LV_FLEX_FLOW_COLUMN));
         lv_obj_set_flex_align(o,
-            flex_align(P(c, node, "justify"), LV_FLEX_ALIGN_START),
-            flex_align(P(c, node, "align"), LV_FLEX_ALIGN_CENTER),
-            flex_align(P(c, node, "align"), LV_FLEX_ALIGN_START));
+            flex_align(P(c, node, LUMIK_JUSTIFY), LV_FLEX_ALIGN_START),
+            flex_align(P(c, node, LUMIK_ALIGN), LV_FLEX_ALIGN_CENTER),
+            flex_align(P(c, node, LUMIK_ALIGN), LV_FLEX_ALIGN_START));
     }
-    /* Gaps and padding go through size_of, so they may be written in
-     * millimetres like everything else a finger has to clear.
-     *
-     * They were plain numbers, which meant the one measurement TOUCH.md rule 3
-     * states in millimetres - "at least 2 mm between two tappable edges" - was
-     * the one measurement a document could not express. 2 mm is 14 px on the
-     * bench and 37 px on a 1.43" round panel, so a document that wrote 14 had
-     * a correct gap on one panel and a third of one on another. A bare number
-     * still means pixels, so nothing that already worked changes. */
-    const cJSON *gap = P(c, node, "gap");
-    if (gap) {
-        int32_t g = size_of(gap, 0);
+    /* Gaps and padding are LENGTHS: device pixels or millimetres, never a
+     * percentage. They were plain numbers, which meant the one measurement
+     * TOUCH.md rule 3 states in millimetres - "at least 2 mm between two
+     * tappable edges" - was the one measurement a document could not express.
+     * 2 mm is 14 px on the bench and 37 px on a 1.43" round panel. A bare
+     * number still means pixels, so nothing that already worked changes; what
+     * is new is that a percentage is refused and named rather than becoming a
+     * 536,870,962-pixel inset. Issue #65; see length_of(). */
+    lumiv_t gap = P(c, node, LUMIK_GAP);
+    if (lumiv_ok(gap)) {
+        int32_t g = length_of(c, gap, LUMIK_GAP, tstr, 0);
         lv_obj_set_style_pad_column(o, g, LV_PART_MAIN);
         lv_obj_set_style_pad_row(o, g, LV_PART_MAIN);
     }
-    const cJSON *pad = P(c, node, "pad");
-    if (pad) lv_obj_set_style_pad_all(o, size_of(pad, 0), LV_PART_MAIN);
+    lumiv_t pad = P(c, node, LUMIK_PAD);
+    if (lumiv_ok(pad))
+        lv_obj_set_style_pad_all(o, length_of(c, pad, LUMIK_PAD, tstr, 0), LV_PART_MAIN);
 
     /* Sizing depends on which axis you are on, and the axes swap when a size
      * class flips a row into a column. Two rules make one document survive
@@ -2854,10 +3369,10 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
      *                 consume the row and push the rest out of the panel,
      *                 which is exactly what happened here.
      */
-    const cJSON *wv = P(c, node, "w"), *hv = P(c, node, "h");
+    lumiv_t wv = P(c, node, LUMIK_W), hv = P(c, node, LUMIK_H);
     bool w_is_main = (pflow == FLOW_ROW), h_is_main = (pflow == FLOW_COL);
-    bool w_fill = cJSON_IsString(wv) && !strcmp(wv->valuestring, "fill");
-    bool h_fill = cJSON_IsString(hv) && !strcmp(hv->valuestring, "fill");
+    bool w_fill = lumiv_is_str(wv) && lumiv_vocab(wv) == LUMIVV_FILL;
+    bool h_fill = lumiv_is_str(hv) && lumiv_vocab(hv) == LUMIVV_FILL;
     bool grow_from_fill = (w_fill && w_is_main) || (h_fill && h_is_main);
 
     int32_t cross_default = container ? lv_pct(100) : LV_SIZE_CONTENT;
@@ -2874,8 +3389,8 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
     bool fill_is_cell = (pflow == FLOW_GRID);
     int32_t w = (w_fill && (w_is_main || fill_is_cell)) ? LV_SIZE_CONTENT : size_of(wv, wd);
     int32_t h = (h_fill && (h_is_main || fill_is_cell)) ? LV_SIZE_CONTENT : size_of(hv, hd);
-    if ((!strcmp(t, "slider") || !strcmp(t, "bar")) && !P(c, node, "h")) h = 14;
-    if (!strcmp(t, "toggle")) { if (!P(c, node, "w")) w = 52; if (!P(c, node, "h")) h = 28; }
+    if ((t == LUMIVV_SLIDER || t == LUMIVV_BAR) && !lumiv_ok(hv)) h = 14;
+    if (t == LUMIVV_TOGGLE) { if (!lumiv_ok(wv)) w = 52; if (!lumiv_ok(hv)) h = 28; }
     lv_obj_set_size(o, w, h);
 
     /* A floor, in device pixels, under whatever the flow works out.
@@ -2892,20 +3407,20 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
      * the other failure - it was what left 82 px of dead space at the bottom
      * of a 320 px panel. A floor is the constraint that is actually meant:
      * grow freely, never shrink past this. */
-    const cJSON *min_w = P(c, node, "min_w"), *min_h = P(c, node, "min_h");
-    if (min_w)
+    lumiv_t min_w = P(c, node, LUMIK_MIN_W), min_h = P(c, node, LUMIK_MIN_H);
+    if (lumiv_ok(min_w))
         lv_obj_set_style_min_width(o, size_of(min_w, 0), LV_PART_MAIN);
-    if (min_h)
+    if (lumiv_ok(min_h))
         lv_obj_set_style_min_height(o, size_of(min_h, 0), LV_PART_MAIN);
 
-    const cJSON *max_w = P(c, node, "max_w"), *max_h = P(c, node, "max_h");
-    if (max_w)
+    lumiv_t max_w = P(c, node, LUMIK_MAX_W), max_h = P(c, node, LUMIK_MAX_H);
+    if (lumiv_ok(max_w))
         lv_obj_set_style_max_width(o, size_of(max_w, LV_COORD_MAX), LV_PART_MAIN);
-    if (max_h)
+    if (lumiv_ok(max_h))
         lv_obj_set_style_max_height(o, size_of(max_h, LV_COORD_MAX), LV_PART_MAIN);
 
-    const cJSON *grow = P(c, node, "grow");
-    if (grow) lv_obj_set_flex_grow(o, (uint8_t) grow->valuedouble);
+    lumiv_t grow = P(c, node, LUMIK_GROW);
+    if (lumiv_ok(grow)) lv_obj_set_flex_grow(o, (uint8_t) lumiv_int(grow, 0));
     else if (grow_from_fill) lv_obj_set_flex_grow(o, 1);
     if (is_spacer) { lv_obj_set_flex_grow(o, 1); lv_obj_set_size(o, 1, 1); }
 
@@ -2923,7 +3438,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
                    &cell_row, &cell_col);
         lv_obj_set_grid_cell(o, grid_cell_align(wv, c->grid_x), cell_col, span,
                                 grid_cell_align(hv, c->grid_y), cell_row, 1);
-    } else if (P(c, node, "span")) {
+    } else if (lumiv_ok(P(c, node, LUMIK_SPAN))) {
         /* A span with no grid over it. Reported rather than ignored because a
          * document that says `span` has a shape in mind, and the shape it gets
          * without a `cols` on the parent is a plain row. */
@@ -2937,21 +3452,21 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
     if (container && !is_spacer) apply_scroll(c, o, node);
 
     /* --- value and text --- */
-    const cJSON *val = P(c, node, "value");
-    if (val) {
-        const cJSON *n = bound(c, val);
+    lumiv_t val = P(c, node, LUMIK_VALUE);
+    if (lumiv_ok(val)) {
+        lumiv_t n = bound(c, val);
         int32_t min = 0, max = 100;
-        if (cJSON_IsObject(val)) {
-            const cJSON *a = jget(val, "min"), *b = jget(val, "max");
-            if (a) min = (int32_t) a->valuedouble;
-            if (b) max = (int32_t) b->valuedouble;
+        if (lumiv_is_obj(val)) {
+            lumiv_t a = lumiv_get(val, LUMIK_MIN), b = lumiv_get(val, LUMIK_MAX);
+            if (lumiv_ok(a)) min = lumiv_int(a, 0);
+            if (lumiv_ok(b)) max = lumiv_int(b, 100);
         }
-        int32_t v = cJSON_IsNumber(n) ? (int32_t) n->valuedouble : min;
+        int32_t v = lumiv_is_num(n) ? lumiv_int(n, min) : min;
         lumip_kind_t k = 0;
-        if (!strcmp(t, "arc"))    { lv_arc_set_range(o, min, max);    lv_arc_set_value(o, v); k = LUMIP_VALUE_ARC; }
-        if (!strcmp(t, "bar"))    { lv_bar_set_range(o, min, max);    lv_bar_set_value(o, v, LV_ANIM_OFF); k = LUMIP_VALUE_BAR; }
-        if (!strcmp(t, "slider")) { lv_slider_set_range(o, min, max); lv_slider_set_value(o, v, LV_ANIM_OFF); k = LUMIP_VALUE_SLIDER; }
-        if (!strcmp(t, "toggle")) { if (v) lv_obj_add_state(o, LV_STATE_CHECKED); k = LUMIP_VALUE_TOGGLE; }
+        if (t == LUMIVV_ARC)    { lv_arc_set_range(o, min, max);    lv_arc_set_value(o, v); k = LUMIP_VALUE_ARC; }
+        if (t == LUMIVV_BAR)    { lv_bar_set_range(o, min, max);    lv_bar_set_value(o, v, LV_ANIM_OFF); k = LUMIP_VALUE_BAR; }
+        if (t == LUMIVV_SLIDER) { lv_slider_set_range(o, min, max); lv_slider_set_value(o, v, LV_ANIM_OFF); k = LUMIP_VALUE_SLIDER; }
+        if (t == LUMIVV_TOGGLE) { if (v) lv_obj_add_state(o, LV_STATE_CHECKED); k = LUMIP_VALUE_TOGGLE; }
         /* Only when a widget actually took the number: `value` on a kind that
          * does not read it set nothing, so there is nothing to patch and
          * count_ignored() has already said so. The range is the document's
@@ -2959,11 +3474,16 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
         if (k && state_binding(val)) lumip_add(c, o, val, k, false);
     }
 
-    const cJSON *txt = P(c, node, "text");
-    if (txt) {
-        const cJSON *s = cJSON_IsObject(txt) ? bound(c, txt) : txt;
-        const char *str = cJSON_IsString(s) ? s->valuestring : NULL;
-        if (!strcmp(t, "label")) {
+    lumiv_t txt = P(c, node, LUMIK_TEXT);
+    if (lumiv_ok(txt)) {
+        lumiv_t sv = lumiv_is_obj(txt) ? bound(c, txt) : txt;
+        bool has_str = lumiv_is_str(sv);
+        /* A label's text is the one string that is irreducibly free text, and
+         * LVGL copies it into the label - so a stack buffer is the whole of
+         * its lifetime and nothing here has to outlive the call. */
+        char tb[LUMILANG_TEXT_MAX];
+        const char *str = has_str ? lumiv_text(sv, tb, sizeof tb) : NULL;
+        if (t == LUMIVV_LABEL) {
             lv_label_set_text(o, str ? str : "");
             /* A label always exists, whatever the state resolves to - an
              * absent key is the empty string, not an absent widget - so this
@@ -2988,14 +3508,16 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
              * A hug-width label is as wide as its text and never overflows,
              * so none of this shows on one; overflow is a property of a
              * label that was given a width, and SPEC.md says so. */
-            const cJSON *ov = P(c, node, "overflow"), *ln = P(c, node, "lines");
-            int lines = cJSON_IsNumber(ln) && ln->valuedouble >= 1 ? (int) ln->valuedouble : 0;
-            const char *mode = cJSON_IsString(ov) ? ov->valuestring
-                             : (lines > 1 ? "wrap" : "ellipsis");
-            if (!strcmp(mode, "clip"))      lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_CLIP);
-            else if (!strcmp(mode, "wrap")) lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_WRAP);
-            else                            lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_DOTS);
-            if (lines > 0 || strcmp(mode, "wrap")) {
+            lumiv_t ov = P(c, node, LUMIK_OVERFLOW), ln = P(c, node, LUMIK_LINES);
+            int lines = lumiv_is_num(ln) && lumiv_int(ln, 0) >= 1 ? lumiv_int(ln, 0) : 0;
+            /* The default used to be a string literal compared against
+             * another string literal; both sides are ids now. */
+            int mode = lumiv_is_str(ov) ? lumiv_vocab(ov)
+                     : (lines > 1 ? (int) LUMIVV_WRAP : (int) LUMIVV_ELLIPSIS);
+            if (mode == LUMIVV_CLIP)      lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_CLIP);
+            else if (mode == LUMIVV_WRAP) lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_WRAP);
+            else                       lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_DOTS);
+            if (lines > 0 || mode != LUMIVV_WRAP) {
                 const lv_font_t *f = lv_obj_get_style_text_font(o, LV_PART_MAIN);
                 int32_t lh = lv_font_get_line_height(f) +
                              lv_obj_get_style_text_line_space(o, LV_PART_MAIN);
@@ -3009,12 +3531,11 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
                                  2 * lv_obj_get_style_border_width(o, LV_PART_MAIN);
                 lv_obj_set_style_max_height(o, n * lh + chrome, LV_PART_MAIN);
             }
-            const cJSON *ta = P(c, node, "text_align");
-            if (cJSON_IsString(ta)) {
-                const char *a = ta->valuestring;
+            lumiv_t ta = P(c, node, LUMIK_TEXT_ALIGN);
+            if (lumiv_is_str(ta)) {
                 lv_obj_set_style_text_align(o,
-                    !strcmp(a, "center") ? LV_TEXT_ALIGN_CENTER
-                  : !strcmp(a, "end")    ? LV_TEXT_ALIGN_RIGHT
+                    lumiv_vocab(ta) == LUMIVV_CENTER ? LV_TEXT_ALIGN_CENTER
+                  : lumiv_vocab(ta) == LUMIVV_END    ? LV_TEXT_ALIGN_RIGHT
                   : LV_TEXT_ALIGN_LEFT, LV_PART_MAIN);
             }
         } else if (str) {
@@ -3041,11 +3562,11 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
     }
 
     /* --- actions --- */
-    const cJSON *on = P(c, node, "on");
-    if (on) {
-        const char *tap = action_verb(c, jget(on, "tap"));
-        const char *hold = action_verb(c, jget(on, "hold"));
-        const char *chg = action_verb(c, jget(on, "change"));
+    lumiv_t on = P(c, node, LUMIK_ON);
+    if (lumiv_ok(on)) {
+        const char *tap = action_verb(c, o, lumiv_get(on, LUMIK_TAP));
+        const char *hold = action_verb(c, o, lumiv_get(on, LUMIK_HOLD));
+        const char *chg = action_verb(c, o, lumiv_get(on, LUMIK_CHANGE));
         if (tap || hold) {
             /* Whatever this node is, it is tappable now - including a bare
              * row or box the document hung an action on. */
@@ -3070,7 +3591,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
      * Only when the node carries no action of its own: a document may hang a
      * tap on anything, and one that did has just had CLICKABLE put back on
      * above. @req UI-2 */
-    if ((!strcmp(t, "bar") || !strcmp(t, "arc")) && !P(c, node, "on")) {
+    if ((t == LUMIVV_BAR || t == LUMIVV_ARC) && !lumiv_ok(P(c, node, LUMIK_ON))) {
         lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
     }
 
@@ -3097,14 +3618,19 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
      * is a statement about this node in the document, and a `when` patch that
      * could silently replace one class's stated reason with another's would
      * make the exemption harder to audit than no exemption at all. @req UI-5 */
-    const cJSON *nt = jget(node, "note");
-    if (cJSON_IsString(nt) && nt->valuestring[0]) {
-        lv_obj_add_event_cb(o, note_carrier, LV_EVENT_DELETE,
-                            (void *) nt->valuestring);
+    lumiv_t nt = lumiv_get(node, LUMIK_NOTE);
+    if (lumiv_is_str(nt)) {
+        unsigned nlen = 0;
+        lumiv_span(nt, &nlen);
+        if (nlen) {
+            const char *note = name_of(c, nt);
+            if (note)
+                lv_obj_add_event_cb(o, note_carrier, LV_EVENT_DELETE, (void *) note);
+        }
     }
 
-    const cJSON *gx = P(c, node, "gesture");
-    if (cJSON_IsString(gx) && !strcmp(gx->valuestring, "exclude")) {
+    lumiv_t gx = P(c, node, LUMIK_GESTURE);
+    if (lumiv_is_str(gx) && lumiv_vocab(gx) == LUMIVV_EXCLUDE) {
         lv_obj_add_flag(o, LV_OBJ_FLAG_USER_1);
         c->rep->excluded++;
     }
@@ -3116,7 +3642,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
      * Nothing below may write a style to `o`. */
     batch_finish(o);
 
-    if (container && strcmp(t, "spacer")) build_children(c, o, node, flow);
+    if (container && t != LUMIVV_SPACER) build_children(c, o, node, flow);
     return o;
 }
 
@@ -3178,10 +3704,10 @@ static void resolve_classes(ctx_t *c, int32_t w, int32_t h)
     c->active[5] = w >= h;                      /* landscape*/
 
     c->rep->classes[0] = '\0';
-    for (size_t i = 0; i < N_CLASSES; i++) {
+    for (int i = 0; i < N_CLASSES; i++) {
         if (!c->active[i]) continue;
         if (c->rep->classes[0]) strncat(c->rep->classes, ",", 2);
-        strncat(c->rep->classes, CLASS_ORDER[i],
+        strncat(c->rep->classes, CLASS_NAMES[i],
                 sizeof(c->rep->classes) - strlen(c->rep->classes) - 1);
     }
 }
@@ -3481,11 +4007,11 @@ static const char *SCRIM_NOTE_BUTTON = "layer scrim: modal, dismiss by a button 
 static const char *SCRIM_NOTE_TAP    = "layer scrim: modal, tap outside emits the dismiss verb";
 
 /* @req UI-8 */
-static void build_layers(ctx_t *c, const cJSON *doc, int32_t disp_w, int32_t disp_h,
+static void build_layers(ctx_t *c, lumiv_t doc, int32_t disp_w, int32_t disp_h,
                          int32_t inset)
 {
-    const cJSON *layers = jget(doc, "layers"), *l;
-    if (!cJSON_IsArray(layers)) return;
+    lumiv_t layers = lumiv_get(doc, LUMIK_LAYERS);
+    if (!lumiv_is_arr(layers)) return;
     /* Layers are off the patch path too. Their widgets are not on the screen
      * - they are on lv_layer_top(), owned by s_layer_objs and torn down by
      * layers_clear() - so "the screen we built is the one on the glass" says
@@ -3493,25 +4019,30 @@ static void build_layers(ctx_t *c, const cJSON *doc, int32_t disp_w, int32_t dis
      * state-driven and structural in any case, so most layered documents
      * would fall back on the condition alone; this makes it all of them. */
     if (c->record) lumip_off();
-    cJSON_ArrayForEach(l, layers) {
-        const cJSON *hid = jget(l, "hidden");
-        if (hid && (cJSON_IsTrue(hid) || truthy(c, hid))) continue;
-        const cJSON *root = jget(l, "root");
-        const cJSON *idv = jget(l, "id");
-        if (!cJSON_IsObject(root) || !cJSON_IsString(idv)) {
+    LUMIV_FOREACH(l, layers) {
+        lumiv_t hid = lumiv_get(l, LUMIK_HIDDEN);
+        if (lumiv_ok(hid) && (lumiv_is_true(hid) || truthy(c, hid))) continue;
+        lumiv_t root = lumiv_get(l, LUMIK_ROOT);
+        lumiv_t idv = lumiv_get(l, LUMIK_ID);
+        if (!lumiv_is_obj(root) || !lumiv_is_str(idv)) {
             ESP_LOGW(TAG, "a layer needs an id and a root");
             c->rep->ignored_props++;
             continue;
         }
+        /* A layer's id is used four times below - the holder's user_data and
+         * two composed names - so it is decoded once, into a buffer sized by
+         * what those names can hold. */
+        char lid[32];
+        lumiv_text(idv, lid, sizeof lid);
         if (s_n_layers >= LUMILANG_MAX_LAYERS) {
-            ESP_LOGW(TAG, "layer '%s' not built; %d is the bound", idv->valuestring,
+            ESP_LOGW(TAG, "layer '%s' not built; %d is the bound", lid,
                      LUMILANG_MAX_LAYERS);
             c->rep->ignored_props++;
             continue;
         }
-        const cJSON *av = jget(l, "anchor"), *dv = jget(l, "dismiss");
-        const char *anchor  = cJSON_IsString(av) ? av->valuestring : "center";
-        const char *dismiss = cJSON_IsString(dv) ? dv->valuestring : "none";
+        lumiv_t av = lumiv_get(l, LUMIK_ANCHOR), dv = lumiv_get(l, LUMIK_DISMISS);
+        int anchor  = lumiv_is_str(av) ? lumiv_vocab(av) : (int) LUMIVV_CENTER;
+        int dismiss = lumiv_is_str(dv) ? lumiv_vocab(dv) : (int) LUMIVV_NONE;
 
         /* The holder: the glass a layer may use - the panel minus the
          * navigation bar - and, inside it, the safe-area inset, so a sheet's
@@ -3522,7 +4053,10 @@ static void build_layers(ctx_t *c, const cJSON *doc, int32_t disp_w, int32_t dis
         lv_obj_set_size(hold, disp_w, disp_h - s_bar_inset);
         lv_obj_set_style_pad_all(hold, inset, LV_PART_MAIN);
         lv_obj_remove_flag(hold, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_set_user_data(hold, (void *) idv->valuestring);
+        /* The layer's own id, from the name arena like a node's: the tree dump
+         * reads it back off the widget long after this returns. */
+        const char *hid_name = name_of(c, idv);
+        if (hid_name) lv_obj_set_user_data(hold, (void *) hid_name);
         lv_obj_add_event_cb(hold, on_layer_deleted, LV_EVENT_DELETE, NULL);
         batch_finish(hold);
         s_layer_objs[s_n_layers++] = hold;
@@ -3536,24 +4070,25 @@ static void build_layers(ctx_t *c, const cJSON *doc, int32_t disp_w, int32_t dis
         lv_obj_add_flag(scrim, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_remove_flag(scrim, LV_OBJ_FLAG_SCROLLABLE);
         const char *note = SCRIM_NOTE_NONE;
-        if (!strcmp(dismiss, "tap-outside")) {
-            const cJSON *on = jget(l, "on");
-            const char *verb = on ? action_verb(c, jget(on, "dismiss")) : NULL;
+        if (dismiss == LUMIVV_TAP_OUTSIDE) {
+            lumiv_t on = lumiv_get(l, LUMIK_ON);
+            const char *verb = lumiv_ok(on)
+                ? action_verb(c, scrim, lumiv_get(on, LUMIK_DISMISS)) : NULL;
             if (verb) {
                 lv_obj_add_event_cb(scrim, on_tap, LV_EVENT_CLICKED, (void *) verb);
                 note = SCRIM_NOTE_TAP;
             } else {
                 ESP_LOGW(TAG, "layer '%s': dismiss tap-outside with no on.dismiss verb",
-                         idv->valuestring);
+                         lid);
                 c->rep->ignored_props++;
             }
-        } else if (!strcmp(dismiss, "button")) {
+        } else if (dismiss == LUMIVV_BUTTON) {
             note = SCRIM_NOTE_BUTTON;
         }
         lv_obj_add_event_cb(scrim, note_carrier, LV_EVENT_DELETE, (void *) note);
         /* Named after its layer so the dump ties the two together. */
         static char scrim_ids[LUMILANG_MAX_LAYERS][32];
-        snprintf(scrim_ids[s_n_layers - 1], 32, "%.25s.scrim", idv->valuestring);
+        snprintf(scrim_ids[s_n_layers - 1], 32, "%.25s.scrim", lid);
         lv_obj_set_user_data(scrim, scrim_ids[s_n_layers - 1]);
         batch_finish(scrim);
 
@@ -3573,15 +4108,15 @@ static void build_layers(ctx_t *c, const cJSON *doc, int32_t disp_w, int32_t dis
          * clickable container rule 2 is about. */
         lv_obj_add_flag(sheet, LV_OBJ_FLAG_CLICKABLE);
         static char sheet_ids[LUMILANG_MAX_LAYERS][32];
-        snprintf(sheet_ids[s_n_layers - 1], 32, "%.25s.sheet", idv->valuestring);
+        snprintf(sheet_ids[s_n_layers - 1], 32, "%.25s.sheet", lid);
         lv_obj_set_user_data(sheet, sheet_ids[s_n_layers - 1]);
-        if (!strcmp(anchor, "top")) {
+        if (anchor == LUMIVV_TOP) {
             lv_obj_set_size(sheet, lv_pct(100), LV_SIZE_CONTENT);
             lv_obj_align(sheet, LV_ALIGN_TOP_MID, 0, 0);
-        } else if (!strcmp(anchor, "bottom")) {
+        } else if (anchor == LUMIVV_BOTTOM) {
             lv_obj_set_size(sheet, lv_pct(100), LV_SIZE_CONTENT);
             lv_obj_align(sheet, LV_ALIGN_BOTTOM_MID, 0, 0);
-        } else if (!strcmp(anchor, "fill")) {
+        } else if (anchor == LUMIVV_FILL) {
             lv_obj_set_size(sheet, lv_pct(100), lv_pct(100));
             lv_obj_align(sheet, LV_ALIGN_TOP_MID, 0, 0);
         } else {
@@ -3638,34 +4173,45 @@ static void build_layers(ctx_t *c, const cJSON *doc, int32_t disp_w, int32_t dis
  * about a tenth in hand on top: the cost of refusing a render that would have
  * fitted is a screen that did not change, and the cost of admitting one that
  * does not fit is a panel in LV_ASSERT_MALLOC's `while (1)`. */
-static size_t node_bytes(const char *t)
+static size_t node_bytes(int t)
 {
-    if (!t)                    return LUMILANG_NODE_BYTES_MAX;
-    if (!strcmp(t, "spacer"))  return 384;   /* 328 measured */
-    if (!strcmp(t, "row") || !strcmp(t, "col") || !strcmp(t, "box"))
-                               return 416;   /* 360 - a row's flex costs more
-                                                than a plain box's 312 */
-    if (!strcmp(t, "label"))   return 512;   /* 448, plus the text below */
-    if (!strcmp(t, "button"))  return 640;   /* 565 for the button itself; the
-                                                label it centres is a widget of
-                                                its own and is charged as one */
-    if (!strcmp(t, "bar"))     return 704;   /* 615 */
-    if (!strcmp(t, "arc"))     return 736;   /* 668 */
-    if (!strcmp(t, "toggle"))  return 800;   /* 735 */
-    if (!strcmp(t, "slider"))  return LUMILANG_NODE_BYTES_MAX;   /* 804 */
-    /* A type this build does not know. build() falls back to a container, but
-     * a document written against a newer renderer is exactly the case where
-     * guessing low is unaffordable. */
-    return LUMILANG_NODE_BYTES_MAX;
+    switch (t) {
+    case LUMIVV_SPACER: return 384;   /* 328 measured */
+    case LUMIVV_ROW: case LUMIVV_COL: case LUMIVV_BOX:
+                     return 416;   /* 360 - a row's flex costs more than a
+                                      plain box's 312 */
+    case LUMIVV_LABEL:  return 512;   /* 448, plus the text below */
+    case LUMIVV_BUTTON: return 640;   /* 565 for the button itself; the label it
+                                      centres is a widget of its own and is
+                                      charged as one */
+    case LUMIVV_BAR:    return 704;   /* 615 */
+    case LUMIVV_ARC:    return 736;   /* 668 */
+    case LUMIVV_TOGGLE: return 800;   /* 735 */
+    case LUMIVV_SLIDER: return LUMILANG_NODE_BYTES_MAX;   /* 804 */
+    default:
+        /* A type this build does not know, or no `t` at all. build() falls
+         * back to a container, but a document written against a newer
+         * renderer is exactly the case where guessing low is unaffordable. */
+        return LUMILANG_NODE_BYTES_MAX;
+    }
 }
 
 /* A label copies its text into the pool, so the string is part of the cost.
  * A binding is charged a line's worth because its value is not known here and
- * will not be until the state arrives. */
-static size_t text_bytes(const cJSON *text)
+ * will not be until the state arrives.
+ *
+ * The span's length is the byte cost, which is what strlen() answered before -
+ * and it is an over-estimate rather than an under-estimate for a string
+ * carrying JSON escapes, since `\n` is two bytes in the document and one in
+ * the label. Over-estimating is the direction CAP-1 requires. */
+static size_t text_bytes(lumiv_t text)
 {
-    if (cJSON_IsString(text)) return strlen(text->valuestring) + 1;
-    return text ? 64 : 0;
+    if (lumiv_is_str(text)) {
+        unsigned len = 0;
+        lumiv_span(text, &len);
+        return (size_t) len + 1;
+    }
+    return lumiv_ok(text) ? 64 : 0;
 }
 
 /* What a grid cell costs the pool, over the same child in a row.
@@ -3709,29 +4255,27 @@ static size_t text_bytes(const cJSON *text)
  * cells for nothing, and closing that under-charge is the direction CAP-1
  * asks budget_check() to err in. Some documents therefore cost a little more
  * than they did, and none costs less. @req CAP-1 */
-static bool states_cols(const cJSON *obj)
+static bool states_cols(lumiv_t obj)
 {
-    if (cJSON_IsNumber(jget(obj, "cols"))) return true;
-    const cJSON *when = jget(obj, "when"), *patch;
-    cJSON_ArrayForEach(patch, when)
-        if (cJSON_IsObject(patch) && cJSON_IsNumber(jget(patch, "cols")))
+    if (lumiv_is_num(lumiv_get(obj, LUMIK_COLS))) return true;
+    LUMIV_FOREACH(patch, lumiv_get(obj, LUMIK_WHEN))
+        if (lumiv_is_obj(patch) && lumiv_is_num(lumiv_get(patch, LUMIK_COLS)))
             return true;
     return false;
 }
 
 /* The same question for `wrap`.
  *
- * cJSON_IsTrue(), matching what build_children_inner() resolves `wrap` with,
- * and not mere presence of the key: a document that writes `wrap: false` says
- * it does not wrap, and charging it `max` for saying so would refuse long
- * lists for nothing. NULL is false to cJSON_IsTrue(), so an absent key needs
- * no separate test. @req CAP-1 @req UI-15 */
-static bool states_wrap(const cJSON *obj)
+ * `true`, matching what build_children_inner() resolves `wrap` with, and not
+ * mere presence of the key: a document that writes `wrap: false` says it does
+ * not wrap, and charging it `max` for saying so would refuse long lists for
+ * nothing. An absent key is LUMIN_NONE, which is not LUMIN_TRUE, so it needs no
+ * separate test. @req CAP-1 @req UI-15 */
+static bool states_wrap(lumiv_t obj)
 {
-    if (cJSON_IsTrue(jget(obj, "wrap"))) return true;
-    const cJSON *when = jget(obj, "when"), *patch;
-    cJSON_ArrayForEach(patch, when)
-        if (cJSON_IsObject(patch) && cJSON_IsTrue(jget(patch, "wrap")))
+    if (lumiv_is_true(lumiv_get(obj, LUMIK_WRAP))) return true;
+    LUMIV_FOREACH(patch, lumiv_get(obj, LUMIK_WHEN))
+        if (lumiv_is_obj(patch) && lumiv_is_true(lumiv_get(patch, LUMIK_WRAP)))
             return true;
     return false;
 }
@@ -3742,23 +4286,23 @@ static bool states_wrap(const cJSON *obj)
  * picks: the count has to be the same before the state arrives as after, for
  * exactly the reason cost_walk()'s `each` charge already gives - a ceiling
  * that depended on the state would not be a ceiling. @req CAP-1 @req UI-19 */
-static bool ref_any(const cJSON *styles, const cJSON *ref, int depth,
-                    bool (*pred)(const cJSON *))
+static bool ref_any(lumiv_t styles, lumiv_t ref, int depth, bool (*pred)(lumiv_t))
 {
-    if (!ref || depth > LUMILANG_NODE_CLASSES) return false;
-    if (cJSON_IsString(ref)) {
-        const cJSON *st = jget(styles, ref->valuestring);
-        return st && pred(st);
+    if (!lumiv_ok(ref) || depth > LUMILANG_NODE_CLASSES) return false;
+    if (lumiv_is_str(ref)) {
+        unsigned len = 0;
+        const char *nm = lumiv_span(ref, &len);
+        lumiv_t st = lumiv_get_name(styles, nm, len);
+        return lumiv_ok(st) && pred(st);
     }
-    const cJSON *r;
-    if (cJSON_IsArray(ref)) {
-        cJSON_ArrayForEach(r, ref)
+    if (lumiv_is_arr(ref)) {
+        LUMIV_FOREACH(r, ref)
             if (ref_any(styles, r, depth + 1, pred)) return true;
         return false;
     }
-    if (cJSON_IsObject(ref) && jget(ref, "$"))
-        return ref_any(styles, jget(ref, "then"), depth + 1, pred)
-            || ref_any(styles, jget(ref, "else"), depth + 1, pred);
+    if (lumiv_is_obj(ref) && lumiv_ok(lumiv_get(ref, LUMIK__)))
+        return ref_any(styles, lumiv_get(ref, LUMIK_THEN), depth + 1, pred)
+            || ref_any(styles, lumiv_get(ref, LUMIK_ELSE), depth + 1, pred);
     return false;
 }
 
@@ -3773,16 +4317,14 @@ static bool ref_any(const cJSON *styles, const cJSON *ref, int depth,
  * document moved the key into a class - CAP-1's two counts diverging again,
  * in the direction that admits a document the pool cannot hold. @req CAP-1
  * @req UI-19 */
-static bool cost_states(const cJSON *styles, const cJSON *node,
-                        bool (*pred)(const cJSON *))
+static bool cost_states(lumiv_t styles, lumiv_t node, bool (*pred)(lumiv_t))
 {
     if (pred(node)) return true;
-    if (!styles) return false;
-    if (ref_any(styles, jget(node, "s"), 0, pred)) return true;
-    const cJSON *when = jget(node, "when"), *patch;
-    cJSON_ArrayForEach(patch, when)
-        if (cJSON_IsObject(patch) &&
-            ref_any(styles, jget(patch, "s"), 0, pred)) return true;
+    if (!lumiv_ok(styles)) return false;
+    if (ref_any(styles, lumiv_get(node, LUMIK_S), 0, pred)) return true;
+    LUMIV_FOREACH(patch, lumiv_get(node, LUMIK_WHEN))
+        if (lumiv_is_obj(patch) &&
+            ref_any(styles, lumiv_get(patch, LUMIK_S), 0, pred)) return true;
     return false;
 }
 
@@ -3796,26 +4338,25 @@ static bool cost_states(const cJSON *styles, const cJSON *node,
  * question about the `styles` map, not about any node, which is why one
  * answer serves the whole walk. @req CAP-3 */
 typedef struct {
-    const cJSON *styles;
+    lumiv_t styles;
     bool any_cols, any_wrap;
 } cost_ctx_t;
 
-static bool any_class_states(const cJSON *styles, bool (*pred)(const cJSON *))
+static bool any_class_states(lumiv_t styles, bool (*pred)(lumiv_t))
 {
-    const cJSON *st;
-    cJSON_ArrayForEach(st, styles)
-        if (cJSON_IsObject(st) && pred(st)) return true;
+    LUMIV_FOREACH(st, styles)
+        if (lumiv_is_obj(st) && pred(st)) return true;
     return false;
 }
 
-static void cost_ctx_init(cost_ctx_t *cc, const cJSON *styles)
+static void cost_ctx_init(cost_ctx_t *cc, lumiv_t styles)
 {
     cc->styles = styles;
     cc->any_cols = any_class_states(styles, states_cols);
     cc->any_wrap = any_class_states(styles, states_wrap);
 }
 
-static bool cost_cols(const cost_ctx_t *cc, const cJSON *node)
+static bool cost_cols(const cost_ctx_t *cc, lumiv_t node)
 {
     if (states_cols(node)) return true;
     return cc->any_cols && cost_states(cc->styles, node, states_cols);
@@ -3830,22 +4371,22 @@ static bool cost_cols(const cost_ctx_t *cc, const cJSON *node)
  * the node dearer, not cheaper. (Contrast `t`, where reading the document
  * rather than the patch under-charges - the seam test_lumilang_algo.c records
  * rather than endorses.) @req UI-15 @req CAP-1 @req UI-19 */
-static bool each_may_wrap(const cost_ctx_t *cc, const cJSON *node)
+static bool each_may_wrap(const cost_ctx_t *cc, lumiv_t node)
 {
     if (states_wrap(node)) return true;
     return cc->any_wrap && cost_states(cc->styles, node, states_wrap);
 }
 
-static size_t cost_walk(const cost_ctx_t *cc, const cJSON *node, int *nodes)
+static size_t cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes)
 {
-    if (!cJSON_IsObject(node)) return 0;
-    const cJSON *t = jget(node, "t");
-    const char *type = cJSON_IsString(t) ? t->valuestring : NULL;
-    const cJSON *text = jget(node, "text");
+    if (!lumiv_is_obj(node)) return 0;
+    lumiv_t t = lumiv_get(node, LUMIK_T);
+    int type = lumiv_is_str(t) ? lumiv_vocab(t) : -1;
+    lumiv_t text = lumiv_get(node, LUMIK_TEXT);
 
     *nodes += 1;
     size_t own = node_bytes(type);
-    if (type && !strcmp(type, "label")) own += text_bytes(text);
+    if (type == LUMIVV_LABEL) own += text_bytes(text);
 
     /* A `button` or an `arc` carrying `text` is two widgets: build() centres a
      * label inside it and counts it in the report, and the pool pays for both.
@@ -3853,28 +4394,23 @@ static size_t cost_walk(const cost_ctx_t *cc, const cJSON *node, int *nodes)
      * document nodes, 40 widgets - which is the shape of screen the budget
      * exists for. Counted even when the text is a binding that may resolve to
      * nothing: a ceiling that depended on the state would not be a ceiling. */
-    if (type && text && (!strcmp(type, "button") || !strcmp(type, "arc"))) {
+    if (lumiv_ok(text) && (type == LUMIVV_BUTTON || type == LUMIVV_ARC)) {
         *nodes += 1;
-        own += node_bytes("label") + text_bytes(text);
+        own += node_bytes(LUMIVV_LABEL) + text_bytes(text);
     }
 
-    const cJSON *kids = jget(node, "children");
-    const cJSON *each = jget(node, "each");
-    if (cJSON_IsObject(each) && cJSON_IsArray(kids) && cJSON_GetArraySize(kids)) {
-        const cJSON *mx = jget(each, "max");
-        int max = cJSON_IsNumber(mx) ? (int) mx->valuedouble : LUMILANG_EACH_DEFAULT_MAX;
+    lumiv_t kids = lumiv_get(node, LUMIK_CHILDREN);
+    lumiv_t each = lumiv_get(node, LUMIK_EACH);
+    if (lumiv_is_obj(each) && lumiv_is_arr(kids) && lumiv_len(kids)) {
+        lumiv_t mx = lumiv_get(each, LUMIK_MAX);
+        int max = lumiv_is_num(mx) ? lumiv_int(mx, LUMILANG_EACH_DEFAULT_MAX)
+                                : LUMILANG_EACH_DEFAULT_MAX;
         if (max < 0) max = 0;
 
         /* The realised window, not `max`. This charged `max` because that is
          * what the eager builder built; the virtualised builder never builds
          * `max`, it builds what virt_resync() decides the viewport spans plus
          * `margin` either side, and that window is all the pool ever holds.
-         *
-         * Charging `max` priced a 200-room list at 800 widgets and refused
-         * it, so a virtualised list was refused at exactly the N a literal
-         * one was - virtualisation raised the longest renderable list from 35
-         * to 35, and the feature could not be used on the lists it exists
-         * for. ~/research/lumilang-virt-redesign.md section 2.3 measures that.
          *
          * Why this cannot under-estimate, which is the whole difficulty:
          * budget_check() runs before anything is built, so the window cannot
@@ -3886,27 +4422,20 @@ static size_t cost_walk(const cost_ctx_t *cc, const cJSON *node, int *nodes)
          * declared by virt_window() and *enforced* by virt_resync(), which
          * will not realise more than the same call returns. The charge and
          * the realisation cannot disagree because they are one number with
-         * two callers - the discipline the node count and the byte cost in
-         * this function already share.
-         *
-         * min() with `max`, so a document whose `max` already sits inside the
-         * window is charged exactly what it is charged today. Every document
-         * and fixture in this tree is in that case; only a list longer than
-         * the window moves, and those are the ones that do not render at all
-         * today. @req UI-15 @req CAP-1 */
+         * two callers. @req UI-15 @req CAP-1 */
         int charged = max;
         if (!each_may_wrap(cc, node)) {
-            const cJSON *ov = jget(each, "overflow");
-            bool paged = cJSON_IsString(ov) && !strcmp(ov->valuestring, "page");
-            const cJSON *mg = jget(each, "margin");
-            int margin = cJSON_IsNumber(mg) ? (int) mg->valuedouble
+            lumiv_t ov = lumiv_get(each, LUMIK_OVERFLOW);
+            bool paged = lumiv_is_str(ov) && lumiv_vocab(ov) == LUMIVV_PAGE;
+            lumiv_t mg = lumiv_get(each, LUMIK_MARGIN);
+            int margin = lumiv_is_num(mg) ? lumiv_int(mg, 0)
                        : (paged ? 0 : LUMILANG_LAZY_MARGIN_ROWS);
             int win = virt_window(margin);
             if (win < charged) charged = win;
         }
 
         int one = 0;
-        size_t each_bytes = cost_walk(cc, cJSON_GetArrayItem(kids, 0), &one);
+        size_t each_bytes = cost_walk(cc, lumiv_at(kids, 0), &one);
         if (cost_cols(cc, node))
             each_bytes += LUMILANG_GRID_CELL_BYTES;
         *nodes += one * charged;
@@ -3919,24 +4448,22 @@ static size_t cost_walk(const cost_ctx_t *cc, const cJSON *node, int *nodes)
      * ceiling anybody could state. */
     size_t cell = cost_cols(cc, node) ? LUMILANG_GRID_CELL_BYTES : 0;
 
-    const cJSON *k;
-    cJSON_ArrayForEach(k, kids) own += cost_walk(cc, k, nodes) + cell;
+    LUMIV_FOREACH(k, kids) own += cost_walk(cc, k, nodes) + cell;
     return own;
 }
 
 /* The whole document: the screen it is built on, its root, and its layers. */
-static size_t cost_doc(const cJSON *doc, int *nodes)
+static size_t cost_doc(lumiv_t doc, int *nodes)
 {
     *nodes = 0;
     cost_ctx_t cc;
-    cost_ctx_init(&cc, jget(doc, "styles"));
+    cost_ctx_init(&cc, lumiv_get(doc, LUMIK_STYLES));
     size_t bytes = LUMILANG_SCREEN_BYTES
-                 + cost_walk(&cc, jget(doc, "root"), nodes);
-    const cJSON *layers = jget(doc, "layers"), *l;
-    cJSON_ArrayForEach(l, layers) {
+                 + cost_walk(&cc, lumiv_get(doc, LUMIK_ROOT), nodes);
+    LUMIV_FOREACH(l, lumiv_get(doc, LUMIK_LAYERS)) {
         *nodes += 3;
-        bytes += 3 * node_bytes("box")
-               + cost_walk(&cc, jget(l, "root"), nodes);
+        bytes += 3 * node_bytes(LUMIVV_BOX)
+               + cost_walk(&cc, lumiv_get(l, LUMIK_ROOT), nodes);
     }
     return bytes;
 }
@@ -4000,8 +4527,17 @@ int lumilang_fit_nodes(void)
  * live check, which depends on what is free at that moment, stays in
  * budget_check() and runs where the pool is what it will be when the widgets
  * are made. */
+/* An luminode document is a node array OVER a text it does not own, so the text
+ * and the tree are one unit and this struct is where that becomes true.
+ * cJSON copied every string, so the text was free to go the moment the parse
+ * returned and lumilang_render() duplicated it separately, afterwards, for a
+ * different reason (#190's skip, and DEV-9's restore). Here it is the parse's
+ * own input, kept for as long as the tree is, and duplicated ONCE at the top
+ * instead of once at the top and again at the bottom. */
 typedef struct {
-    cJSON *doc, *state;
+    char        *doc_txt, *state_txt;   /* owned; the trees point into them */
+    luminode_doc_t *doc, *state;
+    names_t     *names;         /* the ids, notes and verbs the widgets keep */
     size_t need;                /* what the widgets will cost, in pool bytes */
     int nodes;                  /* how many of them */
 } parsed_t;
@@ -4131,22 +4667,40 @@ static void style_ground(lv_obj_t *o)
 
 static void parsed_free(parsed_t *p)
 {
-    cJSON_Delete(p->doc);
-    cJSON_Delete(p->state);
-    p->doc = p->state = NULL;
+    luminode_free(p->doc);
+    luminode_free(p->state);
+    free(p->doc_txt);
+    free(p->state_txt);
+    names_free(&p->names);
+    memset(p, 0, sizeof(*p));
 }
 
-/* @req CAP-1 */
+/* @req CAP-1 @req FMT-2 */
 static esp_err_t parse_doc(const char *doc_json, const char *state_json, parsed_t *p)
 {
     memset(p, 0, sizeof(*p));
-    cJSON *doc = cJSON_Parse(doc_json);
-    if (!doc) return ESP_ERR_INVALID_ARG;
+    if (!doc_json) return ESP_ERR_INVALID_ARG;
 
-    const cJSON *ver = jget(doc, "lumilang");
-    if (!cJSON_IsNumber(ver) || (int) ver->valuedouble != 1) {
+    p->doc_txt = dup_txt(doc_json);
+    if (!p->doc_txt) return ESP_ERR_NO_MEM;
+
+    luminode_err_t err = LUMINODE_OK;
+    p->doc = luminode_parse(p->doc_txt, strlen(p->doc_txt), &err);
+    if (!p->doc) {
+        /* Named rather than reported as one undifferentiated refusal: luminode
+         * separates "not well-formed" from "over a documented limit", and a
+         * document that is 70 KB of valid JSON fails for a reason a person can
+         * act on. cJSON answered both with NULL. */
+        ESP_LOGE(TAG, "document refused: %s", luminode_strerror(err));
+        parsed_free(p);
+        return err == LUMINODE_E_NOMEM ? ESP_ERR_NO_MEM : ESP_ERR_INVALID_ARG;
+    }
+
+    lumiv_t doc = lumiv_of(p->doc, luminode_root(p->doc));
+    lumiv_t ver = lumiv_get(doc, LUMIK_LUMILANG);
+    if (lumiv_type(ver) != LUMIN_INT || lumiv_int(ver, 0) != 1) {
         ESP_LOGE(TAG, "unsupported document version");
-        cJSON_Delete(doc);
+        parsed_free(p);
         return ESP_ERR_NOT_SUPPORTED;
     }
 
@@ -4157,14 +4711,45 @@ static esp_err_t parse_doc(const char *doc_json, const char *state_json, parsed_
                       "%d widgets on one screen. Nothing was drawn and the "
                       "screen that is up stays up.",
                  p->nodes, limit);
-        cJSON_Delete(doc);
+        parsed_free(p);
         return ESP_ERR_NO_MEM;
     }
 
-    p->doc = doc;
-    p->state = state_json ? cJSON_Parse(state_json) : NULL;
+    /* Exactly the names this document's widgets will keep, and not a byte
+     * more - see name_of(). Sized after the ceiling check, so a document that
+     * is refused outright never allocates it. A document with no id, note or
+     * verb needs nothing and gets nothing. */
+    {
+        size_t want = names_needed(p->doc);
+        if (want) {
+            p->names = names_new(want);
+            if (!p->names) { parsed_free(p); return ESP_ERR_NO_MEM; }
+        }
+    }
+
+    /* A state that will not parse is an absent state, which is what cJSON's
+     * NULL already meant here, and lumilang_render() leans on that being decided
+     * in exactly one place. */
+    if (state_json) {
+        p->state_txt = dup_txt(state_json);
+        if (p->state_txt) {
+            luminode_err_t serr = LUMINODE_OK;
+            p->state = luminode_parse(p->state_txt, strlen(p->state_txt), &serr);
+            if (!p->state)
+                ESP_LOGW(TAG, "state not read: %s", luminode_strerror(serr));
+        }
+    }
     return ESP_OK;
 }
+
+/* The document and the state as values, for a ctx_t. The state's root is an
+ * object of a SECOND document, which is the whole reason a value carries the
+ * array it indexes. */
+static lumiv_t parsed_doc(const parsed_t *p)
+{ return p->doc ? lumiv_of(p->doc, luminode_root(p->doc)) : lumiv_none(); }
+
+static lumiv_t parsed_state(const parsed_t *p)
+{ return p->state ? lumiv_of(p->state, luminode_root(p->state)) : lumiv_none(); }
 
 /* Build a parsed document into `parent`, insetting by `inset` unless the
  * document asks to bleed. The parsed document stays the caller's: the widgets
@@ -4209,9 +4794,12 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     esp_err_t fit = budget_check(p);
     if (fit != ESP_OK) return fit;
 
-    cJSON *doc = p->doc;
-    ctx_t c = { .styles = jget(doc, "styles"),
-                .state = p->state, .rep = report, .record = record };
+    lumiv_t doc = parsed_doc(p);
+    ctx_t c = { .doc = p->doc,
+                .styles = lumiv_get(doc, LUMIK_STYLES),
+                .state = parsed_state(p),
+                .names = p->names,
+                .rep = report, .record = record };
     resolve_classes(&c, disp_w, disp_h);
     count_ignored_styles(&c, c.styles);
 
@@ -4223,8 +4811,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
      * happens in settle_virt() after this returns. */
     batch_begin();
 
-    const cJSON *bleed = jget(doc, "bleed");
-    bool wants_bleed = bleed && cJSON_IsTrue(bleed);
+    bool wants_bleed = lumiv_is_true(lumiv_get(doc, LUMIK_BLEED));
     report->inset = wants_bleed ? 0 : inset;
     /* Before the children are built, so the flow lays out inside it rather
      * than being pushed around by a padding that arrived afterwards. The
@@ -4239,8 +4826,8 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
      * rather than a walk of the finished tree. */
     batch_finish(parent);
 
-    const cJSON *root = jget(doc, "root");
-    lv_obj_t *built = root ? build(&c, parent, root, FLOW_NONE) : NULL;
+    lumiv_t root = lumiv_get(doc, LUMIK_ROOT);
+    lv_obj_t *built = lumiv_ok(root) ? build(&c, parent, root, FLOW_NONE) : NULL;
 
     /* A payload that produced no nodes is what a silently-rejected document
      * looks like, and showing it would replace a working screen with a blank
@@ -4261,7 +4848,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
          * exactly the kind of half-state DEV-9 is about. */
         layers_clear();
         build_layers(&c, doc, disp_w, disp_h, report->inset);
-    } else if (jget(doc, "layers")) {
+    } else if (lumiv_ok(lumiv_get(doc, LUMIK_LAYERS))) {
         /* A sheet is already on the top layer; a layer over a sheet is a
          * stack nobody has needed and nothing here would order. */
         ESP_LOGW(TAG, "layers on a document rendered into a sheet are not built");
@@ -4274,7 +4861,10 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
 /* The document behind the widgets currently on screen, and the state: a
  * verb bound from an each item points into the state, so it lives as long
  * as the widgets that can emit it. */
-static cJSON *s_doc_owned, *s_state_owned;
+static luminode_doc_t *s_doc_owned, *s_state_owned;
+/* The names its widgets kept, and the text both trees point into. All four
+ * are one lifetime: see parsed_t. */
+static names_t *s_names_owned;
 
 /* Release everything the last render kept for a screen that no longer exists.
  * on_screen_deleted() is the only caller and its comment carries the argument
@@ -4284,9 +4874,10 @@ static cJSON *s_doc_owned, *s_state_owned;
  * from. */
 static void forget_document(void)
 {
-    cJSON_Delete(s_doc_owned);
-    cJSON_Delete(s_state_owned);
+    luminode_free(s_doc_owned);
+    luminode_free(s_state_owned);
     s_doc_owned = s_state_owned = NULL;
+    names_free(&s_names_owned);
     free(s_doc_txt);
     free(s_state_txt);
     s_doc_txt = s_state_txt = NULL;
@@ -4335,11 +4926,22 @@ static void adopt_screen(lv_obj_t *scr, parsed_t *p, const lumilang_report_t *re
      * not reached. */
     s_lumip_valid = !s_lumip_broken;
 
-    cJSON_Delete(s_doc_owned);
-    s_doc_owned = p->doc;
-    cJSON_Delete(s_state_owned);
+    /* The tree, the text it points into and the names its widgets kept move
+     * across together, because they are one lifetime - see parsed_t. This is
+     * also where lumilang_render()'s second dup_txt() of the same two strings
+     * used to happen, at the bottom of the function; there is one copy now
+     * and it was made at the parse. */
+    luminode_free(s_doc_owned);
+    luminode_free(s_state_owned);
+    names_free(&s_names_owned);
+    free(s_doc_txt);
+    free(s_state_txt);
+    s_doc_owned   = p->doc;
     s_state_owned = p->state;
-    p->doc = p->state = NULL;
+    s_doc_txt     = p->doc_txt;
+    s_state_txt   = p->state_txt;
+    s_names_owned = p->names;
+    memset(p, 0, sizeof(*p));
 
     s_last = *report;
     s_have_last = true;
@@ -4376,12 +4978,12 @@ static void reason_screen(lv_obj_t *scr, esp_err_t refused, esp_err_t restore)
  * the bound number, or the declared minimum when the state has nothing. The
  * range itself is the document's and does not move between two renders of the
  * same document text, so the patch never re-sets it. */
-static int32_t bound_value(const ctx_t *c, const cJSON *val)
+static int32_t bound_value(const ctx_t *c, lumiv_t val)
 {
-    const cJSON *n = bound(c, val);
-    const cJSON *a = jget(val, "min");
-    int32_t min = a ? (int32_t) a->valuedouble : 0;
-    return cJSON_IsNumber(n) ? (int32_t) n->valuedouble : min;
+    lumiv_t n = bound(c, val);
+    lumiv_t a = lumiv_get(val, LUMIK_MIN);
+    int32_t min = lumiv_ok(a) ? lumiv_int(a, 0) : 0;
+    return lumiv_is_num(n) ? lumiv_int(n, min) : min;
 }
 
 /* Re-resolve everything the last build read out of the state, and if the tree
@@ -4400,38 +5002,48 @@ static int32_t bound_value(const ctx_t *c, const cJSON *val)
  * moved away from what the state says, and a rebuild would have snapped it
  * back. Comparing against the widget snaps it back too.
  */
-static bool fast_patch(cJSON *state, int *moved)
+static bool fast_patch(luminode_doc_t *state, int *moved)
 {
-    ctx_t c = { .state = state };
+    /* The document is the RETAINED one, whose text the caller has just
+     * checked is byte-identical to the incoming document; the state is the
+     * one that was parsed a moment ago. This is the stored-handle-walked-
+     * against-a-second-document case from inventory section 7.3, and the two
+     * are separate fields rather than one, which is what makes `spec` safe as
+     * a bare index. */
+    ctx_t c = { .doc = s_doc_owned,
+                .state = state ? lumiv_of(state, luminode_root(state)) : lumiv_none() };
     *moved = 0;
 
     for (int i = 0; i < s_n_fp; i++) {
         const lumip_entry_t *e = &s_fp[i];
+        lumiv_t spec = lumiv_of(s_doc_owned, e->spec);
         if (e->kind == LUMIP_COND) {
-            if (truthy(&c, e->spec) != e->was) return false;
+            if (truthy(&c, spec) != e->was) return false;
         } else if (e->kind == LUMIP_TEXT_SUB) {
             /* This label exists only because the text was a string. If it is
              * not one now, a rebuild would not make the label at all, and a
              * patch cannot delete a widget it was told to write to. */
-            if (!cJSON_IsString(bound(&c, e->spec))) return false;
+            if (!lumiv_is_str(bound(&c, spec))) return false;
         }
     }
 
     for (int i = 0; i < s_n_fp; i++) {
         const lumip_entry_t *e = &s_fp[i];
+        lumiv_t spec = lumiv_of(s_doc_owned, e->spec);
         switch (e->kind) {
         case LUMIP_TEXT:
         case LUMIP_TEXT_SUB: {
-            const cJSON *v = bound(&c, e->spec);
-            const char *s = cJSON_IsString(v) ? v->valuestring : "";
-            if (strcmp(lv_label_get_text(e->obj), s)) {
-                lv_label_set_text(e->obj, s);
+            lumiv_t v = bound(&c, spec);
+            char tb[LUMILANG_TEXT_MAX];
+            const char *str = lumiv_is_str(v) ? lumiv_text(v, tb, sizeof tb) : "";
+            if (strcmp(lv_label_get_text(e->obj), str)) {
+                lv_label_set_text(e->obj, str);
                 (*moved)++;
             }
             break;
         }
         case LUMIP_VALUE_ARC: {
-            int32_t v = bound_value(&c, e->spec);
+            int32_t v = bound_value(&c, spec);
             if (lv_arc_get_value(e->obj) != v) {
                 lv_arc_set_value(e->obj, v);
                 (*moved)++;
@@ -4439,7 +5051,7 @@ static bool fast_patch(cJSON *state, int *moved)
             break;
         }
         case LUMIP_VALUE_BAR: {
-            int32_t v = bound_value(&c, e->spec);
+            int32_t v = bound_value(&c, spec);
             if (lv_bar_get_value(e->obj) != v) {
                 lv_bar_set_value(e->obj, v, LV_ANIM_OFF);
                 (*moved)++;
@@ -4447,7 +5059,7 @@ static bool fast_patch(cJSON *state, int *moved)
             break;
         }
         case LUMIP_VALUE_SLIDER: {
-            int32_t v = bound_value(&c, e->spec);
+            int32_t v = bound_value(&c, spec);
             if (lv_slider_get_value(e->obj) != v) {
                 lv_slider_set_value(e->obj, v, LV_ANIM_OFF);
                 (*moved)++;
@@ -4455,7 +5067,7 @@ static bool fast_patch(cJSON *state, int *moved)
             break;
         }
         case LUMIP_VALUE_TOGGLE: {
-            bool on = bound_value(&c, e->spec) != 0;
+            bool on = bound_value(&c, spec) != 0;
             if (lv_obj_has_state(e->obj, LV_STATE_CHECKED) != on) {
                 lv_obj_set_state(e->obj, LV_STATE_CHECKED, on);
                 (*moved)++;
@@ -4463,7 +5075,7 @@ static bool fast_patch(cJSON *state, int *moved)
             break;
         }
         case LUMIP_DISABLED: {
-            bool on = truthy(&c, e->spec);
+            bool on = truthy(&c, spec);
             if (lv_obj_has_state(e->obj, LV_STATE_DISABLED) != on) {
                 lv_obj_set_state(e->obj, LV_STATE_DISABLED, on);
                 (*moved)++;
@@ -4569,14 +5181,19 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
         s_key_w == disp_w && s_key_h == disp_h && s_key_dpi == s_dpi &&
         s_key_bar == s_bar_inset && s_key_scale == s_scale &&
         !strcmp(s_key_shape, s_shape) && doc_same) {
-        cJSON *st = state_json ? cJSON_Parse(state_json) : NULL;
+        /* The state's text is parsed into its own copy, because an luminode
+         * tree points into the text it was parsed from and that text is what
+         * s_state_txt has to be from here on. One copy, not two. */
+        char *st_txt = state_json ? dup_txt(state_json) : NULL;
+        luminode_doc_t *st = NULL;
+        if (st_txt) st = luminode_parse(st_txt, strlen(st_txt), NULL);
         int moved = 0;
         if (st || !state_json) {
             if (fast_patch(st, &moved)) {
-                cJSON_Delete(s_state_owned);
+                luminode_free(s_state_owned);
                 s_state_owned = st;
                 free(s_state_txt);
-                s_state_txt = dup_txt(state_json);
+                s_state_txt = st_txt;
                 /* The setters marked boxes dirty; settle them now rather
                  * than at the next frame, so a tree dump taken straight after
                  * a render still describes the render that just happened.
@@ -4601,8 +5218,11 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
                 *report = s_last;
                 return ESP_OK;
             }
-            cJSON_Delete(st);
+            luminode_free(st);
         }
+        /* Only reached when the patch was refused: the success path above
+         * has already adopted `st_txt` and returned. */
+        free(st_txt);
     }
 
     /* Parsed, versioned and counted before anything on the glass is touched:
@@ -4676,9 +5296,16 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
         lv_screen_load(scr);
         lv_obj_delete(old);
         layers_clear();
-        cJSON_Delete(s_doc_owned);
-        cJSON_Delete(s_state_owned);
+        /* The trees go; the TEXT stays, because DEV-9's restore below
+         * re-parses it. That is the one place the two halves of a parsed
+         * document are deliberately not one lifetime, and it works because
+         * luminode_free() does not touch the text it was handed. The name arena
+         * goes with the tree: the widgets that held pointers into it were
+         * deleted one line above. */
+        luminode_free(s_doc_owned);
+        luminode_free(s_state_owned);
         s_doc_owned = s_state_owned = NULL;
+        names_free(&s_names_owned);
 
         err = build_screen(scr, &p, report);
         if (err != ESP_OK) {
@@ -4720,11 +5347,10 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
         }
     }
 
+    /* The text the skip and DEV-9's restore read is adopted here with the
+     * tree it belongs to, rather than duplicated a second time from the
+     * caller's strings. It is the same bytes and one fewer copy. */
     adopt_screen(scr, &p, report);
-    free(s_doc_txt);
-    free(s_state_txt);
-    s_doc_txt = dup_txt(doc_json);
-    s_state_txt = dup_txt(state_json);
     return ESP_OK;
 }
 
@@ -4734,16 +5360,14 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
  * is not, so this is a fixed three-slot table and not a leak waiting to be
  * found. */
 #define LUMILANG_SHEETS 3
-static struct { lv_obj_t *at; cJSON *doc, *state; } s_sheets[LUMILANG_SHEETS];
+static struct { lv_obj_t *at; parsed_t p; } s_sheets[LUMILANG_SHEETS];
 
 static void on_sheet_deleted(lv_event_t *e)
 {
     lv_obj_t *o = lv_event_get_target_obj(e);
     for (int i = 0; i < LUMILANG_SHEETS; i++) {
         if (s_sheets[i].at == o) {
-            cJSON_Delete(s_sheets[i].doc);
-            cJSON_Delete(s_sheets[i].state);
-            s_sheets[i].doc = s_sheets[i].state = NULL;
+            parsed_free(&s_sheets[i].p);
             s_sheets[i].at = NULL;
         }
     }
@@ -4778,7 +5402,6 @@ esp_err_t lumilang_render_into(lv_obj_t *parent, const char *doc_json,
         parsed_free(&p);
         return err;
     }
-    cJSON *doc = p.doc, *state = p.state;
     /* Same as lumilang_render(): a virtualised container's own box has to be a
      * real number before its window can be realised. */
     lv_obj_update_layout(parent);
@@ -4794,10 +5417,11 @@ esp_err_t lumilang_render_into(lv_obj_t *parent, const char *doc_json,
                 lv_obj_add_event_cb(parent, on_sheet_deleted, LV_EVENT_DELETE, NULL);
             }
             s_sheets[i].at = parent;
-            cJSON_Delete(s_sheets[i].doc);
-            cJSON_Delete(s_sheets[i].state);
-            s_sheets[i].doc = doc;
-            s_sheets[i].state = state;
+            /* The whole parsed set, not just the trees: the sheet's widgets
+             * point into its text and its name arena exactly as a screen's
+             * do. */
+            parsed_free(&s_sheets[i].p);
+            s_sheets[i].p = p;
             return ESP_OK;
         }
     }
@@ -4806,7 +5430,6 @@ esp_err_t lumilang_render_into(lv_obj_t *parent, const char *doc_json,
      * dangling-id bug above, reintroduced. */
     ESP_LOGE(TAG, "no sheet slot left; %d is the bound", LUMILANG_SHEETS);
     lv_obj_clean(parent);
-    cJSON_Delete(doc);
-    cJSON_Delete(state);
+    parsed_free(&p);
     return ESP_ERR_NO_MEM;
 }

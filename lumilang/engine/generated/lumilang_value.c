@@ -20,10 +20,11 @@ static const struct {
     unsigned char  vid;    /* the LUMIVV_* this syntax produces */
     unsigned char  frac;   /* a fractional part is allowed */
     unsigned short lo, hi; /* range on the integer part; hi==0: none */
+    unsigned char  cls;    /* the FC_* the KEY must admit; 0: any */
 } LUMIDIM_SUFFIX[] = {
-    { "mm", 2, LUMIVV_MM, 1,    0,    0 },   /* ^[0-9]+(\.[0-9]+)?mm$ */
-    { "%", 1, LUMIVV_PCT, 0,    1,  100 },   /* ^(100|[1-9][0-9]?)%$ */
-    { "", 0, LUMIVV_PX, 0,    0,    0 },   /* a bare integer alternative */
+    { "mm", 2, LUMIVV_MM, 1,    0,    0, LUMIC_MM,  },   /* ^[0-9]+(\.[0-9]+)?mm$ */
+    { "%", 1, LUMIVV_PCT, 0,    1,  100, LUMIC_PCT, },   /* ^(100|[1-9][0-9]?)%$ */
+    { "", 0, LUMIVV_PX, 0,    0,    0, 0,      },   /* a bare integer alternative */
 };
 
 /* From /^#[0-9a-fA-F]{6}$/. */
@@ -38,7 +39,7 @@ static const struct {
  * Every argument is a span into the document text - not NUL-terminated - and
  * nothing here reads past `len`.
  */
-static int scan_dim(const char *p, unsigned len)
+static int scan_dim(const char *p, unsigned len, unsigned cls)
 {
     unsigned i = 0, digits = 0, v = 0, frac = 0, k;
 
@@ -57,6 +58,14 @@ static int scan_dim(const char *p, unsigned len)
     }
 
     for (k = 0; k < sizeof LUMIDIM_SUFFIX / sizeof *LUMIDIM_SUFFIX; k++) {
+        /* The KEY has to admit this syntax, not merely admit some dimension.
+         * Without this line every key that takes millimetres also took a
+         * percentage, because the caller's gate is the union of the two -
+         * which is issue #65's mechanism, one line before it was needed:
+         * `pad` is $defs/length (integer or "Nmm", no `%`) and
+         * lumilang_classify(LUMIK_PAD, "50%") returned LUMIVV_PCT anyway. The renderer
+         * then read it as an LVGL coordinate and inset by 536,870,962 px. */
+        if (LUMIDIM_SUFFIX[k].cls && !(cls & LUMIDIM_SUFFIX[k].cls)) continue;
         if (len - i != LUMIDIM_SUFFIX[k].len) continue;
         if (LUMIDIM_SUFFIX[k].len
             && memcmp(p + i, LUMIDIM_SUFFIX[k].suf, LUMIDIM_SUFFIX[k].len) != 0) continue;
@@ -97,7 +106,7 @@ int lumilang_classify(int key, const char *p, unsigned len)
     int v = lumilang_value_id(key, p, len);
     if (v != LUMIVV_FREE) return v;
     cls = lumilang_key_classes(key);
-    if (cls & LUMIC_DIM) { v = scan_dim(p, len); if (v != LUMIVV_FREE) return v; }
+    if (cls & LUMIC_DIM) { v = scan_dim(p, len, cls); if (v != LUMIVV_FREE) return v; }
     if (cls & LUMIC_HEX) { v = scan_hex(p, len); if (v != LUMIVV_FREE) return v; }
     return LUMIVV_FREE;
 }
