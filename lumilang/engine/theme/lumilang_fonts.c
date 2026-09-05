@@ -39,17 +39,40 @@
  * The obvious rule would be "the largest Montserrat whose line_height does not
  * exceed the face's", so a fallback glyph never grows the row it lands in, and
  * it would put montserrat_20 behind the title face and montserrat_28 behind the
- * numeral. It is the wrong rule here, because UI-11's note in requirements.yml
- * records that Montserrat 20, 28 and 48 are referenced by nothing and that
- * turning them off in sdkconfig is 58 942 bytes waiting to be reclaimed. A
- * fallback chain that names them is a chain that quietly spends that saving,
- * and spends it on the appearance of the error path.
+ * numeral. It is the wrong rule here, and the reason is the opposite of what
+ * this comment used to give. Montserrat 20, 28 and 48 are enabled in
+ * sdkconfig.defaults and are compiled, but nothing references them, so the
+ * linker never extracts those archive members and not one byte of them reaches
+ * the image: on a real esp32s3 / IDF v6.1 link of the shipped set, `nm
+ * panel.elf` finds only montserrat_14 and panel.map does not mention the other
+ * three at all (~/research/reports/flash-font-audit.md). Naming 20 or 28 in
+ * the chain below would therefore *pull them in* - it would add about 59 KB of
+ * flash to buy a better-looking error path, not spend a saving already lying
+ * there.
+ *
+ * This comment used to cite UI-11's "58 942 bytes waiting to be reclaimed",
+ * and that figure is the same number seen from the wrong side: it is `size -A`
+ * over the host-compiled montserrat_20 and _28 objects, an object-level
+ * measurement that was never checked against a link. Turning the four Kconfig
+ * lines off saves build time and disk, and zero bytes of image. UI-11's note
+ * carries the correction.
  *
  * montserrat_14 is the one face that is linked either way: it is what
  * net_console.c draws with and what LV_FONT_DEFAULT resolves to, so the whole
  * chain below costs zero bytes of image. What it buys is that a symbol in a
  * 22 px title renders at 14 px instead of as a hollow box - small, legible, and
  * a great deal better than the rectangle a person photographed and sent in.
+ *
+ * Two of the faces this chain covers are digit-only, which is not obvious from
+ * their names and changes what a document may ask of them. hearth_display_62
+ * and hearth_numeral_44 are generated over 0x30-0x39 plus `: . , - %` and a
+ * few others - twenty glyphs each, not a Latin set - because the `display` and
+ * `numeral` roles exist for clocks, dials and readouts. So a document that
+ * puts letters in either role does not get big letters: every letter misses
+ * the face, arrives here, and montserrat_14 draws it at 14 px inside a 62 px
+ * line. That is the fallback working as designed rather than a bug, but it
+ * means those two roles are usable for numbers and very little else - worth
+ * knowing before anyone titles a screen with `display`.
  *
  * That it looks slightly small is the honest signal that this is a safety net
  * and not the design. The design is Phosphor through the `icon` role, which is
