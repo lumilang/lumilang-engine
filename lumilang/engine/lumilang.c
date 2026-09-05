@@ -19,6 +19,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include "cJSON.h"
 #include "esp_log.h"
@@ -27,6 +28,51 @@
 #include "theme/lumilang_theme.h"
 
 static const char *TAG = "lumilang";
+
+/* ------------------------------------------------------- object lookup --- */
+
+/* A key's item in a JSON object — what cJSON_GetObjectItem() does, done in
+ * one pass and without a function call per key that does not match.
+ *
+ * This is the hottest string operation in a build and the reason is
+ * structural rather than accidental: every property lumilang reads is a linear
+ * walk of its node's keys, and a node is read ten to twenty times. cJSON's
+ * own compare is case-insensitive and pays for that per *character* — its
+ * loop calls tolower() on both sides, which in glibc reaches
+ * __ctype_tolower_loc() and a table index, and on newlib is no cheaper. So
+ * the cost of a probe that misses is a call plus a table lookup for every
+ * key in the node.
+ *
+ * Nearly every key is decided by its first character, so that is the test
+ * this makes first, inline, with no call at all. Only a key whose first
+ * character matches exactly gets a strcmp, and only one whose first
+ * character matches after an ASCII fold gets a strcasecmp.
+ *
+ * The item returned is the one cJSON would return for any document that does
+ * not spell the same key two different ways: an exact match always wins, and
+ * a case-insensitive one is the answer only when no exact match exists. The
+ * single divergence is a node carrying both "bg" and "BG", where cJSON
+ * returns whichever comes first and this returns the exact one. No schema in
+ * lumilang/SPEC.md admits such a node.
+ */
+static cJSON *jget(const cJSON *obj, const char *key)
+{
+    if (!obj) return NULL;
+    const int k0 = (unsigned char) key[0];
+    const int k0f = k0 | 0x20;                       /* ASCII case fold */
+    cJSON *ci = NULL;
+    for (cJSON *it = obj->child; it; it = it->next) {
+        const char *s = it->string;
+        if (!s) continue;
+        const int s0 = (unsigned char) s[0];
+        if (s0 == k0) {
+            if (!strcmp(s + 1, key + 1)) return it;
+        } else if (!ci && (s0 | 0x20) == k0f && !strcasecmp(s, key)) {
+            ci = it;
+        }
+    }
+    return ci;
+}
 
 /* Size classes, in application order — a later class overrides an earlier one. */
 static const char *CLASS_ORDER[] = {"round", "compact", "regular", "wide",
@@ -369,12 +415,12 @@ static const cJSON *patched_in(const ctx_t *c, const cJSON *obj,
     if (when) {
         for (int i = (int) N_CLASSES - 1; i >= 0; i--) {
             if (!c->active[i]) continue;
-            const cJSON *patch = cJSON_GetObjectItem(when, CLASS_ORDER[i]);
-            const cJSON *v = patch ? cJSON_GetObjectItem(patch, key) : NULL;
+            const cJSON *patch = jget(when, CLASS_ORDER[i]);
+            const cJSON *v = patch ? jget(patch, key) : NULL;
             if (v) return v;
         }
     }
-    return cJSON_GetObjectItem(obj, key);
+    return jget(obj, key);
 }
 
 /* The same, finding the `when` block itself. A caller reading several keys off
@@ -384,7 +430,7 @@ static const cJSON *patched_in(const ctx_t *c, const cJSON *obj,
  * nothing. @req CAP-3 */
 static const cJSON *patched(const ctx_t *c, const cJSON *obj, const char *key)
 {
-    return patched_in(c, obj, cJSON_GetObjectItem(obj, "when"), key);
+    return patched_in(c, obj, jget(obj, "when"), key);
 }
 
 static bool truthy(const ctx_t *c, const cJSON *v);
@@ -398,7 +444,7 @@ static void flatten_ref(ctx_t *c, const cJSON *ref, const cJSON **out, int *n,
 {
     if (depth > LUMILANG_NODE_CLASSES) return;   /* a condition nested past reason */
     if (cJSON_IsString(ref)) {
-        const cJSON *st = cJSON_GetObjectItem(c->styles, ref->valuestring);
+        const cJSON *st = jget(c->styles, ref->valuestring);
         if (!st) {
             ESP_LOGW(TAG, "style '%s' is not in the document", ref->valuestring);
             return;
@@ -412,8 +458,8 @@ static void flatten_ref(ctx_t *c, const cJSON *ref, const cJSON **out, int *n,
     } else if (cJSON_IsArray(ref)) {
         const cJSON *r;
         cJSON_ArrayForEach(r, ref) flatten_ref(c, r, out, n, depth + 1);
-    } else if (cJSON_IsObject(ref) && cJSON_GetObjectItem(ref, "$")) {
-        const cJSON *branch = cJSON_GetObjectItem(ref, truthy(c, ref) ? "then" : "else");
+    } else if (cJSON_IsObject(ref) && jget(ref, "$")) {
+        const cJSON *branch = jget(ref, truthy(c, ref) ? "then" : "else");
         if (branch) flatten_ref(c, branch, out, n, depth + 1);
     }
 }
@@ -431,11 +477,11 @@ static uint32_t class_key_mask(const ctx_t *c, const cJSON *st)
         int i = v->string ? class_key_index(v->string) : -1;
         if (i >= 0) m |= 1u << i;
     }
-    const cJSON *when = cJSON_GetObjectItem(st, "when");
+    const cJSON *when = jget(st, "when");
     if (!when) return m;
     for (int k = 0; k < (int) N_CLASSES; k++) {
         if (!c->active[k]) continue;
-        const cJSON *patch = cJSON_GetObjectItem(when, CLASS_ORDER[k]);
+        const cJSON *patch = jget(when, CLASS_ORDER[k]);
         cJSON_ArrayForEach(v, patch) {
             int i = v->string ? class_key_index(v->string) : -1;
             if (i >= 0) m |= 1u << i;
@@ -482,6 +528,75 @@ static void resolve_node_classes(ctx_t *c, const cJSON *node)
     for (int i = 0; i < c->n_cls; i++) c->cls_keys |= class_keys_of(c, c->cls[i]);
 }
 
+/* The last node P() was asked about, the "when" it carries, and which first
+ * characters its keys use.
+ *
+ * P() is called once per property and a node has ten to twenty of them, so
+ * the "when" probe used to be repeated ten to twenty times per node — and it
+ * is the most expensive probe there is, because a node that carries no size
+ * classes at all (almost all of them) makes it walk every key and find
+ * nothing. The calls arrive grouped by node, so remembering the last answer
+ * turns that into one probe per node. This is the node level only; the class
+ * walk below keeps using patched(), because the memo would thrash if it
+ * followed P() into the classes and c->cls_valid already memoises those.
+ *
+ * s_p_first is one bit per first character of a key the node carries, folded
+ * to five bits so that it costs nothing to be case-blind: ASCII upper and
+ * lower case differ only in bit 5, which this masks away, exactly as jget()'s
+ * fallback is case-blind. A property whose first character has no bit set is
+ * not in the node under any spelling, so the walk can be skipped outright.
+ * That is what makes the *absent* probe cheap, and most probes are absent: a
+ * node states three or four of the thirty-odd properties build() asks it
+ * about, and every one of the others used to be a full walk ending in
+ * nothing.
+ *
+ * Three words of internal DRAM, and they are only ever compared against a
+ * node the caller is holding. Cleared at the top of every render — see
+ * p_forget()'s call sites for why that is about address reuse and not about
+ * the previous document being gone. */
+static const cJSON *s_p_node;
+static const cJSON *s_p_when;
+static uint32_t s_p_first;
+
+static void p_forget(void)
+{
+    s_p_node = NULL;
+    s_p_when = NULL;
+    s_p_first = 0;
+}
+
+#define P_BIT(c) (1u << ((unsigned char) (c) & 31))
+
+static void p_scan(const cJSON *node)
+{
+    uint32_t bits = 0;
+    for (const cJSON *it = node ? node->child : NULL; it; it = it->next)
+        if (it->string) bits |= P_BIT(it->string[0]);
+    s_p_node = node;
+    s_p_first = bits;
+    s_p_when = (bits & P_BIT('w')) ? jget(node, "when") : NULL;
+}
+
+/* patched(), for the one declaration P() reads on every call: the node. Same
+ * answer, with the `when` found once per node rather than once per property
+ * and the node's own lookup skipped when no key even starts with that
+ * character. @req CAP-3 */
+static const cJSON *patched_node(const ctx_t *c, const cJSON *node,
+                                 const char *key)
+{
+    if (node != s_p_node) p_scan(node);
+    if (s_p_when) {
+        for (int i = (int) N_CLASSES - 1; i >= 0; i--) {
+            if (!c->active[i]) continue;
+            const cJSON *patch = jget(s_p_when, CLASS_ORDER[i]);
+            const cJSON *v = patch ? jget(patch, key) : NULL;
+            if (v) return v;
+        }
+    }
+    if (!(s_p_first & P_BIT(key[0]))) return NULL;
+    return jget(node, key);
+}
+
 /* A node's effective property, over the four levels SPEC.md section 5 states:
  *
  *   1. the node's own `when` patch, most specific active size class
@@ -502,7 +617,7 @@ static void resolve_node_classes(ctx_t *c, const cJSON *node)
  * structure without resolving anything. @req UI-19 */
 static const cJSON *P(ctx_t *c, const cJSON *node, const char *key)
 {
-    const cJSON *v = patched(c, node, key);
+    const cJSON *v = patched_node(c, node, key);
     if (v || !c->styles) return v;
     /* The order is the cheap test first: most nodes name no class at all, and
      * those that do state a handful of the eighteen keys. Resolving is three
@@ -534,7 +649,7 @@ static const cJSON *P(ctx_t *c, const cJSON *node, const char *key)
 static const cJSON *bound(const ctx_t *c, const cJSON *v)
 {
     if (!cJSON_IsObject(v)) return v;
-    const cJSON *key = cJSON_GetObjectItem(v, "$");
+    const cJSON *key = jget(v, "$");
     if (!cJSON_IsString(key)) return v;
     const char *k = key->valuestring;
     if (k[0] == '.') {
@@ -542,9 +657,9 @@ static const cJSON *bound(const ctx_t *c, const cJSON *v)
             ESP_LOGW(TAG, "binding '%s' outside an each: nothing to read", k);
             return NULL;
         }
-        return cJSON_GetObjectItem(c->scope, k + 1);
+        return jget(c->scope, k + 1);
     }
-    const cJSON *st = c->state ? cJSON_GetObjectItem(c->state, k) : NULL;
+    const cJSON *st = c->state ? jget(c->state, k) : NULL;
     return st;                    /* NULL -> caller keeps its default */
 }
 
@@ -555,10 +670,10 @@ static bool truthy(const ctx_t *c, const cJSON *v)
     const cJSON *val = bound(c, v);
     double n = cJSON_IsNumber(val) ? val->valuedouble : 0;
     const cJSON *t;
-    if ((t = cJSON_GetObjectItem(v, "eq"))) return n == t->valuedouble;
-    if ((t = cJSON_GetObjectItem(v, "ne"))) return n != t->valuedouble;
-    if ((t = cJSON_GetObjectItem(v, "gt"))) return n >  t->valuedouble;
-    if ((t = cJSON_GetObjectItem(v, "lt"))) return n <  t->valuedouble;
+    if ((t = jget(v, "eq"))) return n == t->valuedouble;
+    if ((t = jget(v, "ne"))) return n != t->valuedouble;
+    if ((t = jget(v, "gt"))) return n >  t->valuedouble;
+    if ((t = jget(v, "lt"))) return n <  t->valuedouble;
     return cJSON_IsNumber(val) && val->valuedouble != 0;
 }
 
@@ -688,7 +803,7 @@ static bool s_lumip_valid;    /* the table describes the screen on the glass */
 static bool state_binding(const cJSON *v)
 {
     if (!cJSON_IsObject(v)) return false;
-    const cJSON *k = cJSON_GetObjectItem(v, "$");
+    const cJSON *k = jget(v, "$");
     return cJSON_IsString(k) && k->valuestring[0] != '.';
 }
 
@@ -963,15 +1078,15 @@ static void grid_place(int *row, int *col, int span, int cols,
  * disagree and the last row is laid out into a track that is not there. */
 static int grid_row_count(ctx_t *c, const cJSON *node, int cols)
 {
-    const cJSON *kids = cJSON_GetObjectItem(node, "children");
-    const cJSON *each = cJSON_GetObjectItem(node, "each");
+    const cJSON *kids = jget(node, "children");
+    const cJSON *each = jget(node, "each");
     int row = 0, col = 0, ar, ac;
 
     if (cJSON_IsObject(each)) {
         const cJSON *tmpl = cJSON_IsArray(kids) ? cJSON_GetArrayItem(kids, 0) : NULL;
         if (!tmpl) return 1;
         const cJSON *arr = bound(c, each);
-        const cJSON *mx = cJSON_GetObjectItem(each, "max");
+        const cJSON *mx = jget(each, "max");
         int max = cJSON_IsNumber(mx) ? (int) mx->valuedouble : LUMILANG_EACH_DEFAULT_MAX;
         int n = cJSON_IsArray(arr) ? cJSON_GetArraySize(arr) : 0;
         if (n > max) n = max;
@@ -1247,7 +1362,7 @@ static const char *STYLE_PAINT_KEYS[] = {
  * node's `w` written by exactly the same code as before. @req UI-19 */
 static void apply_style_obj(const ctx_t *c, lv_obj_t *o, const cJSON *st)
 {
-    const cJSON *when = cJSON_GetObjectItem(st, "when");
+    const cJSON *when = jget(st, "when");
     const cJSON *v;
     if ((v = patched_in(c, st, when, "bg"))) {
         lv_obj_set_style_bg_color(o, lumilang_token(v->valuestring), LV_PART_MAIN);
@@ -1312,10 +1427,10 @@ static void record_cond_refs(ctx_t *c, lv_obj_t *o, const cJSON *ref, int depth)
     if (cJSON_IsArray(ref)) {
         const cJSON *r;
         cJSON_ArrayForEach(r, ref) record_cond_refs(c, o, r, depth + 1);
-    } else if (cJSON_IsObject(ref) && cJSON_GetObjectItem(ref, "$")) {
+    } else if (cJSON_IsObject(ref) && jget(ref, "$")) {
         bool on = truthy(c, ref);
         if (state_binding(ref)) lumip_add(c, o, ref, LUMIP_COND, on);
-        record_cond_refs(c, o, cJSON_GetObjectItem(ref, on ? "then" : "else"),
+        record_cond_refs(c, o, jget(ref, on ? "then" : "else"),
                          depth + 1);
     }
 }
@@ -1673,7 +1788,7 @@ static int  s_n_navs;
 static const char *action_verb(ctx_t *c, const cJSON *act)
 {
     if (!cJSON_IsObject(act)) return NULL;
-    const cJSON *emit = cJSON_GetObjectItem(act, "emit");
+    const cJSON *emit = jget(act, "emit");
     if (emit) {
         /* A verb bound out of the state is a `char *` INTO the state, hung on
          * an event callback that outlives this call. The patch path adopts a
@@ -1688,7 +1803,7 @@ static const char *action_verb(ctx_t *c, const cJSON *act)
         c->rep->ignored_props++;
         return NULL;
     }
-    const cJSON *nav = cJSON_GetObjectItem(act, "nav");
+    const cJSON *nav = jget(act, "nav");
     if (cJSON_IsString(nav)) {
         /* The verb string has to outlive the build; a fixed pool per render,
          * bounded and loud, like the instance ids below. */
@@ -1702,7 +1817,7 @@ static const char *action_verb(ctx_t *c, const cJSON *act)
         snprintf(slot, sizeof(s_navs[0]), "nav.%s", nav->valuestring);
         return slot;
     }
-    if (cJSON_GetObjectItem(act, "set")) {
+    if (jget(act, "set")) {
         ESP_LOGW(TAG, "set: a document does not write its own state; ignored");
         c->rep->ignored_props++;
     }
@@ -1760,8 +1875,14 @@ static void count_ignored(ctx_t *c, const cJSON *obj, unsigned kind, const char 
     cJSON_ArrayForEach(v, obj) {
         if (!v->string) continue;
         bool read = false;
+        /* Thirty-five entries, walked for every key of every node, purely to
+         * decide whether to warn. Gating on the first character keeps the
+         * answer identical and drops the strcmp call for the entries that
+         * cannot match. */
+        const int c0 = (unsigned char) v->string[0];
         for (size_t i = 0; i < N_KNOWN; i++) {
-            if (!strcmp(v->string, KNOWN_PROPS[i].key)) {
+            if ((unsigned char) KNOWN_PROPS[i].key[0] == c0 &&
+                !strcmp(KNOWN_PROPS[i].key + 1, v->string + 1)) {
                 read = (KNOWN_PROPS[i].kinds & kind) != 0;
                 break;
             }
@@ -2253,8 +2374,8 @@ static void settle_virt(void)
 
 static void build_children_inner(ctx_t *c, lv_obj_t *o, const cJSON *node, flow_t flow)
 {
-    const cJSON *kids = cJSON_GetObjectItem(node, "children"), *k;
-    const cJSON *each = cJSON_GetObjectItem(node, "each");
+    const cJSON *kids = jget(node, "children"), *k;
+    const cJSON *each = jget(node, "each");
     if (!cJSON_IsObject(each)) {
         cJSON_ArrayForEach(k, kids) build(c, o, k, flow);
         return;
@@ -2275,7 +2396,7 @@ static void build_children_inner(ctx_t *c, lv_obj_t *o, const cJSON *node, flow_
         c->rep->ignored_props++;
         return;
     }
-    const cJSON *mx = cJSON_GetObjectItem(each, "max");
+    const cJSON *mx = jget(each, "max");
     int max = cJSON_IsNumber(mx) ? (int) mx->valuedouble : LUMILANG_EACH_DEFAULT_MAX;
     const cJSON *arr = bound(c, each);
     if (!cJSON_IsArray(arr)) return;              /* no items: an empty list */
@@ -2284,9 +2405,9 @@ static void build_children_inner(ctx_t *c, lv_obj_t *o, const cJSON *node, flow_
      * realise the viewport plus a margin either side, or realise a page,
      * never the list. Neither goes through P(): they describe how the list
      * behaves, not a per-class presentation choice. @req UI-15 */
-    const cJSON *ov = cJSON_GetObjectItem(each, "overflow");
+    const cJSON *ov = jget(each, "overflow");
     bool paged = cJSON_IsString(ov) && !strcmp(ov->valuestring, "page");
-    const cJSON *mg = cJSON_GetObjectItem(each, "margin");
+    const cJSON *mg = jget(each, "margin");
     int margin = cJSON_IsNumber(mg) ? (int) mg->valuedouble
                : (paged ? 0 : LUMILANG_LAZY_MARGIN_ROWS);
 
@@ -2386,8 +2507,8 @@ static void apply_motion(ctx_t *c, lv_obj_t *o, const cJSON *node)
 {
     const cJSON *tr = P(c, node, "transition");
     if (cJSON_IsObject(tr)) {
-        const cJSON *prop = cJSON_GetObjectItem(tr, "prop");
-        const cJSON *ms = cJSON_GetObjectItem(tr, "ms");
+        const cJSON *prop = jget(tr, "prop");
+        const cJSON *ms = jget(tr, "ms");
         lv_style_prop_t sp = 0;
         const char *pn = cJSON_IsString(prop) ? prop->valuestring : "";
         if (!strcmp(pn, "bg"))         sp = LV_STYLE_BG_COLOR;
@@ -2416,7 +2537,7 @@ static void apply_motion(ctx_t *c, lv_obj_t *o, const cJSON *node)
     }
     const cJSON *mo = P(c, node, "motion");
     if (cJSON_IsObject(mo)) {
-        const cJSON *kind = cJSON_GetObjectItem(mo, "kind");
+        const cJSON *kind = jget(mo, "kind");
         ESP_LOGW(TAG, "motion '%s' declared; no ambient kind is rendered yet",
                  cJSON_IsString(kind) ? kind->valuestring : "?");
         c->rep->motion_declared++;
@@ -2573,7 +2694,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
      * later, so a key nobody reads is just as unread inside one. */
     unsigned kind = kind_of(t);
     count_ignored(c, node, kind, t);
-    const cJSON *when = cJSON_GetObjectItem(node, "when"), *patch;
+    const cJSON *when = jget(node, "when"), *patch;
     cJSON_ArrayForEach(patch, when) {
         if (cJSON_IsObject(patch)) count_ignored(c, patch, kind, t);
     }
@@ -2821,7 +2942,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
         const cJSON *n = bound(c, val);
         int32_t min = 0, max = 100;
         if (cJSON_IsObject(val)) {
-            const cJSON *a = cJSON_GetObjectItem(val, "min"), *b = cJSON_GetObjectItem(val, "max");
+            const cJSON *a = jget(val, "min"), *b = jget(val, "max");
             if (a) min = (int32_t) a->valuedouble;
             if (b) max = (int32_t) b->valuedouble;
         }
@@ -2922,9 +3043,9 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
     /* --- actions --- */
     const cJSON *on = P(c, node, "on");
     if (on) {
-        const char *tap = action_verb(c, cJSON_GetObjectItem(on, "tap"));
-        const char *hold = action_verb(c, cJSON_GetObjectItem(on, "hold"));
-        const char *chg = action_verb(c, cJSON_GetObjectItem(on, "change"));
+        const char *tap = action_verb(c, jget(on, "tap"));
+        const char *hold = action_verb(c, jget(on, "hold"));
+        const char *chg = action_verb(c, jget(on, "change"));
         if (tap || hold) {
             /* Whatever this node is, it is tappable now - including a bare
              * row or box the document hung an action on. */
@@ -2976,7 +3097,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
      * is a statement about this node in the document, and a `when` patch that
      * could silently replace one class's stated reason with another's would
      * make the exemption harder to audit than no exemption at all. @req UI-5 */
-    const cJSON *nt = cJSON_GetObjectItem(node, "note");
+    const cJSON *nt = jget(node, "note");
     if (cJSON_IsString(nt) && nt->valuestring[0]) {
         lv_obj_add_event_cb(o, note_carrier, LV_EVENT_DELETE,
                             (void *) nt->valuestring);
@@ -3363,7 +3484,7 @@ static const char *SCRIM_NOTE_TAP    = "layer scrim: modal, tap outside emits th
 static void build_layers(ctx_t *c, const cJSON *doc, int32_t disp_w, int32_t disp_h,
                          int32_t inset)
 {
-    const cJSON *layers = cJSON_GetObjectItem(doc, "layers"), *l;
+    const cJSON *layers = jget(doc, "layers"), *l;
     if (!cJSON_IsArray(layers)) return;
     /* Layers are off the patch path too. Their widgets are not on the screen
      * - they are on lv_layer_top(), owned by s_layer_objs and torn down by
@@ -3373,10 +3494,10 @@ static void build_layers(ctx_t *c, const cJSON *doc, int32_t disp_w, int32_t dis
      * would fall back on the condition alone; this makes it all of them. */
     if (c->record) lumip_off();
     cJSON_ArrayForEach(l, layers) {
-        const cJSON *hid = cJSON_GetObjectItem(l, "hidden");
+        const cJSON *hid = jget(l, "hidden");
         if (hid && (cJSON_IsTrue(hid) || truthy(c, hid))) continue;
-        const cJSON *root = cJSON_GetObjectItem(l, "root");
-        const cJSON *idv = cJSON_GetObjectItem(l, "id");
+        const cJSON *root = jget(l, "root");
+        const cJSON *idv = jget(l, "id");
         if (!cJSON_IsObject(root) || !cJSON_IsString(idv)) {
             ESP_LOGW(TAG, "a layer needs an id and a root");
             c->rep->ignored_props++;
@@ -3388,7 +3509,7 @@ static void build_layers(ctx_t *c, const cJSON *doc, int32_t disp_w, int32_t dis
             c->rep->ignored_props++;
             continue;
         }
-        const cJSON *av = cJSON_GetObjectItem(l, "anchor"), *dv = cJSON_GetObjectItem(l, "dismiss");
+        const cJSON *av = jget(l, "anchor"), *dv = jget(l, "dismiss");
         const char *anchor  = cJSON_IsString(av) ? av->valuestring : "center";
         const char *dismiss = cJSON_IsString(dv) ? dv->valuestring : "none";
 
@@ -3416,8 +3537,8 @@ static void build_layers(ctx_t *c, const cJSON *doc, int32_t disp_w, int32_t dis
         lv_obj_remove_flag(scrim, LV_OBJ_FLAG_SCROLLABLE);
         const char *note = SCRIM_NOTE_NONE;
         if (!strcmp(dismiss, "tap-outside")) {
-            const cJSON *on = cJSON_GetObjectItem(l, "on");
-            const char *verb = on ? action_verb(c, cJSON_GetObjectItem(on, "dismiss")) : NULL;
+            const cJSON *on = jget(l, "on");
+            const char *verb = on ? action_verb(c, jget(on, "dismiss")) : NULL;
             if (verb) {
                 lv_obj_add_event_cb(scrim, on_tap, LV_EVENT_CLICKED, (void *) verb);
                 note = SCRIM_NOTE_TAP;
@@ -3590,10 +3711,10 @@ static size_t text_bytes(const cJSON *text)
  * than they did, and none costs less. @req CAP-1 */
 static bool states_cols(const cJSON *obj)
 {
-    if (cJSON_IsNumber(cJSON_GetObjectItem(obj, "cols"))) return true;
-    const cJSON *when = cJSON_GetObjectItem(obj, "when"), *patch;
+    if (cJSON_IsNumber(jget(obj, "cols"))) return true;
+    const cJSON *when = jget(obj, "when"), *patch;
     cJSON_ArrayForEach(patch, when)
-        if (cJSON_IsObject(patch) && cJSON_IsNumber(cJSON_GetObjectItem(patch, "cols")))
+        if (cJSON_IsObject(patch) && cJSON_IsNumber(jget(patch, "cols")))
             return true;
     return false;
 }
@@ -3607,10 +3728,10 @@ static bool states_cols(const cJSON *obj)
  * no separate test. @req CAP-1 @req UI-15 */
 static bool states_wrap(const cJSON *obj)
 {
-    if (cJSON_IsTrue(cJSON_GetObjectItem(obj, "wrap"))) return true;
-    const cJSON *when = cJSON_GetObjectItem(obj, "when"), *patch;
+    if (cJSON_IsTrue(jget(obj, "wrap"))) return true;
+    const cJSON *when = jget(obj, "when"), *patch;
     cJSON_ArrayForEach(patch, when)
-        if (cJSON_IsObject(patch) && cJSON_IsTrue(cJSON_GetObjectItem(patch, "wrap")))
+        if (cJSON_IsObject(patch) && cJSON_IsTrue(jget(patch, "wrap")))
             return true;
     return false;
 }
@@ -3626,7 +3747,7 @@ static bool ref_any(const cJSON *styles, const cJSON *ref, int depth,
 {
     if (!ref || depth > LUMILANG_NODE_CLASSES) return false;
     if (cJSON_IsString(ref)) {
-        const cJSON *st = cJSON_GetObjectItem(styles, ref->valuestring);
+        const cJSON *st = jget(styles, ref->valuestring);
         return st && pred(st);
     }
     const cJSON *r;
@@ -3635,9 +3756,9 @@ static bool ref_any(const cJSON *styles, const cJSON *ref, int depth,
             if (ref_any(styles, r, depth + 1, pred)) return true;
         return false;
     }
-    if (cJSON_IsObject(ref) && cJSON_GetObjectItem(ref, "$"))
-        return ref_any(styles, cJSON_GetObjectItem(ref, "then"), depth + 1, pred)
-            || ref_any(styles, cJSON_GetObjectItem(ref, "else"), depth + 1, pred);
+    if (cJSON_IsObject(ref) && jget(ref, "$"))
+        return ref_any(styles, jget(ref, "then"), depth + 1, pred)
+            || ref_any(styles, jget(ref, "else"), depth + 1, pred);
     return false;
 }
 
@@ -3657,11 +3778,11 @@ static bool cost_states(const cJSON *styles, const cJSON *node,
 {
     if (pred(node)) return true;
     if (!styles) return false;
-    if (ref_any(styles, cJSON_GetObjectItem(node, "s"), 0, pred)) return true;
-    const cJSON *when = cJSON_GetObjectItem(node, "when"), *patch;
+    if (ref_any(styles, jget(node, "s"), 0, pred)) return true;
+    const cJSON *when = jget(node, "when"), *patch;
     cJSON_ArrayForEach(patch, when)
         if (cJSON_IsObject(patch) &&
-            ref_any(styles, cJSON_GetObjectItem(patch, "s"), 0, pred)) return true;
+            ref_any(styles, jget(patch, "s"), 0, pred)) return true;
     return false;
 }
 
@@ -3718,9 +3839,9 @@ static bool each_may_wrap(const cost_ctx_t *cc, const cJSON *node)
 static size_t cost_walk(const cost_ctx_t *cc, const cJSON *node, int *nodes)
 {
     if (!cJSON_IsObject(node)) return 0;
-    const cJSON *t = cJSON_GetObjectItem(node, "t");
+    const cJSON *t = jget(node, "t");
     const char *type = cJSON_IsString(t) ? t->valuestring : NULL;
-    const cJSON *text = cJSON_GetObjectItem(node, "text");
+    const cJSON *text = jget(node, "text");
 
     *nodes += 1;
     size_t own = node_bytes(type);
@@ -3737,10 +3858,10 @@ static size_t cost_walk(const cost_ctx_t *cc, const cJSON *node, int *nodes)
         own += node_bytes("label") + text_bytes(text);
     }
 
-    const cJSON *kids = cJSON_GetObjectItem(node, "children");
-    const cJSON *each = cJSON_GetObjectItem(node, "each");
+    const cJSON *kids = jget(node, "children");
+    const cJSON *each = jget(node, "each");
     if (cJSON_IsObject(each) && cJSON_IsArray(kids) && cJSON_GetArraySize(kids)) {
-        const cJSON *mx = cJSON_GetObjectItem(each, "max");
+        const cJSON *mx = jget(each, "max");
         int max = cJSON_IsNumber(mx) ? (int) mx->valuedouble : LUMILANG_EACH_DEFAULT_MAX;
         if (max < 0) max = 0;
 
@@ -3775,9 +3896,9 @@ static size_t cost_walk(const cost_ctx_t *cc, const cJSON *node, int *nodes)
          * today. @req UI-15 @req CAP-1 */
         int charged = max;
         if (!each_may_wrap(cc, node)) {
-            const cJSON *ov = cJSON_GetObjectItem(each, "overflow");
+            const cJSON *ov = jget(each, "overflow");
             bool paged = cJSON_IsString(ov) && !strcmp(ov->valuestring, "page");
-            const cJSON *mg = cJSON_GetObjectItem(each, "margin");
+            const cJSON *mg = jget(each, "margin");
             int margin = cJSON_IsNumber(mg) ? (int) mg->valuedouble
                        : (paged ? 0 : LUMILANG_LAZY_MARGIN_ROWS);
             int win = virt_window(margin);
@@ -3808,14 +3929,14 @@ static size_t cost_doc(const cJSON *doc, int *nodes)
 {
     *nodes = 0;
     cost_ctx_t cc;
-    cost_ctx_init(&cc, cJSON_GetObjectItem(doc, "styles"));
+    cost_ctx_init(&cc, jget(doc, "styles"));
     size_t bytes = LUMILANG_SCREEN_BYTES
-                 + cost_walk(&cc, cJSON_GetObjectItem(doc, "root"), nodes);
-    const cJSON *layers = cJSON_GetObjectItem(doc, "layers"), *l;
+                 + cost_walk(&cc, jget(doc, "root"), nodes);
+    const cJSON *layers = jget(doc, "layers"), *l;
     cJSON_ArrayForEach(l, layers) {
         *nodes += 3;
         bytes += 3 * node_bytes("box")
-               + cost_walk(&cc, cJSON_GetObjectItem(l, "root"), nodes);
+               + cost_walk(&cc, jget(l, "root"), nodes);
     }
     return bytes;
 }
@@ -4022,7 +4143,7 @@ static esp_err_t parse_doc(const char *doc_json, const char *state_json, parsed_
     cJSON *doc = cJSON_Parse(doc_json);
     if (!doc) return ESP_ERR_INVALID_ARG;
 
-    const cJSON *ver = cJSON_GetObjectItem(doc, "lumilang");
+    const cJSON *ver = jget(doc, "lumilang");
     if (!cJSON_IsNumber(ver) || (int) ver->valuedouble != 1) {
         ESP_LOGE(TAG, "unsupported document version");
         cJSON_Delete(doc);
@@ -4059,6 +4180,17 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     s_n_inst_ids = 0;
     s_n_navs = 0;
     s_n_virt = 0;
+    /* P()'s one-node memo holds a pointer into the document that was parsed
+     * for the *previous* render. What makes that pointer unsafe is address
+     * reuse after a free, not the free itself: once the previous document is
+     * released the allocator can hand the same address to a node of this one,
+     * and a genuinely new node would then be answered from the old node's
+     * cached `when` and key mask. Do not read this as "the previous document
+     * is gone by now" - under the non-restorable ordering it is still alive
+     * here and is released only after the replacement has loaded. Clearing at
+     * the top of every build is what makes the memo correct under either
+     * ordering without having to know which one is running. */
+    p_forget();
     /* And, on the screen path only, the record of what this build resolved
      * out of the state. A sheet leaves it alone: it is not what
      * lumilang_render()'s patch would be patching, and clearing it here would
@@ -4078,7 +4210,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     if (fit != ESP_OK) return fit;
 
     cJSON *doc = p->doc;
-    ctx_t c = { .styles = cJSON_GetObjectItem(doc, "styles"),
+    ctx_t c = { .styles = jget(doc, "styles"),
                 .state = p->state, .rep = report, .record = record };
     resolve_classes(&c, disp_w, disp_h);
     count_ignored_styles(&c, c.styles);
@@ -4091,7 +4223,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
      * happens in settle_virt() after this returns. */
     batch_begin();
 
-    const cJSON *bleed = cJSON_GetObjectItem(doc, "bleed");
+    const cJSON *bleed = jget(doc, "bleed");
     bool wants_bleed = bleed && cJSON_IsTrue(bleed);
     report->inset = wants_bleed ? 0 : inset;
     /* Before the children are built, so the flow lays out inside it rather
@@ -4107,7 +4239,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
      * rather than a walk of the finished tree. */
     batch_finish(parent);
 
-    const cJSON *root = cJSON_GetObjectItem(doc, "root");
+    const cJSON *root = jget(doc, "root");
     lv_obj_t *built = root ? build(&c, parent, root, FLOW_NONE) : NULL;
 
     /* A payload that produced no nodes is what a silently-rejected document
@@ -4129,7 +4261,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
          * exactly the kind of half-state DEV-9 is about. */
         layers_clear();
         build_layers(&c, doc, disp_w, disp_h, report->inset);
-    } else if (cJSON_GetObjectItem(doc, "layers")) {
+    } else if (jget(doc, "layers")) {
         /* A sheet is already on the top layer; a layer over a sheet is a
          * stack nobody has needed and nothing here would order. */
         ESP_LOGW(TAG, "layers on a document rendered into a sheet are not built");
@@ -4247,7 +4379,7 @@ static void reason_screen(lv_obj_t *scr, esp_err_t refused, esp_err_t restore)
 static int32_t bound_value(const ctx_t *c, const cJSON *val)
 {
     const cJSON *n = bound(c, val);
-    const cJSON *a = cJSON_GetObjectItem(val, "min");
+    const cJSON *a = jget(val, "min");
     int32_t min = a ? (int32_t) a->valuedouble : 0;
     return cJSON_IsNumber(n) ? (int32_t) n->valuedouble : min;
 }
@@ -4379,6 +4511,10 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
      * path - same document, same state, same screen still loaded - so it lives
      * on this path. */
     memset(report, 0, sizeof(*report));
+    /* The same address-reuse argument as render_tree()'s: this path can patch
+     * or skip without ever reaching render_tree(), so the memo is cleared
+     * here too rather than only where a build happens. */
+    p_forget();
 
     /* "Is this the same document text?" is asked by both guards below - the
      * identical-render skip and the fast patch - and it is the one comparison

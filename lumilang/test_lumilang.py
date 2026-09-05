@@ -10,8 +10,9 @@ so. The schema is the contract a document author reads, so a property the
 schema accepts and the renderer ignores is a promise the format does not
 keep - and a property the renderer reads and the schema refuses is a feature
 nobody can use. Both directions are checked, against lumilang.c's own text:
-what it reads through P(c, node, "...") and cJSON_GetObjectItem(node, "..."),
-and the style keys apply_style_obj() looks up. Greps rather than a parser,
+what it reads through P(c, node, "...") and jget(node, "...") - lumilang.c's
+own one-pass replacement for cJSON_GetObjectItem() - and the style keys
+apply_style_obj() looks up. Greps rather than a parser,
 because the reads are written one way in one file and the day that changes
 this test fails loudly and gets fixed.
 
@@ -49,7 +50,7 @@ import lumilangcheck  # noqa: E402
 
 def renderer_node_props(src):
     out = set(re.findall(r'P\(c, node, "([a-z_]+)"\)', src))
-    out |= set(re.findall(r'cJSON_GetObjectItem\(node, "([a-z_]+)"\)', src))
+    out |= set(re.findall(r'(?:jget|cJSON_GetObjectItem)\(node, "([a-z_]+)"\)', src))
     # KNOWN_PROPS is the renderer's own statement of what it reads; a key in
     # it that no read backs is caught here as much as a read the table lacks.
     m = re.search(r"KNOWN_PROPS\[\] = \{(.*?)\};", src, re.S)

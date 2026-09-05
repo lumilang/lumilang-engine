@@ -357,10 +357,21 @@ static bool s_ready;
 
 /* -------------------------------------------------------------- derivation -- */
 
+/* Both of these are linear scans of a table of literals, run for every colour
+ * a document names on every node it builds — `bg` and `fg` are resolved sixty
+ * times over on a sixty-key screen. The scan itself is not the cost; a call
+ * into strcmp for every entry whose first character already rules it out is.
+ * Gating on that character keeps the table and the answer exactly as they
+ * were and removes the call from each entry that cannot match. No entry count
+ * is written here on purpose: LUMILANG_TOKENS is generated into
+ * lumilang_theme_data.h and has changed size before, so a number in this comment
+ * would be describing an older table within a release or two. */
 static int tok_index(const char *name)
 {
+    const int c0 = (unsigned char) name[0];
     for (unsigned i = 0; i < LUMILANG_N_TOKENS; i++)
-        if (!strcmp(LUMILANG_TOKENS[i], name)) return (int) i;
+        if ((unsigned char) LUMILANG_TOKENS[i][0] == c0 &&
+            !strcmp(LUMILANG_TOKENS[i] + 1, name + 1)) return (int) i;
     return -1;
 }
 
@@ -888,8 +899,11 @@ uint32_t lumilang_theme_rgb_at(int i)
 
 static const char *unalias(const char *name)
 {
+    const int c0 = (unsigned char) name[0];
     for (unsigned i = 0; i < LUMILANG_N_ALIASES; i++)
-        if (!strcmp(LUMILANG_ALIASES[i].from, name)) return LUMILANG_ALIASES[i].to;
+        if ((unsigned char) LUMILANG_ALIASES[i].from[0] == c0 &&
+            !strcmp(LUMILANG_ALIASES[i].from + 1, name + 1))
+            return LUMILANG_ALIASES[i].to;
     return name;
 }
 
