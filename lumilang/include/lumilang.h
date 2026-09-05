@@ -296,7 +296,11 @@ bool lumilang_touch_down(void);
  * active screen. The settings sheet is drawn this way, onto lv_layer_top(), so
  * that pulling it down over an app neither disturbs the app nor is disturbed
  * by the app repainting. No safe-area inset is applied: a sheet on the top
- * layer is not competing with the gesture strips. */
+ * layer is not competing with the gesture strips.
+ *
+ * `parent` and `report` are both required; either NULL is ESP_ERR_INVALID_ARG.
+ * The report is written from the first line of the build onwards, so there is
+ * no useful render to do without somewhere to put it. */
 esp_err_t lumilang_render_into(lv_obj_t *parent, const char *doc_json,
                             const char *state_json, lumilang_report_t *report);
 
@@ -337,6 +341,8 @@ esp_err_t lumilang_render_into(lv_obj_t *parent, const char *doc_json,
  * rebuilt from the text this file retains. A caller that compares
  * lv_screen_active() across a call to learn whether it was refused can only
  * do so when the screen it started from was not one of ours - main.c's boot
- * check - and should otherwise read the return value. */
+ * check - and should otherwise read the return value.
+ *
+ * `report` is required: NULL is ESP_ERR_INVALID_ARG and nothing is drawn. */
 esp_err_t lumilang_render(const char *doc_json, const char *state_json,
                        lumilang_report_t *report);

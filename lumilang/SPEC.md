@@ -393,6 +393,98 @@ lights up when its state says so, without a second node and a pair of
 `hidden` bindings that flip between them. The condition is evaluated at
 render; a state update re-evaluates it.
 
+### A class carries shape as well as look
+
+A style entry may carry, besides the paint keys, the **layout subset** of a
+`when` patch (§4):
+
+```
+w  h  min_w  min_h  max_w  max_h  grow  span
+gap  align  justify  wrap  cols
+lines  text_align  overflow  scroll  snap
+```
+
+and its own `when`, so a class can carry its own breakpoints:
+
+```json
+"styles": {
+  "key": { "bg": "surface", "color": "fg", "font": "md",
+           "w": "14mm", "h": "7mm", "min_w": "7mm", "min_h": "7mm",
+           "when": { "regular": { "w": "12mm" }, "wide": { "w": "18mm" } } }
+}
+```
+
+A `when` inside a class takes the same keys the class itself takes, minus
+`when`: paint may vary by size class as well as shape.
+
+Four keys a `when` patch admits are **not** admitted in a class, each for a
+different reason:
+
+| | why not |
+|---|---|
+| `t` | what a node *is* is the document's structure, not its appearance. The widget budget (§8) counts the structure without resolving classes, so a class that could change `t` would make a document's cost unknowable from the document. |
+| `hidden` | the same: whether a node exists at all. |
+| `s` | a class referencing a class is a graph, and this is a list. |
+| `pad` | already a style key. |
+
+Nothing about the reference changes. `"s"` still takes a name, a list or a
+condition on state; a `when` patch may still swap a class with `s`; a
+document that uses none of this is unaffected, and a class that carries
+layout is referenced exactly like one that does not.
+
+### Which value wins
+
+A property may now be written in four places. One rule decides, and it is
+stated here rather than discovered from a renderer, because a cascade read
+out of an implementation is a cascade that differs between implementations.
+
+1. the node's own `when` patch, for the most specific active size class
+2. the node's own property
+3. the `when` patch of a class the node references, for the most specific
+   active size class
+4. that class's own property
+
+Levels 3 and 4 are read **per class, from the last name in the `s` list to
+the first**: each class answers with its patch if it has one and with its own
+value otherwise, and the first class that answers is the answer.
+
+Three consequences, and the reason for each:
+
+**A node beats every class it references.** A class is what several nodes
+have in common; the property written on the node is the one thing that node
+said for itself, and a shared bundle overriding it would make a class
+something a document could not opt out of one key at a time.
+
+**A later class beats an earlier one, whether or not either wrote its value
+inside a `when`.** `"s": ["card", "raised"]` already means *raised wins*, and
+documents rely on it for paint. A `when` is a refinement of the declaration
+it sits in, not a claim on the declarations beside it — so an earlier class's
+breakpoint does not outrank a later class's plain value. The alternative
+reading, where every class's patch outranks every class's base, would mean
+that appending a class to an `s` list stopped being enough to override it,
+and that which of two classes won depended on whether the loser happened to
+write its value under a breakpoint. That is a rule nobody can hold in their
+head while writing a document. CSS reached the same answer for the same
+reason: a media query does not change specificity.
+
+**Size classes stay additive, and a later one still wins** (§4), at every one
+of the four levels. Within one declaration — the node, or one class — the
+most specific active class's patch is the one read.
+
+### What a class costs
+
+A class is a saving in the **document**, not on the glass. The renderer writes
+a class's paint onto each node that references it, exactly as it did when a
+class carried paint alone, and a class's `w` reaches a node through the same
+call the node's own `w` would have used. What a document stops paying for is
+the repetition: the geometry block written once instead of once per node, in a
+parsed document the renderer keeps resident for as long as its widgets are up.
+
+So hoisting a repeated block into a class does not change what the screen
+costs in the widget pool, and it is not meant to. It changes what the document
+costs, and that is the number to measure — on a document that has actually
+been hoisted, against the same document flat.
+
 ### Colour: a token is a name, not a colour
 
 A colour in a document is a **token** — a name out of a closed set of sixteen —

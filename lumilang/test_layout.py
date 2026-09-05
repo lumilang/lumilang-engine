@@ -145,6 +145,28 @@ NODE_KEYS = ("depth", "type", "name", "x", "y", "w", "h",
 GEOM_KEYS = ("x", "y", "w", "h")
 
 
+# Pairs of documents that must draw the same screen: the shipped one, and the
+# same screen with its repeated geometry hoisted into a style class (UI-19).
+#
+# This is the check the committed dumps above cannot be. They project a node
+# down to its geometry on purpose - colour and font are the theme's business
+# and including them would make every palette change a layout failure - but a
+# class carries paint as well as shape, and hoisting geometry into a class
+# moves a node's paint and its geometry through the same resolution of the
+# same `s` list. So the pair is compared on the *whole* dump, colour and font
+# included, which is sound here because both arms are rendered by the same
+# binary in the same run: a theme change moves both and the comparison says
+# nothing about it.
+#
+# The flat arm is the real shipped document rather than a fixture, so what is
+# proved is that this document, the one on the panel, is unchanged by the
+# transform - not that two fixtures agree with each other.
+EQUIVALENT = (
+    (ROOT / "plugin" / "plugins" / "samsung-tv" / "samsung_tv_keys.lumi.json",
+     FIXTURES / "samsung_keys_hoisted.lumi.json"),
+)
+
+
 def documents(pattern=None):
     docs = sorted(FIXTURES.glob("layout_*.lumi.json"))
     if pattern:
@@ -182,6 +204,75 @@ def parse(text):
     lines = [l for l in text.splitlines() if l.strip()]
     panel = json.loads(lines[0])["panel"]
     return panel, [json.loads(l) for l in lines[1:]]
+
+
+def render_full(docs, tmp, tag):
+    """Every document at every geometry, as the whole dump the renderer wrote.
+
+    Same invocation as render() below and deliberately not shared with it:
+    that one projects, and the point of this one is that it does not."""
+    by_run = collections.defaultdict(list)
+    for g in GEOMETRIES:
+        by_run[(g.dpi, g.shape)].append(g)
+    out, failed = {}, []
+    for doc in docs:
+        for (dpi, shape), geoms in sorted(by_run.items()):
+            prefix = Path(tmp) / f"{tag}-{stem(doc)}-{dpi}-{shape}"
+            r = subprocess.run(
+                [sys.executable, str(HARNESS), "render", CARRIER,
+                 "--doc", str(doc),
+                 "--size", ",".join(f"{g.w}x{g.h}" for g in geoms),
+                 "--dpi", str(dpi), "--shape", shape,
+                 "--nav", "gesture", "--scale", "1.0",
+                 "--tick", "1000", "--seed", "1",
+                 "--dump", str(prefix)],
+                capture_output=True, text=True, cwd=str(ROOT))
+            if r.returncode != 0:
+                failed.append(f"{stem(doc)} at {dpi} dpi {shape}: render exited "
+                              f"{r.returncode}\n{r.stderr.strip()}")
+                continue
+            for g in geoms:
+                f = Path(f"{prefix}-{g.w}x{g.h}.json")
+                if not f.exists():
+                    failed.append(f"{stem(doc)} at {g.w}x{g.h}: no dump written")
+                    continue
+                out[(doc, g)] = json.loads(f.read_text())
+    return out, failed
+
+
+def check_equivalence(tmp):
+    """Each pair in EQUIVALENT must produce the same screen. @req UI-19"""
+    report, n = [], 0
+    for flat, hoisted in EQUIVALENT:
+        if not hoisted.exists() or not flat.exists():
+            report.append(f"{flat.name} / {hoisted.name}: one of the pair is "
+                          f"not in the tree")
+            continue
+        dumps, bad = render_full([flat, hoisted], tmp, "eq")
+        report += bad
+        for g in GEOMETRIES:
+            a, b = dumps.get((flat, g)), dumps.get((hoisted, g))
+            if a is None or b is None:
+                continue
+            n += 1
+            if a["panel"] != b["panel"]:
+                report.append(f"{hoisted.name} @ {g.w}x{g.h}: the panel block "
+                              f"differs from {flat.name}'s")
+            wa, wb = a["widgets"], b["widgets"]
+            if len(wa) != len(wb):
+                report.append(f"{hoisted.name} @ {g.w}x{g.h}: {len(wa)} widget(s) "
+                              f"flat, {len(wb)} hoisted")
+                continue
+            for i, (x, y) in enumerate(zip(wa, wb)):
+                if x == y:
+                    continue
+                diff = sorted(set(x) | set(y))
+                report.append(
+                    f"{hoisted.name} @ {g.w}x{g.h}: widget {i} "
+                    f"({x.get('name') or x.get('type')}) differs — "
+                    + "; ".join(f"{k}: {x.get(k)!r} -> {y.get(k)!r}"
+                                for k in diff if x.get(k) != y.get(k)))
+    return n, report
 
 
 def render(docs, tmp):
@@ -298,6 +389,10 @@ def main(argv=None):
     t0 = time.time()
     with tempfile.TemporaryDirectory() as tmp:
         rendered, bad = render(docs, tmp)
+        # Only on a full run: `test_layout.py align` is somebody narrowing to
+        # one document, and a pair check that ran anyway would make the narrow
+        # run slower than the whole suite.
+        n_eq, eq_bad = (0, []) if a.pattern else check_equivalence(tmp)
     took = time.time() - t0
 
     changed = missing = 0
@@ -324,7 +419,8 @@ def main(argv=None):
     n = len(rendered)
     print(f"layout: {len(docs)} document(s) x {len(GEOMETRIES)} geometries "
           f"= {n} render(s), {sum(len(v[1]) for v in rendered.values())} "
-          f"nodes, {took:.1f}s")
+          f"nodes, {len(EQUIVALENT) if n_eq else 0} hoisted pair(s) over "
+          f"{n_eq} geometry render(s), {took:.1f}s")
 
     if a.regen:
         EXPECTED.mkdir(exist_ok=True)
@@ -346,10 +442,15 @@ def main(argv=None):
         print("\nFAIL " + line)
     for line in bad:
         print("\nFAIL " + line)
-    if changed or missing or bad:
+    for line in eq_bad:
+        print("\nFAIL " + line)
+    if changed or missing or bad or eq_bad:
         print(f"\n{changed} dump(s) differ, {missing} not committed, "
-              f"{len(bad)} render(s) failed. If the move is intended, "
-              f"`python3 lumilang/test_layout.py --regen` and commit the diff.")
+              f"{len(bad)} render(s) failed, {len(eq_bad)} hoisted-pair "
+              f"difference(s). If the move is intended, "
+              f"`python3 lumilang/test_layout.py --regen` and commit the diff — "
+              f"but a hoisted pair that differs is never intended: the two "
+              f"documents are meant to be the same screen.")
         return 1
     return 0
 

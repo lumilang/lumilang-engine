@@ -1,0 +1,553 @@
+{
+  "lumilang": 1,
+  "id": "samsung_tv_keys_hoisted",
+  "styles": {
+    "key": {
+      "bg": "surface",
+      "color": "fg",
+      "radius": 8,
+      "font": "md"
+    },
+    "app": {
+      "bg": "accent",
+      "color": "on_accent",
+      "radius": 8,
+      "font": "md"
+    },
+    "wake": {
+      "bg": "accent",
+      "color": "on_accent",
+      "radius": 8,
+      "font": "lg"
+    },
+    "status": {
+      "color": "fg",
+      "font": "md"
+    },
+    "note": {
+      "color": "muted",
+      "font": "sm"
+    },
+    "key_box": {
+      "h": "7mm",
+      "min_h": "7mm",
+      "min_w": "7mm",
+      "w": "14mm",
+      "when": {
+        "regular": {
+          "h": "9mm",
+          "min_h": "9mm",
+          "w": "16mm"
+        },
+        "wide": {
+          "h": "12mm",
+          "min_h": "12mm",
+          "w": "18mm"
+        }
+      }
+    },
+    "app_box": {
+      "w": "24mm",
+      "when": {
+        "regular": {
+          "w": "26mm"
+        },
+        "wide": {
+          "w": "30mm"
+        }
+      }
+    }
+  },
+  "root": {
+    "t": "col",
+    "w": "fill",
+    "h": "fill",
+    "pad": "0.4mm",
+    "gap": "2mm",
+    "children": [
+      {
+        "t": "row",
+        "w": "fill",
+        "h": "7mm",
+        "gap": "2mm",
+        "align": "center",
+        "when": {
+          "regular": {
+            "h": "9mm"
+          },
+          "wide": {
+            "h": "12mm"
+          }
+        },
+        "children": [
+          {
+            "t": "label",
+            "id": "status",
+            "s": "status",
+            "grow": 1,
+            "text": {
+              "$": "status"
+            }
+          }
+        ]
+      },
+      {
+        "t": "row",
+        "id": "keys",
+        "w": "fill",
+        "h": "fill",
+        "wrap": true,
+        "gap": "2mm",
+        "scroll": "y",
+        "align": "start",
+        "children": [
+          {
+            "t": "button",
+            "id": "k_voldown",
+            "s": [
+              "key",
+              "key_box"
+            ],
+            "text": "Vol -",
+            "on": {
+              "tap": {
+                "emit": "key.voldown"
+              }
+            }
+          },
+          {
+            "t": "button",
+            "id": "k_volup",
+            "s": [
+              "key",
+              "key_box"
+            ],
+            "text": "Vol +",
+            "on": {
+              "tap": {
+                "emit": "key.volup"
+              }
+            }
+          },
+          {
+            "t": "button",
+            "id": "k_mute",
+            "s": [
+              "key",
+              "key_box"
+            ],
+            "text": "Mute",
+            "on": {
+              "tap": {
+                "emit": "key.mute"
+              }
+            }
+          },
+          {
+            "t": "button",
+            "id": "k_chdown",
+            "s": [
+              "key",
+              "key_box"
+            ],
+            "text": "Ch -",
+            "on": {
+              "tap": {
+                "emit": "key.chdown"
+              }
+            }
+          },
+          {
+            "t": "button",
+            "id": "k_chup",
+            "s": [
+              "key",
+              "key_box"
+            ],
+            "text": "Ch +",
+            "on": {
+              "tap": {
+                "emit": "key.chup"
+              }
+            }
+          },
+          {
+            "t": "button",
+            "id": "k_power",
+            "s": [
+              "key",
+              "key_box"
+            ],
+            "text": {
+              "$": "pw"
+            },
+            "on": {
+              "tap": {
+                "emit": "key.power"
+              }
+            }
+          },
+          {
+            "t": "button",
+            "id": "k_source",
+            "s": [
+              "key",
+              "key_box"
+            ],
+            "text": {
+              "$": "sw"
+            },
+            "on": {
+              "tap": {
+                "emit": "key.source"
+              }
+            }
+          },
+          {
+            "t": "button",
+            "id": "k_info",
+            "s": [
+              "key",
+              "key_box"
+            ],
+            "text": "Info",
+            "on": {
+              "tap": {
+                "emit": "key.info"
+              }
+            }
+          },
+          {
+            "t": "button",
+            "id": "k_guide",
+            "s": [
+              "key",
+              "key_box"
+            ],
+            "text": "Guide",
+            "on": {
+              "tap": {
+                "emit": "key.guide"
+              }
+            }
+          },
+          {
+            "t": "button",
+            "id": "k_menu",
+            "s": [
+              "key",
+              "key_box"
+            ],
+            "text": "Menu",
+            "on": {
+              "tap": {
+                "emit": "key.menu"
+              }
+            }
+          },
+          {
+            "t": "button",
+            "id": "k_up",
+            "s": [
+              "key",
+              "key_box"
+            ],
+            "text": "",
+            "on": {
+              "tap": {
+                "emit": "key.up"
+              }
+            }
+          },
+          {
+            "t": "button",
+            "id": "k_left",
+            "s": [
+              "key",
+              "key_box"
+            ],
+            "text": "",
+            "on": {
+              "tap": {
+                "emit": "key.left"
+              }
+            }
+          },
+          {
+            "t": "button",
+            "id": "k_ok",
+            "s": [
+              "key",
+              "key_box"
+            ],
+            "text": "OK",
+            "on": {
+              "tap": {
+                "emit": "key.ok"
+              }
+            }
+          },
+          {
+            "t": "button",
+            "id": "k_right",
+            "s": [
+              "key",
+              "key_box"
+            ],
+            "text": "",
+            "on": {
+              "tap": {
+                "emit": "key.right"
+              }
+            }
+          },
+          {
+            "t": "button",
+            "id": "k_down",
+            "s": [
+              "key",
+              "key_box"
+            ],
+            "text": "",
+            "on": {
+              "tap": {
+                "emit": "key.down"
+              }
+            }
+          },
+          {
+            "t": "button",
+            "id": "k_back",
+            "s": [
+              "key",
+              "key_box"
+            ],
+            "text": "Back",
+            "on": {
+              "tap": {
+                "emit": "key.back"
+              }
+            }
+          },
+          {
+            "t": "button",
+            "id": "k_tvexit",
+            "s": [
+              "key",
+              "key_box"
+            ],
+            "text": "Exit",
+            "on": {
+              "tap": {
+                "emit": "key.tvexit"
+              }
+            }
+          },
+          {
+            "t": "button",
+            "id": "k_tvhome",
+            "s": [
+              "key",
+              "key_box"
+            ],
+            "text": "Home",
+            "on": {
+              "tap": {
+                "emit": "key.tvhome"
+              }
+            }
+          },
+          {
+            "t": "button",
+            "id": "app1",
+            "s": [
+              "app",
+              "key_box",
+              "app_box"
+            ],
+            "text": {
+              "$": "app1"
+            },
+            "on": {
+              "tap": {
+                "emit": "launch.1"
+              }
+            },
+            "hidden": {
+              "$": "a1",
+              "eq": 0
+            }
+          },
+          {
+            "t": "button",
+            "id": "app2",
+            "s": [
+              "app",
+              "key_box",
+              "app_box"
+            ],
+            "text": {
+              "$": "app2"
+            },
+            "on": {
+              "tap": {
+                "emit": "launch.2"
+              }
+            },
+            "hidden": {
+              "$": "a2",
+              "eq": 0
+            }
+          },
+          {
+            "t": "button",
+            "id": "app3",
+            "s": [
+              "app",
+              "key_box",
+              "app_box"
+            ],
+            "text": {
+              "$": "app3"
+            },
+            "on": {
+              "tap": {
+                "emit": "launch.3"
+              }
+            },
+            "hidden": {
+              "$": "a3",
+              "eq": 0
+            }
+          },
+          {
+            "t": "button",
+            "id": "app4",
+            "s": [
+              "app",
+              "key_box",
+              "app_box"
+            ],
+            "text": {
+              "$": "app4"
+            },
+            "on": {
+              "tap": {
+                "emit": "launch.4"
+              }
+            },
+            "hidden": {
+              "$": "a4",
+              "eq": 0
+            }
+          },
+          {
+            "t": "button",
+            "id": "app5",
+            "s": [
+              "app",
+              "key_box",
+              "app_box"
+            ],
+            "text": {
+              "$": "app5"
+            },
+            "on": {
+              "tap": {
+                "emit": "launch.5"
+              }
+            },
+            "hidden": {
+              "$": "a5",
+              "eq": 0
+            }
+          },
+          {
+            "t": "button",
+            "id": "app6",
+            "s": [
+              "app",
+              "key_box",
+              "app_box"
+            ],
+            "text": {
+              "$": "app6"
+            },
+            "on": {
+              "tap": {
+                "emit": "launch.6"
+              }
+            },
+            "hidden": {
+              "$": "a6",
+              "eq": 0
+            }
+          },
+          {
+            "t": "button",
+            "id": "app7",
+            "s": [
+              "app",
+              "key_box",
+              "app_box"
+            ],
+            "text": {
+              "$": "app7"
+            },
+            "on": {
+              "tap": {
+                "emit": "launch.7"
+              }
+            },
+            "hidden": {
+              "$": "a7",
+              "eq": 0
+            }
+          },
+          {
+            "t": "button",
+            "id": "app8",
+            "s": [
+              "app",
+              "key_box",
+              "app_box"
+            ],
+            "text": {
+              "$": "app8"
+            },
+            "on": {
+              "tap": {
+                "emit": "launch.8"
+              }
+            },
+            "hidden": {
+              "$": "a8",
+              "eq": 0
+            }
+          },
+          {
+            "t": "button",
+            "id": "app9",
+            "s": [
+              "app",
+              "key_box",
+              "app_box"
+            ],
+            "text": {
+              "$": "app9"
+            },
+            "on": {
+              "tap": {
+                "emit": "launch.9"
+              }
+            },
+            "hidden": {
+              "$": "a9",
+              "eq": 0
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

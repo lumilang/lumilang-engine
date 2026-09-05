@@ -33,6 +33,28 @@ static const char *CLASS_ORDER[] = {"round", "compact", "regular", "wide",
                                     "portrait", "landscape"};
 #define N_CLASSES (sizeof(CLASS_ORDER) / sizeof(CLASS_ORDER[0]))
 
+/* How many style classes one node's `s` may resolve to. A list, a condition's
+ * branches and any nesting of the two all flatten into this; past it the tail
+ * is dropped and NAMED IN THE LOG rather than counted in `ignored_props` -
+ * the resolution is memoised per node and a build can evict and refill that
+ * memo (a parent, then its children, then the parent again), so a counter
+ * here would report a number that depends on traversal order. Eight is well
+ * past anything in the tree: the busiest `s` in a shipped document names two.
+ * @req UI-19 */
+#define LUMILANG_NODE_CLASSES 8
+
+/* How many classes' key masks one render keeps.
+ *
+ * It is a bound on STACK, not on the heap or the pool: the cache lives in the
+ * ctx_t that render_tree() and virt_build_item() hold as locals, which is why
+ * it is eight and not a round thirty-two. Eight masks are 64 bytes on the
+ * target's 32-bit pointers, and the whole of ctx_t's growth for UI-19 - the
+ * masks, the resolved class list and the memo keys - is about 150 bytes of
+ * one stack frame. Every document in this tree declares two or three classes;
+ * going past eight costs a recomputation per node and nothing else, so the
+ * bound is a size/speed trade with no correctness in it. */
+#define LUMILANG_STYLE_MASKS 8
+
 typedef struct {
     const cJSON *styles;
     const cJSON *state;
@@ -50,6 +72,36 @@ typedef struct {
     int grid_cols, grid_col, grid_row;
     lv_grid_align_t grid_x, grid_y;
     bool active[N_CLASSES];
+    /* The style classes a node names, resolved once for the node rather than
+     * once per property. P() is asked for every property a node might carry
+     * and a node carries many, so walking the `s` list on every miss would put
+     * a flatten of that list on the hot path of every render. `cls_node` and
+     * `cls_scope` are the key: the item is part of it because a conditional
+     * `s` can read the item (`{"$": ".on", ...}`), so the same node inside an
+     * `each` resolves differently per row. @req UI-19 */
+    const cJSON *cls_node, *cls_scope;
+    /* The `s` that resolution read, kept so apply_styles() can record its
+     * conditional branches without asking the node for `s` a second time. */
+    const cJSON *cls_ref;
+    const cJSON *cls[LUMILANG_NODE_CLASSES];
+    int n_cls;
+    bool cls_valid;
+    /* Which of the eighteen layout keys any of `cls` states, as a bitmask, so
+     * that P() can answer "no class of this node carries `align`" with one
+     * test instead of a walk of every class. Without it the class walk was
+     * 2-4% of a build's instructions on every document in the suite,
+     * class-carried layout or not, because most of the eighteen keys are
+     * absent from most classes and finding that out cost a cJSON walk each.
+     * @req CAP-3 @req UI-19 */
+    uint32_t cls_keys;
+    /* One mask per class, computed once per render rather than once per node
+     * that names it: a keypad's twenty-four keys name the same class, and the
+     * mask depends only on the class and on which size classes are active,
+     * both of which are fixed for a render. Overflowing means a document with
+     * more than LUMILANG_STYLE_MASKS classes in play recomputes rather than
+     * caches - slower, never wrong. */
+    struct { const cJSON *of; uint32_t keys; } masks[LUMILANG_STYLE_MASKS];
+    int n_masks;
     lumilang_report_t *rep;
     /* Building the one hidden copy of an `each` template that the tree dump
      * shows as `@@TEMPLATE`/`@@TW` (lumilang/TREEDUMP.md, @req UI-15). It binds
@@ -276,11 +328,44 @@ static const char *scaled_role(const char *role)
 
 /* ------------------------------------------------------- property lookup --- */
 
-/* A node's effective property: the last active size-class patch that defines
- * it, otherwise the node's own value. */
-static const cJSON *P(const ctx_t *c, const cJSON *node, const char *key)
+/* The layout keys a style class may carry: the keys a `when` patch takes
+ * other than `t`, `s`, `hidden` and `pad`. lumilang/test_lumilang.py holds this
+ * table, `$defs/style` and `$defs/patch` equal in all directions, the way it
+ * already does for KNOWN_PROPS. SPEC.md section 5 says why those four are
+ * out: `t` and `hidden` are the document's structure and the widget budget
+ * counts structure without resolving classes; `s` would make a class
+ * reference a class; `pad` is already a style key. @req UI-19 */
+static const char *CLASS_LAYOUT_KEYS[] = {
+    "w", "h", "min_w", "min_h", "max_w", "max_h", "grow", "span",
+    "gap", "align", "justify", "wrap", "cols",
+    "lines", "text_align", "overflow", "scroll", "snap",
+};
+#define N_CLASS_LAYOUT (sizeof(CLASS_LAYOUT_KEYS) / sizeof(CLASS_LAYOUT_KEYS[0]))
+
+/* Where a key sits in CLASS_LAYOUT_KEYS, or -1 if a class may not carry it.
+ * Asked on every property P() does not find on the node *and* whose node
+ * names a class, so it is on the hot path of every render. The first
+ * character settles all but a handful of the eighteen without a call. */
+static int class_key_index(const char *key)
 {
-    const cJSON *when = cJSON_GetObjectItem(node, "when");
+    for (unsigned i = 0; i < N_CLASS_LAYOUT; i++)
+        if (key[0] == CLASS_LAYOUT_KEYS[i][0] && !strcmp(key, CLASS_LAYOUT_KEYS[i]))
+            return (int) i;
+    return -1;
+}
+
+/* One declaration - a node, or one class - read for one key: the most
+ * specific active size class's patch of it, otherwise its own value.
+ *
+ * Size classes are additive and a later one wins (SPEC.md section 4), so the
+ * walk is from the last class in CLASS_ORDER down. This is the whole of what
+ * P() used to be; it is a function of its own now because a class is read
+ * exactly the same way a node is, and two copies of this loop would be two
+ * chances for a class's breakpoints to behave differently from a node's.
+ * @req UI-19 */
+static const cJSON *patched_in(const ctx_t *c, const cJSON *obj,
+                               const cJSON *when, const char *key)
+{
     if (when) {
         for (int i = (int) N_CLASSES - 1; i >= 0; i--) {
             if (!c->active[i]) continue;
@@ -289,7 +374,148 @@ static const cJSON *P(const ctx_t *c, const cJSON *node, const char *key)
             if (v) return v;
         }
     }
-    return cJSON_GetObjectItem(node, key);
+    return cJSON_GetObjectItem(obj, key);
+}
+
+/* The same, finding the `when` block itself. A caller reading several keys off
+ * one declaration should find it once and use patched_in(): "when" is a key
+ * like any other to cJSON, so asking for it is a walk of the declaration, and
+ * a reader of eight keys that asked eight times walked it eight times for
+ * nothing. @req CAP-3 */
+static const cJSON *patched(const ctx_t *c, const cJSON *obj, const char *key)
+{
+    return patched_in(c, obj, cJSON_GetObjectItem(obj, "when"), key);
+}
+
+static bool truthy(const ctx_t *c, const cJSON *v);
+
+/* Flatten one `s` entry - a name, a list, or a condition on state - onto the
+ * end of `out`, in application order: first named, first applied, so the last
+ * one named is the one that wins. The same three shapes apply_styles() has
+ * always resolved, and the same order. @req UI-8 @req UI-19 */
+static void flatten_ref(ctx_t *c, const cJSON *ref, const cJSON **out, int *n,
+                        int depth)
+{
+    if (depth > LUMILANG_NODE_CLASSES) return;   /* a condition nested past reason */
+    if (cJSON_IsString(ref)) {
+        const cJSON *st = cJSON_GetObjectItem(c->styles, ref->valuestring);
+        if (!st) {
+            ESP_LOGW(TAG, "style '%s' is not in the document", ref->valuestring);
+            return;
+        }
+        if (*n >= LUMILANG_NODE_CLASSES) {
+            ESP_LOGW(TAG, "'%s' is past the %d classes one node may name; "
+                          "it is not applied", ref->valuestring, LUMILANG_NODE_CLASSES);
+            return;
+        }
+        out[(*n)++] = st;
+    } else if (cJSON_IsArray(ref)) {
+        const cJSON *r;
+        cJSON_ArrayForEach(r, ref) flatten_ref(c, r, out, n, depth + 1);
+    } else if (cJSON_IsObject(ref) && cJSON_GetObjectItem(ref, "$")) {
+        const cJSON *branch = cJSON_GetObjectItem(ref, truthy(c, ref) ? "then" : "else");
+        if (branch) flatten_ref(c, branch, out, n, depth + 1);
+    }
+}
+
+/* Which layout keys one class states: its own, and those in the `when`
+ * patches for the size classes this panel is actually in. The inactive
+ * patches are left out because P() would not read them either - the mask has
+ * to say exactly what the walk below it would find, or it would be a filter
+ * that hides a value rather than a shortcut to it. @req UI-19 */
+static uint32_t class_key_mask(const ctx_t *c, const cJSON *st)
+{
+    uint32_t m = 0;
+    const cJSON *v;
+    cJSON_ArrayForEach(v, st) {
+        int i = v->string ? class_key_index(v->string) : -1;
+        if (i >= 0) m |= 1u << i;
+    }
+    const cJSON *when = cJSON_GetObjectItem(st, "when");
+    if (!when) return m;
+    for (int k = 0; k < (int) N_CLASSES; k++) {
+        if (!c->active[k]) continue;
+        const cJSON *patch = cJSON_GetObjectItem(when, CLASS_ORDER[k]);
+        cJSON_ArrayForEach(v, patch) {
+            int i = v->string ? class_key_index(v->string) : -1;
+            if (i >= 0) m |= 1u << i;
+        }
+    }
+    return m;
+}
+
+/* count_ignored_styles() fills the cache for every class in the document at
+ * the top of the render, so this is a lookup. It recomputes only for a
+ * document with more classes than the cache holds, which is slower and never
+ * wrong. */
+static uint32_t class_keys_of(ctx_t *c, const cJSON *st)
+{
+    for (int i = 0; i < c->n_masks; i++)
+        if (c->masks[i].of == st) return c->masks[i].keys;
+    return class_key_mask(c, st);
+}
+
+/* The classes this node names, resolved once and kept until the node or the
+ * `each` item changes.
+ *
+ * ONE resolution, read by both halves: apply_styles() paints from this list
+ * and P() sizes from it. Two walks of the same `s` could disagree about which
+ * classes a conditional reference picked, or about where the eight-class
+ * bound fell, and a node painted by one class and sized by another is not a
+ * failure any check in this tree would name. @req UI-19 */
+static void resolve_node_classes(ctx_t *c, const cJSON *node)
+{
+    if (c->cls_valid && c->cls_node == node && c->cls_scope == c->scope) return;
+    c->cls_node = node;
+    c->cls_scope = c->scope;
+    c->cls_valid = true;
+    c->n_cls = 0;
+    c->cls_keys = 0;
+    c->cls_ref = NULL;
+    if (!c->styles) return;
+    /* `s` itself is not a class key, so this cannot recurse: patched() reads
+     * the node's own `s` and the `s` a `when` patch may swap in, and stops. */
+    const cJSON *s = patched(c, node, "s");
+    if (!s) return;
+    c->cls_ref = s;
+    flatten_ref(c, s, c->cls, &c->n_cls, 0);
+    for (int i = 0; i < c->n_cls; i++) c->cls_keys |= class_keys_of(c, c->cls[i]);
+}
+
+/* A node's effective property, over the four levels SPEC.md section 5 states:
+ *
+ *   1. the node's own `when` patch, most specific active size class
+ *   2. the node's own property
+ *   3. the `when` patch of a class the node names, same rule
+ *   4. that class's own property
+ *
+ * 3 and 4 are read per class from the last name in the `s` list to the first,
+ * so a later class beats an earlier one whether or not either wrote its value
+ * inside a `when`. A `when` is a refinement of the declaration it sits in and
+ * not a claim on the declarations beside it - otherwise appending a class to
+ * an `s` list would stop being enough to override it, and which of two
+ * classes won would depend on whether the loser happened to use a breakpoint.
+ *
+ * Only the eighteen keys a class may carry reach the class walk at all. That
+ * is what keeps `t`, `id`, `text`, `hidden` and the rest reading exactly as
+ * they did - and it is what lets the widget budget count a document's
+ * structure without resolving anything. @req UI-19 */
+static const cJSON *P(ctx_t *c, const cJSON *node, const char *key)
+{
+    const cJSON *v = patched(c, node, key);
+    if (v || !c->styles) return v;
+    /* The order is the cheap test first: most nodes name no class at all, and
+     * those that do state a handful of the eighteen keys. Resolving is three
+     * pointer comparisons on the memo, and `cls_keys` then answers for every
+     * key none of this node's classes mentions without looking at any of
+     * them. Only what survives both is worth naming the key for. @req CAP-3 */
+    resolve_node_classes(c, node);
+    if (!c->cls_keys) return NULL;
+    int idx = class_key_index(key);
+    if (idx < 0 || !(c->cls_keys & (1u << idx))) return NULL;
+    for (int i = c->n_cls - 1; i >= 0; i--)
+        if ((v = patched(c, c->cls[i], key))) return v;
+    return NULL;
 }
 
 /* Resolve a value that may be a literal or a {"$": key} binding.
@@ -703,7 +929,7 @@ static const int32_t GRID_CONTENT_TRACKS[] = {
  * placement into a cursor with backtracking, and the failure mode of getting
  * that wrong is a key laid out somewhere nobody can see it was laid out. A
  * column span never leaves a hole a later child could have filled. */
-static int grid_span_of(const ctx_t *c, const cJSON *node, int cols)
+static int grid_span_of(ctx_t *c, const cJSON *node, int cols)
 {
     const cJSON *s = P(c, node, "span");
     if (!cJSON_IsNumber(s)) return 1;
@@ -735,7 +961,7 @@ static void grid_place(int *row, int *col, int span, int cols,
  * way build() will place them - hidden children take no cell, an `each` builds
  * its template once per item up to `max` - or the tracks and the placement
  * disagree and the last row is laid out into a track that is not there. */
-static int grid_row_count(const ctx_t *c, const cJSON *node, int cols)
+static int grid_row_count(ctx_t *c, const cJSON *node, int cols)
 {
     const cJSON *kids = cJSON_GetObjectItem(node, "children");
     const cJSON *each = cJSON_GetObjectItem(node, "each");
@@ -788,7 +1014,7 @@ static int grid_row_count(const ctx_t *c, const cJSON *node, int cols)
  * SPEC.md section 3 says every pinned container does with content that does not
  * fit; with content rows the row grows, the grid grows with it, and whichever
  * ancestor has a definite height clips that instead. */
-static const int32_t *grid_rows_dsc(const ctx_t *c, const cJSON *node,
+static const int32_t *grid_rows_dsc(ctx_t *c, const cJSON *node,
                                     flow_t pflow, int rows)
 {
     const cJSON *sc = P(c, node, "scroll");
@@ -912,7 +1138,7 @@ static void apply_scroll_threshold(void)
  * a parent. Nothing above a scrolling node scrolls, so chaining could only
  * ever move the screen itself, which is the one thing that must not move.
  */
-static void apply_scroll(const ctx_t *c, lv_obj_t *o, const cJSON *node)
+static void apply_scroll(ctx_t *c, lv_obj_t *o, const cJSON *node)
 {
     const cJSON *v = P(c, node, "scroll");
     if (!cJSON_IsString(v)) return;
@@ -986,7 +1212,8 @@ static int32_t size_of(const cJSON *v, int32_t dflt);
  *
  * Skipped when the document set its own border, because then it has said what
  * it wants and this would be arguing with it. @req UI-11 */
-static void hairline_if_no_ladder(lv_obj_t *o, const cJSON *st, const char *bg)
+static void hairline_if_no_ladder(const ctx_t *c, lv_obj_t *o, const cJSON *st,
+                                  const cJSON *when, const char *bg)
 {
     if (lumilang_theme_has_ladder()) return;
     if (!bg || bg[0] == '#') return;
@@ -997,23 +1224,39 @@ static void hairline_if_no_ladder(lv_obj_t *o, const cJSON *st, const char *bg)
      * makes for it - so without this the first mono render came out with every
      * digit in its own little frame inside its own key. */
     if (lv_obj_check_type(o, &lv_label_class)) return;
-    if (st && cJSON_GetObjectItem(st, "border_w")) return;
+    if (st && patched_in(c, st, when, "border_w")) return;
     lv_obj_set_style_border_width(o, 1, LV_PART_MAIN);
     lv_obj_set_style_border_color(o, lumilang_token("outline"), LV_PART_MAIN);
     lv_obj_set_style_border_opa(o, LV_OPA_COVER, LV_PART_MAIN);
 }
 
-static void apply_style_obj(lv_obj_t *o, const cJSON *st)
+/* The paint keys a class carries, as one list, so that the writer below and
+ * count_ignored_styles() cannot disagree about what a class is allowed to
+ * say. lumilang/test_lumilang.py holds the two equal. @req UI-19 */
+static const char *STYLE_PAINT_KEYS[] = {
+    "bg", "color", "border", "border_w", "radius", "pad", "opa", "font",
+};
+#define N_STYLE_PAINT (sizeof(STYLE_PAINT_KEYS) / sizeof(STYLE_PAINT_KEYS[0]))
+
+/* One class's paint onto one object.
+ *
+ * Every read goes through patched(), so a class carries its own breakpoints
+ * the way a node does: SPEC.md section 5's level 3 for paint as well as for
+ * shape. The layout half of a class does not come through here at all - it
+ * reaches the object through P(), which is what keeps a class's `w` and a
+ * node's `w` written by exactly the same code as before. @req UI-19 */
+static void apply_style_obj(const ctx_t *c, lv_obj_t *o, const cJSON *st)
 {
+    const cJSON *when = cJSON_GetObjectItem(st, "when");
     const cJSON *v;
-    if ((v = cJSON_GetObjectItem(st, "bg"))) {
+    if ((v = patched_in(c, st, when, "bg"))) {
         lv_obj_set_style_bg_color(o, lumilang_token(v->valuestring), LV_PART_MAIN);
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
-        hairline_if_no_ladder(o, st, v->valuestring);
+        hairline_if_no_ladder(c, o, st, when, v->valuestring);
     }
-    if ((v = cJSON_GetObjectItem(st, "color")))
+    if ((v = patched_in(c, st, when, "color")))
         lv_obj_set_style_text_color(o, lumilang_token(v->valuestring), LV_PART_MAIN);
-    if ((v = cJSON_GetObjectItem(st, "border")))
+    if ((v = patched_in(c, st, when, "border")))
         lv_obj_set_style_border_color(o, lumilang_token(v->valuestring), LV_PART_MAIN);
     /* Every length in a style goes through size_of, so it may be written in
      * millimetres. `radius` and `border_w` were raw pixel counts while `pad`
@@ -1021,15 +1264,15 @@ static void apply_style_obj(lv_obj_t *o, const cJSON *st)
      * a panel with three times the density - a quarter of the radius, on the
      * same document. There is no reason for two of the four lengths in a
      * style to be in a different unit from the other two. */
-    if ((v = cJSON_GetObjectItem(st, "border_w")))
+    if ((v = patched_in(c, st, when, "border_w")))
         lv_obj_set_style_border_width(o, size_of(v, 0), LV_PART_MAIN);
-    if ((v = cJSON_GetObjectItem(st, "radius")))
+    if ((v = patched_in(c, st, when, "radius")))
         lv_obj_set_style_radius(o, size_of(v, 0), LV_PART_MAIN);
-    if ((v = cJSON_GetObjectItem(st, "pad")))
+    if ((v = patched_in(c, st, when, "pad")))
         lv_obj_set_style_pad_all(o, size_of(v, 0), LV_PART_MAIN);
-    if ((v = cJSON_GetObjectItem(st, "opa")))
+    if ((v = patched_in(c, st, when, "opa")))
         lv_obj_set_style_opa(o, (lv_opa_t) v->valuedouble, LV_PART_MAIN);
-    if ((v = cJSON_GetObjectItem(st, "font"))) {
+    if ((v = patched_in(c, st, when, "font"))) {
         const lv_font_t *f = font_role(scaled_role(v->valuestring));
         if (f) lv_obj_set_style_text_font(o, f, LV_PART_MAIN);
     }
@@ -1047,33 +1290,132 @@ static void apply_style_obj(lv_obj_t *o, const cJSON *st)
  * the state and the style follows. Either branch may be absent, in which
  * case that branch applies nothing. A branch may itself be a name or an
  * array of names, so a condition can swap a whole look, not just one key. */
-/* @req UI-8 */
-static void apply_style_ref(ctx_t *c, lv_obj_t *o, const cJSON *ref)
+/* Record every conditional `s` entry this node resolves through, so that a
+ * state change which would pick the other branch rebuilds rather than being
+ * patched.
+ *
+ * Structural, not a value. Swapping `lit` for `dim` in place would mean
+ * unsetting whatever the branch that is going out had set, and a style does
+ * not record what it set - and since UI-19 the branch that is going out may
+ * have sized the node as well as painted it, so the same argument now covers
+ * geometry. A condition that resolves differently rebuilds.
+ *
+ * It walks the `s` list rather than living inside flatten_ref() because
+ * flatten_ref() runs under a memo that a build evicts and refills - a parent,
+ * then its children, then the parent again - and recording there would enter
+ * one condition several times into a table sized to the document's real
+ * bindings. This runs once per built object, which is where the recording
+ * was before an `s` list was resolved in one place. @req UI-8 @req DEV-3 */
+static void record_cond_refs(ctx_t *c, lv_obj_t *o, const cJSON *ref, int depth)
 {
-    if (cJSON_IsString(ref)) {
-        const cJSON *st = cJSON_GetObjectItem(c->styles, ref->valuestring);
-        if (st) apply_style_obj(o, st);
-        else ESP_LOGW(TAG, "style '%s' is not in the document", ref->valuestring);
-    } else if (cJSON_IsArray(ref)) {
+    if (!ref || depth > LUMILANG_NODE_CLASSES) return;
+    if (cJSON_IsArray(ref)) {
         const cJSON *r;
-        cJSON_ArrayForEach(r, ref) apply_style_ref(c, o, r);
+        cJSON_ArrayForEach(r, ref) record_cond_refs(c, o, r, depth + 1);
     } else if (cJSON_IsObject(ref) && cJSON_GetObjectItem(ref, "$")) {
-        /* Structural, not a value. Swapping `lit` for `dim` in place would
-         * mean unsetting whatever the branch that is going out had set, and a
-         * style does not record what it set. A condition that resolves
-         * differently rebuilds. */
         bool on = truthy(c, ref);
         if (state_binding(ref)) lumip_add(c, o, ref, LUMIP_COND, on);
-        const cJSON *branch = cJSON_GetObjectItem(ref, on ? "then" : "else");
-        if (branch) apply_style_ref(c, o, branch);
+        record_cond_refs(c, o, cJSON_GetObjectItem(ref, on ? "then" : "else"),
+                         depth + 1);
     }
 }
 
+/* @req UI-8 @req UI-19
+ *
+ * The list this paints from is the list P() sizes from - resolve_node_classes()
+ * resolves the three shapes of `s` once and both halves read the result, in
+ * application order here so that the last class named is the one whose paint
+ * survives, and in reverse there so that the same class wins a property. */
 static void apply_styles(ctx_t *c, lv_obj_t *o, const cJSON *node)
 {
-    const cJSON *s = P(c, node, "s");
-    if (!s || !c->styles) return;
-    apply_style_ref(c, o, s);
+    if (!c->styles) return;
+    resolve_node_classes(c, node);
+    record_cond_refs(c, o, c->cls_ref, 0);
+    for (int i = 0; i < c->n_cls; i++) apply_style_obj(c, o, c->cls[i]);
+}
+
+/* What a `styles` map says that this renderer will not do.
+ *
+ * SPEC.md section 10 has promised since it was written that a document is
+ * told what the device dropped, and until now this was the one place nothing
+ * did: apply_style_obj() read eight keys and anything else fell off the end
+ * without a log line, without a count, and without the schema being the only
+ * thing standing between a typo and a screen that silently ignores it. A
+ * document that hoists `w` into a class against a renderer too old to read it
+ * is exactly that case, and it is the case this whole change creates.
+ *
+ * Once per render over the map, not once per reference: a class named by
+ * forty nodes says the same wrong thing once. @req UI-19 */
+static void count_ignored_style_body(ctx_t *c, const cJSON *body,
+                                     const char *name, bool in_when,
+                                     bool active, uint32_t *mask)
+{
+    const cJSON *v;
+    cJSON_ArrayForEach(v, body) {
+        if (!v->string) continue;
+        if (!strcmp(v->string, "when")) {
+            /* A `when` inside a `when` is the only thing a class cannot
+             * nest, and saying so by name beats reporting its contents as
+             * eighteen unknown keys. */
+            if (in_when) {
+                c->rep->ignored_props++;
+                ESP_LOGW(TAG, "style '%s': a `when` inside a `when` is not read here",
+                         name);
+                continue;
+            }
+            const cJSON *patch;
+            cJSON_ArrayForEach(patch, v) {
+                if (!cJSON_IsObject(patch)) continue;
+                /* Which size class this patch is for decides only whether its
+                 * keys enter the mask; whether they are READ by this
+                 * renderer at all does not depend on the panel. */
+                bool on = false;
+                for (int k = 0; k < (int) N_CLASSES; k++)
+                    if (patch->string && !strcmp(patch->string, CLASS_ORDER[k]))
+                        { on = c->active[k]; break; }
+                count_ignored_style_body(c, patch, name, true, on, mask);
+            }
+            continue;
+        }
+        int idx = class_key_index(v->string);
+        bool known = idx >= 0;
+        if (known) {
+            /* The same classification the mask wants, so it is made once. A
+             * key inside an INACTIVE `when` is counted as read - the document
+             * is not wrong, this panel is simply not in that size class - but
+             * it must not enter the mask, which has to describe what the walk
+             * under P() would actually find. */
+            if (mask && !(in_when && !active)) *mask |= 1u << idx;
+        } else {
+            for (unsigned i = 0; !known && i < N_STYLE_PAINT; i++)
+                known = !strcmp(v->string, STYLE_PAINT_KEYS[i]);
+        }
+        if (!known) {
+            c->rep->ignored_props++;
+            ESP_LOGW(TAG, "'%s' in style '%s' is not read here", v->string, name);
+        }
+    }
+}
+
+/* One pass over the document's `styles` map: what it says that this renderer
+ * will not read, and - for the keys it will - which of the eighteen layout
+ * keys each class states. The two questions ask the same thing of the same
+ * key, so they are asked together and the answer is kept for the render.
+ * @req UI-19 @req CAP-3 */
+static void count_ignored_styles(ctx_t *c, const cJSON *styles)
+{
+    const cJSON *st;
+    cJSON_ArrayForEach(st, styles) {
+        if (!cJSON_IsObject(st)) continue;
+        uint32_t m = 0;
+        count_ignored_style_body(c, st, st->string ? st->string : "?", false,
+                                 true, &m);
+        if (c->n_masks < LUMILANG_STYLE_MASKS) {
+            c->masks[c->n_masks].of = st;
+            c->masks[c->n_masks].keys = m;
+            c->n_masks++;
+        }
+    }
 }
 
 /* --------------------------------------------------------------- actions -- */
@@ -2222,7 +2564,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
          * might forget. decisions.md section 7, e-paper. */
         lv_obj_set_style_bg_color(o, lumilang_token("surface3"),
                                   LV_PART_MAIN | LV_STATE_PRESSED);
-        hairline_if_no_ladder(o, NULL, "surface2");
+        hairline_if_no_ladder(c, o, NULL, NULL, "surface2");
     }
 
     /* What this node says that this renderer will not do, counted and named
@@ -3233,29 +3575,147 @@ static size_t text_bytes(const cJSON *text)
  * different panel. */
 #define LUMILANG_GRID_CELL_BYTES 64
 
-/* Whether a virtualised `each` on this node could put more than one item on a
- * line, in which case its window is not virt_window() and it keeps the `max`
- * charge. `wrap` is reached through P() when the container is built, so a
- * document may set it on one size class only; this counts the branch not
- * taken, exactly as the section header says the budget does, and that is the
- * safe direction here - a `wrap` anywhere makes the node dearer, not cheaper.
- * (Contrast `t` and `cols`, where reading the document rather than the patch
- * under-charges - the seam test_lumilang_algo.c records rather than endorses.) */
-static bool each_may_wrap(const cJSON *node)
+/* Does this one declaration - a node, or one style class - state `cols`?
+ *
+ * Its own property or any of its `when` patches, whatever size class that
+ * patch is for, because the budget counts the document and not the panel: a
+ * ceiling that moved with the geometry would not be a ceiling anybody could
+ * state, which is the same sentence cost_walk()'s header already carries
+ * about `when`.
+ *
+ * Reading the patches is a DELIBERATE behaviour change and not a side effect
+ * of UI-19: a `cols` written only under a breakpoint used to buy its grid
+ * cells for nothing, and closing that under-charge is the direction CAP-1
+ * asks budget_check() to err in. Some documents therefore cost a little more
+ * than they did, and none costs less. @req CAP-1 */
+static bool states_cols(const cJSON *obj)
 {
-    /* cJSON_IsTrue(), matching what build_children_inner() resolves `wrap` with,
-     * and not mere presence of the key: a document that writes `wrap: false`
-     * says it does not wrap, and charging it `max` for saying so would refuse
-     * long lists for nothing. NULL is false to cJSON_IsTrue(), so an absent key
-     * needs no separate test. */
-    if (cJSON_IsTrue(cJSON_GetObjectItem(node, "wrap"))) return true;
-    const cJSON *when = cJSON_GetObjectItem(node, "when"), *cls;
-    cJSON_ArrayForEach(cls, when)
-        if (cJSON_IsTrue(cJSON_GetObjectItem(cls, "wrap"))) return true;
+    if (cJSON_IsNumber(cJSON_GetObjectItem(obj, "cols"))) return true;
+    const cJSON *when = cJSON_GetObjectItem(obj, "when"), *patch;
+    cJSON_ArrayForEach(patch, when)
+        if (cJSON_IsObject(patch) && cJSON_IsNumber(cJSON_GetObjectItem(patch, "cols")))
+            return true;
     return false;
 }
 
-static size_t cost_walk(const cJSON *node, int *nodes)
+/* The same question for `wrap`.
+ *
+ * cJSON_IsTrue(), matching what build_children_inner() resolves `wrap` with,
+ * and not mere presence of the key: a document that writes `wrap: false` says
+ * it does not wrap, and charging it `max` for saying so would refuse long
+ * lists for nothing. NULL is false to cJSON_IsTrue(), so an absent key needs
+ * no separate test. @req CAP-1 @req UI-15 */
+static bool states_wrap(const cJSON *obj)
+{
+    if (cJSON_IsTrue(cJSON_GetObjectItem(obj, "wrap"))) return true;
+    const cJSON *when = cJSON_GetObjectItem(obj, "when"), *patch;
+    cJSON_ArrayForEach(patch, when)
+        if (cJSON_IsObject(patch) && cJSON_IsTrue(cJSON_GetObjectItem(patch, "wrap")))
+            return true;
+    return false;
+}
+
+/* Ask `pred` of every class an `s` could name.
+ *
+ * Every branch of a conditional reference is followed, not the one the state
+ * picks: the count has to be the same before the state arrives as after, for
+ * exactly the reason cost_walk()'s `each` charge already gives - a ceiling
+ * that depended on the state would not be a ceiling. @req CAP-1 @req UI-19 */
+static bool ref_any(const cJSON *styles, const cJSON *ref, int depth,
+                    bool (*pred)(const cJSON *))
+{
+    if (!ref || depth > LUMILANG_NODE_CLASSES) return false;
+    if (cJSON_IsString(ref)) {
+        const cJSON *st = cJSON_GetObjectItem(styles, ref->valuestring);
+        return st && pred(st);
+    }
+    const cJSON *r;
+    if (cJSON_IsArray(ref)) {
+        cJSON_ArrayForEach(r, ref)
+            if (ref_any(styles, r, depth + 1, pred)) return true;
+        return false;
+    }
+    if (cJSON_IsObject(ref) && cJSON_GetObjectItem(ref, "$"))
+        return ref_any(styles, cJSON_GetObjectItem(ref, "then"), depth + 1, pred)
+            || ref_any(styles, cJSON_GetObjectItem(ref, "else"), depth + 1, pred);
+    return false;
+}
+
+/* One key as the charge must see it, over the same places SPEC.md section 5
+ * says the renderer reads it: the node, and every class the node names -
+ * including a class an `s` inside a `when` patch swaps in.
+ *
+ * This is the half of UI-19 that is not a feature. `cols` and `wrap` became
+ * keys a class may carry, and a cost model that kept reading them off the
+ * node alone would charge a four-column grid nothing for its cells, and a
+ * wrapping list a virtualised window it will never keep to, the moment a
+ * document moved the key into a class - CAP-1's two counts diverging again,
+ * in the direction that admits a document the pool cannot hold. @req CAP-1
+ * @req UI-19 */
+static bool cost_states(const cJSON *styles, const cJSON *node,
+                        bool (*pred)(const cJSON *))
+{
+    if (pred(node)) return true;
+    if (!styles) return false;
+    if (ref_any(styles, cJSON_GetObjectItem(node, "s"), 0, pred)) return true;
+    const cJSON *when = cJSON_GetObjectItem(node, "when"), *patch;
+    cJSON_ArrayForEach(patch, when)
+        if (cJSON_IsObject(patch) &&
+            ref_any(styles, cJSON_GetObjectItem(patch, "s"), 0, pred)) return true;
+    return false;
+}
+
+/* What cost_walk() needs to know about the document it is walking, worked out
+ * once at the top of it.
+ *
+ * `any_cols`/`any_wrap` are the shortcut that keeps this arithmetic costing
+ * what it cost before a class could carry either: no class in any document in
+ * this tree states `cols` or `wrap` today, and for such a document the class
+ * walk below cannot find anything, so it is not walked. It is a cache of a
+ * question about the `styles` map, not about any node, which is why one
+ * answer serves the whole walk. @req CAP-3 */
+typedef struct {
+    const cJSON *styles;
+    bool any_cols, any_wrap;
+} cost_ctx_t;
+
+static bool any_class_states(const cJSON *styles, bool (*pred)(const cJSON *))
+{
+    const cJSON *st;
+    cJSON_ArrayForEach(st, styles)
+        if (cJSON_IsObject(st) && pred(st)) return true;
+    return false;
+}
+
+static void cost_ctx_init(cost_ctx_t *cc, const cJSON *styles)
+{
+    cc->styles = styles;
+    cc->any_cols = any_class_states(styles, states_cols);
+    cc->any_wrap = any_class_states(styles, states_wrap);
+}
+
+static bool cost_cols(const cost_ctx_t *cc, const cJSON *node)
+{
+    if (states_cols(node)) return true;
+    return cc->any_cols && cost_states(cc->styles, node, states_cols);
+}
+
+/* Whether a virtualised `each` on this node could put more than one item on a
+ * line, in which case its window is not virt_window() and it keeps the `max`
+ * charge. `wrap` is reached through P() when the container is built, so a
+ * document may set it on one size class only, or on a class the node names;
+ * this counts the branch not taken, exactly as the section header says the
+ * budget does, and that is the safe direction here - a `wrap` anywhere makes
+ * the node dearer, not cheaper. (Contrast `t`, where reading the document
+ * rather than the patch under-charges - the seam test_lumilang_algo.c records
+ * rather than endorses.) @req UI-15 @req CAP-1 @req UI-19 */
+static bool each_may_wrap(const cost_ctx_t *cc, const cJSON *node)
+{
+    if (states_wrap(node)) return true;
+    return cc->any_wrap && cost_states(cc->styles, node, states_wrap);
+}
+
+static size_t cost_walk(const cost_ctx_t *cc, const cJSON *node, int *nodes)
 {
     if (!cJSON_IsObject(node)) return 0;
     const cJSON *t = cJSON_GetObjectItem(node, "t");
@@ -3314,7 +3774,7 @@ static size_t cost_walk(const cJSON *node, int *nodes)
          * the window moves, and those are the ones that do not render at all
          * today. @req UI-15 @req CAP-1 */
         int charged = max;
-        if (!each_may_wrap(node)) {
+        if (!each_may_wrap(cc, node)) {
             const cJSON *ov = cJSON_GetObjectItem(each, "overflow");
             bool paged = cJSON_IsString(ov) && !strcmp(ov->valuestring, "page");
             const cJSON *mg = cJSON_GetObjectItem(each, "margin");
@@ -3325,8 +3785,8 @@ static size_t cost_walk(const cJSON *node, int *nodes)
         }
 
         int one = 0;
-        size_t each_bytes = cost_walk(cJSON_GetArrayItem(kids, 0), &one);
-        if (cJSON_IsNumber(cJSON_GetObjectItem(node, "cols")))
+        size_t each_bytes = cost_walk(cc, cJSON_GetArrayItem(kids, 0), &one);
+        if (cost_cols(cc, node))
             each_bytes += LUMILANG_GRID_CELL_BYTES;
         *nodes += one * charged;
         return own + (size_t) charged * each_bytes;
@@ -3336,11 +3796,10 @@ static size_t cost_walk(const cJSON *node, int *nodes)
      * `cols` rather than off the resolved size class, for the reason the
      * header gives: a ceiling that moved with the geometry would not be a
      * ceiling anybody could state. */
-    size_t cell = cJSON_IsNumber(cJSON_GetObjectItem(node, "cols"))
-                ? LUMILANG_GRID_CELL_BYTES : 0;
+    size_t cell = cost_cols(cc, node) ? LUMILANG_GRID_CELL_BYTES : 0;
 
     const cJSON *k;
-    cJSON_ArrayForEach(k, kids) own += cost_walk(k, nodes) + cell;
+    cJSON_ArrayForEach(k, kids) own += cost_walk(cc, k, nodes) + cell;
     return own;
 }
 
@@ -3348,11 +3807,15 @@ static size_t cost_walk(const cJSON *node, int *nodes)
 static size_t cost_doc(const cJSON *doc, int *nodes)
 {
     *nodes = 0;
-    size_t bytes = LUMILANG_SCREEN_BYTES + cost_walk(cJSON_GetObjectItem(doc, "root"), nodes);
+    cost_ctx_t cc;
+    cost_ctx_init(&cc, cJSON_GetObjectItem(doc, "styles"));
+    size_t bytes = LUMILANG_SCREEN_BYTES
+                 + cost_walk(&cc, cJSON_GetObjectItem(doc, "root"), nodes);
     const cJSON *layers = cJSON_GetObjectItem(doc, "layers"), *l;
     cJSON_ArrayForEach(l, layers) {
         *nodes += 3;
-        bytes += 3 * node_bytes("box") + cost_walk(cJSON_GetObjectItem(l, "root"), nodes);
+        bytes += 3 * node_bytes("box")
+               + cost_walk(&cc, cJSON_GetObjectItem(l, "root"), nodes);
     }
     return bytes;
 }
@@ -3618,6 +4081,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     ctx_t c = { .styles = cJSON_GetObjectItem(doc, "styles"),
                 .state = p->state, .rep = report, .record = record };
     resolve_classes(&c, disp_w, disp_h);
+    count_ignored_styles(&c, c.styles);
 
     /* From here to the batch_end() below, every lv_obj_set_style_*() writes
      * the property and sends no notification; the notifications are paid once
@@ -3888,6 +4352,13 @@ static bool fast_patch(cJSON *state, int *moved)
 esp_err_t lumilang_render(const char *doc_json, const char *state_json,
                        lumilang_report_t *report)
 {
+    /* The same contract lumilang_render_into() states: a public entry point that
+     * writes through `report` from its first line onwards says so rather than
+     * dereferencing NULL. @req DEV-2 */
+    if (!report) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
     int32_t disp_w = lv_display_get_horizontal_resolution(NULL);
     int32_t disp_h = lv_display_get_vertical_resolution(NULL);
 
@@ -4145,7 +4616,13 @@ static void on_sheet_deleted(lv_event_t *e)
 esp_err_t lumilang_render_into(lv_obj_t *parent, const char *doc_json,
                             const char *state_json, lumilang_report_t *report)
 {
-    if (!parent) {
+    /* `report` is checked beside `parent` because render_tree() memsets it
+     * before it does anything else and every counter below writes through it:
+     * this is a public entry point, and the contract the guard two lines up
+     * already states for the container is the same contract for the report.
+     * lumilang.h says both are required; this is what makes saying so an error
+     * rather than a crash in somebody else's plugin. */
+    if (!parent || !report) {
         return ESP_ERR_INVALID_ARG;
     }
     /* The previous contents go before the new document is parsed, so a sheet

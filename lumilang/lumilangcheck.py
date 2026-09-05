@@ -154,15 +154,30 @@ def check_capability(doc, man, problems):
     classes = set(man.get("classes", []))
     styles = doc.get("styles", {})
 
-    for name, style in styles.items():
-        for k, v in style.items():
+    def style_body(name, body, where):
+        for k, v in body.items():
+            if k == "when":
+                # A class carries its own breakpoints (UI-19, SPEC section 5),
+                # and every key inside one is as much a claim on the device as
+                # the same key outside it. The patch's class name is checked
+                # against `classes` the way a node's `when` already is.
+                for cls, patch in v.items():
+                    if cls not in classes:
+                        problems.append(("info", f"style '{name}': class '{cls}' "
+                                                 f"does not apply to this device"))
+                    if isinstance(patch, dict):
+                        style_body(name, patch, f"{where} when {cls}")
+                continue
             if k not in style_keys:
-                problems.append(("capability", f"style '{name}': device has no style key '{k}'"))
+                problems.append(("capability", f"style '{name}'{where}: device has no style key '{k}'"))
             if k == "font" and v not in fonts:
-                problems.append(("capability", f"style '{name}': device has no font role '{v}'"))
+                problems.append(("capability", f"style '{name}'{where}: device has no font role '{v}'"))
             if k in ("bg", "color", "border") and isinstance(v, str) \
                     and not v.startswith("#") and v not in tokens:
-                problems.append(("capability", f"style '{name}': unknown colour token '{v}'"))
+                problems.append(("capability", f"style '{name}'{where}: unknown colour token '{v}'"))
+
+    for name, style in styles.items():
+        style_body(name, style, "")
 
     features = man.get("features")
     if features is None:
@@ -189,8 +204,14 @@ def check_capability(doc, man, problems):
             if cls not in classes:
                 problems.append(("info", f"{path}: class '{cls}' does not apply to this device"))
         if features is not None:
+            # Read through the classes the node names: a document whose `cols`
+            # or millimetres arrive from a class asks the device for `grid` and
+            # `mm` exactly as much as one that writes them on the node, and a
+            # feature check that could not see them would pass a document the
+            # device cannot draw. @req UI-19
+            eff = _patched(doc, n, None)
             for name, uses in FEATURES.items():
-                if uses(n) and name not in features:
+                if uses(eff) and name not in features:
                     problems.append(("capability", f"{path}: device has no '{name}'"))
         if "each" in n and n["each"].get("max", 16) > man.get("each_max", 64):
             problems.append(("capability", f"{path}: each.max {n['each']['max']} exceeds the device's {man.get('each_max', 64)}"))
@@ -357,8 +378,12 @@ def check_percent(doc, problems):
     A warning rather than a refusal: the row may be meant to scroll, or the
     overflow may be one pixel a person accepted. It is loud because the
     alternative was silent."""
-    for path, n in walk_doc(doc):
-        kids = n.get("children", [])
+    for path, raw in walk_doc(doc):
+        kids = raw.get("children", [])
+        # Read through the classes the node names (UI-19): a row whose `gap`
+        # or whose children's `w` come from a class overflows the same way one
+        # that writes them out does.
+        n = _patched(doc, raw, None)
         if n.get("t") not in ("row", "col") or len(kids) < 2 or n.get("scroll"):
             continue
         # A grid's children are not siblings sharing one line, so this
@@ -367,7 +392,7 @@ def check_percent(doc, problems):
         if "cols" in n:
             continue
         axis = "w" if n["t"] == "row" else "h"
-        shares = [_pct(k.get(axis)) for k in kids]
+        shares = [_pct(_patched(doc, k, None).get(axis)) for k in kids]
         if any(s is None for s in shares):
             continue
         total = sum(shares)
@@ -390,21 +415,78 @@ GRID_MAX_ROWS = 16
 CLASSES = ("round", "compact", "regular", "wide", "portrait", "landscape")
 
 
-def _patched(node, cls):
-    """A node as one size class leaves it.
+# The layout keys a style class may carry - `$defs/patch` minus `t`, `s`,
+# `hidden` and `pad`. lumilang/test_lumilang.py holds this, lumilang.c's
+# CLASS_LAYOUT_KEYS and the schema equal in all directions. @req UI-19
+CLASS_LAYOUT_KEYS = frozenset((
+    "w", "h", "min_w", "min_h", "max_w", "max_h", "grow", "span",
+    "gap", "align", "justify", "wrap", "cols",
+    "lines", "text_align", "overflow", "scroll", "snap",
+))
+
+
+def _class_bodies(doc, node, cls=None):
+    """The style classes a node names, in application order.
+
+    `style_refs` flattens both branches of a conditional reference, because a
+    checker does not have the state and a finding that depends on it would not
+    be a finding. So a node whose class is chosen by a condition is read here
+    as if every branch applied, later branch winning - the same pessimism the
+    node budget already uses for `each`.
+
+    `cls` picks WHICH `s` to read. A `when` patch may swap the whole class
+    list (`when: {compact: {s: "narrow"}}`), and the renderer resolves `s`
+    through patched() like any other key - so a checker that always read the
+    node's own `s` would grade a compact panel against the classes a wide one
+    applies, and pass a document whose swapped-in class carries a `cols` or a
+    `w` it never looked at. lumilang.c's cost_cols() walks the patched `s` for
+    the same reason on the charging side. @req UI-19"""
+    styles = doc.get("styles", {})
+    patch = node.get("when", {}).get(cls) if cls else None
+    src = patch if isinstance(patch, dict) and "s" in patch else node
+    return [styles[r] for r in style_refs(src) if isinstance(styles.get(r), dict)]
+
+
+def _all_class_bodies(doc, node):
+    """Every class this node could name under any size class - its own `s` and
+    each one a `when` patch swaps in. Used to decide which size classes are
+    worth reading a container a second time for."""
+    out = list(_class_bodies(doc, node))
+    for cls in CLASSES:
+        for body in _class_bodies(doc, node, cls):
+            if body not in out:
+                out.append(body)
+    return out
+
+
+def _patched(doc, node, cls):
+    """A node as one size class leaves it, over the classes it names.
+
+    SPEC.md section 5's four levels, lowest first: each class's own layout
+    keys then that class's `when` patch, class by class in `s` order so a
+    later class wins; then the node's own properties; then the node's `when`
+    patch. Only the eighteen keys a class may carry come from a class, which
+    is why `t` here is always the node's own.
 
     Classes are additive and a later one wins (SPEC.md section 4), so the true
     set of effective nodes is a lattice. This checks the base and each class
     alone, which is what documents actually write - a `cols` in one class at a
     time - and is the difference between catching `when: {compact: {cols: 2}}`
     against a `span: 4` child and catching nothing at all."""
-    if cls is None:
-        return node
-    patch = node.get("when", {}).get(cls)
-    return {**node, **patch} if patch else node
+    out = {}
+    for body in _class_bodies(doc, node, cls):
+        out.update({k: v for k, v in body.items() if k in CLASS_LAYOUT_KEYS})
+        patch = body.get("when", {}).get(cls) if cls else None
+        if isinstance(patch, dict):
+            out.update({k: v for k, v in patch.items() if k in CLASS_LAYOUT_KEYS})
+    out.update(node)
+    patch = node.get("when", {}).get(cls) if cls else None
+    if isinstance(patch, dict):
+        out.update(patch)
+    return out
 
 
-def _grid_rows(node, cls, cols):
+def _grid_rows(doc, node, cls, cols):
     """Rows the children need, counted the way lumilang.c places them: a child
     whose span does not fit what is left of the line starts the next line."""
     row = col = 0
@@ -412,7 +494,7 @@ def _grid_rows(node, cls, cols):
     n = node["each"].get("max", 16) if "each" in node and kids else None
     seq = [kids[0]] * n if n is not None else kids
     for k in seq:
-        span = min(max(int(_patched(k, cls).get("span", 1)), 1), cols)
+        span = min(max(int(_patched(doc, k, cls).get("span", 1)), 1), cols)
         if col + span > cols:
             row += 1
             col = 0
@@ -423,7 +505,7 @@ def _grid_rows(node, cls, cols):
     return max(row + (1 if col else 0), 1)
 
 
-def _grid_findings(n, cls, path):
+def _grid_findings(doc, n, cls, path):
     """Everything wrong with one container read as one size class leaves it.
 
     Returned as (kind, text) without the class in the text, so the caller can
@@ -432,11 +514,11 @@ def _grid_findings(n, cls, path):
     saying it seven times."""
     out = []
     kids = n.get("children", [])
-    e = _patched(n, cls)
+    e = _patched(doc, n, cls)
     cols = e.get("cols")
 
     if cols is None:
-        if any("span" in _patched(k, cls) for k in kids):
+        if any("span" in _patched(doc, k, cls) for k in kids):
             out.append(("grid", f"{path}: a child says `span` and this container "
                                 f"has no `cols` — only a grid has cells to span"))
         return out
@@ -456,12 +538,12 @@ def _grid_findings(n, cls, path):
                             f"distribute"))
 
     for i, k in enumerate(kids):
-        span = _patched(k, cls).get("span")
+        span = _patched(doc, k, cls).get("span")
         if span is not None and span > cols:
             out.append(("grid", f"{path}/{i}: `span` {span} in a grid {cols} "
                                 f"columns wide"))
 
-    rows = _grid_rows(e, cls, cols)
+    rows = _grid_rows(doc, e, cls, cols)
     if rows > GRID_MAX_ROWS:
         out.append(("grid", f"{path}: {len(kids)} children in {cols} columns is "
                             f"{rows} rows and {GRID_MAX_ROWS} is the bound — "
@@ -476,7 +558,7 @@ def _grid_findings(n, cls, path):
     # warning because a document may want exactly that.
     col = 0
     for i, k in enumerate(kids):
-        span = min(max(int(_patched(k, cls).get("span", 1)), 1), cols)
+        span = min(max(int(_patched(doc, k, cls).get("span", 1)), 1), cols)
         if col + span > cols:
             out.append(("warn", f"{path}/{i}: a `span` of {span} does not fit "
                                 f"the {cols - col} column(s) left on its line, "
@@ -490,7 +572,7 @@ def _grid_findings(n, cls, path):
     # not an object. Almost nobody means that, and `fill` is the cell.
     for i, k in enumerate(kids):
         for axis in ("w", "h"):
-            if _pct(_patched(k, cls).get(axis)) is not None:
+            if _pct(_patched(doc, k, cls).get(axis)) is not None:
                 out.append(("warn", f"{path}/{i}: `{axis}` in percent inside a "
                                     f"grid is a share of the whole grid, not of "
                                     f"the cell — `fill` is the cell"))
@@ -516,16 +598,25 @@ def check_grid(doc, problems):
     otherwise one mistake is seven lines of output and the one that is a real
     patch failure is the hardest of them to spot."""
     for path, n in walk_doc(doc):
-        base = _grid_findings(n, None, path)
+        base = _grid_findings(doc, n, None, path)
         problems.extend(base)
         seen = {text for _, text in base}
-        patched = {c for c in CLASSES
-                   if c in n.get("when", {})
-                   or any(c in k.get("when", {}) for k in n.get("children", []))}
+        # A size class is worth a second reading of this container when
+        # anything it reads is patched for it - on the node, on a child, or
+        # inside a class either of them names (UI-19).
+        whens = [n.get("when", {})] + [k.get("when", {}) for k in n.get("children", [])]
+        for node in [n] + n.get("children", []):
+            whens += [b.get("when", {}) for b in _all_class_bodies(doc, node)]
+            # A `when` that swaps `s` is itself a reason to read this
+            # container again for that size class, even when neither the node
+            # nor the class it swaps in carries a `when` of its own.
+            whens += [{c: patch for c, patch in node.get("when", {}).items()
+                       if isinstance(patch, dict) and "s" in patch}]
+        patched = {c for c in CLASSES if any(c in w for w in whens)}
         for cls in CLASSES:
             if cls not in patched:
                 continue
-            for kind, text in _grid_findings(n, cls, path):
+            for kind, text in _grid_findings(doc, n, cls, path):
                 if text in seen:
                     continue
                 seen.add(text)
