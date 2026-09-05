@@ -16,6 +16,7 @@ error anywhere. Arithmetic here is cheaper than a mystery in the field.
     lumilangcheck <doc.json> [--manifest m.json] [--state s.json]
 """
 # @req FMT-1
+# @req FMT-2
 # @req CAP-1
 # @req LIC-1
 # The document this accepts or refuses is LumiLang, versioned by its own `lumilang`
