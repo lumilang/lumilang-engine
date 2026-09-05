@@ -287,6 +287,11 @@ static const cJSON *P(const ctx_t *c, const cJSON *node, const char *key)
 
 /* Resolve a value that may be a literal or a {"$": key} binding.
  *
+ * This is the whole of "named state, bound to widgets": a node names a key
+ * and reads whatever the state document carries under it, so a value can
+ * change without the layout being rewritten. What is missing is the cheap
+ * separate *message* - see DEV-3's note. @req DEV-3
+ *
  * A key beginning with "." reads the current `each` item instead of the
  * state: `{"$": ".name"}` inside a template is the item's `name`. Outside a
  * template there is no item, and the lookup resolves to nothing, which the
@@ -3041,6 +3046,9 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     const cJSON *root = cJSON_GetObjectItem(doc, "root");
     lv_obj_t *built = root ? build(&c, parent, root, FLOW_NONE) : NULL;
 
+    /* A payload that produced no nodes is what a silently-rejected document
+     * looks like, and showing it would replace a working screen with a blank
+     * one. Refused rather than displayed. @req DEV-5 */
     if (!built || report->nodes == 0) {
         return ESP_ERR_INVALID_RESPONSE;         /* refuse to show nothing */
     }
@@ -3139,6 +3147,10 @@ static void reason_screen(lv_obj_t *scr, esp_err_t refused, esp_err_t restore)
     lv_obj_center(l);
 }
 
+/* The document arrives here as a string this firmware did not compile in, and
+ * the widget tree is instantiated from it with no rebuild of anything. On the
+ * bench that string comes off the wire (sim_control.c's LUMILANG verb); in the
+ * product it is the view a composed plugin returns. @req DEV-2 */
 esp_err_t lumilang_render(const char *doc_json, const char *state_json,
                        lumilang_report_t *report)
 {
