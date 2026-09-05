@@ -1183,6 +1183,9 @@ typedef struct {
     int max;
 
     bool measured;
+    bool clamped;                 /* the budgeted window was reached and the
+                                    * container under-filled - reported once,
+                                    * see virt_window() */
     int pitch;                    /* item extent along the scroll axis, +gap */
     int ipl;                      /* items realised per line across it */
     int total_lines;
@@ -1205,6 +1208,41 @@ typedef struct {
 } lumilang_virt_state_t;
 
 #define LUMILANG_LAZY_MARGIN_ROWS 1
+
+/* The realised window: the most items a virtualised container will ever hold
+ * at once, whatever the length of the list behind it. @req UI-15 @req CAP-1
+ *
+ * This is the number cost_walk() charges an `each` instead of `each.max`, and
+ * it is the number virt_resync() below refuses to exceed. Those are the same
+ * call, deliberately - see the note above cost_walk() for why the bound has to
+ * be declared here and enforced there rather than predicted, and why that is
+ * the only shape that cannot under-estimate.
+ *
+ * Its two terms, in the units this file states everything a finger touches in:
+ *
+ *   LUMILANG_VIRT_VIEW_LINES  how many items can span a viewport. A list row is
+ *      at least a touch target tall - the 7 mm floor, TOUCH.md rule 1 - and
+ *      resolve_classes() already counts a panel's long side in units of that
+ *      floor, its top boundary being CLASS_WIDE_MM / 7 mm = fourteen targets.
+ *      So fourteen rows span any viewport the size-class ladder describes.
+ *      The `+ 1` after it is the straddle: a viewport that starts mid-row
+ *      touches one line more than it spans.
+ *
+ *   2 * margin             what virt_resync() realises either side of the
+ *      viewport, from the document's own `each.margin`. Read from the
+ *      document rather than assumed, because the document sets it.
+ *
+ * A wrapping container is not bounded here and is charged `max` as before:
+ * its window is items-per-line x lines, and items-per-line is a second
+ * unknown of exactly the kind this bound exists to avoid guessing at. */
+#define LUMILANG_VIRT_VIEW_LINES 14
+
+static int virt_window(int margin)
+{
+    if (margin < 0) margin = 0;
+    return LUMILANG_VIRT_VIEW_LINES + 1 + 2 * margin;
+}
+
 #define LUMILANG_VIRT_MAX 8
 static lv_obj_t          *s_virt_objs[LUMILANG_VIRT_MAX];
 static lumilang_virt_state_t *s_virt_states[LUMILANG_VIRT_MAX];
@@ -1458,6 +1496,52 @@ static void virt_resync(lv_obj_t *o, lumilang_virt_state_t *vt)
     int real_end = view_first + view_n + margin;
     if (real_end > items) real_end = items;
     int real_n = real_end > real_first ? real_end - real_first : 0;
+
+    /* The ceiling budget_check() charged, enforced - the half that makes the
+     * charge sound rather than optimistic. cost_walk() priced this container
+     * at virt_window(margin) items and the document was admitted on that
+     * basis; realising more would spend pool nobody budgeted for, which is
+     * the silent exhaustion CAP-1 exists to prevent.
+     *
+     * Clamping under-fills the viewport instead: the last rows the glass
+     * would have shown are not built, `view_n` still reports what the
+     * viewport spans, and `real_n` reports what was realised, so the dump
+     * shows the shortfall rather than hiding it. That is the erring
+     * direction the budget is required to err in - a short list is visible
+     * and recoverable where an exhausted pool is LV_ASSERT_MALLOC's
+     * `while (1)`.
+     *
+     * It can only bite where the bound above is beaten: rows shorter than
+     * the 7 mm touch floor, or a panel whose viewport spans more than the
+     * size-class ladder's top boundary. Both boards this project owns are
+     * `compact`, where the window is over twice what the viewport spans.
+     * Not applied to a wrapping container, which is charged `max` and so has
+     * no ceiling here to hold it to. */
+    if (!vt->wrap) {
+        int win = virt_window(margin);
+        if (vt->max < win) win = vt->max;
+        if (real_n > win) {
+            /* Warn on the visible defect and only on it, with the number the
+             * sentence names.
+             *
+             * `real_n` is `view_n` plus the margin either side, so a clamp
+             * that still reaches `view_n` costs prefetch and nothing the
+             * viewer can see - at `margin: 3` there are four view_n where
+             * exactly that happens. Logging "the container under-fills" there
+             * would assert something false, and a warning whose number
+             * disagrees with its own sentence is the defect this change
+             * removed from cost_walk(); it is not worth reintroducing one rung
+             * down. A trimmed margin is still visible in the dump's
+             * view_n/real_n pair, so it is reported, just not as a fault. */
+            if (win < view_n && !vt->clamped) {
+                vt->clamped = true;
+                ESP_LOGW(TAG, "each: the viewport spans %d items and the "
+                              "budgeted window is %d; the container "
+                              "under-fills by %d", view_n, win, view_n - win);
+            }
+            real_n = win;
+        }
+    }
 
     vt->pub.view_first = view_first;
     vt->pub.view_n = view_n;
@@ -2629,9 +2713,10 @@ static void build_layers(ctx_t *c, const cJSON *doc, int32_t disp_w, int32_t dis
  * the same failure one level closer in.
  *
  * The count is lumilangcheck's count_nodes() transliterated - a node is one
- * widget, a template under `each` is built once per `max` (16 when the
- * document does not say) because that is what the pool sees, and a layer costs
- * its holder, its scrim and its sheet before its first node.
+ * widget, a template under `each` is built once per item of the realised
+ * window (see virt_window() and the note in cost_walk()) because that is what
+ * the pool sees, and a layer costs its holder, its scrim and its sheet before
+ * its first node.
  *
  * It counts the document rather than the size class, which is deliberately
  * pessimistic: a `when` patch may hide a subtree on this panel, and counting
@@ -2718,6 +2803,28 @@ static size_t text_bytes(const cJSON *text)
  * different panel. */
 #define LUMILANG_GRID_CELL_BYTES 64
 
+/* Whether a virtualised `each` on this node could put more than one item on a
+ * line, in which case its window is not virt_window() and it keeps the `max`
+ * charge. `wrap` is reached through P() when the container is built, so a
+ * document may set it on one size class only; this counts the branch not
+ * taken, exactly as the section header says the budget does, and that is the
+ * safe direction here - a `wrap` anywhere makes the node dearer, not cheaper.
+ * (Contrast `t` and `cols`, where reading the document rather than the patch
+ * under-charges - the seam test_lumilang_algo.c records rather than endorses.) */
+static bool each_may_wrap(const cJSON *node)
+{
+    /* cJSON_IsTrue(), matching what build_children_inner() resolves `wrap` with,
+     * and not mere presence of the key: a document that writes `wrap: false`
+     * says it does not wrap, and charging it `max` for saying so would refuse
+     * long lists for nothing. NULL is false to cJSON_IsTrue(), so an absent key
+     * needs no separate test. */
+    if (cJSON_IsTrue(cJSON_GetObjectItem(node, "wrap"))) return true;
+    const cJSON *when = cJSON_GetObjectItem(node, "when"), *cls;
+    cJSON_ArrayForEach(cls, when)
+        if (cJSON_IsTrue(cJSON_GetObjectItem(cls, "wrap"))) return true;
+    return false;
+}
+
 static size_t cost_walk(const cJSON *node, int *nodes)
 {
     if (!cJSON_IsObject(node)) return 0;
@@ -2746,12 +2853,53 @@ static size_t cost_walk(const cJSON *node, int *nodes)
         const cJSON *mx = cJSON_GetObjectItem(each, "max");
         int max = cJSON_IsNumber(mx) ? (int) mx->valuedouble : LUMILANG_EACH_DEFAULT_MAX;
         if (max < 0) max = 0;
+
+        /* The realised window, not `max`. This charged `max` because that is
+         * what the eager builder built; the virtualised builder never builds
+         * `max`, it builds what virt_resync() decides the viewport spans plus
+         * `margin` either side, and that window is all the pool ever holds.
+         *
+         * Charging `max` priced a 200-room list at 800 widgets and refused
+         * it, so a virtualised list was refused at exactly the N a literal
+         * one was - virtualisation raised the longest renderable list from 35
+         * to 35, and the feature could not be used on the lists it exists
+         * for. ~/research/lumilang-virt-redesign.md section 2.3 measures that.
+         *
+         * Why this cannot under-estimate, which is the whole difficulty:
+         * budget_check() runs before anything is built, so the window cannot
+         * be measured here - `pitch` comes from laying out one template copy
+         * and `viewport` from the container's own layout, and neither exists
+         * yet. A bound that predicted them and predicted low would admit a
+         * document that exhausts the pool while drawing, which is strictly
+         * worse than refusing a list. So the window is not predicted: it is
+         * declared by virt_window() and *enforced* by virt_resync(), which
+         * will not realise more than the same call returns. The charge and
+         * the realisation cannot disagree because they are one number with
+         * two callers - the discipline the node count and the byte cost in
+         * this function already share.
+         *
+         * min() with `max`, so a document whose `max` already sits inside the
+         * window is charged exactly what it is charged today. Every document
+         * and fixture in this tree is in that case; only a list longer than
+         * the window moves, and those are the ones that do not render at all
+         * today. @req UI-15 @req CAP-1 */
+        int charged = max;
+        if (!each_may_wrap(node)) {
+            const cJSON *ov = cJSON_GetObjectItem(each, "overflow");
+            bool paged = cJSON_IsString(ov) && !strcmp(ov->valuestring, "page");
+            const cJSON *mg = cJSON_GetObjectItem(each, "margin");
+            int margin = cJSON_IsNumber(mg) ? (int) mg->valuedouble
+                       : (paged ? 0 : LUMILANG_LAZY_MARGIN_ROWS);
+            int win = virt_window(margin);
+            if (win < charged) charged = win;
+        }
+
         int one = 0;
         size_t each_bytes = cost_walk(cJSON_GetArrayItem(kids, 0), &one);
         if (cJSON_IsNumber(cJSON_GetObjectItem(node, "cols")))
             each_bytes += LUMILANG_GRID_CELL_BYTES;
-        *nodes += one * max;
-        return own + (size_t) max * each_bytes;
+        *nodes += one * charged;
+        return own + (size_t) charged * each_bytes;
     }
 
     /* Every direct child of a grid carries a cell. Counted off the document's

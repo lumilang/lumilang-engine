@@ -208,11 +208,47 @@ def check_capability(doc, man, problems):
 
 # --- budget -----------------------------------------------------------------
 
+#: The realised window, mirroring panel/main/lumilang.c's virt_window(). Fourteen
+#: items span a viewport (the size-class ladder's top boundary, CLASS_WIDE_MM
+#: over the 7 mm touch floor), one more for the straddle, and `margin` either
+#: side. lumilang.c both charges this and refuses to realise past it, so the two
+#: agree by construction there; the constants are restated here because this
+#: file cannot read them, exactly as the 16 below already is.
+VIRT_VIEW_LINES = 14
+
+
+def each_window(node):
+    """How many copies of the template `node`'s `each` is charged.
+
+    The renderer virtualises every `each`: it builds what the viewport spans
+    plus `margin` either side, never `max`, so charging `max` refused a list
+    at exactly the length a literal one was refused at. panel/main/lumilang.c's
+    cost_walk() charges min(max, window) and its virt_resync() will not
+    realise more than that window, so the panel cannot spend more pool than
+    it was charged for. This has to arrive at the same number, or the checker
+    refuses a document the panel would draw. @req UI-15 @req CAP-1
+
+    A wrapping container keeps the `max` charge: its window is
+    items-per-line x lines and items-per-line is a second unknown. `wrap` is
+    a patchable property, so a `wrap: true` in any `when` branch counts - the
+    safe direction, since it only ever makes the node dearer. `wrap: false`
+    does not: lumilang.c resolves this with cJSON_IsTrue(), and a document that
+    says it does not wrap must not be charged `max` for saying so.
+    """
+    each = node["each"]
+    max_items = each.get("max", 16)
+    if node.get("wrap") is True or any(
+            patch.get("wrap") is True for patch in node.get("when", {}).values()):
+        return max_items
+    margin = each.get("margin", 0 if each.get("overflow") == "page" else 1)
+    return min(max_items, VIRT_VIEW_LINES + 1 + 2 * max(margin, 0))
+
+
 def count_nodes(node):
     """Widgets this node will become. A template under `each` is built once
-    per item up to `max` (16 when the document does not say), and that is
-    what the pool sees; the checker has to count the same way or a list of
-    rooms passes with 20 nodes and exhausts the pool with 200.
+    per item of the realised window (each_window() above), and that is what
+    the pool sees; the checker has to count the same way or a list of rooms
+    passes here and is refused by the panel.
 
     A `button` or an `arc` that carries `text` is two widgets and not one: the
     renderer centres a label inside it (lumilang.c, build()), counts it in its own
@@ -226,7 +262,7 @@ def count_nodes(node):
         own += 1
     kids = node.get("children", [])
     if "each" in node and kids:
-        return own + node["each"].get("max", 16) * count_nodes(kids[0])
+        return own + each_window(node) * count_nodes(kids[0])
     return own + sum(count_nodes(k) for k in kids)
 
 
