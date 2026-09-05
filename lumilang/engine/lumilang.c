@@ -13,6 +13,7 @@
  */
 #include "lumilang.h"
 /* @req UI-1 */
+/* @req FMT-1 */
 
 #include <stdint.h>
 #include <stdio.h>

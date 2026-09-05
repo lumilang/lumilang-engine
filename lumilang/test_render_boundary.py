@@ -131,7 +131,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # is how a ratchet stops turning. They come under this rule the day that
 # code moves into panel/, which is what the register already says will
 # happen to it. android/ belongs to no project in the register at all.
-ROOTS = ["lumilang", "panel", "plugin", "plugin-host"]
+ROOTS = ["lumilang", "panel", "plugin"]
 SKIP = {"build", "managed_components", "__pycache__", ".git", "node_modules"}
 SUFFIXES = {".c", ".h", ".cpp", ".hpp", ".cc"}
 
@@ -141,8 +141,9 @@ SUFFIXES = {".c", ".h", ".cpp", ".hpp", ".cc"}
 #    it is a file list rather than a directory: the renderer is NOT in
 #    lumilang/. lumilang/ is the format and its validators; the renderer that a
 #    panel actually runs is panel/main/lumilang.c, 157 KB of it, and
-#    lumilang/renderer/ is a 17 KB reference copy. Writing the rule as "only
-#    lumilang/ may import LVGL" would have been false on the day it was written.
+#    lumilang/renderer/ was a 17 KB reference copy of it until that duplicate
+#    was deleted on 2026-09-04. Writing the rule as "only lumilang/ may import
+#    LVGL" would have been false on the day it was written.
 #
 #    lumilang_dump is here because reading a built tree back is the other half
 #    of building it: the widget-tree dump every checker in lumilang/ grades is
@@ -169,13 +170,13 @@ RENDERER = [
 ]
 
 # 2. The port: the code that brings LVGL up and runs it. One per target,
-#    plus the two host answers to the same board.h.
+#    plus the host answer to the same board.h. plugin-host/main/main.c was
+#    the second host answer until plugin-host/ was deleted on 2026-09-04.
 PORT = [
     "panel/main/board.h",
     "panel/main/board_qemu.c",
     "panel/main/panel_display.c",
     "plugin/host/board/host_board.c",
-    "plugin-host/main/main.c",
 ]
 
 # What the port may name, and nothing else. Prefixes for the four families
@@ -323,12 +324,6 @@ ALLOW = {
         "the largest crossing in the tree and the one genuinely blocked - the "
         "drawing half goes when lumilang has a named system layer and declared "
         "transitions, and the recogniser remnant reclassifies into the port"),
-    "lumilang/renderer/lumilang.c": (DELETE,
-        "a stale duplicate of the renderer that nothing builds or references "
-        "and that has already diverged (lumilang/CLAUDE.md); blocked on no lumilang "
-        "capability whatever - delete the directory"),
-    "lumilang/renderer/lumilang.h": (DELETE,
-        "the stale duplicate's header, same, and blocked on nothing either"),
 }
 
 # The size of the debt, kept as two numbers because it is two debts. Changing
@@ -337,7 +332,7 @@ ALLOW = {
 # a lumilang coverage gap, and the day lumilang covers it these files go away rather
 # than getting rewritten.
 EXPECTED_MIGRATE = 14
-EXPECTED_DELETE = 3
+EXPECTED_DELETE = 1
 
 INCLUDE = re.compile(r'^\s*#\s*include\s+[<"]([^>"]+)[>"]', re.M)
 LVHEADER = re.compile(r'(^|/)(lvgl|lv_[a-z0-9_]+)\.h$')

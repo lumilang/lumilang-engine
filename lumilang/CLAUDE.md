@@ -5,12 +5,13 @@ layout. `SPEC.md` is the format, `TOUCH.md` the finger-imposed design rules
 (stated as checkable numbers), `lumilang.schema.json` the schema. Deliberately
 not the LVGL XML Specification, for licence reasons (LIC-1).
 
-## The one warning that matters
+## Where the renderer is
 
-**The live renderer is `panel/main/lumilang.c`.** `lumilang/renderer/lumilang.c` is a
-stale duplicate nothing builds or references — it has already diverged. Do
-not edit it expecting anything to change; if you touch rendering, work in
-`panel/main/`.
+**The renderer is `panel/main/lumilang.c`, and it is the only one.** This
+directory owns the format — the spec, the schema, the checkers — and the code
+that reads a document lives in the panel. There was a second copy here until
+2026-09-04; it built nowhere, had already diverged, and was deleted rather
+than kept as a thing to edit by mistake.
 
 ## The checkers
 
@@ -30,8 +31,7 @@ not edit it expecting anything to change; if you touch rendering, work in
   not the panel's. Five classes may name an `lv_*` symbol (the renderer,
   the port, the `lvmock` double and the test that asserts against it,
   generated/vendored code, and the benchmark that measures LVGL itself);
-  everything else in `lumilang/`, `panel/`, `plugin/` and `plugin-host/`
-  fails. The files that break it today are seeded in an allowlist that
+  everything else in `lumilang/`, `panel/` and `plugin/` fails. The files that break it today are seeded in an allowlist that
   can only shrink, each line carrying the route that retires it —
   `migrate` (the file stops naming LVGL) or `delete` (the file goes,
   once lumilang covers its work). The two are counted, printed and failed

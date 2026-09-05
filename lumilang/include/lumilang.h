@@ -8,6 +8,14 @@
  * no XML loader, so it runs on any LVGL 9.x and does not pin the project to
  * 9.4.
  */
+/* @req LIC-1 */
+/* This is the shipping renderer, and it is where that constraint is met: the
+ * document it takes is LumiLang - the format lumilang/SPEC.md defines and
+ * lumilang/lumilang.schema.json validates - and nothing here reads or writes an LVGL
+ * XML Specification document. The marker used to sit only on the pre-merge
+ * copy of this renderer, which nothing built and which has since been
+ * deleted; a licence constraint anchored solely in dead code is a constraint
+ * nobody is holding. */
 #include <stdbool.h>
 #include <stddef.h>
 #include "esp_err.h"
@@ -33,8 +41,9 @@ typedef struct {
 } lumilang_report_t;
 
 /* Called when a document emits, with the verb it chose and the id of the node
- * it came from. The renderer stays ignorant of what is listening: plugin-host
- * points this at the plugin runtime, and lumilang-render/ points it nowhere. */
+ * it came from. The renderer stays ignorant of what is listening: main.c
+ * points this at the plugin runtime, and a host-tier build that has no
+ * runtime points it nowhere. */
 typedef void (*lumilang_emit_cb_t)(const char *verb, const char *from);
 void lumilang_set_emit_cb(lumilang_emit_cb_t cb);
 

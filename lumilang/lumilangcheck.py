@@ -17,6 +17,11 @@ error anywhere. Arithmetic here is cheaper than a mystery in the field.
 """
 # @req FMT-1
 # @req CAP-1
+# @req LIC-1
+# The document this accepts or refuses is LumiLang, versioned by its own `lumilang`
+# field and specified in SPEC.md, and the schema it is held against is this
+# project's own. Nothing here parses or emits an LVGL XML Specification
+# document.
 import argparse
 import json
 import re
