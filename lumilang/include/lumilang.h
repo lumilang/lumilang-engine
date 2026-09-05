@@ -304,6 +304,32 @@ esp_err_t lumilang_render_into(lv_obj_t *parent, const char *doc_json,
  * values for bindings and may be NULL, in which case bound properties fall
  * back to the document's declared defaults.
  *
+ * Not always onto a fresh screen, and this is the one thing a caller has to
+ * know about it. When the document text is unchanged and only the state
+ * moved, and the change reaches nothing but bound *values* - a label's text,
+ * a bar's reading, a disabled state - the widgets already on the glass are
+ * patched in place and no screen is built or loaded. Anything structural
+ * (a `hidden` or a conditional style resolving differently, an `each`, a
+ * layer, a verb bound out of the state, any change of geometry, density,
+ * scale, shape or bar inset, or any change to the document text) takes the
+ * full rebuild below, unchanged. panel/main/lumilang.c's "a state change,
+ * patched in" states the whole list.
+ *
+ * What that means for a caller:
+ *
+ *  - `lv_screen_active()` does not change across such a render, and neither
+ *    do the widget pointers. A press in flight is not lost, and a scrolled
+ *    list stays where the person left it without going through
+ *    collect_scroll/restore_scroll at all.
+ *  - `*report` is the report of the screen that is up - the same value
+ *    lumilang_last_report() returns, exactly as the unchanged-document skip
+ *    already answers. It describes a build that did not happen, and it is
+ *    still correct: the fallbacks above are precisely the cases in which a
+ *    rebuild could have produced different counts, so a patched render's
+ *    node, exclusion, inset, unknown-type, ignored-property, motion, layer
+ *    and truncation counts are what a rebuild would have reported. What it
+ *    is not is a measurement taken during this call.
+ *
  * On failure the glass is never left blank (DEV-9), but what is on it is not
  * the same screen object as before: a screen this file built is deleted
  * before its replacement is built, so that a redraw is not charged for two

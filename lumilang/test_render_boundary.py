@@ -221,9 +221,17 @@ PORT_NAMES = {
 #    its first section that a *share* measured this way has the wrong
 #    denominator and must be re-taken against real LVGL, which is a separate
 #    link of the same driver and adds no LVGL name to this file.
+#    panel/test/test_lumilang_dev3.c is the same class, for the same reason.
+#    It asserts DEV-3's "updating a subject redraws only the widgets bound
+#    to it", and the only way to express "did this rebuild the tree" is to
+#    read lv_screen_active() beside lvmock_serial() and lvmock_created():
+#    seven of its LVGL names are exactly that pairing. The assertion *is*
+#    the LVGL name, with LVGL faked away, so there is nothing to migrate it
+#    to and it would sit in a shrinking list forever.
 DOUBLE = [
     "panel/test/lvmock/",
     "panel/test/test_lumilang_algo.c",
+    "panel/test/test_lumilang_dev3.c",
     "panel/test/lumilangprof/bench_lumilang.c",
 ]
 

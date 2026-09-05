@@ -56,6 +56,12 @@ typedef struct {
      * item 0 like any other instance - the template's ids do not, because the
      * block describes the template itself and not a realised copy of it. */
     bool template_mode;
+    /* Whether this build is the one that produces the active screen, and so
+     * the one whose state reads are worth recording for a later patch. False
+     * for a sheet (lumilang_render_into), whose widgets are somebody else's
+     * container and are not what lumilang_render() would be patching. See "a
+     * state change, patched in" below. */
+    bool record;
 } ctx_t;
 
 /* ---------------------------------------------------------------- theme --- */
@@ -328,6 +334,160 @@ static bool truthy(const ctx_t *c, const cJSON *v)
     if ((t = cJSON_GetObjectItem(v, "gt"))) return n >  t->valuedouble;
     if ((t = cJSON_GetObjectItem(v, "lt"))) return n <  t->valuedouble;
     return cJSON_IsNumber(val) && val->valuedouble != 0;
+}
+
+/* ----------------------------------------- a state change, patched in ----- */
+
+/* A state change should not rebuild the tree.
+ *
+ * `lumilang_render()` skips only when the document text AND the state text are
+ * byte-identical. Everything else - a clock ticking, a keypad digit, a
+ * progress percentage - re-parsed the document, tore the screen down and
+ * built every widget again. Measured on the host with real LVGL linked
+ * (~/research/lumilang-host-profile.md): one render of a 38-widget keypad is
+ * 8.2 M instructions and `build_screen` is 93% of it, with
+ * `lv_obj_get_style_prop` alone at 42.7%. The cost is *building the tree*,
+ * not deciding what to build, so the win is not doing it.
+ *
+ * The mechanism, and why it is this one. A second traversal that mirrored
+ * build()'s structure would be a second function that has to agree with the
+ * first forever, and build() does not emit one widget per node - a button is
+ * a button wrapping a label. Two walks that must agree is a bug this project
+ * already has a name for. So build() RECORDS, as a side effect of building,
+ * every place it resolved a value out of the state: the widget, what it set,
+ * and the document node that carries the binding. A later render with the
+ * same document text re-resolves that flat list against the new state, and
+ * calls only the setters whose values moved.
+ *
+ * It cannot drift from build(), because build() is what populates it.
+ *
+ * Two kinds of entry, and the difference is the whole safety story:
+ *
+ *   a VALUE entry can be patched - a label's text, a bar's reading, a
+ *     disabled state. The tree is the same shape either way.
+ *   a COND entry cannot. A `hidden` binding, a conditional style, an `each`
+ *     array: a different answer means a different tree. Every one of these is
+ *     re-resolved first, and if any of them moved, nothing is touched and the
+ *     caller takes the full rebuild, unchanged.
+ *
+ * And some builds record nothing patchable at all - `lumip_off()` - because
+ * something in them cannot be reasoned about this cheaply: an `each` (whose
+ * items are realised lazily by lumilang_virt_*, outside build()), a document
+ * with layers, a verb bound out of the state (the string the widget holds
+ * points into a state this path would free), or more bindings than the table
+ * holds. Those documents keep the behaviour they had.
+ *
+ * A missed fast path costs some instructions. A wrong one puts a stale screen
+ * in front of a person. Everything above is written the first way round.
+ *
+ * @req DEV-3 - "updating a subject redraws only the widgets bound to it".
+ * That line was accepted on ui-client/, the reference firmware, and was not
+ * true of this renderer: until this existed, panel/ answered every named-state
+ * change by rebuilding the document. This is where it becomes true here, for
+ * the structure-stable case, and says out loud where it is still not.
+ */
+
+/* A bound on bound *properties*, not on nodes, and it is sized to what the
+ * documents in this tree actually ask for rather than to a round number.
+ * Counted over every `*.lumi.json` here and every screen the panel builds
+ * for itself: the widest is a remote's key pad at 21 (12 bound texts and 9
+ * bound `hidden`), the panel's own screens peak at 5, a clock is 6 and a
+ * keypad is 1. Thirty-two is half as much again as the widest, and the cost
+ * of being wrong about that is a screen that rebuilds the way it always did.
+ *
+ * The cost of being right is 32 x sizeof(lumip_entry_t) of **static internal
+ * DRAM**, always resident: 12 bytes an entry on the target's 32-bit
+ * pointers, so 384 bytes. It is deliberately not the heap and not the LVGL
+ * pool - a render must not be able to fail for want of this, and the pool is
+ * the scarcest thing on the board (`CLAUDE.md`, "Internal RAM is scarce").
+ * ~/research/lumilang-fastpath.md carries the link-time measurement.
+ *
+ * Overflowing is a FALLBACK, never a truncation: lumip_add() turns the whole
+ * build's recording off rather than recording a prefix of it, because a
+ * table that held some of a screen's bindings and not the rest would patch
+ * some widgets and leave others stale, which is the one outcome this whole
+ * path is written to avoid. */
+#define LUMILANG_FAST_ENTRIES 32
+
+typedef enum {
+    LUMIP_TEXT = 1,    /* a label's own text                                    */
+    LUMIP_TEXT_SUB,    /* the label build() makes for an arc's or button's text */
+    LUMIP_VALUE_ARC, LUMIP_VALUE_BAR, LUMIP_VALUE_SLIDER, LUMIP_VALUE_TOGGLE,
+    LUMIP_DISABLED,    /* LV_STATE_DISABLED                                     */
+    LUMIP_COND,        /* structural: this must resolve the same way again      */
+} lumip_kind_t;
+
+/* `spec` is a POINTER INTO THE RETAINED PARSED DOCUMENT, and that is a
+ * constraint on a change somebody will want to make.
+ *
+ * The largest single RAM win available in this file is to stop retaining the
+ * parsed document once a screen is built: `s_doc_owned`, `s_state_owned`,
+ * `s_doc_txt` and `s_state_txt` hold 5-25 KB of internal DRAM for as long as a
+ * screen is up and beyond it - measured at 13.9 KB resident with the clock up,
+ * against about 1.5 KB if the tree went and only what points at it stayed
+ * (~/research/reports/lumilang-vs-raw-lvgl.md). On a board with 36-47 KB free
+ * that is the difference between one document and three.
+ *
+ * This table is one of the two things standing in the way, and it is the
+ * cheaper one to fix: fast_patch() re-resolves each binding by walking `spec`
+ * against the state, so every entry here is a live pointer into the cJSON tree
+ * and freeing that tree turns all of them into dangling reads on the next
+ * state change. Making the entries **self-contained** - carrying the resolved
+ * key and the comparison it needs, rather than a pointer - is what unblocks
+ * it, and it is about 500 bytes more static DRAM on the widest document in
+ * this tree (32 entries x the longest key), against 5-25 KB of heap returned.
+ *
+ * Do not free the document without doing that first, and do not "simplify"
+ * this struct into holding a `const char *` borrowed from the tree either -
+ * that is the same pointer with a different type. #183 records the same
+ * constraint for `P()`'s memo; the two have to be retired together or not at
+ * all. @req DEV-3 */
+typedef struct {
+    lv_obj_t    *obj;    /* NULL for a COND on a node that was not built */
+    const cJSON *spec;   /* the binding, in the retained document        */
+    uint8_t      kind;
+    bool         was;    /* LUMIP_COND: how it resolved when it was built   */
+} lumip_entry_t;
+
+static lumip_entry_t s_fp[LUMILANG_FAST_ENTRIES];
+static int  s_n_fp;
+static bool s_lumip_broken;   /* this build holds something not patchable  */
+static bool s_lumip_valid;    /* the table describes the screen on the glass */
+
+/* Whether `v` is a binding that reads the *state*, rather than a literal or a
+ * `.item` binding (which reads an `each` scope, and an `each` takes the whole
+ * document off this path anyway). This is the one predicate that decides
+ * whether a resolution is worth recording, and it is deliberately the same
+ * question bound() asks. */
+static bool state_binding(const cJSON *v)
+{
+    if (!cJSON_IsObject(v)) return false;
+    const cJSON *k = cJSON_GetObjectItem(v, "$");
+    return cJSON_IsString(k) && k->valuestring[0] != '.';
+}
+
+/* This build cannot be patched. Not a warning: for a document with a list or
+ * a layer it is the normal and correct answer, on every render. */
+static void lumip_off(void)
+{
+    s_lumip_broken = true;
+}
+
+static void lumip_add(ctx_t *c, lv_obj_t *o, const cJSON *spec, lumip_kind_t kind,
+                   bool was)
+{
+    if (!c->record || s_lumip_broken) return;
+    if (s_n_fp >= LUMILANG_FAST_ENTRIES) {
+        ESP_LOGD(TAG, "more than %d bound properties: this document rebuilds",
+                 LUMILANG_FAST_ENTRIES);
+        lumip_off();
+        return;
+    }
+    s_fp[s_n_fp].obj = o;
+    s_fp[s_n_fp].spec = spec;
+    s_fp[s_n_fp].kind = (uint8_t) kind;
+    s_fp[s_n_fp].was = was;
+    s_n_fp++;
 }
 
 /* ------------------------------------------------------------- sizing ----- */
@@ -898,7 +1058,13 @@ static void apply_style_ref(ctx_t *c, lv_obj_t *o, const cJSON *ref)
         const cJSON *r;
         cJSON_ArrayForEach(r, ref) apply_style_ref(c, o, r);
     } else if (cJSON_IsObject(ref) && cJSON_GetObjectItem(ref, "$")) {
-        const cJSON *branch = cJSON_GetObjectItem(ref, truthy(c, ref) ? "then" : "else");
+        /* Structural, not a value. Swapping `lit` for `dim` in place would
+         * mean unsetting whatever the branch that is going out had set, and a
+         * style does not record what it set. A condition that resolves
+         * differently rebuilds. */
+        bool on = truthy(c, ref);
+        if (state_binding(ref)) lumip_add(c, o, ref, LUMIP_COND, on);
+        const cJSON *branch = cJSON_GetObjectItem(ref, on ? "then" : "else");
         if (branch) apply_style_ref(c, o, branch);
     }
 }
@@ -1167,6 +1333,13 @@ static const char *action_verb(ctx_t *c, const cJSON *act)
     if (!cJSON_IsObject(act)) return NULL;
     const cJSON *emit = cJSON_GetObjectItem(act, "emit");
     if (emit) {
+        /* A verb bound out of the state is a `char *` INTO the state, hung on
+         * an event callback that outlives this call. The patch path adopts a
+         * new state and frees the old one, and nothing here can go back and
+         * re-point that callback - so a document that binds a verb keeps the
+         * full rebuild, which is what keeps the pointer and the state the
+         * same age. */
+        if (c->record && state_binding(emit)) lumip_off();
         const cJSON *v = bound(c, emit);
         if (cJSON_IsString(v) && v->valuestring[0]) return v->valuestring;
         ESP_LOGW(TAG, "emit resolves to no verb");
@@ -1744,6 +1917,15 @@ static void build_children_inner(ctx_t *c, lv_obj_t *o, const cJSON *node, flow_
         cJSON_ArrayForEach(k, kids) build(c, o, k, flow);
         return;
     }
+    /* A list is off the patch path entirely, and this is the widest of the
+     * fallbacks by design. Every `each` here is virtualised: its items are
+     * realised and freed by virt_resync() as the container scrolls, long
+     * after build() has returned, so a recorded widget pointer inside one is
+     * a pointer with a lifetime this file does not control. The design note's
+     * "compare the array's length" would catch a list that grew; it would not
+     * catch a realised item that had been recycled underneath the entry.
+     * @req UI-15 */
+    if (c->record) lumip_off();
     const cJSON *tmpl = cJSON_IsArray(kids) ? cJSON_GetArrayItem(kids, 0) : NULL;
     if (!tmpl || cJSON_GetArraySize(kids) != 1) {
         ESP_LOGW(TAG, "each needs exactly one template child, has %d",
@@ -1907,8 +2089,13 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
     if (!cJSON_IsString(tv)) return NULL;
     const char *t = tv->valuestring;
 
+    /* Recorded before the early return, and that is the point: a node that is
+     * hidden right now builds nothing, so a later state that unhides it is a
+     * widget appearing out of nothing. The entry is what notices. */
     const cJSON *hid = P(c, node, "hidden");
-    if (hid && (cJSON_IsTrue(hid) || truthy(c, hid))) return NULL;
+    bool is_hidden = hid && (cJSON_IsTrue(hid) || truthy(c, hid));
+    if (state_binding(hid)) lumip_add(c, NULL, hid, LUMIP_COND, is_hidden);
+    if (is_hidden) return NULL;
 
     lv_obj_t *o = NULL;
     bool container = false, is_spacer = false;
@@ -2114,9 +2301,13 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
      * enabled:false, which is what lets uicheck tell a control that is
      * deliberately off from one that is broken. */
     const cJSON *dis = P(c, node, "disabled");
-    if (dis && (cJSON_IsTrue(dis) || truthy(c, dis))) {
+    bool is_disabled = dis && (cJSON_IsTrue(dis) || truthy(c, dis));
+    if (is_disabled) {
         lv_obj_add_state(o, LV_STATE_DISABLED);
     }
+    /* A value, not structure: the node stays where it is either way, so this
+     * one is patched rather than rebuilt. */
+    if (state_binding(dis)) lumip_add(c, o, dis, LUMIP_DISABLED, is_disabled);
 
     /* --- layout --- */
     if (flow == FLOW_GRID) {
@@ -2293,10 +2484,16 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
             if (b) max = (int32_t) b->valuedouble;
         }
         int32_t v = cJSON_IsNumber(n) ? (int32_t) n->valuedouble : min;
-        if (!strcmp(t, "arc"))    { lv_arc_set_range(o, min, max);    lv_arc_set_value(o, v); }
-        if (!strcmp(t, "bar"))    { lv_bar_set_range(o, min, max);    lv_bar_set_value(o, v, LV_ANIM_OFF); }
-        if (!strcmp(t, "slider")) { lv_slider_set_range(o, min, max); lv_slider_set_value(o, v, LV_ANIM_OFF); }
-        if (!strcmp(t, "toggle") && v) lv_obj_add_state(o, LV_STATE_CHECKED);
+        lumip_kind_t k = 0;
+        if (!strcmp(t, "arc"))    { lv_arc_set_range(o, min, max);    lv_arc_set_value(o, v); k = LUMIP_VALUE_ARC; }
+        if (!strcmp(t, "bar"))    { lv_bar_set_range(o, min, max);    lv_bar_set_value(o, v, LV_ANIM_OFF); k = LUMIP_VALUE_BAR; }
+        if (!strcmp(t, "slider")) { lv_slider_set_range(o, min, max); lv_slider_set_value(o, v, LV_ANIM_OFF); k = LUMIP_VALUE_SLIDER; }
+        if (!strcmp(t, "toggle")) { if (v) lv_obj_add_state(o, LV_STATE_CHECKED); k = LUMIP_VALUE_TOGGLE; }
+        /* Only when a widget actually took the number: `value` on a kind that
+         * does not read it set nothing, so there is nothing to patch and
+         * count_ignored() has already said so. The range is the document's
+         * and does not move, so the patch re-sets the value alone. */
+        if (k && state_binding(val)) lumip_add(c, o, val, k, false);
     }
 
     const cJSON *txt = P(c, node, "text");
@@ -2305,6 +2502,11 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
         const char *str = cJSON_IsString(s) ? s->valuestring : NULL;
         if (!strcmp(t, "label")) {
             lv_label_set_text(o, str ? str : "");
+            /* A label always exists, whatever the state resolves to - an
+             * absent key is the empty string, not an absent widget - so this
+             * is a value entry with no condition attached to it. LVGL copies
+             * the text, so nothing here points into the state. */
+            if (state_binding(txt)) lumip_add(c, o, txt, LUMIP_TEXT, false);
 
             /* What a label does with text it has no room for, and how many
              * lines it may take. LVGL's default is to wrap forever, which on
@@ -2361,6 +2563,17 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, const cJSON *node, flow_t pfl
             apply_styles(c, l, node);
             batch_finish(l);
             c->rep->nodes++;
+            /* This label exists only because the text resolved to a string.
+             * The patch keeps that side condition: a state that resolves it
+             * to nothing is a widget that should not be here, and that is a
+             * rebuild - see fast_patch(). */
+            if (state_binding(txt)) lumip_add(c, l, txt, LUMIP_TEXT_SUB, true);
+        } else if (state_binding(txt)) {
+            /* Bound, and it resolved to nothing, so no label was made. A
+             * later state with a string in it is a widget appearing, which
+             * the recording cannot express - there is no widget to hang the
+             * entry on. Rebuild. */
+            if (c->record) lumip_off();
         }
     }
 
@@ -2767,6 +2980,13 @@ static void build_layers(ctx_t *c, const cJSON *doc, int32_t disp_w, int32_t dis
 {
     const cJSON *layers = cJSON_GetObjectItem(doc, "layers"), *l;
     if (!cJSON_IsArray(layers)) return;
+    /* Layers are off the patch path too. Their widgets are not on the screen
+     * - they are on lv_layer_top(), owned by s_layer_objs and torn down by
+     * layers_clear() - so "the screen we built is the one on the glass" says
+     * nothing about whether they are still there. Their `hidden` binding is
+     * state-driven and structural in any case, so most layered documents
+     * would fall back on the condition alone; this makes it all of them. */
+    if (c->record) lumip_off();
     cJSON_ArrayForEach(l, layers) {
         const cJSON *hid = cJSON_GetObjectItem(l, "hidden");
         if (hid && (cJSON_IsTrue(hid) || truthy(c, hid))) continue;
@@ -3325,7 +3545,7 @@ static esp_err_t parse_doc(const char *doc_json, const char *state_json, parsed_
  * for as long as the widgets are, and decides where. */
 static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
                              lumilang_report_t *report, int32_t inset,
-                             bool with_layers)
+                             bool with_layers, bool record)
 {
     memset(report, 0, sizeof(*report));
     /* The per-render pools: instance ids and nav verbs are handed out from
@@ -3333,6 +3553,14 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     s_n_inst_ids = 0;
     s_n_navs = 0;
     s_n_virt = 0;
+    /* And, on the screen path only, the record of what this build resolved
+     * out of the state. A sheet leaves it alone: it is not what
+     * lumilang_render()'s patch would be patching, and clearing it here would
+     * mean pulling down the settings sheet cost the screen its fast path. */
+    if (record) {
+        s_n_fp = 0;
+        s_lumip_broken = false;
+    }
 
     int32_t disp_w = lv_display_get_horizontal_resolution(NULL);
     int32_t disp_h = lv_display_get_vertical_resolution(NULL);
@@ -3345,7 +3573,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
 
     cJSON *doc = p->doc;
     ctx_t c = { .styles = cJSON_GetObjectItem(doc, "styles"),
-                .state = p->state, .rep = report };
+                .state = p->state, .rep = report, .record = record };
     resolve_classes(&c, disp_w, disp_h);
 
     /* From here to the batch_end() below, every lv_obj_set_style_*() writes
@@ -3415,7 +3643,7 @@ static cJSON *s_doc_owned, *s_state_owned;
  * gave up, which the caller cleans or deletes. */
 static esp_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_report_t *report)
 {
-    esp_err_t err = render_tree(scr, p, report, s_safe_inset, true);
+    esp_err_t err = render_tree(scr, p, report, s_safe_inset, true, true);
     if (err != ESP_OK) return err;
     /* Layout first, then put each list back where it was: scrolling to an
      * offset means nothing until the content has a height. */
@@ -3444,6 +3672,12 @@ static void adopt_screen(lv_obj_t *scr, parsed_t *p, const lumilang_report_t *re
 {
     lv_obj_add_event_cb(scr, on_screen_deleted, LV_EVENT_DELETE, NULL);
     s_scr = scr;
+
+    /* The recording is only worth anything once the tree it describes is the
+     * tree on the glass, which is exactly here. A build that gave up halfway
+     * left a partial table; it is never marked valid, because this line is
+     * not reached. */
+    s_lumip_valid = !s_lumip_broken;
 
     cJSON_Delete(s_doc_owned);
     s_doc_owned = p->doc;
@@ -3482,6 +3716,111 @@ static void reason_screen(lv_obj_t *scr, esp_err_t refused, esp_err_t restore)
     lv_obj_center(l);
 }
 
+/* The number a `value` binding resolves to, exactly as build() computes it:
+ * the bound number, or the declared minimum when the state has nothing. The
+ * range itself is the document's and does not move between two renders of the
+ * same document text, so the patch never re-sets it. */
+static int32_t bound_value(const ctx_t *c, const cJSON *val)
+{
+    const cJSON *n = bound(c, val);
+    const cJSON *a = cJSON_GetObjectItem(val, "min");
+    int32_t min = a ? (int32_t) a->valuedouble : 0;
+    return cJSON_IsNumber(n) ? (int32_t) n->valuedouble : min;
+}
+
+/* Re-resolve everything the last build read out of the state, and if the tree
+ * a rebuild would produce is the same tree that is already up, move the
+ * values that moved and nothing else.
+ *
+ * Returns false having changed NOTHING at all, so the caller can fall back to
+ * the full rebuild with the glass exactly as it found it. That is why it is
+ * two passes: every structural entry is checked before any setter is called.
+ *
+ * The previous value is read back off the widget rather than kept in the
+ * entry, which is the same argument CAP-1 made when lumilang_report_t stopped
+ * carrying a second copy of every node id: the widget already holds it, and a
+ * second copy is a copy that can disagree. It is also more correct than a
+ * snapshot would be - a slider dragged by a finger, or a switch tapped, has
+ * moved away from what the state says, and a rebuild would have snapped it
+ * back. Comparing against the widget snaps it back too.
+ */
+static bool fast_patch(cJSON *state, int *moved)
+{
+    ctx_t c = { .state = state };
+    *moved = 0;
+
+    for (int i = 0; i < s_n_fp; i++) {
+        const lumip_entry_t *e = &s_fp[i];
+        if (e->kind == LUMIP_COND) {
+            if (truthy(&c, e->spec) != e->was) return false;
+        } else if (e->kind == LUMIP_TEXT_SUB) {
+            /* This label exists only because the text was a string. If it is
+             * not one now, a rebuild would not make the label at all, and a
+             * patch cannot delete a widget it was told to write to. */
+            if (!cJSON_IsString(bound(&c, e->spec))) return false;
+        }
+    }
+
+    for (int i = 0; i < s_n_fp; i++) {
+        const lumip_entry_t *e = &s_fp[i];
+        switch (e->kind) {
+        case LUMIP_TEXT:
+        case LUMIP_TEXT_SUB: {
+            const cJSON *v = bound(&c, e->spec);
+            const char *s = cJSON_IsString(v) ? v->valuestring : "";
+            if (strcmp(lv_label_get_text(e->obj), s)) {
+                lv_label_set_text(e->obj, s);
+                (*moved)++;
+            }
+            break;
+        }
+        case LUMIP_VALUE_ARC: {
+            int32_t v = bound_value(&c, e->spec);
+            if (lv_arc_get_value(e->obj) != v) {
+                lv_arc_set_value(e->obj, v);
+                (*moved)++;
+            }
+            break;
+        }
+        case LUMIP_VALUE_BAR: {
+            int32_t v = bound_value(&c, e->spec);
+            if (lv_bar_get_value(e->obj) != v) {
+                lv_bar_set_value(e->obj, v, LV_ANIM_OFF);
+                (*moved)++;
+            }
+            break;
+        }
+        case LUMIP_VALUE_SLIDER: {
+            int32_t v = bound_value(&c, e->spec);
+            if (lv_slider_get_value(e->obj) != v) {
+                lv_slider_set_value(e->obj, v, LV_ANIM_OFF);
+                (*moved)++;
+            }
+            break;
+        }
+        case LUMIP_VALUE_TOGGLE: {
+            bool on = bound_value(&c, e->spec) != 0;
+            if (lv_obj_has_state(e->obj, LV_STATE_CHECKED) != on) {
+                lv_obj_set_state(e->obj, LV_STATE_CHECKED, on);
+                (*moved)++;
+            }
+            break;
+        }
+        case LUMIP_DISABLED: {
+            bool on = truthy(&c, e->spec);
+            if (lv_obj_has_state(e->obj, LV_STATE_DISABLED) != on) {
+                lv_obj_set_state(e->obj, LV_STATE_DISABLED, on);
+                (*moved)++;
+            }
+            break;
+        }
+        default:
+            break;
+        }
+    }
+    return true;
+}
+
 /* The document arrives here as a string this firmware did not compile in, and
  * the widget tree is instantiated from it with no rebuild of anything. On the
  * bench that string comes off the wire (sim_control.c's LUMILANG verb); in the
@@ -3516,6 +3855,70 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
         same_txt(s_doc_txt, doc_json) && same_txt(s_state_txt, state_json)) {
         *report = s_last;
         return ESP_OK;
+    }
+
+    /* The same document, a different state: patch the values that moved
+     * rather than build the tree again. @req DEV-3
+     *
+     * Everything the skip above compares is compared here too, and for the
+     * same reasons - a different geometry, density, scale, bar or shape is a
+     * different screen, and `when` patches resolve off exactly those, so a
+     * fast path that ignored them would answer the second size with the first
+     * size's layout. What is dropped is only the state comparison, and what
+     * is added is `s_lumip_valid`: the last build recorded a complete list of
+     * what it read out of the state, and nothing in it was a construct this
+     * cannot patch. `fast_patch()` then does the rest, or refuses.
+     *
+     * The document is NOT re-parsed - `s_doc_owned` is retained and every
+     * recorded entry points into it - so the widgets' `user_data` ids stay
+     * exactly as valid as they were. The state is parsed, adopted and the old
+     * one freed, in the same order and with the same ownership adopt_screen()
+     * uses.
+     *
+     * A malformed state falls through to the full path rather than being
+     * treated as an absent one here. parse_doc() does treat it as absent, so
+     * the screen comes out the same either way; taking the long way round
+     * means there is one place that decides what a state that will not parse
+     * means, and it is not this one. */
+    if (s_lumip_valid && s_doc_owned && s_scr && s_scr == lv_screen_active() &&
+        s_have_last &&
+        s_key_w == disp_w && s_key_h == disp_h && s_key_dpi == s_dpi &&
+        s_key_bar == s_bar_inset && s_key_scale == s_scale &&
+        !strcmp(s_key_shape, s_shape) && same_txt(s_doc_txt, doc_json)) {
+        cJSON *st = state_json ? cJSON_Parse(state_json) : NULL;
+        int moved = 0;
+        if (st || !state_json) {
+            if (fast_patch(st, &moved)) {
+                cJSON_Delete(s_state_owned);
+                s_state_owned = st;
+                free(s_state_txt);
+                s_state_txt = dup_txt(state_json);
+                /* The setters marked boxes dirty; settle them now rather
+                 * than at the next frame, so a tree dump taken straight after
+                 * a render still describes the render that just happened.
+                 * Cheap here in a way it is not after a build: LVGL lays out
+                 * only what was invalidated, which is the label that changed
+                 * and its ancestors.
+                 *
+                 * And not at all when no setter fired. A state whose changed
+                 * keys are ones this document does not bind - a plugin
+                 * republishing a big state for one field nobody draws - is a
+                 * render with no work in it, and the layout walk is the whole
+                 * of what is left to skip: it is a quarter of a patched clock
+                 * render and three quarters of a patched keypad one. Nothing
+                 * this call dirtied means nothing to settle; whatever an
+                 * indev or a scroll dirtied is LVGL's next frame's business,
+                 * exactly as it is between two renders today. */
+                if (moved) lv_obj_update_layout(s_scr);
+                /* The report of the screen that is up, which is what a build
+                 * would have returned: the fallbacks above are exactly the
+                 * cases in which a rebuild could have counted differently.
+                 * See lumilang.h. */
+                *report = s_last;
+                return ESP_OK;
+            }
+            cJSON_Delete(st);
+        }
     }
 
     /* Parsed, versioned and counted before anything on the glass is touched:
@@ -3625,6 +4028,7 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
                 free(s_state_txt);
                 s_doc_txt = s_state_txt = NULL;
                 s_have_last = false;
+                s_lumip_valid = false;
                 lv_obj_add_event_cb(scr, on_screen_deleted, LV_EVENT_DELETE, NULL);
                 s_scr = scr;
             }
@@ -3679,7 +4083,7 @@ esp_err_t lumilang_render_into(lv_obj_t *parent, const char *doc_json,
         memset(report, 0, sizeof(*report));
         return err;
     }
-    err = render_tree(parent, &p, report, 0, false);
+    err = render_tree(parent, &p, report, 0, false, false);
     if (err != ESP_OK) {
         parsed_free(&p);
         return err;
