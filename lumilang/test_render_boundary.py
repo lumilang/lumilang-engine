@@ -207,9 +207,23 @@ PORT_NAMES = {
 #    with LVGL faked away - there is nothing to migrate it to, and it would
 #    have sat in a shrinking list forever. (Its four lv_obj_* probe sites
 #    could ask lumilang instead one day; that is a tidy-up, not a route.)
+#
+#    panel/test/lumilangprof/bench_lumilang.c is in this class for the same reason
+#    and by the same argument its own header makes: it is a driver that calls
+#    lumilang_render() in a loop so a profiler has something to measure, and it
+#    links what test_lumilang_algo.c links - lumilang.c, and the fake LVGL standing
+#    where LVGL would be. Its one LVGL name is the double's own lvmock_*
+#    boot, not an LVGL call. It is not a benchmark of LVGL the way
+#    vividbench.c is, so it does not go in that class: the thing being
+#    measured is lumilang, and the mock is there to keep it the only thing being
+#    measured. The skill that drives it (.claude/skills/profiling/) says in
+#    its first section that a *share* measured this way has the wrong
+#    denominator and must be re-taken against real LVGL, which is a separate
+#    link of the same driver and adds no LVGL name to this file.
 DOUBLE = [
     "panel/test/lvmock/",
     "panel/test/test_lumilang_algo.c",
+    "panel/test/lumilangprof/bench_lumilang.c",
 ]
 
 # 4. Generated and vendored. Detected rather than listed where it can be:
