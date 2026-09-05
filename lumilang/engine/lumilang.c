@@ -2838,6 +2838,48 @@ static char s_key_shape[8];
 
 static void layers_clear(void);
 
+/* Defined beside the two statics it owns, several hundred lines below: the
+ * parsed document and the parsed state. Everything else it releases is
+ * declared above. */
+static void forget_document(void);
+
+/* The tracked screen has been deleted by somebody who is not lumilang_render():
+ * the core loading a screen of its own at boot, or ui_wifi.c putting its
+ * hand-built password page up over an app. A render never reaches this body -
+ * both orderings in lumilang_render() clear s_scr before they delete the old
+ * screen, exactly so that the swap stays adopt_screen()'s to make.
+ *
+ * So this is the one path on which the whole retained set stops describing
+ * anything, and until DEV-3 it was also the one path that kept it anyway: the
+ * live allocation set with no screen up was byte-identical to the set with the
+ * screen up. That is 3-37 KB of internal DRAM held for a screen nobody is
+ * looking at, and the worst case is the one that matters - ui_wifi's password
+ * page comes up over an app at the moment of peak pool pressure.
+ *
+ * Safe because nothing that outlives this callback points into what it frees:
+ *
+ *  - the widgets do - build() hands a node's `id` straight to
+ *    lv_obj_set_user_data() - and they are being deleted. Every
+ *    LV_EVENT_DELETE callback this file installs was read and none of them
+ *    reads the document: virt_free_cb() and free_transition() free their own
+ *    user_data, note_carrier() and virt_item_cb() are `(void) e`, and
+ *    on_layer_deleted() touches only s_layer_objs. So the order LVGL runs a
+ *    screen's callback in relative to its children's does not matter here.
+ *    The only reader of those ids is the tree dump, and it walks
+ *    lv_screen_active(), which by now is somebody else's screen;
+ *  - lumilang_render()'s DEV-9 restore path needs s_doc_txt, and it is reached
+ *    only when `old == s_scr`, which is already false here: s_scr is NULL and
+ *    old is not. Freeing the text cannot remove a restore that could have
+ *    happened;
+ *  - fast_patch()'s table holds pointers into the parsed document, so the
+ *    table stops being valid at exactly the moment the document does. Its
+ *    guard already tests s_doc_owned; s_lumip_valid is cleared as well because
+ *    the invariant is "this table describes the screen on the glass" and there
+ *    is no longer a screen;
+ *  - s_last is not cleared: lumilang_report_t holds no pointer into the document
+ *    (`classes` is an inline array), so the last report stays true, and a dump
+ *    of a screen that is gone is a separate question from this one.
+ */
 static void on_screen_deleted(lv_event_t *e)
 {
     if (lv_event_get_target(e) == s_scr) {
@@ -2846,6 +2888,7 @@ static void on_screen_deleted(lv_event_t *e)
          * the top layer over a screen the core loaded would be an overlay
          * with nothing under it. */
         layers_clear();
+        forget_document();
     }
 }
 
@@ -3636,6 +3679,23 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
  * verb bound from an each item points into the state, so it lives as long
  * as the widgets that can emit it. */
 static cJSON *s_doc_owned, *s_state_owned;
+
+/* Release everything the last render kept for a screen that no longer exists.
+ * on_screen_deleted() is the only caller and its comment carries the argument
+ * for why each of these four is safe to let go of there. Not used by
+ * lumilang_render(), which frees the same things in a different order and keeps
+ * the text: on that path the text is what DEV-9 rebuilds the previous screen
+ * from. */
+static void forget_document(void)
+{
+    cJSON_Delete(s_doc_owned);
+    cJSON_Delete(s_state_owned);
+    s_doc_owned = s_state_owned = NULL;
+    free(s_doc_txt);
+    free(s_state_txt);
+    s_doc_txt = s_state_txt = NULL;
+    s_lumip_valid = false;
+}
 
 /* Build a document onto `scr`, lay it out, and put each list back where the
  * person left it. The screen is the caller's - loaded or not, kept or
