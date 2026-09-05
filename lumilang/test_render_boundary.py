@@ -251,7 +251,26 @@ VENDORED = ["panel/components/esp_lcd_qemu_rgb/"]
 #    the subject of the measurement, so unlike an allowlist entry there is no
 #    day on which this stops being true, and it does not belong in a number
 #    that is supposed to reach zero.
-BENCHMARK = ["lumilang/vivid/vividbench.c"]
+#
+#    panel/test/lvglcmp/ is the same class, and it is the clearest case of it
+#    in the tree: the whole point of that harness is to draw one screen twice,
+#    once from a LumiLang document and once as hand-written lv_*() calls, into
+#    framebuffers that must hash identically - and then price the difference.
+#    `arm_raw.c` names LVGL *because that is the thing being measured*; asking
+#    it to go through lumilang would delete the measurement. `cmp_main.c` owns the
+#    display and the pool sampling and `cmp_tree.c` walks the built tree, both
+#    shared by every arm so that a difference in a figure is a difference in
+#    the arm; `arm_lumilang.c` reaches lvgl.h only for lv_color_t and the
+#    find-by-id walk the scroll step needs. Like vividbench.c there is no day
+#    on which this stops being true, so it is a class and not a migration.
+#    ~/research/reports/lumilang-vs-raw-lvgl.md is what it produced.
+BENCHMARK = [
+    "lumilang/vivid/vividbench.c",
+    "panel/test/lvglcmp/cmp_main.c",
+    "panel/test/lvglcmp/cmp_tree.c",
+    "panel/test/lvglcmp/arm_lumilang.c",
+    "panel/test/lvglcmp/arm_raw.c",
+]
 
 # --- the ratchet -----------------------------------------------------------
 
