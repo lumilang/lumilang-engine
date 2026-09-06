@@ -189,10 +189,23 @@ RENDERER = [
 # 2. The port: the code that brings LVGL up and runs it. One per target,
 #    plus the host answer to the same board.h. plugin-host/main/main.c was
 #    the second host answer until plugin-host/ was deleted on 2026-09-04.
+#
+#    panel_gesture.h is here from 2026-09-06, reclassified off the migrate
+#    list with no code change, because its one LVGL name is the input device
+#    the port hands it: `lv_indev_t *` in panel_gesture_start(), already
+#    inside PORT_PREFIXES below. Recognition happens inside the read callback
+#    that panel_display.c installs on that pointer - below the renderer, not
+#    beside it - and this header is the declaration of that seam. Its .c is a
+#    separate question and stays on the delete route: the drawing half of the
+#    overlay is what goes when lumilang covers it, and none of that is declared
+#    here. The symbol-width check applies to it from now on, so the header
+#    cannot quietly grow past the input surface the way an allowlist line
+#    would have let it.
 PORT = [
     "panel/main/board.h",
     "panel/main/board_qemu.c",
     "panel/main/panel_display.c",
+    "panel/main/panel_gesture.h",
     "plugin/host/board/host_board.c",
 ]
 
@@ -326,14 +339,6 @@ ALLOW = {
     # rather than by rendering a document of its own.
     "panel/main/navbar.c": (MIGRATE,
         "the navigation bar draws itself in LVGL rather than in lumilang (UI-6)"),
-    "panel/main/navbar.h": (MIGRATE,
-        "carries one #include \"lvgl.h\" and names no LVGL symbol at all; "
-        "navbar.c is the only includer that does not include lvgl.h itself, "
-        "so this retires by moving that line down into navbar.c"),
-    "panel/main/panel_gesture.h": (MIGRATE,
-        "publishes lv_indev_t * in panel_gesture_start(); that symbol is "
-        "already inside PORT_PREFIXES, so this retires by reclassification "
-        "into the port rather than by a code change"),
 
     # Boot and the control channel.
     "panel/main/main.c": (MIGRATE,
@@ -375,7 +380,15 @@ ALLOW = {
 # here. EXPECTED_MIGRATE is work owed by the files' owners; EXPECTED_DELETE is
 # a lumilang coverage gap, and the day lumilang covers it these files go away rather
 # than getting rewritten.
-EXPECTED_MIGRATE = 14
+#
+# These two are the gate. The distinct LVGL names each entry still holds are
+# printed beside them as the gauge, because a file only leaves ALLOW at zero:
+# ui_clock.c and ui_lock.c are nine names each and most of the way out, and the
+# file count reads the same as it did when they were thirty. A number that
+# cannot move until the work is finished says nothing about whether the work is
+# happening. Names per file, summed rather than unioned, so one file dropping a
+# name another still uses reads as the progress it is.
+EXPECTED_MIGRATE = 12
 EXPECTED_DELETE = 1
 
 INCLUDE = re.compile(r'^\s*#\s*include\s+[<"]([^>"]+)[>"]', re.M)
@@ -420,7 +433,7 @@ def lvgl_use(f):
 
 def check(fail):
     renderer, port, double, generated, benchmark = [], [], [], [], []
-    allowed = {MIGRATE: [], DELETE: []}
+    allowed = {MIGRATE: {}, DELETE: {}}
     seen_allow = set()
 
     for f in sources():
@@ -451,7 +464,7 @@ def check(fail):
                 errors="replace")[:4096]:
             generated.append(rel)
         elif rel in ALLOW:
-            allowed[ALLOW[rel][0]].append(rel)
+            allowed[ALLOW[rel][0]][rel] = len(syms)
             seen_allow.add(rel)
         else:
             what = (f"includes {heads[0]}" if heads
@@ -518,25 +531,38 @@ def check(fail):
                  f"class with no file behind it is an argument nobody can "
                  f"check.")
 
-    # Printed every run, passing or not - and printed as two populations in
-    # two sets of words, because a `delete` line is not debt owed by whoever
-    # owns the file. @req UI-20
     print(f"render boundary: {len(renderer)} renderer file(s), {len(port)} "
           f"port file(s), {len(double)} double, {len(generated)} generated or "
           f"vendored, {len(benchmark)} benchmark")
+    report(allowed, retired)
 
-    print(f"migrate: {len(allowed[MIGRATE])} file(s) still speak LVGL and "
+
+def report(allowed, retired):
+    """What the ledger says out loud, on every run, passing or not.
+
+    Two populations in two sets of words, because a `delete` line is not debt
+    owed by whoever owns the file. Each carries its file count - the gate,
+    which cannot move until a file reaches zero - and the LVGL names still
+    behind it, which is the gauge that can: ui_clock.c and ui_lock.c are nine
+    names each and most of the way out, and the file count reads exactly as it
+    did when they were thirty. Names per file, summed rather than unioned, so
+    one file dropping a name another still uses reads as the progress it is.
+    @req UI-20
+    """
+    print(f"migrate: {len(allowed[MIGRATE])} file(s) and "
+          f"{sum(allowed[MIGRATE].values())} name(s) still speak LVGL and "
           f"should stop (expected {EXPECTED_MIGRATE}) - work owed by whoever "
           f"owns the file, and it can start today")
     for rel in sorted(allowed[MIGRATE]):
-        print(f"  {rel}: {ALLOW[rel][1]}")
+        print(f"  {rel} ({allowed[MIGRATE][rel]}): {ALLOW[rel][1]}")
 
-    print(f"delete: {len(allowed[DELETE])} file(s) waiting on lumilang coverage "
+    print(f"delete: {len(allowed[DELETE])} file(s) and "
+          f"{sum(allowed[DELETE].values())} name(s) wait on lumilang coverage "
           f"before they can be removed (expected {EXPECTED_DELETE}) - a lumilang "
           f"coverage gap, not debt owed by the file's owner, and starting "
           f"these early entrenches a file that is scheduled to go")
     for rel in sorted(allowed[DELETE]):
-        print(f"  {rel}: {ALLOW[rel][1]}")
+        print(f"  {rel} ({allowed[DELETE][rel]}): {ALLOW[rel][1]}")
 
     if retired:
         print(f"retired: {len(retired)} delete-route file(s) are gone. Remove "
