@@ -1169,9 +1169,11 @@ five.
 renderer's:** the **−24,096 B** of internal DRAM that a style-class format
 change is quoted for is measured **between the shipped flat document and a
 hoisted fixture**. It is an authoring win. Landing the format buys **zero
-bytes** until documents are rewritten, and **only 2 of the 9 shipped documents
-benefit as they stand** (−40% and −27% of their values; the other seven, 0)
-`[host]`. This section is what turns that 24 KB from potential into real.
+bytes** until documents are rewritten, and when that was written **only 2 of
+the 9 shipped documents benefited as they stood** (−40% and −27% of their
+values; the other seven, 0) `[host]`. This section is what turns that 24 KB
+from potential into real, and the block below is the first instalment: both of
+those two are the Samsung remote's, and both have since been rewritten.
 
 **When not to apply it.** Below three values a bundle never pays to hoist,
 whatever the number of nodes — an optimiser without that guard made **six of
@@ -1182,6 +1184,34 @@ paint is written onto each node that references it, exactly as before (§5,
 "What a class costs"). An earlier draft of this rule singled layout classes
 out as the ones with a zero pool term; every class has one now, and the
 document arithmetic decides on its own.
+
+**Applied, on the densest document that ships.** The Samsung remote's three
+documents were hoisted on 2026-09-06, which is what turns the paragraph above
+from potential into a figure. `lumilangcheck` had been naming the exact edit for
+some time — *"written on all 18 nodes that reference 'key' and on no others —
+moving it into 'key' costs nothing and saves 221 value(s)"* — and the saving
+is the **document arena**, not the pool `[host, real LVGL; arena figures
+lumilangcheck's esp32c3-calibrated allocator]`:
+
+| `samsung_tv_keys` | before | after |
+|---|---:|---:|
+| JSON values | 666 | **333** |
+| retained internal DRAM | 61,088 B | **29,484 B** |
+| …as a share of the board's free DRAM | **127–166%** | 61–80% |
+| LVGL pool used / high-water | 34,664 / 35,448 | **34,664 / 35,448** |
+
+The pool line is the one to read twice: **identical to the byte**, on a
+document that halved. `pairing` moved 28,516 → 18,176 B and `offline` 9,844 →
+8,968 B; all three draw byte-identical framebuffers at 320x240, 480x320 and
+800x480, both breakpoints included.
+
+Two things that generalise beyond this plugin. **Put the shape in the class
+that is already there**, not in a `*_box` class beside it — that is this
+rule's own entries-versus-properties finding applied to itself, and
+`shipped-remote-multiclass` in `panel/test/lvglcmp` measures the difference on
+this very document. And **emit only the classes a document references**: once
+a class carries shape it is fat, and a declaration nothing reads is document
+arena like any other value.
 
 *Enforced.* `lumilangcheck`'s style-duplication rule, with §5's guard as its
 threshold. It **carries** the LVGL pool break-even and deliberately **does not
