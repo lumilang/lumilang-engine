@@ -738,8 +738,19 @@ def class_keys():
 # that references it - so on `main` today every class's pool term is zero, not
 # only a layout-only one's. The model is kept because the sharing question is
 # open, not because it describes what runs.
+#
+# The seven `arc_*` keys join it because `apply_style_obj()` writes them and
+# `lumilang/test_lumilang.py` holds this set equal to what that function writes -
+# but four of them (`arc_color`, `arc_bg`, `arc_w`, `arc_knob`) are style
+# properties on an LVGL PART and three (`arc_from`, `arc_to`, `arc_mode`) are
+# widget fields that no `lv_style_t` would ever carry. So for an arc class the
+# model above over-states the saving by up to three properties. It is left
+# stated rather than special-cased because the renderer it prices does not
+# exist: every class's pool term on `main` is zero. @req UI-26
 PAINT_KEYS = frozenset(("bg", "border", "border_w", "color", "font", "opa",
-                        "pad", "radius"))
+                        "pad", "radius",
+                        "arc_color", "arc_bg", "arc_w", "arc_from",
+                        "arc_to", "arc_knob", "arc_mode"))
 
 # LVGL 9.4 on a 32-bit target: a style-list entry on an object is 12 bytes, a
 # style descriptor 12, one property 5. The model - including the 8-byte part of
@@ -1501,6 +1512,83 @@ def check_font_roles(doc, problems):
 
 # --- layers -----------------------------------------------------------------
 
+# --- arcs --------------------------------------------------------------------
+
+ARC_KEYS = ("arc_color", "arc_bg", "arc_w", "arc_from", "arc_to",
+            "arc_knob", "arc_mode")
+
+
+def check_arc(doc, problems):
+    """The two ways an arc class can be written and mean nothing.
+
+    An arc's sweep is a PAIR. `arc_from` alone leaves the other end wherever
+    the device's default put it - 45 degrees, the bottom of LVGL's gauge - so
+    a class that says "start at the top" and nothing else draws 315 degrees of
+    ring and looks like the renderer ignored it. Naming it here is the whole
+    reason this check exists: the equal-angle spelling means the full circle,
+    so a stated pair can never be the blank widget, and the ONLY way left to
+    get a sweep nobody asked for is to state one half of one.
+
+    The second is cheaper to say: arc keys on a class no arc references paint
+    nothing. Reported as info, not a fault - a class is shared and a document
+    may reasonably keep one for arcs alone.  @req UI-26 @req FMT-2
+    """
+    arc_classes = _arc_classes(doc)
+    for name, body in doc.get("styles", {}).items():
+        _check_arc_sweep(name, body, problems)
+        if any(k in body for k in ARC_KEYS) and name not in arc_classes:
+            problems.append(("info", f"style '{name}' carries arc keys and no "
+                                     f"arc references it"))
+
+
+def _arc_classes(doc):
+    """Every class name an arc references, through its own `s` and through the
+    `s` of any of its `when` patches."""
+    names = set()
+    for _, n in walk_doc(doc):
+        if n.get("t") != "arc":
+            continue
+        names |= set(_style_names(n.get("s")))
+        for patch in (n.get("when") or {}).values():
+            if isinstance(patch, dict):
+                names |= set(_style_names(patch.get("s")))
+    return names
+
+
+def _check_arc_sweep(name, body, problems):
+    """Half a sweep written alone, in the class body or in any `when` patch."""
+    blocks = [("", body)]
+    for cond, patch in (body.get("when") or {}).items():
+        if isinstance(patch, dict):
+            blocks.append((f" when {cond}", patch))
+    for where, block in blocks:
+        has_from, has_to = "arc_from" in block, "arc_to" in block
+        if has_from == has_to:
+            continue
+        one = "arc_from" if has_from else "arc_to"
+        other = "arc_to" if has_from else "arc_from"
+        problems.append(("warn", f"style '{name}'{where}: `{one}` "
+                         f"without `{other}` leaves the other end of "
+                         f"the sweep at the device default, which is "
+                         f"LVGL's 135-to-45 gauge. Write both; equal "
+                         f"values are the full circle"))
+
+
+def _style_names(ref, depth=0):
+    """Every class name an `s` reference can resolve to, both branches of a
+    condition included - the same reading lumilang.c's cost walk takes."""
+    if depth > 8:
+        return
+    if isinstance(ref, str):
+        yield ref
+    elif isinstance(ref, list):
+        for r in ref:
+            yield from _style_names(r, depth + 1)
+    elif isinstance(ref, dict):
+        for k in ("then", "else"):
+            yield from _style_names(ref.get(k), depth + 1)
+
+
 def check_layers(doc, problems):
     # @req UI-8
     """What a layer promises about its own dismissal, checked against what
@@ -1547,6 +1635,7 @@ def main():
         return 1     # everything downstream assumes a well-formed document
 
     check_ids(doc, problems)
+    check_arc(doc, problems)
     check_layers(doc, problems)
     check_percent(doc, problems)
     check_grid(doc, problems)

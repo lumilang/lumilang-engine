@@ -36,6 +36,8 @@ static void hairline_if_no_ladder(const ctx_t *c, lv_obj_t *o, lumiv_t st,
  */
 static const unsigned char STYLE_PAINT_ID[] = {
     LUMIK_BG, LUMIK_COLOR, LUMIK_BORDER, LUMIK_BORDER_W, LUMIK_RADIUS, LUMIK_PAD, LUMIK_OPA, LUMIK_FONT,
+    LUMIK_ARC_COLOR, LUMIK_ARC_BG, LUMIK_ARC_W, LUMIK_ARC_FROM, LUMIK_ARC_TO, LUMIK_ARC_KNOB,
+    LUMIK_ARC_MODE,
 };
 #define N_STYLE_PAINT (sizeof(STYLE_PAINT_ID) / sizeof(STYLE_PAINT_ID[0]))
 
@@ -44,6 +46,68 @@ static bool is_style_paint_key(int key)
     for (unsigned i = 0; i < N_STYLE_PAINT; i++)
         if (STYLE_PAINT_ID[i] == key) return true;
     return false;
+}
+
+/* ONE SWEEP, not two independent ends, and `from` == `to` is the whole
+ * circle. LVGL cannot say that as a pair of background angles - it reads an
+ * equal pair as a zero-length arc and draws nothing - so the full ring, the
+ * shape v1 could not express at all, is spelled here as a 0..360 sweep
+ * rotated to where the document said it starts. Reading the other end back
+ * off the widget is what lets one class state `arc_from` and a later one
+ * `arc_to`. @req UI-26 */
+static void apply_arc_sweep(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
+{
+    lumiv_t from = patched_in(c, st, when, LUMIK_ARC_FROM);
+    lumiv_t to   = patched_in(c, st, when, LUMIK_ARC_TO);
+    if (!lumiv_ok(from) && !lumiv_ok(to)) return;
+    int a = lumiv_is_num(from) ? lumiv_int(from, 0)
+                            : (int) lv_arc_get_bg_angle_start(o);
+    int b = lumiv_is_num(to)   ? lumiv_int(to, 0)
+                            : (int) lv_arc_get_bg_angle_end(o);
+    if (a == b) {
+        lv_arc_set_bg_angles(o, 0, 360);
+        lv_arc_set_rotation(o, a);
+    } else {
+        lv_arc_set_bg_angles(o, a, b);
+    }
+}
+
+/* An arc's stroke is not its background: LVGL paints the track into
+ * LV_PART_MAIN and the swept part into LV_PART_INDICATOR, and
+ * lv_theme_default reaches both directly - which is why build() has to seed
+ * them and why a class could not reach them at all until now.
+ *
+ * GUARDED ON THE CLASS, not skipped when absent: apply_styles() runs the SAME
+ * class over the label build() centres inside an `arc` carrying `text`, and
+ * an arc property written onto that label would paint nothing and still cost
+ * the pool a style property. @req UI-26 */
+static void apply_arc_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
+{
+    if (!lv_obj_check_type(o, &lv_arc_class)) return;
+    lumiv_t v;
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_COLOR)))
+        lv_obj_set_style_arc_color(o, token_of(v), LV_PART_INDICATOR);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_BG)))
+        lv_obj_set_style_arc_color(o, token_of(v), LV_PART_MAIN);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_W))) {
+        int32_t aw = length_of(c, v, LUMIK_ARC_W, "style", 0);
+        lv_obj_set_style_arc_width(o, aw, LV_PART_MAIN);
+        lv_obj_set_style_arc_width(o, aw, LV_PART_INDICATOR);
+    }
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_KNOB)) && !lumiv_is_true(v))
+        lv_obj_set_style_bg_opa(o, LV_OPA_TRANSP, LV_PART_KNOB);
+
+    apply_arc_sweep(c, o, st, when);
+
+    /* After the angles: lv_arc_set_mode() recomputes the indicator off the
+     * background sweep it finds, so a mode set first would be set against the
+     * old one. */
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_MODE))) {
+        int m = lumiv_vocab(v);
+        lv_arc_set_mode(o, m == LUMIVV_REVERSE     ? LV_ARC_MODE_REVERSE
+                         : m == LUMIVV_SYMMETRICAL ? LV_ARC_MODE_SYMMETRICAL
+                                                : LV_ARC_MODE_NORMAL);
+    }
 }
 
 /* Every read goes through patched(), so a class carries its own breakpoints as
@@ -78,6 +142,8 @@ static void apply_style_obj(ctx_t *c, lv_obj_t *o, lumiv_t st)
         const lv_font_t *f = font_role_v(scaled_role_v(lumiv_vocab(v)));
         if (f) lv_obj_set_style_text_font(o, f, LV_PART_MAIN);
     }
+
+    apply_arc_style(c, o, st, when);
 }
 
 /* Structural, not a value: swapping `lit` for `dim` in place would mean

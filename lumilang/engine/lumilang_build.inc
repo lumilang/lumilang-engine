@@ -11,14 +11,24 @@
 
 /* ----------------------------------------------------------------- build -- */
 
-static void build_children_inner(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow)
+/* The three knobs on the `each` object itself. None goes through P(): they
+ * describe how the list behaves, not a per-class presentation choice, so a
+ * class cannot patch them. @req UI-15 */
+static int each_params(lumiv_t each, bool *paged, int *margin)
 {
-    lumiv_t kids = lumiv_get(node, LUMIK_CHILDREN);
-    lumiv_t each = lumiv_get(node, LUMIK_EACH);
-    if (!lumiv_is_obj(each)) {
-        LUMIV_FOREACH(k, kids) build(c, o, k, flow);
-        return;
-    }
+    lumiv_t mx = lumiv_get(each, LUMIK_MAX);
+    lumiv_t ov = lumiv_get(each, LUMIK_OVERFLOW);
+    *paged = lumiv_is_str(ov) && lumiv_vocab(ov) == LUMIVV_PAGE;
+    lumiv_t mg = lumiv_get(each, LUMIK_MARGIN);
+    *margin = lumiv_is_num(mg) ? lumiv_int(mg, 0)
+            : (*paged ? 0 : LUMILANG_LAZY_MARGIN_ROWS);
+    return lumiv_is_num(mx) ? lumiv_int(mx, LUMILANG_EACH_DEFAULT_MAX)
+                         : LUMILANG_EACH_DEFAULT_MAX;
+}
+
+static void build_each(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow,
+                       lumiv_t kids, lumiv_t each)
+{
     /* A list is off the patch path entirely: its items are realised and freed
      * long after build() has returned, so a recorded widget pointer inside one
      * has a lifetime this file does not control. @req UI-15 */
@@ -30,19 +40,12 @@ static void build_children_inner(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flo
         c->rep->ignored_props++;
         return;
     }
-    lumiv_t mx = lumiv_get(each, LUMIK_MAX);
-    int max = lumiv_is_num(mx) ? lumiv_int(mx, LUMILANG_EACH_DEFAULT_MAX)
-                            : LUMILANG_EACH_DEFAULT_MAX;
     lumiv_t arr = bound(c, each);
     if (!lumiv_is_arr(arr)) return;                  /* no items: an empty list */
 
-    /* Neither goes through P(): they describe how the list behaves, not a
-     * per-class presentation choice. @req UI-15 */
-    lumiv_t ov = lumiv_get(each, LUMIK_OVERFLOW);
-    bool paged = lumiv_is_str(ov) && lumiv_vocab(ov) == LUMIVV_PAGE;
-    lumiv_t mg = lumiv_get(each, LUMIK_MARGIN);
-    int margin = lumiv_is_num(mg) ? lumiv_int(mg, 0)
-               : (paged ? 0 : LUMILANG_LAZY_MARGIN_ROWS);
+    bool paged;
+    int margin;
+    int max = each_params(each, &paged, &margin);
 
     int total = (int) lumiv_len(arr);
     if (total > max) {
@@ -81,9 +84,41 @@ static void build_children_inner(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flo
     s_n_virt++;
 }
 
+/* `each` is a CONTAINER's, which an arc is not: KNOWN_KINDS says so and
+ * count_ignored() has already told the document. An arc hosts children -
+ * concentric rings - but centres every one of them on itself, and a
+ * virtualised window has no meaning on a widget that does not scroll. Without
+ * `centred` here an arc would start reading a key its own report calls
+ * unread. @req UI-26 @req UI-15
+ *
+ * The centring is the arc's, so it is done here rather than in build()'s
+ * placement chain: an arc is radially symmetric and its content box is a
+ * disc, so concentric is the only placement its children can have that means
+ * anything - and it is what lets hours, minutes and seconds be three rings on
+ * one dial instead of five bordered boxes per ring. The same lv_obj_center()
+ * the `text` label has always used. @req UI-26 */
+static void build_children_inner(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow)
+{
+    lumiv_t kids = lumiv_get(node, LUMIK_CHILDREN);
+    bool centred = flow == FLOW_CENTER;
+    lumiv_t each = centred ? lumiv_none() : lumiv_get(node, LUMIK_EACH);
+    if (lumiv_is_obj(each)) { build_each(c, o, node, flow, kids, each); return; }
+    LUMIV_FOREACH(k, kids) {
+        lv_obj_t *k_obj = build(c, o, k, flow);
+        if (centred && k_obj) lv_obj_center(k_obj);
+    }
+}
+
 /* Saved and restored round the children exactly as `scope` is: without it a
  * grid nested in a grid carries on filling its parent's line, and every cell
- * after is one out - a defect that looks like an off-by-one and is not. */
+ * after is one out - a defect that looks like an off-by-one and is not.
+ *
+ * build() reaches this on `hosts_children` and not on `container`, and
+ * conflating the two is what kept an arc a leaf. `container` is a LAYOUT claim
+ * - it stretches on the cross axis, it may scroll, LVGL's card defaults are
+ * undone on it - and turning it on for an arc would have moved every arc
+ * already on a panel. `hosts_children` is only "does this node build the
+ * document's children". @req UI-26 */
 static void build_children(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow)
 {
     int s_cols = c->grid_cols, s_col = c->grid_col, s_row = c->grid_row;
@@ -184,12 +219,12 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
     if (is_hidden) return NULL;
 
     lv_obj_t *o = NULL;
-    bool container = false, is_spacer = false;
+    bool container = false, is_spacer = false, hosts_children = false;
     flow_t flow = FLOW_NONE;
     int grid_cols = 0, grid_rows = 0;
 
     if (t == LUMIVV_ROW || t == LUMIVV_COL || t == LUMIVV_BOX) {
-        o = lv_obj_create(parent); container = true;
+        o = lv_obj_create(parent); container = hosts_children = true;
         if (t == LUMIVV_ROW) flow = FLOW_ROW;
         else if (t == LUMIVV_COL) flow = FLOW_COL;
 
@@ -223,8 +258,8 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
     } else if (t == LUMIVV_SPACER) {
         o = lv_obj_create(parent); container = true; is_spacer = true;
     } else if (t == LUMIVV_LABEL)  o = lv_label_create(parent);
-    else if (t == LUMIVV_BUTTON)   { o = lv_button_create(parent); container = true; }
-    else if (t == LUMIVV_ARC)      o = lv_arc_create(parent);
+    else if (t == LUMIVV_BUTTON)   { o = lv_button_create(parent); container = hosts_children = true; }
+    else if (t == LUMIVV_ARC)      { o = lv_arc_create(parent); hosts_children = true; flow = FLOW_CENTER; }
     else if (t == LUMIVV_BAR)      o = lv_bar_create(parent);
     else if (t == LUMIVV_SLIDER)   o = lv_slider_create(parent);
     else if (t == LUMIVV_TOGGLE)   o = lv_switch_create(parent);
@@ -373,7 +408,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
         }
         lv_obj_set_grid_dsc_array(o, GRID_TRACK(GRID_FR, grid_cols),
                                   grid_rows_dsc(c, node, pflow, grid_rows));
-    } else if (flow != FLOW_NONE) {
+    } else if (flow == FLOW_ROW || flow == FLOW_COL) {
         /* LVGL SPLITS THE CROSS AXIS IN TWO - `cross_place` within the track,
          * `track_cross_place` for the track itself - and one `align` drives
          * both. Driving only the first made `align: center` on a single-track
@@ -608,7 +643,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
     /* NOTHING BELOW MAY WRITE A STYLE TO `o`. */
     batch_finish(o);
 
-    if (container && t != LUMIVV_SPACER) build_children(c, o, node, flow);
+    if (hosts_children) build_children(c, o, node, flow);
     return o;
 }
 

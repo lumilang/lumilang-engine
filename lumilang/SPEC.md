@@ -63,7 +63,8 @@ Core types in v1:
 | `spacer` | Consumes free space. `{"t":"spacer"}` is how you push things apart. |
 | `label` | Text. |
 | `button` | Tappable. Children are its content. |
-| `arc`, `bar`, `slider` | Value displays; `slider` is also an input. |
+| `arc` | A value display, and the one leaf that hosts children: they are centred on it, which is what makes concentric rings (§5). |
+| `bar`, `slider` | Value displays; `slider` is also an input. |
 | `toggle` | Boolean input. |
 
 A device declares the types it understands in its capability manifest. The
@@ -87,6 +88,8 @@ bound string that grows never pushes its siblings off the panel — the failure
 this exists for was a track title that did.
 
 A `button` carries `text` too, and it centres. Anything richer is children.
+An `arc` carries both: `text` centres in the ring, and children — typically
+more arcs — are centred on it as concentric rings (§5).
 
 ## 3. Layout — how responsiveness actually works
 
@@ -470,6 +473,54 @@ reason: a media query does not change specificity.
 **Size classes stay additive, and a later one still wins** (§4), at every one
 of the four levels. Within one declaration — the node, or one class — the
 most specific active class's patch is the one read.
+
+### An arc is styled by a class, like everything else
+
+An arc is a ring drawn in two halves — the part its `value` has swept and the
+part it has not — and until UI-26 a document could reach neither. Seven keys
+do, and they are class keys because paint is:
+
+| key | means |
+|---|---|
+| `arc_color` | the **lit** stroke, the part `value` has swept. Default `accent`. |
+| `arc_bg` | the **unlit** stroke, the rest of the sweep. Default `surface3`. Not the same thing as `bg`, which fills the widget's box *behind* the ring. |
+| `arc_w` | the weight of both strokes, pixels or millimetres. Default is the device's. |
+| `arc_from`, `arc_to` | where the sweep starts and ends, in degrees clockwise from three o'clock. Default 135 and 45 — the 270° gauge with the gap at the bottom. |
+| `arc_knob` | whether the dot at the leading end is drawn. Default `true`. |
+| `arc_mode` | `normal` (default), `reverse`, `symmetrical`. |
+
+**`arc_from` equal to `arc_to` is the full circle**, starting there. That
+spelling exists because a ring is the commonest shape and the one v1 could not
+draw at all: two angles cannot otherwise say "all of it", and a separate
+boolean would be a fourth way to write an angle. `arc_to` below `arc_from`
+wraps past 360, so `315`/`45` is the 90° across the top. Writing one of the
+pair and not the other leaves the other end at the device's default;
+`lumilangcheck` warns, because that is the one way left to get a sweep nobody
+asked for.
+
+```json
+"styles": {
+  "halo": { "arc_color": "accent", "arc_bg": "accent_container",
+            "arc_w": "1.5mm", "arc_from": 270, "arc_to": 270,
+            "arc_knob": false }
+}
+```
+
+That class is a lit tube on a warm track — one widget where a document
+previously stacked five bordered `col`s to fake a ring.
+
+**An arc may carry children, and they are centred on it.** An arc's content
+box is a disc, so concentric is the only placement that means anything, and it
+is what makes hours, minutes and seconds three rings on one dial:
+
+```json
+{ "t": "arc", "s": "hours", "value": 7,
+  "children": [ { "t": "arc", "s": "minutes", "w": "80%", "h": "80%" } ] }
+```
+
+An arc is *not* a container for that: it does not stretch on the cross axis,
+it does not scroll, and `each` stays a container's. It hosts children and
+centres them, and that is all.
 
 ### What a class costs
 

@@ -60,7 +60,10 @@ what happens to one that does not.
     python3 test_uicheck.py && python3 test_lumilang.py
     python3 theme.py check && python3 test_theme.py
     python3 test_layout.py && python3 test_displaysim.py
+    python3 test_arc.py                    # UI-26; needs LVGL, as test_layout does
     python3 test_render_boundary.py        # from the repo root, or anywhere
 
-CI's `validate` job runs exactly these; `test_lumilang.py` is what keeps schema,
-renderer reads and manifest from drifting apart (UI-7).
+CI's `validate` job runs the ones that need no compiler; `test_layout.py`
+and `test_arc.py` run in `os-e2e`, which is the job that already has LVGL.
+`test_lumilang.py` is what keeps schema, renderer reads and manifest from
+drifting apart (UI-7).

@@ -100,11 +100,26 @@ def renderer_node_props(src):
 
 
 def renderer_style_keys(src):
-    """The paint keys a class carries, as apply_style_obj() reads them."""
-    m = re.search(r"static void apply_style_obj\(.*?\n\}\n", src, re.S)
-    assert m, "apply_style_obj() is not in lumilang.c in the shape this reads"
-    return spell(re.findall(r'patched_in\(c, st, when, (LUMIK_[A-Z0-9_]+)\)',
-                            m.group(0)))
+    """The paint keys a class carries, as the whole paint path reads them.
+
+    Follows the `apply_*(c, o, st, when)` calls out of apply_style_obj()
+    rather than reading that one function, because UI-26 put the arc keys in
+    apply_arc_style() behind a single lv_obj_check_type() guard. Naming the
+    functions here instead would make this check quietly narrower every time
+    the path is split again, which is the failure it exists to catch.
+    """
+    keys, todo, seen = set(), ["apply_style_obj"], set()
+    while todo:
+        name = todo.pop()
+        if name in seen:
+            continue
+        seen.add(name)
+        m = re.search(r"static void " + name + r"\(.*?\n\}\n", src, re.S)
+        assert m, f"{name}() is not in lumilang.c in the shape this reads"
+        keys |= set(re.findall(r'patched_in\(c, st, when, (LUMIK_[A-Z0-9_]+)\)',
+                               m.group(0)))
+        todo += re.findall(r"\b(apply_\w+)\(c, o, st, when\)", m.group(0))
+    return spell(keys)
 
 
 def renderer_table(src, name):
@@ -360,9 +375,9 @@ def test_style_dup_rule(fail):
     # that quotation true.
     if lumilangcheck.PAINT_KEYS != renderer_style_keys(
             "\n".join(p.read_text() for p in LUMILANG_SRC)):
-        fail("lumilangcheck.PAINT_KEYS is not the set apply_style_obj() writes, so "
-             "its LVGL pool arithmetic is about a class the renderer does not "
-             "build")
+        fail("lumilangcheck.PAINT_KEYS is not the set the renderer's paint path "
+             "writes, so its LVGL pool arithmetic is about a class the "
+             "renderer does not build")
     if not lumilangcheck.PAINT_KEYS <= lumilangcheck.class_keys():
         fail("a paint key a class may not carry is not a paint key")
     # The published break-even: 14 uses at p=2, 2 at p=8, never at p=1, and
