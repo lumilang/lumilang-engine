@@ -40,8 +40,8 @@ static void on_change(lv_event_t *e)
     on_tap(e);
 }
 
-/* A hold is delivered ONCE: LVGL's repeat event is not registered, because a
- * document cannot say how often it wants to be told. */
+/* One registration, because a document cannot say how often it wants to be
+ * told. panel/test/test_lumilang_action.c is where that is held. */
 static void on_hold(lv_event_t *e)
 {
     on_tap(e);
@@ -170,12 +170,10 @@ static const char *name_of(ctx_t *c, lumiv_t v)
     return out;
 }
 
-/* `nav` is delivered as the verb `nav.<target>`, because the navigation stack
- * is per app; `set` is not performed at all and is counted as ignored. THREE
- * LIFETIMES, which is why the object is a parameter: a literal `emit` is a
- * document string the arena is sized for, a `nav` goes in the per-render pool
- * below, and a BOUND `emit` is copied and hung on the widget - which is what
- * makes it survive a virtualised list. @req UI-15 */
+/* THREE LIFETIMES, which is why the object is a parameter: a literal `emit` is
+ * a document string the arena is sized for, a `nav` goes in the per-render
+ * pool below, and a BOUND `emit` is copied and hung on the widget - which is
+ * what makes it survive a virtualised list. @req UI-15 */
 #define LUMILANG_NAV_VERBS 16
 static char s_navs[LUMILANG_NAV_VERBS][40];
 static int  s_n_navs;
@@ -213,7 +211,8 @@ static const char *action_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
     if (lumiv_is_str(nav)) {
         unsigned len = 0;
         const char *sp = lumiv_span(nav, &len);
-        /* The verb has to outlive the build: a fixed pool per render. */
+        /* The verb has to outlive the build: a fixed pool per render. The
+         * `nav.` prefix is there because the navigation stack is per app. */
         if (s_n_navs >= LUMILANG_NAV_VERBS) {
             ESP_LOGW(TAG, "nav: no room for '%.*s'; %d is the bound",
                      (int) len, sp, LUMILANG_NAV_VERBS);
@@ -231,15 +230,17 @@ static const char *action_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
     return NULL;
 }
 
-/* Which node kinds read a property; anything else is counted and named. `wrap`
- * sat in the schema for months with no renderer reading it and nothing in the
- * report. lumilang/test_lumilang.py holds this against the schema. @req FMT-1 */
+/* Which node kinds read a property. `wrap` sat in the schema for months with
+ * no renderer reading it and nothing in the report, which is what this table
+ * exists to stop. lumilang/test_lumilang.py holds it against the schema, and
+ * panel/test/test_lumilang_action.c against the report. @req FMT-1 */
 enum { K_BOX = 1, K_SPACER = 2, K_LABEL = 4, K_BUTTON = 8, K_ARC = 16,
        K_BAR = 32, K_SLIDER = 64, K_TOGGLE = 128, K_ANY = 255 };
 #define K_VALUE (K_ARC | K_BAR | K_SLIDER | K_TOGGLE)
 
-/* A key the schema does not name arrives as LUMIK_UNKNOWN and is reported. `cols`
- * and `span` are deliberately absent: build() names them itself, better. */
+/* `cols` and `span` are deliberately absent: build() names them itself,
+ * better - and still reports them, which test_lumilang_action.c checks, because
+ * an omission nobody can tell from a hole is a hole. */
 static const unsigned char KNOWN_KINDS[LUMIK__COUNT] = {
     [LUMIK_T] = K_ANY, [LUMIK_ID] = K_ANY, [LUMIK_S] = K_ANY,
     [LUMIK_W] = K_ANY, [LUMIK_H] = K_ANY,

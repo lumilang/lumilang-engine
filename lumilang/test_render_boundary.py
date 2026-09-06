@@ -258,9 +258,22 @@ PORT_NAMES = {
 #    seven of its LVGL names are exactly that pairing. The assertion *is*
 #    the LVGL name, with LVGL faked away, so there is nothing to migrate it
 #    to and it would sit in a shrinking list forever.
+#
+#    panel/test/test_lumilang_action.c is the same class again. It asks what a
+#    built widget CARRIES - the verbs, the `note`, the names a document's ids
+#    become - and lumilang.h is explicit that "the only place that can read it
+#    back is the file that put it there": an LVGL object has one user-data
+#    slot and an event descriptor is the one other place a string can be hung
+#    off a widget. So the probe is `lv_obj_get_user_data()` walked over
+#    `lv_obj_get_child()`, which is how lumilang_dump.c and every checker above
+#    it find a widget too. There is nothing to migrate that to: asking lumilang
+#    for the answer is what the file already does through lumilang_node_verbs()
+#    and friends, and the LVGL names are how it reaches the widget to ask
+#    about.
 DOUBLE = [
     "panel/test/lvmock/",
     "panel/test/test_lumilang_algo.c",
+    "panel/test/test_lumilang_action.c",
     "panel/test/test_lumilang_dev3.c",
     "panel/test/lumilangprof/bench_lumilang.c",
 ]
