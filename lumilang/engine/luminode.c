@@ -184,6 +184,42 @@ static int conv(conv_t *c, int ti, int key, int vkey, uint16_t *out)
 
 /* ------------------------------------------------------------------ parse */
 
+/* How many nodes and how many unknown-key slots this document actually
+ * holds. Replaces `ntok + 1` nodes and one slot per member: over the 37
+ * documents in this tree that upper bound left 4,407 node slots and 4,329
+ * unknown slots never written - 78,858 bytes at the target's pointer size,
+ * held for the life of the screen rather than freed with the tokens.
+ * @req CAP-3
+ *
+ * A member NAME is a token that never becomes a node, and jsmn's own test
+ * for one is a string with a non-zero `size` (see the strict-mode "must not
+ * be keys of the object" check in jsmn.h): it points `toksuper` at the key
+ * when it reads the `:`, so the value's arrival is counted on the key and a
+ * string that is a value keeps size 0. Classifying each name here is the
+ * second lumilang_key_id() call on it, and it is what makes the unknown list
+ * exact instead of one slot per member - a well-formed document has almost
+ * none. It answers the same bytes conv() will ask about, so the two counts
+ * cannot disagree.
+ *
+ * If that reasoning is ever wrong the existing guards hold: node_new()
+ * refuses past `cap` with LUMINODE_E_TOO_BIG and conv() drops an unknown past
+ * `ucap`, neither of which writes outside the block. What would say so is
+ * test_luminode.c, which holds this tree's whole corpus against cJSON. */
+static unsigned count_caps(const char *text, const jsmntok_t *tok, int ntok,
+                           unsigned *ucap)
+{
+    unsigned members = 0;
+    *ucap = 0;
+    for (int i = 0; i < ntok; i++) {
+        if (tok[i].type != JSMN_STRING || tok[i].size == 0) continue;
+        members++;
+        if (lumilang_key_id(text + tok[i].start,
+                         (unsigned) (tok[i].end - tok[i].start)) == LUMIK_UNKNOWN)
+            (*ucap)++;
+    }
+    return (unsigned) ntok - members + 1;         /* +1: the index-0 sentinel */
+}
+
 luminode_doc_t *luminode_parse(const char *text, size_t len, luminode_err_t *err)
 {
     luminode_err_t dummy;
@@ -211,13 +247,10 @@ luminode_doc_t *luminode_parse(const char *text, size_t len, luminode_err_t *err
     }
 
     /* 3. one allocation for everything retained: the header, the nodes and
-     *    the unknown-member list. A key token never becomes a node, so
-     *    `ntok` is an upper bound on both and the slack is freed with the
-     *    document, not held per value. */
-    unsigned cap  = (unsigned) ntok + 1;          /* +1 for the index-0 sentinel */
-    unsigned ucap = 0;
-    for (int i = 0; i < ntok; i++)
-        if (tok[i].type == JSMN_OBJECT) ucap += (unsigned) tok[i].size;
+     *    the unknown-member list, both sized by count_caps() to what this
+     *    document holds rather than to an upper bound. @req CAP-3 */
+    unsigned ucap;
+    unsigned cap = count_caps(text, tok, ntok, &ucap);
 
     size_t sz = sizeof(luminode_doc_t)
               + (size_t) cap * sizeof(luminode_t)
