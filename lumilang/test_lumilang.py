@@ -181,7 +181,11 @@ def lumilangcheck_run(doc, state=None):
     if state:
         args += ["--state", str(state)]
     r = subprocess.run(args, capture_output=True, text=True)
-    return r.returncode, r.stdout
+    # stderr too: lumilangcheck's "could not check" goes there, on purpose, and a
+    # failure message that shows an empty stdout says nothing about why. Joined
+    # rather than concatenated, so a stdout that does not end in a newline
+    # cannot run into the first line of stderr.
+    return r.returncode, "\n".join(s.strip("\n") for s in (r.stdout, r.stderr) if s)
 
 
 def test_fixtures_are_sendable(fail):
@@ -192,16 +196,22 @@ def test_fixtures_are_sendable(fail):
         have_schema = True
     except ImportError:
         have_schema = False
-        print("test_lumilang: jsonschema not installed; fixtures are checked "
-              "by lumilangcheck's other rules only")
+        print("test_lumilang: jsonschema not installed; lumilangcheck cannot check "
+              "a document at all here, so what is asserted below is that it "
+              "SAYS so (exit 2) rather than refusing the fixtures")
     for f in FIXTURES:
         state = f.with_name(f.name.replace(".lumi.json", ".state.json"))
         rc, out = lumilangcheck_run(f, state if state.exists() else None)
         if have_schema and rc != 0:
             fail(f"{f.name}: lumilangcheck refused it:\n{out}")
-        if not have_schema and any(" FAIL " in l and "jsonschema" not in l
-                                   for l in out.splitlines()):
-            fail(f"{f.name}: lumilangcheck refused it:\n{out}")
+        # Without the module, the only honest answer is "could not check", and
+        # it has to be that one: exit 1 would read as a fault in the fixture
+        # and exit 0 would be a green nothing produced. This used to look for
+        # the absence of a FAIL line, which passed for free once lumilangcheck
+        # started returning before printing any.
+        if not have_schema and rc != 2:
+            fail(f"{f.name}: with no jsonschema lumilangcheck must exit 2 "
+                 f"(could not check), not {rc}:\n{out}")
 
 
 def problems(fn, doc, *args):

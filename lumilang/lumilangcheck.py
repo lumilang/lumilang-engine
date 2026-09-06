@@ -25,6 +25,13 @@ stops creating widgets, and the screen comes back faster and emptier with no
 error anywhere. Arithmetic here is cheaper than a mystery in the field.
 
     lumilangcheck <doc.json> [--manifest m.json] [--state s.json]
+
+Exit status: 0 the document is safe to send, 1 it is refused, **2 the question
+could not be asked** — today that means `jsonschema` is not installed, so the
+schema check could not run and nothing downstream could be trusted either. 2 is
+deliberately not 1 and deliberately not 0: it is not a verdict on the document,
+and this check will not report green for a document it never validated. Same
+distinction, and the same status, as tools/idfcheck.py and tools/prgate.py.
 """
 # @req FMT-1
 # @req FMT-2
@@ -41,19 +48,83 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 
+# "I could not check" is not "I checked and it is broken". The status this
+# exits with when the schema check cannot run at all.
+CANNOT_CHECK = 2
+
 
 def load(p):
     return json.loads(Path(p).read_text())
 
 
-# --- schema -----------------------------------------------------------------
+# --- the one dependency -----------------------------------------------------
+#
+# `jsonschema` is not optional here and never was: the schema check is the one
+# every other check assumes has already passed, so without it this program has
+# nothing to say about a document. What it used to do was append a *problem* to
+# the list and refuse — producing, on any host without the module, a red
+# indistinguishable in shape from a document fault:
+#
+#     [ FAIL ] schema      jsonschema not installed — structural check skipped
+#     refused — 1 problem(s); this document is not safe to send
+#
+# 10 of 47 runs on 2026-09-05/06 ended exactly there (21%), and each one cost
+# an agent the same investigation before concluding `main` failed identically
+# (~/research/verification-overhead.md §3). A gate that cannot say anything, and
+# says it in the shape of a failure, spends attention every single time.
+#
+# The dependency is not un-declared — it is declared in three places, and one
+# of them simply did not take effect on the host that ran this. So the fix is
+# not another declaration; it is for the failure to say which of the three to
+# look at, and to exit a status that does not read as "your document is bad".
+#
+# What it must NOT do is pass. A check that degrades to green is worse than one
+# that fails: it is a green nobody re-derives.
+NO_JSONSCHEMA = """\
+lumilangcheck: jsonschema is not installed, so the structural check cannot run.
 
-def check_schema(doc, problems):
+This is the environment, not the document — nothing here is a verdict on the
+tree. The schema check is what every other check here assumes has already
+passed, so none of them ran either.
+
+    pip install 'jsonschema>=4,<5'
+
+The dependency is already declared in three places, and one of them did not
+take effect on this host:
+
+    .github/ci-requirements.txt        what CI installs, pinned to a major
+    k8s/esp32-lab/lab-template.yml     a full lab, into the IDF venv
+    k8s/esp32-lab/tiny-template.yml    a tinylab, into its own pylib/
+
+Both lab templates print a line at start-up when that install fails, so the
+lab's own start-up log will say whether this was it.
+
+Exit status 2, not 1: this is "I could not check", not "I checked and it is
+broken", and lumilangcheck will not report green for a document it never
+validated."""
+
+
+def jsonschema_or_none():
+    """The module, or None — asked as its own question so that "this check
+    could not run" never has to travel through the problem list, which is for
+    things that are wrong with a document."""
     try:
         import jsonschema
     except ImportError:
-        problems.append(("schema", "jsonschema not installed — structural check skipped"))
-        return
+        return None
+    return jsonschema
+
+
+# --- schema -----------------------------------------------------------------
+
+def check_schema(doc, problems):
+    # No ImportError branch here, deliberately. main() has already refused with
+    # NO_JSONSCHEMA before any document was read, so this one was unreachable
+    # from the CLI - and a second, quieter answer would keep the old
+    # document-shaped failure alive for any other caller, which is the exact
+    # thing this change removes. Without the module a direct call raises
+    # ImportError, which is the truth about what happened.
+    import jsonschema
     schema = load(HERE / "lumilang.schema.json")
     validator = jsonschema.Draft202012Validator(schema)
     for e in sorted(validator.iter_errors(doc), key=lambda e: list(e.path)):
@@ -1457,6 +1528,13 @@ def main():
     ap.add_argument("--manifest", help="the target device's capability manifest")
     ap.add_argument("--state", help="JSON object of declared state keys and defaults")
     a = ap.parse_args()
+
+    # Before the document is even read: whether this program can answer at all
+    # is a different question from whether the document is any good, and it is
+    # asked first so the answer cannot be mistaken for the other one.
+    if jsonschema_or_none() is None:
+        print(NO_JSONSCHEMA, file=sys.stderr)
+        return CANNOT_CHECK
 
     doc_text = Path(a.document).read_text()
     state_text = Path(a.state).read_text() if a.state else None
