@@ -511,7 +511,7 @@ def c_documents(path, macros):
                 raise Refused(f"{path.name}:{line}: this check reconstructed the "
                               f"document from its string literals and could not parse "
                               f"the result ({e}). It cannot grade what it cannot read, "
-                              f"so it refuses rather than passing.")
+                              f"so it refuses rather than passing.") from e
             buf = None
     if buf is not None:
         raise Refused(f"{path.name}:{line}: a document literal that never closes")
@@ -606,7 +606,8 @@ class Check:
             doc = json.loads(p.read_text())
             rel = p.relative_to(ROOT)
             walk_doc(doc,
-                     lambda t, r, w: self.text(t, r, f"{rel}  {w}", f"  {rel}"),
+                     lambda t, r, w, rel=rel: self.text(
+                         t, r, f"{rel}  {w}", f"  {rel}"),
                      lambda k, r: None)
 
     def os_screens(self):
@@ -623,9 +624,9 @@ class Check:
             sinks = set()
             for line, doc in docs:
                 walk_doc(doc,
-                         lambda t, r, w, l=line: self.text(
+                         lambda t, r, w, l=line, rel=rel: self.text(
                              t, r, f"{rel}:{l}  {w}", f"  {rel} (OS screen)"),
-                         lambda k, r: sinks.update(r))
+                         lambda k, r, sinks=sinks: sinks.update(r))
             # Text the screen builds at runtime - an SSID row, a status line -
             # and hands to the state or straight to a label.
             for ln, text in loose:

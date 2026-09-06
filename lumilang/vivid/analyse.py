@@ -31,7 +31,7 @@ def read_png(path):
     raw = zlib.decompress(idat)
     rows, stride, prev = [], w*3, bytearray(w*3)
     p = 0
-    for y in range(h):
+    for _y in range(h):
         f = raw[p]; p += 1
         line = bytearray(raw[p:p+stride]); p += stride
         if f == 1:

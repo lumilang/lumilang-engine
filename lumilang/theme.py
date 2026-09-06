@@ -776,7 +776,7 @@ def header(out=None):
     w("                 double wc[LUMILANG_N_PAIRS]; } lumilang_floors_t;")
     w("static const lumilang_floors_t LUMILANG_FLOORS[] = {")
     classes = ("colour", "night", "grey", "mono", "palette")
-    for i, cls in enumerate(classes):
+    for cls in classes:
         fl = DATA["floors"][cls]
         res = [fl.get("%s/%s" % (a_, b_), fl.get("*", (30, 3.0)))
                for a_, b_ in DATA["pairs"]]

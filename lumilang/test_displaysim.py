@@ -26,7 +26,6 @@ is written under, and a rule nobody runs is a wish.
 import hashlib
 import io
 import json
-import subprocess
 import sys
 import tempfile
 import unittest

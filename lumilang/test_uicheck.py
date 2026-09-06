@@ -568,7 +568,6 @@ def test_virtualised_dump_is_about_the_list(fail):
           "nothing to grade and nobody is told.")
 
     dump = json.loads((TREES / "virt_rooms_top.json").read_text())
-    box = next(w for w in dump["widgets"] if w["name"] == "rooms")
 
     for field, rule in (("items", "UI-15/dump"), ("offset", "UI-15/det")):
         d = json.loads(json.dumps(dump))

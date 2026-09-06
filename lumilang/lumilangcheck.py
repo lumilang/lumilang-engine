@@ -36,7 +36,6 @@ error anywhere. Arithmetic here is cheaper than a mystery in the field.
 # document.
 import argparse
 import json
-import re
 import sys
 from pathlib import Path
 
