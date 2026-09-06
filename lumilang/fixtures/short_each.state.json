@@ -1,0 +1,6 @@
+{ "rooms": [
+  { "name": "Kitchen", "temp": "21.5" },
+  { "name": "Living room", "temp": "22.0" },
+  { "name": "Bedroom", "temp": "18.5" },
+  { "name": "Office", "temp": "20.0" }
+] }

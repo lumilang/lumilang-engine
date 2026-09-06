@@ -2,12 +2,23 @@
 """
 lumilangcheck — refuse a bad panel document before a device ever sees it.
 
-Four checks, and each catches something the others cannot:
+Nine checks, and each catches something the others cannot:
 
   schema      is it a well-formed LumiLang document?
   capability  can *this* device render every part of it?
   budget      will it fit in the device's widget pool?
   bindings    does every binding have a declared state key?
+  style dup   is a style bundle written per node where a class would do?
+  doc cost    what will it retain of the device's internal DRAM?
+  fast path   does a state change patch the values, or rebuild the tree?
+  each shape  is this list written the expensive way round?
+  font roles  does it draw letters in a face that has none?
+
+The last four are the authoring rules of SPEC.md section 13, in the form a
+machine can hold a document to. They warn rather than refuse: an inefficient
+document is still a correct one, and a check that refuses over efficiency is
+a check somebody routes around. What they will not do is stay quiet, because
+the whole difficulty with all four is that the screen looks right either way.
 
 The third one exists because the pool exhausts silently: past its limit LVGL
 stops creating widgets, and the screen comes back faster and emptier with no
@@ -624,6 +635,800 @@ def check_grid(doc, problems):
                 problems.append((kind, f"on `{cls}`, {text}"))
 
 
+
+# --- inline style duplication ------------------------------------------------
+
+def class_keys():
+    """The keys a named style may carry — read out of the schema, not listed.
+
+    `$defs/style` is the one statement of what a class can hold, and
+    `lumilang/test_lumilang.py` already holds it equal to the manifest's
+    `style_keys` and to the list `lumilang.c` writes. Reading it here means this
+    check widens the day the schema does: if a class comes to carry layout,
+    the geometry a grid restates on every one of its cells starts being
+    reported by this rule with no edit here.
+    """
+    return set(load(HERE / "lumilang.schema.json")["$defs"]["style"]["properties"])
+
+
+# The subset of a class that becomes an `lv_style_t`, and the arithmetic of
+# what that costs. Both are here because the two halves of a hoist are paid in
+# different arenas and only one of them is the parsed document.
+#
+# `write_style_props()` (`apply_style_obj()` on `main`) writes these eight and
+# nothing else, and `lumilang/test_lumilang.py` holds this set equal to what it reads
+# out of lumilang.c. Every other key a class may carry reaches the object through
+# `lv_obj_set_width()` and friends, into its *local* style - so a class of pure
+# layout paints nothing, is not attached at all, and costs the pool zero.
+#
+# That day has arrived: UI-19 (#194) widened `$defs/style` past these eight to
+# the layout subset of a `when` patch plus `when` itself, so a class can now be
+# entirely layout. What it did NOT bring is the shared-style renderer the
+# arithmetic below prices - a class's paint is still written onto each node
+# that references it - so on `main` today every class's pool term is zero, not
+# only a layout-only one's. The model is kept because the sharing question is
+# open, not because it describes what runs.
+PAINT_KEYS = frozenset(("bg", "border", "border_w", "color", "font", "opa",
+                        "pad", "radius"))
+
+# LVGL 9.4 on a 32-bit target: a style-list entry on an object is 12 bytes, a
+# style descriptor 12, one property 5. The model - including the 8-byte part of
+# the per-object saving that sharing does not recover - is the architecture
+# thread's RAM-first re-evaluation of PR #158, measured rather than derived, and
+# is reproduced here rather than re-derived. Its published break-even is
+# k = (12 + 5(p+1)) / (5p - 8) uses: 14 at p=2, 2 at p=8, never at p=1.
+LV_ENTRY, LV_DESC, LV_PROP, LV_UNRECOVERED = 12, 12, 5, 8
+
+
+def pool_delta(p, n):
+    """Bytes of LVGL pool a shared class of `p` paint properties on `n` nodes
+    saves under a renderer that materialises classes as shared styles.
+    Negative means sharing costs more than it saves. Zero at p=0, because a
+    class that paints nothing is never attached."""
+    if p == 0:
+        return 0
+    return n * (LV_PROP * p - LV_UNRECOVERED) - LV_DESC - LV_PROP * (p + 1)
+
+
+def _break_even(p):
+    """The smallest `n` at which sharing a `p`-property class pays, or "no" -
+    read off `pool_delta` itself so the two can never disagree."""
+    if LV_PROP * p <= LV_UNRECOVERED:
+        return "no number of"
+    return (LV_DESC + LV_PROP * (p + 1)) // (LV_PROP * p - LV_UNRECOVERED) + 1
+
+
+def _n_values(x):
+    """JSON values inside a bundle, counted the way a parser allocates them."""
+    if isinstance(x, dict):
+        return sum(1 + _n_values(v) for v in x.values())
+    if isinstance(x, list):
+        return sum(1 + _n_values(v) for v in x)
+    return 0
+
+
+def _plain_refs(node):
+    """This node's classes, in the order the renderer applies them, or None if
+    the answer depends on the state.
+
+    `apply_style_ref()` walks a list in order and a later style overwrites an
+    earlier one, so the last class carrying a key is the one that lands. A
+    condition (`{"$": "on", "then": …}`) chooses at render time, and this
+    check will not tell an author to move a property under a branch that may
+    not be taken.
+    """
+    s = node.get("s")
+    if s is None:
+        return []
+    if isinstance(s, str):
+        return [s]
+    if isinstance(s, list) and all(isinstance(x, str) for x in s):
+        return list(s)
+    return None
+
+
+def _effective(styles, refs, key):
+    """What the node's classes leave `key` at: the last one that carries it."""
+    out = KeyError
+    for r in refs:
+        st = styles.get(r)
+        if isinstance(st, dict) and key in st:
+            out = st[key]
+    return out
+
+
+def check_style_dup(doc, problems):
+    # @req UI-8
+    """A style property written out per node, where a class would carry it.
+
+    LumiLang has had named styles since it was written and the shipped documents
+    do use them — the schema is why: no node property is a colour, a font, a
+    border or a radius, so paint can only reach a widget through `s`. What a
+    node *can* still restate inline is every key in both `$defs/node` and
+    `$defs/style`, and a document that restates one on twenty nodes pays for
+    twenty copies of it in the parsed document for as long as the screen is
+    up. That is the drift this catches, and the reason it is here rather than
+    in a person's head is that it is invisible: the screen is correct either
+    way.
+
+    Three findings, weakest last:
+
+    **Dead** — the node's own classes already set that key to that value, so
+    the inline copy decides nothing. Reported however few nodes carry it,
+    because deleting it cannot change a pixel.
+
+    **Free** — every node that references class X writes the same bundle
+    inline, so the bundle can move into X: no new name, no new reference, and
+    the render is identical. Two nodes is enough, there being nothing to
+    weigh.
+
+    **Pays** — the bundle repeats on nodes that do not share a class, so
+    hoisting means declaring one (V+1 values) and referencing it (up to 2
+    values a node, because a node that already names a class needs
+    `["old","new"]`). Worth it when `n·V > (V+1) + 2n`.
+
+    **The threshold is that guard and not a node count**, because a count is
+    wrong in both directions. A one-value bundle on twenty nodes does not pay
+    to hoist, and `~/research/lumilang-style-classes.md` measured what ignoring
+    that costs: an optimiser without this guard made six of nine shipped
+    documents *bigger*. A thirteen-value block on two nodes pays at once. In
+    node counts the guard is n≥2 from six values up, n≥3 at four or five,
+    n≥5 at three, and never at two or fewer.
+
+    ### The other break-even, and why it is reported and not enforced
+
+    A class could be paid for twice, in two arenas. The guard above is the
+    parsed document, in the general heap, and it is the only one that bites on
+    the renderer `main` actually has: UI-19 (#194) landed class-carried shape
+    *without* the shared style, so a class's paint is written onto each node
+    that references it and no class costs the pool anything. The other arena
+    is the LVGL pool as it would be under a renderer that materialises a class
+    as one shared `lv_style_t` (PR #158), where sharing only pays from
+    `k = (12 + 5(p+1)) / (5p - 8)` uses, where `p` is the class's *paint*
+    properties - **14 uses at p=2, 2 at p=8, and never at p=1**.
+    `pool_delta()` is that model. In one line: **hoist fat classes on
+    repeated nodes; leave thin ones inline.**
+
+    This check reports that number and does not gate on it. That it prices a
+    renderer nobody runs today is now the first and simplest reason; the other
+    three held before UI-19 chose otherwise and would hold again if the
+    sharing question is reopened, which is why the model is kept rather than
+    deleted:
+
+    1. **Where the two guards disagree, the document term is 20-60x the
+       larger.** Over p=1..8 and n=2..19 they differ in exactly three places.
+       At p=4/n=3 and p=6/n=2 this rule fires while sharing costs 1 and 3
+       bytes of pool - against a JSON value worth about 58 bytes of retained
+       ESP heap (40 bytes requested, x1.461 for TLSF rounding,
+       `~/research/json-ram-preprocessor.md`). At p=2/n≥14 sharing gains 1
+       to 11 bytes of pool while the document grows by 3 values, about 174
+       bytes of heap - and this rule is right to stay silent. Gating on the
+       pool term would trade tens of bytes of DRAM for single bytes of a
+       static slab, which inverts the priority the whole exercise has.
+
+    2. **The migration the widened schema unlocks has p=0.** A class of pure
+       layout paints nothing and is never attached, so its pool term is
+       identically zero - and the 367 values of repeated geometry in the
+       shipped corpus (`~/research/lumilang-doc-styles.md`), 269 of them in
+       `samsung_tv_keys`, are exactly that. The break-even bears on paint
+       classes; it does not bear on the hoist it would most often be quoted
+       against.
+
+    3. **The pool term is mostly not an authoring decision.** A renderer that
+       shares classes shares the ones a document already names, hoisted or
+       not - which is why the clock document comes out 104 bytes worse on
+       #158 with no document changed, its classes being thin and lightly
+       reused. No authoring check can prevent that, because paint has no
+       route to a node except a class. If those bytes are worth having, the
+       fix is in the renderer - decline to materialise a shared style below
+       `k` uses and paint per node instead - not in a rule an author reads.
+
+    The *free* finding is safe under both models and needs no guard at all:
+    the class is already declared and already attached, so moving a property
+    into it adds one shared property and removes `n` local ones, saving
+    5(n-1) bytes of pool as well as (n-1) values of document.
+
+    Warn, never fail. A bundle that repeats can be the honest way to write a
+    screen, and a check that refuses a document over an authoring preference
+    is a check somebody routes around.
+    """
+    keys = class_keys()
+    styles = doc.get("styles", {})
+    inline = []          # (path, node, bundle, refs)
+    refcount = {}        # class name -> how many nodes reference it at all
+    for path, n in walk_doc(doc):
+        for r in style_refs(n):
+            refcount[r] = refcount.get(r, 0) + 1
+        bundle = {k: n[k] for k in sorted(keys) if k in n}
+        if bundle:
+            inline.append((path, bundle, _plain_refs(n)))
+
+    # 1. dead — the classes already say it, identically. Grouped, because one
+    # line per node turns a fixture with a dozen cells into a dozen findings
+    # that are all the same finding.
+    live, dead = [], {}
+    for path, bundle, refs in inline:
+        rest = dict(bundle)
+        if refs:
+            for k, v in bundle.items():
+                if _effective(styles, refs, k) == v:
+                    dead.setdefault((" ".join(refs), k, json.dumps(v)), []).append(path)
+                    rest.pop(k)
+        if rest:
+            live.append((path, rest, refs))
+    for (cls, k, v), paths in sorted(dead.items()):
+        where = ", ".join(paths[:4]) + (f", … ({len(paths)} nodes)" if len(paths) > 4 else "")
+        problems.append(("warn", f"`{k}: {v}` is already what '{cls}' applies, so "
+                                 f"the copy on {len(paths)} node(s) that reference "
+                                 f"it decides nothing: {where}"))
+
+    groups = {}
+    for path, bundle, refs in live:
+        groups.setdefault(json.dumps(bundle, sort_keys=True), []).append((path, refs))
+
+    for frozen, members in sorted(groups.items()):
+        if len(members) < 2:
+            continue
+        bundle = json.loads(frozen)
+        v, n = _n_values(bundle), len(members)
+        written = ", ".join(f"{k}: {json.dumps(val)}" for k, val in bundle.items())
+        where = ", ".join(p for p, _ in members[:4])
+        if n > 4:
+            where += f", … ({n} nodes)"
+
+        # 2. free — one class, shared by these nodes and by nothing else.
+        sole = {refs[0] for _, refs in members if refs is not None and len(refs) == 1}
+        if len(sole) == 1:
+            cls = sole.pop()
+            if all(refs == [cls] for _, refs in members) and refcount.get(cls) == n:
+                paint = sum(1 for k in bundle if k in PAINT_KEYS)
+                pool = LV_PROP * paint * (n - 1)
+                problems.append(("warn", f"{{{written}}} is written on all {n} nodes "
+                                         f"that reference '{cls}' and on no others — "
+                                         f"moving it into '{cls}' costs nothing and "
+                                         f"saves {(n - 1) * v} value(s)"
+                                         f"{f', and {pool} B of LVGL pool where classes are shared' if pool else ''}"
+                                         f": {where}"))
+                continue
+
+        # 3. pays — a new class would still be smaller than the copies.
+        if n * v > (v + 1) + 2 * n:
+            paint = sum(1 for k in bundle if k in PAINT_KEYS)
+            pool = pool_delta(paint, n)
+            # Reported, not gated - the docstring argues why. A negative here
+            # has never exceeded 3 bytes against a document saving worth tens.
+            note = ("" if pool == 0 else
+                    f", and {pool} B of LVGL pool where classes are shared" if pool > 0 else
+                    f" — though a {paint}-property class on {n} nodes is {-pool} B "
+                    f"*worse* in the LVGL pool where classes are shared, which "
+                    f"breaks even at {_break_even(paint)} use(s)")
+            problems.append(("warn", f"{{{written}}} is written on {n} nodes — one "
+                                     f"named style would carry it and save about "
+                                     f"{n * v - (v + 1) - 2 * n} value(s) of parsed "
+                                     f"document{note}: {where}"))
+
+
+# --- what a document costs the device ----------------------------------------
+#
+# Every constant in this block was measured, and each names the tier it came
+# from. They are here rather than in a comment because three separate rules in
+# SPEC.md section 13 are arithmetic over them, and a rule whose number lives
+# only in prose is a rule that drifts - which is exactly what happened to the
+# "58,942 bytes of Montserrat" claim that three documents repeated after the
+# linker had already reclaimed it.
+
+#: ESP-IDF's TLSF with poisoning disabled charges this for a request of `n`.
+#: `[qemu esp32c3, model confirmed to 0.5% against a measured 574.8 B/key]`
+#: ~/research/reports/lumilang-heap-attribution.md section 2.
+def tlsf_block(n):
+    return max((n + 3) & ~3, 12) + 4
+
+
+#: sizeof(cJSON) on a 32-bit target. 40 on esp32c3, 64 on x86-64, and the
+#: allocation counts either side are identical - 7 nodes and 12 strings per
+#: grid key on both tiers - so only the price moves.
+#: `[qemu esp32c3, measured: heaptrace avg 40 over 107 and 247 allocations]`
+CJSON_NODE_BYTES = 40
+
+#: What a byte of document costs in ESP internal DRAM, end to end. Four
+#: documents from 434 to 3,213 bytes, `esp_get_free_heap_size()` on an
+#: ordinary non-tracing image: 7.81, 8.10, 8.02.
+#: `[qemu esp32c3, measured]` ~/research/reports/lumilang-vs-raw-lvgl.md section 6.
+DRAM_PER_DOC_BYTE = 8.0
+
+#: Free internal DRAM on the board this fleet ships, with Wi-Fi up. The
+#: denominator of every share this check prints.
+#: `[esp32s3, measured]` ~/research/reports/perf-ram-solutions.md.
+BOARD_FREE_DRAM = (36 * 1024, 47 * 1024)
+
+
+def doc_cost(doc_text, state_text=None):
+    """What this document will retain in the device's internal DRAM, priced
+    at the target's own allocator.
+
+    Three lines and there is no fourth: across every screen measured - four
+    grid sizes, a list, a clock, with the screen up and after 60
+    build/teardown cycles - the live allocation set attributed by call site
+    contains exactly `cJSON_New_Item`, `parse_string` and `dup_txt`
+    (~/research/reports/lumilang-heap-attribution.md section 1). So this is a
+    census of the document, not a model of the renderer:
+
+      nodes    one cJSON struct per JSON value, the container included
+      strings  parse_string() copies EVERY object key and EVERY string value
+               into its own allocation. A shipped document's strings average
+               five characters and cannot be given less than a 16-byte block,
+               which is why 47.7% of grid/60's characters cost 37.6% of its
+               whole retained heap.
+      text     dup_txt() keeps the document and the state verbatim, for DEV-9
+
+    The state is priced with the document because on a list it is the larger
+    half: 102 of `list/50`'s 137 retained cJSON nodes belong to the state
+    array, not to the document `[host, allocation-site attribution]`.
+
+    Returns (bytes of ESP internal DRAM, JSON values, string copies).
+    """
+    def price(text):
+        v = json.loads(text)
+        nodes = _count_values(v)
+        strings = _count_strings(v)
+        b = nodes * tlsf_block(CJSON_NODE_BYTES)
+        b += sum(tlsf_block(n + 2) for n in strings)
+        b += tlsf_block(len(text) + 1)
+        return b, nodes, len(strings)
+
+    b, nodes, strings = price(doc_text)
+    if state_text is not None:
+        sb, sn, ss = price(state_text)
+        b, nodes, strings = b + sb, nodes + sn, strings + ss
+    return b, nodes, strings
+
+
+def _count_values(x):
+    """cJSON items this value parses into: one per JSON value, the container
+    itself included. A grid key - an object with six members - is 7, which is
+    the constant both tiers measured."""
+    if isinstance(x, dict):
+        return 1 + sum(_count_values(v) for v in x.values())
+    if isinstance(x, list):
+        return 1 + sum(_count_values(v) for v in x)
+    return 1
+
+
+def _count_strings(x):
+    """The length of every string parse_string() copies: every object key and
+    every string value. Twelve per grid key, measured on both tiers."""
+    out = []
+    if isinstance(x, dict):
+        for k, v in x.items():
+            out.append(len(k))
+            out += _count_strings(v)
+    elif isinstance(x, list):
+        for v in x:
+            out += _count_strings(v)
+    elif isinstance(x, str):
+        out.append(len(x))
+    return out
+
+
+def check_doc_cost(doc, problems, doc_text, state_text=None, man=None):
+    # @req CAP-1
+    """The document's own size, priced in the resource that actually binds.
+
+    **The headline authoring fact is that a byte of document costs about
+    eight bytes of internal DRAM on the target**, measured at 7.81, 8.10 and
+    8.02 across four documents `[qemu esp32c3]`, and internal DRAM is what
+    this board has 36-47 KB of. Flash is 46% free; the LVGL pool has its own
+    ceiling and its own check. This is the one that runs out.
+
+    So this reports two numbers a person cannot get from looking at the file:
+    what the document will retain, and what share of the board that is. It
+    refuses only against a manifest that carries `doc_dram_bytes` - a device
+    saying what it is willing to lend a document - because a ceiling this
+    check invented for itself would be a preference, and the rule in this
+    repository is that a check either has a device's number behind it or it
+    warns.
+
+    Why the arithmetic is not just `8 x len`: the multiplier is an average
+    over documents of ordinary shape, and the shape moves it. A document that
+    is mostly long text values is cheaper per byte than one that is mostly
+    short keys, because the cost is `44 x values + 16 x strings + the text
+    itself` and a 4-character key costs the same 16-byte block as a
+    9-character one. Counting the values is what makes the rule actionable:
+    **deleting one JSON value returns about 60 bytes of internal DRAM;
+    deleting one byte of whitespace returns one.**
+    """
+    b, nodes, strings = doc_cost(doc_text, state_text)
+    lo, hi = BOARD_FREE_DRAM
+    share = f"{100.0 * b / hi:.0f}-{100.0 * b / lo:.0f}% of the 36-47 KB this board has free"
+    ceiling = (man or {}).get("doc_dram_bytes")
+    # The ratio is printed rather than used, because it is the part of the
+    # headline that DEPENDS ON THE SHAPE: 8.0 is what a densely-valued
+    # document costs, and a document with long text values or generous
+    # indentation lands under it while costing exactly the same per value.
+    text_b = len(doc_text) + len(state_text or "")
+    ratio = b / text_b
+    verbatim = (f"{text_b:,} B of text kept verbatim for DEV-9"
+                if state_text is None else
+                f"{text_b:,} B of document and state text kept verbatim for DEV-9")
+    detail = (f"{b:,} B of internal DRAM retained while this screen is up "
+              f"({nodes:,} JSON values at 44 B, {strings:,} string copies, and "
+              f"{verbatim}) - {share}, "
+              f"and {ratio:.1f} B per byte sent against the "
+              f"{DRAM_PER_DOC_BYTE:.1f} measured on documents of ordinary "
+              f"density [qemu esp32c3]")
+    if ceiling and b > ceiling:
+        problems.append(("budget", f"{detail}. The device lends a document "
+                                   f"{ceiling:,} B."))
+    elif b > (lo // 2):
+        problems.append(("warn", detail + ". Half the free internal DRAM is a "
+                                          "lot for one screen, and the renderer "
+                                          "holds it until the next render."))
+    else:
+        problems.append(("info", detail))
+
+
+# --- the state-change path ---------------------------------------------------
+
+#: The renderer records at most this many bound properties per build; past it
+#: the whole build stops being patchable rather than recording a prefix of
+#: itself. `LUMILANG_FAST_ENTRIES` in panel/main/lumilang.c.
+FAST_ENTRIES = 32
+
+#: What a state change costs when it patches and when it rebuilds, on the
+#: shipped keypad's order of magnitude (grid/24, 51 widgets).
+#: `[host, real LVGL 9.4.0, callgrind, -Os]` ~/research/reports/bench-suite.md.
+PATCH_IR, REBUILD_IR = 30_218, 7_332_335
+
+
+def _bound(v):
+    """A binding that reads the state, as `state_binding()` in lumilang.c asks
+    it: an object with a `$` whose key does not start with `.`. A `.field`
+    reads an `each` item, and an `each` takes the document off this path
+    anyway."""
+    return isinstance(v, dict) and isinstance(v.get("$"), str) \
+        and not v["$"].startswith(".")
+
+
+def fastpath_verdict(doc):
+    """Whether a state-only change to this document patches the widgets that
+    moved or rebuilds the whole tree, decided from the document alone.
+
+    This mirrors `lumip_off()`'s call sites in `panel/main/lumilang.c` - there are
+    five and four of them are document properties, so four fifths of the
+    answer is knowable before anything is sent. Returns
+    (blockers, patchable, conditions):
+
+      blockers    reasons every state change on this document rebuilds
+      patchable   bound properties the build would record, against 32
+      conditions  bindings that are structural: a bound `hidden` and a
+                  conditional style. These do not stop the fast path; each
+                  one forces a full rebuild on the render where it FLIPS,
+                  and costs nothing on the renders where it does not.
+
+    The fifth `lumip_off()` is a bound `text` that resolves to empty - no label
+    was built, so a later state with a string in it is a widget appearing and
+    there is nothing to patch. That one depends on the state, not the
+    document, and is named in SPEC.md section 13 rather than counted here.
+    """
+    blockers, patchable, conditions = [], 0, []
+    if doc.get("layers"):
+        blockers.append("it has `layers` — a layer's widgets live on "
+                        "lv_layer_top() and are torn down by layers_clear(), "
+                        "so the recorded table cannot promise they are still there")
+    for path, n in walk_doc(doc):
+        if "each" in n:
+            blockers.append(f"{path} is an `each` — its items are realised and "
+                            f"recycled by virt_resync() long after the build "
+                            f"returned, so no recorded pointer into one stays valid")
+        for trig, act in (n.get("on") or {}).items():
+            if isinstance(act, dict) and _bound(act.get("emit")):
+                blockers.append(f"{path}: `on.{trig}.emit` is bound out of the "
+                                f"state — the tap callback holds a pointer INTO "
+                                f"the state, and a patch adopts a new one")
+        for k in ("text", "value", "disabled"):
+            if _bound(n.get(k)):
+                patchable += 1
+        if _bound(n.get("hidden")):
+            conditions.append(f"{path}: a bound `hidden`")
+        for cond in style_conditions(n):
+            conditions.append(f"{path}: a conditional style on `{cond['$']}`")
+    patchable += len(conditions)
+    if patchable > FAST_ENTRIES:
+        blockers.append(f"{patchable} bound properties, and the renderer records "
+                        f"{FAST_ENTRIES} — past that it stops recording rather "
+                        f"than record a prefix and patch half a screen")
+    return blockers, patchable, conditions
+
+
+def check_fastpath(doc, problems):
+    # @req DEV-3
+    """Does a state change on this document move values, or rebuild the tree?
+
+    **This is the most actionable rule in the format and it is decidable from
+    the document.** Since #184 a state-only change on a document the renderer
+    can record re-resolves the bindings it wrote down and calls only the
+    setters whose values moved: **30,218 instructions on a 51-widget screen,
+    against 7,332,335 for the full rebuild the same change used to cost**
+    `[host, real LVGL 9.4.0, callgrind]` - 244x, and 2.60x a hand-written
+    `lv_label_set_text()`. It also moves the LVGL pool by exactly zero bytes
+    where a rebuild moves it by 56-80.
+
+    A document does not get that automatically. Four constructs take it off
+    the path for every render, whatever the state does, and every one of them
+    is visible in the file: an `each`, a `layers` array, a verb bound out of
+    the state, and more than 32 bound properties. A fifth thing - a
+    conditional flipping - costs the rebuild only on the render where it
+    changes, which is why conditions are counted separately here and not
+    reported as a fault.
+
+    None of this is a reason to refuse a document. A list is a list and a
+    modal is a modal; the point of saying it is that an author who did not
+    need one now knows what it costs. Warn and inform, never fail.
+    """
+    blockers, patchable, conditions = fastpath_verdict(doc)
+    if blockers:
+        problems.append(("warn", f"every state change on this document rebuilds "
+                                 f"the whole tree ({REBUILD_IR:,} Ir on a "
+                                 f"51-widget screen against {PATCH_IR:,} for a "
+                                 f"patched render [host, real LVGL, callgrind]): "
+                                 + "; ".join(blockers)))
+        return
+    problems.append(("info", f"a value-only state change patches: {patchable} "
+                             f"bound propert(ies) recorded of {FAST_ENTRIES} "
+                             f"({PATCH_IR:,} Ir against {REBUILD_IR:,} for a "
+                             f"rebuild, 51-widget screen [host])"))
+    if conditions:
+        problems.append(("info", f"{len(conditions)} of those {patchable} are "
+                                 f"structural, so the render where one flips "
+                                 f"pays the full rebuild: "
+                                 + "; ".join(conditions[:4])
+                                 + (" …" if len(conditions) > 4 else "")))
+
+
+# --- a list: `each`, or the rows written out ---------------------------------
+
+#: Where virtualisation starts paying, measured by sweeping the same list
+#: written both ways at every N from 1 to 35.
+#: `[host, real LVGL 9.4.0, callgrind + lv_mem_monitor() + massif]`
+#: ~/research/lumilang-virt-redesign.md section 2.2.
+EACH_POOL_CROSSOVER = 6      # below this, `each` costs pool rather than saving it
+EACH_IR_CROSSOVER = 5        # below this, `each` costs instructions too
+EACH_HEAP_CROSSOVER = 2      # above this, `each` saves general heap
+EACH_BELOW_POOL_B = 2_424    # at N=4: the never-shown template row, resident
+EACH_BELOW_IR = 629_694      # at N=4, per render
+
+
+def _shape(node):
+    """A node's structure with its leaf values thrown away: the type, the set
+    of properties it carries, and its children's shapes. Two siblings with
+    the same shape differ only in what they say, which is what an `each`
+    template plus a state array is."""
+    kids = node.get("children") or []
+    return (node.get("t"),
+            tuple(sorted(k for k in node if k not in ("children", "id"))),
+            tuple(_shape(k) for k in kids))
+
+
+def check_each_shape(doc, problems, state=None):
+    # @req UI-15
+    """A list written the expensive way round, in either direction.
+
+    The two forms of a list were swept against each other at every N from 1
+    to 35, real LVGL, the same rows on the glass either way. The crossovers
+    are clean and there are three of them, in three different arenas:
+
+      LVGL pool         N = 6   below it, `each` COSTS pool
+      instructions      N = 5   below it, `each` costs a render
+      general heap      N = 2   above it, `each` saves, and by a lot
+
+    Below the pool crossover an `each` pays **+2,424 B of LVGL pool and
+    +629,694 Ir at N = 4** for `virt_measure()`'s hidden, never-shown copy of
+    the row, which is resident for the life of the screen. Above it the pool
+    saving is -912 B at N = 6 and -49,072 B at N = 35, and it is flat in N
+    from N = 4 up, which is the whole point of virtualisation.
+
+    So: **six rows or more, write an `each`; five or fewer, write the rows
+    out.** Both directions are reported here because both are real mistakes
+    and neither is visible in the rendered screen.
+
+    The one case where the rule inverts, and it is stated in SPEC.md section
+    13 rather than checked here because no document says whether it will
+    happen: **a short list the user scrolls end to end.** A virtualised
+    scroll step costs +3,262,287 Ir over the literal form at N = 10, so one
+    traversal of a ten-row list spends the whole first-render saving after
+    1.6 of its 6 steps. A check cannot know whether a list is scrolled.
+    """
+    for path, n in walk_doc(doc):
+        if "each" not in n:
+            continue
+        each = n["each"]
+        known = None
+        if state is not None:
+            arr = state.get(each.get("$"))
+            if isinstance(arr, list):
+                known = len(arr)
+        cap = each.get("max", 16)
+        rows = min(known, cap) if known is not None else cap
+        how = "the state has" if known is not None else "`max` caps this list at"
+        if rows < EACH_POOL_CROSSOVER:
+            problems.append(("warn",
+                f"{path}: {how} {rows} row(s), below the pool crossover of "
+                f"{EACH_POOL_CROSSOVER} and the instruction crossover of "
+                f"{EACH_IR_CROSSOVER}. An `each` here costs "
+                f"+{EACH_BELOW_POOL_B:,} B of LVGL pool at N=4 — one hidden "
+                f"template row nobody sees, resident for the life of the screen "
+                f"— and +{EACH_BELOW_IR:,} Ir a render [host, real LVGL]. It "
+                f"buys back general heap, which is on its side above "
+                f"N={EACH_HEAP_CROSSOVER}: the two four-row fixtures in "
+                f"lumilang/fixtures/ measure +1,920 B of pool against −5,441 B of "
+                f"heap, on byte-identical framebuffers. So below six rows an "
+                f"`each` mostly MOVES internal DRAM between arenas."))
+            problems.append(("warn",
+                f"{path}: and what settles it is neither arena but the state "
+                f"fast path — an `each` is fallback 4, so this whole document "
+                f"rebuilds on every state change. That is what a short fixed "
+                f"list gives up for two kilobytes of arena. If its "
+                f"length varies, keep the `each`: a literal list cannot express "
+                f"a changing length, and a changing length rebuilds either way."))
+
+    for path, n in walk_doc(doc):
+        kids = n.get("children") or []
+        if "each" in n or len(kids) < EACH_POOL_CROSSOVER:
+            continue
+        for run in _identical_runs(kids):
+            first, last = run[0], run[-1]
+            rows = [kids[i] for i in run]
+            per_row = _structure_cost(rows)
+            saved = per_row * (len(run) - 1)
+            pool = ("" if n.get("wrap") or "cols" in n else
+                    f" The LVGL pool follows only where the container realises a "
+                    f"window rather than a wrapped page — there, the same sweep "
+                    f"puts virtualisation 912 B ahead at N=6 and 49,072 B at N=35 "
+                    f"[host, real LVGL].")
+            problems.append(("warn",
+                f"{path}/{first}..{last}: {len(run)} siblings with identical "
+                f"structure, written out. Written once as an `each` template "
+                f"over a state array, the {len(run) - 1} repeats of the row's "
+                f"*structure* stop being parsed: {saved:,} B of internal DRAM "
+                f"here, at this target's allocator. What the rows SAY is charged "
+                f"either way — on `list/50` 102 of 137 retained cJSON nodes are "
+                f"the state array, not the document [host] — so this figure is "
+                f"the structure and not the content.{pool}"))
+
+
+def _identical_runs(kids):
+    """Consecutive siblings sharing a shape, as index lists, longest first
+    wins because a run is reported once."""
+    runs, cur, cur_shape = [], [], None
+    for i, k in enumerate(kids):
+        s = _shape(k)
+        if cur and s == cur_shape:
+            cur.append(i)
+        else:
+            if len(cur) >= EACH_POOL_CROSSOVER:
+                runs.append(cur)
+            cur, cur_shape = [i], s
+    if len(cur) >= EACH_POOL_CROSSOVER:
+        runs.append(cur)
+    return runs
+
+
+def _leaves(node, path=()):
+    """Every leaf value in a node, keyed by its position, so two siblings of
+    the same shape can be compared position by position."""
+    out = {}
+    def walk_v(v, p):
+        if isinstance(v, dict):
+            for k in sorted(v):
+                walk_v(v[k], p + (k,))
+        elif isinstance(v, list):
+            for i, x in enumerate(v):
+                walk_v(x, p + (i,))
+        else:
+            out[p] = v
+    walk_v(node, path)
+    return out
+
+
+def _structure_cost(rows):
+    """What one repeat of these rows' shared *structure* costs in internal
+    DRAM: everything the rows have in common, priced at the target's
+    allocator, with the leaves that differ between them taken back out.
+
+    The leaves that differ are the row's content. They have to be expressed
+    somewhere - as a state array if the rows became an `each` - so charging
+    them to the literal form would be claiming a saving that does not exist.
+    What an `each` actually removes is the row's *skeleton*, repeated N-1
+    times: its object nodes, its property names and every value the rows
+    agree on.
+    """
+    whole = _count_values(rows[0]) * tlsf_block(CJSON_NODE_BYTES) \
+        + sum(tlsf_block(n + 2) for n in _count_strings(rows[0]))
+    per = [_leaves(r) for r in rows]
+    differing = [p for p in per[0] if any(q.get(p) != per[0][p] for q in per[1:])]
+    for p in differing:
+        v = per[0][p]
+        whole -= tlsf_block(CJSON_NODE_BYTES)
+        if isinstance(v, str):
+            whole -= tlsf_block(len(v) + 2)
+    return max(whole, 0)
+
+
+# --- font roles ---------------------------------------------------------------
+
+#: The two digit-only faces and what they carry. Read off the faces' own cmap
+#: tables. `[esp32s3 link, measured]` ~/research/reports/flash-font-audit.md.
+DIGIT_ONLY_ROLES = {"display": ("hearth_display_62", 10_091),
+                    "numeral": ("hearth_numeral_44", 5_407)}
+DIGIT_GLYPHS = set("0123456789:.,-–°%+ ")
+
+#: The two faces no path in the shipped image reaches. `icon` and `icon_fill`
+#: are absent from lumilang.c's ROLE_LADDER, so scaled_role() can never produce
+#: them: the only way in is a document naming one.
+ICON_ROLES = {"icon": "icons_regular_24", "icon_fill": "icons_fill_24"}
+ICON_FLASH_B = 27_565
+
+
+def check_font_roles(doc, problems):
+    # @req UI-11
+    """Two font roles that draw almost nothing, and two that nothing reaches.
+
+    `display` and `numeral` are **20 glyphs each** - `0-9 : . , - en-dash
+    degree % +` and a space - and nothing else `[esp32s3, read off the faces'
+    cmap tables]`. A document that puts a letter in one of them does not fail:
+    every letter falls through to `montserrat_14`, so it renders **at 14 px
+    inside a 62 px line**. That is a rendering fault the schema cannot see,
+    because the role is valid and the text is a string.
+
+    `icon` and `icon_fill` are the other half. They are the only two roles
+    absent from `ROLE_LADDER`, so `scaled_role()` can never produce them and
+    a document naming one is the only path that reaches
+    `icons_regular_24` + `icons_fill_24` - **27,565 B of flash**. They carry
+    70 Phosphor Private-Use-Area codepoints (0xE012-0xECD6) and **the Phosphor
+    name table is not in this repository**, so nobody can author against them
+    except by raw codepoint. Saying so is the point: this is reported, never
+    refused, because flash is 46% free and narrowing the published document
+    contract on size grounds is not a check's decision to make.
+
+    What is deliberately NOT checked here is the scale ladder. `xl` resolves
+    to `title` today, to `numeral` at a device text scale of 1.118 and to
+    `display` at 1.5625, so a heading of letters at `xl` is one device setting
+    away from the same 14-px fallback. That depends on the device's
+    preference and not on the document, so it is a rule in SPEC.md section 13
+    and cannot be a finding here.
+    """
+    styles = doc.get("styles", {}) or {}
+    roles = {}
+    for name, st in styles.items():
+        if isinstance(st, dict) and isinstance(st.get("font"), str):
+            roles[name] = st["font"]
+    named = set()
+    for path, n in walk_doc(doc):
+        refs = [r for r in style_refs(n) if r in roles]
+        if not refs:
+            continue
+        role = roles[refs[-1]]
+        named.add(role)
+        if role in DIGIT_ONLY_ROLES and isinstance(n.get("text"), str):
+            bad = sorted(set(n["text"]) - DIGIT_GLYPHS)
+            if bad:
+                face, size = DIGIT_ONLY_ROLES[role]
+                problems.append(("warn",
+                    f"{path}: `{''.join(bad)}` in text drawn at role '{role}'. "
+                    f"{face} carries 20 glyphs — digits and punctuation — and "
+                    f"nothing else, so every one of those characters falls back "
+                    f"to montserrat_14 and renders at 14 px inside the role's "
+                    f"own line [esp32s3, from the face's cmap]"))
+    for role in sorted(named & set(ICON_ROLES)):
+        problems.append(("info",
+            f"role '{role}' is named, so {ICON_ROLES[role]} is linked. The two "
+            f"icon faces are {ICON_FLASH_B:,} B of flash that nothing else in "
+            f"the image reaches — they are absent from ROLE_LADDER, so a "
+            f"document naming them is the only path in — and their 70 glyphs are "
+            f"Phosphor PUA codepoints whose name table is not in this repository "
+            f"[esp32s3 link]"))
+
+
 # --- layers -----------------------------------------------------------------
 
 def check_layers(doc, problems):
@@ -654,7 +1459,9 @@ def main():
     ap.add_argument("--state", help="JSON object of declared state keys and defaults")
     a = ap.parse_args()
 
-    doc = load(a.document)
+    doc_text = Path(a.document).read_text()
+    state_text = Path(a.state).read_text() if a.state else None
+    doc = json.loads(doc_text)
     problems = []
 
     check_schema(doc, problems)
@@ -666,13 +1473,19 @@ def main():
     check_layers(doc, problems)
     check_percent(doc, problems)
     check_grid(doc, problems)
-    check_bindings(doc, load(a.state) if a.state else None, problems)
-    if a.manifest:
-        man = load(a.manifest)
+    check_style_dup(doc, problems)
+    state = json.loads(state_text) if state_text is not None else None
+    check_each_shape(doc, problems, state)
+    check_font_roles(doc, problems)
+    check_fastpath(doc, problems)
+    check_bindings(doc, state, problems)
+    man = load(a.manifest) if a.manifest else None
+    if man:
         check_capability(doc, man, problems)
         check_budget(doc, man, problems)
     else:
         problems.append(("info", "no manifest given — capability and budget unchecked"))
+    check_doc_cost(doc, problems, doc_text, state_text, man)
 
     return report(problems)
 

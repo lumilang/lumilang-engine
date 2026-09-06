@@ -26,8 +26,16 @@ defined as "what a patch takes, minus four" and a key added to a patch and
 not to a class is the `wrap` failure in its newest clothes.
 
 The rest is the fixtures: every document under fixtures/ must be one the
-schema accepts and lumilangcheck sends, and lumilangcheck's own new rules (each,
-percent, layers) must fire on the documents they were written for.
+schema accepts and lumilangcheck sends, and lumilangcheck's own rules (each,
+percent, layers, style duplication, and SPEC.md section 13's four authoring
+rules) must fire on the documents they were written for.
+
+One of those tests is a different shape from the others and is the reason to
+read this file: `test_doc_cost_reproduces_the_measurement` holds lumilangcheck's
+pricing of a document against the four figures it was derived from - 7 cJSON
+nodes and 12 string copies per grid key, 572 B/key against 574.8 measured on
+QEMU, and two absolute totals from the attribution report. A guide's rule is
+only worth what its number is worth, so the number has a test.
 
     python3 lumilang/test_lumilang.py
 """
@@ -290,17 +298,289 @@ def test_layer_rules(fail):
         fail("tap-outside with no on.dismiss verb: the tap would reach nothing")
 
 
+def test_style_dup_rule(fail):
+    """The rule that keeps a document using the classes it declares.
+
+    Three findings and a threshold, and the threshold is the part worth a
+    test: a bundle small enough that hoisting it would make the document
+    *bigger* must not be reported, because an optimiser without that guard
+    made six of nine shipped documents bigger
+    (`~/research/lumilang-style-classes.md`).
+    """
+    def tiles(n, pad_on_node, style_pad=False):
+        st = {"bg": "surface"}
+        if style_pad:
+            st["pad"] = "1mm"
+        kids = [{"t": "button", "s": "tile", "text": str(i)} for i in range(n)]
+        if pad_on_node:
+            for k in kids:
+                k["pad"] = "1mm"
+        return {"lumilang": 1, "id": "t", "styles": {"tile": st},
+                "root": {"t": "row", "children": kids}}
+
+    p = problems(lumilangcheck.check_style_dup, tiles(3, True))
+    if not any("costs nothing" in m for _, m in p):
+        fail("three nodes that all name one class and all restate the same "
+             "property are a free hoist and must be reported")
+    if problems(lumilangcheck.check_style_dup, tiles(3, False, style_pad=True)):
+        fail("the same document with the property in the class is the answer "
+             "the rule asks for and must be silent")
+    p = problems(lumilangcheck.check_style_dup, tiles(3, True, style_pad=True))
+    if not any("decides nothing" in m for _, m in p):
+        fail("a node property its own class already sets to the same value is "
+             "dead and must be reported as dead, not as a hoist")
+
+    # Not every node that references the class carries it: hoisting would
+    # change the three that do not, so the free rule must not fire.
+    doc = tiles(3, True)
+    doc["root"]["children"].append({"t": "button", "s": "tile", "text": "x"})
+    if any("costs nothing" in m for _, m in problems(lumilangcheck.check_style_dup, doc)):
+        fail("hoisting into a class some of whose nodes do not want the "
+             "property would change those nodes and must not be recommended")
+
+    # PAINT_KEYS is the half of a class that becomes an lv_style_t, and the
+    # pool arithmetic is wrong if it drifts from what the renderer writes.
+    # SPEC.md section 5 quotes the break-even; this is the file that keeps
+    # that quotation true.
+    if lumilangcheck.PAINT_KEYS != renderer_style_keys(LUMILANG_C.read_text()):
+        fail("lumilangcheck.PAINT_KEYS is not the set apply_style_obj() writes, so "
+             "its LVGL pool arithmetic is about a class the renderer does not "
+             "build")
+    if not lumilangcheck.PAINT_KEYS <= lumilangcheck.class_keys():
+        fail("a paint key a class may not carry is not a paint key")
+    # The published break-even: 14 uses at p=2, 2 at p=8, never at p=1, and
+    # zero either way for a class that paints nothing.
+    for p_, want in ((1, None), (2, 14), (8, 2)):
+        got = next((n for n in range(2, 200) if lumilangcheck.pool_delta(p_, n) > 0), None)
+        if got != want:
+            fail(f"a {p_}-property shared class should pay from "
+                 f"{want or 'never'}, and pool_delta says {got or 'never'}")
+        if lumilangcheck._break_even(p_) != (want or "no number of"):
+            fail(f"_break_even({p_}) disagrees with pool_delta()")
+    if lumilangcheck.pool_delta(0, 27) != 0:
+        fail("a class that paints nothing is never attached and costs the pool "
+             "nothing - which is the whole reason hoisting layout has no "
+             "counterweight")
+
+    # The threshold. A one-value bundle on nodes that share no class costs
+    # more to hoist than to repeat, at any count.
+    doc = {"lumilang": 1, "id": "t", "styles": {},
+           "root": {"t": "row", "children":
+                    [{"t": "box", "pad": "1mm"} for _ in range(20)]}}
+    if problems(lumilangcheck.check_style_dup, doc):
+        fail("a one-value bundle costs 2 values to declare and up to 2 a node "
+             "to reference; twenty copies of it is still the smaller document")
+    # Six values on two nodes is the other side of the same guard.
+    big = {"bg": "surface", "color": "fg", "radius": 8,
+           "pad": 4, "font": "md", "opa": 200}
+    doc = {"lumilang": 1, "id": "t", "styles": {},
+           "root": {"t": "row", "children":
+                    [dict(t="box", **big) for _ in range(2)]}}
+    if not any("named style" in m for _, m in problems(lumilangcheck.check_style_dup, doc)):
+        fail("a six-value bundle on two nodes pays to hoist and must be reported")
+    # ...and it is reported *with* the pool term, which at p=6/n=2 is against
+    # it. Reported and not gated: the document term is worth about 58 bytes of
+    # heap a value and the pool term 3 bytes, and the check must say both
+    # rather than silently pick the smaller one.
+    msgs = [m for _, m in problems(lumilangcheck.check_style_dup, doc)]
+    if not any("*worse* in the LVGL pool" in m and "breaks even at 3" in m
+               for m in msgs):
+        fail("a six-property class on two nodes is 3 B worse in the pool and "
+             "breaks even at three uses; the finding must carry that and still "
+             "be made")
+
+
+def _doc_grid(keys):
+    """The lvglcmp harness's own grid document, regenerated here.
+
+    It is the document every per-key constant in
+    ~/research/reports/lumilang-heap-attribution.md was measured on, which is
+    what makes it the oracle for `doc_cost`: the counts are properties of the
+    document and were measured identically on both tiers, so a pure-Python
+    census has to reproduce them exactly or it is not modelling the parser.
+    Kept in step with panel/test/lvglcmp/arm_lumilang.c's doc_grid().
+    """
+    s = ('{"lumilang":1,"id":"cmp_grid",'
+         '"styles":{"read":{"font":"xl","color":"fg"},'
+         '"key":{"bg":"surface2","radius":"0.9mm","font":"lg","color":"fg"}},'
+         '"root":{"t":"col","w":"fill","h":"fill","pad":"1mm","gap":"1mm",'
+         '"children":['
+         '{"t":"label","id":"cmp_read","text":{"$":"readout"},"s":"read",'
+         '"w":"fill","text_align":"end"},'
+         '{"t":"row","id":"cmp_keys","w":"fill","h":"fill","wrap":true,'
+         '"gap":"1mm","children":[')
+    s += ",".join('{"t":"button","id":"cmp_k%d","s":"key","w":"14mm",'
+                  '"h":"9mm","text":"%d"}' % (i, i % 10) for i in range(keys))
+    return s + "]}]}}"
+
+
+def test_doc_cost_reproduces_the_measurement(fail):
+    """SPEC.md section 13 rule 1, held to the measurement it quotes.
+
+    Four independent figures, none of them derived from each other:
+
+      7.00 cJSON nodes and 12.00 string copies per grid key - counted by
+      `heaptrace` on QEMU (107 and 177 allocations at grid/10, 247 and 417 at
+      grid/30) and by an LD_PRELOAD hook on host, agreeing exactly because
+      they are properties of the document rather than of the machine.
+
+      572.0 bytes per key against 574.8 measured by esp_get_free_heap_size()
+      over N = 10..60 on a non-tracing image - 0.5%.
+
+      16,684 B on grid/24 and 37,276 B on grid/60, against the same two
+      figures in lumilang-heap-attribution.md section 4.
+
+    If this test fails, either the pricing model drifted or the harness's
+    document did, and section 13's headline number is no longer the one
+    lumilangcheck prints.
+    """
+    state = '{"readout":"1234"}'
+    a = lumilangcheck.doc_cost(_doc_grid(10), state)
+    b = lumilangcheck.doc_cost(_doc_grid(30), state)
+    dv, ds, db = (b[1] - a[1]) / 20, (b[2] - a[2]) / 20, (b[0] - a[0]) / 20
+    if (dv, ds) != (7.0, 12.0):
+        fail(f"a grid key is 7 cJSON nodes and 12 string copies on both tiers; "
+             f"doc_cost says {dv} and {ds}")
+    if abs(db - 574.8) / 574.8 > 0.01:
+        fail(f"574.8 B per key measured on QEMU; doc_cost says {db}")
+    for n, want in ((24, 16_684), (60, 37_276)):
+        got = lumilangcheck.doc_cost(_doc_grid(n), state)[0]
+        if got != want:
+            fail(f"grid/{n}: the attribution report measures {want:,} B "
+                 f"retained; doc_cost says {got:,}")
+
+
+def test_fastpath_rule(fail):
+    """SPEC.md section 13 rule 3: the four constructs that take a document off
+    the state fast path are the four `lumip_off()` call sites in lumilang.c that are
+    document properties, and this holds the check to them."""
+    base = {"lumilang": 1, "id": "t", "root": {"t": "col", "children": [
+        {"t": "label", "id": "v", "text": {"$": "now"}}]}}
+    blockers, patchable, conds = lumilangcheck.fastpath_verdict(base)
+    if blockers or patchable != 1 or conds:
+        fail(f"a bound label is the patchable case: {blockers} {patchable} {conds}")
+
+    each = json.loads(json.dumps(base))
+    each["root"]["each"] = {"$": "rows", "max": 8}
+    if not any("each" in b for b in lumilangcheck.fastpath_verdict(each)[0]):
+        fail("an `each` is fallback 4: every state change rebuilds")
+
+    layers = json.loads(json.dumps(base))
+    layers["layers"] = [{"id": "s", "root": {"t": "col"}}]
+    if not any("layers" in b for b in lumilangcheck.fastpath_verdict(layers)[0]):
+        fail("a `layers` array is fallback 5")
+
+    emit = json.loads(json.dumps(base))
+    emit["root"]["children"][0]["on"] = {"tap": {"emit": {"$": "verb"}}}
+    if not any("emit" in b for b in lumilangcheck.fastpath_verdict(emit)[0]):
+        fail("a verb bound out of the state is fallback 6")
+    emit["root"]["children"][0]["on"] = {"tap": {"emit": "fixed.verb"}}
+    if lumilangcheck.fastpath_verdict(emit)[0]:
+        fail("a literal verb is not a fallback - the callback owns its own string")
+
+    wide = {"lumilang": 1, "id": "t", "root": {"t": "col", "children": [
+        {"t": "label", "text": {"$": f"k{i}"}} for i in range(33)]}}
+    if not any("32" in b for b in lumilangcheck.fastpath_verdict(wide)[0]):
+        fail(f"{lumilangcheck.FAST_ENTRIES} bound properties is the table's size; "
+             f"past it the build stops recording rather than patch half a screen")
+
+    cond = json.loads(json.dumps(base))
+    cond["root"]["children"][0]["hidden"] = {"$": "off", "eq": 1}
+    bl, _, cs = lumilangcheck.fastpath_verdict(cond)
+    if bl or len(cs) != 1:
+        fail("a bound `hidden` costs the rebuild only on the render it flips, "
+             "so it is a condition and not a blocker")
+
+
+def test_each_crossover_rule(fail):
+    """SPEC.md section 13 rule 4, both directions, and the threshold in each.
+
+    The pair of fixtures this rule is measured on is
+    fixtures/short_each.lumi.json and fixtures/short_literal.lumi.json, and
+    they are scenarios in panel/test/lvglcmp/scenarios.json - so the rule is a
+    run, not a citation. This test is the cheap half: that the check fires on
+    the documents it was written for and stays quiet on the ones it was not.
+    """
+    def each_doc(mx):
+        return {"lumilang": 1, "id": "t", "root": {"t": "col", "children": [
+            {"t": "col", "id": "rows", "each": {"$": "rows", "max": mx},
+             "children": [{"t": "label", "text": {"$": ".name"}}]}]}}
+
+    p = problems(lumilangcheck.check_each_shape, each_doc(4))
+    if not any("below the pool crossover" in m for _, m in p):
+        fail("an `each` capped below six rows is the case rule 4 warns about")
+    if problems(lumilangcheck.check_each_shape, each_doc(20)):
+        fail("an `each` over twenty rows is what virtualisation is for")
+    p = []
+    lumilangcheck.check_each_shape(each_doc(20), p, {"rows": [{"name": "a"}] * 3})
+    if not any("the state has 3" in m for _, m in p):
+        fail("the state, when given, is what says how many rows there are - "
+             "a generous `max` over a three-item array is still three rows")
+
+    def literal(n):
+        return {"lumilang": 1, "id": "t", "root": {"t": "col", "children": [
+            {"t": "row", "id": f"r{i}", "children": [
+                {"t": "label", "id": f"n{i}", "text": f"row {i}"}]}
+            for i in range(n)]}}
+
+    if problems(lumilangcheck.check_each_shape, literal(5)):
+        fail("five rows written out is the recommended form below the crossover")
+    p = problems(lumilangcheck.check_each_shape, literal(6))
+    if not any("identical structure" in m for _, m in p):
+        fail("six identical siblings is where an `each` starts paying")
+    if not any(" B of internal DRAM here" in m for _, m in p):
+        fail("the literal-list finding is priced per document, not quoted - a "
+             "citation cannot say what THIS document would save")
+
+    mixed = literal(6)
+    mixed["root"]["children"][3]["children"].append({"t": "label", "text": "x"})
+    if problems(lumilangcheck.check_each_shape, mixed):
+        fail("rows that differ in structure are not one template and must not "
+             "be reported as one")
+
+
+def test_font_role_rule(fail):
+    """SPEC.md section 13 rule 7: the digit-only faces, and the two roles
+    nothing else in the image reaches."""
+    doc = {"lumilang": 1, "id": "t",
+           "styles": {"big": {"font": "display"}, "ic": {"font": "icon"}},
+           "root": {"t": "col", "children": [
+               {"t": "label", "s": "big", "text": "21.5"}]}}
+    if problems(lumilangcheck.check_font_roles, doc):
+        fail("digits and a decimal point are exactly what `display` carries")
+    doc["root"]["children"][0]["text"] = "Kitchen 21.5"
+    p = problems(lumilangcheck.check_font_roles, doc)
+    if not any("montserrat_14" in m for _, m in p):
+        fail("letters at `display` fall back to a 14 px face inside a 62 px "
+             "line, which is a rendering fault the schema cannot see")
+    doc["root"]["children"][0]["text"] = {"$": "reading"}
+    if problems(lumilangcheck.check_font_roles, doc):
+        fail("a bound text is the server's, not the document's - the check "
+             "cannot know what will arrive and must not guess")
+    doc["root"]["children"].append({"t": "label", "s": "ic", "text": "x"})
+    p = problems(lumilangcheck.check_font_roles, doc)
+    if not any("27,565" in m for _, m in p):
+        fail("naming `icon` is the only path to the two icon faces and the "
+             "flash they cost should be said")
+
+
 def main():
     bad = []
 
     def fail(msg):
         bad.append(msg)
 
-    for t in (test_schema_matches_renderer, test_fixtures_are_sendable,
-              test_each_rules, test_percent_rule, test_class_rules,
-              test_layer_rules):
+    tests = (test_schema_matches_renderer, test_fixtures_are_sendable,
+             test_each_rules, test_percent_rule, test_class_rules,
+             test_layer_rules, test_style_dup_rule,
+             test_doc_cost_reproduces_the_measurement,
+             test_fastpath_rule, test_each_crossover_rule, test_font_role_rule)
+    for t in tests:
         t(fail)
-    print(f"lumilang: {len(FIXTURES)} fixture(s), 6 test(s)")
+    # Counted, not written down: this line has been wrong once already, and a
+    # test list is exactly the thing a branch adds to without reading the
+    # print below it.
+    print(f"lumilang: {len(FIXTURES)} fixture(s), {len(tests)} test(s)")
     for m in bad:
         print("\nFAIL " + m)
     return 1 if bad else 0
