@@ -133,7 +133,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # happen to it. android/ belongs to no project in the register at all.
 ROOTS = ["lumilang", "panel", "plugin"]
 SKIP = {"build", "managed_components", "__pycache__", ".git", "node_modules"}
-SUFFIXES = {".c", ".h", ".cpp", ".hpp", ".cc"}
+SUFFIXES = {".c", ".h", ".inc", ".cpp", ".hpp", ".cc"}
 
 # --- the four classes ------------------------------------------------------
 
@@ -160,9 +160,26 @@ SUFFIXES = {".c", ".h", ".cpp", ".hpp", ".cc"}
 #    colour and type model next door (lumilang_theme.c, 38 KB) contains no
 #    LVGL at all, which is the evidence that the split is real: only the
 #    faces touch LVGL.
+#
+#    lumilang.c is an amalgamation since the split: panel/main/lumilang_internal.h
+#    and the lumilang_*.inc parts below are #included by it and compiled only as
+#    part of it, so they are the same translation unit and the same class. They
+#    are named one by one rather than globbed, because this list is meant to be
+#    a diff when the rendering boundary moves.
 RENDERER = [
     "panel/main/lumilang.c",
     "panel/main/lumilang.h",
+    "panel/main/lumilang_internal.h",
+    "panel/main/lumilang_theme.inc",
+    "panel/main/lumilang_prop.inc",
+    "panel/main/lumilang_layout.inc",
+    "panel/main/lumilang_style.inc",
+    "panel/main/lumilang_action.inc",
+    "panel/main/lumilang_virt.inc",
+    "panel/main/lumilang_build.inc",
+    "panel/main/lumilang_screen.inc",
+    "panel/main/lumilang_layer.inc",
+    "panel/main/lumilang_budget.inc",
     "panel/main/lumilang_dump.c",
     "panel/main/lumilang_dump.h",
     "panel/main/theme/lumilang_fonts.h",

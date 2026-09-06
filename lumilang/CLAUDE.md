@@ -13,6 +13,14 @@ that reads a document lives in the panel. There was a second copy here until
 2026-09-04; it built nowhere, had already diverged, and was deleted rather
 than kept as a thing to edit by mistake.
 
+`lumilang.c` is an **amalgamation**: the domains live in `panel/main/lumilang_*.inc`
+and `lumilang_internal.h`, which it `#include`s and which are compiled only
+through it, so the renderer is still one translation unit and every definition
+in it is still `static`. Never add a part to `PANEL_SRCS`. Tools here that
+read the renderer's text — `glyphcheck.py`, `test_lumilang.py`,
+`test_render_boundary.py` — read the parts too, and `panel/CLAUDE.md` says
+what happens to one that does not.
+
 ## The checkers
 
 - `lumilangcheck.py <doc>` — refuses a bad document before it is sent.

@@ -48,6 +48,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 LUMILANG_C = ROOT / "panel" / "main" / "lumilang.c"
+# lumilang.c is an amalgamation: it #includes panel/main/lumilang_*.inc, and most of
+# what this test greps for - apply_style_obj(), the two paint tables, CLASS_IDX1
+# - now sits in a part rather than in lumilang.c itself. Reading lumilang.c alone
+# would leave the greps finding nothing, which here is a silent pass.
+LUMILANG_SRC = ([LUMILANG_C, ROOT / "panel" / "main" / "lumilang_internal.h"]
+             + sorted((ROOT / "panel" / "main").glob("lumilang_*.inc")))
 SCHEMA = HERE / "lumilang.schema.json"
 FIXTURES = sorted((HERE / "fixtures").glob("*.lumi.json"))
 MANIFEST = HERE / "manifest.example.json"
@@ -112,7 +118,7 @@ def renderer_table(src, name):
 
 
 def test_schema_matches_renderer(fail):
-    src = LUMILANG_C.read_text()
+    src = "\n".join(p.read_text() for p in LUMILANG_SRC)
     schema = json.loads(SCHEMA.read_text())
     defs = schema["$defs"]
     node = set(defs["node"]["properties"])
@@ -342,7 +348,8 @@ def test_style_dup_rule(fail):
     # pool arithmetic is wrong if it drifts from what the renderer writes.
     # SPEC.md section 5 quotes the break-even; this is the file that keeps
     # that quotation true.
-    if lumilangcheck.PAINT_KEYS != renderer_style_keys(LUMILANG_C.read_text()):
+    if lumilangcheck.PAINT_KEYS != renderer_style_keys(
+            "\n".join(p.read_text() for p in LUMILANG_SRC)):
         fail("lumilangcheck.PAINT_KEYS is not the set apply_style_obj() writes, so "
              "its LVGL pool arithmetic is about a class the renderer does not "
              "build")

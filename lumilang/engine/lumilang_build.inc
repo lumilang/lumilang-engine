@@ -1,0 +1,614 @@
+#pragma once
+/* One LVGL widget per document node.
+ *
+ * A PART OF panel/main/lumilang.c, #included by it and never compiled on its own:
+ * every symbol here is `static` and stays that way. `#pragma once` and the
+ * guard below are what say so - a part reached any other way is a link-time
+ * pile of duplicate symbols, and this turns that into one error here. */
+#ifndef LUMILANG_AMALGAMATION
+#error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
+#endif
+
+/* ----------------------------------------------------------------- build -- */
+
+static void build_children_inner(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow)
+{
+    lumiv_t kids = lumiv_get(node, LUMIK_CHILDREN);
+    lumiv_t each = lumiv_get(node, LUMIK_EACH);
+    if (!lumiv_is_obj(each)) {
+        LUMIV_FOREACH(k, kids) build(c, o, k, flow);
+        return;
+    }
+    /* A list is off the patch path entirely: its items are realised and freed
+     * long after build() has returned, so a recorded widget pointer inside one
+     * has a lifetime this file does not control. @req UI-15 */
+    if (c->record) lumip_stop_recording();
+    unsigned nkids = lumiv_is_arr(kids) ? lumiv_len(kids) : 0;
+    lumiv_t tmpl = nkids ? lumiv_at(kids, 0) : lumiv_none();
+    if (!lumiv_ok(tmpl) || nkids != 1) {
+        ESP_LOGW(TAG, "each needs exactly one template child, has %u", nkids);
+        c->rep->ignored_props++;
+        return;
+    }
+    lumiv_t mx = lumiv_get(each, LUMIK_MAX);
+    int max = lumiv_is_num(mx) ? lumiv_int(mx, LUMILANG_EACH_DEFAULT_MAX)
+                            : LUMILANG_EACH_DEFAULT_MAX;
+    lumiv_t arr = bound(c, each);
+    if (!lumiv_is_arr(arr)) return;                  /* no items: an empty list */
+
+    /* Neither goes through P(): they describe how the list behaves, not a
+     * per-class presentation choice. @req UI-15 */
+    lumiv_t ov = lumiv_get(each, LUMIK_OVERFLOW);
+    bool paged = lumiv_is_str(ov) && lumiv_vocab(ov) == LUMIVV_PAGE;
+    lumiv_t mg = lumiv_get(each, LUMIK_MARGIN);
+    int margin = lumiv_is_num(mg) ? lumiv_int(mg, 0)
+               : (paged ? 0 : LUMILANG_LAZY_MARGIN_ROWS);
+
+    int total = (int) lumiv_len(arr);
+    if (total > max) {
+        c->rep->truncated += total - max;
+        ESP_LOGW(TAG, "each: %d item(s) past max %d were dropped", total - max, max);
+    }
+
+    if (s_n_virt >= LUMILANG_VIRT_MAX) {
+        ESP_LOGW(TAG, "each: no room to virtualise a %dth list on one screen",
+                 s_n_virt + 1);
+        return;
+    }
+    lumilang_virt_state_t *vt = calloc(1, sizeof(*vt));
+    if (!vt) return;
+    vt->doc = c->doc;
+    vt->styles = c->styles.h;
+    vt->state = c->state;
+    vt->names = c->names;
+    vt->tmpl = tmpl.h;
+    vt->arr = arr;
+    memcpy(vt->active, c->active, sizeof(vt->active));
+    vt->flow = flow;
+    lumiv_t wrapv = P(c, node, LUMIK_WRAP);
+    vt->wrap = lumiv_is_true(wrapv);
+    vt->max = max;
+    vt->pub.paged = paged;
+    vt->pub.margin = margin;
+
+    /* Realisation happens in settle_virt() and on every scroll, programmatic
+     * ones included: both go through lv_obj_scroll_to_y/x(). */
+    lv_obj_add_event_cb(o, virt_scroll_cb, LV_EVENT_SCROLL, vt);
+    lv_obj_add_event_cb(o, virt_free_cb, LV_EVENT_DELETE, vt);
+
+    s_virt_objs[s_n_virt] = o;
+    s_virt_states[s_n_virt] = vt;
+    s_n_virt++;
+}
+
+/* Saved and restored round the children exactly as `scope` is: without it a
+ * grid nested in a grid carries on filling its parent's line, and every cell
+ * after is one out - a defect that looks like an off-by-one and is not. */
+static void build_children(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow)
+{
+    int s_cols = c->grid_cols, s_col = c->grid_col, s_row = c->grid_row;
+    lv_grid_align_t s_x = c->grid_x, s_y = c->grid_y;
+
+    if (flow == FLOW_GRID) {
+        c->grid_cols = lumiv_int(P(c, node, LUMIK_COLS), 0);
+        c->grid_col = 0;
+        c->grid_row = 0;
+        c->grid_x = grid_align_of(c, P(c, node, LUMIK_JUSTIFY));
+        c->grid_y = grid_align_of(c, P(c, node, LUMIK_ALIGN));
+    } else {
+        c->grid_cols = 0;
+    }
+
+    build_children_inner(c, o, node, flow);
+
+    c->grid_cols = s_cols;
+    c->grid_col = s_col;
+    c->grid_row = s_row;
+    c->grid_x = s_x;
+    c->grid_y = s_y;
+}
+
+/* `transition` is FINITE and is rendered, off lv_tick - the clock the harness
+ * owns - so `render --tick N` is the picture at N ms. `motion` is AMBIENT and
+ * never settles; the slot exists so the report can tell "not rendered" from
+ * "not understood". @req UI-9 */
+static void free_transition(lv_event_t *e)
+{
+    free(lv_event_get_user_data(e));
+}
+
+/* @req UI-9 */
+static void apply_motion(ctx_t *c, lv_obj_t *o, lumiv_t node)
+{
+    lumiv_t tr = P(c, node, LUMIK_TRANSITION);
+    if (lumiv_is_obj(tr)) {
+        lumiv_t prop = lumiv_get(tr, LUMIK_PROP);
+        lumiv_t ms = lumiv_get(tr, LUMIK_MS);
+        lv_style_prop_t sp = 0;
+        switch (lumiv_is_str(prop) ? lumiv_vocab(prop) : (int) LUMIVV_FREE) {
+        case LUMIVV_BG:     sp = LV_STYLE_BG_COLOR;     break;
+        case LUMIVV_COLOR:  sp = LV_STYLE_TEXT_COLOR;   break;
+        case LUMIVV_OPA:    sp = LV_STYLE_OPA;          break;
+        case LUMIVV_BORDER: sp = LV_STYLE_BORDER_COLOR; break;
+        default: break;
+        }
+        int32_t msv = lumiv_int(ms, 0);
+        if (!sp || !lumiv_is_num(ms) || msv <= 0) {
+            unsigned plen = 0;
+            const char *pn = lumiv_span(prop, &plen);
+            ESP_LOGW(TAG, "transition prop '%.*s' / ms: not a transition here",
+                     (int) plen, pn ? pn : "");
+            c->rep->ignored_props++;
+        } else {
+            /* Descriptor and the property list it points at, freed together. */
+            struct { lv_style_transition_dsc_t dsc; lv_style_prop_t props[2]; } *t
+                = calloc(1, sizeof(*t));
+            if (t) {
+                t->props[0] = sp;
+                t->props[1] = 0;
+                lv_style_transition_dsc_init(&t->dsc, t->props, lv_anim_path_ease_out,
+                                             (uint32_t) msv, 0, NULL);
+                lv_obj_set_style_transition(o, &t->dsc, LV_PART_MAIN);
+                lv_obj_add_event_cb(o, free_transition, LV_EVENT_DELETE, t);
+            }
+        }
+    } else if (lumiv_ok(tr)) {
+        c->rep->ignored_props++;
+    }
+    lumiv_t mo = P(c, node, LUMIK_MOTION);
+    if (lumiv_is_obj(mo)) {
+        lumiv_t kind = lumiv_get(mo, LUMIK_KIND);
+        unsigned klen = 0;
+        const char *ks = lumiv_is_str(kind) ? lumiv_span(kind, &klen) : NULL;
+        ESP_LOGW(TAG, "motion '%.*s' declared; no ambient kind is rendered yet",
+                 ks ? (int) klen : 1, ks ? ks : "?");
+        c->rep->motion_declared++;
+    } else if (lumiv_ok(mo)) {
+        c->rep->ignored_props++;
+    }
+}
+
+static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
+{
+    lumiv_t tv = P(c, node, LUMIK_T);
+    if (!lumiv_is_str(tv)) return NULL;
+    const int t = lumiv_vocab(tv);
+    unsigned tlen = 0;
+    const char *tname = lumiv_span(tv, &tlen);
+
+    /* Recorded BEFORE the early return: a node hidden right now builds nothing,
+     * so a later state that unhides it is a widget appearing out of nothing. */
+    lumiv_t hid = P(c, node, LUMIK_HIDDEN);
+    bool is_hidden = lumiv_ok(hid) && (lumiv_is_true(hid) || truthy(c, hid));
+    if (state_binding(hid)) lumip_add(c, NULL, hid, LUMIP_COND, is_hidden);
+    if (is_hidden) return NULL;
+
+    lv_obj_t *o = NULL;
+    bool container = false, is_spacer = false;
+    flow_t flow = FLOW_NONE;
+    int grid_cols = 0, grid_rows = 0;
+
+    if (t == LUMIVV_ROW || t == LUMIVV_COL || t == LUMIVV_BOX) {
+        o = lv_obj_create(parent); container = true;
+        if (t == LUMIVV_ROW) flow = FLOW_ROW;
+        else if (t == LUMIVV_COL) flow = FLOW_COL;
+
+        /* A row's and nowhere else: on a `col` it would mean a second fill
+         * order, and a language with two of those is one where a reader has to
+         * work out which this node is in. lumilangcheck.py refuses it earlier. */
+        lumiv_t cv = P(c, node, LUMIK_COLS);
+        if (lumiv_ok(cv) && flow != FLOW_ROW) {
+            ESP_LOGW(TAG, "'cols' on a %.*s is not read here; it is a row's",
+                     (int) tlen, tname);
+            c->rep->ignored_props++;
+        } else if (lumiv_ok(cv)) {
+            int n = lumiv_int(cv, 0);
+            if (n < 1 || n > LUMILANG_GRID_MAX_COLS) {
+                ESP_LOGW(TAG, "cols %d is outside 1..%d; laid out as a row",
+                         n, LUMILANG_GRID_MAX_COLS);
+                c->rep->ignored_props++;
+            } else if ((grid_rows = grid_row_count(c, node, n)) > LUMILANG_GRID_MAX_ROWS) {
+                /* Refused, not clamped: clamping would stack every child past
+                 * the last row on top of the ones in it, which reads as a fault
+                 * somewhere else. The dump reports cols 0. */
+                ESP_LOGW(TAG, "cols %d needs %d rows and %d is the bound; "
+                         "laid out as a row", n, grid_rows, LUMILANG_GRID_MAX_ROWS);
+                c->rep->ignored_props++;
+                grid_rows = 0;
+            } else {
+                grid_cols = n;
+                flow = FLOW_GRID;
+            }
+        }
+    } else if (t == LUMIVV_SPACER) {
+        o = lv_obj_create(parent); container = true; is_spacer = true;
+    } else if (t == LUMIVV_LABEL)  o = lv_label_create(parent);
+    else if (t == LUMIVV_BUTTON)   { o = lv_button_create(parent); container = true; }
+    else if (t == LUMIVV_ARC)      o = lv_arc_create(parent);
+    else if (t == LUMIVV_BAR)      o = lv_bar_create(parent);
+    else if (t == LUMIVV_SLIDER)   o = lv_slider_create(parent);
+    else if (t == LUMIVV_TOGGLE)   o = lv_switch_create(parent);
+    else {
+        /* A `t` the schema does not know arrives as LUMIVV_FREE: a visible
+         * placeholder, named, rather than dropped. */
+        ESP_LOGW(TAG, "unknown node type '%.*s' — placeholder", (int) tlen, tname);
+        c->rep->unknown_types++;
+        o = batch_rearm(lv_obj_create(parent));
+        lv_obj_set_size(o, 24, 24);
+        lv_obj_set_style_bg_color(o, lumilang_token("danger"), LV_PART_MAIN);
+        batch_finish(o);
+        return o;
+    }
+
+    /* Every lv_*_create() ends in lv_obj_class_init_obj(), which turns style
+     * refreshing back on; one re-arm covers all of them. */
+    batch_rearm(o);
+
+    c->rep->nodes++;
+
+    /* An arc's track, a slider's knob and a switch's indicator are LVGL PARTS,
+     * which lv_theme_default reaches directly - styling the container does not
+     * touch them. apply_style_obj() runs after this. @req UI-11 */
+    if (t == LUMIVV_ARC) {
+        lv_obj_set_style_arc_color(o, lumilang_token("surface3"), LV_PART_MAIN);
+        lv_obj_set_style_arc_color(o, lumilang_token("accent"), LV_PART_INDICATOR);
+        lv_obj_set_style_arc_rounded(o, true, LV_PART_MAIN);
+        lv_obj_set_style_arc_rounded(o, true, LV_PART_INDICATOR);
+        lv_obj_set_style_bg_color(o, lumilang_token("fg"), LV_PART_KNOB);
+        lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_KNOB);
+        lv_obj_set_style_pad_all(o, 0, LV_PART_KNOB);
+        lv_obj_set_style_border_width(o, 0, LV_PART_KNOB);
+        lv_obj_set_style_shadow_width(o, 0, LV_PART_KNOB);
+    } else if (t == LUMIVV_BAR || t == LUMIVV_SLIDER) {
+        lv_obj_set_style_bg_color(o, lumilang_token("surface3"), LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
+        lv_obj_set_style_bg_color(o, lumilang_token("accent"), LV_PART_INDICATOR);
+        lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_INDICATOR);
+        lv_obj_set_style_bg_color(o, lumilang_token("fg"), LV_PART_KNOB);
+        lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_KNOB);
+        lv_obj_set_style_border_width(o, 0, LV_PART_KNOB);
+        lv_obj_set_style_shadow_width(o, 0, LV_PART_KNOB);
+    } else if (t == LUMIVV_TOGGLE) {
+        lv_obj_set_style_bg_color(o, lumilang_token("surface3"), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(o, lumilang_token("surface3"), LV_PART_INDICATOR);
+        lv_obj_set_style_bg_color(o, lumilang_token("accent"),
+                                  LV_PART_INDICATOR | LV_STATE_CHECKED);
+        lv_obj_set_style_bg_color(o, lumilang_token("muted"), LV_PART_KNOB);
+        lv_obj_set_style_bg_color(o, lumilang_token("on_accent"),
+                                  LV_PART_KNOB | LV_STATE_CHECKED);
+        lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
+        lv_obj_set_style_border_width(o, 0, LV_PART_KNOB);
+        lv_obj_set_style_shadow_width(o, 0, LV_PART_KNOB);
+    } else if (t == LUMIVV_BUTTON) {
+        lv_obj_set_style_bg_color(o, lumilang_token("surface2"), LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
+        lv_obj_set_style_text_color(o, lumilang_token("fg"), LV_PART_MAIN);
+        lv_obj_set_style_shadow_width(o, 0, LV_PART_MAIN);
+        /* On e-paper the pressed state is the ONLY tap feedback there is - a
+         * partial refresh into this exact style - so it is set here rather than
+         * left to a document that might forget. */
+        lv_obj_set_style_bg_color(o, lumilang_token("surface3"),
+                                  LV_PART_MAIN | LV_STATE_PRESSED);
+        hairline_if_no_ladder(c, o, lumiv_none(), lumiv_none(), LUMIVV_SURFACE2);
+    }
+
+    /* Before anything else, so the log reads top-down like the document. The
+     * `when` patches too: a key nobody reads is just as unread inside one. */
+    unsigned kind = kind_of(t);
+    char tbuf[24];
+    const char *tstr = lumiv_text(tv, tbuf, sizeof tbuf);
+    count_ignored(c, node, kind, tstr);
+    LUMIV_FOREACH(patch, lumiv_get(node, LUMIK_WHEN)) {
+        if (lumiv_is_obj(patch)) count_ignored(c, patch, kind, tstr);
+    }
+
+    /* LVGL sets SCROLLABLE in the base constructor, so a LABEL carries it too,
+     * and every leaf reported `"scroll":"xy"` to the dump - telling a checker
+     * that a clipped label is one drag from readable. @req UI-5 */
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+
+    /* LVGL's container default is a scrollable card. */
+    if (container) {
+        lv_obj_set_style_bg_opa(o, LV_OPA_TRANSP, LV_PART_MAIN);
+        lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
+        lv_obj_set_style_pad_all(o, 0, LV_PART_MAIN);
+        lv_obj_set_style_radius(o, 0, LV_PART_MAIN);
+        lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+        /* LVGL hit-tests the TOPMOST clickable object, so a row arranging an
+         * icon beside a label inside a button ate the tap: the button
+         * highlighted, the row consumed the click, no emit reached the plugin.
+         * The `on` handling below puts CLICKABLE back where it was asked for.
+         */
+        lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
+        /* LVGL's theme sets text colour on every lv_obj, blocking inheritance
+         * from the screen, so an unstyled label came out theme grey. */
+        lv_obj_set_style_text_color(o, lumilang_token("fg"), LV_PART_MAIN);
+    }
+
+    lumiv_t idv = P(c, node, LUMIK_ID);
+    if (lumiv_is_str(idv)) {
+        const char *id = NULL;
+        if (c->scope.d && !c->template_mode) {
+            /* A pool that runs out leaves the template's own id on the widget,
+             * which uicheck's check_ids then sees as a duplicate. */
+            unsigned ilen = 0;
+            const char *isp = lumiv_span(idv, &ilen);
+            if (s_n_inst_ids < LUMILANG_INSTANCE_IDS) {
+                char *slot = s_inst_ids[s_n_inst_ids++];
+                snprintf(slot, sizeof(s_inst_ids[0]), "%.*s_%d",
+                         (int) (ilen > 19 ? 19u : ilen), isp, c->scope_idx);
+                id = slot;
+            } else {
+                ESP_LOGW(TAG, "each: no room to number '%.*s'; %d is the bound",
+                         (int) ilen, isp, LUMILANG_INSTANCE_IDS);
+                id = name_of(c, idv);
+            }
+        } else {
+            id = name_of(c, idv);
+        }
+        if (id) lv_obj_set_user_data(o, (void *) id);
+    }
+
+    apply_styles(c, o, node);
+
+    /* The dump reports `enabled:false`, which is what lets uicheck tell a
+     * control that is deliberately off from one that is broken. */
+    lumiv_t dis = P(c, node, LUMIK_DISABLED);
+    bool is_disabled = lumiv_ok(dis) && (lumiv_is_true(dis) || truthy(c, dis));
+    if (is_disabled) {
+        lv_obj_add_state(o, LV_STATE_DISABLED);
+    }
+    /* A value and not structure: the node stays where it is either way. */
+    if (state_binding(dis)) lumip_add(c, o, dis, LUMIP_DISABLED, is_disabled);
+
+    /* --- layout --- */
+    if (flow == FLOW_GRID) {
+        /* The columns are equal by construction, so `justify` and `align` are
+         * free to place a child inside its CELL. `wrap` beside `cols` is
+         * reported rather than resolved by precedence: `cols` IS the wrap
+         * point. @req UI-16 */
+        if (lumiv_ok(P(c, node, LUMIK_WRAP))) {
+            ESP_LOGW(TAG, "wrap beside cols: the column count is the wrap point");
+            c->rep->ignored_props++;
+        }
+        lv_obj_set_grid_dsc_array(o, GRID_TRACK(GRID_FR, grid_cols),
+                                  grid_rows_dsc(c, node, pflow, grid_rows));
+    } else if (flow != FLOW_NONE) {
+        /* LVGL SPLITS THE CROSS AXIS IN TWO - `cross_place` within the track,
+         * `track_cross_place` for the track itself - and one `align` drives
+         * both. Driving only the first made `align: center` on a single-track
+         * column centre nothing. The fallbacks differ ON PURPOSE. */
+        bool wraps = lumiv_is_true(P(c, node, LUMIK_WRAP));
+        lv_obj_set_flex_flow(o, flow == FLOW_ROW
+            ? (wraps ? LV_FLEX_FLOW_ROW_WRAP : LV_FLEX_FLOW_ROW)
+            : (wraps ? LV_FLEX_FLOW_COLUMN_WRAP : LV_FLEX_FLOW_COLUMN));
+        lv_obj_set_flex_align(o,
+            flex_align(P(c, node, LUMIK_JUSTIFY), LV_FLEX_ALIGN_START),
+            flex_align(P(c, node, LUMIK_ALIGN), LV_FLEX_ALIGN_CENTER),
+            flex_align(P(c, node, LUMIK_ALIGN), LV_FLEX_ALIGN_START));
+    }
+    /* LENGTHS, so TOUCH.md rule 3's minimum gap between two tappable edges is
+     * something a document can express. A bare number is device pixels.
+     * @req UI-7 */
+    lumiv_t gap = P(c, node, LUMIK_GAP);
+    if (lumiv_ok(gap)) {
+        int32_t g = length_of(c, gap, LUMIK_GAP, tstr, 0);
+        lv_obj_set_style_pad_column(o, g, LV_PART_MAIN);
+        lv_obj_set_style_pad_row(o, g, LV_PART_MAIN);
+    }
+    lumiv_t pad = P(c, node, LUMIK_PAD);
+    if (lumiv_ok(pad))
+        lv_obj_set_style_pad_all(o, length_of(c, pad, LUMIK_PAD, tstr, 0), LV_PART_MAIN);
+
+    /* Cross axis: containers stretch, leaves hug. Main axis: `fill` is
+     * flex-grow - read as 100% the first child consumes the row. */
+    lumiv_t wv = P(c, node, LUMIK_W), hv = P(c, node, LUMIK_H);
+    bool w_is_main = (pflow == FLOW_ROW), h_is_main = (pflow == FLOW_COL);
+    bool w_fill = lumiv_is_str(wv) && lumiv_vocab(wv) == LUMIVV_FILL;
+    bool h_fill = lumiv_is_str(hv) && lumiv_vocab(hv) == LUMIVV_FILL;
+    bool grow_from_fill = (w_fill && w_is_main) || (h_fill && h_is_main);
+
+    int32_t cross_default = container ? lv_pct(100) : LV_SIZE_CONTENT;
+    int32_t wd = LV_SIZE_CONTENT, hd = LV_SIZE_CONTENT;
+    if (pflow == FLOW_ROW) hd = cross_default;
+    else if (pflow == FLOW_COL) wd = cross_default;
+
+    /* In a grid `fill` means "fill your cell", applied below by
+     * LV_GRID_ALIGN_STRETCH. pct(100) here would claim the whole grid's width
+     * for the pass before the grid repositions it, against a container that may
+     * be sizing to its content - the circular case LVGL resolves by guessing.
+     */
+    bool fill_is_cell = (pflow == FLOW_GRID);
+    int32_t w = (w_fill && (w_is_main || fill_is_cell)) ? LV_SIZE_CONTENT : size_of(wv, wd);
+    int32_t h = (h_fill && (h_is_main || fill_is_cell)) ? LV_SIZE_CONTENT : size_of(hv, hd);
+    if ((t == LUMIVV_SLIDER || t == LUMIVV_BAR) && !lumiv_ok(hv)) h = 14;
+    if (t == LUMIVV_TOGGLE) { if (!lumiv_ok(wv)) w = 52; if (!lumiv_ok(hv)) h = 28; }
+    lv_obj_set_size(o, w, h);
+
+    /* A floor under whatever the flow works out, for TOUCH.md rule 1: without
+     * it a document cannot say "share the space, and never come out smaller
+     * than a finger". A minimum and not a fixed height, which is the other
+     * failure - dead space at the bottom of a taller panel. @req UI-7 */
+    lumiv_t min_w = P(c, node, LUMIK_MIN_W), min_h = P(c, node, LUMIK_MIN_H);
+    if (lumiv_ok(min_w))
+        lv_obj_set_style_min_width(o, size_of(min_w, 0), LV_PART_MAIN);
+    if (lumiv_ok(min_h))
+        lv_obj_set_style_min_height(o, size_of(min_h, 0), LV_PART_MAIN);
+
+    lumiv_t max_w = P(c, node, LUMIK_MAX_W), max_h = P(c, node, LUMIK_MAX_H);
+    if (lumiv_ok(max_w))
+        lv_obj_set_style_max_width(o, size_of(max_w, LV_COORD_MAX), LV_PART_MAIN);
+    if (lumiv_ok(max_h))
+        lv_obj_set_style_max_height(o, size_of(max_h, LV_COORD_MAX), LV_PART_MAIN);
+
+    lumiv_t grow = P(c, node, LUMIK_GROW);
+    if (lumiv_ok(grow)) lv_obj_set_flex_grow(o, (uint8_t) lumiv_int(grow, 0));
+    else if (grow_from_fill) lv_obj_set_flex_grow(o, 1);
+    if (is_spacer) { lv_obj_set_flex_grow(o, 1); lv_obj_set_size(o, 1, 1); }
+
+    /* lv_obj_set_grid_cell() writes six local style properties and creates
+     * NOTHING: a cell is not a widget, so a grid costs less than the nested
+     * rows it replaces. */
+    if (pflow == FLOW_GRID && c->grid_cols > 0) {
+        int span = grid_span_of(c, node, c->grid_cols);
+        int cell_row = 0, cell_col = 0;
+        grid_place(&c->grid_row, &c->grid_col, span, c->grid_cols,
+                   &cell_row, &cell_col);
+        lv_obj_set_grid_cell(o, grid_cell_align(wv, c->grid_x), cell_col, span,
+                                grid_cell_align(hv, c->grid_y), cell_row, 1);
+    } else if (lumiv_ok(P(c, node, LUMIK_SPAN))) {
+        /* Reported rather than ignored: a document that says `span` has a shape
+         * in mind, and without `cols` on the parent it gets a plain row. */
+        ESP_LOGW(TAG, "'span' on a child of a %s: only a grid has cells",
+                 pflow == FLOW_ROW ? "row" : pflow == FLOW_COL ? "col" : "non-container");
+        c->rep->ignored_props++;
+    }
+
+    /* After `pad`: the lane is added to the document's padding, not instead. */
+    if (container && !is_spacer) apply_scroll(c, o, node);
+
+    /* --- value and text --- */
+    lumiv_t val = P(c, node, LUMIK_VALUE);
+    if (lumiv_ok(val)) {
+        lumiv_t n = bound(c, val);
+        int32_t min = 0, max = 100;
+        if (lumiv_is_obj(val)) {
+            lumiv_t a = lumiv_get(val, LUMIK_MIN), b = lumiv_get(val, LUMIK_MAX);
+            if (lumiv_ok(a)) min = lumiv_int(a, 0);
+            if (lumiv_ok(b)) max = lumiv_int(b, 100);
+        }
+        int32_t v = lumiv_is_num(n) ? lumiv_int(n, min) : min;
+        lumip_kind_t k = 0;
+        if (t == LUMIVV_ARC)    { lv_arc_set_range(o, min, max);    lv_arc_set_value(o, v); k = LUMIP_VALUE_ARC; }
+        if (t == LUMIVV_BAR)    { lv_bar_set_range(o, min, max);    lv_bar_set_value(o, v, LV_ANIM_OFF); k = LUMIP_VALUE_BAR; }
+        if (t == LUMIVV_SLIDER) { lv_slider_set_range(o, min, max); lv_slider_set_value(o, v, LV_ANIM_OFF); k = LUMIP_VALUE_SLIDER; }
+        if (t == LUMIVV_TOGGLE) { if (v) lv_obj_add_state(o, LV_STATE_CHECKED); k = LUMIP_VALUE_TOGGLE; }
+        /* Only when a widget actually took the number. The range is the
+         * document's and does not move, so the patch re-sets the value alone.
+         */
+        if (k && state_binding(val)) lumip_add(c, o, val, k, false);
+    }
+
+    lumiv_t txt = P(c, node, LUMIK_TEXT);
+    if (lumiv_ok(txt)) {
+        lumiv_t sv = lumiv_is_obj(txt) ? bound(c, txt) : txt;
+        bool has_str = lumiv_is_str(sv);
+        /* LVGL copies the text, so a stack buffer is its whole lifetime. */
+        char tb[LUMILANG_TEXT_MAX];
+        const char *str = has_str ? lumiv_text(sv, tb, sizeof tb) : NULL;
+        if (t == LUMIVV_LABEL) {
+            lv_label_set_text(o, str ? str : "");
+            /* A label always exists whatever the state resolves to, so this is
+             * a value entry with no condition on it. */
+            if (state_binding(txt)) lumip_add(c, o, txt, LUMIP_TEXT, false);
+
+            /* LVGL's default is to wrap forever, drawing the second line over
+             * the row below. `lines` is expressed as a HEIGHT because LVGL has
+             * no line count: DOTS truncates to the height the object has, so a
+             * max height of N lines is exactly "N lines, then dots". */
+            lumiv_t ov = P(c, node, LUMIK_OVERFLOW), ln = P(c, node, LUMIK_LINES);
+            int lines = lumiv_is_num(ln) && lumiv_int(ln, 0) >= 1 ? lumiv_int(ln, 0) : 0;
+            int mode = lumiv_is_str(ov) ? lumiv_vocab(ov)
+                     : (lines > 1 ? (int) LUMIVV_WRAP : (int) LUMIVV_ELLIPSIS);
+            if (mode == LUMIVV_CLIP)      lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_CLIP);
+            else if (mode == LUMIVV_WRAP) lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_WRAP);
+            else                       lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_DOTS);
+            if (lines > 0 || mode != LUMIVV_WRAP) {
+                const lv_font_t *f = lv_obj_get_style_text_font(o, LV_PART_MAIN);
+                int32_t lh = lv_font_get_line_height(f) +
+                             lv_obj_get_style_text_line_space(o, LV_PART_MAIN);
+                int32_t n = lines > 0 ? lines : 1;
+                /* The OBJECT's height, not the text's: a padded label capped at
+                 * one bare line height left no room, and DOTS then drew
+                 * nothing at all. */
+                int32_t chrome = lv_obj_get_style_pad_top(o, LV_PART_MAIN) +
+                                 lv_obj_get_style_pad_bottom(o, LV_PART_MAIN) +
+                                 2 * lv_obj_get_style_border_width(o, LV_PART_MAIN);
+                lv_obj_set_style_max_height(o, n * lh + chrome, LV_PART_MAIN);
+            }
+            lumiv_t ta = P(c, node, LUMIK_TEXT_ALIGN);
+            if (lumiv_is_str(ta)) {
+                lv_obj_set_style_text_align(o,
+                    lumiv_vocab(ta) == LUMIVV_CENTER ? LV_TEXT_ALIGN_CENTER
+                  : lumiv_vocab(ta) == LUMIVV_END    ? LV_TEXT_ALIGN_RIGHT
+                  : LV_TEXT_ALIGN_LEFT, LV_PART_MAIN);
+            }
+        } else if (str) {
+            /* The one place a child is positioned rather than flowed. */
+            lv_obj_t *l = batch_rearm(lv_label_create(o));
+            lv_label_set_text(l, str);
+            lv_obj_center(l);
+            apply_styles(c, l, node);
+            batch_finish(l);
+            c->rep->nodes++;
+            /* This label exists only because the text resolved to a string, and
+             * the patch keeps that side condition. */
+            if (state_binding(txt)) lumip_add(c, l, txt, LUMIP_TEXT_SUB, true);
+        } else if (state_binding(txt)) {
+            /* Resolved to nothing, so no label was made. A later state with a
+             * string is a widget APPEARING, which the recording cannot express:
+             * there is no widget to hang the entry on. */
+            if (c->record) lumip_stop_recording();
+        }
+    }
+
+    /* --- actions --- */
+    lumiv_t on = P(c, node, LUMIK_ON);
+    if (lumiv_ok(on)) {
+        const char *tap = action_verb(c, o, lumiv_get(on, LUMIK_TAP));
+        const char *hold = action_verb(c, o, lumiv_get(on, LUMIK_HOLD));
+        const char *chg = action_verb(c, o, lumiv_get(on, LUMIK_CHANGE));
+        if (tap || hold) {
+            /* Including a bare row or box the document hung an action on. */
+            lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
+        }
+        if (tap)  lv_obj_add_event_cb(o, on_tap, LV_EVENT_CLICKED, (void *) tap);
+        if (hold) lv_obj_add_event_cb(o, on_hold, LV_EVENT_LONG_PRESSED, (void *) hold);
+        if (chg)  lv_obj_add_event_cb(o, on_change, LV_EVENT_VALUE_CHANGED, (void *) chg);
+    }
+
+    /* A value DISPLAY takes no press. LVGL makes arc, bar and slider clickable
+     * in their constructors, SPEC.md section 2 divides them the way LVGL does
+     * not, and no document property says "not a control". Only when the node
+     * carries no action of its own. @req UI-2 @req UI-10 */
+    if ((t == LUMIVV_BAR || t == LUMIVV_ARC) && !lumiv_ok(P(c, node, LUMIK_ON))) {
+        lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
+    }
+
+    /* --- the system gesture strips --- @req UI-4
+     *
+     * A node whose whole interaction is a drag against the panel's edge may ask
+     * for its rectangle back; this only MARKS it, and gesture.c holds the rule.
+     * The recogniser honours the mark on the left and right strips and IGNORES
+     * it on top and bottom, because home and settings are how a person leaves
+     * an app that has gone wrong. An LVGL FLAG and not a table of rectangles,
+     * which would need invalidating on every screen replacement. */
+    /* A `note` is read off `node`, not through P(): a `when` patch swapping one
+     * class's stated reason for another's would make the exemption harder to
+     * audit than no exemption. @req UI-5 */
+    lumiv_t nt = lumiv_get(node, LUMIK_NOTE);
+    if (lumiv_is_str(nt)) {
+        unsigned nlen = 0;
+        lumiv_span(nt, &nlen);
+        if (nlen) {
+            const char *note = name_of(c, nt);
+            if (note)
+                lv_obj_add_event_cb(o, note_carrier, LV_EVENT_DELETE, (void *) note);
+        }
+    }
+
+    lumiv_t gx = P(c, node, LUMIK_GESTURE);
+    if (lumiv_is_str(gx) && lumiv_vocab(gx) == LUMIVV_EXCLUDE) {
+        lv_obj_add_flag(o, LV_OBJ_FLAG_USER_1);
+        c->rep->excluded++;
+    }
+
+    apply_motion(c, o, node);
+
+    /* NOTHING BELOW MAY WRITE A STYLE TO `o`. */
+    batch_finish(o);
+
+    if (container && t != LUMIVV_SPACER) build_children(c, o, node, flow);
+    return o;
+}
+

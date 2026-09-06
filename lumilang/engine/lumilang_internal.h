@@ -1,0 +1,195 @@
+#pragma once
+/*
+ * lumilang's own header: the value handle, the size classes and the ctx_t every
+ * part of lumilang.c's amalgamation is written against. lumilang.c #includes this
+ * first and then the parts in the order the file itself lists.
+ *
+ * NOTHING HERE IS PUBLIC. lumilang.h is this module's surface and did not change
+ * when lumilang.c was split; a declaration a caller outside lumilang.c needs belongs
+ * there and not here.
+ */
+#include "lumilang.h"
+#include "luminode.h"
+
+/* --------------------------------------------------------- a value ------- */
+
+/* A document AND an index into it: a handle indexes one particular node array,
+ * so the array travels with it or document and state handles are silently
+ * interchangeable. `lumip_entry_t.binding` is the one bare index.
+ * @req FMT-2 @req CAP-3 */
+typedef struct { const luminode_doc_t *d; uint16_t h; } lumiv_t;
+
+static inline lumiv_t lumiv_none(void) { lumiv_t v = { NULL, 0 }; return v; }
+static inline lumiv_t lumiv_of(const luminode_doc_t *d, uint16_t h)
+{ lumiv_t v; v.d = h ? d : NULL; v.h = h; return v; }
+
+static inline bool lumiv_ok(lumiv_t v)   { return v.d != NULL && v.h != 0; }
+static inline int  lumiv_type(lumiv_t v) { return lumiv_ok(v) ? v.d->node[v.h].type : (int) LUMIN_NONE; }
+static inline bool lumiv_is_str(lumiv_t v)  { return lumiv_type(v) == LUMIN_STRING; }
+static inline bool lumiv_is_obj(lumiv_t v)  { return lumiv_type(v) == LUMIN_OBJECT; }
+static inline bool lumiv_is_arr(lumiv_t v)  { return lumiv_type(v) == LUMIN_ARRAY; }
+static inline bool lumiv_is_true(lumiv_t v) { return lumiv_type(v) == LUMIN_TRUE; }
+static inline bool lumiv_is_bool(lumiv_t v) { int t = lumiv_type(v); return t == LUMIN_TRUE || t == LUMIN_FALSE; }
+static inline bool lumiv_is_num(lumiv_t v)  { int t = lumiv_type(v); return t == LUMIN_INT || t == LUMIN_NUMBER; }
+static inline int  lumiv_vocab(lumiv_t v)   { return lumiv_ok(v) ? v.d->node[v.h].vocab : (int) LUMIVV_FREE; }
+static inline int  lumiv_key(lumiv_t v)     { return lumiv_ok(v) ? v.d->node[v.h].key : (int) LUMIK_NONE; }
+
+static inline lumiv_t lumiv_get(lumiv_t obj, int key)
+{
+    if (!lumiv_ok(obj)) return lumiv_none();
+    return lumiv_of(obj.d, luminode_get(obj.d, obj.h, key));
+}
+
+/* A member by NAME, for the two namespaces a schema cannot close: a style
+ * name and a state key. CASE-SENSITIVE. */
+static lumiv_t lumiv_get_name(lumiv_t obj, const char *name, unsigned len)
+{
+    if (!lumiv_ok(obj) || obj.d->node[obj.h].type != LUMIN_OBJECT || !name) return lumiv_none();
+    for (uint16_t k = obj.d->node[obj.h].kid; k; k = obj.d->node[k].sib) {
+        unsigned klen = 0;
+        const char *ks = luminode_key_span(obj.d, k, &klen);
+        if (ks && klen == len && !memcmp(ks, name, len)) return lumiv_of(obj.d, k);
+    }
+    return lumiv_none();
+}
+
+static inline lumiv_t lumiv_first(lumiv_t v)
+{ return lumiv_ok(v) ? lumiv_of(v.d, v.d->node[v.h].kid) : lumiv_none(); }
+static inline lumiv_t lumiv_next(lumiv_t v)
+{ return lumiv_ok(v) ? lumiv_of(v.d, v.d->node[v.h].sib) : lumiv_none(); }
+
+#define LUMIV_FOREACH(it, parent) \
+    for (lumiv_t it = lumiv_first(parent); lumiv_ok(it); it = lumiv_next(it))
+
+static unsigned lumiv_len(lumiv_t v)
+{ return lumiv_ok(v) ? luminode_len(v.d, v.h) : 0u; }
+
+static lumiv_t lumiv_at(lumiv_t v, unsigned i)
+{
+    if (!lumiv_ok(v)) return lumiv_none();
+    for (uint16_t k = v.d->node[v.h].kid; k; k = v.d->node[k].sib)
+        if (i-- == 0) return lumiv_of(v.d, k);
+    return lumiv_none();
+}
+
+/* NOT NUL-terminated and not escape-decoded. */
+static const char *lumiv_span(lumiv_t v, unsigned *len)
+{
+    if (!lumiv_ok(v)) { if (len) *len = 0; return NULL; }
+    return luminode_span(v.d, v.h, len);
+}
+
+/* Returns "" and not NULL for a non-string, so an LVGL caller needs no test. */
+static const char *lumiv_text(lumiv_t v, char *buf, size_t cap)
+{
+    if (cap == 0) return "";
+    buf[0] = '\0';
+    if (!lumiv_is_str(v)) return buf;
+    if (luminode_str_copy(v.d, v.h, buf, cap) < 0) {
+        /* Truncated on a whole character rather than refused: half a UTF-8
+         * sequence is worse than a short string. */
+        unsigned len = 0;
+        const char *p = luminode_span(v.d, v.h, &len);
+        size_t n = len < cap - 1 ? len : cap - 1;
+        while (n > 0 && (((unsigned char) p[n]) & 0xC0) == 0x80) n--;
+        memcpy(buf, p, n);
+        buf[n] = '\0';
+    }
+    return buf;
+}
+
+/* The one place a double survives: the other side of the comparison is a state
+ * value, which has no schema. truthy() is the only caller. */
+static double lumiv_dbl(lumiv_t v)
+{
+    if (!lumiv_ok(v)) return 0;
+    const luminode_t *n = &v.d->node[v.h];
+    if (n->type == LUMIN_INT) return (double) n->v.num;
+    if (n->type == LUMIN_NUMBER) {
+        char buf[32];
+        unsigned len = 0;
+        const char *p = luminode_span(v.d, v.h, &len);
+        if (!p || len >= sizeof buf) return 0;
+        memcpy(buf, p, len);
+        buf[len] = '\0';
+        return strtod(buf, NULL);
+    }
+    return 0;
+}
+
+static int32_t lumiv_int(lumiv_t v, int32_t dflt)
+{
+    if (!lumiv_ok(v)) return dflt;
+    const luminode_t *n = &v.d->node[v.h];
+    if (n->type == LUMIN_INT) return n->v.num;
+    /* Fractional, or out of int32_t range. A plugin's STATE can hold one. */
+    if (n->type == LUMIN_NUMBER) return (int32_t) lumiv_dbl(v);
+    return dflt;
+}
+
+/* In application order - a later class wins. Key ids: a `when` names them. */
+#define LUMIK_CLASS_FIRST LUMIK_ROUND
+#define N_CLASSES 6
+static const char *CLASS_NAMES[N_CLASSES] = {"round", "compact", "regular",
+                                             "wide", "portrait", "landscape"};
+_Static_assert(LUMIK_LANDSCAPE - LUMIK_ROUND == N_CLASSES - 1,
+               "the six size-class keys are no longer contiguous in lumilang_ids.h");
+
+/* 256 and not a round 1024: issue #76 is an open stack-overflow bug on this
+ * firmware and build() is already the deepest recursion here. */
+#define LUMILANG_TEXT_MAX 256
+
+/* Past this the tail of `s` is NAMED IN THE LOG rather than counted: the memo a
+ * build evicts and refills would make a counter depend on traversal order.
+ * @req UI-19 */
+#define LUMILANG_NODE_CLASSES 8
+
+/* A bound on STACK - the cache is a ctx_t local - not on the heap or the pool.
+ * Past it a render recomputes rather than caches: slower, never wrong. */
+#define LUMILANG_STYLE_MASKS 8
+
+typedef struct {
+    /* Every bare handle in this struct indexes it. */
+    const luminode_doc_t *doc;
+    lumiv_t styles;
+    lumiv_t state;
+    /* The `each` item being built for. An lumiv_t and not a handle, because an
+     * `each` array comes out of the STATE. */
+    lumiv_t scope;
+    int scope_idx;
+    /* Saved and restored round build_children(), so a grid nested in a grid
+     * does not finish its parent's line. `grid_cols` 0 means the parent is no
+     * grid. */
+    int grid_cols, grid_col, grid_row;
+    lv_grid_align_t grid_x, grid_y;
+    bool active[N_CLASSES];
+    /* Resolved once per node, not once per property. Keyed on the PAIR, because
+     * a conditional `s` can read the item, so the same node inside an `each`
+     * resolves differently per row. @req UI-19 */
+    uint16_t cls_node;
+    lumiv_t cls_scope;
+    /* The `s` resolution read, so apply_styles() need not ask twice. */
+    uint16_t cls_ref;
+    uint16_t cls[LUMILANG_NODE_CLASSES];
+    int n_cls;
+    bool cls_valid;
+    /* Which of the eighteen layout keys any of `cls` states, so P() can answer
+     * "no class here carries `align`" with one test. @req CAP-3 @req UI-19 */
+    uint32_t cls_keys;
+    /* One mask per class per render. Overflow recomputes rather than caches:
+     * slower, never wrong. */
+    struct { uint16_t of; uint32_t keys; } masks[LUMILANG_STYLE_MASKS];
+    int n_masks;
+    lumilang_report_t *rep;
+    /* Where a name a widget keeps has been copied to. See name_of(). */
+    struct names_s *names;
+    /* Building the hidden `@@TEMPLATE` copy (lumilang/TREEDUMP.md). It binds item
+     * 0; the template's ids do not. @req UI-15 */
+    bool template_mode;
+    /* Whether this build produces the active screen, and so the one whose state
+     * reads are worth recording. False for a sheet. */
+    bool record;
+} ctx_t;
+
+static inline lumiv_t doc_node(const ctx_t *c, uint16_t h)
+{ return lumiv_of(c->doc, h); }

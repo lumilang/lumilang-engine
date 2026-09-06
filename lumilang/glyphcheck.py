@@ -235,7 +235,13 @@ def load_roles():
     that decides it. The default arm is a role too - documents that name no font
     get it - and it is recorded under the empty name.
     """
-    src = strip_c_comments((PANEL_MAIN / "lumilang.c").read_text())
+    # lumilang.c is an amalgamation and font_role() lives in the lumilang_theme.inc
+    # part it #includes, so the whole unit is read and not just lumilang.c. This
+    # check fails CLOSED when it cannot find the function, which is what made
+    # the split visible here rather than silently ungraded.
+    src = strip_c_comments("\n".join(
+        p.read_text() for p in [PANEL_MAIN / "lumilang.c"]
+        + sorted(PANEL_MAIN.glob("lumilang_*.inc"))))
     m = re.search(r"static\s+const\s+lv_font_t\s*\*font_role\(const\s+char\s*\*role\)\s*\{(.*?)\n\}",
                   src, re.S)
     if not m:
@@ -524,7 +530,11 @@ def os_screen_sources():
     outside ASCII in it, is text somebody will see.
     """
     out = []
-    for p in sorted(PANEL_MAIN.glob("*.c")):
+    # .inc as well as .c: lumilang.c is an amalgamation and the literals its
+    # renderer draws - LV_SYMBOL_*, the em dash in "unknown node type" - are in
+    # the lumilang_*.inc parts it #includes. On `*.c` alone the count silently fell
+    # from 617 codepoints to 579 the day that split landed.
+    for p in sorted(list(PANEL_MAIN.glob("*.c")) + list(PANEL_MAIN.glob("*.inc"))):
         src = strip_c_comments(p.read_text(errors="replace"))
         if '{\\"lumilang\\"' in src or "LV_SYMBOL_" in src or \
            any(ord(c) > 0x7F for c in "".join(_LITERAL.findall(src))):

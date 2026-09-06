@@ -1,0 +1,301 @@
+#pragma once
+/* The size-class cascade a `when` selects, P()/bound()/
+ * truthy(), and the table a state change is patched from.
+ *
+ * A PART OF panel/main/lumilang.c, #included by it and never compiled on its own:
+ * every symbol here is `static` and stays that way. `#pragma once` and the
+ * guard below are what say so - a part reached any other way is a link-time
+ * pile of duplicate symbols, and this turns that into one error here. */
+#ifndef LUMILANG_AMALGAMATION
+#error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
+#endif
+
+/* ------------------------------------------------------- property lookup --- */
+
+/* A `when` patch's keys other than `t`, `s`, `hidden` and `pad` (SPEC.md
+ * section 5). lumilang/test_lumilang.py reads THIS against `$defs/patch`, so no
+ * second list of names can drift from it; bit position is the index.
+ * @req UI-19 */
+static const unsigned char CLASS_IDX1[LUMIK__COUNT] = {
+    [LUMIK_W] = 1,  [LUMIK_H] = 2,  [LUMIK_MIN_W] = 3,  [LUMIK_MIN_H] = 4,
+    [LUMIK_MAX_W] = 5, [LUMIK_MAX_H] = 6, [LUMIK_GROW] = 7, [LUMIK_SPAN] = 8,
+    [LUMIK_GAP] = 9, [LUMIK_ALIGN] = 10, [LUMIK_JUSTIFY] = 11, [LUMIK_WRAP] = 12,
+    [LUMIK_COLS] = 13, [LUMIK_LINES] = 14, [LUMIK_TEXT_ALIGN] = 15,
+    [LUMIK_OVERFLOW] = 16, [LUMIK_SCROLL] = 17, [LUMIK_SNAP] = 18,
+};
+
+/* One-based, so an unstated key is a zero and needs no range designator. */
+static inline int class_key_index(int key)
+{
+    return (key > LUMIK_UNKNOWN && key < LUMIK__COUNT)
+         ? (int) CLASS_IDX1[key] - 1 : -1;
+}
+
+/* The most specific ACTIVE size class's patch of the key, else the
+ * declaration's own value. A later class wins, so the walk is last-down.
+ * @req UI-19 */
+static lumiv_t patched_in(const ctx_t *c, lumiv_t obj, lumiv_t when, int key)
+{
+    if (lumiv_ok(when)) {
+        for (int i = N_CLASSES - 1; i >= 0; i--) {
+            if (!c->active[i]) continue;
+            lumiv_t v = lumiv_get(lumiv_get(when, LUMIK_CLASS_FIRST + i), key);
+            if (lumiv_ok(v)) return v;
+        }
+    }
+    return lumiv_get(obj, key);
+}
+
+/* The same, finding the `when` itself. A caller reading several keys off one
+ * declaration should find it once and use patched_in(). @req CAP-3 */
+static lumiv_t patched(const ctx_t *c, lumiv_t obj, int key)
+{
+    return patched_in(c, obj, lumiv_get(obj, LUMIK_WHEN), key);
+}
+
+static bool truthy(const ctx_t *c, lumiv_t v);
+
+/* Flatten one `s` entry onto `out`, in application order: last named wins. A
+ * style name stays a by-name lookup, because the document invents it.
+ * @req UI-8 @req UI-19 */
+static void flatten_ref(ctx_t *c, lumiv_t ref, uint16_t *out, int *n, int depth)
+{
+    if (depth > LUMILANG_NODE_CLASSES) return;   /* a condition nested past reason */
+    if (lumiv_is_str(ref)) {
+        unsigned len = 0;
+        const char *nm = lumiv_span(ref, &len);
+        lumiv_t st = lumiv_get_name(c->styles, nm, len);
+        if (!lumiv_ok(st)) {
+            ESP_LOGW(TAG, "style '%.*s' is not in the document", (int) len, nm);
+            return;
+        }
+        if (*n >= LUMILANG_NODE_CLASSES) {
+            ESP_LOGW(TAG, "'%.*s' is past the %d classes one node may name; "
+                          "it is not applied", (int) len, nm, LUMILANG_NODE_CLASSES);
+            return;
+        }
+        out[(*n)++] = st.h;
+    } else if (lumiv_is_arr(ref)) {
+        LUMIV_FOREACH(r, ref) flatten_ref(c, r, out, n, depth + 1);
+    } else if (lumiv_is_obj(ref) && lumiv_ok(lumiv_get(ref, LUMIK__))) {
+        lumiv_t branch = lumiv_get(ref, truthy(c, ref) ? LUMIK_THEN : LUMIK_ELSE);
+        if (lumiv_ok(branch)) flatten_ref(c, branch, out, n, depth + 1);
+    }
+}
+
+/* Which layout keys one class states. Inactive `when` patches are left out
+ * because P() would not read them either. @req UI-19 */
+static uint32_t class_key_mask(const ctx_t *c, lumiv_t st)
+{
+    uint32_t m = 0;
+    LUMIV_FOREACH(v, st) {
+        int i = class_key_index(lumiv_key(v));
+        if (i >= 0) m |= 1u << i;
+    }
+    lumiv_t when = lumiv_get(st, LUMIK_WHEN);
+    if (!lumiv_ok(when)) return m;
+    for (int k = 0; k < N_CLASSES; k++) {
+        if (!c->active[k]) continue;
+        lumiv_t patch = lumiv_get(when, LUMIK_CLASS_FIRST + k);
+        LUMIV_FOREACH(v, patch) {
+            int i = class_key_index(lumiv_key(v));
+            if (i >= 0) m |= 1u << i;
+        }
+    }
+    return m;
+}
+
+/* count_ignored_styles() fills the cache at the top of the render. A document
+ * with more classes than it holds recomputes: slower, never wrong. */
+static uint32_t class_keys_cached(ctx_t *c, lumiv_t st)
+{
+    for (int i = 0; i < c->n_masks; i++)
+        if (c->masks[i].of == st.h) return c->masks[i].keys;
+    return class_key_mask(c, st);
+}
+
+/* ONE resolution read by both halves: two walks of the same `s` could disagree
+ * about which branch a condition picked, and a node painted by one class and
+ * sized by another is a failure no check here would name. @req UI-19 */
+static void resolve_node_classes(ctx_t *c, lumiv_t node)
+{
+    if (c->cls_valid && c->cls_node == node.h &&
+        c->cls_scope.d == c->scope.d && c->cls_scope.h == c->scope.h) return;
+    c->cls_node = node.h;
+    c->cls_scope = c->scope;
+    c->cls_valid = true;
+    c->n_cls = 0;
+    c->cls_keys = 0;
+    c->cls_ref = 0;
+    if (!lumiv_ok(c->styles)) return;
+    /* `s` is not a class key, so this cannot recurse. */
+    lumiv_t sref = patched(c, node, LUMIK_S);
+    if (!lumiv_ok(sref)) return;
+    c->cls_ref = sref.h;
+    flatten_ref(c, sref, c->cls, &c->n_cls, 0);
+    for (int i = 0; i < c->n_cls; i++)
+        c->cls_keys |= class_keys_cached(c, doc_node(c, c->cls[i]));
+}
+
+/* One `when` probe per node, since the calls arrive grouped by node. A handle,
+ * so it cannot alias a node of a freed document; cleared per render anyway. */
+static uint16_t s_when_memo_node;
+static uint16_t s_when_memo_when;
+static const luminode_doc_t *s_when_memo_doc;
+
+static void when_memo_clear(void)
+{
+    s_when_memo_node = 0;
+    s_when_memo_when = 0;
+    s_when_memo_doc = NULL;
+}
+
+/* patched(), for the one declaration P() reads on every call. @req CAP-3 */
+static lumiv_t patched_node(const ctx_t *c, lumiv_t node, int key)
+{
+    if (node.d != s_when_memo_doc || node.h != s_when_memo_node) {
+        s_when_memo_doc = node.d;
+        s_when_memo_node = node.h;
+        s_when_memo_when = lumiv_get(node, LUMIK_WHEN).h;
+    }
+    if (s_when_memo_when) {
+        for (int i = N_CLASSES - 1; i >= 0; i--) {
+            if (!c->active[i]) continue;
+            lumiv_t v = lumiv_get(lumiv_get(lumiv_of(node.d, s_when_memo_when),
+                                   LUMIK_CLASS_FIRST + i), key);
+            if (lumiv_ok(v)) return v;
+        }
+    }
+    return lumiv_get(node, key);
+}
+
+/* SPEC.md section 5's four levels: the node's `when` patch, its own value, then
+ * each class it names - `when` then value - from the LAST name in `s` back.
+ * Only the eighteen class keys reach the class walk. @req UI-19 */
+static lumiv_t P(ctx_t *c, lumiv_t node, int key)
+{
+    lumiv_t v = patched_node(c, node, key);
+    if (lumiv_ok(v) || !lumiv_ok(c->styles)) return v;
+    /* Cheap test first: most nodes name no class. @req CAP-3 */
+    int idx = class_key_index(key);
+    if (idx < 0) return lumiv_none();
+    resolve_node_classes(c, node);
+    if (!(c->cls_keys & (1u << idx))) return lumiv_none();
+    for (int i = c->n_cls - 1; i >= 0; i--) {
+        v = patched(c, doc_node(c, c->cls[i]), key);
+        if (lumiv_ok(v)) return v;
+    }
+    return lumiv_none();
+}
+
+/* A literal or a {"$": key} binding; a "." key reads the `each` item, and
+ * outside a template resolves to nothing, logged as a document error. WHERE THE
+ * TWO DOCUMENTS MEET: both lookups return a node of the STATE. @req DEV-3 */
+static lumiv_t bound(const ctx_t *c, lumiv_t v)
+{
+    if (!lumiv_is_obj(v)) return v;
+    lumiv_t key = lumiv_get(v, LUMIK__);
+    if (!lumiv_is_str(key)) return v;
+    unsigned len = 0;
+    const char *k = lumiv_span(key, &len);
+    if (len && k[0] == '.') {
+        if (!lumiv_ok(c->scope)) {
+            ESP_LOGW(TAG, "binding '%.*s' outside an each: nothing to read",
+                     (int) len, k);
+            return lumiv_none();
+        }
+        return lumiv_get_name(c->scope, k + 1, len - 1);
+    }
+    return lumiv_get_name(c->state, k, len);   /* absent -> caller keeps its default */
+}
+
+static bool truthy(const ctx_t *c, lumiv_t v)
+{
+    if (lumiv_is_bool(v)) return lumiv_is_true(v);
+    if (!lumiv_is_obj(v)) return false;
+    lumiv_t val = bound(c, v);
+    double n = lumiv_is_num(val) ? lumiv_dbl(val) : 0;
+    lumiv_t t;
+    if (lumiv_ok(t = lumiv_get(v, LUMIK_EQ))) return n == lumiv_dbl(t);
+    if (lumiv_ok(t = lumiv_get(v, LUMIK_NE))) return n != lumiv_dbl(t);
+    if (lumiv_ok(t = lumiv_get(v, LUMIK_GT))) return n >  lumiv_dbl(t);
+    if (lumiv_ok(t = lumiv_get(v, LUMIK_LT))) return n <  lumiv_dbl(t);
+    return lumiv_is_num(val) && lumiv_dbl(val) != 0;
+}
+
+/* ----------------------------------------- a state change, patched in ----- */
+
+/* A state change patches the widgets it moved instead of rebuilding the tree.
+ *
+ * build() RECORDS, as a side effect of building, every place it resolved a
+ * value out of the state; a second traversal mirroring build() would have to
+ * agree with it forever, and this cannot drift because build() populates it.
+ *
+ * A VALUE entry can be patched. A COND entry cannot - a different answer means
+ * a different tree - so every COND is re-resolved FIRST and any movement forces
+ * the full rebuild with nothing touched. @req DEV-3 */
+
+/* Static internal DRAM, deliberately not the heap or the pool - a render must
+ * not fail for want of it. Overflow turns the whole build's recording off
+ * rather than truncating: a partial table would leave some widgets stale. */
+#define LUMILANG_FAST_ENTRIES 32
+
+typedef enum {
+    LUMIP_TEXT = 1,    /* a label's own text                                    */
+    LUMIP_TEXT_SUB,    /* the label build() makes for an arc's or button's text */
+    LUMIP_VALUE_ARC, LUMIP_VALUE_BAR, LUMIP_VALUE_SLIDER, LUMIP_VALUE_TOGGLE,
+    LUMIP_DISABLED,    /* LV_STATE_DISABLED                                     */
+    LUMIP_COND,        /* structural: this must resolve the same way again      */
+} lumip_kind_t;
+
+/* A BARE HANDLE, the one place a handle travels without its array, sound
+ * because `state_binding()` is true only of a binding IN THE DOCUMENT. Which
+ * document is checked first, by `doc_same` and `s_lumip_describes_screen`.
+ * @req DEV-3 */
+typedef struct {
+    lv_obj_t    *obj;    /* NULL for a COND on a node that was not built */
+    uint16_t     binding;
+    uint8_t      kind;
+    bool         built_as;
+} lumip_entry_t;
+
+static lumip_entry_t s_fp[LUMILANG_FAST_ENTRIES];
+static int  s_n_fp;
+static bool s_lumip_unpatchable;
+static bool s_lumip_describes_screen;
+
+/* Whether `v` reads the STATE rather than a literal or a `.item`. The one
+ * predicate deciding what is recorded, and the same question bound() asks. */
+static bool state_binding(lumiv_t v)
+{
+    if (!lumiv_is_obj(v)) return false;
+    lumiv_t k = lumiv_get(v, LUMIK__);
+    unsigned len = 0;
+    const char *p = lumiv_span(k, &len);
+    return lumiv_is_str(k) && len > 0 && p[0] != '.';
+}
+
+/* Not a warning: for a document with a list or a layer this is the normal
+ * answer, on every render. */
+static void lumip_stop_recording(void)
+{
+    s_lumip_unpatchable = true;
+}
+
+static void lumip_add(ctx_t *c, lv_obj_t *o, lumiv_t binding, lumip_kind_t kind,
+                   bool built_as)
+{
+    if (!c->record || s_lumip_unpatchable) return;
+    if (s_n_fp >= LUMILANG_FAST_ENTRIES) {
+        ESP_LOGD(TAG, "more than %d bound properties: this document rebuilds",
+                 LUMILANG_FAST_ENTRIES);
+        lumip_stop_recording();
+        return;
+    }
+    s_fp[s_n_fp].obj = o;
+    s_fp[s_n_fp].binding = binding.h;
+    s_fp[s_n_fp].kind = (uint8_t) kind;
+    s_fp[s_n_fp].built_as = built_as;
+    s_n_fp++;
+}
+
