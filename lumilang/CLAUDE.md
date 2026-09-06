@@ -1,9 +1,17 @@
 # lumilang/ — the panel description format
 
 LumiLang describes what a panel shows, not where pixels go; the device owns
-layout. `SPEC.md` is the format, `TOUCH.md` the finger-imposed design rules
-(stated as checkable numbers), `lumilang.schema.json` the schema. Deliberately
-not the LVGL XML Specification, for licence reasons (LIC-1).
+layout. `SPEC.md` is the format — the one place that says what a document may
+contain — `TOUCH.md` the finger-imposed design rules (stated as checkable
+numbers), `BUDGET.md` what a document costs and which of those costs
+`lumilangcheck` decides, `lumilang.schema.json` the schema. Deliberately not the
+LVGL XML Specification, for licence reasons (LIC-1).
+
+`SPEC.md` + `TOUCH.md` is the path for deciding what a screen shows;
+`BUDGET.md` is the path for making it fit, and its audience is whoever writes
+a `.lumi.json`, a generator included. `BUDGET.md` was `SPEC.md` section 13
+until 2026-09-06; that section is now a pointer, so an older citation of
+"SPEC.md section 13" still lands in one hop.
 
 ## Where the renderer is
 
