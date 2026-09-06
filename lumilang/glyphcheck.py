@@ -555,6 +555,13 @@ class Check:
         self.symbols = load_symbols()
         self.bad = []
         self.checked = 0
+        # Coverage, not findings: how many OS sources os_screens() actually
+        # opened. The codepoint total below is what silently fell 617 -> 579
+        # when os_screen_sources() could not see a .inc, and nothing printed
+        # said how many files that total came from - so the drop looked like
+        # the screens having less text in them. Derived from the same list
+        # that is iterated, so it cannot describe a different scan.
+        self.os_sources = 0
 
         for role, face in self.roles.items():
             if face not in self.chains:
@@ -611,7 +618,9 @@ class Check:
                      lambda k, r: None)
 
     def os_screens(self):
-        for p in os_screen_sources():
+        srcs = os_screen_sources()
+        self.os_sources = len(srcs)
+        for p in srcs:
             macros = dict(self.symbols)
             macros.update({n: c_unescape(v) for n, v
                            in _LOCAL_DEF.findall(strip_c_comments(p.read_text()))})
@@ -723,7 +732,10 @@ def main(argv):
         return 1
 
     print(f"glyphcheck: {c.checked} codepoint(s) across every document, "
-          f"OS screen and manifest icon - all present in the face their role resolves to.")
+          f"OS screen and manifest icon - all present in the face their role "
+          f"resolves to.\n"
+          f"            {c.os_sources} OS source(s) read (panel/main *.c and "
+          f"*.inc; lumilang.c is an amalgamation).")
     return 0
 
 
