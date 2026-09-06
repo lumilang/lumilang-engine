@@ -1281,10 +1281,10 @@ def check_each_shape(doc, problems, state=None):
             per_row = _structure_cost(rows)
             saved = per_row * (len(run) - 1)
             pool = ("" if n.get("wrap") or "cols" in n else
-                    f" The LVGL pool follows only where the container realises a "
-                    f"window rather than a wrapped page — there, the same sweep "
-                    f"puts virtualisation 912 B ahead at N=6 and 49,072 B at N=35 "
-                    f"[host, real LVGL].")
+                    " The LVGL pool follows only where the container realises a "
+                    "window rather than a wrapped page — there, the same sweep "
+                    "puts virtualisation 912 B ahead at N=6 and 49,072 B at N=35 "
+                    "[host, real LVGL].")
             problems.append(("warn",
                 f"{path}/{first}..{last}: {len(run)} siblings with identical "
                 f"structure, written out. Written once as an `each` template "
