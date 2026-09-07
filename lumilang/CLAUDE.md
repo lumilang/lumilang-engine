@@ -43,6 +43,15 @@ what happens to one that does not.
   byte-for-byte equal to `panel/main/theme/`: two implementations on purpose,
   shared numbers and shared test, no shared code.
 - `displaysim.py` — board simulation.
+- `render_harness/` — a build-once render tool for static documents (UI-27):
+  compile it once (`python3 render_harness/build.py`), then any number of CLI
+  renders or `--serve PORT` HTTP requests against the resulting binary render
+  different documents with no further compile. Unlike
+  `plugin/host/harness.py render`, it has no plugin, no lifecycle and no
+  dependency on `plugc.py`'s set composition - see the header comment in
+  `render_harness/render_harness.c` for the design, including why runtime
+  image loading is a `box` id naming an asset file rather than a new LumiLang
+  node type, and `dither.c` for the grey/mono/palette pixel post-process.
 - `test_render_boundary.py` — UI-20: LVGL is the renderer's dependency,
   not the panel's. Five classes may name an `lv_*` symbol (the renderer,
   the port, the `lvmock` double and the test that asserts against it,

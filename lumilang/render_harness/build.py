@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+# @req UI-27
+"""
+build.py — compile and link render_harness, exactly once.
+
+This is the "compilation" step the owner's spec asks the *tool itself* to have
+none of: run this script once, and the resulting binary (build/render_harness)
+answers any number of CLI renders or HTTP requests, for any document, without
+ever invoking `cc` again. Re-run this script by hand after editing one of
+this directory's own .c files, or after LVGL/lumilang.c change underneath it -
+there is no watcher and no implicit rebuild, on purpose: a render tool that
+silently recompiled on every request is the "even tinier... without
+compilation" ask, defeated quietly.
+
+Reuses, rather than reinvents, the two things plugin/host/harness.py already
+gets right for a host-tier LVGL build: build_lvgl() (the real host LVGL,
+compiled once into one .so, configured from plugin/host/lv_target_config.h -
+this project's derived-from-the-target-sdkconfig LV_COLOR_DEPTH=16 - so a
+render here shows the same RGB565 rounding a real panel would) and
+theme_sources() (the compiled default theme's own six faces and derivation,
+read out of panel/main/CMakeLists.txt's PANEL_SRCS rather than re-listed).
+Imported from harness.py, not copied - and harness.py itself is untouched;
+this file only reads functions off it.
+
+What this links that harness.py's own tiers do not: nothing from
+plugin/plugc.py's set resolution, no plugin.json, no capability, no
+hostplug.h, no plugin runtime object at all. See render_harness.c's own
+header for what that buys and lumilang/CLAUDE.md's "Where the renderer is" for
+why lumilang.c is still the one true renderer to link against.
+"""
+import importlib.util
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+PLUGIN_HOST = ROOT / "plugin" / "host"
+
+spec = importlib.util.spec_from_file_location("host_harness", PLUGIN_HOST / "harness.py")
+harness = importlib.util.module_from_spec(spec)
+sys.modules["host_harness"] = harness
+spec.loader.exec_module(harness)
+
+BUILD = HERE / "build"
+EXE = BUILD / "render_harness"
+
+
+def main():
+    lib = harness.build_lvgl()
+
+    srcs = [
+        harness.PANEL_MAIN / "lumilang.c",
+        harness.PANEL_MAIN / "luminode.c",
+        harness.PANEL_MAIN / "generated" / "lumilang_words.c",
+        harness.PANEL_MAIN / "generated" / "lumilang_value.c",
+        harness.LVGL / "src" / "libs" / "lodepng" / "lodepng.c",
+        PLUGIN_HOST / "render" / "png_write.c",
+        HERE / "shim.c",
+        HERE / "dither.c",
+        HERE / "render_harness.c",
+    ] + harness.theme_sources()
+
+    incs = [harness.HOST / "shim", harness.PANEL_MAIN,
+           PLUGIN_HOST / "render", HERE,
+           harness.LVGL / "src" / "libs" / "lodepng"]
+    flags = ([harness.OPT, "-std=gnu17", "-g"] + harness.WARN
+            + [f"-I{p}" for p in incs] + harness.lv_flags())
+
+    # lodepng.c and render_harness.c are the only sources that read
+    # LV_USE_LODEPNG - see render_harness.c's header for why this is a
+    # per-file -D and not a change to lv_target_config.h (which is derived
+    # from, and checked against, the real target's sdkconfig - PLG-21 - and
+    # must not gain a host-only capability no board build asked for).
+    lodepng_flag = ["-DLV_USE_LODEPNG=1", "-DLODEPNG_NO_COMPILE_ALLOCATORS"]
+    per_src = {
+        harness.LVGL / "src" / "libs" / "lodepng" / "lodepng.c": lodepng_flag,
+        HERE / "render_harness.c": lodepng_flag,
+    }
+
+    units = [(s, s.stem, per_src.get(s, [])) for s in srcs]
+    objs, built = harness.compile_all(units, flags, BUILD / "obj", "render_harness")
+    harness.link(objs, EXE, extra=[str(lib), f"-Wl,-rpath,{lib.parent}"])
+    print(f"render_harness: {len(objs)} objects, {built} compiled -> "
+         f"{EXE.relative_to(ROOT)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

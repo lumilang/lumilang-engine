@@ -1,0 +1,832 @@
+/* @req UI-27
+ *
+ * A genuinely tiny render harness for static LumiLang documents.
+ *
+ * a remark of the owner that is not kept This is that binary.
+ *
+ * WHAT THIS IS NOT: plugin/host/harness.py's `render` command already draws
+ * an arbitrary document (`--doc`) - it was never "can it render arbitrary
+ * JSON" that was missing. What it does on every single invocation is a real
+ * `cc` compile_all()/link() against a freshly composed plugin set, because it
+ * is built to test real plugin C code with real event handling. This tool
+ * has no plugin, no lifecycle, no `hostplug.h`, no capability fakes and no
+ * event handling - it only ever calls luminode_parse() (inside lumilang_render())
+ * -> lumilang_render() -> screenshot -> PNG, and it is compiled and linked
+ * exactly ONCE, by lumilang/render_harness/build.py. Every later invocation, in
+ * either mode below, only changes the input data (the document, the assets
+ * directory, the geometry) and never triggers a rebuild.
+ *
+ * WHERE THIS LIVES AND WHY: lumilang/, sibling to displaysim.py and uicheck.py,
+ * not nested under plugin/host/. This tool has no dependency on plugc's
+ * plugin-set composition machinery - it links three things that already
+ * exist independent of any plugin (lumilang.c, the real host LVGL, png_write.c)
+ * plus this file and dither.c, and belongs with the format's other
+ * standalone tools rather than with the harness that composes plugin sets.
+ *
+ * TWO MODES, ONE BINARY:
+ *
+ *   render_harness --doc FILE|- --size WxH [--dpi N] [--shape rect|round]
+ *                   [--display colour|grey|mono|palette] [--assets DIR]
+ *                   --out FILE.png
+ *
+ *       One shot. Reads the document from FILE, or from stdin if FILE is
+ *       "-" or --doc is omitted, and writes one PNG.
+ *
+ *   render_harness --serve PORT [--assets DIR]
+ *
+ *       Binds 127.0.0.1:PORT (a local dev tool, not a public service) and
+ *       answers POST requests in a blocking accept loop - no framework,
+ *       one connection at a time, which is what "small" means here and
+ *       matches this project's stated preference for direct tools over
+ *       dependencies. One route:
+ *
+ *           POST /render?w=320&h=240&dpi=150&shape=rect&display=grey&assets=/path
+ *           body: the LumiLang document, raw JSON - the same bytes --doc reads
+ *
+ *       200 with `Content-Type: image/png` and the PNG bytes on success; a
+ *       4xx/5xx with a short plain-text reason otherwise. Query params
+ *       (rather than a JSON envelope) because the body is then exactly the
+ *       same bytes the CLI's --doc file holds - one thing to keep in sync
+ *       between the two entry points, not two. `--assets` on the command
+ *       line is the server's default assets directory when a request's own
+ *       `assets` param is absent.
+ *
+ * DETERMINISM: CLI and server call the identical render_document() below,
+ * which touches no wall clock, no environment-derived randomness and no
+ * per-process state that survives between calls other than what LVGL itself
+ * needs to draw a screen - so the same document, size and display class
+ * produce byte-identical PNGs whichever mode asked for them. This is also
+ * why dither.c's grain is a pure function of pixel position rather than a
+ * seeded PRNG: a server that answered the same request differently twice
+ * would be exactly the nondeterminism this property depends on.
+ *
+ * THE COLOUR RENDER ITSELF IS UNCHANGED: LVGL is configured from
+ * plugin/host/lv_target_config.h exactly as plugin/host/render/host_render.c
+ * uses it (LV_COLOR_DEPTH=16, the panel's own depth), and this file's
+ * flush_cb() below is a deliberate byte-for-byte duplicate of that file's
+ * flush_cb() - see the comment there for why a host rendering at any other
+ * depth would quietly invalidate every screenshot. It is copied rather than
+ * shared because host_render.c's own mechanism is treated as stable and
+ * not to be touched for this work; the function is ~15 lines and has not
+ * changed since it was written. If it ever needs to change, both copies
+ * need it, and each carries this note saying so.
+ *
+ * DISPLAY-CLASS POST-PROCESS: rendering only, not authoring. dither.c takes
+ * the already-drawn, already-RGB565-accurate colour image and approximates
+ * grey/mono/palette e-paper on the *output pixels* - it never drives a
+ * `when: {display: ...}` branch inside the document and never selects a
+ * different theme. That mechanism does not exist in this tool on purpose;
+ * building it was explicitly out of scope for this work.
+ *
+ * RUNTIME IMAGE LOADING: LumiLang's schema has no image node type today - `t`
+ * is one of box/row/col/spacer/label/button/arc/bar/slider/toggle, nine
+ * kinds, and adding a tenth means moving the schema entry, its dispatch
+ * table (lumilang_action.inc's `kind_of()`/K_* bits) and the generated word
+ * tables (tools/lumilanggen.py) together - and the K_* bitmask is already full
+ * at 8 of 8 bits in an `unsigned char`, so a tenth kind needs a wider type
+ * there too. That is a real, invasive change to the one renderer every
+ * panel in the fleet also compiles, for a capability no shipped document
+ * needs (no board this project owns draws a designer's raster photo).
+ *
+ * So images are not a new LumiLang node type here. A designer places an
+ * ordinary `box` node whose `id` names an asset file - `{"t":"box","id":
+ * "logo.png"}` - which is already a legal `id` today: lumilang.schema.json's
+ * `name` pattern (`^[a-z][a-z0-9_.]{0,31}$`) already permits dots and never
+ * permits `/`, so there is no path-traversal surface to close. After
+ * lumilang_render() lays the document out, overlay_images() below walks the
+ * built tree exactly the way host_render.c's own find_by_id() already does
+ * for `--scroll`, and for every node whose id names a file that exists in
+ * `--assets`/`?assets=`, decodes it and drops a real LVGL image object in as
+ * a child, sized and centred on that box. Nothing compiled into any panel
+ * changes; the convention lives entirely in this tool. Any PNG the designer
+ * points at is loadable this way - this is deliberately NOT limited to
+ * whatever small, fixed icon/glyph set production firmware compiles in
+ * (flash is scarce on a real board; this tool has no such constraint and
+ * does not inherit it). PNG only, via LVGL's own vendored lodepng (decoded,
+ * then converted to a raw `lv_image_dsc_t` in LV_COLOR_FORMAT_RGB565A8 -
+ * LVGL's own "RGB565 plus a separate alpha plane" format, already enabled
+ * in plugin/host/lv_target_config.h for arc masking, so this needed no
+ * change there); another format is a decoder away, and load_image()'s own
+ * header has the detail on what decoding straight to that struct actually
+ * took, which was not nothing.
+ */
+#define _POSIX_C_SOURCE 200809L
+#define LV_USE_LODEPNG 1
+
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+
+#include "lvgl.h"
+#include "misc/cache/instance/lv_image_cache.h"          /* lv_image_cache_drop() */
+#include "misc/cache/instance/lv_image_header_cache.h"   /* lv_image_header_cache_drop() */
+#include "draw/lv_draw_buf.h"                            /* lv_draw_buf_t, lv_draw_buf_destroy() */
+#include "lodepng.h"
+
+#include "esp_timer.h"
+
+#include "lumilang.h"
+#include "png_write.h"
+#include "dither.h"
+
+/* ------------------------------------------------------------- display -- */
+/* Byte-for-byte the same as plugin/host/render/host_render.c's flush_cb() -
+ * see this file's header comment for why it is duplicated rather than
+ * shared. */
+
+static uint8_t *s_rgb;
+static int s_w, s_h;
+
+static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px)
+{
+    int aw = (int) lv_area_get_width(area);
+    for (int y = area->y1; y <= area->y2; y++) {
+        const uint16_t *src = (const uint16_t *) px + (size_t) (y - area->y1) * aw;
+        for (int x = area->x1; x <= area->x2; x++) {
+            uint16_t v = src[x - area->x1];
+            uint8_t r = (uint8_t) ((v >> 11) & 0x1f);
+            uint8_t g = (uint8_t) ((v >> 5) & 0x3f);
+            uint8_t b = (uint8_t) (v & 0x1f);
+            uint8_t *o = s_rgb + ((size_t) y * s_w + x) * 3;
+            o[0] = (uint8_t) ((r << 3) | (r >> 2));
+            o[1] = (uint8_t) ((g << 2) | (g >> 4));
+            o[2] = (uint8_t) ((b << 3) | (b >> 2));
+        }
+    }
+    lv_display_flush_ready(disp);
+}
+
+static uint32_t tick_cb(void)
+{
+    return (uint32_t) (esp_timer_get_time() / 1000);
+}
+
+static lv_display_t *s_disp;
+static void *s_buf;
+
+/* A fresh display of this size, every render: a render harness is asked for
+ * many different documents in one server process and a document that
+ * inherited state from the one before it would hide exactly the class of
+ * bug a render tool exists to show. Mirrors host_render.c's display_open(),
+ * minus the shape/nav/scale plumbing this tool does not expose - a static
+ * document has no navbar and no gesture strip to draw. */
+static void display_open(int w, int h, int dpi, const char *shape)
+{
+    free(s_rgb);
+    free(s_buf);
+    s_w = w;
+    s_h = h;
+    s_rgb = calloc((size_t) w * h, 3);
+    s_buf = malloc((size_t) w * h * 2);
+
+    if (s_disp) lv_display_delete(s_disp);
+    s_disp = lv_display_create(w, h);
+    lv_display_set_flush_cb(s_disp, flush_cb);
+    lv_display_set_buffers(s_disp, s_buf, NULL, (uint32_t) w * h * 2,
+                           LV_DISPLAY_RENDER_MODE_FULL);
+    lv_display_set_default(s_disp);
+    lumilang_set_dpi(dpi);
+    lumilang_set_shape(shape ? shape : "rect");
+    lumilang_set_scale(1.0f);
+}
+
+/* ------------------------------------------------------ runtime images -- */
+/* See this file's header comment ("RUNTIME IMAGE LOADING") for the design:
+ * a box's `id` names a file in the assets directory, and this is the code
+ * that finds those nodes and drops an image into them after layout. */
+
+/* lodepng.c's default allocators (LODEPNG_COMPILE_ALLOCATORS) route through
+ * lv_malloc/lv_realloc/lv_free, LVGL's own pool; build.py compiles it with
+ * -DLODEPNG_NO_COMPILE_ALLOCATORS instead, and these three plain libc
+ * wrappers are what it links against - decodeGeneric()'s *internal* working
+ * buffers (zlib window, Huffman tables) are ordinary lodepng_malloc()/free()
+ * pairs, so this keeps them plain malloc()'d rather than pool-allocated for
+ * no reason this tool needs. Its main *output* buffer is a separate story -
+ * see load_image()'s own header comment. */
+void *lodepng_malloc(size_t size) { return malloc(size); }
+void *lodepng_realloc(void *ptr, size_t new_size) { return realloc(ptr, new_size); }
+void lodepng_free(void *ptr) { free(ptr); }
+
+#define MAX_IMAGES 64
+static struct { lv_obj_t *img; void *data; lv_image_dsc_t *dsc; } s_images[MAX_IMAGES];
+static int s_n_images;
+
+/* Called at the START of the next render, not the end of this one - see
+ * render_document()'s call site for why. lumilang_render() legitimately skips
+ * rebuilding when asked for the same document, state and geometry twice in
+ * a row (its own doc_same/state_same fast path), and on that path the
+ * screen this function attached last render's image widgets to is still
+ * the live one: freeing their dsc/data right after drawing them, the more
+ * obvious place, left a *live* lv_image_t pointed at freed memory the very
+ * next time that fast path was taken - reproducibly, on the second of two
+ * identical requests in one server process, which is exactly the
+ * determinism this tool exists to have none of a version of. Deleting the
+ * widget (when it is still attached - always true here, since nothing
+ * between one render_document() call and the next can have destroyed it
+ * except a *later* call, which has not happened yet) before lumilang_render()
+ * runs again removes the stale overlay whether or not the tree underneath
+ * it gets rebuilt. */
+static void clear_images(void)
+{
+    for (int i = 0; i < s_n_images; i++) {
+        lv_obj_delete(s_images[i].img);
+        /* LVGL's own image cache (lv_image_decoder.c's try_cache()) keys
+         * purely on the `src` pointer value - it has no way to know this
+         * dsc's *content* is about to change, only that it saw this address
+         * before. free()+malloc() routinely hands the very next allocation
+         * the address just freed, and without this drop that reused address
+         * served the PREVIOUS render's decoded pixels under the NEW dsc -
+         * reproducibly, on the second of two identical requests in one
+         * process, because the freed-and-reused dsc address was the only
+         * thing that made them identical requests rather than two draws of
+         * different data. lv_canvas_set_buffer() calls this same function
+         * for the same reason when a canvas's backing buffer is replaced.
+         * The header cache is a second, separate table keyed the same way
+         * - dropping only the pixel cache left the header cache free to
+         * answer a stale w/h/cf for a reused address. */
+        lv_image_cache_drop(s_images[i].dsc);
+        lv_image_header_cache_drop(s_images[i].dsc);
+        free(s_images[i].data);
+        free(s_images[i].dsc);
+    }
+    s_n_images = 0;
+}
+
+/* PNG bytes -> a raw lv_image_dsc_t LVGL can draw with no decoder callback
+ * involved: RGB565 (this project's own colour depth, so flush_cb() above
+ * converts it back exactly as it does every other pixel) followed by a
+ * separate 8-bit alpha plane - LV_COLOR_FORMAT_RGB565A8, which
+ * lv_target_config.h already turns on (CONFIG_LV_DRAW_SW_SUPPORT_RGB565A8,
+ * for arc masking) so this needed no LVGL configuration change at all.
+ *
+ * The file is read with plain fopen()/fread() rather than
+ * lodepng_decode32_file(): this LVGL version's vendored lodepng routes its
+ * `_file` calls through lv_fs (lodepng_load_file() -> lodepng_filesize(),
+ * which opens the path as an LVGL filesystem drive), and this tool
+ * registers no `lv_lumis_drv_t` - the whole point of decoding straight to a
+ * raw `lv_image_dsc_t` below is to stay off LVGL's decoder and filesystem
+ * subsystems entirely, needing no config this tool would otherwise have to
+ * add.
+ *
+ * A second, deeper LVGL coupling ruled out `lodepng_decode32()`'s ordinary
+ * contract entirely, not just its `_file` sibling: this vendored copy's
+ * `decodeGeneric()` - the one internal function every public decode
+ * entry point funnels through - allocates its output with
+ * `lv_draw_buf_create_ex(..., LV_COLOR_FORMAT_ARGB8888, ...)` and hands
+ * back the resulting `lv_draw_buf_t*`, cast to `unsigned char*`. There is
+ * no setting that turns this off: it is the *only* buffer this decoder
+ * ever produces, whatever colour type was requested - a struct pointer
+ * masquerading as a pixel array, meant to be read through `->data` and
+ * freed with `lv_draw_buf_destroy()`, never `free()`. Its bytes are R, G,
+ * B, A in that order, measured directly against a single-pixel-per-quadrant
+ * test PNG - not `lv_color32_t`'s usual B,G,R,A, despite the
+ * `LV_COLOR_FORMAT_ARGB8888` name both share. Treating `*out` as a raw RGBA
+ * buffer (this file's first attempt) read struct fields as pixels for the
+ * first several dozen bytes - some of them pointer-valued, so genuinely
+ * different address to address - and crashed or silently corrupted the
+ * image depending on process's own memory layout: this tool's own
+ * determinism proof failing on itself. `LODEPNG_NO_COMPILE_ALLOCATORS` plus
+ * the plain wrappers above still matter for `decodeGeneric()`'s *internal*
+ * working buffers (zlib window, Huffman tables), which are ordinary
+ * lodepng_malloc()/free() pairs this tool's own allocator now owns
+ * end to end. */
+static bool load_image(const char *path, lv_image_dsc_t **out_dsc, void **out_data)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) return false;
+    fseek(f, 0, SEEK_END);
+    long fsize = ftell(f);
+    rewind(f);
+    unsigned char *filebuf = (fsize > 0) ? malloc((size_t) fsize) : NULL;
+    bool read_ok = filebuf && fread(filebuf, 1, (size_t) fsize, f) == (size_t) fsize;
+    fclose(f);
+    if (!read_ok) { free(filebuf); return false; }
+
+    unsigned char *raw = NULL;
+    unsigned iw = 0, ih = 0;
+    unsigned lerr = lodepng_decode32(&raw, &iw, &ih, filebuf, (size_t) fsize);
+    free(filebuf);
+    if (lerr != 0 || !raw || !iw || !ih) {
+        fprintf(stderr, "render_harness: lodepng error %u on %s\n", lerr, path);
+        if (raw) lv_draw_buf_destroy((lv_draw_buf_t *) raw);
+        return false;
+    }
+    const lv_draw_buf_t *decoded = (const lv_draw_buf_t *) raw;
+    /* Named ARGB8888 and typically lv_color32_t's B,G,R,A in memory - but
+     * measured directly (a single-pixel-per-quadrant test PNG, decoded and
+     * printed): byte 0 of pixel (0,0) is that pixel's *red*, not its blue.
+     * This decoder's output is R,G,B,A regardless of the format name; see
+     * this function's header for the rest of what does not match its own
+     * naming. */
+    const uint8_t *rgba = decoded->data;
+
+    size_t npix = (size_t) iw * ih;
+    uint8_t *data = malloc(npix * 3);          /* RGB565 (2B) + A8 (1B) per px */
+    if (!data) { lv_draw_buf_destroy((lv_draw_buf_t *) raw); return false; }
+    uint16_t *rgb565 = (uint16_t *) data;
+    uint8_t *alpha = data + npix * 2;
+    for (size_t i = 0; i < npix; i++) {
+        uint8_t r = rgba[i * 4 + 0], g = rgba[i * 4 + 1], b = rgba[i * 4 + 2];
+        alpha[i] = rgba[i * 4 + 3];
+        rgb565[i] = (uint16_t) (((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
+    }
+    lv_draw_buf_destroy((lv_draw_buf_t *) raw);
+
+    lv_image_dsc_t *dsc = calloc(1, sizeof(*dsc));
+    if (!dsc) { free(data); return false; }
+    dsc->header.magic = LV_IMAGE_HEADER_MAGIC;
+    dsc->header.cf = LV_COLOR_FORMAT_RGB565A8;
+    dsc->header.w = iw;
+    dsc->header.h = ih;
+    dsc->header.stride = (uint16_t) (iw * 2);
+    dsc->data_size = (uint32_t) (npix * 3);
+    dsc->data = data;
+
+    *out_dsc = dsc;
+    *out_data = data;
+    return true;
+}
+
+static const char *s_assets_dir;
+
+static void overlay_images(lv_obj_t *o)
+{
+    const char *id = (const char *) lv_obj_get_user_data(o);
+    if (id && *id && !strchr(id, '/') && s_assets_dir && s_n_images < MAX_IMAGES) {
+        char path[1024];
+        snprintf(path, sizeof(path), "%s/%s", s_assets_dir, id);
+        struct stat st;
+        if (stat(path, &st) == 0 && S_ISREG(st.st_mode)) {
+            lv_image_dsc_t *dsc;
+            void *data;
+            if (load_image(path, &dsc, &data)) {
+                lv_obj_t *img = lv_image_create(o);
+                lv_image_set_src(img, dsc);
+                lv_obj_center(img);
+                s_images[s_n_images].img = img;
+                s_images[s_n_images].dsc = dsc;
+                s_images[s_n_images].data = data;
+                s_n_images++;
+            } else {
+                fprintf(stderr, "render_harness: could not decode %s (PNG only)\n", path);
+            }
+        }
+    }
+    uint32_t n = lv_obj_get_child_count(o);
+    for (uint32_t i = 0; i < n; i++) overlay_images(lv_obj_get_child(o, i));
+}
+
+/* --------------------------------------------------------------- render -- */
+
+static char *slurp_file(FILE *f)
+{
+    size_t cap = 65536, len = 0;
+    char *buf = malloc(cap);
+    if (!buf) return NULL;
+    for (;;) {
+        if (len == cap) {
+            cap *= 2;
+            char *n = realloc(buf, cap);
+            if (!n) { free(buf); return NULL; }
+            buf = n;
+        }
+        size_t r = fread(buf + len, 1, cap - len, f);
+        len += r;
+        if (r == 0) break;
+    }
+    buf[len < cap ? len : cap - 1] = '\0';
+    if (len == cap) {
+        char *n = realloc(buf, len + 1);
+        if (n) { buf = n; buf[len] = '\0'; }
+    }
+    return buf;
+}
+
+/* png_write_rgb() only writes to a path - reused unmodified rather than
+ * duplicated or edited to also return a buffer, so server mode spends one
+ * temp file per request to get the same bytes into memory. A dev tool
+ * answering one request at a time affords this; see this file's header for
+ * why png_write_rgb() itself is out of bounds for this work. */
+static bool png_to_memory(const uint8_t *rgb, int w, int h,
+                          uint8_t **out, size_t *out_len)
+{
+    char tmpl[] = "/tmp/render_harnessXXXXXX";
+    int fd = mkstemp(tmpl);
+    if (fd < 0) return false;
+    close(fd);
+    bool ok = png_write_rgb(tmpl, rgb, w, h);
+    if (ok) {
+        FILE *f = fopen(tmpl, "rb");
+        if (f) {
+            fseek(f, 0, SEEK_END);
+            long n = ftell(f);
+            rewind(f);
+            uint8_t *buf = malloc((size_t) n);
+            ok = buf && fread(buf, 1, (size_t) n, f) == (size_t) n;
+            fclose(f);
+            if (ok) { *out = buf; *out_len = (size_t) n; }
+            else free(buf);
+        } else ok = false;
+    }
+    unlink(tmpl);
+    return ok;
+}
+
+/* One document, one PNG, deterministically: called by both modes so a proof
+ * that they agree is a proof about this one function rather than about two
+ * that might drift. Settles to tick 1000 ms - past the end of any
+ * transition a document may declare (SPEC.md section 9 caps `ms` at 1000) -
+ * with a fixed seed, exactly as host_render.c's own default does, so an
+ * ambient `motion` draws the same frame every time. */
+static bool render_document(const char *doc_json, int w, int h, int dpi,
+                            const char *shape, const char *display,
+                            const char *assets_dir, const char *out_path,
+                            uint8_t **png_bytes, size_t *png_len)
+{
+    /* Before display_open() deletes the previous display and screen (if
+     * any) out from under them: see clear_images()'s own comment for why
+     * this has to happen here and not after this call's own draw. */
+    clear_images();
+
+    display_open(w, h, dpi, shape);
+    lumilang_set_seed(1);
+    host_clock_set_us(0);
+
+    lumilang_report_t rep;
+    esp_err_t err = lumilang_render(doc_json, NULL, &rep);
+    if (err != ESP_OK) {
+        fprintf(stderr, "render_harness: lumilang_render: %s\n", esp_err_to_name(err));
+        return false;
+    }
+
+    s_assets_dir = (assets_dir && *assets_dir) ? assets_dir : NULL;
+    if (s_assets_dir) overlay_images(lv_screen_active());
+
+    for (int64_t t = 0; t < 1000; t += 16) {
+        host_clock_set_us((t + 16 < 1000 ? t + 16 : 1000) * 1000);
+        lv_timer_handler();
+    }
+    lv_refr_now(s_disp);
+
+    dither_apply(s_rgb, w, h, display);
+
+    if (out_path) {
+        if (!png_write_rgb(out_path, s_rgb, w, h)) {
+            fprintf(stderr, "render_harness: could not write %s\n", out_path);
+            return false;
+        }
+    }
+    if (png_bytes) {
+        if (!png_to_memory(s_rgb, w, h, png_bytes, png_len)) return false;
+    }
+    return true;
+}
+
+/* ----------------------------------------------------------------- CLI -- */
+
+static void usage(void)
+{
+    fprintf(stderr,
+        "usage: render_harness --doc FILE|- --size WxH --out FILE.png\n"
+        "                      [--dpi N] [--shape rect|round]\n"
+        "                      [--display colour|grey|mono|palette]\n"
+        "                      [--assets DIR]\n"
+        "       render_harness --serve PORT [--assets DIR]\n");
+}
+
+static int run_cli(const char *doc_path, const char *size, int dpi,
+                   const char *shape, const char *display,
+                   const char *assets, const char *out)
+{
+    if (!out) { fprintf(stderr, "render_harness: --out is required\n"); return 2; }
+    int w = 0, h = 0;
+    if (sscanf(size, "%dx%d", &w, &h) != 2 || w < 1 || h < 1) {
+        fprintf(stderr, "render_harness: not a geometry: %s\n", size);
+        return 2;
+    }
+    FILE *f = (!doc_path || !strcmp(doc_path, "-")) ? stdin : fopen(doc_path, "rb");
+    if (!f) { fprintf(stderr, "render_harness: cannot read %s\n", doc_path); return 2; }
+    char *doc = slurp_file(f);
+    if (f != stdin) fclose(f);
+    if (!doc) { fprintf(stderr, "render_harness: out of memory reading document\n"); return 1; }
+
+    bool ok = render_document(doc, w, h, dpi, shape, display, assets, out, NULL, NULL);
+    free(doc);
+    if (ok) fprintf(stderr, "render_harness: wrote %s\n", out);
+    return ok ? 0 : 3;
+}
+
+/* --------------------------------------------------------------- server -- */
+/* A small blocking accept loop, one connection at a time - no framework for
+ * one route, matching this project's preference for direct tools over
+ * dependencies (see this file's header). Not a public HTTP server: no
+ * keep-alive, no chunked transfer, no pipelining, and it binds loopback
+ * only. */
+
+static int find(const char *hay, size_t hay_len, const char *needle)
+{
+    size_t nlen = strlen(needle);
+    if (nlen > hay_len) return -1;
+    for (size_t i = 0; i + nlen <= hay_len; i++)
+        if (!memcmp(hay + i, needle, nlen)) return (int) i;
+    return -1;
+}
+
+/* application/x-www-form-urlencoded-style %XX decoding, for the one place a
+ * query value might carry a character the query-string grammar reserves -
+ * `assets=/some/dir` on a path with a space in it, say. */
+static void url_decode(char *s)
+{
+    char *w = s;
+    for (char *r = s; *r; ) {
+        if (*r == '%' && r[1] && r[2]) {
+            char hex[3] = {r[1], r[2], 0};
+            *w++ = (char) strtol(hex, NULL, 16);
+            r += 3;
+        } else if (*r == '+') { *w++ = ' '; r++; }
+        else *w++ = *r++;
+    }
+    *w = '\0';
+}
+
+static bool qget(const char *query, const char *key, char *out, size_t outsz)
+{
+    size_t klen = strlen(key);
+    for (const char *p = query; p && *p; ) {
+        const char *amp = strchr(p, '&');
+        size_t seglen = amp ? (size_t) (amp - p) : strlen(p);
+        if (seglen > klen && p[klen] == '=' && !memcmp(p, key, klen)) {
+            size_t vlen = seglen - klen - 1;
+            if (vlen >= outsz) vlen = outsz - 1;
+            memcpy(out, p + klen + 1, vlen);
+            out[vlen] = '\0';
+            url_decode(out);
+            return true;
+        }
+        p = amp ? amp + 1 : NULL;
+    }
+    return false;
+}
+
+static void send_all(int fd, const void *buf, size_t len)
+{
+    const char *p = buf;
+    while (len) {
+        ssize_t n = write(fd, p, len);
+        if (n <= 0) return;
+        p += n; len -= (size_t) n;
+    }
+}
+
+static void reply_text(int fd, int code, const char *reason, const char *body)
+{
+    char head[256];
+    int n = snprintf(head, sizeof(head),
+                     "HTTP/1.1 %d %s\r\nContent-Type: text/plain\r\n"
+                     "Content-Length: %zu\r\nConnection: close\r\n\r\n",
+                     code, reason, strlen(body));
+    send_all(fd, head, (size_t) n);
+    send_all(fd, body, strlen(body));
+}
+
+/* Reads into a growable buffer until the blank-line header terminator is
+ * seen or the request is unreasonably large. Leaves `*buf_out` allocated
+ * (the caller frees it) holding at least the full header - and, if the
+ * client sent it in the same burst, some or all of the body too - or frees
+ * it and returns false. */
+static bool read_http_request(int fd, char **buf_out, size_t *cap_out,
+                              size_t *len_out, size_t *header_end_out)
+{
+    size_t cap = 65536, len = 0;
+    char *buf = malloc(cap);
+    int header_end = -1;
+    for (;;) {
+        if (len + 4096 > cap) { cap *= 2; buf = realloc(buf, cap); }
+        ssize_t n = recv(fd, buf + len, cap - len - 1, 0);
+        if (n <= 0) { free(buf); return false; }
+        len += (size_t) n;
+        buf[len] = '\0';
+        header_end = find(buf, len, "\r\n\r\n");
+        if (header_end >= 0 || len > (16u << 20)) break;
+    }
+    if (header_end < 0) { free(buf); return false; }
+    *buf_out = buf; *cap_out = cap; *len_out = len;
+    *header_end_out = (size_t) header_end;
+    return true;
+}
+
+static size_t content_length_of(const char *buf, size_t header_end)
+{
+    int p = find(buf, header_end, "Content-Length:");
+    if (p < 0) p = find(buf, header_end, "content-length:");
+    return p >= 0 ? (size_t) strtoul(buf + p + 15, NULL, 10) : 0;
+}
+
+/* Best-effort: pulls in whatever the connection still has to give, up to
+ * `need` bytes total. A read that stops short of `need` is not an error
+ * here - handle_conn checks the result against `need` itself, the same way
+ * it always has. */
+static void read_http_body(int fd, char **buf_io, size_t *cap_io,
+                           size_t *len_io, size_t need)
+{
+    char *buf = *buf_io;
+    size_t cap = *cap_io, len = *len_io;
+    while (len < need) {
+        if (len + 4096 > cap) { cap *= 2; buf = realloc(buf, cap); }
+        ssize_t n = recv(fd, buf + len, cap - len - 1, 0);
+        if (n <= 0) break;
+        len += (size_t) n;
+        buf[len] = '\0';
+    }
+    *buf_io = buf; *cap_io = cap; *len_io = len;
+}
+
+static bool is_render_post(const char *method, const char *path)
+{
+    return !strcmp(method, "POST") && !strcmp(path, "/render");
+}
+
+/* The one route's params: `?w=&h=&dpi=&shape=&display=&assets=`, `assets`
+ * defaulting to the server's own `--assets`. False means `w`/`h` were
+ * missing or not positive - the one thing worth refusing before rendering
+ * anything. */
+static bool parse_render_params(const char *query, const char *default_assets,
+                                int *w, int *h, char *sdpi, size_t sdpi_sz,
+                                char *sshape, size_t sshape_sz,
+                                char *sdisplay, size_t sdisplay_sz,
+                                char *sassets, size_t sassets_sz)
+{
+    char sw[32] = "0", sh[32] = "0";
+    snprintf(sdpi, sdpi_sz, "150");
+    snprintf(sshape, sshape_sz, "rect");
+    sdisplay[0] = '\0';
+    if (default_assets) snprintf(sassets, sassets_sz, "%s", default_assets);
+    else sassets[0] = '\0';
+    if (query) {
+        qget(query, "w", sw, sizeof(sw));
+        qget(query, "h", sh, sizeof(sh));
+        qget(query, "dpi", sdpi, sdpi_sz);
+        qget(query, "shape", sshape, sshape_sz);
+        qget(query, "display", sdisplay, sdisplay_sz);
+        qget(query, "assets", sassets, sassets_sz);
+    }
+    *w = atoi(sw);
+    *h = atoi(sh);
+    return *w >= 1 && *h >= 1;
+}
+
+static void handle_conn(int fd, const char *default_assets)
+{
+    char *buf;
+    size_t cap, len, header_end;
+    if (!read_http_request(fd, &buf, &cap, &len, &header_end)) {
+        reply_text(fd, 400, "Bad Request", "no header\n");
+        return;
+    }
+    size_t body_start = header_end + 4;
+    size_t content_len = content_length_of(buf, header_end);
+    read_http_body(fd, &buf, &cap, &len, body_start + content_len);
+
+    char method[8] = {0}, path[512] = {0};
+    sscanf(buf, "%7s %511s", method, path);
+    char *query = strchr(path, '?');
+    if (query) *query++ = '\0';
+
+    if (!is_render_post(method, path)) {
+        reply_text(fd, 404, "Not Found", "POST /render only\n");
+        free(buf);
+        return;
+    }
+    if (len < body_start + content_len) {
+        reply_text(fd, 400, "Bad Request", "short body\n");
+        free(buf);
+        return;
+    }
+
+    int w, h;
+    char sdpi[32], sshape[32], sdisplay[32], sassets[768];
+    if (!parse_render_params(query, default_assets, &w, &h,
+                             sdpi, sizeof(sdpi), sshape, sizeof(sshape),
+                             sdisplay, sizeof(sdisplay), sassets, sizeof(sassets))) {
+        reply_text(fd, 400, "Bad Request", "need ?w=&h=\n");
+        free(buf);
+        return;
+    }
+
+    char *doc = malloc(content_len + 1);
+    memcpy(doc, buf + body_start, content_len);
+    doc[content_len] = '\0';
+    free(buf);
+
+    uint8_t *png = NULL;
+    size_t png_len = 0;
+    bool ok = render_document(doc, w, h, atoi(sdpi), sshape,
+                              sdisplay[0] ? sdisplay : NULL,
+                              sassets[0] ? sassets : NULL,
+                              NULL, &png, &png_len);
+    free(doc);
+    if (!ok) {
+        reply_text(fd, 500, "Internal Server Error", "render failed\n");
+        return;
+    }
+    char head[256];
+    int n = snprintf(head, sizeof(head),
+                     "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\n"
+                     "Content-Length: %zu\r\nConnection: close\r\n\r\n", png_len);
+    send_all(fd, head, (size_t) n);
+    send_all(fd, png, png_len);
+    free(png);
+}
+
+static int run_server(int port, const char *default_assets)
+{
+    int srv = socket(AF_INET, SOCK_STREAM, 0);
+    if (srv < 0) { perror("socket"); return 1; }
+    int one = 1;
+    setsockopt(srv, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
+    struct sockaddr_in addr = {0};
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    addr.sin_port = htons((uint16_t) port);
+    if (bind(srv, (struct sockaddr *) &addr, sizeof(addr)) < 0) { perror("bind"); return 1; }
+    if (listen(srv, 8) < 0) { perror("listen"); return 1; }
+    fprintf(stderr, "render_harness: listening on 127.0.0.1:%d (POST /render)\n", port);
+    for (;;) {
+        int c = accept(srv, NULL, NULL);
+        if (c < 0) continue;
+        handle_conn(c, default_assets);
+        close(c);
+    }
+}
+
+/* ------------------------------------------------------------------ main -- */
+
+struct cli_args {
+    const char *doc, *size, *shape, *display, *assets, *out;
+    int dpi, serve_port;
+};
+
+/* Each group below returns the argv index `a` (at position `i`) was
+ * resolved through - i.e. `i` itself for a bare flag, `i + 1` for one that
+ * also consumed a value - or -1 if `a` matched none of these. Split in two
+ * groups rather than one long chain so neither is the whole flag set (CI-8's
+ * complexity gate); which flag lands in which group is not meaningful. */
+static int parse_arg_group1(const char *a, int i, int argc, char **argv,
+                            struct cli_args *o)
+{
+    if (!strcmp(a, "--doc") && i + 1 < argc)   { o->doc = argv[i + 1]; return i + 1; }
+    if (!strcmp(a, "--size") && i + 1 < argc)  { o->size = argv[i + 1]; return i + 1; }
+    if (!strcmp(a, "--dpi") && i + 1 < argc)   { o->dpi = atoi(argv[i + 1]); return i + 1; }
+    if (!strcmp(a, "--shape") && i + 1 < argc) { o->shape = argv[i + 1]; return i + 1; }
+    return -1;
+}
+
+static int parse_arg_group2(const char *a, int i, int argc, char **argv,
+                            struct cli_args *o)
+{
+    if (!strcmp(a, "--display") && i + 1 < argc) { o->display = argv[i + 1]; return i + 1; }
+    if (!strcmp(a, "--assets") && i + 1 < argc)  { o->assets = argv[i + 1]; return i + 1; }
+    if (!strcmp(a, "--out") && i + 1 < argc)     { o->out = argv[i + 1]; return i + 1; }
+    if (!strcmp(a, "--serve") && i + 1 < argc)   { o->serve_port = atoi(argv[i + 1]); return i + 1; }
+    return -1;
+}
+
+int main(int argc, char **argv)
+{
+    /* Guarantee the compiled default theme regardless of the caller's shell:
+     * this tool never selects a theme per display class (see this file's
+     * header, "DISPLAY-CLASS POST-PROCESS"), and an inherited
+     * LUMILANG_THEME_DISPLAY would otherwise quietly turn that into a branch
+     * this tool does not mean to take. */
+    unsetenv("LUMILANG_THEME");
+    unsetenv("LUMILANG_THEME_SEED");
+    unsetenv("LUMILANG_THEME_DISPLAY");
+    unsetenv("LUMILANG_THEME_PALETTE");
+
+    struct cli_args args = {
+        .size = "320x240", .shape = "rect", .dpi = 150, .serve_port = -1,
+    };
+
+    for (int i = 1; i < argc; i++) {
+        const char *a = argv[i];
+        int j = parse_arg_group1(a, i, argc, argv, &args);
+        if (j < 0) j = parse_arg_group2(a, i, argc, argv, &args);
+        if (j < 0) { usage(); return 2; }
+        i = j;
+    }
+
+    lv_init();
+    lv_tick_set_cb(tick_cb);
+
+    if (args.serve_port >= 0) return run_server(args.serve_port, args.assets);
+    return run_cli(args.doc, args.size, args.dpi, args.shape, args.display,
+                   args.assets, args.out);
+}

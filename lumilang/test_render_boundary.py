@@ -391,6 +391,19 @@ ALLOW = {
         "reports pool state and forces a refresh between scenario steps"),
     "plugin/host/os/host_os_env.c": (MIGRATE,
         "reads lv_mem_monitor() for the harness's own environment report"),
+    "lumilang/render_harness/render_harness.c": (MIGRATE,
+        "the build-once static-document render tool (UI-27): bringing the "
+        "display up, flushing and ticking are already port-legal; what is "
+        "not is the same by-id tree walk host_render.c's own entry above "
+        "already carries (there for --scroll, here for the id-named runtime "
+        "image overlay this file's header documents), plus creating an "
+        "lv_image_t widget directly rather than through a LumiLang node kind - "
+        "a deliberate choice, argued at length in this file's own header, "
+        "over widening lumilang_action.inc's K_* bitmask (already full at 8 of "
+        "8 bits) for a capability no shipped panel needs. Migrates once "
+        "lumilang.h grows a node lookup by id (the same primitive "
+        "host_render.c's entry asks for) that hands back a positionable "
+        "child slot an image could be dropped into from outside this walk"),
 
     # Route 2. These come off the list by being deleted rather than by being
     # migrated - which is a thing an allowlist should be able to say, and
@@ -416,7 +429,7 @@ ALLOW = {
 # cannot move until the work is finished says nothing about whether the work is
 # happening. Names per file, summed rather than unioned, so one file dropping a
 # name another still uses reads as the progress it is.
-EXPECTED_MIGRATE = 13
+EXPECTED_MIGRATE = 14
 EXPECTED_DELETE = 1
 
 INCLUDE = re.compile(r'^\s*#\s*include\s+[<"]([^>"]+)[>"]', re.M)
