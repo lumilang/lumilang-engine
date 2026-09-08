@@ -235,13 +235,23 @@ static const char *action_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
  * exists to stop. lumilang/test_lumilang.py holds it against the schema, and
  * panel/test/test_lumilang_action.c against the report. @req FMT-1 */
 enum { K_BOX = 1, K_SPACER = 2, K_LABEL = 4, K_BUTTON = 8, K_ARC = 16,
-       K_BAR = 32, K_SLIDER = 64, K_TOGGLE = 128, K_ANY = 255 };
+       K_BAR = 32, K_SLIDER = 64, K_TOGGLE = 128, K_ANY = 0xFFFF };
 #define K_VALUE (K_ARC | K_BAR | K_SLIDER | K_TOGGLE)
 
-/* `cols` and `span` are deliberately absent: build() names them itself,
+/* uint16_t, not unsigned char: eight kinds fill one byte today, but
+ * K_ANY has to stay a mask covering every bit a future kind could land on,
+ * not just the eight defined so far - a K_ANY scope is `(KNOWN_KINDS[key] &
+ * kind) != 0`, so a ninth kind on bit 8 would silently fail every K_ANY
+ * check if this table (or K_ANY itself) stayed 8 bits wide. Sixteen bits
+ * hold up to sixteen single-bit kinds; the widget-expansion plan needs at
+ * most fourteen, so there is still room to spare, at a cost of 82 bytes of
+ * flash (.rodata) - see research/lumilang-widget-expansion-design.md §0. No
+ * new node kind lands here; this widens headroom for ones that will.
+ *
+ * `cols` and `span` are deliberately absent: build() names them itself,
  * better - and still reports them, which test_lumilang_action.c checks, because
  * an omission nobody can tell from a hole is a hole. */
-static const unsigned char KNOWN_KINDS[LUMIK__COUNT] = {
+static const uint16_t KNOWN_KINDS[LUMIK__COUNT] = {
     [LUMIK_T] = K_ANY, [LUMIK_ID] = K_ANY, [LUMIK_S] = K_ANY,
     [LUMIK_W] = K_ANY, [LUMIK_H] = K_ANY,
     [LUMIK_MIN_W] = K_ANY, [LUMIK_MIN_H] = K_ANY,

@@ -5,9 +5,12 @@ layout. `SPEC.md` is the format — the one place saying what a document may
 contain; `TOUCH.md` the finger-imposed design rules, as checkable numbers;
 `BUDGET.md` what a document costs and which costs `lumilangcheck` decides (for
 whoever writes a `.lumi.json`, generators included); `lumilang.schema.json`
-the schema. Deliberately not the LVGL XML Specification, for licence reasons
-(LIC-1). `BUDGET.md` was `SPEC.md` section 13 until 2026-09-06; that section
-is now a pointer, so an older "SPEC.md section 13" citation lands in one hop.
+the schema; `GAPS.md` what was considered and not built — refused,
+deferred, or intentionally excluded, and why — with pointers to the issues
+tracking what is in flight. Deliberately not the LVGL XML Specification, for
+licence reasons (LIC-1). `BUDGET.md` was `SPEC.md` section 13 until
+2026-09-06; that section is now a pointer, so an older "SPEC.md section 13"
+citation lands in one hop.
 
 ## Where the renderer is
 
@@ -54,6 +57,11 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
   stops naming LVGL) or `delete` (the file goes once lumilang covers its work);
   counted and failed separately, because a `delete` line is a lumilang coverage
   gap, not the file owner's debt.
+- `examples/` — one directory per capability, regenerated and re-rendered
+  rather than hand-typed once (issue #332): `generate.py --check`,
+  `render.sh` against `render_harness/`, a `NOTES.md`. `examples/INDEX.md`
+  lists them; `examples/check_examples.py` runs every `--check` in one
+  command and refuses if the index drifts from the directories on disk.
 
 ## Verifying (all plain python3; a tinylab suffices)
 
@@ -63,6 +71,7 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
     python3 test_layout.py && python3 test_displaysim.py
     python3 test_arc.py                    # UI-26; needs LVGL, as test_layout does
     python3 test_render_boundary.py        # from the repo root, or anywhere
+    python3 examples/check_examples.py     # every lumilang/examples/ generate.py --check
 
 CI's `validate` job runs the ones needing no compiler; `test_layout.py` and
 `test_arc.py` run in `os-e2e`, which has LVGL. `test_lumilang.py` keeps schema,

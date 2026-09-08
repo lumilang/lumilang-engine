@@ -1,0 +1,55 @@
+{
+  "lumilang": 1,
+  "id": "bar_progress",
+  "styles": {
+    "card": {
+      "bg": "surface",
+      "radius": "1.5mm",
+      "pad": "1.2mm"
+    },
+    "title": {
+      "font": "lg",
+      "color": "fg"
+    },
+    "muted": {
+      "font": "sm",
+      "color": "muted"
+    }
+  },
+  "root": {
+    "t": "col",
+    "w": "fill",
+    "h": "fill",
+    "pad": "1.5mm",
+    "gap": "1mm",
+    "children": [
+      {
+        "t": "label",
+        "id": "title",
+        "s": "title",
+        "text": "Download"
+      },
+      {
+        "t": "col",
+        "s": "card",
+        "w": "fill",
+        "gap": "0.6mm",
+        "children": [
+          {
+            "t": "bar",
+            "id": "progress",
+            "w": "fill",
+            "h": 12,
+            "value": 62
+          },
+          {
+            "t": "label",
+            "id": "progress_txt",
+            "s": "muted",
+            "text": "62%"
+          }
+        ]
+      }
+    ]
+  }
+}

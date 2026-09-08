@@ -79,14 +79,17 @@
  * building it was explicitly out of scope for this work.
  *
  * RUNTIME IMAGE LOADING: LumiLang's schema has no image node type today - `t`
- * is one of box/row/col/spacer/label/button/arc/bar/slider/toggle, nine
- * kinds, and adding a tenth means moving the schema entry, its dispatch
- * table (lumilang_action.inc's `kind_of()`/K_* bits) and the generated word
- * tables (tools/lumilanggen.py) together - and the K_* bitmask is already full
- * at 8 of 8 bits in an `unsigned char`, so a tenth kind needs a wider type
- * there too. That is a real, invasive change to the one renderer every
- * panel in the fleet also compiles, for a capability no shipped document
- * needs (no board this project owns draws a designer's raster photo).
+ * is one of box/row/col/spacer/label/button/arc/bar/slider/toggle (row and
+ * col are `kind_of()` aliases for box), eight dispatch kinds, and adding a
+ * ninth means moving the schema entry, its dispatch table
+ * (lumilang_action.inc's `kind_of()`/K_* bits) and the generated word
+ * tables (tools/lumilanggen.py) together. The K_* bitmask itself is no longer
+ * the objection - it widened to a `uint16_t` (issue #331,
+ * research/lumilang-widget-expansion-design.md §0) precisely so a future kind
+ * would not be blocked on it - but that is a schema/dispatch change to the
+ * one renderer every panel in the fleet also compiles, still not something
+ * to do for a capability no shipped document needs (no board this project
+ * owns draws a designer's raster photo).
  *
  * So images are not a new LumiLang node type here. A designer places an
  * ordinary `box` node whose `id` names an asset file - `{"t":"box","id":

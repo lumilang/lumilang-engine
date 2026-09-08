@@ -399,8 +399,10 @@ ALLOW = {
         "image overlay this file's header documents), plus creating an "
         "lv_image_t widget directly rather than through a LumiLang node kind - "
         "a deliberate choice, argued at length in this file's own header, "
-        "over widening lumilang_action.inc's K_* bitmask (already full at 8 of "
-        "8 bits) for a capability no shipped panel needs. Migrates once "
+        "over adding a schema/dispatch node kind to the one renderer every "
+        "panel in the fleet also compiles (the K_* bitmask itself widened "
+        "to a uint16_t, issue #331, so is no longer the objection) for a "
+        "capability no shipped panel needs. Migrates once "
         "lumilang.h grows a node lookup by id (the same primitive "
         "host_render.c's entry asks for) that hands back a positionable "
         "child slot an image could be dropped into from outside this walk"),
