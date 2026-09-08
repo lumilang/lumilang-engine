@@ -1,0 +1,202 @@
+{
+  "lumilang": 1,
+  "id": "line_gauge",
+  "styles": {
+    "card": {
+      "bg": "surface",
+      "radius": "1.5mm",
+      "pad": "1.2mm"
+    },
+    "title": {
+      "font": "lg",
+      "color": "fg"
+    },
+    "tick": {
+      "line_color": "outline",
+      "line_w": 1
+    }
+  },
+  "root": {
+    "t": "col",
+    "w": "fill",
+    "h": "fill",
+    "pad": "1.5mm",
+    "gap": "1mm",
+    "children": [
+      {
+        "t": "label",
+        "id": "title",
+        "s": "title",
+        "text": "Tank level"
+      },
+      {
+        "t": "col",
+        "s": "card",
+        "w": "fill",
+        "gap": "0.8mm",
+        "children": [
+          {
+            "t": "bar",
+            "id": "level",
+            "w": "fill",
+            "h": 12,
+            "value": 68
+          },
+          {
+            "t": "row",
+            "w": "fill",
+            "h": "hug",
+            "align": "center",
+            "justify": "between",
+            "children": [
+              {
+                "t": "line",
+                "w": 4,
+                "h": "3mm",
+                "points": [
+                  [
+                    50,
+                    0
+                  ],
+                  [
+                    50,
+                    100
+                  ]
+                ],
+                "s": "tick"
+              },
+              {
+                "t": "line",
+                "w": 4,
+                "h": "3mm",
+                "points": [
+                  [
+                    50,
+                    0
+                  ],
+                  [
+                    50,
+                    100
+                  ]
+                ],
+                "s": "tick"
+              },
+              {
+                "t": "line",
+                "w": 4,
+                "h": "3mm",
+                "points": [
+                  [
+                    50,
+                    0
+                  ],
+                  [
+                    50,
+                    100
+                  ]
+                ],
+                "s": "tick"
+              },
+              {
+                "t": "line",
+                "w": 4,
+                "h": "3mm",
+                "points": [
+                  [
+                    50,
+                    0
+                  ],
+                  [
+                    50,
+                    100
+                  ]
+                ],
+                "s": "tick"
+              },
+              {
+                "t": "line",
+                "w": 4,
+                "h": "3mm",
+                "points": [
+                  [
+                    50,
+                    0
+                  ],
+                  [
+                    50,
+                    100
+                  ]
+                ],
+                "s": "tick"
+              },
+              {
+                "t": "line",
+                "w": 4,
+                "h": "3mm",
+                "points": [
+                  [
+                    50,
+                    0
+                  ],
+                  [
+                    50,
+                    100
+                  ]
+                ],
+                "s": "tick"
+              },
+              {
+                "t": "line",
+                "w": 4,
+                "h": "3mm",
+                "points": [
+                  [
+                    50,
+                    0
+                  ],
+                  [
+                    50,
+                    100
+                  ]
+                ],
+                "s": "tick"
+              },
+              {
+                "t": "line",
+                "w": 4,
+                "h": "3mm",
+                "points": [
+                  [
+                    50,
+                    0
+                  ],
+                  [
+                    50,
+                    100
+                  ]
+                ],
+                "s": "tick"
+              },
+              {
+                "t": "line",
+                "w": 4,
+                "h": "3mm",
+                "points": [
+                  [
+                    50,
+                    0
+                  ],
+                  [
+                    50,
+                    100
+                  ]
+                ],
+                "s": "tick"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

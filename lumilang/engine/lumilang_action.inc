@@ -235,7 +235,8 @@ static const char *action_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
  * exists to stop. lumilang/test_lumilang.py holds it against the schema, and
  * panel/test/test_lumilang_action.c against the report. @req FMT-1 */
 enum { K_BOX = 1, K_SPACER = 2, K_LABEL = 4, K_BUTTON = 8, K_ARC = 16,
-       K_BAR = 32, K_SLIDER = 64, K_TOGGLE = 128, K_ANY = 0xFFFF };
+       K_BAR = 32, K_SLIDER = 64, K_TOGGLE = 128, K_LINE = 256,
+       K_ANY = 0xFFFF };
 #define K_VALUE (K_ARC | K_BAR | K_SLIDER | K_TOGGLE)
 
 /* uint16_t, not unsigned char: eight kinds fill one byte today, but
@@ -267,6 +268,7 @@ static const uint16_t KNOWN_KINDS[LUMIK__COUNT] = {
     [LUMIK_TEXT] = K_LABEL | K_BUTTON | K_ARC,
     [LUMIK_OVERFLOW] = K_LABEL, [LUMIK_LINES] = K_LABEL, [LUMIK_TEXT_ALIGN] = K_LABEL,
     [LUMIK_VALUE] = K_VALUE,
+    [LUMIK_POINTS] = K_LINE, [LUMIK_NEEDLE] = K_LINE, [LUMIK_TICKS] = K_LINE,
     [LUMIK_TRANSITION] = K_ANY, [LUMIK_MOTION] = K_ANY,
 };
 
@@ -281,6 +283,7 @@ static unsigned kind_of(int voc)
     case LUMIVV_BAR:    return K_BAR;
     case LUMIVV_SLIDER: return K_SLIDER;
     case LUMIVV_TOGGLE: return K_TOGGLE;
+    case LUMIVV_LINE:   return K_LINE;
     default: return 0;
     }
 }

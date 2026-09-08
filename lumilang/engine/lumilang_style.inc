@@ -37,7 +37,7 @@ static void hairline_if_no_ladder(const ctx_t *c, lv_obj_t *o, lumiv_t st,
 static const unsigned char STYLE_PAINT_ID[] = {
     LUMIK_BG, LUMIK_COLOR, LUMIK_BORDER, LUMIK_BORDER_W, LUMIK_RADIUS, LUMIK_PAD, LUMIK_OPA, LUMIK_FONT,
     LUMIK_ARC_COLOR, LUMIK_ARC_BG, LUMIK_ARC_W, LUMIK_ARC_FROM, LUMIK_ARC_TO, LUMIK_ARC_KNOB,
-    LUMIK_ARC_MODE,
+    LUMIK_ARC_MODE, LUMIK_LINE_COLOR, LUMIK_LINE_W,
 };
 #define N_STYLE_PAINT (sizeof(STYLE_PAINT_ID) / sizeof(STYLE_PAINT_ID[0]))
 
@@ -110,6 +110,344 @@ static void apply_arc_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
     }
 }
 
+/* A `line` node's segments and stroke, read fresh on every LV_EVENT_DRAW_MAIN
+ * rather than baked into an LVGL style: a plain lv_obj (lumilang_build.inc's
+ * LUMIVV_LINE case) carries no line-drawing PART for a style to reach, so this
+ * file draws it directly - the same primitive LVGL's own lv_scale.c uses for
+ * its tick ring, and lv_example_bar_6.c documents on a bare lv_obj with no
+ * custom lv_obj_class_t: one lv_draw_line() per segment inside
+ * LV_EVENT_DRAW_MAIN. @req UI-29
+ *
+ * ONE OBJECT REGARDLESS OF SEGMENT COUNT - the pool cost this buys, the same
+ * shape check_arc()'s own "an arc's sweep angle costs nothing extra" is: the
+ * widget is what the pool pays for, not what it draws. A 60-segment tick ring
+ * (the classical-clock composite, UI-30) costs one lv_obj, not sixty.
+ *
+ * 32, not 8: UI-32's `ticks` needs 2 points per segment, so a 12-tick
+ * classical dial (24 points) fits with headroom for a 16-tick ring (the
+ * schema's own cap - lumilang.schema.json's `ticks.count` maximum). This is a
+ * fixed array INSIDE line_draw_t, calloc'd whole by line_draw_init()
+ * regardless of which of `points`/`needle`/`ticks` a document actually
+ * states - so every line node, including a plain 2-point needle, now pays
+ * 24 extra lv_point_precise_t (192 bytes, 8 bytes each) of PER-INSTANCE HEAP
+ * (not static image RAM: line_draw_t is heap, not a global). A clock face's
+ * four line nodes (one dial, three hands) cost ~768 bytes of heap this way
+ * regardless of the dial's own tick count. A variable-sized allocation
+ * (sized to the document's own `points`/`ticks` length rather than the
+ * schema's worst case) would remove this, and is future work - too invasive
+ * for this increment, which is why it is named here rather than done here.
+ * @req UI-32 */
+#define LUMILANG_LINE_MAX_POINTS 32
+typedef struct line_draw_s {
+    uint8_t n;
+    lv_point_precise_t pt[LUMILANG_LINE_MAX_POINTS];
+    lv_color_t color;
+    int32_t width;
+    /* This struct's own lv_obj_t back-pointer, set once by line_draw_init().
+     * A needle's per-frame animation exec_cb runs at LVGL's own animation
+     * refresh rate for the life of every sweep; passing `ld` itself as the
+     * lv_anim_t's `var` (line_needle_animate_to(), lumilang.c) turns what used
+     * to be a line_draw_of() scan (walking every registered event
+     * descriptor to find the one whose callback pointer matches, once per
+     * frame) into a direct field load, and this is the lv_obj_t*
+     * lv_obj_invalidate() still needs once ld itself is the var. @req UI-32 */
+    lv_obj_t *self;
+    /* Segments are pt[i]->pt[i+1] for every i (a connected polyline, `points`'
+     * own documented shape) UNLESS paired, in which case they are the
+     * disjoint pairs pt[0]->pt[1], pt[2]->pt[3], ... - `ticks`' own shape,
+     * where consecutive marks must NOT be joined into a zigzag. Only
+     * build_line_ticks() (lumilang_build.inc) sets this true. @req UI-32 */
+    bool paired;
+    /* A `needle` line's own closed parameter set, kept so
+     * line_needle_anim_exec_cb() (lumilang.c) can recompute pt[1] from a new
+     * value on every frame without the document - the box (needed for the
+     * pivot and for `length`'s percentage) is read back once here rather
+     * than via lv_obj_get_width/height() on every frame, since a needle's
+     * own size never changes after build(). cur_value is this line's
+     * lv_arc_get_value() equivalent: nothing in LVGL can read a custom
+     * draw's own state back, so this is where the sweep's current position
+     * actually lives. @req UI-30 */
+    bool has_needle;
+    int32_t n_min, n_max, n_length, n_from, n_to;
+    int32_t n_w, n_h;
+    int32_t cur_value;
+    /* `needle.nudge`'s own closed parameter set - a sibling `ticks` line to
+     * nudge, and how. nudge_want is the sibling's stated `id`, read at
+     * build_line_needle() time before the sibling may even exist yet as an
+     * lv_obj (document order is not build order's promise); nudge_obj is
+     * resolved once, by a bounded scan of this needle's own parent's
+     * children after ALL of them are built (build_children() finishes
+     * before build() returns to its own caller), the same "resolve after
+     * the whole set exists" shape LVGL's own event dsc lookup already uses
+     * here. NULL means either no `nudge` was stated or its `ticks` id
+     * matched no sibling - silently, the same as an unmatched `on.tap`
+     * target. @req UI-32 */
+    const char *nudge_want;
+    lv_obj_t *nudge_obj;
+    /* Cached alongside nudge_obj by resolve_line_nudges() (lumilang_build.inc),
+     * the same call that resolves nudge_obj itself - so line_nudge_ticks()
+     * (below), called every animation frame of this needle's own sweep,
+     * reads the sibling's line_draw_t* directly instead of paying a second
+     * line_draw_of() scan on top of the needle's own (see `self`, above).
+     * nudge_obj itself stays, since lv_obj_invalidate() still needs it.
+     * @req UI-32 */
+    struct line_draw_s *nudge_ld;
+    int32_t nudge_within, nudge_shift;
+    /* A `ticks` line's own closed parameter set, cached so a nearby
+     * needle's per-frame nudge can recompute one tick's (angle, inner,
+     * outer) triple fresh - never drifting a shift the way accumulating a
+     * delta onto a previous position would. @req UI-32 */
+    int32_t t_count, t_from, t_to, t_inner, t_outer, t_w, t_h;
+} line_draw_t;
+
+static void free_line_draw(lv_event_t *e)
+{
+    free(lv_event_get_user_data(e));
+}
+
+/* THE SHARED PRIMITIVE both a needle's tip and a tick's own two ends are
+ * placed by, at build time and on every animation frame alike - "a line
+ * node's segment endpoint" the brief for UI-32 named directly. `theta_deg`
+ * is degrees clockwise from three o'clock (arc's own convention, unmodded -
+ * a caller past 360 or below 0 gets the same point cos/sin would give it
+ * anyway); `radius_pct` is a percentage of half the box's own shorter side,
+ * `length`'s and `inner`'s and `outer`'s shared convention. Center-relative
+ * by construction, so this IS the box's own centre when radius_pct is 0 -
+ * a needle's pivot needs no separate case. @req UI-32 */
+static void line_polar_point(int32_t w, int32_t h, int32_t theta_deg,
+                             int32_t radius_pct, lv_point_precise_t *out)
+{
+    /* Not M_PI: it is a glibc/POSIX extension, not strict C99, and this
+     * file builds under ESP-IDF's newlib too - a local constant is one
+     * fewer feature-test-macro question. */
+    double theta = theta_deg * (3.14159265358979323846 / 180.0);
+    int32_t short_side = (w < h) ? w : h;
+    int32_t r_px = (short_side / 2) * radius_pct / 100;
+    out->x = (lv_value_precise_t) (w / 2 + (int32_t) (r_px * cos(theta)));
+    out->y = (lv_value_precise_t) (h / 2 + (int32_t) (r_px * sin(theta)));
+}
+
+/* `from`/`to` wrap the same way arc's own do (SPEC.md: "arc_to below
+ * arc_from wraps past 360... equal values are the full circle starting
+ * there") - a 12-o'clock-start clock hand is `from`/`to` both 270, not a
+ * value past 360, the identical case apply_arc_sweep() (lumilang_style.inc)
+ * already special-cases. One mod-360 expression covers both that case and
+ * the plain wrap (315 to 45 is the 90 degrees across the top) at once: a
+ * zero difference IS the full-circle case, since two angles 360 degrees
+ * apart are the same angle. Returns the raw (unmodded) degree a value
+ * lands on - line_polar_point() takes cos/sin of it either way, and
+ * line_needle_angle_deg() (below) is where a caller comparing two angles
+ * mods it down. @req UI-30 */
+static int32_t line_sweep_angle(int32_t min, int32_t max, int32_t from,
+                                int32_t to, int32_t v)
+{
+    int32_t range = max - min;
+    int32_t diff = ((to - from) % 360 + 360) % 360;
+    int32_t angle_range = diff == 0 ? 360 : diff;
+    int32_t angle = 0;
+    if (range != 0) {
+        angle = angle_range * (v - min) / range;
+        if (angle < 0) angle = 0;
+        if (angle > angle_range) angle = angle_range;
+    }
+    return from + angle;
+}
+
+/* The exact shape LVGL's own lv_scale_set_line_needle_value() computes
+ * (vendored lv_scale.c): pivot is the box centre, the value normalizes
+ * against `min`..`max` onto `from`..`to` degrees (arc's own "0 at three
+ * o'clock, clockwise" convention, not lv_scale's rotation+angle_range pair,
+ * so a document author reaches for one convention across the whole format),
+ * and the tip is pivot plus `length` (percent of the box's own shorter
+ * side, halved - lv_scale's actual_needle_length is relative to
+ * scale_width/2) at that angle. Standard libm cos/sin, not LVGL's
+ * fixed-point lv_trigo_cos/sin table: this runs once per animation frame,
+ * not in a hot per-pixel loop, and a plain lv_obj has no dependency on
+ * LVGL's own trig internals the way a widget class method might. @req UI-30
+ */
+static void line_needle_point(int32_t w, int32_t h, int32_t min, int32_t max,
+                              int32_t from, int32_t to, int32_t length_pct,
+                              int32_t v, lv_point_precise_t *pivot,
+                              lv_point_precise_t *tip)
+{
+    line_polar_point(w, h, 0, 0, pivot);
+    line_polar_point(w, h, line_sweep_angle(min, max, from, to, v),
+                     length_pct, tip);
+}
+
+/* A needle's own current angle, mod-360 - the shape a nudge's proximity
+ * check compares against a tick's angle with, both fed to
+ * angular_distance(). Recomputed from cur_value rather than cached: the
+ * exec_cb below already keeps cur_value current every frame, and one more
+ * int32 field duplicating from+angle would be a second place to forget to
+ * update it. @req UI-32 */
+static int32_t line_needle_angle_deg(const line_draw_t *ld)
+{
+    int32_t a = line_sweep_angle(ld->n_min, ld->n_max, ld->n_from, ld->n_to,
+                                 ld->cur_value);
+    return ((a % 360) + 360) % 360;
+}
+
+/* Evenly spaces `count` ticks across `from`..`to`, the same wraparound
+ * convention line_sweep_angle() reads: a zero difference (from == to) is
+ * the full circle, spaced with no seam (step = range/count, no endpoint
+ * shared between the last tick and the first); any other span includes
+ * both endpoints (step = range/(count-1), a speedometer dial's first and
+ * last marks sit exactly at `from` and `to`). Called at build time (placing
+ * every tick) and, unchanged, every frame a nearby needle recomputes one
+ * tick's angle fresh for its own nudge - the one formula both read, so
+ * neither can drift out of step with the other. @req UI-32 */
+static int32_t line_tick_angle(int32_t from, int32_t to, int32_t count,
+                               int32_t i)
+{
+    int32_t diff = ((to - from) % 360 + 360) % 360;
+    int32_t range = diff == 0 ? 360 : diff;
+    int32_t step = (diff == 0) ? range / count
+                               : (count > 1 ? range / (count - 1) : 0);
+    return from + step * i;
+}
+
+/* The shorter way round, 0..180 - a nudge's own `within` is a cone on
+ * either side of the needle, not a one-way sweep, and 350 vs 10 degrees is
+ * 20 apart, not 340. */
+static int32_t angular_distance(int32_t a, int32_t b)
+{
+    int32_t d = ((a - b) % 360 + 360) % 360;
+    return d > 180 ? 360 - d : d;
+}
+
+/* A plain lv_obj clips a custom draw to its own declared box unless told
+ * otherwise, and a rounded stroke cap paints up to half its width outside
+ * the exact point it is centred on - the reason lv_scale.c's own tick ring
+ * answers LV_EVENT_REFR_EXT_DRAW_SIZE at all (100px there, for its tick
+ * labels, which reach further than a bare stroke does). Registered on the
+ * SAME callback as the draw itself, the way lv_scale's own event handler
+ * dispatches on lv_event_get_code() rather than needing a second lookup.
+ * @req UI-29 */
+#define LUMILANG_LINE_EXT_DRAW 4
+
+static void line_draw_cb(lv_event_t *e)
+{
+    line_draw_t *ld = lv_event_get_user_data(e);
+    if (!ld) return;
+    if (lv_event_get_code(e) == LV_EVENT_REFR_EXT_DRAW_SIZE) {
+        lv_event_set_ext_draw_size(e, LUMILANG_LINE_EXT_DRAW);
+        return;
+    }
+    if (ld->n < 2) return;
+    lv_layer_t *layer = lv_event_get_layer(e);
+    /* lv_draw_line() draws in the LAYER's own coordinates, not the object's
+     * local ones - ld->pt[] is stored local (percentages of the box, the
+     * document's own coordinate system, SPEC.md's "device owns layout"), so
+     * the object's own absolute position is added here, at paint time, the
+     * same fact lv_example_bar_6.c's lv_obj_get_coords() call is for. */
+    lv_area_t area;
+    lv_obj_get_coords(lv_event_get_target_obj(e), &area);
+    /* `points` (and `needle`, always exactly 2) is a connected polyline -
+     * i to i+1, every i. `ticks` (ld->paired) is n/2 disjoint segments -
+     * 0-1, 2-3, ... - so consecutive marks are never joined into a zigzag.
+     * @req UI-32 */
+    uint8_t step = ld->paired ? 2 : 1;
+    for (uint8_t i = 0; i + 1 < ld->n; i += step) {
+        lv_draw_line_dsc_t dsc;
+        lv_draw_line_dsc_init(&dsc);
+        dsc.p1.x = ld->pt[i].x + area.x1;
+        dsc.p1.y = ld->pt[i].y + area.y1;
+        dsc.p2.x = ld->pt[i + 1].x + area.x1;
+        dsc.p2.y = ld->pt[i + 1].y + area.y1;
+        dsc.color = ld->color;
+        dsc.width = ld->width;
+        dsc.round_start = 1;
+        dsc.round_end = 1;
+        lv_draw_line(layer, &dsc);
+    }
+}
+
+/* THE CALLBACK POINTER IS THE TAG, the same fact lumilang_action.inc's verb
+ * readers are built on: a line's draw state is this event registration's own
+ * user_data, not lv_obj_set_user_data() - that slot already holds the node's
+ * `id` (build()), and a line can carry one like any other node. */
+static line_draw_t *line_draw_of(lv_obj_t *o)
+{
+    uint32_t n = lv_obj_get_event_count(o);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_event_dsc_t *d = lv_obj_get_event_dsc(o, i);
+        if (d && lv_event_dsc_get_cb(d) == line_draw_cb)
+            return (line_draw_t *) lv_event_dsc_get_user_data(d);
+    }
+    return NULL;
+}
+
+/* UI-32's proximity effect - "whenever the second hand gets close to the
+ * dial lines, they move a bit inward towards the handle" - lives here, not
+ * in a second animation of its own: nudge_obj is a SIBLING line (the dial),
+ * and this needle's own sweep is the only thing that ever changes which
+ * ticks are close. Recomputed fresh every frame from ticks->t_from/t_to/
+ * t_count/t_inner/t_outer (never from the tick's own current, possibly
+ * already-nudged pt[]) - the same "read the closed parameters, not the
+ * last draw" rule build_line_ticks() placed them by, so a hand sweeping
+ * back out returns every tick to exactly its resting position rather than
+ * a value one nudge-and-unnudge cycle has drifted. line_polar_point() is
+ * the shared "set a line node's segment endpoint" primitive named in the
+ * brief - the same call build_line_ticks() used to place a tick the first
+ * time is what moves it here, called both from resolve_line_nudges()
+ * (lumilang_build.inc, so the very first frame already shows the effect, not
+ * only after a later value change) and from line_needle_anim_exec_cb()
+ * (lumilang.c), every frame of a sweep.
+ *
+ * `shift` moves BOTH ends inward by the same amount, translating a mark
+ * toward the centre rather than shrinking it from one end - shrinking only
+ * `outer` inverts the mark the moment shift exceeds outer-inner (a nearer
+ * "outer" than "inner"), and reads as the mark growing a stub back out
+ * rather than moving. A render_harness render against a bare-hand control
+ * document (no `nudge` stated) first caught this the shrink-only way round:
+ * with the hand also drawn to a similar radius, the mark it should have
+ * shortened was mostly hidden under the hand's own stroke either way, so
+ * the wrong formula still produced a plausible-looking frame. @req UI-32 */
+static void line_nudge_ticks(line_draw_t *ld)
+{
+    if (!ld->nudge_obj) return;
+    /* Cached by resolve_line_nudges() (lumilang_build.inc) alongside nudge_obj
+     * itself - a second line_draw_of() scan here, on top of the one this
+     * needle's own animation frame already paid to reach `ld`, would be
+     * wasted work repeated every frame of every sweep. */
+    line_draw_t *ticks = ld->nudge_ld;
+    if (!ticks || ticks->t_count < 2) return;
+    int32_t hand = line_needle_angle_deg(ld);
+    for (int32_t i = 0; i < ticks->t_count; i++) {
+        int32_t angle = line_tick_angle(ticks->t_from, ticks->t_to,
+                                        ticks->t_count, i);
+        int32_t inner = ticks->t_inner, outer = ticks->t_outer;
+        if (angular_distance(hand, angle) <= ld->nudge_within) {
+            inner -= ld->nudge_shift;
+            outer -= ld->nudge_shift;
+            if (inner < 0) inner = 0;
+            if (outer < 0) outer = 0;
+        }
+        line_polar_point(ticks->t_w, ticks->t_h, angle, inner,
+                         &ticks->pt[2 * i]);
+        line_polar_point(ticks->t_w, ticks->t_h, angle, outer,
+                         &ticks->pt[2 * i + 1]);
+    }
+    lv_obj_invalidate(ld->nudge_obj);
+}
+
+/* Not guarded by lv_obj_check_type(): a bare lv_obj is indistinguishable by
+ * class from a box/row/spacer now, so "is this a line" is "did build() ever
+ * register line_draw_cb on it", exactly what line_draw_of() answers - the
+ * label build() centres inside a `button` or `arc` carrying `text` runs
+ * through this same apply_style_obj() call and finds none. @req UI-29 */
+static void apply_line_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
+{
+    line_draw_t *ld = line_draw_of(o);
+    if (!ld) return;
+    lumiv_t v;
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_LINE_COLOR)))
+        ld->color = token_of(v);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_LINE_W)))
+        ld->width = length_of(c, v, LUMIK_LINE_W, "style", 0);
+}
+
 /* Every read goes through patched(), so a class carries its own breakpoints as
  * a node does. The LAYOUT half of a class reaches the object through P()
  * instead. @req UI-19 */
@@ -144,6 +482,7 @@ static void apply_style_obj(ctx_t *c, lv_obj_t *o, lumiv_t st)
     }
 
     apply_arc_style(c, o, st, when);
+    apply_line_style(c, o, st, when);
 }
 
 /* Structural, not a value: swapping `lit` for `dim` in place would mean

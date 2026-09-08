@@ -18,3 +18,12 @@ this and see what it looks like".
   `--check` / `render.sh` / `NOTES.md` pipeline against a node kind that
   already ships, before the first new kind (`line`, #333) needs it to
   already work.
+- `line-gauge/` — a tank-level gauge: a `bar` and, under it, a tick-mark
+  scale built from nine `line` nodes through `lumilang/components.py`'s
+  `axis()`. `line`'s first shipped use (#333), and deliberately the
+  composite case rather than a bare `line` fixture.
+- `clock-face/` — a classical dial: twelve `line` ticks (`components.py`'s
+  `dial()`) and one hand (`hand()`) that nudges the nearby marks inward as
+  it sweeps past them (UI-32). The tick ring's `ticks` shape (independent
+  radial segments, not a connected polyline) and the shared-anchor,
+  proximity-nudge mechanism both worked out for issue #363's clock face.

@@ -4,6 +4,7 @@
 /* @req UI-1 */
 /* @req FMT-1 */
 
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -459,6 +460,57 @@ static void patch_arc_value(lumip_entry_t *e, int32_t v, int *moved)
     }
 }
 
+/* @req UI-30 - a `line` needle's own arc_anim_exec_cb()/arc_animate_to()
+ * pair, unchanged in shape: retarget on the same (var, exec_cb), never a
+ * second concurrent animation. The one real difference is what "the
+ * widget's own live value" means - lv_arc_get_value() answers that
+ * question for an arc; a line has no such LVGL-native getter, so
+ * line_draw_t.cur_value (lumilang_style.inc) is where it lives, updated here
+ * on every frame the same way build_line_needle() (lumilang_build.inc) seeds
+ * it once at build time. No full-circle wraparound question either: a
+ * needle's `from`..`to` is a stated sweep range, not a ring with two ends
+ * that might be the same point. */
+/* `var` is the line_draw_t* itself, not the lv_obj_t* - set that way by
+ * line_needle_animate_to(), below - so this, called at LVGL's own
+ * animation refresh rate for the life of every sweep, costs one field
+ * load rather than a line_draw_of() scan repeated every frame; `self`
+ * (lumilang_style.inc) is the lv_obj_t* lv_obj_invalidate() still needs.
+ * @req UI-32 */
+static void line_needle_anim_exec_cb(void *var, int32_t v)
+{
+    line_draw_t *ld = (line_draw_t *) var;
+    if (!ld || !ld->has_needle) return;
+    ld->cur_value = v;
+    line_needle_point(ld->n_w, ld->n_h, ld->n_min, ld->n_max, ld->n_from,
+                      ld->n_to, ld->n_length, v, &ld->pt[0], &ld->pt[1]);
+    lv_obj_invalidate(ld->self);
+    line_nudge_ticks(ld);
+}
+
+static void line_needle_animate_to(lv_obj_t *obj, int32_t v)
+{
+    line_draw_t *ld = line_draw_of(obj);
+    if (!ld) return;
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, ld);
+    lv_anim_set_exec_cb(&a, line_needle_anim_exec_cb);
+    lv_anim_set_values(&a, ld->cur_value, v);
+    lv_anim_set_duration(&a, LUMILANG_ARC_ANIM_MS);
+    lv_anim_start(&a);
+}
+
+/* @req UI-30 - patch_arc_value()'s own shape, retargeting rather than
+ * restarting for the identical reason. */
+static void patch_line_needle_value(lumip_entry_t *e, int32_t v, int *moved)
+{
+    if (e->anim_target != v) {
+        line_needle_animate_to(e->obj, v);
+        e->anim_target = v;
+        (*moved)++;
+    }
+}
+
 /* Re-resolve what the last build read out of the state and move only what
  * moved. Returns false having changed NOTHING, so the caller can fall back with
  * the glass as it found it - which is why it is TWO PASSES.
@@ -505,6 +557,9 @@ static bool fast_patch(luminode_doc_t *state, int *moved)
         }
         case LUMIP_VALUE_ARC:
             patch_arc_value(e, bound_value(&c, binding), moved);
+            break;
+        case LUMIP_VALUE_LINE_NEEDLE:
+            patch_line_needle_value(e, bound_value(&c, binding), moved);
             break;
         case LUMIP_VALUE_BAR: {
             int32_t v = bound_value(&c, binding);

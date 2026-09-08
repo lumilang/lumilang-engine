@@ -21,7 +21,8 @@
     "arc",
     "bar",
     "slider",
-    "toggle"
+    "toggle",
+    "line"
   ],
   "actions": [
     "emit",
@@ -95,6 +96,8 @@
     "arc_to",
     "arc_knob",
     "arc_mode",
+    "line_color",
+    "line_w",
     "w",
     "h",
     "min_w",

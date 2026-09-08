@@ -44,55 +44,69 @@ enum lumilang_key {
     LUMIK_ARC_TO                    = 31,   /* "arc_to" */
     LUMIK_ARC_KNOB                  = 32,   /* "arc_knob" */
     LUMIK_ARC_MODE                  = 33,   /* "arc_mode" */
-    LUMIK_W                         = 34,   /* "w" */
-    LUMIK_H                         = 35,   /* "h" */
-    LUMIK_MIN_W                     = 36,   /* "min_w" */
-    LUMIK_MIN_H                     = 37,   /* "min_h" */
-    LUMIK_MAX_W                     = 38,   /* "max_w" */
-    LUMIK_MAX_H                     = 39,   /* "max_h" */
-    LUMIK_GROW                      = 40,   /* "grow" */
-    LUMIK_SPAN                      = 41,   /* "span" */
-    LUMIK_GAP                       = 42,   /* "gap" */
-    LUMIK_ALIGN                     = 43,   /* "align" */
-    LUMIK_JUSTIFY                   = 44,   /* "justify" */
-    LUMIK_WRAP                      = 45,   /* "wrap" */
-    LUMIK_COLS                      = 46,   /* "cols" */
-    LUMIK_LINES                     = 47,   /* "lines" */
-    LUMIK_TEXT_ALIGN                = 48,   /* "text_align" */
-    LUMIK_OVERFLOW                  = 49,   /* "overflow" */
-    LUMIK_SCROLL                    = 50,   /* "scroll" */
-    LUMIK_SNAP                      = 51,   /* "snap" */
-    LUMIK_WHEN                      = 52,   /* "when" */
-    LUMIK_ROUND                     = 53,   /* "round" */
-    LUMIK_COMPACT                   = 54,   /* "compact" */
-    LUMIK_REGULAR                   = 55,   /* "regular" */
-    LUMIK_WIDE                      = 56,   /* "wide" */
-    LUMIK_PORTRAIT                  = 57,   /* "portrait" */
-    LUMIK_LANDSCAPE                 = 58,   /* "landscape" */
-    LUMIK_EMIT                      = 59,   /* "emit" */
-    LUMIK_NAV                       = 60,   /* "nav" */
-    LUMIK_SET                       = 61,   /* "set" */
-    LUMIK_T                         = 62,   /* "t" */
-    LUMIK_S                         = 63,   /* "s" */
-    LUMIK_NOTE                      = 64,   /* "note" */
-    LUMIK_GESTURE                   = 65,   /* "gesture" */
-    LUMIK_TEXT                      = 66,   /* "text" */
-    LUMIK_VALUE                     = 67,   /* "value" */
-    LUMIK_DISABLED                  = 68,   /* "disabled" */
-    LUMIK_CHILDREN                  = 69,   /* "children" */
-    LUMIK_EACH                      = 70,   /* "each" */
-    LUMIK_TRANSITION                = 71,   /* "transition" */
-    LUMIK_MOTION                    = 72,   /* "motion" */
-    LUMIK_TAP                       = 73,   /* "tap" */
-    LUMIK_HOLD                      = 74,   /* "hold" */
-    LUMIK_CHANGE                    = 75,   /* "change" */
-    LUMIK_MARGIN                    = 76,   /* "margin" */
-    LUMIK_THEN                      = 77,   /* "then" */
-    LUMIK_ELSE                      = 78,   /* "else" */
-    LUMIK_PROP                      = 79,   /* "prop" */
-    LUMIK_MS                        = 80,   /* "ms" */
-    LUMIK_KIND                      = 81,   /* "kind" */
-    LUMIK__COUNT = 82,
+    LUMIK_LINE_COLOR                = 34,   /* "line_color" */
+    LUMIK_LINE_W                    = 35,   /* "line_w" */
+    LUMIK_W                         = 36,   /* "w" */
+    LUMIK_H                         = 37,   /* "h" */
+    LUMIK_MIN_W                     = 38,   /* "min_w" */
+    LUMIK_MIN_H                     = 39,   /* "min_h" */
+    LUMIK_MAX_W                     = 40,   /* "max_w" */
+    LUMIK_MAX_H                     = 41,   /* "max_h" */
+    LUMIK_GROW                      = 42,   /* "grow" */
+    LUMIK_SPAN                      = 43,   /* "span" */
+    LUMIK_GAP                       = 44,   /* "gap" */
+    LUMIK_ALIGN                     = 45,   /* "align" */
+    LUMIK_JUSTIFY                   = 46,   /* "justify" */
+    LUMIK_WRAP                      = 47,   /* "wrap" */
+    LUMIK_COLS                      = 48,   /* "cols" */
+    LUMIK_LINES                     = 49,   /* "lines" */
+    LUMIK_TEXT_ALIGN                = 50,   /* "text_align" */
+    LUMIK_OVERFLOW                  = 51,   /* "overflow" */
+    LUMIK_SCROLL                    = 52,   /* "scroll" */
+    LUMIK_SNAP                      = 53,   /* "snap" */
+    LUMIK_WHEN                      = 54,   /* "when" */
+    LUMIK_ROUND                     = 55,   /* "round" */
+    LUMIK_COMPACT                   = 56,   /* "compact" */
+    LUMIK_REGULAR                   = 57,   /* "regular" */
+    LUMIK_WIDE                      = 58,   /* "wide" */
+    LUMIK_PORTRAIT                  = 59,   /* "portrait" */
+    LUMIK_LANDSCAPE                 = 60,   /* "landscape" */
+    LUMIK_EMIT                      = 61,   /* "emit" */
+    LUMIK_NAV                       = 62,   /* "nav" */
+    LUMIK_SET                       = 63,   /* "set" */
+    LUMIK_T                         = 64,   /* "t" */
+    LUMIK_S                         = 65,   /* "s" */
+    LUMIK_NOTE                      = 66,   /* "note" */
+    LUMIK_GESTURE                   = 67,   /* "gesture" */
+    LUMIK_TEXT                      = 68,   /* "text" */
+    LUMIK_VALUE                     = 69,   /* "value" */
+    LUMIK_POINTS                    = 70,   /* "points" */
+    LUMIK_NEEDLE                    = 71,   /* "needle" */
+    LUMIK_TICKS                     = 72,   /* "ticks" */
+    LUMIK_DISABLED                  = 73,   /* "disabled" */
+    LUMIK_CHILDREN                  = 74,   /* "children" */
+    LUMIK_EACH                      = 75,   /* "each" */
+    LUMIK_TRANSITION                = 76,   /* "transition" */
+    LUMIK_MOTION                    = 77,   /* "motion" */
+    LUMIK_LENGTH                    = 78,   /* "length" */
+    LUMIK_FROM                      = 79,   /* "from" */
+    LUMIK_TO                        = 80,   /* "to" */
+    LUMIK_NUDGE                     = 81,   /* "nudge" */
+    LUMIK_WITHIN                    = 82,   /* "within" */
+    LUMIK_SHIFT                     = 83,   /* "shift" */
+    LUMIK_COUNT                     = 84,   /* "count" */
+    LUMIK_INNER                     = 85,   /* "inner" */
+    LUMIK_OUTER                     = 86,   /* "outer" */
+    LUMIK_TAP                       = 87,   /* "tap" */
+    LUMIK_HOLD                      = 88,   /* "hold" */
+    LUMIK_CHANGE                    = 89,   /* "change" */
+    LUMIK_MARGIN                    = 90,   /* "margin" */
+    LUMIK_THEN                      = 91,   /* "then" */
+    LUMIK_ELSE                      = 92,   /* "else" */
+    LUMIK_PROP                      = 93,   /* "prop" */
+    LUMIK_MS                        = 94,   /* "ms" */
+    LUMIK_KIND                      = 95,   /* "kind" */
+    LUMIK__COUNT = 96,
 };
 
 /* A value drawn from a closed vocabulary the schema states, or
@@ -164,26 +178,27 @@ enum lumilang_value {
     LUMIVV_BAR                      = 62,   /* "bar" */
     LUMIVV_SLIDER                   = 63,   /* "slider" */
     LUMIVV_TOGGLE                   = 64,   /* "toggle" */
-    LUMIVV_EXCLUDE                  = 65,   /* "exclude" */
-    LUMIVV_ROUND                    = 66,   /* "round" */
-    LUMIVV_COMPACT                  = 67,   /* "compact" */
-    LUMIVV_REGULAR                  = 68,   /* "regular" */
-    LUMIVV_WIDE                     = 69,   /* "wide" */
-    LUMIVV_PORTRAIT                 = 70,   /* "portrait" */
-    LUMIVV_LANDSCAPE                = 71,   /* "landscape" */
-    LUMIVV_SCROLL                   = 72,   /* "scroll" */
-    LUMIVV_PAGE                     = 73,   /* "page" */
-    LUMIVV_COLOR                    = 74,   /* "color" */
-    LUMIVV_OPA                      = 75,   /* "opa" */
-    LUMIVV_BORDER                   = 76,   /* "border" */
+    LUMIVV_LINE                     = 65,   /* "line" */
+    LUMIVV_EXCLUDE                  = 66,   /* "exclude" */
+    LUMIVV_ROUND                    = 67,   /* "round" */
+    LUMIVV_COMPACT                  = 68,   /* "compact" */
+    LUMIVV_REGULAR                  = 69,   /* "regular" */
+    LUMIVV_WIDE                     = 70,   /* "wide" */
+    LUMIVV_PORTRAIT                 = 71,   /* "portrait" */
+    LUMIVV_LANDSCAPE                = 72,   /* "landscape" */
+    LUMIVV_SCROLL                   = 73,   /* "scroll" */
+    LUMIVV_PAGE                     = 74,   /* "page" */
+    LUMIVV_COLOR                    = 75,   /* "color" */
+    LUMIVV_OPA                      = 76,   /* "opa" */
+    LUMIVV_BORDER                   = 77,   /* "border" */
 
     /* The value syntaxes that are not words. `luminode.c` decodes
      * these by hand; there is no generated automaton. */
-    LUMIVV_PX                       = 77,   /* a bare integer: device pixels */
-    LUMIVV_MM                       = 78,   /* millimetres, "14mm" or "1.5mm" */
-    LUMIVV_PCT                      = 79,   /* per cent of the parent, 1..100 */
-    LUMIVV_HEX                      = 80,   /* #rrggbb */
-    LUMIVV__COUNT = 81,
+    LUMIVV_PX                       = 78,   /* a bare integer: device pixels */
+    LUMIVV_MM                       = 79,   /* millimetres, "14mm" or "1.5mm" */
+    LUMIVV_PCT                      = 80,   /* per cent of the parent, 1..100 */
+    LUMIVV_HEX                      = 81,   /* #rrggbb */
+    LUMIVV__COUNT = 82,
 };
 
 /* What a key's value syntax may be, beyond its vocabulary of words.
@@ -196,8 +211,8 @@ enum lumilang_value {
 
 /* What the generator found in the schema. A test asserts these, so
  * a schema that grows a key without a regeneration is caught. */
-#define LUMILANG_N_KEYS      80
-#define LUMILANG_N_VALUES    76
+#define LUMILANG_N_KEYS      94
+#define LUMILANG_N_VALUES    77
 #define LUMILANG_N_PATTERNS  6
 #define LUMILANG_N_VOCABS    18
 /* The value syntaxes that are not words: LUMIVV_PX/MM/PCT/HEX. */

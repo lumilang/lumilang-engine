@@ -61,6 +61,7 @@ Core types in v1:
 | `arc` | A value display, and the one leaf that hosts children: they are centred on it, which is what makes concentric rings (§5). |
 | `bar`, `slider` | Value displays; `slider` is also an input. |
 | `toggle` | Boolean input. |
+| `line` | A stroke through its own `points` (§5). A closed primitive, not a canvas: a document states vertices relative to its own box, never a device pixel, and composes it into a higher-level shape — a gauge's ticks, a chart's gridlines — rather than drawing one bare. `lumilang/components.py` is where that composition lives. |
 
 A device declares the types it understands in its capability manifest; the
 server must not send an undeclared one. One that arrives anyway renders a
@@ -386,6 +387,95 @@ concentric is the only placement that means anything:
 
 An arc is *not* a container: no cross-axis stretch, no scroll, and `each`
 stays a container's.
+
+### A line's shape is the node's, its stroke is the class's
+
+`line` follows arc's own split: **the shape is a node property, the paint is
+a class's.** `points` is a node's own vertices, because — unlike an arc's
+`arc_from`/`arc_to`, which several nodes commonly share as one reusable
+gauge look — a line's shape is normally unique to that line (one tick mark,
+one gridline segment) and gains nothing from being named in a shared class.
+Two class keys carry the stroke, the same shape `arc_w`/`arc_color` do:
+
+| key | means |
+|---|---|
+| `line_color` | the stroke's colour. Default `outline`. |
+| `line_w` | the stroke weight, pixels or millimetres. Default 2px. |
+
+```json
+{ "t": "line", "s": "tick", "w": "2mm", "h": "6mm",
+  "points": [[50, 0], [50, 100]] }
+```
+
+**`points` is 2 to 8 pairs, each `[x, y]` a percentage (0–100) of the line's
+own resolved box** — never a device pixel, so a document still never states
+where on the *panel* anything is (§3's "no coordinates" rule holds for a
+line's own box exactly as it holds for everything else's position). A line
+is a leaf: it hosts no children and is not a container.
+
+### A needle is a bound value, not written points
+
+A gauge needle or a clock hand states `needle` instead of `points` — the
+far end is *computed* from a value, the same shape LVGL's own
+`lv_scale_set_line_needle_value()` computes: a pivot at the node's own box
+centre, a `length` (percent of the box's shorter side), and the value
+mapped onto `from`..`to` (degrees clockwise from three o'clock, arc's own
+convention).
+
+```json
+{ "t": "line", "w": 100, "h": 100,
+  "needle": { "value": { "$": "heading", "min": 0, "max": 359 },
+              "length": 80, "from": 0, "to": 360 } }
+```
+
+`value` is the same binding shape arc's/bar's own `value` already is
+(a number, or `{"$": key, "min", "max"}`); a bound needle **sweeps
+continuously** between values, reusing §9's UI-28 animation bridge
+byte-for-byte (retarget, never a second concurrent sweep on the same
+line). A `line` states `points`, `needle` or `ticks` — never more than
+one; `lumilangcheck` warns rather than refuses if a document states more,
+naming which one wins (build()'s own dispatch order: `points`, then
+`needle`, then `ticks`).
+
+### A dial is a ring of computed segments, and a nearby needle may nudge them
+
+`ticks` is a `line`'s third shape: a ring of `count` **independent** radial
+segments — unlike `points`, which is one connected polyline, consecutive
+marks are never joined into a zigzag — evenly spaced across `from`..`to`
+(arc's own wraparound convention: equal values are the full circle
+starting there) and each drawn `inner` to `outer` (percent of half the
+box's own shorter side, `needle`'s own `length` convention).
+
+```json
+{ "t": "line", "id": "dial", "w": 200, "h": 200,
+  "ticks": { "count": 12, "from": 270, "to": 270, "inner": 70, "outer": 92 } }
+```
+
+A dial and its hand share one pivot with no anchor mechanism of their
+own: both are sized to the same `box` (§2's "no layout of its own"
+container - it does not flow its children the way a `row`/`col` does), so
+each one's own centre — always its own resolved box's centre — is already
+the same point.
+
+A needle's own `nudge` names a sibling `ticks` line by `id` and moves its
+nearby marks inward as the needle sweeps past them — "the second hand's
+proximity effect" the format grew this for. `within` (degrees, the
+shorter way round) and `shift` (a percentage subtracted from **both**
+`inner` and `outer`, translating a nudged mark toward the centre rather
+than shrinking it from one end) are the only parameters; everything else
+is recomputed fresh from the ticks line's own stated shape on every frame,
+so nothing drifts and a hand sweeping back out returns every mark to
+exactly where it started.
+
+```json
+{ "t": "line", "id": "hand", "w": 200, "h": 200,
+  "needle": { "value": { "$": "second", "min": 0, "max": 59 },
+              "length": 55, "from": 270, "to": 270,
+              "nudge": { "ticks": "dial", "within": 15, "shift": 35 } } }
+```
+
+`lumilang/components.py`'s `dial()`/`hand()` build both of these; UI-32's
+`lumilang/examples/clock-face/` is the worked example.
 
 ### What a class costs
 

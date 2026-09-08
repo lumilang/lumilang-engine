@@ -244,6 +244,7 @@ typedef enum {
     LUMIP_TEXT = 1,    /* a label's own text                                    */
     LUMIP_TEXT_SUB,    /* the label build() makes for an arc's or button's text */
     LUMIP_VALUE_ARC, LUMIP_VALUE_BAR, LUMIP_VALUE_SLIDER, LUMIP_VALUE_TOGGLE,
+    LUMIP_VALUE_LINE_NEEDLE,   /* a `line`'s bound needle tip, @req UI-30       */
     LUMIP_DISABLED,    /* LV_STATE_DISABLED                                     */
     LUMIP_COND,        /* structural: this must resolve the same way again      */
 } lumip_kind_t;
@@ -315,6 +316,10 @@ static void lumip_add(ctx_t *c, lv_obj_t *o, lumiv_t binding, lumip_kind_t kind,
 static void lumip_add_value(ctx_t *c, lv_obj_t *o, lumiv_t val, lumip_kind_t k, int32_t v)
 {
     lumip_add(c, o, val, k, false);
-    if (k == LUMIP_VALUE_ARC) s_fp[s_n_fp - 1].anim_target = v;
+    /* @req UI-30 - a line needle's sweep is retargeted the same way an
+     * arc's is, and for the same reason: anim_target is what tells a
+     * repeat of the same value apart from a genuine retarget. */
+    if (k == LUMIP_VALUE_ARC || k == LUMIP_VALUE_LINE_NEEDLE)
+        s_fp[s_n_fp - 1].anim_target = v;
 }
 

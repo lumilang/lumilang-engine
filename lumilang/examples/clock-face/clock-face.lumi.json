@@ -1,0 +1,53 @@
+{
+  "lumilang": 1,
+  "id": "clock_face",
+  "styles": {
+    "dial_style": {
+      "line_color": "outline",
+      "line_w": 2
+    },
+    "hand_style": {
+      "line_color": "fg",
+      "line_w": 3
+    }
+  },
+  "root": {
+    "t": "box",
+    "w": 200,
+    "h": 200,
+    "children": [
+      {
+        "t": "line",
+        "w": 200,
+        "h": 200,
+        "ticks": {
+          "count": 12,
+          "from": 270,
+          "to": 270,
+          "inner": 70,
+          "outer": 92
+        },
+        "id": "dial",
+        "s": "dial_style"
+      },
+      {
+        "t": "line",
+        "w": 200,
+        "h": 200,
+        "needle": {
+          "value": 48,
+          "length": 55,
+          "from": 270,
+          "to": 270,
+          "nudge": {
+            "ticks": "dial",
+            "within": 15,
+            "shift": 35
+          }
+        },
+        "id": "hand",
+        "s": "hand_style"
+      }
+    ]
+  }
+}

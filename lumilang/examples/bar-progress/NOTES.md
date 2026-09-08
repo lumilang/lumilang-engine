@@ -6,9 +6,8 @@ practice (design doc §3, `~/research/lumilang-widget-expansion-design.md`,
 committed at `research/lumilang-widget-expansion-design.md`) - proving the
 `generate.py` / `--check` / `render.sh` / `NOTES.md` pipeline against a node
 kind that already ships (`bar`, in `KNOWN_KINDS` since before this batch),
-not a new one. See the PR that added this directory for why: item 3 in the
-design doc's landing order (`line`, with its own composite-widget example)
-is separate, later work.
+not a new one. Item 3 in the design doc's landing order, `line` with its own
+composite-widget example, is `line-gauge/`.
 
 ## What this demonstrates
 

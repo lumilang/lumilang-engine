@@ -359,6 +359,14 @@ def count_nodes(node):
     on the screen that most needs the arithmetic - the calculator's keypad is
     24 document nodes and 40 widgets - which is a budget check that passes the
     document that exhausts the pool. @req CAP-1
+
+    A `line`, whatever its `points` count, is the other direction of the same
+    arithmetic: still exactly one widget, because the renderer draws every
+    segment inside one lv_obj's own LV_EVENT_DRAW_MAIN handler rather than
+    creating an object per segment - the same "a closed-form widget's cost is
+    the widget, not what it draws" property check_arc() already prices for a
+    sweep angle. A 60-segment tick ring is one node here and one widget on the
+    device, not sixty of either. @req UI-29
     """
     own = 1
     if node.get("t") in ("button", "arc") and "text" in node:
@@ -747,10 +755,16 @@ def class_keys():
 # model above over-states the saving by up to three properties. It is left
 # stated rather than special-cased because the renderer it prices does not
 # exist: every class's pool term on `main` is zero. @req UI-26
+#
+# `line_color`/`line_w` join it the same way: `apply_line_style()`
+# (lumilang_style.inc) writes them onto LV_PART_MAIN, both genuine
+# `lv_style_t` properties, so unlike the arc row above neither over-states
+# the model here. @req UI-29
 PAINT_KEYS = frozenset(("bg", "border", "border_w", "color", "font", "opa",
                         "pad", "radius",
                         "arc_color", "arc_bg", "arc_w", "arc_from",
-                        "arc_to", "arc_knob", "arc_mode"))
+                        "arc_to", "arc_knob", "arc_mode",
+                        "line_color", "line_w"))
 
 # LVGL 9.4 on a 32-bit target: a style-list entry on an object is 12 bytes, a
 # style descriptor 12, one property 5. The model - including the 8-byte part of
@@ -1589,6 +1603,68 @@ def _style_names(ref, depth=0):
             yield from _style_names(ref.get(k), depth + 1)
 
 
+# --- lines --------------------------------------------------------------
+
+LINE_KEYS = ("line_color", "line_w")
+
+
+_LINE_SHAPES = ("points", "needle", "ticks")
+
+
+def _check_line_shapes(doc, problems):
+    """A line stating more than one of `points`/`needle`/`ticks` is not a
+    schema error - the schema does not (and, per SPEC.md's own node-vs-style
+    split, should not) forbid two node properties from coexisting - but
+    lumilang_build.inc silently prefers `points` over `needle` over `ticks`
+    (build()'s own dispatch order, panel/main/lumilang_build.inc), so a
+    document author who meant to override one with another gets neither
+    warning nor the effect they asked for. @req UI-30 @req UI-32"""
+    for path, n in walk_doc(doc):
+        if n.get("t") != "line":
+            continue
+        stated = [k for k in _LINE_SHAPES if k in n]
+        if len(stated) > 1:
+            winner, *losers = stated
+            if len(stated) == 2:
+                named = f"both `{stated[0]}` and `{stated[1]}`"
+            else:
+                named = ", ".join(f"`{k}`" for k in stated[:-1]) + \
+                    f" and `{stated[-1]}`"
+            verb = "is" if len(losers) == 1 else "are"
+            losers_named = " and ".join(f"`{k}`" for k in losers)
+            problems.append(("warn", f"{path}: a line carries {named} - "
+                                     f"`{winner}` wins, {losers_named} "
+                                     f"{verb} silently unused"))
+
+
+def _check_line_style_refs(doc, problems):
+    """A `line`'s style keys on a class no line references paint nothing -
+    the second half of check_arc()'s reasoning, without the sweep-pair
+    problem: `points` is a node property, so there is no "one end written
+    alone" case to warn about here. @req UI-29 @req FMT-2"""
+    line_classes = set()
+    for _, n in walk_doc(doc):
+        if n.get("t") != "line":
+            continue
+        line_classes |= set(_style_names(n.get("s")))
+        for patch in (n.get("when") or {}).values():
+            if isinstance(patch, dict):
+                line_classes |= set(_style_names(patch.get("s")))
+    for name, body in doc.get("styles", {}).items():
+        if any(k in body for k in LINE_KEYS) and name not in line_classes:
+            problems.append(("info", f"style '{name}' carries line keys and "
+                                     f"no line references it"))
+
+
+def check_line(doc, problems):
+    """A `line` node's own two checks: which shape wins when a document
+    states more than one, and whether a class's line keys reach a line at
+    all. Split into two functions each check_* other than this one already
+    is one - @req UI-29 @req UI-30 @req UI-32"""
+    _check_line_shapes(doc, problems)
+    _check_line_style_refs(doc, problems)
+
+
 def check_layers(doc, problems):
     # @req UI-8
     """What a layer promises about its own dismissal, checked against what
@@ -1636,6 +1712,7 @@ def main():
 
     check_ids(doc, problems)
     check_arc(doc, problems)
+    check_line(doc, problems)
     check_layers(doc, problems)
     check_percent(doc, problems)
     check_grid(doc, problems)

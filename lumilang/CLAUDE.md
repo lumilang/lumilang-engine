@@ -70,6 +70,7 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
     python3 theme.py check && python3 test_theme.py
     python3 test_layout.py && python3 test_displaysim.py
     python3 test_arc.py                    # UI-26; needs LVGL, as test_layout does
+    python3 test_line.py                   # UI-29; needs LVGL, as test_arc does
     python3 test_render_boundary.py        # from the repo root, or anywhere
     python3 examples/check_examples.py     # every lumilang/examples/ generate.py --check
 

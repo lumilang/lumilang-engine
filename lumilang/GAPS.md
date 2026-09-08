@@ -75,8 +75,12 @@ reason — a genuine redundancy.
 Issues #331-#342, all linked to umbrella issue #326, track the corrected
 landing order from `research/lumilang-widget-expansion-design.md` §4: the
 `K_*` dispatch mask widened to `uint16_t` (#331, this file's own sibling
-change) and `lumilang/examples/` standing up (#332) land first as scaffolding;
-`line`, `dropdown`+`keyboard`, gradients, shadows, `img`, `arclabel` and the
-composite-widget mechanism (`lumilang/components.py`) follow, each sequenced
-on a real dependency, not just difficulty — see #326 for the full set and
-current status of each.
+change) and `lumilang/examples/` standing up (#332) landed first as
+scaffolding. `dropdown`+`keyboard`, gradients, shadows, `img` and `arclabel`
+follow, each sequenced on a real dependency, not just difficulty — see #326
+for the full set and current status of each.
+
+**`line` (UI-29, issue #333) has landed** — `SPEC.md` §2/§5 and
+`lumilang.schema.json` carry it, and `lumilang/components.py` now exists with one
+real composite (`lumilang/examples/`'s convention applied to a use `line`
+alone did not have).

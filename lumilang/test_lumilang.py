@@ -596,6 +596,39 @@ def test_font_role_rule(fail):
              "flash they cost should be said")
 
 
+def test_line_points_and_needle_together(fail):
+    """UI-30 - `points` silently wins over `needle` in lumilang_build.inc if a
+    document states both; lumilangcheck must say so rather than leave the
+    author to notice the needle never moved."""
+    doc = {"lumilang": 1, "id": "t", "root": {
+        "t": "line", "id": "ln", "w": 100, "h": 100,
+        "points": [[0, 0], [100, 100]],
+        "needle": {"value": 50, "length": 100, "from": 0, "to": 360}}}
+    p = problems(lumilangcheck.check_line, doc)
+    if not any("both" in m and k == "warn" for k, m in p):
+        fail("a line stating both `points` and `needle` must warn - "
+             "`needle` is silently unused otherwise")
+    doc["root"].pop("needle")
+    if problems(lumilangcheck.check_line, doc):
+        fail("a line stating only `points` must not warn")
+
+
+def test_line_all_three_shapes_together(fail):
+    """UI-32 - `ticks` joins `points`/`needle` as a third alternative a line
+    can state; lumilangcheck must name all three when a document states more
+    than one, not just the first pair it happens to check."""
+    doc = {"lumilang": 1, "id": "t", "root": {
+        "t": "line", "id": "ln", "w": 100, "h": 100,
+        "points": [[0, 0], [100, 100]],
+        "needle": {"value": 50, "length": 100, "from": 0, "to": 360},
+        "ticks": {"count": 4, "inner": 20, "outer": 80}}}
+    p = problems(lumilangcheck.check_line, doc)
+    if not any("ticks" in m and "needle" in m and k == "warn" for k, m in p):
+        fail("a line stating `points`, `needle` and `ticks` together must "
+             "warn about all three, not silently drop `ticks` from the "
+             "message")
+
+
 def main():
     bad = []
 
@@ -606,7 +639,9 @@ def main():
              test_each_rules, test_percent_rule, test_class_rules,
              test_layer_rules, test_style_dup_rule,
              test_doc_cost_reproduces_the_measurement,
-             test_fastpath_rule, test_each_crossover_rule, test_font_role_rule)
+             test_fastpath_rule, test_each_crossover_rule, test_font_role_rule,
+             test_line_points_and_needle_together,
+             test_line_all_three_shapes_together)
     for t in tests:
         t(fail)
     # Counted, not written down: this line has been wrong once already, and a

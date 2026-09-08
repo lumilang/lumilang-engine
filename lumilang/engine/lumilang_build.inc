@@ -203,6 +203,285 @@ static void apply_motion(ctx_t *c, lv_obj_t *o, lumiv_t node)
     }
 }
 
+/* Registered BEFORE apply_styles() runs (build()'s per-kind default-style
+ * block, well before `w`/`h` are even resolved), on purpose: apply_line_style()
+ * (lumilang_style.inc) finds this draw state through line_draw_of(), which walks
+ * the object's own registered events - a class's `line_color`/`line_w` mutate
+ * nothing if line_draw_cb was not registered yet when apply_styles() ran.
+ * `points` itself is filled in later by build_line_points(), once the box is
+ * sized - geometry and paint reach the same struct at two different points in
+ * build(), the way arc's value and its style already do at two different
+ * calls. @req UI-29 */
+static line_draw_t *line_draw_init(lv_obj_t *o)
+{
+    line_draw_t *ld = calloc(1, sizeof(*ld));
+    if (!ld) return NULL;
+    ld->self = o;
+    ld->color = lumilang_token("outline");
+    ld->width = 2;
+    lv_obj_add_event_cb(o, line_draw_cb, LV_EVENT_DRAW_MAIN, ld);
+    lv_obj_add_event_cb(o, line_draw_cb, LV_EVENT_REFR_EXT_DRAW_SIZE, ld);
+    lv_obj_add_event_cb(o, free_line_draw, LV_EVENT_DELETE, ld);
+    return ld;
+}
+
+/* A line's vertices, percentages of the box `build()` just sized, converted
+ * to the pixels line_draw_cb() (lumilang_style.inc) draws - never a raw screen
+ * coordinate, the document only ever states a fraction of its own box.
+ * REFUSED rather than computed against `w`/`h` still carrying LVGL's
+ * fill/hug/percent sentinel (LV_COORD_IS_SPEC): those resolve to real pixels
+ * only once the tree's own layout pass runs, later than this point in
+ * build(), and multiplying a percentage against the raw sentinel int is not
+ * a smaller number, it is a wrong one. A line's own box is stated in pixels
+ * or millimetres for `points` to mean anything - `lumilangcheck` says nothing
+ * about this yet (a runtime-only degradation, reported and not silent, the
+ * same shape every other ignored property already is). @req UI-29 */
+static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, int32_t w, int32_t h)
+{
+    line_draw_t *ld = line_draw_of(o);
+    if (!ld) {
+        /* line_draw_init()'s calloc() failed (a real possibility on a
+         * pool this scarce, not a "should never happen") - reported
+         * rather than a blank spot with no explanation, the same shape
+         * every other unreadable line property already is. */
+        ESP_LOGW(TAG, "line: no draw state (out of memory at build); "
+                      "not drawn");
+        c->rep->ignored_props++;
+        return;
+    }
+    lumiv_t pts = P(c, node, LUMIK_POINTS);
+    unsigned n = lumiv_is_arr(pts) ? lumiv_len(pts) : 0;
+    if (n > LUMILANG_LINE_MAX_POINTS) n = LUMILANG_LINE_MAX_POINTS;
+    if (n < 2) {
+        ESP_LOGW(TAG, "line has fewer than 2 points; nothing to draw");
+        c->rep->ignored_props++;
+        return;
+    }
+    if (LV_COORD_IS_SPEC(w) || LV_COORD_IS_SPEC(h)) {
+        ESP_LOGW(TAG, "line: 'w'/'h' must resolve to pixels or millimetres "
+                      "for 'points' to mean anything; not drawn");
+        c->rep->ignored_props++;
+        return;
+    }
+    unsigned i = 0;
+    LUMIV_FOREACH(pt, pts) {
+        if (i >= n) break;
+        lumiv_t px = lumiv_at(pt, 0), py = lumiv_at(pt, 1);
+        int xp = lumiv_is_num(px) ? lumiv_int(px, 0) : 0;
+        int yp = lumiv_is_num(py) ? lumiv_int(py, 0) : 0;
+        ld->pt[i].x = (lv_value_precise_t) (xp * w / 100);
+        ld->pt[i].y = (lv_value_precise_t) (yp * h / 100);
+        i++;
+    }
+    ld->n = (uint8_t) n;
+    lv_obj_invalidate(o);
+}
+
+/* `needle`'s closed set (lumilang.schema.json), computed once here at the
+ * value the document (or its state, at render time) states, and again on
+ * every frame of a sweep by line_needle_anim_exec_cb() (lumilang.c) - the two
+ * have to agree, so both call line_needle_point() (lumilang_style.inc).
+ * @req UI-30 */
+/* `value`'s own min/max, the $defs/binding shape arc's/bar's `value`
+ * already carries - build()'s own `--- value and text ---` section
+ * reads them the identical way, just off a different key. Split out of
+ * build_line_needle() itself (tools/complexcheck.py's own CCN/length
+ * gate) so that function stays the closed-parameter-parsing shell it
+ * reads as, not a second place the value-binding shape is spelled out. */
+static void build_line_needle_value(ctx_t *c, line_draw_t *ld, lumiv_t needle,
+                                    lv_obj_t *o, int32_t w, int32_t h)
+{
+    lumiv_t val = lumiv_get(needle, LUMIK_VALUE);
+    ld->n_min = 0;
+    ld->n_max = 100;
+    if (lumiv_is_obj(val)) {
+        lumiv_t a = lumiv_get(val, LUMIK_MIN), b = lumiv_get(val, LUMIK_MAX);
+        if (lumiv_ok(a)) ld->n_min = lumiv_int(a, 0);
+        if (lumiv_ok(b)) ld->n_max = lumiv_int(b, 100);
+    }
+    lumiv_t resolved = bound(c, val);
+    int32_t v = lumiv_is_num(resolved) ? lumiv_int(resolved, ld->n_min) : ld->n_min;
+    ld->cur_value = v;
+    ld->n = 2;
+    line_needle_point(w, h, ld->n_min, ld->n_max, ld->n_from, ld->n_to,
+                      ld->n_length, v, &ld->pt[0], &ld->pt[1]);
+    lv_obj_invalidate(o);
+    if (state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_NEEDLE, v);
+}
+
+/* `nudge_want` is read now, but resolved to an actual lv_obj_t* only once
+ * every sibling under this needle's own parent exists - resolve_line_
+ * nudges(), called from build() right after this box's whole child set is
+ * built. Split out for the same reason as build_line_needle_value().
+ * @req UI-32 */
+static void build_line_needle_nudge(ctx_t *c, line_draw_t *ld, lumiv_t needle)
+{
+    lumiv_t nudge = lumiv_get(needle, LUMIK_NUDGE);
+    if (!lumiv_is_obj(nudge)) return;
+    lumiv_t idv = lumiv_get(nudge, LUMIK_TICKS);
+    lumiv_t withinv = lumiv_get(nudge, LUMIK_WITHIN);
+    lumiv_t shiftv = lumiv_get(nudge, LUMIK_SHIFT);
+    ld->nudge_want = lumiv_is_str(idv) ? name_of(c, idv) : NULL;
+    ld->nudge_within = lumiv_is_num(withinv) ? lumiv_int(withinv, 0) : 0;
+    ld->nudge_shift = lumiv_is_num(shiftv) ? lumiv_int(shiftv, 0) : 0;
+}
+
+static void build_line_needle(ctx_t *c, lv_obj_t *o, lumiv_t node, int32_t w, int32_t h)
+{
+    line_draw_t *ld = line_draw_of(o);
+    if (!ld) {
+        /* line_draw_init()'s calloc() failed (a real possibility on a
+         * pool this scarce, not a "should never happen") - reported
+         * rather than a blank spot with no explanation, the same shape
+         * every other unreadable line property already is. */
+        ESP_LOGW(TAG, "line: no draw state (out of memory at build); "
+                      "not drawn");
+        c->rep->ignored_props++;
+        return;
+    }
+    lumiv_t needle = P(c, node, LUMIK_NEEDLE);
+    if (!lumiv_is_obj(needle)) return;
+    if (LV_COORD_IS_SPEC(w) || LV_COORD_IS_SPEC(h)) {
+        ESP_LOGW(TAG, "line: 'w'/'h' must resolve to pixels or millimetres "
+                      "for 'needle' to mean anything; not drawn");
+        c->rep->ignored_props++;
+        return;
+    }
+    lumiv_t lenv = lumiv_get(needle, LUMIK_LENGTH);
+    lumiv_t fromv = lumiv_get(needle, LUMIK_FROM), tov = lumiv_get(needle, LUMIK_TO);
+    ld->has_needle = true;
+    ld->n_length = lumiv_is_num(lenv) ? lumiv_int(lenv, 0) : 0;
+    ld->n_from = lumiv_is_num(fromv) ? lumiv_int(fromv, 0) : 0;
+    ld->n_to = lumiv_is_num(tov) ? lumiv_int(tov, 360) : 360;
+    ld->n_w = w;
+    ld->n_h = h;
+    build_line_needle_value(c, ld, needle, o, w, h);
+    build_line_needle_nudge(c, ld, needle);
+}
+
+/* `ticks`'s closed set: `count` independent radial segments, evenly spaced
+ * across `from`..`to` (line_tick_angle(), lumilang_style.inc) and each drawn
+ * `inner` to `outer` (line_polar_point(), same file) - never a connected
+ * polyline (ld->paired, read by line_draw_cb()). Static once built: unlike
+ * a needle, nothing stated here is itself a bound value - a NEARBY needle's
+ * own `nudge` may still rewrite this line's points on a later frame
+ * (line_needle_anim_exec_cb(), lumilang.c), which is why t_count/t_from/t_to/
+ * t_inner/t_outer/t_w/t_h are cached on this line's own line_draw_t rather
+ * than discarded once drawn: a nudge recomputes one tick's angle fresh from
+ * them, the same line_tick_angle() call this function used to place it, so
+ * neither can drift out of step with the other. @req UI-32 */
+static void build_line_ticks(ctx_t *c, lv_obj_t *o, lumiv_t node, int32_t w, int32_t h)
+{
+    line_draw_t *ld = line_draw_of(o);
+    if (!ld) {
+        /* line_draw_init()'s calloc() failed (a real possibility on a
+         * pool this scarce, not a "should never happen") - reported
+         * rather than a blank spot with no explanation, the same shape
+         * every other unreadable line property already is. */
+        ESP_LOGW(TAG, "line: no draw state (out of memory at build); "
+                      "not drawn");
+        c->rep->ignored_props++;
+        return;
+    }
+    lumiv_t ticks = P(c, node, LUMIK_TICKS);
+    if (!lumiv_is_obj(ticks)) return;
+    if (LV_COORD_IS_SPEC(w) || LV_COORD_IS_SPEC(h)) {
+        ESP_LOGW(TAG, "line: 'w'/'h' must resolve to pixels or millimetres "
+                      "for 'ticks' to mean anything; not drawn");
+        c->rep->ignored_props++;
+        return;
+    }
+    lumiv_t countv = lumiv_get(ticks, LUMIK_COUNT);
+    lumiv_t fromv = lumiv_get(ticks, LUMIK_FROM), tov = lumiv_get(ticks, LUMIK_TO);
+    lumiv_t innerv = lumiv_get(ticks, LUMIK_INNER), outerv = lumiv_get(ticks, LUMIK_OUTER);
+    int32_t count = lumiv_is_num(countv) ? lumiv_int(countv, 0) : 0;
+    if (count < 2 || count * 2 > LUMILANG_LINE_MAX_POINTS) {
+        ESP_LOGW(TAG, "line: 'ticks.count' %d outside 2..%d; not drawn",
+                 (int) count, LUMILANG_LINE_MAX_POINTS / 2);
+        c->rep->ignored_props++;
+        return;
+    }
+    ld->t_count = count;
+    ld->t_from = lumiv_is_num(fromv) ? lumiv_int(fromv, 0) : 0;
+    ld->t_to = lumiv_is_num(tov) ? lumiv_int(tov, 360) : 360;
+    ld->t_inner = lumiv_is_num(innerv) ? lumiv_int(innerv, 0) : 0;
+    ld->t_outer = lumiv_is_num(outerv) ? lumiv_int(outerv, 0) : 0;
+    ld->t_w = w;
+    ld->t_h = h;
+    ld->paired = true;
+    for (int32_t i = 0; i < count; i++) {
+        int32_t angle = line_tick_angle(ld->t_from, ld->t_to, count, i);
+        line_polar_point(w, h, angle, ld->t_inner, &ld->pt[2 * i]);
+        line_polar_point(w, h, angle, ld->t_outer, &ld->pt[2 * i + 1]);
+    }
+    ld->n = (uint8_t) (count * 2);
+    lv_obj_invalidate(o);
+}
+
+/* `points` wins if a document states more than one - `needle` and `ticks`
+ * are both computed, not written, so a document that wrote real `points`
+ * meant them, and `needle` (a single value) reads as more specific intent
+ * than `ticks` (a whole ring) when both are somehow stated. Split out of
+ * build() itself so its own dispatch chain does not grow build()'s own
+ * complexity figure every time `line` gains a shape - tools/complexcheck.py
+ * bounds build() the same as any other function. @req UI-29 @req UI-30
+ * @req UI-32 */
+static void build_line_shape(ctx_t *c, lv_obj_t *o, lumiv_t node, int32_t w, int32_t h)
+{
+    if (lumiv_ok(P(c, node, LUMIK_POINTS))) build_line_points(c, o, node, w, h);
+    else if (lumiv_ok(P(c, node, LUMIK_NEEDLE))) build_line_needle(c, o, node, w, h);
+    else if (lumiv_ok(P(c, node, LUMIK_TICKS))) build_line_ticks(c, o, node, w, h);
+}
+
+/* Resolved AFTER build_children() returns, when every one of this node's
+ * own children - dial and hands alike, a `box`'s shared-anchor overlay
+ * (SPEC.md, each child sized to the same box and so sharing the same
+ * computed centre) - already exists as a built lv_obj: a needle's
+ * `nudge.ticks` names a sibling by `id`, and nothing promises document
+ * order puts the dial before the hand. Bounded to DIRECT children only.
+ * @req UI-32 */
+static void resolve_line_nudges(lv_obj_t *parent)
+{
+    uint32_t n = lv_obj_get_child_count(parent);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *ch = lv_obj_get_child(parent, i);
+        line_draw_t *ld = line_draw_of(ch);
+        if (!ld || !ld->has_needle || !ld->nudge_want || ld->nudge_obj) continue;
+        for (uint32_t j = 0; j < n; j++) {
+            if (j == i) continue;
+            lv_obj_t *sib = lv_obj_get_child(parent, j);
+            const char *sid = (const char *) lv_obj_get_user_data(sib);
+            if (sid && strcmp(sid, ld->nudge_want) == 0) {
+                ld->nudge_obj = sib;
+                /* Cached once, here, alongside nudge_obj: line_nudge_ticks()
+                 * (lumilang_style.inc) runs every frame of this needle's own
+                 * sweep and would otherwise pay a second line_draw_of() scan
+                 * on the sibling every time, on top of its own. */
+                ld->nudge_ld = line_draw_of(sib);
+                break;
+            }
+        }
+        /* Placed against the ticks' resting positions the moment the match
+         * is found, so the very first rendered frame already reflects the
+         * nudge rather than only catching up after the first later value
+         * change. @req UI-32 */
+        if (ld->nudge_obj) line_nudge_ticks(ld);
+    }
+}
+
+/* A stated `w`/`h` always wins; only an absent one gets this kind's own
+ * fallback. Shared by every kind whose box would otherwise default to
+ * LV_SIZE_CONTENT with nothing inside it to size against (a toggle's
+ * knob, a line's own percentage-of-box shape) - factored out of build()
+ * itself so each one costs this function one call, not three branches
+ * (tools/complexcheck.py's own gate on build()). */
+static void size_default(lumiv_t wv, lumiv_t hv, int32_t dw, int32_t dh,
+                         int32_t *w, int32_t *h)
+{
+    if (!lumiv_ok(wv)) *w = dw;
+    if (!lumiv_ok(hv)) *h = dh;
+}
+
 static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
 {
     lumiv_t tv = P(c, node, LUMIK_T);
@@ -220,6 +499,9 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
 
     lv_obj_t *o = NULL;
     bool container = false, is_spacer = false, hosts_children = false;
+    /* Set in the construction branches below, not re-tested as its own
+     * `||` expression where it is used (build()'s own CCN gate). @req UI-32 */
+    bool value_display = false;
     flow_t flow = FLOW_NONE;
     int grid_cols = 0, grid_rows = 0;
 
@@ -259,10 +541,15 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
         o = lv_obj_create(parent); container = true; is_spacer = true;
     } else if (t == LUMIVV_LABEL)  o = lv_label_create(parent);
     else if (t == LUMIVV_BUTTON)   { o = lv_button_create(parent); container = hosts_children = true; }
-    else if (t == LUMIVV_ARC)      { o = lv_arc_create(parent); hosts_children = true; flow = FLOW_CENTER; }
-    else if (t == LUMIVV_BAR)      o = lv_bar_create(parent);
+    else if (t == LUMIVV_ARC)      { o = lv_arc_create(parent); hosts_children = true; flow = FLOW_CENTER; value_display = true; }
+    else if (t == LUMIVV_BAR)      { o = lv_bar_create(parent); value_display = true; }
     else if (t == LUMIVV_SLIDER)   o = lv_slider_create(parent);
     else if (t == LUMIVV_TOGGLE)   o = lv_switch_create(parent);
+    /* No lv_line_create(): a `line` draws itself onto a plain lv_obj
+     * (build_line_points() below registers the LV_EVENT_DRAW_MAIN handler
+     * that does it), the same primitive LVGL's own lv_scale.c ticks use.
+     * @req UI-29 */
+    else if (t == LUMIVV_LINE)     { o = lv_obj_create(parent); value_display = true; }
     else {
         /* A `t` the schema does not know arrives as LUMIVV_FREE: a visible
          * placeholder, named, rather than dropped. */
@@ -314,6 +601,18 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
         lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
         lv_obj_set_style_border_width(o, 0, LV_PART_KNOB);
         lv_obj_set_style_shadow_width(o, 0, LV_PART_KNOB);
+    } else if (t == LUMIVV_LINE) {
+        /* A bare lv_obj_create() carries the theme's opaque card background,
+         * suppressed the same way `container` (below) suppresses it for a
+         * row/col/button - a line paints a stroke, nothing behind it.
+         * line_draw_init() registers the draw state HERE, before
+         * apply_styles() runs below: apply_line_style() (lumilang_style.inc)
+         * has to find it already registered to override its default stroke.
+         * `points` is filled in once the box is sized - build_line_points(),
+         * near lv_obj_set_size() below. @req UI-29 */
+        lv_obj_set_style_bg_opa(o, LV_OPA_TRANSP, LV_PART_MAIN);
+        lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
+        line_draw_init(o);
     } else if (t == LUMIVV_BUTTON) {
         lv_obj_set_style_bg_color(o, lumilang_token("surface2"), LV_PART_MAIN);
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
@@ -457,8 +756,14 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
     int32_t w = (w_fill && (w_is_main || fill_is_cell)) ? LV_SIZE_CONTENT : size_of(wv, wd);
     int32_t h = (h_fill && (h_is_main || fill_is_cell)) ? LV_SIZE_CONTENT : size_of(hv, hd);
     if ((t == LUMIVV_SLIDER || t == LUMIVV_BAR) && !lumiv_ok(hv)) h = 14;
-    if (t == LUMIVV_TOGGLE) { if (!lumiv_ok(wv)) w = 52; if (!lumiv_ok(hv)) h = 28; }
+    if (t == LUMIVV_TOGGLE) size_default(wv, hv, 52, 28, &w, &h);
+    /* A line's `points` are percentages of this box (below), so the box
+     * needs a concrete size even when the document states neither side. */
+    if (t == LUMIVV_LINE) size_default(wv, hv, 24, 24, &w, &h);
     lv_obj_set_size(o, w, h);
+    if (t == LUMIVV_LINE) {
+        build_line_shape(c, o, node, w, h);
+    }
 
     /* A floor under whatever the flow works out, for TOUCH.md rule 1: without
      * it a document cannot say "share the space, and never come out smaller
@@ -602,11 +907,14 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
         if (chg)  lv_obj_add_event_cb(o, on_change, LV_EVENT_VALUE_CHANGED, (void *) chg);
     }
 
-    /* A value DISPLAY takes no press. LVGL makes arc, bar and slider clickable
-     * in their constructors, SPEC.md section 2 divides them the way LVGL does
-     * not, and no document property says "not a control". Only when the node
-     * carries no action of its own. @req UI-2 @req UI-10 */
-    if ((t == LUMIVV_BAR || t == LUMIVV_ARC) && !lumiv_ok(P(c, node, LUMIK_ON))) {
+    /* A value DISPLAY takes no press. LVGL makes arc and bar clickable in
+     * their constructors, SPEC.md section 2 divides them the way LVGL does
+     * not, and no document property says "not a control". Only when the
+     * node carries no action of its own. `line` joined this on UI-32's own
+     * real-QEMU boot: several stacked as siblings over a tappable ancestor
+     * silently ate every tap otherwise (`requirements/UI-32.md` has the
+     * account). @req UI-2 @req UI-10 @req UI-32 */
+    if (value_display && !lumiv_ok(P(c, node, LUMIK_ON))) {
         lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
     }
 
@@ -643,7 +951,10 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
     /* NOTHING BELOW MAY WRITE A STYLE TO `o`. */
     batch_finish(o);
 
-    if (hosts_children) build_children(c, o, node, flow);
+    if (hosts_children) {
+        build_children(c, o, node, flow);
+        resolve_line_nudges(o);
+    }
     return o;
 }
 
