@@ -257,6 +257,13 @@ typedef struct {
     uint16_t     binding;
     uint8_t      kind;
     bool         built_as;
+    /* @req UI-28 - LUMIP_VALUE_ARC only: the last value a sweep was actually
+     * asked to reach, so fast_patch()'s guard can tell "this arc's own
+     * binding moved" from "some unrelated field patched while this arc's
+     * sweep was still mid-flight" - lv_arc_get_value() answers a different
+     * question (where the sweep currently IS) and cannot make that call.
+     * Set at build time (lumilang_build.inc) and again on every retarget. */
+    int32_t      anim_target;
 } lumip_entry_t;
 
 static lumip_entry_t s_fp[LUMILANG_FAST_ENTRIES];
@@ -297,5 +304,17 @@ static void lumip_add(ctx_t *c, lv_obj_t *o, lumiv_t binding, lumip_kind_t kind,
     s_fp[s_n_fp].kind = (uint8_t) kind;
     s_fp[s_n_fp].built_as = built_as;
     s_n_fp++;
+}
+
+/* @req UI-28 - lumip_add() plus, for an arc, the last-requested-target its
+ * own patch guard needs from the first tick onward - matching what the
+ * widget was just built with. Pulled out of build() (lumilang_build.inc) so
+ * a requirement's own line does not grow the length of a function
+ * complexcheck already tracks; build() calls this instead of lumip_add()
+ * directly for a bound value, unchanged for every kind but the arc. */
+static void lumip_add_value(ctx_t *c, lv_obj_t *o, lumiv_t val, lumip_kind_t k, int32_t v)
+{
+    lumip_add(c, o, val, k, false);
+    if (k == LUMIP_VALUE_ARC) s_fp[s_n_fp - 1].anim_target = v;
 }
 

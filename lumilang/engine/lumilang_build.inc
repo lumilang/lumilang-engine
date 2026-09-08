@@ -521,7 +521,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
         /* Only when a widget actually took the number. The range is the
          * document's and does not move, so the patch re-sets the value alone.
          */
-        if (k && state_binding(val)) lumip_add(c, o, val, k, false);
+        if (k && state_binding(val)) lumip_add_value(c, o, val, k, v);
     }
 
     lumiv_t txt = P(c, node, LUMIK_TEXT);

@@ -325,6 +325,140 @@ static int32_t bound_value(const ctx_t *c, lumiv_t val)
     return lumiv_is_num(n) ? lumiv_int(n, min) : min;
 }
 
+/* @req UI-28 - the seconds ring sweeps between ticks rather than jumping.
+ *
+ * `lv_arc_set_value()` has no `LV_ANIM_ON` path the way bar/slider do (there
+ * is no `lv_arc_set_value_with_anim()` in this LVGL), so an arc that should
+ * move smoothly needs its own `lv_anim_t`. Retargeting is what makes this
+ * safe to call on every patch rather than only when nothing was already
+ * animating: `lv_anim_start()`'s own `early_apply` (default on) tears down a
+ * prior animation on the same (var, exec_cb) pair before starting the new
+ * one, picking up from wherever the arc actually is - the same "read the
+ * widget, not a remembered value" rule `fast_patch()` already applies to
+ * everything else. Measured (research/neon-watchface.md §9.2): at most one
+ * animation is ever running against a given arc.
+ *
+ * THE COST IS NOT ~5% - that figure was a bare, unstyled probe arc measured
+ * without a real redraw in the loop, and it does not survive contact with
+ * the shipped, styled, 166px halo arc under the render mode the board
+ * actually uses (`RENDER_MODE_PARTIAL`, not the `_FULL` two host rigs used
+ * first). Reconciled measurement: research/neon-watchface.md §9 (the
+ * `RENDER_MODE_FULL` host rig this branch's own `tick_bracket` used, ~20x)
+ * and research/arc-glow-options.md §5 (a second, independent
+ * `RENDER_MODE_PARTIAL` probe matching the board's own banded buffers,
+ * 5.73x guarded / 24.0x unguarded) agree on the mechanism and disagree only
+ * on the render-mode-dependent multiplier - a real redraw costs about the
+ * same whether the arc moved 1 degree or 60, so animating at 30fps instead
+ * of patching once a second is several times the redraw count and several
+ * times the cost, not a percentage add-on. See UI-28's own `need` for the
+ * number this shipped with.
+ *
+ * The guard below is arc-glow-options.md §5's own finding, folded in here
+ * rather than left as follow-up: `lv_arc_set_end_angle()` invalidates and
+ * redraws even when the angle it was just given is the one it already has
+ * (no early-return in that LVGL version), and at 30fps a slow sweep spends
+ * most of its frames re-asserting a value that already rounds to the same
+ * arc angle - four frames in five, on a 60-second dial. Skipping the LVGL
+ * call entirely when the wrapped value has not moved since the last frame
+ * measured 4.2x (312M -> 74.6M Ir/minute, same report) and costs nothing the
+ * discrete path did not already pay for (fast_patch's own outer guard does
+ * the same check once a second; this is that check run once a frame).
+ *
+ * The exec_cb takes the arc's own configured range (`lv_arc_get_min/max_
+ * value()`) and wraps into it with modulo arithmetic, which is what makes
+ * a minute turning (59 -> 0) sweep forward through the top of the dial
+ * instead of animating backward across the whole ring: fast_patch() below
+ * picks whichever direction - forward or backward - covers fewer steps
+ * around the range, so a same-direction run of values also still animates
+ * in the direction it has been moving. */
+#define LUMILANG_ARC_ANIM_MS 1000
+
+/* Two getter calls, needed at both ends of the animation - the sweep's
+ * shorter-direction choice and the exec_cb's per-frame wrap. One place. */
+static void arc_range(lv_obj_t *obj, int32_t *min, int32_t *range)
+{
+    *min = lv_arc_get_min_value(obj);
+    *range = lv_arc_get_max_value(obj) - *min;
+}
+
+/* Whether this arc IS its own full circle, the same way
+ * lumilang_style.inc's apply_arc_sweep() decides it at build time:
+ * `arc_from == arc_to` sets exactly `lv_arc_set_bg_angles(o, 0, 360)`;
+ * anything else is a real partial arc with a drawn gap between its ends.
+ * Wraparound only makes sense on the former - a partial arc's "short way
+ * around" runs straight across the gap nothing is drawn in, which is a
+ * silently broken animation the moment a face configures one. Read back
+ * from the widget rather than cached, matching every other read in this
+ * file's "the widget is the truth" rule. */
+static bool arc_is_full_circle(lv_obj_t *obj)
+{
+    return (int32_t) lv_arc_get_bg_angle_end(obj)
+         - (int32_t) lv_arc_get_bg_angle_start(obj) == 360;
+}
+
+static void arc_anim_exec_cb(void *var, int32_t v)
+{
+    lv_obj_t *obj = (lv_obj_t *) var;
+    int32_t out = v;
+    if (arc_is_full_circle(obj)) {
+        int32_t min, range;
+        arc_range(obj, &min, &range);
+        out = range > 0 ? ((v - min) % range + range) % range + min : min;
+    }
+    /* research/arc-glow-options.md §5's 4.2x guard: most frames of a slow
+     * sweep round to the value already on screen, and lv_arc_set_value()
+     * (via lv_arc_set_end_angle()) redraws unconditionally even then. */
+    if (lv_arc_get_value(obj) != out) {
+        lv_arc_set_value(obj, out);
+    }
+}
+
+/* Start (or retarget) a sweep from the arc's current value to `v`. On a
+ * full circle, that takes whichever of the two directions around the
+ * arc's own range is shorter - see the @req UI-28 comment above
+ * fast_patch() for why. A real partial arc has no "around" to be short
+ * about - old and v are both already inside its one valid range, so it
+ * animates directly between them, the same as a bar or a slider would. */
+static void arc_animate_to(lv_obj_t *obj, int32_t v)
+{
+    int32_t old = lv_arc_get_value(obj);
+    int32_t target = v;
+    if (arc_is_full_circle(obj)) {
+        int32_t min, range;
+        arc_range(obj, &min, &range);
+        if (range > 0) {
+            int32_t fwd = ((v - old) % range + range) % range;
+            int32_t bwd = range - fwd;
+            target = (fwd <= bwd) ? old + fwd : old - bwd;
+        }
+    }
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, obj);
+    lv_anim_set_exec_cb(&a, arc_anim_exec_cb);
+    lv_anim_set_values(&a, old, target);
+    lv_anim_set_duration(&a, LUMILANG_ARC_ANIM_MS);
+    lv_anim_start(&a);
+}
+
+/* @req UI-28 - the LUMIP_VALUE_ARC case's own body, pulled out of
+ * fast_patch() so that a requirement's comment and logic land here
+ * instead of growing the length of a function complexcheck already
+ * tracks. The LIVE value (lv_arc_get_value) is wherever a sweep in
+ * flight currently is, not where it is headed; two bound values patching
+ * in the same second (this arc's, and something else's) would otherwise
+ * see the arc "still not at v" on every unrelated patch and restart the
+ * same sweep over and over. anim_target is the last value this code
+ * actually asked for, so a repeat of that request is recognised as one. */
+static void patch_arc_value(lumip_entry_t *e, int32_t v, int *moved)
+{
+    if (e->anim_target != v) {
+        arc_animate_to(e->obj, v);
+        e->anim_target = v;
+        (*moved)++;
+    }
+}
+
 /* Re-resolve what the last build read out of the state and move only what
  * moved. Returns false having changed NOTHING, so the caller can fall back with
  * the glass as it found it - which is why it is TWO PASSES.
@@ -355,7 +489,7 @@ static bool fast_patch(luminode_doc_t *state, int *moved)
     }
 
     for (int i = 0; i < s_n_fp; i++) {
-        const lumip_entry_t *e = &s_fp[i];
+        lumip_entry_t *e = &s_fp[i];
         lumiv_t binding = lumiv_of(s_doc_owned, e->binding);
         switch (e->kind) {
         case LUMIP_TEXT:
@@ -369,14 +503,9 @@ static bool fast_patch(luminode_doc_t *state, int *moved)
             }
             break;
         }
-        case LUMIP_VALUE_ARC: {
-            int32_t v = bound_value(&c, binding);
-            if (lv_arc_get_value(e->obj) != v) {
-                lv_arc_set_value(e->obj, v);
-                (*moved)++;
-            }
+        case LUMIP_VALUE_ARC:
+            patch_arc_value(e, bound_value(&c, binding), moved);
             break;
-        }
         case LUMIP_VALUE_BAR: {
             int32_t v = bound_value(&c, binding);
             if (lv_bar_get_value(e->obj) != v) {
