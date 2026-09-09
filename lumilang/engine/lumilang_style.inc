@@ -37,7 +37,9 @@ static void hairline_if_no_ladder(const ctx_t *c, lv_obj_t *o, lumiv_t st,
 static const unsigned char STYLE_PAINT_ID[] = {
     LUMIK_BG, LUMIK_COLOR, LUMIK_BORDER, LUMIK_BORDER_W, LUMIK_RADIUS, LUMIK_PAD, LUMIK_OPA, LUMIK_FONT,
     LUMIK_ARC_COLOR, LUMIK_ARC_BG, LUMIK_ARC_W, LUMIK_ARC_FROM, LUMIK_ARC_TO, LUMIK_ARC_KNOB,
-    LUMIK_ARC_MODE, LUMIK_LINE_COLOR, LUMIK_LINE_W,
+    LUMIK_ARC_MODE,
+    LUMIK_SCALE_COLOR, LUMIK_SCALE_W, LUMIK_SCALE_TICK_LEN,
+    LUMIK_LINE_COLOR, LUMIK_LINE_W,
 };
 #define N_STYLE_PAINT (sizeof(STYLE_PAINT_ID) / sizeof(STYLE_PAINT_ID[0]))
 
@@ -107,6 +109,40 @@ static void apply_arc_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
         lv_arc_set_mode(o, m == LUMIVV_REVERSE     ? LV_ARC_MODE_REVERSE
                          : m == LUMIVV_SYMMETRICAL ? LV_ARC_MODE_SYMMETRICAL
                                                 : LV_ARC_MODE_NORMAL);
+    }
+}
+
+/* A scale has no lit/unlit split the way an arc does - it draws ticks, not a
+ * swept fill - so one colour and one weight cover the ring and every tick.
+ * LV_PART_MAIN reads `line_color`/`line_width` in a linear mode and
+ * `arc_color`/`arc_width` in a round one (lv_scale.c's own draw code, read
+ * at the vendored commit); both are set so the property means the same
+ * thing whichever `scale_mode` the node picked. @req UI-31 */
+static void apply_scale_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
+{
+    if (!lv_obj_check_type(o, &lv_scale_class)) return;
+    lumiv_t v;
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_SCALE_COLOR))) {
+        lv_color_t col = token_of(v);
+        lv_obj_set_style_line_color(o, col, LV_PART_MAIN);
+        lv_obj_set_style_arc_color(o, col, LV_PART_MAIN);
+        lv_obj_set_style_line_color(o, col, LV_PART_INDICATOR);
+        lv_obj_set_style_line_color(o, col, LV_PART_ITEMS);
+    }
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_SCALE_W))) {
+        int32_t w = length_of(c, v, LUMIK_SCALE_W, "style", 0);
+        lv_obj_set_style_arc_width(o, w, LV_PART_MAIN);
+        lv_obj_set_style_line_width(o, w, LV_PART_MAIN);
+        lv_obj_set_style_line_width(o, w, LV_PART_INDICATOR);
+        lv_obj_set_style_line_width(o, w, LV_PART_ITEMS);
+    }
+    /* Minor ticks at three fifths of the major length - a fixed ratio, not a
+     * second document property, so the parameter set the budget prices stays
+     * closed (SPEC.md's scale section). */
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_SCALE_TICK_LEN))) {
+        int32_t len = length_of(c, v, LUMIK_SCALE_TICK_LEN, "style", 0);
+        lv_obj_set_style_length(o, len, LV_PART_INDICATOR);
+        lv_obj_set_style_length(o, len * 3 / 5, LV_PART_ITEMS);
     }
 }
 
@@ -482,6 +518,7 @@ static void apply_style_obj(ctx_t *c, lv_obj_t *o, lumiv_t st)
     }
 
     apply_arc_style(c, o, st, when);
+    apply_scale_style(c, o, st, when);
     apply_line_style(c, o, st, when);
 }
 

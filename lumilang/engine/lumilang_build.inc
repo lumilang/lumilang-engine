@@ -11,6 +11,17 @@
 
 /* ----------------------------------------------------------------- build -- */
 
+/* @req UI-31 - the schema's own `maxItems`/`maximum` bounds on `scale_needles`
+ * and `scale_ticks` (lumilang.schema.json), restated here because the firmware
+ * parses the wire document itself and does not re-run jsonschema against it -
+ * a build must not trust that every document it is handed already passed
+ * lumilangcheck. Ticks cost no extra widget regardless of count (computed in
+ * lv_scale's own draw event), so this bound is a sanity ceiling and not a
+ * budget one; needles cost one lv_line_create() apiece, and it IS the
+ * budget's own ceiling (lumilang_budget.inc's cost_walk()). */
+#define LUMILANG_SCALE_MAX_TICKS 121
+#define LUMILANG_SCALE_MAX_NEEDLES 4
+
 /* The three knobs on the `each` object itself. None goes through P(): they
  * describe how the list behaves, not a per-class presentation choice, so a
  * class cannot patch them. @req UI-15 */
@@ -475,6 +486,194 @@ static void resolve_line_nudges(lv_obj_t *parent)
  * knob, a line's own percentage-of-box shape) - factored out of build()
  * itself so each one costs this function one call, not three branches
  * (tools/complexcheck.py's own gate on build()). */
+/* @req UI-31 - the `mode` string to LVGL's enum, split out of build_scale()
+ * so the switch's five case labels are not also build()'s own CCN by way of
+ * build_scale(). */
+static lv_scale_mode_t scale_mode_of(lumiv_t mode_v)
+{
+    if (!lumiv_is_str(mode_v)) return LV_SCALE_MODE_ROUND_INNER;
+    switch (lumiv_vocab(mode_v)) {
+    case LUMIVV_ROUND_OUTER:       return LV_SCALE_MODE_ROUND_OUTER;
+    case LUMIVV_HORIZONTAL_TOP:    return LV_SCALE_MODE_HORIZONTAL_TOP;
+    case LUMIVV_HORIZONTAL_BOTTOM: return LV_SCALE_MODE_HORIZONTAL_BOTTOM;
+    case LUMIVV_VERTICAL_LEFT:     return LV_SCALE_MODE_VERTICAL_LEFT;
+    case LUMIVV_VERTICAL_RIGHT:    return LV_SCALE_MODE_VERTICAL_RIGHT;
+    default:                    return LV_SCALE_MODE_ROUND_INNER;
+    }
+}
+
+/* One flat sibling of the scale - a plain lv_line_create(o), positioned by
+ * value the same way lv_example_scale_6.c (LVGL's own clock example) does.
+ * @req UI-31 */
+static void build_scale_needle(ctx_t *c, lv_obj_t *o, lumiv_t nd, int32_t smin)
+{
+    lv_obj_t *needle = batch_rearm(lv_line_create(o));
+    int32_t len = lumiv_int(lumiv_get(nd, LUMIK_LENGTH), -20);
+    int32_t w = lumiv_int(lumiv_get(nd, LUMIK_WIDTH), 3);
+    lumiv_t colv = lumiv_get(nd, LUMIK_COLOR);
+    lumiv_t rv = lumiv_get(nd, LUMIK_ROUNDED);
+    bool rounded = !lumiv_ok(rv) || lumiv_is_true(rv);
+    lv_obj_set_style_line_width(needle, w, LV_PART_MAIN);
+    lv_obj_set_style_line_rounded(needle, rounded, LV_PART_MAIN);
+    lv_obj_set_style_line_color(needle,
+        lumiv_ok(colv) ? token_of(colv) : lumilang_token("accent"),
+        LV_PART_MAIN);
+    /* No lumip_entry_t field for a needle's length (patch time needs it
+     * too, in scale_needle_anim_exec_cb - lumilang.c): it does not
+     * change once built, so it rides on a local style property
+     * instead of growing the fixed-size s_fp table for every needle
+     * whether bound or not. LV_STYLE_LENGTH specifically, and not
+     * `user_data`: every widget's user_data already holds its
+     * document id as a bare `const char *` (lumilang_action.inc's
+     * name_of(), read by lumilang_dump.c's tree walker and by every
+     * on_tap/on_change handler) - overwriting it with an encoded
+     * integer crashed the tree dump the moment it tried to read a
+     * needle's "name" back as a string (`Guru Meditation Error:
+     * Load access fault` in lumilang_dump.c's json_str(), on real
+     * QEMU, past a green tinylab - a plain lv_line never reads
+     * LV_STYLE_LENGTH for its own drawing, so it is otherwise inert
+     * scratch storage here, the same way scale_tick_len already
+     * uses it on the scale itself. */
+    lv_obj_set_style_length(needle, len, LV_PART_MAIN);
+
+    lumiv_t val2 = lumiv_get(nd, LUMIK_VALUE);
+    lumiv_t nv = bound(c, val2);
+    int32_t v2 = lumiv_is_num(nv) ? lumiv_int(nv, smin) : smin;
+    lv_scale_set_line_needle_value(o, needle, len, v2);
+    batch_finish(needle);
+    c->rep->nodes++;
+    if (state_binding(val2))
+        lumip_add_value(c, needle, val2, LUMIP_VALUE_SCALE_NEEDLE, v2);
+}
+
+/* Flat siblings of the scale, never nested and never lumilang document
+ * children. @req UI-31 */
+static void build_scale_needles(ctx_t *c, lv_obj_t *o, lumiv_t node, int32_t smin)
+{
+    int idx = 0;
+    LUMIV_FOREACH(nd, P(c, node, LUMIK_SCALE_NEEDLES)) {
+        if (idx >= LUMILANG_SCALE_MAX_NEEDLES || !lumiv_is_obj(nd)) break;
+        build_scale_needle(c, o, nd, smin);
+        idx++;
+    }
+}
+
+/* @req UI-31. `scale` carries no single `value` of its own - a dial has a
+ * RANGE and any number of needles, not one number - so it takes this block
+ * instead of build()'s generic `value` handling above it. Split out of
+ * build() itself (lumilang_build.inc's own CCN gate - the same reasoning
+ * `value_display` above already follows) once the scale+line merge pushed
+ * build() over the complexity gate. */
+static void build_scale(ctx_t *c, lv_obj_t *o, lumiv_t node)
+{
+    lumiv_t mode_v = P(c, node, LUMIK_SCALE_MODE);
+    lv_scale_mode_t mode = scale_mode_of(mode_v);
+    lv_scale_set_mode(o, mode);
+    /* LVGL's own default is `true` (lv_scale_constructor()) - a round
+     * dial usually wants it off, a linear gauge usually wants it left
+     * alone, so this reads the document rather than picking one. */
+    lumiv_t labels_v = P(c, node, LUMIK_SCALE_LABELS);
+    if (lumiv_ok(labels_v))
+        lv_scale_set_label_show(o, lumiv_is_true(labels_v));
+
+    int32_t smin = lumiv_int(P(c, node, LUMIK_SCALE_MIN), 0);
+    int32_t smax = lumiv_int(P(c, node, LUMIK_SCALE_MAX), 100);
+    lv_scale_set_range(o, smin, smax);
+
+    int32_t ticks = lumiv_int(P(c, node, LUMIK_SCALE_TICKS), 6);
+    if (ticks < 2) ticks = 2;
+    if (ticks > LUMILANG_SCALE_MAX_TICKS) ticks = LUMILANG_SCALE_MAX_TICKS;
+    lv_scale_set_total_tick_count(o, ticks);
+
+    int32_t major = lumiv_int(P(c, node, LUMIK_SCALE_MAJOR_EVERY), 1);
+    lv_scale_set_major_tick_every(o, major < 1 ? 1 : major);
+
+    bool round = mode == LV_SCALE_MODE_ROUND_INNER
+              || mode == LV_SCALE_MODE_ROUND_OUTER;
+    if (round) {
+        lv_scale_set_angle_range(o,
+            (uint32_t) lumiv_int(P(c, node, LUMIK_SCALE_ANGLE), 360));
+        lv_scale_set_rotation(o, lumiv_int(P(c, node, LUMIK_SCALE_ROTATION), 270));
+    }
+
+    build_scale_needles(c, o, node, smin);
+}
+
+/* A label's own long-mode/line-clamp/align handling - split out of
+ * build_text() below (lumilang_build.inc's own CCN gate). */
+static void build_label_text(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t txt, const char *str)
+{
+    lv_label_set_text(o, str ? str : "");
+    /* A label always exists whatever the state resolves to, so this is
+     * a value entry with no condition on it. */
+    if (state_binding(txt)) lumip_add(c, o, txt, LUMIP_TEXT, false);
+
+    /* LVGL's default is to wrap forever, drawing the second line over
+     * the row below. `lines` is expressed as a HEIGHT because LVGL has
+     * no line count: DOTS truncates to the height the object has, so a
+     * max height of N lines is exactly "N lines, then dots". */
+    lumiv_t ov = P(c, node, LUMIK_OVERFLOW), ln = P(c, node, LUMIK_LINES);
+    int lines = lumiv_is_num(ln) && lumiv_int(ln, 0) >= 1 ? lumiv_int(ln, 0) : 0;
+    int mode = lumiv_is_str(ov) ? lumiv_vocab(ov)
+             : (lines > 1 ? (int) LUMIVV_WRAP : (int) LUMIVV_ELLIPSIS);
+    if (mode == LUMIVV_CLIP)      lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_CLIP);
+    else if (mode == LUMIVV_WRAP) lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_WRAP);
+    else                       lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_DOTS);
+    if (lines > 0 || mode != LUMIVV_WRAP) {
+        const lv_font_t *f = lv_obj_get_style_text_font(o, LV_PART_MAIN);
+        int32_t lh = lv_font_get_line_height(f) +
+                     lv_obj_get_style_text_line_space(o, LV_PART_MAIN);
+        int32_t n = lines > 0 ? lines : 1;
+        /* The OBJECT's height, not the text's: a padded label capped at
+         * one bare line height left no room, and DOTS then drew
+         * nothing at all. */
+        int32_t chrome = lv_obj_get_style_pad_top(o, LV_PART_MAIN) +
+                         lv_obj_get_style_pad_bottom(o, LV_PART_MAIN) +
+                         2 * lv_obj_get_style_border_width(o, LV_PART_MAIN);
+        lv_obj_set_style_max_height(o, n * lh + chrome, LV_PART_MAIN);
+    }
+    lumiv_t ta = P(c, node, LUMIK_TEXT_ALIGN);
+    if (lumiv_is_str(ta)) {
+        lv_obj_set_style_text_align(o,
+            lumiv_vocab(ta) == LUMIVV_CENTER ? LV_TEXT_ALIGN_CENTER
+          : lumiv_vocab(ta) == LUMIVV_END    ? LV_TEXT_ALIGN_RIGHT
+          : LV_TEXT_ALIGN_LEFT, LV_PART_MAIN);
+    }
+}
+
+/* --- value and text --- everything build()'s own dispatch does with a
+ * document's `text` property, split out of build() itself (its own CCN
+ * gate, the same reasoning build_scale() above already follows). */
+static void build_text(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
+{
+    lumiv_t txt = P(c, node, LUMIK_TEXT);
+    if (!lumiv_ok(txt)) return;
+    lumiv_t sv = lumiv_is_obj(txt) ? bound(c, txt) : txt;
+    bool has_str = lumiv_is_str(sv);
+    /* LVGL copies the text, so a stack buffer is its whole lifetime. */
+    char tb[LUMILANG_TEXT_MAX];
+    const char *str = has_str ? lumiv_text(sv, tb, sizeof tb) : NULL;
+    if (t == LUMIVV_LABEL) {
+        build_label_text(c, o, node, txt, str);
+    } else if (str) {
+        /* The one place a child is positioned rather than flowed. */
+        lv_obj_t *l = batch_rearm(lv_label_create(o));
+        lv_label_set_text(l, str);
+        lv_obj_center(l);
+        apply_styles(c, l, node);
+        batch_finish(l);
+        c->rep->nodes++;
+        /* This label exists only because the text resolved to a string, and
+         * the patch keeps that side condition. */
+        if (state_binding(txt)) lumip_add(c, l, txt, LUMIP_TEXT_SUB, true);
+    } else if (state_binding(txt)) {
+        /* Resolved to nothing, so no label was made. A later state with a
+         * string is a widget APPEARING, which the recording cannot express:
+         * there is no widget to hang the entry on. */
+        if (c->record) lumip_stop_recording();
+    }
+}
+
 static void size_default(lumiv_t wv, lumiv_t hv, int32_t dw, int32_t dh,
                          int32_t *w, int32_t *h)
 {
@@ -545,6 +744,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
     else if (t == LUMIVV_BAR)      { o = lv_bar_create(parent); value_display = true; }
     else if (t == LUMIVV_SLIDER)   o = lv_slider_create(parent);
     else if (t == LUMIVV_TOGGLE)   o = lv_switch_create(parent);
+    else if (t == LUMIVV_SCALE)    { o = lv_scale_create(parent); value_display = true; }
     /* No lv_line_create(): a `line` draws itself onto a plain lv_obj
      * (build_line_points() below registers the LV_EVENT_DRAW_MAIN handler
      * that does it), the same primitive LVGL's own lv_scale.c ticks use.
@@ -624,6 +824,17 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
         lv_obj_set_style_bg_color(o, lumilang_token("surface3"),
                                   LV_PART_MAIN | LV_STATE_PRESSED);
         hairline_if_no_ladder(c, o, lumiv_none(), lumiv_none(), LUMIVV_SURFACE2);
+    } else if (t == LUMIVV_SCALE) {
+        /* No unlit/lit split (apply_scale_style()'s own comment says why),
+         * so one default per part: the ring/track dim like an unswept arc,
+         * major ticks readable, minor ticks quieter. A class's `scale_color`
+         * overrides all three at once. */
+        lv_obj_set_style_bg_opa(o, LV_OPA_TRANSP, LV_PART_MAIN);
+        lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
+        lv_obj_set_style_line_color(o, lumilang_token("surface3"), LV_PART_MAIN);
+        lv_obj_set_style_arc_color(o, lumilang_token("surface3"), LV_PART_MAIN);
+        lv_obj_set_style_line_color(o, lumilang_token("fg"), LV_PART_INDICATOR);
+        lv_obj_set_style_line_color(o, lumilang_token("muted"), LV_PART_ITEMS);
     }
 
     /* Before anything else, so the log reads top-down like the document. The
@@ -829,68 +1040,16 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
         if (k && state_binding(val)) lumip_add_value(c, o, val, k, v);
     }
 
-    lumiv_t txt = P(c, node, LUMIK_TEXT);
-    if (lumiv_ok(txt)) {
-        lumiv_t sv = lumiv_is_obj(txt) ? bound(c, txt) : txt;
-        bool has_str = lumiv_is_str(sv);
-        /* LVGL copies the text, so a stack buffer is its whole lifetime. */
-        char tb[LUMILANG_TEXT_MAX];
-        const char *str = has_str ? lumiv_text(sv, tb, sizeof tb) : NULL;
-        if (t == LUMIVV_LABEL) {
-            lv_label_set_text(o, str ? str : "");
-            /* A label always exists whatever the state resolves to, so this is
-             * a value entry with no condition on it. */
-            if (state_binding(txt)) lumip_add(c, o, txt, LUMIP_TEXT, false);
-
-            /* LVGL's default is to wrap forever, drawing the second line over
-             * the row below. `lines` is expressed as a HEIGHT because LVGL has
-             * no line count: DOTS truncates to the height the object has, so a
-             * max height of N lines is exactly "N lines, then dots". */
-            lumiv_t ov = P(c, node, LUMIK_OVERFLOW), ln = P(c, node, LUMIK_LINES);
-            int lines = lumiv_is_num(ln) && lumiv_int(ln, 0) >= 1 ? lumiv_int(ln, 0) : 0;
-            int mode = lumiv_is_str(ov) ? lumiv_vocab(ov)
-                     : (lines > 1 ? (int) LUMIVV_WRAP : (int) LUMIVV_ELLIPSIS);
-            if (mode == LUMIVV_CLIP)      lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_CLIP);
-            else if (mode == LUMIVV_WRAP) lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_WRAP);
-            else                       lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_DOTS);
-            if (lines > 0 || mode != LUMIVV_WRAP) {
-                const lv_font_t *f = lv_obj_get_style_text_font(o, LV_PART_MAIN);
-                int32_t lh = lv_font_get_line_height(f) +
-                             lv_obj_get_style_text_line_space(o, LV_PART_MAIN);
-                int32_t n = lines > 0 ? lines : 1;
-                /* The OBJECT's height, not the text's: a padded label capped at
-                 * one bare line height left no room, and DOTS then drew
-                 * nothing at all. */
-                int32_t chrome = lv_obj_get_style_pad_top(o, LV_PART_MAIN) +
-                                 lv_obj_get_style_pad_bottom(o, LV_PART_MAIN) +
-                                 2 * lv_obj_get_style_border_width(o, LV_PART_MAIN);
-                lv_obj_set_style_max_height(o, n * lh + chrome, LV_PART_MAIN);
-            }
-            lumiv_t ta = P(c, node, LUMIK_TEXT_ALIGN);
-            if (lumiv_is_str(ta)) {
-                lv_obj_set_style_text_align(o,
-                    lumiv_vocab(ta) == LUMIVV_CENTER ? LV_TEXT_ALIGN_CENTER
-                  : lumiv_vocab(ta) == LUMIVV_END    ? LV_TEXT_ALIGN_RIGHT
-                  : LV_TEXT_ALIGN_LEFT, LV_PART_MAIN);
-            }
-        } else if (str) {
-            /* The one place a child is positioned rather than flowed. */
-            lv_obj_t *l = batch_rearm(lv_label_create(o));
-            lv_label_set_text(l, str);
-            lv_obj_center(l);
-            apply_styles(c, l, node);
-            batch_finish(l);
-            c->rep->nodes++;
-            /* This label exists only because the text resolved to a string, and
-             * the patch keeps that side condition. */
-            if (state_binding(txt)) lumip_add(c, l, txt, LUMIP_TEXT_SUB, true);
-        } else if (state_binding(txt)) {
-            /* Resolved to nothing, so no label was made. A later state with a
-             * string is a widget APPEARING, which the recording cannot express:
-             * there is no widget to hang the entry on. */
-            if (c->record) lumip_stop_recording();
-        }
+    /* --- scale: ticks (zero extra objects) and needles (one lv_line each) --
+     * @req UI-31. `scale` carries no single `value` of its own - a dial has a
+     * RANGE and any number of needles, not one number - so it takes the
+     * generic `value` block above not at all and build_scale() instead
+     * (split out below build()'s own CCN gate). */
+    if (t == LUMIVV_SCALE) {
+        build_scale(c, o, node);
     }
+
+    build_text(c, o, node, t);
 
     /* --- actions --- */
     lumiv_t on = P(c, node, LUMIK_ON);
@@ -910,10 +1069,13 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
     /* A value DISPLAY takes no press. LVGL makes arc and bar clickable in
      * their constructors, SPEC.md section 2 divides them the way LVGL does
      * not, and no document property says "not a control". Only when the
-     * node carries no action of its own. `line` joined this on UI-32's own
-     * real-QEMU boot: several stacked as siblings over a tappable ancestor
-     * silently ate every tap otherwise (`requirements/UI-32.md` has the
-     * account). @req UI-2 @req UI-10 @req UI-32 */
+     * node carries no action of its own. `scale` and `line` both joined
+     * this the same way, independently, each on its own real-QEMU boot: a
+     * clickable widget sitting where a tap lands eats the click as its own
+     * focus/press rather than letting it bubble to a clickable ancestor
+     * with an action of its own (`requirements/UI-31.md` and
+     * `requirements/UI-32.md` each have the account). @req UI-2 @req UI-10
+     * @req UI-31 @req UI-32 */
     if (value_display && !lumiv_ok(P(c, node, LUMIK_ON))) {
         lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
     }

@@ -159,6 +159,20 @@ def walk_doc(doc):
         yield from walk(root, path)
 
 
+def _scale_bindings(node):
+    """@req UI-31 - a needle's own `value` is the one binding site inside
+    an array property; every other bound key in the schema sits directly on
+    the node, which bindings_of()'s own generic scan already covers. Split
+    out so its own loop and checks are not also bindings_of()'s CCN."""
+    v = node.get("scale_needles")
+    if not isinstance(v, list):
+        return
+    for i, needle in enumerate(v):
+        val = isinstance(needle, dict) and needle.get("value")
+        if isinstance(val, dict) and "$" in val:
+            yield f"scale_needles/{i}/value", val["$"]
+
+
 def bindings_of(node):
     """Every {"$": key} anywhere in this node's own properties - a bound
     value, a conditional style, an `each` source, an emit chosen from the
@@ -174,6 +188,7 @@ def bindings_of(node):
             for trig, act in v.items():
                 if isinstance(act, dict) and isinstance(act.get("emit"), dict):
                     yield f"on.{trig}", act["emit"]["$"]
+    yield from _scale_bindings(node)
 
 
 def style_refs(node):
@@ -371,6 +386,13 @@ def count_nodes(node):
     own = 1
     if node.get("t") in ("button", "arc") and "text" in node:
         own += 1
+    if node.get("t") == "scale":
+        # @req UI-31 - one lv_line_create() per needle (lumilang_build.inc's
+        # build()), a flat sibling of the scale rather than a document child,
+        # so it does not arrive through `children`/`each` the way every other
+        # extra widget here does. `scale_needles`' own `maxItems: 4`
+        # (lumilang.schema.json) is what keeps this arithmetic, not a guess.
+        own += len(node.get("scale_needles", []))
     kids = node.get("children", [])
     if "each" in node and kids:
         return own + each_window(node) * count_nodes(kids[0])
@@ -764,6 +786,7 @@ PAINT_KEYS = frozenset(("bg", "border", "border_w", "color", "font", "opa",
                         "pad", "radius",
                         "arc_color", "arc_bg", "arc_w", "arc_from",
                         "arc_to", "arc_knob", "arc_mode",
+                        "scale_color", "scale_w", "scale_tick_len",
                         "line_color", "line_w"))
 
 # LVGL 9.4 on a 32-bit target: a style-list entry on an object is 12 bytes, a
@@ -1603,6 +1626,41 @@ def _style_names(ref, depth=0):
             yield from _style_names(ref.get(k), depth + 1)
 
 
+def check_scale(doc, problems):
+    """Two ways a `scale`'s needles silently draw nothing at all.
+
+    `lv_scale_set_line_needle_value()` is a no-op - unconditionally, in
+    LVGL's own source, not a LumiLang restriction - on any `scale_mode` but
+    `round_inner`/`round_outer`, and again if the scale's own width and
+    height differ. Both refuse before drawing anything, and a document that
+    hit either would see an empty dial with nothing in the report to say
+    why - named here because nothing else would. @req UI-31
+    """
+    for path, n in walk_doc(doc):
+        if n.get("t") != "scale" or not n.get("scale_needles"):
+            continue
+        eff = _patched(doc, n, None)
+        mode = eff.get("scale_mode", "round_inner")
+        if mode not in ("round_inner", "round_outer"):
+            problems.append(("warn", f"{path}: scale_needles on scale_mode "
+                             f"'{mode}' draw nothing - LVGL positions a "
+                             f"needle on a round scale only"))
+            continue
+        w, h = eff.get("w"), eff.get("h")
+        # Comparable only when stated the same way ("22mm" vs "22mm", or
+        # two bare pixel counts) - "20mm" and a pixel count that happens to
+        # equal it at this document's dpi are not resolvable here without
+        # redoing size_of()'s own unit conversion, and a false warning on a
+        # genuinely square scale is worse than missing a genuinely unequal
+        # one expressed in mixed units.
+        comparable = (isinstance(w, int) and isinstance(h, int)) or \
+                     (isinstance(w, str) and isinstance(h, str))
+        if w is not None and h is not None and comparable and w != h:
+            problems.append(("warn", f"{path}: scale_needles on a "
+                             f"{w}x{h} scale draw nothing - LVGL positions "
+                             f"a needle only when width and height match"))
+
+
 # --- lines --------------------------------------------------------------
 
 LINE_KEYS = ("line_color", "line_w")
@@ -1712,6 +1770,7 @@ def main():
 
     check_ids(doc, problems)
     check_arc(doc, problems)
+    check_scale(doc, problems)
     check_line(doc, problems)
     check_layers(doc, problems)
     check_percent(doc, problems)

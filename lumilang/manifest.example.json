@@ -22,6 +22,7 @@
     "bar",
     "slider",
     "toggle",
+    "scale",
     "line"
   ],
   "actions": [
@@ -96,6 +97,9 @@
     "arc_to",
     "arc_knob",
     "arc_mode",
+    "scale_color",
+    "scale_w",
+    "scale_tick_len",
     "line_color",
     "line_w",
     "w",

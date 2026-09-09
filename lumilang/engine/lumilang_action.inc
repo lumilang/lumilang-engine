@@ -235,7 +235,8 @@ static const char *action_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
  * exists to stop. lumilang/test_lumilang.py holds it against the schema, and
  * panel/test/test_lumilang_action.c against the report. @req FMT-1 */
 enum { K_BOX = 1, K_SPACER = 2, K_LABEL = 4, K_BUTTON = 8, K_ARC = 16,
-       K_BAR = 32, K_SLIDER = 64, K_TOGGLE = 128, K_LINE = 256,
+       K_BAR = 32, K_SLIDER = 64, K_TOGGLE = 128, K_SCALE = 256,
+       K_LINE = 512,
        K_ANY = 0xFFFF };
 #define K_VALUE (K_ARC | K_BAR | K_SLIDER | K_TOGGLE)
 
@@ -246,8 +247,9 @@ enum { K_BOX = 1, K_SPACER = 2, K_LABEL = 4, K_BUTTON = 8, K_ARC = 16,
  * check if this table (or K_ANY itself) stayed 8 bits wide. Sixteen bits
  * hold up to sixteen single-bit kinds; the widget-expansion plan needs at
  * most fourteen, so there is still room to spare, at a cost of 82 bytes of
- * flash (.rodata) - see research/lumilang-widget-expansion-design.md §0. No
- * new node kind lands here; this widens headroom for ones that will.
+ * flash (.rodata) - see research/lumilang-widget-expansion-design.md §0. No new
+ * node kind landed with the widening itself; `K_SCALE` (@req UI-31) is the
+ * first to actually spend the headroom it bought.
  *
  * `cols` and `span` are deliberately absent: build() names them itself,
  * better - and still reports them, which test_lumilang_action.c checks, because
@@ -270,6 +272,11 @@ static const uint16_t KNOWN_KINDS[LUMIK__COUNT] = {
     [LUMIK_VALUE] = K_VALUE,
     [LUMIK_POINTS] = K_LINE, [LUMIK_NEEDLE] = K_LINE, [LUMIK_TICKS] = K_LINE,
     [LUMIK_TRANSITION] = K_ANY, [LUMIK_MOTION] = K_ANY,
+    [LUMIK_SCALE_MODE] = K_SCALE, [LUMIK_SCALE_MIN] = K_SCALE,
+    [LUMIK_SCALE_MAX] = K_SCALE, [LUMIK_SCALE_TICKS] = K_SCALE,
+    [LUMIK_SCALE_MAJOR_EVERY] = K_SCALE, [LUMIK_SCALE_ANGLE] = K_SCALE,
+    [LUMIK_SCALE_ROTATION] = K_SCALE, [LUMIK_SCALE_NEEDLES] = K_SCALE,
+    [LUMIK_SCALE_LABELS] = K_SCALE,
 };
 
 static unsigned kind_of(int voc)
@@ -283,6 +290,7 @@ static unsigned kind_of(int voc)
     case LUMIVV_BAR:    return K_BAR;
     case LUMIVV_SLIDER: return K_SLIDER;
     case LUMIVV_TOGGLE: return K_TOGGLE;
+    case LUMIVV_SCALE:  return K_SCALE;
     case LUMIVV_LINE:   return K_LINE;
     default: return 0;
     }

@@ -18,6 +18,13 @@ this and see what it looks like".
   `--check` / `render.sh` / `NOTES.md` pipeline against a node kind that
   already ships, before the first new kind (`line`, #333) needs it to
   already work.
+- `scale-gauge/` — a `scale` node in `horizontal_bottom` mode: graduated
+  ticks under a `bar` fill, no needles (LVGL positions those on a round
+  scale only). The second demonstration of the `scale` node kind (#363,
+  UI-31) - the shipped clock face
+  (`plugin/plugins/clock-faces/greenglow.lumi.json`) is the first, round
+  and needle-bound; this one is linear and needle-free, the primitive's
+  other real shape.
 - `line-gauge/` — a tank-level gauge: a `bar` and, under it, a tick-mark
   scale built from nine `line` nodes through `lumilang/components.py`'s
   `axis()`. `line`'s first shipped use (#333), and deliberately the

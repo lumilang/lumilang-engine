@@ -374,6 +374,29 @@ static int32_t bound_value(const ctx_t *c, lumiv_t val)
  * in the direction it has been moving. */
 #define LUMILANG_ARC_ANIM_MS 1000
 
+/* The two closed-loop-sweep questions every widget that can wrap asks -
+ * arc's and, since @req UI-31, a scale needle's. Shared rather than
+ * duplicated per widget kind: a fix to either belongs in one place, not
+ * found and reapplied in as many kinds as bind a value onto a loop.
+ * @req UI-28 @req UI-31 */
+
+/* Where a value sits once wrapped into [min, min+range) - the exec_cb's
+ * per-frame question. */
+static int32_t wrap_into_range(int32_t v, int32_t min, int32_t range)
+{
+    return range > 0 ? ((v - min) % range + range) % range + min : min;
+}
+
+/* Which of the two directions around the loop from `old` to `v` is
+ * shorter - the retarget's own question, asked once per animation start. */
+static int32_t shortest_target(int32_t old, int32_t v, int32_t range)
+{
+    if (range <= 0) return v;
+    int32_t fwd = ((v - old) % range + range) % range;
+    int32_t bwd = range - fwd;
+    return (fwd <= bwd) ? old + fwd : old - bwd;
+}
+
 /* Two getter calls, needed at both ends of the animation - the sweep's
  * shorter-direction choice and the exec_cb's per-frame wrap. One place. */
 static void arc_range(lv_obj_t *obj, int32_t *min, int32_t *range)
@@ -404,7 +427,7 @@ static void arc_anim_exec_cb(void *var, int32_t v)
     if (arc_is_full_circle(obj)) {
         int32_t min, range;
         arc_range(obj, &min, &range);
-        out = range > 0 ? ((v - min) % range + range) % range + min : min;
+        out = wrap_into_range(v, min, range);
     }
     /* research/arc-glow-options.md §5's 4.2x guard: most frames of a slow
      * sweep round to the value already on screen, and lv_arc_set_value()
@@ -427,11 +450,7 @@ static void arc_animate_to(lv_obj_t *obj, int32_t v)
     if (arc_is_full_circle(obj)) {
         int32_t min, range;
         arc_range(obj, &min, &range);
-        if (range > 0) {
-            int32_t fwd = ((v - old) % range + range) % range;
-            int32_t bwd = range - fwd;
-            target = (fwd <= bwd) ? old + fwd : old - bwd;
-        }
+        target = shortest_target(old, v, range);
     }
     lv_anim_t a;
     lv_anim_init(&a);
@@ -458,6 +477,82 @@ static void patch_arc_value(lumip_entry_t *e, int32_t v, int *moved)
         e->anim_target = v;
         (*moved)++;
     }
+}
+
+/* @req UI-31 - the same lv_anim_t bridge UI-28 built for arc's sweep,
+ * retargeted at a scale needle's value: `var` is the needle line itself
+ * (lumilang_build.inc creates it with `lv_line_create(scale)`), its scale is
+ * `lv_obj_get_parent()` of that, and its length rides in its own
+ * LV_STYLE_LENGTH local style property (set once at build time -
+ * lumilang_build.inc's own comment says why that and not `user_data` or a new
+ * lumip_entry_t field). Wrapping matches arc_anim_exec_cb() exactly,
+ * generalised from "is this arc its own full circle" (arc_is_full_circle())
+ * to "is this scale drawn as a closed loop where min and max coincide".
+ *
+ * Round mode ALONE is not enough: `scale_angle` under 360 (a speedometer,
+ * not a clock) draws min and max at two DIFFERENT angles with a real gap
+ * between them, the same way a partial arc's `arc_from`/`arc_to` do - and
+ * wrapping across that gap the way a value=max patch would is wrong for
+ * exactly the reason arc_is_full_circle() exists in the first place.
+ * lv_scale has no lv_arc_get_bg_angle_end() equivalent, but it does expose
+ * the angle span itself. */
+static bool scale_is_circular(lv_obj_t *scale)
+{
+    lv_scale_mode_t m = lv_scale_get_mode(scale);
+    bool round = m == LV_SCALE_MODE_ROUND_INNER || m == LV_SCALE_MODE_ROUND_OUTER;
+    return round && lv_scale_get_angle_range(scale) == 360;
+}
+
+static void scale_range(lv_obj_t *scale, int32_t *min, int32_t *range)
+{
+    *min = lv_scale_get_range_min_value(scale);
+    *range = lv_scale_get_range_max_value(scale) - *min;
+}
+
+static void scale_needle_anim_exec_cb(void *var, int32_t v)
+{
+    lv_obj_t *needle = (lv_obj_t *) var;
+    lv_obj_t *scale = lv_obj_get_parent(needle);
+    int32_t out = v;
+    if (scale_is_circular(scale)) {
+        int32_t min, range;
+        scale_range(scale, &min, &range);
+        out = wrap_into_range(v, min, range);
+    }
+    /* lumilang_build.inc's own comment says why this is LV_STYLE_LENGTH and
+     * not user_data. No arc-style "skip if unchanged" guard: unlike
+     * lv_arc_get_value(), lv_scale has no getter for a needle's current
+     * value to compare `out` against. */
+    int32_t length = lv_obj_get_style_length(needle, LV_PART_MAIN);
+    lv_scale_set_line_needle_value(scale, needle, length, out);
+}
+
+/* @req UI-31 - `old` is the entry's own anim_target and not a live read,
+ * unlike an arc's (arc_animate_to() reads lv_arc_get_value(), which always
+ * answers "where the sweep visually is right now" regardless of patch
+ * frequency) -
+ * lumilang_prop.inc's lumip_entry_t comment says why lv_scale gives a needle no
+ * such getter to read. Sound only as long as a bound value does not
+ * retarget faster than LUMILANG_ARC_ANIM_MS (1000 ms) apart, so one animation
+ * always finishes before the next is requested; a caller that retargeted
+ * faster would see anim_target and the needle's true visual position
+ * disagree, and the next sweep would start from the wrong place. */
+static void scale_needle_animate_to(lv_obj_t *needle, int32_t old, int32_t v)
+{
+    lv_obj_t *scale = lv_obj_get_parent(needle);
+    int32_t target = v;
+    if (scale_is_circular(scale)) {
+        int32_t min, range;
+        scale_range(scale, &min, &range);
+        target = shortest_target(old, v, range);
+    }
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, needle);
+    lv_anim_set_exec_cb(&a, scale_needle_anim_exec_cb);
+    lv_anim_set_values(&a, old, target);
+    lv_anim_set_duration(&a, LUMILANG_ARC_ANIM_MS);
+    lv_anim_start(&a);
 }
 
 /* @req UI-30 - a `line` needle's own arc_anim_exec_cb()/arc_animate_to()
@@ -498,6 +593,58 @@ static void line_needle_animate_to(lv_obj_t *obj, int32_t v)
     lv_anim_set_values(&a, ld->cur_value, v);
     lv_anim_set_duration(&a, LUMILANG_ARC_ANIM_MS);
     lv_anim_start(&a);
+}
+
+static void patch_bar_value(lumip_entry_t *e, int32_t v, int *moved)
+{
+    if (lv_bar_get_value(e->obj) != v) {
+        lv_bar_set_value(e->obj, v, LV_ANIM_OFF);
+        (*moved)++;
+    }
+}
+
+static void patch_slider_value(lumip_entry_t *e, int32_t v, int *moved)
+{
+    if (lv_slider_get_value(e->obj) != v) {
+        lv_slider_set_value(e->obj, v, LV_ANIM_OFF);
+        (*moved)++;
+    }
+}
+
+static void patch_toggle_value(lumip_entry_t *e, int32_t v, int *moved)
+{
+    bool on = v != 0;
+    if (lv_obj_has_state(e->obj, LV_STATE_CHECKED) != on) {
+        lv_obj_set_state(e->obj, LV_STATE_CHECKED, on);
+        (*moved)++;
+    }
+}
+
+static void patch_disabled(lumip_entry_t *e, bool on, int *moved)
+{
+    if (lv_obj_has_state(e->obj, LV_STATE_DISABLED) != on) {
+        lv_obj_set_state(e->obj, LV_STATE_DISABLED, on);
+        (*moved)++;
+    }
+}
+
+static void patch_text_value(lumip_entry_t *e, lumiv_t v, int *moved)
+{
+    char tb[LUMILANG_TEXT_MAX];
+    const char *str = lumiv_is_str(v) ? lumiv_text(v, tb, sizeof tb) : "";
+    if (strcmp(lv_label_get_text(e->obj), str)) {
+        lv_label_set_text(e->obj, str);
+        (*moved)++;
+    }
+}
+
+static void patch_scale_needle_value(lumip_entry_t *e, int32_t v, int *moved)
+{
+    if (e->anim_target != v) {
+        scale_needle_animate_to(e->obj, e->anim_target, v);
+        e->anim_target = v;
+        (*moved)++;
+    }
 }
 
 /* @req UI-30 - patch_arc_value()'s own shape, retargeting rather than
@@ -545,54 +692,30 @@ static bool fast_patch(luminode_doc_t *state, int *moved)
         lumiv_t binding = lumiv_of(s_doc_owned, e->binding);
         switch (e->kind) {
         case LUMIP_TEXT:
-        case LUMIP_TEXT_SUB: {
-            lumiv_t v = bound(&c, binding);
-            char tb[LUMILANG_TEXT_MAX];
-            const char *str = lumiv_is_str(v) ? lumiv_text(v, tb, sizeof tb) : "";
-            if (strcmp(lv_label_get_text(e->obj), str)) {
-                lv_label_set_text(e->obj, str);
-                (*moved)++;
-            }
+        case LUMIP_TEXT_SUB:
+            patch_text_value(e, bound(&c, binding), moved);
             break;
-        }
         case LUMIP_VALUE_ARC:
             patch_arc_value(e, bound_value(&c, binding), moved);
+            break;
+        case LUMIP_VALUE_SCALE_NEEDLE:
+            patch_scale_needle_value(e, bound_value(&c, binding), moved);
             break;
         case LUMIP_VALUE_LINE_NEEDLE:
             patch_line_needle_value(e, bound_value(&c, binding), moved);
             break;
-        case LUMIP_VALUE_BAR: {
-            int32_t v = bound_value(&c, binding);
-            if (lv_bar_get_value(e->obj) != v) {
-                lv_bar_set_value(e->obj, v, LV_ANIM_OFF);
-                (*moved)++;
-            }
+        case LUMIP_VALUE_BAR:
+            patch_bar_value(e, bound_value(&c, binding), moved);
             break;
-        }
-        case LUMIP_VALUE_SLIDER: {
-            int32_t v = bound_value(&c, binding);
-            if (lv_slider_get_value(e->obj) != v) {
-                lv_slider_set_value(e->obj, v, LV_ANIM_OFF);
-                (*moved)++;
-            }
+        case LUMIP_VALUE_SLIDER:
+            patch_slider_value(e, bound_value(&c, binding), moved);
             break;
-        }
-        case LUMIP_VALUE_TOGGLE: {
-            bool on = bound_value(&c, binding) != 0;
-            if (lv_obj_has_state(e->obj, LV_STATE_CHECKED) != on) {
-                lv_obj_set_state(e->obj, LV_STATE_CHECKED, on);
-                (*moved)++;
-            }
+        case LUMIP_VALUE_TOGGLE:
+            patch_toggle_value(e, bound_value(&c, binding), moved);
             break;
-        }
-        case LUMIP_DISABLED: {
-            bool on = truthy(&c, binding);
-            if (lv_obj_has_state(e->obj, LV_STATE_DISABLED) != on) {
-                lv_obj_set_state(e->obj, LV_STATE_DISABLED, on);
-                (*moved)++;
-            }
+        case LUMIP_DISABLED:
+            patch_disabled(e, truthy(&c, binding), moved);
             break;
-        }
         default:
             break;
         }

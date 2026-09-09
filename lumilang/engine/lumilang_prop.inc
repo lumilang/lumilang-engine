@@ -244,6 +244,7 @@ typedef enum {
     LUMIP_TEXT = 1,    /* a label's own text                                    */
     LUMIP_TEXT_SUB,    /* the label build() makes for an arc's or button's text */
     LUMIP_VALUE_ARC, LUMIP_VALUE_BAR, LUMIP_VALUE_SLIDER, LUMIP_VALUE_TOGGLE,
+    LUMIP_VALUE_SCALE_NEEDLE, /* @req UI-31 - one scale needle's own value      */
     LUMIP_VALUE_LINE_NEEDLE,   /* a `line`'s bound needle tip, @req UI-30       */
     LUMIP_DISABLED,    /* LV_STATE_DISABLED                                     */
     LUMIP_COND,        /* structural: this must resolve the same way again      */
@@ -263,7 +264,15 @@ typedef struct {
      * binding moved" from "some unrelated field patched while this arc's
      * sweep was still mid-flight" - lv_arc_get_value() answers a different
      * question (where the sweep currently IS) and cannot make that call.
-     * Set at build time (lumilang_build.inc) and again on every retarget. */
+     * Set at build time (lumilang_build.inc) and again on every retarget.
+     *
+     * @req UI-31 - LUMIP_VALUE_SCALE_NEEDLE reuses this same field as ITS
+     * "old" for the same reason arc reads it as a guard, but for a
+     * different one: a needle is a plain lv_line with no readable current
+     * value at all (lv_scale exposes no getter matching lv_arc_get_value),
+     * so there is no live position to read back - anim_target IS the only
+     * record of where the last commanded sweep was headed. lumilang.c's
+     * scale_needle_animate_to() says why that is sound here. */
     int32_t      anim_target;
 } lumip_entry_t;
 
@@ -319,7 +328,7 @@ static void lumip_add_value(ctx_t *c, lv_obj_t *o, lumiv_t val, lumip_kind_t k, 
     /* @req UI-30 - a line needle's sweep is retargeted the same way an
      * arc's is, and for the same reason: anim_target is what tells a
      * repeat of the same value apart from a genuine retarget. */
-    if (k == LUMIP_VALUE_ARC || k == LUMIP_VALUE_LINE_NEEDLE)
+    if (k == LUMIP_VALUE_ARC || k == LUMIP_VALUE_SCALE_NEEDLE || k == LUMIP_VALUE_LINE_NEEDLE)
         s_fp[s_n_fp - 1].anim_target = v;
 }
 
