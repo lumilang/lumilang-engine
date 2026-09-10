@@ -2,9 +2,10 @@
 """
 lumilangcheck — refuse a bad panel document before a device ever sees it.
 
-Nine checks, and each catches something the others cannot:
+Ten checks, and each catches something the others cannot:
 
   schema      is it a well-formed LumiLang document?
+  depth       does it nest deeper than the device's own parser allows?
   capability  can *this* device render every part of it?
   budget      will it fit in the device's widget pool?
   bindings    does every binding have a declared state key?
@@ -43,10 +44,12 @@ distinction, and the same status, as tools/idfcheck.py and tools/prgate.py.
 # document.
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+LUMINODE_H = HERE.parent / "panel" / "main" / "luminode.h"
 
 # "I could not check" is not "I checked and it is broken". The status this
 # exits with when the schema check cannot run at all.
@@ -133,6 +136,67 @@ def check_schema(doc, problems):
         # makes the real complaint unreadable.
         msg = e.message if len(e.message) < 160 else e.message[:120] + " …" + e.message[-30:]
         problems.append(("schema", f"{where}: {msg}"))
+
+
+# --- depth --------------------------------------------------------------
+
+def luminode_max_depth():
+    """LUMINODE_MAX_DEPTH, read from the one place the device's own limit is
+    defined - not a second, independently-maintained number here. Before
+    this, lumilangcheck said "accepted" for a document the device then refused
+    with "nested deeper than LUMINODE_MAX_DEPTH" (luminode.c) - confirmed for real
+    against research/neon-watchface.md §2e, a twelve-marker classical clock
+    face.
+
+    @req CAP-4
+    """
+    m = re.search(r'#define\s+LUMINODE_MAX_DEPTH\s+(\d+)', LUMINODE_H.read_text())
+    assert m, f"{LUMINODE_H} no longer defines LUMINODE_MAX_DEPTH the way this reads"
+    return int(m.group(1))
+
+
+def json_depth(value):
+    """The deepest luminode_parse's conv() would recurse parsing `value` as a
+    whole document on its own. conv() (luminode.c) is called once, on the
+    document object itself, and increments `depth` on entering *every*
+    value it converts - not just an object or array, a string/number/bool/
+    null leaf counts too - so the deepest point in a document is one more
+    than the deepest point among everything one level in. An object
+    MEMBER'S KEY costs nothing: luminode.c's conv() reads a key straight off
+    the jsmn token instead of recursing into it, so only values are walked
+    here, matching that exactly.
+
+    Deliberately not "count lumilang nodes and multiply by a derived per-node
+    cost" - the schema nests JSON under `children`, `layers[].root`, `s`'s
+    `then`/`else` chains and `each` templates all at once, and a multiplier
+    tuned to one of those would silently stop matching the device the day
+    a document leans on another. Walking the actual JSON structure, the one
+    luminode_parse itself walks, cannot drift from it.
+
+    Also deliberately not `_leaves()` (further down this file): `_leaves()`
+    drops an empty `{}`/`[]` from its output entirely, so a document whose
+    deepest point is an empty container with no leaf value anywhere under it
+    reads as shallower than it is - conv() still recurses into and charges
+    depth for that container even though it has nothing further to walk.
+    Every real node carries a required `t`, so the two agree on every
+    document the schema accepts; they can disagree on one that has not
+    reached check_schema() yet, which check_depth() must not assume."""
+    if isinstance(value, dict):
+        return 1 + max((json_depth(v) for v in value.values()), default=0)
+    if isinstance(value, list):
+        return 1 + max((json_depth(v) for v in value), default=0)
+    return 1
+
+
+def check_depth(doc, problems):
+    limit = luminode_max_depth()
+    depth = json_depth(doc)
+    if depth > limit:
+        problems.append(("depth",
+                         f"document nests {depth} JSON levels deep, over the "
+                         f"device's LUMINODE_MAX_DEPTH of {limit} — the panel "
+                         f"refuses this outright with 'nested deeper than "
+                         f"LUMINODE_MAX_DEPTH'"))
 
 
 # --- walk -------------------------------------------------------------------
@@ -1768,6 +1832,7 @@ def main():
         report(problems)
         return 1     # everything downstream assumes a well-formed document
 
+    check_depth(doc, problems)
     check_ids(doc, problems)
     check_arc(doc, problems)
     check_scale(doc, problems)

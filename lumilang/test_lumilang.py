@@ -41,12 +41,15 @@ only worth what its number is worth, so the number has a test.
 """
 import json
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
+PANEL_MAIN = ROOT / "panel" / "main"
 LUMILANG_C = ROOT / "panel" / "main" / "lumilang.c"
 # lumilang.c is an amalgamation: it #includes panel/main/lumilang_*.inc, and most of
 # what this test greps for - apply_style_obj(), the two paint tables, CLASS_IDX1
@@ -233,6 +236,141 @@ def problems(fn, doc, *args):
     out = []
     fn(doc, *args, out) if args else fn(doc, out)
     return out
+
+
+def _chain(depth):
+    """A lumilang document whose root nests `depth` levels of plain `box`
+    children below it. Each level costs exactly two JSON levels - a
+    `children` array, then the child object - the arithmetic CAP-4 derives
+    from luminode.c's conv(); `depth=0` is a bare root with no children."""
+    node = {"t": "box"}
+    for _ in range(depth):
+        node = {"t": "box", "children": [node]}
+    return {"lumilang": 1, "id": "t", "root": node}
+
+
+def _nest(n):
+    """`n` JSON levels total, `[[[...0]]]` - nested arrays around one
+    scalar leaf, the shape panel/test/test_luminode.c's own `limits()`
+    (`[[[...]]]`, an empty innermost array) already uses to prove
+    LUMINODE_MAX_DEPTH against the real luminode_parse(), with a real leaf value
+    at the bottom instead so json_depth()'s leaf case is exercised too, not
+    only its list-recursion case. Its true depth is exactly `n`: conv()
+    (luminode.c) increments once per value entered - an array or the leaf
+    alike - and there is nothing else in the document, so json_depth()
+    against it can be checked for EXACT equality below, not just which
+    side of a limit it lands on. `_chain()` above cannot do this: each
+    lumilang node costs two JSON levels, so a chain only ever lands on every
+    other integer, and a systematic off-by-one in json_depth() can hide on
+    whichever integers a chain happens to land on. Every integer is
+    reachable here."""
+    v = 0
+    for _ in range(n - 1):
+        v = [v]
+    return v
+
+
+def build_depth_probe(tmp):
+    """Compile panel/main/luminode_depth_probe.c around the real luminode.c, the
+    same shape lumilang_theme_probe.c already uses to hold lumilang/theme.py to
+    panel/main/theme/'s derivation (lumilang/CLAUDE.md, UI-11). Only luminode.c and
+    the generated key/value tables link - no cJSON - so this is a tinylab
+    check like test_theme.py's build, not test_luminode.py's (which needs
+    cJSON and runs only where os-e2e fetches it)."""
+    exe = Path(tmp) / "luminode_depth_probe"
+    cc = shutil.which("cc") or shutil.which("gcc") or "cc"
+    generated = PANEL_MAIN / "generated"
+    cmd = [cc, "-std=c99", "-O1", "-Wall", "-Wextra", "-Werror",
+           "-I", str(PANEL_MAIN), "-I", str(generated),
+           str(PANEL_MAIN / "luminode.c"),
+           str(generated / "lumilang_words.c"),
+           str(generated / "lumilang_value.c"),
+           str(PANEL_MAIN / "luminode_depth_probe.c"),
+           "-o", str(exe)]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode:
+        raise AssertionError("panel/main/luminode.c does not compile on host:\n" + r.stderr)
+    return exe
+
+
+def run_depth_probe(exe, doc):
+    r = subprocess.run([str(exe)], input=json.dumps(doc),
+                       capture_output=True, text=True)
+    assert r.returncode == 0, f"luminode_depth_probe crashed: {r.stderr}"
+    return r.stdout.strip()
+
+
+def test_depth_rule(fail):
+    """CAP-4 - lumilangcheck must refuse a document the device's own parser
+    (luminode_parse, panel/main/luminode.c) would refuse, reading LUMINODE_MAX_DEPTH
+    from luminode.h rather than a second, independently-maintained number, and
+    counting depth the way conv() actually does - not a hand-derived
+    "N nodes = M JSON levels" formula asserted in a comment and never run
+    against the real parser. A formula that is wrong from the start, with
+    json_depth() written to agree with it, would pass a check that only
+    compares the two against each other, so the exact boundary below comes
+    from a document whose true depth is exact BY CONSTRUCTION (`_nest()`)
+    and, independently, from panel/main/luminode.c itself, compiled fresh via
+    luminode_depth_probe.c - the same two-implementation shape lumilang_theme_probe.c
+    already uses (lumilang/CLAUDE.md, UI-11). json_depth() is checked against
+    both, not against another copy of the same assumption."""
+    # Read LUMINODE_MAX_DEPTH out of luminode.h the same way key_names() above
+    # reads lumilang_ids.h, independently of lumilangcheck's own reader - so this
+    # fails if lumilangcheck.luminode_max_depth() is ever a frozen copy rather
+    # than a live read of the file.
+    text = (ROOT / "panel" / "main" / "luminode.h").read_text()
+    m = re.search(r'#define\s+LUMINODE_MAX_DEPTH\s+(\d+)', text)
+    assert m, "luminode.h no longer defines LUMINODE_MAX_DEPTH the way this test reads"
+    limit = int(m.group(1))
+    checked = lumilangcheck.luminode_max_depth()
+    if checked != limit:
+        fail(f"lumilangcheck reads LUMINODE_MAX_DEPTH as {checked}, luminode.h actually "
+             f"defines it as {limit} - the checker's bound and the device's "
+             f"have drifted apart")
+
+    # Exact arithmetic, at single-integer granularity: json_depth() must
+    # measure a document whose true depth is `limit` (by construction) as
+    # exactly `limit`, and one level deeper as exactly `limit + 1` - not
+    # merely "on the right side of the limit", which a systematic
+    # off-by-one could still satisfy by luck (proven below).
+    at, past = _nest(limit), _nest(limit + 1)
+    at_depth, past_depth = lumilangcheck.json_depth(at), lumilangcheck.json_depth(past)
+    if at_depth != limit:
+        fail(f"json_depth() measures a {limit}-deep nested array at "
+             f"{at_depth}, not exactly {limit} - its true depth is exact by "
+             f"construction, so this is json_depth()'s own arithmetic wrong")
+    if past_depth != limit + 1:
+        fail(f"json_depth() measures a {limit + 1}-deep nested array at "
+             f"{past_depth}, not exactly {limit + 1}")
+
+    # And independently, against the real parser: the same two documents,
+    # run through luminode_parse() itself.
+    with tempfile.TemporaryDirectory() as tmp:
+        exe = build_depth_probe(tmp)
+        r_at = run_depth_probe(exe, at)
+        if r_at != "ok":
+            fail(f"the real parser (luminode_parse) refused a document at "
+                 f"exactly LUMINODE_MAX_DEPTH ({limit}): {r_at!r}")
+        r_past = run_depth_probe(exe, past)
+        if "LUMINODE_MAX_DEPTH" not in r_past:
+            fail(f"the real parser (luminode_parse) accepted a document one "
+                 f"level past LUMINODE_MAX_DEPTH ({limit}): {r_past!r}")
+
+    # check_depth() itself, functionally: refuses a realistic over-limit
+    # lumilang document (concentric children nesting, the shape
+    # research/neon-watchface.md's repro is built from) naming its actual
+    # depth and the device's limit; does not refuse an obviously shallow one.
+    # Precision is not the point here - the arithmetic is already proven
+    # exact above - so `deep` is built far past any real per-node cost.
+    if problems(lumilangcheck.check_depth, _chain(1)):
+        fail("a one-level lumilang document must not be refused for depth")
+    deep = _chain(limit)
+    deep_depth = lumilangcheck.json_depth(deep)
+    p = problems(lumilangcheck.check_depth, deep)
+    if not any(str(deep_depth) in msg and str(limit) in msg for _, msg in p):
+        fail(f"a lumilang document nested well past LUMINODE_MAX_DEPTH must be "
+             f"refused naming both its own depth ({deep_depth}) and the "
+             f"device's limit ({limit}); got {p}")
 
 
 def test_each_rules(fail):
@@ -636,6 +774,7 @@ def main():
         bad.append(msg)
 
     tests = (test_schema_matches_renderer, test_fixtures_are_sendable,
+             test_depth_rule,
              test_each_rules, test_percent_rule, test_class_rules,
              test_layer_rules, test_style_dup_rule,
              test_doc_cost_reproduces_the_measurement,
