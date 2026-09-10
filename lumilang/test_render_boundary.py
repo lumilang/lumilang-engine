@@ -123,6 +123,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
+sys.path.insert(0, str(ROOT / "tools"))
+import csource  # noqa: E402  - comment/string blanker, see tools/csource.py
+
 # The projects UI-20 binds, as the directories the register's `projects:`
 # block gives them: lumilang, panel and plugins. ui-client/ and waveshare-ui/
 # are deliberately outside it - they are a frozen reference client that
@@ -450,12 +453,10 @@ SYMBOL = re.compile(r'\b(lv_[a-z0-9_]+|LV_[A-Z0-9_]+)\b')
 
 
 def strip_comments(text):
-    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
-    return re.sub(r"//[^\n]*", "", text)
-
-
-def strip_strings(text):
-    return re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', text)
+    """csource.blank_c_comments_and_strings (tools/) - one pass blanks
+    comments and string/char literals together; see that module's
+    docstring for why (lizard's own tokenizer, not a hand-rolled regex)."""
+    return csource.blank_c_comments_and_strings(text)
 
 
 def under(rel, prefixes):
@@ -478,9 +479,9 @@ def sources():
 def lvgl_use(f):
     """(headers included, symbols named), comments never counted."""
     raw = f.read_text(errors="replace")
-    body = strip_comments(raw)
+    body = strip_comments(raw)   # comments AND strings gone in one pass
     heads = [i for i in INCLUDE.findall(body) if LVHEADER.search(i)]
-    syms = set(SYMBOL.findall(strip_strings(body)))
+    syms = set(SYMBOL.findall(body))
     return heads, syms
 
 
