@@ -352,6 +352,16 @@ ALLOW = {
     # rather than by rendering a document of its own.
     "panel/main/navbar.c": (MIGRATE,
         "the navigation bar draws itself in LVGL rather than in lumilang (UI-6)"),
+    "panel/main/fps_overlay.c": (MIGRATE,
+        "the debug FPS chart taps lv_sysmon's own subject and draws an "
+        "lv_chart directly (UI-33) - LumiLang has no chart node kind, and this "
+        "is a debug overlay rather than something a document renders, the "
+        "same class as navbar.c one line up"),
+    "panel/main/lv_sysmon_neutralize.h": (MIGRATE,
+        "a shared header-only fix for an LVGL quirk (lv_display_create() "
+        "auto-shows lv_sysmon's label whenever LV_USE_PERF_MONITOR is on), "
+        "included by fps_overlay.c above and by panel/test/lvglcmp/"
+        "cmp_main.c (BENCHMARK below); retires with fps_overlay.c"),
 
     # Boot and the control channel.
     "panel/main/main.c": (MIGRATE,
@@ -431,7 +441,7 @@ ALLOW = {
 # cannot move until the work is finished says nothing about whether the work is
 # happening. Names per file, summed rather than unioned, so one file dropping a
 # name another still uses reads as the progress it is.
-EXPECTED_MIGRATE = 14
+EXPECTED_MIGRATE = 16
 EXPECTED_DELETE = 1
 
 INCLUDE = re.compile(r'^\s*#\s*include\s+[<"]([^>"]+)[>"]', re.M)
