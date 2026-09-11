@@ -650,7 +650,7 @@ moves. Three properties, and they are the requirement (`TREEDUMP.md`, "A
 virtualised container", is the dump side):
 
 - **Widget count is proportional to the viewport, not N** — a scrolling
-  remote, a thirty-app launcher and a hundred-host scan on the same 128 KB.
+  remote, a thirty-app launcher and a hundred-host scan on the same 96 KB.
 - **Identity does not travel.** A recycled object is reset to the template
   (pressed, focused, checked) before rebinding. `id`s are `<id>_<n>` for the
   **logical** index, so an `@@FEV` always names a list position.
