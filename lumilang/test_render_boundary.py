@@ -284,9 +284,12 @@ DOUBLE = [
 # 4. Generated and vendored. Detected rather than listed where it can be:
 #    lv_font_conv writes its own command line into the banner, so a font
 #    table says it was generated and a hand-written file cannot claim to
-#    have been. The vendored example app has no such marker and is named.
+#    have been. Empty since esp_lcd_qemu_rgb moved from a vendored copy
+#    under panel/components/ to a component-manager dependency
+#    (panel/main/idf_component.yml): its example app - the file this list
+#    used to name - no longer sits in a git checkout to be scanned.
 GENERATED_MARK = "--format lvgl"
-VENDORED = ["panel/components/esp_lcd_qemu_rgb/"]
+VENDORED = []
 
 # 5. The benchmark. vividbench.c renders gradients through LVGL configured
 #    exactly the way the panel configures it (plugin/host/lv_target_config.h)
