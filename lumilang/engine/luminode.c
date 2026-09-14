@@ -9,7 +9,7 @@
 
 #define JSMN_STATIC
 #define JSMN_STRICT       /* without this jsmn accepts `{"a" t "b" f "c" [1 2}}` */
-#include "jsmn/jsmn.h"
+#include "jsmn.h"
 
 #include "luminode.h"
 

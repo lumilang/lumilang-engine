@@ -50,6 +50,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 PANEL_MAIN = ROOT / "panel" / "main"
+sys.path.insert(0, str(ROOT / "tools"))
+import fetchdep  # noqa: E402
 LUMILANG_C = ROOT / "panel" / "main" / "lumilang.c"
 # lumilang.c is an amalgamation: it #includes panel/main/lumilang_*.inc, and most of
 # what this test greps for - apply_style_obj(), the two paint tables, CLASS_IDX1
@@ -282,6 +284,7 @@ def build_depth_probe(tmp):
     generated = PANEL_MAIN / "generated"
     cmd = [cc, "-std=c99", "-O1", "-Wall", "-Wextra", "-Werror",
            "-I", str(PANEL_MAIN), "-I", str(generated),
+           "-I", str(fetchdep.source_dir(PANEL_MAIN / "deps" / "jsmn.json")),
            str(PANEL_MAIN / "luminode.c"),
            str(generated / "lumilang_words.c"),
            str(generated / "lumilang_value.c"),
