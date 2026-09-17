@@ -35,7 +35,10 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
   geometries; other densities are SRV-6's problem — don't over-trust a green
   grade at an unusual density.
 - `glyphcheck.py` — every named glyph exists in the face that draws it. Needs
-  LVGL's cmaps, so it runs only in CI's `os-e2e` job, and fails closed.
+  LVGL's cmaps (`LVGL_DIR`, seeded in every tinylab since before this checker
+  existed — `k8s/esp32-lab/tiny-template.yml`), and fails closed when they
+  are not reachable. CI runs it in `os-e2e`, which builds LVGL anyway; a
+  tinylab already carries what it needs and can run it directly.
 - `theme.py` — the host half of the UI-11 colour derivation, byte-for-byte
   equal to `panel/main/theme/`: two implementations on purpose, shared
   numbers and shared test, no shared code.
@@ -73,6 +76,7 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
     python3 test_line.py                   # UI-29; needs LVGL, as test_arc does
     python3 test_render_boundary.py        # from the repo root, or anywhere
     python3 examples/check_examples.py     # every lumilang/examples/ generate.py --check
+    python3 glyphcheck.py                  # every document, OS screen, manifest icon; needs LVGL
 
 CI's `validate` job runs the ones needing no compiler; `test_layout.py` and
 `test_arc.py` run in `os-e2e`, which has LVGL. `test_lumilang.py` keeps schema,

@@ -579,6 +579,56 @@ def check_percent(doc, problems):
                                      f"overflows; use `fill` for shares"))
 
 
+def check_grow_axis(doc, problems):
+    # @req UI-7
+    """A container whose own child states `grow` needs a definite size of
+    its own on its main axis - `grow`/`fill` divides a container's ALREADY
+    KNOWN free space, and never gives the container itself one.
+
+    A `row`/`col` gets that size from one of three places: it states its own
+    `w`/`h` (`fill`, a percent, or a length); it is itself a `grow`-ing child
+    of a same-orientation parent (whose own size this check does not chase
+    further - one level, the same pragmatism check_percent already applies);
+    or it is the cross-axis-stretched child of an opposite-orientation
+    parent (SPEC.md's "containers stretch, leaves hug"), or of a `box`
+    (which sizes every child to itself, UI-32's dial/hand precedent) -
+    unless it overrides that with its own `w`/`h: "hug"`. Failing all three,
+    it hugs its own content on its own axis by default, and any child inside
+    it asking for `grow` divides a share of a width or height that is itself
+    near zero - the exact shape that silently collapsed a nested `col` in
+    the 2026-09-17 RV-power POC (a `row` with no `w`, nested in another
+    `row`, containing a `col grow:1` that rendered at zero width).
+
+    A warning rather than a refusal, matching check_percent: a document
+    that meant to hug there and never uses the collapsed child is not
+    actually broken. It is loud because the alternative - a widget with no
+    pixels, silent everywhere a tree dump or a determinism check would
+    have looked - was silent."""
+    for path, raw in walk_doc(doc):
+        kids = raw.get("children", [])
+        for i, kid in enumerate(kids):
+            k = _patched(doc, kid, None)
+            kt = k.get("t")
+            if kt not in ("row", "col") or "cols" in k:
+                continue
+            grandkids = kid.get("children", [])
+            if not any(_patched(doc, gk, None).get("grow") is not None for gk in grandkids):
+                continue
+            axis = "w" if kt == "row" else "h"
+            size = k.get(axis)
+            if size not in (None, "hug"):
+                continue                                    # states its own axis
+            pt = _patched(doc, raw, None).get("t")
+            if pt == kt and k.get("grow") is not None:
+                continue                                    # itself grows within raw
+            if pt == "box" or (pt in ("row", "col") and pt != kt):
+                continue                                    # cross-stretched by its parent
+            problems.append(("warn", f"{path}/{i}: a child states `grow` but this {kt} "
+                                     f"states no {axis} of its own and nothing sizes it - "
+                                     f"`grow` divides space this {kt} does not have; "
+                                     f"give it `{axis}: \"fill\"` (or a length/percent)"))
+
+
 # --- grid -------------------------------------------------------------------
 
 # Both bounds are `panel/main/lumilang.c`'s, and they are here as well because a
@@ -1839,6 +1889,7 @@ def main():
     check_line(doc, problems)
     check_layers(doc, problems)
     check_percent(doc, problems)
+    check_grow_axis(doc, problems)
     check_grid(doc, problems)
     check_style_dup(doc, problems)
     state = json.loads(state_text) if state_text is not None else None

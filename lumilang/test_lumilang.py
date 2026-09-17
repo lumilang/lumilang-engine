@@ -413,6 +413,39 @@ def test_percent_rule(fail):
         fail("fill + fill is the recommended form and must not warn")
 
 
+def test_grow_axis_rule(fail):
+    """The 2026-09-17 RV-power POC's own bug, reproduced: a row with no `w`,
+    nested in another row, containing a `col grow:1` that rendered at zero
+    width - `grow` divided a width the inner row never had."""
+    doc = {"lumilang": 1, "id": "t", "root": {
+        "t": "row", "w": "fill",
+        "children": [{"t": "row", "children": [{"t": "col", "grow": 1}]}]}}
+    p = problems(lumilangcheck.check_grow_axis, doc)
+    if not any(k == "warn" for k, _ in p):
+        fail("a same-orientation row with no w, whose child states grow, must warn")
+
+    doc["root"]["children"][0]["w"] = "fill"
+    if problems(lumilangcheck.check_grow_axis, doc):
+        fail("a row stating its own w is definite and must not warn")
+
+    doc["root"]["children"][0] = {"t": "row", "grow": 1,
+                                   "children": [{"t": "col", "grow": 1}]}
+    if problems(lumilangcheck.check_grow_axis, doc):
+        fail("a row that itself grows within a same-orientation parent is "
+             "definite once that parent is, and must not warn")
+
+    doc["root"]["children"][0] = {"t": "col", "children": [{"t": "label", "grow": 1}]}
+    if problems(lumilangcheck.check_grow_axis, doc):
+        fail("a col with no h, cross-stretched by an opposite-orientation "
+             "row parent, must not warn")
+
+    doc["root"] = {"t": "box",
+                   "children": [{"t": "col", "children": [{"t": "label", "grow": 1}]}]}
+    if problems(lumilangcheck.check_grow_axis, doc):
+        fail("a col with no h inside a box, which sizes every child to "
+             "itself, must not warn")
+
+
 def test_class_rules(fail):
     """The grid rules must read a node through the classes it names, including
     a class a `when` patch swaps in. @req UI-19
@@ -778,7 +811,7 @@ def main():
 
     tests = (test_schema_matches_renderer, test_fixtures_are_sendable,
              test_depth_rule,
-             test_each_rules, test_percent_rule, test_class_rules,
+             test_each_rules, test_percent_rule, test_grow_axis_rule, test_class_rules,
              test_layer_rules, test_style_dup_rule,
              test_doc_cost_reproduces_the_measurement,
              test_fastpath_rule, test_each_crossover_rule, test_font_role_rule,

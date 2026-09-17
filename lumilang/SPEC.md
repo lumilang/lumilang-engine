@@ -120,6 +120,19 @@ document survive that:
 - **Cross axis: containers stretch, leaves hug** (hug everywhere collapses a
   column into a thin strip).
 
+**`grow`/`fill` divides a container's own size; it never gives the container
+one.** A row or column that itself states no `w`/`h` hugs its own content by
+default on its own main axis, same-orientation nesting included — a `row`
+with no `w`, sitting inside another `row`, is not stretched by its parent
+(stretch is the cross-axis default; two `row`s share the same main axis) and
+is not filled by anything, so it hugs to its content's width. Any child
+inside it stating `grow` then divides a share of a width that is itself
+near zero. State the *container's* own axis (`w`/`h`: `fill`, a percent, or
+a length) before reaching for a child's `grow` — `grow` is what a sized
+container hands its children, not what gives an unsized one a size.
+`lumilangcheck` warns when a container's `grow`-ing child can only ever get a
+share of nothing (UI-7).
+
 `min_w` / `min_h` / `max_w` / `max_h` bound the result. `{"h": "fill",
 "min_h": "7mm"}` is "share the space, never smaller than a finger", which
 neither `fill` nor a fixed size says alone (`TOUCH.md` rule 1).
