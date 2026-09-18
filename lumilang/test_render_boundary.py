@@ -227,6 +227,13 @@ PORT_NAMES = {
     # them, which is a bus fact and cannot be a document's business.
     "lv_display_add_event_cb", "lv_event_t", "lv_event_get_param",
     "LV_EVENT_INVALIDATE_AREA", "LV_EVENT_REFR_READY", "LV_EVENT_REFR_START",
+    # HW-23. Sizing the EPD draw buffer before lv_display_set_buffers() -
+    # LVGL's own I1 (1bpp) row layout is packed, not width*bytes-per-pixel,
+    # so the port asks LVGL for it rather than hand-deriving a stride LVGL
+    # itself would silently disagree with. Buffer sizing, same family as
+    # lv_display_set_buffers() and LV_COLOR_FORMAT_* above it, not a draw
+    # call - nothing is rendered here.
+    "lv_draw_buf_width_to_stride",
 }
 
 # 3. The double, and the test that asserts against it. lvmock/ carries its
