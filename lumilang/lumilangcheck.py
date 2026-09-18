@@ -1809,22 +1809,6 @@ def _check_line_shapes(doc, problems):
                                      f"{verb} silently unused"))
 
 
-def _check_line_cap(doc, problems):
-    """`cap` draws an arrowhead at the line's own overall start/end point -
-    meaningless on `ticks`, a ring of independent segments with no single
-    start or end (line_draw_cb's own `paired` shape, lumilang_style.inc). A
-    WARN, not a refusal, matching _check_line_shapes' own precedent: a
-    stated property the renderer silently ignores, not a malformed
-    document. @req UI-35"""
-    for path, n in walk_doc(doc):
-        if n.get("t") != "line":
-            continue
-        if "cap" in n and "ticks" in n:
-            problems.append(("warn", f"{path}: `cap` on a `ticks` line has "
-                                     f"no single start or end - silently "
-                                     f"unused"))
-
-
 def _check_line_style_refs(doc, problems):
     """A `line`'s style keys on a class no line references paint nothing -
     the second half of check_arc()'s reasoning, without the sweep-pair
@@ -1845,13 +1829,11 @@ def _check_line_style_refs(doc, problems):
 
 
 def check_line(doc, problems):
-    """A `line` node's own three checks: which shape wins when a document
-    states more than one, whether `cap` was stated somewhere it can never
-    draw, and whether a class's line keys reach a line at all. Split into
-    one function each, the same way every other check_* already is -
-    @req UI-29 @req UI-30 @req UI-32 @req UI-35"""
+    """A `line` node's own two checks: which shape wins when a document
+    states more than one, and whether a class's line keys reach a line at
+    all. Split into two functions each check_* other than this one already
+    is one - @req UI-29 @req UI-30 @req UI-32"""
     _check_line_shapes(doc, problems)
-    _check_line_cap(doc, problems)
     _check_line_style_refs(doc, problems)
 
 

@@ -34,7 +34,3 @@ this and see what it looks like".
   it sweeps past them (UI-32). The tick ring's `ticks` shape (independent
   radial segments, not a connected polyline) and the shared-anchor,
   proximity-nudge mechanism both worked out for issue #363's clock face.
-- `flow-arrow/` — a labelled directional flow ("Solar" -> "Battery") built
-  from one `line` node stating `points` and `cap.end` (UI-35): a real
-  filled arrowhead, not a literal `->` in a label's text - the honesty gap
-  the 2026-09-17 RV-power dashboard POC hit.
