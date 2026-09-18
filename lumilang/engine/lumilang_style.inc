@@ -234,6 +234,13 @@ typedef struct line_draw_s {
      * outer) triple fresh - never drifting a shift the way accumulating a
      * delta onto a previous position would. @req UI-32 */
     int32_t t_count, t_from, t_to, t_inner, t_outer, t_w, t_h;
+    /* An arrowhead at the line's own start/end - `cap.start`/`cap.end`,
+     * converted at build time (build_line_cap()) from a percentage of the
+     * box's own shorter side to box-relative pixels, ld->pt[]'s own space,
+     * so line_draw_cb() computes direction live with no extra document
+     * read. 0 means none. int32_t: a box's shorter-side/2 can exceed
+     * uint8_t's 255. @req UI-35 */
+    int32_t cap_start, cap_end;
 } line_draw_t;
 
 static void free_line_draw(lv_event_t *e)
@@ -250,6 +257,16 @@ static void free_line_draw(lv_event_t *e)
  * `length`'s and `inner`'s and `outer`'s shared convention. Center-relative
  * by construction, so this IS the box's own centre when radius_pct is 0 -
  * a needle's pivot needs no separate case. @req UI-32 */
+/* A percentage of half the box's own shorter side, in pixels - the shared
+ * unit `radius_pct` here and `cap.start`/`cap.end` (build_line_cap(),
+ * lumilang_build.inc) both convert through, so the two cannot drift apart.
+ * @req UI-32 @req UI-35 */
+static int32_t line_pct_of_short_side(int32_t w, int32_t h, int32_t pct)
+{
+    int32_t short_side = (w < h) ? w : h;
+    return (short_side / 2) * pct / 100;
+}
+
 static void line_polar_point(int32_t w, int32_t h, int32_t theta_deg,
                              int32_t radius_pct, lv_point_precise_t *out)
 {
@@ -257,8 +274,7 @@ static void line_polar_point(int32_t w, int32_t h, int32_t theta_deg,
      * file builds under ESP-IDF's newlib too - a local constant is one
      * fewer feature-test-macro question. */
     double theta = theta_deg * (3.14159265358979323846 / 180.0);
-    int32_t short_side = (w < h) ? w : h;
-    int32_t r_px = (short_side / 2) * radius_pct / 100;
+    int32_t r_px = line_pct_of_short_side(w, h, radius_pct);
     out->x = (lv_value_precise_t) (w / 2 + (int32_t) (r_px * cos(theta)));
     out->y = (lv_value_precise_t) (h / 2 + (int32_t) (r_px * sin(theta)));
 }
@@ -362,12 +378,56 @@ static int32_t angular_distance(int32_t a, int32_t b)
  * @req UI-29 */
 #define LUMILANG_LINE_EXT_DRAW 4
 
+/* An arrowhead: `tip` plus the adjacent point, both in ld->pt[]'s own
+ * box-relative space - direction is their difference, normalized to a
+ * unit vector directly (no atan2/cos/sin round trip), converted to
+ * layer-absolute pixels the way the segment loop below does
+ * (+area->x1/y1). `len` (cap_start/cap_end, already box-relative pixels)
+ * sets how far back the base sits and, via a fixed 0.55 ratio
+ * (apply_scale_style()'s minor-tick-ratio precedent), how wide it is.
+ * lv_draw_triangle() is a real LVGL primitive, already reachable here via
+ * lumilang.h's lvgl.h -> lv_obj_draw.h, the same path lv_draw_line() below
+ * uses. @req UI-35 */
+static void line_draw_arrow(lv_layer_t *layer, const lv_area_t *area,
+                            lv_point_precise_t tip, lv_point_precise_t from,
+                            int32_t len, lv_color_t color)
+{
+    if (len <= 0) return;
+    double dx = tip.x - from.x, dy = tip.y - from.y;
+    double mag = sqrt(dx * dx + dy * dy);
+    if (mag < 0.001) return;   /* a zero-length segment has no direction */
+    double ux = dx / mag, uy = dy / mag;
+    double perp_x = -uy, perp_y = ux;
+    double half_w = len * 0.55;
+    lv_draw_triangle_dsc_t dsc;
+    lv_draw_triangle_dsc_init(&dsc);
+    dsc.p[0].x = (lv_value_precise_t) (tip.x + area->x1);
+    dsc.p[0].y = (lv_value_precise_t) (tip.y + area->y1);
+    dsc.p[1].x = (lv_value_precise_t) (tip.x - ux * len + perp_x * half_w + area->x1);
+    dsc.p[1].y = (lv_value_precise_t) (tip.y - uy * len + perp_y * half_w + area->y1);
+    dsc.p[2].x = (lv_value_precise_t) (tip.x - ux * len - perp_x * half_w + area->x1);
+    dsc.p[2].y = (lv_value_precise_t) (tip.y - uy * len - perp_y * half_w + area->y1);
+    dsc.color = color;
+    dsc.opa = LV_OPA_COVER;
+    lv_draw_triangle(layer, &dsc);
+}
+
 static void line_draw_cb(lv_event_t *e)
 {
     line_draw_t *ld = lv_event_get_user_data(e);
     if (!ld) return;
     if (lv_event_get_code(e) == LV_EVENT_REFR_EXT_DRAW_SIZE) {
-        lv_event_set_ext_draw_size(e, LUMILANG_LINE_EXT_DRAW);
+        /* @req UI-35 - an arrowhead's own half-width can bleed further
+         * outside the box than a rounded stroke ever does; grown only when
+         * a cap is actually stated, so every line with no cap keeps the
+         * exact LUMILANG_LINE_EXT_DRAW this file has always used. */
+        int32_t bleed = LUMILANG_LINE_EXT_DRAW;
+        int32_t cap = ld->cap_start > ld->cap_end ? ld->cap_start : ld->cap_end;
+        if (cap > 0) {
+            int32_t cap_bleed = (int32_t) (cap * 0.55) + 1;
+            if (cap_bleed > bleed) bleed = cap_bleed;
+        }
+        lv_event_set_ext_draw_size(e, bleed);
         return;
     }
     if (ld->n < 2) return;
@@ -397,6 +457,16 @@ static void line_draw_cb(lv_event_t *e)
         dsc.round_end = 1;
         lv_draw_line(layer, &dsc);
     }
+    /* Drawn from the CURRENT ld->pt[] on every paint, so a sweeping
+     * needle's arrowhead tracks it with no separate update path. `ticks`
+     * never states `cap` (check_line() warns it away - a ring of disjoint
+     * segments has no single start/end); if one did, pt[0]/pt[n-1] are
+     * still real points, so this is harmless, not a crash. @req UI-35 */
+    if (ld->cap_start > 0)
+        line_draw_arrow(layer, &area, ld->pt[0], ld->pt[1], ld->cap_start, ld->color);
+    if (ld->cap_end > 0)
+        line_draw_arrow(layer, &area, ld->pt[ld->n - 1], ld->pt[ld->n - 2],
+                        ld->cap_end, ld->color);
 }
 
 /* THE CALLBACK POINTER IS THE TAG, the same fact lumilang_action.inc's verb

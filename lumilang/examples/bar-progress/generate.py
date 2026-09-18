@@ -24,15 +24,15 @@ document is built in memory and compared as text, never round-tripped through
 a path-dependent temp file, so `--check` gives the same answer on any
 machine.
 """
-import argparse
-import json
-import subprocess
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent.parent
 DOC = HERE / "bar-progress.lumi.json"
+
+sys.path.insert(0, str(HERE.parent))
+from _common import run as run_cli
 
 
 def build_doc():
@@ -64,57 +64,5 @@ def build_doc():
     }
 
 
-def render_text(doc):
-    return json.dumps(doc, indent=2) + "\n"
-
-
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--check", action="store_true",
-                     help="diff against the committed file and validate "
-                          "through lumilangcheck.py; write nothing")
-    args = ap.parse_args()
-
-    text = render_text(build_doc())
-
-    if not args.check:
-        DOC.write_text(text)
-        print(f"wrote {DOC.relative_to(ROOT)}")
-        return 0
-
-    if not DOC.exists():
-        print(f"DRIFT: {DOC.relative_to(ROOT)} is missing - run "
-              f"generate.py without --check")
-        return 1
-
-    ok = True
-    if DOC.read_text() != text:
-        print(f"DRIFT: {DOC.relative_to(ROOT)} does not match what "
-              f"generate.py produces - run generate.py without --check "
-              f"and commit the diff")
-        ok = False
-
-    # A regenerated document that diffs clean is not yet a good example -
-    # it also has to pass the same refusal gate a real document does.
-    # lumilangcheck.py takes a path argument, not stdin, so this validates the
-    # committed file rather than the in-memory text - the same bytes, since
-    # the diff above already refused if they were not.
-    lumilangcheck = ROOT / "lumilang" / "lumilangcheck.py"
-    manifest = ROOT / "lumilang" / "manifest.example.json"
-    check = subprocess.run(
-        [sys.executable, str(lumilangcheck), str(DOC), "--manifest", str(manifest)],
-        capture_output=True, text=True,
-    )
-    if check.returncode != 0:
-        print(check.stdout, end="")
-        print(check.stderr, end="", file=sys.stderr)
-        print("DRIFT: lumilangcheck.py refuses the regenerated document")
-        ok = False
-
-    if ok:
-        print(f"{DOC.relative_to(ROOT)}: matches, and lumilangcheck accepts it")
-    return 0 if ok else 1
-
-
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run_cli(build_doc, DOC, ROOT))

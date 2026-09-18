@@ -528,6 +528,22 @@ exactly where it started.
 `lumilang/components.py`'s `dial()`/`hand()` build both of these; UI-32's
 `lumilang/examples/clock-face/` is the worked example.
 
+### A line's own start and/or end may carry an arrowhead
+
+`cap` draws an arrowhead at the line's overall start and/or end point -
+`points`' first/last vertex, or a `needle`'s pivot/tip - never on an
+internal vertex of a multi-segment `points` line. `start`/`end` are each a
+percentage of half the box's own shorter side, `needle.length`'s own
+convention; a side left unstated draws nothing there. Meaningless on
+`ticks` (a ring of independent segments has no single start or end) -
+`lumilangcheck` warns rather than refuses, the same as a line stating more
+than one shape.
+
+```json
+{ "t": "line", "w": 100, "h": 40,
+  "points": [[0, 50], [100, 50]], "cap": { "end": 30 } }
+```
+
 ### What a class costs
 
 A class saves in the **document**, not on the glass: the renderer writes a

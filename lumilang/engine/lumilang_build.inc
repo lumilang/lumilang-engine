@@ -437,11 +437,32 @@ static void build_line_ticks(ctx_t *c, lv_obj_t *o, lumiv_t node, int32_t w, int
  * complexity figure every time `line` gains a shape - tools/complexcheck.py
  * bounds build() the same as any other function. @req UI-29 @req UI-30
  * @req UI-32 */
+/* `cap.start`/`cap.end` - a percentage of half the box's own shorter side,
+ * `needle.length`'s own convention - converted once here to box-relative
+ * pixels, the exact conversion line_polar_point() (lumilang_style.inc) uses
+ * for a needle tip or a tick's own ends, so all three read as the same
+ * unit. Read unconditionally, after whichever of points/needle/ticks
+ * build_line_shape() dispatched to: `cap` sits on the line node itself,
+ * not inside any one shape's own object, and lumilangcheck.py's check_line()
+ * is where a `cap`-on-`ticks` document is warned away, not here. @req
+ * UI-35 */
+static void build_line_cap(ctx_t *c, lv_obj_t *o, lumiv_t node, int32_t w, int32_t h)
+{
+    line_draw_t *ld = line_draw_of(o);
+    if (!ld) return;
+    lumiv_t cap = P(c, node, LUMIK_CAP);
+    if (!lumiv_is_obj(cap)) return;
+    lumiv_t sv = lumiv_get(cap, LUMIK_START), ev = lumiv_get(cap, LUMIK_END);
+    if (lumiv_is_num(sv)) ld->cap_start = line_pct_of_short_side(w, h, lumiv_int(sv, 0));
+    if (lumiv_is_num(ev)) ld->cap_end   = line_pct_of_short_side(w, h, lumiv_int(ev, 0));
+}
+
 static void build_line_shape(ctx_t *c, lv_obj_t *o, lumiv_t node, int32_t w, int32_t h)
 {
     if (lumiv_ok(P(c, node, LUMIK_POINTS))) build_line_points(c, o, node, w, h);
     else if (lumiv_ok(P(c, node, LUMIK_NEEDLE))) build_line_needle(c, o, node, w, h);
     else if (lumiv_ok(P(c, node, LUMIK_TICKS))) build_line_ticks(c, o, node, w, h);
+    build_line_cap(c, o, node, w, h);
 }
 
 /* Resolved AFTER build_children() returns, when every one of this node's

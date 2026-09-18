@@ -121,6 +121,78 @@ def test_paint(tmp):
     return seen
 
 
+def doc_cap(cap=None, points=None):
+    """A `points` line, optionally carrying `cap` - UI-35's arrowhead."""
+    node = {"t": "line", "id": "ln", "w": 100, "h": 100,
+            "points": points or [[10, 10], [90, 90]]}
+    if cap is not None:
+        node["cap"] = cap
+    return {"lumilang": 1, "id": "cap_probe",
+            "root": {"t": "box", "w": 100, "h": 100, "children": [node]}}
+
+
+def doc_cap_needle(cap=None):
+    """A `needle` line carrying `cap` on its tip - the gauge-needle/
+    directional-pointer use case UI-35's own need cites, not just a plain
+    `points` segment."""
+    needle = {"value": 70, "length": 70, "from": 135, "to": 45}
+    node = {"t": "line", "id": "ln", "w": 100, "h": 100, "needle": needle}
+    if cap is not None:
+        node["cap"] = cap
+    return {"lumilang": 1, "id": "cap_needle_probe",
+            "root": {"t": "box", "w": 100, "h": 100, "children": [node]}}
+
+
+def test_cap(tmp):
+    """`cap` (UI-35) draws an arrowhead at a line's overall start/end -
+    must change the framebuffer on a `points` line and on a `needle`'s own
+    tip, a bigger `end` must draw MORE than a smaller one, and `start`
+    must draw at the opposite point from `end`. lumilangcheck must accept a
+    `cap`-bearing line and WARN (not refuse) one that also states
+    `ticks`, where a single start/end means nothing."""
+    plain = render(tmp, "cap_none", doc_cap())
+    with_end = render(tmp, "cap_end", doc_cap(cap={"end": 25}))
+    sendable(tmp, "cap_end", doc_cap(cap={"end": 25}))
+    if plain is None or with_end is None:
+        return
+    if plain == with_end:
+        fail("`cap.end` drew the identical framebuffer to no `cap` at "
+             "all; the renderer is not reading it")
+
+    bigger = render(tmp, "cap_end_big", doc_cap(cap={"end": 45}))
+    if bigger is not None and bigger == with_end:
+        fail("`cap.end` 25 and 45 drew the identical framebuffer; the "
+             "renderer is not reading the arrowhead's own size")
+
+    with_start = render(tmp, "cap_start", doc_cap(cap={"start": 25}))
+    if with_start is not None and with_start == with_end:
+        fail("`cap.start` and `cap.end` (same size) drew the identical "
+             "framebuffer; an arrowhead at the opposite end of the same "
+             "line must look different")
+
+    needle_plain = render(tmp, "cap_needle_none", doc_cap_needle())
+    needle_cap = render(tmp, "cap_needle_end",
+                        doc_cap_needle(cap={"end": 20}))
+    sendable(tmp, "cap_needle_end", doc_cap_needle(cap={"end": 20}))
+    if needle_plain is not None and needle_cap is not None \
+            and needle_plain == needle_cap:
+        fail("`cap.end` on a `needle` line drew the identical framebuffer "
+             "to no `cap`; a needle's own tip must carry an arrowhead too")
+
+    cap_on_ticks = doc_ticks()
+    cap_on_ticks["root"]["children"][0]["cap"] = {"end": 20}
+    (tmp / "cap_on_ticks.lumi.json").write_text(json.dumps(cap_on_ticks))
+    r = subprocess.run([sys.executable, str(LUMILANGCHECK),
+                        str(tmp / "cap_on_ticks.lumi.json"),
+                        "--manifest", str(MANIFEST)],
+                       capture_output=True, text=True)
+    if r.returncode == 0 and "cap" not in r.stdout:
+        fail("`cap` on a `ticks` line drew no warning from lumilangcheck; "
+             "a ring of disjoint segments has no single start or end")
+    elif r.returncode not in (0, 2):
+        fail(f"`cap` on a `ticks` line should WARN, not refuse:\n{r.stdout}")
+
+
 def doc_ticks(count=4, from_deg=0, to_deg=0, inner=50, outer=90):
     """A dial ring, on its own (no needle) - `ticks`' own third alternative
     to `points`/`needle`. @req UI-32"""
@@ -233,6 +305,7 @@ def main():
         test_points(tmp)
         test_ticks(tmp)
         test_nudge(tmp)
+        test_cap(tmp)
         if a.keep:
             print(f"renders in {tmp}")
     print(f"\nline: {len(CASES)} paint case(s), "
