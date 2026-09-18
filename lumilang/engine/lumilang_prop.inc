@@ -254,32 +254,51 @@ typedef enum {
  * because `state_binding()` is true only of a binding IN THE DOCUMENT. Which
  * document is checked first, by `doc_same` and `s_lumip_describes_screen`.
  * @req DEV-3 */
+#define LUMIP_BUILT_AS 1u
+#define LUMIP_SNAP     2u   /* `motion: {"kind": "none"}` - this value never eases */
+
+/* Twelve bytes on the target, and held there by the CAP-3 ratchet: the
+ * bridge keeps nothing per entry that the model, the widget or LVGL's own
+ * running animation already knows. */
 typedef struct {
     lv_obj_t    *obj;    /* NULL for a COND on a node that was not built */
     uint16_t     binding;
     uint8_t      kind;
-    bool         built_as;
-    /* @req UI-28 - LUMIP_VALUE_ARC only: the last value a sweep was actually
-     * asked to reach, so fast_patch()'s guard can tell "this arc's own
-     * binding moved" from "some unrelated field patched while this arc's
-     * sweep was still mid-flight" - lv_arc_get_value() answers a different
-     * question (where the sweep currently IS) and cannot make that call.
-     * Set at build time (lumilang_build.inc) and again on every retarget.
-     *
-     * @req UI-31 - LUMIP_VALUE_SCALE_NEEDLE reuses this same field as ITS
-     * "old" for the same reason arc reads it as a guard, but for a
-     * different one: a needle is a plain lv_line with no readable current
-     * value at all (lv_scale exposes no getter matching lv_arc_get_value),
-     * so there is no live position to read back - anim_target IS the only
-     * record of where the last commanded sweep was headed. lumilang.c's
-     * scale_needle_animate_to() says why that is sound here. */
+    uint8_t      flags;
+    /* @req UI-28 - the last value a sweep was asked to reach, so a patch of
+     * some unrelated field mid-flight is not read as this value moving again
+     * (the widget's live value answers a different question). Set at build
+     * and on every retarget. */
     int32_t      anim_target;
 } lumip_entry_t;
+
+/* The generated lumilang_motion_data.h names a role's curve as a LUMILANG_CURVE_*
+ * token, never an lv_anim_path_* (the theme directory is LVGL-free -
+ * lumilang/test_render_boundary.py). LUMILANG_LV_PATH() pastes that token into the
+ * LVGL callback at compile time, so a const descriptor can carry it. */
+#define LUMILANG_LV_PATH_LUMILANG_CURVE_LINEAR      lv_anim_path_linear
+#define LUMILANG_LV_PATH_LUMILANG_CURVE_EASE_IN     lv_anim_path_ease_in
+#define LUMILANG_LV_PATH_LUMILANG_CURVE_EASE_OUT    lv_anim_path_ease_out
+#define LUMILANG_LV_PATH_LUMILANG_CURVE_EASE_IN_OUT lv_anim_path_ease_in_out
+#define LUMILANG_LV_PATH_LUMILANG_CURVE_STEP        lv_anim_path_step
+#define LUMILANG_LV_PATH_(c) LUMILANG_LV_PATH_##c
+#define LUMILANG_LV_PATH(c)  LUMILANG_LV_PATH_(c)
+
+static lv_anim_path_cb_t anim_path_of(lumilang_curve_t c)
+{
+    switch (c) {
+    case LUMILANG_CURVE_EASE_IN:     return lv_anim_path_ease_in;
+    case LUMILANG_CURVE_EASE_OUT:    return lv_anim_path_ease_out;
+    case LUMILANG_CURVE_EASE_IN_OUT: return lv_anim_path_ease_in_out;
+    default:                      return lv_anim_path_linear;
+    }
+}
 
 static lumip_entry_t s_fp[LUMILANG_FAST_ENTRIES];
 static int  s_n_fp;
 static bool s_lumip_unpatchable;
 static bool s_lumip_describes_screen;
+static void lumip_anims_stop(void);
 
 /* Whether `v` reads the STATE rather than a literal or a `.item`. The one
  * predicate deciding what is recorded, and the same question bound() asks. */
@@ -299,36 +318,44 @@ static void lumip_stop_recording(void)
     s_lumip_unpatchable = true;
 }
 
-static void lumip_add(ctx_t *c, lv_obj_t *o, lumiv_t binding, lumip_kind_t kind,
-                   bool built_as)
+/* The entry recorded, or NULL when this build records nothing - a caller
+ * that seeds more than lumip_add() knows must not write past a refusal. */
+static lumip_entry_t *lumip_add(ctx_t *c, lv_obj_t *o, lumiv_t binding, lumip_kind_t kind,
+                          bool built_as)
 {
-    if (!c->record || s_lumip_unpatchable) return;
+    if (!c->record || s_lumip_unpatchable) return NULL;
     if (s_n_fp >= LUMILANG_FAST_ENTRIES) {
         ESP_LOGD(TAG, "more than %d bound properties: this document rebuilds",
                  LUMILANG_FAST_ENTRIES);
         lumip_stop_recording();
-        return;
+        return NULL;
     }
-    s_fp[s_n_fp].obj = o;
-    s_fp[s_n_fp].binding = binding.h;
-    s_fp[s_n_fp].kind = (uint8_t) kind;
-    s_fp[s_n_fp].built_as = built_as;
-    s_n_fp++;
+    lumip_entry_t *e = &s_fp[s_n_fp++];
+    memset(e, 0, sizeof(*e));
+    e->obj = o;
+    e->binding = binding.h;
+    e->kind = (uint8_t) kind;
+    e->flags = built_as ? LUMIP_BUILT_AS : 0;
+    return e;
 }
 
-/* @req UI-28 - lumip_add() plus, for an arc, the last-requested-target its
- * own patch guard needs from the first tick onward - matching what the
- * widget was just built with. Pulled out of build() (lumilang_build.inc) so
- * a requirement's own line does not grow the length of a function
- * complexcheck already tracks; build() calls this instead of lumip_add()
- * directly for a bound value, unchanged for every kind but the arc. */
+/* @req UI-28 - lumip_add() plus the bridge's seed for a bound value: where the
+ * widget was built, and how it will move. `aux` is a line needle's
+ * line_draw_t. */
 static void lumip_add_value(ctx_t *c, lv_obj_t *o, lumiv_t val, lumip_kind_t k, int32_t v)
 {
-    lumip_add(c, o, val, k, false);
-    /* @req UI-30 - a line needle's sweep is retargeted the same way an
-     * arc's is, and for the same reason: anim_target is what tells a
-     * repeat of the same value apart from a genuine retarget. */
-    if (k == LUMIP_VALUE_ARC || k == LUMIP_VALUE_SCALE_NEEDLE || k == LUMIP_VALUE_LINE_NEEDLE)
-        s_fp[s_n_fp - 1].anim_target = v;
+    lumip_entry_t *e = lumip_add(c, o, val, k, false);
+    if (e) e->anim_target = v;
+}
+
+/* `motion: {"kind": "none"}` on a node: its bound value snaps from now on. */
+static void lumip_mark_snap(lv_obj_t *o)
+{
+    for (int i = 0; i < s_n_fp; i++) {
+        if (s_fp[i].obj == o && s_fp[i].kind >= LUMIP_VALUE_ARC
+            && s_fp[i].kind <= LUMIP_VALUE_LINE_NEEDLE) {
+            s_fp[i].flags |= LUMIP_SNAP;
+        }
+    }
 }
 

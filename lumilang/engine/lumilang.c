@@ -16,6 +16,8 @@
 
 #include "theme/lumilang_fonts.h"
 #include "theme/lumilang_theme.h"
+#include "theme/lumilang_motion.h"
+#include "theme/lumilang_motion_data.h"
 
 static const char *TAG = "lumilang";
 
@@ -158,6 +160,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
      * would mean pulling down the settings sheet cost the screen its fast
      * path. */
     if (record) {
+        lumip_anims_stop();
         s_n_fp = 0;
         s_lumip_unpatchable = false;
     }
@@ -372,7 +375,6 @@ static int32_t bound_value(const ctx_t *c, lumiv_t val)
  * picks whichever direction - forward or backward - covers fewer steps
  * around the range, so a same-direction run of values also still animates
  * in the direction it has been moving. */
-#define LUMILANG_ARC_ANIM_MS 1000
 
 /* The two closed-loop-sweep questions every widget that can wrap asks -
  * arc's and, since @req UI-31, a scale needle's. Shared rather than
@@ -420,76 +422,8 @@ static bool arc_is_full_circle(lv_obj_t *obj)
          - (int32_t) lv_arc_get_bg_angle_start(obj) == 360;
 }
 
-static void arc_anim_exec_cb(void *var, int32_t v)
-{
-    lv_obj_t *obj = (lv_obj_t *) var;
-    int32_t out = v;
-    if (arc_is_full_circle(obj)) {
-        int32_t min, range;
-        arc_range(obj, &min, &range);
-        out = wrap_into_range(v, min, range);
-    }
-    /* research/arc-glow-options.md §5's 4.2x guard: most frames of a slow
-     * sweep round to the value already on screen, and lv_arc_set_value()
-     * (via lv_arc_set_end_angle()) redraws unconditionally even then. */
-    if (lv_arc_get_value(obj) != out) {
-        lv_arc_set_value(obj, out);
-    }
-}
-
-/* Start (or retarget) a sweep from the arc's current value to `v`. On a
- * full circle, that takes whichever of the two directions around the
- * arc's own range is shorter - see the @req UI-28 comment above
- * fast_patch() for why. A real partial arc has no "around" to be short
- * about - old and v are both already inside its one valid range, so it
- * animates directly between them, the same as a bar or a slider would. */
-static void arc_animate_to(lv_obj_t *obj, int32_t v)
-{
-    int32_t old = lv_arc_get_value(obj);
-    int32_t target = v;
-    if (arc_is_full_circle(obj)) {
-        int32_t min, range;
-        arc_range(obj, &min, &range);
-        target = shortest_target(old, v, range);
-    }
-    lv_anim_t a;
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, obj);
-    lv_anim_set_exec_cb(&a, arc_anim_exec_cb);
-    lv_anim_set_values(&a, old, target);
-    lv_anim_set_duration(&a, LUMILANG_ARC_ANIM_MS);
-    lv_anim_start(&a);
-}
-
-/* @req UI-28 - the LUMIP_VALUE_ARC case's own body, pulled out of
- * fast_patch() so that a requirement's comment and logic land here
- * instead of growing the length of a function complexcheck already
- * tracks. The LIVE value (lv_arc_get_value) is wherever a sweep in
- * flight currently is, not where it is headed; two bound values patching
- * in the same second (this arc's, and something else's) would otherwise
- * see the arc "still not at v" on every unrelated patch and restart the
- * same sweep over and over. anim_target is the last value this code
- * actually asked for, so a repeat of that request is recognised as one. */
-static void patch_arc_value(lumip_entry_t *e, int32_t v, int *moved)
-{
-    if (e->anim_target != v) {
-        arc_animate_to(e->obj, v);
-        e->anim_target = v;
-        (*moved)++;
-    }
-}
-
-/* @req UI-31 - the same lv_anim_t bridge UI-28 built for arc's sweep,
- * retargeted at a scale needle's value: `var` is the needle line itself
- * (lumilang_build.inc creates it with `lv_line_create(scale)`), its scale is
- * `lv_obj_get_parent()` of that, and its length rides in its own
- * LV_STYLE_LENGTH local style property (set once at build time -
- * lumilang_build.inc's own comment says why that and not `user_data` or a new
- * lumip_entry_t field). Wrapping matches arc_anim_exec_cb() exactly,
- * generalised from "is this arc its own full circle" (arc_is_full_circle())
- * to "is this scale drawn as a closed loop where min and max coincide".
- *
- * Round mode ALONE is not enough: `scale_angle` under 360 (a speedometer,
+/* @req UI-31 - arc_is_full_circle()'s question for a dial. Round mode ALONE
+ * is not enough: `scale_angle` under 360 (a speedometer,
  * not a clock) draws min and max at two DIFFERENT angles with a real gap
  * between them, the same way a partial arc's `arc_from`/`arc_to` do - and
  * wrapping across that gap the way a value=max patch would is wrong for
@@ -509,108 +443,190 @@ static void scale_range(lv_obj_t *scale, int32_t *min, int32_t *range)
     *range = lv_scale_get_range_max_value(scale) - *min;
 }
 
-static void scale_needle_anim_exec_cb(void *var, int32_t v)
-{
-    lv_obj_t *needle = (lv_obj_t *) var;
-    lv_obj_t *scale = lv_obj_get_parent(needle);
-    int32_t out = v;
-    if (scale_is_circular(scale)) {
-        int32_t min, range;
-        scale_range(scale, &min, &range);
-        out = wrap_into_range(v, min, range);
-    }
-    /* lumilang_build.inc's own comment says why this is LV_STYLE_LENGTH and
-     * not user_data. No arc-style "skip if unchanged" guard: unlike
-     * lv_arc_get_value(), lv_scale has no getter for a needle's current
-     * value to compare `out` against. */
-    int32_t length = lv_obj_get_style_length(needle, LV_PART_MAIN);
-    lv_scale_set_line_needle_value(scale, needle, length, out);
-}
-
-/* @req UI-31 - `old` is the entry's own anim_target and not a live read,
- * unlike an arc's (arc_animate_to() reads lv_arc_get_value(), which always
- * answers "where the sweep visually is right now" regardless of patch
- * frequency) -
- * lumilang_prop.inc's lumip_entry_t comment says why lv_scale gives a needle no
- * such getter to read. Sound only as long as a bound value does not
- * retarget faster than LUMILANG_ARC_ANIM_MS (1000 ms) apart, so one animation
- * always finishes before the next is requested; a caller that retargeted
- * faster would see anim_target and the needle's true visual position
- * disagree, and the next sweep would start from the wrong place. */
-static void scale_needle_animate_to(lv_obj_t *needle, int32_t old, int32_t v)
-{
-    lv_obj_t *scale = lv_obj_get_parent(needle);
-    int32_t target = v;
-    if (scale_is_circular(scale)) {
-        int32_t min, range;
-        scale_range(scale, &min, &range);
-        target = shortest_target(old, v, range);
-    }
-    lv_anim_t a;
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, needle);
-    lv_anim_set_exec_cb(&a, scale_needle_anim_exec_cb);
-    lv_anim_set_values(&a, old, target);
-    lv_anim_set_duration(&a, LUMILANG_ARC_ANIM_MS);
-    lv_anim_start(&a);
-}
-
-/* @req UI-30 - a `line` needle's own arc_anim_exec_cb()/arc_animate_to()
- * pair: retarget on the same (var, exec_cb), never a second concurrent
- * animation. The one real difference is what "the widget's own live
- * value" means - lv_arc_get_value() answers that for an arc; a line has
- * no such LVGL-native getter, so line_draw_t.cur_value (lumilang_style.inc)
- * is where it lives, updated here on every frame the same way
- * build_line_needle() (lumilang_build.inc) seeds it once at build time.
- *
- * line_needle_is_full_circle()/shortest_target()/wrap_into_range() below
- * are arc_is_full_circle()'s own shape (same `from`==`to` convention
- * line_sweep_angle()'s comment already documents), generalised the same
- * way scale_is_circular() already was for UI-31 - this pair had no such
- * gate until now; requirements/UI-30.md's 2026-09-10 addendum has the real
- * bug report and how it was confirmed. */
+/* @req UI-30 - a `line` needle's closed loop: `from`==`to`, the convention
+ * line_sweep_angle()'s comment documents. requirements/UI-30.md's 2026-09-10
+ * addendum has the bug a needle without this gate produced. */
 static bool line_needle_is_full_circle(const line_draw_t *ld)
 {
     return ld->n_from == ld->n_to;
 }
 
-/* `var` is the line_draw_t* itself, not the lv_obj_t* - set that way by
- * line_needle_animate_to(), below - so this, called at LVGL's own
- * animation refresh rate for the life of every sweep, costs one field
- * load rather than a line_draw_of() scan repeated every frame; `self`
- * (lumilang_style.inc) is the lv_obj_t* lv_obj_invalidate() still needs.
- * @req UI-32 */
-static void line_needle_anim_exec_cb(void *var, int32_t v)
+/* @req UI-28 @req UI-30 @req UI-31 - the one bridge every animated value
+ * crosses. `var` is the lumip_entry_t, so one exec_cb serves every kind and a
+ * retarget on the same entry replaces the sweep in flight (lv_anim_start()'s
+ * own early_apply); the loop a kind wraps on is data, not a second copy of
+ * the wrap. Three copies of this once disagreed - UI-30's needle shipped
+ * without the wraparound UI-28's arc had. */
+static line_draw_t *entry_line(const lumip_entry_t *e)
 {
-    line_draw_t *ld = (line_draw_t *) var;
-    if (!ld || !ld->has_needle) return;
-    int32_t out = v;
-    if (line_needle_is_full_circle(ld)) {
-        out = wrap_into_range(v, ld->n_min, ld->n_max - ld->n_min);
-    }
-    ld->cur_value = out;
-    line_needle_point(ld->n_w, ld->n_h, ld->n_min, ld->n_max, ld->n_from,
-                      ld->n_to, ld->n_length, out, &ld->pt[0], &ld->pt[1]);
-    lv_obj_invalidate(ld->self);
-    line_nudge_ticks(ld);
+    return e->kind == LUMIP_VALUE_LINE_NEEDLE ? line_draw_of(e->obj) : NULL;
 }
 
-static void line_needle_animate_to(lv_obj_t *obj, int32_t v)
+static int32_t entry_loop(const lumip_entry_t *e, int32_t *min)
 {
-    line_draw_t *ld = line_draw_of(obj);
-    if (!ld) return;
-    int32_t old = ld->cur_value;
-    int32_t target = v;
-    if (line_needle_is_full_circle(ld)) {
-        target = shortest_target(old, v, ld->n_max - ld->n_min);
+    int32_t range = 0, m = 0;
+    switch (e->kind) {
+    case LUMIP_VALUE_ARC:
+        if (arc_is_full_circle(e->obj)) arc_range(e->obj, &m, &range);
+        break;
+    case LUMIP_VALUE_SCALE_NEEDLE: {
+        lv_obj_t *scale = lv_obj_get_parent(e->obj);
+        if (scale_is_circular(scale)) scale_range(scale, &m, &range);
+        break;
+    }
+    case LUMIP_VALUE_LINE_NEEDLE: {
+        const line_draw_t *ld = entry_line(e);
+        if (ld && line_needle_is_full_circle(ld)) {
+            m = ld->n_min;
+            range = ld->n_max - ld->n_min;
+        }
+        break;
+    }
+    default:
+        break;
+    }
+    if (min) *min = m;
+    return range;
+}
+
+static int32_t entry_wrap(const lumip_entry_t *e, int32_t v)
+{
+    int32_t min;
+    int32_t range = entry_loop(e, &min);
+    return range > 0 ? wrap_into_range(v, min, range) : v;
+}
+
+static void anim_exec_cb(void *var, int32_t v);
+
+/* Where the widget visibly is: a sweep in flight answers from LVGL's own
+ * running animation, a settled widget from its getter, and a scale needle -
+ * a plain lv_line with no getter - from the last value it was sent. */
+static int32_t entry_live(const lumip_entry_t *e)
+{
+    lv_anim_t *a = lv_anim_get((void *) e, anim_exec_cb);
+    if (a) return a->current_value;
+    switch (e->kind) {
+    case LUMIP_VALUE_ARC:    return lv_arc_get_value(e->obj);
+    case LUMIP_VALUE_BAR:    return lv_bar_get_value(e->obj);
+    case LUMIP_VALUE_SLIDER: return lv_slider_get_value(e->obj);
+    case LUMIP_VALUE_LINE_NEEDLE: {
+        const line_draw_t *ld = entry_line(e);
+        return ld ? ld->cur_value : e->anim_target;
+    }
+    default:              return e->anim_target;
+    }
+}
+
+static void anim_apply(lumip_entry_t *e, int32_t v)
+{
+    int32_t out = entry_wrap(e, v);
+    switch (e->kind) {
+    case LUMIP_VALUE_ARC:
+        /* research/arc-glow-options.md 5's 4.2x guard: most frames of a slow
+         * sweep round to the value already on screen. */
+        if (lv_arc_get_value(e->obj) != out) lv_arc_set_value(e->obj, out);
+        break;
+    case LUMIP_VALUE_SCALE_NEEDLE: {
+        int32_t length = lv_obj_get_style_length(e->obj, LV_PART_MAIN);
+        lv_scale_set_line_needle_value(lv_obj_get_parent(e->obj), e->obj, length, out);
+        break;
+    }
+    case LUMIP_VALUE_LINE_NEEDLE: {
+        line_draw_t *ld = entry_line(e);
+        if (!ld || !ld->has_needle) return;
+        ld->cur_value = out;
+        line_needle_point(ld->n_w, ld->n_h, ld->n_min, ld->n_max, ld->n_from,
+                          ld->n_to, ld->n_length, out, &ld->pt[0], &ld->pt[1]);
+        lv_obj_invalidate(ld->self);
+        line_nudge_ticks(ld);
+        break;
+    }
+    case LUMIP_VALUE_BAR:    lv_bar_set_value(e->obj, out, LV_ANIM_OFF);    break;
+    case LUMIP_VALUE_SLIDER: lv_slider_set_value(e->obj, out, LV_ANIM_OFF); break;
+    default:
+        break;
+    }
+}
+
+static void anim_exec_cb(void *var, int32_t v)
+{
+    anim_apply((lumip_entry_t *) var, v);
+}
+
+/* @req UI-35 `follow` - a value retargeted at a steady period (a seconds
+ * ring) sweeps for exactly that period. Two intervals of history per
+ * value, kept for the few values on a screen that ever retarget, not per
+ * entry: the entry stays twelve bytes. A third such value gets the value
+ * role, which is a shorter sweep and not a wrong one. */
+#define LUMILANG_FOLLOW_SLOTS 2
+static struct { uint8_t idx, used; uint16_t interval_ms; uint32_t last_ms; }
+    s_follow[LUMILANG_FOLLOW_SLOTS];
+
+static uint32_t follow_period_of(const lumip_entry_t *e)
+{
+    uint8_t idx = (uint8_t) (e - s_fp);
+    uint32_t now = lv_tick_get();
+    int slot = -1;
+    for (int i = 0; i < LUMILANG_FOLLOW_SLOTS; i++) {
+        if (s_follow[i].used && s_follow[i].idx == idx) { slot = i; break; }
+        if (!s_follow[i].used && slot < 0) slot = i;
+    }
+    if (slot < 0) return 0;
+    if (!s_follow[slot].used) {
+        s_follow[slot].used = 1;
+        s_follow[slot].idx = idx;
+        s_follow[slot].interval_ms = 0;
+        s_follow[slot].last_ms = now;
+        return 0;
+    }
+    uint32_t gap = now - s_follow[slot].last_ms;
+    uint32_t period = lumilang_motion_follow_period(s_follow[slot].interval_ms, gap);
+    s_follow[slot].last_ms = now;
+    s_follow[slot].interval_ms = gap > 0xFFFFu ? 0xFFFFu : (uint16_t) gap;
+    return period;
+}
+
+static void anim_retarget(lumip_entry_t *e, int32_t v)
+{
+    int32_t old = entry_wrap(e, entry_live(e));
+    int32_t target = shortest_target(old, v, entry_loop(e, NULL));
+    lumilang_motion_t m = {0, LUMILANG_CURVE_STEP};
+    if (!(e->flags & LUMIP_SNAP)) {
+        m = lumilang_motion_for(LUMILANG_MOTION_FOLLOW, lumilang_theme_cfg()->display,
+                             follow_period_of(e));
+    }
+    if (m.ms == 0) {
+        lv_anim_delete(e, anim_exec_cb);
+        anim_apply(e, target);
+        return;
     }
     lv_anim_t a;
     lv_anim_init(&a);
-    lv_anim_set_var(&a, ld);
-    lv_anim_set_exec_cb(&a, line_needle_anim_exec_cb);
+    lv_anim_set_var(&a, e);
+    lv_anim_set_exec_cb(&a, anim_exec_cb);
     lv_anim_set_values(&a, old, target);
-    lv_anim_set_duration(&a, LUMILANG_ARC_ANIM_MS);
+    lv_anim_set_duration(&a, m.ms);
+    lv_anim_set_path_cb(&a, anim_path_of(m.curve));
     lv_anim_start(&a);
+}
+
+/* The var is the entry, not the widget, so LVGL does not stop these when a
+ * widget goes: stop them before a rebuild can free what a frame would touch. */
+static void lumip_anims_stop(void)
+{
+    for (int i = 0; i < s_n_fp; i++) lv_anim_delete(&s_fp[i], anim_exec_cb);
+    memset(s_follow, 0, sizeof s_follow);
+}
+
+/* anim_target is the last value asked for, so an unrelated field patching
+ * mid-flight is not read as this value moving again. */
+static void patch_animated_value(lumip_entry_t *e, int32_t v, int *moved)
+{
+    if (e->anim_target != v) {
+        anim_retarget(e, v);
+        e->anim_target = v;
+        (*moved)++;
+    }
 }
 
 static void patch_bar_value(lumip_entry_t *e, int32_t v, int *moved)
@@ -656,26 +672,6 @@ static void patch_text_value(lumip_entry_t *e, lumiv_t v, int *moved)
     }
 }
 
-static void patch_scale_needle_value(lumip_entry_t *e, int32_t v, int *moved)
-{
-    if (e->anim_target != v) {
-        scale_needle_animate_to(e->obj, e->anim_target, v);
-        e->anim_target = v;
-        (*moved)++;
-    }
-}
-
-/* @req UI-30 - patch_arc_value()'s own shape, retargeting rather than
- * restarting for the identical reason. */
-static void patch_line_needle_value(lumip_entry_t *e, int32_t v, int *moved)
-{
-    if (e->anim_target != v) {
-        line_needle_animate_to(e->obj, v);
-        e->anim_target = v;
-        (*moved)++;
-    }
-}
-
 /* Re-resolve what the last build read out of the state and move only what
  * moved. Returns false having changed NOTHING, so the caller can fall back with
  * the glass as it found it - which is why it is TWO PASSES.
@@ -696,7 +692,7 @@ static bool fast_patch(luminode_doc_t *state, int *moved)
         const lumip_entry_t *e = &s_fp[i];
         lumiv_t binding = lumiv_of(s_doc_owned, e->binding);
         if (e->kind == LUMIP_COND) {
-            if (truthy(&c, binding) != e->built_as) return false;
+            if (truthy(&c, binding) != !!(e->flags & LUMIP_BUILT_AS)) return false;
         } else if (e->kind == LUMIP_TEXT_SUB) {
             /* If the text is not a string now, a rebuild would not make this
              * label at all - and a patch cannot delete a widget it was told to
@@ -714,13 +710,9 @@ static bool fast_patch(luminode_doc_t *state, int *moved)
             patch_text_value(e, bound(&c, binding), moved);
             break;
         case LUMIP_VALUE_ARC:
-            patch_arc_value(e, bound_value(&c, binding), moved);
-            break;
         case LUMIP_VALUE_SCALE_NEEDLE:
-            patch_scale_needle_value(e, bound_value(&c, binding), moved);
-            break;
         case LUMIP_VALUE_LINE_NEEDLE:
-            patch_line_needle_value(e, bound_value(&c, binding), moved);
+            patch_animated_value(e, bound_value(&c, binding), moved);
             break;
         case LUMIP_VALUE_BAR:
             patch_bar_value(e, bound_value(&c, binding), moved);

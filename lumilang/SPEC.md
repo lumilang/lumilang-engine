@@ -760,20 +760,55 @@ hash-dependent iteration order, no randomness not from the seed. This is what
 makes screenshot comparison a test oracle (`LAB-5`), a requirement on the
 renderer as much as the format.
 
-Motion is **declared, classed, and halted at a tick for a test**:
+Motion is **declared, classed, halted at a tick for a test — and timed by
+a model, not by the document** (UI-35, `lumilang/motion.json`; the sibling of
+§5's colour model, with the same two readers and the same test holding them
+to one answer). A document never writes a duration or a curve. It says what
+a node *is*, and the change's **role** follows from that:
 
-| Class | Property | Settles? | Rendered today |
+| Role | What moved | `colour` | grey / mono / palette |
 |---|---|---|---|
-| transition | `"transition": {"prop": "bg", "ms": 180}` | yes — finite, then still | yes, as an LVGL style transition on `bg`, `color`, `opa`, `border` |
-| ambient | `"motion": {"kind": "rain", ...}` | never | no kind yet: declared, counted (`motion_declared`), drawn still |
+| `value` | a bound scalar: arc, needle, bar, slider, band | 300 ms ease-out | snap |
+| `follow` | that value, once retargets arrive at a steady period (a seconds ring) | one period, linear, capped 1 s | snap |
+| `state` | a conditional style flipping `bg`, `color`, `opa`, `border` | 180 ms ease-out | snap |
+| `press_down` / `press_up` | the pressed state (`TOUCH.md` §6: acknowledged inside 100 ms) | 0 / 120 ms | snap |
+| `reveal` | an element's first appearance: opacity in, element *i* among its siblings starting 40 ms × *i* later, everything in by 600 ms | 300 ms ease-out | drawn settled |
+| `history` | a trend's newest sample | step | step |
+| ambient (`flow`) | dots along a `line`, one loop 2.4 s → 0.6 s as the bound magnitude rises | drawn | not drawn |
+
+A reflective or 1-bit panel snaps every role and draws no ambient kind: one
+refresh there holds the panel for seconds, so a sweep is not slow, it is
+impossible. The device advertises the kinds its class draws (`motion_kinds`);
+a document naming a kind the device lacks renders still and is reported, a
+kind on a class that draws none is refused by `lumilangcheck`.
+
+Two author-facing words remain. `"transition": {"prop": "bg"}` keeps the
+finite class — a paint property eases to its new value and is then settled.
+`prop` is any property LVGL repaints without a layout pass: `bg`, `color`,
+`opa`, `border`, `radius`, `line_color`, `line_w` (`lumilang/motion.json`);
+`w`, `h`, `pad`, `gap` and `border_w` relayout every frame and are not
+transitionable, `arc_color`/`arc_w` live on the indicator part and are not
+either. Its `ms` is an override of the `state` role, capped at 1000; a
+`transition` with no `ms` takes the role's. `"motion": {"kind": "none"}` opts
+one node out of the value role, for a control a finger is dragging live;
+`"motion": {"kind": "reveal"}` asks for the element's entrance.
+
+Three layers, kept apart. **Runtime**: every document runs on every display
+class and degrades deterministically; nothing about that depends on the
+author. **Authoring**: the whole vocabulary is open to everyone; no kind is
+discouraged because some panel cannot draw it, and a document never declares
+which displays it runs on — that is decided when it lands, like everything
+else about the glass. **Feedback**: `lumilangcheck` always says, as information,
+what a still render loses; a document that states the goal `"still": true`
+(or a check run with `--still`) is held to it: every state key an ambient
+kind carries must also reach a still element, because motion may reinforce
+a value but never be its only carrier.
 
 The host harness owns the LVGL clock: `render --tick N` is the picture at
-exactly N ms with every transition advanced to that point; `--seed S` fixes
-the renderer's PRNG (`lumilang_rand()`), the only randomness an ambient kind may
-draw on. The default tick is *settled* — past any transition (`ms` capped at
-1000) — and that is what `uicheck` grades. A device declares its ambient
-kinds (`motion_kinds`); a document naming one it lacks renders still and is
-reported, not refused.
+exactly N ms with every motion advanced to that point; `--seed S` fixes the
+renderer's PRNG (`lumilang_rand()`), the only randomness an ambient kind may
+draw on. The default tick is *settled* — past any transition — and that is
+what `uicheck` grades.
 
 Gradients, shadows, blur are not spec rules: per-board display-class
 decisions, budgeted by the device and verified from a screenshot at a tick

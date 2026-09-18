@@ -48,6 +48,9 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import motion  # noqa: E402  the motion model, UI-35
+
 HERE = Path(__file__).resolve().parent
 LUMINODE_H = HERE.parent / "panel" / "main" / "luminode.h"
 
@@ -376,16 +379,64 @@ def check_capability(doc, man, problems):
                     problems.append(("capability", f"{path}: device has no '{name}'"))
         if "each" in n and n["each"].get("max", 16) > man.get("each_max", 64):
             problems.append(("capability", f"{path}: each.max {n['each']['max']} exceeds the device's {man.get('each_max', 64)}"))
-        if "motion" in n:
-            # SPEC 9: ambient motion is declared by kind, and the device
-            # says which kinds it draws (`motion_kinds`). None exist yet, so
-            # a declared kind is reported and the document is not refused:
-            # the renderer counts it (motion_declared) and draws nothing,
-            # which a screenshot at any tick will show.
-            kind = n["motion"].get("kind", "?")
-            kinds = man.get("motion_kinds", [])
-            if kind not in kinds:
-                problems.append(("info", f"{path}: motion '{kind}' is declared; this device draws no such kind (it renders still)"))
+
+
+def _keys_read(v, out):
+    """Every state key a value reads, into `out`."""
+    if isinstance(v, dict):
+        k = v.get("$")
+        if isinstance(k, str) and k and not k.startswith("."):
+            out.add(k)
+        for x in v.values():
+            _keys_read(x, out)
+    elif isinstance(v, list):
+        for x in v:
+            _keys_read(x, out)
+
+
+def _motion_walk(doc, man, problems):
+    """Every node's motion words: the summary lines, the cap, and what moves
+    against what the still nodes read."""
+    still_keys, moving = set(), []
+    display = man.get("display", "colour") if man else "colour"
+    drawn = (man or {}).get("motion_kinds", motion.ambient_kinds(display))
+    for path, n in walk(doc["root"]):
+        kind = n["motion"].get("kind", "none") if isinstance(n.get("motion"), dict) else "none"
+        ambient = kind not in ("none", "reveal")
+        if ambient and (not motion.animates(display) or kind not in drawn):
+            problems.append(("info", f"{path}: motion '{kind}' is not drawn on this device's {display} class (it renders still)"))
+        if ambient:
+            keys = set()
+            _keys_read(n.get("motion"), keys)
+            moving.append((path, kind, keys))
+        else:
+            for k, v in n.items():
+                if k not in ("motion", "children", "on"):
+                    _keys_read(v, still_keys)
+        ms = n["transition"].get("ms") if isinstance(n.get("transition"), dict) else None
+        if isinstance(ms, int) and ms > motion.CAP_MS:
+            problems.append(("capability", f"{path}: transition.ms {ms} is past the model's {motion.CAP_MS} ms cap (UI-35)"))
+    return still_keys, moving
+
+
+def check_motion(doc, man, problems, strict=False):
+    """SPEC 9 / UI-35, the feedback layer. Always: an informational summary of
+    what a still render loses - an ambient kind is not drawn on a grey, mono or
+    palette class, on a screenshot, or under a reduced-motion preference. With
+    the document's `still` goal or --still: a finding for any state key that
+    reaches the screen only through an ambient kind. `none` is always fine."""
+    strict = strict or bool(doc.get("still"))
+    still_keys, moving = _motion_walk(doc, man, problems)
+    for path, kind, keys in moving:
+        lost = sorted(keys - still_keys)
+        if not lost:
+            continue
+        msg = (f"{path}: motion '{kind}' is the only thing on screen that reads "
+               f"{', '.join('$' + k for k in lost)} - with nothing moving, that value is lost")
+        if strict:
+            problems.append(("motion", msg))
+        else:
+            problems.append(("info", msg + ' (informational; set "still": true or pass --still to hold the document to it)'))
 
 
 # --- budget -----------------------------------------------------------------
@@ -1862,6 +1913,8 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("document")
     ap.add_argument("--manifest", help="the target device's capability manifest")
+    ap.add_argument("--still", action="store_true",
+                    help="hold the document to the `still` goal without editing it")
     ap.add_argument("--state", help="JSON object of declared state keys and defaults")
     a = ap.parse_args()
 
@@ -1898,6 +1951,7 @@ def main():
     check_fastpath(doc, problems)
     check_bindings(doc, state, problems)
     man = load(a.manifest) if a.manifest else None
+    check_motion(doc, man, problems, strict=a.still)
     if man:
         check_capability(doc, man, problems)
         check_budget(doc, man, problems)

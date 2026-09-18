@@ -208,6 +208,43 @@ def lumilangcheck_run(doc, state=None):
     return r.returncode, "\n".join(s.strip("\n") for s in (r.stdout, r.stderr) if s)
 
 
+def test_motion_feedback(fail):
+    """@req UI-35 - a still render's losses are information for everyone, and a
+    finding only when the document states the goal."""
+    flow = {"t": "line", "id": "p", "w": "fill", "h": 10,
+            "points": [[0, 5], [100, 5]],
+            "motion": {"kind": "flow", "value": {"$": "watts", "min": 0, "max": 5000}}}
+    label = {"t": "label", "text": {"$": "watts"}}
+    def run(doc, strict=False):
+        problems = []
+        lumilangcheck.check_motion(doc, None, problems, strict=strict)
+        return problems
+    base = {"lumilang": 1, "id": "m", "root": {"t": "col", "children": [flow]}}
+    p = run(base)
+    if not any(k == "info" and "only thing on screen that reads $watts" in m for k, m in p):
+        fail("a flow carrying $watts alone is not summarised as information")
+    if any(k == "motion" for k, _ in p):
+        fail("without the goal, a flow alone must not be a finding")
+    p = run(dict(base, still=True))
+    if not any(k == "motion" for k, _ in p):
+        fail("with the goal, a flow that is the only reader of $watts must be a finding")
+    p = run({"lumilang": 1, "id": "m", "still": True, "root": {"t": "col", "children": [flow, label]}})
+    if any(k == "motion" for k, _ in p):
+        fail("a label reading the same key satisfies the goal")
+    if run(dict(base), strict=True) == run(dict(base)):
+        fail("--still must grade like the document goal")
+
+
+def test_manifest_motion_kinds_follow_the_model(fail):
+    """@req UI-35 - a device advertises the kinds its class draws, no more."""
+    import motion
+    man = json.loads(MANIFEST.read_text())
+    want = motion.ambient_kinds(man.get("display", "colour"))
+    if not set(man.get("motion_kinds", [])) <= set(want):
+        fail(f"manifest.example.json advertises motion_kinds {man.get('motion_kinds')}, not all of which "
+             f"the model draws on a {man.get('display', 'colour')} class")
+
+
 def test_fixtures_are_sendable(fail):
     if not FIXTURES:
         fail("no fixtures under lumilang/fixtures/")
@@ -809,7 +846,9 @@ def main():
     def fail(msg):
         bad.append(msg)
 
-    tests = (test_schema_matches_renderer, test_fixtures_are_sendable,
+    tests = (test_schema_matches_renderer, test_motion_feedback,
+    test_manifest_motion_kinds_follow_the_model,
+    test_fixtures_are_sendable,
              test_depth_rule,
              test_each_rules, test_percent_rule, test_grow_axis_rule, test_class_rules,
              test_layer_rules, test_style_dup_rule,

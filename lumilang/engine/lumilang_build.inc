@@ -164,54 +164,139 @@ static void free_transition(lv_event_t *e)
 }
 
 /* @req UI-9 */
+/* One style property eases to its new value over `ms`, freed with the
+ * object. Used by a document's `transition` and by a button's release. */
+static void add_transition(lv_obj_t *o, lv_style_prop_t sp, lumilang_motion_t m, uint32_t ms)
+{
+    struct { lv_style_transition_dsc_t dsc; lv_style_prop_t props[2]; } *t
+        = calloc(1, sizeof(*t));
+    if (!t) return;
+    t->props[0] = sp;
+    t->props[1] = 0;
+    lv_style_transition_dsc_init(&t->dsc, t->props, anim_path_of(m.curve), ms, 0, NULL);
+    lv_obj_set_style_transition(o, &t->dsc, LV_PART_MAIN);
+    lv_obj_add_event_cb(o, free_transition, LV_EVENT_DELETE, t);
+}
+
+/* @req UI-35 press_up: the release eases back on a colour panel. One
+ * descriptor for every button - a per-button copy would cost heap and a
+ * delete callback each. */
+static void button_release_motion(lv_obj_t *o)
+{
+    static const lv_style_prop_t press_props[2] = {LV_STYLE_BG_COLOR, 0};
+    static const lv_style_transition_dsc_t press_tr = {
+        .props = press_props, .path_xcb = LUMILANG_LV_PATH(LUMILANG_ROLE_PRESS_UP_CURVE),
+        .time = LUMILANG_ROLE_PRESS_UP_MS,
+    };
+    if (lumilang_motion_for(LUMILANG_MOTION_PRESS_UP, lumilang_theme_cfg()->display, 0).ms) {
+        lv_obj_set_style_transition(o, &press_tr, LV_PART_MAIN);
+    }
+}
+
+/* On e-paper the pressed state is the ONLY tap feedback there is - a partial
+ * refresh into this exact style - so it is set here rather than left to a
+ * document that might forget; on a colour panel the release eases back. */
+static void button_pressed_styles(ctx_t *c, lv_obj_t *o)
+{
+    lv_obj_set_style_bg_color(o, lumilang_token("surface3"),
+                              LV_PART_MAIN | LV_STATE_PRESSED);
+    button_release_motion(o);
+    hairline_if_no_ladder(c, o, lumiv_none(), lumiv_none(), LUMIVV_SURFACE2);
+}
+
+/* @req UI-35 - a `transition`'s timing is the state role's on this glass; a
+ * document's `ms` only shortens it. */
+/* The paint properties a `transition` may name - lumilang/motion.json's
+ * transition_props, the ones LVGL repaints without a layout pass. 0: none. */
+static lv_style_prop_t transition_prop(lumiv_t prop)
+{
+    switch (lumiv_is_str(prop) ? lumiv_vocab(prop) : (int) LUMIVV_FREE) {
+    case LUMIVV_BG:         return LV_STYLE_BG_COLOR;
+    case LUMIVV_COLOR:      return LV_STYLE_TEXT_COLOR;
+    case LUMIVV_OPA:        return LV_STYLE_OPA;
+    case LUMIVV_BORDER:     return LV_STYLE_BORDER_COLOR;
+    case LUMIVV_RADIUS:     return LV_STYLE_RADIUS;
+    case LUMIVV_LINE_COLOR: return LV_STYLE_LINE_COLOR;
+    case LUMIVV_LINE_W:     return LV_STYLE_LINE_WIDTH;
+    default:             return 0;
+    }
+}
+
+static void apply_transition(ctx_t *c, lv_obj_t *o, lumiv_t tr, lumilang_display_t disp)
+{
+    lumiv_t prop = lumiv_get(tr, LUMIK_PROP);
+    lumiv_t ms = lumiv_get(tr, LUMIK_MS);
+    lv_style_prop_t sp = transition_prop(prop);
+    lumilang_motion_t m = lumilang_motion_for(LUMILANG_MOTION_STATE, disp, 0);
+    int32_t msv = lumiv_is_num(ms) ? lumiv_int(ms, 0) : m.ms;
+    if (msv > (int32_t) lumilang_motion_cap_ms()) msv = (int32_t) lumilang_motion_cap_ms();
+    if (!sp || (lumiv_ok(ms) && !lumiv_is_num(ms))) {
+        unsigned plen = 0;
+        const char *pn = lumiv_span(prop, &plen);
+        ESP_LOGW(TAG, "transition prop '%.*s' / ms: not a transition here",
+                 (int) plen, pn ? pn : "");
+        c->rep->ignored_props++;
+    } else if (m.ms > 0 && msv > 0) {
+        add_transition(o, sp, m, (uint32_t) msv);
+    }
+}
+
+static void reveal_exec(void *var, int32_t v)
+{
+    lv_obj_set_style_opa((lv_obj_t *) var, (lv_opa_t) v, LV_PART_MAIN);
+}
+
+/* @req UI-35 reveal - opacity only: LVGL flags translate_x/y as a parent
+ * layout update, so a slide would cost a layout pass per frame. */
+static void reveal_start(lv_obj_t *o, lumilang_display_t disp)
+{
+    lumilang_motion_t m = lumilang_motion_for(LUMILANG_MOTION_REVEAL, disp, 0);
+    if (!m.ms) return;
+    lv_opa_t end = lv_obj_get_style_opa(o, LV_PART_MAIN);
+    lv_obj_set_style_opa(o, LV_OPA_TRANSP, LV_PART_MAIN);
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, o);
+    lv_anim_set_exec_cb(&a, reveal_exec);
+    lv_anim_set_values(&a, LV_OPA_TRANSP, end);
+    lv_anim_set_duration(&a, m.ms);
+    lv_anim_set_delay(&a, lumilang_motion_reveal_delay_ms(disp, lv_obj_get_index(o)));
+    lv_anim_set_path_cb(&a, anim_path_of(m.curve));
+    lv_anim_start(&a);
+}
+
+/* `motion: none` opts a value out; any other kind is ambient - drawn only
+ * where the class draws it, and counted either way. */
+static void apply_ambient(ctx_t *c, lv_obj_t *o, lumiv_t mo, lumilang_display_t disp)
+{
+    lumiv_t kind = lumiv_get(mo, LUMIK_KIND);
+    if (lumiv_is_str(kind) && lumiv_vocab(kind) == LUMIVV_NONE) {
+        lumip_mark_snap(o);
+        return;
+    }
+    unsigned klen = 0;
+    const char *ks = lumiv_is_str(kind) ? lumiv_span(kind, &klen) : NULL;
+    if (ks && klen == 6 && !memcmp(ks, "reveal", 6)) {
+        reveal_start(o, disp);
+        return;
+    }
+    char kb[24];
+    snprintf(kb, sizeof kb, "%.*s", ks ? (int) klen : 1, ks ? ks : "?");
+    ESP_LOGW(TAG, "motion '%s' declared; %s", kb,
+             lumilang_motion_draws(disp, kb) ? "no such kind is rendered yet"
+                                          : "this display draws no ambient kind");
+    c->rep->motion_declared++;
+}
+
 static void apply_motion(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
+    lumilang_display_t disp = lumilang_theme_cfg()->display;
     lumiv_t tr = P(c, node, LUMIK_TRANSITION);
-    if (lumiv_is_obj(tr)) {
-        lumiv_t prop = lumiv_get(tr, LUMIK_PROP);
-        lumiv_t ms = lumiv_get(tr, LUMIK_MS);
-        lv_style_prop_t sp = 0;
-        switch (lumiv_is_str(prop) ? lumiv_vocab(prop) : (int) LUMIVV_FREE) {
-        case LUMIVV_BG:     sp = LV_STYLE_BG_COLOR;     break;
-        case LUMIVV_COLOR:  sp = LV_STYLE_TEXT_COLOR;   break;
-        case LUMIVV_OPA:    sp = LV_STYLE_OPA;          break;
-        case LUMIVV_BORDER: sp = LV_STYLE_BORDER_COLOR; break;
-        default: break;
-        }
-        int32_t msv = lumiv_int(ms, 0);
-        if (!sp || !lumiv_is_num(ms) || msv <= 0) {
-            unsigned plen = 0;
-            const char *pn = lumiv_span(prop, &plen);
-            ESP_LOGW(TAG, "transition prop '%.*s' / ms: not a transition here",
-                     (int) plen, pn ? pn : "");
-            c->rep->ignored_props++;
-        } else {
-            /* Descriptor and the property list it points at, freed together. */
-            struct { lv_style_transition_dsc_t dsc; lv_style_prop_t props[2]; } *t
-                = calloc(1, sizeof(*t));
-            if (t) {
-                t->props[0] = sp;
-                t->props[1] = 0;
-                lv_style_transition_dsc_init(&t->dsc, t->props, lv_anim_path_ease_out,
-                                             (uint32_t) msv, 0, NULL);
-                lv_obj_set_style_transition(o, &t->dsc, LV_PART_MAIN);
-                lv_obj_add_event_cb(o, free_transition, LV_EVENT_DELETE, t);
-            }
-        }
-    } else if (lumiv_ok(tr)) {
-        c->rep->ignored_props++;
-    }
+    if (lumiv_is_obj(tr)) apply_transition(c, o, tr, disp);
+    else if (lumiv_ok(tr)) c->rep->ignored_props++;
     lumiv_t mo = P(c, node, LUMIK_MOTION);
-    if (lumiv_is_obj(mo)) {
-        lumiv_t kind = lumiv_get(mo, LUMIK_KIND);
-        unsigned klen = 0;
-        const char *ks = lumiv_is_str(kind) ? lumiv_span(kind, &klen) : NULL;
-        ESP_LOGW(TAG, "motion '%.*s' declared; no ambient kind is rendered yet",
-                 ks ? (int) klen : 1, ks ? ks : "?");
-        c->rep->motion_declared++;
-    } else if (lumiv_ok(mo)) {
-        c->rep->ignored_props++;
-    }
+    if (lumiv_is_obj(mo)) apply_ambient(c, o, mo, disp);
+    else if (lumiv_ok(mo)) c->rep->ignored_props++;
 }
 
 /* Registered BEFORE apply_styles() runs (build()'s per-kind default-style
@@ -818,12 +903,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
         lv_obj_set_style_text_color(o, lumilang_token("fg"), LV_PART_MAIN);
         lv_obj_set_style_shadow_width(o, 0, LV_PART_MAIN);
-        /* On e-paper the pressed state is the ONLY tap feedback there is - a
-         * partial refresh into this exact style - so it is set here rather than
-         * left to a document that might forget. */
-        lv_obj_set_style_bg_color(o, lumilang_token("surface3"),
-                                  LV_PART_MAIN | LV_STATE_PRESSED);
-        hairline_if_no_ladder(c, o, lumiv_none(), lumiv_none(), LUMIVV_SURFACE2);
+        button_pressed_styles(c, o);
     } else if (t == LUMIVV_SCALE) {
         /* No unlit/lit split (apply_scale_style()'s own comment says why),
          * so one default per part: the ring/track dim like an unswept arc,
