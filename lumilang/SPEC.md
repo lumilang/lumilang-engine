@@ -740,6 +740,19 @@ State keys are declared by the server with a type and a default. **A restored
 document with no fresh state shows declared defaults, never a stale reading
 and never a placeholder** (`DEV-7`).
 
+### Geometry
+
+`h` alone among the size properties may also be a binding, pixels rather
+than `$defs/size`'s fill/hug/pct/mm vocabulary:
+
+```json
+{ "t": "box", "h": { "$": "slat0_h" } }
+```
+
+A state change re-sets it without rebuilding the tree, the same fast path as
+`text`/`value`/`disabled` (`UI-41`). `w`, position and margin stay literal or
+class-conditional only.
+
 ### Lists
 
 A container may be built once per item of a state array:

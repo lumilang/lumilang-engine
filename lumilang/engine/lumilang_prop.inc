@@ -248,6 +248,7 @@ typedef enum {
     LUMIP_VALUE_LINE_NEEDLE,   /* a `line`'s bound needle tip, @req UI-30       */
     LUMIP_VALUE_LINE_FLOW,     /* a `line`'s flow magnitude, @req UI-36         */
     LUMIP_VALUE_LINE_TREND,    /* a `line`'s newest sample, @req UI-38          */
+    LUMIP_HEIGHT,      /* a box's bound `h`, in pixels, @req UI-41              */
     LUMIP_DISABLED,    /* LV_STATE_DISABLED                                     */
     LUMIP_COND,        /* structural: this must resolve the same way again      */
 } lumip_kind_t;

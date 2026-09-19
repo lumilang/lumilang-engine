@@ -1554,7 +1554,7 @@ def fastpath_verdict(doc):
                 blockers.append(f"{path}: `on.{trig}.emit` is bound out of the "
                                 f"state — the tap callback holds a pointer INTO "
                                 f"the state, and a patch adopts a new one")
-        for k in ("text", "value", "disabled"):
+        for k in ("text", "value", "disabled", "h"):
             if _bound(n.get(k)):
                 patchable += 1
         if _bound(n.get("hidden")):

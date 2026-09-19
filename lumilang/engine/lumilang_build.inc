@@ -886,6 +886,26 @@ static void size_default(lumiv_t wv, lumiv_t hv, int32_t dw, int32_t dh,
     if (!lumiv_ok(hv)) *h = dh;
 }
 
+/* `h` alone may be a binding (SPEC.md section 6), resolved with the same
+ * `min` fallback `bound_value()` (lumilang.c) applies at patch time -
+ * duplicated because that function is not declared yet at this point in
+ * the translation unit, same as the `value` block below. `patchable` is
+ * false for a `line`: its `points` are baked from `h` at build time
+ * (`build_line_shape`) and a patch does not re-bake them. @req UI-41 */
+static int32_t resolve_h(ctx_t *c, lv_obj_t *o, lumiv_t hv, bool h_fill,
+                         bool h_is_main, bool fill_is_cell, int32_t hd,
+                         bool patchable)
+{
+    if (!state_binding(hv))
+        return (h_fill && (h_is_main || fill_is_cell)) ? LV_SIZE_CONTENT : size_of(hv, hd);
+    lumiv_t hn = bound(c, hv);
+    lumiv_t hmin = lumiv_get(hv, LUMIK_MIN);
+    int32_t min = lumiv_ok(hmin) ? lumiv_int(hmin, 0) : 0;
+    int32_t h = lumiv_is_num(hn) ? lumiv_int(hn, min) : min;
+    if (patchable) lumip_add_value(c, o, hv, LUMIP_HEIGHT, h);
+    return h;
+}
+
 static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
 {
     lumiv_t tv = P(c, node, LUMIK_T);
@@ -1166,7 +1186,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
      */
     bool fill_is_cell = (pflow == FLOW_GRID);
     int32_t w = (w_fill && (w_is_main || fill_is_cell)) ? LV_SIZE_CONTENT : size_of(wv, wd);
-    int32_t h = (h_fill && (h_is_main || fill_is_cell)) ? LV_SIZE_CONTENT : size_of(hv, hd);
+    int32_t h = resolve_h(c, o, hv, h_fill, h_is_main, fill_is_cell, hd, t != LUMIVV_LINE);
     if ((t == LUMIVV_SLIDER || t == LUMIVV_BAR) && !lumiv_ok(hv)) h = 14;
     if (t == LUMIVV_TOGGLE) size_default(wv, hv, 52, 28, &w, &h);
     /* A line's `points` are percentages of this box (below), so the box

@@ -688,6 +688,16 @@ static void patch_disabled(lumip_entry_t *e, bool on, int *moved)
     }
 }
 
+/* No easing: a bound height moves like a bar or a slider, not like an arc.
+ * @req UI-41 */
+static void patch_height_value(lumip_entry_t *e, int32_t v, int *moved)
+{
+    if (lv_obj_get_height(e->obj) != v) {
+        lv_obj_set_height(e->obj, v);
+        (*moved)++;
+    }
+}
+
 static void patch_text_value(lumip_entry_t *e, lumiv_t v, int *moved)
 {
     char tb[LUMILANG_TEXT_MAX];
@@ -727,6 +737,9 @@ static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
         break;
     case LUMIP_VALUE_TOGGLE:
         patch_toggle_value(e, bound_value(c, binding), moved);
+        break;
+    case LUMIP_HEIGHT:
+        patch_height_value(e, bound_value(c, binding), moved);
         break;
     case LUMIP_DISABLED:
         patch_disabled(e, truthy(c, binding), moved);
