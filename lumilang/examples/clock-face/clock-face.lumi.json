@@ -13,6 +13,10 @@
     "minute_style": {
       "line_color": "fg",
       "line_w": 2
+    },
+    "second_style": {
+      "line_color": "accent",
+      "line_w": 1
     }
   },
   "root": {
@@ -77,6 +81,28 @@
         },
         "id": "minute",
         "s": "minute_style"
+      },
+      {
+        "t": "line",
+        "w": 200,
+        "h": 200,
+        "needle": {
+          "value": {
+            "$": "sec_n",
+            "min": 0,
+            "max": 60
+          },
+          "length": 86,
+          "from": 270,
+          "to": 270,
+          "nudge": {
+            "ticks": "dial",
+            "within": 15,
+            "shift": 35
+          }
+        },
+        "id": "second",
+        "s": "second_style"
       }
     ]
   }
