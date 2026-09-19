@@ -1,6 +1,5 @@
-/* A main() around lumilang_motion.c, so lumilang/test_motion.py can ask the
- * panel's own deriver what it thinks and compare with lumilang/motion.py. Links
- * nothing but lumilang_motion.c, so it runs anywhere a compiler does.
+/* A main() around lumilang_motion.c, so lumilang/test_motion.py can ask the panel's
+ * own deriver what it thinks and compare with lumilang/motion.py. Links only it.
  *
  *   probe role   <role> <display> <period_ms>   -> "<ms> <curve>"
  *   probe kinds  <display>                       -> one advertised kind per line

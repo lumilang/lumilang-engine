@@ -12,7 +12,7 @@ composite-widget example, is `line-gauge/`.
 ## What this demonstrates
 
 - The four-file example shape itself: `generate.py` writes the committed
-  `.lumi.json`, `render.sh` renders it, this file explains it.
+  `.lumi.json`, `../render.sh` renders it, this file explains it.
 - `generate.py --check` regenerates the document in memory, diffs it against
   the committed file, and then runs the committed file through
   `lumilang/lumilangcheck.py` - a document that diffs clean but that `lumilangcheck`
@@ -36,7 +36,7 @@ approaches a rule in that file worth citing.
 ```
 python3 generate.py            # (re)writes bar-progress.lumi.json
 python3 generate.py --check    # CI's shape: diff + lumilangcheck, write nothing
-./render.sh                    # writes bar-progress.png
+sh ../render.sh bar-progress  # writes bar-progress.png
 ```
 
 `bar-progress.png`: a "Download" title over a card holding a bar at 62% and

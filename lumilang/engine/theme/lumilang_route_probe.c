@@ -1,6 +1,5 @@
 /* A main() around lumilang_route.c, so lumilang/test_route.py can ask the panel's
- * own router what it thinks and compare with lumilang/route.py. Links nothing
- * but lumilang_route.c.
+ * own router what it thinks and compare with lumilang/route.py. Links only it.
  *
  * stdin, one item per line, anchors and routes in ascending id order:
  *   anchor <id> <x> <y> <w> <h>

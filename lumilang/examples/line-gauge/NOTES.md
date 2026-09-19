@@ -29,7 +29,7 @@ coverage); this directory is "here is the use case".
   would report an unreferenced-key info line if `tick` named a key no line
   used, and does not here.
 - The four-file example shape itself, same as `bar-progress/`: `generate.py`
-  writes the committed `.lumi.json`, `render.sh` renders it, this file
+  writes the committed `.lumi.json`, `../render.sh` renders it, this file
   explains it.
 
 ## Cost
@@ -47,7 +47,7 @@ number.
 ```
 python3 generate.py            # (re)writes line-gauge.lumi.json
 python3 generate.py --check    # CI's shape: diff + lumilangcheck, write nothing
-./render.sh                    # writes line-gauge.png
+sh ../render.sh line-gauge    # writes line-gauge.png
 ```
 
 `line-gauge.png`: a "Tank level" title over a card holding a bar at 68% and,

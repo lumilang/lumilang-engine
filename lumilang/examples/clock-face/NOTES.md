@@ -53,7 +53,7 @@ rather than left for a reader to work out from the diff.
 ```
 python3 generate.py            # (re)writes clock-face.lumi.json
 python3 generate.py --check    # CI's shape: diff + lumilangcheck, write nothing
-./render.sh                    # writes clock-face.png
+sh ../render.sh clock-face    # writes clock-face.png
 ```
 
 `clock-face.png`: a twelve-mark dial at 200x200, one hand pointing between

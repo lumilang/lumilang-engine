@@ -258,25 +258,20 @@ typedef enum {
 #define LUMIP_BUILT_AS 1u
 #define LUMIP_SNAP     2u   /* `motion: {"kind": "none"}` - this value never eases */
 
-/* Twelve bytes on the target, and held there by the CAP-3 ratchet: the
- * bridge keeps nothing per entry that the model, the widget or LVGL's own
- * running animation already knows. */
+/* Twelve bytes on the target, held there by the CAP-3 ratchet. */
 typedef struct {
     lv_obj_t    *obj;    /* NULL for a COND on a node that was not built */
     uint16_t     binding;
     uint8_t      kind;
     uint8_t      flags;
-    /* @req UI-28 - the last value a sweep was asked to reach, so a patch of
-     * some unrelated field mid-flight is not read as this value moving again
-     * (the widget's live value answers a different question). Set at build
-     * and on every retarget. */
+    /* @req UI-28 - the value a sweep was asked to reach, so a patch of some
+     * unrelated field mid-flight is not read as this value moving again. */
     int32_t      anim_target;
 } lumip_entry_t;
 
-/* The generated lumilang_motion_data.h names a role's curve as a LUMILANG_CURVE_*
- * token, never an lv_anim_path_* (the theme directory is LVGL-free -
- * lumilang/test_render_boundary.py). LUMILANG_LV_PATH() pastes that token into the
- * LVGL callback at compile time, so a const descriptor can carry it. */
+/* The theme directory is LVGL-free, so a role's curve is a LUMILANG_CURVE_*
+ * token. LUMILANG_LV_PATH() pastes it at compile time, for the const
+ * descriptors; anim_path_of() below is the same map at runtime. */
 #define LUMILANG_LV_PATH_LUMILANG_CURVE_LINEAR      lv_anim_path_linear
 #define LUMILANG_LV_PATH_LUMILANG_CURVE_EASE_IN     lv_anim_path_ease_in
 #define LUMILANG_LV_PATH_LUMILANG_CURVE_EASE_OUT    lv_anim_path_ease_out
@@ -319,8 +314,7 @@ static void lumip_stop_recording(void)
     s_lumip_unpatchable = true;
 }
 
-/* The entry recorded, or NULL when this build records nothing - a caller
- * that seeds more than lumip_add() knows must not write past a refusal. */
+/* NULL when this build records nothing - do not write past a refusal. */
 static lumip_entry_t *lumip_add(ctx_t *c, lv_obj_t *o, lumiv_t binding, lumip_kind_t kind,
                           bool built_as)
 {
@@ -340,9 +334,8 @@ static lumip_entry_t *lumip_add(ctx_t *c, lv_obj_t *o, lumiv_t binding, lumip_ki
     return e;
 }
 
-/* @req UI-28 - lumip_add() plus the bridge's seed for a bound value: where the
- * widget was built, and how it will move. `aux` is a line needle's
- * line_draw_t. */
+/* @req UI-28 - lumip_add() plus the bridge's seed for a bound value. `aux` is
+ * a line needle's line_draw_t. */
 static void lumip_add_value(ctx_t *c, lv_obj_t *o, lumiv_t val, lumip_kind_t k, int32_t v)
 {
     lumip_entry_t *e = lumip_add(c, o, val, k, false);

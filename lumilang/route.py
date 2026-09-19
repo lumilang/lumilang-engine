@@ -19,6 +19,8 @@ import math
 import sys
 from pathlib import Path
 
+from _gen import emit, report
+
 HERE = Path(__file__).resolve().parent
 DATA = json.loads((HERE / "route.json").read_text())
 
@@ -268,11 +270,7 @@ def header(out=None):
 #define LUMILANG_ROUTE_REACH_PX {DATA["curve_reach_px"]}
 #define LUMILANG_ROUTE_GAP_MM_X100 {int(round(DATA["gap_mm"] * 100))}
 """
-    if out:
-        Path(out).write_text(text)
-    else:
-        sys.stdout.write(text)
-    return text
+    return emit(text, out)
 
 
 def main(argv=None):
@@ -283,11 +281,7 @@ def main(argv=None):
     s.add_argument("out", nargs="?", default=str(HERE.parent / "panel" / "main" / "theme" / "lumilang_route_data.h"))
     a = ap.parse_args(argv)
     if a.cmd == "check":
-        bad = check()
-        for b in bad:
-            print("FAIL", b)
-        print("route: ok" if not bad else f"route: {len(bad)} failure(s)")
-        return 1 if bad else 0
+        return report("route", check())
     header(a.out)
     return 0
 

@@ -1,0 +1,201 @@
+{
+  "lumilang": 1,
+  "id": "energy_flow",
+  "styles": {
+    "sheet": {
+      "route_gap": "2.5mm",
+      "pad": "3mm",
+      "gap": "3mm"
+    },
+    "node": {
+      "bg": "surface2",
+      "radius": "3mm",
+      "pad": "2mm"
+    },
+    "house": {
+      "bg": "surface3",
+      "radius": "3mm",
+      "pad": "2mm"
+    },
+    "cap": {
+      "color": "muted",
+      "font": "caption"
+    },
+    "num": {
+      "color": "fg",
+      "font": "title"
+    },
+    "link_solar": {
+      "line_color": "accent",
+      "line_w": "1.2mm"
+    },
+    "link_mains": {
+      "line_color": "accent",
+      "line_w": "1.8mm"
+    },
+    "link_batt": {
+      "line_color": "accent",
+      "line_w": "0.8mm"
+    }
+  },
+  "root": {
+    "t": "col",
+    "s": "sheet",
+    "w": "fill",
+    "h": "fill",
+    "justify": "between",
+    "align": "center",
+    "children": [
+      {
+        "t": "line",
+        "id": "solar_link",
+        "s": "link_solar",
+        "route": {
+          "from": "solar.s",
+          "to": "house.n"
+        },
+        "motion": {
+          "kind": "flow",
+          "count": 3,
+          "value": {
+            "$": "solar_w",
+            "min": 0,
+            "max": 4000
+          }
+        }
+      },
+      {
+        "t": "line",
+        "id": "mains_link",
+        "s": "link_mains",
+        "route": {
+          "from": "mains.s",
+          "to": "house.n"
+        },
+        "motion": {
+          "kind": "flow",
+          "count": 3,
+          "value": {
+            "$": "mains_w",
+            "min": 0,
+            "max": 7000
+          }
+        }
+      },
+      {
+        "t": "line",
+        "id": "batt_link",
+        "s": "link_batt",
+        "route": {
+          "from": "batt.s",
+          "to": "house.n"
+        },
+        "motion": {
+          "kind": "flow",
+          "count": 3,
+          "value": {
+            "$": "batt_w",
+            "min": 0,
+            "max": 2000
+          }
+        }
+      },
+      {
+        "t": "row",
+        "w": "fill",
+        "h": "14mm",
+        "gap": "2mm",
+        "children": [
+          {
+            "t": "col",
+            "id": "solar",
+            "s": "node",
+            "grow": 1,
+            "gap": "1mm",
+            "align": "center",
+            "children": [
+              {
+                "t": "label",
+                "s": "cap",
+                "text": "Solar"
+              },
+              {
+                "t": "label",
+                "s": "num",
+                "text": {
+                  "$": "solar_w"
+                }
+              }
+            ]
+          },
+          {
+            "t": "col",
+            "id": "mains",
+            "s": "node",
+            "grow": 1,
+            "gap": "1mm",
+            "align": "center",
+            "children": [
+              {
+                "t": "label",
+                "s": "cap",
+                "text": "Grid"
+              },
+              {
+                "t": "label",
+                "s": "num",
+                "text": {
+                  "$": "mains_w"
+                }
+              }
+            ]
+          },
+          {
+            "t": "col",
+            "id": "batt",
+            "s": "node",
+            "grow": 1,
+            "gap": "1mm",
+            "align": "center",
+            "children": [
+              {
+                "t": "label",
+                "s": "cap",
+                "text": "Battery"
+              },
+              {
+                "t": "label",
+                "s": "num",
+                "text": {
+                  "$": "batt_w"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "col",
+        "id": "house",
+        "s": "house",
+        "w": "40mm",
+        "align": "center",
+        "gap": "1mm",
+        "children": [
+          {
+            "t": "label",
+            "s": "cap",
+            "text": "House"
+          },
+          {
+            "t": "label",
+            "s": "num",
+            "text": {
+              "$": "house_w"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

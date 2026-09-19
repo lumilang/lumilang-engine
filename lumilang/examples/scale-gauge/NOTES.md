@@ -39,7 +39,7 @@ inside `lumilang/BUDGET.md`'s per-document guidance.
 ```
 python3 generate.py            # (re)writes scale-gauge.lumi.json
 python3 generate.py --check    # CI's shape: diff + lumilangcheck, write nothing
-./render.sh                    # writes scale-gauge.png
+sh ../render.sh scale-gauge   # writes scale-gauge.png
 ```
 
 `scale-gauge.png`: a "Tank level" title over a card holding a bar at 68%,

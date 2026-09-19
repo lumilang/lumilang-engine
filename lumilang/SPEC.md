@@ -478,6 +478,10 @@ rectangles are read live before each refresh and the router runs only when
 their fingerprint changed. The document states no coordinate: §3's rule
 holds for a connector exactly as for a line's own `points`.
 
+The model is adopted, not invented: Graphviz compass ports, ELK's
+orthogonal routing and edge spacing, dagre's port ordering, draw.io's
+orthogonal edge style, d3-shape's link curve.
+
 - `from`/`to` are an `id`, optionally with a Graphviz compass port -
   `house.n`, `n e s w`. Without a port the router picks the side pair with
   the shortest straight distance; ties break in `n e s w` order.

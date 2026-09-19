@@ -1,36 +1,17 @@
 #!/usr/bin/env python3
-"""Generate lumilang/examples/line-gauge/line-gauge.lumi.json.
+"""Generate line-gauge.lumi.json - a tank gauge: a bar over a tick axis.
 
-    python3 generate.py            write the committed document
-    python3 generate.py --check    regenerate in memory, diff against the
-                                    committed file, and validate the result
-                                    through lumilangcheck.py; exit non-zero on
-                                    drift or a refusal
-
-The worked example for issue #333 (design doc §1/§3/§4 item 3): `line`'s
-first example, and it is deliberately the composite case, not a bare
-`{"t": "line", ...}` fixture (the owner's own instruction, restated in the
-issue: "never rendered bare"). A tank-level gauge - a `bar` showing the
-level, `lumilang/components.py`'s `axis()` drawing the tick-mark scale under it
-from `line` nodes. A bare-line fixture belongs in `lumilang/fixtures/`
-(parser/renderer coverage); this directory is "here is the use case".
-
-Same discipline as bar-progress/generate.py and tools/lumilanggen.py's own
---check: the document is built in memory and compared as text, so --check
-gives the same answer on any machine.
+`line`'s first worked example (issue #333), deliberately the composite case
+rather than a bare `line` document - a bare-line fixture belongs in
+lumilang/fixtures/. The scale is `components.py`'s `axis()`.
 """
-import argparse
-import json
-import subprocess
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent.parent.parent
-DOC = HERE / "line-gauge.lumi.json"
-
-sys.path.insert(0, str(ROOT / "lumilang"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from components import axis  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from _common import main  # noqa: E402
 
 
 def build_doc():
@@ -62,52 +43,5 @@ def build_doc():
     }
 
 
-def render_text(doc):
-    return json.dumps(doc, indent=2) + "\n"
-
-
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--check", action="store_true",
-                     help="diff against the committed file and validate "
-                          "through lumilangcheck.py; write nothing")
-    args = ap.parse_args()
-
-    text = render_text(build_doc())
-
-    if not args.check:
-        DOC.write_text(text)
-        print(f"wrote {DOC.relative_to(ROOT)}")
-        return 0
-
-    if not DOC.exists():
-        print(f"DRIFT: {DOC.relative_to(ROOT)} is missing - run "
-              f"generate.py without --check")
-        return 1
-
-    ok = True
-    if DOC.read_text() != text:
-        print(f"DRIFT: {DOC.relative_to(ROOT)} does not match what "
-              f"generate.py produces - run generate.py without --check "
-              f"and commit the diff")
-        ok = False
-
-    lumilangcheck = ROOT / "lumilang" / "lumilangcheck.py"
-    manifest = ROOT / "lumilang" / "manifest.example.json"
-    check = subprocess.run(
-        [sys.executable, str(lumilangcheck), str(DOC), "--manifest", str(manifest)],
-        capture_output=True, text=True,
-    )
-    if check.returncode != 0:
-        print(check.stdout, end="")
-        print(check.stderr, end="", file=sys.stderr)
-        print("DRIFT: lumilangcheck.py refuses the regenerated document")
-        ok = False
-
-    if ok:
-        print(f"{DOC.relative_to(ROOT)}: matches, and lumilangcheck accepts it")
-    return 0 if ok else 1
-
-
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(__file__, build_doc))

@@ -61,10 +61,11 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
   counted and failed separately, because a `delete` line is a lumilang coverage
   gap, not the file owner's debt.
 - `examples/` — one directory per capability, regenerated and re-rendered
-  rather than hand-typed once (issue #332): `generate.py --check`,
-  `render.sh` against `render_harness/`, a `NOTES.md`. `examples/INDEX.md`
-  lists them; `examples/check_examples.py` runs every `--check` in one
-  command and refuses if the index drifts from the directories on disk.
+  rather than hand-typed once (issue #332): `generate.py --check`, a
+  `renders.conf` the shared `examples/render.sh` draws it from, a
+  `NOTES.md`. `examples/INDEX.md` lists them; `examples/check_examples.py`
+  runs every `--check` in one command and refuses if the index drifts from
+  the directories on disk.
 
 ## Verifying (all plain python3; a tinylab suffices)
 

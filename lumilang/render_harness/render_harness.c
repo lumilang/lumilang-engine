@@ -226,6 +226,9 @@ void lodepng_free(void *ptr) { free(ptr); }
 
 #define MAX_IMAGES 64
 static struct { lv_obj_t *img; void *data; lv_image_dsc_t *dsc; } s_images[MAX_IMAGES];
+static int64_t s_tick_ms = 1000;
+/* --state's contents, or NULL. */
+static char *s_state_json;
 static int s_n_images;
 
 /* Called at the START of the next render, not the end of this one - see
@@ -470,7 +473,7 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
     host_clock_set_us(0);
 
     lumilang_report_t rep;
-    esp_err_t err = lumilang_render(doc_json, NULL, &rep);
+    esp_err_t err = lumilang_render(doc_json, s_state_json, &rep);
     if (err != ESP_OK) {
         fprintf(stderr, "render_harness: lumilang_render: %s\n", esp_err_to_name(err));
         return false;
@@ -479,8 +482,10 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
     s_assets_dir = (assets_dir && *assets_dir) ? assets_dir : NULL;
     if (s_assets_dir) overlay_images(lv_screen_active());
 
-    for (int64_t t = 0; t < 1000; t += 16) {
-        host_clock_set_us((t + 16 < 1000 ? t + 16 : 1000) * 1000);
+    /* Settled is 1000 ms - past the end of every role in lumilang/motion.json.
+     * The clock is ours, so the frame at a --tick is reproducible. @req UI-35 */
+    for (int64_t t = 0; t < s_tick_ms; t += 16) {
+        host_clock_set_us((t + 16 < s_tick_ms ? t + 16 : s_tick_ms) * 1000);
         lv_timer_handler();
     }
     lv_refr_now(s_disp);
@@ -507,7 +512,7 @@ static void usage(void)
         "usage: render_harness --doc FILE|- --size WxH --out FILE.png\n"
         "                      [--dpi N] [--shape rect|round]\n"
         "                      [--display colour|grey|mono|palette]\n"
-        "                      [--assets DIR]\n"
+        "                      [--assets DIR] [--tick MS] [--state FILE]\n"
         "       render_harness --serve PORT [--assets DIR]\n");
 }
 
@@ -798,6 +803,24 @@ static int parse_arg_group1(const char *a, int i, int argc, char **argv,
     return -1;
 }
 
+/* Read now, not at render time: a missing path is then a usage error rather
+ * than a document that quietly renders empty. */
+static char *read_state(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) {
+        fprintf(stderr, "render_harness: cannot read %s\n", path);
+        exit(2);
+    }
+    char *text = slurp_file(f);
+    fclose(f);
+    if (!text) {
+        fprintf(stderr, "render_harness: out of memory reading %s\n", path);
+        exit(1);
+    }
+    return text;
+}
+
 static int parse_arg_group2(const char *a, int i, int argc, char **argv,
                             struct cli_args *o)
 {
@@ -805,6 +828,8 @@ static int parse_arg_group2(const char *a, int i, int argc, char **argv,
     if (!strcmp(a, "--assets") && i + 1 < argc)  { o->assets = argv[i + 1]; return i + 1; }
     if (!strcmp(a, "--out") && i + 1 < argc)     { o->out = argv[i + 1]; return i + 1; }
     if (!strcmp(a, "--serve") && i + 1 < argc)   { o->serve_port = atoi(argv[i + 1]); return i + 1; }
+    if (!strcmp(a, "--tick") && i + 1 < argc)    { s_tick_ms = atoi(argv[i + 1]); return i + 1; }
+    if (!strcmp(a, "--state") && i + 1 < argc)   { s_state_json = read_state(argv[i + 1]); return i + 1; }
     return -1;
 }
 

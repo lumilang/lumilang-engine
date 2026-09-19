@@ -1,11 +1,8 @@
 /* The connector router: a `line`'s points computed from the layout.
  *
- * Pure over its inputs - rectangles in, polylines out, integer pixels
- * throughout, no LVGL - so it compiles anywhere a compiler does and
- * lumilang/test_route.py can hold it to lumilang/route.py's output exactly.
- * Prior art adopted, not reinvented: Graphviz compass ports (n e s w), ELK's
- * orthogonal routing and edge spacing, dagre's port ordering, draw.io's
- * orthogonal edge style, d3-shape's link curve. SPEC.md 7. */
+ * Pure over its inputs - rectangles in, polylines out, integer pixels, no
+ * LVGL - so lumilang/test_route.py holds it to lumilang/route.py's output
+ * exactly. SPEC.md 7 names the model and the prior art it follows. */
 #pragma once
 
 #include <stdbool.h>

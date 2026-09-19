@@ -392,6 +392,14 @@ static int32_t angular_distance(int32_t a, int32_t b)
  * flow dot (LUMILANG_FLOW_DOT_R) centred on an end point. @req UI-29 */
 #define LUMILANG_LINE_EXT_DRAW 8
 
+/* Segment `i`'s length, with its deltas out by reference. */
+static double line_seg_len(const line_draw_t *ld, uint8_t i, double *dx, double *dy)
+{
+    *dx = ld->pt[i + 1].x - ld->pt[i].x;
+    *dy = ld->pt[i + 1].y - ld->pt[i].y;
+    return sqrt(*dx * *dx + *dy * *dy);
+}
+
 /* A point at `t` (0..1) of the way along the polyline BY LENGTH, so a kinked
  * path spaces its dots by distance and not by vertex. @req UI-36 */
 static void line_flow_point(const line_draw_t *ld, double t, lv_point_precise_t *out)
@@ -399,17 +407,15 @@ static void line_flow_point(const line_draw_t *ld, double t, lv_point_precise_t 
     out->x = 0;
     out->y = 0;
     if (ld->n < 2) return;
-    double total = 0;
+    double total = 0, dx, dy;
     for (uint8_t i = 0; i + 1 < ld->n; i++) {
-        double dx = ld->pt[i + 1].x - ld->pt[i].x, dy = ld->pt[i + 1].y - ld->pt[i].y;
-        total += sqrt(dx * dx + dy * dy);
+        total += line_seg_len(ld, i, &dx, &dy);
     }
     *out = ld->pt[0];
     if (total <= 0) return;
     double target = t * total, walked = 0;
     for (uint8_t i = 0; i + 1 < ld->n; i++) {
-        double dx = ld->pt[i + 1].x - ld->pt[i].x, dy = ld->pt[i + 1].y - ld->pt[i].y;
-        double seg = sqrt(dx * dx + dy * dy);
+        double seg = line_seg_len(ld, i, &dx, &dy);
         if (seg <= 0) continue;
         if (walked + seg >= target || i + 2 >= ld->n) {
             double f = (target - walked) / seg;

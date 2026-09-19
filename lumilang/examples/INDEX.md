@@ -4,8 +4,9 @@ One directory per capability, each regenerable and re-rendered rather than
 hand-typed once (issue #332, design doc §3 —
 `research/lumilang-widget-expansion-design.md`). Every directory here holds
 `generate.py` (writes the committed `.lumi.json`, and a `.state.json` if the
-example is bound to state), `render.sh` (calls `lumilang/render_harness/` and
-writes a `.png`), and `NOTES.md` (what it demonstrates, what it costs).
+example is bound to state), `renders.conf` (the sizes and ticks the shared
+`render.sh` draws it at), and `NOTES.md` (what it demonstrates, what it
+costs).
 
 `python3 lumilang/examples/check_examples.py` runs every `generate.py --check`
 in one command and refuses if this file's listing drifts from the
@@ -34,3 +35,14 @@ this and see what it looks like".
   it sweeps past them (UI-32). The tick ring's `ticks` shape (independent
   radial segments, not a connected polyline) and the shared-anchor,
   proximity-nudge mechanism both worked out for issue #363's clock face.
+- `energy-flow/` — three sources feeding a house: every link is a `line`
+  with a `route` (UI-37), so the document names no coordinate and the same
+  file draws at 320x240 and 480x320, and each link carries a `flow`
+  (UI-36) whose speed is the wattage it is bound to. `route_gap` set once
+  on the root, kept between painted edges of three different stroke
+  weights.
+- `espresso/` — an espresso machine's screen, and the motion model's worked
+  example (UI-35): a boiler arc and a pressure needle that sweep because
+  they are bound values, a pill whose colour eases because of one
+  `transition`, and a pour that is a `route` and a `flow` at once. Two
+  motion words in the whole document and no duration anywhere.
