@@ -82,3 +82,11 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
 CI's `validate` job runs the ones needing no compiler; `test_layout.py` and
 `test_arc.py` run in `os-e2e`, which has LVGL. `test_lumilang.py` keeps schema,
 renderer reads and manifest from drifting apart (UI-7).
+
+**A change touching `panel/main/lumilang_*.inc` or `lumilang_internal.h` needs
+`panel/CLAUDE.md`'s own `## Verifying` too** — `test_lumilang_algo.py` builds
+`lumilang.c` against `panel/test/lvmock/`'s faked LVGL, a distinct tier from
+every check above (which links real LVGL or none), and it is the one
+`os-e2e` runs first. A gradient fill (UI-40) went green on every check in
+this list and broke there (2026-09-19): `lvmock` had no `bg_grad` symbols,
+and nothing above would have caught it.
