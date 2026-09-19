@@ -452,6 +452,7 @@ Two class keys carry the stroke, the same shape `arc_w`/`arc_color` do:
 |---|---|
 | `line_color` | the stroke's colour. Default `outline`. |
 | `line_w` | the stroke weight, pixels or millimetres. Default 2px. |
+| `route_gap` | the clearance between connectors painted side by side (ports on one side, lanes in one channel), edge to edge; set on the container that hosts the routes and inherited by everything inside it. Default 1 mm. |
 
 ```json
 { "t": "line", "s": "tick", "w": "2mm", "h": "6mm",
@@ -463,6 +464,45 @@ own resolved box** — never a device pixel, so a document still never states
 where on the *panel* anything is (§3's "no coordinates" rule holds for a
 line's own box exactly as it holds for everything else's position). A line
 is a leaf: it hosts no children and is not a container.
+
+### A route is a line whose points come from the layout
+
+```json
+{ "t": "line", "id": "solar_house", "s": "link",
+  "route": { "from": "solar.s", "to": "house.n", "shape": "ortho" } }
+```
+
+A connector names two elements by `id` and the device routes it - on every
+display size, and again whenever an anchor moves, because the anchors'
+rectangles are read live before each refresh and the router runs only when
+their fingerprint changed. The document states no coordinate: §3's rule
+holds for a connector exactly as for a line's own `points`.
+
+- `from`/`to` are an `id`, optionally with a Graphviz compass port -
+  `house.n`, `n e s w`. Without a port the router picks the side pair with
+  the shortest straight distance; ties break in `n e s w` order.
+- `shape` is `curve` (default: a cubic leaving each side perpendicular to
+  it, at most 16 segments), `ortho` (at most two bends; routes whose middle
+  segment shares a channel get parallel lanes), or `straight`.
+- Several routes meeting one side are spread along it, ordered by where
+  their far ends are so they never cross each other at the port; the
+  spacing keeps `route_gap` between painted edges, so a thicker stroke - or
+  a `flow`'s dots - keeps the same daylight. A side too short for its
+  connectors distributes them evenly, touching, and the renderer says so
+  (`@@ROUTE` in a dump, `uicheck` grades it).
+- The connector is a child of the two elements' nearest common ancestor,
+  **listed before them** (it paints under them), and fills that container
+  outside its flow - it never takes a cell. `lumilangcheck` refuses an end that
+  names no id, a target outside the connector's parent or inside an `each`,
+  a connector without an id (routes are ordered by it), and one listed after
+  its target; `points` beside `route` wins.
+- Routes never move elements and never path-find around unrelated ones;
+  crossings are counted by `lumilang/route.py`, never promised away. The router
+  is `lumilang/route.py` and `panel/main/theme/lumilang_route.c`, held to one
+  output by `lumilang/test_route.py`; the numbers are `lumilang/route.json`.
+
+`motion: {"kind": "flow"}` composes unchanged: the dots follow the routed
+path.
 
 ### A needle is a bound value, not written points
 

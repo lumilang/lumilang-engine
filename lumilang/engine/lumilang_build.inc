@@ -549,11 +549,61 @@ static void build_line_ticks(ctx_t *c, lv_obj_t *o, lumiv_t node, int32_t w, int
  * complexity figure every time `line` gains a shape - tools/complexcheck.py
  * bounds build() the same as any other function. @req UI-29 @req UI-30
  * @req UI-32 */
+/* `house.n` -> the id span and a port; `house` alone -> the id and ANY. */
+static bool route_end(lumiv_t v, const char **id, uint8_t *len, uint8_t *port)
+{
+    unsigned n = 0;
+    const char *s = lumiv_is_str(v) ? lumiv_span(v, &n) : NULL;
+    if (!s || n == 0 || n > 255) return false;
+    lumilang_side_t side = LUMILANG_SIDE_ANY;
+    if (n > 2 && s[n - 2] == '.') {
+        char p[2] = { s[n - 1], 0 };
+        if (lumilang_side_from(p, &side)) n -= 2;
+    }
+    *id = s;
+    *len = (uint8_t) n;
+    *port = (uint8_t) side;
+    return true;
+}
+
+/* `route`: the points come from the layout, not the document. The two ends
+ * are ids, found once the whole tree exists (a connector is listed before
+ * its targets), and the line fills its parent outside the flex flow so it
+ * never takes a cell. SPEC 5. @req UI-37 */
+static void build_line_route(ctx_t *c, lv_obj_t *o, lumiv_t node)
+{
+    line_draw_t *ld = line_draw_of(o);
+    lumiv_t r = P(c, node, LUMIK_ROUTE);
+    if (!ld || !route_end(lumiv_get(r, LUMIK_FROM), &ld->r_id[0], &ld->r_len[0], &ld->r_port[0])
+            || !route_end(lumiv_get(r, LUMIK_TO), &ld->r_id[1], &ld->r_len[1], &ld->r_port[1])) {
+        ESP_LOGW(TAG, "line: 'route' needs 'from' and 'to' ids; not drawn");
+        c->rep->ignored_props++;
+        return;
+    }
+    lumiv_t sh = lumiv_get(r, LUMIK_SHAPE);
+    int v = lumiv_is_str(sh) ? lumiv_vocab(sh) : LUMIVV_CURVE;
+    ld->r_shape = v == LUMIVV_ORTHO ? LUMILANG_ROUTE_ORTHO
+                : v == LUMIVV_STRAIGHT ? LUMILANG_ROUTE_STRAIGHT : LUMILANG_ROUTE_CURVE;
+    ld->r_gap = c->route_gap > 0 ? c->route_gap : mm_to_px(LUMILANG_ROUTE_GAP_MM_X100 / 100.0);
+    ld->r_slot = -1;
+    lv_obj_add_flag(o, LV_OBJ_FLAG_IGNORE_LAYOUT);
+    lv_obj_set_pos(o, 0, 0);
+    lv_obj_set_size(o, lv_pct(100), lv_pct(100));
+    if (!route_register(ld)) {
+        ESP_LOGW(TAG, "line: more than %d routes on one screen; not drawn",
+                 LUMILANG_ROUTE_MAX_ROUTES);
+        c->rep->ignored_props++;
+        return;
+    }
+    ld->routed = true;
+}
+
 static void build_line_shape(ctx_t *c, lv_obj_t *o, lumiv_t node, int32_t w, int32_t h)
 {
     if (lumiv_ok(P(c, node, LUMIK_POINTS))) build_line_points(c, o, node, w, h);
     else if (lumiv_ok(P(c, node, LUMIK_NEEDLE))) build_line_needle(c, o, node, w, h);
     else if (lumiv_ok(P(c, node, LUMIK_TICKS))) build_line_ticks(c, o, node, w, h);
+    else if (lumiv_ok(P(c, node, LUMIK_ROUTE))) build_line_route(c, o, node);
 }
 
 /* Resolved AFTER build_children() returns, when every one of this node's
@@ -1001,6 +1051,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
         if (id) lv_obj_set_user_data(o, (void *) id);
     }
 
+    int32_t route_gap_outer = c->route_gap;   /* a class's route_gap is the subtree's */
     apply_styles(c, o, node);
 
     /* The dump reports `enabled:false`, which is what lets uicheck tell a
@@ -1079,9 +1130,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
      * needs a concrete size even when the document states neither side. */
     if (t == LUMIVV_LINE) size_default(wv, hv, 24, 24, &w, &h);
     lv_obj_set_size(o, w, h);
-    if (t == LUMIVV_LINE) {
-        build_line_shape(c, o, node, w, h);
-    }
+    if (t == LUMIVV_LINE) build_line_shape(c, o, node, w, h);
 
     /* A floor under whatever the flow works out, for TOUCH.md rule 1: without
      * it a document cannot say "share the space, and never come out smaller
@@ -1224,6 +1273,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
         build_children(c, o, node, flow);
         resolve_line_nudges(o);
     }
+    c->route_gap = route_gap_outer;
     return o;
 }
 

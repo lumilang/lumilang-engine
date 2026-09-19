@@ -51,6 +51,19 @@ void lumilang_set_emit_cb(lumilang_emit_cb_t cb);
  * @req UI-36 */
 bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t *y);
 
+/* Read every routed line's anchors now and route again if one moved -
+ * what the renderer does before each refresh (LV_EVENT_REFR_START); a
+ * test or a harness may ask directly. Returns how many lines are routed.
+ * @req UI-37 */
+int lumilang_route_refresh(void);
+typedef struct {
+    const char *id, *side;        /* the element and the side that ran out of room */
+    int routes, shortfall_px;
+} lumilang_route_short_t;
+/* The sides the last routing found too short for the connectors on them
+ * (spread evenly and touching there); the count, `out` filled to `cap`. */
+int lumilang_route_short(lumilang_route_short_t *out, int cap);
+
 /* The panel's pixel density, so a document can ask for a physical size.
  *
  * A touch target is a property of the finger, not of the framebuffer: 44 px is

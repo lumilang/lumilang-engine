@@ -355,3 +355,17 @@ screenshots compared against each other must share a tick.
 elsewhere, because the console had no place to put one. That is the only
 difference between the two producers, and why `panel` is a separate object
 rather than fields on every widget.
+
+## Routes
+
+After the `@@W` lines the host renderer prints one `@@ROUTE` line (UI-37),
+kept as the document's `"routes"`:
+
+```json
+"routes": { "routes": 3, "short": [ { "id": "house", "side": "n", "routes": 3, "shortfall_px": 9 } ] }
+```
+
+`routes` is how many lines were routed on this screen; `short` lists the
+sides that ran out of room for the connectors meeting on them (spread evenly
+and touching there). The emulator's `@@W` stream does not carry it; a dump
+without it reads as `{"routes": 0, "short": []}`.

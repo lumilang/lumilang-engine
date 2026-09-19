@@ -163,7 +163,9 @@ def test_schema_matches_renderer(fail):
     paint = renderer_style_keys(src)
     layout = renderer_table(src, "CLASS_IDX1")
     declared = renderer_table(src, "STYLE_PAINT_ID")
-    carried = paint | layout | {"when"}
+    # Three kinds of class key: what becomes an lv_style_t, what the layout
+    # reads, and what only the build context carries (STYLE_CTX_ID).
+    carried = paint | layout | renderer_table(src, "STYLE_CTX_ID") | {"when"}
     for k in sorted(style - carried):
         fail(f"schema accepts style key '{k}' and lumilang.c never reads it")
     for k in sorted(carried - style):
@@ -206,6 +208,40 @@ def lumilangcheck_run(doc, state=None):
     # rather than concatenated, so a stdout that does not end in a newline
     # cannot run into the first line of stderr.
     return r.returncode, "\n".join(s.strip("\n") for s in (r.stdout, r.stderr) if s)
+
+
+def test_route_rules(fail):
+    """@req UI-37 - the checker refuses what the renderer could not route:
+    unknown ids, targets outside the connector's parent or inside an `each`,
+    a connector without an id or listed after its target; `points` beside
+    `route` is information, not a refusal."""
+    def doc(children, **top):
+        return dict({"lumilang": 1, "id": "r", "root": {"t": "row", "children": children}}, **top)
+    def run(d):
+        problems = []
+        lumilangcheck.check_route(d, problems)
+        return problems
+    link = {"t": "line", "id": "ab", "route": {"from": "a.e", "to": "b.w"}}
+    a, b = {"t": "box", "id": "a"}, {"t": "box", "id": "b"}
+    if run(doc([link, a, b])):
+        fail("a connector before its two targets is refused: %r" % run(doc([link, a, b])))
+    def refused(children, why, **top):
+        p = run(doc(children, **top))
+        if not any(k == "route" for k, _ in p):
+            fail(f"not refused: {why}")
+    refused([link, a], "an end naming no id")
+    refused([a, link, b], "a target listed before its connector")
+    refused([dict(link, id=None) and {"t": "line", "route": link["route"]}, a, b], "a connector without an id")
+    refused([{"t": "line", "id": "aa", "route": {"from": "a", "to": "a"}}, a], "a route to itself")
+    refused([link, a, {"t": "col", "id": "items", "each": {"$": "xs", "max": 4},
+                       "children": [b]}], "a target inside an each")
+    refused([{"t": "col", "children": [link, a]}, b], "a target outside the connector's parent")
+    refused([{"t": "box", "id": "nb", "route": {"from": "a", "to": "b"}}, a, b], "a route on a box")
+    p = run(doc([dict(link, points=[[0, 0], [100, 100]]), a, b]))
+    if any(k == "route" for k, _ in p) or not any(k == "info" and "wins" in m for k, m in p):
+        fail("points beside route must be information (points wins), not a refusal")
+    many = [dict(link, id=f"l{i}") for i in range(9)] + [a, b]
+    refused(many, "nine routes on one screen")
 
 
 def test_motion_feedback(fail):

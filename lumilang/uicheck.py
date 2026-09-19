@@ -577,6 +577,7 @@ class Screen:
         # for every dump written before UI-15, which is what keeps those
         # computing exactly what they computed before.  @req UI-15
         self.templates = [Template(t) for t in dump.get("templates", [])]
+        self.routes = dump.get("routes") or {}
 
     @property
     def targets(self):
@@ -1111,6 +1112,21 @@ def check_hit_spread(s, finger_mm=8.0, misfire_frac=0.05, miss_advice=0.34):
             out.append(Finding("advice", "TOUCH-1", w.name or "?",
                                f"{frac:.0%} of an {finger_mm:.0f} mm contact "
                                f"falls outside it; a mis-aim costs a repeat"))
+    return out
+
+
+def check_routes(s):
+    """@req UI-37 - a side too short for the connectors meeting on it. The
+    renderer spreads them evenly and touching there, which reads as one thick
+    line; the fix is a wider element, fewer routes on that side, or a port
+    on another side."""
+    out = []
+    for f in s.routes.get("short", []):
+        out.append(Finding("advice", "UI-37/route", f.get("id", ""),
+                           f"side {f.get('side')} is {f.get('shortfall_px')} px short for "
+                           f"its {f.get('routes')} connectors - they touch there. "
+                           f"Widen the element, move a route to another side, or "
+                           f"lower `route_gap`"))
     return out
 
 
@@ -1899,7 +1915,7 @@ REQUIRED = [check_dump_fields, check_ids, check_reachable, check_covered_by_chro
             check_contrast, check_theme, check_virtualised]
 # Required too, but they need the manifest, so they take a second argument.
 REQUIRED_APP = [check_exit, check_designed_for]
-OPTIONAL = [check_separation, check_bottom_edge, check_nested_actionable,
+OPTIONAL = [check_routes, check_separation, check_bottom_edge, check_nested_actionable,
             check_below_fold, check_content_overflow]
 
 ALL = {f.__name__: f for f in REQUIRED + REQUIRED_APP + OPTIONAL}

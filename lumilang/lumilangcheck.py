@@ -50,6 +50,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import motion  # noqa: E402  the motion model, UI-35
+from route import MAX_ROUTES  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 LUMINODE_H = HERE.parent / "panel" / "main" / "luminode.h"
@@ -417,6 +418,82 @@ def _motion_walk(doc, man, problems):
         if isinstance(ms, int) and ms > motion.CAP_MS:
             problems.append(("capability", f"{path}: transition.ms {ms} is past the model's {motion.CAP_MS} ms cap (UI-35)"))
     return still_keys, moving
+
+
+def _route_end(spec):
+    """'house.n' -> ('house', 'n'); 'house' -> ('house', None)."""
+    if len(spec) > 2 and spec[-2] == "." and spec[-1] in "nesw":
+        return spec[:-2], spec[-1]
+    return spec, None
+
+
+def _route_index(path, parent):
+    """Which child of `parent` the node at `path` sits under."""
+    return int(path[len(parent) + 1:].split("/")[0])
+
+
+def _route_node_refused(path, n, problems):
+    """Is this node a connector at all? A `route` belongs to a `line`; beside
+    `points` it is information (points wins); a connector needs an id, because
+    routes are ordered by it. True when there is nothing further to check."""
+    if n.get("t") != "line":
+        problems.append(("route", f"{path}: `route` is a line's, not a {n.get('t')}'s"))
+        return True
+    if "points" in n:
+        problems.append(("info", f"{path}: `points` beside `route` wins; the route is not drawn"))
+        return True
+    if "id" not in n:
+        problems.append(("route", f"{path}: a routed line needs an id - routes are ordered by it"))
+    return False
+
+
+def _check_route_end(path, parent, k, target, ids, virtual, problems):
+    """One end of one route: it names an element, that element is inside the
+    connector's own parent, it is not virtualised, and it is listed after the
+    connector (which paints under it)."""
+    at = ids.get(target)
+    if at is None:
+        problems.append(("route", f"{path}: route {k} '{target}' names no id in this document"))
+    elif not at.startswith(parent + "/"):
+        problems.append(("route", f"{path}: route {k} '{target}' ({at}) is outside the "
+                                  f"connector's parent {parent} - a connector is a child of "
+                                  f"the two elements' common ancestor"))
+    elif any(at == v or at.startswith(v + "/") for v in virtual):
+        problems.append(("route", f"{path}: route {k} '{target}' is inside an `each` - a "
+                                  f"virtualised item has no stable element to anchor"))
+    elif _route_index(at, parent) < _route_index(path, parent):
+        problems.append(("route", f"{path}: '{target}' is listed before its connector, so the "
+                                  f"line paints over it; list the connector first"))
+
+
+def check_route(doc, problems):
+    """SPEC 5, `route`: both ends name an id that exists, sits inside the
+    connector's own parent and is not virtualised; the connector has an id
+    (routes are ordered by it) and is listed before its targets (it paints
+    under them); `points` beside `route` wins. @req UI-37"""
+    ids, virtual, routes = {}, set(), []
+    for path, n in walk_doc(doc):
+        if "id" in n:
+            ids[n["id"]] = path
+        if "each" in n:
+            virtual.add(path)
+    for path, n in walk_doc(doc):
+        if "route" not in n:
+            continue
+        routes.append(path)
+        parent = path.rsplit("/", 1)[0]
+        if _route_node_refused(path, n, problems):
+            continue
+        ends = [_route_end(n["route"][k])[0] for k in ("from", "to")]
+        if ends[0] == ends[1]:
+            problems.append(("route", f"{path}: a route from '{ends[0]}' to itself"))
+        for k, target in zip(("from", "to"), ends, strict=True):
+            _check_route_end(path, parent, k, target, ids, virtual, problems)
+        if any(path == v or path.startswith(v + "/") for v in virtual):
+            problems.append(("route", f"{path}: a connector inside an `each` is built per item"))
+    if len(routes) > MAX_ROUTES:
+        problems.append(("route", f"{len(routes)} routes on one screen; the renderer routes "
+                                  f"{MAX_ROUTES} (lumilang/route.json)"))
 
 
 def check_motion(doc, man, problems, strict=False):
@@ -1940,6 +2017,7 @@ def main():
     check_arc(doc, problems)
     check_scale(doc, problems)
     check_line(doc, problems)
+    check_route(doc, problems)
     check_layers(doc, problems)
     check_percent(doc, problems)
     check_grow_axis(doc, problems)

@@ -1,0 +1,52 @@
+{
+  "lumilang": 1,
+  "id": "route_fixture",
+  "styles": {
+    "link": {
+      "line_color": "accent",
+      "line_w": "0.4mm"
+    },
+    "node": {
+      "bg": "surface2",
+      "radius": "2mm"
+    },
+    "sheet": {
+      "route_gap": "1.5mm"
+    }
+  },
+  "root": {
+    "t": "row",
+    "s": "sheet",
+    "w": "fill",
+    "h": "fill",
+    "pad": "4mm",
+    "align": "center",
+    "justify": "between",
+    "children": [
+      {
+        "t": "line",
+        "id": "ab",
+        "s": "link",
+        "route": {
+          "from": "a.e",
+          "to": "b.w",
+          "shape": "straight"
+        }
+      },
+      {
+        "t": "box",
+        "id": "a",
+        "w": "12mm",
+        "h": "12mm",
+        "s": "node"
+      },
+      {
+        "t": "box",
+        "id": "b",
+        "w": "12mm",
+        "h": "12mm",
+        "s": "node"
+      }
+    ]
+  }
+}

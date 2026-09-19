@@ -189,6 +189,10 @@ typedef struct {
     /* Whether this build produces the active screen, and so the one whose state
      * reads are worth recording. False for a sheet. */
     bool record;
+    /* px between connectors, inherited down the tree from the class that
+     * set `route_gap`; 0 until one does, and a `route` then takes the
+     * design default (lumilang/route.json). @req UI-37 */
+    int32_t route_gap;
 } ctx_t;
 
 static inline lumiv_t doc_node(const ctx_t *c, uint16_t h)

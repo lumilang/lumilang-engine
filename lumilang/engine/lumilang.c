@@ -17,6 +17,7 @@
 #include "theme/lumilang_fonts.h"
 #include "theme/lumilang_theme.h"
 #include "theme/lumilang_motion.h"
+#include "theme/lumilang_route.h"
 #include "theme/lumilang_motion_data.h"
 
 static const char *TAG = "lumilang";
@@ -156,6 +157,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
      * previous document is gone by now" - under the non-restorable ordering it
      * is still alive here. */
     when_memo_clear();
+    route_registry_reset();
     /* Screen path only. A sheet leaves the recording alone: clearing it here
      * would mean pulling down the settings sheet cost the screen its fast
      * path. */

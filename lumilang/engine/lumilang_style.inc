@@ -43,10 +43,21 @@ static const unsigned char STYLE_PAINT_ID[] = {
 };
 #define N_STYLE_PAINT (sizeof(STYLE_PAINT_ID) / sizeof(STYLE_PAINT_ID[0]))
 
+/* A class key that is neither paint nor layout: read into the build context
+ * and inherited by the subtree, costing no lv_style_t property at all - which
+ * is why it is not in STYLE_PAINT_ID, whose length IS lumilangcheck's pool
+ * arithmetic. @req UI-37 */
+static const unsigned char STYLE_CTX_ID[] = {
+    LUMIK_ROUTE_GAP,
+};
+#define N_STYLE_CTX (sizeof(STYLE_CTX_ID) / sizeof(STYLE_CTX_ID[0]))
+
 static bool is_style_paint_key(int key)
 {
     for (unsigned i = 0; i < N_STYLE_PAINT; i++)
         if (STYLE_PAINT_ID[i] == key) return true;
+    for (unsigned i = 0; i < N_STYLE_CTX; i++)
+        if (STYLE_CTX_ID[i] == key) return true;
     return false;
 }
 
@@ -241,11 +252,24 @@ typedef struct line_draw_s {
     uint8_t flow_count;
     int32_t flow_min, flow_max;
     uint32_t flow_loop_ms, flow_phase_ms;
+    /* `route` (UI-37): the two ends as spans into the document's own text,
+     * their ports, the shape, and the elements once found. */
+    bool routed;
+    int8_t r_slot;
+    uint8_t r_shape, r_port[2], r_len[2];
+    const char *r_id[2];
+    lv_obj_t *r_obj[2];
+    int32_t r_gap;
+    struct line_draw_s *r_next;   /* the screen's routed lines, by id */
 } line_draw_t;
+
+static void route_unregister(line_draw_t *ld);
 
 static void free_line_draw(lv_event_t *e)
 {
-    free(lv_event_get_user_data(e));
+    line_draw_t *ld = lv_event_get_user_data(e);
+    if (ld && ld->routed) route_unregister(ld);
+    free(ld);
 }
 
 /* THE SHARED PRIMITIVE both a needle's tip and a tick's own two ends are
@@ -485,6 +509,238 @@ bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t 
     return true;
 }
 
+/* ---- route: a line whose points come from the layout (UI-37) ------------
+ * theme/lumilang_route.c is the router (a pure function, twinned with
+ * lumilang/route.py); this is its glue. The routed lines are a table of
+ * pointers, their anchors are read live before every refresh, and the router
+ * runs only when the fingerprint of those rectangles changed. Ids point into
+ * the document's retained text and the elements are found lazily - a
+ * connector is listed before its targets exist. */
+/* The router's input, gathered from the registered lines: one anchor per
+ * distinct element, one route each, and the widest `route_gap` any carries. */
+typedef struct {
+    lv_obj_t *objs[LUMILANG_ROUTE_MAX_ANCHORS];
+    lumilang_rect_t boxes[LUMILANG_ROUTE_MAX_ROUTES];
+    lumilang_route_in_t in[LUMILANG_ROUTE_MAX_ROUTES];
+    int n_anchors, n;
+    int32_t gap;
+} route_input_t;
+
+/* Input and output together, on the heap, allocated by the first route on a
+ * screen and freed with it: a document without connectors pays nothing but
+ * this pointer, and nothing here nests on the LVGL task's stack. @req CAP-1 */
+typedef struct {
+    lumilang_route_result_t out;
+    route_input_t g;
+    uint32_t fp;        /* the anchor rects this answer was routed from */
+    uint8_t n;          /* how many lines are in the list */
+} route_state_t;
+
+static line_draw_t *s_route_head;   /* ascending id; each line holds r_next */
+static route_state_t *s_rt;
+static bool s_route_hooked;         /* the display hook outlives every screen */
+
+static void route_registry_reset(void)
+{
+    s_route_head = NULL;
+    free(s_rt);
+    s_rt = NULL;
+}
+
+static void route_unregister(line_draw_t *ld)
+{
+    for (line_draw_t **at = &s_route_head; *at; at = &(*at)->r_next) {
+        if (*at != ld) continue;
+        *at = ld->r_next;
+        ld->r_next = NULL;
+        ld->routed = false;
+        s_rt->n--;
+        s_rt->fp = 0;
+        return;
+    }
+}
+
+static const char *route_id(const line_draw_t *ld)
+{
+    const char *id = lv_obj_get_user_data(ld->self);
+    return id ? id : "";
+}
+
+static void route_refr_cb(lv_event_t *e)
+{
+    (void) e;
+    lumilang_route_refresh();
+}
+
+/* Insertion by id keeps the table in the order the router wants its input
+ * (ascending id, ties by arrival), so its answer is a pure function of the
+ * document and the layout. */
+static bool route_register(line_draw_t *ld)
+{
+    if (!s_rt && !(s_rt = calloc(1, sizeof *s_rt))) return false;
+    if (s_rt->n >= LUMILANG_ROUTE_MAX_ROUTES) return false;
+    if (!s_route_hooked && lv_display_get_default()) {
+        lv_display_add_event_cb(lv_display_get_default(), route_refr_cb, LV_EVENT_REFR_START, NULL);
+        s_route_hooked = true;
+    }
+    line_draw_t **at = &s_route_head;
+    while (*at && strcmp(route_id(*at), route_id(ld)) <= 0) at = &(*at)->r_next;
+    ld->r_next = *at;
+    *at = ld;
+    s_rt->n++;
+    s_rt->fp = 0;
+    return true;
+}
+
+static lv_obj_t *find_by_id(lv_obj_t *o, const char *id, unsigned len)
+{
+    const char *mine = lv_obj_get_user_data(o);
+    if (mine && strlen(mine) == len && !memcmp(mine, id, len)) return o;
+    uint32_t n = lv_obj_get_child_count(o);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *hit = find_by_id(lv_obj_get_child(o, i), id, len);
+        if (hit) return hit;
+    }
+    return NULL;
+}
+
+/* An end that names nothing drops the whole route, once and loudly - the
+ * checker refuses the document before it is sent, so this is the device's
+ * own last word. */
+static lv_obj_t *route_anchor(line_draw_t *ld, int k)
+{
+    if (!ld->r_obj[k]) {
+        ld->r_obj[k] = find_by_id(lv_obj_get_screen(ld->self), ld->r_id[k], ld->r_len[k]);
+        if (!ld->r_obj[k]) {
+            ESP_LOGW(TAG, "route '%s': no element with id '%.*s'; not drawn",
+                     route_id(ld), (int) ld->r_len[k], ld->r_id[k]);
+            ld->n = 0;
+            route_unregister(ld);
+        }
+    }
+    return ld->r_obj[k];
+}
+
+static lumilang_rect_t rect_of(lv_obj_t *o)
+{
+    lv_area_t a;
+    lv_obj_get_coords(o, &a);
+    return (lumilang_rect_t) { a.x1, a.y1, a.x2 - a.x1 + 1, a.y2 - a.y1 + 1 };
+}
+
+/* The widest thing painted along the line: its stroke, or a flow's dots. */
+static int32_t route_thickness(const line_draw_t *ld)
+{
+    int32_t t = ld->width;
+    if (ld->flow_active && 2 * LUMILANG_FLOW_DOT_R > t) t = 2 * LUMILANG_FLOW_DOT_R;
+    return t;
+}
+
+/* One anchor per distinct element, so a node three routes meet at is one
+ * rectangle with three ports spread along its side. */
+static int anchor_index(lv_obj_t **objs, int *n, lv_obj_t *o)
+{
+    for (int i = 0; i < *n; i++)
+        if (objs[i] == o) return i;
+    if (*n >= LUMILANG_ROUTE_MAX_ANCHORS) return -1;
+    objs[*n] = o;
+    return (*n)++;
+}
+
+static void route_take(line_draw_t *ld)
+{
+    if (ld->r_slot < 0) { ld->n = 0; return; }
+    const lumilang_route_out_t *r = &s_rt->out.route[ld->r_slot];
+    lv_area_t a;
+    lv_obj_get_coords(ld->self, &a);
+    uint8_t n = r->n > LUMILANG_LINE_MAX_POINTS ? LUMILANG_LINE_MAX_POINTS : r->n;
+    for (uint8_t k = 0; k < n; k++) {
+        ld->pt[k].x = (lv_value_precise_t) (r->pt[k].x - a.x1);
+        ld->pt[k].y = (lv_value_precise_t) (r->pt[k].y - a.y1);
+    }
+    ld->n = n;
+    lv_obj_invalidate(ld->self);
+}
+
+/* A line whose end names nothing drops out here: route_anchor() unregisters
+ * it, so the table shifts down under the cursor and `i` does not advance. */
+static void route_gather(route_input_t *g)
+{
+    line_draw_t *next = NULL;
+    for (line_draw_t *ld = s_route_head; ld; ld = next) {
+        next = ld->r_next;
+        lv_obj_t *a = route_anchor(ld, 0), *b = a ? route_anchor(ld, 1) : NULL;
+        if (!a || !b) continue;              /* route_anchor() unlinked it */
+        int ia = anchor_index(g->objs, &g->n_anchors, a);
+        int ib = anchor_index(g->objs, &g->n_anchors, b);
+        ld->r_slot = (int8_t) ((ia < 0 || ib < 0) ? -1 : g->n);
+        if (ld->r_slot < 0) continue;
+        g->in[g->n] = (lumilang_route_in_t) {
+            .id = route_id(ld), .from = (uint8_t) ia, .to = (uint8_t) ib,
+            .from_port = ld->r_port[0], .to_port = ld->r_port[1],
+            .shape = ld->r_shape, .thickness = route_thickness(ld) };
+        g->boxes[g->n++] = rect_of(ld->self);
+        if (ld->r_gap > g->gap) g->gap = ld->r_gap;
+    }
+}
+
+/* Every side the router found too short, named for the log and for
+ * lumilang_route_short() - the element's own id, which the result carries only
+ * as an index into the anchors this run gathered. */
+static const char *route_short_id(int i)
+{
+    const char *id = lv_obj_get_user_data(s_rt->g.objs[s_rt->out.finding[i].anchor]);
+    return id ? id : "?";
+}
+
+static void route_report(void)
+{
+    for (int i = 0; i < s_rt->out.n_findings; i++) {
+        const lumilang_route_finding_t *f = &s_rt->out.finding[i];
+        ESP_LOGW(TAG, "route: side %s of '%s' is %d px short for its %d connectors; "
+                      "spread evenly, touching", lumilang_side_name(f->side),
+                 route_short_id(i), (int) f->shortfall, (int) f->routes);
+    }
+}
+
+int lumilang_route_refresh(void)
+{
+    if (!s_route_head || !s_rt) return 0;
+    route_input_t *g = &s_rt->g;
+    memset(g, 0, sizeof *g);
+    lv_obj_update_layout(lv_obj_get_screen(s_route_head->self));
+    route_gather(g);
+    if (!s_route_head) return 0;
+    lumilang_rect_t anchors[LUMILANG_ROUTE_MAX_ANCHORS];
+    for (int i = 0; i < g->n_anchors; i++) anchors[i] = rect_of(g->objs[i]);
+    lumilang_rect_t bounds = rect_of(lv_obj_get_screen(s_route_head->self));
+    if (bounds.w < 2 || bounds.h < 2)            /* a screen nothing sized: clamp to nothing */
+        bounds = (lumilang_rect_t) { -(1 << 20), -(1 << 20), 1 << 21, 1 << 21 };
+    /* The connectors' own boxes are part of the fingerprint: a polyline is
+     * stored in its line's coordinates, so a line that moved under still
+     * anchors needs re-taking too. */
+    uint32_t fp = lumilang_route_fingerprint(anchors, g->n_anchors, bounds, g->gap)
+                ^ (lumilang_route_fingerprint(g->boxes, g->n, bounds, g->gap) * 16777619u);
+    if (fp == s_rt->fp) return s_rt->n;
+    s_rt->fp = fp;
+    lumilang_route(anchors, g->n_anchors, g->in, g->n, g->gap, bounds, &s_rt->out);
+    route_report();
+    for (line_draw_t *ld = s_route_head; ld; ld = ld->r_next) route_take(ld);
+    return s_rt->n;
+}
+
+int lumilang_route_short(lumilang_route_short_t *out, int cap)
+{
+    if (!s_rt) return 0;
+    int n = s_rt->out.n_findings;
+    for (int i = 0; i < n && i < cap; i++) {
+        const lumilang_route_finding_t *f = &s_rt->out.finding[i];
+        out[i] = (lumilang_route_short_t) { .id = route_short_id(i), .side = lumilang_side_name(f->side),
+                                         .routes = f->routes, .shortfall_px = f->shortfall };
+    }
+    return n;
+}
+
 static void line_draw_cb(lv_event_t *e)
 {
     line_draw_t *ld = lv_event_get_user_data(e);
@@ -664,13 +920,27 @@ static void record_cond_refs(ctx_t *c, lv_obj_t *o, lumiv_t ref, int depth)
 
 /* Application order here so the last class named wins the paint, and in reverse
  * in P() so the same class wins a property. @req UI-8 @req UI-19 */
+/* STYLE_CTX_ID's half of a class: not written to the object at all, but into
+ * the build context, where the subtree inherits it (build() restores it on the
+ * way out). Deliberately not on apply_style_obj()'s (c, o, st, when) chain -
+ * that chain is the paint path lumilang/test_lumilang.py holds lumilangcheck's LVGL
+ * pool model to. @req UI-37 */
+static void apply_style_ctx(ctx_t *c, lumiv_t st)
+{
+    lumiv_t when = lumiv_get(st, LUMIK_WHEN), v;
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ROUTE_GAP)))
+        c->route_gap = length_of(c, v, LUMIK_ROUTE_GAP, "style", c->route_gap);
+}
+
 static void apply_styles(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     if (!lumiv_ok(c->styles)) return;
     resolve_node_classes(c, node);
     record_cond_refs(c, o, doc_node(c, c->cls_ref), 0);
-    for (int i = 0; i < c->n_cls; i++)
+    for (int i = 0; i < c->n_cls; i++) {
         apply_style_obj(c, o, doc_node(c, c->cls[i]));
+        apply_style_ctx(c, doc_node(c, c->cls[i]));
+    }
 }
 
 /* A class is where an unread key is least visible: nothing in the schema stands
