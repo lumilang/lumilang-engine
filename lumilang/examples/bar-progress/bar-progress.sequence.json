@@ -1,0 +1,98 @@
+[
+  {
+    "version_txt": "v0.1.3",
+    "pct": 4,
+    "pct_txt": "4%",
+    "bytes_txt": "0.1 / 1.6 MB"
+  },
+  {
+    "version_txt": "v0.1.3",
+    "pct": 8,
+    "pct_txt": "8%",
+    "bytes_txt": "0.1 / 1.6 MB"
+  },
+  {
+    "version_txt": "v0.1.3",
+    "pct": 12,
+    "pct_txt": "12%",
+    "bytes_txt": "0.2 / 1.6 MB"
+  },
+  {
+    "version_txt": "v0.1.3",
+    "pct": 16,
+    "pct_txt": "16%",
+    "bytes_txt": "0.3 / 1.6 MB"
+  },
+  {
+    "version_txt": "v0.1.3",
+    "pct": 19,
+    "pct_txt": "19%",
+    "bytes_txt": "0.3 / 1.6 MB"
+  },
+  {
+    "version_txt": "v0.1.3",
+    "pct": 23,
+    "pct_txt": "23%",
+    "bytes_txt": "0.4 / 1.6 MB"
+  },
+  {
+    "version_txt": "v0.1.3",
+    "pct": 27,
+    "pct_txt": "27%",
+    "bytes_txt": "0.4 / 1.6 MB"
+  },
+  {
+    "version_txt": "v0.1.3",
+    "pct": 31,
+    "pct_txt": "31%",
+    "bytes_txt": "0.5 / 1.6 MB"
+  },
+  {
+    "version_txt": "v0.1.3",
+    "pct": 35,
+    "pct_txt": "35%",
+    "bytes_txt": "0.6 / 1.6 MB"
+  },
+  {
+    "version_txt": "v0.1.3",
+    "pct": 39,
+    "pct_txt": "39%",
+    "bytes_txt": "0.6 / 1.6 MB"
+  },
+  {
+    "version_txt": "v0.1.3",
+    "pct": 43,
+    "pct_txt": "43%",
+    "bytes_txt": "0.7 / 1.6 MB"
+  },
+  {
+    "version_txt": "v0.1.3",
+    "pct": 46,
+    "pct_txt": "46%",
+    "bytes_txt": "0.7 / 1.6 MB"
+  },
+  {
+    "version_txt": "v0.1.3",
+    "pct": 50,
+    "pct_txt": "50%",
+    "bytes_txt": "0.8 / 1.6 MB"
+  },
+  {
+    "version_txt": "v0.1.3",
+    "pct": 54,
+    "pct_txt": "54%",
+    "bytes_txt": "0.9 / 1.6 MB"
+  },
+  {
+    "version_txt": "v0.1.3",
+    "pct": 58,
+    "pct_txt": "58%",
+    "bytes_txt": "0.9 / 1.6 MB"
+  },
+  {
+    "version_txt": "v0.1.3",
+    "pct": 62,
+    "pct_txt": "62%",
+    "bytes_txt": "1.0 / 1.6 MB"
+  }
+]

@@ -31,6 +31,10 @@
         }
       }
     },
+    "gaugecard_fill": {
+      "gap": "1.5mm",
+      "align": "center"
+    },
     "hero": {
       "bg": "surface3"
     },
@@ -79,6 +83,17 @@
         },
         "wide": {
           "arc_w": "2.4mm"
+        }
+      }
+    },
+    "tankbar": {
+      "w": "3mm",
+      "when": {
+        "compact": {
+          "w": "2.4mm"
+        },
+        "wide": {
+          "w": "6mm"
         }
       }
     },
@@ -235,13 +250,11 @@
                 ]
               },
               {
-                "t": "col",
-                "id": "tank",
-                "s": "card",
-                "w": "hug",
-                "grow": 1,
-                "align": "center",
-                "justify": "center",
+                "t": "row",
+                "s": [
+                  "card",
+                  "gaugecard_fill"
+                ],
                 "when": {
                   "round": {
                     "hidden": true
@@ -249,18 +262,47 @@
                 },
                 "children": [
                   {
-                    "t": "label",
-                    "s": "cap",
-                    "text": "Tank"
+                    "t": "bar",
+                    "id": "tank_bar",
+                    "s": "tankbar",
+                    "h": "fill",
+                    "value": {
+                      "$": "tank_l",
+                      "min": 0,
+                      "max": 2.0
+                    }
                   },
                   {
-                    "t": "label",
-                    "s": "num",
-                    "text": {
-                      "$": "tank_txt"
-                    }
+                    "t": "col",
+                    "grow": 1,
+                    "gap": "0.4mm",
+                    "justify": "center",
+                    "children": [
+                      {
+                        "t": "label",
+                        "s": "cap",
+                        "text": "Tank",
+                        "when": {
+                          "compact": {
+                            "hidden": true
+                          },
+                          "round": {
+                            "hidden": true
+                          }
+                        }
+                      },
+                      {
+                        "t": "label",
+                        "s": "num",
+                        "text": {
+                          "$": "tank_txt"
+                        }
+                      }
+                    ]
                   }
-                ]
+                ],
+                "id": "tank",
+                "grow": 1
               }
             ]
           },

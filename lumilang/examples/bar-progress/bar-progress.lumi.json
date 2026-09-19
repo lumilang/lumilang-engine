@@ -36,17 +36,46 @@
         "gap": "0.6mm",
         "children": [
           {
+            "t": "label",
+            "id": "version",
+            "s": "muted",
+            "text": {
+              "$": "version_txt"
+            }
+          },
+          {
             "t": "bar",
             "id": "progress",
             "w": "fill",
             "h": 12,
-            "value": 62
+            "value": {
+              "$": "pct",
+              "min": 0,
+              "max": 100
+            }
           },
           {
-            "t": "label",
-            "id": "progress_txt",
-            "s": "muted",
-            "text": "62%"
+            "t": "row",
+            "w": "fill",
+            "justify": "between",
+            "children": [
+              {
+                "t": "label",
+                "id": "bytes_txt",
+                "s": "muted",
+                "text": {
+                  "$": "bytes_txt"
+                }
+              },
+              {
+                "t": "label",
+                "id": "progress_txt",
+                "s": "muted",
+                "text": {
+                  "$": "pct_txt"
+                }
+              }
+            ]
           }
         ]
       }

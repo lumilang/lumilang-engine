@@ -14,11 +14,14 @@ directories on disk. `lumilang/fixtures/` is the sibling role for parser and
 renderer test coverage ("assert this parses"); this directory is "look at
 this and see what it looks like".
 
-- `bar-progress/` — a `bar` node in a card with a label, literal (unbound)
-  value. The worked example for #332 itself: proves the `generate.py` /
-  `--check` / `render.sh` / `NOTES.md` pipeline against a node kind that
-  already ships, before the first new kind (`line`, #333) needs it to
-  already work.
+- `bar-progress/` — a firmware download screen: a version, a `bar` bound to
+  a sequence of readings, and bytes downloaded against the total. The
+  worked example for #332 itself: proves the `generate.py` / `--check` /
+  `render.sh` / `NOTES.md` pipeline against a node kind that already ships,
+  before the first new kind (`line`, #333) needs it to already work. Also
+  on `docs/src/lib/cycles.js`'s index-card list (the same sequence glob
+  `espresso/` uses), so the card shows the download climbing rather than a
+  frozen percentage.
 - `scale-gauge/` — a `scale` node in `horizontal_bottom` mode: graduated
   ticks under a `bar` fill, no needles (LVGL positions those on a round
   scale only). The second demonstration of the `scale` node kind (#363,
@@ -31,10 +34,15 @@ this and see what it looks like".
   `axis()`. `line`'s first shipped use (#333), and deliberately the
   composite case rather than a bare `line` fixture.
 - `clock-face/` — a classical dial: twelve `line` ticks (`components.py`'s
-  `dial()`) and one hand (`hand()`) that nudges the nearby marks inward as
-  it sweeps past them (UI-32). The tick ring's `ticks` shape (independent
+  `dial()`) and two hands (`hand()`), hour and minute, each bound to real
+  state (`h12m`/`mm_n`) and each nudging the nearby marks inward as it
+  sweeps past them (UI-32). The tick ring's `ticks` shape (independent
   radial segments, not a connected polyline) and the shared-anchor,
   proximity-nudge mechanism both worked out for issue #363's clock face.
+  `clock-face.state.json` and two further times
+  (`clock-face-noon.state.json`, `clock-face-quarter-past-three.state.json`)
+  let a reader set the time and see it reflected; no seconds hand (NOTES.md
+  says why).
 - `energy-flow/` — three sources feeding a house: every link is a `line`
   with a `route` (UI-37), so the document names no coordinate and the same
   file draws at 320x240 and 480x320, and each link carries a `flow`

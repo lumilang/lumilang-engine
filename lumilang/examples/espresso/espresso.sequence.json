@@ -7,7 +7,8 @@
     "bar_dbar": 0,
     "bar_txt": "0.0 bar",
     "pump_mlps": 2,
-    "tank_txt": "1.4 L",
+    "tank_l": 1.6,
+    "tank_txt": "1.6 L",
     "shot_ml": 0,
     "shot_txt": "0 ml"
   },
@@ -19,7 +20,8 @@
     "bar_dbar": 21,
     "bar_txt": "2.1 bar",
     "pump_mlps": 2,
-    "tank_txt": "1.4 L",
+    "tank_l": 1.6,
+    "tank_txt": "1.6 L",
     "shot_ml": 0,
     "shot_txt": "0 ml"
   },
@@ -31,7 +33,8 @@
     "bar_dbar": 43,
     "bar_txt": "4.3 bar",
     "pump_mlps": 2,
-    "tank_txt": "1.4 L",
+    "tank_l": 1.59,
+    "tank_txt": "1.6 L",
     "shot_ml": 1,
     "shot_txt": "1 ml"
   },
@@ -43,7 +46,8 @@
     "bar_dbar": 64,
     "bar_txt": "6.4 bar",
     "pump_mlps": 2,
-    "tank_txt": "1.4 L",
+    "tank_l": 1.59,
+    "tank_txt": "1.6 L",
     "shot_ml": 2,
     "shot_txt": "2 ml"
   },
@@ -55,7 +59,8 @@
     "bar_dbar": 82,
     "bar_txt": "8.2 bar",
     "pump_mlps": 2,
-    "tank_txt": "1.4 L",
+    "tank_l": 1.58,
+    "tank_txt": "1.6 L",
     "shot_ml": 4,
     "shot_txt": "4 ml"
   },
@@ -67,7 +72,8 @@
     "bar_dbar": 91,
     "bar_txt": "9.1 bar",
     "pump_mlps": 2,
-    "tank_txt": "1.4 L",
+    "tank_l": 1.57,
+    "tank_txt": "1.6 L",
     "shot_ml": 6,
     "shot_txt": "6 ml"
   },
@@ -79,7 +85,8 @@
     "bar_dbar": 90,
     "bar_txt": "9.0 bar",
     "pump_mlps": 2,
-    "tank_txt": "1.4 L",
+    "tank_l": 1.55,
+    "tank_txt": "1.6 L",
     "shot_ml": 9,
     "shot_txt": "9 ml"
   },
@@ -91,7 +98,8 @@
     "bar_dbar": 90,
     "bar_txt": "9.0 bar",
     "pump_mlps": 2,
-    "tank_txt": "1.4 L",
+    "tank_l": 1.53,
+    "tank_txt": "1.5 L",
     "shot_ml": 12,
     "shot_txt": "12 ml"
   },
@@ -103,7 +111,8 @@
     "bar_dbar": 89,
     "bar_txt": "8.9 bar",
     "pump_mlps": 2,
-    "tank_txt": "1.4 L",
+    "tank_l": 1.52,
+    "tank_txt": "1.5 L",
     "shot_ml": 15,
     "shot_txt": "15 ml"
   },
@@ -115,7 +124,8 @@
     "bar_dbar": 90,
     "bar_txt": "9.0 bar",
     "pump_mlps": 2,
-    "tank_txt": "1.4 L",
+    "tank_l": 1.5,
+    "tank_txt": "1.5 L",
     "shot_ml": 18,
     "shot_txt": "18 ml"
   },
@@ -127,7 +137,8 @@
     "bar_dbar": 88,
     "bar_txt": "8.8 bar",
     "pump_mlps": 2,
-    "tank_txt": "1.4 L",
+    "tank_l": 1.48,
+    "tank_txt": "1.5 L",
     "shot_ml": 21,
     "shot_txt": "21 ml"
   },
@@ -139,7 +150,8 @@
     "bar_dbar": 87,
     "bar_txt": "8.7 bar",
     "pump_mlps": 2,
-    "tank_txt": "1.4 L",
+    "tank_l": 1.47,
+    "tank_txt": "1.5 L",
     "shot_ml": 24,
     "shot_txt": "24 ml"
   },
@@ -151,6 +163,7 @@
     "bar_dbar": 84,
     "bar_txt": "8.4 bar",
     "pump_mlps": 2,
+    "tank_l": 1.45,
     "tank_txt": "1.4 L",
     "shot_ml": 27,
     "shot_txt": "27 ml"
@@ -163,6 +176,7 @@
     "bar_dbar": 80,
     "bar_txt": "8.0 bar",
     "pump_mlps": 2,
+    "tank_l": 1.43,
     "tank_txt": "1.4 L",
     "shot_ml": 30,
     "shot_txt": "30 ml"
@@ -175,6 +189,7 @@
     "bar_dbar": 76,
     "bar_txt": "7.6 bar",
     "pump_mlps": 2,
+    "tank_l": 1.42,
     "tank_txt": "1.4 L",
     "shot_ml": 33,
     "shot_txt": "33 ml"
@@ -187,6 +202,7 @@
     "bar_dbar": 72,
     "bar_txt": "7.2 bar",
     "pump_mlps": 2,
+    "tank_l": 1.4,
     "tank_txt": "1.4 L",
     "shot_ml": 36,
     "shot_txt": "36 ml"

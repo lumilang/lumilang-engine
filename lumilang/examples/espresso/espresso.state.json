@@ -6,6 +6,7 @@
   "bar_dbar": 72,
   "bar_txt": "7.2 bar",
   "pump_mlps": 2,
+  "tank_l": 1.4,
   "tank_txt": "1.4 L",
   "shot_ml": 36,
   "shot_txt": "36 ml"

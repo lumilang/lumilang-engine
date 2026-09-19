@@ -35,6 +35,9 @@ GAUGE = {"w": "5mm", "h": "5mm",
 # already, and both forms render byte-identically at every geometry.
 COLUMN = {"grow": 1}
 
+# See NOTES.md for what this assumes.
+TANK_CAPACITY_L = 2.0
+
 
 def gone_on(*classes):
     """A `when` patch that takes this node off the glass in those size
@@ -53,20 +56,30 @@ def caption(text, *gone):
     return node
 
 
-def gauge_card(graphic, cap, reading):
+def gauge_card(graphic, cap, reading, style="gaugecard", id=None, grow=None):
     """A gauge and its number side by side, filling the card.
 
     The version before this one put an 11 mm graphic alone in a card and
     centred it, so the card was mostly empty at every size and the number was
     somewhere else or nowhere. Reading and graphic in one row is what makes
-    the card's width do work."""
-    return {"t": "row", "s": ["card", "gaugecard"],
+    the card's width do work. `style` is `gaugecard` for the two callers
+    with a fixed per-class height; `_tank_card` passes `gaugecard_fill` and
+    `grow=1` instead, since its column has no other grower - `id` and `grow`
+    are real parameters here rather than left for a caller to patch onto the
+    returned dict, so `_pour()`'s route (which names a card's own `id`) has
+    one place to look, not two."""
+    node = {"t": "row", "s": ["card", style],
             "when": gone_on("round"), "children": [
                 graphic,
                 {"t": "col", "grow": 1, "gap": "0.4mm", "justify": "center",
                  "children": [
                      caption(cap, "compact", "round"),
                      {"t": "label", "s": "num", "text": reading}]}]}
+    if id is not None:
+        node["id"] = id
+    if grow is not None:
+        node["grow"] = grow
+    return node
 
 
 def _styles():
@@ -88,6 +101,10 @@ def _styles():
         "gaugecard": {"h": "9mm", "gap": "1.5mm", "align": "center",
                       "when": {"regular": {"h": "16mm"},
                                "wide": {"h": "26mm"}}},
+        # Same row shape, no stated height: the tank card grows to fill
+        # whatever its column has left over instead, the way it did before
+        # it gained a graphic.
+        "gaugecard_fill": {"gap": "1.5mm", "align": "center"},
         "hero": {"bg": "surface3"},
         # `fg`, not `muted`: the model states no floor for `muted/surface2`,
         # so uicheck grades that pair against the caption role's Lc 75 and
@@ -116,6 +133,8 @@ def _styles():
                    "arc_bg": "surface3", "arc_from": 135, "arc_to": 45,
                    "when": {"compact": {"arc_w": "1.2mm"},
                             "wide": {"arc_w": "2.4mm"}}},
+        "tankbar": {"w": "3mm",
+                    "when": {"compact": {"w": "2.4mm"}, "wide": {"w": "6mm"}}},
         # Millimetres, not the 1 px this was: a tick ring stated in device
         # pixels is a hairline at 133 dpi and a heavy mark at 461.
         "dial": {"line_color": "outline", "line_w": "0.3mm"},
@@ -160,13 +179,18 @@ def _pressure_card():
 
 
 def _tank_card():
-    """`hug`, so the tank is as wide as its reading and no wider - the rest of
-    its column is what the pour crosses, and that is a length nobody chose."""
-    return {"t": "col", "id": "tank", "s": "card", "w": "hug", "grow": 1,
-            "align": "center", "justify": "center",
-            "when": gone_on("round"), "children": [
-                caption("Tank"),
-                {"t": "label", "s": "num", "text": {"$": "tank_txt"}}]}
+    """A vertical `bar` beside the reading, same row shape as the boiler and
+    pressure cards: taller than it is wide, so it fills bottom-up with no
+    orientation property of its own. Unlike them it grows rather than
+    taking a class height, the way this card always has - the left column
+    has no other grower, and the right column's own `shot` card is the
+    same shape for the same reason."""
+    return gauge_card(
+        {"t": "bar", "id": "tank_bar", "s": "tankbar", "h": "fill",
+         "value": {"$": "tank_l", "min": 0, "max": TANK_CAPACITY_L}},
+        "Tank", {"$": "tank_txt"}, style="gaugecard_fill",
+        id="tank",  # `_pour()`'s route names this card's own edge
+        grow=1)
 
 
 def _shot_card():
@@ -294,8 +318,16 @@ def build_doc():
 
 STATE = {"phase": "Brewing", "brewing": 1, "boiler_c": 93, "boiler_txt": "93°",
          "bar_dbar": 72, "bar_txt": "7.2 bar", "pump_mlps": 2,
-         "tank_txt": "1.4 L",
+         "tank_l": 1.4, "tank_txt": "1.4 L",
          "shot_ml": 36, "shot_txt": "36 ml"}
+
+
+def _tank_reading(shot_ml):
+    """The reservoir at this point in the shot - see NOTES.md for the
+    numbers this assumes."""
+    level = round(1.6 - shot_ml / 36 * 0.2, 2)
+    return level, f"{level:.1f} L"
+
 
 # A pour, as the device would receive it: one reading after another, ending at
 # the state above. This is what renders the committed pictures, each reading
@@ -308,9 +340,13 @@ _POUR = ((88, 0.0, 0), (90, 2.1, 0), (92, 4.3, 1), (93, 6.4, 2),
          (94, 8.2, 4), (94, 9.1, 6), (94, 9.0, 9), (93, 9.0, 12),
          (93, 8.9, 15), (93, 9.0, 18), (93, 8.8, 21), (92, 8.7, 24),
          (92, 8.4, 27), (93, 8.0, 30), (93, 7.6, 33), (93, 7.2, 36))
-POUR = [dict(STATE, boiler_c=c, bar_dbar=round(b * 10),
-             bar_txt=f"{b:.1f} bar", shot_ml=ml, shot_txt=f"{ml} ml")
-        for c, b, ml in _POUR]
+POUR = []
+for _c, _b, _ml in _POUR:
+    _tank_l, _tank_txt = _tank_reading(_ml)
+    POUR.append(dict(STATE, boiler_c=_c, bar_dbar=round(_b * 10),
+                      bar_txt=f"{_b:.1f} bar", shot_ml=_ml,
+                      shot_txt=f"{_ml} ml", tank_l=_tank_l,
+                      tank_txt=_tank_txt))
 
 
 if __name__ == "__main__":

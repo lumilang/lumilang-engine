@@ -6,9 +6,13 @@
       "line_color": "outline",
       "line_w": 2
     },
-    "hand_style": {
+    "hour_style": {
       "line_color": "fg",
-      "line_w": 3
+      "line_w": 4
+    },
+    "minute_style": {
+      "line_color": "fg",
+      "line_w": 2
     }
   },
   "root": {
@@ -35,8 +39,12 @@
         "w": 200,
         "h": 200,
         "needle": {
-          "value": 48,
-          "length": 55,
+          "value": {
+            "$": "h12m",
+            "min": 0,
+            "max": 720
+          },
+          "length": 40,
           "from": 270,
           "to": 270,
           "nudge": {
@@ -45,8 +53,30 @@
             "shift": 35
           }
         },
-        "id": "hand",
-        "s": "hand_style"
+        "id": "hour",
+        "s": "hour_style"
+      },
+      {
+        "t": "line",
+        "w": 200,
+        "h": 200,
+        "needle": {
+          "value": {
+            "$": "mm_n",
+            "min": 0,
+            "max": 60
+          },
+          "length": 62,
+          "from": 270,
+          "to": 270,
+          "nudge": {
+            "ticks": "dial",
+            "within": 15,
+            "shift": 35
+          }
+        },
+        "id": "minute",
+        "s": "minute_style"
       }
     ]
   }

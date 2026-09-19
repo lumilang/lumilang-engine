@@ -1,9 +1,9 @@
 # espresso
 
 An espresso machine's screen: the motion model's worked example (UI-35), and
-the first example here that **adapts**. A boiler arc, a pressure needle,
-water moving to the cup while a shot pulls, a pill that changes colour with
-the phase, and one control.
+the first example here that **adapts**. A boiler arc, a pressure needle, a
+tank that draws down as the shot pulls, water moving to the cup while a shot
+pulls, a pill that changes colour with the phase, and one control.
 
 **The whole document contains two motion words and no duration.** The two are
 the `flow` on the pour and the `transition` on the pill. Everything else that
@@ -25,6 +25,29 @@ moves does so because of what it is - a bound value sweeps, a trend steps.
   travel at the rate the pump reports, and `"hidden": {"$": "brewing", "eq":
   0}` takes it off the screen when no shot is pulling - one line doing three
   things, none of them a coordinate or a duration.
+- **The tank is a real reading now, not just a string.** It started as a
+  caption and a preformatted `tank_txt` ("1.4 L") with no number behind it
+  and no visual fill - a card whose only content was text that happened to
+  look like a measurement. `_tank_card()` now reuses `gauge_card()` - the
+  same row shape the boiler and pressure cards already use - with a
+  vertical `bar` as the graphic: `h: fill` against a `w` narrower than it is
+  tall, so LVGL derives a bottom-up fill with no orientation property
+  stated. `tank_l` (bound `0..TANK_CAPACITY_L`, assumed 2.0 L for a domestic
+  reservoir - 1-2.5 L is the plausible range, and the pre-existing "1.4 L"
+  reading sits comfortably inside it) drives the bar; `tank_txt` still
+  drives the label, the same "numeric drives the visual, string drives the
+  label" split `bar_dbar`/`bar_txt` and `shot_ml`/`shot_txt` already use
+  here, not a new convention. Unlike the boiler and pressure gauges, the
+  tank card **grows** rather than taking the `gaugecard` class's per-size
+  height (a new `gaugecard_fill` style: the same align and gap, no stated
+  height) - the left column has no other grower, the way the right column's
+  `shot` card is its own column's.
+- **It draws down across the sequence, not just the settled reading.**
+  `_tank_reading(shot_ml)` maps the pour's own `shot_ml` (0 to 36 across the
+  sixteen readings) onto a 1.6 L -> 1.4 L level - 80% to 70% of the assumed
+  2.0 L capacity - so `espresso.sequence.json` shows the tank falling
+  through the same pour that fills the cup, ending on the level
+  `espresso.state.json` already carried.
 - **A trend is history the device keeps.** The trace in the shot card is
   `{"trend": {"value": {"$": "shot_ml"}, "count": 16, "min": 0, "max": 40}}` -
   the document names the newest reading and nothing else. `../render.sh` hands
@@ -131,14 +154,25 @@ spare.
 
 ## What it costs
 
-`lumilangcheck` accepts it and warns that it retains **35,992 B** of internal
-DRAM while it is up - 75-98% of what an esp32c3 has free, against **21 KB**
-for the version that did not adapt. Of that, the gradient on the `ml` bar is
-**384 B**, measured directly (A/B against the same document with the style
-removed) rather than assumed - four JSON values and one class, which is
-document cost rather than capability cost; the ramp itself is sixteen bytes
-on the object it paints. Weigh the total before shipping something this busy;
-the checker's job is to say so rather than this directory's to hide it.
+`lumilangcheck` accepts it and warns that it retains **39,048 B** of internal
+DRAM while it is up - 81-106% of what an esp32c3 has free, against **21 KB**
+for the version that did not adapt and **35,992 B** before the tank gained a
+bar and a bound `tank_l` (roughly 3,000 B for the new property, the
+`gaugecard_fill` style, and the `grow` that replaces the fixed height on
+that one card). Of that, the gradient on the `ml` bar is **384 B**, measured
+directly (A/B against the same document with the style removed) rather than
+assumed - four JSON values and one class, which is document cost rather
+than capability cost; the ramp itself is sixteen bytes on the object it
+paints. Weigh the total before shipping something this busy; the checker's
+job is to say so rather than this directory's to hide it.
+
+`lumilangcheck` also advises (does not refuse) hoisting `cap`'s repeated
+`when: {"compact": {"hidden": true}, "round": {"hidden": true}}` into the
+`cap` style itself, now that all three gauge cards' captions carry it
+identically. Not actionable as given: `hidden` is a node property, not a
+style one - `lumilang.schema.json` refuses it there, which is the same fact
+the `gaugecard` style's own comment above already states about taking a
+card off a disc. Left as the advisory it is.
 
 **Most of the rest is whitespace, and it is worth knowing why.** The renderer
 keeps the document text it was handed, verbatim, for DEV-9 - so what it holds
@@ -151,8 +185,8 @@ device 3,965 bytes where the committed file is 11,763 (the larger figure in
 lumilangcheck's warning is document *and* state). So the total above is honest
 about this artefact and pessimistic about a real deployment, and a structural
 change that looks expensive here may cost almost nothing on the wire. What
-genuinely costs regardless of formatting is nodes: 30 of them, 17,280 bytes
-of widget pool.
+genuinely costs regardless of formatting is nodes: 32 of them (30 before the
+tank's bar), 18,432 bytes of widget pool.
 
 **A reading and the value it reads are different keys**, as in `energy-flow`:
 `bar_dbar` is the number the needle is bound to, `bar_txt` is the string a
