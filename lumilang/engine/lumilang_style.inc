@@ -257,6 +257,13 @@ typedef struct line_draw_s {
     uint16_t flow_mag;
     int32_t flow_min, flow_max;
     uint32_t flow_loop_ms, flow_phase_ms;
+    /* The phase the last paint ACTUALLY used, written by line_flow_draw()
+     * and read by the animation callback to erase from where the dots are
+     * rather than from where they were predicted to be. A dirty-rect scheme
+     * that derives the old rect from the previous exec_cb value instead
+     * leaves a trail on any frame LVGL did not paint - the one class of
+     * defect that only shows on a real panel. @req UI-36 */
+    uint32_t flow_painted_ms;
     /* `route` (UI-37): the two ends as spans into the document's own text,
      * their ports, the shape, and the elements once found. */
     bool routed;
@@ -522,47 +529,130 @@ static uint8_t line_flow_shown(const line_draw_t *ld, double len, int32_t r)
     return (uint8_t) (n > cap ? cap : n);
 }
 
-static void line_flow_draw(const line_draw_t *ld, lv_layer_t *layer, const lv_area_t *area)
+/* What a flow paints this frame, or false for a flow that paints nothing -
+ * the shared preamble of the paint and of the animation's own invalidation,
+ * so the two read the same geometry rather than two copies of it. */
+static bool line_flow_geom(const line_draw_t *ld, double *len, int32_t *r, uint8_t *n)
 {
-    if (!ld->flow_active || ld->paired || ld->flow_loop_ms == 0 || ld->n < 2) return;
-    double len = line_path_len(ld);
-    if (len <= 0) return;
-    int32_t r = line_flow_dot_r(ld);
-    uint8_t n = line_flow_shown(ld, len, r);
-    if (n == 0) return;
-    double head = (double) ld->flow_phase_ms / (double) ld->flow_loop_ms;
+    if (!ld->flow_active || ld->paired || ld->flow_loop_ms == 0 || ld->n < 2) return false;
+    *len = line_path_len(ld);
+    if (*len <= 0) return false;
+    *r = line_flow_dot_r(ld);
+    *n = line_flow_shown(ld, *len, *r);
+    return *n != 0;
+}
+
+/* Particle `i` of `n` at `phase_ms`, as a fraction of the path. */
+static double line_flow_at(const line_draw_t *ld, uint32_t phase_ms, uint8_t i, uint8_t n)
+{
+    double t = (double) phase_ms / (double) ld->flow_loop_ms + (double) i / n;
+    return t - (long) t;
+}
+
+/* Disc `j` of the trail behind a particle at `t`: where it lands and how
+ * strongly, or false for a disc that is not on the path yet. THE ONE PLACE A
+ * DISC IS PLACED - the paint fills what this returns and the animation marks
+ * it, so the rectangle and the pixels cannot drift apart. @req UI-39 */
+static bool line_flow_disc(const line_draw_t *ld, double t, uint8_t j, double len,
+                           int32_t r, lv_area_t *out, uint32_t *opa)
+{
+    double d = t * len - (double) (j * r);
+    int32_t rj = (r * LUMILANG_FLOW_TRAIL_PCT[j] + 50) / 100;
+    if (d < 0 || rj < 1) return false;
+    lv_point_precise_t p;
+    line_point_at(ld, d, &p);
+    *opa = (uint32_t) LUMILANG_FLOW_TRAIL_OPA[j] * line_flow_fade(d / len) / 255u;
+    out->x1 = (int32_t) p.x - rj;
+    out->y1 = (int32_t) p.y - rj;
+    out->x2 = (int32_t) p.x + rj;
+    out->y2 = (int32_t) p.y + rj;
+    return true;
+}
+
+/* The rectangle particle `i` and its trail occupy at `phase_ms`, in the
+ * line's own coordinates. A superset of what the paint fills - a disc the
+ * paint drops for being fully faded is still inside it - which is the side to
+ * be wrong on. */
+static bool line_flow_dot_rect(const line_draw_t *ld, uint32_t phase_ms, uint8_t i,
+                               uint8_t n, double len, int32_t r, lv_area_t *out)
+{
+    double t = line_flow_at(ld, phase_ms, i, n);
+    bool any = false;
+    for (uint8_t j = 0; j < LUMILANG_FLOW_TRAIL; j++) {
+        lv_area_t a;
+        uint32_t opa;
+        if (!line_flow_disc(ld, t, j, len, r, &a, &opa)) continue;
+        if (!any) { *out = a; any = true; continue; }
+        if (a.x1 < out->x1) out->x1 = a.x1;
+        if (a.y1 < out->y1) out->y1 = a.y1;
+        if (a.x2 > out->x2) out->x2 = a.x2;
+        if (a.y2 > out->y2) out->y2 = a.y2;
+    }
+    return any;
+}
+
+static void line_flow_draw(line_draw_t *ld, lv_layer_t *layer, const lv_area_t *area)
+{
+    double len;
+    int32_t r;
+    uint8_t n;
+    if (!line_flow_geom(ld, &len, &r, &n)) return;
     lv_draw_rect_dsc_t rdsc;
     lv_draw_rect_dsc_init(&rdsc);
     rdsc.bg_color = ld->color;
     rdsc.radius = LV_RADIUS_CIRCLE;
     for (uint8_t i = 0; i < n; i++) {
-        double t = head + (double) i / n;
-        t -= (long) t;
+        double t = line_flow_at(ld, ld->flow_phase_ms, i, n);
         for (uint8_t j = 0; j < LUMILANG_FLOW_TRAIL; j++) {
-            double d = t * len - (double) (j * r);
-            if (d < 0) continue;
-            uint32_t opa = (uint32_t) LUMILANG_FLOW_TRAIL_OPA[j] * line_flow_fade(d / len) / 255u;
-            int32_t rj = (r * LUMILANG_FLOW_TRAIL_PCT[j] + 50) / 100;
-            if (opa == 0 || rj < 1) continue;
-            lv_point_precise_t p;
-            line_point_at(ld, d, &p);
+            lv_area_t a;
+            uint32_t opa;
+            if (!line_flow_disc(ld, t, j, len, r, &a, &opa) || opa == 0) continue;
             rdsc.bg_opa = (lv_opa_t) opa;
-            lv_area_t a = {
-                .x1 = (int32_t) p.x + area->x1 - rj,
-                .y1 = (int32_t) p.y + area->y1 - rj,
-                .x2 = (int32_t) p.x + area->x1 + rj,
-                .y2 = (int32_t) p.y + area->y1 + rj,
-            };
+            a.x1 += area->x1; a.x2 += area->x1;
+            a.y1 += area->y1; a.y2 += area->y1;
             lv_draw_rect(layer, &rdsc, &a);
         }
     }
+    ld->flow_painted_ms = ld->flow_phase_ms;
 }
 
+/* The rail does not move; the dots do. Invalidating the line's own box -
+ * which a routed connector fills - repainted most of the screen for the
+ * fraction of a percent that changed, so each dot marks only where it was
+ * painted and where it is going. A line with no drawable flow keeps the
+ * full invalidate. @req UI-36 @req UI-39 */
 static void line_flow_anim_exec_cb(void *var, int32_t v)
 {
     line_draw_t *ld = (line_draw_t *) var;
+    uint32_t painted = ld->flow_painted_ms;
     ld->flow_phase_ms = (uint32_t) v;
-    lv_obj_invalidate(ld->self);
+    double len;
+    int32_t r;
+    uint8_t n;
+    if (!line_flow_geom(ld, &len, &r, &n)) { lv_obj_invalidate(ld->self); return; }
+    lv_area_t box;
+    lv_obj_get_coords(ld->self, &box);
+    for (uint8_t i = 0; i < n; i++) {
+        lv_area_t was, now;
+        bool a = line_flow_dot_rect(ld, painted, i, n, len, r, &was);
+        bool b = line_flow_dot_rect(ld, ld->flow_phase_ms, i, n, len, r, &now);
+        if (!a && !b) continue;
+        if (!a) {
+            was = now;
+        } else if (b) {
+            /* One mark per particle, not two: every extra invalid area costs
+             * a whole extra render pass, and this callback repaints the rail
+             * inside each of them. Joined here rather than through
+             * lv_area_join(), which LVGL keeps in misc/lv_area_private.h. */
+            if (now.x1 < was.x1) was.x1 = now.x1;
+            if (now.y1 < was.y1) was.y1 = now.y1;
+            if (now.x2 > was.x2) was.x2 = now.x2;
+            if (now.y2 > was.y2) was.y2 = now.y2;
+        }
+        was.x1 += box.x1; was.x2 += box.x1;
+        was.y1 += box.y1; was.y2 += box.y1;
+        lv_obj_invalidate_area(ld->self, &was);
+    }
 }
 
 /* One loop of `loop_ms`, forever - SPEC 9's ambient class never settles.
@@ -575,7 +665,12 @@ static void line_flow_run(line_draw_t *ld, uint32_t loop_ms)
     ld->flow_loop_ms = loop_ms;
     ld->flow_phase_ms = loop_ms ? phase % loop_ms : 0;
     lv_anim_delete(ld, line_flow_anim_exec_cb);
-    if (!loop_ms) { lv_obj_invalidate(ld->self); return; }
+    /* Retuning changes the scale flow_painted_ms is expressed in, so the
+     * next frame's erase rectangle would be read off a stale phase. One
+     * full invalidate settles it - a retune is a state patch, not a frame. */
+    lv_obj_invalidate(ld->self);
+    ld->flow_painted_ms = ld->flow_phase_ms;
+    if (!loop_ms) return;
     lv_anim_t a;
     lv_anim_init(&a);
     lv_anim_set_var(&a, ld);
