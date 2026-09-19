@@ -227,8 +227,14 @@ void lodepng_free(void *ptr) { free(ptr); }
 #define MAX_IMAGES 64
 static struct { lv_obj_t *img; void *data; lv_image_dsc_t *dsc; } s_images[MAX_IMAGES];
 static int64_t s_tick_ms = 1000;
-/* --state's contents, or NULL. */
+/* --state's contents, or NULL. A file holding a JSON ARRAY is a SEQUENCE
+ * of readings: each is applied in turn before the screenshot, so an
+ * example whose point is history shows one through the ordinary patch
+ * path rather than a special case. */
 static char *s_state_json;
+#define MAX_STATE_STEPS 32
+static char *s_state_step[MAX_STATE_STEPS];
+static int s_n_state_steps;
 static int s_n_images;
 
 /* Called at the START of the next render, not the end of this one - see
@@ -474,6 +480,8 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
 
     lumilang_report_t rep;
     esp_err_t err = lumilang_render(doc_json, s_state_json, &rep);
+    for (int i = 0; err == ESP_OK && i < s_n_state_steps; i++)
+        err = lumilang_render(doc_json, s_state_step[i], &rep);
     if (err != ESP_OK) {
         fprintf(stderr, "render_harness: lumilang_render: %s\n", esp_err_to_name(err));
         return false;
@@ -803,8 +811,35 @@ static int parse_arg_group1(const char *a, int i, int argc, char **argv,
     return -1;
 }
 
-/* Read now, not at render time: a missing path is then a usage error rather
- * than a document that quietly renders empty. */
+/* One element of a state array, as its own JSON text. cJSON is not linked
+ * here and the shapes involved are flat objects, so the split is a brace
+ * scan - deliberately small, and it refuses anything it cannot read. */
+static void split_state_array(char *text)
+{
+    int depth = 0;
+    char *start = NULL;
+    for (char *p = text; *p; p++) {
+        if (*p == '{') {
+            if (depth++ == 0) start = p;
+        } else if (*p == '}') {
+            if (--depth == 0 && start) {
+                char *one = strndup(start, (size_t) (p - start + 1));
+                if (!one) break;
+                if (!s_state_json) s_state_json = one;
+                else if (s_n_state_steps < MAX_STATE_STEPS) s_state_step[s_n_state_steps++] = one;
+                else free(one);
+                start = NULL;
+            }
+        }
+    }
+    if (!s_state_json) {
+        fprintf(stderr, "render_harness: --state array holds no state objects\n");
+        exit(2);
+    }
+}
+
+/* Read now, not at render time: a missing path is then a usage error
+ * rather than a document that quietly renders empty. */
 static char *read_state(const char *path)
 {
     FILE *f = fopen(path, "rb");
@@ -817,6 +852,13 @@ static char *read_state(const char *path)
     if (!text) {
         fprintf(stderr, "render_harness: out of memory reading %s\n", path);
         exit(1);
+    }
+    const char *first = text;
+    while (*first == ' ' || *first == '\n' || *first == '\t' || *first == '\r') first++;
+    if (*first == '[') {
+        split_state_array(text);
+        free(text);
+        return s_state_json;
     }
     return text;
 }

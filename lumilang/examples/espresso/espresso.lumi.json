@@ -3,8 +3,8 @@
   "id": "espresso",
   "styles": {
     "sheet": {
-      "pad": "3mm",
-      "gap": "3mm",
+      "pad": "2.5mm",
+      "gap": "2mm",
       "route_gap": "1.5mm"
     },
     "pill": {
@@ -50,6 +50,10 @@
     "pour": {
       "line_color": "cool",
       "line_w": "1.2mm"
+    },
+    "trace": {
+      "line_color": "accent",
+      "line_w": "0.5mm"
     }
   },
   "root": {
@@ -110,8 +114,8 @@
                 "t": "arc",
                 "id": "boiler",
                 "s": "boiler",
-                "w": "13mm",
-                "h": "13mm",
+                "w": "11mm",
+                "h": "11mm",
                 "value": {
                   "$": "boiler_c",
                   "min": 20,
@@ -142,14 +146,14 @@
               },
               {
                 "t": "box",
-                "w": "13mm",
-                "h": "13mm",
+                "w": "11mm",
+                "h": "11mm",
                 "children": [
                   {
                     "t": "line",
                     "s": "dial",
-                    "w": "13mm",
-                    "h": "13mm",
+                    "w": "11mm",
+                    "h": "11mm",
                     "ticks": {
                       "count": 9,
                       "from": 135,
@@ -162,8 +166,8 @@
                     "t": "line",
                     "id": "needle",
                     "s": "needle",
-                    "w": "13mm",
-                    "h": "13mm",
+                    "w": "11mm",
+                    "h": "11mm",
                     "needle": {
                       "value": {
                         "$": "bar",
@@ -237,9 +241,24 @@
             "grow": 1,
             "children": [
               {
-                "t": "label",
-                "s": "cap",
-                "text": "Shot"
+                "t": "row",
+                "w": "fill",
+                "justify": "between",
+                "align": "center",
+                "children": [
+                  {
+                    "t": "label",
+                    "s": "cap",
+                    "text": "Shot"
+                  },
+                  {
+                    "t": "label",
+                    "s": "num",
+                    "text": {
+                      "$": "shot_txt"
+                    }
+                  }
+                ]
               },
               {
                 "t": "bar",
@@ -252,10 +271,18 @@
                 }
               },
               {
-                "t": "label",
-                "s": "num",
-                "text": {
-                  "$": "shot_txt"
+                "t": "line",
+                "id": "shot_trace",
+                "s": "trace",
+                "w": "fill",
+                "h": "5mm",
+                "trend": {
+                  "value": {
+                    "$": "shot_ml"
+                  },
+                  "count": 16,
+                  "min": 0,
+                  "max": 60
                 }
               }
             ]

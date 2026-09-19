@@ -17,7 +17,13 @@ fi
 for name in "$@"; do
     dir=$ROOT/lumilang/examples/$name
     [ -f "$dir/renders.conf" ] || { echo "render.sh: no $name/renders.conf" >&2; exit 1; }
-    [ -f "$dir/$name.state.json" ] && state="--state $dir/$name.state.json" || state=
+    # <name>.sequence.json is a whole run of readings, applied in turn
+    # before the screenshot; it wins over the one settled reading so an
+    # example whose point is history renders one that happened.
+    state=
+    for s in sequence state; do
+        [ -f "$dir/$name.$s.json" ] && { state="--state $dir/$name.$s.json"; break; }
+    done
     while read -r size display tick suffix; do
         case $size in ''|'#'*) continue ;; esac
         # shellcheck disable=SC2086

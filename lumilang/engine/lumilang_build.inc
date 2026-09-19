@@ -549,6 +549,44 @@ static void build_line_ticks(ctx_t *c, lv_obj_t *o, lumiv_t node, int32_t w, int
  * complexity figure every time `line` gains a shape - tools/complexcheck.py
  * bounds build() the same as any other function. @req UI-29 @req UI-30
  * @req UI-32 */
+/* `trend`: the only line shape that needs no build-time pixel size, because
+ * its points are recomputed from the live box every paint. This seeds the
+ * ring with the reading the document arrived with (so the first frame is a
+ * flat line at the current value, not a spike from zero) and registers the
+ * one scalar binding that feeds it. @req UI-38 */
+static void build_line_trend(ctx_t *c, lv_obj_t *o, lumiv_t node, int32_t w, int32_t h)
+{
+    line_draw_t *ld = line_draw_of(o);
+    lumiv_t trend = P(c, node, LUMIK_TREND);
+    if (!ld || !lumiv_is_obj(trend)) return;
+    int32_t count = lumiv_int(lumiv_get(trend, LUMIK_COUNT), 16);
+    if (count < 2 || count > LUMILANG_LINE_MAX_POINTS) {
+        ESP_LOGW(TAG, "line: 'trend.count' %d is outside 2..%d; not drawn",
+                 (int) count, LUMILANG_LINE_MAX_POINTS);
+        c->rep->ignored_props++;
+        return;
+    }
+    if (!(ld->trend_val = calloc((size_t) count, sizeof *ld->trend_val))) {
+        ESP_LOGW(TAG, "line: no room for %d trend samples; not drawn", (int) count);
+        c->rep->ignored_props++;
+        return;
+    }
+    ld->trend_min = lumiv_int(lumiv_get(trend, LUMIK_MIN), 0);
+    ld->trend_max = lumiv_int(lumiv_get(trend, LUMIK_MAX), 100);
+    lumiv_t val = lumiv_get(trend, LUMIK_VALUE);
+    lumiv_t now = bound(c, val);
+    int32_t v0 = lumiv_is_num(now) ? lumiv_int(now, 0) : (ld->trend_min + ld->trend_max) / 2;
+    ld->trend_count = (uint8_t) count;
+    for (int32_t i = 0; i < count; i++) ld->trend_val[i] = v0;
+    ld->n = (uint8_t) count;
+    /* A resolved box gives the first frame its geometry here; a `grow` one
+     * (LV_COORD_IS_SPEC) waits for the paint, which is the whole reason
+     * this shape keeps its readings rather than its pixels. */
+    if (!LV_COORD_IS_SPEC(w) && !LV_COORD_IS_SPEC(h)) line_trend_points(ld, w, h);
+    lv_obj_invalidate(o);
+    if (state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_TREND, v0);
+}
+
 /* `house.n` -> the id span and a port; `house` alone -> the id and ANY. */
 static bool route_end(lumiv_t v, const char **id, uint8_t *len, uint8_t *port)
 {
@@ -604,6 +642,7 @@ static void build_line_shape(ctx_t *c, lv_obj_t *o, lumiv_t node, int32_t w, int
     else if (lumiv_ok(P(c, node, LUMIK_NEEDLE))) build_line_needle(c, o, node, w, h);
     else if (lumiv_ok(P(c, node, LUMIK_TICKS))) build_line_ticks(c, o, node, w, h);
     else if (lumiv_ok(P(c, node, LUMIK_ROUTE))) build_line_route(c, o, node);
+    else if (lumiv_ok(P(c, node, LUMIK_TREND))) build_line_trend(c, o, node, w, h);
 }
 
 /* Resolved AFTER build_children() returns, when every one of this node's

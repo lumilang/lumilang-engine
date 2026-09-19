@@ -465,6 +465,30 @@ where on the *panel* anything is (§3's "no coordinates" rule holds for a
 line's own box exactly as it holds for everything else's position). A line
 is a leaf: it hosts no children and is not a container.
 
+### A trend is a line whose points are a value's own recent history
+
+```json
+{ "t": "line", "s": "trace", "w": "fill", "grow": 1,
+  "trend": { "value": {"$": "shot_ml"}, "count": 16, "min": 0, "max": 60 } }
+```
+
+The document names **one** ordinary scalar - the newest reading - and the
+device keeps the rest: `count` samples, oldest at the left edge and newest
+at the right, `min`..`max` mapped onto the box's full height. A state change
+appends one sample and drops the oldest. There is no array binding in this
+format and this is the reason there does not need to be one.
+
+A trend never eases. SPEC 9's `history` role is a step, on every display
+class: a trace that slid between its old and new shape would be showing a
+reading that never happened. A repeated value is still a sample - a flat
+stretch means nothing changed, which is information.
+
+It is the only line shape that states no geometry at all, so it is the only
+one that draws correctly inside a `grow` or `fill` box: the points are
+recomputed from the live box on every paint, never cached at build. That
+also makes it the shape to reach for when the same document has to fill
+differently-shaped panels.
+
 ### A route is a line whose points come from the layout
 
 ```json

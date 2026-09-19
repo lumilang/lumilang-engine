@@ -1,0 +1,90 @@
+[
+  {
+    "phase": "Brewing",
+    "brewing": 1,
+    "boiler_c": 88,
+    "boiler_txt": "93°",
+    "bar": 0,
+    "pump_mlps": 2,
+    "tank_txt": "1.4 L",
+    "shot_ml": 0,
+    "shot_txt": "0 ml"
+  },
+  {
+    "phase": "Brewing",
+    "brewing": 1,
+    "boiler_c": 90,
+    "boiler_txt": "93°",
+    "bar": 3,
+    "pump_mlps": 2,
+    "tank_txt": "1.4 L",
+    "shot_ml": 1,
+    "shot_txt": "1 ml"
+  },
+  {
+    "phase": "Brewing",
+    "brewing": 1,
+    "boiler_c": 92,
+    "boiler_txt": "93°",
+    "bar": 7,
+    "pump_mlps": 2,
+    "tank_txt": "1.4 L",
+    "shot_ml": 3,
+    "shot_txt": "3 ml"
+  },
+  {
+    "phase": "Brewing",
+    "brewing": 1,
+    "boiler_c": 93,
+    "boiler_txt": "93°",
+    "bar": 9,
+    "pump_mlps": 2,
+    "tank_txt": "1.4 L",
+    "shot_ml": 6,
+    "shot_txt": "6 ml"
+  },
+  {
+    "phase": "Brewing",
+    "brewing": 1,
+    "boiler_c": 94,
+    "boiler_txt": "93°",
+    "bar": 9,
+    "pump_mlps": 2,
+    "tank_txt": "1.4 L",
+    "shot_ml": 10,
+    "shot_txt": "10 ml"
+  },
+  {
+    "phase": "Brewing",
+    "brewing": 1,
+    "boiler_c": 94,
+    "boiler_txt": "93°",
+    "bar": 9,
+    "pump_mlps": 2,
+    "tank_txt": "1.4 L",
+    "shot_ml": 14,
+    "shot_txt": "14 ml"
+  },
+  {
+    "phase": "Brewing",
+    "brewing": 1,
+    "boiler_c": 93,
+    "boiler_txt": "93°",
+    "bar": 9,
+    "pump_mlps": 2,
+    "tank_txt": "1.4 L",
+    "shot_ml": 18,
+    "shot_txt": "18 ml"
+  },
+  {
+    "phase": "Brewing",
+    "brewing": 1,
+    "boiler_c": 93,
+    "boiler_txt": "93°",
+    "bar": 9,
+    "pump_mlps": 2,
+    "tank_txt": "1.4 L",
+    "shot_ml": 22,
+    "shot_txt": "22 ml"
+  }
+]

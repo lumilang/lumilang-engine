@@ -643,6 +643,18 @@ static void patch_line_flow(lumip_entry_t *e, int32_t v, int *moved)
     (*moved)++;
 }
 
+/* A reading arrives: the trace keeps it and drops its oldest. A repeated
+ * value is a real sample, so this does NOT skip an unchanged one - a flat
+ * stretch is what "nothing changed" looks like. @req UI-38 */
+static void patch_line_trend(lumip_entry_t *e, int32_t v, int *moved)
+{
+    line_draw_t *ld = line_draw_of(e->obj);
+    if (!ld || !ld->trend_val) return;
+    e->anim_target = v;
+    line_trend_push(ld, v);
+    (*moved)++;
+}
+
 static void patch_bar_value(lumip_entry_t *e, int32_t v, int *moved)
 {
     if (lv_bar_get_value(e->obj) != v) {
@@ -709,6 +721,9 @@ static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
         break;
     case LUMIP_VALUE_LINE_FLOW:
         patch_line_flow(e, bound_value(c, binding), moved);
+        break;
+    case LUMIP_VALUE_LINE_TREND:
+        patch_line_trend(e, bound_value(c, binding), moved);
         break;
     case LUMIP_VALUE_TOGGLE:
         patch_toggle_value(e, bound_value(c, binding), moved);

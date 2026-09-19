@@ -7,7 +7,8 @@ and a button.
 
 **The whole document contains two motion words and no duration.** The two
 are the `flow` on the pour and the `transition` on the pill. Everything
-else that moves does so because of what it is.
+else that moves does so because of what it is - a bound value sweeps, a
+first appearance reveals itself, a trend steps.
 
 ## What this demonstrates
 
@@ -26,18 +27,28 @@ else that moves does so because of what it is.
   `"hidden": {"$": "brewing", "eq": 0}` takes it off the screen when no
   shot is pulling - one line doing three things, none of them a coordinate
   or a duration.
+- **A trend is history the device keeps.** The trace under the shot bar is
+  `{"trend": {"value": {"$": "shot_ml"}, "count": 16, "min": 0, "max": 60}}` -
+  the document names the newest reading and nothing else. `../render.sh`
+  hands the harness `espresso.sequence.json`, a whole pour as a sequence
+  of readings, each applied through the ordinary patch path - so the
+  trace in the committed picture is one that actually happened.
 - **The same file on e-paper.** `espresso-grey.png` is drawn once and
   holds: the arc is at 93 degrees rather than sweeping to it, the pour has
   no dots, and every number is readable. Nothing in the document had to
   know which panel it landed on.
 
 `sh ../render.sh espresso` draws it at every size and class in
-`renders.conf`; `espresso.png` is the committed one.
+`renders.conf`, from the whole pour in `espresso.sequence.json`:
+`espresso.png` is the committed one (400x400, the pour complete),
+`-tick300.png` is 300 ms in, `-grey.png` is the e-paper class - still,
+and every number and the whole trace still readable - and `-480.png` /
+`-480-tick300.png` are the same document at 480x320.
 
-This screen is designed for a 480-class panel or a square one; at 320x240
-there is not room for two dials, a bar and a button, and the document says
-nothing about panels - `designed_for` in a plugin's manifest is where that
-belongs.
+This screen is designed for a square panel or a 480-class one; at 320x240
+there is not room for two dials, a bar, a trace and a button. The document
+says nothing about panels - `designed_for` in a plugin's manifest is where
+that belongs.
 
 ## What it costs
 

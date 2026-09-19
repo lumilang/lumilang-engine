@@ -22,7 +22,7 @@ def _text(obj):
     return json.dumps(obj, indent=2, ensure_ascii=False) + "\n"
 
 
-def main(gen_file, build_doc, state=None, argv=None):
+def main(gen_file, build_doc, state=None, sequence=None, argv=None):
     """`gen_file` is the caller's __file__; the directory it sits in names
     the document (<dir>.lumi.json) and the state file beside it."""
     here = Path(gen_file).resolve().parent
@@ -35,8 +35,13 @@ def main(gen_file, build_doc, state=None, argv=None):
     args = ap.parse_args(argv)
 
     want = [(doc, _text(build_doc()))]
+    state_path = here / f"{here.name}.state.json"
     if state is not None:
-        want.append((here / f"{here.name}.state.json", _text(state)))
+        want.append((state_path, _text(state)))
+    # A sequence is the same state as the readings that led to it. An example
+    # whose point is history renders from this, not from one frozen reading.
+    if sequence is not None:
+        want.append((here / f"{here.name}.sequence.json", _text(sequence)))
 
     if not args.check:
         for path, text in want:
@@ -55,7 +60,7 @@ def main(gen_file, build_doc, state=None, argv=None):
     cmd = [sys.executable, str(ROOT / "lumilang" / "lumilangcheck.py"), str(doc),
            "--manifest", str(ROOT / "lumilang" / "manifest.example.json")]
     if state is not None:
-        cmd += ["--state", str(want[1][0])]
+        cmd += ["--state", str(state_path)]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0:
         print(r.stdout, end="")

@@ -261,6 +261,12 @@ typedef struct line_draw_s {
     lv_obj_t *r_obj[2];
     int32_t r_gap;
     struct line_draw_s *r_next;   /* the screen's routed lines, by id */
+    /* `trend` (UI-38): RAW READINGS, never pixels, oldest first. The ring
+     * is allocated only for a line that has one - a dial's twelve ticks
+     * are `line`s too, and none of them should carry a history buffer. */
+    int32_t *trend_val;
+    uint8_t trend_count;
+    int32_t trend_min, trend_max;
 } line_draw_t;
 
 static void route_unregister(line_draw_t *ld);
@@ -269,6 +275,7 @@ static void free_line_draw(lv_event_t *e)
 {
     line_draw_t *ld = lv_event_get_user_data(e);
     if (ld && ld->routed) route_unregister(ld);
+    if (ld) free(ld->trend_val);
     free(ld);
 }
 
@@ -747,6 +754,41 @@ int lumilang_route_short(lumilang_route_short_t *out, int cap)
     return n;
 }
 
+/* `trend`'s pt[] is not written at build (unlike points/needle/ticks): a
+ * `grow` line's box is not known then. Recomputed here from the readings and
+ * the live box - oldest at x=0, newest at the right edge, `min`..`max` onto
+ * the full height (screen y grows downward). @req UI-38 */
+static void line_trend_points(line_draw_t *ld, int32_t w, int32_t h)
+{
+    int32_t range = ld->trend_max - ld->trend_min;
+    if (range == 0) range = 1;
+    for (uint8_t i = 0; i < ld->trend_count; i++) {
+        int32_t v = ld->trend_val[i];
+        if (v < ld->trend_min) v = ld->trend_min;
+        if (v > ld->trend_max) v = ld->trend_max;
+        ld->pt[i].x = (lv_value_precise_t) (i * w / (ld->trend_count - 1));
+        ld->pt[i].y = (lv_value_precise_t) (h - (v - ld->trend_min) * h / range);
+    }
+    ld->n = ld->trend_count;
+}
+
+/* One reading arrives: the oldest leaves. A repeated value is a real sample -
+ * a flat trace means nothing changed, which is information. Never animated;
+ * SPEC 9's `history` role is a step. @req UI-38 */
+static void line_trend_push(line_draw_t *ld, int32_t v)
+{
+    if (!ld->trend_val || ld->trend_count < 2) return;
+    for (uint8_t i = 1; i < ld->trend_count; i++) ld->trend_val[i - 1] = ld->trend_val[i];
+    ld->trend_val[ld->trend_count - 1] = v;
+    /* Recomputed against the box as it is NOW rather than left for the paint:
+     * a reader that asks where the trace runs between a patch and the next
+     * frame must not be told where it ran before the sample arrived. */
+    lv_area_t a;
+    lv_obj_get_coords(ld->self, &a);
+    line_trend_points(ld, a.x2 - a.x1, a.y2 - a.y1);
+    lv_obj_invalidate(ld->self);
+}
+
 static void line_draw_cb(lv_event_t *e)
 {
     line_draw_t *ld = lv_event_get_user_data(e);
@@ -764,6 +806,8 @@ static void line_draw_cb(lv_event_t *e)
      * same fact lv_example_bar_6.c's lv_obj_get_coords() call is for. */
     lv_area_t area;
     lv_obj_get_coords(lv_event_get_target_obj(e), &area);
+    if (ld->trend_val && ld->trend_count >= 2)
+        line_trend_points(ld, area.x2 - area.x1, area.y2 - area.y1);
     /* `points` (and `needle`, always exactly 2) is a connected polyline -
      * i to i+1, every i. `ticks` (ld->paired) is n/2 disjoint segments -
      * 0-1, 2-3, ... - so consecutive marks are never joined into a zigzag.

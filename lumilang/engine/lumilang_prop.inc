@@ -247,6 +247,7 @@ typedef enum {
     LUMIP_VALUE_SCALE_NEEDLE, /* @req UI-31 - one scale needle's own value      */
     LUMIP_VALUE_LINE_NEEDLE,   /* a `line`'s bound needle tip, @req UI-30       */
     LUMIP_VALUE_LINE_FLOW,     /* a `line`'s flow magnitude, @req UI-36         */
+    LUMIP_VALUE_LINE_TREND,    /* a `line`'s newest sample, @req UI-38          */
     LUMIP_DISABLED,    /* LV_STATE_DISABLED                                     */
     LUMIP_COND,        /* structural: this must resolve the same way again      */
 } lumip_kind_t;
@@ -347,7 +348,7 @@ static void lumip_mark_snap(lv_obj_t *o)
 {
     for (int i = 0; i < s_n_fp; i++) {
         if (s_fp[i].obj == o && s_fp[i].kind >= LUMIP_VALUE_ARC
-            && s_fp[i].kind <= LUMIP_VALUE_LINE_FLOW) {
+            && s_fp[i].kind <= LUMIP_VALUE_LINE_TREND) {
             s_fp[i].flags |= LUMIP_SNAP;
         }
     }

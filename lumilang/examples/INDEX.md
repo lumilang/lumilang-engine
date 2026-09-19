@@ -44,5 +44,6 @@ this and see what it looks like".
 - `espresso/` — an espresso machine's screen, and the motion model's worked
   example (UI-35): a boiler arc and a pressure needle that sweep because
   they are bound values, a pill whose colour eases because of one
-  `transition`, and a pour that is a `route` and a `flow` at once. Two
-  motion words in the whole document and no duration anywhere.
+  `transition`, a pour that is a `route` and a `flow` at once, and a `trend`
+  (UI-38) of the shot volume that the device itself keeps. Two motion words
+  in the whole document and no duration anywhere.

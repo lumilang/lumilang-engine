@@ -257,6 +257,9 @@ def bindings_of(node):
                 if isinstance(act, dict) and isinstance(act.get("emit"), dict):
                     yield f"on.{trig}", act["emit"]["$"]
     yield from _scale_bindings(node)
+    trend = node.get("trend")
+    if isinstance(trend, dict) and isinstance(trend.get("value"), dict):
+        yield "trend.value", trend["value"]["$"]
 
 
 def style_refs(node):
