@@ -63,16 +63,13 @@ reflected.
   cost rather than let either concern block it. The pictures below are
   still one instant each, exactly as the other two hands always have been
   - a seconds hand pinned to one committed reading is not a new problem
-  this document did not already have. **The live-ticking fix for that
-  look is not in this change.** It belongs in the docs site
-  (`docs/src/acts.js` reading the real wall clock, the way
-  `blindMotor()` drives window-blinds today), but
-  `docs/src/components/LumiLangScreen.jsx`/`docs/src/lib/lumilang.js` - the
-  files a live driver needs - are mid-fix for an unrelated docs-site
-  freeze incident right now, so that piece is deliberately deferred to
-  land once that fix is in, rather than colliding with it. Until then the
-  docs site's clock-face page renders this document exactly like every
-  other static example: one committed reading, not a sweep.
+  this document did not already have. **The live-ticking fix has since
+  landed**: `docs/src/acts.js`'s `readClock()` plus `docs/src/lib/cycles.js`'s
+  `clock-face` case now drive the example page and the index card from the
+  real wall clock, the way `blindMotor()` drives window-blinds - held until
+  the unrelated docs-site freeze fix was in so the two would not collide.
+  The docs site's clock-face page now ticks about once a second instead of
+  standing at one committed reading.
 
 ## Cost
 
