@@ -1,59 +1,154 @@
 # espresso
 
-An espresso machine's screen: the motion model's own worked example
-(UI-35). A boiler climbing to temperature, a pressure needle, water moving
-to the cup while a shot pulls, a pill that changes colour with the phase,
-and a button.
+An espresso machine's screen: the motion model's worked example (UI-35), and
+the first example here that **adapts**. A boiler arc, a pressure needle,
+water moving to the cup while a shot pulls, a pill that changes colour with
+the phase, and one control.
 
-**The whole document contains two motion words and no duration.** The two
-are the `flow` on the pour and the `transition` on the pill. Everything
-else that moves does so because of what it is - a bound value sweeps, a
-first appearance reveals itself, a trend steps.
+**The whole document contains two motion words and no duration.** The two are
+the `flow` on the pour and the `transition` on the pill. Everything else that
+moves does so because of what it is - a bound value sweeps, a trend steps.
 
 ## What this demonstrates
 
-- **A bound value sweeps because it is a bound value.** The boiler `arc`
-  and the pressure `needle` carry no motion property at all. The `value`
-  role in `lumilang/motion.json` gives them 300 ms ease-out on a panel that
-  animates and 0 ms on a reflective one, and the one animation bridge in
-  `lumilang.c` retargets them from wherever they visibly are.
+- **A bound value sweeps because it is a bound value.** The boiler `arc` and
+  the pressure `needle` carry no motion property at all. The `value` role in
+  `lumilang/motion.json` gives them 300 ms ease-out on a panel that animates and
+  0 ms on a reflective one, and the one animation bridge in `lumilang.c`
+  retargets them from wherever they visibly are.
 - **`transition` names a property, not a time.** The pill takes a second
   class while brewing (`"s": ["pill", {"$": "brewing", "eq": 1, "then":
   "pill_on"}]`) and `{"transition": {"prop": "bg"}}` says the colour should
   ease rather than jump. How fast is the `state` role's business.
-- **The pour is a route and a flow together.** `{"route": {"from":
-  "water.e", "to": "shot.w"}}` gives it its points on any panel, `flow`
-  makes the dots travel at the rate the pump reports, and
-  `"hidden": {"$": "brewing", "eq": 0}` takes it off the screen when no
-  shot is pulling - one line doing three things, none of them a coordinate
-  or a duration.
-- **A trend is history the device keeps.** The trace under the shot bar is
-  `{"trend": {"value": {"$": "shot_ml"}, "count": 16, "min": 0, "max": 60}}` -
-  the document names the newest reading and nothing else. `../render.sh`
-  hands the harness `espresso.sequence.json`, a whole pour as a sequence
-  of readings, each applied through the ordinary patch path - so the
-  trace in the committed picture is one that actually happened.
-- **The same file on e-paper.** `espresso-grey.png` is drawn once and
-  holds: the arc is at 93 degrees rather than sweeping to it, the pour has
-  no dots, and every number is readable. Nothing in the document had to
-  know which panel it landed on.
+- **The pour is a route and a flow together.** `{"route": {"from": "tank.e",
+  "to": "shot.w"}}` gives it its points on any panel, `flow` makes the dots
+  travel at the rate the pump reports, and `"hidden": {"$": "brewing", "eq":
+  0}` takes it off the screen when no shot is pulling - one line doing three
+  things, none of them a coordinate or a duration.
+- **A trend is history the device keeps.** The trace in the shot card is
+  `{"trend": {"value": {"$": "shot_ml"}, "count": 16, "min": 0, "max": 40}}` -
+  the document names the newest reading and nothing else. `../render.sh` hands
+  the harness `espresso.sequence.json`, a whole pour as sixteen readings, each
+  applied through the ordinary patch path - so the trace in the committed
+  picture is one that actually happened.
+- **The same file on e-paper.** The arc is at 93 degrees rather than sweeping
+  to it and the pour has no dots. Nothing in the document had to know which
+  panel it landed on.
 
-`sh ../render.sh espresso` draws it at every size and class in
-`renders.conf`, from the whole pour in `espresso.sequence.json`:
-`espresso.png` is the committed one (400x400, the pour complete),
-`-tick300.png` is 300 ms in, `-grey.png` is the e-paper class - still,
-and every number and the whole trace still readable - and `-480.png` /
-`-480-tick300.png` are the same document at 480x320.
+## The same file on six panels
 
-This screen is designed for a square panel or a 480-class one; at 320x240
-there is not room for two dials, a bar, a trace and a button. The document
-says nothing about panels - `designed_for` in a plugin's manifest is where
-that belongs.
+This example was rewritten in September 2026 because it did not adapt, and
+neither did any other example here: not one carried a `when` block, so a
+reader learning the format from this directory learned that it could not.
+What was wrong was the documents, not the renderer - `320x240` clipped "1.4 L"
+through the middle of the glyphs, `800x480` marooned a 65 px ring in a
+380x180 px card, and a 240x240 disc showed captions and no values at all.
+
+Three rules did all of it, and they are the ones to copy:
+
+1. **Anything that can be relative is relative.** The boiler `arc` is
+   `{"w": "40%", "h": "fill"}` and the shot trace is `{"w": "fill", "grow":
+   1}`; both recompute from the box they land in, so the arc is a small ring
+   on the bench and a large one at 800x480 without saying so twice. The
+   previous version pinned every graphic to `11mm` and the trace to `5mm`,
+   which is why both were wrong at every size but one.
+2. **What cannot be relative is millimetres plus `when`.** A `line` carrying
+   `ticks` or `needle` refuses a relative size - it warns and is *not drawn* -
+   so the pressure dial is the one thing here stated as a length, in the
+   `gauge` class, with `when` varying it per size class. That is TOUCH.md rule
+   15's own prescription, and one class covers all three nodes that need it.
+3. **A smaller panel shows less, and says which less.** `when` patches
+   `hidden` rather than restructuring: the gauge captions go on `compact`, the
+   phase pill and the dose bar go with them, and a round panel keeps only the
+   shot and the control. The alternative - one document per panel - is the
+   thing the format exists to avoid.
+
+**Round is the case worth reading.** A 240x240 round panel at 265 dpi is
+**23 mm across**, and its usable area is the inscribed square, about 16 mm.
+The renderer does not inset to it (TOUCH.md rule 13 records the intent), so
+the document does: `"when": {"round": {"pad": "3.4mm"}}` on the sheet. Both
+round panels in rule 13 are 23-26 mm across, so one number serves both. What
+is left is a reading and a 7 mm control - three or four targets, which is what
+rule 13 says a disc holds.
+
+Checked at 320x240/167, 400x400/150, 480x320/165, 800x480/133 rect and
+240x240/265, 466x466/461 round: nothing clipped, no text truncated, no target
+under the floor. **The committed pictures are not that sweep** - `render.sh`
+draws every row of every `renders.conf` at a fixed `--dpi 150`, so a committed
+320x240 is a 40.6 mm panel rather than the bench's 36.5 mm. Both are
+`compact`, so the patches still exercise, but the densities where a
+millimetre-stated box stops fitting are the real ones, and they have to be
+rendered on purpose.
+
+That is not hypothetical here. The gauge band took a `grow` share of what was
+left, which gave it 8.4 mm at 320x240/167 and clipped the outer tick ring off
+the dial inside it - while the committed 150 dpi picture fit, by 0.13 mm. The
+band states its own height per size class now (`GAUGE_ROW`), and the dial's
+millimetres are checked against it rather than against whatever flex had
+spare.
 
 ## What it costs
 
-`lumilangcheck` accepts it and warns that it retains 21 KB of internal DRAM
-while it is up (44-58% of what an esp32c3 has free) - a dense screen with a
-lot of bound text. That is a real number to weigh before shipping something
-this busy, and it is the checker's job to say so rather than this
-directory's to hide.
+`lumilangcheck` accepts it and warns that it retains **34,196 B** of internal
+DRAM while it is up - 71-93% of what an esp32c3 has free, against **21 KB**
+for the version that did not adapt. That is the honest price and it is worth
+stating plainly: on this renderer a document's *text* is internal DRAM
+(10,718 B of it here, kept verbatim for DEV-9), so sixteen `when` patches
+and the classes carrying them are paid for in RAM, not only in bytes on the
+wire. A dense screen that adapts costs more than a dense screen that does not.
+Weigh it before shipping something this busy; the checker's job is to say so
+rather than this directory's to hide it.
+
+**A reading and the value it reads are different keys**, as in `energy-flow`:
+`bar_dbar` is the number the needle is bound to, `bar_txt` is the string a
+person reads. LumiLang has no number formatting - the server owns the screen, so
+the server owns the units - so moving `bar_dbar` alone (a slider on the docs
+site, say) sweeps the needle and leaves the text where it was. That is the
+format working as intended and it surprises everyone once.
+
+**They are in different units too, and that is not cosmetic.** A bound
+magnitude is resolved as an integer, so a needle bound to 0-12 bar can only
+ever point at a whole bar: "7.2 bar" drew at 7.0, and the sequence's pressure
+decay came out as a two-step staircase beside a number that changed every
+frame. Binding decibars, 0-120, buys the tenth back. The units a document
+binds are its own choice and they set the resolution it gets - worth knowing
+before putting a formatted string next to a dial.
+
+**A control is not a reading, and does not get the same treatment.** The
+Brew/Stop control is *two* `button` nodes, each with a bound `hidden`, rather
+than one whose `text` comes from the state. A bound label can go stale on its
+own the way `bar_txt` can - but a stale *control* is a different kind of
+wrong: the first version of this screen read "Stop" and emitted `brew`, so
+the word and the verb could disagree, and a state that set `brewing: 0`
+without also setting the label left a button offering to stop a machine that
+had finished. Two nodes cost 1,084 B of the DRAM above and make both
+impossible: the label and the verb travel together, exactly one is on the
+glass, and a state carrying no `brewing` at all shows the harmless one.
+
+Every text pair the document names clears its floor on all four display
+classes and every mode it has, graded on `lumilang/theme.py`'s derivation against
+`lumilang/theme.json`'s own floors. The thinnest margin is 1.5 Lc, on the card
+captions at grey/light. The captions are `fg`, not `muted`: the model states
+no floor for `muted/surface2`, so `uicheck` grades that pair against the
+caption role's 75 and the previous version's captions failed it at Lc 60.
+
+## Rendering it
+
+`sh ../render.sh espresso` draws it at every size in `renders.conf`, from the
+whole pour in `espresso.sequence.json`: `espresso.png` is the committed one
+(400x400, the pour complete), `-tick300.png` is 300 ms in, `-480.png` /
+`-480-tick300.png` are the same document at 480x320, and `-320.png` is
+320x240 - the `compact` class, where the captions, the pill and the dose bar
+have gone. All of them at `render.sh`'s fixed 150 dpi, which is not any
+board's density; see above.
+
+**`-grey.png` is a dither preview, not an e-paper render.** `render_harness
+--display` post-processes finished colour pixels; it never derives the theme's
+own grey tokens (#687, and `docs/README.md` says the same). The real check is
+`LUMILANG_THEME_DISPLAY`, which `lumilang_theme_init()` reads - `plugin/host/
+harness.py render --display grey|mono`, or the display picker on the docs
+site, which is the same renderer compiled to wasm.
+
+A document's `designed_for` belongs in a plugin's manifest, not here; this
+one is drawn for a rectangular panel and degrades onto a round one rather
+than being composed for it.

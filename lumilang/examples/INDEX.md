@@ -46,4 +46,9 @@ this and see what it looks like".
   they are bound values, a pill whose colour eases because of one
   `transition`, a pour that is a `route` and a `flow` at once, and a `trend`
   (UI-38) of the shot volume that the device itself keeps. Two motion words
-  in the whole document and no duration anywhere.
+  in the whole document and no duration anywhere. Also **the example to read
+  for `when`** (TOUCH.md rule 15): the same file composes on 320x240, 480x320,
+  800x480 and a 240x240 disc, because what can be relative is relative, what
+  the renderer will not take relative is millimetres plus a size-class patch,
+  and a smaller panel is told which parts to drop. Its `NOTES.md` has the
+  three rules and what adapting costs in DRAM.

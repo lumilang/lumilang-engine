@@ -3,49 +3,93 @@
   "id": "espresso",
   "styles": {
     "sheet": {
-      "pad": "2.5mm",
-      "gap": "2mm",
-      "route_gap": "1.5mm"
+      "pad": "2mm",
+      "gap": "1.5mm",
+      "route_gap": "1.5mm",
+      "when": {
+        "round": {
+          "pad": "3.4mm"
+        }
+      }
+    },
+    "card": {
+      "bg": "surface2",
+      "radius": "2.5mm",
+      "pad": "1.5mm",
+      "gap": "1mm"
+    },
+    "hero": {
+      "bg": "surface3"
+    },
+    "cap": {
+      "color": "fg",
+      "font": "caption"
+    },
+    "num": {
+      "color": "fg",
+      "font": "title",
+      "when": {
+        "compact": {
+          "font": "label"
+        }
+      }
+    },
+    "read": {
+      "color": "fg",
+      "font": "numeral",
+      "when": {
+        "compact": {
+          "font": "title"
+        }
+      }
     },
     "pill": {
-      "bg": "surface3",
+      "bg": "surface2",
       "color": "fg",
       "radius": "4mm",
-      "pad": "1.5mm",
+      "pad": "1.2mm",
       "font": "caption"
     },
     "pill_on": {
       "bg": "accent",
       "color": "on_accent"
     },
-    "card": {
-      "bg": "surface2",
-      "radius": "3mm",
-      "pad": "2mm",
-      "gap": "1mm"
-    },
-    "cap": {
-      "color": "muted",
-      "font": "caption"
-    },
-    "num": {
-      "color": "fg",
-      "font": "title"
-    },
     "boiler": {
-      "arc_w": "2mm",
+      "arc_w": "1.6mm",
       "arc_color": "heat",
       "arc_bg": "surface3",
       "arc_from": 135,
-      "arc_to": 45
+      "arc_to": 45,
+      "when": {
+        "compact": {
+          "arc_w": "1.2mm"
+        },
+        "wide": {
+          "arc_w": "2.4mm"
+        }
+      }
+    },
+    "dial": {
+      "line_color": "outline",
+      "line_w": "0.3mm"
     },
     "needle": {
       "line_color": "fg",
       "line_w": "0.6mm"
     },
-    "dial": {
-      "line_color": "outline",
-      "line_w": 1
+    "gauge": {
+      "w": "5mm",
+      "h": "5mm",
+      "when": {
+        "regular": {
+          "w": "11mm",
+          "h": "11mm"
+        },
+        "wide": {
+          "w": "22mm",
+          "h": "22mm"
+        }
+      }
     },
     "pour": {
       "line_color": "cool",
@@ -54,6 +98,19 @@
     "trace": {
       "line_color": "accent",
       "line_w": "0.5mm"
+    },
+    "brew": {
+      "bg": "accent",
+      "color": "on_accent",
+      "radius": "2.5mm",
+      "font": "title",
+      "w": "fill",
+      "h": "10mm",
+      "when": {
+        "round": {
+          "h": "7mm"
+        }
+      }
     }
   },
   "root": {
@@ -65,63 +122,59 @@
       {
         "t": "row",
         "w": "fill",
-        "justify": "between",
-        "align": "center",
-        "children": [
-          {
-            "t": "label",
-            "s": "num",
-            "text": "Espresso"
+        "gap": "1.5mm",
+        "h": "9mm",
+        "when": {
+          "regular": {
+            "h": "16mm"
           },
-          {
-            "t": "label",
-            "id": "state",
-            "s": [
-              "pill",
-              {
-                "$": "brewing",
-                "eq": 1,
-                "then": "pill_on"
-              }
-            ],
-            "text": {
-              "$": "phase"
-            },
-            "transition": {
-              "prop": "bg"
-            }
+          "wide": {
+            "h": "26mm"
+          },
+          "round": {
+            "hidden": true
           }
-        ]
-      },
-      {
-        "t": "row",
-        "w": "fill",
-        "grow": 1,
-        "gap": "3mm",
+        },
         "children": [
           {
-            "t": "col",
+            "t": "row",
             "s": "card",
             "grow": 1,
+            "h": "fill",
             "align": "center",
+            "gap": "1.5mm",
             "children": [
-              {
-                "t": "label",
-                "s": "cap",
-                "text": "Boiler"
-              },
               {
                 "t": "arc",
                 "id": "boiler",
                 "s": "boiler",
-                "w": "11mm",
-                "h": "11mm",
+                "w": "40%",
+                "h": "fill",
                 "value": {
                   "$": "boiler_c",
                   "min": 20,
                   "max": 130
-                },
+                }
+              },
+              {
+                "t": "col",
+                "grow": 1,
+                "gap": "0.4mm",
+                "justify": "center",
                 "children": [
+                  {
+                    "t": "label",
+                    "s": "cap",
+                    "text": "Boiler",
+                    "when": {
+                      "compact": {
+                        "hidden": true
+                      },
+                      "round": {
+                        "hidden": true
+                      }
+                    }
+                  },
                   {
                     "t": "label",
                     "s": "num",
@@ -134,26 +187,23 @@
             ]
           },
           {
-            "t": "col",
+            "t": "row",
             "s": "card",
             "grow": 1,
+            "h": "fill",
             "align": "center",
+            "gap": "1.5mm",
             "children": [
               {
-                "t": "label",
-                "s": "cap",
-                "text": "Pressure"
-              },
-              {
                 "t": "box",
-                "w": "11mm",
-                "h": "11mm",
+                "s": "gauge",
                 "children": [
                   {
                     "t": "line",
-                    "s": "dial",
-                    "w": "11mm",
-                    "h": "11mm",
+                    "s": [
+                      "dial",
+                      "gauge"
+                    ],
                     "ticks": {
                       "count": 9,
                       "from": 135,
@@ -165,18 +215,47 @@
                   {
                     "t": "line",
                     "id": "needle",
-                    "s": "needle",
-                    "w": "11mm",
-                    "h": "11mm",
+                    "s": [
+                      "needle",
+                      "gauge"
+                    ],
                     "needle": {
                       "value": {
-                        "$": "bar",
+                        "$": "bar_dbar",
                         "min": 0,
-                        "max": 12
+                        "max": 120
                       },
                       "from": 135,
                       "to": 45,
                       "length": 66
+                    }
+                  }
+                ]
+              },
+              {
+                "t": "col",
+                "grow": 1,
+                "gap": "0.4mm",
+                "justify": "center",
+                "children": [
+                  {
+                    "t": "label",
+                    "s": "cap",
+                    "text": "Pressure",
+                    "when": {
+                      "compact": {
+                        "hidden": true
+                      },
+                      "round": {
+                        "hidden": true
+                      }
+                    }
+                  },
+                  {
+                    "t": "label",
+                    "s": "num",
+                    "text": {
+                      "$": "bar_txt"
                     }
                   }
                 ]
@@ -188,8 +267,9 @@
       {
         "t": "row",
         "w": "fill",
-        "grow": 1,
-        "gap": "3mm",
+        "grow": 4,
+        "align": "center",
+        "justify": "between",
         "children": [
           {
             "t": "line",
@@ -199,8 +279,13 @@
               "$": "brewing",
               "eq": 0
             },
+            "when": {
+              "round": {
+                "hidden": true
+              }
+            },
             "route": {
-              "from": "water.e",
+              "from": "tank.e",
               "to": "shot.w"
             },
             "motion": {
@@ -215,15 +300,22 @@
           },
           {
             "t": "col",
-            "id": "water",
+            "id": "tank",
             "s": "card",
-            "grow": 1,
+            "w": "24%",
             "align": "center",
+            "justify": "center",
+            "h": "fill",
+            "when": {
+              "round": {
+                "hidden": true
+              }
+            },
             "children": [
               {
                 "t": "label",
                 "s": "cap",
-                "text": "Water"
+                "text": "Tank"
               },
               {
                 "t": "label",
@@ -237,23 +329,56 @@
           {
             "t": "col",
             "id": "shot",
-            "s": "card",
-            "grow": 1,
+            "s": [
+              "card",
+              "hero"
+            ],
+            "w": "46%",
+            "h": "fill",
+            "justify": "center",
+            "when": {
+              "round": {
+                "w": "fill"
+              }
+            },
             "children": [
               {
                 "t": "row",
                 "w": "fill",
                 "justify": "between",
                 "align": "center",
+                "when": {
+                  "compact": {
+                    "justify": "end"
+                  }
+                },
                 "children": [
                   {
                     "t": "label",
-                    "s": "cap",
-                    "text": "Shot"
+                    "id": "state",
+                    "s": [
+                      "pill",
+                      {
+                        "$": "brewing",
+                        "eq": 1,
+                        "then": "pill_on"
+                      }
+                    ],
+                    "when": {
+                      "compact": {
+                        "hidden": true
+                      }
+                    },
+                    "text": {
+                      "$": "phase"
+                    },
+                    "transition": {
+                      "prop": "bg"
+                    }
                   },
                   {
                     "t": "label",
-                    "s": "num",
+                    "s": "read",
                     "text": {
                       "$": "shot_txt"
                     }
@@ -264,10 +389,16 @@
                 "t": "bar",
                 "id": "shot_ml",
                 "w": "fill",
+                "h": "1.6mm",
+                "when": {
+                  "compact": {
+                    "hidden": true
+                  }
+                },
                 "value": {
                   "$": "shot_ml",
                   "min": 0,
-                  "max": 60
+                  "max": 40
                 }
               },
               {
@@ -275,14 +406,19 @@
                 "id": "shot_trace",
                 "s": "trace",
                 "w": "fill",
-                "h": "5mm",
+                "grow": 1,
+                "when": {
+                  "round": {
+                    "hidden": true
+                  }
+                },
                 "trend": {
                   "value": {
                     "$": "shot_ml"
                   },
                   "count": 16,
                   "min": 0,
-                  "max": 60
+                  "max": 40
                 }
               }
             ]
@@ -292,11 +428,31 @@
       {
         "t": "button",
         "id": "brew",
-        "w": "fill",
+        "s": "brew",
         "text": "Brew",
+        "hidden": {
+          "$": "brewing",
+          "eq": 1
+        },
         "on": {
           "tap": {
             "emit": "brew"
+          }
+        },
+        "note": "7 mm on round: the inscribed square is 16 mm tall and the reading has to fit above the control"
+      },
+      {
+        "t": "button",
+        "id": "stop",
+        "s": "brew",
+        "text": "Stop",
+        "hidden": {
+          "$": "brewing",
+          "eq": 0
+        },
+        "on": {
+          "tap": {
+            "emit": "stop"
           }
         }
       }

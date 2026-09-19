@@ -3,9 +3,10 @@
   "brewing": 1,
   "boiler_c": 93,
   "boiler_txt": "93°",
-  "bar": 9,
+  "bar_dbar": 72,
+  "bar_txt": "7.2 bar",
   "pump_mlps": 2,
   "tank_txt": "1.4 L",
-  "shot_ml": 22,
-  "shot_txt": "22 ml"
+  "shot_ml": 36,
+  "shot_txt": "36 ml"
 }
