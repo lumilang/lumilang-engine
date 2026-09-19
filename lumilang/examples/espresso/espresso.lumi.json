@@ -99,6 +99,10 @@
       "line_color": "accent",
       "line_w": "0.5mm"
     },
+    "shot": {
+      "bg_to": "heat",
+      "bg_axis": "h"
+    },
     "brew": {
       "bg": "accent",
       "color": "on_accent",
@@ -388,6 +392,7 @@
               {
                 "t": "bar",
                 "id": "shot_ml",
+                "s": "shot",
                 "w": "fill",
                 "h": "1.6mm",
                 "when": {

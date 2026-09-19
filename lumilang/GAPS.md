@@ -80,6 +80,60 @@ scaffolding. `dropdown`+`keyboard`, gradients, shadows, `img` and `arclabel`
 follow, each sequenced on a real dependency, not just difficulty — see #326
 for the full set and current status of each.
 
+**Gradients (UI-40) have landed, as two stops on one axis** — `SPEC.md` §5's
+`bg_to`/`bg_axis`, with the espresso example's `ml` bar as the first user.
+Three things were considered beside it and not built.
+
+*More than two stops, and radial or conical.* Not a scoping preference: the
+panel's LVGL is built with `LV_GRADIENT_MAX_STOPS` 2 and
+`LV_USE_DRAW_SW_COMPLEX_GRADIENTS` 0, so a third stop or a second axis is not
+a bigger version of this feature, it is a different LVGL build. Turning the
+latter on costs ~5.6 KB of text and buys the worst-banding shape measured
+(conical, 56 px) — `research/decisions.md` §7. Two stops on one axis is every
+gradient the device draws, and expressing exactly that is what keeps the
+per-object cost at 16 bytes of style property rather than a `lv_grad_dsc_t`
+LVGL has to own.
+
+*A third stop.* Measured against a real screen rather than argued: the blinds
+redesign mockup drew the same view at four stops and at two, and two stops
+covers a **sky** exactly. What it does not cover is a **slat face** — at two
+stops the slat loses its lit top edge and reads as a flat brown bar. The fix
+that recovers most of it is a 1 px lit edge line in the document, not a third
+stop in the format. So the shape two stops fails to draw has a cheaper answer
+than widening the format, which is worth knowing before the next proposal.
+
+*A stop that names a token at a percentage.* The same mockup needed a daylight
+colour the palette does not have, and mixed one:
+`color-mix(in srgb, var(--cool) 26%, var(--fg))` — filling a window with plain
+`cool`, a *state* colour, is what made an earlier version read as a sprite.
+Not built, and deliberately **not foreclosed**: `bg_to` is a `$ref` to
+`$defs/colour`, so anything that vocabulary later admits reaches this key on
+its own. A mix form is a change to what a colour *is*, reaching all sixteen
+colour keys at once, not a gradient feature — and it should be decided there.
+
+*A `bar_color` key, so a bar's fill could state its own near stop.* `bg_to`
+on a `bar` or `slider` ramps from the fill's existing colour, which is the
+device's `accent`, because `bg` there paints the box behind the fill and
+always has (`SPEC.md` §5's arc row draws the same distinction). Naming the
+near stop explicitly wants a key for the indicator's colour, which is a
+second capability — the arc's `arc_color`/`arc_bg` pair is what it would
+look like — and no document has asked for it yet.
+
+*Making espresso's use pass the effects policy.* It does not, and the number
+is recorded rather than designed around: the `ml` bar's ramp is 136 px of
+`accent`→`heat` and `lumilang/vivid/analyse.py` measures **7 distinct colours
+and a widest band of 38 px** in the committed render. `research/decisions.md`
+§7 sets the bar at ~4 px of band, or a dithered ramp, and adds the measured
+rule "a gradient earns its place at ≤ 32 px and nowhere else". Neither relief
+is reachable: LVGL 9.4's software renderer has no dithering at all (only the
+vg_lite GPU path has any, re-confirmed here against the tree), and the bar is
+`w: fill`. So this is a capability that ships with a user whose own render
+fails the policy that governs it — deliberately, because the example exists
+to show where the cost is. A short ramp (a button border, a 2–20 px accent
+edge) is the shape the policy does admit, and nothing in the format stops
+one; what is missing is the ordered dither that would let a long one qualify,
+which is renderer work of its own.
+
 **`line` (UI-29, issue #333) has landed** — `SPEC.md` §2/§5 and
 `lumilang.schema.json` carry it, and `lumilang/components.py` now exists with one
 real composite (`lumilang/examples/`'s convention applied to a use `line`

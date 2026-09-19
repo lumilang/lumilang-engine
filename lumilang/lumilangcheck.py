@@ -1027,8 +1027,8 @@ def class_keys():
 # (lumilang_style.inc) writes them onto LV_PART_MAIN, both genuine
 # `lv_style_t` properties, so unlike the arc row above neither over-states
 # the model here. @req UI-29
-PAINT_KEYS = frozenset(("bg", "border", "border_w", "color", "font", "opa",
-                        "pad", "radius",
+PAINT_KEYS = frozenset(("bg", "bg_to", "bg_axis", "border", "border_w",
+                        "color", "font", "opa", "pad", "radius",
                         "arc_color", "arc_bg", "arc_w", "arc_from",
                         "arc_to", "arc_knob", "arc_mode",
                         "scale_color", "scale_w", "scale_tick_len",
@@ -1815,7 +1815,7 @@ def check_arc(doc, problems):
     nothing. Reported as info, not a fault - a class is shared and a document
     may reasonably keep one for arcs alone.  @req UI-26 @req FMT-2
     """
-    arc_classes = _arc_classes(doc)
+    arc_classes = _classes_of(doc, "arc")
     for name, body in doc.get("styles", {}).items():
         _check_arc_sweep(name, body, problems)
         if any(k in body for k in ARC_KEYS) and name not in arc_classes:
@@ -1823,12 +1823,12 @@ def check_arc(doc, problems):
                                      f"arc references it"))
 
 
-def _arc_classes(doc):
-    """Every class name an arc references, through its own `s` and through the
-    `s` of any of its `when` patches."""
+def _classes_of(doc, *kinds):
+    """Every class name a node of one of `kinds` references, through its own
+    `s` and through the `s` of any of its `when` patches."""
     names = set()
     for _, n in walk_doc(doc):
-        if n.get("t") != "arc":
+        if n.get("t") not in kinds:
             continue
         names |= set(_style_names(n.get("s")))
         for patch in (n.get("when") or {}).values():
@@ -1959,6 +1959,35 @@ def _check_line_style_refs(doc, problems):
                                      f"no line references it"))
 
 
+GRAD_KEYS = ("bg_to", "bg_axis")
+
+
+def check_grad(doc, problems):
+    """The two ways a fill gradient can be written and mean nothing.
+
+    `bg_axis` alone names an axis for a ramp that has no far stop, so nothing
+    is drawn and the key reads as ignored - the same fault shape `arc_from`
+    alone has, and reported the same way.
+
+    `bg_to` on a class no `bar` or `slider` uses, and with no `bg` beside it,
+    is the second: everywhere except those two the near stop IS `bg`, so a far
+    stop with nothing to run from leaves the fill transparent rather than
+    ramped. On a `bar` or `slider` the near stop is the fill's own colour and
+    there is nothing to warn about. @req UI-40
+    """
+    fill_classes = _classes_of(doc, "bar", "slider")
+    for name, body in doc.get("styles", {}).items():
+        if "bg_axis" in body and "bg_to" not in body:
+            problems.append(("warn", f"style '{name}' sets `bg_axis` and no "
+                                     f"`bg_to`: an axis with no far stop is "
+                                     f"not a gradient and nothing is drawn"))
+        if "bg_to" in body and "bg" not in body and name not in fill_classes:
+            problems.append(("warn", f"style '{name}' sets `bg_to` and no "
+                                     f"`bg`: outside a `bar` or `slider` the "
+                                     f"near stop is `bg`, so this ramp has "
+                                     f"only one end"))
+
+
 def check_line(doc, problems):
     """A `line` node's own two checks: which shape wins when a document
     states more than one, and whether a class's line keys reach a line at
@@ -2020,6 +2049,7 @@ def main():
     check_arc(doc, problems)
     check_scale(doc, problems)
     check_line(doc, problems)
+    check_grad(doc, problems)
     check_route(doc, problems)
     check_layers(doc, problems)
     check_percent(doc, problems)

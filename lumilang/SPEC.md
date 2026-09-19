@@ -596,6 +596,43 @@ exactly where it started.
 `lumilang/components.py`'s `dial()`/`hand()` build both of these; UI-32's
 `lumilang/examples/clock-face/` is the worked example.
 
+### A fill may run between two colours
+
+`bg` fills a box with one colour. `bg_to` gives it a second, and the fill
+becomes a ramp between them:
+
+```json
+"styles": { "shot": { "bg_to": "heat", "bg_axis": "h" } }
+```
+
+| key | means |
+|---|---|
+| `bg_to` | the **far** stop. The near stop is the fill's own colour: `bg` on a box, and the device's `accent` on a `bar` or `slider`, where the fill that carries the value is the indicator rather than the box behind it. |
+| `bg_axis` | `h` across the fill (the default) or `v` down it. |
+
+Two stops and one axis is the whole of it, and that is not a rationing of the
+idea: the panel's LVGL is built with `LV_GRADIENT_MAX_STOPS` 2 and
+`LV_USE_DRAW_SW_COMPLEX_GRADIENTS` off, so two stops on one axis is every
+gradient the device can draw. Expressed that way it also costs an object
+**16 bytes** — two style properties — rather than the descriptor a longer or
+non-linear ramp would make LVGL own. While the fill is being drawn it takes a
+further **4 bytes per pixel of the ramp's extent**, released when the frame is.
+
+`bg_axis` without `bg_to` names an axis for a ramp with no far end, and
+`bg_to` without `bg` on anything but a `bar` or `slider` is a ramp with one
+end; `lumilangcheck` warns about both.
+
+**A 1-bit class collapses it, and says so.** `mono` has no value between its
+two inks, so the fill is drawn flat and the drop is named in the report, the
+way section 10 names every other one. `grey` and `palette` keep the ramp:
+both have levels to spend, and the ordered dither that spends them is the
+display class's own.
+
+**Text over a ramp is graded against the ramp.** `uicheck` reads the ground at
+both ends of each node's own extent, not at one end, and reports the worse —
+and separately reports a ramp that passes *through* the text's own luminance,
+where the contrast reaches zero however well the two ends grade.
+
 ### What a class costs
 
 A class saves in the **document**, not on the glass: the renderer writes a
@@ -878,9 +915,13 @@ renderer's PRNG (`lumilang_rand()`), the only randomness an ambient kind may
 draw on. The default tick is *settled* — past any transition — and that is
 what `uicheck` grades.
 
-Gradients, shadows, blur are not spec rules: per-board display-class
-decisions, budgeted by the device and verified from a screenshot at a tick
-(`TOUCH.md`, and the design language's own notes).
+Whether a gradient, a shadow or a blur is *worth drawing* is not a spec rule:
+it is a per-board display-class decision, budgeted by the device and verified
+from a screenshot at a tick (`TOUCH.md`, and the design language's own notes).
+What the format can express is a separate question, and section 5's `bg_to`
+answers it for a two-stop fill: a document may ask, every class decides what
+it draws, and `mono` says what it dropped. Shadow and blur remain unaskable —
+`GAPS.md`.
 
 ## 10. Forward compatibility
 

@@ -83,6 +83,8 @@
   ],
   "style_keys": [
     "bg",
+    "bg_to",
+    "bg_axis",
     "color",
     "border",
     "border_w",

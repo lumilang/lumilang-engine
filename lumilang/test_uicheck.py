@@ -356,6 +356,32 @@ def test_derived_documents(fail):
              "touch target; missing that hides every thin slider there is")
 
 
+def _contrast_screen(fg, bg, h=20, note="", font="body", bg2=None):
+    """One label and one button on a stated ground, for the contrast checks.
+
+    Built here rather than kept as a fixture file because the fault being
+    tested is one field: a fixture would hide that behind a diff of two whole
+    trees. `bg2` gives the ground a far stop. @req UI-11 @req UI-40
+    """
+    return uicheck.load({
+        "panel": {"w": 240, "h": 320, "dpi": 167, "shape": "rect",
+                  "classes": ["compact"], "theme": "hearth-dark",
+                  "mode": "dark", "display": "colour", "seed": "#c9743a"},
+        "widgets": [
+            {"name": "root", "type": "obj", "depth": 0, "x": 0, "y": 0,
+             "w": 240, "h": 320, "clickable": False, "emit": "",
+             "fg": "#f7efef", "bg": bg},
+            {"name": "hit", "type": "button", "depth": 1, "x": 20, "y": 20,
+             "w": 200, "h": 60, "clickable": True, "emit": "home",
+             "text": "Living room", "fg": fg, "bg": bg, "note": note,
+             "font": font},
+            {"name": "line", "type": "label", "depth": 1, "x": 20, "y": 120,
+             "w": 200, "h": h, "clickable": False, "emit": "",
+             "text": "Living room", "fg": fg, "bg": bg, "note": note,
+             "font": font, "bg2": bg2 or bg},
+        ]})
+
+
 def test_contrast(fail):
     """The colour half of "can this screen be used".
 
@@ -364,30 +390,11 @@ def test_contrast(fail):
     and once with a pair the theme does not offer. A fixture would have hidden
     that behind a diff of two whole trees. @req UI-11
     """
-    def screen(fg, bg, h=20, note="", font="body"):
-        return uicheck.load({
-            "panel": {"w": 240, "h": 320, "dpi": 167, "shape": "rect",
-                      "classes": ["compact"], "theme": "hearth-dark",
-                      "mode": "dark", "display": "colour", "seed": "#c9743a"},
-            "widgets": [
-                {"name": "root", "type": "obj", "depth": 0, "x": 0, "y": 0,
-                 "w": 240, "h": 320, "clickable": False, "emit": "",
-                 "fg": "#f7efef", "bg": bg},
-                {"name": "hit", "type": "button", "depth": 1, "x": 20, "y": 20,
-                 "w": 200, "h": 60, "clickable": True, "emit": "home",
-                 "text": "Living room", "fg": fg, "bg": bg, "note": note,
-                 "font": font},
-                {"name": "line", "type": "label", "depth": 1, "x": 20, "y": 120,
-                 "w": 200, "h": h, "clickable": False, "emit": "",
-                 "text": "Living room", "fg": fg, "bg": bg, "note": note,
-                 "font": font},
-            ]})
-
-    good = uicheck.check_contrast(screen("#f7efef", "#181008"))
+    good = uicheck.check_contrast(_contrast_screen("#f7efef", "#181008"))
     if good:
         fail(f"fg on bg is Lc 98 in hearth-dark and must pass; got {good}")
 
-    bad_ = uicheck.check_contrast(screen("#5a4942", "#181008"))
+    bad_ = uicheck.check_contrast(_contrast_screen("#5a4942", "#181008"))
     if not any(f.where == "line" and f.level == "error" for f in bad_):
         fail("outline on bg is Lc 12 - a hairline colour used as body text - "
              "and check_contrast must call it an error")
@@ -395,17 +402,17 @@ def test_contrast(fail):
     # Rule 17's exemption: a stated reason demotes it, exactly as everywhere
     # else in this file. A colour check with no escape hatch is a colour check
     # somebody deletes.
-    excused = uicheck.check_contrast(screen("#5a4942", "#181008", note="decorative watermark"))
+    excused = uicheck.check_contrast(_contrast_screen("#5a4942", "#181008", note="decorative watermark"))
     if any(f.level == "error" for f in excused):
         fail("a node carrying a note must be advice, not an error")
 
     # The same pair, at display size. APCA's floor moves with the text, and a
     # checker that graded a 62 px numeral by the body floor would be wrong in
     # the direction that makes people stop reading it.
-    big = uicheck.check_contrast(screen("#ceb2a5", "#181008", h=80, font="display"))
+    big = uicheck.check_contrast(_contrast_screen("#ceb2a5", "#181008", h=80, font="display"))
     if any(f.level == "error" for f in big):
         fail("muted in the display role is Lc 63, over that role's floor of 45")
-    small = uicheck.check_contrast(screen("#8c7d6b", "#181008", h=18, font="body"))
+    small = uicheck.check_contrast(_contrast_screen("#8c7d6b", "#181008", h=18, font="body"))
     if not any(f.where == "line" for f in small):
         fail("night's muted on dark's bg is Lc 43 as body text and must fail")
 
@@ -433,15 +440,13 @@ def test_contrast(fail):
              "the title role's floor of 60 and must be reported")
     # The same pair in the title role passes, and that is the whole reason the
     # role is in the dump: the box height cannot tell 17 px from 22 px.
-    accent_title = uicheck.check_contrast(screen("#ffa66b", "#211c18", h=26, font="title"))
+    accent_title = uicheck.check_contrast(_contrast_screen("#ffa66b", "#211c18", h=26, font="title"))
     if any(f.level == "error" for f in accent_title):
         fail("accent on surface1 is Lc 64, which passes the title floor of 60")
-    accent_body = uicheck.check_contrast(screen("#ffa66b", "#211c18", h=26, font="body"))
+    accent_body = uicheck.check_contrast(_contrast_screen("#ffa66b", "#211c18", h=26, font="body"))
     if not any(f.where == "line" for f in accent_body):
         fail("the same Lc 64 pair as *body* text is under 75 and must fail")
 
-    # A dump from before the token model carries no colours at all, and the
-    # right answer to it is silence rather than a finding on every node.
     old = uicheck.load(TREES / "derived_calculator_320x240.json")
     if uicheck.check_contrast(old):
         fail("a dump with no fg/bg must produce no contrast findings")
@@ -711,6 +716,45 @@ def test_margin_is_one_number(fail):
              f"of one measurement and they disagree")
 
 
+def test_contrast_gradient(fail):
+    """Text on a ground that varies, graded against the worst of it.
+
+    Split from test_contrast because the fault is a different one: there the
+    question is which floor applies to a pair, here it is which pair is even
+    being looked at. @req UI-40
+    """
+    # A ground that varies, graded at the end that grades worst. The document
+    # this models is a label on a `bg`/`bg_to` ramp: reading only `bg` sees Lc
+    # 98 and passes it, while the far end of the same node's own extent is Lc
+    # 34 and unreadable. @req UI-40
+    ramp = uicheck.check_contrast(_contrast_screen("#f7efef", "#181008", bg2="#ceb2a5"))
+    if not any(f.where == "line" and f.level == "error" for f in ramp):
+        fail("text over a ramp must be graded at its worst end: #f7efef is "
+             "Lc 98 on #181008 and Lc 34 on #ceb2a5, and only the second is "
+             "the one a reader meets")
+    if not any("#ceb2a5" in f.message for f in ramp):
+        fail("the finding must name the end of the ramp it graded, not just "
+             "the one the dump happens to list first")
+    # ... and the same ramp is silent when nothing is wrong with either end.
+    if uicheck.check_contrast(_contrast_screen("#f7efef", "#181008", bg2="#211c18")):
+        fail("a ramp whose every point is readable must produce no finding")
+
+    # The case grading the two ends cannot catch by looking at either of them.
+    # #a0a0a0 is Lc 51 against black and Lc 51 against white, so BOTH ends
+    # clear the display role's floor of 45 - and a ramp between them passes
+    # through the text's own luminance, where the contrast is nothing at all.
+    # This is the failure the whole extension exists for: a checker that took
+    # the worse endpoint and stopped would call this screen readable. @req UI-40
+    cross = uicheck.check_contrast(
+        _contrast_screen("#a0a0a0", "#000000", bg2="#ffffff", h=80, font="display"))
+    if not any(f.where == "line" and f.level == "error" for f in cross):
+        fail("a ramp that crosses the text's own luminance must be an error "
+             "even though both of its ends grade Lc 51, over the floor of 45")
+    if not any("invisible" in f.message for f in cross):
+        fail("the crossing finding must say the text goes invisible somewhere "
+             "along the ramp, not quote a number from one end of it")
+
+
 def main():
     bad = []
 
@@ -720,7 +764,7 @@ def main():
     for t in (test_hit_model, test_geometry, test_clipping, test_fixtures,
               test_exemptions, test_exit_rule, test_scrolling,
               test_millimetres_agree, test_derived_documents,
-              test_contrast, test_theme_grading,
+              test_contrast, test_contrast_gradient, test_theme_grading,
               test_virtualised, test_template_is_graded_once,
               test_virtualised_dump_is_about_the_list,
               test_empty_list_is_not_a_silent_producer,

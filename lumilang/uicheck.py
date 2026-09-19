@@ -115,8 +115,8 @@ class Widget:
         # from before the token model carries neither, and check_contrast has
         # nothing to say about it rather than failing every old fixture.
         # @req UI-11
-        self.fg = d.get("fg") or ""
-        self.bg = d.get("bg") or ""
+        self.fg, self.bg = d.get("fg") or "", d.get("bg") or ""
+        self.bg2 = d.get("bg2", "")   # far end of a `bg_to` ramp, "" if flat
         # Which of the six type roles this node's text is in. Reported rather
         # than inferred from the box: a contrast floor is stated per role and
         # the boundary between "body" and "large" is a font size, which no
@@ -1639,6 +1639,45 @@ TEXT_TOKENS = ("fg", "muted", "on_accent", "on_accent_container")
 TEXT_FLOORS = ((3.5, 75), (8.0, 60), (1e9, 45))
 
 
+# Two ends find the worst of a ramp exactly, not approximately: a two-stop ramp
+# interpolates each channel monotonically, so the ground's luminance is
+# monotonic along it and APCA's Lc is monotonic in the ground's luminance. The
+# exception is a sign change between the ends - the ground passing through the
+# text's own luminance, where Lc reaches 0 whatever the ends grade - and that
+# is reported as itself rather than as a number. @req UI-40
+def _worst_ground(w, fg, bg):
+    """The end of this node's ground that grades worst: (hex, signed Lc, crossed).
+
+    A flat ground - every ground in a dump with no `bg2` - answers as before.
+    """
+    bg2 = _rgb(w.bg2)
+    lc = _theme.apca(fg, bg)
+    if not bg2 or w.bg2.lower() == w.bg.lower():
+        return w.bg, lc, False
+    lc2 = _theme.apca(fg, bg2)
+    if lc == 0 or lc2 == 0 or (lc > 0) != (lc2 > 0):
+        return w.bg, 0.0, True
+    return (w.bg, lc, False) if abs(lc) <= abs(lc2) else (w.bg2, lc2, False)
+
+
+def _contrast_msg(s, w, fg, ground, lc, crossed, floor, what):
+    """What to tell the author, in the two shapes a ground can fail in."""
+    if crossed:
+        return (f"{w.fg} is drawn on a ramp from {w.bg} to {w.bg2}, which "
+                f"passes through this text's own luminance: somewhere along it "
+                f"the contrast is APCA Lc 0 and the text is invisible, whatever "
+                f"the two ends grade. A ramp under text has to stay wholly "
+                f"lighter or wholly darker than it.")
+    msg = (f"{w.fg} on {ground} is APCA Lc {abs(lc):.1f}, below {floor} for "
+           f"{what} (WCAG {_theme.wcag(fg, _rgb(ground)):.2f}). "
+           f"{s.panel.theme or 'this theme'} has readable pairs for this; "
+           f"the document has named the wrong one.")
+    if ground.lower() != w.bg.lower():
+        msg += (f" Graded at the worst of the ramp {w.bg} to {w.bg2} under this "
+                f"node, not at one end of it.")
+    return msg
+
+
 def check_contrast(s):
     """Can the text on this screen be read, at the size it was drawn.
 
@@ -1673,26 +1712,23 @@ def check_contrast(s):
         fg, bg = _rgb(w.fg), _rgb(w.bg)
         if not fg or not bg:
             continue
+        ground, lc, crossed = _worst_ground(w, fg, bg)
         mm = s.panel.mm(w.h)
         if w.font in ROLE_FLOORS:
             floor, what = ROLE_FLOORS[w.font], f"the {w.font} role"
         else:
             floor = next(f for lim, f in TEXT_FLOORS if mm < lim)
             what = f"text {mm:.1f} mm tall"
-        fgt, bgt = names.get(w.fg.lower()), names.get(w.bg.lower())
+        fgt, bgt = names.get(w.fg.lower()), names.get(ground.lower())
         if fgt in TEXT_TOKENS and bgt:
             stated = floors.get(f"{fgt}/{bgt}") or floors.get("*")
             if stated:
                 floor = stated[0]
                 what = f"{fgt} on {bgt}, which {s.panel.theme} states at Lc {floor}"
-        lc = _theme.apca(fg, bg)
-        if abs(lc) >= floor:
+        if not crossed and abs(lc) >= floor:
             continue
         where = w.name or (w.text[:18] if w.text else f"#{w.index}")
-        msg = (f"{w.fg} on {w.bg} is APCA Lc {abs(lc):.1f}, below {floor} for "
-               f"{what} (WCAG {_theme.wcag(fg, bg):.2f}). "
-               f"{s.panel.theme or 'this theme'} has readable pairs for this; "
-               f"the document has named the wrong one.")
+        msg = _contrast_msg(s, w, fg, ground, lc, crossed, floor, what)
         if _excused(w, "UI-11"):
             out.append(Finding("advice", "UI-11", where, msg + f" [{w.note}]"))
         else:

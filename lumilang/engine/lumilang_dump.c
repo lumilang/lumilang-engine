@@ -133,6 +133,48 @@ static const char *state_list(lv_obj_t *obj, char *out, size_t cap)
  * a consumer recovers the tree, and reverse sibling order is how a consumer
  * decides which of two overlapping targets takes a press. A producer that
  * sorted its output would break every consumer silently. */
+/* The ground at the two ends of THIS node's own extent along a `bg_to` ramp's
+ * axis, left equal when the ground is flat. Resolved here because the dump
+ * carries neither the painting ancestor's box nor its stops, so no consumer
+ * could. lumilang/TREEDUMP.md. @req UI-40 */
+static void ground_stops(lv_obj_t *ground, lv_obj_t *obj,
+                         lv_color_t *near_c, lv_color_t *far_c)
+{
+    lv_grad_dir_t dir = lv_obj_get_style_bg_grad_dir(ground, LV_PART_MAIN);
+    bool hor = dir == LV_GRAD_DIR_HOR;
+    if (!hor && dir != LV_GRAD_DIR_VER) return;
+
+    lv_area_t g, o;
+    lv_obj_get_coords(ground, &g);
+    lv_obj_get_coords(obj, &o);
+    int32_t lo = hor ? g.x1 : g.y1, hi = hor ? g.x2 : g.y2;
+    int32_t a = hor ? o.x1 : o.y1, b = hor ? o.x2 : o.y2;
+    int32_t span = hi - lo;
+    if (span <= 0) return;
+    if (a < lo) a = lo;
+    if (a > hi) a = hi;
+    if (b < lo) b = lo;
+    if (b > hi) b = hi;
+
+    lv_color_t c0 = lv_obj_get_style_bg_color(ground, LV_PART_MAIN);
+    lv_color_t c1 = lv_obj_get_style_bg_grad_color(ground, LV_PART_MAIN);
+    *near_c = lv_color_mix(c1, c0, (uint8_t) (255 * (a - lo) / span));
+    *far_c  = lv_color_mix(c1, c0, (uint8_t) (255 * (b - lo) / span));
+}
+
+/* The ground under a node: the nearest ancestor that actually paints, and the
+ * two ends of it under this node. One walk, called from both dumps. @req UI-11 */
+static void ground_of(lv_obj_t *obj, lv_color_t *bg, lv_color_t *bg2)
+{
+    *bg = *bg2 = lv_obj_get_style_bg_color(obj, LV_PART_MAIN);
+    for (lv_obj_t *a = obj; a; a = lv_obj_get_parent(a)) {
+        if (lv_obj_get_style_bg_opa(a, LV_PART_MAIN) < LV_OPA_80) continue;
+        *bg = *bg2 = lv_obj_get_style_bg_color(a, LV_PART_MAIN);
+        ground_stops(a, obj, bg, bg2);
+        return;
+    }
+}
+
 static void dump_obj(lv_obj_t *obj, int depth)
 {
     /* lumilang.c's own bookkeeping for a virtualised container: the invisible
@@ -240,13 +282,8 @@ static void dump_obj(lv_obj_t *obj, int depth)
      * what a person would see. @req UI-11 */
     const char *font = lumilang_font_role(lv_obj_get_style_text_font(obj, LV_PART_MAIN));
     lv_color_t fg = lv_obj_get_style_text_color(obj, LV_PART_MAIN);
-    lv_color_t bg = lv_obj_get_style_bg_color(obj, LV_PART_MAIN);
-    for (lv_obj_t *a = obj; a; a = lv_obj_get_parent(a)) {
-        if (lv_obj_get_style_bg_opa(a, LV_PART_MAIN) >= LV_OPA_80) {
-            bg = lv_obj_get_style_bg_color(a, LV_PART_MAIN);
-            break;
-        }
-    }
+    lv_color_t bg, bg2;
+    ground_of(obj, &bg, &bg2);
 
     char esc_name[64], esc_text[192], esc_note[512];
 
@@ -285,7 +322,8 @@ static void dump_obj(lv_obj_t *obj, int depth)
            "\"scroll\":\"%s\",\"scrollbar\":%s,\"gesture\":\"%s\","
            "\"layer\":\"%s\",\"note\":\"%s\",\"snap\":\"%s\","
            "\"emit_hold\":\"%s\",\"cols\":%d,\"span\":%d,\"fg\":\"#%02x%02x%02x\","
-           "\"bg\":\"#%02x%02x%02x\",\"font\":\"%s\",\"state\":[%s]%s%s}\n",
+           "\"bg\":\"#%02x%02x%02x\",\"bg2\":\"#%02x%02x%02x\","
+           "\"font\":\"%s\",\"state\":[%s]%s%s}\n",
            json_str(name, esc_name, sizeof(esc_name)),
            widget_type(obj), depth,
            (int) a.x1, (int) a.y1,
@@ -305,7 +343,8 @@ static void dump_obj(lv_obj_t *obj, int depth)
            snap,
            hold ? hold : "",
            cols, span,
-           fg.red, fg.green, fg.blue, bg.red, bg.green, bg.blue, font,
+           fg.red, fg.green, fg.blue, bg.red, bg.green, bg.blue,
+           bg2.red, bg2.green, bg2.blue, font,
            state_buf, virt_buf, item_buf);
 
     uint32_t n = lv_obj_get_child_count(obj);
@@ -342,13 +381,8 @@ static void dump_template(lv_obj_t *obj, int depth)
     const char *hold = lumilang_node_hold_verb(obj);
     const char *font = lumilang_font_role(lv_obj_get_style_text_font(obj, LV_PART_MAIN));
     lv_color_t fg = lv_obj_get_style_text_color(obj, LV_PART_MAIN);
-    lv_color_t bg = lv_obj_get_style_bg_color(obj, LV_PART_MAIN);
-    for (lv_obj_t *p = obj; p; p = lv_obj_get_parent(p)) {
-        if (lv_obj_get_style_bg_opa(p, LV_PART_MAIN) >= LV_OPA_80) {
-            bg = lv_obj_get_style_bg_color(p, LV_PART_MAIN);
-            break;
-        }
-    }
+    lv_color_t bg, bg2;
+    ground_of(obj, &bg, &bg2);
 
     char esc_name[64], esc_text[192], esc_note[512];
     printf("@@TW {\"name\":\"%s\",\"type\":\"%s\",\"depth\":%d,"
@@ -358,7 +392,8 @@ static void dump_template(lv_obj_t *obj, int depth)
            "\"scroll\":\"%s\",\"scrollbar\":%s,\"gesture\":\"%s\","
            "\"layer\":\"%s\",\"note\":\"%s\",\"snap\":\"%s\","
            "\"emit_hold\":\"%s\",\"fg\":\"#%02x%02x%02x\","
-           "\"bg\":\"#%02x%02x%02x\",\"font\":\"%s\"}\n",
+           "\"bg\":\"#%02x%02x%02x\",\"bg2\":\"#%02x%02x%02x\","
+           "\"font\":\"%s\"}\n",
            json_str(name, esc_name, sizeof(esc_name)),
            widget_type(obj), depth,
            (int) a.x1, (int) a.y1,
@@ -377,7 +412,8 @@ static void dump_template(lv_obj_t *obj, int depth)
            json_str(note, esc_note, sizeof(esc_note)),
            snap,
            hold ? hold : "",
-           fg.red, fg.green, fg.blue, bg.red, bg.green, bg.blue, font);
+           fg.red, fg.green, fg.blue, bg.red, bg.green, bg.blue,
+           bg2.red, bg2.green, bg2.blue, font);
 
     uint32_t n = lv_obj_get_child_count(obj);
     for (uint32_t i = 0; i < n; i++) {

@@ -120,6 +120,11 @@ def _styles():
         "gauge": GAUGE,
         "pour": {"line_color": "cool", "line_w": "1.2mm"},
         "trace": {"line_color": "accent", "line_w": "0.5mm"},
+        # The one gradient in this document, and the only place a ramp says
+        # something a flat fill cannot: the fill's near stop is its own
+        # `accent` and `bg_to` is where a finished shot lands, so the colour
+        # carries how far through the pour this is as well as the length does.
+        "shot": {"bg_to": "heat", "bg_axis": "h"},
         "brew": {"bg": "accent", "color": "on_accent", "radius": "2.5mm",
                  "font": "title", "w": "fill", "h": "10mm",
                  "when": {"round": {"h": "7mm"}}},
@@ -178,7 +183,8 @@ def _shot_card():
                       "text": {"$": "phase"},
                       "transition": {"prop": "bg"}},
                      {"t": "label", "s": "read", "text": {"$": "shot_txt"}}]},
-                {"t": "bar", "id": "shot_ml", "w": "fill", "h": "1.6mm",
+                {"t": "bar", "id": "shot_ml", "s": "shot",
+                 "w": "fill", "h": "1.6mm",
                  "when": gone_on("compact"),
                  "value": {"$": "shot_ml", "min": 0, "max": 40}},
                 # The third thing that moves and the third that says nothing

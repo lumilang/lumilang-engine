@@ -35,7 +35,8 @@ static void hairline_if_no_ladder(const ctx_t *c, lv_obj_t *o, lumiv_t st,
  * about what a class may say. lumilang/test_lumilang.py holds them equal. @req UI-19
  */
 static const unsigned char STYLE_PAINT_ID[] = {
-    LUMIK_BG, LUMIK_COLOR, LUMIK_BORDER, LUMIK_BORDER_W, LUMIK_RADIUS, LUMIK_PAD, LUMIK_OPA, LUMIK_FONT,
+    LUMIK_BG, LUMIK_BG_TO, LUMIK_BG_AXIS, LUMIK_COLOR, LUMIK_BORDER, LUMIK_BORDER_W, LUMIK_RADIUS,
+    LUMIK_PAD, LUMIK_OPA, LUMIK_FONT,
     LUMIK_ARC_COLOR, LUMIK_ARC_BG, LUMIK_ARC_W, LUMIK_ARC_FROM, LUMIK_ARC_TO, LUMIK_ARC_KNOB,
     LUMIK_ARC_MODE,
     LUMIK_SCALE_COLOR, LUMIK_SCALE_W, LUMIK_SCALE_TICK_LEN,
@@ -1172,6 +1173,35 @@ static void apply_line_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
         ld->width = length_of(c, v, LUMIK_LINE_W, "style", 0);
 }
 
+/* A two-stop fill gradient, written as `bg_grad_color`/`bg_grad_dir` - style
+ * values - rather than the `bg_grad` descriptor LVGL would have to own, which
+ * is what holds the cost to two properties on the object. On a `bar` or
+ * `slider` it paints the INDICATOR, the fill whose extent is the value; `bg`
+ * goes on painting the box behind it (SPEC.md section 5). @req UI-40 */
+static void apply_grad_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
+{
+    lumiv_t v = patched_in(c, st, when, LUMIK_BG_TO);
+    if (!lumiv_ok(v)) return;
+
+    /* A 1-bit panel has no value between its inks, so the ramp is a flat fill
+     * there and SPEC.md section 10 requires that be named, not taken quietly.
+     * `grey` and `palette` keep it - they have levels to spend. @req UI-40 */
+    if (lumilang_theme_cfg()->display == LUMILANG_DISPLAY_MONO) {
+        ESP_LOGW(TAG, "bg_to: a mono panel has no ramp to draw; "
+                      "the fill is flat");
+        c->rep->ignored_props++;
+        return;
+    }
+
+    lv_style_selector_t part = (lv_obj_check_type(o, &lv_bar_class) ||
+                                lv_obj_check_type(o, &lv_slider_class))
+                               ? LV_PART_INDICATOR : LV_PART_MAIN;
+    lumiv_t ax = patched_in(c, st, when, LUMIK_BG_AXIS);
+    lv_obj_set_style_bg_grad_color(o, token_of(v), part);
+    lv_obj_set_style_bg_grad_dir(o, lumiv_ok(ax) && lumiv_vocab(ax) == LUMIVV_V
+                                    ? LV_GRAD_DIR_VER : LV_GRAD_DIR_HOR, part);
+}
+
 /* Every read goes through patched(), so a class carries its own breakpoints as
  * a node does. The LAYOUT half of a class reaches the object through P()
  * instead. @req UI-19 */
@@ -1205,6 +1235,7 @@ static void apply_style_obj(ctx_t *c, lv_obj_t *o, lumiv_t st)
         if (f) lv_obj_set_style_text_font(o, f, LV_PART_MAIN);
     }
 
+    apply_grad_style(c, o, st, when);
     apply_arc_style(c, o, st, when);
     apply_scale_style(c, o, st, when);
     apply_line_style(c, o, st, when);

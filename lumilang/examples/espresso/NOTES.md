@@ -31,6 +31,28 @@ moves does so because of what it is - a bound value sweeps, a trend steps.
   the harness `espresso.sequence.json`, a whole pour as sixteen readings, each
   applied through the ordinary patch path - so the trace in the committed
   picture is one that actually happened.
+- **The `ml` bar's fill is a ramp, not a colour.** `{"bg_to": "heat",
+  "bg_axis": "h"}` is the whole of it: on a `bar` the fill that carries the
+  value is the indicator, so the near stop is its own `accent` and `bg` is
+  left painting the track behind it. The ramp spans what is *filled*, not the
+  whole track - so it is the fill that is graded, and the tip is `heat` at any
+  volume rather than warming as the shot grows. Two stops on one axis is every
+  gradient this LVGL build can draw (`SPEC.md` section 5).
+- **What the ramp costs, and what it costs the picture.** Sixteen bytes on the
+  object - two style properties - plus four bytes per pixel of its extent
+  while the frame draws, released with the frame. The picture is the part that
+  does not come free: `lumilang/vivid/analyse.py` measures **7 distinct colours
+  and a widest band of 38 px** across the committed 136 px ramp, against the
+  ~4 px the effects policy asks (`research/decisions.md` section 7). Nothing
+  here can fix that - LVGL 9.4's software renderer has no dithering at all -
+  and the example keeps it rather than hiding it, because showing where a
+  capability's cost lands is what these documents are for. `GAPS.md` carries
+  the full reasoning.
+- **A mono panel drops it, and says so.** `-mono.png` is committed beside the
+  colour and grey renders. On a real 1-bit class the renderer refuses the ramp
+  outright, logs `bg_to: a mono panel has no ramp to draw; the fill is flat`
+  and counts it in the report's `ignored_props`, rather than flattening it
+  quietly - `SPEC.md` section 10's rule that every degradation is named.
 - **The same file on e-paper.** The arc is at 93 degrees rather than sweeping
   to it and the pour has no dots. Nothing in the document had to know which
   panel it landed on.
@@ -89,9 +111,11 @@ spare.
 
 ## What it costs
 
-`lumilangcheck` accepts it and warns that it retains **34,196 B** of internal
-DRAM while it is up - 71-93% of what an esp32c3 has free, against **21 KB**
-for the version that did not adapt. That is the honest price and it is worth
+`lumilangcheck` accepts it and warns that it retains **33,640 B** of internal
+DRAM while it is up - 70-91% of what an esp32c3 has free, against **21 KB**
+for the version that did not adapt. Of that, the gradient is **380 B**: four
+JSON values and one class, which is document cost rather than capability cost
+- the ramp itself is sixteen bytes on the object it paints. That is the honest price and it is worth
 stating plainly: on this renderer a document's *text* is internal DRAM
 (10,718 B of it here, kept verbatim for DEV-9), so sixteen `when` patches
 and the classes carrying them are paid for in RAM, not only in bytes on the
