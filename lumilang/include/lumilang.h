@@ -63,6 +63,14 @@ typedef struct {
 /* The sides the last routing found too short for the connectors on them
  * (spread evenly and touching there); the count, `out` filled to `cap`. */
 int lumilang_route_short(lumilang_route_short_t *out, int cap);
+/* A change that carries a number: the widget's own value when its
+ * `on.change` fired. Beside the verb callback rather than in it - every
+ * listener today is a (verb, from) function and a tap has no value.
+ * @req PLG-92 */
+typedef void (*lumilang_value_cb_t)(const char *verb, const char *from, int32_t value);
+void lumilang_set_value_cb(lumilang_value_cb_t cb);
+/* A value-bearing widget's current value: arc, bar, slider. False otherwise. */
+bool lumilang_node_value(lv_obj_t *obj, int32_t *out);
 
 /* The panel's pixel density, so a document can ask for a physical size.
  *

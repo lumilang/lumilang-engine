@@ -35,9 +35,33 @@ static void on_tap(lv_event_t *e)
     }
 }
 
+static lumilang_value_cb_t s_value_cb;
+
+void lumilang_set_value_cb(lumilang_value_cb_t cb)
+{
+    s_value_cb = cb;
+}
+
+/* @req PLG-92 - one accessor per kind; LVGL has no common one. */
+bool lumilang_node_value(lv_obj_t *o, int32_t *out)
+{
+    if (!o) return false;
+    if (lv_obj_check_type(o, &lv_slider_class)) { *out = lv_slider_get_value(o); return true; }
+    if (lv_obj_check_type(o, &lv_arc_class))    { *out = lv_arc_get_value(o);    return true; }
+    if (lv_obj_check_type(o, &lv_bar_class))    { *out = lv_bar_get_value(o);    return true; }
+    return false;
+}
+
 static void on_change(lv_event_t *e)
 {
     on_tap(e);
+    int32_t v;
+    lv_obj_t *obj = lv_event_get_target_obj(e);
+    if (s_value_cb && lumilang_node_value(obj, &v)) {
+        const char *emit = lv_event_get_user_data(e);
+        const char *id = (const char *) lv_obj_get_user_data(obj);
+        s_value_cb(emit ? emit : "", id ? id : "", v);
+    }
 }
 
 /* One registration, because a document cannot say how often it wants to be
