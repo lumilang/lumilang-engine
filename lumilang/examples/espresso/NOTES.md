@@ -41,8 +41,8 @@ moves does so because of what it is - a bound value sweeps, a trend steps.
 - **What the ramp costs, and what it costs the picture.** Sixteen bytes on the
   object - two style properties - plus four bytes per pixel of its extent
   while the frame draws, released with the frame. The picture is the part that
-  does not come free: `lumilang/vivid/analyse.py` measures **7 distinct colours
-  and a widest band of 38 px** across the committed 136 px ramp, against the
+  does not come free: `lumilang/vivid/analyse.py` measures **11 distinct colours
+  and a widest band of 41 px** across the committed 149 px ramp, against the
   ~4 px the effects policy asks (`research/decisions.md` section 7). Nothing
   here can fix that - LVGL 9.4's software renderer has no dithering at all -
   and the example keeps it rather than hiding it, because showing where a
@@ -84,6 +84,25 @@ Three rules did all of it, and they are the ones to copy:
    phase pill and the dose bar go with them, and a round panel keeps only the
    shot and the control. The alternative - one document per panel - is the
    thing the format exists to avoid.
+4. **A column is a node, not an agreement between rows.** The screen reads as
+   a two-by-two grid, and the obvious way to build that is two rows. It is
+   wrong: each row then divides its own width, and two rows divide it
+   differently the moment they hold different numbers of children. The shot
+   card was stated as `46%` under a `grow` split, which put its left edge
+   12 px right of the pressure card above it at 400x400 and 15 px at 480x320 -
+   proportional to the width, so it drifted further the bigger the panel.
+   Here the two cards in a column are **siblings of one `col`**, so there is
+   no arithmetic left to disagree about.
+
+**The pour is a child of the root, not of the row holding the columns.** A
+route has to be a child of an ancestor of both its ends, listed before them.
+The row is the nearest one - but LVGL allots a flex gap to it there even
+though a route takes no width, so the columns divided `W - 2g` while the
+button below them divided `W - g`, and the whole block stopped a gap short of
+the right margin. In the root the same phantom gap costs 1.5 mm of height,
+which nothing lines up against. (`cols: 2` is the third way to say it and is
+worse: a route *does* take a grid cell, whatever SPEC.md says, so it pushed
+the tank into the right column and the shot card onto a second row.)
 
 **Round is the case worth reading.** A 240x240 round panel at 265 dpi is
 **23 mm across**, and its usable area is the inscribed square, about 16 mm.
@@ -105,23 +124,35 @@ rendered on purpose.
 That is not hypothetical here. The gauge band took a `grow` share of what was
 left, which gave it 8.4 mm at 320x240/167 and clipped the outer tick ring off
 the dial inside it - while the committed 150 dpi picture fit, by 0.13 mm. The
-band states its own height per size class now (`GAUGE_ROW`), and the dial's
+cards state their own height per size class now, in the `gaugecard` style
+class, and the dial's
 millimetres are checked against it rather than against whatever flex had
 spare.
 
 ## What it costs
 
-`lumilangcheck` accepts it and warns that it retains **33,640 B** of internal
-DRAM while it is up - 70-91% of what an esp32c3 has free, against **21 KB**
-for the version that did not adapt. Of that, the gradient is **380 B**: four
-JSON values and one class, which is document cost rather than capability cost
-- the ramp itself is sixteen bytes on the object it paints. That is the honest price and it is worth
-stating plainly: on this renderer a document's *text* is internal DRAM
-(10,718 B of it here, kept verbatim for DEV-9), so sixteen `when` patches
-and the classes carrying them are paid for in RAM, not only in bytes on the
-wire. A dense screen that adapts costs more than a dense screen that does not.
-Weigh it before shipping something this busy; the checker's job is to say so
-rather than this directory's to hide it.
+`lumilangcheck` accepts it and warns that it retains **35,992 B** of internal
+DRAM while it is up - 75-98% of what an esp32c3 has free, against **21 KB**
+for the version that did not adapt. Of that, the gradient on the `ml` bar is
+**384 B**, measured directly (A/B against the same document with the style
+removed) rather than assumed - four JSON values and one class, which is
+document cost rather than capability cost; the ramp itself is sixteen bytes
+on the object it paints. Weigh the total before shipping something this busy;
+the checker's job is to say so rather than this directory's to hide it.
+
+**Most of the rest is whitespace, and it is worth knowing why.** The renderer
+keeps the document text it was handed, verbatim, for DEV-9 - so what it holds
+is the *file*, indentation and all. Making the two columns real nodes added
+one level of nesting: measured against the version before that change, this
+is **116 bytes of content and 1,134 bytes of indentation** across the whole
+document, because `json.dumps(indent=2)` charges every descendant line for
+the extra level. A server sending the same document compact would hand the
+device 3,965 bytes where the committed file is 11,763 (the larger figure in
+lumilangcheck's warning is document *and* state). So the total above is honest
+about this artefact and pessimistic about a real deployment, and a structural
+change that looks expensive here may cost almost nothing on the wire. What
+genuinely costs regardless of formatting is nodes: 30 of them, 17,280 bytes
+of widget pool.
 
 **A reading and the value it reads are different keys**, as in `energy-flow`:
 `bar_dbar` is the number the needle is bound to, `bar_txt` is the string a

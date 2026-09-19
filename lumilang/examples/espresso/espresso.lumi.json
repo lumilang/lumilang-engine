@@ -18,6 +18,19 @@
       "pad": "1.5mm",
       "gap": "1mm"
     },
+    "gaugecard": {
+      "h": "9mm",
+      "gap": "1.5mm",
+      "align": "center",
+      "when": {
+        "regular": {
+          "h": "16mm"
+        },
+        "wide": {
+          "h": "26mm"
+        }
+      }
+    },
     "hero": {
       "bg": "surface3"
     },
@@ -124,307 +137,309 @@
     "h": "fill",
     "children": [
       {
-        "t": "row",
-        "w": "fill",
-        "gap": "1.5mm",
-        "h": "9mm",
+        "t": "line",
+        "id": "pour",
+        "s": "pour",
+        "hidden": {
+          "$": "brewing",
+          "eq": 0
+        },
         "when": {
-          "regular": {
-            "h": "16mm"
-          },
-          "wide": {
-            "h": "26mm"
-          },
           "round": {
             "hidden": true
           }
         },
-        "children": [
-          {
-            "t": "row",
-            "s": "card",
-            "grow": 1,
-            "h": "fill",
-            "align": "center",
-            "gap": "1.5mm",
-            "children": [
-              {
-                "t": "arc",
-                "id": "boiler",
-                "s": "boiler",
-                "w": "40%",
-                "h": "fill",
-                "value": {
-                  "$": "boiler_c",
-                  "min": 20,
-                  "max": 130
-                }
-              },
-              {
-                "t": "col",
-                "grow": 1,
-                "gap": "0.4mm",
-                "justify": "center",
-                "children": [
-                  {
-                    "t": "label",
-                    "s": "cap",
-                    "text": "Boiler",
-                    "when": {
-                      "compact": {
-                        "hidden": true
-                      },
-                      "round": {
-                        "hidden": true
-                      }
-                    }
-                  },
-                  {
-                    "t": "label",
-                    "s": "num",
-                    "text": {
-                      "$": "boiler_txt"
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "t": "row",
-            "s": "card",
-            "grow": 1,
-            "h": "fill",
-            "align": "center",
-            "gap": "1.5mm",
-            "children": [
-              {
-                "t": "box",
-                "s": "gauge",
-                "children": [
-                  {
-                    "t": "line",
-                    "s": [
-                      "dial",
-                      "gauge"
-                    ],
-                    "ticks": {
-                      "count": 9,
-                      "from": 135,
-                      "to": 45,
-                      "inner": 74,
-                      "outer": 96
-                    }
-                  },
-                  {
-                    "t": "line",
-                    "id": "needle",
-                    "s": [
-                      "needle",
-                      "gauge"
-                    ],
-                    "needle": {
-                      "value": {
-                        "$": "bar_dbar",
-                        "min": 0,
-                        "max": 120
-                      },
-                      "from": 135,
-                      "to": 45,
-                      "length": 66
-                    }
-                  }
-                ]
-              },
-              {
-                "t": "col",
-                "grow": 1,
-                "gap": "0.4mm",
-                "justify": "center",
-                "children": [
-                  {
-                    "t": "label",
-                    "s": "cap",
-                    "text": "Pressure",
-                    "when": {
-                      "compact": {
-                        "hidden": true
-                      },
-                      "round": {
-                        "hidden": true
-                      }
-                    }
-                  },
-                  {
-                    "t": "label",
-                    "s": "num",
-                    "text": {
-                      "$": "bar_txt"
-                    }
-                  }
-                ]
-              }
-            ]
+        "route": {
+          "from": "tank.e",
+          "to": "shot.w"
+        },
+        "motion": {
+          "kind": "flow",
+          "count": 3,
+          "value": {
+            "$": "pump_mlps",
+            "min": 0,
+            "max": 5
           }
-        ]
+        }
       },
       {
         "t": "row",
         "w": "fill",
-        "grow": 4,
-        "align": "center",
-        "justify": "between",
+        "grow": 1,
+        "gap": "1.5mm",
         "children": [
           {
-            "t": "line",
-            "id": "pour",
-            "s": "pour",
-            "hidden": {
-              "$": "brewing",
-              "eq": 0
-            },
+            "t": "col",
+            "grow": 1,
+            "gap": "1.5mm",
             "when": {
               "round": {
                 "hidden": true
               }
             },
-            "route": {
-              "from": "tank.e",
-              "to": "shot.w"
-            },
-            "motion": {
-              "kind": "flow",
-              "count": 3,
-              "value": {
-                "$": "pump_mlps",
-                "min": 0,
-                "max": 5
-              }
-            }
-          },
-          {
-            "t": "col",
-            "id": "tank",
-            "s": "card",
-            "w": "24%",
-            "align": "center",
-            "justify": "center",
-            "h": "fill",
-            "when": {
-              "round": {
-                "hidden": true
-              }
-            },
-            "children": [
-              {
-                "t": "label",
-                "s": "cap",
-                "text": "Tank"
-              },
-              {
-                "t": "label",
-                "s": "num",
-                "text": {
-                  "$": "tank_txt"
-                }
-              }
-            ]
-          },
-          {
-            "t": "col",
-            "id": "shot",
-            "s": [
-              "card",
-              "hero"
-            ],
-            "w": "46%",
-            "h": "fill",
-            "justify": "center",
-            "when": {
-              "round": {
-                "w": "fill"
-              }
-            },
+            "align": "start",
             "children": [
               {
                 "t": "row",
-                "w": "fill",
-                "justify": "between",
-                "align": "center",
-                "when": {
-                  "compact": {
-                    "justify": "end"
-                  }
-                },
-                "children": [
-                  {
-                    "t": "label",
-                    "id": "state",
-                    "s": [
-                      "pill",
-                      {
-                        "$": "brewing",
-                        "eq": 1,
-                        "then": "pill_on"
-                      }
-                    ],
-                    "when": {
-                      "compact": {
-                        "hidden": true
-                      }
-                    },
-                    "text": {
-                      "$": "phase"
-                    },
-                    "transition": {
-                      "prop": "bg"
-                    }
-                  },
-                  {
-                    "t": "label",
-                    "s": "read",
-                    "text": {
-                      "$": "shot_txt"
-                    }
-                  }
-                ]
-              },
-              {
-                "t": "bar",
-                "id": "shot_ml",
-                "s": "shot",
-                "w": "fill",
-                "h": "1.6mm",
-                "when": {
-                  "compact": {
-                    "hidden": true
-                  }
-                },
-                "value": {
-                  "$": "shot_ml",
-                  "min": 0,
-                  "max": 40
-                }
-              },
-              {
-                "t": "line",
-                "id": "shot_trace",
-                "s": "trace",
-                "w": "fill",
-                "grow": 1,
+                "s": [
+                  "card",
+                  "gaugecard"
+                ],
                 "when": {
                   "round": {
                     "hidden": true
                   }
                 },
-                "trend": {
-                  "value": {
-                    "$": "shot_ml"
+                "children": [
+                  {
+                    "t": "arc",
+                    "id": "boiler",
+                    "s": "boiler",
+                    "w": "40%",
+                    "h": "fill",
+                    "value": {
+                      "$": "boiler_c",
+                      "min": 20,
+                      "max": 130
+                    }
                   },
-                  "count": 16,
-                  "min": 0,
-                  "max": 40
-                }
+                  {
+                    "t": "col",
+                    "grow": 1,
+                    "gap": "0.4mm",
+                    "justify": "center",
+                    "children": [
+                      {
+                        "t": "label",
+                        "s": "cap",
+                        "text": "Boiler",
+                        "when": {
+                          "compact": {
+                            "hidden": true
+                          },
+                          "round": {
+                            "hidden": true
+                          }
+                        }
+                      },
+                      {
+                        "t": "label",
+                        "s": "num",
+                        "text": {
+                          "$": "boiler_txt"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "col",
+                "id": "tank",
+                "s": "card",
+                "w": "hug",
+                "grow": 1,
+                "align": "center",
+                "justify": "center",
+                "when": {
+                  "round": {
+                    "hidden": true
+                  }
+                },
+                "children": [
+                  {
+                    "t": "label",
+                    "s": "cap",
+                    "text": "Tank"
+                  },
+                  {
+                    "t": "label",
+                    "s": "num",
+                    "text": {
+                      "$": "tank_txt"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "col",
+            "grow": 1,
+            "gap": "1.5mm",
+            "children": [
+              {
+                "t": "row",
+                "s": [
+                  "card",
+                  "gaugecard"
+                ],
+                "when": {
+                  "round": {
+                    "hidden": true
+                  }
+                },
+                "children": [
+                  {
+                    "t": "box",
+                    "s": "gauge",
+                    "children": [
+                      {
+                        "t": "line",
+                        "s": [
+                          "dial",
+                          "gauge"
+                        ],
+                        "ticks": {
+                          "count": 9,
+                          "from": 135,
+                          "to": 45,
+                          "inner": 74,
+                          "outer": 96
+                        }
+                      },
+                      {
+                        "t": "line",
+                        "id": "needle",
+                        "s": [
+                          "needle",
+                          "gauge"
+                        ],
+                        "needle": {
+                          "value": {
+                            "$": "bar_dbar",
+                            "min": 0,
+                            "max": 120
+                          },
+                          "from": 135,
+                          "to": 45,
+                          "length": 66
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "t": "col",
+                    "grow": 1,
+                    "gap": "0.4mm",
+                    "justify": "center",
+                    "children": [
+                      {
+                        "t": "label",
+                        "s": "cap",
+                        "text": "Pressure",
+                        "when": {
+                          "compact": {
+                            "hidden": true
+                          },
+                          "round": {
+                            "hidden": true
+                          }
+                        }
+                      },
+                      {
+                        "t": "label",
+                        "s": "num",
+                        "text": {
+                          "$": "bar_txt"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "col",
+                "id": "shot",
+                "s": [
+                  "card",
+                  "hero"
+                ],
+                "grow": 1,
+                "justify": "center",
+                "children": [
+                  {
+                    "t": "row",
+                    "w": "fill",
+                    "justify": "between",
+                    "align": "center",
+                    "when": {
+                      "compact": {
+                        "justify": "end"
+                      }
+                    },
+                    "children": [
+                      {
+                        "t": "label",
+                        "id": "state",
+                        "s": [
+                          "pill",
+                          {
+                            "$": "brewing",
+                            "eq": 1,
+                            "then": "pill_on"
+                          }
+                        ],
+                        "when": {
+                          "compact": {
+                            "hidden": true
+                          }
+                        },
+                        "text": {
+                          "$": "phase"
+                        },
+                        "transition": {
+                          "prop": "bg"
+                        }
+                      },
+                      {
+                        "t": "label",
+                        "s": "read",
+                        "text": {
+                          "$": "shot_txt"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "t": "bar",
+                    "id": "shot_ml",
+                    "s": "shot",
+                    "w": "fill",
+                    "h": "1.6mm",
+                    "when": {
+                      "compact": {
+                        "hidden": true
+                      }
+                    },
+                    "value": {
+                      "$": "shot_ml",
+                      "min": 0,
+                      "max": 40
+                    }
+                  },
+                  {
+                    "t": "line",
+                    "id": "shot_trace",
+                    "s": "trace",
+                    "w": "fill",
+                    "grow": 1,
+                    "when": {
+                      "round": {
+                        "hidden": true
+                      }
+                    },
+                    "trend": {
+                      "value": {
+                        "$": "shot_ml"
+                      },
+                      "count": 16,
+                      "min": 0,
+                      "max": 40
+                    }
+                  }
+                ]
               }
             ]
           }

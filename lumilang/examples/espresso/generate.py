@@ -20,26 +20,20 @@ from _common import main  # noqa: E402
 
 # A `line` with `ticks` or `needle` refuses a relative size - it warns and is
 # not drawn (#707) - so the dial alone is a length, varied by size class
-# (TOUCH.md rule 15). Each size fits GAUGE_ROW below minus the card's
-# 2 x 1.5 mm of padding; a box that does not fit is clipped, and what goes is
-# the outer tick ring.
+# (TOUCH.md rule 15). Each size fits the `gaugecard` class's height for that
+# class less the card's 2 x 1.5 mm of padding - 5 in 9, 11 in 16, 22 in 26.
+# A box that does not fit is clipped, and what goes is the outer tick ring.
 GAUGE = {"w": "5mm", "h": "5mm",
          "when": {"regular": {"w": "11mm", "h": "11mm"},
                   "wide": {"w": "22mm", "h": "22mm"}}}
 
-# The band states its height rather than taking a `grow` share: flex gives a
-# grown row no content floor, so at 320x240/167 it came out 8.4 mm and clipped
-# the dial. Stated per class, GAUGE can be checked against it.
-GAUGE_ROW = {"h": "9mm",
-             "when": {"regular": {"h": "16mm"}, "wide": {"h": "26mm"},
-                      "round": {"hidden": True}}}
-
-# The two cards on the water path take a share of the row and `justify:
-# between` hands the rest to the gap between them - which is the pour's
-# whole length. Percentages rather than `grow` for exactly that reason: two
-# growing cards leave the route the container's `gap` and nothing else,
-# which is how the first version of this screen ended up with a 10 px pour.
-TANK_W, SHOT_W = "24%", "46%"
+# The screen is two columns and each column is one node, so a gauge and the
+# card under it are siblings and cannot disagree about where the column
+# starts. Two rows that each divide their own width can, and did: the shot
+# card was 12 px out at 400x400 and 15 px at 480x320.
+# `h` is not stated: a container stretches on its parent's cross axis
+# already, and both forms render byte-identically at every geometry.
+COLUMN = {"grow": 1}
 
 
 def gone_on(*classes):
@@ -62,17 +56,17 @@ def caption(text, *gone):
 def gauge_card(graphic, cap, reading):
     """A gauge and its number side by side, filling the card.
 
-    The previous version put an 11 mm graphic alone in a card and centred it,
-    so the card was mostly empty at every size and the number was somewhere
-    else or nowhere. Reading and graphic in one row is what makes the card's
-    width do work."""
-    return {"t": "row", "s": "card", "grow": 1, "h": "fill", "align": "center",
-            "gap": "1.5mm", "children": [
+    The version before this one put an 11 mm graphic alone in a card and
+    centred it, so the card was mostly empty at every size and the number was
+    somewhere else or nowhere. Reading and graphic in one row is what makes
+    the card's width do work."""
+    return {"t": "row", "s": ["card", "gaugecard"],
+            "when": gone_on("round"), "children": [
                 graphic,
-                {"t": "col", "grow": 1, "gap": "0.4mm",
-                 "justify": "center", "children": [
-                    caption(cap, "compact", "round"),
-                    {"t": "label", "s": "num", "text": reading}]}]}
+                {"t": "col", "grow": 1, "gap": "0.4mm", "justify": "center",
+                 "children": [
+                     caption(cap, "compact", "round"),
+                     {"t": "label", "s": "num", "text": reading}]}]}
 
 
 def _styles():
@@ -85,6 +79,15 @@ def _styles():
                   "when": {"round": {"pad": "3.4mm"}}},
         "card": {"bg": "surface2", "radius": "2.5mm", "pad": "1.5mm",
                  "gap": "1mm"},
+        # Both gauge cards, so it is written once - two inline copies cost
+        # about 1.4 KB of internal DRAM, which lumilangcheck says in as many
+        # words. The height is stated rather than grown because flex gives a
+        # grown row no content floor: at 320x240/167 the band came out 8.4 mm
+        # and clipped the dial inside it. `hidden` is not a style key, so
+        # taking a card off a disc stays a node `when`.
+        "gaugecard": {"h": "9mm", "gap": "1.5mm", "align": "center",
+                      "when": {"regular": {"h": "16mm"},
+                               "wide": {"h": "26mm"}}},
         "hero": {"bg": "surface3"},
         # `fg`, not `muted`: the model states no floor for `muted/surface2`,
         # so uicheck grades that pair against the caption role's Lc 75 and
@@ -131,43 +134,48 @@ def _styles():
     }
 
 
-def _gauges():
-    """Boiler and pressure. The arc is `fill` and grows with its card; the
-    dial cannot, and `GAUGE` says why."""
-    return {"t": "row", "w": "fill", "gap": "1.5mm", **GAUGE_ROW,
-            "children": [
-                gauge_card(
-                    {"t": "arc", "id": "boiler", "s": "boiler",
-                     "w": "40%", "h": "fill",
-                     "value": {"$": "boiler_c", "min": 20, "max": 130}},
-                    "Boiler", {"$": "boiler_txt"}),
-                gauge_card(
-                    {"t": "box", "s": "gauge", "children": [
-                        {"t": "line", "s": ["dial", "gauge"],
-                         "ticks": {"count": 9, "from": 135, "to": 45,
-                                   "inner": 74, "outer": 96}},
-                        # Decibars, not bars. A bound magnitude is resolved
-                        # as an integer, so a needle bound to 0-12 can only
-                        # ever point at a whole bar: "7.2 bar" drew at 7.0,
-                        # and the sequence's decay came out a staircase while
-                        # the number beside it moved every frame. The units a
-                        # document binds are its choice, and they set the
-                        # resolution it gets.
-                        {"t": "line", "id": "needle", "s": ["needle", "gauge"],
-                         "needle": {"value": {"$": "bar_dbar", "min": 0,
-                                              "max": 120},
-                                    "from": 135, "to": 45, "length": 66}}]},
-                    "Pressure", {"$": "bar_txt"}),
-            ]}
+def _boiler_card():
+    return gauge_card(
+        {"t": "arc", "id": "boiler", "s": "boiler", "w": "40%", "h": "fill",
+         "value": {"$": "boiler_c", "min": 20, "max": 130}},
+        "Boiler", {"$": "boiler_txt"})
+
+
+def _pressure_card():
+    return gauge_card(
+        {"t": "box", "s": "gauge", "children": [
+            {"t": "line", "s": ["dial", "gauge"],
+             "ticks": {"count": 9, "from": 135, "to": 45,
+                       "inner": 74, "outer": 96}},
+            # Decibars, not bars. A bound magnitude is resolved as an integer,
+            # so a needle bound to 0-12 can only ever point at a whole bar:
+            # "7.2 bar" drew at 7.0, and the sequence's decay came out a
+            # staircase while the number beside it moved every frame. The
+            # units a document binds are its choice, and they set the
+            # resolution it gets.
+            {"t": "line", "id": "needle", "s": ["needle", "gauge"],
+             "needle": {"value": {"$": "bar_dbar", "min": 0, "max": 120},
+                        "from": 135, "to": 45, "length": 66}}]},
+        "Pressure", {"$": "bar_txt"})
+
+
+def _tank_card():
+    """`hug`, so the tank is as wide as its reading and no wider - the rest of
+    its column is what the pour crosses, and that is a length nobody chose."""
+    return {"t": "col", "id": "tank", "s": "card", "w": "hug", "grow": 1,
+            "align": "center", "justify": "center",
+            "when": gone_on("round"), "children": [
+                caption("Tank"),
+                {"t": "label", "s": "num", "text": {"$": "tank_txt"}}]}
 
 
 def _shot_card():
     return {"t": "col", "id": "shot", "s": ["card", "hero"],
-            "w": SHOT_W, "h": "fill", "justify": "center",
-            "when": {"round": {"w": "fill"}}, "children": [
-                # On the bench panel this card is 17 mm wide: the pill and
-                # the reading do not both fit, and the reading wins. The
-                # button below still says which way the machine is pointing.
+            "grow": 1, "justify": "center", "children": [
+                # This card is half the panel: on the bench that is 21 mm and
+                # the pill and the reading do not both fit, so the reading
+                # wins. The button below still says which way the machine is
+                # pointing.
                 {"t": "row", "w": "fill", "justify": "between",
                  "align": "center",
                  "when": {"compact": {"justify": "end"}}, "children": [
@@ -201,26 +209,42 @@ def _shot_card():
             ]}
 
 
-def _water_path():
-    """The water path, and the only band a round panel keeps.
+def _pour():
+    """A child of the root rather than of the row holding the two columns.
 
-    `route` gives the pour its points on any geometry, `flow` is the second
-    and last motion word, and it is off the screen entirely unless a shot is
-    pulling."""
-    return {"t": "row", "w": "fill", "grow": 4, "align": "center",
-            "justify": "between", "children": [
-                {"t": "line", "id": "pour", "s": "pour",
-                 "hidden": {"$": "brewing", "eq": 0},
-                 "when": gone_on("round"),
-                 "route": {"from": "tank.e", "to": "shot.w"},
-                 "motion": {"kind": "flow", "count": 3,
-                            "value": {"$": "pump_mlps", "min": 0, "max": 5}}},
-                {"t": "col", "id": "tank", "s": "card", "w": TANK_W,
-                 "align": "center", "justify": "center", "h": "fill",
-                 "when": gone_on("round"), "children": [
-                     caption("Tank"),
-                     {"t": "label", "s": "num", "text": {"$": "tank_txt"}}]},
-                _shot_card(),
+    The route has to be a child of an ancestor of both its ends and listed
+    before them, so the row and the root are the only two candidates - and
+    LVGL allots a flex gap to a route in either, even though it takes no
+    width (#721). In the row that made the columns divide `W - 2g` and stop a
+    gap short of the right margin the button reaches. Here it costs 1.5 mm of
+    HEIGHT instead: the sheet's bottom margin measures 21 px against 12 px on
+    the other three sides, at every geometry. That is not free, it is chosen -
+    the bottom edge is the one a mounted panel shows worst and holds nothing
+    critical (TOUCH.md rule 9), and a ragged right edge is the defect this
+    change exists to remove. `justify` on the root does not reclaim it; the
+    grown row takes the free space first."""
+    return {"t": "line", "id": "pour", "s": "pour",
+            "hidden": {"$": "brewing", "eq": 0},
+            "when": gone_on("round"),
+            "route": {"from": "tank.e", "to": "shot.w"},
+            "motion": {"kind": "flow", "count": 3,
+                       "value": {"$": "pump_mlps", "min": 0, "max": 5}}}
+
+
+def _middle():
+    """The two columns. The pour is NOT a child of this row - see `_pour`,
+    which is where it lives and why."""
+    return {"t": "row", "w": "fill", "grow": 1, "gap": "1.5mm", "children": [
+                # Left column: the boiler over the tank. Hidden whole on a
+                # disc, where flex then hands the right column the width.
+                {"t": "col", **COLUMN, "gap": "1.5mm",
+                 "when": gone_on("round"), "align": "start", "children": [
+                     _boiler_card(), _tank_card()]},
+                # Right column: the pressure gauge over the shot. These two
+                # are the cards whose left edges have to agree, and being
+                # siblings here is the whole of how they do.
+                {"t": "col", **COLUMN, "gap": "1.5mm", "children": [
+                    _pressure_card(), _shot_card()]},
             ]}
 
 
@@ -254,8 +278,8 @@ def build_doc():
         "lumilang": 1, "id": "espresso", "styles": _styles(),
         "root": {"t": "col", "s": "sheet", "w": "fill", "h": "fill",
                  "children": [
-                     _gauges(),
-                     _water_path(),
+                     _pour(),
+                     _middle(),
                      # Two buttons, not one with a bound label. One button
                      # whose text came from the state said "Stop" and emitted
                      # `brew`, so the verb and the word could disagree and

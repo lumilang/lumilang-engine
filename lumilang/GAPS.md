@@ -120,9 +120,9 @@ second capability — the arc's `arc_color`/`arc_bg` pair is what it would
 look like — and no document has asked for it yet.
 
 *Making espresso's use pass the effects policy.* It does not, and the number
-is recorded rather than designed around: the `ml` bar's ramp is 136 px of
-`accent`→`heat` and `lumilang/vivid/analyse.py` measures **7 distinct colours
-and a widest band of 38 px** in the committed render. `research/decisions.md`
+is recorded rather than designed around: the `ml` bar's ramp is 149 px of
+`accent`→`heat` and `lumilang/vivid/analyse.py` measures **11 distinct colours
+and a widest band of 41 px** in the committed render. `research/decisions.md`
 §7 sets the bar at ~4 px of band, or a dithered ramp, and adds the measured
 rule "a gradient earns its place at ≤ 32 px and nowhere else". Neither relief
 is reachable: LVGL 9.4's software renderer has no dithering at all (only the
