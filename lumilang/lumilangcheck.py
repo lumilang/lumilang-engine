@@ -241,6 +241,19 @@ def _scale_bindings(node):
             yield f"scale_needles/{i}/value", val["$"]
 
 
+def _when_bindings(node):
+    """A `when` patch may carry a bound `s` (schema `$defs/patch`), live at
+    any size whose classes select the patch - so a scan that stops at the
+    node's own properties reports a real binding as absent. `when` does not
+    nest inside a patch, so one level is all. Split out for the same reason
+    _scale_bindings() above is: its loop is not also bindings_of()'s CCN."""
+    for cls, patch in (node.get("when") or {}).items():
+        if isinstance(patch, dict):
+            for prop, key in bindings_of({k: v for k, v in patch.items()
+                                          if k != "when"}):
+                yield f"when.{cls}.{prop}", key
+
+
 def bindings_of(node):
     """Every {"$": key} anywhere in this node's own properties - a bound
     value, a conditional style, an `each` source, an emit chosen from the
@@ -257,6 +270,7 @@ def bindings_of(node):
                 if isinstance(act, dict) and isinstance(act.get("emit"), dict):
                     yield f"on.{trig}", act["emit"]["$"]
     yield from _scale_bindings(node)
+    yield from _when_bindings(node)
     trend = node.get("trend")
     if isinstance(trend, dict) and isinstance(trend.get("value"), dict):
         yield "trend.value", trend["value"]["$"]
@@ -610,9 +624,24 @@ def check_budget(doc, man, problems):
 
 # --- bindings ---------------------------------------------------------------
 
+def bound_keys(doc):
+    """Every top-level state key this document reads, at any depth.
+
+    A `$` is a binding wherever it appears - the schema gives it no other
+    meaning - so the total scan _keys_read() already does IS the definition,
+    with no per-property list to keep in step. check_bindings() below needs
+    each key's path in order to report on it; plugin/host/harness.py needs
+    only the set, to refuse a state that no binding reads (#709). A walk
+    built out of bindings_of() missed every key read from inside `motion`,
+    which is three of this tree's own documents.
+    """
+    keys = set()
+    _keys_read(doc, keys)
+    return keys
+
+
 def check_bindings(doc, state, problems):
     declared = set(state or {})
-    used = set()
     scoped = set()      # paths under an `each`, where `.field` is an item's
     for path, n in walk_doc(doc):
         inside = any(path.startswith(s + "/") for s in scoped)
@@ -621,7 +650,6 @@ def check_bindings(doc, state, problems):
             if len(n.get("children", [])) != 1:
                 problems.append(("schema", f"{path}: an each container has exactly one child, the template"))
             key = n["each"]["$"]
-            used.add(key)
             if state is not None:
                 if key not in declared:
                     problems.append(("binding", f"{path}: each binds undeclared state '{key}'"))
@@ -632,16 +660,14 @@ def check_bindings(doc, state, problems):
                 if not inside:
                     problems.append(("binding", f"{path}: '{prop}' reads item field '{key}' outside an each"))
                 continue
-            used.add(key)
             if state is not None and key not in declared:
                 problems.append(("binding", f"{path}: '{prop}' binds undeclared state '{key}'"))
     for i, layer in enumerate(doc.get("layers", [])):
         for prop, key in bindings_of({k: v for k, v in layer.items() if k != "root"}):
-            used.add(key)
             if state is not None and key not in declared:
                 problems.append(("binding", f"layers/{i}: '{prop}' binds undeclared state '{key}'"))
     if state is not None:
-        for unused in sorted(declared - used):
+        for unused in sorted(declared - bound_keys(doc)):
             problems.append(("info", f"state '{unused}' is declared but never bound"))
 
 
