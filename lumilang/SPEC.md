@@ -842,7 +842,7 @@ a node *is*, and the change's **role** follows from that:
 | `press_down` / `press_up` | the pressed state (`TOUCH.md` §6: acknowledged inside 100 ms) | 0 / 120 ms | snap |
 | `reveal` | an element's first appearance: opacity in, element *i* among its siblings starting 40 ms × *i* later, everything in by 600 ms | 300 ms ease-out | drawn settled |
 | `history` | a trend's newest sample | step | step |
-| ambient (`flow`) | dots along a `line`, one loop 2.4 s → 0.6 s as the bound magnitude rises | drawn | not drawn |
+| ambient (`flow`) | particles along a `line`, one loop 6 s → 1 s and one particle → `count` as the bound magnitude rises; a magnitude of zero is a still track | drawn | not drawn |
 
 A reflective or 1-bit panel snaps every role and draws no ambient kind: one
 refresh there holds the panel for seconds, so a sweep is not slow, it is

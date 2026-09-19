@@ -250,6 +250,11 @@ typedef struct line_draw_s {
      * dots from it, reading the box live. */
     bool flow_active;
     uint8_t flow_count;
+    /* The bound value's own position in its range, 0..1000, kept because the
+     * paint reads it: the particle count follows the magnitude, and 0 is a
+     * resting track with nothing on it. Sits in this struct's existing
+     * padding - no RAM. */
+    uint16_t flow_mag;
     int32_t flow_min, flow_max;
     uint32_t flow_loop_ms, flow_phase_ms;
     /* `route` (UI-37): the two ends as spans into the document's own text,
@@ -395,8 +400,9 @@ static int32_t angular_distance(int32_t a, int32_t b)
  * the point it is centred on - why lv_scale.c's own tick ring answers
  * LV_EVENT_REFR_EXT_DRAW_SIZE at all (100px there, for its tick labels).
  * Registered on the SAME callback as the draw itself, the way lv_scale's
- * handler dispatches on lv_event_get_code(). 8 covers the round caps and a
- * flow dot (LUMILANG_FLOW_DOT_R) centred on an end point. @req UI-29 */
+ * handler dispatches on lv_event_get_code(). 8 covers the round caps; a
+ * flow's particle is sized from the stroke, so line_draw_cb() answers with
+ * whichever is larger. @req UI-29 */
 #define LUMILANG_LINE_EXT_DRAW 8
 
 /* Segment `i`'s length, with its deltas out by reference. */
@@ -407,20 +413,22 @@ static double line_seg_len(const line_draw_t *ld, uint8_t i, double *dx, double 
     return sqrt(*dx * *dx + *dy * *dy);
 }
 
-/* A point at `t` (0..1) of the way along the polyline BY LENGTH, so a kinked
- * path spaces its dots by distance and not by vertex. @req UI-36 */
-static void line_flow_point(const line_draw_t *ld, double t, lv_point_precise_t *out)
+/* The polyline's own length, and the point a given distance along it - the
+ * two halves of "by length, not by vertex", split so one paint can measure
+ * once and place many particles against that one measurement. @req UI-36 */
+static double line_path_len(const line_draw_t *ld)
 {
-    out->x = 0;
-    out->y = 0;
-    if (ld->n < 2) return;
     double total = 0, dx, dy;
     for (uint8_t i = 0; i + 1 < ld->n; i++) {
         total += line_seg_len(ld, i, &dx, &dy);
     }
+    return total;
+}
+
+static void line_point_at(const line_draw_t *ld, double target, lv_point_precise_t *out)
+{
     *out = ld->pt[0];
-    if (total <= 0) return;
-    double target = t * total, walked = 0;
+    double walked = 0, dx, dy;
     for (uint8_t i = 0; i + 1 < ld->n; i++) {
         double seg = line_seg_len(ld, i, &dx, &dy);
         if (seg <= 0) continue;
@@ -435,31 +443,118 @@ static void line_flow_point(const line_draw_t *ld, double t, lv_point_precise_t 
     }
 }
 
-/* A dot has to read as a dot beside the stroke; six px was what a person
- * judged against the first, "looks like shit" composition. */
-#define LUMILANG_FLOW_DOT_R 6
+/* A point at `t` (0..1) of the way along the polyline BY LENGTH, so a kinked
+ * path spaces its dots by distance and not by vertex. @req UI-36 */
+static void line_flow_point(const line_draw_t *ld, double t, lv_point_precise_t *out)
+{
+    out->x = 0;
+    out->y = 0;
+    if (ld->n < 2) return;
+    double total = line_path_len(ld);
+    *out = ld->pt[0];
+    if (total > 0) line_point_at(ld, t * total, out);
+}
+
+/* The particle is proportioned to the stroke it rides, never stated in
+ * device pixels: one document is drawn at every size and dpi this fleet
+ * ships, so a constant here is a constant that is wrong on all but one of
+ * them. A diameter of twice the stroke is the proportion Home Assistant's
+ * own energy-distribution card draws (r=1 against stroke-width 1); the
+ * floor and ceiling only keep it visible on a hairline and off the rails on
+ * a very heavy one. @req UI-36 */
+#define LUMILANG_FLOW_DOT_MIN 2
+#define LUMILANG_FLOW_DOT_MAX 9
+/* Particles never crowd closer than this many radii, whatever the count
+ * asks for: on a short link a high magnitude would otherwise draw a solid
+ * bar. */
+#define LUMILANG_FLOW_PITCH 7
+/* The trail: one opaque head and two receding, fading discs behind it. Three
+ * is what makes the direction legible in a still frame - an evenly spaced
+ * row of symmetric dots does not say which way it is going, and a pattern
+ * with n-fold symmetry stepping forward is genuinely ambiguous with the same
+ * pattern stepping back. */
+#define LUMILANG_FLOW_TRAIL 3
+/* The track under a flow is a rail, not the subject: the genre draws a faint
+ * line and a bright particle on it.
+ *
+ * Dimmed by mixing towards `bg`, never by lowering the line's opacity: a
+ * polyline below LV_OPA_COVER keeps its round caps and loses its thin
+ * segment bodies, so an alpha-dimmed hairline route renders as a dotted
+ * line. Rendered both ways - research/reports/flow-quality.md. */
+#define LUMILANG_FLOW_TRACK_MIX 150      /* 0..255 of the line's own colour */
+static const uint8_t LUMILANG_FLOW_TRAIL_PCT[LUMILANG_FLOW_TRAIL] = {100, 68, 42};
+static const uint8_t LUMILANG_FLOW_TRAIL_OPA[LUMILANG_FLOW_TRAIL] = {255, 110, 45};
+
+/* The line's colour as a rail: its own, carried part of the way to the page
+ * it is drawn on. @req UI-36 */
+static lv_color_t line_track_color(const line_draw_t *ld)
+{
+    if (!ld->flow_active) return ld->color;
+    return lv_color_mix(ld->color, lumilang_token("bg"), LUMILANG_FLOW_TRACK_MIX);
+}
+
+static int32_t line_flow_dot_r(const line_draw_t *ld)
+{
+    int32_t r = ld->width;
+    return r < LUMILANG_FLOW_DOT_MIN ? LUMILANG_FLOW_DOT_MIN
+         : r > LUMILANG_FLOW_DOT_MAX ? LUMILANG_FLOW_DOT_MAX : r;
+}
+
+/* A particle enters and leaves under the element it is bound to instead of
+ * appearing at full strength on that element's own edge. */
+static uint32_t line_flow_fade(double u)
+{
+    const double edge = 0.14;
+    double k = u < edge ? u / edge : (u > 1.0 - edge ? (1.0 - u) / edge : 1.0);
+    return k <= 0 ? 0 : k >= 1 ? 255 : (uint32_t) (k * 255);
+}
+
+/* How many particles this magnitude earns: none at rest, one for any real
+ * flow, `count` at the top of the bound range - so the amount reads from the
+ * density as well as from the speed, and an idle link is a composed still
+ * track rather than a slow lie. @req UI-36 */
+static uint8_t line_flow_shown(const line_draw_t *ld, double len, int32_t r)
+{
+    if (ld->flow_mag == 0 || ld->flow_count == 0) return 0;
+    int32_t n = 1 + ((int32_t) ld->flow_mag * (ld->flow_count - 1) + 500) / 1000;
+    int32_t cap = (int32_t) (len / (double) (LUMILANG_FLOW_PITCH * r));
+    if (cap < 1) cap = 1;
+    return (uint8_t) (n > cap ? cap : n);
+}
 
 static void line_flow_draw(const line_draw_t *ld, lv_layer_t *layer, const lv_area_t *area)
 {
-    if (!ld->flow_active || ld->paired || ld->flow_loop_ms == 0) return;
-    for (uint8_t i = 0; i < ld->flow_count; i++) {
-        double t = (double) ld->flow_phase_ms / (double) ld->flow_loop_ms
-                   + (double) i / (double) ld->flow_count;
+    if (!ld->flow_active || ld->paired || ld->flow_loop_ms == 0 || ld->n < 2) return;
+    double len = line_path_len(ld);
+    if (len <= 0) return;
+    int32_t r = line_flow_dot_r(ld);
+    uint8_t n = line_flow_shown(ld, len, r);
+    if (n == 0) return;
+    double head = (double) ld->flow_phase_ms / (double) ld->flow_loop_ms;
+    lv_draw_rect_dsc_t rdsc;
+    lv_draw_rect_dsc_init(&rdsc);
+    rdsc.bg_color = ld->color;
+    rdsc.radius = LV_RADIUS_CIRCLE;
+    for (uint8_t i = 0; i < n; i++) {
+        double t = head + (double) i / n;
         t -= (long) t;
-        lv_point_precise_t p;
-        line_flow_point(ld, t, &p);
-        lv_draw_rect_dsc_t rdsc;
-        lv_draw_rect_dsc_init(&rdsc);
-        rdsc.bg_color = ld->color;
-        rdsc.bg_opa = LV_OPA_COVER;
-        rdsc.radius = LV_RADIUS_CIRCLE;
-        lv_area_t r = {
-            .x1 = (int32_t) p.x + area->x1 - LUMILANG_FLOW_DOT_R,
-            .y1 = (int32_t) p.y + area->y1 - LUMILANG_FLOW_DOT_R,
-            .x2 = (int32_t) p.x + area->x1 + LUMILANG_FLOW_DOT_R,
-            .y2 = (int32_t) p.y + area->y1 + LUMILANG_FLOW_DOT_R,
-        };
-        lv_draw_rect(layer, &rdsc, &r);
+        for (uint8_t j = 0; j < LUMILANG_FLOW_TRAIL; j++) {
+            double d = t * len - (double) (j * r);
+            if (d < 0) continue;
+            uint32_t opa = (uint32_t) LUMILANG_FLOW_TRAIL_OPA[j] * line_flow_fade(d / len) / 255u;
+            int32_t rj = (r * LUMILANG_FLOW_TRAIL_PCT[j] + 50) / 100;
+            if (opa == 0 || rj < 1) continue;
+            lv_point_precise_t p;
+            line_point_at(ld, d, &p);
+            rdsc.bg_opa = (lv_opa_t) opa;
+            lv_area_t a = {
+                .x1 = (int32_t) p.x + area->x1 - rj,
+                .y1 = (int32_t) p.y + area->y1 - rj,
+                .x2 = (int32_t) p.x + area->x1 + rj,
+                .y2 = (int32_t) p.y + area->y1 + rj,
+            };
+            lv_draw_rect(layer, &rdsc, &a);
+        }
     }
 }
 
@@ -491,13 +586,17 @@ static void line_flow_run(line_draw_t *ld, uint32_t loop_ms)
     lv_anim_start(&a);
 }
 
-/* The loop for a magnitude `v` inside the bound value's own range. */
-static uint32_t line_flow_loop_for(const line_draw_t *ld, int32_t v)
+/* The loop for a magnitude `v` inside the bound value's own range, and the
+ * magnitude itself kept for the paint. Zero is a state, not a slow speed:
+ * nothing is transferred, so nothing moves and no animation timer runs.
+ * @req UI-36 */
+static uint32_t line_flow_loop_for(line_draw_t *ld, int32_t v)
 {
     int32_t span = ld->flow_max - ld->flow_min;
     int32_t m = span > 0 ? (int32_t) (((int64_t) (v - ld->flow_min) * 1000) / span) : 1000;
-    m = m < 0 ? 0 : m > 1000 ? 1000 : m;
-    return lumilang_motion_flow_loop_ms(lumilang_theme_cfg()->display, (uint32_t) m);
+    ld->flow_mag = (uint16_t) (m < 0 ? 0 : m > 1000 ? 1000 : m);
+    return ld->flow_mag == 0 ? 0
+         : lumilang_motion_flow_loop_ms(lumilang_theme_cfg()->display, ld->flow_mag);
 }
 
 static void line_flow_init(line_draw_t *ld, uint8_t count, int32_t min, int32_t max, int32_t v)
@@ -645,7 +744,7 @@ static lumilang_rect_t rect_of(lv_obj_t *o)
 static int32_t route_thickness(const line_draw_t *ld)
 {
     int32_t t = ld->width;
-    if (ld->flow_active && 2 * LUMILANG_FLOW_DOT_R > t) t = 2 * LUMILANG_FLOW_DOT_R;
+    if (ld->flow_active && 2 * line_flow_dot_r(ld) > t) t = 2 * line_flow_dot_r(ld);
     return t;
 }
 
@@ -855,7 +954,9 @@ static void line_draw_cb(lv_event_t *e)
     line_draw_t *ld = lv_event_get_user_data(e);
     if (!ld) return;
     if (lv_event_get_code(e) == LV_EVENT_REFR_EXT_DRAW_SIZE) {
-        lv_event_set_ext_draw_size(e, LUMILANG_LINE_EXT_DRAW);
+        int32_t ext = LUMILANG_LINE_EXT_DRAW;
+        if (ld->flow_active && line_flow_dot_r(ld) + 2 > ext) ext = line_flow_dot_r(ld) + 2;
+        lv_event_set_ext_draw_size(e, ext);
         return;
     }
     if (ld->n < 2) return;
@@ -874,6 +975,7 @@ static void line_draw_cb(lv_event_t *e)
      * 0-1, 2-3, ... - so consecutive marks are never joined into a zigzag.
      * @req UI-32 */
     uint8_t step = ld->paired ? 2 : 1;
+    lv_color_t track = line_track_color(ld);
     for (uint8_t i = 0; i + 1 < ld->n; i += step) {
         lv_draw_line_dsc_t dsc;
         lv_draw_line_dsc_init(&dsc);
@@ -881,7 +983,7 @@ static void line_draw_cb(lv_event_t *e)
         dsc.p1.y = ld->pt[i].y + area.y1;
         dsc.p2.x = ld->pt[i + 1].x + area.x1;
         dsc.p2.y = ld->pt[i + 1].y + area.y1;
-        dsc.color = ld->color;
+        dsc.color = track;
         dsc.width = ld->width;
         dsc.round_start = 1;
         dsc.round_end = 1;

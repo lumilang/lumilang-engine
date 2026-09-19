@@ -74,8 +74,8 @@ class TestModelHolds(unittest.TestCase):
         self.assertEqual(M.motion_for("follow", "colour", 0), (300, "ease_out"))
 
     def test_flow_speed_runs_slow_to_fast(self):
-        self.assertEqual(M.flow_loop_ms("colour", 0.0), 2400)
-        self.assertEqual(M.flow_loop_ms("colour", 1.0), 600)
+        self.assertEqual(M.flow_loop_ms("colour", 0.0), 6000)
+        self.assertEqual(M.flow_loop_ms("colour", 1.0), 1000)
         self.assertLess(M.flow_loop_ms("colour", 0.9), M.flow_loop_ms("colour", 0.1))
 
     def test_reveal_stagger_exact(self):

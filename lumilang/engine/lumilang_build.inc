@@ -265,9 +265,11 @@ static void reveal_start(lv_obj_t *o, lumilang_display_t disp)
     lv_anim_start(&a);
 }
 
-/* @req UI-36 - `flow` on a `line`: `count` dots, the loop period from the
- * bound `value` through the model. Declared is counted; drawn only where
- * the class draws it. */
+/* @req UI-36 - `flow` on a `line`: `count` particles, the loop period from
+ * the bound `value` through the model. Declared is counted; drawn only where
+ * the class draws it. A stated `value` that will not read as a number falls
+ * to `min`, which bound_value() (lumilang.c) already does for every other bound
+ * magnitude and which now means rest; it used to fall to `max`. */
 static void apply_flow(ctx_t *c, lv_obj_t *o, line_draw_t *ld, lumiv_t mo, lumilang_display_t disp)
 {
     int32_t cnt = lumiv_int(lumiv_get(mo, LUMIK_COUNT), 3);
@@ -280,7 +282,9 @@ static void apply_flow(ctx_t *c, lv_obj_t *o, line_draw_t *ld, lumiv_t mo, lumil
         if (lumiv_ok(b)) max = lumiv_int(b, 100);
     }
     lumiv_t n = lumiv_ok(val) ? bound(c, val) : lumiv_none();
-    int32_t v = lumiv_is_num(n) ? lumiv_int(n, max) : max;
+    if (lumiv_ok(val) && !lumiv_is_num(n))
+        ESP_LOGW(TAG, "flow: bound value is not a number; drawn at rest");
+    int32_t v = lumiv_ok(val) ? (lumiv_is_num(n) ? lumiv_int(n, min) : min) : max;
     c->rep->motion_declared++;
     if (!lumilang_motion_draws(disp, "flow")) return;
     line_flow_init(ld, (uint8_t) cnt, min, max, v);

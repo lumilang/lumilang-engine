@@ -26,16 +26,16 @@
       "font": "title"
     },
     "link_solar": {
-      "line_color": "accent",
-      "line_w": "1.2mm"
+      "line_color": "warn",
+      "line_w": "0.5mm"
     },
     "link_mains": {
-      "line_color": "accent",
-      "line_w": "1.8mm"
+      "line_color": "cool",
+      "line_w": "0.7mm"
     },
     "link_batt": {
-      "line_color": "accent",
-      "line_w": "0.8mm"
+      "line_color": "ok",
+      "line_w": "0.4mm"
     }
   },
   "root": {
@@ -123,7 +123,7 @@
                 "t": "label",
                 "s": "num",
                 "text": {
-                  "$": "solar_w"
+                  "$": "solar_txt"
                 }
               }
             ]
@@ -145,7 +145,7 @@
                 "t": "label",
                 "s": "num",
                 "text": {
-                  "$": "mains_w"
+                  "$": "mains_txt"
                 }
               }
             ]
@@ -167,7 +167,7 @@
                 "t": "label",
                 "s": "num",
                 "text": {
-                  "$": "batt_w"
+                  "$": "batt_txt"
                 }
               }
             ]
@@ -191,7 +191,7 @@
             "t": "label",
             "s": "num",
             "text": {
-              "$": "house_w"
+              "$": "house_txt"
             }
           }
         ]

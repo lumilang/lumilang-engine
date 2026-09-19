@@ -36,8 +36,8 @@ static const lumilang_motion_row_t LUMILANG_MOTION_ROLES[] = {
 #define LUMILANG_ROLE_REVEAL_CURVE LUMILANG_CURVE_EASE_OUT
 #define LUMILANG_ROLE_HISTORY_MS 0
 #define LUMILANG_ROLE_HISTORY_CURVE LUMILANG_CURVE_STEP
-#define LUMILANG_FLOW_LOOP_MS_MIN 2400
-#define LUMILANG_FLOW_LOOP_MS_MAX 600
+#define LUMILANG_FLOW_LOOP_MS_MIN 6000
+#define LUMILANG_FLOW_LOOP_MS_MAX 1000
 static const char *const LUMILANG_AMBIENT_KINDS[] = {"flow"};
 static const char *const LUMILANG_TRANSITION_PROPS[] = {"bg", "color", "opa", "border", "radius", "line_color", "line_w"};
 static const uint8_t LUMILANG_CLASS_ANIMATES[] = {1, 0, 0, 0};
