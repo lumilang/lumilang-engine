@@ -51,8 +51,6 @@ an open re-costing task (comparing N separate widget-pool objects against
 one `lv_buttonmatrix`'s pool cost, `lumilang_budget.inc`'s own accounting),
 flagged rather than resolved either way.
 
-## Intentionally excluded, non-resource reasons
-
 **`$defs/style` staying one flat bag, not split by node kind.** `$defs/node`
 is now a closed `oneOf` per `t` (2026-09-19); `arc_color`/`arc_bg`/`arc_w`/
 `arc_from`/`arc_to`/`arc_knob`/`arc_mode` are arc-only, `line_color`/`line_w`

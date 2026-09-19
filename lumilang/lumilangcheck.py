@@ -125,13 +125,9 @@ def jsonschema_or_none():
 # --- schema -----------------------------------------------------------------
 
 def _oneof_causes(e):
-    """`$defs/node` is a `oneOf` of twelve closed per-kind schemas (one per
-    `t`); a document with the wrong property for its own kind fails all
-    twelve, and eleven of those failures are just "this is not that other
-    kind" - useless once the one branch whose own `t` matched is found.
-    Prefer that branch's own errors; a `t` missing or misspelled matches
-    none of them, in which case every branch agrees and the plain message
-    already says so once de-duplicated."""
+    """The sub-errors worth reporting for a `oneOf` failure on `$defs/node`:
+    the one branch whose own `t` matched, or one synthesized enum message
+    when none did, de-duplicated either way."""
     if not e.context:
         return [e]
     import jsonschema
@@ -142,12 +138,11 @@ def _oneof_causes(e):
     matched = [g for g in groups.values() if not any(x.validator == "const" for x in g)]
     if len(matched) == 1:
         pool = matched[0]
-    elif all(len(g) == 1 and g[0].validator == "const" for g in groups.values()):
-        # Every branch failed for the same reason - the document's `t` names
-        # none of the twelve kinds - so this is really one enum error, same
-        # as the flat schema gave before the kinds were split apart.
-        wants = sorted(g[0].validator_value for g in groups.values())
-        got = next(iter(groups.values()))[0].instance
+    elif not matched:
+        # No branch's own `t` matched: one enum error, not twelve.
+        consts = [c for g in groups.values() for c in g if c.validator == "const"]
+        wants = sorted(c.validator_value for c in consts)
+        got = consts[0].instance
         pool = [jsonschema.exceptions.ValidationError(
             f"{got!r} is not one of {wants!r}")]
     else:

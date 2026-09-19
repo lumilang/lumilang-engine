@@ -39,6 +39,7 @@ only worth what its number is worth, so the number has a test.
 
     python3 lumilang/test_lumilang.py
 """
+import functools
 import json
 import re
 import shutil
@@ -95,9 +96,7 @@ def spell(ids):
 
 
 def known_kinds_body(src):
-    """The text inside KNOWN_KINDS[LUMIK__COUNT] = { ... } - the one place both
-    renderer_node_props() (is a key known at all) and known_kinds_masks()
-    (known for which kinds) read it from."""
+    """The text inside KNOWN_KINDS[LUMIK__COUNT] = { ... }."""
     m = re.search(r"KNOWN_KINDS\[LUMIK__COUNT\] = \{(.*?)\};", src, re.S)
     assert m, "KNOWN_KINDS table not found in the shape this reads"
     return m.group(1)
@@ -112,12 +111,8 @@ def renderer_node_props(src):
     return spell(out), spell(known)
 
 
-# `$defs/node` is a `oneOf` of one closed schema per kind (node_box,
-# node_row, ... node_line) - see lumilanggen.py's collect(), which walks
-# `properties` wherever it sits and does not care that these now hang off a
-# `oneOf` instead of one flat object. K_* mirrors the bit values
-# panel/main/lumilang_action.inc defines them with; K_VALUE is that file's own
-# derived combination (K_ARC|K_BAR|K_SLIDER|K_TOGGLE), not a bit of its own.
+# The K_* bit values panel/main/lumilang_action.inc's KNOWN_KINDS uses.
+# K_VALUE is that file's own derived combination, not a bit of its own.
 K_BITS = {"K_BOX": 1, "K_SPACER": 2, "K_LABEL": 4, "K_BUTTON": 8, "K_ARC": 16,
           "K_BAR": 32, "K_SLIDER": 64, "K_TOGGLE": 128, "K_SCALE": 256,
           "K_LINE": 512, "K_ANY": 0xFFFF}
@@ -132,19 +127,19 @@ NODE_BRANCH_KIND = {
 }
 
 
+@functools.lru_cache(maxsize=1)
 def lumilang_src_and_schema():
-    """The renderer's own text and the parsed schema's `$defs` - what every
-    schema/renderer cross-check below starts from."""
+    """The renderer's own text and the parsed schema's `$defs` - cached,
+    since test_schema_matches_renderer and test_node_kind_gating both
+    read the same several thousand lines and parse the same schema."""
     src = "\n".join(p.read_text() for p in LUMILANG_SRC)
     schema = json.loads(SCHEMA.read_text())
     return src, schema["$defs"]
 
 
 def node_property_union(defs):
-    """Every property any node kind may carry - the aggregate `node` set
-    test_schema_matches_renderer checks lumilang.c against, unchanged in
-    meaning now that `$defs/node` is a `oneOf` rather than one flat
-    object."""
+    """Every property any node kind may carry - the union across
+    `$defs/node`'s `oneOf` branches."""
     out = set()
     for branch in defs["node"]["oneOf"]:
         out |= set(defs[branch["$ref"].rsplit("/", 1)[-1]]["properties"])
@@ -152,8 +147,7 @@ def node_property_union(defs):
 
 
 def known_kinds_masks(src):
-    """LUMIK_* -> the KNOWN_KINDS bitmask it was written with, read off the
-    table's own text so this cannot drift from a hand-copied constant."""
+    """LUMIK_* -> the KNOWN_KINDS bitmask it was written with."""
     out = {}
     for fk, expr in re.findall(r'\[(LUMIK_[A-Z0-9_]+)\]\s*=\s*([^,]+)', known_kinds_body(src)):
         bits = 0
@@ -166,18 +160,12 @@ def known_kinds_masks(src):
 
 
 def test_node_kind_gating(fail):
-    """Each node_* branch's own declared properties must be exactly what
-    KNOWN_KINDS says that kind may read - both directions, so a property
-    added to one and not the other (the `wrap` failure, at kind
-    granularity rather than the whole-schema one above) is caught here."""
+    """Each node_* branch's own declared properties against what
+    KNOWN_KINDS says that kind may read, both directions."""
     src, defs = lumilang_src_and_schema()
     masks = known_kinds_masks(src)
-    # KNOWN_KINDS groups box/row/col as one K_BOX kind for its own coarse
-    # ignored-props warning; `cols` is narrower still, gated in build()
-    # itself to `flow == FLOW_ROW` (a second, more precise check than
-    # KNOWN_KINDS carries) and refused on a `col` or `box` by
-    # lumilangcheck.py's check_grid() too. The schema is allowed to be
-    # narrower than KNOWN_KINDS here and nowhere else.
+    # cols is row-only (build()'s own flow == FLOW_ROW check); narrower
+    # than KNOWN_KINDS' box/row/col grouping, deliberately.
     NARROWER = {("node_box", "cols"), ("node_col", "cols")}
     for branch, kind_name in NODE_BRANCH_KIND.items():
         bit = K_BITS[kind_name]
