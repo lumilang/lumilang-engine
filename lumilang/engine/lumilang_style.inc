@@ -746,13 +746,19 @@ typedef struct {
 
 static line_draw_t *s_route_head;   /* ascending id; each line holds r_next */
 static route_state_t *s_rt;
-static bool s_route_hooked;         /* the display hook outlives every screen */
+
+static void route_hook(void);
 
 static void route_registry_reset(void)
 {
     s_route_head = NULL;
     free(s_rt);
     s_rt = NULL;
+    /* Once per render, not once per routed line: the hook depends on the
+     * display, which is already current by the time this runs (the harness
+     * opens a new one, if any, before lumilang_render() is called), and not on
+     * which or how many lines this document routes. */
+    route_hook();
 }
 
 static void route_unregister(line_draw_t *ld)
@@ -780,6 +786,21 @@ static void route_refr_cb(lv_event_t *e)
     lumilang_route_refresh();
 }
 
+/* The hook belongs to the display rather than to the screen, so it outlives
+ * every screen a document replaces. The display itself does not always
+ * outlive the hook: a second `--size` in one process, or a host rendering
+ * many frames from one, deletes it and takes the hook with it. Removing
+ * before adding is idempotent for the screen that follows; a remembered
+ * "already hooked" pointer or flag is not, because a new display can be
+ * allocated where the old one was. @req UI-37 */
+static void route_hook(void)
+{
+    lv_display_t *disp = lv_display_get_default();
+    if (!disp) return;
+    lv_display_remove_event_cb_with_user_data(disp, route_refr_cb, NULL);
+    lv_display_add_event_cb(disp, route_refr_cb, LV_EVENT_REFR_START, NULL);
+}
+
 /* Insertion by id keeps the table in the order the router wants its input
  * (ascending id, ties by arrival), so its answer is a pure function of the
  * document and the layout. */
@@ -787,10 +808,6 @@ static bool route_register(line_draw_t *ld)
 {
     if (!s_rt && !(s_rt = calloc(1, sizeof *s_rt))) return false;
     if (s_rt->n >= LUMILANG_ROUTE_MAX_ROUTES) return false;
-    if (!s_route_hooked && lv_display_get_default()) {
-        lv_display_add_event_cb(lv_display_get_default(), route_refr_cb, LV_EVENT_REFR_START, NULL);
-        s_route_hooked = true;
-    }
     line_draw_t **at = &s_route_head;
     while (*at && strcmp(route_id(*at), route_id(ld)) <= 0) at = &(*at)->r_next;
     ld->r_next = *at;
