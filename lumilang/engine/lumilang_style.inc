@@ -660,6 +660,66 @@ static int anchor_index(lv_obj_t **objs, int *n, lv_obj_t *o)
     return (*n)++;
 }
 
+/* HOW FAR A SIMPLIFIED ROUTE MAY MOVE, AS A PERCENTAGE OF ITS OWN STROKE -
+ * never a pixel constant. `line_w` is stated in mm and dpi-resolved before it
+ * reaches ld->width, so a fraction of it needs no second number per panel.
+ * 10%, not the 25% the flow particle would allow: the particle is at its
+ * quantisation floor from 5% up, so the binding consumer is the eye at full
+ * opacity, where 10% holds the worst corner cut sub-pixel (0.50 px against
+ * 25%'s 1.70) for nine tenths of the saving.
+ * research/lvgl-polyline.md */
+#define LUMILANG_ROUTE_SIMPLIFY_PCT 10
+
+/* THINS ld->pt[] AND ld->n TOGETHER, never one without the other:
+ * line_flow_point() walks this array by arc length, so a rewritten prefix
+ * under a stale count draws a plausible picture of a path nothing else
+ * agrees with - the defect this hit first, and what
+ * a_route_is_simplified_to_its_own_stroke() watches for. Douglas-Peucker,
+ * once per route refresh rather than per frame; the ranges left to split
+ * live in an explicit stack because recursion's worst case is
+ * LUMILANG_LINE_MAX_POINTS frames on the drawing task. @req UI-37 */
+static void route_simplify(line_draw_t *ld)
+{
+    const uint8_t n = ld->n;
+    if (n < 3) return;
+    const int32_t eps16 = ld->width * 16 * LUMILANG_ROUTE_SIMPLIFY_PCT / 100;
+    const int64_t eps_sq = (int64_t) eps16 * eps16;
+    bool keep[LUMILANG_LINE_MAX_POINTS] = { false };
+    uint8_t lo_s[LUMILANG_LINE_MAX_POINTS], hi_s[LUMILANG_LINE_MAX_POINTS], top = 0;
+    keep[0] = keep[n - 1] = true;
+    lo_s[top] = 0;
+    hi_s[top++] = (uint8_t) (n - 1);
+    while (top) {
+        const uint8_t lo = lo_s[--top], hi = hi_s[top];
+        if (hi <= lo + 1) continue;
+        const int64_t dx = (int64_t) (ld->pt[hi].x - ld->pt[lo].x);
+        const int64_t dy = (int64_t) (ld->pt[hi].y - ld->pt[lo].y);
+        const int64_t len_sq = dx * dx + dy * dy;
+        int64_t worst = -1;
+        uint8_t at = lo;
+        for (uint8_t i = (uint8_t) (lo + 1); i < hi; i++) {
+            const int64_t ex = (int64_t) (ld->pt[i].x - ld->pt[lo].x);
+            const int64_t ey = (int64_t) (ld->pt[i].y - ld->pt[lo].y);
+            const int64_t cross = dx * ey - dy * ex;
+            /* The offset from the chord, times 16, squared - or from the
+             * point itself where the chord has no length. */
+            const int64_t d_sq = len_sq ? (cross * cross * 256) / len_sq
+                                        : (ex * ex + ey * ey) * 256;
+            if (d_sq > worst) { worst = d_sq; at = i; }
+        }
+        if (worst <= eps_sq) continue;
+        keep[at] = true;
+        lo_s[top] = lo;
+        hi_s[top++] = at;
+        lo_s[top] = at;
+        hi_s[top++] = hi;
+    }
+    uint8_t w = 0;
+    for (uint8_t i = 0; i < n; i++)
+        if (keep[i]) ld->pt[w++] = ld->pt[i];
+    ld->n = w;
+}
+
 static void route_take(line_draw_t *ld)
 {
     if (ld->r_slot < 0) { ld->n = 0; return; }
@@ -672,6 +732,7 @@ static void route_take(line_draw_t *ld)
         ld->pt[k].y = (lv_value_precise_t) (r->pt[k].y - a.y1);
     }
     ld->n = n;
+    route_simplify(ld);
     lv_obj_invalidate(ld->self);
 }
 
