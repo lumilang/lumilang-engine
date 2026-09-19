@@ -28,6 +28,7 @@ hostplug.h, no plugin runtime object at all. See render_harness.c's own
 header for what that buys and lumilang/CLAUDE.md's "Where the renderer is" for
 why lumilang.c is still the one true renderer to link against.
 """
+import argparse
 import importlib.util
 import sys
 from pathlib import Path
@@ -42,11 +43,21 @@ sys.modules["host_harness"] = harness
 spec.loader.exec_module(harness)
 
 BUILD = HERE / "build"
-EXE = BUILD / "render_harness"
 
 
-def main():
-    lib = harness.build_lvgl()
+def main(depth=None):
+    """Build render_harness, or - with `depth` - its full-colour-depth
+    twin: the identical sources, LVGL configured at LV_COLOR_DEPTH=`depth`
+    instead of the real panel's 16 (harness.ref_lv_config()), into its own
+    binary and object directory so the two never share a stale object.
+    No target this project ships is anything but 16-bit; a `depth` build
+    exists to answer "does this survive at full colour", not to render
+    anything a board would show - lumilang/vivid's banding measurements are
+    the worked example.
+    """
+    suffix = harness.depth_suffix(depth)
+    exe = BUILD / f"render_harness{suffix}"
+    lib = harness.build_lvgl(depth=depth)
 
     srcs = [
         harness.PANEL_MAIN / "lumilang.c",
@@ -64,7 +75,7 @@ def main():
            PLUGIN_HOST / "render", HERE,
            harness.LVGL / "src" / "libs" / "lodepng"]
     flags = ([harness.OPT, "-std=gnu17", "-g"] + harness.WARN
-            + [f"-I{p}" for p in incs] + harness.lv_flags())
+            + [f"-I{p}" for p in incs] + harness.lv_flags(depth))
 
     # lodepng.c and render_harness.c are the only sources that read
     # LV_USE_LODEPNG - see render_harness.c's header for why this is a
@@ -78,12 +89,17 @@ def main():
     }
 
     units = [(s, s.stem, per_src.get(s, [])) for s in srcs]
-    objs, built = harness.compile_all(units, flags, BUILD / "obj", "render_harness")
-    harness.link(objs, EXE, extra=[str(lib), f"-Wl,-rpath,{lib.parent}"])
-    print(f"render_harness: {len(objs)} objects, {built} compiled -> "
-         f"{EXE.relative_to(ROOT)}")
+    objs, built = harness.compile_all(units, flags, BUILD / f"obj{suffix}", "render_harness")
+    harness.link(objs, exe, extra=[str(lib), f"-Wl,-rpath,{lib.parent}"])
+    print(f"render_harness{suffix}: {len(objs)} objects, {built} compiled -> "
+         f"{exe.relative_to(ROOT)}")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--depth", type=int, default=None,
+                    help="build the full-colour-depth reference binary "
+                         "(32 = ARGB/XRGB8888, no quantisation) instead of "
+                         "the real render_harness")
+    sys.exit(main(ap.parse_args().depth))

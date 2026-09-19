@@ -144,7 +144,8 @@
 /* ------------------------------------------------------------- display -- */
 /* Byte-for-byte the same as plugin/host/render/host_render.c's flush_cb() -
  * see this file's header comment for why it is duplicated rather than
- * shared. */
+ * shared. The LV_COLOR_DEPTH==32 arm is the full-colour-depth *reference*
+ * build (--depth 32) - dead code on every real target, always 16. */
 
 static uint8_t *s_rgb;
 static int s_w, s_h;
@@ -153,16 +154,26 @@ static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px)
 {
     int aw = (int) lv_area_get_width(area);
     for (int y = area->y1; y <= area->y2; y++) {
-        const uint16_t *src = (const uint16_t *) px + (size_t) (y - area->y1) * aw;
         for (int x = area->x1; x <= area->x2; x++) {
-            uint16_t v = src[x - area->x1];
+            size_t i = (size_t) (y - area->y1) * aw + (x - area->x1);
+            uint8_t *o = s_rgb + ((size_t) y * s_w + x) * 3;
+#if LV_COLOR_DEPTH == 32
+            const uint8_t *p = px + i * 4;   /* lv_color32_t: B,G,R,A */
+            o[0] = p[2];
+            o[1] = p[1];
+            o[2] = p[0];
+#else
+            uint16_t v = ((const uint16_t *) px)[i];
             uint8_t r = (uint8_t) ((v >> 11) & 0x1f);
             uint8_t g = (uint8_t) ((v >> 5) & 0x3f);
             uint8_t b = (uint8_t) (v & 0x1f);
-            uint8_t *o = s_rgb + ((size_t) y * s_w + x) * 3;
+            /* 5/6-bit to 8-bit by replicating the high bits, which is what
+             * a panel's own expansion does; a plain shift would darken every
+             * screenshot by up to three levels. */
             o[0] = (uint8_t) ((r << 3) | (r >> 2));
             o[1] = (uint8_t) ((g << 2) | (g >> 4));
             o[2] = (uint8_t) ((b << 3) | (b >> 2));
+#endif
         }
     }
     lv_display_flush_ready(disp);
@@ -189,12 +200,13 @@ static void display_open(int w, int h, int dpi, const char *shape)
     s_w = w;
     s_h = h;
     s_rgb = calloc((size_t) w * h, 3);
-    s_buf = malloc((size_t) w * h * 2);
+    s_buf = malloc((size_t) w * h * (LV_COLOR_DEPTH / 8));
 
     if (s_disp) lv_display_delete(s_disp);
     s_disp = lv_display_create(w, h);
     lv_display_set_flush_cb(s_disp, flush_cb);
-    lv_display_set_buffers(s_disp, s_buf, NULL, (uint32_t) w * h * 2,
+    lv_display_set_buffers(s_disp, s_buf, NULL,
+                           (uint32_t) w * h * (LV_COLOR_DEPTH / 8),
                            LV_DISPLAY_RENDER_MODE_FULL);
     lv_display_set_default(s_disp);
     /* lv_display_create() auto-shows lv_sysmon's own label whenever
