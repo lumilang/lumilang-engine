@@ -234,6 +234,13 @@ typedef struct line_draw_s {
      * outer) triple fresh - never drifting a shift the way accumulating a
      * delta onto a previous position would. @req UI-32 */
     int32_t t_count, t_from, t_to, t_inner, t_outer, t_w, t_h;
+    /* `motion: {kind: flow}` @req UI-36 - one infinite lv_anim drives
+     * flow_phase_ms around flow_loop_ms; the paint callback places the
+     * dots from it, reading the box live. */
+    bool flow_active;
+    uint8_t flow_count;
+    int32_t flow_min, flow_max;
+    uint32_t flow_loop_ms, flow_phase_ms;
 } line_draw_t;
 
 static void free_line_draw(lv_event_t *e)
@@ -354,13 +361,129 @@ static int32_t angular_distance(int32_t a, int32_t b)
 
 /* A plain lv_obj clips a custom draw to its own declared box unless told
  * otherwise, and a rounded stroke cap paints up to half its width outside
- * the exact point it is centred on - the reason lv_scale.c's own tick ring
- * answers LV_EVENT_REFR_EXT_DRAW_SIZE at all (100px there, for its tick
- * labels, which reach further than a bare stroke does). Registered on the
- * SAME callback as the draw itself, the way lv_scale's own event handler
- * dispatches on lv_event_get_code() rather than needing a second lookup.
- * @req UI-29 */
-#define LUMILANG_LINE_EXT_DRAW 4
+ * the point it is centred on - why lv_scale.c's own tick ring answers
+ * LV_EVENT_REFR_EXT_DRAW_SIZE at all (100px there, for its tick labels).
+ * Registered on the SAME callback as the draw itself, the way lv_scale's
+ * handler dispatches on lv_event_get_code(). 8 covers the round caps and a
+ * flow dot (LUMILANG_FLOW_DOT_R) centred on an end point. @req UI-29 */
+#define LUMILANG_LINE_EXT_DRAW 8
+
+/* A point at `t` (0..1) of the way along the polyline BY LENGTH, so a kinked
+ * path spaces its dots by distance and not by vertex. @req UI-36 */
+static void line_flow_point(const line_draw_t *ld, double t, lv_point_precise_t *out)
+{
+    out->x = 0;
+    out->y = 0;
+    if (ld->n < 2) return;
+    double total = 0;
+    for (uint8_t i = 0; i + 1 < ld->n; i++) {
+        double dx = ld->pt[i + 1].x - ld->pt[i].x, dy = ld->pt[i + 1].y - ld->pt[i].y;
+        total += sqrt(dx * dx + dy * dy);
+    }
+    *out = ld->pt[0];
+    if (total <= 0) return;
+    double target = t * total, walked = 0;
+    for (uint8_t i = 0; i + 1 < ld->n; i++) {
+        double dx = ld->pt[i + 1].x - ld->pt[i].x, dy = ld->pt[i + 1].y - ld->pt[i].y;
+        double seg = sqrt(dx * dx + dy * dy);
+        if (seg <= 0) continue;
+        if (walked + seg >= target || i + 2 >= ld->n) {
+            double f = (target - walked) / seg;
+            f = f < 0 ? 0 : f > 1 ? 1 : f;
+            out->x = (lv_value_precise_t) (ld->pt[i].x + dx * f);
+            out->y = (lv_value_precise_t) (ld->pt[i].y + dy * f);
+            return;
+        }
+        walked += seg;
+    }
+}
+
+/* A dot has to read as a dot beside the stroke; six px was what a person
+ * judged against the first, "looks like shit" composition. */
+#define LUMILANG_FLOW_DOT_R 6
+
+static void line_flow_draw(const line_draw_t *ld, lv_layer_t *layer, const lv_area_t *area)
+{
+    if (!ld->flow_active || ld->paired || ld->flow_loop_ms == 0) return;
+    for (uint8_t i = 0; i < ld->flow_count; i++) {
+        double t = (double) ld->flow_phase_ms / (double) ld->flow_loop_ms
+                   + (double) i / (double) ld->flow_count;
+        t -= (long) t;
+        lv_point_precise_t p;
+        line_flow_point(ld, t, &p);
+        lv_draw_rect_dsc_t rdsc;
+        lv_draw_rect_dsc_init(&rdsc);
+        rdsc.bg_color = ld->color;
+        rdsc.bg_opa = LV_OPA_COVER;
+        rdsc.radius = LV_RADIUS_CIRCLE;
+        lv_area_t r = {
+            .x1 = (int32_t) p.x + area->x1 - LUMILANG_FLOW_DOT_R,
+            .y1 = (int32_t) p.y + area->y1 - LUMILANG_FLOW_DOT_R,
+            .x2 = (int32_t) p.x + area->x1 + LUMILANG_FLOW_DOT_R,
+            .y2 = (int32_t) p.y + area->y1 + LUMILANG_FLOW_DOT_R,
+        };
+        lv_draw_rect(layer, &rdsc, &r);
+    }
+}
+
+static void line_flow_anim_exec_cb(void *var, int32_t v)
+{
+    line_draw_t *ld = (line_draw_t *) var;
+    ld->flow_phase_ms = (uint32_t) v;
+    lv_obj_invalidate(ld->self);
+}
+
+/* One loop of `loop_ms`, forever - SPEC 9's ambient class never settles.
+ * Retuning keeps the dots where they are: the phase is carried over as a
+ * fraction of the loop. */
+static void line_flow_run(line_draw_t *ld, uint32_t loop_ms)
+{
+    uint32_t phase = ld->flow_loop_ms ? (uint32_t) ((uint64_t) ld->flow_phase_ms * loop_ms
+                                                     / ld->flow_loop_ms) : 0;
+    ld->flow_loop_ms = loop_ms;
+    ld->flow_phase_ms = loop_ms ? phase % loop_ms : 0;
+    lv_anim_delete(ld, line_flow_anim_exec_cb);
+    if (!loop_ms) { lv_obj_invalidate(ld->self); return; }
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, ld);
+    lv_anim_set_exec_cb(&a, line_flow_anim_exec_cb);
+    lv_anim_set_values(&a, (int32_t) ld->flow_phase_ms, (int32_t) (ld->flow_phase_ms + loop_ms));
+    lv_anim_set_duration(&a, loop_ms);
+    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+    lv_anim_start(&a);
+}
+
+/* The loop for a magnitude `v` inside the bound value's own range. */
+static uint32_t line_flow_loop_for(const line_draw_t *ld, int32_t v)
+{
+    int32_t span = ld->flow_max - ld->flow_min;
+    int32_t m = span > 0 ? (int32_t) (((int64_t) (v - ld->flow_min) * 1000) / span) : 1000;
+    m = m < 0 ? 0 : m > 1000 ? 1000 : m;
+    return lumilang_motion_flow_loop_ms(lumilang_theme_cfg()->display, (uint32_t) m);
+}
+
+static void line_flow_init(line_draw_t *ld, uint8_t count, int32_t min, int32_t max, int32_t v)
+{
+    ld->flow_active = true;
+    ld->flow_count = count;
+    ld->flow_min = min;
+    ld->flow_max = max;
+    line_flow_run(ld, line_flow_loop_for(ld, v));
+}
+
+static line_draw_t *line_draw_of(lv_obj_t *o);
+
+bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t *y)
+{
+    const line_draw_t *ld = line ? line_draw_of(line) : NULL;
+    if (!ld) return false;
+    lv_point_precise_t p;
+    line_flow_point(ld, permille / 1000.0, &p);
+    *x = (int32_t) p.x;
+    *y = (int32_t) p.y;
+    return true;
+}
 
 static void line_draw_cb(lv_event_t *e)
 {
@@ -397,6 +520,7 @@ static void line_draw_cb(lv_event_t *e)
         dsc.round_end = 1;
         lv_draw_line(layer, &dsc);
     }
+    line_flow_draw(ld, layer, &area);
 }
 
 /* THE CALLBACK POINTER IS THE TAG, the same fact lumilang_action.inc's verb

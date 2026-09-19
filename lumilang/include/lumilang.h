@@ -46,6 +46,10 @@ typedef struct {
  * runtime points it nowhere. */
 typedef void (*lumilang_emit_cb_t)(const char *verb, const char *from);
 void lumilang_set_emit_cb(lumilang_emit_cb_t cb);
+/* Where a `flow` dot sits at `permille` of the way along a line's path, by
+ * length, in the line's own box. False for a node that is not a line.
+ * @req UI-36 */
+bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t *y);
 
 /* The panel's pixel density, so a document can ask for a physical size.
  *

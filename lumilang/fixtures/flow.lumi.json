@@ -1,0 +1,51 @@
+{
+  "lumilang": 1,
+  "id": "flow_fixture",
+  "styles": {
+    "link": {
+      "line_color": "accent",
+      "line_w": "0.4mm"
+    }
+  },
+  "root": {
+    "t": "col",
+    "w": "fill",
+    "h": "fill",
+    "pad": "3mm",
+    "children": [
+      {
+        "t": "label",
+        "id": "w",
+        "text": {
+          "$": "watts_txt"
+        }
+      },
+      {
+        "t": "line",
+        "id": "link",
+        "w": "45mm",
+        "h": "12mm",
+        "s": "link",
+        "points": [
+          [
+            0,
+            50
+          ],
+          [
+            100,
+            50
+          ]
+        ],
+        "motion": {
+          "kind": "flow",
+          "count": 3,
+          "value": {
+            "$": "watts",
+            "min": 0,
+            "max": 5000
+          }
+        }
+      }
+    ]
+  }
+}

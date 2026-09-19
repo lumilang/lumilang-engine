@@ -265,6 +265,28 @@ static void reveal_start(lv_obj_t *o, lumilang_display_t disp)
     lv_anim_start(&a);
 }
 
+/* @req UI-36 - `flow` on a `line`: `count` dots, the loop period from the
+ * bound `value` through the model. Declared is counted; drawn only where
+ * the class draws it. */
+static void apply_flow(ctx_t *c, lv_obj_t *o, line_draw_t *ld, lumiv_t mo, lumilang_display_t disp)
+{
+    int32_t cnt = lumiv_int(lumiv_get(mo, LUMIK_COUNT), 3);
+    cnt = cnt < 1 ? 1 : cnt > 8 ? 8 : cnt;
+    lumiv_t val = lumiv_get(mo, LUMIK_VALUE);
+    int32_t min = 0, max = 100;
+    if (lumiv_is_obj(val)) {
+        lumiv_t a = lumiv_get(val, LUMIK_MIN), b = lumiv_get(val, LUMIK_MAX);
+        if (lumiv_ok(a)) min = lumiv_int(a, 0);
+        if (lumiv_ok(b)) max = lumiv_int(b, 100);
+    }
+    lumiv_t n = lumiv_ok(val) ? bound(c, val) : lumiv_none();
+    int32_t v = lumiv_is_num(n) ? lumiv_int(n, max) : max;
+    c->rep->motion_declared++;
+    if (!lumilang_motion_draws(disp, "flow")) return;
+    line_flow_init(ld, (uint8_t) cnt, min, max, v);
+    if (state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_FLOW, v);
+}
+
 /* `motion: none` opts a value out; any other kind is ambient - drawn only
  * where the class draws it, and counted either way. */
 static void apply_ambient(ctx_t *c, lv_obj_t *o, lumiv_t mo, lumilang_display_t disp)
@@ -278,6 +300,11 @@ static void apply_ambient(ctx_t *c, lv_obj_t *o, lumiv_t mo, lumilang_display_t 
     const char *ks = lumiv_is_str(kind) ? lumiv_span(kind, &klen) : NULL;
     if (ks && klen == 6 && !memcmp(ks, "reveal", 6)) {
         reveal_start(o, disp);
+        return;
+    }
+    line_draw_t *ld = (ks && klen == 4 && !memcmp(ks, "flow", 4)) ? line_draw_of(o) : NULL;
+    if (ld) {
+        apply_flow(c, o, ld, mo, disp);
         return;
     }
     char kb[24];

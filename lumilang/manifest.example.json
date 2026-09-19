@@ -139,5 +139,7 @@
     ]
   },
   "display": "colour",
-  "motion_kinds": []
+  "motion_kinds": [
+    "flow"
+  ]
 }

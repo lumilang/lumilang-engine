@@ -459,7 +459,8 @@ static bool line_needle_is_full_circle(const line_draw_t *ld)
  * without the wraparound UI-28's arc had. */
 static line_draw_t *entry_line(const lumip_entry_t *e)
 {
-    return e->kind == LUMIP_VALUE_LINE_NEEDLE ? line_draw_of(e->obj) : NULL;
+    return e->kind == LUMIP_VALUE_LINE_NEEDLE || e->kind == LUMIP_VALUE_LINE_FLOW
+           ? line_draw_of(e->obj) : NULL;
 }
 
 static int32_t entry_loop(const lumip_entry_t *e, int32_t *min)
@@ -629,6 +630,17 @@ static void patch_animated_value(lumip_entry_t *e, int32_t v, int *moved)
     }
 }
 
+/* An ambient loop is retuned, not animated: the dots keep their phase and
+ * travel at the rate the new reading implies. @req UI-36 */
+static void patch_line_flow(lumip_entry_t *e, int32_t v, int *moved)
+{
+    line_draw_t *ld = line_draw_of(e->obj);
+    if (!ld || !ld->flow_active || e->anim_target == v) return;
+    e->anim_target = v;
+    line_flow_run(ld, line_flow_loop_for(ld, v));
+    (*moved)++;
+}
+
 static void patch_bar_value(lumip_entry_t *e, int32_t v, int *moved)
 {
     if (lv_bar_get_value(e->obj) != v) {
@@ -671,6 +683,42 @@ static void patch_text_value(lumip_entry_t *e, lumiv_t v, int *moved)
         (*moved)++;
     }
 }
+/* One recorded binding, patched. Its own function so fast_patch() stays a
+ * statement about WHEN a patch is possible rather than a list of every kind
+ * that can take one - the list grows with the format. */
+static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
+{
+    lumiv_t binding = lumiv_of(s_doc_owned, e->binding);
+    switch (e->kind) {
+    case LUMIP_TEXT:
+    case LUMIP_TEXT_SUB:
+        patch_text_value(e, bound(c, binding), moved);
+        break;
+    case LUMIP_VALUE_ARC:
+    case LUMIP_VALUE_SCALE_NEEDLE:
+    case LUMIP_VALUE_LINE_NEEDLE:
+        patch_animated_value(e, bound_value(c, binding), moved);
+        break;
+    case LUMIP_VALUE_BAR:
+        patch_bar_value(e, bound_value(c, binding), moved);
+        break;
+    case LUMIP_VALUE_SLIDER:
+        patch_slider_value(e, bound_value(c, binding), moved);
+        break;
+    case LUMIP_VALUE_LINE_FLOW:
+        patch_line_flow(e, bound_value(c, binding), moved);
+        break;
+    case LUMIP_VALUE_TOGGLE:
+        patch_toggle_value(e, bound_value(c, binding), moved);
+        break;
+    case LUMIP_DISABLED:
+        patch_disabled(e, truthy(c, binding), moved);
+        break;
+    default:
+        break;
+    }
+}
+
 
 /* Re-resolve what the last build read out of the state and move only what
  * moved. Returns false having changed NOTHING, so the caller can fall back with
@@ -701,35 +749,7 @@ static bool fast_patch(luminode_doc_t *state, int *moved)
         }
     }
 
-    for (int i = 0; i < s_n_fp; i++) {
-        lumip_entry_t *e = &s_fp[i];
-        lumiv_t binding = lumiv_of(s_doc_owned, e->binding);
-        switch (e->kind) {
-        case LUMIP_TEXT:
-        case LUMIP_TEXT_SUB:
-            patch_text_value(e, bound(&c, binding), moved);
-            break;
-        case LUMIP_VALUE_ARC:
-        case LUMIP_VALUE_SCALE_NEEDLE:
-        case LUMIP_VALUE_LINE_NEEDLE:
-            patch_animated_value(e, bound_value(&c, binding), moved);
-            break;
-        case LUMIP_VALUE_BAR:
-            patch_bar_value(e, bound_value(&c, binding), moved);
-            break;
-        case LUMIP_VALUE_SLIDER:
-            patch_slider_value(e, bound_value(&c, binding), moved);
-            break;
-        case LUMIP_VALUE_TOGGLE:
-            patch_toggle_value(e, bound_value(&c, binding), moved);
-            break;
-        case LUMIP_DISABLED:
-            patch_disabled(e, truthy(&c, binding), moved);
-            break;
-        default:
-            break;
-        }
-    }
+    for (int i = 0; i < s_n_fp; i++) patch_one(&s_fp[i], &c, moved);
     return true;
 }
 
