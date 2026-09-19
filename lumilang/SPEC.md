@@ -822,7 +822,10 @@ make it do anything new.
 Five places, each catching what the others cannot.
 
 **1 · Schema.** `lumilang.schema.json`, JSON Schema: structural, runs anywhere,
-the artefact the tests use.
+the artefact the tests use. `$defs/node` is a closed shape per `t` (a
+`oneOf` of twelve, one per node kind above) rather than one bag of
+every property any kind takes, so a `box` naming `needle` is refused here
+rather than only reported as ignored after the document was sent.
 
 **2 · Capability.** Every type, style key, font role, colour token and action
 must appear in the target's manifest. A document a device cannot fully render

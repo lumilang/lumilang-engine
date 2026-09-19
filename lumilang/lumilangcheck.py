@@ -124,6 +124,42 @@ def jsonschema_or_none():
 
 # --- schema -----------------------------------------------------------------
 
+def _oneof_causes(e):
+    """`$defs/node` is a `oneOf` of twelve closed per-kind schemas (one per
+    `t`); a document with the wrong property for its own kind fails all
+    twelve, and eleven of those failures are just "this is not that other
+    kind" - useless once the one branch whose own `t` matched is found.
+    Prefer that branch's own errors; a `t` missing or misspelled matches
+    none of them, in which case every branch agrees and the plain message
+    already says so once de-duplicated."""
+    if not e.context:
+        return [e]
+    import jsonschema
+    groups = {}
+    for c in e.context:
+        idx = c.schema_path[0] if c.schema_path else None
+        groups.setdefault(idx, []).append(c)
+    matched = [g for g in groups.values() if not any(x.validator == "const" for x in g)]
+    if len(matched) == 1:
+        pool = matched[0]
+    elif all(len(g) == 1 and g[0].validator == "const" for g in groups.values()):
+        # Every branch failed for the same reason - the document's `t` names
+        # none of the twelve kinds - so this is really one enum error, same
+        # as the flat schema gave before the kinds were split apart.
+        wants = sorted(g[0].validator_value for g in groups.values())
+        got = next(iter(groups.values()))[0].instance
+        pool = [jsonschema.exceptions.ValidationError(
+            f"{got!r} is not one of {wants!r}")]
+    else:
+        pool = e.context
+    seen, out = set(), []
+    for c in pool:
+        if c.message not in seen:
+            seen.add(c.message)
+            out.append(c)
+    return out
+
+
 def check_schema(doc, problems):
     # No ImportError branch here, deliberately. main() has already refused with
     # NO_JSONSCHEMA before any document was read, so this one was unreachable
@@ -136,10 +172,14 @@ def check_schema(doc, problems):
     validator = jsonschema.Draft202012Validator(schema)
     for e in sorted(validator.iter_errors(doc), key=lambda e: list(e.path)):
         where = "/".join(str(x) for x in e.path) or "(root)"
-        # jsonschema quotes the offending value in full; a 70-element array
-        # makes the real complaint unreadable.
-        msg = e.message if len(e.message) < 160 else e.message[:120] + " …" + e.message[-30:]
-        problems.append(("schema", f"{where}: {msg}"))
+        for sub in _oneof_causes(e):
+            sub_where = where
+            if sub is not e and sub.path:
+                sub_where = "/".join(str(x) for x in list(e.path) + list(sub.path))
+            # jsonschema quotes the offending value in full; a 70-element array
+            # makes the real complaint unreadable.
+            msg = sub.message if len(sub.message) < 160 else sub.message[:120] + " …" + sub.message[-30:]
+            problems.append(("schema", f"{sub_where}: {msg}"))
 
 
 # --- depth --------------------------------------------------------------

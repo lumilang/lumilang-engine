@@ -53,6 +53,35 @@ flagged rather than resolved either way.
 
 ## Intentionally excluded, non-resource reasons
 
+**`$defs/style` staying one flat bag, not split by node kind.** `$defs/node`
+is now a closed `oneOf` per `t` (2026-09-19); `arc_color`/`arc_bg`/`arc_w`/
+`arc_from`/`arc_to`/`arc_knob`/`arc_mode` are arc-only, `line_color`/`line_w`
+line-only, and `scale_color`/`scale_w`/`scale_tick_len` scale-only in
+`apply_style_obj()` exactly the same way the node properties just split
+were - a `key` class with `arc_color` set validates today and is silently
+unread. Not done here: a style is referenced by name from any node kind
+(`"s": "halo"` says nothing about which nodes use it), so closing it the
+same way means gating on the *referencing* node's `t`, not the class's own
+shape - a different, larger change than discriminating `$defs/node` on its
+own `t`, and `test_lumilang.py`'s `$defs/style`/`style_patch` cross-checks
+would need the same per-kind treatment `test_node_kind_gating` just added.
+Left as a flat bag, unwidened by this change; a real gap, not a hidden one.
+
+**`build_text()` (`panel/main/lumilang_build.inc`) reads `text` off every node
+kind, not just `label`/`button`/`arc`.** `SPEC.md` §2 and `lumilang.schema.json`
+both say `text` is those three kinds' alone, and `KNOWN_KINDS`
+(`panel/main/lumilang_action.inc`) agrees - but the function itself has no
+kind check: `text` on a `bar`, a `spacer`, a `line`, anything, resolves to a
+string and gets a centred label child drawn on it regardless, while
+`count_ignored()` still reports it as unread. `panel/test/test_lumilang_action.py`
+carries a fixture proving exactly this ("'text' on a bar is not read
+here") without noticing the label it also draws. Not changed here: closing
+this needs a real decision (widen the documented contract to every kind, or
+add the kind check `build_text()` is missing) that is a renderer behaviour
+question, not a schema-shape one, and is out of this change's scope.
+
+## Intentionally excluded, non-resource reasons
+
 **`tileview`** (swipeable tile grid). Still excluded, but the reason
 matters: `TOUCH.md` rule 5 ("undiscoverable gestures are never the only
 route") is a stated interaction-design doctrine this project chose, not a

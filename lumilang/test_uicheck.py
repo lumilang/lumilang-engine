@@ -708,7 +708,9 @@ def test_paged_is_the_same_mechanism(fail):
 def test_margin_is_one_number(fail):
     """The prefetch margin is a named constant in one place. @req UI-15"""
     schema = json.loads((HERE / "lumilang.schema.json").read_text())
-    each = schema["$defs"]["node"]["properties"]["each"]["properties"]
+    # `each` is declared identically on every node_* branch that carries it
+    # (box/row/col/button); node_box is as good a source as any of them.
+    each = schema["$defs"]["node_box"]["properties"]["each"]["properties"]
     if each["margin"]["default"] != uicheck.LAZY_MARGIN_ROWS:
         fail(f"the schema's default margin "
              f"({each['margin']['default']}) and uicheck's "

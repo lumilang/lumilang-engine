@@ -163,24 +163,24 @@ lumilang_word_lookup (register const char *str, register size_t len)
       {(char*)0}, {(char*)0}, {(char*)0},
 #line 132 "panel/main/generated/lumilang_words.gperf"
       {"else", LUMIK_ELSE, LUMIVV_FREE, 0x00000000u},
-#line 199 "panel/main/generated/lumilang_words.gperf"
+#line 201 "panel/main/generated/lumilang_words.gperf"
       {"scale", LUMIK_UNKNOWN, LUMIVV_SCALE, 0x00010000u},
 #line 91 "panel/main/generated/lumilang_words.gperf"
       {"s", LUMIK_S, LUMIVV_FREE, 0x00000000u},
       {(char*)0}, {(char*)0},
-#line 200 "panel/main/generated/lumilang_words.gperf"
+#line 208 "panel/main/generated/lumilang_words.gperf"
       {"line", LUMIK_UNKNOWN, LUMIVV_LINE, 0x00010000u},
       {(char*)0},
-#line 110 "panel/main/generated/lumilang_words.gperf"
+#line 111 "panel/main/generated/lumilang_words.gperf"
       {"scale_angle", LUMIK_SCALE_ANGLE, LUMIVV_FREE, 0x00000000u},
       {(char*)0}, {(char*)0}, {(char*)0},
 #line 71 "panel/main/generated/lumilang_words.gperf"
       {"lines", LUMIK_LINES, LUMIVV_FREE, 0x00000000u},
 #line 90 "panel/main/generated/lumilang_words.gperf"
       {"t", LUMIK_T, LUMIVV_FREE, 0x00000000u},
-#line 105 "panel/main/generated/lumilang_words.gperf"
+#line 106 "panel/main/generated/lumilang_words.gperf"
       {"scale_labels", LUMIK_SCALE_LABELS, LUMIVV_FREE, 0x00000000u},
-#line 112 "panel/main/generated/lumilang_words.gperf"
+#line 113 "panel/main/generated/lumilang_words.gperf"
       {"scale_needles", LUMIK_SCALE_NEEDLES, LUMIVV_FREE, 0x00000000u},
 #line 65 "panel/main/generated/lumilang_words.gperf"
       {"span", LUMIK_SPAN, LUMIVV_FREE, 0x00000000u},
@@ -191,22 +191,22 @@ lumilang_word_lookup (register const char *str, register size_t len)
 #line 79 "panel/main/generated/lumilang_words.gperf"
       {"scale_tick_len", LUMIK_SCALE_TICK_LEN, LUMIVV_FREE, 0x00000000u},
       {(char*)0},
-#line 108 "panel/main/generated/lumilang_words.gperf"
+#line 109 "panel/main/generated/lumilang_words.gperf"
       {"scale_ticks", LUMIK_SCALE_TICKS, LUMIVV_FREE, 0x00000000u},
       {(char*)0}, {(char*)0},
-#line 111 "panel/main/generated/lumilang_words.gperf"
+#line 112 "panel/main/generated/lumilang_words.gperf"
       {"scale_rotation", LUMIK_SCALE_ROTATION, LUMIVV_FREE, 0x00000000u},
 #line 168 "panel/main/generated/lumilang_words.gperf"
       {"title", LUMIK_UNKNOWN, LUMIVV_TITLE, 0x00000100u},
       {(char*)0},
-#line 201 "panel/main/generated/lumilang_words.gperf"
+#line 192 "panel/main/generated/lumilang_words.gperf"
       {"exclude", LUMIK_UNKNOWN, LUMIVV_EXCLUDE, 0x00020000u},
       {(char*)0},
 #line 86 "panel/main/generated/lumilang_words.gperf"
       {"landscape", LUMIK_LANDSCAPE, LUMIVV_LANDSCAPE, 0x00000000u},
-#line 102 "panel/main/generated/lumilang_words.gperf"
+#line 95 "panel/main/generated/lumilang_words.gperf"
       {"transition", LUMIK_TRANSITION, LUMIVV_FREE, 0x00000000u},
-#line 194 "panel/main/generated/lumilang_words.gperf"
+#line 196 "panel/main/generated/lumilang_words.gperf"
       {"spacer", LUMIK_UNKNOWN, LUMIVV_SPACER, 0x00010000u},
       {(char*)0}, {(char*)0}, {(char*)0}, {(char*)0},
 #line 150 "panel/main/generated/lumilang_words.gperf"
@@ -219,9 +219,9 @@ lumilang_word_lookup (register const char *str, register size_t len)
       {"eq", LUMIK_EQ, LUMIVV_FREE, 0x00000000u},
       {(char*)0}, {(char*)0}, {(char*)0}, {(char*)0},
       {(char*)0}, {(char*)0},
-#line 92 "panel/main/generated/lumilang_words.gperf"
+#line 93 "panel/main/generated/lumilang_words.gperf"
       {"note", LUMIK_NOTE, LUMIVV_FREE, 0x00000000u},
-#line 98 "panel/main/generated/lumilang_words.gperf"
+#line 119 "panel/main/generated/lumilang_words.gperf"
       {"ticks", LUMIK_TICKS, LUMIVV_FREE, 0x00000000u},
 #line 77 "panel/main/generated/lumilang_words.gperf"
       {"scale_color", LUMIK_SCALE_COLOR, LUMIVV_FREE, 0x00000000u},
@@ -237,15 +237,15 @@ lumilang_word_lookup (register const char *str, register size_t len)
 #line 57 "panel/main/generated/lumilang_words.gperf"
       {"line_w", LUMIK_LINE_W, LUMIVV_LINE_W, 0x00100000u},
       {(char*)0},
-#line 195 "panel/main/generated/lumilang_words.gperf"
+#line 197 "panel/main/generated/lumilang_words.gperf"
       {"arc", LUMIK_UNKNOWN, LUMIVV_ARC, 0x00010000u},
       {(char*)0}, {(char*)0}, {(char*)0}, {(char*)0},
-#line 193 "panel/main/generated/lumilang_words.gperf"
+#line 195 "panel/main/generated/lumilang_words.gperf"
       {"col", LUMIK_UNKNOWN, LUMIVV_COL, 0x00010000u},
       {(char*)0},
 #line 56 "panel/main/generated/lumilang_words.gperf"
       {"line_color", LUMIK_LINE_COLOR, LUMIVV_LINE_COLOR, 0x00100000u},
-#line 119 "panel/main/generated/lumilang_words.gperf"
+#line 125 "panel/main/generated/lumilang_words.gperf"
       {"within", LUMIK_WITHIN, LUMIVV_FREE, 0x00000000u},
 #line 159 "panel/main/generated/lumilang_words.gperf"
       {"surface", LUMIK_UNKNOWN, LUMIVV_SURFACE, 0x00000020u},
@@ -258,9 +258,9 @@ lumilang_word_lookup (register const char *str, register size_t len)
       {(char*)0}, {(char*)0},
 #line 33 "panel/main/generated/lumilang_words.gperf"
       {"min", LUMIK_MIN, LUMIVV_FREE, 0x00000000u},
-#line 106 "panel/main/generated/lumilang_words.gperf"
+#line 107 "panel/main/generated/lumilang_words.gperf"
       {"scale_min", LUMIK_SCALE_MIN, LUMIVV_FREE, 0x00000000u},
-#line 104 "panel/main/generated/lumilang_words.gperf"
+#line 105 "panel/main/generated/lumilang_words.gperf"
       {"scale_mode", LUMIK_SCALE_MODE, LUMIVV_FREE, 0x00000000u},
 #line 53 "panel/main/generated/lumilang_words.gperf"
       {"arc_to", LUMIK_ARC_TO, LUMIVV_FREE, 0x00000000u},
@@ -281,9 +281,9 @@ lumilang_word_lookup (register const char *str, register size_t len)
       {"snap", LUMIK_SNAP, LUMIVV_FREE, 0x00000000u},
 #line 51 "panel/main/generated/lumilang_words.gperf"
       {"arc_w", LUMIK_ARC_W, LUMIVV_FREE, 0x00000000u},
-#line 97 "panel/main/generated/lumilang_words.gperf"
+#line 118 "panel/main/generated/lumilang_words.gperf"
       {"needle", LUMIK_NEEDLE, LUMIVV_FREE, 0x00000000u},
-#line 117 "panel/main/generated/lumilang_words.gperf"
+#line 123 "panel/main/generated/lumilang_words.gperf"
       {"to", LUMIK_TO, LUMIVV_FREE, 0x00000000u},
       {(char*)0},
 #line 155 "panel/main/generated/lumilang_words.gperf"
@@ -297,7 +297,7 @@ lumilang_word_lookup (register const char *str, register size_t len)
       {"w", LUMIK_W, LUMIVV_FREE, 0x00000000u},
 #line 165 "panel/main/generated/lumilang_words.gperf"
       {"caption", LUMIK_UNKNOWN, LUMIVV_CAPTION, 0x00000100u},
-#line 196 "panel/main/generated/lumilang_words.gperf"
+#line 198 "panel/main/generated/lumilang_words.gperf"
       {"bar", LUMIK_UNKNOWN, LUMIVV_BAR, 0x00010000u},
 #line 69 "panel/main/generated/lumilang_words.gperf"
       {"wrap", LUMIK_WRAP, LUMIVV_WRAP, 0x00002000u},
@@ -320,24 +320,24 @@ lumilang_word_lookup (register const char *str, register size_t len)
 #line 158 "panel/main/generated/lumilang_words.gperf"
       {"cool", LUMIK_UNKNOWN, LUMIVV_COOL, 0x00000020u},
       {(char*)0},
-#line 127 "panel/main/generated/lumilang_words.gperf"
+#line 102 "panel/main/generated/lumilang_words.gperf"
       {"margin", LUMIK_MARGIN, LUMIVV_FREE, 0x00000000u},
 #line 174 "panel/main/generated/lumilang_words.gperf"
       {"sm", LUMIK_UNKNOWN, LUMIVV_SM, 0x00000100u},
       {(char*)0}, {(char*)0},
-#line 123 "panel/main/generated/lumilang_words.gperf"
+#line 129 "panel/main/generated/lumilang_words.gperf"
       {"outer", LUMIK_OUTER, LUMIVV_FREE, 0x00000000u},
 #line 43 "panel/main/generated/lumilang_words.gperf"
       {"border", LUMIK_BORDER, LUMIVV_BORDER, 0x00100000u},
 #line 154 "panel/main/generated/lumilang_words.gperf"
       {"ok", LUMIK_UNKNOWN, LUMIVV_OK, 0x00000020u},
-#line 124 "panel/main/generated/lumilang_words.gperf"
+#line 99 "panel/main/generated/lumilang_words.gperf"
       {"tap", LUMIK_TAP, LUMIVV_FREE, 0x00000000u},
 #line 135 "panel/main/generated/lumilang_words.gperf"
       {"kind", LUMIK_KIND, LUMIVV_FREE, 0x00000000u},
-#line 114 "panel/main/generated/lumilang_words.gperf"
+#line 121 "panel/main/generated/lumilang_words.gperf"
       {"trend", LUMIK_TREND, LUMIVV_FREE, 0x00000000u},
-#line 103 "panel/main/generated/lumilang_words.gperf"
+#line 96 "panel/main/generated/lumilang_words.gperf"
       {"motion", LUMIK_MOTION, LUMIVV_FREE, 0x00000000u},
 #line 169 "panel/main/generated/lumilang_words.gperf"
       {"numeral", LUMIK_UNKNOWN, LUMIVV_NUMERAL, 0x00000100u},
@@ -367,7 +367,7 @@ lumilang_word_lookup (register const char *str, register size_t len)
 #line 131 "panel/main/generated/lumilang_words.gperf"
       {"then", LUMIK_THEN, LUMIVV_FREE, 0x00000000u},
       {(char*)0},
-#line 198 "panel/main/generated/lumilang_words.gperf"
+#line 200 "panel/main/generated/lumilang_words.gperf"
       {"toggle", LUMIK_UNKNOWN, LUMIVV_TOGGLE, 0x00010000u},
       {(char*)0},
 #line 55 "panel/main/generated/lumilang_words.gperf"
@@ -389,16 +389,16 @@ lumilang_word_lookup (register const char *str, register size_t len)
 #line 52 "panel/main/generated/lumilang_words.gperf"
       {"arc_from", LUMIK_ARC_FROM, LUMIVV_FREE, 0x00000000u},
       {(char*)0},
-#line 118 "panel/main/generated/lumilang_words.gperf"
+#line 124 "panel/main/generated/lumilang_words.gperf"
       {"nudge", LUMIK_NUDGE, LUMIVV_FREE, 0x00000000u},
       {(char*)0}, {(char*)0},
-#line 192 "panel/main/generated/lumilang_words.gperf"
+#line 194 "panel/main/generated/lumilang_words.gperf"
       {"row", LUMIK_UNKNOWN, LUMIVV_ROW, 0x00010000u},
-#line 202 "panel/main/generated/lumilang_words.gperf"
+#line 193 "panel/main/generated/lumilang_words.gperf"
       {"page", LUMIK_UNKNOWN, LUMIVV_PAGE, 0x00002000u},
-#line 95 "panel/main/generated/lumilang_words.gperf"
+#line 104 "panel/main/generated/lumilang_words.gperf"
       {"value", LUMIK_VALUE, LUMIVV_FREE, 0x00000000u},
-#line 126 "panel/main/generated/lumilang_words.gperf"
+#line 101 "panel/main/generated/lumilang_words.gperf"
       {"change", LUMIK_CHANGE, LUMIVV_FREE, 0x00000000u},
 #line 82 "panel/main/generated/lumilang_words.gperf"
       {"compact", LUMIK_COMPACT, LUMIVV_COMPACT, 0x00000000u},
@@ -413,7 +413,7 @@ lumilang_word_lookup (register const char *str, register size_t len)
       {"bottom", LUMIK_UNKNOWN, LUMIVV_BOTTOM, 0x00000004u},
       {(char*)0}, {(char*)0}, {(char*)0}, {(char*)0},
       {(char*)0}, {(char*)0}, {(char*)0},
-#line 101 "panel/main/generated/lumilang_words.gperf"
+#line 98 "panel/main/generated/lumilang_words.gperf"
       {"each", LUMIK_EACH, LUMIVV_FREE, 0x00000000u},
       {(char*)0}, {(char*)0}, {(char*)0},
 #line 160 "panel/main/generated/lumilang_words.gperf"
@@ -421,10 +421,10 @@ lumilang_word_lookup (register const char *str, register size_t len)
 #line 76 "panel/main/generated/lumilang_words.gperf"
       {"when", LUMIK_WHEN, LUMIVV_FREE, 0x00000000u},
       {(char*)0}, {(char*)0},
-#line 93 "panel/main/generated/lumilang_words.gperf"
+#line 94 "panel/main/generated/lumilang_words.gperf"
       {"gesture", LUMIK_GESTURE, LUMIVV_FREE, 0x00000000u},
       {(char*)0}, {(char*)0},
-#line 113 "panel/main/generated/lumilang_words.gperf"
+#line 120 "panel/main/generated/lumilang_words.gperf"
       {"route", LUMIK_ROUTE, LUMIVV_FREE, 0x00000000u},
       {(char*)0}, {(char*)0}, {(char*)0},
 #line 64 "panel/main/generated/lumilang_words.gperf"
@@ -448,9 +448,9 @@ lumilang_word_lookup (register const char *str, register size_t len)
       {(char*)0}, {(char*)0}, {(char*)0},
 #line 47 "panel/main/generated/lumilang_words.gperf"
       {"font", LUMIK_FONT, LUMIVV_FREE, 0x00000000u},
-#line 121 "panel/main/generated/lumilang_words.gperf"
+#line 127 "panel/main/generated/lumilang_words.gperf"
       {"count", LUMIK_COUNT, LUMIVV_FREE, 0x00000000u},
-#line 115 "panel/main/generated/lumilang_words.gperf"
+#line 114 "panel/main/generated/lumilang_words.gperf"
       {"length", LUMIK_LENGTH, LUMIVV_FREE, 0x00000000u},
       {(char*)0},
 #line 186 "panel/main/generated/lumilang_words.gperf"
@@ -462,20 +462,20 @@ lumilang_word_lookup (register const char *str, register size_t len)
       {(char*)0}, {(char*)0},
 #line 83 "panel/main/generated/lumilang_words.gperf"
       {"regular", LUMIK_REGULAR, LUMIVV_REGULAR, 0x00000000u},
-#line 99 "panel/main/generated/lumilang_words.gperf"
+#line 92 "panel/main/generated/lumilang_words.gperf"
       {"disabled", LUMIK_DISABLED, LUMIVV_FREE, 0x00000000u},
       {(char*)0},
 #line 21 "panel/main/generated/lumilang_words.gperf"
       {"lumilang", LUMIK_LUMILANG, LUMIVV_FREE, 0x00000000u},
-#line 197 "panel/main/generated/lumilang_words.gperf"
+#line 199 "panel/main/generated/lumilang_words.gperf"
       {"slider", LUMIK_UNKNOWN, LUMIVV_SLIDER, 0x00010000u},
 #line 37 "panel/main/generated/lumilang_words.gperf"
       {"gt", LUMIK_GT, LUMIVV_FREE, 0x00000000u},
       {(char*)0},
-#line 205 "panel/main/generated/lumilang_words.gperf"
+#line 204 "panel/main/generated/lumilang_words.gperf"
       {"horizontal_top", LUMIK_UNKNOWN, LUMIVV_HORIZONTAL_TOP, 0x00040000u},
       {(char*)0}, {(char*)0}, {(char*)0}, {(char*)0},
-#line 107 "panel/main/generated/lumilang_words.gperf"
+#line 108 "panel/main/generated/lumilang_words.gperf"
       {"scale_max", LUMIK_SCALE_MAX, LUMIVV_FREE, 0x00000000u},
 #line 148 "panel/main/generated/lumilang_words.gperf"
       {"muted", LUMIK_UNKNOWN, LUMIVV_MUTED, 0x00000020u},
@@ -488,19 +488,19 @@ lumilang_word_lookup (register const char *str, register size_t len)
       {"h", LUMIK_H, LUMIVV_H, 0x00000040u},
       {(char*)0}, {(char*)0}, {(char*)0}, {(char*)0},
       {(char*)0},
-#line 109 "panel/main/generated/lumilang_words.gperf"
+#line 110 "panel/main/generated/lumilang_words.gperf"
       {"scale_major_every", LUMIK_SCALE_MAJOR_EVERY, LUMIVV_FREE, 0x00000000u},
 #line 183 "panel/main/generated/lumilang_words.gperf"
       {"end", LUMIK_UNKNOWN, LUMIVV_END, 0x00001800u},
 #line 171 "panel/main/generated/lumilang_words.gperf"
       {"icon", LUMIK_UNKNOWN, LUMIVV_ICON, 0x00000100u},
       {(char*)0},
-#line 204 "panel/main/generated/lumilang_words.gperf"
+#line 203 "panel/main/generated/lumilang_words.gperf"
       {"round_outer", LUMIK_UNKNOWN, LUMIVV_ROUND_OUTER, 0x00040000u},
       {(char*)0},
-#line 207 "panel/main/generated/lumilang_words.gperf"
+#line 206 "panel/main/generated/lumilang_words.gperf"
       {"vertical_left", LUMIK_UNKNOWN, LUMIVV_VERTICAL_LEFT, 0x00040000u},
-#line 208 "panel/main/generated/lumilang_words.gperf"
+#line 207 "panel/main/generated/lumilang_words.gperf"
       {"vertical_right", LUMIK_UNKNOWN, LUMIVV_VERTICAL_RIGHT, 0x00040000u},
       {(char*)0}, {(char*)0}, {(char*)0}, {(char*)0},
 #line 87 "panel/main/generated/lumilang_words.gperf"
@@ -509,16 +509,16 @@ lumilang_word_lookup (register const char *str, register size_t len)
       {"text_align", LUMIK_TEXT_ALIGN, LUMIVV_FREE, 0x00000000u},
 #line 178 "panel/main/generated/lumilang_words.gperf"
       {"v", LUMIK_UNKNOWN, LUMIVV_V, 0x00000040u},
-#line 206 "panel/main/generated/lumilang_words.gperf"
+#line 205 "panel/main/generated/lumilang_words.gperf"
       {"horizontal_bottom", LUMIK_UNKNOWN, LUMIVV_HORIZONTAL_BOTTOM, 0x00040000u},
 #line 164 "panel/main/generated/lumilang_words.gperf"
       {"state_cooling", LUMIK_UNKNOWN, LUMIVV_STATE_COOLING, 0x00000020u},
-#line 94 "panel/main/generated/lumilang_words.gperf"
+#line 103 "panel/main/generated/lumilang_words.gperf"
       {"text", LUMIK_TEXT, LUMIVV_FREE, 0x00000000u},
-#line 122 "panel/main/generated/lumilang_words.gperf"
+#line 128 "panel/main/generated/lumilang_words.gperf"
       {"inner", LUMIK_INNER, LUMIVV_FREE, 0x00000000u},
       {(char*)0}, {(char*)0}, {(char*)0},
-#line 125 "panel/main/generated/lumilang_words.gperf"
+#line 100 "panel/main/generated/lumilang_words.gperf"
       {"hold", LUMIK_HOLD, LUMIVV_FREE, 0x00000000u},
       {(char*)0},
 #line 152 "panel/main/generated/lumilang_words.gperf"
@@ -533,13 +533,13 @@ lumilang_word_lookup (register const char *str, register size_t len)
 #line 162 "panel/main/generated/lumilang_words.gperf"
       {"state_unavailable", LUMIK_UNKNOWN, LUMIVV_STATE_UNAVAILABLE, 0x00000020u},
       {(char*)0},
-#line 116 "panel/main/generated/lumilang_words.gperf"
+#line 122 "panel/main/generated/lumilang_words.gperf"
       {"from", LUMIK_FROM, LUMIVV_FREE, 0x00000000u},
       {(char*)0}, {(char*)0}, {(char*)0},
 #line 211 "panel/main/generated/lumilang_words.gperf"
       {"straight", LUMIK_UNKNOWN, LUMIVV_STRAIGHT, 0x00080000u},
       {(char*)0},
-#line 128 "panel/main/generated/lumilang_words.gperf"
+#line 115 "panel/main/generated/lumilang_words.gperf"
       {"width", LUMIK_WIDTH, LUMIVV_FREE, 0x00000000u},
       {(char*)0},
 #line 173 "panel/main/generated/lumilang_words.gperf"
@@ -555,7 +555,7 @@ lumilang_word_lookup (register const char *str, register size_t len)
 #line 73 "panel/main/generated/lumilang_words.gperf"
       {"overflow", LUMIK_OVERFLOW, LUMIVV_FREE, 0x00000000u},
       {(char*)0}, {(char*)0},
-#line 96 "panel/main/generated/lumilang_words.gperf"
+#line 117 "panel/main/generated/lumilang_words.gperf"
       {"points", LUMIK_POINTS, LUMIVV_FREE, 0x00000000u},
       {(char*)0}, {(char*)0}, {(char*)0}, {(char*)0},
 #line 23 "panel/main/generated/lumilang_words.gperf"
@@ -603,7 +603,7 @@ lumilang_word_lookup (register const char *str, register size_t len)
       {"hug", LUMIK_UNKNOWN, LUMIVV_HUG, 0x00000400u},
 #line 167 "panel/main/generated/lumilang_words.gperf"
       {"body", LUMIK_UNKNOWN, LUMIVV_BODY, 0x00000100u},
-#line 120 "panel/main/generated/lumilang_words.gperf"
+#line 126 "panel/main/generated/lumilang_words.gperf"
       {"shift", LUMIK_SHIFT, LUMIVV_FREE, 0x00000000u},
       {(char*)0}, {(char*)0},
 #line 163 "panel/main/generated/lumilang_words.gperf"
@@ -612,7 +612,7 @@ lumilang_word_lookup (register const char *str, register size_t len)
       {(char*)0}, {(char*)0}, {(char*)0}, {(char*)0},
       {(char*)0}, {(char*)0}, {(char*)0}, {(char*)0},
       {(char*)0}, {(char*)0},
-#line 100 "panel/main/generated/lumilang_words.gperf"
+#line 97 "panel/main/generated/lumilang_words.gperf"
       {"children", LUMIK_CHILDREN, LUMIVV_FREE, 0x00000000u},
       {(char*)0}, {(char*)0}, {(char*)0}, {(char*)0},
 #line 44 "panel/main/generated/lumilang_words.gperf"
@@ -626,7 +626,7 @@ lumilang_word_lookup (register const char *str, register size_t len)
       {(char*)0}, {(char*)0}, {(char*)0}, {(char*)0},
       {(char*)0}, {(char*)0}, {(char*)0}, {(char*)0},
       {(char*)0},
-#line 129 "panel/main/generated/lumilang_words.gperf"
+#line 116 "panel/main/generated/lumilang_words.gperf"
       {"rounded", LUMIK_ROUNDED, LUMIVV_FREE, 0x00000000u},
 #line 191 "panel/main/generated/lumilang_words.gperf"
       {"box", LUMIK_UNKNOWN, LUMIVV_BOX, 0x00010000u},
@@ -637,7 +637,7 @@ lumilang_word_lookup (register const char *str, register size_t len)
       {"max", LUMIK_MAX, LUMIVV_FREE, 0x00000000u},
       {(char*)0}, {(char*)0}, {(char*)0}, {(char*)0},
       {(char*)0}, {(char*)0}, {(char*)0},
-#line 203 "panel/main/generated/lumilang_words.gperf"
+#line 202 "panel/main/generated/lumilang_words.gperf"
       {"round_inner", LUMIK_UNKNOWN, LUMIVV_ROUND_INNER, 0x00040000u},
       {(char*)0}, {(char*)0}, {(char*)0}, {(char*)0},
       {(char*)0}, {(char*)0}, {(char*)0}, {(char*)0},
@@ -775,18 +775,19 @@ static const char *const lumilang_key_names[LUMIK__COUNT] = {
     [LUMIK_SET] = "set",
     [LUMIK_T] = "t",
     [LUMIK_S] = "s",
+    [LUMIK_DISABLED] = "disabled",
     [LUMIK_NOTE] = "note",
     [LUMIK_GESTURE] = "gesture",
-    [LUMIK_TEXT] = "text",
-    [LUMIK_VALUE] = "value",
-    [LUMIK_POINTS] = "points",
-    [LUMIK_NEEDLE] = "needle",
-    [LUMIK_TICKS] = "ticks",
-    [LUMIK_DISABLED] = "disabled",
-    [LUMIK_CHILDREN] = "children",
-    [LUMIK_EACH] = "each",
     [LUMIK_TRANSITION] = "transition",
     [LUMIK_MOTION] = "motion",
+    [LUMIK_CHILDREN] = "children",
+    [LUMIK_EACH] = "each",
+    [LUMIK_TAP] = "tap",
+    [LUMIK_HOLD] = "hold",
+    [LUMIK_CHANGE] = "change",
+    [LUMIK_MARGIN] = "margin",
+    [LUMIK_TEXT] = "text",
+    [LUMIK_VALUE] = "value",
     [LUMIK_SCALE_MODE] = "scale_mode",
     [LUMIK_SCALE_LABELS] = "scale_labels",
     [LUMIK_SCALE_MIN] = "scale_min",
@@ -796,9 +797,14 @@ static const char *const lumilang_key_names[LUMIK__COUNT] = {
     [LUMIK_SCALE_ANGLE] = "scale_angle",
     [LUMIK_SCALE_ROTATION] = "scale_rotation",
     [LUMIK_SCALE_NEEDLES] = "scale_needles",
+    [LUMIK_LENGTH] = "length",
+    [LUMIK_WIDTH] = "width",
+    [LUMIK_ROUNDED] = "rounded",
+    [LUMIK_POINTS] = "points",
+    [LUMIK_NEEDLE] = "needle",
+    [LUMIK_TICKS] = "ticks",
     [LUMIK_ROUTE] = "route",
     [LUMIK_TREND] = "trend",
-    [LUMIK_LENGTH] = "length",
     [LUMIK_FROM] = "from",
     [LUMIK_TO] = "to",
     [LUMIK_NUDGE] = "nudge",
@@ -807,12 +813,6 @@ static const char *const lumilang_key_names[LUMIK__COUNT] = {
     [LUMIK_COUNT] = "count",
     [LUMIK_INNER] = "inner",
     [LUMIK_OUTER] = "outer",
-    [LUMIK_TAP] = "tap",
-    [LUMIK_HOLD] = "hold",
-    [LUMIK_CHANGE] = "change",
-    [LUMIK_MARGIN] = "margin",
-    [LUMIK_WIDTH] = "width",
-    [LUMIK_ROUNDED] = "rounded",
     [LUMIK_SHAPE] = "shape",
     [LUMIK_THEN] = "then",
     [LUMIK_ELSE] = "else",
@@ -888,6 +888,15 @@ static const char *const lumilang_value_names[LUMIVV__COUNT] = {
     [LUMIVV_XY] = "xy",
     [LUMIVV_CHILD] = "child",
     [LUMIVV_BOX] = "box",
+    [LUMIVV_ROUND] = "round",
+    [LUMIVV_COMPACT] = "compact",
+    [LUMIVV_REGULAR] = "regular",
+    [LUMIVV_WIDE] = "wide",
+    [LUMIVV_PORTRAIT] = "portrait",
+    [LUMIVV_LANDSCAPE] = "landscape",
+    [LUMIVV_EXCLUDE] = "exclude",
+    [LUMIVV_SCROLL] = "scroll",
+    [LUMIVV_PAGE] = "page",
     [LUMIVV_ROW] = "row",
     [LUMIVV_COL] = "col",
     [LUMIVV_SPACER] = "spacer",
@@ -896,22 +905,13 @@ static const char *const lumilang_value_names[LUMIVV__COUNT] = {
     [LUMIVV_SLIDER] = "slider",
     [LUMIVV_TOGGLE] = "toggle",
     [LUMIVV_SCALE] = "scale",
-    [LUMIVV_LINE] = "line",
-    [LUMIVV_EXCLUDE] = "exclude",
-    [LUMIVV_ROUND] = "round",
-    [LUMIVV_COMPACT] = "compact",
-    [LUMIVV_REGULAR] = "regular",
-    [LUMIVV_WIDE] = "wide",
-    [LUMIVV_PORTRAIT] = "portrait",
-    [LUMIVV_LANDSCAPE] = "landscape",
-    [LUMIVV_SCROLL] = "scroll",
-    [LUMIVV_PAGE] = "page",
     [LUMIVV_ROUND_INNER] = "round_inner",
     [LUMIVV_ROUND_OUTER] = "round_outer",
     [LUMIVV_HORIZONTAL_TOP] = "horizontal_top",
     [LUMIVV_HORIZONTAL_BOTTOM] = "horizontal_bottom",
     [LUMIVV_VERTICAL_LEFT] = "vertical_left",
     [LUMIVV_VERTICAL_RIGHT] = "vertical_right",
+    [LUMIVV_LINE] = "line",
     [LUMIVV_CURVE] = "curve",
     [LUMIVV_ORTHO] = "ortho",
     [LUMIVV_STRAIGHT] = "straight",
@@ -996,18 +996,19 @@ static const unsigned char lumilang_voc_of_key[LUMIK__COUNT] = {
     [LUMIK_SET] = 0,
     [LUMIK_T] = 16,
     [LUMIK_S] = 1,
+    [LUMIK_DISABLED] = 0,
     [LUMIK_NOTE] = 0,
     [LUMIK_GESTURE] = 17,
-    [LUMIK_TEXT] = 0,
-    [LUMIK_VALUE] = 0,
-    [LUMIK_POINTS] = 0,
-    [LUMIK_NEEDLE] = 0,
-    [LUMIK_TICKS] = 0,
-    [LUMIK_DISABLED] = 0,
-    [LUMIK_CHILDREN] = 0,
-    [LUMIK_EACH] = 0,
     [LUMIK_TRANSITION] = 0,
     [LUMIK_MOTION] = 0,
+    [LUMIK_CHILDREN] = 0,
+    [LUMIK_EACH] = 0,
+    [LUMIK_TAP] = 0,
+    [LUMIK_HOLD] = 0,
+    [LUMIK_CHANGE] = 0,
+    [LUMIK_MARGIN] = 0,
+    [LUMIK_TEXT] = 0,
+    [LUMIK_VALUE] = 0,
     [LUMIK_SCALE_MODE] = 18,
     [LUMIK_SCALE_LABELS] = 0,
     [LUMIK_SCALE_MIN] = 0,
@@ -1017,9 +1018,14 @@ static const unsigned char lumilang_voc_of_key[LUMIK__COUNT] = {
     [LUMIK_SCALE_ANGLE] = 0,
     [LUMIK_SCALE_ROTATION] = 0,
     [LUMIK_SCALE_NEEDLES] = 0,
+    [LUMIK_LENGTH] = 0,
+    [LUMIK_WIDTH] = 0,
+    [LUMIK_ROUNDED] = 0,
+    [LUMIK_POINTS] = 0,
+    [LUMIK_NEEDLE] = 0,
+    [LUMIK_TICKS] = 0,
     [LUMIK_ROUTE] = 0,
     [LUMIK_TREND] = 0,
-    [LUMIK_LENGTH] = 0,
     [LUMIK_FROM] = 1,
     [LUMIK_TO] = 1,
     [LUMIK_NUDGE] = 0,
@@ -1028,12 +1034,6 @@ static const unsigned char lumilang_voc_of_key[LUMIK__COUNT] = {
     [LUMIK_COUNT] = 0,
     [LUMIK_INNER] = 0,
     [LUMIK_OUTER] = 0,
-    [LUMIK_TAP] = 0,
-    [LUMIK_HOLD] = 0,
-    [LUMIK_CHANGE] = 0,
-    [LUMIK_MARGIN] = 0,
-    [LUMIK_WIDTH] = 0,
-    [LUMIK_ROUNDED] = 0,
     [LUMIK_SHAPE] = 19,
     [LUMIK_THEN] = 1,
     [LUMIK_ELSE] = 1,

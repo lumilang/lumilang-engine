@@ -94,14 +94,106 @@ def spell(ids):
     return {FK[i] for i in ids if i in FK}
 
 
+def known_kinds_body(src):
+    """The text inside KNOWN_KINDS[LUMIK__COUNT] = { ... } - the one place both
+    renderer_node_props() (is a key known at all) and known_kinds_masks()
+    (known for which kinds) read it from."""
+    m = re.search(r"KNOWN_KINDS\[LUMIK__COUNT\] = \{(.*?)\};", src, re.S)
+    assert m, "KNOWN_KINDS table not found in the shape this reads"
+    return m.group(1)
+
+
 def renderer_node_props(src):
     out = set(re.findall(r'P\(c, node, (LUMIK_[A-Z0-9_]+)\)', src))
     out |= set(re.findall(r'lumiv_get\(node, (LUMIK_[A-Z0-9_]+)\)', src))
     # KNOWN_KINDS is the renderer's own statement of what it reads; a key in
     # it that no read backs is caught here as much as a read the table lacks.
-    m = re.search(r"KNOWN_KINDS\[LUMIK__COUNT\] = \{(.*?)\};", src, re.S)
-    known = set(re.findall(r'\[(LUMIK_[A-Z0-9_]+)\]', m.group(1))) if m else set()
+    known = set(re.findall(r'\[(LUMIK_[A-Z0-9_]+)\]', known_kinds_body(src)))
     return spell(out), spell(known)
+
+
+# `$defs/node` is a `oneOf` of one closed schema per kind (node_box,
+# node_row, ... node_line) - see lumilanggen.py's collect(), which walks
+# `properties` wherever it sits and does not care that these now hang off a
+# `oneOf` instead of one flat object. K_* mirrors the bit values
+# panel/main/lumilang_action.inc defines them with; K_VALUE is that file's own
+# derived combination (K_ARC|K_BAR|K_SLIDER|K_TOGGLE), not a bit of its own.
+K_BITS = {"K_BOX": 1, "K_SPACER": 2, "K_LABEL": 4, "K_BUTTON": 8, "K_ARC": 16,
+          "K_BAR": 32, "K_SLIDER": 64, "K_TOGGLE": 128, "K_SCALE": 256,
+          "K_LINE": 512, "K_ANY": 0xFFFF}
+K_BITS["K_VALUE"] = K_BITS["K_ARC"] | K_BITS["K_BAR"] | K_BITS["K_SLIDER"] | K_BITS["K_TOGGLE"]
+
+NODE_BRANCH_KIND = {
+    "node_box": "K_BOX", "node_row": "K_BOX", "node_col": "K_BOX",
+    "node_spacer": "K_SPACER", "node_label": "K_LABEL",
+    "node_button": "K_BUTTON", "node_arc": "K_ARC", "node_bar": "K_BAR",
+    "node_slider": "K_SLIDER", "node_toggle": "K_TOGGLE",
+    "node_scale": "K_SCALE", "node_line": "K_LINE",
+}
+
+
+def lumilang_src_and_schema():
+    """The renderer's own text and the parsed schema's `$defs` - what every
+    schema/renderer cross-check below starts from."""
+    src = "\n".join(p.read_text() for p in LUMILANG_SRC)
+    schema = json.loads(SCHEMA.read_text())
+    return src, schema["$defs"]
+
+
+def node_property_union(defs):
+    """Every property any node kind may carry - the aggregate `node` set
+    test_schema_matches_renderer checks lumilang.c against, unchanged in
+    meaning now that `$defs/node` is a `oneOf` rather than one flat
+    object."""
+    out = set()
+    for branch in defs["node"]["oneOf"]:
+        out |= set(defs[branch["$ref"].rsplit("/", 1)[-1]]["properties"])
+    return out
+
+
+def known_kinds_masks(src):
+    """LUMIK_* -> the KNOWN_KINDS bitmask it was written with, read off the
+    table's own text so this cannot drift from a hand-copied constant."""
+    out = {}
+    for fk, expr in re.findall(r'\[(LUMIK_[A-Z0-9_]+)\]\s*=\s*([^,]+)', known_kinds_body(src)):
+        bits = 0
+        for term in expr.split("|"):
+            term = term.strip()
+            assert term in K_BITS, f"KNOWN_KINDS names '{term}', which this test does not know"
+            bits |= K_BITS[term]
+        out[fk] = bits
+    return out
+
+
+def test_node_kind_gating(fail):
+    """Each node_* branch's own declared properties must be exactly what
+    KNOWN_KINDS says that kind may read - both directions, so a property
+    added to one and not the other (the `wrap` failure, at kind
+    granularity rather than the whole-schema one above) is caught here."""
+    src, defs = lumilang_src_and_schema()
+    masks = known_kinds_masks(src)
+    # KNOWN_KINDS groups box/row/col as one K_BOX kind for its own coarse
+    # ignored-props warning; `cols` is narrower still, gated in build()
+    # itself to `flow == FLOW_ROW` (a second, more precise check than
+    # KNOWN_KINDS carries) and refused on a `col` or `box` by
+    # lumilangcheck.py's check_grid() too. The schema is allowed to be
+    # narrower than KNOWN_KINDS here and nowhere else.
+    NARROWER = {("node_box", "cols"), ("node_col", "cols")}
+    for branch, kind_name in NODE_BRANCH_KIND.items():
+        bit = K_BITS[kind_name]
+        declared = set(defs[branch]["properties"])
+        for fk, mask in masks.items():
+            name = FK.get(fk)
+            if not name:
+                continue
+            allowed = bool(mask & bit)
+            has = name in declared
+            if allowed and not has and (branch, name) not in NARROWER:
+                fail(f"KNOWN_KINDS allows '{name}' on a {kind_name}-kind node "
+                     f"but lumilang.schema.json's {branch} does not declare it")
+            elif has and not allowed:
+                fail(f"lumilang.schema.json's {branch} declares '{name}' but "
+                     f"KNOWN_KINDS does not allow it for this kind")
 
 
 def renderer_style_keys(src):
@@ -138,10 +230,8 @@ def renderer_table(src, name):
 
 
 def test_schema_matches_renderer(fail):
-    src = "\n".join(p.read_text() for p in LUMILANG_SRC)
-    schema = json.loads(SCHEMA.read_text())
-    defs = schema["$defs"]
-    node = set(defs["node"]["properties"])
+    src, defs = lumilang_src_and_schema()
+    node = node_property_union(defs)
     patch = set(defs["patch"]["properties"])
     style = set(defs["style"]["properties"])
 
@@ -882,7 +972,7 @@ def main():
     def fail(msg):
         bad.append(msg)
 
-    tests = (test_schema_matches_renderer, test_motion_feedback,
+    tests = (test_schema_matches_renderer, test_node_kind_gating, test_motion_feedback,
     test_manifest_motion_kinds_follow_the_model,
     test_fixtures_are_sendable,
              test_depth_rule,
