@@ -283,11 +283,17 @@ typedef struct line_draw_s {
 } line_draw_t;
 
 static void route_unregister(line_draw_t *ld);
+static void line_flow_anim_exec_cb(void *var, int32_t v);
 
 static void free_line_draw(lv_event_t *e)
 {
     line_draw_t *ld = lv_event_get_user_data(e);
     if (ld && ld->routed) route_unregister(ld);
+    /* `line_flow_run()`'s animation targets `ld` itself, not `self` - the
+     * `lv_obj_t` LVGL's own delete path already stops animations against.
+     * A flow left running past this free reads and writes this block after
+     * it is somebody else's. @req UI-36 */
+    if (ld && ld->flow_active) lv_anim_delete(ld, line_flow_anim_exec_cb);
     if (ld) free(ld->trend_val);
     free(ld);
 }
