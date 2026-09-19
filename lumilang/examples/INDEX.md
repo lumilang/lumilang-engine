@@ -61,3 +61,14 @@ this and see what it looks like".
   disc. Graded clean by `uicheck` at 320x240, 480x320, 800x480 and 240x240
   round. The buttons emit (PLG-92); on the docs site the page owns the
   motor they start.
+- `heatpump/` — a heat pump's screen, built from
+  `research/screens/heatpump.md`'s mockups (#732): two branches in one tree,
+  `dashboard` (card-based, rect) and `round_face` (concentric `arc`s plus a
+  `line.needle` target notch, the mockup's own round composition), each
+  `hidden` unless the device is or is not `round`. One mode key colours the
+  headline, the round gauge's lit arc and which of flow/return reads warm,
+  through a nested `s` condition. Confirms two gaps beyond H1-H4
+  (heatpump.md's own survey): a `bar`'s fill has no per-node colour key, and
+  a `line.points` sized by `grow` inside certain `when`-conditioned
+  ancestors silently fails to draw (`lumilangcheck` warns; both documented in
+  `NOTES.md` with the working, millimetre-stated fallback used here).

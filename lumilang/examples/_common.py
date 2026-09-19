@@ -22,9 +22,14 @@ def _text(obj):
     return json.dumps(obj, indent=2, ensure_ascii=False) + "\n"
 
 
-def main(gen_file, build_doc, state=None, sequence=None, argv=None):
+def main(gen_file, build_doc, state=None, sequence=None, argv=None, extra=None):
     """`gen_file` is the caller's __file__; the directory it sits in names
-    the document (<dir>.lumi.json) and the state file beside it."""
+    the document (<dir>.lumi.json) and the state file beside it.
+
+    `extra` is `{filename: obj}` for any further committed file that wants
+    the same write-or-diff treatment as the state/sequence below - a second
+    scenario's state file, say, that `renders.conf` never reaches because it
+    only ever names one state per example."""
     here = Path(gen_file).resolve().parent
     doc = here / f"{here.name}.lumi.json"
 
@@ -42,6 +47,8 @@ def main(gen_file, build_doc, state=None, sequence=None, argv=None):
     # whose point is history renders from this, not from one frozen reading.
     if sequence is not None:
         want.append((here / f"{here.name}.sequence.json", _text(sequence)))
+    for name, obj in (extra or {}).items():
+        want.append((here / name, _text(obj)))
 
     if not args.check:
         for path, text in want:

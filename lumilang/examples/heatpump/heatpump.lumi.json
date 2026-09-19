@@ -1,0 +1,1202 @@
+{
+  "lumilang": 1,
+  "id": "heatpump",
+  "styles": {
+    "sheet": {
+      "pad": "1.3mm",
+      "gap": "0.8mm",
+      "when": {
+        "regular": {
+          "pad": "1.6mm",
+          "gap": "1mm"
+        },
+        "wide": {
+          "pad": "2mm",
+          "gap": "1.5mm"
+        }
+      }
+    },
+    "card": {
+      "bg": "surface2",
+      "radius": "2mm",
+      "pad": "0.5mm",
+      "gap": "0.4mm",
+      "when": {
+        "regular": {
+          "pad": "0.8mm",
+          "gap": "0.6mm"
+        },
+        "wide": {
+          "pad": "1.5mm",
+          "gap": "0.8mm"
+        }
+      }
+    },
+    "cap": {
+      "font": "caption",
+      "color": "fg"
+    },
+    "title_lbl": {
+      "font": "title",
+      "color": "fg"
+    },
+    "label_lbl": {
+      "font": "label",
+      "color": "fg"
+    },
+    "c_cool": {
+      "color": "cool"
+    },
+    "c_heat": {
+      "color": "heat"
+    },
+    "c_accent": {
+      "color": "accent"
+    },
+    "c_muted": {
+      "color": "muted"
+    },
+    "c_ok": {
+      "color": "ok"
+    },
+    "c_fg": {
+      "color": "fg"
+    },
+    "a_cool": {
+      "arc_color": "cool"
+    },
+    "a_heat": {
+      "arc_color": "heat"
+    },
+    "a_accent": {
+      "arc_color": "accent"
+    },
+    "a_muted": {
+      "arc_color": "muted"
+    },
+    "headline": {
+      "font": "title",
+      "when": {
+        "wide": {
+          "font": "display"
+        }
+      }
+    },
+    "rowlabel": {
+      "font": "label",
+      "color": "fg",
+      "w": "11mm"
+    },
+    "rowvalue": {
+      "font": "label",
+      "color": "fg",
+      "w": "15mm",
+      "text_align": "end",
+      "when": {
+        "regular": {
+          "font": "title"
+        },
+        "wide": {
+          "font": "title"
+        }
+      }
+    },
+    "dashcol": {
+      "gap": "1mm",
+      "when": {
+        "wide": {
+          "gap": "1.5mm",
+          "grow": 1,
+          "h": "fill"
+        }
+      }
+    },
+    "flowbar": {
+      "w": "fill",
+      "grow": 1,
+      "h": "2.6mm",
+      "when": {
+        "wide": {
+          "h": "3mm"
+        }
+      }
+    },
+    "ctrl": {
+      "h": "7mm",
+      "radius": "2mm",
+      "font": "label",
+      "when": {
+        "regular": {
+          "h": "8mm"
+        },
+        "wide": {
+          "h": "10mm"
+        }
+      }
+    },
+    "ctrl_primary": {
+      "bg": "accent",
+      "color": "on_accent"
+    },
+    "big_ok": {
+      "font": "label",
+      "color": "ok",
+      "when": {
+        "wide": {
+          "font": "display"
+        }
+      }
+    },
+    "gaugebox": {
+      "w": "44mm",
+      "h": "44mm"
+    },
+    "ring_base": {
+      "arc_bg": "surface3",
+      "arc_w": "2.4mm",
+      "arc_from": 135,
+      "arc_to": 45,
+      "arc_knob": false
+    },
+    "ring2": {
+      "w": "84%",
+      "h": "84%",
+      "arc_bg": "surface2",
+      "arc_color": "warn",
+      "arc_w": "1.4mm",
+      "arc_from": 270,
+      "arc_to": 270,
+      "arc_knob": false
+    },
+    "notch": {
+      "line_color": "fg",
+      "line_w": "0.6mm"
+    },
+    "curveline": {
+      "line_color": "accent",
+      "line_w": "0.6mm"
+    },
+    "gridline": {
+      "line_color": "surface3",
+      "line_w": "0.3mm"
+    }
+  },
+  "root": {
+    "t": "col",
+    "s": "sheet",
+    "w": "fill",
+    "h": "fill",
+    "children": [
+      {
+        "t": "col",
+        "id": "dashboard",
+        "w": "fill",
+        "h": "fill",
+        "gap": "1.5mm",
+        "when": {
+          "round": {
+            "hidden": true
+          }
+        },
+        "children": [
+          {
+            "t": "row",
+            "align": "center",
+            "gap": "1.8mm",
+            "children": [
+              {
+                "t": "label",
+                "s": "title_lbl",
+                "text": "Heat pump"
+              },
+              {
+                "t": "row",
+                "h": "hug",
+                "gap": "0.6mm",
+                "align": "center",
+                "children": [
+                  {
+                    "t": "label",
+                    "s": "cap",
+                    "text": "outside"
+                  },
+                  {
+                    "t": "label",
+                    "s": "c_cool",
+                    "text": {
+                      "$": "outside_txt"
+                    }
+                  }
+                ]
+              },
+              {
+                "t": "row",
+                "h": "hug",
+                "gap": "0.6mm",
+                "align": "center",
+                "children": [
+                  {
+                    "t": "label",
+                    "s": "cap",
+                    "text": "inside"
+                  },
+                  {
+                    "t": "label",
+                    "s": "cap",
+                    "text": {
+                      "$": "inside_txt"
+                    }
+                  }
+                ],
+                "when": {
+                  "compact": {
+                    "hidden": true
+                  },
+                  "regular": {
+                    "hidden": true
+                  },
+                  "wide": {
+                    "hidden": false
+                  }
+                }
+              },
+              {
+                "t": "spacer"
+              },
+              {
+                "t": "label",
+                "s": "cap",
+                "text": {
+                  "$": "time_txt"
+                }
+              }
+            ]
+          },
+          {
+            "t": "col",
+            "gap": "1mm",
+            "children": [
+              {
+                "t": "col",
+                "s": "dashcol",
+                "children": [
+                  {
+                    "t": "row",
+                    "s": "card",
+                    "children": [
+                      {
+                        "t": "col",
+                        "h": "hug",
+                        "gap": "0.3mm",
+                        "children": [
+                          {
+                            "t": "label",
+                            "s": "cap",
+                            "text": "right now"
+                          },
+                          {
+                            "t": "label",
+                            "s": [
+                              "headline",
+                              {
+                                "$": "mode",
+                                "eq": 2,
+                                "then": "c_cool",
+                                "else": {
+                                  "$": "mode",
+                                  "eq": 1,
+                                  "then": "c_heat",
+                                  "else": {
+                                    "$": "mode",
+                                    "eq": 3,
+                                    "then": "c_accent",
+                                    "else": "c_fg"
+                                  }
+                                }
+                              }
+                            ],
+                            "text": {
+                              "$": "mode_txt"
+                            }
+                          },
+                          {
+                            "t": "label",
+                            "s": "cap",
+                            "text": {
+                              "$": "elapsed_txt"
+                            },
+                            "when": {
+                              "compact": {
+                                "hidden": true
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "t": "spacer"
+                      },
+                      {
+                        "t": "col",
+                        "h": "hug",
+                        "gap": "0.3mm",
+                        "align": "end",
+                        "children": [
+                          {
+                            "t": "label",
+                            "s": "cap",
+                            "text": "drawing"
+                          },
+                          {
+                            "t": "row",
+                            "w": "hug",
+                            "gap": "0.6mm",
+                            "align": "center",
+                            "children": [
+                              {
+                                "t": "label",
+                                "s": "title_lbl",
+                                "text": {
+                                  "$": "kw_in_txt"
+                                }
+                              },
+                              {
+                                "t": "label",
+                                "s": "cap",
+                                "text": "kW"
+                              }
+                            ]
+                          },
+                          {
+                            "t": "label",
+                            "s": "cap",
+                            "text": {
+                              "$": "kw_out_txt"
+                            },
+                            "when": {
+                              "compact": {
+                                "hidden": true
+                              },
+                              "regular": {
+                                "hidden": true
+                              },
+                              "wide": {
+                                "hidden": false
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "t": "col",
+                    "s": "card",
+                    "children": [
+                      {
+                        "t": "row",
+                        "children": [
+                          {
+                            "t": "label",
+                            "s": "cap",
+                            "text": "radiator circuit"
+                          },
+                          {
+                            "t": "spacer"
+                          },
+                          {
+                            "t": "row",
+                            "gap": "0.6mm",
+                            "children": [
+                              {
+                                "t": "label",
+                                "s": "cap",
+                                "text": "target"
+                              },
+                              {
+                                "t": "label",
+                                "s": "cap",
+                                "text": {
+                                  "$": "target_txt"
+                                }
+                              },
+                              {
+                                "t": "label",
+                                "s": "cap",
+                                "text": "· ΔT"
+                              },
+                              {
+                                "t": "label",
+                                "s": "cap",
+                                "text": {
+                                  "$": "dt_txt"
+                                }
+                              }
+                            ],
+                            "when": {
+                              "compact": {
+                                "hidden": true
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "t": "row",
+                        "gap": "1.2mm",
+                        "align": "center",
+                        "children": [
+                          {
+                            "t": "label",
+                            "s": "rowlabel",
+                            "text": "Flow"
+                          },
+                          {
+                            "t": "bar",
+                            "id": "flow",
+                            "s": "flowbar",
+                            "value": {
+                              "$": "flow",
+                              "min": 20,
+                              "max": 55
+                            }
+                          },
+                          {
+                            "t": "label",
+                            "s": [
+                              "rowvalue",
+                              {
+                                "$": "mode",
+                                "eq": 2,
+                                "then": "c_cool",
+                                "else": {
+                                  "$": "mode",
+                                  "eq": 1,
+                                  "then": "c_heat",
+                                  "else": "c_muted"
+                                }
+                              }
+                            ],
+                            "text": {
+                              "$": "flow_txt"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "t": "row",
+                        "gap": "1.2mm",
+                        "align": "center",
+                        "children": [
+                          {
+                            "t": "label",
+                            "s": "rowlabel",
+                            "text": "Return"
+                          },
+                          {
+                            "t": "bar",
+                            "id": "return",
+                            "s": "flowbar",
+                            "value": {
+                              "$": "return",
+                              "min": 20,
+                              "max": 55
+                            }
+                          },
+                          {
+                            "t": "label",
+                            "s": [
+                              "rowvalue",
+                              {
+                                "$": "mode",
+                                "eq": 2,
+                                "then": "c_heat",
+                                "else": "c_fg"
+                              }
+                            ],
+                            "text": {
+                              "$": "return_txt"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "t": "row",
+                        "h": "hug",
+                        "justify": "between",
+                        "when": {
+                          "compact": {
+                            "hidden": true
+                          },
+                          "regular": {
+                            "hidden": true
+                          },
+                          "wide": {
+                            "hidden": false
+                          }
+                        },
+                        "children": [
+                          {
+                            "t": "label",
+                            "s": "cap",
+                            "text": "20°"
+                          },
+                          {
+                            "t": "label",
+                            "s": "cap",
+                            "text": "55°"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "t": "row",
+                    "gap": "2mm",
+                    "h": "7mm",
+                    "when": {
+                      "regular": {
+                        "h": "8mm"
+                      },
+                      "wide": {
+                        "h": "10mm"
+                      }
+                    },
+                    "children": [
+                      {
+                        "t": "button",
+                        "id": "boost",
+                        "s": [
+                          "ctrl",
+                          "ctrl_primary"
+                        ],
+                        "w": "fill",
+                        "grow": 1,
+                        "text": "Boost water",
+                        "on": {
+                          "tap": {
+                            "emit": "boost"
+                          }
+                        }
+                      },
+                      {
+                        "t": "button",
+                        "id": "curve_btn",
+                        "s": "ctrl",
+                        "w": "fill",
+                        "grow": 1,
+                        "text": "Curve",
+                        "hidden": true,
+                        "when": {
+                          "regular": {
+                            "hidden": false
+                          },
+                          "wide": {
+                            "hidden": true
+                          }
+                        },
+                        "on": {
+                          "tap": {
+                            "emit": "curve"
+                          }
+                        }
+                      },
+                      {
+                        "t": "button",
+                        "id": "down",
+                        "s": "ctrl",
+                        "w": "9mm",
+                        "text": "−",
+                        "hidden": true,
+                        "when": {
+                          "regular": {
+                            "hidden": false
+                          },
+                          "wide": {
+                            "hidden": false
+                          }
+                        },
+                        "on": {
+                          "tap": {
+                            "emit": "setpoint.down"
+                          }
+                        }
+                      },
+                      {
+                        "t": "button",
+                        "id": "setpoint",
+                        "s": "ctrl",
+                        "w": "18mm",
+                        "hidden": true,
+                        "when": {
+                          "regular": {
+                            "hidden": false
+                          },
+                          "wide": {
+                            "hidden": false
+                          }
+                        },
+                        "text": {
+                          "$": "setpoint_txt"
+                        },
+                        "on": {
+                          "tap": {
+                            "emit": "setpoint"
+                          }
+                        }
+                      },
+                      {
+                        "t": "button",
+                        "id": "up",
+                        "s": "ctrl",
+                        "w": "9mm",
+                        "text": "+",
+                        "hidden": true,
+                        "when": {
+                          "regular": {
+                            "hidden": false
+                          },
+                          "wide": {
+                            "hidden": false
+                          }
+                        },
+                        "on": {
+                          "tap": {
+                            "emit": "setpoint.up"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "col",
+                "s": "dashcol",
+                "children": [
+                  {
+                    "t": "col",
+                    "s": "card",
+                    "h": "fill",
+                    "hidden": true,
+                    "when": {
+                      "wide": {
+                        "hidden": false,
+                        "grow": 1
+                      }
+                    },
+                    "children": [
+                      {
+                        "t": "row",
+                        "children": [
+                          {
+                            "t": "label",
+                            "s": "cap",
+                            "text": "weather curve"
+                          },
+                          {
+                            "t": "spacer"
+                          },
+                          {
+                            "t": "label",
+                            "s": "cap",
+                            "text": {
+                              "$": "curve_caption_txt"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "t": "line",
+                        "s": "curveline",
+                        "w": "58mm",
+                        "h": "26mm",
+                        "points": [
+                          [
+                            0,
+                            22
+                          ],
+                          [
+                            19,
+                            31
+                          ],
+                          [
+                            38,
+                            40
+                          ],
+                          [
+                            57,
+                            53
+                          ],
+                          [
+                            76,
+                            66
+                          ],
+                          [
+                            100,
+                            79
+                          ]
+                        ]
+                      },
+                      {
+                        "t": "row",
+                        "justify": "between",
+                        "children": [
+                          {
+                            "t": "label",
+                            "s": "cap",
+                            "text": "−10° out"
+                          },
+                          {
+                            "t": "label",
+                            "s": "cap",
+                            "text": "+16° out"
+                          }
+                        ]
+                      },
+                      {
+                        "t": "row",
+                        "justify": "between",
+                        "children": [
+                          {
+                            "t": "label",
+                            "s": "cap",
+                            "text": {
+                              "$": "wants_txt"
+                            }
+                          },
+                          {
+                            "t": "label",
+                            "s": "c_heat",
+                            "text": {
+                              "$": "running_txt"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "t": "col",
+                    "s": "card",
+                    "when": {
+                      "compact": {
+                        "hidden": true
+                      }
+                    },
+                    "children": [
+                      {
+                        "t": "row",
+                        "hidden": true,
+                        "when": {
+                          "wide": {
+                            "hidden": false
+                          }
+                        },
+                        "children": [
+                          {
+                            "t": "label",
+                            "s": "cap",
+                            "text": "heat out per kW in"
+                          },
+                          {
+                            "t": "spacer"
+                          },
+                          {
+                            "t": "label",
+                            "s": "cap",
+                            "text": {
+                              "$": "cop_today_txt"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "t": "row",
+                        "gap": "1.4mm",
+                        "align": "center",
+                        "children": [
+                          {
+                            "t": "label",
+                            "s": "cap",
+                            "text": "heat per kW in",
+                            "when": {
+                              "wide": {
+                                "hidden": true
+                              }
+                            }
+                          },
+                          {
+                            "t": "label",
+                            "s": "big_ok",
+                            "text": {
+                              "$": "cop_txt"
+                            }
+                          },
+                          {
+                            "t": "bar",
+                            "id": "cop",
+                            "w": "fill",
+                            "grow": 1,
+                            "h": "2.2mm",
+                            "when": {
+                              "wide": {
+                                "h": "2.6mm"
+                              }
+                            },
+                            "value": {
+                              "$": "cop",
+                              "min": 1,
+                              "max": 5
+                            }
+                          },
+                          {
+                            "t": "label",
+                            "s": "cap",
+                            "text": {
+                              "$": "cop_today_txt"
+                            },
+                            "when": {
+                              "wide": {
+                                "hidden": true
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "t": "row",
+                        "h": "hug",
+                        "justify": "between",
+                        "hidden": true,
+                        "when": {
+                          "wide": {
+                            "hidden": false
+                          }
+                        },
+                        "children": [
+                          {
+                            "t": "label",
+                            "s": "cap",
+                            "text": "1"
+                          },
+                          {
+                            "t": "label",
+                            "s": "cap",
+                            "text": "poor 2"
+                          },
+                          {
+                            "t": "label",
+                            "s": "cap",
+                            "text": "good 4"
+                          },
+                          {
+                            "t": "label",
+                            "s": "cap",
+                            "text": "5"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "when": {
+              "wide": {
+                "t": "row",
+                "grow": 1,
+                "gap": "1.5mm"
+              }
+            }
+          },
+          {
+            "t": "row",
+            "s": "card",
+            "hidden": true,
+            "when": {
+              "wide": {
+                "hidden": false
+              }
+            },
+            "children": [
+              {
+                "t": "label",
+                "s": "cap",
+                "text": "the last 24 hours"
+              },
+              {
+                "t": "spacer"
+              },
+              {
+                "t": "label",
+                "s": "cap",
+                "text": {
+                  "$": "daysum_txt"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "box",
+        "id": "round_face",
+        "w": "fill",
+        "h": "fill",
+        "hidden": true,
+        "when": {
+          "round": {
+            "hidden": false
+          }
+        },
+        "children": [
+          {
+            "t": "col",
+            "w": "fill",
+            "h": "fill",
+            "align": "center",
+            "justify": "center",
+            "children": [
+              {
+                "t": "box",
+                "s": "gaugebox",
+                "children": [
+                  {
+                    "t": "arc",
+                    "id": "flow_ring",
+                    "s": [
+                      "ring_base",
+                      {
+                        "$": "mode",
+                        "eq": 2,
+                        "then": "a_cool",
+                        "else": {
+                          "$": "mode",
+                          "eq": 1,
+                          "then": "a_heat",
+                          "else": {
+                            "$": "mode",
+                            "eq": 3,
+                            "then": "a_accent",
+                            "else": "a_muted"
+                          }
+                        }
+                      }
+                    ],
+                    "w": "44mm",
+                    "h": "44mm",
+                    "value": {
+                      "$": "flow",
+                      "min": 20,
+                      "max": 55
+                    },
+                    "children": [
+                      {
+                        "t": "arc",
+                        "id": "defrost_ring",
+                        "s": "ring2",
+                        "value": {
+                          "$": "defrost_pct",
+                          "min": 0,
+                          "max": 100
+                        },
+                        "hidden": {
+                          "$": "mode",
+                          "ne": 2
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "t": "line",
+                    "id": "target_notch",
+                    "s": "notch",
+                    "w": "44mm",
+                    "h": "44mm",
+                    "needle": {
+                      "value": {
+                        "$": "target",
+                        "min": 20,
+                        "max": 55
+                      },
+                      "from": 135,
+                      "to": 45,
+                      "length": 96
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "col",
+            "w": "fill",
+            "h": "fill",
+            "align": "center",
+            "justify": "center",
+            "gap": "0.6mm",
+            "pad": "6mm",
+            "children": [
+              {
+                "t": "label",
+                "s": "cap",
+                "text": "right now"
+              },
+              {
+                "t": "label",
+                "s": [
+                  "headline",
+                  {
+                    "$": "mode",
+                    "eq": 2,
+                    "then": "c_cool",
+                    "else": {
+                      "$": "mode",
+                      "eq": 1,
+                      "then": "c_heat",
+                      "else": {
+                        "$": "mode",
+                        "eq": 3,
+                        "then": "c_accent",
+                        "else": "c_fg"
+                      }
+                    }
+                  }
+                ],
+                "text": {
+                  "$": "mode_txt"
+                }
+              },
+              {
+                "t": "label",
+                "s": "cap",
+                "lines": 2,
+                "text_align": "center",
+                "text": {
+                  "$": "state_sub_txt"
+                }
+              },
+              {
+                "t": "label",
+                "s": "label_lbl",
+                "text": {
+                  "$": "state_time_txt"
+                }
+              },
+              {
+                "t": "label",
+                "s": "cap",
+                "text": {
+                  "$": "state_note_txt"
+                },
+                "hidden": {
+                  "$": "mode",
+                  "ne": 2
+                }
+              },
+              {
+                "t": "row",
+                "gap": "0.8mm",
+                "justify": "center",
+                "children": [
+                  {
+                    "t": "col",
+                    "align": "center",
+                    "w": "13mm",
+                    "h": "hug",
+                    "children": [
+                      {
+                        "t": "label",
+                        "s": "cap",
+                        "text": "flow"
+                      },
+                      {
+                        "t": "label",
+                        "s": {
+                          "$": "mode",
+                          "eq": 2,
+                          "then": "c_cool",
+                          "else": {
+                            "$": "mode",
+                            "eq": 1,
+                            "then": "c_heat",
+                            "else": "c_muted"
+                          }
+                        },
+                        "text": {
+                          "$": "flow_txt"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "t": "col",
+                    "align": "center",
+                    "w": "13mm",
+                    "h": "hug",
+                    "children": [
+                      {
+                        "t": "label",
+                        "s": "cap",
+                        "text": "return"
+                      },
+                      {
+                        "t": "label",
+                        "s": {
+                          "$": "mode",
+                          "eq": 2,
+                          "then": "c_heat",
+                          "else": "c_fg"
+                        },
+                        "text": {
+                          "$": "return_txt"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "t": "col",
+                    "align": "center",
+                    "w": "13mm",
+                    "h": "hug",
+                    "children": [
+                      {
+                        "t": "label",
+                        "s": "cap",
+                        "text": "today"
+                      },
+                      {
+                        "t": "label",
+                        "s": "c_ok",
+                        "text": {
+                          "$": "today_txt"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "button",
+                "id": "boost_round",
+                "s": [
+                  "ctrl",
+                  "ctrl_primary"
+                ],
+                "w": "hug",
+                "min_w": "26mm",
+                "text": "Boost water",
+                "on": {
+                  "tap": {
+                    "emit": "boost"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
