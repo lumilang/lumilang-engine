@@ -52,3 +52,12 @@ this and see what it looks like".
   the renderer will not take relative is millimetres plus a size-class patch,
   and a smaller panel is told which parts to drop. Its `NOTES.md` has the
   three rules and what adapting costs in DRAM.
+- `window-blinds/` — a motorised venetian blind, and the example where the
+  GRAPHICS adapt and not only the text and the spacing: seven `grow: 1`
+  cells divide the window exactly however tall it resolves, and the class
+  the tilt picks says how much of its own cell a slat face covers, so no
+  graphic in the file names a millimetre. Seven `when` blocks, including a
+  `col` that becomes a `row` on a 7" panel and controls that narrow on a
+  disc. Graded clean by `uicheck` at 320x240, 480x320, 800x480 and 240x240
+  round. The buttons emit (PLG-92); on the docs site the page owns the
+  motor they start.
