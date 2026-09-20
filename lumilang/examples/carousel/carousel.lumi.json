@@ -1,0 +1,173 @@
+{
+  "lumilang": 1,
+  "id": "carousel",
+  "styles": {
+    "header": {
+      "font": "lg",
+      "color": "fg"
+    },
+    "card": {
+      "bg": "surface",
+      "radius": "2mm",
+      "pad": "3mm",
+      "w": "100%",
+      "h": "fill",
+      "align": "center",
+      "justify": "center",
+      "gap": "1mm"
+    },
+    "name": {
+      "font": "lg",
+      "color": "fg"
+    },
+    "status": {
+      "font": "sm",
+      "color": "muted"
+    }
+  },
+  "root": {
+    "t": "col",
+    "w": "fill",
+    "h": "fill",
+    "pad": "2mm",
+    "gap": "2mm",
+    "children": [
+      {
+        "t": "label",
+        "id": "header",
+        "s": "header",
+        "text": "Rooms"
+      },
+      {
+        "t": "row",
+        "id": "rooms",
+        "w": "fill",
+        "h": "fill",
+        "scroll": "x",
+        "snap": "child",
+        "children": [
+          {
+            "t": "col",
+            "id": "living",
+            "s": "card",
+            "on": {
+              "tap": {
+                "emit": "room.living"
+              }
+            },
+            "children": [
+              {
+                "t": "label",
+                "id": "living_name",
+                "s": "name",
+                "text": "Living Room"
+              },
+              {
+                "t": "label",
+                "id": "living_status",
+                "s": "status",
+                "text": "72°F · 3 lights on"
+              }
+            ]
+          },
+          {
+            "t": "col",
+            "id": "kitchen",
+            "s": "card",
+            "on": {
+              "tap": {
+                "emit": "room.kitchen"
+              }
+            },
+            "children": [
+              {
+                "t": "label",
+                "id": "kitchen_name",
+                "s": "name",
+                "text": "Kitchen"
+              },
+              {
+                "t": "label",
+                "id": "kitchen_status",
+                "s": "status",
+                "text": "68°F · 1 light on"
+              }
+            ]
+          },
+          {
+            "t": "col",
+            "id": "bedroom",
+            "s": "card",
+            "on": {
+              "tap": {
+                "emit": "room.bedroom"
+              }
+            },
+            "children": [
+              {
+                "t": "label",
+                "id": "bedroom_name",
+                "s": "name",
+                "text": "Bedroom"
+              },
+              {
+                "t": "label",
+                "id": "bedroom_status",
+                "s": "status",
+                "text": "70°F · Lights off"
+              }
+            ]
+          },
+          {
+            "t": "col",
+            "id": "office",
+            "s": "card",
+            "on": {
+              "tap": {
+                "emit": "room.office"
+              }
+            },
+            "children": [
+              {
+                "t": "label",
+                "id": "office_name",
+                "s": "name",
+                "text": "Office"
+              },
+              {
+                "t": "label",
+                "id": "office_status",
+                "s": "status",
+                "text": "71°F · 2 lights on"
+              }
+            ]
+          },
+          {
+            "t": "col",
+            "id": "garage",
+            "s": "card",
+            "on": {
+              "tap": {
+                "emit": "room.garage"
+              }
+            },
+            "children": [
+              {
+                "t": "label",
+                "id": "garage_name",
+                "s": "name",
+                "text": "Garage"
+              },
+              {
+                "t": "label",
+                "id": "garage_status",
+                "s": "status",
+                "text": "65°F · Door closed"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

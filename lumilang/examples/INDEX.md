@@ -78,3 +78,13 @@ this and see what it looks like".
   a `line.points` sized by `grow` inside certain `when`-conditioned
   ancestors silently fails to draw (`lumilangcheck` warns; both documented in
   `NOTES.md` with the working, millimetre-stated fallback used here).
+- `carousel/` — a wall panel's room picker: five real rooms, one full-width
+  card per swipe. `"snap": "child"` (SPEC.md §3) had no real caller before
+  this — only `lumilang/fixtures/each.lumi.json` and `each_paged.lumi.json`
+  set it, both on an `each`-bound list scrolling *vertically*. This is its
+  first worked example, and a different shape from either fixture: a small,
+  literal, horizontally-scrolling `row` (`scroll: "x"`), each card `w:
+  "100%"` of the container's own content box so exactly one shows at a
+  time. Proved on a real QEMU drag, not a single frame: `NOTES.md` has the
+  before/after `tree` dump showing the view settle on a card boundary
+  rather than the arbitrary point the finger let go at.
