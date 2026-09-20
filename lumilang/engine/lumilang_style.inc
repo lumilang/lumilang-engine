@@ -608,12 +608,20 @@ static void line_flow_anim_exec_cb(void *var, int32_t v)
 }
 
 /* One loop of `loop_ms`, forever - SPEC 9's ambient class never settles.
- * Retuning keeps the dots where they are: the phase is carried over as a
- * fraction of the loop. */
+ * The phase carries over as a fraction of the loop, rounded to the
+ * nearest new tick rather than floor()'d - flooring only ever loses time,
+ * and a live bound value (WEB-10) retunes often enough for that to
+ * compound (~300ms/200 retunes, test_flow_continuity.js). @req UI-36
+ *
+ * Also skip the teardown below when the magnitude didn't actually move
+ * the loop - a no-op retune, not a speed change. */
 static void line_flow_run(line_draw_t *ld, uint32_t loop_ms)
 {
-    uint32_t phase = ld->flow_loop_ms ? (uint32_t) ((uint64_t) ld->flow_phase_ms * loop_ms
-                                                     / ld->flow_loop_ms) : 0;
+    if (loop_ms == ld->flow_loop_ms) return;
+    uint32_t phase = ld->flow_loop_ms
+        ? (uint32_t) (((uint64_t) ld->flow_phase_ms * loop_ms + ld->flow_loop_ms / 2)
+                       / ld->flow_loop_ms)
+        : 0;
     ld->flow_loop_ms = loop_ms;
     ld->flow_phase_ms = loop_ms ? phase % loop_ms : 0;
     lv_anim_delete(ld, line_flow_anim_exec_cb);
@@ -657,14 +665,33 @@ static void line_flow_init(line_draw_t *ld, uint8_t count, int32_t min, int32_t 
 
 static line_draw_t *line_draw_of(lv_obj_t *o);
 
+/* Both flow accessors below start here: a line node or NULL for anything
+ * else, so neither has to repeat the ternary. */
+static const line_draw_t *flow_line_of(lv_obj_t *line)
+{
+    return line ? line_draw_of(line) : NULL;
+}
+
 bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t *y)
 {
-    const line_draw_t *ld = line ? line_draw_of(line) : NULL;
+    const line_draw_t *ld = flow_line_of(line);
     if (!ld) return false;
     lv_point_precise_t p;
     line_flow_point(ld, permille / 1000.0, &p);
     *x = (int32_t) p.x;
     *y = (int32_t) p.y;
+    return true;
+}
+
+/* line_flow_run()'s own phase_ms/loop_ms, for a caller checking that a
+ * resumed session keeps a flow continuous rather than inferring it from
+ * pixels (test_flow_continuity.js). False with no active flow. @req UI-36 */
+bool lumilang_line_flow_state(lv_obj_t *line, uint32_t *phase_ms, uint32_t *loop_ms)
+{
+    const line_draw_t *ld = flow_line_of(line);
+    if (!ld || !ld->flow_active) return false;
+    *phase_ms = ld->flow_phase_ms;
+    *loop_ms = ld->flow_loop_ms;
     return true;
 }
 

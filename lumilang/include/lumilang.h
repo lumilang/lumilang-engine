@@ -50,6 +50,11 @@ void lumilang_set_emit_cb(lumilang_emit_cb_t cb);
  * length, in the line's own box. False for a node that is not a line.
  * @req UI-36 */
 bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t *y);
+/* The flow's own timing state (its lv_anim_t's current position and the
+ * loop it is currently running), for a caller checking that a resumed
+ * session keeps it continuous rather than inferring it from pixels. False
+ * for a node that is not a line or has no active flow. @req UI-36 */
+bool lumilang_line_flow_state(lv_obj_t *line, uint32_t *phase_ms, uint32_t *loop_ms);
 
 /* Read every routed line's anchors now and route again if one moved -
  * what the renderer does before each refresh (LV_EVENT_REFR_START); a
