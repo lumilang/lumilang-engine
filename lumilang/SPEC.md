@@ -402,42 +402,34 @@ concentric is the only placement that means anything:
 An arc is *not* a container: no cross-axis stretch, no scroll, and `each`
 stays a container's.
 
-### A scale wraps LVGL's own tick-ring widget; needles are parameters, not children
+### A scale wraps LVGL's own tick-ring widget directly
 
-A `scale` draws a tick ring or a graduated bar and, optionally, one or more
-needles — reusing LVGL's own `lv_scale` rather than building either out of
-nested nodes. Ticks cost no incremental widget however many there are
-(computed in the widget's own draw event); a needle costs one flat sibling
-widget, never a nesting level, which is why needles are a document-level
-array on the `scale` node itself and not `children` (contrast the arc above,
-where concentric nesting is the point). @req UI-31
+A `scale` draws a tick ring or a graduated bar, reusing LVGL's own
+`lv_scale` rather than building either out of nested nodes. Ticks cost no
+incremental widget however many there are, computed in the widget's own
+draw event - the whole ring is one object regardless of `scale_ticks`.
+`scale` carries no needle of its own: a hand is a separate `line.needle`
+node (below) composed beside it, sharing the scale's own box centre, the
+same primitive every other hand in the format uses. @req UI-31
 
 | property | means |
 |---|---|
 | `scale_mode` | `round_inner`, `round_outer` (a dial), or `horizontal_top`, `horizontal_bottom`, `vertical_left`, `vertical_right` (a graduated bar). Default `round_inner`. |
 | `scale_labels` | draw LVGL's own auto-numbered label at every major tick. LVGL's own default is `true`; a round dial usually wants `false`, a linear gauge usually wants the default left alone. |
-| `scale_min`, `scale_max` | the range every tick and every needle is measured against. Default 0, 100. |
+| `scale_min`, `scale_max` | the range every tick is measured against. Default 0, 100. |
 | `scale_ticks` | total tick count. Default 6. |
 | `scale_major_every` | every Nth tick draws major. `scale_ticks: 61, scale_major_every: 5` is a clock's hour-and-5-minute marks in one pair. Default 1. |
 | `scale_angle`, `scale_rotation` | a round scale's arc span and where its zero tick sits, both in degrees. Read on `round_inner`/`round_outer` only. Default 360, 270 (a full dial starting at twelve o'clock). |
-| `scale_needles` | up to four `{"value", "length", "width", "color", "rounded"}` objects, read on `round_inner`/`round_outer` only - LVGL positions a needle on neither a linear scale nor a non-square one (`lv_scale_set_line_needle_value()`'s own source; `lumilangcheck` warns). `value` binds the same way a `bar`'s or an `arc`'s does; a bound needle sweeps continuously between state changes, the same `lv_anim_t` bridge an arc's sweep uses (§9). A needle's own `length` rides `lv_scale_set_line_needle_value()`'s own convention: negative counts inward from the tick radius. |
 
 ```json
 { "t": "scale", "s": "dial",
   "scale_mode": "round_inner", "scale_min": 0, "scale_max": 60,
-  "scale_ticks": 61, "scale_major_every": 5,
-  "scale_needles": [
-    { "value": { "$": "hour" }, "length": -40, "width": 5 },
-    { "value": { "$": "minute" }, "length": -20, "width": 3 },
-    { "value": { "$": "second" }, "length": -15, "width": 1 }
-  ] }
+  "scale_ticks": 61, "scale_major_every": 5 }
 ```
 
 The ring and every tick share one paint class key each — `scale_color`,
 `scale_w`, `scale_tick_len` — because a scale has no lit/unlit split the way
-an arc's swept value does; a needle's own colour is stated on the needle,
-not through a class, since three needles on one dial commonly want three
-colours.
+an arc's swept value does.
 
 ### A line's shape is the node's, its stroke is the class's
 
@@ -556,7 +548,7 @@ one; `lumilangcheck` warns rather than refuses if a document states more,
 naming which one wins (build()'s own dispatch order: `points`, then
 `needle`, then `ticks`).
 
-### A dial is a ring of computed segments, and a nearby needle may nudge them
+### A dial is a ring of computed segments
 
 `ticks` is a `line`'s third shape: a ring of `count` **independent** radial
 segments — unlike `points`, which is one connected polyline, consecutive
@@ -576,21 +568,10 @@ container - it does not flow its children the way a `row`/`col` does), so
 each one's own centre — always its own resolved box's centre — is already
 the same point.
 
-A needle's own `nudge` names a sibling `ticks` line by `id` and moves its
-nearby marks inward as the needle sweeps past them — "the second hand's
-proximity effect" the format grew this for. `within` (degrees, the
-shorter way round) and `shift` (a percentage subtracted from **both**
-`inner` and `outer`, translating a nudged mark toward the centre rather
-than shrinking it from one end) are the only parameters; everything else
-is recomputed fresh from the ticks line's own stated shape on every frame,
-so nothing drifts and a hand sweeping back out returns every mark to
-exactly where it started.
-
 ```json
 { "t": "line", "id": "hand", "w": 200, "h": 200,
   "needle": { "value": { "$": "second", "min": 0, "max": 59 },
-              "length": 55, "from": 270, "to": 270,
-              "nudge": { "ticks": "dial", "within": 15, "shift": 35 } } }
+              "length": 55, "from": 270, "to": 270 } }
 ```
 
 `lumilang/components.py`'s `dial()`/`hand()` build both of these; UI-32's

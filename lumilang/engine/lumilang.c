@@ -379,10 +379,9 @@ static int32_t bound_value(const ctx_t *c, lumiv_t val)
  * in the direction it has been moving. */
 
 /* The two closed-loop-sweep questions every widget that can wrap asks -
- * arc's and, since @req UI-31, a scale needle's. Shared rather than
- * duplicated per widget kind: a fix to either belongs in one place, not
- * found and reapplied in as many kinds as bind a value onto a loop.
- * @req UI-28 @req UI-31 */
+ * arc's and a line needle's. Shared rather than duplicated per widget kind:
+ * a fix to either belongs in one place, not found and reapplied in as many
+ * kinds as bind a value onto a loop. @req UI-28 @req UI-30 */
 
 /* Where a value sits once wrapped into [min, min+range) - the exec_cb's
  * per-frame question. */
@@ -424,27 +423,6 @@ static bool arc_is_full_circle(lv_obj_t *obj)
          - (int32_t) lv_arc_get_bg_angle_start(obj) == 360;
 }
 
-/* @req UI-31 - arc_is_full_circle()'s question for a dial. Round mode ALONE
- * is not enough: `scale_angle` under 360 (a speedometer,
- * not a clock) draws min and max at two DIFFERENT angles with a real gap
- * between them, the same way a partial arc's `arc_from`/`arc_to` do - and
- * wrapping across that gap the way a value=max patch would is wrong for
- * exactly the reason arc_is_full_circle() exists in the first place.
- * lv_scale has no lv_arc_get_bg_angle_end() equivalent, but it does expose
- * the angle span itself. */
-static bool scale_is_circular(lv_obj_t *scale)
-{
-    lv_scale_mode_t m = lv_scale_get_mode(scale);
-    bool round = m == LV_SCALE_MODE_ROUND_INNER || m == LV_SCALE_MODE_ROUND_OUTER;
-    return round && lv_scale_get_angle_range(scale) == 360;
-}
-
-static void scale_range(lv_obj_t *scale, int32_t *min, int32_t *range)
-{
-    *min = lv_scale_get_range_min_value(scale);
-    *range = lv_scale_get_range_max_value(scale) - *min;
-}
-
 /* @req UI-30 - a `line` needle's closed loop: `from`==`to`, the convention
  * line_sweep_angle()'s comment documents. requirements/UI-30.md's 2026-09-10
  * addendum has the bug a needle without this gate produced. */
@@ -472,11 +450,6 @@ static int32_t entry_loop(const lumip_entry_t *e, int32_t *min)
     case LUMIP_VALUE_ARC:
         if (arc_is_full_circle(e->obj)) arc_range(e->obj, &m, &range);
         break;
-    case LUMIP_VALUE_SCALE_NEEDLE: {
-        lv_obj_t *scale = lv_obj_get_parent(e->obj);
-        if (scale_is_circular(scale)) scale_range(scale, &m, &range);
-        break;
-    }
     case LUMIP_VALUE_LINE_NEEDLE: {
         const line_draw_t *ld = entry_line(e);
         if (ld && line_needle_is_full_circle(ld)) {
@@ -502,8 +475,8 @@ static int32_t entry_wrap(const lumip_entry_t *e, int32_t v)
 static void anim_exec_cb(void *var, int32_t v);
 
 /* Where the widget visibly is: a sweep in flight answers from LVGL's own
- * running animation, a settled widget from its getter, and a scale needle -
- * a plain lv_line with no getter - from the last value it was sent. */
+ * running animation, a settled widget from its getter, and a line needle -
+ * a plain lv_obj with no getter of its own - from the value it last drew. */
 static int32_t entry_live(const lumip_entry_t *e)
 {
     lv_anim_t *a = lv_anim_get((void *) e, anim_exec_cb);
@@ -529,11 +502,6 @@ static void anim_apply(lumip_entry_t *e, int32_t v)
          * sweep round to the value already on screen. */
         if (lv_arc_get_value(e->obj) != out) lv_arc_set_value(e->obj, out);
         break;
-    case LUMIP_VALUE_SCALE_NEEDLE: {
-        int32_t length = lv_obj_get_style_length(e->obj, LV_PART_MAIN);
-        lv_scale_set_line_needle_value(lv_obj_get_parent(e->obj), e->obj, length, out);
-        break;
-    }
     case LUMIP_VALUE_LINE_NEEDLE: {
         line_draw_t *ld = entry_line(e);
         if (!ld || !ld->has_needle) return;
@@ -541,7 +509,6 @@ static void anim_apply(lumip_entry_t *e, int32_t v)
         line_needle_point(ld->n_w, ld->n_h, ld->n_min, ld->n_max, ld->n_from,
                           ld->n_to, ld->n_length, out, &ld->pt[0], &ld->pt[1]);
         lv_obj_invalidate(ld->self);
-        line_nudge_ticks(ld);
         break;
     }
     case LUMIP_VALUE_BAR:    lv_bar_set_value(e->obj, out, LV_ANIM_OFF);    break;
@@ -719,7 +686,6 @@ static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
         patch_text_value(e, bound(c, binding), moved);
         break;
     case LUMIP_VALUE_ARC:
-    case LUMIP_VALUE_SCALE_NEEDLE:
     case LUMIP_VALUE_LINE_NEEDLE:
         patch_animated_value(e, bound_value(c, binding), moved);
         break;

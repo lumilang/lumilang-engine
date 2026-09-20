@@ -41,21 +41,13 @@ static size_t node_bytes(int t)
     case LUMIVV_ARC:    return 736;   /* 668 */
     case LUMIVV_TOGGLE: return 800;   /* 735 */
     case LUMIVV_SLIDER: return LUMILANG_NODE_BYTES_MAX;   /* 804 */
-    case LUMIVV_SCALE:  return 896;   /* @req UI-31 - measured below */
+    case LUMIVV_SCALE:  return 896;   /* @req UI-31 */
     default:
         /* A document written against a newer renderer is exactly the case where
          * guessing low is unaffordable. */
         return LUMILANG_NODE_BYTES_MAX;
     }
 }
-
-/* @req UI-31 - one needle is one plain lv_line, measured the same way and
- * with the same recipe node_bytes()'s own header names. Not folded into
- * node_bytes() because a needle is never a document node in its own right
- * (lumilang.schema.json's `scale_needles`, read directly off the array length
- * below) - cost_walk() charges it here instead, mirroring how a button's or
- * an arc's own implicit label is charged just above. */
-#define LUMILANG_SCALE_NEEDLE_BYTES 288
 
 /* A label copies its text into the pool. A binding is charged a line's worth,
  * because its value is not known until the state arrives. The span's length
@@ -182,22 +174,6 @@ static bool each_may_wrap(const cost_ctx_t *cc, lumiv_t node)
     return cc->any_wrap && node_or_class_states(cc->styles, node, states_wrap);
 }
 
-/* @req UI-31 - each needle is one more real widget (a plain lv_line, flat
- * sibling of the scale), never a nesting level, so the count is arithmetic
- * off the array length alone - no per-tick term, because ticks cost no
- * widget at all (lumilang_build.inc's own comment says why).
- * `LUMILANG_SCALE_MAX_NEEDLES` bounds it the same way the schema's own
- * `maxItems: 4` does, so a malformed document cannot charge past what the
- * schema would ever admit. Split out of cost_walk() (its own CCN gate). */
-static size_t scale_needle_cost(lumiv_t node, int type, int *nodes)
-{
-    if (type != LUMIVV_SCALE) return 0;
-    int n = (int) lumiv_len(lumiv_get(node, LUMIK_SCALE_NEEDLES));
-    if (n > LUMILANG_SCALE_MAX_NEEDLES) n = LUMILANG_SCALE_MAX_NEEDLES;
-    *nodes += n;
-    return (size_t) n * LUMILANG_SCALE_NEEDLE_BYTES;
-}
-
 static size_t cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes)
 {
     if (!lumiv_is_obj(node)) return 0;
@@ -206,7 +182,7 @@ static size_t cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes)
     lumiv_t text = lumiv_get(node, LUMIK_TEXT);
 
     *nodes += 1;
-    size_t own = node_bytes(type) + scale_needle_cost(node, type, nodes);
+    size_t own = node_bytes(type);
     if (type == LUMIVV_LABEL) own += text_bytes(text);
 
     /* A `button` or an `arc` carrying `text` is TWO widgets: build() centres a

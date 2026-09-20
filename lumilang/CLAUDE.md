@@ -12,6 +12,31 @@ licence reasons (LIC-1). `BUDGET.md` was `SPEC.md` section 13 until
 2026-09-06; that section is now a pointer, so an older "SPEC.md section 13"
 citation lands in one hop.
 
+## A POC is marked as one; a permanent change is not built for one caller
+
+the owner's own standing rule: "The lumilang specification is still in flux and
+may grow with POCs, changes by POCs should be identifiable. Changes in
+lumilang should be generalised solutions to specific problems that can be
+reused by other use-cases." Two obligations, not one:
+
+1. **A proof-of-concept addition is marked as one** - a `poc_`-prefixed
+   property name, or an equally clear marker on the requirement entry that
+   adds it - until a second, independently-motivated real caller shows the
+   mechanism actually generalizes. Unmarked, it reads as permanent from the
+   moment it merges, whatever the intent was.
+2. **A change that is not marked `poc_` must already be a generalized
+   solution** to the class of problem it addresses, demonstrated reusable
+   by more than the one use-case that motivated it - not shipped for a
+   single caller and left there.
+
+`needle.nudge` and `scale.scale_needles` (requirements/UI-31.md and
+UI-32.md, both removed 2026-09-20) are the worked example for both halves:
+each was built for exactly one caller, written into the register as a
+permanent capability with neither a `poc_` marker nor a second caller, and
+UI-31's own "three real watchfaces" acceptance line for `scale_needles`
+was never actually met before that happened. `GAPS.md`'s "Proved on one
+document, then over-generalised" section has the detail.
+
 ## Where the renderer is
 
 **The renderer is `panel/main/lumilang.c`, and it is the only one.** This

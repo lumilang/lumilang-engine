@@ -104,22 +104,16 @@ def dial(*, w, h, count, id=None, from_deg=270, to_deg=270, inner=70,
                               "inner": inner, "outer": outer}}, id, style)
 
 
-# @req UI-32
+# @req UI-30
 def hand(*, w, h, value, length, id=None, from_deg=270, to_deg=270,
-         style=None, nudge_ticks=None, nudge_within=15, nudge_shift=35):
+         style=None):
     """A classical dial's needle (UI-30): one `line` node carrying `needle`,
     bound to `value` and sweeping continuously between states (UI-28's
     animation bridge) rather than jumping.
 
-    `nudge_ticks`, given, names a sibling `dial()`'s own `id` - UI-32's
-    proximity effect, "the ticks move a bit inward" as this hand sweeps
-    past them, recomputed fresh every frame so nothing drifts. `w`/`h`: see
-    `dial()`'s own docstring - the identical requirement, the identical
-    reason (a `box`'s children do not inherit `fill`).
+    `w`/`h`: see `dial()`'s own docstring - the identical requirement, the
+    identical reason (a `box`'s children do not inherit `fill`).
     """
     needle = {"value": value, "length": length, "from": from_deg,
               "to": to_deg}
-    if nudge_ticks:
-        needle["nudge"] = {"ticks": nudge_ticks, "within": nudge_within,
-                            "shift": nudge_shift}
     return _tagged({"t": "line", "w": w, "h": h, "needle": needle}, id, style)

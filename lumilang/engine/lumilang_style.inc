@@ -219,33 +219,6 @@ typedef struct line_draw_s {
     int32_t n_min, n_max, n_length, n_from, n_to;
     int32_t n_w, n_h;
     int32_t cur_value;
-    /* `needle.nudge`'s own closed parameter set - a sibling `ticks` line to
-     * nudge, and how. nudge_want is the sibling's stated `id`, read at
-     * build_line_needle() time before the sibling may even exist yet as an
-     * lv_obj (document order is not build order's promise); nudge_obj is
-     * resolved once, by a bounded scan of this needle's own parent's
-     * children after ALL of them are built (build_children() finishes
-     * before build() returns to its own caller), the same "resolve after
-     * the whole set exists" shape LVGL's own event dsc lookup already uses
-     * here. NULL means either no `nudge` was stated or its `ticks` id
-     * matched no sibling - silently, the same as an unmatched `on.tap`
-     * target. @req UI-32 */
-    const char *nudge_want;
-    lv_obj_t *nudge_obj;
-    /* Cached alongside nudge_obj by resolve_line_nudges() (lumilang_build.inc),
-     * the same call that resolves nudge_obj itself - so line_nudge_ticks()
-     * (below), called every animation frame of this needle's own sweep,
-     * reads the sibling's line_draw_t* directly instead of paying a second
-     * line_draw_of() scan on top of the needle's own (see `self`, above).
-     * nudge_obj itself stays, since lv_obj_invalidate() still needs it.
-     * @req UI-32 */
-    struct line_draw_s *nudge_ld;
-    int32_t nudge_within, nudge_shift;
-    /* A `ticks` line's own closed parameter set, cached so a nearby
-     * needle's per-frame nudge can recompute one tick's (angle, inner,
-     * outer) triple fresh - never drifting a shift the way accumulating a
-     * delta onto a previous position would. @req UI-32 */
-    int32_t t_count, t_from, t_to, t_inner, t_outer, t_w, t_h;
     /* `motion: {kind: flow}` @req UI-36 - one infinite lv_anim drives
      * flow_phase_ms around flow_loop_ms; the paint callback places the
      * dots from it, reading the box live. */
@@ -320,17 +293,13 @@ static void line_polar_point(int32_t w, int32_t h, int32_t theta_deg,
     out->y = (lv_value_precise_t) (h / 2 + (int32_t) (r_px * sin(theta)));
 }
 
-/* `from`/`to` wrap the same way arc's own do (SPEC.md: "arc_to below
- * arc_from wraps past 360... equal values are the full circle starting
- * there") - a 12-o'clock-start clock hand is `from`/`to` both 270, not a
- * value past 360, the identical case apply_arc_sweep() (lumilang_style.inc)
- * already special-cases. One mod-360 expression covers both that case and
- * the plain wrap (315 to 45 is the 90 degrees across the top) at once: a
- * zero difference IS the full-circle case, since two angles 360 degrees
- * apart are the same angle. Returns the raw (unmodded) degree a value
- * lands on - line_polar_point() takes cos/sin of it either way, and
- * line_needle_angle_deg() (below) is where a caller comparing two angles
- * mods it down. @req UI-30 */
+/* `from`/`to` wrap the same way arc's own `arc_from`/`arc_to` do (SPEC.md):
+ * a 12-o'clock hand states `from`==`to`==270, not a value past 360, the
+ * identical case `apply_arc_sweep()` already special-cases for arc. One
+ * mod-360 expression covers both a zero-difference full circle and an
+ * ordinary wrap (315 to 45 is 90 degrees across the top) at once. Returns
+ * the raw, unmodded degree - line_polar_point() takes cos/sin of it either
+ * way. @req UI-30 */
 static int32_t line_sweep_angle(int32_t min, int32_t max, int32_t from,
                                 int32_t to, int32_t v)
 {
@@ -368,28 +337,13 @@ static void line_needle_point(int32_t w, int32_t h, int32_t min, int32_t max,
                      length_pct, tip);
 }
 
-/* A needle's own current angle, mod-360 - the shape a nudge's proximity
- * check compares against a tick's angle with, both fed to
- * angular_distance(). Recomputed from cur_value rather than cached: the
- * exec_cb below already keeps cur_value current every frame, and one more
- * int32 field duplicating from+angle would be a second place to forget to
- * update it. @req UI-32 */
-static int32_t line_needle_angle_deg(const line_draw_t *ld)
-{
-    int32_t a = line_sweep_angle(ld->n_min, ld->n_max, ld->n_from, ld->n_to,
-                                 ld->cur_value);
-    return ((a % 360) + 360) % 360;
-}
-
 /* Evenly spaces `count` ticks across `from`..`to`, the same wraparound
  * convention line_sweep_angle() reads: a zero difference (from == to) is
  * the full circle, spaced with no seam (step = range/count, no endpoint
  * shared between the last tick and the first); any other span includes
  * both endpoints (step = range/(count-1), a speedometer dial's first and
- * last marks sit exactly at `from` and `to`). Called at build time (placing
- * every tick) and, unchanged, every frame a nearby needle recomputes one
- * tick's angle fresh for its own nudge - the one formula both read, so
- * neither can drift out of step with the other. @req UI-32 */
+ * last marks sit exactly at `from` and `to`). Called once at build time,
+ * placing every tick. @req UI-32 */
 static int32_t line_tick_angle(int32_t from, int32_t to, int32_t count,
                                int32_t i)
 {
@@ -398,15 +352,6 @@ static int32_t line_tick_angle(int32_t from, int32_t to, int32_t count,
     int32_t step = (diff == 0) ? range / count
                                : (count > 1 ? range / (count - 1) : 0);
     return from + step * i;
-}
-
-/* The shorter way round, 0..180 - a nudge's own `within` is a cone on
- * either side of the needle, not a one-way sweep, and 350 vs 10 degrees is
- * 20 apart, not 340. */
-static int32_t angular_distance(int32_t a, int32_t b)
-{
-    int32_t d = ((a - b) % 360 + 360) % 360;
-    return d > 180 ? 360 - d : d;
 }
 
 /* A plain lv_obj clips a custom draw to its own declared box unless told
@@ -1124,60 +1069,6 @@ static line_draw_t *line_draw_of(lv_obj_t *o)
             return (line_draw_t *) lv_event_dsc_get_user_data(d);
     }
     return NULL;
-}
-
-/* UI-32's proximity effect - "whenever the second hand gets close to the
- * dial lines, they move a bit inward towards the handle" - lives here, not
- * in a second animation of its own: nudge_obj is a SIBLING line (the dial),
- * and this needle's own sweep is the only thing that ever changes which
- * ticks are close. Recomputed fresh every frame from ticks->t_from/t_to/
- * t_count/t_inner/t_outer (never from the tick's own current, possibly
- * already-nudged pt[]) - the same "read the closed parameters, not the
- * last draw" rule build_line_ticks() placed them by, so a hand sweeping
- * back out returns every tick to exactly its resting position rather than
- * a value one nudge-and-unnudge cycle has drifted. line_polar_point() is
- * the shared "set a line node's segment endpoint" primitive named in the
- * brief - the same call build_line_ticks() used to place a tick the first
- * time is what moves it here, called both from resolve_line_nudges()
- * (lumilang_build.inc, so the very first frame already shows the effect, not
- * only after a later value change) and from line_needle_anim_exec_cb()
- * (lumilang.c), every frame of a sweep.
- *
- * `shift` moves BOTH ends inward by the same amount, translating a mark
- * toward the centre rather than shrinking it from one end - shrinking only
- * `outer` inverts the mark the moment shift exceeds outer-inner (a nearer
- * "outer" than "inner"), and reads as the mark growing a stub back out
- * rather than moving. A render_harness render against a bare-hand control
- * document (no `nudge` stated) first caught this the shrink-only way round:
- * with the hand also drawn to a similar radius, the mark it should have
- * shortened was mostly hidden under the hand's own stroke either way, so
- * the wrong formula still produced a plausible-looking frame. @req UI-32 */
-static void line_nudge_ticks(line_draw_t *ld)
-{
-    if (!ld->nudge_obj) return;
-    /* Cached by resolve_line_nudges() (lumilang_build.inc) alongside nudge_obj
-     * itself - a second line_draw_of() scan here, on top of the one this
-     * needle's own animation frame already paid to reach `ld`, would be
-     * wasted work repeated every frame of every sweep. */
-    line_draw_t *ticks = ld->nudge_ld;
-    if (!ticks || ticks->t_count < 2) return;
-    int32_t hand = line_needle_angle_deg(ld);
-    for (int32_t i = 0; i < ticks->t_count; i++) {
-        int32_t angle = line_tick_angle(ticks->t_from, ticks->t_to,
-                                        ticks->t_count, i);
-        int32_t inner = ticks->t_inner, outer = ticks->t_outer;
-        if (angular_distance(hand, angle) <= ld->nudge_within) {
-            inner -= ld->nudge_shift;
-            outer -= ld->nudge_shift;
-            if (inner < 0) inner = 0;
-            if (outer < 0) outer = 0;
-        }
-        line_polar_point(ticks->t_w, ticks->t_h, angle, inner,
-                         &ticks->pt[2 * i]);
-        line_polar_point(ticks->t_w, ticks->t_h, angle, outer,
-                         &ticks->pt[2 * i + 1]);
-    }
-    lv_obj_invalidate(ld->nudge_obj);
 }
 
 /* Not guarded by lv_obj_check_type(): a bare lv_obj is indistinguishable by

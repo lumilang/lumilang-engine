@@ -34,15 +34,13 @@ this and see what it looks like".
   `axis()`. `line`'s first shipped use (#333), and deliberately the
   composite case rather than a bare `line` fixture.
 - `clock-face/` — a classical dial: twelve `line` ticks (`components.py`'s
-  `dial()`) and two hands (`hand()`), hour and minute, each bound to real
-  state (`h12m`/`mm_n`) and each nudging the nearby marks inward as it
-  sweeps past them (UI-32). The tick ring's `ticks` shape (independent
-  radial segments, not a connected polyline) and the shared-anchor,
-  proximity-nudge mechanism both worked out for issue #363's clock face.
+  `dial()`) and three hands (`hand()`), hour, minute and second, each bound
+  to real state (`h12m`/`mm_n`/`sec_n`). The tick ring's `ticks` shape
+  (independent radial segments, not a connected polyline) and the
+  shared-anchor mechanism both worked out for issue #363's clock face.
   `clock-face.state.json` and two further times
   (`clock-face-noon.state.json`, `clock-face-quarter-past-three.state.json`)
-  let a reader set the time and see it reflected; no seconds hand (NOTES.md
-  says why).
+  let a reader set the time and see it reflected.
 - `energy-flow/` — three sources feeding a house: every link is a `line`
   with a `route` (UI-37), so the document names no coordinate and the same
   file draws at 320x240 and 480x320, and each link carries a `flow`

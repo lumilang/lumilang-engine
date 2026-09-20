@@ -157,42 +157,6 @@ def test_ticks(tmp):
                  f"lumilangcheck must refuse it")
 
 
-def doc_dial_and_hand(nudge=True, value=48):
-    """A dial and a hand, both children of one `box` (SPEC.md's overlay,
-    the shared-anchor convention UI-32's own register need cites) - the
-    same shape lumilang/examples/clock-face/ ships, small enough for a pixel
-    test. @req UI-32"""
-    dial = {"t": "line", "id": "dial", "w": 120, "h": 120,
-            "ticks": {"count": 12, "from": 270, "to": 270,
-                      "inner": 70, "outer": 92}}
-    needle = {"value": value, "length": 55, "from": 270, "to": 270}
-    if nudge:
-        needle["nudge"] = {"ticks": "dial", "within": 15, "shift": 35}
-    hand = {"t": "line", "id": "hand", "w": 120, "h": 120, "needle": needle}
-    return {"lumilang": 1, "id": "nudge_probe",
-            "root": {"t": "box", "w": 120, "h": 120,
-                     "children": [dial, hand]}}
-
-
-def test_nudge(tmp):
-    """The proximity effect (UI-32, a remark of the owner that is not kept)
-    must change the framebuffer - the same hand, only `needle.nudge`
-    differing - and lumilangcheck must accept the document that states it.
-    The regression this guards: an early version of line_nudge_ticks()
-    (lumilang_style.inc) shifted only a nudged tick's `outer`, which can
-    invert the mark rather than move it; a render_harness diff against a
-    control document caught it once the test hand no longer overlapped
-    the dial (lumilang/examples/clock-face/NOTES.md has the full account)."""
-    without = render(tmp, "nudge_off", doc_dial_and_hand(nudge=False))
-    with_it = render(tmp, "nudge_on", doc_dial_and_hand(nudge=True))
-    sendable(tmp, "nudge_on", doc_dial_and_hand(nudge=True))
-    if without is None or with_it is None:
-        return
-    if without == with_it:
-        fail("a needle stating `nudge` drew the identical framebuffer to "
-             "one that does not; the nearby tick did not move")
-
-
 def test_points(tmp):
     """`points` is a node property, not a style: a document stating a
     different shape must draw a different picture, and lumilangcheck must
@@ -232,7 +196,6 @@ def main():
         seen = test_paint(tmp)
         test_points(tmp)
         test_ticks(tmp)
-        test_nudge(tmp)
         if a.keep:
             print(f"renders in {tmp}")
     print(f"\nline: {len(CASES)} paint case(s), "

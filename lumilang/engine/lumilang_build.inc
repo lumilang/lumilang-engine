@@ -11,16 +11,13 @@
 
 /* ----------------------------------------------------------------- build -- */
 
-/* @req UI-31 - the schema's own `maxItems`/`maximum` bounds on `scale_needles`
- * and `scale_ticks` (lumilang.schema.json), restated here because the firmware
- * parses the wire document itself and does not re-run jsonschema against it -
- * a build must not trust that every document it is handed already passed
- * lumilangcheck. Ticks cost no extra widget regardless of count (computed in
- * lv_scale's own draw event), so this bound is a sanity ceiling and not a
- * budget one; needles cost one lv_line_create() apiece, and it IS the
- * budget's own ceiling (lumilang_budget.inc's cost_walk()). */
+/* @req UI-31 - the schema's own `maximum` bound on `scale_ticks`
+ * (lumilang.schema.json), restated here because the firmware parses the wire
+ * document itself and does not re-run jsonschema against it - a build must
+ * not trust that every document it is handed already passed lumilangcheck.
+ * Ticks cost no extra widget regardless of count (computed in lv_scale's
+ * own draw event), so this bound is a sanity ceiling, not a budget one. */
 #define LUMILANG_SCALE_MAX_TICKS 121
-#define LUMILANG_SCALE_MAX_NEEDLES 4
 
 /* The three knobs on the `each` object itself. None goes through P(): they
  * describe how the list behaves, not a per-class presentation choice, so a
@@ -436,23 +433,6 @@ static void build_line_needle_value(ctx_t *c, line_draw_t *ld, lumiv_t needle,
     if (state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_NEEDLE, v);
 }
 
-/* `nudge_want` is read now, but resolved to an actual lv_obj_t* only once
- * every sibling under this needle's own parent exists - resolve_line_
- * nudges(), called from build() right after this box's whole child set is
- * built. Split out for the same reason as build_line_needle_value().
- * @req UI-32 */
-static void build_line_needle_nudge(ctx_t *c, line_draw_t *ld, lumiv_t needle)
-{
-    lumiv_t nudge = lumiv_get(needle, LUMIK_NUDGE);
-    if (!lumiv_is_obj(nudge)) return;
-    lumiv_t idv = lumiv_get(nudge, LUMIK_TICKS);
-    lumiv_t withinv = lumiv_get(nudge, LUMIK_WITHIN);
-    lumiv_t shiftv = lumiv_get(nudge, LUMIK_SHIFT);
-    ld->nudge_want = lumiv_is_str(idv) ? name_of(c, idv) : NULL;
-    ld->nudge_within = lumiv_is_num(withinv) ? lumiv_int(withinv, 0) : 0;
-    ld->nudge_shift = lumiv_is_num(shiftv) ? lumiv_int(shiftv, 0) : 0;
-}
-
 static void build_line_needle(ctx_t *c, lv_obj_t *o, lumiv_t node, int32_t w, int32_t h)
 {
     line_draw_t *ld = line_draw_of(o);
@@ -483,20 +463,14 @@ static void build_line_needle(ctx_t *c, lv_obj_t *o, lumiv_t node, int32_t w, in
     ld->n_w = w;
     ld->n_h = h;
     build_line_needle_value(c, ld, needle, o, w, h);
-    build_line_needle_nudge(c, ld, needle);
 }
 
 /* `ticks`'s closed set: `count` independent radial segments, evenly spaced
  * across `from`..`to` (line_tick_angle(), lumilang_style.inc) and each drawn
  * `inner` to `outer` (line_polar_point(), same file) - never a connected
  * polyline (ld->paired, read by line_draw_cb()). Static once built: unlike
- * a needle, nothing stated here is itself a bound value - a NEARBY needle's
- * own `nudge` may still rewrite this line's points on a later frame
- * (line_needle_anim_exec_cb(), lumilang.c), which is why t_count/t_from/t_to/
- * t_inner/t_outer/t_w/t_h are cached on this line's own line_draw_t rather
- * than discarded once drawn: a nudge recomputes one tick's angle fresh from
- * them, the same line_tick_angle() call this function used to place it, so
- * neither can drift out of step with the other. @req UI-32 */
+ * a needle, nothing stated here is itself a bound value, so nothing ever
+ * recomputes a tick's angle after this function places it. @req UI-32 */
 static void build_line_ticks(ctx_t *c, lv_obj_t *o, lumiv_t node, int32_t w, int32_t h)
 {
     line_draw_t *ld = line_draw_of(o);
@@ -528,18 +502,15 @@ static void build_line_ticks(ctx_t *c, lv_obj_t *o, lumiv_t node, int32_t w, int
         c->rep->ignored_props++;
         return;
     }
-    ld->t_count = count;
-    ld->t_from = lumiv_is_num(fromv) ? lumiv_int(fromv, 0) : 0;
-    ld->t_to = lumiv_is_num(tov) ? lumiv_int(tov, 360) : 360;
-    ld->t_inner = lumiv_is_num(innerv) ? lumiv_int(innerv, 0) : 0;
-    ld->t_outer = lumiv_is_num(outerv) ? lumiv_int(outerv, 0) : 0;
-    ld->t_w = w;
-    ld->t_h = h;
+    int32_t from = lumiv_is_num(fromv) ? lumiv_int(fromv, 0) : 0;
+    int32_t to = lumiv_is_num(tov) ? lumiv_int(tov, 360) : 360;
+    int32_t inner = lumiv_is_num(innerv) ? lumiv_int(innerv, 0) : 0;
+    int32_t outer = lumiv_is_num(outerv) ? lumiv_int(outerv, 0) : 0;
     ld->paired = true;
     for (int32_t i = 0; i < count; i++) {
-        int32_t angle = line_tick_angle(ld->t_from, ld->t_to, count, i);
-        line_polar_point(w, h, angle, ld->t_inner, &ld->pt[2 * i]);
-        line_polar_point(w, h, angle, ld->t_outer, &ld->pt[2 * i + 1]);
+        int32_t angle = line_tick_angle(from, to, count, i);
+        line_polar_point(w, h, angle, inner, &ld->pt[2 * i]);
+        line_polar_point(w, h, angle, outer, &ld->pt[2 * i + 1]);
     }
     ld->n = (uint8_t) (count * 2);
     lv_obj_invalidate(o);
@@ -649,42 +620,6 @@ static void build_line_shape(ctx_t *c, lv_obj_t *o, lumiv_t node, int32_t w, int
     else if (lumiv_ok(P(c, node, LUMIK_TREND))) build_line_trend(c, o, node, w, h);
 }
 
-/* Resolved AFTER build_children() returns, when every one of this node's
- * own children - dial and hands alike, a `box`'s shared-anchor overlay
- * (SPEC.md, each child sized to the same box and so sharing the same
- * computed centre) - already exists as a built lv_obj: a needle's
- * `nudge.ticks` names a sibling by `id`, and nothing promises document
- * order puts the dial before the hand. Bounded to DIRECT children only.
- * @req UI-32 */
-static void resolve_line_nudges(lv_obj_t *parent)
-{
-    uint32_t n = lv_obj_get_child_count(parent);
-    for (uint32_t i = 0; i < n; i++) {
-        lv_obj_t *ch = lv_obj_get_child(parent, i);
-        line_draw_t *ld = line_draw_of(ch);
-        if (!ld || !ld->has_needle || !ld->nudge_want || ld->nudge_obj) continue;
-        for (uint32_t j = 0; j < n; j++) {
-            if (j == i) continue;
-            lv_obj_t *sib = lv_obj_get_child(parent, j);
-            const char *sid = (const char *) lv_obj_get_user_data(sib);
-            if (sid && strcmp(sid, ld->nudge_want) == 0) {
-                ld->nudge_obj = sib;
-                /* Cached once, here, alongside nudge_obj: line_nudge_ticks()
-                 * (lumilang_style.inc) runs every frame of this needle's own
-                 * sweep and would otherwise pay a second line_draw_of() scan
-                 * on the sibling every time, on top of its own. */
-                ld->nudge_ld = line_draw_of(sib);
-                break;
-            }
-        }
-        /* Placed against the ticks' resting positions the moment the match
-         * is found, so the very first rendered frame already reflects the
-         * nudge rather than only catching up after the first later value
-         * change. @req UI-32 */
-        if (ld->nudge_obj) line_nudge_ticks(ld);
-    }
-}
-
 /* A stated `w`/`h` always wins; only an absent one gets this kind's own
  * fallback. Shared by every kind whose box would otherwise default to
  * LV_SIZE_CONTENT with nothing inside it to size against (a toggle's
@@ -707,68 +642,12 @@ static lv_scale_mode_t scale_mode_of(lumiv_t mode_v)
     }
 }
 
-/* One flat sibling of the scale - a plain lv_line_create(o), positioned by
- * value the same way lv_example_scale_6.c (LVGL's own clock example) does.
- * @req UI-31 */
-static void build_scale_needle(ctx_t *c, lv_obj_t *o, lumiv_t nd, int32_t smin)
-{
-    lv_obj_t *needle = batch_rearm(lv_line_create(o));
-    int32_t len = lumiv_int(lumiv_get(nd, LUMIK_LENGTH), -20);
-    int32_t w = lumiv_int(lumiv_get(nd, LUMIK_WIDTH), 3);
-    lumiv_t colv = lumiv_get(nd, LUMIK_COLOR);
-    lumiv_t rv = lumiv_get(nd, LUMIK_ROUNDED);
-    bool rounded = !lumiv_ok(rv) || lumiv_is_true(rv);
-    lv_obj_set_style_line_width(needle, w, LV_PART_MAIN);
-    lv_obj_set_style_line_rounded(needle, rounded, LV_PART_MAIN);
-    lv_obj_set_style_line_color(needle,
-        lumiv_ok(colv) ? token_of(colv) : lumilang_token("accent"),
-        LV_PART_MAIN);
-    /* No lumip_entry_t field for a needle's length (patch time needs it
-     * too, in scale_needle_anim_exec_cb - lumilang.c): it does not
-     * change once built, so it rides on a local style property
-     * instead of growing the fixed-size s_fp table for every needle
-     * whether bound or not. LV_STYLE_LENGTH specifically, and not
-     * `user_data`: every widget's user_data already holds its
-     * document id as a bare `const char *` (lumilang_action.inc's
-     * name_of(), read by lumilang_dump.c's tree walker and by every
-     * on_tap/on_change handler) - overwriting it with an encoded
-     * integer crashed the tree dump the moment it tried to read a
-     * needle's "name" back as a string (`Guru Meditation Error:
-     * Load access fault` in lumilang_dump.c's json_str(), on real
-     * QEMU, past a green tinylab - a plain lv_line never reads
-     * LV_STYLE_LENGTH for its own drawing, so it is otherwise inert
-     * scratch storage here, the same way scale_tick_len already
-     * uses it on the scale itself. */
-    lv_obj_set_style_length(needle, len, LV_PART_MAIN);
-
-    lumiv_t val2 = lumiv_get(nd, LUMIK_VALUE);
-    lumiv_t nv = bound(c, val2);
-    int32_t v2 = lumiv_is_num(nv) ? lumiv_int(nv, smin) : smin;
-    lv_scale_set_line_needle_value(o, needle, len, v2);
-    batch_finish(needle);
-    c->rep->nodes++;
-    if (state_binding(val2))
-        lumip_add_value(c, needle, val2, LUMIP_VALUE_SCALE_NEEDLE, v2);
-}
-
-/* Flat siblings of the scale, never nested and never lumilang document
- * children. @req UI-31 */
-static void build_scale_needles(ctx_t *c, lv_obj_t *o, lumiv_t node, int32_t smin)
-{
-    int idx = 0;
-    LUMIV_FOREACH(nd, P(c, node, LUMIK_SCALE_NEEDLES)) {
-        if (idx >= LUMILANG_SCALE_MAX_NEEDLES || !lumiv_is_obj(nd)) break;
-        build_scale_needle(c, o, nd, smin);
-        idx++;
-    }
-}
-
 /* @req UI-31. `scale` carries no single `value` of its own - a dial has a
- * RANGE and any number of needles, not one number - so it takes this block
- * instead of build()'s generic `value` handling above it. Split out of
- * build() itself (lumilang_build.inc's own CCN gate - the same reasoning
- * `value_display` above already follows) once the scale+line merge pushed
- * build() over the complexity gate. */
+ * RANGE, not one number - so it takes this block instead of build()'s
+ * generic `value` handling above it. Split out of build() itself
+ * (lumilang_build.inc's own CCN gate - the same reasoning `value_display`
+ * above already follows) once the scale+line merge pushed build() over the
+ * complexity gate. */
 static void build_scale(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     lumiv_t mode_v = P(c, node, LUMIK_SCALE_MODE);
@@ -800,8 +679,6 @@ static void build_scale(ctx_t *c, lv_obj_t *o, lumiv_t node)
             (uint32_t) lumiv_int(P(c, node, LUMIK_SCALE_ANGLE), 360));
         lv_scale_set_rotation(o, lumiv_int(P(c, node, LUMIK_SCALE_ROTATION), 270));
     }
-
-    build_scale_needles(c, o, node, smin);
 }
 
 /* A label's own long-mode/line-clamp/align handling - split out of
@@ -1259,11 +1136,11 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
         if (k && state_binding(val)) lumip_add_value(c, o, val, k, v);
     }
 
-    /* --- scale: ticks (zero extra objects) and needles (one lv_line each) --
-     * @req UI-31. `scale` carries no single `value` of its own - a dial has a
-     * RANGE and any number of needles, not one number - so it takes the
-     * generic `value` block above not at all and build_scale() instead
-     * (split out below build()'s own CCN gate). */
+    /* --- scale: ticks, zero extra objects --
+     * @req UI-31. `scale` carries no single `value` of its own - a dial has
+     * a RANGE, not one number - so it takes the generic `value` block above
+     * not at all and build_scale() instead (split out below build()'s own
+     * CCN gate). */
     if (t == LUMIVV_SCALE) {
         build_scale(c, o, node);
     }
@@ -1334,7 +1211,6 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
 
     if (hosts_children) {
         build_children(c, o, node, flow);
-        resolve_line_nudges(o);
     }
     c->route_gap = route_gap_outer;
     return o;

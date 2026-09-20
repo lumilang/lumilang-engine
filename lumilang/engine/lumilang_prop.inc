@@ -244,7 +244,6 @@ typedef enum {
     LUMIP_TEXT = 1,    /* a label's own text                                    */
     LUMIP_TEXT_SUB,    /* the label build() makes for an arc's or button's text */
     LUMIP_VALUE_ARC, LUMIP_VALUE_BAR, LUMIP_VALUE_SLIDER, LUMIP_VALUE_TOGGLE,
-    LUMIP_VALUE_SCALE_NEEDLE, /* @req UI-31 - one scale needle's own value      */
     LUMIP_VALUE_LINE_NEEDLE,   /* a `line`'s bound needle tip, @req UI-30       */
     LUMIP_VALUE_LINE_FLOW,     /* a `line`'s flow magnitude, @req UI-36         */
     LUMIP_VALUE_LINE_TREND,    /* a `line`'s newest sample, @req UI-38          */

@@ -50,12 +50,7 @@
           },
           "length": 40,
           "from": 270,
-          "to": 270,
-          "nudge": {
-            "ticks": "dial",
-            "within": 15,
-            "shift": 35
-          }
+          "to": 270
         },
         "id": "hour",
         "s": "hour_style"
@@ -72,12 +67,7 @@
           },
           "length": 62,
           "from": 270,
-          "to": 270,
-          "nudge": {
-            "ticks": "dial",
-            "within": 15,
-            "shift": 35
-          }
+          "to": 270
         },
         "id": "minute",
         "s": "minute_style"
@@ -94,12 +84,7 @@
           },
           "length": 86,
           "from": 270,
-          "to": 270,
-          "nudge": {
-            "ticks": "dial",
-            "within": 15,
-            "shift": 35
-          }
+          "to": 270
         },
         "id": "second",
         "s": "second_style"

@@ -165,3 +165,15 @@ which is renderer work of its own.
 `lumilang.schema.json` carry it, and `lumilang/components.py` now exists with one
 real composite (`lumilang/examples/`'s convention applied to a use `line`
 alone did not have).
+
+## Proved on one document, then over-generalised
+
+`needle.nudge` (UI-32) and `scale.scale_needles` (UI-31) each shipped to
+prove out exactly one production document - `recede.lumi.json`'s second
+hand, `greenglow.lumi.json`'s three hands - and each was then written into
+the register as a permanent, general capability rather than the experiment
+it was. Both removed 2026-09-20: `scale_needles` duplicated what
+`line.needle` already does more generally, and neither ever gained a
+second, independently-motivated caller before this cleanup found them -
+`lumilang/CLAUDE.md`'s "A POC is marked as one; a permanent change is not
+built for one caller" is the standing rule this became.
