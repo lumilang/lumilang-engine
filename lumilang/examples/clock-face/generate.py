@@ -15,6 +15,18 @@ through lumilangcheck.py) let a reader set the time and see it reflected.
 part of this document until it was removed, having proved out on only this
 document and `recede.lumi.json` - not a second, independently-motivated
 caller (lumilang/CLAUDE.md's `poc_` note).
+
+The document was a fixed 200x200 px box until 2026-09-20 - meaningless
+across panels (200 px is 30mm on the bench and 11mm on the densest round
+panel TOUCH.md lists) and never patched by size class. It is now the first
+worked example of SPEC.md section 4's `when` breakpoints. `fill`/`%` were
+tried first and do not work here: render_harness refuses to draw `ticks`/
+`needle` at all unless the `line` node's own `w`/`h` resolve to a concrete
+pixel or millimetre figure (verified by rendering, not assumed - a relative
+size passed lumilangcheck and uicheck alike and drew nothing). Millimetres are
+also what SPEC.md section 3 asks for here regardless: a dial is sized by
+what an eye measures, not by an arbitrary container. NOTES.md has the
+breakpoints' actual numbers and why.
 """
 import sys
 from pathlib import Path
@@ -24,7 +36,45 @@ from components import dial, hand  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
 
-SIZE = 200
+# The dial's own physical diameter, base/round/wide - NOTES.md has the
+# derivation (TOUCH.md rule 13's round-panel inscribed-square budget;
+# wide's spare room).
+DIAL_MM, ROUND_MM, WIDE_MM = "30mm", "15mm", "60mm"
+
+
+def _size_when():
+    """A fresh `when` patch each call - not one shared dict handed to five
+    nodes, which would make an edit to one node's `when` silently reach
+    the other four through the aliased object."""
+    return {"round": {"w": ROUND_MM, "h": ROUND_MM},
+            "wide": {"w": WIDE_MM, "h": WIDE_MM}}
+
+
+def _sized(node):
+    """A dial/hand `line` node, plus the same size breakpoints the
+    enclosing box carries - restated on every child (`dial()`/`hand()`'s
+    own docstrings), since a `box` has no layout of its own to share it."""
+    node["when"] = _size_when()
+    return node
+
+
+def _stroke(color, base_w, round_w=None, wide_w=None):
+    """A style's paint plus its own `line_w` breakpoints - see the
+    `styles` comment in `build_doc()` for why they exist at all."""
+    when = {}
+    if round_w is not None:
+        when["round"] = {"line_w": round_w}
+    if wide_w is not None:
+        when["wide"] = {"line_w": wide_w}
+    return {"line_color": color, "line_w": base_w, "when": when}
+
+
+def _needle(key, max_val, length, id_, style):
+    """An hour/minute/second hand: `hand()`, sized and breakpointed like
+    the dial itself (`_sized()`)."""
+    return _sized(hand(w=DIAL_MM, h=DIAL_MM,
+                        value={"$": key, "min": 0, "max": max_val},
+                        length=length, id=id_, style=style))
 
 
 def build_doc():
@@ -33,26 +83,40 @@ def build_doc():
         "lumilang": 1,
         "id": "clock_face",
         "styles": {
-            "dial_style": {"line_color": "outline", "line_w": 2},
-            "hour_style": {"line_color": "fg", "line_w": 4},
-            "minute_style": {"line_color": "fg", "line_w": 2},
-            "second_style": {"line_color": "accent", "line_w": 1},
+            # `line_w` tracks the dial's own size above: half on `round`
+            # (bar the second hand, already at the 1px hairline floor),
+            # double on `wide`. A stroke width is a constant mm/px figure,
+            # not a percentage of the box the way `ticks`/`needle` already
+            # are, so it does not grow or shrink with the dial on its own -
+            # left alone, the same hairline that reads on the 30mm base
+            # would overwhelm a 15mm round dial and wash out on a 60mm one.
+            "dial_style": _stroke("outline", 2, round_w=1, wide_w=4),
+            "hour_style": _stroke("fg", 4, round_w=2, wide_w=8),
+            "minute_style": _stroke("fg", 2, round_w=1, wide_w=4),
+            "second_style": _stroke("accent", 1, wide_w=2),
         },
         "root": {
-            "t": "box", "w": SIZE, "h": SIZE,
+            "t": "col", "w": "fill", "h": "fill",
+            "align": "center", "justify": "center",
             "children": [
-                dial(w=SIZE, h=SIZE, count=12, id="dial", style="dial_style"),
-                # Shorter and thicker: the hour hand reads at a glance even
-                # where it overlaps the two longer, thinner hands.
-                hand(w=SIZE, h=SIZE, value={"$": "h12m", "min": 0, "max": 720},
-                     length=40, id="hour", style="hour_style"),
-                hand(w=SIZE, h=SIZE, value={"$": "mm_n", "min": 0, "max": 60},
-                     length=62, id="minute", style="minute_style"),
-                # Longest, thinnest, accent-coloured: the sizing
-                # `recede.lumi.json`'s own seconds hand already uses
-                # (NOTES.md). Reaches past the dial's tick band on purpose.
-                hand(w=SIZE, h=SIZE, value={"$": "sec_n", "min": 0, "max": 60},
-                     length=86, id="second", style="second_style"),
+                {
+                    "t": "box", "id": "dial_box", "w": DIAL_MM, "h": DIAL_MM,
+                    "when": _size_when(),
+                    "children": [
+                        _sized(dial(w=DIAL_MM, h=DIAL_MM, count=12,
+                                    id="dial", style="dial_style")),
+                        # Shorter and thicker: the hour hand reads at a
+                        # glance even where it overlaps the two longer,
+                        # thinner hands.
+                        _needle("h12m", 720, 40, "hour", "hour_style"),
+                        _needle("mm_n", 60, 62, "minute", "minute_style"),
+                        # Longest, thinnest, accent-coloured: the sizing
+                        # `recede.lumi.json`'s own seconds hand already
+                        # uses (NOTES.md). Reaches past the dial's tick
+                        # band on purpose.
+                        _needle("sec_n", 60, 86, "second", "second_style"),
+                    ],
+                },
             ],
         },
     }

@@ -4,90 +4,179 @@
   "styles": {
     "dial_style": {
       "line_color": "outline",
-      "line_w": 2
+      "line_w": 2,
+      "when": {
+        "round": {
+          "line_w": 1
+        },
+        "wide": {
+          "line_w": 4
+        }
+      }
     },
     "hour_style": {
       "line_color": "fg",
-      "line_w": 4
+      "line_w": 4,
+      "when": {
+        "round": {
+          "line_w": 2
+        },
+        "wide": {
+          "line_w": 8
+        }
+      }
     },
     "minute_style": {
       "line_color": "fg",
-      "line_w": 2
+      "line_w": 2,
+      "when": {
+        "round": {
+          "line_w": 1
+        },
+        "wide": {
+          "line_w": 4
+        }
+      }
     },
     "second_style": {
       "line_color": "accent",
-      "line_w": 1
+      "line_w": 1,
+      "when": {
+        "wide": {
+          "line_w": 2
+        }
+      }
     }
   },
   "root": {
-    "t": "box",
-    "w": 200,
-    "h": 200,
+    "t": "col",
+    "w": "fill",
+    "h": "fill",
+    "align": "center",
+    "justify": "center",
     "children": [
       {
-        "t": "line",
-        "w": 200,
-        "h": 200,
-        "ticks": {
-          "count": 12,
-          "from": 270,
-          "to": 270,
-          "inner": 70,
-          "outer": 92
-        },
-        "id": "dial",
-        "s": "dial_style"
-      },
-      {
-        "t": "line",
-        "w": 200,
-        "h": 200,
-        "needle": {
-          "value": {
-            "$": "h12m",
-            "min": 0,
-            "max": 720
+        "t": "box",
+        "id": "dial_box",
+        "w": "30mm",
+        "h": "30mm",
+        "when": {
+          "round": {
+            "w": "15mm",
+            "h": "15mm"
           },
-          "length": 40,
-          "from": 270,
-          "to": 270
+          "wide": {
+            "w": "60mm",
+            "h": "60mm"
+          }
         },
-        "id": "hour",
-        "s": "hour_style"
-      },
-      {
-        "t": "line",
-        "w": 200,
-        "h": 200,
-        "needle": {
-          "value": {
-            "$": "mm_n",
-            "min": 0,
-            "max": 60
+        "children": [
+          {
+            "t": "line",
+            "w": "30mm",
+            "h": "30mm",
+            "ticks": {
+              "count": 12,
+              "from": 270,
+              "to": 270,
+              "inner": 70,
+              "outer": 92
+            },
+            "id": "dial",
+            "s": "dial_style",
+            "when": {
+              "round": {
+                "w": "15mm",
+                "h": "15mm"
+              },
+              "wide": {
+                "w": "60mm",
+                "h": "60mm"
+              }
+            }
           },
-          "length": 62,
-          "from": 270,
-          "to": 270
-        },
-        "id": "minute",
-        "s": "minute_style"
-      },
-      {
-        "t": "line",
-        "w": 200,
-        "h": 200,
-        "needle": {
-          "value": {
-            "$": "sec_n",
-            "min": 0,
-            "max": 60
+          {
+            "t": "line",
+            "w": "30mm",
+            "h": "30mm",
+            "needle": {
+              "value": {
+                "$": "h12m",
+                "min": 0,
+                "max": 720
+              },
+              "length": 40,
+              "from": 270,
+              "to": 270
+            },
+            "id": "hour",
+            "s": "hour_style",
+            "when": {
+              "round": {
+                "w": "15mm",
+                "h": "15mm"
+              },
+              "wide": {
+                "w": "60mm",
+                "h": "60mm"
+              }
+            }
           },
-          "length": 86,
-          "from": 270,
-          "to": 270
-        },
-        "id": "second",
-        "s": "second_style"
+          {
+            "t": "line",
+            "w": "30mm",
+            "h": "30mm",
+            "needle": {
+              "value": {
+                "$": "mm_n",
+                "min": 0,
+                "max": 60
+              },
+              "length": 62,
+              "from": 270,
+              "to": 270
+            },
+            "id": "minute",
+            "s": "minute_style",
+            "when": {
+              "round": {
+                "w": "15mm",
+                "h": "15mm"
+              },
+              "wide": {
+                "w": "60mm",
+                "h": "60mm"
+              }
+            }
+          },
+          {
+            "t": "line",
+            "w": "30mm",
+            "h": "30mm",
+            "needle": {
+              "value": {
+                "$": "sec_n",
+                "min": 0,
+                "max": 60
+              },
+              "length": 86,
+              "from": 270,
+              "to": 270
+            },
+            "id": "second",
+            "s": "second_style",
+            "when": {
+              "round": {
+                "w": "15mm",
+                "h": "15mm"
+              },
+              "wide": {
+                "w": "60mm",
+                "h": "60mm"
+              }
+            }
+          }
+        ]
       }
     ]
   }

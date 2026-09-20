@@ -27,8 +27,37 @@ inward as a hand sweeps past them.
   (`lumilang_style.inc`) is why `ticks` must not join consecutive marks the
   way `points` does.
 - **A shared anchor with no new mechanism** - the dial and all three hands
-  are direct children of one 200x200 `box` (SPEC.md's overlay container),
-  so they share one pivot, their own box's centre, by construction.
+  are direct children of one `box` (SPEC.md's overlay container), so they
+  share one pivot, their own box's centre, by construction.
+- **The first worked example of a `when` breakpoint (SPEC.md section 4).**
+  Until 2026-09-20 the whole document was a fixed 200x200 px `box` -
+  meaningless across panels (200 px is 30mm on the bench and 11mm on the
+  1.43" round AMOLED TOUCH.md lists) and unresponsive to any of them.
+  `fill`/`%` were tried first and do not work: render_harness refuses to
+  draw `ticks`/`needle` at all unless the `line` node's own `w`/`h` resolve
+  to a concrete pixel or millimetre figure - verified by rendering, not
+  assumed, since a relative size passed `lumilangcheck`/`uicheck` and still
+  drew nothing (`generate.py`'s own comment has the warning text). The
+  dial's own diameter is millimetres instead (SPEC.md section 3: sized by
+  what an eye measures), patched by two real classes:
+  - **`round`** shrinks it from the 30mm base to 15mm, so it clears the
+    ~16mm inscribed-square budget TOUCH.md rule 13 gives the smallest round
+    panel in its own table (the 1.28" GC9A01, 23mm across) - a fixed 30mm
+    dial would clip past the curve on that panel.
+  - **`wide`** (a long side over 100mm) doubles it to 60mm, since that
+    class has the physical room and a 30mm dial reads small on an 800x480
+    dashboard.
+  Every style's `line_w` is patched the same two ways (half on `round`,
+  double on `wide`) for the same reason `dial()`/`hand()`'s own docstrings
+  give for restating `w`/`h` on every child: a stroke's width is a constant
+  pixel/mm count, not a percentage of the box the way `ticks`/`needle`
+  already are, so left alone it does not track the dial's own size change.
+  Verified by rendering both breakpoints, not just by `lumilangcheck`/
+  `uicheck` passing: a 240x240 @265dpi round panel (`round`+`compact`) and
+  an 800x480 @133dpi rectangular one (`regular`+`wide`) produce visibly
+  different dials - `dial_box` comes out 157x157 px (15.0mm) on the first
+  and 315x315 px (60.2mm) on the second, in the tree dump `uicheck.py`
+  grades, both centred with no clipping.
 - **The seconds hand is the longest, thinnest, and its own colour.** Hour
   (`length=40`, `line_w=4`) and minute (`length=62`, `line_w=2`) both stay
   short of the dial's own `inner=70` tick radius; the second hand
@@ -55,15 +84,27 @@ inward as a hand sweeps past them.
 
 ## Cost
 
-Five nodes (the dial and three hands, plus the `box` wrapper), well inside
-`lumilang/BUDGET.md`'s per-document figures: `lumilangcheck` reports 2,880 B of
-widget pool, unchanged by `nudge`'s removal (nudge cost no widget of its
-own - it was a per-frame computation, not a node). Retained internal DRAM
-dropped from **7,844 B to 6,736 B** (-1,108 B, -14%) purely from no longer
-carrying `nudge`'s own JSON object (three fields, `ticks`/`within`/`shift`,
-on all three hands) in the document text and parsed values - a real,
-measured RAM saving from removing code that never justified its cost,
-reported per CLAUDE.md's RAM discipline rather than assumed.
+Six nodes now (the dial and three hands, the `box` overlay, plus the `col`
+that centres the box on whatever panel it is given - added with the
+`round`/`wide` breakpoints, 2026-09-20), still well inside `lumilang/BUDGET.md`'s
+per-document figures: `lumilangcheck` reports 3,456 B of widget pool and
+13,012 B of internal DRAM retained while this screen is up (measured via
+`lumilangcheck.py examples/clock-face/clock-face.lumi.json --manifest
+manifest.example.json --state examples/clock-face/clock-face.state.json`),
+27-35% of the 36-47 KB a real board has free - the same command names the
+range.
+
+`lumilangcheck` also warns that the `w`/`h`/`when` triple sizing the dial and
+its three hands (`generate.py`'s `_SIZE_WHEN`) is written on 5 nodes and a
+named style would carry it once instead. It already is one constant in
+`generate.py` - the duplication left is in the emitted document, not the
+source - and turning it into an actual shared style would need each `line`
+node to carry no literal `w`/`h` of its own (SPEC.md section 5, "which
+value wins": a node's own property always beats a class it references, so
+one would make the class's `when` dead weight). `dial()`/`hand()`
+(`components.py`) always set `w`/`h` on the node they build - shared with
+`recede.lumi.json` and the `clock-faces` plugin, out of scope for this
+change - so the warning is accepted rather than fixed here.
 
 ## Patch, not rebuild
 
@@ -102,21 +143,26 @@ moving) patches the same way.
 against the generic `manifest.example.json` that carries no
 `designed_for`) reports one error, `TOUCH-14` ("the manifest declares no
 designed_for, so nothing can say whether this panel is one it was drawn
-for") - this document's own panel is a fixed 200x200 square, not a
-full-screen layout designed against a real panel's manifest, so the
-finding is pre-existing and not this document's to fix.
+for"), unchanged by the `round`/`wide` breakpoints above and at both a
+240x240 round and an 800x480 rectangular panel - the document itself now
+adapts to either; `TOUCH-14` is about the generic manifest naming neither,
+which is a property of `manifest.example.json`, not of this document.
 
 ## Look at
 
 ```
 python3 generate.py            # (re)writes clock-face.lumi.json + 3 state files
 python3 generate.py --check    # CI's shape: diff + lumilangcheck (every state), write nothing
-sh ../render.sh clock-face     # writes clock-face.png
+sh ../render.sh clock-face     # the three PNGs
 ```
 
-`clock-face.png`: a twelve-mark dial at 200x200, hour, minute and second
-hands at 10:48:54 - the hour hand short and thick, the minute hand longer
-and thinner, the second hand longest, thinnest and in the accent colour,
-all three in the upper-left quadrant. Every tick mark is now its full,
-resting length - none of them draw inward as a hand passes, since `nudge`
-is gone.
+`clock-face.png` is 200x200 (base/compact-rect, unpatched): a twelve-mark
+dial, hour, minute and second hands at 10:48:54 - the hour hand short and
+thick, the minute hand longer and thinner, the second hand longest,
+thinnest and in the accent colour, all three in the upper-left quadrant.
+Every tick mark is its full, resting length - none of them draw inward as
+a hand passes, since `nudge` is gone. `-800` (800x480, `wide`) is the same
+reading on a visibly bigger, thicker-stroked dial; `-round` (240x240,
+`round`+`compact`) is the same reading on a visibly smaller one, both
+still centred with no clipping - the two breakpoints above, committed so
+a future change to either renders a visible diff instead of nothing.
