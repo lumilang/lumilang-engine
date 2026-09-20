@@ -986,7 +986,7 @@ settings sheet:
 
 | Mode | What is drawn | Inset on every document |
 |---|---|---|
-| `gesture` (default) | nothing; the edge strips of `TOUCH.md` rule 19 | the strips' safe area only |
+| `gesture` (default) | nothing; the edge strips of `TOUCH.md` rule 21 | none - a document draws under them; a node may claim one back with `"gesture": "exclude"` |
 | `buttons` | an opaque bar across the bottom: back, home, settings, each 7 mm | the bar's height, 8 mm |
 | `edge` | one pill hugging the bottom edge, 12 x 7 mm, centred | none |
 

@@ -145,7 +145,7 @@ static lumiv_t parsed_state(const parsed_t *p)
 /* The parsed document stays the CALLER's: the widgets point into it for their
  * ids, so on success the caller keeps it alive as long as they are. */
 static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
-                             lumilang_report_t *report, int32_t inset,
+                             lumilang_report_t *report,
                              bool with_layers, bool record)
 {
     memset(report, 0, sizeof(*report));
@@ -189,14 +189,13 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
      * REGISTERS a container, and settle_virt() realises it after this. */
     batch_begin();
 
-    bool wants_bleed = lumiv_is_true(lumiv_get(doc, LUMIK_BLEED));
-    report->inset = wants_bleed ? 0 : inset;
-    /* Before the children, so the flow lays out inside the padding rather than
-     * being pushed around by one that arrived afterwards. The navigation bar
-     * comes off the bottom whether or not the document bleeds: bleeding is
-     * permission to draw under the TRANSPARENT strips, and the bar is not. */
-    lv_obj_set_style_pad_all(parent, report->inset, LV_PART_MAIN);
-    lv_obj_set_style_pad_bottom(parent, report->inset + s_bar_inset, LV_PART_MAIN);
+    /* Nothing is ever inset for the (transparent) system gesture strips any
+     * more - style_ground() already zeroed every side's padding before every
+     * caller of render_tree() reaches here. Only the opaque navigation bar
+     * still takes space off the bottom, and only that needs setting; before
+     * the children, so the flow lays out inside it rather than being pushed
+     * around by one that arrived afterwards. @req UI-4 */
+    lv_obj_set_style_pad_bottom(parent, s_bar_inset, LV_PART_MAIN);
     /* The parent has no children yet, so this is its batch_finish() and costs a
      * childless refresh rather than a walk of the finished tree. */
     batch_finish(parent);
@@ -219,7 +218,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
          * document on the glass WITH its overlays - a modal taken away by a
          * render that never happened is the half-state DEV-9 is about. */
         layers_clear();
-        build_layers(&c, doc, disp_w, disp_h, report->inset);
+        build_layers(&c, doc, disp_w, disp_h);
     } else if (lumiv_ok(lumiv_get(doc, LUMIK_LAYERS))) {
         /* A sheet is already on the top layer; a layer over a sheet is a stack
          * nothing here would order. */
@@ -255,7 +254,7 @@ static void forget_document(void)
  * may hold whatever build() managed before it gave up. */
 static esp_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_report_t *report)
 {
-    esp_err_t err = render_tree(scr, p, report, s_safe_inset, true, true);
+    esp_err_t err = render_tree(scr, p, report, true, true);
     if (err != ESP_OK) return err;
     /* Layout first: scrolling to an offset means nothing until the content has
      * a height. */
@@ -964,7 +963,7 @@ esp_err_t lumilang_render_into(lv_obj_t *parent, const char *doc_json,
         memset(report, 0, sizeof(*report));
         return err;
     }
-    err = render_tree(parent, &p, report, 0, false, false);
+    err = render_tree(parent, &p, report, false, false);
     if (err != ESP_OK) {
         parsed_free(&p);
         return err;

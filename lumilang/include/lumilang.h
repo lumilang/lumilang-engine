@@ -31,7 +31,6 @@
 typedef struct {
     int  nodes;                       /* how many widgets were actually built */
     int  excluded;                    /* nodes that claimed a gesture strip back */
-    int  inset;                       /* the safe-area inset actually applied */
     int  unknown_types;               /* named in the log; counted here */
     int  ignored_props;
     int  motion_declared;             /* `motion` nodes: declared, not yet drawn */
@@ -188,12 +187,12 @@ bool lumilang_token_known(const char *name);
  * role rather than guessed from a box height. @req UI-11 */
 const char *lumilang_font_role(const lv_font_t *f);
 
-/* The system gesture strips, in device pixels, as a safe-area inset applied to
- * the root of every document that does not say `"bleed": true`. @req UI-4
- *
- * This is what makes "defined once, so all apps can use them" true rather than
- * aspirational: a plugin author declares nothing and changes nothing, and
- * their content is out of the strips because the renderer put it there. */
+/* The system gesture strip width, in device pixels. No document root is
+ * inset by it any more (`bleed` and the automatic inset were removed
+ * 2026-09-20, @req UI-4) - this is read only by `panel/main/ui_wifi.c`'s own
+ * provisioning screen, which is not a LumiLang document and pads itself away
+ * from the strips on purpose, and by the tree dump's `panel.safe` field,
+ * which `lumilang/uicheck.py` needs to grade a `"gesture": "exclude"` claim. */
 void lumilang_set_safe_inset(int px);
 int  lumilang_safe_inset(void);
 

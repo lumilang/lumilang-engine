@@ -49,8 +49,7 @@ static const char *SCRIM_NOTE_BUTTON = "layer scrim: modal, dismiss by a button 
 static const char *SCRIM_NOTE_TAP    = "layer scrim: modal, tap outside emits the dismiss verb";
 
 /* @req UI-8 */
-static void build_layers(ctx_t *c, lumiv_t doc, int32_t disp_w, int32_t disp_h,
-                         int32_t inset)
+static void build_layers(ctx_t *c, lumiv_t doc, int32_t disp_w, int32_t disp_h)
 {
     lumiv_t layers = lumiv_get(doc, LUMIK_LAYERS);
     if (!lumiv_is_arr(layers)) return;
@@ -81,14 +80,12 @@ static void build_layers(ctx_t *c, lumiv_t doc, int32_t disp_w, int32_t disp_h,
         int anchor  = lumiv_is_str(av) ? lumiv_vocab(av) : (int) LUMIVV_CENTER;
         int dismiss = lumiv_is_str(dv) ? lumiv_vocab(dv) : (int) LUMIVV_NONE;
 
-        /* The glass a layer may use - the panel minus the navigation bar - and
-         * inside it the safe-area inset, so a sheet's controls land out of the
-         * strips the way an app's do. */
+        /* The glass a layer may use - the panel minus the navigation bar. Not
+         * inset for the gesture strips, same as any other document root. */
         lv_obj_t *hold = batch_rearm(lv_obj_create(lv_layer_top()));
         lv_obj_remove_style_all(hold);
         lv_obj_set_pos(hold, 0, 0);
         lv_obj_set_size(hold, disp_w, disp_h - s_bar_inset);
-        lv_obj_set_style_pad_all(hold, inset, LV_PART_MAIN);
         lv_obj_remove_flag(hold, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
         /* From the name arena like a node's: the tree dump reads it back off
          * the widget long after this returns. */
@@ -100,7 +97,7 @@ static void build_layers(ctx_t *c, lumiv_t doc, int32_t disp_w, int32_t disp_h,
 
         lv_obj_t *scrim = batch_rearm(lv_obj_create(hold));
         lv_obj_remove_style_all(scrim);
-        lv_obj_set_pos(scrim, -inset, -inset);
+        lv_obj_set_pos(scrim, 0, 0);
         lv_obj_set_size(scrim, disp_w, disp_h - s_bar_inset);
         lv_obj_set_style_bg_color(scrim, lumilang_token("bg"), LV_PART_MAIN);
         lv_obj_set_style_bg_opa(scrim, LV_OPA_60, LV_PART_MAIN);

@@ -42,10 +42,8 @@ static void resolve_classes(ctx_t *c, int32_t w, int32_t h)
     }
 }
 
-/* The width of the system gesture strips, applied to the root of EVERY document
- * by default: a plugin author does not opt in and need not have heard of
- * gestures. The alternative is the version where the newest plugin decides
- * whether the panel's escapes work. `"bleed": true` opts out. @req UI-4 */
+/* The width of the system gesture strips, in device pixels. Not applied to any
+ * document root - see lumilang.h's comment on lumilang_set_safe_inset(). @req UI-4 */
 static int32_t s_safe_inset;
 
 /* ------------------------------------------- what survives a rebuild ------ */

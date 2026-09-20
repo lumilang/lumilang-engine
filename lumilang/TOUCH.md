@@ -410,13 +410,12 @@ the finger gets `LV_EVENT_PRESS_LOST` instead of a click.
 ### What it does cost
 
 **A control whose whole interaction is a drag**: a slider or arc partly in a
-strip works from the middle and is dead from the end. Three answers, in order:
+strip works from the middle and is dead from the end. No document is inset
+for the strips - a document draws to the full panel, always - so there are
+two answers, in order:
 
-1. **The safe area, free to the author.** The renderer insets every
-   document's root by the strip width. A sheet that wants the whole panel
-   says `"bleed": true`.
-2. **Move the control.** Almost always right.
-3. **Claim the rectangle back**, on a node whose drag really needs the edge:
+1. **Move the control.** Almost always right.
+2. **Claim the rectangle back**, on a node whose drag really needs the edge:
 
    ```json
    { "t": "slider", "id": "balance", "w": "fill", "gesture": "exclude" }
