@@ -39,6 +39,7 @@ static const char *TAG = "lumilang";
 #include "lumilang_theme.inc"
 #include "lumilang_prop.inc"
 #include "lumilang_layout.inc"
+#include "lumilang_expr.inc"
 #include "lumilang_style.inc"
 #include "lumilang_action.inc"
 #include "lumilang_virt.inc"

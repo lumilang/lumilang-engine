@@ -20,6 +20,7 @@
 #include <stddef.h>
 #include "esp_err.h"
 #include "lvgl.h"
+#include "lumilang_expr.h"   /* @req UI-42 - the expression evaluator's public API */
 
 /* @req CAP-1 - lumilang_report_t used to carry a second copy of every node id
  * (ids[48][24], 1152 bytes) alongside n_ids. Nothing read it: the ids are

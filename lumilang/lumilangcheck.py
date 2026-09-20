@@ -635,6 +635,254 @@ def check_budget(doc, man, problems):
         problems.append(("info", f"{nodes} nodes ≈ {nodes * per:,} bytes of widget pool"))
 
 
+# --- expression complexity ---------------------------------------------------
+
+#: Mirrors panel/main/lumilang_expr.inc's LUMIEXPR_MAX_INSTR - restated here because
+#: this file cannot read that one, exactly as VIRT_VIEW_LINES above already is
+#: for each_window(). A full clamp+ternary+trig+mod expression -
+#: "i % 5 == 0 ? clamp(cos(i * 360 / total) * 0.5 + 0.5, 0, 1) : 0", the shape
+#: this evaluator actually exists to let an author write - is 20 nodes
+#: (panel/test/test_lumilang_expr.c's fixture_parity() counts it on the real
+#: compiler); 24 leaves headroom for one more term without inviting an
+#: expression that has stopped being "a small formula for one item property".
+EXPR_MAX_NODES = 24
+
+#: Every function this grammar admits, and its exact arity - restated from
+#: panel/main/lumilang_expr.inc's LUMIEXPR_FUNCS table for the same reason as the
+#: cap above.
+_EXPR_FUNCS = {
+    "cos": 1, "sin": 1, "min": 2, "max": 2, "clamp": 3,
+    "floor": 1, "ceil": 1, "round": 1, "abs": 1, "pow": 2, "rand": 1,
+}
+
+
+class ExprError(ValueError):
+    """An expression lumilang_expr.inc's own lumiexpr_compile() would also refuse
+    to compile - malformed syntax, an unknown function, a wrong argument
+    count, or an unknown unit suffix. Never raised for a well-formed
+    expression over the node cap; that is EXPR_MAX_NODES's job, not this
+    one's, the same split budget/syntax problems get everywhere else in this
+    file."""
+
+
+# ASCII-only, matching lumiexpr_is_digit()/lumiexpr_is_alpha() (lumilang_expr.inc)
+# exactly - str.isdigit()/isalpha() accept Unicode digits and letters this
+# schema's own identifiers and numbers never do, which would let this
+# checker admit a source the C compiler refuses.
+def _is_ascii_digit(c):
+    return "0" <= c <= "9"
+
+
+def _is_ascii_alpha(c):
+    return ("a" <= c <= "z") or ("A" <= c <= "Z") or c == "_"
+
+
+def _is_ascii_alnum(c):
+    return _is_ascii_digit(c) or _is_ascii_alpha(c)
+
+
+class _ExprParser:
+    """A counting-only mirror of lumilang_expr.inc's recursive-descent compiler:
+    same grammar, same precedence chain (ternary -> equality -> relational ->
+    additive -> multiplicative -> unary -> primary), same adjacency rule for
+    a unit suffix (`50%` is one literal, `50 % 3` is `50` mod `3`) - but it
+    only counts, one node per literal, variable reference, operator and
+    function application, because that count IS the compiled instruction
+    count on the C side: postfix emits exactly one instruction per AST node,
+    nothing more. It does not evaluate anything or resolve a named binding -
+    counting needs neither.
+    """
+
+    def __init__(self, src):
+        self.s = src
+        self.n = len(src)
+        self.i = 0
+        self.count = 0
+
+    def _skip_ws(self):
+        while self.i < self.n and self.s[self.i] in " \t\r\n":
+            self.i += 1
+
+    def _peek(self):
+        self._skip_ws()
+        return self.s[self.i] if self.i < self.n else ""
+
+    def _node(self):
+        self.count += 1
+
+    def _number(self):
+        start = self.i
+        while self.i < self.n and _is_ascii_digit(self.s[self.i]):
+            self.i += 1
+        if self.i < self.n and self.s[self.i] == ".":
+            self.i += 1
+            if not (self.i < self.n and _is_ascii_digit(self.s[self.i])):
+                raise ExprError("a '.' with no digit after it")
+            while self.i < self.n and _is_ascii_digit(self.s[self.i]):
+                self.i += 1
+        # Adjacency, not _peek(): no whitespace skip between the digits and a
+        # unit suffix, so "50 % 3" is mod and "50%" is one percent literal -
+        # lumiexpr_parse_number()'s (lumilang_expr.inc) own rule, restated.
+        if self.s[self.i:self.i + 2] == "mm":
+            self.i += 2
+        elif self.i < self.n and self.s[self.i] == "%":
+            self.i += 1
+        elif self.i < self.n and _is_ascii_alpha(self.s[self.i]):
+            raise ExprError(f"unknown unit suffix at position {start} - "
+                            f"this schema only has \"mm\" and \"%\", no \"px\"")
+        self._node()
+
+    def _ident(self):
+        start = self.i
+        while self.i < self.n and _is_ascii_alnum(self.s[self.i]):
+            self.i += 1
+        name = self.s[start:self.i]
+        if self._peek() == "(":
+            if name not in _EXPR_FUNCS:
+                raise ExprError(f"unknown function '{name}'")
+            self.i += 1
+            nargs = 0
+            if self._peek() != ")":
+                while True:
+                    self._ternary()
+                    nargs += 1
+                    if self._peek() == ",":
+                        self.i += 1
+                        continue
+                    break
+            if self._peek() != ")":
+                raise ExprError(f"unbalanced '(' in a call to '{name}'")
+            self.i += 1
+            if nargs != _EXPR_FUNCS[name]:
+                raise ExprError(f"'{name}' takes {_EXPR_FUNCS[name]} "
+                                f"argument(s), got {nargs}")
+            self._node()
+            return
+        self._node()   # `i`, `total`, or a named binding - one node either way
+
+    def _primary(self):
+        c = self._peek()
+        if c == "(":
+            self.i += 1
+            self._ternary()
+            if self._peek() != ")":
+                raise ExprError("unbalanced '('")
+            self.i += 1
+            return
+        if _is_ascii_digit(c):
+            self._number()
+            return
+        if _is_ascii_alpha(c):
+            self._ident()
+            return
+        raise ExprError(f"unexpected character {c!r}" if c else "unexpected end of expression")
+
+    def _unary(self):
+        c = self._peek()
+        if c == "-":
+            self.i += 1
+            self._unary()
+            self._node()
+            return
+        if c == "+":
+            self.i += 1
+            self._unary()
+            return
+        self._primary()
+
+    def _mul(self):
+        self._unary()
+        while self._peek() in ("*", "/", "%"):
+            self.i += 1
+            self._unary()
+            self._node()
+
+    def _add(self):
+        self._mul()
+        while self._peek() in ("+", "-"):
+            self.i += 1
+            self._mul()
+            self._node()
+
+    def _rel(self):
+        self._add()
+        while True:
+            self._skip_ws()
+            two = self.s[self.i:self.i + 2]
+            if two in ("<=", ">="):
+                self.i += 2
+            elif self._peek() in ("<", ">"):
+                self.i += 1
+            else:
+                break
+            self._add()
+            self._node()
+
+    def _eq(self):
+        self._rel()
+        while True:
+            self._skip_ws()
+            two = self.s[self.i:self.i + 2]
+            if two in ("==", "!="):
+                self.i += 2
+            else:
+                break
+            self._rel()
+            self._node()
+
+    def _ternary(self):
+        self._eq()
+        if self._peek() == "?":
+            self.i += 1
+            self._ternary()
+            if self._peek() != ":":
+                raise ExprError("ternary is missing its ':'")
+            self.i += 1
+            self._ternary()
+            self._node()
+
+    def parse(self):
+        if self._peek() == "":
+            raise ExprError("expression is empty")
+        self._ternary()
+        if self._peek() != "":
+            raise ExprError("trailing input after a complete expression")
+        return self.count
+
+
+def expr_node_count(src):
+    """Count an expression string's AST nodes the identical way
+    panel/main/lumilang_expr.inc's compiler does - one per literal, variable
+    reference, operator and function application - so a document that
+    exceeds EXPR_MAX_NODES can be refused here, at author time, before it
+    ever reaches a device, the same shape count_nodes() (above) already has
+    for an over-budget `each`. Raises ExprError on anything lumilang_expr.inc's
+    own lumiexpr_compile() would also refuse to compile.
+
+    Parity with the C side is a checked fact, not an assumption:
+    panel/test/test_lumilang_expr.c's fixture_parity() counts the same fixture
+    strings on the real compiler and pins the identical numbers.
+    """
+    return _ExprParser(src).parse()
+
+
+def check_expr(src, where, problems):
+    """One expression string, checked the way every other check_* function
+    in this file appends to `problems`. Not called from anywhere in this
+    file yet - no lumilang.schema.json property carries an expression string
+    today (@req UI-42's own note: deliberately not yet) - kept here, tested,
+    so the day one does, wiring it in is a one-line call to this function
+    rather than a second counting implementation."""
+    try:
+        n = expr_node_count(src)
+    except ExprError as e:
+        problems.append(("expr", f"{where}: {e}"))
+        return
+    if n > EXPR_MAX_NODES:
+        problems.append(("budget", f"{where}: expression has {n} nodes, "
+                                   f"exceeds the cap of {EXPR_MAX_NODES}"))
+
+
 # --- bindings ---------------------------------------------------------------
 
 def bound_keys(doc):

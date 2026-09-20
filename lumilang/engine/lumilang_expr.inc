@@ -1,0 +1,613 @@
+#pragma once
+/* lumilang_expr — a small, embeddable arithmetic-expression evaluator. See
+ * lumilang_expr.h for what this is, why it is hand-rolled rather than a fork
+ * of TinyExpr, and its unit-literal design.
+ *
+ * A PART OF panel/main/lumilang.c, #included by it and never compiled on its
+ * own - the same rule every other lumilang_*.inc carries (see lumilang_layout.inc's
+ * own header for the full statement). Included after lumilang_layout.inc so
+ * mm_to_px() is already visible: an `mm` literal is resolved through it,
+ * never reimplemented here (lumilang_expr.h's own comment on why eval time,
+ * not compile time).
+ *
+ * @req UI-42
+ */
+#ifndef LUMILANG_AMALGAMATION
+#error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
+#endif
+
+#include "lumilang_expr.h"
+
+/* --------------------------------------------------------- opcodes ----- */
+
+/* Internal to this file: lumiexpr_instr_t.op is a plain uint8_t in the public
+ * header so a lumiexpr_t has no dependency on this enum's definition. Grouped
+ * into CONTIGUOUS ranges on purpose - lumiexpr_eval() dispatches by range,
+ * not by a per-op case label, to keep its own complexity low. */
+enum {
+    LUMIEXPR_OP_LIT_PX = 1, LUMIEXPR_OP_LIT_MM, LUMIEXPR_OP_LIT_PCT,        /* literal range */
+    LUMIEXPR_OP_VAR_I, LUMIEXPR_OP_VAR_TOTAL, LUMIEXPR_OP_VAR_TICK,         /* var-triple range */
+    LUMIEXPR_OP_VAR_NAMED,
+    LUMIEXPR_OP_ADD, LUMIEXPR_OP_SUB, LUMIEXPR_OP_MUL, LUMIEXPR_OP_DIV, LUMIEXPR_OP_MOD,
+    LUMIEXPR_OP_EQ, LUMIEXPR_OP_NE, LUMIEXPR_OP_LT, LUMIEXPR_OP_GT, LUMIEXPR_OP_LE, LUMIEXPR_OP_GE,
+    LUMIEXPR_OP_MIN, LUMIEXPR_OP_MAX, LUMIEXPR_OP_POW,                      /* binary range */
+    LUMIEXPR_OP_NEG, LUMIEXPR_OP_COS, LUMIEXPR_OP_SIN, LUMIEXPR_OP_FLOOR, LUMIEXPR_OP_CEIL,
+    LUMIEXPR_OP_ROUND, LUMIEXPR_OP_ABS, LUMIEXPR_OP_RAND,                   /* unary range */
+    LUMIEXPR_OP_TERNARY,
+    LUMIEXPR_OP_CLAMP,
+};
+
+/* ------------------------------------------------------- tokenizing ----- */
+
+static bool lumiexpr_is_digit(char c) { return c >= '0' && c <= '9'; }
+static bool lumiexpr_is_alpha(char c)
+{
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
+}
+static bool lumiexpr_is_alnum(char c) { return lumiexpr_is_digit(c) || lumiexpr_is_alpha(c); }
+static bool lumiexpr_is_space(char c)
+{
+    return c == ' ' || c == '\t' || c == '\n' || c == '\r';
+}
+
+/* Manual digit accumulation, the same shape mm_of() (lumilang_layout.inc)
+ * already uses - a span from the source string, never NUL-terminated, so
+ * strtod() is not an option without a copy this file has no buffer for. */
+static double lumiexpr_accum(const char *start, const char *stop)
+{
+    double whole = 0, frac = 0, scale = 1;
+    const char *p = start;
+    for (; p < stop && lumiexpr_is_digit(*p); p++) whole = whole * 10 + (*p - '0');
+    if (p < stop && *p == '.') {
+        for (p++; p < stop && lumiexpr_is_digit(*p); p++) {
+            frac = frac * 10 + (*p - '0');
+            scale *= 10;
+        }
+    }
+    return whole + frac / scale;
+}
+
+typedef struct {
+    const char *p, *end;
+    lumiexpr_t    *out;
+    lumiexpr_err_t err;
+} lumiexpr_parser_t;
+
+static void lumiexpr_skip_ws(lumiexpr_parser_t *ps)
+{
+    while (ps->p < ps->end && lumiexpr_is_space(*ps->p)) ps->p++;
+}
+
+/* Skips whitespace and returns the char now at ps->p without consuming it -
+ * '\0' at end of input. Every caller that matches this char is responsible
+ * for its own `ps->p++`. */
+static char lumiexpr_peek(lumiexpr_parser_t *ps)
+{
+    lumiexpr_skip_ws(ps);
+    return ps->p < ps->end ? *ps->p : '\0';
+}
+
+/* --------------------------------------------------------- emitting ----- */
+
+/* The one place n_instr is checked against the cap and advanced; every
+ * emit_* below reserves through this rather than repeating the check. */
+static lumiexpr_instr_t *lumiexpr_reserve(lumiexpr_parser_t *ps)
+{
+    if (ps->out->n_instr >= LUMIEXPR_MAX_INSTR) {
+        ps->err = LUMIEXPR_E_TOO_BIG;
+        return NULL;
+    }
+    return &ps->out->instr[ps->out->n_instr++];
+}
+
+static bool lumiexpr_emit(lumiexpr_parser_t *ps, uint8_t op)
+{
+    lumiexpr_instr_t *ins = lumiexpr_reserve(ps);
+    if (!ins) return false;
+    ins->op = op;
+    return true;
+}
+
+static bool lumiexpr_emit_num(lumiexpr_parser_t *ps, uint8_t op, float num)
+{
+    lumiexpr_instr_t *ins = lumiexpr_reserve(ps);
+    if (!ins) return false;
+    ins->op = op;
+    ins->v.num = num;
+    return true;
+}
+
+static bool lumiexpr_emit_var(lumiexpr_parser_t *ps, uint8_t name_idx)
+{
+    lumiexpr_instr_t *ins = lumiexpr_reserve(ps);
+    if (!ins) return false;
+    ins->op = LUMIEXPR_OP_VAR_NAMED;
+    ins->v.name_idx = name_idx;
+    return true;
+}
+
+/* ---------------------------------------------------- recursive descent ---
+ *
+ * One pass, straight into lumiexpr_t.instr[] as postfix - no AST, nothing to
+ * free if a later step refuses. Each parse_X() returns false and sets
+ * ps->err on failure; the chain below is the grammar lumilang_expr.h states:
+ * ternary (lowest) -> equality -> relational -> additive -> multiplicative
+ * -> unary -> primary. */
+
+static bool lumiexpr_parse_ternary(lumiexpr_parser_t *ps);   /* forward: parens recurse into it */
+
+/* The unit suffix, checked by ADJACENCY and not lumiexpr_peek(): "50 % 3"
+ * (space before %) is the mod operator, "50%" (none) is a percent literal -
+ * this reads ps->p directly, with no whitespace skip. */
+static bool lumiexpr_number_suffix(lumiexpr_parser_t *ps, uint8_t *op_out)
+{
+    if (ps->p + 1 < ps->end && ps->p[0] == 'm' && ps->p[1] == 'm') {
+        *op_out = LUMIEXPR_OP_LIT_MM;
+        ps->p += 2;
+        return true;
+    }
+    if (ps->p < ps->end && ps->p[0] == '%') {
+        *op_out = LUMIEXPR_OP_LIT_PCT;
+        ps->p += 1;
+        return true;
+    }
+    if (ps->p < ps->end && lumiexpr_is_alpha(ps->p[0])) {
+        ps->err = LUMIEXPR_E_SYNTAX;   /* an unknown suffix, e.g. "5cm" or "5px" -
+                                      * this schema has no "px": bare is px */
+        return false;
+    }
+    *op_out = LUMIEXPR_OP_LIT_PX;
+    return true;
+}
+
+static bool lumiexpr_parse_number(lumiexpr_parser_t *ps)
+{
+    const char *start = ps->p;
+    while (ps->p < ps->end && lumiexpr_is_digit(*ps->p)) ps->p++;
+    if (ps->p < ps->end && *ps->p == '.') {
+        ps->p++;
+        if (!(ps->p < ps->end && lumiexpr_is_digit(*ps->p))) {
+            ps->err = LUMIEXPR_E_SYNTAX;   /* "5." with no digit after the dot */
+            return false;
+        }
+        while (ps->p < ps->end && lumiexpr_is_digit(*ps->p)) ps->p++;
+    }
+    double val = lumiexpr_accum(start, ps->p);
+    uint8_t op;
+    if (!lumiexpr_number_suffix(ps, &op)) return false;
+    return lumiexpr_emit_num(ps, op, (float) val);
+}
+
+typedef struct {
+    const char *name;
+    uint8_t     op;
+    int         arity;
+} lumiexpr_func_t;
+
+static const lumiexpr_func_t LUMIEXPR_FUNCS[] = {
+    { "cos",   LUMIEXPR_OP_COS,   1 },
+    { "sin",   LUMIEXPR_OP_SIN,   1 },
+    { "min",   LUMIEXPR_OP_MIN,   2 },
+    { "max",   LUMIEXPR_OP_MAX,   2 },
+    { "clamp", LUMIEXPR_OP_CLAMP, 3 },
+    { "floor", LUMIEXPR_OP_FLOOR, 1 },
+    { "ceil",  LUMIEXPR_OP_CEIL,  1 },
+    { "round", LUMIEXPR_OP_ROUND, 1 },
+    { "abs",   LUMIEXPR_OP_ABS,   1 },
+    { "pow",   LUMIEXPR_OP_POW,   2 },
+    { "rand",  LUMIEXPR_OP_RAND,  1 },
+};
+#define LUMIEXPR_N_FUNCS (sizeof(LUMIEXPR_FUNCS) / sizeof(LUMIEXPR_FUNCS[0]))
+
+static const lumiexpr_func_t *lumiexpr_find_func(const char *name, unsigned len)
+{
+    for (unsigned k = 0; k < LUMIEXPR_N_FUNCS; k++) {
+        size_t fl = strlen(LUMIEXPR_FUNCS[k].name);
+        if (fl == len && !strncmp(LUMIEXPR_FUNCS[k].name, name, len)) return &LUMIEXPR_FUNCS[k];
+    }
+    return NULL;
+}
+
+/* `ps->p` is at the '(' of a call to the already-matched function `f`. */
+static bool lumiexpr_parse_call(lumiexpr_parser_t *ps, const lumiexpr_func_t *f)
+{
+    ps->p++;   /* '(' */
+    int nargs = 0;
+    if (lumiexpr_peek(ps) != ')') {
+        for (;;) {
+            if (!lumiexpr_parse_ternary(ps)) return false;
+            nargs++;
+            if (lumiexpr_peek(ps) == ',') {
+                ps->p++;
+                continue;
+            }
+            break;
+        }
+    }
+    if (lumiexpr_peek(ps) != ')') {
+        ps->err = LUMIEXPR_E_SYNTAX;
+        return false;
+    }
+    ps->p++;
+    if (nargs != f->arity) {
+        ps->err = LUMIEXPR_E_SYNTAX;   /* wrong argument count for this function */
+        return false;
+    }
+    return lumiexpr_emit(ps, f->op);
+}
+
+/* Find-or-add a named binding in the compiled expression's own table, and
+ * emit a reference to it - the dedup means "gap+gap" (naming `gap` twice)
+ * costs one table slot, not two. */
+static bool lumiexpr_intern_name(lumiexpr_parser_t *ps, const char *start, unsigned len)
+{
+    if (len >= LUMIEXPR_NAME_LEN) {
+        ps->err = LUMIEXPR_E_NAME_TOO_LONG;
+        return false;
+    }
+    for (uint8_t k = 0; k < ps->out->n_names; k++) {
+        if (strlen(ps->out->names[k]) == len && !strncmp(ps->out->names[k], start, len))
+            return lumiexpr_emit_var(ps, k);
+    }
+    if (ps->out->n_names >= LUMIEXPR_MAX_NAMES) {
+        ps->err = LUMIEXPR_E_TOO_MANY_NAMES;
+        return false;
+    }
+    uint8_t idx = ps->out->n_names++;
+    memcpy(ps->out->names[idx], start, len);
+    ps->out->names[idx][len] = '\0';
+    return lumiexpr_emit_var(ps, idx);
+}
+
+static bool lumiexpr_parse_ident(lumiexpr_parser_t *ps)
+{
+    const char *start = ps->p;
+    while (ps->p < ps->end && lumiexpr_is_alnum(*ps->p)) ps->p++;
+    unsigned len = (unsigned) (ps->p - start);
+
+    if (lumiexpr_peek(ps) == '(') {
+        const lumiexpr_func_t *f = lumiexpr_find_func(start, len);
+        if (!f) {
+            ps->err = LUMIEXPR_E_SYNTAX;   /* not one of the eleven known functions */
+            return false;
+        }
+        return lumiexpr_parse_call(ps, f);
+    }
+    if (len == 1 && start[0] == 'i') return lumiexpr_emit(ps, LUMIEXPR_OP_VAR_I);
+    if (len == 5 && !strncmp(start, "total", 5)) return lumiexpr_emit(ps, LUMIEXPR_OP_VAR_TOTAL);
+    if (len == 4 && !strncmp(start, "tick", 4)) return lumiexpr_emit(ps, LUMIEXPR_OP_VAR_TICK);
+    return lumiexpr_intern_name(ps, start, len);
+}
+
+static bool lumiexpr_parse_primary(lumiexpr_parser_t *ps)
+{
+    char c = lumiexpr_peek(ps);
+    if (c == '(') {
+        ps->p++;
+        if (!lumiexpr_parse_ternary(ps)) return false;
+        if (lumiexpr_peek(ps) != ')') {
+            ps->err = LUMIEXPR_E_SYNTAX;
+            return false;
+        }
+        ps->p++;
+        return true;
+    }
+    if (lumiexpr_is_digit(c)) return lumiexpr_parse_number(ps);
+    if (lumiexpr_is_alpha(c)) return lumiexpr_parse_ident(ps);
+    ps->err = LUMIEXPR_E_SYNTAX;
+    return false;
+}
+
+static bool lumiexpr_parse_unary(lumiexpr_parser_t *ps)
+{
+    char c = lumiexpr_peek(ps);
+    if (c == '-') {
+        ps->p++;
+        if (!lumiexpr_parse_unary(ps)) return false;
+        return lumiexpr_emit(ps, LUMIEXPR_OP_NEG);
+    }
+    if (c == '+') {
+        ps->p++;
+        return lumiexpr_parse_unary(ps);
+    }
+    return lumiexpr_parse_primary(ps);
+}
+
+/* One LEFT-associative infix level: parse `next`, then repeatedly match a
+ * token in `ops` (two-character tokens listed first, so "<=" wins over
+ * "<"), parse `next` again and emit. mul/add/rel/eq below are four
+ * instances of exactly this shape. */
+typedef struct {
+    const char *tok;
+    uint8_t     op;
+} lumiexpr_infix_t;
+
+typedef bool (*lumiexpr_level_fn)(lumiexpr_parser_t *);
+
+static bool lumiexpr_parse_infix_level(lumiexpr_parser_t *ps, lumiexpr_level_fn next,
+                                    const lumiexpr_infix_t *ops, int n_ops)
+{
+    if (!next(ps)) return false;
+    for (;;) {
+        lumiexpr_skip_ws(ps);
+        uint8_t op = 0;
+        size_t adv = 0;
+        for (int k = 0; k < n_ops; k++) {
+            size_t tl = strlen(ops[k].tok);
+            if ((size_t) (ps->end - ps->p) >= tl && !strncmp(ps->p, ops[k].tok, tl)) {
+                op = ops[k].op;
+                adv = tl;
+                break;
+            }
+        }
+        if (!op) break;
+        ps->p += adv;
+        if (!next(ps)) return false;
+        if (!lumiexpr_emit(ps, op)) return false;
+    }
+    return true;
+}
+
+static bool lumiexpr_parse_mul(lumiexpr_parser_t *ps)
+{
+    static const lumiexpr_infix_t ops[] = {
+        { "*", LUMIEXPR_OP_MUL }, { "/", LUMIEXPR_OP_DIV }, { "%", LUMIEXPR_OP_MOD },
+    };
+    return lumiexpr_parse_infix_level(ps, lumiexpr_parse_unary, ops, 3);
+}
+
+static bool lumiexpr_parse_add(lumiexpr_parser_t *ps)
+{
+    static const lumiexpr_infix_t ops[] = { { "+", LUMIEXPR_OP_ADD }, { "-", LUMIEXPR_OP_SUB } };
+    return lumiexpr_parse_infix_level(ps, lumiexpr_parse_mul, ops, 2);
+}
+
+static bool lumiexpr_parse_rel(lumiexpr_parser_t *ps)
+{
+    static const lumiexpr_infix_t ops[] = {
+        { "<=", LUMIEXPR_OP_LE }, { ">=", LUMIEXPR_OP_GE }, { "<", LUMIEXPR_OP_LT }, { ">", LUMIEXPR_OP_GT },
+    };
+    return lumiexpr_parse_infix_level(ps, lumiexpr_parse_add, ops, 4);
+}
+
+static bool lumiexpr_parse_eq(lumiexpr_parser_t *ps)
+{
+    static const lumiexpr_infix_t ops[] = { { "==", LUMIEXPR_OP_EQ }, { "!=", LUMIEXPR_OP_NE } };
+    return lumiexpr_parse_infix_level(ps, lumiexpr_parse_rel, ops, 2);
+}
+
+/* Right-associative: the false-branch recurses at this same level, so
+ * `a?b:c?d:e` groups as `a?b:(c?d:e)`. Both branches always evaluate (no
+ * jump/branch instructions - this stays a straight-line op sequence, per
+ * lumilang_expr.h); each is pure arithmetic so that costs nothing but cycles,
+ * never a wrong answer. */
+static bool lumiexpr_parse_ternary(lumiexpr_parser_t *ps)
+{
+    if (!lumiexpr_parse_eq(ps)) return false;
+    if (lumiexpr_peek(ps) == '?') {
+        ps->p++;
+        if (!lumiexpr_parse_ternary(ps)) return false;
+        if (lumiexpr_peek(ps) != ':') {
+            ps->err = LUMIEXPR_E_SYNTAX;
+            return false;
+        }
+        ps->p++;
+        if (!lumiexpr_parse_ternary(ps)) return false;
+        if (!lumiexpr_emit(ps, LUMIEXPR_OP_TERNARY)) return false;
+    }
+    return true;
+}
+
+lumiexpr_err_t lumiexpr_compile(const char *src, size_t len, lumiexpr_t *out)
+{
+    memset(out, 0, sizeof(*out));
+    lumiexpr_parser_t ps = { .p = src, .end = src + len, .out = out, .err = LUMIEXPR_OK };
+    if (lumiexpr_peek(&ps) == '\0') return LUMIEXPR_E_EMPTY;
+    if (!lumiexpr_parse_ternary(&ps)) return ps.err != LUMIEXPR_OK ? ps.err : LUMIEXPR_E_SYNTAX;
+    if (lumiexpr_peek(&ps) != '\0') return LUMIEXPR_E_SYNTAX;   /* trailing garbage */
+    out->valid = true;
+    return LUMIEXPR_OK;
+}
+
+const char *lumiexpr_strerror(lumiexpr_err_t e)
+{
+    switch (e) {
+    case LUMIEXPR_OK:                 return "ok";
+    case LUMIEXPR_E_SYNTAX:           return "malformed expression syntax";
+    case LUMIEXPR_E_TOO_BIG:          return "expression exceeds the node cap";
+    case LUMIEXPR_E_TOO_MANY_NAMES:   return "expression names too many distinct bindings";
+    case LUMIEXPR_E_NAME_TOO_LONG:    return "a named binding in the expression is too long";
+    case LUMIEXPR_E_EMPTY:            return "expression is empty";
+    }
+    return "unknown expression error";
+}
+
+/* ------------------------------------------------------------ rand() -----
+ *
+ * Chris Wellons' "triple32" finalizer (public domain): a few multiply/xor
+ * rounds, not a sin-based shader trick (known banding/correlation
+ * artifacts) - pure integer arithmetic, so the same seed always hashes to
+ * the same bits on any target. */
+static uint32_t lumiexpr_hash_u32(uint32_t x)
+{
+    x ^= x >> 16;
+    x *= 0x7feb352dU;
+    x ^= x >> 15;
+    x *= 0x846ca68bU;
+    x ^= x >> 16;
+    return x;
+}
+
+/* [0, 1) - a fraction, the same shape a `%` literal resolves to. `fmod`
+ * FIRST: a double's exact-integer range (2^53) is far past uint32_t's, but
+ * casting an out-of-range double straight to an integer type is undefined
+ * behaviour in C - reducing mod 2^32 keeps the later cast always in range,
+ * whatever `seed` itself evaluated to. */
+static double lumiexpr_rand01(double seed)
+{
+    double m = fmod(seed, 4294967296.0);
+    if (m < 0) m += 4294967296.0;
+    uint32_t x = (uint32_t) m;
+    return (double) lumiexpr_hash_u32(x) / 4294967296.0;   /* / 2^32 */
+}
+
+/* Not M_PI: see line_polar_point() (lumilang_style.inc) - glibc/POSIX, not
+ * strict C99, and this file builds under ESP-IDF's newlib too. Restated
+ * because this part cannot read that one's `static` constant. */
+#define LUMIEXPR_PI 3.14159265358979323846
+
+/* ---------------------------------------------------------- evaluating ---
+ *
+ * One instruction, one stack effect. Grouped by the CONTIGUOUS opcode
+ * ranges the enum above declares, and dispatched into three small
+ * per-arity helpers below rather than one large per-op switch, so no one
+ * function's complexity scales with the operator count. */
+
+static double lumiexpr_lit_value(uint8_t op, float num)
+{
+    switch (op) {
+    case LUMIEXPR_OP_LIT_MM:  return (double) mm_to_px((double) num);
+    case LUMIEXPR_OP_LIT_PCT: return (double) num / 100.0;
+    default:               return (double) num;   /* LUMIEXPR_OP_LIT_PX */
+    }
+}
+
+static double lumiexpr_var_value(uint8_t op, int32_t i, int32_t total, uint32_t tick)
+{
+    switch (op) {
+    case LUMIEXPR_OP_VAR_TOTAL: return (double) total;
+    /* A uint32_t converts to double exactly, right up through UINT32_MAX -
+     * only the counter's own wrap loses continuity (lumilang_expr.h). */
+    case LUMIEXPR_OP_VAR_TICK:  return (double) tick;
+    default:                 return (double) i;   /* LUMIEXPR_OP_VAR_I */
+    }
+}
+
+/* Comparisons return the C comparison result directly (0/1, which converts
+ * to 0.0/1.0 as a double) rather than through a ?: - the value already IS
+ * the answer. */
+static double lumiexpr_binop_cmp(uint8_t op, double a, double b)
+{
+    switch (op) {
+    case LUMIEXPR_OP_EQ: return a == b;
+    case LUMIEXPR_OP_NE: return a != b;
+    case LUMIEXPR_OP_LT: return a <  b;
+    case LUMIEXPR_OP_GT: return a >  b;
+    case LUMIEXPR_OP_LE: return a <= b;
+    default:          return a >= b;   /* LUMIEXPR_OP_GE */
+    }
+}
+
+static double lumiexpr_binop(uint8_t op, double a, double b)
+{
+    switch (op) {
+    case LUMIEXPR_OP_ADD: return a + b;
+    case LUMIEXPR_OP_SUB: return a - b;
+    case LUMIEXPR_OP_MUL: return a * b;
+    case LUMIEXPR_OP_DIV: return (b != 0.0) ? a / b : 0.0;
+    case LUMIEXPR_OP_MOD: return (b != 0.0) ? fmod(a, b) : 0.0;
+    case LUMIEXPR_OP_MIN: return (a < b) ? a : b;
+    case LUMIEXPR_OP_MAX: return (a > b) ? a : b;
+    case LUMIEXPR_OP_POW: return pow(a, b);
+    default:           return lumiexpr_binop_cmp(op, a, b);   /* EQ..GE */
+    }
+}
+
+static double lumiexpr_unop(uint8_t op, double a)
+{
+    switch (op) {
+    case LUMIEXPR_OP_NEG:   return -a;
+    case LUMIEXPR_OP_COS:   return cos(a * (LUMIEXPR_PI / 180.0));
+    case LUMIEXPR_OP_SIN:   return sin(a * (LUMIEXPR_PI / 180.0));
+    case LUMIEXPR_OP_FLOOR: return floor(a);
+    case LUMIEXPR_OP_CEIL:  return ceil(a);
+    case LUMIEXPR_OP_ROUND: return floor(a + 0.5);
+    case LUMIEXPR_OP_ABS:   return fabs(a);
+    default:             return lumiexpr_rand01(a);   /* LUMIEXPR_OP_RAND */
+    }
+}
+
+static double lumiexpr_named_value(const lumiexpr_t *e, uint8_t name_idx,
+                                lumiexpr_lookup_fn lookup, void *user)
+{
+    bool found = false;
+    double v = 0.0;
+    const char *nm = e->names[name_idx];
+    if (lookup) v = lookup(user, nm, (unsigned) strlen(nm), &found);
+    return found ? v : 0.0;
+}
+
+/* Which of the enum's contiguous ranges (above) `op` falls in - split out
+ * so lumiexpr_eval() itself dispatches on a plain small-int switch instead of
+ * a chain of compound range comparisons. Order-dependent on the enum's own
+ * declaration order: a new opcode MUST be added inside its group's range,
+ * never after CLAMP - this cascade does not re-check a lower bound, so a
+ * misplaced one is silently reclassified rather than a compile error. */
+typedef enum {
+    LUMIEXPR_KIND_LIT, LUMIEXPR_KIND_VAR, LUMIEXPR_KIND_NAMED,
+    LUMIEXPR_KIND_BINOP, LUMIEXPR_KIND_UNOP, LUMIEXPR_KIND_TERNARY, LUMIEXPR_KIND_CLAMP,
+} lumiexpr_kind_t;
+
+static lumiexpr_kind_t lumiexpr_op_kind(uint8_t op)
+{
+    if (op <= LUMIEXPR_OP_LIT_PCT) return LUMIEXPR_KIND_LIT;
+    if (op <= LUMIEXPR_OP_VAR_TICK) return LUMIEXPR_KIND_VAR;
+    if (op == LUMIEXPR_OP_VAR_NAMED) return LUMIEXPR_KIND_NAMED;
+    if (op <= LUMIEXPR_OP_POW) return LUMIEXPR_KIND_BINOP;
+    if (op <= LUMIEXPR_OP_RAND) return LUMIEXPR_KIND_UNOP;
+    return (op == LUMIEXPR_OP_TERNARY) ? LUMIEXPR_KIND_TERNARY : LUMIEXPR_KIND_CLAMP;
+}
+
+/* `x` clamped to `[lo, hi]`; `lo > hi` clamps to `lo` first, then `hi`,
+ * which always lands on `hi` - a stated, tested behaviour, not left to
+ * fall out of the code. */
+static double lumiexpr_clamp(double x, double lo, double hi)
+{
+    if (x < lo) x = lo;
+    if (x > hi) x = hi;
+    return x;
+}
+
+double lumiexpr_eval(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tick,
+                  lumiexpr_lookup_fn lookup, void *user)
+{
+    if (!e || !e->valid) return 0.0;
+    double stack[LUMIEXPR_MAX_INSTR];
+    int sp = 0;
+    for (uint8_t k = 0; k < e->n_instr; k++) {
+        const lumiexpr_instr_t *ins = &e->instr[k];
+        uint8_t op = ins->op;
+        switch (lumiexpr_op_kind(op)) {
+        case LUMIEXPR_KIND_LIT:
+            stack[sp++] = lumiexpr_lit_value(op, ins->v.num);
+            break;
+        case LUMIEXPR_KIND_VAR:
+            stack[sp++] = lumiexpr_var_value(op, i, total, tick);
+            break;
+        case LUMIEXPR_KIND_NAMED:
+            stack[sp++] = lumiexpr_named_value(e, ins->v.name_idx, lookup, user);
+            break;
+        case LUMIEXPR_KIND_BINOP: {
+            double b = stack[--sp], a = stack[--sp];
+            stack[sp++] = lumiexpr_binop(op, a, b);
+            break;
+        }
+        case LUMIEXPR_KIND_UNOP: {
+            double a = stack[--sp];
+            stack[sp++] = lumiexpr_unop(op, a);
+            break;
+        }
+        case LUMIEXPR_KIND_TERNARY: {
+            double f = stack[--sp], t = stack[--sp], c = stack[--sp];
+            stack[sp++] = (c != 0.0) ? t : f;
+            break;
+        }
+        case LUMIEXPR_KIND_CLAMP: {
+            double hi = stack[--sp], lo = stack[--sp], x = stack[--sp];
+            stack[sp++] = lumiexpr_clamp(x, lo, hi);
+            break;
+        }
+        }
+    }
+    return sp > 0 ? stack[sp - 1] : 0.0;
+}
