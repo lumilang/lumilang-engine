@@ -419,12 +419,40 @@ def check_capability(doc, man, problems):
             problems.append(("capability", f"{path}: each.max {n['each']['max']} exceeds the device's {man.get('each_max', 64)}"))
 
 
+#: Every identifier `{"expr":...}` binds a MEANING other than a named
+#: state key - `i`/`total`/`tick` (lumilang_expr.h) and its own function
+#: names (`_EXPR_FUNCS`, defined below) - so `_expr_names()` can tell
+#: "this identifier is a binding" from "this identifier is the language"
+#: with the identical exclusion list `panel/main/lumilang_expr.inc`'s own
+#: `lumiexpr_parse_ident()` uses. @req UI-43
+_EXPR_NON_BINDING = {"i", "total", "tick"}
+
+
+def _expr_names(src):
+    """Every named binding an expression string references - regex, not a
+    full parse (good enough for bound_keys()'s own "what does this
+    document read" accounting, the identical shape a `{"$":...}` binding
+    already gets from `_keys_read()` below). The negative lookbehind is
+    load-bearing: without it, the `mm`/`%` unit suffix on a literal like
+    `10mm` reads as its own bare identifier - a state key that was never
+    written, adjacency to a digit being exactly what lumilang_expr.inc's own
+    number-then-suffix tokenizer already keys the identical distinction on."""
+    return {m for m in re.findall(r"(?<![0-9.])[A-Za-z_][A-Za-z0-9_]*", src)
+           if m not in _EXPR_NON_BINDING and m not in _EXPR_FUNCS}
+
+
 def _keys_read(v, out):
-    """Every state key a value reads, into `out`."""
+    """Every state key a value reads, into `out`. `{"expr":...}` (UI-43)
+    reads a name the identical way a `{"$":...}` binding does - missing
+    this once already cost `motion`'s own three documents a false
+    "declared but never bound" (this function's own history)."""
     if isinstance(v, dict):
         k = v.get("$")
         if isinstance(k, str) and k and not k.startswith("."):
             out.add(k)
+        e = v.get("expr")
+        if isinstance(e, str):
+            out |= _expr_names(e)
         for x in v.values():
             _keys_read(x, out)
     elif isinstance(v, list):
@@ -647,6 +675,16 @@ def check_budget(doc, man, problems):
 #: expression that has stopped being "a small formula for one item property".
 EXPR_MAX_NODES = 24
 
+#: Mirrors panel/main/lumilang_expr.h's LUMIEXPR_MAX_NAMES/LUMIEXPR_NAME_LEN, for the
+#: identical reason EXPR_MAX_NODES above restates LUMIEXPR_MAX_INSTR - a
+#: distinct-name or name-length refusal is otherwise invisible to this
+#: checker, reaching a device only to freeze that one coordinate at 0
+#: (lumiexpr_eval()'s own "never fails" contract), a document author's silent
+#: skipped-check failure mode this checker exists to catch before it ships.
+#: @req UI-43
+EXPR_MAX_NAMES = 4
+EXPR_NAME_LEN = 16
+
 #: Every function this grammar admits, and its exact arity - restated from
 #: panel/main/lumilang_expr.inc's LUMIEXPR_FUNCS table for the same reason as the
 #: cap above.
@@ -698,6 +736,7 @@ class _ExprParser:
         self.n = len(src)
         self.i = 0
         self.count = 0
+        self.names = set()   # distinct named bindings seen so far, @req UI-43
 
     def _skip_ws(self):
         while self.i < self.n and self.s[self.i] in " \t\r\n":
@@ -758,7 +797,18 @@ class _ExprParser:
                                 f"argument(s), got {nargs}")
             self._node()
             return
-        self._node()   # `i`, `total`, or a named binding - one node either way
+        # `i`/`total`/`tick` bind by rule, never a distinct named binding -
+        # lumilang_expr.inc's own lumiexpr_parse_ident() carves out the identical
+        # three names before falling through to lumiexpr_intern_name(). @req UI-43
+        if name not in ("i", "total", "tick"):
+            if len(name) > EXPR_NAME_LEN - 1:
+                raise ExprError(f"named binding '{name}' is longer than "
+                                f"{EXPR_NAME_LEN - 1} characters")
+            self.names.add(name)
+            if len(self.names) > EXPR_MAX_NAMES:
+                raise ExprError(f"expression references more than "
+                                f"{EXPR_MAX_NAMES} distinct named bindings")
+        self._node()   # `i`, `total`, `tick`, or a named binding - one node either way
 
     def _primary(self):
         c = self._peek()
@@ -2240,13 +2290,40 @@ def check_grad(doc, problems):
                                      f"only one end"))
 
 
+def _check_line_points_expr(doc, problems):
+    """Every `points` coordinate written as `{"expr": ...}` (POC, UI-43) is
+    checked the identical way any other expression string would be -
+    `check_expr()`'s own node-count budget and syntax refusal - the first
+    real caller of a function that has existed, tested and unused, since
+    UI-42 landed. `poc_fill` read on anything but a `points` line is a
+    document error nothing else here catches: `needle`/`ticks` have no
+    closed boundary to fill. @req UI-43"""
+    for path, n in walk_doc(doc):
+        if n.get("t") != "line":
+            continue
+        pts = n.get("points")
+        if isinstance(pts, list):
+            for i, pt in enumerate(pts):
+                if not isinstance(pt, list):
+                    continue
+                for j, coord in enumerate(pt):
+                    if isinstance(coord, dict) and "expr" in coord:
+                        check_expr(coord["expr"], f"{path}.points[{i}][{j}]",
+                                  problems)
+        if n.get("poc_fill") and "points" not in n:
+            problems.append(("warn", f"{path}: `poc_fill` is set but this "
+                                     f"line has no `points` to close into a "
+                                     f"polygon - nothing is filled"))
+
+
 def check_line(doc, problems):
-    """A `line` node's own two checks: which shape wins when a document
-    states more than one, and whether a class's line keys reach a line at
-    all. Split into two functions each check_* other than this one already
-    is one - @req UI-29 @req UI-30 @req UI-32"""
+    """A `line` node's own checks: which shape wins when a document states
+    more than one, whether a class's line keys reach a line at all, and
+    whether an expression-valued point/`poc_fill` is well formed. Split into
+    one function per check - @req UI-29 @req UI-30 @req UI-32 @req UI-43"""
     _check_line_shapes(doc, problems)
     _check_line_style_refs(doc, problems)
+    _check_line_points_expr(doc, problems)
 
 
 def check_layers(doc, problems):

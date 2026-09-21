@@ -25,23 +25,29 @@ moves does so because of what it is - a bound value sweeps, a trend steps.
   travel at the rate the pump reports, and `"hidden": {"$": "brewing", "eq":
   0}` takes it off the screen when no shot is pulling - one line doing three
   things, none of them a coordinate or a duration.
-- **The tank is a real reading now, not just a string.** It started as a
-  caption and a preformatted `tank_txt` ("1.4 L") with no number behind it
-  and no visual fill - a card whose only content was text that happened to
-  look like a measurement. `_tank_card()` now reuses `gauge_card()` - the
-  same row shape the boiler and pressure cards already use - with a
-  vertical `bar` as the graphic: `h: fill` against a `w` narrower than it is
-  tall, so LVGL derives a bottom-up fill with no orientation property
-  stated. `tank_l` (bound `0..TANK_CAPACITY_L`, assumed 2.0 L for a domestic
-  reservoir - 1-2.5 L is the plausible range, and the pre-existing "1.4 L"
-  reading sits comfortably inside it) drives the bar; `tank_txt` still
-  drives the label, the same "numeric drives the visual, string drives the
-  label" split `bar_dbar`/`bar_txt` and `shot_ml`/`shot_txt` already use
-  here, not a new convention. Unlike the boiler and pressure gauges, the
-  tank card **grows** rather than taking the `gaugecard` class's per-size
-  height (a new `gaugecard_fill` style: the same align and gap, no stated
-  height) - the left column has no other grower, the way the right column's
-  `shot` card is its own column's.
+- **The tank is a genuine animated liquid-fill gauge now (UI-43, issue
+  #774), not a plain `bar`.** It went caption -> `bar` -> this in three
+  steps; the `bar` reused `gauge_card()`'s row shape with `h: fill` for a
+  bottom-up fill and no orientation property of its own - accurate as a
+  level, but a flat rectangle, not a tank. `_tank_card()` now calls
+  `components.tank()`: a closed `line` whose points are `{"expr":...}`
+  (UI-42's evaluator, wired into the render path for the first time) -
+  every point's `x` is `i/(total-1)*100` (pure `i`/`total`, evaluated once
+  at build and never touched again - one of UI-43's three trigger classes),
+  every point's `y` reads both `tick` and the live `tank_l` state key
+  directly (no `{"$":...}` wrapper - lumilang_expr resolves a named identifier
+  straight against the state), so the whole line re-evaluates every frame
+  off `tick` (UI-43's `line_pt_expr_run()`, the same "one infinite lv_anim"
+  `flow` already uses) and the wave's own base level tracks `tank_l` for
+  free, in the same expression. `poc_fill` fills the closed polygon those
+  points and the box's own two bottom corners describe. `tank_l`/`tank_txt`
+  keep the same "numeric drives the visual, string drives the label" split
+  `bar_dbar`/`bar_txt` and `shot_ml`/`shot_txt` already use, not a new
+  convention. The tank card still **grows** rather than taking the
+  `gaugecard` class's per-size height (`gaugecard_fill`) - the left column
+  has no other grower, the way the right column's `shot` card is its own
+  column's. POC (lumilang/CLAUDE.md's FMT-3): this card is `tank()`'s, an
+  expression-valued point's, and `poc_fill`'s only real caller.
 - **It draws down across the sequence, not just the settled reading.**
   `_tank_reading(shot_ml)` maps the pour's own `shot_ml` (0 to 36 across the
   sixteen readings) onto a 1.6 L -> 1.4 L level - 80% to 70% of the assumed

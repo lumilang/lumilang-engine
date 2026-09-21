@@ -235,6 +235,21 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
 static luminode_doc_t *s_doc_owned, *s_state_owned;
 static names_t *s_names_owned;   /* one lifetime with the trees: parsed_t */
 
+/* lumilang_internal.h's forward declaration, defined here now that
+ * s_state_owned exists - a tick-driven per-frame point-expression anim
+ * (line_pt_expr_anim_exec_cb(), lumilang_style.inc) has no ctx_t of its own
+ * and reads whatever state last committed instead. Safe: that anim never
+ * runs nested inside fast_patch()'s own synchronous call, so it never
+ * observes a state mid-commit. `user` unused, kept to match
+ * `lumiexpr_lookup_fn`. @req UI-43 */
+static double lumilang_live_state_lookup(void *user, const char *name, unsigned len,
+                                      bool *found)
+{
+    (void) user;
+    lumiv_t state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none();
+    return lumiv_num_lookup(state, name, len, found);
+}
+
 /* on_screen_deleted() is the only caller and carries the argument for why each
  * of these is safe to let go there. NOT used by lumilang_render(), which frees the
  * same things in a different order and keeps the text: on that path the text is
@@ -622,6 +637,25 @@ static void patch_line_trend(lumip_entry_t *e, int32_t v, int *moved)
     (*moved)++;
 }
 
+/* A `line`'s `{"expr":...}` points bound to a name but never `tick`,
+ * recomputed on the state-patch pass rather than a per-frame timer.
+ * `e->binding` is unused (`lumiv_none()`) - recomputing every dynamic point on
+ * this line is cheap regardless of which name moved. Never registered for a
+ * line that also references `tick` - line_pt_expr_run() already covers it.
+ * @req UI-43 */
+static void patch_line_points_expr(lumip_entry_t *e, ctx_t *c, int *moved)
+{
+    line_draw_t *ld = line_draw_of(e->obj);
+    if (!ld || !ld->pt_expr) return;
+    lv_area_t box;
+    lv_obj_get_coords(e->obj, &box);
+    if (line_pt_expr_apply(ld, box.x2 - box.x1, box.y2 - box.y1, lv_tick_get(),
+                           ctx_expr_lookup, (void *) c)) {
+        lv_obj_invalidate(e->obj);
+        (*moved)++;
+    }
+}
+
 static void patch_bar_value(lumip_entry_t *e, int32_t v, int *moved)
 {
     if (lv_bar_get_value(e->obj) != v) {
@@ -700,6 +734,9 @@ static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
         break;
     case LUMIP_VALUE_LINE_TREND:
         patch_line_trend(e, bound_value(c, binding), moved);
+        break;
+    case LUMIP_VALUE_LINE_POINTS:
+        patch_line_points_expr(e, c, moved);
         break;
     case LUMIP_VALUE_TOGGLE:
         patch_toggle_value(e, bound_value(c, binding), moved);

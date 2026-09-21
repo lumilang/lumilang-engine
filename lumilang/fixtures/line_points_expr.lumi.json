@@ -1,0 +1,80 @@
+{
+  "lumilang": 1,
+  "id": "line_points_expr_fixture",
+  "styles": {
+    "ln": {
+      "line_color": "fg",
+      "line_w": 2
+    }
+  },
+  "root": {
+    "t": "col",
+    "w": 240,
+    "h": 210,
+    "children": [
+      {
+        "t": "line",
+        "id": "t_static",
+        "s": "ln",
+        "w": 240,
+        "h": 70,
+        "points": [
+          [
+            0,
+            {
+              "expr": "20+i*30"
+            }
+          ],
+          [
+            100,
+            {
+              "expr": "20+i*30"
+            }
+          ]
+        ]
+      },
+      {
+        "t": "line",
+        "id": "t_tick",
+        "s": "ln",
+        "w": 240,
+        "h": 70,
+        "points": [
+          [
+            0,
+            {
+              "expr": "50+25*sin((tick%2000)/2000*360)"
+            }
+          ],
+          [
+            100,
+            {
+              "expr": "50+25*sin((tick%2000)/2000*360)"
+            }
+          ]
+        ]
+      },
+      {
+        "t": "line",
+        "id": "t_bound",
+        "s": "ln",
+        "w": 240,
+        "h": 70,
+        "points": [
+          [
+            0,
+            {
+              "expr": "lvl"
+            }
+          ],
+          [
+            100,
+            {
+              "expr": "lvl"
+            }
+          ]
+        ]
+      }
+    ]
+  }
+}

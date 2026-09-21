@@ -14,6 +14,8 @@ they land in. The pressure dial is the exception and says why at `GAUGE`.
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from components import tank  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
 
@@ -135,6 +137,9 @@ def _styles():
                             "wide": {"arc_w": "2.4mm"}}},
         "tankbar": {"w": "3mm",
                     "when": {"compact": {"w": "2.4mm"}, "wide": {"w": "6mm"}}},
+        # The wave's own stroke/fill colour (UI-43) - `cool`, the same token
+        # `pour`'s flow already reads as "water" in this document.
+        "tankwave": {"line_color": "cool"},
         # Millimetres, not the 1 px this was: a tick ring stated in device
         # pixels is a hairline at 133 dpi and a heavy mark at 461.
         "dial": {"line_color": "outline", "line_w": "0.3mm"},
@@ -179,15 +184,16 @@ def _pressure_card():
 
 
 def _tank_card():
-    """A vertical `bar` beside the reading, same row shape as the boiler and
-    pressure cards: taller than it is wide, so it fills bottom-up with no
-    orientation property of its own. Unlike them it grows rather than
-    taking a class height, the way this card always has - the left column
-    has no other grower, and the right column's own `shot` card is the
-    same shape for the same reason."""
+    """A liquid-fill `tank()` (UI-43, issue #774) beside the reading, same
+    row shape as the boiler and pressure cards: taller than it is wide, and
+    it grows rather than taking a class height, the way this card always
+    has - the left column has no other grower, and the right column's own
+    `shot` card is the same shape for the same reason. Real per-frame
+    motion off `tick`, not a frozen static ripple: espresso is `tank()`'s
+    only real caller (POC, lumilang/CLAUDE.md's FMT-3)."""
     return gauge_card(
-        {"t": "bar", "id": "tank_bar", "s": "tankbar", "h": "fill",
-         "value": {"$": "tank_l", "min": 0, "max": TANK_CAPACITY_L}},
+        tank(value="tank_l", capacity=TANK_CAPACITY_L, h="fill",
+            style="tankbar", wave_style="tankwave", id="tank_bar"),
         "Tank", {"$": "tank_txt"}, style="gaugecard_fill",
         id="tank",  # `_pour()`'s route names this card's own edge
         grow=1)

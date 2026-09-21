@@ -33,6 +33,11 @@ this and see what it looks like".
   scale built from nine `line` nodes through `lumilang/components.py`'s
   `axis()`. `line`'s first shipped use (#333), and deliberately the
   composite case rather than a bare `line` fixture.
+- `tank-fill/` — `components.py`'s `tank()` (UI-43, issue #774) on its own:
+  a closed `line` whose points are `{"expr":...}`, filled with `poc_fill`,
+  animating for real off `tick` rather than a frozen ripple. `espresso/`'s
+  Water card is the only other real caller - both are POC
+  (lumilang/CLAUDE.md's FMT-3).
 - `clock-face/` — a classical dial: twelve `line` ticks (`components.py`'s
   `dial()`) and three hands (`hand()`), hour, minute and second, each bound
   to real state (`h12m`/`mm_n`/`sec_n`). The tick ring's `ticks` shape

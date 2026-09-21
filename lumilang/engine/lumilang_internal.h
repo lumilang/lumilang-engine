@@ -197,3 +197,51 @@ typedef struct {
 
 static inline lumiv_t doc_node(const ctx_t *c, uint16_t h)
 { return lumiv_of(c->doc, h); }
+
+/* The one body both lumiexpr_lookup_fn implementations below share - resolve
+ * `name` against a state object directly (not through `bound()`, which
+ * reads a document-embedded `{"$":...}` handle; a point-expression's name
+ * is free text in the expression string, never a document handle). @req UI-43 */
+static inline double lumiv_num_lookup(lumiv_t state, const char *name, unsigned len, bool *found)
+{
+    lumiv_t v = lumiv_get_name(state, name, len);
+    *found = lumiv_is_num(v);
+    return *found ? lumiv_dbl(v) : 0.0;
+}
+
+/* A `lumiexpr_lookup_fn` (lumilang_expr.h) bound to a build's or a patch's own
+ * `ctx_t` - the same state `bound()`/`bound_value()` already resolve
+ * against, `user` cast back from `const ctx_t *`. lumilang_internal.h and not
+ * lumilang_expr.h itself: the callback type is lumilang_expr's, but this
+ * particular binding is lumilang's own resolution rule, and every later part
+ * (lumilang_build.inc's build time, lumilang.c's own patch handlers) needs it.
+ * @req UI-43 */
+static double ctx_expr_lookup(void *user, const char *name, unsigned len, bool *found)
+{
+    return lumiv_num_lookup(((const ctx_t *) user)->state, name, len, found);
+}
+
+/* The same lookup, for a caller with no `ctx_t` of its own - a `tick`-driven
+ * per-frame animation callback (lumilang_style.inc), which runs independently
+ * of any build/patch call and so never races one: lumilang.c's own patch cycle
+ * is synchronous, not reentered from LVGL's animation refresh. Declared
+ * here so an earlier-included part may call it; defined in lumilang.c's own
+ * body, once `s_state_owned` exists (this amalgamation's parts read what an
+ * EARLIER part defined, never a later one - see lumilang.c's own comment on
+ * `#include` order). `user` is unused; kept only to match `lumiexpr_lookup_fn`. */
+static double lumilang_live_state_lookup(void *user, const char *name, unsigned len,
+                                      bool *found);
+
+/* A point-expression's raw evaluated result, clamped to the 0-100 percentage
+ * scale a literal point coordinate is already schema-bound to - the range
+ * check `lumiexpr_eval()` itself never gives a device-side caller (a NaN or an
+ * out-of-range result, from a document that skipped or outran lumilangcheck's
+ * own budget/parity checks, is otherwise UB the moment it reaches lround()).
+ * The double-negation catches NaN too: `NaN >= 0.0` is false, so `!(...)`
+ * is true, same as any other out-of-range value. @req UI-43 */
+static inline double line_pt_clamp_pct(double pct)
+{
+    if (!(pct >= 0.0)) return 0.0;
+    if (!(pct <= 100.0)) return 100.0;
+    return pct;
+}

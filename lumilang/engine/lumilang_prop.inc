@@ -247,6 +247,14 @@ typedef enum {
     LUMIP_VALUE_LINE_NEEDLE,   /* a `line`'s bound needle tip, @req UI-30       */
     LUMIP_VALUE_LINE_FLOW,     /* a `line`'s flow magnitude, @req UI-36         */
     LUMIP_VALUE_LINE_TREND,    /* a `line`'s newest sample, @req UI-38          */
+    /* a `line`'s `{"expr":...}` points that reference a named binding but
+     * never `tick`: `e->binding` is unused (lumiv_none()) - which of possibly
+     * several names moved is not tracked, the whole line's points are
+     * simply recomputed. A line with any tick-referencing point instead
+     * runs line_pt_expr_run()'s own per-frame anim, which already
+     * recomputes every point of that line, so this kind is never added for
+     * one. @req UI-43 */
+    LUMIP_VALUE_LINE_POINTS,
     LUMIP_HEIGHT,      /* a box's bound `h`, in pixels, @req UI-41              */
     LUMIP_DISABLED,    /* LV_STATE_DISABLED                                     */
     LUMIP_COND,        /* structural: this must resolve the same way again      */

@@ -1,0 +1,121 @@
+{
+  "lumilang": 1,
+  "id": "tank_fill",
+  "styles": {
+    "card": {
+      "bg": "surface",
+      "radius": "1.5mm",
+      "pad": "1.2mm"
+    },
+    "title": {
+      "font": "lg",
+      "color": "fg"
+    },
+    "outline": {
+      "border_w": 1,
+      "border": "outline",
+      "radius": "1mm"
+    },
+    "wave": {
+      "line_color": "cool"
+    }
+  },
+  "root": {
+    "t": "col",
+    "w": "fill",
+    "h": "fill",
+    "pad": "1.5mm",
+    "gap": "1mm",
+    "align": "center",
+    "children": [
+      {
+        "t": "label",
+        "id": "title",
+        "s": "title",
+        "text": "Tank"
+      },
+      {
+        "t": "box",
+        "children": [
+          {
+            "t": "line",
+            "poc_fill": true,
+            "points": [
+              [
+                {
+                  "expr": "i/(total-1)*100"
+                },
+                {
+                  "expr": "96 - ((tank_l/1.0)*80) - 4*sin((tick%3000)/3000*360 + i*51)"
+                }
+              ],
+              [
+                {
+                  "expr": "i/(total-1)*100"
+                },
+                {
+                  "expr": "96 - ((tank_l/1.0)*80) - 4*sin((tick%3000)/3000*360 + i*51)"
+                }
+              ],
+              [
+                {
+                  "expr": "i/(total-1)*100"
+                },
+                {
+                  "expr": "96 - ((tank_l/1.0)*80) - 4*sin((tick%3000)/3000*360 + i*51)"
+                }
+              ],
+              [
+                {
+                  "expr": "i/(total-1)*100"
+                },
+                {
+                  "expr": "96 - ((tank_l/1.0)*80) - 4*sin((tick%3000)/3000*360 + i*51)"
+                }
+              ],
+              [
+                {
+                  "expr": "i/(total-1)*100"
+                },
+                {
+                  "expr": "96 - ((tank_l/1.0)*80) - 4*sin((tick%3000)/3000*360 + i*51)"
+                }
+              ],
+              [
+                {
+                  "expr": "i/(total-1)*100"
+                },
+                {
+                  "expr": "96 - ((tank_l/1.0)*80) - 4*sin((tick%3000)/3000*360 + i*51)"
+                }
+              ],
+              [
+                {
+                  "expr": "i/(total-1)*100"
+                },
+                {
+                  "expr": "96 - ((tank_l/1.0)*80) - 4*sin((tick%3000)/3000*360 + i*51)"
+                }
+              ],
+              [
+                {
+                  "expr": "i/(total-1)*100"
+                },
+                {
+                  "expr": "96 - ((tank_l/1.0)*80) - 4*sin((tick%3000)/3000*360 + i*51)"
+                }
+              ]
+            ],
+            "s": "wave",
+            "w": "30mm",
+            "h": "30mm"
+          }
+        ],
+        "w": "30mm",
+        "h": "30mm",
+        "s": "outline",
+        "id": "tank_wave"
+      }
+    ]
+  }
+}

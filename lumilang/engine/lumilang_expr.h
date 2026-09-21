@@ -63,6 +63,11 @@ typedef struct {
  * node/item, and it is torn down for free when that struct is. */
 typedef struct {
     bool          valid;              /* false: compile failed, do not eval */
+    /* Set at compile time, alongside `names`/`n_names`: a caller classifying
+     * a compiled expression (continuous per-frame re-evaluation vs. only on
+     * a named binding's own change vs. genuinely static) needs both without
+     * re-walking `instr[]` itself. @req UI-43 */
+    bool          uses_tick;
     uint8_t       n_instr;
     uint8_t       n_names;
     lumiexpr_instr_t instr[LUMIEXPR_MAX_INSTR];

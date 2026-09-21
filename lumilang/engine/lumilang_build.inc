@@ -394,6 +394,103 @@ static line_draw_t *line_draw_init(ctx_t *c, lumiv_t node, lv_obj_t *o)
     return ld;
 }
 
+/* A `points` coordinate that is `{"expr": "..."}` (POC, UI-43), compiled.
+ * False for a plain literal or a malformed object - `*out` is left
+ * uninitialized in that case, the caller's cue to fall back to 0 exactly
+ * as a non-numeric literal coordinate already does. A compile failure is
+ * reported rather than silent (unless `report` is false: build_line_points()
+ * compiles each expression twice, classify then seed, and only the second
+ * pass's failure should count against `ignored_props`/the log) - `lumilangcheck`
+ * (`check_expr()`) is meant to catch this at author time; a device reading a
+ * document that skipped that check still needs a defined outcome. */
+static bool line_pt_coord_expr(ctx_t *c, lumiv_t coord, lumiexpr_t *out, bool report)
+{
+    if (!lumiv_is_obj(coord)) return false;
+    lumiv_t e = lumiv_get(coord, LUMIK_EXPR);
+    if (!lumiv_is_str(e)) return false;
+    unsigned len = 0;
+    const char *src = lumiv_span(e, &len);
+    lumiexpr_err_t err = lumiexpr_compile(src, len, out);
+    if (err != LUMIEXPR_OK) {
+        if (report) {
+            ESP_LOGW(TAG, "line point expression: %s", lumiexpr_strerror(err));
+            c->rep->ignored_props++;
+        }
+        return false;
+    }
+    return true;
+}
+
+/* True: `e` needs its own re-evaluation trigger - `tick`, or a named
+ * binding - rather than being a one-off value baked into `ld->pt[]` at
+ * build and never touched again. @req UI-43 */
+static bool line_pt_coord_dynamic(const lumiexpr_t *e)
+{
+    return e->uses_tick || e->n_names > 0;
+}
+
+/* Pass 1 of build_line_points(): how many of this line's coordinates are
+ * dynamic (so ld->pt_expr can be allocated to exactly that size), and
+ * whether any references `tick` (so the caller knows which of the two
+ * triggers to wire up). @req UI-43 */
+static uint8_t line_pt_classify(ctx_t *c, lumiv_t pts, unsigned n, bool *any_tick)
+{
+    uint8_t n_dyn = 0;
+    *any_tick = false;
+    unsigned i = 0;
+    LUMIV_FOREACH(pt, pts) {
+        if (i >= n) break;
+        for (uint8_t coord = 0; coord < 2; coord++) {
+            lumiexpr_t tmp;
+            if (line_pt_coord_expr(c, lumiv_at(pt, coord), &tmp, false) && line_pt_coord_dynamic(&tmp)) {
+                *any_tick |= tmp.uses_tick;
+                n_dyn++;
+            }
+        }
+        i++;
+    }
+    return n_dyn;
+}
+
+/* Pass 2: every coordinate (literal, static-once, or a dynamic entry's own
+ * seed) into `ld->pt[]`, and every dynamic one also into `ld->pt_expr[]`
+ * (sized to `n_dyn` by the caller). Returns how many it actually stored -
+ * matches `n_dyn` unless `ld->pt_expr` is NULL (the allocation failed).
+ * @req UI-43 */
+static uint8_t line_pt_seed(ctx_t *c, line_draw_t *ld, lumiv_t pts, unsigned n,
+                            int32_t w, int32_t h, uint8_t n_dyn)
+{
+    uint8_t next_dyn = 0;
+    unsigned i = 0;
+    LUMIV_FOREACH(pt, pts) {
+        if (i >= n) break;
+        for (uint8_t coord = 0; coord < 2; coord++) {
+            lumiv_t raw = lumiv_at(pt, coord);
+            int32_t box = coord ? h : w;
+            lv_value_precise_t *dst = coord ? &ld->pt[i].y : &ld->pt[i].x;
+            lumiexpr_t e;
+            if (lumiv_is_num(raw)) {
+                *dst = (lv_value_precise_t) (lumiv_int(raw, 0) * box / 100);
+            } else if (line_pt_coord_expr(c, raw, &e, true)) {
+                double pct = lumiexpr_eval(&e, (int32_t) i, (int32_t) n, lv_tick_get(),
+                                        ctx_expr_lookup, (void *) c);
+                pct = line_pt_clamp_pct(pct);
+                *dst = (lv_value_precise_t) lround(pct * box / 100.0);
+                if (line_pt_coord_dynamic(&e) && ld->pt_expr && next_dyn < n_dyn) {
+                    ld->pt_expr[next_dyn].pt_idx = (uint8_t) i;
+                    ld->pt_expr[next_dyn].coord = coord;
+                    ld->pt_expr[next_dyn].expr = e;
+                    next_dyn++;
+                }
+            } else {
+                *dst = 0;
+            }
+        }
+        i++;
+    }
+    return next_dyn;
+}
+
 /* A line's vertices, percentages of the box `build()` just sized, converted
  * to the pixels line_draw_cb() (lumilang_style.inc) draws - never a raw screen
  * coordinate, the document only ever states a fraction of its own box.
@@ -405,6 +502,10 @@ static line_draw_t *line_draw_init(ctx_t *c, lumiv_t node, lv_obj_t *o)
  * or millimetres for `points` to mean anything - `lumilangcheck` says nothing
  * about this yet (a runtime-only degradation, reported and not silent, the
  * same shape every other ignored property already is). @req UI-29 */
+
+/* A coordinate may also be `{"expr":...}` (POC, UI-43), read on the same
+ * 0-100 scale - see line_pt_coord_expr()/line_pt_coord_dynamic() above for
+ * the classification this function seeds ld->pt_expr[] from. */
 static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, int32_t w, int32_t h)
 {
     line_draw_t *ld = line_draw_of(o);
@@ -435,17 +536,22 @@ static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, int32_t w, in
         c->rep->ignored_props++;
         return;
     }
-    unsigned i = 0;
-    LUMIV_FOREACH(pt, pts) {
-        if (i >= n) break;
-        lumiv_t px = lumiv_at(pt, 0), py = lumiv_at(pt, 1);
-        int xp = lumiv_is_num(px) ? lumiv_int(px, 0) : 0;
-        int yp = lumiv_is_num(py) ? lumiv_int(py, 0) : 0;
-        ld->pt[i].x = (lv_value_precise_t) (xp * w / 100);
-        ld->pt[i].y = (lv_value_precise_t) (yp * h / 100);
-        i++;
+
+    bool any_tick;
+    uint8_t n_dyn = line_pt_classify(c, pts, n, &any_tick);
+    if (n_dyn > 0) {
+        ld->pt_expr = calloc(n_dyn, sizeof(*ld->pt_expr));
+        if (!ld->pt_expr) {
+            ESP_LOGW(TAG, "line: no memory for %u dynamic point(s); frozen", n_dyn);
+            c->rep->ignored_props++;
+            n_dyn = 0;
+        }
     }
+    ld->n_pt_expr = line_pt_seed(c, ld, pts, n, w, h, n_dyn);
     ld->n = (uint8_t) n;
+    if (any_tick) line_pt_expr_run(ld);
+    else if (ld->n_pt_expr > 0) lumip_add(c, o, lumiv_none(), LUMIP_VALUE_LINE_POINTS, false);
+    ld->fill = lumiv_is_true(P(c, node, LUMIK_POC_FILL));
     lv_obj_invalidate(o);
 }
 

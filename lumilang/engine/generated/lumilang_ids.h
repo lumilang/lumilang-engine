@@ -104,23 +104,25 @@ enum lumilang_key {
     LUMIK_SCALE_ANGLE               = 91,   /* "scale_angle" */
     LUMIK_SCALE_ROTATION            = 92,   /* "scale_rotation" */
     LUMIK_POINTS                    = 93,   /* "points" */
-    LUMIK_NEEDLE                    = 94,   /* "needle" */
-    LUMIK_TICKS                     = 95,   /* "ticks" */
-    LUMIK_ROUTE                     = 96,   /* "route" */
-    LUMIK_TREND                     = 97,   /* "trend" */
-    LUMIK_LENGTH                    = 98,   /* "length" */
-    LUMIK_FROM                      = 99,   /* "from" */
-    LUMIK_TO                        = 100,   /* "to" */
-    LUMIK_COUNT                     = 101,   /* "count" */
-    LUMIK_INNER                     = 102,   /* "inner" */
-    LUMIK_OUTER                     = 103,   /* "outer" */
-    LUMIK_SHAPE                     = 104,   /* "shape" */
-    LUMIK_THEN                      = 105,   /* "then" */
-    LUMIK_ELSE                      = 106,   /* "else" */
-    LUMIK_PROP                      = 107,   /* "prop" */
-    LUMIK_MS                        = 108,   /* "ms" */
-    LUMIK_KIND                      = 109,   /* "kind" */
-    LUMIK__COUNT = 110,
+    LUMIK_POC_FILL                  = 94,   /* "poc_fill" */
+    LUMIK_NEEDLE                    = 95,   /* "needle" */
+    LUMIK_TICKS                     = 96,   /* "ticks" */
+    LUMIK_ROUTE                     = 97,   /* "route" */
+    LUMIK_TREND                     = 98,   /* "trend" */
+    LUMIK_EXPR                      = 99,   /* "expr" */
+    LUMIK_LENGTH                    = 100,   /* "length" */
+    LUMIK_FROM                      = 101,   /* "from" */
+    LUMIK_TO                        = 102,   /* "to" */
+    LUMIK_COUNT                     = 103,   /* "count" */
+    LUMIK_INNER                     = 104,   /* "inner" */
+    LUMIK_OUTER                     = 105,   /* "outer" */
+    LUMIK_SHAPE                     = 106,   /* "shape" */
+    LUMIK_THEN                      = 107,   /* "then" */
+    LUMIK_ELSE                      = 108,   /* "else" */
+    LUMIK_PROP                      = 109,   /* "prop" */
+    LUMIK_MS                        = 110,   /* "ms" */
+    LUMIK_KIND                      = 111,   /* "kind" */
+    LUMIK__COUNT = 112,
 };
 
 /* A value drawn from a closed vocabulary the schema states, or
@@ -240,7 +242,7 @@ enum lumilang_value {
 
 /* What the generator found in the schema. A test asserts these, so
  * a schema that grows a key without a regeneration is caught. */
-#define LUMILANG_N_KEYS      108
+#define LUMILANG_N_KEYS      110
 #define LUMILANG_N_VALUES    92
 #define LUMILANG_N_PATTERNS  6
 #define LUMILANG_N_VOCABS    21

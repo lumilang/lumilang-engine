@@ -97,6 +97,9 @@
         }
       }
     },
+    "tankwave": {
+      "line_color": "cool"
+    },
     "dial": {
       "line_color": "outline",
       "line_w": "0.3mm"
@@ -262,15 +265,84 @@
                 },
                 "children": [
                   {
-                    "t": "bar",
-                    "id": "tank_bar",
-                    "s": "tankbar",
+                    "t": "box",
+                    "children": [
+                      {
+                        "t": "line",
+                        "poc_fill": true,
+                        "points": [
+                          [
+                            {
+                              "expr": "i/(total-1)*100"
+                            },
+                            {
+                              "expr": "96 - ((tank_l/2.0)*80) - 4*sin((tick%3000)/3000*360 + i*51)"
+                            }
+                          ],
+                          [
+                            {
+                              "expr": "i/(total-1)*100"
+                            },
+                            {
+                              "expr": "96 - ((tank_l/2.0)*80) - 4*sin((tick%3000)/3000*360 + i*51)"
+                            }
+                          ],
+                          [
+                            {
+                              "expr": "i/(total-1)*100"
+                            },
+                            {
+                              "expr": "96 - ((tank_l/2.0)*80) - 4*sin((tick%3000)/3000*360 + i*51)"
+                            }
+                          ],
+                          [
+                            {
+                              "expr": "i/(total-1)*100"
+                            },
+                            {
+                              "expr": "96 - ((tank_l/2.0)*80) - 4*sin((tick%3000)/3000*360 + i*51)"
+                            }
+                          ],
+                          [
+                            {
+                              "expr": "i/(total-1)*100"
+                            },
+                            {
+                              "expr": "96 - ((tank_l/2.0)*80) - 4*sin((tick%3000)/3000*360 + i*51)"
+                            }
+                          ],
+                          [
+                            {
+                              "expr": "i/(total-1)*100"
+                            },
+                            {
+                              "expr": "96 - ((tank_l/2.0)*80) - 4*sin((tick%3000)/3000*360 + i*51)"
+                            }
+                          ],
+                          [
+                            {
+                              "expr": "i/(total-1)*100"
+                            },
+                            {
+                              "expr": "96 - ((tank_l/2.0)*80) - 4*sin((tick%3000)/3000*360 + i*51)"
+                            }
+                          ],
+                          [
+                            {
+                              "expr": "i/(total-1)*100"
+                            },
+                            {
+                              "expr": "96 - ((tank_l/2.0)*80) - 4*sin((tick%3000)/3000*360 + i*51)"
+                            }
+                          ]
+                        ],
+                        "s": "tankwave",
+                        "h": "fill"
+                      }
+                    ],
                     "h": "fill",
-                    "value": {
-                      "$": "tank_l",
-                      "min": 0,
-                      "max": 2.0
-                    }
+                    "s": "tankbar",
+                    "id": "tank_bar"
                   },
                   {
                     "t": "col",

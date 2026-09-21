@@ -180,6 +180,16 @@ static void apply_scale_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
  * `n_alloc` is the real count, and every writer clamps against it, not
  * this macro. @req UI-32 */
 #define LUMILANG_LINE_MAX_POINTS 32
+
+/* One dynamic (`{"expr":...}`) point coordinate a line carries - see
+ * line_draw_t's own `pt_expr` comment below for the allocation rule.
+ * @req UI-43 */
+typedef struct {
+    uint8_t pt_idx;   /* which ld->pt[] entry this writes */
+    uint8_t coord;    /* 0 = x, 1 = y */
+    lumiexpr_t expr;
+} line_pt_expr_t;
+
 typedef struct line_draw_s {
     uint8_t n;
     /* The real capacity of `pt[]` below, in elements - set once by
@@ -189,6 +199,12 @@ typedef struct line_draw_s {
     uint8_t n_alloc;
     lv_color_t color;
     int32_t width;
+    /* `poc_fill` (POC, UI-43, issue #774): a closed-polygon liquid fill
+     * below a `points` line, using `ld->color` for the fill too - the two
+     * fixed bottom corners come from this line's own box, never a second
+     * property. Never applied to `ticks`/`needle` (ld->paired, or n != a
+     * `points` count). */
+    bool fill;
     /* This struct's own lv_obj_t back-pointer, set once by line_draw_init().
      * A needle's per-frame animation exec_cb runs at LVGL's own animation
      * refresh rate for the life of every sweep; passing `ld` itself as the
@@ -251,6 +267,18 @@ typedef struct line_draw_s {
     int32_t *trend_val;
     uint8_t trend_count;
     int32_t trend_min, trend_max;
+    /* `points` with an `{"expr":...}` coordinate (POC, UI-43). Allocated
+     * only for the dynamic (tick- or named-binding-referencing) coordinates
+     * a line has - the same "allocated only for a line that has one" rule
+     * `trend_val` above follows. Freed by free_line_draw() - no other
+     * owner, no other lifetime (#739/#742). */
+    line_pt_expr_t *pt_expr;
+    uint8_t n_pt_expr;
+    /* true: at least one pt_expr entry references `tick`, so line_pt_expr_run()
+     * runs the whole line off one per-frame anim rather than a patch entry -
+     * see LUMIP_VALUE_LINE_POINTS's own comment (lumilang_prop.inc) for why a
+     * tick-having line never also gets one of those. */
+    bool pt_expr_tick;
     /* THE FLEXIBLE ARRAY MEMBER - must stay the struct's last field (C99
      * 6.7.2.1p18). line_draw_init() (lumilang_build.inc) calloc's ONE block
      * sized `sizeof(line_draw_t) + n_alloc * sizeof(pt[0])`; free_line_draw()
@@ -262,6 +290,7 @@ typedef struct line_draw_s {
 
 static void route_unregister(line_draw_t *ld);
 static void line_flow_anim_exec_cb(void *var, int32_t v);
+static void line_pt_expr_anim_exec_cb(void *var, int32_t v);
 
 static void free_line_draw(lv_event_t *e)
 {
@@ -272,7 +301,11 @@ static void free_line_draw(lv_event_t *e)
      * A flow left running past this free reads and writes this block after
      * it is somebody else's. @req UI-36 */
     if (ld && ld->flow_active) lv_anim_delete(ld, line_flow_anim_exec_cb);
+    /* @req UI-43 - same rule, same reason: line_pt_expr_run()'s animation
+     * targets `ld` itself and must be stopped before `ld` is freed. */
+    if (ld && ld->pt_expr_tick) lv_anim_delete(ld, line_pt_expr_anim_exec_cb);
     if (ld) free(ld->trend_val);
+    if (ld) free(ld->pt_expr);
     free(ld);
 }
 
@@ -668,6 +701,66 @@ static void line_flow_init(line_draw_t *ld, uint8_t count, int32_t min, int32_t 
     line_flow_run(ld, line_flow_loop_for(ld, v));
 }
 
+/* Recompute every dynamic point coordinate this line has, straight into
+ * `ld->pt[]` - the same pixel array line_draw_cb() strokes/fills, so no
+ * other code path needs to know a coordinate was ever an expression. A
+ * result is read as a percentage of `w`/`h`, exactly like a literal point.
+ * `total` is `ld->n`, matching UI-41's window-blinds precedent. Returns
+ * true if any point actually moved - arc_animate_to()'s own 4.2x guard
+ * (lumilang.c, research/arc-glow-options.md 5) for the identical reason: most
+ * frames of a slow-moving wave round to pixels already on screen, and
+ * invalidating (a real redraw) is the expensive part, not this loop.
+ * @req UI-43 */
+static bool line_pt_expr_apply(line_draw_t *ld, int32_t w, int32_t h,
+                               uint32_t tick, lumiexpr_lookup_fn lookup, void *user)
+{
+    bool moved = false;
+    for (uint8_t k = 0; k < ld->n_pt_expr; k++) {
+        line_pt_expr_t *pe = &ld->pt_expr[k];
+        double pct = line_pt_clamp_pct(lumiexpr_eval(&pe->expr, pe->pt_idx, ld->n, tick, lookup, user));
+        int32_t box = pe->coord ? h : w;
+        lv_value_precise_t px = (lv_value_precise_t) lround(pct * box / 100.0);
+        lv_value_precise_t *dst = pe->coord ? &ld->pt[pe->pt_idx].y : &ld->pt[pe->pt_idx].x;
+        if (*dst != px) { *dst = px; moved = true; }
+    }
+    return moved;
+}
+
+/* @req UI-43 - the tick-referencing trigger. One infinite lv_anim, the
+ * exact pattern line_flow_run()/line_flow_anim_exec_cb() above already use:
+ * `v` carries no meaning, every entry (tick- or binding-referencing) is
+ * simply recomputed together each frame, so a line with any tick point
+ * never also gets an LUMIP_VALUE_LINE_POINTS patch entry (lumilang_build.inc). */
+static void line_pt_expr_anim_exec_cb(void *var, int32_t v)
+{
+    (void) v;
+    line_draw_t *ld = (line_draw_t *) var;
+    lv_area_t box;
+    lv_obj_get_coords(ld->self, &box);
+    if (line_pt_expr_apply(ld, box.x2 - box.x1, box.y2 - box.y1, lv_tick_get(),
+                           lumilang_live_state_lookup, NULL))
+        lv_obj_invalidate(ld->self);
+}
+
+static void line_pt_expr_run(line_draw_t *ld)
+{
+    ld->pt_expr_tick = true;
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, ld);
+    lv_anim_set_exec_cb(&a, line_pt_expr_anim_exec_cb);
+    lv_anim_set_values(&a, 0, 1000);
+    lv_anim_set_duration(&a, 1000);
+    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+    /* Started mid-build, before layout runs: early_apply's default
+     * synchronous exec_cb call would read a placeholder box via
+     * lv_obj_get_coords() and clobber the correct seed build_line_points()
+     * just computed. Off: the seed stands until the first real frame.
+     * @req UI-43 */
+    lv_anim_set_early_apply(&a, false);
+    lv_anim_start(&a);
+}
+
 static line_draw_t *line_draw_of(lv_obj_t *o);
 
 /* Both flow accessors below start here: a line node or NULL for anything
@@ -1048,6 +1141,81 @@ static void line_trend_push(line_draw_t *ld, int32_t v)
     lv_obj_invalidate(ld->self);
 }
 
+/* @req UI-43, issue #774 (POC) - the liquid fill below a closed `points`
+ * line, never a whole-height polygon per frame: a flat rect below every
+ * point's own y this frame (no per-scanline work) plus a small scanline
+ * polygon fill for the band between the lowest and highest point (bounded
+ * to the wave's amplitude). The rect's top edge is the band's bottom edge
+ * (both `max_y`) - no seam, no double-paint. `min_y`/`max_y` clamp into
+ * `area` for the near-empty/near-full extremes; `pt` are `ld->n` absolute
+ * points already offset into `area`, in document order. */
+/* One scanline row of line_fill_liquid()'s ripple band: even-odd fill
+ * across the closed polygon `poly` (at most LUMILANG_LINE_MAX_POINTS + 2
+ * vertices/edges - cheap even walked once per row). @req UI-43 */
+static void line_fill_scanline(lv_layer_t *layer, const lv_draw_rect_dsc_t *rdsc,
+                               const lv_point_precise_t *poly, uint8_t np, int32_t y)
+{
+    int32_t xs[LUMILANG_LINE_MAX_POINTS + 2];
+    uint8_t nx = 0;
+    for (uint8_t i = 0; i < np; i++) {
+        const lv_point_precise_t *a = &poly[i], *b = &poly[(i + 1) % np];
+        if ((a->y <= y && b->y > y) || (b->y <= y && a->y > y))
+            xs[nx++] = (int32_t) lround(a->x + (double) (y - a->y)
+                                        / (b->y - a->y) * (b->x - a->x));
+    }
+    for (uint8_t i = 1; i < nx; i++) {
+        int32_t v = xs[i]; uint8_t j = i;
+        while (j > 0 && xs[j - 1] > v) { xs[j] = xs[j - 1]; j--; }
+        xs[j] = v;
+    }
+    for (uint8_t i = 0; i + 1 < nx; i += 2) {
+        if (xs[i + 1] <= xs[i]) continue;
+        lv_area_t r = { xs[i], y, xs[i + 1] - 1, y };
+        lv_draw_rect(layer, rdsc, &r);
+    }
+}
+
+static void line_fill_liquid(lv_layer_t *layer, const lv_area_t *area,
+                             const lv_point_precise_t *pt, uint8_t n, lv_color_t color)
+{
+    int32_t top = area->y1, bottom = area->y2;
+    int32_t min_y = pt[0].y, max_y = pt[0].y;
+    for (uint8_t i = 1; i < n; i++) {
+        if (pt[i].y < min_y) min_y = pt[i].y;
+        if (pt[i].y > max_y) max_y = pt[i].y;
+    }
+    if (min_y < top) min_y = top;
+    if (max_y > bottom) max_y = bottom;
+
+    lv_draw_rect_dsc_t rdsc;
+    lv_draw_rect_dsc_init(&rdsc);
+    rdsc.bg_color = color;
+    rdsc.bg_opa = LV_OPA_COVER;
+
+    /* 1) the flat fast path: every row at or below max_y is liquid across
+     * the full width, whatever the wave did this frame - no edge to walk. */
+    if (max_y < bottom) {
+        lv_area_t r = { area->x1, max_y, area->x2, bottom };
+        lv_draw_rect(layer, &rdsc, &r);
+    }
+    if (max_y <= min_y) return;
+
+    /* 2) the ripple band: one scanline row at a time, even-odd fill across
+     * the closed polygon (the n top points, left to right, then the two
+     * fixed bottom corners from this line's own box) - bounded to
+     * [min_y, max_y), never the tank's own height. n <= 8 (lumilang.schema.json's
+     * `points` cap) so the polygon is at most 10 vertices/edges - cheap even
+     * walked once per row. */
+    lv_point_precise_t poly[LUMILANG_LINE_MAX_POINTS + 2];
+    uint8_t np = 0;
+    for (uint8_t i = 0; i < n; i++) poly[np++] = pt[i];
+    poly[np].x = (lv_value_precise_t) area->x2; poly[np].y = (lv_value_precise_t) bottom; np++;
+    poly[np].x = (lv_value_precise_t) area->x1; poly[np].y = (lv_value_precise_t) bottom; np++;
+
+    for (int32_t y = min_y; y < max_y; y++)
+        line_fill_scanline(layer, &rdsc, poly, np, y);
+}
+
 static void line_draw_cb(lv_event_t *e)
 {
     line_draw_t *ld = lv_event_get_user_data(e);
@@ -1075,6 +1243,16 @@ static void line_draw_cb(lv_event_t *e)
      * @req UI-32 */
     uint8_t step = ld->paired ? 2 : 1;
     lv_color_t track = line_track_color(ld);
+    /* Fill first, so the stroke below draws the wave's own surface line on
+     * top of it rather than being painted over. @req UI-43 */
+    if (ld->fill && !ld->paired && ld->n >= 2) {
+        lv_point_precise_t abs_pt[LUMILANG_LINE_MAX_POINTS];
+        for (uint8_t i = 0; i < ld->n; i++) {
+            abs_pt[i].x = ld->pt[i].x + area.x1;
+            abs_pt[i].y = ld->pt[i].y + area.y1;
+        }
+        line_fill_liquid(layer, &area, abs_pt, ld->n, track);
+    }
     for (uint8_t i = 0; i + 1 < ld->n; i += step) {
         lv_draw_line_dsc_t dsc;
         lv_draw_line_dsc_init(&dsc);

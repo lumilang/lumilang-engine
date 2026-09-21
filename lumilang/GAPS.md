@@ -78,6 +78,30 @@ this needs a real decision (widen the documented contract to every kind, or
 add the kind check `build_text()` is missing) that is a renderer behaviour
 question, not a schema-shape one, and is out of this change's scope.
 
+**An animated, filled, wavy-top tank (UI-43) has landed** — a closed
+polygon whose top edge ripples every frame off `tick`,
+`y(i) = level - amplitude * sin(...)` in spirit. An earlier effort (branch
+`tank-fill-gauge`, superseded, never merged into `main`) got only as far as
+naming the two real gaps blocking it, together: `line.points` was
+stroke-only, and nothing evaluated an expression against `tick` in the
+schema or the render path (`lumilang_expr`/UI-42 existed as a standalone
+evaluator, deliberately not wired in). That earlier branch built the
+closest honest approximation instead — a static, Python-precomputed
+8-point ripple frozen at generation time, stroked over a plain `bar`'s
+fill. UI-43 closes both real gaps for real: a `points` coordinate may be
+`{"expr":...}`, classified into exactly one of three re-evaluation
+triggers, and `poc_fill` fills the closed polygon a wave's points and a
+line's own box corners describe. **Still genuinely limited**: `points`
+stays capped at 8 vertices (UI-32's `line_draw_t.pt[]` right-sizing, #778,
+landed alongside this and changed how that cap is allocated, not what it
+is); the generalized `repeat`/loop node kind UI-42's own note deferred
+stays deferred; an expression's result cannot drive a *colour*, only a
+coordinate; a tick-driven point-expression line inside a sheet (not the
+main screen) would animate off the wrong state (`requirements/UI-43.md`'s
+own note has the mechanism) - unreached by either real caller today. POC
+(lumilang/CLAUDE.md's FMT-3): espresso's tank is the only real caller of
+`poc_fill` and of an expression-valued point.
+
 ## Intentionally excluded, non-resource reasons
 
 **`tileview`** (swipeable tile grid). Still excluded, but the reason

@@ -117,3 +117,60 @@ def hand(*, w, h, value, length, id=None, from_deg=270, to_deg=270,
     needle = {"value": value, "length": length, "from": from_deg,
               "to": to_deg}
     return _tagged({"t": "line", "w": w, "h": h, "needle": needle}, id, style)
+
+
+# @req UI-43
+def tank(*, value, w=None, h=None, capacity=1.0, points=8, amplitude=4,
+         period_ms=3000, id=None, style=None, wave_style=None):
+    """A liquid-fill tank gauge (issue #774; POC - espresso's Water card is
+    this component's only real caller): one closed `points` line whose top
+    edge ripples every frame off `tick`, filled with `poc_fill`, inside a
+    `box` a border style can outline (issue #774 calls for a separate,
+    ordinary stroked shape for the tank's own outline; a bordered container
+    is the same idea for one fewer widget - `style` is that border's class).
+
+    `value` names the STATE KEY the live level is read from directly (e.g.
+    `"tank_l"`) - a bare identifier, not the `{"$":...}` binding object
+    arc's/bar's own `value` takes, because lumilang_expr resolves a named
+    identifier straight against the state with no `min`/`max` of its own;
+    `capacity` is baked into the generated expression string instead, a
+    document constant exactly like any other generate-time literal.
+
+    Every point shares one `x` expression (`i/(total-1)*100`, PURELY
+    `i`/`total` - evaluated once, case 3 of UI-43's three triggers) and one
+    `y` expression (references both `tick` and `value` - case 1, the
+    per-frame animation), demonstrating two of the three real triggers in
+    one call; `w`/`h`: see `dial()`'s own docstring for why a `box`'s
+    children need one.
+    """
+    if not 2 <= points <= 8:
+        raise ValueError(f"tank: {points} point(s) - lumilang.schema.json "
+                         f"caps `points` at 8")
+    spread = 360 // max(points - 1, 1)
+    x_expr = "i/(total-1)*100"
+    y_expr = (f"96 - (({value}/{capacity})*80) - "
+             f"{amplitude}*sin((tick%{period_ms})/{period_ms}*360 + i*{spread})")
+    wave = {"t": "line", "poc_fill": True,
+            "points": [[{"expr": x_expr}, {"expr": y_expr}]
+                       for _ in range(points)]}
+    if wave_style:
+        wave["s"] = wave_style
+    # A `box`'s children do not inherit `fill` the way a `row`/`col`'s do
+    # (`dial()`'s own docstring, the identical requirement, the identical
+    # reason) - `points`' own percentages are of the LINE's own resolved
+    # box, so the size has to be restated on the wave itself, not only the
+    # container standing in for the tank's outline.
+    if w is not None:
+        wave["w"] = w
+    if h is not None:
+        wave["h"] = h
+    box = {"t": "box", "children": [wave]}
+    if w is not None:
+        box["w"] = w
+    if h is not None:
+        box["h"] = h
+    if style:
+        box["s"] = style
+    if id:
+        box["id"] = id
+    return box
