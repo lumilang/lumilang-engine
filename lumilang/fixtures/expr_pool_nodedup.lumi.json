@@ -1,0 +1,38 @@
+{
+  "lumilang": 1,
+  "id": "expr_pool_nodedup_fixture",
+  "styles": {
+    "ln": { "line_color": "fg", "line_w": 2 }
+  },
+  "root": {
+    "t": "col",
+    "w": 240,
+    "h": 240,
+    "children": [
+      {
+        "t": "line", "id": "w1", "s": "ln", "w": 60, "h": 60,
+        "points": [ { "each": { "count": 3,
+          "x": { "expr": "i/(total-1)*100" },
+          "y": { "expr": "51 + 10*sin((tick%1000)/1000*360 + i*30)" } } } ]
+      },
+      {
+        "t": "line", "id": "w2", "s": "ln", "w": 60, "h": 60,
+        "points": [ { "each": { "count": 3,
+          "x": { "expr": "i/(total-1)*100 + 0" },
+          "y": { "expr": "52 + 10*sin((tick%1000)/1000*360 + i*30)" } } } ]
+      },
+      {
+        "t": "line", "id": "w3", "s": "ln", "w": 60, "h": 60,
+        "points": [ { "each": { "count": 3,
+          "x": { "expr": "i/(total-1)*100 + 0.0" },
+          "y": { "expr": "53 + 10*sin((tick%1000)/1000*360 + i*30)" } } } ]
+      },
+      {
+        "t": "line", "id": "w4", "s": "ln", "w": 60, "h": 60,
+        "points": [ { "each": { "count": 3,
+          "x": { "expr": "0 + i/(total-1)*100" },
+          "y": { "expr": "54 + 10*sin((tick%1000)/1000*360 + i*30)" } } } ]
+      }
+    ]
+  }
+}

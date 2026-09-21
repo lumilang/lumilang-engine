@@ -56,6 +56,14 @@ bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t 
  * for a node that is not a line or has no active flow. @req UI-36 */
 bool lumilang_line_flow_state(lv_obj_t *line, uint32_t *phase_ms, uint32_t *loop_ms);
 
+/* Test-only introspection into the lumiexpr interning pool (UI-44 part 2) - no
+ * production caller. How many distinct compiled expressions are pooled
+ * right now, and the live refcount for a given AUTHORED (pre-desugar)
+ * points-expr source string (0 if it is not currently interned).
+ * plugin/host/render/test_expr_pool_dedup.py is what uses these. */
+int lumilang_expr_pool_debug_count(void);
+uint16_t lumilang_expr_pool_debug_refcount(const char *src, unsigned len);
+
 /* Read every routed line's anchors now and route again if one moved -
  * what the renderer does before each refresh (LV_EVENT_REFR_START); a
  * test or a harness may ask directly. Returns how many lines are routed.
