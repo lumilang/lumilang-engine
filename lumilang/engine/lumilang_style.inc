@@ -173,22 +173,20 @@ static void apply_scale_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
  *
  * 32, not 8: UI-32's `ticks` needs 2 points per segment, so a 12-tick
  * classical dial (24 points) fits with headroom for a 16-tick ring (the
- * schema's own cap - lumilang.schema.json's `ticks.count` maximum). This is a
- * fixed array INSIDE line_draw_t, calloc'd whole by line_draw_init()
- * regardless of which of `points`/`needle`/`ticks` a document actually
- * states - so every line node, including a plain 2-point needle, now pays
- * 24 extra lv_point_precise_t (192 bytes, 8 bytes each) of PER-INSTANCE HEAP
- * (not static image RAM: line_draw_t is heap, not a global). A clock face's
- * four line nodes (one dial, three hands) cost ~768 bytes of heap this way
- * regardless of the dial's own tick count. A variable-sized allocation
- * (sized to the document's own `points`/`ticks` length rather than the
- * schema's worst case) would remove this, and is future work - too invasive
- * for this increment, which is why it is named here rather than done here.
- * @req UI-32 */
+ * schema's own cap). Still the hard ceiling `ticks`/`trend` validate
+ * against, but no longer what every line node pays for: `pt[]` is a C99
+ * flexible array member now (must stay the LAST field), one allocation
+ * sized by `line_draw_init()` (lumilang_build.inc) to this node's own kind -
+ * `n_alloc` is the real count, and every writer clamps against it, not
+ * this macro. @req UI-32 */
 #define LUMILANG_LINE_MAX_POINTS 32
 typedef struct line_draw_s {
     uint8_t n;
-    lv_point_precise_t pt[LUMILANG_LINE_MAX_POINTS];
+    /* The real capacity of `pt[]` below, in elements - set once by
+     * line_draw_init() and never changed, so every writer has one place to
+     * clamp against regardless of which kind (`points`/`needle`/`ticks`/
+     * `route`/`trend`) this node turned out to be. @req UI-32 */
+    uint8_t n_alloc;
     lv_color_t color;
     int32_t width;
     /* This struct's own lv_obj_t back-pointer, set once by line_draw_init().
@@ -253,6 +251,13 @@ typedef struct line_draw_s {
     int32_t *trend_val;
     uint8_t trend_count;
     int32_t trend_min, trend_max;
+    /* THE FLEXIBLE ARRAY MEMBER - must stay the struct's last field (C99
+     * 6.7.2.1p18). line_draw_init() (lumilang_build.inc) calloc's ONE block
+     * sized `sizeof(line_draw_t) + n_alloc * sizeof(pt[0])`; free_line_draw()
+     * below still frees it with the one `free(ld)` it always has - same
+     * single allocation, same single owner, no lifetime this struct did not
+     * already have. @req UI-32 */
+    lv_point_precise_t pt[];
 } line_draw_t;
 
 static void route_unregister(line_draw_t *ld);
@@ -916,7 +921,10 @@ static void route_take(line_draw_t *ld)
     const lumilang_route_out_t *r = &s_rt->out.route[ld->r_slot];
     lv_area_t a;
     lv_obj_get_coords(ld->self, &a);
-    uint8_t n = r->n > LUMILANG_LINE_MAX_POINTS ? LUMILANG_LINE_MAX_POINTS : r->n;
+    /* Against ld->n_alloc, the real capacity line_draw_init() gave this
+     * node - not LUMILANG_LINE_MAX_POINTS, which `pt[]` no longer carries in
+     * full for a route line. @req UI-32 */
+    uint8_t n = r->n > ld->n_alloc ? ld->n_alloc : r->n;
     for (uint8_t k = 0; k < n; k++) {
         ld->pt[k].x = (lv_value_precise_t) (r->pt[k].x - a.x1);
         ld->pt[k].y = (lv_value_precise_t) (r->pt[k].y - a.y1);

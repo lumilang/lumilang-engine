@@ -327,22 +327,67 @@ static void apply_motion(ctx_t *c, lv_obj_t *o, lumiv_t node)
     else if (lumiv_ok(mo)) c->rep->ignored_props++;
 }
 
-/* Registered BEFORE apply_styles() runs (build()'s per-kind default-style
- * block, well before `w`/`h` are even resolved), on purpose: apply_line_style()
- * (lumilang_style.inc) finds this draw state through line_draw_of(), which walks
- * the object's own registered events - a class's `line_color`/`line_w` mutate
- * nothing if line_draw_cb was not registered yet when apply_styles() ran.
- * `points` itself is filled in later by build_line_points(), once the box is
- * sized - geometry and paint reach the same struct at two different points in
- * build(), the way arc's value and its style already do at two different
- * calls. @req UI-29 */
-static line_draw_t *line_draw_init(lv_obj_t *o)
+/* How many lv_point_precise_t slots this node's own kind needs, in
+ * build_line_shape()'s own precedence (points, needle, ticks, route,
+ * trend). Called before line_draw_init() creates the struct; `route`'s
+ * real count is only known later, repeatedly, by route_take()
+ * (lumilang_style.inc), so it gets the router's own hard ceiling
+ * (LUMILANG_ROUTE_CURVE_SEGMENTS + 1) instead of a guess. An ESTIMATE only:
+ * every writer (build_line_points/ticks/trend, route_take) clamps against
+ * ld->n_alloc, the real allocated count, so a mismatch here truncates a
+ * render rather than overflowing the allocation. @req UI-32 */
+static unsigned line_points_needed(ctx_t *c, lumiv_t node)
 {
-    line_draw_t *ld = calloc(1, sizeof(*ld));
+    lumiv_t pts = P(c, node, LUMIK_POINTS);
+    if (lumiv_ok(pts)) {
+        unsigned n = lumiv_is_arr(pts) ? lumiv_len(pts) : 0;
+        return n > 8 ? 8 : n;      /* points.maxItems, lumilang.schema.json */
+    }
+    if (lumiv_ok(P(c, node, LUMIK_NEEDLE))) return 2;
+    /* lumiv_ok() here, not lumiv_is_obj() - build_line_shape() below dispatches
+     * on the same lumiv_ok() gate, so a malformed `ticks`/`trend` (present,
+     * not an object) still lands in the same branch in both places; only
+     * the count read inside falls back to a safe default. Two identical
+     * precedence chains is the point: a future kind or reordering that
+     * updates one and not the other is a text diff away from being
+     * caught, not a silent drift. @req UI-32 */
+    lumiv_t ticks = P(c, node, LUMIK_TICKS);
+    if (lumiv_ok(ticks)) {
+        int32_t count = lumiv_is_obj(ticks) ? lumiv_int(lumiv_get(ticks, LUMIK_COUNT), 0) : 0;
+        if (count < 2) count = 2;
+        if (count > 16) count = 16;    /* ticks.count maximum, same schema */
+        return (unsigned) count * 2;
+    }
+    if (lumiv_ok(P(c, node, LUMIK_ROUTE))) return LUMILANG_ROUTE_CURVE_SEGMENTS + 1;
+    lumiv_t trend = P(c, node, LUMIK_TREND);
+    if (lumiv_ok(trend)) {
+        int32_t count = lumiv_is_obj(trend) ? lumiv_int(lumiv_get(trend, LUMIK_COUNT), 16) : 16;
+        if (count < 2) count = 2;
+        if (count > LUMILANG_LINE_MAX_POINTS) count = LUMILANG_LINE_MAX_POINTS;
+        return (unsigned) count;
+    }
+    return 0;
+}
+
+/* Registered before apply_styles() runs, on purpose: apply_line_style()
+ * (lumilang_style.inc) finds this draw state via line_draw_of(), which walks
+ * the object's registered events - a class's `line_color`/`line_w` mutate
+ * nothing if line_draw_cb was not registered yet. `points` fills in
+ * later, once the box is sized, at build_line_points(). @req UI-29
+ *
+ * `pt[]` (lumilang_style.inc) is sized here, once, to
+ * line_points_needed()'s estimate; `ld` never moves after (no realloc),
+ * so LVGL's event descriptors and a route/flow sibling's own reference to
+ * it stay valid. @req UI-32 */
+static line_draw_t *line_draw_init(ctx_t *c, lumiv_t node, lv_obj_t *o)
+{
+    unsigned n_alloc = line_points_needed(c, node);
+    line_draw_t *ld = calloc(1, sizeof(*ld) + n_alloc * sizeof(ld->pt[0]));
     if (!ld) return NULL;
     ld->self = o;
     ld->color = lumilang_token("outline");
     ld->width = 2;
+    ld->n_alloc = (uint8_t) n_alloc;
     lv_obj_add_event_cb(o, line_draw_cb, LV_EVENT_DRAW_MAIN, ld);
     lv_obj_add_event_cb(o, line_draw_cb, LV_EVENT_REFR_EXT_DRAW_SIZE, ld);
     lv_obj_add_event_cb(o, free_line_draw, LV_EVENT_DELETE, ld);
@@ -375,7 +420,10 @@ static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, int32_t w, in
     }
     lumiv_t pts = P(c, node, LUMIK_POINTS);
     unsigned n = lumiv_is_arr(pts) ? lumiv_len(pts) : 0;
-    if (n > LUMILANG_LINE_MAX_POINTS) n = LUMILANG_LINE_MAX_POINTS;
+    /* Against ld->n_alloc (line_points_needed()'s estimate for THIS node),
+     * not LUMILANG_LINE_MAX_POINTS - pt[] no longer carries the schema's whole
+     * worst case for every kind. @req UI-32 */
+    if (n > ld->n_alloc) n = ld->n_alloc;
     if (n < 2) {
         ESP_LOGW(TAG, "line has fewer than 2 points; nothing to draw");
         c->rep->ignored_props++;
@@ -496,9 +544,12 @@ static void build_line_ticks(ctx_t *c, lv_obj_t *o, lumiv_t node, int32_t w, int
     lumiv_t fromv = lumiv_get(ticks, LUMIK_FROM), tov = lumiv_get(ticks, LUMIK_TO);
     lumiv_t innerv = lumiv_get(ticks, LUMIK_INNER), outerv = lumiv_get(ticks, LUMIK_OUTER);
     int32_t count = lumiv_is_num(countv) ? lumiv_int(countv, 0) : 0;
-    if (count < 2 || count * 2 > LUMILANG_LINE_MAX_POINTS) {
+    /* Against ld->n_alloc, not LUMILANG_LINE_MAX_POINTS - line_points_needed()
+     * already sized `pt[]` to this same count*2 for a valid document; this
+     * is the defensive floor for a malformed one. @req UI-32 */
+    if (count < 2 || count * 2 > ld->n_alloc) {
         ESP_LOGW(TAG, "line: 'ticks.count' %d outside 2..%d; not drawn",
-                 (int) count, LUMILANG_LINE_MAX_POINTS / 2);
+                 (int) count, ld->n_alloc / 2);
         c->rep->ignored_props++;
         return;
     }
@@ -535,9 +586,11 @@ static void build_line_trend(ctx_t *c, lv_obj_t *o, lumiv_t node, int32_t w, int
     lumiv_t trend = P(c, node, LUMIK_TREND);
     if (!ld || !lumiv_is_obj(trend)) return;
     int32_t count = lumiv_int(lumiv_get(trend, LUMIK_COUNT), 16);
-    if (count < 2 || count > LUMILANG_LINE_MAX_POINTS) {
+    /* Against ld->n_alloc, not LUMILANG_LINE_MAX_POINTS - same reasoning as
+     * build_line_ticks() above. @req UI-32 */
+    if (count < 2 || count > ld->n_alloc) {
         ESP_LOGW(TAG, "line: 'trend.count' %d is outside 2..%d; not drawn",
-                 (int) count, LUMILANG_LINE_MAX_POINTS);
+                 (int) count, ld->n_alloc);
         c->rep->ignored_props++;
         return;
     }
@@ -914,7 +967,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
          * near lv_obj_set_size() below. @req UI-29 */
         lv_obj_set_style_bg_opa(o, LV_OPA_TRANSP, LV_PART_MAIN);
         lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
-        line_draw_init(o);
+        line_draw_init(c, node, o);
     } else if (t == LUMIVV_BUTTON) {
         lv_obj_set_style_bg_color(o, lumilang_token("surface2"), LV_PART_MAIN);
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);

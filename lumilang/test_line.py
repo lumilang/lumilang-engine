@@ -184,6 +184,108 @@ def test_points(tmp):
              "must refuse it (schema minItems: 2)")
 
 
+def doc_needle(value=50, length=90, from_deg=0, to_deg=270):
+    """A needle: `needle` is a line's second alternative to `points` -
+    always exactly 2 points, computed from a bound value. @req UI-32"""
+    node = {"t": "line", "id": "nd", "w": 100, "h": 100,
+            "needle": {"value": value, "length": length,
+                       "from": from_deg, "to": to_deg}}
+    return {"lumilang": 1, "id": "needle_probe",
+            "root": {"t": "box", "w": 100, "h": 100, "children": [node]}}
+
+
+def test_needle(tmp):
+    """A different `needle.value` must sweep to a different point, and
+    lumilangcheck must accept it. @req UI-32"""
+    base = render(tmp, "needle_base", doc_needle())
+    other = render(tmp, "needle_other", doc_needle(value=90))
+    sendable(tmp, "needle_other", doc_needle(value=90))
+    if base is None or other is None:
+        return
+    if base == other:
+        fail("two different `needle.value` readings drew the same "
+             "framebuffer; the renderer is not reading the document's "
+             "value")
+
+
+def doc_trend(count=8):
+    """A trend: the fourth alternative, its own point count read from the
+    document rather than the schema's worst case. @req UI-32"""
+    node = {"t": "line", "id": "tr", "w": 100, "h": 60,
+            "trend": {"value": {"$": "reading"}, "count": count,
+                      "min": 0, "max": 100}}
+    return {"lumilang": 1, "id": "trend_probe",
+            "root": {"t": "box", "w": 100, "h": 60, "children": [node]}}
+
+
+def test_trend(tmp):
+    """Every `trend.count` the schema allows (2..32) must actually draw -
+    not just the small end line_draw_t used to pay for regardless: 32 is
+    now this node's own allocation, not a slice of a 32-wide array every
+    line got whether it needed it or not. 33 (one past the schema's own
+    ceiling) must be refused, by lumilangcheck AND by the renderer's own
+    defensive clamp (now against its real allocation, ld->n_alloc, not the
+    old LUMILANG_LINE_MAX_POINTS). @req UI-32"""
+    for count in (2, 16, 32):
+        name = f"trend_{count}"
+        src = tmp / f"{name}.lumi.json"
+        src.write_text(json.dumps(doc_trend(count)))
+        r = subprocess.run([sys.executable, str(HARNESS), "render", CARRIER,
+                            "--doc", str(src), "--size", SIZE,
+                            "--png", str(tmp / name), "--no-tree"],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            fail(f"{name}: harness refused a schema-legal trend.count:\n"
+                 f"{r.stdout}\n{r.stderr}")
+        elif "not drawn" in r.stderr:
+            fail(f"{name}: a schema-legal trend.count {count} was not "
+                 f"drawn: {r.stderr.strip()}")
+        sendable(tmp, name, doc_trend(count))
+
+    too_many = tmp / "trend_toomany.lumi.json"
+    too_many.write_text(json.dumps(doc_trend(33)))
+    r = subprocess.run([sys.executable, str(HARNESS), "render", CARRIER,
+                        "--doc", str(too_many), "--size", SIZE,
+                        "--png", str(tmp / "trend_toomany"), "--no-tree"],
+                       capture_output=True, text=True)
+    if "not drawn" not in r.stderr:
+        fail("trend.count 33 is above the schema maximum (32) and the "
+             "renderer's own defensive clamp must refuse it too")
+    r = subprocess.run([sys.executable, str(LUMILANGCHECK), str(too_many),
+                        "--manifest", str(MANIFEST)],
+                       capture_output=True, text=True)
+    if r.returncode not in (1, 2):
+        fail("`trend.count` 33 is above the maximum (schema 2..32) and "
+             "lumilangcheck must refuse it")
+
+
+def doc_route(bw=20):
+    """A route: the fifth alternative - two named boxes and a connecting
+    line, its points supplied by the router rather than the document, and
+    (unlike the other four kinds) re-supplied on every route refresh, not
+    just once at build. @req UI-32"""
+    a = {"t": "box", "id": "a", "w": 20, "h": 20}
+    b = {"t": "box", "id": "b", "w": bw, "h": 20}
+    line = {"t": "line", "id": "rt", "route": {"from": "a.e", "to": "b.w"}}
+    return {"lumilang": 1, "id": "route_probe",
+            "root": {"t": "row", "w": 200, "h": 100, "justify": "between",
+                     "align": "center", "children": [line, a, b]}}
+
+
+def test_route(tmp):
+    """A route's points come from the router, not the document, so a
+    different anchor layout must draw a different picture. @req UI-32"""
+    base = render(tmp, "route_base", doc_route())
+    other = render(tmp, "route_other", doc_route(bw=60))
+    sendable(tmp, "route_other", doc_route(bw=60))
+    if base is None or other is None:
+        return
+    if base == other:
+        fail("two different anchor layouts drew the same framebuffer for "
+             "a `route` line; the renderer is not reading the router's "
+             "output")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -196,6 +298,9 @@ def main():
         seen = test_paint(tmp)
         test_points(tmp)
         test_ticks(tmp)
+        test_needle(tmp)
+        test_trend(tmp)
+        test_route(tmp)
         if a.keep:
             print(f"renders in {tmp}")
     print(f"\nline: {len(CASES)} paint case(s), "
