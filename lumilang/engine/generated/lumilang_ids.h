@@ -156,82 +156,85 @@ enum lumilang_value {
     LUMIVV_DANGER                   = 22,   /* "danger" */
     LUMIVV_HEAT                     = 23,   /* "heat" */
     LUMIVV_COOL                     = 24,   /* "cool" */
-    LUMIVV_SURFACE                  = 25,   /* "surface" */
-    LUMIVV_STATE_ON                 = 26,   /* "state_on" */
-    LUMIVV_STATE_OFF                = 27,   /* "state_off" */
-    LUMIVV_STATE_UNAVAILABLE        = 28,   /* "state_unavailable" */
-    LUMIVV_STATE_HEATING            = 29,   /* "state_heating" */
-    LUMIVV_STATE_COOLING            = 30,   /* "state_cooling" */
-    LUMIVV_CAPTION                  = 31,   /* "caption" */
-    LUMIVV_LABEL                    = 32,   /* "label" */
-    LUMIVV_BODY                     = 33,   /* "body" */
-    LUMIVV_TITLE                    = 34,   /* "title" */
-    LUMIVV_NUMERAL                  = 35,   /* "numeral" */
-    LUMIVV_DISPLAY                  = 36,   /* "display" */
-    LUMIVV_ICON                     = 37,   /* "icon" */
-    LUMIVV_ICON_FILL                = 38,   /* "icon_fill" */
-    LUMIVV_XS                       = 39,   /* "xs" */
-    LUMIVV_SM                       = 40,   /* "sm" */
-    LUMIVV_MD                       = 41,   /* "md" */
-    LUMIVV_LG                       = 42,   /* "lg" */
-    LUMIVV_XL                       = 43,   /* "xl" */
-    LUMIVV_H                        = 44,   /* "h" */
-    LUMIVV_V                        = 45,   /* "v" */
-    LUMIVV_NORMAL                   = 46,   /* "normal" */
-    LUMIVV_REVERSE                  = 47,   /* "reverse" */
-    LUMIVV_SYMMETRICAL              = 48,   /* "symmetrical" */
-    LUMIVV_START                    = 49,   /* "start" */
-    LUMIVV_END                      = 50,   /* "end" */
-    LUMIVV_BETWEEN                  = 51,   /* "between" */
-    LUMIVV_CLIP                     = 52,   /* "clip" */
-    LUMIVV_ELLIPSIS                 = 53,   /* "ellipsis" */
-    LUMIVV_WRAP                     = 54,   /* "wrap" */
-    LUMIVV_X                        = 55,   /* "x" */
-    LUMIVV_Y                        = 56,   /* "y" */
-    LUMIVV_XY                       = 57,   /* "xy" */
-    LUMIVV_CHILD                    = 58,   /* "child" */
-    LUMIVV_BOX                      = 59,   /* "box" */
-    LUMIVV_ROUND                    = 60,   /* "round" */
-    LUMIVV_COMPACT                  = 61,   /* "compact" */
-    LUMIVV_REGULAR                  = 62,   /* "regular" */
-    LUMIVV_WIDE                     = 63,   /* "wide" */
-    LUMIVV_PORTRAIT                 = 64,   /* "portrait" */
-    LUMIVV_LANDSCAPE                = 65,   /* "landscape" */
-    LUMIVV_EXCLUDE                  = 66,   /* "exclude" */
-    LUMIVV_SCROLL                   = 67,   /* "scroll" */
-    LUMIVV_PAGE                     = 68,   /* "page" */
-    LUMIVV_ROW                      = 69,   /* "row" */
-    LUMIVV_COL                      = 70,   /* "col" */
-    LUMIVV_SPACER                   = 71,   /* "spacer" */
-    LUMIVV_ARC                      = 72,   /* "arc" */
-    LUMIVV_BAR                      = 73,   /* "bar" */
-    LUMIVV_SLIDER                   = 74,   /* "slider" */
-    LUMIVV_TOGGLE                   = 75,   /* "toggle" */
-    LUMIVV_SCALE                    = 76,   /* "scale" */
-    LUMIVV_ROUND_INNER              = 77,   /* "round_inner" */
-    LUMIVV_ROUND_OUTER              = 78,   /* "round_outer" */
-    LUMIVV_HORIZONTAL_TOP           = 79,   /* "horizontal_top" */
-    LUMIVV_HORIZONTAL_BOTTOM        = 80,   /* "horizontal_bottom" */
-    LUMIVV_VERTICAL_LEFT            = 81,   /* "vertical_left" */
-    LUMIVV_VERTICAL_RIGHT           = 82,   /* "vertical_right" */
-    LUMIVV_LINE                     = 83,   /* "line" */
-    LUMIVV_CURVE                    = 84,   /* "curve" */
-    LUMIVV_ORTHO                    = 85,   /* "ortho" */
-    LUMIVV_STRAIGHT                 = 86,   /* "straight" */
-    LUMIVV_COLOR                    = 87,   /* "color" */
-    LUMIVV_OPA                      = 88,   /* "opa" */
-    LUMIVV_BORDER                   = 89,   /* "border" */
-    LUMIVV_RADIUS                   = 90,   /* "radius" */
-    LUMIVV_LINE_COLOR               = 91,   /* "line_color" */
-    LUMIVV_LINE_W                   = 92,   /* "line_w" */
+    LUMIVV_WATER                    = 25,   /* "water" */
+    LUMIVV_GRASS                    = 26,   /* "grass" */
+    LUMIVV_LIGHT                    = 27,   /* "light" */
+    LUMIVV_SURFACE                  = 28,   /* "surface" */
+    LUMIVV_STATE_ON                 = 29,   /* "state_on" */
+    LUMIVV_STATE_OFF                = 30,   /* "state_off" */
+    LUMIVV_STATE_UNAVAILABLE        = 31,   /* "state_unavailable" */
+    LUMIVV_STATE_HEATING            = 32,   /* "state_heating" */
+    LUMIVV_STATE_COOLING            = 33,   /* "state_cooling" */
+    LUMIVV_CAPTION                  = 34,   /* "caption" */
+    LUMIVV_LABEL                    = 35,   /* "label" */
+    LUMIVV_BODY                     = 36,   /* "body" */
+    LUMIVV_TITLE                    = 37,   /* "title" */
+    LUMIVV_NUMERAL                  = 38,   /* "numeral" */
+    LUMIVV_DISPLAY                  = 39,   /* "display" */
+    LUMIVV_ICON                     = 40,   /* "icon" */
+    LUMIVV_ICON_FILL                = 41,   /* "icon_fill" */
+    LUMIVV_XS                       = 42,   /* "xs" */
+    LUMIVV_SM                       = 43,   /* "sm" */
+    LUMIVV_MD                       = 44,   /* "md" */
+    LUMIVV_LG                       = 45,   /* "lg" */
+    LUMIVV_XL                       = 46,   /* "xl" */
+    LUMIVV_H                        = 47,   /* "h" */
+    LUMIVV_V                        = 48,   /* "v" */
+    LUMIVV_NORMAL                   = 49,   /* "normal" */
+    LUMIVV_REVERSE                  = 50,   /* "reverse" */
+    LUMIVV_SYMMETRICAL              = 51,   /* "symmetrical" */
+    LUMIVV_START                    = 52,   /* "start" */
+    LUMIVV_END                      = 53,   /* "end" */
+    LUMIVV_BETWEEN                  = 54,   /* "between" */
+    LUMIVV_CLIP                     = 55,   /* "clip" */
+    LUMIVV_ELLIPSIS                 = 56,   /* "ellipsis" */
+    LUMIVV_WRAP                     = 57,   /* "wrap" */
+    LUMIVV_X                        = 58,   /* "x" */
+    LUMIVV_Y                        = 59,   /* "y" */
+    LUMIVV_XY                       = 60,   /* "xy" */
+    LUMIVV_CHILD                    = 61,   /* "child" */
+    LUMIVV_BOX                      = 62,   /* "box" */
+    LUMIVV_ROUND                    = 63,   /* "round" */
+    LUMIVV_COMPACT                  = 64,   /* "compact" */
+    LUMIVV_REGULAR                  = 65,   /* "regular" */
+    LUMIVV_WIDE                     = 66,   /* "wide" */
+    LUMIVV_PORTRAIT                 = 67,   /* "portrait" */
+    LUMIVV_LANDSCAPE                = 68,   /* "landscape" */
+    LUMIVV_EXCLUDE                  = 69,   /* "exclude" */
+    LUMIVV_SCROLL                   = 70,   /* "scroll" */
+    LUMIVV_PAGE                     = 71,   /* "page" */
+    LUMIVV_ROW                      = 72,   /* "row" */
+    LUMIVV_COL                      = 73,   /* "col" */
+    LUMIVV_SPACER                   = 74,   /* "spacer" */
+    LUMIVV_ARC                      = 75,   /* "arc" */
+    LUMIVV_BAR                      = 76,   /* "bar" */
+    LUMIVV_SLIDER                   = 77,   /* "slider" */
+    LUMIVV_TOGGLE                   = 78,   /* "toggle" */
+    LUMIVV_SCALE                    = 79,   /* "scale" */
+    LUMIVV_ROUND_INNER              = 80,   /* "round_inner" */
+    LUMIVV_ROUND_OUTER              = 81,   /* "round_outer" */
+    LUMIVV_HORIZONTAL_TOP           = 82,   /* "horizontal_top" */
+    LUMIVV_HORIZONTAL_BOTTOM        = 83,   /* "horizontal_bottom" */
+    LUMIVV_VERTICAL_LEFT            = 84,   /* "vertical_left" */
+    LUMIVV_VERTICAL_RIGHT           = 85,   /* "vertical_right" */
+    LUMIVV_LINE                     = 86,   /* "line" */
+    LUMIVV_CURVE                    = 87,   /* "curve" */
+    LUMIVV_ORTHO                    = 88,   /* "ortho" */
+    LUMIVV_STRAIGHT                 = 89,   /* "straight" */
+    LUMIVV_COLOR                    = 90,   /* "color" */
+    LUMIVV_OPA                      = 91,   /* "opa" */
+    LUMIVV_BORDER                   = 92,   /* "border" */
+    LUMIVV_RADIUS                   = 93,   /* "radius" */
+    LUMIVV_LINE_COLOR               = 94,   /* "line_color" */
+    LUMIVV_LINE_W                   = 95,   /* "line_w" */
 
     /* The value syntaxes that are not words. `luminode.c` decodes
      * these by hand; there is no generated automaton. */
-    LUMIVV_PX                       = 93,   /* a bare integer: device pixels */
-    LUMIVV_MM                       = 94,   /* millimetres, "14mm" or "1.5mm" */
-    LUMIVV_PCT                      = 95,   /* per cent of the parent, 1..100 */
-    LUMIVV_HEX                      = 96,   /* #rrggbb */
-    LUMIVV__COUNT = 97,
+    LUMIVV_PX                       = 96,   /* a bare integer: device pixels */
+    LUMIVV_MM                       = 97,   /* millimetres, "14mm" or "1.5mm" */
+    LUMIVV_PCT                      = 98,   /* per cent of the parent, 1..100 */
+    LUMIVV_HEX                      = 99,   /* #rrggbb */
+    LUMIVV__COUNT = 100,
 };
 
 /* What a key's value syntax may be, beyond its vocabulary of words.
@@ -245,7 +248,7 @@ enum lumilang_value {
 /* What the generator found in the schema. A test asserts these, so
  * a schema that grows a key without a regeneration is caught. */
 #define LUMILANG_N_KEYS      112
-#define LUMILANG_N_VALUES    92
+#define LUMILANG_N_VALUES    95
 #define LUMILANG_N_PATTERNS  6
 #define LUMILANG_N_VOCABS    21
 /* The value syntaxes that are not words: LUMIVV_PX/MM/PCT/HEX. */

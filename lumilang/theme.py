@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # @req UI-11
+# @req UI-45
 """
 The token model: one seed becomes sixteen colours, three times over.
 
@@ -520,7 +521,7 @@ def _palette_tokens(direction, seed_hex, palette):
     t = {k: paper for k in ("bg", "surface1", "surface2", "surface3")}
     t.update({k: ink for k in ("outline", "muted", "fg")})
     t["danger"] = danger_ink
-    for k in ("accent", "ok", "warn", "heat", "cool"):
+    for k in ("accent", "ok", "warn", "heat", "cool", "water", "grass", "light"):
         t[k] = snap_palette(base[k], free)
     t["on_accent"] = max((paper, ink), key=lambda c: abs(apca(c, t["accent"])))
     # A container is the accent itself: a tinted fill needs a tone between

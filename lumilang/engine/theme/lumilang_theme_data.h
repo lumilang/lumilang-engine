@@ -52,6 +52,9 @@ static const lumilang_sem_t LUMILANG_SEM[] = {
   {"danger", 25.0,0.17000000000000001,0.69999999999999996,0.54000000000000004,0.63},
   {"heat", 48.0,0.16,0.77000000000000002,0.59999999999999998,0.69999999999999996},
   {"cool", 235.0,0.12,0.75,0.56000000000000005,0.66000000000000003},
+  {"water", 200.0,0.13,0.62,0.44,0.55000000000000004},
+  {"grass", 122.0,0.16,0.57999999999999996,0.38,0.5},
+  {"light", 82.0,0.17000000000000001,0.80000000000000004,0.59999999999999998,0.69999999999999996},
 };
 #define LUMILANG_N_SEM (sizeof(LUMILANG_SEM) / sizeof(LUMILANG_SEM[0]))
 
@@ -75,6 +78,9 @@ static const char *const LUMILANG_TOKENS[] = {
   "danger",
   "heat",
   "cool",
+  "water",
+  "grass",
+  "light",
 };
 #define LUMILANG_N_TOKENS (sizeof(LUMILANG_TOKENS) / sizeof(LUMILANG_TOKENS[0]))
 
@@ -93,10 +99,10 @@ static const struct { const char *from, *to; } LUMILANG_ALIASES[] = {
 #define LUMILANG_N_ALIASES (sizeof(LUMILANG_ALIASES) / sizeof(LUMILANG_ALIASES[0]))
 
 /* 4-bit grey and 1-bit: not derived, chosen. See theme.json. */
-static const uint8_t LUMILANG_GREY_LIGHT[LUMILANG_N_TOKENS] = {15,13,12,11,8,5,0,2,15,13,2,6,4,1,3,8};
-static const uint8_t LUMILANG_GREY_DARK[LUMILANG_N_TOKENS] = {0,1,3,5,9,11,15,13,0,3,13,11,13,15,12,10};
-static const uint8_t LUMILANG_MONO_INK_LIGHT[LUMILANG_N_TOKENS] = {0,0,0,0,1,1,1,1,0,0,1,1,1,1,1,1};
-static const uint8_t LUMILANG_MONO_INK_DARK[LUMILANG_N_TOKENS] = {0,0,0,0,1,1,1,1,0,0,1,1,1,1,1,1};
+static const uint8_t LUMILANG_GREY_LIGHT[LUMILANG_N_TOKENS] = {15,13,12,11,8,5,0,2,15,13,2,6,4,1,3,8,8,7,3};
+static const uint8_t LUMILANG_GREY_DARK[LUMILANG_N_TOKENS] = {0,1,3,5,9,11,15,13,0,3,13,11,13,15,12,10,10,12,14};
+static const uint8_t LUMILANG_MONO_INK_LIGHT[LUMILANG_N_TOKENS] = {0,0,0,0,1,1,1,1,0,0,1,1,1,1,1,1,1,1,1};
+static const uint8_t LUMILANG_MONO_INK_DARK[LUMILANG_N_TOKENS] = {0,0,0,0,1,1,1,1,0,0,1,1,1,1,1,1,1,1,1};
 #define LUMILANG_MONO_LIGHT_INK ((uint32_t)0x000000u)
 #define LUMILANG_MONO_LIGHT_PAPER ((uint32_t)0xffffffu)
 #define LUMILANG_MONO_DARK_INK ((uint32_t)0xffffffu)
@@ -117,22 +123,22 @@ static const struct { const char *name; int n; uint32_t c[8]; } LUMILANG_PALETTE
  * lumilang/theme.json, with the `*` fallback already resolved per pair so
  * the panel carries no lookup logic of its own. */
 typedef struct { uint8_t a, b; } lumilang_pair_t;
-static const lumilang_pair_t LUMILANG_PAIRS[] = {{6,0},{6,1},{6,2},{6,3},{5,0},{5,1},{5,3},{8,7},{10,9},{7,0},{7,1},{11,0},{12,0},{13,0},{14,0},{15,0},{4,0},{4,1}};
+static const lumilang_pair_t LUMILANG_PAIRS[] = {{6,0},{6,1},{6,2},{6,3},{5,0},{5,1},{5,3},{8,7},{10,9},{7,0},{7,1},{11,0},{12,0},{13,0},{14,0},{15,0},{16,0},{17,0},{18,0},{4,0},{4,1}};
 #define LUMILANG_N_PAIRS (sizeof(LUMILANG_PAIRS) / sizeof(LUMILANG_PAIRS[0]))
 
 typedef struct { const char *id; uint8_t lc[LUMILANG_N_PAIRS];
                  double wc[LUMILANG_N_PAIRS]; } lumilang_floors_t;
 static const lumilang_floors_t LUMILANG_FLOORS[] = {
-  {"colour", {75,75,75,60,60,60,45,60,60,45,45,45,45,45,45,45,0,0},
-   {7.0,7.0,4.5,4.5,4.5,4.5,3.0,4.5,4.5,3.0,3.0,3.0,3.0,3.0,3.0,3.0,1.3,1.3}},
-  {"night", {60,60,60,55,30,30,25,50,50,30,30,30,30,30,30,30,0,0},
-   {7.0,7.0,4.5,4.5,3.0,3.0,2.5,4.5,4.5,3.0,3.0,3.0,3.0,3.0,3.0,3.0,1.3,1.3}},
-  {"grey", {75,75,75,60,60,60,45,60,60,45,45,45,45,45,45,45,45,30},
-   {7.0,7.0,4.5,4.5,4.5,4.5,3.0,4.5,4.5,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,1.3}},
-  {"mono", {75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75},
-   {7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0}},
-  {"palette", {75,75,75,75,75,75,75,45,45,45,45,45,45,45,45,45,75,75},
-   {7.0,7.0,4.5,4.5,4.5,4.5,4.5,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,4.5,4.5}},
+  {"colour", {75,75,75,60,60,60,45,60,60,45,45,45,45,45,45,45,45,45,45,0,0},
+   {7.0,7.0,4.5,4.5,4.5,4.5,3.0,4.5,4.5,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,1.3,1.3}},
+  {"night", {60,60,60,55,30,30,25,50,50,30,30,30,30,30,30,30,30,30,30,0,0},
+   {7.0,7.0,4.5,4.5,3.0,3.0,2.5,4.5,4.5,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,1.3,1.3}},
+  {"grey", {75,75,75,60,60,60,45,60,60,45,45,45,45,45,45,45,45,45,45,45,30},
+   {7.0,7.0,4.5,4.5,4.5,4.5,3.0,4.5,4.5,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,1.3}},
+  {"mono", {75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75,75},
+   {7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0,7.0}},
+  {"palette", {75,75,75,75,75,75,75,45,45,45,45,45,45,45,45,45,45,45,45,75,75},
+   {7.0,7.0,4.5,4.5,4.5,4.5,4.5,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,4.5,4.5}},
 };
 #define LUMILANG_FLOOR_COLOUR 0
 #define LUMILANG_FLOOR_NIGHT 1

@@ -1,5 +1,6 @@
 /* The token model on the panel. Header first: lumilang_theme.h says why this
- * exists twice. @req UI-11 */
+ * exists twice. @req UI-11
+ * @req UI-45 */
 #include "theme/lumilang_theme.h"
 
 #include <math.h>
@@ -727,7 +728,8 @@ static void derive_palette(uint32_t *tok, const lumilang_dir_t *d, uint32_t seed
 
     static const char *const PAPER_T[] = {"bg", "surface1", "surface2", "surface3"};
     static const char *const INK_T[] = {"outline", "muted", "fg"};
-    static const char *const MARK_T[] = {"accent", "ok", "warn", "heat", "cool"};
+    static const char *const MARK_T[] = {"accent", "ok", "warn", "heat", "cool",
+                                          "water", "grass", "light"};
     for (unsigned i = 0; i < sizeof(PAPER_T) / sizeof(*PAPER_T); i++) T(PAPER_T[i]) = paper;
     for (unsigned i = 0; i < sizeof(INK_T) / sizeof(*INK_T); i++) T(INK_T[i]) = ink;
     T("danger") = danger;
