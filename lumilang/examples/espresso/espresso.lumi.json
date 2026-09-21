@@ -98,7 +98,8 @@
       }
     },
     "tankwave": {
-      "line_color": "cool"
+      "line_color": "cool",
+      "fill_color": "accent"
     },
     "dial": {
       "line_color": "outline",
@@ -269,71 +270,25 @@
                     "children": [
                       {
                         "t": "line",
-                        "poc_fill": true,
                         "points": [
                           [
-                            {
-                              "expr": "i/(total-1)*100"
-                            },
-                            {
-                              "expr": "96 - ((tank_l/2.0)*80) - 4*sin((tick%3000)/3000*360 + i*51)"
-                            }
+                            0,
+                            100
                           ],
-                          [
-                            {
-                              "expr": "i/(total-1)*100"
-                            },
-                            {
-                              "expr": "96 - ((tank_l/2.0)*80) - 4*sin((tick%3000)/3000*360 + i*51)"
+                          {
+                            "each": {
+                              "count": 8,
+                              "x": {
+                                "expr": "i/(total-1)*100"
+                              },
+                              "y": {
+                                "expr": "vh*(100 - ((tank_l/2.0)*100) - 4*sin((tick%3000)/3000*360 + i*51))"
+                              }
                             }
-                          ],
+                          },
                           [
-                            {
-                              "expr": "i/(total-1)*100"
-                            },
-                            {
-                              "expr": "96 - ((tank_l/2.0)*80) - 4*sin((tick%3000)/3000*360 + i*51)"
-                            }
-                          ],
-                          [
-                            {
-                              "expr": "i/(total-1)*100"
-                            },
-                            {
-                              "expr": "96 - ((tank_l/2.0)*80) - 4*sin((tick%3000)/3000*360 + i*51)"
-                            }
-                          ],
-                          [
-                            {
-                              "expr": "i/(total-1)*100"
-                            },
-                            {
-                              "expr": "96 - ((tank_l/2.0)*80) - 4*sin((tick%3000)/3000*360 + i*51)"
-                            }
-                          ],
-                          [
-                            {
-                              "expr": "i/(total-1)*100"
-                            },
-                            {
-                              "expr": "96 - ((tank_l/2.0)*80) - 4*sin((tick%3000)/3000*360 + i*51)"
-                            }
-                          ],
-                          [
-                            {
-                              "expr": "i/(total-1)*100"
-                            },
-                            {
-                              "expr": "96 - ((tank_l/2.0)*80) - 4*sin((tick%3000)/3000*360 + i*51)"
-                            }
-                          ],
-                          [
-                            {
-                              "expr": "i/(total-1)*100"
-                            },
-                            {
-                              "expr": "96 - ((tank_l/2.0)*80) - 4*sin((tick%3000)/3000*360 + i*51)"
-                            }
+                            100,
+                            100
                           ]
                         ],
                         "s": "tankwave",

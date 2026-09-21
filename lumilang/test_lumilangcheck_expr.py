@@ -30,7 +30,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from lumilangcheck import EXPR_MAX_NODES, ExprError, check_expr, expr_node_count
+from lumilangcheck import (EXPR_MAX_NODES, ExprError, check_expr, expr_node_count,
+                        _points_expr_desugar, points_expr_node_count)
 
 # Mirrors panel/test/test_lumilang_expr.c's fixture_parity() list exactly.
 PARITY_FIXTURES = [
@@ -119,6 +120,37 @@ def test_px_suffix_is_refused(fail):
         pass
 
 
+# Mirrors points_expr_desugar() (panel/main/lumilang_style.inc) - both the
+# desugared TEXT and the resulting node count, verified against the real
+# C function directly (a small standalone harness compiling the extracted
+# points_expr_desugar()/_number()/match_suffix() functions, not this
+# file's own reasoning about what they should do). @req UI-43
+POINTS_EXPR_PARITY_FIXTURES = [
+    ("8vw", "(8*vw)", 3),
+    ("20vh", "(20*vh)", 3),
+    ("10mm", "(10*mm)", 3),
+    ("30%", "(30*pct)", 3),
+    ("level + vw", "level + vw", 3),
+    ("vh*(100 - level)", "vh*(100 - level)", 5),
+    ("1.5vw", "(1.5*vw)", 3),
+    ("clamp(cos(i*360/total)*0.5+0.5,0,1)", "clamp(cos(i*360/total)*0.5+0.5,0,1)", 13),
+    ("-5mm", "-(5*mm)", 4),
+    ("50 % 3", "50 % 3", 3),
+]
+
+
+def test_points_expr_parity_with_c(fail):
+    for src, want_text, want_count in POINTS_EXPR_PARITY_FIXTURES:
+        got_text = _points_expr_desugar(src)
+        if got_text != want_text:
+            fail(f"_points_expr_desugar({src!r}) = {got_text!r}, want "
+                f"{want_text!r} to match points_expr_desugar()")
+        got_count = points_expr_node_count(src)
+        if got_count != want_count:
+            fail(f"points_expr_node_count({src!r}) = {got_count}, want "
+                f"{want_count}")
+
+
 def main():
     bad = []
 
@@ -127,10 +159,12 @@ def main():
 
     for t in (test_parity_with_c, test_precedence_chain_is_counted_flat,
              test_cap_boundary, test_malformed_is_refused_not_raised_uncaught,
-             test_percent_vs_mod_adjacency, test_px_suffix_is_refused):
+             test_percent_vs_mod_adjacency, test_px_suffix_is_refused,
+             test_points_expr_parity_with_c):
         t(fail)
 
     print(f"lumilangcheck expr: {len(PARITY_FIXTURES)} parity fixture(s), "
+         f"{len(POINTS_EXPR_PARITY_FIXTURES)} points-expr parity fixture(s), "
          f"EXPR_MAX_NODES={EXPR_MAX_NODES}")
     for msg in bad:
         print("\nFAIL " + msg)

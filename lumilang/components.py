@@ -123,11 +123,13 @@ def hand(*, w, h, value, length, id=None, from_deg=270, to_deg=270,
 def tank(*, value, w=None, h=None, capacity=1.0, points=8, amplitude=4,
          period_ms=3000, id=None, style=None, wave_style=None):
     """A liquid-fill tank gauge (issue #774; POC - espresso's Water card is
-    this component's only real caller): one closed `points` line whose top
-    edge ripples every frame off `tick`, filled with `poc_fill`, inside a
-    `box` a border style can outline (issue #774 calls for a separate,
-    ordinary stroked shape for the tank's own outline; a bordered container
-    is the same idea for one fewer widget - `style` is that border's class).
+    this component's only real caller): one closed `points` line - two
+    literal bottom corners plus an `each`-generated wave along the top
+    (UI-43) - that ripples every frame off `tick`, filled by the resolved
+    class's own `fill_color`, inside a `box` a border style can outline
+    (issue #774 calls for a separate, ordinary stroked shape for the tank's
+    own outline; a bordered container is the same idea for one fewer widget
+    - `style` is that border's class).
 
     `value` names the STATE KEY the live level is read from directly (e.g.
     `"tank_l"`) - a bare identifier, not the `{"$":...}` binding object
@@ -136,23 +138,41 @@ def tank(*, value, w=None, h=None, capacity=1.0, points=8, amplitude=4,
     `capacity` is baked into the generated expression string instead, a
     document constant exactly like any other generate-time literal.
 
-    Every point shares one `x` expression (`i/(total-1)*100`, PURELY
-    `i`/`total` - evaluated once, case 3 of UI-43's three triggers) and one
-    `y` expression (references both `tick` and `value` - case 1, the
-    per-frame animation), demonstrating two of the three real triggers in
-    one call; `w`/`h`: see `dial()`'s own docstring for why a `box`'s
+    The wave's `each.x`/`each.y` share ONE compiled expression across every
+    generated point (UI-43's own RAM point - `points` many separately-
+    compiled, byte-identical formulas becomes 2, one per axis) rather than
+    UI-43's original per-point compile. `y`'s own box-relative meaning is
+    carried by ONE bare `vh` identifier, factored across the whole formula
+    - `vh*(100 - level - wave)`, algebraically identical to suffixing each
+    of the 3 terms individually (`100vh - level*vh - wave*vh`) but 6 nodes
+    cheaper: `Nvh` desugars to 3 compiled nodes (a literal, a name lookup,
+    a multiply) per occurrence, and `points_expr.inc`'s LUMIEXPR_MAX_INSTR is
+    24, tight enough that three separate `vh` suffixes on this formula does
+    not fit. No bare-number-means-percent reliance either way: bare numbers
+    inside the parens are ordinary dimensionless arithmetic, and the whole
+    result is box-relative only because of the one explicit `vh` in front.
+    Reads both `tick` and `value` in the same expression (the real
+    state-plus-reserved-identifier case requirements/UI-43.md's own
+    `accepts` asks a host-tier test prove, demonstrated here on a real
+    caller too). `w`/`h`: see `dial()`'s own docstring for why a `box`'s
     children need one.
     """
-    if not 2 <= points <= 8:
-        raise ValueError(f"tank: {points} point(s) - lumilang.schema.json "
-                         f"caps `points` at 8")
+    # 2 literal corners + the each block, inside LUMILANG_POINTS_MAX_EXPANDED
+    # (16, lumilang_style.inc) - restated, since components.py has no import of
+    # the C or lumilangcheck constant.
+    if not 1 <= points <= 14:
+        raise ValueError(f"tank: {points} generated point(s) - 2 literal "
+                         f"corners plus the wave must fit the 16-point cap")
     spread = 360 // max(points - 1, 1)
     x_expr = "i/(total-1)*100"
-    y_expr = (f"96 - (({value}/{capacity})*80) - "
-             f"{amplitude}*sin((tick%{period_ms})/{period_ms}*360 + i*{spread})")
-    wave = {"t": "line", "poc_fill": True,
-            "points": [[{"expr": x_expr}, {"expr": y_expr}]
-                       for _ in range(points)]}
+    y_expr = (f"vh*(100 - (({value}/{capacity})*100) - "
+             f"{amplitude}*sin((tick%{period_ms})/{period_ms}*360 + i*{spread}))")
+    wave_points = [
+        [0, 100],
+        {"each": {"count": points, "x": {"expr": x_expr}, "y": {"expr": y_expr}}},
+        [100, 100],
+    ]
+    wave = {"t": "line", "points": wave_points}
     if wave_style:
         wave["s"] = wave_style
     # A `box`'s children do not inherit `fill` the way a `row`/`col`'s do

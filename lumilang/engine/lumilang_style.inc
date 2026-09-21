@@ -40,7 +40,7 @@ static const unsigned char STYLE_PAINT_ID[] = {
     LUMIK_ARC_COLOR, LUMIK_ARC_BG, LUMIK_ARC_W, LUMIK_ARC_FROM, LUMIK_ARC_TO, LUMIK_ARC_KNOB,
     LUMIK_ARC_MODE,
     LUMIK_SCALE_COLOR, LUMIK_SCALE_W, LUMIK_SCALE_TICK_LEN,
-    LUMIK_LINE_COLOR, LUMIK_LINE_W,
+    LUMIK_LINE_COLOR, LUMIK_LINE_W, LUMIK_FILL_COLOR,
 };
 #define N_STYLE_PAINT (sizeof(STYLE_PAINT_ID) / sizeof(STYLE_PAINT_ID[0]))
 
@@ -181,11 +181,26 @@ static void apply_scale_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
  * this macro. @req UI-32 */
 #define LUMILANG_LINE_MAX_POINTS 32
 
-/* One dynamic (`{"expr":...}`) point coordinate a line carries - see
- * line_draw_t's own `pt_expr` comment below for the allocation rule.
- * @req UI-43 */
+/* `points`' own expanded-point cap (UI-43) - literal entries plus every
+ * `each.count`, once expanded. Up from UI-43's flat 8 so an authored
+ * anchor point and a generated run can share one budget (the worked
+ * example in requirements/UI-43.md is 2 anchors + an 8-point `each`).
+ * Matches `ticks`' own 16-mark cap, well inside LUMILANG_LINE_MAX_POINTS
+ * (32). `lumilang/lumilangcheck.py` restates this number, because that file
+ * cannot read this one. */
+#define LUMILANG_POINTS_MAX_EXPANDED 16
+
+/* One dynamic (`{"expr":...}`) run of point coordinates a line carries -
+ * `count` 1 for a plain literal point's own `{"expr":...}`, an `each`
+ * block's own `count` otherwise: ONE compiled expression, `pt[pt_idx ..
+ * pt_idx+count)` all written from it via `line_pt_expr_apply()`, `i`/
+ * `total` bound per point at EVAL time rather than compiled once per
+ * point - up to 2xN byte-identical `lumiexpr_t` becomes at most 2
+ * (requirements/UI-43.md's own RAM point). @req UI-43 */
 typedef struct {
-    uint8_t pt_idx;   /* which ld->pt[] entry this writes */
+    uint8_t pt_idx;   /* first ld->pt[] entry this run writes */
+    uint8_t count;    /* how many consecutive entries, from pt_idx - 1 for
+                       * a plain point-expr, an each block's own count */
     uint8_t coord;    /* 0 = x, 1 = y */
     lumiexpr_t expr;
 } line_pt_expr_t;
@@ -199,12 +214,16 @@ typedef struct line_draw_s {
     uint8_t n_alloc;
     lv_color_t color;
     int32_t width;
-    /* `poc_fill` (POC, UI-43, issue #774): a closed-polygon liquid fill
-     * below a `points` line, using `ld->color` for the fill too - the two
-     * fixed bottom corners come from this line's own box, never a second
-     * property. Never applied to `ticks`/`needle` (ld->paired, or n != a
-     * `points` count). */
-    bool fill;
+    /* `fill_color` (POC, UI-43, issue #774): fills the closed polygon the
+     * line's own `points` describe - the array's last point connects back
+     * to its first, whatever shape results, no assumed box corners.
+     * `has_fill` is the toggle (a document may set `fill_color` to any
+     * colour token, including one equal to `line_color`); `fill_color`
+     * itself is a second, independent colour so a document's fill and
+     * stroke can differ. Never applied to `ticks`/`needle` (ld->paired, or
+     * n != a `points` count). */
+    bool has_fill;
+    lv_color_t fill_color;
     /* This struct's own lv_obj_t back-pointer, set once by line_draw_init().
      * A needle's per-frame animation exec_cb runs at LVGL's own animation
      * refresh rate for the life of every sweep; passing `ld` itself as the
@@ -279,6 +298,16 @@ typedef struct line_draw_s {
      * see LUMIP_VALUE_LINE_POINTS's own comment (lumilang_prop.inc) for why a
      * tick-having line never also gets one of those. */
     bool pt_expr_tick;
+    /* true: some pt_expr entry names a reserved geometry identifier
+     * (`vw`/`vh`/`mm`/`pct`), so it also needs the box-resize trigger
+     * (UI-43 #6), on top of any patch trigger the same entry needs. Never
+     * consulted when `pt_expr_tick` is set - continuous re-evaluation
+     * already covers a resize too. @req UI-43 */
+    bool pt_expr_resize;
+    /* The box line_pt_expr_resize_cb() last saw, or -1/-1: not yet
+     * observed. See that function's own comment for why a sentinel, not
+     * `w`/`h` themselves. @req UI-43 */
+    int32_t pt_expr_seed_w, pt_expr_seed_h;
     /* THE FLEXIBLE ARRAY MEMBER - must stay the struct's last field (C99
      * 6.7.2.1p18). line_draw_init() (lumilang_build.inc) calloc's ONE block
      * sized `sizeof(line_draw_t) + n_alloc * sizeof(pt[0])`; free_line_draw()
@@ -291,6 +320,7 @@ typedef struct line_draw_s {
 static void route_unregister(line_draw_t *ld);
 static void line_flow_anim_exec_cb(void *var, int32_t v);
 static void line_pt_expr_anim_exec_cb(void *var, int32_t v);
+static void line_pt_expr_resize_cb(lv_event_t *e);
 
 static void free_line_draw(lv_event_t *e)
 {
@@ -701,36 +731,208 @@ static void line_flow_init(line_draw_t *ld, uint8_t count, int32_t min, int32_t 
     line_flow_run(ld, line_flow_loop_for(ld, v));
 }
 
-/* Recompute every dynamic point coordinate this line has, straight into
- * `ld->pt[]` - the same pixel array line_draw_cb() strokes/fills, so no
- * other code path needs to know a coordinate was ever an expression. A
- * result is read as a percentage of `w`/`h`, exactly like a literal point.
- * `total` is `ld->n`, matching UI-41's window-blinds precedent. Returns
- * true if any point actually moved - arc_animate_to()'s own 4.2x guard
- * (lumilang.c, research/arc-glow-options.md 5) for the identical reason: most
- * frames of a slow-moving wave round to pixels already on screen, and
- * invalidating (a real redraw) is the expensive part, not this loop.
- * @req UI-43 */
+/* Points-expr's own reserved geometry identifiers: `vw`/`vh`/`mm`/`pct`,
+ * what `points_expr_desugar()` below rewrites a unit suffix to. Checked by
+ * name, not by a dedicated lumiexpr opcode - UI-43's own architecture keeps
+ * lumilang_expr.inc a pure arithmetic-plus-name-resolution engine with no
+ * notion of a box or an axis; only this call site does. @req UI-43 */
+static bool pt_expr_name_reserved(const char *name, unsigned len)
+{
+    if (len == 2) return !memcmp(name, "vw", 2) || !memcmp(name, "vh", 2)
+                        || !memcmp(name, "mm", 2);
+    return len == 3 && !memcmp(name, "pct", 3);
+}
+
+/* True: at least one of `e`'s named bindings is a real state key, not a
+ * reserved geometry identifier - the LUMIP_VALUE_LINE_POINTS state-patch
+ * trigger. True: at least one is a reserved identifier - the
+ * LV_EVENT_SIZE_CHANGED resize trigger (UI-43 #6). A single expression may
+ * be both (`"vh - level"`), in which case both triggers are wired; either
+ * one alone is enough to keep the line correct. */
+static bool line_pt_expr_uses_state(const lumiexpr_t *e)
+{
+    for (uint8_t k = 0; k < e->n_names; k++)
+        if (!pt_expr_name_reserved(e->names[k], (unsigned) strlen(e->names[k]))) return true;
+    return false;
+}
+
+static bool line_pt_expr_uses_geometry(const lumiexpr_t *e)
+{
+    for (uint8_t k = 0; k < e->n_names; k++)
+        if (pt_expr_name_reserved(e->names[k], (unsigned) strlen(e->names[k]))) return true;
+    return false;
+}
+
+/* Rewrites every `N%`/`Nmm`/`Nvw`/`Nvh` unit literal in a points-expr
+ * source string into an explicit `(N*pct)`/`(N*mm)`/`(N*vw)`/`(N*vh)`
+ * multiplication, before lumilang_expr.inc ever tokenizes it - desugars to a
+ * named-identifier lookup, not a new evaluator opcode (requirements/
+ * UI-43.md's own `need`). Adjacency, like lumiexpr_parse_number()'s own
+ * suffix rule ("50 % 3" untouched, "50%" becomes "(50*pct)"); an
+ * identifier run is copied byte-for-byte, never suffix-checked, so a key
+ * merely containing "mm" is untouched; an unrecognised suffix reaches
+ * lumiexpr_compile()'s own "unknown suffix" refusal unchanged. `out` is
+ * NUL-terminated on success; false means `out_cap` was too small. @req UI-43 */
+/* The unit suffixes a points-expr numeral may carry, table-driven the same
+ * way LUMIEXPR_FUNCS (lumilang_expr.inc) is - one match loop instead of an
+ * unrolled if/else-if chain. `suf` is the literal text to match at
+ * `src[i]`; `ident` is what it desugars to (identical for `mm`/`vw`/`vh`,
+ * "pct" for `%`). @req UI-43 */
+static const struct { const char *suf; unsigned suf_len; const char *ident; } PXD_SUFFIXES[] = {
+    { "mm", 2, "mm" }, { "vw", 2, "vw" }, { "vh", 2, "vh" }, { "%", 1, "pct" },
+};
+#define PXD_N_SUFFIXES (sizeof(PXD_SUFFIXES) / sizeof(PXD_SUFFIXES[0]))
+
+/* `src[i]`'s adjacent unit suffix, if any (no whitespace - lumiexpr_parse_number()'s
+ * own adjacency rule) - the matched entry's `ident`, or NULL, with `i`
+ * advanced past what matched. @req UI-43 */
+static const char *points_expr_match_suffix(const char *src, unsigned len, unsigned *i_io)
+{
+    unsigned i = *i_io;
+    for (unsigned k = 0; k < PXD_N_SUFFIXES; k++) {
+        unsigned sl = PXD_SUFFIXES[k].suf_len;
+        if (i + sl <= len && !memcmp(&src[i], PXD_SUFFIXES[k].suf, sl)) {
+            *i_io = i + sl;
+            return PXD_SUFFIXES[k].ident;
+        }
+    }
+    return NULL;
+}
+
+/* One numeral at `src[*i_io]`, plus an adjacent unit suffix - emits
+ * `(N*ident)` when one matched, else the numeral unchanged. Advances
+ * `*i_io`/`*oi_io` past what it consumed/wrote; false only means
+ * `out_cap` was too small. @req UI-43 */
+static bool points_expr_desugar_number(const char *src, unsigned len, unsigned *i_io,
+                                       char *out, unsigned *oi_io, unsigned out_cap)
+{
+    unsigned i = *i_io, oi = *oi_io;
+#define PXD_PUT(ch) do { if (oi + 1 >= out_cap) return false; out[oi++] = (ch); } while (0)
+    unsigned nstart = i;
+    while (i < len && lumiexpr_is_digit(src[i])) i++;
+    if (i < len && src[i] == '.') {
+        i++;
+        while (i < len && lumiexpr_is_digit(src[i])) i++;
+    }
+    unsigned nend = i;
+    const char *ident = points_expr_match_suffix(src, len, &i);
+    if (ident) PXD_PUT('(');
+    for (unsigned k = nstart; k < nend; k++) PXD_PUT(src[k]);
+    if (ident) {
+        PXD_PUT('*');
+        for (const char *p = ident; *p; p++) PXD_PUT(*p);
+        PXD_PUT(')');
+    }
+    *i_io = i;
+    *oi_io = oi;
+    return true;
+#undef PXD_PUT
+}
+
+static bool points_expr_desugar(const char *src, unsigned len, char *out, unsigned out_cap)
+{
+    unsigned oi = 0, i = 0;
+#define PXD_PUT(ch) do { if (oi + 1 >= out_cap) return false; out[oi++] = (ch); } while (0)
+    while (i < len) {
+        char c = src[i];
+        if (lumiexpr_is_alpha(c)) {
+            while (i < len && lumiexpr_is_alnum(src[i])) PXD_PUT(src[i++]);
+        } else if (lumiexpr_is_digit(c)) {
+            if (!points_expr_desugar_number(src, len, &i, out, &oi, out_cap)) return false;
+        } else {
+            PXD_PUT(src[i++]);
+        }
+    }
+    if (oi >= out_cap) return false;
+    out[oi] = '\0';
+    return true;
+#undef PXD_PUT
+}
+
+/* Wraps the caller's real lookup with the four reserved geometry
+ * identifiers, resolved against THIS coordinate's box/axis and checked
+ * FIRST (always wins a same-named state key). `vw`/`vh` cross-axis
+ * re-express one axis's percentage against the other; `mm` resolves
+ * through the existing single-DPI `mm_to_px()` (issue #780) as percent of
+ * THIS axis; `pct` is always 1.0 - "N%" is N directly, not UI-42's global
+ * `n/100`. @req UI-43 */
+typedef struct {
+    int32_t box_w, box_h;
+    uint8_t axis;              /* 0 = x, 1 = y */
+    lumiexpr_lookup_fn inner;
+    void *inner_user;
+} pt_expr_lookup_ctx_t;
+
+/* The other axis's absolute size, as percent of this one - `vw` used on
+ * the y axis, `vh` used on the x axis. */
+static double pt_expr_cross_axis(int32_t own, int32_t other)
+{
+    return own > 0 ? (double) other / own : 0.0;
+}
+
+static double pt_expr_lookup(void *user, const char *name, unsigned len, bool *found)
+{
+    const pt_expr_lookup_ctx_t *lc = user;
+    int32_t own = lc->axis ? lc->box_h : lc->box_w;
+    int32_t other = lc->axis ? lc->box_w : lc->box_h;
+    if (len == 2 && !memcmp(name, "vw", 2)) {
+        *found = true;
+        return lc->axis ? pt_expr_cross_axis(own, other) : 1.0;
+    }
+    if (len == 2 && !memcmp(name, "vh", 2)) {
+        *found = true;
+        return lc->axis ? 1.0 : pt_expr_cross_axis(own, other);
+    }
+    if (len == 2 && !memcmp(name, "mm", 2)) {
+        *found = true;
+        return own > 0 ? (double) mm_to_px(1.0) * 100.0 / own : 0.0;
+    }
+    if (len == 3 && !memcmp(name, "pct", 3)) {
+        *found = true;
+        return 1.0;
+    }
+    if (lc->inner) return lc->inner(lc->inner_user, name, len, found);
+    *found = false;
+    return 0.0;
+}
+
+/* Recompute every dynamic point run this line has, into `ld->pt[]` - the
+ * same array line_draw_cb() strokes/fills. `count == 1`: `i`/`total` are
+ * the point's own absolute index/`ld->n` (UI-41's window-blinds
+ * precedent); an `each` block's own run: `[0, count)`/`count`. Returns
+ * true if any point moved - arc_animate_to()'s own 4.2x guard
+ * (lumilang.c) for the same reason: most frames round to pixels already on
+ * screen, and invalidating is the expensive part. @req UI-43 */
 static bool line_pt_expr_apply(line_draw_t *ld, int32_t w, int32_t h,
                                uint32_t tick, lumiexpr_lookup_fn lookup, void *user)
 {
     bool moved = false;
     for (uint8_t k = 0; k < ld->n_pt_expr; k++) {
         line_pt_expr_t *pe = &ld->pt_expr[k];
-        double pct = line_pt_clamp_pct(lumiexpr_eval(&pe->expr, pe->pt_idx, ld->n, tick, lookup, user));
+        pt_expr_lookup_ctx_t lc = { .box_w = w, .box_h = h, .axis = pe->coord,
+                                    .inner = lookup, .inner_user = user };
         int32_t box = pe->coord ? h : w;
-        lv_value_precise_t px = (lv_value_precise_t) lround(pct * box / 100.0);
-        lv_value_precise_t *dst = pe->coord ? &ld->pt[pe->pt_idx].y : &ld->pt[pe->pt_idx].x;
-        if (*dst != px) { *dst = px; moved = true; }
+        uint8_t n = pe->count ? pe->count : 1;
+        for (uint8_t j = 0; j < n; j++) {
+            int32_t i = (n == 1) ? pe->pt_idx : j;
+            int32_t total = (n == 1) ? ld->n : n;
+            double pct = line_pt_clamp_pct(lumiexpr_eval(&pe->expr, i, total, tick, pt_expr_lookup, &lc));
+            uint8_t idx = (uint8_t) (pe->pt_idx + j);
+            lv_value_precise_t px = (lv_value_precise_t) lround(pct * box / 100.0);
+            lv_value_precise_t *dst = pe->coord ? &ld->pt[idx].y : &ld->pt[idx].x;
+            if (*dst != px) { *dst = px; moved = true; }
+        }
     }
     return moved;
 }
 
 /* @req UI-43 - the tick-referencing trigger. One infinite lv_anim, the
  * exact pattern line_flow_run()/line_flow_anim_exec_cb() above already use:
- * `v` carries no meaning, every entry (tick- or binding-referencing) is
- * simply recomputed together each frame, so a line with any tick point
- * never also gets an LUMIP_VALUE_LINE_POINTS patch entry (lumilang_build.inc). */
+ * `v` carries no meaning, every entry (tick-, binding- or geometry-
+ * referencing) is simply recomputed together each frame, so a line with
+ * any tick point never also gets an LUMIP_VALUE_LINE_POINTS patch entry
+ * (lumilang_build.inc) or the LV_EVENT_SIZE_CHANGED resize trigger below -
+ * continuous re-evaluation already covers a resize too. */
 static void line_pt_expr_anim_exec_cb(void *var, int32_t v)
 {
     (void) v;
@@ -759,6 +961,38 @@ static void line_pt_expr_run(line_draw_t *ld)
      * @req UI-43 */
     lv_anim_set_early_apply(&a, false);
     lv_anim_start(&a);
+}
+
+/* The box-resize trigger (UI-43 #6): a points-expr naming only `vw`/`vh`/
+ * `mm` has no other way to learn its line was resized later (a `grow`
+ * sibling, a `when` breakpoint) - LV_EVENT_SIZE_CHANGED is the existing
+ * LVGL event this codebase already relies on elsewhere (`ui_settings.c`)
+ * for exactly this signal; no other resize notification exists in this
+ * render path today (investigated, see `need`, requirements/UI-43.md).
+ * Always registered, a no-op unless `pt_expr_resize` is set. @req UI-43 */
+static void line_pt_expr_resize_cb(lv_event_t *e)
+{
+    line_draw_t *ld = lv_event_get_user_data(e);
+    if (!ld || !ld->pt_expr_resize || ld->pt_expr_tick) return;
+    lv_area_t box;
+    lv_obj_get_coords(ld->self, &box);
+    int32_t w = box.x2 - box.x1, h = box.y2 - box.y1;
+    /* The object's own FIRST layout pass fires this inside build_screen(),
+     * before adopt_screen() commits the new state - verified on a real
+     * render: LVGL's real w/h can differ from lumilang_build.inc's estimate
+     * by a pixel, so the sentinel (-1: not yet observed) swallows exactly
+     * that firing, the same "seed stands until first real moment" shape
+     * early_apply(false) is for the tick trigger. @req UI-43 */
+    if (ld->pt_expr_seed_w < 0 || ld->pt_expr_seed_h < 0) {
+        ld->pt_expr_seed_w = w;
+        ld->pt_expr_seed_h = h;
+        return;
+    }
+    if (w == ld->pt_expr_seed_w && h == ld->pt_expr_seed_h) return;
+    ld->pt_expr_seed_w = w;
+    ld->pt_expr_seed_h = h;
+    if (line_pt_expr_apply(ld, w, h, lv_tick_get(), lumilang_live_state_lookup, NULL))
+        lv_obj_invalidate(ld->self);
 }
 
 static line_draw_t *line_draw_of(lv_obj_t *o);
@@ -1141,21 +1375,17 @@ static void line_trend_push(line_draw_t *ld, int32_t v)
     lv_obj_invalidate(ld->self);
 }
 
-/* @req UI-43, issue #774 (POC) - the liquid fill below a closed `points`
- * line, never a whole-height polygon per frame: a flat rect below every
- * point's own y this frame (no per-scanline work) plus a small scanline
- * polygon fill for the band between the lowest and highest point (bounded
- * to the wave's amplitude). The rect's top edge is the band's bottom edge
- * (both `max_y`) - no seam, no double-paint. `min_y`/`max_y` clamp into
- * `area` for the near-empty/near-full extremes; `pt` are `ld->n` absolute
- * points already offset into `area`, in document order. */
-/* One scanline row of line_fill_liquid()'s ripple band: even-odd fill
- * across the closed polygon `poly` (at most LUMILANG_LINE_MAX_POINTS + 2
- * vertices/edges - cheap even walked once per row). @req UI-43 */
+/* @req UI-43 - a general, always-correct closed-polygon fill: `pt` are `n`
+ * absolute points, in document order, closing the LAST back to the FIRST -
+ * whatever shape results, no assumed box corners. The old rect-fast-path
+ * (flat-bottom-wavy-top specific) is deliberately not carried forward.
+ * One scanline row at a time, even-odd across every edge - the same
+ * `line_fill_scanline()` UI-43 already had, already generic, just no
+ * longer given a synthetic two-corner box to close with. */
 static void line_fill_scanline(lv_layer_t *layer, const lv_draw_rect_dsc_t *rdsc,
                                const lv_point_precise_t *poly, uint8_t np, int32_t y)
 {
-    int32_t xs[LUMILANG_LINE_MAX_POINTS + 2];
+    int32_t xs[LUMILANG_LINE_MAX_POINTS];
     uint8_t nx = 0;
     for (uint8_t i = 0; i < np; i++) {
         const lv_point_precise_t *a = &poly[i], *b = &poly[(i + 1) % np];
@@ -1175,45 +1405,23 @@ static void line_fill_scanline(lv_layer_t *layer, const lv_draw_rect_dsc_t *rdsc
     }
 }
 
-static void line_fill_liquid(lv_layer_t *layer, const lv_area_t *area,
-                             const lv_point_precise_t *pt, uint8_t n, lv_color_t color)
+static void line_fill_polygon(lv_layer_t *layer, const lv_point_precise_t *pt,
+                              uint8_t n, lv_color_t color)
 {
-    int32_t top = area->y1, bottom = area->y2;
+    if (n < 3) return;    /* nothing closes into an area below a line/point */
     int32_t min_y = pt[0].y, max_y = pt[0].y;
     for (uint8_t i = 1; i < n; i++) {
         if (pt[i].y < min_y) min_y = pt[i].y;
         if (pt[i].y > max_y) max_y = pt[i].y;
     }
-    if (min_y < top) min_y = top;
-    if (max_y > bottom) max_y = bottom;
+    if (max_y <= min_y) return;
 
     lv_draw_rect_dsc_t rdsc;
     lv_draw_rect_dsc_init(&rdsc);
     rdsc.bg_color = color;
     rdsc.bg_opa = LV_OPA_COVER;
-
-    /* 1) the flat fast path: every row at or below max_y is liquid across
-     * the full width, whatever the wave did this frame - no edge to walk. */
-    if (max_y < bottom) {
-        lv_area_t r = { area->x1, max_y, area->x2, bottom };
-        lv_draw_rect(layer, &rdsc, &r);
-    }
-    if (max_y <= min_y) return;
-
-    /* 2) the ripple band: one scanline row at a time, even-odd fill across
-     * the closed polygon (the n top points, left to right, then the two
-     * fixed bottom corners from this line's own box) - bounded to
-     * [min_y, max_y), never the tank's own height. n <= 8 (lumilang.schema.json's
-     * `points` cap) so the polygon is at most 10 vertices/edges - cheap even
-     * walked once per row. */
-    lv_point_precise_t poly[LUMILANG_LINE_MAX_POINTS + 2];
-    uint8_t np = 0;
-    for (uint8_t i = 0; i < n; i++) poly[np++] = pt[i];
-    poly[np].x = (lv_value_precise_t) area->x2; poly[np].y = (lv_value_precise_t) bottom; np++;
-    poly[np].x = (lv_value_precise_t) area->x1; poly[np].y = (lv_value_precise_t) bottom; np++;
-
     for (int32_t y = min_y; y < max_y; y++)
-        line_fill_scanline(layer, &rdsc, poly, np, y);
+        line_fill_scanline(layer, &rdsc, pt, n, y);
 }
 
 static void line_draw_cb(lv_event_t *e)
@@ -1243,15 +1451,16 @@ static void line_draw_cb(lv_event_t *e)
      * @req UI-32 */
     uint8_t step = ld->paired ? 2 : 1;
     lv_color_t track = line_track_color(ld);
-    /* Fill first, so the stroke below draws the wave's own surface line on
-     * top of it rather than being painted over. @req UI-43 */
-    if (ld->fill && !ld->paired && ld->n >= 2) {
+    /* Fill first, so the stroke below draws on top of it rather than being
+     * painted over. `fill_color` (UI-43) is independent of the stroke's own
+     * `track` colour - a document may set them differently. @req UI-43 */
+    if (ld->has_fill && !ld->paired && ld->n >= 2) {
         lv_point_precise_t abs_pt[LUMILANG_LINE_MAX_POINTS];
         for (uint8_t i = 0; i < ld->n; i++) {
             abs_pt[i].x = ld->pt[i].x + area.x1;
             abs_pt[i].y = ld->pt[i].y + area.y1;
         }
-        line_fill_liquid(layer, &area, abs_pt, ld->n, track);
+        line_fill_polygon(layer, abs_pt, ld->n, ld->fill_color);
     }
     for (uint8_t i = 0; i + 1 < ld->n; i += step) {
         lv_draw_line_dsc_t dsc;
@@ -1298,6 +1507,12 @@ static void apply_line_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
         ld->color = token_of(v);
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_LINE_W)))
         ld->width = length_of(c, v, LUMIK_LINE_W, "style", 0);
+    /* `fill_color`'s PRESENCE is the fill toggle (UI-43) - independent of
+     * `line_color`'s own stroke. */
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_FILL_COLOR))) {
+        ld->has_fill = true;
+        ld->fill_color = token_of(v);
+    }
 }
 
 /* A two-stop fill gradient, written as `bg_grad_color`/`bg_grad_dir` - style

@@ -58,12 +58,14 @@ def doc(style=None, points=None):
     return d
 
 
-def render(tmp, name, document):
+def render(tmp, name, document, state=None):
     src = tmp / f"{name}.lumi.json"
     src.write_text(json.dumps(document, indent=1))
     args = [sys.executable, str(HARNESS), "render", CARRIER,
             "--doc", str(src), "--size", SIZE,
             "--png", str(tmp / name), "--no-tree"]
+    if state is not None:
+        args += ["--state", json.dumps(state)]
     r = subprocess.run(args, capture_output=True, text=True)
     if r.returncode != 0:
         fail(f"{name}: harness refused to render it:\n{r.stdout}\n{r.stderr}")
@@ -286,6 +288,208 @@ def test_route(tmp):
              "output")
 
 
+# --- UI-43: mixed literal/each points, general fill, decoupled colour, -----
+# --- box-aware unit suffixes ------------------------------------------------
+
+def doc_each(count=6):
+    """Two literal bottom corners plus one `each`-generated wave - the
+    tank's own shape, without the tank. @req UI-43"""
+    node = {"t": "line", "id": "ln", "w": 60, "h": 60,
+            "points": [[0, 100],
+                       {"each": {"count": count,
+                                 "x": {"expr": "i/(total-1)*100"},
+                                 "y": {"expr": "20 + i*5"}}},
+                       [100, 100]]}
+    return {"lumilang": 1, "id": "each_probe",
+            "root": {"t": "box", "w": 60, "h": 60, "children": [node]}}
+
+
+def test_points_each(tmp):
+    """A `points` array mixing literal entries with an `each` block draws a
+    different picture for a different `each.count`, and lumilangcheck accepts
+    it - the shared-formula, compiled-once case. @req UI-43"""
+    base = render(tmp, "each_base", doc_each())
+    other = render(tmp, "each_other", doc_each(count=3))
+    sendable(tmp, "each_base", doc_each())
+    sendable(tmp, "each_other", doc_each(count=3))
+    if base is None or other is None:
+        return
+    if base == other:
+        fail("two different `each.count` values drew the same "
+             "framebuffer; the renderer is not expanding the each block")
+
+
+def doc_fill(points, fill_color="danger", line_color="outline", w=80, h=80):
+    node = {"t": "line", "id": "ln", "w": w, "h": h, "points": points, "s": "probe"}
+    style = {"line_color": line_color}
+    if fill_color is not None:
+        style["fill_color"] = fill_color
+    return {"lumilang": 1, "id": "fill_probe",
+            "root": {"t": "box", "w": w, "h": h, "children": [node]},
+            "styles": {"probe": style}}
+
+
+# A triangle and a concave, non-flat-bottomed "notch" - neither a tank
+# shape, proving the fill is a general closed-polygon fill (the array's own
+# last point connects back to its first) and not still tank-specific.
+TRIANGLE = [[50, 0], [100, 100], [0, 100]]
+NOTCH = [[0, 0], [100, 0], [100, 100], [50, 50], [0, 100]]
+
+
+def test_fill_general(tmp):
+    """`fill_color` fills whatever polygon the array's own points describe
+    - proven on a triangle and a concave notch, neither flat-bottomed or
+    wavy-topped, so this is not secretly still the tank's own shape.
+    @req UI-43"""
+    stroke_only = render(tmp, "fill_stroke_only", doc_fill(TRIANGLE, fill_color=None))
+    filled = render(tmp, "fill_triangle", doc_fill(TRIANGLE))
+    notch = render(tmp, "fill_notch", doc_fill(NOTCH))
+    sendable(tmp, "fill_triangle", doc_fill(TRIANGLE))
+    sendable(tmp, "fill_notch", doc_fill(NOTCH))
+    if None in (stroke_only, filled, notch):
+        return
+    if stroke_only == filled:
+        fail("`fill_color` set on a closed triangle drew the same "
+             "framebuffer as no `fill_color` at all; the fill is not "
+             "reading the class")
+    if filled == notch:
+        fail("a triangle and a concave notch-shaped polygon filled to the "
+             "same framebuffer; the fill is not shape-general (still "
+             "tank-specific)")
+
+
+def test_fill_decoupled_color(tmp):
+    """`fill_color` and `line_color` must be independently readable -
+    UI-43's first-draft `poc_fill` boolean always painted both with one
+    colour. @req UI-43"""
+    same = render(tmp, "fill_same_color",
+                  doc_fill(TRIANGLE, fill_color="danger", line_color="danger"))
+    diff = render(tmp, "fill_diff_color",
+                  doc_fill(TRIANGLE, fill_color="danger", line_color="ok"))
+    sendable(tmp, "fill_diff_color", doc_fill(TRIANGLE, fill_color="danger", line_color="ok"))
+    if same is None or diff is None:
+        return
+    if same == diff:
+        fail("fill_color='danger'/line_color='ok' drew the same "
+             "framebuffer as fill_color='danger'/line_color='danger'; the "
+             "stroke and fill colours are not independent")
+
+
+def doc_wh(points, w=100, h=50):
+    node = {"t": "line", "id": "ln", "w": w, "h": h, "points": points}
+    return {"lumilang": 1, "id": "unit_probe",
+            "root": {"t": "box", "w": w, "h": h, "children": [node]}}
+
+
+def test_no_default_unit(tmp):
+    """A bare, unsuffixed number inside a points-expr is plain, dimensionless
+    arithmetic - identical to that number as a literal point, never an
+    implicit percent. @req UI-43"""
+    literal = doc_wh([[0, 0], [50, 50]])
+    expr = doc_wh([[0, 0], [{"expr": "50"}, {"expr": "50"}]])
+    a = render(tmp, "unit_literal", literal)
+    b = render(tmp, "unit_expr_bare", expr)
+    sendable(tmp, "unit_expr_bare", expr)
+    if a is None or b is None:
+        return
+    if a != b:
+        fail("a bare '50' inside a points-expr drew a different point than "
+             "the literal 50 - a bare number must be plain arithmetic on "
+             "the same 0-100 scale, not an implicit unit")
+
+
+def test_unit_pct(tmp):
+    """`%` inside a points-expr is the literal 0-100 number directly -
+    UI-42's own global `%` (n/100) does not apply at this call site.
+    @req UI-43"""
+    literal = doc_wh([[0, 0], [30, 30]])
+    expr = doc_wh([[0, 0], [{"expr": "30%"}, {"expr": "30%"}]])
+    a = render(tmp, "pct_literal", literal)
+    b = render(tmp, "pct_expr", expr)
+    sendable(tmp, "pct_expr", expr)
+    if a is None or b is None:
+        return
+    if a != b:
+        fail("'30%' inside a points-expr did not draw the same point as "
+             "the literal 30 - this call site's `%` must be the literal "
+             "0-100 number, not UI-42's global n/100 fraction")
+
+
+def test_unit_mm(tmp):
+    """`mm` resolves through mm_to_px() and is expressed as percent of THIS
+    coordinate's own axis - the identical `10mm` literal must land at a
+    different pixel on the x axis (100px wide) than the y axis (50px wide)
+    of the same box. @req UI-43"""
+    doc_x = doc_wh([[0, 0], [{"expr": "10mm"}, 0]])
+    doc_y = doc_wh([[0, 0], [0, {"expr": "10mm"}]])
+    ax = render(tmp, "mm_x", doc_x)
+    ay = render(tmp, "mm_y", doc_y)
+    sendable(tmp, "mm_x", doc_x)
+    sendable(tmp, "mm_y", doc_y)
+    if ax is None or ay is None:
+        return
+    if ax == ay:
+        fail("'10mm' on the x axis (100px wide) and the y axis (50px "
+             "wide) of the same box drew the same framebuffer - mm must "
+             "be expressed as percent of ITS OWN axis, not a fixed pixel "
+             "count or a fixed percent")
+
+
+def test_unit_vw_vh_cross_axis(tmp):
+    """`vw` used in a y-expression re-expresses that percent-of-width
+    against percent-of-height (and vice versa) - on a 100x50 (non-square)
+    box, `20vw` in a y-expression must land differently than a plain `20`
+    (already percent-of-height, y's own natural scale), and `20vw` in an
+    x-expression (its own natural axis) must equal a plain `20`. @req UI-43"""
+    plain_y = doc_wh([[0, 0], [0, {"expr": "20"}]])
+    cross_y = doc_wh([[0, 0], [0, {"expr": "20vw"}]])
+    a = render(tmp, "vw_plain_y", plain_y)
+    b = render(tmp, "vw_cross_y", cross_y)
+    sendable(tmp, "vw_cross_y", cross_y)
+    if a is not None and b is not None and a == b:
+        fail("'20vw' in a y-expression on a 100x50 (non-square) box drew "
+             "the same point as a plain '20' - vw used cross-axis must "
+             "re-express against the OTHER axis, not equal the bare "
+             "number")
+
+    plain_x = doc_wh([[0, 0], [{"expr": "20"}, 0]])
+    same_x = doc_wh([[0, 0], [{"expr": "20vw"}, 0]])
+    c = render(tmp, "vw_plain_x", plain_x)
+    d = render(tmp, "vw_same_axis", same_x)
+    sendable(tmp, "vw_same_axis", same_x)
+    if c is None or d is None:
+        return
+    if c != d:
+        fail("'20vw' used in an x-expression (vw's own natural axis) drew "
+             "a different point than a plain '20' - same-axis vw must be "
+             "the identity")
+
+
+def doc_state_geom(w=100, h=50):
+    node = {"t": "line", "id": "ln", "w": w, "h": h,
+            "points": [[0, 0], [{"expr": "level"}, {"expr": "level + 10vw"}]]}
+    return {"lumilang": 1, "id": "state_geom_probe",
+            "root": {"t": "box", "w": w, "h": h, "children": [node]}}
+
+
+def test_state_and_geometry(tmp):
+    """A `level`-style state reference and a `vw` reserved identifier must
+    both resolve correctly in the SAME expression - a real state binding
+    alongside a box-aware unit suffix, neither at the expense of the
+    other. @req UI-43"""
+    document = doc_state_geom()
+    a = render(tmp, "state_geom_10", document, state={"level": 10})
+    b = render(tmp, "state_geom_40", document, state={"level": 40})
+    sendable(tmp, "state_geom_40", document)
+    if a is None or b is None:
+        return
+    if a == b:
+        fail("a points-expr reading both a 'level' state key and 'vw' in "
+             "the same expression did not move when 'level' changed - the "
+             "reserved geometry identifier must not block the real state "
+             "binding it shares an expression with")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -301,6 +505,14 @@ def main():
         test_needle(tmp)
         test_trend(tmp)
         test_route(tmp)
+        test_points_each(tmp)
+        test_fill_general(tmp)
+        test_fill_decoupled_color(tmp)
+        test_no_default_unit(tmp)
+        test_unit_pct(tmp)
+        test_unit_mm(tmp)
+        test_unit_vw_vh_cross_axis(tmp)
+        test_state_and_geometry(tmp)
         if a.keep:
             print(f"renders in {tmp}")
     print(f"\nline: {len(CASES)} paint case(s), "

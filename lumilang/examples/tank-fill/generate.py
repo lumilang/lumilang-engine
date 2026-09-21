@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Generate tank-fill.lumi.json - `components.tank()` on its own (issue
-#774, UI-43): a closed `line` whose points are `{"expr":...}`, filled with
-`poc_fill`, animating for real off `tick`. Not espresso's card - a bare
-document proving the primitive stands alone, the role `line-gauge/` already
-plays for a bar-over-axis composite.
+#774, UI-43): a closed `line` mixing two literal corner points with one
+`each`-generated wave, filled via the resolved class's own `fill_color`
+(decoupled from the stroke's `line_color`), animating for real off `tick`.
+Not espresso's card - a bare document proving the primitive stands alone,
+the role `line-gauge/` already plays for a bar-over-axis composite.
 """
 import sys
 from pathlib import Path
@@ -33,7 +34,10 @@ def build_doc():
             # (`components.tank()`'s own docstring).
             "outline": {"border_w": 1, "border": "outline",
                        "radius": "1mm"},
-            "wave": {"line_color": "cool"},
+            # `line_color` is the meniscus highlight; `fill_color` the
+            # body - decoupled colours, UI-43's own point (`poc_fill`
+            # always painted both with one colour).
+            "wave": {"line_color": "cool", "fill_color": "accent"},
         },
         "root": {
             "t": "col", "w": "fill", "h": "fill", "pad": "1.5mm", "gap": "1mm",

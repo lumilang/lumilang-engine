@@ -104,6 +104,7 @@
     "scale_tick_len",
     "line_color",
     "line_w",
+    "fill_color",
     "route_gap",
     "w",
     "h",

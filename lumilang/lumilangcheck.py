@@ -933,6 +933,99 @@ def check_expr(src, where, problems):
                                    f"exceeds the cap of {EXPR_MAX_NODES}"))
 
 
+# --- points-expr: the box-aware unit suffixes (UI-43) -----------------------
+
+#: The four reserved identifiers a points-expr `%`/`mm`/`vw`/`vh` unit
+#: literal desugars to (panel/main/lumilang_style.inc's own pt_expr_name_reserved()
+#: - restated, because that file cannot read this one). Resolved through the
+#: SAME lumiexpr_lookup_fn callback a real state binding is, so they occupy a
+#: slot in the identical LUMIEXPR_MAX_NAMES budget - the reason
+#: points_expr_node_count() below counts them as ordinary named bindings
+#: rather than a special case. @req UI-43
+RESERVED_EXPR_NAMES = frozenset(("vw", "vh", "mm", "pct"))
+
+
+def _desugar_number(src, i, n):
+    """One numeral at `src[i:]`, plus an adjacent `mm`/`vw`/`vh`/`%` suffix
+    if one immediately follows (no whitespace - `_ExprParser._number()`'s
+    own adjacency rule). Returns (next `i`, replacement text) - the
+    replacement is `(N*ident)` when a suffix matched, else the numeral
+    unchanged. @req UI-43"""
+    nstart = i
+    while i < n and _is_ascii_digit(src[i]):
+        i += 1
+    if i < n and src[i] == ".":
+        i += 1
+        while i < n and _is_ascii_digit(src[i]):
+            i += 1
+    nend = i
+    ident = None
+    if src[i:i + 2] == "mm":
+        ident, i = "mm", i + 2
+    elif src[i:i + 2] == "vw":
+        ident, i = "vw", i + 2
+    elif src[i:i + 2] == "vh":
+        ident, i = "vh", i + 2
+    elif i < n and src[i] == "%":
+        ident, i = "pct", i + 1
+    text = f"({src[nstart:nend]}*{ident})" if ident else src[nstart:nend]
+    return i, text
+
+
+def _points_expr_desugar(src):
+    """Mirrors points_expr_desugar() (panel/main/lumilang_style.inc) exactly:
+    a numeral immediately followed by `%`/`mm`/`vw`/`vh` is rewritten to an
+    explicit `(N*pct)`/etc multiplication (`_desugar_number()`); every
+    identifier run (a function name, `tick`, a real state key) passes
+    through untouched, never suffix-checked, so a key merely containing
+    "mm"/"vw" is never touched. An unrecognised suffix (`5cm`) is left
+    as-is, reaching `_ExprParser`'s own "unknown suffix" refusal unchanged.
+    @req UI-43"""
+    out = []
+    i, n = 0, len(src)
+    while i < n:
+        c = src[i]
+        if _is_ascii_alpha(c):
+            start = i
+            while i < n and _is_ascii_alnum(src[i]):
+                i += 1
+            out.append(src[start:i])
+        elif _is_ascii_digit(c):
+            i, text = _desugar_number(src, i, n)
+            out.append(text)
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
+def points_expr_node_count(src):
+    """expr_node_count(), applied to a points-expr string AFTER its own
+    unit-suffix desugaring - `vw`/`vh`/`mm`/`pct` then count as ordinary
+    named bindings the same way a real state key does, exactly matching
+    lumilang_build.inc's own line_pt_coord_expr(), which desugars before
+    lumiexpr_compile() too. A bare check_expr() call on the AUTHORED string
+    would undercount a unit-literal by 2 nodes (the name lookup and the
+    multiply `points_expr_desugar()` introduces) and would refuse `vw`/`vh`
+    outright, as an unknown suffix - this schema's global `%`/`mm` grammar
+    (UI-42) has no notion of either. @req UI-43"""
+    return expr_node_count(_points_expr_desugar(src))
+
+
+def check_points_expr(src, where, problems):
+    """check_expr(), but for a points-expr string (points_expr_node_count()
+    instead of expr_node_count()) - see that function's own docstring for
+    why the two must not be interchanged. @req UI-43"""
+    try:
+        n = points_expr_node_count(src)
+    except ExprError as e:
+        problems.append(("expr", f"{where}: {e}"))
+        return
+    if n > EXPR_MAX_NODES:
+        problems.append(("budget", f"{where}: expression has {n} nodes, "
+                                   f"exceeds the cap of {EXPR_MAX_NODES}"))
+
+
 # --- bindings ---------------------------------------------------------------
 
 def bound_keys(doc):
@@ -951,8 +1044,28 @@ def bound_keys(doc):
     return keys
 
 
-def check_bindings(doc, state, problems):
+def _check_reserved_name_collisions(state, problems):
+    """A declared state key named `vw`/`vh`/`mm`/`pct` is unreachable from
+    any points-expr: the reserved geometry identifier always wins that
+    lookup (pt_expr_lookup(), lumilang_style.inc), the same "always bound"
+    precedence `i`/`total`/`tick` already have. `warn`, not fatal: a
+    document with no points-expr at all (bar-progress's own `pct`) is not
+    actually broken, only trapped if one is added later - surfaced rather
+    than silently shadowed, per requirements/UI-43.md's own "refuse, or at
+    minimum warn." Returns `declared`, for check_bindings()'s own later use.
+    @req UI-43"""
     declared = set(state or {})
+    for name in sorted(declared & RESERVED_EXPR_NAMES):
+        problems.append(("warn", f"state '{name}' collides with a "
+                                 f"reserved points-expr identifier "
+                                 f"({', '.join(sorted(RESERVED_EXPR_NAMES))}) "
+                                 f"- a points-expr can never read it by "
+                                 f"that name"))
+    return declared
+
+
+def check_bindings(doc, state, problems):
+    declared = _check_reserved_name_collisions(state, problems)
     scoped = set()      # paths under an `each`, where `.field` is an item's
     for path, n in walk_doc(doc):
         inside = any(path.startswith(s + "/") for s in scoped)
@@ -1360,16 +1473,16 @@ def class_keys():
 # stated rather than special-cased because the renderer it prices does not
 # exist: every class's pool term on `main` is zero. @req UI-26
 #
-# `line_color`/`line_w` join it the same way: `apply_line_style()`
+# `line_color`/`line_w`/`fill_color` join it the same way: `apply_line_style()`
 # (lumilang_style.inc) writes them onto LV_PART_MAIN, both genuine
 # `lv_style_t` properties, so unlike the arc row above neither over-states
-# the model here. @req UI-29
+# the model here. @req UI-29 @req UI-43
 PAINT_KEYS = frozenset(("bg", "bg_to", "bg_axis", "border", "border_w",
                         "color", "font", "opa", "pad", "radius",
                         "arc_color", "arc_bg", "arc_w", "arc_from",
                         "arc_to", "arc_knob", "arc_mode",
                         "scale_color", "scale_w", "scale_tick_len",
-                        "line_color", "line_w"))
+                        "line_color", "line_w", "fill_color"))
 
 # LVGL 9.4 on a 32-bit target: a style-list entry on an object is 12 bytes, a
 # style descriptor 12, one property 5. The model - including the 8-byte part of
@@ -2210,7 +2323,7 @@ def _style_names(ref, depth=0):
 
 # --- lines --------------------------------------------------------------
 
-LINE_KEYS = ("line_color", "line_w")
+LINE_KEYS = ("line_color", "line_w", "fill_color")
 
 
 _LINE_SHAPES = ("points", "needle", "ticks")
@@ -2290,37 +2403,97 @@ def check_grad(doc, problems):
                                      f"only one end"))
 
 
+#: Restated - lumilang_style.inc's own LUMILANG_POINTS_MAX_EXPANDED cannot be read
+#: from here. The expanded point count (literal entries plus every
+#: `each.count`), not the schema's own `points.maxItems` (16, a loose outer
+#: bound on the array of literal/each ITEMS) - a cross-item sum the schema
+#: cannot express. @req UI-43
+LUMILANG_POINTS_MAX_EXPANDED = 16
+
+
+def _line_pt_item_count(item):
+    """Mirrors line_pt_item_count() (lumilang_build.inc): 1 for an ordinary
+    `[x, y]` pair, an `each` block's own `count` (defaulting to 1 if
+    malformed - lumilangcheck's own schema check already refuses that
+    document, this just keeps the sum from raising). @req UI-43"""
+    if isinstance(item, list):
+        return 1
+    if isinstance(item, dict) and isinstance(item.get("each"), dict):
+        count = item["each"].get("count", 1)
+        return count if isinstance(count, int) and count >= 1 else 1
+    return 0
+
+
+def _line_style_has(doc, n, key):
+    """True: some style class `n` (or one of its `when` patches) resolves
+    to sets `key` - the cross-reference `_check_line_style_refs()` already
+    walks in the other direction, reused here for the `fill_color`-with-
+    no-`points` warning below, since `fill_color` is a style property
+    (`fill_color`'s own schema description), not a node one the way
+    `poc_fill` used to be."""
+    styles = doc.get("styles", {})
+    names = set(_style_names(n.get("s")))
+    for patch in (n.get("when") or {}).values():
+        if isinstance(patch, dict):
+            names |= set(_style_names(patch.get("s")))
+    return any(isinstance(styles.get(nm), dict) and key in styles[nm] for nm in names)
+
+
+def _check_points_item_expr(path, i, item, problems):
+    """Every points-expr string one array ITEM carries - a literal point's
+    own `{"expr":...}` or an `each` block's `x`/`y` - checked through
+    `check_points_expr()`, not the generic `check_expr()`: a `%`/`mm`/`vw`/
+    `vh` unit suffix here costs real compiled nodes a bare node-count would
+    undercount. @req UI-43"""
+    if isinstance(item, list):
+        for j, coord in enumerate(item):
+            if isinstance(coord, dict) and "expr" in coord:
+                check_points_expr(coord["expr"], f"{path}.points[{i}][{j}]", problems)
+    elif isinstance(item, dict) and isinstance(item.get("each"), dict):
+        for axis in ("x", "y"):
+            coord = item["each"].get(axis)
+            if isinstance(coord, dict) and "expr" in coord:
+                check_points_expr(coord["expr"], f"{path}.points[{i}].each.{axis}", problems)
+
+
 def _check_line_points_expr(doc, problems):
-    """Every `points` coordinate written as `{"expr": ...}` (POC, UI-43) is
-    checked the identical way any other expression string would be -
-    `check_expr()`'s own node-count budget and syntax refusal - the first
-    real caller of a function that has existed, tested and unused, since
-    UI-42 landed. `poc_fill` read on anything but a `points` line is a
-    document error nothing else here catches: `needle`/`ticks` have no
-    closed boundary to fill. @req UI-43"""
+    """Every `line`'s `points`: each item's own expr(s) (`_check_points_item_expr()`),
+    and the expanded total (literal entries plus every `each.count` - a
+    cross-item sum the schema's own per-item bounds cannot see) against
+    both 2 (a line needs at least that many; the schema's own `minItems`
+    is 1, since a single `each` item alone may expand well past 2) and
+    LUMILANG_POINTS_MAX_EXPANDED. `fill_color` resolving on a line with too
+    few points to close a real polygon is a document error nothing else
+    here catches. @req UI-43"""
     for path, n in walk_doc(doc):
         if n.get("t") != "line":
             continue
         pts = n.get("points")
-        if isinstance(pts, list):
-            for i, pt in enumerate(pts):
-                if not isinstance(pt, list):
-                    continue
-                for j, coord in enumerate(pt):
-                    if isinstance(coord, dict) and "expr" in coord:
-                        check_expr(coord["expr"], f"{path}.points[{i}][{j}]",
-                                  problems)
-        if n.get("poc_fill") and "points" not in n:
-            problems.append(("warn", f"{path}: `poc_fill` is set but this "
-                                     f"line has no `points` to close into a "
-                                     f"polygon - nothing is filled"))
+        if not isinstance(pts, list):
+            continue
+        total = 0
+        for i, item in enumerate(pts):
+            total += _line_pt_item_count(item)
+            _check_points_item_expr(path, i, item, problems)
+        if total < 2:
+            problems.append(("schema", f"{path}: points expands to {total} "
+                                       f"vertex(es) - a line needs at least 2"))
+        if total > LUMILANG_POINTS_MAX_EXPANDED:
+            problems.append(("budget",
+                             f"{path}: points expands to {total} vertices, "
+                             f"exceeds the cap of {LUMILANG_POINTS_MAX_EXPANDED}"))
+        if total < 3 and _line_style_has(doc, n, "fill_color"):
+            problems.append(("warn", f"{path}: `fill_color` resolves on this "
+                                     f"line but it has too few points to close "
+                                     f"into a polygon - nothing is filled"))
 
 
 def check_line(doc, problems):
     """A `line` node's own checks: which shape wins when a document states
     more than one, whether a class's line keys reach a line at all, and
-    whether an expression-valued point/`poc_fill` is well formed. Split into
-    one function per check - @req UI-29 @req UI-30 @req UI-32 @req UI-43"""
+    whether a `points` array (literal, `each`, or an expression-valued
+    coordinate) is well formed. Split into one function per check -
+    @req UI-29 @req UI-30 @req UI-32 @req UI-43"""
     _check_line_shapes(doc, problems)
     _check_line_style_refs(doc, problems)
     _check_line_points_expr(doc, problems)

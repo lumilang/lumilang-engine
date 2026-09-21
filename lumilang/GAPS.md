@@ -88,19 +88,32 @@ schema or the render path (`lumilang_expr`/UI-42 existed as a standalone
 evaluator, deliberately not wired in). That earlier branch built the
 closest honest approximation instead — a static, Python-precomputed
 8-point ripple frozen at generation time, stroked over a plain `bar`'s
-fill. UI-43 closes both real gaps for real: a `points` coordinate may be
-`{"expr":...}`, classified into exactly one of three re-evaluation
-triggers, and `poc_fill` fills the closed polygon a wave's points and a
-line's own box corners describe. **Still genuinely limited**: `points`
-stays capped at 8 vertices (UI-32's `line_draw_t.pt[]` right-sizing, #778,
-landed alongside this and changed how that cap is allocated, not what it
-is); the generalized `repeat`/loop node kind UI-42's own note deferred
-stays deferred; an expression's result cannot drive a *colour*, only a
-coordinate; a tick-driven point-expression line inside a sheet (not the
-main screen) would animate off the wrong state (`requirements/UI-43.md`'s
-own note has the mechanism) - unreached by either real caller today. POC
-(lumilang/CLAUDE.md's FMT-3): espresso's tank is the only real caller of
-`poc_fill` and of an expression-valued point.
+fill. UI-43 closes both real gaps for real: a `points` array may mix
+ordinary `[x, y]` literals with an `each` block that expands to `count`
+points from one compiled expression per axis, classified into exactly one
+of three re-evaluation triggers (plus a fourth, a box-resize retrigger, for
+an expression that reads only a box-relative unit suffix), and `fill_color`
+fills whatever polygon the array's own points describe (closing last back
+to first) - no assumed box corners, no rect/band fast path, a decoupled
+colour from the stroke's own `line_color`. A points-expr may also carry a
+`%`/`mm`/`vw`/`vh` unit suffix, box-aware against the line's own resolved
+width/height, desugared to a named-identifier lookup rather than a new
+evaluator opcode. An earlier draft of this same requirement shipped
+`poc_fill` (a boolean, always the stroke's own colour, hardcoding a tank's
+own two bottom corners as the fill boundary) and a per-point expression
+compile (up to 2xN separately-compiled, byte-identical formulas for one
+shared wave) - corrected in place, before any second caller, once the
+design review caught the same over-specialization `needle.nudge`/
+`scale_needles` were retired for. **Still genuinely limited**: the
+generalized `repeat`/loop node kind UI-42's own note deferred stays
+deferred (`each` here is scoped to `points` only); an expression's result
+cannot drive a *colour*, only a coordinate; a tick-driven point-expression
+line inside a sheet (not the main screen) would animate off the wrong
+state (`requirements/UI-43.md`'s own note has the mechanism) - unreached
+by either real caller today; a points-expr's `mm` inherits issue #780's
+single-DPI limitation. POC (lumilang/CLAUDE.md's FMT-3): espresso's tank and
+`lumilang/examples/tank-fill/` are the only real callers of `tank()`, `each`
+on `points`, `fill_color` and the box-aware unit suffixes.
 
 ## Intentionally excluded, non-resource reasons
 

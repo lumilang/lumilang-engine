@@ -137,9 +137,12 @@ def _styles():
                             "wide": {"arc_w": "2.4mm"}}},
         "tankbar": {"w": "3mm",
                     "when": {"compact": {"w": "2.4mm"}, "wide": {"w": "6mm"}}},
-        # The wave's own stroke/fill colour (UI-43) - `cool`, the same token
-        # `pour`'s flow already reads as "water" in this document.
-        "tankwave": {"line_color": "cool"},
+        # The wave's own stroke and fill (UI-43), decoupled: `line_color`
+        # (the meniscus highlight) is `cool`, the same token `pour`'s flow
+        # already reads as "water" in this document; `fill_color` (the
+        # body) is `accent`, a different colour `poc_fill`'s single-colour
+        # boolean could not have given it.
+        "tankwave": {"line_color": "cool", "fill_color": "accent"},
         # Millimetres, not the 1 px this was: a tick ring stated in device
         # pixels is a hairline at 133 dpi and a heavy mark at 461.
         "dial": {"line_color": "outline", "line_w": "0.3mm"},

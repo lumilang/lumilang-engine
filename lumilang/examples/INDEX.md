@@ -34,7 +34,8 @@ this and see what it looks like".
   `axis()`. `line`'s first shipped use (#333), and deliberately the
   composite case rather than a bare `line` fixture.
 - `tank-fill/` — `components.py`'s `tank()` (UI-43, issue #774) on its own:
-  a closed `line` whose points are `{"expr":...}`, filled with `poc_fill`,
+  a closed `line` mixing two literal corner points with one `each`-generated
+  wave, filled via `fill_color` (decoupled from the stroke's `line_color`),
   animating for real off `tick` rather than a frozen ripple. `espresso/`'s
   Water card is the only other real caller - both are POC
   (lumilang/CLAUDE.md's FMT-3).
