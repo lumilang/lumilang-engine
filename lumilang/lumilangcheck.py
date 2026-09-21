@@ -916,21 +916,30 @@ def expr_node_count(src):
     return _ExprParser(src).parse()
 
 
-def check_expr(src, where, problems):
-    """One expression string, checked the way every other check_* function
-    in this file appends to `problems`. Not called from anywhere in this
-    file yet - no lumilang.schema.json property carries an expression string
-    today (@req UI-42's own note: deliberately not yet) - kept here, tested,
-    so the day one does, wiring it in is a one-line call to this function
-    rather than a second counting implementation."""
+def _check_counted_expr(src, where, problems, counter):
+    """One expression string, checked against `counter`'s own node count -
+    the shared body `check_expr()`/`check_points_expr()` below both are,
+    differing only in which counting function decides `n` (a global-`%`
+    node count, or a points-expr one that has already desugared a unit
+    suffix). Appends to `problems` the way every other check_* function in
+    this file does."""
     try:
-        n = expr_node_count(src)
+        n = counter(src)
     except ExprError as e:
         problems.append(("expr", f"{where}: {e}"))
         return
     if n > EXPR_MAX_NODES:
         problems.append(("budget", f"{where}: expression has {n} nodes, "
                                    f"exceeds the cap of {EXPR_MAX_NODES}"))
+
+
+def check_expr(src, where, problems):
+    """Not called from anywhere in this file yet - no lumilang.schema.json
+    property carries a GLOBAL-`%` expression string today (@req UI-42's
+    own note: deliberately not yet) - kept here, tested, so the day one
+    does, wiring it in is a one-line call to this function rather than a
+    second counting implementation."""
+    _check_counted_expr(src, where, problems, expr_node_count)
 
 
 # --- points-expr: the box-aware unit suffixes (UI-43) -----------------------
@@ -981,22 +990,22 @@ def _points_expr_desugar(src):
     "mm"/"vw" is never touched. An unrecognised suffix (`5cm`) is left
     as-is, reaching `_ExprParser`'s own "unknown suffix" refusal unchanged.
     @req UI-43"""
-    out = []
-    i, n = 0, len(src)
-    while i < n:
-        c = src[i]
-        if _is_ascii_alpha(c):
-            start = i
-            while i < n and _is_ascii_alnum(src[i]):
-                i += 1
-            out.append(src[start:i])
-        elif _is_ascii_digit(c):
-            i, text = _desugar_number(src, i, n)
-            out.append(text)
+    chunks = []
+    pos, slen = 0, len(src)
+    while pos < slen:
+        ch = src[pos]
+        if _is_ascii_alpha(ch):
+            start = pos
+            while pos < slen and _is_ascii_alnum(src[pos]):
+                pos += 1
+            chunks.append(src[start:pos])
+        elif _is_ascii_digit(ch):
+            pos, text = _desugar_number(src, pos, slen)
+            chunks.append(text)
         else:
-            out.append(c)
-            i += 1
-    return "".join(out)
+            chunks.append(ch)
+            pos += 1
+    return "".join(chunks)
 
 
 def points_expr_node_count(src):
@@ -1013,17 +1022,10 @@ def points_expr_node_count(src):
 
 
 def check_points_expr(src, where, problems):
-    """check_expr(), but for a points-expr string (points_expr_node_count()
-    instead of expr_node_count()) - see that function's own docstring for
-    why the two must not be interchanged. @req UI-43"""
-    try:
-        n = points_expr_node_count(src)
-    except ExprError as e:
-        problems.append(("expr", f"{where}: {e}"))
-        return
-    if n > EXPR_MAX_NODES:
-        problems.append(("budget", f"{where}: expression has {n} nodes, "
-                                   f"exceeds the cap of {EXPR_MAX_NODES}"))
+    """`check_expr()`, but counted through `points_expr_node_count()` -
+    see `_check_counted_expr()`'s own docstring for why the two counters
+    must not be interchanged. @req UI-43"""
+    _check_counted_expr(src, where, problems, points_expr_node_count)
 
 
 # --- bindings ---------------------------------------------------------------
@@ -2273,6 +2275,18 @@ def check_arc(doc, problems):
                                      f"arc references it"))
 
 
+def _node_style_names(n):
+    """Every class name ONE node references, through its own `s` and
+    through the `s` of any of its `when` patches - the per-node half of
+    `_classes_of()`'s own walk across every node of a kind, and what
+    `_line_style_has()` needs for a single node."""
+    names = set(_style_names(n.get("s")))
+    for patch in (n.get("when") or {}).values():
+        if isinstance(patch, dict):
+            names |= set(_style_names(patch.get("s")))
+    return names
+
+
 def _classes_of(doc, *kinds):
     """Every class name a node of one of `kinds` references, through its own
     `s` and through the `s` of any of its `when` patches."""
@@ -2280,10 +2294,7 @@ def _classes_of(doc, *kinds):
     for _, n in walk_doc(doc):
         if n.get("t") not in kinds:
             continue
-        names |= set(_style_names(n.get("s")))
-        for patch in (n.get("when") or {}).values():
-            if isinstance(patch, dict):
-                names |= set(_style_names(patch.get("s")))
+        names |= _node_style_names(n)
     return names
 
 
@@ -2432,10 +2443,7 @@ def _line_style_has(doc, n, key):
     (`fill_color`'s own schema description), not a node one the way
     `poc_fill` used to be."""
     styles = doc.get("styles", {})
-    names = set(_style_names(n.get("s")))
-    for patch in (n.get("when") or {}).values():
-        if isinstance(patch, dict):
-            names |= set(_style_names(patch.get("s")))
+    names = _node_style_names(n)
     return any(isinstance(styles.get(nm), dict) and key in styles[nm] for nm in names)
 
 

@@ -743,24 +743,20 @@ static bool pt_expr_name_reserved(const char *name, unsigned len)
     return len == 3 && !memcmp(name, "pct", 3);
 }
 
-/* True: at least one of `e`'s named bindings is a real state key, not a
- * reserved geometry identifier - the LUMIP_VALUE_LINE_POINTS state-patch
- * trigger. True: at least one is a reserved identifier - the
- * LV_EVENT_SIZE_CHANGED resize trigger (UI-43 #6). A single expression may
- * be both (`"vh - level"`), in which case both triggers are wired; either
- * one alone is enough to keep the line correct. */
-static bool line_pt_expr_uses_state(const lumiexpr_t *e)
+/* Sets `*has_state` on a real state key (the LUMIP_VALUE_LINE_POINTS
+ * trigger), `*has_geometry` on a reserved identifier (the
+ * LV_EVENT_SIZE_CHANGED resize trigger, UI-43 #6) - one pass over
+ * `e->n_names` decides both, since an expression may be both
+ * (`"vh - level"`), wiring both triggers. Never clears a flag - the
+ * caller folds several expressions together with `|=`. */
+static void line_pt_expr_classify_names(const lumiexpr_t *e, bool *has_state, bool *has_geometry)
 {
-    for (uint8_t k = 0; k < e->n_names; k++)
-        if (!pt_expr_name_reserved(e->names[k], (unsigned) strlen(e->names[k]))) return true;
-    return false;
-}
-
-static bool line_pt_expr_uses_geometry(const lumiexpr_t *e)
-{
-    for (uint8_t k = 0; k < e->n_names; k++)
-        if (pt_expr_name_reserved(e->names[k], (unsigned) strlen(e->names[k]))) return true;
-    return false;
+    for (uint8_t k = 0; k < e->n_names; k++) {
+        if (pt_expr_name_reserved(e->names[k], (unsigned) strlen(e->names[k])))
+            *has_geometry = true;
+        else
+            *has_state = true;
+    }
 }
 
 /* Rewrites every `N%`/`Nmm`/`Nvw`/`Nvh` unit literal in a points-expr

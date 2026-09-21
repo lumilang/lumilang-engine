@@ -123,14 +123,25 @@ def test_paint(tmp):
     return seen
 
 
+def box_doc(node, probe_id, w=100, h=100, styles=None):
+    """The one-line-node-in-a-fixed-size-box shape every `doc_*()` helper
+    below shares (`doc()`'s own `col` layout is a different shape, for
+    `test_paint()`'s style cases; `doc_route()`'s three children are too,
+    for its own two-anchor case)."""
+    d = {"lumilang": 1, "id": probe_id,
+         "root": {"t": "box", "w": w, "h": h, "children": [node]}}
+    if styles is not None:
+        d["styles"] = styles
+    return d
+
+
 def doc_ticks(count=4, from_deg=0, to_deg=0, inner=50, outer=90):
     """A dial ring, on its own (no needle) - `ticks`' own third alternative
     to `points`/`needle`. @req UI-32"""
     node = {"t": "line", "id": "tk", "w": 100, "h": 100,
             "ticks": {"count": count, "from": from_deg, "to": to_deg,
                       "inner": inner, "outer": outer}}
-    return {"lumilang": 1, "id": "ticks_probe",
-            "root": {"t": "box", "w": 100, "h": 100, "children": [node]}}
+    return box_doc(node, "ticks_probe")
 
 
 def test_ticks(tmp):
@@ -192,8 +203,7 @@ def doc_needle(value=50, length=90, from_deg=0, to_deg=270):
     node = {"t": "line", "id": "nd", "w": 100, "h": 100,
             "needle": {"value": value, "length": length,
                        "from": from_deg, "to": to_deg}}
-    return {"lumilang": 1, "id": "needle_probe",
-            "root": {"t": "box", "w": 100, "h": 100, "children": [node]}}
+    return box_doc(node, "needle_probe")
 
 
 def test_needle(tmp):
@@ -216,8 +226,7 @@ def doc_trend(count=8):
     node = {"t": "line", "id": "tr", "w": 100, "h": 60,
             "trend": {"value": {"$": "reading"}, "count": count,
                       "min": 0, "max": 100}}
-    return {"lumilang": 1, "id": "trend_probe",
-            "root": {"t": "box", "w": 100, "h": 60, "children": [node]}}
+    return box_doc(node, "trend_probe", h=60)
 
 
 def test_trend(tmp):
@@ -300,8 +309,7 @@ def doc_each(count=6):
                                  "x": {"expr": "i/(total-1)*100"},
                                  "y": {"expr": "20 + i*5"}}},
                        [100, 100]]}
-    return {"lumilang": 1, "id": "each_probe",
-            "root": {"t": "box", "w": 60, "h": 60, "children": [node]}}
+    return box_doc(node, "each_probe", w=60, h=60)
 
 
 def test_points_each(tmp):
@@ -324,9 +332,7 @@ def doc_fill(points, fill_color="danger", line_color="outline", w=80, h=80):
     style = {"line_color": line_color}
     if fill_color is not None:
         style["fill_color"] = fill_color
-    return {"lumilang": 1, "id": "fill_probe",
-            "root": {"t": "box", "w": w, "h": h, "children": [node]},
-            "styles": {"probe": style}}
+    return box_doc(node, "fill_probe", w=w, h=h, styles={"probe": style})
 
 
 # A triangle and a concave, non-flat-bottomed "notch" - neither a tank
@@ -377,8 +383,7 @@ def test_fill_decoupled_color(tmp):
 
 def doc_wh(points, w=100, h=50):
     node = {"t": "line", "id": "ln", "w": w, "h": h, "points": points}
-    return {"lumilang": 1, "id": "unit_probe",
-            "root": {"t": "box", "w": w, "h": h, "children": [node]}}
+    return box_doc(node, "unit_probe", w=w, h=h)
 
 
 def test_no_default_unit(tmp):
@@ -468,8 +473,7 @@ def test_unit_vw_vh_cross_axis(tmp):
 def doc_state_geom(w=100, h=50):
     node = {"t": "line", "id": "ln", "w": w, "h": h,
             "points": [[0, 0], [{"expr": "level"}, {"expr": "level + 10vw"}]]}
-    return {"lumilang": 1, "id": "state_geom_probe",
-            "root": {"t": "box", "w": w, "h": h, "children": [node]}}
+    return box_doc(node, "state_geom_probe", w=w, h=h)
 
 
 def test_state_and_geometry(tmp):
