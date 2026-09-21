@@ -1,15 +1,16 @@
 #pragma once
 /*
  * lumilang_expr — a small, embeddable arithmetic-expression evaluator: a
- * future per-item property computed from a formula instead of N authored
- * literals. Evaluator only, no `each`/loop integration. @req UI-42
+ * per-item property computed from a formula instead of N authored
+ * literals. Evaluator only, no `each`/loop integration of its own -
+ * `lumilang_build.inc`/`lumilang_style.inc` are the integration. @req UI-42
  *
- * `lumiexpr_compile()` parses a source string once into a `lumiexpr_t`: fixed
- * size, no heap, no pointers, embedded BY VALUE in a future per-item
- * struct and freed with it - nothing else can hold a reference into it
- * independently (the #739/#742 bug class). `lumiexpr_eval()` then only walks
- * the compiled instructions. Hand-rolled rather than a TinyExpr fork; see
- * the PR description.
+ * `lumiexpr_compile()` parses `src` into a `lumiexpr_t` right-sized to the
+ * instructions/names actually used (UI-44 supersedes UI-42's no-heap
+ * design; see that entry). `lumiexpr_eval()` walks the compiled instructions.
+ *
+ * OWNERSHIP: every successful compile needs exactly one `lumiexpr_free()`,
+ * even a classify-then-discard one. Safe on a zeroed/already-freed `lumiexpr_t`.
  */
 #include <stdbool.h>
 #include <stdint.h>
@@ -26,9 +27,13 @@ extern "C" {
  * `%` becomes a plain fraction. See the PR description for the
  * unit-literal rationale. */
 
-/* Compiled-form limits. Restated in lumilang/lumilangcheck.py's expr_node_count()
- * docstring because that file cannot read this one - exactly as
- * VIRT_VIEW_LINES already is for count_nodes(). Keep both in sync. */
+/* Compile-time bound only, since UI-44: the scratch buffer lumiexpr_compile()
+ * parses into before right-sizing the real allocation, and the refusal
+ * threshold `lumilangcheck.py`'s `EXPR_MAX_NODES` mirrors (restated there
+ * because that file cannot read this one, exactly as VIRT_VIEW_LINES
+ * already is for each_window()). No longer the size every compiled
+ * expression pays for regardless of use - see UI-44's own `need` for why
+ * that stopped being true. Keep both in sync. */
 #define LUMIEXPR_MAX_INSTR 24
 #define LUMIEXPR_MAX_NAMES 4
 #define LUMIEXPR_NAME_LEN  16
@@ -42,14 +47,18 @@ typedef enum {
                              bindings referenced */
     LUMIEXPR_E_NAME_TOO_LONG,  /* a named binding longer than LUMIEXPR_NAME_LEN-1 */
     LUMIEXPR_E_EMPTY,        /* the source string has no expression in it */
+    LUMIEXPR_E_NOMEM,        /* the right-sized allocation failed (UI-44) -
+                             a real possibility on an ESP32's heap; out is
+                             left invalid, never a partially-owned struct */
 } lumiexpr_err_t;
 
 const char *lumiexpr_strerror(lumiexpr_err_t e);
 
 /* One compiled instruction: an opcode, and its own literal or a name-table
- * index - never a pointer, so a lumiexpr_t has no address anything else can
- * outlive. Defined here (not opaque) because it is meant to be embedded by
- * value; lumilang_expr.inc is the only place that reads `op`/`v` directly. */
+ * index - never a pointer, so one instruction has no address anything else
+ * can outlive. Defined here (not opaque) because `lumiexpr_t.instr` points at
+ * an array of these; lumilang_expr.inc is the only place that reads `op`/`v`
+ * directly. */
 typedef struct {
     uint8_t op;
     union {
@@ -58,9 +67,13 @@ typedef struct {
     } v;
 } lumiexpr_instr_t;
 
-/* The compiled expression. Fixed size, no heap, safe to copy or zero-init;
- * embed this BY VALUE in whatever struct a future caller builds once per
- * node/item, and it is torn down for free when that struct is. */
+/* The compiled expression. `instr`/`names` are heap allocations right-
+ * sized to `n_instr`/`n_names` (UI-44), owned by this `lumiexpr_t` alone,
+ * freed by `lumiexpr_free()`. Safe to zero-init; NOT safe to copy by value
+ * and use both copies (a struct copy moves the pointers - exactly one copy
+ * may be freed; `line_pt_expr_store()`, lumilang_build.inc, is the worked
+ * example). Embed BY VALUE in a caller's own struct, freed by that
+ * struct's own teardown, same as `line_draw_t.pt[]`'s precedent. */
 typedef struct {
     bool          valid;              /* false: compile failed, do not eval */
     /* Set at compile time, alongside `names`/`n_names`: a caller classifying
@@ -70,16 +83,29 @@ typedef struct {
     bool          uses_tick;
     uint8_t       n_instr;
     uint8_t       n_names;
-    lumiexpr_instr_t instr[LUMIEXPR_MAX_INSTR];
-    char          names[LUMIEXPR_MAX_NAMES][LUMIEXPR_NAME_LEN];
+    lumiexpr_instr_t *instr;               /* owned, right-sized to n_instr (UI-44) */
+    char          (*names)[LUMIEXPR_NAME_LEN]; /* owned, right-sized to n_names (UI-44) */
 } lumiexpr_t;
 
 /* Compile `src` (need not be NUL-terminated; `len` bytes) into `out`, per
- * the grammar above `LUMIEXPR_MAX_INSTR` states. Returns LUMIEXPR_OK and leaves
- * `out->valid == true` on success; on failure sets `out->valid = false`
- * and returns the reason - never evaluate it. Never allocates, never
+ * the grammar above and the `LUMIEXPR_MAX_INSTR`/`LUMIEXPR_MAX_NAMES` scratch
+ * bounds. Returns LUMIEXPR_OK and leaves `out->valid == true` on success,
+ * `out->instr`/`out->names` newly allocated to the real, right-sized
+ * count - never evaluate `out` on any other return. On failure (including
+ * LUMIEXPR_E_NOMEM) sets `out->valid = false` and `out->instr`/`out->names`
+ * NULL; `out` is always safe to pass to `lumiexpr_free()` either way. Never
  * keeps a pointer into `src` past the call. */
 lumiexpr_err_t lumiexpr_compile(const char *src, size_t len, lumiexpr_t *out);
+
+/* Frees `e`'s owned `instr`/`names` allocations (each may be NULL; freeing
+ * NULL is a no-op) and leaves `e` zeroed - `valid = false`, both pointers
+ * NULL, counts 0 - so a second `lumiexpr_free(e)` or an `lumiexpr_eval(e, ...)`
+ * afterward is defined and harmless, the same "never crashes" contract
+ * `lumiexpr_eval()` already has for a never-compiled `lumiexpr_t`. Safe on a
+ * zero-initialized or already-freed `e`; `e` itself (the struct, not what
+ * it points to) is never freed here - it is the caller's, by value or by
+ * reference, exactly as before UI-44. */
+void lumiexpr_free(lumiexpr_t *e);
 
 /* A named-binding lookup: `name`/`len` is the identifier as written in the
  * expression (no NUL). Set `*found` and return the value; `*found = false`

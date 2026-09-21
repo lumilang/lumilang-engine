@@ -513,6 +513,19 @@ static uint8_t line_pt_note_dynamic(const lumiexpr_t *e, bool *any_tick, uint8_t
     return (uint8_t) (n_dyn + 1);
 }
 
+/* One `each` block's own x or y (`key` is LUMIK_X or LUMIK_Y): compile-classify-
+ * discard, the identical throwaway-compile shape both axes need - kept
+ * once here rather than copy-pasted per axis in line_pt_classify() below. */
+static uint8_t line_pt_classify_each_axis(ctx_t *c, lumiv_t each, int key, bool *any_tick,
+                                          uint8_t n_dyn)
+{
+    lumiexpr_t tmp;
+    if (!line_pt_coord_expr(c, lumiv_get(each, key), &tmp, false)) return n_dyn;
+    if (line_pt_coord_dynamic(&tmp)) n_dyn = line_pt_note_dynamic(&tmp, any_tick, n_dyn);
+    lumiexpr_free(&tmp);
+    return n_dyn;
+}
+
 static uint8_t line_pt_classify(ctx_t *c, lumiv_t pts, unsigned n_expanded, bool *any_tick)
 {
     uint8_t n_dyn = 0;
@@ -524,20 +537,22 @@ static uint8_t line_pt_classify(ctx_t *c, lumiv_t pts, unsigned n_expanded, bool
         if (lumiv_is_arr(item)) {
             for (uint8_t coord = 0; coord < 2; coord++) {
                 lumiexpr_t tmp;
-                if (line_pt_coord_expr(c, lumiv_at(item, coord), &tmp, false)
-                    && line_pt_coord_dynamic(&tmp))
-                    n_dyn = line_pt_note_dynamic(&tmp, any_tick, n_dyn);
+                /* Compiled ONLY to classify, then discarded - UI-44 made
+                 * lumiexpr_t an owning handle, so this throwaway compile now
+                 * needs its own lumiexpr_free(), every iteration. */
+                if (line_pt_coord_expr(c, lumiv_at(item, coord), &tmp, false)) {
+                    if (line_pt_coord_dynamic(&tmp))
+                        n_dyn = line_pt_note_dynamic(&tmp, any_tick, n_dyn);
+                    lumiexpr_free(&tmp);
+                }
             }
             seen += count;
             continue;
         }
         lumiv_t each = lumiv_get(item, LUMIK_EACH);
         if (!lumiv_is_obj(each) || count == 0) continue;
-        lumiexpr_t tx, ty;
-        if (line_pt_coord_expr(c, lumiv_get(each, LUMIK_X), &tx, false) && line_pt_coord_dynamic(&tx))
-            n_dyn = line_pt_note_dynamic(&tx, any_tick, n_dyn);
-        if (line_pt_coord_expr(c, lumiv_get(each, LUMIK_Y), &ty, false) && line_pt_coord_dynamic(&ty))
-            n_dyn = line_pt_note_dynamic(&ty, any_tick, n_dyn);
+        n_dyn = line_pt_classify_each_axis(c, each, LUMIK_X, any_tick, n_dyn);
+        n_dyn = line_pt_classify_each_axis(c, each, LUMIK_Y, any_tick, n_dyn);
         seen += count;
     }
     return n_dyn;
@@ -546,20 +561,23 @@ static uint8_t line_pt_classify(ctx_t *c, lumiv_t pts, unsigned n_expanded, bool
 /* One literal `[x, y]` item's own two coordinates, into `ld->pt[seen]` and,
  * for any dynamic one, `ld->pt_expr[]`. Returns the updated `next_dyn`.
  * @req UI-43 */
-/* Stores one dynamic run into `ld->pt_expr[next_dyn]` and returns the
- * updated `next_dyn` - a no-op (returns `next_dyn` unchanged) when `ok` is
- * false, `e` turned out static, the allocation failed, or the budget
- * (`n_dyn`) is already spent. Shared by every "did this axis need to stay
- * retained" site in `line_pt_seed_literal()`/`_each()` below - a plain
- * point's own single coordinate, and an `each` block's own x and y, are
- * the identical store, written once. @req UI-43 */
+/* Stores one dynamic run into `ld->pt_expr[next_dyn]` when it needs one
+ * (else a no-op), and always frees `e` except on `!ok` (line_pt_coord_expr()
+ * leaves `e` uninitialized then) - ownership moves into `ld->pt_expr[]` by
+ * value, `*e` zeroed first so the free below is a no-op on that path. One
+ * shared store-then-free site for every seed call. @req UI-43 @req UI-44 */
 static uint8_t line_pt_expr_store(line_draw_t *ld, uint8_t pt_idx, uint8_t count, uint8_t coord,
-                                  const lumiexpr_t *e, bool ok, uint8_t n_dyn, uint8_t next_dyn)
+                                  lumiexpr_t *e, bool ok, uint8_t n_dyn, uint8_t next_dyn)
 {
-    if (!ok || !line_pt_coord_dynamic(e) || !ld->pt_expr || next_dyn >= n_dyn) return next_dyn;
-    ld->pt_expr[next_dyn] = (line_pt_expr_t) { .pt_idx = pt_idx, .count = count,
-                                               .coord = coord, .expr = *e };
-    return (uint8_t) (next_dyn + 1);
+    if (!ok) return next_dyn;
+    if (line_pt_coord_dynamic(e) && ld->pt_expr && next_dyn < n_dyn) {
+        ld->pt_expr[next_dyn] = (line_pt_expr_t) { .pt_idx = pt_idx, .count = count,
+                                                   .coord = coord, .expr = *e };
+        *e = (lumiexpr_t) { 0 };
+        next_dyn++;
+    }
+    lumiexpr_free(e);
+    return next_dyn;
 }
 
 static uint8_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, unsigned seen,

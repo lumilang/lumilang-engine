@@ -335,6 +335,11 @@ static void free_line_draw(lv_event_t *e)
      * targets `ld` itself and must be stopped before `ld` is freed. */
     if (ld && ld->pt_expr_tick) lv_anim_delete(ld, line_pt_expr_anim_exec_cb);
     if (ld) free(ld->trend_val);
+    /* Each entry's own compiled lumiexpr_t is now a right-sized heap owner
+     * (UI-44), not a POD value - freed here, individually, before the
+     * array itself; same single owner, same teardown path as before,
+     * just two frees instead of one. */
+    if (ld) for (uint8_t k = 0; k < ld->n_pt_expr; k++) lumiexpr_free(&ld->pt_expr[k].expr);
     if (ld) free(ld->pt_expr);
     free(ld);
 }

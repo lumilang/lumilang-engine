@@ -67,10 +67,25 @@ static double lumiexpr_accum(const char *start, const char *stop)
     return whole + frac / scale;
 }
 
+/* The parser's own working copy, shaped exactly like the pre-UI-44 lumiexpr_t
+ * (fixed arrays at the LUMIEXPR_MAX_INSTR/LUMIEXPR_MAX_NAMES scratch bound) -
+ * every lumiexpr_reserve()/lumiexpr_intern_name() below is unchanged from before
+ * UI-44 because the field names match; only lumiexpr_compile()'s own epilogue
+ * differs, copying this into a right-sized lumiexpr_t once compilation
+ * succeeds. Never exposed outside this file - the public lumiexpr_t (lumilang_expr.h)
+ * only ever holds the right-sized copy. @req UI-44 */
 typedef struct {
-    const char *p, *end;
-    lumiexpr_t    *out;
-    lumiexpr_err_t err;
+    bool          uses_tick;
+    uint8_t       n_instr;
+    uint8_t       n_names;
+    lumiexpr_instr_t instr[LUMIEXPR_MAX_INSTR];
+    char          names[LUMIEXPR_MAX_NAMES][LUMIEXPR_NAME_LEN];
+} lumiexpr_scratch_t;
+
+typedef struct {
+    const char       *p, *end;
+    lumiexpr_scratch_t  *out;
+    lumiexpr_err_t       err;
 } lumiexpr_parser_t;
 
 static void lumiexpr_skip_ws(lumiexpr_parser_t *ps)
@@ -401,15 +416,56 @@ static bool lumiexpr_parse_ternary(lumiexpr_parser_t *ps)
     return true;
 }
 
+/* Parses into a fixed-size scratch (the shared code above), then right-
+ * sizes `out` to what was actually used (UI-44) - ONE allocation for
+ * `instr[]` and `names[]` back to back (`line_draw_t`'s own "one calloc
+ * block" precedent), `names` a pointer into its tail rather than a second
+ * malloc. `out` is `memset` to all-zero on every path, so it is always
+ * safe to `lumiexpr_free()` regardless of the return value. */
 lumiexpr_err_t lumiexpr_compile(const char *src, size_t len, lumiexpr_t *out)
 {
     memset(out, 0, sizeof(*out));
-    lumiexpr_parser_t ps = { .p = src, .end = src + len, .out = out, .err = LUMIEXPR_OK };
+    lumiexpr_scratch_t scratch = { 0 };
+    lumiexpr_parser_t ps = { .p = src, .end = src + len, .out = &scratch, .err = LUMIEXPR_OK };
     if (lumiexpr_peek(&ps) == '\0') return LUMIEXPR_E_EMPTY;
     if (!lumiexpr_parse_ternary(&ps)) return ps.err != LUMIEXPR_OK ? ps.err : LUMIEXPR_E_SYNTAX;
     if (lumiexpr_peek(&ps) != '\0') return LUMIEXPR_E_SYNTAX;   /* trailing garbage */
+
+    /* scratch.n_instr is always >= 1 here (a valid parse emits at least one
+     * instruction; LUMIEXPR_E_EMPTY already returned above otherwise). `instr`
+     * leads the block so its own (4-byte, via the float in its union)
+     * alignment comes straight from malloc()'s own guarantee; `names`
+     * trailing it needs none. */
+    size_t instr_bytes = scratch.n_instr * sizeof(lumiexpr_instr_t);
+    size_t names_bytes = scratch.n_names * sizeof(scratch.names[0]);
+    lumiexpr_instr_t *instr = malloc(instr_bytes + names_bytes);
+    if (!instr) return LUMIEXPR_E_NOMEM;
+    char (*names)[LUMIEXPR_NAME_LEN] = scratch.n_names
+        ? (void *) ((char *) instr + instr_bytes) : NULL;
+    memcpy(instr, scratch.instr, instr_bytes);
+    if (names) memcpy(names, scratch.names, names_bytes);
+
+    out->uses_tick = scratch.uses_tick;
+    out->n_instr = scratch.n_instr;
+    out->n_names = scratch.n_names;
+    out->instr = instr;
+    out->names = names;
     out->valid = true;
     return LUMIEXPR_OK;
+}
+
+/* `e->names`, when set, points into the TAIL of the same block `e->instr`
+ * owns (lumiexpr_compile()'s own comment) - one free, not two. */
+void lumiexpr_free(lumiexpr_t *e)
+{
+    if (!e) return;
+    free(e->instr);
+    e->instr = NULL;
+    e->names = NULL;
+    e->n_instr = 0;
+    e->n_names = 0;
+    e->uses_tick = false;
+    e->valid = false;
 }
 
 const char *lumiexpr_strerror(lumiexpr_err_t e)
@@ -421,6 +477,7 @@ const char *lumiexpr_strerror(lumiexpr_err_t e)
     case LUMIEXPR_E_TOO_MANY_NAMES:   return "expression names too many distinct bindings";
     case LUMIEXPR_E_NAME_TOO_LONG:    return "a named binding in the expression is too long";
     case LUMIEXPR_E_EMPTY:            return "expression is empty";
+    case LUMIEXPR_E_NOMEM:            return "no memory for the compiled expression";
     }
     return "unknown expression error";
 }
