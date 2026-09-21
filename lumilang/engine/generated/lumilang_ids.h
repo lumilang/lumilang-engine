@@ -113,18 +113,19 @@ enum lumilang_key {
     LUMIK_COUNT                     = 100,   /* "count" */
     LUMIK_X                         = 101,   /* "x" */
     LUMIK_Y                         = 102,   /* "y" */
-    LUMIK_LENGTH                    = 103,   /* "length" */
-    LUMIK_FROM                      = 104,   /* "from" */
-    LUMIK_TO                        = 105,   /* "to" */
-    LUMIK_INNER                     = 106,   /* "inner" */
-    LUMIK_OUTER                     = 107,   /* "outer" */
-    LUMIK_SHAPE                     = 108,   /* "shape" */
-    LUMIK_THEN                      = 109,   /* "then" */
-    LUMIK_ELSE                      = 110,   /* "else" */
-    LUMIK_PROP                      = 111,   /* "prop" */
-    LUMIK_MS                        = 112,   /* "ms" */
-    LUMIK_KIND                      = 113,   /* "kind" */
-    LUMIK__COUNT = 114,
+    LUMIK_PERIOD                    = 103,   /* "period" */
+    LUMIK_LENGTH                    = 104,   /* "length" */
+    LUMIK_FROM                      = 105,   /* "from" */
+    LUMIK_TO                        = 106,   /* "to" */
+    LUMIK_INNER                     = 107,   /* "inner" */
+    LUMIK_OUTER                     = 108,   /* "outer" */
+    LUMIK_SHAPE                     = 109,   /* "shape" */
+    LUMIK_THEN                      = 110,   /* "then" */
+    LUMIK_ELSE                      = 111,   /* "else" */
+    LUMIK_PROP                      = 112,   /* "prop" */
+    LUMIK_MS                        = 113,   /* "ms" */
+    LUMIK_KIND                      = 114,   /* "kind" */
+    LUMIK__COUNT = 115,
 };
 
 /* A value drawn from a closed vocabulary the schema states, or
@@ -247,7 +248,7 @@ enum lumilang_value {
 
 /* What the generator found in the schema. A test asserts these, so
  * a schema that grows a key without a regeneration is caught. */
-#define LUMILANG_N_KEYS      112
+#define LUMILANG_N_KEYS      113
 #define LUMILANG_N_VALUES    95
 #define LUMILANG_N_PATTERNS  6
 #define LUMILANG_N_VOCABS    21

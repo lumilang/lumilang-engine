@@ -308,6 +308,16 @@ typedef struct {
     expr_pool_entry_t *pool;  /* a reference into the pool above - not an
                                * owned compile; released, not freed, by
                                * whatever tears this run down. @req UI-44 */
+    /* Milliseconds, from this run's own `each.period` (0: unset, or this
+     * run isn't part of an `each` block at all - a plain point's own
+     * `{"expr":...}` has no `period` sibling in the schema). Shared by
+     * both the x- and y-run one `each` block produces; NOT part of the
+     * pool key (`progress`'s value is caller-supplied context at eval
+     * time, like box width/height already is - the compiled bytecode
+     * itself is identical regardless of period, so two `each` blocks with
+     * the same formula but different `period` still share one pool
+     * entry). @req UI-44 */
+    uint32_t period_ms;
 } line_pt_expr_t;
 
 typedef struct line_draw_s {
@@ -853,6 +863,30 @@ static bool pt_expr_name_reserved(const char *name, unsigned len)
     return len == 3 && !memcmp(name, "pct", 3);
 }
 
+/* `progress` is reserved too, resolved the same way as `vw`/`vh`/`mm`/
+ * `pct` (`pt_expr_lookup()`) - but TICK-equivalent, not geometry: its
+ * value comes from `tick` every frame, so a run naming it needs the same
+ * continuous re-eval trigger a literal `tick` token gets
+ * (`line_pt_note_dynamic()`, lumilang_build.inc). Kept apart from
+ * `pt_expr_name_reserved()`, which drives a different (resize-only)
+ * trigger. @req UI-44 */
+static bool pt_expr_name_is_progress(const char *name, unsigned len)
+{
+    return len == 8 && !memcmp(name, "progress", 8);
+}
+
+/* True: `e` references `progress` anywhere in its name table - what
+ * `line_pt_note_dynamic()` (lumilang_build.inc) folds into `any_tick`
+ * alongside `e->uses_tick`, so a `progress`-only run (no literal `tick`
+ * token) is not silently evaluated once and frozen. @req UI-44 */
+static bool line_pt_expr_uses_progress(const lumiexpr_t *e)
+{
+    for (uint8_t k = 0; k < e->n_names; k++)
+        if (pt_expr_name_is_progress(e->names[k], (unsigned) strlen(e->names[k])))
+            return true;
+    return false;
+}
+
 /* Sets `*has_state` on a real state key (the LUMIP_VALUE_LINE_POINTS
  * trigger), `*has_geometry` on a reserved identifier (the
  * LV_EVENT_SIZE_CHANGED resize trigger, UI-43 #6) - one pass over
@@ -965,6 +999,12 @@ static bool points_expr_desugar(const char *src, unsigned len, char *out, unsign
 typedef struct {
     int32_t box_w, box_h;
     uint8_t axis;              /* 0 = x, 1 = y */
+    /* `progress`'s own inputs (UI-44) - `tick` is `lv_tick_get()` at this
+     * evaluation, `period_ms` this run's own `line_pt_expr_t.period_ms`
+     * (0 at build time for a plain point's own `{"expr":...}`, which has
+     * no `period` to read). */
+    uint32_t tick;
+    uint32_t period_ms;
     lumiexpr_lookup_fn inner;
     void *inner_user;
 } pt_expr_lookup_ctx_t;
@@ -976,26 +1016,65 @@ static double pt_expr_cross_axis(int32_t own, int32_t other)
     return own > 0 ? (double) other / own : 0.0;
 }
 
+/* `progress`'s own value: `(tick % period) / period`, computed here
+ * rather than left for an author to write `(tick%N)/N` by hand -
+ * `period_ms == 0` (unset, or no `period` in scope) is the same "never
+ * crashes" 0.0 contract `lumiexpr_eval()` already has for division by zero;
+ * `lumilangcheck.py` refuses the authoring mistake that leads here. Split out
+ * of `pt_expr_lookup()` below to keep its own branch count readable
+ * (complexcheck). @req UI-44 */
+static double pt_expr_progress_value(uint32_t tick, uint32_t period_ms)
+{
+    return period_ms > 0 ? (double) (tick % period_ms) / (double) period_ms : 0.0;
+}
+
+static double pt_expr_vw_value(const pt_expr_lookup_ctx_t *lc)
+{
+    return lc->axis ? pt_expr_cross_axis(lc->box_h, lc->box_w) : 1.0;
+}
+
+static double pt_expr_vh_value(const pt_expr_lookup_ctx_t *lc)
+{
+    return lc->axis ? 1.0 : pt_expr_cross_axis(lc->box_w, lc->box_h);
+}
+
+static double pt_expr_mm_value(const pt_expr_lookup_ctx_t *lc)
+{
+    int32_t own = lc->axis ? lc->box_h : lc->box_w;
+    return own > 0 ? (double) mm_to_px(1.0) * 100.0 / own : 0.0;
+}
+
+static double pt_expr_pct_value(const pt_expr_lookup_ctx_t *lc)
+{
+    (void) lc;
+    return 1.0;
+}
+
+static double pt_expr_progress_value_ctx(const pt_expr_lookup_ctx_t *lc)
+{
+    return pt_expr_progress_value(lc->tick, lc->period_ms);
+}
+
+/* One entry per reserved identifier, its own resolver - the same
+ * table-driven shape `PXD_SUFFIXES` (above) already uses for desugaring,
+ * applied here to keep `pt_expr_lookup()` itself a single scan rather
+ * than a five-way if-chain (complexcheck). @req UI-43 @req UI-44 */
+static const struct { const char *name; unsigned len;
+                      double (*value)(const pt_expr_lookup_ctx_t *); } PT_EXPR_RESERVED[] = {
+    { "vw", 2, pt_expr_vw_value }, { "vh", 2, pt_expr_vh_value },
+    { "mm", 2, pt_expr_mm_value }, { "pct", 3, pt_expr_pct_value },
+    { "progress", 8, pt_expr_progress_value_ctx },
+};
+#define PT_EXPR_N_RESERVED (sizeof(PT_EXPR_RESERVED) / sizeof(PT_EXPR_RESERVED[0]))
+
 static double pt_expr_lookup(void *user, const char *name, unsigned len, bool *found)
 {
     const pt_expr_lookup_ctx_t *lc = user;
-    int32_t own = lc->axis ? lc->box_h : lc->box_w;
-    int32_t other = lc->axis ? lc->box_w : lc->box_h;
-    if (len == 2 && !memcmp(name, "vw", 2)) {
+    for (unsigned k = 0; k < PT_EXPR_N_RESERVED; k++) {
+        if (len != PT_EXPR_RESERVED[k].len || memcmp(name, PT_EXPR_RESERVED[k].name, len))
+            continue;
         *found = true;
-        return lc->axis ? pt_expr_cross_axis(own, other) : 1.0;
-    }
-    if (len == 2 && !memcmp(name, "vh", 2)) {
-        *found = true;
-        return lc->axis ? 1.0 : pt_expr_cross_axis(own, other);
-    }
-    if (len == 2 && !memcmp(name, "mm", 2)) {
-        *found = true;
-        return own > 0 ? (double) mm_to_px(1.0) * 100.0 / own : 0.0;
-    }
-    if (len == 3 && !memcmp(name, "pct", 3)) {
-        *found = true;
-        return 1.0;
+        return PT_EXPR_RESERVED[k].value(lc);
     }
     if (lc->inner) return lc->inner(lc->inner_user, name, len, found);
     *found = false;
@@ -1016,6 +1095,7 @@ static bool line_pt_expr_apply(line_draw_t *ld, int32_t w, int32_t h,
     for (uint8_t k = 0; k < ld->n_pt_expr; k++) {
         line_pt_expr_t *pe = &ld->pt_expr[k];
         pt_expr_lookup_ctx_t lc = { .box_w = w, .box_h = h, .axis = pe->coord,
+                                    .tick = tick, .period_ms = pe->period_ms,
                                     .inner = lookup, .inner_user = user };
         int32_t box = pe->coord ? h : w;
         uint8_t n = pe->count ? pe->count : 1;

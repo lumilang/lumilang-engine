@@ -10,7 +10,7 @@
   "root": {
     "t": "col",
     "w": 240,
-    "h": 210,
+    "h": 280,
     "children": [
       {
         "t": "line",
@@ -73,6 +73,27 @@
               "expr": "lvl"
             }
           ]
+        ]
+      },
+      {
+        "t": "line",
+        "id": "t_progress",
+        "s": "ln",
+        "w": 240,
+        "h": 70,
+        "points": [
+          {
+            "each": {
+              "count": 2,
+              "period": 2000,
+              "x": {
+                "expr": "i*100"
+              },
+              "y": {
+                "expr": "50+25*progress"
+              }
+            }
+          }
         ]
       }
     ]

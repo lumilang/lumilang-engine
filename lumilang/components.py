@@ -141,17 +141,26 @@ def tank(*, value, w=None, h=None, capacity=1.0, points=8, amplitude=4,
     The wave's `each.x`/`each.y` share ONE compiled expression across every
     generated point (UI-43's own RAM point - `points` many separately-
     compiled, byte-identical formulas becomes 2, one per axis) rather than
-    UI-43's original per-point compile. `y`'s own box-relative meaning is
-    carried by ONE bare `vh` identifier, factored across the whole formula
-    - `vh*(100 - level - wave)`, algebraically identical to suffixing each
-    of the 3 terms individually (`100vh - level*vh - wave*vh`) but 6 nodes
-    cheaper: `Nvh` desugars to 3 compiled nodes (a literal, a name lookup,
-    a multiply) per occurrence, and `points_expr.inc`'s LUMIEXPR_MAX_INSTR is
-    24, tight enough that three separate `vh` suffixes on this formula does
-    not fit. No bare-number-means-percent reliance either way: bare numbers
-    inside the parens are ordinary dimensionless arithmetic, and the whole
-    result is box-relative only because of the one explicit `vh` in front.
-    Reads both `tick` and `value` in the same expression (the real
+    UI-43's original per-point compile.
+
+    `y` uses `period`/`progress` (UI-44) rather than the hand-derived
+    `(tick%period_ms)/period_ms*360` UI-43's first version wrote - the
+    caller states `period_ms` and reads `progress*360` back, never re-
+    derives the reduction itself. Every literal in `y` carries its own
+    `%` suffix at its own site (`100%`, `{value}*{100/capacity}%`,
+    `{amplitude}%`) rather than one `vh` factored across the whole
+    expression the way UI-43's first version did - each number is self-
+    evidently a percentage of the box where it is written, not three
+    lines away from the one identifier that said so. This measures MORE
+    compiled nodes than the bare-number style per unit suffix, but FEWER
+    than UI-43's own factored-`vh` formula overall (UI-44's own report has
+    the real count: 22 vs. 24) - the old "three separate suffixes does not
+    fit under LUMIEXPR_MAX_INSTR" constraint this docstring used to cite no
+    longer holds once `progress` replaces the mod/divide/multiply chain
+    `tick` needed. No bare-number-means-percent reliance regardless: a
+    bare number inside `sin(...)` is plain dimensionless degrees, never
+    implicit percent - only a `%`-suffixed literal carries that meaning.
+    Reads both `progress` and `value` in the same expression (the real
     state-plus-reserved-identifier case requirements/UI-43.md's own
     `accepts` asks a host-tier test prove, demonstrated here on a real
     caller too). `w`/`h`: see `dial()`'s own docstring for why a `box`'s
@@ -165,11 +174,16 @@ def tank(*, value, w=None, h=None, capacity=1.0, points=8, amplitude=4,
                          f"corners plus the wave must fit the 16-point cap")
     spread = 360 // max(points - 1, 1)
     x_expr = "i/(total-1)*100"
-    y_expr = (f"vh*(100 - (({value}/{capacity})*100) - "
-             f"{amplitude}*sin((tick%{period_ms})/{period_ms}*360 + i*{spread}))")
+    # `100/capacity`: the same conversion the old `(value/capacity)*100`
+    # did, folded into one `%`-suffixed constant per UI-44's per-literal
+    # style rather than a bare multiply after the fact.
+    level_pct = 100 / capacity
+    y_expr = (f"100% - {value}*{level_pct:g}% - "
+             f"{amplitude}%*sin(progress*360 + i*{spread})")
     wave_points = [
         [0, 100],
-        {"each": {"count": points, "x": {"expr": x_expr}, "y": {"expr": y_expr}}},
+        {"each": {"count": points, "x": {"expr": x_expr}, "y": {"expr": y_expr},
+                 "period": period_ms}},
         [100, 100],
     ]
     wave = {"t": "line", "points": wave_points}

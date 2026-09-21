@@ -944,14 +944,14 @@ def check_expr(src, where, problems):
 
 # --- points-expr: the box-aware unit suffixes (UI-43) -----------------------
 
-#: The four reserved identifiers a points-expr `%`/`mm`/`vw`/`vh` unit
-#: literal desugars to (panel/main/lumilang_style.inc's own pt_expr_name_reserved()
-#: - restated, because that file cannot read this one). Resolved through the
-#: SAME lumiexpr_lookup_fn callback a real state binding is, so they occupy a
-#: slot in the identical LUMIEXPR_MAX_NAMES budget - the reason
-#: points_expr_node_count() below counts them as ordinary named bindings
-#: rather than a special case. @req UI-43
-RESERVED_EXPR_NAMES = frozenset(("vw", "vh", "mm", "pct"))
+#: The five reserved identifiers a points-expr literal/name may resolve to
+#: (panel/main/lumilang_style.inc's own pt_expr_name_reserved()/
+#: pt_expr_name_is_progress() - restated, since that file cannot read this
+#: one). All five are ordinary LUMIEXPR_MAX_NAMES-budget named bindings to
+#: points_expr_node_count() below, `progress` (UI-44) included, even
+#: though its own trigger (lumilang_style.inc) is tick-equivalent rather than
+#: geometry. @req UI-43 @req UI-44
+RESERVED_EXPR_NAMES = frozenset(("vw", "vh", "mm", "pct", "progress"))
 
 
 def _desugar_number(src, i, n):
@@ -1019,6 +1019,21 @@ def points_expr_node_count(src):
     outright, as an unknown suffix - this schema's global `%`/`mm` grammar
     (UI-42) has no notion of either. @req UI-43"""
     return expr_node_count(_points_expr_desugar(src))
+
+
+def points_expr_names(src):
+    """Every distinct named binding a points-expr string references, after
+    the identical desugaring `points_expr_node_count()` above applies -
+    `progress` (UI-44) reads as an ordinary name here exactly like
+    `vw`/`vh`/`mm`/`pct` already do (lumilang_expr.inc has no opcode for any
+    of them; all five are plain LUMIEXPR_OP_VAR_NAMED lookups). Raises
+    ExprError the same way `expr_node_count()` does - a caller checking a
+    string `check_points_expr()` has not already validated must catch it;
+    `_check_each_progress_period()` below never does, since it only runs
+    after `check_points_expr()` has proven the string parses."""
+    p = _ExprParser(_points_expr_desugar(src))
+    p.parse()
+    return p.names
 
 
 def check_points_expr(src, where, problems):
@@ -2464,15 +2479,44 @@ def _check_points_item_expr(path, i, item, problems):
                 check_points_expr(coord["expr"], f"{path}.points[{i}].each.{axis}", problems)
 
 
+def _check_each_progress_period(path, i, each, problems):
+    """`progress` (UI-44) resolves via a caller-supplied `period` on this
+    SAME `each` block, not a global one - referencing it with no `period`
+    stated does not fail to compile (it is an ordinary named binding as
+    far as lumilang_expr.inc is concerned) but renders silently frozen at
+    `progress=0` (pt_expr_lookup()'s own "never crashes" contract,
+    lumilang_style.inc) - exactly the class of author-time mistake this
+    checker exists to catch before a device ever sees it. Runs only after
+    `check_points_expr()` has already proven the string parses (a
+    malformed expr is that function's own problem to report, not this
+    one's to re-diagnose - `ExprError` here is swallowed, not re-raised).
+    @req UI-44"""
+    period = each.get("period")
+    for axis in ("x", "y"):
+        coord = each.get(axis)
+        if not (isinstance(coord, dict) and isinstance(coord.get("expr"), str)):
+            continue
+        try:
+            names = points_expr_names(coord["expr"])
+        except ExprError:
+            continue
+        if "progress" in names and not period:
+            problems.append(("schema", f"{path}.points[{i}].each.{axis}: "
+                                       f"references 'progress' but this "
+                                       f"'each' block states no 'period' - "
+                                       f"renders frozen at progress=0"))
+
+
 def _check_line_points_expr(doc, problems):
     """Every `line`'s `points`: each item's own expr(s) (`_check_points_item_expr()`),
-    and the expanded total (literal entries plus every `each.count` - a
-    cross-item sum the schema's own per-item bounds cannot see) against
-    both 2 (a line needs at least that many; the schema's own `minItems`
-    is 1, since a single `each` item alone may expand well past 2) and
-    LUMILANG_POINTS_MAX_EXPANDED. `fill_color` resolving on a line with too
-    few points to close a real polygon is a document error nothing else
-    here catches. @req UI-43"""
+    a `progress` reference with no `period` in its own `each` block
+    (`_check_each_progress_period()`, UI-44), and the expanded total
+    (literal entries plus every `each.count` - a cross-item sum the
+    schema's own per-item bounds cannot see) against both 2 (a line needs
+    at least that many; the schema's own `minItems` is 1, since a single
+    `each` item alone may expand well past 2) and LUMILANG_POINTS_MAX_EXPANDED.
+    `fill_color` resolving on a line with too few points to close a real
+    polygon is a document error nothing else here catches. @req UI-43"""
     for path, n in walk_doc(doc):
         if n.get("t") != "line":
             continue
@@ -2483,6 +2527,8 @@ def _check_line_points_expr(doc, problems):
         for i, item in enumerate(pts):
             total += _line_pt_item_count(item)
             _check_points_item_expr(path, i, item, problems)
+            if isinstance(item, dict) and isinstance(item.get("each"), dict):
+                _check_each_progress_period(path, i, item["each"], problems)
         if total < 2:
             problems.append(("schema", f"{path}: points expands to {total} "
                                        f"vertex(es) - a line needs at least 2"))

@@ -523,7 +523,13 @@ static bool line_pt_coord_dynamic(const lumiexpr_t *e)
  * than the same two-line update repeated at each. */
 static uint8_t line_pt_note_dynamic(const lumiexpr_t *e, bool *any_tick, uint8_t n_dyn)
 {
-    *any_tick |= e->uses_tick;
+    /* `progress` forces the identical continuous-re-eval path a literal
+     * `tick` token does, even though the compiler's own `uses_tick` never
+     * saw that token - see line_pt_expr_uses_progress()'s own comment
+     * (lumilang_style.inc). A `progress`-only run (no `tick` anywhere in its
+     * source) that skipped this would be evaluated once at build and
+     * never touched again - silently frozen. @req UI-44 */
+    *any_tick |= e->uses_tick || line_pt_expr_uses_progress(e);
     return (uint8_t) (n_dyn + 1);
 }
 
@@ -587,15 +593,21 @@ static uint8_t line_pt_classify(ctx_t *c, lumiv_t pts, unsigned n_expanded, bool
  * static one-off, no room, or `entry` NULL) releases it. One shared
  * store-or-release site for every seed call. @req UI-43 @req UI-44 */
 static uint8_t line_pt_expr_store(line_draw_t *ld, uint8_t pt_idx, uint8_t count, uint8_t coord,
-                                  expr_pool_entry_t *entry, uint8_t n_dyn, uint8_t next_dyn)
+                                  expr_pool_entry_t *entry, uint32_t period_ms,
+                                  uint8_t n_dyn, uint8_t next_dyn)
 {
     if (!entry) return next_dyn;
     if (line_pt_coord_dynamic(&entry->expr) && ld->pt_expr && next_dyn < n_dyn) {
         /* Ownership transfers into ld->pt_expr[] - the reference
          * line_pt_coord_expr() handed this caller is now that array
-         * slot's, released by free_line_draw(), not here. */
+         * slot's, released by free_line_draw(), not here. `period_ms` is
+         * this run's own share of the `each` block's `period` (0 for a
+         * plain point's own `{"expr":...}`, which has no `period` sibling
+         * to read at all) - not part of the pool key, purely eval-time
+         * context, same as `pt_idx`/`count`/`coord`. @req UI-44 */
         ld->pt_expr[next_dyn] = (line_pt_expr_t) { .pt_idx = pt_idx, .count = count,
-                                                   .coord = coord, .pool = entry };
+                                                   .coord = coord, .pool = entry,
+                                                   .period_ms = period_ms };
         next_dyn++;
         return next_dyn;
     }
@@ -622,12 +634,20 @@ static uint8_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, uns
             *dst = 0;
             continue;
         }
+        /* A plain point's own `{"expr":...}` is never part of an `each`
+         * block, so it has no `period` to read - `period_ms` stays 0
+         * (`progress` resolves to 0.0 here; lumilangcheck.py refuses a
+         * `progress` reference with no `period` sibling in scope at
+         * author time, same as an `each`'s own missing `period`).
+         * @req UI-44 */
+        uint32_t tick = lv_tick_get();
         pt_expr_lookup_ctx_t lc = { .box_w = w, .box_h = h, .axis = coord,
+                                    .tick = tick, .period_ms = 0,
                                     .inner = ctx_expr_lookup, .inner_user = (void *) c };
         double pct = line_pt_clamp_pct(lumiexpr_eval(&entry->expr, (int32_t) seen, (int32_t) n_expanded,
-                                        lv_tick_get(), pt_expr_lookup, &lc));
+                                        tick, pt_expr_lookup, &lc));
         *dst = (lv_value_precise_t) lround(pct * box / 100.0);
-        next_dyn = line_pt_expr_store(ld, (uint8_t) seen, 1, coord, entry, n_dyn, next_dyn);
+        next_dyn = line_pt_expr_store(ld, (uint8_t) seen, 1, coord, entry, 0, n_dyn, next_dyn);
     }
     return next_dyn;
 }
@@ -644,21 +664,28 @@ static uint8_t line_pt_seed_each(ctx_t *c, line_draw_t *ld, lumiv_t each, unsign
 {
     expr_pool_entry_t *ex = line_pt_coord_expr(c, lumiv_get(each, LUMIK_X), true);
     expr_pool_entry_t *ey = line_pt_coord_expr(c, lumiv_get(each, LUMIK_Y), true);
+    /* ONE period for the whole block, shared by its x- and y-run alike
+     * (UI-44's own `need`: "one period per each block, not per-axis") -
+     * read once here, not duplicated per axis. 0: no `period` stated (a
+     * document with no `progress` reference has no reason to). */
+    uint32_t period_ms = (uint32_t) lumiv_int(lumiv_get(each, LUMIK_PERIOD), 0);
+    uint32_t tick = lv_tick_get();
     pt_expr_lookup_ctx_t lc = { .box_w = w, .box_h = h,
+                                .tick = tick, .period_ms = period_ms,
                                 .inner = ctx_expr_lookup, .inner_user = (void *) c };
     for (unsigned k = 0; k < count; k++) {
         uint8_t idx = (uint8_t) (seen + k);
         lc.axis = 0;
         double px = ex ? line_pt_clamp_pct(lumiexpr_eval(&ex->expr, (int32_t) k, (int32_t) count,
-                                            lv_tick_get(), pt_expr_lookup, &lc)) : 0.0;
+                                            tick, pt_expr_lookup, &lc)) : 0.0;
         lc.axis = 1;
         double py = ey ? line_pt_clamp_pct(lumiexpr_eval(&ey->expr, (int32_t) k, (int32_t) count,
-                                            lv_tick_get(), pt_expr_lookup, &lc)) : 0.0;
+                                            tick, pt_expr_lookup, &lc)) : 0.0;
         ld->pt[idx].x = (lv_value_precise_t) lround(px * w / 100.0);
         ld->pt[idx].y = (lv_value_precise_t) lround(py * h / 100.0);
     }
-    next_dyn = line_pt_expr_store(ld, (uint8_t) seen, (uint8_t) count, 0, ex, n_dyn, next_dyn);
-    next_dyn = line_pt_expr_store(ld, (uint8_t) seen, (uint8_t) count, 1, ey, n_dyn, next_dyn);
+    next_dyn = line_pt_expr_store(ld, (uint8_t) seen, (uint8_t) count, 0, ex, period_ms, n_dyn, next_dyn);
+    next_dyn = line_pt_expr_store(ld, (uint8_t) seen, (uint8_t) count, 1, ey, period_ms, n_dyn, next_dyn);
     return next_dyn;
 }
 
