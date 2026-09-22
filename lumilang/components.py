@@ -119,9 +119,19 @@ def hand(*, w, h, value, length, id=None, from_deg=270, to_deg=270,
     return _tagged({"t": "line", "w": w, "h": h, "needle": needle}, id, style)
 
 
+def _tank_corner(x_far, corner_mm):
+    """One of `tank()`'s own two literal bottom corners - see its
+    `corner_mm` docstring paragraph. `x_far`: the box's own right edge
+    (100%) if True, its left (0%) if False."""
+    if corner_mm <= 0:
+        return [100, 100] if x_far else [0, 100]
+    inset = f"100% - {corner_mm:g}mm"
+    return [{"expr": inset if x_far else f"{corner_mm:g}mm"}, {"expr": inset}]
+
+
 # @req UI-43
 def tank(*, value, w=None, h=None, capacity=1.0, points=8, amplitude=4,
-         period_ms=3000, id=None, style=None, wave_style=None):
+         period_ms=3000, id=None, style=None, wave_style=None, corner_mm=0):
     """A liquid-fill tank gauge (issue #774; POC - espresso's Water card is
     this component's only real caller): one closed `points` line - two
     literal bottom corners plus an `each`-generated wave along the top
@@ -130,6 +140,17 @@ def tank(*, value, w=None, h=None, capacity=1.0, points=8, amplitude=4,
     (issue #774 calls for a separate, ordinary stroked shape for the tank's
     own outline; a bordered container is the same idea for one fewer widget
     - `style` is that border's class).
+
+    `corner_mm`: LVGL clips a custom draw to a box's own RECTANGULAR bounds,
+    never to its `radius` (`LV_STYLE_CLIP_CORNER` exists but nothing here
+    wires it up - real LVGL's `lv_refr.c`, not `lvmock`, shows why: it costs
+    every `radius`'d box up to two extra transient layers PER INVALIDATION)
+    - so the two literal bottom corners below sat on the box's square
+    corners regardless of `style`'s own `radius` (#801 follow-up). Caller
+    states the same mm number its border-radius style already does; each
+    bottom corner insets that much on both axes (UI-43's `mm`/`%`
+    points-expr suffixes) - a chamfer inside the radius's own quarter-circle
+    by construction, re-evaluated only on resize. 0 (default): unchanged.
 
     `value` names the STATE KEY the live level is read from directly (e.g.
     `"tank_l"`) - a bare identifier, not the `{"$":...}` binding object
@@ -181,10 +202,10 @@ def tank(*, value, w=None, h=None, capacity=1.0, points=8, amplitude=4,
     y_expr = (f"100% - {value}*{level_pct:g}% - "
              f"{amplitude}%*sin(progress*360 + i*{spread})")
     wave_points = [
-        [0, 100],
+        _tank_corner(False, corner_mm),
         {"each": {"count": points, "x": {"expr": x_expr}, "y": {"expr": y_expr},
                  "period": period_ms}},
-        [100, 100],
+        _tank_corner(True, corner_mm),
     ]
     wave = {"t": "line", "points": wave_points}
     if wave_style:
