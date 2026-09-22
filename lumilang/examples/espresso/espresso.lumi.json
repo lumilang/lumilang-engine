@@ -86,6 +86,10 @@
       "line_color": "water",
       "fill_color": "water"
     },
+    "tankborder": {
+      "border": "outline",
+      "border_w": "0.3mm"
+    },
     "dial": {
       "line_color": "outline",
       "line_w": "0.3mm"
@@ -154,7 +158,7 @@
           }
         },
         "route": {
-          "from": "tank_bar.e",
+          "from": "tank_bar.s",
           "to": "shot.w"
         },
         "motion": {
@@ -247,6 +251,30 @@
                 "gap": "1.5mm",
                 "children": [
                   {
+                    "t": "col",
+                    "gap": "0.4mm",
+                    "align": "start",
+                    "children": [
+                      {
+                        "t": "label",
+                        "s": "cap",
+                        "text": "Tank",
+                        "when": {
+                          "compact": {
+                            "hidden": true
+                          }
+                        }
+                      },
+                      {
+                        "t": "label",
+                        "s": "num",
+                        "text": {
+                          "$": "tank_txt"
+                        }
+                      }
+                    ]
+                  },
+                  {
                     "t": "box",
                     "children": [
                       {
@@ -279,32 +307,11 @@
                         ]
                       }
                     ],
-                    "s": "gauge",
+                    "s": [
+                      "gauge",
+                      "tankborder"
+                    ],
                     "id": "tank_bar"
-                  },
-                  {
-                    "t": "col",
-                    "gap": "0.4mm",
-                    "align": "start",
-                    "children": [
-                      {
-                        "t": "label",
-                        "s": "cap",
-                        "text": "Tank",
-                        "when": {
-                          "compact": {
-                            "hidden": true
-                          }
-                        }
-                      },
-                      {
-                        "t": "label",
-                        "s": "num",
-                        "text": {
-                          "$": "tank_txt"
-                        }
-                      }
-                    ]
                   }
                 ]
               }

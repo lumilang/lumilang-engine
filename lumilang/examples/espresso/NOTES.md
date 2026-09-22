@@ -181,9 +181,10 @@ spare.
 
 ## What it costs
 
-`lumilangcheck` accepts it and warns that it retains **39,504 B** of internal
-DRAM while it is up - 82-107% of what an esp32c3 has free, down from
-**40,184 B** immediately before the tank card was dropped for a bare
+`lumilangcheck` accepts it and warns that it retains **40,088 B** of internal
+DRAM while it is up - 83-109%, up from **39,504 B** for the one new
+`tankborder` style class (the tank's rim, below). Before that it was down
+from **40,184 B** immediately before the tank card was dropped for a bare
 `_tank_meter()` (fewer style/literal bytes with `gauge_card()`'s `card`/
 `gaugecard` styles and its row wrapper gone from the tank's own subtree,
 outweighing the one extra `col` node the caption+reading stack adds - see
@@ -266,3 +267,19 @@ site, which is the same renderer compiled to wasm.
 A document's `designed_for` belongs in a plugin's manifest, not here; this
 one is drawn for a rectangular panel and degrades onto a round one rather
 than being composed for it.
+
+## The route now leaves from the tank's south side, and the tank has a rim
+
+`_pour()`'s route reads `tank_bar.s`, not `.e`: the flow now visibly exits
+the bottom of the water rather than its right edge. `_tank_meter()`'s
+children are reordered so the reading sits above the graphic, not below it -
+a direct consequence, not a separate call: the space under the tank is
+where the route now leaves from, and the label would otherwise sit in its
+way. `tankborder` (a new style, not folded into the shared `gauge` -
+Pressure's dial also uses that one, for sizing only) puts `border`/
+`border_w` on the tank's own outer `box`, the same "bordered container
+instead of a second stroked shape" `components.tank()`'s docstring already
+called for; `outline`, the token `dial`'s own rim already reads, so the
+tank's boundary is a structural mark next to the water's state colour, not
+a second one. Each has its own docstring in `generate.py`; see those for
+the reasoning, not here.

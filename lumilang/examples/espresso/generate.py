@@ -61,9 +61,9 @@ def caption(text, *gone):
 def _reading_block(cap, reading, gone, **layout):
     """The caption-over-reading pair inside a gauge's text block -
     `gauge_card()`'s row (graphic beside it) and `_tank_meter()`'s stack
-    (graphic above it) build the same shape and differ only in the col's
-    own layout (`**layout`) and which `when` classes hide the caption
-    (`gone`)."""
+    (graphic below it, south route needing the space above) build the same
+    shape and differ only in the col's own layout (`**layout`) and which
+    `when` classes hide the caption (`gone`)."""
     return {"t": "col", "gap": "0.4mm", **layout, "children": [
         caption(cap, *gone), {"t": "label", "s": "num", "text": reading}]}
 
@@ -77,7 +77,7 @@ def gauge_card(graphic, cap, reading, style="gaugecard", id=None, grow=None):
     the card's width do work. `style` defaults to `gaugecard`, the fixed
     per-class height both remaining callers (boiler, pressure) share - the
     tank meter is bespoke now (`_tank_meter()`), not a `gauge_card()` call,
-    because its layout stacks graphic over caption+reading rather than
+    because its layout stacks caption+reading over graphic rather than
     setting them side by side. `id` and `grow` are real parameters here
     rather than left for a caller to patch onto the returned dict."""
     node = {"t": "row", "s": ["card", style],
@@ -146,6 +146,16 @@ def _styles():
         # `dial`/`needle` already use for their own `gauge` sizing below,
         # rather than a second copy of `GAUGE`'s bytes inlined here.
         "tankwave": {"line_color": "water", "fill_color": "water"},
+        # The tank's own rim - `border`/`border_w` on the outer `box`
+        # `components.tank()` already wraps its wave in (its docstring: "a
+        # bordered container is the same idea for one fewer widget" than a
+        # second stroked shape), composed onto `_tank_meter`'s `style=
+        # ["gauge", "tankborder"]` the same way `wave_style` already
+        # composes two classes below it. Tank-specific, not folded into
+        # `gauge` (Pressure's dial also uses `gauge`, for sizing only).
+        # `outline` for the same reason `dial` reads it below: a structural
+        # mark, not a state colour.
+        "tankborder": {"border": "outline", "border_w": "0.3mm"},
         # Millimetres, not the 1 px this was: a tick ring stated in device
         # pixels is a hairline at 133 dpi and a heavy mark at 461.
         "dial": {"line_color": "outline", "line_w": "0.3mm"},
@@ -197,17 +207,20 @@ def _tank_meter():
     center` vertically, but `align: start` with a `pad` matching this
     style's own `gap` (not the sheet's larger `pad`, which insets the
     whole panel rather than one stack within a column) instead of
-    centring, so the graphic-then-caption-then-reading stack sits left
-    under the boiler card above it rather than drifting to the middle of
-    the grown column. `tank()`'s own `id="tank_bar"` is what `_pour()`'s
-    route now names directly - the water level, not a card edge."""
+    centring, so the stack sits left under the boiler card above it
+    rather than drifting to the middle of the grown column. `tank()`'s own
+    `id="tank_bar"` is what `_pour()`'s route names directly - the water
+    level, not a card edge - and now from its SOUTH side: the reading
+    comes first in `children` (above the graphic, not below it) precisely
+    because that route leaves from the bottom, and the caption+reading
+    stack would otherwise sit in the flow's way."""
     return {"t": "col", "grow": 1, "justify": "center", "align": "start",
             "pad": "1.5mm", "gap": "1.5mm", "children": [
-                tank(value="tank_l", capacity=TANK_CAPACITY_L,
-                    style="gauge", wave_style=["tankwave", "gauge"],
-                    id="tank_bar"),
                 _reading_block("Tank", {"$": "tank_txt"}, ("compact",),
                                align="start"),
+                tank(value="tank_l", capacity=TANK_CAPACITY_L,
+                    style=["gauge", "tankborder"],
+                    wave_style=["tankwave", "gauge"], id="tank_bar"),
             ]}
 
 
@@ -268,7 +281,7 @@ def _pour():
     return {"t": "line", "id": "pour", "s": "pour",
             "hidden": {"$": "brewing", "eq": 0},
             "when": gone_on("round"),
-            "route": {"from": "tank_bar.e", "to": "shot.w"},
+            "route": {"from": "tank_bar.s", "to": "shot.w"},
             "motion": {"kind": "flow", "count": 3,
                        "value": {"$": "pump_mlps", "min": 0, "max": 5}}}
 
