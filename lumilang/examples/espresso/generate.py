@@ -9,7 +9,8 @@ composes on a 36 mm-tall bench panel, a 152 mm-wide one and a 23 mm disc.
 
 Nothing that draws a value states a fixed size unless the renderer makes it:
 the boiler arc and the shot trend are `fill`/`grow` and recompute from the box
-they land in. The pressure dial is the exception and says why at `GAUGE`.
+they land in. The pressure dial and the tank graphic are the exceptions and
+say why at `GAUGE`, which both now share.
 """
 import sys
 from pathlib import Path
@@ -20,11 +21,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
 
 
-# A `line` with `ticks` or `needle` refuses a relative size - it warns and is
-# not drawn (#707) - so the dial alone is a length, varied by size class
-# (TOUCH.md rule 15). Each size fits the `gaugecard` class's height for that
-# class less the card's 2 x 1.5 mm of padding - 5 in 9, 11 in 16, 22 in 26.
-# A box that does not fit is clipped, and what goes is the outer tick ring.
+# A `line` with `ticks`, `needle` or `points` refuses a relative size - it
+# warns and is not drawn (#707; the tank's wave is a `points` line and hit
+# this too) - so the dial and the tank graphic are each a length, varied by
+# size class (TOUCH.md rule 15): 5 in a 9 mm card, 11 in 16, 22 in 26.
 GAUGE = {"w": "5mm", "h": "5mm",
          "when": {"regular": {"w": "11mm", "h": "11mm"},
                   "wide": {"w": "22mm", "h": "22mm"}}}
@@ -64,12 +64,11 @@ def gauge_card(graphic, cap, reading, style="gaugecard", id=None, grow=None):
     The version before this one put an 11 mm graphic alone in a card and
     centred it, so the card was mostly empty at every size and the number was
     somewhere else or nowhere. Reading and graphic in one row is what makes
-    the card's width do work. `style` is `gaugecard` for the two callers
-    with a fixed per-class height; `_tank_card` passes `gaugecard_fill` and
-    `grow=1` instead, since its column has no other grower - `id` and `grow`
-    are real parameters here rather than left for a caller to patch onto the
-    returned dict, so `_pour()`'s route (which names a card's own `id`) has
-    one place to look, not two."""
+    the card's width do work. `style` defaults to `gaugecard`, the fixed
+    per-class height all three callers now share - `id` and `grow` are real
+    parameters here rather than left for a caller to patch onto the returned
+    dict, so `_pour()`'s route (which names a card's own `id`) has one place
+    to look, not two."""
     node = {"t": "row", "s": ["card", style],
             "when": gone_on("round"), "children": [
                 graphic,
@@ -94,19 +93,15 @@ def _styles():
                   "when": {"round": {"pad": "3.4mm"}}},
         "card": {"bg": "surface2", "radius": "2.5mm", "pad": "1.5mm",
                  "gap": "1mm"},
-        # Both gauge cards, so it is written once - two inline copies cost
-        # about 1.4 KB of internal DRAM, which lumilangcheck says in as many
-        # words. The height is stated rather than grown because flex gives a
-        # grown row no content floor: at 320x240/167 the band came out 8.4 mm
-        # and clipped the dial inside it. `hidden` is not a style key, so
-        # taking a card off a disc stays a node `when`.
+        # All three gauge cards' base height, written once - `_tank_card`
+        # alone also grows past it (its own docstring says why that no
+        # longer means a grown graphic). Stated rather than left to grow
+        # for boiler/pressure: a grown row has no content floor, and at
+        # 320x240/167 that clipped the dial. `hidden` stays a node `when`,
+        # not a style key, so taking a card off a disc is unaffected.
         "gaugecard": {"h": "9mm", "gap": "1.5mm", "align": "center",
                       "when": {"regular": {"h": "16mm"},
                                "wide": {"h": "26mm"}}},
-        # Same row shape, no stated height: the tank card grows to fill
-        # whatever its column has left over instead, the way it did before
-        # it gained a graphic.
-        "gaugecard_fill": {"gap": "1.5mm", "align": "center"},
         "hero": {"bg": "surface3"},
         # `fg`, not `muted`: the model states no floor for `muted/surface2`,
         # so uicheck grades that pair against the caption role's Lc 75 and
@@ -135,14 +130,13 @@ def _styles():
                    "arc_bg": "surface3", "arc_from": 135, "arc_to": 45,
                    "when": {"compact": {"arc_w": "1.2mm"},
                             "wide": {"arc_w": "2.4mm"}}},
-        "tankbar": {"w": "3mm",
-                    "when": {"compact": {"w": "2.4mm"}, "wide": {"w": "6mm"}}},
-        # The wave's own stroke and fill (UI-43), decoupled: `line_color`
-        # (the meniscus highlight) is `cool`, the same token `pour`'s flow
-        # already reads as "water" in this document; `fill_color` (the
-        # body) is `accent`, a different colour `poc_fill`'s single-colour
-        # boolean could not have given it.
-        "tankwave": {"line_color": "cool", "fill_color": "accent"},
+        # The wave's own stroke and fill (UI-43), decoupled, now `water`/
+        # `water` (UI-45) rather than the state token `cool` and the seeded
+        # `accent` - see the PR for why. Sizing comes from `_tank_card`'s
+        # `wave_style=["tankwave", "gauge"]`, the same style-list composition
+        # `dial`/`needle` already use for their own `gauge` sizing below,
+        # rather than a second copy of `GAUGE`'s bytes inlined here.
+        "tankwave": {"line_color": "water", "fill_color": "water"},
         # Millimetres, not the 1 px this was: a tick ring stated in device
         # pixels is a hairline at 133 dpi and a heavy mark at 461.
         "dial": {"line_color": "outline", "line_w": "0.3mm"},
@@ -188,16 +182,21 @@ def _pressure_card():
 
 def _tank_card():
     """A liquid-fill `tank()` (UI-43, issue #774) beside the reading, same
-    row shape as the boiler and pressure cards: taller than it is wide, and
-    it grows rather than taking a class height, the way this card always
-    has - the left column has no other grower, and the right column's own
-    `shot` card is the same shape for the same reason. Real per-frame
-    motion off `tick`, not a frozen static ripple: espresso is `tank()`'s
-    only real caller (POC, lumilang/CLAUDE.md's FMT-3)."""
+    row shape as the boiler and pressure cards. The CARD still grows (the
+    left column has no other grower) but the GRAPHIC inside no longer does
+    - the fix: before, a grown card meant a grown wave, dominating the
+    column; now the card's background still reaches the column's bottom,
+    `gaugecard`'s own `align: center` centres a fixed `GAUGE`-sized thumb
+    in it instead. That thumb sizing is also a bug fix: a `points` line
+    needs a stated size like `needle`/`ticks` do, so the old `h="fill"`
+    never actually drew anything (`lumilang_build.inc`'s "must resolve to
+    pixels or millimetres" check, silently, every render before this).
+    Real per-frame motion off `tick`: espresso is `tank()`'s only real
+    caller (POC, lumilang/CLAUDE.md's FMT-3)."""
     return gauge_card(
-        tank(value="tank_l", capacity=TANK_CAPACITY_L, h="fill",
-            style="tankbar", wave_style="tankwave", id="tank_bar"),
-        "Tank", {"$": "tank_txt"}, style="gaugecard_fill",
+        tank(value="tank_l", capacity=TANK_CAPACITY_L,
+            style="gauge", wave_style=["tankwave", "gauge"], id="tank_bar"),
+        "Tank", {"$": "tank_txt"},
         id="tank",  # `_pour()`'s route names this card's own edge
         grow=1)
 

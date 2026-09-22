@@ -46,11 +46,31 @@ moves does so because of what it is - a bound value sweeps, a trend steps.
   not an assumed box shape. `tank_l`/`tank_txt` keep the same "numeric
   drives the visual, string drives the label" split `bar_dbar`/`bar_txt`
   and `shot_ml`/`shot_txt` already use, not a new convention. The tank card
-  still **grows** rather than taking the `gaugecard` class's per-size
-  height (`gaugecard_fill`) - the left column has no other grower, the way
-  the right column's `shot` card is its own column's. POC (lumilang/CLAUDE.md's
-  FMT-3): this card is `tank()`'s, `each` on `points`, and `fill_color`'s
-  only real caller.
+  used to **grow** rather than take the `gaugecard` class's per-size height
+  (`gaugecard_fill`) - the left column had no other grower, the way the
+  right column's `shot` card is its own column's. That grow was also
+  hiding a real bug: a `points` line refuses a relative `w`/`h`, exactly
+  like `needle`/`ticks` (`GAUGE`'s own comment in `generate.py`) - so the
+  `h="fill"` the tank card passed to `tank()` never actually resolved, and
+  the wave silently went undrawn on every render (`lumilang_build.inc`'s "must
+  resolve to pixels or millimetres" warning, `ignored_props`, not caught by
+  `lumilangcheck` - a runtime-only degradation by design). Fixed together with
+  the card's own resize, and the two are now separate concerns the old
+  `h="fill"` had conflated: `_tank_card()`'s CARD still grows (the left
+  column still has no other grower, and a flat unframed gap read as an
+  accident, not a composed layout, when it did not), but the GRAPHIC inside
+  no longer does - it reuses `GAUGE`'s own three sizes, the pressure dial's
+  own scale, centred in whatever height the card ends up via `gaugecard`'s
+  existing `align: center`. So the tank reads as a thumb beside its
+  reading, sized like its neighbours, inside a card that still reaches the
+  column's bottom edge the way `shot`'s own hero card already does on the
+  right. Recoloured the same change: `line_color`/`fill_color` were `cool`/`accent`
+  (a state token and the seeded one), which is why the water read orange in
+  Hearth; both are `water` now (UI-45) - there is no lighter `water_bright`
+  companion in the register, so the fill and its highlight stroke share the
+  one hue rather than a hex literal standing in for one. POC
+  (lumilang/CLAUDE.md's FMT-3): this card is `tank()`'s, `each` on `points`,
+  and `fill_color`'s only real caller.
 - **It draws down across the sequence, not just the settled reading.**
   `_tank_reading(shot_ml)` maps the pour's own `shot_ml` (0 to 36 across the
   sixteen readings) onto a 1.6 L -> 1.4 L level - 80% to 70% of the assumed
@@ -163,13 +183,19 @@ spare.
 
 ## What it costs
 
-`lumilangcheck` accepts it and warns that it retains **39,048 B** of internal
-DRAM while it is up - 81-106% of what an esp32c3 has free, against **21 KB**
-for the version that did not adapt and **35,992 B** before the tank gained a
-bar and a bound `tank_l` (roughly 3,000 B for the new property, the
-`gaugecard_fill` style, and the `grow` that replaces the fixed height on
-that one card). Of that, the gradient on the `ml` bar is **384 B**, measured
-directly (A/B against the same document with the style removed) rather than
+`lumilangcheck` accepts it and warns that it retains **40,184 B** of internal
+DRAM while it is up - 83-109% of what an esp32c3 has free, down from
+**41,156 B** immediately before the tank card's own resize and recolour
+(fewer style/literal bytes with `gaugecard_fill` and `tankbar` gone, and the
+wave's own `w`/`h` composed from `gauge` via a style list - `wave_style:
+["tankwave", "gauge"]`, the same composition `dial`/`needle` already use -
+rather than a second copy of `GAUGE`'s bytes inlined into `tankwave`). The
+figures below this line predate several
+intervening commits and are not re-verified here: **21 KB** for the version
+that did not adapt, and **35,992 B** before the tank gained a bar and a
+bound `tank_l`. Of that, the gradient on the `ml` bar is **384 B**, measured
+directly (A/B
+against the same document with the style removed) rather than
 assumed - four JSON values and one class, which is document cost rather
 than capability cost; the ramp itself is sixteen bytes on the object it
 paints. Weigh the total before shipping something this busy; the checker's

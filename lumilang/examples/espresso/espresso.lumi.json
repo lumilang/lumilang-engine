@@ -31,10 +31,6 @@
         }
       }
     },
-    "gaugecard_fill": {
-      "gap": "1.5mm",
-      "align": "center"
-    },
     "hero": {
       "bg": "surface3"
     },
@@ -86,20 +82,9 @@
         }
       }
     },
-    "tankbar": {
-      "w": "3mm",
-      "when": {
-        "compact": {
-          "w": "2.4mm"
-        },
-        "wide": {
-          "w": "6mm"
-        }
-      }
-    },
     "tankwave": {
-      "line_color": "cool",
-      "fill_color": "accent"
+      "line_color": "water",
+      "fill_color": "water"
     },
     "dial": {
       "line_color": "outline",
@@ -257,7 +242,7 @@
                 "t": "row",
                 "s": [
                   "card",
-                  "gaugecard_fill"
+                  "gaugecard"
                 ],
                 "when": {
                   "round": {
@@ -292,12 +277,13 @@
                             100
                           ]
                         ],
-                        "s": "tankwave",
-                        "h": "fill"
+                        "s": [
+                          "tankwave",
+                          "gauge"
+                        ]
                       }
                     ],
-                    "h": "fill",
-                    "s": "tankbar",
+                    "s": "gauge",
                     "id": "tank_bar"
                   },
                   {
