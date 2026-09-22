@@ -54,15 +54,19 @@ moves does so because of what it is - a bound value sweeps, a trend steps.
   leaving a wall rather than the water. `_tank_meter()` now drops the card
   entirely: no `gauge_card()` call, no `surface2` background, border or
   padding - the graphic sits bare on the sheet, `grow: 1` still (the left
-  column has no other grower), with its own small stack (graphic, then
-  caption+reading) `justify: center`-d vertically in the grown space
-  instead of a card stretching to reach it. `align: start` with a small
-  `pad` (PR #797) then replaced an initial `align: center`: centring
-  the stack read as adrift from the boiler card's left edge above it,
-  so it sits flush under that edge with a small inset instead.
-  `_pour()`'s route now names the graphic's own `tank_bar` id
-  directly rather than a card's edge, so the flow visibly starts at the
-  water. Recoloured the same change: `line_color`/`fill_color` were `cool`/`accent`
+  column has no other grower). `_tank_meter()` is a `row` now, not a `col`:
+  the caption+reading block sits beside the graphic, not stacked above it,
+  with `align: start` (a row's own cross-axis alignment) pinning both to
+  the row's own top edge - fixing the same drift-to-centre a `justify:
+  center`-d `col` had, and a plainer fix than the `align: start`-with-`pad`
+  `col` PR #797 had used for it. `_pour()`'s route still names the
+  graphic's own `tank_bar` id directly rather than a card's edge, so the
+  flow visibly starts at the water, and still leaves from its SOUTH side -
+  a reading placed to the tank's EAST does not sit in that route's way, so
+  the route needed no change here. `tankborder` gained a `radius` (2mm,
+  the same value `key`'s own style already uses for a similarly-sized
+  element) - the rim was square before. Recoloured the same change:
+  `line_color`/`fill_color` were `cool`/`accent`
   (a state token and the seeded one), which is why the water read orange in
   Hearth; both are `water` now (UI-45) - there is no lighter `water_bright`
   companion in the register, so the fill and its highlight stroke share the
@@ -181,9 +185,18 @@ spare.
 
 ## What it costs
 
-`lumilangcheck` accepts it and warns that it retains **40,088 B** of internal
-DRAM while it is up - 83-109%, up from **39,504 B** for the one new
-`tankborder` style class (the tank's rim, below). Before that it was down
+`lumilangcheck` accepts it and warns that it retains **40,076 B** of internal
+DRAM while it is up - 83-109%, down slightly from **40,088 B** once the
+reading moved beside the graphic instead of above it (the outer `row`/
+`align: start` costs one fewer property than the `col`/`justify: center`/
+`pad` it replaced; the inner `_reading_block()` keeps its own `align:
+start` unchanged, needed there because SPEC.md section 3's default
+cross-axis align is `center`, which would otherwise centre the narrower
+"Tank" caption under the wider reading rather than keeping both flush
+left. `radius` on `tankborder` costs nothing new - it is a value on an
+existing style property, not a new one). Before that it was up from
+**39,504 B** for
+the one new `tankborder` style class (the tank's rim, below); before that
 from **40,184 B** immediately before the tank card was dropped for a bare
 `_tank_meter()` (fewer style/literal bytes with `gauge_card()`'s `card`/
 `gaugecard` styles and its row wrapper gone from the tank's own subtree,
@@ -268,18 +281,18 @@ A document's `designed_for` belongs in a plugin's manifest, not here; this
 one is drawn for a rectangular panel and degrades onto a round one rather
 than being composed for it.
 
-## The route now leaves from the tank's south side, and the tank has a rim
+## The route leaves from the tank's south side, and the tank has a rim
 
-`_pour()`'s route reads `tank_bar.s`, not `.e`: the flow now visibly exits
-the bottom of the water rather than its right edge. `_tank_meter()`'s
-children are reordered so the reading sits above the graphic, not below it -
-a direct consequence, not a separate call: the space under the tank is
-where the route now leaves from, and the label would otherwise sit in its
-way. `tankborder` (a new style, not folded into the shared `gauge` -
-Pressure's dial also uses that one, for sizing only) puts `border`/
-`border_w` on the tank's own outer `box`, the same "bordered container
-instead of a second stroked shape" `components.tank()`'s docstring already
-called for; `outline`, the token `dial`'s own rim already reads, so the
-tank's boundary is a structural mark next to the water's state colour, not
-a second one. Each has its own docstring in `generate.py`; see those for
-the reasoning, not here.
+`_pour()`'s route reads `tank_bar.s`, not `.e`: the flow visibly exits the
+bottom of the water rather than its right edge. `_tank_meter()`'s children
+sit side by side now (graphic, then the reading block) rather than
+stacked - the reading is to the tank's EAST, so it was never in that
+route's way, and the route needed no change when the layout moved from a
+`col` to a `row`. `tankborder` (a style of its own, not folded into the
+shared `gauge` - Pressure's dial also uses that one, for sizing only) puts
+`border`/`border_w`/`radius` on the tank's own outer `box`, the same
+"bordered container instead of a second stroked shape"
+`components.tank()`'s docstring already called for; `outline`, the token
+`dial`'s own rim already reads, so the tank's boundary is a structural mark
+next to the water's state colour, not a second one. Each has its own
+docstring in `generate.py`; see those for the reasoning, not here.

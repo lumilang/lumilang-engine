@@ -88,7 +88,8 @@
     },
     "tankborder": {
       "border": "outline",
-      "border_w": "0.3mm"
+      "border_w": "0.3mm",
+      "radius": "2mm"
     },
     "dial": {
       "line_color": "outline",
@@ -243,37 +244,12 @@
                 ]
               },
               {
-                "t": "col",
+                "t": "row",
                 "grow": 1,
-                "justify": "center",
                 "align": "start",
                 "pad": "1.5mm",
                 "gap": "1.5mm",
                 "children": [
-                  {
-                    "t": "col",
-                    "gap": "0.4mm",
-                    "align": "start",
-                    "children": [
-                      {
-                        "t": "label",
-                        "s": "cap",
-                        "text": "Tank",
-                        "when": {
-                          "compact": {
-                            "hidden": true
-                          }
-                        }
-                      },
-                      {
-                        "t": "label",
-                        "s": "num",
-                        "text": {
-                          "$": "tank_txt"
-                        }
-                      }
-                    ]
-                  },
                   {
                     "t": "box",
                     "children": [
@@ -312,6 +288,30 @@
                       "tankborder"
                     ],
                     "id": "tank_bar"
+                  },
+                  {
+                    "t": "col",
+                    "gap": "0.4mm",
+                    "align": "start",
+                    "children": [
+                      {
+                        "t": "label",
+                        "s": "cap",
+                        "text": "Tank",
+                        "when": {
+                          "compact": {
+                            "hidden": true
+                          }
+                        }
+                      },
+                      {
+                        "t": "label",
+                        "s": "num",
+                        "text": {
+                          "$": "tank_txt"
+                        }
+                      }
+                    ]
                   }
                 ]
               }

@@ -155,7 +155,8 @@ def _styles():
         # `gauge` (Pressure's dial also uses `gauge`, for sizing only).
         # `outline` for the same reason `dial` reads it below: a structural
         # mark, not a state colour.
-        "tankborder": {"border": "outline", "border_w": "0.3mm"},
+        "tankborder": {"border": "outline", "border_w": "0.3mm",
+                       "radius": "2mm"},
         # Millimetres, not the 1 px this was: a tick ring stated in device
         # pixels is a hairline at 133 dpi and a heavy mark at 461.
         "dial": {"line_color": "outline", "line_w": "0.3mm"},
@@ -203,24 +204,30 @@ def _tank_meter():
     """The tank meter, bare on the sheet - no `gauge_card()` call, unlike
     its boiler/pressure neighbours, because the card was hiding where
     `_pour()`'s flow dots actually started (NOTES.md has the before/after).
-    Still `grow: 1` (the left column has no other grower) and `justify:
-    center` vertically, but `align: start` with a `pad` matching this
-    style's own `gap` (not the sheet's larger `pad`, which insets the
-    whole panel rather than one stack within a column) instead of
-    centring, so the stack sits left under the boiler card above it
-    rather than drifting to the middle of the grown column. `tank()`'s own
-    `id="tank_bar"` is what `_pour()`'s route names directly - the water
-    level, not a card edge - and now from its SOUTH side: the reading
-    comes first in `children` (above the graphic, not below it) precisely
-    because that route leaves from the bottom, and the caption+reading
-    stack would otherwise sit in the flow's way."""
-    return {"t": "col", "grow": 1, "justify": "center", "align": "start",
+    A `row` now, not a stacked `col`: the caption+reading block
+    (`_reading_block()`, the same shape `gauge_card()`'s row uses for
+    Boiler/Pressure) sits beside the graphic, not above it. `align: start`
+    (a row's own cross-axis alignment, top rather than the vertical
+    centring `gauge_card()`'s own row uses) is what fixes the meter
+    sitting too low: the row is still `grow: 1` (the left column has no
+    other grower), and without a `justify`/`align` pinning it to the top
+    it centred in that grown space instead of sitting flush under the
+    boiler card above it - and top-aligning the row also lines the
+    reading block's own top ("Tank") up with the tank graphic's top edge.
+    `tank()`'s own `id="tank_bar"` is what `_pour()`'s route names
+    directly - the water level, not a card edge - from its SOUTH side; the
+    reading now sits to the tank's EAST, out of that route's way, so
+    `_pour()` needed no change here. `_reading_block()`'s own `align:
+    start` carries over unchanged - SPEC.md section 3's default cross-axis
+    align is `center`, which would otherwise centre "Tank" against the
+    wider "1.4 L" below it rather than keeping both flush left."""
+    return {"t": "row", "grow": 1, "align": "start",
             "pad": "1.5mm", "gap": "1.5mm", "children": [
-                _reading_block("Tank", {"$": "tank_txt"}, ("compact",),
-                               align="start"),
                 tank(value="tank_l", capacity=TANK_CAPACITY_L,
                     style=["gauge", "tankborder"],
                     wave_style=["tankwave", "gauge"], id="tank_bar"),
+                _reading_block("Tank", {"$": "tank_txt"}, ("compact",),
+                               align="start"),
             ]}
 
 
