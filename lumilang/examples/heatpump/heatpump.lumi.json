@@ -36,6 +36,10 @@
       "font": "caption",
       "color": "fg"
     },
+    "heatpump_icon": {
+      "font": "icon",
+      "color": "fg"
+    },
     "title_lbl": {
       "font": "title",
       "color": "fg"
@@ -204,6 +208,11 @@
             "align": "center",
             "gap": "1.8mm",
             "children": [
+              {
+                "t": "label",
+                "s": "heatpump_icon",
+                "text": ""
+              },
               {
                 "t": "label",
                 "s": "title_lbl",
@@ -466,15 +475,10 @@
                             "s": [
                               "rowvalue",
                               {
-                                "$": "mode",
-                                "eq": 2,
-                                "then": "c_cool",
-                                "else": {
-                                  "$": "mode",
-                                  "eq": 1,
-                                  "then": "c_heat",
-                                  "else": "c_muted"
-                                }
+                                "$": "flow_temp",
+                                "eq": 1,
+                                "then": "c_heat",
+                                "else": "c_cool"
                               }
                             ],
                             "text": {
@@ -508,10 +512,10 @@
                             "s": [
                               "rowvalue",
                               {
-                                "$": "mode",
-                                "eq": 2,
+                                "$": "return_temp",
+                                "eq": 1,
                                 "then": "c_heat",
-                                "else": "c_fg"
+                                "else": "c_cool"
                               }
                             ],
                             "text": {
@@ -1114,15 +1118,10 @@
                       {
                         "t": "label",
                         "s": {
-                          "$": "mode",
-                          "eq": 2,
-                          "then": "c_cool",
-                          "else": {
-                            "$": "mode",
-                            "eq": 1,
-                            "then": "c_heat",
-                            "else": "c_muted"
-                          }
+                          "$": "flow_temp",
+                          "eq": 1,
+                          "then": "c_heat",
+                          "else": "c_cool"
                         },
                         "text": {
                           "$": "flow_txt"
@@ -1144,10 +1143,10 @@
                       {
                         "t": "label",
                         "s": {
-                          "$": "mode",
-                          "eq": 2,
+                          "$": "return_temp",
+                          "eq": 1,
                           "then": "c_heat",
-                          "else": "c_fg"
+                          "else": "c_cool"
                         },
                         "text": {
                           "$": "return_txt"

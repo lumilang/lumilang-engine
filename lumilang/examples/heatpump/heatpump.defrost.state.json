@@ -13,6 +13,8 @@
   "flow_txt": "28.4°",
   "return": 31,
   "return_txt": "31.0°",
+  "flow_temp": 0,
+  "return_temp": 1,
   "target": 44,
   "cop": 3,
   "cop_txt": "3.4",

@@ -17,8 +17,8 @@
       "radius": "1mm"
     },
     "wave": {
-      "line_color": "cool",
-      "fill_color": "accent"
+      "line_color": "water",
+      "fill_color": "water"
     }
   },
   "root": {

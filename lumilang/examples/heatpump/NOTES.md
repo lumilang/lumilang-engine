@@ -14,10 +14,9 @@ its H1-H4 gap list are read as settled findings here, not rediscovered.
 - **A mode key colours four things through one nested condition.** `mode_ref()`
   builds a `{"$":"mode","eq":2,"then":...,"else":{...}}` chain once and
   reuses it for the headline (`INK`), the round gauge's lit arc (`ARC_INK`),
-  and which of flow/return reads warm (`FLOW_INK`/`RETURN_INK`) - the round
-  mockup's own defrost detail, where the reversing valve briefly pulls heat
-  back out of the house and the two numerals swap which one is `cool` and
-  which is `heat`. Verified by rendering both scenarios (see below).
+  while `flow_temp` and `return_temp` colour their readings hot or cold in
+  both rect and round layouts, including defrost. U+E5C6 is the verified
+  thermometer glyph in the `icon` face.
 - **The round face is two overlaid full-size children of one `box`**,
   exactly `research/screens/verify/mark.lumi.json`'s proven shape: a
   centring `col` around the 44mm gauge `box` (arc + concentric defrost

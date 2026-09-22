@@ -3,7 +3,8 @@
 `components.tank()` (UI-43, issue #774) on its own: a closed polygon - two
 literal bottom corners plus one `each`-generated wave along the top -
 ripples every frame off `tick`, filled via `fill_color` (decoupled from the
-stroke's `line_color`). Bare, not `espresso/`'s card, the same role
+stroke's `line_color`) with the fixed `water` domain token. Bare, not
+`espresso/`'s card, the same role
 `line-gauge/` plays for a bar-over-axis composite - this is where to look to
 see the primitive by itself.
 
@@ -33,9 +34,8 @@ see the primitive by itself.
   arithmetic, and the result is box-relative only because of the explicit
   `vh` out front.
 - **Fill and stroke are genuinely decoupled.** The `wave` style sets
-  `line_color: cool` (the meniscus highlight) and `fill_color: accent`
-  (the body) - two different colours, which `poc_fill`'s single-colour
-  boolean could never do.
+  `water` for both meniscus and body. They remain separate properties: a
+  later water-highlight token can change one without changing the other.
 - **`tank_l` still patches the ordinary way.** Nothing about `fill_color`,
   `each`, or an expression-valued point changes how a state key is bound -
   `tank_l` is read by name straight out of the state the same render

@@ -37,12 +37,13 @@ def mode_ref(defrost, heating, hotwater, idle):
 
 INK = mode_ref("c_cool", "c_heat", "c_accent", "c_fg")
 ARC_INK = mode_ref("a_cool", "a_heat", "a_accent", "a_muted")
-# The flow/return pair swaps which one reads warm during a defrost - the
-# reversing valve is briefly pulling heat back out of the house, and the
-# round mockup's own numerals show exactly that (28.4 cool / 31.0 heat).
-FLOW_INK = {"$": "mode", "eq": 2, "then": "c_cool",
-            "else": {"$": "mode", "eq": 1, "then": "c_heat", "else": "c_muted"}}
-RETURN_INK = {"$": "mode", "eq": 2, "then": "c_heat", "else": "c_fg"}
+# @req UI-11 - Temperature meaning travels with the reading, not the mode.
+def temp_ink(key):
+    return {"$": key, "eq": 1, "then": "c_heat", "else": "c_cool"}
+
+
+FLOW_INK = temp_ink("flow_temp")
+RETURN_INK = temp_ink("return_temp")
 
 
 def gone_on(*classes):
@@ -75,6 +76,7 @@ def _styles():
                  "when": {"regular": {"pad": "0.8mm", "gap": "0.6mm"},
                           "wide": {"pad": "1.5mm", "gap": "0.8mm"}}},
         "cap": {"font": "caption", "color": "fg"},
+        "heatpump_icon": {"font": "icon", "color": "fg"},
         "title_lbl": {"font": "title", "color": "fg"},
         "label_lbl": {"font": "label", "color": "fg"},
         "c_cool": {"color": "cool"}, "c_heat": {"color": "heat"},
@@ -121,6 +123,7 @@ def _header():
         return node
 
     return {"t": "row", "align": "center", "gap": "1.8mm", "children": [
+        {"t": "label", "s": "heatpump_icon", "text": "\ue5c6"},
         {"t": "label", "s": "title_lbl", "text": "Heat pump"},
         stat("outside", {"$": "outside_txt"}, "c_cool"),
         {**stat("inside", {"$": "inside_txt"}),
@@ -353,6 +356,7 @@ STATE = {
     "target_txt": "44.3°", "dt_txt": "5.3 K",
     "flow": 42, "flow_txt": "42.1°",
     "return": 37, "return_txt": "36.8°",
+    "flow_temp": 1, "return_temp": 0,
     "target": 44,
     "cop": 3, "cop_txt": "3.4", "cop_today_txt": "today 3.1",
     "curve_caption_txt": "what −2.0° out asks for",
@@ -371,7 +375,7 @@ STATE = {
 # rendered separately, by hand, over the round geometry only. NOTES.md has
 # the command.
 DEFROST_STATE = dict(STATE, mode=2, mode_txt="Defrost",
-                      flow=28, flow_txt="28.4°",
+                      flow=28, flow_txt="28.4°", flow_temp=0, return_temp=1,
                       defrost_pct=58,
                       state_sub_txt="melting ice off the unit outside",
                       state_time_txt="about 6 min left",

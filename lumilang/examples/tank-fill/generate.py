@@ -37,7 +37,7 @@ def build_doc():
             # `line_color` is the meniscus highlight; `fill_color` the
             # body - decoupled colours, UI-43's own point (`poc_fill`
             # always painted both with one colour).
-            "wave": {"line_color": "cool", "fill_color": "accent"},
+            "wave": {"line_color": "water", "fill_color": "water"},
         },
         "root": {
             "t": "col", "w": "fill", "h": "fill", "pad": "1.5mm", "gap": "1mm",
