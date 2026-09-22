@@ -232,6 +232,61 @@ static double ctx_expr_lookup(void *user, const char *name, unsigned len, bool *
 static double lumilang_live_state_lookup(void *user, const char *name, unsigned len,
                                       bool *found);
 
+/* $defs/binding's EXPR arm - {"expr": "...", min, max, eq, ne, gt, lt}.
+ * Schema-scoped to $defs/bound_size (a box's own `h`) alone: no other
+ * $defs/binding consumer's schema admits this shape, so this predicate is
+ * safe to leave unconsulted everywhere state_binding() (lumilang_prop.inc) is
+ * already asked instead - it can only ever be true of an `h`. @req UI-41 */
+static inline bool lumiv_is_expr_binding(lumiv_t v)
+{
+    if (!lumiv_is_obj(v)) return false;
+    lumiv_t e = lumiv_get(v, LUMIK_EXPR);
+    if (!lumiv_is_str(e)) return false;
+    unsigned len = 0;
+    lumiv_span(e, &len);
+    return len > 0;
+}
+
+/* expr_binding_lookup()'s own closure: `unresolved` is set the moment ANY
+ * name the expression references is not in the state, so the whole result
+ * can fall back to the binding's own `min` - the same "absent -> min"
+ * contract the `$` arm already has, rather than lumiexpr_eval()'s own
+ * per-name "unresolved -> 0.0", which would only equal `min` by
+ * coincidence when `min` is 0. @req UI-41 */
+typedef struct { const ctx_t *c; bool unresolved; } expr_binding_lookup_t;
+
+static double expr_binding_lookup(void *user, const char *name, unsigned len, bool *found)
+{
+    expr_binding_lookup_t *lc = (expr_binding_lookup_t *) user;
+    double v = lumiv_num_lookup(lc->c->state, name, len, found);
+    if (!*found) lc->unresolved = true;
+    return v;
+}
+
+/* The EXPR arm's own value: compile `v`'s "expr" string FRESH, evaluate it
+ * against `c`'s own state, free it right away, and fall back to `min` if
+ * any name it referenced was unresolved. No persistent per-box struct
+ * (unlike `line.points`' `pt_expr[]`) - a bound `h` is only re-read on the
+ * state-change patch pass, never per-frame, so nothing amortises a cached
+ * compile (PR description has the measured cost). Called from both build
+ * time (resolve_h(), lumilang_build.inc) and patch time (bound_value(),
+ * lumilang.c) - the one place this logic lives. @req UI-41 */
+static int32_t bound_expr_value(const ctx_t *c, lumiv_t v, int32_t min)
+{
+    lumiv_t expr = lumiv_get(v, LUMIK_EXPR);
+    unsigned len = 0;
+    const char *src = lumiv_span(expr, &len);
+    lumiexpr_t e = {0};
+    if (lumiexpr_compile(src, len, &e) != LUMIEXPR_OK) {
+        lumiexpr_free(&e);
+        return min;
+    }
+    expr_binding_lookup_t lc = { c, false };
+    double r = lumiexpr_eval(&e, 0, 0, 0, expr_binding_lookup, &lc);
+    lumiexpr_free(&e);
+    return lc.unresolved ? min : (int32_t) lround(r);
+}
+
 /* A point-expression's raw evaluated result, clamped to the 0-100 percentage
  * scale a literal point coordinate is already schema-bound to - the range
  * check `lumiexpr_eval()` itself never gives a device-side caller (a NaN or an

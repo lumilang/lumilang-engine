@@ -316,6 +316,17 @@ static bool state_binding(lumiv_t v)
     return lumiv_is_str(k) && len > 0 && p[0] != '.';
 }
 
+/* state_binding() plus its EXPR-arm sibling (lumilang_internal.h) - the one
+ * predicate resolve_h() (lumilang_build.inc) asks to decide whether a `h` is a
+ * binding at all, either arm, rather than a literal $defs/size. No other
+ * state_binding() call site needs this: the schema scopes the `expr` arm to
+ * $defs/bound_size alone, so `text`/`value`/`hidden`/`disabled`/`on.*.emit`
+ * never see this shape and stay on state_binding() unchanged. @req UI-41 */
+static bool h_binding(lumiv_t v)
+{
+    return state_binding(v) || lumiv_is_expr_binding(v);
+}
+
 /* Not a warning: for a document with a list or a layer this is the normal
  * answer, on every render. */
 static void lumip_stop_recording(void)

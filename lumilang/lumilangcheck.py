@@ -275,17 +275,30 @@ def _when_bindings(node):
                 yield f"when.{cls}.{prop}", key
 
 
+def _prop_bindings(k, v):
+    """One property's own bindings: a `$` key, or - only ever possible on
+    `h` (UI-41, schema-scoped) - an `expr` arm's own named-binding
+    references, one entry per name."""
+    if not isinstance(v, dict):
+        return
+    if "$" in v:
+        yield k, v["$"]
+    elif isinstance(v.get("expr"), str):
+        for name in _expr_names(v["expr"]):
+            yield k, name
+
+
 def bindings_of(node):
     """Every {"$": key} anywhere in this node's own properties - a bound
     value, a conditional style, an `each` source, an emit chosen from the
-    state."""
+    state - plus, since UI-41, an `h` property's own `expr`-arm names
+    (`_prop_bindings()`)."""
     for k, v in node.items():
         if k == "s":
             for cond in style_conditions(node):
                 yield "s", cond["$"]
             continue
-        if isinstance(v, dict) and "$" in v:
-            yield k, v["$"]
+        yield from _prop_bindings(k, v)
         if k == "on" and isinstance(v, dict):
             for trig, act in v.items():
                 if isinstance(act, dict) and isinstance(act.get("emit"), dict):
@@ -419,6 +432,15 @@ def check_capability(doc, man, problems):
             problems.append(("capability", f"{path}: each.max {n['each']['max']} exceeds the device's {man.get('each_max', 64)}"))
 
 
+#: Every identifier token in an expression string - shared by `_expr_names()`
+#: below and `_check_h_expr()` (UI-41), which needs `tick` itself and so
+#: cannot use `_expr_names()`'s own exclusion of it. The negative lookbehind
+#: is load-bearing: without it, the `mm`/`%` unit suffix on a literal like
+#: `10mm` reads as its own bare identifier - a state key that was never
+#: written, adjacency to a digit being exactly what lumilang_expr.inc's own
+#: number-then-suffix tokenizer already keys the identical distinction on.
+_EXPR_IDENT_RE = r"(?<![0-9.])[A-Za-z_][A-Za-z0-9_]*"
+
 #: Every identifier `{"expr":...}` binds a MEANING other than a named
 #: state key - `i`/`total`/`tick` (lumilang_expr.h) and its own function
 #: names (`_EXPR_FUNCS`, defined below) - so `_expr_names()` can tell
@@ -432,12 +454,8 @@ def _expr_names(src):
     """Every named binding an expression string references - regex, not a
     full parse (good enough for bound_keys()'s own "what does this
     document read" accounting, the identical shape a `{"$":...}` binding
-    already gets from `_keys_read()` below). The negative lookbehind is
-    load-bearing: without it, the `mm`/`%` unit suffix on a literal like
-    `10mm` reads as its own bare identifier - a state key that was never
-    written, adjacency to a digit being exactly what lumilang_expr.inc's own
-    number-then-suffix tokenizer already keys the identical distinction on."""
-    return {m for m in re.findall(r"(?<![0-9.])[A-Za-z_][A-Za-z0-9_]*", src)
+    already gets from `_keys_read()` below)."""
+    return {m for m in re.findall(_EXPR_IDENT_RE, src)
            if m not in _EXPR_NON_BINDING and m not in _EXPR_FUNCS}
 
 
@@ -1914,9 +1932,12 @@ def _bound(v):
     """A binding that reads the state, as `state_binding()` in lumilang.c asks
     it: an object with a `$` whose key does not start with `.`. A `.field`
     reads an `each` item, and an `each` takes the document off this path
-    anyway."""
-    return isinstance(v, dict) and isinstance(v.get("$"), str) \
-        and not v["$"].startswith(".")
+    anyway. Also true of `h`'s own `expr` arm (UI-41, `h_binding()` in
+    lumilang_prop.inc) - the only property this can ever appear on, per the
+    schema scoping bound_size alone."""
+    if isinstance(v, dict) and isinstance(v.get("$"), str):
+        return not v["$"].startswith(".")
+    return isinstance(v, dict) and isinstance(v.get("expr"), str)
 
 
 def fastpath_verdict(doc):
@@ -2553,6 +2574,44 @@ def check_line(doc, problems):
     _check_line_points_expr(doc, problems)
 
 
+#: RESERVED_EXPR_NAMES plus `tick`/`i`/`total`: all three resolve inside
+#: lumilang_expr.inc from the arguments lumiexpr_eval() itself takes
+#: (LUMIEXPR_OP_VAR_I/_TOTAL/_TICK), never through the lookup callback the
+#: `min`-fallback depends on - `h`'s bound_expr_value() (lumilang_internal.h)
+#: calls lumiexpr_eval() with all three fixed at 0, so referencing one renders
+#: a wrong, fixed value forever with no fallback ever engaging, the same
+#: silent-freeze class as the geometry/clock names. @req UI-41
+H_EXPR_REFUSED_NAMES = RESERVED_EXPR_NAMES | {"tick", "i", "total"}
+
+
+def _check_h_expr(path, h, problems):
+    """A box's bound `h` `{"expr": ...}` arm (UI-41): `check_expr()` -
+    unused until now, since no other schema property carried a global-`%`
+    expression string - gives the cap (EXPR_MAX_NODES), name-budget
+    (EXPR_MAX_NAMES/EXPR_NAME_LEN) and malformed-syntax refusals for free,
+    identically to how `check_points_expr()` already gives them to a
+    `line`'s own points. H_EXPR_REFUSED_NAMES above is the one refusal
+    `check_expr()` does not have - `_EXPR_IDENT_RE` and not `_expr_names()`
+    for the identifier scan, since `_expr_names()` deliberately excludes
+    `tick` (language, not a binding) and this check needs to see it."""
+    check_expr(h["expr"], path, problems)
+    found = set(re.findall(_EXPR_IDENT_RE, h["expr"]))
+    for name in sorted(found & H_EXPR_REFUSED_NAMES):
+        problems.append(("schema", f"{path}: bound 'h' expression references "
+                                   f"'{name}', which has no per-frame or "
+                                   f"resize trigger on a box - it would render "
+                                   f"frozen between state changes"))
+
+
+def check_h_expr(doc, problems):
+    """Every node's bound `h`, when it is the `expr` arm - `_check_h_expr()`.
+    @req UI-41"""
+    for path, n in walk_doc(doc):
+        h = n.get("h")
+        if isinstance(h, dict) and isinstance(h.get("expr"), str):
+            _check_h_expr(path, h, problems)
+
+
 def check_layers(doc, problems):
     # @req UI-8
     """What a layer promises about its own dismissal, checked against what
@@ -2604,6 +2663,7 @@ def main():
     check_ids(doc, problems)
     check_arc(doc, problems)
     check_line(doc, problems)
+    check_h_expr(doc, problems)
     check_grad(doc, problems)
     check_route(doc, problems)
     check_layers(doc, problems)

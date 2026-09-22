@@ -1167,22 +1167,29 @@ static void size_default(lumiv_t wv, lumiv_t hv, int32_t dw, int32_t dh,
     if (!lumiv_ok(hv)) *h = dh;
 }
 
-/* `h` alone may be a binding (SPEC.md section 6), resolved with the same
- * `min` fallback `bound_value()` (lumilang.c) applies at patch time -
- * duplicated because that function is not declared yet at this point in
- * the translation unit, same as the `value` block below. `patchable` is
- * false for a `line`: its `points` are baked from `h` at build time
- * (`build_line_shape`) and a patch does not re-bake them. @req UI-41 */
+/* `h` alone may be a binding (SPEC.md section 6), either arm, resolved with
+ * the same `min` fallback `bound_value()` (lumilang.c) applies at patch time -
+ * the `$` arm duplicated here since that function is not declared yet at
+ * this point in the translation unit (same as the `value` block below); the
+ * `expr` arm instead calls the shared, earlier-declared `bound_expr_value()`
+ * (lumilang_internal.h), so the two never drift. `patchable` is false for a
+ * `line`: its `points` are baked from `h` once, at build time, and a patch
+ * does not re-bake them. @req UI-41 */
 static int32_t resolve_h(ctx_t *c, lv_obj_t *o, lumiv_t hv, bool h_fill,
                          bool h_is_main, bool fill_is_cell, int32_t hd,
                          bool patchable)
 {
-    if (!state_binding(hv))
+    if (!h_binding(hv))
         return (h_fill && (h_is_main || fill_is_cell)) ? LV_SIZE_CONTENT : size_of(hv, hd);
-    lumiv_t hn = bound(c, hv);
     lumiv_t hmin = lumiv_get(hv, LUMIK_MIN);
     int32_t min = lumiv_ok(hmin) ? lumiv_int(hmin, 0) : 0;
-    int32_t h = lumiv_is_num(hn) ? lumiv_int(hn, min) : min;
+    int32_t h;
+    if (lumiv_is_expr_binding(hv)) {
+        h = bound_expr_value(c, hv, min);
+    } else {
+        lumiv_t hn = bound(c, hv);
+        h = lumiv_is_num(hn) ? lumiv_int(hn, min) : min;
+    }
     if (patchable) lumip_add_value(c, o, hv, LUMIP_HEIGHT, h);
     return h;
 }

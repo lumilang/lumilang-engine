@@ -337,12 +337,19 @@ static void reason_screen(lv_obj_t *scr, esp_err_t refused, esp_err_t restore)
 }
 
 /* Exactly as build() computes it. The range is the document's and does not move
- * between two renders of the same text, so the patch never re-sets it. */
+ * between two renders of the same text, so the patch never re-sets it.
+ *
+ * The EXPR arm (bound_expr_value(), lumilang_internal.h, UI-41) is handled
+ * here too, not just in resolve_h() - schema-safe, not a second trap: the
+ * `expr` arm is scoped to $defs/bound_size alone, so `val` is only ever
+ * expr-shaped when this call came from the LUMIP_HEIGHT case; every other
+ * caller's document still requires `$`. See the PR description. */
 static int32_t bound_value(const ctx_t *c, lumiv_t val)
 {
-    lumiv_t n = bound(c, val);
     lumiv_t a = lumiv_get(val, LUMIK_MIN);
     int32_t min = lumiv_ok(a) ? lumiv_int(a, 0) : 0;
+    if (lumiv_is_expr_binding(val)) return bound_expr_value(c, val, min);
+    lumiv_t n = bound(c, val);
     return lumiv_is_num(n) ? lumiv_int(n, min) : min;
 }
 

@@ -31,7 +31,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lumilangcheck import (EXPR_MAX_NODES, ExprError, check_expr, expr_node_count,
-                        _points_expr_desugar, points_expr_node_count)
+                        _points_expr_desugar, points_expr_node_count,
+                        _check_h_expr, H_EXPR_REFUSED_NAMES)
 
 # Mirrors panel/test/test_lumilang_expr.c's fixture_parity() list exactly.
 PARITY_FIXTURES = [
@@ -151,6 +152,57 @@ def test_points_expr_parity_with_c(fail):
                 f"{want_count}")
 
 
+# --- h-expr (UI-41): a box's bound `h`, the one $defs/binding consumer the
+# schema scopes the `expr` arm to - `_check_h_expr()`'s own two jobs. -------
+
+def _h_expr_kinds(expr):
+    """The set of problem `kind`s `_check_h_expr()` reports for one `expr`
+    string - every case below reduces to "compile it, read back which kind
+    of refusal fired", so it is one helper rather than three near-identical
+    copies."""
+    problems = []
+    _check_h_expr("root/box.h", {"expr": expr}, problems)
+    return {kind for kind, _ in problems}
+
+
+def test_h_expr_cap_and_malformed_reuse_check_expr(fail):
+    """`_check_h_expr()` is `check_expr()` (unused before UI-41 - no other
+    schema property carried a global-`%` expression string) plus one more
+    refusal; the cap and malformed-syntax cases need no fixture of their
+    own beyond proving the plumbing actually calls it."""
+    if "expr" not in _h_expr_kinds("1 +"):
+        fail("a malformed h-expr should be refused with an 'expr' problem")
+
+    over_cap = "+".join(["1"] * (EXPR_MAX_NODES + 4))
+    if "budget" not in _h_expr_kinds(over_cap):
+        fail("an h-expr over the node cap should be refused with a "
+            "'budget' problem")
+
+    many_names = "+".join(f"n{i}" for i in range(6))
+    if "expr" not in _h_expr_kinds(many_names):
+        fail("an h-expr over the distinct-name budget should be refused "
+            "with an 'expr' problem")
+
+
+def test_h_expr_refuses_reserved_names(fail):
+    """UI-41's own new refusal: `tick`/`progress`/`vw`/`vh`/`mm`/`pct` have
+    no per-frame or resize trigger on a plain box's bound `h`, unlike a
+    `line`'s own points - referencing one here would compile and run and
+    then sit frozen between state changes, so it is refused by name."""
+    for name in sorted(H_EXPR_REFUSED_NAMES):
+        problems = []
+        _check_h_expr(f"root/box.h[{name}]", {"expr": name}, problems)
+        if not any(name in msg for kind, msg in problems if kind == "schema"):
+            fail(f"an h-expr referencing {name!r} should be refused by name, "
+                f"got {problems}")
+
+    problems = []
+    _check_h_expr("root/box.h[ok]", {"expr": "rail - tilt"}, problems)
+    if problems:
+        fail(f"an h-expr over ordinary state keys should not be refused: "
+            f"{problems}")
+
+
 def main():
     bad = []
 
@@ -160,7 +212,9 @@ def main():
     for t in (test_parity_with_c, test_precedence_chain_is_counted_flat,
              test_cap_boundary, test_malformed_is_refused_not_raised_uncaught,
              test_percent_vs_mod_adjacency, test_px_suffix_is_refused,
-             test_points_expr_parity_with_c):
+             test_points_expr_parity_with_c,
+             test_h_expr_cap_and_malformed_reuse_check_expr,
+             test_h_expr_refuses_reserved_names):
         t(fail)
 
     print(f"lumilangcheck expr: {len(PARITY_FIXTURES)} parity fixture(s), "
