@@ -55,10 +55,12 @@ moves does so because of what it is - a bound value sweeps, a trend steps.
   entirely: no `gauge_card()` call, no `surface2` background, border or
   padding - the graphic sits bare on the sheet, `grow: 1` still (the left
   column has no other grower), with its own small stack (graphic, then
-  caption+reading) `justify`/`align: center`-d in the grown space instead
-  of a card stretching to reach it - even margins on the bare sheet read
-  as composed space rather than the dead gap a fixed-height meter would
-  leave. `_pour()`'s route now names the graphic's own `tank_bar` id
+  caption+reading) `justify: center`-d vertically in the grown space
+  instead of a card stretching to reach it. `align: start` with a small
+  `pad` (PR #797) then replaced an initial `align: center`: centring
+  the stack read as adrift from the boiler card's left edge above it,
+  so it sits flush under that edge with a small inset instead.
+  `_pour()`'s route now names the graphic's own `tank_bar` id
   directly rather than a card's edge, so the flow visibly starts at the
   water. Recoloured the same change: `line_color`/`fill_color` were `cool`/`accent`
   (a state token and the seeded one), which is why the water read orange in

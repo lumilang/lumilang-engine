@@ -242,7 +242,8 @@
                 "t": "col",
                 "grow": 1,
                 "justify": "center",
-                "align": "center",
+                "align": "start",
+                "pad": "1.5mm",
                 "gap": "1.5mm",
                 "children": [
                   {
@@ -284,7 +285,7 @@
                   {
                     "t": "col",
                     "gap": "0.4mm",
-                    "align": "center",
+                    "align": "start",
                     "children": [
                       {
                         "t": "label",

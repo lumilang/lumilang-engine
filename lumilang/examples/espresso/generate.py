@@ -193,19 +193,21 @@ def _tank_meter():
     """The tank meter, bare on the sheet - no `gauge_card()` call, unlike
     its boiler/pressure neighbours, because the card was hiding where
     `_pour()`'s flow dots actually started (NOTES.md has the before/after).
-    Still `grow: 1` (the left column has no other grower) but
-    `justify`/`align: center` instead of a card stretching to reach the
-    grown space, so the small graphic-then-caption-then-reading stack
-    centres with even margins rather than leaving a dead gap. `tank()`'s
-    own `id="tank_bar"` is what `_pour()`'s route now names directly - the
-    water level, not a card edge."""
-    return {"t": "col", "grow": 1, "justify": "center", "align": "center",
-            "gap": "1.5mm", "children": [
+    Still `grow: 1` (the left column has no other grower) and `justify:
+    center` vertically, but `align: start` with a `pad` matching this
+    style's own `gap` (not the sheet's larger `pad`, which insets the
+    whole panel rather than one stack within a column) instead of
+    centring, so the graphic-then-caption-then-reading stack sits left
+    under the boiler card above it rather than drifting to the middle of
+    the grown column. `tank()`'s own `id="tank_bar"` is what `_pour()`'s
+    route now names directly - the water level, not a card edge."""
+    return {"t": "col", "grow": 1, "justify": "center", "align": "start",
+            "pad": "1.5mm", "gap": "1.5mm", "children": [
                 tank(value="tank_l", capacity=TANK_CAPACITY_L,
                     style="gauge", wave_style=["tankwave", "gauge"],
                     id="tank_bar"),
                 _reading_block("Tank", {"$": "tank_txt"}, ("compact",),
-                               align="center"),
+                               align="start"),
             ]}
 
 
