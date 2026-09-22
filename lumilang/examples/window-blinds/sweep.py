@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Reproduces research/screens/window-blinds.md's "distinct pictures"
-measurement against this directory's document instead of the CSS mockup:
-render_harness renders the SAME document once per state (a fresh boot every
-time, which is what render_harness always does - UI-27), only the `--state`
-file changes, and only the window's own pixels are hashed - the header's
-`pos_txt`/`tilt_txt` change every frame too and are not part of the claim.
+measurement against this directory's document: render_harness renders the
+SAME document once per state (a fresh boot every time, which is what
+render_harness always does - UI-27), only the `--state` file changes, and
+only the window's own pixels are hashed - the header's `pos_txt`/`tilt_txt`
+change every frame too and are not part of the claim.
 
     python3 sweep.py --harness ../../render_harness/build/render_harness
 
@@ -20,10 +20,10 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from blinds_physics import state_for
+from blind_state import state_for
 
 HERE = Path(__file__).resolve().parent
-DOC = HERE / "window-blinds-bound-height.lumi.json"
+DOC = HERE / "window-blinds.lumi.json"
 SIZE = "480x360"
 
 
@@ -76,10 +76,12 @@ def main():
     with tempfile.TemporaryDirectory() as td:
         tmpdir = Path(td)
 
+        # pos: percent OPEN (unchanged convention) - 0 (fully closed) to
+        # 100 (fully open), the inverse sense of blind_state's own `drop`.
         drop_bbox = window_bbox(args.harness, tmpdir,
-                                state_for(0, 45), state_for(100, 45))
+                                state_for(100, 45), state_for(0, 45))
         drops = [i * 2 for i in range(51)]
-        drop_states = [state_for(d, 45) for d in drops]
+        drop_states = [state_for(100 - d, 45) for d in drops]
         drop_distinct = distinct_count(args.harness, tmpdir, drop_states, drop_bbox)
         print(f"drop 0->100% (2% steps): {drop_distinct}/{len(drops)} distinct "
              f"pictures of the window, bbox={drop_bbox}")

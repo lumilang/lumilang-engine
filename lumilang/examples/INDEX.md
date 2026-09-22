@@ -64,15 +64,16 @@ this and see what it looks like".
   the renderer will not take relative is millimetres plus a size-class patch,
   and a smaller panel is told which parts to drop. Its `NOTES.md` has the
   three rules and what adapting costs in DRAM.
-- `window-blinds/` — a motorised venetian blind, and the example where the
-  GRAPHICS adapt and not only the text and the spacing: seven `grow: 1`
-  cells divide the window exactly however tall it resolves, and the class
-  the tilt picks says how much of its own cell a slat face covers, so no
-  graphic in the file names a millimetre. Seven `when` blocks, including a
-  `col` that becomes a `row` on a 7" panel and controls that narrow on a
-  disc. Graded clean by `uicheck` at 320x240, 480x320, 800x480 and 240x240
-  round. The buttons emit (PLG-92); on the docs site the page owns the
-  motor they start.
+- `window-blinds/` — a motorised venetian blind, and the caller `repeat`
+  (UI-47) and expr-bound `h` (UI-41) were both built for: nine slats from
+  one `repeat` template, each computing its own height on the device from
+  `i` and two bound scalars, so the blind moves continuously (51/51 and
+  46/46 distinct pictures over a full drop/tilt sweep) instead of popping
+  between held pictures. Graded clean by `uicheck` at 320x240, 480x320 and
+  800x480 - no `round` class (NOTES.md says why a fixed-pixel window
+  cannot fit one). The buttons emit (PLG-92); on the docs site
+  the page owns the motor they start. `NOTES.md` has the expr formula and
+  what it costs against the class-flip original it replaced (issue #787).
 - `heatpump/` — a heat pump's screen, built from
   `research/screens/heatpump.md`'s mockups (#732): two branches in one tree,
   `dashboard` (card-based, rect) and `round_face` (concentric `arc`s plus a

@@ -1,76 +1,122 @@
 # window-blinds
 
 A motorised venetian blind: a drop, a tilt, and the buttons that drive it.
-`espresso/` is the example to read for `when` itself; this is what the same
-mechanism looks like when the *graphics* have to adapt too, and when the
-screen is a control rather than a readout.
+`espresso/` is the example to read for `when` itself. This is the
+`repeat` (UI-47) + expr-bound-`h` (UI-41) version - the class-flip original
+(`research/screens/window-blinds.md`'s "pop" problem, #710) and the
+per-slat-state-push probe that followed it
+(`window-blinds-bound-height/`, since deleted) are both superseded: issue
+#787 tracked retiring the server-side geometry once this shipped.
 
 ## What this demonstrates
 
-- **Seven `when` blocks, five decisions** (TOUCH.md 15): the sheet's
-  padding on a round panel and on a 7" one; the room name off and the header
-  centred where the chord is shortest; targets stepping 7 → 8 → 10 mm; the
-  tilt slider off on every *compact* panel, which has room for the drop and
-  three targets and not a fourth control; and `stage` turning from a `col`
-  into a `row` at `wide`, so a dashboard puts the window beside its
-  controls, while on a disc the controls narrow to 85% because the chord
-  they sit on is the shortest line on the screen. Base values are the
-  smallest panel's, and no patch adds or removes a child.
-- **A slat is a share, not a size.** Seven `grow: 1` cells divide the
-  window exactly, whatever it resolves to, and the class the tilt picks says
-  how much of its own cell a slat face covers — 100%, 60%, 28%. What it does
-  not cover is the daylight. One number does both halves of the effect, at
-  240×240 and at 800×480 alike.
-- **A slat that has gone up keeps its place.** Retracted slats take `up`
-  (`opa: 0`) rather than `hidden`, so the cells below keep their place
-  instead of the rest respacing over the whole window.
-- **No motion word at all.** Every move is a conditional class flipping,
-  which `lumilang/motion.json`'s `state` role already eases. `h` is not paint,
-  so the thickness steps where the colour eases.
+- **Nine slats, one `repeat` template.** `generate.py`'s `slats()` is a
+  single `{"t": "box", "repeat": {"count": 9}, "h": {"expr": ...}}` -
+  `repeat` expands it to nine sibling `box` nodes at build time, each with
+  its own `i` (0..8) bound into its `h`-expr. No document-author-time
+  Python loop writes N nodes or N state keys; `blind_state.py`'s own
+  docstring has the physics and why the expr string is shaped the way it
+  is (see below).
+- **A slat computes its own height, continuously.** Two bound scalars,
+  `edge0`/`pitch`, are pushed to state every frame (`blind_state.derived()`)
+  instead of the old per-slat `slat{i}_h` values; the device evaluates
+  `max(i*7+7, edge0+(i+1)*pitch) - max(i*7, edge0+i*pitch)` per slat, which
+  is the exact same `y(k)=max(k*GATHER, rail-(N-k)*pitch)` recurrence
+  algebraically rewritten to fit `LUMIEXPR_MAX_INSTR` (24) - see the PR
+  description for the instruction count and what got it under budget.
+  Nothing is `hidden`/`opa: 0` and no state key is added or removed as a
+  slat collects; `height_i` is provably >= 0 by construction
+  (`blind_state.py`'s docstring), so a fully-collected slat is `GATHER`
+  (7px) tall, never zero and never absent.
 - **The buttons emit; something else owns the state.** `on.tap` sends
   `blind.open`/`.stop`/`.close` and the slider's `on.change` sends the tilt
-  (PLG-92). The docs site has no plugin, so its page is the motor: a button
-  sets `drive` and the page advances `pos` at 12 %/s to a limit or a stop.
+  (PLG-92). The docs site has no plugin, so its page is the motor
+  (`docs/src/acts.js`): a button sets `drive` and the page advances `pos`
+  at 12 %/s to a limit or a stop, then derives `edge0`/`pitch` from the
+  result the same way `generate.py`'s default `STATE` does.
 
-## What it costs
+## What this does NOT carry over from the pre-`repeat` version
 
-32 nodes, 18,432 B of widget pool, 33,012 B of internal DRAM — 69-90% of
-what an esp32c3 has free. Seven slats is a budget, not a drawing decision:
-each carries three bound properties, 23 of the document's 26 are
-structural, and the renderer records 32 before it stops patching and
-rebuilds the whole tree on every motor step.
+- **The window is a fixed 100px tall, not `grow: 1`.** `blind_state.WINDOW_H`
+  is baked into every slat's `h`-expr at generate time (a `repeat` count
+  and an expr string are both parse-time constants), so nothing in this
+  document can size the glass box per panel class the way the class-flip
+  original did. Sized against the tightest of the three geometries still
+  graded (320x240 @ 167 dpi, whose `stage` has 172px - the 7mm button row
+  and a 2mm gap take 59, leaving 113 and 13px of margin taken) - measured
+  against real tree dumps (`harness.py render --dump`); 220 (the
+  pre-`repeat` probe's own standalone-render value) and an intermediate
+  160 both overflowed it, clipping the button row off-canvas. `GATHER`
+  (7px) fixed and `WINDOW_H` shrunk from 220 means the collected-stack
+  floor (63px) is a much bigger fraction of the window than the probe
+  ever showed (63/220 = 29% there, 63/100 = 63% here) - the default demo
+  state moved to a more open, shallower tilt (`generate.py`'s own
+  comment) because the old 40%/45deg default now gathers to one uniform
+  height across all nine slats instead of showing variation; correct
+  physics, just a less visually dramatic range than the standalone probe
+  could afford.
+- **No `round` size class at all.** A fixed PIXEL window height does not
+  scale with `dpi` the way the surrounding mm-specified chrome does, so a
+  window sized to fit a real round panel's density (240x240 @ 265 dpi,
+  TOUCH.md) makes `9*GATHER` (63px) most of the window at every drop -
+  measured directly: at `WINDOW_H=75` (the largest value that still fit
+  round's own tree dump), the default demo state renders as one solid
+  block, not nine visible slats, because the collected-stack floor alone
+  is 84% of the window. **This is not a new gap**: the class-flip original
+  claimed "clean at four geometries" against `render.sh`'s own uniform 150
+  dpi, never TOUCH.md's real round density - re-graded here at 265 dpi, it
+  fails the identical way this document would (`side`'s button row alone,
+  7mm at 265 dpi = 73px, plus the header and round's 5mm padding does not
+  fit in 240px, before the window is even sized). Round was already
+  unsupported at its real density; this PR states that plainly and drops
+  the `round` `when` patches instead of carrying forward the pretence.
+- **No `stage`-becomes-a-row `when` block on a wide panel.** The
+  class-flip original turned `stage` into a `row` at `wide` so a dashboard
+  put the window beside its controls. A literal-height window's own
+  sizing inside a flipped main axis is a second design question this PR
+  did not take on (FMT-3 - `repeat`/`expr_binding` generalisation beyond
+  this caller is explicitly out of scope); `side` still widens to 60% and
+  centres at `wide` instead, so a dashboard is not identical to a phone,
+  just not a side-by-side layout.
 
-LumiLang has no primitive for N live-varying bands, so that is what a slat
-stack costs built out of `box` nodes — two apiece, a cell and a face. The
-figures are `lumilangcheck`'s, on this document, at this size.
+## uicheck
 
-## What the grade said
+Clean (0 errors beyond the standing `calculator`-manifest `TOUCH-14`
+artifact `heatpump/NOTES.md` already documents, 0 advice) at all three
+remaining geometries, graded through `harness.py render calculator --doc
+... --dump` at each panel's own real density (TOUCH.md): 320x240 @ 167 dpi,
+480x320 @ 165 dpi, 800x480 @ 133 dpi.
 
-`uicheck` returns 0 errors and 0 advice at all four geometries. It did not
-at first, and every finding was a thing reasoning had got wrong: the tilt
-`slider` was 2.4 mm tall, LVGL's own default, and near enough `stop` that
-one contact reached both — hence the `tall` class the slider takes too; two
-buttons had a corner off the glass, which is what a full-width row at the
-bottom of a circle does — hence 85% and 5 mm of padding there; and the
-bottom slat hung out of the window on three panels of four — hence cells
-that `grow` rather than take a share, seven of any whole per cent leaving a
-remainder and `justify: between` rounding the gaps it spends it on up.
+## Measured
 
-## On e-paper
+`sweep.py`, `render_harness`, 480x360, window region only - `../render.sh`
+draws the committed PNGs at the sizes in `renders.conf`, `sweep.py` at
+480x360 regardless (this is a continuity measurement, not a rendered
+example):
 
-`window-blinds-grey.png` is `--display grey`, a dither over finished colour
-pixels, not the panel deriving its own tokens. `render_harness` unsets
-`LUMILANG_THEME_DISPLAY` on purpose (its `main()` says why), so the theme half
-is checked with `lumilang/theme.py`: on `grey` the glass is `#aaaaaa` against
-`#555555` slats, on `mono` white against black.
+| sweep | renders | distinct pictures |
+|---|---|---|
+| drop 0->100% (2% steps) | 51 | **51** |
+| tilt 0->90 deg (2 deg steps) | 46 | **46** |
+
+Against the shipped class-flip baseline (8/51, 3/46,
+`research/screens/window-blinds.md`) - full continuity, the same 51/51 and
+46/46 the pre-`repeat` per-slat-state probe already measured with N
+per-slat state pushes; this version measures identically with two.
+
+`lumilangcheck`'s own count on this document, compared against the deleted
+per-slat-state version at the same nine-slat count, is in the PR
+description (CAP-3: document/DRAM size; the state payload is now two
+scalars a frame instead of nine).
 
 ## Look at
 
 ```
 python3 generate.py            # writes window-blinds.lumi.json + .state.json
 python3 generate.py --check    # CI's shape: diff + lumilangcheck, write nothing
-sh ../render.sh window-blinds  # the five PNGs
+sh ../render.sh window-blinds  # the four PNGs
+python3 sweep.py --harness ../../render_harness/build/render_harness
 ```
 
-`window-blinds.png` is 320×240, four slats down and half turned, motor
-idle; `-480`, `-800` and `-round` are the same file on the other panels.
+`window-blinds.png` is 320x240, pos 20% (drop 80%), tilt 10deg, motor idle;
+`-480` and `-800` are the same file on the other rectangular panels.

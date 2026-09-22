@@ -6,9 +6,6 @@
       "pad": "2mm",
       "gap": "2mm",
       "when": {
-        "round": {
-          "pad": "5mm"
-        },
         "wide": {
           "pad": "4mm",
           "gap": "3mm"
@@ -28,25 +25,9 @@
       "radius": "2mm",
       "gap": 0
     },
-    "pitch": {
-      "w": "fill",
-      "grow": 1,
-      "justify": "start"
-    },
     "slat": {
       "w": "fill",
-      "h": "100%",
       "bg": "surface3"
-    },
-    "slat_half": {
-      "h": "60%"
-    },
-    "slat_open": {
-      "h": "28%",
-      "bg": "surface2"
-    },
-    "up": {
-      "opa": 0
     },
     "tall": {
       "h": "7mm",
@@ -80,23 +61,13 @@
         "w": "fill",
         "align": "center",
         "gap": "2mm",
-        "when": {
-          "round": {
-            "justify": "center"
-          }
-        },
         "children": [
           {
             "t": "label",
             "id": "room",
             "s": "num",
             "grow": 1,
-            "text": "Living room",
-            "when": {
-              "round": {
-                "hidden": true
-              }
-            }
+            "text": "Living room"
           },
           {
             "t": "label",
@@ -120,211 +91,24 @@
         "w": "fill",
         "grow": 1,
         "gap": "2mm",
-        "when": {
-          "wide": {
-            "t": "row",
-            "gap": "4mm"
-          },
-          "round": {
-            "align": "center"
-          }
-        },
         "children": [
           {
             "t": "col",
             "id": "window",
             "s": "glass",
             "w": "fill",
-            "grow": 1,
+            "h": 100,
             "children": [
               {
-                "t": "col",
-                "s": "pitch",
-                "children": [
-                  {
-                    "t": "box",
-                    "s": [
-                      "slat",
-                      {
-                        "$": "tilt",
-                        "gt": 30,
-                        "then": "slat_half"
-                      },
-                      {
-                        "$": "tilt",
-                        "gt": 60,
-                        "then": "slat_open"
-                      },
-                      {
-                        "$": "pos",
-                        "gt": 93,
-                        "then": "up"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "t": "col",
-                "s": "pitch",
-                "children": [
-                  {
-                    "t": "box",
-                    "s": [
-                      "slat",
-                      {
-                        "$": "tilt",
-                        "gt": 30,
-                        "then": "slat_half"
-                      },
-                      {
-                        "$": "tilt",
-                        "gt": 60,
-                        "then": "slat_open"
-                      },
-                      {
-                        "$": "pos",
-                        "gt": 79,
-                        "then": "up"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "t": "col",
-                "s": "pitch",
-                "children": [
-                  {
-                    "t": "box",
-                    "s": [
-                      "slat",
-                      {
-                        "$": "tilt",
-                        "gt": 30,
-                        "then": "slat_half"
-                      },
-                      {
-                        "$": "tilt",
-                        "gt": 60,
-                        "then": "slat_open"
-                      },
-                      {
-                        "$": "pos",
-                        "gt": 64,
-                        "then": "up"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "t": "col",
-                "s": "pitch",
-                "children": [
-                  {
-                    "t": "box",
-                    "s": [
-                      "slat",
-                      {
-                        "$": "tilt",
-                        "gt": 30,
-                        "then": "slat_half"
-                      },
-                      {
-                        "$": "tilt",
-                        "gt": 60,
-                        "then": "slat_open"
-                      },
-                      {
-                        "$": "pos",
-                        "gt": 50,
-                        "then": "up"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "t": "col",
-                "s": "pitch",
-                "children": [
-                  {
-                    "t": "box",
-                    "s": [
-                      "slat",
-                      {
-                        "$": "tilt",
-                        "gt": 30,
-                        "then": "slat_half"
-                      },
-                      {
-                        "$": "tilt",
-                        "gt": 60,
-                        "then": "slat_open"
-                      },
-                      {
-                        "$": "pos",
-                        "gt": 36,
-                        "then": "up"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "t": "col",
-                "s": "pitch",
-                "children": [
-                  {
-                    "t": "box",
-                    "s": [
-                      "slat",
-                      {
-                        "$": "tilt",
-                        "gt": 30,
-                        "then": "slat_half"
-                      },
-                      {
-                        "$": "tilt",
-                        "gt": 60,
-                        "then": "slat_open"
-                      },
-                      {
-                        "$": "pos",
-                        "gt": 21,
-                        "then": "up"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "t": "col",
-                "s": "pitch",
-                "children": [
-                  {
-                    "t": "box",
-                    "s": [
-                      "slat",
-                      {
-                        "$": "tilt",
-                        "gt": 30,
-                        "then": "slat_half"
-                      },
-                      {
-                        "$": "tilt",
-                        "gt": 60,
-                        "then": "slat_open"
-                      },
-                      {
-                        "$": "pos",
-                        "gt": 7,
-                        "then": "up"
-                      }
-                    ]
-                  }
-                ]
+                "t": "box",
+                "repeat": {
+                  "count": 9
+                },
+                "id": "slat",
+                "s": "slat",
+                "h": {
+                  "expr": "max(i*7+7, edge0+(i+1)*pitch) - max(i*7, edge0+i*pitch)"
+                }
               }
             ]
           },
@@ -335,12 +119,8 @@
             "gap": "2mm",
             "when": {
               "wide": {
-                "w": "32%",
-                "grow": 0,
-                "justify": "center"
-              },
-              "round": {
-                "w": "85%"
+                "w": "60%",
+                "align": "center"
               }
             },
             "children": [
