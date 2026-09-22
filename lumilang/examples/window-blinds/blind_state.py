@@ -35,7 +35,11 @@ value either). See the PR description for the instruction count itself.
 import math
 
 N = 9
-GATHER = 7            # px - a collected slat's thickness (~1.15mm @150dpi)
+# px - a collected slat's thickness (~0.68mm @150dpi). Was 7 (~1.15mm):
+# N*GATHER is the floor y(k) can't cross, so it also sets how much of the
+# pos-sweep renders as one static picture once collapsed. PR report has the
+# measurement (was frozen past pos~37%, now ~64%) and why 4 not 7.
+GATHER = 4
 # px - the glass box's own height; a `repeat` count and an expr string are
 # both parse-time constants, so nothing here can vary this per size class.
 # Sized to fit the tightest real geometry this document is graded at

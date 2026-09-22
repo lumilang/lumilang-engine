@@ -41,12 +41,16 @@ def render(harness, state, out_png):
 
 def window_bbox(harness, tmpdir, lo_state, hi_state):
     """The rectangle that differs between two extreme states, found rather
-    than hard-coded against the layout - the header's own text differs too,
-    which is exactly what this excludes."""
+    than hard-coded against the layout. The header's own `pos_txt`/`tilt_txt`
+    is pinned identical on both renders first - it sits close enough above
+    the window that its own digit-count change (e.g. "0%" -> "100%") was
+    bleeding into the diff bbox otherwise, which let a frozen window (a real
+    bug this same script's own header comment names) still read as
+    "distinct" through header-text noise alone, not window motion."""
     from PIL import Image, ImageChops
     a, b = tmpdir / "lo.png", tmpdir / "hi.png"
-    render(harness, lo_state, a)
-    render(harness, hi_state, b)
+    render(harness, {**lo_state, "pos_txt": "", "tilt_txt": ""}, a)
+    render(harness, {**hi_state, "pos_txt": "", "tilt_txt": ""}, b)
     diff = ImageChops.difference(Image.open(a).convert("RGB"), Image.open(b).convert("RGB"))
     box = diff.getbbox()
     if not box:

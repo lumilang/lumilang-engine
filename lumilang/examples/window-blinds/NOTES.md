@@ -20,14 +20,20 @@ per-slat-state-push probe that followed it
 - **A slat computes its own height, continuously.** Two bound scalars,
   `edge0`/`pitch`, are pushed to state every frame (`blind_state.derived()`)
   instead of the old per-slat `slat{i}_h` values; the device evaluates
-  `max(i*7+7, edge0+(i+1)*pitch) - max(i*7, edge0+i*pitch)` per slat, which
+  `max(i*4+4, edge0+(i+1)*pitch) - max(i*4, edge0+i*pitch)` per slat, which
   is the exact same `y(k)=max(k*GATHER, rail-(N-k)*pitch)` recurrence
   algebraically rewritten to fit `LUMIEXPR_MAX_INSTR` (24) - see the PR
   description for the instruction count and what got it under budget.
   Nothing is `hidden`/`opa: 0` and no state key is added or removed as a
   slat collects; `height_i` is provably >= 0 by construction
   (`blind_state.py`'s docstring), so a fully-collected slat is `GATHER`
-  (7px) tall, never zero and never absent.
+  (4px) tall, never zero and never absent.
+- **A slat is visibly a slat.** Nine same-colour, no-gap boxes paint as one
+  flat rectangle regardless of how their heights vary - `slat`'s own
+  `border`/`border_w` (generate.py) is what turns that into nine seams, the
+  same border-on-a-box pattern `tank-fill/`'s `outline` style already uses.
+  No new schema key; `gap: 0` on `glass` stays (a real gap would show
+  daylight between fully-shut slats, which is physically wrong).
 - **The buttons emit; something else owns the state.** `on.tap` sends
   `blind.open`/`.stop`/`.close` and the slider's `on.change` sends the tilt
   (PLG-92). The docs site has no plugin, so its page is the motor
@@ -92,17 +98,47 @@ remaining geometries, graded through `harness.py render calculator --doc
 `sweep.py`, `render_harness`, 480x360, window region only - `../render.sh`
 draws the committed PNGs at the sizes in `renders.conf`, `sweep.py` at
 480x360 regardless (this is a continuity measurement, not a rendered
-example):
+example).
 
-| sweep | renders | distinct pictures |
-|---|---|---|
-| drop 0->100% (2% steps) | 51 | **51** |
-| tilt 0->90 deg (2 deg steps) | 46 | **46** |
+**The 51/51 and 46/46 this table used to carry were wrong** - not a false
+claim about what was hashed, but a wrong claim about what that measured.
+`window_bbox()` derived its crop from an exact-pixel diff between two
+extreme states, which also differ in the header's own `pos_txt`/`tilt_txt`
+digit count (e.g. `"0%"` vs `"100%"`); that pulled a sliver of header text
+into the crop, and a frozen *window* under it still hashed "distinct" off
+the header alone. Fixed here: `window_bbox()` now pins `pos_txt`/`tilt_txt`
+identical on the two states it diffs, so the returned bbox is window-only.
+Re-measured against both the old (`GATHER=7`) and new (`GATHER=4`) values
+with the corrected bbox - a real before/after, not felt:
 
-Against the shipped class-flip baseline (8/51, 3/46,
-`research/screens/window-blinds.md`) - full continuity, the same 51/51 and
-46/46 the pre-`repeat` per-slat-state probe already measured with N
-per-slat state pushes; this version measures identically with two.
+| sweep | renders | distinct, GATHER=7 (old) | distinct, GATHER=4 (this PR) |
+|---|---|---|---|
+| drop 0->100% (2% steps, tilt=45) | 51 | **6** | **19** |
+| tilt 0->90 deg (2 deg steps, pos=50) | 46 | **46** | **46** |
+
+The tilt sweep was never affected (no plateau at any tilt at pos=50,
+checked directly against the continuous height formula) - the header-bbox
+bug and the frozen-window bug were independent, and only the drop sweep hit
+both. The drop sweep's real, still-remaining shape: two static plateaus
+bracket a moving middle. **pos 64-100% (was 38-100%)** is `GATHER`'s own
+floor - `N*GATHER` (36px, was 63px) is the fully-collected stack height, a
+floor `y(k)` can't cross, so "fully open" is genuinely static near pos=100%
+regardless of tuning; lowering `GATHER` (blind_state.py) only moves *where*
+that plateau starts, which it does substantially - the genuinely-moving
+window between the two plateaus goes from 4 sampled steps (pos 30-36) to 17
+(pos 30-62). **pos 0-28% is a separate, pre-existing gap** (reproduced
+identically at both `GATHER` values, so unrelated to it) - issue #796,
+filed rather than fixed here: the top-aligned column never renders
+`edge0`'s own position, only slat-to-slat differences, so translating the
+whole stack without engaging any `max()` clamp is invisible.
+
+Against the original class-flip baseline this whole track replaced (8/51,
+3/46, `research/screens/window-blinds.md`, itself already partly numerals
+by that report's own diff): the pre-fix `repeat` version (6/51) had
+regressed *below* it, not matched it - the "same 51/51 and 46/46" parity
+this file used to claim was the same header-bbox bug, not a real
+comparison. This PR's 19/51 is the first real improvement over class-flip
+the `repeat`+expr-height track has actually measured.
 
 `lumilangcheck`'s own count on this document, compared against the deleted
 per-slat-state version at the same nine-slat count, is in the PR

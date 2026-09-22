@@ -27,7 +27,9 @@
     },
     "slat": {
       "w": "fill",
-      "bg": "surface3"
+      "bg": "surface3",
+      "border": "outline",
+      "border_w": 1
     },
     "tall": {
       "h": "7mm",
@@ -107,7 +109,7 @@
                 "id": "slat",
                 "s": "slat",
                 "h": {
-                  "expr": "max(i*7+7, edge0+(i+1)*pitch) - max(i*7, edge0+i*pitch)"
+                  "expr": "max(i*4+4, edge0+(i+1)*pitch) - max(i*4, edge0+i*pitch)"
                 }
               }
             ]

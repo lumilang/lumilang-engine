@@ -73,7 +73,10 @@ def build_doc():
             # telescopically to `y(i)` at every prefix (blind_state.py),
             # so a plain top-aligned column reproduces the collected-stack
             # picture with no position binding anywhere in this document.
-            "slat": {"w": "fill", "bg": "surface3"},
+            # border/border_w (tank-fill's own pattern) so same-colour,
+            # no-gap slats read as seams, not one block - PR report has why.
+            "slat": {"w": "fill", "bg": "surface3",
+                     "border": "outline", "border_w": 1},
             # TOUCH.md 1's 7 mm floor is the BASE value, because the base is
             # what the smallest panel gets; roomier classes patch upwards.
             # Its own class because a slider is a touch target too - uicheck
@@ -131,13 +134,13 @@ def build_doc():
 
 # Mostly closed (pos 20%, drop 80%), a shallow tilt, motor idle. Not the
 # pre-`repeat` version's 40%/45deg default: at `WINDOW_H=100` (sized to
-# fit real touch-panel chrome, not a standalone 220px render), GATHER
-# (7px) is 63% of the window, so 40%/45deg gathers to one uniform 7px
-# slat height everywhere - correct physics (blind_state.py's docstring),
-# an unconvincing default screenshot. 20%/10deg still shows real
-# variation ([7,7,7,7,8,11,11,11,11] - blind_state.slat_heights_reference())
-# at this window size; LumiLang formats no numbers, so the server owns the
-# units either way.
+# fit real touch-panel chrome, not a standalone 220px render), 40%/45deg
+# gathers to one uniform slat height everywhere - correct physics
+# (blind_state.py's docstring), an unconvincing default screenshot. 20%/10deg
+# still shows real variation ([4,4,6,11,11,11,11,11,11] at GATHER=4 -
+# blind_state.slat_heights_reference()) at this window size, now visible
+# slat-to-slat as borders, not just as a number; LumiLang formats no numbers,
+# so the server owns the units either way.
 STATE = state_for(20, 10)
 
 
