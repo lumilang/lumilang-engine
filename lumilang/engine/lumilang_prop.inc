@@ -275,8 +275,30 @@ typedef struct {
     uint8_t      flags;
     /* @req UI-28 - the value a sweep was asked to reach, so a patch of some
      * unrelated field mid-flight is not read as this value moving again. */
+    /* LUMIP_HEIGHT alone repurposes these bytes (UI-47): patch_height_value()
+     * never reads them (the only reader, entry_live()'s default case, sits
+     * behind LUMIP_VALUE_ARC/LINE_NEEDLE's own retarget path), so
+     * lumip_repeat_pack()/_unpack() below carry a `repeat` instance's own
+     * `i`/`total` instead of growing this struct. 0 unpacks to `i=total=0`,
+     * UI-41's own fixed pair, for a plain (non-`repeat`) bound `h`. */
     int32_t      anim_target;
 } lumip_entry_t;
+
+/* @req UI-47 - see the struct comment above. `total` is capped at 16
+ * (lumilang.schema.json's own $defs/repeat.count maximum), so both halves
+ * fit a uint16_t with room to spare; packed rather than stored as two
+ * separate fields to add zero bytes to lumip_entry_t. */
+static inline int32_t lumip_repeat_pack(int32_t i, int32_t total)
+{
+    return (int32_t) (((uint32_t) (uint16_t) i) |
+                      (((uint32_t) (uint16_t) total) << 16));
+}
+
+static inline void lumip_repeat_unpack(int32_t packed, int32_t *i, int32_t *total)
+{
+    *i     = (int32_t) (uint16_t) (((uint32_t) packed) & 0xFFFFu);
+    *total = (int32_t) (uint16_t) ((((uint32_t) packed) >> 16) & 0xFFFFu);
+}
 
 /* The theme directory is LVGL-free, so a role's curve is a LUMILANG_CURVE_*
  * token. LUMILANG_LV_PATH() pastes it at compile time, for the const

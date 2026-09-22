@@ -32,7 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lumilangcheck import (EXPR_MAX_NODES, ExprError, check_expr, expr_node_count,
                         _points_expr_desugar, points_expr_node_count,
-                        _check_h_expr, H_EXPR_REFUSED_NAMES)
+                        _check_h_expr, H_EXPR_REFUSED_NAMES, RESERVED_EXPR_NAMES)
 
 # Mirrors panel/test/test_lumilang_expr.c's fixture_parity() list exactly.
 PARITY_FIXTURES = [
@@ -203,6 +203,36 @@ def test_h_expr_refuses_reserved_names(fail):
             f"{problems}")
 
 
+def test_h_expr_i_total_refused_outside_repeat_allowed_inside(fail):
+    """UI-47's one carve-out in UI-41's own refusal: `i`/`total` stay
+    refused with no `in_repeat` argument (every pre-UI-47 call site, and
+    any node outside a `repeat` template), and are allowed once
+    `in_repeat=True` - the other four reserved names (`tick`, `progress`,
+    `vw`, `vh`, `mm`, `pct` via RESERVED_EXPR_NAMES) stay refused either
+    way, since `repeat` gives `h` no new per-frame or resize trigger."""
+    for name in ("i", "total"):
+        outside = _h_expr_kinds(name)
+        if "schema" not in outside:
+            fail(f"an h-expr referencing {name!r} with no in_repeat should "
+                f"still be refused, got {outside}")
+
+        problems = []
+        _check_h_expr(f"root/box.h[{name}]", {"expr": name}, problems,
+                      in_repeat=True)
+        if problems:
+            fail(f"an h-expr referencing {name!r} INSIDE a repeat template "
+                f"should not be refused, got {problems}")
+
+    for name in RESERVED_EXPR_NAMES:
+        problems = []
+        _check_h_expr(f"root/box.h[{name}]", {"expr": name}, problems,
+                      in_repeat=True)
+        if not any(kind == "schema" for kind, _ in problems):
+            fail(f"{name!r} has no per-frame/resize trigger on `h` even "
+                f"inside a repeat template, and should still be refused; "
+                f"got {problems}")
+
+
 def main():
     bad = []
 
@@ -214,7 +244,8 @@ def main():
              test_percent_vs_mod_adjacency, test_px_suffix_is_refused,
              test_points_expr_parity_with_c,
              test_h_expr_cap_and_malformed_reuse_check_expr,
-             test_h_expr_refuses_reserved_names):
+             test_h_expr_refuses_reserved_names,
+             test_h_expr_i_total_refused_outside_repeat_allowed_inside):
         t(fail)
 
     print(f"lumilangcheck expr: {len(PARITY_FIXTURES)} parity fixture(s), "

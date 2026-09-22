@@ -92,6 +92,52 @@ static void build_each(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow,
     s_n_virt++;
 }
 
+/* Mirrors lumilang.schema.json's own $defs/repeat.count maximum - a build must
+ * not trust that every document it is handed already passed lumilangcheck,
+ * the same defensive stance LUMILANG_SCALE_MAX_TICKS above already takes on
+ * scale_ticks. @req UI-47 */
+#define LUMILANG_REPEAT_MAX_COUNT 16
+
+/* -1: `node` (a `children` array entry) is not a `repeat` block. Otherwise
+ * the literal `repeat.count` this entry asks for, clamped into
+ * [0, LUMILANG_REPEAT_MAX_COUNT] the same never-trust-the-wire way
+ * each_params() below clamps `each.max`. @req UI-47 */
+static int32_t repeat_count(lumiv_t node)
+{
+    lumiv_t r = lumiv_get(node, LUMIK_REPEAT);
+    if (!lumiv_is_obj(r)) return -1;
+    lumiv_t cnt = lumiv_get(r, LUMIK_COUNT);
+    int32_t n = lumiv_is_num(cnt) ? lumiv_int(cnt, 0) : 0;
+    if (n < 0) n = 0;
+    if (n > LUMILANG_REPEAT_MAX_COUNT) n = LUMILANG_REPEAT_MAX_COUNT;
+    return n;
+}
+
+/* `total` sibling instances of one template node, built through the
+ * ordinary build() recursion - unlike `each` (below), which stops patch
+ * recording for the whole build, `repeat` stays on the fast path since
+ * every instance is built and torn down with the rest of the screen.
+ * `i`/`total` are set for the one instance being built - resolve_h()
+ * (below) reads them for an expr-arm `h` anywhere in its subtree - and
+ * restored after, the save/restore shape build_children() already uses
+ * for the grid cursor. @req UI-47 */
+static void build_repeat(ctx_t *c, lv_obj_t *o, lumiv_t tmpl, flow_t flow,
+                         bool centred, int32_t total)
+{
+    bool s_in_repeat = c->in_repeat;
+    int32_t s_i = c->repeat_i, s_total = c->repeat_total;
+    c->in_repeat = true;
+    c->repeat_total = total;
+    for (int32_t i = 0; i < total; i++) {
+        c->repeat_i = i;
+        lv_obj_t *k_obj = build(c, o, tmpl, flow);
+        if (centred && k_obj) lv_obj_center(k_obj);
+    }
+    c->in_repeat = s_in_repeat;
+    c->repeat_i = s_i;
+    c->repeat_total = s_total;
+}
+
 /* `each` is a CONTAINER's, which an arc is not: KNOWN_KINDS says so and
  * count_ignored() has already told the document. An arc hosts children -
  * concentric rings - but centres every one of them on itself, and a
@@ -112,6 +158,11 @@ static void build_children_inner(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flo
     lumiv_t each = centred ? lumiv_none() : lumiv_get(node, LUMIK_EACH);
     if (lumiv_is_obj(each)) { build_each(c, o, node, flow, kids, each); return; }
     LUMIV_FOREACH(k, kids) {
+        int32_t rc = repeat_count(k);
+        if (rc >= 0) {
+            build_repeat(c, o, k, flow, centred, rc);
+            continue;
+        }
         lv_obj_t *k_obj = build(c, o, k, flow);
         if (centred && k_obj) lv_obj_center(k_obj);
     }
@@ -1175,6 +1226,10 @@ static void size_default(lumiv_t wv, lumiv_t hv, int32_t dw, int32_t dh,
  * (lumilang_internal.h), so the two never drift. `patchable` is false for a
  * `line`: its `points` are baked from `h` once, at build time, and a patch
  * does not re-bake them. @req UI-41 */
+/* `c->in_repeat` (UI-47) supplies the real `i`/`total`; 0/0 otherwise, the
+ * pair lumilangcheck.py's own refusal makes moot there. `lumip_repeat_pack()`
+ * (lumilang_prop.inc) keeps the same pair for the patch pass, since every
+ * `repeat` instance's `h` binding points at the one shared template node. */
 static int32_t resolve_h(ctx_t *c, lv_obj_t *o, lumiv_t hv, bool h_fill,
                          bool h_is_main, bool fill_is_cell, int32_t hd,
                          bool patchable)
@@ -1183,15 +1238,44 @@ static int32_t resolve_h(ctx_t *c, lv_obj_t *o, lumiv_t hv, bool h_fill,
         return (h_fill && (h_is_main || fill_is_cell)) ? LV_SIZE_CONTENT : size_of(hv, hd);
     lumiv_t hmin = lumiv_get(hv, LUMIK_MIN);
     int32_t min = lumiv_ok(hmin) ? lumiv_int(hmin, 0) : 0;
+    int32_t ri = c->in_repeat ? c->repeat_i : 0;
+    int32_t rt = c->in_repeat ? c->repeat_total : 0;
     int32_t h;
     if (lumiv_is_expr_binding(hv)) {
-        h = bound_expr_value(c, hv, min);
+        h = bound_expr_value(c, hv, min, ri, rt);
     } else {
         lumiv_t hn = bound(c, hv);
         h = lumiv_is_num(hn) ? lumiv_int(hn, min) : min;
     }
-    if (patchable) lumip_add_value(c, o, hv, LUMIP_HEIGHT, h);
+    if (patchable) {
+        lumip_entry_t *e = lumip_add(c, o, hv, LUMIP_HEIGHT, false);
+        if (e) e->anim_target = lumip_repeat_pack(ri, rt);
+    }
     return h;
+}
+
+/* `idv`'s own name, numbered `<id>_<n>` when this build is one instance of
+ * many - an `each` LIST item (`scope`) or a `repeat` instance (`in_repeat`,
+ * UI-47), `scope.d` winning if somehow both are set. Pulled out of build()
+ * to hold its own complexity down (complexcheck). @req UI-47 */
+static const char *instance_id_of(ctx_t *c, lumiv_t idv)
+{
+    if (!((c->scope.d || c->in_repeat) && !c->template_mode))
+        return name_of(c, idv);
+    /* A pool that runs out leaves the template's own id on the widget,
+     * which uicheck's check_ids then sees as a duplicate. */
+    unsigned ilen = 0;
+    const char *isp = lumiv_span(idv, &ilen);
+    int n = c->scope.d ? c->scope_idx : (int) c->repeat_i;
+    if (s_n_inst_ids >= LUMILANG_INSTANCE_IDS) {
+        ESP_LOGW(TAG, "each: no room to number '%.*s'; %d is the bound",
+                 (int) ilen, isp, LUMILANG_INSTANCE_IDS);
+        return name_of(c, idv);
+    }
+    char *slot = s_inst_ids[s_n_inst_ids++];
+    snprintf(slot, sizeof(s_inst_ids[0]), "%.*s_%d",
+             (int) (ilen > 19 ? 19u : ilen), isp, n);
+    return slot;
 }
 
 static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
@@ -1380,25 +1464,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
 
     lumiv_t idv = P(c, node, LUMIK_ID);
     if (lumiv_is_str(idv)) {
-        const char *id = NULL;
-        if (c->scope.d && !c->template_mode) {
-            /* A pool that runs out leaves the template's own id on the widget,
-             * which uicheck's check_ids then sees as a duplicate. */
-            unsigned ilen = 0;
-            const char *isp = lumiv_span(idv, &ilen);
-            if (s_n_inst_ids < LUMILANG_INSTANCE_IDS) {
-                char *slot = s_inst_ids[s_n_inst_ids++];
-                snprintf(slot, sizeof(s_inst_ids[0]), "%.*s_%d",
-                         (int) (ilen > 19 ? 19u : ilen), isp, c->scope_idx);
-                id = slot;
-            } else {
-                ESP_LOGW(TAG, "each: no room to number '%.*s'; %d is the bound",
-                         (int) ilen, isp, LUMILANG_INSTANCE_IDS);
-                id = name_of(c, idv);
-            }
-        } else {
-            id = name_of(c, idv);
-        }
+        const char *id = instance_id_of(c, idv);
         if (id) lv_obj_set_user_data(o, (void *) id);
     }
 

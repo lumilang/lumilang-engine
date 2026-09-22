@@ -336,21 +336,26 @@ static void reason_screen(lv_obj_t *scr, esp_err_t refused, esp_err_t restore)
     lv_obj_center(l);
 }
 
-/* Exactly as build() computes it. The range is the document's and does not move
- * between two renders of the same text, so the patch never re-sets it.
- *
- * The EXPR arm (bound_expr_value(), lumilang_internal.h, UI-41) is handled
- * here too, not just in resolve_h() - schema-safe, not a second trap: the
- * `expr` arm is scoped to $defs/bound_size alone, so `val` is only ever
- * expr-shaped when this call came from the LUMIP_HEIGHT case; every other
- * caller's document still requires `$`. See the PR description. */
-static int32_t bound_value(const ctx_t *c, lumiv_t val)
+/* Exactly as build() computes it. The range is the document's and does not
+ * move between two renders of the same text, so the patch never re-sets it.
+ * @req UI-41 */
+/* The EXPR arm (bound_expr_value()) is handled here too, schema-safe not a
+ * second trap: scoped to $defs/bound_size alone, so `val` is only ever
+ * expr-shaped from LUMIP_HEIGHT - the one caller `i`/`total` (UI-47) mean
+ * anything to, so it alone calls this directly; bound_value() below is
+ * every other kind's unchanged 2-arg call. @req UI-47 */
+static int32_t bound_value_it(const ctx_t *c, lumiv_t val, int32_t i, int32_t total)
 {
     lumiv_t a = lumiv_get(val, LUMIK_MIN);
     int32_t min = lumiv_ok(a) ? lumiv_int(a, 0) : 0;
-    if (lumiv_is_expr_binding(val)) return bound_expr_value(c, val, min);
+    if (lumiv_is_expr_binding(val)) return bound_expr_value(c, val, min, i, total);
     lumiv_t n = bound(c, val);
     return lumiv_is_num(n) ? lumiv_int(n, min) : min;
+}
+
+static int32_t bound_value(const ctx_t *c, lumiv_t val)
+{
+    return bound_value_it(c, val, 0, 0);
 }
 
 /* @req UI-28 - the seconds ring sweeps between ticks rather than jumping.
@@ -748,9 +753,17 @@ static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
     case LUMIP_VALUE_TOGGLE:
         patch_toggle_value(e, bound_value(c, binding), moved);
         break;
-    case LUMIP_HEIGHT:
-        patch_height_value(e, bound_value(c, binding), moved);
+    case LUMIP_HEIGHT: {
+        /* @req UI-47 - the only kind whose `anim_target` carries a
+         * `repeat` instance's own i/total rather than an animation seed;
+         * see lumip_entry_t's own comment (lumilang_prop.inc). 0/0 for a plain
+         * (non-`repeat`) bound `h`, identical to UI-41's own hardcoded
+         * pair. */
+        int32_t ri, rt;
+        lumip_repeat_unpack(e->anim_target, &ri, &rt);
+        patch_height_value(e, bound_value_it(c, binding, ri, rt), moved);
         break;
+    }
     case LUMIP_DISABLED:
         patch_disabled(e, truthy(c, binding), moved);
         break;

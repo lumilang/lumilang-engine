@@ -183,6 +183,17 @@ typedef struct {
     lumilang_report_t *rep;
     /* Where a name a widget keeps has been copied to. See name_of(). */
     struct names_s *names;
+    /* A `repeat` template's own instance identity (UI-47): saved/restored
+     * round build_repeat()'s loop the same way grid_cols/etc. already are.
+     * Distinct from `scope`/`scope_idx` above - those name an `each` LIST
+     * item, bound from the STATE and realised outside the normal build()
+     * recursion (lumilang_virt.inc); `repeat` is document-author-time and
+     * built inline, through this same ctx_t, so it gets its own fields
+     * rather than overloading those. `in_repeat` is false at the top of
+     * every build; nested `repeat` is refused by lumilangcheck.py before a
+     * document reaches here. */
+    bool in_repeat;
+    int32_t repeat_i, repeat_total;
     /* Building the hidden `@@TEMPLATE` copy (lumilang/TREEDUMP.md). It binds item
      * 0; the template's ids do not. @req UI-15 */
     bool template_mode;
@@ -268,10 +279,14 @@ static double expr_binding_lookup(void *user, const char *name, unsigned len, bo
  * any name it referenced was unresolved. No persistent per-box struct
  * (unlike `line.points`' `pt_expr[]`) - a bound `h` is only re-read on the
  * state-change patch pass, never per-frame, so nothing amortises a cached
- * compile (PR description has the measured cost). Called from both build
- * time (resolve_h(), lumilang_build.inc) and patch time (bound_value(),
- * lumilang.c) - the one place this logic lives. @req UI-41 */
-static int32_t bound_expr_value(const ctx_t *c, lumiv_t v, int32_t min)
+ * compile. Called from both build time (resolve_h()) and patch time
+ * (bound_value()) - the one place this logic lives. @req UI-41 */
+/* `i`/`total`: the caller's job to supply, 0 outside a `repeat` (moot -
+ * lumilangcheck.py refuses either name in an `h`-expr there) and the real
+ * index/count inside one (UI-47). `tick` stays 0 always: no per-frame
+ * trigger exists for `h` either way. */
+static int32_t bound_expr_value(const ctx_t *c, lumiv_t v, int32_t min,
+                                int32_t i, int32_t total)
 {
     lumiv_t expr = lumiv_get(v, LUMIK_EXPR);
     unsigned len = 0;
@@ -282,7 +297,7 @@ static int32_t bound_expr_value(const ctx_t *c, lumiv_t v, int32_t min)
         return min;
     }
     expr_binding_lookup_t lc = { c, false };
-    double r = lumiexpr_eval(&e, 0, 0, 0, expr_binding_lookup, &lc);
+    double r = lumiexpr_eval(&e, i, total, 0, expr_binding_lookup, &lc);
     lumiexpr_free(&e);
     return lc.unresolved ? min : (int32_t) lround(r);
 }

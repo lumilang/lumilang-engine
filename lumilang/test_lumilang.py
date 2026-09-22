@@ -548,6 +548,85 @@ def test_each_rules(fail):
         fail(f"budget counts template x max: expected 5, got {n}")
 
 
+def _repeat_doc(count):
+    return {"lumilang": 1, "id": "t", "root": {"t": "col", "children": [
+        {"t": "box", "repeat": {"count": count}, "id": "slat", "w": 10,
+         "h": {"expr": "i * 10"}}]}}
+
+
+def test_repeat_refusals(fail):
+    """UI-47: a `repeat` block's own refusals - cap, malformed `count`,
+    and the two shapes of nesting (`test_repeat_budget` beside this one
+    covers CAP-1/CAP-3 accounting instead)."""
+    ok = _repeat_doc(3)
+    if problems(lumilangcheck.check_schema, ok):
+        fail(f"a repeat.count of 3 is well within the cap and must not be "
+            f"refused: {problems(lumilangcheck.check_schema, ok)}")
+    if problems(lumilangcheck.check_repeat, ok):
+        fail("a single, unnested repeat must not be refused")
+
+    over_cap = _repeat_doc(17)
+    if not any(k == "schema" for k, _ in problems(lumilangcheck.check_schema, over_cap)):
+        fail("repeat.count over the schema's own cap (16) must be refused")
+
+    malformed = _repeat_doc("three")
+    if not any(k == "schema" for k, _ in problems(lumilangcheck.check_schema, malformed)):
+        fail("a non-integer repeat.count must be refused")
+
+    nested = {"lumilang": 1, "id": "t", "root": {
+        "t": "col", "repeat": {"count": 2}, "children": [
+            {"t": "box", "repeat": {"count": 2}, "w": 10, "h": 5}]}}
+    if not any("nested" in m for _, m in problems(lumilangcheck.check_repeat, nested)):
+        fail("a `repeat` inside another `repeat` template must be refused by name")
+
+    # A `repeat` inside an `each` container's own row template: distinct
+    # from repeat-in-repeat above, and its own real bug before this check
+    # existed - instance_id_of() (lumilang_build.inc) has no way to compose an
+    # each row's own scope_idx with a nested repeat's own i, so every
+    # instance in the row would collide on the same id.
+    nested_in_each = {"lumilang": 1, "id": "t", "root": {
+        "t": "col", "each": {"$": "rows"}, "children": [
+            {"t": "row", "children": [
+                {"t": "box", "repeat": {"count": 2}, "w": 10, "h": 5}]}]}}
+    if not any("nested" in m for _, m in problems(lumilangcheck.check_repeat, nested_in_each)):
+        fail("a `repeat` inside an `each` container's row template must be refused by name")
+
+
+def test_repeat_budget(fail):
+    """UI-47's CAP-1/CAP-3 budget accounting and its h-expr i/total
+    carve-out - the document's real device-side cost has to be counted at
+    `count`, not once per document node (`each`'s own `test_each_rules`
+    above is the same shape, one construct over)."""
+    ok = _repeat_doc(3)
+
+    # CAP-1: count_nodes() prices the template's subtree ONCE PER `count`,
+    # the same "count the template once per max" discipline `each` already
+    # gets (test_each_rules above): col(1) + box(1) * 3 = 4.
+    n = lumilangcheck.count_nodes(ok["root"])
+    if n != 4:
+        fail(f"repeat budget counts template x count: expected 4, got {n}")
+
+    # CAP-3: fastpath_verdict()'s own `patchable` count must scale the same
+    # way - the renderer really does record one lumip_entry_t per instance
+    # (resolve_h(), panel/main/lumilang_build.inc).
+    _, patchable, _ = lumilangcheck.fastpath_verdict(ok)
+    if patchable != 3:
+        fail(f"repeat's bound `h` costs one LUMILANG_FAST_ENTRIES slot PER "
+            f"instance: expected 3, got {patchable}")
+
+    # h-expr's own i/total carve-out (UI-41's refusal, made conditional by
+    # UI-47): refused outside a repeat template, legal inside one - at the
+    # full document level, complementing test_lumilangcheck_expr.py's
+    # unit-level coverage of the same predicate.
+    outside = {"lumilang": 1, "id": "t", "root": {"t": "col", "children": [
+        {"t": "box", "id": "b", "w": 10, "h": {"expr": "i"}}]}}
+    if not any(k == "schema" for k, _ in problems(lumilangcheck.check_h_expr, outside)):
+        fail("an h-expr referencing `i` outside any repeat must be refused")
+    if problems(lumilangcheck.check_h_expr, ok):
+        fail(f"an h-expr referencing `i` inside its own repeat template "
+            f"must not be refused: {problems(lumilangcheck.check_h_expr, ok)}")
+
+
 def test_percent_rule(fail):
     doc = {"lumilang": 1, "id": "t", "root": {
         "t": "row", "gap": 8,
@@ -964,7 +1043,7 @@ def main():
     test_manifest_motion_kinds_follow_the_model,
     test_fixtures_are_sendable,
              test_depth_rule,
-             test_each_rules, test_percent_rule, test_grow_axis_rule, test_class_rules,
+             test_each_rules, test_repeat_refusals, test_repeat_budget, test_percent_rule, test_grow_axis_rule, test_class_rules,
              test_layer_rules, test_style_dup_rule,
              test_doc_cost_reproduces_the_measurement,
              test_fastpath_rule, test_each_crossover_rule, test_font_role_rule,

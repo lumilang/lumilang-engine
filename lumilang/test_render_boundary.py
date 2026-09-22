@@ -280,11 +280,22 @@ PORT_NAMES = {
 #    for the answer is what the file already does through lumilang_node_verbs()
 #    and friends, and the LVGL names are how it reaches the widget to ask
 #    about.
+#
+#    panel/test/test_lumilang_repeat.c (UI-47) is the same class as
+#    test_lumilang_dev3.c beside it - rebuild-vs-patch and by_id() are the
+#    same two questions, asked of a `repeat` block instead.
 DOUBLE = [
     "panel/test/lvmock/",
     "panel/test/test_lumilang_algo.c",
     "panel/test/test_lumilang_action.c",
     "panel/test/test_lumilang_dev3.c",
+    "panel/test/test_lumilang_repeat.c",
+    # start()/broke()/passed()/world()/by_id()/render()/rebuilt() - the
+    # harness test_lumilang_dev3.c and test_lumilang_repeat.c share rather than
+    # each carrying its own copy (copycheck/jscpd caught the duplicate).
+    # Same class as either file alone: the LVGL names here ARE the
+    # rebuild-vs-patch assertion, with LVGL faked away.
+    "panel/test/lumilang_test_util.h",
     "panel/test/lumilangprof/bench_lumilang.c",
 ]
 
