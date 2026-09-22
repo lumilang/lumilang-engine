@@ -154,7 +154,7 @@
           }
         },
         "route": {
-          "from": "tank.e",
+          "from": "tank_bar.e",
           "to": "shot.w"
         },
         "motion": {
@@ -210,8 +210,8 @@
                   },
                   {
                     "t": "col",
-                    "grow": 1,
                     "gap": "0.4mm",
+                    "grow": 1,
                     "justify": "center",
                     "children": [
                       {
@@ -239,16 +239,11 @@
                 ]
               },
               {
-                "t": "row",
-                "s": [
-                  "card",
-                  "gaugecard"
-                ],
-                "when": {
-                  "round": {
-                    "hidden": true
-                  }
-                },
+                "t": "col",
+                "grow": 1,
+                "justify": "center",
+                "align": "center",
+                "gap": "1.5mm",
                 "children": [
                   {
                     "t": "box",
@@ -288,9 +283,8 @@
                   },
                   {
                     "t": "col",
-                    "grow": 1,
                     "gap": "0.4mm",
-                    "justify": "center",
+                    "align": "center",
                     "children": [
                       {
                         "t": "label",
@@ -298,9 +292,6 @@
                         "text": "Tank",
                         "when": {
                           "compact": {
-                            "hidden": true
-                          },
-                          "round": {
                             "hidden": true
                           }
                         }
@@ -314,9 +305,7 @@
                       }
                     ]
                   }
-                ],
-                "id": "tank",
-                "grow": 1
+                ]
               }
             ]
           },
@@ -377,8 +366,8 @@
                   },
                   {
                     "t": "col",
-                    "grow": 1,
                     "gap": "0.4mm",
+                    "grow": 1,
                     "justify": "center",
                     "children": [
                       {

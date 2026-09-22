@@ -29,7 +29,7 @@ moves does so because of what it is - a bound value sweeps, a trend steps.
   #774), not a plain `bar`.** It went caption -> `bar` -> this in three
   steps; the `bar` reused `gauge_card()`'s row shape with `h: fill` for a
   bottom-up fill and no orientation property of its own - accurate as a
-  level, but a flat rectangle, not a tank. `_tank_card()` now calls
+  level, but a flat rectangle, not a tank. `_tank_meter()` now calls
   `components.tank()`: a closed `line` whose `points` mix two literal
   bottom corners with one `each`-generated wave along the top (UI-42's
   evaluator, wired into the render path) - `each.x` is `i/(total-1)*100`
@@ -45,31 +45,27 @@ moves does so because of what it is - a bound value sweeps, a trend steps.
   describe - the corners come from the document's own literal points now,
   not an assumed box shape. `tank_l`/`tank_txt` keep the same "numeric
   drives the visual, string drives the label" split `bar_dbar`/`bar_txt`
-  and `shot_ml`/`shot_txt` already use, not a new convention. The tank card
-  used to **grow** rather than take the `gaugecard` class's per-size height
-  (`gaugecard_fill`) - the left column had no other grower, the way the
-  right column's `shot` card is its own column's. That grow was also
-  hiding a real bug: a `points` line refuses a relative `w`/`h`, exactly
-  like `needle`/`ticks` (`GAUGE`'s own comment in `generate.py`) - so the
-  `h="fill"` the tank card passed to `tank()` never actually resolved, and
-  the wave silently went undrawn on every render (`lumilang_build.inc`'s "must
-  resolve to pixels or millimetres" warning, `ignored_props`, not caught by
-  `lumilangcheck` - a runtime-only degradation by design). Fixed together with
-  the card's own resize, and the two are now separate concerns the old
-  `h="fill"` had conflated: `_tank_card()`'s CARD still grows (the left
-  column still has no other grower, and a flat unframed gap read as an
-  accident, not a composed layout, when it did not), but the GRAPHIC inside
-  no longer does - it reuses `GAUGE`'s own three sizes, the pressure dial's
-  own scale, centred in whatever height the card ends up via `gaugecard`'s
-  existing `align: center`. So the tank reads as a thumb beside its
-  reading, sized like its neighbours, inside a card that still reaches the
-  column's bottom edge the way `shot`'s own hero card already does on the
-  right. Recoloured the same change: `line_color`/`fill_color` were `cool`/`accent`
+  and `shot_ml`/`shot_txt` already use, not a new convention. A first fix
+  (PR #789) made only the CARD grow (the left column had no other grower)
+  rather than the GRAPHIC inside it - real, and it also fixed a `points`
+  line's refusal of a relative `w`/`h` the old `h="fill"` had silently
+  never resolved (`GAUGE`'s own comment in `generate.py`) - but it left
+  `_pour()` starting at a `surface2` card's edge, which read as the flow
+  leaving a wall rather than the water. `_tank_meter()` now drops the card
+  entirely: no `gauge_card()` call, no `surface2` background, border or
+  padding - the graphic sits bare on the sheet, `grow: 1` still (the left
+  column has no other grower), with its own small stack (graphic, then
+  caption+reading) `justify`/`align: center`-d in the grown space instead
+  of a card stretching to reach it - even margins on the bare sheet read
+  as composed space rather than the dead gap a fixed-height meter would
+  leave. `_pour()`'s route now names the graphic's own `tank_bar` id
+  directly rather than a card's edge, so the flow visibly starts at the
+  water. Recoloured the same change: `line_color`/`fill_color` were `cool`/`accent`
   (a state token and the seeded one), which is why the water read orange in
   Hearth; both are `water` now (UI-45) - there is no lighter `water_bright`
   companion in the register, so the fill and its highlight stroke share the
   one hue rather than a hex literal standing in for one. POC
-  (lumilang/CLAUDE.md's FMT-3): this card is `tank()`'s, `each` on `points`,
+  (lumilang/CLAUDE.md's FMT-3): this meter is `tank()`'s, `each` on `points`,
   and `fill_color`'s only real caller.
 - **It draws down across the sequence, not just the settled reading.**
   `_tank_reading(shot_ml)` maps the pour's own `shot_ml` (0 to 36 across the
@@ -183,14 +179,14 @@ spare.
 
 ## What it costs
 
-`lumilangcheck` accepts it and warns that it retains **40,184 B** of internal
-DRAM while it is up - 83-109% of what an esp32c3 has free, down from
-**41,156 B** immediately before the tank card's own resize and recolour
-(fewer style/literal bytes with `gaugecard_fill` and `tankbar` gone, and the
-wave's own `w`/`h` composed from `gauge` via a style list - `wave_style:
-["tankwave", "gauge"]`, the same composition `dial`/`needle` already use -
-rather than a second copy of `GAUGE`'s bytes inlined into `tankwave`). The
-figures below this line predate several
+`lumilangcheck` accepts it and warns that it retains **39,504 B** of internal
+DRAM while it is up - 82-107% of what an esp32c3 has free, down from
+**40,184 B** immediately before the tank card was dropped for a bare
+`_tank_meter()` (fewer style/literal bytes with `gauge_card()`'s `card`/
+`gaugecard` styles and its row wrapper gone from the tank's own subtree,
+outweighing the one extra `col` node the caption+reading stack adds - see
+`_tank_meter()`'s own docstring for the layout). The figures below this line
+predate several
 intervening commits and are not re-verified here: **21 KB** for the version
 that did not adapt, and **35,992 B** before the tank gained a bar and a
 bound `tank_l`. Of that, the gradient on the `ml` bar is **384 B**, measured
@@ -200,14 +196,6 @@ assumed - four JSON values and one class, which is document cost rather
 than capability cost; the ramp itself is sixteen bytes on the object it
 paints. Weigh the total before shipping something this busy; the checker's
 job is to say so rather than this directory's to hide it.
-
-`lumilangcheck` also advises (does not refuse) hoisting `cap`'s repeated
-`when: {"compact": {"hidden": true}, "round": {"hidden": true}}` into the
-`cap` style itself, now that all three gauge cards' captions carry it
-identically. Not actionable as given: `hidden` is a node property, not a
-style one - `lumilang.schema.json` refuses it there, which is the same fact
-the `gaugecard` style's own comment above already states about taking a
-card off a disc. Left as the advisory it is.
 
 **Most of the rest is whitespace, and it is worth knowing why.** The renderer
 keeps the document text it was handed, verbatim, for DEV-9 - so what it holds
@@ -220,8 +208,8 @@ device 3,965 bytes where the committed file is 11,763 (the larger figure in
 lumilangcheck's warning is document *and* state). So the total above is honest
 about this artefact and pessimistic about a real deployment, and a structural
 change that looks expensive here may cost almost nothing on the wire. What
-genuinely costs regardless of formatting is nodes: 32 of them (30 before the
-tank's bar), 18,432 bytes of widget pool.
+genuinely costs regardless of formatting is nodes: 33 of them, 19,008 bytes
+of widget pool.
 
 **A reading and the value it reads are different keys**, as in `energy-flow`:
 `bar_dbar` is the number the needle is bound to, `bar_txt` is the string a

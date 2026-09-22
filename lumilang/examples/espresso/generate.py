@@ -58,6 +58,16 @@ def caption(text, *gone):
     return node
 
 
+def _reading_block(cap, reading, gone, **layout):
+    """The caption-over-reading pair inside a gauge's text block -
+    `gauge_card()`'s row (graphic beside it) and `_tank_meter()`'s stack
+    (graphic above it) build the same shape and differ only in the col's
+    own layout (`**layout`) and which `when` classes hide the caption
+    (`gone`)."""
+    return {"t": "col", "gap": "0.4mm", **layout, "children": [
+        caption(cap, *gone), {"t": "label", "s": "num", "text": reading}]}
+
+
 def gauge_card(graphic, cap, reading, style="gaugecard", id=None, grow=None):
     """A gauge and its number side by side, filling the card.
 
@@ -65,17 +75,16 @@ def gauge_card(graphic, cap, reading, style="gaugecard", id=None, grow=None):
     centred it, so the card was mostly empty at every size and the number was
     somewhere else or nowhere. Reading and graphic in one row is what makes
     the card's width do work. `style` defaults to `gaugecard`, the fixed
-    per-class height all three callers now share - `id` and `grow` are real
-    parameters here rather than left for a caller to patch onto the returned
-    dict, so `_pour()`'s route (which names a card's own `id`) has one place
-    to look, not two."""
+    per-class height both remaining callers (boiler, pressure) share - the
+    tank meter is bespoke now (`_tank_meter()`), not a `gauge_card()` call,
+    because its layout stacks graphic over caption+reading rather than
+    setting them side by side. `id` and `grow` are real parameters here
+    rather than left for a caller to patch onto the returned dict."""
     node = {"t": "row", "s": ["card", style],
             "when": gone_on("round"), "children": [
                 graphic,
-                {"t": "col", "grow": 1, "gap": "0.4mm", "justify": "center",
-                 "children": [
-                     caption(cap, "compact", "round"),
-                     {"t": "label", "s": "num", "text": reading}]}]}
+                _reading_block(cap, reading, ("compact", "round"),
+                               grow=1, justify="center")]}
     if id is not None:
         node["id"] = id
     if grow is not None:
@@ -93,12 +102,12 @@ def _styles():
                   "when": {"round": {"pad": "3.4mm"}}},
         "card": {"bg": "surface2", "radius": "2.5mm", "pad": "1.5mm",
                  "gap": "1mm"},
-        # All three gauge cards' base height, written once - `_tank_card`
-        # alone also grows past it (its own docstring says why that no
-        # longer means a grown graphic). Stated rather than left to grow
-        # for boiler/pressure: a grown row has no content floor, and at
-        # 320x240/167 that clipped the dial. `hidden` stays a node `when`,
-        # not a style key, so taking a card off a disc is unaffected.
+        # Boiler's and pressure's base height, written once - the tank
+        # meter is bespoke now (`_tank_meter()`) and does not use this
+        # style at all. Stated rather than left to grow: a grown row has
+        # no content floor, and at 320x240/167 that clipped the dial.
+        # `hidden` stays a node `when`, not a style key, so taking a card
+        # off a disc is unaffected.
         "gaugecard": {"h": "9mm", "gap": "1.5mm", "align": "center",
                       "when": {"regular": {"h": "16mm"},
                                "wide": {"h": "26mm"}}},
@@ -132,7 +141,7 @@ def _styles():
                             "wide": {"arc_w": "2.4mm"}}},
         # The wave's own stroke and fill (UI-43), decoupled, now `water`/
         # `water` (UI-45) rather than the state token `cool` and the seeded
-        # `accent` - see the PR for why. Sizing comes from `_tank_card`'s
+        # `accent` - see the PR for why. Sizing comes from `_tank_meter`'s
         # `wave_style=["tankwave", "gauge"]`, the same style-list composition
         # `dial`/`needle` already use for their own `gauge` sizing below,
         # rather than a second copy of `GAUGE`'s bytes inlined here.
@@ -180,25 +189,24 @@ def _pressure_card():
         "Pressure", {"$": "bar_txt"})
 
 
-def _tank_card():
-    """A liquid-fill `tank()` (UI-43, issue #774) beside the reading, same
-    row shape as the boiler and pressure cards. The CARD still grows (the
-    left column has no other grower) but the GRAPHIC inside no longer does
-    - the fix: before, a grown card meant a grown wave, dominating the
-    column; now the card's background still reaches the column's bottom,
-    `gaugecard`'s own `align: center` centres a fixed `GAUGE`-sized thumb
-    in it instead. That thumb sizing is also a bug fix: a `points` line
-    needs a stated size like `needle`/`ticks` do, so the old `h="fill"`
-    never actually drew anything (`lumilang_build.inc`'s "must resolve to
-    pixels or millimetres" check, silently, every render before this).
-    Real per-frame motion off `tick`: espresso is `tank()`'s only real
-    caller (POC, lumilang/CLAUDE.md's FMT-3)."""
-    return gauge_card(
-        tank(value="tank_l", capacity=TANK_CAPACITY_L,
-            style="gauge", wave_style=["tankwave", "gauge"], id="tank_bar"),
-        "Tank", {"$": "tank_txt"},
-        id="tank",  # `_pour()`'s route names this card's own edge
-        grow=1)
+def _tank_meter():
+    """The tank meter, bare on the sheet - no `gauge_card()` call, unlike
+    its boiler/pressure neighbours, because the card was hiding where
+    `_pour()`'s flow dots actually started (NOTES.md has the before/after).
+    Still `grow: 1` (the left column has no other grower) but
+    `justify`/`align: center` instead of a card stretching to reach the
+    grown space, so the small graphic-then-caption-then-reading stack
+    centres with even margins rather than leaving a dead gap. `tank()`'s
+    own `id="tank_bar"` is what `_pour()`'s route now names directly - the
+    water level, not a card edge."""
+    return {"t": "col", "grow": 1, "justify": "center", "align": "center",
+            "gap": "1.5mm", "children": [
+                tank(value="tank_l", capacity=TANK_CAPACITY_L,
+                    style="gauge", wave_style=["tankwave", "gauge"],
+                    id="tank_bar"),
+                _reading_block("Tank", {"$": "tank_txt"}, ("compact",),
+                               align="center"),
+            ]}
 
 
 def _shot_card():
@@ -258,7 +266,7 @@ def _pour():
     return {"t": "line", "id": "pour", "s": "pour",
             "hidden": {"$": "brewing", "eq": 0},
             "when": gone_on("round"),
-            "route": {"from": "tank.e", "to": "shot.w"},
+            "route": {"from": "tank_bar.e", "to": "shot.w"},
             "motion": {"kind": "flow", "count": 3,
                        "value": {"$": "pump_mlps", "min": 0, "max": 5}}}
 
@@ -271,7 +279,7 @@ def _middle():
                 # disc, where flex then hands the right column the width.
                 {"t": "col", **COLUMN, "gap": "1.5mm",
                  "when": gone_on("round"), "align": "start", "children": [
-                     _boiler_card(), _tank_card()]},
+                     _boiler_card(), _tank_meter()]},
                 # Right column: the pressure gauge over the shot. These two
                 # are the cards whose left edges have to agree, and being
                 # siblings here is the whole of how they do.
