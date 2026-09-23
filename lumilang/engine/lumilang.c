@@ -14,6 +14,21 @@
 #include "esp_log.h"
 #include "luminode.h"
 
+/* `clip`'s own masked fill (lumilang_style.inc's line_fill_span_clipped(),
+ * @req UI-48) reaches past LVGL's public draw headers into its software
+ * renderer backend - the only one this project ever links
+ * (LV_USE_DRAW_SW=1) - for the same per-scanline rounded-rect mask LVGL's
+ * own rounded corners already draw with. lv_draw_sw_mask_private.h is
+ * where the pinned lvgl/lvgl 9.4.0 declares the param struct these two
+ * functions fill; every actual pixel this file draws still goes out
+ * through the ordinary public lv_draw_rect(). Skipped against lvmock
+ * (LUMILANG_LVGL_MOCK, panel/test/lvmock/lvgl.h): the mock declares the same
+ * names/signatures directly in its own single header instead. */
+#ifndef LUMILANG_LVGL_MOCK
+#include "draw/sw/lv_draw_sw_mask.h"
+#include "draw/sw/lv_draw_sw_mask_private.h"
+#endif
+
 #include "theme/lumilang_fonts.h"
 #include "theme/lumilang_theme.h"
 #include "theme/lumilang_motion.h"

@@ -89,7 +89,8 @@
     "tankborder": {
       "border": "outline",
       "border_w": "0.3mm",
-      "radius": "2mm"
+      "radius": "2mm",
+      "clip": true
     },
     "dial": {
       "line_color": "outline",
@@ -256,17 +257,10 @@
                       {
                         "t": "line",
                         "points": [
-                          {
-                            "each": {
-                              "count": 4,
-                              "x": {
-                                "expr": "2mm*(1 + cos(90 + i/(total-1)*90))"
-                              },
-                              "y": {
-                                "expr": "100 - 2mm*(1 - sin(90 + i/(total-1)*90))"
-                              }
-                            }
-                          },
+                          [
+                            0,
+                            100
+                          ],
                           {
                             "each": {
                               "count": 8,
@@ -279,17 +273,10 @@
                               "period": 3000
                             }
                           },
-                          {
-                            "each": {
-                              "count": 4,
-                              "x": {
-                                "expr": "100 - 2mm*(1 - cos(i/(total-1)*90))"
-                              },
-                              "y": {
-                                "expr": "100 - 2mm*(1 - sin(i/(total-1)*90))"
-                              }
-                            }
-                          }
+                          [
+                            100,
+                            100
+                          ]
                         ],
                         "s": [
                           "tankwave",

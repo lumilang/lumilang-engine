@@ -1278,6 +1278,20 @@ static const char *instance_id_of(ctx_t *c, lumiv_t idv)
     return slot;
 }
 
+/* Split out of build() itself (tools/complexcheck.py's own CCN gate,
+ * `hosts_children`'s own branch included) - the box-side half of `clip`
+ * (@req UI-48, ctx_t's own `clip_want` comment): a plain per-object marker,
+ * real LVGL's own free-for-use flag, checked by a `line` child's own draw
+ * callback directly off its real parent object - nothing to compute or
+ * relay here beyond the one bit, and no-op on a node with no children to
+ * ever check it. */
+static void set_clip_flag(lv_obj_t *o, bool hosts_children, bool want)
+{
+    if (!hosts_children) return;
+    if (want) lv_obj_add_flag(o, LV_OBJ_FLAG_USER_3);
+    else lv_obj_remove_flag(o, LV_OBJ_FLAG_USER_3);
+}
+
 static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
 {
     lumiv_t tv = P(c, node, LUMIK_T);
@@ -1470,6 +1484,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
 
     int32_t route_gap_outer = c->route_gap;   /* a class's route_gap is the subtree's */
     apply_styles(c, o, node);
+    set_clip_flag(o, hosts_children, c->clip_want);
 
     /* The dump reports `enabled:false`, which is what lets uicheck tell a
      * control that is deliberately off from one that is broken. */

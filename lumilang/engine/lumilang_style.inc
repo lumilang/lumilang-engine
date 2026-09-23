@@ -49,7 +49,7 @@ static const unsigned char STYLE_PAINT_ID[] = {
  * is why it is not in STYLE_PAINT_ID, whose length IS lumilangcheck's pool
  * arithmetic. @req UI-37 */
 static const unsigned char STYLE_CTX_ID[] = {
-    LUMIK_ROUTE_GAP,
+    LUMIK_ROUTE_GAP, LUMIK_CLIP,
 };
 #define N_STYLE_CTX (sizeof(STYLE_CTX_ID) / sizeof(STYLE_CTX_ID[0]))
 
@@ -459,6 +459,11 @@ static void free_line_draw(lv_event_t *e)
     free(ld);
 }
 
+/* "Half the box's own shorter side" - the same bound `line_polar_point()`'s
+ * own `radius_pct` and `clip`'s own mask radius (line_fill_polygon() below)
+ * both clamp against, one shared place for the idiom rather than two. */
+static inline int32_t box_short_side(int32_t w, int32_t h) { return w < h ? w : h; }
+
 /* THE SHARED PRIMITIVE both a needle's tip and a tick's own two ends are
  * placed by, at build time and on every animation frame alike - "a line
  * node's segment endpoint" the brief for UI-32 named directly. `theta_deg`
@@ -475,8 +480,7 @@ static void line_polar_point(int32_t w, int32_t h, int32_t theta_deg,
      * file builds under ESP-IDF's newlib too - a local constant is one
      * fewer feature-test-macro question. */
     double theta = theta_deg * (3.14159265358979323846 / 180.0);
-    int32_t short_side = (w < h) ? w : h;
-    int32_t r_px = (short_side / 2) * radius_pct / 100;
+    int32_t r_px = (box_short_side(w, h) / 2) * radius_pct / 100;
     out->x = (lv_value_precise_t) (w / 2 + (int32_t) (r_px * cos(theta)));
     out->y = (lv_value_precise_t) (h / 2 + (int32_t) (r_px * sin(theta)));
 }
@@ -552,12 +556,17 @@ static int32_t line_tick_angle(int32_t from, int32_t to, int32_t count,
  * whichever is larger. @req UI-29 */
 #define LUMILANG_LINE_EXT_DRAW 8
 
+/* 2D vector length - the one place this formula is written, so a future
+ * change to it (overflow handling, a fixed-point path) is one edit, not a
+ * grep. */
+static inline double vec_len(double dx, double dy) { return sqrt(dx * dx + dy * dy); }
+
 /* Segment `i`'s length, with its deltas out by reference. */
 static double line_seg_len(const line_draw_t *ld, uint8_t i, double *dx, double *dy)
 {
     *dx = ld->pt[i + 1].x - ld->pt[i].x;
     *dy = ld->pt[i + 1].y - ld->pt[i].y;
-    return sqrt(*dx * *dx + *dy * *dy);
+    return vec_len(*dx, *dy);
 }
 
 /* The polyline's own length, and the point a given distance along it - the
@@ -1561,15 +1570,103 @@ static void line_trend_push(line_draw_t *ld, int32_t v)
     lv_obj_invalidate(ld->self);
 }
 
+/* A box's own `clip` (@req UI-48), built once per line redraw
+ * (line_fill_clip_build()) and threaded through every fill/stroke call
+ * that redraw issues: the box's own absolute rect and CLAMPED radius
+ * (never past half the shorter side, LVGL's own lv_draw_sw_fill() clamp),
+ * one already-`_init()`-ed lv_draw_sw_mask_radius_param_t (real LVGL builds
+ * one exactly like this, once per rect - not per row or per call), and a
+ * row-width `lv_opa_t` scratch buffer reused by every row every call draws,
+ * freed once via line_fill_clip_free(). NULL: no clip, the unmasked path. */
+typedef struct {
+    lv_area_t rect;
+    /* Same clamped value `mp` was `_init()`-ed with (line_fill_polygon()
+     * sets both from one local `rout`, together) - kept as its own field
+     * rather than read back off `mp` so line_fill_scanline()'s in-band test
+     * never has to know `mp`'s real (LVGL-private) layout. */
+    int32_t rout;
+    lv_draw_sw_mask_radius_param_t mp;
+    void *masks[2];
+    lv_opa_t *buf;
+} line_fill_clip_t;
+
+/* [x0,x1) at row `y`, opaque - the one primitive both the masked and the
+ * unmasked span-fill paths below draw a row through. */
+static inline void fill_span(lv_layer_t *layer, const lv_draw_rect_dsc_t *rdsc,
+                             int32_t x0, int32_t x1, int32_t y)
+{
+    lv_area_t r = { x0, y, x1 - 1, y };
+    lv_draw_rect(layer, rdsc, &r);
+}
+
+/* Same, at a given opacity - `d` is the caller's own mutable copy of the
+ * fill's descriptor, so an unmasked row (line_fill_scanline's `rdsc`, shared
+ * and read-only) never takes this arm. */
+static inline void fill_span_opa(lv_layer_t *layer, lv_draw_rect_dsc_t *d,
+                                 int32_t x0, int32_t x1, int32_t y, lv_opa_t opa)
+{
+    d->bg_opa = opa;
+    fill_span(layer, d, x0, x1, y);
+}
+
+/* One span inside the clip's corner band. `lv_draw_sw_mask_apply()` is
+ * LVGL's own per-scanline antialiasing (verified against real LVGL 9.4.0
+ * source); this draws its result back out through the ordinary public
+ * `lv_draw_rect()` this file already uses elsewhere - one call per
+ * contiguous opaque run, one 1px call per partially-covered edge pixel,
+ * none for a transparent one. No hand-rolled antialiasing here, only
+ * LVGL's own. @req UI-48 */
+static void line_fill_span_clipped(lv_layer_t *layer, const lv_draw_rect_dsc_t *rdsc,
+                                   line_fill_clip_t *clip, int32_t x0, int32_t x1,
+                                   int32_t y)
+{
+    /* `clip->buf` is malloc'd to the clip rect's own width (line_fill_polygon
+     * below); [x0,x1) is the FILL polygon's own scanline span, never
+     * required to sit inside that rect - clamp before it ever becomes a
+     * buffer length, or a wave whose points reach outside its own box
+     * overruns the mask row. */
+    if (x0 < clip->rect.x1) x0 = clip->rect.x1;
+    if (x1 > clip->rect.x2 + 1) x1 = clip->rect.x2 + 1;
+    if (x1 <= x0) return;
+    int32_t len = x1 - x0;
+    /* lv_draw_sw_mask_apply()'s own contract (lv_draw_sw_mask.h): the buffer
+     * it fills is composited INTO whatever is already there, not started
+     * fresh - "should be initialized with 0xFF" - the same LV_OPA_COVER seed
+     * real LVGL's own lv_draw_sw_fill() writes before every such call. */
+    memset(clip->buf, LV_OPA_COVER, (size_t) len);
+    lv_draw_sw_mask_res_t res = lv_draw_sw_mask_apply(clip->masks, clip->buf, x0, y, len);
+    if (res == LV_DRAW_SW_MASK_RES_TRANSP) return;
+    if (res != LV_DRAW_SW_MASK_RES_CHANGED) {
+        fill_span(layer, rdsc, x0, x1, y);
+        return;
+    }
+    lv_draw_rect_dsc_t d = *rdsc;
+    int32_t run_start = -1;
+    for (int32_t i = 0; i <= len; i++) {
+        lv_opa_t o = i < len ? clip->buf[i] : 0;
+        if (o >= LV_OPA_COVER) {
+            if (run_start < 0) run_start = i;
+            continue;
+        }
+        if (run_start >= 0) {
+            fill_span_opa(layer, &d, x0 + run_start, x0 + i, y, LV_OPA_COVER);
+            run_start = -1;
+        }
+        if (o > 0) fill_span_opa(layer, &d, x0 + i, x0 + i + 1, y, o);
+    }
+}
+
 /* @req UI-43 - a general, always-correct closed-polygon fill: `pt` are `n`
  * absolute points, in document order, closing the LAST back to the FIRST -
  * whatever shape results, no assumed box corners. The old rect-fast-path
  * (flat-bottom-wavy-top specific) is deliberately not carried forward.
  * One scanline row at a time, even-odd across every edge - the same
  * `line_fill_scanline()` UI-43 already had, already generic, just no
- * longer given a synthetic two-corner box to close with. */
+ * longer given a synthetic two-corner box to close with. `clip`: NULL for
+ * an unclipped fill - line_fill_polygon()'s own comment. @req UI-48 */
 static void line_fill_scanline(lv_layer_t *layer, const lv_draw_rect_dsc_t *rdsc,
-                               const lv_point_precise_t *poly, uint8_t np, int32_t y)
+                               const lv_point_precise_t *poly, uint8_t np, int32_t y,
+                               line_fill_clip_t *clip)
 {
     int32_t xs[LUMILANG_LINE_MAX_POINTS];
     uint8_t nx = 0;
@@ -1584,15 +1681,58 @@ static void line_fill_scanline(lv_layer_t *layer, const lv_draw_rect_dsc_t *rdsc
         while (j > 0 && xs[j - 1] > v) { xs[j] = xs[j - 1]; j--; }
         xs[j] = v;
     }
+    bool in_band = clip && (y < clip->rect.y1 + clip->rout || y > clip->rect.y2 - clip->rout);
     for (uint8_t i = 0; i + 1 < nx; i += 2) {
         if (xs[i + 1] <= xs[i]) continue;
-        lv_area_t r = { xs[i], y, xs[i + 1] - 1, y };
-        lv_draw_rect(layer, rdsc, &r);
+        if (!in_band) {
+            fill_span(layer, rdsc, xs[i], xs[i + 1], y);
+            continue;
+        }
+        line_fill_span_clipped(layer, rdsc, clip, xs[i], xs[i + 1], y);
     }
 }
 
+/* Builds a line_fill_clip_t once from a box's own `clip` radius/area
+ * (line_draw_cb below), into caller-owned `storage` - NULL if `clip_r`<=0,
+ * `clip_rect` is NULL, or the scratch row buffer can't be had (degrades to
+ * unclipped, the same report-and-degrade shape build_line_points() uses).
+ * One clipped line's own redraw issues several fill/stroke calls sharing
+ * the identical `clip_r`/`clip_rect` - built ONCE here, not per call, the
+ * same "once per rect" real LVGL itself pays. Free via
+ * line_fill_clip_free() once the caller's whole draw is done. @req UI-48 */
+static line_fill_clip_t *line_fill_clip_build(line_fill_clip_t *storage, int32_t clip_r,
+                                              const lv_area_t *clip_rect)
+{
+    if (clip_r <= 0 || !clip_rect) return NULL;
+    int32_t cw = clip_rect->x2 - clip_rect->x1 + 1;
+    int32_t ch = clip_rect->y2 - clip_rect->y1 + 1;
+    int32_t short_side = box_short_side(cw, ch);
+    int32_t rout = clip_r > short_side / 2 ? short_side / 2 : clip_r;
+    if (rout <= 0 || cw <= 0) return NULL;
+    storage->buf = lv_malloc((size_t) cw);
+    if (!storage->buf) return NULL;
+    storage->rect = *clip_rect;
+    storage->rout = rout;
+    lv_draw_sw_mask_radius_init(&storage->mp, clip_rect, rout, false);
+    storage->masks[0] = &storage->mp;
+    storage->masks[1] = NULL;
+    return storage;
+}
+
+static void line_fill_clip_free(line_fill_clip_t *clip)
+{
+    if (!clip) return;
+    lv_draw_sw_mask_free_param(&clip->mp);
+    lv_free(clip->buf);
+}
+
+/* `clip`: an already-built line_fill_clip_t (line_fill_clip_build() above),
+ * or NULL for the plain unclipped fast path this function has always had -
+ * never built or freed here, so a caller issuing several fills/strokes
+ * against the same box's `clip` (line_draw_cb below) pays the mask's own
+ * setup/teardown once, not once per call. @req UI-48 */
 static void line_fill_polygon(lv_layer_t *layer, const lv_point_precise_t *pt,
-                              uint8_t n, lv_color_t color)
+                              uint8_t n, lv_color_t color, line_fill_clip_t *clip)
 {
     if (n < 3) return;    /* nothing closes into an area below a line/point */
     int32_t min_y = pt[0].y, max_y = pt[0].y;
@@ -1606,8 +1746,94 @@ static void line_fill_polygon(lv_layer_t *layer, const lv_point_precise_t *pt,
     lv_draw_rect_dsc_init(&rdsc);
     rdsc.bg_color = color;
     rdsc.bg_opa = LV_OPA_COVER;
+
     for (int32_t y = min_y; y < max_y; y++)
-        line_fill_scanline(layer, &rdsc, pt, n, y);
+        line_fill_scanline(layer, &rdsc, pt, n, y, clip);
+}
+
+/* One stroke segment, clipped like the fill (@req UI-48): `lv_draw_line()`
+ * has no mask hook, so a clipped segment draws as its own thin rectangle
+ * through line_fill_polygon()'s existing clip, not a second masking
+ * mechanism. Fixes a real render defect: tank's wave stroke ran straight
+ * to the box's own sharp corner regardless of `clip`, poking past the
+ * fill's rounded edge at the tangent point. Square-capped (round caps
+ * lost) - invisible for a closed polyline, whose segments already overlap
+ * at shared points. `lv_draw_line()` is unchanged when `clip` is NULL. */
+static void line_stroke_clipped(lv_layer_t *layer, lv_value_precise_t x1, lv_value_precise_t y1,
+                                lv_value_precise_t x2, lv_value_precise_t y2,
+                                int32_t width, lv_color_t color, line_fill_clip_t *clip)
+{
+    double dx = (double) (x2 - x1), dy = (double) (y2 - y1);
+    double len = vec_len(dx, dy);
+    if (len < 0.5) return;   /* a degenerate/zero-length segment draws nothing */
+    double hw = width / 2.0;
+    double ox = -dy / len * hw, oy = dx / len * hw;
+    lv_point_precise_t quad[4] = {
+        { (lv_value_precise_t) lround(x1 + ox), (lv_value_precise_t) lround(y1 + oy) },
+        { (lv_value_precise_t) lround(x2 + ox), (lv_value_precise_t) lround(y2 + oy) },
+        { (lv_value_precise_t) lround(x2 - ox), (lv_value_precise_t) lround(y2 - oy) },
+        { (lv_value_precise_t) lround(x1 - ox), (lv_value_precise_t) lround(y1 - oy) },
+    };
+    line_fill_polygon(layer, quad, 4, color, clip);
+}
+
+/* `clip` lives on the PARENT box (LV_OBJ_FLAG_USER_3, set_clip_flag()) -
+ * read here, the one place a fill is drawn, not relayed as ambient state.
+ * `*rect_ptr`/`*out_area`: the PARENT's own absolute area, not assumed
+ * equal to this line's box. Split out of line_draw_cb() (CCN gate). @req
+ * UI-48 */
+static int32_t line_fill_clip_of(lv_obj_t *line_obj, lv_area_t *out_area,
+                                 const lv_area_t **rect_ptr)
+{
+    *rect_ptr = NULL;
+    lv_obj_t *parent = lv_obj_get_parent(line_obj);
+    if (!parent || !lv_obj_has_flag(parent, LV_OBJ_FLAG_USER_3)) return 0;
+    int32_t r = lv_obj_get_style_radius(parent, LV_PART_MAIN);
+    if (r > 0) {
+        lv_obj_get_coords(parent, out_area);
+        *rect_ptr = out_area;
+    }
+    return r;
+}
+
+/* A paired line (ticks/needle) is disjoint segments that never overlap, so
+ * a clipped stroke's square caps (real ones lost) would be visible there
+ * rather than hidden under a neighbour, and no such line has ever needed
+ * clipping (there's no fill to clip against). ONE definition of "does this
+ * line have a fill shape" - the fill guard below and the stroke-clip guard
+ * in line_draw_segments() both consult it, rather than two hand-copied
+ * copies of the same rule drifting apart. @req UI-48 */
+static inline bool line_has_fill_shape(const line_draw_t *ld) { return ld->has_fill && !ld->paired; }
+
+/* Extracted out of line_draw_cb() to keep its own CCN under the gate - one
+ * segment, clipped-stroke or plain lv_draw_line(), per `step`. `clip`:
+ * already built once by the caller (line_draw_cb below), shared across
+ * every segment this call draws - never rebuilt per segment. */
+static void line_draw_segments(line_draw_t *ld, lv_layer_t *layer, const lv_area_t *area,
+                                lv_color_t track, uint8_t step, line_fill_clip_t *clip)
+{
+    /* Loop-invariant - the same decision on every segment this call draws,
+     * hoisted rather than re-derived `ld->n / step` times. */
+    bool clip_strokes = clip && line_has_fill_shape(ld);
+    for (uint8_t i = 0; i + 1 < ld->n; i += step) {
+        lv_value_precise_t x1 = ld->pt[i].x + area->x1, y1 = ld->pt[i].y + area->y1;
+        lv_value_precise_t x2 = ld->pt[i + 1].x + area->x1, y2 = ld->pt[i + 1].y + area->y1;
+        if (clip_strokes) {
+            line_stroke_clipped(layer, x1, y1, x2, y2, ld->width, track, clip);
+            continue;
+        }
+        lv_draw_line_dsc_t dsc;
+        lv_draw_line_dsc_init(&dsc);
+        dsc.p1.x = x1;
+        dsc.p1.y = y1;
+        dsc.p2.x = x2;
+        dsc.p2.y = y2;
+        dsc.color = track;
+        dsc.width = ld->width;
+        dsc.round_start = 1;
+        dsc.round_end = 1;
+        lv_draw_line(layer, &dsc);
+    }
 }
 
 static void line_draw_cb(lv_event_t *e)
@@ -1637,31 +1863,30 @@ static void line_draw_cb(lv_event_t *e)
      * @req UI-32 */
     uint8_t step = ld->paired ? 2 : 1;
     lv_color_t track = line_track_color(ld);
+    /* Shared by the fill AND the stroke below (@req UI-48) - a segment
+     * whose own stroke would otherwise run straight to the box's own SHARP
+     * corner, past the fill's rounded edge, needs the identical clip. Built
+     * ONCE here, not once per fill/stroke-segment call - line_fill_clip_build()
+     * itself is a no-op (NULL) unless the parent box has an active `clip`. */
+    lv_area_t clip_area;
+    const lv_area_t *clip_rect;
+    int32_t clip_r = line_fill_clip_of(lv_event_get_target_obj(e), &clip_area, &clip_rect);
+    line_fill_clip_t clip_storage;
+    line_fill_clip_t *clip = line_fill_clip_build(&clip_storage, clip_r, clip_rect);
     /* Fill first, so the stroke below draws on top of it rather than being
      * painted over. `fill_color` (UI-43) is independent of the stroke's own
      * `track` colour - a document may set them differently. @req UI-43 */
-    if (ld->has_fill && !ld->paired && ld->n >= 2) {
+    if (line_has_fill_shape(ld) && ld->n >= 2) {
         lv_point_precise_t abs_pt[LUMILANG_LINE_MAX_POINTS];
         for (uint8_t i = 0; i < ld->n; i++) {
             abs_pt[i].x = ld->pt[i].x + area.x1;
             abs_pt[i].y = ld->pt[i].y + area.y1;
         }
-        line_fill_polygon(layer, abs_pt, ld->n, ld->fill_color);
+        line_fill_polygon(layer, abs_pt, ld->n, ld->fill_color, clip);
     }
-    for (uint8_t i = 0; i + 1 < ld->n; i += step) {
-        lv_draw_line_dsc_t dsc;
-        lv_draw_line_dsc_init(&dsc);
-        dsc.p1.x = ld->pt[i].x + area.x1;
-        dsc.p1.y = ld->pt[i].y + area.y1;
-        dsc.p2.x = ld->pt[i + 1].x + area.x1;
-        dsc.p2.y = ld->pt[i + 1].y + area.y1;
-        dsc.color = track;
-        dsc.width = ld->width;
-        dsc.round_start = 1;
-        dsc.round_end = 1;
-        lv_draw_line(layer, &dsc);
-    }
+    line_draw_segments(ld, layer, &area, track, step, clip);
     line_flow_draw(ld, layer, &area);
+    line_fill_clip_free(clip);
 }
 
 /* THE CALLBACK POINTER IS THE TAG, the same fact lumilang_action.inc's verb
@@ -1797,10 +2022,20 @@ static void apply_style_ctx(ctx_t *c, lumiv_t st)
     lumiv_t when = lumiv_get(st, LUMIK_WHEN), v;
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ROUTE_GAP)))
         c->route_gap = length_of(c, v, LUMIK_ROUTE_GAP, "style", c->route_gap);
+    /* `clip_want` alone - no lv_style_t property, no `o` needed here; build()
+     * reads it back once every class in this node's own `s` list has
+     * applied, and turns it into a flag on `o` (set_clip_flag()). @req
+     * UI-48 */
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_CLIP)))
+        c->clip_want = lumiv_is_true(v);
 }
 
 static void apply_styles(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
+    /* Fresh per node, THIS node's own classes only - apply_style_obj() (via
+     * LUMIK_CLIP above) may set it true again below; build() reads it back
+     * once this whole call returns. @req UI-48 */
+    c->clip_want = false;
     if (!lumiv_ok(c->styles)) return;
     resolve_node_classes(c, node);
     record_cond_refs(c, o, doc_node(c, c->cls_ref), 0);

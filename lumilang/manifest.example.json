@@ -109,6 +109,7 @@
     "line_w",
     "fill_color",
     "route_gap",
+    "clip",
     "w",
     "h",
     "min_w",

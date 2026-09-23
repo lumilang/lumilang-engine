@@ -40,9 +40,8 @@ COLUMN = {"grow": 1}
 # See NOTES.md for what this assumes.
 TANK_CAPACITY_L = 2.0
 
-# One constant, not two literal "2"s: `tankborder`'s own `radius` and
-# `_tank_meter()`'s `tank(corner_mm=...)` call both name this, so the fill's
-# corner arc can never drift from the border it is matching.
+# `tankborder`'s own `radius`; also the border-radius `clip: true` makes the
+# wave's fill respect, so it can never spill past the rounded rim.
 TANK_BORDER_RADIUS_MM = 2.0
 
 
@@ -161,7 +160,7 @@ def _styles():
         # `outline` for the same reason `dial` reads it below: a structural
         # mark, not a state colour.
         "tankborder": {"border": "outline", "border_w": "0.3mm",
-                       "radius": f"{TANK_BORDER_RADIUS_MM:g}mm"},
+                       "radius": f"{TANK_BORDER_RADIUS_MM:g}mm", "clip": True},
         # Millimetres, not the 1 px this was: a tick ring stated in device
         # pixels is a hairline at 133 dpi and a heavy mark at 461.
         "dial": {"line_color": "outline", "line_w": "0.3mm"},
@@ -230,8 +229,7 @@ def _tank_meter():
             "pad": "1.5mm", "gap": "1.5mm", "children": [
                 tank(value="tank_l", capacity=TANK_CAPACITY_L,
                     style=["gauge", "tankborder"],
-                    wave_style=["tankwave", "gauge"], id="tank_bar",
-                    corner_mm=TANK_BORDER_RADIUS_MM),
+                    wave_style=["tankwave", "gauge"], id="tank_bar"),
                 _reading_block("Tank", {"$": "tank_txt"}, ("compact",),
                                align="start"),
             ]}

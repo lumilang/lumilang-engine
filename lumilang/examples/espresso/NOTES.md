@@ -65,7 +65,11 @@ moves does so because of what it is - a bound value sweeps, a trend steps.
   a reading placed to the tank's EAST does not sit in that route's way, so
   the route needed no change here. `tankborder` gained a `radius` (2mm,
   the same value `key`'s own style already uses for a similarly-sized
-  element) - the rim was square before. Recoloured the same change:
+  element) - the rim was square before - and now also `clip: true`, so the
+  wave's own fill is masked to that same radius at scanline-fill time
+  (`lumilang.schema.json`'s `clip`) rather than spilling square past a round
+  rim or (a rejected interim shape, #806) tracing its own angular polygon
+  arc to match it. Recoloured the same change:
   `line_color`/`fill_color` were `cool`/`accent`
   (a state token and the seeded one), which is why the water read orange in
   Hearth; both are `water` now (UI-45) - there is no lighter `water_bright`
