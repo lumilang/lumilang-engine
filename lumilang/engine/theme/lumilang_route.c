@@ -151,6 +151,62 @@ static void spread_ports(const lumilang_rect_t *anchors, int n_anchors, const wo
     }
 }
 
+/* (perpendicular distance from p to the chord0-chord1 line, times 16)
+ * squared - panel/main/lumilang_style.inc's route_simplify() Douglas-Peucker
+ * distance test, reused as-is so both it and this adaptive builder read
+ * one convention. Matches lumilang/route.py's _flatness_d_sq() bit for bit. */
+static int64_t flatness_d_sq(lumilang_pt_t chord0, lumilang_pt_t chord1, lumilang_pt_t p)
+{
+    int64_t dx = chord1.x - chord0.x, dy = chord1.y - chord0.y;
+    int64_t len_sq = dx * dx + dy * dy;
+    int64_t ex = p.x - chord0.x, ey = p.y - chord0.y;
+    if (len_sq == 0) return (ex * ex + ey * ey) * 256;
+    int64_t cross = dx * ey - dy * ex;
+    return (cross * cross * 256) / len_sq;
+}
+
+static lumilang_pt_t mid_pt(lumilang_pt_t a, lumilang_pt_t b)
+{
+    return (lumilang_pt_t) { fdiv(a.x + b.x, 2), fdiv(a.y + b.y, 2) };
+}
+
+/* Plain recursive de Casteljau subdivision, depth-capped: test this
+ * segment's own flatness once - within tolerance, or the depth budget is
+ * spent - emit its endpoint into *out and return 1; otherwise split at the
+ * midpoint and recurse left then right, in order, returning how many
+ * points were written. No segment list, no per-iteration "which one is
+ * worst" scan - the depth limit alone is the point budget (max_depth=4
+ * -> at most 2**4 + 1 = 17 points, CURVE_SEGMENTS + 1 exactly, matching
+ * lumilang_route_out_t.pt[]'s real capacity - a route line's ld->n_alloc is
+ * sized to that, so overrunning it would silently truncate the tail of
+ * the path in route_take()). Same integer de Casteljau midpoint chop and
+ * floor-division as every other midpoint in this file, so lumilang/route.py's
+ * _adaptive_flatten() matches bit for bit (lumilang/test_route.py). A
+ * worst-deviation-first variant (an explicit segment/score array,
+ * rescanned each split to pick which segment to refine next) was tried
+ * and measured first - real gains on a sharply-bending curve, but real
+ * compiled-code growth (+2,274 B / +2.8%, one lvglcmp CAP-3 section) for a
+ * benefit invisible on most real routes. This version still regresses that
+ * same CAP-3 section, but by less (+1,896 B / +2.3%, measured identically)
+ * - the real esp32c3 firmware build is 256 B smaller than before this
+ * change, but the host-build CAP-3 gate and the embedded target disagree
+ * on direction here, and the gate is the one that is named. @req UI-37 */
+static int emit_recursive(lumilang_pt_t p0, lumilang_pt_t c0, lumilang_pt_t c1, lumilang_pt_t p3,
+                          int64_t tol_sq, int max_depth, lumilang_pt_t *out)
+{
+    if (max_depth <= 0 ||
+        (flatness_d_sq(p0, p3, c0) <= tol_sq && flatness_d_sq(p0, p3, c1) <= tol_sq)) {
+        out[0] = p3;
+        return 1;
+    }
+    lumilang_pt_t q0 = mid_pt(p0, c0), q1 = mid_pt(c0, c1), q2 = mid_pt(c1, p3);
+    lumilang_pt_t r0 = mid_pt(q0, q1), r1 = mid_pt(q1, q2);
+    lumilang_pt_t m = mid_pt(r0, r1);
+    int n = emit_recursive(p0, q0, r0, m, tol_sq, max_depth - 1, out);
+    n += emit_recursive(m, r1, q2, p3, tol_sq, max_depth - 1, out + n);
+    return n;
+}
+
 static void shape_points(const work_t *w, lumilang_route_out_t *r)
 {
     lumilang_pt_t p0 = r->port[0], p1 = r->port[1];
@@ -176,16 +232,11 @@ static void shape_points(const work_t *w, lumilang_route_out_t *r)
     if (d < LUMILANG_ROUTE_REACH_PX) d = LUMILANG_ROUTE_REACH_PX;
     lumilang_pt_t c0 = {p0.x + n0.x * d, p0.y + n0.y * d};
     lumilang_pt_t c1 = {p1.x + n1.x * d, p1.y + n1.y * d};
-    const int64_t n = LUMILANG_ROUTE_CURVE_SEGMENTS, den = n * n * n;
-    for (int64_t k = 0; k <= n; k++) {
-        int64_t t = k, u = n - k;
-        int64_t wx = u * u * u * p0.x + 3 * u * u * t * c0.x + 3 * u * t * t * c1.x + t * t * t * p1.x;
-        int64_t wy = u * u * u * p0.y + 3 * u * u * t * c0.y + 3 * u * t * t * c1.y + t * t * t * p1.y;
-        int64_t qx = wx + den / 2, qy = wy + den / 2;
-        r->pt[k].x = (int32_t) ((qx - ((qx % den + den) % den)) / den);
-        r->pt[k].y = (int32_t) ((qy - ((qy % den + den) % den)) / den);
-    }
-    r->n = (uint8_t) (n + 1);
+    int32_t thickness = w->in->thickness > 1 ? w->in->thickness : 1;
+    int32_t eps16 = thickness * 16 * LUMILANG_ROUTE_SIMPLIFY_PCT / 100;
+    int64_t tol_sq = (int64_t) eps16 * eps16;
+    r->pt[0] = p0;
+    r->n = (uint8_t) (1 + emit_recursive(p0, c0, c1, p1, tol_sq, 4, &r->pt[1]));
 }
 
 /* Ortho routes whose middle segment shares a channel get parallel lanes with

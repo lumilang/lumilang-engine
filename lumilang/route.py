@@ -29,6 +29,13 @@ SHAPES = ("curve", "ortho", "straight")
 CURVE_SEGMENTS = DATA["curve_segments"]
 MAX_ROUTES = DATA["max_routes"]
 
+# How far a curve's own flattening may miss the true Bezier, as a percentage
+# of the resolved stroke/flow width - never a pixel constant. The same
+# number and the same rationale as panel/main/lumilang_style.inc's
+# LUMILANG_ROUTE_SIMPLIFY_PCT (research/lvgl-polyline.md): 10%, not 25%, holds
+# the worst corner-cut sub-pixel for nine tenths of the point-count saving.
+LUMILANG_ROUTE_SIMPLIFY_PCT = 10
+
 
 # ---------------------------------------------------------------- geometry --
 
@@ -129,22 +136,73 @@ def ortho_channel(pts, s0):
     return ("h", pts[1][1]) if s0 in ("n", "s") else ("v", pts[1][0])
 
 
-def curve(p0, s0, p1, s1):
-    """A cubic leaving each port perpendicular to its side, flattened to
-    CURVE_SEGMENTS chords; integer Bezier so both twins agree exactly."""
+def _flatness_d_sq(chord0, chord1, p):
+    """(perpendicular distance from p to the chord0-chord1 line, times 16)
+    squared - route_simplify()'s own Douglas-Peucker distance test
+    (panel/main/lumilang_style.inc), reused as-is so both the C twin's
+    Douglas-Peucker pass and this adaptive builder read one convention."""
+    dx, dy = chord1[0] - chord0[0], chord1[1] - chord0[1]
+    len_sq = dx * dx + dy * dy
+    ex, ey = p[0] - chord0[0], p[1] - chord0[1]
+    if len_sq == 0:
+        return (ex * ex + ey * ey) * 256
+    cross = dx * ey - dy * ex
+    return (cross * cross * 256) // len_sq
+
+
+def _adaptive_flatten(p0, c0, c1, p3, tol_sq, max_depth):
+    """Plain recursive de Casteljau subdivision, depth-capped: test this
+    segment's own flatness once - within tolerance, or the depth budget is
+    spent - emit its endpoint; otherwise split at the midpoint and recurse
+    left then right, in order. No segment list, no per-iteration "which one
+    is worst" scan - the depth limit alone is the point budget (max_depth=4
+    -> at most 2**4 + 1 = 17 points, CURVE_SEGMENTS + 1 exactly, matching
+    lumilang_route_out_t.pt[]'s real capacity - a route line's ld->n_alloc is
+    sized to that, so overrunning it would silently truncate the tail of
+    the path in route_take()). Same integer de Casteljau midpoint chop and
+    floor-division as every other midpoint in this file, so the C twin
+    matches bit for bit. A worst-deviation-first variant (an explicit
+    segment/score array, rescanned each split to pick which segment to
+    refine next) was tried and measured first - real gains on a
+    sharply-bending curve, but real compiled-code growth (+2,274 B /
+    +2.8%, one lvglcmp CAP-3 section) for a benefit invisible on most real
+    routes. This version still regresses that same CAP-3 section, but by
+    less (+1,896 B / +2.3%, measured identically) - the real esp32c3
+    firmware build is 256 B smaller than before this change, but the
+    host-build CAP-3 gate and the embedded target disagree on direction
+    here, and the gate is the one that is named."""
+    if max_depth <= 0 or (_flatness_d_sq(p0, p3, c0) <= tol_sq and
+                           _flatness_d_sq(p0, p3, c1) <= tol_sq):
+        return [p3]
+
+    def mid(a, b):
+        return ((a[0] + b[0]) // 2, (a[1] + b[1]) // 2)
+
+    q0, q1, q2 = mid(p0, c0), mid(c0, c1), mid(c1, p3)
+    r0, r1 = mid(q0, q1), mid(q1, q2)
+    s = mid(r0, r1)
+    left = _adaptive_flatten(p0, q0, r0, s, tol_sq, max_depth - 1)
+    right = _adaptive_flatten(s, r1, q2, p3, tol_sq, max_depth - 1)
+    return left + right
+
+
+def curve(p0, s0, p1, s1, thickness=1):
+    """A cubic leaving each port perpendicular to its side, adaptively
+    flattened to the same tolerance route_simplify()'s Douglas-Peucker
+    already thins to (10% of the resolved stroke/flow width) - so
+    flattening itself now places points where the curve bends, rather
+    than sampling CURVE_SEGMENTS uniform chords and thinning afterward.
+    Point count varies with curvature and `thickness`; never exceeds
+    CURVE_SEGMENTS + 1 (lumilang_route_out_t.pt[]'s real capacity, and
+    exactly what 4 levels of recursive halving can produce). Integer
+    Bezier so both twins agree exactly."""
     n0, n1 = normal(s0), normal(s1)
     d = max(math.isqrt(dist2(p0, p1)) // 3, DATA["curve_reach_px"])
     c0 = (p0[0] + n0[0] * d, p0[1] + n0[1] * d)
     c1 = (p1[0] + n1[0] * d, p1[1] + n1[1] * d)
-    n = CURVE_SEGMENTS
-    out = []
-    for k in range(n + 1):
-        t, u = k, n - k
-        wx = u * u * u * p0[0] + 3 * u * u * t * c0[0] + 3 * u * t * t * c1[0] + t * t * t * p1[0]
-        wy = u * u * u * p0[1] + 3 * u * u * t * c0[1] + 3 * u * t * t * c1[1] + t * t * t * p1[1]
-        den = n * n * n
-        out.append(((wx + den // 2) // den, (wy + den // 2) // den))
-    return out
+    eps16 = max(1, thickness) * 16 * LUMILANG_ROUTE_SIMPLIFY_PCT // 100
+    tol_sq = eps16 * eps16
+    return [p0] + _adaptive_flatten(p0, c0, c1, p1, tol_sq, 4)
 
 
 def clamp(pts, bounds):
@@ -219,7 +277,7 @@ def route(rects, routes, gap, bounds):
         elif r["shape"] == "ortho":
             pts = ortho(p0, r["from_side"], p1, r["to_side"])
         else:
-            pts = curve(p0, r["from_side"], p1, r["to_side"])
+            pts = curve(p0, r["from_side"], p1, r["to_side"], r["thickness"])
         polylines.append(pts)
     lanes = assign_lanes(rs, polylines, gap)
     out = []

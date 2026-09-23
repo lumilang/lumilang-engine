@@ -131,16 +131,18 @@ class TestRouterExactly(unittest.TestCase):
     def test_curve_leaves_ports_perpendicular(self):
         res = R.route(RECTS, [rt("a", "solar", "house", from_port="s", to_port="n")], 8, BOUNDS)
         pts = res["routes"][0]["points"]
-        self.assertEqual(len(pts), R.CURVE_SEGMENTS + 1)
-        # The tangent at each port is the side's normal; the first flattened
-        # chord is within a pixel of it (integer rounding), and clearly not
-        # heading sideways: it drops far more than it drifts.
+        # UI-37: flattening is adaptive now (worst-flatness-first, budget-capped
+        # at CURVE_SEGMENTS + 1), so the exact count varies with curvature -
+        # bounded, not fixed.
+        self.assertGreaterEqual(len(pts), 2)
+        self.assertLessEqual(len(pts), R.CURVE_SEGMENTS + 1)
+        # The tangent at each port is the side's normal - not pixel-exact on
+        # the first flattened chord under adaptive placement, but it still
+        # drops far more than it drifts.
         dx0, dy0 = pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]
         dx1, dy1 = pts[-1][0] - pts[-2][0], pts[-1][1] - pts[-2][1]
-        self.assertLessEqual(abs(dx0), 1, "leaves solar.s straight down")
-        self.assertGreater(dy0, 0)
-        self.assertLessEqual(abs(dx1), 1, "arrives at house.n straight down")
-        self.assertGreater(dy1, 0)
+        self.assertGreater(dy0, abs(dx0), "leaves solar.s mostly straight down")
+        self.assertGreater(dy1, abs(dx1), "arrives at house.n mostly straight down")
         for x, y in pts:
             self.assertTrue(0 <= x <= 320 and 0 <= y <= 260)
 

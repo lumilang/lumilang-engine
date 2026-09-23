@@ -1377,15 +1377,8 @@ static int anchor_index(lv_obj_t **objs, int *n, lv_obj_t *o)
     return (*n)++;
 }
 
-/* HOW FAR A SIMPLIFIED ROUTE MAY MOVE, AS A PERCENTAGE OF ITS OWN STROKE -
- * never a pixel constant. `line_w` is stated in mm and dpi-resolved before it
- * reaches ld->width, so a fraction of it needs no second number per panel.
- * 10%, not the 25% the flow particle would allow: the particle is at its
- * quantisation floor from 5% up, so the binding consumer is the eye at full
- * opacity, where 10% holds the worst corner cut sub-pixel (0.50 px against
- * 25%'s 1.70) for nine tenths of the saving.
- * research/lvgl-polyline.md */
-#define LUMILANG_ROUTE_SIMPLIFY_PCT 10
+/* LUMILANG_ROUTE_SIMPLIFY_PCT is theme/lumilang_route.h's - shared with
+ * lumilang_route.c's adaptive flattening, one definition. */
 
 /* THINS ld->pt[] AND ld->n TOGETHER, never one without the other:
  * line_flow_point() walks this array by arc length, so a rewritten prefix
