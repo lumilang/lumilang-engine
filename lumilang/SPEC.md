@@ -734,6 +734,51 @@ A state change re-sets it without rebuilding the tree, the same fast path as
 `text`/`value`/`disabled` (`UI-41`). `w`, position and margin stay literal or
 class-conditional only.
 
+`h` alone may also be a computed **expression** in place of a bare state
+key:
+
+```json
+{ "t": "box", "h": { "expr": "slat0_h * 2" } }
+```
+
+A small arithmetic grammar (`+ - * / %`, comparisons, `? :`,
+`min`/`max`/`clamp`/`floor`/`ceil`/`round`/`abs`/`pow`, `cos`/`sin` in
+degrees) re-evaluates it whenever a name it reads changes. A bare word
+inside the expression is the same state-key binding the `$` form makes,
+usable in arithmetic; the reserved pair `i`/`total` is refused everywhere
+except inside a `repeat` template's own subtree — see below.
+
+### Repeat
+
+A `children` array entry may expand to several sibling instances of
+itself:
+
+```json
+{ "t": "box", "repeat": { "count": 9 }, "h": { "expr": "..." } }
+```
+
+The node `repeat` sits on is a **template**, built `count` times in the
+one array slot it occupies — 0 to 16, a literal integer so a document's
+node budget stays countable without evaluating anything. Building one
+instance binds `i` (0-indexed) and `total` (`== count`) into every `h`
+expression anywhere in that instance's own subtree, not only the template
+node's own `h` — a literal child several levels down may still read them.
+`repeat` does not nest, in itself or inside an `each` container's own row
+template: it generates one flat run of siblings, never a grid.
+
+`lumilang/examples/window-blinds/` is the worked example — nine slats from
+one template:
+
+```json
+{ "t": "box", "repeat": { "count": 9 },
+  "h": { "expr": "max(i*4+4, edge0+(i+1)*pitch) - max(i*4, edge0+i*pitch)" } }
+```
+
+`edge0` and `pitch` are two ordinary bound scalars, pushed once and shared
+by every instance; `i` alone picks out which slat's own edges the
+expression computes for it. Nine slats now cost two state pushes on a
+value change, not nine (`UI-47`).
+
 ### Lists
 
 A container may be built once per item of a state array:
