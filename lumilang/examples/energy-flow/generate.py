@@ -1,20 +1,14 @@
 #!/usr/bin/env python3
 """Generate energy-flow.lumi.json - three sources feeding a house.
 
-The worked example for `route` (UI-37) and `flow` (UI-36) together. Every
+The worked example for `route` (UI-37) and `flow` (UI-36) together: every
 link is a `line` with a `route`, so the document names no coordinate and
-the same file draws at any panel size; each carries a `flow` whose speed is
-the wattage it is bound to, and no duration.
+draws at any panel size; each carries a `flow` whose speed is the wattage
+it is bound to.
 
-A link carries the colour of what is on the end of it, and the three
-strokes are deliberately of different weights: `route_gap` is kept between
-PAINTED edges, so the daylight reads the same between a thick link and a
-thin one, and a flow's particle is twice its own stroke wide.
-
-The label and the flow read DIFFERENT keys: `solar_txt` is the formatted
-string a person reads, `solar_w` is the number the magnitude comes from.
-LumiLang has no number formatting - the server owns the screen, so the server
-owns the units - and a flow bound to a string is a flow at rest.
+The label and the flow read different keys: `solar_txt` is the formatted
+string a person reads, `solar_w` is the number the magnitude comes from -
+LumiLang has no number formatting, so the server owns the units.
 """
 import sys
 from pathlib import Path
@@ -38,11 +32,9 @@ def source(id_, label):
 
 
 def link(id_, peak):
-    """One source's link into the house. The connector is listed before both
-    of the elements it joins - it paints under them - and its own class
-    carries the stroke weight for the load that path can carry. `count` is
-    the number of particles at the TOP of the bound range, not a fixed
-    number of them."""
+    """One source's link into the house, listed before both elements it
+    joins so it paints under them. `count` is the particle count at the
+    TOP of the bound range, not a fixed number."""
     return {"t": "line", "id": f"{id_}_link", "s": f"link_{id_}",
             "route": {"from": f"{id_}.s", "to": "house.n"},
             "motion": {"kind": "flow", "count": 3,
@@ -51,8 +43,7 @@ def link(id_, peak):
 
 def build_doc():
     styles = {
-        # route_gap is set ONCE, on the container that hosts the routes;
-        # everything inside it inherits the clearance.
+        # route_gap set once, inherited by everything inside.
         "sheet": {"route_gap": "2.5mm", "pad": "3mm", "gap": "3mm"},
         "node": {"bg": "surface2", "radius": "3mm", "pad": "2mm"},
         "house": {"bg": "surface3", "radius": "3mm", "pad": "2mm"},
@@ -68,9 +59,9 @@ def build_doc():
             "t": "col", "s": "sheet", "w": "fill", "h": "fill",
             "justify": "between", "align": "center",
             "children": links + [
-                # A row of cards inside a column that fills the screen: the row states
-                # its own height, because a container whose height is its content
-                # and whose children fill it has nothing to measure.
+                # The row states its own height: a container whose height
+                # is its content and whose children fill it has nothing to
+                # measure.
                 {"t": "row", "w": "fill", "h": "14mm", "gap": "2mm",
                  "children": [source(i, label) for i, label, _, _, _ in SOURCES]},
                 {"t": "col", "id": "house", "s": "house", "w": "40mm",
@@ -83,9 +74,8 @@ def build_doc():
     }
 
 
-# `batt_w` is 0 on purpose: a dashboard is idle most of the time, so the
-# committed render is the resting state - a still track with nothing on it
-# and no animation running.
+# batt_w is 0 on purpose: a dashboard is idle most of the time, so the
+# committed render is the resting state.
 STATE = {"solar_w": 2400, "solar_txt": "2.4 kW",
          "mains_w": 900, "mains_txt": "0.9 kW",
          "batt_w": 0, "batt_txt": "idle",

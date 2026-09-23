@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Generate scale-gauge.lumi.json - a linear `scale`, no needles.
 
-The `scale` kind's other half (issue #363, UI-31): `horizontal_bottom` and
-pure tick graduations, where the shipped clock face is round and
-needle-bound. A linear scale's current value is a `bar` composed beside it,
-never a needle on the scale - LVGL's needle call is a no-op off the round
-modes, and lumilangcheck refuses a document that tries.
+The `scale` kind's other half (issue #363, UI-31): `horizontal_bottom`
+tick graduations, where the shipped clock face is round and needle-bound.
+A linear scale's value is a `bar` composed beside it - LVGL's needle call
+is a no-op off the round modes.
 """
 import sys
 from pathlib import Path

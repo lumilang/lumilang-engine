@@ -1,18 +1,10 @@
 #!/usr/bin/env python3
 """Generate bar-progress.lumi.json - a firmware download screen.
 
-The worked example for issue #332 started as a `bar` in a card with a label
-- proving the `generate.py` / `--check` / `render.sh` / `NOTES.md` pipeline
-against a node kind that already ships (`bar`). It carried a hardcoded
-`value: 62` and a hardcoded `"62%"` label: a picture of a download, not one.
-
-This is what an OTA screen plausibly shows while a firmware image is in
-flight (`panel/PARTITIONS.md`'s own OTA slots, `panel/base.txt`'s own
-version scheme): the version being fetched, bytes moved against the total,
-and the same percentage as a number - and every one of those three is a `$`
-binding now, not a literal, driven by `bar-progress.sequence.json` the way
-`espresso/`'s pour drives its readings. Speed/ETA is left off: three bound
-lines already fill a 320x240 card without a fourth.
+`bar`'s worked example for issue #332: version, bytes downloaded, and
+percent are each a `$` binding driven by `bar-progress.sequence.json`
+(`espresso/`'s pour uses the same shape), not a literal - so the bar
+actually climbs.
 """
 import sys
 from pathlib import Path
@@ -20,8 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
 
-# A plausible OTA image against panel/PARTITIONS.md's own esp32 slot
-# (1,900,544 B) - comfortably inside it, the way a real build is.
+# Inside panel/PARTITIONS.md's esp32 OTA slot (1,900,544 B).
 TOTAL_BYTES = 1_600_000
 VERSION = "v0.1.3"  # panel/base.txt is "0.1.2"; this is the next one
 
@@ -73,9 +64,8 @@ def _reading(pct):
     }
 
 
-# A slow, steady climb to 62% - the settled reading the original literal
-# document carried - stepped the way espresso's pour is: sixteen readings,
-# each a whole tick of real progress, not an interpolation between two.
+# A steady climb to 62%, sixteen whole ticks of progress (espresso's pour
+# is the same shape: no interpolation between readings).
 _PCT = [round(62 * (i + 1) / 16) for i in range(16)]
 SEQUENCE = [_reading(p) for p in _PCT]
 STATE = SEQUENCE[-1]

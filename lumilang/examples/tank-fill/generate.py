@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Generate tank-fill.lumi.json - `components.tank()` on its own (issue
 #774, UI-43): a closed `line` mixing two literal corner points with one
-`each`-generated wave, filled via the resolved class's own `fill_color`
-(decoupled from the stroke's `line_color`), animating for real off `tick`.
-Not espresso's card - a bare document proving the primitive stands alone,
-the role `line-gauge/` already plays for a bar-over-axis composite.
+`each`-generated wave, filled via `fill_color` (decoupled from the
+stroke's `line_color`), animating for real off `tick`. Bare, not
+espresso's card - the role `line-gauge/` plays for a bar-over-axis
+composite.
 """
 import sys
 from pathlib import Path
@@ -28,15 +28,12 @@ def build_doc():
         "styles": {
             "card": {"bg": "surface", "radius": "1.5mm", "pad": "1.2mm"},
             "title": {"font": "lg", "color": "fg"},
-            # The container standing in for the tank's own outline - a
-            # separate, ordinary stroked shape in issue #774's own design;
-            # a bordered box is the same idea for one fewer widget
-            # (`components.tank()`'s own docstring).
+            # The tank's outline: a bordered box, not a separate stroked
+            # shape (components.tank()'s own docstring).
             "outline": {"border_w": 1, "border": "outline",
                        "radius": "1mm"},
-            # `line_color` is the meniscus highlight; `fill_color` the
-            # body - decoupled colours, UI-43's own point (`poc_fill`
-            # always painted both with one colour).
+            # line_color is the meniscus highlight; fill_color the body -
+            # decoupled colours, UI-43's own point.
             "wave": {"line_color": "water", "fill_color": "water"},
         },
         "root": {

@@ -1,18 +1,11 @@
 #!/usr/bin/env python3
 """Generate carousel.lumi.json - a room picker, one card per swipe.
 
-`"snap": "child"` (SPEC.md section 3: "aligns the child nearest the
-container's start to it when the finger lifts, immediately") has had no real
-caller before this - only `lumilang/fixtures/each.lumi.json` and
-`each_paged.lumi.json` set it, on an `each`-bound list that scrolls
-*vertically*. This is the property's first worked example, and the shape
-`each` doesn't cover: a small, fixed, hand-authored set of cards scrolling
-*horizontally*, one full-width card per swipe, no `each` in sight.
-
-Real content, not lorem: a wall panel's room picker, the same `rooms`
-concept `each.lumi.json`'s own fixture already names, sized so a swipe
-never leaves a card half-shown. Tapping one emits `room.<id>`, the same
-`on.tap`/`emit` shape `each.lumi.json`'s row buttons use.
+First real caller of `"snap": "child"` (SPEC.md section 3) on a
+hand-authored, horizontally-scrolling card row - the two existing callers
+(`lumilang/fixtures/each.lumi.json`, `each_paged.lumi.json`) both scroll an
+`each`-bound list vertically instead. Tapping a card emits `room.<id>`, the
+same `on.tap`/`emit` shape those fixtures' row buttons use.
 """
 import sys
 from pathlib import Path
@@ -48,11 +41,9 @@ def build_doc():
         "id": "carousel",
         "styles": {
             "header": {"font": "lg", "color": "fg"},
-            # `w: "100%"` is the container's whole content box, one card
-            # per screen on purpose: `check_percent()` (lumilangcheck.py) skips
-            # a scrolling container by name, so five 100%-wide siblings
-            # overflowing the row (SPEC.md "Percent is of the content box")
-            # is exactly the shape a snap carousel wants, not a warning.
+            # w: "100%" of the row's content box, one card per screen -
+            # `check_percent()` skips a scrolling container by name, so the
+            # five-way overflow this implies is not a warning.
             "card": {"bg": "surface", "radius": "2mm", "pad": "3mm",
                      "w": "100%", "h": "fill",
                      "align": "center", "justify": "center", "gap": "1mm"},
