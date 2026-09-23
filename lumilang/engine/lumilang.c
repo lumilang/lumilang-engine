@@ -82,8 +82,6 @@ static void parsed_free(parsed_t *p)
 {
     luminode_free(p->doc);
     luminode_free(p->state);
-    free(p->doc_txt);
-    free(p->state_txt);
     names_free(&p->names);
     memset(p, 0, sizeof(*p));
 }
@@ -94,11 +92,12 @@ static esp_err_t parse_doc(const char *doc_json, const char *state_json, parsed_
     memset(p, 0, sizeof(*p));
     if (!doc_json) return ESP_ERR_INVALID_ARG;
 
-    p->doc_txt = dup_txt(doc_json);
-    if (!p->doc_txt) return ESP_ERR_NO_MEM;
-
     luminode_err_t err = LUMINODE_OK;
-    p->doc = luminode_parse(p->doc_txt, strlen(p->doc_txt), &err);
+    p->doc_len = strlen(doc_json);
+    p->doc_fingerprint = 1469598103934665603ULL;
+    for (size_t i = 0; i < p->doc_len; i++)
+        p->doc_fingerprint = (p->doc_fingerprint ^ (unsigned char) doc_json[i]) * 1099511628211ULL;
+    p->doc = luminode_parse(doc_json, p->doc_len, &err);
     if (!p->doc) {
         /* luminode separates "not well-formed" from "over a documented limit", so
          * a document that is valid JSON and simply too large says which. */
@@ -139,13 +138,10 @@ static esp_err_t parse_doc(const char *doc_json, const char *state_json, parsed_
     /* A state that will not parse is an ABSENT state, decided in exactly one
      * place because lumilang_render() leans on that. */
     if (state_json) {
-        p->state_txt = dup_txt(state_json);
-        if (p->state_txt) {
-            luminode_err_t serr = LUMINODE_OK;
-            p->state = luminode_parse(p->state_txt, strlen(p->state_txt), &serr);
-            if (!p->state)
-                ESP_LOGW(TAG, "state not read: %s", luminode_strerror(serr));
-        }
+        luminode_err_t serr = LUMINODE_OK;
+        p->state = luminode_parse(state_json, strlen(state_json), &serr);
+        if (!p->state)
+            ESP_LOGW(TAG, "state not read: %s", luminode_strerror(serr));
     }
     return ESP_OK;
 }
@@ -249,6 +245,10 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
  * long as the widgets that can emit it. */
 static luminode_doc_t *s_doc_owned, *s_state_owned;
 static names_t *s_names_owned;   /* one lifetime with the trees: parsed_t */
+static size_t s_pool_bytes;
+static int s_node_count;
+static uint64_t s_doc_fingerprint;
+static size_t s_doc_len;
 
 /* lumilang_internal.h's forward declaration, defined here now that
  * s_state_owned exists - a tick-driven per-frame point-expression anim
@@ -266,18 +266,17 @@ static double lumilang_live_state_lookup(void *user, const char *name, unsigned 
 }
 
 /* on_screen_deleted() is the only caller and carries the argument for why each
- * of these is safe to let go there. NOT used by lumilang_render(), which frees the
- * same things in a different order and keeps the text: on that path the text is
- * what DEV-9 rebuilds the previous screen from. */
+ * of these is safe to let go there. */
 static void forget_document(void)
 {
     luminode_free(s_doc_owned);
     luminode_free(s_state_owned);
     s_doc_owned = s_state_owned = NULL;
     names_free(&s_names_owned);
-    free(s_doc_txt);
-    free(s_state_txt);
-    s_doc_txt = s_state_txt = NULL;
+    s_pool_bytes = 0;
+    s_node_count = 0;
+    s_doc_fingerprint = 0;
+    s_doc_len = 0;
     s_lumip_describes_screen = false;
 }
 
@@ -300,7 +299,7 @@ static esp_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_report_
  * THE DOCUMENT MUST OUTLIVE THE CALL - freeing it at the end of the render
  * leaves those dangling, and it reads fine until something else allocates in
  * between: `espsim tree` reported names like "$E?$E?tle". */
-static void adopt_screen(lv_obj_t *scr, parsed_t *p, const lumilang_report_t *report)
+static void track_screen(lv_obj_t *scr, const lumilang_report_t *report)
 {
     lv_obj_add_event_cb(scr, on_screen_deleted, LV_EVENT_DELETE, NULL);
     s_tracked_scr = scr;
@@ -308,19 +307,6 @@ static void adopt_screen(lv_obj_t *scr, parsed_t *p, const lumilang_report_t *re
     /* Worth something only once the tree it describes is the tree on the glass.
      * A build that gave up halfway never reaches this line. */
     s_lumip_describes_screen = !s_lumip_unpatchable;
-
-    /* Tree, text and names move across together: ONE LIFETIME, see parsed_t. */
-    luminode_free(s_doc_owned);
-    luminode_free(s_state_owned);
-    names_free(&s_names_owned);
-    free(s_doc_txt);
-    free(s_state_txt);
-    s_doc_owned   = p->doc;
-    s_state_owned = p->state;
-    s_doc_txt     = p->doc_txt;
-    s_state_txt   = p->state_txt;
-    s_names_owned = p->names;
-    memset(p, 0, sizeof(*p));
 
     s_last_report = *report;
     s_have_last_report = true;
@@ -331,6 +317,23 @@ static void adopt_screen(lv_obj_t *scr, parsed_t *p, const lumilang_report_t *re
     s_key_bar = s_bar_inset;
     s_key_scale = s_scale;
     snprintf(s_key_shape, sizeof(s_key_shape), "%s", s_shape);
+}
+
+static void adopt_screen(lv_obj_t *scr, parsed_t *p, const lumilang_report_t *report)
+{
+    /* Tree and names move across together: ONE LIFETIME, see parsed_t. */
+    luminode_free(s_doc_owned);
+    luminode_free(s_state_owned);
+    names_free(&s_names_owned);
+    s_doc_owned   = p->doc;
+    s_state_owned = p->state;
+    s_names_owned = p->names;
+    s_pool_bytes  = p->pool_bytes;
+    s_node_count  = p->node_count;
+    s_doc_fingerprint = p->doc_fingerprint;
+    s_doc_len = p->doc_len;
+    memset(p, 0, sizeof(*p));
+    track_screen(scr, report);
 }
 
 /* The floor under DEV-9: the screen that was up is gone, its replacement was
@@ -821,6 +824,19 @@ static bool fast_patch(luminode_doc_t *state, int *moved)
     return true;
 }
 
+/* Static documents use a compact FNV-1a identity and byte length. This is
+ * only a document routing key: state always enters the parsed fast-patch
+ * path. A collision can delay a static replacement, so this optimisation is
+ * for trusted static documents, not hostile input. */
+static bool same_document(const char *json)
+{
+    if (!json || !s_doc_owned) return false;
+    size_t len = strlen(json);
+    uint64_t fp = 1469598103934665603ULL;
+    for (size_t i = 0; i < len; i++) fp = (fp ^ (unsigned char) json[i]) * 1099511628211ULL;
+    return len == s_doc_len && fp == s_doc_fingerprint;
+}
+
 /* The document arrives as a STRING this firmware did not compile in, and the
  * widget tree is instantiated from it. @req DEV-2 */
 esp_err_t lumilang_render(const char *doc_json, const char *state_json,
@@ -847,16 +863,14 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
      * memo is cleared here too. */
     when_memo_clear();
 
-    /* Both guards below ask this, and it is the one comparison here whose cost
-     * is the LENGTH OF THE DOCUMENT rather than a word. */
-    const bool doc_same = same_txt(s_doc_txt, doc_json);
+    const bool doc_same = same_document(doc_json);
 
     if (s_tracked_scr && s_tracked_scr == lv_screen_active() &&
         s_have_last_report &&
         s_key_w == disp_w && s_key_h == disp_h && s_key_dpi == s_dpi &&
         s_key_bar == s_bar_inset && s_key_scale == s_scale &&
         !strcmp(s_key_shape, s_shape) &&
-        doc_same && same_txt(s_state_txt, state_json)) {
+        doc_same && !state_json && !s_state_owned) {
         *report = s_last_report;
         return ESP_OK;
     }
@@ -874,18 +888,12 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
         s_key_w == disp_w && s_key_h == disp_h && s_key_dpi == s_dpi &&
         s_key_bar == s_bar_inset && s_key_scale == s_scale &&
         !strcmp(s_key_shape, s_shape) && doc_same) {
-        /* An luminode tree points into the text it was parsed from, and that text
-         * is what s_state_txt has to be from here on. One copy, not two. */
-        char *st_txt = state_json ? dup_txt(state_json) : NULL;
-        luminode_doc_t *st = NULL;
-        if (st_txt) st = luminode_parse(st_txt, strlen(st_txt), NULL);
+        luminode_doc_t *st = state_json ? luminode_parse(state_json, strlen(state_json), NULL) : NULL;
         int moved = 0;
         if (st || !state_json) {
             if (fast_patch(st, &moved)) {
                 luminode_free(s_state_owned);
                 s_state_owned = st;
-                free(s_state_txt);
-                s_state_txt = st_txt;
                 /* Settle now, so a dump taken straight after a render describes
                  * it; LVGL lays out only what was invalidated. Not at all when
                  * no setter fired, which is a render with no work in it. */
@@ -898,9 +906,6 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
             }
             luminode_free(st);
         }
-        /* Only reached when the patch was refused; the success path adopted
-         * `st_txt` and returned. */
-        free(st_txt);
     }
 
     /* Before anything on the glass is touched, so a document that fits no panel
@@ -919,15 +924,13 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
     /* Two orderings, and ONE QUESTION decides which: can this file put the
      * screen on the glass back if the replacement is refused?
      *
-     * IT CAN when the screen is one it built and it still holds the text it was
-     * built from. The old tree is then deleted FIRST, into a pool that no
-     * longer holds it - two trees resident at once peaked well above what the
-     * finished screen needs, and deleting the old out from under the new
-     * fragmented what was left. A refusal rebuilds from the held text.
+     * IT CAN when the screen is one it built and it still holds its compact
+     * parsed tree. The old widgets are deleted FIRST; the compact tree stays
+     * only long enough to rebuild it if the replacement is refused.
      *
-     * IT CANNOT for somebody else's screen, or when dup_txt() ran out of heap;
-     * then the replacement is built beside it. @req CAP-1 @req DEV-9 */
-    bool restorable = old && old == s_tracked_scr && s_doc_txt;
+     * IT CANNOT for somebody else's screen; then the replacement is built
+     * beside it. @req CAP-1 @req DEV-9 */
+    bool restorable = old && old == s_tracked_scr && s_doc_owned;
     if (!restorable) {
         err = build_screen(scr, &p, report);
         if (err != ESP_OK) {
@@ -949,47 +952,34 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
         lv_screen_load(scr);
         lv_obj_delete(old);
         layers_clear();
-        /* The trees go; the TEXT stays, because DEV-9's restore below re-parses
-         * it - the one place the two halves of a parsed document are
-         * deliberately not one lifetime, and it works because luminode_free()
-         * does not touch the text it was handed. */
-        luminode_free(s_doc_owned);
-        luminode_free(s_state_owned);
-        s_doc_owned = s_state_owned = NULL;
-        names_free(&s_names_owned);
-
         err = build_screen(scr, &p, report);
         if (err != ESP_OK) {
             parsed_free(&p);
-            /* The previous document goes back up in its place, laid out and
-             * scrolled to where the person left it. @req DEV-9 */
+            /* The previous compact tree goes back up in its place, laid out
+             * and scrolled to where the person left it. @req DEV-9 */
             lv_obj_clean(scr);
             layers_clear();
             style_ground(scr);
-            parsed_t q;
+            parsed_t q = { .doc = s_doc_owned, .state = s_state_owned,
+                           .names = s_names_owned, .pool_bytes = s_pool_bytes,
+                           .node_count = s_node_count, .doc_fingerprint = s_doc_fingerprint,
+                           .doc_len = s_doc_len };
             lumilang_report_t back;
-            esp_err_t restore = parse_doc(s_doc_txt, s_state_txt, &q);
-            if (restore == ESP_OK) {
-                restore = build_screen(scr, &q, &back);
-                if (restore != ESP_OK) parsed_free(&q);
-            }
+            esp_err_t restore = build_screen(scr, &q, &back);
             if (restore == ESP_OK) {
                 ESP_LOGW(TAG, "the previous screen is back up (%d nodes) after "
                               "its replacement was refused (%s)",
                          back.nodes, esp_err_to_name(err));
-                adopt_screen(scr, &q, &back);   /* the held text is still true */
+                track_screen(scr, &back);
             } else {
                 ESP_LOGE(TAG, "the previous screen would not go back up either "
                               "(%s); saying so on the glass",
                          esp_err_to_name(restore));
                 reason_screen(scr, err, restore);
-                /* The text no longer describes a screen that fits, and the
-                 * report no longer describes the glass. */
-                free(s_doc_txt);
-                free(s_state_txt);
-                s_doc_txt = s_state_txt = NULL;
+                /* The held tree no longer describes a screen that fits, and
+                 * the report no longer describes the glass. */
+                forget_document();
                 s_have_last_report = false;
-                s_lumip_describes_screen = false;
                 lv_obj_add_event_cb(scr, on_screen_deleted, LV_EVENT_DELETE, NULL);
                 s_tracked_scr = scr;
             }

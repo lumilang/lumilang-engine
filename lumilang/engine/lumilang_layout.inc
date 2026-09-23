@@ -78,7 +78,7 @@ static double mm_of(lumiv_t v)
  * takes length_of(). Issue #65. @req UI-7 */
 static int32_t size_of(lumiv_t v, int32_t dflt)
 {
-    if (lumiv_type(v) == LUMIN_INT) return v.d->node[v.h].v.num;   /* px */
+    if (lumiv_type(v) == LUMIN_INT) return luminode_int(v.d, v.h);   /* px */
     if (lumiv_is_str(v)) {
         switch (lumiv_vocab(v)) {
         case LUMIVV_FILL: return lv_pct(100);
@@ -103,7 +103,7 @@ static int32_t size_of(lumiv_t v, int32_t dflt)
 static int32_t length_of(ctx_t *c, lumiv_t v, int key, const char *what,
                          int32_t dflt)
 {
-    if (lumiv_type(v) == LUMIN_INT) return v.d->node[v.h].v.num;   /* px */
+    if (lumiv_type(v) == LUMIN_INT) return luminode_int(v.d, v.h);   /* px */
     if (lumiv_is_str(v)) {
         if (lumiv_vocab(v) == LUMIVV_MM) return mm_to_px(mm_of(v));
         unsigned len = 0;

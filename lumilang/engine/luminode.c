@@ -36,11 +36,14 @@ const char *luminode_strerror(luminode_err_t e)
 
 typedef struct {
     const char      *text;
-    const jsmntok_t *tok;
+    jsmntok_t       *tok;
     int              ntok;
     luminode_doc_t     *doc;
     unsigned         cap;        /* nodes allocated */
     unsigned         ucap;       /* unknown-member slots allocated */
+    uint16_t        *pool_hash;  /* token index + 1, transient */
+    unsigned         pool_slots;
+    unsigned         pool_at;
     int              depth;
     luminode_err_t      err;
 } conv_t;
@@ -81,6 +84,85 @@ static int span_has_escape(const char *p, unsigned len)
     return 0;
 }
 
+static int token_needs_pool(const char *text, const jsmntok_t *tok, int ti)
+{
+    const jsmntok_t *t = &tok[ti];
+    unsigned len = (unsigned) (t->end - t->start);
+    if (t->type == JSMN_STRING)
+        return t->size == 0 || lumilang_key_id(text + t->start, len) == LUMIK_UNKNOWN;
+    if (t->type != JSMN_PRIMITIVE) return 0;
+    const char *p = text + t->start;
+    int32_t ignored;
+    return !(len == 4 && !memcmp(p, "true", 4))
+        && !(len == 5 && !memcmp(p, "false", 5))
+        && !(len == 4 && !memcmp(p, "null", 4))
+        && !int_of_span(p, len, &ignored);
+}
+
+static uint16_t *pool_prepare(const char *text, const jsmntok_t *tok, int ntok,
+                              unsigned *slots_out, unsigned *bytes_out,
+                              luminode_err_t *err)
+{
+    unsigned total = 0;
+    for (int ti = 0; ti < ntok; ti++) {
+        if (!token_needs_pool(text, tok, ti)) continue;
+        unsigned n = (unsigned) (tok[ti].end - tok[ti].start);
+        if (total > LUMINODE_MAX_TEXT - n) { *err = LUMINODE_E_TOO_BIG; return NULL; }
+        total += n;
+    }
+    /* Keep the caller's allocation/free contract while append-only conversion
+     * needs no transient lookup table. */
+    uint16_t *token = malloc(sizeof *token);
+    if (!token) { *err = LUMINODE_E_NOMEM; return NULL; }
+    *slots_out = 0;
+    *bytes_out = total;
+    return token;
+}
+
+/* Adds one raw span to the exact-sized pool. jsmn's otherwise-unused `size`
+ * field on leaves records the pool offset plus one while the transient table
+ * is live; start/end stay untouched for collision-checked comparisons. */
+static void pool_add(conv_t *c, int ti, uint16_t *off, uint16_t *len)
+{
+    unsigned n = (unsigned) (c->tok[ti].end - c->tok[ti].start);
+    if (c->pool_at > c->doc->text_len || n > (unsigned) c->doc->text_len - c->pool_at) {
+        c->err = LUMINODE_E_TOO_BIG;
+        *off = *len = 0;
+        return;
+    }
+    *off = (uint16_t) c->pool_at;
+    *len = (uint16_t) n;
+    memcpy((char *) c->doc->text + c->pool_at, c->text + c->tok[ti].start, n);
+    c->pool_at += n;
+}
+
+static void pool_node_add(conv_t *c, int ti, luminode_t *n)
+{
+    uint16_t off, len;
+    pool_add(c, ti, &off, &len);
+    n->payload = (uint32_t) off | ((uint32_t) len << 16);
+}
+
+
+static void conv_string(conv_t *c, luminode_t *n, int ti, int vkey,
+                        unsigned start, unsigned end)
+{
+    const char *p = c->text + start;
+    unsigned len = end - start;
+    n->meta = LUMIN_STRING;
+    pool_node_add(c, ti, n);
+    if (span_has_escape(p, len)) { n->meta |= LUMINODE_F_ESCAPED; return; }
+    if (vkey <= LUMIK_UNKNOWN) return;
+    int vocab = lumilang_classify(vkey, p, len);
+    if (vocab > LUMIVV_FREE && vocab < LUMIVV_PX) {
+        n->payload = (uint32_t) vocab;
+        n->meta = LUMINODE_STRING_WORD;
+    } else if (vocab == LUMIVV_PX) n->meta = LUMINODE_STRING_PX;
+    else if (vocab == LUMIVV_MM)  n->meta = LUMINODE_STRING_MM;
+    else if (vocab == LUMIVV_PCT) n->meta = LUMINODE_STRING_PCT;
+    else if (vocab == LUMIVV_HEX) n->meta = LUMINODE_STRING_HEX;
+}
+
 /* Convert the value at token index `ti`. `key` is the member id when this
  * value is an object member, and `vkey` is the key whose vocabulary applies —
  * they differ inside an array, where the element has no key of its own but
@@ -103,10 +185,11 @@ static int conv(conv_t *c, int ti, int key, int vkey, uint16_t *out)
 
     switch (t->type) {
     case JSMN_OBJECT: {
-        n->type = LUMIN_OBJECT;
+        n->meta = LUMIN_OBJECT;
         uint16_t prev = 0;
         for (int m = 0; m < t->size; m++) {
             if (i >= c->ntok) { c->err = LUMINODE_E_SYNTAX; c->depth--; return -1; }
+            int key_ti = i;
             const jsmntok_t *kt = &c->tok[i];
             if (kt->type != JSMN_STRING) { c->err = LUMINODE_E_SYNTAX; c->depth--; return -1; }
             const char *kp = c->text + kt->start;
@@ -120,57 +203,44 @@ static int conv(conv_t *c, int ti, int key, int vkey, uint16_t *out)
             if (kid_id == LUMIK_UNKNOWN && c->doc->n_unknown < c->ucap) {
                 luminode_unknown_t *u = &c->doc->unknown[c->doc->n_unknown++];
                 u->node = child;
-                u->off = (uint16_t) kt->start;
-                u->len = (uint16_t) klen;
+                pool_add(c, key_ti, &u->off, &u->len);
             }
             if (span_has_escape(kp, klen))
-                c->doc->node[child].flags |= LUMINODE_F_KEY_ESC;
+                c->doc->node[child].meta |= LUMINODE_F_KEY_ESC;
             if (prev) c->doc->node[prev].sib = child;
-            else      c->doc->node[h].kid = child;
+            else      c->doc->node[h].meta |= LUMINODE_F_CHILD;
             prev = child;
         }
         break;
     }
     case JSMN_ARRAY: {
-        n->type = LUMIN_ARRAY;
+        n->meta = LUMIN_ARRAY;
         uint16_t prev = 0;
         for (int m = 0; m < t->size; m++) {
             uint16_t child = 0;
             i = conv(c, i, LUMIK_NONE, vkey, &child);
             if (i < 0) { c->depth--; return -1; }
             if (prev) c->doc->node[prev].sib = child;
-            else      c->doc->node[h].kid = child;
+            else      c->doc->node[h].meta |= LUMINODE_F_CHILD;
             prev = child;
         }
         break;
     }
-    case JSMN_STRING: {
-        n->type = LUMIN_STRING;
-        n->v.span.off = (uint16_t) start;
-        n->v.span.len = (uint16_t) (end - start);
-        const char *p = c->text + start;
-        unsigned len = end - start;
-        if (span_has_escape(p, len)) n->flags |= LUMINODE_F_ESCAPED;
-        /* An escaped span is never classified: every word and every value
-         * syntax the schema states is plain ASCII, so an escape cannot be
-         * one, and decoding it here would mean a copy on the hot path. */
-        else if (vkey > LUMIK_UNKNOWN)
-            n->vocab = (uint8_t) lumilang_classify(vkey, p, len);
+    case JSMN_STRING:
+        conv_string(c, n, ti, vkey, start, end);
         break;
-    }
     case JSMN_PRIMITIVE: {
         const char *p = c->text + start;
         unsigned len = end - start;
-        if (len == 4 && !memcmp(p, "true", 4))       n->type = LUMIN_TRUE;
-        else if (len == 5 && !memcmp(p, "false", 5)) n->type = LUMIN_FALSE;
-        else if (len == 4 && !memcmp(p, "null", 4))  n->type = LUMIN_NULL;
+        if (len == 4 && !memcmp(p, "true", 4))       n->meta = LUMIN_TRUE;
+        else if (len == 5 && !memcmp(p, "false", 5)) n->meta = LUMIN_FALSE;
+        else if (len == 4 && !memcmp(p, "null", 4))  n->meta = LUMIN_NULL;
         else {
             int32_t v;
-            if (int_of_span(p, len, &v)) { n->type = LUMIN_INT; n->v.num = v; }
+            if (int_of_span(p, len, &v)) { n->meta = LUMIN_INT; n->payload = (uint32_t) v; }
             else {
-                n->type = LUMIN_NUMBER;
-                n->v.span.off = (uint16_t) start;
-                n->v.span.len = (uint16_t) len;
+                n->meta = LUMIN_NUMBER;
+                pool_node_add(c, ti, n);
             }
         }
         break;
@@ -246,32 +316,44 @@ luminode_doc_t *luminode_parse(const char *text, size_t len, luminode_err_t *err
         free(tok); *err = LUMINODE_E_SYNTAX; return NULL;
     }
 
-    /* 3. one allocation for everything retained: the header, the nodes and
-     *    the unknown-member list, both sized by count_caps() to what this
-     *    document holds rather than to an upper bound. @req CAP-3 */
+    /* 3. The permanent form owns only data a renderer can still read: typed
+     *    nodes, unknown names, and a deduplicated pool of string/non-integer
+     *    literal bytes. The input itself may leave as soon as this returns.
+     *    @req FMT-2 @req CAP-3 */
     unsigned ucap;
     unsigned cap = count_caps(text, tok, ntok, &ucap);
+    unsigned slots, pool_bytes;
+    luminode_err_t perr = LUMINODE_OK;
+    uint16_t *pool_hash = pool_prepare(text, tok, ntok, &slots, &pool_bytes, &perr);
+    if (!pool_hash) { free(tok); *err = perr; return NULL; }
 
     size_t sz = sizeof(luminode_doc_t)
               + (size_t) cap * sizeof(luminode_t)
-              + (size_t) ucap * sizeof(luminode_unknown_t);
+              + (size_t) ucap * sizeof(luminode_unknown_t)
+              + pool_bytes;
     unsigned char *block = calloc(1, sz);
-    if (!block) { free(tok); *err = LUMINODE_E_NOMEM; return NULL; }
+    if (!block) { free(pool_hash); free(tok); *err = LUMINODE_E_NOMEM; return NULL; }
 
     luminode_doc_t *d = (luminode_doc_t *) block;
-    d->text     = text;
-    d->text_len = (uint16_t) len;
+    d->text     = (const char *) (block + sizeof(luminode_doc_t)
+                                  + (size_t) cap * sizeof(luminode_t)
+                                  + (size_t) ucap * sizeof(luminode_unknown_t));
+    d->text_len = (uint16_t) pool_bytes;
     d->node     = (luminode_t *) (block + sizeof(luminode_doc_t));
     d->unknown  = (luminode_unknown_t *) (block + sizeof(luminode_doc_t)
                                        + (size_t) cap * sizeof(luminode_t));
     d->n = 1;                                     /* index 0 is LUMIN_NONE */
 
-    conv_t c = { text, tok, ntok, d, cap, ucap, 0, LUMINODE_OK };
+    memset(pool_hash, 0, (size_t) slots * sizeof *pool_hash);
+    conv_t c = { text, tok, ntok, d, cap, ucap, pool_hash, slots, 0, 0, LUMINODE_OK };
     uint16_t root = 0;
     int rc = conv(&c, 0, LUMIK_NONE, LUMIK_NONE, &root);
+    free(pool_hash);
     free(tok);                                    /* the tokens are scratch */
 
-    if (rc < 0) { free(block); *err = c.err ? c.err : LUMINODE_E_SYNTAX; return NULL; }
+    if (rc < 0 || c.err || c.pool_at != pool_bytes) {
+        free(block); *err = c.err ? c.err : LUMINODE_E_SYNTAX; return NULL;
+    }
     return d;
 }
 
@@ -282,9 +364,16 @@ void luminode_free(luminode_doc_t *d) { free(d); }
 const char *luminode_span(const luminode_doc_t *d, uint16_t h, unsigned *len)
 {
     const luminode_t *n = &d->node[h];
-    if (n->type != LUMIN_STRING && n->type != LUMIN_NUMBER) { if (len) *len = 0; return NULL; }
-    if (len) *len = n->v.span.len;
-    return d->text + n->v.span.off;
+    unsigned raw_type = n->meta & LUMINODE_TYPE_MASK;
+    int type = luminode_type(d, h);
+    if (type != LUMIN_STRING && type != LUMIN_NUMBER) { if (len) *len = 0; return NULL; }
+    if (raw_type == LUMINODE_STRING_WORD) {
+        const char *name = lumilang_value_name((int) n->payload);
+        if (len) *len = name ? (unsigned) strlen(name) : 0u;
+        return name;
+    }
+    if (len) *len = n->payload >> 16;
+    return d->text + (uint16_t) n->payload;
 }
 
 const char *luminode_key_span(const luminode_doc_t *d, uint16_t h, unsigned *len)
@@ -307,8 +396,8 @@ const char *luminode_key_span(const luminode_doc_t *d, uint16_t h, unsigned *len
 
 uint16_t luminode_get(const luminode_doc_t *d, uint16_t obj, int key)
 {
-    if (d->node[obj].type != LUMIN_OBJECT) return 0;
-    for (uint16_t k = d->node[obj].kid; k; k = d->node[k].sib)
+    if (luminode_type(d, obj) != LUMIN_OBJECT) return 0;
+    for (uint16_t k = luminode_first(d, obj); k; k = luminode_next(d, k))
         if (d->node[k].key == key) return k;
     return 0;
 }
@@ -316,7 +405,7 @@ uint16_t luminode_get(const luminode_doc_t *d, uint16_t obj, int key)
 unsigned luminode_len(const luminode_doc_t *d, uint16_t h)
 {
     unsigned c = 0;
-    for (uint16_t k = d->node[h].kid; k; k = d->node[k].sib) c++;
+    for (uint16_t k = luminode_first(d, h); k; k = luminode_next(d, k)) c++;
     return c;
 }
 
@@ -408,9 +497,10 @@ static int decode(const char *p, unsigned len, char *buf, size_t cap)
 
 int luminode_str_copy(const luminode_doc_t *d, uint16_t h, char *buf, size_t cap)
 {
-    const luminode_t *n = &d->node[h];
-    if (n->type != LUMIN_STRING) return -1;
-    return decode(d->text + n->v.span.off, n->v.span.len, buf, cap);
+    if (luminode_type(d, h) != LUMIN_STRING) return -1;
+    unsigned len = 0;
+    const char *text = luminode_span(d, h, &len);
+    return text ? decode(text, len, buf, cap) : -1;
 }
 
 int luminode_key_copy(const luminode_doc_t *d, uint16_t h, char *buf, size_t cap)

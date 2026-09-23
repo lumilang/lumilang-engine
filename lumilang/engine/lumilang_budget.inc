@@ -284,17 +284,17 @@ int lumilang_fit_nodes(void)
     return (int) (free_now / LUMILANG_NODE_BYTES_TYPICAL);
 }
 
-/* An luminode document is a node array OVER a text it does not own, so text and
- * tree are ONE UNIT and this struct is where that becomes true. Everything that
- * can refuse a document without looking at the pool happens in parse_doc(),
- * because lumilang_render() has to know before it has given anything up; the live
- * check stays in budget_check(). */
+/* An luminode document owns its compact strings, so a parsed_t is self-contained.
+ * Everything that can refuse a document without looking at the pool happens in
+ * parse_doc(), because lumilang_render() has to know before it has given anything
+ * up; the live check stays in budget_check(). */
 typedef struct {
-    char        *doc_txt, *state_txt;   /* owned; the trees point into them */
     luminode_doc_t *doc, *state;
     names_t     *names;         /* the ids, notes and verbs the widgets keep */
     size_t pool_bytes;
     int node_count;
+    uint64_t doc_fingerprint;
+    size_t doc_len;
 } parsed_t;
 
 /* plug.c and lumilang_render() leave nothing cached; the exception is a container
@@ -366,4 +366,3 @@ static esp_err_t budget_check(const parsed_t *p)
     }
     return ESP_OK;
 }
-

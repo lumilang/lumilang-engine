@@ -99,10 +99,9 @@ static void restore_scroll(lv_obj_t *o)
  * the press went to is gone when the release arrives, which presents as "the
  * button did nothing" while the screen looks correct.
  *
- * The retained TEXT has a second job, which is why it and not the parsed
- * document is kept: DEV-9's restore re-parses it. */
+ * The retained parsed document has a second job: DEV-9 rebuilds directly from
+ * it after a refused replacement. */
 static lv_obj_t *s_tracked_scr;        /* NULL when this file has no screen */
-static char *s_doc_txt, *s_state_txt;
 static int32_t s_key_w, s_key_h, s_key_bar;
 static int s_key_dpi;
 static float s_key_scale;
@@ -129,21 +128,6 @@ static void on_screen_deleted(lv_event_t *e)
         layers_clear();
         forget_document();
     }
-}
-
-static bool same_txt(const char *a, const char *b)
-{
-    if (!a || !b) return a == b;
-    return !strcmp(a, b);
-}
-
-static char *dup_txt(const char *s)
-{
-    if (!s) return NULL;
-    size_t n = strlen(s) + 1;
-    char *c = malloc(n);
-    if (c) memcpy(c, s, n);
-    return c;                            /* NULL on failure: no skip, no harm */
 }
 
 /* A copy and not the caller's pointer: the caller owns a stack variable, gone

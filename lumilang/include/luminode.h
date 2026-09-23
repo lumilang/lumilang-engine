@@ -1,6 +1,6 @@
 /*
- * luminode — a lumilang document as a flat array of 12-byte typed nodes over the
- * text it was parsed from, with every key and every closed-vocabulary value
+ * luminode — a lumilang document as a flat array of 12-byte typed nodes over an
+ * owned compact string pool, with every key and every closed-vocabulary value
  * already resolved to an integer.
  *
  * @req FMT-2
@@ -17,13 +17,13 @@
  *
  *     JSON text --jsmn--> tokens --generated mapping--> luminode array
  *        |                (transient, freed)                |
- *        +----------- retained: text + luminode array ----------+
+ *        +------ retained: string pool + luminode array --------+
  *
- * jsmn tokenises and allocates nothing: a token is {type, start, end, size}
- * over the original text. The token array is scratch and is freed before
- * `luminode_parse()` returns. What is retained is the text and the node array,
- * and every string in the document is a span into the former rather than a
- * copy — which is the whole reason this is smaller than a DOM.
+ * jsmn tokenises over the caller's text. Its token array is scratch and is
+ * freed before `luminode_parse()` returns. The retained tree owns an exact,
+ * deduplicated pool of strings, unknown member names and non-integer number
+ * literals; every span points into that pool, so the caller may release the
+ * input immediately.
  *
  * WHY THE KEYS AND VALUES ARE INTEGERS
  *
@@ -68,18 +68,16 @@
  * turns it into a double is the identity test. So no float support is pulled
  * into the firmware by this file.
  *
- * NO STRING COPIES
+ * COMPACT STRING POOL
  *
- * A string is `{off, len}` into the text. Where the text contains a JSON
- * escape the node is flagged `LUMINODE_F_ESCAPED` and the raw span is NOT the
- * value — `luminode_str_copy()` decodes into a caller's buffer, and it and
- * `luminode_key_copy()` are the only functions here that write a byte of string
- * anywhere.
+ * A string is an offset and length into the owned pool.
+ * Escaped input is flagged and its raw span is not decoded.
+ * Copy accessors decode strings and escaped unknown keys into caller output.
  *
- * A MEMBER NAME WITH AN ESCAPE IN IT IS ALWAYS "UNKNOWN"
+ * A MEMBER NAME WITH AN ESCAPE IN IT IS ALWAYS UNKNOWN
  *
- * Keys are matched on the document's raw bytes, so `"tex\u0074"` does not
- * resolve to `text` — it resolves to `LUMIK_UNKNOWN`, and its span is kept.
+ * Keys are matched on raw input bytes, so an escaped spelling resolves as unknown
+ * and retains its span for reporting.
  * That is safe rather than merely tolerable: matching on raw bytes can miss a
  * key, and it can never resolve one to the WRONG id, which is the failure
  * that would matter. The node is flagged `LUMINODE_F_KEY_ESC`, and
@@ -101,6 +99,7 @@
 #define LUMINODE_H
 
 #include <stddef.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include "generated/lumilang_ids.h"
 
@@ -116,40 +115,44 @@ typedef enum {
     LUMIN_OBJECT,
 } luminode_type_t;
 
-#define LUMINODE_F_ESCAPED  0x01u   /* the value span contains a JSON escape */
-#define LUMINODE_F_KEY_ESC  0x02u   /* the MEMBER NAME contains a JSON escape */
+#define LUMINODE_TYPE_MASK  0x0fu
+#define LUMINODE_F_ESCAPED  0x10u
+#define LUMINODE_F_KEY_ESC  0x20u
+#define LUMINODE_F_CHILD    0x40u
+#define LUMINODE_STRING_WORD 9u
+#define LUMINODE_STRING_PX   10u
+#define LUMINODE_STRING_MM   11u
+#define LUMINODE_STRING_PCT  12u
+#define LUMINODE_STRING_HEX  13u
+_Static_assert(LUMILANG_N_SYNTAXES == 4 && LUMIVV_PX + 3 == LUMIVV_HEX,
+               "compact luminode string subtypes track generated syntax ids");
 
 #define LUMINODE_MAX_TEXT   65535u
 #define LUMINODE_MAX_NODES  65534u
 #define LUMINODE_MAX_DEPTH  32
 
-/* 12 bytes. `key` and `vocab` are one byte each, which the generated header
- * asserts is enough for the schema as it stands. */
+/* Eight naturally-aligned bytes. Preorder makes first-child implicit;
+ * closed-vocabulary strings name generated flash through LUMIVV_* payloads. */
 typedef struct {
-    uint16_t kid;      /* first child, 0 = none */
-    uint16_t sib;      /* next sibling, 0 = none */
-    union {
-        struct { uint16_t off, len; } span;
-        int32_t num;
-    } v;
-    uint8_t key;       /* LUMIK_* when this value is an object member */
-    uint8_t type;      /* luminode_type_t */
-    uint8_t vocab;     /* LUMIVV_* when the value is in a closed vocabulary */
-    uint8_t flags;     /* LUMINODE_F_* */
+    uint32_t payload;  /* int32, {pool offset,length}, or LUMIVV_* */
+    uint16_t sib;
+    uint8_t key;
+    uint8_t meta;      /* type plus LUMINODE_F_* */
 } luminode_t;
+_Static_assert(sizeof(luminode_t) == 8, "luminode_t must stay compact");
 
 /* An object member whose name the schema does not know. Kept so section 10's
  * `ignored_props` can NAME it; a well-formed document produces none. */
 typedef struct {
     uint16_t node;     /* the member's value node */
-    uint16_t off, len; /* the member's NAME, as a span into the text */
+    uint16_t off, len; /* the member's NAME, as a span into the pool */
 } luminode_unknown_t;
 
 typedef struct luminode_doc luminode_doc_t;
 
 struct luminode_doc {
-    const char      *text;
-    uint16_t         text_len;
+    const char      *text;      /* owned string/literal pool */
+    uint16_t         text_len;  /* pool bytes */
     uint16_t         n;          /* nodes used, including the index-0 sentinel */
     uint16_t         n_unknown;
     uint16_t         _pad;
@@ -167,9 +170,9 @@ typedef enum {
     LUMINODE_E_NOMEM,
 } luminode_err_t;
 
-/* Parse `text`, which must remain alive and unchanged for the life of the
- * document and is NOT owned, modified or freed here. Returns NULL on failure
- * and sets *err. The caller frees the result with luminode_free(). */
+/* Parse caller-owned `text` into a self-contained document. The input is read
+ * only during this call and is never modified, retained or freed here. Returns
+ * NULL on failure and sets *err. The caller frees the result with luminode_free(). */
 luminode_doc_t *luminode_parse(const char *text, size_t len, luminode_err_t *err);
 void         luminode_free(luminode_doc_t *d);
 
@@ -181,17 +184,29 @@ static inline uint16_t luminode_root(const luminode_doc_t *d) { return d->n > 1 
 static inline const luminode_t *luminode_at(const luminode_doc_t *d, uint16_t h)
 { return &d->node[h]; }
 static inline int luminode_type(const luminode_doc_t *d, uint16_t h)
-{ return d->node[h].type; }
+{ unsigned type = d->node[h].meta & LUMINODE_TYPE_MASK;
+  return type >= LUMINODE_STRING_WORD ? LUMIN_STRING : (int) type; }
 static inline uint16_t luminode_first(const luminode_doc_t *d, uint16_t h)
-{ return d->node[h].kid; }
+{ return (d->node[h].meta & LUMINODE_F_CHILD) ? (uint16_t) (h + 1u) : 0u; }
 static inline uint16_t luminode_next(const luminode_doc_t *d, uint16_t h)
 { return d->node[h].sib; }
 static inline int luminode_key(const luminode_doc_t *d, uint16_t h)
 { return d->node[h].key; }
 static inline int luminode_vocab(const luminode_doc_t *d, uint16_t h)
-{ return d->node[h].vocab; }
+{ unsigned type = d->node[h].meta & LUMINODE_TYPE_MASK;
+  if (type == LUMINODE_STRING_WORD) return (int) d->node[h].payload;
+  if (type == LUMINODE_STRING_PX) return LUMIVV_PX;
+  if (type == LUMINODE_STRING_MM) return LUMIVV_MM;
+  if (type == LUMINODE_STRING_PCT) return LUMIVV_PCT;
+  if (type == LUMINODE_STRING_HEX) return LUMIVV_HEX;
+  return LUMIVV_FREE; }
+static inline unsigned luminode_flags(const luminode_doc_t *d, uint16_t h)
+{ return d->node[h].meta & (LUMINODE_F_ESCAPED | LUMINODE_F_KEY_ESC); }
+static inline int32_t luminode_int(const luminode_doc_t *d, uint16_t h)
+{ return (int32_t) d->node[h].payload; }
 
-/* The raw span. For a string this is the text between the quotes, undecoded:
+/* The raw span. For a string this is the input between the quotes, undecoded,
+ * stored in the document-owned pool:
  * check LUMINODE_F_ESCAPED, or use luminode_str_copy(), before treating it as the
  * value. Returns NULL for a node that has no span. */
 const char *luminode_span(const luminode_doc_t *d, uint16_t h, unsigned *len);

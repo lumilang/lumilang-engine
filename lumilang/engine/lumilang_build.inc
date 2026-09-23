@@ -874,13 +874,7 @@ static void build_line_needle_value(ctx_t *c, line_draw_t *ld, lumiv_t needle,
                                     lv_obj_t *o, int32_t w, int32_t h)
 {
     lumiv_t val = lumiv_get(needle, LUMIK_VALUE);
-    ld->n_min = 0;
-    ld->n_max = 100;
-    if (lumiv_is_obj(val)) {
-        lumiv_t a = lumiv_get(val, LUMIK_MIN), b = lumiv_get(val, LUMIK_MAX);
-        if (lumiv_ok(a)) ld->n_min = lumiv_int(a, 0);
-        if (lumiv_ok(b)) ld->n_max = lumiv_int(b, 100);
-    }
+    resolve_bound_range(val, &ld->n_min, &ld->n_max);
     lumiv_t resolved = bound(c, val);
     int32_t v = lumiv_is_num(resolved) ? lumiv_int(resolved, ld->n_min) : ld->n_min;
     ld->cur_value = v;

@@ -24,14 +24,14 @@ static inline lumiv_t lumiv_of(const luminode_doc_t *d, uint16_t h)
 { lumiv_t v; v.d = h ? d : NULL; v.h = h; return v; }
 
 static inline bool lumiv_ok(lumiv_t v)   { return v.d != NULL && v.h != 0; }
-static inline int  lumiv_type(lumiv_t v) { return lumiv_ok(v) ? v.d->node[v.h].type : (int) LUMIN_NONE; }
+static inline int  lumiv_type(lumiv_t v) { return lumiv_ok(v) ? luminode_type(v.d, v.h) : (int) LUMIN_NONE; }
 static inline bool lumiv_is_str(lumiv_t v)  { return lumiv_type(v) == LUMIN_STRING; }
 static inline bool lumiv_is_obj(lumiv_t v)  { return lumiv_type(v) == LUMIN_OBJECT; }
 static inline bool lumiv_is_arr(lumiv_t v)  { return lumiv_type(v) == LUMIN_ARRAY; }
 static inline bool lumiv_is_true(lumiv_t v) { return lumiv_type(v) == LUMIN_TRUE; }
 static inline bool lumiv_is_bool(lumiv_t v) { int t = lumiv_type(v); return t == LUMIN_TRUE || t == LUMIN_FALSE; }
 static inline bool lumiv_is_num(lumiv_t v)  { int t = lumiv_type(v); return t == LUMIN_INT || t == LUMIN_NUMBER; }
-static inline int  lumiv_vocab(lumiv_t v)   { return lumiv_ok(v) ? v.d->node[v.h].vocab : (int) LUMIVV_FREE; }
+static inline int  lumiv_vocab(lumiv_t v)   { return lumiv_ok(v) ? luminode_vocab(v.d, v.h) : (int) LUMIVV_FREE; }
 static inline int  lumiv_key(lumiv_t v)     { return lumiv_ok(v) ? v.d->node[v.h].key : (int) LUMIK_NONE; }
 
 static inline lumiv_t lumiv_get(lumiv_t obj, int key)
@@ -44,8 +44,8 @@ static inline lumiv_t lumiv_get(lumiv_t obj, int key)
  * name and a state key. CASE-SENSITIVE. */
 static lumiv_t lumiv_get_name(lumiv_t obj, const char *name, unsigned len)
 {
-    if (!lumiv_ok(obj) || obj.d->node[obj.h].type != LUMIN_OBJECT || !name) return lumiv_none();
-    for (uint16_t k = obj.d->node[obj.h].kid; k; k = obj.d->node[k].sib) {
+    if (!lumiv_ok(obj) || luminode_type(obj.d, obj.h) != LUMIN_OBJECT || !name) return lumiv_none();
+    for (uint16_t k = luminode_first(obj.d, obj.h); k; k = luminode_next(obj.d, k)) {
         unsigned klen = 0;
         const char *ks = luminode_key_span(obj.d, k, &klen);
         if (ks && klen == len && !memcmp(ks, name, len)) return lumiv_of(obj.d, k);
@@ -54,7 +54,7 @@ static lumiv_t lumiv_get_name(lumiv_t obj, const char *name, unsigned len)
 }
 
 static inline lumiv_t lumiv_first(lumiv_t v)
-{ return lumiv_ok(v) ? lumiv_of(v.d, v.d->node[v.h].kid) : lumiv_none(); }
+{ return lumiv_ok(v) ? lumiv_of(v.d, luminode_first(v.d, v.h)) : lumiv_none(); }
 static inline lumiv_t lumiv_next(lumiv_t v)
 { return lumiv_ok(v) ? lumiv_of(v.d, v.d->node[v.h].sib) : lumiv_none(); }
 
@@ -67,7 +67,7 @@ static unsigned lumiv_len(lumiv_t v)
 static lumiv_t lumiv_at(lumiv_t v, unsigned i)
 {
     if (!lumiv_ok(v)) return lumiv_none();
-    for (uint16_t k = v.d->node[v.h].kid; k; k = v.d->node[k].sib)
+    for (uint16_t k = luminode_first(v.d, v.h); k; k = luminode_next(v.d, k))
         if (i-- == 0) return lumiv_of(v.d, k);
     return lumiv_none();
 }
@@ -103,9 +103,8 @@ static const char *lumiv_text(lumiv_t v, char *buf, size_t cap)
 static double lumiv_dbl(lumiv_t v)
 {
     if (!lumiv_ok(v)) return 0;
-    const luminode_t *n = &v.d->node[v.h];
-    if (n->type == LUMIN_INT) return (double) n->v.num;
-    if (n->type == LUMIN_NUMBER) {
+    if (luminode_type(v.d, v.h) == LUMIN_INT) return (double) luminode_int(v.d, v.h);
+    if (luminode_type(v.d, v.h) == LUMIN_NUMBER) {
         char buf[32];
         unsigned len = 0;
         const char *p = luminode_span(v.d, v.h, &len);
@@ -120,10 +119,9 @@ static double lumiv_dbl(lumiv_t v)
 static int32_t lumiv_int(lumiv_t v, int32_t dflt)
 {
     if (!lumiv_ok(v)) return dflt;
-    const luminode_t *n = &v.d->node[v.h];
-    if (n->type == LUMIN_INT) return n->v.num;
+    if (luminode_type(v.d, v.h) == LUMIN_INT) return luminode_int(v.d, v.h);
     /* Fractional, or out of int32_t range. A plugin's STATE can hold one. */
-    if (n->type == LUMIN_NUMBER) return (int32_t) lumiv_dbl(v);
+    if (luminode_type(v.d, v.h) == LUMIN_NUMBER) return (int32_t) lumiv_dbl(v);
     return dflt;
 }
 

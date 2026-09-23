@@ -1227,7 +1227,7 @@ bool lumilang_line_flow_state(lv_obj_t *line, uint32_t *phase_ms, uint32_t *loop
  * lumilang/route.py); this is its glue. The routed lines are a table of
  * pointers, their anchors are read live before every refresh, and the router
  * runs only when the fingerprint of those rectangles changed. Ids point into
- * the document's retained text and the elements are found lazily - a
+ * the document's retained string pool and the elements are found lazily - a
  * connector is listed before its targets exist. */
 /* The router's input, gathered from the registered lines: one anchor per
  * distinct element, one route each, and the widest `route_gap` any carries. */

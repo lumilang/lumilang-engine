@@ -124,18 +124,21 @@ void lumilang_node_verbs(lv_obj_t *obj, const char **tap, const char **change)
 
 /* A node's `id`, a `note` and an `emit` verb OUTLIVE THE BUILD, and an luminode
  * string is a span with no NUL, so these three and only these are copied out.
- * Not by punching a NUL over the closing quote, which breaks same_txt() and
- * DEV-9's re-parse; not into `.bss`, which is scarce here. */
+ * Not by punching a NUL over the closing quote, which would corrupt another
+ * span; not into `.bss`, which is scarce here. */
 typedef struct names_s { char *buf; size_t cap, at; } names_t;
 
 static size_t names_needed(const luminode_doc_t *d)
 {
     size_t n = 0;
     for (uint16_t h = 1; h < d->n; h++) {
-        const luminode_t *v = &d->node[h];
-        if (v->type != LUMIN_STRING) continue;
-        if (v->key == LUMIK_ID || v->key == LUMIK_NOTE || v->key == LUMIK_EMIT)
-            n += (size_t) v->v.span.len + 1;
+        if (luminode_type(d, h) != LUMIN_STRING) continue;
+        int key = luminode_key(d, h);
+        if (key == LUMIK_ID || key == LUMIK_NOTE || key == LUMIK_EMIT) {
+            unsigned len = 0;
+            (void) luminode_span(d, h, &len);
+            n += (size_t) len + 1;
+        }
     }
     return n;
 }
@@ -177,7 +180,7 @@ static const char *name_of(ctx_t *c, lumiv_t v)
     const char *sp = lumiv_span(v, &len);
     if (!sp) return NULL;
 
-    if (!(v.d->node[v.h].flags & LUMINODE_F_ESCAPED)) {
+    if (!(luminode_flags(v.d, v.h) & LUMINODE_F_ESCAPED)) {
         for (size_t at = 0; at < n->at; at += strlen(n->buf + at) + 1) {
             size_t have = strlen(n->buf + at);
             if (have == len && !memcmp(n->buf + at, sp, len)) return n->buf + at;
