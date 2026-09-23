@@ -313,6 +313,18 @@ static void reveal_start(lv_obj_t *o, lumilang_display_t disp)
     lv_anim_start(&a);
 }
 
+/* Shared with apply_bound_value() (lumilang_build.inc, below build()): a bound
+ * value's own declared range, defaulting 0-100 when `val` states none. */
+static void resolve_bound_range(lumiv_t val, int32_t *min, int32_t *max)
+{
+    *min = 0; *max = 100;
+    if (lumiv_is_obj(val)) {
+        lumiv_t a = lumiv_get(val, LUMIK_MIN), b = lumiv_get(val, LUMIK_MAX);
+        if (lumiv_ok(a)) *min = lumiv_int(a, 0);
+        if (lumiv_ok(b)) *max = lumiv_int(b, 100);
+    }
+}
+
 /* @req UI-36 - `flow` on a `line`: `count` particles, the loop period from
  * the bound `value` through the model. Declared is counted; drawn only where
  * the class draws it. A stated `value` that will not read as a number falls
@@ -323,12 +335,8 @@ static void apply_flow(ctx_t *c, lv_obj_t *o, line_draw_t *ld, lumiv_t mo, lumil
     int32_t cnt = lumiv_int(lumiv_get(mo, LUMIK_COUNT), 3);
     cnt = cnt < 1 ? 1 : cnt > 8 ? 8 : cnt;
     lumiv_t val = lumiv_get(mo, LUMIK_VALUE);
-    int32_t min = 0, max = 100;
-    if (lumiv_is_obj(val)) {
-        lumiv_t a = lumiv_get(val, LUMIK_MIN), b = lumiv_get(val, LUMIK_MAX);
-        if (lumiv_ok(a)) min = lumiv_int(a, 0);
-        if (lumiv_ok(b)) max = lumiv_int(b, 100);
-    }
+    int32_t min, max;
+    resolve_bound_range(val, &min, &max);
     lumiv_t n = lumiv_ok(val) ? bound(c, val) : lumiv_none();
     if (lumiv_ok(val) && !lumiv_is_num(n))
         ESP_LOGW(TAG, "flow: bound value is not a number; drawn at rest");
@@ -1292,96 +1300,84 @@ static void set_clip_flag(lv_obj_t *o, bool hosts_children, bool want)
     else lv_obj_remove_flag(o, LV_OBJ_FLAG_USER_3);
 }
 
-static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
+/* build() decides one node's own construction, layout, value/text, actions
+ * and motion inline; the five helpers below (through apply_actions()) each
+ * pull one of those self-contained concerns out to stay under this file's
+ * new-function CCN gate (tools/complexcheck.py, 15) rather than add more to
+ * build()'s own already-grandfathered count. Extraction only - no behaviour
+ * moved across a call. */
+
+static void apply_cols(ctx_t *c, lumiv_t node, const char *tname, unsigned tlen,
+                        flow_t *flow, int *grid_cols, int *grid_rows)
 {
-    lumiv_t tv = P(c, node, LUMIK_T);
-    if (!lumiv_is_str(tv)) return NULL;
-    const int t = lumiv_vocab(tv);
-    unsigned tlen = 0;
-    const char *tname = lumiv_span(tv, &tlen);
-
-    /* Recorded BEFORE the early return: a node hidden right now builds nothing,
-     * so a later state that unhides it is a widget appearing out of nothing. */
-    lumiv_t hid = P(c, node, LUMIK_HIDDEN);
-    bool is_hidden = lumiv_ok(hid) && (lumiv_is_true(hid) || truthy(c, hid));
-    if (state_binding(hid)) lumip_add(c, NULL, hid, LUMIP_COND, is_hidden);
-    if (is_hidden) return NULL;
-
-    lv_obj_t *o = NULL;
-    bool container = false, is_spacer = false, hosts_children = false;
-    /* Set in the construction branches below, not re-tested as its own
-     * `||` expression where it is used (build()'s own CCN gate). @req UI-32 */
-    bool value_display = false;
-    flow_t flow = FLOW_NONE;
-    int grid_cols = 0, grid_rows = 0;
-
-    if (t == LUMIVV_ROW || t == LUMIVV_COL || t == LUMIVV_BOX) {
-        o = lv_obj_create(parent); container = hosts_children = true;
-        if (t == LUMIVV_ROW) flow = FLOW_ROW;
-        else if (t == LUMIVV_COL) flow = FLOW_COL;
-
-        /* A row's and nowhere else: on a `col` it would mean a second fill
-         * order, and a language with two of those is one where a reader has to
-         * work out which this node is in. lumilangcheck.py refuses it earlier. */
-        lumiv_t cv = P(c, node, LUMIK_COLS);
-        if (lumiv_ok(cv) && flow != FLOW_ROW) {
-            ESP_LOGW(TAG, "'cols' on a %.*s is not read here; it is a row's",
-                     (int) tlen, tname);
+    /* A row's and nowhere else: on a `col` it would mean a second fill
+     * order, and a language with two of those is one where a reader has to
+     * work out which this node is in. lumilangcheck.py refuses it earlier. */
+    lumiv_t cv = P(c, node, LUMIK_COLS);
+    if (lumiv_ok(cv) && *flow != FLOW_ROW) {
+        ESP_LOGW(TAG, "'cols' on a %.*s is not read here; it is a row's",
+                 (int) tlen, tname);
+        c->rep->ignored_props++;
+    } else if (lumiv_ok(cv)) {
+        int n = lumiv_int(cv, 0);
+        if (n < 1 || n > LUMILANG_GRID_MAX_COLS) {
+            ESP_LOGW(TAG, "cols %d is outside 1..%d; laid out as a row",
+                     n, LUMILANG_GRID_MAX_COLS);
             c->rep->ignored_props++;
-        } else if (lumiv_ok(cv)) {
-            int n = lumiv_int(cv, 0);
-            if (n < 1 || n > LUMILANG_GRID_MAX_COLS) {
-                ESP_LOGW(TAG, "cols %d is outside 1..%d; laid out as a row",
-                         n, LUMILANG_GRID_MAX_COLS);
-                c->rep->ignored_props++;
-            } else if ((grid_rows = grid_row_count(c, node, n)) > LUMILANG_GRID_MAX_ROWS) {
-                /* Refused, not clamped: clamping would stack every child past
-                 * the last row on top of the ones in it, which reads as a fault
-                 * somewhere else. The dump reports cols 0. */
-                ESP_LOGW(TAG, "cols %d needs %d rows and %d is the bound; "
-                         "laid out as a row", n, grid_rows, LUMILANG_GRID_MAX_ROWS);
-                c->rep->ignored_props++;
-                grid_rows = 0;
-            } else {
-                grid_cols = n;
-                flow = FLOW_GRID;
-            }
+        } else if ((*grid_rows = grid_row_count(c, node, n)) > LUMILANG_GRID_MAX_ROWS) {
+            /* Refused, not clamped: clamping would stack every child past
+             * the last row on top of the ones in it, which reads as a fault
+             * somewhere else. The dump reports cols 0. */
+            ESP_LOGW(TAG, "cols %d needs %d rows and %d is the bound; "
+                     "laid out as a row", n, *grid_rows, LUMILANG_GRID_MAX_ROWS);
+            c->rep->ignored_props++;
+            *grid_rows = 0;
+        } else {
+            *grid_cols = n;
+            *flow = FLOW_GRID;
         }
+    }
+}
+
+/* The per-node-kind lv_*_create() dispatch, plus the handful of out-flags
+ * each kind sets at construction time. Returns NULL for a `t` the schema
+ * does not know - build() builds the unknown-type placeholder itself,
+ * since that path returns early and skips the rest of build() entirely. */
+static lv_obj_t *create_node_obj(ctx_t *c, lv_obj_t *parent, lumiv_t node, int t,
+                                  const char *tname, unsigned tlen,
+                                  bool *container, bool *hosts_children,
+                                  bool *is_spacer, bool *value_display,
+                                  flow_t *flow, int *grid_cols, int *grid_rows)
+{
+    lv_obj_t *o;
+    if (t == LUMIVV_ROW || t == LUMIVV_COL || t == LUMIVV_BOX) {
+        o = lv_obj_create(parent); *container = *hosts_children = true;
+        if (t == LUMIVV_ROW) *flow = FLOW_ROW;
+        else if (t == LUMIVV_COL) *flow = FLOW_COL;
+        apply_cols(c, node, tname, tlen, flow, grid_cols, grid_rows);
     } else if (t == LUMIVV_SPACER) {
-        o = lv_obj_create(parent); container = true; is_spacer = true;
+        o = lv_obj_create(parent); *container = true; *is_spacer = true;
     } else if (t == LUMIVV_LABEL)  o = lv_label_create(parent);
-    else if (t == LUMIVV_BUTTON)   { o = lv_button_create(parent); container = hosts_children = true; }
-    else if (t == LUMIVV_ARC)      { o = lv_arc_create(parent); hosts_children = true; flow = FLOW_CENTER; value_display = true; }
-    else if (t == LUMIVV_BAR)      { o = lv_bar_create(parent); value_display = true; }
+    else if (t == LUMIVV_BUTTON)   { o = lv_button_create(parent); *container = *hosts_children = true; }
+    else if (t == LUMIVV_ARC)      { o = lv_arc_create(parent); *hosts_children = true; *flow = FLOW_CENTER; *value_display = true; }
+    else if (t == LUMIVV_BAR)      { o = lv_bar_create(parent); *value_display = true; }
     else if (t == LUMIVV_SLIDER)   o = lv_slider_create(parent);
     else if (t == LUMIVV_TOGGLE)   o = lv_switch_create(parent);
-    else if (t == LUMIVV_SCALE)    { o = lv_scale_create(parent); value_display = true; }
+    else if (t == LUMIVV_SCALE)    { o = lv_scale_create(parent); *value_display = true; }
     /* No lv_line_create(): a `line` draws itself onto a plain lv_obj
      * (build_line_points() below registers the LV_EVENT_DRAW_MAIN handler
      * that does it), the same primitive LVGL's own lv_scale.c ticks use.
      * @req UI-29 */
-    else if (t == LUMIVV_LINE)     { o = lv_obj_create(parent); value_display = true; }
-    else {
-        /* A `t` the schema does not know arrives as LUMIVV_FREE: a visible
-         * placeholder, named, rather than dropped. */
-        ESP_LOGW(TAG, "unknown node type '%.*s' — placeholder", (int) tlen, tname);
-        c->rep->unknown_types++;
-        o = batch_rearm(lv_obj_create(parent));
-        lv_obj_set_size(o, 24, 24);
-        lv_obj_set_style_bg_color(o, lumilang_token("danger"), LV_PART_MAIN);
-        batch_finish(o);
-        return o;
-    }
+    else if (t == LUMIVV_LINE)     { o = lv_obj_create(parent); *value_display = true; }
+    else return NULL;
+    return o;
+}
 
-    /* Every lv_*_create() ends in lv_obj_class_init_obj(), which turns style
-     * refreshing back on; one re-arm covers all of them. */
-    batch_rearm(o);
-
-    c->rep->nodes++;
-
-    /* An arc's track, a slider's knob and a switch's indicator are LVGL PARTS,
-     * which lv_theme_default reaches directly - styling the container does not
-     * touch them. apply_style_obj() runs after this. @req UI-11 */
+/* An arc's track, a slider's knob and a switch's indicator are LVGL PARTS,
+ * which lv_theme_default reaches directly - styling the container does not
+ * touch them. apply_style_obj() runs after this, from build(). @req UI-11 */
+static void apply_kind_part_styles(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
+{
     if (t == LUMIVV_ARC) {
         lv_obj_set_style_arc_color(o, lumilang_token("surface3"), LV_PART_MAIN);
         lv_obj_set_style_arc_color(o, lumilang_token("accent"), LV_PART_INDICATOR);
@@ -1442,6 +1438,89 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
         lv_obj_set_style_line_color(o, lumilang_token("fg"), LV_PART_INDICATOR);
         lv_obj_set_style_line_color(o, lumilang_token("muted"), LV_PART_ITEMS);
     }
+}
+
+/* SPEC.md section 2 gives arc/bar/slider/toggle one generic bound `value` -
+ * `scale` is the one exception (build_scale(), called from build() - a dial
+ * has a RANGE, not one number). @req UI-31 */
+static void apply_bound_value(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
+{
+    lumiv_t val = P(c, node, LUMIK_VALUE);
+    if (!lumiv_ok(val)) return;
+    lumiv_t n = bound(c, val);
+    int32_t min, max;
+    resolve_bound_range(val, &min, &max);
+    int32_t v = lumiv_is_num(n) ? lumiv_int(n, min) : min;
+    lumip_kind_t k = 0;
+    if (t == LUMIVV_ARC)    { lv_arc_set_range(o, min, max);    lv_arc_set_value(o, v); k = LUMIP_VALUE_ARC; }
+    if (t == LUMIVV_BAR)    { lv_bar_set_range(o, min, max);    lv_bar_set_value(o, v, LV_ANIM_OFF); k = LUMIP_VALUE_BAR; }
+    if (t == LUMIVV_SLIDER) { lv_slider_set_range(o, min, max); lv_slider_set_value(o, v, LV_ANIM_OFF); k = LUMIP_VALUE_SLIDER; }
+    if (t == LUMIVV_TOGGLE) { if (v) lv_obj_add_state(o, LV_STATE_CHECKED); k = LUMIP_VALUE_TOGGLE; }
+    /* Only when a widget actually took the number. The range is the
+     * document's and does not move, so the patch re-sets the value alone.
+     */
+    if (k && state_binding(val)) lumip_add_value(c, o, val, k, v);
+}
+
+static void apply_actions(ctx_t *c, lv_obj_t *o, lumiv_t node)
+{
+    lumiv_t on = P(c, node, LUMIK_ON);
+    if (!lumiv_ok(on)) return;
+    const char *tap = action_verb(c, o, lumiv_get(on, LUMIK_TAP));
+    const char *hold = action_verb(c, o, lumiv_get(on, LUMIK_HOLD));
+    const char *chg = action_verb(c, o, lumiv_get(on, LUMIK_CHANGE));
+    if (tap || hold) {
+        /* Including a bare row or box the document hung an action on. */
+        lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
+    }
+    if (tap)  lv_obj_add_event_cb(o, on_tap, LV_EVENT_CLICKED, (void *) tap);
+    if (hold) lv_obj_add_event_cb(o, on_hold, LV_EVENT_LONG_PRESSED, (void *) hold);
+    if (chg)  lv_obj_add_event_cb(o, on_change, LV_EVENT_VALUE_CHANGED, (void *) chg);
+}
+
+static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
+{
+    lumiv_t tv = P(c, node, LUMIK_T);
+    if (!lumiv_is_str(tv)) return NULL;
+    const int t = lumiv_vocab(tv);
+    unsigned tlen = 0;
+    const char *tname = lumiv_span(tv, &tlen);
+
+    /* Recorded BEFORE the early return: a node hidden right now builds nothing,
+     * so a later state that unhides it is a widget appearing out of nothing. */
+    lumiv_t hid = P(c, node, LUMIK_HIDDEN);
+    bool is_hidden = lumiv_ok(hid) && (lumiv_is_true(hid) || truthy(c, hid));
+    if (state_binding(hid)) lumip_add(c, NULL, hid, LUMIP_COND, is_hidden);
+    if (is_hidden) return NULL;
+
+    lv_obj_t *o = NULL;
+    bool container = false, is_spacer = false, hosts_children = false;
+    bool value_display = false;
+    flow_t flow = FLOW_NONE;
+    int grid_cols = 0, grid_rows = 0;
+
+    o = create_node_obj(c, parent, node, t, tname, tlen, &container,
+                         &hosts_children, &is_spacer, &value_display,
+                         &flow, &grid_cols, &grid_rows);
+    if (!o) {
+        /* A `t` the schema does not know arrives as LUMIVV_FREE: a visible
+         * placeholder, named, rather than dropped. */
+        ESP_LOGW(TAG, "unknown node type '%.*s' — placeholder", (int) tlen, tname);
+        c->rep->unknown_types++;
+        o = batch_rearm(lv_obj_create(parent));
+        lv_obj_set_size(o, 24, 24);
+        lv_obj_set_style_bg_color(o, lumilang_token("danger"), LV_PART_MAIN);
+        batch_finish(o);
+        return o;
+    }
+
+    /* Every lv_*_create() ends in lv_obj_class_init_obj(), which turns style
+     * refreshing back on; one re-arm covers all of them. */
+    batch_rearm(o);
+
+    c->rep->nodes++;
+
+    apply_kind_part_styles(c, o, node, t);
 
     /* Before anything else, so the log reads top-down like the document. The
      * `when` patches too: a key nobody reads is just as unread inside one. */
@@ -1607,26 +1686,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
     if (container && !is_spacer) apply_scroll(c, o, node);
 
     /* --- value and text --- */
-    lumiv_t val = P(c, node, LUMIK_VALUE);
-    if (lumiv_ok(val)) {
-        lumiv_t n = bound(c, val);
-        int32_t min = 0, max = 100;
-        if (lumiv_is_obj(val)) {
-            lumiv_t a = lumiv_get(val, LUMIK_MIN), b = lumiv_get(val, LUMIK_MAX);
-            if (lumiv_ok(a)) min = lumiv_int(a, 0);
-            if (lumiv_ok(b)) max = lumiv_int(b, 100);
-        }
-        int32_t v = lumiv_is_num(n) ? lumiv_int(n, min) : min;
-        lumip_kind_t k = 0;
-        if (t == LUMIVV_ARC)    { lv_arc_set_range(o, min, max);    lv_arc_set_value(o, v); k = LUMIP_VALUE_ARC; }
-        if (t == LUMIVV_BAR)    { lv_bar_set_range(o, min, max);    lv_bar_set_value(o, v, LV_ANIM_OFF); k = LUMIP_VALUE_BAR; }
-        if (t == LUMIVV_SLIDER) { lv_slider_set_range(o, min, max); lv_slider_set_value(o, v, LV_ANIM_OFF); k = LUMIP_VALUE_SLIDER; }
-        if (t == LUMIVV_TOGGLE) { if (v) lv_obj_add_state(o, LV_STATE_CHECKED); k = LUMIP_VALUE_TOGGLE; }
-        /* Only when a widget actually took the number. The range is the
-         * document's and does not move, so the patch re-sets the value alone.
-         */
-        if (k && state_binding(val)) lumip_add_value(c, o, val, k, v);
-    }
+    apply_bound_value(c, o, node, t);
 
     /* --- scale: ticks, zero extra objects --
      * @req UI-31. `scale` carries no single `value` of its own - a dial has
@@ -1640,19 +1700,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
     build_text(c, o, node, t);
 
     /* --- actions --- */
-    lumiv_t on = P(c, node, LUMIK_ON);
-    if (lumiv_ok(on)) {
-        const char *tap = action_verb(c, o, lumiv_get(on, LUMIK_TAP));
-        const char *hold = action_verb(c, o, lumiv_get(on, LUMIK_HOLD));
-        const char *chg = action_verb(c, o, lumiv_get(on, LUMIK_CHANGE));
-        if (tap || hold) {
-            /* Including a bare row or box the document hung an action on. */
-            lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
-        }
-        if (tap)  lv_obj_add_event_cb(o, on_tap, LV_EVENT_CLICKED, (void *) tap);
-        if (hold) lv_obj_add_event_cb(o, on_hold, LV_EVENT_LONG_PRESSED, (void *) hold);
-        if (chg)  lv_obj_add_event_cb(o, on_change, LV_EVENT_VALUE_CHANGED, (void *) chg);
-    }
+    apply_actions(c, o, node);
 
     /* A value DISPLAY takes no press. LVGL makes arc and bar clickable in
      * their constructors, SPEC.md section 2 divides them the way LVGL does
