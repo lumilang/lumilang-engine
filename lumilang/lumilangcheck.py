@@ -124,8 +124,8 @@ def jsonschema_or_none():
 
 # --- schema -----------------------------------------------------------------
 
-def _oneof_causes(e):
-    """The sub-errors worth reporting for a `oneOf` failure on `$defs/node`:
+def _union_causes(e):
+    """The sub-errors worth reporting for a tagged-union failure on `$defs/node`:
     the one branch whose own `t` matched, or one synthesized enum message
     when none did, de-duplicated either way."""
     if not e.context:
@@ -167,7 +167,7 @@ def check_schema(doc, problems):
     validator = jsonschema.Draft202012Validator(schema)
     for e in sorted(validator.iter_errors(doc), key=lambda e: list(e.path)):
         where = "/".join(str(x) for x in e.path) or "(root)"
-        for sub in _oneof_causes(e):
+        for sub in _union_causes(e):
             sub_where = where
             if sub is not e and sub.path:
                 sub_where = "/".join(str(x) for x in list(e.path) + list(sub.path))

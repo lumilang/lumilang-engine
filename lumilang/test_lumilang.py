@@ -137,11 +137,15 @@ def lumilang_src_and_schema():
     return src, schema["$defs"]
 
 
+def node_variants(defs):
+    """The selected subtype reference from each readable t-dispatch arm."""
+    return [arm["then"] for arm in defs["node"]["allOf"]]
+
+
 def node_property_union(defs):
-    """Every property any node kind may carry - the union across
-    `$defs/node`'s `oneOf` branches."""
+    """Every property any node kind may carry."""
     out = set()
-    for branch in defs["node"]["oneOf"]:
+    for branch in node_variants(defs):
         out |= set(defs[branch["$ref"].rsplit("/", 1)[-1]]["properties"])
     return out
 
@@ -1033,13 +1037,114 @@ def test_line_all_three_shapes_together(fail):
              "message")
 
 
+
+def _nodes(node):
+    yield node
+    for child in node.get("children", []):
+        yield from _nodes(child)
+
+
+def document_nodes(doc):
+    yield from _nodes(doc["root"])
+    for layer in doc.get("layers", []):
+        yield from _nodes(layer["root"])
+
+
+def test_node_union_is_disjoint(fail):
+    """The t-dispatch validates one closed subtype per literal tag."""
+    _, defs = lumilang_src_and_schema()
+    node = defs["node"]
+    arms = node.get("allOf")
+    if not arms or "anyOf" in node:
+        fail("$defs/node must use the t-dispatch allOf")
+        return
+    kinds = []
+    for arm, branch in zip(arms, node_variants(defs)):
+        tag = arm.get("if", {}).get("properties", {}).get("t", {}).get("const")
+        required = arm.get("if", {}).get("required")
+        name = branch["$ref"].rsplit("/", 1)[-1]
+        variant = defs[name]
+        if required != ["t"] or tag != variant["properties"]["t"].get("const"):
+            fail(f"{name} is not dispatched by its own required literal t")
+            return
+        kinds.append(tag)
+    if len(kinds) != len(set(kinds)):
+        fail(f"node variants share a t discriminator: {kinds}")
+        return
+    if node.get("properties", {}).get("t", {}).get("enum") != kinds:
+        fail(f"node's closed t enum differs from variants {kinds}")
+        return
+
+    corpus = FIXTURES + sorted((HERE / "examples").glob("*/*.lumi.json"))
+    for path in corpus:
+        doc = json.loads(path.read_text())
+        if problems(lumilangcheck.check_schema, doc):
+            fail(f"{path.relative_to(ROOT)} is refused by the node dispatch")
+            continue
+        unknown = [n.get("t") for n in document_nodes(doc)
+                   if n.get("t") not in kinds]
+        if unknown:
+            fail(f"{path.relative_to(ROOT)} has node kinds outside dispatch: "
+                 f"{unknown}")
+
+    malformed = json.loads(FIXTURES[0].read_text())
+    malformed["root"]["t"] = "not-a-lumilang-node"
+    if not any(k == "schema" for k, _ in
+               problems(lumilangcheck.check_schema, malformed)):
+        fail("an unknown node t must still be refused by the node dispatch")
+
+
+def test_style_ref_union_is_disjoint(fail):
+    """A style reference's JSON type selects one recursive anyOf arm."""
+    _, defs = lumilang_src_and_schema()
+    style = defs["style_ref"]
+    branches = style.get("anyOf")
+    if not branches or "oneOf" in style:
+        fail("style_ref must use its disjoint anyOf union")
+        return
+    refs = [branches[0].get("$ref"), branches[2].get("$ref")]
+    types = [defs["name"].get("type"), branches[1].get("type"),
+             defs["style_if"].get("type")]
+    if (refs != ["#/$defs/name", "#/$defs/style_if"] or
+            types != ["string", "array", "object"]):
+        fail(f"style_ref alternatives are not string/array/object: {types}")
+        return
+    items = branches[1].get("items", {})
+    item_branches = items.get("anyOf")
+    item_refs = ([b.get("$ref") for b in item_branches]
+                 if item_branches else [])
+    if not item_branches or "oneOf" in items:
+        fail("style_ref list items must use their disjoint anyOf union")
+    elif item_refs != ["#/$defs/name", "#/$defs/style_if"]:
+        fail("style_ref item alternatives are not name/style_if")
+
+
+def test_line_point_unions_are_disjoint(fail):
+    """Line point and coordinate alternatives have distinct JSON types."""
+    _, defs = lumilang_src_and_schema()
+    points = defs["node_line"]["properties"]["points"]["items"]
+    branches = points.get("anyOf")
+    if not branches or "oneOf" in points:
+        fail("line points must use their array/object anyOf union")
+        return
+    if [b.get("type") for b in branches] != ["array", "object"]:
+        fail("line point alternatives are not array/object")
+        return
+    coordinate = branches[0]["items"]
+    coordinate_branches = coordinate.get("anyOf")
+    if not coordinate_branches or "oneOf" in coordinate:
+        fail("line point coordinates must use integer/object anyOf")
+    elif [b.get("type") for b in coordinate_branches] != ["integer", "object"]:
+        fail("line coordinate alternatives are not integer/object")
 def main():
     bad = []
 
     def fail(msg):
         bad.append(msg)
 
-    tests = (test_schema_matches_renderer, test_node_kind_gating, test_motion_feedback,
+    tests = (test_schema_matches_renderer, test_node_kind_gating,
+             test_node_union_is_disjoint, test_style_ref_union_is_disjoint,
+             test_line_point_unions_are_disjoint, test_motion_feedback,
     test_manifest_motion_kinds_follow_the_model,
     test_fixtures_are_sendable,
              test_depth_rule,

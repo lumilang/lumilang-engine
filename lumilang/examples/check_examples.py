@@ -24,6 +24,7 @@ generate.py appears in INDEX.md's list, and vice versa.
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -69,12 +70,15 @@ def main():
         return 1
 
     for d in dirs:
+        started = time.monotonic()
+        print(f"START {d.name}", flush=True)
         r = subprocess.run(
             [sys.executable, str(d / "generate.py"), "--check"],
             capture_output=True, text=True,
         )
         status = "ok" if r.returncode == 0 else "FAIL"
-        print(f"{status}  {d.name}")
+        print(f"{status}  {d.name} ({time.monotonic() - started:.1f}s)",
+              flush=True)
         if r.returncode != 0:
             for line in (r.stdout + r.stderr).splitlines():
                 print(f"      {line}")
