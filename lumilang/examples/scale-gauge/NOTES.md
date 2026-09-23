@@ -1,27 +1,23 @@
 # scale-gauge
 
-A `scale` node in `horizontal_bottom` mode - graduated ticks under a `bar`
-fill, no needle. The `scale` kind's other real shape (issue #363, UI-31)
-beside the shipped clock face, which is round and needle-bound.
+A `scale` node in its linear form: graduated ticks under a bar fill, no
+needle.
 
 ## What this demonstrates
 
-- `scale_mode: horizontal_bottom` - the same `lv_scale` widget as a
-  graduated bar rather than a dial.
-- `scale_ticks: 11, scale_major_every: 5` - eleven ticks at every ten
-  units, major at every fifth (0, 50, 100).
-- **No hand at all.** `scale` carries only its tick ring; a linear scale's
-  current value is a `bar` composed beside it - LVGL's needle call is a
-  no-op off the round modes, and `lumilangcheck` refuses a document that
-  tries.
-- A literal `value`, no `.state.json` - `render_harness` renders a
-  document with no state at all.
+- **A `scale` can be a straight graduated strip, not just a round dial.**
+  The same node kind that draws a clock face's ring of ticks also draws a
+  horizontal one.
+- **Tick count and major-tick spacing are both stated plainly** — eleven
+  ticks total, a major mark at every fifth, giving readable marks at 0, 50
+  and 100.
+- **No hand at all.** A linear scale's current value is shown by a bar
+  composed beside it, not by a needle — a needle only makes sense on a
+  round scale.
+- **A value can be a plain literal, with no state behind it at all** — not
+  every document needs live data to be a useful example.
 
 ## Look at
 
-    python3 generate.py            # (re)writes scale-gauge.lumi.json
-    python3 generate.py --check    # CI's shape: diff + lumilangcheck, write nothing
-    sh ../render.sh scale-gauge    # writes scale-gauge.png
-
-`scale-gauge.png`: a "Tank level" title over a card holding a bar at 68%,
-a graduated tick strip underneath, and a "68%" label.
+A "Tank level" title over a card holding a bar at 68%, a graduated tick
+strip underneath, and a "68%" label.

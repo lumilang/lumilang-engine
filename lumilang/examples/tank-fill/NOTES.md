@@ -1,35 +1,22 @@
 # tank-fill
 
-`components.tank()` (UI-43, issue #774) on its own: a closed polygon - two
-literal bottom corners plus one `each`-generated wave along the top -
-rippling every frame off `tick`. Bare, not `espresso/`'s card, the role
-`line-gauge/` plays for a bar-over-axis composite.
+A liquid-fill gauge on its own: a closed shape — two literal bottom
+corners plus a generated wave along the top — rippling every frame.
 
 ## What this demonstrates
 
-- **Mixed literal and generated points, closing into a real polygon.**
-  `points` is `[[0, 100], {"each": {...}}, [100, 100]]` - two authored
-  corners, one `each` block for the wave, closed last-to-first.
-- **One compiled expression per axis, not one per point.** `each.x`/
-  `each.y` each compile once and run `count` times; `y` reads both `tick`
-  and the live `tank_l` state key, so the whole line runs one continuous
-  per-frame animation.
-- **Fill and stroke are genuinely decoupled** - the `wave` style sets
-  `water` for both meniscus (`line_color`) and body (`fill_color`) as
-  separate properties.
-
-## POC
-
-`lumilang/CLAUDE.md`'s FMT-3: `tank()`, `each` on `points`, `fill_color` and
-box-aware unit suffixes have exactly one real caller each besides this
-document - `espresso/`'s Water card. A second, independently motivated
-caller is what would remove this note.
+- **A shape's points can mix authored corners with a generated run of
+  points**, closing into a real polygon rather than a fixed rectangle.
+- **A wave computed from one formula, not one point at a time.** The
+  wave's x and y positions are each a single expression, evaluated once
+  per point along the top edge — and that same expression reads the live
+  fill level, so the whole shape's ripple and its water line move
+  together from one continuously-running animation.
+- **Fill and stroke are genuinely separate properties** on the same shape
+  — the water's surface line and its body can be styled independently,
+  or share one colour, as this document does.
 
 ## Look at
 
-    python3 generate.py            # (re)writes tank-fill.lumi.json
-    python3 generate.py --check    # CI's shape: diff + lumilangcheck, write nothing
-    sh ../render.sh tank-fill      # writes tank-fill.png
-
-`tank-fill.png`: a bordered square tank outline, filled to 55% with a
-rippled water surface.
+A bordered square tank outline, filled to 55% with a rippled water
+surface.
