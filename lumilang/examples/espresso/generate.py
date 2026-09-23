@@ -42,7 +42,7 @@ TANK_CAPACITY_L = 2.0
 
 # One constant, not two literal "2"s: `tankborder`'s own `radius` and
 # `_tank_meter()`'s `tank(corner_mm=...)` call both name this, so the fill's
-# corner chamfer can never drift from the border it is matching.
+# corner arc can never drift from the border it is matching.
 TANK_BORDER_RADIUS_MM = 2.0
 
 

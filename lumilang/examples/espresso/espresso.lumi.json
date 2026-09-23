@@ -256,14 +256,17 @@
                       {
                         "t": "line",
                         "points": [
-                          [
-                            {
-                              "expr": "2mm"
-                            },
-                            {
-                              "expr": "100% - 2mm"
+                          {
+                            "each": {
+                              "count": 4,
+                              "x": {
+                                "expr": "2mm*(1 + cos(90 + i/(total-1)*90))"
+                              },
+                              "y": {
+                                "expr": "100 - 2mm*(1 - sin(90 + i/(total-1)*90))"
+                              }
                             }
-                          ],
+                          },
                           {
                             "each": {
                               "count": 8,
@@ -276,14 +279,17 @@
                               "period": 3000
                             }
                           },
-                          [
-                            {
-                              "expr": "100% - 2mm"
-                            },
-                            {
-                              "expr": "100% - 2mm"
+                          {
+                            "each": {
+                              "count": 4,
+                              "x": {
+                                "expr": "100 - 2mm*(1 - cos(i/(total-1)*90))"
+                              },
+                              "y": {
+                                "expr": "100 - 2mm*(1 - sin(i/(total-1)*90))"
+                              }
                             }
-                          ]
+                          }
                         ],
                         "s": [
                           "tankwave",

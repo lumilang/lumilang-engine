@@ -119,14 +119,63 @@ def hand(*, w, h, value, length, id=None, from_deg=270, to_deg=270,
     return _tagged({"t": "line", "w": w, "h": h, "needle": needle}, id, style)
 
 
+# Points an `each` block generates per bottom corner's rounding arc when
+# `corner_mm` > 0 - a quarter circle through this many points (endpoints
+# included). 4, not more: 8 (default wave `points`) + 2*4 sits exactly at
+# LUMILANG_POINTS_MAX_EXPANDED (16, lumilang_style.inc) - restated below too,
+# since components.py has no import of the C or lumilangcheck constant.
+_TANK_ARC_POINTS = 4
+
+
 def _tank_corner(x_far, corner_mm):
-    """One of `tank()`'s own two literal bottom corners - see its
-    `corner_mm` docstring paragraph. `x_far`: the box's own right edge
-    (100%) if True, its left (0%) if False."""
+    """One of `tank()`'s own two bottom corners. `corner_mm` <= 0 (the
+    default): the square corner unchanged, one literal point - `x_far`: the
+    box's own right edge (100%) if True, its left (0%) if False. Otherwise:
+    an `each` block tracing a quarter-circle of that radius through
+    `_TANK_ARC_POINTS`, matching the container's own `radius` style value -
+    so the fill's corner shape actually traces the border's curve, not a
+    single diagonal point cut across it (#802's original fix: a straight
+    45-degree-ish bevel, a different shape than "rounded corners" promised;
+    reverted once the owner looked at the render). One compiled expression per
+    axis, shared across every point this arc generates (the wave's own RAM
+    point, UI-43) - not `_TANK_ARC_POINTS` separately-literal points.
+
+    `theta` sweeps 90..180 degrees for the left corner (its arc starts on
+    the bottom edge, at the end of the flat strip between the two corners
+    the closing segment draws, and finishes on the left edge, at the start
+    of the wave's own left side) and 0..90 for the right (the mirror: the
+    right edge down to the bottom edge). Each end has to land exactly ON
+    the straight edge it meets or the join shows a kink - the same
+    tangency a real rounded-rect corner has with its own straight sides.
+
+    `mm` here is a points-expr unit suffix (UI-43's own mechanism - see
+    `pt_expr_mm_value`, lumilang_style.inc), not a pixel conversion done in
+    Python: it resolves against THIS coordinate's own axis, so one
+    expression string serves the `x` and `y` mm terms alike without a
+    separate width/height case.
+    """
     if corner_mm <= 0:
         return [100, 100] if x_far else [0, 100]
-    inset = f"100% - {corner_mm:g}mm"
-    return [{"expr": inset if x_far else f"{corner_mm:g}mm"}, {"expr": inset}]
+    r = f"{corner_mm:g}mm"
+    theta = "i/(total-1)*90" if x_far else "90 + i/(total-1)*90"
+    x_expr = (f"100 - {r}*(1 - cos({theta}))" if x_far
+             else f"{r}*(1 + cos({theta}))")
+    y_expr = f"100 - {r}*(1 - sin({theta}))"
+    return {"each": {"count": _TANK_ARC_POINTS,
+                     "x": {"expr": x_expr}, "y": {"expr": y_expr}}}
+
+
+def _tank_check_points(points, corner_mm):
+    """`points` (the wave) plus 2 corners (1 point each if `corner_mm` <= 0,
+    else `_TANK_ARC_POINTS`) must fit LUMILANG_POINTS_MAX_EXPANDED (16,
+    lumilang_style.inc) - restated, since components.py has no import of the C
+    or lumilangcheck constant."""
+    corner_n = 1 if corner_mm <= 0 else _TANK_ARC_POINTS
+    max_points = 16 - 2 * corner_n
+    if not 1 <= points <= max_points:
+        raise ValueError(f"tank: {points} generated point(s) - 2 "
+                         f"{corner_n}-point corners plus the wave must fit "
+                         f"the 16-point cap ({max_points} max here)")
 
 
 # @req UI-43
@@ -142,15 +191,14 @@ def tank(*, value, w=None, h=None, capacity=1.0, points=8, amplitude=4,
     - `style` is that border's class).
 
     `corner_mm`: LVGL clips a custom draw to a box's own RECTANGULAR bounds,
-    never to its `radius` (`LV_STYLE_CLIP_CORNER` exists but nothing here
-    wires it up - real LVGL's `lv_refr.c`, not `lvmock`, shows why: it costs
-    every `radius`'d box up to two extra transient layers PER INVALIDATION)
-    - so the two literal bottom corners below sat on the box's square
-    corners regardless of `style`'s own `radius` (#801 follow-up). Caller
-    states the same mm number its border-radius style already does; each
-    bottom corner insets that much on both axes (UI-43's `mm`/`%`
-    points-expr suffixes) - a chamfer inside the radius's own quarter-circle
-    by construction, re-evaluated only on resize. 0 (default): unchanged.
+    never to its `radius` (`LV_STYLE_CLIP_CORNER` exists but costs every
+    `radius`'d box two transient layers PER INVALIDATION - real LVGL's
+    `lv_refr.c`, not wired up here) - so the two literal bottom corners
+    below sat on the box's square corners regardless of `style`'s own
+    `radius` (#801 follow-up). Caller states the same mm number its
+    border-radius style already does; `_tank_corner()` (its own docstring)
+    turns each bottom corner into a small quarter-circle arc of that
+    radius. 0 (default): unchanged.
 
     `value` names the STATE KEY the live level is read from directly (e.g.
     `"tank_l"`) - a bare identifier, not the `{"$":...}` binding object
@@ -187,12 +235,7 @@ def tank(*, value, w=None, h=None, capacity=1.0, points=8, amplitude=4,
     caller too). `w`/`h`: see `dial()`'s own docstring for why a `box`'s
     children need one.
     """
-    # 2 literal corners + the each block, inside LUMILANG_POINTS_MAX_EXPANDED
-    # (16, lumilang_style.inc) - restated, since components.py has no import of
-    # the C or lumilangcheck constant.
-    if not 1 <= points <= 14:
-        raise ValueError(f"tank: {points} generated point(s) - 2 literal "
-                         f"corners plus the wave must fit the 16-point cap")
+    _tank_check_points(points, corner_mm)
     spread = 360 // max(points - 1, 1)
     x_expr = "i/(total-1)*100"
     # `100/capacity`: the same conversion the old `(value/capacity)*100`
