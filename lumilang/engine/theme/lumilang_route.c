@@ -170,6 +170,32 @@ static lumilang_pt_t mid_pt(lumilang_pt_t a, lumilang_pt_t b)
     return (lumilang_pt_t) { fdiv(a.x + b.x, 2), fdiv(a.y + b.y, 2) };
 }
 
+/* The fixed-point unit emit_recursive() carries its points in while it
+ * subdivides: 1 unit = 1/SUBDIV_SCALE true pixel. mid_pt()'s plain
+ * floor-average, applied directly to whole-pixel coordinates, discards up
+ * to half a pixel per chop; four chained chops can misplace a point
+ * enough to flip which way two neighbouring segments turn, even on a
+ * curve that never reverses (@req UI-37, PR description has the measured
+ * case). Scaling up first means each chop rounds off only a sub-pixel
+ * fraction; descale_pt() is the one place true-pixel precision is spent.
+ * lumilang/route.py's constant matches. */
+#define SUBDIV_SCALE 64
+
+static lumilang_pt_t scale_pt(lumilang_pt_t p)
+{
+    return (lumilang_pt_t) { p.x * SUBDIV_SCALE, p.y * SUBDIV_SCALE };
+}
+
+/* Round p (in SUBDIV_SCALE units) to the nearest whole pixel, ties away
+ * from zero - C's truncating integer division does the rest once the
+ * remainder is pre-biased by half a unit in p's own sign. */
+static lumilang_pt_t descale_pt(lumilang_pt_t p)
+{
+    int32_t bx = p.x >= 0 ? SUBDIV_SCALE / 2 : -(SUBDIV_SCALE / 2);
+    int32_t by = p.y >= 0 ? SUBDIV_SCALE / 2 : -(SUBDIV_SCALE / 2);
+    return (lumilang_pt_t) { (p.x + bx) / SUBDIV_SCALE, (p.y + by) / SUBDIV_SCALE };
+}
+
 /* Plain recursive de Casteljau subdivision, depth-capped: test this
  * segment's own flatness once - within tolerance, or the depth budget is
  * spent - emit its endpoint into *out and return 1; otherwise split at the
@@ -179,24 +205,32 @@ static lumilang_pt_t mid_pt(lumilang_pt_t a, lumilang_pt_t b)
  * -> at most 2**4 + 1 = 17 points, CURVE_SEGMENTS + 1 exactly, matching
  * lumilang_route_out_t.pt[]'s real capacity - a route line's ld->n_alloc is
  * sized to that, so overrunning it would silently truncate the tail of
- * the path in route_take()). Same integer de Casteljau midpoint chop and
- * floor-division as every other midpoint in this file, so lumilang/route.py's
- * _adaptive_flatten() matches bit for bit (lumilang/test_route.py). A
- * worst-deviation-first variant (an explicit segment/score array,
- * rescanned each split to pick which segment to refine next) was tried
- * and measured first - real gains on a sharply-bending curve, but real
- * compiled-code growth (+2,274 B / +2.8%, one lvglcmp CAP-3 section) for a
- * benefit invisible on most real routes. This version still regresses that
- * same CAP-3 section, but by less (+1,896 B / +2.3%, measured identically)
- * - the real esp32c3 firmware build is 256 B smaller than before this
- * change, but the host-build CAP-3 gate and the embedded target disagree
- * on direction here, and the gate is the one that is named. @req UI-37 */
+ * the path in route_take()). p0/c0/c1/p3 arrive already in SUBDIV_SCALE
+ * units (shape_points() scales them once on the way in) but flatness_d_sq()
+ * is tested on a *descaled* copy of each, against the plain unscaled
+ * tol_sq - not on the fixed-point values directly, which would push its
+ * internal cross-product through SUBDIV_SCALE^4 and overflow int64_t on a
+ * large panel (800x480, a real shipped size). Same integer de Casteljau
+ * midpoint chop and floor-division as every other midpoint in this file,
+ * so lumilang/route.py's _adaptive_flatten() matches bit for bit
+ * (lumilang/test_route.py). A worst-deviation-first variant (an explicit
+ * segment/score array, rescanned each split to pick which segment to
+ * refine next) was tried and measured first - real gains on a
+ * sharply-bending curve, but real compiled-code growth (+2,274 B / +2.8%,
+ * one lvglcmp CAP-3 section) for a benefit invisible on most real routes.
+ * This version still regresses that same CAP-3 section, but by less
+ * (+1,896 B / +2.3%, measured identically) - the real esp32c3 firmware
+ * build is 256 B smaller than before this change, but the host-build
+ * CAP-3 gate and the embedded target disagree on direction here, and the
+ * gate is the one that is named. @req UI-37 */
 static int emit_recursive(lumilang_pt_t p0, lumilang_pt_t c0, lumilang_pt_t c1, lumilang_pt_t p3,
                           int64_t tol_sq, int max_depth, lumilang_pt_t *out)
 {
+    lumilang_pt_t p0d = descale_pt(p0), c0d = descale_pt(c0),
+              c1d = descale_pt(c1), p3d = descale_pt(p3);
     if (max_depth <= 0 ||
-        (flatness_d_sq(p0, p3, c0) <= tol_sq && flatness_d_sq(p0, p3, c1) <= tol_sq)) {
-        out[0] = p3;
+        (flatness_d_sq(p0d, p3d, c0d) <= tol_sq && flatness_d_sq(p0d, p3d, c1d) <= tol_sq)) {
+        out[0] = p3d;
         return 1;
     }
     lumilang_pt_t q0 = mid_pt(p0, c0), q1 = mid_pt(c0, c1), q2 = mid_pt(c1, p3);
@@ -236,7 +270,8 @@ static void shape_points(const work_t *w, lumilang_route_out_t *r)
     int32_t eps16 = thickness * 16 * LUMILANG_ROUTE_SIMPLIFY_PCT / 100;
     int64_t tol_sq = (int64_t) eps16 * eps16;
     r->pt[0] = p0;
-    r->n = (uint8_t) (1 + emit_recursive(p0, c0, c1, p1, tol_sq, 4, &r->pt[1]));
+    r->n = (uint8_t) (1 + emit_recursive(scale_pt(p0), scale_pt(c0), scale_pt(c1), scale_pt(p1),
+                                         tol_sq, 4, &r->pt[1]));
 }
 
 /* Ortho routes whose middle segment shares a channel get parallel lanes with

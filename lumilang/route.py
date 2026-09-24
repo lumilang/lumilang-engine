@@ -150,6 +150,32 @@ def _flatness_d_sq(chord0, chord1, p):
     return (cross * cross * 256) // len_sq
 
 
+# The fixed-point unit _adaptive_flatten() carries its points in while it
+# subdivides: 1 unit = 1/SUBDIV_SCALE true pixel. A floor-average applied
+# directly to whole-pixel coordinates discards up to half a pixel per
+# chop; four chained chops can misplace a point enough to flip which way
+# two neighbouring segments turn, even on a curve that never reverses
+# (@req UI-37, PR description has the measured case). Scaling up first
+# means each chop rounds off only a sub-pixel fraction; _descale() is
+# the one place true-pixel precision is spent. lumilang_route.c's constant
+# matches.
+SUBDIV_SCALE = 64
+
+
+def _scale(p):
+    return (p[0] * SUBDIV_SCALE, p[1] * SUBDIV_SCALE)
+
+
+def _descale(p):
+    """p, in SUBDIV_SCALE units, rounded to the nearest whole pixel, ties
+    away from zero - math.floor(x + 0.5) rounds ties up regardless of
+    sign, so the negative half is mirrored explicitly instead."""
+    def r1(v):
+        return (v + SUBDIV_SCALE // 2) // SUBDIV_SCALE if v >= 0 \
+            else -((-v + SUBDIV_SCALE // 2) // SUBDIV_SCALE)
+    return (r1(p[0]), r1(p[1]))
+
+
 def _adaptive_flatten(p0, c0, c1, p3, tol_sq, max_depth):
     """Plain recursive de Casteljau subdivision, depth-capped: test this
     segment's own flatness once - within tolerance, or the depth budget is
@@ -159,21 +185,28 @@ def _adaptive_flatten(p0, c0, c1, p3, tol_sq, max_depth):
     -> at most 2**4 + 1 = 17 points, CURVE_SEGMENTS + 1 exactly, matching
     lumilang_route_out_t.pt[]'s real capacity - a route line's ld->n_alloc is
     sized to that, so overrunning it would silently truncate the tail of
-    the path in route_take()). Same integer de Casteljau midpoint chop and
-    floor-division as every other midpoint in this file, so the C twin
-    matches bit for bit. A worst-deviation-first variant (an explicit
-    segment/score array, rescanned each split to pick which segment to
-    refine next) was tried and measured first - real gains on a
-    sharply-bending curve, but real compiled-code growth (+2,274 B /
-    +2.8%, one lvglcmp CAP-3 section) for a benefit invisible on most real
-    routes. This version still regresses that same CAP-3 section, but by
-    less (+1,896 B / +2.3%, measured identically) - the real esp32c3
-    firmware build is 256 B smaller than before this change, but the
-    host-build CAP-3 gate and the embedded target disagree on direction
-    here, and the gate is the one that is named."""
-    if max_depth <= 0 or (_flatness_d_sq(p0, p3, c0) <= tol_sq and
-                           _flatness_d_sq(p0, p3, c1) <= tol_sq):
-        return [p3]
+    the path in route_take()). p0/c0/c1/p3 arrive already in SUBDIV_SCALE
+    units (curve() scales them once on the way in) but _flatness_d_sq() is
+    tested on a *descaled* copy of each, against the plain unscaled
+    tol_sq - not on the fixed-point values directly, which would push the
+    C twin's cross-product through SUBDIV_SCALE**4 and overflow its int64_t
+    on a large panel (800x480, a real shipped size); Python has no such
+    ceiling, but the two stay bit-identical only by doing the same
+    arithmetic. Same integer de Casteljau midpoint chop and floor-division
+    as every other midpoint in this file. A worst-deviation-first variant
+    (an explicit segment/score array, rescanned each split to pick which
+    segment to refine next) was tried and measured first - real gains on a
+    sharply-bending curve, but real compiled-code growth (+2,274 B / +2.8%,
+    one lvglcmp CAP-3 section) for a benefit invisible on most real routes.
+    This version still regresses that same CAP-3 section, but by less
+    (+1,896 B / +2.3%, measured identically) - the real esp32c3 firmware
+    build is 256 B smaller than before this change, but the host-build
+    CAP-3 gate and the embedded target disagree on direction here, and the
+    gate is the one that is named."""
+    p0d, c0d, c1d, p3d = _descale(p0), _descale(c0), _descale(c1), _descale(p3)
+    if max_depth <= 0 or (_flatness_d_sq(p0d, p3d, c0d) <= tol_sq and
+                           _flatness_d_sq(p0d, p3d, c1d) <= tol_sq):
+        return [p3d]
 
     def mid(a, b):
         return ((a[0] + b[0]) // 2, (a[1] + b[1]) // 2)
@@ -202,7 +235,8 @@ def curve(p0, s0, p1, s1, thickness=1):
     c1 = (p1[0] + n1[0] * d, p1[1] + n1[1] * d)
     eps16 = max(1, thickness) * 16 * LUMILANG_ROUTE_SIMPLIFY_PCT // 100
     tol_sq = eps16 * eps16
-    return [p0] + _adaptive_flatten(p0, c0, c1, p1, tol_sq, 4)
+    return [p0] + _adaptive_flatten(_scale(p0), _scale(c0), _scale(c1), _scale(p1),
+                                    tol_sq, 4)
 
 
 def clamp(pts, bounds):
