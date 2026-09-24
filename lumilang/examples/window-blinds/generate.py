@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Generate window-blinds.lumi.json - a motorised venetian blind.
 
-Three slats from one `repeat` template (UI-47), each an expr-bound `h`
-(UI-41) computing its own height on the device from `i` and two bound
-scalars - `blind_state.py`'s own docstring has the formula. Slats move
-continuously as `pos`/`tilt` change.
+Nine slats from one `repeat` template (UI-47), each placing itself on the
+device with expr-bound `h`s (UI-41) from `i` and two bound scalars -
+`blind_state.py`'s own docstring has the formula. Slats move
+continuously as `pos`/`tilt` change, overlapping at the top once the
+stack is squeezed.
 
 `espresso/` is the example to read for `when` itself. This document keeps
 its rectangular size-class chrome (padding, the compact slider) but not a
@@ -19,17 +20,26 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
 
-from blind_state import N, WINDOW_H, repeat_h_expr, state_for  # noqa: E402
+from blind_state import N, WINDOW_H, bottom_expr, state_for, top_expr  # noqa: E402
 
 
 def slats():
-    """One `repeat` template, `N` instances (UI-47): each slat is a plain
-    `box` whose own `h` is the shared expr string, reading `i` (bound per
-    instance by `repeat`) and `edge0`/`pitch` (bound scalars, same for
-    every instance) - one document-author-time template, two bound scalars
-    on the wire instead of N per-slat pushes (issue #787)."""
-    return {"t": "box", "repeat": {"count": N}, "id": "slat", "s": "slat",
-            "h": {"expr": repeat_h_expr()}}
+    """One `repeat` template, `N` instances (UI-47), stacked in the window
+    `box` rather than flowed down a `col`, so a later slat can paint over
+    an earlier one: each instance is a window-tall column, a spacer down
+    to its own top edge, then the slat down to the rail (gap 0: the
+    default gap is not zero). Every `h` reads `i` (bound per instance by
+    `repeat`) and `edge0`/`pitch` (bound scalars, same for every
+    instance) - two bound scalars on the wire instead of N per-slat
+    pushes (issue #787)."""
+    return {"t": "col", "repeat": {"count": N}, "w": "fill", "h": "fill",
+            "gap": 0, "children": [
+                {"t": "box", "h": {"expr": top_expr()}},
+                {"t": "box", "id": "slat", "s": "slat",
+                 # round(): the device rounds each h on its own, and
+                 # every slat must end on the same pixel row as the rest.
+                 "h": {"expr": f"{bottom_expr()} - round({top_expr()})"}},
+            ]}
 
 
 def key(id_, text, drive=None):
@@ -53,14 +63,9 @@ def build_doc():
                       "when": {"wide": {"pad": "4mm", "gap": "3mm"}}},
             "cap": {"color": "muted", "font": "caption"},
             "num": {"color": "fg", "font": "title"},
-            # gap 0 explicit: the default gap is not zero, and a shut blind
-            # spaced by it would still show daylight between slats.
-            "glass": {"bg": "cool", "radius": "2mm", "gap": 0},
-            # No h here: each slat's own expr-bound h decides it, and a
-            # plain top-aligned column reproduces the collected-stack
-            # picture (height_i sums telescopically, blind_state.py).
+            "glass": {"bg": "cool", "radius": "2mm"},
             # border/border_w (tank-fill's pattern) so same-colour,
-            # no-gap slats read as seams, not one block.
+            # overlapping slats read as seams, not one block.
             "slat": {"w": "fill", "bg": "surface3",
                      "border": "outline", "border_w": 1},
             # TOUCH.md 1's 7mm floor is the base value; roomier classes
@@ -85,7 +90,7 @@ def build_doc():
                      # A literal height, not grow: 1: WINDOW_H is baked
                      # into every slat's own expr at generate time, so the
                      # rendered window height must match it on every panel.
-                     {"t": "col", "id": "window", "s": "glass", "w": "fill",
+                     {"t": "box", "id": "window", "s": "glass", "w": "fill",
                       "h": WINDOW_H, "children": [slats()]},
                      {"t": "col", "id": "side", "w": "fill", "gap": "2mm",
                       "when": {"wide": {"w": "60%", "align": "center"}},
@@ -116,7 +121,7 @@ def build_doc():
 
 # Mostly closed (pos 20%, drop 80%), a shallow tilt, motor idle - chosen
 # to show real slat-height variation at this window size (blind_state.py's
-# slat_heights_reference()); a deeper drop gathers to one uniform height.
+# edges_reference()); a deeper drop gathers to one uniform height.
 STATE = state_for(20, 10)
 
 

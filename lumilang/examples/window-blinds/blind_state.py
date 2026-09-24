@@ -2,20 +2,30 @@
 """Window-blinds physics: N slat edges from one rail position and a tilt,
 foreshortened by cos(tilt) - research/screens/window-blinds.md's model.
 
-    y(k) = max(k*GATHER, rail - (N-k)*pitch)      k = 0 .. N   (N+1 edges)
+    y(k) = max(k*GATHER + squeeze, 0, rail - (N-k)*pitch)   k = 0 .. N-1
+    y(N) = bottom = max(rail, FLOOR)
+    squeeze = (bottom - WINDOW_H) * (N*GATHER - FLOOR) / (WINDOW_H - FLOOR)
     pitch = FULL_PITCH * cos(radians(tilt))
-    height_i = y(i+1) - y(i)                       i = 0 .. N-1
 
-Until this module's own repeat_h_expr() existed, this file (as
+Slat i is drawn from y(i) down to `bottom`, and each later slat paints
+over the one above it, so what shows of slat i is y(i)..y(i+1).
+`squeeze` shrinks the gathered stack linearly with the rail, from
+N*GATHER tall when shut to FLOOR at pos 90: the topmost edges pile onto
+y=0 first - the top slats overlap, the bottom ones keep GATHER - and
+the stack keeps moving the whole way, slower than the rail, with no
+point where it switches on. A plain k*GATHER floor instead froze every
+pos past 64%.
+
+Until this module's own top_expr() existed, this file (as
 blinds_physics.py, lumilang/examples/window-blinds-bound-height/) computed
-every height_i above server-side and pushed N per-slat state values
-(issue #787). UI-47's `repeat` + UI-41's expr-bound `h` move that max()
+every slat height server-side and pushed N per-slat state values (issue
+#787). UI-47's `repeat` + UI-41's expr-bound `h` move that max()
 recurrence onto the device instead - generate.py's slat template runs
-repeat_h_expr()'s string once per document, and every slat instance
-evaluates it itself from `i` (bound by `repeat`) and two scalars, `edge0`
-and `pitch`, below.
+top_expr()'s string once per document, and every slat instance evaluates
+it itself from `i` (bound by `repeat`) and two scalars, `edge0` and
+`pitch`, below - `rail` is `edge0+N*pitch` on the device.
 
-`edge0`/`pitch` exist because LUMIEXPR_MAX_INSTR (24) does not fit the
+`edge0`/`pitch` exist because LUMIEXPR_MAX_INSTR (24 then, 64 now) did not fit the
 formula above transcribed directly - measured at 49 instructions, then 27
 even after distributing (total-k) into total*pitch - k*pitch to reuse
 `pitch`'s own cos() call. What actually gets it under budget is rewriting
@@ -26,7 +36,7 @@ edge's own resting position. That reads as pushing more physics off the
 device than UI-41's own note pictured ("rail/tilt" as the two scalars,
 `cos(tilt)` evaluated on-device) - `pitch` folds `cos(tilt)` in here
 instead. What stays genuinely device-side and per-instance is the
-`max()` collection logic itself (`repeat_h_expr()`'s own string), which
+`max()` collection logic itself (`top_expr()`'s own string), which
 is the actual capability UI-47/UI-41 exist to prove; `edge0`/`pitch` are
 the same class of scalar reduction `rail` already was (UI-41's own note:
 "`rail_y` computed from `drop`, pushed as `rail`" - not a raw state
@@ -34,19 +44,10 @@ value either). See the PR description for the instruction count itself.
 """
 import math
 
-# slats - was 9 (GATHER=4, below). Cut to 3 alongside GATHER so the
-# collected stack (N*GATHER, GATHER's own comment) stays small enough to
-# hit the pos>=90 freeze-point floor without the per-slat border
-# vanishing - PR report has the measurement.
-N = 3
-# px - a collected slat's thickness (~0.51mm @150dpi). Was 7 (~1.15mm),
-# then 4 (~0.68mm): N*GATHER is the floor y(k) can't cross, so it also
-# sets how much of the pos-sweep renders as one static picture once
-# collapsed. GATHER=4/N=9 froze past pos~64%; getting that to >=90%
-# needs N*GATHER<=10, and measured directly, a slat's border_w:1 stops
-# rendering at all below 3px - GATHER can't drop further, so N (9->3)
-# is what closes the rest of the gap. PR report has both measurements.
-GATHER = 3
+N = 9
+# px - a collected slat's thickness (~0.68mm @150dpi). Was 7 (~1.15mm);
+# PR #798 has why 4.
+GATHER = 4
 # px - the glass box's own height; a `repeat` count and an expr string are
 # both parse-time constants, so nothing here can vary this per size class.
 # Sized to fit the tightest real geometry this document is graded at
@@ -54,21 +55,29 @@ GATHER = 3
 # and the sizes that didn't fit.
 WINDOW_H = 100
 FULL_PITCH = WINDOW_H / N
+# px - the fully squeezed stack: the picture moves until the last 10% of
+# travel, not only until the rail meets an N*GATHER stack.
+FLOOR = WINDOW_H // 10
 
 
-def repeat_h_expr():
-    """The one expression string every slat's `h` compiles to, shared
-    verbatim by generate.py, panel/test/test_lumilang_expr.c's fixture and
-    this module's own docstring - GATHER above is the one number that
-    can drift it, so it is built, not retyped."""
-    g = GATHER
-    return f"max(i*{g}+{g}, edge0+(i+1)*pitch) - max(i*{g}, edge0+i*pitch)"
+def top_expr():
+    """y(i), slat i's top edge - the spacer above it in generate.py, and
+    panel/test/test_lumilang_expr.c's fixture. Built, not retyped: GATHER,
+    N and FLOOR feed it."""
+    ng = N * GATHER
+    return (f"max(max(0, i*{GATHER}+({bottom_expr()}-{WINDOW_H})*"
+            f"{ng - FLOOR}/{WINDOW_H - FLOOR}), edge0+i*pitch)")
+
+
+def bottom_expr():
+    """y(N), the rail every slat reaches down to."""
+    return f"max(edge0+{N}*pitch, {FLOOR})"
 
 
 def _rail_pitch(pos, tilt):
     """`pos` 0-100 (percent OPEN, the convention window-blinds/ already
     used) and `tilt` 0-90 degrees, reduced to the rail position and the
-    cos-foreshortened pitch both `derived()` and `slat_heights_reference()`
+    cos-foreshortened pitch both `derived()` and `edges_reference()`
     build on."""
     drop = 100 - pos
     rail = drop / 100.0 * WINDOW_H
@@ -91,14 +100,12 @@ def state_for(pos, tilt, drive=0):
     return state
 
 
-def slat_heights_reference(pos, tilt):
-    """The pre-repeat reference: y(k) computed and ROUNDED per edge before
-    differencing, exactly as blinds_physics.py's slat_heights() did - kept
-    here (not reused from history) as the independent numbers
-    panel/test/test_lumilang_expr.c's window_blinds_expr() pins as its own
-    expected values, cross-checking the device expr's CONTINUOUS,
-    unrounded arithmetic against them (tol 1.0, ~1px of rounding
-    difference measured directly)."""
+def edges_reference(pos, tilt):
+    """y(0..N) from the formula above, not from top_expr()'s string, and
+    rounded per edge - the independent numbers panel/test/test_lumilang_expr.c
+    pins the device's continuous arithmetic against (tol 1.0)."""
     rail, pitch = _rail_pitch(pos, tilt)
-    y = [round(max(k * GATHER, rail - (N - k) * pitch)) for k in range(N + 1)]
-    return [max(0, y[i + 1] - y[i]) for i in range(N)]
+    bottom = max(rail, FLOOR)
+    squeeze = (bottom - WINDOW_H) * (N * GATHER - FLOOR) / (WINDOW_H - FLOOR)
+    return [round(max(k * GATHER + squeeze, 0, rail - (N - k) * pitch))
+            for k in range(N)] + [round(bottom)]

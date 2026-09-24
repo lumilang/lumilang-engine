@@ -22,8 +22,7 @@
     },
     "glass": {
       "bg": "cool",
-      "radius": "2mm",
-      "gap": 0
+      "radius": "2mm"
     },
     "slat": {
       "w": "fill",
@@ -95,22 +94,36 @@
         "gap": "2mm",
         "children": [
           {
-            "t": "col",
+            "t": "box",
             "id": "window",
             "s": "glass",
             "w": "fill",
             "h": 100,
             "children": [
               {
-                "t": "box",
+                "t": "col",
                 "repeat": {
-                  "count": 3
+                  "count": 9
                 },
-                "id": "slat",
-                "s": "slat",
-                "h": {
-                  "expr": "max(i*3+3, edge0+(i+1)*pitch) - max(i*3, edge0+i*pitch)"
-                }
+                "w": "fill",
+                "h": "fill",
+                "gap": 0,
+                "children": [
+                  {
+                    "t": "box",
+                    "h": {
+                      "expr": "max(max(0, i*4+(max(edge0+9*pitch, 10)-100)*26/90), edge0+i*pitch)"
+                    }
+                  },
+                  {
+                    "t": "box",
+                    "id": "slat",
+                    "s": "slat",
+                    "h": {
+                      "expr": "max(edge0+9*pitch, 10) - round(max(max(0, i*4+(max(edge0+9*pitch, 10)-100)*26/90), edge0+i*pitch))"
+                    }
+                  }
+                ]
               }
             ]
           },

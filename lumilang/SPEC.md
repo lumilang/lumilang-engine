@@ -766,18 +766,21 @@ node's own `h` — a literal child several levels down may still read them.
 `repeat` does not nest, in itself or inside an `each` container's own row
 template: it generates one flat run of siblings, never a grid.
 
-`lumilang/examples/window-blinds/` is the worked example — three slats from
-one template:
+`lumilang/examples/window-blinds/` is the worked example — nine slats from
+one template, stacked in a `box` so a lower slat can overlap the one above
+it; each is a spacer down to its own top edge, then the slat:
 
 ```json
-{ "t": "box", "repeat": { "count": 3 },
-  "h": { "expr": "max(i*3+3, edge0+(i+1)*pitch) - max(i*3, edge0+i*pitch)" } }
+{ "t": "col", "repeat": { "count": 9 }, "h": "fill", "gap": 0, "children": [
+  { "t": "box", "h": { "expr": "max(max(0, i*4+(max(edge0+9*pitch, 10)-100)*26/90), edge0+i*pitch)" } },
+  { "t": "box", "id": "slat",
+    "h": { "expr": "max(edge0+9*pitch, 10) - round(max(max(0, i*4+(max(edge0+9*pitch, 10)-100)*26/90), edge0+i*pitch))" } } ] }
 ```
 
 `edge0` and `pitch` are two ordinary bound scalars, pushed once and shared
-by every instance; `i` alone picks out which slat's own edges the
-expression computes for it. Three slats now cost two state pushes on a
-value change, not three (`UI-47`).
+by every instance (`edge0+9*pitch` is the rail); `i` alone picks out which
+slat's own edge the expressions compute for it. Nine slats now cost two
+state pushes on a value change, not nine (`UI-47`).
 
 ### Lists
 

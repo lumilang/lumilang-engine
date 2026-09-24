@@ -65,15 +65,16 @@ this and see what it looks like".
   and a smaller panel is told which parts to drop. Its `NOTES.md` has the
   three rules and what adapting costs in DRAM.
 - `window-blinds/` — a motorised venetian blind, and the caller `repeat`
-  (UI-47) and expr-bound `h` (UI-41) were both built for: three slats from
-  one `repeat` template, each computing its own height on the device from
-  `i` and two bound scalars, so the blind moves continuously (33/51 and
-  46/46 distinct pictures over a full drop/tilt sweep) instead of popping
-  between held pictures. Graded clean by `uicheck` at 320x240, 480x320 and
-  800x480 - no `round` class (NOTES.md says why a fixed-pixel window cannot
-  fit one). The buttons emit (PLG-92); on the docs site the page owns the
-  motor they start. `NOTES.md` has the expr formula and what it costs
-  against the class-flip original it replaced (issue #787).
+  (UI-47) and expr-bound `h` (UI-41) were both built for: nine slats from
+  one `repeat` template, each computing its own edge on the device from
+  `i` and two bound scalars, so the blind moves continuously (46/51 and
+  46/46 distinct pictures over a full drop/tilt sweep; the stack stops
+  squeezing in the last 10% of travel) instead of popping between held
+  pictures. Graded clean by `uicheck` at 320x240, 480x320 and
+  800x480 - no `round` class (NOTES.md says why a fixed-pixel window
+  cannot fit one). The buttons emit (PLG-92); on the docs site
+  the page owns the motor they start. `NOTES.md` has the expr formula and
+  what it costs against the class-flip original it replaced (issue #787).
 - `heatpump/` — a heat pump's screen, built from
   `research/screens/heatpump.md`'s mockups (#732): two branches in one tree,
   `dashboard` (card-based, rect) and `round_face` (concentric `arc`s plus a

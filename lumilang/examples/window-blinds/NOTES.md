@@ -4,15 +4,16 @@ A motorised venetian blind: a drop, a tilt, and the buttons that drive it.
 
 ## What this demonstrates
 
-- **Many identical nodes from one template.** Three slats come from a
+- **Many identical nodes from one template.** Nine slats come from a
   single repeated node — each one computes its own height on the device,
-  not from a document-author-time loop or three separate state keys.
+  not from a document-author-time loop or nine separate state keys.
 - **A slat computes its own height continuously**, from two bound values
-  (the rail's drop position and its tilt angle) pushed every frame — a
-  fully-closed slat still has a sliver of height, never zero.
-- **A slat is visibly a slat.** Same-colour, no-gap boxes would paint
-  as one flat rectangle; a thin border on each one turns that into
-  distinct seams.
+  (the rail's drop position and its tilt angle) pushed every frame.
+- **Slats overlap rather than stop.** The gathered stack shrinks steadily
+  as the blind rises, slower than the rail: the top slats slide under the
+  ones below, and only the last 10% of travel draws one picture.
+- **A slat is visibly a slat.** Same-colour, no-gap boxes would paint as
+  one flat rectangle; a thin border on each one turns that into seams.
 - **A control emits an action; something else owns what happens next.**
   The buttons and the tilt slider each send one message when used — they
   don't carry the blind's own state themselves.
@@ -22,12 +23,12 @@ A motorised venetian blind: a drop, a tilt, and the buttons that drive it.
 
 ## What it costs
 
-Measured directly: 7,748 B live / 12,476 B at its peak of this
-document's own memory, plus 17,208 B used / 27,528 B at its own
+Measured directly: 8,417 B live / 13,400 B at its peak of this
+document's own memory, plus 26,536 B used / 36,856 B at its own
 high-water mark of LVGL's shared pool.
 
 ## Look at
 
-Three bordered slats, mostly gathered toward the top, over a header
+Nine bordered slats, mostly gathered toward the top, over a header
 showing the tilt and position readouts, with three buttons and a tilt
 slider below.
