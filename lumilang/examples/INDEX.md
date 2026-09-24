@@ -111,3 +111,7 @@ this and see what it looks like".
   `sunburst.sequence.json` is a synthetic per-petal envelope follower
   (fast attack, slower decay - `NOTES.md` says so plainly), not a decoded
   signal.
+- `music-player/` — an unconstrained design, not the house style, paired
+  with a gap list of what a card this ambitious cannot build today: no
+  image node, no polar positioning (the rays are one sunburst polygon),
+  and icons the curated font subset lacks. `NOTES.md` has each.
