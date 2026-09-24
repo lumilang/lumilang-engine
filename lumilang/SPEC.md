@@ -715,7 +715,8 @@ update is a few bytes. Any value property may be a **binding**:
 ```
 
 `{"$": "key"}` binds a state key. Comparison forms `eq`, `ne`, `gt`, `lt`
-produce a boolean, for `hidden` and `disabled`.
+produce a boolean, for `hidden` and `disabled`. A bound `value`, `h` or
+`repeat.binding` entry may also carry `ease` (§9).
 
 State keys are declared by the server with a type and a default. **A restored
 document with no fresh state shows declared defaults, never a stale reading
@@ -913,12 +914,13 @@ renderer as much as the format.
 Motion is **declared, classed, halted at a tick for a test — and timed by
 a model, not by the document** (UI-35, `lumilang/motion.json`; the sibling of
 §5's colour model, with the same two readers and the same test holding them
-to one answer). A document never writes a duration or a curve. It says what
-a node *is*, and the change's **role** follows from that:
+to one answer). A document says what a node *is*, and the change's **role**
+follows from that; the one place it may name a curve or a duration is a
+binding's own `ease`, below:
 
 | Role | What moved | `colour` | grey / mono / palette |
 |---|---|---|---|
-| `value` | a bound scalar: arc, needle, bar, slider, band | 300 ms ease-out | snap |
+| `value` | a bound arc or needle value | 300 ms ease-out | snap |
 | `follow` | that value, once retargets arrive at a steady period (a seconds ring) | one period, linear, capped 1 s | snap |
 | `state` | a conditional style flipping `bg`, `color`, `opa`, `border` | 180 ms ease-out | snap |
 | `press_down` / `press_up` | the pressed state (`TOUCH.md` §6: acknowledged inside 100 ms) | 0 / 120 ms | snap |
@@ -932,7 +934,7 @@ impossible. The device advertises the kinds its class draws (`motion_kinds`);
 a document naming a kind the device lacks renders still and is reported, a
 kind on a class that draws none is refused by `lumilangcheck`.
 
-Two author-facing words remain. `"transition": {"prop": "bg"}` keeps the
+Three author-facing words remain. `"transition": {"prop": "bg"}` keeps the
 finite class — a paint property eases to its new value and is then settled.
 `prop` is any property LVGL repaints without a layout pass: `bg`, `color`,
 `opa`, `border`, `radius`, `line_color`, `line_w` (`lumilang/motion.json`);
@@ -942,6 +944,25 @@ either. Its `ms` is an override of the `state` role, capped at 1000; a
 `transition` with no `ms` takes the role's. `"motion": {"kind": "none"}` opts
 one node out of the value role, for a control a finger is dragging live;
 `"motion": {"kind": "reveal"}` asks for the element's entrance.
+
+A binding may **ease** its own value (`UI-49`):
+
+```json
+{ "t": "bar", "value": { "$": "level", "ease": { "curve": "bounce", "ms": 600 } } }
+{ "repeat": { "count": 16, "binding": { "value": { "$": "levels", "ease": "follow" } } } }
+```
+
+`ease` sits on a `value`, an `h` (either arm) or a `repeat.binding` entry;
+every expression and `points` coordinate reading that entry's name reads
+the eased value. `curve` is one of `linear`, `ease_in`, `ease_out`,
+`ease_in_out`, `overshoot`, `bounce`, `step` (default `ease_out`), `ms` is
+0-2000 (default 300), and `"follow"` sweeps for one update interval (the
+`follow` role). Without `ease` a bar, a slider, an `h` or a name snaps; an
+arc or a needle keeps its role, which `ease` overrides. A reflective or
+1-bit panel snaps regardless. A value arriving mid-sweep sweeps on from
+where it is. The device keeps one animation per eased binding (per `repeat`
+instance), however many widgets read it. An eased `h` relayouts its parent
+on every frame, so `lumilangcheck` warns rather than refuses.
 
 Three layers, kept apart. **Runtime**: every document runs on every display
 class and degrades deterministically; nothing about that depends on the

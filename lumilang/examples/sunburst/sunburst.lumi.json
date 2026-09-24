@@ -71,12 +71,11 @@
                     "each": {
                       "count": 2,
                       "x": {
-                        "expr": "50+(29+7.5*(rand(poc_ri*97+floor(progress*10))*(1+cos(progress*10 % 1*180))+rand(poc_ri*97+(floor(progress*10)+1) % 10)*(1-cos(progress*10 % 1*180))))*cos(poc_ri*22.5+(2*i-1)*10.7)"
+                        "expr": "50+(29+value)*cos(poc_ri*22.5+(2*i-1)*10.7)"
                       },
                       "y": {
-                        "expr": "50+(29+7.5*(rand(poc_ri*97+floor(progress*10))*(1+cos(progress*10 % 1*180))+rand(poc_ri*97+(floor(progress*10)+1) % 10)*(1-cos(progress*10 % 1*180))))*sin(poc_ri*22.5+(2*i-1)*10.7)"
-                      },
-                      "period": 2400
+                        "expr": "50+(29+value)*sin(poc_ri*22.5+(2*i-1)*10.7)"
+                      }
                     }
                   },
                   [
@@ -94,7 +93,8 @@
               "count": 16,
               "binding": {
                 "value": {
-                  "$": "levels"
+                  "$": "levels",
+                  "ease": "follow"
                 },
                 "offset": {
                   "$": "offsets"

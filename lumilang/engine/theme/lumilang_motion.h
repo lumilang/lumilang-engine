@@ -25,6 +25,8 @@ typedef enum {
     LUMILANG_CURVE_EASE_OUT,
     LUMILANG_CURVE_EASE_IN_OUT,
     LUMILANG_CURVE_STEP,
+    LUMILANG_CURVE_OVERSHOOT,
+    LUMILANG_CURVE_BOUNCE,
 } lumilang_curve_t;
 
 typedef struct {
@@ -38,6 +40,9 @@ lumilang_motion_t lumilang_motion_for(lumilang_motion_role_t role, lumilang_disp
                                 uint32_t period_ms);
 
 uint32_t lumilang_motion_follow_period(uint32_t a_ms, uint32_t b_ms);
+
+/* A binding's own `ease`: `curve` for `ms`, capped, where the class animates. @req UI-49 */
+lumilang_motion_t lumilang_motion_eased(lumilang_display_t display, lumilang_curve_t curve, uint32_t ms);
 
 bool lumilang_motion_draws(lumilang_display_t display, const char *kind);
 int lumilang_motion_kinds(lumilang_display_t display, const char *const **kinds);
@@ -54,5 +59,6 @@ uint32_t lumilang_motion_reveal_delay_ms(lumilang_display_t display, uint32_t in
 const char *lumilang_motion_role_name(lumilang_motion_role_t role);
 bool lumilang_motion_role_from(const char *s, lumilang_motion_role_t *out);
 const char *lumilang_curve_name(lumilang_curve_t curve);
+bool lumilang_curve_from(const char *s, lumilang_curve_t *out);
 /* Here, not lumilang_theme.c's, so this file links alone. */
 bool lumilang_motion_display_from(const char *s, lumilang_display_t *out);

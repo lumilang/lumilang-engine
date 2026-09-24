@@ -2781,6 +2781,64 @@ def check_h_expr(doc, problems):
             _check_h_expr(path, h, problems, self_repeat)
 
 
+# --- ease (UI-49) ------------------------------------------------------------
+
+#: panel/main/lumilang_prop.inc's LUMILANG_EASE_SLOTS: past it a binding snaps.
+EASE_SLOTS = 16
+
+
+def _eased(v, keys, parent, mult, out):
+    """Every binding carrying `ease` under `v`: (keys, the dict holding it,
+    how many slots it takes). A `repeat` multiplies what is under it."""
+    if isinstance(v, dict) and "ease" in v and ("$" in v or "expr" in v):
+        out.append((keys, parent, mult))
+        return
+    if isinstance(v, dict):
+        children, parent = list(v.items()), v
+        mult *= (node_repeat_count(v) or 1) if "t" in v else 1
+    else:
+        children = list(enumerate(v)) if isinstance(v, list) else []
+    for k, x in children:
+        _eased(x, keys + [k], parent, mult, out)
+
+
+def _ease_slots(keys, parent, mult):
+    """Slots this eased binding takes, or None where nothing can sweep it."""
+    key = keys[-1]
+    if keys[-3:-1] == ["repeat", "binding"] or key == "h":
+        return mult
+    if key == "value" and ("t" in parent or keys[-2:-1] == ["needle"]):
+        return 1
+    return None
+
+
+def check_ease(doc, problems):
+    """A binding's own `ease` sits on a scalar something sweeps; an eased `h`
+    relayouts every frame; past the renderer's slots it snaps.
+    @req UI-49
+    """
+    found, slots = [], 0
+    for path, root in roots(doc):
+        _eased(root, [path], {}, 1, found)
+    for keys, parent, mult in found:
+        where = "/".join(str(k) for k in keys)
+        n = _ease_slots(keys, parent, mult)
+        if n is None:
+            problems.append(("ease", f"{where}: `ease` on `{keys[-1]}` - only a `value`, "
+                                     f"an `h` or a `repeat.binding` entry sweeps (UI-49)"))
+            continue
+        slots += n
+        if keys[-1] == "h":
+            problems.append(("warn", f"{where}: an eased `h` relayouts its parent on every "
+                                     f"frame of the sweep; ease a `value` or a line's points "
+                                     f"where the design allows (UI-49)"))
+    if slots > EASE_SLOTS:
+        problems.append(("warn", f"{slots} eased binding slots, and the renderer eases "
+                                 f"{EASE_SLOTS} - the rest snap (UI-49)"))
+    elif slots:
+        problems.append(("info", f"{slots} eased binding slot(s) of {EASE_SLOTS}"))
+
+
 def check_layers(doc, problems):
     # @req UI-8
     """What a layer promises about its own dismissal, checked against what
@@ -2833,6 +2891,7 @@ def main():
     check_arc(doc, problems)
     check_line(doc, problems)
     check_h_expr(doc, problems)
+    check_ease(doc, problems)
     check_repeat(doc, problems)
     check_grad(doc, problems)
     check_route(doc, problems)

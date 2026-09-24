@@ -90,6 +90,11 @@ class TestModelHolds(unittest.TestCase):
                          M.TRANSITION_PROPS)
         self.assertNotIn("ms", schema["$defs"]["transition"].get("required", []))
 
+    def test_schema_ease_matches(self):
+        ease = json.loads((HERE / "lumilang.schema.json").read_text())["$defs"]["ease"]["oneOf"][1]
+        self.assertEqual(ease["properties"]["curve"]["enum"], M.CURVES)
+        self.assertEqual(ease["properties"]["ms"]["maximum"], M.EASE_CAP_MS)
+
     def test_schema_cap_matches(self):
         schema = json.loads((HERE / "lumilang.schema.json").read_text())
         self.assertEqual(schema["$defs"]["transition"]["properties"]["ms"]["maximum"],
@@ -126,6 +131,12 @@ class TestSameAnswer(unittest.TestCase):
             for i in (0, 1, 7, 8, 20):
                 self.assertEqual(int(probe(self.exe, "reveal", d, i)[0]),
                                  M.reveal_delay_ms(i, d), (d, i))
+
+    def test_eased(self):
+        cases = [(d, c, ms) for d in M.CLASSES for c in M.CURVES for ms in (0, 400, 2000, 5000)]
+        for d, c, ms in cases:
+            got = probe(self.exe, "eased", d, c, ms)
+            self.assertEqual((int(got[0]), got[1]), M.eased(d, c, ms), (d, c, ms))
 
     def test_follow(self):
         for a, b in ((1000, 1000), (1000, 1050), (1000, 1200), (3000, 3000), (0, 500)):

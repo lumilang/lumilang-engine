@@ -1,0 +1,420 @@
+[
+ {
+  "name": "a bar's value, every curve word",
+  "doc": {
+   "lumilang": 1,
+   "id": "e",
+   "root": {
+    "t": "col",
+    "children": [
+     {
+      "t": "bar",
+      "value": {
+       "$": "v",
+       "min": 0,
+       "max": 100,
+       "ease": {
+        "curve": "linear",
+        "ms": 400
+       }
+      }
+     },
+     {
+      "t": "bar",
+      "value": {
+       "$": "v",
+       "min": 0,
+       "max": 100,
+       "ease": {
+        "curve": "ease_in",
+        "ms": 400
+       }
+      }
+     },
+     {
+      "t": "bar",
+      "value": {
+       "$": "v",
+       "min": 0,
+       "max": 100,
+       "ease": {
+        "curve": "ease_out",
+        "ms": 400
+       }
+      }
+     },
+     {
+      "t": "bar",
+      "value": {
+       "$": "v",
+       "min": 0,
+       "max": 100,
+       "ease": {
+        "curve": "ease_in_out",
+        "ms": 400
+       }
+      }
+     },
+     {
+      "t": "bar",
+      "value": {
+       "$": "v",
+       "min": 0,
+       "max": 100,
+       "ease": {
+        "curve": "step",
+        "ms": 400
+       }
+      }
+     },
+     {
+      "t": "bar",
+      "value": {
+       "$": "v",
+       "min": 0,
+       "max": 100,
+       "ease": {
+        "curve": "overshoot",
+        "ms": 400
+       }
+      }
+     },
+     {
+      "t": "bar",
+      "value": {
+       "$": "v",
+       "min": 0,
+       "max": 100,
+       "ease": {
+        "curve": "bounce",
+        "ms": 400
+       }
+      }
+     }
+    ]
+   }
+  },
+  "expect": "ok"
+ },
+ {
+  "name": "follow and the empty default",
+  "doc": {
+   "lumilang": 1,
+   "id": "e",
+   "root": {
+    "t": "col",
+    "children": [
+     {
+      "t": "bar",
+      "value": {
+       "$": "v",
+       "min": 0,
+       "max": 100,
+       "ease": "follow"
+      }
+     },
+     {
+      "t": "bar",
+      "value": {
+       "$": "v",
+       "min": 0,
+       "max": 100,
+       "ease": {}
+      }
+     }
+    ]
+   }
+  },
+  "expect": "ok"
+ },
+ {
+  "name": "a needle's value",
+  "doc": {
+   "lumilang": 1,
+   "id": "e",
+   "root": {
+    "t": "col",
+    "children": [
+     {
+      "t": "line",
+      "w": 40,
+      "h": 40,
+      "needle": {
+       "value": {
+        "$": "v",
+        "ease": "follow"
+       },
+       "length": 80
+      }
+     }
+    ]
+   }
+  },
+  "expect": "ok"
+ },
+ {
+  "name": "a repeat.binding entry, sixteen instances",
+  "doc": {
+   "lumilang": 1,
+   "id": "e",
+   "root": {
+    "t": "col",
+    "children": [
+     {
+      "t": "box",
+      "repeat": {
+       "count": 16,
+       "binding": {
+        "level": {
+         "$": "levels",
+         "ease": "follow"
+        }
+       }
+      },
+      "children": [
+       {
+        "t": "line",
+        "w": 40,
+        "h": 40,
+        "points": [
+         [
+          0,
+          0
+         ],
+         [
+          {
+           "expr": "level"
+          },
+          50
+         ]
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "ok"
+ },
+ {
+  "name": "an eased h",
+  "doc": {
+   "lumilang": 1,
+   "id": "e",
+   "root": {
+    "t": "col",
+    "children": [
+     {
+      "t": "box",
+      "h": {
+       "$": "hh",
+       "ease": {
+        "ms": 200
+       }
+      }
+     }
+    ]
+   }
+  },
+  "expect": "warn"
+ },
+ {
+  "name": "seventeen slots",
+  "doc": {
+   "lumilang": 1,
+   "id": "e",
+   "root": {
+    "t": "col",
+    "children": [
+     {
+      "t": "box",
+      "repeat": {
+       "count": 16,
+       "binding": {
+        "level": {
+         "$": "levels",
+         "ease": "follow"
+        }
+       }
+      },
+      "children": [
+       {
+        "t": "line",
+        "w": 40,
+        "h": 40,
+        "points": [
+         [
+          0,
+          0
+         ],
+         [
+          {
+           "expr": "level"
+          },
+          50
+         ]
+        ]
+       }
+      ]
+     },
+     {
+      "t": "bar",
+      "value": {
+       "$": "v",
+       "min": 0,
+       "max": 100,
+       "ease": "follow"
+      }
+     }
+    ]
+   }
+  },
+  "expect": "warn"
+ },
+ {
+  "name": "a label's text",
+  "doc": {
+   "lumilang": 1,
+   "id": "e",
+   "root": {
+    "t": "col",
+    "children": [
+     {
+      "t": "label",
+      "text": {
+       "$": "txt",
+       "ease": "follow"
+      }
+     }
+    ]
+   }
+  },
+  "expect": "ease"
+ },
+ {
+  "name": "a bound hidden",
+  "doc": {
+   "lumilang": 1,
+   "id": "e",
+   "root": {
+    "t": "col",
+    "children": [
+     {
+      "t": "box",
+      "hidden": {
+       "$": "off",
+       "eq": 1,
+       "ease": "follow"
+      }
+     }
+    ]
+   }
+  },
+  "expect": "ease"
+ },
+ {
+  "name": "a flow's magnitude",
+  "doc": {
+   "lumilang": 1,
+   "id": "e",
+   "root": {
+    "t": "col",
+    "children": [
+     {
+      "t": "line",
+      "w": 40,
+      "h": 10,
+      "points": [
+       [
+        0,
+        50
+       ],
+       [
+        100,
+        50
+       ]
+      ],
+      "motion": {
+       "kind": "flow",
+       "value": {
+        "$": "w",
+        "ease": "follow"
+       }
+      }
+     }
+    ]
+   }
+  },
+  "expect": "ease"
+ },
+ {
+  "name": "a curve motion.json does not name",
+  "doc": {
+   "lumilang": 1,
+   "id": "e",
+   "root": {
+    "t": "col",
+    "children": [
+     {
+      "t": "bar",
+      "value": {
+       "$": "v",
+       "min": 0,
+       "max": 100,
+       "ease": {
+        "curve": "wobble"
+       }
+      }
+     }
+    ]
+   }
+  },
+  "expect": "schema"
+ },
+ {
+  "name": "past the 2000 ms cap",
+  "doc": {
+   "lumilang": 1,
+   "id": "e",
+   "root": {
+    "t": "col",
+    "children": [
+     {
+      "t": "bar",
+      "value": {
+       "$": "v",
+       "min": 0,
+       "max": 100,
+       "ease": {
+        "ms": 2001
+       }
+      }
+     }
+    ]
+   }
+  },
+  "expect": "schema"
+ },
+ {
+  "name": "a shorthand other than follow",
+  "doc": {
+   "lumilang": 1,
+   "id": "e",
+   "root": {
+    "t": "col",
+    "children": [
+     {
+      "t": "bar",
+      "value": {
+       "$": "v",
+       "min": 0,
+       "max": 100,
+       "ease": "sometimes"
+      }
+     }
+    ]
+   }
+  },
+  "expect": "schema"
+ }
+]

@@ -218,6 +218,19 @@ typedef struct {
     bool clip_want;
 } ctx_t;
 
+/* A `repeat` instance's identity, swapped into a patch pass's shared ctx_t and back. */
+typedef struct { bool in; int32_t i, total; lumiv_t binding; } repeat_scope_t;
+
+static inline void repeat_scope_swap(ctx_t *c, repeat_scope_t *s)
+{
+    repeat_scope_t was = { c->in_repeat, c->repeat_i, c->repeat_total, c->repeat_binding };
+    c->in_repeat = s->in;
+    c->repeat_i = s->i;
+    c->repeat_total = s->total;
+    c->repeat_binding = s->binding;
+    *s = was;
+}
+
 static inline lumiv_t doc_node(const ctx_t *c, uint16_t h)
 { return lumiv_of(c->doc, h); }
 
@@ -231,6 +244,14 @@ static inline double lumiv_num_lookup(lumiv_t state, const char *name, unsigned 
     *found = lumiv_is_num(v);
     return *found ? lumiv_dbl(v) : 0.0;
 }
+
+/* A binding carrying its own `ease` (UI-49). */
+static inline bool lumiv_eased(lumiv_t v) { return lumiv_ok(lumiv_get(v, LUMIK_EASE)); }
+
+/* Defined in lumilang.c: an eased binding's value now, retargeted on a new `raw`. @req UI-49 */
+static void ease_track(uint16_t binding, int32_t inst, double v, bool name);
+static double ease_live(uint16_t binding, int32_t inst, double raw);
+static double ease_name(uint16_t entry, int32_t inst, double raw);
 
 /* POC only (UI-47): a `repeat.binding` dict's own entries, checked before
  * the plain state fallback below - `name` matched against the dict's own
@@ -248,7 +269,8 @@ static double repeat_binding_lookup(lumiv_t binding, int32_t repeat_i, lumiv_t s
     const char *k = lumiv_is_str(key) ? lumiv_span(key, &klen) : NULL;
     lumiv_t el = lumiv_at(lumiv_get_name(state, k, klen), (unsigned) repeat_i);
     *found = lumiv_is_num(el);
-    return *found ? lumiv_dbl(el) : 0.0;
+    if (!*found) return 0.0;
+    return lumiv_eased(entry) ? ease_name(entry.h, repeat_i, lumiv_dbl(el)) : lumiv_dbl(el);
 }
 
 /* The shared lookup a build's or a patch's own `ctx_t` resolves an expr

@@ -31,13 +31,8 @@ FOLLOW = DATA["roles"]["follow"]
 REVEAL = DATA["reveal"]
 FLOW_LOOP = DATA["ambient"]["flow"]["loop_ms"]
 CAP_MS = DATA["transition_cap_ms"]
+EASE_CAP_MS = DATA["ease_cap_ms"]
 STILL = (0, "step")
-# A curve's LVGL path function, for the one place that needs a constant
-# expression (a const transition descriptor in rodata).
-# The header names the curve, never LVGL (lumilang/test_render_boundary.py: the
-# theme directory is a twin of this file, not a client of the renderer);
-# lumilang_prop.inc's LUMILANG_CURVES() is where a curve becomes an lv_anim_path_*.
-CURVES = ("linear", "ease_in", "ease_out", "ease_in_out", "step")
 
 
 def animates(display):
@@ -67,6 +62,18 @@ def motion_for(role, display, period_ms=0):
             else motion_for("value", display)
     r = DATA["roles"][role]
     return (r["ms"], r["curve"])
+
+
+def eased(display, curve, ms):
+    """(ms, curve) for a binding's own `ease`: its own curve, for at most the
+    cap, on a class that animates; still everywhere else.
+    @req UI-49
+    """
+    if curve not in CURVES:
+        raise KeyError(curve)
+    if not animates(display) or ms <= 0:
+        return STILL
+    return (min(ms, EASE_CAP_MS), curve)
 
 
 def reveal_delay_ms(index, display):
@@ -115,6 +122,8 @@ def _check_still_classes():
     for d in (d for d in CLASSES if not animates(d)):
         bad += [f"{d}: {role} does not snap" for role in ROLES
                 if motion_for(role, d, 500) != STILL]
+        bad += [f"{d}: ease {c} does not snap" for c in CURVES
+                if eased(d, c, 500) != STILL]
         if ambient_kinds(d) or reveal_delay_ms(3, d):
             bad.append(f"{d}: advertises an ambient kind or delays a reveal")
     return bad
@@ -152,6 +161,7 @@ static const lumilang_motion_row_t LUMILANG_MOTION_ROLES[] = {{
 #define LUMILANG_FOLLOW_TOLERANCE_PCT {int(round(FOLLOW["tolerance"] * 100))}
 #define LUMILANG_PRESS_FLOOR_MS {DATA["press_floor_ms"]}
 #define LUMILANG_TRANSITION_CAP_MS {CAP_MS}
+#define LUMILANG_EASE_CAP_MS {EASE_CAP_MS}
 #define LUMILANG_REVEAL_STAGGER_MS {REVEAL["stagger_ms"]}
 #define LUMILANG_REVEAL_TOTAL_MS {REVEAL["total_ms"]}
 {chr(10).join(f'#define LUMILANG_ROLE_{r.upper()}_MS {DATA["roles"][r].get("ms", 0)}' + chr(10) + f'#define LUMILANG_ROLE_{r.upper()}_CURVE LUMILANG_CURVE_{DATA["roles"][r]["curve"].upper()}' for r in ROLES)}

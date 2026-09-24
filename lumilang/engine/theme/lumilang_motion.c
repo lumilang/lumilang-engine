@@ -47,6 +47,15 @@ lumilang_motion_t lumilang_motion_for(lumilang_motion_role_t role, lumilang_disp
     return m;
 }
 
+lumilang_motion_t lumilang_motion_eased(lumilang_display_t display, lumilang_curve_t curve, uint32_t ms)
+{
+    if (!animates(display) || ms == 0) {
+        return STILL;
+    }
+    lumilang_motion_t m = {(uint16_t) (ms > LUMILANG_EASE_CAP_MS ? LUMILANG_EASE_CAP_MS : ms), curve};
+    return m;
+}
+
 int lumilang_motion_kinds(lumilang_display_t display, const char *const **kinds)
 {
     if (!animates(display)) {
@@ -121,6 +130,17 @@ const char *lumilang_curve_name(lumilang_curve_t curve)
 {
     unsigned c = (unsigned) curve;
     return c < sizeof LUMILANG_CURVES / sizeof LUMILANG_CURVES[0] ? LUMILANG_CURVES[c] : "?";
+}
+
+bool lumilang_curve_from(const char *s, lumilang_curve_t *out)
+{
+    for (unsigned i = 0; i < sizeof LUMILANG_CURVES / sizeof LUMILANG_CURVES[0]; i++) {
+        if (strcmp(LUMILANG_CURVES[i], s) == 0) {
+            *out = (lumilang_curve_t) i;
+            return true;
+        }
+    }
+    return false;
 }
 
 bool lumilang_motion_display_from(const char *s, lumilang_display_t *out)

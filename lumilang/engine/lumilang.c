@@ -213,7 +213,9 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     batch_finish(parent);
 
     lumiv_t root = lumiv_get(doc, LUMIK_ROOT);
+    s_ease_mode = record ? EASE_TRACK : EASE_OFF;
     lv_obj_t *built = lumiv_ok(root) ? build(&c, parent, root, FLOW_NONE) : NULL;
+    s_ease_mode = EASE_READ;
 
     /* A payload that produced no nodes is what a silently-rejected document
      * looks like; showing it would replace a working screen with a blank one.
@@ -266,10 +268,74 @@ static double lumilang_live_state_lookup(lumiv_t binding, int32_t repeat_i,
     return lumiv_num_lookup(state, name, len, found);
 }
 
+static ease_slot_t *ease_find(uint16_t binding, int32_t inst)
+{
+    for (ease_slot_t *s = s_ease; s < s_ease + s_n_ease; s++)
+        if (s->binding == binding && s->inst == (uint8_t) inst) return s;
+    return NULL;
+}
+
+static void ease_track(uint16_t binding, int32_t inst, double v, bool name)
+{
+    if (ease_find(binding, inst)) return;
+    if (s_n_ease >= LUMILANG_EASE_SLOTS) {
+        ESP_LOGD(TAG, "more than %d eased bindings: the rest snap", LUMILANG_EASE_SLOTS);
+        return;
+    }
+    s_ease[s_n_ease++] = (ease_slot_t) {
+        .from = (float) v, .to = (float) v, .last_ms = lv_tick_get(),
+        .binding = binding, .p = EASE_SPAN, .inst = (uint8_t) inst, .name = name };
+}
+
+static double ease_now(const ease_slot_t *s)
+{
+    return s->from + (double) (s->to - s->from) * s->p / EASE_SPAN;
+}
+
+/* `"follow"` is the follow role; an object's curve and ms default to the value role's. */
+static lumilang_motion_t ease_motion(ease_slot_t *s)
+{
+    lumilang_display_t d = lumilang_theme_cfg()->display;
+    uint32_t period = follow_step(&s->last_ms, &s->interval_ms);
+    lumiv_t spec = lumiv_get(lumiv_of(s_doc_owned, s->binding), LUMIK_EASE);
+    if (lumiv_is_str(spec)) return lumilang_motion_for(LUMILANG_MOTION_FOLLOW, d, period);
+    lumilang_curve_t curve = LUMILANG_ROLE_VALUE_CURVE;
+    char name[16];
+    lumilang_curve_from(lumiv_text(lumiv_get(spec, LUMIK_CURVE), name, sizeof name), &curve);
+    int32_t ms = lumiv_int(lumiv_get(spec, LUMIK_MS), LUMILANG_ROLE_VALUE_MS);
+    return lumilang_motion_eased(d, curve, ms > 0 ? (uint32_t) ms : 0);
+}
+
+/* From where the value is now, not where the last sweep was headed. */
+static void ease_retarget(ease_slot_t *s, double to)
+{
+    double from = ease_now(s);
+    lumilang_motion_t m = ease_motion(s);
+    lv_anim_delete(s, ease_exec_cb);
+    s->from = (float) from;
+    s->to = (float) to;
+    s->p = m.ms ? 0 : EASE_SPAN;
+    if (m.ms) anim_run(s, ease_exec_cb, 0, EASE_SPAN, m, 0);
+}
+
+static double ease_live(uint16_t binding, int32_t inst, double raw)
+{
+    ease_slot_t *s = s_ease_mode == EASE_OFF ? NULL : ease_find(binding, inst);
+    if (s && (float) raw != s->to) ease_retarget(s, raw);
+    return s ? ease_now(s) : raw;
+}
+
+static double ease_name(uint16_t entry, int32_t inst, double raw)
+{
+    if (s_ease_mode == EASE_TRACK) ease_track(entry, inst, raw, true);
+    return ease_live(entry, inst, raw);
+}
+
 /* on_screen_deleted() is the only caller and carries the argument for why each
  * of these is safe to let go there. */
 static void forget_document(void)
 {
+    lumip_anims_stop();
     luminode_free(s_doc_owned);
     luminode_free(s_state_owned);
     s_doc_owned = s_state_owned = NULL;
@@ -367,9 +433,14 @@ static int32_t bound_value_it(const ctx_t *c, lumiv_t val, int32_t i, int32_t to
 {
     lumiv_t a = lumiv_get(val, LUMIK_MIN);
     int32_t min = lumiv_ok(a) ? lumiv_int(a, 0) : 0;
-    if (lumiv_is_expr_binding(val)) return bound_expr_value(c, val, min, i, total);
-    lumiv_t n = bound(c, val);
-    return lumiv_is_num(n) ? lumiv_int(n, min) : min;
+    int32_t raw;
+    if (lumiv_is_expr_binding(val)) {
+        raw = bound_expr_value(c, val, min, i, total);
+    } else {
+        lumiv_t n = bound(c, val);
+        raw = lumiv_is_num(n) ? lumiv_int(n, min) : min;
+    }
+    return lumiv_eased(val) ? (int32_t) lround(ease_live(val.h, i, raw)) : raw;
 }
 
 static int32_t bound_value(const ctx_t *c, lumiv_t val)
@@ -595,11 +666,7 @@ static uint32_t follow_period_of(const lumip_entry_t *e)
         s_follow[slot].last_ms = now;
         return 0;
     }
-    uint32_t gap = now - s_follow[slot].last_ms;
-    uint32_t period = lumilang_motion_follow_period(s_follow[slot].interval_ms, gap);
-    s_follow[slot].last_ms = now;
-    s_follow[slot].interval_ms = gap > 0xFFFFu ? 0xFFFFu : (uint16_t) gap;
-    return period;
+    return follow_step(&s_follow[slot].last_ms, &s_follow[slot].interval_ms);
 }
 
 static void anim_retarget(lumip_entry_t *e, int32_t v)
@@ -616,14 +683,7 @@ static void anim_retarget(lumip_entry_t *e, int32_t v)
         anim_apply(e, target);
         return;
     }
-    lv_anim_t a;
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, e);
-    lv_anim_set_exec_cb(&a, anim_exec_cb);
-    lv_anim_set_values(&a, old, target);
-    lv_anim_set_duration(&a, m.ms);
-    lv_anim_set_path_cb(&a, anim_path_of(m.curve));
-    lv_anim_start(&a);
+    anim_run(e, anim_exec_cb, old, target, m, 0);
 }
 
 /* The var is the entry, not the widget, so LVGL does not stop these when a
@@ -631,6 +691,8 @@ static void anim_retarget(lumip_entry_t *e, int32_t v)
 static void lumip_anims_stop(void)
 {
     for (int i = 0; i < s_n_fp; i++) lv_anim_delete(&s_fp[i], anim_exec_cb);
+    for (int i = 0; i < s_n_ease; i++) lv_anim_delete(&s_ease[i], ease_exec_cb);
+    s_n_ease = 0;
     memset(s_follow, 0, sizeof s_follow);
 }
 
@@ -688,19 +750,12 @@ static void patch_line_points_expr(lumip_entry_t *e, ctx_t *c, int *moved)
      * ctx_expr_lookup()'s repeat_binding branch resolves `value`/`offset`
      * against THIS instance's array slot rather than falling through to
      * plain (and here undeclared) top-level state. @req UI-47 */
-    bool s_in_repeat = c->in_repeat;
-    int32_t s_i = c->repeat_i, s_total = c->repeat_total;
-    lumiv_t s_binding = c->repeat_binding;
-    c->in_repeat = ld->poc_in_repeat;
-    c->repeat_i = ld->poc_repeat_i;
-    c->repeat_total = ld->poc_repeat_total;
-    c->repeat_binding = ld->poc_repeat_binding;
+    repeat_scope_t rs = { ld->poc_in_repeat, ld->poc_repeat_i, ld->poc_repeat_total,
+                          ld->poc_repeat_binding };
+    repeat_scope_swap(c, &rs);
     bool moved_pts = line_pt_expr_apply(ld, box.x2 - box.x1, box.y2 - box.y1,
                                         lv_tick_get(), ctx_expr_lookup, (void *) c);
-    c->in_repeat = s_in_repeat;
-    c->repeat_i = s_i;
-    c->repeat_total = s_total;
-    c->repeat_binding = s_binding;
+    repeat_scope_swap(c, &rs);
     if (moved_pts) {
         lv_obj_invalidate(e->obj);
         (*moved)++;
@@ -740,14 +795,26 @@ static void patch_disabled(lumip_entry_t *e, bool on, int *moved)
     }
 }
 
-/* No easing: a bound height moves like a bar or a slider, not like an arc.
- * @req UI-41 */
+/* Eased only through its binding's own slot (UI-49). @req UI-41 */
 static void patch_height_value(lumip_entry_t *e, int32_t v, int *moved)
 {
     if (lv_obj_get_height(e->obj) != v) {
         lv_obj_set_height(e->obj, v);
         (*moved)++;
     }
+}
+
+/* In its own `repeat` instance's scope, so an expr reads that instance's
+ * `i`/`total` and `repeat.binding` slot. @req UI-47 @req UI-49 */
+static void patch_height_entry(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
+{
+    int32_t ri, rt;
+    uint16_t rb;
+    lumip_repeat_unpack(e->anim_target, &ri, &rt, &rb);
+    repeat_scope_t rs = { rb != 0, ri, rt, lumiv_of(s_doc_owned, rb) };
+    repeat_scope_swap(c, &rs);
+    patch_height_value(e, bound_value_it(c, binding, ri, rt), moved);
+    repeat_scope_swap(c, &rs);
 }
 
 static void patch_text_value(lumip_entry_t *e, lumiv_t v, int *moved)
@@ -792,17 +859,9 @@ static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
     case LUMIP_VALUE_TOGGLE:
         patch_toggle_value(e, bound_value(c, binding), moved);
         break;
-    case LUMIP_HEIGHT: {
-        /* @req UI-47 - the only kind whose `anim_target` carries a
-         * `repeat` instance's own i/total rather than an animation seed;
-         * see lumip_entry_t's own comment (lumilang_prop.inc). 0/0 for a plain
-         * (non-`repeat`) bound `h`, identical to UI-41's own hardcoded
-         * pair. */
-        int32_t ri, rt;
-        lumip_repeat_unpack(e->anim_target, &ri, &rt);
-        patch_height_value(e, bound_value_it(c, binding, ri, rt), moved);
+    case LUMIP_HEIGHT:
+        patch_height_entry(e, c, binding, moved);
         break;
-    }
     case LUMIP_DISABLED:
         patch_disabled(e, truthy(c, binding), moved);
         break;
@@ -811,6 +870,32 @@ static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
     }
 }
 
+/* A slot's readers: its bound widgets, or a name's lines in that instance. @req UI-49 */
+static bool ease_feeds(const ease_slot_t *s, const lumip_entry_t *e)
+{
+    int32_t ri = 0, rt;
+    uint16_t rb = 0;
+    if (e->kind == LUMIP_HEIGHT) lumip_repeat_unpack(e->anim_target, &ri, &rt, &rb);
+    if (s->name && e->kind == LUMIP_VALUE_LINE_POINTS) {
+        const line_draw_t *ld = line_draw_of(e->obj);
+        return ld && ld->poc_in_repeat && ld->poc_repeat_i == s->inst;
+    }
+    if (s->name) return rb && ri == s->inst;
+    return e->binding == s->binding && ri == s->inst;
+}
+
+static void ease_exec_cb(void *var, int32_t p)
+{
+    ease_slot_t *s = (ease_slot_t *) var;
+    /* Also swallows lv_anim_start()'s early frame, before fast_patch() adopts the new state. */
+    if (s->p == p) return;
+    s->p = (int16_t) p;
+    ctx_t c = { .doc = s_doc_owned,
+                .state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none() };
+    int moved = 0;
+    for (lumip_entry_t *e = s_fp; e < s_fp + s_n_fp; e++)
+        if (ease_feeds(s, e)) patch_one(e, &c, &moved);
+}
 
 /* Re-resolve what the last build read out of the state and move only what
  * moved. Returns false having changed NOTHING, so the caller can fall back with

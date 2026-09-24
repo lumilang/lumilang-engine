@@ -247,6 +247,8 @@ static char *s_state_json;
 #define MAX_STATE_STEPS 32
 static char *s_state_step[MAX_STATE_STEPS];
 static int s_n_state_steps;
+/* Clock time between one --state array step and the next; 0 applies them all at once. */
+static int64_t s_step_ms;
 static int s_n_images;
 
 /* Called at the START of the next render, not the end of this one - see
@@ -470,11 +472,30 @@ static bool png_to_memory(const uint8_t *rgb, int w, int h,
     return ok;
 }
 
+/* LVGL's timers run every 16 ms of the clock from `from` to `to`; returns where it stopped. */
+static int64_t pump_ms(int64_t from, int64_t to)
+{
+    int64_t t = from;
+    while (t < to) {
+        t = t + 16 < to ? t + 16 : to;
+        host_clock_set_us(1000 * t);
+        lv_timer_handler();
+    }
+    return t;
+}
+
+/* --state array step `i`, --step-ms after the one before it. */
+static esp_err_t render_step(const char *doc_json, int i, lumilang_report_t *rep, int64_t *now)
+{
+    *now = pump_ms(*now, (i + 1) * s_step_ms);
+    return lumilang_render(doc_json, s_state_step[i], rep);
+}
+
 /* One document, one PNG, deterministically: called by both modes so a proof
  * that they agree is a proof about this one function rather than about two
  * that might drift. Settles to tick 1000 ms - past the end of any
- * transition a document may declare (SPEC.md section 9 caps `ms` at 1000) -
- * with a fixed seed, exactly as host_render.c's own default does, so an
+ * transition a document may declare (SPEC.md section 9 caps `ms` at 1000;
+ * a binding's `ease` can run 2000 ms after a --state step) - with a fixed seed, exactly as host_render.c's own default does, so an
  * ambient `motion` draws the same frame every time. */
 static bool render_document(const char *doc_json, int w, int h, int dpi,
                             const char *shape, const char *display,
@@ -491,9 +512,10 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
     host_clock_set_us(0);
 
     lumilang_report_t rep;
+    int64_t now = 0;
     esp_err_t err = lumilang_render(doc_json, s_state_json, &rep);
     for (int i = 0; err == ESP_OK && i < s_n_state_steps; i++)
-        err = lumilang_render(doc_json, s_state_step[i], &rep);
+        err = render_step(doc_json, i, &rep, &now);
     if (err != ESP_OK) {
         fprintf(stderr, "render_harness: lumilang_render: %s\n", esp_err_to_name(err));
         return false;
@@ -504,10 +526,7 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
 
     /* Settled is 1000 ms - past the end of every role in lumilang/motion.json.
      * The clock is ours, so the frame at a --tick is reproducible. @req UI-35 */
-    for (int64_t t = 0; t < s_tick_ms; t += 16) {
-        host_clock_set_us((t + 16 < s_tick_ms ? t + 16 : s_tick_ms) * 1000);
-        lv_timer_handler();
-    }
+    pump_ms(now, s_tick_ms);
     lv_refr_now(s_disp);
 
     dither_apply(s_rgb, w, h, display);
@@ -533,6 +552,7 @@ static void usage(void)
         "                      [--dpi N] [--shape rect|round]\n"
         "                      [--display colour|grey|mono|palette]\n"
         "                      [--assets DIR] [--tick MS] [--state FILE]\n"
+        "                      [--step-ms MS]  (a --state array's steps MS apart)\n"
         "       render_harness --serve PORT [--assets DIR]\n");
 }
 
@@ -819,6 +839,7 @@ static int parse_arg_group1(const char *a, int i, int argc, char **argv,
     if (!strcmp(a, "--doc") && i + 1 < argc)   { o->doc = argv[i + 1]; return i + 1; }
     if (!strcmp(a, "--size") && i + 1 < argc)  { o->size = argv[i + 1]; return i + 1; }
     if (!strcmp(a, "--dpi") && i + 1 < argc)   { o->dpi = atoi(argv[i + 1]); return i + 1; }
+    if (!strcmp(a, "--step-ms") && i + 1 < argc) { s_step_ms = atoi(argv[i + 1]); return i + 1; }
     if (!strcmp(a, "--shape") && i + 1 < argc) { o->shape = argv[i + 1]; return i + 1; }
     return -1;
 }

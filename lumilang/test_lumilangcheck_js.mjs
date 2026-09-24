@@ -6,7 +6,7 @@
  * wired in); run by hand: `node lumilang/test_lumilangcheck_js.mjs`. */
 import fs from "fs";
 import path from "path";
-import { check } from "./lumilangcheck.js";
+import { check, checkSchema, checkEase } from "./lumilangcheck.js";
 
 const HERE = new URL(".", import.meta.url).pathname;
 let crashed = 0;
@@ -46,5 +46,20 @@ for (const dir of fs.readdirSync(pluginsDir).sort()) {
   }
 }
 
+/* The same cases, reduced the same way, as test_lumilang.py's test_ease_rule. @req UI-49 */
+let easeWrong = 0;
+for (const c of JSON.parse(fs.readFileSync(`${HERE}fixtures/ease_cases.json`, "utf8"))) {
+  const found = [];
+  checkSchema(c.doc, found);
+  if (!found.length) checkEase(c.doc, found);
+  const kinds = new Set(found.map(([k]) => k));
+  const got = ["schema", "ease", "warn"].find((k) => kinds.has(k)) || "ok";
+  if (got !== c.expect) {
+    easeWrong++;
+    console.log(`ease case '${c.name}': expected ${c.expect}, got ${got}`, found);
+  }
+}
+
 console.log(crashed ? `\n${crashed} document(s) threw` : "\nno document threw");
-process.exitCode = crashed ? 1 : 0;
+console.log(easeWrong ? `${easeWrong} ease case(s) disagree` : "every ease case agrees");
+process.exitCode = crashed || easeWrong ? 1 : 0;

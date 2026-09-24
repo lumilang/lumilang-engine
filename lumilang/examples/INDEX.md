@@ -99,16 +99,10 @@ this and see what it looks like".
 - `sunburst/` — a sun/flower disc: `N_PETALS` rotated-trapezoid petals,
   each a `line`'s 4-point polygon (`each` blocks + `fill_color`, UI-43),
   plus a plain `box` disc drawn after them so its z-order covers their
-  inner ends. The template is a `box` wrapping two `line`s, not one - a
-  `line` with even one `progress`-referencing point stops re-reading ANY
-  of that line's other points from state too (reproduced in isolation),
-  so the petal itself (render-clock-driven, independently seeded per
-  `poc_ri` every fraction of a second - a VU-meter-style jump, not a
-  shared sweep) and the `repeat.binding` (UI-47, POC) demonstration (a
-  short state-bound mark past each tip, `value`/`offset` out of two state
-  arrays through the binding dict, resolved once per instance the same
-  way `poc_ri`/`poc_rtotal` already are) are two separate lines under one
-  `repeat` template, never combined in one points-expr.
+  inner ends. The template is a `box` wrapping two `line`s (petal fill,
+  tip-mark stroke), both reading `value` - this instance's slot of
+  `levels` through `repeat.binding` (UI-47, POC), eased with `"ease":
+  "follow"` (UI-49), one animation per petal for both lines.
   `sunburst.sequence.json` is a synthetic per-petal envelope follower
   (fast attack, slower decay - `NOTES.md` says so plainly), not a decoded
   signal.

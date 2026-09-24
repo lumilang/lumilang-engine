@@ -279,25 +279,26 @@ typedef struct {
      * never reads them (the only reader, entry_live()'s default case, sits
      * behind LUMIP_VALUE_ARC/LINE_NEEDLE's own retarget path), so
      * lumip_repeat_pack()/_unpack() below carry a `repeat` instance's own
-     * `i`/`total` instead of growing this struct. 0 unpacks to `i=total=0`,
-     * UI-41's own fixed pair, for a plain (non-`repeat`) bound `h`. */
+     * `i`/`total` and `repeat.binding` instead of growing this struct. 0
+     * unpacks to `i=total=0` and no binding, a plain bound `h`. */
     int32_t      anim_target;
 } lumip_entry_t;
 
-/* @req UI-47 - see the struct comment above. `total` is capped at 16
- * (lumilang.schema.json's own $defs/repeat.count maximum), so both halves
- * fit a uint16_t with room to spare; packed rather than stored as two
- * separate fields to add zero bytes to lumip_entry_t. */
-static inline int32_t lumip_repeat_pack(int32_t i, int32_t total)
+/* `i` and `total` fit a byte each ($defs/repeat.count caps at 16); the
+ * binding handle takes the top half. @req UI-47 @req UI-49 */
+static inline int32_t lumip_repeat_pack(int32_t i, int32_t total, uint16_t binding)
 {
-    return (int32_t) (((uint32_t) (uint16_t) i) |
-                      (((uint32_t) (uint16_t) total) << 16));
+    return (int32_t) ((uint32_t) (uint8_t) i | (uint32_t) (uint8_t) total << 8
+                      | (uint32_t) binding << 16);
 }
 
-static inline void lumip_repeat_unpack(int32_t packed, int32_t *i, int32_t *total)
+static inline void lumip_repeat_unpack(int32_t packed, int32_t *i, int32_t *total,
+                                    uint16_t *binding)
 {
-    *i     = (int32_t) (uint16_t) (((uint32_t) packed) & 0xFFFFu);
-    *total = (int32_t) (uint16_t) ((((uint32_t) packed) >> 16) & 0xFFFFu);
+    uint32_t u = (uint32_t) packed;
+    *i = (int32_t) (u & 0xFFu);
+    *total = (int32_t) (u >> 8 & 0xFFu);
+    *binding = (uint16_t) (u >> 16);
 }
 
 /* The theme directory is LVGL-free, so a role's curve is a LUMILANG_CURVE_*
@@ -317,15 +318,60 @@ static lv_anim_path_cb_t anim_path_of(lumilang_curve_t c)
     case LUMILANG_CURVE_EASE_IN:     return lv_anim_path_ease_in;
     case LUMILANG_CURVE_EASE_OUT:    return lv_anim_path_ease_out;
     case LUMILANG_CURVE_EASE_IN_OUT: return lv_anim_path_ease_in_out;
+    case LUMILANG_CURVE_STEP:        return lv_anim_path_step;
+    case LUMILANG_CURVE_OVERSHOOT:   return lv_anim_path_overshoot;
+    case LUMILANG_CURVE_BOUNCE:      return lv_anim_path_bounce;
     default:                      return lv_anim_path_linear;
     }
 }
 
+/* The follow role's period from the last two retarget intervals; 0 until they agree. */
+static uint32_t follow_step(uint32_t *last_ms, uint16_t *interval_ms)
+{
+    uint32_t now = lv_tick_get();
+    uint32_t gap = now - *last_ms;
+    uint32_t period = lumilang_motion_follow_period(*interval_ms, gap);
+    *last_ms = now;
+    *interval_ms = gap > 0xFFFFu ? 0xFFFFu : (uint16_t) gap;
+    return period;
+}
+
+static void anim_run(void *var, lv_anim_exec_xcb_t cb, int32_t from, int32_t to,
+                     lumilang_motion_t m, uint32_t delay_ms)
+{
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, var);
+    lv_anim_set_exec_cb(&a, cb);
+    lv_anim_set_values(&a, from, to);
+    lv_anim_set_duration(&a, m.ms);
+    lv_anim_set_delay(&a, delay_ms);
+    lv_anim_set_path_cb(&a, anim_path_of(m.curve));
+    lv_anim_start(&a);
+}
+
 static lumip_entry_t s_fp[LUMILANG_FAST_ENTRIES];
 static int  s_n_fp;
+
+/* One slot per eased binding per `repeat` instance; past LUMILANG_EASE_SLOTS it snaps. @req UI-49 */
+#define LUMILANG_EASE_SLOTS 16
+#define EASE_SPAN 1024
+typedef struct {
+    float    from, to;
+    uint32_t last_ms;
+    uint16_t binding, interval_ms;
+    int16_t  p;          /* 0..EASE_SPAN along the curve; overshoot passes the end */
+    uint8_t  inst;
+    bool     name;       /* a `repeat.binding` entry, read by name in expressions */
+} ease_slot_t;
+static ease_slot_t s_ease[LUMILANG_EASE_SLOTS];
+static int s_n_ease;
+/* A sheet's handles index another document: its build must not touch the screen's slots. */
+static enum { EASE_READ, EASE_TRACK, EASE_OFF } s_ease_mode;
 static bool s_lumip_unpatchable;
 static bool s_lumip_describes_screen;
 static void lumip_anims_stop(void);
+static void ease_exec_cb(void *var, int32_t p);
 
 /* Whether `v` reads the STATE rather than a literal or a `.item`. The one
  * predicate deciding what is recorded, and the same question bound() asks. */
@@ -376,12 +422,17 @@ static lumip_entry_t *lumip_add(ctx_t *c, lv_obj_t *o, lumiv_t binding, lumip_ki
     return e;
 }
 
-/* @req UI-28 - lumip_add() plus the bridge's seed for a bound value. `aux` is
- * a line needle's line_draw_t. */
+/* lumip_add() plus the bridge's seed for a bound value; an eased one snaps to
+ * its slot, which does the easing. @req UI-28 @req UI-49 */
 static void lumip_add_value(ctx_t *c, lv_obj_t *o, lumiv_t val, lumip_kind_t k, int32_t v)
 {
     lumip_entry_t *e = lumip_add(c, o, val, k, false);
-    if (e) e->anim_target = v;
+    if (!e) return;
+    e->anim_target = v;
+    if (lumiv_eased(val) && k != LUMIP_VALUE_LINE_FLOW && k != LUMIP_VALUE_LINE_TREND) {
+        ease_track(val.h, 0, v, false);
+        e->flags |= LUMIP_SNAP;
+    }
 }
 
 /* `motion: {"kind": "none"}` on a node: its bound value snaps from now on. */

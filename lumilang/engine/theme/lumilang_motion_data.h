@@ -6,7 +6,7 @@
 
 typedef struct { const char *name; uint16_t ms; uint8_t curve; } lumilang_motion_row_t;
 
-static const char *const LUMILANG_CURVES[] = {"linear", "ease_in", "ease_out", "ease_in_out", "step"};
+static const char *const LUMILANG_CURVES[] = {"linear", "ease_in", "ease_out", "ease_in_out", "step", "overshoot", "bounce"};
 static const lumilang_motion_row_t LUMILANG_MOTION_ROLES[] = {
   {"value", 300, 2},
   {"follow", 0, 0},
@@ -20,6 +20,7 @@ static const lumilang_motion_row_t LUMILANG_MOTION_ROLES[] = {
 #define LUMILANG_FOLLOW_TOLERANCE_PCT 10
 #define LUMILANG_PRESS_FLOOR_MS 100
 #define LUMILANG_TRANSITION_CAP_MS 1000
+#define LUMILANG_EASE_CAP_MS 2000
 #define LUMILANG_REVEAL_STAGGER_MS 40
 #define LUMILANG_REVEAL_TOTAL_MS 600
 #define LUMILANG_ROLE_VALUE_MS 300

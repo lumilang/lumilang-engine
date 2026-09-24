@@ -558,6 +558,29 @@ def _repeat_doc(count):
          "h": {"expr": "i * 10"}}]}}
 
 
+def ease_verdict(kinds):
+    """The one word fixtures/ease_cases.json expects, from the problem kinds a
+    checker returned - test_lumilangcheck_js.mjs reduces them the same way."""
+    for k in ("schema", "ease", "warn"):
+        if k in kinds:
+            return k
+    return "ok"
+
+
+def test_ease_rule(fail):
+    """Where `ease` may sit, what it warns about, and the slot cap.
+    @req UI-49
+    """
+    for case in json.loads((HERE / "fixtures" / "ease_cases.json").read_text()):
+        found = []
+        lumilangcheck.check_schema(case["doc"], found)
+        if not found:
+            lumilangcheck.check_ease(case["doc"], found)
+        got = ease_verdict({k for k, _ in found})
+        if got != case["expect"]:
+            fail(f"ease case '{case['name']}': expected {case['expect']}, got {got}: {found}")
+
+
 def test_repeat_refusals(fail):
     """UI-47: a `repeat` block's own refusals - cap, malformed `count`,
     and the two shapes of nesting (`test_repeat_budget` beside this one
@@ -1153,7 +1176,7 @@ def main():
              test_doc_cost_reproduces_the_measurement,
              test_fastpath_rule, test_each_crossover_rule, test_font_role_rule,
              test_line_points_and_needle_together,
-             test_line_all_three_shapes_together)
+             test_line_all_three_shapes_together, test_ease_rule)
     for t in tests:
         t(fail)
     # Counted, not written down: this line has been wrong once already, and a

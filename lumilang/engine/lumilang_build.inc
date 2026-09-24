@@ -329,15 +329,8 @@ static void reveal_start(lv_obj_t *o, lumilang_display_t disp)
     if (!m.ms) return;
     lv_opa_t end = lv_obj_get_style_opa(o, LV_PART_MAIN);
     lv_obj_set_style_opa(o, LV_OPA_TRANSP, LV_PART_MAIN);
-    lv_anim_t a;
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, o);
-    lv_anim_set_exec_cb(&a, reveal_exec);
-    lv_anim_set_values(&a, LV_OPA_TRANSP, end);
-    lv_anim_set_duration(&a, m.ms);
-    lv_anim_set_delay(&a, lumilang_motion_reveal_delay_ms(disp, lv_obj_get_index(o)));
-    lv_anim_set_path_cb(&a, anim_path_of(m.curve));
-    lv_anim_start(&a);
+    anim_run(o, reveal_exec, LV_OPA_TRANSP, end, m,
+             lumilang_motion_reveal_delay_ms(disp, lv_obj_get_index(o)));
 }
 
 /* Shared with apply_bound_value() (lumilang_build.inc, below build()): a bound
@@ -1286,7 +1279,8 @@ static int32_t resolve_h(ctx_t *c, lv_obj_t *o, lumiv_t hv, bool h_fill,
     }
     if (patchable) {
         lumip_entry_t *e = lumip_add(c, o, hv, LUMIP_HEIGHT, false);
-        if (e) e->anim_target = lumip_repeat_pack(ri, rt);
+        if (e) e->anim_target = lumip_repeat_pack(ri, rt, c->in_repeat ? c->repeat_binding.h : 0);
+        if (e && lumiv_eased(hv)) ease_track(hv.h, ri, h, false);
     }
     return h;
 }
