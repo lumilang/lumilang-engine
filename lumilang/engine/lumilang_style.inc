@@ -1857,11 +1857,28 @@ static void line_draw_segments(line_draw_t *ld, lv_layer_t *layer, const lv_area
     /* Loop-invariant - the same decision on every segment this call draws,
      * hoisted rather than re-derived `ld->n / step` times. */
     bool clip_strokes = clip && line_has_fill_shape(ld);
+    int32_t local_w = area->x2 - area->x1, local_h = area->y2 - area->y1;
     for (uint8_t i = 0; i + 1 < ld->n; i += step) {
         lv_value_precise_t x1 = ld->pt[i].x + area->x1, y1 = ld->pt[i].y + area->y1;
         lv_value_precise_t x2 = ld->pt[i + 1].x + area->x1, y2 = ld->pt[i + 1].y + area->y1;
         if (clip_strokes) {
-            line_stroke_clipped(layer, x1, y1, x2, y2, ld->width, track, clip);
+            /* A segment whose endpoints share an x of 0/box-width or a y of
+             * 0/box-height (the line's own local coords) runs exactly along
+             * the box's own edge - already painted by the fill polygon's
+             * boundary there, by construction, not by list position.
+             * Stroking it too double-composites the same clip-masked pixel,
+             * oversaturating past the box's own (single-pass) border
+             * antialiasing at the corner tip. Geometric so any segment that
+             * hugs the edge is caught, and a genuinely angled one still
+             * gets its stroke. research/ui48-corner-apex-defect.md has the
+             * traced numbers. @req UI-48 */
+            bool on_left_or_right = ld->pt[i].x == ld->pt[i + 1].x &&
+                                    (ld->pt[i].x == 0 || ld->pt[i].x == local_w);
+            bool on_top_or_bottom = ld->pt[i].y == ld->pt[i + 1].y &&
+                                    (ld->pt[i].y == 0 || ld->pt[i].y == local_h);
+            if (!on_left_or_right && !on_top_or_bottom) {
+                line_stroke_clipped(layer, x1, y1, x2, y2, ld->width, track, clip);
+            }
             continue;
         }
         lv_draw_line_dsc_t dsc;
