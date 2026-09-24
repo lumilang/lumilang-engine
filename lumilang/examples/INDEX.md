@@ -95,14 +95,19 @@ this and see what it looks like".
   time. Proved on a real QEMU drag, not a single frame: `NOTES.md` has the
   before/after `tree` dump showing the view settle on a card boundary
   rather than the arbitrary point the finger let go at.
-- `sunburst/` — a radial level meter: `N_SPOKES` `line`s from one `repeat`
-  template, sharing clock-face's `box` overlay pivot but sized from state
-  instead of a fixed ring. The worked example for `repeat.binding` (UI-47,
-  POC): each instance's own `value`/`offset` come out of two state arrays
-  (`levels`/`offsets`) through the binding dict, resolved once per instance
-  the same way `poc_ri`/`poc_rtotal` already are — no per-entry index key,
-  since everything the dict declares is inherently per-instance already.
-  `sunburst.sequence.json` is a deterministic, synthetic stand-in for a
-  real audio analysis (`NOTES.md` says so plainly) driving both arrays
-  frame to frame, proving the spokes move for real rather than holding one
-  frozen shape.
+- `sunburst/` — a sun/flower disc: `N_PETALS` rotated-trapezoid petals,
+  each a `line`'s 4-point polygon (`each` blocks + `fill_color`, UI-43),
+  plus a plain `box` disc drawn after them so its z-order covers their
+  inner ends. The template is a `box` wrapping two `line`s, not one - a
+  `line` with even one `progress`-referencing point stops re-reading ANY
+  of that line's other points from state too (reproduced in isolation),
+  so the petal itself (render-clock-driven, independently seeded per
+  `poc_ri` every fraction of a second - a VU-meter-style jump, not a
+  shared sweep) and the `repeat.binding` (UI-47, POC) demonstration (a
+  short state-bound mark past each tip, `value`/`offset` out of two state
+  arrays through the binding dict, resolved once per instance the same
+  way `poc_ri`/`poc_rtotal` already are) are two separate lines under one
+  `repeat` template, never combined in one points-expr.
+  `sunburst.sequence.json` is a synthetic per-petal envelope follower
+  (fast attack, slower decay - `NOTES.md` says so plainly), not a decoded
+  signal.

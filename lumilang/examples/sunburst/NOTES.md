@@ -1,49 +1,42 @@
 # sunburst
 
-A radial level meter: 16 spokes from one `repeat` template, sharing a
-`box` overlay pivot the way clock-face's dial and hands do — but each
-spoke's own length and angle come from state, not a fixed ring.
-
-**The levels are synthetic, not real audio analysis.** `generate.py`'s
-`_levels_frame()`/`_offsets_frame()` are two overlaid `sin()` terms per
-spoke at different frequencies and phases — a deterministic stand-in
-chosen so spokes visibly react out of step with each other, not a decoded
-FFT band or an envelope follower on an actual signal. `sunburst.sequence.json`
-is eight such frames, applied in turn through the ordinary patch path, the
-same history-replay `espresso.sequence.json` already uses.
+A sun/flower disc: sixteen petals radiating from a shared centre, each one
+a rotated trapezoid - narrower where it meets the disc, wider at its own
+outer tip - near-touching, so the ring reads as one continuous shape with
+a seam between neighbours rather than sixteen separately outlined pieces.
 
 ## What this demonstrates
 
-- **`repeat.binding` (UI-47, POC — lumilang/CLAUDE.md's POC discipline, one
-  real caller so far).** The template's `repeat` carries a `binding` dict
-  instead of a per-entry index key:
-  ```json
-  "repeat": {"count": 16,
-             "binding": {"value": {"$": "levels"}, "offset": {"$": "offsets"}}}
-  ```
-  `value` and `offset` are reserved-in-scope for any `lumilang_expr` in that
-  instance's own subtree, resolved once per instance to `levels[poc_ri]`/
-  `offsets[poc_ri]` — the same ambient per-instance identity `poc_ri`/
-  `poc_rtotal` already carry, not a second mechanism.
-- **A whole spoke's shape from two named bindings and the enclosing
-  `repeat`'s own identity**, no per-instance state key:
-  ```
-  x = 50 + (10 + value * 0.35) * cos(poc_ri / poc_rtotal * 360 + offset)
-  y = 50 + (10 + value * 0.35) * sin(poc_ri / poc_rtotal * 360 + offset)
-  ```
-  Measured (`lumilangcheck.py`'s real node-count, and `lumiexpr_compile()`
-  directly, `panel/test/test_lumilang_expr.c`): 16 instructions, 4 distinct
-  names (`poc_ri`, `poc_rtotal`, `value`, `offset`) against the
-  64-instruction / 8-name caps (`LUMIEXPR_MAX_INSTR`/`LUMIEXPR_MAX_NAMES`,
-  `panel/main/lumilang_expr.h`) — comfortable headroom, not a close call.
-- **16 spokes move on two state pushes, not sixteen.** A frame change is
-  one push of `levels` and one of `offsets`; every spoke recomputes its
-  own tip from its own array slot, the same "N instances, two shared
-  scalars" shape window-blinds already proved for a scalar `h`, extended
-  here to an array-indexed per-instance binding a `line`'s own points can
-  read too.
+- **A petal is a `line`'s own 4-point polygon**, not a rotated shape: two
+  points at a fixed inner radius, two more at an outer radius, connected
+  in order and closed by `fill_color` into a solid quad, no stroke. All
+  sixteen petals come from one `repeat` template - the document states
+  one petal's shape once, not sixteen.
+- **Every petal jumps to a fresh reading of its own, every fraction of a
+  second**, off the render clock rather than a shared sweep: each one
+  seeded independently by its own position in the ring, so the ring reads
+  like sixteen channels of a level meter reacting on their own beat, not
+  one wave travelling around it.
+- **A short mark just past each petal's own tip carries a second, real
+  reading** - its length and small angular lean come from two state
+  arrays through the `repeat`'s own `binding` dict (`value`, `offset`),
+  each petal reading its own array slot directly, the same way its
+  position in the ring (its index among the sixteen) is already available
+  to it.
+- **The disc is a plain circle, drawn after the petals** so it overlaps
+  their inner ends - later in the document's own child order paints on
+  top, the ordinary stacking rule, not a special case for a circle over a
+  polygon.
+
+The levels are a synthetic, deterministic stand-in for a real VU meter -
+each petal's own reading eases quickly toward a fresh random target and
+decays back more slowly, the shape a real meter's ballistics take, not a
+decoded signal.
 
 ## Look at
 
-Sixteen spokes radiating from a shared centre, tips at varying distance
-and angle — a stopped frame of the synthetic "music" run's last reading.
+A dark, gradient-shaded disc at the centre, ringed by sixteen light
+trapezoid petals meeting at a seam. Watching it for a few seconds: the
+ring keeps flickering, each petal's own length jumping independently of
+its neighbours', and a faint mark just past each tip lengthens or shortens
+with its own separate reading.

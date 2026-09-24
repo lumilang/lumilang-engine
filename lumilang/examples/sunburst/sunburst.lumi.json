@@ -2,9 +2,18 @@
   "lumilang": 1,
   "id": "sunburst",
   "styles": {
-    "spoke": {
-      "line_color": "accent",
-      "line_w": "0.8mm"
+    "petal": {
+      "fill_color": "#a6baff"
+    },
+    "peak": {
+      "line_color": "#a6baff",
+      "line_w": "0.4mm"
+    },
+    "disc": {
+      "bg": "#3a3355",
+      "bg_to": "#7a5fa6",
+      "bg_axis": "v",
+      "radius": "30mm"
     }
   },
   "root": {
@@ -21,25 +30,93 @@
         "h": "40mm",
         "children": [
           {
-            "t": "line",
-            "s": "spoke",
+            "t": "box",
             "w": "40mm",
             "h": "40mm",
-            "points": [
-              [
-                50,
-                50
-              ],
+            "children": [
               {
-                "each": {
-                  "count": 1,
-                  "x": {
-                    "expr": "50 + (10 + value * 0.35) * cos(poc_ri / poc_rtotal * 360 + offset)"
+                "t": "line",
+                "s": "peak",
+                "w": "40mm",
+                "h": "40mm",
+                "points": [
+                  {
+                    "each": {
+                      "count": 1,
+                      "x": {
+                        "expr": "50+44*cos((poc_ri*22.5+offset))"
+                      },
+                      "y": {
+                        "expr": "50+44*sin((poc_ri*22.5+offset))"
+                      }
+                    }
                   },
-                  "y": {
-                    "expr": "50 + (10 + value * 0.35) * sin(poc_ri / poc_rtotal * 360 + offset)"
+                  {
+                    "each": {
+                      "count": 1,
+                      "x": {
+                        "expr": "50+(44+value*0.4)*cos((poc_ri*22.5+offset))"
+                      },
+                      "y": {
+                        "expr": "50+(44+value*0.4)*sin((poc_ri*22.5+offset))"
+                      }
+                    }
                   }
-                }
+                ]
+              },
+              {
+                "t": "line",
+                "s": "petal",
+                "w": "40mm",
+                "h": "40mm",
+                "points": [
+                  {
+                    "each": {
+                      "count": 1,
+                      "x": {
+                        "expr": "50+26*cos((poc_ri*22.5)-9.5)"
+                      },
+                      "y": {
+                        "expr": "50+26*sin((poc_ri*22.5)-9.5)"
+                      }
+                    }
+                  },
+                  {
+                    "each": {
+                      "count": 1,
+                      "x": {
+                        "expr": "50+(29+rand(poc_ri*97+floor(progress*10))*15)*cos((poc_ri*22.5)-10.7)"
+                      },
+                      "y": {
+                        "expr": "50+(29+rand(poc_ri*97+floor(progress*10))*15)*sin((poc_ri*22.5)-10.7)"
+                      },
+                      "period": 2400
+                    }
+                  },
+                  {
+                    "each": {
+                      "count": 1,
+                      "x": {
+                        "expr": "50+(29+rand(poc_ri*97+floor(progress*10))*15)*cos((poc_ri*22.5)+10.7)"
+                      },
+                      "y": {
+                        "expr": "50+(29+rand(poc_ri*97+floor(progress*10))*15)*sin((poc_ri*22.5)+10.7)"
+                      },
+                      "period": 2400
+                    }
+                  },
+                  {
+                    "each": {
+                      "count": 1,
+                      "x": {
+                        "expr": "50+26*cos((poc_ri*22.5)+9.5)"
+                      },
+                      "y": {
+                        "expr": "50+26*sin((poc_ri*22.5)+9.5)"
+                      }
+                    }
+                  }
+                ]
               }
             ],
             "repeat": {
@@ -53,6 +130,22 @@
                 }
               }
             }
+          },
+          {
+            "t": "col",
+            "w": "40mm",
+            "h": "40mm",
+            "align": "center",
+            "justify": "center",
+            "children": [
+              {
+                "t": "box",
+                "id": "disc",
+                "s": "disc",
+                "w": "23mm",
+                "h": "23mm"
+              }
+            ]
           }
         ]
       }
