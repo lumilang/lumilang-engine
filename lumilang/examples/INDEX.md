@@ -95,3 +95,14 @@ this and see what it looks like".
   time. Proved on a real QEMU drag, not a single frame: `NOTES.md` has the
   before/after `tree` dump showing the view settle on a card boundary
   rather than the arbitrary point the finger let go at.
+- `sunburst/` — a radial level meter: `N_SPOKES` `line`s from one `repeat`
+  template, sharing clock-face's `box` overlay pivot but sized from state
+  instead of a fixed ring. The worked example for `repeat.binding` (UI-47,
+  POC): each instance's own `value`/`offset` come out of two state arrays
+  (`levels`/`offsets`) through the binding dict, resolved once per instance
+  the same way `poc_ri`/`poc_rtotal` already are — no per-entry index key,
+  since everything the dict declares is inherently per-instance already.
+  `sunburst.sequence.json` is a deterministic, synthetic stand-in for a
+  real audio analysis (`NOTES.md` says so plainly) driving both arrays
+  frame to frame, proving the spokes move for real rather than holding one
+  frozen shape.

@@ -679,8 +679,28 @@ static void patch_line_points_expr(lumip_entry_t *e, ctx_t *c, int *moved)
     if (!ld || !ld->pt_expr) return;
     lv_area_t box;
     lv_obj_get_coords(e->obj, &box);
-    if (line_pt_expr_apply(ld, box.x2 - box.x1, box.y2 - box.y1, lv_tick_get(),
-                           ctx_expr_lookup, (void *) c)) {
+    /* `c` is one shared ctx_t for the whole patch pass, not the one
+     * build_repeat() had live for THIS line's own instance (that loop is
+     * long finished) - restore its repeat identity from `ld`'s own
+     * build-time capture (lumilang_build.inc's line_draw_init(), the same
+     * fix poc_repeat_i/poc_repeat_total already needed) so
+     * ctx_expr_lookup()'s repeat_binding branch resolves `value`/`offset`
+     * against THIS instance's array slot rather than falling through to
+     * plain (and here undeclared) top-level state. @req UI-47 */
+    bool s_in_repeat = c->in_repeat;
+    int32_t s_i = c->repeat_i, s_total = c->repeat_total;
+    lumiv_t s_binding = c->repeat_binding;
+    c->in_repeat = ld->poc_in_repeat;
+    c->repeat_i = ld->poc_repeat_i;
+    c->repeat_total = ld->poc_repeat_total;
+    c->repeat_binding = ld->poc_repeat_binding;
+    bool moved_pts = line_pt_expr_apply(ld, box.x2 - box.x1, box.y2 - box.y1,
+                                        lv_tick_get(), ctx_expr_lookup, (void *) c);
+    c->in_repeat = s_in_repeat;
+    c->repeat_i = s_i;
+    c->repeat_total = s_total;
+    c->repeat_binding = s_binding;
+    if (moved_pts) {
         lv_obj_invalidate(e->obj);
         (*moved)++;
     }

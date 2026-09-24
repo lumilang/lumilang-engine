@@ -1,0 +1,61 @@
+{
+  "lumilang": 1,
+  "id": "sunburst",
+  "styles": {
+    "spoke": {
+      "line_color": "accent",
+      "line_w": "0.8mm"
+    }
+  },
+  "root": {
+    "t": "col",
+    "w": "fill",
+    "h": "fill",
+    "align": "center",
+    "justify": "center",
+    "children": [
+      {
+        "t": "box",
+        "id": "sunburst_box",
+        "w": "40mm",
+        "h": "40mm",
+        "children": [
+          {
+            "t": "line",
+            "s": "spoke",
+            "w": "40mm",
+            "h": "40mm",
+            "points": [
+              [
+                50,
+                50
+              ],
+              {
+                "each": {
+                  "count": 1,
+                  "x": {
+                    "expr": "50 + (10 + value * 0.35) * cos(poc_ri / poc_rtotal * 360 + offset)"
+                  },
+                  "y": {
+                    "expr": "50 + (10 + value * 0.35) * sin(poc_ri / poc_rtotal * 360 + offset)"
+                  }
+                }
+              }
+            ],
+            "repeat": {
+              "count": 16,
+              "binding": {
+                "value": {
+                  "$": "levels"
+                },
+                "offset": {
+                  "$": "offsets"
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -192,6 +192,12 @@ typedef struct {
      * document reaches here. */
     bool in_repeat;
     int32_t repeat_i, repeat_total;
+    /* POC only (UI-47): this repeat's own `binding` dict (lumilang.schema.json),
+     * saved/restored the same way - ctx_expr_lookup() below checks it before
+     * falling to plain state, so an entry's own name resolves to that
+     * array's `repeat_i`-th element in any expression in this instance's
+     * subtree. lumiv_none() outside a `repeat` with no `binding`. */
+    lumiv_t repeat_binding;
     /* Building the hidden `@@TEMPLATE` copy (lumilang/TREEDUMP.md). It binds item
      * 0; the template's ids do not. @req UI-15 */
     bool template_mode;
@@ -226,16 +232,41 @@ static inline double lumiv_num_lookup(lumiv_t state, const char *name, unsigned 
     return *found ? lumiv_dbl(v) : 0.0;
 }
 
-/* A `lumiexpr_lookup_fn` (lumilang_expr.h) bound to a build's or a patch's own
- * `ctx_t` - the same state `bound()`/`bound_value()` already resolve
- * against, `user` cast back from `const ctx_t *`. lumilang_internal.h and not
- * lumilang_expr.h itself: the callback type is lumilang_expr's, but this
- * particular binding is lumilang's own resolution rule, and every later part
- * (lumilang_build.inc's build time, lumilang.c's own patch handlers) needs it.
- * @req UI-43 */
+/* POC only (UI-47): `c->repeat_binding`'s own entries, checked before the
+ * plain state fallback below - `name` matched against the dict's own keys,
+ * and a hit resolved as THAT entry's `$`-named state array indexed by
+ * `c->repeat_i`. lumiv_none() (outside a repeat, or no `binding` on this one)
+ * falls straight through unchanged. */
+static double repeat_binding_lookup(const ctx_t *c, const char *name, unsigned len, bool *found)
+{
+    lumiv_t entry = lumiv_get_name(c->repeat_binding, name, len);
+    if (!lumiv_ok(entry)) { *found = false; return 0.0; }
+    lumiv_t key = lumiv_get(entry, LUMIK__);
+    unsigned klen = 0;
+    const char *k = lumiv_is_str(key) ? lumiv_span(key, &klen) : NULL;
+    lumiv_t el = lumiv_at(lumiv_get_name(c->state, k, klen), (unsigned) c->repeat_i);
+    *found = lumiv_is_num(el);
+    return *found ? lumiv_dbl(el) : 0.0;
+}
+
+/* The shared lookup a build's or a patch's own `ctx_t` resolves an expr
+ * name against - this instance's own repeat.binding slot first, falling
+ * through to plain state (the same state `bound()`/`bound_value()` already
+ * read). `ctx_expr_lookup()` below is the `lumiexpr_lookup_fn` (lumilang_expr.h)
+ * wrapping it directly; `expr_binding_lookup()` further down wraps it too,
+ * adding only its own `unresolved` flag on the fallback. @req UI-43 @req UI-47 */
+static double ctx_or_binding_lookup(const ctx_t *c, const char *name, unsigned len, bool *found)
+{
+    if (c->in_repeat && lumiv_ok(c->repeat_binding)) {
+        double v = repeat_binding_lookup(c, name, len, found);
+        if (*found) return v;
+    }
+    return lumiv_num_lookup(c->state, name, len, found);
+}
+
 static double ctx_expr_lookup(void *user, const char *name, unsigned len, bool *found)
 {
-    return lumiv_num_lookup(((const ctx_t *) user)->state, name, len, found);
+    return ctx_or_binding_lookup((const ctx_t *) user, name, len, found);
 }
 
 /* The same lookup, for a caller with no `ctx_t` of its own - a `tick`-driven
@@ -275,7 +306,7 @@ typedef struct { const ctx_t *c; bool unresolved; } expr_binding_lookup_t;
 static double expr_binding_lookup(void *user, const char *name, unsigned len, bool *found)
 {
     expr_binding_lookup_t *lc = (expr_binding_lookup_t *) user;
-    double v = lumiv_num_lookup(lc->c->state, name, len, found);
+    double v = ctx_or_binding_lookup(lc->c, name, len, found);
     if (!*found) lc->unresolved = true;
     return v;
 }

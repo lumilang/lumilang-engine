@@ -30,8 +30,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from lumilangcheck import (EXPR_MAX_NODES, ExprError, check_expr, expr_node_count,
-                        _points_expr_desugar, points_expr_node_count,
+from lumilangcheck import (EXPR_MAX_NODES, EXPR_MAX_NAMES, ExprError, check_expr,
+                        expr_node_count, _points_expr_desugar, points_expr_node_count,
                         _check_h_expr, H_EXPR_REFUSED_NAMES, RESERVED_EXPR_NAMES)
 
 # Mirrors panel/test/test_lumilang_expr.c's fixture_parity() list exactly.
@@ -178,7 +178,7 @@ def test_h_expr_cap_and_malformed_reuse_check_expr(fail):
         fail("an h-expr over the node cap should be refused with a "
             "'budget' problem")
 
-    many_names = "+".join(f"n{i}" for i in range(6))
+    many_names = "+".join(f"n{i}" for i in range(EXPR_MAX_NAMES + 2))
     if "expr" not in _h_expr_kinds(many_names):
         fail("an h-expr over the distinct-name budget should be refused "
             "with an 'expr' problem")

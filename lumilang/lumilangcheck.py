@@ -787,14 +787,12 @@ def check_budget(doc, man, problems):
 # --- expression complexity ---------------------------------------------------
 
 #: Mirrors panel/main/lumilang_expr.inc's LUMIEXPR_MAX_INSTR - restated here because
-#: this file cannot read that one, exactly as VIRT_VIEW_LINES above already is
-#: for each_window(). A full clamp+ternary+trig+mod expression -
-#: "i % 5 == 0 ? clamp(cos(i * 360 / total) * 0.5 + 0.5, 0, 1) : 0", the shape
-#: this evaluator actually exists to let an author write - is 20 nodes
-#: (panel/test/test_lumilang_expr.c's fixture_parity() counts it on the real
-#: compiler); 24 leaves headroom for one more term without inviting an
-#: expression that has stopped being "a small formula for one item property".
-EXPR_MAX_NODES = 24
+#: this file cannot read that one, exactly as VIRT_VIEW_LINES above already
+#: is for each_window(). The 20-node clamp+ternary+trig+mod worked example
+#: (test_lumilang_expr.c's fixture_parity()) this evaluator exists to let an
+#: author write is well under it; 64 leaves room for a repeat.binding
+#: expression chaining several named terms (UI-47) too.
+EXPR_MAX_NODES = 64
 
 #: Mirrors panel/main/lumilang_expr.h's LUMIEXPR_MAX_NAMES/LUMIEXPR_NAME_LEN, for the
 #: identical reason EXPR_MAX_NODES above restates LUMIEXPR_MAX_INSTR - a
@@ -803,7 +801,7 @@ EXPR_MAX_NODES = 24
 #: (lumiexpr_eval()'s own "never fails" contract), a document author's silent
 #: skipped-check failure mode this checker exists to catch before it ships.
 #: @req UI-43
-EXPR_MAX_NAMES = 4
+EXPR_MAX_NAMES = 8
 EXPR_NAME_LEN = 16
 
 #: Every function this grammar admits, and its exact arity - restated from
@@ -1202,28 +1200,76 @@ def _check_reserved_name_collisions(state, problems):
     return declared
 
 
+def _repeat_binding_names(path, node, declared, state, problems):
+    """A `repeat.binding` dict's own entries, checked once here (each `$`
+    target must be a real declared array) rather than once per place the
+    name gets used - `check_bindings()`'s own docstring has the rest."""
+    b = (node.get("repeat") or {}).get("binding")
+    if not isinstance(b, dict):
+        return frozenset()
+    for name, entry in b.items():
+        key = entry.get("$") if isinstance(entry, dict) else None
+        if state is not None and isinstance(key, str):
+            if key not in declared:
+                problems.append(("binding", f"{path}: repeat.binding.{name} binds undeclared state '{key}'"))
+            elif not isinstance(state[key], list):
+                problems.append(("binding", f"{path}: repeat.binding.{name} over '{key}', which is not an array in the state"))
+    return frozenset(b)
+
+
+def _walk_names(node, path, repeat_names, declared, state, problems):
+    active = repeat_names | _repeat_binding_names(path, node, declared, state, problems)
+    yield path, node, active
+    for i, child in enumerate(node.get("children", [])):
+        yield from _walk_names(child, f"{path}/{i}", active, declared, state, problems)
+
+
+def _check_each(path, n, declared, state, problems):
+    """An each container's own shape and its `$` target - split out of
+    check_bindings() so that function's own CCN stays flat as repeat.binding
+    grows what it tracks."""
+    if len(n.get("children", [])) != 1:
+        problems.append(("schema", f"{path}: an each container has exactly one child, the template"))
+    key = n["each"]["$"]
+    if state is not None:
+        if key not in declared:
+            problems.append(("binding", f"{path}: each binds undeclared state '{key}'"))
+        elif not isinstance(state[key], list):
+            problems.append(("binding", f"{path}: each over '{key}', which is not an array in the state"))
+
+
+def _check_node_bindings(path, n, inside, repeat_names, declared, state, problems):
+    """Every `$`-bound property on one node - the other half of the split
+    above, for the same reason."""
+    for prop, key in bindings_of(n):
+        if key.startswith("."):
+            if not inside:
+                problems.append(("binding", f"{path}: '{prop}' reads item field '{key}' outside an each"))
+            continue
+        if key in repeat_names:
+            continue
+        if state is not None and key not in declared:
+            problems.append(("binding", f"{path}: '{prop}' binds undeclared state '{key}'"))
+
+
 def check_bindings(doc, state, problems):
+    """POC (UI-47, repeat.binding - lumilang/CLAUDE.md's POC discipline): a
+    `repeat.binding` dict's own key names (`value`/`offset`/whatever the
+    author picked) are reserved-in-scope for every lumilang_expr in that
+    template's own subtree, resolved per-instance by ctx_expr_lookup()
+    (lumilang_internal.h) - not real state keys, so they are tracked
+    separately from `declared` rather than added to it, the same "own
+    name, own rule" shape `scoped`'s "." already has below."""
     declared = _check_reserved_name_collisions(state, problems)
     scoped = set()      # paths under an `each`, where `.field` is an item's
-    for path, n in walk_doc(doc):
-        inside = any(path.startswith(s + "/") for s in scoped)
-        if "each" in n:
-            scoped.add(path)
-            if len(n.get("children", [])) != 1:
-                problems.append(("schema", f"{path}: an each container has exactly one child, the template"))
-            key = n["each"]["$"]
-            if state is not None:
-                if key not in declared:
-                    problems.append(("binding", f"{path}: each binds undeclared state '{key}'"))
-                elif not isinstance(state[key], list):
-                    problems.append(("binding", f"{path}: each over '{key}', which is not an array in the state"))
-        for prop, key in bindings_of(n):
-            if key.startswith("."):
-                if not inside:
-                    problems.append(("binding", f"{path}: '{prop}' reads item field '{key}' outside an each"))
-                continue
-            if state is not None and key not in declared:
-                problems.append(("binding", f"{path}: '{prop}' binds undeclared state '{key}'"))
+
+    for root_path, root in roots(doc):
+        for path, n, repeat_names in _walk_names(root, root_path, frozenset(), declared, state, problems):
+            inside = any(path.startswith(s + "/") for s in scoped)
+            if "each" in n:
+                scoped.add(path)
+                _check_each(path, n, declared, state, problems)
+            _check_node_bindings(path, n, inside, repeat_names, declared, state, problems)
     for i, layer in enumerate(doc.get("layers", [])):
         for prop, key in bindings_of({k: v for k, v in layer.items() if k != "root"}):
             if state is not None and key not in declared:

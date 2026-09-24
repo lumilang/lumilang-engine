@@ -34,8 +34,8 @@ extern "C" {
  * already is for each_window()). No longer the size every compiled
  * expression pays for regardless of use - see UI-44's own `need` for why
  * that stopped being true. Keep both in sync. */
-#define LUMIEXPR_MAX_INSTR 24
-#define LUMIEXPR_MAX_NAMES 4
+#define LUMIEXPR_MAX_INSTR 64
+#define LUMIEXPR_MAX_NAMES 8
 #define LUMIEXPR_NAME_LEN  16
 
 typedef enum {

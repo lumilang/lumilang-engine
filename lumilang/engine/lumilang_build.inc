@@ -113,6 +113,27 @@ static int32_t repeat_count(lumiv_t node)
     return n;
 }
 
+/* POC only - not a decided capability (lumilang/CLAUDE.md's POC discipline).
+ * `LV_OBJ_FLAG_IGNORE_LAYOUT` pulls this repeat instance out of the
+ * parent's flex/grid flow so `lv_obj_align()`'s offset can place it
+ * anywhere in the parent instead.
+ *
+ * Position only: a per-instance rotation (so a bar points away from
+ * centre like a real spoke) was tried via
+ * `lv_obj_set_style_transform_rotation()` and dropped - this LVGL build's
+ * base object draw handler never applies it to a plain rect fill, only to
+ * the invalidation area. See the PR description for how this was
+ * confirmed. */
+static void build_repeat_poc_radial(lv_obj_t *k_obj, lumiv_t radial, int32_t i, int32_t total)
+{
+    if (!k_obj || !lumiv_is_obj(radial)) return;
+    double r_px = mm_to_px(lumiv_dbl(lumiv_get(radial, LUMIK_R)));
+    double angle_rad = (total > 0 ? 360.0 * (double) i / (double) total : 0.0) * (M_PI / 180.0);
+    lv_obj_add_flag(k_obj, LV_OBJ_FLAG_IGNORE_LAYOUT);
+    lv_obj_align(k_obj, LV_ALIGN_CENTER, (int32_t) lround(r_px * cos(angle_rad)),
+                (int32_t) lround(r_px * sin(angle_rad)));
+}
+
 /* `total` sibling instances of one template node, built through the
  * ordinary build() recursion - unlike `each` (below), which stops patch
  * recording for the whole build, `repeat` stays on the fast path since
@@ -126,16 +147,22 @@ static void build_repeat(ctx_t *c, lv_obj_t *o, lumiv_t tmpl, flow_t flow,
 {
     bool s_in_repeat = c->in_repeat;
     int32_t s_i = c->repeat_i, s_total = c->repeat_total;
+    lumiv_t s_binding = c->repeat_binding;
+    lumiv_t repeat_node = lumiv_get(tmpl, LUMIK_REPEAT);
+    lumiv_t radial = lumiv_get(repeat_node, LUMIK_POC_RADIAL);
     c->in_repeat = true;
     c->repeat_total = total;
+    c->repeat_binding = lumiv_get(repeat_node, LUMIK_BINDING);
     for (int32_t i = 0; i < total; i++) {
         c->repeat_i = i;
         lv_obj_t *k_obj = build(c, o, tmpl, flow);
         if (centred && k_obj) lv_obj_center(k_obj);
+        build_repeat_poc_radial(k_obj, radial, i, total);
     }
     c->in_repeat = s_in_repeat;
     c->repeat_i = s_i;
     c->repeat_total = s_total;
+    c->repeat_binding = s_binding;
 }
 
 /* `each` is a CONTAINER's, which an arc is not: KNOWN_KINDS says so and
@@ -493,6 +520,10 @@ static line_draw_t *line_draw_init(ctx_t *c, lumiv_t node, lv_obj_t *o)
     ld->color = lumilang_token("outline");
     ld->width = 2;
     ld->n_alloc = (uint8_t) n_alloc;
+    ld->poc_in_repeat = c->in_repeat;
+    ld->poc_repeat_i = c->repeat_i;
+    ld->poc_repeat_total = c->repeat_total;
+    ld->poc_repeat_binding = c->repeat_binding;
     lv_obj_add_event_cb(o, line_draw_cb, LV_EVENT_DRAW_MAIN, ld);
     lv_obj_add_event_cb(o, line_draw_cb, LV_EVENT_REFR_EXT_DRAW_SIZE, ld);
     /* The box-resize trigger (UI-43 #6) - see line_pt_expr_resize_cb()'s own
@@ -702,7 +733,9 @@ static uint8_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, uns
         uint32_t tick = lv_tick_get();
         pt_expr_lookup_ctx_t lc = { .box_w = w, .box_h = h, .axis = coord,
                                     .tick = tick, .period_ms = 0,
-                                    .inner = ctx_expr_lookup, .inner_user = (void *) c };
+                                    .inner = ctx_expr_lookup, .inner_user = (void *) c,
+                                    .in_repeat = c->in_repeat, .repeat_i = c->repeat_i,
+                                    .repeat_total = c->repeat_total };
         double pct = line_pt_clamp_pct(lumiexpr_eval(&entry->expr, (int32_t) seen, (int32_t) n_expanded,
                                         tick, pt_expr_lookup, &lc));
         *dst = (lv_value_precise_t) lround(pct * box / 100.0);
@@ -731,7 +764,9 @@ static uint8_t line_pt_seed_each(ctx_t *c, line_draw_t *ld, lumiv_t each, unsign
     uint32_t tick = lv_tick_get();
     pt_expr_lookup_ctx_t lc = { .box_w = w, .box_h = h,
                                 .tick = tick, .period_ms = period_ms,
-                                .inner = ctx_expr_lookup, .inner_user = (void *) c };
+                                .inner = ctx_expr_lookup, .inner_user = (void *) c,
+                                .in_repeat = c->in_repeat, .repeat_i = c->repeat_i,
+                                .repeat_total = c->repeat_total };
     for (unsigned k = 0; k < count; k++) {
         uint8_t idx = (uint8_t) (seen + k);
         lc.axis = 0;
