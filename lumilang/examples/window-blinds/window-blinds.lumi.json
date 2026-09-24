@@ -104,12 +104,12 @@
               {
                 "t": "box",
                 "repeat": {
-                  "count": 9
+                  "count": 3
                 },
                 "id": "slat",
                 "s": "slat",
                 "h": {
-                  "expr": "max(i*4+4, edge0+(i+1)*pitch) - max(i*4, edge0+i*pitch)"
+                  "expr": "max(i*3+3, edge0+(i+1)*pitch) - max(i*3, edge0+i*pitch)"
                 }
               }
             ]

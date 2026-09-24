@@ -766,18 +766,18 @@ node's own `h` — a literal child several levels down may still read them.
 `repeat` does not nest, in itself or inside an `each` container's own row
 template: it generates one flat run of siblings, never a grid.
 
-`lumilang/examples/window-blinds/` is the worked example — nine slats from
+`lumilang/examples/window-blinds/` is the worked example — three slats from
 one template:
 
 ```json
-{ "t": "box", "repeat": { "count": 9 },
-  "h": { "expr": "max(i*4+4, edge0+(i+1)*pitch) - max(i*4, edge0+i*pitch)" } }
+{ "t": "box", "repeat": { "count": 3 },
+  "h": { "expr": "max(i*3+3, edge0+(i+1)*pitch) - max(i*3, edge0+i*pitch)" } }
 ```
 
 `edge0` and `pitch` are two ordinary bound scalars, pushed once and shared
 by every instance; `i` alone picks out which slat's own edges the
-expression computes for it. Nine slats now cost two state pushes on a
-value change, not nine (`UI-47`).
+expression computes for it. Three slats now cost two state pushes on a
+value change, not three (`UI-47`).
 
 ### Lists
 

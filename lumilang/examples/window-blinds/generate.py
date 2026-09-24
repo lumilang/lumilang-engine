@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate window-blinds.lumi.json - a motorised venetian blind.
 
-Nine slats from one `repeat` template (UI-47), each an expr-bound `h`
+Three slats from one `repeat` template (UI-47), each an expr-bound `h`
 (UI-41) computing its own height on the device from `i` and two bound
 scalars - `blind_state.py`'s own docstring has the formula. Slats move
 continuously as `pos`/`tilt` change.

@@ -34,12 +34,19 @@ value either). See the PR description for the instruction count itself.
 """
 import math
 
-N = 9
-# px - a collected slat's thickness (~0.68mm @150dpi). Was 7 (~1.15mm):
-# N*GATHER is the floor y(k) can't cross, so it also sets how much of the
-# pos-sweep renders as one static picture once collapsed. PR report has the
-# measurement (was frozen past pos~37%, now ~64%) and why 4 not 7.
-GATHER = 4
+# slats - was 9 (GATHER=4, below). Cut to 3 alongside GATHER so the
+# collected stack (N*GATHER, GATHER's own comment) stays small enough to
+# hit the pos>=90 freeze-point floor without the per-slat border
+# vanishing - PR report has the measurement.
+N = 3
+# px - a collected slat's thickness (~0.51mm @150dpi). Was 7 (~1.15mm),
+# then 4 (~0.68mm): N*GATHER is the floor y(k) can't cross, so it also
+# sets how much of the pos-sweep renders as one static picture once
+# collapsed. GATHER=4/N=9 froze past pos~64%; getting that to >=90%
+# needs N*GATHER<=10, and measured directly, a slat's border_w:1 stops
+# rendering at all below 3px - GATHER can't drop further, so N (9->3)
+# is what closes the rest of the gap. PR report has both measurements.
+GATHER = 3
 # px - the glass box's own height; a `repeat` count and an expr string are
 # both parse-time constants, so nothing here can vary this per size class.
 # Sized to fit the tightest real geometry this document is graded at
