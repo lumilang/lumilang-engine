@@ -28,5 +28,6 @@
   "state_sub_txt": "melting ice off the unit outside",
   "state_time_txt": "about 6 min left",
   "state_note_txt": "the radiators warm up again after",
-  "today_txt": "3.1"
+  "today_txt": "3.1",
+  "boost_active": 0
 }

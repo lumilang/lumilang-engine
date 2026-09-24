@@ -11,6 +11,12 @@ fill and the percentage text move together as the underlying byte count
 updates, the way a real download reports progress rather than jumping
 straight to a finished state.
 
+## What it costs
+
+Measured directly: 2,738 B live / 4,422 B at its peak of this document's
+own memory, plus 11,064 B used / 11,984 B at its own high-water mark of
+LVGL's shared pool.
+
 ## Look at
 
 "Download" over "v0.1.3", a bar at 62% against "1.0 / 1.6 MB", and "62%"

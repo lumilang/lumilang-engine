@@ -25,6 +25,12 @@ bound to real time.
 - **A live page**: the docs site's own version of this example redraws
   itself from the real wall clock, once a second.
 
+## What it costs
+
+Measured directly: 6,548 B live / 9,499 B at its peak of this
+document's own memory, plus 10,336 B used / 10,848 B at its own
+high-water mark of LVGL's shared pool.
+
 ## Look at
 
 A twelve-mark dial reading 10:48:54 — the hour hand short and thick, the

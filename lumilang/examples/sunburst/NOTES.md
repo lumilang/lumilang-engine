@@ -32,6 +32,12 @@ The levels are a synthetic, deterministic stand-in for a real VU meter -
 a seeded random target every 240ms, each petal gliding from one to the
 next on a cosine ease, not a decoded signal.
 
+## What it costs
+
+Measured directly: 22,046 B live / 22,046 B at its peak of this
+document's own memory, plus 31,376 B used / 33,288 B at its own
+high-water mark of LVGL's shared pool.
+
 ## Look at
 
 A dark, gradient-shaded disc at the centre, ringed by sixteen light

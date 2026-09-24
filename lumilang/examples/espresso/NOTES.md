@@ -67,11 +67,10 @@ from one document — a 36mm-tall bench strip, a 240mm-wide dashboard, and a
 
 ## What it costs
 
-This is the densest document in this directory: it retains about 40 KB of
-internal DRAM while its screen is up, against the 36-47 KB a real board
-has free. That's the price of carrying every motion role and all six
-panel adaptations in one document — a real number to weigh before
-building something this busy, not a defect.
+Measured directly: 22,836 B live / 29,704 B at its peak of this document's
+own memory, plus 21,432 B used / 31,240 B at its own high-water mark of
+LVGL's shared pool — against the 36-47 KB a real board has free. That's the price of carrying every
+motion role and all six panel adaptations in one document, not a defect.
 
 ## Look at
 

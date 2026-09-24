@@ -20,6 +20,12 @@ A motorised venetian blind: a drop, a tilt, and the buttons that drive it.
   panel — every slat's height is computed against that one fixed number,
   so the glass stays a believable window at any panel size.
 
+## What it costs
+
+Measured directly: 7,748 B live / 12,476 B at its peak of this
+document's own memory, plus 17,208 B used / 27,528 B at its own
+high-water mark of LVGL's shared pool.
+
 ## Look at
 
 Three bordered slats, mostly gathered toward the top, over a header

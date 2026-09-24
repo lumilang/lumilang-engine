@@ -119,6 +119,8 @@
       "w": "fill",
       "grow": 1,
       "h": "2.6mm",
+      "bg_to": "heat",
+      "bg_axis": "h",
       "when": {
         "wide": {
           "h": "3mm"
@@ -141,6 +143,10 @@
     "ctrl_primary": {
       "bg": "accent",
       "color": "on_accent"
+    },
+    "boosting": {
+      "bg": "accent_container",
+      "color": "on_accent_container"
     },
     "big_ok": {
       "font": "label",
@@ -569,19 +575,44 @@
                     "children": [
                       {
                         "t": "button",
-                        "id": "boost",
+                        "id": "boost_on",
                         "s": [
                           "ctrl",
                           "ctrl_primary"
                         ],
-                        "w": "fill",
-                        "grow": 1,
                         "text": "Boost water",
+                        "hidden": {
+                          "$": "boost_active",
+                          "eq": 1
+                        },
                         "on": {
                           "tap": {
-                            "emit": "boost"
+                            "emit": "boost.on"
                           }
-                        }
+                        },
+                        "w": "fill",
+                        "grow": 1
+                      },
+                      {
+                        "t": "button",
+                        "id": "boost_off",
+                        "s": [
+                          "ctrl",
+                          "ctrl_primary",
+                          "boosting"
+                        ],
+                        "text": "Cancel boost",
+                        "hidden": {
+                          "$": "boost_active",
+                          "eq": 0
+                        },
+                        "on": {
+                          "tap": {
+                            "emit": "boost.off"
+                          }
+                        },
+                        "w": "fill",
+                        "grow": 1
                       },
                       {
                         "t": "button",
@@ -1178,19 +1209,44 @@
               },
               {
                 "t": "button",
-                "id": "boost_round",
+                "id": "boost_round_on",
                 "s": [
                   "ctrl",
                   "ctrl_primary"
                 ],
-                "w": "hug",
-                "min_w": "26mm",
                 "text": "Boost water",
+                "hidden": {
+                  "$": "boost_active",
+                  "eq": 1
+                },
                 "on": {
                   "tap": {
-                    "emit": "boost"
+                    "emit": "boost.on"
                   }
-                }
+                },
+                "w": "hug",
+                "min_w": "26mm"
+              },
+              {
+                "t": "button",
+                "id": "boost_round_off",
+                "s": [
+                  "ctrl",
+                  "ctrl_primary",
+                  "boosting"
+                ],
+                "text": "Cancel boost",
+                "hidden": {
+                  "$": "boost_active",
+                  "eq": 0
+                },
+                "on": {
+                  "tap": {
+                    "emit": "boost.off"
+                  }
+                },
+                "w": "hug",
+                "min_w": "26mm"
               }
             ]
           }

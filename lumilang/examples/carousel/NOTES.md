@@ -16,6 +16,12 @@ A wall panel's room picker: five rooms, one full-width card per swipe.
 - Tapping a card emits an action naming that room, the same shape any
   tappable element in LumiLang uses.
 
+## What it costs
+
+Measured directly: 5,917 B live / 9,528 B at its peak of this document's
+own memory, plus 15,128 B used / 16,120 B at its own high-water mark of
+LVGL's shared pool.
+
 ## Look at
 
 "Rooms" over one full-width card: Living Room's name and "72°F · 3 lights

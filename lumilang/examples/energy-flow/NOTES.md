@@ -24,6 +24,12 @@ connections. Every link is a `line` whose points the device computes.
   is the string a person reads, the other is the number the animation's
   speed comes from. LumiLang has no built-in number formatting.
 
+## What it costs
+
+Measured directly: 9,522 B live / 10,706 B at its peak of this
+document's own memory, plus 14,944 B used / 15,936 B at its own
+high-water mark of LVGL's shared pool.
+
 ## Look at
 
 Three source cards — Solar 2.4kW, Grid 0.9kW, Battery idle — feeding a

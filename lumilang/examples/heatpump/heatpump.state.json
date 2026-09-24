@@ -28,5 +28,6 @@
   "state_sub_txt": "keeping the radiators at temperature",
   "state_time_txt": "42 min this cycle",
   "state_note_txt": "",
-  "today_txt": "3.1"
+  "today_txt": "3.1",
+  "boost_active": 0
 }

@@ -90,11 +90,19 @@ def _styles():
                      "text_align": "end",
                      "when": {"regular": {"font": "title"}, "wide": {"font": "title"}}},
         "dashcol": {"gap": "1mm", "when": {"wide": {"gap": "1.5mm", "grow": 1, "h": "fill"}}},
-        "flowbar": {"w": "fill", "grow": 1, "h": "2.6mm",
-                    "when": {"wide": {"h": "3mm"}}},
+        # A bar's fill (the part the value sweeps) is always the device's
+        # accent as its near stop - not a document-settable property - so
+        # this reads accent-to-heat, warming as the reading rises, rather
+        # than a genuine cool-to-heat pair. NOTES.md says so plainly.
+        "flowbar": {"w": "fill", "grow": 1, "h": "2.6mm", "bg_to": "heat",
+                    "bg_axis": "h", "when": {"wide": {"h": "3mm"}}},
         "ctrl": {"h": "7mm", "radius": "2mm", "font": "label",
                  "when": {"regular": {"h": "8mm"}, "wide": {"h": "10mm"}}},
         "ctrl_primary": {"bg": "accent", "color": "on_accent"},
+        # Not `bg: warn`: it has no `on_warn` partner, and `on_accent` on it
+        # measures below the button-text APCA floor in every direction/mode
+        # (theme.py, as low as Lc 55.18 at night). @req UI-11
+        "boosting": {"bg": "accent_container", "color": "on_accent_container"},
         "big_ok": {"font": "label", "color": "ok",
                    "when": {"wide": {"font": "display"}}},
         # A `line` carrying `ticks` or `needle` refuses a relative size
@@ -239,13 +247,26 @@ def _daystrip_card():
 
 # ---------------------------------------------------------------- controls
 
+def _boost_buttons(id_prefix, extra):
+    """Two buttons, not one whose label is bound - the same shape espresso's
+    Brew/Stop uses: a bound label alone can go stale independently of what
+    the button actually does, but two nodes each hidden on the opposite
+    `boost_active` value can never disagree with the action they emit."""
+    off = {"t": "button", "id": f"{id_prefix}_on", "s": ["ctrl", "ctrl_primary"],
+           "text": "Boost water", "hidden": {"$": "boost_active", "eq": 1},
+           "on": {"tap": {"emit": "boost.on"}}, **extra}
+    on = {"t": "button", "id": f"{id_prefix}_off", "s": ["ctrl", "ctrl_primary", "boosting"],
+          "text": "Cancel boost",
+          "hidden": {"$": "boost_active", "eq": 0},
+          "on": {"tap": {"emit": "boost.off"}}, **extra}
+    return [off, on]
+
+
 def _controls():
     return {"t": "row", "gap": "2mm", "h": "7mm",
             "when": {"regular": {"h": "8mm"}, "wide": {"h": "10mm"}},
             "children": [
-        {"t": "button", "id": "boost", "s": ["ctrl", "ctrl_primary"],
-         "w": "fill", "grow": 1, "text": "Boost water",
-         "on": {"tap": {"emit": "boost"}}},
+        *_boost_buttons("boost", {"w": "fill", "grow": 1}),
         {"t": "button", "id": "curve_btn", "s": "ctrl", "w": "fill", "grow": 1,
          "text": "Curve", "hidden": True,
          "when": {"regular": {"hidden": False}, "wide": {"hidden": True}},
@@ -327,9 +348,7 @@ def _round_face():
                       "text": {"$": "state_time_txt"}},
                      cap({"$": "state_note_txt"}, hidden={"$": "mode", "ne": 2}),
                      _round_tri(),
-                     {"t": "button", "id": "boost_round", "s": ["ctrl", "ctrl_primary"],
-                      "w": "hug", "min_w": "26mm", "text": "Boost water",
-                      "on": {"tap": {"emit": "boost"}}},
+                     *_boost_buttons("boost_round", {"w": "hug", "min_w": "26mm"}),
                  ]}
     gauge_wrap = {"t": "col", "w": "fill", "h": "fill", "align": "center",
                   "justify": "center", "children": [_round_gauge()]}
@@ -368,12 +387,12 @@ STATE = {
     "state_time_txt": "42 min this cycle",
     "state_note_txt": "",
     "today_txt": "3.1",
+    "boost_active": 0,
 }
 
 # A second, defrost scenario - matching heatpump-round-400.html exactly.
 # Not wired into renders.conf (one state file renders every geometry there);
-# rendered separately, by hand, over the round geometry only. NOTES.md has
-# the command.
+# rendered separately, by hand, over the round geometry only.
 DEFROST_STATE = dict(STATE, mode=2, mode_txt="Defrost",
                       flow=28, flow_txt="28.4°", flow_temp=0, return_temp=1,
                       defrost_pct=58,
@@ -384,7 +403,12 @@ DEFROST_STATE = dict(STATE, mode=2, mode_txt="Defrost",
 DEFROST_STATE["return"] = 31
 DEFROST_STATE["return_txt"] = "31.0°"
 
+# A third variant, proving the boost toggle actually shows both states -
+# same scenario as STATE otherwise, boost_active flipped.
+BOOST_STATE = dict(STATE, boost_active=1)
+
 
 if __name__ == "__main__":
     sys.exit(main(__file__, build_doc, STATE,
-                  extra={"heatpump.defrost.state.json": DEFROST_STATE}))
+                  extra={"heatpump.defrost.state.json": DEFROST_STATE,
+                         "heatpump.boost.state.json": BOOST_STATE}))

@@ -17,6 +17,12 @@ needle.
 - **A value can be a plain literal, with no state behind it at all** — not
   every document needs live data to be a useful example.
 
+## What it costs
+
+Measured directly: 2,209 B live / 3,859 B at its peak of this document's
+own memory, plus 10,544 B used / 11,464 B at its own high-water mark of
+LVGL's shared pool.
+
 ## Look at
 
 A "Tank level" title over a card holding a bar at 68%, a graduated tick

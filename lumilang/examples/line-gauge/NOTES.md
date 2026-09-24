@@ -17,6 +17,12 @@ it built from a row of plain `line` nodes.
   pair, so every tick in the row draws identically without repeating
   either property nine times.
 
+## What it costs
+
+Measured directly: 8,061 B live / 9,616 B at its peak of this
+document's own memory, plus 13,832 B used / 14,776 B at its own
+high-water mark of LVGL's shared pool.
+
 ## Look at
 
 A "Tank level" title over a card holding a bar at 68% and, under it, nine

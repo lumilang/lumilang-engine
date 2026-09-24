@@ -16,6 +16,12 @@ corners plus a generated wave along the top — rippling every frame.
   — the water's surface line and its body can be styled independently,
   or share one colour, as this document does.
 
+## What it costs
+
+Measured directly: 3,008 B live / 3,911 B at its peak of this document's
+own memory, plus 9,648 B used / 10,376 B at its own high-water mark of
+LVGL's shared pool.
+
 ## Look at
 
 A bordered square tank outline, filled to 55% with a rippled water

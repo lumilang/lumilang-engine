@@ -30,14 +30,24 @@ was three shell commands.
 
 ## What actually belongs
 
-Its reader wants two things: what this example demonstrates, and what
-the picture in front of them shows. Nothing else earns a place.
+Its reader wants three things: what this example demonstrates, what it
+costs, and what the picture in front of them shows. Nothing else earns a
+place.
 
 - **What this demonstrates** — a short list of facts about the *document*
   that a reader could not get from staring at the picture alone: which
   property does the interesting work, what it composes with, why it's
   built the way it is. Each one a real, standalone fact, not a fragment of
   a sentence about the mechanism next to it.
+- **What it costs** — a plain, current-state snapshot of what this
+  document holds in memory right now: how much it holds live, its peak
+  while building, and LVGL's own shared pool (used and its own high-water
+  mark) - real numbers off a real measurement tool, every example, not
+  just the dense ones. This is a different, defensible category from the
+  historical byte-ledger this file's own rewrite cut everywhere else: one
+  current fact about the document, stated once, not a delta chain of "down
+  from X once Y happened." No tool name, no requirement ID, same as
+  everywhere else in this file.
 - **Look at** — one or two sentences describing what the rendered picture
   actually shows, so a reader can tell a correct render from a broken one
   without running anything themselves. Never a command.
@@ -51,7 +61,7 @@ relitigate how it got this way.
 
 ## More sections are earned by real complexity, not decoration
 
-Most examples need only the two sections above. A genuinely more complex
+Most examples need only the three sections above. A genuinely more complex
 document earns a genuinely more useful structure — three precedents:
 
 - **`espresso/`** demonstrates six motion roles and adapts across six
@@ -71,11 +81,11 @@ document earns a genuinely more useful structure — three precedents:
   found ("hit four times independently," "confirmed by direct testing")
   - the finding process is real work, but it's the PR's story, not the
   document's.
-- **A genuine cost worth naming** (`espresso/`'s density, `heatpump/`'s
-  two-branch structural cost) is a real number a document author should
-  weigh before building something similarly heavy - state the number and
-  what it's the cost *of*, not a byte-by-byte history of how the number
-  changed as the document was edited.
+- **A real measurement that contradicts what a property's name implies**
+  (`heatpump/`'s flow/return gradient, which passes through only 8 distinct
+  colours across its own width and barely separates from a flat fill) is
+  worth a sentence beyond the plain snapshot - stated as the fact it is,
+  not hidden because it's unflattering.
 
 Adding a section is still adding prose: only do it when the question it
 answers is one a reader of *this* example actually has, and the plain
