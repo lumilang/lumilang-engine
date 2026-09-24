@@ -42,23 +42,12 @@
                 "points": [
                   {
                     "each": {
-                      "count": 1,
+                      "count": 2,
                       "x": {
-                        "expr": "50+44*cos((poc_ri*22.5+offset))"
+                        "expr": "50+(44+i*value*0.4)*cos(poc_ri*22.5+offset)"
                       },
                       "y": {
-                        "expr": "50+44*sin((poc_ri*22.5+offset))"
-                      }
-                    }
-                  },
-                  {
-                    "each": {
-                      "count": 1,
-                      "x": {
-                        "expr": "50+(44+value*0.4)*cos((poc_ri*22.5+offset))"
-                      },
-                      "y": {
-                        "expr": "50+(44+value*0.4)*sin((poc_ri*22.5+offset))"
+                        "expr": "50+(44+i*value*0.4)*sin(poc_ri*22.5+offset)"
                       }
                     }
                   }
@@ -70,52 +59,34 @@
                 "w": "40mm",
                 "h": "40mm",
                 "points": [
-                  {
-                    "each": {
-                      "count": 1,
-                      "x": {
-                        "expr": "50+26*cos((poc_ri*22.5)-9.5)"
-                      },
-                      "y": {
-                        "expr": "50+26*sin((poc_ri*22.5)-9.5)"
-                      }
+                  [
+                    {
+                      "expr": "50+26*cos(poc_ri*22.5-9.5)"
+                    },
+                    {
+                      "expr": "50+26*sin(poc_ri*22.5-9.5)"
                     }
-                  },
+                  ],
                   {
                     "each": {
-                      "count": 1,
+                      "count": 2,
                       "x": {
-                        "expr": "50+(29+rand(poc_ri*97+floor(progress*10))*15)*cos((poc_ri*22.5)-10.7)"
+                        "expr": "50+(29+7.5*(rand(poc_ri*97+floor(progress*10))*(1+cos(progress*10 % 1*180))+rand(poc_ri*97+(floor(progress*10)+1) % 10)*(1-cos(progress*10 % 1*180))))*cos(poc_ri*22.5+(2*i-1)*10.7)"
                       },
                       "y": {
-                        "expr": "50+(29+rand(poc_ri*97+floor(progress*10))*15)*sin((poc_ri*22.5)-10.7)"
+                        "expr": "50+(29+7.5*(rand(poc_ri*97+floor(progress*10))*(1+cos(progress*10 % 1*180))+rand(poc_ri*97+(floor(progress*10)+1) % 10)*(1-cos(progress*10 % 1*180))))*sin(poc_ri*22.5+(2*i-1)*10.7)"
                       },
                       "period": 2400
                     }
                   },
-                  {
-                    "each": {
-                      "count": 1,
-                      "x": {
-                        "expr": "50+(29+rand(poc_ri*97+floor(progress*10))*15)*cos((poc_ri*22.5)+10.7)"
-                      },
-                      "y": {
-                        "expr": "50+(29+rand(poc_ri*97+floor(progress*10))*15)*sin((poc_ri*22.5)+10.7)"
-                      },
-                      "period": 2400
+                  [
+                    {
+                      "expr": "50+26*cos(poc_ri*22.5+9.5)"
+                    },
+                    {
+                      "expr": "50+26*sin(poc_ri*22.5+9.5)"
                     }
-                  },
-                  {
-                    "each": {
-                      "count": 1,
-                      "x": {
-                        "expr": "50+26*cos((poc_ri*22.5)+9.5)"
-                      },
-                      "y": {
-                        "expr": "50+26*sin((poc_ri*22.5)+9.5)"
-                      }
-                    }
-                  }
+                  ]
                 ]
               }
             ],

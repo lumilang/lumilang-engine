@@ -251,17 +251,18 @@ static uint64_t s_doc_fingerprint;
 static size_t s_doc_len;
 
 /* lumilang_internal.h's forward declaration, defined here now that
- * s_state_owned exists - a tick-driven per-frame point-expression anim
- * (line_pt_expr_anim_exec_cb(), lumilang_style.inc) has no ctx_t of its own
- * and reads whatever state last committed instead. Safe: that anim never
- * runs nested inside fast_patch()'s own synchronous call, so it never
- * observes a state mid-commit. `user` unused, kept to match
- * `lumiexpr_lookup_fn`. @req UI-43 */
-static double lumilang_live_state_lookup(void *user, const char *name, unsigned len,
-                                      bool *found)
+ * s_state_owned exists. A `line`'s tick/resize re-evaluation
+ * (lumilang_style.inc) has no ctx_t of its own and reads whatever state last
+ * committed instead. Safe: neither runs nested inside fast_patch()'s own
+ * synchronous call, so neither observes a state mid-commit. @req UI-43 */
+static double lumilang_live_state_lookup(lumiv_t binding, int32_t repeat_i,
+                                      const char *name, unsigned len, bool *found)
 {
-    (void) user;
     lumiv_t state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none();
+    if (lumiv_ok(binding)) {
+        double v = repeat_binding_lookup(binding, repeat_i, state, name, len, found);
+        if (*found) return v;
+    }
     return lumiv_num_lookup(state, name, len, found);
 }
 

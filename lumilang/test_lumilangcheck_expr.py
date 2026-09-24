@@ -25,6 +25,7 @@ a mismatch between them is the bug this whole test exists to catch.
 
 Runs on a host in milliseconds. No toolchain, no emulator, no board.
 """
+import re
 import sys
 from pathlib import Path
 
@@ -54,6 +55,22 @@ def test_parity_with_c(fail):
         if got != want:
             fail(f"expr_node_count({src!r}) = {got}, want {want} to match "
                 f"panel/test/test_lumilang_expr.c's fixture_parity()")
+
+
+def test_caps_match_c_and_js(fail):
+    """lumilang_expr.h's caps, restated here and in lumiexpr.js (lumilangcheck.js's
+    and the docs editor's). #829 raised the C and Python caps to 64/8; the
+    JS port kept 24/4 and refused a 64-node-legal document in CI."""
+    root = Path(__file__).resolve().parent.parent
+    h = (root / "panel/main/lumilang_expr.h").read_text()
+    js = (root / "lumilang/lumiexpr.js").read_text()
+    for c_name, js_name, py in (("LUMIEXPR_MAX_INSTR", "EXPR_MAX_NODES", EXPR_MAX_NODES),
+                                ("LUMIEXPR_MAX_NAMES", "EXPR_MAX_NAMES", EXPR_MAX_NAMES)):
+        c = int(re.search(rf"#define {c_name}\s+(\d+)", h).group(1))
+        j = int(re.search(rf"export const {js_name} = (\d+);", js).group(1))
+        if not c == j == py:
+            fail(f"{c_name}={c} (lumilang_expr.h), {js_name}={j} (lumiexpr.js), "
+                 f"{py} (lumilangcheck.py) - all three must agree")
 
 
 def test_precedence_chain_is_counted_flat(fail):
@@ -239,7 +256,7 @@ def main():
     def fail(msg):
         bad.append(msg)
 
-    for t in (test_parity_with_c, test_precedence_chain_is_counted_flat,
+    for t in (test_parity_with_c, test_caps_match_c_and_js, test_precedence_chain_is_counted_flat,
              test_cap_boundary, test_malformed_is_refused_not_raised_uncaught,
              test_percent_vs_mod_adjacency, test_px_suffix_is_refused,
              test_points_expr_parity_with_c,

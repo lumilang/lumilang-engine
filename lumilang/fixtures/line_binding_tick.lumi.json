@@ -1,0 +1,58 @@
+{
+  "lumilang": 1,
+  "id": "line_binding_tick_fixture",
+  "styles": {
+    "ln": {
+      "line_color": "fg",
+      "line_w": 2
+    }
+  },
+  "root": {
+    "t": "col",
+    "w": 240,
+    "h": 100,
+    "children": [
+      {
+        "t": "box",
+        "w": 240,
+        "h": 100,
+        "children": [
+          {
+            "t": "line",
+            "s": "ln",
+            "w": 240,
+            "h": 100,
+            "points": [
+              [
+                {
+                  "expr": "lvl"
+                },
+                20
+              ],
+              {
+                "each": {
+                  "count": 1,
+                  "x": {
+                    "expr": "50+10*progress"
+                  },
+                  "y": {
+                    "expr": "80"
+                  },
+                  "period": 2000
+                }
+              }
+            ]
+          }
+        ],
+        "repeat": {
+          "count": 1,
+          "binding": {
+            "lvl": {
+              "$": "lvls"
+            }
+          }
+        }
+      }
+    ]
+  }
+}

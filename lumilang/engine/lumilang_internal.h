@@ -232,19 +232,21 @@ static inline double lumiv_num_lookup(lumiv_t state, const char *name, unsigned 
     return *found ? lumiv_dbl(v) : 0.0;
 }
 
-/* POC only (UI-47): `c->repeat_binding`'s own entries, checked before the
- * plain state fallback below - `name` matched against the dict's own keys,
- * and a hit resolved as THAT entry's `$`-named state array indexed by
- * `c->repeat_i`. lumiv_none() (outside a repeat, or no `binding` on this one)
- * falls straight through unchanged. */
-static double repeat_binding_lookup(const ctx_t *c, const char *name, unsigned len, bool *found)
+/* POC only (UI-47): a `repeat.binding` dict's own entries, checked before
+ * the plain state fallback below - `name` matched against the dict's own
+ * keys, and a hit resolved as THAT entry's `$`-named state array indexed by
+ * `repeat_i`. Takes the three fields rather than a `ctx_t` so a caller with
+ * none - lumilang_live_state_lookup() - resolves the same binding from
+ * a `line`'s own build-time capture. */
+static double repeat_binding_lookup(lumiv_t binding, int32_t repeat_i, lumiv_t state,
+                                    const char *name, unsigned len, bool *found)
 {
-    lumiv_t entry = lumiv_get_name(c->repeat_binding, name, len);
+    lumiv_t entry = lumiv_get_name(binding, name, len);
     if (!lumiv_ok(entry)) { *found = false; return 0.0; }
     lumiv_t key = lumiv_get(entry, LUMIK__);
     unsigned klen = 0;
     const char *k = lumiv_is_str(key) ? lumiv_span(key, &klen) : NULL;
-    lumiv_t el = lumiv_at(lumiv_get_name(c->state, k, klen), (unsigned) c->repeat_i);
+    lumiv_t el = lumiv_at(lumiv_get_name(state, k, klen), (unsigned) repeat_i);
     *found = lumiv_is_num(el);
     return *found ? lumiv_dbl(el) : 0.0;
 }
@@ -258,7 +260,7 @@ static double repeat_binding_lookup(const ctx_t *c, const char *name, unsigned l
 static double ctx_or_binding_lookup(const ctx_t *c, const char *name, unsigned len, bool *found)
 {
     if (c->in_repeat && lumiv_ok(c->repeat_binding)) {
-        double v = repeat_binding_lookup(c, name, len, found);
+        double v = repeat_binding_lookup(c->repeat_binding, c->repeat_i, c->state, name, len, found);
         if (*found) return v;
     }
     return lumiv_num_lookup(c->state, name, len, found);
@@ -269,16 +271,17 @@ static double ctx_expr_lookup(void *user, const char *name, unsigned len, bool *
     return ctx_or_binding_lookup((const ctx_t *) user, name, len, found);
 }
 
-/* The same lookup, for a caller with no `ctx_t` of its own - a `tick`-driven
- * per-frame animation callback (lumilang_style.inc), which runs independently
- * of any build/patch call and so never races one: lumilang.c's own patch cycle
- * is synchronous, not reentered from LVGL's animation refresh. Declared
- * here so an earlier-included part may call it; defined in lumilang.c's own
- * body, once `s_state_owned` exists (this amalgamation's parts read what an
- * EARLIER part defined, never a later one - see lumilang.c's own comment on
- * `#include` order). `user` is unused; kept only to match `lumiexpr_lookup_fn`. */
-static double lumilang_live_state_lookup(void *user, const char *name, unsigned len,
-                                      bool *found);
+/* ctx_or_binding_lookup() for a caller with no `ctx_t` - a `line`'s tick
+ * and resize re-evaluation (lumilang_style.inc), passing the line's own
+ * captured repeat identity (`binding` lumiv_none() outside a `repeat`).
+ * Defined in lumilang.c once `s_state_owned` exists.
+ *
+ * Both triggers recompute EVERY dynamic run on the line; through a flat
+ * state lookup, a binding name (no top-level key) read 0 on every frame
+ * once any other point on the line used `progress` or a geometry name.
+ * @req UI-43 @req UI-47 */
+static double lumilang_live_state_lookup(lumiv_t binding, int32_t repeat_i,
+                                      const char *name, unsigned len, bool *found);
 
 /* $defs/binding's EXPR arm - {"expr": "...", min, max, eq, ne, gt, lt}.
  * Schema-scoped to $defs/bound_size (a box's own `h`) alone: no other

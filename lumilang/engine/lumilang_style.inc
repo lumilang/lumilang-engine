@@ -1170,6 +1170,16 @@ static bool line_pt_expr_apply(line_draw_t *ld, int32_t w, int32_t h,
     return moved;
 }
 
+/* line_pt_expr_apply()'s lookup for the tick and resize triggers below:
+ * `ld`'s own build-time repeat identity stands in for the ctx_t neither
+ * has (lumilang_live_state_lookup(), lumilang_internal.h). @req UI-47 */
+static double line_pt_expr_tick_lookup(void *user, const char *name, unsigned len, bool *found)
+{
+    const line_draw_t *ld = (const line_draw_t *) user;
+    return lumilang_live_state_lookup(ld->poc_in_repeat ? ld->poc_repeat_binding : lumiv_none(),
+                                   ld->poc_repeat_i, name, len, found);
+}
+
 /* @req UI-43 - the tick-referencing trigger. One infinite lv_anim, the
  * exact pattern line_flow_run()/line_flow_anim_exec_cb() above already use:
  * `v` carries no meaning, every entry (tick-, binding- or geometry-
@@ -1184,7 +1194,7 @@ static void line_pt_expr_anim_exec_cb(void *var, int32_t v)
     lv_area_t box;
     lv_obj_get_coords(ld->self, &box);
     if (line_pt_expr_apply(ld, box.x2 - box.x1, box.y2 - box.y1, lv_tick_get(),
-                           lumilang_live_state_lookup, NULL))
+                           line_pt_expr_tick_lookup, ld))
         lv_obj_invalidate(ld->self);
 }
 
@@ -1235,7 +1245,7 @@ static void line_pt_expr_resize_cb(lv_event_t *e)
     if (w == ld->pt_expr_seed_w && h == ld->pt_expr_seed_h) return;
     ld->pt_expr_seed_w = w;
     ld->pt_expr_seed_h = h;
-    if (line_pt_expr_apply(ld, w, h, lv_tick_get(), lumilang_live_state_lookup, NULL))
+    if (line_pt_expr_apply(ld, w, h, lv_tick_get(), line_pt_expr_tick_lookup, ld))
         lv_obj_invalidate(ld->self);
 }
 

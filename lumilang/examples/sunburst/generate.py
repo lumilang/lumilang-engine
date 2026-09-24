@@ -3,31 +3,24 @@
 (UI-47, POC - lumilang/CLAUDE.md's POC discipline, one caller so far):
 sixteen instances of one `repeat` template, each reading its own `value`
 and `offset` out of two state arrays through the binding dict rather than
-a per-entry index key. The template is a `box` wrapping two `line`
-children so each repeated instance can carry both a state-driven mark and
-a render-clock-driven one WITHOUT mixing the two triggers in one
-points-expr - reproduced in isolation: a `line` with even one `progress`-
-referencing point stops re-reading ANY OTHER point's repeat.binding name
-from state too, not just that one expression's own. So:
+a per-entry index key. Each instance is a `box` holding two `line`s, one
+per style:
 
 - `petal`: the visible rotated-trapezoid polygon (UI-43's `line.points`
-  `each` blocks + `fill_color`, not a rotated `box` -
+  + `fill_color`, not a rotated `box` -
   `lv_obj_set_style_transform_rotation()` is a no-op for a plain rect fill
-  in this LVGL build) - every corner driven by the render clock
-  (`progress`/`floor()`/`rand()`) and this instance's own `poc_ri`, no
-  binding names at all.
+  in this LVGL build). Its two outer corners are one `each` block on the
+  render clock (`progress`); its two inner corners are fixed.
 - `peak`: a short accent stroke just past each petal's own tip, length
-  and angle from `value`/`offset` - repeat.binding's own demonstration,
-  correctly state-reactive because it shares no line with `progress`.
+  and angle from `value`/`offset` - repeat.binding's own demonstration.
 
 No stroke on the petals themselves (`line_color` unset) - fill only,
 petals near-touching, so the ring reads as one continuous shape with
 seams between neighbours rather than sixteen individually outlined
 shapes.
 
-The levels are a synthetic, deterministic stand-in for a real VU meter -
-a seeded per-petal envelope follower (fast attack toward a random target,
-slower decay), not a decoded signal. See NOTES.md.
+The levels are a synthetic, deterministic stand-in for a real VU meter,
+not a decoded signal. See NOTES.md.
 """
 import random
 import sys
@@ -39,62 +32,63 @@ from _common import main  # noqa: E402
 N_PETALS = 16
 DIAL_MM = "40mm"
 PERIOD_MS = 2400  # one render-clock cycle
-N_STEPS = 10       # `floor(progress*N_STEPS)` - a new reading every 240ms
+N_STEPS = 10       # a fresh target every PERIOD_MS / N_STEPS = 240ms
 
 _STEP_DEG = 360 / N_PETALS  # a document-author-time constant, not poc_rtotal
 _BASE_ANGLE = f"poc_ri*{_STEP_DEG}"
 
-# --- petal: render-clock only, no repeat.binding name in this line -------
+# --- petal ---------------------------------------------------------------
 _INNER_R = 26
 _INNER_HALF_DEG = 9.5
 _OUTER_HALF_DEG = 10.7  # of an 11.25-degree half-sector (360/16/2)
-# 29 + 0..15 from a fresh, independently-seeded `rand()` reading every
-# render-clock step - `poc_ri` is part of the seed, so no two petals draw
-# the same reading on the same step: sixteen channels jumping on their own
-# beat, not one synchronised wave (the VU-meter shape this demonstrates).
-_OUTER_R = f"(29+rand(poc_ri*97+floor(progress*{N_STEPS}))*15)"
+# 29 + 0..15, eased from this step's random target to the next one's -
+# `poc_ri` is part of the seed, so no two petals share a reading. Step k
+# is `floor(progress*N)`, `t` its fraction `progress*N % 1`, and
+# `(1+cos(180t))/2` the cosine ease from 1 to 0 across it; `(k+1) % N`
+# wraps the last step's target back to the first, so the loop is seamless.
+# (`% 1` and `% N` with spaces: `10%` unspaced is a percent literal.)
+_K = f"floor(progress*{N_STEPS})"
+_C = f"cos(progress*{N_STEPS} % 1*180)"
+_OUTER_R = (f"(29+7.5*(rand(poc_ri*97+{_K})*(1+{_C})"
+            f"+rand(poc_ri*97+({_K}+1) % {N_STEPS})*(1-{_C})))")
 
 
-def _petal_corner(r, half_deg, sign, period=None):
-    ang = f"({_BASE_ANGLE}){'+' if sign >= 0 else '-'}{half_deg}"
-    d = {"x": {"expr": f"50+{r}*cos({ang})"},
-         "y": {"expr": f"50+{r}*sin({ang})"}}
-    if period is not None:
-        d["period"] = period
-    return d
+def _polar(r, ang):
+    return {"x": {"expr": f"50+{r}*cos({ang})"},
+            "y": {"expr": f"50+{r}*sin({ang})"}}
+
+
+def _inner_corner(sign):
+    p = _polar(_INNER_R, f"{_BASE_ANGLE}{sign}{_INNER_HALF_DEG}")
+    return [p["x"], p["y"]]
 
 
 def _petal_points():
     """Inner-left -> outer-left -> outer-right -> inner-right, closing
-    back to inner-left (fill_color, UI-43) - a plain quad, no self-cross."""
+    back to inner-left (fill_color, UI-43) - a plain quad, no self-cross.
+    The outer pair is one `each` block, `i` 0/1 picking the side."""
+    outer = _polar(_OUTER_R, f"{_BASE_ANGLE}+(2*i-1)*{_OUTER_HALF_DEG}")
     return [
-        {"each": {"count": 1, **_petal_corner(_INNER_R, _INNER_HALF_DEG, -1)}},
-        {"each": {"count": 1, **_petal_corner(_OUTER_R, _OUTER_HALF_DEG, -1, PERIOD_MS)}},
-        {"each": {"count": 1, **_petal_corner(_OUTER_R, _OUTER_HALF_DEG, +1, PERIOD_MS)}},
-        {"each": {"count": 1, **_petal_corner(_INNER_R, _INNER_HALF_DEG, +1)}},
+        _inner_corner("-"),
+        {"each": {"count": 2, **outer, "period": PERIOD_MS}},
+        _inner_corner("+"),
     ]
 
 
-# --- peak: repeat.binding only, no `progress` in this line ---------------
+# --- peak ----------------------------------------------------------------
 # Starts right at the petal's own maximum reach (29+15=44) so it reads as
 # a small highlight past the tip, not a mark buried under the petal - kept
 # short (value scaled down, `*0.4`) and coloured like the petal fill
 # itself, on purpose: this is `repeat.binding`'s own demonstration, real
 # and independently verifiable (render two states, diff the pixels), but
 # not meant to compete with the reference's clean petal-ring silhouette.
+# One `each` block, `i` 0/1 its base and tip.
 _PEAK_R0 = 44
-_PEAK_THETA = f"({_BASE_ANGLE}+offset)"
 
 
 def _peak_points():
-    return [
-        {"each": {"count": 1,
-                  "x": {"expr": f"50+{_PEAK_R0}*cos({_PEAK_THETA})"},
-                  "y": {"expr": f"50+{_PEAK_R0}*sin({_PEAK_THETA})"}}},
-        {"each": {"count": 1,
-                  "x": {"expr": f"50+({_PEAK_R0}+value*0.4)*cos({_PEAK_THETA})"},
-                  "y": {"expr": f"50+({_PEAK_R0}+value*0.4)*sin({_PEAK_THETA})"}}},
-    ]
+    return [{"each": {"count": 2,
+                      **_polar(f"({_PEAK_R0}+i*value*0.4)", f"{_BASE_ANGLE}+offset")}}]
 
 
 def build_doc():

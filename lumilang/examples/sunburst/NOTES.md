@@ -12,11 +12,11 @@ a seam between neighbours rather than sixteen separately outlined pieces.
   in order and closed by `fill_color` into a solid quad, no stroke. All
   sixteen petals come from one `repeat` template - the document states
   one petal's shape once, not sixteen.
-- **Every petal jumps to a fresh reading of its own, every fraction of a
-  second**, off the render clock rather than a shared sweep: each one
-  seeded independently by its own position in the ring, so the ring reads
-  like sixteen channels of a level meter reacting on their own beat, not
-  one wave travelling around it.
+- **Every petal eases toward a fresh reading of its own, every fraction
+  of a second**, off the render clock rather than a shared sweep: each
+  one seeded independently by its own position in the ring, so the ring
+  reads like sixteen channels of a level meter moving on their own beat,
+  not one wave travelling around it.
 - **A short mark just past each petal's own tip carries a second, real
   reading** - its length and small angular lean come from two state
   arrays through the `repeat`'s own `binding` dict (`value`, `offset`),
@@ -29,14 +29,13 @@ a seam between neighbours rather than sixteen separately outlined pieces.
   polygon.
 
 The levels are a synthetic, deterministic stand-in for a real VU meter -
-each petal's own reading eases quickly toward a fresh random target and
-decays back more slowly, the shape a real meter's ballistics take, not a
-decoded signal.
+a seeded random target every 240ms, each petal gliding from one to the
+next on a cosine ease, not a decoded signal.
 
 ## Look at
 
 A dark, gradient-shaded disc at the centre, ringed by sixteen light
 trapezoid petals meeting at a seam. Watching it for a few seconds: the
-ring keeps flickering, each petal's own length jumping independently of
-its neighbours', and a faint mark just past each tip lengthens or shortens
+ring keeps moving, each petal's own length rising and falling
+independently of its neighbours', and a faint mark just past each tip lengthens or shortens
 with its own separate reading.
