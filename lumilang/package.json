@@ -1,0 +1,9 @@
+{
+  "name": "display-fleet-lumilang",
+  "private": true,
+  "type": "module",
+  "description": "schemacheck.js's one dependency: json-schema-library, which docs/ also pins at the same exact version - the same code (lumilangcheck.js's own checkSchema, docs/src/lib/schema.js's errorsIn()) has to resolve the same schema the same way in both places. Installed with `npm ci --prefix lumilang`. \"type\": \"module\" is why these files are plain .js, not .mjs - complexcheck.py's own file filter only matches .js.",
+  "devDependencies": {
+    "json-schema-library": "9.3.5"
+  }
+}

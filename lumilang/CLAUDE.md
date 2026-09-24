@@ -53,7 +53,11 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
 
 ## The checkers
 
-- `lumilangcheck.py <doc>` — refuses a bad document before it is sent.
+- `lumilangcheck.js <doc>` (node) — refuses a bad document before it is sent;
+  the real CI gate and what every other caller (`examples/`,
+  `.claude/hooks/lumilang-rapid-render.sh`) now shells out to.
+  `lumilangcheck.py` is the same checks in Python, kept for `test_lumilang.py`/
+  `test_lumilangcheck_expr.py`'s own coverage, not invoked as a gate anymore.
 - `uicheck.py` — grades a laid-out tree dump (the `@@W` dump from `espsim
   tree` / `harness.py`) against TOUCH.md's rules, in mm via the dpi carried
   in the dump (150 if absent). TOUCH.md's numbers assume the bench
@@ -92,9 +96,10 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
   runs every `--check` in one command and refuses if the index drifts from
   the directories on disk.
 
-## Verifying (all plain python3; a tinylab suffices)
+## Verifying (plain python3 plus node for lumilangcheck.js; a tinylab suffices)
 
-    python3 lumilangcheck.py home.lumi.json --manifest manifest.example.json --state state.example.json
+    npm ci --prefix .                                                  # once, for lumilangcheck.js
+    node --no-warnings lumilangcheck.js home.lumi.json --manifest manifest.example.json --state state.example.json
     python3 test_uicheck.py && python3 test_lumilang.py
     python3 theme.py check && python3 test_theme.py
     python3 test_layout.py && python3 test_displaysim.py

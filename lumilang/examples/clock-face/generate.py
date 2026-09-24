@@ -110,7 +110,7 @@ def _reading(hour, minute, second=0):
 STATE = _reading(10, 48, 54)
 
 # Two further times, neither rendered by render.sh - generate.py --check
-# still runs each through lumilangcheck.py (_common.py's `extra`), so a
+# still runs each through lumilangcheck.js (_common.py's `extra`), so a
 # reading nobody draws cannot go stale unnoticed.
 EXTRA = {
     "clock-face-noon.state.json": _reading(12, 0),

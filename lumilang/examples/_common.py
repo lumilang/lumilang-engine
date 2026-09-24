@@ -3,7 +3,7 @@
 
 A generator supplies its document and, where it has one, its state; this
 supplies the two modes check_examples.py drives: write the committed file,
-or regenerate in memory, diff, and put the result through lumilangcheck.py.
+or regenerate in memory, diff, and put the result through lumilangcheck.js.
 Comparing text built in memory rather than round-tripping a temp file is
 what makes --check give the same answer on any machine.
 """
@@ -62,15 +62,18 @@ def _drift(want):
 
 
 def _refused(doc, variants):
-    """True (and printed), the first state lumilangcheck.py refuses `doc` with.
+    """True (and printed), the first state lumilangcheck.js refuses `doc` with.
 
     Matching the committed bytes is not enough on its own: an example also
     has to survive the refusal gate a real document meets - the canonical
     state and every extra one, since a demonstrative reading lumilangcheck
     never sees is a claim nobody has checked."""
     for state_file in variants or [None]:
-        cmd = [sys.executable, str(ROOT / "lumilang" / "lumilangcheck.py"), str(doc),
-               "--manifest", str(ROOT / "lumilang" / "manifest.example.json")]
+        # --no-warnings: lumilangcheck.js's JSON module imports are stable
+        # syntax but still print an ExperimentalWarning on this node - noise
+        # that would otherwise land ahead of a real DRIFT message below.
+        cmd = ["node", "--no-warnings", str(ROOT / "lumilang" / "lumilangcheck.js"),
+               str(doc), "--manifest", str(ROOT / "lumilang" / "manifest.example.json")]
         if state_file is not None:
             cmd += ["--state", str(state_file)]
         r = subprocess.run(cmd, capture_output=True, text=True)
@@ -78,7 +81,7 @@ def _refused(doc, variants):
             print(r.stdout, end="")
             print(r.stderr, end="", file=sys.stderr)
             suffix = f" with {state_file.name}" if state_file else ""
-            print(f"DRIFT: lumilangcheck.py refuses {doc.name}{suffix}")
+            print(f"DRIFT: lumilangcheck.js refuses {doc.name}{suffix}")
             return True
     return False
 
