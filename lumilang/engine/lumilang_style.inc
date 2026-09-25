@@ -722,6 +722,15 @@ static bool line_flow_disc(const line_draw_t *ld, double t, uint8_t j, double le
     return true;
 }
 
+/* `a` grown to hold `b` (lv_area_join() is LVGL-private). */
+static void area_join(lv_area_t *a, const lv_area_t *b)
+{
+    a->x1 = LV_MIN(a->x1, b->x1);
+    a->y1 = LV_MIN(a->y1, b->y1);
+    a->x2 = LV_MAX(a->x2, b->x2);
+    a->y2 = LV_MAX(a->y2, b->y2);
+}
+
 /* The rectangle particle `i` and its trail occupy at `phase_ms`, in the
  * line's own coordinates. A superset of what the paint fills - a disc the
  * paint drops for being fully faded is still inside it - which is the side to
@@ -736,10 +745,7 @@ static bool line_flow_dot_rect(const line_draw_t *ld, uint32_t phase_ms, uint8_t
         uint32_t opa;
         if (!line_flow_disc(ld, t, j, len, r, &a, &opa)) continue;
         if (!any) { *out = a; any = true; continue; }
-        if (a.x1 < out->x1) out->x1 = a.x1;
-        if (a.y1 < out->y1) out->y1 = a.y1;
-        if (a.x2 > out->x2) out->x2 = a.x2;
-        if (a.y2 > out->y2) out->y2 = a.y2;
+        area_join(out, &a);
     }
     return any;
 }
@@ -795,12 +801,8 @@ static void line_flow_anim_exec_cb(void *var, int32_t v)
         } else if (b) {
             /* One mark per particle, not two: every extra invalid area costs
              * a whole extra render pass, and this callback repaints the rail
-             * inside each of them. Joined here rather than through
-             * lv_area_join(), which LVGL keeps in misc/lv_area_private.h. */
-            if (now.x1 < was.x1) was.x1 = now.x1;
-            if (now.y1 < was.y1) was.y1 = now.y1;
-            if (now.x2 > was.x2) was.x2 = now.x2;
-            if (now.y2 > was.y2) was.y2 = now.y2;
+             * inside each of them. */
+            area_join(&was, &now);
         }
         was.x1 += box.x1; was.x2 += box.x1;
         was.y1 += box.y1; was.y2 += box.y1;
@@ -1135,12 +1137,76 @@ static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
     return moved;
 }
 
-/* Invalidates a line whose pixels moved, and counts it. */
-static void line_repaint(line_draw_t *ld, bool moved_pts, int *moved)
+/* The points' bounding box, inclusive of the last point. */
+static void line_pts_bounds(const lv_point_precise_t *pt, uint8_t n, lv_area_t *b)
+{
+    b->x1 = b->x2 = pt[0].x;
+    b->y1 = b->y2 = pt[0].y;
+    for (uint8_t i = 1; i < n; i++) {
+        b->x1 = LV_MIN(b->x1, pt[i].x);
+        b->x2 = LV_MAX(b->x2, pt[i].x);
+        b->y1 = LV_MIN(b->y1, pt[i].y);
+        b->y2 = LV_MAX(b->y2, pt[i].y);
+    }
+}
+
+static lv_area_t line_bounds(const line_draw_t *ld)
+{
+    lv_area_t b;
+    line_pts_bounds(ld->pt, ld->n, &b);
+    return b;
+}
+
+/* `a` narrowed to `b`; false when nothing is left (lv_area_intersect() is LVGL-private). */
+static bool line_area_clip(lv_area_t *a, const lv_area_t *b)
+{
+    a->x1 = LV_MAX(a->x1, b->x1);
+    a->y1 = LV_MAX(a->y1, b->y1);
+    a->x2 = LV_MIN(a->x2, b->x2);
+    a->y2 = LV_MIN(a->y2, b->y2);
+    return a->x1 <= a->x2 && a->y1 <= a->y2;
+}
+
+/* Line-local bounds grown by stroke, cap and flow dot, in screen pixels. */
+static void line_paint_box(const line_draw_t *ld, const lv_area_t *box, lv_area_t *b)
+{
+    int32_t m = LV_MAX(LUMILANG_LINE_EXT_DRAW, ld->width / 2 + 2);
+    if (ld->flow_active) m = LV_MAX(m, line_flow_dot_r(ld) + 2);
+    b->x1 += box->x1 - m;
+    b->x2 += box->x1 + m;
+    b->y1 += box->y1 - m;
+    b->y2 += box->y1 + m;
+}
+
+/* This frame's moved lines, as one area: each invalid area is a whole render pass. */
+static lv_area_t s_line_dirty;
+static bool s_line_dirty_any;
+
+/* At LV_EVENT_REFR_START, before LVGL reads its invalid areas. */
+static void line_dirty_flush(void)
+{
+    if (!s_line_dirty_any) return;
+    s_line_dirty_any = false;
+    lv_obj_invalidate_area(lv_screen_active(), &s_line_dirty);
+}
+
+/* `was`: the points' bounds before the move; the new box alone leaves old pixels. @req UI-49 */
+static void line_repaint(line_draw_t *ld, const lv_area_t *was, bool moved_pts, int *moved)
 {
     if (!moved_pts) return;
-    lv_obj_invalidate(ld->self);
     if (moved) (*moved)++;
+    lv_area_t box, a = line_bounds(ld);
+    lv_obj_get_coords(ld->self, &box);
+    area_join(&a, was);
+    line_paint_box(ld, &box, &a);
+    if (!lv_obj_area_is_visible(ld->self, &a)) return;
+    if (s_line_dirty_any) {
+        area_join(&s_line_dirty, &a);
+        return;
+    }
+    lv_obj_invalidate_area(lv_screen_active(), &a);
+    s_line_dirty = a;
+    s_line_dirty_any = true;
 }
 
 /* A turned corner reaches half the diagonal from the centre, past the box. */
@@ -1234,8 +1300,9 @@ static void line_pt_expr_anim_exec_cb(void *var, int32_t v)
     (void) v;
     line_draw_t *ld = (line_draw_t *) var;
     line_layout(ld);
-    line_repaint(ld, line_pt_expr_apply(ld, ld->lay_w, ld->lay_h, lv_tick_get(),
-                                        line_pt_expr_tick_lookup, ld), NULL);
+    lv_area_t was = line_bounds(ld);
+    line_repaint(ld, &was, line_pt_expr_apply(ld, ld->lay_w, ld->lay_h, lv_tick_get(),
+                                              line_pt_expr_tick_lookup, ld), NULL);
 }
 
 static void line_pt_expr_run(line_draw_t *ld)
@@ -1355,6 +1422,7 @@ static void route_refr_cb(lv_event_t *e)
 {
     (void) e;
     lumilang_route_refresh();
+    line_dirty_flush();
 }
 
 /* The hook belongs to the display rather than to the screen, so it outlives
@@ -1722,29 +1790,6 @@ static void line_fill_span_clipped(lv_layer_t *layer, const lv_draw_rect_dsc_t *
     }
 }
 
-/* The points' bounding box, inclusive of the last point. */
-static void line_pts_bounds(const lv_point_precise_t *pt, uint8_t n, lv_area_t *b)
-{
-    b->x1 = b->x2 = pt[0].x;
-    b->y1 = b->y2 = pt[0].y;
-    for (uint8_t i = 1; i < n; i++) {
-        b->x1 = LV_MIN(b->x1, pt[i].x);
-        b->x2 = LV_MAX(b->x2, pt[i].x);
-        b->y1 = LV_MIN(b->y1, pt[i].y);
-        b->y2 = LV_MAX(b->y2, pt[i].y);
-    }
-}
-
-/* `a` narrowed to `b`; false when nothing is left (lv_area_intersect() is LVGL-private). */
-static bool line_area_clip(lv_area_t *a, const lv_area_t *b)
-{
-    a->x1 = LV_MAX(a->x1, b->x1);
-    a->y1 = LV_MAX(a->y1, b->y1);
-    a->x2 = LV_MIN(a->x2, b->x2);
-    a->y2 = LV_MIN(a->y2, b->y2);
-    return a->x1 <= a->x2 && a->y1 <= a->y2;
-}
-
 /* @req UI-43 - a general, always-correct closed-polygon fill: `pt` are `n`
  * absolute points, in document order, closing the LAST back to the FIRST -
  * whatever shape results, no assumed box corners. The old rect-fast-path
@@ -1940,14 +1985,8 @@ static void line_draw_segments(line_draw_t *ld, lv_layer_t *layer, const lv_area
  * the points' box, grown by the stroke, cap and flow dot, draws nothing. */
 static bool line_in_pass(const line_draw_t *ld, const lv_layer_t *layer, const lv_area_t *box)
 {
-    int32_t m = LV_MAX(LUMILANG_LINE_EXT_DRAW, ld->width / 2 + 2);
-    if (ld->flow_active) m = LV_MAX(m, line_flow_dot_r(ld) + 2);
-    lv_area_t b;
-    line_pts_bounds(ld->pt, ld->n, &b);
-    b.x1 += box->x1 - m;
-    b.x2 += box->x1 + m;
-    b.y1 += box->y1 - m;
-    b.y2 += box->y1 + m;
+    lv_area_t b = line_bounds(ld);
+    line_paint_box(ld, box, &b);
     return line_area_clip(&b, &layer->_clip_area);
 }
 
