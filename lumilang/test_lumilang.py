@@ -1182,6 +1182,17 @@ def test_shape_rule(fail):
             fail(f"shape case '{case['name']}': expected {case['expect']}, got {got}: {found}")
 
 
+def test_binding_rule(fail):
+    """What the renderer cannot resolve, both checkers on one set of cases;
+    test_lumilangcheck_js.mjs reads the same file. @req UI-51"""
+    for case in json.loads((HERE / "fixtures" / "binding_cases.json").read_text()):
+        found = []
+        lumilangcheck.check_bindings(case["doc"], case["state"], found)
+        got = "binding" if any(k == "binding" for k, _ in found) else "ok"
+        if got != case["expect"]:
+            fail(f"binding case '{case['name']}': expected {case['expect']}, got {got}: {found}")
+
+
 def main():
     bad = []
 
@@ -1199,7 +1210,8 @@ def main():
              test_doc_cost_reproduces_the_measurement,
              test_fastpath_rule, test_each_crossover_rule, test_font_role_rule,
              test_line_points_and_needle_together,
-             test_line_all_three_shapes_together, test_ease_rule, test_shape_rule)
+             test_line_all_three_shapes_together, test_ease_rule, test_shape_rule,
+             test_binding_rule)
     for t in tests:
         t(fail)
     # Counted, not written down: this line has been wrong once already, and a

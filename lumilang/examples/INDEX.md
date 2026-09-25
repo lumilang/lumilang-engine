@@ -106,7 +106,16 @@ this and see what it looks like".
   `sunburst.sequence.json` is a synthetic per-petal envelope follower
   (fast attack, slower decay - `NOTES.md` says so plainly), not a decoded
   signal.
+- `watch-launcher/` — a watch-style launcher, round by default: eight
+  buttons from one `repeat` node on a `fill` box, each placed by `at` at a
+  polar position whose angle is `i*360/total`, taking its icon and its tap
+  verb from string arrays through `repeat.binding` (UI-51). The buttons sit
+  under TOUCH.md's 7 mm floor with a stated `note` - eight fit about 4 mm
+  each on either round panel. `test_launcher.py` grades it with `uicheck` at
+  240x240/265 dpi and 466x466/461 dpi; `test_tap.mjs` taps every button
+  through `render.wasm` and checks the verb it emits.
 - `music-player/` — an unconstrained design, not the house style, paired
   with a gap list of what a card this ambitious cannot build today: no
-  image node, no polar positioning (the rays are one sunburst polygon),
+  image node, no polar positioning when it was drawn (the rays are one
+  sunburst polygon; `at` and `rotate` have since closed that gap),
   and icons the curated font subset lacks. `NOTES.md` has each.

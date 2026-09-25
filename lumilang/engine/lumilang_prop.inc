@@ -189,8 +189,10 @@ static lumiv_t P(ctx_t *c, lumiv_t node, int key)
 }
 
 /* A literal or a {"$": key} binding; a "." key reads the `each` item, and
- * outside a template resolves to nothing, logged as a document error. WHERE THE
- * TWO DOCUMENTS MEET: both lookups return a node of the STATE. @req DEV-3 */
+ * outside a template resolves to nothing, logged as a document error; a key
+ * naming an entry of the enclosing repeat's `binding` reads its array at `i`.
+ * WHERE THE TWO DOCUMENTS MEET: every lookup returns a node of the STATE.
+ * @req DEV-3 @req UI-51 */
 static lumiv_t bound(const ctx_t *c, lumiv_t v)
 {
     if (!lumiv_is_obj(v)) return v;
@@ -206,7 +208,8 @@ static lumiv_t bound(const ctx_t *c, lumiv_t v)
         }
         return lumiv_get_name(c->scope, k + 1, len - 1);
     }
-    return lumiv_get_name(c->state, k, len);   /* absent -> caller keeps its default */
+    lumiv_t entry, el = ctx_binding_el(c, k, len, &entry);
+    return lumiv_ok(entry) ? el : lumiv_get_name(c->state, k, len);   /* absent -> caller keeps its default */
 }
 
 static bool truthy(const ctx_t *c, lumiv_t v)
@@ -406,11 +409,34 @@ static void lumip_stop_recording(void)
     s_lumip_unpatchable = true;
 }
 
+/* Whether `v` is a `$` naming an entry of this build's repeat.binding. @req UI-51 */
+static bool repeat_bound(const ctx_t *c, lumiv_t v)
+{
+    unsigned len = 0;
+    const char *k = state_binding(v) ? lumiv_span(lumiv_get(v, LUMIK__), &len) : NULL;
+    lumiv_t entry;
+    ctx_binding_el(c, k, len, &entry);
+    return lumiv_ok(entry);
+}
+
+/* The kinds patch_one() re-reads through bound()/truthy() in their instance
+ * (entry_enter() in lumilang.c); anim_target is theirs to pack it in. */
+static bool lumip_kind_scoped(lumip_kind_t k)
+{
+    return k == LUMIP_TEXT || k == LUMIP_TEXT_SUB || k == LUMIP_DISABLED || k == LUMIP_COND;
+}
+
 /* NULL when this build records nothing - do not write past a refusal. */
 static lumip_entry_t *lumip_add(ctx_t *c, lv_obj_t *o, lumiv_t binding, lumip_kind_t kind,
                           bool built_as)
 {
     if (!c->record || s_lumip_unpatchable) return NULL;
+    bool scoped = repeat_bound(c, binding);
+    /* A value kind's anim_target holds its sweep, not the instance a patch must read in. */
+    if (scoped && !lumip_kind_scoped(kind) && kind != LUMIP_HEIGHT && kind != LUMIP_VALUE_LINE_ROTATE) {
+        lumip_stop_recording();
+        return NULL;
+    }
     if (s_n_fp >= LUMILANG_FAST_ENTRIES) {
         ESP_LOGD(TAG, "more than %d bound properties: this document rebuilds",
                  LUMILANG_FAST_ENTRIES);
@@ -423,6 +449,8 @@ static lumip_entry_t *lumip_add(ctx_t *c, lv_obj_t *o, lumiv_t binding, lumip_ki
     e->binding = binding.h;
     e->kind = (uint8_t) kind;
     e->flags = built_as ? LUMIP_BUILT_AS : 0;
+    if (scoped && lumip_kind_scoped(kind))
+        e->anim_target = lumip_repeat_pack(c->repeat_i, c->repeat_total, c->repeat_binding.h);
     return e;
 }
 

@@ -6,7 +6,7 @@
  * wired in); run by hand: `node lumilang/test_lumilangcheck_js.mjs`. */
 import fs from "fs";
 import path from "path";
-import { check, checkSchema, checkEase, checkLine, checkHExpr, checkRepeat, checkAt } from "./lumilangcheck.js";
+import { check, checkSchema, checkEase, checkLine, checkHExpr, checkRepeat, checkAt, checkBindings } from "./lumilangcheck.js";
 
 const HERE = new URL(".", import.meta.url).pathname;
 let crashed = 0;
@@ -74,7 +74,20 @@ for (const c of JSON.parse(fs.readFileSync(`${HERE}fixtures/geometry_cases.json`
   }
 }
 
+/* The same cases as test_lumilang.py's test_binding_rule. @req UI-51 */
+let bindingWrong = 0;
+for (const c of JSON.parse(fs.readFileSync(`${HERE}fixtures/binding_cases.json`, "utf8"))) {
+  const found = [];
+  checkBindings(c.doc, c.state, found);
+  const got = found.some(([k]) => k === "binding") ? "binding" : "ok";
+  if (got !== c.expect) {
+    bindingWrong++;
+    console.log(`binding case '${c.name}': expected ${c.expect}, got ${got}`, found);
+  }
+}
+
 console.log(crashed ? `\n${crashed} document(s) threw` : "\nno document threw");
 console.log(easeWrong ? `${easeWrong} ease case(s) disagree` : "every ease case agrees");
 console.log(shapeWrong ? `${shapeWrong} shape case(s) disagree` : "every shape case agrees");
-process.exitCode = crashed || easeWrong || shapeWrong ? 1 : 0;
+console.log(bindingWrong ? `${bindingWrong} binding case(s) disagree` : "every binding case agrees");
+process.exitCode = crashed || easeWrong || shapeWrong || bindingWrong ? 1 : 0;

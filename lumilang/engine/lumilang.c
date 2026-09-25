@@ -810,18 +810,26 @@ static void patch_height_value(lumip_entry_t *e, int32_t v, int *moved)
     }
 }
 
-/* An LUMIP_HEIGHT's or LUMIP_VALUE_LINE_ROTATE's value, read in the `repeat`
- * instance its entry was built in: that instance's `i`/`total` and
- * `repeat.binding` slot. @req UI-49 @req UI-50 @req UI-51 */
-static double entry_value(const lumip_entry_t *e, ctx_t *c, lumiv_t binding)
+/* Enters the `repeat` instance an entry was built in - its `i`/`total` and
+ * `repeat.binding` slot, none for a 0 anim_target - returning what
+ * repeat_scope_swap() takes to leave it. @req UI-49 @req UI-50 @req UI-51 */
+static repeat_scope_t entry_enter(const lumip_entry_t *e, ctx_t *c)
 {
     int32_t ri, rt;
     uint16_t rb;
     lumip_repeat_unpack(e->anim_target, &ri, &rt, &rb);
-    repeat_scope_t rs = { rb != 0, ri, rt, lumiv_of(s_doc_owned, rb) };
+    repeat_scope_t rs = { rb != 0, ri, rt, rb ? lumiv_of(s_doc_owned, rb) : lumiv_none() };
     repeat_scope_swap(c, &rs);
-    double v = e->kind == LUMIP_HEIGHT ? bound_value_it(c, binding, ri, rt)
-                                    : rotate_value(c, binding, ri, rt, NULL);
+    return rs;
+}
+
+/* An LUMIP_HEIGHT's or LUMIP_VALUE_LINE_ROTATE's value, in its instance. */
+static double entry_value(const lumip_entry_t *e, ctx_t *c, lumiv_t binding)
+{
+    repeat_scope_t rs = entry_enter(e, c);
+    double v = e->kind == LUMIP_HEIGHT
+             ? bound_value_it(c, binding, c->repeat_i, c->repeat_total)
+             : rotate_value(c, binding, c->repeat_i, c->repeat_total, NULL);
     repeat_scope_swap(c, &rs);
     return v;
 }
@@ -848,6 +856,23 @@ static void patch_text_value(lumip_entry_t *e, lumiv_t v, int *moved)
         (*moved)++;
     }
 }
+/* A scoped kind's bound() and truthy(), in its instance. @req UI-51 */
+static lumiv_t entry_bound(const lumip_entry_t *e, ctx_t *c, lumiv_t binding)
+{
+    repeat_scope_t rs = entry_enter(e, c);
+    lumiv_t v = bound(c, binding);
+    repeat_scope_swap(c, &rs);
+    return v;
+}
+
+static bool entry_truthy(const lumip_entry_t *e, ctx_t *c, lumiv_t binding)
+{
+    repeat_scope_t rs = entry_enter(e, c);
+    bool t = truthy(c, binding);
+    repeat_scope_swap(c, &rs);
+    return t;
+}
+
 /* One recorded binding, patched. Its own function so fast_patch() stays a
  * statement about WHEN a patch is possible rather than a list of every kind
  * that can take one - the list grows with the format. */
@@ -857,7 +882,7 @@ static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
     switch (e->kind) {
     case LUMIP_TEXT:
     case LUMIP_TEXT_SUB:
-        patch_text_value(e, bound(c, binding), moved);
+        patch_text_value(e, entry_bound(e, c, binding), moved);
         break;
     case LUMIP_VALUE_ARC:
     case LUMIP_VALUE_LINE_NEEDLE:
@@ -888,7 +913,7 @@ static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
         patch_line_rotate(e, c, binding, moved);
         break;
     case LUMIP_DISABLED:
-        patch_disabled(e, truthy(c, binding), moved);
+        patch_disabled(e, entry_truthy(e, c, binding), moved);
         break;
     default:
         break;
@@ -946,17 +971,33 @@ static bool fast_patch(luminode_doc_t *state, int *moved)
         const lumip_entry_t *e = &s_fp[i];
         lumiv_t binding = lumiv_of(s_doc_owned, e->binding);
         if (e->kind == LUMIP_COND) {
-            if (truthy(&c, binding) != !!(e->flags & LUMIP_BUILT_AS)) return false;
+            if (entry_truthy(e, &c, binding) != !!(e->flags & LUMIP_BUILT_AS)) return false;
         } else if (e->kind == LUMIP_TEXT_SUB) {
             /* If the text is not a string now, a rebuild would not make this
              * label at all - and a patch cannot delete a widget it was told to
              * write to. */
-            if (!lumiv_is_str(bound(&c, binding))) return false;
+            if (!lumiv_is_str(entry_bound(e, &c, binding))) return false;
         }
     }
 
     for (int i = 0; i < s_n_fp; i++) patch_one(&s_fp[i], &c, moved);
     return true;
+}
+
+/* memcmp() of two buffers of `n` bytes, either NULL when `n` is 0. */
+static bool same_bytes(const void *a, const void *b, size_t n)
+{
+    return !n || !memcmp(a, b, n);
+}
+
+/* Two parses of one state: the parser is deterministic, so equal text gives
+ * equal nodes and pool, and equal nodes and pool are an equal state. */
+static bool same_state(const luminode_doc_t *a, const luminode_doc_t *b)
+{
+    return a->text_len == b->text_len && a->n == b->n && a->n_unknown == b->n_unknown &&
+           same_bytes(a->text, b->text, a->text_len) &&
+           same_bytes(a->node, b->node, a->n * sizeof(*a->node)) &&
+           same_bytes(a->unknown, b->unknown, a->n_unknown * sizeof(*a->unknown));
 }
 
 /* Static documents use a compact FNV-1a identity and byte length. This is
@@ -998,14 +1039,13 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
      * memo is cleared here too. */
     when_memo_clear();
 
-    const bool doc_same = same_document(doc_json);
-
-    if (s_tracked_scr && s_tracked_scr == lv_screen_active() &&
+    const bool same_screen = s_tracked_scr && s_tracked_scr == lv_screen_active() &&
         s_have_last_report &&
         s_key_w == disp_w && s_key_h == disp_h && s_key_dpi == s_dpi &&
         s_key_bar == s_bar_inset && s_key_scale == s_scale &&
-        !strcmp(s_key_shape, s_shape) &&
-        doc_same && !state_json && !s_state_owned) {
+        !strcmp(s_key_shape, s_shape) && same_document(doc_json);
+
+    if (same_screen && !state_json && !s_state_owned) {
         *report = s_last_report;
         return ESP_OK;
     }
@@ -1013,34 +1053,33 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
     /* The same document, a different state: patch what moved rather than build
      * the tree again. Everything the skip above compares is compared here too,
      * because geometry, density, scale, bar and shape are what `when` patches
-     * resolve off; only the state comparison is dropped and
-     * `s_lumip_describes_screen` added. The document is NOT re-parsed, so the
-     * widgets' `user_data` ids stay exactly as valid as they were. @req DEV-3
+     * resolve off. The document is NOT re-parsed, so the widgets' `user_data`
+     * ids stay exactly as valid as they were. An identical state is a skip even
+     * for a document that cannot patch: a rebuild would drop a press in flight
+     * (a republish, or the docs page re-sending state every frame). @req DEV-3
      */
-    if (s_lumip_describes_screen && s_doc_owned &&
-        s_tracked_scr && s_tracked_scr == lv_screen_active() &&
-        s_have_last_report &&
-        s_key_w == disp_w && s_key_h == disp_h && s_key_dpi == s_dpi &&
-        s_key_bar == s_bar_inset && s_key_scale == s_scale &&
-        !strcmp(s_key_shape, s_shape) && doc_same) {
+    if (same_screen && s_doc_owned) {
         luminode_doc_t *st = state_json ? luminode_parse(state_json, strlen(state_json), NULL) : NULL;
         int moved = 0;
-        if (st || !state_json) {
-            if (fast_patch(st, &moved)) {
-                luminode_free(s_state_owned);
-                s_state_owned = st;
-                /* Settle now, so a dump taken straight after a render describes
-                 * it; LVGL lays out only what was invalidated. Not at all when
-                 * no setter fired, which is a render with no work in it. */
-                if (moved) lv_obj_update_layout(s_tracked_scr);
-                /* What a build would have returned: the fallbacks above are
-                 * exactly the cases where a rebuild could have counted
-                 * differently. */
-                *report = s_last_report;
-                return ESP_OK;
-            }
+        if (st && s_state_owned && same_state(st, s_state_owned)) {
             luminode_free(st);
+            *report = s_last_report;
+            return ESP_OK;
         }
+        if (s_lumip_describes_screen && (st || !state_json) && fast_patch(st, &moved)) {
+            luminode_free(s_state_owned);
+            s_state_owned = st;
+            /* Settle now, so a dump taken straight after a render describes
+             * it; LVGL lays out only what was invalidated. Not at all when
+             * no setter fired, which is a render with no work in it. */
+            if (moved) lv_obj_update_layout(s_tracked_scr);
+            /* What a build would have returned: the fallbacks above are
+             * exactly the cases where a rebuild could have counted
+             * differently. */
+            *report = s_last_report;
+            return ESP_OK;
+        }
+        luminode_free(st);
     }
 
     /* Before anything on the glass is touched, so a document that fits no panel

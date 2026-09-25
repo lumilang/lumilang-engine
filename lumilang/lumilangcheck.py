@@ -1184,23 +1184,31 @@ def _check_reserved_name_collisions(state, problems):
 
 def _repeat_binding_names(path, node, declared, state, problems):
     """A `repeat.binding` dict's own entries, checked once here (each `$`
-    target must be a real declared array) rather than once per place the
-    name gets used - `check_bindings()`'s own docstring has the rest."""
+    target must be a real declared array, one element per instance) rather
+    than once per place the name gets used. Returns `{name: array or None}`;
+    `check_bindings()`'s own docstring has the rest. @req UI-51"""
     b = node.get("binding") if node.get("t") == "repeat" else None
     if not isinstance(b, dict):
-        return frozenset()
+        return {}
+    arrays = {}
     for name, entry in b.items():
         key = entry.get("$") if isinstance(entry, dict) else None
-        if state is not None and isinstance(key, str):
-            if key not in declared:
-                problems.append(("binding", f"{path}: repeat.binding.{name} binds undeclared state '{key}'"))
-            elif not isinstance(state[key], list):
-                problems.append(("binding", f"{path}: repeat.binding.{name} over '{key}', which is not an array in the state"))
-    return frozenset(b)
+        arr = state.get(key) if state is not None and isinstance(key, str) else None
+        arrays[name] = arr if isinstance(arr, list) else None
+        if state is None or not isinstance(key, str):
+            continue
+        if key not in declared:
+            problems.append(("binding", f"{path}: repeat.binding.{name} binds undeclared state '{key}'"))
+        elif not isinstance(arr, list):
+            problems.append(("binding", f"{path}: repeat.binding.{name} over '{key}', which is not an array in the state"))
+        elif isinstance(node.get("count"), int) and len(arr) < node["count"]:
+            problems.append(("binding", f"{path}: repeat.binding.{name} over '{key}' has {len(arr)} element(s) "
+                                        f"for count {node['count']} - instance {len(arr)} reads nothing"))
+    return arrays
 
 
 def _walk_names(node, path, repeat_names, declared, state, problems):
-    active = repeat_names | _repeat_binding_names(path, node, declared, state, problems)
+    active = {**repeat_names, **_repeat_binding_names(path, node, declared, state, problems)}
     yield path, node, active
     for i, child in enumerate(node.get("children", [])):
         yield from _walk_names(child, f"{path}/{i}", active, declared, state, problems)
@@ -1220,9 +1228,35 @@ def _check_each(path, n, declared, state, problems):
             problems.append(("binding", f"{path}: each over '{key}', which is not an array in the state"))
 
 
+def _node_expr_names(v):
+    """Every name an `expr` anywhere in one node's own properties reads."""
+    out = set()
+    if isinstance(v, dict):
+        if isinstance(v.get("expr"), str):
+            out |= _expr_names(v["expr"])
+        for k, x in v.items():
+            if k != "children":
+                out |= _node_expr_names(x)
+    elif isinstance(v, list):
+        for x in v:
+            out |= _node_expr_names(x)
+    return out
+
+
+def _check_expr_numbers(path, n, repeat_names, problems):
+    """An expression reads a binding entry as a number; a non-number element
+    resolves to nothing on the device. @req UI-51"""
+    for name in sorted(_node_expr_names(n)):
+        arr = repeat_names.get(name)
+        if arr and any(isinstance(x, bool) or not isinstance(x, (int, float)) for x in arr):
+            problems.append(("binding", f"{path}: an expression reads repeat.binding.{name}, "
+                                        f"whose array holds non-numbers"))
+
+
 def _check_node_bindings(path, n, inside, repeat_names, declared, state, problems):
     """Every `$`-bound property on one node - the other half of the split
     above, for the same reason."""
+    _check_expr_numbers(path, n, repeat_names, problems)
     for prop, key in bindings_of(n):
         if key.startswith("."):
             if not inside:
@@ -1235,14 +1269,15 @@ def _check_node_bindings(path, n, inside, repeat_names, declared, state, problem
 
 
 def check_bindings(doc, state, problems):
-    """A repeat's `binding` names (UI-51) are in scope for every expression in
-    its subtree, resolved per instance by ctx_expr_lookup() - not state keys,
-    so tracked apart from `declared`, as an `each` item's `.` is."""
+    """A repeat's `binding` names (UI-51) are in scope for every `$` and
+    expression in its subtree, resolved per instance by bound() and
+    ctx_expr_lookup() - not state keys, so tracked apart from `declared`, as
+    an `each` item's `.` is."""
     declared = _check_reserved_name_collisions(state, problems)
     scoped = set()      # paths under an `each`, where `.field` is an item's
 
     for root_path, root in roots(doc):
-        for path, n, repeat_names in _walk_names(root, root_path, frozenset(), declared, state, problems):
+        for path, n, repeat_names in _walk_names(root, root_path, {}, declared, state, problems):
             inside = any(path.startswith(s + "/") for s in scoped)
             if "each" in n:
                 scoped.add(path)

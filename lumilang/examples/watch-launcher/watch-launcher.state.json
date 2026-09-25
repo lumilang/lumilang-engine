@@ -1,0 +1,23 @@
+{
+  "icons": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+  ],
+  "verbs": [
+    "app.music",
+    "app.calendar",
+    "app.timer",
+    "app.weather",
+    "app.camera",
+    "app.settings",
+    "app.alarms",
+    "app.lights"
+  ],
+  "time": "10:09"
+}

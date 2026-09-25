@@ -243,21 +243,38 @@ static void ease_track(uint16_t binding, int32_t inst, double v, bool name);
 static double ease_live(uint16_t binding, int32_t inst, double raw);
 static double ease_name(uint16_t entry, int32_t inst, lumiv_t el);
 
-/* A repeat's `binding` entry named `name`: its `$` array at `repeat_i`.
- * Fields, not a ctx_t, so lumilang_live_state_lookup() can call it from a
- * line's own build-time capture. @req UI-51 */
+/* A repeat's `binding` entry named `name`, and its `$` array's element at
+ * `i`, of any type; `*entry` is lumiv_none() when no entry has that name. @req UI-51 */
+static lumiv_t repeat_binding_el(lumiv_t binding, const char *name, unsigned len,
+                              lumiv_t state, int32_t i, lumiv_t *entry)
+{
+    *entry = lumiv_get_name(binding, name, len);
+    if (!lumiv_ok(*entry)) return lumiv_none();
+    lumiv_t key = lumiv_get(*entry, LUMIK__);
+    unsigned klen = 0;
+    const char *k = lumiv_is_str(key) ? lumiv_span(key, &klen) : NULL;
+    return lumiv_at(lumiv_get_name(state, k, klen), (unsigned) i);
+}
+
+/* repeat_binding_el() as a number, for an expression. Fields, not a ctx_t,
+ * so lumilang_live_state_lookup() can call it from a line's own build-time
+ * capture. @req UI-51 */
 static double repeat_binding_lookup(lumiv_t binding, int32_t repeat_i, lumiv_t state,
                                     const char *name, unsigned len, bool *found)
 {
-    lumiv_t entry = lumiv_get_name(binding, name, len);
-    if (!lumiv_ok(entry)) { *found = false; return 0.0; }
-    lumiv_t key = lumiv_get(entry, LUMIK__);
-    unsigned klen = 0;
-    const char *k = lumiv_is_str(key) ? lumiv_span(key, &klen) : NULL;
-    lumiv_t el = lumiv_at(lumiv_get_name(state, k, klen), (unsigned) repeat_i);
+    lumiv_t entry;
+    lumiv_t el = repeat_binding_el(binding, name, len, state, repeat_i, &entry);
     *found = lumiv_is_num(el);
     if (!*found) return 0.0;
     return lumiv_eased(entry) ? ease_name(entry.h, repeat_i, el) : lumiv_dbl(el);
+}
+
+/* repeat_binding_el() in this build's instance; no entry outside a repeat. @req UI-51 */
+static lumiv_t ctx_binding_el(const ctx_t *c, const char *name, unsigned len, lumiv_t *entry)
+{
+    *entry = lumiv_none();
+    if (!c->in_repeat || !lumiv_ok(c->repeat_binding)) return lumiv_none();
+    return repeat_binding_el(c->repeat_binding, name, len, c->state, c->repeat_i, entry);
 }
 
 /* The shared lookup a build's or a patch's own `ctx_t` resolves an expr

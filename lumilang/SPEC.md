@@ -813,13 +813,22 @@ its place, as siblings in its parent (`UI-51`):
 `count` is 0 to 16, a literal integer so a document's node budget stays
 countable without evaluating anything. Building one instance binds `i`
 (0-indexed) and `total` (`== count`) into every expression anywhere in the
-repeat's subtree. `binding` names arrays of the state; each name reads this
-instance's element, as `value` below reads `levels[i]`:
+repeat's subtree. `binding` names arrays of the state, of any type and one
+element per instance; each name reads this instance's element, in an
+expression as `value` below reads `levels[i]`, and in any `$` - a `text`,
+an `emit`, a `hidden` - as that element itself:
 
 ```json
 { "t": "repeat", "count": 16,
   "binding": { "value": { "$": "levels", "ease": "follow" } }, "children": [ ... ] }
+{ "t": "repeat", "count": 8,
+  "binding": { "name": { "$": "apps" }, "verb": { "$": "verbs" } }, "children": [
+  { "t": "button", "id": "app", "text": { "$": "name" }, "on": { "tap": { "emit": { "$": "verb" } } } } ] }
 ```
+
+A name read by an expression needs numbers in its array; a checker refuses a
+string there, and an array shorter than `count`. `lumilang/examples/watch-launcher/`
+is the worked example for strings and verbs.
 
 Two children give `count` pairs, in order. A repeat does not nest, in itself
 or inside an `each` container's row, and is never a root: it generates one

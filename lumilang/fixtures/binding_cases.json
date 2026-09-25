@@ -1,0 +1,291 @@
+[
+ {
+  "name": "a string array labels each instance",
+  "doc": {
+   "lumilang": 1,
+   "id": "b",
+   "root": {
+    "t": "box",
+    "w": "fill",
+    "h": "fill",
+    "children": [
+     {
+      "t": "repeat",
+      "count": 3,
+      "binding": {
+       "name": {
+        "$": "names"
+       }
+      },
+      "children": [
+       {
+        "t": "label",
+        "id": "l",
+        "text": {
+         "$": "name"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "state": {
+   "names": [
+    "a",
+    "b",
+    "c"
+   ]
+  },
+  "expect": "ok"
+ },
+ {
+  "name": "a verb array emits per instance",
+  "doc": {
+   "lumilang": 1,
+   "id": "b",
+   "root": {
+    "t": "box",
+    "w": "fill",
+    "h": "fill",
+    "children": [
+     {
+      "t": "repeat",
+      "count": 3,
+      "binding": {
+       "verb": {
+        "$": "verbs"
+       }
+      },
+      "children": [
+       {
+        "t": "button",
+        "id": "k",
+        "text": "go",
+        "on": {
+         "tap": {
+          "emit": {
+           "$": "verb"
+          }
+         }
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "state": {
+   "verbs": [
+    "x",
+    "y",
+    "z"
+   ]
+  },
+  "expect": "ok"
+ },
+ {
+  "name": "a $ naming neither state nor a binding entry",
+  "doc": {
+   "lumilang": 1,
+   "id": "b",
+   "root": {
+    "t": "box",
+    "w": "fill",
+    "h": "fill",
+    "children": [
+     {
+      "t": "repeat",
+      "count": 3,
+      "binding": {
+       "name": {
+        "$": "names"
+       }
+      },
+      "children": [
+       {
+        "t": "label",
+        "id": "l",
+        "text": {
+         "$": "nme"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "state": {
+   "names": [
+    "a",
+    "b",
+    "c"
+   ]
+  },
+  "expect": "binding"
+ },
+ {
+  "name": "a binding name read outside its repeat",
+  "doc": {
+   "lumilang": 1,
+   "id": "b",
+   "root": {
+    "t": "col",
+    "children": [
+     {
+      "t": "repeat",
+      "count": 1,
+      "binding": {
+       "name": {
+        "$": "names"
+       }
+      },
+      "children": [
+       {
+        "t": "label",
+        "id": "l",
+        "text": {
+         "$": "name"
+        }
+       }
+      ]
+     },
+     {
+      "t": "label",
+      "id": "o",
+      "text": {
+       "$": "name"
+      }
+     }
+    ]
+   }
+  },
+  "state": {
+   "names": [
+    "a"
+   ]
+  },
+  "expect": "binding"
+ },
+ {
+  "name": "an array shorter than count",
+  "doc": {
+   "lumilang": 1,
+   "id": "b",
+   "root": {
+    "t": "box",
+    "w": "fill",
+    "h": "fill",
+    "children": [
+     {
+      "t": "repeat",
+      "count": 3,
+      "binding": {
+       "name": {
+        "$": "names"
+       }
+      },
+      "children": [
+       {
+        "t": "label",
+        "id": "l",
+        "text": {
+         "$": "name"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "state": {
+   "names": [
+    "a",
+    "b"
+   ]
+  },
+  "expect": "binding"
+ },
+ {
+  "name": "an expression reading a string array",
+  "doc": {
+   "lumilang": 1,
+   "id": "b",
+   "root": {
+    "t": "box",
+    "w": "fill",
+    "h": "fill",
+    "children": [
+     {
+      "t": "repeat",
+      "count": 3,
+      "binding": {
+       "name": {
+        "$": "names"
+       }
+      },
+      "children": [
+       {
+        "t": "box",
+        "id": "b",
+        "w": 10,
+        "h": {
+         "expr": "name*2"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "state": {
+   "names": [
+    "a",
+    "b",
+    "c"
+   ]
+  },
+  "expect": "binding"
+ },
+ {
+  "name": "an expression reading a number array",
+  "doc": {
+   "lumilang": 1,
+   "id": "b",
+   "root": {
+    "t": "box",
+    "w": "fill",
+    "h": "fill",
+    "children": [
+     {
+      "t": "repeat",
+      "count": 3,
+      "binding": {
+       "lv": {
+        "$": "levels"
+       }
+      },
+      "children": [
+       {
+        "t": "box",
+        "id": "b",
+        "w": 10,
+        "h": {
+         "expr": "lv*2"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "state": {
+   "levels": [
+    1,
+    2,
+    3
+   ]
+  },
+  "expect": "ok"
+ }
+]
