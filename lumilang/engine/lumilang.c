@@ -103,7 +103,7 @@ static esp_err_t parse_doc(const char *doc_json, const char *state_json, parsed_
     if (!p->doc) {
         /* luminode separates "not well-formed" from "over a documented limit", so
          * a document that is valid JSON and simply too large says which. */
-        ESP_LOGE(TAG, "document refused: %s", luminode_strerror(err));
+        LUMILOG(E, 1, "document refused: %s", luminode_strerror(err));
         parsed_free(p);
         return err == LUMINODE_E_NOMEM ? ESP_ERR_NO_MEM : ESP_ERR_INVALID_ARG;
     }
@@ -111,7 +111,7 @@ static esp_err_t parse_doc(const char *doc_json, const char *state_json, parsed_
     lumiv_t doc = lumiv_of(p->doc, luminode_root(p->doc));
     lumiv_t ver = lumiv_get(doc, LUMIK_LUMILANG);
     if (lumiv_type(ver) != LUMIN_INT || lumiv_int(ver, 0) != 1) {
-        ESP_LOGE(TAG, "unsupported document version");
+        LUMILOG(E, 2, "unsupported document version");
         parsed_free(p);
         return ESP_ERR_NOT_SUPPORTED;
     }
@@ -119,7 +119,7 @@ static esp_err_t parse_doc(const char *doc_json, const char *state_json, parsed_
     p->pool_bytes = cost_doc(doc, &p->node_count);
     int limit = lumilang_max_nodes();
     if (p->node_count > limit) {
-        ESP_LOGE(TAG, "refusing a %d-node document: this panel builds at most "
+        LUMILOG(E, 3, "refusing a %d-node document: this panel builds at most "
                       "%d widgets on one screen. Nothing was drawn and the "
                       "screen that is up stays up.",
                  p->node_count, limit);
@@ -144,7 +144,7 @@ static esp_err_t parse_doc(const char *doc_json, const char *state_json, parsed_
         luminode_err_t serr = LUMINODE_OK;
         p->state = luminode_parse(state_json, strlen(state_json), &serr);
         if (!p->state)
-            ESP_LOGW(TAG, "state not read: %s", luminode_strerror(serr));
+            LUMILOG(W, 4, "state not read: %s", luminode_strerror(serr));
     }
     return ESP_OK;
 }
@@ -238,7 +238,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     } else if (lumiv_ok(lumiv_get(doc, LUMIK_LAYERS))) {
         /* A sheet is already on the top layer; a layer over a sheet is a stack
          * nothing here would order. */
-        ESP_LOGW(TAG, "layers on a document rendered into a sheet are not built");
+        LUMILOG(W, 5, "layers on a document rendered into a sheet are not built");
         report->ignored_props++;
     }
     batch_end();
@@ -741,13 +741,13 @@ static void restore_screen(lv_obj_t *scr, esp_err_t err)
     lumilang_report_t back;
     esp_err_t restore = build_screen(scr, &q, &back);
     if (restore == ESP_OK) {
-        ESP_LOGW(TAG, "the previous screen is back up (%d nodes) after "
+        LUMILOG(W, 6, "the previous screen is back up (%d nodes) after "
                       "its replacement was refused (%s)",
                  back.nodes, esp_err_to_name(err));
         track_screen(scr, &back);
         return;
     }
-    ESP_LOGE(TAG, "the previous screen would not go back up either "
+    LUMILOG(E, 7, "the previous screen would not go back up either "
                   "(%s); saying so on the glass", esp_err_to_name(restore));
     reason_screen(scr, err, restore);
     /* The held tree no longer describes a screen that fits, and the report no
@@ -904,7 +904,7 @@ esp_err_t lumilang_render_into(lv_obj_t *parent, const char *doc_json,
     }
     /* Rendering anyway would leave widgets pointing into a document nothing
      * owns - the dangling-id bug above, reintroduced. */
-    ESP_LOGE(TAG, "no sheet slot left; %d is the bound", LUMILANG_SHEETS);
+    LUMILOG(E, 8, "no sheet slot left; %d is the bound", LUMILANG_SHEETS);
     lv_obj_clean(parent);
     parsed_free(&p);
     return ESP_ERR_NO_MEM;

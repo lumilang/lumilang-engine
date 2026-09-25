@@ -372,6 +372,14 @@ def test_paint_keys_are_the_renderers(fail):
         fail(f"lumilangcheck.js PAINT_KEYS differs from the renderer's paint path: {sorted(got ^ want)}")
 
 
+def test_log_numbers(fail):
+    """DEV-15: every renderer log goes through LUMILOG(), numbered once, and decodes."""
+    r = subprocess.run([sys.executable, str(ROOT / "tools" / "lumilanglog.py"), "check"],
+                       capture_output=True, text=True)
+    if r.returncode:
+        fail(f"tools/lumilanglog.py check:\n{r.stdout}{r.stderr}")
+
+
 def test_lumilangcheck_rules(fail):
     """lumilangcheck.js's rules and corpus, in node."""
     rc, out = node("test_lumilangcheck.mjs")
@@ -484,7 +492,7 @@ def main():
              test_node_union_is_disjoint, test_style_ref_union_is_disjoint,
              test_line_point_unions_are_disjoint,
              test_manifest_motion_kinds_follow_the_model, test_depth_rule,
-             test_paint_keys_are_the_renderers, test_lumilangcheck_rules)
+             test_paint_keys_are_the_renderers, test_lumilangcheck_rules, test_log_numbers)
     for t in tests:
         t(fail)
     # Counted, not written down: this line has been wrong once already, and a

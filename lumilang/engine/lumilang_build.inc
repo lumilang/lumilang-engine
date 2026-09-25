@@ -39,7 +39,7 @@ static void build_each(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow,
     unsigned nkids = lumiv_is_arr(kids) ? lumiv_len(kids) : 0;
     lumiv_t tmpl = nkids ? lumiv_at(kids, 0) : lumiv_none();
     if (!lumiv_ok(tmpl) || nkids != 1) {
-        ESP_LOGW(TAG, "each needs exactly one template child, has %u", nkids);
+        LUMILOG(W, 17, "each needs exactly one template child, has %u", nkids);
         c->rep->ignored_props++;
         return;
     }
@@ -53,11 +53,11 @@ static void build_each(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow,
     int total = (int) lumiv_len(arr);
     if (total > max) {
         c->rep->truncated += total - max;
-        ESP_LOGW(TAG, "each: %d item(s) past max %d were dropped", total - max, max);
+        LUMILOG(W, 18, "each: %d item(s) past max %d were dropped", total - max, max);
     }
 
     if (s_n_virt >= LUMILANG_VIRT_MAX) {
-        ESP_LOGW(TAG, "each: no room to virtualise a %dth list on one screen",
+        LUMILOG(W, 19, "each: no room to virtualise a %dth list on one screen",
                  s_n_virt + 1);
         return;
     }
@@ -308,7 +308,7 @@ static void apply_transition(ctx_t *c, lv_obj_t *o, lumiv_t tr, lumilang_display
     if (!sp || (lumiv_ok(ms) && !lumiv_is_num(ms))) {
         unsigned plen = 0;
         const char *pn = lumiv_span(prop, &plen);
-        ESP_LOGW(TAG, "transition prop '%.*s' / ms: not a transition here",
+        LUMILOG(W, 20, "transition prop '%.*s' / ms: not a transition here",
                  (int) plen, pn ? pn : "");
         c->rep->ignored_props++;
     } else if (m.ms > 0 && msv > 0) {
@@ -359,7 +359,7 @@ static void apply_flow(ctx_t *c, lv_obj_t *o, line_draw_t *ld, lumiv_t mo, lumil
     resolve_bound_range(val, &min, &max);
     lumiv_t n = lumiv_ok(val) ? bound(c, val) : lumiv_none();
     if (lumiv_ok(val) && !lumiv_is_num(n))
-        ESP_LOGW(TAG, "flow: bound value is not a number; drawn at rest");
+        LUMILOG(W, 21, "flow: bound value is not a number; drawn at rest");
     int32_t v = lumiv_ok(val) ? (lumiv_is_num(n) ? lumiv_int(n, min) : min) : max;
     c->rep->motion_declared++;
     if (!lumilang_motion_draws(disp, "flow")) return;
@@ -389,7 +389,7 @@ static void apply_ambient(ctx_t *c, lv_obj_t *o, lumiv_t mo, lumilang_display_t 
     }
     char kb[24];
     snprintf(kb, sizeof kb, "%.*s", ks ? (int) klen : 1, ks ? ks : "?");
-    ESP_LOGW(TAG, "motion '%s' declared; %s", kb,
+    LUMILOG(W, 22, "motion '%s' declared; %s", kb,
              lumilang_motion_draws(disp, kb) ? "no such kind is rendered yet"
                                           : "this display draws no ambient kind");
     c->rep->motion_declared++;
@@ -543,7 +543,7 @@ static line_draw_t *line_draw_init(ctx_t *c, lumiv_t node, lv_obj_t *o, bool clo
 static bool line_pt_expr_refuse(ctx_t *c, bool report, const char *why)
 {
     if (report) {
-        ESP_LOGW(TAG, "line point expression: %s", why);
+        LUMILOG(W, 23, "line point expression: %s", why);
         c->rep->ignored_props++;
     }
     return false;
@@ -865,7 +865,7 @@ static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
     unsigned n = lumiv_is_arr(pts) ? line_pt_expand_count(pts) : 0;
     if (n > ld->n_alloc) n = ld->n_alloc;
     if (n < 2) {
-        ESP_LOGW(TAG, "line has fewer than 2 points; nothing to draw");
+        LUMILOG(W, 24, "line has fewer than 2 points; nothing to draw");
         c->rep->ignored_props++;
         return;
     }
@@ -876,7 +876,7 @@ static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
     if (n_dyn > 0) {
         ld->pt_expr = calloc(n_dyn, sizeof(*ld->pt_expr));
         if (!ld->pt_expr) {
-            ESP_LOGW(TAG, "line: no memory for %u dynamic point run(s); frozen", n_dyn);
+            LUMILOG(W, 25, "line: no memory for %u dynamic point run(s); frozen", n_dyn);
             c->rep->ignored_props++;
             n_dyn = 0;
         }
@@ -948,7 +948,7 @@ static void build_line_ticks(ctx_t *c, lumiv_t node, line_draw_t *ld)
      * already sized `pt[]` to this same count*2 for a valid document; this
      * is the defensive floor for a malformed one. @req UI-32 */
     if (count < 2 || count * 2 > ld->n_alloc) {
-        ESP_LOGW(TAG, "line: 'ticks.count' %d outside 2..%d; not drawn",
+        LUMILOG(W, 26, "line: 'ticks.count' %d outside 2..%d; not drawn",
                  (int) count, ld->n_alloc / 2);
         c->rep->ignored_props++;
         return;
@@ -981,13 +981,13 @@ static void build_line_trend(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *l
     /* Against ld->n_alloc, not LUMILANG_LINE_MAX_POINTS - same reasoning as
      * build_line_ticks() above. @req UI-32 */
     if (count < 2 || count > ld->n_alloc) {
-        ESP_LOGW(TAG, "line: 'poc_trend.count' %d is outside 2..%d; not drawn",
+        LUMILOG(W, 27, "line: 'poc_trend.count' %d is outside 2..%d; not drawn",
                  (int) count, ld->n_alloc);
         c->rep->ignored_props++;
         return;
     }
     if (!(ld->trend_val = calloc((size_t) count, sizeof *ld->trend_val))) {
-        ESP_LOGW(TAG, "line: no room for %d trend samples; not drawn", (int) count);
+        LUMILOG(W, 28, "line: no room for %d trend samples; not drawn", (int) count);
         c->rep->ignored_props++;
         return;
     }
@@ -1028,7 +1028,7 @@ static void build_line_route(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *l
     lumiv_t r = P(c, node, LUMIK_ROUTE);
     if (!route_end(lumiv_get(r, LUMIK_FROM), &ld->r_id[0], &ld->r_len[0], &ld->r_port[0])
             || !route_end(lumiv_get(r, LUMIK_TO), &ld->r_id[1], &ld->r_len[1], &ld->r_port[1])) {
-        ESP_LOGW(TAG, "line: 'route' needs 'from' and 'to' ids; not drawn");
+        LUMILOG(W, 29, "line: 'route' needs 'from' and 'to' ids; not drawn");
         c->rep->ignored_props++;
         return;
     }
@@ -1042,7 +1042,7 @@ static void build_line_route(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *l
     lv_obj_set_pos(o, 0, 0);
     lv_obj_set_size(o, lv_pct(100), lv_pct(100));
     if (!route_register(ld)) {
-        ESP_LOGW(TAG, "line: more than %d routes on one screen; not drawn",
+        LUMILOG(W, 30, "line: more than %d routes on one screen; not drawn",
                  LUMILANG_ROUTE_MAX_ROUTES);
         c->rep->ignored_props++;
         return;
@@ -1054,7 +1054,7 @@ static void build_line_shape(ctx_t *c, lv_obj_t *o, lumiv_t node, bool closed)
 {
     line_draw_t *ld = line_draw_of(o);
     if (!ld) {
-        ESP_LOGW(TAG, "line: no draw state (out of memory at build); not drawn");
+        LUMILOG(W, 31, "line: no draw state (out of memory at build); not drawn");
         c->rep->ignored_props++;
         return;
     }
@@ -1063,7 +1063,7 @@ static void build_line_shape(ctx_t *c, lv_obj_t *o, lumiv_t node, bool closed)
         return;
     }
     if (lumiv_ok(P(c, node, LUMIK_ROTATE))) {
-        ESP_LOGW(TAG, "line: 'rotate' turns 'points' only; not read here");
+        LUMILOG(W, 32, "line: 'rotate' turns 'points' only; not read here");
         c->rep->ignored_props++;
     }
     if (lumiv_ok(P(c, node, LUMIK_NEEDLE))) build_line_needle(c, o, node, ld);
@@ -1262,7 +1262,7 @@ static const char *instance_id_of(ctx_t *c, lumiv_t idv)
     names_t *names = c->names;
     const char *out = names && names->numbered < LUMILANG_INSTANCE_IDS ? names_append(names, id) : NULL;
     if (!out) {
-        ESP_LOGW(TAG, "each: no room to number '%.*s'; %d is the bound",
+        LUMILOG(W, 33, "each: no room to number '%.*s'; %d is the bound",
                  (int) ilen, isp, LUMILANG_INSTANCE_IDS);
         return name_of(c, idv);
     }
@@ -1292,20 +1292,20 @@ static void apply_cols(ctx_t *c, lumiv_t node, const char *tname, unsigned tlen,
      * work out which this node is in. lumilangcheck.js refuses it earlier. */
     lumiv_t cv = P(c, node, LUMIK_COLS);
     if (lumiv_ok(cv) && *flow != FLOW_ROW) {
-        ESP_LOGW(TAG, "'cols' on a %.*s is not read here; it is a row's",
+        LUMILOG(W, 34, "'cols' on a %.*s is not read here; it is a row's",
                  (int) tlen, tname);
         c->rep->ignored_props++;
     } else if (lumiv_ok(cv)) {
         int n = lumiv_int(cv, 0);
         if (n < 1 || n > LUMILANG_GRID_MAX_COLS) {
-            ESP_LOGW(TAG, "cols %d is outside 1..%d; laid out as a row",
+            LUMILOG(W, 35, "cols %d is outside 1..%d; laid out as a row",
                      n, LUMILANG_GRID_MAX_COLS);
             c->rep->ignored_props++;
         } else if ((*grid_rows = grid_row_count(c, node, n)) > LUMILANG_GRID_MAX_ROWS) {
             /* Refused, not clamped: clamping would stack every child past
              * the last row on top of the ones in it, which reads as a fault
              * somewhere else. The dump reports cols 0. */
-            ESP_LOGW(TAG, "cols %d needs %d rows and %d is the bound; "
+            LUMILOG(W, 36, "cols %d needs %d rows and %d is the bound; "
                      "laid out as a row", n, *grid_rows, LUMILANG_GRID_MAX_ROWS);
             c->rep->ignored_props++;
             *grid_rows = 0;
@@ -1503,7 +1503,7 @@ static void apply_at(ctx_t *c, lv_obj_t *o, lumiv_t node, lv_obj_t *parent, flow
     lumiv_t at = P(c, node, LUMIK_AT);
     if (!lumiv_ok(at)) return;
     if (pflow != FLOW_NONE) {
-        ESP_LOGW(TAG, "'at' places a widget in a box, not a row, col or grid; not placed");
+        LUMILOG(W, 37, "'at' places a widget in a box, not a row, col or grid; not placed");
         c->rep->ignored_props++;
         return;
     }
@@ -1560,7 +1560,7 @@ static bool build_hidden(ctx_t *c, lumiv_t node)
  * named, rather than dropped. */
 static lv_obj_t *build_placeholder(ctx_t *c, lv_obj_t *parent, const char *tname, unsigned tlen)
 {
-    ESP_LOGW(TAG, "unknown node type '%.*s' — placeholder", (int) tlen, tname);
+    LUMILOG(W, 38, "unknown node type '%.*s' — placeholder", (int) tlen, tname);
     c->rep->unknown_types++;
     lv_obj_t *o = batch_rearm(lv_obj_create(parent));
     lv_obj_set_size(o, 24, 24);
@@ -1619,7 +1619,7 @@ static void apply_layout(ctx_t *c, lv_obj_t *o, lumiv_t node, const node_kind_t 
         /* The columns are equal by construction, so `justify` and `align` place a
          * child inside its CELL; `cols` IS the wrap point. @req UI-16 */
         if (lumiv_ok(P(c, node, LUMIK_WRAP))) {
-            ESP_LOGW(TAG, "wrap beside cols: the column count is the wrap point");
+            LUMILOG(W, 39, "wrap beside cols: the column count is the wrap point");
             c->rep->ignored_props++;
         }
         lv_obj_set_grid_dsc_array(o, GRID_TRACK(GRID_FR, k->grid_cols),
@@ -1713,7 +1713,7 @@ static void apply_cell(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t pflow)
                                 grid_cell_align(P(c, node, LUMIK_H), c->grid_y), cell_row, 1);
     } else if (lumiv_ok(P(c, node, LUMIK_SPAN))) {
         /* Reported, not ignored: `span` without a grid parent gets a plain row. */
-        ESP_LOGW(TAG, "'span' on a child of a %s: only a grid has cells",
+        LUMILOG(W, 40, "'span' on a child of a %s: only a grid has cells",
                  pflow == FLOW_ROW ? "row" : pflow == FLOW_COL ? "col" : "non-container");
         c->rep->ignored_props++;
     }

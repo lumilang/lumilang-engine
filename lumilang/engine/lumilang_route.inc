@@ -97,7 +97,7 @@ static lv_obj_t *route_anchor(line_draw_t *ld, int k)
     if (!ld->r_obj[k]) {
         ld->r_obj[k] = find_by_id(lv_obj_get_screen(ld->self), ld->r_id[k], ld->r_len[k]);
         if (!ld->r_obj[k]) {
-            ESP_LOGW(TAG, "route '%s': no element with id '%.*s'; not drawn",
+            LUMILOG(W, 53, "route '%s': no element with id '%.*s'; not drawn",
                      route_id(ld), (int) ld->r_len[k], ld->r_id[k]);
             ld->n = 0;
             route_unregister(ld);
@@ -239,7 +239,7 @@ static void route_report(void)
 {
     for (int i = 0; i < s_rt->out.n_findings; i++) {
         const lumilang_route_finding_t *f = &s_rt->out.finding[i];
-        ESP_LOGW(TAG, "route: side %s of '%s' is %d px short for its %d connectors; "
+        LUMILOG(W, 54, "route: side %s of '%s' is %d px short for its %d connectors; "
                       "spread evenly, touching", lumilang_side_name(f->side),
                  route_short_id(i), (int) f->shortfall, (int) f->routes);
     }

@@ -320,7 +320,7 @@ void lumilang_register_evictable(const char *name, void (*evict)(void))
         if (s_evictable[i].evict == evict) return;   /* already registered */
     }
     if (s_n_evictable >= LUMILANG_EVICTABLE_MAX) {
-        ESP_LOGE(TAG, "no evictable slot left for %s; %d is the bound",
+        LUMILOG(E, 13, "no evictable slot left for %s; %d is the bound",
                  name ? name : "?", LUMILANG_EVICTABLE_MAX);
         return;
     }
@@ -345,7 +345,7 @@ static esp_err_t budget_check(const parsed_t *p)
     if (need + LUMILANG_POOL_RESERVE > m.free_size && s_n_evictable > 0) {
         /* Measured again ONCE, not in a loop: an evictor that cannot help this
          * document will not start on a second call. */
-        ESP_LOGW(TAG, "tight on pool for a %d-node document (%u needed, "
+        LUMILOG(W, 14, "tight on pool for a %d-node document (%u needed, "
                       "%u free): trying %d registered evictor(s) before "
                       "refusing",
                  nodes, (unsigned) need, (unsigned) m.free_size,
@@ -357,7 +357,7 @@ static esp_err_t budget_check(const parsed_t *p)
         evicted = true;
     }
     if (need + LUMILANG_POOL_RESERVE > m.free_size) {
-        ESP_LOGE(TAG, "refusing a %d-node document: its widgets cost about %u "
+        LUMILOG(E, 15, "refusing a %d-node document: its widgets cost about %u "
                       "bytes of pool and %u are free (%u%% used, largest block "
                       "%u), of which %u is reserved for the draw. This panel "
                       "has room for about %d more widgets right now. Nothing "
@@ -368,7 +368,7 @@ static esp_err_t budget_check(const parsed_t *p)
         return ESP_ERR_NO_MEM;
     }
     if (evicted) {
-        ESP_LOGI(TAG, "eviction freed enough pool for the %d-node document: "
+        LUMILOG(I, 16, "eviction freed enough pool for the %d-node document: "
                       "%u now free", nodes, (unsigned) m.free_size);
     }
     return ESP_OK;

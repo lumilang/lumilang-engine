@@ -238,7 +238,7 @@ static const char *action_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
             if (o) lv_obj_add_event_cb(o, free_verb, LV_EVENT_DELETE, own);
             return own;
         }
-        ESP_LOGW(TAG, "emit resolves to no verb");
+        LUMILOG(W, 9, "emit resolves to no verb");
         c->rep->ignored_props++;
         return NULL;
     }
@@ -249,13 +249,13 @@ static const char *action_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
         /* The `nav.` prefix is there because the navigation stack is per app. */
         const char *verb = names_printf(c->names, "nav.%.*s", (int) len, sp);
         if (!verb) {
-            ESP_LOGW(TAG, "nav: no room for '%.*s'", (int) len, sp);
+            LUMILOG(W, 10, "nav: no room for '%.*s'", (int) len, sp);
             c->rep->ignored_props++;
         }
         return verb;
     }
     if (lumiv_ok(lumiv_get(act, LUMIK_SET))) {
-        ESP_LOGW(TAG, "set: a document does not write its own state; ignored");
+        LUMILOG(W, 11, "set: a document does not write its own state; ignored");
         c->rep->ignored_props++;
     }
     return NULL;
@@ -274,7 +274,7 @@ static void count_ignored(ctx_t *c, lumiv_t obj, unsigned kind, const char *t)
             unsigned klen = 0;
             const char *ks = luminode_key_span(v.d, v.h, &klen);
             c->rep->ignored_props++;
-            ESP_LOGW(TAG, "'%.*s' on a %s is not read here",
+            LUMILOG(W, 12, "'%.*s' on a %s is not read here",
                      (int) klen, ks ? ks : "", t);
         }
     }

@@ -11,6 +11,16 @@
 #include "lumilang.h"
 #include "luminode.h"
 
+/* LUMILOG(W, n, "text", ...): a device prints `F<n>` and the values, a host the
+ * text; tools/lumilanglog.py decodes a device log and checks n is used once.
+ * @req DEV-15 */
+#ifdef ESP_PLATFORM
+#include "lumilang_msgs.h"
+#define LUMILOG(lvl, n, text, ...) ESP_LOG##lvl(TAG, LUMILANG_MSG_##n, ##__VA_ARGS__)
+#else
+#define LUMILOG(lvl, n, text, ...) ESP_LOG##lvl(TAG, text, ##__VA_ARGS__)
+#endif
+
 /* --------------------------------------------------------- a value ------- */
 
 /* A document AND an index into it: a handle indexes one particular node array,

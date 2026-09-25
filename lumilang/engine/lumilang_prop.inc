@@ -51,11 +51,11 @@ static void flatten_ref(ctx_t *c, lumiv_t ref, uint16_t *out, int *n, int depth)
         const char *nm = lumiv_span(ref, &len);
         lumiv_t st = lumiv_get_name(c->styles, nm, len);
         if (!lumiv_ok(st)) {
-            ESP_LOGW(TAG, "style '%.*s' is not in the document", (int) len, nm);
+            LUMILOG(W, 49, "style '%.*s' is not in the document", (int) len, nm);
             return;
         }
         if (*n >= LUMILANG_NODE_CLASSES) {
-            ESP_LOGW(TAG, "'%.*s' is past the %d classes one node may name; "
+            LUMILOG(W, 50, "'%.*s' is past the %d classes one node may name; "
                           "it is not applied", (int) len, nm, LUMILANG_NODE_CLASSES);
             return;
         }
@@ -187,7 +187,7 @@ static lumiv_t bound(const ctx_t *c, lumiv_t v)
     const char *k = lumiv_span(key, &len);
     if (len && k[0] == '.') {
         if (!lumiv_ok(c->scope)) {
-            ESP_LOGW(TAG, "binding '%.*s' outside an each: nothing to read",
+            LUMILOG(W, 51, "binding '%.*s' outside an each: nothing to read",
                      (int) len, k);
             return lumiv_none();
         }
@@ -423,7 +423,7 @@ static lumip_entry_t *lumip_add(ctx_t *c, lv_obj_t *o, lumiv_t binding, lumip_ki
         return NULL;
     }
     if (s_n_fp >= LUMILANG_FAST_ENTRIES) {
-        ESP_LOGD(TAG, "more than %d bound properties: this document rebuilds",
+        LUMILOG(D, 52, "more than %d bound properties: this document rebuilds",
                  LUMILANG_FAST_ENTRIES);
         lumip_stop_recording();
         return NULL;

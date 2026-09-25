@@ -56,6 +56,8 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
   equal to `panel/main/theme/`: two implementations on purpose, shared
   numbers and shared test, no shared code.
 - `displaysim.py` — board simulation.
+- `tools/lumilanglog.py decode` — a device prints renderer warnings as `F<n>` and
+  values; this puts the text back. `check` holds LUMILOG()'s numbering (DEV-15).
 - `render_harness/` — build-once render tool for static documents (UI-27):
   `python3 render_harness/build.py` once, then any number of CLI renders or
   `--serve PORT` HTTP requests with no further compile. Unlike

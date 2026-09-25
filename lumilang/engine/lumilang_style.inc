@@ -71,7 +71,7 @@ static void apply_grad_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
      * there and SPEC.md section 10 requires that be named, not taken quietly.
      * `grey` and `palette` keep it - they have levels to spend. @req UI-40 */
     if (lumilang_theme_cfg()->display == LUMILANG_DISPLAY_MONO) {
-        ESP_LOGW(TAG, "bg_to: a mono panel has no ramp to draw; "
+        LUMILOG(W, 55, "bg_to: a mono panel has no ramp to draw; "
                       "the fill is flat");
         c->rep->ignored_props++;
         return;
@@ -190,7 +190,7 @@ static void count_ignored_style_body(ctx_t *c, lumiv_t body, const char *name,
              */
             if (in_when) {
                 c->rep->ignored_props++;
-                ESP_LOGW(TAG, "style '%.*s': a `when` inside a `when` is not read here",
+                LUMILOG(W, 56, "style '%.*s': a `when` inside a `when` is not read here",
                          namelen, name);
                 continue;
             }
@@ -220,7 +220,7 @@ static void count_ignored_style_body(ctx_t *c, lumiv_t body, const char *name,
             unsigned klen = 0;
             const char *ks = luminode_key_span(v.d, v.h, &klen);
             c->rep->ignored_props++;
-            ESP_LOGW(TAG, "'%.*s' in style '%.*s' is not read here",
+            LUMILOG(W, 57, "'%.*s' in style '%.*s' is not read here",
                      (int) klen, ks ? ks : "", namelen, name);
         }
     }

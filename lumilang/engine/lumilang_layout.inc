@@ -104,7 +104,7 @@ static int32_t length_of(ctx_t *c, lumiv_t v, int key, const char *what,
         unsigned len = 0;
         const char *p = lumiv_span(v, &len);
         /* Named, because the alternative is issue #65's silent inset. */
-        ESP_LOGW(TAG, "'%s' on a %s is a length - device pixels or \"Nmm\" - "
+        LUMILOG(W, 44, "'%s' on a %s is a length - device pixels or \"Nmm\" - "
                       "and '%.*s' is neither; %d used instead",
                  lumilang_key_name(key) ? lumilang_key_name(key) : "?",
                  what, (int) len, p, (int) dflt);
@@ -112,7 +112,7 @@ static int32_t length_of(ctx_t *c, lumiv_t v, int key, const char *what,
         return dflt;
     }
     if (lumiv_ok(v)) {
-        ESP_LOGW(TAG, "'%s' on a %s is not a length; %d used instead",
+        LUMILOG(W, 45, "'%s' on a %s is not a length; %d used instead",
                  lumilang_key_name(key) ? lumilang_key_name(key) : "?", what,
                  (int) dflt);
         if (c && c->rep) c->rep->ignored_props++;
@@ -248,7 +248,7 @@ static lv_grid_align_t grid_align_of(ctx_t *c, lumiv_t v)
     case LUMIVV_START: return LV_GRID_ALIGN_START;
     case LUMIVV_END:   return LV_GRID_ALIGN_END;
     case LUMIVV_BETWEEN:
-        ESP_LOGW(TAG, "'between' on a grid: its columns are already even");
+        LUMILOG(W, 46, "'between' on a grid: its columns are already even");
         c->rep->ignored_props++;
         break;
     default: break;

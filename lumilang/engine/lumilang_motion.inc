@@ -16,14 +16,14 @@ static void ease_track(uint16_t binding, int32_t inst, double v, bool name)
 {
     if (ease_find(binding, inst)) return;
     if (s_n_ease >= LUMILANG_EASE_SLOTS) {
-        ESP_LOGD(TAG, "more than %d eased bindings: the rest snap", LUMILANG_EASE_SLOTS);
+        LUMILOG(D, 47, "more than %d eased bindings: the rest snap", LUMILANG_EASE_SLOTS);
         return;
     }
     /* Moves every slot, an animation's var: only a recording build, after lumip_anims_stop(). */
     if (s_ease_mode != EASE_TRACK) return;
     ease_slot_t *grown = realloc(s_ease, (s_n_ease + 1u) * sizeof *s_ease);
     if (!grown) {
-        ESP_LOGW(TAG, "no memory for an eased binding: it snaps");
+        LUMILOG(W, 48, "no memory for an eased binding: it snaps");
         return;
     }
     s_ease = grown;

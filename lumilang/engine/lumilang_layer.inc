@@ -71,7 +71,7 @@ static const char *layer_dismiss(ctx_t *c, lv_obj_t *scrim, lumiv_t l, int dismi
         lv_obj_add_event_cb(scrim, on_tap, LV_EVENT_CLICKED, (void *) verb);
         return SCRIM_NOTE_TAP;
     }
-    ESP_LOGW(TAG, "layer '%s': dismiss tap-outside with no on.dismiss verb", lid);
+    LUMILOG(W, 41, "layer '%s': dismiss tap-outside with no on.dismiss verb", lid);
     c->rep->ignored_props++;
     return SCRIM_NOTE_NONE;
 }
@@ -130,14 +130,14 @@ static void build_layer(ctx_t *c, lumiv_t l, int32_t disp_w, int32_t disp_h)
     lumiv_t root = lumiv_get(l, LUMIK_ROOT);
     lumiv_t idv = lumiv_get(l, LUMIK_ID);
     if (!lumiv_is_obj(root) || !lumiv_is_str(idv)) {
-        ESP_LOGW(TAG, "a layer needs an id and a root");
+        LUMILOG(W, 42, "a layer needs an id and a root");
         c->rep->ignored_props++;
         return;
     }
     char lid[32];
     lumiv_text(idv, lid, sizeof lid);
     if (s_n_layers >= LUMILANG_MAX_LAYERS) {
-        ESP_LOGW(TAG, "layer '%s' not built; %d is the bound", lid, LUMILANG_MAX_LAYERS);
+        LUMILOG(W, 43, "layer '%s' not built; %d is the bound", lid, LUMILANG_MAX_LAYERS);
         c->rep->ignored_props++;
         return;
     }

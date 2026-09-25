@@ -278,7 +278,7 @@ static int virt_clamp(lumilang_virt_state_t *vt, int view_n, int real_n)
     /* Warned only when the viewer can see it: a clamp above view_n costs prefetch. */
     if (win < view_n && !vt->underfill_logged) {
         vt->underfill_logged = true;
-        ESP_LOGW(TAG, "each: the viewport spans %d items and the "
+        LUMILOG(W, 58, "each: the viewport spans %d items and the "
                       "budgeted window is %d; the container "
                       "under-fills by %d", view_n, win, view_n - win);
     }
