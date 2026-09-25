@@ -61,7 +61,7 @@ point of this example.
   Regular subset, `lv_font_conv -r 0xe2c2,0xe2dc,...`) and reading each
   glyph directly, not guessing from the codepoint list. None of the four
   exist in that subset — no heart, no bar-chart/stats glyph, no download
-  arrow, no chat bubble. `lumilangcheck.py` states the same limit in its own
+  arrow, no chat bubble. `lumilangcheck.js` states the same limit in its own
   output: "70 glyphs are Phosphor PUA codepoints whose name table is not
   in this repository." Dropped from this document rather than faked with
   a wrong icon. A real, actionable fix exists — re-run the same

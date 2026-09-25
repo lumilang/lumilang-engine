@@ -328,7 +328,7 @@ configuration. None lifts the prohibition: even an exempt app does not draw
 
 ## 19. This guide is meant to be enforceable
 
-The checks live in `lumilang/uicheck.py`, not `lumilangcheck.py`: the document
+The checks live in `lumilang/uicheck.py`, not `lumilangcheck.js`: the document
 checker validates *before* layout, and every rule here is about pixels that
 exist only after it. `uicheck` reads a **tree dump** (`lumilang/TREEDUMP.md`) —
 a pure function of the dump, milliseconds on a host, the same checks for the

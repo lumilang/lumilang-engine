@@ -14,7 +14,7 @@
 
 /* A token is a NAME; lumilang_theme.h decides the colour. `#rrggbb` is the escape
  * for a real colour rather than a role, and the only way a document can look
- * wrong at night - lumilangcheck.py warns on it. @req UI-11 */
+ * wrong at night. @req UI-11 */
 lv_color_t lumilang_token(const char *name)
 {
     if (name && name[0] == '#')

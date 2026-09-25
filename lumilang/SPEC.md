@@ -212,7 +212,7 @@ Grid rules:
 - **At most 12 columns** (a thirteenth on the widest target panel is 4.6 mm
   before any gap against a 7 mm floor) and **at most 16 rows** (sixteen on
   the shortest panel are 11 px against a 46 px target), in `lumilang.c` and
-  `lumilangcheck.py`, from `TOUCH.md` rule 1. The checker refuses past either; a
+  `lumilangcheck.js`, from `TOUCH.md` rule 1. The checker refuses past either; a
   renderer meeting one falls back to the flow and says so in the report and
   the tree dump.
 
@@ -523,11 +523,11 @@ from the disc's rim 78.7%, `sunburst-tri`'s triangles from the centre 62.3%
 disc); all 0.14% at rest. The docs site's polygons page (`?page=polygons`)
 has the guidance.
 
-### A trend is a line whose points are a value's own recent history
+### A trend is a line whose points are a value's own recent history (POC)
 
 ```json
 { "t": "line", "s": "trace", "w": "fill", "grow": 1,
-  "trend": { "value": {"$": "shot_ml"}, "count": 16, "min": 0, "max": 60 } }
+  "poc_trend": { "value": {"$": "shot_ml"}, "count": 16, "min": 0, "max": 60 } }
 ```
 
 The document names **one** ordinary scalar - the newest reading - and the
@@ -739,8 +739,7 @@ exist to be read (`fg`, `muted`, `on_accent`, `on_accent_container`), the
 other twelve are marks; a label coloured `accent` is unreadable at night.
 
 A hex literal (`"#4fa3ff"`) is for a colour that is not a role — a brand
-mark, a photo mount. It is the only way a document can look wrong at night,
-so `lumilangcheck.py` warns.
+mark, a photo mount. It is the only way a document can look wrong at night.
 
 ### Type: six roles, and the device owns the sizes
 

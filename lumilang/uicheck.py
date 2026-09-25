@@ -3,7 +3,7 @@
 """
 Checks that a laid-out screen can actually be touched.
 
-`lumilangcheck.py` validates a document before anything is laid out: the shape of
+`lumilangcheck.js` validates a document before anything is laid out: the shape of
 the JSON, the names of the types, the references between them. Everything it
 can see is true of the document on disk. But almost every rule in
 `lumilang/TOUCH.md` is about pixels that only exist *after* layout â€” how big a
@@ -11,7 +11,7 @@ button ended up, what is next to it, whether a finger aimed at it lands on it â€
 and none of those questions have an answer until something has laid the
 document out. That is why rule 19's list ("a minimum height per size class, an
 overlap test, a gap test, a clickable-container test") never arrived in
-lumilangcheck.py: it was filed in the one place that structurally cannot answer it.
+lumilangcheck.js: it was filed in the one place that structurally cannot answer it.
 
 So this is the other half, and it takes the *result* of a layout rather than
 the document: a tree dump, described in TREEDUMP.md, produced either by the

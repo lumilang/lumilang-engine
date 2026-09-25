@@ -88,7 +88,7 @@ const char *lumilang_theme_id(void);
 
 /* 0xRRGGBB for a token name or an alias. An unknown name is `fg` - a document
  * that asked for something that is not a token gets readable text rather than
- * an invisible one, and lumilangcheck.py is where the name is caught. */
+ * an invisible one, and lumilangcheck.js is where the name is caught. */
 uint32_t lumilang_theme_rgb(const char *name);
 
 bool lumilang_theme_is_token(const char *name);

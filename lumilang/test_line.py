@@ -33,7 +33,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 HARNESS = ROOT / "plugin" / "host" / "harness.py"
 MANIFEST = HERE / "manifest.example.json"
-LUMILANGCHECK = HERE / "lumilangcheck.py"
+LUMILANGCHECK = ["node", "--no-warnings", str(HERE / "lumilangcheck.js")]
 
 CARRIER = "clock-face"
 SIZE = "320x240"
@@ -90,11 +90,9 @@ def sendable(tmp, name, document):
     validator refuses is a feature nobody can use."""
     src = tmp / f"{name}.lumi.json"
     src.write_text(json.dumps(document, indent=1))
-    r = subprocess.run([sys.executable, str(LUMILANGCHECK), str(src),
+    r = subprocess.run(LUMILANGCHECK + [str(src),
                         "--manifest", str(MANIFEST)],
                        capture_output=True, text=True)
-    if r.returncode == 2:
-        return          # no jsonschema here; test_lumilang.py owns that case
     if r.returncode != 0:
         fail(f"{name}: lumilangcheck refused a document the renderer draws:\n"
              f"{r.stdout}")
@@ -169,11 +167,10 @@ def test_ticks(tmp):
     for bad, why in ((1, "below the minimum"), (17, "above the maximum")):
         too = doc_ticks(count=bad)
         (tmp / f"ticks_bad{bad}.lumi.json").write_text(json.dumps(too))
-        r = subprocess.run([sys.executable, str(LUMILANGCHECK),
-                            str(tmp / f"ticks_bad{bad}.lumi.json"),
+        r = subprocess.run(LUMILANGCHECK + [str(tmp / f"ticks_bad{bad}.lumi.json"),
                             "--manifest", str(MANIFEST)],
                            capture_output=True, text=True)
-        if r.returncode not in (1, 2):
+        if r.returncode != 1:
             fail(f"`ticks.count` {bad} is {why} (schema 2..16) and "
                  f"lumilangcheck must refuse it")
 
@@ -192,15 +189,11 @@ def test_points(tmp):
              "the renderer is not reading the document's shape")
 
     too_few = doc(points=[[0, 0]])
-    r = subprocess.run([sys.executable, str(LUMILANGCHECK),
-                        str(tmp / "pts_toofew.lumi.json")],
-                       capture_output=True, text=True)
     (tmp / "pts_toofew.lumi.json").write_text(json.dumps(too_few))
-    r = subprocess.run([sys.executable, str(LUMILANGCHECK),
-                        str(tmp / "pts_toofew.lumi.json"),
+    r = subprocess.run(LUMILANGCHECK + [str(tmp / "pts_toofew.lumi.json"),
                         "--manifest", str(MANIFEST)],
                        capture_output=True, text=True)
-    if r.returncode not in (1, 2):
+    if r.returncode != 1:
         fail("a `points` array of one point is not a line and lumilangcheck "
              "must refuse it (schema minItems: 2)")
 
@@ -232,13 +225,13 @@ def doc_trend(count=8):
     """A trend: the fourth alternative, its own point count read from the
     document rather than the schema's worst case. @req UI-32"""
     node = {"t": "line", "id": "tr", "w": 100, "h": 60,
-            "trend": {"value": {"$": "reading"}, "count": count,
+            "poc_trend": {"value": {"$": "reading"}, "count": count,
                       "min": 0, "max": 100}}
     return box_doc(node, "trend_probe", h=60)
 
 
 def test_trend(tmp):
-    """Every `trend.count` the schema allows (2..32) must actually draw -
+    """Every `poc_trend.count` the schema allows (2..32) must actually draw -
     not just the small end line_draw_t used to pay for regardless: 32 is
     now this node's own allocation, not a slice of a 32-wide array every
     line got whether it needed it or not. 33 (one past the schema's own
@@ -254,10 +247,10 @@ def test_trend(tmp):
                             "--png", str(tmp / name), "--no-tree"],
                            capture_output=True, text=True)
         if r.returncode != 0:
-            fail(f"{name}: harness refused a schema-legal trend.count:\n"
+            fail(f"{name}: harness refused a schema-legal poc_trend.count:\n"
                  f"{r.stdout}\n{r.stderr}")
         elif "not drawn" in r.stderr:
-            fail(f"{name}: a schema-legal trend.count {count} was not "
+            fail(f"{name}: a schema-legal poc_trend.count {count} was not "
                  f"drawn: {r.stderr.strip()}")
         sendable(tmp, name, doc_trend(count))
 
@@ -268,13 +261,13 @@ def test_trend(tmp):
                         "--png", str(tmp / "trend_toomany"), "--no-tree"],
                        capture_output=True, text=True)
     if "not drawn" not in r.stderr:
-        fail("trend.count 33 is above the schema maximum (32) and the "
+        fail("poc_trend.count 33 is above the schema maximum (32) and the "
              "renderer's own defensive clamp must refuse it too")
-    r = subprocess.run([sys.executable, str(LUMILANGCHECK), str(too_many),
+    r = subprocess.run(LUMILANGCHECK + [str(too_many),
                         "--manifest", str(MANIFEST)],
                        capture_output=True, text=True)
-    if r.returncode not in (1, 2):
-        fail("`trend.count` 33 is above the maximum (schema 2..32) and "
+    if r.returncode != 1:
+        fail("`poc_trend.count` 33 is above the maximum (schema 2..32) and "
              "lumilangcheck must refuse it")
 
 

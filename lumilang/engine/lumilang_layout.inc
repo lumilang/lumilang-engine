@@ -157,7 +157,7 @@ typedef enum { FLOW_NONE, FLOW_ROW, FLOW_COL, FLOW_GRID,
  * of a `static const` table below; entry n starts at (n-1)(n+2)/2. */
 
 /* The widest and deepest grid that can still hold a touch target on any panel
- * (TOUCH.md rule 1, section 13). lumilangcheck.py carries the same two numbers.
+ * (TOUCH.md rule 1, section 13). lumilangcheck.js carries the same two numbers.
  * @req UI-1 @req UI-7 */
 #define LUMILANG_GRID_MAX_COLS 12
 #define LUMILANG_GRID_MAX_ROWS 16
@@ -219,7 +219,7 @@ static int grid_span_of(ctx_t *c, lumiv_t node, int cols)
 }
 
 /* A child whose span does not fit starts the next line and leaves the tail
- * empty. lumilangcheck.py warns: it is nearly always a span nobody meant. */
+ * empty. lumilangcheck.js warns: it is nearly always a span nobody meant. */
 static void grid_place(int *row, int *col, int span, int cols,
                        int *at_row, int *at_col)
 {

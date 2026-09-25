@@ -42,8 +42,8 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
 ## The checkers
 
 - `lumilangcheck.js <doc>` (node) — refuses a bad document before it is sent;
-  the CI gate every caller shells out to. `lumilangcheck.py` is the same
-  checks in Python, kept only for its tests.
+  the CI gate every caller shells out to; `test_lumilangcheck.mjs` holds its
+  rules, `--help` its flags.
 - `uicheck.py` — grades a laid-out tree dump (the `@@W` dump from `espsim
   tree` / `harness.py`) against TOUCH.md's rules, in mm via the dpi carried
   in the dump (150 if absent). TOUCH.md's numbers assume the bench

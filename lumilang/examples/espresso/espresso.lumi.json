@@ -484,7 +484,7 @@
                         "hidden": true
                       }
                     },
-                    "trend": {
+                    "poc_trend": {
                       "value": {
                         "$": "shot_ml"
                       },

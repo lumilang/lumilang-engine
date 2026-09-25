@@ -23,7 +23,7 @@ def _text(obj):
 
 
 def _plan(here, build_doc, state, sequence, extra):
-    """Every file this generator writes, and every state file lumilangcheck.py
+    """Every file this generator writes, and every state file lumilangcheck.js
     should later be asked to accept the document against.
 
     `extra` is `{filename: obj}` for any further committed file that wants
@@ -93,7 +93,7 @@ def main(gen_file, build_doc, state=None, sequence=None, argv=None, extra=None):
     ap = argparse.ArgumentParser(description=f"generate {here.name}.lumi.json")
     ap.add_argument("--check", action="store_true",
                     help="diff against the committed file and validate it "
-                         "through lumilangcheck.py; write nothing")
+                         "through lumilangcheck.js; write nothing")
     args = ap.parse_args(argv)
 
     doc, want, variants = _plan(here, build_doc, state, sequence, extra)

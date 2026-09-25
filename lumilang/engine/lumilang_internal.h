@@ -348,7 +348,7 @@ static double expr_binding_lookup(void *user, const char *name, unsigned len, bo
  * compile. Called from both build time (resolve_h()) and patch time
  * (bound_value()) - the one place this logic lives. @req UI-41 */
 /* `i`/`total`: the caller's job to supply, 0 outside a `repeat` (moot -
- * lumilangcheck.py refuses either name in an `h`-expr there) and the real
+ * lumilangcheck.js refuses either name in an `h`-expr there) and the real
  * index/count inside one (UI-51). `tick` stays 0 always: no per-frame
  * trigger exists for `h` either way. */
 /* The EXPR arm as a double, false on a compile error or an unresolved name;

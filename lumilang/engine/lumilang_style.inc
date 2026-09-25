@@ -186,7 +186,7 @@ static void apply_scale_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
  * anchor point and a generated run can share one budget (the worked
  * example in requirements/UI-43.md is 2 anchors + an 8-point `each`).
  * Matches `ticks`' own 16-mark cap, well inside LUMILANG_LINE_MAX_POINTS
- * (32). `lumilang/lumilangcheck.py` restates this number, because that file
+ * (32). `lumilang/lumilangcheck.js` restates this number, because that file
  * cannot read this one. */
 #define LUMILANG_POINTS_MAX_EXPANDED 16
 
@@ -1037,7 +1037,7 @@ static double pt_expr_cross_axis(int32_t own, int32_t other)
  * rather than left for an author to write `(tick%N)/N` by hand -
  * `period_ms == 0` (unset, or no `period` in scope) is the same "never
  * crashes" 0.0 contract `lumiexpr_eval()` already has for division by zero;
- * `lumilangcheck.py` refuses the authoring mistake that leads here. Split out
+ * `lumilangcheck.js` refuses the authoring mistake that leads here. Split out
  * of `pt_expr_lookup()` below to keep its own branch count readable
  * (complexcheck). @req UI-44 */
 static double pt_expr_progress_value(uint32_t tick, uint32_t period_ms)

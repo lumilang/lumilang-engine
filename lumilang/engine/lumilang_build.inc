@@ -417,7 +417,7 @@ static unsigned line_pt_item_count_clamped(lumiv_t item, unsigned seen, unsigned
 }
 
 /* The expanded point count `points` resolves to, once every `each` block is
- * expanded and literal entries counted 1 each - mirrors lumilangcheck.py's own
+ * expanded and literal entries counted 1 each - mirrors lumilangcheck.js's
  * count so a document that passes the checker allocates exactly what it is
  * given. @req UI-43 */
 static unsigned line_pt_expand_count(lumiv_t pts)
@@ -459,7 +459,7 @@ static unsigned line_points_needed(ctx_t *c, lumiv_t node, bool closed)
         return (unsigned) clampi(count, 2, 16) * 2;    /* ticks.count maximum, same schema */
     }
     if (lumiv_ok(P(c, node, LUMIK_ROUTE))) return LUMILANG_ROUTE_CURVE_SEGMENTS + 1;
-    lumiv_t trend = P(c, node, LUMIK_TREND);
+    lumiv_t trend = P(c, node, LUMIK_POC_TREND);
     if (lumiv_ok(trend)) {
         int32_t count = lumiv_is_obj(trend) ? lumiv_int(lumiv_get(trend, LUMIK_COUNT), 16) : 16;
         return (unsigned) clampi(count, 2, LUMILANG_LINE_MAX_POINTS);
@@ -704,7 +704,7 @@ static uint8_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, uns
         }
         /* A plain point's own `{"expr":...}` is never part of an `each`
          * block, so it has no `period` to read - `period_ms` stays 0
-         * (`progress` resolves to 0.0 here; lumilangcheck.py refuses a
+         * (`progress` resolves to 0.0 here; lumilangcheck.js refuses a
          * `progress` reference with no `period` sibling in scope at
          * author time, same as an `each`'s own missing `period`).
          * @req UI-44 */
@@ -939,13 +939,13 @@ static void build_line_ticks(ctx_t *c, lumiv_t node, line_draw_t *ld)
  * registers the one scalar binding that feeds it. @req UI-38 */
 static void build_line_trend(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *ld)
 {
-    lumiv_t trend = P(c, node, LUMIK_TREND);
+    lumiv_t trend = P(c, node, LUMIK_POC_TREND);
     if (!lumiv_is_obj(trend)) return;
     int32_t count = lumiv_int(lumiv_get(trend, LUMIK_COUNT), 16);
     /* Against ld->n_alloc, not LUMILANG_LINE_MAX_POINTS - same reasoning as
      * build_line_ticks() above. @req UI-32 */
     if (count < 2 || count > ld->n_alloc) {
-        ESP_LOGW(TAG, "line: 'trend.count' %d is outside 2..%d; not drawn",
+        ESP_LOGW(TAG, "line: 'poc_trend.count' %d is outside 2..%d; not drawn",
                  (int) count, ld->n_alloc);
         c->rep->ignored_props++;
         return;
@@ -1033,7 +1033,7 @@ static void build_line_shape(ctx_t *c, lv_obj_t *o, lumiv_t node, bool closed)
     if (lumiv_ok(P(c, node, LUMIK_NEEDLE))) build_line_needle(c, o, node, ld);
     else if (lumiv_ok(P(c, node, LUMIK_TICKS))) build_line_ticks(c, node, ld);
     else if (lumiv_ok(P(c, node, LUMIK_ROUTE))) build_line_route(c, o, node, ld);
-    else if (lumiv_ok(P(c, node, LUMIK_TREND))) build_line_trend(c, o, node, ld);
+    else if (lumiv_ok(P(c, node, LUMIK_POC_TREND))) build_line_trend(c, o, node, ld);
 }
 
 /* A stated `w`/`h` always wins; only an absent one gets this kind's own
@@ -1187,7 +1187,7 @@ static void size_default(lumiv_t wv, lumiv_t hv, int32_t dw, int32_t dh,
  * (lumilang_internal.h), so the two never drift. A shape's points follow a
  * patched `h` (line_layout(), lumilang_style.inc). @req UI-41 */
 /* `c->in_repeat` (UI-51) supplies the real `i`/`total`; 0/0 otherwise, the
- * pair lumilangcheck.py's own refusal makes moot there. `lumip_repeat_pack()`
+ * pair lumilangcheck.js's refusal makes moot there. `lumip_repeat_pack()`
  * (lumilang_prop.inc) keeps the same pair for the patch pass, since every
  * `repeat` instance's `h` binding points at the one shared template node. */
 static int32_t resolve_h(ctx_t *c, lv_obj_t *o, lumiv_t hv, bool h_fill,
@@ -1258,7 +1258,7 @@ static void apply_cols(ctx_t *c, lumiv_t node, const char *tname, unsigned tlen,
 {
     /* A row's and nowhere else: on a `col` it would mean a second fill
      * order, and a language with two of those is one where a reader has to
-     * work out which this node is in. lumilangcheck.py refuses it earlier. */
+     * work out which this node is in. lumilangcheck.js refuses it earlier. */
     lumiv_t cv = P(c, node, LUMIK_COLS);
     if (lumiv_ok(cv) && *flow != FLOW_ROW) {
         ESP_LOGW(TAG, "'cols' on a %.*s is not read here; it is a row's",

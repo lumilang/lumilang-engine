@@ -29,7 +29,7 @@ extern "C" {
 
 /* Compile-time bound only, since UI-44: the scratch buffer lumiexpr_compile()
  * parses into before right-sizing the real allocation, and the refusal
- * threshold `lumilangcheck.py`'s `EXPR_MAX_NODES` mirrors (restated there
+ * threshold lumiexpr.js's `EXPR_MAX_NODES` mirrors (restated there
  * because that file cannot read this one, exactly as VIRT_VIEW_LINES
  * already is for each_window()). No longer the size every compiled
  * expression pays for regardless of use - see UI-44's own `need` for why

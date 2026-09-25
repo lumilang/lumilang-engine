@@ -244,7 +244,7 @@ def _shot_card():
                 {"t": "line", "id": "shot_trace", "s": "trace",
                  "w": "fill", "grow": 1,
                  "when": gone_on("round"),
-                 "trend": {"value": {"$": "shot_ml"}, "count": 16,
+                 "poc_trend": {"value": {"$": "shot_ml"}, "count": 16,
                            "min": 0, "max": 40}},
             ]}
 

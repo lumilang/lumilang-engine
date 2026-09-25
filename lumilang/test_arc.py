@@ -61,7 +61,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 HARNESS = ROOT / "plugin" / "host" / "harness.py"
 MANIFEST = HERE / "manifest.example.json"
-LUMILANGCHECK = HERE / "lumilangcheck.py"
+LUMILANGCHECK = ["node", "--no-warnings", str(HERE / "lumilangcheck.js")]
 
 # The same carrier `test_layout.py` uses and for the same reason: `--doc`
 # replaces the document, so the plugin only supplies a set for plugc to
@@ -125,11 +125,9 @@ def sendable(tmp, name, document):
     the failure `test_lumilang.py` was written for."""
     src = tmp / f"{name}.lumi.json"
     src.write_text(json.dumps(document, indent=1))
-    r = subprocess.run([sys.executable, str(LUMILANGCHECK), str(src),
+    r = subprocess.run(LUMILANGCHECK + [str(src),
                         "--manifest", str(MANIFEST)],
                        capture_output=True, text=True)
-    if r.returncode == 2:
-        return          # no jsonschema here; test_lumilang.py owns that case
     if r.returncode != 0:
         fail(f"{name}: lumilangcheck refused a document the renderer draws:\n"
              f"{r.stdout}")

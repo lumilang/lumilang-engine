@@ -115,7 +115,7 @@ enum lumilang_key {
     LUMIK_NEEDLE                    = 102,   /* "needle" */
     LUMIK_TICKS                     = 103,   /* "ticks" */
     LUMIK_ROUTE                     = 104,   /* "route" */
-    LUMIK_TREND                     = 105,   /* "trend" */
+    LUMIK_POC_TREND                 = 105,   /* "poc_trend" */
     LUMIK_LENGTH                    = 106,   /* "length" */
     LUMIK_FROM                      = 107,   /* "from" */
     LUMIK_TO                        = 108,   /* "to" */
