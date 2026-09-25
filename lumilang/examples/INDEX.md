@@ -106,6 +106,14 @@ this and see what it looks like".
   `sunburst.sequence.json` is a synthetic per-petal envelope follower
   (fast attack, slower decay - `NOTES.md` says so plainly), not a decoded
   signal.
+- `sunburst-tri/` — `sunburst/` with each petal ONE 3-point `polygon`,
+  modelled on LVGL's music demo spectrum: a wedge whose tip is the box
+  centre, hidden under the disc, out to two polar corners eased by the same
+  `levels` state, turned by `rotate` from one `repeat`; otherwise
+  `sunburst/`'s document, derived from its `generate.py`. A 3-point polygon
+  is one native triangle where `sunburst/`'s quad fills row by row with an
+  edge; `NOTES.md` has both animating costs, and what the hidden tips cost. The docs index shows it behind a switch on `sunburst`'s
+  card, which opens on `sunburst`.
 - `watch-launcher/` — a watch-style launcher, round by default: eight
   buttons from one `repeat` node on a `fill` box, each placed by `at` at a
   polar position whose angle is `i*360/total`, taking its icon and its tap

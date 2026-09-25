@@ -512,6 +512,17 @@ states `line_color` or `line_w`:
   "rotate": 22.5 }
 ```
 
+**What a polygon costs animating.** A polygon fills row by row, one LVGL
+draw task per pixel row, on every frame it moves; one of exactly 3 points,
+outside a clipping box, is one native antialiased triangle instead. A moving
+polygon also redraws what lies around its points. Sixteen petals eased to a
+reading every 240 ms (`panel/test/lvglcmp/rate.py`, host instructions at the
+board's 33 ms cadence as a share of 160 MHz): `sunburst`'s 4-point petals
+from the disc's rim 78.7%, `sunburst-tri`'s triangles from the centre 62.3%
+(146.2% filled row by row with an edge, 40.9% with the tip just inside the
+disc); all 0.14% at rest. The docs site's polygons page (`?page=polygons`)
+has the guidance.
+
 ### A trend is a line whose points are a value's own recent history
 
 ```json

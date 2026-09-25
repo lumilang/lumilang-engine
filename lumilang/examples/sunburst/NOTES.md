@@ -39,6 +39,13 @@ Measured directly: 8,911 B live / 8,911 B at its peak of this document's
 own memory, plus 15,696 B used / 17,920 B at its own high-water mark of
 LVGL's shared pool.
 
+Animating, fed a reading every 240 ms and drawn every 33 ms: 78.7% of a
+160 MHz core; at rest, 0.14%. Each petal fills row by row with an
+antialiased edge per side; `sunburst-tri`, one triangle per petal, costs
+62.3%. Counted instructions on a desktop build at one per cycle, an
+estimate rather than a timing taken on a panel. The
+[polygons page](?page=polygons) explains the difference.
+
 ## Look at
 
 A dark, gradient-shaded disc at the centre, ringed by sixteen light

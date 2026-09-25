@@ -1979,6 +1979,9 @@ static void line_draw_segments(line_draw_t *ld, lv_layer_t *layer, const lv_area
 /* One antialiased draw task where the scanline fill issues a row each. @req UI-50 */
 static void line_fill_triangle(lv_layer_t *layer, const lv_point_precise_t *pt, lv_color_t color)
 {
+    /* Zero area still paints an antialiased hairline; the scanline fill paints nothing. */
+    if ((int64_t) (pt[1].x - pt[0].x) * (pt[2].y - pt[0].y)
+        == (int64_t) (pt[1].y - pt[0].y) * (pt[2].x - pt[0].x)) return;
     lv_draw_triangle_dsc_t d;
     lv_draw_triangle_dsc_init(&d);
     memcpy(d.p, pt, sizeof d.p);
