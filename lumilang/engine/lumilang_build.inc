@@ -92,77 +92,42 @@ static void build_each(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow,
     s_n_virt++;
 }
 
-/* Mirrors lumilang.schema.json's own $defs/repeat.count maximum - a build must
- * not trust that every document it is handed already passed lumilangcheck,
- * the same defensive stance LUMILANG_SCALE_MAX_TICKS above already takes on
- * scale_ticks. @req UI-47 */
+static int32_t clampi(int32_t v, int32_t lo, int32_t hi)
+{
+    if (v < lo) return lo;
+    if (v > hi) return hi;
+    return v;
+}
+
+/* $defs/node_repeat's `count` maximum, restated: a build does not trust that
+ * every document it is handed passed lumilangcheck. @req UI-51 */
 #define LUMILANG_REPEAT_MAX_COUNT 16
 
-/* -1: `node` (a `children` array entry) is not a `repeat` block. Otherwise
- * the literal `repeat.count` this entry asks for, clamped into
- * [0, LUMILANG_REPEAT_MAX_COUNT] the same never-trust-the-wire way
- * each_params() below clamps `each.max`. @req UI-47 */
+/* A `repeat` node's literal `count`, clamped into [0, LUMILANG_REPEAT_MAX_COUNT]. @req UI-51 */
 static int32_t repeat_count(lumiv_t node)
 {
-    lumiv_t r = lumiv_get(node, LUMIK_REPEAT);
-    if (!lumiv_is_obj(r)) return -1;
-    lumiv_t cnt = lumiv_get(r, LUMIK_COUNT);
-    int32_t n = lumiv_is_num(cnt) ? lumiv_int(cnt, 0) : 0;
-    if (n < 0) n = 0;
-    if (n > LUMILANG_REPEAT_MAX_COUNT) n = LUMILANG_REPEAT_MAX_COUNT;
-    return n;
+    return clampi(lumiv_int(lumiv_get(node, LUMIK_COUNT), 0), 0, LUMILANG_REPEAT_MAX_COUNT);
 }
 
-/* POC only - not a decided capability (lumilang/CLAUDE.md's POC discipline).
- * `LV_OBJ_FLAG_IGNORE_LAYOUT` pulls this repeat instance out of the
- * parent's flex/grid flow so `lv_obj_align()`'s offset can place it
- * anywhere in the parent instead.
- *
- * Position only: a per-instance rotation (so a bar points away from
- * centre like a real spoke) was tried via
- * `lv_obj_set_style_transform_rotation()` and dropped - this LVGL build's
- * base object draw handler never applies it to a plain rect fill, only to
- * the invalidation area. See the PR description for how this was
- * confirmed. */
-static void build_repeat_poc_radial(lv_obj_t *k_obj, lumiv_t radial, int32_t i, int32_t total)
-{
-    if (!k_obj || !lumiv_is_obj(radial)) return;
-    double r_px = mm_to_px(lumiv_dbl(lumiv_get(radial, LUMIK_R)));
-    double angle_rad = (total > 0 ? 360.0 * (double) i / (double) total : 0.0) * (M_PI / 180.0);
-    lv_obj_add_flag(k_obj, LV_OBJ_FLAG_IGNORE_LAYOUT);
-    lv_obj_align(k_obj, LV_ALIGN_CENTER, (int32_t) lround(r_px * cos(angle_rad)),
-                (int32_t) lround(r_px * sin(angle_rad)));
-}
+/* This build's `repeat` instance; 0 and 0 outside one. */
+static int32_t repeat_i_of(const ctx_t *c) { return c->in_repeat ? c->repeat_i : 0; }
+static int32_t repeat_total_of(const ctx_t *c) { return c->in_repeat ? c->repeat_total : 0; }
 
-/* `total` sibling instances of one template node, built through the
- * ordinary build() recursion - unlike `each` (below), which stops patch
- * recording for the whole build, `repeat` stays on the fast path since
- * every instance is built and torn down with the rest of the screen.
- * `i`/`total` are set for the one instance being built - resolve_h()
- * (below) reads them for an expr-arm `h` anywhere in its subtree - and
- * restored after, the save/restore shape build_children() already uses
- * for the grid cursor. @req UI-47 */
-static void build_repeat(ctx_t *c, lv_obj_t *o, lumiv_t tmpl, flow_t flow,
-                         bool centred, int32_t total)
+/* A `repeat` node draws nothing: its children are built `count` times into
+ * its parent `o`, each instance's `i`/`total`/`binding` swapped into `c`. @req UI-51 */
+static void build_repeat(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow, bool centred)
 {
-    bool s_in_repeat = c->in_repeat;
-    int32_t s_i = c->repeat_i, s_total = c->repeat_total;
-    lumiv_t s_binding = c->repeat_binding;
-    lumiv_t repeat_node = lumiv_get(tmpl, LUMIK_REPEAT);
-    lumiv_t radial = lumiv_get(repeat_node, LUMIK_POC_RADIAL);
-    c->in_repeat = true;
-    c->repeat_total = total;
-    c->repeat_binding = lumiv_get(repeat_node, LUMIK_BINDING);
+    int32_t total = repeat_count(node);
+    repeat_scope_t rs = { true, 0, total, lumiv_get(node, LUMIK_BINDING) };
+    repeat_scope_swap(c, &rs);
     for (int32_t i = 0; i < total; i++) {
         c->repeat_i = i;
-        lv_obj_t *k_obj = build(c, o, tmpl, flow);
-        if (centred && k_obj) lv_obj_center(k_obj);
-        build_repeat_poc_radial(k_obj, radial, i, total);
+        LUMIV_FOREACH(k, lumiv_get(node, LUMIK_CHILDREN)) {
+            lv_obj_t *k_obj = build(c, o, k, flow);
+            if (centred && k_obj) lv_obj_center(k_obj);
+        }
     }
-    c->in_repeat = s_in_repeat;
-    c->repeat_i = s_i;
-    c->repeat_total = s_total;
-    c->repeat_binding = s_binding;
+    repeat_scope_swap(c, &rs);
 }
 
 /* `each` is a CONTAINER's, which an arc is not: KNOWN_KINDS says so and
@@ -185,9 +150,8 @@ static void build_children_inner(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flo
     lumiv_t each = centred ? lumiv_none() : lumiv_get(node, LUMIK_EACH);
     if (lumiv_is_obj(each)) { build_each(c, o, node, flow, kids, each); return; }
     LUMIV_FOREACH(k, kids) {
-        int32_t rc = repeat_count(k);
-        if (rc >= 0) {
-            build_repeat(c, o, k, flow, centred, rc);
+        if (lumiv_vocab(lumiv_get(k, LUMIK_T)) == LUMIVV_REPEAT) {
+            build_repeat(c, o, k, flow, centred);
             continue;
         }
         lv_obj_t *k_obj = build(c, o, k, flow);
@@ -406,18 +370,6 @@ static void apply_motion(ctx_t *c, lv_obj_t *o, lumiv_t node)
     else if (lumiv_ok(mo)) c->rep->ignored_props++;
 }
 
-/* A defensive min/max clamp, shared by every `count`-ish field a line
- * reads (this file had three near-identical `if (x < lo) x = lo; if (x >
- * hi) x = hi;` pairs already - `each.count` here, `ticks.count`/
- * `trend.count` in line_points_needed() below - before this one factored
- * them out; audited into existence, not invented ahead of a need. */
-static int32_t clampi(int32_t v, int32_t lo, int32_t hi)
-{
-    if (v < lo) return lo;
-    if (v > hi) return hi;
-    return v;
-}
-
 /* A position item's two coordinates: x/y, or radius/angle (returns true). @req UI-50 */
 static bool line_pt_comps(lumiv_t item, lumiv_t comp[2])
 {
@@ -541,10 +493,8 @@ static line_draw_t *line_draw_init(ctx_t *c, lumiv_t node, lv_obj_t *o, bool clo
     ld->stroke = !closed;
     ld->width = 2;
     ld->n_alloc = (uint8_t) n_alloc;
-    ld->poc_in_repeat = c->in_repeat;
-    ld->poc_repeat_i = c->repeat_i;
-    ld->poc_repeat_total = c->repeat_total;
-    ld->poc_repeat_binding = c->repeat_binding;
+    ld->repeat_binding = c->in_repeat ? c->repeat_binding : lumiv_none();
+    ld->repeat_i = (uint8_t) repeat_i_of(c);
     lv_obj_add_event_cb(o, line_draw_cb, LV_EVENT_DRAW_MAIN, ld);
     lv_obj_add_event_cb(o, line_draw_cb, LV_EVENT_REFR_EXT_DRAW_SIZE, ld);
     /* The box-resize trigger (UI-43 #6) - see line_pt_expr_resize_cb()'s own
@@ -759,9 +709,7 @@ static uint8_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, uns
         uint32_t tick = lv_tick_get();
         pt_expr_lookup_ctx_t lc = { .box_w = w, .box_h = h, .axis = coord,
                                     .tick = tick, .period_ms = 0,
-                                    .inner = ctx_expr_lookup, .inner_user = (void *) c,
-                                    .in_repeat = c->in_repeat, .repeat_i = c->repeat_i,
-                                    .repeat_total = c->repeat_total };
+                                    .inner = ctx_expr_lookup, .inner_user = (void *) c };
         line_pt_put(ld, (uint8_t) seen, coord,
                     lumiexpr_eval(&entry->expr, (int32_t) seen, (int32_t) n_expanded,
                                tick, pt_expr_lookup, &lc), w, h);
@@ -790,9 +738,7 @@ static uint8_t line_pt_seed_each(ctx_t *c, line_draw_t *ld, lumiv_t each, unsign
     uint32_t tick = lv_tick_get();
     pt_expr_lookup_ctx_t lc = { .box_w = w, .box_h = h,
                                 .tick = tick, .period_ms = period_ms,
-                                .inner = ctx_expr_lookup, .inner_user = (void *) c,
-                                .in_repeat = c->in_repeat, .repeat_i = c->repeat_i,
-                                .repeat_total = c->repeat_total };
+                                .inner = ctx_expr_lookup, .inner_user = (void *) c };
     for (unsigned k = 0; k < count; k++) {
         uint8_t idx = (uint8_t) (seen + k);
         lc.axis = 0;
@@ -849,10 +795,6 @@ static double rotate_value(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, 
     }
     return lumiv_eased(v) ? ease_live(v.h, i, raw) : raw;
 }
-
-/* This build's `repeat` instance; 0 and 0 outside one. */
-static int32_t repeat_i_of(const ctx_t *c) { return c->in_repeat ? c->repeat_i : 0; }
-static int32_t repeat_total_of(const ctx_t *c) { return c->in_repeat ? c->repeat_total : 0; }
 
 /* A patch entry for a value read in this `repeat` instance, its ease slot seeded. */
 static void lumip_add_scoped(ctx_t *c, lv_obj_t *o, lumiv_t v, lumip_kind_t kind, double now)
@@ -1339,7 +1281,7 @@ static void size_default(lumiv_t wv, lumiv_t hv, int32_t dw, int32_t dh,
  * (lumilang_internal.h), so the two never drift. `patchable` is false for a
  * `line`: its `points` are baked from `h` once, at build time, and a patch
  * does not re-bake them. @req UI-41 */
-/* `c->in_repeat` (UI-47) supplies the real `i`/`total`; 0/0 otherwise, the
+/* `c->in_repeat` (UI-51) supplies the real `i`/`total`; 0/0 otherwise, the
  * pair lumilangcheck.py's own refusal makes moot there. `lumip_repeat_pack()`
  * (lumilang_prop.inc) keeps the same pair for the patch pass, since every
  * `repeat` instance's `h` binding points at the one shared template node. */
@@ -1364,8 +1306,8 @@ static int32_t resolve_h(ctx_t *c, lv_obj_t *o, lumiv_t hv, bool h_fill,
 
 /* `idv`'s own name, numbered `<id>_<n>` when this build is one instance of
  * many - an `each` LIST item (`scope`) or a `repeat` instance (`in_repeat`,
- * UI-47), `scope.d` winning if somehow both are set. Pulled out of build()
- * to hold its own complexity down (complexcheck). @req UI-47 */
+ * UI-51), `scope.d` winning if somehow both are set. Pulled out of build()
+ * to hold its own complexity down (complexcheck). @req UI-51 */
 static const char *instance_id_of(ctx_t *c, lumiv_t idv)
 {
     if (!((c->scope.d || c->in_repeat) && !c->template_mode))
@@ -1441,6 +1383,15 @@ static void apply_cols(ctx_t *c, lumiv_t node, const char *tname, unsigned tlen,
 
 /* A `line` or a `polygon`: one draw state, one box of points. @req UI-50 */
 static inline bool is_shape(int t) { return t == LUMIVV_LINE || t == LUMIVV_POLYGON; }
+
+/* A kind's own fallback for a side the document leaves unstated: a shape's
+ * points are fractions of its box, so the box needs a concrete size. */
+static void kind_size_default(int t, lumiv_t wv, lumiv_t hv, int32_t *w, int32_t *h)
+{
+    if ((t == LUMIVV_SLIDER || t == LUMIVV_BAR) && !lumiv_ok(hv)) *h = 14;
+    if (t == LUMIVV_TOGGLE) size_default(wv, hv, 52, 28, w, h);
+    if (is_shape(t)) size_default(wv, hv, 24, 24, w, h);
+}
 
 /* The per-node-kind lv_*_create() dispatch, plus the handful of out-flags
  * each kind sets at construction time. Returns NULL for a `t` the schema
@@ -1563,6 +1514,43 @@ static void apply_bound_value(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
      * document's and does not move, so the patch re-sets the value alone.
      */
     if (k && state_binding(val)) lumip_add_value(c, o, val, k, v);
+}
+
+/* `at`: this widget's centre at a position of its parent box, offset from the
+ * box's content centre. Needs the box's size in pixels at build; else reported. @req UI-51 */
+static void apply_at(ctx_t *c, lv_obj_t *o, lumiv_t node, lv_obj_t *parent, flow_t pflow)
+{
+    lumiv_t at = P(c, node, LUMIK_AT);
+    if (!lumiv_ok(at)) return;
+    int32_t pw = lv_obj_get_style_width(parent, LV_PART_MAIN);
+    int32_t ph = lv_obj_get_style_height(parent, LV_PART_MAIN);
+    if (pflow != FLOW_NONE || LV_COORD_IS_SPEC(pw) || LV_COORD_IS_SPEC(ph)) {
+        ESP_LOGW(TAG, "'at' needs a box sized in pixels or millimetres; not placed");
+        c->rep->ignored_props++;
+        return;
+    }
+    int32_t edge = lv_obj_get_style_border_width(parent, LV_PART_MAIN);
+    int32_t cw = pw - lv_obj_get_style_pad_left(parent, LV_PART_MAIN)
+                    - lv_obj_get_style_pad_right(parent, LV_PART_MAIN) - 2 * edge;
+    int32_t ch = ph - lv_obj_get_style_pad_top(parent, LV_PART_MAIN)
+                    - lv_obj_get_style_pad_bottom(parent, LV_PART_MAIN) - 2 * edge;
+    lumiv_t comp[2];
+    bool polar = line_pt_comps(at, comp);
+    double v[2];
+    for (int k = 0; k < 2; k++) {
+        v[k] = 0.0;
+        if (lumiv_is_num(comp[k])) v[k] = lumiv_dbl(comp[k]);
+        else if (lumiv_is_expr_binding(comp[k]))
+            expr_binding_eval(c, comp[k], repeat_i_of(c), repeat_total_of(c), &v[k], NULL);
+        v[k] = line_pt_clamp(polar, (uint8_t) k, v[k]);
+    }
+    double x = v[0], y = v[1];
+    if (polar) {
+        x = 50.0 + v[0] * cos(v[1] * LUMIEXPR_PI / 180.0);
+        y = 50.0 + v[0] * sin(v[1] * LUMIEXPR_PI / 180.0);
+    }
+    lv_obj_align(o, LV_ALIGN_CENTER, (int32_t) lround((x - 50.0) * cw / 100.0),
+                 (int32_t) lround((y - 50.0) * ch / 100.0));
 }
 
 static void apply_actions(ctx_t *c, lv_obj_t *o, lumiv_t node)
@@ -1738,11 +1726,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
     bool fill_is_cell = (pflow == FLOW_GRID);
     int32_t w = (w_fill && (w_is_main || fill_is_cell)) ? LV_SIZE_CONTENT : size_of(wv, wd);
     int32_t h = resolve_h(c, o, hv, h_fill, h_is_main, fill_is_cell, hd, !is_shape(t));
-    if ((t == LUMIVV_SLIDER || t == LUMIVV_BAR) && !lumiv_ok(hv)) h = 14;
-    if (t == LUMIVV_TOGGLE) size_default(wv, hv, 52, 28, &w, &h);
-    /* A line's `points` are percentages of this box (below), so the box
-     * needs a concrete size even when the document states neither side. */
-    if (is_shape(t)) size_default(wv, hv, 24, 24, &w, &h);
+    kind_size_default(t, wv, hv, &w, &h);
     lv_obj_set_size(o, w, h);
     if (is_shape(t)) build_line_shape(c, o, node, w, h, t == LUMIVV_POLYGON);
 
@@ -1804,6 +1788,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
 
     /* --- actions --- */
     apply_actions(c, o, node);
+    apply_at(c, o, node, parent, pflow);
 
     /* A value DISPLAY takes no press. LVGL makes arc and bar clickable in
      * their constructors, SPEC.md section 2 divides them the way LVGL does

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate window-blinds.lumi.json - a motorised venetian blind.
 
-Nine slats from one `repeat` template (UI-47), each placing itself on the
+Nine slats from one `repeat` node (UI-51), each placing itself on the
 device with expr-bound `h`s (UI-41) from `i` and two bound scalars -
 `blind_state.py`'s own docstring has the formula. Slats move
 continuously as `pos`/`tilt` change, overlapping at the top once the
@@ -24,7 +24,7 @@ from blind_state import N, WINDOW_H, bottom_expr, state_for, top_expr  # noqa: E
 
 
 def slats():
-    """One `repeat` template, `N` instances (UI-47), stacked in the window
+    """One `repeat` node, `N` instances (UI-51), stacked in the window
     `box` rather than flowed down a `col`, so a later slat can paint over
     an earlier one: each instance is a window-tall column, a spacer down
     to its own top edge, then the slat down to the rail (gap 0: the
@@ -32,14 +32,14 @@ def slats():
     `repeat`) and `edge0`/`pitch` (bound scalars, same for every
     instance) - two bound scalars on the wire instead of N per-slat
     pushes (issue #787)."""
-    return {"t": "col", "repeat": {"count": N}, "w": "fill", "h": "fill",
-            "gap": 0, "children": [
-                {"t": "box", "h": {"expr": top_expr()}},
-                {"t": "box", "id": "slat", "s": "slat",
-                 # round(): the device rounds each h on its own, and
-                 # every slat must end on the same pixel row as the rest.
-                 "h": {"expr": f"{bottom_expr()} - round({top_expr()})"}},
-            ]}
+    return {"t": "repeat", "count": N, "children": [
+        {"t": "col", "w": "fill", "h": "fill", "gap": 0, "children": [
+            {"t": "box", "h": {"expr": top_expr()}},
+            {"t": "box", "id": "slat", "s": "slat",
+             # round(): the device rounds each h on its own, and
+             # every slat must end on the same pixel row as the rest.
+             "h": {"expr": f"{bottom_expr()} - round({top_expr()})"}},
+        ]}]}
 
 
 def key(id_, text, drive=None):

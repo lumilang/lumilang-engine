@@ -13,45 +13,48 @@
     "h": 100,
     "children": [
       {
-        "t": "box",
-        "w": 240,
-        "h": 100,
+        "t": "repeat",
+        "count": 1,
+        "binding": {
+          "lvl": {
+            "$": "lvls"
+          }
+        },
         "children": [
           {
-            "t": "line",
-            "s": "ln",
+            "t": "box",
             "w": 240,
             "h": 100,
-            "points": [
-              [
-                {
-                  "expr": "lvl"
-                },
-                20
-              ],
+            "children": [
               {
-                "each": {
-                  "count": 1,
-                  "x": {
-                    "expr": "50+10*progress"
-                  },
-                  "y": {
-                    "expr": "80"
-                  },
-                  "period": 2000
-                }
+                "t": "line",
+                "s": "ln",
+                "w": 240,
+                "h": 100,
+                "points": [
+                  [
+                    {
+                      "expr": "lvl"
+                    },
+                    20
+                  ],
+                  {
+                    "each": {
+                      "count": 1,
+                      "x": {
+                        "expr": "50+10*progress"
+                      },
+                      "y": {
+                        "expr": "80"
+                      },
+                      "period": 2000
+                    }
+                  }
+                ]
               }
             ]
           }
-        ],
-        "repeat": {
-          "count": 1,
-          "binding": {
-            "lvl": {
-              "$": "lvls"
-            }
-          }
-        }
+        ]
       }
     ]
   }

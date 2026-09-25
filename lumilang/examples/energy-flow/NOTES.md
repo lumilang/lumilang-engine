@@ -26,7 +26,7 @@ connections. Every link is a `line` whose points the device computes.
 
 ## What it costs
 
-Measured directly: 9,522 B live / 10,706 B at its peak of this
+Measured directly: 9,498 B live / 10,706 B at its peak of this
 document's own memory, plus 14,944 B used / 15,936 B at its own
 high-water mark of LVGL's shared pool.
 

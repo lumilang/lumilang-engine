@@ -64,6 +64,7 @@ Core types in v1:
 | `scale` | A tick ring or graduated bar wrapping LVGL's own `lv_scale`, with any number of value-bound needles as flat parameters, not children (§5). |
 | `line` | An open stroke through its own `points` (§5). A primitive, not a canvas: a document states vertices relative to its own box, never a device pixel, and composes it into a higher-level shape — a gauge's ticks, a chart's gridlines — rather than drawing one bare. `lumilang/components.py` is where that composition lives. |
 | `polygon` | A closed, filled shape through its own `points` (§5), the last point joined back to the first; its outline strokes only when a class states one. |
+| `repeat` | Draws nothing: its children are built `count` times in its place (§6). |
 
 A device declares the types it understands in its capability manifest; the
 server must not send an undeclared one. One that arrives anyway renders a
@@ -444,13 +445,26 @@ interchangeable wherever a position is taken and mix freely in one list
 | `{"radius": r, "angle": a}` | the centre of the box | `r` in the same 0–100 units, 50 reaching the edge; `a` in degrees | 0° at three o'clock, clockwise — where `scale_rotation` and a `needle` put it |
 
 So `{"radius": 40, "angle": 90}` is `[50, 90]`. The box is the one the
-position is given in — a shape's points use the shape's own — and a box
-that is not square stretches both forms with it: a polar ring there is an
-ellipse. Any coordinate may be `{"expr": ...}` (below).
+position is given in — a shape's `points` use the shape's own, a widget's
+`at` its parent box — and a box that is not square stretches both forms
+with it: a polar ring there is an ellipse. Any coordinate may be
+`{"expr": ...}`.
+
+`at`, on any widget inside a `box`, puts the widget's centre at a position
+of that box's content area, always upright (`UI-51`). The box's `w` and `h`
+are pixels or millimetres; `at` inside a row or col is refused. An `at`
+expression is evaluated once, when the widget is built, from a `repeat`'s
+`i`/`total` and arithmetic:
+
+```json
+{ "t": "box", "w": "40mm", "h": "40mm", "children": [
+  { "t": "repeat", "count": 12, "children": [
+    { "t": "label", "text": "·", "at": { "radius": 45, "angle": { "expr": "i*30" } } } ] } ] }
+```
 
 `rotate`, on a `line` or a `polygon`, turns every point clockwise about the
 centre of the shape's box, in degrees: a number, computed once at build; a
-`$` binding; or an `expr` under a bound `h`'s rules (§6, `i`/`total` inside
+`$` binding; or an `expr` under a bound `h`'s rules (§6, `i`/`total` under
 a `repeat`). Either binding may carry its own `ease` (§9). The turn is in
 pixels, so a turned shape keeps its proportions in any box, and a corner
 turned past the box still draws.
@@ -753,8 +767,7 @@ update is a few bytes. Any value property may be a **binding**:
 
 `{"$": "key"}` binds a state key. Comparison forms `eq`, `ne`, `gt`, `lt`
 produce a boolean, for `hidden` and `disabled`. A bound `value`, `h` or
-`repeat.binding` entry, or a shape's bound `rotate`, may also carry `ease`
-(§9).
+`rotate`, or a repeat's `binding` entry, may also carry `ease` (§9).
 
 State keys are declared by the server with a type and a default. **A restored
 document with no fresh state shows declared defaults, never a stale reading
@@ -785,41 +798,47 @@ A small arithmetic grammar (`+ - * / %`, comparisons, `? :`,
 degrees) re-evaluates it whenever a name it reads changes. A bare word
 inside the expression is the same state-key binding the `$` form makes,
 usable in arithmetic; the reserved pair `i`/`total` is refused everywhere
-except inside a `repeat` template's own subtree — see below.
+except under a `repeat` node — see below.
 
 ### Repeat
 
-A `children` array entry may expand to several sibling instances of
-itself:
+A `repeat` node draws nothing: its `children` are built `count` times in
+its place, as siblings in its parent (`UI-51`):
 
 ```json
-{ "t": "box", "repeat": { "count": 9 }, "h": { "expr": "..." } }
+{ "t": "repeat", "count": 9, "children": [ { "t": "box", "h": { "expr": "..." } } ] }
 ```
 
-The node `repeat` sits on is a **template**, built `count` times in the
-one array slot it occupies — 0 to 16, a literal integer so a document's
-node budget stays countable without evaluating anything. Building one
-instance binds `i` (0-indexed) and `total` (`== count`) into every `h`
-expression anywhere in that instance's own subtree, not only the template
-node's own `h` — a literal child several levels down may still read them.
-`repeat` does not nest, in itself or inside an `each` container's own row
-template: it generates one flat run of siblings, never a grid.
-
-`lumilang/examples/window-blinds/` is the worked example — nine slats from
-one template, stacked in a `box` so a lower slat can overlap the one above
-it; each is a spacer down to its own top edge, then the slat:
+`count` is 0 to 16, a literal integer so a document's node budget stays
+countable without evaluating anything. Building one instance binds `i`
+(0-indexed) and `total` (`== count`) into every expression anywhere in the
+repeat's subtree. `binding` names arrays of the state; each name reads this
+instance's element, as `value` below reads `levels[i]`:
 
 ```json
-{ "t": "col", "repeat": { "count": 9 }, "h": "fill", "gap": 0, "children": [
+{ "t": "repeat", "count": 16,
+  "binding": { "value": { "$": "levels", "ease": "follow" } }, "children": [ ... ] }
+```
+
+Two children give `count` pairs, in order. A repeat does not nest, in itself
+or inside an `each` container's row, and is never a root: it generates one
+flat run of siblings, never a grid. A templated `id` becomes `<id>_<i>`.
+
+`lumilang/examples/window-blinds/` is the worked example — nine slats stacked
+in a `box` so a lower slat can overlap the one above it; each instance is a
+column, a spacer down to its own top edge, then the slat:
+
+```json
+{ "t": "repeat", "count": 9, "children": [ { "t": "col", "h": "fill", "gap": 0, "children": [
   { "t": "box", "h": { "expr": "max(max(0, i*4+(max(edge0+9*pitch, 10)-100)*26/90), edge0+i*pitch)" } },
   { "t": "box", "id": "slat",
-    "h": { "expr": "max(edge0+9*pitch, 10) - round(max(max(0, i*4+(max(edge0+9*pitch, 10)-100)*26/90), edge0+i*pitch))" } } ] }
+    "h": { "expr": "max(edge0+9*pitch, 10) - round(max(max(0, i*4+(max(edge0+9*pitch, 10)-100)*26/90), edge0+i*pitch))" } } ] } ] }
 ```
 
 `edge0` and `pitch` are two ordinary bound scalars, pushed once and shared
 by every instance (`edge0+9*pitch` is the rail); `i` alone picks out which
-slat's own edge the expressions compute for it. Nine slats now cost two
-state pushes on a value change, not nine (`UI-47`).
+slat's own edge the expressions compute for it. Nine slats cost two state
+pushes on a value change, not nine.
 
 ### Lists
 
@@ -987,13 +1006,12 @@ A binding may **ease** its own value (`UI-49`):
 
 ```json
 { "t": "bar", "value": { "$": "level", "ease": { "curve": "bounce", "ms": 600 } } }
-{ "repeat": { "count": 16, "binding": { "value": { "$": "levels", "ease": "follow" } } } }
+{ "t": "repeat", "count": 16, "binding": { "value": { "$": "levels", "ease": "follow" } }, "children": [] }
 ```
 
-`ease` sits on a `value`, an `h` or a `rotate` (either arm) or a
-`repeat.binding` entry;
-every expression and `points` coordinate reading that entry's name reads
-the eased value. `curve` is one of `linear`, `ease_in`, `ease_out`,
+`ease` sits on a `value`, an `h` or a `rotate` (either arm) or a repeat's
+`binding` entry; every expression and `points` coordinate reading that
+entry's name reads the eased value. `curve` is one of `linear`, `ease_in`, `ease_out`,
 `ease_in_out`, `overshoot`, `bounce`, `step` (default `ease_out`), `ms` is
 0-2000 (default 300), and `"follow"` sweeps for one update interval (the
 `follow` role). Without `ease` a bar, a slider, an `h`, a `rotate` or a name snaps; an

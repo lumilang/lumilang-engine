@@ -19,7 +19,7 @@ pos past 64%.
 Until this module's own top_expr() existed, this file (as
 blinds_physics.py, lumilang/examples/window-blinds-bound-height/) computed
 every slat height server-side and pushed N per-slat state values (issue
-#787). UI-47's `repeat` + UI-41's expr-bound `h` move that max()
+#787). UI-51's `repeat` + UI-41's expr-bound `h` move that max()
 recurrence onto the device instead - generate.py's slat template runs
 top_expr()'s string once per document, and every slat instance evaluates
 it itself from `i` (bound by `repeat`) and two scalars, `edge0` and
@@ -37,7 +37,7 @@ device than UI-41's own note pictured ("rail/tilt" as the two scalars,
 `cos(tilt)` evaluated on-device) - `pitch` folds `cos(tilt)` in here
 instead. What stays genuinely device-side and per-instance is the
 `max()` collection logic itself (`top_expr()`'s own string), which
-is the actual capability UI-47/UI-41 exist to prove; `edge0`/`pitch` are
+is the actual capability UI-51/UI-41 exist to prove; `edge0`/`pitch` are
 the same class of scalar reduction `rail` already was (UI-41's own note:
 "`rail_y` computed from `drop`, pushed as `rail`" - not a raw state
 value either). See the PR description for the instruction count itself.

@@ -65,8 +65,8 @@ this and see what it looks like".
   and a smaller panel is told which parts to drop. Its `NOTES.md` has the
   three rules and what adapting costs in DRAM.
 - `window-blinds/` — a motorised venetian blind, and the caller `repeat`
-  (UI-47) and expr-bound `h` (UI-41) were both built for: nine slats from
-  one `repeat` template, each computing its own edge on the device from
+  (UI-51) and expr-bound `h` (UI-41) were both built for: nine slats from
+  one `repeat` node, each computing its own edge on the device from
   `i` and two bound scalars, so the blind moves continuously (46/51 and
   46/46 distinct pictures over a full drop/tilt sweep; the stack stops
   squeezing in the last 10% of travel) instead of popping between held
@@ -99,9 +99,9 @@ this and see what it looks like".
 - `sunburst/` — a sun/flower disc: `N_PETALS` trapezoid petals, each a
   4-point `polygon` of polar points turned into place by `rotate`
   (UI-50), plus a plain `box` disc drawn after them so its z-order covers
-  their inner ends. The template is a `box` wrapping the petal and a
-  tip-mark `line`, both reading `value` - this instance's slot of
-  `levels` through `repeat.binding` (UI-47, POC), eased with `"ease":
+  their inner ends (placed by `at`). A `repeat` node (UI-51) holds the
+  petal and a tip-mark `line`, both reading `value` - this instance's
+  slot of `levels` through the repeat's `binding`, eased with `"ease":
   "follow"` (UI-49), one animation per petal for both shapes.
   `sunburst.sequence.json` is a synthetic per-petal envelope follower
   (fast attack, slower decay - `NOTES.md` says so plainly), not a decoded

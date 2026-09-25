@@ -174,27 +174,45 @@ static bool each_may_wrap(const cost_ctx_t *cc, lumiv_t node)
     return cc->any_wrap && node_or_class_states(cc->styles, node, states_wrap);
 }
 
+/* One node's own widgets and bytes. A `button` or an `arc` carrying `text`
+ * is TWO widgets: build() centres a label inside it and the pool pays for
+ * both, even when the text is a binding that may resolve to nothing. */
+static size_t own_cost(int type, lumiv_t text, int *nodes)
+{
+    *nodes += 1;
+    size_t own = node_bytes(type);
+    if (type == LUMIVV_LABEL) own += text_bytes(text);
+    if (lumiv_ok(text) && (type == LUMIVV_BUTTON || type == LUMIVV_ARC)) {
+        *nodes += 1;
+        own += node_bytes(LUMIVV_LABEL) + text_bytes(text);
+    }
+    return own;
+}
+
+static size_t cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes);
+
+/* A `repeat` is no widget: its children, `count` times. @req UI-51 */
+static size_t cost_repeat(const cost_ctx_t *cc, lumiv_t node, lumiv_t kids, int *nodes)
+{
+    int one = 0;
+    size_t each_bytes = 0;
+    LUMIV_FOREACH(k, kids) each_bytes += cost_walk(cc, k, &one);
+    *nodes += one * repeat_count(node);
+    return (size_t) repeat_count(node) * each_bytes;
+}
+
 static size_t cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes)
 {
     if (!lumiv_is_obj(node)) return 0;
     lumiv_t t = lumiv_get(node, LUMIK_T);
     int type = lumiv_is_str(t) ? lumiv_vocab(t) : -1;
     lumiv_t text = lumiv_get(node, LUMIK_TEXT);
-
-    *nodes += 1;
-    size_t own = node_bytes(type);
-    if (type == LUMIVV_LABEL) own += text_bytes(text);
-
-    /* A `button` or an `arc` carrying `text` is TWO widgets: build() centres a
-     * label inside it and the pool pays for both. Counted even when the text is
-     * a binding that may resolve to nothing - a ceiling that depended on the
-     * state would not be a ceiling. */
-    if (lumiv_ok(text) && (type == LUMIVV_BUTTON || type == LUMIVV_ARC)) {
-        *nodes += 1;
-        own += node_bytes(LUMIVV_LABEL) + text_bytes(text);
-    }
-
     lumiv_t kids = lumiv_get(node, LUMIK_CHILDREN);
+
+    if (type == LUMIVV_REPEAT) return cost_repeat(cc, node, kids, nodes);
+
+    size_t own = own_cost(type, text, nodes);
+
     lumiv_t each = lumiv_get(node, LUMIK_EACH);
     if (lumiv_is_obj(each) && lumiv_is_arr(kids) && lumiv_len(kids)) {
         lumiv_t mx = lumiv_get(each, LUMIK_MAX);

@@ -18,7 +18,7 @@ plus a generated wave along the top — rippling every frame.
 
 ## What it costs
 
-Measured directly: 3,014 B live / 3,917 B at its peak of this document's
+Measured directly: 3,006 B live / 3,917 B at its peak of this document's
 own memory, plus 9,648 B used / 10,376 B at its own high-water mark of
 LVGL's shared pool.
 

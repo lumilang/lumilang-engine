@@ -6,7 +6,7 @@
  * wired in); run by hand: `node lumilang/test_lumilangcheck_js.mjs`. */
 import fs from "fs";
 import path from "path";
-import { check, checkSchema, checkEase, checkLine, checkHExpr } from "./lumilangcheck.js";
+import { check, checkSchema, checkEase, checkLine, checkHExpr, checkRepeat, checkAt } from "./lumilangcheck.js";
 
 const HERE = new URL(".", import.meta.url).pathname;
 let crashed = 0;
@@ -60,12 +60,12 @@ for (const c of JSON.parse(fs.readFileSync(`${HERE}fixtures/ease_cases.json`, "u
   }
 }
 
-/* The same cases, reduced the same way, as test_lumilang.py's test_shape_rule. @req UI-50 */
+/* The same cases, reduced the same way, as test_lumilang.py's test_shape_rule. @req UI-50 @req UI-51 */
 let shapeWrong = 0;
-for (const c of JSON.parse(fs.readFileSync(`${HERE}fixtures/shape_cases.json`, "utf8"))) {
+for (const c of JSON.parse(fs.readFileSync(`${HERE}fixtures/geometry_cases.json`, "utf8"))) {
   const found = [];
   checkSchema(c.doc, found);
-  if (!found.length) for (const f of [checkLine, checkHExpr, checkEase]) f(c.doc, found);
+  if (!found.length) for (const f of [checkLine, checkHExpr, checkEase, checkRepeat, checkAt]) f(c.doc, found);
   const kinds = new Set(found.map(([k]) => k));
   const got = ["schema", "budget", "ease", "warn"].find((k) => kinds.has(k)) || "ok";
   if (got !== c.expect) {

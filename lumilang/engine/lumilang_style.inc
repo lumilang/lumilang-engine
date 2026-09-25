@@ -407,24 +407,11 @@ typedef struct line_draw_s {
      * owner, no other lifetime (#739/#742). */
     line_pt_expr_t *pt_expr;
     uint8_t n_pt_expr;
-    /* POC only (UI-47 exploration): this line's own `repeat` instance
-     * identity, captured once at build (line_draw_init(), lumilang_build.inc)
-     * so `poc_ri`/`poc_rtotal` (lumilang_internal.h's PT_EXPR_RESERVED) stay
-     * correct across every LATER re-evaluation too - line_pt_expr_apply()
-     * below reads it, not just the build-time lc that already had it.
-     * Without this, a tick-driven line referencing poc_ri would divide by
-     * a stale poc_rtotal=0 on its very first animated frame - found while
-     * building the pulse-ring's own tick animation. */
-    bool poc_in_repeat;
-    int32_t poc_repeat_i, poc_repeat_total;
-    /* POC only (UI-47): this instance's own `repeat.binding` dict, captured
-     * alongside poc_repeat_i/poc_repeat_total above for the identical
-     * reason - patch_line_points_expr() (lumilang.c) restores all four onto
-     * its own shared ctx_t before calling ctx_expr_lookup() through it, so
-     * a `value`/`offset` name resolves against THIS instance's array slot
-     * on every later patch, not just the initial build. lumiv_none() outside
-     * a repeat, or a repeat with no `binding`. */
-    lumiv_t poc_repeat_binding;
+    /* The `repeat` instance this line was built in (lumiv_none() outside one):
+     * a later tick, resize or patch reads its binding names in that
+     * instance's slot. @req UI-51 */
+    lumiv_t repeat_binding;
+    uint8_t repeat_i;
     /* true: at least one pt_expr entry references `tick`, so line_pt_expr_run()
      * runs the whole line off one per-frame anim rather than a patch entry -
      * see LUMIP_VALUE_LINE_POINTS's own comment (lumilang_prop.inc) for why a
@@ -1042,16 +1029,6 @@ typedef struct {
     uint32_t period_ms;
     lumiexpr_lookup_fn inner;
     void *inner_user;
-    /* POC only (UI-47 exploration, lumilang/examples/sunburst/NOTES.md): the
-     * enclosing `repeat` instance's own i/total, for `poc_ri`/`poc_rtotal`
-     * below. Zero-valued by every OTHER caller's compound literal (no
-     * `.in_repeat` field given) - harmless, since only a repeat instance's
-     * own subtree ever references these reserved names. Set from `ld`'s
-     * own build-time capture on every call, tick-driven or patch-driven
-     * (line_pt_expr_apply() below), so it stays correct across later
-     * re-evaluation too, not just the initial build. */
-    bool in_repeat;
-    int32_t repeat_i, repeat_total;
 } pt_expr_lookup_ctx_t;
 
 /* The other axis's absolute size, as percent of this one - `vw` used on
@@ -1100,24 +1077,6 @@ static double pt_expr_progress_value_ctx(const pt_expr_lookup_ctx_t *lc)
     return pt_expr_progress_value(lc->tick, lc->period_ms);
 }
 
-/* POC only - not a decided capability (lumilang/CLAUDE.md's POC discipline,
- * lumilang/examples/sunburst/NOTES.md). Answers the round's own question:
- * does an enclosing `repeat`'s `i`/`total` reach a `line.points` each-block
- * expression? Confirmed by source reading that it did not (resolve_h()
- * reads c->repeat_i/repeat_total; the each-block lumiexpr_eval() call sites
- * never did) and by a real render (three repeat instances drew identical
- * geometry). These two resolvers are the fix: the same reserved-identifier
- * extension point `vw`/`vh`/`mm`/`pct` already use, not a new mechanism. */
-static double pt_expr_poc_ri_value(const pt_expr_lookup_ctx_t *lc)
-{
-    return lc->in_repeat ? (double) lc->repeat_i : 0.0;
-}
-
-static double pt_expr_poc_rtotal_value(const pt_expr_lookup_ctx_t *lc)
-{
-    return lc->in_repeat ? (double) lc->repeat_total : 0.0;
-}
-
 /* One entry per reserved identifier, its own resolver - the same
  * table-driven shape `PXD_SUFFIXES` (above) already uses for desugaring,
  * applied here to keep `pt_expr_lookup()` itself a single scan rather
@@ -1127,7 +1086,6 @@ static const struct { const char *name; unsigned len;
     { "vw", 2, pt_expr_vw_value }, { "vh", 2, pt_expr_vh_value },
     { "mm", 2, pt_expr_mm_value }, { "pct", 3, pt_expr_pct_value },
     { "progress", 8, pt_expr_progress_value_ctx },
-    { "poc_ri", 6, pt_expr_poc_ri_value }, { "poc_rtotal", 10, pt_expr_poc_rtotal_value },
 };
 #define PT_EXPR_N_RESERVED (sizeof(PT_EXPR_RESERVED) / sizeof(PT_EXPR_RESERVED[0]))
 
@@ -1240,9 +1198,7 @@ static bool line_pt_expr_apply(line_draw_t *ld, int32_t w, int32_t h,
         line_pt_expr_t *pe = &ld->pt_expr[k];
         pt_expr_lookup_ctx_t lc = { .box_w = w, .box_h = h, .axis = pe->coord,
                                     .tick = tick, .period_ms = pe->period_ms,
-                                    .inner = lookup, .inner_user = user,
-                                    .in_repeat = ld->poc_in_repeat, .repeat_i = ld->poc_repeat_i,
-                                    .repeat_total = ld->poc_repeat_total };
+                                    .inner = lookup, .inner_user = user };
         uint8_t n = pe->count ? pe->count : 1;
         for (uint8_t j = 0; j < n; j++) {
             int32_t i = (n == 1) ? pe->pt_idx : j;
@@ -1258,12 +1214,11 @@ static bool line_pt_expr_apply(line_draw_t *ld, int32_t w, int32_t h,
 
 /* line_pt_expr_apply()'s lookup for the tick and resize triggers below:
  * `ld`'s own build-time repeat identity stands in for the ctx_t neither
- * has (lumilang_live_state_lookup(), lumilang_internal.h). @req UI-47 */
+ * has (lumilang_live_state_lookup(), lumilang_internal.h). @req UI-51 */
 static double line_pt_expr_tick_lookup(void *user, const char *name, unsigned len, bool *found)
 {
     const line_draw_t *ld = (const line_draw_t *) user;
-    return lumilang_live_state_lookup(ld->poc_in_repeat ? ld->poc_repeat_binding : lumiv_none(),
-                                   ld->poc_repeat_i, name, len, found);
+    return lumilang_live_state_lookup(ld->repeat_binding, ld->repeat_i, name, len, found);
 }
 
 /* The tick and resize triggers' shared step: every run re-read, repainted if it moved. */

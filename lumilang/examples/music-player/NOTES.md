@@ -51,10 +51,10 @@ point of this example.
   `line.points` — a real, distinct gap from the missing-positioning one
   above, not just a restatement of it.
 
-  PR #829 prototypes two POC fixes for the general "N things around a
-  circle" gap this points at: `poc_ri`/`poc_rtotal` (closes the exact gap
-  above) and `repeat.poc_radial` (positions real boxes, not just lines, on
-  a circle) — both real, rendered, neither decided.
+  UI-50/UI-51 close the general "N things around a circle" gap this points
+  at: a `repeat` node's `i` reaches every expression in its subtree,
+  `rotate` turns a shape into place, and `at: {radius, angle}` puts a box
+  on a circle.
 - **The icon row (heart, stats, download, comment).** Checked by
   rendering all 70 codepoints this build's icon font actually carries
   (`panel/main/theme/icons_regular_24.c`'s own header: a curated Phosphor

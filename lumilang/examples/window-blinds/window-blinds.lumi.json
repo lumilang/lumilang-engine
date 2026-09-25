@@ -101,27 +101,30 @@
             "h": 100,
             "children": [
               {
-                "t": "col",
-                "repeat": {
-                  "count": 9
-                },
-                "w": "fill",
-                "h": "fill",
-                "gap": 0,
+                "t": "repeat",
+                "count": 9,
                 "children": [
                   {
-                    "t": "box",
-                    "h": {
-                      "expr": "max(max(0, i*4+(max(edge0+9*pitch, 10)-100)*26/90), edge0+i*pitch)"
-                    }
-                  },
-                  {
-                    "t": "box",
-                    "id": "slat",
-                    "s": "slat",
-                    "h": {
-                      "expr": "max(edge0+9*pitch, 10) - round(max(max(0, i*4+(max(edge0+9*pitch, 10)-100)*26/90), edge0+i*pitch))"
-                    }
+                    "t": "col",
+                    "w": "fill",
+                    "h": "fill",
+                    "gap": 0,
+                    "children": [
+                      {
+                        "t": "box",
+                        "h": {
+                          "expr": "max(max(0, i*4+(max(edge0+9*pitch, 10)-100)*26/90), edge0+i*pitch)"
+                        }
+                      },
+                      {
+                        "t": "box",
+                        "id": "slat",
+                        "s": "slat",
+                        "h": {
+                          "expr": "max(edge0+9*pitch, 10) - round(max(max(0, i*4+(max(edge0+9*pitch, 10)-100)*26/90), edge0+i*pitch))"
+                        }
+                      }
+                    ]
                   }
                 ]
               }

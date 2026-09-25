@@ -31,9 +31,17 @@
         "h": "40mm",
         "children": [
           {
-            "t": "box",
-            "w": "40mm",
-            "h": "40mm",
+            "t": "repeat",
+            "count": 16,
+            "binding": {
+              "value": {
+                "$": "levels",
+                "ease": "follow"
+              },
+              "offset": {
+                "$": "offsets"
+              }
+            },
             "children": [
               {
                 "t": "line",
@@ -91,34 +99,17 @@
                   "expr": "i*360/total"
                 }
               }
-            ],
-            "repeat": {
-              "count": 16,
-              "binding": {
-                "value": {
-                  "$": "levels",
-                  "ease": "follow"
-                },
-                "offset": {
-                  "$": "offsets"
-                }
-              }
-            }
+            ]
           },
           {
-            "t": "col",
-            "w": "40mm",
-            "h": "40mm",
-            "align": "center",
-            "justify": "center",
-            "children": [
-              {
-                "t": "box",
-                "id": "disc",
-                "s": "disc",
-                "w": "23mm",
-                "h": "23mm"
-              }
+            "t": "box",
+            "id": "disc",
+            "s": "disc",
+            "w": "23mm",
+            "h": "23mm",
+            "at": [
+              50,
+              50
             ]
           }
         ]

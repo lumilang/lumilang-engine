@@ -181,22 +181,12 @@ typedef struct {
     lumilang_report_t *rep;
     /* Where a name a widget keeps has been copied to. See name_of(). */
     struct names_s *names;
-    /* A `repeat` template's own instance identity (UI-47): saved/restored
-     * round build_repeat()'s loop the same way grid_cols/etc. already are.
-     * Distinct from `scope`/`scope_idx` above - those name an `each` LIST
-     * item, bound from the STATE and realised outside the normal build()
-     * recursion (lumilang_virt.inc); `repeat` is document-author-time and
-     * built inline, through this same ctx_t, so it gets its own fields
-     * rather than overloading those. `in_repeat` is false at the top of
-     * every build; nested `repeat` is refused by lumilangcheck.py before a
-     * document reaches here. */
+    /* The `repeat` instance being built (UI-51), saved and restored round
+     * build_repeat() as the grid cursor is; apart from `scope`, an `each`
+     * item realised outside this recursion. `repeat_binding` is its
+     * `binding` dict, lumiv_none() when it has none. */
     bool in_repeat;
     int32_t repeat_i, repeat_total;
-    /* POC only (UI-47): this repeat's own `binding` dict (lumilang.schema.json),
-     * saved/restored the same way - ctx_expr_lookup() below checks it before
-     * falling to plain state, so an entry's own name resolves to that
-     * array's `repeat_i`-th element in any expression in this instance's
-     * subtree. lumiv_none() outside a `repeat` with no `binding`. */
     lumiv_t repeat_binding;
     /* Building the hidden `@@TEMPLATE` copy (lumilang/TREEDUMP.md). It binds item
      * 0; the template's ids do not. @req UI-15 */
@@ -253,12 +243,9 @@ static void ease_track(uint16_t binding, int32_t inst, double v, bool name);
 static double ease_live(uint16_t binding, int32_t inst, double raw);
 static double ease_name(uint16_t entry, int32_t inst, double raw);
 
-/* POC only (UI-47): a `repeat.binding` dict's own entries, checked before
- * the plain state fallback below - `name` matched against the dict's own
- * keys, and a hit resolved as THAT entry's `$`-named state array indexed by
- * `repeat_i`. Takes the three fields rather than a `ctx_t` so a caller with
- * none - lumilang_live_state_lookup() - resolves the same binding from
- * a `line`'s own build-time capture. */
+/* A repeat's `binding` entry named `name`: its `$` array at `repeat_i`.
+ * Fields, not a ctx_t, so lumilang_live_state_lookup() can call it from a
+ * line's own build-time capture. @req UI-51 */
 static double repeat_binding_lookup(lumiv_t binding, int32_t repeat_i, lumiv_t state,
                                     const char *name, unsigned len, bool *found)
 {
@@ -278,7 +265,7 @@ static double repeat_binding_lookup(lumiv_t binding, int32_t repeat_i, lumiv_t s
  * through to plain state (the same state `bound()`/`bound_value()` already
  * read). `ctx_expr_lookup()` below is the `lumiexpr_lookup_fn` (lumilang_expr.h)
  * wrapping it directly; `expr_binding_lookup()` further down wraps it too,
- * adding only its own `unresolved` flag on the fallback. @req UI-43 @req UI-47 */
+ * adding only its own `unresolved` flag on the fallback. @req UI-43 @req UI-51 */
 static double ctx_or_binding_lookup(const ctx_t *c, const char *name, unsigned len, bool *found)
 {
     if (c->in_repeat && lumiv_ok(c->repeat_binding)) {
@@ -301,7 +288,7 @@ static double ctx_expr_lookup(void *user, const char *name, unsigned len, bool *
  * Both triggers recompute EVERY dynamic run on the line; through a flat
  * state lookup, a binding name (no top-level key) read 0 on every frame
  * once any other point on the line used `progress` or a geometry name.
- * @req UI-43 @req UI-47 */
+ * @req UI-43 @req UI-51 */
 static double lumilang_live_state_lookup(lumiv_t binding, int32_t repeat_i,
                                       const char *name, unsigned len, bool *found);
 
@@ -345,7 +332,7 @@ static double expr_binding_lookup(void *user, const char *name, unsigned len, bo
  * (bound_value()) - the one place this logic lives. @req UI-41 */
 /* `i`/`total`: the caller's job to supply, 0 outside a `repeat` (moot -
  * lumilangcheck.py refuses either name in an `h`-expr there) and the real
- * index/count inside one (UI-47). `tick` stays 0 always: no per-frame
+ * index/count inside one (UI-51). `tick` stays 0 always: no per-frame
  * trigger exists for `h` either way. */
 /* The EXPR arm as a double, false on a compile error or an unresolved name;
  * `*reads` (may be NULL) whether it names anything, so a patch must re-read it. */

@@ -434,9 +434,9 @@ static void reason_screen(lv_obj_t *scr, esp_err_t refused, esp_err_t restore)
  * @req UI-41 */
 /* The EXPR arm (bound_expr_value()) is handled here too, schema-safe not a
  * second trap: scoped to $defs/bound_size alone, so `val` is only ever
- * expr-shaped from LUMIP_HEIGHT - the one caller `i`/`total` (UI-47) mean
+ * expr-shaped from LUMIP_HEIGHT - the one caller `i`/`total` (UI-51) mean
  * anything to, so it alone calls this directly; bound_value() below is
- * every other kind's unchanged 2-arg call. @req UI-47 */
+ * every other kind's unchanged 2-arg call. @req UI-51 */
 static int32_t bound_value_it(const ctx_t *c, lumiv_t val, int32_t i, int32_t total)
 {
     lumiv_t a = lumiv_get(val, LUMIK_MIN);
@@ -752,16 +752,8 @@ static void patch_line_points_expr(lumip_entry_t *e, ctx_t *c, int *moved)
     if (!ld || !ld->pt_expr) return;
     int32_t w, h;
     line_box(ld, &w, &h);
-    /* `c` is one shared ctx_t for the whole patch pass, not the one
-     * build_repeat() had live for THIS line's own instance (that loop is
-     * long finished) - restore its repeat identity from `ld`'s own
-     * build-time capture (lumilang_build.inc's line_draw_init(), the same
-     * fix poc_repeat_i/poc_repeat_total already needed) so
-     * ctx_expr_lookup()'s repeat_binding branch resolves `value`/`offset`
-     * against THIS instance's array slot rather than falling through to
-     * plain (and here undeclared) top-level state. @req UI-47 */
-    repeat_scope_t rs = { ld->poc_in_repeat, ld->poc_repeat_i, ld->poc_repeat_total,
-                          ld->poc_repeat_binding };
+    /* The pass shares one ctx_t: put this line's own repeat instance in it. */
+    repeat_scope_t rs = { lumiv_ok(ld->repeat_binding), ld->repeat_i, 0, ld->repeat_binding };
     repeat_scope_swap(c, &rs);
     bool moved_pts = line_pt_expr_apply(ld, w, h, lv_tick_get(), ctx_expr_lookup, (void *) c);
     repeat_scope_swap(c, &rs);
@@ -812,7 +804,7 @@ static void patch_height_value(lumip_entry_t *e, int32_t v, int *moved)
 
 /* An LUMIP_HEIGHT's or LUMIP_VALUE_LINE_ROTATE's value, read in the `repeat`
  * instance its entry was built in: that instance's `i`/`total` and
- * `repeat.binding` slot. @req UI-47 @req UI-49 @req UI-50 */
+ * `repeat.binding` slot. @req UI-49 @req UI-50 @req UI-51 */
 static double entry_value(const lumip_entry_t *e, ctx_t *c, lumiv_t binding)
 {
     int32_t ri, rt;
@@ -904,7 +896,7 @@ static bool ease_feeds(const ease_slot_t *s, const lumip_entry_t *e)
         lumip_repeat_unpack(e->anim_target, &ri, &rt, &rb);
     if (s->name && e->kind == LUMIP_VALUE_LINE_POINTS) {
         const line_draw_t *ld = line_draw_of(e->obj);
-        return ld && ld->poc_in_repeat && ld->poc_repeat_i == s->inst;
+        return ld && lumiv_ok(ld->repeat_binding) && ld->repeat_i == s->inst;
     }
     if (s->name) return rb && ri == s->inst;
     return e->binding == s->binding && ri == s->inst;

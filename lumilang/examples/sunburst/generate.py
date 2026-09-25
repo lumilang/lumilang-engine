@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Generate sunburst.lumi.json - sixteen instances of one `repeat`
-template (UI-47), each reading its own `value` and `offset` out of two
-state arrays through `repeat.binding`. Each instance is a `box` holding a
-`polygon` petal and a `line` peak, both drawn once at three
+"""Generate sunburst.lumi.json - sixteen instances of one `repeat` node
+(UI-51), each reading its own `value` and `offset` out of two state arrays
+through its `binding`. Each instance is a `polygon` petal and a `line`
+peak, siblings in the dial's box, both drawn once at three
 o'clock and turned into place by `"rotate": {"expr": "i*360/total"}`
 (UI-50), with every point polar from the box centre.
 
@@ -72,40 +72,25 @@ def build_doc():
                     "t": "box", "id": "sunburst_box", "w": DIAL_MM, "h": DIAL_MM,
                     "children": [
                         {
-                            "t": "box", "w": DIAL_MM, "h": DIAL_MM,
+                            # `value`/`offset` name this instance's slot of
+                            # each array in both shapes; `value` eases over
+                            # one update interval (UI-49).
+                            "t": "repeat", "count": N_PETALS,
+                            "binding": {
+                                "value": {"$": "levels", "ease": "follow"},
+                                "offset": {"$": "offsets"},
+                            },
                             "children": [
                                 {"t": "line", "s": "peak", "w": DIAL_MM, "h": DIAL_MM,
                                  "points": _peak_points(), "rotate": _TURN},
                                 {"t": "polygon", "s": "petal", "w": DIAL_MM, "h": DIAL_MM,
                                  "points": _petal_points(), "rotate": _TURN},
                             ],
-                            # POC only (UI-47): `value`/`offset` name this
-                            # instance's slot of each array in both shapes;
-                            # `value` eases over one update interval (UI-49).
-                            "repeat": {
-                                "count": N_PETALS,
-                                "binding": {
-                                    "value": {"$": "levels", "ease": "follow"},
-                                    "offset": {"$": "offsets"},
-                                },
-                            },
                         },
-                        # Drawn after the repeated instances - a later
-                        # sibling paints on top, covering the petals' inner
-                        # ends. `box` has no layout of its own (unlike
-                        # `col`/`row`), so a smaller child sits at the
-                        # box's own origin, not centred - wrapped in a
-                        # `col` the same DIAL_MM size as the repeated
-                        # instances (so IT overlays them the same trivial
-                        # way clock-face's own same-sized `line` siblings
-                        # do), whose own align/justify centres the actual,
-                        # smaller disc.
-                        {"t": "col", "w": DIAL_MM, "h": DIAL_MM,
-                         "align": "center", "justify": "center",
-                         "children": [
-                             {"t": "box", "id": "disc", "s": "disc",
-                              "w": "23mm", "h": "23mm"},
-                         ]},
+                        # After the petals, so it covers their inner ends;
+                        # `at` centres it in the box (UI-51).
+                        {"t": "box", "id": "disc", "s": "disc",
+                         "w": "23mm", "h": "23mm", "at": [50, 50]},
                     ],
                 },
             ],

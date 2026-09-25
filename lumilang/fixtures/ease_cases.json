@@ -161,32 +161,35 @@
     "t": "col",
     "children": [
      {
-      "t": "box",
-      "repeat": {
-       "count": 16,
-       "binding": {
-        "level": {
-         "$": "levels",
-         "ease": "follow"
-        }
+      "t": "repeat",
+      "count": 16,
+      "binding": {
+       "level": {
+        "$": "levels",
+        "ease": "follow"
        }
       },
       "children": [
        {
-        "t": "line",
-        "w": 40,
-        "h": 40,
-        "points": [
-         [
-          0,
-          0
-         ],
-         [
-          {
-           "expr": "level"
-          },
-          50
-         ]
+        "t": "box",
+        "children": [
+         {
+          "t": "line",
+          "w": 40,
+          "h": 40,
+          "points": [
+           [
+            0,
+            0
+           ],
+           [
+            {
+             "expr": "level"
+            },
+            50
+           ]
+          ]
+         }
         ]
        }
       ]
@@ -227,32 +230,35 @@
     "t": "col",
     "children": [
      {
-      "t": "box",
-      "repeat": {
-       "count": 16,
-       "binding": {
-        "level": {
-         "$": "levels",
-         "ease": "follow"
-        }
+      "t": "repeat",
+      "count": 16,
+      "binding": {
+       "level": {
+        "$": "levels",
+        "ease": "follow"
        }
       },
       "children": [
        {
-        "t": "line",
-        "w": 40,
-        "h": 40,
-        "points": [
-         [
-          0,
-          0
-         ],
-         [
-          {
-           "expr": "level"
-          },
-          50
-         ]
+        "t": "box",
+        "children": [
+         {
+          "t": "line",
+          "w": 40,
+          "h": 40,
+          "points": [
+           [
+            0,
+            0
+           ],
+           [
+            {
+             "expr": "level"
+            },
+            50
+           ]
+          ]
+         }
         ]
        }
       ]

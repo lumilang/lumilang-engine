@@ -262,30 +262,31 @@ def walk_doc(doc):
         yield from walk(root, path)
 
 
-# --- repeat (UI-47) -----------------------------------------------------
+# --- repeat (UI-51) -----------------------------------------------------
 
 def node_repeat_count(node):
-    """The literal `repeat.count` `node` asks for, or None when `node` is
-    not a `repeat` block - the one predicate every repeat-aware walk below
-    shares, so "is this a repeat template" is asked the same way
-    everywhere. Malformed/missing `count` is check_schema()'s problem, not
-    this function's: a document with either has already been refused by
-    the time any repeat-aware check below runs (main()'s own ordering)."""
-    r = node.get("repeat")
-    if not isinstance(r, dict):
+    """A `repeat` node's literal `count` (UI-51), or None for any other node -
+    the one predicate every repeat-aware walk shares. A malformed `count` is
+    check_schema()'s problem."""
+    if node.get("t") != "repeat":
         return None
-    c = r.get("count")
+    c = node.get("count")
     return c if isinstance(c, int) and not isinstance(c, bool) and c >= 0 else None
 
 
+def laid_out(kids):
+    """The siblings a parent lays out: a `repeat` node is its children,
+    `count` times over (UI-51)."""
+    out = []
+    for k in kids:
+        c = node_repeat_count(k)
+        out += laid_out(k.get("children", [])) * c if c is not None else [k]
+    return out
+
+
 def walk_repeat_aware(node, path="root", in_repeat=False):
-    """Like `walk()`, plus whether `node` sits at or under a `repeat`
-    template - self OR an ancestor, since UI-47's own `i`/`total` binding
-    reaches every level of the template's subtree, not just its own
-    properties. Kept separate from `walk()` rather than adding a third
-    yielded value to it: every existing caller of `walk()`/`walk_doc()`
-    unpacks a 2-tuple, and this is the one check (`check_h_expr`) that
-    needs the extra context."""
+    """Like `walk()`, plus whether `node` sits under a `repeat` node, whose
+    `i`/`total` reach every level of its subtree (UI-51)."""
     yield path, node, in_repeat
     child_in_repeat = in_repeat or node_repeat_count(node) is not None
     for i, child in enumerate(node.get("children", [])):
@@ -298,14 +299,9 @@ def walk_doc_repeat_aware(doc):
 
 
 def walk_repeat_mult(node, path="root", mult=1):
-    """Like `walk()`, plus how many real device-side copies of `node`'s own
-    properties exist - 1 outside any `repeat`, and `count` times whatever
-    the nearest enclosing `repeat` (including `node` itself) already
-    multiplies, since `repeat` is refused from nesting (check_repeat()) so
-    at most one `repeat` locus sits on any root-to-node path. Used by the
-    two budget checks that have to count a `repeat`'s expansion at its
-    real `count` rather than once per document node: count_nodes() (CAP-1,
-    the widget pool) and fastpath_verdict() (CAP-3, LUMILANG_FAST_ENTRIES)."""
+    """Like `walk()`, plus how many device-side copies of `node`'s own
+    properties exist: 1 outside any `repeat`, its `count` under one (they do
+    not nest). fastpath_verdict() (CAP-3) counts patch entries by it."""
     c = node_repeat_count(node)
     own_mult = mult * c if c is not None else mult
     yield path, node, own_mult
@@ -318,41 +314,34 @@ def walk_doc_repeat_mult(doc):
         yield from walk_repeat_mult(root, path, 1)
 
 
-def check_repeat(doc, problems):
-    """Two refusals `$defs/repeat`'s own `count` (a literal integer, 0..16)
-    cannot express, both a `repeat` template found already inside another
-    template's subtree:
-
-    - another `repeat` - UI-47 is deliberately a flat N-of-a-kind, not
-      nested generation; the renderer's own build_repeat() does not
-      re-enter itself.
-    - an `each` container's one row template - `each` realises its row
-      per STATE item outside the normal build() recursion
-      (lumilang_virt.inc), which has no `repeat` counterpart, and
-      instance_id_of() (lumilang_build.inc) has no way to compose an each
-      row's own `scope_idx` with a nested repeat's own `i` without
-      picking a winner - every repeat instance in the row would collide
-      on the same `<id>_<scope_idx>`, uicheck's check_ids sees as a
-      duplicate. UI-47.md's own note scopes `repeat` to one node's own
-      subtree, nothing wider - this is that scope, enforced.
-
-    A local walk, not walk_doc_repeat_aware(): that one tracks `repeat`
-    ancestry alone, and an `each` container's own boundary (`"each" in
-    node`) is a second, independent kind of ancestry this check needs and
-    no other repeat-aware walk does."""
-    def walk(node, path, in_repeat, in_each):
-        has_repeat = node_repeat_count(node) is not None
-        if has_repeat and (in_repeat or in_each):
-            where = "another repeat's template" if in_repeat else "an each container's row template"
-            problems.append(("schema", f"{path}: 'repeat' nested inside "
-                                       f"{where} is refused"))
-        child_in_repeat = in_repeat or has_repeat
-        child_in_each = in_each or isinstance(node.get("each"), dict)
+def walk_placed(doc):
+    """(path, node, parent, in_repeat, in_each) for every node: `parent` is
+    the node that lays it out - through any `repeat` - and the flags say
+    whether it sits under a repeat or an `each` row. @req UI-51"""
+    def walk(node, path, parent, in_repeat, in_each):
+        yield path, node, parent, in_repeat, in_each
+        is_repeat = node_repeat_count(node) is not None
         for i, child in enumerate(node.get("children", [])):
-            walk(child, f"{path}/{i}", child_in_repeat, child_in_each)
+            yield from walk(child, f"{path}/{i}", parent if is_repeat else node,
+                            in_repeat or is_repeat, in_each or isinstance(node.get("each"), dict))
 
     for path, root in roots(doc):
-        walk(root, path, False, False)
+        yield from walk(root, path, None, False, False)
+
+
+def check_repeat(doc, problems):
+    """What `$defs/node_repeat` cannot say: a repeat has a parent to expand
+    into (never a root), and does not nest - in another repeat, or in an
+    `each` row, which is realised outside the build recursion
+    (lumilang_virt.inc) where no `i` composes with the row's index. @req UI-51"""
+    for path, node, parent, in_repeat, in_each in walk_placed(doc):
+        if node_repeat_count(node) is None:
+            continue
+        if parent is None:
+            problems.append(("schema", f"{path}: a repeat has no parent to expand into"))
+        elif in_repeat or in_each:
+            where = "another repeat" if in_repeat else "an each container's row template"
+            problems.append(("schema", f"{path}: a repeat nested inside {where} is refused"))
 
 
 def _when_bindings(node):
@@ -751,23 +740,16 @@ def count_nodes(node):
     sweep angle. A 60-segment tick ring is one node here and one widget on the
     device, not sixty of either. @req UI-29
     """
+    kids = node.get("children", [])
+    c = node_repeat_count(node)
+    if c is not None:       # no widget of its own: its children, `count` times (UI-51)
+        return c * sum(count_nodes(k) for k in kids)
     own = 1
     if node.get("t") in ("button", "arc") and "text" in node:
         own += 1
-    kids = node.get("children", [])
     if "each" in node and kids:
         return own + each_window(node) * count_nodes(kids[0])
-    total = own
-    for k in kids:
-        # A `repeat` child (UI-47) costs its own subtree ONCE per `count` -
-        # the same "count the template once per max" discipline `each`
-        # already gets above, one level down (a sibling multiplier, not a
-        # child-of-container one). A malformed/missing `count` is
-        # check_schema()'s problem; node_repeat_count() returns None for
-        # it and this counts the (refused) document as written, at 1.
-        c = node_repeat_count(k)
-        total += count_nodes(k) * c if c is not None else count_nodes(k)
-    return total
+    return own + sum(count_nodes(k) for k in kids)
 
 
 def check_budget(doc, man, problems):
@@ -791,7 +773,7 @@ def check_budget(doc, man, problems):
 #: is for each_window(). The 20-node clamp+ternary+trig+mod worked example
 #: (test_lumilang_expr.c's fixture_parity()) this evaluator exists to let an
 #: author write is well under it; 64 leaves room for a repeat.binding
-#: expression chaining several named terms (UI-47) too.
+#: expression chaining several named terms (UI-51) too.
 EXPR_MAX_NODES = 64
 
 #: Mirrors panel/main/lumilang_expr.h's LUMIEXPR_MAX_NAMES/LUMIEXPR_NAME_LEN, for the
@@ -1204,7 +1186,7 @@ def _repeat_binding_names(path, node, declared, state, problems):
     """A `repeat.binding` dict's own entries, checked once here (each `$`
     target must be a real declared array) rather than once per place the
     name gets used - `check_bindings()`'s own docstring has the rest."""
-    b = (node.get("repeat") or {}).get("binding")
+    b = node.get("binding") if node.get("t") == "repeat" else None
     if not isinstance(b, dict):
         return frozenset()
     for name, entry in b.items():
@@ -1253,13 +1235,9 @@ def _check_node_bindings(path, n, inside, repeat_names, declared, state, problem
 
 
 def check_bindings(doc, state, problems):
-    """POC (UI-47, repeat.binding - lumilang/CLAUDE.md's POC discipline): a
-    `repeat.binding` dict's own key names (`value`/`offset`/whatever the
-    author picked) are reserved-in-scope for every lumilang_expr in that
-    template's own subtree, resolved per-instance by ctx_expr_lookup()
-    (lumilang_internal.h) - not real state keys, so they are tracked
-    separately from `declared` rather than added to it, the same "own
-    name, own rule" shape `scoped`'s "." already has below."""
+    """A repeat's `binding` names (UI-51) are in scope for every expression in
+    its subtree, resolved per instance by ctx_expr_lookup() - not state keys,
+    so tracked apart from `declared`, as an `each` item's `.` is."""
     declared = _check_reserved_name_collisions(state, problems)
     scoped = set()      # paths under an `each`, where `.field` is an item's
 
@@ -1320,7 +1298,7 @@ def check_percent(doc, problems):
     overflow may be one pixel a person accepted. It is loud because the
     alternative was silent."""
     for path, raw in walk_doc(doc):
-        kids = raw.get("children", [])
+        kids = laid_out(raw.get("children", []))
         # Read through the classes the node names (UI-19): a row whose `gap`
         # or whose children's `w` come from a class overflows the same way one
         # that writes them out does.
@@ -1370,13 +1348,13 @@ def check_grow_axis(doc, problems):
     pixels, silent everywhere a tree dump or a determinism check would
     have looked - was silent."""
     for path, raw in walk_doc(doc):
-        kids = raw.get("children", [])
+        kids = laid_out(raw.get("children", []))
         for i, kid in enumerate(kids):
             k = _patched(doc, kid, None)
             kt = k.get("t")
             if kt not in ("row", "col") or "cols" in k:
                 continue
-            grandkids = kid.get("children", [])
+            grandkids = laid_out(kid.get("children", []))
             if not any(_patched(doc, gk, None).get("grow") is not None for gk in grandkids):
                 continue
             axis = "w" if kt == "row" else "h"
@@ -1481,7 +1459,7 @@ def _grid_rows(doc, node, cls, cols):
     """Rows the children need, counted the way lumilang.c places them: a child
     whose span does not fit what is left of the line starts the next line."""
     row = col = 0
-    kids = node.get("children", [])
+    kids = laid_out(node.get("children", []))
     n = node["each"].get("max", 16) if "each" in node and kids else None
     seq = [kids[0]] * n if n is not None else kids
     for k in seq:
@@ -1504,7 +1482,7 @@ def _grid_findings(doc, n, cls, path):
     patch creates - which is the difference between saying a thing once and
     saying it seven times."""
     out = []
-    kids = n.get("children", [])
+    kids = laid_out(n.get("children", []))
     e = _patched(doc, n, cls)
     cols = e.get("cols")
 
@@ -1595,8 +1573,8 @@ def check_grid(doc, problems):
         # A size class is worth a second reading of this container when
         # anything it reads is patched for it - on the node, on a child, or
         # inside a class either of them names (UI-19).
-        whens = [n.get("when", {})] + [k.get("when", {}) for k in n.get("children", [])]
-        for node in [n] + n.get("children", []):
+        whens = [n.get("when", {})] + [k.get("when", {}) for k in laid_out(n.get("children", []))]
+        for node in [n] + laid_out(n.get("children", [])):
             whens += [b.get("when", {}) for b in _all_class_bodies(doc, node)]
             # A `when` that swaps `s` is itself a reason to read this
             # container again for that size class, even when neither the node
@@ -2089,6 +2067,12 @@ def _bound(v):
     return isinstance(v, dict) and isinstance(v.get("expr"), str)
 
 
+def _constant_expr(v):
+    """An `expr` naming no state (`i`/`total` and arithmetic): a shape's
+    `rotate` of this kind is computed once, at build, and records nothing."""
+    return isinstance(v.get("expr"), str) and not _expr_names(v["expr"])
+
+
 def fastpath_verdict(doc):
     """Whether a state-only change to this document patches the widgets that
     moved or rebuilds the whole tree, decided from the document alone.
@@ -2110,13 +2094,9 @@ def fastpath_verdict(doc):
     there is nothing to patch. That one depends on the state, not the
     document, and is named in SPEC.md section 13 rather than counted here.
 
-    `mult` (UI-47, `walk_doc_repeat_mult()`) is how many real lumip_entry_t
-    slots one bound property on `n` actually costs: `repeat`'s own
-    per-instance patching means a bound `h` inside (or on) a `repeat`
-    template records once PER INSTANCE (resolve_h(), lumilang_build.inc), not
-    once for the template node the document text shows - the same
-    under-count `each_window()`'s own CAP-1 accounting exists to avoid
-    for the widget pool, one budget over.
+    `mult` (`walk_doc_repeat_mult()`) is how many lumip_entry_t slots one bound
+    property on `n` costs: under a `repeat` node it records once per
+    instance (UI-51).
     """
     blockers, patchable, conditions, condition_weight = [], 0, [], 0
     if doc.get("layers"):
@@ -2133,8 +2113,8 @@ def fastpath_verdict(doc):
                 blockers.append(f"{path}: `on.{trig}.emit` is bound out of the "
                                 f"state — the tap callback holds a pointer INTO "
                                 f"the state, and a patch adopts a new one")
-        for k in ("text", "value", "disabled", "h"):
-            if _bound(n.get(k)):
+        for k in ("text", "value", "disabled", "h", "rotate"):
+            if _bound(n.get(k)) and not (k == "rotate" and _constant_expr(n[k])):
                 patchable += mult
         if _bound(n.get("hidden")):
             conditions.append(f"{path}: a bound `hidden`")
@@ -2760,8 +2740,8 @@ def _check_h_expr(path, h, problems, in_repeat=False, prop="h"):
     H_EXPR_REFUSED_NAMES - names with no trigger on a patch-only property.
     `_EXPR_IDENT_RE`, not `_expr_names()`, so `tick` is seen.
 
-    `in_repeat` (UI-47) drops `i`/`total` out of the refused set: inside a
-    `repeat` template's subtree they are real, per-instance bindings."""
+    `in_repeat` (UI-51) drops `i`/`total` out of the refused set: under a
+    `repeat` node they are real, per-instance bindings."""
     check_expr(h["expr"], path, problems)
     refused = H_EXPR_REFUSED_NAMES - {"i", "total"} if in_repeat else H_EXPR_REFUSED_NAMES
     found = set(re.findall(_EXPR_IDENT_RE, h["expr"]))
@@ -2774,15 +2754,47 @@ def _check_h_expr(path, h, problems, in_repeat=False, prop="h"):
 
 def check_h_expr(doc, problems):
     """Every node's bound `h` and `rotate`, when it is the `expr` arm -
-    `_check_h_expr()`. `in_repeat` is self-inclusive (UI-47): a `repeat`
-    template's OWN property, not just a descendant's, may reference
-    `i`/`total`. @req UI-41 @req UI-47 @req UI-50"""
+    `_check_h_expr()`. @req UI-41 @req UI-50 @req UI-51"""
     for path, n, in_repeat in walk_doc_repeat_aware(doc):
-        self_repeat = in_repeat or node_repeat_count(n) is not None
         for prop in ("h", "rotate"):
             v = n.get(prop)
             if isinstance(v, dict) and isinstance(v.get("expr"), str):
-                _check_h_expr(path, v, problems, self_repeat, prop)
+                _check_h_expr(path, v, problems, in_repeat, prop)
+
+
+# --- at (UI-51) --------------------------------------------------------------
+
+def _sized(v):
+    """A pixel or millimetre size, which `at` can place against at build."""
+    return (isinstance(v, int) and not isinstance(v, bool)) or \
+        (isinstance(v, str) and v.endswith("mm"))
+
+
+def _check_at_one(path, n, parent, in_repeat, problems):
+    """One node's `at`, given the box it sits in."""
+    if parent is None or parent.get("t") != "box":
+        where = parent.get("t") if parent else "no parent"
+        problems.append(("schema", f"{path}: `at` places a widget inside a box, and this one sits in {where}"))
+        return
+    if not (_sized(parent.get("w")) and _sized(parent.get("h"))):
+        problems.append(("schema", f"{path}: `at` needs its box's `w` and `h` in pixels or millimetres"))
+        return
+    allowed = {"i", "total"} if in_repeat else set()
+    for axis, coord in _position_coords(n["at"]).items():
+        if not (isinstance(coord, dict) and isinstance(coord.get("expr"), str)):
+            continue
+        check_expr(coord["expr"], f"{path}.at.{axis}", problems)
+        for name in sorted(set(re.findall(_EXPR_IDENT_RE, coord["expr"])) - set(_EXPR_FUNCS) - allowed):
+            problems.append(("schema", f"{path}: `at.{axis}` reads '{name}' - `at` is placed once, "
+                                       f"at build, from `i`/`total` and arithmetic"))
+
+
+def check_at(doc, problems):
+    """`at` sits on a widget in a pixel-sized box (never a row or col), and
+    its expressions read only a repeat's `i`/`total`. @req UI-51"""
+    for path, node, parent, in_repeat, _ in walk_placed(doc):
+        if "at" in node:
+            _check_at_one(path, node, parent, in_repeat, problems)
 
 
 # --- ease (UI-49) ------------------------------------------------------------
@@ -2809,7 +2821,7 @@ def _eased(v, keys, parent, mult, out):
 def _ease_slots(keys, parent, mult):
     """Slots this eased binding takes, or None where nothing can sweep it."""
     key = keys[-1]
-    if keys[-3:-1] == ["repeat", "binding"] or key in ("h", "rotate"):
+    if keys[-2:-1] == ["binding"] or key in ("h", "rotate"):
         return mult
     if key == "value" and ("t" in parent or keys[-2:-1] == ["needle"]):
         return 1
@@ -2829,7 +2841,7 @@ def check_ease(doc, problems):
         n = _ease_slots(keys, parent, mult)
         if n is None:
             problems.append(("ease", f"{where}: `ease` on `{keys[-1]}` - only a `value`, "
-                                     f"an `h`, a `rotate` or a `repeat.binding` entry sweeps (UI-49)"))
+                                     f"an `h`, a `rotate` or a repeat's `binding` entry sweeps (UI-49)"))
             continue
         slots += n
         if keys[-1] == "h":
@@ -2897,6 +2909,7 @@ def main():
     check_h_expr(doc, problems)
     check_ease(doc, problems)
     check_repeat(doc, problems)
+    check_at(doc, problems)
     check_grad(doc, problems)
     check_route(doc, problems)
     check_layers(doc, problems)

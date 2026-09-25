@@ -531,12 +531,8 @@
     "h": 100,
     "children": [
      {
-      "t": "box",
-      "w": 100,
-      "h": 100,
-      "repeat": {
-       "count": 4
-      },
+      "t": "repeat",
+      "count": 4,
       "children": [
        {
         "t": "polygon",
@@ -566,5 +562,324 @@
    }
   },
   "expect": "ok"
+ },
+ {
+  "name": "a repeat of two children",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": 100,
+    "h": 100,
+    "children": [
+     {
+      "t": "repeat",
+      "count": 4,
+      "children": [
+       {
+        "t": "box",
+        "w": 20,
+        "h": 20
+       },
+       {
+        "t": "box",
+        "w": 20,
+        "h": 20
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "ok"
+ },
+ {
+  "name": "a repeat inside a repeat",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": 100,
+    "h": 100,
+    "children": [
+     {
+      "t": "repeat",
+      "count": 4,
+      "children": [
+       {
+        "t": "col",
+        "children": [
+         {
+          "t": "repeat",
+          "count": 4,
+          "children": [
+           {
+            "t": "box",
+            "w": 20,
+            "h": 20
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "schema"
+ },
+ {
+  "name": "a repeat as the root",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "repeat",
+    "count": 4,
+    "children": [
+     {
+      "t": "box",
+      "w": 20,
+      "h": 20
+     }
+    ]
+   }
+  },
+  "expect": "schema"
+ },
+ {
+  "name": "a repeat count past 16",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": 100,
+    "h": 100,
+    "children": [
+     {
+      "t": "repeat",
+      "count": 17,
+      "children": [
+       {
+        "t": "box",
+        "w": 20,
+        "h": 20
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "schema"
+ },
+ {
+  "name": "a repeat carrying a widget property",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": 100,
+    "h": 100,
+    "children": [
+     {
+      "t": "repeat",
+      "count": 4,
+      "children": [
+       {
+        "t": "box",
+        "w": 20,
+        "h": 20
+       }
+      ],
+      "w": 10
+     }
+    ]
+   }
+  },
+  "expect": "schema"
+ },
+ {
+  "name": "the old repeat property",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": 100,
+    "h": 100,
+    "children": [
+     {
+      "t": "box",
+      "w": 20,
+      "h": 20,
+      "repeat": {
+       "count": 2
+      }
+     }
+    ]
+   }
+  },
+  "expect": "schema"
+ },
+ {
+  "name": "at in a sized box",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": 100,
+    "h": 100,
+    "children": [
+     {
+      "t": "box",
+      "w": 20,
+      "h": 20,
+      "at": [
+       50,
+       50
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "ok"
+ },
+ {
+  "name": "polar at from a repeat's i",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": 100,
+    "h": 100,
+    "children": [
+     {
+      "t": "repeat",
+      "count": 4,
+      "children": [
+       {
+        "t": "box",
+        "w": 20,
+        "h": 20,
+        "at": {
+         "radius": 40,
+         "angle": {
+          "expr": "i*360/total"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "ok"
+ },
+ {
+  "name": "at inside a row",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "row",
+    "w": 100,
+    "h": 100,
+    "children": [
+     {
+      "t": "box",
+      "w": 20,
+      "h": 20,
+      "at": [
+       50,
+       50
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "schema"
+ },
+ {
+  "name": "at in a box with no pixel size",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": "fill",
+    "h": 100,
+    "children": [
+     {
+      "t": "box",
+      "w": 20,
+      "h": 20,
+      "at": [
+       50,
+       50
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "schema"
+ },
+ {
+  "name": "an at expression reading state",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": 100,
+    "h": 100,
+    "children": [
+     {
+      "t": "box",
+      "w": 20,
+      "h": 20,
+      "at": {
+       "x": {
+        "expr": "level"
+       },
+       "y": 50
+      }
+     }
+    ]
+   }
+  },
+  "expect": "schema"
+ },
+ {
+  "name": "i in at outside a repeat",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": 100,
+    "h": 100,
+    "children": [
+     {
+      "t": "box",
+      "w": 20,
+      "h": 20,
+      "at": {
+       "x": {
+        "expr": "i*10"
+       },
+       "y": 50
+      }
+     }
+    ]
+   }
+  },
+  "expect": "schema"
  }
 ]

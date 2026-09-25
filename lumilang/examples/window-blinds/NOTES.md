@@ -5,7 +5,7 @@ A motorised venetian blind: a drop, a tilt, and the buttons that drive it.
 ## What this demonstrates
 
 - **Many identical nodes from one template.** Nine slats come from a
-  single repeated node — each one computes its own height on the device,
+  single `repeat` node — each one computes its own height on the device,
   not from a document-author-time loop or nine separate state keys.
 - **A slat computes its own height continuously**, from two bound values
   (the rail's drop position and its tilt angle) pushed every frame.
@@ -23,7 +23,7 @@ A motorised venetian blind: a drop, a tilt, and the buttons that drive it.
 
 ## What it costs
 
-Measured directly: 8,417 B live / 13,400 B at its peak of this
+Measured directly: 8,590 B live / 13,621 B at its peak of this
 document's own memory, plus 26,536 B used / 36,856 B at its own
 high-water mark of LVGL's shared pool.
 

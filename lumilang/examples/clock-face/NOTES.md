@@ -27,7 +27,7 @@ bound to real time.
 
 ## What it costs
 
-Measured directly: 6,548 B live / 9,499 B at its peak of this
+Measured directly: 6,516 B live / 9,499 B at its peak of this
 document's own memory, plus 10,336 B used / 10,848 B at its own
 high-water mark of LVGL's shared pool.
 

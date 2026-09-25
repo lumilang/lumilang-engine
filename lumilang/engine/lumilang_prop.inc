@@ -276,7 +276,7 @@ typedef struct {
     uint8_t      flags;
     /* @req UI-28 - the value a sweep was asked to reach, so a patch of some
      * unrelated field mid-flight is not read as this value moving again. */
-    /* LUMIP_HEIGHT and LUMIP_VALUE_LINE_ROTATE repurpose these bytes (UI-47):
+    /* LUMIP_HEIGHT and LUMIP_VALUE_LINE_ROTATE repurpose these bytes (UI-51):
      * patch_height_value() never reads them (the only reader, entry_live()'s default case, sits
      * behind LUMIP_VALUE_ARC/LINE_NEEDLE's own retarget path), so
      * lumip_repeat_pack()/_unpack() below carry a `repeat` instance's own
@@ -285,8 +285,8 @@ typedef struct {
     int32_t      anim_target;
 } lumip_entry_t;
 
-/* `i` and `total` fit a byte each ($defs/repeat.count caps at 16); the
- * binding handle takes the top half. @req UI-47 @req UI-49 */
+/* `i` and `total` fit a byte each ($defs/node_repeat caps count at 16); the
+ * binding handle takes the top half. @req UI-49 @req UI-51 */
 static inline int32_t lumip_repeat_pack(int32_t i, int32_t total, uint16_t binding)
 {
     return (int32_t) ((uint32_t) (uint8_t) i | (uint32_t) (uint8_t) total << 8

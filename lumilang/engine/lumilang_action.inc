@@ -263,7 +263,7 @@ static const char *action_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
  * panel/test/test_lumilang_action.c against the report. @req FMT-1 */
 enum { K_BOX = 1, K_SPACER = 2, K_LABEL = 4, K_BUTTON = 8, K_ARC = 16,
        K_BAR = 32, K_SLIDER = 64, K_TOGGLE = 128, K_SCALE = 256,
-       K_LINE = 512, K_POLYGON = 1024,
+       K_LINE = 512, K_POLYGON = 1024, K_REPEAT = 2048,
        K_ANY = 0xFFFF };
 #define K_VALUE (K_ARC | K_BAR | K_SLIDER | K_TOGGLE)
 
@@ -276,7 +276,8 @@ static const uint16_t KNOWN_KINDS[LUMIK__COUNT] = {
     [LUMIK_MAX_W] = K_ANY, [LUMIK_MAX_H] = K_ANY,
     [LUMIK_GROW] = K_ANY, [LUMIK_HIDDEN] = K_ANY, [LUMIK_DISABLED] = K_ANY,
     [LUMIK_ON] = K_ANY, [LUMIK_WHEN] = K_ANY, [LUMIK_NOTE] = K_ANY,
-    [LUMIK_GESTURE] = K_ANY, [LUMIK_REPEAT] = K_ANY,
+    [LUMIK_GESTURE] = K_ANY, [LUMIK_AT] = K_ANY,
+    [LUMIK_COUNT] = K_REPEAT, [LUMIK_BINDING] = K_REPEAT,
     [LUMIK_GAP] = K_BOX | K_BUTTON, [LUMIK_PAD] = K_BOX | K_BUTTON,
     [LUMIK_ALIGN] = K_BOX, [LUMIK_JUSTIFY] = K_BOX, [LUMIK_WRAP] = K_BOX,
     [LUMIK_COLS] = K_BOX, [LUMIK_SPAN] = K_ANY,

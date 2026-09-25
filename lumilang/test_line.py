@@ -2,6 +2,7 @@
 # @req UI-29
 # @req UI-32
 # @req UI-50
+# @req UI-51
 """Does a `line` node actually draw, and does its style reach the widget?
 
 The same shape as test_arc.py, for the same reason: test_lumilang.py holds the
@@ -458,6 +459,24 @@ def test_rotate(tmp):
          shape_doc(shape("line", [[50, 90], [50, 50]])), "a turned polar point is off its circle")
 
 
+DOT = {"t": "box", "s": "dot", "w": 10, "h": 10}
+
+
+def dot_doc(node):
+    """A dot over a polygon in a 100x100 box, so a misplaced dot shows. @req UI-51"""
+    return shape_doc(shape("polygon", TRI), node, styles={"dot": {"bg": "danger"}})
+
+
+def test_at(tmp):
+    """`at` from the parent box: polar and [x, y] name the same point, and
+    [50, 50] is where a centring col puts the same dot."""
+    same(tmp, "at_polar", dot_doc(dict(DOT, at={"radius": 40, "angle": 90})),
+         dot_doc(dict(DOT, at=[50, 90])), "`at` {radius 40, angle 90} is not where [50, 90] is")
+    col = {"t": "col", "justify": "center", "align": "center", "w": 100, "h": 100, "children": [DOT]}
+    same(tmp, "at_centre", dot_doc(dict(DOT, at=[50, 50])), dot_doc(col),
+         "`at: [50, 50]` is not the box's centre")
+
+
 def doc_wh(points, w=100, h=50):
     node = {"t": "line", "id": "ln", "w": w, "h": h, "points": points}
     return box_doc(node, "unit_probe", w=w, h=h)
@@ -596,6 +615,7 @@ def main():
         test_state_and_geometry(tmp)
         test_polygon(tmp)
         test_polar(tmp)
+        test_at(tmp)
         test_rotate(tmp)
         if a.keep:
             print(f"renders in {tmp}")
