@@ -56,28 +56,6 @@ bool lumilang_touch_down(void)
     return false;
 }
 
-/* Font *roles*, never pixel sizes. `xs`..`xl` are pre-role names kept mapped
- * on: retiring them would break every document in the field. @req UI-11 */
-static const lv_font_t *font_role(const char *role)
-{
-    if (!role) return NULL;
-    /* A fallback behind each face, so a codepoint the subset lacks is a glyph
-     * at the wrong size and not a hollow box. A FLOOR under
-     * lumilang/glyphcheck.py, not a replacement. @req UI-14 */
-    lumilang_fonts_ready();
-    if (!strcmp(role, "display"))                        return &lumilang_display_62;
-    if (!strcmp(role, "numeral"))                        return &lumilang_numeral_44;
-    if (!strcmp(role, "title")   || !strcmp(role, "xl")) return &lumilang_title_22;
-    if (!strcmp(role, "body")    || !strcmp(role, "md")) return &lumilang_body_17;
-    if (!strcmp(role, "label")   || !strcmp(role, "sm")) return &lumilang_label_14;
-    if (!strcmp(role, "caption") || !strcmp(role, "xs")) return &lumilang_caption_12;
-    if (!strcmp(role, "icon"))                           return &lumilang_icon_24;
-    if (!strcmp(role, "icon_fill"))                      return &lumilang_icon_fill_24;
-    /* No face sits between title and body; `lg` reads as a title. */
-    if (!strcmp(role, "lg"))                             return &lumilang_title_22;
-    return &lumilang_body_17;
-}
-
 /* The tree dump is the caller: uicheck states a contrast floor per role, and
  * reversing the map here keeps the roles defined in one place. @req UI-11 */
 const char *lumilang_font_role(const lv_font_t *f)
@@ -93,7 +71,7 @@ const char *lumilang_font_role(const lv_font_t *f)
     return "";
 }
 
-/* Steps the role ladder, never a pixel size; font_role() still decides what a
+/* Steps the role ladder, never a pixel size; font_role_v() still decides what a
  * role looks like. Clamped to the ends of the ladder. @req UI-7 */
 static float s_scale = 1.0f;
 
@@ -133,41 +111,8 @@ uint32_t lumilang_rand(void)
     return s_rng = x;
 }
 
-/* `display` and `numeral` are both rungs and neither is a scaled copy of the
- * other: a round panel wants both at once. @req UI-11 */
-static const char *ROLE_LADDER[] = {"caption", "label", "body", "title",
-                                    "numeral", "display"};
-#define N_ROLES (sizeof(ROLE_LADDER) / sizeof(ROLE_LADDER[0]))
-
-static const struct { const char *from, *to; } ROLE_ALIASES[] = {
-    {"xs", "caption"}, {"sm", "label"}, {"md", "body"},
-    {"lg", "title"},   {"xl", "title"},
-};
-
-static const char *scaled_role(const char *role)
-{
-    if (!role || s_scale == 1.0f) return role;
-    for (unsigned i = 0; i < sizeof(ROLE_ALIASES) / sizeof(ROLE_ALIASES[0]); i++)
-        if (!strcmp(role, ROLE_ALIASES[i].from)) { role = ROLE_ALIASES[i].to; break; }
-    int at = -1;
-    for (int i = 0; i < (int) N_ROLES; i++) {
-        if (!strcmp(role, ROLE_LADDER[i])) { at = i; break; }
-    }
-    if (at < 0) return role;                /* not a ladder role: leave it */
-    /* round(log(scale) / log(1.25)) without <math.h>: count 1.25 steps. */
-    int step = 0;
-    float s = s_scale;
-    while (s >= 1.118f) { s /= 1.25f; step++; }      /* sqrt(1.25) is the rounding boundary */
-    while (s <= 0.894f) { s *= 1.25f; step--; }
-    at += step;
-    if (at < 0) at = 0;
-    if (at >= (int) N_ROLES) at = (int) N_ROLES - 1;
-    return ROLE_LADDER[at];
-}
-
-/* Keyed on the value id the parser resolved. lumilang_token() and font_role()
- * still take a NAME: that is the theme's and the font table's interface, and
- * one of them is public. @req UI-11 */
+/* Keyed on the value id the parser resolved; lumilang_token() takes a NAME, the
+ * theme's public interface. @req UI-11 */
 static lv_color_t token_of(lumiv_t v)
 {
     int voc = lumiv_vocab(v);
@@ -180,6 +125,9 @@ static lv_color_t token_of(lumiv_t v)
     return lumilang_token(lumiv_text(v, buf, sizeof buf));
 }
 
+/* Font *roles*, never pixel sizes; `xs`..`xl` are pre-role names kept mapped on,
+ * or every document in the field breaks. A fallback behind each face makes a
+ * codepoint the subset lacks a wrong-size glyph, not a hollow box. @req UI-11 @req UI-14 */
 static const lv_font_t *font_role_v(int voc)
 {
     lumilang_fonts_ready();
@@ -203,9 +151,12 @@ static const lv_font_t *font_role_v(int voc)
     }
 }
 
-static const unsigned char ROLE_LADDER_V[N_ROLES] = {
+/* `display` and `numeral` are both rungs and neither is a scaled copy of the
+ * other: a round panel wants both at once. @req UI-11 */
+static const unsigned char ROLE_LADDER_V[] = {
     LUMIVV_CAPTION, LUMIVV_LABEL, LUMIVV_BODY, LUMIVV_TITLE, LUMIVV_NUMERAL, LUMIVV_DISPLAY,
 };
+#define N_ROLES (sizeof ROLE_LADDER_V)
 
 static int scaled_role_v(int voc)
 {

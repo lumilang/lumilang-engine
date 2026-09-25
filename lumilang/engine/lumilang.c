@@ -72,7 +72,7 @@ static void style_ground(lv_obj_t *o)
     /* LVGL's theme grey would otherwise win, and a label that named no style
      * rendered dim - which reads as a bug in the document. */
     lv_obj_set_style_text_color(o, lumilang_token("fg"), LV_PART_MAIN);
-    lv_obj_set_style_text_font(o, font_role(scaled_role("body")), LV_PART_MAIN);
+    lv_obj_set_style_text_font(o, font_role_v(scaled_role_v(LUMIVV_BODY)), LV_PART_MAIN);
     lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
     lv_obj_set_style_radius(o, 0, LV_PART_MAIN);
     lv_obj_set_style_pad_all(o, 0, LV_PART_MAIN);
@@ -690,6 +690,109 @@ static bool same_document(const char *json)
     return len == s_doc_len && fp == s_doc_fingerprint;
 }
 
+/* Nothing changed, so nothing is built: the same screen, geometry, density,
+ * scale, bar and shape, and the same document text - the keys `when` resolves
+ * off, compared here and not in render_tree(), whose sheet caller must build. */
+static bool same_screen_as(const char *doc_json, int32_t disp_w, int32_t disp_h)
+{
+    return s_tracked_scr && s_tracked_scr == lv_screen_active() && s_have_last_report &&
+        s_key_w == disp_w && s_key_h == disp_h && s_key_dpi == s_dpi &&
+        s_key_bar == s_bar_inset && s_key_scale == s_scale &&
+        !strcmp(s_key_shape, s_shape) && same_document(doc_json);
+}
+
+/* The same document, a different state: patch what moved rather than build the
+ * tree again, keeping every widget's `user_data` id valid. An identical state is
+ * a skip even for an unpatchable document: a rebuild drops a press in flight.
+ * True when `report` is answered. @req DEV-3 */
+static bool patch_screen(const char *state_json, lumilang_report_t *report)
+{
+    luminode_doc_t *st = state_json ? luminode_parse(state_json, strlen(state_json), NULL) : NULL;
+    int moved = 0;
+    if (st && s_state_owned && same_state(st, s_state_owned)) {
+        luminode_free(st);
+        *report = s_last_report;
+        return true;
+    }
+    if (s_lumip_describes_screen && (st || !state_json) && fast_patch(st, &moved)) {
+        luminode_free(s_state_owned);
+        s_state_owned = st;
+        /* Settled now, so a dump straight after describes it; LVGL lays out only
+         * what was invalidated, and nothing when no setter fired. */
+        if (moved) lv_obj_update_layout(s_tracked_scr);
+        *report = s_last_report;
+        return true;
+    }
+    luminode_free(st);
+    return false;
+}
+
+/* The previous compact tree back up in the refused replacement's place, laid out
+ * and scrolled where the person left it, or the reason on the glass. @req DEV-9 */
+static void restore_screen(lv_obj_t *scr, esp_err_t err)
+{
+    lv_obj_clean(scr);
+    layers_clear();
+    style_ground(scr);
+    parsed_t q = { .doc = s_doc_owned, .state = s_state_owned,
+                   .names = s_names_owned, .pool_bytes = s_pool_bytes,
+                   .node_count = s_node_count, .doc_fingerprint = s_doc_fingerprint,
+                   .doc_len = s_doc_len };
+    lumilang_report_t back;
+    esp_err_t restore = build_screen(scr, &q, &back);
+    if (restore == ESP_OK) {
+        ESP_LOGW(TAG, "the previous screen is back up (%d nodes) after "
+                      "its replacement was refused (%s)",
+                 back.nodes, esp_err_to_name(err));
+        track_screen(scr, &back);
+        return;
+    }
+    ESP_LOGE(TAG, "the previous screen would not go back up either "
+                  "(%s); saying so on the glass", esp_err_to_name(restore));
+    reason_screen(scr, err, restore);
+    /* The held tree no longer describes a screen that fits, and the report no
+     * longer describes the glass. */
+    forget_document();
+    s_have_last_report = false;
+    lv_obj_add_event_cb(scr, on_screen_deleted, LV_EVENT_DELETE, NULL);
+    s_tracked_scr = scr;
+}
+
+/* Somebody else's screen: the replacement is built beside it, then swapped in. */
+static esp_err_t replace_beside(lv_obj_t *scr, lv_obj_t *old, parsed_t *p, lumilang_report_t *report)
+{
+    esp_err_t err = build_screen(scr, p, report);
+    if (err != ESP_OK) {
+        parsed_free(p);
+        lv_obj_delete(scr);
+        return err;
+    }
+    /* The old screen stops being the tracked one here: on_screen_deleted() clears
+     * whatever layers exist when a tracked screen dies, and those are the new
+     * document's now. */
+    s_tracked_scr = NULL;
+    lv_screen_load(scr);
+    if (old && old != scr) lv_obj_delete(old);
+    return ESP_OK;
+}
+
+/* A screen this file built and can rebuild: its widgets go FIRST, the compact
+ * tree stays only to put it back if the replacement is refused. Loaded before
+ * the old screen goes: LVGL answers a deleted active screen with NULL. */
+static esp_err_t replace_in_place(lv_obj_t *scr, lv_obj_t *old, parsed_t *p, lumilang_report_t *report)
+{
+    s_tracked_scr = NULL;
+    lv_screen_load(scr);
+    lv_obj_delete(old);
+    layers_clear();
+    esp_err_t err = build_screen(scr, p, report);
+    if (err != ESP_OK) {
+        parsed_free(p);
+        restore_screen(scr, err);
+    }
+    return err;
+}
+
 /* The document arrives as a STRING this firmware did not compile in, and the
  * widget tree is instantiated from it. @req DEV-2 */
 esp_err_t lumilang_render(const char *doc_json, const char *state_json,
@@ -700,64 +803,18 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
     if (!report) {
         return ESP_ERR_INVALID_ARG;
     }
-
-    int32_t disp_w = lv_display_get_horizontal_resolution(NULL);
-    int32_t disp_h = lv_display_get_vertical_resolution(NULL);
-
-    /* Nothing changed, so nothing is built. Geometry and density are part of
-     * the comparison because they are not properties of the document: one
-     * process renders the same document at three sizes.
-     *
-     * HERE and not in render_tree(), whose second caller draws the settings
-     * sheet: a skip there would answer a sheet with "the screen is already
-     * correct" - true, and useless. */
     memset(report, 0, sizeof(*report));
-    /* This path can patch or skip without ever reaching render_tree(), so the
-     * memo is cleared here too. */
+    /* A patch or a skip never reaches render_tree(), so the memo is cleared here. */
     when_memo_clear();
 
-    const bool same_screen = s_tracked_scr && s_tracked_scr == lv_screen_active() &&
-        s_have_last_report &&
-        s_key_w == disp_w && s_key_h == disp_h && s_key_dpi == s_dpi &&
-        s_key_bar == s_bar_inset && s_key_scale == s_scale &&
-        !strcmp(s_key_shape, s_shape) && same_document(doc_json);
-
+    const bool same_screen = same_screen_as(doc_json,
+                                            lv_display_get_horizontal_resolution(NULL),
+                                            lv_display_get_vertical_resolution(NULL));
     if (same_screen && !state_json && !s_state_owned) {
         *report = s_last_report;
         return ESP_OK;
     }
-
-    /* The same document, a different state: patch what moved rather than build
-     * the tree again. Everything the skip above compares is compared here too,
-     * because geometry, density, scale, bar and shape are what `when` patches
-     * resolve off. The document is NOT re-parsed, so the widgets' `user_data`
-     * ids stay exactly as valid as they were. An identical state is a skip even
-     * for a document that cannot patch: a rebuild would drop a press in flight
-     * (a republish, or the docs page re-sending state every frame). @req DEV-3
-     */
-    if (same_screen && s_doc_owned) {
-        luminode_doc_t *st = state_json ? luminode_parse(state_json, strlen(state_json), NULL) : NULL;
-        int moved = 0;
-        if (st && s_state_owned && same_state(st, s_state_owned)) {
-            luminode_free(st);
-            *report = s_last_report;
-            return ESP_OK;
-        }
-        if (s_lumip_describes_screen && (st || !state_json) && fast_patch(st, &moved)) {
-            luminode_free(s_state_owned);
-            s_state_owned = st;
-            /* Settle now, so a dump taken straight after a render describes
-             * it; LVGL lays out only what was invalidated. Not at all when
-             * no setter fired, which is a render with no work in it. */
-            if (moved) lv_obj_update_layout(s_tracked_scr);
-            /* What a build would have returned: the fallbacks above are
-             * exactly the cases where a rebuild could have counted
-             * differently. */
-            *report = s_last_report;
-            return ESP_OK;
-        }
-        luminode_free(st);
-    }
+    if (same_screen && s_doc_owned && patch_screen(state_json, report)) return ESP_OK;
 
     /* Before anything on the glass is touched, so a document that fits no panel
      * costs a log line in either ordering below. */
@@ -772,71 +829,12 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
     lv_obj_t *scr = lv_obj_create(NULL);
     style_ground(scr);
 
-    /* Two orderings, and ONE QUESTION decides which: can this file put the
-     * screen on the glass back if the replacement is refused?
-     *
-     * IT CAN when the screen is one it built and it still holds its compact
-     * parsed tree. The old widgets are deleted FIRST; the compact tree stays
-     * only long enough to rebuild it if the replacement is refused.
-     *
-     * IT CANNOT for somebody else's screen; then the replacement is built
-     * beside it. @req CAP-1 @req DEV-9 */
+    /* ONE QUESTION picks the ordering: can this file put the screen on the glass
+     * back if the replacement is refused? @req CAP-1 @req DEV-9 */
     bool restorable = old && old == s_tracked_scr && s_doc_owned;
-    if (!restorable) {
-        err = build_screen(scr, &p, report);
-        if (err != ESP_OK) {
-            parsed_free(&p);
-            lv_obj_delete(scr);
-            return err;
-        }
-        /* The old screen stops being the tracked one here: on_screen_deleted()
-         * clears whatever layers exist when a tracked screen dies, and those
-         * are now the new document's. */
-        s_tracked_scr = NULL;
-        lv_screen_load(scr);
-        if (old && old != scr) lv_obj_delete(old);
-    } else {
-        /* Loaded BEFORE the old screen goes: LVGL answers a deleted active
-         * screen by setting it to NULL, and nothing below wants to meet that.
-         */
-        s_tracked_scr = NULL;
-        lv_screen_load(scr);
-        lv_obj_delete(old);
-        layers_clear();
-        err = build_screen(scr, &p, report);
-        if (err != ESP_OK) {
-            parsed_free(&p);
-            /* The previous compact tree goes back up in its place, laid out
-             * and scrolled to where the person left it. @req DEV-9 */
-            lv_obj_clean(scr);
-            layers_clear();
-            style_ground(scr);
-            parsed_t q = { .doc = s_doc_owned, .state = s_state_owned,
-                           .names = s_names_owned, .pool_bytes = s_pool_bytes,
-                           .node_count = s_node_count, .doc_fingerprint = s_doc_fingerprint,
-                           .doc_len = s_doc_len };
-            lumilang_report_t back;
-            esp_err_t restore = build_screen(scr, &q, &back);
-            if (restore == ESP_OK) {
-                ESP_LOGW(TAG, "the previous screen is back up (%d nodes) after "
-                              "its replacement was refused (%s)",
-                         back.nodes, esp_err_to_name(err));
-                track_screen(scr, &back);
-            } else {
-                ESP_LOGE(TAG, "the previous screen would not go back up either "
-                              "(%s); saying so on the glass",
-                         esp_err_to_name(restore));
-                reason_screen(scr, err, restore);
-                /* The held tree no longer describes a screen that fits, and
-                 * the report no longer describes the glass. */
-                forget_document();
-                s_have_last_report = false;
-                lv_obj_add_event_cb(scr, on_screen_deleted, LV_EVENT_DELETE, NULL);
-                s_tracked_scr = scr;
-            }
-            return err;
-        }
-    }
+    err = restorable ? replace_in_place(scr, old, &p, report)
+                     : replace_beside(scr, old, &p, report);
+    if (err != ESP_OK) return err;
 
     adopt_screen(scr, &p, report);
     return ESP_OK;

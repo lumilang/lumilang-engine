@@ -117,100 +117,63 @@ static lv_obj_t *virt_build_item(lumilang_virt_state_t *vt, lv_obj_t *parent, in
     return root;
 }
 
-/* A virtualised row has no size until one copy is laid out, so one is - in a
- * hidden holder on the document's own screen, its own origin per TREEDUMP.md,
- * so it is byte-identical at every scroll offset. */
-static void virt_measure(lv_obj_t *o, lumilang_virt_state_t *vt)
+/* The hidden holder the template item is built in, on the document's own
+ * screen at its own origin (TREEDUMP.md), sized to the container's inner box so a
+ * `%` size resolves the same number. USER_2: not a document node, so
+ * lumilang_dump.c skips it; the dump reaches it through lumilang_node_template(). */
+static lv_obj_t *virt_holder(lv_obj_t *o)
 {
-    lv_obj_t *scr = lv_obj_get_screen(o);
-    lv_obj_t *holder = lv_obj_create(scr);
-    /* LV_OBJ_FLAG_USER_2: not a document node, so lumilang_dump.c skips it and
-     * everything under it; the dump reaches it through lumilang_node_template().
-     */
+    lv_obj_t *holder = lv_obj_create(lv_obj_get_screen(o));
     lv_obj_add_flag(holder, LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_IGNORE_LAYOUT
                           | LV_OBJ_FLAG_USER_2);
     lv_obj_remove_flag(holder, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_pad_all(holder, 0, LV_PART_MAIN);
     lv_obj_set_style_border_width(holder, 0, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(holder, LV_OPA_TRANSP, LV_PART_MAIN);
-    /* The container's inner box, so a `%` size resolves the same number. */
     lv_obj_set_size(holder, lv_obj_get_content_width(o), lv_obj_get_content_height(o));
     lv_obj_set_pos(holder, 0, 0);
-    vt->holder = holder;
+    return holder;
+}
 
-    lv_obj_t *item = NULL;
-    if (lumiv_len(vt->arr) > 0) {
-        ctx_t c = { .doc = vt->doc, .styles = lumiv_of(vt->doc, vt->styles),
-                    .state = vt->state, .names = vt->names,
-                    .rep = &vt->rep_scratch, .template_mode = true };
-        memcpy(c.active, vt->active, sizeof(c.active));
-        c.scope = lumiv_at(vt->arr, 0);
-        c.scope_idx = 0;
-        /* Closed BEFORE the layout below: a style write with refreshing
-         * suppressed does not mark the layout dirty, so measuring inside the
-         * batch would read the size the item had before styling. */
-        batch_begin();
-        item = build(&c, holder, lumiv_of(vt->doc, vt->tmpl), vt->flow);
-        batch_end();
-    }
-    vt->tmpl_root = item;
-    lv_obj_update_layout(holder);
+/* Item 0, built in the holder. The batch closes BEFORE the caller's layout: a
+ * style write with refreshing suppressed does not mark the layout dirty. */
+static lv_obj_t *virt_template(lumilang_virt_state_t *vt, lv_obj_t *holder)
+{
+    if (lumiv_len(vt->arr) == 0) return NULL;
+    ctx_t c = { .doc = vt->doc, .styles = lumiv_of(vt->doc, vt->styles),
+                .state = vt->state, .names = vt->names,
+                .rep = &vt->rep_scratch, .template_mode = true };
+    memcpy(c.active, vt->active, sizeof(c.active));
+    c.scope = lumiv_at(vt->arr, 0);
+    c.scope_idx = 0;
+    batch_begin();
+    lv_obj_t *item = build(&c, holder, lumiv_of(vt->doc, vt->tmpl), vt->flow);
+    batch_end();
+    return item;
+}
 
-    int32_t item_w = item ? lv_obj_get_width(item)  : 1;
-    int32_t item_h = item ? lv_obj_get_height(item) : 1;
-    if (item_w < 1) item_w = 1;
-    if (item_h < 1) item_h = 1;
-    int32_t item_main  = (vt->flow == FLOW_ROW) ? item_w : item_h;
-    int32_t item_cross = (vt->flow == FLOW_ROW) ? item_h : item_w;
-    int32_t gap = lv_obj_get_style_pad_row(o, LV_PART_MAIN);
-
-    int32_t content_main = (vt->flow == FLOW_ROW) ? lv_obj_get_content_width(o)
-                                                   : lv_obj_get_content_height(o);
-
-    lv_dir_t dir = lv_obj_get_scroll_dir(o);
-    vt->scroll_x = (dir & LV_DIR_HOR) != 0 && !(dir & LV_DIR_VER);
-    bool scroll_is_main = (vt->flow == FLOW_ROW) == vt->scroll_x;
-
-    if (vt->wrap && !scroll_is_main) {
-        /* Wrapping: as many items per line as the main axis holds, and the
-         * scroll axis moves a line at a time. lumilang/fixtures/each_paged. */
-        vt->items_per_line = (content_main + gap) / (item_main + gap);
-        if (vt->items_per_line < 1) vt->items_per_line = 1;
-        vt->pitch = item_cross + gap;
-    } else {
-        /* One item per line, scrolling the axis they stack on. */
-        vt->items_per_line = 1;
-        vt->pitch = item_main + gap;
-    }
-    if (vt->pitch < 1) vt->pitch = 1;
-
-    vt->pub.items = (int) lumiv_len(vt->arr);
-    if (vt->pub.items > vt->max) vt->pub.items = vt->max;
-    vt->total_lines = vt->pub.items > 0
-        ? (vt->pub.items + vt->items_per_line - 1) / vt->items_per_line : 0;
-    vt->viewport = vt->scroll_x ? lv_obj_get_content_width(o)
-                                 : lv_obj_get_content_height(o);
-    if (vt->viewport < 1) vt->viewport = 1;
-
+/* The scroll range LVGL is told: line by line, or when paged a whole number of
+ * viewports, since a page turn moves exactly one and the line extent would put
+ * the last page out of reach. */
+static void virt_extent(lumilang_virt_state_t *vt, int32_t item_along)
+{
     if (!vt->pub.paged) {
         vt->total_extent = vt->total_lines > 0
-            ? (vt->total_lines - 1) * vt->pitch + (scroll_is_main ? item_main : item_cross)
-            : 0;
-    } else {
-        /* A page turn moves exactly one viewport, so the range LVGL is told
-         * must be a whole number of viewports; the line-by-line extent
-         * disagrees by up to a line, putting the last page out of reach. */
-        int lines_per_page = vt->viewport / vt->pitch;
-        if (lines_per_page < 1) lines_per_page = 1;
-        vt->page_items = lines_per_page * vt->items_per_line;
-        vt->page_count = vt->pub.items > 0
-            ? (vt->pub.items + vt->page_items - 1) / vt->page_items : 0;
-        vt->total_extent = vt->page_count * vt->viewport;
+            ? (vt->total_lines - 1) * vt->pitch + item_along : 0;
+        return;
     }
+    int lines_per_page = vt->viewport / vt->pitch;
+    if (lines_per_page < 1) lines_per_page = 1;
+    vt->page_items = lines_per_page * vt->items_per_line;
+    vt->page_count = vt->pub.items > 0
+        ? (vt->pub.items + vt->page_items - 1) / vt->page_items : 0;
+    vt->total_extent = vt->page_count * vt->viewport;
+}
 
-    /* LVGL derives its scroll bound from the children actually PRESENT, so an
-     * invisible child at the true end is what makes it the whole list's extent.
-     * USER_2 keeps it out of the dump. */
+/* LVGL derives its scroll bound from the children PRESENT, so an invisible child
+ * at the true end makes it the whole list's extent. USER_2 keeps it out of the dump. */
+static lv_obj_t *virt_sizer(lv_obj_t *o, const lumilang_virt_state_t *vt)
+{
     lv_obj_t *sizer = lv_obj_create(o);
     lv_obj_remove_flag(sizer, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(sizer, LV_OBJ_FLAG_IGNORE_LAYOUT | LV_OBJ_FLAG_USER_2);
@@ -220,9 +183,122 @@ static void virt_measure(lv_obj_t *o, lumilang_virt_state_t *vt)
     int32_t end = vt->total_extent > 0 ? vt->total_extent - 1 : 0;
     if (vt->scroll_x) lv_obj_set_pos(sizer, end, 0);
     else               lv_obj_set_pos(sizer, 0, end);
-    vt->sizer = sizer;
+    return sizer;
+}
 
+/* The template's extent along and across the flow, at least a pixel each. */
+static void virt_item_size(lv_obj_t *item, bool row, int32_t *main, int32_t *cross)
+{
+    int32_t w = item ? lv_obj_get_width(item) : 1, h = item ? lv_obj_get_height(item) : 1;
+    if (w < 1) w = 1;
+    if (h < 1) h = 1;
+    *main = row ? w : h;
+    *cross = row ? h : w;
+}
+
+/* A virtualised row has no size until one copy is laid out, so one is. */
+static void virt_measure(lv_obj_t *o, lumilang_virt_state_t *vt)
+{
+    vt->holder = virt_holder(o);
+    lv_obj_t *item = virt_template(vt, vt->holder);
+    vt->tmpl_root = item;
+    lv_obj_update_layout(vt->holder);
+
+    bool row = vt->flow == FLOW_ROW;
+    int32_t item_main, item_cross;
+    virt_item_size(item, row, &item_main, &item_cross);
+    int32_t gap = lv_obj_get_style_pad_row(o, LV_PART_MAIN);
+    int32_t content_main = row ? lv_obj_get_content_width(o) : lv_obj_get_content_height(o);
+
+    lv_dir_t dir = lv_obj_get_scroll_dir(o);
+    vt->scroll_x = (dir & LV_DIR_HOR) != 0 && !(dir & LV_DIR_VER);
+    bool scroll_is_main = row == vt->scroll_x;
+
+    /* Wrapping: as many items per line as the main axis holds, a line per
+     * scroll step (lumilang/fixtures/each_paged); else one item per line. */
+    bool wraps = vt->wrap && !scroll_is_main;
+    vt->items_per_line = wraps ? (content_main + gap) / (item_main + gap) : 1;
+    if (vt->items_per_line < 1) vt->items_per_line = 1;
+    vt->pitch = (wraps ? item_cross : item_main) + gap;
+    if (vt->pitch < 1) vt->pitch = 1;
+
+    vt->pub.items = (int) lumiv_len(vt->arr);
+    if (vt->pub.items > vt->max) vt->pub.items = vt->max;
+    vt->total_lines = vt->pub.items > 0
+        ? (vt->pub.items + vt->items_per_line - 1) / vt->items_per_line : 0;
+    vt->viewport = vt->scroll_x ? lv_obj_get_content_width(o) : lv_obj_get_content_height(o);
+    if (vt->viewport < 1) vt->viewport = 1;
+
+    virt_extent(vt, scroll_is_main ? item_main : item_cross);
+    vt->sizer = virt_sizer(o, vt);
     vt->measured = true;
+}
+
+/* What the viewport shows at scroll position `px`, as items and as offset. */
+typedef struct { int first, n, offset, offset_max; } virt_view_t;
+
+static virt_view_t virt_view_lines(const lumilang_virt_state_t *vt, int32_t px)
+{
+    int last = vt->total_lines - 1;
+    int first_line = px / vt->pitch;
+    if (first_line > last) first_line = last;
+    int last_line = (px + vt->viewport - 1) / vt->pitch;
+    if (last_line > last) last_line = last;
+    if (last_line < first_line) last_line = first_line;
+    virt_view_t v = { .first = first_line * vt->items_per_line, .offset = px };
+    int end = (last_line + 1) * vt->items_per_line;
+    v.n = (end > vt->pub.items ? vt->pub.items : end) - v.first;
+    v.offset_max = vt->total_extent > vt->viewport ? vt->total_extent - vt->viewport : 0;
+    return v;
+}
+
+/* Pixels are what the container scrolls; a page turn is exactly one viewport,
+ * computed once so this and the sizer agree on where the last page is. */
+static virt_view_t virt_view_pages(const lumilang_virt_state_t *vt, int32_t px)
+{
+    int last = vt->page_count > 0 ? vt->page_count - 1 : 0;
+    int cur_page = px / vt->viewport;
+    if (cur_page > vt->page_count - 1) cur_page = last;
+    if (cur_page < 0) cur_page = 0;
+    virt_view_t v = { .first = cur_page * vt->page_items, .offset = cur_page, .offset_max = last };
+    int end = v.first + vt->page_items;
+    v.n = (end > vt->pub.items ? vt->pub.items : end) - v.first;
+    return v;
+}
+
+/* The ceiling budget_check() charged, ENFORCED: clamping under-fills the
+ * viewport (the dump's view_n/real_n shows it), where an exhausted pool is
+ * LV_ASSERT_MALLOC's `while (1)`. @req CAP-1 @req UI-15 */
+static int virt_clamp(lumilang_virt_state_t *vt, int view_n, int real_n)
+{
+    if (vt->wrap) return real_n;
+    int win = virt_window(vt->pub.margin);
+    if (vt->max < win) win = vt->max;
+    if (real_n <= win) return real_n;
+    /* Warned only when the viewer can see it: a clamp above view_n costs prefetch. */
+    if (win < view_n && !vt->underfill_logged) {
+        vt->underfill_logged = true;
+        ESP_LOGW(TAG, "each: the viewport spans %d items and the "
+                      "budgeted window is %d; the container "
+                      "under-fills by %d", view_n, win, view_n - win);
+    }
+    return win;
+}
+
+/* Every realised item deleted and the window rebuilt. Nested inside
+ * render_tree()'s batch when a scroll fires from a build; the depth counter
+ * stops this batch_end() un-suppressing that one. */
+static void virt_rebuild(lv_obj_t *o, lumilang_virt_state_t *vt, int real_first, int real_n)
+{
+    uint32_t n = lv_obj_get_child_count(o);
+    for (uint32_t i = n; i > 0; i--) {
+        lv_obj_t *ch = lv_obj_get_child(o, i - 1);
+        if (ch != vt->sizer) lv_obj_delete(ch);
+    }
+    batch_begin();
+    for (int i = real_first; i < real_first + real_n; i++) virt_build_item(vt, o, i);
+    batch_end();
+    lv_obj_update_layout(o);
 }
 
 /* An item outside the window has no LVGL object at all, not a hidden one, so
@@ -234,92 +310,27 @@ static void virt_resync(lv_obj_t *o, lumilang_virt_state_t *vt)
 
     int32_t px = vt->scroll_x ? lv_obj_get_scroll_x(o) : lv_obj_get_scroll_y(o);
     if (px < 0) px = -px;      /* LVGL's own sign convention; a defensive floor */
-    int32_t viewport = vt->viewport;
 
-    int items = vt->pub.items;
-    int view_first = 0, view_n = 0, offset = 0, offset_max = 0;
-
-    if (items > 0 && vt->total_lines > 0) {
-        if (!vt->pub.paged) {
-            int first_line = px / vt->pitch;
-            if (first_line > vt->total_lines - 1) first_line = vt->total_lines - 1;
-            int last_line = (px + viewport - 1) / vt->pitch;
-            if (last_line > vt->total_lines - 1) last_line = vt->total_lines - 1;
-            if (last_line < first_line) last_line = first_line;
-            view_first = first_line * vt->items_per_line;
-            int view_end = (last_line + 1) * vt->items_per_line;
-            if (view_end > items) view_end = items;
-            view_n = view_end - view_first;
-            offset = px;
-            offset_max = vt->total_extent > viewport ? vt->total_extent - viewport : 0;
-        } else {
-            /* Pixels are what the container physically scrolls, but a page turn
-             * is exactly one viewport, computed once so this and the sizer
-             * agree on where the last page is. */
-            int cur_page = px / viewport;
-            if (cur_page > vt->page_count - 1) cur_page = vt->page_count > 0 ? vt->page_count - 1 : 0;
-            if (cur_page < 0) cur_page = 0;
-            view_first = cur_page * vt->page_items;
-            int view_end = view_first + vt->page_items;
-            if (view_end > items) view_end = items;
-            view_n = view_end - view_first;
-            offset = cur_page;
-            offset_max = vt->page_count > 0 ? vt->page_count - 1 : 0;
-        }
-    }
+    virt_view_t v = { 0 };
+    if (vt->pub.items > 0 && vt->total_lines > 0)
+        v = vt->pub.paged ? virt_view_pages(vt, px) : virt_view_lines(vt, px);
 
     int margin = vt->pub.margin;
-    int real_first = view_first - margin;
+    int real_first = v.first - margin;
     if (real_first < 0) real_first = 0;
-    int real_end = view_first + view_n + margin;
-    if (real_end > items) real_end = items;
-    int real_n = real_end > real_first ? real_end - real_first : 0;
+    int real_end = v.first + v.n + margin;
+    if (real_end > vt->pub.items) real_end = vt->pub.items;
+    int real_n = virt_clamp(vt, v.n, real_end > real_first ? real_end - real_first : 0);
 
-    /* The ceiling budget_check() charged, ENFORCED. Clamping UNDER-FILLS the
-     * viewport, and the dump's view_n/real_n shows the shortfall: a short list
-     * is recoverable, an exhausted pool is LV_ASSERT_MALLOC's `while (1)`.
-     * @req CAP-1 @req UI-15 */
-    if (!vt->wrap) {
-        int win = virt_window(margin);
-        if (vt->max < win) win = vt->max;
-        if (real_n > win) {
-            /* Only the visible defect: a clamp that still reaches `view_n`
-             * costs prefetch and nothing the viewer can see, and the dump's
-             * view_n/real_n pair reports it anyway. */
-            if (win < view_n && !vt->underfill_logged) {
-                vt->underfill_logged = true;
-                ESP_LOGW(TAG, "each: the viewport spans %d items and the "
-                              "budgeted window is %d; the container "
-                              "under-fills by %d", view_n, win, view_n - win);
-            }
-            real_n = win;
-        }
-    }
-
-    vt->pub.view_first = view_first;
-    vt->pub.view_n = view_n;
-    vt->pub.offset = offset;
-    vt->pub.offset_max = offset_max;
+    vt->pub.view_first = v.first;
+    vt->pub.view_n = v.n;
+    vt->pub.offset = v.offset;
+    vt->pub.offset_max = v.offset_max;
 
     if (real_first == vt->pub.real_first && real_n == vt->pub.real_n) {
         return;                              /* the window did not move */
     }
-
-    uint32_t n = lv_obj_get_child_count(o);
-    for (uint32_t i = n; i > 0; i--) {
-        lv_obj_t *ch = lv_obj_get_child(o, i - 1);
-        if (ch != vt->sizer) lv_obj_delete(ch);
-    }
-    /* Closed before the layout the caller reads. Nested inside render_tree()'s
-     * batch when a scroll fires from within a build; the depth counter is what
-     * stops this batch_end() un-suppressing that one. */
-    batch_begin();
-    for (int i = real_first; i < real_first + real_n; i++) {
-        virt_build_item(vt, o, i);
-    }
-    batch_end();
-    lv_obj_update_layout(o);
-
+    virt_rebuild(o, vt, real_first, real_n);
     vt->pub.real_first = real_first;
     vt->pub.real_n = real_n;
 }

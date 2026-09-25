@@ -20,7 +20,7 @@ in the tree and both are exact:
   * the documents   lumilang documents, the OS screens' documents built as C string
                    literals in panel/main, and every plugin manifest's `icon`.
 
-...joined by the renderer's own role table, read out of lumilang.c's font_role() so
+...joined by the renderer's own role table, read out of lumilang.c's font_role_v() so
 this cannot drift from what the panel actually does.
 
     python3 lumilang/glyphcheck.py            # every document in the tree
@@ -66,7 +66,7 @@ _UNI_LIST = re.compile(
     re.S,
 )
 
-# `const lv_font_t hearth_label_14 = {` - the name the linker and font_role() use.
+# `const lv_font_t hearth_label_14 = {` - the name the linker and font_role_v() use.
 _FONT_SYM = re.compile(r"\b(?:const\s+)?lv_font_t\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\{")
 
 
@@ -224,43 +224,38 @@ def lvgl_font_path(name):
 
 # ------------------------------------------------------- the renderer's roles
 
-_ROLE_LINE = re.compile(r'!strcmp\(role,\s*"([a-z_]+)"\)', re.S)
+_ROLE_CASE = re.compile(r'case\s+LUMIVV_([A-Z_]+)\s*:')
 
 
 def load_roles():
-    """role -> face symbol, read out of lumilang.c's font_role().
+    """role -> face symbol, read out of the renderer's font_role_v().
 
     Reversing this by hand into a table here is the mistake that makes a check
     pass while the panel draws something else, so it is read from the function
     that decides it. The default arm is a role too - documents that name no font
     get it - and it is recorded under the empty name.
     """
-    # lumilang.c is an amalgamation and font_role() lives in the lumilang_theme.inc
-    # part it #includes, so the whole unit is read and not just lumilang.c. This
-    # check fails CLOSED when it cannot find the function, which is what made
-    # the split visible here rather than silently ungraded.
+    # lumilang.c is an amalgamation, so the whole unit is read. This check fails
+    # CLOSED when it cannot find the function.
     src = strip_c_comments("\n".join(
         p.read_text() for p in [PANEL_MAIN / "lumilang.c"]
         + sorted(PANEL_MAIN.glob("lumilang_*.inc"))))
-    m = re.search(r"static\s+const\s+lv_font_t\s*\*font_role\(const\s+char\s*\*role\)\s*\{(.*?)\n\}",
+    m = re.search(r"static\s+const\s+lv_font_t\s*\*font_role_v\(int\s+voc\)\s*\{(.*?)\n\}",
                   src, re.S)
     if not m:
-        raise Refused("lumilang.c: font_role() is not where this check expects it; "
+        raise Refused("lumilang.c: font_role_v() is not where this check expects it; "
                       "the role table cannot be read and nothing can be graded")
-    body = m.group(1)
-    roles = {}
-    for line in body.splitlines():
+    roles, pending = {}, []
+    for line in m.group(1).splitlines():
+        pending += [n.lower() for n in _ROLE_CASE.findall(line)]
         ret = re.search(r"return\s+&([A-Za-z_][A-Za-z0-9_]*)\s*;", line)
         if not ret:
             continue
-        names = _ROLE_LINE.findall(line)
-        if names:
-            for n in names:
-                roles[n] = ret.group(1)
-        else:
-            roles[""] = ret.group(1)      # the default arm
+        for n in pending or ([""] if "default" in line else []):
+            roles[n] = ret.group(1)
+        pending = []
     if "" not in roles:
-        raise Refused("lumilang.c: font_role() has no default arm this check can find")
+        raise Refused("lumilang.c: font_role_v() has no default arm this check can find")
     return roles
 
 
@@ -565,7 +560,7 @@ class Check:
 
         for role, face in self.roles.items():
             if face not in self.chains:
-                raise Refused(f"font_role() returns &{face} for role "
+                raise Refused(f"font_role_v() returns &{face} for role "
                               f"'{role or '(default)'}', which is neither a compiled "
                               f"face nor a wrapper lumilang_fonts.c gives a chain")
 

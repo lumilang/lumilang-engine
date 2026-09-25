@@ -196,6 +196,24 @@ static size_t cost_repeat(const cost_ctx_t *cc, lumiv_t node, lumiv_t kids, int 
     return (size_t) repeat_count(node) * each_bytes;
 }
 
+/* The realised window, not `max`, and IT CANNOT UNDER-ESTIMATE: it cannot be
+ * measured before a build, and a low bound admits a document that exhausts the
+ * pool while drawing. DECLARED by virt_window(), ENFORCED by virt_resync().
+ * @req UI-15 @req CAP-1 */
+static int each_charge(const cost_ctx_t *cc, lumiv_t node, lumiv_t each)
+{
+    lumiv_t mx = lumiv_get(each, LUMIK_MAX);
+    int max = lumiv_is_num(mx) ? lumiv_int(mx, LUMILANG_EACH_DEFAULT_MAX) : LUMILANG_EACH_DEFAULT_MAX;
+    if (max < 0) max = 0;
+    if (each_may_wrap(cc, node)) return max;
+    lumiv_t ov = lumiv_get(each, LUMIK_OVERFLOW);
+    bool paged = lumiv_is_str(ov) && lumiv_vocab(ov) == LUMIVV_PAGE;
+    lumiv_t mg = lumiv_get(each, LUMIK_MARGIN);
+    int margin = lumiv_is_num(mg) ? lumiv_int(mg, 0) : (paged ? 0 : LUMILANG_LAZY_MARGIN_ROWS);
+    int win = virt_window(margin);
+    return win < max ? win : max;
+}
+
 static size_t cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes)
 {
     if (!lumiv_is_obj(node)) return 0;
@@ -210,27 +228,7 @@ static size_t cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes)
 
     lumiv_t each = lumiv_get(node, LUMIK_EACH);
     if (lumiv_is_obj(each) && lumiv_is_arr(kids) && lumiv_len(kids)) {
-        lumiv_t mx = lumiv_get(each, LUMIK_MAX);
-        int max = lumiv_is_num(mx) ? lumiv_int(mx, LUMILANG_EACH_DEFAULT_MAX)
-                                : LUMILANG_EACH_DEFAULT_MAX;
-        if (max < 0) max = 0;
-
-        /* The realised window, not `max`, and IT CANNOT UNDER-ESTIMATE: the
-         * window cannot be measured before anything is built, and a bound that
-         * predicted low would admit a document that exhausts the pool while
-         * drawing. DECLARED by virt_window(), ENFORCED by virt_resync().
-         * @req UI-15 @req CAP-1 */
-        int charged = max;
-        if (!each_may_wrap(cc, node)) {
-            lumiv_t ov = lumiv_get(each, LUMIK_OVERFLOW);
-            bool paged = lumiv_is_str(ov) && lumiv_vocab(ov) == LUMIVV_PAGE;
-            lumiv_t mg = lumiv_get(each, LUMIK_MARGIN);
-            int margin = lumiv_is_num(mg) ? lumiv_int(mg, 0)
-                       : (paged ? 0 : LUMILANG_LAZY_MARGIN_ROWS);
-            int win = virt_window(margin);
-            if (win < charged) charged = win;
-        }
-
+        int charged = each_charge(cc, node, each);
         int one = 0;
         size_t each_bytes = cost_walk(cc, lumiv_at(kids, 0), &one);
         if (cost_cols(cc, node))
