@@ -89,23 +89,36 @@ void lumilang_node_verbs(lv_obj_t *obj, const char **tap, const char **change)
 
 /* ------------------------------------------------------- names that stay -- */
 
-/* A node's `id`, a `note` and an `emit` verb OUTLIVE THE BUILD, and an luminode
- * string is a span with no NUL, so these three and only these are copied out.
- * Not by punching a NUL over the closing quote, which would corrupt another
- * span; not into `.bss`, which is scarce here. */
-typedef struct names_s { char *buf; size_t cap, at; } names_t;
+/* The strings a widget keeps OUTLIVE THE BUILD - an `id`, a `note`, an `emit`,
+ * a `nav.` verb, a numbered instance id, a layer's scrim and sheet ids - and an
+ * luminode string is a span with no NUL, so they are copied out. Per document and
+ * on the heap: not by punching a NUL over a closing quote, which corrupts
+ * another span, and not into `.bss`, which is scarce here. */
+typedef struct names_s { char *buf; size_t cap, at; unsigned numbered; } names_t;
+
+/* At most this many numbered ids (instance_id_of()) per document, each at most
+ * LUMILANG_INSTANCE_ID_LEN bytes; numbered_needed() sizes them. @req UI-8 */
+#define LUMILANG_INSTANCE_IDS 64
+#define LUMILANG_INSTANCE_ID_LEN 24
+
+/* A layer's id, as its scrim and sheet ids carry it. */
+#define LUMILANG_LAYER_ID_KEEP 25
 
 static size_t names_needed(const luminode_doc_t *d)
 {
     size_t n = 0;
     for (uint16_t h = 1; h < d->n; h++) {
-        if (luminode_type(d, h) != LUMIN_STRING) continue;
         int key = luminode_key(d, h);
-        if (key == LUMIK_ID || key == LUMIK_NOTE || key == LUMIK_EMIT) {
-            unsigned len = 0;
-            (void) luminode_span(d, h, &len);
-            n += (size_t) len + 1;
-        }
+        if (luminode_type(d, h) != LUMIN_STRING) continue;
+        unsigned len = 0;
+        (void) luminode_span(d, h, &len);
+        if (key == LUMIK_ID || key == LUMIK_NOTE || key == LUMIK_EMIT) n += (size_t) len + 1;
+        else if (key == LUMIK_NAV) n += (size_t) len + sizeof "nav.";
+    }
+    LUMIV_FOREACH(l, lumiv_get(lumiv_of(d, luminode_root(d)), LUMIK_LAYERS)) {
+        unsigned len = 0;
+        (void) lumiv_span(lumiv_get(l, LUMIK_ID), &len);
+        n += 2 * ((len < LUMILANG_LAYER_ID_KEEP ? len : LUMILANG_LAYER_ID_KEEP) + sizeof ".scrim");
     }
     return n;
 }
@@ -134,6 +147,44 @@ static names_t *names_new(size_t cap)
     return n;
 }
 
+/* The `w`-byte string just written at the arena's end, kept. */
+static const char *names_take(names_t *n, size_t w)
+{
+    const char *out = n->buf + n->at;
+    n->at += w + 1;
+    return out;
+}
+
+/* The string just written at the arena's end, or an equal one already there. */
+static const char *names_commit(names_t *n, size_t w)
+{
+    for (size_t at = 0; at < n->at; at += strlen(n->buf + at) + 1) {
+        if (!strcmp(n->buf + at, n->buf + n->at)) return n->buf + at;
+    }
+    return names_take(n, w);
+}
+
+/* `s` appended with no search for an equal one, or NULL when it does not fit. */
+static const char *names_append(names_t *n, const char *s)
+{
+    size_t w = strlen(s);
+    if (!n || !n->buf || w >= n->cap - n->at) return NULL;
+    memcpy(n->buf + n->at, s, w + 1);
+    return names_take(n, w);
+}
+
+/* A formatted string into the arena, or NULL when it does not fit. */
+static const char *names_printf(names_t *n, const char *fmt, ...)
+{
+    if (!n || !n->buf) return NULL;
+    va_list ap;
+    va_start(ap, fmt);
+    int w = vsnprintf(n->buf + n->at, n->cap - n->at, fmt, ap);
+    va_end(ap);
+    if (w < 0 || (size_t) w >= n->cap - n->at) return NULL;
+    return names_commit(n, (size_t) w);
+}
+
 /* A NAME ALREADY IN THE ARENA IS RETURNED, NOT COPIED AGAIN, which is what
  * makes the sizing correct: the arena is sized by ONE walk, but
  * virt_build_item() re-enters build() over the same template on every window
@@ -155,23 +206,13 @@ static const char *name_of(ctx_t *c, lumiv_t v)
     }
 
     int w = luminode_str_copy(v.d, v.h, n->buf + n->at, n->cap - n->at);
-    if (w < 0) return NULL;
-    for (size_t at = 0; at < n->at; at += strlen(n->buf + at) + 1) {
-        if (!strcmp(n->buf + at, n->buf + n->at)) return n->buf + at;
-    }
-    const char *out = n->buf + n->at;
-    n->at += (size_t) w + 1;
-    return out;
+    return w < 0 ? NULL : names_commit(n, (size_t) w);
 }
 
-/* THREE LIFETIMES, which is why the object is a parameter: a literal `emit` is
- * a document string the arena is sized for, a `nav` goes in the per-render
- * pool below, and a BOUND `emit` is copied and hung on the widget - which is
- * what makes it survive a virtualised list. @req UI-15 */
-#define LUMILANG_NAV_VERBS 16
-static char s_navs[LUMILANG_NAV_VERBS][40];
-static int  s_n_navs;
-
+/* TWO LIFETIMES, which is why the object is a parameter: a literal `emit` or a
+ * `nav` is the document's and goes in its arena, a BOUND `emit` is copied and
+ * hung on the widget - which is what makes it survive a virtualised list.
+ * @req UI-15 */
 static void free_verb(lv_event_t *e)
 {
     free(lv_event_get_user_data(e));
@@ -205,17 +246,13 @@ static const char *action_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
     if (lumiv_is_str(nav)) {
         unsigned len = 0;
         const char *sp = lumiv_span(nav, &len);
-        /* The verb has to outlive the build: a fixed pool per render. The
-         * `nav.` prefix is there because the navigation stack is per app. */
-        if (s_n_navs >= LUMILANG_NAV_VERBS) {
-            ESP_LOGW(TAG, "nav: no room for '%.*s'; %d is the bound",
-                     (int) len, sp, LUMILANG_NAV_VERBS);
+        /* The `nav.` prefix is there because the navigation stack is per app. */
+        const char *verb = names_printf(c->names, "nav.%.*s", (int) len, sp);
+        if (!verb) {
+            ESP_LOGW(TAG, "nav: no room for '%.*s'", (int) len, sp);
             c->rep->ignored_props++;
-            return NULL;
         }
-        char *slot = s_navs[s_n_navs++];
-        snprintf(slot, sizeof(s_navs[0]), "nav.%.*s", (int) len, sp);
-        return slot;
+        return verb;
     }
     if (lumiv_ok(lumiv_get(act, LUMIK_SET))) {
         ESP_LOGW(TAG, "set: a document does not write its own state; ignored");
@@ -243,10 +280,4 @@ static void count_ignored(ctx_t *c, lumiv_t obj, unsigned kind, const char *t)
     }
 }
 
-/* The array is STATE and the template DOCUMENT; `max` is the document's,
- * because a budget must be checkable before anything is rendered. Instance ids
- * come from a fixed pool, because an id outlives the state. @req UI-8 */
-#define LUMILANG_INSTANCE_IDS 64
-static char s_inst_ids[LUMILANG_INSTANCE_IDS][24];
-static int  s_n_inst_ids;
 

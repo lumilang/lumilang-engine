@@ -90,24 +90,20 @@ static void layer_scrim(ctx_t *c, lv_obj_t *hold, lumiv_t l, int dismiss, const 
     const char *note = layer_dismiss(c, scrim, l, dismiss, lid);
     lv_obj_add_event_cb(scrim, note_carrier, LV_EVENT_DELETE, (void *) note);
     /* Named after its layer so the dump ties the two together. */
-    static char scrim_ids[LUMILANG_MAX_LAYERS][32];
-    snprintf(scrim_ids[s_n_layers - 1], 32, "%.25s.scrim", lid);
-    lv_obj_set_user_data(scrim, scrim_ids[s_n_layers - 1]);
+    lv_obj_set_user_data(scrim, (void *) names_printf(c->names, "%.*s.scrim", LUMILANG_LAYER_ID_KEEP, lid));
     batch_finish(scrim);
 }
 
 /* A centred sheet takes 80% of the width: a hugging sheet with a filling root is
  * a circular size LVGL resolves to nothing. */
-static lv_obj_t *layer_sheet(lv_obj_t *hold, int anchor, const char *lid)
+static lv_obj_t *layer_sheet(ctx_t *c, lv_obj_t *hold, int anchor, const char *lid)
 {
     lv_obj_t *sheet = batch_rearm(lv_obj_create(hold));
     style_ground(sheet);
     /* Clickable, unlike every other container: a press on the sheet's padding
      * must stop AT the sheet, not fall through to the scrim and dismiss it. */
     lv_obj_add_flag(sheet, LV_OBJ_FLAG_CLICKABLE);
-    static char sheet_ids[LUMILANG_MAX_LAYERS][32];
-    snprintf(sheet_ids[s_n_layers - 1], 32, "%.25s.sheet", lid);
-    lv_obj_set_user_data(sheet, sheet_ids[s_n_layers - 1]);
+    lv_obj_set_user_data(sheet, (void *) names_printf(c->names, "%.*s.sheet", LUMILANG_LAYER_ID_KEEP, lid));
     if (anchor == LUMIVV_TOP) {
         lv_obj_set_size(sheet, lv_pct(100), LV_SIZE_CONTENT);
         lv_obj_align(sheet, LV_ALIGN_TOP_MID, 0, 0);
@@ -150,7 +146,7 @@ static void build_layer(ctx_t *c, lumiv_t l, int32_t disp_w, int32_t disp_h)
     int dismiss = lumiv_is_str(dv) ? lumiv_vocab(dv) : (int) LUMIVV_NONE;
     lv_obj_t *hold = layer_hold(c, idv, disp_w, disp_h);
     layer_scrim(c, hold, l, dismiss, lid, disp_w, disp_h);
-    build(c, layer_sheet(hold, anchor, lid), root, FLOW_NONE);
+    build(c, layer_sheet(c, hold, anchor, lid), root, FLOW_NONE);
     c->rep->layers++;
 }
 

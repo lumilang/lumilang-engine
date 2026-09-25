@@ -99,7 +99,7 @@ static int scan_hex(const char *p, unsigned len)
 
 /* A string value, classified: a word first, then only the syntaxes the schema
  * says THIS key admits. Free text falls through with its span, which is the
- * common case and costs one gperf probe. */
+ * common case and costs one word search. */
 int lumilang_classify(int key, const char *p, unsigned len)
 {
     unsigned cls;

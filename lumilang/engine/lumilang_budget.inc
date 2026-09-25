@@ -202,14 +202,10 @@ static size_t cost_repeat(const cost_ctx_t *cc, lumiv_t node, lumiv_t kids, int 
  * @req UI-15 @req CAP-1 */
 static int each_charge(const cost_ctx_t *cc, lumiv_t node, lumiv_t each)
 {
-    lumiv_t mx = lumiv_get(each, LUMIK_MAX);
-    int max = lumiv_is_num(mx) ? lumiv_int(mx, LUMILANG_EACH_DEFAULT_MAX) : LUMILANG_EACH_DEFAULT_MAX;
+    bool paged;
+    int margin, max = each_params(each, &paged, &margin);
     if (max < 0) max = 0;
     if (each_may_wrap(cc, node)) return max;
-    lumiv_t ov = lumiv_get(each, LUMIK_OVERFLOW);
-    bool paged = lumiv_is_str(ov) && lumiv_vocab(ov) == LUMIVV_PAGE;
-    lumiv_t mg = lumiv_get(each, LUMIK_MARGIN);
-    int margin = lumiv_is_num(mg) ? lumiv_int(mg, 0) : (paged ? 0 : LUMILANG_LAZY_MARGIN_ROWS);
     int win = virt_window(margin);
     return win < max ? win : max;
 }

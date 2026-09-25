@@ -10,10 +10,10 @@
  * so first. */
 #include <stdint.h>
 
-typedef struct { double bg, s1, s2, s3, outline, muted, fg, accent, acc_c, on_acc_c; } lumilang_ramp_t;
-typedef struct { const char *id; double default_hue, tint, accent_c_lo, accent_c_hi;
+typedef struct { float bg, s1, s2, s3, outline, muted, fg, accent, acc_c, on_acc_c; } lumilang_ramp_t;
+typedef struct { const char *id; float default_hue, tint, accent_c_lo, accent_c_hi;
                  const char *seed; lumilang_ramp_t dark, light; } lumilang_dir_t;
-typedef struct { const char *name; double h, c, L_dark, L_light, L_night; } lumilang_sem_t;
+typedef struct { const char *name; float h, c, L_dark, L_light, L_night; } lumilang_sem_t;
 
 static const lumilang_dir_t LUMILANG_DIRS[] = {
   {"hearth", 40.0, 0.016, 0.080000000000000002, 0.14999999999999999, "#c9743a",
@@ -127,7 +127,7 @@ static const lumilang_pair_t LUMILANG_PAIRS[] = {{6,0},{6,1},{6,2},{6,3},{5,0},{
 #define LUMILANG_N_PAIRS (sizeof(LUMILANG_PAIRS) / sizeof(LUMILANG_PAIRS[0]))
 
 typedef struct { const char *id; uint8_t lc[LUMILANG_N_PAIRS];
-                 double wc[LUMILANG_N_PAIRS]; } lumilang_floors_t;
+                 float wc[LUMILANG_N_PAIRS]; } lumilang_floors_t;
 static const lumilang_floors_t LUMILANG_FLOORS[] = {
   {"colour", {75,75,75,60,60,60,45,60,60,45,45,45,45,45,45,45,45,45,45,0,0},
    {7.0,7.0,4.5,4.5,4.5,4.5,3.0,4.5,4.5,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,3.0,1.3,1.3}},

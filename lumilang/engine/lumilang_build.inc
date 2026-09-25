@@ -104,6 +104,47 @@ static int32_t repeat_count(lumiv_t node)
     return clampi(lumiv_int(lumiv_get(node, LUMIK_COUNT), 0), 0, LUMILANG_REPEAT_MAX_COUNT);
 }
 
+static unsigned decimal_digits(int32_t v)
+{
+    unsigned d = 1;
+    for (; v >= 10; v /= 10) d++;
+    return d;
+}
+
+/* The arena room instance_id_of() can take under `node`: inside `mult`
+ * instances (0 outside any), every `id` numbered 0..mult-1, `*left` ids at most. */
+static size_t numbered_walk(lumiv_t node, int32_t mult, int *left)
+{
+    size_t n = 0;
+    unsigned len = 0;
+    lumiv_span(lumiv_get(node, LUMIK_ID), &len);
+    /* Every number at the widest one's digits: a scrolled list numbers any 64. */
+    size_t one = (len > 19 ? 19u : len) + 2 + decimal_digits(mult - 1);
+    for (int32_t i = 0; len && i < mult && *left > 0; i++, (*left)--)
+        n += one < LUMILANG_INSTANCE_ID_LEN ? one : LUMILANG_INSTANCE_ID_LEN;
+    int32_t below = mult ? mult : 1, own = 0;
+    lumiv_t each = lumiv_get(node, LUMIK_EACH);
+    if (lumiv_is_obj(each)) {
+        bool paged;
+        int margin;
+        own = each_params(each, &paged, &margin);
+    } else if (lumiv_vocab(lumiv_get(node, LUMIK_T)) == LUMIVV_REPEAT) {
+        own = repeat_count(node);
+    }
+    below = own ? below * own : mult;
+    LUMIV_FOREACH(k, lumiv_get(node, LUMIK_CHILDREN)) n += numbered_walk(k, below, left);
+    return n;
+}
+
+/* Room for every numbered id a render of `doc` can make, however it scrolls. */
+static size_t numbered_needed(lumiv_t doc)
+{
+    int left = LUMILANG_INSTANCE_IDS;
+    size_t n = numbered_walk(lumiv_get(doc, LUMIK_ROOT), 0, &left);
+    LUMIV_FOREACH(l, lumiv_get(doc, LUMIK_LAYERS)) n += numbered_walk(lumiv_get(l, LUMIK_ROOT), 0, &left);
+    return n;
+}
+
 /* This build's `repeat` instance; 0 and 0 outside one. */
 static int32_t repeat_i_of(const ctx_t *c) { return c->in_repeat ? c->repeat_i : 0; }
 static int32_t repeat_total_of(const ctx_t *c) { return c->in_repeat ? c->repeat_total : 0; }
@@ -1211,20 +1252,22 @@ static const char *instance_id_of(ctx_t *c, lumiv_t idv)
 {
     if (!((c->scope.d || c->in_repeat) && !c->template_mode))
         return name_of(c, idv);
-    /* A pool that runs out leaves the template's own id on the widget,
-     * which uicheck's check_ids then sees as a duplicate. */
+    /* Numbered in the document's arena; one that runs out leaves the
+     * template's own id, which uicheck's check_ids sees as a duplicate. */
     unsigned ilen = 0;
     const char *isp = lumiv_span(idv, &ilen);
     int n = c->scope.d ? c->scope_idx : (int) c->repeat_i;
-    if (s_n_inst_ids >= LUMILANG_INSTANCE_IDS) {
+    char id[LUMILANG_INSTANCE_ID_LEN];
+    snprintf(id, sizeof id, "%.*s_%d", (int) (ilen > 19 ? 19u : ilen), isp, n);
+    names_t *names = c->names;
+    const char *out = names && names->numbered < LUMILANG_INSTANCE_IDS ? names_append(names, id) : NULL;
+    if (!out) {
         ESP_LOGW(TAG, "each: no room to number '%.*s'; %d is the bound",
                  (int) ilen, isp, LUMILANG_INSTANCE_IDS);
         return name_of(c, idv);
     }
-    char *slot = s_inst_ids[s_n_inst_ids++];
-    snprintf(slot, sizeof(s_inst_ids[0]), "%.*s_%d",
-             (int) (ilen > 19 ? 19u : ilen), isp, n);
-    return slot;
+    names->numbered++;
+    return out;
 }
 
 /* Split out of build() itself (tools/complexcheck.py's own CCN gate,

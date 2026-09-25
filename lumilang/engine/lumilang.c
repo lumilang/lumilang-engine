@@ -5,6 +5,7 @@
 /* @req FMT-1 */
 
 #include <math.h>
+#include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -127,9 +128,10 @@ static esp_err_t parse_doc(const char *doc_json, const char *state_json, parsed_
     }
 
     /* Sized after the ceiling check, so a document refused outright never
-     * allocates it; a document with no id, note or verb gets nothing. */
+     * allocates it; a document with no name to keep gets nothing. */
     {
-        size_t want = names_needed(p->doc);
+        size_t want = names_needed(p->doc)
+                    + numbered_needed(lumiv_of(p->doc, luminode_root(p->doc)));
         if (want) {
             p->names = names_new(want);
             if (!p->names) { parsed_free(p); return ESP_ERR_NO_MEM; }
@@ -162,8 +164,6 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
                              bool with_layers, bool record)
 {
     memset(report, 0, sizeof(*report));
-    s_n_inst_ids = 0;
-    s_n_navs = 0;
     s_n_virt = 0;
     /* The memo still holds the handle it answered for the PREVIOUS render's
      * document, and a handle means nothing against another node array. Not "the

@@ -682,10 +682,10 @@ def header(out=None):
     w(" * so first. */")
     w("#include <stdint.h>")
     w("")
-    w("typedef struct { double bg, s1, s2, s3, outline, muted, fg, accent, acc_c, on_acc_c; } lumilang_ramp_t;")
-    w("typedef struct { const char *id; double default_hue, tint, accent_c_lo, accent_c_hi;")
+    w("typedef struct { float bg, s1, s2, s3, outline, muted, fg, accent, acc_c, on_acc_c; } lumilang_ramp_t;")
+    w("typedef struct { const char *id; float default_hue, tint, accent_c_lo, accent_c_hi;")
     w("                 const char *seed; lumilang_ramp_t dark, light; } lumilang_dir_t;")
-    w("typedef struct { const char *name; double h, c, L_dark, L_light, L_night; } lumilang_sem_t;")
+    w("typedef struct { const char *name; float h, c, L_dark, L_light, L_night; } lumilang_sem_t;")
     w("")
     def ramp(r):
         return "{%s}" % ",".join(
@@ -774,7 +774,7 @@ def header(out=None):
     w("#define LUMILANG_N_PAIRS (sizeof(LUMILANG_PAIRS) / sizeof(LUMILANG_PAIRS[0]))")
     w("")
     w("typedef struct { const char *id; uint8_t lc[LUMILANG_N_PAIRS];")
-    w("                 double wc[LUMILANG_N_PAIRS]; } lumilang_floors_t;")
+    w("                 float wc[LUMILANG_N_PAIRS]; } lumilang_floors_t;")
     w("static const lumilang_floors_t LUMILANG_FLOORS[] = {")
     classes = ("colour", "night", "grey", "mono", "palette")
     for cls in classes:
