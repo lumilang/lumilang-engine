@@ -282,6 +282,14 @@ static void ease_track(uint16_t binding, int32_t inst, double v, bool name)
         ESP_LOGD(TAG, "more than %d eased bindings: the rest snap", LUMILANG_EASE_SLOTS);
         return;
     }
+    /* Moves every slot, an animation's var: only a recording build, after lumip_anims_stop(). */
+    if (s_ease_mode != EASE_TRACK) return;
+    ease_slot_t *grown = realloc(s_ease, (s_n_ease + 1u) * sizeof *s_ease);
+    if (!grown) {
+        ESP_LOGW(TAG, "no memory for an eased binding: it snaps");
+        return;
+    }
+    s_ease = grown;
     s_ease[s_n_ease++] = (ease_slot_t) {
         .from = (float) v, .to = (float) v, .last_ms = lv_tick_get(),
         .binding = binding, .p = EASE_SPAN, .inst = (uint8_t) inst, .name = name };
@@ -692,6 +700,8 @@ static void lumip_anims_stop(void)
 {
     for (int i = 0; i < s_n_fp; i++) lv_anim_delete(&s_fp[i], anim_exec_cb);
     for (int i = 0; i < s_n_ease; i++) lv_anim_delete(&s_ease[i], ease_exec_cb);
+    free(s_ease);
+    s_ease = NULL;
     s_n_ease = 0;
     memset(s_follow, 0, sizeof s_follow);
 }

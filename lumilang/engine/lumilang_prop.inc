@@ -353,7 +353,9 @@ static void anim_run(void *var, lv_anim_exec_xcb_t cb, int32_t from, int32_t to,
 static lumip_entry_t s_fp[LUMILANG_FAST_ENTRIES];
 static int  s_n_fp;
 
-/* One slot per eased binding per `repeat` instance; past LUMILANG_EASE_SLOTS it snaps. @req UI-49 */
+/* One slot per eased binding per `repeat` instance, heap-allocated as a build
+ * tracks it so a document without `ease` pays nothing; past LUMILANG_EASE_SLOTS
+ * it snaps. @req UI-49 */
 #define LUMILANG_EASE_SLOTS 16
 #define EASE_SPAN 1024
 typedef struct {
@@ -364,10 +366,11 @@ typedef struct {
     uint8_t  inst;
     bool     name;       /* a `repeat.binding` entry, read by name in expressions */
 } ease_slot_t;
-static ease_slot_t s_ease[LUMILANG_EASE_SLOTS];
-static int s_n_ease;
+static ease_slot_t *s_ease;
+static uint8_t s_n_ease;
 /* A sheet's handles index another document: its build must not touch the screen's slots. */
-static enum { EASE_READ, EASE_TRACK, EASE_OFF } s_ease_mode;
+enum { EASE_READ, EASE_TRACK, EASE_OFF };
+static uint8_t s_ease_mode;
 static bool s_lumip_unpatchable;
 static bool s_lumip_describes_screen;
 static void lumip_anims_stop(void);
