@@ -1987,6 +1987,29 @@ static void line_draw_segments(line_draw_t *ld, lv_layer_t *layer, const lv_area
     }
 }
 
+/* One antialiased draw task where the scanline fill issues a row each. @req UI-50 */
+static void line_fill_triangle(lv_layer_t *layer, const lv_point_precise_t *pt, lv_color_t color)
+{
+    lv_draw_triangle_dsc_t d;
+    lv_draw_triangle_dsc_init(&d);
+    memcpy(d.p, pt, sizeof d.p);
+    d.color = color;
+    d.opa = LV_OPA_COVER;
+    lv_draw_triangle(layer, &d);
+}
+
+/* A clipped triangle stays on the scanline fill, the only path that honours `clip`. @req UI-43 @req UI-50 */
+static void line_fill(const line_draw_t *ld, lv_layer_t *layer, const lv_area_t *area, line_fill_clip_t *clip)
+{
+    lv_point_precise_t abs_pt[LUMILANG_LINE_MAX_POINTS];
+    for (uint8_t i = 0; i < ld->n; i++) {
+        abs_pt[i].x = ld->pt[i].x + area->x1;
+        abs_pt[i].y = ld->pt[i].y + area->y1;
+    }
+    if (ld->n == 3 && !clip) line_fill_triangle(layer, abs_pt, ld->fill_color);
+    else line_fill_polygon(layer, abs_pt, ld->n, ld->fill_color, clip);
+}
+
 /* Does anything this line paints reach the pass's clip? A band that misses
  * the points' box, grown by the stroke, cap and flow dot, draws nothing. */
 static bool line_in_pass(const line_draw_t *ld, const lv_layer_t *layer, const lv_area_t *box)
@@ -2035,15 +2058,8 @@ static void line_draw_cb(lv_event_t *e)
     int32_t clip_r = line_fill_clip_of(lv_event_get_target_obj(e), &clip_area, &clip_rect);
     line_fill_clip_t clip_storage;
     line_fill_clip_t *clip = line_fill_clip_build(&clip_storage, clip_r, clip_rect);
-    /* Fill first, so the stroke draws on top of it. @req UI-43 @req UI-50 */
-    if (ld->closed) {
-        lv_point_precise_t abs_pt[LUMILANG_LINE_MAX_POINTS];
-        for (uint8_t i = 0; i < ld->n; i++) {
-            abs_pt[i].x = ld->pt[i].x + area.x1;
-            abs_pt[i].y = ld->pt[i].y + area.y1;
-        }
-        line_fill_polygon(layer, abs_pt, ld->n, ld->fill_color, clip);
-    }
+    /* Fill first, so the stroke draws on top of it. */
+    if (ld->closed) line_fill(ld, layer, &area, clip);
     if (ld->stroke) line_draw_segments(ld, layer, &area, track, step, clip);
     line_flow_draw(ld, layer, &area);
     line_fill_clip_free(clip);

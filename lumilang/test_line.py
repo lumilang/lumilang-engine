@@ -442,6 +442,29 @@ def test_polygon(tmp):
         fail("a polygon whose class states `line_color` drew no outline")
 
 
+def colours(tmp, name):
+    """The distinct RGB values of a render's pixels."""
+    from displaysim import read_png
+    w, _, rows = read_png(tmp / f"{name}-{SIZE}.png")
+    return {bytes(r[i:i + 3]) for r in rows for i in range(0, w * 3, 3)}
+
+
+def test_triangle(tmp):
+    """Three points fill as one antialiased triangle, unless a box clips
+    them; a repeated fourth point keeps the same shape on the scanline fill.
+    @req UI-50"""
+    styles = {"f": {"fill_color": "danger"}, "round": {"radius": 20, "clip": True}}
+    quad = TRI + TRI[-1:]
+    tri = render(tmp, "tri", shape_doc(shape("polygon", TRI, "f"), styles=styles))
+    render(tmp, "tri_quad", shape_doc(shape("polygon", quad, "f"), styles=styles))
+    if tri is not None and len(colours(tmp, "tri")) <= len(colours(tmp, "tri_quad")):
+        fail("an unclipped 3-point polygon drew no antialiased edge beyond the scanline fill's")
+    boxed = {"t": "box", "w": 100, "h": 100, "s": "round"}
+    same(tmp, "tri_clipped", shape_doc(dict(boxed, children=[shape("polygon", TRI, "f")]), styles=styles),
+         shape_doc(dict(boxed, children=[shape("polygon", quad, "f")]), styles=styles),
+         "a clipped 3-point polygon left the scanline fill")
+
+
 def test_polar(tmp):
     """{radius, angle} is measured from the box centre, 0 degrees at three
     o'clock and clockwise, and mixes with [x, y] and {x, y}. @req UI-50"""
@@ -680,6 +703,7 @@ def main():
         test_unit_vw_vh_cross_axis(tmp)
         test_state_and_geometry(tmp)
         test_polygon(tmp)
+        test_triangle(tmp)
         test_polar(tmp)
         test_at(tmp)
         test_rotate(tmp)
