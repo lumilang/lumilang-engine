@@ -49,7 +49,8 @@ LUMILANG_C = ROOT / "panel" / "main" / "lumilang.c"
 # what this test greps for - apply_style_obj(), the two paint tables, CLASS_IDX1
 # - now sits in a part rather than in lumilang.c itself. Reading lumilang.c alone
 # would leave the greps finding nothing, which here is a silent pass.
-LUMILANG_SRC = ([LUMILANG_C, ROOT / "panel" / "main" / "lumilang_internal.h"]
+TABLES_H = ROOT / "panel" / "main" / "generated" / "lumilang_tables.h"
+LUMILANG_SRC = ([LUMILANG_C, ROOT / "panel" / "main" / "lumilang_internal.h", TABLES_H]
              + sorted((ROOT / "panel" / "main").glob("lumilang_*.inc")))
 SCHEMA = HERE / "lumilang.schema.json"
 FIXTURES = sorted((HERE / "fixtures").glob("*.lumi.json"))
@@ -116,12 +117,9 @@ def renderer_node_props(src):
     return spell(out), spell(known)
 
 
-# The K_* bit values panel/main/lumilang_action.inc's KNOWN_KINDS uses.
-# K_VALUE is that file's own derived combination, not a bit of its own.
-K_BITS = {"K_BOX": 1, "K_SPACER": 2, "K_LABEL": 4, "K_BUTTON": 8, "K_ARC": 16,
-          "K_BAR": 32, "K_SLIDER": 64, "K_TOGGLE": 128, "K_SCALE": 256,
-          "K_LINE": 512, "K_POLYGON": 1024, "K_REPEAT": 2048, "K_ANY": 0xFFFF}
-K_BITS["K_VALUE"] = K_BITS["K_ARC"] | K_BITS["K_BAR"] | K_BITS["K_SLIDER"] | K_BITS["K_TOGGLE"]
+# The K_* bits generated/lumilang_tables.h's KNOWN_KINDS is written with.
+K_BITS = {k: int(v, 16) for k, v in re.findall(r"^\s+(K_[A-Z]+) = (0x[0-9a-f]+),", TABLES_H.read_text(), re.M)}
+K_BITS["K_ANY"] = 0xFFFF
 
 NODE_BRANCH_KIND = {
     "node_box": "K_BOX", "node_row": "K_BOX", "node_col": "K_BOX",

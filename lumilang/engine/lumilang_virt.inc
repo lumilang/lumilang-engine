@@ -1,11 +1,6 @@
 #pragma once
-/* A container bound to a list realises only what its
- * viewport shows.
- *
- * A PART OF panel/main/lumilang.c, #included by it and never compiled on its own:
- * every symbol here is `static` and stays that way. `#pragma once` and the
- * guard below are what say so - a part reached any other way is a link-time
- * pile of duplicate symbols, and this turns that into one error here. */
+/* A container bound to a list realises only what its viewport shows. A part of
+ * lumilang.c. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -85,30 +80,14 @@ static void virt_scroll_cb(lv_event_t *e);
 
 const lumilang_virt_t *lumilang_node_virt(lv_obj_t *obj)
 {
-    if (!obj) return NULL;
-    uint32_t n = lv_obj_get_event_count(obj);
-    for (uint32_t i = 0; i < n; i++) {
-        lv_event_dsc_t *d = lv_obj_get_event_dsc(obj, i);
-        if (d && lv_event_dsc_get_cb(d) == virt_scroll_cb) {
-            lumilang_virt_state_t *vt = (lumilang_virt_state_t *) lv_event_dsc_get_user_data(d);
-            return vt ? &vt->pub : NULL;
-        }
-    }
-    return NULL;
+    lumilang_virt_state_t *vt = event_user_data(obj, virt_scroll_cb);
+    return vt ? &vt->pub : NULL;
 }
 
 lv_obj_t *lumilang_node_template(lv_obj_t *obj)
 {
-    if (!obj) return NULL;
-    uint32_t n = lv_obj_get_event_count(obj);
-    for (uint32_t i = 0; i < n; i++) {
-        lv_event_dsc_t *d = lv_obj_get_event_dsc(obj, i);
-        if (d && lv_event_dsc_get_cb(d) == virt_scroll_cb) {
-            lumilang_virt_state_t *vt = (lumilang_virt_state_t *) lv_event_dsc_get_user_data(d);
-            return vt ? vt->tmpl_root : NULL;
-        }
-    }
-    return NULL;
+    lumilang_virt_state_t *vt = event_user_data(obj, virt_scroll_cb);
+    return vt ? vt->tmpl_root : NULL;
 }
 
 /* The item's logical index in the DELETE callback's user data - one word, no
@@ -122,15 +101,7 @@ static void mark_item(lv_obj_t *o, int item)
 
 int lumilang_node_item(lv_obj_t *obj)
 {
-    if (!obj) return -1;
-    uint32_t n = lv_obj_get_event_count(obj);
-    for (uint32_t i = 0; i < n; i++) {
-        lv_event_dsc_t *d = lv_obj_get_event_dsc(obj, i);
-        if (d && lv_event_dsc_get_cb(d) == virt_item_cb) {
-            return (int) (intptr_t) lv_event_dsc_get_user_data(d) - 1;
-        }
-    }
-    return -1;
+    return (int) (intptr_t) event_user_data(obj, virt_item_cb) - 1;
 }
 
 /* `i` is the item's LOGICAL index, never the slot. */

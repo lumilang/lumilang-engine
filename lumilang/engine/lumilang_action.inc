@@ -1,11 +1,6 @@
 #pragma once
-/* The LVGL callbacks a document's verbs become, and the
- * arena the ids, notes and verbs a widget keeps are copied into.
- *
- * A PART OF panel/main/lumilang.c, #included by it and never compiled on its own:
- * every symbol here is `static` and stays that way. `#pragma once` and the
- * guard below are what say so - a part reached any other way is a link-time
- * pile of duplicate symbols, and this turns that into one error here. */
+/* The LVGL callbacks a document's verbs become, and the arena the ids, notes
+ * and verbs a widget keeps are copied into. A part of lumilang.c. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -20,9 +15,7 @@ void lumilang_set_emit_cb(lumilang_emit_cb_t cb)
     s_emit_cb = cb;
 }
 
-/* THE CALLBACK POINTER IS THE TAG: LVGL publishes no getter for an event
- * descriptor's filter, so which FUNCTION is registered is the only way another
- * file can read back a verb, a `note` or an item index. */
+/* The callback pointer is the tag (event_user_data(), lumilang_internal.h). */
 static void on_tap(lv_event_t *e)
 {
     const char *emit = lv_event_get_user_data(e);
@@ -73,15 +66,7 @@ static void on_hold(lv_event_t *e)
 
 const char *lumilang_node_hold_verb(lv_obj_t *obj)
 {
-    if (!obj) return NULL;
-    uint32_t n = lv_obj_get_event_count(obj);
-    for (uint32_t i = 0; i < n; i++) {
-        lv_event_dsc_t *d = lv_obj_get_event_dsc(obj, i);
-        if (d && lv_event_dsc_get_cb(d) == on_hold) {
-            return (const char *) lv_event_dsc_get_user_data(d);
-        }
-    }
-    return NULL;
+    return event_user_data(obj, on_hold);
 }
 
 /* Empty body, present only to be a distinct pointer (see on_tap). DELETE is the
@@ -93,31 +78,13 @@ static void note_carrier(lv_event_t *e)
 
 const char *lumilang_node_note(lv_obj_t *obj)
 {
-    if (!obj) return NULL;
-    uint32_t n = lv_obj_get_event_count(obj);
-    for (uint32_t i = 0; i < n; i++) {
-        lv_event_dsc_t *d = lv_obj_get_event_dsc(obj, i);
-        if (d && lv_event_dsc_get_cb(d) == note_carrier) {
-            return (const char *) lv_event_dsc_get_user_data(d);
-        }
-    }
-    return NULL;
+    return event_user_data(obj, note_carrier);
 }
 
 void lumilang_node_verbs(lv_obj_t *obj, const char **tap, const char **change)
 {
-    if (tap) *tap = NULL;
-    if (change) *change = NULL;
-    if (!obj) return;
-    uint32_t n = lv_obj_get_event_count(obj);
-    for (uint32_t i = 0; i < n; i++) {
-        lv_event_dsc_t *d = lv_obj_get_event_dsc(obj, i);
-        if (!d) continue;
-        lv_event_cb_t cb = lv_event_dsc_get_cb(d);
-        const char *verb = (const char *) lv_event_dsc_get_user_data(d);
-        if (cb == on_tap && tap) *tap = verb;
-        else if (cb == on_change && change) *change = verb;
-    }
+    if (tap) *tap = event_user_data(obj, on_tap);
+    if (change) *change = event_user_data(obj, on_change);
 }
 
 /* ------------------------------------------------------- names that stay -- */
@@ -257,63 +224,8 @@ static const char *action_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
     return NULL;
 }
 
-/* Which node kinds read a property. `wrap` sat in the schema for months with
- * no renderer reading it and nothing in the report, which is what this table
- * exists to stop. lumilang/test_lumilang.py holds it against the schema, and
- * panel/test/test_lumilang_action.c against the report. @req FMT-1 */
-enum { K_BOX = 1, K_SPACER = 2, K_LABEL = 4, K_BUTTON = 8, K_ARC = 16,
-       K_BAR = 32, K_SLIDER = 64, K_TOGGLE = 128, K_SCALE = 256,
-       K_LINE = 512, K_POLYGON = 1024, K_REPEAT = 2048,
-       K_ANY = 0xFFFF };
-#define K_VALUE (K_ARC | K_BAR | K_SLIDER | K_TOGGLE)
-
-/* One bit per kind; K_ANY covers every bit. `cols` and `span` are absent:
- * build() names and reports them itself (test_lumilang_action.c checks). */
-static const uint16_t KNOWN_KINDS[LUMIK__COUNT] = {
-    [LUMIK_T] = K_ANY, [LUMIK_ID] = K_ANY, [LUMIK_S] = K_ANY,
-    [LUMIK_W] = K_ANY, [LUMIK_H] = K_ANY,
-    [LUMIK_MIN_W] = K_ANY, [LUMIK_MIN_H] = K_ANY,
-    [LUMIK_MAX_W] = K_ANY, [LUMIK_MAX_H] = K_ANY,
-    [LUMIK_GROW] = K_ANY, [LUMIK_HIDDEN] = K_ANY, [LUMIK_DISABLED] = K_ANY,
-    [LUMIK_ON] = K_ANY, [LUMIK_WHEN] = K_ANY, [LUMIK_NOTE] = K_ANY,
-    [LUMIK_GESTURE] = K_ANY, [LUMIK_AT] = K_ANY,
-    [LUMIK_COUNT] = K_REPEAT, [LUMIK_BINDING] = K_REPEAT,
-    [LUMIK_GAP] = K_BOX | K_BUTTON, [LUMIK_PAD] = K_BOX | K_BUTTON,
-    [LUMIK_ALIGN] = K_BOX, [LUMIK_JUSTIFY] = K_BOX, [LUMIK_WRAP] = K_BOX,
-    [LUMIK_COLS] = K_BOX, [LUMIK_SPAN] = K_ANY,
-    [LUMIK_SCROLL] = K_BOX | K_BUTTON, [LUMIK_SNAP] = K_BOX | K_BUTTON,
-    [LUMIK_CHILDREN] = K_BOX | K_BUTTON | K_ARC, [LUMIK_EACH] = K_BOX | K_BUTTON,
-    [LUMIK_TEXT] = K_LABEL | K_BUTTON | K_ARC,
-    [LUMIK_OVERFLOW] = K_LABEL, [LUMIK_LINES] = K_LABEL, [LUMIK_TEXT_ALIGN] = K_LABEL,
-    [LUMIK_VALUE] = K_VALUE,
-    [LUMIK_POINTS] = K_LINE | K_POLYGON, [LUMIK_ROTATE] = K_LINE | K_POLYGON,
-    [LUMIK_NEEDLE] = K_LINE, [LUMIK_TICKS] = K_LINE,
-    [LUMIK_ROUTE] = K_LINE, [LUMIK_POC_TREND] = K_LINE,
-    [LUMIK_TRANSITION] = K_ANY, [LUMIK_MOTION] = K_ANY,
-    [LUMIK_SCALE_MODE] = K_SCALE, [LUMIK_SCALE_MIN] = K_SCALE,
-    [LUMIK_SCALE_MAX] = K_SCALE, [LUMIK_SCALE_TICKS] = K_SCALE,
-    [LUMIK_SCALE_MAJOR_EVERY] = K_SCALE, [LUMIK_SCALE_ANGLE] = K_SCALE,
-    [LUMIK_SCALE_ROTATION] = K_SCALE, [LUMIK_SCALE_LABELS] = K_SCALE,
-};
-
-static unsigned kind_of(int voc)
-{
-    switch (voc) {
-    case LUMIVV_ROW: case LUMIVV_COL: case LUMIVV_BOX: return K_BOX;
-    case LUMIVV_SPACER: return K_SPACER;
-    case LUMIVV_LABEL:  return K_LABEL;
-    case LUMIVV_BUTTON: return K_BUTTON;
-    case LUMIVV_ARC:    return K_ARC;
-    case LUMIVV_BAR:    return K_BAR;
-    case LUMIVV_SLIDER: return K_SLIDER;
-    case LUMIVV_TOGGLE: return K_TOGGLE;
-    case LUMIVV_SCALE:  return K_SCALE;
-    case LUMIVV_LINE:   return K_LINE;
-    case LUMIVV_POLYGON: return K_POLYGON;
-    default: return 0;
-    }
-}
-
+/* KNOWN_KINDS and kind_of() (generated/lumilang_tables.h) say which node kinds
+ * read a key: `wrap` once sat in the schema with no renderer reading it. @req FMT-1 */
 static void count_ignored(ctx_t *c, lumiv_t obj, unsigned kind, const char *t)
 {
     LUMIV_FOREACH(v, obj) {

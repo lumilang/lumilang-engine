@@ -22,8 +22,9 @@ static const char *widget_type(lv_obj_t *obj)
 }
 
 /* Best-effort text for a widget: its own label text, or the text of the first
- * label child (which is how a button carries its caption). */
-static const char *widget_text(lv_obj_t *obj)
+ * label child (which is how a button carries its caption). Not inlined: the
+ * browser meter counts @@W lines by its calls (tools/wasmsim/wasmmeter.py). */
+__attribute__((noinline)) static const char *widget_text(lv_obj_t *obj)
 {
     if (lv_obj_check_type(obj, &lv_label_class)) {
         return lv_label_get_text(obj);
@@ -38,48 +39,6 @@ static const char *widget_text(lv_obj_t *obj)
     return "";
 }
 
-/* A JSON string body, escaped.
- *
- * Every string on a @@W line comes out of a document somebody wrote, and one
- * of them is now free prose: rule 17's `note` is a sentence explaining a
- * trade, and a sentence is where an apostrophe, a quotation mark or a stray
- * backslash turns up. Printing it raw produced a line that is not JSON, and
- * the consumer's failure for that is to skip the widget - so the node with the
- * stated exemption is the one node missing from the dump, which is the exact
- * opposite of what stating it was for.
- *
- * Truncation is at a whole escape, never in the middle of one. `note` is
- * capped at 240 characters by the schema and the buffer is larger than any
- * line this can produce, so this is a bound rather than a behaviour.
- */
-static const char *json_str(const char *in, char *out, size_t cap)
-{
-    size_t o = 0;
-    if (!in) in = "";
-    for (const unsigned char *p = (const unsigned char *) in; *p; p++) {
-        char esc[8];
-        size_t n;
-        switch (*p) {
-        case '"':  memcpy(esc, "\\\"", 2); n = 2; break;
-        case '\\': memcpy(esc, "\\\\", 2); n = 2; break;
-        case '\n': memcpy(esc, "\\n", 2);  n = 2; break;
-        case '\r': memcpy(esc, "\\r", 2);  n = 2; break;
-        case '\t': memcpy(esc, "\\t", 2);  n = 2; break;
-        default:
-            if (*p < 0x20) {
-                n = (size_t) snprintf(esc, sizeof(esc), "\\u%04x", *p);
-            } else {
-                esc[0] = (char) *p; n = 1;
-            }
-        }
-        if (o + n >= cap) break;
-        memcpy(out + o, esc, n);
-        o += n;
-    }
-    out[o] = '\0';
-    return out;
-}
-
 /* Which plane the current walk is on. A dump that stopped at the active
  * screen would describe a panel that is not the one in front of anybody: the
  * settings sheet and the gesture overlay live on lv_layer_top(), which belongs
@@ -92,12 +51,6 @@ static const char *json_str(const char *in, char *out, size_t cap)
  * exactly what happened the first time this was fed to uicheck.py. @req UI-2 */
 static const char *s_layer = "screen";
 
-/* Children in z-order, earliest first, depth first, parent before child.
- * lumilang/TREEDUMP.md makes this part of the format rather than an accident of
- * how the walk happens to be written: `depth` plus line order is the only way
- * a consumer recovers the tree, and reverse sibling order is how a consumer
- * decides which of two overlapping targets takes a press. A producer that
- * sorted its output would break every consumer silently. */
 /* Virtualised containers seen during the walk below, so their templates can
  * be dumped once the walk is done - a `@@TEMPLATE`/`@@TW` block per
  * container, after every `@@W` line and still inside `@@TREE_BEGIN`/`_END`.
@@ -127,12 +80,6 @@ static const char *state_list(lv_obj_t *obj, char *out, size_t cap)
     return out;
 }
 
-/* Children in z-order, earliest first, depth first, parent before child.
- * lumilang/TREEDUMP.md makes this part of the format rather than an accident of
- * how the walk happens to be written: `depth` plus line order is the only way
- * a consumer recovers the tree, and reverse sibling order is how a consumer
- * decides which of two overlapping targets takes a press. A producer that
- * sorted its output would break every consumer silently. */
 /* The ground at the two ends of THIS node's own extent along a `bg_to` ramp's
  * axis, left equal when the ground is flat. Resolved here because the dump
  * carries neither the painting ancestor's box nor its stops, so no consumer
@@ -163,7 +110,7 @@ static void ground_stops(lv_obj_t *ground, lv_obj_t *obj,
 }
 
 /* The ground under a node: the nearest ancestor that actually paints, and the
- * two ends of it under this node. One walk, called from both dumps. @req UI-11 */
+ * two ends of it under this node. @req UI-11 */
 static void ground_of(lv_obj_t *obj, lv_color_t *bg, lv_color_t *bg2)
 {
     *bg = *bg2 = lv_obj_get_style_bg_color(obj, LV_PART_MAIN);
@@ -175,91 +122,11 @@ static void ground_of(lv_obj_t *obj, lv_color_t *bg, lv_color_t *bg2)
     }
 }
 
-static void dump_obj(lv_obj_t *obj, int depth)
+/* Whether this node was laid out as a grid and how wide its cell is, read
+ * back from LVGL: a grid that fell back to the flow must be visible, and its
+ * coordinates alone cannot say so. lumilang/TREEDUMP.md. @req UI-16 */
+static void grid_fields(lv_obj_t *obj, char *out, size_t cap)
 {
-    /* lumilang.c's own bookkeeping for a virtualised container: the invisible
-     * sizer that gives LVGL's scroll bound the whole list's extent rather
-     * than whatever happens to be realised, and the hidden holder the
-     * template item is built in (see virt_measure()). Neither is a document
-     * node, so neither has a place in a dump a consumer greps `@@W ` out of;
-     * the template reaches the dump through lumilang_node_template() instead,
-     * once, as `@@TEMPLATE`/`@@TW`. */
-    if (lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_2)) return;
-
-    lv_area_t a;
-    lv_obj_get_coords(obj, &a);
-
-    const char *name = (const char *) lv_obj_get_user_data(obj);
-    const char *text = widget_text(obj);
-    bool hidden = lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN);
-    bool clickable = lv_obj_has_flag(obj, LV_OBJ_FLAG_CLICKABLE);
-    bool enabled = !lv_obj_has_state(obj, LV_STATE_DISABLED);
-
-    /* Clickable is not the same as being a target, and reporting only the
-     * first is how a checker ends up failing every screen in the fleet over
-     * one object nobody presses on purpose: LVGL leaves the screen clickable,
-     * and the screen is an ancestor of everything. What separates a target
-     * from a blocker is whether the document gave the node a verb. */
-    const char *tap = NULL, *change = NULL;
-    lumilang_node_verbs(obj, &tap, &change);
-
-    /* Which way this node moves, and whether it says so.
-     *
-     * Without these a checker reading the dump has to grade a widget below a
-     * scrolling container's fold as clipped - "on screen in the tree, absent
-     * from the glass" - which is the correct verdict for a pinned layout and
-     * the wrong one here: the widget is reachable, it is one drag away. The
-     * two states are different findings with different fixes, and the only
-     * thing that separates them is whether an ancestor scrolls, which is not
-     * derivable from any geometry.
-     *
-     * `scrollbar` is reported rather than assumed because a document is not
-     * the only way a screen gets built. lumilang.c always draws one; a plugin
-     * that assembles its view in C against LVGL directly could make a
-     * scrollable object with no hint that it is one, and the whole point of
-     * checking a dump rather than a document is that both routes arrive
-     * here.
-     */
-    /* The node's claim on a system gesture strip, so the same checker can
-     * tell a control that is knowingly in a strip from one that wandered
-     * there. lumilang.c marks it with LV_OBJ_FLAG_USER_1. @req UI-4 */
-    const char *gesture = lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_1) ? "exclude" : "";
-
-    /* Rule 17's stated exemption. Without it in the dump, the only escape
-     * hatch TOUCH.md sanctions works on hand-typed fixtures and on nothing a
-     * panel ever drew: UI-2's per-node excuse and TOUCH-20's demotion to
-     * advice both read this field. @req UI-5 */
-    const char *note = lumilang_node_note(obj);
-
-    const char *scroll = "", *snap = "";
-    bool scrollbar = false;
-    if (lv_obj_has_flag(obj, LV_OBJ_FLAG_SCROLLABLE)) {
-        lv_dir_t d = lv_obj_get_scroll_dir(obj);
-        bool ver = (d & LV_DIR_VER) != 0, hor = (d & LV_DIR_HOR) != 0;
-        scroll = ver && hor ? "xy" : ver ? "y" : hor ? "x" : "";
-        scrollbar = lv_obj_get_scrollbar_mode(obj) != LV_SCROLLBAR_MODE_OFF;
-        /* Whether the view settles on a child. A consumer that models where
-         * a scroll can come to rest needs this: with snapping the answer is
-         * "at a child's leading edge" and without it "anywhere". */
-        bool sy = lv_obj_get_scroll_snap_y(obj) != LV_SCROLL_SNAP_NONE;
-        bool sx = lv_obj_get_scroll_snap_x(obj) != LV_SCROLL_SNAP_NONE;
-        snap = sy && sx ? "xy" : sy ? "y" : sx ? "x" : "";
-    }
-    const char *hold = lumilang_node_hold_verb(obj);
-
-    /* Whether this node was laid out as a grid, and how wide its cell is.
-     *
-     * A checker cannot tell a four-column grid from a row that happens to wrap
-     * four across: the coordinates are the same coordinates. That matters
-     * because lumilang.c falls back to the flow when a grid asks for more rows
-     * than it will lay out, and a fallback nobody can see is the failure this
-     * whole file exists to prevent - a document that says `cols: 4`, gets a
-     * flow, and looks right on the geometry somebody checked.
-     *
-     * Both are read back out of LVGL rather than out of the document, so they
-     * report what was laid out and not what was asked for. `cols` is 0 on
-     * anything that is not a grid, `span` 0 on anything whose parent is not
-     * one. lumilang/TREEDUMP.md. @req UI-16 */
     int cols = 0, span = 0;
     if (lv_obj_get_style_layout(obj, LV_PART_MAIN) == LV_LAYOUT_GRID) {
         const int32_t *dsc = lv_obj_get_style_grid_column_dsc_array(obj, LV_PART_MAIN);
@@ -268,156 +135,116 @@ static void dump_obj(lv_obj_t *obj, int depth)
     lv_obj_t *gparent = lv_obj_get_parent(obj);
     if (gparent && lv_obj_get_style_layout(gparent, LV_PART_MAIN) == LV_LAYOUT_GRID)
         span = (int) lv_obj_get_style_grid_cell_column_span(obj, LV_PART_MAIN);
-
-    /* The two colours a contrast check needs, and the one fact no geometry
-     * carries: what this node's text is drawn in, and what it is drawn ON.
-     *
-     * The second is not a property of the node. LVGL's background is
-     * transparent by default, so the ground under a label is the nearest
-     * ancestor that actually paints - which is a walk, and a walk the consumer
-     * cannot do because the dump does not carry opacity. Doing it here means
-     * lumilang/uicheck.py can grade a real screen against the APCA floors instead
-     * of grading the token table and hoping the document used it. A node with
-     * no painted ancestor at all reports the screen's own colour, which is
-     * what a person would see. @req UI-11 */
-    const char *font = lumilang_font_role(lv_obj_get_style_text_font(obj, LV_PART_MAIN));
-    lv_color_t fg = lv_obj_get_style_text_color(obj, LV_PART_MAIN);
-    lv_color_t bg, bg2;
-    ground_of(obj, &bg, &bg2);
-
-    char esc_name[64], esc_text[192], esc_note[512];
-
-    /* Every node's LVGL states, so a row that scrolled out and came back
-     * still looking pressed - or a focus ring left on whatever took the
-     * object next - is visible in the dump instead of only on the glass.
-     * lumilang/TREEDUMP.md "A virtualised container". @req UI-15 */
-    char state_buf[48];
-    state_list(obj, state_buf, sizeof(state_buf));
-
-    /* The nine fields on a virtualised container, and the logical item on a
-     * realised item's root - both absent (empty string) on every node that
-     * is neither, which is every node in every dump written before this
-     * existed. @req UI-15 */
-    char virt_buf[224] = "";
-    const lumilang_virt_t *virt = lumilang_node_virt(obj);
-    if (virt) {
-        snprintf(virt_buf, sizeof(virt_buf),
-                 ",\"virt\":\"%s\",\"items\":%d,\"real_first\":%d,\"real_n\":%d,"
-                 "\"view_first\":%d,\"view_n\":%d,\"margin\":%d,"
-                 "\"offset\":%d,\"offset_max\":%d",
-                 virt->paged ? "page" : "scroll", virt->items,
-                 virt->real_first, virt->real_n, virt->view_first, virt->view_n,
-                 virt->margin, virt->offset, virt->offset_max);
-        if (s_dump_n_virt < DUMP_MAX_VIRT) s_dump_virt[s_dump_n_virt++] = obj;
-    }
-    char item_buf[24] = "";
-    int item = lumilang_node_item(obj);
-    if (item >= 0) snprintf(item_buf, sizeof(item_buf), ",\"item\":%d", item);
-
-    /* One JSON object per line — trivial for the host to parse incrementally. */
-    printf("@@W {\"name\":\"%s\",\"type\":\"%s\",\"depth\":%d,"
-           "\"x\":%d,\"y\":%d,\"w\":%d,\"h\":%d,\"cx\":%d,\"cy\":%d,"
-           "\"text\":\"%s\",\"hidden\":%s,\"clickable\":%s,"
-           "\"enabled\":%s,\"emit\":\"%s\",\"emit_change\":\"%s\","
-           "\"scroll\":\"%s\",\"scrollbar\":%s,\"gesture\":\"%s\","
-           "\"layer\":\"%s\",\"note\":\"%s\",\"snap\":\"%s\","
-           "\"emit_hold\":\"%s\",\"cols\":%d,\"span\":%d,\"fg\":\"#%02x%02x%02x\","
-           "\"bg\":\"#%02x%02x%02x\",\"bg2\":\"#%02x%02x%02x\","
-           "\"font\":\"%s\",\"state\":[%s]%s%s}\n",
-           json_str(name, esc_name, sizeof(esc_name)),
-           widget_type(obj), depth,
-           (int) a.x1, (int) a.y1,
-           (int) lv_area_get_width(&a), (int) lv_area_get_height(&a),
-           (int) ((a.x1 + a.x2) / 2), (int) ((a.y1 + a.y2) / 2),
-           json_str(text, esc_text, sizeof(esc_text)),
-           hidden ? "true" : "false",
-           clickable ? "true" : "false",
-           enabled ? "true" : "false",
-           tap ? tap : "",
-           change ? change : "",
-           scroll,
-           scrollbar ? "true" : "false",
-           gesture,
-           s_layer,
-           json_str(note, esc_note, sizeof(esc_note)),
-           snap,
-           hold ? hold : "",
-           cols, span,
-           fg.red, fg.green, fg.blue, bg.red, bg.green, bg.blue,
-           bg2.red, bg2.green, bg2.blue, font,
-           state_buf, virt_buf, item_buf);
-
-    uint32_t n = lv_obj_get_child_count(obj);
-    for (uint32_t i = 0; i < n; i++) {
-        dump_obj(lv_obj_get_child(obj, i), depth + 1);
-    }
+    snprintf(out, cap, ",\"cols\":%d,\"span\":%d", cols, span);
 }
 
-static void dump_template(lv_obj_t *obj, int depth)
+/* LVGL states a recycled node could carry wrongly, a virtualised container's
+ * window, and a realised item's index; the last two are absent elsewhere.
+ * lumilang/TREEDUMP.md "A virtualised container". @req UI-15 */
+static void live_fields(lv_obj_t *obj, char *out, size_t cap)
 {
+    size_t o = (size_t) snprintf(out, cap, ",\"state\":[");
+    state_list(obj, out + o, cap - o - 1);
+    o += strlen(out + o);
+    out[o++] = ']';
+    out[o] = '\0';
+    const lumilang_virt_t *virt = lumilang_node_virt(obj);
+    if (virt) {
+        o += (size_t) snprintf(out + o, cap - o, ",\"virt\":\"%s\",\"items\":%d,\"real_first\":%d,\"real_n\":%d,"
+               "\"view_first\":%d,\"view_n\":%d,\"margin\":%d,"
+               "\"offset\":%d,\"offset_max\":%d",
+               virt->paged ? "page" : "scroll", virt->items,
+               virt->real_first, virt->real_n, virt->view_first, virt->view_n,
+               virt->margin, virt->offset, virt->offset_max);
+        if (s_dump_n_virt < DUMP_MAX_VIRT) s_dump_virt[s_dump_n_virt++] = obj;
+    }
+    int item = lumilang_node_item(obj);
+    if (item >= 0 && o < cap) snprintf(out + o, cap - o, ",\"item\":%d", item);
+}
+
+static const char *tf(bool b) { return b ? "true" : "false"; }
+
+static const char *axes(bool x, bool y) { return x && y ? "xy" : y ? "y" : x ? "x" : ""; }
+
+/* Scroll direction, snap and scrollbar, so a checker can tell a widget one
+ * drag away from one clipped off the glass; no geometry separates the two. */
+static bool scroll_of(lv_obj_t *obj, const char **scroll, const char **snap)
+{
+    if (!lv_obj_has_flag(obj, LV_OBJ_FLAG_SCROLLABLE)) return false;
+    lv_dir_t d = lv_obj_get_scroll_dir(obj);
+    *scroll = axes((d & LV_DIR_HOR) != 0, (d & LV_DIR_VER) != 0);
+    *snap = axes(lv_obj_get_scroll_snap_x(obj) != LV_SCROLL_SNAP_NONE,
+                 lv_obj_get_scroll_snap_y(obj) != LV_SCROLL_SNAP_NONE);
+    return lv_obj_get_scrollbar_mode(obj) != LV_SCROLLBAR_MODE_OFF;
+}
+
+/* One `@@W` line (with `tmpl`, a template's `@@TW`), then the children in
+ * z-order: TREEDUMP.md makes that order the format, so never sort it. */
+static void dump_node(lv_obj_t *obj, int depth, bool tmpl)
+{
+    /* lumilang.c's sizer and template holder (see virt_measure()) are not
+     * document nodes; the template reaches the dump once, as `@@TW`. */
+    if (!tmpl && lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_2)) return;
+
     lv_area_t a;
     lv_obj_get_coords(obj, &a);
 
-    const char *name = (const char *) lv_obj_get_user_data(obj);
-    const char *text = widget_text(obj);
-    bool hidden = lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN);
-    bool clickable = lv_obj_has_flag(obj, LV_OBJ_FLAG_CLICKABLE);
-    bool enabled = !lv_obj_has_state(obj, LV_STATE_DISABLED);
+    /* A target is a node the document gave a verb, not merely a clickable
+     * one: LVGL leaves the screen clickable, and it is everything's ancestor. */
     const char *tap = NULL, *change = NULL;
     lumilang_node_verbs(obj, &tap, &change);
-    const char *gesture = lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_1) ? "exclude" : "";
-    const char *note = lumilang_node_note(obj);
+
     const char *scroll = "", *snap = "";
-    bool scrollbar = false;
-    if (lv_obj_has_flag(obj, LV_OBJ_FLAG_SCROLLABLE)) {
-        lv_dir_t d = lv_obj_get_scroll_dir(obj);
-        bool ver = (d & LV_DIR_VER) != 0, hor = (d & LV_DIR_HOR) != 0;
-        scroll = ver && hor ? "xy" : ver ? "y" : hor ? "x" : "";
-        scrollbar = lv_obj_get_scrollbar_mode(obj) != LV_SCROLLBAR_MODE_OFF;
-        bool sy = lv_obj_get_scroll_snap_y(obj) != LV_SCROLL_SNAP_NONE;
-        bool sx = lv_obj_get_scroll_snap_x(obj) != LV_SCROLL_SNAP_NONE;
-        snap = sy && sx ? "xy" : sy ? "y" : sx ? "x" : "";
-    }
+    bool scrollbar = scroll_of(obj, &scroll, &snap);
     const char *hold = lumilang_node_hold_verb(obj);
+
+    /* What this node's text is drawn in and ON: the ground is the nearest
+     * painting ancestor, a walk no consumer can do without opacity. @req UI-11 */
     const char *font = lumilang_font_role(lv_obj_get_style_text_font(obj, LV_PART_MAIN));
     lv_color_t fg = lv_obj_get_style_text_color(obj, LV_PART_MAIN);
     lv_color_t bg, bg2;
     ground_of(obj, &bg, &bg2);
 
+    /* One printf per line: the console is shared with other tasks' logs. */
+    char grid[24] = "", live[264] = "";
+    if (!tmpl) {
+        grid_fields(obj, grid, sizeof grid);
+        live_fields(obj, live, sizeof live);
+    }
     char esc_name[64], esc_text[192], esc_note[512];
-    printf("@@TW {\"name\":\"%s\",\"type\":\"%s\",\"depth\":%d,"
+    lumilang_json_escape(esc_name, sizeof esc_name, (const char *) lv_obj_get_user_data(obj));
+    lumilang_json_escape(esc_text, sizeof esc_text, widget_text(obj));
+    /* Rule 17's stated exemption, which UI-2 and TOUCH-20 read. @req UI-5 */
+    lumilang_json_escape(esc_note, sizeof esc_note, lumilang_node_note(obj));
+
+    printf("%s {\"name\":\"%s\",\"type\":\"%s\",\"depth\":%d,"
            "\"x\":%d,\"y\":%d,\"w\":%d,\"h\":%d,\"cx\":%d,\"cy\":%d,"
            "\"text\":\"%s\",\"hidden\":%s,\"clickable\":%s,"
            "\"enabled\":%s,\"emit\":\"%s\",\"emit_change\":\"%s\","
            "\"scroll\":\"%s\",\"scrollbar\":%s,\"gesture\":\"%s\","
            "\"layer\":\"%s\",\"note\":\"%s\",\"snap\":\"%s\","
-           "\"emit_hold\":\"%s\",\"fg\":\"#%02x%02x%02x\","
+           "\"emit_hold\":\"%s\"%s,\"fg\":\"#%02x%02x%02x\","
            "\"bg\":\"#%02x%02x%02x\",\"bg2\":\"#%02x%02x%02x\","
-           "\"font\":\"%s\"}\n",
-           json_str(name, esc_name, sizeof(esc_name)),
-           widget_type(obj), depth,
+           "\"font\":\"%s\"%s}\n",
+           tmpl ? "@@TW" : "@@W", esc_name, widget_type(obj), depth,
            (int) a.x1, (int) a.y1,
            (int) lv_area_get_width(&a), (int) lv_area_get_height(&a),
            (int) ((a.x1 + a.x2) / 2), (int) ((a.y1 + a.y2) / 2),
-           json_str(text, esc_text, sizeof(esc_text)),
-           hidden ? "true" : "false",
-           clickable ? "true" : "false",
-           enabled ? "true" : "false",
-           tap ? tap : "",
-           change ? change : "",
-           scroll,
-           scrollbar ? "true" : "false",
-           gesture,
-           s_layer,
-           json_str(note, esc_note, sizeof(esc_note)),
-           snap,
-           hold ? hold : "",
+           esc_text,
+           tf(lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN)),
+           tf(lv_obj_has_flag(obj, LV_OBJ_FLAG_CLICKABLE)),
+           tf(!lv_obj_has_state(obj, LV_STATE_DISABLED)),
+           tap ? tap : "", change ? change : "",
+           scroll, tf(scrollbar),
+           /* A knowing claim on a gesture strip (USER_1). @req UI-4 */
+           lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_1) ? "exclude" : "",
+           s_layer, esc_note, snap, hold ? hold : "", grid,
            fg.red, fg.green, fg.blue, bg.red, bg.green, bg.blue,
-           bg2.red, bg2.green, bg2.blue, font);
+           bg2.red, bg2.green, bg2.blue, font, live);
 
     uint32_t n = lv_obj_get_child_count(obj);
     for (uint32_t i = 0; i < n; i++) {
-        dump_template(lv_obj_get_child(obj, i), depth + 1);
+        dump_node(lv_obj_get_child(obj, i), depth + 1, tmpl);
     }
 }
 
@@ -477,13 +304,13 @@ void lumilang_dump_tree(lv_obj_t *root)
     s_dump_n_virt = 0;
     s_layer = "screen";
     if (root) {
-        dump_obj(root, 0);
+        dump_node(root, 0, false);
     }
     /* The other plane. Empty on a panel with no sheet up, and empty in the
      * host harness, which has no top layer of its own - so a consumer that
      * knows nothing about layers reads exactly what it read before. */
     s_layer = "top";
-    dump_obj(lv_layer_top(), 0);
+    dump_node(lv_layer_top(), 0, false);
     s_layer = "screen";
 
     /* One `@@TEMPLATE`/`@@TW` block per virtualised container the walk just
@@ -497,9 +324,9 @@ void lumilang_dump_tree(lv_obj_t *root)
         if (!tmpl_root) continue;
         const char *of = (const char *) lv_obj_get_user_data(container);
         char esc_of[64];
-        printf("@@TEMPLATE {\"of\":\"%s\",\"item\":0}\n",
-               json_str(of, esc_of, sizeof(esc_of)));
-        dump_template(tmpl_root, 0);
+        lumilang_json_escape(esc_of, sizeof esc_of, of);
+        printf("@@TEMPLATE {\"of\":\"%s\",\"item\":0}\n", esc_of);
+        dump_node(tmpl_root, 0, true);
     }
 
     printf("@@TREE_END\n");

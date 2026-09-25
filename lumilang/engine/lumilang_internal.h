@@ -391,3 +391,22 @@ static inline double line_pt_clamp_pct(double pct)
     if (!(pct <= 100.0)) return 100.0;
     return pct;
 }
+
+/* THE CALLBACK POINTER IS THE TAG: LVGL publishes no getter for an event
+ * descriptor's filter, so which FUNCTION is registered is the only way to read
+ * back a verb, a `note`, an item index or a line's draw state. */
+static inline lv_event_dsc_t *event_dsc_of(lv_obj_t *obj, lv_event_cb_t cb)
+{
+    uint32_t n = obj ? lv_obj_get_event_count(obj) : 0;
+    for (uint32_t i = 0; i < n; i++) {
+        lv_event_dsc_t *d = lv_obj_get_event_dsc(obj, i);
+        if (d && lv_event_dsc_get_cb(d) == cb) return d;
+    }
+    return NULL;
+}
+
+static inline void *event_user_data(lv_obj_t *obj, lv_event_cb_t cb)
+{
+    lv_event_dsc_t *d = event_dsc_of(obj, cb);
+    return d ? lv_event_dsc_get_user_data(d) : NULL;
+}

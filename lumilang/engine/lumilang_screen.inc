@@ -1,11 +1,6 @@
 #pragma once
-/* The size classes a resolution resolves to, and what
- * survives one screen being replaced by the next.
- *
- * A PART OF panel/main/lumilang.c, #included by it and never compiled on its own:
- * every symbol here is `static` and stays that way. `#pragma once` and the
- * guard below are what say so - a part reached any other way is a link-time
- * pile of duplicate symbols, and this turns that into one error here. */
+/* The size classes a resolution resolves to, and what survives one screen
+ * being replaced by the next. A part of lumilang.c. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif

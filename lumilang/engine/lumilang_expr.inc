@@ -1,17 +1,6 @@
 #pragma once
-/* lumilang_expr — a small, embeddable arithmetic-expression evaluator. See
- * lumilang_expr.h for what this is, why it is hand-rolled rather than a fork
- * of TinyExpr, and its unit-literal design.
- *
- * A PART OF panel/main/lumilang.c, #included by it and never compiled on its
- * own - the same rule every other lumilang_*.inc carries (see lumilang_layout.inc's
- * own header for the full statement). Included after lumilang_layout.inc so
- * mm_to_px() is already visible: an `mm` literal is resolved through it,
- * never reimplemented here (lumilang_expr.h's own comment on why eval time,
- * not compile time).
- *
- * @req UI-42
- */
+/* The arithmetic-expression evaluator lumilang_expr.h describes. A part of
+ * lumilang.c, after lumilang_layout.inc: an `mm` literal resolves through mm_to_px(). @req UI-42 */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif

@@ -37,19 +37,15 @@
 
 static const char *TAG = "lumilang";
 
-/* THE FILE IS AN AMALGAMATION. lumilang.c is one translation unit assembled out
- * of the parts below, which are #included and never compiled on their own -
- * so every one of the ~190 `static` definitions this renderer is built from
- * stays static, stays visible to the whole unit, and is inlined, constant-
- * folded and dropped exactly as it was when this was one 3,882-line file.
- * The parts are `.inc` and not `.c` so that no build glob can pick one up.
- *
- * The order is a dependency order: a part may use what an earlier part
- * defined. lumilang.c's own body - the render entry points - comes last, after
- * every part it drives. */
+/* THE FILE IS AN AMALGAMATION: one translation unit built from the `.inc`
+ * parts below, so every `static` stays static, inlinable and droppable. `.inc`,
+ * not `.c`, so no build glob compiles one; each part #errors unless this is
+ * defined. Dependency order: a part uses only earlier parts, and lumilang.c's own
+ * entry points come last. */
 #define LUMILANG_AMALGAMATION 1
 
 #include "lumilang_internal.h"
+#include "generated/lumilang_tables.h"
 
 #include "lumilang_theme.inc"
 #include "lumilang_prop.inc"

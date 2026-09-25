@@ -1,11 +1,6 @@
 #pragma once
-/* Lengths and millimetres, grid tracks and cells, and the
- * scroll limit.
- *
- * A PART OF panel/main/lumilang.c, #included by it and never compiled on its own:
- * every symbol here is `static` and stays that way. `#pragma once` and the
- * guard below are what say so - a part reached any other way is a link-time
- * pile of duplicate symbols, and this turns that into one error here. */
+/* Lengths and millimetres, grid tracks and cells, and the scroll limit. A part
+ * of lumilang.c. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -153,8 +148,8 @@ typedef enum { FLOW_NONE, FLOW_ROW, FLOW_COL, FLOW_GRID,
  * LVGL'S GRID TAKES ITS TRACK DESCRIPTORS BY POINTER and does not copy them -
  * lv_grid.c dereferences them on every layout pass for as long as the object
  * lives, so a stack descriptor is a use-after-free surfacing as layout
- * corruption somewhere unrelated. Every track array handed out here is a slice
- * of a `static const` table below; entry n starts at (n-1)(n+2)/2. */
+ * corruption somewhere unrelated. Every track array handed out here is the
+ * last n + 1 entries of a `static const` table below. */
 
 /* The widest and deepest grid that can still hold a touch target on any panel
  * (TOUCH.md rule 1, section 13). lumilangcheck.js carries the same two numbers.
@@ -162,49 +157,16 @@ typedef enum { FLOW_NONE, FLOW_ROW, FLOW_COL, FLOW_GRID,
 #define LUMILANG_GRID_MAX_COLS 12
 #define LUMILANG_GRID_MAX_ROWS 16
 
-#define GT1  LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST
-#define GT2  LV_GRID_FR(1), GT1
-#define GT3  LV_GRID_FR(1), GT2
-#define GT4  LV_GRID_FR(1), GT3
-#define GT5  LV_GRID_FR(1), GT4
-#define GT6  LV_GRID_FR(1), GT5
-#define GT7  LV_GRID_FR(1), GT6
-#define GT8  LV_GRID_FR(1), GT7
-#define GT9  LV_GRID_FR(1), GT8
-#define GT10 LV_GRID_FR(1), GT9
-#define GT11 LV_GRID_FR(1), GT10
-#define GT12 LV_GRID_FR(1), GT11
-#define GT13 LV_GRID_FR(1), GT12
-#define GT14 LV_GRID_FR(1), GT13
-#define GT15 LV_GRID_FR(1), GT14
-#define GT16 LV_GRID_FR(1), GT15
-
-#define GC1  LV_GRID_CONTENT, LV_GRID_TEMPLATE_LAST
-#define GC2  LV_GRID_CONTENT, GC1
-#define GC3  LV_GRID_CONTENT, GC2
-#define GC4  LV_GRID_CONTENT, GC3
-#define GC5  LV_GRID_CONTENT, GC4
-#define GC6  LV_GRID_CONTENT, GC5
-#define GC7  LV_GRID_CONTENT, GC6
-#define GC8  LV_GRID_CONTENT, GC7
-#define GC9  LV_GRID_CONTENT, GC8
-#define GC10 LV_GRID_CONTENT, GC9
-#define GC11 LV_GRID_CONTENT, GC10
-#define GC12 LV_GRID_CONTENT, GC11
-#define GC13 LV_GRID_CONTENT, GC12
-#define GC14 LV_GRID_CONTENT, GC13
-#define GC15 LV_GRID_CONTENT, GC14
-#define GC16 LV_GRID_CONTENT, GC15
-
-static const int32_t GRID_FR[] = {
-    GT1, GT2, GT3, GT4, GT5, GT6, GT7, GT8,
-    GT9, GT10, GT11, GT12, GT13, GT14, GT15, GT16,
+#define GRID_X4(t)  t, t, t, t
+#define GRID_X16(t) GRID_X4(t), GRID_X4(t), GRID_X4(t), GRID_X4(t)
+_Static_assert(LUMILANG_GRID_MAX_ROWS == 16, "GRID_X16 must fill every track but the terminator");
+static const int32_t GRID_FR[LUMILANG_GRID_MAX_ROWS + 1] = {
+    GRID_X16(LV_GRID_FR(1)), LV_GRID_TEMPLATE_LAST,
 };
-static const int32_t GRID_CONTENT_TRACKS[] = {
-    GC1, GC2, GC3, GC4, GC5, GC6, GC7, GC8,
-    GC9, GC10, GC11, GC12, GC13, GC14, GC15, GC16,
+static const int32_t GRID_CONTENT_TRACKS[LUMILANG_GRID_MAX_ROWS + 1] = {
+    GRID_X16(LV_GRID_CONTENT), LV_GRID_TEMPLATE_LAST,
 };
-#define GRID_TRACK(tbl, n) (&(tbl)[((n) - 1) * ((n) + 2) / 2])
+#define GRID_TRACK(tbl, n) (&(tbl)[LUMILANG_GRID_MAX_ROWS - (n)])
 
 /* Columns only: a row span would let a child occupy cells later children have
  * to walk around, which turns placement into a cursor with backtracking. */

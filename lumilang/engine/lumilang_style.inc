@@ -1,11 +1,6 @@
 #pragma once
-/* What a style class paints onto a widget, and the
- * style-refresh batching a build runs inside.
- *
- * A PART OF panel/main/lumilang.c, #included by it and never compiled on its own:
- * every symbol here is `static` and stays that way. `#pragma once` and the
- * guard below are what say so - a part reached any other way is a link-time
- * pile of duplicate symbols, and this turns that into one error here. */
+/* What a style class paints onto a widget, and the style-refresh batching a
+ * build runs inside. A part of lumilang.c. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -1328,18 +1323,12 @@ static void line_pt_expr_run(line_draw_t *ld)
 
 static line_draw_t *line_draw_of(lv_obj_t *o);
 
-/* Both flow accessors below start here: a line node or NULL for anything
- * else, so neither has to repeat the ternary. */
-static line_draw_t *flow_line_of(lv_obj_t *line)
-{
-    return line ? line_draw_of(line) : NULL;
-}
 
 static void line_settle(line_draw_t *ld);
 
 bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t *y)
 {
-    line_draw_t *ld = flow_line_of(line);
+    line_draw_t *ld = line_draw_of(line);
     if (!ld) return false;
     line_settle(ld);
     lv_point_precise_t p;
@@ -1354,7 +1343,7 @@ bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t 
  * pixels (test_flow_continuity.js). False with no active flow. @req UI-36 */
 bool lumilang_line_flow_state(lv_obj_t *line, uint32_t *phase_ms, uint32_t *loop_ms)
 {
-    const line_draw_t *ld = flow_line_of(line);
+    const line_draw_t *ld = line_draw_of(line);
     if (!ld || !ld->flow_active) return false;
     *phase_ms = ld->flow_phase_ms;
     *loop_ms = ld->flow_loop_ms;
@@ -2075,24 +2064,11 @@ static void line_draw_cb(lv_event_t *e)
     line_fill_clip_free(clip);
 }
 
-/* THE CALLBACK POINTER IS THE TAG, the same fact lumilang_action.inc's verb
- * readers are built on: a line's draw state is this event registration's own
- * user_data, not lv_obj_set_user_data() - that slot already holds the node's
- * `id` (build()), and a line can carry one like any other node. */
-static lv_event_dsc_t *event_dsc_of(lv_obj_t *o, lv_event_cb_t cb)
-{
-    uint32_t n = lv_obj_get_event_count(o);
-    for (uint32_t i = 0; i < n; i++) {
-        lv_event_dsc_t *d = lv_obj_get_event_dsc(o, i);
-        if (d && lv_event_dsc_get_cb(d) == cb) return d;
-    }
-    return NULL;
-}
-
+/* A line's draw state is its draw callback's user_data: the object's own user
+ * data already holds the node's `id`. */
 static line_draw_t *line_draw_of(lv_obj_t *o)
 {
-    lv_event_dsc_t *d = event_dsc_of(o, line_draw_cb);
-    return d ? (line_draw_t *) lv_event_dsc_get_user_data(d) : NULL;
+    return event_user_data(o, line_draw_cb);
 }
 
 /* Not guarded by lv_obj_check_type(): a bare lv_obj is indistinguishable by

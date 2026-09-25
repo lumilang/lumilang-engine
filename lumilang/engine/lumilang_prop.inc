@@ -1,29 +1,14 @@
 #pragma once
-/* The size-class cascade a `when` selects, P()/bound()/
- * truthy(), and the table a state change is patched from.
- *
- * A PART OF panel/main/lumilang.c, #included by it and never compiled on its own:
- * every symbol here is `static` and stays that way. `#pragma once` and the
- * guard below are what say so - a part reached any other way is a link-time
- * pile of duplicate symbols, and this turns that into one error here. */
+/* The size-class cascade a `when` selects, P()/bound()/truthy(), and the table
+ * a state change is patched from. A part of lumilang.c. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
 /* ------------------------------------------------------- property lookup --- */
 
-/* A `when` patch's keys other than `t`, `s`, `hidden` and `pad` (SPEC.md
- * section 5). lumilang/test_lumilang.py reads THIS against `$defs/patch`, so no
- * second list of names can drift from it; bit position is the index.
- * @req UI-19 */
-static const unsigned char CLASS_IDX1[LUMIK__COUNT] = {
-    [LUMIK_W] = 1,  [LUMIK_H] = 2,  [LUMIK_MIN_W] = 3,  [LUMIK_MIN_H] = 4,
-    [LUMIK_MAX_W] = 5, [LUMIK_MAX_H] = 6, [LUMIK_GROW] = 7, [LUMIK_SPAN] = 8,
-    [LUMIK_GAP] = 9, [LUMIK_ALIGN] = 10, [LUMIK_JUSTIFY] = 11, [LUMIK_WRAP] = 12,
-    [LUMIK_COLS] = 13, [LUMIK_LINES] = 14, [LUMIK_TEXT_ALIGN] = 15,
-    [LUMIK_OVERFLOW] = 16, [LUMIK_SCROLL] = 17, [LUMIK_SNAP] = 18,
-};
-
+/* CLASS_IDX1 (generated/lumilang_tables.h) indexes a `when` patch's layout keys;
+ * bit position is the index. @req UI-19 */
 /* One-based, so an unstated key is a zero and needs no range designator. */
 static inline int class_key_index(int key)
 {
