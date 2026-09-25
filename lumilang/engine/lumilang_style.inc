@@ -1722,6 +1722,29 @@ static void line_fill_span_clipped(lv_layer_t *layer, const lv_draw_rect_dsc_t *
     }
 }
 
+/* The points' bounding box, inclusive of the last point. */
+static void line_pts_bounds(const lv_point_precise_t *pt, uint8_t n, lv_area_t *b)
+{
+    b->x1 = b->x2 = pt[0].x;
+    b->y1 = b->y2 = pt[0].y;
+    for (uint8_t i = 1; i < n; i++) {
+        b->x1 = LV_MIN(b->x1, pt[i].x);
+        b->x2 = LV_MAX(b->x2, pt[i].x);
+        b->y1 = LV_MIN(b->y1, pt[i].y);
+        b->y2 = LV_MAX(b->y2, pt[i].y);
+    }
+}
+
+/* `a` narrowed to `b`; false when nothing is left (lv_area_intersect() is LVGL-private). */
+static bool line_area_clip(lv_area_t *a, const lv_area_t *b)
+{
+    a->x1 = LV_MAX(a->x1, b->x1);
+    a->y1 = LV_MAX(a->y1, b->y1);
+    a->x2 = LV_MIN(a->x2, b->x2);
+    a->y2 = LV_MIN(a->y2, b->y2);
+    return a->x1 <= a->x2 && a->y1 <= a->y2;
+}
+
 /* @req UI-43 - a general, always-correct closed-polygon fill: `pt` are `n`
  * absolute points, in document order, closing the LAST back to the FIRST -
  * whatever shape results, no assumed box corners. The old rect-fast-path
@@ -1732,7 +1755,7 @@ static void line_fill_span_clipped(lv_layer_t *layer, const lv_draw_rect_dsc_t *
  * an unclipped fill - line_fill_polygon()'s own comment. @req UI-48 */
 static void line_fill_scanline(lv_layer_t *layer, const lv_draw_rect_dsc_t *rdsc,
                                const lv_point_precise_t *poly, uint8_t np, int32_t y,
-                               line_fill_clip_t *clip)
+                               line_fill_clip_t *clip, const lv_area_t *win)
 {
     int32_t xs[LUMILANG_LINE_MAX_POINTS];
     uint8_t nx = 0;
@@ -1749,12 +1772,13 @@ static void line_fill_scanline(lv_layer_t *layer, const lv_draw_rect_dsc_t *rdsc
     }
     bool in_band = clip && (y < clip->rect.y1 + clip->rout || y > clip->rect.y2 - clip->rout);
     for (uint8_t i = 0; i + 1 < nx; i += 2) {
-        if (xs[i + 1] <= xs[i]) continue;
+        int32_t x0 = LV_MAX(xs[i], win->x1), x1 = LV_MIN(xs[i + 1], win->x2 + 1);
+        if (x1 <= x0) continue;
         if (!in_band) {
-            fill_span(layer, rdsc, xs[i], xs[i + 1], y);
+            fill_span(layer, rdsc, x0, x1, y);
             continue;
         }
-        line_fill_span_clipped(layer, rdsc, clip, xs[i], xs[i + 1], y);
+        line_fill_span_clipped(layer, rdsc, clip, x0, x1, y);
     }
 }
 
@@ -1801,20 +1825,22 @@ static void line_fill_polygon(lv_layer_t *layer, const lv_point_precise_t *pt,
                               uint8_t n, lv_color_t color, line_fill_clip_t *clip)
 {
     if (n < 3) return;    /* nothing closes into an area below a line/point */
-    int32_t min_y = pt[0].y, max_y = pt[0].y;
-    for (uint8_t i = 1; i < n; i++) {
-        if (pt[i].y < min_y) min_y = pt[i].y;
-        if (pt[i].y > max_y) max_y = pt[i].y;
-    }
-    if (max_y <= min_y) return;
+    lv_area_t win;
+    line_pts_bounds(pt, n, &win);
+    if (win.y2 <= win.y1) return;
+    /* Spans are [x0,x1) over rows [y1,y2): the last column and row are exclusive. */
+    win.x2--;
+    win.y2--;
+    /* `_clip_area` is lv_layer_t's field, not API: an LVGL bump may rename it. */
+    if (!line_area_clip(&win, &layer->_clip_area)) return;
 
     lv_draw_rect_dsc_t rdsc;
     lv_draw_rect_dsc_init(&rdsc);
     rdsc.bg_color = color;
     rdsc.bg_opa = LV_OPA_COVER;
 
-    for (int32_t y = min_y; y < max_y; y++)
-        line_fill_scanline(layer, &rdsc, pt, n, y, clip);
+    for (int32_t y = win.y1; y <= win.y2; y++)
+        line_fill_scanline(layer, &rdsc, pt, n, y, clip, &win);
 }
 
 /* One stroke segment, clipped like the fill (@req UI-48): `lv_draw_line()`
@@ -1910,6 +1936,21 @@ static void line_draw_segments(line_draw_t *ld, lv_layer_t *layer, const lv_area
     }
 }
 
+/* Does anything this line paints reach the pass's clip? A band that misses
+ * the points' box, grown by the stroke, cap and flow dot, draws nothing. */
+static bool line_in_pass(const line_draw_t *ld, const lv_layer_t *layer, const lv_area_t *box)
+{
+    int32_t m = LV_MAX(LUMILANG_LINE_EXT_DRAW, ld->width / 2 + 2);
+    if (ld->flow_active) m = LV_MAX(m, line_flow_dot_r(ld) + 2);
+    lv_area_t b;
+    line_pts_bounds(ld->pt, ld->n, &b);
+    b.x1 += box->x1 - m;
+    b.x2 += box->x1 + m;
+    b.y1 += box->y1 - m;
+    b.y2 += box->y1 + m;
+    return line_area_clip(&b, &layer->_clip_area);
+}
+
 static void line_draw_cb(lv_event_t *e)
 {
     line_draw_t *ld = lv_event_get_user_data(e);
@@ -1936,6 +1977,7 @@ static void line_draw_cb(lv_event_t *e)
      * i to i+1, every i. `ticks` (ld->paired) is n/2 disjoint segments -
      * 0-1, 2-3, ... - so consecutive marks are never joined into a zigzag.
      * @req UI-32 */
+    if (!line_in_pass(ld, layer, &area)) return;
     uint8_t step = ld->paired ? 2 : 1;
     lv_color_t track = line_track_color(ld);
     /* Shared by the fill AND the stroke below (@req UI-48) - a segment
