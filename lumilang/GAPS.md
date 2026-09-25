@@ -109,7 +109,8 @@ generalized `repeat`/loop node kind UI-42's own note deferred stays
 deferred (`each` here is scoped to `points` only); an expression's result
 cannot drive a *colour*, only a coordinate; a tick-driven point-expression
 line inside a sheet (not the main screen) would animate off the wrong
-state (`requirements/UI-43.md`'s own note has the mechanism) - unreached
+state (`requirements/UI-43.md`'s own note has the mechanism), and one
+naming a box unit reads that state when it is first laid out - unreached
 by either real caller today; a points-expr's `mm` inherits issue #780's
 single-DPI limitation. POC (lumilang/CLAUDE.md's FMT-3): espresso's tank and
 `lumilang/examples/tank-fill/` are the only real callers of `tank()`, `each`
@@ -202,6 +203,14 @@ which is renderer work of its own.
 `lumilang.schema.json` carry it, and `lumilang/components.py` now exists with one
 real composite (`lumilang/examples/`'s convention applied to a use `line`
 alone did not have).
+
+**No aspect ratio for a box.** Since UI-50 a shape's box may be `fill` or a
+percentage, but the two sides resolve independently, so a percentage box on
+a panel that is not square is not square either, and a polar shape in it is
+an ellipse (`SPEC.md`'s Coordinates). `lumilang/examples/sunburst/` sizes its
+dial `66%` by `88%`: square on a 4:3 panel, 12% wider than tall on 3:2. A
+property tying one side to the other was considered and not built; no
+second document has asked for one.
 
 ## Proved on one document, then over-generalised
 

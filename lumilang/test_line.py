@@ -3,6 +3,7 @@
 # @req UI-32
 # @req UI-50
 # @req UI-51
+# @req UI-41
 """Does a `line` node actually draw, and does its style reach the widget?
 
 The same shape as test_arc.py, for the same reason: test_lumilang.py holds the
@@ -60,7 +61,8 @@ def doc(style=None, points=None):
     return d
 
 
-def render(tmp, name, document, state=None):
+def render(tmp, name, document, state=None, again=None):
+    """The framebuffer's digest; `again` is a second state, patched in."""
     src = tmp / f"{name}.lumi.json"
     src.write_text(json.dumps(document, indent=1))
     args = [sys.executable, str(HARNESS), "render", CARRIER,
@@ -68,10 +70,14 @@ def render(tmp, name, document, state=None):
             "--png", str(tmp / name), "--no-tree"]
     if state is not None:
         args += ["--state", json.dumps(state)]
+    if again is not None:
+        args += ["--again-state", json.dumps(again)]
     r = subprocess.run(args, capture_output=True, text=True)
     if r.returncode != 0:
         fail(f"{name}: harness refused to render it:\n{r.stdout}\n{r.stderr}")
         return None
+    if again is not None and '"rebuilt":false' not in r.stdout:
+        fail(f"{name}: the second state rebuilt the screen instead of patching it")
     png = tmp / f"{name}-{SIZE}.png"
     if not png.exists():
         fail(f"{name}: no framebuffer at {png}")
@@ -477,6 +483,66 @@ def test_at(tmp):
          "`at: [50, 50]` is not the box's centre")
 
 
+# --- UI-50/UI-51: resolved once the box is laid out -----------------------
+
+def patched_same(tmp, name, patched, state, again, built, why):
+    """`patched` rendered at `state` then patched to `again` must draw what
+    `built` draws when rendered at `again` from the start."""
+    a = render(tmp, f"{name}_patched", patched, state=state, again=again)
+    b = render(tmp, f"{name}_built", built, state=again)
+    if a is not None and b is not None and a != b:
+        fail(f"{name}: {why}")
+
+
+def test_late_layout(tmp):
+    """A shape, a needle and a ring in `fill`/percentage boxes draw what they
+    draw at the pixel size those resolve to. @req UI-50"""
+    for kind, extra in (("polygon", {"points": TRI, "rotate": 30}),
+                        ("line", {"needle": {"value": 30, "length": 90, "from": 0, "to": 270}}),
+                        ("line", {"ticks": {"count": 6, "inner": 50, "outer": 90}})):
+        tag = f"late_{kind}_{next(iter(k for k in extra if k != 'rotate'))}"
+        same(tmp, tag, shape_doc(dict({"t": kind, "w": "fill", "h": "50%"}, **extra)),
+             shape_doc(dict({"t": kind, "w": 100, "h": 50}, **extra)),
+             f"a {kind} in a fill x 50% box is not the {kind} in the 100x50 box that resolves to")
+
+
+def test_patched_height(tmp):
+    """A shape's bound `h` patches without a rebuild, and its points - a
+    box-unit expression among them - follow the new box exactly: no pixel
+    lost to the box a re-evaluation reads. @req UI-41 @req UI-50"""
+    node = {"t": "polygon", "w": 80, "h": {"$": "hh"},
+            "points": [[10, 10], [90, {"expr": "20vh"}], {"radius": 40, "angle": 90}]}
+    patched_same(tmp, "patched_h", shape_doc(node), {"hh": 40}, {"hh": 90}, shape_doc(node),
+                 "a polygon whose bound `h` was patched to 90 drew differently from one built at 90")
+    moved = shape_doc(shape("line", [[0, 0], [{"expr": "level"}, 100]]))
+    patched_same(tmp, "patched_pt", moved, {"level": 20}, {"level": 100}, moved,
+                 "a point patched to 100 drew differently from one built at 100 - the "
+                 "patch read a different box than the build")
+
+
+def test_at_late(tmp):
+    """`at` in a percentage box, in a patched box, and in a box that hugs
+    only `at` children. @req UI-51"""
+    def holder(w, h, *kids, **extra):
+        return {"lumilang": 1, "id": "at_probe", "styles": {"dot": {"bg": "danger"}},
+                "root": {"t": "box", "w": 200, "h": 200,
+                         "children": [dict({"t": "box", "w": w, "h": h, "children": list(kids)}, **extra)]}}
+    dot = dict(DOT, at=[25, 75])
+    same(tmp, "at_pct", holder("50%", "50%", dot), holder(100, 100, dot),
+         "`at` in a 50% box is not where it is in the 100x100 box that resolves to")
+    patched_same(tmp, "at_patched", holder(100, {"$": "hh"}, dot), {"hh": 40}, {"hh": 120},
+                 holder(100, 120, dot),
+                 "`at` in a box whose bound `h` was patched to 120 is not where a 120 px box puts it")
+    col = {"lumilang": 1, "id": "at_hug", "styles": {"dot": {"bg": "danger"}},
+           "root": {"t": "col", "w": 100, "h": 100, "justify": "center", "align": "center"}}
+    hug = dict(col, root=dict(col["root"], children=[
+        {"t": "box", "w": "hug", "h": "hug", "pad": 10,
+         "children": [dict(DOT, at=[0, 0]), dict(DOT, at=[100, 100])]}]))
+    same(tmp, "at_hug", hug, dict(col, root=dict(col["root"], children=[DOT])),
+         "a box that hugs only `at` children did not collapse to its padding, "
+         "both children at its centre")
+
+
 def doc_wh(points, w=100, h=50):
     node = {"t": "line", "id": "ln", "w": w, "h": h, "points": points}
     return box_doc(node, "unit_probe", w=w, h=h)
@@ -617,6 +683,9 @@ def main():
         test_polar(tmp)
         test_at(tmp)
         test_rotate(tmp)
+        test_late_layout(tmp)
+        test_patched_height(tmp)
+        test_at_late(tmp)
         if a.keep:
             print(f"renders in {tmp}")
     print(f"\nline: {len(CASES)} paint case(s), "

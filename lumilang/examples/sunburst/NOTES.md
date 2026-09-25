@@ -9,9 +9,14 @@ a seam between neighbours rather than sixteen separately outlined pieces.
 
 - **A petal is a 4-point `polygon` written once, at three o'clock**: two
   polar points at a fixed inner radius, two at an outer one, then turned
-  into place by `"rotate": {"expr": "i*360/total"}` (UI-50) - no `cos` or
+  into place by `"rotate": {"expr": "i*360/total"}` - no `cos` or
   `sin` in any coordinate. All sixteen petals come from one `repeat`
-  node (UI-51), petal and tip mark side by side in the dial's box.
+  node, petal and tip mark side by side in the dial's box.
+- **Nothing is sized in millimetres.** The dial is 66% by 88% of the
+  screen - square on a 4:3 panel, a little wider than tall on 3:2 - and
+  every petal, mark and the disc is `fill` or a percentage of it, so the
+  whole flower scales with the panel. Its points are placed once the dial
+  is laid out, and again if its size changes.
 - **Each petal's length is its own slot of the `levels` array**, named
   `value` in the `repeat`'s `binding` dict, and that entry says `"ease":
   "follow"`: a new reading does not jump, the petal glides to it over
@@ -24,16 +29,16 @@ a seam between neighbours rather than sixteen separately outlined pieces.
   so the lean snaps to each new reading.
 - **The disc is a plain circle, drawn after the petals** so it overlaps
   their inner ends - later in the document's own child order paints on
-  top - and centred in the dial by `at: [50, 50]` (UI-51).
+  top - and centred in the dial by `at: [50, 50]`.
 
 The levels are a synthetic stand-in for a real VU meter - a fresh random
 target per petal, fast up and slow down - not a decoded signal.
 
 ## What it costs
 
-Measured directly (`panel/test/lvglcmp`'s `example-sunburst`): 15,396 B
-live / 15,396 B at its peak of this document's own memory, plus 22,976 B
-used / 24,888 B at its own high-water mark of LVGL's shared pool.
+Measured directly: 15,132 B live / 15,132 B at its peak of this document's
+own memory, plus 22,328 B used / 24,576 B at its own high-water mark of
+LVGL's shared pool.
 
 ## Look at
 

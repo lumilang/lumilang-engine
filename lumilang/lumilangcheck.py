@@ -2713,12 +2713,23 @@ def _check_line_points_expr(doc, problems):
                                      f"`polygon` (UI-50)"))
 
 
+def _check_shape_size(doc, problems):
+    """A shape's box may be any size but `hug`: it has no content. @req UI-50"""
+    for path, n in walk_doc(doc):
+        if n.get("t") in SHAPES:
+            for axis in ("w", "h"):
+                if n.get(axis) == "hug":
+                    problems.append(("schema", f"{path}: a {n['t']} has no content to hug - "
+                                               f"`{axis}` is pixels, millimetres, `fill` or a percentage"))
+
+
 def check_line(doc, problems):
     """A `line` node's own checks: which shape wins when a document states
     more than one, whether a class's line keys reach a line at all, and
     whether a `points` array (literal, `each`, or an expression-valued
     coordinate) is well formed. Split into one function per check -
-    @req UI-29 @req UI-30 @req UI-32 @req UI-43"""
+    @req UI-29 @req UI-30 @req UI-32 @req UI-43 @req UI-50"""
+    _check_shape_size(doc, problems)
     _check_line_shapes(doc, problems)
     _check_line_style_refs(doc, problems)
     _check_line_points_expr(doc, problems)
@@ -2764,10 +2775,13 @@ def check_h_expr(doc, problems):
 
 # --- at (UI-51) --------------------------------------------------------------
 
-def _sized(v):
-    """A pixel or millimetre size, which `at` can place against at build."""
-    return (isinstance(v, int) and not isinstance(v, bool)) or \
-        (isinstance(v, str) and v.endswith("mm"))
+def _hugs(node, parent, axis):
+    """Does this side size to the node's content: stated `hug`, or unstated
+    where the renderer's default is content (a row's main axis, a col's, a box's)."""
+    if axis in node:
+        return node[axis] == "hug"
+    kind = parent.get("t") if parent else None
+    return {"row": axis == "w", "col": axis == "h", "box": True}.get(kind, False)
 
 
 def _check_at_one(path, n, parent, in_repeat, problems):
@@ -2776,25 +2790,32 @@ def _check_at_one(path, n, parent, in_repeat, problems):
         where = parent.get("t") if parent else "no parent"
         problems.append(("schema", f"{path}: `at` places a widget inside a box, and this one sits in {where}"))
         return
-    if not (_sized(parent.get("w")) and _sized(parent.get("h"))):
-        problems.append(("schema", f"{path}: `at` needs its box's `w` and `h` in pixels or millimetres"))
-        return
     allowed = {"i", "total"} if in_repeat else set()
     for axis, coord in _position_coords(n["at"]).items():
         if not (isinstance(coord, dict) and isinstance(coord.get("expr"), str)):
             continue
         check_expr(coord["expr"], f"{path}.at.{axis}", problems)
         for name in sorted(set(re.findall(_EXPR_IDENT_RE, coord["expr"])) - set(_EXPR_FUNCS) - allowed):
-            problems.append(("schema", f"{path}: `at.{axis}` reads '{name}' - `at` is placed once, "
+            problems.append(("schema", f"{path}: `at.{axis}` reads '{name}' - `at` is evaluated once, "
                                        f"at build, from `i`/`total` and arithmetic"))
 
 
 def check_at(doc, problems):
-    """`at` sits on a widget in a pixel-sized box (never a row or col), and
-    its expressions read only a repeat's `i`/`total`. @req UI-51"""
+    """`at` sits on a widget in a box (never a row or col), and its
+    expressions read only a repeat's `i`/`total`. An `at` child takes no
+    space, so a box that hugs and holds nothing else collapses. @req UI-51"""
+    seen, kids = {}, {}
     for path, node, parent, in_repeat, _ in walk_placed(doc):
+        seen[id(node)] = (path, node, parent)
         if "at" in node:
             _check_at_one(path, node, parent, in_repeat, problems)
+        if parent is not None and node_repeat_count(node) is None:
+            kids.setdefault(id(parent), []).append("at" in node)
+    for key, flags in kids.items():
+        path, box, parent = seen[key]
+        if box.get("t") == "box" and all(flags) and (_hugs(box, parent, "w") or _hugs(box, parent, "h")):
+            problems.append(("warn", f"{path}: this box hugs and holds only `at` children, which take "
+                                     f"no space - it is as small as its padding and they all sit at its centre"))
 
 
 # --- ease (UI-49) ------------------------------------------------------------

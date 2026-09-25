@@ -64,6 +64,10 @@ bool lumilang_line_flow_state(lv_obj_t *line, uint32_t *phase_ms, uint32_t *loop
 int lumilang_expr_pool_debug_count(void);
 uint16_t lumilang_expr_pool_debug_refcount(const char *src, unsigned len);
 
+/* Test-only: how many times a shape or an `at` box has been laid out since
+ * boot - one per change of its size, never more (UI-50, UI-51). */
+uint32_t lumilang_layout_debug_count(void);
+
 /* Read every routed line's anchors now and route again if one moved -
  * what the renderer does before each refresh (LV_EVENT_REFR_START); a
  * test or a harness may ask directly. Returns how many lines are routed.

@@ -348,20 +348,16 @@ typedef struct line_draw_s {
      * build_line_ticks() (lumilang_build.inc) sets this true. @req UI-32 */
     bool paired;
     /* Strokes: always a line, a polygon once a class states an outline; and
-     * line_src() exists, a point being polar or the shape turning. @req UI-50 */
+     * line_src() exists: the shape has `points`. @req UI-50 */
     bool stroke, projects;
-    /* A `needle` line's own closed parameter set, kept so
-     * line_needle_anim_exec_cb() (lumilang.c) can recompute pt[1] from a new
-     * value on every frame without the document - the box (needed for the
-     * pivot and for `length`'s percentage) is read back once here rather
-     * than via lv_obj_get_width/height() on every frame, since a needle's
-     * own size never changes after build(). cur_value is this line's
-     * lv_arc_get_value() equivalent: nothing in LVGL can read a custom
-     * draw's own state back, so this is where the sweep's current position
-     * actually lives. @req UI-30 */
+    /* A `needle` line's own closed parameter set, kept so line_layout() and
+     * line_needle_anim_exec_cb() (lumilang.c) can recompute pt[1] without the
+     * document. cur_value is this line's lv_arc_get_value() equivalent:
+     * nothing in LVGL can read a custom draw's own state back, so this is
+     * where the sweep's current position actually lives. @req UI-30 */
     bool has_needle;
+    /* `ticks` keeps its from/to in n_from/n_to and inner/outer in n_min/n_max. */
     int32_t n_min, n_max, n_length, n_from, n_to;
-    int32_t n_w, n_h;
     int32_t cur_value;
     /* `motion: {kind: flow}` @req UI-36 - one infinite lv_anim drives
      * flow_phase_ms around flow_loop_ms; the paint callback places the
@@ -418,15 +414,11 @@ typedef struct line_draw_s {
      * tick-having line never also gets one of those. */
     bool pt_expr_tick;
     /* true: some pt_expr entry names a reserved geometry identifier
-     * (`vw`/`vh`/`mm`/`pct`), so it also needs the box-resize trigger
-     * (UI-43 #6), on top of any patch trigger the same entry needs. Never
-     * consulted when `pt_expr_tick` is set - continuous re-evaluation
-     * already covers a resize too. @req UI-43 */
+     * (`vw`/`vh`/`mm`/`pct`), so line_layout() re-reads the runs, not only
+     * re-projects them. @req UI-43 */
     bool pt_expr_resize;
-    /* The box line_pt_expr_resize_cb() last saw, or -1/-1: not yet
-     * observed. See that function's own comment for why a sentinel, not
-     * `w`/`h` themselves. @req UI-43 */
-    int32_t pt_expr_seed_w, pt_expr_seed_h;
+    /* The box pt[] was last laid out against; -1 until the first. @req UI-50 */
+    int32_t lay_w, lay_h;
     /* `rotate` in degrees; line_project() turns pt[] by it. @req UI-50 */
     float rot;
     /* THE FLEXIBLE ARRAY MEMBER - must stay the struct's last field (C99
@@ -448,7 +440,6 @@ static inline float *line_src(const line_draw_t *ld)
 static void route_unregister(line_draw_t *ld);
 static void line_flow_anim_exec_cb(void *var, int32_t v);
 static void line_pt_expr_anim_exec_cb(void *var, int32_t v);
-static void line_pt_expr_resize_cb(lv_event_t *e);
 
 static void free_line_draw(lv_event_t *e)
 {
@@ -1111,23 +1102,10 @@ static double line_pt_clamp(bool polar, uint8_t coord, double v)
     return polar && v > 50.0 ? 50.0 : v;
 }
 
-/* One coordinate of point `idx`: into src[] when the shape projects, else
- * straight to pixels. True if it changed. @req UI-50 */
-static bool line_pt_put(line_draw_t *ld, uint8_t idx, uint8_t coord, double v,
-                        int32_t w, int32_t h)
+/* One coordinate of point `idx` into src[]. @req UI-50 */
+static void line_pt_put(line_draw_t *ld, uint8_t idx, uint8_t coord, double v)
 {
-    v = line_pt_clamp(ld->polar >> idx & 1u, coord, v);
-    if (ld->projects) {
-        float *d = &line_src(ld)[2 * idx + coord];
-        if (*d == (float) v) return false;
-        *d = (float) v;
-        return true;
-    }
-    lv_value_precise_t px = (lv_value_precise_t) lround(v * (coord ? h : w) / 100.0);
-    lv_value_precise_t *dst = coord ? &ld->pt[idx].y : &ld->pt[idx].x;
-    if (*dst == px) return false;
-    *dst = px;
-    return true;
+    line_src(ld)[2 * idx + coord] = (float) line_pt_clamp(ld->polar >> idx & 1u, coord, v);
 }
 
 /* pt[] from src[]: a polar point measured from the box centre, then every
@@ -1157,15 +1135,6 @@ static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
     return moved;
 }
 
-/* The box as the patch and animation paths have always measured it (x2 - x1). */
-static void line_box(const line_draw_t *ld, int32_t *w, int32_t *h)
-{
-    lv_area_t b;
-    lv_obj_get_coords(ld->self, &b);
-    *w = b.x2 - b.x1;
-    *h = b.y2 - b.y1;
-}
-
 /* Invalidates a line whose pixels moved, and counts it. */
 static void line_repaint(line_draw_t *ld, bool moved_pts, int *moved)
 {
@@ -1177,8 +1146,7 @@ static void line_repaint(line_draw_t *ld, bool moved_pts, int *moved)
 /* A turned corner reaches half the diagonal from the centre, past the box. */
 static int32_t line_turn_ext(const line_draw_t *ld, int32_t ext)
 {
-    int32_t w, h;
-    line_box(ld, &w, &h);
+    int32_t w = lv_obj_get_width(ld->self), h = lv_obj_get_height(ld->self);
     int32_t over = (int32_t) (vec_len(w, h) / 2) - box_short_side(w, h) / 2 + LUMILANG_LINE_EXT_DRAW;
     return over > ext ? over : ext;
 }
@@ -1193,7 +1161,6 @@ static int32_t line_turn_ext(const line_draw_t *ld, int32_t ext)
 static bool line_pt_expr_apply(line_draw_t *ld, int32_t w, int32_t h,
                                uint32_t tick, lumiexpr_lookup_fn lookup, void *user)
 {
-    bool moved = false;
     for (uint8_t k = 0; k < ld->n_pt_expr; k++) {
         line_pt_expr_t *pe = &ld->pt_expr[k];
         pt_expr_lookup_ctx_t lc = { .box_w = w, .box_h = h, .axis = pe->coord,
@@ -1204,12 +1171,11 @@ static bool line_pt_expr_apply(line_draw_t *ld, int32_t w, int32_t h,
             int32_t i = (n == 1) ? pe->pt_idx : j;
             int32_t total = (n == 1) ? ld->n : n;
             double v = lumiexpr_eval(&pe->pool->expr, i, total, tick, pt_expr_lookup, &lc);
-            moved |= line_pt_put(ld, (uint8_t) (pe->pt_idx + j), pe->coord, v, w, h);
+            line_pt_put(ld, (uint8_t) (pe->pt_idx + j), pe->coord, v);
         }
     }
     /* Every point, as the box stands now - not only the ones whose source moved. */
-    if (ld->projects) moved = line_project(ld, w, h);
-    return moved;
+    return line_project(ld, w, h);
 }
 
 /* line_pt_expr_apply()'s lookup for the tick and resize triggers below:
@@ -1221,11 +1187,40 @@ static double line_pt_expr_tick_lookup(void *user, const char *name, unsigned le
     return lumilang_live_state_lookup(ld->repeat_binding, ld->repeat_i, name, len, found);
 }
 
-/* The tick and resize triggers' shared step: every run re-read, repainted if it moved. */
-static void line_pt_expr_live(line_draw_t *ld, int32_t w, int32_t h)
+/* `ticks`' segments, from its closed set, in a `w` x `h` box. @req UI-32 */
+static void line_ticks_place(line_draw_t *ld, int32_t w, int32_t h)
 {
-    line_repaint(ld, line_pt_expr_apply(ld, w, h, lv_tick_get(), line_pt_expr_tick_lookup, ld),
-                 NULL);
+    int32_t count = ld->n / 2;
+    for (int32_t i = 0; i < count; i++) {
+        int32_t angle = line_tick_angle(ld->n_from, ld->n_to, count, i);
+        line_polar_point(w, h, angle, ld->n_min, &ld->pt[2 * i]);
+        line_polar_point(w, h, angle, ld->n_max, &ld->pt[2 * i + 1]);
+    }
+}
+
+static uint32_t s_layouts;
+
+uint32_t lumilang_layout_debug_count(void) { return s_layouts; }
+
+/* pt[] against the box as laid out, into lay_w/lay_h: `points`, `needle`
+ * and `ticks` resolve here, never at build, and again only once the box's
+ * size has changed - however many passes LVGL took to settle it. @req UI-50 */
+static void line_layout(line_draw_t *ld)
+{
+    int32_t w = lv_obj_get_width(ld->self), h = lv_obj_get_height(ld->self);
+    if (w == ld->lay_w && h == ld->lay_h) return;
+    ld->lay_w = w;
+    ld->lay_h = h;
+    s_layouts++;
+    if (ld->has_needle)
+        line_needle_point(w, h, ld->n_min, ld->n_max, ld->n_from, ld->n_to,
+                          ld->n_length, ld->cur_value, &ld->pt[0], &ld->pt[1]);
+    else if (ld->projects && ld->pt_expr_resize)
+        line_pt_expr_apply(ld, w, h, lv_tick_get(), line_pt_expr_tick_lookup, ld);
+    else if (ld->projects)
+        line_project(ld, w, h);
+    else if (ld->paired && !ld->routed)
+        line_ticks_place(ld, w, h);
 }
 
 /* @req UI-43 - the tick-referencing trigger. One infinite lv_anim, the
@@ -1233,15 +1228,14 @@ static void line_pt_expr_live(line_draw_t *ld, int32_t w, int32_t h)
  * `v` carries no meaning, every entry (tick-, binding- or geometry-
  * referencing) is simply recomputed together each frame, so a line with
  * any tick point never also gets an LUMIP_VALUE_LINE_POINTS patch entry
- * (lumilang_build.inc) or the LV_EVENT_SIZE_CHANGED resize trigger below -
- * continuous re-evaluation already covers a resize too. */
+ * (lumilang_build.inc). */
 static void line_pt_expr_anim_exec_cb(void *var, int32_t v)
 {
     (void) v;
     line_draw_t *ld = (line_draw_t *) var;
-    int32_t w, h;
-    line_box(ld, &w, &h);
-    line_pt_expr_live(ld, w, h);
+    line_layout(ld);
+    line_repaint(ld, line_pt_expr_apply(ld, ld->lay_w, ld->lay_h, lv_tick_get(),
+                                        line_pt_expr_tick_lookup, ld), NULL);
 }
 
 static void line_pt_expr_run(line_draw_t *ld)
@@ -1254,58 +1248,27 @@ static void line_pt_expr_run(line_draw_t *ld)
     lv_anim_set_values(&a, 0, 1000);
     lv_anim_set_duration(&a, 1000);
     lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
-    /* Started mid-build, before layout runs: early_apply's default
-     * synchronous exec_cb call would read a placeholder box via
-     * lv_obj_get_coords() and clobber the correct seed build_line_points()
-     * just computed. Off: the seed stands until the first real frame.
-     * @req UI-43 */
+    /* Started mid-build, before the box is laid out. @req UI-43 */
     lv_anim_set_early_apply(&a, false);
     lv_anim_start(&a);
-}
-
-/* The box-resize trigger (UI-43 #6): a points-expr naming only `vw`/`vh`/
- * `mm` has no other way to learn its line was resized later (a `grow`
- * sibling, a `when` breakpoint) - LV_EVENT_SIZE_CHANGED is the existing
- * LVGL event this codebase already relies on elsewhere (`ui_settings.c`)
- * for exactly this signal; no other resize notification exists in this
- * render path today (investigated, see `need`, requirements/UI-43.md).
- * Always registered, a no-op unless `pt_expr_resize` is set. @req UI-43 */
-static void line_pt_expr_resize_cb(lv_event_t *e)
-{
-    line_draw_t *ld = lv_event_get_user_data(e);
-    if (!ld || !ld->pt_expr_resize || ld->pt_expr_tick) return;
-    int32_t w, h;
-    line_box(ld, &w, &h);
-    /* The object's own FIRST layout pass fires this inside build_screen(),
-     * before adopt_screen() commits the new state - verified on a real
-     * render: LVGL's real w/h can differ from lumilang_build.inc's estimate
-     * by a pixel, so the sentinel (-1: not yet observed) swallows exactly
-     * that firing, the same "seed stands until first real moment" shape
-     * early_apply(false) is for the tick trigger. @req UI-43 */
-    if (ld->pt_expr_seed_w < 0 || ld->pt_expr_seed_h < 0) {
-        ld->pt_expr_seed_w = w;
-        ld->pt_expr_seed_h = h;
-        return;
-    }
-    if (w == ld->pt_expr_seed_w && h == ld->pt_expr_seed_h) return;
-    ld->pt_expr_seed_w = w;
-    ld->pt_expr_seed_h = h;
-    line_pt_expr_live(ld, w, h);
 }
 
 static line_draw_t *line_draw_of(lv_obj_t *o);
 
 /* Both flow accessors below start here: a line node or NULL for anything
  * else, so neither has to repeat the ternary. */
-static const line_draw_t *flow_line_of(lv_obj_t *line)
+static line_draw_t *flow_line_of(lv_obj_t *line)
 {
     return line ? line_draw_of(line) : NULL;
 }
 
+static void line_settle(line_draw_t *ld);
+
 bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t *y)
 {
-    const line_draw_t *ld = flow_line_of(line);
+    line_draw_t *ld = flow_line_of(line);
     if (!ld) return false;
+    line_settle(ld);
     lv_point_precise_t p;
     line_flow_point(ld, permille / 1000.0, &p);
     *x = (int32_t) p.x;
@@ -1649,6 +1612,13 @@ static void line_trend_points(line_draw_t *ld, int32_t w, int32_t h)
     ld->n = ld->trend_count;
 }
 
+/* pt[] as the box stands now: laid out, and a trend's samples placed on it. */
+static void line_settle(line_draw_t *ld)
+{
+    line_layout(ld);
+    if (ld->trend_val && ld->trend_count >= 2) line_trend_points(ld, ld->lay_w, ld->lay_h);
+}
+
 /* One reading arrives: the oldest leaves. A repeated value is a real sample -
  * a flat trace means nothing changed, which is information. Never animated;
  * SPEC 9's `history` role is a step. @req UI-38 */
@@ -1951,6 +1921,8 @@ static void line_draw_cb(lv_event_t *e)
         lv_event_set_ext_draw_size(e, ext);
         return;
     }
+    /* Not on SIZE_CHANGED, which LVGL may send more than once while a layout settles. */
+    line_settle(ld);
     if (ld->n < 2) return;
     lv_layer_t *layer = lv_event_get_layer(e);
     /* lv_draw_line() draws in the LAYER's own coordinates, not the object's
@@ -1960,8 +1932,6 @@ static void line_draw_cb(lv_event_t *e)
      * same fact lv_example_bar_6.c's lv_obj_get_coords() call is for. */
     lv_area_t area;
     lv_obj_get_coords(lv_event_get_target_obj(e), &area);
-    if (ld->trend_val && ld->trend_count >= 2)
-        line_trend_points(ld, area.x2 - area.x1, area.y2 - area.y1);
     /* `points` (and `needle`, always exactly 2) is a connected polyline -
      * i to i+1, every i. `ticks` (ld->paired) is n/2 disjoint segments -
      * 0-1, 2-3, ... - so consecutive marks are never joined into a zigzag.
@@ -1996,15 +1966,20 @@ static void line_draw_cb(lv_event_t *e)
  * readers are built on: a line's draw state is this event registration's own
  * user_data, not lv_obj_set_user_data() - that slot already holds the node's
  * `id` (build()), and a line can carry one like any other node. */
-static line_draw_t *line_draw_of(lv_obj_t *o)
+static lv_event_dsc_t *event_dsc_of(lv_obj_t *o, lv_event_cb_t cb)
 {
     uint32_t n = lv_obj_get_event_count(o);
     for (uint32_t i = 0; i < n; i++) {
         lv_event_dsc_t *d = lv_obj_get_event_dsc(o, i);
-        if (d && lv_event_dsc_get_cb(d) == line_draw_cb)
-            return (line_draw_t *) lv_event_dsc_get_user_data(d);
+        if (d && lv_event_dsc_get_cb(d) == cb) return d;
     }
     return NULL;
+}
+
+static line_draw_t *line_draw_of(lv_obj_t *o)
+{
+    lv_event_dsc_t *d = event_dsc_of(o, line_draw_cb);
+    return d ? (line_draw_t *) lv_event_dsc_get_user_data(d) : NULL;
 }
 
 /* Not guarded by lv_obj_check_type(): a bare lv_obj is indistinguishable by

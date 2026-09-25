@@ -451,13 +451,15 @@ with it: a polar ring there is an ellipse. Any coordinate may be
 `{"expr": ...}`.
 
 `at`, on any widget inside a `box`, puts the widget's centre at a position
-of that box's content area, always upright (`UI-51`). The box's `w` and `h`
-are pixels or millimetres; `at` inside a row or col is refused. An `at`
-expression is evaluated once, when the widget is built, from a `repeat`'s
-`i`/`total` and arithmetic:
+of that box's content area, always upright (`UI-51`). The box may take any
+size; `at` inside a row or col is refused. An `at` child is out of flow: it
+never changes its box's size, so a box that hugs and holds only `at`
+children is as small as its padding and they all sit at its centre,
+clipped to it like any box's children (`lumilangcheck` warns). An `at` expression is evaluated once, when the widget
+is built, from a `repeat`'s `i`/`total` and arithmetic:
 
 ```json
-{ "t": "box", "w": "40mm", "h": "40mm", "children": [
+{ "t": "box", "w": "60%", "h": "80%", "children": [
   { "t": "repeat", "count": 12, "children": [
     { "t": "label", "text": "·", "at": { "radius": 45, "angle": { "expr": "i*30" } } } ] } ] }
 ```
@@ -491,18 +493,20 @@ Two class keys carry the stroke, the same shape `arc_w`/`arc_color` do:
 ```
 
 **`points` is 2 to 16 positions (Coordinates, above) of the shape's own
-resolved box** once every `each` block is expanded — never a device pixel,
+box as laid out** once every `each` block is expanded — never a device pixel,
 so a document still never states where on the *panel* anything is (§3's "no
 coordinates" rule holds for a shape's own box exactly as it holds for
 everything else's position). A line and a polygon are leaves: they host no
-children.
+children, so their box takes pixels, millimetres, `fill` or a percentage but
+never `hug`. Points, like `needle` and `ticks`, are placed once the box is
+laid out and again whenever its size changes.
 
 A `polygon` takes the same `points`, at least three, joins the last back to
 the first and fills; it strokes that closed outline only when its class
 states `line_color` or `line_w`:
 
 ```json
-{ "t": "polygon", "s": "petal", "w": "40mm", "h": "40mm",
+{ "t": "polygon", "s": "petal", "w": "100%", "h": "100%",
   "points": [{ "radius": 26, "angle": -9.5 }, { "radius": 40, "angle": -10.7 },
              { "radius": 40, "angle": 10.7 }, { "radius": 26, "angle": 9.5 }],
   "rotate": 22.5 }
@@ -526,11 +530,8 @@ class: a trace that slid between its old and new shape would be showing a
 reading that never happened. A repeated value is still a sample - a flat
 stretch means nothing changed, which is information.
 
-It is the only line shape that states no geometry at all, so it is the only
-one that draws correctly inside a `grow` or `fill` box: the points are
-recomputed from the live box on every paint, never cached at build. That
-also makes it the shape to reach for when the same document has to fill
-differently-shaped panels.
+It is the only line shape that states no geometry at all: the points are
+recomputed from the box on every paint, never cached.
 
 ### A route is a line whose points come from the layout
 

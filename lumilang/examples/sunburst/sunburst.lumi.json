@@ -27,8 +27,8 @@
       {
         "t": "box",
         "id": "sunburst_box",
-        "w": "40mm",
-        "h": "40mm",
+        "w": "66%",
+        "h": "88%",
         "children": [
           {
             "t": "repeat",
@@ -46,8 +46,8 @@
               {
                 "t": "line",
                 "s": "peak",
-                "w": "40mm",
-                "h": "40mm",
+                "w": "fill",
+                "h": "fill",
                 "points": [
                   {
                     "radius": 44,
@@ -71,8 +71,8 @@
               {
                 "t": "polygon",
                 "s": "petal",
-                "w": "40mm",
-                "h": "40mm",
+                "w": "fill",
+                "h": "fill",
                 "points": [
                   {
                     "radius": 26,
@@ -105,8 +105,8 @@
             "t": "box",
             "id": "disc",
             "s": "disc",
-            "w": "23mm",
-            "h": "23mm",
+            "w": "58%",
+            "h": "58%",
             "at": [
               50,
               50

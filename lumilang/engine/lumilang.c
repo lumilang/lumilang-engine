@@ -631,7 +631,8 @@ static void anim_apply(lumip_entry_t *e, int32_t v)
         line_draw_t *ld = entry_line(e);
         if (!ld || !ld->has_needle) return;
         ld->cur_value = out;
-        line_needle_point(ld->n_w, ld->n_h, ld->n_min, ld->n_max, ld->n_from,
+        line_layout(ld);
+        line_needle_point(ld->lay_w, ld->lay_h, ld->n_min, ld->n_max, ld->n_from,
                           ld->n_to, ld->n_length, out, &ld->pt[0], &ld->pt[1]);
         lv_obj_invalidate(ld->self);
         break;
@@ -750,12 +751,12 @@ static void patch_line_points_expr(lumip_entry_t *e, ctx_t *c, int *moved)
 {
     line_draw_t *ld = line_draw_of(e->obj);
     if (!ld || !ld->pt_expr) return;
-    int32_t w, h;
-    line_box(ld, &w, &h);
+    line_layout(ld);
     /* The pass shares one ctx_t: put this line's own repeat instance in it. */
     repeat_scope_t rs = { lumiv_ok(ld->repeat_binding), ld->repeat_i, 0, ld->repeat_binding };
     repeat_scope_swap(c, &rs);
-    bool moved_pts = line_pt_expr_apply(ld, w, h, lv_tick_get(), ctx_expr_lookup, (void *) c);
+    bool moved_pts = line_pt_expr_apply(ld, ld->lay_w, ld->lay_h, lv_tick_get(),
+                                        ctx_expr_lookup, (void *) c);
     repeat_scope_swap(c, &rs);
     line_repaint(ld, moved_pts, moved);
 }
@@ -826,9 +827,8 @@ static void patch_line_rotate(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *
     float rot = (float) entry_value(e, c, binding);
     if (rot == ld->rot) return;
     ld->rot = rot;
-    int32_t w, h;
-    line_box(ld, &w, &h);
-    line_repaint(ld, line_project(ld, w, h), moved);
+    line_layout(ld);
+    line_repaint(ld, line_project(ld, ld->lay_w, ld->lay_h), moved);
 }
 
 static void patch_text_value(lumip_entry_t *e, lumiv_t v, int *moved)

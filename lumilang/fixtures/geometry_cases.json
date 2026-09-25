@@ -807,7 +807,7 @@
   "expect": "schema"
  },
  {
-  "name": "at in a box with no pixel size",
+  "name": "at in a fill box",
   "doc": {
    "lumilang": 1,
    "id": "s",
@@ -823,6 +823,163 @@
       "at": [
        50,
        50
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "ok"
+ },
+ {
+  "name": "at in a percentage box",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": "60%",
+    "h": "80%",
+    "children": [
+     {
+      "t": "box",
+      "w": 20,
+      "h": 20,
+      "at": [
+       50,
+       50
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "ok"
+ },
+ {
+  "name": "a hug box holding only at children",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "col",
+    "children": [
+     {
+      "t": "box",
+      "w": 100,
+      "children": [
+       {
+        "t": "repeat",
+        "count": 2,
+        "children": [
+         {
+          "t": "box",
+          "w": 20,
+          "h": 20,
+          "at": {
+           "radius": 40,
+           "angle": {
+            "expr": "i*180"
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "warn"
+ },
+ {
+  "name": "a hug box holding an in-flow child beside at",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "col",
+    "children": [
+     {
+      "t": "box",
+      "w": 100,
+      "children": [
+       {
+        "t": "box",
+        "w": 60,
+        "h": 60
+       },
+       {
+        "t": "box",
+        "w": 20,
+        "h": 20,
+        "at": [
+         50,
+         50
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "ok"
+ },
+ {
+  "name": "a fill polygon",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": 100,
+    "h": 100,
+    "children": [
+     {
+      "t": "polygon",
+      "w": "fill",
+      "h": "50%",
+      "points": [
+       [
+        10,
+        10
+       ],
+       [
+        90,
+        10
+       ],
+       [
+        50,
+        90
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "ok"
+ },
+ {
+  "name": "a hug line",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": 100,
+    "h": 100,
+    "children": [
+     {
+      "t": "line",
+      "w": "hug",
+      "h": 20,
+      "points": [
+       [
+        0,
+        0
+       ],
+       [
+        100,
+        100
+       ]
       ]
      }
     ]

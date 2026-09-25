@@ -22,7 +22,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
 
 N_PETALS = 16
-DIAL_MM = "40mm"
+# Of the screen: square on a 4:3 panel. The two sides resolve independently.
+DIAL_W, DIAL_H = "66%", "88%"
 LEVEL_MAX = 15  # a petal's reach past its base, in percent of the dial
 
 _TURN = {"expr": "i*360/total"}  # each instance's own place on the ring
@@ -69,7 +70,7 @@ def build_doc():
             "align": "center", "justify": "center",
             "children": [
                 {
-                    "t": "box", "id": "sunburst_box", "w": DIAL_MM, "h": DIAL_MM,
+                    "t": "box", "id": "sunburst_box", "w": DIAL_W, "h": DIAL_H,
                     "children": [
                         {
                             # `value`/`offset` name this instance's slot of
@@ -81,16 +82,16 @@ def build_doc():
                                 "offset": {"$": "offsets"},
                             },
                             "children": [
-                                {"t": "line", "s": "peak", "w": DIAL_MM, "h": DIAL_MM,
+                                {"t": "line", "s": "peak", "w": "fill", "h": "fill",
                                  "points": _peak_points(), "rotate": _TURN},
-                                {"t": "polygon", "s": "petal", "w": DIAL_MM, "h": DIAL_MM,
+                                {"t": "polygon", "s": "petal", "w": "fill", "h": "fill",
                                  "points": _petal_points(), "rotate": _TURN},
                             ],
                         },
                         # After the petals, so it covers their inner ends;
                         # `at` centres it in the box (UI-51).
                         {"t": "box", "id": "disc", "s": "disc",
-                         "w": "23mm", "h": "23mm", "at": [50, 50]},
+                         "w": "58%", "h": "58%", "at": [50, 50]},
                     ],
                 },
             ],
