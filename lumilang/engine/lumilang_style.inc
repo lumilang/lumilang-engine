@@ -305,6 +305,7 @@ typedef struct {
     uint8_t count;    /* how many consecutive entries, from pt_idx - 1 for
                        * a plain point-expr, an each block's own count */
     uint8_t coord;    /* 0 = x, 1 = y */
+    bool eased;       /* names an eased entry: the only run an eased frame can move */
     expr_pool_entry_t *pool;  /* a reference into the pool above - not an
                                * owned compile; released, not freed, by
                                * whatever tears this run down. @req UI-44 */
@@ -419,6 +420,7 @@ typedef struct line_draw_s {
     bool pt_expr_resize;
     /* The box pt[] was last laid out against; -1 until the first. @req UI-50 */
     int32_t lay_w, lay_h;
+    int16_t applied_w, applied_h;   /* the box the runs were last evaluated in */
     /* `rotate` in degrees; line_project() turns pt[] by it. @req UI-50 */
     float rot;
     /* THE FLEXIBLE ARRAY MEMBER - must stay the struct's last field (C99
@@ -1227,8 +1229,12 @@ static int32_t line_turn_ext(const line_draw_t *ld, int32_t ext)
 static bool line_pt_expr_apply(line_draw_t *ld, int32_t w, int32_t h,
                                uint32_t tick, lumiexpr_lookup_fn lookup, void *user)
 {
+    bool eased_only = s_ease_mode == EASE_FRAME && w == ld->applied_w && h == ld->applied_h;
+    ld->applied_w = w;
+    ld->applied_h = h;
     for (uint8_t k = 0; k < ld->n_pt_expr; k++) {
         line_pt_expr_t *pe = &ld->pt_expr[k];
+        if (eased_only && !pe->eased) continue;
         pt_expr_lookup_ctx_t lc = { .box_w = w, .box_h = h, .axis = pe->coord,
                                     .tick = tick, .period_ms = pe->period_ms,
                                     .inner = lookup, .inner_user = user };

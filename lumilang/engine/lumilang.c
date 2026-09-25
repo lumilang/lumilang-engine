@@ -333,8 +333,14 @@ static double ease_live(uint16_t binding, int32_t inst, double raw)
     return s ? ease_now(s) : raw;
 }
 
-static double ease_name(uint16_t entry, int32_t inst, double raw)
+/* An eased frame runs between patches, so the slot's target is `el` already. */
+static double ease_name(uint16_t entry, int32_t inst, lumiv_t el)
 {
+    if (s_ease_mode == EASE_FRAME) {
+        const ease_slot_t *s = ease_find(entry, inst);
+        if (s) return ease_now(s);
+    }
+    double raw = lumiv_dbl(el);
     if (s_ease_mode == EASE_TRACK) ease_track(entry, inst, raw, true);
     return ease_live(entry, inst, raw);
 }
@@ -913,8 +919,11 @@ static void ease_exec_cb(void *var, int32_t p)
     ctx_t c = { .doc = s_doc_owned,
                 .state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none() };
     int moved = 0;
+    uint8_t was = s_ease_mode;
+    s_ease_mode = EASE_FRAME;
     for (lumip_entry_t *e = s_fp; e < s_fp + s_n_fp; e++)
         if (ease_feeds(s, e)) patch_one(e, &c, &moved);
+    s_ease_mode = was;
 }
 
 /* Re-resolve what the last build read out of the state and move only what

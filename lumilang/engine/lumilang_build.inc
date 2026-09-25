@@ -644,9 +644,14 @@ static uint8_t line_pt_classify(ctx_t *c, lumiv_t pts, unsigned n_expanded, bool
     return n_dyn;
 }
 
-/* One literal `[x, y]` item's own two coordinates, into `ld->pt[seen]` and,
- * for any dynamic one, `ld->pt_expr[]`. Returns the updated `next_dyn`.
- * @req UI-43 */
+static bool line_pt_run_eased(const lumiexpr_t *e, lumiv_t binding)
+{
+    if (e->uses_tick) return true;
+    for (uint8_t k = 0; k < e->n_names; k++)
+        if (lumiv_eased(lumiv_get_name(binding, e->names[k], (unsigned) strlen(e->names[k])))) return true;
+    return false;
+}
+
 /* Stores one dynamic run into `ld->pt_expr[next_dyn]` when it needs one,
  * transferring the pool reference `entry` already holds; otherwise (a
  * static one-off, no room, or `entry` NULL) releases it. One shared
@@ -666,7 +671,9 @@ static uint8_t line_pt_expr_store(line_draw_t *ld, uint8_t pt_idx, uint8_t count
          * context, same as `pt_idx`/`count`/`coord`. @req UI-44 */
         ld->pt_expr[next_dyn] = (line_pt_expr_t) { .pt_idx = pt_idx, .count = count,
                                                    .coord = coord, .pool = entry,
-                                                   .period_ms = period_ms };
+                                                   .period_ms = period_ms,
+                                                   .eased = line_pt_run_eased(&entry->expr,
+                                                                              ld->repeat_binding) };
         next_dyn++;
         return next_dyn;
     }
@@ -676,6 +683,9 @@ static uint8_t line_pt_expr_store(line_draw_t *ld, uint8_t pt_idx, uint8_t count
     return next_dyn;
 }
 
+/* One literal `[x, y]` item's own two coordinates, into `ld->pt[seen]` and,
+ * for any dynamic one, `ld->pt_expr[]`. Returns the updated `next_dyn`.
+ * @req UI-43 */
 static uint8_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, unsigned seen,
                                     unsigned n_expanded, uint8_t n_dyn, uint8_t next_dyn)
 {
