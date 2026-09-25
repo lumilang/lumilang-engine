@@ -62,7 +62,8 @@ Core types in v1:
 | `bar`, `slider` | Value displays; `slider` is also an input. |
 | `toggle` | Boolean input. |
 | `scale` | A tick ring or graduated bar wrapping LVGL's own `lv_scale`, with any number of value-bound needles as flat parameters, not children (§5). |
-| `line` | A stroke through its own `points` (§5). A closed primitive, not a canvas: a document states vertices relative to its own box, never a device pixel, and composes it into a higher-level shape — a gauge's ticks, a chart's gridlines — rather than drawing one bare. `lumilang/components.py` is where that composition lives. |
+| `line` | An open stroke through its own `points` (§5). A primitive, not a canvas: a document states vertices relative to its own box, never a device pixel, and composes it into a higher-level shape — a gauge's ticks, a chart's gridlines — rather than drawing one bare. `lumilang/components.py` is where that composition lives. |
+| `polygon` | A closed, filled shape through its own `points` (§5), the last point joined back to the first; its outline strokes only when a class states one. |
 
 A device declares the types it understands in its capability manifest; the
 server must not send an undeclared one. One that arrives anyway renders a
@@ -431,6 +432,29 @@ The ring and every tick share one paint class key each — `scale_color`,
 `scale_w`, `scale_tick_len` — because a scale has no lit/unlit split the way
 an arc's swept value does.
 
+### Coordinates
+
+A position inside a box is written one of two ways. They are
+interchangeable wherever a position is taken and mix freely in one list
+(`UI-50`):
+
+| form | origin | units | 0 and direction |
+|---|---|---|---|
+| `[x, y]` or `{"x": x, "y": y}` | the box's top-left corner | 0–100 of the box's width and height | x right, y down |
+| `{"radius": r, "angle": a}` | the centre of the box | `r` in the same 0–100 units, 50 reaching the edge; `a` in degrees | 0° at three o'clock, clockwise — where `scale_rotation` and a `needle` put it |
+
+So `{"radius": 40, "angle": 90}` is `[50, 90]`. The box is the one the
+position is given in — a shape's points use the shape's own — and a box
+that is not square stretches both forms with it: a polar ring there is an
+ellipse. Any coordinate may be `{"expr": ...}` (below).
+
+`rotate`, on a `line` or a `polygon`, turns every point clockwise about the
+centre of the shape's box, in degrees: a number, computed once at build; a
+`$` binding; or an `expr` under a bound `h`'s rules (§6, `i`/`total` inside
+a `repeat`). Either binding may carry its own `ease` (§9). The turn is in
+pixels, so a turned shape keeps its proportions in any box, and a corner
+turned past the box still draws.
+
 ### A line's shape is the node's, its stroke is the class's
 
 `line` follows arc's own split: **the shape is a node property, the paint is
@@ -444,6 +468,7 @@ Two class keys carry the stroke, the same shape `arc_w`/`arc_color` do:
 |---|---|
 | `line_color` | the stroke's colour. Default `outline`. |
 | `line_w` | the stroke weight, pixels or millimetres. Default 2px. |
+| `fill_color` | a polygon's fill. Default `outline`. A line never fills, and `lumilangcheck` warns when this reaches one. |
 | `route_gap` | the clearance between connectors painted side by side (ports on one side, lanes in one channel), edge to edge; set on the container that hosts the routes and inherited by everything inside it. Default 1 mm. |
 
 ```json
@@ -451,11 +476,23 @@ Two class keys carry the stroke, the same shape `arc_w`/`arc_color` do:
   "points": [[50, 0], [50, 100]] }
 ```
 
-**`points` is 2 to 8 pairs, each `[x, y]` a percentage (0–100) of the line's
-own resolved box** — never a device pixel, so a document still never states
-where on the *panel* anything is (§3's "no coordinates" rule holds for a
-line's own box exactly as it holds for everything else's position). A line
-is a leaf: it hosts no children and is not a container.
+**`points` is 2 to 16 positions (Coordinates, above) of the shape's own
+resolved box** once every `each` block is expanded — never a device pixel,
+so a document still never states where on the *panel* anything is (§3's "no
+coordinates" rule holds for a shape's own box exactly as it holds for
+everything else's position). A line and a polygon are leaves: they host no
+children.
+
+A `polygon` takes the same `points`, at least three, joins the last back to
+the first and fills; it strokes that closed outline only when its class
+states `line_color` or `line_w`:
+
+```json
+{ "t": "polygon", "s": "petal", "w": "40mm", "h": "40mm",
+  "points": [{ "radius": 26, "angle": -9.5 }, { "radius": 40, "angle": -10.7 },
+             { "radius": 40, "angle": 10.7 }, { "radius": 26, "angle": 9.5 }],
+  "rotate": 22.5 }
+```
 
 ### A trend is a line whose points are a value's own recent history
 
@@ -716,7 +753,8 @@ update is a few bytes. Any value property may be a **binding**:
 
 `{"$": "key"}` binds a state key. Comparison forms `eq`, `ne`, `gt`, `lt`
 produce a boolean, for `hidden` and `disabled`. A bound `value`, `h` or
-`repeat.binding` entry may also carry `ease` (§9).
+`repeat.binding` entry, or a shape's bound `rotate`, may also carry `ease`
+(§9).
 
 State keys are declared by the server with a type and a default. **A restored
 document with no fresh state shows declared defaults, never a stale reading
@@ -952,12 +990,13 @@ A binding may **ease** its own value (`UI-49`):
 { "repeat": { "count": 16, "binding": { "value": { "$": "levels", "ease": "follow" } } } }
 ```
 
-`ease` sits on a `value`, an `h` (either arm) or a `repeat.binding` entry;
+`ease` sits on a `value`, an `h` or a `rotate` (either arm) or a
+`repeat.binding` entry;
 every expression and `points` coordinate reading that entry's name reads
 the eased value. `curve` is one of `linear`, `ease_in`, `ease_out`,
 `ease_in_out`, `overshoot`, `bounce`, `step` (default `ease_out`), `ms` is
 0-2000 (default 300), and `"follow"` sweeps for one update interval (the
-`follow` role). Without `ease` a bar, a slider, an `h` or a name snaps; an
+`follow` role). Without `ease` a bar, a slider, an `h`, a `rotate` or a name snaps; an
 arc or a needle keeps its role, which `ease` overrides. A reflective or
 1-bit panel snaps regardless. A value arriving mid-sweep sweeps on from
 where it is. The device keeps one animation per eased binding (per `repeat`

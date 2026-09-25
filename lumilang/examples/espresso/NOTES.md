@@ -17,9 +17,9 @@ from one document — a 36mm-tall bench strip, a 240mm-wide dashboard, and a
 - **A `route` finds its own path; `motion: {kind: "flow"}` moves dots
   along it at a bound rate; `hidden` takes it off the glass.** One line —
   the pour — does all three, naming only the two elements it connects.
-- **A closed `line` is a genuine liquid-fill gauge.** The tank mixes two
+- **A `polygon` is a genuine liquid-fill gauge.** The tank mixes two
   literal corners with an `each`-generated wave along the top; `fill_color`
-  fills the shape independently of the stroke `line_color`; `clip: true`
+  fills the shape independently of the outline's `line_color`; `clip: true`
   on the container masks the fill to its own rounded corners. See
   `tank-fill/` for this mechanism on its own.
 - **A `trend` is history the device keeps**, not the document: `{"trend":
@@ -67,7 +67,7 @@ from one document — a 36mm-tall bench strip, a 240mm-wide dashboard, and a
 
 ## What it costs
 
-Measured directly: 22,836 B live / 29,704 B at its peak of this document's
+Measured directly: 22,842 B live / 29,710 B at its peak of this document's
 own memory, plus 21,432 B used / 31,240 B at its own high-water mark of
 LVGL's shared pool — against the 36-47 KB a real board has free. That's the price of carrying every
 motion role and all six panel adaptations in one document, not a defect.

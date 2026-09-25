@@ -7,11 +7,11 @@ a seam between neighbours rather than sixteen separately outlined pieces.
 
 ## What this demonstrates
 
-- **A petal is a `line`'s own 4-point polygon**, not a rotated shape: two
-  points at a fixed inner radius, two more at an outer radius, connected
-  in order and closed by `fill_color` into a solid quad, no stroke. All
-  sixteen petals come from one `repeat` template - the document states
-  one petal's shape once, not sixteen.
+- **A petal is a 4-point `polygon` written once, at three o'clock**: two
+  polar points at a fixed inner radius, two at an outer one, then turned
+  into place by `"rotate": {"expr": "i*360/total"}` (UI-50) - no `cos` or
+  `sin` in any coordinate. All sixteen petals come from one `repeat`
+  template.
 - **Each petal's length is its own slot of the `levels` array**, named
   `value` in the `repeat`'s `binding` dict, and that entry says `"ease":
   "follow"`: a new reading does not jump, the petal glides to it over
@@ -32,9 +32,9 @@ target per petal, fast up and slow down - not a decoded signal.
 
 ## What it costs
 
-Measured directly: 22,046 B live / 22,046 B at its peak of this
-document's own memory, plus 31,376 B used / 33,288 B at its own
-high-water mark of LVGL's shared pool.
+Measured directly (`panel/test/lvglcmp`'s `example-sunburst`): 16,001 B
+live / 16,001 B at its peak of this document's own memory, plus 28,944 B
+used / 30,856 B at its own high-water mark of LVGL's shared pool.
 
 ## Look at
 

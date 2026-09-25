@@ -2531,6 +2531,9 @@ def _style_names(ref, depth=0):
 
 LINE_KEYS = ("line_color", "line_w", "fill_color")
 
+#: The node kinds that draw `points` (UI-50).
+SHAPES = ("line", "polygon")
+
 
 _LINE_SHAPES = ("points", "needle", "ticks")
 
@@ -2568,7 +2571,7 @@ def _check_line_style_refs(doc, problems):
     alone" case to warn about here. @req UI-29 @req FMT-2"""
     line_classes = set()
     for _, n in walk_doc(doc):
-        if n.get("t") != "line":
+        if n.get("t") not in SHAPES:
             continue
         line_classes |= set(_style_names(n.get("s")))
         for patch in (n.get("when") or {}).values():
@@ -2617,12 +2620,22 @@ def check_grad(doc, problems):
 LUMILANG_POINTS_MAX_EXPANDED = 16
 
 
-def _line_pt_item_count(item):
-    """Mirrors line_pt_item_count() (lumilang_build.inc): 1 for an ordinary
-    `[x, y]` pair, an `each` block's own `count` (defaulting to 1 if
-    malformed - lumilangcheck's own schema check already refuses that
-    document, this just keeps the sum from raising). @req UI-43"""
+def _position_coords(item):
+    """A position item's coordinates by name - `[x, y]`, `{x, y}` or
+    `{radius, angle}` - or {} for anything else. @req UI-50"""
     if isinstance(item, list):
+        return dict(zip(("x", "y"), item))
+    if isinstance(item, dict) and "each" not in item:
+        return {k: item[k] for k in ("x", "y", "radius", "angle") if k in item}
+    return {}
+
+
+def _line_pt_item_count(item):
+    """Mirrors line_pt_item_count() (lumilang_build.inc): 1 for a position,
+    an `each` block's own `count` (defaulting to 1 if malformed -
+    lumilangcheck's own schema check already refuses that document, this just
+    keeps the sum from raising). @req UI-43 @req UI-50"""
+    if _position_coords(item):
         return 1
     if isinstance(item, dict) and isinstance(item.get("each"), dict):
         count = item["each"].get("count", 1)
@@ -2648,11 +2661,11 @@ def _check_points_item_expr(path, i, item, problems):
     `check_points_expr()`, not the generic `check_expr()`: a `%`/`mm`/`vw`/
     `vh` unit suffix here costs real compiled nodes a bare node-count would
     undercount. @req UI-43"""
-    if isinstance(item, list):
-        for j, coord in enumerate(item):
-            if isinstance(coord, dict) and "expr" in coord:
-                check_points_expr(coord["expr"], f"{path}.points[{i}][{j}]", problems)
-    elif isinstance(item, dict) and isinstance(item.get("each"), dict):
+    coords = _position_coords(item)
+    for j, coord in coords.items():
+        if isinstance(coord, dict) and "expr" in coord:
+            check_points_expr(coord["expr"], f"{path}.points[{i}].{j}", problems)
+    if not coords and isinstance(item, dict) and isinstance(item.get("each"), dict):
         for axis in ("x", "y"):
             coord = item["each"].get(axis)
             if isinstance(coord, dict) and "expr" in coord:
@@ -2688,17 +2701,13 @@ def _check_each_progress_period(path, i, each, problems):
 
 
 def _check_line_points_expr(doc, problems):
-    """Every `line`'s `points`: each item's own expr(s) (`_check_points_item_expr()`),
-    a `progress` reference with no `period` in its own `each` block
-    (`_check_each_progress_period()`, UI-44), and the expanded total
-    (literal entries plus every `each.count` - a cross-item sum the
-    schema's own per-item bounds cannot see) against both 2 (a line needs
-    at least that many; the schema's own `minItems` is 1, since a single
-    `each` item alone may expand well past 2) and LUMILANG_POINTS_MAX_EXPANDED.
-    `fill_color` resolving on a line with too few points to close a real
-    polygon is a document error nothing else here catches. @req UI-43"""
+    """Every shape's `points`: each item's expressions, a `progress` with no
+    `period` in its own `each`, and the expanded total (a cross-item sum the
+    schema cannot see) against 2 for a line, 3 for a polygon, and
+    LUMILANG_POINTS_MAX_EXPANDED. `fill_color` on a line warns: it never fills.
+    @req UI-43 @req UI-50"""
     for path, n in walk_doc(doc):
-        if n.get("t") != "line":
+        if n.get("t") not in SHAPES:
             continue
         pts = n.get("points")
         if not isinstance(pts, list):
@@ -2709,17 +2718,19 @@ def _check_line_points_expr(doc, problems):
             _check_points_item_expr(path, i, item, problems)
             if isinstance(item, dict) and isinstance(item.get("each"), dict):
                 _check_each_progress_period(path, i, item["each"], problems)
-        if total < 2:
+        least = 3 if n["t"] == "polygon" else 2
+        if total < least:
             problems.append(("schema", f"{path}: points expands to {total} "
-                                       f"vertex(es) - a line needs at least 2"))
+                                       f"vertex(es) - a {n['t']} needs at least {least}"))
         if total > LUMILANG_POINTS_MAX_EXPANDED:
             problems.append(("budget",
                              f"{path}: points expands to {total} vertices, "
                              f"exceeds the cap of {LUMILANG_POINTS_MAX_EXPANDED}"))
-        if total < 3 and _line_style_has(doc, n, "fill_color"):
+        if n["t"] == "line" and _line_style_has(doc, n, "fill_color"):
             problems.append(("warn", f"{path}: `fill_color` resolves on this "
-                                     f"line but it has too few points to close "
-                                     f"into a polygon - nothing is filled"))
+                                     f"line, which is an open stroke and never "
+                                     f"fills - a closed, filled shape is a "
+                                     f"`polygon` (UI-50)"))
 
 
 def check_line(doc, problems):
@@ -2743,42 +2754,35 @@ def check_line(doc, problems):
 H_EXPR_REFUSED_NAMES = RESERVED_EXPR_NAMES | {"tick", "i", "total"}
 
 
-def _check_h_expr(path, h, problems, in_repeat=False):
-    """A box's bound `h` `{"expr": ...}` arm (UI-41): `check_expr()` -
-    unused until now, since no other schema property carried a global-`%`
-    expression string - gives the cap (EXPR_MAX_NODES), name-budget
-    (EXPR_MAX_NAMES/EXPR_NAME_LEN) and malformed-syntax refusals for free,
-    identically to how `check_points_expr()` already gives them to a
-    `line`'s own points. H_EXPR_REFUSED_NAMES above is the one refusal
-    `check_expr()` does not have - `_EXPR_IDENT_RE` and not `_expr_names()`
-    for the identifier scan, since `_expr_names()` deliberately excludes
-    `tick` (language, not a binding) and this check needs to see it.
+def _check_h_expr(path, h, problems, in_repeat=False, prop="h"):
+    """A bound `h`'s or a shape's `rotate`'s `{"expr": ...}` arm (UI-41,
+    UI-50): `check_expr()`'s cap, name budget and syntax, plus
+    H_EXPR_REFUSED_NAMES - names with no trigger on a patch-only property.
+    `_EXPR_IDENT_RE`, not `_expr_names()`, so `tick` is seen.
 
-    `in_repeat` (UI-47, default False so every pre-existing caller keeps
-    refusing `i`/`total` exactly as UI-41 shipped) drops `i`/`total` out of
-    the refused set: inside a `repeat` template's subtree they are real,
-    per-instance bindings, not the always-zero, no-trigger names they are
-    everywhere else."""
+    `in_repeat` (UI-47) drops `i`/`total` out of the refused set: inside a
+    `repeat` template's subtree they are real, per-instance bindings."""
     check_expr(h["expr"], path, problems)
     refused = H_EXPR_REFUSED_NAMES - {"i", "total"} if in_repeat else H_EXPR_REFUSED_NAMES
     found = set(re.findall(_EXPR_IDENT_RE, h["expr"]))
     for name in sorted(found & refused):
-        problems.append(("schema", f"{path}: bound 'h' expression references "
+        problems.append(("schema", f"{path}: bound '{prop}' expression references "
                                    f"'{name}', which has no per-frame or "
-                                   f"resize trigger on a box - it would render "
+                                   f"resize trigger there - it would render "
                                    f"frozen between state changes"))
 
 
 def check_h_expr(doc, problems):
-    """Every node's bound `h`, when it is the `expr` arm - `_check_h_expr()`.
-    `in_repeat` is self-inclusive (UI-47): a `repeat` template's OWN `h`,
-    not just a descendant's, may reference `i`/`total`.
-    @req UI-41 @req UI-47"""
+    """Every node's bound `h` and `rotate`, when it is the `expr` arm -
+    `_check_h_expr()`. `in_repeat` is self-inclusive (UI-47): a `repeat`
+    template's OWN property, not just a descendant's, may reference
+    `i`/`total`. @req UI-41 @req UI-47 @req UI-50"""
     for path, n, in_repeat in walk_doc_repeat_aware(doc):
-        h = n.get("h")
-        if isinstance(h, dict) and isinstance(h.get("expr"), str):
-            self_repeat = in_repeat or node_repeat_count(n) is not None
-            _check_h_expr(path, h, problems, self_repeat)
+        self_repeat = in_repeat or node_repeat_count(n) is not None
+        for prop in ("h", "rotate"):
+            v = n.get(prop)
+            if isinstance(v, dict) and isinstance(v.get("expr"), str):
+                _check_h_expr(path, v, problems, self_repeat, prop)
 
 
 # --- ease (UI-49) ------------------------------------------------------------
@@ -2805,7 +2809,7 @@ def _eased(v, keys, parent, mult, out):
 def _ease_slots(keys, parent, mult):
     """Slots this eased binding takes, or None where nothing can sweep it."""
     key = keys[-1]
-    if keys[-3:-1] == ["repeat", "binding"] or key == "h":
+    if keys[-3:-1] == ["repeat", "binding"] or key in ("h", "rotate"):
         return mult
     if key == "value" and ("t" in parent or keys[-2:-1] == ["needle"]):
         return 1
@@ -2825,7 +2829,7 @@ def check_ease(doc, problems):
         n = _ease_slots(keys, parent, mult)
         if n is None:
             problems.append(("ease", f"{where}: `ease` on `{keys[-1]}` - only a `value`, "
-                                     f"an `h` or a `repeat.binding` entry sweeps (UI-49)"))
+                                     f"an `h`, a `rotate` or a `repeat.binding` entry sweeps (UI-49)"))
             continue
         slots += n
         if keys[-1] == "h":

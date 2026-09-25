@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate tank-fill.lumi.json - `components.tank()` on its own (issue
-#774, UI-43): a closed `line` mixing two literal corner points with one
+#774, UI-43, UI-50): a `polygon` mixing two literal corner points with one
 `each`-generated wave, filled via `fill_color` (decoupled from the
-stroke's `line_color`), animating for real off `tick`. Bare, not
+outline's `line_color`), animating for real off `tick`. Bare, not
 espresso's card - the role `line-gauge/` plays for a bar-over-axis
 composite.
 """

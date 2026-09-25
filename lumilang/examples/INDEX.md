@@ -34,8 +34,8 @@ this and see what it looks like".
   `axis()`. `line`'s first shipped use (#333), and deliberately the
   composite case rather than a bare `line` fixture.
 - `tank-fill/` — `components.py`'s `tank()` (UI-43, issue #774) on its own:
-  a closed `line` mixing two literal corner points with one `each`-generated
-  wave, filled via `fill_color` (decoupled from the stroke's `line_color`),
+  a `polygon` (UI-50) mixing two literal corner points with one `each`-generated
+  wave, filled via `fill_color` (decoupled from the outline's `line_color`),
   animating for real off `tick` rather than a frozen ripple. `espresso/`'s
   Water card is the only other real caller - both are POC
   (lumilang/CLAUDE.md's FMT-3).
@@ -96,13 +96,13 @@ this and see what it looks like".
   time. Proved on a real QEMU drag, not a single frame: `NOTES.md` has the
   before/after `tree` dump showing the view settle on a card boundary
   rather than the arbitrary point the finger let go at.
-- `sunburst/` — a sun/flower disc: `N_PETALS` rotated-trapezoid petals,
-  each a `line`'s 4-point polygon (`each` blocks + `fill_color`, UI-43),
-  plus a plain `box` disc drawn after them so its z-order covers their
-  inner ends. The template is a `box` wrapping two `line`s (petal fill,
-  tip-mark stroke), both reading `value` - this instance's slot of
+- `sunburst/` — a sun/flower disc: `N_PETALS` trapezoid petals, each a
+  4-point `polygon` of polar points turned into place by `rotate`
+  (UI-50), plus a plain `box` disc drawn after them so its z-order covers
+  their inner ends. The template is a `box` wrapping the petal and a
+  tip-mark `line`, both reading `value` - this instance's slot of
   `levels` through `repeat.binding` (UI-47, POC), eased with `"ease":
-  "follow"` (UI-49), one animation per petal for both lines.
+  "follow"` (UI-49), one animation per petal for both shapes.
   `sunburst.sequence.json` is a synthetic per-petal envelope follower
   (fast attack, slower decay - `NOTES.md` says so plainly), not a decoded
   signal.

@@ -256,6 +256,7 @@ typedef enum {
      * one. @req UI-43 */
     LUMIP_VALUE_LINE_POINTS,
     LUMIP_HEIGHT,      /* a box's bound `h`, in pixels, @req UI-41              */
+    LUMIP_VALUE_LINE_ROTATE,   /* a shape's `rotate` that reads state, @req UI-50 */
     LUMIP_DISABLED,    /* LV_STATE_DISABLED                                     */
     LUMIP_COND,        /* structural: this must resolve the same way again      */
 } lumip_kind_t;
@@ -275,8 +276,8 @@ typedef struct {
     uint8_t      flags;
     /* @req UI-28 - the value a sweep was asked to reach, so a patch of some
      * unrelated field mid-flight is not read as this value moving again. */
-    /* LUMIP_HEIGHT alone repurposes these bytes (UI-47): patch_height_value()
-     * never reads them (the only reader, entry_live()'s default case, sits
+    /* LUMIP_HEIGHT and LUMIP_VALUE_LINE_ROTATE repurpose these bytes (UI-47):
+     * patch_height_value() never reads them (the only reader, entry_live()'s default case, sits
      * behind LUMIP_VALUE_ARC/LINE_NEEDLE's own retarget path), so
      * lumip_repeat_pack()/_unpack() below carry a `repeat` instance's own
      * `i`/`total` and `repeat.binding` instead of growing this struct. 0

@@ -347,8 +347,10 @@ static double expr_binding_lookup(void *user, const char *name, unsigned len, bo
  * lumilangcheck.py refuses either name in an `h`-expr there) and the real
  * index/count inside one (UI-47). `tick` stays 0 always: no per-frame
  * trigger exists for `h` either way. */
-static int32_t bound_expr_value(const ctx_t *c, lumiv_t v, int32_t min,
-                                int32_t i, int32_t total)
+/* The EXPR arm as a double, false on a compile error or an unresolved name;
+ * `*reads` (may be NULL) whether it names anything, so a patch must re-read it. */
+static bool expr_binding_eval(const ctx_t *c, lumiv_t v, int32_t i, int32_t total,
+                              double *out, bool *reads)
 {
     lumiv_t expr = lumiv_get(v, LUMIK_EXPR);
     unsigned len = 0;
@@ -356,12 +358,20 @@ static int32_t bound_expr_value(const ctx_t *c, lumiv_t v, int32_t min,
     lumiexpr_t e = {0};
     if (lumiexpr_compile(src, len, &e) != LUMIEXPR_OK) {
         lumiexpr_free(&e);
-        return min;
+        return false;
     }
     expr_binding_lookup_t lc = { c, false };
-    double r = lumiexpr_eval(&e, i, total, 0, expr_binding_lookup, &lc);
+    *out = lumiexpr_eval(&e, i, total, 0, expr_binding_lookup, &lc);
+    if (reads) *reads = e.n_names > 0;
     lumiexpr_free(&e);
-    return lc.unresolved ? min : (int32_t) lround(r);
+    return !lc.unresolved;
+}
+
+static int32_t bound_expr_value(const ctx_t *c, lumiv_t v, int32_t min,
+                                int32_t i, int32_t total)
+{
+    double r;
+    return expr_binding_eval(c, v, i, total, &r, NULL) ? (int32_t) lround(r) : min;
 }
 
 /* A point-expression's raw evaluated result, clamped to the 0-100 percentage

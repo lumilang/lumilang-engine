@@ -1,0 +1,570 @@
+[
+ {
+  "name": "a line whose class fills",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": 100,
+    "h": 100,
+    "children": [
+     {
+      "t": "line",
+      "w": 100,
+      "h": 100,
+      "points": [
+       [
+        10,
+        10
+       ],
+       [
+        90,
+        10
+       ],
+       [
+        50,
+        90
+       ]
+      ],
+      "s": "f"
+     }
+    ]
+   },
+   "styles": {
+    "f": {
+     "fill_color": "danger"
+    }
+   }
+  },
+  "expect": "warn"
+ },
+ {
+  "name": "a polygon whose class fills",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": 100,
+    "h": 100,
+    "children": [
+     {
+      "t": "polygon",
+      "w": 100,
+      "h": 100,
+      "points": [
+       [
+        10,
+        10
+       ],
+       [
+        90,
+        10
+       ],
+       [
+        50,
+        90
+       ]
+      ],
+      "s": "f"
+     }
+    ]
+   },
+   "styles": {
+    "f": {
+     "fill_color": "danger"
+    }
+   }
+  },
+  "expect": "ok"
+ },
+ {
+  "name": "a polygon with no class",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": 100,
+    "h": 100,
+    "children": [
+     {
+      "t": "polygon",
+      "w": 100,
+      "h": 100,
+      "points": [
+       [
+        10,
+        10
+       ],
+       [
+        90,
+        10
+       ],
+       [
+        50,
+        90
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "ok"
+ },
+ {
+  "name": "a polygon of two points",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": 100,
+    "h": 100,
+    "children": [
+     {
+      "t": "polygon",
+      "w": 100,
+      "h": 100,
+      "points": [
+       [
+        0,
+        0
+       ],
+       [
+        100,
+        100
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "schema"
+ },
+ {
+  "name": "a polygon of one each of two",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": 100,
+    "h": 100,
+    "children": [
+     {
+      "t": "polygon",
+      "w": 100,
+      "h": 100,
+      "points": [
+       {
+        "each": {
+         "count": 2,
+         "x": {
+          "expr": "i*100"
+         },
+         "y": {
+          "expr": "50"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "schema"
+ },
+ {
+  "name": "x/y, {x, y} and polar mixed",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": 100,
+    "h": 100,
+    "children": [
+     {
+      "t": "polygon",
+      "w": 100,
+      "h": 100,
+      "points": [
+       [
+        10,
+        10
+       ],
+       {
+        "x": 90,
+        "y": 10
+       },
+       {
+        "radius": 40,
+        "angle": 90
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "ok"
+ },
+ {
+  "name": "a polar point with an expr angle",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": 100,
+    "h": 100,
+    "children": [
+     {
+      "t": "line",
+      "w": 100,
+      "h": 100,
+      "points": [
+       {
+        "radius": 0,
+        "angle": 0
+       },
+       {
+        "radius": {
+         "expr": "20+level"
+        },
+        "angle": {
+         "expr": "level*3.6"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "ok"
+ },
+ {
+  "name": "a position giving both forms",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": 100,
+    "h": 100,
+    "children": [
+     {
+      "t": "polygon",
+      "w": 100,
+      "h": 100,
+      "points": [
+       [
+        10,
+        10
+       ],
+       [
+        90,
+        10
+       ],
+       {
+        "x": 50,
+        "y": 90,
+        "radius": 40,
+        "angle": 90
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "schema"
+ },
+ {
+  "name": "a polar radius past the edge",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": 100,
+    "h": 100,
+    "children": [
+     {
+      "t": "polygon",
+      "w": 100,
+      "h": 100,
+      "points": [
+       [
+        10,
+        10
+       ],
+       [
+        90,
+        10
+       ],
+       {
+        "radius": 60,
+        "angle": 90
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "schema"
+ },
+ {
+  "name": "a constant rotate",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": 100,
+    "h": 100,
+    "children": [
+     {
+      "t": "polygon",
+      "w": 100,
+      "h": 100,
+      "points": [
+       [
+        10,
+        10
+       ],
+       [
+        90,
+        10
+       ],
+       [
+        50,
+        90
+       ]
+      ],
+      "rotate": 22.5
+     }
+    ]
+   }
+  },
+  "expect": "ok"
+ },
+ {
+  "name": "a bound rotate",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": 100,
+    "h": 100,
+    "children": [
+     {
+      "t": "line",
+      "w": 100,
+      "h": 100,
+      "points": [
+       [
+        10,
+        10
+       ],
+       [
+        90,
+        10
+       ],
+       [
+        50,
+        90
+       ]
+      ],
+      "rotate": {
+       "$": "heading"
+      }
+     }
+    ]
+   }
+  },
+  "expect": "ok"
+ },
+ {
+  "name": "an eased rotate",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": 100,
+    "h": 100,
+    "children": [
+     {
+      "t": "polygon",
+      "w": 100,
+      "h": 100,
+      "points": [
+       [
+        10,
+        10
+       ],
+       [
+        90,
+        10
+       ],
+       [
+        50,
+        90
+       ]
+      ],
+      "rotate": {
+       "$": "heading",
+       "ease": {
+        "curve": "linear",
+        "ms": 400
+       }
+      }
+     }
+    ]
+   }
+  },
+  "expect": "ok"
+ },
+ {
+  "name": "rotate on a scale",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": 100,
+    "h": 100,
+    "children": [
+     {
+      "t": "scale",
+      "rotate": 10
+     }
+    ]
+   }
+  },
+  "expect": "schema"
+ },
+ {
+  "name": "a rotate expression reading tick",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": 100,
+    "h": 100,
+    "children": [
+     {
+      "t": "polygon",
+      "w": 100,
+      "h": 100,
+      "points": [
+       [
+        10,
+        10
+       ],
+       [
+        90,
+        10
+       ],
+       [
+        50,
+        90
+       ]
+      ],
+      "rotate": {
+       "expr": "tick/10"
+      }
+     }
+    ]
+   }
+  },
+  "expect": "schema"
+ },
+ {
+  "name": "i outside a repeat",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": 100,
+    "h": 100,
+    "children": [
+     {
+      "t": "polygon",
+      "w": 100,
+      "h": 100,
+      "points": [
+       [
+        10,
+        10
+       ],
+       [
+        90,
+        10
+       ],
+       [
+        50,
+        90
+       ]
+      ],
+      "rotate": {
+       "expr": "i*30"
+      }
+     }
+    ]
+   }
+  },
+  "expect": "schema"
+ },
+ {
+  "name": "i inside a repeat",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "t": "box",
+    "w": 100,
+    "h": 100,
+    "children": [
+     {
+      "t": "box",
+      "w": 100,
+      "h": 100,
+      "repeat": {
+       "count": 4
+      },
+      "children": [
+       {
+        "t": "polygon",
+        "w": 100,
+        "h": 100,
+        "points": [
+         [
+          10,
+          10
+         ],
+         [
+          90,
+          10
+         ],
+         [
+          50,
+          90
+         ]
+        ],
+        "rotate": {
+         "expr": "i*360/total"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "ok"
+ }
+]

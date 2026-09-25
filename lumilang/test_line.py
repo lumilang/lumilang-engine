@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # @req UI-29
 # @req UI-32
+# @req UI-50
 """Does a `line` node actually draw, and does its style reach the widget?
 
 The same shape as test_arc.py, for the same reason: test_lumilang.py holds the
@@ -328,7 +329,7 @@ def test_points_each(tmp):
 
 
 def doc_fill(points, fill_color="danger", line_color="outline", w=80, h=80):
-    node = {"t": "line", "id": "ln", "w": w, "h": h, "points": points, "s": "probe"}
+    node = {"t": "polygon", "id": "ln", "w": w, "h": h, "points": points, "s": "probe"}
     style = {"line_color": line_color}
     if fill_color is not None:
         style["fill_color"] = fill_color
@@ -379,6 +380,82 @@ def test_fill_decoupled_color(tmp):
         fail("fill_color='danger'/line_color='ok' drew the same "
              "framebuffer as fill_color='danger'/line_color='danger'; the "
              "stroke and fill colours are not independent")
+
+
+# --- UI-50: polygon, polar points, rotate ---------------------------------
+
+def shape_doc(*nodes, styles=None):
+    """Shapes stacked in one 100x100 box, so a pixel is one coordinate unit."""
+    d = {"lumilang": 1, "id": "shape_probe",
+         "root": {"t": "box", "w": 100, "h": 100, "children": list(nodes)}}
+    if styles is not None:
+        d["styles"] = styles
+    return d
+
+
+def shape(t, points, s=None, **extra):
+    node = dict({"t": t, "w": 100, "h": 100, "points": points}, **extra)
+    if s:
+        node["s"] = s
+    return node
+
+
+TRI = [[50, 10], [90, 50], [50, 90]]
+
+
+def same(tmp, name, a, b, why):
+    """Two documents that must draw one framebuffer; both must be sendable."""
+    ra, rb = render(tmp, f"{name}_a", a), render(tmp, f"{name}_b", b)
+    sendable(tmp, f"{name}_a", a)
+    sendable(tmp, f"{name}_b", b)
+    if ra is not None and rb is not None and ra != rb:
+        fail(f"{name}: {why}")
+    return ra, rb
+
+
+def test_polygon(tmp):
+    """A line never fills; a polygon always does, and strokes a closed
+    outline only when its class states one. @req UI-50"""
+    fills = {"f": {"fill_color": "danger"}}
+    same(tmp, "line_never_fills", shape_doc(shape("line", TRI, "f"), styles=fills),
+         shape_doc(shape("line", TRI)), "a line whose class carries `fill_color` drew a fill")
+    bare = render(tmp, "polygon_bare", shape_doc(shape("polygon", TRI)))
+    empty = render(tmp, "polygon_empty", shape_doc({"t": "box", "w": 100, "h": 100}))
+    if bare is not None and bare == empty:
+        fail("a polygon with no class drew nothing: it must fill by default")
+    styles = {"f": {"fill_color": "danger"}, "fo": {"fill_color": "danger", "line_color": "ok"},
+              "o": {"line_color": "ok"}}
+    filled = render(tmp, "polygon_filled", shape_doc(shape("polygon", TRI, "f"), styles=styles))
+    outlined, _ = same(tmp, "polygon_closes",
+                       shape_doc(shape("polygon", TRI, "fo"), styles=styles),
+                       shape_doc(shape("polygon", TRI, "f"),
+                                 shape("line", TRI + TRI[:1], "o"), styles=styles),
+                       "a polygon's outline is not the closed stroke last point to first")
+    if filled is not None and filled == outlined:
+        fail("a polygon whose class states `line_color` drew no outline")
+
+
+def test_polar(tmp):
+    """{radius, angle} is measured from the box centre, 0 degrees at three
+    o'clock and clockwise, and mixes with [x, y] and {x, y}. @req UI-50"""
+    polar = [{"radius": 40, "angle": a} for a in (0, 90, 180, 270)]
+    clock = [[90, 50], [50, 90], [10, 50], [50, 10]]    # three, six, nine, twelve
+    same(tmp, "polar_clock", shape_doc(shape("polygon", polar)), shape_doc(shape("polygon", clock)),
+         "{radius 40, angle 0/90/180/270} did not land at three, six, nine and twelve o'clock")
+    mixed = [[10, 10], {"x": 90, "y": 10}, {"radius": 40, "angle": 90}]
+    same(tmp, "polar_mixed", shape_doc(shape("polygon", mixed)),
+         shape_doc(shape("polygon", [[10, 10], [90, 10], [50, 90]])),
+         "a list mixing [x, y], {x, y} and a polar point drew a different shape")
+
+
+def test_rotate(tmp):
+    """A constant `rotate` of 90 draws the points turned 90 degrees clockwise
+    about the box centre. @req UI-50"""
+    turned = [[90, 50], [50, 90], [10, 50]]
+    same(tmp, "rotate_90", shape_doc(shape("polygon", TRI, rotate=90)),
+         shape_doc(shape("polygon", turned)), "`rotate: 90` did not turn the points clockwise")
+    same(tmp, "rotate_polar", shape_doc(shape("line", [{"radius": 40, "angle": 0}, [50, 50]], rotate=90)),
+         shape_doc(shape("line", [[50, 90], [50, 50]])), "a turned polar point is off its circle")
 
 
 def doc_wh(points, w=100, h=50):
@@ -517,6 +594,9 @@ def main():
         test_unit_mm(tmp)
         test_unit_vw_vh_cross_axis(tmp)
         test_state_and_geometry(tmp)
+        test_polygon(tmp)
+        test_polar(tmp)
+        test_rotate(tmp)
         if a.keep:
             print(f"renders in {tmp}")
     print(f"\nline: {len(CASES)} paint case(s), "

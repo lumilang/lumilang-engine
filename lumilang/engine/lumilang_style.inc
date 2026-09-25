@@ -329,15 +329,8 @@ typedef struct line_draw_s {
     uint8_t n_alloc;
     lv_color_t color;
     int32_t width;
-    /* `fill_color` (POC, UI-43, issue #774): fills the closed polygon the
-     * line's own `points` describe - the array's last point connects back
-     * to its first, whatever shape results, no assumed box corners.
-     * `has_fill` is the toggle (a document may set `fill_color` to any
-     * colour token, including one equal to `line_color`); `fill_color`
-     * itself is a second, independent colour so a document's fill and
-     * stroke can differ. Never applied to `ticks`/`needle` (ld->paired, or
-     * n != a `points` count). */
-    bool has_fill;
+    /* A polygon closes pt[n-1] to pt[0] and fills. @req UI-50 */
+    bool closed;
     lv_color_t fill_color;
     /* This struct's own lv_obj_t back-pointer, set once by line_draw_init().
      * A needle's per-frame animation exec_cb runs at LVGL's own animation
@@ -354,6 +347,9 @@ typedef struct line_draw_s {
      * where consecutive marks must NOT be joined into a zigzag. Only
      * build_line_ticks() (lumilang_build.inc) sets this true. @req UI-32 */
     bool paired;
+    /* Strokes: always a line, a polygon once a class states an outline; and
+     * line_src() exists, a point being polar or the shape turning. @req UI-50 */
+    bool stroke, projects;
     /* A `needle` line's own closed parameter set, kept so
      * line_needle_anim_exec_cb() (lumilang.c) can recompute pt[1] from a new
      * value on every frame without the document - the box (needed for the
@@ -400,6 +396,9 @@ typedef struct line_draw_s {
      * are `line`s too, and none of them should carry a history buffer. */
     int32_t *trend_val;
     uint8_t trend_count;
+    /* `rotate` stated, and which points are {radius, angle}. @req UI-50 */
+    bool turns;
+    uint16_t polar;
     int32_t trend_min, trend_max;
     /* `points` with an `{"expr":...}` coordinate (POC, UI-43). Allocated
      * only for the dynamic (tick- or named-binding-referencing) coordinates
@@ -441,6 +440,8 @@ typedef struct line_draw_s {
      * observed. See that function's own comment for why a sentinel, not
      * `w`/`h` themselves. @req UI-43 */
     int32_t pt_expr_seed_w, pt_expr_seed_h;
+    /* `rotate` in degrees; line_project() turns pt[] by it. @req UI-50 */
+    float rot;
     /* THE FLEXIBLE ARRAY MEMBER - must stay the struct's last field (C99
      * 6.7.2.1p18). line_draw_init() (lumilang_build.inc) calloc's ONE block
      * sized `sizeof(line_draw_t) + n_alloc * sizeof(pt[0])`; free_line_draw()
@@ -449,6 +450,13 @@ typedef struct line_draw_s {
      * already have. @req UI-32 */
     lv_point_precise_t pt[];
 } line_draw_t;
+
+/* The points before projection, two floats each (x/y, or radius/angle for a
+ * `polar` bit), in the same block after pt[n_alloc]; NULL unless `projects`. */
+static inline float *line_src(const line_draw_t *ld)
+{
+    return ld->projects ? (float *) (ld->pt + ld->n_alloc) : NULL;
+}
 
 static void route_unregister(line_draw_t *ld);
 static void line_flow_anim_exec_cb(void *var, int32_t v);
@@ -1137,6 +1145,86 @@ static double pt_expr_lookup(void *user, const char *name, unsigned len, bool *f
     return 0.0;
 }
 
+/* Clamped into its coordinate's range: 0-100, a polar radius 0-50, an angle only finite. */
+static double line_pt_clamp(bool polar, uint8_t coord, double v)
+{
+    if (polar && coord) return isfinite(v) ? v : 0.0;
+    v = line_pt_clamp_pct(v);
+    return polar && v > 50.0 ? 50.0 : v;
+}
+
+/* One coordinate of point `idx`: into src[] when the shape projects, else
+ * straight to pixels. True if it changed. @req UI-50 */
+static bool line_pt_put(line_draw_t *ld, uint8_t idx, uint8_t coord, double v,
+                        int32_t w, int32_t h)
+{
+    v = line_pt_clamp(ld->polar >> idx & 1u, coord, v);
+    if (ld->projects) {
+        float *d = &line_src(ld)[2 * idx + coord];
+        if (*d == (float) v) return false;
+        *d = (float) v;
+        return true;
+    }
+    lv_value_precise_t px = (lv_value_precise_t) lround(v * (coord ? h : w) / 100.0);
+    lv_value_precise_t *dst = coord ? &ld->pt[idx].y : &ld->pt[idx].x;
+    if (*dst == px) return false;
+    *dst = px;
+    return true;
+}
+
+/* pt[] from src[]: a polar point measured from the box centre, then every
+ * point turned by `rot` about it, in pixels so a turn is rigid in any box.
+ * True if a pixel moved. @req UI-50 */
+static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
+{
+    const double rad = LUMIEXPR_PI / 180.0;
+    double cr = cos(ld->rot * rad), sr = sin(ld->rot * rad), cx = w / 2.0, cy = h / 2.0;
+    const float *src = line_src(ld);
+    bool moved = false;
+    for (uint8_t k = 0; k < ld->n; k++) {
+        double a = src[2 * k], b = src[2 * k + 1], x, y;
+        if (ld->polar >> k & 1u) {
+            x = (50.0 + a * cos(b * rad)) * w / 100.0;
+            y = (50.0 + a * sin(b * rad)) * h / 100.0;
+        } else {
+            x = a * w / 100.0;
+            y = b * h / 100.0;
+        }
+        lv_point_precise_t p = {
+            (lv_value_precise_t) lround(cx + (x - cx) * cr - (y - cy) * sr),
+            (lv_value_precise_t) lround(cy + (x - cx) * sr + (y - cy) * cr) };
+        if (p.x != ld->pt[k].x || p.y != ld->pt[k].y) moved = true;
+        ld->pt[k] = p;
+    }
+    return moved;
+}
+
+/* The box as the patch and animation paths have always measured it (x2 - x1). */
+static void line_box(const line_draw_t *ld, int32_t *w, int32_t *h)
+{
+    lv_area_t b;
+    lv_obj_get_coords(ld->self, &b);
+    *w = b.x2 - b.x1;
+    *h = b.y2 - b.y1;
+}
+
+/* Invalidates a line whose pixels moved, and counts it. */
+static void line_repaint(line_draw_t *ld, bool moved_pts, int *moved)
+{
+    if (!moved_pts) return;
+    lv_obj_invalidate(ld->self);
+    if (moved) (*moved)++;
+}
+
+/* A turned corner reaches half the diagonal from the centre, past the box. */
+static int32_t line_turn_ext(const line_draw_t *ld, int32_t ext)
+{
+    int32_t w, h;
+    line_box(ld, &w, &h);
+    int32_t over = (int32_t) (vec_len(w, h) / 2) - box_short_side(w, h) / 2 + LUMILANG_LINE_EXT_DRAW;
+    return over > ext ? over : ext;
+}
+
 /* Recompute every dynamic point run this line has, into `ld->pt[]` - the
  * same array line_draw_cb() strokes/fills. `count == 1`: `i`/`total` are
  * the point's own absolute index/`ld->n` (UI-41's window-blinds
@@ -1155,18 +1243,16 @@ static bool line_pt_expr_apply(line_draw_t *ld, int32_t w, int32_t h,
                                     .inner = lookup, .inner_user = user,
                                     .in_repeat = ld->poc_in_repeat, .repeat_i = ld->poc_repeat_i,
                                     .repeat_total = ld->poc_repeat_total };
-        int32_t box = pe->coord ? h : w;
         uint8_t n = pe->count ? pe->count : 1;
         for (uint8_t j = 0; j < n; j++) {
             int32_t i = (n == 1) ? pe->pt_idx : j;
             int32_t total = (n == 1) ? ld->n : n;
-            double pct = line_pt_clamp_pct(lumiexpr_eval(&pe->pool->expr, i, total, tick, pt_expr_lookup, &lc));
-            uint8_t idx = (uint8_t) (pe->pt_idx + j);
-            lv_value_precise_t px = (lv_value_precise_t) lround(pct * box / 100.0);
-            lv_value_precise_t *dst = pe->coord ? &ld->pt[idx].y : &ld->pt[idx].x;
-            if (*dst != px) { *dst = px; moved = true; }
+            double v = lumiexpr_eval(&pe->pool->expr, i, total, tick, pt_expr_lookup, &lc);
+            moved |= line_pt_put(ld, (uint8_t) (pe->pt_idx + j), pe->coord, v, w, h);
         }
     }
+    /* Every point, as the box stands now - not only the ones whose source moved. */
+    if (ld->projects) moved = line_project(ld, w, h);
     return moved;
 }
 
@@ -1180,6 +1266,13 @@ static double line_pt_expr_tick_lookup(void *user, const char *name, unsigned le
                                    ld->poc_repeat_i, name, len, found);
 }
 
+/* The tick and resize triggers' shared step: every run re-read, repainted if it moved. */
+static void line_pt_expr_live(line_draw_t *ld, int32_t w, int32_t h)
+{
+    line_repaint(ld, line_pt_expr_apply(ld, w, h, lv_tick_get(), line_pt_expr_tick_lookup, ld),
+                 NULL);
+}
+
 /* @req UI-43 - the tick-referencing trigger. One infinite lv_anim, the
  * exact pattern line_flow_run()/line_flow_anim_exec_cb() above already use:
  * `v` carries no meaning, every entry (tick-, binding- or geometry-
@@ -1191,11 +1284,9 @@ static void line_pt_expr_anim_exec_cb(void *var, int32_t v)
 {
     (void) v;
     line_draw_t *ld = (line_draw_t *) var;
-    lv_area_t box;
-    lv_obj_get_coords(ld->self, &box);
-    if (line_pt_expr_apply(ld, box.x2 - box.x1, box.y2 - box.y1, lv_tick_get(),
-                           line_pt_expr_tick_lookup, ld))
-        lv_obj_invalidate(ld->self);
+    int32_t w, h;
+    line_box(ld, &w, &h);
+    line_pt_expr_live(ld, w, h);
 }
 
 static void line_pt_expr_run(line_draw_t *ld)
@@ -1228,9 +1319,8 @@ static void line_pt_expr_resize_cb(lv_event_t *e)
 {
     line_draw_t *ld = lv_event_get_user_data(e);
     if (!ld || !ld->pt_expr_resize || ld->pt_expr_tick) return;
-    lv_area_t box;
-    lv_obj_get_coords(ld->self, &box);
-    int32_t w = box.x2 - box.x1, h = box.y2 - box.y1;
+    int32_t w, h;
+    line_box(ld, &w, &h);
     /* The object's own FIRST layout pass fires this inside build_screen(),
      * before adopt_screen() commits the new state - verified on a real
      * render: LVGL's real w/h can differ from lumilang_build.inc's estimate
@@ -1245,8 +1335,7 @@ static void line_pt_expr_resize_cb(lv_event_t *e)
     if (w == ld->pt_expr_seed_w && h == ld->pt_expr_seed_h) return;
     ld->pt_expr_seed_w = w;
     ld->pt_expr_seed_h = h;
-    if (line_pt_expr_apply(ld, w, h, lv_tick_get(), line_pt_expr_tick_lookup, ld))
-        lv_obj_invalidate(ld->self);
+    line_pt_expr_live(ld, w, h);
 }
 
 static line_draw_t *line_draw_of(lv_obj_t *o);
@@ -1848,15 +1937,6 @@ static int32_t line_fill_clip_of(lv_obj_t *line_obj, lv_area_t *out_area,
     return r;
 }
 
-/* A paired line (ticks/needle) is disjoint segments that never overlap, so
- * a clipped stroke's square caps (real ones lost) would be visible there
- * rather than hidden under a neighbour, and no such line has ever needed
- * clipping (there's no fill to clip against). ONE definition of "does this
- * line have a fill shape" - the fill guard below and the stroke-clip guard
- * in line_draw_segments() both consult it, rather than two hand-copied
- * copies of the same rule drifting apart. @req UI-48 */
-static inline bool line_has_fill_shape(const line_draw_t *ld) { return ld->has_fill && !ld->paired; }
-
 /* Extracted out of line_draw_cb() to keep its own CCN under the gate - one
  * segment, clipped-stroke or plain lv_draw_line(), per `step`. `clip`:
  * already built once by the caller (line_draw_cb below), shared across
@@ -1866,11 +1946,13 @@ static void line_draw_segments(line_draw_t *ld, lv_layer_t *layer, const lv_area
 {
     /* Loop-invariant - the same decision on every segment this call draws,
      * hoisted rather than re-derived `ld->n / step` times. */
-    bool clip_strokes = clip && line_has_fill_shape(ld);
+    bool clip_strokes = clip && ld->closed;
     int32_t local_w = area->x2 - area->x1, local_h = area->y2 - area->y1;
-    for (uint8_t i = 0; i + 1 < ld->n; i += step) {
-        lv_value_precise_t x1 = ld->pt[i].x + area->x1, y1 = ld->pt[i].y + area->y1;
-        lv_value_precise_t x2 = ld->pt[i + 1].x + area->x1, y2 = ld->pt[i + 1].y + area->y1;
+    uint8_t segs = ld->closed ? ld->n : ld->n - 1;
+    for (uint8_t i = 0; i < segs; i += step) {
+        const lv_point_precise_t *p = &ld->pt[i], *q = &ld->pt[(i + 1) % ld->n];
+        lv_value_precise_t x1 = p->x + area->x1, y1 = p->y + area->y1;
+        lv_value_precise_t x2 = q->x + area->x1, y2 = q->y + area->y1;
         if (clip_strokes) {
             /* A segment whose endpoints share an x of 0/box-width or a y of
              * 0/box-height (the line's own local coords) runs exactly along
@@ -1882,10 +1964,8 @@ static void line_draw_segments(line_draw_t *ld, lv_layer_t *layer, const lv_area
              * hugs the edge is caught, and a genuinely angled one still
              * gets its stroke. research/ui48-corner-apex-defect.md has the
              * traced numbers. @req UI-48 */
-            bool on_left_or_right = ld->pt[i].x == ld->pt[i + 1].x &&
-                                    (ld->pt[i].x == 0 || ld->pt[i].x == local_w);
-            bool on_top_or_bottom = ld->pt[i].y == ld->pt[i + 1].y &&
-                                    (ld->pt[i].y == 0 || ld->pt[i].y == local_h);
+            bool on_left_or_right = p->x == q->x && (p->x == 0 || p->x == local_w);
+            bool on_top_or_bottom = p->y == q->y && (p->y == 0 || p->y == local_h);
             if (!on_left_or_right && !on_top_or_bottom) {
                 line_stroke_clipped(layer, x1, y1, x2, y2, ld->width, track, clip);
             }
@@ -1912,6 +1992,7 @@ static void line_draw_cb(lv_event_t *e)
     if (lv_event_get_code(e) == LV_EVENT_REFR_EXT_DRAW_SIZE) {
         int32_t ext = LUMILANG_LINE_EXT_DRAW;
         if (ld->flow_active && line_flow_dot_r(ld) + 2 > ext) ext = line_flow_dot_r(ld) + 2;
+        if (ld->turns) ext = line_turn_ext(ld, ext);
         lv_event_set_ext_draw_size(e, ext);
         return;
     }
@@ -1942,10 +2023,8 @@ static void line_draw_cb(lv_event_t *e)
     int32_t clip_r = line_fill_clip_of(lv_event_get_target_obj(e), &clip_area, &clip_rect);
     line_fill_clip_t clip_storage;
     line_fill_clip_t *clip = line_fill_clip_build(&clip_storage, clip_r, clip_rect);
-    /* Fill first, so the stroke below draws on top of it rather than being
-     * painted over. `fill_color` (UI-43) is independent of the stroke's own
-     * `track` colour - a document may set them differently. @req UI-43 */
-    if (line_has_fill_shape(ld) && ld->n >= 2) {
+    /* Fill first, so the stroke draws on top of it. @req UI-43 @req UI-50 */
+    if (ld->closed) {
         lv_point_precise_t abs_pt[LUMILANG_LINE_MAX_POINTS];
         for (uint8_t i = 0; i < ld->n; i++) {
             abs_pt[i].x = ld->pt[i].x + area.x1;
@@ -1953,7 +2032,7 @@ static void line_draw_cb(lv_event_t *e)
         }
         line_fill_polygon(layer, abs_pt, ld->n, ld->fill_color, clip);
     }
-    line_draw_segments(ld, layer, &area, track, step, clip);
+    if (ld->stroke) line_draw_segments(ld, layer, &area, track, step, clip);
     line_flow_draw(ld, layer, &area);
     line_fill_clip_free(clip);
 }
@@ -1983,16 +2062,13 @@ static void apply_line_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
     line_draw_t *ld = line_draw_of(o);
     if (!ld) return;
     lumiv_t v;
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_LINE_COLOR)))
-        ld->color = token_of(v);
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_LINE_W)))
-        ld->width = length_of(c, v, LUMIK_LINE_W, "style", 0);
-    /* `fill_color`'s PRESENCE is the fill toggle (UI-43) - independent of
-     * `line_color`'s own stroke. */
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_FILL_COLOR))) {
-        ld->has_fill = true;
+    lumiv_t w = patched_in(c, st, when, LUMIK_LINE_W);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_LINE_COLOR))) ld->color = token_of(v);
+    if (lumiv_ok(w)) ld->width = length_of(c, w, LUMIK_LINE_W, "style", 0);
+    ld->stroke |= lumiv_ok(v) || lumiv_ok(w);
+    /* A line never fills; a polygon always does. @req UI-50 */
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_FILL_COLOR)))
         ld->fill_color = token_of(v);
-    }
 }
 
 /* A two-stop fill gradient, written as `bg_grad_color`/`bg_grad_dir` - style

@@ -23,7 +23,8 @@
     "slider",
     "toggle",
     "scale",
-    "line"
+    "line",
+    "polygon"
   ],
   "actions": [
     "emit",

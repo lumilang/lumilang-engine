@@ -263,24 +263,12 @@ static const char *action_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
  * panel/test/test_lumilang_action.c against the report. @req FMT-1 */
 enum { K_BOX = 1, K_SPACER = 2, K_LABEL = 4, K_BUTTON = 8, K_ARC = 16,
        K_BAR = 32, K_SLIDER = 64, K_TOGGLE = 128, K_SCALE = 256,
-       K_LINE = 512,
+       K_LINE = 512, K_POLYGON = 1024,
        K_ANY = 0xFFFF };
 #define K_VALUE (K_ARC | K_BAR | K_SLIDER | K_TOGGLE)
 
-/* uint16_t, not unsigned char: eight kinds fill one byte today, but
- * K_ANY has to stay a mask covering every bit a future kind could land on,
- * not just the eight defined so far - a K_ANY scope is `(KNOWN_KINDS[key] &
- * kind) != 0`, so a ninth kind on bit 8 would silently fail every K_ANY
- * check if this table (or K_ANY itself) stayed 8 bits wide. Sixteen bits
- * hold up to sixteen single-bit kinds; the widget-expansion plan needs at
- * most fourteen, so there is still room to spare, at a cost of 82 bytes of
- * flash (.rodata) - see research/lumilang-widget-expansion-design.md §0. No new
- * node kind landed with the widening itself; `K_SCALE` (@req UI-31) is the
- * first to actually spend the headroom it bought.
- *
- * `cols` and `span` are deliberately absent: build() names them itself,
- * better - and still reports them, which test_lumilang_action.c checks, because
- * an omission nobody can tell from a hole is a hole. */
+/* One bit per kind; K_ANY covers every bit. `cols` and `span` are absent:
+ * build() names and reports them itself (test_lumilang_action.c checks). */
 static const uint16_t KNOWN_KINDS[LUMIK__COUNT] = {
     [LUMIK_T] = K_ANY, [LUMIK_ID] = K_ANY, [LUMIK_S] = K_ANY,
     [LUMIK_W] = K_ANY, [LUMIK_H] = K_ANY,
@@ -297,7 +285,8 @@ static const uint16_t KNOWN_KINDS[LUMIK__COUNT] = {
     [LUMIK_TEXT] = K_LABEL | K_BUTTON | K_ARC,
     [LUMIK_OVERFLOW] = K_LABEL, [LUMIK_LINES] = K_LABEL, [LUMIK_TEXT_ALIGN] = K_LABEL,
     [LUMIK_VALUE] = K_VALUE,
-    [LUMIK_POINTS] = K_LINE, [LUMIK_NEEDLE] = K_LINE, [LUMIK_TICKS] = K_LINE,
+    [LUMIK_POINTS] = K_LINE | K_POLYGON, [LUMIK_ROTATE] = K_LINE | K_POLYGON,
+    [LUMIK_NEEDLE] = K_LINE, [LUMIK_TICKS] = K_LINE,
     [LUMIK_ROUTE] = K_LINE, [LUMIK_TREND] = K_LINE,
     [LUMIK_TRANSITION] = K_ANY, [LUMIK_MOTION] = K_ANY,
     [LUMIK_SCALE_MODE] = K_SCALE, [LUMIK_SCALE_MIN] = K_SCALE,
@@ -319,6 +308,7 @@ static unsigned kind_of(int voc)
     case LUMIVV_TOGGLE: return K_TOGGLE;
     case LUMIVV_SCALE:  return K_SCALE;
     case LUMIVV_LINE:   return K_LINE;
+    case LUMIVV_POLYGON: return K_POLYGON;
     default: return 0;
     }
 }

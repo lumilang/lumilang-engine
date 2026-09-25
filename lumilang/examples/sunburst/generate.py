@@ -1,23 +1,15 @@
 #!/usr/bin/env python3
-"""Generate sunburst.lumi.json - the worked example for `repeat.binding`
-(UI-47, POC - lumilang/CLAUDE.md's POC discipline, one caller so far):
-sixteen instances of one `repeat` template, each reading its own `value`
-and `offset` out of two state arrays through the binding dict rather than
-a per-entry index key. Each instance is a `box` holding two `line`s, one
-per style:
+"""Generate sunburst.lumi.json - sixteen instances of one `repeat`
+template (UI-47), each reading its own `value` and `offset` out of two
+state arrays through `repeat.binding`. Each instance is a `box` holding a
+`polygon` petal and a `line` peak, both drawn once at three
+o'clock and turned into place by `"rotate": {"expr": "i*360/total"}`
+(UI-50), with every point polar from the box centre.
 
-- `petal`: the visible rotated-trapezoid polygon (UI-43's `line.points`
-  + `fill_color`, not a rotated `box` -
-  `lv_obj_set_style_transform_rotation()` is a no-op for a plain rect fill
-  in this LVGL build). Its two outer corners are one `each` block at the
-  instance's own `value`, eased (UI-49); its two inner corners are fixed.
-- `peak`: a short accent stroke just past each petal's own tip, length
-  and angle from `value`/`offset` - repeat.binding's own demonstration.
-
-No stroke on the petals themselves (`line_color` unset) - fill only,
-petals near-touching, so the ring reads as one continuous shape with
-seams between neighbours rather than sixteen individually outlined
-shapes.
+- `petal`: two corners at a fixed inner radius, two at the instance's own
+  `value` past it, eased over one update interval (UI-49).
+- `peak`: a short accent stroke just past the petal's tip, leaning by
+  `offset` and lengthening with `value`.
 
 The levels are a synthetic, deterministic stand-in for a real VU meter,
 not a decoded signal. See NOTES.md.
@@ -33,36 +25,21 @@ N_PETALS = 16
 DIAL_MM = "40mm"
 LEVEL_MAX = 15  # a petal's reach past its base, in percent of the dial
 
-_STEP_DEG = 360 / N_PETALS  # a document-author-time constant, not poc_rtotal
-_BASE_ANGLE = f"poc_ri*{_STEP_DEG}"
+_TURN = {"expr": "i*360/total"}  # each instance's own place on the ring
 
 # --- petal ---------------------------------------------------------------
 _INNER_R = 26
 _INNER_HALF_DEG = 9.5
 _OUTER_HALF_DEG = 10.7  # of an 11.25-degree half-sector (360/16/2)
-_OUTER_R = "(29+value)"  # `value`: this petal's eased slot of `levels`
-
-
-def _polar(r, ang):
-    return {"x": {"expr": f"50+{r}*cos({ang})"},
-            "y": {"expr": f"50+{r}*sin({ang})"}}
-
-
-def _inner_corner(sign):
-    p = _polar(_INNER_R, f"{_BASE_ANGLE}{sign}{_INNER_HALF_DEG}")
-    return [p["x"], p["y"]]
+_OUTER_R = {"expr": "29+value"}  # `value`: this petal's eased slot of `levels`
 
 
 def _petal_points():
-    """Inner-left -> outer-left -> outer-right -> inner-right, closing
-    back to inner-left (fill_color, UI-43) - a plain quad, no self-cross.
-    The outer pair is one `each` block, `i` 0/1 picking the side."""
-    outer = _polar(_OUTER_R, f"{_BASE_ANGLE}+(2*i-1)*{_OUTER_HALF_DEG}")
-    return [
-        _inner_corner("-"),
-        {"each": {"count": 2, **outer}},
-        _inner_corner("+"),
-    ]
+    """Inner-left, outer-left, outer-right, inner-right: a plain quad."""
+    return [{"radius": _INNER_R, "angle": -_INNER_HALF_DEG},
+            {"radius": _OUTER_R, "angle": -_OUTER_HALF_DEG},
+            {"radius": _OUTER_R, "angle": _OUTER_HALF_DEG},
+            {"radius": _INNER_R, "angle": _INNER_HALF_DEG}]
 
 
 # --- peak ----------------------------------------------------------------
@@ -72,8 +49,9 @@ _PEAK_R0 = 29 + LEVEL_MAX
 
 
 def _peak_points():
-    return [{"each": {"count": 2,
-                      **_polar(f"({_PEAK_R0}+i*value*0.4)", f"{_BASE_ANGLE}+offset")}}]
+    lean = {"expr": "offset"}
+    return [{"radius": _PEAK_R0, "angle": lean},
+            {"radius": {"expr": f"{_PEAK_R0}+value*0.4"}, "angle": lean}]
 
 
 def build_doc():
@@ -81,11 +59,7 @@ def build_doc():
         "lumilang": 1,
         "id": "sunburst",
         "styles": {
-            # No line_color/line_w: fill only. A stroke on every petal
-            # reads as sixteen outlined shapes; the reference reads as one
-            # ring with seams, which near-touching fills already give for
-            # free (the hairline background gap between neighbours).
-            "petal": {"fill_color": "#a6baff"},
+            "petal": {"fill_color": "#a6baff", "line_color": "outline"},
             "peak": {"line_color": "#a6baff", "line_w": "0.4mm"},
             "disc": {"bg": "#3a3355", "bg_to": "#7a5fa6", "bg_axis": "v",
                      "radius": "30mm"},
@@ -101,12 +75,12 @@ def build_doc():
                             "t": "box", "w": DIAL_MM, "h": DIAL_MM,
                             "children": [
                                 {"t": "line", "s": "peak", "w": DIAL_MM, "h": DIAL_MM,
-                                 "points": _peak_points()},
-                                {"t": "line", "s": "petal", "w": DIAL_MM, "h": DIAL_MM,
-                                 "points": _petal_points()},
+                                 "points": _peak_points(), "rotate": _TURN},
+                                {"t": "polygon", "s": "petal", "w": DIAL_MM, "h": DIAL_MM,
+                                 "points": _petal_points(), "rotate": _TURN},
                             ],
                             # POC only (UI-47): `value`/`offset` name this
-                            # instance's slot of each array in both lines;
+                            # instance's slot of each array in both shapes;
                             # `value` eases over one update interval (UI-49).
                             "repeat": {
                                 "count": N_PETALS,

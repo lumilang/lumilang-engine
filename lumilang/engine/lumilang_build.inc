@@ -418,12 +418,33 @@ static int32_t clampi(int32_t v, int32_t lo, int32_t hi)
     return v;
 }
 
+/* A position item's two coordinates: x/y, or radius/angle (returns true). @req UI-50 */
+static bool line_pt_comps(lumiv_t item, lumiv_t comp[2])
+{
+    if (lumiv_is_arr(item)) {
+        comp[0] = lumiv_at(item, 0);
+        comp[1] = lumiv_at(item, 1);
+        return false;
+    }
+    lumiv_t r = lumiv_get(item, LUMIK_RADIUS);
+    bool polar = lumiv_ok(r);
+    comp[0] = polar ? r : lumiv_get(item, LUMIK_X);
+    comp[1] = lumiv_get(item, polar ? LUMIK_ANGLE : LUMIK_Y);
+    return polar;
+}
+
+/* `[x, y]`, `{x, y}` or `{radius, angle}` - one point, not an `each`. @req UI-50 */
+static bool line_pt_is_position(lumiv_t item)
+{
+    return lumiv_is_arr(item) || lumiv_ok(lumiv_get(item, LUMIK_X)) || lumiv_ok(lumiv_get(item, LUMIK_RADIUS));
+}
+
 /* How many expanded points a single `points`-array ITEM contributes: 1 for
- * an ordinary `[x, y]` pair, an `each` block's own `count` (clamped to
+ * a position, an `each` block's own `count` (clamped to
  * LUMILANG_POINTS_MAX_EXPANDED). @req UI-43 */
 static unsigned line_pt_item_count(lumiv_t item)
 {
-    if (lumiv_is_arr(item)) return 1;
+    if (line_pt_is_position(item)) return 1;
     lumiv_t each = lumiv_get(item, LUMIK_EACH);
     if (!lumiv_is_obj(each)) return 0;
     int32_t count = clampi(lumiv_int(lumiv_get(each, LUMIK_COUNT), 0), 1, LUMILANG_POINTS_MAX_EXPANDED);
@@ -466,10 +487,10 @@ static unsigned line_pt_expand_count(lumiv_t pts)
  * every writer (build_line_points/ticks/trend, route_take) clamps against
  * ld->n_alloc, the real allocated count, so a mismatch here truncates a
  * render rather than overflowing the allocation. @req UI-32 */
-static unsigned line_points_needed(ctx_t *c, lumiv_t node)
+static unsigned line_points_needed(ctx_t *c, lumiv_t node, bool closed)
 {
     lumiv_t pts = P(c, node, LUMIK_POINTS);
-    if (lumiv_ok(pts)) {
+    if (lumiv_ok(pts) || closed) {
         return lumiv_is_arr(pts) ? line_pt_expand_count(pts) : 0;
     }
     if (lumiv_ok(P(c, node, LUMIK_NEEDLE))) return 2;
@@ -504,13 +525,20 @@ static unsigned line_points_needed(ctx_t *c, lumiv_t node)
  * line_points_needed()'s estimate; `ld` never moves after (no realloc),
  * so LVGL's event descriptors and a route/flow sibling's own reference to
  * it stay valid. @req UI-32 */
-static line_draw_t *line_draw_init(ctx_t *c, lumiv_t node, lv_obj_t *o)
+static line_draw_t *line_draw_init(ctx_t *c, lumiv_t node, lv_obj_t *o, bool closed)
 {
-    unsigned n_alloc = line_points_needed(c, node);
-    line_draw_t *ld = calloc(1, sizeof(*ld) + n_alloc * sizeof(ld->pt[0]));
+    unsigned n_alloc = line_points_needed(c, node, closed);
+    bool projects = lumiv_ok(P(c, node, LUMIK_ROTATE));
+    LUMIV_FOREACH(item, P(c, node, LUMIK_POINTS)) projects |= lumiv_ok(lumiv_get(item, LUMIK_RADIUS));
+    size_t per_point = sizeof(lv_point_precise_t) + (projects ? 2 * sizeof(float) : 0);
+    line_draw_t *ld = calloc(1, sizeof(*ld) + n_alloc * per_point);
     if (!ld) return NULL;
+    ld->projects = projects;
     ld->self = o;
     ld->color = lumilang_token("outline");
+    ld->fill_color = ld->color;
+    ld->closed = closed;
+    ld->stroke = !closed;
     ld->width = 2;
     ld->n_alloc = (uint8_t) n_alloc;
     ld->poc_in_repeat = c->in_repeat;
@@ -644,12 +672,14 @@ static uint8_t line_pt_classify(ctx_t *c, lumiv_t pts, unsigned n_expanded, bool
     LUMIV_FOREACH(item, pts) {
         if (seen >= n_expanded) break;
         unsigned count = line_pt_item_count_clamped(item, seen, n_expanded);
-        if (lumiv_is_arr(item)) {
+        if (line_pt_is_position(item)) {
+            lumiv_t comp[2];
+            line_pt_comps(item, comp);
             for (uint8_t coord = 0; coord < 2; coord++) {
                 /* Classify-only: intern (a hit costs no compile - UI-44
                  * part 2), read what's needed, release immediately - this
                  * pass never keeps a reference of its own. */
-                expr_pool_entry_t *entry = line_pt_coord_expr(c, lumiv_at(item, coord), false);
+                expr_pool_entry_t *entry = line_pt_coord_expr(c, comp[coord], false);
                 if (entry) {
                     if (line_pt_coord_dynamic(&entry->expr))
                         n_dyn = line_pt_note_dynamic(&entry->expr, any_tick, n_dyn);
@@ -704,17 +734,20 @@ static uint8_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, uns
                                     unsigned n_expanded, int32_t w, int32_t h,
                                     uint8_t n_dyn, uint8_t next_dyn)
 {
+    lumiv_t comp[2];
+    if (line_pt_comps(item, comp)) ld->polar |= (uint16_t) (1u << seen);
     for (uint8_t coord = 0; coord < 2; coord++) {
-        lumiv_t raw = lumiv_at(item, coord);
-        int32_t box = coord ? h : w;
-        lv_value_precise_t *dst = coord ? &ld->pt[seen].y : &ld->pt[seen].x;
+        lumiv_t raw = comp[coord];
         if (lumiv_is_num(raw)) {
-            *dst = (lv_value_precise_t) (lumiv_int(raw, 0) * box / 100);
+            /* Integer arithmetic without src[]: every pre-UI-50 document's pixels. */
+            if (ld->projects) line_pt_put(ld, (uint8_t) seen, coord, lumiv_dbl(raw), w, h);
+            else if (coord) ld->pt[seen].y = (lv_value_precise_t) (lumiv_int(raw, 0) * h / 100);
+            else ld->pt[seen].x = (lv_value_precise_t) (lumiv_int(raw, 0) * w / 100);
             continue;
         }
         expr_pool_entry_t *entry = line_pt_coord_expr(c, raw, true);
         if (!entry) {
-            *dst = 0;
+            line_pt_put(ld, (uint8_t) seen, coord, 0.0, w, h);
             continue;
         }
         /* A plain point's own `{"expr":...}` is never part of an `each`
@@ -729,9 +762,9 @@ static uint8_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, uns
                                     .inner = ctx_expr_lookup, .inner_user = (void *) c,
                                     .in_repeat = c->in_repeat, .repeat_i = c->repeat_i,
                                     .repeat_total = c->repeat_total };
-        double pct = line_pt_clamp_pct(lumiexpr_eval(&entry->expr, (int32_t) seen, (int32_t) n_expanded,
-                                        tick, pt_expr_lookup, &lc));
-        *dst = (lv_value_precise_t) lround(pct * box / 100.0);
+        line_pt_put(ld, (uint8_t) seen, coord,
+                    lumiexpr_eval(&entry->expr, (int32_t) seen, (int32_t) n_expanded,
+                               tick, pt_expr_lookup, &lc), w, h);
         next_dyn = line_pt_expr_store(ld, (uint8_t) seen, 1, coord, entry, 0, n_dyn, next_dyn);
     }
     return next_dyn;
@@ -763,13 +796,11 @@ static uint8_t line_pt_seed_each(ctx_t *c, line_draw_t *ld, lumiv_t each, unsign
     for (unsigned k = 0; k < count; k++) {
         uint8_t idx = (uint8_t) (seen + k);
         lc.axis = 0;
-        double px = ex ? line_pt_clamp_pct(lumiexpr_eval(&ex->expr, (int32_t) k, (int32_t) count,
-                                            tick, pt_expr_lookup, &lc)) : 0.0;
+        line_pt_put(ld, idx, 0, ex ? lumiexpr_eval(&ex->expr, (int32_t) k, (int32_t) count,
+                                                 tick, pt_expr_lookup, &lc) : 0.0, w, h);
         lc.axis = 1;
-        double py = ey ? line_pt_clamp_pct(lumiexpr_eval(&ey->expr, (int32_t) k, (int32_t) count,
-                                            tick, pt_expr_lookup, &lc)) : 0.0;
-        ld->pt[idx].x = (lv_value_precise_t) lround(px * w / 100.0);
-        ld->pt[idx].y = (lv_value_precise_t) lround(py * h / 100.0);
+        line_pt_put(ld, idx, 1, ey ? lumiexpr_eval(&ey->expr, (int32_t) k, (int32_t) count,
+                                                 tick, pt_expr_lookup, &lc) : 0.0, w, h);
     }
     next_dyn = line_pt_expr_store(ld, (uint8_t) seen, (uint8_t) count, 0, ex, period_ms, n_dyn, next_dyn);
     next_dyn = line_pt_expr_store(ld, (uint8_t) seen, (uint8_t) count, 1, ey, period_ms, n_dyn, next_dyn);
@@ -789,7 +820,7 @@ static uint8_t line_pt_seed(ctx_t *c, line_draw_t *ld, lumiv_t pts, unsigned n_e
     LUMIV_FOREACH(item, pts) {
         if (seen >= n_expanded) break;
         unsigned count = line_pt_item_count_clamped(item, seen, n_expanded);
-        if (lumiv_is_arr(item)) {
+        if (line_pt_is_position(item)) {
             if (count == 0) break;
             next_dyn = line_pt_seed_literal(c, ld, item, seen, n_expanded, w, h, n_dyn, next_dyn);
             seen += count;
@@ -801,6 +832,48 @@ static uint8_t line_pt_seed(ctx_t *c, line_draw_t *ld, lumiv_t pts, unsigned n_e
         seen += count;
     }
     return next_dyn;
+}
+
+/* `rotate`'s degrees now: a number, a `$` binding or an `expr`, through its own
+ * `ease`. `*reads` (may be NULL): it reads state, so a patch must re-read it. @req UI-50 */
+static double rotate_value(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, bool *reads)
+{
+    if (reads) *reads = state_binding(v);
+    if (lumiv_is_num(v)) return lumiv_dbl(v);
+    double raw = 0.0;
+    if (lumiv_is_expr_binding(v)) {
+        if (!expr_binding_eval(c, v, i, total, &raw, reads)) raw = 0.0;
+    } else {
+        lumiv_t n = bound(c, v);
+        raw = lumiv_is_num(n) ? lumiv_dbl(n) : 0.0;
+    }
+    return lumiv_eased(v) ? ease_live(v.h, i, raw) : raw;
+}
+
+/* This build's `repeat` instance; 0 and 0 outside one. */
+static int32_t repeat_i_of(const ctx_t *c) { return c->in_repeat ? c->repeat_i : 0; }
+static int32_t repeat_total_of(const ctx_t *c) { return c->in_repeat ? c->repeat_total : 0; }
+
+/* A patch entry for a value read in this `repeat` instance, its ease slot seeded. */
+static void lumip_add_scoped(ctx_t *c, lv_obj_t *o, lumiv_t v, lumip_kind_t kind, double now)
+{
+    lumip_entry_t *e = lumip_add(c, o, v, kind, false);
+    if (!e) return;
+    e->anim_target = lumip_repeat_pack(repeat_i_of(c), repeat_total_of(c),
+                                    c->in_repeat ? c->repeat_binding.h : 0);
+    if (lumiv_eased(v)) ease_track(v.h, repeat_i_of(c), now, false);
+}
+
+/* Sets `ld->rot`; one that reads state is recorded in its repeat instance's
+ * scope, as resolve_h() records `h`. @req UI-50 */
+static void build_line_rotate(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *ld)
+{
+    lumiv_t rv = P(c, node, LUMIK_ROTATE);
+    if (!lumiv_ok(rv)) return;
+    bool reads = false;
+    ld->turns = true;
+    ld->rot = (float) rotate_value(c, rv, repeat_i_of(c), repeat_total_of(c), &reads);
+    if (reads) lumip_add_scoped(c, o, rv, LUMIP_VALUE_LINE_ROTATE, ld->rot);
 }
 
 /* A line's vertices, percentages of the box `build()` just sized, converted
@@ -852,6 +925,7 @@ static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, int32_t w, in
         return;
     }
 
+    build_line_rotate(c, o, node, ld);
     bool any_tick;
     uint8_t n_dyn = line_pt_classify(c, pts, n, &any_tick);
     if (n_dyn > 0) {
@@ -862,8 +936,9 @@ static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, int32_t w, in
             n_dyn = 0;
         }
     }
-    ld->n_pt_expr = line_pt_seed(c, ld, pts, n, w, h, n_dyn);
     ld->n = (uint8_t) n;
+    ld->n_pt_expr = line_pt_seed(c, ld, pts, n, w, h, n_dyn);
+    if (ld->projects) line_project(ld, w, h);
     /* -1: "not yet observed through a real LV_EVENT_SIZE_CHANGED" - see
      * line_pt_expr_resize_cb()'s own comment for why this is a sentinel
      * rather than `w`/`h` themselves. @req UI-43 */
@@ -1096,10 +1171,18 @@ static void build_line_route(ctx_t *c, lv_obj_t *o, lumiv_t node)
     ld->routed = true;
 }
 
-static void build_line_shape(ctx_t *c, lv_obj_t *o, lumiv_t node, int32_t w, int32_t h)
+static void build_line_shape(ctx_t *c, lv_obj_t *o, lumiv_t node, int32_t w, int32_t h,
+                             bool closed)
 {
-    if (lumiv_ok(P(c, node, LUMIK_POINTS))) build_line_points(c, o, node, w, h);
-    else if (lumiv_ok(P(c, node, LUMIK_NEEDLE))) build_line_needle(c, o, node, w, h);
+    if (closed || lumiv_ok(P(c, node, LUMIK_POINTS))) {
+        build_line_points(c, o, node, w, h);
+        return;
+    }
+    if (lumiv_ok(P(c, node, LUMIK_ROTATE))) {
+        ESP_LOGW(TAG, "line: 'rotate' turns 'points' only; not read here");
+        c->rep->ignored_props++;
+    }
+    if (lumiv_ok(P(c, node, LUMIK_NEEDLE))) build_line_needle(c, o, node, w, h);
     else if (lumiv_ok(P(c, node, LUMIK_TICKS))) build_line_ticks(c, o, node, w, h);
     else if (lumiv_ok(P(c, node, LUMIK_ROUTE))) build_line_route(c, o, node);
     else if (lumiv_ok(P(c, node, LUMIK_TREND))) build_line_trend(c, o, node, w, h);
@@ -1268,20 +1351,14 @@ static int32_t resolve_h(ctx_t *c, lv_obj_t *o, lumiv_t hv, bool h_fill,
         return (h_fill && (h_is_main || fill_is_cell)) ? LV_SIZE_CONTENT : size_of(hv, hd);
     lumiv_t hmin = lumiv_get(hv, LUMIK_MIN);
     int32_t min = lumiv_ok(hmin) ? lumiv_int(hmin, 0) : 0;
-    int32_t ri = c->in_repeat ? c->repeat_i : 0;
-    int32_t rt = c->in_repeat ? c->repeat_total : 0;
     int32_t h;
     if (lumiv_is_expr_binding(hv)) {
-        h = bound_expr_value(c, hv, min, ri, rt);
+        h = bound_expr_value(c, hv, min, repeat_i_of(c), repeat_total_of(c));
     } else {
         lumiv_t hn = bound(c, hv);
         h = lumiv_is_num(hn) ? lumiv_int(hn, min) : min;
     }
-    if (patchable) {
-        lumip_entry_t *e = lumip_add(c, o, hv, LUMIP_HEIGHT, false);
-        if (e) e->anim_target = lumip_repeat_pack(ri, rt, c->in_repeat ? c->repeat_binding.h : 0);
-        if (e && lumiv_eased(hv)) ease_track(hv.h, ri, h, false);
-    }
+    if (patchable) lumip_add_scoped(c, o, hv, LUMIP_HEIGHT, h);
     return h;
 }
 
@@ -1362,6 +1439,9 @@ static void apply_cols(ctx_t *c, lumiv_t node, const char *tname, unsigned tlen,
     }
 }
 
+/* A `line` or a `polygon`: one draw state, one box of points. @req UI-50 */
+static inline bool is_shape(int t) { return t == LUMIVV_LINE || t == LUMIVV_POLYGON; }
+
 /* The per-node-kind lv_*_create() dispatch, plus the handful of out-flags
  * each kind sets at construction time. Returns NULL for a `t` the schema
  * does not know - build() builds the unknown-type placeholder itself,
@@ -1391,7 +1471,7 @@ static lv_obj_t *create_node_obj(ctx_t *c, lv_obj_t *parent, lumiv_t node, int t
      * (build_line_points() below registers the LV_EVENT_DRAW_MAIN handler
      * that does it), the same primitive LVGL's own lv_scale.c ticks use.
      * @req UI-29 */
-    else if (t == LUMIVV_LINE)     { o = lv_obj_create(parent); *value_display = true; }
+    else if (is_shape(t))       { o = lv_obj_create(parent); *value_display = true; }
     else return NULL;
     return o;
 }
@@ -1431,7 +1511,7 @@ static void apply_kind_part_styles(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
         lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
         lv_obj_set_style_border_width(o, 0, LV_PART_KNOB);
         lv_obj_set_style_shadow_width(o, 0, LV_PART_KNOB);
-    } else if (t == LUMIVV_LINE) {
+    } else if (is_shape(t)) {
         /* A bare lv_obj_create() carries the theme's opaque card background,
          * suppressed the same way `container` (below) suppresses it for a
          * row/col/button - a line paints a stroke, nothing behind it.
@@ -1442,7 +1522,7 @@ static void apply_kind_part_styles(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
          * near lv_obj_set_size() below. @req UI-29 */
         lv_obj_set_style_bg_opa(o, LV_OPA_TRANSP, LV_PART_MAIN);
         lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
-        line_draw_init(c, node, o);
+        line_draw_init(c, node, o, t == LUMIVV_POLYGON);
     } else if (t == LUMIVV_BUTTON) {
         lv_obj_set_style_bg_color(o, lumilang_token("surface2"), LV_PART_MAIN);
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
@@ -1657,14 +1737,14 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
      */
     bool fill_is_cell = (pflow == FLOW_GRID);
     int32_t w = (w_fill && (w_is_main || fill_is_cell)) ? LV_SIZE_CONTENT : size_of(wv, wd);
-    int32_t h = resolve_h(c, o, hv, h_fill, h_is_main, fill_is_cell, hd, t != LUMIVV_LINE);
+    int32_t h = resolve_h(c, o, hv, h_fill, h_is_main, fill_is_cell, hd, !is_shape(t));
     if ((t == LUMIVV_SLIDER || t == LUMIVV_BAR) && !lumiv_ok(hv)) h = 14;
     if (t == LUMIVV_TOGGLE) size_default(wv, hv, 52, 28, &w, &h);
     /* A line's `points` are percentages of this box (below), so the box
      * needs a concrete size even when the document states neither side. */
-    if (t == LUMIVV_LINE) size_default(wv, hv, 24, 24, &w, &h);
+    if (is_shape(t)) size_default(wv, hv, 24, 24, &w, &h);
     lv_obj_set_size(o, w, h);
-    if (t == LUMIVV_LINE) build_line_shape(c, o, node, w, h);
+    if (is_shape(t)) build_line_shape(c, o, node, w, h, t == LUMIVV_POLYGON);
 
     /* A floor under whatever the flow works out, for TOUCH.md rule 1: without
      * it a document cannot say "share the space, and never come out smaller

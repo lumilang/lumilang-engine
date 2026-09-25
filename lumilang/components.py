@@ -134,7 +134,7 @@ def _tank_check_points(points):
 def tank(*, value, w=None, h=None, capacity=1.0, points=8, amplitude=4,
          period_ms=3000, id=None, style=None, wave_style=None):
     """A liquid-fill tank gauge (issue #774; POC - espresso's Water card is
-    this component's only real caller): one closed `points` line - two
+    this component's only real caller): one `polygon` (UI-50) - two
     literal bottom corners plus an `each`-generated wave along the top
     (UI-43) - that ripples every frame off `tick`, filled by the resolved
     class's own `fill_color`, inside a `box` a border style can outline
@@ -199,7 +199,7 @@ def tank(*, value, w=None, h=None, capacity=1.0, points=8, amplitude=4,
                  "period": period_ms}},
         [100, 100],
     ]
-    wave = {"t": "line", "points": wave_points}
+    wave = {"t": "polygon", "points": wave_points}
     if wave_style:
         wave["s"] = wave_style
     # A `box`'s children do not inherit `fill` the way a `row`/`col`'s do

@@ -115,7 +115,7 @@ def renderer_node_props(src):
 # K_VALUE is that file's own derived combination, not a bit of its own.
 K_BITS = {"K_BOX": 1, "K_SPACER": 2, "K_LABEL": 4, "K_BUTTON": 8, "K_ARC": 16,
           "K_BAR": 32, "K_SLIDER": 64, "K_TOGGLE": 128, "K_SCALE": 256,
-          "K_LINE": 512, "K_ANY": 0xFFFF}
+          "K_LINE": 512, "K_POLYGON": 1024, "K_ANY": 0xFFFF}
 K_BITS["K_VALUE"] = K_BITS["K_ARC"] | K_BITS["K_BAR"] | K_BITS["K_SLIDER"] | K_BITS["K_TOGGLE"]
 
 NODE_BRANCH_KIND = {
@@ -123,7 +123,7 @@ NODE_BRANCH_KIND = {
     "node_spacer": "K_SPACER", "node_label": "K_LABEL",
     "node_button": "K_BUTTON", "node_arc": "K_ARC", "node_bar": "K_BAR",
     "node_slider": "K_SLIDER", "node_toggle": "K_TOGGLE",
-    "node_scale": "K_SCALE", "node_line": "K_LINE",
+    "node_scale": "K_SCALE", "node_line": "K_LINE", "node_polygon": "K_POLYGON",
 }
 
 
@@ -1143,22 +1143,48 @@ def test_style_ref_union_is_disjoint(fail):
 
 
 def test_line_point_unions_are_disjoint(fail):
-    """Line point and coordinate alternatives have distinct JSON types."""
+    """Both shapes take one points type: a shared position (array or object,
+    x/y or radius/angle) beside `each`; a coordinate is integer or expr."""
     _, defs = lumilang_src_and_schema()
-    points = defs["node_line"]["properties"]["points"]["items"]
-    branches = points.get("anyOf")
-    if not branches or "oneOf" in points:
-        fail("line points must use their array/object anyOf union")
+    for kind in ("node_line", "node_polygon"):
+        if defs[kind]["properties"]["points"] != {"$ref": "#/$defs/points"}:
+            fail(f"{kind}.points is not the shared $defs/points")
+    items = defs["points"]["items"].get("anyOf", [])
+    if not items or items[0] != {"$ref": "#/$defs/position"}:
+        fail("points items must be the shared $defs/position beside `each`")
         return
-    if [b.get("type") for b in branches] != ["array", "object"]:
-        fail("line point alternatives are not array/object")
+    position = defs["position"].get("anyOf", [])
+    if [b.get("type") for b in position] != ["array", "object"]:
+        fail("position alternatives are not array/object")
         return
-    coordinate = branches[0]["items"]
-    coordinate_branches = coordinate.get("anyOf")
-    if not coordinate_branches or "oneOf" in coordinate:
-        fail("line point coordinates must use integer/object anyOf")
-    elif [b.get("type") for b in coordinate_branches] != ["integer", "object"]:
+    forms = [b.get("required") for b in position[1].get("oneOf", [])]
+    if forms != [["x", "y"], ["radius", "angle"]]:
+        fail(f"a position object is not exactly {{x, y}} or {{radius, angle}}: {forms}")
+    coordinate_branches = defs["coord"].get("anyOf")
+    if [b.get("type") for b in coordinate_branches or []] != ["integer", "object"]:
         fail("line coordinate alternatives are not integer/object")
+
+
+def shape_verdict(kinds):
+    """The one word fixtures/shape_cases.json expects - test_lumilangcheck_js.mjs
+    reduces the same way."""
+    return next((k for k in ("schema", "budget", "ease", "warn") if k in kinds), "ok")
+
+
+def test_shape_rule(fail):
+    """Polygon, polar points and `rotate`, both checkers on one set of cases.
+    @req UI-50"""
+    for case in json.loads((HERE / "fixtures" / "shape_cases.json").read_text()):
+        found = []
+        lumilangcheck.check_schema(case["doc"], found)
+        if not found:
+            for check in (lumilangcheck.check_line, lumilangcheck.check_h_expr, lumilangcheck.check_ease):
+                check(case["doc"], found)
+        got = shape_verdict({k for k, _ in found})
+        if got != case["expect"]:
+            fail(f"shape case '{case['name']}': expected {case['expect']}, got {got}: {found}")
+
+
 def main():
     bad = []
 
@@ -1176,7 +1202,7 @@ def main():
              test_doc_cost_reproduces_the_measurement,
              test_fastpath_rule, test_each_crossover_rule, test_font_role_rule,
              test_line_points_and_needle_together,
-             test_line_all_three_shapes_together, test_ease_rule)
+             test_line_all_three_shapes_together, test_ease_rule, test_shape_rule)
     for t in tests:
         t(fail)
     # Counted, not written down: this line has been wrong once already, and a

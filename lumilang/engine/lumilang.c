@@ -750,8 +750,8 @@ static void patch_line_points_expr(lumip_entry_t *e, ctx_t *c, int *moved)
 {
     line_draw_t *ld = line_draw_of(e->obj);
     if (!ld || !ld->pt_expr) return;
-    lv_area_t box;
-    lv_obj_get_coords(e->obj, &box);
+    int32_t w, h;
+    line_box(ld, &w, &h);
     /* `c` is one shared ctx_t for the whole patch pass, not the one
      * build_repeat() had live for THIS line's own instance (that loop is
      * long finished) - restore its repeat identity from `ld`'s own
@@ -763,13 +763,9 @@ static void patch_line_points_expr(lumip_entry_t *e, ctx_t *c, int *moved)
     repeat_scope_t rs = { ld->poc_in_repeat, ld->poc_repeat_i, ld->poc_repeat_total,
                           ld->poc_repeat_binding };
     repeat_scope_swap(c, &rs);
-    bool moved_pts = line_pt_expr_apply(ld, box.x2 - box.x1, box.y2 - box.y1,
-                                        lv_tick_get(), ctx_expr_lookup, (void *) c);
+    bool moved_pts = line_pt_expr_apply(ld, w, h, lv_tick_get(), ctx_expr_lookup, (void *) c);
     repeat_scope_swap(c, &rs);
-    if (moved_pts) {
-        lv_obj_invalidate(e->obj);
-        (*moved)++;
-    }
+    line_repaint(ld, moved_pts, moved);
 }
 
 static void patch_bar_value(lumip_entry_t *e, int32_t v, int *moved)
@@ -814,17 +810,33 @@ static void patch_height_value(lumip_entry_t *e, int32_t v, int *moved)
     }
 }
 
-/* In its own `repeat` instance's scope, so an expr reads that instance's
- * `i`/`total` and `repeat.binding` slot. @req UI-47 @req UI-49 */
-static void patch_height_entry(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
+/* An LUMIP_HEIGHT's or LUMIP_VALUE_LINE_ROTATE's value, read in the `repeat`
+ * instance its entry was built in: that instance's `i`/`total` and
+ * `repeat.binding` slot. @req UI-47 @req UI-49 @req UI-50 */
+static double entry_value(const lumip_entry_t *e, ctx_t *c, lumiv_t binding)
 {
     int32_t ri, rt;
     uint16_t rb;
     lumip_repeat_unpack(e->anim_target, &ri, &rt, &rb);
     repeat_scope_t rs = { rb != 0, ri, rt, lumiv_of(s_doc_owned, rb) };
     repeat_scope_swap(c, &rs);
-    patch_height_value(e, bound_value_it(c, binding, ri, rt), moved);
+    double v = e->kind == LUMIP_HEIGHT ? bound_value_it(c, binding, ri, rt)
+                                    : rotate_value(c, binding, ri, rt, NULL);
     repeat_scope_swap(c, &rs);
+    return v;
+}
+
+/* Only a turn that moved a pixel repaints. @req UI-50 */
+static void patch_line_rotate(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
+{
+    line_draw_t *ld = line_draw_of(e->obj);
+    if (!ld || !ld->projects) return;
+    float rot = (float) entry_value(e, c, binding);
+    if (rot == ld->rot) return;
+    ld->rot = rot;
+    int32_t w, h;
+    line_box(ld, &w, &h);
+    line_repaint(ld, line_project(ld, w, h), moved);
 }
 
 static void patch_text_value(lumip_entry_t *e, lumiv_t v, int *moved)
@@ -870,7 +882,10 @@ static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
         patch_toggle_value(e, bound_value(c, binding), moved);
         break;
     case LUMIP_HEIGHT:
-        patch_height_entry(e, c, binding, moved);
+        patch_height_value(e, (int32_t) entry_value(e, c, binding), moved);
+        break;
+    case LUMIP_VALUE_LINE_ROTATE:
+        patch_line_rotate(e, c, binding, moved);
         break;
     case LUMIP_DISABLED:
         patch_disabled(e, truthy(c, binding), moved);
@@ -885,7 +900,8 @@ static bool ease_feeds(const ease_slot_t *s, const lumip_entry_t *e)
 {
     int32_t ri = 0, rt;
     uint16_t rb = 0;
-    if (e->kind == LUMIP_HEIGHT) lumip_repeat_unpack(e->anim_target, &ri, &rt, &rb);
+    if (e->kind == LUMIP_HEIGHT || e->kind == LUMIP_VALUE_LINE_ROTATE)
+        lumip_repeat_unpack(e->anim_target, &ri, &rt, &rb);
     if (s->name && e->kind == LUMIP_VALUE_LINE_POINTS) {
         const line_draw_t *ld = line_draw_of(e->obj);
         return ld && ld->poc_in_repeat && ld->poc_repeat_i == s->inst;

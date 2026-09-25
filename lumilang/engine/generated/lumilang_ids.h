@@ -115,24 +115,26 @@ enum lumilang_key {
     LUMIK_SCALE_ANGLE               = 102,   /* "scale_angle" */
     LUMIK_SCALE_ROTATION            = 103,   /* "scale_rotation" */
     LUMIK_POINTS                    = 104,   /* "points" */
-    LUMIK_NEEDLE                    = 105,   /* "needle" */
-    LUMIK_TICKS                     = 106,   /* "ticks" */
-    LUMIK_ROUTE                     = 107,   /* "route" */
-    LUMIK_TREND                     = 108,   /* "trend" */
-    LUMIK_X                         = 109,   /* "x" */
-    LUMIK_Y                         = 110,   /* "y" */
-    LUMIK_PERIOD                    = 111,   /* "period" */
-    LUMIK_LENGTH                    = 112,   /* "length" */
-    LUMIK_FROM                      = 113,   /* "from" */
-    LUMIK_TO                        = 114,   /* "to" */
-    LUMIK_INNER                     = 115,   /* "inner" */
-    LUMIK_OUTER                     = 116,   /* "outer" */
-    LUMIK_SHAPE                     = 117,   /* "shape" */
-    LUMIK_THEN                      = 118,   /* "then" */
-    LUMIK_ELSE                      = 119,   /* "else" */
-    LUMIK_PROP                      = 120,   /* "prop" */
-    LUMIK_KIND                      = 121,   /* "kind" */
-    LUMIK__COUNT = 122,
+    LUMIK_ROTATE                    = 105,   /* "rotate" */
+    LUMIK_NEEDLE                    = 106,   /* "needle" */
+    LUMIK_TICKS                     = 107,   /* "ticks" */
+    LUMIK_ROUTE                     = 108,   /* "route" */
+    LUMIK_TREND                     = 109,   /* "trend" */
+    LUMIK_LENGTH                    = 110,   /* "length" */
+    LUMIK_FROM                      = 111,   /* "from" */
+    LUMIK_TO                        = 112,   /* "to" */
+    LUMIK_INNER                     = 113,   /* "inner" */
+    LUMIK_OUTER                     = 114,   /* "outer" */
+    LUMIK_SHAPE                     = 115,   /* "shape" */
+    LUMIK_THEN                      = 116,   /* "then" */
+    LUMIK_ELSE                      = 117,   /* "else" */
+    LUMIK_PROP                      = 118,   /* "prop" */
+    LUMIK_KIND                      = 119,   /* "kind" */
+    LUMIK_X                         = 120,   /* "x" */
+    LUMIK_Y                         = 121,   /* "y" */
+    LUMIK_ANGLE                     = 122,   /* "angle" */
+    LUMIK_PERIOD                    = 123,   /* "period" */
+    LUMIK__COUNT = 124,
 };
 
 /* A value drawn from a closed vocabulary the schema states, or
@@ -219,38 +221,39 @@ enum lumilang_value {
     LUMIVV_TOGGLE                   = 77,   /* "toggle" */
     LUMIVV_SCALE                    = 78,   /* "scale" */
     LUMIVV_LINE                     = 79,   /* "line" */
-    LUMIVV_ROUND                    = 80,   /* "round" */
-    LUMIVV_COMPACT                  = 81,   /* "compact" */
-    LUMIVV_REGULAR                  = 82,   /* "regular" */
-    LUMIVV_WIDE                     = 83,   /* "wide" */
-    LUMIVV_PORTRAIT                 = 84,   /* "portrait" */
-    LUMIVV_LANDSCAPE                = 85,   /* "landscape" */
-    LUMIVV_EXCLUDE                  = 86,   /* "exclude" */
-    LUMIVV_SCROLL                   = 87,   /* "scroll" */
-    LUMIVV_PAGE                     = 88,   /* "page" */
-    LUMIVV_ROUND_INNER              = 89,   /* "round_inner" */
-    LUMIVV_ROUND_OUTER              = 90,   /* "round_outer" */
-    LUMIVV_HORIZONTAL_TOP           = 91,   /* "horizontal_top" */
-    LUMIVV_HORIZONTAL_BOTTOM        = 92,   /* "horizontal_bottom" */
-    LUMIVV_VERTICAL_LEFT            = 93,   /* "vertical_left" */
-    LUMIVV_VERTICAL_RIGHT           = 94,   /* "vertical_right" */
-    LUMIVV_CURVE                    = 95,   /* "curve" */
-    LUMIVV_ORTHO                    = 96,   /* "ortho" */
-    LUMIVV_STRAIGHT                 = 97,   /* "straight" */
-    LUMIVV_COLOR                    = 98,   /* "color" */
-    LUMIVV_OPA                      = 99,   /* "opa" */
-    LUMIVV_BORDER                   = 100,   /* "border" */
-    LUMIVV_RADIUS                   = 101,   /* "radius" */
-    LUMIVV_LINE_COLOR               = 102,   /* "line_color" */
-    LUMIVV_LINE_W                   = 103,   /* "line_w" */
+    LUMIVV_POLYGON                  = 80,   /* "polygon" */
+    LUMIVV_ROUND                    = 81,   /* "round" */
+    LUMIVV_COMPACT                  = 82,   /* "compact" */
+    LUMIVV_REGULAR                  = 83,   /* "regular" */
+    LUMIVV_WIDE                     = 84,   /* "wide" */
+    LUMIVV_PORTRAIT                 = 85,   /* "portrait" */
+    LUMIVV_LANDSCAPE                = 86,   /* "landscape" */
+    LUMIVV_EXCLUDE                  = 87,   /* "exclude" */
+    LUMIVV_SCROLL                   = 88,   /* "scroll" */
+    LUMIVV_PAGE                     = 89,   /* "page" */
+    LUMIVV_ROUND_INNER              = 90,   /* "round_inner" */
+    LUMIVV_ROUND_OUTER              = 91,   /* "round_outer" */
+    LUMIVV_HORIZONTAL_TOP           = 92,   /* "horizontal_top" */
+    LUMIVV_HORIZONTAL_BOTTOM        = 93,   /* "horizontal_bottom" */
+    LUMIVV_VERTICAL_LEFT            = 94,   /* "vertical_left" */
+    LUMIVV_VERTICAL_RIGHT           = 95,   /* "vertical_right" */
+    LUMIVV_CURVE                    = 96,   /* "curve" */
+    LUMIVV_ORTHO                    = 97,   /* "ortho" */
+    LUMIVV_STRAIGHT                 = 98,   /* "straight" */
+    LUMIVV_COLOR                    = 99,   /* "color" */
+    LUMIVV_OPA                      = 100,   /* "opa" */
+    LUMIVV_BORDER                   = 101,   /* "border" */
+    LUMIVV_RADIUS                   = 102,   /* "radius" */
+    LUMIVV_LINE_COLOR               = 103,   /* "line_color" */
+    LUMIVV_LINE_W                   = 104,   /* "line_w" */
 
     /* The value syntaxes that are not words. `luminode.c` decodes
      * these by hand; there is no generated automaton. */
-    LUMIVV_PX                       = 104,   /* a bare integer: device pixels */
-    LUMIVV_MM                       = 105,   /* millimetres, "14mm" or "1.5mm" */
-    LUMIVV_PCT                      = 106,   /* per cent of the parent, 1..100 */
-    LUMIVV_HEX                      = 107,   /* #rrggbb */
-    LUMIVV__COUNT = 108,
+    LUMIVV_PX                       = 105,   /* a bare integer: device pixels */
+    LUMIVV_MM                       = 106,   /* millimetres, "14mm" or "1.5mm" */
+    LUMIVV_PCT                      = 107,   /* per cent of the parent, 1..100 */
+    LUMIVV_HEX                      = 108,   /* #rrggbb */
+    LUMIVV__COUNT = 109,
 };
 
 /* What a key's value syntax may be, beyond its vocabulary of words.
@@ -263,8 +266,8 @@ enum lumilang_value {
 
 /* What the generator found in the schema. A test asserts these, so
  * a schema that grows a key without a regeneration is caught. */
-#define LUMILANG_N_KEYS      120
-#define LUMILANG_N_VALUES    103
+#define LUMILANG_N_KEYS      122
+#define LUMILANG_N_VALUES    104
 #define LUMILANG_N_PATTERNS  6
 #define LUMILANG_N_VOCABS    23
 /* The value syntaxes that are not words: LUMIVV_PX/MM/PCT/HEX. */

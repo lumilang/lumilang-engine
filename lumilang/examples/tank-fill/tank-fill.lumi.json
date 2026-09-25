@@ -39,7 +39,7 @@
         "t": "box",
         "children": [
           {
-            "t": "line",
+            "t": "polygon",
             "points": [
               [
                 0,
