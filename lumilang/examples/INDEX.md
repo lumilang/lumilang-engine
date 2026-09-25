@@ -100,9 +100,9 @@ this and see what it looks like".
   4-point `polygon` of polar points turned into place by `rotate`
   (UI-50), plus a plain `box` disc drawn after them so its z-order covers
   their inner ends (placed by `at`). A `repeat` node (UI-51) holds the
-  petal and a tip-mark `line`, both reading `value` - this instance's
-  slot of `levels` through the repeat's `binding`, eased with `"ease":
-  "follow"` (UI-49), one animation per petal for both shapes.
+  petal, reading `value` - this instance's slot of `levels` through the
+  repeat's `binding`, eased with `"ease": "follow"` (UI-49). The petal
+  has a fill and no `line_color`, so nothing strokes it.
   `sunburst.sequence.json` is a synthetic per-petal envelope follower
   (fast attack, slower decay - `NOTES.md` says so plainly), not a decoded
   signal.

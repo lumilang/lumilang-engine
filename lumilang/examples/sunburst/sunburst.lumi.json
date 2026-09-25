@@ -3,12 +3,7 @@
   "id": "sunburst",
   "styles": {
     "petal": {
-      "fill_color": "#a6baff",
-      "line_color": "outline"
-    },
-    "peak": {
-      "line_color": "#a6baff",
-      "line_w": "0.4mm"
+      "fill_color": "#a6baff"
     },
     "disc": {
       "bg": "#3a3355",
@@ -37,37 +32,9 @@
               "value": {
                 "$": "levels",
                 "ease": "follow"
-              },
-              "offset": {
-                "$": "offsets"
               }
             },
             "children": [
-              {
-                "t": "line",
-                "s": "peak",
-                "w": "fill",
-                "h": "fill",
-                "points": [
-                  {
-                    "radius": 44,
-                    "angle": {
-                      "expr": "offset"
-                    }
-                  },
-                  {
-                    "radius": {
-                      "expr": "44+value*0.4"
-                    },
-                    "angle": {
-                      "expr": "offset"
-                    }
-                  }
-                ],
-                "rotate": {
-                  "expr": "i*360/total"
-                }
-              },
               {
                 "t": "polygon",
                 "s": "petal",
