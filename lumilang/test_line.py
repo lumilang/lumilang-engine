@@ -450,19 +450,25 @@ def colours(tmp, name):
 
 
 def test_triangle(tmp):
-    """Three points fill as one antialiased triangle, unless a box clips
-    them; a repeated fourth point keeps the same shape on the scanline fill.
-    @req UI-50"""
+    """Three points fill as one antialiased triangle; any other unclipped
+    polygon with no outline is edged in its fill colour; a clipping box
+    keeps both on the plain scanline fill. @req UI-50"""
     styles = {"f": {"fill_color": "danger"}, "round": {"radius": 20, "clip": True}}
     quad = TRI + TRI[-1:]
-    tri = render(tmp, "tri", shape_doc(shape("polygon", TRI, "f"), styles=styles))
+    render(tmp, "tri", shape_doc(shape("polygon", TRI, "f"), styles=styles))
     render(tmp, "tri_quad", shape_doc(shape("polygon", quad, "f"), styles=styles))
-    if tri is not None and len(colours(tmp, "tri")) <= len(colours(tmp, "tri_quad")):
-        fail("an unclipped 3-point polygon drew no antialiased edge beyond the scanline fill's")
     boxed = {"t": "box", "w": 100, "h": 100, "s": "round"}
-    same(tmp, "tri_clipped", shape_doc(dict(boxed, children=[shape("polygon", TRI, "f")]), styles=styles),
-         shape_doc(dict(boxed, children=[shape("polygon", quad, "f")]), styles=styles),
-         "a clipped 3-point polygon left the scanline fill")
+    _, clipped = same(tmp, "tri_clipped",
+                      shape_doc(dict(boxed, children=[shape("polygon", TRI, "f")]), styles=styles),
+                      shape_doc(dict(boxed, children=[shape("polygon", quad, "f")]), styles=styles),
+                      "a clipped 3-point polygon left the scanline fill")
+    if clipped is None:
+        return
+    if len(colours(tmp, "tri_clipped_b")) != 2:
+        fail("a clipped polygon drew a colour besides its fill and the background")
+    for name in ("tri", "tri_quad"):
+        if len(colours(tmp, name)) <= 2:
+            fail(f"{name}: an unclipped polygon drew no antialiased edge")
 
 
 def test_polar(tmp):

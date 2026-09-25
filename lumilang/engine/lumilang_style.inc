@@ -1796,14 +1796,7 @@ static void line_fill_span_clipped(lv_layer_t *layer, const lv_draw_rect_dsc_t *
     }
 }
 
-/* @req UI-43 - a general, always-correct closed-polygon fill: `pt` are `n`
- * absolute points, in document order, closing the LAST back to the FIRST -
- * whatever shape results, no assumed box corners. The old rect-fast-path
- * (flat-bottom-wavy-top specific) is deliberately not carried forward.
- * One scanline row at a time, even-odd across every edge - the same
- * `line_fill_scanline()` UI-43 already had, already generic, just no
- * longer given a synthetic two-corner box to close with. `clip`: NULL for
- * an unclipped fill - line_fill_polygon()'s own comment. @req UI-48 */
+/* One row of an even-odd fill of `poly`, closing its last point to its first. @req UI-43 @req UI-48 */
 static void line_fill_scanline(lv_layer_t *layer, const lv_draw_rect_dsc_t *rdsc,
                                const lv_point_precise_t *poly, uint8_t np, int32_t y,
                                line_fill_clip_t *clip, const lv_area_t *win)
@@ -1867,11 +1860,7 @@ static void line_fill_clip_free(line_fill_clip_t *clip)
     lv_free(clip->buf);
 }
 
-/* `clip`: an already-built line_fill_clip_t (line_fill_clip_build() above),
- * or NULL for the plain unclipped fast path this function has always had -
- * never built or freed here, so a caller issuing several fills/strokes
- * against the same box's `clip` (line_draw_cb below) pays the mask's own
- * setup/teardown once, not once per call. @req UI-48 */
+/* `clip` is the caller's, built once per draw and never freed here; NULL is unclipped. @req UI-48 */
 static void line_fill_polygon(lv_layer_t *layer, const lv_point_precise_t *pt,
                               uint8_t n, lv_color_t color, line_fill_clip_t *clip)
 {
@@ -1939,15 +1928,24 @@ static int32_t line_fill_clip_of(lv_obj_t *line_obj, lv_area_t *out_area,
     return r;
 }
 
-/* Extracted out of line_draw_cb() to keep its own CCN under the gate - one
- * segment, clipped-stroke or plain lv_draw_line(), per `step`. `clip`:
- * already built once by the caller (line_draw_cb below), shared across
- * every segment this call draws - never rebuilt per segment. */
+static void line_seg(lv_layer_t *layer, lv_point_precise_t a, lv_point_precise_t b,
+                     lv_color_t color, int32_t width, bool round)
+{
+    lv_draw_line_dsc_t dsc;
+    lv_draw_line_dsc_init(&dsc);
+    dsc.p1 = a;
+    dsc.p2 = b;
+    dsc.color = color;
+    dsc.width = width;
+    dsc.round_start = round;
+    dsc.round_end = round;
+    lv_draw_line(layer, &dsc);
+}
+
+/* One segment per `step`, through the caller's `clip` when the shape is closed. */
 static void line_draw_segments(line_draw_t *ld, lv_layer_t *layer, const lv_area_t *area,
                                 lv_color_t track, uint8_t step, line_fill_clip_t *clip)
 {
-    /* Loop-invariant - the same decision on every segment this call draws,
-     * hoisted rather than re-derived `ld->n / step` times. */
     bool clip_strokes = clip && ld->closed;
     int32_t local_w = area->x2 - area->x1, local_h = area->y2 - area->y1;
     uint8_t segs = ld->closed ? ld->n : ld->n - 1;
@@ -1973,17 +1971,8 @@ static void line_draw_segments(line_draw_t *ld, lv_layer_t *layer, const lv_area
             }
             continue;
         }
-        lv_draw_line_dsc_t dsc;
-        lv_draw_line_dsc_init(&dsc);
-        dsc.p1.x = x1;
-        dsc.p1.y = y1;
-        dsc.p2.x = x2;
-        dsc.p2.y = y2;
-        dsc.color = track;
-        dsc.width = ld->width;
-        dsc.round_start = 1;
-        dsc.round_end = 1;
-        lv_draw_line(layer, &dsc);
+        line_seg(layer, (lv_point_precise_t) { x1, y1 }, (lv_point_precise_t) { x2, y2 },
+                 track, ld->width, true);
     }
 }
 
@@ -1998,6 +1987,22 @@ static void line_fill_triangle(lv_layer_t *layer, const lv_point_precise_t *pt, 
     lv_draw_triangle(layer, &d);
 }
 
+/* Stopgap for the scanline fill's stair-steps; the fix is per-row coverage in a custom draw task, #859. @req UI-50 */
+static void line_fill_edges(lv_layer_t *layer, const lv_point_precise_t *pt, uint8_t n, lv_color_t color)
+{
+    lv_area_t keep = layer->_clip_area;
+    for (uint8_t i = 0; i < n; i++) {
+        lv_point_precise_t a = pt[i], b = pt[(i + 1) % n];
+        lv_area_t seg = { (int32_t) LV_MIN(a.x, b.x), (int32_t) LV_MIN(a.y, b.y),
+                          (int32_t) LV_MAX(a.x, b.x), (int32_t) LV_MAX(a.y, b.y) };
+        if (!line_area_clip(&seg, &keep)) continue;
+        /* LVGL 9.6 culls a 1 px line on this box but paints past it, so unclipped a band seam differs from a full redraw. */
+        layer->_clip_area = seg;
+        line_seg(layer, a, b, color, 1, false);
+    }
+    layer->_clip_area = keep;
+}
+
 /* A clipped triangle stays on the scanline fill, the only path that honours `clip`. @req UI-43 @req UI-50 */
 static void line_fill(const line_draw_t *ld, lv_layer_t *layer, const lv_area_t *area, line_fill_clip_t *clip)
 {
@@ -2006,8 +2011,10 @@ static void line_fill(const line_draw_t *ld, lv_layer_t *layer, const lv_area_t 
         abs_pt[i].x = ld->pt[i].x + area->x1;
         abs_pt[i].y = ld->pt[i].y + area->y1;
     }
-    if (ld->n == 3 && !clip) line_fill_triangle(layer, abs_pt, ld->fill_color);
+    bool smooth = !clip && ld->n == 3;
+    if (smooth) line_fill_triangle(layer, abs_pt, ld->fill_color);
     else line_fill_polygon(layer, abs_pt, ld->n, ld->fill_color, clip);
+    if (!smooth && !clip && !ld->stroke) line_fill_edges(layer, abs_pt, ld->n, ld->fill_color);
 }
 
 /* Does anything this line paints reach the pass's clip? A band that misses
