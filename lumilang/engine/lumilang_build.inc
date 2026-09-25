@@ -429,7 +429,7 @@ static unsigned line_pt_expand_count(lumiv_t pts)
  * build_line_shape()'s own precedence (points, needle, ticks, route,
  * trend). Called before line_draw_init() creates the struct; `route`'s
  * real count is only known later, repeatedly, by route_take()
- * (lumilang_style.inc), so it gets the router's own hard ceiling
+ * (lumilang_route.inc), so it gets the router's own hard ceiling
  * (LUMILANG_ROUTE_CURVE_SEGMENTS + 1) instead of a guess. An ESTIMATE only:
  * every writer (build_line_points/ticks/trend, route_take) clamps against
  * ld->n_alloc, the real allocated count, so a mismatch here truncates a
@@ -463,12 +463,12 @@ static unsigned line_points_needed(ctx_t *c, lumiv_t node, bool closed)
 }
 
 /* Registered before apply_styles() runs, on purpose: apply_line_style()
- * (lumilang_style.inc) finds this draw state via line_draw_of(), which walks
+ * (lumilang_line_draw.inc) finds this draw state via line_draw_of(), which walks
  * the object's registered events - a class's `line_color`/`line_w` mutate
  * nothing if line_draw_cb was not registered yet. Pixels come later still,
  * once the box is laid out: line_layout(). @req UI-29
  *
- * `pt[]` (lumilang_style.inc) is sized here, once, to
+ * `pt[]` (lumilang_line_geom.inc) is sized here, once, to
  * line_points_needed()'s estimate; `ld` never moves after (no realloc),
  * so LVGL's event descriptors and a route/flow sibling's own reference to
  * it stay valid. @req UI-32 */
@@ -510,7 +510,7 @@ static bool line_pt_expr_refuse(ctx_t *c, bool report, const char *why)
 
 /* A `points` coordinate, or an `each` block's own `x`/`y`, written as
  * `{"expr": "..."}` (POC, UI-43), compiled - the source is desugared first
- * (`points_expr_desugar()`, lumilang_style.inc) so a unit suffix reaches
+ * (`points_expr_desugar()`, lumilang_line_geom.inc) so a unit suffix reaches
  * lumiexpr_compile() as an ordinary named-identifier reference. False for a
  * plain literal or a malformed object - `*out` uninitialized, the same
  * fall-back-to-0 cue a non-numeric literal already has. A compile (or
@@ -553,7 +553,7 @@ static expr_pool_entry_t *line_pt_coord_expr(ctx_t *c, lumiv_t coord, bool repor
 
 /* True: `e` needs its own re-evaluation trigger - `tick`, or a named
  * binding (a real state key OR a reserved geometry identifier, UI-43's
- * unit-suffix desugaring - `line_pt_expr_classify_names()`, lumilang_style.inc,
+ * unit-suffix desugaring - `line_pt_expr_classify_names()`, lumilang_line_geom.inc,
  * tells the two apart) - rather than being a one-off value baked into
  * `ld->pt[]` at build and never touched
  * again. @req UI-43 */
@@ -578,7 +578,7 @@ static uint8_t line_pt_note_dynamic(const lumiexpr_t *e, bool *any_tick, uint8_t
     /* `progress` forces the identical continuous-re-eval path a literal
      * `tick` token does, even though the compiler's own `uses_tick` never
      * saw that token - see line_pt_expr_uses_progress()'s own comment
-     * (lumilang_style.inc). A `progress`-only run (no `tick` anywhere in its
+     * (lumilang_line_geom.inc). A `progress`-only run (no `tick` anywhere in its
      * source) that skipped this would be evaluated once at build and
      * never touched again - silently frozen. @req UI-44 */
     *any_tick |= e->uses_tick || line_pt_expr_uses_progress(e);
@@ -812,7 +812,7 @@ static void build_line_rotate(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
 }
 
 /* A shape's vertices, kept as the document states them (src[]) until
- * line_layout() (lumilang_style.inc) turns them into pixels of the laid-out box.
+ * line_layout() (lumilang_line_draw.inc) turns them into pixels of the laid-out box.
  * A coordinate may also be `{"expr":...}` (UI-43), read on the same 0-100
  * scale - see line_pt_coord_expr()/line_pt_coord_dynamic() above for the
  * classification this function seeds ld->pt_expr[] from. @req UI-29 @req UI-50 */
@@ -858,8 +858,8 @@ static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
 
 /* `needle`'s closed set (lumilang.schema.json), read once here at the value
  * the document (or its state, at render time) states; line_layout() and
- * every frame of a sweep (line_needle_anim_exec_cb(), lumilang.c) place it
- * through line_needle_point() (lumilang_style.inc). @req UI-30 */
+ * every frame of a sweep (anim_apply(), lumilang_motion.inc) place it
+ * through line_needle_point() (lumilang_dial.inc). @req UI-30 */
 /* `value`'s own min/max, the $defs/binding shape arc's/bar's `value`
  * already carries - build()'s own `--- value and text ---` section
  * reads them the identical way, just off a different key. Split out of
@@ -891,7 +891,7 @@ static void build_line_needle(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
 }
 
 /* `ticks`'s closed set: `count` independent radial segments, evenly spaced
- * across `from`..`to` (line_tick_angle(), lumilang_style.inc) and each drawn
+ * across `from`..`to` (line_tick_angle(), lumilang_dial.inc) and each drawn
  * `inner` to `outer` (line_polar_point(), same file) - never a connected
  * polyline (ld->paired, read by line_draw_cb()). Nothing stated here is a
  * bound value; line_layout() places them. @req UI-32 */
@@ -1180,7 +1180,7 @@ static void size_default(lumiv_t wv, lumiv_t hv, int32_t dw, int32_t dh,
  * this point in the translation unit (same as the `value` block below); the
  * `expr` arm instead calls the shared, earlier-declared `bound_expr_value()`
  * (lumilang_internal.h), so the two never drift. A shape's points follow a
- * patched `h` (line_layout(), lumilang_style.inc). @req UI-41 */
+ * patched `h` (line_layout(), lumilang_line_draw.inc). @req UI-41 */
 /* `c->in_repeat` (UI-51) supplies the real `i`/`total`; 0/0 otherwise, the
  * pair lumilangcheck.js's refusal makes moot there. `lumip_repeat_pack()`
  * (lumilang_prop.inc) keeps the same pair for the patch pass, since every
@@ -1366,7 +1366,7 @@ static void apply_kind_part_styles(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
          * suppressed the same way `container` (below) suppresses it for a
          * row/col/button - a line paints a stroke, nothing behind it.
          * line_draw_init() registers the draw state HERE, before
-         * apply_styles() runs below: apply_line_style() (lumilang_style.inc)
+         * apply_styles() runs below: apply_line_style() (lumilang_line_draw.inc)
          * has to find it already registered to override its default stroke.
          * `points` is filled in once the box is sized - build_line_points(),
          * near lv_obj_set_size() below. @req UI-29 */

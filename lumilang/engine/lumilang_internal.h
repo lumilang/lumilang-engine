@@ -298,7 +298,7 @@ static double ctx_expr_lookup(void *user, const char *name, unsigned len, bool *
 }
 
 /* ctx_or_binding_lookup() for a caller with no `ctx_t` - a `line`'s tick
- * and resize re-evaluation (lumilang_style.inc), passing the line's own
+ * and resize re-evaluation (lumilang_line_draw.inc), passing the line's own
  * captured repeat identity (`binding` lumiv_none() outside a `repeat`).
  * Defined in lumilang.c once `s_state_owned` exists.
  *

@@ -500,7 +500,7 @@ static double lumiexpr_rand01(double seed)
     return (double) lumiexpr_hash_u32(x) / 4294967296.0;   /* / 2^32 */
 }
 
-/* Not M_PI: see line_polar_point() (lumilang_style.inc) - glibc/POSIX, not
+/* Not M_PI: see line_polar_point() (lumilang_dial.inc) - glibc/POSIX, not
  * strict C99, and this file builds under ESP-IDF's newlib too. Restated
  * because this part cannot read that one's `static` constant. */
 #define LUMIEXPR_PI 3.14159265358979323846

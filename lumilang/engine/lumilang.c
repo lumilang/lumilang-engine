@@ -14,7 +14,7 @@
 #include "esp_log.h"
 #include "luminode.h"
 
-/* `clip`'s own masked fill (lumilang_style.inc's line_fill_span_clipped(),
+/* `clip`'s own masked fill (lumilang_line_draw.inc's line_fill_span_clipped(),
  * @req UI-48) reaches past LVGL's public draw headers into its software
  * renderer backend - the only one this project ever links
  * (LV_USE_DRAW_SW=1) - for the same per-scanline rounded-rect mask LVGL's
@@ -51,6 +51,11 @@ static const char *TAG = "lumilang";
 #include "lumilang_prop.inc"
 #include "lumilang_layout.inc"
 #include "lumilang_expr.inc"
+#include "lumilang_line_geom.inc"
+#include "lumilang_dial.inc"
+#include "lumilang_flow.inc"
+#include "lumilang_route.inc"
+#include "lumilang_line_draw.inc"
 #include "lumilang_style.inc"
 #include "lumilang_action.inc"
 #include "lumilang_virt.inc"
@@ -166,6 +171,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
      * is still alive here. */
     when_memo_clear();
     route_registry_reset();
+    line_frame_hook();
     /* Screen path only. A sheet leaves the recording alone: clearing it here
      * would mean pulling down the settings sheet cost the screen its fast
      * path. */
@@ -250,7 +256,7 @@ static size_t s_doc_len;
 
 /* lumilang_internal.h's forward declaration, defined here now that
  * s_state_owned exists. A `line`'s tick/resize re-evaluation
- * (lumilang_style.inc) has no ctx_t of its own and reads whatever state last
+ * (lumilang_line_draw.inc) has no ctx_t of its own and reads whatever state last
  * committed instead. Safe: neither runs nested inside fast_patch()'s own
  * synchronous call, so neither observes a state mid-commit. @req UI-43 */
 static double lumilang_live_state_lookup(lumiv_t binding, int32_t repeat_i,
@@ -264,82 +270,8 @@ static double lumilang_live_state_lookup(lumiv_t binding, int32_t repeat_i,
     return lumiv_num_lookup(state, name, len, found);
 }
 
-static ease_slot_t *ease_find(uint16_t binding, int32_t inst)
-{
-    for (ease_slot_t *s = s_ease; s < s_ease + s_n_ease; s++)
-        if (s->binding == binding && s->inst == (uint8_t) inst) return s;
-    return NULL;
-}
-
-static void ease_track(uint16_t binding, int32_t inst, double v, bool name)
-{
-    if (ease_find(binding, inst)) return;
-    if (s_n_ease >= LUMILANG_EASE_SLOTS) {
-        ESP_LOGD(TAG, "more than %d eased bindings: the rest snap", LUMILANG_EASE_SLOTS);
-        return;
-    }
-    /* Moves every slot, an animation's var: only a recording build, after lumip_anims_stop(). */
-    if (s_ease_mode != EASE_TRACK) return;
-    ease_slot_t *grown = realloc(s_ease, (s_n_ease + 1u) * sizeof *s_ease);
-    if (!grown) {
-        ESP_LOGW(TAG, "no memory for an eased binding: it snaps");
-        return;
-    }
-    s_ease = grown;
-    s_ease[s_n_ease++] = (ease_slot_t) {
-        .from = (float) v, .to = (float) v, .last_ms = lv_tick_get(),
-        .binding = binding, .p = EASE_SPAN, .inst = (uint8_t) inst, .name = name };
-}
-
-static double ease_now(const ease_slot_t *s)
-{
-    return s->from + (double) (s->to - s->from) * s->p / EASE_SPAN;
-}
-
-/* `"follow"` is the follow role; an object's curve and ms default to the value role's. */
-static lumilang_motion_t ease_motion(ease_slot_t *s)
-{
-    lumilang_display_t d = lumilang_theme_cfg()->display;
-    uint32_t period = follow_step(&s->last_ms, &s->interval_ms);
-    lumiv_t spec = lumiv_get(lumiv_of(s_doc_owned, s->binding), LUMIK_EASE);
-    if (lumiv_is_str(spec)) return lumilang_motion_for(LUMILANG_MOTION_FOLLOW, d, period);
-    lumilang_curve_t curve = LUMILANG_ROLE_VALUE_CURVE;
-    char name[16];
-    lumilang_curve_from(lumiv_text(lumiv_get(spec, LUMIK_CURVE), name, sizeof name), &curve);
-    int32_t ms = lumiv_int(lumiv_get(spec, LUMIK_MS), LUMILANG_ROLE_VALUE_MS);
-    return lumilang_motion_eased(d, curve, ms > 0 ? (uint32_t) ms : 0);
-}
-
-/* From where the value is now, not where the last sweep was headed. */
-static void ease_retarget(ease_slot_t *s, double to)
-{
-    double from = ease_now(s);
-    lumilang_motion_t m = ease_motion(s);
-    lv_anim_delete(s, ease_exec_cb);
-    s->from = (float) from;
-    s->to = (float) to;
-    s->p = m.ms ? 0 : EASE_SPAN;
-    if (m.ms) anim_run(s, ease_exec_cb, 0, EASE_SPAN, m, 0);
-}
-
-static double ease_live(uint16_t binding, int32_t inst, double raw)
-{
-    ease_slot_t *s = s_ease_mode == EASE_OFF ? NULL : ease_find(binding, inst);
-    if (s && (float) raw != s->to) ease_retarget(s, raw);
-    return s ? ease_now(s) : raw;
-}
-
-/* An eased frame runs between patches, so the slot's target is `el` already. */
-static double ease_name(uint16_t entry, int32_t inst, lumiv_t el)
-{
-    if (s_ease_mode == EASE_FRAME) {
-        const ease_slot_t *s = ease_find(entry, inst);
-        if (s) return ease_now(s);
-    }
-    double raw = lumiv_dbl(el);
-    if (s_ease_mode == EASE_TRACK) ease_track(entry, inst, raw, true);
-    return ease_live(entry, inst, raw);
-}
+/* Ease slots and animated values: after the retained document ease_motion() reads. */
+#include "lumilang_motion.inc"
 
 /* on_screen_deleted() is the only caller and carries the argument for why each
  * of these is safe to let go there. */
@@ -456,257 +388,6 @@ static int32_t bound_value_it(const ctx_t *c, lumiv_t val, int32_t i, int32_t to
 static int32_t bound_value(const ctx_t *c, lumiv_t val)
 {
     return bound_value_it(c, val, 0, 0);
-}
-
-/* @req UI-28 - the seconds ring sweeps between ticks rather than jumping.
- *
- * `lv_arc_set_value()` has no `LV_ANIM_ON` path the way bar/slider do (there
- * is no `lv_arc_set_value_with_anim()` in this LVGL), so an arc that should
- * move smoothly needs its own `lv_anim_t`. Retargeting is what makes this
- * safe to call on every patch rather than only when nothing was already
- * animating: `lv_anim_start()`'s own `early_apply` (default on) tears down a
- * prior animation on the same (var, exec_cb) pair before starting the new
- * one, picking up from wherever the arc actually is - the same "read the
- * widget, not a remembered value" rule `fast_patch()` already applies to
- * everything else. Measured (research/neon-watchface.md §9.2): at most one
- * animation is ever running against a given arc.
- *
- * THE COST IS NOT ~5% - that figure was a bare, unstyled probe arc measured
- * without a real redraw in the loop, and it does not survive contact with
- * the shipped, styled, 166px halo arc under the render mode the board
- * actually uses (`RENDER_MODE_PARTIAL`, not the `_FULL` two host rigs used
- * first). Reconciled measurement: research/neon-watchface.md §9 (the
- * `RENDER_MODE_FULL` host rig this branch's own `tick_bracket` used, ~20x)
- * and research/arc-glow-options.md §5 (a second, independent
- * `RENDER_MODE_PARTIAL` probe matching the board's own banded buffers,
- * 5.73x guarded / 24.0x unguarded) agree on the mechanism and disagree only
- * on the render-mode-dependent multiplier - a real redraw costs about the
- * same whether the arc moved 1 degree or 60, so animating at 30fps instead
- * of patching once a second is several times the redraw count and several
- * times the cost, not a percentage add-on. See UI-28's own `need` for the
- * number this shipped with.
- *
- * The guard below is arc-glow-options.md §5's own finding, folded in here
- * rather than left as follow-up: `lv_arc_set_end_angle()` invalidates and
- * redraws even when the angle it was just given is the one it already has
- * (no early-return in that LVGL version), and at 30fps a slow sweep spends
- * most of its frames re-asserting a value that already rounds to the same
- * arc angle - four frames in five, on a 60-second dial. Skipping the LVGL
- * call entirely when the wrapped value has not moved since the last frame
- * measured 4.2x (312M -> 74.6M Ir/minute, same report) and costs nothing the
- * discrete path did not already pay for (fast_patch's own outer guard does
- * the same check once a second; this is that check run once a frame).
- *
- * The exec_cb takes the arc's own configured range (`lv_arc_get_min/max_
- * value()`) and wraps into it with modulo arithmetic, which is what makes
- * a minute turning (59 -> 0) sweep forward through the top of the dial
- * instead of animating backward across the whole ring: fast_patch() below
- * picks whichever direction - forward or backward - covers fewer steps
- * around the range, so a same-direction run of values also still animates
- * in the direction it has been moving. */
-
-/* The two closed-loop-sweep questions every widget that can wrap asks -
- * arc's and a line needle's. Shared rather than duplicated per widget kind:
- * a fix to either belongs in one place, not found and reapplied in as many
- * kinds as bind a value onto a loop. @req UI-28 @req UI-30 */
-
-/* Where a value sits once wrapped into [min, min+range) - the exec_cb's
- * per-frame question. */
-static int32_t wrap_into_range(int32_t v, int32_t min, int32_t range)
-{
-    return range > 0 ? ((v - min) % range + range) % range + min : min;
-}
-
-/* Which of the two directions around the loop from `old` to `v` is
- * shorter - the retarget's own question, asked once per animation start. */
-static int32_t shortest_target(int32_t old, int32_t v, int32_t range)
-{
-    if (range <= 0) return v;
-    int32_t fwd = ((v - old) % range + range) % range;
-    int32_t bwd = range - fwd;
-    return (fwd <= bwd) ? old + fwd : old - bwd;
-}
-
-/* Two getter calls, needed at both ends of the animation - the sweep's
- * shorter-direction choice and the exec_cb's per-frame wrap. One place. */
-static void arc_range(lv_obj_t *obj, int32_t *min, int32_t *range)
-{
-    *min = lv_arc_get_min_value(obj);
-    *range = lv_arc_get_max_value(obj) - *min;
-}
-
-/* Whether this arc IS its own full circle, the same way
- * lumilang_style.inc's apply_arc_sweep() decides it at build time:
- * `arc_from == arc_to` sets exactly `lv_arc_set_bg_angles(o, 0, 360)`;
- * anything else is a real partial arc with a drawn gap between its ends.
- * Wraparound only makes sense on the former - a partial arc's "short way
- * around" runs straight across the gap nothing is drawn in, which is a
- * silently broken animation the moment a face configures one. Read back
- * from the widget rather than cached, matching every other read in this
- * file's "the widget is the truth" rule. */
-static bool arc_is_full_circle(lv_obj_t *obj)
-{
-    return (int32_t) lv_arc_get_bg_angle_end(obj)
-         - (int32_t) lv_arc_get_bg_angle_start(obj) == 360;
-}
-
-/* @req UI-30 - a `line` needle's closed loop: `from`==`to`, the convention
- * line_sweep_angle()'s comment documents. requirements/UI-30.md's 2026-09-10
- * addendum has the bug a needle without this gate produced. */
-static bool line_needle_is_full_circle(const line_draw_t *ld)
-{
-    return ld->n_from == ld->n_to;
-}
-
-/* @req UI-28 @req UI-30 @req UI-31 - the one bridge every animated value
- * crosses. `var` is the lumip_entry_t, so one exec_cb serves every kind and a
- * retarget on the same entry replaces the sweep in flight (lv_anim_start()'s
- * own early_apply); the loop a kind wraps on is data, not a second copy of
- * the wrap. Three copies of this once disagreed - UI-30's needle shipped
- * without the wraparound UI-28's arc had. */
-static line_draw_t *entry_line(const lumip_entry_t *e)
-{
-    return e->kind == LUMIP_VALUE_LINE_NEEDLE || e->kind == LUMIP_VALUE_LINE_FLOW
-           ? line_draw_of(e->obj) : NULL;
-}
-
-static int32_t entry_loop(const lumip_entry_t *e, int32_t *min)
-{
-    int32_t range = 0, m = 0;
-    switch (e->kind) {
-    case LUMIP_VALUE_ARC:
-        if (arc_is_full_circle(e->obj)) arc_range(e->obj, &m, &range);
-        break;
-    case LUMIP_VALUE_LINE_NEEDLE: {
-        const line_draw_t *ld = entry_line(e);
-        if (ld && line_needle_is_full_circle(ld)) {
-            m = ld->n_min;
-            range = ld->n_max - ld->n_min;
-        }
-        break;
-    }
-    default:
-        break;
-    }
-    if (min) *min = m;
-    return range;
-}
-
-static int32_t entry_wrap(const lumip_entry_t *e, int32_t v)
-{
-    int32_t min;
-    int32_t range = entry_loop(e, &min);
-    return range > 0 ? wrap_into_range(v, min, range) : v;
-}
-
-static void anim_exec_cb(void *var, int32_t v);
-
-/* Where the widget visibly is: a sweep in flight answers from LVGL's own
- * running animation, a settled widget from its getter, and a line needle -
- * a plain lv_obj with no getter of its own - from the value it last drew. */
-static int32_t entry_live(const lumip_entry_t *e)
-{
-    lv_anim_t *a = lv_anim_get((void *) e, anim_exec_cb);
-    if (a) return a->current_value;
-    switch (e->kind) {
-    case LUMIP_VALUE_ARC:    return lv_arc_get_value(e->obj);
-    case LUMIP_VALUE_BAR:    return lv_bar_get_value(e->obj);
-    case LUMIP_VALUE_SLIDER: return lv_slider_get_value(e->obj);
-    case LUMIP_VALUE_LINE_NEEDLE: {
-        const line_draw_t *ld = entry_line(e);
-        return ld ? ld->cur_value : e->anim_target;
-    }
-    default:              return e->anim_target;
-    }
-}
-
-static void anim_apply(lumip_entry_t *e, int32_t v)
-{
-    int32_t out = entry_wrap(e, v);
-    switch (e->kind) {
-    case LUMIP_VALUE_ARC:
-        /* research/arc-glow-options.md 5's 4.2x guard: most frames of a slow
-         * sweep round to the value already on screen. */
-        if (lv_arc_get_value(e->obj) != out) lv_arc_set_value(e->obj, out);
-        break;
-    case LUMIP_VALUE_LINE_NEEDLE: {
-        line_draw_t *ld = entry_line(e);
-        if (!ld || !ld->has_needle) return;
-        ld->cur_value = out;
-        line_layout(ld);
-        line_needle_point(ld->lay_w, ld->lay_h, ld->n_min, ld->n_max, ld->n_from,
-                          ld->n_to, ld->n_length, out, &ld->pt[0], &ld->pt[1]);
-        lv_obj_invalidate(ld->self);
-        break;
-    }
-    case LUMIP_VALUE_BAR:    lv_bar_set_value(e->obj, out, LV_ANIM_OFF);    break;
-    case LUMIP_VALUE_SLIDER: lv_slider_set_value(e->obj, out, LV_ANIM_OFF); break;
-    default:
-        break;
-    }
-}
-
-static void anim_exec_cb(void *var, int32_t v)
-{
-    anim_apply((lumip_entry_t *) var, v);
-}
-
-/* @req UI-35 `follow` - a value retargeted at a steady period (a seconds
- * ring) sweeps for exactly that period. Two intervals of history per
- * value, kept for the few values on a screen that ever retarget, not per
- * entry: the entry stays twelve bytes. A third such value gets the value
- * role, which is a shorter sweep and not a wrong one. */
-#define LUMILANG_FOLLOW_SLOTS 2
-static struct { uint8_t idx, used; uint16_t interval_ms; uint32_t last_ms; }
-    s_follow[LUMILANG_FOLLOW_SLOTS];
-
-static uint32_t follow_period_of(const lumip_entry_t *e)
-{
-    uint8_t idx = (uint8_t) (e - s_fp);
-    uint32_t now = lv_tick_get();
-    int slot = -1;
-    for (int i = 0; i < LUMILANG_FOLLOW_SLOTS; i++) {
-        if (s_follow[i].used && s_follow[i].idx == idx) { slot = i; break; }
-        if (!s_follow[i].used && slot < 0) slot = i;
-    }
-    if (slot < 0) return 0;
-    if (!s_follow[slot].used) {
-        s_follow[slot].used = 1;
-        s_follow[slot].idx = idx;
-        s_follow[slot].interval_ms = 0;
-        s_follow[slot].last_ms = now;
-        return 0;
-    }
-    return follow_step(&s_follow[slot].last_ms, &s_follow[slot].interval_ms);
-}
-
-static void anim_retarget(lumip_entry_t *e, int32_t v)
-{
-    int32_t old = entry_wrap(e, entry_live(e));
-    int32_t target = shortest_target(old, v, entry_loop(e, NULL));
-    lumilang_motion_t m = {0, LUMILANG_CURVE_STEP};
-    if (!(e->flags & LUMIP_SNAP)) {
-        m = lumilang_motion_for(LUMILANG_MOTION_FOLLOW, lumilang_theme_cfg()->display,
-                             follow_period_of(e));
-    }
-    if (m.ms == 0) {
-        lv_anim_delete(e, anim_exec_cb);
-        anim_apply(e, target);
-        return;
-    }
-    anim_run(e, anim_exec_cb, old, target, m, 0);
-}
-
-/* The var is the entry, not the widget, so LVGL does not stop these when a
- * widget goes: stop them before a rebuild can free what a frame would touch. */
-static void lumip_anims_stop(void)
-{
-    for (int i = 0; i < s_n_fp; i++) lv_anim_delete(&s_fp[i], anim_exec_cb);
-    for (int i = 0; i < s_n_ease; i++) lv_anim_delete(&s_ease[i], ease_exec_cb);
-    free(s_ease);
-    s_ease = NULL;
-    s_n_ease = 0;
-    memset(s_follow, 0, sizeof s_follow);
 }
 
 /* anim_target is the last value asked for, so an unrelated field patching
