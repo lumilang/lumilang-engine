@@ -8,8 +8,7 @@ change every frame too and are not part of the claim.
 
     python3 sweep.py --harness ../../render_harness/build/render_harness
 
-Requires Pillow (`apt-get install python3-pil` in a lab; not a project
-dependency - this script is a one-off measurement, not shipped code).
+Requires Pillow, which a tinylab carries (k8s/esp32-lab/tiny-template.yml).
 """
 import argparse
 import hashlib
