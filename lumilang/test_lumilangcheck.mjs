@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import * as fc from "./lumilangcheck.js";
+import * as fnames from "./lumilangnames.js";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.dirname(HERE);
@@ -13,8 +14,8 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
 const bad = [];
 const fail = (msg) => bad.push(msg);
 const problems = (fn, doc, ...args) => { const out = []; fn(doc, ...args, out); return out; };
-const kinds = (p) => new Set(p.map(([k]) => k));
-const says = (p, text, kind = null) => p.some(([k, m]) => m.includes(text) && (kind === null || k === kind));
+const kinds = (p) => new Set(p.map(fc.label));
+const says = (p, text, kind = null) => p.some((f) => fc.line(f).includes(text) && (kind === null || fc.label(f) === kind));
 const MANIFEST = json(`${HERE}/manifest.example.json`);
 const FIXTURES = fs.readdirSync(`${HERE}/fixtures`).filter((f) => f.endsWith(".lumi.json")).sort()
   .map((f) => `${HERE}/fixtures/${f}`);
@@ -49,7 +50,7 @@ function testCorpusIsSendable() {
       fail(`${path.relative(ROOT, p)}: lumilangcheck threw: ${e.stack || e.message}`);
       continue;
     }
-    const fatal = found.filter(([k]) => k !== "info" && k !== "warn");
+    const fatal = found.filter((f) => f.severity === "error");
     if (fatal.length) fail(`${path.relative(ROOT, p)}: refused: ${JSON.stringify(fatal)}`);
   }
 }
@@ -58,7 +59,7 @@ function testCorpusIsSendable() {
 function testSwipeRules() {
   const doc = (swipe) => ({ lumilang: 1, id: "s", on: { swipe }, root: { type: "label", text: "x" } });
   const ok = fc.check(doc({ left: { emit: "page.next" }, up: { emit: "drawer" } }), { manifest: MANIFEST });
-  if (ok.some(([k]) => k !== "info" && k !== "warn")) fail(`a left/up swipe is sendable: ${JSON.stringify(ok)}`);
+  if (ok.some((f) => f.severity === "error")) fail(`a left/up swipe is sendable: ${JSON.stringify(ok)}`);
   if (!says(ok, "takes system home", "info")) fail("a claimed up swipe says it takes home");
   for (const [swipe, why] of [[{ down: { emit: "x" } }, "down is the panel's"],
                               [{ left: { emit: { $: "v" } } }, "a swipe verb is literal"],
@@ -74,24 +75,23 @@ function testSwipeRules() {
   }
 }
 
-const WHERE = /^([A-Za-z_][\w-]*(?:\/[\w-]+)*)(?:(?:\.[A-Za-z_]\w*|\[\d+\])*)(?:\.\.\d+)?: /;
-
-/* What a finding names - a path, a style or a state key - exists; an editor has somewhere to put it. */
-function anchored(doc, state, msg) {
-  const w = WHERE.exec(msg);
-  if (w) {
+/* What a finding names - a node path and property, a token inside its `expr`, a style or a state key - exists; an editor has somewhere to put it. */
+function anchored(doc, state, f) {
+  if (f.path) {
     let v = doc;
-    for (const seg of w[1].split("/")) {
+    for (const seg of f.path.split("/")) {
       if (v && typeof v === "object" && seg in v) v = v[seg];
       else if (/^\d+$/.test(seg) && Array.isArray(v?.children)) v = v.children[Number(seg)];
       else return false;
     }
-    return v !== undefined;
+    for (const seg of f.property || []) {
+      if (!(v && typeof v === "object" && seg in v)) return false;
+      v = v[seg];
+    }
+    return v !== undefined && (!f.token || (typeof v.expr === "string" && f.token.at < f.token.end && f.token.end <= v.expr.length));
   }
-  const named = /^(style|state) '([^']+)'/.exec(msg);
-  if (!named) return false;
-  const [, what, name] = named;
-  return what === "style" ? !!doc.classes && name in doc.classes : !!state && name in state;
+  if (f.style) return !!doc.classes && f.style in doc.classes;
+  return !!f.state && !!state && f.state in state;
 }
 
 /* @req WEB-12 */
@@ -100,13 +100,66 @@ function testEveryFindingIsLocated() {
     const st = stateFile || p.replace(/\.lumi\.json$/, ".state.json");
     const state = fs.existsSync(st) ? json(st) : null;
     const doc = json(p);
-    for (const [kind, msg] of fc.check(doc, { manifest: MANIFEST, state })) {
-      if (!anchored(doc, state, msg)) fail(`${path.relative(ROOT, p)}: [${kind}] names no node, style or state key: ${msg}`);
+    for (const f of fc.check(doc, { manifest: MANIFEST, state })) {
+      if (!anchored(doc, state, f)) fail(`${path.relative(ROOT, p)}: [${fc.label(f)}] names no node, style or state key: ${fc.line(f)}`);
     }
   }
-  const lone = { lumilang: 1, id: "t", root: { type: "col", children: [{ type: "label", text: "x" }] } };
-  if (anchored(lone, null, "a document-level remark") || anchored(lone, null, "root/5: gone") || !anchored(lone, null, "root/0: here")) {
-    fail("anchored() must refuse a finding with no anchor or a path that resolves to nothing");
+  const lone = { lumilang: 1, id: "t", root: { type: "col", children: [{ type: "label", text: "x", height: { expr: "ab" } }] } };
+  if (anchored(lone, null, { message: "a document-level remark" }) || anchored(lone, null, { path: "root/5" })
+    || anchored(lone, null, { path: "root/0", property: ["nope"] }) || anchored(lone, null, { path: "root/0", property: ["height"], token: { at: 1, end: 3 } })
+    || !anchored(lone, null, { path: "root/0", property: ["height"], token: { at: 0, end: 2 } })) {
+    fail("anchored() must refuse a finding with no anchor, or a path, property or token that resolves to nothing");
+  }
+}
+
+/* A finding carries severity, rule, node path, property and the token inside its expression; the CLI line is built from them. @req WEB-12 */
+function testStructuredFindings() {
+  const doc = { lumilang: 1, id: "t", root: { type: "box", children: [
+    { type: "label", text: "a", at: { x: { expr: "i * 3 +" }, y: 0 } },
+    { type: "box", height: { expr: "4 + tick" } }] } };
+  const found = fc.check(doc);
+  const at = found.find((f) => f.message === "unexpected end of expression");
+  const want = { severity: "error", rule: "schema", where: "root/0.at.x", path: "root/0", property: ["at", "x"], token: { at: 7, end: 7 } };
+  if (!at || Object.entries(want).some(([k, v]) => JSON.stringify(at[k]) !== JSON.stringify(v)) || at.data?.code !== "end") {
+    fail(`an at expression's syntax error: ${JSON.stringify(at)}, want ${JSON.stringify(want)}`);
+  }
+  const tick = found.find((f) => /references 'tick'/.test(f.message));
+  if (!tick || fc.line(tick) !== `root/1: ${tick.message}` || JSON.stringify(tick.property) !== '["height"]' || JSON.stringify(tick.token) !== '{"at":4,"end":8}') {
+    fail(`a bound height reading tick is marked on the tick: ${JSON.stringify(tick)}`);
+  }
+  const typo = fc.check({ lumilang: 1, id: "t", root: { type: "label", txet: "a" } })[0];
+  if (typo?.path !== "root/txet" || typo.data?.code !== "unknown-property" || typo.data.name !== "txet") fail(`a schema finding carries its fault: ${JSON.stringify(typo)}`);
+  const dup = fc.check({ lumilang: 1, id: "t", root: { type: "col", children: [{ type: "box", id: "a" }, { type: "box", id: "a" }] } })
+    .find((f) => f.data?.code === "duplicate-id");
+  if (dup?.path !== "root/1" || dup.related?.path !== "root/0") fail(`a duplicate id points at its first use: ${JSON.stringify(dup)}`);
+  const inline = fc.check({ lumilang: 1, id: "t", root: { type: "box", style: { from: 10 } } }).find((f) => f.rule === "arc");
+  if (fc.line(inline || {}) !== `root.style: ${inline?.message}` || inline.path !== "root" || inline.property?.[0] !== "style") {
+    fail(`a class finding on an inline style is named by its node: ${JSON.stringify(inline)}`);
+  }
+}
+
+/* One context table decides which rule names an expression may read where. @req WEB-12 */
+function testExpressionContexts() {
+  const line = (points) => ({ lumilang: 1, id: "t", root: { type: "line", width: 100, height: 100, points } });
+  const errs = (d) => fc.check(d).filter((f) => f.severity === "error").map(fc.line);
+  const each = { each: { count: 4, period: 1000, x: { expr: "i * 10 + progress * 5" }, y: { expr: "50% + 2vw" } } };
+  if (errs(line([each, [0, 0]])).length) fail(`\`progress\` in a points each block with a period is valid: ${errs(line([each, [0, 0]]))}`);
+  if (!errs(line([[{ expr: "progress * 100" }, 0], [0, 0]])).some((m) => m.includes("only an `each` block's `period` binds"))) {
+    fail("`progress` in a plain points coordinate is refused");
+  }
+  const bound = (expr) => errs({ lumilang: 1, id: "t", root: { type: "box", height: { expr } } });
+  for (const name of ["progress", "vw", "tick", "i"]) if (!bound(`${name} * 2`).length) fail(`a bound height reading '${name}' is refused`);
+  if (bound("level * 2").length || bound("constructor * 2").length) fail("a bound height reading a state key, even one named like an Object member, is not refused");
+  const at = (expr) => errs({ lumilang: 1, id: "t", root: { type: "box", children: [{ type: "label", text: "a", at: { x: { expr }, y: 0 } }] } });
+  if (!at("tick").length || !at("level").length) fail("`at` reads neither `tick` nor a state key");
+}
+
+/* lumilangnames.js groups names.json's words; a word it names is one the format defines. @req FMT-4 */
+function testNames() {
+  const names = json(`${HERE}/names.json`);
+  const all = new Set([...names.keys, ...names.values]);
+  for (const [group, words] of Object.entries(fnames)) {
+    for (const w of words) if (!all.has(w)) fail(`lumilangnames.js ${group}: '${w}' is not in names.json`);
   }
 }
 
@@ -162,8 +215,8 @@ function testDepthRule() {
   if (problems(fc.checkDepth, chain(1)).length) fail("a one-level lumilang document must not be refused for depth");
   const deep = chain(limit), d = fc.jsonDepth(deep);
   const p = problems(fc.checkDepth, deep);
-  if (!p.some(([, m]) => anchored(deep, null, m))) fail(`the depth finding must name the path it nests down: ${JSON.stringify(p)}`);
-  if (!p.some(([, m]) => m.includes(String(d)) && m.includes(String(limit)))) fail(`a document past LUMINODE_MAX_DEPTH must be refused naming ${d} and ${limit}; got ${JSON.stringify(p)}`);
+  if (!p.some((f) => anchored(deep, null, f))) fail(`the depth finding must name the path it nests down: ${JSON.stringify(p)}`);
+  if (!p.some((f) => f.message.includes(String(d)) && f.message.includes(String(limit)))) fail(`a document past LUMINODE_MAX_DEPTH must be refused naming ${d} and ${limit}; got ${JSON.stringify(p)}`);
 }
 
 function testEachRules() {
@@ -196,8 +249,8 @@ function testRepeatRules() {
   if (!says(problems(fc.checkRepeat, inEach), "nested")) fail("a `repeat` inside an `each` row template must be refused by name");
   if (fc.countNodes(ok.root) !== 4) fail(`repeat budget counts template x count: expected 4, got ${fc.countNodes(ok.root)}`);
   const outside = { lumilang: 1, id: "t", root: { type: "col", children: [{ type: "box", id: "b", width: 10, height: { expr: "i" } }] } };
-  if (!kinds(problems(fc.checkHExpr, outside)).has("schema")) fail("an h-expr referencing `i` outside any repeat must be refused");
-  if (problems(fc.checkHExpr, ok).length) fail(`an h-expr referencing \`i\` under a repeat must not be refused: ${JSON.stringify(problems(fc.checkHExpr, ok))}`);
+  if (!kinds(problems(fc.checkExprs, outside)).has("schema")) fail("an h-expr referencing `i` outside any repeat must be refused");
+  if (problems(fc.checkExprs, ok).length) fail(`an h-expr referencing \`i\` under a repeat must not be refused: ${JSON.stringify(problems(fc.checkExprs, ok))}`);
 }
 
 function testPercentAndGrow() {
@@ -226,7 +279,7 @@ function testPercentAndGrow() {
 function testClassRules() {
   const doc = { lumilang: 1, id: "t", classes: { gridded: { columns: 2 } },
     root: { type: "row", class: "gridded", children: [{ type: "box", span: 4 }, { type: "box" }] } };
-  const overflows = (d) => problems(fc.checkGrid, d).some(([k, m]) => k === "grid" && m.includes("columns wide"));
+  const overflows = (d) => problems(fc.checkGrid, d).some((f) => fc.label(f) === "grid" && f.message.includes("columns wide"));
   if (!overflows(doc)) fail("a `span` of 4 in a grid two columns wide, `cols` from the class, must be caught");
   doc.classes = { plain: { padding: 2 }, gridded: { columns: 2 } };
   doc.root.class = "plain";
@@ -239,11 +292,11 @@ function testClassRules() {
 function testLayerRules() {
   const doc = { lumilang: 1, id: "t", root: { type: "col" }, layers: [{ id: "ask", anchor: "center", dismiss: "button",
     root: { type: "col", children: [{ type: "label", text: "?" }] } }] };
-  if (!problems(fc.checkLayers, doc).some(([k, m]) => m.includes("dismiss") && k !== "info")) fail("dismiss: button with no tap inside the sheet is a modal with no way out");
+  if (!problems(fc.checkLayers, doc).some((f) => f.message.includes("dismiss") && f.severity !== "info")) fail("dismiss: button with no tap inside the sheet is a modal with no way out");
   doc.layers[0].root.children.push({ type: "button", text: "ok", on: { tap: { emit: "ask.ok" } } });
-  if (problems(fc.checkLayers, doc).some(([k]) => k !== "info" && k !== "warn")) fail("a button in the sheet is the way out; the layer is fine");
+  if (problems(fc.checkLayers, doc).some((f) => f.severity === "error")) fail("a button in the sheet is the way out; the layer is fine");
   doc.layers[0].dismiss = "tap_outside";
-  if (!problems(fc.checkLayers, doc).some(([k, m]) => m.includes("dismiss") && k !== "info")) fail("tap_outside with no on.dismiss verb: the tap would reach nothing");
+  if (!problems(fc.checkLayers, doc).some((f) => f.message.includes("dismiss") && f.severity !== "info")) fail("tap_outside with no on.dismiss verb: the tap would reach nothing");
 }
 
 function testStyleDupRule() {
@@ -251,7 +304,7 @@ function testStyleDupRule() {
     root: { type: "row", children: [0, 1, 2].map((i) => ({ type: "button", class: "tile", text: String(i), ...(padOnNode ? { padding: "1mm" } : {}) })) } });
   const dup = (d) => problems(fc.checkStyleDup, d);
   const dead = dup(tiles(true, true));
-  if (dead.length !== 3 || !dead.every(([, m], i) => m.startsWith(`root/${i}: `) && m.includes("decides nothing"))) fail(`a node property its own class already sets is dead, reported on each node: ${JSON.stringify(dead)}`);
+  if (dead.length !== 3 || !dead.every((f, i) => fc.line(f).startsWith(`root/${i}: `) && f.message.includes("decides nothing"))) fail(`a node property its own class already sets is dead, reported on each node: ${JSON.stringify(dead)}`);
   if (dup(tiles(true, false)).length || dup(tiles(false, true)).length) fail("a property only the node or only the class sets decides something");
 }
 
@@ -272,7 +325,7 @@ function testLineShapes() {
     needle: { value: 50, length: 50, from: 0, to: 360 } } };
   if (!says(problems(fc.checkLine, doc), "both", "warn")) fail("a line stating both `points` and `needle` must warn");
   const three = clone(doc); three.root.ticks = { count: 4, inner: 10, outer: 40 };
-  if (!problems(fc.checkLine, three).some(([k, m]) => k === "warn" && m.includes("ticks") && m.includes("needle"))) fail("points, needle and ticks together must warn about all three");
+  if (!problems(fc.checkLine, three).some((f) => f.severity === "warning" && f.message.includes("ticks") && f.message.includes("needle"))) fail("points, needle and ticks together must warn about all three");
   delete doc.root.needle;
   if (problems(fc.checkLine, doc).length) fail("a line stating only `points` must not warn");
 }
@@ -288,7 +341,7 @@ function testCaseFiles() {
   }
   for (const c of cases("geometry_cases.json")) {
     const found = problems(fc.checkSchema, c.doc);
-    if (!found.length) for (const f of [fc.checkLine, fc.checkHExpr, fc.checkEase, fc.checkRepeat, fc.checkAt]) f(c.doc, found);
+    if (!found.length) for (const f of [fc.checkLine, fc.checkExprs, fc.checkEase, fc.checkRepeat, fc.checkAt]) f(c.doc, found);
     if (verdict(found, ["schema", "budget", "ease", "warn"]) !== c.expect) fail(`shape case '${c.name}': expected ${c.expect}: ${JSON.stringify(found)}`);
   }
   for (const c of cases("binding_cases.json")) {
@@ -324,7 +377,7 @@ function testShorthandAndExpressionFlags() {
   if (found.length) fail(`the shorthand and expression flags are valid: ${JSON.stringify(found)}`);
   if (says(fc.check(doc, { manifest: MANIFEST }), "device has no action")) fail("a string trigger is the emit action");
   doc.root.children[1].hidden = { expr: "i > 1" };
-  if (!kinds(problems(fc.checkHExpr, doc)).has("schema")) fail("an expression flag reading `i` outside a repeat is refused");
+  if (!kinds(problems(fc.checkExprs, doc)).has("schema")) fail("an expression flag reading `i` outside a repeat is refused");
 }
 
 function testModels() {
@@ -335,7 +388,8 @@ function testModels() {
 
 const tests = [testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
   testRepeatRules, testPercentAndGrow, testClassRules, testLayerRules, testStyleDupRule, testFontRoles, testLineShapes, testCaseFiles,
-  testSchemaDepth, testNodeDispatchRefusesUnknownKind, testModels, testSwipeRules, testShorthandAndExpressionFlags];
+  testSchemaDepth, testNodeDispatchRefusesUnknownKind, testModels, testSwipeRules, testShorthandAndExpressionFlags,
+  testStructuredFindings, testExpressionContexts, testNames];
 for (const t of tests) {
   try { t(); } catch (e) { fail(`${t.name} threw: ${e.stack || e.message}`); }
 }

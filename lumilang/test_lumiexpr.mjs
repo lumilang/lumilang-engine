@@ -4,13 +4,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import * as fc from "./lumilangcheck.js";
-import { EXPR_MAX_NAMES, EXPR_MAX_NODES, ExprError, exprNodeCount } from "./lumiexpr.js";
+import {
+  EXPR_CONTEXTS, EXPR_MAX_NAMES, EXPR_MAX_NODES, EXPR_RULE_NAMES, ExprError, exprNodeCount, pointsExprDesugar, pointsExprNodeCount, scanExpr,
+} from "./lumiexpr.js";
 
 const ROOT = path.dirname(path.dirname(new URL(import.meta.url).pathname));
 const bad = [];
 const fail = (msg) => bad.push(msg);
 const problems = (fn, ...args) => { const out = []; fn(...args, out); return out; };
-const kinds = (p) => new Set(p.map(([k]) => k));
+const kinds = (p) => new Set(p.map(fc.label));
 
 /* The strings panel/test/test_lumilang_expr.c's fixture_parity() compiles. @req UI-42 */
 const PARITY = [["1", 1], ["1+2", 3], ["1+2*3", 5], ["i % 5 == 0 ? 100 : 1", 8],
@@ -30,8 +32,8 @@ function testExpr() {
   }
   for (const [src, want] of PARITY) if (exprNodeCount(src) !== want) fail(`exprNodeCount(${src}) = ${exprNodeCount(src)}, want ${want}`);
   for (const [src, text, n] of POINTS_PARITY) {
-    if (fc.pointsExprDesugar(src) !== text) fail(`pointsExprDesugar(${src}) = ${fc.pointsExprDesugar(src)}, want ${text}`);
-    if (fc.pointsExprNodeCount(src) !== n) fail(`pointsExprNodeCount(${src}) = ${fc.pointsExprNodeCount(src)}, want ${n}`);
+    if (pointsExprDesugar(src) !== text) fail(`pointsExprDesugar(${src}) = ${pointsExprDesugar(src)}, want ${text}`);
+    if (pointsExprNodeCount(src) !== n) fail(`pointsExprNodeCount(${src}) = ${pointsExprNodeCount(src)}, want ${n}`);
   }
   if (exprNodeCount("50%") !== 1 || exprNodeCount("50 % 3") !== 3) fail("'50%' is one literal and '50 % 3' three nodes");
   const atCap = Array((EXPR_MAX_NODES + 1) >> 1).fill("1").join("+");
@@ -48,10 +50,14 @@ function testExpr() {
   if (!hKinds("1 +").has("schema")) fail("a malformed h-expr must be refused");
   if (!hKinds(overCap).has("budget")) fail("an h-expr over the node cap must be a 'budget' problem");
   if (!hKinds([...Array(EXPR_MAX_NAMES + 2).keys()].map((i) => `n${i}`).join("+")).has("schema")) fail("an h-expr over the name budget must be refused");
-  for (const name of fc.H_EXPR_REFUSED_NAMES) if (!hKinds(name).has("schema")) fail(`an h-expr reading '${name}' must be refused by name`);
+  for (const name of Object.keys(EXPR_RULE_NAMES)) if (!hKinds(name).has("schema")) fail(`an h-expr reading '${name}' must be refused by name`);
   if (hKinds("rail - tilt").size) fail("an h-expr over ordinary state keys must not be refused");
   for (const name of ["i", "total"]) if (hKinds(name, true).size) fail(`'${name}' inside a repeat template must not be refused`);
-  for (const name of fc.RESERVED_EXPR_NAMES) if (!hKinds(name, true).has("schema")) fail(`'${name}' stays refused inside a repeat`);
+  for (const name of Object.keys(EXPR_RULE_NAMES).filter((n) => !EXPR_CONTEXTS.bound.repeat.includes(n))) {
+    if (!hKinds(name, true).has("schema")) fail(`'${name}' stays refused inside a repeat`);
+  }
+  const mapped = scanExpr("8vw + }", true).error;
+  if (mapped?.at !== 6 || mapped.end !== 7 || mapped.code !== "char") fail(`a points error is at the typed offset: ${JSON.stringify(mapped)}`);
 }
 
 try { testExpr(); } catch (e) { fail(`testExpr threw: ${e.stack || e.message}`); }
