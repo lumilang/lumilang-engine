@@ -24,7 +24,7 @@ for a round panel.
 
 ## What it costs
 
-Measured directly: 3,098 B live / 4,032 B at its peak of this document's
+Measured directly: 3,104 B live / 3,886 B at its peak of this document's
 own memory, plus 17,784 B used / 19,128 B at its own high-water mark of
 LVGL's shared pool.
 

@@ -2,11 +2,6 @@
   "lumilang": 1,
   "id": "energy_flow",
   "styles": {
-    "sheet": {
-      "route_gap": "2.5mm",
-      "pad": "3mm",
-      "gap": "3mm"
-    },
     "node": {
       "bg": "surface2",
       "radius": "3mm",
@@ -23,9 +18,13 @@
   },
   "root": {
     "t": "col",
-    "s": "sheet",
     "w": "fill",
     "h": "fill",
+    "style": {
+      "route_gap": "2.5mm",
+      "pad": "3mm",
+      "gap": "3mm"
+    },
     "justify": "between",
     "align": "center",
     "children": [

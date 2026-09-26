@@ -22,16 +22,16 @@ def build_doc():
         "lumilang": 1,
         "id": "line_gauge",
         "styles": {
-            "card": {"bg": "surface", "radius": "1.5mm", "pad": "1.2mm"},
-            "title": {"font": "lg", "color": "fg"},
             "tick": {"line_color": "outline", "line_w": 1},
         },
         "root": {
             "t": "col", "w": "fill", "h": "fill", "pad": "1.5mm", "gap": "1mm",
             "children": [
-                {"t": "label", "id": "title", "s": "title", "text": "Tank level"},
+                {"t": "label", "id": "title", "style": {"font": "lg", "color": "fg"},
+                 "text": "Tank level"},
                 {
-                    "t": "col", "s": "card", "w": "fill", "gap": "0.8mm",
+                    "t": "col", "w": "fill", "gap": "0.8mm",
+                    "style": {"bg": "surface", "radius": "1.5mm", "pad": "1.2mm"},
                     "children": [
                         {"t": "bar", "id": "level", "w": "fill", "h": 12,
                          "value": 68},

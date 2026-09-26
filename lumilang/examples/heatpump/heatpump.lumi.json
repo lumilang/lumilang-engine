@@ -2,20 +2,6 @@
   "lumilang": 1,
   "id": "heatpump",
   "styles": {
-    "sheet": {
-      "pad": "1.3mm",
-      "gap": "0.8mm",
-      "when": {
-        "regular": {
-          "pad": "1.6mm",
-          "gap": "1mm"
-        },
-        "wide": {
-          "pad": "2mm",
-          "gap": "1.5mm"
-        }
-      }
-    },
     "card": {
       "bg": "surface2",
       "radius": "2mm",
@@ -36,16 +22,8 @@
       "font": "caption",
       "color": "fg"
     },
-    "heatpump_icon": {
-      "font": "icon",
-      "color": "fg"
-    },
     "title_lbl": {
       "font": "title",
-      "color": "fg"
-    },
-    "label_lbl": {
-      "font": "label",
       "color": "fg"
     },
     "c_cool": {
@@ -56,12 +34,6 @@
     },
     "c_accent": {
       "color": "accent"
-    },
-    "c_muted": {
-      "color": "muted"
-    },
-    "c_ok": {
-      "color": "ok"
     },
     "c_fg": {
       "color": "fg"
@@ -147,33 +119,26 @@
     "boosting": {
       "bg": "accent_container",
       "color": "on_accent_container"
-    },
-    "big_ok": {
-      "font": "label",
-      "color": "ok",
-      "when": {
-        "wide": {
-          "font": "display"
-        }
-      }
-    },
-    "ring_base": {
-      "arc_bg": "surface3",
-      "arc_w": "2.4mm",
-      "arc_from": 135,
-      "arc_to": 45,
-      "arc_knob": false
-    },
-    "gridline": {
-      "line_color": "surface3",
-      "line_w": "0.3mm"
     }
   },
   "root": {
     "t": "col",
-    "s": "sheet",
     "w": "fill",
     "h": "fill",
+    "style": {
+      "pad": "1.3mm",
+      "gap": "0.8mm",
+      "when": {
+        "regular": {
+          "pad": "1.6mm",
+          "gap": "1mm"
+        },
+        "wide": {
+          "pad": "2mm",
+          "gap": "1.5mm"
+        }
+      }
+    },
     "children": [
       {
         "t": "col",
@@ -194,7 +159,10 @@
             "children": [
               {
                 "t": "label",
-                "s": "heatpump_icon",
+                "style": {
+                  "font": "icon",
+                  "color": "fg"
+                },
                 "text": ""
               },
               {
@@ -844,9 +812,17 @@
                           },
                           {
                             "t": "label",
-                            "s": "big_ok",
                             "text": {
                               "$": "cop_txt"
+                            },
+                            "style": {
+                              "font": "label",
+                              "color": "ok",
+                              "when": {
+                                "wide": {
+                                  "font": "display"
+                                }
+                              }
                             }
                           },
                           {
@@ -984,25 +960,29 @@
                   {
                     "t": "arc",
                     "id": "flow_ring",
-                    "s": [
-                      "ring_base",
-                      {
+                    "s": {
+                      "$": "mode",
+                      "eq": 2,
+                      "then": "a_cool",
+                      "else": {
                         "$": "mode",
-                        "eq": 2,
-                        "then": "a_cool",
+                        "eq": 1,
+                        "then": "a_heat",
                         "else": {
                           "$": "mode",
-                          "eq": 1,
-                          "then": "a_heat",
-                          "else": {
-                            "$": "mode",
-                            "eq": 3,
-                            "then": "a_accent",
-                            "else": "a_muted"
-                          }
+                          "eq": 3,
+                          "then": "a_accent",
+                          "else": "a_muted"
                         }
                       }
-                    ],
+                    },
+                    "style": {
+                      "arc_bg": "surface3",
+                      "arc_w": "2.4mm",
+                      "arc_from": 135,
+                      "arc_to": 45,
+                      "arc_knob": false
+                    },
                     "w": "44mm",
                     "h": "44mm",
                     "value": {
@@ -1110,7 +1090,10 @@
               },
               {
                 "t": "label",
-                "s": "label_lbl",
+                "style": {
+                  "font": "label",
+                  "color": "fg"
+                },
                 "text": {
                   "$": "state_time_txt"
                 }
@@ -1194,9 +1177,11 @@
                       },
                       {
                         "t": "label",
-                        "s": "c_ok",
                         "text": {
                           "$": "today_txt"
+                        },
+                        "style": {
+                          "color": "ok"
                         }
                       }
                     ]

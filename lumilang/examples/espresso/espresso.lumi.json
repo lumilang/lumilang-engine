@@ -2,16 +2,6 @@
   "lumilang": 1,
   "id": "espresso",
   "styles": {
-    "sheet": {
-      "pad": "2mm",
-      "gap": "1.5mm",
-      "route_gap": "1.5mm",
-      "when": {
-        "round": {
-          "pad": "3.4mm"
-        }
-      }
-    },
     "card": {
       "bg": "surface2",
       "radius": "2.5mm",
@@ -31,9 +21,6 @@
         }
       }
     },
-    "hero": {
-      "bg": "surface3"
-    },
     "cap": {
       "color": "fg",
       "font": "caption"
@@ -47,15 +34,6 @@
         }
       }
     },
-    "read": {
-      "color": "fg",
-      "font": "numeral",
-      "when": {
-        "compact": {
-          "font": "title"
-        }
-      }
-    },
     "pill": {
       "bg": "surface2",
       "color": "fg",
@@ -66,24 +44,6 @@
     "pill_on": {
       "bg": "accent",
       "color": "on_accent"
-    },
-    "tankwave": {
-      "line_color": "water",
-      "fill_color": "water"
-    },
-    "tankborder": {
-      "border": "outline",
-      "border_w": "0.3mm",
-      "radius": "2mm",
-      "clip": true
-    },
-    "dial": {
-      "line_color": "outline",
-      "line_w": "0.3mm"
-    },
-    "needle": {
-      "line_color": "fg",
-      "line_w": "0.6mm"
     },
     "gauge": {
       "w": "5mm",
@@ -115,9 +75,18 @@
   },
   "root": {
     "t": "col",
-    "s": "sheet",
     "w": "fill",
     "h": "fill",
+    "style": {
+      "pad": "2mm",
+      "gap": "1.5mm",
+      "route_gap": "1.5mm",
+      "when": {
+        "round": {
+          "pad": "3.4mm"
+        }
+      }
+    },
     "children": [
       {
         "t": "line",
@@ -268,17 +237,21 @@
                             100
                           ]
                         ],
-                        "s": [
-                          "tankwave",
-                          "gauge"
-                        ]
+                        "s": "gauge",
+                        "style": {
+                          "line_color": "water",
+                          "fill_color": "water"
+                        }
                       }
                     ],
-                    "s": [
-                      "gauge",
-                      "tankborder"
-                    ],
-                    "id": "tank_bar"
+                    "s": "gauge",
+                    "id": "tank_bar",
+                    "style": {
+                      "border": "outline",
+                      "border_w": "0.3mm",
+                      "radius": "2mm",
+                      "clip": true
+                    }
                   },
                   {
                     "t": "col",
@@ -331,10 +304,11 @@
                     "children": [
                       {
                         "t": "line",
-                        "s": [
-                          "dial",
-                          "gauge"
-                        ],
+                        "s": "gauge",
+                        "style": {
+                          "line_color": "outline",
+                          "line_w": "0.3mm"
+                        },
                         "ticks": {
                           "count": 9,
                           "from": 135,
@@ -346,10 +320,11 @@
                       {
                         "t": "line",
                         "id": "needle",
-                        "s": [
-                          "needle",
-                          "gauge"
-                        ],
+                        "s": "gauge",
+                        "style": {
+                          "line_color": "fg",
+                          "line_w": "0.6mm"
+                        },
                         "needle": {
                           "value": {
                             "$": "bar_dbar",
@@ -396,10 +371,10 @@
               {
                 "t": "col",
                 "id": "shot",
-                "s": [
-                  "card",
-                  "hero"
-                ],
+                "s": "card",
+                "style": {
+                  "bg": "surface3"
+                },
                 "grow": 1,
                 "justify": "center",
                 "children": [
@@ -439,9 +414,17 @@
                       },
                       {
                         "t": "label",
-                        "s": "read",
                         "text": {
                           "$": "shot_txt"
+                        },
+                        "style": {
+                          "color": "fg",
+                          "font": "numeral",
+                          "when": {
+                            "compact": {
+                              "font": "title"
+                            }
+                          }
                         }
                       }
                     ]

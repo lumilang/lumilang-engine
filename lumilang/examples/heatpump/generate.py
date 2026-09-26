@@ -61,6 +61,8 @@ def gone_below_wide():
 
 def cap(text, s="cap", gone=(), **extra):
     node = {"t": "label", "s": s, "text": text}
+    if s is None:
+        del node["s"]
     node.update(extra)
     if gone:
         node["when"] = gone_on(*gone)
@@ -69,19 +71,13 @@ def cap(text, s="cap", gone=(), **extra):
 
 def _styles():
     return {
-        "sheet": {"pad": "1.3mm", "gap": "0.8mm",
-                  "when": {"regular": {"pad": "1.6mm", "gap": "1mm"},
-                           "wide": {"pad": "2mm", "gap": "1.5mm"}}},
         "card": {"bg": "surface2", "radius": "2mm", "pad": "0.5mm", "gap": "0.4mm",
                  "when": {"regular": {"pad": "0.8mm", "gap": "0.6mm"},
                           "wide": {"pad": "1.5mm", "gap": "0.8mm"}}},
         "cap": {"font": "caption", "color": "fg"},
-        "heatpump_icon": {"font": "icon", "color": "fg"},
         "title_lbl": {"font": "title", "color": "fg"},
-        "label_lbl": {"font": "label", "color": "fg"},
         "c_cool": {"color": "cool"}, "c_heat": {"color": "heat"},
-        "c_accent": {"color": "accent"}, "c_muted": {"color": "muted"},
-        "c_ok": {"color": "ok"}, "c_fg": {"color": "fg"},
+        "c_accent": {"color": "accent"}, "c_fg": {"color": "fg"},
         "a_cool": {"arc_color": "cool"}, "a_heat": {"arc_color": "heat"},
         "a_accent": {"arc_color": "accent"}, "a_muted": {"arc_color": "muted"},
         "headline": {"font": "title", "when": {"wide": {"font": "display"}}},
@@ -103,11 +99,6 @@ def _styles():
         # measures below the button-text APCA floor in every direction/mode
         # (theme.py, as low as Lc 55.18 at night). @req UI-11
         "boosting": {"bg": "accent_container", "color": "on_accent_container"},
-        "big_ok": {"font": "label", "color": "ok",
-                   "when": {"wide": {"font": "display"}}},
-        "ring_base": {"arc_bg": "surface3", "arc_w": "2.4mm",
-                      "arc_from": 135, "arc_to": 45, "arc_knob": False},
-        "gridline": {"line_color": "surface3", "line_w": "0.3mm"},
     }
 
 
@@ -122,7 +113,7 @@ def _header():
         return node
 
     return {"t": "row", "align": "center", "gap": "1.8mm", "children": [
-        {"t": "label", "s": "heatpump_icon", "text": "\ue5c6"},
+        {"t": "label", "style": {"font": "icon", "color": "fg"}, "text": "\ue5c6"},
         {"t": "label", "s": "title_lbl", "text": "Heat pump"},
         stat("outside", {"$": "outside_txt"}, "c_cool"),
         {**stat("inside", {"$": "inside_txt"}),
@@ -217,7 +208,9 @@ def _cop_card():
                       cap({"$": "cop_today_txt"})]},
         {"t": "row", "gap": "1.4mm", "align": "center", "children": [
             cap("heat per kW in", gone=("wide",)),
-            {"t": "label", "s": "big_ok", "text": {"$": "cop_txt"}},
+            {"t": "label", "text": {"$": "cop_txt"},
+             "style": {"font": "label", "color": "ok",
+                       "when": {"wide": {"font": "display"}}}},
             {"t": "bar", "id": "cop", "w": "fill", "grow": 1, "h": "2.2mm",
              "when": {"wide": {"h": "2.6mm"}},
              "value": {"$": "cop", "min": 1, "max": 5}},
@@ -307,7 +300,9 @@ def _round_gauge():
     # rule 15) - the round gauge box is the one graphic here stated in
     # millimetres for that reason.
     return {"t": "box", "style": {"w": "44mm", "h": "44mm"}, "children": [
-        {"t": "arc", "id": "flow_ring", "s": ["ring_base", ARC_INK],
+        {"t": "arc", "id": "flow_ring", "s": ARC_INK,
+         "style": {"arc_bg": "surface3", "arc_w": "2.4mm", "arc_from": 135,
+                   "arc_to": 45, "arc_knob": False},
          "w": "44mm", "h": "44mm",
          "value": {"$": "flow", "min": 20, "max": 55}, "children": [
              {"t": "arc", "id": "defrost_ring",
@@ -326,13 +321,13 @@ def _round_gauge():
 
 
 def _round_tri():
-    def col(cap_txt, val_key, val_s="cap"):
+    def col(cap_txt, val_key, val_s="cap", **val):
         return {"t": "col", "align": "center", "w": "13mm", "h": "hug", "children": [
-            cap(cap_txt), cap({"$": val_key}, s=val_s)]}
+            cap(cap_txt), cap({"$": val_key}, s=val_s, **val)]}
     return {"t": "row", "gap": "0.8mm", "justify": "center", "children": [
         col("flow", "flow_txt", FLOW_INK),
         col("return", "return_txt", RETURN_INK),
-        col("today", "today_txt", "c_ok"),
+        col("today", "today_txt", None, style={"color": "ok"}),
     ]}
 
 
@@ -343,7 +338,7 @@ def _round_face():
                      {"t": "label", "s": ["headline", INK], "text": {"$": "mode_txt"}},
                      {"t": "label", "s": "cap", "lines": 2, "text_align": "center",
                       "text": {"$": "state_sub_txt"}},
-                     {"t": "label", "s": "label_lbl",
+                     {"t": "label", "style": {"font": "label", "color": "fg"},
                       "text": {"$": "state_time_txt"}},
                      cap({"$": "state_note_txt"}, hidden={"$": "mode", "ne": 2}),
                      _round_tri(),
@@ -359,7 +354,10 @@ def _round_face():
 def build_doc():
     return {
         "lumilang": 1, "id": "heatpump", "styles": _styles(),
-        "root": {"t": "col", "s": "sheet", "w": "fill", "h": "fill",
+        "root": {"t": "col", "w": "fill", "h": "fill",
+                 "style": {"pad": "1.3mm", "gap": "0.8mm",
+                           "when": {"regular": {"pad": "1.6mm", "gap": "1mm"},
+                                    "wide": {"pad": "2mm", "gap": "1.5mm"}}},
                  "children": [_dashboard(), _round_face()]},
     }
 

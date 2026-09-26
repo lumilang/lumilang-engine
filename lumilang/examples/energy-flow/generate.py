@@ -43,8 +43,6 @@ def link(id_, peak, width, token):
 
 def build_doc():
     styles = {
-        # route_gap set once, inherited by everything inside.
-        "sheet": {"route_gap": "2.5mm", "pad": "3mm", "gap": "3mm"},
         "node": {"bg": "surface2", "radius": "3mm", "pad": "2mm"},
         "cap": {"color": "muted", "font": "caption"},
         "num": {"color": "fg", "font": "title"},
@@ -53,7 +51,9 @@ def build_doc():
     return {
         "lumilang": 1, "id": "energy_flow", "styles": styles,
         "root": {
-            "t": "col", "s": "sheet", "w": "fill", "h": "fill",
+            # route_gap set once, inherited by everything inside.
+            "t": "col", "w": "fill", "h": "fill",
+            "style": {"route_gap": "2.5mm", "pad": "3mm", "gap": "3mm"},
             "justify": "between", "align": "center",
             "children": links + [
                 # The row states its own height: a container whose height

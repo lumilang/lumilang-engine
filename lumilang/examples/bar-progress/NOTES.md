@@ -13,7 +13,7 @@ straight to a finished state.
 
 ## What it costs
 
-Measured directly: 2,738 B live / 4,422 B at its peak of this document's
+Measured directly: 2,694 B live / 4,306 B at its peak of this document's
 own memory, plus 11,064 B used / 11,984 B at its own high-water mark of
 LVGL's shared pool.
 

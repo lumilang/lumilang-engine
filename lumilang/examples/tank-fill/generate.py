@@ -22,27 +22,24 @@ STATE = {"tank_l": CAPACITY * 0.55}
 
 
 def build_doc():
+    body = tank(value="tank_l", capacity=CAPACITY, w="30mm", h="30mm",
+                id="tank_wave")
+    # The tank's outline: a bordered box, not a separate stroked shape
+    # (components.tank()'s own docstring).
+    body["style"] = {"border_w": 1, "border": "outline", "radius": "1mm"}
+    # line_color is the meniscus highlight; fill_color the body -
+    # decoupled colours, UI-43's own point.
+    body["children"][0]["style"] = {"line_color": "water", "fill_color": "water"}
     return {
         "lumilang": 1,
         "id": "tank_fill",
-        "styles": {
-            "card": {"bg": "surface", "radius": "1.5mm", "pad": "1.2mm"},
-            "title": {"font": "lg", "color": "fg"},
-            # The tank's outline: a bordered box, not a separate stroked
-            # shape (components.tank()'s own docstring).
-            "outline": {"border_w": 1, "border": "outline",
-                       "radius": "1mm"},
-            # line_color is the meniscus highlight; fill_color the body -
-            # decoupled colours, UI-43's own point.
-            "wave": {"line_color": "water", "fill_color": "water"},
-        },
         "root": {
             "t": "col", "w": "fill", "h": "fill", "pad": "1.5mm", "gap": "1mm",
             "align": "center",
             "children": [
-                {"t": "label", "id": "title", "s": "title", "text": "Tank"},
-                tank(value="tank_l", capacity=CAPACITY, w="30mm", h="30mm",
-                    style="outline", wave_style="wave", id="tank_wave"),
+                {"t": "label", "id": "title", "style": {"font": "lg", "color": "fg"},
+                 "text": "Tank"},
+                body,
             ],
         },
     }

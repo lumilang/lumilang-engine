@@ -19,7 +19,7 @@ needle.
 
 ## What it costs
 
-Measured directly: 2,209 B live / 3,859 B at its peak of this document's
+Measured directly: 2,111 B live / 3,593 B at its peak of this document's
 own memory, plus 10,544 B used / 11,464 B at its own high-water mark of
 LVGL's shared pool.
 

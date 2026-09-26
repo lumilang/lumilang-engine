@@ -2,15 +2,6 @@
   "lumilang": 1,
   "id": "bar_progress",
   "styles": {
-    "card": {
-      "bg": "surface",
-      "radius": "1.5mm",
-      "pad": "1.2mm"
-    },
-    "title": {
-      "font": "lg",
-      "color": "fg"
-    },
     "muted": {
       "font": "sm",
       "color": "muted"
@@ -26,14 +17,21 @@
       {
         "t": "label",
         "id": "title",
-        "s": "title",
+        "style": {
+          "font": "lg",
+          "color": "fg"
+        },
         "text": "Download"
       },
       {
         "t": "col",
-        "s": "card",
         "w": "fill",
         "gap": "0.6mm",
+        "style": {
+          "bg": "surface",
+          "radius": "1.5mm",
+          "pad": "1.2mm"
+        },
         "children": [
           {
             "t": "label",

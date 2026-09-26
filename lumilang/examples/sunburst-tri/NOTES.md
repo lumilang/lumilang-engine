@@ -28,7 +28,7 @@ decoded signal.
 
 ## What it costs
 
-8,203 B live / 8,203 B at its peak of this document's own memory, plus
+8,169 B live / 8,169 B at its peak of this document's own memory, plus
 15,696 B used / 17,944 B at its own high-water mark of LVGL's shared pool.
 
 Animating, fed a reading every 240 ms and drawn every 33 ms: 62.3% of a

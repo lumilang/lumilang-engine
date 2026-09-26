@@ -37,5 +37,8 @@ Not the alternatives it beat. Requirement IDs are fine here.
     python3 generate.py --check    # CI's shape: diff + validate, write nothing
     sh ../render.sh <name>         # every geometry in renders.conf
 
+A class one node uses is that node's `style` instead; `check_examples.py`
+refuses it, and a class nothing uses (UI-52).
+
 A check only one example needs sits beside it and runs in CI's `os-e2e`
 (`espresso/test_corner.py`, `watch-launcher/test_launcher.py` and `test_tap.mjs`).

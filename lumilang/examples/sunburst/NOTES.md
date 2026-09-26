@@ -35,7 +35,7 @@ target per petal, fast up and slow down - not a decoded signal.
 
 ## What it costs
 
-Measured directly: 8,911 B live / 8,911 B at its peak of this document's
+Measured directly: 8,877 B live / 8,877 B at its peak of this document's
 own memory, plus 15,696 B used / 17,920 B at its own high-water mark of
 LVGL's shared pool.
 

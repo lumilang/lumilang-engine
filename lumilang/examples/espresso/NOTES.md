@@ -67,8 +67,8 @@ from one document — a 36mm-tall bench strip, a 240mm-wide dashboard, and a
 
 ## What it costs
 
-Measured directly: 22,802 B live / 29,710 B at its peak of this document's
-own memory, plus 21,432 B used / 31,240 B at its own high-water mark of
+Measured directly: 22,929 B live / 29,397 B at its peak of this document's
+own memory, plus 21,312 B used / 31,120 B at its own high-water mark of
 LVGL's shared pool — against the 36-47 KB a real board has free. That's the price of carrying every
 motion role and all six panel adaptations in one document, not a defect.
 

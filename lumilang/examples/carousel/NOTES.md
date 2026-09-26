@@ -18,7 +18,7 @@ A wall panel's room picker: five rooms, one full-width card per swipe.
 
 ## What it costs
 
-Measured directly: 5,917 B live / 9,528 B at its peak of this document's
+Measured directly: 5,891 B live / 9,462 B at its peak of this document's
 own memory, plus 15,128 B used / 16,120 B at its own high-water mark of
 LVGL's shared pool.
 

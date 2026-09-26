@@ -40,8 +40,7 @@ COLUMN = {"grow": 1}
 # See NOTES.md for what this assumes.
 TANK_CAPACITY_L = 2.0
 
-# `tankborder`'s own `radius`; also the border-radius `clip: true` makes the
-# wave's fill respect, so it can never spill past the rounded rim.
+# The tank rim's `radius`; `clip: true` holds the wave's fill inside it.
 TANK_BORDER_RADIUS_MM = 2.0
 
 
@@ -88,12 +87,6 @@ def gauge_card(graphic, cap, reading, style="gaugecard", id=None, grow=None):
 
 def _styles():
     return {
-        # `pad` on round is the inscribed square: a round panel's usable
-        # area is about 70% of its diameter (TOUCH.md rule 13), the
-        # renderer does not inset it, so the document does. Both round
-        # panels in rule 13 are ~23-26 mm across, so one number serves.
-        "sheet": {"pad": "2mm", "gap": "1.5mm", "route_gap": "1.5mm",
-                  "when": {"round": {"pad": "3.4mm"}}},
         "card": {"bg": "surface2", "radius": "2.5mm", "pad": "1.5mm",
                  "gap": "1mm"},
         # Boiler's and pressure's base height, written once - the tank
@@ -105,7 +98,6 @@ def _styles():
         "gaugecard": {"h": "9mm", "gap": "1.5mm", "align": "center",
                       "when": {"regular": {"h": "16mm"},
                                "wide": {"h": "26mm"}}},
-        "hero": {"bg": "surface3"},
         # `fg`, not `muted`: the model states no floor for `muted/surface2`,
         # so uicheck grades that pair against the caption role's Lc 75 and
         # the version before this one sat at 60 - a caption nobody could
@@ -117,38 +109,14 @@ def _styles():
         # by the card it no longer fits ("7.2 bar" was losing its r).
         "num": {"color": "fg", "font": "title",
                 "when": {"compact": {"font": "label"}}},
-        "read": {"color": "fg", "font": "numeral",
-                 "when": {"compact": {"font": "title"}}},
-        # `surface2`, not `surface3`: the card under it is `hero`, which is
-        # `surface3`, so a surface3 chip was invisible whenever it was not
-        # brewing - and `transition` eased it politely into nothing. uicheck
-        # grades text against its ground, never a ground against a ground,
-        # so nothing would have caught it.
+        # `surface2`, not `surface3`: the shot card under it is `surface3`, so
+        # a surface3 chip was invisible whenever it was not brewing - and
+        # `transition` eased it politely into nothing. uicheck grades text
+        # against its ground, never a ground against a ground, so nothing
+        # would have caught it. Named, not inline: `pill_on` after it must win.
         "pill": {"bg": "surface2", "color": "fg", "radius": "4mm",
                  "pad": "1.2mm", "font": "caption"},
         "pill_on": {"bg": "accent", "color": "on_accent"},
-        # The wave's own stroke and fill (UI-43), decoupled, now `water`/
-        # `water` (UI-45) rather than the state token `cool` and the seeded
-        # `accent` - see the PR for why. Sizing comes from `_tank_meter`'s
-        # `wave_style=["tankwave", "gauge"]`, the same style-list composition
-        # `dial`/`needle` already use for their own `gauge` sizing below,
-        # rather than a second copy of `GAUGE`'s bytes inlined here.
-        "tankwave": {"line_color": "water", "fill_color": "water"},
-        # The tank's own rim - `border`/`border_w` on the outer `box`
-        # `components.tank()` already wraps its wave in (its docstring: "a
-        # bordered container is the same idea for one fewer widget" than a
-        # second stroked shape), composed onto `_tank_meter`'s `style=
-        # ["gauge", "tankborder"]` the same way `wave_style` already
-        # composes two classes below it. Tank-specific, not folded into
-        # `gauge` (Pressure's dial also uses `gauge`, for sizing only).
-        # `outline` for the same reason `dial` reads it below: a structural
-        # mark, not a state colour.
-        "tankborder": {"border": "outline", "border_w": "0.3mm",
-                       "radius": f"{TANK_BORDER_RADIUS_MM:g}mm", "clip": True},
-        # Millimetres, not the 1 px this was: a tick ring stated in device
-        # pixels is a hairline at 133 dpi and a heavy mark at 461.
-        "dial": {"line_color": "outline", "line_w": "0.3mm"},
-        "needle": {"line_color": "fg", "line_w": "0.6mm"},
         "gauge": GAUGE,
         "brew": {"bg": "accent", "color": "on_accent", "radius": "2.5mm",
                  "font": "title", "w": "fill", "h": "10mm",
@@ -172,7 +140,9 @@ def _boiler_card():
 def _pressure_card():
     return gauge_card(
         {"t": "box", "s": "gauge", "children": [
-            {"t": "line", "s": ["dial", "gauge"],
+            # Millimetres: a tick ring in device pixels is a hairline at 133 dpi, heavy at 461.
+            {"t": "line", "s": "gauge",
+             "style": {"line_color": "outline", "line_w": "0.3mm"},
              "ticks": {"count": 9, "from": 135, "to": 45,
                        "inner": 74, "outer": 96}},
             # Decibars, not bars. A bound magnitude is resolved as an integer,
@@ -181,7 +151,8 @@ def _pressure_card():
             # staircase while the number beside it moved every frame. The
             # units a document binds are its choice, and they set the
             # resolution it gets.
-            {"t": "line", "id": "needle", "s": ["needle", "gauge"],
+            {"t": "line", "id": "needle", "s": "gauge",
+             "style": {"line_color": "fg", "line_w": "0.6mm"},
              "needle": {"value": {"$": "bar_dbar", "min": 0, "max": 120},
                         "from": 135, "to": 45, "length": 66}}]},
         "Pressure", {"$": "bar_txt"})
@@ -192,18 +163,21 @@ def _tank_meter():
     flow dots visibly start at the water, not at a card's edge. A row, not
     a stacked column: the caption+reading sits beside the graphic,
     top-aligned so it lines up with the graphic's own top edge."""
+    meter = tank(value="tank_l", capacity=TANK_CAPACITY_L, style="gauge",
+                 wave_style="gauge", id="tank_bar")
+    meter["style"] = {"border": "outline", "border_w": "0.3mm",
+                      "radius": f"{TANK_BORDER_RADIUS_MM:g}mm", "clip": True}
+    meter["children"][0]["style"] = {"line_color": "water", "fill_color": "water"}
     return {"t": "row", "grow": 1, "align": "start",
             "pad": "1.5mm", "gap": "1.5mm", "children": [
-                tank(value="tank_l", capacity=TANK_CAPACITY_L,
-                    style=["gauge", "tankborder"],
-                    wave_style=["tankwave", "gauge"], id="tank_bar"),
+                meter,
                 _reading_block("Tank", {"$": "tank_txt"}, ("compact",),
                                align="start"),
             ]}
 
 
 def _shot_card():
-    return {"t": "col", "id": "shot", "s": ["card", "hero"],
+    return {"t": "col", "id": "shot", "s": "card", "style": {"bg": "surface3"},
             "grow": 1, "justify": "center", "children": [
                 # This card is half the panel: on the bench that is 21 mm and
                 # the pill and the reading do not both fit, so the reading
@@ -223,7 +197,9 @@ def _shot_card():
                       "when": gone_on("compact"),
                       "text": {"$": "phase"},
                       "transition": {"prop": "bg"}},
-                     {"t": "label", "s": "read", "text": {"$": "shot_txt"}}]},
+                     {"t": "label", "text": {"$": "shot_txt"},
+                      "style": {"color": "fg", "font": "numeral",
+                                "when": {"compact": {"font": "title"}}}}]},
                 # The one gradient in this document: the fill's near stop is
                 # its own `accent` and `bg_to` is where a finished shot lands,
                 # so the colour carries how far through the pour this is.
@@ -307,7 +283,10 @@ def build_doc():
     # pill still has the machine's state on it.
     return {
         "lumilang": 1, "id": "espresso", "styles": _styles(),
-        "root": {"t": "col", "s": "sheet", "w": "fill", "h": "fill",
+        # Round `pad` is the inscribed square (TOUCH.md rule 13): the renderer does not inset it.
+        "root": {"t": "col", "w": "fill", "h": "fill",
+                 "style": {"pad": "2mm", "gap": "1.5mm", "route_gap": "1.5mm",
+                           "when": {"round": {"pad": "3.4mm"}}},
                  "children": [
                      _pour(),
                      _middle(),

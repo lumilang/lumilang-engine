@@ -47,7 +47,7 @@ small rectangular strip, a wide dashboard, and a round face.
 
 This document carries a full rectangular dashboard *and* a full round
 face in one tree — both branches exist structurally even though only one
-ever shows on the glass. Measured directly: 48,808 B live / 75,620 B at
+ever shows on the glass. Measured directly: 48,734 B live / 75,058 B at
 its peak of this document's own memory, plus 31,216 B used / 32,400 B at
 its own high-water mark of LVGL's shared pool — well over what a real
 board has free, an honest worst-case figure for "one tree, two completely

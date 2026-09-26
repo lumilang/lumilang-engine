@@ -23,16 +23,16 @@ def build_doc():
         "lumilang": 1,
         "id": "bar_progress",
         "styles": {
-            "card": {"bg": "surface", "radius": "1.5mm", "pad": "1.2mm"},
-            "title": {"font": "lg", "color": "fg"},
             "muted": {"font": "sm", "color": "muted"},
         },
         "root": {
             "t": "col", "w": "fill", "h": "fill", "pad": "1.5mm", "gap": "1mm",
             "children": [
-                {"t": "label", "id": "title", "s": "title", "text": "Download"},
+                {"t": "label", "id": "title", "style": {"font": "lg", "color": "fg"},
+                 "text": "Download"},
                 {
-                    "t": "col", "s": "card", "w": "fill", "gap": "0.6mm",
+                    "t": "col", "w": "fill", "gap": "0.6mm",
+                    "style": {"bg": "surface", "radius": "1.5mm", "pad": "1.2mm"},
                     "children": [
                         {"t": "label", "id": "version", "s": "muted",
                          "text": {"$": "version_txt"}},

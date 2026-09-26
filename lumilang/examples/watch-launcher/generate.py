@@ -40,9 +40,6 @@ def build_doc():
     return {
         "lumilang": 1,
         "id": "watch_launcher",
-        "styles": {
-            "app": {"font": "icon", "radius": 256, "bg": "surface2", "color": "fg"},
-        },
         "root": {
             "t": "box", "id": "ring", "w": "fill", "h": "fill", "pad": 0,
             "children": [
@@ -50,7 +47,9 @@ def build_doc():
                     "t": "repeat", "count": len(APPS),
                     "binding": {"icon": {"$": "icons"}, "verb": {"$": "verbs"}},
                     "children": [
-                        {"t": "button", "id": "app", "s": "app",
+                        {"t": "button", "id": "app",
+                         "style": {"font": "icon", "radius": 256, "bg": "surface2",
+                                   "color": "fg"},
                          "w": BUTTON, "h": BUTTON, "text": {"$": "icon"},
                          "at": {"radius": RADIUS, "angle": {"expr": "i*360/total"}},
                          "on": {"tap": {"emit": {"$": "verb"}}},

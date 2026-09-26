@@ -23,7 +23,7 @@ A motorised venetian blind: a drop, a tilt, and the buttons that drive it.
 
 ## What it costs
 
-Measured directly: 8,590 B live / 13,621 B at its peak of this
+Measured directly: 8,663 B live / 13,527 B at its peak of this
 document's own memory, plus 26,536 B used / 36,856 B at its own
 high-water mark of LVGL's shared pool.
 

@@ -1,14 +1,6 @@
 {
   "lumilang": 1,
   "id": "watch_launcher",
-  "styles": {
-    "app": {
-      "font": "icon",
-      "radius": 256,
-      "bg": "surface2",
-      "color": "fg"
-    }
-  },
   "root": {
     "t": "box",
     "id": "ring",
@@ -31,7 +23,12 @@
           {
             "t": "button",
             "id": "app",
-            "s": "app",
+            "style": {
+              "font": "icon",
+              "radius": 256,
+              "bg": "surface2",
+              "color": "fg"
+            },
             "w": "17%",
             "h": "17%",
             "text": {

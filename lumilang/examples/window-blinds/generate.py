@@ -60,10 +60,6 @@ def build_doc():
     return {
         "lumilang": 1, "id": "window_blinds",
         "styles": {
-            # No `round` patch - a fixed-height window does not fit one
-            # (NOTES.md).
-            "sheet": {"pad": "2mm", "gap": "2mm",
-                      "when": {"wide": {"pad": "4mm", "gap": "3mm"}}},
             "cap": {"color": "muted", "font": "caption"},
             "num": {"color": "fg", "font": "title"},
             # TOUCH.md 1's 7mm floor is the base value; roomier classes
@@ -75,7 +71,11 @@ def build_doc():
             "key_on": {"bg": "accent", "color": "on_accent"},
         },
         "root": {
-            "t": "col", "s": "sheet", "w": "fill", "h": "fill", "children": [
+            # No `round` patch - a fixed-height window does not fit one (NOTES.md).
+            "t": "col", "w": "fill", "h": "fill",
+            "style": {"pad": "2mm", "gap": "2mm",
+                      "when": {"wide": {"pad": "4mm", "gap": "3mm"}}},
+            "children": [
                 {"t": "row", "w": "fill", "align": "center", "gap": "2mm",
                  "children": [
                      {"t": "label", "id": "room", "s": "num", "grow": 1,

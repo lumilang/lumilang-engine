@@ -12,21 +12,7 @@ RAY_COUNT = 7
 STATE = {"position": 12}
 
 
-def _styles():
-    return {
-        "root": {"bg": "#c23a7a", "bg_to": "#e0679f", "bg_axis": "v",
-                  "pad": "6mm"},
-        "card": {"bg": "#ffffff", "opa": 235, "radius": "5mm", "pad": "4mm",
-                   "gap": "2mm"},
-        "title": {"font": "title", "color": "#2b2440"},
-        "artist": {"font": "body", "color": "#6a6080"},
-        "genre": {"font": "caption", "color": "#8f88a0"},
-        "icn": {"font": "icon", "color": "#4a4260"},
-        "time": {"font": "caption", "color": "#8f88a0"},
-        "link": {"font": "caption", "color": "#8a5cff"},
-        "playbtn": {"bg": "#7a5aff", "bg_to": "#5a3adf", "bg_axis": "v",
-                     "radius": "40mm", "color": "#ffffff", "font": "icon"},
-    }
+CAPTION = {"font": "caption", "color": "#8f88a0"}
 
 
 def _row(children, **extra):
@@ -36,7 +22,9 @@ def _row(children, **extra):
 
 
 def _lbl(style, text, **extra):
-    return {"t": "label", "s": style, "text": text, **extra}
+    """`style` is a class name, or a single-use look as an inline dict."""
+    return {"t": "label", "s" if isinstance(style, str) else "style": style,
+            "text": text, **extra}
 
 
 def _rays():
@@ -64,9 +52,9 @@ def _disc():
 
 def _header():
     return {"t": "col", "gap": "0.3mm", "children": [
-        _lbl("title", "Waiting for true love"),
-        _lbl("artist", "The John Smith Band"),
-        _lbl("genre", "Rock · 1997"),
+        _lbl({"font": "title", "color": "#2b2440"}, "Waiting for true love"),
+        _lbl({"font": "body", "color": "#6a6080"}, "The John Smith Band"),
+        _lbl(CAPTION, "Rock · 1997"),
     ]}
 
 
@@ -75,7 +63,9 @@ def _transport():
     return _row([
         _lbl("icn", "\ue422", id="shuffle"),
         _lbl("icn", "\ue5a4", id="prev"),
-        _lbl("playbtn", "\ue39e", id="play_pause"),
+        _lbl({"bg": "#7a5aff", "bg_to": "#5a3adf", "bg_axis": "v",
+              "radius": "40mm", "color": "#ffffff", "font": "icon"},
+             "\ue39e", id="play_pause"),
         _lbl("icn", "\ue5a6", id="next"),
     ], gap="3mm")
 
@@ -86,7 +76,7 @@ def _scrub_row():
          "style": {"bg": "#e3ddee", "bg_to": "#8a5cff", "bg_axis": "h",
                    "radius": "1mm"},
          "value": {"$": "position", "min": 0, "max": 100}},
-        _lbl("time", "0:16"),
+        _lbl(CAPTION, "0:16"),
     ], gap="1.6mm")
 
 
@@ -95,7 +85,7 @@ def _left_col():
         _header(),
         _transport(),
         _scrub_row(),
-        _lbl("link", "ALL TRACKS"),
+        _lbl({"font": "caption", "color": "#8a5cff"}, "ALL TRACKS"),
     ]}
 
 
@@ -103,11 +93,16 @@ def build_doc():
     return {
         "lumilang": 1,
         "id": "music_player",
-        "styles": _styles(),
+        "styles": {"icn": {"font": "icon", "color": "#4a4260"}},
         "root": {
-            "t": "row", "w": "fill", "h": "fill", "s": "root",
+            "t": "row", "w": "fill", "h": "fill",
+            "style": {"bg": "#c23a7a", "bg_to": "#e0679f", "bg_axis": "v",
+                      "pad": "6mm"},
             "align": "center", "children": [
-                {"t": "box", "s": "card", "grow": 1, "children": [
+                {"t": "box", "grow": 1,
+                 "style": {"bg": "#ffffff", "opa": 235, "radius": "5mm",
+                           "pad": "4mm", "gap": "2mm"},
+                 "children": [
                     _row([_left_col(), _disc()], w="fill"),
                 ]},
             ],

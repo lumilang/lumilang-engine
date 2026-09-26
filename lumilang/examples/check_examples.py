@@ -3,24 +3,12 @@
 
     python3 lumilang/examples/check_examples.py
 
-The standing-practice driver issue #332 asks for (design doc §3): "a
-top-level lumilang/examples/INDEX.md ... (or a --list mode on a small tools/
-driver) lists every directory" and "each generate.py supports --check ... A
-CI job ... runs every example's --check". This file is that CI job, and
-INDEX.md (not a --list mode here) is the discovery doc - see this file's own
-module docstring section below for why one, not both.
-
-WHY INDEX.md, NOT A --list MODE: the design doc names both as options and
-says to pick one. A `--list` mode here would read the same fact (which
-directories exist and what they demonstrate) that INDEX.md already carries
-for a human browsing the tree in a code host - building both means keeping
-two lists in sync for one fact, exactly the duplication CLAUDE.md's "link,
-don't duplicate" rule spends its words on. INDEX.md is also then the
-long-lived record of *what a capability demonstrates*, one line each, which
-a driver's --list output is not (it would be regenerated, not authored).
-Instead, this script checks the two do not drift: every directory holding a
-generate.py appears in INDEX.md's list, and vice versa.
+Also refuses when INDEX.md's listing drifts from the directories holding a
+generate.py (INDEX.md is the discovery doc, so there is no --list mode), and
+when a document declares a class that should be an inline `style` (UI-52).
 """
+import argparse
+import json
 import re
 import subprocess
 import sys
@@ -47,7 +35,63 @@ def indexed_names():
             if (m := INDEX_LINE.match(line))}
 
 
+def _refs(s, cond=False):
+    """(name, conditional) for every class a node's `s` names."""
+    if isinstance(s, str):
+        return [(s, cond)]
+    if isinstance(s, list):
+        return [r for x in s for r in _refs(x, cond)]
+    if isinstance(s, dict):
+        return [r for k in ("then", "else") if k in s for r in _refs(s[k], True)]
+    return []
+
+
+def _nodes(v):
+    if isinstance(v, dict):
+        if "t" in v:
+            yield v
+        for k, x in v.items():
+            if k not in ("when", "style", "s"):
+                yield from _nodes(x)
+    elif isinstance(v, list):
+        for x in v:
+            yield from _nodes(x)
+
+
+def _keys(body):
+    return {k for k in body if k != "when"} | {
+        k for patch in (body.get("when") or {}).values() for k in patch}
+
+
+def stray_classes(doc):
+    """@req UI-52 - classes nothing uses, or one node uses and `style` could hold."""
+    styles = doc.get("styles") or {}
+    uses, named = {}, set()
+    for n in _nodes(doc.get("root")):
+        for name, cond in _refs(n.get("s")):
+            if cond:
+                named.add(name)
+            else:
+                uses.setdefault(name, []).append(n)
+        for patch in (n.get("when") or {}).values():
+            named.update(name for name, _ in _refs(patch.get("s")))
+    out = []
+    for name, body in styles.items():
+        users = uses.get(name, [])
+        if name in named or len(users) > 1:
+            continue
+        if not users:
+            out.append(f"class '{name}' is referenced by no node - delete it")
+            continue
+        refs = [r for r, _ in _refs(users[0]["s"])]
+        later = set().union(*(_keys(styles.get(r, {})) for r in refs[refs.index(name) + 1:]))
+        if not _keys(body) & later:
+            out.append(f"class '{name}' is used by one node - make it that node's `style`")
+    return out
+
+
 def main():
+    argparse.ArgumentParser(description=__doc__.splitlines()[0]).parse_args()
     dirs = example_dirs()
     names = {d.name for d in dirs}
     indexed = indexed_names()
@@ -70,6 +114,10 @@ def main():
         return 1
 
     for d in dirs:
+        for doc in sorted(d.glob("*.lumi.json")):
+            for msg in stray_classes(json.loads(doc.read_text())):
+                print(f"STYLE: {d.name}/{doc.name}: {msg}")
+                ok = False
         started = time.monotonic()
         print(f"START {d.name}", flush=True)
         r = subprocess.run(

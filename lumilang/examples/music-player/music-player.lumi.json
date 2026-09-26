@@ -2,63 +2,33 @@
   "lumilang": 1,
   "id": "music_player",
   "styles": {
-    "root": {
-      "bg": "#c23a7a",
-      "bg_to": "#e0679f",
-      "bg_axis": "v",
-      "pad": "6mm"
-    },
-    "card": {
-      "bg": "#ffffff",
-      "opa": 235,
-      "radius": "5mm",
-      "pad": "4mm",
-      "gap": "2mm"
-    },
-    "title": {
-      "font": "title",
-      "color": "#2b2440"
-    },
-    "artist": {
-      "font": "body",
-      "color": "#6a6080"
-    },
-    "genre": {
-      "font": "caption",
-      "color": "#8f88a0"
-    },
     "icn": {
       "font": "icon",
       "color": "#4a4260"
-    },
-    "time": {
-      "font": "caption",
-      "color": "#8f88a0"
-    },
-    "link": {
-      "font": "caption",
-      "color": "#8a5cff"
-    },
-    "playbtn": {
-      "bg": "#7a5aff",
-      "bg_to": "#5a3adf",
-      "bg_axis": "v",
-      "radius": "40mm",
-      "color": "#ffffff",
-      "font": "icon"
     }
   },
   "root": {
     "t": "row",
     "w": "fill",
     "h": "fill",
-    "s": "root",
+    "style": {
+      "bg": "#c23a7a",
+      "bg_to": "#e0679f",
+      "bg_axis": "v",
+      "pad": "6mm"
+    },
     "align": "center",
     "children": [
       {
         "t": "box",
-        "s": "card",
         "grow": 1,
+        "style": {
+          "bg": "#ffffff",
+          "opa": 235,
+          "radius": "5mm",
+          "pad": "4mm",
+          "gap": "2mm"
+        },
         "children": [
           {
             "t": "row",
@@ -75,17 +45,26 @@
                     "children": [
                       {
                         "t": "label",
-                        "s": "title",
+                        "style": {
+                          "font": "title",
+                          "color": "#2b2440"
+                        },
                         "text": "Waiting for true love"
                       },
                       {
                         "t": "label",
-                        "s": "artist",
+                        "style": {
+                          "font": "body",
+                          "color": "#6a6080"
+                        },
                         "text": "The John Smith Band"
                       },
                       {
                         "t": "label",
-                        "s": "genre",
+                        "style": {
+                          "font": "caption",
+                          "color": "#8f88a0"
+                        },
                         "text": "Rock · 1997"
                       }
                     ]
@@ -108,7 +87,14 @@
                       },
                       {
                         "t": "label",
-                        "s": "playbtn",
+                        "style": {
+                          "bg": "#7a5aff",
+                          "bg_to": "#5a3adf",
+                          "bg_axis": "v",
+                          "radius": "40mm",
+                          "color": "#ffffff",
+                          "font": "icon"
+                        },
                         "text": "",
                         "id": "play_pause"
                       },
@@ -144,7 +130,10 @@
                       },
                       {
                         "t": "label",
-                        "s": "time",
+                        "style": {
+                          "font": "caption",
+                          "color": "#8f88a0"
+                        },
                         "text": "0:16"
                       }
                     ],
@@ -152,7 +141,10 @@
                   },
                   {
                     "t": "label",
-                    "s": "link",
+                    "style": {
+                      "font": "caption",
+                      "color": "#8a5cff"
+                    },
                     "text": "ALL TRACKS"
                   }
                 ]

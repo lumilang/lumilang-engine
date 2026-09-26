@@ -19,8 +19,8 @@ it built from a row of plain `line` nodes.
 
 ## What it costs
 
-Measured directly: 7,989 B live / 9,616 B at its peak of this
-document's own memory, plus 13,832 B used / 14,776 B at its own
+Measured directly: 8,089 B live / 9,500 B at its peak of this
+document's own memory, plus 13,616 B used / 14,560 B at its own
 high-water mark of LVGL's shared pool.
 
 ## Look at

@@ -2,10 +2,6 @@
   "lumilang": 1,
   "id": "carousel",
   "styles": {
-    "header": {
-      "font": "lg",
-      "color": "fg"
-    },
     "card": {
       "bg": "surface",
       "radius": "2mm",
@@ -35,7 +31,10 @@
       {
         "t": "label",
         "id": "header",
-        "s": "header",
+        "style": {
+          "font": "lg",
+          "color": "fg"
+        },
         "text": "Rooms"
       },
       {

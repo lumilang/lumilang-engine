@@ -21,31 +21,28 @@ def build_doc():
     return {
         "lumilang": 1,
         "id": "scale_gauge",
-        "styles": {
-            "title": {"font": "lg", "color": "fg"},
-            "muted": {"font": "sm", "color": "muted"},
-            "card": {"bg": "surface", "radius": "1.5mm", "pad": "1.2mm"},
-            "gauge": {"scale_color": "outline", "scale_w": "0.6mm",
-                      "scale_tick_len": "1.4mm"},
-        },
         "root": {
             "t": "col", "w": "fill", "h": "fill", "pad": "1.5mm", "gap": "1mm",
             "children": [
-                {"t": "label", "id": "title", "s": "title",
+                {"t": "label", "id": "title", "style": {"font": "lg", "color": "fg"},
                  "text": "Tank level"},
                 {
-                    "t": "col", "s": "card", "w": "fill", "gap": "0.6mm",
+                    "t": "col", "w": "fill", "gap": "0.6mm",
+                    "style": {"bg": "surface", "radius": "1.5mm", "pad": "1.2mm"},
                     "children": [
                         {"t": "bar", "id": "level", "w": "fill", "h": 12,
                          "value": level},
                         {
-                            "t": "scale", "id": "ticks", "s": "gauge",
+                            "t": "scale", "id": "ticks",
+                            "style": {"scale_color": "outline", "scale_w": "0.6mm",
+                                      "scale_tick_len": "1.4mm"},
                             "w": "fill", "h": 18,
                             "scale_mode": "horizontal_bottom",
                             "scale_min": 0, "scale_max": 100,
                             "scale_ticks": 11, "scale_major_every": 5,
                         },
-                        {"t": "label", "id": "level_txt", "s": "muted",
+                        {"t": "label", "id": "level_txt",
+                         "style": {"font": "sm", "color": "muted"},
                          "text": f"{level}%"},
                     ],
                 },

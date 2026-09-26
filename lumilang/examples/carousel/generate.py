@@ -40,7 +40,6 @@ def build_doc():
         "lumilang": 1,
         "id": "carousel",
         "styles": {
-            "header": {"font": "lg", "color": "fg"},
             # w: "100%" of the row's content box, one card per screen -
             # `check_percent()` skips a scrolling container by name, so the
             # five-way overflow this implies is not a warning.
@@ -53,7 +52,8 @@ def build_doc():
         "root": {
             "t": "col", "w": "fill", "h": "fill", "pad": "2mm", "gap": "2mm",
             "children": [
-                {"t": "label", "id": "header", "s": "header", "text": "Rooms"},
+                {"t": "label", "id": "header", "style": {"font": "lg", "color": "fg"},
+                 "text": "Rooms"},
                 {
                     "t": "row", "id": "rooms", "w": "fill", "h": "fill",
                     "scroll": "x", "snap": "child",
