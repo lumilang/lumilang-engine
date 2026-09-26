@@ -88,6 +88,17 @@ static void parsed_free(parsed_t *p)
     memset(p, 0, sizeof(*p));
 }
 
+/* A state that will not parse is an ABSENT state, decided in exactly one
+ * place because lumilang_render() and lumilang_patch_state() lean on that. */
+static luminode_doc_t *parse_state(const char *state_json)
+{
+    if (!state_json) return NULL;
+    luminode_err_t serr = LUMINODE_OK;
+    luminode_doc_t *st = luminode_parse(state_json, strlen(state_json), &serr);
+    if (!st) LUMILOG(W, 4, "state not read: %s", luminode_strerror(serr));
+    return st;
+}
+
 /* @req CAP-1 @req FMT-2 */
 static esp_err_t parse_doc(const char *doc_json, const char *state_json, parsed_t *p)
 {
@@ -138,14 +149,7 @@ static esp_err_t parse_doc(const char *doc_json, const char *state_json, parsed_
         }
     }
 
-    /* A state that will not parse is an ABSENT state, decided in exactly one
-     * place because lumilang_render() leans on that. */
-    if (state_json) {
-        luminode_err_t serr = LUMINODE_OK;
-        p->state = luminode_parse(state_json, strlen(state_json), &serr);
-        if (!p->state)
-            LUMILOG(W, 4, "state not read: %s", luminode_strerror(serr));
-    }
+    p->state = parse_state(state_json);
     return ESP_OK;
 }
 
@@ -692,15 +696,16 @@ static bool same_document(const char *json)
     return len == s_doc_len && fp == s_doc_fingerprint;
 }
 
-/* Nothing changed, so nothing is built: the same screen, geometry, density,
- * scale, bar and shape, and the same document text - the keys `when` resolves
- * off, compared here and not in render_tree(), whose sheet caller must build. */
-static bool same_screen_as(const char *doc_json, int32_t disp_w, int32_t disp_h)
+/* Our screen is up and laid out under the keys `when` resolves off: geometry,
+ * density, scale, bar and shape - compared here and not in render_tree(),
+ * whose sheet caller must build. */
+static bool same_keys(void)
 {
     return s_tracked_scr && s_tracked_scr == lv_screen_active() && s_have_last_report &&
-        s_key_w == disp_w && s_key_h == disp_h && s_key_dpi == s_dpi &&
+        s_key_w == lv_display_get_horizontal_resolution(NULL) &&
+        s_key_h == lv_display_get_vertical_resolution(NULL) && s_key_dpi == s_dpi &&
         s_key_bar == s_bar_inset && s_key_scale == s_scale &&
-        !strcmp(s_key_shape, s_shape) && same_document(doc_json);
+        !strcmp(s_key_shape, s_shape);
 }
 
 /* The same document, a different state: patch what moved rather than build the
@@ -729,6 +734,25 @@ static bool patch_screen(const char *state_json, lumilang_report_t *report)
     return false;
 }
 
+/* No state before or now is a skip; otherwise patch_screen(). */
+static bool patch_or_skip(const char *state_json, lumilang_report_t *report)
+{
+    if (!state_json && !s_state_owned) {
+        *report = s_last_report;
+        return true;
+    }
+    return patch_screen(state_json, report);
+}
+
+/* The retained set as a parsed_t, still owned by the s_* fields. */
+static parsed_t retained_parsed(void)
+{
+    return (parsed_t) { .doc = s_doc_owned, .state = s_state_owned,
+                        .names = s_names_owned, .pool_bytes = s_pool_bytes,
+                        .node_count = s_node_count, .doc_fingerprint = s_doc_fingerprint,
+                        .doc_len = s_doc_len };
+}
+
 /* The previous compact tree back up in the refused replacement's place, laid out
  * and scrolled where the person left it, or the reason on the glass. @req DEV-9 */
 static void restore_screen(lv_obj_t *scr, esp_err_t err)
@@ -736,10 +760,7 @@ static void restore_screen(lv_obj_t *scr, esp_err_t err)
     lv_obj_clean(scr);
     layers_clear();
     style_ground(scr);
-    parsed_t q = { .doc = s_doc_owned, .state = s_state_owned,
-                   .names = s_names_owned, .pool_bytes = s_pool_bytes,
-                   .node_count = s_node_count, .doc_fingerprint = s_doc_fingerprint,
-                   .doc_len = s_doc_len };
+    parsed_t q = retained_parsed();
     lumilang_report_t back;
     esp_err_t restore = build_screen(scr, &q, &back);
     if (restore == ESP_OK) {
@@ -778,21 +799,37 @@ static esp_err_t replace_beside(lv_obj_t *scr, lv_obj_t *old, parsed_t *p, lumil
     return ESP_OK;
 }
 
-/* A screen this file built and can rebuild: its widgets go FIRST, the compact
- * tree stays only to put it back if the replacement is refused. Loaded before
- * the old screen goes: LVGL answers a deleted active screen with NULL. */
-static esp_err_t replace_in_place(lv_obj_t *scr, lv_obj_t *old, parsed_t *p, lumilang_report_t *report)
+/* Loaded before the old screen goes: LVGL answers a deleted active screen with
+ * NULL. Untracked first, so on_screen_deleted() keeps the retained set. */
+static void swap_out(lv_obj_t *scr, lv_obj_t *old)
 {
     s_tracked_scr = NULL;
     lv_screen_load(scr);
     lv_obj_delete(old);
     layers_clear();
+}
+
+/* A screen this file built and can rebuild: its widgets go FIRST, the compact
+ * tree stays only to put it back if the replacement is refused. */
+static esp_err_t replace_in_place(lv_obj_t *scr, lv_obj_t *old, parsed_t *p, lumilang_report_t *report)
+{
+    swap_out(scr, old);
     esp_err_t err = build_screen(scr, p, report);
     if (err != ESP_OK) {
         parsed_free(p);
         restore_screen(scr, err);
     }
     return err;
+}
+
+/* An empty themed screen; `old`'s scroll offsets kept for restore_scroll(). */
+static lv_obj_t *fresh_screen(lv_obj_t *old)
+{
+    s_n_keep = 0;
+    if (old) collect_scroll(old);
+    lv_obj_t *scr = lv_obj_create(NULL);
+    style_ground(scr);
+    return scr;
 }
 
 /* The document arrives as a STRING this firmware did not compile in, and the
@@ -809,14 +846,8 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
     /* A patch or a skip never reaches render_tree(), so the memo is cleared here. */
     when_memo_clear();
 
-    const bool same_screen = same_screen_as(doc_json,
-                                            lv_display_get_horizontal_resolution(NULL),
-                                            lv_display_get_vertical_resolution(NULL));
-    if (same_screen && !state_json && !s_state_owned) {
-        *report = s_last_report;
+    if (same_keys() && same_document(doc_json) && patch_or_skip(state_json, report))
         return ESP_OK;
-    }
-    if (same_screen && s_doc_owned && patch_screen(state_json, report)) return ESP_OK;
 
     /* Before anything on the glass is touched, so a document that fits no panel
      * costs a log line in either ordering below. */
@@ -824,12 +855,8 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
     esp_err_t err = parse_doc(doc_json, state_json, &p);
     if (err != ESP_OK) return err;
 
-    s_n_keep = 0;
-    if (lv_screen_active()) collect_scroll(lv_screen_active());
-
     lv_obj_t *old = lv_screen_active();
-    lv_obj_t *scr = lv_obj_create(NULL);
-    style_ground(scr);
+    lv_obj_t *scr = fresh_screen(old);
 
     /* ONE QUESTION picks the ordering: can this file put the screen on the glass
      * back if the replacement is refused? @req CAP-1 @req DEV-9 */
@@ -839,6 +866,34 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
     if (err != ESP_OK) return err;
 
     adopt_screen(scr, &p, report);
+    return ESP_OK;
+}
+
+/* The retained document against a new state: patched in place where only
+ * bound values moved, else rebuilt from the parsed tree, whose text is long
+ * gone. A refused rebuild puts the previous state's screen back. @req DEV-3 */
+esp_err_t lumilang_patch_state(const char *state_json, lumilang_report_t *report)
+{
+    if (!report) return ESP_ERR_INVALID_ARG;
+    memset(report, 0, sizeof(*report));
+    lv_obj_t *old = lv_screen_active();
+    if (!s_doc_owned || !old || old != s_tracked_scr) return ESP_ERR_INVALID_STATE;
+    when_memo_clear();
+    if (same_keys() && patch_or_skip(state_json, report)) return ESP_OK;
+
+    parsed_t q = retained_parsed();
+    luminode_doc_t *st = q.state = parse_state(state_json);
+    lv_obj_t *scr = fresh_screen(old);
+    swap_out(scr, old);
+    esp_err_t err = build_screen(scr, &q, report);
+    if (err != ESP_OK) {
+        luminode_free(st);
+        restore_screen(scr, err);
+        return err;
+    }
+    luminode_free(s_state_owned);
+    s_state_owned = st;
+    track_screen(scr, report);
     return ESP_OK;
 }
 

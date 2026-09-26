@@ -373,23 +373,28 @@ esp_err_t lumilang_render_into(lv_obj_t *parent, const char *doc_json,
  *    list stays where the person left it without going through
  *    collect_scroll/restore_scroll at all.
  *  - `*report` is the report of the screen that is up - the same value
- *    lumilang_last_report() returns, exactly as the unchanged-document skip
- *    already answers. It describes a build that did not happen, and it is
- *    still correct: the fallbacks above are precisely the cases in which a
- *    rebuild could have produced different counts, so a patched render's
- *    node, exclusion, inset, unknown-type, ignored-property, motion, layer
- *    and truncation counts are what a rebuild would have reported. What it
- *    is not is a measurement taken during this call.
+ *    lumilang_last_report() returns. It describes a build that did not
+ *    happen and is still correct: the fallbacks above are precisely the
+ *    cases in which a rebuild could have produced different counts. It is
+ *    not a measurement taken during this call.
  *
  * On failure the glass is never left blank (DEV-9), but what is on it is not
  * the same screen object as before: a screen this file built is deleted
  * before its replacement is built, so that a redraw is not charged for two
  * trees (CAP-1), and if the replacement is refused the previous document is
- * rebuilt from the text this file retains. A caller that compares
- * lv_screen_active() across a call to learn whether it was refused can only
+ * rebuilt from the parsed tree this file retains, not from text. A caller
+ * that compares lv_screen_active() across a call to learn whether it was refused can only
  * do so when the screen it started from was not one of ours - main.c's boot
  * check - and should otherwise read the return value.
  *
  * `report` is required: NULL is ESP_ERR_INVALID_ARG and nothing is drawn. */
 esp_err_t lumilang_render(const char *doc_json, const char *state_json,
                        lumilang_report_t *report);
+
+/* A new state for the document on the glass, with no document text: the
+ * renderer patches against the parsed tree it retained from the last
+ * lumilang_render(), in place where only bound values moved, else rebuilt from
+ * that tree (DEV-9 as above). A caller holding no copy of its document
+ * redraws with this. ESP_ERR_INVALID_STATE when the screen up is not one a
+ * lumilang_render() built; `report` as lumilang_render(). @req DEV-3 */
+esp_err_t lumilang_patch_state(const char *state_json, lumilang_report_t *report);
