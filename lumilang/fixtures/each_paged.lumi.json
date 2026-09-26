@@ -1,15 +1,15 @@
 {
   "lumilang": 1, "id": "fx_each_paged",
-  "styles": { "key": { "bg": "surface", "radius": "1mm", "font": "md", "color": "fg" } },
-  "root": { "t": "col", "w": "fill", "h": "fill", "pad": "1mm", "gap": "2mm",
+  "classes": { "key": { "background_color": "surface_1", "border_radius": "1mm", "font": "body", "color": "fg" } },
+  "root": { "type": "col", "width": "fill", "height": "fill", "padding": "1mm", "gap": "2mm",
     "children": [
-      { "t": "label", "w": "fill", "text": { "$": "title" } },
-      { "t": "row", "id": "keys", "w": "fill", "h": "fill", "wrap": true,
+      { "type": "label", "width": "fill", "text": { "$": "title" } },
+      { "type": "row", "id": "keys", "width": "fill", "height": "fill", "wrap": true,
         "gap": "2mm", "justify": "start", "align": "start",
-        "scroll": "y", "snap": "child",
-        "each": { "$": "keys", "max": 27, "overflow": "page", "margin": 1 },
+        "scroll": "y", "scroll_snap": "child",
+        "each": { "$": "keys", "limit": 27, "overflow": "page", "overscan": 1 },
         "children": [
-          { "t": "button", "id": "key", "w": "16mm", "h": "8mm", "s": "key",
+          { "type": "button", "id": "key", "width": "16mm", "height": "8mm", "class": "key",
             "text": { "$": ".label" },
             "on": { "tap": { "emit": { "$": ".verb" } } } }
         ] }

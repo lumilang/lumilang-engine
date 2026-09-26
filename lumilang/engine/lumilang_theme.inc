@@ -125,8 +125,7 @@ static lv_color_t token_of(lumiv_t v)
     return lumilang_token(lumiv_text(v, buf, sizeof buf));
 }
 
-/* Font *roles*, never pixel sizes; `xs`..`xl` are pre-role names kept mapped on,
- * or every document in the field breaks. A fallback behind each face makes a
+/* Font *roles*, never pixel sizes. A fallback behind each face makes a
  * codepoint the subset lacks a wrong-size glyph, not a hollow box. @req UI-11 @req UI-14 */
 static const lv_font_t *font_role_v(int voc)
 {
@@ -134,17 +133,10 @@ static const lv_font_t *font_role_v(int voc)
     switch (voc) {
     case LUMIVV_DISPLAY:   return &lumilang_display_62;
     case LUMIVV_NUMERAL:   return &lumilang_numeral_44;
-    case LUMIVV_TITLE:
-    case LUMIVV_XL:
-    case LUMIVV_LG:        return &lumilang_title_22;   /* `lg` sat between title and
-                                                     body and there is no face
-                                                     between them */
-    case LUMIVV_BODY:
-    case LUMIVV_MD:        return &lumilang_body_17;
-    case LUMIVV_LABEL:
-    case LUMIVV_SM:        return &lumilang_label_14;
-    case LUMIVV_CAPTION:
-    case LUMIVV_XS:        return &lumilang_caption_12;
+    case LUMIVV_TITLE:     return &lumilang_title_22;
+    case LUMIVV_BODY:      return &lumilang_body_17;
+    case LUMIVV_LABEL:     return &lumilang_label_14;
+    case LUMIVV_CAPTION:   return &lumilang_caption_12;
     case LUMIVV_ICON:      return &lumilang_icon_24;
     case LUMIVV_ICON_FILL: return &lumilang_icon_fill_24;
     default:            return &lumilang_body_17;
@@ -161,14 +153,6 @@ static const unsigned char ROLE_LADDER_V[] = {
 static int scaled_role_v(int voc)
 {
     if (s_scale == 1.0f) return voc;
-    switch (voc) {                              /* the aliases, onto their rung */
-    case LUMIVV_XS: voc = LUMIVV_CAPTION; break;
-    case LUMIVV_SM: voc = LUMIVV_LABEL;   break;
-    case LUMIVV_MD: voc = LUMIVV_BODY;    break;
-    case LUMIVV_LG:
-    case LUMIVV_XL: voc = LUMIVV_TITLE;   break;
-    default: break;
-    }
     int at = -1;
     for (int i = 0; i < (int) N_ROLES; i++)
         if (ROLE_LADDER_V[i] == voc) { at = i; break; }

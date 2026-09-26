@@ -1,34 +1,34 @@
 {
   "lumilang": 1,
   "id": "expr_pool_nodedup_fixture",
-  "styles": {
-    "ln": { "line_color": "fg", "line_w": 2 }
+  "classes": {
+    "ln": { "stroke_color": "fg", "stroke_width": 2 }
   },
   "root": {
-    "t": "col",
-    "w": 240,
-    "h": 240,
+    "type": "col",
+    "width": 240,
+    "height": 240,
     "children": [
       {
-        "t": "line", "id": "w1", "s": "ln", "w": 60, "h": 60,
+        "type": "line", "id": "w1", "class": "ln", "width": 60, "height": 60,
         "points": [ { "each": { "count": 3,
           "x": { "expr": "i/(total-1)*100" },
           "y": { "expr": "51 + 10*sin((tick%1000)/1000*360 + i*30)" } } } ]
       },
       {
-        "t": "line", "id": "w2", "s": "ln", "w": 60, "h": 60,
+        "type": "line", "id": "w2", "class": "ln", "width": 60, "height": 60,
         "points": [ { "each": { "count": 3,
           "x": { "expr": "i/(total-1)*100 + 0" },
           "y": { "expr": "52 + 10*sin((tick%1000)/1000*360 + i*30)" } } } ]
       },
       {
-        "t": "line", "id": "w3", "s": "ln", "w": 60, "h": 60,
+        "type": "line", "id": "w3", "class": "ln", "width": 60, "height": 60,
         "points": [ { "each": { "count": 3,
           "x": { "expr": "i/(total-1)*100 + 0.0" },
           "y": { "expr": "53 + 10*sin((tick%1000)/1000*360 + i*30)" } } } ]
       },
       {
-        "t": "line", "id": "w4", "s": "ln", "w": 60, "h": 60,
+        "type": "line", "id": "w4", "class": "ln", "width": 60, "height": 60,
         "points": [ { "each": { "count": 3,
           "x": { "expr": "0 + i/(total-1)*100" },
           "y": { "expr": "54 + 10*sin((tick%1000)/1000*360 + i*30)" } } } ]

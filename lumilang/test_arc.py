@@ -29,7 +29,7 @@ Run against the renderer before UI-26 landed, every DIFFERENT case fails
 and every SAME case passes for the wrong reason. That is the red this suite
 was written to produce.
 
-`arc_w` has no SAME case: its default is `lv_theme_default`'s, which no
+`arc_width` has no SAME case: its default is `lv_theme_default`'s, which no
 document can state and no number here should hard-code.
 
 ## Children
@@ -79,16 +79,16 @@ def fail(msg):
 
 def doc(style=None, arc=None, root_extra=None):
     """One centred arc at 40 of 100, optionally carrying one style class."""
-    node = {"t": "arc", "id": "dial", "w": 160, "h": 160, "value": 40}
+    node = {"type": "arc", "id": "dial", "width": 160, "height": 160, "value": 40}
     if style is not None:
-        node["s"] = "probe"
+        node["class"] = "probe"
     if arc:
         node.update(arc)
     d = {"lumilang": 1, "id": "arc_probe",
-         "root": {"t": "col", "align": "center", "justify": "center",
+         "root": {"type": "col", "align": "center", "justify": "center",
                   "children": [node]}}
     if style is not None:
-        d["styles"] = {"probe": style}
+        d["classes"] = {"probe": style}
     if root_extra:
         d["root"]["children"][0].update(root_extra)
     return d
@@ -137,13 +137,13 @@ def sendable(tmp, name, document):
 CASES = [
     ("color_default",  {"arc_color": "accent"},        True),
     ("color_changed",  {"arc_color": "danger"},        False),
-    ("bg_default",     {"arc_bg": "surface3"},         True),
-    ("bg_changed",     {"arc_bg": "accent_container"},  False),
-    ("width_hair",     {"arc_w": 2},                   False),
-    ("width_tube",     {"arc_w": 20},                  False),
-    ("angles_default", {"arc_from": 135, "arc_to": 45}, True),
-    ("angles_ring",    {"arc_from": 0, "arc_to": 0},   False),
-    ("angles_top",     {"arc_from": 315, "arc_to": 45}, False),
+    ("bg_default",     {"track_color": "surface_3"},         True),
+    ("bg_changed",     {"track_color": "accent_container"},  False),
+    ("width_hair",     {"arc_width": 2},                   False),
+    ("width_tube",     {"arc_width": 20},                  False),
+    ("angles_default", {"from": 135, "to": 45}, True),
+    ("angles_ring",    {"from": 0, "to": 0},   False),
+    ("angles_top",     {"from": 315, "to": 45}, False),
     ("knob_default",   {"arc_knob": True},             True),
     ("knob_off",       {"arc_knob": False},            False),
     ("mode_default",   {"arc_mode": "normal"},         True),
@@ -205,8 +205,8 @@ def centre(w):
 def test_children(tmp):
     """Three rings on one dial, and the outer one where it always was."""
     rings = doc(root_extra={"children": [
-        {"t": "arc", "id": "minutes", "w": 120, "h": 120, "value": 25},
-        {"t": "arc", "id": "seconds", "w": 80, "h": 80, "value": 55},
+        {"type": "arc", "id": "minutes", "width": 120, "height": 120, "value": 25},
+        {"type": "arc", "id": "seconds", "width": 80, "height": 80, "value": 55},
     ]})
     _, plain = render(tmp, "children_none", doc(), dump=True)
     _, nested = render(tmp, "children_three", rings, dump=True)
@@ -240,8 +240,8 @@ def test_children(tmp):
 def test_each_is_still_a_containers(tmp):
     """`each` is a container's, KNOWN_KINDS says so, and an arc that started
     reading it would be reading a key its own report calls unread."""
-    d = doc(root_extra={"each": {"$": "rooms", "max": 4},
-                        "children": [{"t": "label", "text": "x"}]})
+    d = doc(root_extra={"each": {"$": "rooms", "limit": 4},
+                        "children": [{"type": "label", "text": "x"}]})
     src = tmp / "arc_each.state.json"
     src.write_text(json.dumps({"rooms": [{"n": 1}, {"n": 2}, {"n": 3}]}))
     _, tree = render(tmp, "arc_each", d, dump=True)

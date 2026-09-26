@@ -25,7 +25,7 @@ onto something else.
 {
   "lumilang": 1,
   "id": "home",
-  "styles": { "card": { "bg": "surface2", "radius": "1.5mm", "pad": "1mm" } },
+  "styles": { "card": { "bg": "surface_2", "radius": "1.5mm", "pad": "1mm" } },
   "root": { "t": "col", "children": [] }
 }
 ```
@@ -292,7 +292,7 @@ only properties vary, which keeps review and validation mechanical.
 ## 5. Styles and tokens
 
 ```json
-"styles": { "card": { "bg": "surface2", "radius": "1.5mm", "pad": "1mm" } }
+"styles": { "card": { "bg": "surface_2", "radius": "1.5mm", "pad": "1mm" } }
 ```
 
 referenced as `"s": "card"` or `"s": ["card", "raised"]`, later wins.
@@ -311,7 +311,7 @@ A node may carry one **nameless class** of its own, `style`, taking exactly a
 class's keys, its own `when` included:
 
 ```json
-{ "t": "box", "s": "card", "style": { "bg": "surface3", "radius": "2mm" } }
+{ "t": "box", "s": "card", "style": { "bg": "surface_3", "radius": "2mm" } }
 ```
 
 It applies after every class `s` names, including one a `when` patch swaps in,
@@ -386,7 +386,7 @@ a document could reach neither. Seven class keys (paint is class):
 | key | means |
 |---|---|
 | `arc_color` | the **lit** stroke, the part `value` has swept. Default `accent`. |
-| `arc_bg` | the **unlit** stroke, the rest of the sweep. Default `surface3`. Not the same thing as `bg`, which fills the widget's box *behind* the ring. |
+| `arc_bg` | the **unlit** stroke, the rest of the sweep. Default `surface_3`. Not the same thing as `bg`, which fills the widget's box *behind* the ring. |
 | `arc_w` | the weight of both strokes, pixels or millimetres. Default is the device's. |
 | `arc_from`, `arc_to` | where the sweep starts and ends, in degrees clockwise from three o'clock. Default 135 and 45 — the 270° gauge with the gap at the bottom. |
 | `arc_knob` | whether the dot at the leading end is drawn. Default `true`. |
@@ -707,12 +707,12 @@ A colour in a document is a **token** out of a closed set of sixteen, or
 rarely a hex literal.
 
 ```
-bg  surface1  surface2  surface3  outline  muted  fg
+bg  surface_1  surface_2  surface_3  outline  muted  fg
 accent  on_accent  accent_container  on_accent_container
 ok  warn  danger  heat  cool
 ```
 
-The first seven are neutrals: `bg` the page; `surface1..3` cards, each a
+The first seven are neutrals: `bg` the page; `surface_1..3` cards, each a
 measurably lighter (or darker) tint than the last; `outline` a hairline;
 `muted` secondary text; `fg` text. Depth is that ladder and nothing else — a
 card is a tint, not a border or shadow. The accent four are a family. The last
@@ -721,7 +721,7 @@ who chose a green theme did not choose a green warning.
 
 Five **aliases**: `state_on` (`accent`), `state_off` (`muted`),
 `state_unavailable` (`outline`), `state_heating` (`heat`), `state_cooling`
-(`cool`). `surface` aliases `surface1`, the pre-ladder name.
+(`cool`). `surface` aliases `surface_1`, the pre-ladder name.
 
 **The device derives tokens rather than looking them up.** One seed colour
 becomes all sixteen in OKLCH, gamut mapped into sRGB by shrinking chroma,
@@ -1096,6 +1096,8 @@ The device cannot be changed. Therefore:
 
 Every one degrades **loudly**: a newer server on an older device gives a
 visibly incomplete panel and a report naming exactly what was dropped.
+
+Names are not aliased across versions: a device needs firmware from the same commit as the documents it is sent (`FMT-4`).
 
 ## 11. Layers
 

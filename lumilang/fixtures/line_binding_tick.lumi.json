@@ -1,19 +1,19 @@
 {
   "lumilang": 1,
   "id": "line_binding_tick_fixture",
-  "styles": {
+  "classes": {
     "ln": {
-      "line_color": "fg",
-      "line_w": 2
+      "stroke_color": "fg",
+      "stroke_width": 2
     }
   },
   "root": {
-    "t": "col",
-    "w": 240,
-    "h": 100,
+    "type": "col",
+    "width": 240,
+    "height": 100,
     "children": [
       {
-        "t": "repeat",
+        "type": "repeat",
         "count": 1,
         "binding": {
           "lvl": {
@@ -22,15 +22,15 @@
         },
         "children": [
           {
-            "t": "box",
-            "w": 240,
-            "h": 100,
+            "type": "box",
+            "width": 240,
+            "height": 100,
             "children": [
               {
-                "t": "line",
-                "s": "ln",
-                "w": 240,
-                "h": 100,
+                "type": "line",
+                "class": "ln",
+                "width": 240,
+                "height": 100,
                 "points": [
                   [
                     {

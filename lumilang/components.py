@@ -4,7 +4,7 @@
 composition, not a new renderer concept.
 
 `research/lumilang-widget-expansion-design.md` §2 chose this shape over the two
-alternatives it considered (a renderer-side compound `t` kind; adopting
+alternatives it considered (a renderer-side compound `type` kind; adopting
 LVGL's own XML component system, foreclosed by `SPEC.md`'s licence
 statement): a component here is a plain Python function that returns a node
 dict, called before a document is validated or sent. The device never sees
@@ -34,7 +34,7 @@ def axis(count, *, orientation="h", tick_len="4mm", length="fill",
     Each tick is a `line` whose own box is `tick_len` along the axis and a
     hairline across it; `points` draws a straight stroke across that box
     (SPEC.md's "a line's shape is the node's, its stroke is the class's" -
-    `style` names a class carrying `line_color`/`line_w` if the caller wants
+    `style` names a class carrying `stroke_color`/`stroke_width` if the caller wants
     one, and the renderer's own default (`outline`, 2px) otherwise).
     `justify: between` is the layout half of the job: it spaces `count`
     fixed-size ticks evenly across whatever width/height the container gets,
@@ -57,16 +57,16 @@ def axis(count, *, orientation="h", tick_len="4mm", length="fill",
     points = [[50, 0], [50, 100]] if horizontal else [[0, 50], [100, 50]]
 
     def tick():
-        node = {"t": "line", "w": tick_w, "h": tick_h, "points": points}
+        node = {"type": "line", "width": tick_w, "height": tick_h, "points": points}
         if style:
-            node["s"] = style
+            node["class"] = style
         return node
 
     return {
-        "t": "row" if horizontal else "col",
-        "w": length if horizontal else "hug",
-        "h": "hug" if horizontal else length,
-        "align": "center", "justify": "between",
+        "type": "row" if horizontal else "col",
+        "width": length if horizontal else "hug",
+        "height": "hug" if horizontal else length,
+        "align": "center", "justify": "space_between",
         "children": [tick() for _ in range(count)],
     }
 
@@ -77,13 +77,13 @@ def _tagged(node, id, style):
     if id:
         node["id"] = id
     if style:
-        node["s"] = style
+        node["class"] = style
     return node
 
 
 # @req UI-32
-def dial(*, w, h, count, id=None, from_deg=270, to_deg=270, inner=70,
-          outer=92, style=None):
+def dial(*, w, h, count, id=None, from_deg=270, to_deg=270, inner=35,
+          outer=46, style=None):
     """A classical dial's tick ring: one `line` node carrying `ticks`
     (UI-32) - `count` independent radial marks, evenly spaced across
     `from_deg`..`to_deg` (`from_deg == to_deg`, the default, is a full
@@ -91,7 +91,7 @@ def dial(*, w, h, count, id=None, from_deg=270, to_deg=270, inner=70,
     twelve o'clock, arc's own "degrees clockwise from three o'clock"
     convention).
 
-    `w`/`h` must be given explicitly, in pixels or millimetres, matching
+    `width`/`height` must be given explicitly, in pixels or millimetres, matching
     the enclosing `box`'s own size: `ticks`' percentages are of THIS node's
     own resolved box, and a `box`'s children do not inherit `fill` the way
     a `row`/`col`'s do (a `box` has no flex flow for `fill` to be relative
@@ -99,7 +99,7 @@ def dial(*, w, h, count, id=None, from_deg=270, to_deg=270, inner=70,
     concrete size has to be restated on every child that draws by
     percentage. `hand()` shares the same requirement, for the same reason.
     """
-    return _tagged({"t": "line", "w": w, "h": h,
+    return _tagged({"type": "line", "width": w, "height": h,
                     "ticks": {"count": count, "from": from_deg, "to": to_deg,
                               "inner": inner, "outer": outer}}, id, style)
 
@@ -111,12 +111,12 @@ def hand(*, w, h, value, length, id=None, from_deg=270, to_deg=270,
     bound to `value` and sweeping continuously between states (UI-28's
     animation bridge) rather than jumping.
 
-    `w`/`h`: see `dial()`'s own docstring - the identical requirement, the
+    `width`/`height`: see `dial()`'s own docstring - the identical requirement, the
     identical reason (a `box`'s children do not inherit `fill`).
     """
     needle = {"value": value, "length": length, "from": from_deg,
               "to": to_deg}
-    return _tagged({"t": "line", "w": w, "h": h, "needle": needle}, id, style)
+    return _tagged({"type": "line", "width": w, "height": h, "needle": needle}, id, style)
 
 
 def _tank_check_points(points):
@@ -181,7 +181,7 @@ def tank(*, value, w=None, h=None, capacity=1.0, points=8, amplitude=4,
     Reads both `progress` and `value` in the same expression (the real
     state-plus-reserved-identifier case requirements/UI-43.md's own
     `accepts` asks a host-tier test prove, demonstrated here on a real
-    caller too). `w`/`h`: see `dial()`'s own docstring for why a `box`'s
+    caller too). `width`/`height`: see `dial()`'s own docstring for why a `box`'s
     children need one.
     """
     _tank_check_points(points)
@@ -199,25 +199,25 @@ def tank(*, value, w=None, h=None, capacity=1.0, points=8, amplitude=4,
                  "period": period_ms}},
         [100, 100],
     ]
-    wave = {"t": "polygon", "points": wave_points}
+    wave = {"type": "polygon", "points": wave_points}
     if wave_style:
-        wave["s"] = wave_style
+        wave["class"] = wave_style
     # A `box`'s children do not inherit `fill` the way a `row`/`col`'s do
     # (`dial()`'s own docstring, the identical requirement, the identical
     # reason) - `points`' own percentages are of the LINE's own resolved
     # box, so the size has to be restated on the wave itself, not only the
     # container standing in for the tank's outline.
     if w is not None:
-        wave["w"] = w
+        wave["width"] = w
     if h is not None:
-        wave["h"] = h
-    box = {"t": "box", "children": [wave]}
+        wave["height"] = h
+    box = {"type": "box", "children": [wave]}
     if w is not None:
-        box["w"] = w
+        box["width"] = w
     if h is not None:
-        box["h"] = h
+        box["height"] = h
     if style:
-        box["s"] = style
+        box["class"] = style
     if id:
         box["id"] = id
     return box

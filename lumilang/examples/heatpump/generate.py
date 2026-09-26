@@ -13,7 +13,7 @@ only properties vary (SPEC.md section 4).
 
 Everything a mode's colour touches - the headline, the round gauge's lit
 arc, the flow/return numerals - reads one `mode` key through a shared,
-nested `s` condition (`MODE`, `INK`, `ARC_INK` below), the same technique
+nested `class` condition (`MODE`, `INK`, `ARC_INK` below), the same technique
 espresso's pill uses for one flag instead of four.
 """
 import sys
@@ -60,9 +60,9 @@ def gone_below_wide():
 
 
 def cap(text, s="cap", gone=(), **extra):
-    node = {"t": "label", "s": s, "text": text}
+    node = {"type": "label", "class": s, "text": text}
     if s is None:
-        del node["s"]
+        del node["class"]
     node.update(extra)
     if gone:
         node["when"] = gone_on(*gone)
@@ -71,9 +71,9 @@ def cap(text, s="cap", gone=(), **extra):
 
 def _styles():
     return {
-        "card": {"bg": "surface2", "radius": "2mm", "pad": "0.5mm", "gap": "0.4mm",
-                 "when": {"regular": {"pad": "0.8mm", "gap": "0.6mm"},
-                          "wide": {"pad": "1.5mm", "gap": "0.8mm"}}},
+        "card": {"background_color": "surface_2", "border_radius": "2mm", "padding": "0.5mm", "gap": "0.4mm",
+                 "when": {"regular": {"padding": "0.8mm", "gap": "0.6mm"},
+                          "wide": {"padding": "1.5mm", "gap": "0.8mm"}}},
         "cap": {"font": "caption", "color": "fg"},
         "title_lbl": {"font": "title", "color": "fg"},
         "c_cool": {"color": "cool"}, "c_heat": {"color": "heat"},
@@ -81,24 +81,24 @@ def _styles():
         "a_cool": {"arc_color": "cool"}, "a_heat": {"arc_color": "heat"},
         "a_accent": {"arc_color": "accent"}, "a_muted": {"arc_color": "muted"},
         "headline": {"font": "title", "when": {"wide": {"font": "display"}}},
-        "rowlabel": {"font": "label", "color": "fg", "w": "11mm"},
-        "rowvalue": {"font": "label", "color": "fg", "w": "15mm",
+        "rowlabel": {"font": "label", "color": "fg", "width": "11mm"},
+        "rowvalue": {"font": "label", "color": "fg", "width": "15mm",
                      "text_align": "end",
                      "when": {"regular": {"font": "title"}, "wide": {"font": "title"}}},
-        "dashcol": {"gap": "1mm", "when": {"wide": {"gap": "1.5mm", "grow": 1, "h": "fill"}}},
+        "dashcol": {"gap": "1mm", "when": {"wide": {"gap": "1.5mm", "grow": 1, "height": "fill"}}},
         # A bar's fill (the part the value sweeps) is always the device's
         # accent as its near stop - not a document-settable property - so
         # this reads accent-to-heat, warming as the reading rises, rather
         # than a genuine cool-to-heat pair. NOTES.md says so plainly.
-        "flowbar": {"w": "fill", "grow": 1, "h": "2.6mm", "bg_to": "heat",
-                    "bg_axis": "h", "when": {"wide": {"h": "3mm"}}},
-        "ctrl": {"h": "7mm", "radius": "2mm", "font": "label",
-                 "when": {"regular": {"h": "8mm"}, "wide": {"h": "10mm"}}},
-        "ctrl_primary": {"bg": "accent", "color": "on_accent"},
+        "flowbar": {"width": "fill", "grow": 1, "height": "2.6mm", "gradient_to": "heat",
+                    "gradient_direction": "to_right", "when": {"wide": {"height": "3mm"}}},
+        "ctrl": {"height": "7mm", "border_radius": "2mm", "font": "label",
+                 "when": {"regular": {"height": "8mm"}, "wide": {"height": "10mm"}}},
+        "ctrl_primary": {"background_color": "accent", "color": "on_accent"},
         # Not `bg: warn`: it has no `on_warn` partner, and `on_accent` on it
         # measures below the button-text APCA floor in every direction/mode
         # (theme.py, as low as Lc 55.18 at night). @req UI-11
-        "boosting": {"bg": "accent_container", "color": "on_accent_container"},
+        "boosting": {"background_color": "accent_container", "color": "on_accent_container"},
     }
 
 
@@ -106,19 +106,19 @@ def _styles():
 
 def _header():
     def stat(cap_txt, val_txt, val_s="cap", gone=()):
-        node = {"t": "row", "h": "hug", "gap": "0.6mm", "align": "center",
+        node = {"type": "row", "height": "hug", "gap": "0.6mm", "align": "center",
                 "children": [cap(cap_txt), cap(val_txt, s=val_s)]}
         if gone:
             node["when"] = gone_on(*gone)
         return node
 
-    return {"t": "row", "align": "center", "gap": "1.8mm", "children": [
-        {"t": "label", "style": {"font": "icon", "color": "fg"}, "text": "\ue5c6"},
-        {"t": "label", "s": "title_lbl", "text": "Heat pump"},
+    return {"type": "row", "align": "center", "gap": "1.8mm", "children": [
+        {"type": "label", "style": {"font": "icon", "color": "fg"}, "text": "\ue5c6"},
+        {"type": "label", "class": "title_lbl", "text": "Heat pump"},
         stat("outside", {"$": "outside_txt"}, "c_cool"),
         {**stat("inside", {"$": "inside_txt"}),
          "when": gone_below_wide()},
-        {"t": "spacer"},
+        {"type": "spacer"},
         cap({"$": "time_txt"}),
     ]}
 
@@ -126,18 +126,18 @@ def _header():
 # ------------------------------------------------------------------- state
 
 def _state_card():
-    return {"t": "row", "s": "card", "children": [
-        {"t": "col", "h": "hug", "gap": "0.3mm", "children": [
+    return {"type": "row", "class": "card", "children": [
+        {"type": "col", "height": "hug", "gap": "0.3mm", "children": [
             cap("right now"),
-            {"t": "label", "s": ["headline", INK], "text": {"$": "mode_txt"}},
+            {"type": "label", "class": ["headline", INK], "text": {"$": "mode_txt"}},
             cap({"$": "elapsed_txt"}, gone=("compact",)),
         ]},
-        {"t": "spacer"},
-        {"t": "col", "h": "hug", "gap": "0.3mm", "align": "end", "children": [
+        {"type": "spacer"},
+        {"type": "col", "height": "hug", "gap": "0.3mm", "align": "end", "children": [
             cap("drawing"),
-            {"t": "row", "w": "hug", "gap": "0.6mm", "align": "center",
+            {"type": "row", "width": "hug", "gap": "0.6mm", "align": "center",
              "children": [
-                {"t": "label", "s": "title_lbl",
+                {"type": "label", "class": "title_lbl",
                  "text": {"$": "kw_in_txt"}},
                 cap("kW"),
             ]},
@@ -149,27 +149,27 @@ def _state_card():
 # --------------------------------------------------------------- flow/ret.
 
 def _bar_row(label_txt, key, value_s):
-    return {"t": "row", "gap": "1.2mm", "align": "center", "children": [
-        {"t": "label", "s": "rowlabel", "text": label_txt},
-        {"t": "bar", "id": key, "s": "flowbar",
+    return {"type": "row", "gap": "1.2mm", "align": "center", "children": [
+        {"type": "label", "class": "rowlabel", "text": label_txt},
+        {"type": "bar", "id": key, "class": "flowbar",
          "value": {"$": key, "min": 20, "max": 55}},
-        {"t": "label", "s": ["rowvalue", value_s], "text": {"$": f"{key}_txt"}},
+        {"type": "label", "class": ["rowvalue", value_s], "text": {"$": f"{key}_txt"}},
     ]}
 
 
 def _flowreturn_card():
-    return {"t": "col", "s": "card", "children": [
-        {"t": "row", "children": [
+    return {"type": "col", "class": "card", "children": [
+        {"type": "row", "children": [
             cap("radiator circuit"),
-            {"t": "spacer"},
-            {"t": "row", "gap": "0.6mm", "children": [
+            {"type": "spacer"},
+            {"type": "row", "gap": "0.6mm", "children": [
                 cap("target"), cap({"$": "target_txt"}),
                 cap("· ΔT"), cap({"$": "dt_txt"}),
             ], "when": gone_on("compact")},
         ]},
         _bar_row("Flow", "flow", FLOW_INK),
         _bar_row("Return", "return", RETURN_INK),
-        {"t": "row", "h": "hug", "justify": "between", "when": gone_below_wide(),
+        {"type": "row", "height": "hug", "justify": "space_between", "when": gone_below_wide(),
          "children": [cap("20°"), cap("55°")]},
     ]}
 
@@ -177,19 +177,19 @@ def _flowreturn_card():
 # ------------------------------------------------------------------- curve
 
 def _curve_card():
-    return {"t": "col", "s": "card", "h": "fill", "hidden": True,
+    return {"type": "col", "class": "card", "height": "fill", "hidden": True,
             "when": {"wide": {"hidden": False, "grow": 1}}, "children": [
-                {"t": "row", "children": [
-                    cap("weather curve"), {"t": "spacer"},
+                {"type": "row", "children": [
+                    cap("weather curve"), {"type": "spacer"},
                     cap({"$": "curve_caption_txt"}),
                 ]},
-                {"t": "line", "w": "58mm", "h": "26mm",
-                 "style": {"line_color": "accent", "line_w": "0.6mm"},
+                {"type": "line", "width": "58mm", "height": "26mm",
+                 "style": {"stroke_color": "accent", "stroke_width": "0.6mm"},
                  "points": [[0, 22], [19, 31], [38, 40], [57, 53],
                             [76, 66], [100, 79]]},
-                {"t": "row", "justify": "between",
+                {"type": "row", "justify": "space_between",
                  "children": [cap("−10° out"), cap("+16° out")]},
-                {"t": "row", "justify": "between", "children": [
+                {"type": "row", "justify": "space_between", "children": [
                     cap({"$": "wants_txt"}),
                     cap({"$": "running_txt"}, s="c_heat"),
                 ]},
@@ -197,35 +197,35 @@ def _curve_card():
 
 
 def _cop_card():
-    return {"t": "col", "s": "card", "when": {"compact": {"hidden": True}},
+    return {"type": "col", "class": "card", "when": {"compact": {"hidden": True}},
             "children": [
         # Wide gets its own header line (caption left, "today" right, as the
         # 800x480 mockup has it); every other class folds both captions into
         # the one row below instead - the 480x320 mockup's own shape, and
         # the row height a 320-tall panel can actually spare.
-        {"t": "row", "hidden": True, "when": {"wide": {"hidden": False}},
-         "children": [cap("heat out per kW in"), {"t": "spacer"},
+        {"type": "row", "hidden": True, "when": {"wide": {"hidden": False}},
+         "children": [cap("heat out per kW in"), {"type": "spacer"},
                       cap({"$": "cop_today_txt"})]},
-        {"t": "row", "gap": "1.4mm", "align": "center", "children": [
+        {"type": "row", "gap": "1.4mm", "align": "center", "children": [
             cap("heat per kW in", gone=("wide",)),
-            {"t": "label", "text": {"$": "cop_txt"},
+            {"type": "label", "text": {"$": "cop_txt"},
              "style": {"font": "label", "color": "ok",
                        "when": {"wide": {"font": "display"}}}},
-            {"t": "bar", "id": "cop", "w": "fill", "grow": 1, "h": "2.2mm",
-             "when": {"wide": {"h": "2.6mm"}},
+            {"type": "bar", "id": "cop", "width": "fill", "grow": 1, "height": "2.2mm",
+             "when": {"wide": {"height": "2.6mm"}},
              "value": {"$": "cop", "min": 1, "max": 5}},
             cap({"$": "cop_today_txt"}, gone=("wide",)),
         ]},
-        {"t": "row", "h": "hug", "justify": "between", "hidden": True,
+        {"type": "row", "height": "hug", "justify": "space_between", "hidden": True,
          "when": {"wide": {"hidden": False}},
          "children": [cap("1"), cap("poor 2"), cap("good 4"), cap("5")]},
     ]}
 
 
 def _daystrip_card():
-    return {"t": "row", "s": "card", "hidden": True,
+    return {"type": "row", "class": "card", "hidden": True,
             "when": {"wide": {"hidden": False}}, "children": [
-                cap("the last 24 hours"), {"t": "spacer"},
+                cap("the last 24 hours"), {"type": "spacer"},
                 cap({"$": "daysum_txt"}),
             ]}
 
@@ -237,10 +237,10 @@ def _boost_buttons(id_prefix, extra):
     Brew/Stop uses: a bound label alone can go stale independently of what
     the button actually does, but two nodes each hidden on the opposite
     `boost_active` value can never disagree with the action they emit."""
-    off = {"t": "button", "id": f"{id_prefix}_on", "s": ["ctrl", "ctrl_primary"],
+    off = {"type": "button", "id": f"{id_prefix}_on", "class": ["ctrl", "ctrl_primary"],
            "text": "Boost water", "hidden": {"$": "boost_active", "eq": 1},
            "on": {"tap": {"emit": "boost.on"}}, **extra}
-    on = {"t": "button", "id": f"{id_prefix}_off", "s": ["ctrl", "ctrl_primary", "boosting"],
+    on = {"type": "button", "id": f"{id_prefix}_off", "class": ["ctrl", "ctrl_primary", "boosting"],
           "text": "Cancel boost",
           "hidden": {"$": "boost_active", "eq": 0},
           "on": {"tap": {"emit": "boost.off"}}, **extra}
@@ -248,23 +248,23 @@ def _boost_buttons(id_prefix, extra):
 
 
 def _controls():
-    return {"t": "row", "gap": "2mm", "h": "7mm",
-            "when": {"regular": {"h": "8mm"}, "wide": {"h": "10mm"}},
+    return {"type": "row", "gap": "2mm", "height": "7mm",
+            "when": {"regular": {"height": "8mm"}, "wide": {"height": "10mm"}},
             "children": [
-        *_boost_buttons("boost", {"w": "fill", "grow": 1}),
-        {"t": "button", "id": "curve_btn", "s": "ctrl", "w": "fill", "grow": 1,
+        *_boost_buttons("boost", {"width": "fill", "grow": 1}),
+        {"type": "button", "id": "curve_btn", "class": "ctrl", "width": "fill", "grow": 1,
          "text": "Curve", "hidden": True,
          "when": {"regular": {"hidden": False}, "wide": {"hidden": True}},
          "on": {"tap": {"emit": "curve"}}},
-        {"t": "button", "id": "down", "s": "ctrl", "w": "9mm", "text": "−",
+        {"type": "button", "id": "down", "class": "ctrl", "width": "9mm", "text": "−",
          "hidden": True,
          "when": {"regular": {"hidden": False}, "wide": {"hidden": False}},
          "on": {"tap": {"emit": "setpoint.down"}}},
-        {"t": "button", "id": "setpoint", "s": "ctrl", "w": "18mm",
+        {"type": "button", "id": "setpoint", "class": "ctrl", "width": "18mm",
          "hidden": True,
          "when": {"regular": {"hidden": False}, "wide": {"hidden": False}},
          "text": {"$": "setpoint_txt"}, "on": {"tap": {"emit": "setpoint"}}},
-        {"t": "button", "id": "up", "s": "ctrl", "w": "9mm", "text": "+",
+        {"type": "button", "id": "up", "class": "ctrl", "width": "9mm", "text": "+",
          "hidden": True,
          "when": {"regular": {"hidden": False}, "wide": {"hidden": False}},
          "on": {"tap": {"emit": "setpoint.up"}}},
@@ -274,21 +274,21 @@ def _controls():
 # ---------------------------------------------------------------- dashboard
 
 def _dashboard():
-    # `grow` only means something once `cols` is the `row` `wide` makes it -
+    # `grow` only means something once `columns` is the `row` `wide` makes it -
     # stacked (every other class), each column is simply as tall as its own
     # cards, which is what leaving `grow` off there gives for free.
-    col_a = {"t": "col", "s": "dashcol",
+    col_a = {"type": "col", "class": "dashcol",
              "children": [_state_card(), _flowreturn_card(), _controls()]}
-    col_b = {"t": "col", "s": "dashcol",
+    col_b = {"type": "col", "class": "dashcol",
              "children": [_curve_card(), _cop_card()]}
-    # Stacked (every class but `wide`), `cols` just hugs its own content -
+    # Stacked (every class but `wide`), `columns` just hugs its own content -
     # correct for a column of cards. Once `wide` makes it a `row`, it needs
     # a real height of its own before an `h: "fill"` child (col_b, and the
     # curve's box below that) has anything concrete to fill; `grow: 1` takes
     # what the header and day-strip leave.
-    cols = {"t": "col", "gap": "1mm", "children": [col_a, col_b],
-            "when": {"wide": {"t": "row", "grow": 1, "gap": "1.5mm"}}}
-    return {"t": "col", "id": "dashboard", "w": "fill", "h": "fill",
+    cols = {"type": "col", "gap": "1mm", "children": [col_a, col_b],
+            "when": {"wide": {"type": "row", "grow": 1, "gap": "1.5mm"}}}
+    return {"type": "col", "id": "dashboard", "width": "fill", "height": "fill",
             "gap": "1.5mm", "when": {"round": {"hidden": True}},
             "children": [_header(), cols, _daystrip_card()]}
 
@@ -299,32 +299,32 @@ def _round_gauge():
     # A `line` carrying `ticks` or `needle` refuses a relative size (TOUCH.md
     # rule 15) - the round gauge box is the one graphic here stated in
     # millimetres for that reason.
-    return {"t": "box", "style": {"w": "44mm", "h": "44mm"}, "children": [
-        {"t": "arc", "id": "flow_ring", "s": ARC_INK,
-         "style": {"arc_bg": "surface3", "arc_w": "2.4mm", "arc_from": 135,
-                   "arc_to": 45, "arc_knob": False},
-         "w": "44mm", "h": "44mm",
+    return {"type": "box", "style": {"width": "44mm", "height": "44mm"}, "children": [
+        {"type": "arc", "id": "flow_ring", "class": ARC_INK,
+         "style": {"track_color": "surface_3", "arc_width": "2.4mm", "from": 135,
+                   "to": 45, "arc_knob": False},
+         "width": "44mm", "height": "44mm",
          "value": {"$": "flow", "min": 20, "max": 55}, "children": [
-             {"t": "arc", "id": "defrost_ring",
-              "style": {"w": "84%", "h": "84%", "arc_bg": "surface2",
-                        "arc_color": "warn", "arc_w": "1.4mm", "arc_from": 270,
-                        "arc_to": 270, "arc_knob": False},
+             {"type": "arc", "id": "defrost_ring",
+              "style": {"width": "84%", "height": "84%", "track_color": "surface_2",
+                        "arc_color": "warn", "arc_width": "1.4mm", "from": 270,
+                        "to": 270, "arc_knob": False},
               "value": {"$": "defrost_pct", "min": 0, "max": 100},
               "hidden": {"$": "mode", "ne": 2}},
          ]},
-        {"t": "line", "id": "target_notch",
-         "style": {"line_color": "fg", "line_w": "0.6mm"},
-         "w": "44mm", "h": "44mm",
+        {"type": "line", "id": "target_notch",
+         "style": {"stroke_color": "fg", "stroke_width": "0.6mm"},
+         "width": "44mm", "height": "44mm",
          "needle": {"value": {"$": "target", "min": 20, "max": 55},
-                    "from": 135, "to": 45, "length": 96}},
+                    "from": 135, "to": 45, "length": 48}},
     ]}
 
 
 def _round_tri():
     def col(cap_txt, val_key, val_s="cap", **val):
-        return {"t": "col", "align": "center", "w": "13mm", "h": "hug", "children": [
+        return {"type": "col", "align": "center", "width": "13mm", "height": "hug", "children": [
             cap(cap_txt), cap({"$": val_key}, s=val_s, **val)]}
-    return {"t": "row", "gap": "0.8mm", "justify": "center", "children": [
+    return {"type": "row", "gap": "0.8mm", "justify": "center", "children": [
         col("flow", "flow_txt", FLOW_INK),
         col("return", "return_txt", RETURN_INK),
         col("today", "today_txt", None, style={"color": "ok"}),
@@ -332,32 +332,32 @@ def _round_tri():
 
 
 def _round_face():
-    face_text = {"t": "col", "w": "fill", "h": "fill", "align": "center",
-                 "justify": "center", "gap": "0.6mm", "pad": "6mm", "children": [
+    face_text = {"type": "col", "width": "fill", "height": "fill", "align": "center",
+                 "justify": "center", "gap": "0.6mm", "padding": "6mm", "children": [
                      cap("right now"),
-                     {"t": "label", "s": ["headline", INK], "text": {"$": "mode_txt"}},
-                     {"t": "label", "s": "cap", "lines": 2, "text_align": "center",
+                     {"type": "label", "class": ["headline", INK], "text": {"$": "mode_txt"}},
+                     {"type": "label", "class": "cap", "max_lines": 2, "text_align": "center",
                       "text": {"$": "state_sub_txt"}},
-                     {"t": "label", "style": {"font": "label", "color": "fg"},
+                     {"type": "label", "style": {"font": "label", "color": "fg"},
                       "text": {"$": "state_time_txt"}},
                      cap({"$": "state_note_txt"}, hidden={"$": "mode", "ne": 2}),
                      _round_tri(),
-                     *_boost_buttons("boost_round", {"w": "hug", "min_w": "26mm"}),
+                     *_boost_buttons("boost_round", {"width": "hug", "min_width": "26mm"}),
                  ]}
-    gauge_wrap = {"t": "col", "w": "fill", "h": "fill", "align": "center",
+    gauge_wrap = {"type": "col", "width": "fill", "height": "fill", "align": "center",
                   "justify": "center", "children": [_round_gauge()]}
-    return {"t": "box", "id": "round_face", "w": "fill", "h": "fill",
+    return {"type": "box", "id": "round_face", "width": "fill", "height": "fill",
             "hidden": True, "when": {"round": {"hidden": False}},
             "children": [gauge_wrap, face_text]}
 
 
 def build_doc():
     return {
-        "lumilang": 1, "id": "heatpump", "styles": _styles(),
-        "root": {"t": "col", "w": "fill", "h": "fill",
-                 "style": {"pad": "1.3mm", "gap": "0.8mm",
-                           "when": {"regular": {"pad": "1.6mm", "gap": "1mm"},
-                                    "wide": {"pad": "2mm", "gap": "1.5mm"}}},
+        "lumilang": 1, "id": "heatpump", "classes": _styles(),
+        "root": {"type": "col", "width": "fill", "height": "fill",
+                 "style": {"padding": "1.3mm", "gap": "0.8mm",
+                           "when": {"regular": {"padding": "1.6mm", "gap": "1mm"},
+                                    "wide": {"padding": "2mm", "gap": "1.5mm"}}},
                  "children": [_dashboard(), _round_face()]},
     }
 

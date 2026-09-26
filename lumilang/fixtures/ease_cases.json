@@ -5,89 +5,89 @@
    "lumilang": 1,
    "id": "e",
    "root": {
-    "t": "col",
+    "type": "col",
     "children": [
      {
-      "t": "bar",
+      "type": "bar",
       "value": {
        "$": "v",
        "min": 0,
        "max": 100,
        "ease": {
-        "curve": "linear",
-        "ms": 400
+        "timing_function": "linear",
+        "duration": 400
        }
       }
      },
      {
-      "t": "bar",
+      "type": "bar",
       "value": {
        "$": "v",
        "min": 0,
        "max": 100,
        "ease": {
-        "curve": "ease_in",
-        "ms": 400
+        "timing_function": "ease_in",
+        "duration": 400
        }
       }
      },
      {
-      "t": "bar",
+      "type": "bar",
       "value": {
        "$": "v",
        "min": 0,
        "max": 100,
        "ease": {
-        "curve": "ease_out",
-        "ms": 400
+        "timing_function": "ease_out",
+        "duration": 400
        }
       }
      },
      {
-      "t": "bar",
+      "type": "bar",
       "value": {
        "$": "v",
        "min": 0,
        "max": 100,
        "ease": {
-        "curve": "ease_in_out",
-        "ms": 400
+        "timing_function": "ease_in_out",
+        "duration": 400
        }
       }
      },
      {
-      "t": "bar",
+      "type": "bar",
       "value": {
        "$": "v",
        "min": 0,
        "max": 100,
        "ease": {
-        "curve": "step",
-        "ms": 400
+        "timing_function": "step_end",
+        "duration": 400
        }
       }
      },
      {
-      "t": "bar",
+      "type": "bar",
       "value": {
        "$": "v",
        "min": 0,
        "max": 100,
        "ease": {
-        "curve": "overshoot",
-        "ms": 400
+        "timing_function": "overshoot",
+        "duration": 400
        }
       }
      },
      {
-      "t": "bar",
+      "type": "bar",
       "value": {
        "$": "v",
        "min": 0,
        "max": 100,
        "ease": {
-        "curve": "bounce",
-        "ms": 400
+        "timing_function": "bounce",
+        "duration": 400
        }
       }
      }
@@ -102,10 +102,10 @@
    "lumilang": 1,
    "id": "e",
    "root": {
-    "t": "col",
+    "type": "col",
     "children": [
      {
-      "t": "bar",
+      "type": "bar",
       "value": {
        "$": "v",
        "min": 0,
@@ -114,7 +114,7 @@
       }
      },
      {
-      "t": "bar",
+      "type": "bar",
       "value": {
        "$": "v",
        "min": 0,
@@ -133,18 +133,18 @@
    "lumilang": 1,
    "id": "e",
    "root": {
-    "t": "col",
+    "type": "col",
     "children": [
      {
-      "t": "line",
-      "w": 40,
-      "h": 40,
+      "type": "line",
+      "width": 40,
+      "height": 40,
       "needle": {
        "value": {
         "$": "v",
         "ease": "follow"
        },
-       "length": 80
+       "length": 40
       }
      }
     ]
@@ -158,10 +158,10 @@
    "lumilang": 1,
    "id": "e",
    "root": {
-    "t": "col",
+    "type": "col",
     "children": [
      {
-      "t": "repeat",
+      "type": "repeat",
       "count": 16,
       "binding": {
        "level": {
@@ -171,12 +171,12 @@
       },
       "children": [
        {
-        "t": "box",
+        "type": "box",
         "children": [
          {
-          "t": "line",
-          "w": 40,
-          "h": 40,
+          "type": "line",
+          "width": 40,
+          "height": 40,
           "points": [
            [
             0,
@@ -205,14 +205,14 @@
    "lumilang": 1,
    "id": "e",
    "root": {
-    "t": "col",
+    "type": "col",
     "children": [
      {
-      "t": "box",
-      "h": {
+      "type": "box",
+      "height": {
        "$": "hh",
        "ease": {
-        "ms": 200
+        "duration": 200
        }
       }
      }
@@ -227,10 +227,10 @@
    "lumilang": 1,
    "id": "e",
    "root": {
-    "t": "col",
+    "type": "col",
     "children": [
      {
-      "t": "repeat",
+      "type": "repeat",
       "count": 16,
       "binding": {
        "level": {
@@ -240,12 +240,12 @@
       },
       "children": [
        {
-        "t": "box",
+        "type": "box",
         "children": [
          {
-          "t": "line",
-          "w": 40,
-          "h": 40,
+          "type": "line",
+          "width": 40,
+          "height": 40,
           "points": [
            [
             0,
@@ -264,7 +264,7 @@
       ]
      },
      {
-      "t": "bar",
+      "type": "bar",
       "value": {
        "$": "v",
        "min": 0,
@@ -283,10 +283,10 @@
    "lumilang": 1,
    "id": "e",
    "root": {
-    "t": "col",
+    "type": "col",
     "children": [
      {
-      "t": "label",
+      "type": "label",
       "text": {
        "$": "txt",
        "ease": "follow"
@@ -303,10 +303,10 @@
    "lumilang": 1,
    "id": "e",
    "root": {
-    "t": "col",
+    "type": "col",
     "children": [
      {
-      "t": "box",
+      "type": "box",
       "hidden": {
        "$": "off",
        "eq": 1,
@@ -324,12 +324,12 @@
    "lumilang": 1,
    "id": "e",
    "root": {
-    "t": "col",
+    "type": "col",
     "children": [
      {
-      "t": "line",
-      "w": 40,
-      "h": 10,
+      "type": "line",
+      "width": 40,
+      "height": 10,
       "points": [
        [
         0,
@@ -359,16 +359,16 @@
    "lumilang": 1,
    "id": "e",
    "root": {
-    "t": "col",
+    "type": "col",
     "children": [
      {
-      "t": "bar",
+      "type": "bar",
       "value": {
        "$": "v",
        "min": 0,
        "max": 100,
        "ease": {
-        "curve": "wobble"
+        "timing_function": "wobble"
        }
       }
      }
@@ -383,16 +383,16 @@
    "lumilang": 1,
    "id": "e",
    "root": {
-    "t": "col",
+    "type": "col",
     "children": [
      {
-      "t": "bar",
+      "type": "bar",
       "value": {
        "$": "v",
        "min": 0,
        "max": 100,
        "ease": {
-        "ms": 2001
+        "duration": 2001
        }
       }
      }
@@ -407,10 +407,10 @@
    "lumilang": 1,
    "id": "e",
    "root": {
-    "t": "col",
+    "type": "col",
     "children": [
      {
-      "t": "bar",
+      "type": "bar",
       "value": {
        "$": "v",
        "min": 0,

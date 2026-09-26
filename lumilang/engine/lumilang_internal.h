@@ -147,7 +147,7 @@ _Static_assert(LUMIK_LANDSCAPE - LUMIK_ROUND == N_CLASSES - 1,
  * firmware and build() is already the deepest recursion here. */
 #define LUMILANG_TEXT_MAX 256
 
-/* Past this the tail of `s` is NAMED IN THE LOG rather than counted: the memo a
+/* Past this the tail of `class` is NAMED IN THE LOG rather than counted: the memo a
  * build evicts and refills would make a counter depend on traversal order.
  * @req UI-19 */
 #define LUMILANG_NODE_CLASSES 8
@@ -172,11 +172,11 @@ typedef struct {
     lv_grid_align_t grid_x, grid_y;
     bool active[N_CLASSES];
     /* Resolved once per node, not once per property. Keyed on the PAIR, because
-     * a conditional `s` can read the item, so the same node inside an `each`
+     * a conditional `class` can read the item, so the same node inside an `each`
      * resolves differently per row. @req UI-19 */
     uint16_t cls_node;
     lumiv_t cls_scope;
-    /* The `s` resolution read, so apply_styles() need not ask twice. */
+    /* The `class` resolution read, so apply_styles() need not ask twice. */
     uint16_t cls_ref;
     /* +1: the inline style, which the name limit does not crowd out. */
     uint16_t cls[LUMILANG_NODE_CLASSES + 1];
@@ -321,10 +321,10 @@ static double lumilang_live_state_lookup(lumiv_t binding, int32_t repeat_i,
                                       const char *name, unsigned len, bool *found);
 
 /* $defs/binding's EXPR arm - {"expr": "...", min, max, eq, ne, gt, lt}.
- * Schema-scoped to $defs/bound_size (a box's own `h`) alone: no other
+ * Schema-scoped to $defs/bound_size (a box's own `height`) alone: no other
  * $defs/binding consumer's schema admits this shape, so this predicate is
  * safe to leave unconsulted everywhere state_binding() (lumilang_prop.inc) is
- * already asked instead - it can only ever be true of an `h`. @req UI-41 */
+ * already asked instead - it can only ever be true of a `height`. @req UI-41 */
 static inline bool lumiv_is_expr_binding(lumiv_t v)
 {
     if (!lumiv_is_obj(v)) return false;
@@ -354,14 +354,14 @@ static double expr_binding_lookup(void *user, const char *name, unsigned len, bo
 /* The EXPR arm's own value: compile `v`'s "expr" string FRESH, evaluate it
  * against `c`'s own state, free it right away, and fall back to `min` if
  * any name it referenced was unresolved. No persistent per-box struct
- * (unlike `line.points`' `pt_expr[]`) - a bound `h` is only re-read on the
+ * (unlike `line.points`' `pt_expr[]`) - a bound `height` is only re-read on the
  * state-change patch pass, never per-frame, so nothing amortises a cached
  * compile. Called from both build time (resolve_h()) and patch time
  * (bound_value()) - the one place this logic lives. @req UI-41 */
 /* `i`/`total`: the caller's job to supply, 0 outside a `repeat` (moot -
- * lumilangcheck.js refuses either name in an `h`-expr there) and the real
+ * lumilangcheck.js refuses either name in a `height`-expr there) and the real
  * index/count inside one (UI-51). `tick` stays 0 always: no per-frame
- * trigger exists for `h` either way. */
+ * trigger exists for `height` either way. */
 /* The EXPR arm as a double, false on a compile error or an unresolved name;
  * `*reads` (may be NULL) whether it names anything, so a patch must re-read it. */
 static bool expr_binding_eval(const ctx_t *c, lumiv_t v, int32_t i, int32_t total,

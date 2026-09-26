@@ -19,10 +19,10 @@
  * class cannot patch them. @req UI-15 */
 static int each_params(lumiv_t each, bool *paged, int *margin)
 {
-    lumiv_t mx = lumiv_get(each, LUMIK_MAX);
+    lumiv_t mx = lumiv_get(each, LUMIK_LIMIT);
     lumiv_t ov = lumiv_get(each, LUMIK_OVERFLOW);
     *paged = lumiv_is_str(ov) && lumiv_vocab(ov) == LUMIVV_PAGE;
-    lumiv_t mg = lumiv_get(each, LUMIK_MARGIN);
+    lumiv_t mg = lumiv_get(each, LUMIK_OVERSCAN);
     *margin = lumiv_is_num(mg) ? lumiv_int(mg, 0)
             : (*paged ? 0 : LUMILANG_LAZY_MARGIN_ROWS);
     return lumiv_is_num(mx) ? lumiv_int(mx, LUMILANG_EACH_DEFAULT_MAX)
@@ -53,7 +53,7 @@ static void build_each(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow,
     int total = (int) lumiv_len(arr);
     if (total > max) {
         c->rep->truncated += total - max;
-        LUMILOG(W, 18, "each: %d item(s) past max %d were dropped", total - max, max);
+        LUMILOG(W, 18, "each: %d item(s) past limit %d were dropped", total - max, max);
     }
 
     if (s_n_virt >= LUMILANG_VIRT_MAX) {
@@ -128,7 +128,7 @@ static size_t numbered_walk(lumiv_t node, int32_t mult, int *left)
         bool paged;
         int margin;
         own = each_params(each, &paged, &margin);
-    } else if (lumiv_vocab(lumiv_get(node, LUMIK_T)) == LUMIVV_REPEAT) {
+    } else if (lumiv_vocab(lumiv_get(node, LUMIK_TYPE)) == LUMIVV_REPEAT) {
         own = repeat_count(node);
     }
     below = own ? below * own : mult;
@@ -186,7 +186,7 @@ static void build_children_inner(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flo
     lumiv_t each = centred ? lumiv_none() : lumiv_get(node, LUMIK_EACH);
     if (lumiv_is_obj(each)) { build_each(c, o, node, flow, kids, each); return; }
     LUMIV_FOREACH(k, kids) {
-        if (lumiv_vocab(lumiv_get(k, LUMIK_T)) == LUMIVV_REPEAT) {
+        if (lumiv_vocab(lumiv_get(k, LUMIK_TYPE)) == LUMIVV_REPEAT) {
             build_repeat(c, o, k, flow, centred);
             continue;
         }
@@ -211,7 +211,7 @@ static void build_children(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow)
     lv_grid_align_t s_x = c->grid_x, s_y = c->grid_y;
 
     if (flow == FLOW_GRID) {
-        c->grid_cols = lumiv_int(P(c, node, LUMIK_COLS), 0);
+        c->grid_cols = lumiv_int(P(c, node, LUMIK_COLUMNS), 0);
         c->grid_col = 0;
         c->grid_row = 0;
         c->grid_x = grid_align_of(c, P(c, node, LUMIK_JUSTIFY));
@@ -273,34 +273,33 @@ static void button_release_motion(lv_obj_t *o)
  * document that might forget; on a colour panel the release eases back. */
 static void button_pressed_styles(ctx_t *c, lv_obj_t *o)
 {
-    lv_obj_set_style_bg_color(o, lumilang_token("surface3"),
+    lv_obj_set_style_bg_color(o, lumilang_token("surface_3"),
                               LV_PART_MAIN | LV_STATE_PRESSED);
     button_release_motion(o);
-    hairline_if_no_ladder(c, o, lumiv_none(), lumiv_none(), LUMIVV_SURFACE2);
+    hairline_if_no_ladder(c, o, lumiv_none(), lumiv_none(), LUMIVV_SURFACE_2);
 }
 
-/* @req UI-35 - a `transition`'s timing is the state role's on this glass; a
- * document's `ms` only shortens it. */
-/* The paint properties a `transition` may name - lumilang/motion.json's
+/* @req UI-35 - a transition's timing is the state role's on this glass; a
+ * document's `transition_duration` only shortens it. */
+/* The paint properties `transition_property` may name - lumilang/motion.json's
  * transition_props, the ones LVGL repaints without a layout pass. 0: none. */
 static lv_style_prop_t transition_prop(lumiv_t prop)
 {
     switch (lumiv_is_str(prop) ? lumiv_vocab(prop) : (int) LUMIVV_FREE) {
-    case LUMIVV_BG:         return LV_STYLE_BG_COLOR;
-    case LUMIVV_COLOR:      return LV_STYLE_TEXT_COLOR;
-    case LUMIVV_OPA:        return LV_STYLE_OPA;
-    case LUMIVV_BORDER:     return LV_STYLE_BORDER_COLOR;
-    case LUMIVV_RADIUS:     return LV_STYLE_RADIUS;
-    case LUMIVV_LINE_COLOR: return LV_STYLE_LINE_COLOR;
-    case LUMIVV_LINE_W:     return LV_STYLE_LINE_WIDTH;
-    default:             return 0;
+    case LUMIVV_BACKGROUND_COLOR: return LV_STYLE_BG_COLOR;
+    case LUMIVV_COLOR:            return LV_STYLE_TEXT_COLOR;
+    case LUMIVV_OPACITY:          return LV_STYLE_OPA;
+    case LUMIVV_BORDER_COLOR:     return LV_STYLE_BORDER_COLOR;
+    case LUMIVV_BORDER_RADIUS:    return LV_STYLE_RADIUS;
+    case LUMIVV_STROKE_COLOR:     return LV_STYLE_LINE_COLOR;
+    case LUMIVV_STROKE_WIDTH:     return LV_STYLE_LINE_WIDTH;
+    default:                   return 0;
     }
 }
 
-static void apply_transition(ctx_t *c, lv_obj_t *o, lumiv_t tr, lumilang_display_t disp)
+static void apply_transition(ctx_t *c, lv_obj_t *o, lumiv_t prop, lumiv_t ms,
+                             lumilang_display_t disp)
 {
-    lumiv_t prop = lumiv_get(tr, LUMIK_PROP);
-    lumiv_t ms = lumiv_get(tr, LUMIK_MS);
     lv_style_prop_t sp = transition_prop(prop);
     lumilang_motion_t m = lumilang_motion_for(LUMILANG_MOTION_STATE, disp, 0);
     int32_t msv = lumiv_is_num(ms) ? lumiv_int(ms, 0) : m.ms;
@@ -308,7 +307,7 @@ static void apply_transition(ctx_t *c, lv_obj_t *o, lumiv_t tr, lumilang_display
     if (!sp || (lumiv_ok(ms) && !lumiv_is_num(ms))) {
         unsigned plen = 0;
         const char *pn = lumiv_span(prop, &plen);
-        LUMILOG(W, 20, "transition prop '%.*s' / ms: not a transition here",
+        LUMILOG(W, 20, "transition_property '%.*s' / transition_duration: not a transition here",
                  (int) plen, pn ? pn : "");
         c->rep->ignored_props++;
     } else if (m.ms > 0 && msv > 0) {
@@ -398,9 +397,10 @@ static void apply_ambient(ctx_t *c, lv_obj_t *o, lumiv_t mo, lumilang_display_t 
 static void apply_motion(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     lumilang_display_t disp = lumilang_theme_cfg()->display;
-    lumiv_t tr = P(c, node, LUMIK_TRANSITION);
-    if (lumiv_is_obj(tr)) apply_transition(c, o, tr, disp);
-    else if (lumiv_ok(tr)) c->rep->ignored_props++;
+    lumiv_t tp = P(c, node, LUMIK_TRANSITION_PROPERTY);
+    lumiv_t td = P(c, node, LUMIK_TRANSITION_DURATION);
+    if (lumiv_ok(tp)) apply_transition(c, o, tp, td, disp);
+    else if (lumiv_ok(td)) c->rep->ignored_props++;
     lumiv_t mo = P(c, node, LUMIK_MOTION);
     if (lumiv_is_obj(mo)) apply_ambient(c, o, mo, disp);
     else if (lumiv_ok(mo)) c->rep->ignored_props++;
@@ -505,7 +505,7 @@ static unsigned line_points_needed(ctx_t *c, lumiv_t node, bool closed)
 
 /* Registered before apply_styles() runs, on purpose: apply_line_style()
  * (lumilang_line_draw.inc) finds this draw state via line_draw_of(), which walks
- * the object's registered events - a class's `line_color`/`line_w` mutate
+ * the object's registered events - a class's `stroke_color`/`stroke_width` mutate
  * nothing if line_draw_cb was not registered yet. Pixels come later still,
  * once the box is laid out: line_layout(). @req UI-29
  *
@@ -841,7 +841,7 @@ static void lumip_add_scoped(ctx_t *c, lv_obj_t *o, lumiv_t v, lumip_kind_t kind
 }
 
 /* Sets `ld->rot`; one that reads state is recorded in its repeat instance's
- * scope, as resolve_h() records `h`. @req UI-50 */
+ * scope, as resolve_h() records `height`. @req UI-50 */
 static void build_line_rotate(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *ld)
 {
     lumiv_t rv = P(c, node, LUMIK_ROTATE);
@@ -925,7 +925,8 @@ static void build_line_needle(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
     lumiv_t lenv = lumiv_get(needle, LUMIK_LENGTH);
     lumiv_t fromv = lumiv_get(needle, LUMIK_FROM), tov = lumiv_get(needle, LUMIK_TO);
     ld->has_needle = true;
-    ld->n_length = lumiv_is_num(lenv) ? lumiv_int(lenv, 0) : 0;
+    /* Radius units (50 reaches the edge); n_length is lv_scale's percent. */
+    ld->n_length = lumiv_is_num(lenv) ? (int32_t) lround(lumiv_dbl(lenv) * 2) : 0;
     ld->n_from = lumiv_is_num(fromv) ? lumiv_int(fromv, 0) : 0;
     ld->n_to = lumiv_is_num(tov) ? lumiv_int(tov, 360) : 360;
     build_line_needle_value(c, ld, needle, o);
@@ -955,8 +956,8 @@ static void build_line_ticks(ctx_t *c, lumiv_t node, line_draw_t *ld)
     }
     ld->n_from = lumiv_is_num(fromv) ? lumiv_int(fromv, 0) : 0;
     ld->n_to = lumiv_is_num(tov) ? lumiv_int(tov, 360) : 360;
-    ld->n_min = lumiv_is_num(innerv) ? lumiv_int(innerv, 0) : 0;
-    ld->n_max = lumiv_is_num(outerv) ? lumiv_int(outerv, 0) : 0;
+    ld->n_min = lumiv_is_num(innerv) ? (int32_t) lround(lumiv_dbl(innerv) * 2) : 0;
+    ld->n_max = lumiv_is_num(outerv) ? (int32_t) lround(lumiv_dbl(outerv) * 2) : 0;
     ld->paired = true;
     ld->n = (uint8_t) (count * 2);
 }
@@ -1034,7 +1035,7 @@ static void build_line_route(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *l
     }
     lumiv_t sh = lumiv_get(r, LUMIK_SHAPE);
     int v = lumiv_is_str(sh) ? lumiv_vocab(sh) : LUMIVV_CURVE;
-    ld->r_shape = v == LUMIVV_ORTHO ? LUMILANG_ROUTE_ORTHO
+    ld->r_shape = v == LUMIVV_ORTHOGONAL ? LUMILANG_ROUTE_ORTHO
                 : v == LUMIVV_STRAIGHT ? LUMILANG_ROUTE_STRAIGHT : LUMILANG_ROUTE_CURVE;
     ld->r_gap = c->route_gap > 0 ? c->route_gap : mm_to_px(LUMILANG_ROUTE_GAP_MM_X100 / 100.0);
     ld->r_slot = -1;
@@ -1072,7 +1073,7 @@ static void build_line_shape(ctx_t *c, lv_obj_t *o, lumiv_t node, bool closed)
     else if (lumiv_ok(P(c, node, LUMIK_POC_TREND))) build_line_trend(c, o, node, ld);
 }
 
-/* A stated `w`/`h` always wins; only an absent one gets this kind's own
+/* A stated `width`/`height` always wins; only an absent one gets this kind's own
  * fallback. Shared by every kind whose box would otherwise default to
  * LV_SIZE_CONTENT with nothing inside it to size against (a toggle's
  * knob, a line's own percentage-of-box shape) - factored out of build()
@@ -1112,8 +1113,8 @@ static void build_scale(ctx_t *c, lv_obj_t *o, lumiv_t node)
     if (lumiv_ok(labels_v))
         lv_scale_set_label_show(o, lumiv_is_true(labels_v));
 
-    int32_t smin = lumiv_int(P(c, node, LUMIK_SCALE_MIN), 0);
-    int32_t smax = lumiv_int(P(c, node, LUMIK_SCALE_MAX), 100);
+    int32_t smin = lumiv_int(P(c, node, LUMIK_MIN), 0);
+    int32_t smax = lumiv_int(P(c, node, LUMIK_MAX), 100);
     lv_scale_set_range(o, smin, smax);
 
     int32_t ticks = lumiv_int(P(c, node, LUMIK_SCALE_TICKS), 6);
@@ -1127,9 +1128,11 @@ static void build_scale(ctx_t *c, lv_obj_t *o, lumiv_t node)
     bool round = mode == LV_SCALE_MODE_ROUND_INNER
               || mode == LV_SCALE_MODE_ROUND_OUTER;
     if (round) {
-        lv_scale_set_angle_range(o,
-            (uint32_t) lumiv_int(P(c, node, LUMIK_SCALE_ANGLE), 360));
-        lv_scale_set_rotation(o, lumiv_int(P(c, node, LUMIK_SCALE_ROTATION), 270));
+        /* `to` equal to `from` (its default) is the full circle, as on an arc. */
+        int32_t from = lumiv_int(P(c, node, LUMIK_FROM), 270);
+        int32_t span = (lumiv_int(P(c, node, LUMIK_TO), from) - from + 360) % 360;
+        lv_scale_set_angle_range(o, (uint32_t) (span ? span : 360));
+        lv_scale_set_rotation(o, from);
     }
 }
 
@@ -1155,10 +1158,10 @@ static void build_label_text(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t txt, c
     if (state_binding(txt)) lumip_add(c, o, txt, LUMIP_TEXT, false);
 
     /* LVGL's default is to wrap forever, drawing the second line over
-     * the row below. `lines` is expressed as a HEIGHT because LVGL has
+     * the row below. `max_lines` is expressed as a HEIGHT because LVGL has
      * no line count: DOTS truncates to the height the object has, so a
      * max height of N lines is exactly "N lines, then dots". */
-    lumiv_t ov = P(c, node, LUMIK_OVERFLOW), ln = P(c, node, LUMIK_LINES);
+    lumiv_t ov = P(c, node, LUMIK_TEXT_OVERFLOW), ln = P(c, node, LUMIK_MAX_LINES);
     int lines = lumiv_is_num(ln) && lumiv_int(ln, 0) >= 1 ? lumiv_int(ln, 0) : 0;
     int mode = lumiv_is_str(ov) ? lumiv_vocab(ov)
              : (lines > 1 ? (int) LUMIVV_WRAP : (int) LUMIVV_ELLIPSIS);
@@ -1215,17 +1218,17 @@ static void size_default(lumiv_t wv, lumiv_t hv, int32_t dw, int32_t dh,
     if (!lumiv_ok(hv)) *h = dh;
 }
 
-/* `h` alone may be a binding (SPEC.md section 6), either arm, resolved with
+/* `height` alone may be a binding (SPEC.md section 6), either arm, resolved with
  * the same `min` fallback `bound_value()` (lumilang.c) applies at patch time -
  * the `$` arm duplicated here since that function is not declared yet at
  * this point in the translation unit (same as the `value` block below); the
  * `expr` arm instead calls the shared, earlier-declared `bound_expr_value()`
  * (lumilang_internal.h), so the two never drift. A shape's points follow a
- * patched `h` (line_layout(), lumilang_line_draw.inc). @req UI-41 */
+ * patched `height` (line_layout(), lumilang_line_draw.inc). @req UI-41 */
 /* `c->in_repeat` (UI-51) supplies the real `i`/`total`; 0/0 otherwise, the
  * pair lumilangcheck.js's refusal makes moot there. `lumip_repeat_pack()`
  * (lumilang_prop.inc) keeps the same pair for the patch pass, since every
- * `repeat` instance's `h` binding points at the one shared template node. */
+ * `repeat` instance's `height` binding points at the one shared template node. */
 static int32_t resolve_h(ctx_t *c, lv_obj_t *o, lumiv_t hv, bool h_fill,
                          bool h_is_main, bool fill_is_cell, int32_t hd)
 {
@@ -1290,22 +1293,22 @@ static void apply_cols(ctx_t *c, lumiv_t node, const char *tname, unsigned tlen,
     /* A row's and nowhere else: on a `col` it would mean a second fill
      * order, and a language with two of those is one where a reader has to
      * work out which this node is in. lumilangcheck.js refuses it earlier. */
-    lumiv_t cv = P(c, node, LUMIK_COLS);
+    lumiv_t cv = P(c, node, LUMIK_COLUMNS);
     if (lumiv_ok(cv) && *flow != FLOW_ROW) {
-        LUMILOG(W, 34, "'cols' on a %.*s is not read here; it is a row's",
+        LUMILOG(W, 34, "'columns' on a %.*s is not read here; it is a row's",
                  (int) tlen, tname);
         c->rep->ignored_props++;
     } else if (lumiv_ok(cv)) {
         int n = lumiv_int(cv, 0);
         if (n < 1 || n > LUMILANG_GRID_MAX_COLS) {
-            LUMILOG(W, 35, "cols %d is outside 1..%d; laid out as a row",
+            LUMILOG(W, 35, "columns %d is outside 1..%d; laid out as a row",
                      n, LUMILANG_GRID_MAX_COLS);
             c->rep->ignored_props++;
         } else if ((*grid_rows = grid_row_count(c, node, n)) > LUMILANG_GRID_MAX_ROWS) {
             /* Refused, not clamped: clamping would stack every child past
              * the last row on top of the ones in it, which reads as a fault
              * somewhere else. The dump reports cols 0. */
-            LUMILOG(W, 36, "cols %d needs %d rows and %d is the bound; "
+            LUMILOG(W, 36, "columns %d needs %d rows and %d is the bound; "
                      "laid out as a row", n, *grid_rows, LUMILANG_GRID_MAX_ROWS);
             c->rep->ignored_props++;
             *grid_rows = 0;
@@ -1358,7 +1361,7 @@ static const struct {
     { LUMIVV_POLYGON, NK_VALUE, FLOW_NONE, lv_obj_create },
 };
 
-/* The kind's lv_*_create() and what it decides; NULL for a `t` the schema does
+/* The kind's lv_*_create() and what it decides; NULL for a `type` the schema does
  * not know, which build() answers with a placeholder. */
 static lv_obj_t *create_node_obj(ctx_t *c, lv_obj_t *parent, lumiv_t node, int t,
                                   const char *tname, unsigned tlen, node_kind_t *k)
@@ -1385,7 +1388,7 @@ static lv_obj_t *create_node_obj(ctx_t *c, lv_obj_t *parent, lumiv_t node, int t
 static void apply_kind_part_styles(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
 {
     if (t == LUMIVV_ARC) {
-        lv_obj_set_style_arc_color(o, lumilang_token("surface3"), LV_PART_MAIN);
+        lv_obj_set_style_arc_color(o, lumilang_token("surface_3"), LV_PART_MAIN);
         lv_obj_set_style_arc_color(o, lumilang_token("accent"), LV_PART_INDICATOR);
         lv_obj_set_style_arc_rounded(o, true, LV_PART_MAIN);
         lv_obj_set_style_arc_rounded(o, true, LV_PART_INDICATOR);
@@ -1395,7 +1398,7 @@ static void apply_kind_part_styles(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
         lv_obj_set_style_border_width(o, 0, LV_PART_KNOB);
         lv_obj_set_style_shadow_width(o, 0, LV_PART_KNOB);
     } else if (t == LUMIVV_BAR || t == LUMIVV_SLIDER) {
-        lv_obj_set_style_bg_color(o, lumilang_token("surface3"), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(o, lumilang_token("surface_3"), LV_PART_MAIN);
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
         lv_obj_set_style_bg_color(o, lumilang_token("accent"), LV_PART_INDICATOR);
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_INDICATOR);
@@ -1404,8 +1407,8 @@ static void apply_kind_part_styles(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
         lv_obj_set_style_border_width(o, 0, LV_PART_KNOB);
         lv_obj_set_style_shadow_width(o, 0, LV_PART_KNOB);
     } else if (t == LUMIVV_TOGGLE) {
-        lv_obj_set_style_bg_color(o, lumilang_token("surface3"), LV_PART_MAIN);
-        lv_obj_set_style_bg_color(o, lumilang_token("surface3"), LV_PART_INDICATOR);
+        lv_obj_set_style_bg_color(o, lumilang_token("surface_3"), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(o, lumilang_token("surface_3"), LV_PART_INDICATOR);
         lv_obj_set_style_bg_color(o, lumilang_token("accent"),
                                   LV_PART_INDICATOR | LV_STATE_CHECKED);
         lv_obj_set_style_bg_color(o, lumilang_token("muted"), LV_PART_KNOB);
@@ -1427,7 +1430,7 @@ static void apply_kind_part_styles(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
         lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
         line_draw_init(c, node, o, t == LUMIVV_POLYGON);
     } else if (t == LUMIVV_BUTTON) {
-        lv_obj_set_style_bg_color(o, lumilang_token("surface2"), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(o, lumilang_token("surface_2"), LV_PART_MAIN);
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
         lv_obj_set_style_text_color(o, lumilang_token("fg"), LV_PART_MAIN);
         lv_obj_set_style_shadow_width(o, 0, LV_PART_MAIN);
@@ -1439,8 +1442,8 @@ static void apply_kind_part_styles(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
          * overrides all three at once. */
         lv_obj_set_style_bg_opa(o, LV_OPA_TRANSP, LV_PART_MAIN);
         lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
-        lv_obj_set_style_line_color(o, lumilang_token("surface3"), LV_PART_MAIN);
-        lv_obj_set_style_arc_color(o, lumilang_token("surface3"), LV_PART_MAIN);
+        lv_obj_set_style_line_color(o, lumilang_token("surface_3"), LV_PART_MAIN);
+        lv_obj_set_style_arc_color(o, lumilang_token("surface_3"), LV_PART_MAIN);
         lv_obj_set_style_line_color(o, lumilang_token("fg"), LV_PART_INDICATOR);
         lv_obj_set_style_line_color(o, lumilang_token("muted"), LV_PART_ITEMS);
     }
@@ -1556,7 +1559,7 @@ static bool build_hidden(ctx_t *c, lumiv_t node)
     return is_hidden;
 }
 
-/* A `t` the schema does not know arrives as LUMIVV_FREE: a visible placeholder,
+/* A `type` the schema does not know arrives as LUMIVV_FREE: a visible placeholder,
  * named, rather than dropped. */
 static lv_obj_t *build_placeholder(ctx_t *c, lv_obj_t *parent, const char *tname, unsigned tlen)
 {
@@ -1617,9 +1620,9 @@ static void apply_layout(ctx_t *c, lv_obj_t *o, lumiv_t node, const node_kind_t 
 {
     if (k->flow == FLOW_GRID) {
         /* The columns are equal by construction, so `justify` and `align` place a
-         * child inside its CELL; `cols` IS the wrap point. @req UI-16 */
+         * child inside its CELL; `columns` IS the wrap point. @req UI-16 */
         if (lumiv_ok(P(c, node, LUMIK_WRAP))) {
-            LUMILOG(W, 39, "wrap beside cols: the column count is the wrap point");
+            LUMILOG(W, 39, "wrap beside columns: the column count is the wrap point");
             c->rep->ignored_props++;
         }
         lv_obj_set_grid_dsc_array(o, GRID_TRACK(GRID_FR, k->grid_cols),
@@ -1648,19 +1651,19 @@ static void apply_spacing(ctx_t *c, lv_obj_t *o, lumiv_t node, const char *tstr)
         lv_obj_set_style_pad_column(o, g, LV_PART_MAIN);
         lv_obj_set_style_pad_row(o, g, LV_PART_MAIN);
     }
-    lumiv_t pad = P(c, node, LUMIK_PAD);
+    lumiv_t pad = P(c, node, LUMIK_PADDING);
     if (lumiv_ok(pad))
-        lv_obj_set_style_pad_all(o, length_of(c, pad, LUMIK_PAD, tstr, 0), LV_PART_MAIN);
+        lv_obj_set_style_pad_all(o, length_of(c, pad, LUMIK_PADDING, tstr, 0), LV_PART_MAIN);
 }
 
 /* A floor under whatever the flow works out, for TOUCH.md rule 1, and a
  * ceiling: a minimum, not a fixed height that leaves dead space. @req UI-7 */
 static void apply_min_max(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
-    lumiv_t min_w = P(c, node, LUMIK_MIN_W), min_h = P(c, node, LUMIK_MIN_H);
+    lumiv_t min_w = P(c, node, LUMIK_MIN_WIDTH), min_h = P(c, node, LUMIK_MIN_HEIGHT);
     if (lumiv_ok(min_w)) lv_obj_set_style_min_width(o, size_of(min_w, 0), LV_PART_MAIN);
     if (lumiv_ok(min_h)) lv_obj_set_style_min_height(o, size_of(min_h, 0), LV_PART_MAIN);
-    lumiv_t max_w = P(c, node, LUMIK_MAX_W), max_h = P(c, node, LUMIK_MAX_H);
+    lumiv_t max_w = P(c, node, LUMIK_MAX_WIDTH), max_h = P(c, node, LUMIK_MAX_HEIGHT);
     if (lumiv_ok(max_w)) lv_obj_set_style_max_width(o, size_of(max_w, LV_COORD_MAX), LV_PART_MAIN);
     if (lumiv_ok(max_h)) lv_obj_set_style_max_height(o, size_of(max_h, LV_COORD_MAX), LV_PART_MAIN);
 }
@@ -1677,7 +1680,7 @@ static void apply_grow(ctx_t *c, lv_obj_t *o, lumiv_t node, bool from_fill, bool
  * or 100% would let the first child consume the row. */
 static void apply_size(ctx_t *c, lv_obj_t *o, lumiv_t node, int t, const node_kind_t *k, flow_t pflow)
 {
-    lumiv_t wv = P(c, node, LUMIK_W), hv = P(c, node, LUMIK_H);
+    lumiv_t wv = P(c, node, LUMIK_WIDTH), hv = P(c, node, LUMIK_HEIGHT);
     bool w_is_main = (pflow == FLOW_ROW), h_is_main = (pflow == FLOW_COL);
     bool w_fill = lumiv_is_str(wv) && lumiv_vocab(wv) == LUMIVV_FILL;
     bool h_fill = lumiv_is_str(hv) && lumiv_vocab(hv) == LUMIVV_FILL;
@@ -1709,8 +1712,8 @@ static void apply_cell(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t pflow)
         int span = grid_span_of(c, node, c->grid_cols);
         int cell_row = 0, cell_col = 0;
         grid_place(&c->grid_row, &c->grid_col, span, c->grid_cols, &cell_row, &cell_col);
-        lv_obj_set_grid_cell(o, grid_cell_align(P(c, node, LUMIK_W), c->grid_x), cell_col, span,
-                                grid_cell_align(P(c, node, LUMIK_H), c->grid_y), cell_row, 1);
+        lv_obj_set_grid_cell(o, grid_cell_align(P(c, node, LUMIK_WIDTH), c->grid_x), cell_col, span,
+                                grid_cell_align(P(c, node, LUMIK_HEIGHT), c->grid_y), cell_row, 1);
     } else if (lumiv_ok(P(c, node, LUMIK_SPAN))) {
         /* Reported, not ignored: `span` without a grid parent gets a plain row. */
         LUMILOG(W, 40, "'span' on a child of a %s: only a grid has cells",
@@ -1736,15 +1739,15 @@ static void apply_note(ctx_t *c, lv_obj_t *o, lumiv_t node)
  * never over home and settings. @req UI-4 */
 static void apply_gesture(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
-    lumiv_t gx = P(c, node, LUMIK_GESTURE);
-    if (!lumiv_is_str(gx) || lumiv_vocab(gx) != LUMIVV_EXCLUDE) return;
+    lumiv_t gx = P(c, node, LUMIK_TOUCH_ACTION);
+    if (!lumiv_is_str(gx) || lumiv_vocab(gx) != LUMIVV_NONE) return;
     lv_obj_add_flag(o, LV_OBJ_FLAG_USER_1);
     c->rep->excluded++;
 }
 
 static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
 {
-    lumiv_t tv = P(c, node, LUMIK_T);
+    lumiv_t tv = P(c, node, LUMIK_TYPE);
     if (!lumiv_is_str(tv)) return NULL;
     const int t = lumiv_vocab(tv);
     unsigned tlen = 0;
@@ -1780,7 +1783,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
     apply_spacing(c, o, node, tstr);
     apply_size(c, o, node, t, &k, pflow);
     apply_cell(c, o, node, pflow);
-    /* After `pad`: the lane is added to the document's padding, not instead. */
+    /* After `padding`: the lane is added to the document's padding, not instead. */
     if (k.container && !k.is_spacer) apply_scroll(c, o, node);
 
     apply_bound_value(c, o, node, t);

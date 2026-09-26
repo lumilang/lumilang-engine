@@ -2,27 +2,27 @@
   "lumilang": 1,
   "id": "tank_fill",
   "root": {
-    "t": "col",
-    "w": "fill",
-    "h": "fill",
-    "pad": "1.5mm",
+    "type": "col",
+    "width": "fill",
+    "height": "fill",
+    "padding": "1.5mm",
     "gap": "1mm",
     "align": "center",
     "children": [
       {
-        "t": "label",
+        "type": "label",
         "id": "title",
         "style": {
-          "font": "lg",
+          "font": "title",
           "color": "fg"
         },
         "text": "Tank"
       },
       {
-        "t": "box",
+        "type": "box",
         "children": [
           {
-            "t": "polygon",
+            "type": "polygon",
             "points": [
               [
                 0,
@@ -45,21 +45,21 @@
                 100
               ]
             ],
-            "w": "30mm",
-            "h": "30mm",
+            "width": "30mm",
+            "height": "30mm",
             "style": {
-              "line_color": "water",
+              "stroke_color": "water",
               "fill_color": "water"
             }
           }
         ],
-        "w": "30mm",
-        "h": "30mm",
+        "width": "30mm",
+        "height": "30mm",
         "id": "tank_wave",
         "style": {
-          "border_w": 1,
-          "border": "outline",
-          "radius": "1mm"
+          "border_width": 1,
+          "border_color": "outline",
+          "border_radius": "1mm"
         }
       }
     ]

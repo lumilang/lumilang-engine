@@ -192,7 +192,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
 
     lumiv_t doc = parsed_doc(p);
     ctx_t c = { .doc = p->doc,
-                .styles = lumiv_get(doc, LUMIK_STYLES),
+                .styles = lumiv_get(doc, LUMIK_CLASSES),
                 .state = parsed_state(p),
                 .names = p->names,
                 .rep = report, .record = record };

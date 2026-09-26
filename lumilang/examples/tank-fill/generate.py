@@ -2,7 +2,7 @@
 """Generate tank-fill.lumi.json - `components.tank()` on its own (issue
 #774, UI-43, UI-50): a `polygon` mixing two literal corner points with one
 `each`-generated wave, filled via `fill_color` (decoupled from the
-outline's `line_color`), animating for real off `tick`. Bare, not
+outline's `stroke_color`), animating for real off `tick`. Bare, not
 espresso's card - the role `line-gauge/` plays for a bar-over-axis
 composite.
 """
@@ -26,18 +26,18 @@ def build_doc():
                 id="tank_wave")
     # The tank's outline: a bordered box, not a separate stroked shape
     # (components.tank()'s own docstring).
-    body["style"] = {"border_w": 1, "border": "outline", "radius": "1mm"}
+    body["style"] = {"border_width": 1, "border_color": "outline", "border_radius": "1mm"}
     # line_color is the meniscus highlight; fill_color the body -
     # decoupled colours, UI-43's own point.
-    body["children"][0]["style"] = {"line_color": "water", "fill_color": "water"}
+    body["children"][0]["style"] = {"stroke_color": "water", "fill_color": "water"}
     return {
         "lumilang": 1,
         "id": "tank_fill",
         "root": {
-            "t": "col", "w": "fill", "h": "fill", "pad": "1.5mm", "gap": "1mm",
+            "type": "col", "width": "fill", "height": "fill", "padding": "1.5mm", "gap": "1mm",
             "align": "center",
             "children": [
-                {"t": "label", "id": "title", "style": {"font": "lg", "color": "fg"},
+                {"type": "label", "id": "title", "style": {"font": "title", "color": "fg"},
                  "text": "Tank"},
                 body,
             ],

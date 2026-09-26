@@ -1,33 +1,33 @@
 {
   "lumilang": 1, "id": "fx_layers",
-  "styles": { "key": { "bg": "surface", "radius": "1mm", "font": "md", "color": "fg" },
-              "title": { "font": "lg", "color": "fg" }, "muted": { "font": "sm", "color": "muted" } },
-  "root": { "t": "col", "w": "fill", "h": "fill", "pad": "1mm", "gap": "2mm",
+  "classes": { "key": { "background_color": "surface_1", "border_radius": "1mm", "font": "body", "color": "fg" },
+              "title": { "font": "title", "color": "fg" }, "muted": { "font": "label", "color": "muted" } },
+  "root": { "type": "col", "width": "fill", "height": "fill", "padding": "1mm", "gap": "2mm",
     "children": [
-      { "t": "label", "s": "title", "text": "Under the sheet" },
-      { "t": "button", "id": "open", "w": "fill", "h": "7mm", "s": "key", "text": "open sheet", "on": { "tap": { "emit": "open" } } },
-      { "t": "button", "id": "covered", "w": "fill", "h": "7mm", "s": "key", "text": "covered when open", "on": { "tap": { "emit": "covered" } } },
-      { "t": "spacer" },
-      { "t": "button", "id": "bottom", "w": "fill", "h": "7mm", "s": "key", "text": "bottom", "on": { "tap": { "emit": "bottom" } } }
+      { "type": "label", "class": "title", "text": "Under the sheet" },
+      { "type": "button", "id": "open", "width": "fill", "height": "7mm", "class": "key", "text": "open sheet", "on": { "tap": { "emit": "open" } } },
+      { "type": "button", "id": "covered", "width": "fill", "height": "7mm", "class": "key", "text": "covered when open", "on": { "tap": { "emit": "covered" } } },
+      { "type": "spacer" },
+      { "type": "button", "id": "bottom", "width": "fill", "height": "7mm", "class": "key", "text": "bottom", "on": { "tap": { "emit": "bottom" } } }
     ] },
   "layers": [
-    { "id": "sheet", "anchor": "bottom", "dismiss": "tap-outside",
+    { "id": "sheet", "anchor": "bottom", "dismiss": "tap_outside",
       "hidden": { "$": "sheet_open", "eq": 0 },
       "on": { "dismiss": { "emit": "sheet.close" } },
-      "root": { "t": "col", "w": "fill", "h": "hug", "pad": "2mm", "gap": "2mm",
+      "root": { "type": "col", "width": "fill", "height": "hug", "padding": "2mm", "gap": "2mm",
         "children": [
-          { "t": "label", "s": "title", "text": "A bottom sheet" },
-          { "t": "label", "s": "muted", "text": "tap outside to dismiss" },
-          { "t": "button", "id": "sheet_ok", "w": "fill", "h": "7mm", "s": "key", "text": "OK", "on": { "tap": { "emit": "sheet.ok" } } }
+          { "type": "label", "class": "title", "text": "A bottom sheet" },
+          { "type": "label", "class": "muted", "text": "tap outside to dismiss" },
+          { "type": "button", "id": "sheet_ok", "width": "fill", "height": "7mm", "class": "key", "text": "OK", "on": { "tap": { "emit": "sheet.ok" } } }
         ] } },
     { "id": "confirm", "anchor": "center", "dismiss": "button",
       "hidden": { "$": "confirm_open", "eq": 0 },
-      "root": { "t": "col", "w": "fill", "h": "hug", "pad": "2mm", "gap": "2mm",
+      "root": { "type": "col", "width": "fill", "height": "hug", "padding": "2mm", "gap": "2mm",
         "children": [
-          { "t": "label", "s": "title", "text": "Really?" },
-          { "t": "row", "w": "fill", "gap": "2mm", "children": [
-            { "t": "button", "id": "c_no", "w": "fill", "h": "7mm", "s": "key", "text": "No", "on": { "tap": { "emit": "confirm.no" } } },
-            { "t": "button", "id": "c_yes", "w": "fill", "h": "7mm", "s": "key", "text": "Yes", "on": { "tap": { "emit": "confirm.yes" } } }
+          { "type": "label", "class": "title", "text": "Really?" },
+          { "type": "row", "width": "fill", "gap": "2mm", "children": [
+            { "type": "button", "id": "c_no", "width": "fill", "height": "7mm", "class": "key", "text": "No", "on": { "tap": { "emit": "confirm.no" } } },
+            { "type": "button", "id": "c_yes", "width": "fill", "height": "7mm", "class": "key", "text": "Yes", "on": { "tap": { "emit": "confirm.yes" } } }
           ] }
         ] } }
   ]

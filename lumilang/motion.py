@@ -32,7 +32,7 @@ REVEAL = DATA["reveal"]
 FLOW_LOOP = DATA["ambient"]["flow"]["loop_ms"]
 CAP_MS = DATA["transition_cap_ms"]
 EASE_CAP_MS = DATA["ease_cap_ms"]
-STILL = (0, "step")
+STILL = (0, "step_end")
 
 
 def animates(display):
@@ -108,7 +108,7 @@ def _check_roles():
             bad.append(f"{role}: {r['ms']} ms is past the cap")
     if DATA["roles"]["press_down"]["ms"] >= DATA["press_floor_ms"]:
         bad.append("press_down must acknowledge inside the press floor (TOUCH.md 6)")
-    if DATA["roles"]["history"] != {"ms": 0, "curve": "step"}:
+    if DATA["roles"]["history"] != {"ms": 0, "curve": "step_end"}:
         bad.append("history steps, never eases")
     if not FLOW_LOOP[0] > FLOW_LOOP[1] > 0:
         bad.append("flow: loop_ms must run slow-at-min to fast-at-max")

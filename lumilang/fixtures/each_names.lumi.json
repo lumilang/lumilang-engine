@@ -2,21 +2,21 @@
   "lumilang": 1,
   "id": "fx_each_names",
   "root": {
-    "t": "col",
+    "type": "col",
     "children": [
       {
-        "t": "col",
+        "type": "col",
         "scroll": "y",
-        "h": 180,
+        "height": 180,
         "id": "lst",
         "each": {
           "$": "rooms",
-          "max": 40,
-          "margin": 1
+          "limit": 40,
+          "overscan": 1
         },
         "children": [
           {
-            "t": "button",
+            "type": "button",
             "id": "row",
             "note": "an exemption a checker reads",
             "on": {
@@ -27,7 +27,7 @@
             "text": {
               "$": ".name"
             },
-            "h": 30
+            "height": 30
           }
         ]
       }

@@ -66,13 +66,13 @@ static size_t text_bytes(lumiv_t text)
 
 /* Its own property or any `when` patch, whatever size class: the budget counts
  * the document, not the panel. Reading the patches is a DELIBERATE behaviour
- * change - a `cols` under a breakpoint used to buy its cells for nothing - so
+ * change - a `columns` under a breakpoint used to buy its cells for nothing - so
  * some documents cost more and none costs less. @req CAP-1 */
 static bool states_cols(lumiv_t obj)
 {
-    if (lumiv_is_num(lumiv_get(obj, LUMIK_COLS))) return true;
+    if (lumiv_is_num(lumiv_get(obj, LUMIK_COLUMNS))) return true;
     LUMIV_FOREACH(patch, lumiv_get(obj, LUMIK_WHEN))
-        if (lumiv_is_obj(patch) && lumiv_is_num(lumiv_get(patch, LUMIK_COLS)))
+        if (lumiv_is_obj(patch) && lumiv_is_num(lumiv_get(patch, LUMIK_COLUMNS)))
             return true;
     return false;
 }
@@ -114,9 +114,9 @@ static bool any_class_named_by(lumiv_t styles, lumiv_t ref, int depth,
     return false;
 }
 
-/* The node and every class it names, including one an `s` inside a `when` patch
+/* The node and every class it names, including one a `class` inside a `when` patch
  * swaps in. Reading the node alone would charge a four-column grid nothing the
- * moment a document moved `cols` into a class - CAP-1's two counts diverging
+ * moment a document moved `columns` into a class - CAP-1's two counts diverging
  * toward admitting a document the pool cannot hold. `any` false skips the class
  * walk; an inline style is read regardless. @req CAP-1 @req UI-19 @req UI-52 */
 static bool node_or_class_states(lumiv_t styles, bool any, lumiv_t node,
@@ -124,15 +124,15 @@ static bool node_or_class_states(lumiv_t styles, bool any, lumiv_t node,
 {
     if (pred(node) || pred(lumiv_get(node, LUMIK_STYLE))) return true;
     if (!any || !lumiv_ok(styles)) return false;
-    if (any_class_named_by(styles, lumiv_get(node, LUMIK_S), 0, pred)) return true;
+    if (any_class_named_by(styles, lumiv_get(node, LUMIK_CLASS), 0, pred)) return true;
     LUMIV_FOREACH(patch, lumiv_get(node, LUMIK_WHEN))
         if (lumiv_is_obj(patch) &&
-            any_class_named_by(styles, lumiv_get(patch, LUMIK_S), 0, pred))
+            any_class_named_by(styles, lumiv_get(patch, LUMIK_CLASS), 0, pred))
             return true;
     return false;
 }
 
-/* `any_cols`/`any_wrap` are a cache of a question about the `styles` MAP, not
+/* `any_cols`/`any_wrap` are a cache of a question about the `classes` MAP, not
  * about any node, which is why one answer serves the whole walk: no class in
  * this tree states either today, so the class walk is skipped entirely.
  * @req CAP-3 */
@@ -162,7 +162,7 @@ static bool cost_cols(const cost_ctx_t *cc, lumiv_t node)
 
 /* Whether a virtualised `each` could put more than one item on a line, in which
  * case it keeps the `max` charge. Counts the branch NOT taken, the safe
- * direction here. (Contrast `t`, where reading the document rather than the
+ * direction here. (Contrast `type`, where reading the document rather than the
  * patch under-charges.) @req UI-15 @req CAP-1 @req UI-19 */
 static bool each_may_wrap(const cost_ctx_t *cc, lumiv_t node)
 {
@@ -213,7 +213,7 @@ static int each_charge(const cost_ctx_t *cc, lumiv_t node, lumiv_t each)
 static size_t cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes)
 {
     if (!lumiv_is_obj(node)) return 0;
-    lumiv_t t = lumiv_get(node, LUMIK_T);
+    lumiv_t t = lumiv_get(node, LUMIK_TYPE);
     int type = lumiv_is_str(t) ? lumiv_vocab(t) : -1;
     lumiv_t text = lumiv_get(node, LUMIK_TEXT);
     lumiv_t kids = lumiv_get(node, LUMIK_CHILDREN);
@@ -233,7 +233,7 @@ static size_t cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes)
         return own + (size_t) charged * each_bytes;
     }
 
-    /* Off the document's `cols`, not the resolved size class: a ceiling that
+    /* Off the document's `columns`, not the resolved size class: a ceiling that
      * moved with the geometry would not be a ceiling. */
     size_t cell = cost_cols(cc, node) ? LUMILANG_GRID_CELL_BYTES : 0;
 
@@ -245,7 +245,7 @@ static size_t cost_doc(lumiv_t doc, int *nodes)
 {
     *nodes = 0;
     cost_ctx_t cc;
-    cost_ctx_init(&cc, lumiv_get(doc, LUMIK_STYLES));
+    cost_ctx_init(&cc, lumiv_get(doc, LUMIK_CLASSES));
     size_t bytes = LUMILANG_SCREEN_BYTES
                  + cost_walk(&cc, lumiv_get(doc, LUMIK_ROOT), nodes);
     LUMIV_FOREACH(l, lumiv_get(doc, LUMIK_LAYERS)) {

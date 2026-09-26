@@ -1023,7 +1023,7 @@ def cmd_tokens(a):
         else:
             print(f"  {x + '/' + y:<34} {i:6.1f}   {s_:6.1f}   {s_ - i:+6.1f}"
                   f"  floor {fl}{mark}")
-    keys = ["bg", "surface1", "surface2", "surface3"]
+    keys = ["bg", "surface_1", "surface_2", "surface_3"]
     for p_, q in zip(keys, keys[1:]):
         di = abs(T.rgb_to_oklch(tok[q])[0] - T.rgb_to_oklch(tok[p_])[0])
         ds = abs(T.rgb_to_oklch(sim[q])[0] - T.rgb_to_oklch(sim[p_])[0])

@@ -1,32 +1,32 @@
 {
   "lumilang": 1,
   "id": "route_fixture",
-  "styles": {
+  "classes": {
     "link": {
-      "line_color": "accent",
-      "line_w": "0.4mm"
+      "stroke_color": "accent",
+      "stroke_width": "0.4mm"
     },
     "node": {
-      "bg": "surface2",
-      "radius": "2mm"
+      "background_color": "surface_2",
+      "border_radius": "2mm"
     },
     "sheet": {
       "route_gap": "1.5mm"
     }
   },
   "root": {
-    "t": "row",
-    "s": "sheet",
-    "w": "fill",
-    "h": "fill",
-    "pad": "4mm",
+    "type": "row",
+    "class": "sheet",
+    "width": "fill",
+    "height": "fill",
+    "padding": "4mm",
     "align": "center",
-    "justify": "between",
+    "justify": "space_between",
     "children": [
       {
-        "t": "line",
+        "type": "line",
         "id": "ab",
-        "s": "link",
+        "class": "link",
         "route": {
           "from": "a.e",
           "to": "b.w",
@@ -34,18 +34,18 @@
         }
       },
       {
-        "t": "box",
+        "type": "box",
         "id": "a",
-        "w": "12mm",
-        "h": "12mm",
-        "s": "node"
+        "width": "12mm",
+        "height": "12mm",
+        "class": "node"
       },
       {
-        "t": "box",
+        "type": "box",
         "id": "b",
-        "w": "12mm",
-        "h": "12mm",
-        "s": "node"
+        "width": "12mm",
+        "height": "12mm",
+        "class": "node"
       }
     ]
   }

@@ -185,9 +185,9 @@ static void alpha_case(lv_obj_t *par, const char *how, lv_color_t bgc,
         /* alpha on the fill only: LVGL blends it straight into the frame */
         lv_obj_set_style_bg_opa(card, opa, 0);
     } else if (!strcmp(how, "container")) {
-        /* `opa` on a container. LVGL 9.4 does NOT build a layer for this: it
+        /* `opacity` on a container. LVGL 9.4 does NOT build a layer for this: it
          * pushes the value down as a multiplier on every child's own opacity
-         * (lv_refr.c, "Normal `opa` (not layered) will just scale down
+         * (lv_refr.c, "Normal `opacity` (not layered) will just scale down
          * bg_opa, text_opa, etc"). Cheap - and the text goes translucent too. */
         lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
         lv_obj_set_style_opa(card, opa, 0);
@@ -246,7 +246,7 @@ static void effects_card(char **t)
     lv_color_t acc = hexc(t[6]), accc = hexc(t[7]), onaccc = hexc(t[8]);
     lv_obj_t *scr = plain_screen(bg);
 
-    label(scr, 8, 4, muted, "ladder ramp bg->surface3");
+    label(scr, 8, 4, muted, "ladder ramp bg->surface_3");
     grad_box(scr, "ver", bg, s3, 8, 20, 224, 56);
 
     label(scr, 8, 82, muted, "accent edge, 24 px");

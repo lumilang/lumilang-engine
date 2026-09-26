@@ -41,22 +41,22 @@ def build_doc():
         "lumilang": 1,
         "id": "watch_launcher",
         "root": {
-            "t": "box", "id": "ring", "w": "fill", "h": "fill", "pad": 0,
+            "type": "box", "id": "ring", "width": "fill", "height": "fill", "padding": 0,
             "children": [
                 {
-                    "t": "repeat", "count": len(APPS),
+                    "type": "repeat", "count": len(APPS),
                     "binding": {"icon": {"$": "icons"}, "verb": {"$": "verbs"}},
                     "children": [
-                        {"t": "button", "id": "app",
-                         "style": {"font": "icon", "radius": 256, "bg": "surface2",
+                        {"type": "button", "id": "app",
+                         "style": {"font": "icon", "border_radius": 256, "background_color": "surface_2",
                                    "color": "fg"},
-                         "w": BUTTON, "h": BUTTON, "text": {"$": "icon"},
+                         "width": BUTTON, "height": BUTTON, "text": {"$": "icon"},
                          "at": {"radius": RADIUS, "angle": {"expr": "i*360/total"}},
                          "on": {"tap": {"emit": {"$": "verb"}}},
                          "note": NOTE},
                     ],
                 },
-                {"t": "label", "id": "time", "style": {"font": "title"},
+                {"type": "label", "id": "time", "style": {"font": "title"},
                  "text": {"$": "time"}, "at": [50, 50]},
             ],
         },

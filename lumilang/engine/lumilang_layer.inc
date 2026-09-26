@@ -71,7 +71,7 @@ static const char *layer_dismiss(ctx_t *c, lv_obj_t *scrim, lumiv_t l, int dismi
         lv_obj_add_event_cb(scrim, on_tap, LV_EVENT_CLICKED, (void *) verb);
         return SCRIM_NOTE_TAP;
     }
-    LUMILOG(W, 41, "layer '%s': dismiss tap-outside with no on.dismiss verb", lid);
+    LUMILOG(W, 41, "layer '%s': dismiss tap_outside with no on.dismiss verb", lid);
     c->rep->ignored_props++;
     return SCRIM_NOTE_NONE;
 }

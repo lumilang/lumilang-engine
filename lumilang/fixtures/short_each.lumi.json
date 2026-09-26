@@ -1,64 +1,64 @@
 {
   "lumilang": 1,
   "id": "fx_short_each",
-  "styles": {
+  "classes": {
     "row": {
-      "bg": "surface2",
-      "radius": "1mm",
-      "pad": "1mm",
-      "font": "md",
+      "background_color": "surface_2",
+      "border_radius": "1mm",
+      "padding": "1mm",
+      "font": "body",
       "color": "fg"
     },
     "muted": {
-      "font": "sm",
+      "font": "label",
       "color": "muted"
     }
   },
   "root": {
-    "t": "col",
-    "w": "fill",
-    "h": "fill",
-    "pad": "1mm",
+    "type": "col",
+    "width": "fill",
+    "height": "fill",
+    "padding": "1mm",
     "gap": "2mm",
     "children": [
       {
-        "t": "label",
+        "type": "label",
         "id": "heading",
         "text": "Rooms"
       },
       {
-        "t": "col",
+        "type": "col",
         "id": "rows",
-        "w": "fill",
-        "h": "fill",
+        "width": "fill",
+        "height": "fill",
         "gap": "2mm",
         "scroll": "y",
         "each": {
           "$": "rooms",
-          "max": 4
+          "limit": 4
         },
         "children": [
           {
-            "t": "row",
+            "type": "row",
             "id": "row",
-            "s": "row",
-            "w": "fill",
-            "min_h": "7mm",
+            "class": "row",
+            "width": "fill",
+            "min_height": "7mm",
             "align": "center",
             "gap": "2mm",
             "children": [
               {
-                "t": "label",
+                "type": "label",
                 "id": "name",
-                "w": "fill",
+                "width": "fill",
                 "text": {
                   "$": ".name"
                 }
               },
               {
-                "t": "label",
+                "type": "label",
                 "id": "temp",
-                "s": "muted",
+                "class": "muted",
                 "text": {
                   "$": ".temp"
                 }

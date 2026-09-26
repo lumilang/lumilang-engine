@@ -11,7 +11,7 @@ let a reader set the time and see it reflected.
 
 Also the first worked example of SPEC.md section 4's `when` breakpoints:
 the dial is sized in millimetres, not `fill`/`%` - render_harness refuses
-to draw `ticks`/`needle` at all unless the `line` node's own `w`/`h`
+to draw `ticks`/`needle` at all unless the `line` node's own `width`/`height`
 resolve to a concrete pixel or millimetre figure. NOTES.md has the
 breakpoints' actual numbers.
 """
@@ -31,8 +31,8 @@ DIAL_MM, ROUND_MM, WIDE_MM = "30mm", "15mm", "60mm"
 def _size_when():
     """A fresh `when` patch each call - a shared dict would let an edit to
     one node's `when` reach the other four through the aliased object."""
-    return {"round": {"w": ROUND_MM, "h": ROUND_MM},
-            "wide": {"w": WIDE_MM, "h": WIDE_MM}}
+    return {"round": {"width": ROUND_MM, "height": ROUND_MM},
+            "wide": {"width": WIDE_MM, "height": WIDE_MM}}
 
 
 def _sized(node):
@@ -44,16 +44,16 @@ def _sized(node):
 
 
 def _stroke(color, base_w, round_w=None, wide_w=None):
-    """An inline style's paint plus its own `line_w` breakpoints: line_w is a
+    """An inline style's paint plus its own `stroke_width` breakpoints: line_w is a
     constant mm/px figure, not a percentage of the box the way ticks/needle
     are, so it tracks the dial's size itself - half on round, double on wide
     (bar the second hand, already at the 1px floor)."""
     when = {}
     if round_w is not None:
-        when["round"] = {"line_w": round_w}
+        when["round"] = {"stroke_width": round_w}
     if wide_w is not None:
-        when["wide"] = {"line_w": wide_w}
-    return {"line_color": color, "line_w": base_w, "when": when}
+        when["wide"] = {"stroke_width": wide_w}
+    return {"stroke_color": color, "stroke_width": base_w, "when": when}
 
 
 def _needle(key, max_val, length, id_, style):
@@ -70,23 +70,23 @@ def build_doc():
         "lumilang": 1,
         "id": "clock_face",
         "root": {
-            "t": "col", "w": "fill", "h": "fill",
+            "type": "col", "width": "fill", "height": "fill",
             "align": "center", "justify": "center",
             "children": [
                 {
-                    "t": "box", "id": "dial_box", "w": DIAL_MM, "h": DIAL_MM,
+                    "type": "box", "id": "dial_box", "width": DIAL_MM, "height": DIAL_MM,
                     "when": _size_when(),
                     "children": [
                         _sized(dict(dial(w=DIAL_MM, h=DIAL_MM, count=12, id="dial"),
                                     style=_stroke("outline", 2, round_w=1, wide_w=4))),
                         # Shorter, thicker: reads at a glance even where it
                         # overlaps the two longer, thinner hands.
-                        _needle("h12m", 720, 40, "hour", _stroke("fg", 4, round_w=2, wide_w=8)),
-                        _needle("mm_n", 60, 62, "minute", _stroke("fg", 2, round_w=1, wide_w=4)),
+                        _needle("h12m", 720, 20, "hour", _stroke("fg", 4, round_w=2, wide_w=8)),
+                        _needle("mm_n", 60, 31, "minute", _stroke("fg", 2, round_w=1, wide_w=4)),
                         # Longest, thinnest, accent-coloured, reaching past
                         # the dial's tick band - recede.lumi.json's own
                         # seconds hand uses the same sizing.
-                        _needle("sec_n", 60, 86, "second", _stroke("accent", 1, wide_w=2)),
+                        _needle("sec_n", 60, 43, "second", _stroke("accent", 1, wide_w=2)),
                     ],
                 },
             ],

@@ -36,7 +36,7 @@ def indexed_names():
 
 
 def _refs(s, cond=False):
-    """(name, conditional) for every class a node's `s` names."""
+    """(name, conditional) for every class a node's `class` names."""
     if isinstance(s, str):
         return [(s, cond)]
     if isinstance(s, list):
@@ -48,10 +48,10 @@ def _refs(s, cond=False):
 
 def _nodes(v):
     if isinstance(v, dict):
-        if "t" in v:
+        if "type" in v:
             yield v
         for k, x in v.items():
-            if k not in ("when", "style", "s"):
+            if k not in ("when", "style", "class"):
                 yield from _nodes(x)
     elif isinstance(v, list):
         for x in v:
@@ -65,16 +65,16 @@ def _keys(body):
 
 def stray_classes(doc):
     """@req UI-52 - classes nothing uses, or one node uses and `style` could hold."""
-    styles = doc.get("styles") or {}
+    styles = doc.get("classes") or {}
     uses, named = {}, set()
     for n in _nodes(doc.get("root")):
-        for name, cond in _refs(n.get("s")):
+        for name, cond in _refs(n.get("class")):
             if cond:
                 named.add(name)
             else:
                 uses.setdefault(name, []).append(n)
         for patch in (n.get("when") or {}).values():
-            named.update(name for name, _ in _refs(patch.get("s")))
+            named.update(name for name, _ in _refs(patch.get("class")))
     out = []
     for name, body in styles.items():
         users = uses.get(name, [])
@@ -83,7 +83,7 @@ def stray_classes(doc):
         if not users:
             out.append(f"class '{name}' is referenced by no node - delete it")
             continue
-        refs = [r for r, _ in _refs(users[0]["s"])]
+        refs = [r for r, _ in _refs(users[0]["class"])]
         later = set().union(*(_keys(styles.get(r, {})) for r in refs[refs.index(name) + 1:]))
         if not _keys(body) & later:
             out.append(f"class '{name}' is used by one node - make it that node's `style`")

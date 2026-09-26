@@ -21,19 +21,19 @@ def build_doc():
     return {
         "lumilang": 1,
         "id": "line_gauge",
-        "styles": {
-            "tick": {"line_color": "outline", "line_w": 1},
+        "classes": {
+            "tick": {"stroke_color": "outline", "stroke_width": 1},
         },
         "root": {
-            "t": "col", "w": "fill", "h": "fill", "pad": "1.5mm", "gap": "1mm",
+            "type": "col", "width": "fill", "height": "fill", "padding": "1.5mm", "gap": "1mm",
             "children": [
-                {"t": "label", "id": "title", "style": {"font": "lg", "color": "fg"},
+                {"type": "label", "id": "title", "style": {"font": "title", "color": "fg"},
                  "text": "Tank level"},
                 {
-                    "t": "col", "w": "fill", "gap": "0.8mm",
-                    "style": {"bg": "surface", "radius": "1.5mm", "pad": "1.2mm"},
+                    "type": "col", "width": "fill", "gap": "0.8mm",
+                    "style": {"background_color": "surface_1", "border_radius": "1.5mm", "padding": "1.2mm"},
                     "children": [
-                        {"t": "bar", "id": "level", "w": "fill", "h": 12,
+                        {"type": "bar", "id": "level", "width": "fill", "height": 12,
                          "value": 68},
                         axis(9, tick_len="3mm", style="tick"),
                     ],

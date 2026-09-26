@@ -359,7 +359,7 @@ static bool s_ready;
 /* -------------------------------------------------------------- derivation -- */
 
 /* Both of these are linear scans of a table of literals, run for every colour
- * a document names on every node it builds — `bg` and `fg` are resolved sixty
+ * a document names on every node it builds — `background_color` and `fg` are resolved sixty
  * times over on a sixty-key screen. The scan itself is not the cost; a call
  * into strcmp for every entry whose first character already rules it out is.
  * Gating on that character keeps the table and the answer exactly as they
@@ -434,7 +434,7 @@ const char *lumilang_theme_error(void) { return s_err; }
  * A pair binds when the LATER of its two tokens is placed, so one pass over
  * the tokens in order enforces each pair exactly once, always against a
  * partner that is already a colour the panel can show. */
-static const char *const LUMILANG_SURFACES[] = {"bg", "surface1", "surface2", "surface3"};
+static const char *const LUMILANG_SURFACES[] = {"bg", "surface_1", "surface_2", "surface_3"};
 #define LUMILANG_N_SURFACES (sizeof(LUMILANG_SURFACES) / sizeof(LUMILANG_SURFACES[0]))
 
 static int bindings(lumilang_bind_t *b, int idx, const uint32_t *tok,
@@ -457,12 +457,12 @@ static int bindings(lumilang_bind_t *b, int idx, const uint32_t *tok,
                           lad_sign[idx], lad_dl, 0.0};
         b[n++] = x;
         /* A step against the surface below is not enough on a coarse lattice.
-         * The ramp is deliberately not monotone - light mode raises surface1
-         * ABOVE the page and sends surface2 and surface3 below it - so three
+         * The ramp is deliberately not monotone - light mode raises surface_1
+         * ABOVE the page and sends surface_2 and surface_3 below it - so three
          * consecutive steps can be satisfied by a ladder that folds back onto
          * itself. On 565 the tint keeps the two apart; on a 16-level grey
          * panel there is no tint, and the first derived light ladder put
-         * surface2 on exactly the level bg was already using. A card the same
+         * surface_2 on exactly the level bg was already using. A card the same
          * colour as the page is not an elevation. */
         for (unsigned j = 0; j < LUMILANG_N_SURFACES; j++) {
             int sj = tok_index(LUMILANG_SURFACES[j]);
@@ -493,9 +493,9 @@ typedef struct { const char *name; double L, C, h; } lumilang_spec_t;
  *
  * Each token gets an ideal (L, C, h) from the direction's ramp exactly as
  * before; what changed is that it is then placed on the lattice, against
- * partners that are themselves already lattice points. `surface3` is the
+ * partners that are themselves already lattice points. `surface_3` is the
  * nearest representable colour a full ladder step from the SNAPPED
- * `surface2`, and `on_accent` is the nearest representable near-black or
+ * `surface_2`, and `on_accent` is the nearest representable near-black or
  * near-white that reaches its floor on the SNAPPED `accent`, because that
  * pair is what a person actually looks at.
  *
@@ -541,9 +541,9 @@ static bool derive_colour(uint32_t *tok, const lumilang_dir_t *d, uint32_t seed,
     lumilang_spec_t spec[LUMILANG_N_TOKENS];
     int ns = 0;
     spec[ns].name = "bg";       spec[ns].L = r->bg;      spec[ns].C = tint;         spec[ns++].h = nh;
-    spec[ns].name = "surface1"; spec[ns].L = r->s1;      spec[ns].C = tint;         spec[ns++].h = nh;
-    spec[ns].name = "surface2"; spec[ns].L = r->s2;      spec[ns].C = tint;         spec[ns++].h = nh;
-    spec[ns].name = "surface3"; spec[ns].L = r->s3;      spec[ns].C = tint;         spec[ns++].h = nh;
+    spec[ns].name = "surface_1"; spec[ns].L = r->s1;      spec[ns].C = tint;         spec[ns++].h = nh;
+    spec[ns].name = "surface_2"; spec[ns].L = r->s2;      spec[ns].C = tint;         spec[ns++].h = nh;
+    spec[ns].name = "surface_3"; spec[ns].L = r->s3;      spec[ns].C = tint;         spec[ns++].h = nh;
     if (mode == LUMILANG_MODE_NIGHT) {
         spec[ns].name = "fg";   spec[ns].L = r->fg;      spec[ns].C = 0.045;        spec[ns++].h = 75.0;
     } else {
@@ -726,7 +726,7 @@ static void derive_palette(uint32_t *tok, const lumilang_dir_t *d, uint32_t seed
     for (int i = 0; i < nm; i++) if (marks[i] != danger) free_[nf++] = marks[i];
     if (nf == 0) free_[nf++] = ink;
 
-    static const char *const PAPER_T[] = {"bg", "surface1", "surface2", "surface3"};
+    static const char *const PAPER_T[] = {"bg", "surface_1", "surface_2", "surface_3"};
     static const char *const INK_T[] = {"outline", "muted", "fg"};
     static const char *const MARK_T[] = {"accent", "ok", "warn", "heat", "cool",
                                           "water", "grass", "light"};
@@ -899,16 +899,6 @@ uint32_t lumilang_theme_rgb_at(int i)
     return (unsigned) i < LUMILANG_N_TOKENS ? s_tok[i] : 0;
 }
 
-static const char *unalias(const char *name)
-{
-    const int c0 = (unsigned char) name[0];
-    for (unsigned i = 0; i < LUMILANG_N_ALIASES; i++)
-        if ((unsigned char) LUMILANG_ALIASES[i].from[0] == c0 &&
-            !strcmp(LUMILANG_ALIASES[i].from + 1, name + 1))
-            return LUMILANG_ALIASES[i].to;
-    return name;
-}
-
 bool lumilang_theme_has_ladder(void)
 {
     lumilang_theme_init();
@@ -917,12 +907,12 @@ bool lumilang_theme_has_ladder(void)
 
 bool lumilang_theme_is_token(const char *name)
 {
-    return name && tok_index(unalias(name)) >= 0;
+    return name && tok_index(name) >= 0;
 }
 
 uint32_t lumilang_theme_rgb(const char *name)
 {
     lumilang_theme_init();
-    int i = name ? tok_index(unalias(name)) : -1;
+    int i = name ? tok_index(name) : -1;
     return s_tok[i >= 0 ? i : tok_index("fg")];
 }

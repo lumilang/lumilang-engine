@@ -120,17 +120,7 @@ class TestSameAnswer(unittest.TestCase):
 
 
 class TestClosedSet(unittest.TestCase):
-    """A document may name sixteen tokens and six aliases and nothing else."""
-
-    def test_alias_targets_exist(self):
-        for a, real in T.DATA["aliases"].items():
-            self.assertIn(real, T.DATA["tokens"], f"alias {a} points at nothing")
-
-    def test_legacy_surface_still_resolves(self):
-        # os-lumilang and every document written before the ladder existed say
-        # `surface`. Retiring the name would break them at a distance, which is
-        # not a trade this change is entitled to make.
-        self.assertEqual(T.DATA["aliases"]["surface"], "surface1")
+    """A document may name theme.json's tokens and nothing else."""
 
     def test_schema_enumerates_the_same_set(self):
         """lumilang.schema.json is what a server validates against and
@@ -145,12 +135,12 @@ class TestClosedSet(unittest.TestCase):
                 enum = branch["enum"]
         self.assertIsNotNone(enum, "the schema no longer enumerates colours")
         self.assertEqual(sorted(enum),
-                         sorted(T.DATA["tokens"] + list(T.DATA["aliases"])))
+                         sorted(T.DATA["tokens"]))
 
     def test_manifest_example_agrees(self):
         m = json.loads((ROOT / "lumilang" / "manifest.example.json").read_text())
         self.assertEqual(sorted(m["tokens"]),
-                         sorted(T.DATA["tokens"] + list(T.DATA["aliases"])))
+                         sorted(T.DATA["tokens"]))
 
     def test_pairs_name_real_tokens(self):
         for a, b in T.DATA["pairs"]:
@@ -188,9 +178,9 @@ class TestChecksActuallyRun(unittest.TestCase):
         # is handed a token set directly rather than through the deriver.
         tok, _ = T.derive("hearth", "", "dark", "colour")
         tok = dict(tok)
-        tok["surface2"] = tok["surface1"]
+        tok["surface_2"] = tok["surface_1"]
         _, ladder, _ = T.check(tok, "dark", "colour")
-        self.assertIn("surface1->surface2",
+        self.assertIn("surface_1->surface_2",
                       [l["step"] for l in ladder if not l["distinct"]])
 
     def test_a_deliberately_bad_fg_is_caught(self):
@@ -210,7 +200,7 @@ class TestChecksActuallyRun(unittest.TestCase):
             T.DATA["directions"]["hearth"]["dark"]["s2"] = saved["s1"]
             g = T.graded("hearth", "", "dark", "colour")
             self.assertEqual(g["fails"], [])
-            step = [l for l in g["ladder"] if l["step"] == "surface1->surface2"][0]
+            step = [l for l in g["ladder"] if l["step"] == "surface_1->surface_2"][0]
             self.assertGreaterEqual(step["dL"], T.DATA["ladder"]["colour_dL"])
         finally:
             T.DATA["directions"]["hearth"]["dark"] = saved
@@ -236,10 +226,10 @@ class TestRefusalIsVisible(unittest.TestCase):
             with self.assertRaises(T.Unsatisfiable) as e:
                 T.derive("hearth", "", "dark", "colour")
             msg = str(e.exception)
-            self.assertIn("surface2", msg)          # the token
+            self.assertIn("surface_2", msg)          # the token
             self.assertIn("0.5", msg)               # the floor
             self.assertIn("colour", msg)            # the display class
-            self.assertEqual(e.exception.token, "surface2")
+            self.assertEqual(e.exception.token, "surface_2")
         finally:
             T.DATA["ladder"]["colour_dL"] = saved
 
@@ -267,7 +257,7 @@ class TestRefusalIsVisible(unittest.TestCase):
                                    capture_output=True, text=True)
                 self.assertNotEqual(r.returncode, 0,
                                     "the panel returned a near miss instead of refusing")
-                self.assertIn("surface2", r.stderr)
+                self.assertIn("surface_2", r.stderr)
                 self.assertIn("0.5", r.stderr)
                 self.assertIn("colour", r.stderr)
         finally:

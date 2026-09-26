@@ -16,14 +16,14 @@ CAPTION = {"font": "caption", "color": "#8f88a0"}
 
 
 def _row(children, **extra):
-    node = {"t": "row", "align": "center", "children": children}
+    node = {"type": "row", "align": "center", "children": children}
     node.update(extra)
     return node
 
 
 def _lbl(style, text, **extra):
     """`style` is a class name, or a single-use look as an inline dict."""
-    return {"t": "label", "s" if isinstance(style, str) else "style": style,
+    return {"type": "label", "class" if isinstance(style, str) else "style": style,
             "text": text, **extra}
 
 
@@ -35,23 +35,23 @@ def _rays():
                                     "*cos(i*%g)" % step},
                       "y": {"expr": "50%% + (42%%+8%%*cos(i*180))"
                                     "*sin(i*%g)" % step}}}
-    return {"t": "line", "w": "44mm", "h": "44mm",
-            "style": {"line_color": "#a6b8ff", "line_w": "0.6mm"},
+    return {"type": "line", "width": "44mm", "height": "44mm",
+            "style": {"stroke_color": "#a6b8ff", "stroke_width": "0.6mm"},
             "points": [pts]}
 
 
 def _disc():
-    return {"t": "box", "w": "44mm", "h": "44mm", "children": [
+    return {"type": "box", "width": "44mm", "height": "44mm", "children": [
         _rays(),
-        _row([{"t": "box", "w": "20mm", "h": "20mm",
-               "style": {"bg": "#3a3550", "bg_to": "#7a5aa0", "bg_axis": "v",
-                         "radius": "40mm"}}],
-             w="fill", h="fill", justify="center"),
+        _row([{"type": "box", "width": "20mm", "height": "20mm",
+               "style": {"background_color": "#3a3550", "gradient_to": "#7a5aa0", "gradient_direction": "to_bottom",
+                         "border_radius": "40mm"}}],
+             width="fill", height="fill", justify="center"),
     ]}
 
 
 def _header():
-    return {"t": "col", "gap": "0.3mm", "children": [
+    return {"type": "col", "gap": "0.3mm", "children": [
         _lbl({"font": "title", "color": "#2b2440"}, "Waiting for true love"),
         _lbl({"font": "body", "color": "#6a6080"}, "The John Smith Band"),
         _lbl(CAPTION, "Rock · 1997"),
@@ -63,8 +63,8 @@ def _transport():
     return _row([
         _lbl("icn", "\ue422", id="shuffle"),
         _lbl("icn", "\ue5a4", id="prev"),
-        _lbl({"bg": "#7a5aff", "bg_to": "#5a3adf", "bg_axis": "v",
-              "radius": "40mm", "color": "#ffffff", "font": "icon"},
+        _lbl({"background_color": "#7a5aff", "gradient_to": "#5a3adf", "gradient_direction": "to_bottom",
+              "border_radius": "40mm", "color": "#ffffff", "font": "icon"},
              "\ue39e", id="play_pause"),
         _lbl("icn", "\ue5a6", id="next"),
     ], gap="3mm")
@@ -72,16 +72,16 @@ def _transport():
 
 def _scrub_row():
     return _row([
-        {"t": "bar", "id": "scrub", "grow": 1, "h": "1.6mm",
-         "style": {"bg": "#e3ddee", "bg_to": "#8a5cff", "bg_axis": "h",
-                   "radius": "1mm"},
+        {"type": "bar", "id": "scrub", "grow": 1, "height": "1.6mm",
+         "style": {"background_color": "#e3ddee", "gradient_to": "#8a5cff", "gradient_direction": "to_right",
+                   "border_radius": "1mm"},
          "value": {"$": "position", "min": 0, "max": 100}},
         _lbl(CAPTION, "0:16"),
     ], gap="1.6mm")
 
 
 def _left_col():
-    return {"t": "col", "grow": 1, "gap": "2mm", "children": [
+    return {"type": "col", "grow": 1, "gap": "2mm", "children": [
         _header(),
         _transport(),
         _scrub_row(),
@@ -93,17 +93,17 @@ def build_doc():
     return {
         "lumilang": 1,
         "id": "music_player",
-        "styles": {"icn": {"font": "icon", "color": "#4a4260"}},
+        "classes": {"icn": {"font": "icon", "color": "#4a4260"}},
         "root": {
-            "t": "row", "w": "fill", "h": "fill",
-            "style": {"bg": "#c23a7a", "bg_to": "#e0679f", "bg_axis": "v",
-                      "pad": "6mm"},
+            "type": "row", "width": "fill", "height": "fill",
+            "style": {"background_color": "#c23a7a", "gradient_to": "#e0679f", "gradient_direction": "to_bottom",
+                      "padding": "6mm"},
             "align": "center", "children": [
-                {"t": "box", "grow": 1,
-                 "style": {"bg": "#ffffff", "opa": 235, "radius": "5mm",
-                           "pad": "4mm", "gap": "2mm"},
+                {"type": "box", "grow": 1,
+                 "style": {"background_color": "#ffffff", "opacity": 92, "border_radius": "5mm",
+                           "padding": "4mm", "gap": "2mm"},
                  "children": [
-                    _row([_left_col(), _disc()], w="fill"),
+                    _row([_left_col(), _disc()], width="fill"),
                 ]},
             ],
         },

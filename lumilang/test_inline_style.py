@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # @req UI-52
-"""A node's inline `style` is a nameless class applied after its `s` classes.
+"""A node's inline `style` is a nameless class applied after its `class` classes.
 
     python3 lumilang/test_inline_style.py [--keep DIR]
 
 SAME: each document draws the framebuffer of its twin that names the same
-body as a class `x` appended to `s`, in colour and mono. DIFFERENT: dropping
+body as a class `x` appended to `class`, in colour and mono. DIFFERENT: dropping
 the inline style changes the frame, so SAME cannot pass on a renderer that
 ignores `style`. lumilangcheck accepts every document and refuses an inline key
 a class would be refused. Needs `python3 lumilang/render_harness/build.py`.
@@ -24,8 +24,8 @@ BIN = HERE / "render_harness" / "build" / "render_harness"
 LUMILANGCHECK = ["node", "--no-warnings", str(HERE / "lumilangcheck.js"), "SRC",
               "--manifest", str(HERE / "manifest.example.json")]
 EVERY = ["round", "compact", "regular", "wide", "portrait", "landscape"]
-INLINE = {"bg": "surface3", "radius": "2mm", "border": "accent", "border_w": 2,
-          "w": "30mm", "when": {c: {"h": "9mm"} for c in EVERY}}
+INLINE = {"background_color": "surface_3", "border_radius": "2mm", "border_color": "accent", "border_width": 2,
+          "width": "30mm", "when": {c: {"height": "9mm"} for c in EVERY}}
 FAILS = []
 
 
@@ -36,36 +36,36 @@ def fail(msg):
 
 def doc(inline, styles=True):
     """A card with an inline style, one beaten by its node, one whose `when`
-    swaps `s`; `inline=False` moves each body into a named class instead."""
+    swaps `class`; `inline=False` moves each body into a named class instead."""
     nodes = [
-        {"t": "box", "s": "card", "h": "8mm", "style": INLINE},
-        {"t": "box", "s": "card", "w": "20mm", "h": "8mm",
-         "style": {"w": "40mm", "bg": "accent"}},
-        {"t": "box", "s": "card", "w": "20mm", "h": "8mm",
-         "when": {c: {"s": "alt"} for c in EVERY},
-         "style": {"bg": "danger", "pad": 0}},
+        {"type": "box", "class": "card", "height": "8mm", "style": INLINE},
+        {"type": "box", "class": "card", "width": "20mm", "height": "8mm",
+         "style": {"width": "40mm", "background_color": "accent"}},
+        {"type": "box", "class": "card", "width": "20mm", "height": "8mm",
+         "when": {c: {"class": "alt"} for c in EVERY},
+         "style": {"background_color": "danger", "padding": 0}},
     ]
     d = {"lumilang": 1, "id": "inline_style",
-         "styles": {"card": {"bg": "surface2", "radius": "1mm", "pad": "1mm"},
-                    "alt": {"bg": "ok", "radius": 0}},
-         "root": {"t": "col", "w": "fill", "h": "fill", "gap": "2mm",
-                  "pad": "2mm", "children": nodes}}
+         "classes": {"card": {"background_color": "surface_2", "border_radius": "1mm", "padding": "1mm"},
+                    "alt": {"background_color": "ok", "border_radius": 0}},
+         "root": {"type": "col", "width": "fill", "height": "fill", "gap": "2mm",
+                  "padding": "2mm", "children": nodes}}
     if inline is None:
         for n in nodes:
             del n["style"]
     elif not inline:
         for i, n in enumerate(nodes):
             name = f"x{i}"
-            d["styles"][name] = n.pop("style")
-            n["s"] = [n["s"], name]
+            d["classes"][name] = n.pop("style")
+            n["class"] = [n["class"], name]
             for p in n.get("when", {}).values():
-                p["s"] = [p["s"], name]
+                p["class"] = [p["class"], name]
     if not styles:
         d = {"lumilang": 1, "id": "inline_bare",
-             "root": {"t": "box", "w": "fill", "h": "fill",
-                      **({"style": INLINE} if inline else {"s": "x"})}}
+             "root": {"type": "box", "width": "fill", "height": "fill",
+                      **({"style": INLINE} if inline else {"class": "x"})}}
         if not inline:
-            d["styles"] = {"x": INLINE}
+            d["classes"] = {"x": INLINE}
     return d
 
 
@@ -106,7 +106,7 @@ def main():
     pairs = [("styled", doc(True), doc(False), doc(None)),
              ("bare", doc(True, False), doc(False, False),
               {"lumilang": 1, "id": "inline_none",
-               "root": {"t": "box", "w": "fill", "h": "fill"}})]
+               "root": {"type": "box", "width": "fill", "height": "fill"}})]
     for name, inline, named, without in pairs:
         sendable(tmp, f"{name}-inline", inline)
         for display in ("colour", "mono"):
@@ -118,7 +118,7 @@ def main():
             if a == c:
                 fail(f"{name} {display}: inline style changes nothing")
     bad = copy.deepcopy(doc(True))
-    bad["root"]["children"][0]["style"] = {"bg": "surface3", "t": "row"}
+    bad["root"]["children"][0]["style"] = {"background_color": "surface_3", "type": "row"}
     sendable(tmp, "refused", bad, want=1)
     print(f"test_inline_style: {len(FAILS)} failure(s)" if FAILS else "test_inline_style: ok")
     return 1 if FAILS else 0

@@ -141,7 +141,7 @@ def lumilang_src_and_schema():
 
 
 def node_variants(defs):
-    """The selected subtype reference from each readable t-dispatch arm."""
+    """The selected subtype reference from each readable type-dispatch arm."""
     return [arm["then"] for arm in defs["node"]["allOf"]]
 
 
@@ -173,7 +173,7 @@ def test_node_kind_gating(fail):
     masks = known_kinds_masks(src)
     # cols is row-only (build()'s own flow == FLOW_ROW check); narrower
     # than KNOWN_KINDS' box/row/col grouping, deliberately.
-    NARROWER = {("node_box", "cols"), ("node_col", "cols")}
+    NARROWER = {("node_box", "columns"), ("node_col", "columns")}
     for branch, kind_name in NODE_BRANCH_KIND.items():
         bit = K_BITS[kind_name]
         declared = set(defs[branch]["properties"])
@@ -261,8 +261,8 @@ def test_schema_matches_renderer(fail):
              f"to agree about what a class carries")
     # The layout subset is defined as what a `when` patch takes minus four, so
     # a key added to a patch and to no class is a promise half-kept.
-    for k in sorted(layout ^ (patch - {"t", "s", "hidden", "pad"})):
-        fail(f"'{k}' is in exactly one of $defs/patch (minus t/s/hidden/pad) "
+    for k in sorted(layout ^ (patch - {"type", "class", "hidden", "padding"})):
+        fail(f"'{k}' is in exactly one of $defs/patch (minus type/class/hidden/padding) "
              f"and lumilang.c's CLASS_IDX1")
     # A `when` inside a class takes the class's keys minus `when` itself.
     sp = set(defs["style_patch"]["properties"])
@@ -400,35 +400,35 @@ def document_nodes(doc):
 
 
 def test_node_union_is_disjoint(fail):
-    """The t-dispatch validates one closed subtype per literal tag."""
+    """The type-dispatch validates one closed subtype per literal tag."""
     _, defs = lumilang_src_and_schema()
     node = defs["node"]
     arms = node.get("allOf")
     if not arms or "anyOf" in node:
-        fail("$defs/node must use the t-dispatch allOf")
+        fail("$defs/node must use the type-dispatch allOf")
         return
     kinds = []
     for arm, branch in zip(arms, node_variants(defs)):
-        tag = arm.get("if", {}).get("properties", {}).get("t", {}).get("const")
+        tag = arm.get("if", {}).get("properties", {}).get("type", {}).get("const")
         required = arm.get("if", {}).get("required")
         name = branch["$ref"].rsplit("/", 1)[-1]
         variant = defs[name]
-        if required != ["t"] or tag != variant["properties"]["t"].get("const"):
-            fail(f"{name} is not dispatched by its own required literal t")
+        if required != ["type"] or tag != variant["properties"]["type"].get("const"):
+            fail(f"{name} is not dispatched by its own required literal type")
             return
         kinds.append(tag)
     if len(kinds) != len(set(kinds)):
-        fail(f"node variants share a t discriminator: {kinds}")
+        fail(f"node variants share a type discriminator: {kinds}")
         return
-    if node.get("properties", {}).get("t", {}).get("enum") != kinds:
-        fail(f"node's closed t enum differs from variants {kinds}")
+    if node.get("properties", {}).get("type", {}).get("enum") != kinds:
+        fail(f"node's closed type enum differs from variants {kinds}")
         return
 
     corpus = FIXTURES + sorted((HERE / "examples").glob("*/*.lumi.json"))
     for path in corpus:
         doc = json.loads(path.read_text())
-        unknown = [n.get("t") for n in document_nodes(doc)
-                   if n.get("t") not in kinds]
+        unknown = [n.get("type") for n in document_nodes(doc)
+                   if n.get("type") not in kinds]
         if unknown:
             fail(f"{path.relative_to(ROOT)} has node kinds outside dispatch: "
                  f"{unknown}")

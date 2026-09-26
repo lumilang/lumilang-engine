@@ -559,9 +559,9 @@ static void apply_line_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
     line_draw_t *ld = line_draw_of(o);
     if (!ld) return;
     lumiv_t v;
-    lumiv_t w = patched_in(c, st, when, LUMIK_LINE_W);
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_LINE_COLOR))) ld->color = token_of(v);
-    if (lumiv_ok(w)) ld->width = length_of(c, w, LUMIK_LINE_W, "style", 0);
+    lumiv_t w = patched_in(c, st, when, LUMIK_STROKE_WIDTH);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_STROKE_COLOR))) ld->color = token_of(v);
+    if (lumiv_ok(w)) ld->width = length_of(c, w, LUMIK_STROKE_WIDTH, "style", 0);
     ld->stroke |= lumiv_ok(v) || lumiv_ok(w);
     /* A line never fills; a polygon always does. @req UI-50 */
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_FILL_COLOR)))

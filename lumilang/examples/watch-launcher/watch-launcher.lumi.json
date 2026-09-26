@@ -2,14 +2,14 @@
   "lumilang": 1,
   "id": "watch_launcher",
   "root": {
-    "t": "box",
+    "type": "box",
     "id": "ring",
-    "w": "fill",
-    "h": "fill",
-    "pad": 0,
+    "width": "fill",
+    "height": "fill",
+    "padding": 0,
     "children": [
       {
-        "t": "repeat",
+        "type": "repeat",
         "count": 8,
         "binding": {
           "icon": {
@@ -21,16 +21,16 @@
         },
         "children": [
           {
-            "t": "button",
+            "type": "button",
             "id": "app",
             "style": {
               "font": "icon",
-              "radius": 256,
-              "bg": "surface2",
+              "border_radius": 256,
+              "background_color": "surface_2",
               "color": "fg"
             },
-            "w": "17%",
-            "h": "17%",
+            "width": "17%",
+            "height": "17%",
             "text": {
               "$": "icon"
             },
@@ -52,7 +52,7 @@
         ]
       },
       {
-        "t": "label",
+        "type": "label",
         "id": "time",
         "style": {
           "font": "title"

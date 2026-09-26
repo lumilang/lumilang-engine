@@ -40,7 +40,7 @@ static lumiv_t patched(const ctx_t *c, lumiv_t obj, int key)
 
 static bool truthy(const ctx_t *c, lumiv_t v);
 
-/* Flatten one `s` entry onto `out`, in application order: last named wins. A
+/* Flatten one `class` entry onto `out`, in application order: last named wins. A
  * style name stays a by-name lookup, because the document invents it.
  * @req UI-8 @req UI-19 */
 static void flatten_ref(ctx_t *c, lumiv_t ref, uint16_t *out, int *n, int depth)
@@ -99,7 +99,7 @@ static uint32_t class_keys_cached(ctx_t *c, lumiv_t st)
     return class_key_mask(c, st);
 }
 
-/* ONE resolution read by both halves: two walks of the same `s` could disagree
+/* ONE resolution read by both halves: two walks of the same `class` could disagree
  * about which branch a condition picked, and a node painted by one class and
  * sized by another is a failure no check here would name. @req UI-19 */
 static void resolve_node_classes(ctx_t *c, lumiv_t node)
@@ -112,8 +112,8 @@ static void resolve_node_classes(ctx_t *c, lumiv_t node)
     c->n_cls = 0;
     c->cls_keys = 0;
     c->cls_ref = 0;
-    /* `s` is not a class key, so this cannot recurse. */
-    lumiv_t sref = lumiv_ok(c->styles) ? patched(c, node, LUMIK_S) : lumiv_none();
+    /* `class` is not a class key, so this cannot recurse. */
+    lumiv_t sref = lumiv_ok(c->styles) ? patched(c, node, LUMIK_CLASS) : lumiv_none();
     if (lumiv_ok(sref)) {
         c->cls_ref = sref.h;
         flatten_ref(c, sref, c->cls, &c->n_cls, 0);
@@ -158,7 +158,7 @@ static lumiv_t patched_node(const ctx_t *c, lumiv_t node, int key)
 }
 
 /* SPEC.md section 5's four levels: the node's `when` patch, its own value, then
- * each class it names - `when` then value - from the LAST name in `s` back.
+ * each class it names - `when` then value - from the LAST name in `class` back.
  * Only the eighteen class keys reach the class walk. @req UI-19 */
 static lumiv_t P(ctx_t *c, lumiv_t node, int key)
 {
@@ -246,7 +246,7 @@ typedef enum {
      * recomputes every point of that line, so this kind is never added for
      * one. @req UI-43 */
     LUMIP_VALUE_LINE_POINTS,
-    LUMIP_HEIGHT,      /* a box's bound `h`, in pixels, @req UI-41              */
+    LUMIP_HEIGHT,      /* a box's bound `height`, in pixels, @req UI-41              */
     LUMIP_VALUE_LINE_ROTATE,   /* a shape's `rotate` that reads state, @req UI-50 */
     LUMIP_DISABLED,    /* LV_STATE_DISABLED                                     */
     LUMIP_COND,        /* structural: this must resolve the same way again      */
@@ -272,7 +272,7 @@ typedef struct {
      * behind LUMIP_VALUE_ARC/LINE_NEEDLE's own retarget path), so
      * lumip_repeat_pack()/_unpack() below carry a `repeat` instance's own
      * `i`/`total` and `repeat.binding` instead of growing this struct. 0
-     * unpacks to `i=total=0` and no binding, a plain bound `h`. */
+     * unpacks to `i=total=0` and no binding, a plain bound `height`. */
     int32_t      anim_target;
 } lumip_entry_t;
 
@@ -380,7 +380,7 @@ static bool state_binding(lumiv_t v)
 }
 
 /* state_binding() plus its EXPR-arm sibling (lumilang_internal.h) - the one
- * predicate resolve_h() (lumilang_build.inc) asks to decide whether a `h` is a
+ * predicate resolve_h() (lumilang_build.inc) asks to decide whether a `height` is a
  * binding at all, either arm, rather than a literal $defs/size. No other
  * state_binding() call site needs this: the schema scopes the `expr` arm to
  * $defs/bound_size alone, so `text`/`value`/`hidden`/`disabled`/`on.*.emit`

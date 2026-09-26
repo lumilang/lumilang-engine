@@ -1,27 +1,27 @@
 {
   "lumilang": 1, "id": "fx_wrap",
-  "styles": { "key": { "bg": "surface", "radius": "1mm", "font": "md", "color": "fg" } },
-  "root": { "t": "col", "w": "fill", "h": "fill", "pad": "1mm", "gap": "2mm",
+  "classes": { "key": { "background_color": "surface_1", "border_radius": "1mm", "font": "body", "color": "fg" } },
+  "root": { "type": "col", "width": "fill", "height": "fill", "padding": "1mm", "gap": "2mm",
     "children": [
-      { "t": "label", "w": "fill", "text": "wrap: true - a row that runs out of width starts a new line" },
-      { "t": "row", "id": "keys", "w": "fill", "h": "hug", "wrap": true, "gap": "2mm", "justify": "start",
+      { "type": "label", "width": "fill", "text": "wrap: true - a row that runs out of width starts a new line" },
+      { "type": "row", "id": "keys", "width": "fill", "height": "hug", "wrap": true, "gap": "2mm", "justify": "start",
         "children": [
-          { "t": "button", "id": "k1", "w": "12mm", "h": "7mm", "s": "key", "text": "one", "on": { "tap": { "emit": "k1" } } },
-          { "t": "button", "id": "k2", "w": "12mm", "h": "7mm", "s": "key", "text": "two", "on": { "tap": { "emit": "k2" } } },
-          { "t": "button", "id": "k3", "w": "12mm", "h": "7mm", "s": "key", "text": "three", "on": { "tap": { "emit": "k3" } } },
-          { "t": "button", "id": "k4", "w": "12mm", "h": "7mm", "s": "key", "text": "four", "on": { "tap": { "emit": "k4" } } },
-          { "t": "button", "id": "k5", "w": "12mm", "h": "7mm", "s": "key", "text": "five", "on": { "tap": { "emit": "k5" } } },
-          { "t": "button", "id": "k6", "w": "12mm", "h": "7mm", "s": "key", "text": "six", "on": { "tap": { "emit": "k6" } } }
+          { "type": "button", "id": "k1", "width": "12mm", "height": "7mm", "class": "key", "text": "one", "on": { "tap": { "emit": "k1" } } },
+          { "type": "button", "id": "k2", "width": "12mm", "height": "7mm", "class": "key", "text": "two", "on": { "tap": { "emit": "k2" } } },
+          { "type": "button", "id": "k3", "width": "12mm", "height": "7mm", "class": "key", "text": "three", "on": { "tap": { "emit": "k3" } } },
+          { "type": "button", "id": "k4", "width": "12mm", "height": "7mm", "class": "key", "text": "four", "on": { "tap": { "emit": "k4" } } },
+          { "type": "button", "id": "k5", "width": "12mm", "height": "7mm", "class": "key", "text": "five", "on": { "tap": { "emit": "k5" } } },
+          { "type": "button", "id": "k6", "width": "12mm", "height": "7mm", "class": "key", "text": "six", "on": { "tap": { "emit": "k6" } } }
         ] },
-      { "t": "label", "w": "fill", "text": "no wrap - the same row" },
-      { "t": "row", "id": "nowrap", "w": "fill", "h": "hug", "gap": "2mm",
+      { "type": "label", "width": "fill", "text": "no wrap - the same row" },
+      { "type": "row", "id": "nowrap", "width": "fill", "height": "hug", "gap": "2mm",
         "children": [
-          { "t": "button", "id": "n1", "w": "12mm", "h": "7mm", "s": "key", "text": "one", "on": { "tap": { "emit": "n1" } } },
-          { "t": "button", "id": "n2", "w": "12mm", "h": "7mm", "s": "key", "text": "two", "on": { "tap": { "emit": "n2" } } },
-          { "t": "button", "id": "n3", "w": "12mm", "h": "7mm", "s": "key", "text": "three", "on": { "tap": { "emit": "n3" } } },
-          { "t": "button", "id": "n4", "w": "12mm", "h": "7mm", "s": "key", "text": "four", "on": { "tap": { "emit": "n4" } } },
-          { "t": "button", "id": "n5", "w": "12mm", "h": "7mm", "s": "key", "text": "five", "on": { "tap": { "emit": "n5" } } },
-          { "t": "button", "id": "n6", "w": "12mm", "h": "7mm", "s": "key", "text": "six", "on": { "tap": { "emit": "n6" } } }
+          { "type": "button", "id": "n1", "width": "12mm", "height": "7mm", "class": "key", "text": "one", "on": { "tap": { "emit": "n1" } } },
+          { "type": "button", "id": "n2", "width": "12mm", "height": "7mm", "class": "key", "text": "two", "on": { "tap": { "emit": "n2" } } },
+          { "type": "button", "id": "n3", "width": "12mm", "height": "7mm", "class": "key", "text": "three", "on": { "tap": { "emit": "n3" } } },
+          { "type": "button", "id": "n4", "width": "12mm", "height": "7mm", "class": "key", "text": "four", "on": { "tap": { "emit": "n4" } } },
+          { "type": "button", "id": "n5", "width": "12mm", "height": "7mm", "class": "key", "text": "five", "on": { "tap": { "emit": "n5" } } },
+          { "type": "button", "id": "n6", "width": "12mm", "height": "7mm", "class": "key", "text": "six", "on": { "tap": { "emit": "n6" } } }
         ] }
     ] }
 }

@@ -2,7 +2,7 @@
 """Generate window-blinds.lumi.json - a motorised venetian blind.
 
 Nine slats from one `repeat` node (UI-51), each placing itself on the
-device with expr-bound `h`s (UI-41) from `i` and two bound scalars -
+device with expr-bound `height`s (UI-41) from `i` and two bound scalars -
 `blind_state.py`'s own docstring has the formula. Slats move
 continuously as `pos`/`tilt` change, overlapping at the top once the
 stack is squeezed.
@@ -28,20 +28,20 @@ def slats():
     `box` rather than flowed down a `col`, so a later slat can paint over
     an earlier one: each instance is a window-tall column, a spacer down
     to its own top edge, then the slat down to the rail (gap 0: the
-    default gap is not zero). Every `h` reads `i` (bound per instance by
+    default gap is not zero). Every `height` reads `i` (bound per instance by
     `repeat`) and `edge0`/`pitch` (bound scalars, same for every
     instance) - two bound scalars on the wire instead of N per-slat
     pushes (issue #787)."""
-    return {"t": "repeat", "count": N, "children": [
-        {"t": "col", "w": "fill", "h": "fill", "gap": 0, "children": [
-            {"t": "box", "h": {"expr": top_expr()}},
+    return {"type": "repeat", "count": N, "children": [
+        {"type": "col", "width": "fill", "height": "fill", "gap": 0, "children": [
+            {"type": "box", "height": {"expr": top_expr()}},
             # border/border_w (tank-fill's pattern) so same-colour,
             # overlapping slats read as seams, not one block.
-            {"t": "box", "id": "slat",
-             "style": {"w": "fill", "bg": "surface3", "border": "outline", "border_w": 1},
+            {"type": "box", "id": "slat",
+             "style": {"width": "fill", "background_color": "surface_3", "border_color": "outline", "border_width": 1},
              # round(): the device rounds each h on its own, and
              # every slat must end on the same pixel row as the rest.
-             "h": {"expr": f"{bottom_expr()} - round({top_expr()})"}},
+             "height": {"expr": f"{bottom_expr()} - round({top_expr()})"}},
         ]}]}
 
 
@@ -52,49 +52,49 @@ def key(id_, text, drive=None):
     takes no condition - a screen at rest lights nothing up."""
     s = (["tall", "key"] if drive is None
          else ["tall", "key", {"$": "drive", "eq": drive, "then": "key_on"}])
-    return {"t": "button", "id": id_, "grow": 1, "text": text, "s": s,
+    return {"type": "button", "id": id_, "grow": 1, "text": text, "class": s,
             "on": {"tap": {"emit": f"blind.{id_}"}}}
 
 
 def build_doc():
     return {
         "lumilang": 1, "id": "window_blinds",
-        "styles": {
+        "classes": {
             "cap": {"color": "muted", "font": "caption"},
             "num": {"color": "fg", "font": "title"},
             # TOUCH.md 1's 7mm floor is the base value; roomier classes
             # patch upwards. Its own class since a slider is a touch
             # target too.
-            "tall": {"h": "7mm",
-                     "when": {"regular": {"h": "8mm"}, "wide": {"h": "10mm"}}},
-            "key": {"radius": "2mm", "bg": "surface2", "color": "fg"},
-            "key_on": {"bg": "accent", "color": "on_accent"},
+            "tall": {"height": "7mm",
+                     "when": {"regular": {"height": "8mm"}, "wide": {"height": "10mm"}}},
+            "key": {"border_radius": "2mm", "background_color": "surface_2", "color": "fg"},
+            "key_on": {"background_color": "accent", "color": "on_accent"},
         },
         "root": {
             # No `round` patch - a fixed-height window does not fit one (NOTES.md).
-            "t": "col", "w": "fill", "h": "fill",
-            "style": {"pad": "2mm", "gap": "2mm",
-                      "when": {"wide": {"pad": "4mm", "gap": "3mm"}}},
+            "type": "col", "width": "fill", "height": "fill",
+            "style": {"padding": "2mm", "gap": "2mm",
+                      "when": {"wide": {"padding": "4mm", "gap": "3mm"}}},
             "children": [
-                {"t": "row", "w": "fill", "align": "center", "gap": "2mm",
+                {"type": "row", "width": "fill", "align": "center", "gap": "2mm",
                  "children": [
-                     {"t": "label", "id": "room", "s": "num", "grow": 1,
+                     {"type": "label", "id": "room", "class": "num", "grow": 1,
                       "text": "Living room"},
-                     {"t": "label", "s": "cap", "text": {"$": "tilt_txt"}},
-                     {"t": "label", "s": "num", "text": {"$": "pos_txt"}},
+                     {"type": "label", "class": "cap", "text": {"$": "tilt_txt"}},
+                     {"type": "label", "class": "num", "text": {"$": "pos_txt"}},
                  ]},
-                {"t": "col", "id": "stage", "w": "fill", "grow": 1, "gap": "2mm",
+                {"type": "col", "id": "stage", "width": "fill", "grow": 1, "gap": "2mm",
                  "children": [
                      # A literal height, not grow: 1: WINDOW_H is baked
                      # into every slat's own expr at generate time, so the
                      # rendered window height must match it on every panel.
-                     {"t": "box", "id": "window", "w": "fill", "h": WINDOW_H,
-                      "style": {"bg": "cool", "radius": "2mm"},
+                     {"type": "box", "id": "window", "width": "fill", "height": WINDOW_H,
+                      "style": {"background_color": "cool", "border_radius": "2mm"},
                       "children": [slats()]},
-                     {"t": "col", "id": "side", "w": "fill", "gap": "2mm",
-                      "when": {"wide": {"w": "60%", "align": "center"}},
+                     {"type": "col", "id": "side", "width": "fill", "gap": "2mm",
+                      "when": {"wide": {"width": "60%", "align": "center"}},
                       "children": [
-                          {"t": "row", "w": "fill", "gap": "2mm", "children": [
+                          {"type": "row", "width": "fill", "gap": "2mm", "children": [
                               key("open", "Open", 1),
                               key("stop", "Stop"),
                               key("close", "Close", -1),
@@ -102,11 +102,11 @@ def build_doc():
                           # The trim is the first thing a compact panel
                           # gives up - the drop and three 7mm targets fit
                           # under 42mm, a fourth control does not.
-                          {"t": "row", "w": "fill", "align": "center",
+                          {"type": "row", "width": "fill", "align": "center",
                            "gap": "2mm", "when": {"compact": {"hidden": True}},
                            "children": [
-                               {"t": "label", "s": "cap", "text": "Tilt"},
-                               {"t": "slider", "id": "tilt", "s": "tall",
+                               {"type": "label", "class": "cap", "text": "Tilt"},
+                               {"type": "slider", "id": "tilt", "class": "tall",
                                 "grow": 1,
                                 "value": {"$": "tilt", "min": 0, "max": 90},
                                 "on": {"change": {"emit": "blind.tilt"}}},

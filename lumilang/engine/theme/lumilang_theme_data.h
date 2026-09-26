@@ -63,9 +63,9 @@ static const lumilang_sem_t LUMILANG_SEM[] = {
  * is `fg`, which is what an unknown name falls back to. */
 static const char *const LUMILANG_TOKENS[] = {
   "bg",
-  "surface1",
-  "surface2",
-  "surface3",
+  "surface_1",
+  "surface_2",
+  "surface_3",
   "outline",
   "muted",
   "fg",
@@ -83,20 +83,6 @@ static const char *const LUMILANG_TOKENS[] = {
   "light",
 };
 #define LUMILANG_N_TOKENS (sizeof(LUMILANG_TOKENS) / sizeof(LUMILANG_TOKENS[0]))
-
-/* Aliases: a second name for a token that already exists. `surface` is
- * the pre-ladder name and is kept so documents written against it keep
- * rendering; the rest are what a device state is called in a document
- * that would rather say what it means than which colour it wants. */
-static const struct { const char *from, *to; } LUMILANG_ALIASES[] = {
-  {"surface", "surface1"},
-  {"state_on", "accent"},
-  {"state_off", "muted"},
-  {"state_unavailable", "outline"},
-  {"state_heating", "heat"},
-  {"state_cooling", "cool"},
-};
-#define LUMILANG_N_ALIASES (sizeof(LUMILANG_ALIASES) / sizeof(LUMILANG_ALIASES[0]))
 
 /* 4-bit grey and 1-bit: not derived, chosen. See theme.json. */
 static const uint8_t LUMILANG_GREY_LIGHT[LUMILANG_N_TOKENS] = {15,13,12,11,8,5,0,2,15,13,2,6,4,1,3,8,8,7,3};

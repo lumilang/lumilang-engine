@@ -13,7 +13,7 @@
 typedef struct {
     lumilang_virt_t pub;
 
-    /* `styles` and `tmpl` are the DOCUMENT's, `arr` the STATE's. Handles, not
+    /* `classes` and `tmpl` are the DOCUMENT's, `arr` the STATE's. Handles, not
       * pointers, because virt_build_item() re-runs build() at an arbitrary
       * index at an arbitrary later time - a freed document is a NULL `doc`. */
     const luminode_doc_t *doc;
@@ -54,7 +54,7 @@ typedef struct {
 #define LUMILANG_LAZY_MARGIN_ROWS 1
 
 /* The most items a virtualised container ever holds at once. cost_walk()
- * CHARGES this instead of `each.max` and virt_resync() REFUSES TO EXCEED it -
+ * CHARGES this instead of `each.limit` and virt_resync() REFUSES TO EXCEED it -
  * one number with two callers, which is what makes the charge sound. A wrapping
  * container keeps the `max` charge. @req UI-15 @req CAP-1 */
 #define LUMILANG_VIRT_VIEW_LINES 14

@@ -2,15 +2,15 @@
   "lumilang": 1,
   "id": "h_expr_fixture",
   "root": {
-    "t": "col",
-    "w": 240,
-    "h": 200,
+    "type": "col",
+    "width": 240,
+    "height": 200,
     "children": [
       {
-        "t": "box",
+        "type": "box",
         "id": "slat",
-        "w": 40,
-        "h": {
+        "width": 40,
+        "height": {
           "expr": "rail - tilt",
           "min": 10,
           "max": 180

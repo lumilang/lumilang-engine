@@ -1,19 +1,19 @@
 {
   "lumilang": 1,
   "id": "heatpump",
-  "styles": {
+  "classes": {
     "card": {
-      "bg": "surface2",
-      "radius": "2mm",
-      "pad": "0.5mm",
+      "background_color": "surface_2",
+      "border_radius": "2mm",
+      "padding": "0.5mm",
       "gap": "0.4mm",
       "when": {
         "regular": {
-          "pad": "0.8mm",
+          "padding": "0.8mm",
           "gap": "0.6mm"
         },
         "wide": {
-          "pad": "1.5mm",
+          "padding": "1.5mm",
           "gap": "0.8mm"
         }
       }
@@ -61,12 +61,12 @@
     "rowlabel": {
       "font": "label",
       "color": "fg",
-      "w": "11mm"
+      "width": "11mm"
     },
     "rowvalue": {
       "font": "label",
       "color": "fg",
-      "w": "15mm",
+      "width": "15mm",
       "text_align": "end",
       "when": {
         "regular": {
@@ -83,68 +83,68 @@
         "wide": {
           "gap": "1.5mm",
           "grow": 1,
-          "h": "fill"
+          "height": "fill"
         }
       }
     },
     "flowbar": {
-      "w": "fill",
+      "width": "fill",
       "grow": 1,
-      "h": "2.6mm",
-      "bg_to": "heat",
-      "bg_axis": "h",
+      "height": "2.6mm",
+      "gradient_to": "heat",
+      "gradient_direction": "to_right",
       "when": {
         "wide": {
-          "h": "3mm"
+          "height": "3mm"
         }
       }
     },
     "ctrl": {
-      "h": "7mm",
-      "radius": "2mm",
+      "height": "7mm",
+      "border_radius": "2mm",
       "font": "label",
       "when": {
         "regular": {
-          "h": "8mm"
+          "height": "8mm"
         },
         "wide": {
-          "h": "10mm"
+          "height": "10mm"
         }
       }
     },
     "ctrl_primary": {
-      "bg": "accent",
+      "background_color": "accent",
       "color": "on_accent"
     },
     "boosting": {
-      "bg": "accent_container",
+      "background_color": "accent_container",
       "color": "on_accent_container"
     }
   },
   "root": {
-    "t": "col",
-    "w": "fill",
-    "h": "fill",
+    "type": "col",
+    "width": "fill",
+    "height": "fill",
     "style": {
-      "pad": "1.3mm",
+      "padding": "1.3mm",
       "gap": "0.8mm",
       "when": {
         "regular": {
-          "pad": "1.6mm",
+          "padding": "1.6mm",
           "gap": "1mm"
         },
         "wide": {
-          "pad": "2mm",
+          "padding": "2mm",
           "gap": "1.5mm"
         }
       }
     },
     "children": [
       {
-        "t": "col",
+        "type": "col",
         "id": "dashboard",
-        "w": "fill",
-        "h": "fill",
+        "width": "fill",
+        "height": "fill",
         "gap": "1.5mm",
         "when": {
           "round": {
@@ -153,12 +153,12 @@
         },
         "children": [
           {
-            "t": "row",
+            "type": "row",
             "align": "center",
             "gap": "1.8mm",
             "children": [
               {
-                "t": "label",
+                "type": "label",
                 "style": {
                   "font": "icon",
                   "color": "fg"
@@ -166,24 +166,24 @@
                 "text": ""
               },
               {
-                "t": "label",
-                "s": "title_lbl",
+                "type": "label",
+                "class": "title_lbl",
                 "text": "Heat pump"
               },
               {
-                "t": "row",
-                "h": "hug",
+                "type": "row",
+                "height": "hug",
                 "gap": "0.6mm",
                 "align": "center",
                 "children": [
                   {
-                    "t": "label",
-                    "s": "cap",
+                    "type": "label",
+                    "class": "cap",
                     "text": "outside"
                   },
                   {
-                    "t": "label",
-                    "s": "c_cool",
+                    "type": "label",
+                    "class": "c_cool",
                     "text": {
                       "$": "outside_txt"
                     }
@@ -191,19 +191,19 @@
                 ]
               },
               {
-                "t": "row",
-                "h": "hug",
+                "type": "row",
+                "height": "hug",
                 "gap": "0.6mm",
                 "align": "center",
                 "children": [
                   {
-                    "t": "label",
-                    "s": "cap",
+                    "type": "label",
+                    "class": "cap",
                     "text": "inside"
                   },
                   {
-                    "t": "label",
-                    "s": "cap",
+                    "type": "label",
+                    "class": "cap",
                     "text": {
                       "$": "inside_txt"
                     }
@@ -222,11 +222,11 @@
                 }
               },
               {
-                "t": "spacer"
+                "type": "spacer"
               },
               {
-                "t": "label",
-                "s": "cap",
+                "type": "label",
+                "class": "cap",
                 "text": {
                   "$": "time_txt"
                 }
@@ -234,30 +234,30 @@
             ]
           },
           {
-            "t": "col",
+            "type": "col",
             "gap": "1mm",
             "children": [
               {
-                "t": "col",
-                "s": "dashcol",
+                "type": "col",
+                "class": "dashcol",
                 "children": [
                   {
-                    "t": "row",
-                    "s": "card",
+                    "type": "row",
+                    "class": "card",
                     "children": [
                       {
-                        "t": "col",
-                        "h": "hug",
+                        "type": "col",
+                        "height": "hug",
                         "gap": "0.3mm",
                         "children": [
                           {
-                            "t": "label",
-                            "s": "cap",
+                            "type": "label",
+                            "class": "cap",
                             "text": "right now"
                           },
                           {
-                            "t": "label",
-                            "s": [
+                            "type": "label",
+                            "class": [
                               "headline",
                               {
                                 "$": "mode",
@@ -281,8 +281,8 @@
                             }
                           },
                           {
-                            "t": "label",
-                            "s": "cap",
+                            "type": "label",
+                            "class": "cap",
                             "text": {
                               "$": "elapsed_txt"
                             },
@@ -295,42 +295,42 @@
                         ]
                       },
                       {
-                        "t": "spacer"
+                        "type": "spacer"
                       },
                       {
-                        "t": "col",
-                        "h": "hug",
+                        "type": "col",
+                        "height": "hug",
                         "gap": "0.3mm",
                         "align": "end",
                         "children": [
                           {
-                            "t": "label",
-                            "s": "cap",
+                            "type": "label",
+                            "class": "cap",
                             "text": "drawing"
                           },
                           {
-                            "t": "row",
-                            "w": "hug",
+                            "type": "row",
+                            "width": "hug",
                             "gap": "0.6mm",
                             "align": "center",
                             "children": [
                               {
-                                "t": "label",
-                                "s": "title_lbl",
+                                "type": "label",
+                                "class": "title_lbl",
                                 "text": {
                                   "$": "kw_in_txt"
                                 }
                               },
                               {
-                                "t": "label",
-                                "s": "cap",
+                                "type": "label",
+                                "class": "cap",
                                 "text": "kW"
                               }
                             ]
                           },
                           {
-                            "t": "label",
-                            "s": "cap",
+                            "type": "label",
+                            "class": "cap",
                             "text": {
                               "$": "kw_out_txt"
                             },
@@ -351,44 +351,44 @@
                     ]
                   },
                   {
-                    "t": "col",
-                    "s": "card",
+                    "type": "col",
+                    "class": "card",
                     "children": [
                       {
-                        "t": "row",
+                        "type": "row",
                         "children": [
                           {
-                            "t": "label",
-                            "s": "cap",
+                            "type": "label",
+                            "class": "cap",
                             "text": "radiator circuit"
                           },
                           {
-                            "t": "spacer"
+                            "type": "spacer"
                           },
                           {
-                            "t": "row",
+                            "type": "row",
                             "gap": "0.6mm",
                             "children": [
                               {
-                                "t": "label",
-                                "s": "cap",
+                                "type": "label",
+                                "class": "cap",
                                 "text": "target"
                               },
                               {
-                                "t": "label",
-                                "s": "cap",
+                                "type": "label",
+                                "class": "cap",
                                 "text": {
                                   "$": "target_txt"
                                 }
                               },
                               {
-                                "t": "label",
-                                "s": "cap",
+                                "type": "label",
+                                "class": "cap",
                                 "text": "· ΔT"
                               },
                               {
-                                "t": "label",
-                                "s": "cap",
+                                "type": "label",
+                                "class": "cap",
                                 "text": {
                                   "$": "dt_txt"
                                 }
@@ -403,19 +403,19 @@
                         ]
                       },
                       {
-                        "t": "row",
+                        "type": "row",
                         "gap": "1.2mm",
                         "align": "center",
                         "children": [
                           {
-                            "t": "label",
-                            "s": "rowlabel",
+                            "type": "label",
+                            "class": "rowlabel",
                             "text": "Flow"
                           },
                           {
-                            "t": "bar",
+                            "type": "bar",
                             "id": "flow",
-                            "s": "flowbar",
+                            "class": "flowbar",
                             "value": {
                               "$": "flow",
                               "min": 20,
@@ -423,8 +423,8 @@
                             }
                           },
                           {
-                            "t": "label",
-                            "s": [
+                            "type": "label",
+                            "class": [
                               "rowvalue",
                               {
                                 "$": "flow_temp",
@@ -440,19 +440,19 @@
                         ]
                       },
                       {
-                        "t": "row",
+                        "type": "row",
                         "gap": "1.2mm",
                         "align": "center",
                         "children": [
                           {
-                            "t": "label",
-                            "s": "rowlabel",
+                            "type": "label",
+                            "class": "rowlabel",
                             "text": "Return"
                           },
                           {
-                            "t": "bar",
+                            "type": "bar",
                             "id": "return",
-                            "s": "flowbar",
+                            "class": "flowbar",
                             "value": {
                               "$": "return",
                               "min": 20,
@@ -460,8 +460,8 @@
                             }
                           },
                           {
-                            "t": "label",
-                            "s": [
+                            "type": "label",
+                            "class": [
                               "rowvalue",
                               {
                                 "$": "return_temp",
@@ -477,9 +477,9 @@
                         ]
                       },
                       {
-                        "t": "row",
-                        "h": "hug",
-                        "justify": "between",
+                        "type": "row",
+                        "height": "hug",
+                        "justify": "space_between",
                         "when": {
                           "compact": {
                             "hidden": true
@@ -493,13 +493,13 @@
                         },
                         "children": [
                           {
-                            "t": "label",
-                            "s": "cap",
+                            "type": "label",
+                            "class": "cap",
                             "text": "20°"
                           },
                           {
-                            "t": "label",
-                            "s": "cap",
+                            "type": "label",
+                            "class": "cap",
                             "text": "55°"
                           }
                         ]
@@ -507,22 +507,22 @@
                     ]
                   },
                   {
-                    "t": "row",
+                    "type": "row",
                     "gap": "2mm",
-                    "h": "7mm",
+                    "height": "7mm",
                     "when": {
                       "regular": {
-                        "h": "8mm"
+                        "height": "8mm"
                       },
                       "wide": {
-                        "h": "10mm"
+                        "height": "10mm"
                       }
                     },
                     "children": [
                       {
-                        "t": "button",
+                        "type": "button",
                         "id": "boost_on",
-                        "s": [
+                        "class": [
                           "ctrl",
                           "ctrl_primary"
                         ],
@@ -536,13 +536,13 @@
                             "emit": "boost.on"
                           }
                         },
-                        "w": "fill",
+                        "width": "fill",
                         "grow": 1
                       },
                       {
-                        "t": "button",
+                        "type": "button",
                         "id": "boost_off",
-                        "s": [
+                        "class": [
                           "ctrl",
                           "ctrl_primary",
                           "boosting"
@@ -557,14 +557,14 @@
                             "emit": "boost.off"
                           }
                         },
-                        "w": "fill",
+                        "width": "fill",
                         "grow": 1
                       },
                       {
-                        "t": "button",
+                        "type": "button",
                         "id": "curve_btn",
-                        "s": "ctrl",
-                        "w": "fill",
+                        "class": "ctrl",
+                        "width": "fill",
                         "grow": 1,
                         "text": "Curve",
                         "hidden": true,
@@ -583,10 +583,10 @@
                         }
                       },
                       {
-                        "t": "button",
+                        "type": "button",
                         "id": "down",
-                        "s": "ctrl",
-                        "w": "9mm",
+                        "class": "ctrl",
+                        "width": "9mm",
                         "text": "−",
                         "hidden": true,
                         "when": {
@@ -604,10 +604,10 @@
                         }
                       },
                       {
-                        "t": "button",
+                        "type": "button",
                         "id": "setpoint",
-                        "s": "ctrl",
-                        "w": "18mm",
+                        "class": "ctrl",
+                        "width": "18mm",
                         "hidden": true,
                         "when": {
                           "regular": {
@@ -627,10 +627,10 @@
                         }
                       },
                       {
-                        "t": "button",
+                        "type": "button",
                         "id": "up",
-                        "s": "ctrl",
-                        "w": "9mm",
+                        "class": "ctrl",
+                        "width": "9mm",
                         "text": "+",
                         "hidden": true,
                         "when": {
@@ -652,13 +652,13 @@
                 ]
               },
               {
-                "t": "col",
-                "s": "dashcol",
+                "type": "col",
+                "class": "dashcol",
                 "children": [
                   {
-                    "t": "col",
-                    "s": "card",
-                    "h": "fill",
+                    "type": "col",
+                    "class": "card",
+                    "height": "fill",
                     "hidden": true,
                     "when": {
                       "wide": {
@@ -668,19 +668,19 @@
                     },
                     "children": [
                       {
-                        "t": "row",
+                        "type": "row",
                         "children": [
                           {
-                            "t": "label",
-                            "s": "cap",
+                            "type": "label",
+                            "class": "cap",
                             "text": "weather curve"
                           },
                           {
-                            "t": "spacer"
+                            "type": "spacer"
                           },
                           {
-                            "t": "label",
-                            "s": "cap",
+                            "type": "label",
+                            "class": "cap",
                             "text": {
                               "$": "curve_caption_txt"
                             }
@@ -688,12 +688,12 @@
                         ]
                       },
                       {
-                        "t": "line",
-                        "w": "58mm",
-                        "h": "26mm",
+                        "type": "line",
+                        "width": "58mm",
+                        "height": "26mm",
                         "style": {
-                          "line_color": "accent",
-                          "line_w": "0.6mm"
+                          "stroke_color": "accent",
+                          "stroke_width": "0.6mm"
                         },
                         "points": [
                           [
@@ -723,35 +723,35 @@
                         ]
                       },
                       {
-                        "t": "row",
-                        "justify": "between",
+                        "type": "row",
+                        "justify": "space_between",
                         "children": [
                           {
-                            "t": "label",
-                            "s": "cap",
+                            "type": "label",
+                            "class": "cap",
                             "text": "−10° out"
                           },
                           {
-                            "t": "label",
-                            "s": "cap",
+                            "type": "label",
+                            "class": "cap",
                             "text": "+16° out"
                           }
                         ]
                       },
                       {
-                        "t": "row",
-                        "justify": "between",
+                        "type": "row",
+                        "justify": "space_between",
                         "children": [
                           {
-                            "t": "label",
-                            "s": "cap",
+                            "type": "label",
+                            "class": "cap",
                             "text": {
                               "$": "wants_txt"
                             }
                           },
                           {
-                            "t": "label",
-                            "s": "c_heat",
+                            "type": "label",
+                            "class": "c_heat",
                             "text": {
                               "$": "running_txt"
                             }
@@ -761,8 +761,8 @@
                     ]
                   },
                   {
-                    "t": "col",
-                    "s": "card",
+                    "type": "col",
+                    "class": "card",
                     "when": {
                       "compact": {
                         "hidden": true
@@ -770,7 +770,7 @@
                     },
                     "children": [
                       {
-                        "t": "row",
+                        "type": "row",
                         "hidden": true,
                         "when": {
                           "wide": {
@@ -779,16 +779,16 @@
                         },
                         "children": [
                           {
-                            "t": "label",
-                            "s": "cap",
+                            "type": "label",
+                            "class": "cap",
                             "text": "heat out per kW in"
                           },
                           {
-                            "t": "spacer"
+                            "type": "spacer"
                           },
                           {
-                            "t": "label",
-                            "s": "cap",
+                            "type": "label",
+                            "class": "cap",
                             "text": {
                               "$": "cop_today_txt"
                             }
@@ -796,13 +796,13 @@
                         ]
                       },
                       {
-                        "t": "row",
+                        "type": "row",
                         "gap": "1.4mm",
                         "align": "center",
                         "children": [
                           {
-                            "t": "label",
-                            "s": "cap",
+                            "type": "label",
+                            "class": "cap",
                             "text": "heat per kW in",
                             "when": {
                               "wide": {
@@ -811,7 +811,7 @@
                             }
                           },
                           {
-                            "t": "label",
+                            "type": "label",
                             "text": {
                               "$": "cop_txt"
                             },
@@ -826,14 +826,14 @@
                             }
                           },
                           {
-                            "t": "bar",
+                            "type": "bar",
                             "id": "cop",
-                            "w": "fill",
+                            "width": "fill",
                             "grow": 1,
-                            "h": "2.2mm",
+                            "height": "2.2mm",
                             "when": {
                               "wide": {
-                                "h": "2.6mm"
+                                "height": "2.6mm"
                               }
                             },
                             "value": {
@@ -843,8 +843,8 @@
                             }
                           },
                           {
-                            "t": "label",
-                            "s": "cap",
+                            "type": "label",
+                            "class": "cap",
                             "text": {
                               "$": "cop_today_txt"
                             },
@@ -857,9 +857,9 @@
                         ]
                       },
                       {
-                        "t": "row",
-                        "h": "hug",
-                        "justify": "between",
+                        "type": "row",
+                        "height": "hug",
+                        "justify": "space_between",
                         "hidden": true,
                         "when": {
                           "wide": {
@@ -868,23 +868,23 @@
                         },
                         "children": [
                           {
-                            "t": "label",
-                            "s": "cap",
+                            "type": "label",
+                            "class": "cap",
                             "text": "1"
                           },
                           {
-                            "t": "label",
-                            "s": "cap",
+                            "type": "label",
+                            "class": "cap",
                             "text": "poor 2"
                           },
                           {
-                            "t": "label",
-                            "s": "cap",
+                            "type": "label",
+                            "class": "cap",
                             "text": "good 4"
                           },
                           {
-                            "t": "label",
-                            "s": "cap",
+                            "type": "label",
+                            "class": "cap",
                             "text": "5"
                           }
                         ]
@@ -896,15 +896,15 @@
             ],
             "when": {
               "wide": {
-                "t": "row",
+                "type": "row",
                 "grow": 1,
                 "gap": "1.5mm"
               }
             }
           },
           {
-            "t": "row",
-            "s": "card",
+            "type": "row",
+            "class": "card",
             "hidden": true,
             "when": {
               "wide": {
@@ -913,16 +913,16 @@
             },
             "children": [
               {
-                "t": "label",
-                "s": "cap",
+                "type": "label",
+                "class": "cap",
                 "text": "the last 24 hours"
               },
               {
-                "t": "spacer"
+                "type": "spacer"
               },
               {
-                "t": "label",
-                "s": "cap",
+                "type": "label",
+                "class": "cap",
                 "text": {
                   "$": "daysum_txt"
                 }
@@ -932,10 +932,10 @@
         ]
       },
       {
-        "t": "box",
+        "type": "box",
         "id": "round_face",
-        "w": "fill",
-        "h": "fill",
+        "width": "fill",
+        "height": "fill",
         "hidden": true,
         "when": {
           "round": {
@@ -944,23 +944,23 @@
         },
         "children": [
           {
-            "t": "col",
-            "w": "fill",
-            "h": "fill",
+            "type": "col",
+            "width": "fill",
+            "height": "fill",
             "align": "center",
             "justify": "center",
             "children": [
               {
-                "t": "box",
+                "type": "box",
                 "style": {
-                  "w": "44mm",
-                  "h": "44mm"
+                  "width": "44mm",
+                  "height": "44mm"
                 },
                 "children": [
                   {
-                    "t": "arc",
+                    "type": "arc",
                     "id": "flow_ring",
-                    "s": {
+                    "class": {
                       "$": "mode",
                       "eq": 2,
                       "then": "a_cool",
@@ -977,14 +977,14 @@
                       }
                     },
                     "style": {
-                      "arc_bg": "surface3",
-                      "arc_w": "2.4mm",
-                      "arc_from": 135,
-                      "arc_to": 45,
+                      "track_color": "surface_3",
+                      "arc_width": "2.4mm",
+                      "from": 135,
+                      "to": 45,
                       "arc_knob": false
                     },
-                    "w": "44mm",
-                    "h": "44mm",
+                    "width": "44mm",
+                    "height": "44mm",
                     "value": {
                       "$": "flow",
                       "min": 20,
@@ -992,16 +992,16 @@
                     },
                     "children": [
                       {
-                        "t": "arc",
+                        "type": "arc",
                         "id": "defrost_ring",
                         "style": {
-                          "w": "84%",
-                          "h": "84%",
-                          "arc_bg": "surface2",
+                          "width": "84%",
+                          "height": "84%",
+                          "track_color": "surface_2",
                           "arc_color": "warn",
-                          "arc_w": "1.4mm",
-                          "arc_from": 270,
-                          "arc_to": 270,
+                          "arc_width": "1.4mm",
+                          "from": 270,
+                          "to": 270,
                           "arc_knob": false
                         },
                         "value": {
@@ -1017,14 +1017,14 @@
                     ]
                   },
                   {
-                    "t": "line",
+                    "type": "line",
                     "id": "target_notch",
                     "style": {
-                      "line_color": "fg",
-                      "line_w": "0.6mm"
+                      "stroke_color": "fg",
+                      "stroke_width": "0.6mm"
                     },
-                    "w": "44mm",
-                    "h": "44mm",
+                    "width": "44mm",
+                    "height": "44mm",
                     "needle": {
                       "value": {
                         "$": "target",
@@ -1033,7 +1033,7 @@
                       },
                       "from": 135,
                       "to": 45,
-                      "length": 96
+                      "length": 48
                     }
                   }
                 ]
@@ -1041,22 +1041,22 @@
             ]
           },
           {
-            "t": "col",
-            "w": "fill",
-            "h": "fill",
+            "type": "col",
+            "width": "fill",
+            "height": "fill",
             "align": "center",
             "justify": "center",
             "gap": "0.6mm",
-            "pad": "6mm",
+            "padding": "6mm",
             "children": [
               {
-                "t": "label",
-                "s": "cap",
+                "type": "label",
+                "class": "cap",
                 "text": "right now"
               },
               {
-                "t": "label",
-                "s": [
+                "type": "label",
+                "class": [
                   "headline",
                   {
                     "$": "mode",
@@ -1080,16 +1080,16 @@
                 }
               },
               {
-                "t": "label",
-                "s": "cap",
-                "lines": 2,
+                "type": "label",
+                "class": "cap",
+                "max_lines": 2,
                 "text_align": "center",
                 "text": {
                   "$": "state_sub_txt"
                 }
               },
               {
-                "t": "label",
+                "type": "label",
                 "style": {
                   "font": "label",
                   "color": "fg"
@@ -1099,8 +1099,8 @@
                 }
               },
               {
-                "t": "label",
-                "s": "cap",
+                "type": "label",
+                "class": "cap",
                 "text": {
                   "$": "state_note_txt"
                 },
@@ -1110,24 +1110,24 @@
                 }
               },
               {
-                "t": "row",
+                "type": "row",
                 "gap": "0.8mm",
                 "justify": "center",
                 "children": [
                   {
-                    "t": "col",
+                    "type": "col",
                     "align": "center",
-                    "w": "13mm",
-                    "h": "hug",
+                    "width": "13mm",
+                    "height": "hug",
                     "children": [
                       {
-                        "t": "label",
-                        "s": "cap",
+                        "type": "label",
+                        "class": "cap",
                         "text": "flow"
                       },
                       {
-                        "t": "label",
-                        "s": {
+                        "type": "label",
+                        "class": {
                           "$": "flow_temp",
                           "eq": 1,
                           "then": "c_heat",
@@ -1140,19 +1140,19 @@
                     ]
                   },
                   {
-                    "t": "col",
+                    "type": "col",
                     "align": "center",
-                    "w": "13mm",
-                    "h": "hug",
+                    "width": "13mm",
+                    "height": "hug",
                     "children": [
                       {
-                        "t": "label",
-                        "s": "cap",
+                        "type": "label",
+                        "class": "cap",
                         "text": "return"
                       },
                       {
-                        "t": "label",
-                        "s": {
+                        "type": "label",
+                        "class": {
                           "$": "return_temp",
                           "eq": 1,
                           "then": "c_heat",
@@ -1165,18 +1165,18 @@
                     ]
                   },
                   {
-                    "t": "col",
+                    "type": "col",
                     "align": "center",
-                    "w": "13mm",
-                    "h": "hug",
+                    "width": "13mm",
+                    "height": "hug",
                     "children": [
                       {
-                        "t": "label",
-                        "s": "cap",
+                        "type": "label",
+                        "class": "cap",
                         "text": "today"
                       },
                       {
-                        "t": "label",
+                        "type": "label",
                         "text": {
                           "$": "today_txt"
                         },
@@ -1189,9 +1189,9 @@
                 ]
               },
               {
-                "t": "button",
+                "type": "button",
                 "id": "boost_round_on",
-                "s": [
+                "class": [
                   "ctrl",
                   "ctrl_primary"
                 ],
@@ -1205,13 +1205,13 @@
                     "emit": "boost.on"
                   }
                 },
-                "w": "hug",
-                "min_w": "26mm"
+                "width": "hug",
+                "min_width": "26mm"
               },
               {
-                "t": "button",
+                "type": "button",
                 "id": "boost_round_off",
-                "s": [
+                "class": [
                   "ctrl",
                   "ctrl_primary",
                   "boosting"
@@ -1226,8 +1226,8 @@
                     "emit": "boost.off"
                   }
                 },
-                "w": "hug",
-                "min_w": "26mm"
+                "width": "hug",
+                "min_width": "26mm"
               }
             ]
           }

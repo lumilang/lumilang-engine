@@ -1,23 +1,23 @@
 {
   "lumilang": 1,
   "id": "line_points_expr_fixture",
-  "styles": {
+  "classes": {
     "ln": {
-      "line_color": "fg",
-      "line_w": 2
+      "stroke_color": "fg",
+      "stroke_width": 2
     }
   },
   "root": {
-    "t": "col",
-    "w": 240,
-    "h": 280,
+    "type": "col",
+    "width": 240,
+    "height": 280,
     "children": [
       {
-        "t": "line",
+        "type": "line",
         "id": "t_static",
-        "s": "ln",
-        "w": 240,
-        "h": 70,
+        "class": "ln",
+        "width": 240,
+        "height": 70,
         "points": [
           [
             0,
@@ -34,11 +34,11 @@
         ]
       },
       {
-        "t": "line",
+        "type": "line",
         "id": "t_tick",
-        "s": "ln",
-        "w": 240,
-        "h": 70,
+        "class": "ln",
+        "width": 240,
+        "height": 70,
         "points": [
           [
             0,
@@ -55,11 +55,11 @@
         ]
       },
       {
-        "t": "line",
+        "type": "line",
         "id": "t_bound",
-        "s": "ln",
-        "w": 240,
-        "h": 70,
+        "class": "ln",
+        "width": 240,
+        "height": 70,
         "points": [
           [
             0,
@@ -76,11 +76,11 @@
         ]
       },
       {
-        "t": "line",
+        "type": "line",
         "id": "t_progress",
-        "s": "ln",
-        "w": 240,
-        "h": 70,
+        "class": "ln",
+        "width": 240,
+        "height": 70,
         "points": [
           {
             "each": {

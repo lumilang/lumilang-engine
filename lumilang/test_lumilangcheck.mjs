@@ -56,7 +56,7 @@ function testCorpusIsSendable() {
 
 /* @req UI-53 */
 function testSwipeRules() {
-  const doc = (swipe) => ({ lumilang: 1, id: "s", on: { swipe }, root: { t: "label", text: "x" } });
+  const doc = (swipe) => ({ lumilang: 1, id: "s", on: { swipe }, root: { type: "label", text: "x" } });
   const ok = fc.check(doc({ left: { emit: "page.next" }, up: { emit: "drawer" } }), { manifest: MANIFEST });
   if (ok.some(([k]) => k !== "info" && k !== "warn")) fail(`a left/up swipe is sendable: ${JSON.stringify(ok)}`);
   if (!says(ok, "takes system home", "info")) fail("a claimed up swipe says it takes home");
@@ -91,7 +91,7 @@ function anchored(doc, state, msg) {
   const named = /^(style|state) '([^']+)'/.exec(msg);
   if (!named) return false;
   const [, what, name] = named;
-  return what === "style" ? !!doc.styles && name in doc.styles : !!state && name in state;
+  return what === "style" ? !!doc.classes && name in doc.classes : !!state && name in state;
 }
 
 /* @req WEB-12 */
@@ -104,7 +104,7 @@ function testEveryFindingIsLocated() {
       if (!anchored(doc, state, msg)) fail(`${path.relative(ROOT, p)}: [${kind}] names no node, style or state key: ${msg}`);
     }
   }
-  const lone = { lumilang: 1, id: "t", root: { t: "col", children: [{ t: "label", text: "x" }] } };
+  const lone = { lumilang: 1, id: "t", root: { type: "col", children: [{ type: "label", text: "x" }] } };
   if (anchored(lone, null, "a document-level remark") || anchored(lone, null, "root/5: gone") || !anchored(lone, null, "root/0: here")) {
     fail("anchored() must refuse a finding with no anchor or a path that resolves to nothing");
   }
@@ -112,19 +112,19 @@ function testEveryFindingIsLocated() {
 
 /* @req UI-37 */
 function testRouteRules() {
-  const doc = (children) => ({ lumilang: 1, id: "r", root: { t: "row", children } });
+  const doc = (children) => ({ lumilang: 1, id: "r", root: { type: "row", children } });
   const run = (d) => problems(fc.checkRoute, d);
-  const link = { t: "line", id: "ab", route: { from: "a.e", to: "b.w" } };
-  const a = { t: "box", id: "a" }, b = { t: "box", id: "b" };
+  const link = { type: "line", id: "ab", route: { from: "a.e", to: "b.w" } };
+  const a = { type: "box", id: "a" }, b = { type: "box", id: "b" };
   if (run(doc([link, a, b])).length) fail(`a connector before its two targets is refused: ${JSON.stringify(run(doc([link, a, b])))}`);
   const refused = (children, why) => { if (!kinds(run(doc(children))).has("route")) fail(`not refused: ${why}`); };
   refused([link, a], "an end naming no id");
   refused([a, link, b], "a target listed before its connector");
-  refused([{ t: "line", route: link.route }, a, b], "a connector without an id");
-  refused([{ t: "line", id: "aa", route: { from: "a", to: "a" } }, a], "a route to itself");
-  refused([link, a, { t: "col", id: "items", each: { $: "xs", max: 4 }, children: [b] }], "a target inside an each");
-  refused([{ t: "col", children: [link, a] }, b], "a target outside the connector's parent");
-  refused([{ t: "box", id: "nb", route: { from: "a", to: "b" } }, a, b], "a route on a box");
+  refused([{ type: "line", route: link.route }, a, b], "a connector without an id");
+  refused([{ type: "line", id: "aa", route: { from: "a", to: "a" } }, a], "a route to itself");
+  refused([link, a, { type: "col", id: "items", each: { $: "xs", limit: 4 }, children: [b] }], "a target inside an each");
+  refused([{ type: "col", children: [link, a] }, b], "a target outside the connector's parent");
+  refused([{ type: "box", id: "nb", route: { from: "a", to: "b" } }, a, b], "a route on a box");
   const p = run(doc([{ ...link, points: [[0, 0], [100, 100]] }, a, b]));
   if (kinds(p).has("route") || !says(p, "wins", "info")) fail("points beside route must be information (points wins), not a refusal");
   const many = [...Array(9).keys()].map((i) => ({ ...link, id: `l${i}` }));
@@ -133,23 +133,23 @@ function testRouteRules() {
 
 /* @req UI-35 */
 function testMotionFeedback() {
-  const flow = { t: "line", id: "p", w: "fill", h: 10, points: [[0, 5], [100, 5]],
+  const flow = { type: "line", id: "p", width: "fill", height: 10, points: [[0, 5], [100, 5]],
     motion: { kind: "flow", value: { $: "watts", min: 0, max: 5000 } } };
-  const label = { t: "label", text: { $: "watts" } };
+  const label = { type: "label", text: { $: "watts" } };
   const run = (doc, strict = false) => problems((d, out) => fc.checkMotion(d, null, out, strict), doc);
-  const base = { lumilang: 1, id: "m", root: { t: "col", children: [flow] } };
+  const base = { lumilang: 1, id: "m", root: { type: "col", children: [flow] } };
   const p = run(base);
   if (!says(p, "only thing on screen that reads $watts", "info")) fail("a flow carrying $watts alone is not summarised as information");
   if (kinds(p).has("motion")) fail("without the goal, a flow alone must not be a finding");
   if (!kinds(run({ ...base, still: true })).has("motion")) fail("with the goal, a flow that is the only reader of $watts must be a finding");
-  if (kinds(run({ lumilang: 1, id: "m", still: true, root: { t: "col", children: [flow, label] } })).has("motion")) fail("a label reading the same key satisfies the goal");
+  if (kinds(run({ lumilang: 1, id: "m", still: true, root: { type: "col", children: [flow, label] } })).has("motion")) fail("a label reading the same key satisfies the goal");
   if (JSON.stringify(run(base, true)) === JSON.stringify(run(base))) fail("--still must grade like the document goal");
 }
 
 const nest = (n) => { let v = 0; for (let i = 0; i < n - 1; i++) v = [v]; return v; };
 function chain(depth) {
-  let node = { t: "box" };
-  for (let i = 0; i < depth; i++) node = { t: "box", children: [node] };
+  let node = { type: "box" };
+  for (let i = 0; i < depth; i++) node = { type: "box", children: [node] };
   return { lumilang: 1, id: "t", root: node };
 }
 
@@ -167,19 +167,19 @@ function testDepthRule() {
 }
 
 function testEachRules() {
-  const doc = { lumilang: 1, id: "t", root: { t: "col", each: { $: "rooms", max: 4 },
-    children: [{ t: "label", text: { $: ".name" } }, { t: "label", text: "second" }] } };
+  const doc = { lumilang: 1, id: "t", root: { type: "col", each: { $: "rooms", limit: 4 },
+    children: [{ type: "label", text: { $: ".name" } }, { type: "label", text: "second" }] } };
   if (!says(problems(fc.checkBindings, doc, { rooms: [{ name: "a" }] }), "exactly one child")) fail("an each container with two children is not a template");
   doc.root.children.pop();
   if (!says(problems(fc.checkBindings, doc, { rooms: 3 }), "not an array")) fail("each over a state key that is not a list must be refused");
-  const stray = { lumilang: 1, id: "t", root: { t: "label", text: { $: ".name" } } };
+  const stray = { lumilang: 1, id: "t", root: { type: "label", text: { $: ".name" } } };
   if (!says(problems(fc.checkBindings, stray, {}), "outside an each")) fail("a `.field` binding outside an each reads nothing and must say so");
   const n = fc.countNodes(doc.root);
   if (n !== 5) fail(`budget counts template x max: expected 5, got ${n}`);
 }
 
-const repeatDoc = (count) => ({ lumilang: 1, id: "t", root: { t: "col", children: [
-  { t: "repeat", count, children: [{ t: "box", id: "slat", w: 10, h: { expr: "i * 10" } }] }] } });
+const repeatDoc = (count) => ({ lumilang: 1, id: "t", root: { type: "col", children: [
+  { type: "repeat", count, children: [{ type: "box", id: "slat", width: 10, height: { expr: "i * 10" } }] }] } });
 
 /* @req UI-51 */
 function testRepeatRules() {
@@ -188,67 +188,67 @@ function testRepeatRules() {
   if (problems(fc.checkRepeat, ok).length) fail("a single, unnested repeat must not be refused");
   if (!kinds(fc.check(repeatDoc(17))).has("schema")) fail("a repeat's count over the schema's cap (16) must be refused");
   if (!kinds(fc.check(repeatDoc("three"))).has("schema")) fail("a non-integer repeat count must be refused");
-  const inner = { t: "repeat", count: 2, children: [{ t: "box", w: 10, h: 5 }] };
-  const nested = { lumilang: 1, id: "t", root: { t: "col", children: [{ t: "repeat", count: 2, children: [{ t: "col", children: [inner] }] }] } };
+  const inner = { type: "repeat", count: 2, children: [{ type: "box", width: 10, height: 5 }] };
+  const nested = { lumilang: 1, id: "t", root: { type: "col", children: [{ type: "repeat", count: 2, children: [{ type: "col", children: [inner] }] }] } };
   if (!says(problems(fc.checkRepeat, nested), "nested")) fail("a `repeat` inside another `repeat` must be refused by name");
   if (!says(problems(fc.checkRepeat, { lumilang: 1, id: "t", root: inner }), "no parent")) fail("a `repeat` as the root must be refused by name");
-  const inEach = { lumilang: 1, id: "t", root: { t: "col", each: { $: "rows" }, children: [{ t: "row", children: [inner] }] } };
+  const inEach = { lumilang: 1, id: "t", root: { type: "col", each: { $: "rows" }, children: [{ type: "row", children: [inner] }] } };
   if (!says(problems(fc.checkRepeat, inEach), "nested")) fail("a `repeat` inside an `each` row template must be refused by name");
   if (fc.countNodes(ok.root) !== 4) fail(`repeat budget counts template x count: expected 4, got ${fc.countNodes(ok.root)}`);
-  const outside = { lumilang: 1, id: "t", root: { t: "col", children: [{ t: "box", id: "b", w: 10, h: { expr: "i" } }] } };
+  const outside = { lumilang: 1, id: "t", root: { type: "col", children: [{ type: "box", id: "b", width: 10, height: { expr: "i" } }] } };
   if (!kinds(problems(fc.checkHExpr, outside)).has("schema")) fail("an h-expr referencing `i` outside any repeat must be refused");
   if (problems(fc.checkHExpr, ok).length) fail(`an h-expr referencing \`i\` under a repeat must not be refused: ${JSON.stringify(problems(fc.checkHExpr, ok))}`);
 }
 
 function testPercentAndGrow() {
-  const doc = { lumilang: 1, id: "t", root: { t: "row", gap: 8, children: [{ t: "box", w: "50%" }, { t: "box", w: "50%" }] } };
+  const doc = { lumilang: 1, id: "t", root: { type: "row", gap: 8, children: [{ type: "box", width: "50%" }, { type: "box", width: "50%" }] } };
   if (!kinds(problems(fc.checkPercent, doc)).has("warn")) fail("50% + 50% with a gap overflows the content box and must warn");
   doc.root.gap = 0;
   if (problems(fc.checkPercent, doc).length) fail("50% + 50% with no gap is exactly the box and is fine");
-  doc.root.children = [{ t: "box", w: "fill" }, { t: "box", w: "fill" }];
+  doc.root.children = [{ type: "box", width: "fill" }, { type: "box", width: "fill" }];
   doc.root.gap = 8;
   if (problems(fc.checkPercent, doc).length) fail("fill + fill is the recommended form and must not warn");
 
-  const g = { lumilang: 1, id: "t", root: { t: "row", w: "fill", children: [{ t: "row", children: [{ t: "col", grow: 1 }] }] } };
+  const g = { lumilang: 1, id: "t", root: { type: "row", width: "fill", children: [{ type: "row", children: [{ type: "col", grow: 1 }] }] } };
   if (!kinds(problems(fc.checkGrowAxis, g)).has("warn")) fail("a same-orientation row with no w, whose child states grow, must warn");
   const quiet = (why) => { if (problems(fc.checkGrowAxis, g).length) fail(why); };
-  g.root.children[0].w = "fill";
+  g.root.children[0].width = "fill";
   quiet("a row stating its own w is definite and must not warn");
-  g.root.children[0] = { t: "row", grow: 1, children: [{ t: "col", grow: 1 }] };
+  g.root.children[0] = { type: "row", grow: 1, children: [{ type: "col", grow: 1 }] };
   quiet("a row that grows within a same-orientation parent is definite once that parent is");
-  g.root.children[0] = { t: "col", children: [{ t: "label", grow: 1 }] };
+  g.root.children[0] = { type: "col", children: [{ type: "label", grow: 1 }] };
   quiet("a col with no h, cross-stretched by a row parent, must not warn");
-  g.root = { t: "box", children: [{ t: "col", children: [{ t: "label", grow: 1 }] }] };
+  g.root = { type: "box", children: [{ type: "col", children: [{ type: "label", grow: 1 }] }] };
   quiet("a col with no h inside a box must not warn");
 }
 
 /* @req UI-19: the grid rules read a node through its classes, including one a `when` swaps in. */
 function testClassRules() {
-  const doc = { lumilang: 1, id: "t", styles: { gridded: { cols: 2 } },
-    root: { t: "row", s: "gridded", children: [{ t: "box", span: 4 }, { t: "box" }] } };
+  const doc = { lumilang: 1, id: "t", classes: { gridded: { columns: 2 } },
+    root: { type: "row", class: "gridded", children: [{ type: "box", span: 4 }, { type: "box" }] } };
   const overflows = (d) => problems(fc.checkGrid, d).some(([k, m]) => k === "grid" && m.includes("columns wide"));
   if (!overflows(doc)) fail("a `span` of 4 in a grid two columns wide, `cols` from the class, must be caught");
-  doc.styles = { plain: { pad: 2 }, gridded: { cols: 2 } };
-  doc.root.s = "plain";
-  doc.root.when = { compact: { s: "gridded" } };
+  doc.classes = { plain: { padding: 2 }, gridded: { columns: 2 } };
+  doc.root.class = "plain";
+  doc.root.when = { compact: { class: "gridded" } };
   if (!overflows(doc)) fail("a `when` patch that swaps in a class carrying `cols` makes this a grid on compact");
-  doc.root.children = [{ t: "box" }, { t: "box" }];
+  doc.root.children = [{ type: "box" }, { type: "box" }];
   if (problems(fc.checkGrid, doc).length) fail("two plain children of a two-column grid is not a finding");
 }
 
 function testLayerRules() {
-  const doc = { lumilang: 1, id: "t", root: { t: "col" }, layers: [{ id: "ask", anchor: "center", dismiss: "button",
-    root: { t: "col", children: [{ t: "label", text: "?" }] } }] };
+  const doc = { lumilang: 1, id: "t", root: { type: "col" }, layers: [{ id: "ask", anchor: "center", dismiss: "button",
+    root: { type: "col", children: [{ type: "label", text: "?" }] } }] };
   if (!problems(fc.checkLayers, doc).some(([k, m]) => m.includes("dismiss") && k !== "info")) fail("dismiss: button with no tap inside the sheet is a modal with no way out");
-  doc.layers[0].root.children.push({ t: "button", text: "ok", on: { tap: { emit: "ask.ok" } } });
+  doc.layers[0].root.children.push({ type: "button", text: "ok", on: { tap: { emit: "ask.ok" } } });
   if (problems(fc.checkLayers, doc).some(([k]) => k !== "info" && k !== "warn")) fail("a button in the sheet is the way out; the layer is fine");
-  doc.layers[0].dismiss = "tap-outside";
-  if (!problems(fc.checkLayers, doc).some(([k, m]) => m.includes("dismiss") && k !== "info")) fail("tap-outside with no on.dismiss verb: the tap would reach nothing");
+  doc.layers[0].dismiss = "tap_outside";
+  if (!problems(fc.checkLayers, doc).some(([k, m]) => m.includes("dismiss") && k !== "info")) fail("tap_outside with no on.dismiss verb: the tap would reach nothing");
 }
 
 function testStyleDupRule() {
-  const tiles = (padOnNode, stylePad) => ({ lumilang: 1, id: "t", styles: { tile: { bg: "surface", ...(stylePad ? { pad: "1mm" } : {}) } },
-    root: { t: "row", children: [0, 1, 2].map((i) => ({ t: "button", s: "tile", text: String(i), ...(padOnNode ? { pad: "1mm" } : {}) })) } });
+  const tiles = (padOnNode, stylePad) => ({ lumilang: 1, id: "t", classes: { tile: { background_color: "surface_1", ...(stylePad ? { padding: "1mm" } : {}) } },
+    root: { type: "row", children: [0, 1, 2].map((i) => ({ type: "button", class: "tile", text: String(i), ...(padOnNode ? { padding: "1mm" } : {}) })) } });
   const dup = (d) => problems(fc.checkStyleDup, d);
   const dead = dup(tiles(true, true));
   if (dead.length !== 3 || !dead.every(([, m], i) => m.startsWith(`root/${i}: `) && m.includes("decides nothing"))) fail(`a node property its own class already sets is dead, reported on each node: ${JSON.stringify(dead)}`);
@@ -257,8 +257,8 @@ function testStyleDupRule() {
 
 /* BUDGET.md rule 7. */
 function testFontRoles() {
-  const doc = { lumilang: 1, id: "t", styles: { big: { font: "display" } },
-    root: { t: "col", children: [{ t: "label", s: "big", text: "21.5" }] } };
+  const doc = { lumilang: 1, id: "t", classes: { big: { font: "display" } },
+    root: { type: "col", children: [{ type: "label", class: "big", text: "21.5" }] } };
   if (problems(fc.checkFontRoles, doc).length) fail("digits and a decimal point are exactly what `display` carries");
   doc.root.children[0].text = "Kitchen 21.5";
   if (!says(problems(fc.checkFontRoles, doc), "montserrat_14")) fail("letters at `display` fall back to a 14 px face");
@@ -268,10 +268,10 @@ function testFontRoles() {
 
 /* @req UI-30 @req UI-32 */
 function testLineShapes() {
-  const doc = { lumilang: 1, id: "t", root: { t: "line", id: "ln", w: 100, h: 100, points: [[0, 0], [100, 100]],
-    needle: { value: 50, length: 100, from: 0, to: 360 } } };
+  const doc = { lumilang: 1, id: "t", root: { type: "line", id: "ln", width: 100, height: 100, points: [[0, 0], [100, 100]],
+    needle: { value: 50, length: 50, from: 0, to: 360 } } };
   if (!says(problems(fc.checkLine, doc), "both", "warn")) fail("a line stating both `points` and `needle` must warn");
-  const three = clone(doc); three.root.ticks = { count: 4, inner: 20, outer: 80 };
+  const three = clone(doc); three.root.ticks = { count: 4, inner: 10, outer: 40 };
   if (!problems(fc.checkLine, three).some(([k, m]) => k === "warn" && m.includes("ticks") && m.includes("needle"))) fail("points, needle and ticks together must warn about all three");
   delete doc.root.needle;
   if (problems(fc.checkLine, doc).length) fail("a line stating only `points` must not warn");
@@ -299,18 +299,18 @@ function testCaseFiles() {
 
 /* The schema holds below a node's own keys: ranges, nested objects, layer trees. */
 function testSchemaDepth() {
-  const line = (extra) => ({ lumilang: 1, id: "t", root: { t: "line", w: 10, h: 10, ...extra } });
+  const line = (extra) => ({ lumilang: 1, id: "t", root: { type: "line", width: 10, height: 10, ...extra } });
   const refused = (doc, why) => { if (!kinds(problems(fc.checkSchema, doc)).has("schema")) fail(`not refused: ${why}`); };
-  refused(line({ ticks: { count: 17, inner: 20, outer: 80 } }), "ticks.count past its maximum");
-  refused({ lumilang: 1, id: "t", styles: { a: { bogus: 1 } }, root: { t: "box" } }, "an unknown key in a class");
-  refused({ lumilang: 1, id: "t", root: { t: "box" }, layers: [{ id: "l", root: { t: "box", bogus: 1 } }] }, "an unknown key in a layer's tree");
-  refused({ lumilang: 1, id: "t", root: { t: "col", children: [5] } }, "a child that is not an object");
-  if (problems(fc.checkSchema, line({ ticks: { count: 16, inner: 20, outer: 80 } })).length) fail("ticks.count 16 is inside its range");
+  refused(line({ ticks: { count: 17, inner: 10, outer: 40 } }), "ticks.count past its maximum");
+  refused({ lumilang: 1, id: "t", classes: { a: { bogus: 1 } }, root: { type: "box" } }, "an unknown key in a class");
+  refused({ lumilang: 1, id: "t", root: { type: "box" }, layers: [{ id: "l", root: { type: "box", bogus: 1 } }] }, "an unknown key in a layer's tree");
+  refused({ lumilang: 1, id: "t", root: { type: "col", children: [5] } }, "a child that is not an object");
+  if (problems(fc.checkSchema, line({ ticks: { count: 16, inner: 10, outer: 40 } })).length) fail("ticks.count 16 is inside its range");
 }
 
 function testNodeDispatchRefusesUnknownKind() {
   const doc = json(FIXTURES[0]);
-  doc.root.t = "not-a-lumilang-node";
+  doc.root.type = "not-a-lumilang-node";
   if (!kinds(problems(fc.checkSchema, doc)).has("schema")) fail("an unknown node t must be refused by the node dispatch");
 }
 

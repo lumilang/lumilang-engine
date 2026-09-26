@@ -1,51 +1,51 @@
 {
   "lumilang": 1,
   "id": "bar_progress",
-  "styles": {
+  "classes": {
     "muted": {
-      "font": "sm",
+      "font": "label",
       "color": "muted"
     }
   },
   "root": {
-    "t": "col",
-    "w": "fill",
-    "h": "fill",
-    "pad": "1.5mm",
+    "type": "col",
+    "width": "fill",
+    "height": "fill",
+    "padding": "1.5mm",
     "gap": "1mm",
     "children": [
       {
-        "t": "label",
+        "type": "label",
         "id": "title",
         "style": {
-          "font": "lg",
+          "font": "title",
           "color": "fg"
         },
         "text": "Download"
       },
       {
-        "t": "col",
-        "w": "fill",
+        "type": "col",
+        "width": "fill",
         "gap": "0.6mm",
         "style": {
-          "bg": "surface",
-          "radius": "1.5mm",
-          "pad": "1.2mm"
+          "background_color": "surface_1",
+          "border_radius": "1.5mm",
+          "padding": "1.2mm"
         },
         "children": [
           {
-            "t": "label",
+            "type": "label",
             "id": "version",
-            "s": "muted",
+            "class": "muted",
             "text": {
               "$": "version_txt"
             }
           },
           {
-            "t": "bar",
+            "type": "bar",
             "id": "progress",
-            "w": "fill",
-            "h": 12,
+            "width": "fill",
+            "height": 12,
             "value": {
               "$": "pct",
               "min": 0,
@@ -53,22 +53,22 @@
             }
           },
           {
-            "t": "row",
-            "w": "fill",
-            "justify": "between",
+            "type": "row",
+            "width": "fill",
+            "justify": "space_between",
             "children": [
               {
-                "t": "label",
+                "type": "label",
                 "id": "bytes_txt",
-                "s": "muted",
+                "class": "muted",
                 "text": {
                   "$": "bytes_txt"
                 }
               },
               {
-                "t": "label",
+                "type": "label",
                 "id": "progress_txt",
-                "s": "muted",
+                "class": "muted",
                 "text": {
                   "$": "pct_txt"
                 }

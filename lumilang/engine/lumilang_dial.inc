@@ -10,12 +10,12 @@
  * equal pair as a zero-length arc and draws nothing - so the full ring, the
  * shape v1 could not express at all, is spelled here as a 0..360 sweep
  * rotated to where the document said it starts. Reading the other end back
- * off the widget is what lets one class state `arc_from` and a later one
- * `arc_to`. @req UI-26 */
+ * off the widget is what lets one class state `from` and a later one
+ * `to`. @req UI-26 */
 static void apply_arc_sweep(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
 {
-    lumiv_t from = patched_in(c, st, when, LUMIK_ARC_FROM);
-    lumiv_t to   = patched_in(c, st, when, LUMIK_ARC_TO);
+    lumiv_t from = patched_in(c, st, when, LUMIK_FROM);
+    lumiv_t to   = patched_in(c, st, when, LUMIK_TO);
     if (!lumiv_ok(from) && !lumiv_ok(to)) return;
     int a = lumiv_is_num(from) ? lumiv_int(from, 0)
                             : (int) lv_arc_get_bg_angle_start(o);
@@ -44,10 +44,10 @@ static void apply_arc_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
     lumiv_t v;
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_COLOR)))
         lv_obj_set_style_arc_color(o, token_of(v), LV_PART_INDICATOR);
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_BG)))
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_TRACK_COLOR)))
         lv_obj_set_style_arc_color(o, token_of(v), LV_PART_MAIN);
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_W))) {
-        int32_t aw = length_of(c, v, LUMIK_ARC_W, "style", 0);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_WIDTH))) {
+        int32_t aw = length_of(c, v, LUMIK_ARC_WIDTH, "style", 0);
         lv_obj_set_style_arc_width(o, aw, LV_PART_MAIN);
         lv_obj_set_style_arc_width(o, aw, LV_PART_INDICATOR);
     }
@@ -69,7 +69,7 @@ static void apply_arc_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
 
 /* A scale has no lit/unlit split the way an arc does - it draws ticks, not a
  * swept fill - so one colour and one weight cover the ring and every tick.
- * LV_PART_MAIN reads `line_color`/`line_width` in a linear mode and
+ * LV_PART_MAIN reads `stroke_color`/`line_width` in a linear mode and
  * `arc_color`/`arc_width` in a round one (lv_scale.c's own draw code, read
  * at the vendored commit); both are set so the property means the same
  * thing whichever `scale_mode` the node picked. @req UI-31 */
@@ -84,8 +84,8 @@ static void apply_scale_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
         lv_obj_set_style_line_color(o, col, LV_PART_INDICATOR);
         lv_obj_set_style_line_color(o, col, LV_PART_ITEMS);
     }
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_SCALE_W))) {
-        int32_t w = length_of(c, v, LUMIK_SCALE_W, "style", 0);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_SCALE_WIDTH))) {
+        int32_t w = length_of(c, v, LUMIK_SCALE_WIDTH, "style", 0);
         lv_obj_set_style_arc_width(o, w, LV_PART_MAIN);
         lv_obj_set_style_line_width(o, w, LV_PART_MAIN);
         lv_obj_set_style_line_width(o, w, LV_PART_INDICATOR);
@@ -94,8 +94,8 @@ static void apply_scale_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
     /* Minor ticks at three fifths of the major length - a fixed ratio, not a
      * second document property, so the parameter set the budget prices stays
      * closed (SPEC.md's scale section). */
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_SCALE_TICK_LEN))) {
-        int32_t len = length_of(c, v, LUMIK_SCALE_TICK_LEN, "style", 0);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_SCALE_TICK_LENGTH))) {
+        int32_t len = length_of(c, v, LUMIK_SCALE_TICK_LENGTH, "style", 0);
         lv_obj_set_style_length(o, len, LV_PART_INDICATOR);
         lv_obj_set_style_length(o, len * 3 / 5, LV_PART_ITEMS);
     }
@@ -115,7 +115,7 @@ static void line_polar_point(int32_t w, int32_t h, int32_t theta_deg,
     out->y = (lv_value_precise_t) (h / 2 + (int32_t) (r_px * sin(theta)));
 }
 
-/* `from`/`to` wrap the same way arc's own `arc_from`/`arc_to` do (SPEC.md):
+/* `from`/`to` wrap the same way arc's own `from`/`to` do (SPEC.md):
  * a 12-o'clock hand states `from`==`to`==270, not a value past 360, the
  * identical case `apply_arc_sweep()` already special-cases for arc. One
  * mod-360 expression covers both a zero-difference full circle and an
@@ -166,7 +166,7 @@ static int32_t line_tick_angle(int32_t from, int32_t to, int32_t count,
     return from + step * i;
 }
 
-/* `ticks`' segments, from its closed set, in a `w` x `h` box. @req UI-32 */
+/* `ticks`' segments, from its closed set, in a `width` x `height` box. @req UI-32 */
 static void line_ticks_place(line_draw_t *ld, int32_t w, int32_t h)
 {
     int32_t count = ld->n / 2;

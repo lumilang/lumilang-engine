@@ -39,7 +39,7 @@ static void line_flow_point(const line_draw_t *ld, double t, lv_point_precise_t 
 /* The track under a flow is a rail, not the subject: the genre draws a faint
  * line and a bright particle on it.
  *
- * Dimmed by mixing towards `bg`, never by lowering the line's opacity: a
+ * Dimmed by mixing towards `background_color`, never by lowering the line's opacity: a
  * polyline below LV_OPA_COVER keeps its round caps and loses its thin
  * segment bodies, so an alpha-dimmed hairline route renders as a dotted
  * line. Rendered both ways - research/reports/flow-quality.md. */

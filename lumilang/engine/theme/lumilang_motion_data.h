@@ -6,7 +6,7 @@
 
 typedef struct { const char *name; uint16_t ms; uint8_t curve; } lumilang_motion_row_t;
 
-static const char *const LUMILANG_CURVES[] = {"linear", "ease_in", "ease_out", "ease_in_out", "step", "overshoot", "bounce"};
+static const char *const LUMILANG_CURVES[] = {"linear", "ease_in", "ease_out", "ease_in_out", "step_end", "overshoot", "bounce"};
 static const lumilang_motion_row_t LUMILANG_MOTION_ROLES[] = {
   {"value", 300, 2},
   {"follow", 0, 0},
@@ -36,10 +36,10 @@ static const lumilang_motion_row_t LUMILANG_MOTION_ROLES[] = {
 #define LUMILANG_ROLE_REVEAL_MS 300
 #define LUMILANG_ROLE_REVEAL_CURVE LUMILANG_CURVE_EASE_OUT
 #define LUMILANG_ROLE_HISTORY_MS 0
-#define LUMILANG_ROLE_HISTORY_CURVE LUMILANG_CURVE_STEP
+#define LUMILANG_ROLE_HISTORY_CURVE LUMILANG_CURVE_STEP_END
 #define LUMILANG_FLOW_LOOP_MS_MIN 6000
 #define LUMILANG_FLOW_LOOP_MS_MAX 1000
 static const char *const LUMILANG_AMBIENT_KINDS[] = {"flow"};
-static const char *const LUMILANG_TRANSITION_PROPS[] = {"bg", "color", "opa", "border", "radius", "line_color", "line_w"};
+static const char *const LUMILANG_TRANSITION_PROPS[] = {"background_color", "color", "opacity", "border_color", "border_radius", "stroke_color", "stroke_width"};
 static const uint8_t LUMILANG_CLASS_ANIMATES[] = {1, 0, 0, 0};
 static const char *const LUMILANG_CLASS_NAMES[] = {"colour", "grey", "mono", "palette"};

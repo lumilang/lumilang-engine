@@ -25,15 +25,15 @@ from _common import main  # noqa: E402
 # warns and is not drawn (#707; the tank's wave is a `points` line and hit
 # this too) - so the dial and the tank graphic are each a length, varied by
 # size class (TOUCH.md rule 15): 5 in a 9 mm card, 11 in 16, 22 in 26.
-GAUGE = {"w": "5mm", "h": "5mm",
-         "when": {"regular": {"w": "11mm", "h": "11mm"},
-                  "wide": {"w": "22mm", "h": "22mm"}}}
+GAUGE = {"width": "5mm", "height": "5mm",
+         "when": {"regular": {"width": "11mm", "height": "11mm"},
+                  "wide": {"width": "22mm", "height": "22mm"}}}
 
 # The screen is two columns and each column is one node, so a gauge and the
 # card under it are siblings and cannot disagree about where the column
 # starts. Two rows that each divide their own width can, and did: the shot
 # card was 12 px out at 400x400 and 15 px at 480x320.
-# `h` is not stated: a container stretches on its parent's cross axis
+# `height` is not stated: a container stretches on its parent's cross axis
 # already, and both forms render byte-identically at every geometry.
 COLUMN = {"grow": 1}
 
@@ -55,7 +55,7 @@ def caption(text, *gone):
     """A card's caption. First to go when the panel has no room for it: on a
     23 mm disc the reading has to win, and on the bench the gauge cards are
     9 mm tall, which is one line of text, not two."""
-    node = {"t": "label", "s": "cap", "text": text}
+    node = {"type": "label", "class": "cap", "text": text}
     if gone:
         node["when"] = gone_on(*gone)
     return node
@@ -67,13 +67,13 @@ def _reading_block(cap, reading, gone, **layout):
     (graphic below it, south route needing the space above) build the same
     shape and differ only in the col's own layout (`**layout`) and which
     `when` classes hide the caption (`gone`)."""
-    return {"t": "col", "gap": "0.4mm", **layout, "children": [
-        caption(cap, *gone), {"t": "label", "s": "num", "text": reading}]}
+    return {"type": "col", "gap": "0.4mm", **layout, "children": [
+        caption(cap, *gone), {"type": "label", "class": "num", "text": reading}]}
 
 
 def gauge_card(graphic, cap, reading, style="gaugecard", id=None, grow=None):
     """A gauge and its reading side by side, filling the card's width."""
-    node = {"t": "row", "s": ["card", style],
+    node = {"type": "row", "class": ["card", style],
             "when": gone_on("round"), "children": [
                 graphic,
                 _reading_block(cap, reading, ("compact", "round"),
@@ -87,7 +87,7 @@ def gauge_card(graphic, cap, reading, style="gaugecard", id=None, grow=None):
 
 def _styles():
     return {
-        "card": {"bg": "surface2", "radius": "2.5mm", "pad": "1.5mm",
+        "card": {"background_color": "surface_2", "border_radius": "2.5mm", "padding": "1.5mm",
                  "gap": "1mm"},
         # Boiler's and pressure's base height, written once - the tank
         # meter is bespoke now (`_tank_meter()`) and does not use this
@@ -95,10 +95,10 @@ def _styles():
         # no content floor, and at 320x240/167 that clipped the dial.
         # `hidden` stays a node `when`, not a style key, so taking a card
         # off a disc is unaffected.
-        "gaugecard": {"h": "9mm", "gap": "1.5mm", "align": "center",
-                      "when": {"regular": {"h": "16mm"},
-                               "wide": {"h": "26mm"}}},
-        # `fg`, not `muted`: the model states no floor for `muted/surface2`,
+        "gaugecard": {"height": "9mm", "gap": "1.5mm", "align": "center",
+                      "when": {"regular": {"height": "16mm"},
+                               "wide": {"height": "26mm"}}},
+        # `fg`, not `muted`: the model states no floor for `muted/surface_2`,
         # so uicheck grades that pair against the caption role's Lc 75 and
         # the version before this one sat at 60 - a caption nobody could
         # read, in the committed picture. The type role carries the
@@ -109,18 +109,18 @@ def _styles():
         # by the card it no longer fits ("7.2 bar" was losing its r).
         "num": {"color": "fg", "font": "title",
                 "when": {"compact": {"font": "label"}}},
-        # `surface2`, not `surface3`: the shot card under it is `surface3`, so
-        # a surface3 chip was invisible whenever it was not brewing - and
+        # `surface_2`, not `surface_3`: the shot card under it is `surface_3`, so
+        # a surface_3 chip was invisible whenever it was not brewing - and
         # `transition` eased it politely into nothing. uicheck grades text
         # against its ground, never a ground against a ground, so nothing
         # would have caught it. Named, not inline: `pill_on` after it must win.
-        "pill": {"bg": "surface2", "color": "fg", "radius": "4mm",
-                 "pad": "1.2mm", "font": "caption"},
-        "pill_on": {"bg": "accent", "color": "on_accent"},
+        "pill": {"background_color": "surface_2", "color": "fg", "border_radius": "4mm",
+                 "padding": "1.2mm", "font": "caption"},
+        "pill_on": {"background_color": "accent", "color": "on_accent"},
         "gauge": GAUGE,
-        "brew": {"bg": "accent", "color": "on_accent", "radius": "2.5mm",
-                 "font": "title", "w": "fill", "h": "10mm",
-                 "when": {"round": {"h": "7mm"}}},
+        "brew": {"background_color": "accent", "color": "on_accent", "border_radius": "2.5mm",
+                 "font": "title", "width": "fill", "height": "10mm",
+                 "when": {"round": {"height": "7mm"}}},
     }
 
 
@@ -128,33 +128,33 @@ def _boiler_card():
     return gauge_card(
         # The stroke thickens with the panel because it is a physical
         # mark on physical glass, not because anything measured it.
-        {"t": "arc", "id": "boiler", "w": "40%", "h": "fill",
-         "style": {"arc_w": "1.6mm", "arc_color": "heat", "arc_bg": "surface3",
-                   "arc_from": 135, "arc_to": 45,
-                   "when": {"compact": {"arc_w": "1.2mm"},
-                            "wide": {"arc_w": "2.4mm"}}},
+        {"type": "arc", "id": "boiler", "width": "40%", "height": "fill",
+         "style": {"arc_width": "1.6mm", "arc_color": "heat", "track_color": "surface_3",
+                   "from": 135, "to": 45,
+                   "when": {"compact": {"arc_width": "1.2mm"},
+                            "wide": {"arc_width": "2.4mm"}}},
          "value": {"$": "boiler_c", "min": 20, "max": 130}},
         "Boiler", {"$": "boiler_txt"})
 
 
 def _pressure_card():
     return gauge_card(
-        {"t": "box", "s": "gauge", "children": [
+        {"type": "box", "class": "gauge", "children": [
             # Millimetres: a tick ring in device pixels is a hairline at 133 dpi, heavy at 461.
-            {"t": "line", "s": "gauge",
-             "style": {"line_color": "outline", "line_w": "0.3mm"},
+            {"type": "line", "class": "gauge",
+             "style": {"stroke_color": "outline", "stroke_width": "0.3mm"},
              "ticks": {"count": 9, "from": 135, "to": 45,
-                       "inner": 74, "outer": 96}},
+                       "inner": 37, "outer": 48}},
             # Decibars, not bars. A bound magnitude is resolved as an integer,
             # so a needle bound to 0-12 can only ever point at a whole bar:
             # "7.2 bar" drew at 7.0, and the sequence's decay came out a
             # staircase while the number beside it moved every frame. The
             # units a document binds are its choice, and they set the
             # resolution it gets.
-            {"t": "line", "id": "needle", "s": "gauge",
-             "style": {"line_color": "fg", "line_w": "0.6mm"},
+            {"type": "line", "id": "needle", "class": "gauge",
+             "style": {"stroke_color": "fg", "stroke_width": "0.6mm"},
              "needle": {"value": {"$": "bar_dbar", "min": 0, "max": 120},
-                        "from": 135, "to": 45, "length": 66}}]},
+                        "from": 135, "to": 45, "length": 33}}]},
         "Pressure", {"$": "bar_txt"})
 
 
@@ -165,11 +165,11 @@ def _tank_meter():
     top-aligned so it lines up with the graphic's own top edge."""
     meter = tank(value="tank_l", capacity=TANK_CAPACITY_L, style="gauge",
                  wave_style="gauge", id="tank_bar")
-    meter["style"] = {"border": "outline", "border_w": "0.3mm",
-                      "radius": f"{TANK_BORDER_RADIUS_MM:g}mm", "clip": True}
-    meter["children"][0]["style"] = {"line_color": "water", "fill_color": "water"}
-    return {"t": "row", "grow": 1, "align": "start",
-            "pad": "1.5mm", "gap": "1.5mm", "children": [
+    meter["style"] = {"border_color": "outline", "border_width": "0.3mm",
+                      "border_radius": f"{TANK_BORDER_RADIUS_MM:g}mm", "clip": True}
+    meter["children"][0]["style"] = {"stroke_color": "water", "fill_color": "water"}
+    return {"type": "row", "grow": 1, "align": "start",
+            "padding": "1.5mm", "gap": "1.5mm", "children": [
                 meter,
                 _reading_block("Tank", {"$": "tank_txt"}, ("compact",),
                                align="start"),
@@ -177,13 +177,13 @@ def _tank_meter():
 
 
 def _shot_card():
-    return {"t": "col", "id": "shot", "s": "card", "style": {"bg": "surface3"},
+    return {"type": "col", "id": "shot", "class": "card", "style": {"background_color": "surface_3"},
             "grow": 1, "justify": "center", "children": [
                 # This card is half the panel: on the bench that is 21 mm and
                 # the pill and the reading do not both fit, so the reading
                 # wins. The button below still says which way the machine is
                 # pointing.
-                {"t": "row", "w": "fill", "justify": "between",
+                {"type": "row", "width": "fill", "justify": "space_between",
                  "align": "center",
                  "when": {"compact": {"justify": "end"}}, "children": [
                      # The one `transition` in the file: the pill takes a
@@ -191,21 +191,21 @@ def _shot_card():
                      # state role - not this document - owns how fast that
                      # lands. It says what the word "Shot" would have said
                      # and the phase as well, in the same space.
-                     {"t": "label", "id": "state",
-                      "s": ["pill", {"$": "brewing", "eq": 1,
+                     {"type": "label", "id": "state",
+                      "class": ["pill", {"$": "brewing", "eq": 1,
                                      "then": "pill_on"}],
                       "when": gone_on("compact"),
                       "text": {"$": "phase"},
-                      "transition": {"prop": "bg"}},
-                     {"t": "label", "text": {"$": "shot_txt"},
+                      "transition_property": "background_color"},
+                     {"type": "label", "text": {"$": "shot_txt"},
                       "style": {"color": "fg", "font": "numeral",
                                 "when": {"compact": {"font": "title"}}}}]},
                 # The one gradient in this document: the fill's near stop is
-                # its own `accent` and `bg_to` is where a finished shot lands,
+                # its own `accent` and `gradient_to` is where a finished shot lands,
                 # so the colour carries how far through the pour this is.
-                {"t": "bar", "id": "shot_ml",
-                 "style": {"bg_to": "heat", "bg_axis": "h"},
-                 "w": "fill", "h": "1.6mm",
+                {"type": "bar", "id": "shot_ml",
+                 "style": {"gradient_to": "heat", "gradient_direction": "to_right"},
+                 "width": "fill", "height": "1.6mm",
                  "when": gone_on("compact"),
                  "value": {"$": "shot_ml", "min": 0, "max": 40}},
                 # The third thing that moves and the third that says nothing
@@ -214,9 +214,9 @@ def _shot_card():
                 # a trace on a wide panel instead of the hairline a fixed
                 # 5 mm gave, and it is what absorbs the difference between
                 # one panel and the next.
-                {"t": "line", "id": "shot_trace",
-                 "style": {"line_color": "accent", "line_w": "0.5mm"},
-                 "w": "fill", "grow": 1,
+                {"type": "line", "id": "shot_trace",
+                 "style": {"stroke_color": "accent", "stroke_width": "0.5mm"},
+                 "width": "fill", "grow": 1,
                  "when": gone_on("round"),
                  "poc_trend": {"value": {"$": "shot_ml"}, "count": 16,
                            "min": 0, "max": 40}},
@@ -229,8 +229,8 @@ def _pour():
     the root is the safer choice: putting it in the row instead costs
     width on the columns' own right edge, where the change is far more
     visible than the height it costs here on the sheet's bottom margin."""
-    return {"t": "line", "id": "pour",
-            "style": {"line_color": "cool", "line_w": "1.2mm"},
+    return {"type": "line", "id": "pour",
+            "style": {"stroke_color": "cool", "stroke_width": "1.2mm"},
             "hidden": {"$": "brewing", "eq": 0},
             "when": gone_on("round"),
             "route": {"from": "tank_bar.s", "to": "shot.w"},
@@ -241,16 +241,16 @@ def _pour():
 def _middle():
     """The two columns. The pour is NOT a child of this row - see `_pour`,
     which is where it lives and why."""
-    return {"t": "row", "w": "fill", "grow": 1, "gap": "1.5mm", "children": [
+    return {"type": "row", "width": "fill", "grow": 1, "gap": "1.5mm", "children": [
                 # Left column: the boiler over the tank. Hidden whole on a
                 # disc, where flex then hands the right column the width.
-                {"t": "col", **COLUMN, "gap": "1.5mm",
+                {"type": "col", **COLUMN, "gap": "1.5mm",
                  "when": gone_on("round"), "align": "start", "children": [
                      _boiler_card(), _tank_meter()]},
                 # Right column: the pressure gauge over the shot. These two
                 # are the cards whose left edges have to agree, and being
                 # siblings here is the whole of how they do.
-                {"t": "col", **COLUMN, "gap": "1.5mm", "children": [
+                {"type": "col", **COLUMN, "gap": "1.5mm", "children": [
                     _pressure_card(), _shot_card()]},
             ]}
 
@@ -267,7 +267,7 @@ def _action(verb, text, gone_when, note=None):
     `brewing` that takes THIS button off the glass, so "Brew" carries 1 and
     "Stop" carries 0 - a state with no `brewing` at all reads as 0, which
     hides Stop and leaves the harmless one."""
-    node = {"t": "button", "id": verb, "s": "brew", "text": text,
+    node = {"type": "button", "id": verb, "class": "brew", "text": text,
             "hidden": {"$": "brewing", "eq": gone_when},
             "on": {"tap": {"emit": verb}}}
     if note:
@@ -282,11 +282,11 @@ def build_doc():
     # and the control below says Brew or Stop, so a panel too small for the
     # pill still has the machine's state on it.
     return {
-        "lumilang": 1, "id": "espresso", "styles": _styles(),
-        # Round `pad` is the inscribed square (TOUCH.md rule 13): the renderer does not inset it.
-        "root": {"t": "col", "w": "fill", "h": "fill",
-                 "style": {"pad": "2mm", "gap": "1.5mm", "route_gap": "1.5mm",
-                           "when": {"round": {"pad": "3.4mm"}}},
+        "lumilang": 1, "id": "espresso", "classes": _styles(),
+        # Round `padding` is the inscribed square (TOUCH.md rule 13): the renderer does not inset it.
+        "root": {"type": "col", "width": "fill", "height": "fill",
+                 "style": {"padding": "2mm", "gap": "1.5mm", "route_gap": "1.5mm",
+                           "when": {"round": {"padding": "3.4mm"}}},
                  "children": [
                      _pour(),
                      _middle(),

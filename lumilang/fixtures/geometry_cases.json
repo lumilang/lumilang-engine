@@ -5,14 +5,14 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": 100,
-    "h": 100,
+    "type": "box",
+    "width": 100,
+    "height": 100,
     "children": [
      {
-      "t": "line",
-      "w": 100,
-      "h": 100,
+      "type": "line",
+      "width": 100,
+      "height": 100,
       "points": [
        [
         10,
@@ -27,11 +27,11 @@
         90
        ]
       ],
-      "s": "f"
+      "class": "f"
      }
     ]
    },
-   "styles": {
+   "classes": {
     "f": {
      "fill_color": "danger"
     }
@@ -45,14 +45,14 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": 100,
-    "h": 100,
+    "type": "box",
+    "width": 100,
+    "height": 100,
     "children": [
      {
-      "t": "polygon",
-      "w": 100,
-      "h": 100,
+      "type": "polygon",
+      "width": 100,
+      "height": 100,
       "points": [
        [
         10,
@@ -67,11 +67,11 @@
         90
        ]
       ],
-      "s": "f"
+      "class": "f"
      }
     ]
    },
-   "styles": {
+   "classes": {
     "f": {
      "fill_color": "danger"
     }
@@ -85,14 +85,14 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": 100,
-    "h": 100,
+    "type": "box",
+    "width": 100,
+    "height": 100,
     "children": [
      {
-      "t": "polygon",
-      "w": 100,
-      "h": 100,
+      "type": "polygon",
+      "width": 100,
+      "height": 100,
       "points": [
        [
         10,
@@ -119,14 +119,14 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": 100,
-    "h": 100,
+    "type": "box",
+    "width": 100,
+    "height": 100,
     "children": [
      {
-      "t": "polygon",
-      "w": 100,
-      "h": 100,
+      "type": "polygon",
+      "width": 100,
+      "height": 100,
       "points": [
        [
         0,
@@ -149,14 +149,14 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": 100,
-    "h": 100,
+    "type": "box",
+    "width": 100,
+    "height": 100,
     "children": [
      {
-      "t": "polygon",
-      "w": 100,
-      "h": 100,
+      "type": "polygon",
+      "width": 100,
+      "height": 100,
       "points": [
        {
         "each": {
@@ -182,14 +182,14 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": 100,
-    "h": 100,
+    "type": "box",
+    "width": 100,
+    "height": 100,
     "children": [
      {
-      "t": "polygon",
-      "w": 100,
-      "h": 100,
+      "type": "polygon",
+      "width": 100,
+      "height": 100,
       "points": [
        [
         10,
@@ -216,14 +216,14 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": 100,
-    "h": 100,
+    "type": "box",
+    "width": 100,
+    "height": 100,
     "children": [
      {
-      "t": "line",
-      "w": 100,
-      "h": 100,
+      "type": "line",
+      "width": 100,
+      "height": 100,
       "points": [
        {
         "radius": 0,
@@ -250,14 +250,14 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": 100,
-    "h": 100,
+    "type": "box",
+    "width": 100,
+    "height": 100,
     "children": [
      {
-      "t": "polygon",
-      "w": 100,
-      "h": 100,
+      "type": "polygon",
+      "width": 100,
+      "height": 100,
       "points": [
        [
         10,
@@ -286,14 +286,14 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": 100,
-    "h": 100,
+    "type": "box",
+    "width": 100,
+    "height": 100,
     "children": [
      {
-      "t": "polygon",
-      "w": 100,
-      "h": 100,
+      "type": "polygon",
+      "width": 100,
+      "height": 100,
       "points": [
        [
         10,
@@ -320,14 +320,14 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": 100,
-    "h": 100,
+    "type": "box",
+    "width": 100,
+    "height": 100,
     "children": [
      {
-      "t": "polygon",
-      "w": 100,
-      "h": 100,
+      "type": "polygon",
+      "width": 100,
+      "height": 100,
       "points": [
        [
         10,
@@ -355,14 +355,14 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": 100,
-    "h": 100,
+    "type": "box",
+    "width": 100,
+    "height": 100,
     "children": [
      {
-      "t": "line",
-      "w": 100,
-      "h": 100,
+      "type": "line",
+      "width": 100,
+      "height": 100,
       "points": [
        [
         10,
@@ -392,14 +392,14 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": 100,
-    "h": 100,
+    "type": "box",
+    "width": 100,
+    "height": 100,
     "children": [
      {
-      "t": "polygon",
-      "w": 100,
-      "h": 100,
+      "type": "polygon",
+      "width": 100,
+      "height": 100,
       "points": [
        [
         10,
@@ -417,8 +417,8 @@
       "rotate": {
        "$": "heading",
        "ease": {
-        "curve": "linear",
-        "ms": 400
+        "timing_function": "linear",
+        "duration": 400
        }
       }
      }
@@ -433,12 +433,12 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": 100,
-    "h": 100,
+    "type": "box",
+    "width": 100,
+    "height": 100,
     "children": [
      {
-      "t": "scale",
+      "type": "scale",
       "rotate": 10
      }
     ]
@@ -452,14 +452,14 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": 100,
-    "h": 100,
+    "type": "box",
+    "width": 100,
+    "height": 100,
     "children": [
      {
-      "t": "polygon",
-      "w": 100,
-      "h": 100,
+      "type": "polygon",
+      "width": 100,
+      "height": 100,
       "points": [
        [
         10,
@@ -489,14 +489,14 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": 100,
-    "h": 100,
+    "type": "box",
+    "width": 100,
+    "height": 100,
     "children": [
      {
-      "t": "polygon",
-      "w": 100,
-      "h": 100,
+      "type": "polygon",
+      "width": 100,
+      "height": 100,
       "points": [
        [
         10,
@@ -526,18 +526,18 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": 100,
-    "h": 100,
+    "type": "box",
+    "width": 100,
+    "height": 100,
     "children": [
      {
-      "t": "repeat",
+      "type": "repeat",
       "count": 4,
       "children": [
        {
-        "t": "polygon",
-        "w": 100,
-        "h": 100,
+        "type": "polygon",
+        "width": 100,
+        "height": 100,
         "points": [
          [
           10,
@@ -569,23 +569,23 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": 100,
-    "h": 100,
+    "type": "box",
+    "width": 100,
+    "height": 100,
     "children": [
      {
-      "t": "repeat",
+      "type": "repeat",
       "count": 4,
       "children": [
        {
-        "t": "box",
-        "w": 20,
-        "h": 20
+        "type": "box",
+        "width": 20,
+        "height": 20
        },
        {
-        "t": "box",
-        "w": 20,
-        "h": 20
+        "type": "box",
+        "width": 20,
+        "height": 20
        }
       ]
      }
@@ -600,25 +600,25 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": 100,
-    "h": 100,
+    "type": "box",
+    "width": 100,
+    "height": 100,
     "children": [
      {
-      "t": "repeat",
+      "type": "repeat",
       "count": 4,
       "children": [
        {
-        "t": "col",
+        "type": "col",
         "children": [
          {
-          "t": "repeat",
+          "type": "repeat",
           "count": 4,
           "children": [
            {
-            "t": "box",
-            "w": 20,
-            "h": 20
+            "type": "box",
+            "width": 20,
+            "height": 20
            }
           ]
          }
@@ -637,13 +637,13 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "repeat",
+    "type": "repeat",
     "count": 4,
     "children": [
      {
-      "t": "box",
-      "w": 20,
-      "h": 20
+      "type": "box",
+      "width": 20,
+      "height": 20
      }
     ]
    }
@@ -656,18 +656,18 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": 100,
-    "h": 100,
+    "type": "box",
+    "width": 100,
+    "height": 100,
     "children": [
      {
-      "t": "repeat",
+      "type": "repeat",
       "count": 17,
       "children": [
        {
-        "t": "box",
-        "w": 20,
-        "h": 20
+        "type": "box",
+        "width": 20,
+        "height": 20
        }
       ]
      }
@@ -682,21 +682,21 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": 100,
-    "h": 100,
+    "type": "box",
+    "width": 100,
+    "height": 100,
     "children": [
      {
-      "t": "repeat",
+      "type": "repeat",
       "count": 4,
       "children": [
        {
-        "t": "box",
-        "w": 20,
-        "h": 20
+        "type": "box",
+        "width": 20,
+        "height": 20
        }
       ],
-      "w": 10
+      "width": 10
      }
     ]
    }
@@ -709,14 +709,14 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": 100,
-    "h": 100,
+    "type": "box",
+    "width": 100,
+    "height": 100,
     "children": [
      {
-      "t": "box",
-      "w": 20,
-      "h": 20,
+      "type": "box",
+      "width": 20,
+      "height": 20,
       "repeat": {
        "count": 2
       }
@@ -732,14 +732,14 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": 100,
-    "h": 100,
+    "type": "box",
+    "width": 100,
+    "height": 100,
     "children": [
      {
-      "t": "box",
-      "w": 20,
-      "h": 20,
+      "type": "box",
+      "width": 20,
+      "height": 20,
       "at": [
        50,
        50
@@ -756,18 +756,18 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": 100,
-    "h": 100,
+    "type": "box",
+    "width": 100,
+    "height": 100,
     "children": [
      {
-      "t": "repeat",
+      "type": "repeat",
       "count": 4,
       "children": [
        {
-        "t": "box",
-        "w": 20,
-        "h": 20,
+        "type": "box",
+        "width": 20,
+        "height": 20,
         "at": {
          "radius": 40,
          "angle": {
@@ -788,14 +788,14 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "row",
-    "w": 100,
-    "h": 100,
+    "type": "row",
+    "width": 100,
+    "height": 100,
     "children": [
      {
-      "t": "box",
-      "w": 20,
-      "h": 20,
+      "type": "box",
+      "width": 20,
+      "height": 20,
       "at": [
        50,
        50
@@ -812,14 +812,14 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": "fill",
-    "h": 100,
+    "type": "box",
+    "width": "fill",
+    "height": 100,
     "children": [
      {
-      "t": "box",
-      "w": 20,
-      "h": 20,
+      "type": "box",
+      "width": 20,
+      "height": 20,
       "at": [
        50,
        50
@@ -836,14 +836,14 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": "60%",
-    "h": "80%",
+    "type": "box",
+    "width": "60%",
+    "height": "80%",
     "children": [
      {
-      "t": "box",
-      "w": 20,
-      "h": 20,
+      "type": "box",
+      "width": 20,
+      "height": 20,
       "at": [
        50,
        50
@@ -860,20 +860,20 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "col",
+    "type": "col",
     "children": [
      {
-      "t": "box",
-      "w": 100,
+      "type": "box",
+      "width": 100,
       "children": [
        {
-        "t": "repeat",
+        "type": "repeat",
         "count": 2,
         "children": [
          {
-          "t": "box",
-          "w": 20,
-          "h": 20,
+          "type": "box",
+          "width": 20,
+          "height": 20,
           "at": {
            "radius": 40,
            "angle": {
@@ -896,21 +896,21 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "col",
+    "type": "col",
     "children": [
      {
-      "t": "box",
-      "w": 100,
+      "type": "box",
+      "width": 100,
       "children": [
        {
-        "t": "box",
-        "w": 60,
-        "h": 60
+        "type": "box",
+        "width": 60,
+        "height": 60
        },
        {
-        "t": "box",
-        "w": 20,
-        "h": 20,
+        "type": "box",
+        "width": 20,
+        "height": 20,
         "at": [
          50,
          50
@@ -929,14 +929,14 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": 100,
-    "h": 100,
+    "type": "box",
+    "width": 100,
+    "height": 100,
     "children": [
      {
-      "t": "polygon",
-      "w": "fill",
-      "h": "50%",
+      "type": "polygon",
+      "width": "fill",
+      "height": "50%",
       "points": [
        [
         10,
@@ -963,14 +963,14 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": 100,
-    "h": 100,
+    "type": "box",
+    "width": 100,
+    "height": 100,
     "children": [
      {
-      "t": "line",
-      "w": "hug",
-      "h": 20,
+      "type": "line",
+      "width": "hug",
+      "height": 20,
       "points": [
        [
         0,
@@ -993,14 +993,14 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": 100,
-    "h": 100,
+    "type": "box",
+    "width": 100,
+    "height": 100,
     "children": [
      {
-      "t": "box",
-      "w": 20,
-      "h": 20,
+      "type": "box",
+      "width": 20,
+      "height": 20,
       "at": {
        "x": {
         "expr": "level"
@@ -1019,14 +1019,14 @@
    "lumilang": 1,
    "id": "s",
    "root": {
-    "t": "box",
-    "w": 100,
-    "h": 100,
+    "type": "box",
+    "width": 100,
+    "height": 100,
     "children": [
      {
-      "t": "box",
-      "w": 20,
-      "h": 20,
+      "type": "box",
+      "width": 20,
+      "height": 20,
       "at": {
        "x": {
         "expr": "i*10"

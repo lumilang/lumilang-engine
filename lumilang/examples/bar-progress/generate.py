@@ -22,29 +22,29 @@ def build_doc():
     return {
         "lumilang": 1,
         "id": "bar_progress",
-        "styles": {
-            "muted": {"font": "sm", "color": "muted"},
+        "classes": {
+            "muted": {"font": "label", "color": "muted"},
         },
         "root": {
-            "t": "col", "w": "fill", "h": "fill", "pad": "1.5mm", "gap": "1mm",
+            "type": "col", "width": "fill", "height": "fill", "padding": "1.5mm", "gap": "1mm",
             "children": [
-                {"t": "label", "id": "title", "style": {"font": "lg", "color": "fg"},
+                {"type": "label", "id": "title", "style": {"font": "title", "color": "fg"},
                  "text": "Download"},
                 {
-                    "t": "col", "w": "fill", "gap": "0.6mm",
-                    "style": {"bg": "surface", "radius": "1.5mm", "pad": "1.2mm"},
+                    "type": "col", "width": "fill", "gap": "0.6mm",
+                    "style": {"background_color": "surface_1", "border_radius": "1.5mm", "padding": "1.2mm"},
                     "children": [
-                        {"t": "label", "id": "version", "s": "muted",
+                        {"type": "label", "id": "version", "class": "muted",
                          "text": {"$": "version_txt"}},
-                        {"t": "bar", "id": "progress", "w": "fill", "h": 12,
+                        {"type": "bar", "id": "progress", "width": "fill", "height": 12,
                          "value": {"$": "pct", "min": 0, "max": 100}},
                         {
-                            "t": "row", "w": "fill", "justify": "between",
+                            "type": "row", "width": "fill", "justify": "space_between",
                             "children": [
-                                {"t": "label", "id": "bytes_txt", "s": "muted",
+                                {"type": "label", "id": "bytes_txt", "class": "muted",
                                  "text": {"$": "bytes_txt"}},
-                                {"t": "label", "id": "progress_txt",
-                                 "s": "muted", "text": {"$": "pct_txt"}},
+                                {"type": "label", "id": "progress_txt",
+                                 "class": "muted", "text": {"$": "pct_txt"}},
                             ],
                         },
                     ],

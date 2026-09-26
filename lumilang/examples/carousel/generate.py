@@ -25,11 +25,11 @@ ROOMS = [
 
 def room_card(id, name, status):
     return {
-        "t": "col", "id": id, "s": "card",
+        "type": "col", "id": id, "class": "card",
         "on": {"tap": {"emit": f"room.{id}"}},
         "children": [
-            {"t": "label", "id": f"{id}_name", "s": "name", "text": name},
-            {"t": "label", "id": f"{id}_status", "s": "status", "text": status},
+            {"type": "label", "id": f"{id}_name", "class": "name", "text": name},
+            {"type": "label", "id": f"{id}_status", "class": "status", "text": status},
         ],
     }
 
@@ -39,24 +39,24 @@ def build_doc():
     return {
         "lumilang": 1,
         "id": "carousel",
-        "styles": {
+        "classes": {
             # w: "100%" of the row's content box, one card per screen -
             # `check_percent()` skips a scrolling container by name, so the
             # five-way overflow this implies is not a warning.
-            "card": {"bg": "surface", "radius": "2mm", "pad": "3mm",
-                     "w": "100%", "h": "fill",
+            "card": {"background_color": "surface_1", "border_radius": "2mm", "padding": "3mm",
+                     "width": "100%", "height": "fill",
                      "align": "center", "justify": "center", "gap": "1mm"},
-            "name": {"font": "lg", "color": "fg"},
-            "status": {"font": "sm", "color": "muted"},
+            "name": {"font": "title", "color": "fg"},
+            "status": {"font": "label", "color": "muted"},
         },
         "root": {
-            "t": "col", "w": "fill", "h": "fill", "pad": "2mm", "gap": "2mm",
+            "type": "col", "width": "fill", "height": "fill", "padding": "2mm", "gap": "2mm",
             "children": [
-                {"t": "label", "id": "header", "style": {"font": "lg", "color": "fg"},
+                {"type": "label", "id": "header", "style": {"font": "title", "color": "fg"},
                  "text": "Rooms"},
                 {
-                    "t": "row", "id": "rooms", "w": "fill", "h": "fill",
-                    "scroll": "x", "snap": "child",
+                    "type": "row", "id": "rooms", "width": "fill", "height": "fill",
+                    "scroll": "x", "scroll_snap": "child",
                     "children": [room_card(*r) for r in ROOMS],
                 },
             ],

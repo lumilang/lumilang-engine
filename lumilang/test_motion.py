@@ -55,14 +55,14 @@ class TestModelHolds(unittest.TestCase):
     def test_epaper_is_still(self):
         for d in ("grey", "mono", "palette"):
             for role in M.ROLES:
-                self.assertEqual(M.motion_for(role, d, 1000), (0, "step"), (d, role))
+                self.assertEqual(M.motion_for(role, d, 1000), (0, "step_end"), (d, role))
             self.assertEqual(M.ambient_kinds(d), [])
             self.assertEqual(M.flow_loop_ms(d, 1.0), 0)
 
     def test_colour_animates(self):
         self.assertEqual(M.motion_for("value", "colour"), (300, "ease_out"))
         self.assertEqual(M.motion_for("state", "colour"), (180, "ease_out"))
-        self.assertEqual(M.motion_for("history", "colour"), (0, "step"))
+        self.assertEqual(M.motion_for("history", "colour"), (0, "step_end"))
         self.assertEqual(M.ambient_kinds("colour"), ["flow"])
 
     def test_follow_is_the_period_capped(self):
@@ -86,18 +86,17 @@ class TestModelHolds(unittest.TestCase):
 
     def test_schema_transition_props_match(self):
         schema = json.loads((HERE / "lumilang.schema.json").read_text())
-        self.assertEqual(schema["$defs"]["transition"]["properties"]["prop"]["enum"],
+        self.assertEqual(schema["$defs"]["transition_property"]["enum"],
                          M.TRANSITION_PROPS)
-        self.assertNotIn("ms", schema["$defs"]["transition"].get("required", []))
 
     def test_schema_ease_matches(self):
         ease = json.loads((HERE / "lumilang.schema.json").read_text())["$defs"]["ease"]["oneOf"][1]
-        self.assertEqual(ease["properties"]["curve"]["enum"], M.CURVES)
-        self.assertEqual(ease["properties"]["ms"]["maximum"], M.EASE_CAP_MS)
+        self.assertEqual(ease["properties"]["timing_function"]["enum"], M.CURVES)
+        self.assertEqual(ease["properties"]["duration"]["maximum"], M.EASE_CAP_MS)
 
     def test_schema_cap_matches(self):
         schema = json.loads((HERE / "lumilang.schema.json").read_text())
-        self.assertEqual(schema["$defs"]["transition"]["properties"]["ms"]["maximum"],
+        self.assertEqual(schema["$defs"]["transition_duration"]["maximum"],
                          M.DATA["transition_cap_ms"])
 
 

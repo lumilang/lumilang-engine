@@ -458,7 +458,7 @@ def test_contrast(fail):
     # role is in the dump: the box height cannot tell 17 px from 22 px.
     accent_title = uicheck.check_contrast(_contrast_screen("#ffa66b", "#211c18", h=26, font="title"))
     if any(f.level == "error" for f in accent_title):
-        fail("accent on surface1 is Lc 64, which passes the title floor of 60")
+        fail("accent on surface_1 is Lc 64, which passes the title floor of 60")
     accent_body = uicheck.check_contrast(_contrast_screen("#ffa66b", "#211c18", h=26, font="body"))
     if not any(f.where == "line" for f in accent_body):
         fail("the same Lc 64 pair as *body* text is under 75 and must fail")
@@ -727,7 +727,7 @@ def test_margin_is_one_number(fail):
     # `each` is declared identically on every node_* branch that carries it
     # (box/row/col/button); node_box is as good a source as any of them.
     each = schema["$defs"]["node_box"]["properties"]["each"]["properties"]
-    if each["margin"]["default"] != uicheck.LAZY_MARGIN_ROWS:
+    if each["overscan"]["default"] != uicheck.LAZY_MARGIN_ROWS:
         fail(f"the schema's default margin "
              f"({each['margin']['default']}) and uicheck's "
              f"LAZY_MARGIN_ROWS ({uicheck.LAZY_MARGIN_ROWS}) are two copies "
@@ -742,7 +742,7 @@ def test_contrast_gradient(fail):
     being looked at. @req UI-40
     """
     # A ground that varies, graded at the end that grades worst. The document
-    # this models is a label on a `bg`/`bg_to` ramp: reading only `bg` sees Lc
+    # this models is a label on a `background_color`/`gradient_to` ramp: reading only `background_color` sees Lc
     # 98 and passes it, while the far end of the same node's own extent is Lc
     # 34 and unreadable. @req UI-40
     ramp = uicheck.check_contrast(_contrast_screen("#f7efef", "#181008", bg2="#ceb2a5"))

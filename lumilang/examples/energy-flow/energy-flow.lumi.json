@@ -1,11 +1,11 @@
 {
   "lumilang": 1,
   "id": "energy_flow",
-  "styles": {
+  "classes": {
     "node": {
-      "bg": "surface2",
-      "radius": "3mm",
-      "pad": "2mm"
+      "background_color": "surface_2",
+      "border_radius": "3mm",
+      "padding": "2mm"
     },
     "cap": {
       "color": "muted",
@@ -17,23 +17,23 @@
     }
   },
   "root": {
-    "t": "col",
-    "w": "fill",
-    "h": "fill",
+    "type": "col",
+    "width": "fill",
+    "height": "fill",
     "style": {
       "route_gap": "2.5mm",
-      "pad": "3mm",
+      "padding": "3mm",
       "gap": "3mm"
     },
-    "justify": "between",
+    "justify": "space_between",
     "align": "center",
     "children": [
       {
-        "t": "line",
+        "type": "line",
         "id": "solar_link",
         "style": {
-          "line_color": "warn",
-          "line_w": "0.5mm"
+          "stroke_color": "warn",
+          "stroke_width": "0.5mm"
         },
         "route": {
           "from": "solar.s",
@@ -50,11 +50,11 @@
         }
       },
       {
-        "t": "line",
+        "type": "line",
         "id": "mains_link",
         "style": {
-          "line_color": "cool",
-          "line_w": "0.7mm"
+          "stroke_color": "cool",
+          "stroke_width": "0.7mm"
         },
         "route": {
           "from": "mains.s",
@@ -71,11 +71,11 @@
         }
       },
       {
-        "t": "line",
+        "type": "line",
         "id": "batt_link",
         "style": {
-          "line_color": "ok",
-          "line_w": "0.4mm"
+          "stroke_color": "ok",
+          "stroke_width": "0.4mm"
         },
         "route": {
           "from": "batt.s",
@@ -92,27 +92,27 @@
         }
       },
       {
-        "t": "row",
-        "w": "fill",
-        "h": "14mm",
+        "type": "row",
+        "width": "fill",
+        "height": "14mm",
         "gap": "2mm",
         "children": [
           {
-            "t": "col",
+            "type": "col",
             "id": "solar",
-            "s": "node",
+            "class": "node",
             "grow": 1,
             "gap": "1mm",
             "align": "center",
             "children": [
               {
-                "t": "label",
-                "s": "cap",
+                "type": "label",
+                "class": "cap",
                 "text": "Solar"
               },
               {
-                "t": "label",
-                "s": "num",
+                "type": "label",
+                "class": "num",
                 "text": {
                   "$": "solar_txt"
                 }
@@ -120,21 +120,21 @@
             ]
           },
           {
-            "t": "col",
+            "type": "col",
             "id": "mains",
-            "s": "node",
+            "class": "node",
             "grow": 1,
             "gap": "1mm",
             "align": "center",
             "children": [
               {
-                "t": "label",
-                "s": "cap",
+                "type": "label",
+                "class": "cap",
                 "text": "Grid"
               },
               {
-                "t": "label",
-                "s": "num",
+                "type": "label",
+                "class": "num",
                 "text": {
                   "$": "mains_txt"
                 }
@@ -142,21 +142,21 @@
             ]
           },
           {
-            "t": "col",
+            "type": "col",
             "id": "batt",
-            "s": "node",
+            "class": "node",
             "grow": 1,
             "gap": "1mm",
             "align": "center",
             "children": [
               {
-                "t": "label",
-                "s": "cap",
+                "type": "label",
+                "class": "cap",
                 "text": "Battery"
               },
               {
-                "t": "label",
-                "s": "num",
+                "type": "label",
+                "class": "num",
                 "text": {
                   "$": "batt_txt"
                 }
@@ -166,25 +166,25 @@
         ]
       },
       {
-        "t": "col",
+        "type": "col",
         "id": "house",
-        "w": "40mm",
+        "width": "40mm",
         "style": {
-          "bg": "surface3",
-          "radius": "3mm",
-          "pad": "2mm"
+          "background_color": "surface_3",
+          "border_radius": "3mm",
+          "padding": "2mm"
         },
         "align": "center",
         "gap": "1mm",
         "children": [
           {
-            "t": "label",
-            "s": "cap",
+            "type": "label",
+            "class": "cap",
             "text": "House"
           },
           {
-            "t": "label",
-            "s": "num",
+            "type": "label",
+            "class": "num",
             "text": {
               "$": "house_txt"
             }

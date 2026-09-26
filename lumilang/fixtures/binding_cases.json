@@ -5,12 +5,12 @@
    "lumilang": 1,
    "id": "b",
    "root": {
-    "t": "box",
-    "w": "fill",
-    "h": "fill",
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
     "children": [
      {
-      "t": "repeat",
+      "type": "repeat",
       "count": 3,
       "binding": {
        "name": {
@@ -19,7 +19,7 @@
       },
       "children": [
        {
-        "t": "label",
+        "type": "label",
         "id": "l",
         "text": {
          "$": "name"
@@ -45,12 +45,12 @@
    "lumilang": 1,
    "id": "b",
    "root": {
-    "t": "box",
-    "w": "fill",
-    "h": "fill",
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
     "children": [
      {
-      "t": "repeat",
+      "type": "repeat",
       "count": 3,
       "binding": {
        "verb": {
@@ -59,7 +59,7 @@
       },
       "children": [
        {
-        "t": "button",
+        "type": "button",
         "id": "k",
         "text": "go",
         "on": {
@@ -90,12 +90,12 @@
    "lumilang": 1,
    "id": "b",
    "root": {
-    "t": "box",
-    "w": "fill",
-    "h": "fill",
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
     "children": [
      {
-      "t": "repeat",
+      "type": "repeat",
       "count": 3,
       "binding": {
        "name": {
@@ -104,7 +104,7 @@
       },
       "children": [
        {
-        "t": "label",
+        "type": "label",
         "id": "l",
         "text": {
          "$": "nme"
@@ -130,10 +130,10 @@
    "lumilang": 1,
    "id": "b",
    "root": {
-    "t": "col",
+    "type": "col",
     "children": [
      {
-      "t": "repeat",
+      "type": "repeat",
       "count": 1,
       "binding": {
        "name": {
@@ -142,7 +142,7 @@
       },
       "children": [
        {
-        "t": "label",
+        "type": "label",
         "id": "l",
         "text": {
          "$": "name"
@@ -151,7 +151,7 @@
       ]
      },
      {
-      "t": "label",
+      "type": "label",
       "id": "o",
       "text": {
        "$": "name"
@@ -173,12 +173,12 @@
    "lumilang": 1,
    "id": "b",
    "root": {
-    "t": "box",
-    "w": "fill",
-    "h": "fill",
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
     "children": [
      {
-      "t": "repeat",
+      "type": "repeat",
       "count": 3,
       "binding": {
        "name": {
@@ -187,7 +187,7 @@
       },
       "children": [
        {
-        "t": "label",
+        "type": "label",
         "id": "l",
         "text": {
          "$": "name"
@@ -212,12 +212,12 @@
    "lumilang": 1,
    "id": "b",
    "root": {
-    "t": "box",
-    "w": "fill",
-    "h": "fill",
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
     "children": [
      {
-      "t": "repeat",
+      "type": "repeat",
       "count": 3,
       "binding": {
        "name": {
@@ -226,10 +226,10 @@
       },
       "children": [
        {
-        "t": "box",
+        "type": "box",
         "id": "b",
-        "w": 10,
-        "h": {
+        "width": 10,
+        "height": {
          "expr": "name*2"
         }
        }
@@ -253,12 +253,12 @@
    "lumilang": 1,
    "id": "b",
    "root": {
-    "t": "box",
-    "w": "fill",
-    "h": "fill",
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
     "children": [
      {
-      "t": "repeat",
+      "type": "repeat",
       "count": 3,
       "binding": {
        "lv": {
@@ -267,10 +267,10 @@
       },
       "children": [
        {
-        "t": "box",
+        "type": "box",
         "id": "b",
-        "w": 10,
-        "h": {
+        "width": 10,
+        "height": {
          "expr": "lv*2"
         }
        }

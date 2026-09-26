@@ -7,7 +7,7 @@
 
 /* --------------------------------------------------------------- styles --- */
 
-/* Depth is a tint, and a panel with no `surface2` has none. The substitute is a
+/* Depth is a tint, and a panel with no `surface_2` has none. The substitute is a
  * hairline, put on HERE because a document that had to know its panel would not
  * be a LumiLang document. Skipped if the document set a border. @req UI-11 */
 static void hairline_if_no_ladder(const ctx_t *c, lv_obj_t *o, lumiv_t st,
@@ -20,7 +20,7 @@ static void hairline_if_no_ladder(const ctx_t *c, lv_obj_t *o, lumiv_t st,
      * the label build() makes for it - so without this every digit gets a
      * frame. */
     if (lv_obj_check_type(o, &lv_label_class)) return;
-    if (lumiv_ok(st) && lumiv_ok(patched_in(c, st, when, LUMIK_BORDER_W))) return;
+    if (lumiv_ok(st) && lumiv_ok(patched_in(c, st, when, LUMIK_BORDER_WIDTH))) return;
     lv_obj_set_style_border_width(o, 1, LV_PART_MAIN);
     lv_obj_set_style_border_color(o, lumilang_token("outline"), LV_PART_MAIN);
     lv_obj_set_style_border_opa(o, LV_OPA_COVER, LV_PART_MAIN);
@@ -30,12 +30,13 @@ static void hairline_if_no_ladder(const ctx_t *c, lv_obj_t *o, lumiv_t st,
  * about what a class may say. lumilang/test_lumilang.py holds them equal. @req UI-19
  */
 static const unsigned char STYLE_PAINT_ID[] = {
-    LUMIK_BG, LUMIK_BG_TO, LUMIK_BG_AXIS, LUMIK_COLOR, LUMIK_BORDER, LUMIK_BORDER_W, LUMIK_RADIUS,
-    LUMIK_PAD, LUMIK_OPA, LUMIK_FONT,
-    LUMIK_ARC_COLOR, LUMIK_ARC_BG, LUMIK_ARC_W, LUMIK_ARC_FROM, LUMIK_ARC_TO, LUMIK_ARC_KNOB,
+    LUMIK_BACKGROUND_COLOR, LUMIK_GRADIENT_TO, LUMIK_GRADIENT_DIRECTION, LUMIK_COLOR,
+    LUMIK_BORDER_COLOR, LUMIK_BORDER_WIDTH, LUMIK_BORDER_RADIUS,
+    LUMIK_PADDING, LUMIK_OPACITY, LUMIK_FONT,
+    LUMIK_ARC_COLOR, LUMIK_TRACK_COLOR, LUMIK_ARC_WIDTH, LUMIK_FROM, LUMIK_TO, LUMIK_ARC_KNOB,
     LUMIK_ARC_MODE,
-    LUMIK_SCALE_COLOR, LUMIK_SCALE_W, LUMIK_SCALE_TICK_LEN,
-    LUMIK_LINE_COLOR, LUMIK_LINE_W, LUMIK_FILL_COLOR,
+    LUMIK_SCALE_COLOR, LUMIK_SCALE_WIDTH, LUMIK_SCALE_TICK_LENGTH,
+    LUMIK_STROKE_COLOR, LUMIK_STROKE_WIDTH, LUMIK_FILL_COLOR,
 };
 #define N_STYLE_PAINT (sizeof(STYLE_PAINT_ID) / sizeof(STYLE_PAINT_ID[0]))
 
@@ -60,18 +61,18 @@ static bool is_style_paint_key(int key)
 /* A two-stop fill gradient, written as `bg_grad_color`/`bg_grad_dir` - style
  * values - rather than the `bg_grad` descriptor LVGL would have to own, which
  * is what holds the cost to two properties on the object. On a `bar` or
- * `slider` it paints the INDICATOR, the fill whose extent is the value; `bg`
+ * `slider` it paints the INDICATOR, the fill whose extent is the value; `background_color`
  * goes on painting the box behind it (SPEC.md section 5). @req UI-40 */
 static void apply_grad_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
 {
-    lumiv_t v = patched_in(c, st, when, LUMIK_BG_TO);
+    lumiv_t v = patched_in(c, st, when, LUMIK_GRADIENT_TO);
     if (!lumiv_ok(v)) return;
 
     /* A 1-bit panel has no value between its inks, so the ramp is a flat fill
      * there and SPEC.md section 10 requires that be named, not taken quietly.
      * `grey` and `palette` keep it - they have levels to spend. @req UI-40 */
     if (lumilang_theme_cfg()->display == LUMILANG_DISPLAY_MONO) {
-        LUMILOG(W, 55, "bg_to: a mono panel has no ramp to draw; "
+        LUMILOG(W, 55, "gradient_to: a mono panel has no ramp to draw; "
                       "the fill is flat");
         c->rep->ignored_props++;
         return;
@@ -80,10 +81,16 @@ static void apply_grad_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
     lv_style_selector_t part = (lv_obj_check_type(o, &lv_bar_class) ||
                                 lv_obj_check_type(o, &lv_slider_class))
                                ? LV_PART_INDICATOR : LV_PART_MAIN;
-    lumiv_t ax = patched_in(c, st, when, LUMIK_BG_AXIS);
+    lumiv_t ax = patched_in(c, st, when, LUMIK_GRADIENT_DIRECTION);
     lv_obj_set_style_bg_grad_color(o, token_of(v), part);
-    lv_obj_set_style_bg_grad_dir(o, lumiv_ok(ax) && lumiv_vocab(ax) == LUMIVV_V
+    lv_obj_set_style_bg_grad_dir(o, lumiv_ok(ax) && lumiv_vocab(ax) == LUMIVV_TO_BOTTOM
                                     ? LV_GRAD_DIR_VER : LV_GRAD_DIR_HOR, part);
+}
+
+/* Opacity is a percentage; clamped, since the cast to lv_opa_t would wrap. */
+static lv_opa_t opa_of_percent(int32_t pct)
+{
+    return (lv_opa_t) (((pct < 0 ? 0 : pct > 100 ? 100 : pct) * 255 + 50) / 100);
 }
 
 /* Every read goes through patched(), so a class carries its own breakpoints as
@@ -93,27 +100,27 @@ static void apply_style_obj(ctx_t *c, lv_obj_t *o, lumiv_t st)
 {
     lumiv_t when = lumiv_get(st, LUMIK_WHEN);
     lumiv_t v;
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BG))) {
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BACKGROUND_COLOR))) {
         lv_obj_set_style_bg_color(o, token_of(v), LV_PART_MAIN);
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
         hairline_if_no_ladder(c, o, st, when, lumiv_vocab(v));
     }
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_COLOR)))
         lv_obj_set_style_text_color(o, token_of(v), LV_PART_MAIN);
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER)))
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_COLOR)))
         lv_obj_set_style_border_color(o, token_of(v), LV_PART_MAIN);
     /* length_of(): device pixels or millimetres, never a percentage. #65. */
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_W)))
-        lv_obj_set_style_border_width(o, length_of(c, v, LUMIK_BORDER_W, "style", 0),
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_WIDTH)))
+        lv_obj_set_style_border_width(o, length_of(c, v, LUMIK_BORDER_WIDTH, "style", 0),
                                       LV_PART_MAIN);
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_RADIUS)))
-        lv_obj_set_style_radius(o, length_of(c, v, LUMIK_RADIUS, "style", 0),
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_RADIUS)))
+        lv_obj_set_style_radius(o, length_of(c, v, LUMIK_BORDER_RADIUS, "style", 0),
                                 LV_PART_MAIN);
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_PAD)))
-        lv_obj_set_style_pad_all(o, length_of(c, v, LUMIK_PAD, "style", 0),
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_PADDING)))
+        lv_obj_set_style_pad_all(o, length_of(c, v, LUMIK_PADDING, "style", 0),
                                  LV_PART_MAIN);
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_OPA)))
-        lv_obj_set_style_opa(o, (lv_opa_t) lumiv_int(v, 0), LV_PART_MAIN);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_OPACITY)))
+        lv_obj_set_style_opa(o, opa_of_percent(lumiv_int(v, 100)), LV_PART_MAIN);
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_FONT))) {
         const lv_font_t *f = font_role_v(scaled_role_v(lumiv_vocab(v)));
         if (f) lv_obj_set_style_text_font(o, f, LV_PART_MAIN);
@@ -152,7 +159,7 @@ static void apply_style_ctx(ctx_t *c, lumiv_t st)
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ROUTE_GAP)))
         c->route_gap = length_of(c, v, LUMIK_ROUTE_GAP, "style", c->route_gap);
     /* `clip_want` alone - no lv_style_t property, no `o` needed here; build()
-     * reads it back once every class in this node's own `s` list has
+     * reads it back once every class in this node's own `class` list has
      * applied, and turns it into a flag on `o` (set_clip_flag()). @req
      * UI-48 */
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_CLIP)))

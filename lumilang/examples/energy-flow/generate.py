@@ -24,10 +24,10 @@ SOURCES = [("solar", "Solar", 4000, "0.5mm", "warn"),
 
 
 def source(id_, label):
-    return {"t": "col", "id": id_, "s": "node", "grow": 1, "gap": "1mm",
+    return {"type": "col", "id": id_, "class": "node", "grow": 1, "gap": "1mm",
             "align": "center",
-            "children": [{"t": "label", "s": "cap", "text": label},
-                         {"t": "label", "s": "num",
+            "children": [{"type": "label", "class": "cap", "text": label},
+                         {"type": "label", "class": "num",
                           "text": {"$": f"{id_}_txt"}}]}
 
 
@@ -35,7 +35,7 @@ def link(id_, peak, width, token):
     """One source's link into the house, listed before both elements it
     joins so it paints under them. `count` is the particle count at the
     TOP of the bound range, not a fixed number."""
-    return {"t": "line", "id": f"{id_}_link", "style": {"line_color": token, "line_w": width},
+    return {"type": "line", "id": f"{id_}_link", "style": {"stroke_color": token, "stroke_width": width},
             "route": {"from": f"{id_}.s", "to": "house.n"},
             "motion": {"kind": "flow", "count": 3,
                        "value": {"$": f"{id_}_w", "min": 0, "max": peak}}}
@@ -43,29 +43,29 @@ def link(id_, peak, width, token):
 
 def build_doc():
     styles = {
-        "node": {"bg": "surface2", "radius": "3mm", "pad": "2mm"},
+        "node": {"background_color": "surface_2", "border_radius": "3mm", "padding": "2mm"},
         "cap": {"color": "muted", "font": "caption"},
         "num": {"color": "fg", "font": "title"},
     }
     links = [link(id_, peak, width, token) for id_, _, peak, width, token in SOURCES]
     return {
-        "lumilang": 1, "id": "energy_flow", "styles": styles,
+        "lumilang": 1, "id": "energy_flow", "classes": styles,
         "root": {
             # route_gap set once, inherited by everything inside.
-            "t": "col", "w": "fill", "h": "fill",
-            "style": {"route_gap": "2.5mm", "pad": "3mm", "gap": "3mm"},
-            "justify": "between", "align": "center",
+            "type": "col", "width": "fill", "height": "fill",
+            "style": {"route_gap": "2.5mm", "padding": "3mm", "gap": "3mm"},
+            "justify": "space_between", "align": "center",
             "children": links + [
                 # The row states its own height: a container whose height
                 # is its content and whose children fill it has nothing to
                 # measure.
-                {"t": "row", "w": "fill", "h": "14mm", "gap": "2mm",
+                {"type": "row", "width": "fill", "height": "14mm", "gap": "2mm",
                  "children": [source(i, label) for i, label, _, _, _ in SOURCES]},
-                {"t": "col", "id": "house", "w": "40mm",
-                 "style": {"bg": "surface3", "radius": "3mm", "pad": "2mm"},
+                {"type": "col", "id": "house", "width": "40mm",
+                 "style": {"background_color": "surface_3", "border_radius": "3mm", "padding": "2mm"},
                  "align": "center", "gap": "1mm",
-                 "children": [{"t": "label", "s": "cap", "text": "House"},
-                              {"t": "label", "s": "num",
+                 "children": [{"type": "label", "class": "cap", "text": "House"},
+                              {"type": "label", "class": "num",
                                "text": {"$": "house_txt"}}]},
             ],
         },

@@ -1,56 +1,56 @@
 {
   "lumilang": 1,
   "id": "line_gauge",
-  "styles": {
+  "classes": {
     "tick": {
-      "line_color": "outline",
-      "line_w": 1
+      "stroke_color": "outline",
+      "stroke_width": 1
     }
   },
   "root": {
-    "t": "col",
-    "w": "fill",
-    "h": "fill",
-    "pad": "1.5mm",
+    "type": "col",
+    "width": "fill",
+    "height": "fill",
+    "padding": "1.5mm",
     "gap": "1mm",
     "children": [
       {
-        "t": "label",
+        "type": "label",
         "id": "title",
         "style": {
-          "font": "lg",
+          "font": "title",
           "color": "fg"
         },
         "text": "Tank level"
       },
       {
-        "t": "col",
-        "w": "fill",
+        "type": "col",
+        "width": "fill",
         "gap": "0.8mm",
         "style": {
-          "bg": "surface",
-          "radius": "1.5mm",
-          "pad": "1.2mm"
+          "background_color": "surface_1",
+          "border_radius": "1.5mm",
+          "padding": "1.2mm"
         },
         "children": [
           {
-            "t": "bar",
+            "type": "bar",
             "id": "level",
-            "w": "fill",
-            "h": 12,
+            "width": "fill",
+            "height": 12,
             "value": 68
           },
           {
-            "t": "row",
-            "w": "fill",
-            "h": "hug",
+            "type": "row",
+            "width": "fill",
+            "height": "hug",
             "align": "center",
-            "justify": "between",
+            "justify": "space_between",
             "children": [
               {
-                "t": "line",
-                "w": 4,
-                "h": "3mm",
+                "type": "line",
+                "width": 4,
+                "height": "3mm",
                 "points": [
                   [
                     50,
@@ -61,12 +61,12 @@
                     100
                   ]
                 ],
-                "s": "tick"
+                "class": "tick"
               },
               {
-                "t": "line",
-                "w": 4,
-                "h": "3mm",
+                "type": "line",
+                "width": 4,
+                "height": "3mm",
                 "points": [
                   [
                     50,
@@ -77,12 +77,12 @@
                     100
                   ]
                 ],
-                "s": "tick"
+                "class": "tick"
               },
               {
-                "t": "line",
-                "w": 4,
-                "h": "3mm",
+                "type": "line",
+                "width": 4,
+                "height": "3mm",
                 "points": [
                   [
                     50,
@@ -93,12 +93,12 @@
                     100
                   ]
                 ],
-                "s": "tick"
+                "class": "tick"
               },
               {
-                "t": "line",
-                "w": 4,
-                "h": "3mm",
+                "type": "line",
+                "width": 4,
+                "height": "3mm",
                 "points": [
                   [
                     50,
@@ -109,12 +109,12 @@
                     100
                   ]
                 ],
-                "s": "tick"
+                "class": "tick"
               },
               {
-                "t": "line",
-                "w": 4,
-                "h": "3mm",
+                "type": "line",
+                "width": 4,
+                "height": "3mm",
                 "points": [
                   [
                     50,
@@ -125,12 +125,12 @@
                     100
                   ]
                 ],
-                "s": "tick"
+                "class": "tick"
               },
               {
-                "t": "line",
-                "w": 4,
-                "h": "3mm",
+                "type": "line",
+                "width": 4,
+                "height": "3mm",
                 "points": [
                   [
                     50,
@@ -141,12 +141,12 @@
                     100
                   ]
                 ],
-                "s": "tick"
+                "class": "tick"
               },
               {
-                "t": "line",
-                "w": 4,
-                "h": "3mm",
+                "type": "line",
+                "width": 4,
+                "height": "3mm",
                 "points": [
                   [
                     50,
@@ -157,12 +157,12 @@
                     100
                   ]
                 ],
-                "s": "tick"
+                "class": "tick"
               },
               {
-                "t": "line",
-                "w": 4,
-                "h": "3mm",
+                "type": "line",
+                "width": 4,
+                "height": "3mm",
                 "points": [
                   [
                     50,
@@ -173,12 +173,12 @@
                     100
                   ]
                 ],
-                "s": "tick"
+                "class": "tick"
               },
               {
-                "t": "line",
-                "w": 4,
-                "h": "3mm",
+                "type": "line",
+                "width": 4,
+                "height": "3mm",
                 "points": [
                   [
                     50,
@@ -189,7 +189,7 @@
                     100
                   ]
                 ],
-                "s": "tick"
+                "class": "tick"
               }
             ]
           }

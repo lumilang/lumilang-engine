@@ -49,15 +49,15 @@ def fail(msg):
 def doc(style=None, points=None):
     """One 60x60 diagonal line, optionally carrying a style class or a
     different `points` array."""
-    node = {"t": "line", "id": "ln", "w": 60, "h": 60,
+    node = {"type": "line", "id": "ln", "width": 60, "height": 60,
             "points": points or [[0, 0], [100, 100]]}
     if style is not None:
-        node["s"] = "probe"
+        node["class"] = "probe"
     d = {"lumilang": 1, "id": "line_probe",
-         "root": {"t": "col", "align": "center", "justify": "center",
+         "root": {"type": "col", "align": "center", "justify": "center",
                   "children": [node]}}
     if style is not None:
-        d["styles"] = {"probe": style}
+        d["classes"] = {"probe": style}
     return d
 
 
@@ -100,10 +100,10 @@ def sendable(tmp, name, document):
 
 # (name, style class, SAME as the bare line?)
 CASES = [
-    ("color_default", {"line_color": "outline"}, True),
-    ("color_changed", {"line_color": "danger"}, False),
-    ("width_default", {"line_w": 2}, True),
-    ("width_thick", {"line_w": 10}, False),
+    ("color_default", {"stroke_color": "outline"}, True),
+    ("color_changed", {"stroke_color": "danger"}, False),
+    ("width_default", {"stroke_width": 2}, True),
+    ("width_thick", {"stroke_width": 10}, False),
 ]
 
 
@@ -135,16 +135,16 @@ def box_doc(node, probe_id, w=100, h=100, styles=None):
     `test_paint()`'s style cases; `doc_route()`'s three children are too,
     for its own two-anchor case)."""
     d = {"lumilang": 1, "id": probe_id,
-         "root": {"t": "box", "w": w, "h": h, "children": [node]}}
+         "root": {"type": "box", "width": w, "height": h, "children": [node]}}
     if styles is not None:
-        d["styles"] = styles
+        d["classes"] = styles
     return d
 
 
-def doc_ticks(count=4, from_deg=0, to_deg=0, inner=50, outer=90):
+def doc_ticks(count=4, from_deg=0, to_deg=0, inner=25, outer=45):
     """A dial ring, on its own (no needle) - `ticks`' own third alternative
     to `points`/`needle`. @req UI-32"""
-    node = {"t": "line", "id": "tk", "w": 100, "h": 100,
+    node = {"type": "line", "id": "tk", "width": 100, "height": 100,
             "ticks": {"count": count, "from": from_deg, "to": to_deg,
                       "inner": inner, "outer": outer}}
     return box_doc(node, "ticks_probe")
@@ -198,10 +198,10 @@ def test_points(tmp):
              "must refuse it (schema minItems: 2)")
 
 
-def doc_needle(value=50, length=90, from_deg=0, to_deg=270):
+def doc_needle(value=50, length=45, from_deg=0, to_deg=270):
     """A needle: `needle` is a line's second alternative to `points` -
     always exactly 2 points, computed from a bound value. @req UI-32"""
-    node = {"t": "line", "id": "nd", "w": 100, "h": 100,
+    node = {"type": "line", "id": "nd", "width": 100, "height": 100,
             "needle": {"value": value, "length": length,
                        "from": from_deg, "to": to_deg}}
     return box_doc(node, "needle_probe")
@@ -224,7 +224,7 @@ def test_needle(tmp):
 def doc_trend(count=8):
     """A trend: the fourth alternative, its own point count read from the
     document rather than the schema's worst case. @req UI-32"""
-    node = {"t": "line", "id": "tr", "w": 100, "h": 60,
+    node = {"type": "line", "id": "tr", "width": 100, "height": 60,
             "poc_trend": {"value": {"$": "reading"}, "count": count,
                       "min": 0, "max": 100}}
     return box_doc(node, "trend_probe", h=60)
@@ -276,11 +276,11 @@ def doc_route(bw=20):
     line, its points supplied by the router rather than the document, and
     (unlike the other four kinds) re-supplied on every route refresh, not
     just once at build. @req UI-32"""
-    a = {"t": "box", "id": "a", "w": 20, "h": 20}
-    b = {"t": "box", "id": "b", "w": bw, "h": 20}
-    line = {"t": "line", "id": "rt", "route": {"from": "a.e", "to": "b.w"}}
+    a = {"type": "box", "id": "a", "width": 20, "height": 20}
+    b = {"type": "box", "id": "b", "width": bw, "height": 20}
+    line = {"type": "line", "id": "rt", "route": {"from": "a.e", "to": "b.w"}}
     return {"lumilang": 1, "id": "route_probe",
-            "root": {"t": "row", "w": 200, "h": 100, "justify": "between",
+            "root": {"type": "row", "width": 200, "height": 100, "justify": "space_between",
                      "align": "center", "children": [line, a, b]}}
 
 
@@ -304,7 +304,7 @@ def test_route(tmp):
 def doc_each(count=6):
     """Two literal bottom corners plus one `each`-generated wave - the
     tank's own shape, without the tank. @req UI-43"""
-    node = {"t": "line", "id": "ln", "w": 60, "h": 60,
+    node = {"type": "line", "id": "ln", "width": 60, "height": 60,
             "points": [[0, 100],
                        {"each": {"count": count,
                                  "x": {"expr": "i/(total-1)*100"},
@@ -329,8 +329,8 @@ def test_points_each(tmp):
 
 
 def doc_fill(points, fill_color="danger", line_color="outline", w=80, h=80):
-    node = {"t": "polygon", "id": "ln", "w": w, "h": h, "points": points, "s": "probe"}
-    style = {"line_color": line_color}
+    node = {"type": "polygon", "id": "ln", "width": w, "height": h, "points": points, "class": "probe"}
+    style = {"stroke_color": line_color}
     if fill_color is not None:
         style["fill_color"] = fill_color
     return box_doc(node, "fill_probe", w=w, h=h, styles={"probe": style})
@@ -366,7 +366,7 @@ def test_fill_general(tmp):
 
 
 def test_fill_decoupled_color(tmp):
-    """`fill_color` and `line_color` must be independently readable -
+    """`fill_color` and `stroke_color` must be independently readable -
     UI-43's first-draft `poc_fill` boolean always painted both with one
     colour. @req UI-43"""
     same = render(tmp, "fill_same_color",
@@ -387,16 +387,16 @@ def test_fill_decoupled_color(tmp):
 def shape_doc(*nodes, styles=None):
     """Shapes stacked in one 100x100 box, so a pixel is one coordinate unit."""
     d = {"lumilang": 1, "id": "shape_probe",
-         "root": {"t": "box", "w": 100, "h": 100, "children": list(nodes)}}
+         "root": {"type": "box", "width": 100, "height": 100, "children": list(nodes)}}
     if styles is not None:
-        d["styles"] = styles
+        d["classes"] = styles
     return d
 
 
 def shape(t, points, s=None, **extra):
-    node = dict({"t": t, "w": 100, "h": 100, "points": points}, **extra)
+    node = dict({"type": t, "width": 100, "height": 100, "points": points}, **extra)
     if s:
-        node["s"] = s
+        node["class"] = s
     return node
 
 
@@ -420,11 +420,11 @@ def test_polygon(tmp):
     same(tmp, "line_never_fills", shape_doc(shape("line", TRI, "f"), styles=fills),
          shape_doc(shape("line", TRI)), "a line whose class carries `fill_color` drew a fill")
     bare = render(tmp, "polygon_bare", shape_doc(shape("polygon", TRI)))
-    empty = render(tmp, "polygon_empty", shape_doc({"t": "box", "w": 100, "h": 100}))
+    empty = render(tmp, "polygon_empty", shape_doc({"type": "box", "width": 100, "height": 100}))
     if bare is not None and bare == empty:
         fail("a polygon with no class drew nothing: it must fill by default")
-    styles = {"f": {"fill_color": "danger"}, "fo": {"fill_color": "danger", "line_color": "ok"},
-              "o": {"line_color": "ok"}}
+    styles = {"f": {"fill_color": "danger"}, "fo": {"fill_color": "danger", "stroke_color": "ok"},
+              "o": {"stroke_color": "ok"}}
     filled = render(tmp, "polygon_filled", shape_doc(shape("polygon", TRI, "f"), styles=styles))
     outlined, _ = same(tmp, "polygon_closes",
                        shape_doc(shape("polygon", TRI, "fo"), styles=styles),
@@ -432,7 +432,7 @@ def test_polygon(tmp):
                                  shape("line", TRI + TRI[:1], "o"), styles=styles),
                        "a polygon's outline is not the closed stroke last point to first")
     if filled is not None and filled == outlined:
-        fail("a polygon whose class states `line_color` drew no outline")
+        fail("a polygon whose class states `stroke_color` drew no outline")
 
 
 def colours(tmp, name):
@@ -446,11 +446,11 @@ def test_triangle(tmp):
     """Three points fill as one antialiased triangle; any other unclipped
     polygon with no outline is edged in its fill colour; a clipping box
     keeps both on the plain scanline fill. @req UI-50"""
-    styles = {"f": {"fill_color": "danger"}, "round": {"radius": 20, "clip": True}}
+    styles = {"f": {"fill_color": "danger"}, "round": {"border_radius": 20, "clip": True}}
     quad = TRI + TRI[-1:]
     render(tmp, "tri", shape_doc(shape("polygon", TRI, "f"), styles=styles))
     render(tmp, "tri_quad", shape_doc(shape("polygon", quad, "f"), styles=styles))
-    boxed = {"t": "box", "w": 100, "h": 100, "s": "round"}
+    boxed = {"type": "box", "width": 100, "height": 100, "class": "round"}
     _, clipped = same(tmp, "tri_clipped",
                       shape_doc(dict(boxed, children=[shape("polygon", TRI, "f")]), styles=styles),
                       shape_doc(dict(boxed, children=[shape("polygon", quad, "f")]), styles=styles),
@@ -487,12 +487,12 @@ def test_rotate(tmp):
          shape_doc(shape("line", [[50, 90], [50, 50]])), "a turned polar point is off its circle")
 
 
-DOT = {"t": "box", "s": "dot", "w": 10, "h": 10}
+DOT = {"type": "box", "class": "dot", "width": 10, "height": 10}
 
 
 def dot_doc(node):
     """A dot over a polygon in a 100x100 box, so a misplaced dot shows. @req UI-51"""
-    return shape_doc(shape("polygon", TRI), node, styles={"dot": {"bg": "danger"}})
+    return shape_doc(shape("polygon", TRI), node, styles={"dot": {"background_color": "danger"}})
 
 
 def test_at(tmp):
@@ -500,7 +500,7 @@ def test_at(tmp):
     [50, 50] is where a centring col puts the same dot."""
     same(tmp, "at_polar", dot_doc(dict(DOT, at={"radius": 40, "angle": 90})),
          dot_doc(dict(DOT, at=[50, 90])), "`at` {radius 40, angle 90} is not where [50, 90] is")
-    col = {"t": "col", "justify": "center", "align": "center", "w": 100, "h": 100, "children": [DOT]}
+    col = {"type": "col", "justify": "center", "align": "center", "width": 100, "height": 100, "children": [DOT]}
     same(tmp, "at_centre", dot_doc(dict(DOT, at=[50, 50])), dot_doc(col),
          "`at: [50, 50]` is not the box's centre")
 
@@ -520,22 +520,22 @@ def test_late_layout(tmp):
     """A shape, a needle and a ring in `fill`/percentage boxes draw what they
     draw at the pixel size those resolve to. @req UI-50"""
     for kind, extra in (("polygon", {"points": TRI, "rotate": 30}),
-                        ("line", {"needle": {"value": 30, "length": 90, "from": 0, "to": 270}}),
-                        ("line", {"ticks": {"count": 6, "inner": 50, "outer": 90}})):
+                        ("line", {"needle": {"value": 30, "length": 45, "from": 0, "to": 270}}),
+                        ("line", {"ticks": {"count": 6, "inner": 25, "outer": 45}})):
         tag = f"late_{kind}_{next(iter(k for k in extra if k != 'rotate'))}"
-        same(tmp, tag, shape_doc(dict({"t": kind, "w": "fill", "h": "50%"}, **extra)),
-             shape_doc(dict({"t": kind, "w": 100, "h": 50}, **extra)),
+        same(tmp, tag, shape_doc(dict({"type": kind, "width": "fill", "height": "50%"}, **extra)),
+             shape_doc(dict({"type": kind, "width": 100, "height": 50}, **extra)),
              f"a {kind} in a fill x 50% box is not the {kind} in the 100x50 box that resolves to")
 
 
 def test_patched_height(tmp):
-    """A shape's bound `h` patches without a rebuild, and its points - a
+    """A shape's bound `height` patches without a rebuild, and its points - a
     box-unit expression among them - follow the new box exactly: no pixel
     lost to the box a re-evaluation reads. @req UI-41 @req UI-50"""
-    node = {"t": "polygon", "w": 80, "h": {"$": "hh"},
+    node = {"type": "polygon", "width": 80, "height": {"$": "hh"},
             "points": [[10, 10], [90, {"expr": "20vh"}], {"radius": 40, "angle": 90}]}
     patched_same(tmp, "patched_h", shape_doc(node), {"hh": 40}, {"hh": 90}, shape_doc(node),
-                 "a polygon whose bound `h` was patched to 90 drew differently from one built at 90")
+                 "a polygon whose bound `height` was patched to 90 drew differently from one built at 90")
     moved = shape_doc(shape("line", [[0, 0], [{"expr": "level"}, 100]]))
     patched_same(tmp, "patched_pt", moved, {"level": 20}, {"level": 100}, moved,
                  "a point patched to 100 drew differently from one built at 100 - the "
@@ -546,19 +546,19 @@ def test_at_late(tmp):
     """`at` in a percentage box, in a patched box, and in a box that hugs
     only `at` children. @req UI-51"""
     def holder(w, h, *kids, **extra):
-        return {"lumilang": 1, "id": "at_probe", "styles": {"dot": {"bg": "danger"}},
-                "root": {"t": "box", "w": 200, "h": 200,
-                         "children": [dict({"t": "box", "w": w, "h": h, "children": list(kids)}, **extra)]}}
+        return {"lumilang": 1, "id": "at_probe", "classes": {"dot": {"background_color": "danger"}},
+                "root": {"type": "box", "width": 200, "height": 200,
+                         "children": [dict({"type": "box", "width": w, "height": h, "children": list(kids)}, **extra)]}}
     dot = dict(DOT, at=[25, 75])
     same(tmp, "at_pct", holder("50%", "50%", dot), holder(100, 100, dot),
          "`at` in a 50% box is not where it is in the 100x100 box that resolves to")
     patched_same(tmp, "at_patched", holder(100, {"$": "hh"}, dot), {"hh": 40}, {"hh": 120},
                  holder(100, 120, dot),
-                 "`at` in a box whose bound `h` was patched to 120 is not where a 120 px box puts it")
-    col = {"lumilang": 1, "id": "at_hug", "styles": {"dot": {"bg": "danger"}},
-           "root": {"t": "col", "w": 100, "h": 100, "justify": "center", "align": "center"}}
+                 "`at` in a box whose bound `height` was patched to 120 is not where a 120 px box puts it")
+    col = {"lumilang": 1, "id": "at_hug", "classes": {"dot": {"background_color": "danger"}},
+           "root": {"type": "col", "width": 100, "height": 100, "justify": "center", "align": "center"}}
     hug = dict(col, root=dict(col["root"], children=[
-        {"t": "box", "w": "hug", "h": "hug", "pad": 10,
+        {"type": "box", "width": "hug", "height": "hug", "padding": 10,
          "children": [dict(DOT, at=[0, 0]), dict(DOT, at=[100, 100])]}]))
     same(tmp, "at_hug", hug, dict(col, root=dict(col["root"], children=[DOT])),
          "a box that hugs only `at` children did not collapse to its padding, "
@@ -566,7 +566,7 @@ def test_at_late(tmp):
 
 
 def doc_wh(points, w=100, h=50):
-    node = {"t": "line", "id": "ln", "w": w, "h": h, "points": points}
+    node = {"type": "line", "id": "ln", "width": w, "height": h, "points": points}
     return box_doc(node, "unit_probe", w=w, h=h)
 
 
@@ -655,7 +655,7 @@ def test_unit_vw_vh_cross_axis(tmp):
 
 
 def doc_state_geom(w=100, h=50):
-    node = {"t": "line", "id": "ln", "w": w, "h": h,
+    node = {"type": "line", "id": "ln", "width": w, "height": h,
             "points": [[0, 0], [{"expr": "level"}, {"expr": "level + 10vw"}]]}
     return box_doc(node, "state_geom_probe", w=w, h=h)
 

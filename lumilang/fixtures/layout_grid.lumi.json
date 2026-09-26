@@ -1,95 +1,95 @@
 {
   "lumilang": 1, "id": "fx_layout_grid",
-  "styles": {"cell": {"bg": "accent", "radius": 0, "pad": 0}, "frame": {"bg": "surface2", "radius": 0, "pad": 0}},
-  "root": { "t": "col", "w": "fill", "h": "fill", "pad": 4, "gap": 4, "align": "start", "justify": "start", "children": [
-      { "t": "row", "id": "gr_cols", "w": "hug", "h": "hug", "pad": 0, "gap": 4, "align": "start", "children": [
+  "classes": {"cell": {"background_color": "accent", "border_radius": 0, "padding": 0}, "frame": {"background_color": "surface_2", "border_radius": 0, "padding": 0}},
+  "root": { "type": "col", "width": "fill", "height": "fill", "padding": 4, "gap": 4, "align": "start", "justify": "start", "children": [
+      { "type": "row", "id": "gr_cols", "width": "hug", "height": "hug", "padding": 0, "gap": 4, "align": "start", "children": [
 
-          { "t": "col", "id": "gr_left", "w": "hug", "h": "hug", "pad": 0, "gap": 4, "children": [
-              { "t": "row", "id": "gr_four", "s": "frame", "w": 112, "h": 64, "pad": 0, "gap": 4, "cols": 4,
+          { "type": "col", "id": "gr_left", "width": "hug", "height": "hug", "padding": 0, "gap": 4, "children": [
+              { "type": "row", "id": "gr_four", "class": "frame", "width": 112, "height": 64, "padding": 0, "gap": 4, "columns": 4,
                 "children": [
-                    {"t": "box", "id": "gr_four_1", "s": "cell"},
-                    {"t": "box", "id": "gr_four_2", "s": "cell"},
-                    {"t": "box", "id": "gr_four_3", "s": "cell"},
-                    {"t": "box", "id": "gr_four_4", "s": "cell"},
-                    {"t": "box", "id": "gr_four_5", "s": "cell"},
-                    {"t": "box", "id": "gr_four_6", "s": "cell"}
+                    {"type": "box", "id": "gr_four_1", "class": "cell"},
+                    {"type": "box", "id": "gr_four_2", "class": "cell"},
+                    {"type": "box", "id": "gr_four_3", "class": "cell"},
+                    {"type": "box", "id": "gr_four_4", "class": "cell"},
+                    {"type": "box", "id": "gr_four_5", "class": "cell"},
+                    {"type": "box", "id": "gr_four_6", "class": "cell"}
                   ] },
 
-              { "t": "row", "id": "gr_span", "s": "frame", "w": 112, "h": 64, "pad": 0, "gap": 4, "cols": 4,
+              { "type": "row", "id": "gr_span", "class": "frame", "width": 112, "height": 64, "padding": 0, "gap": 4, "columns": 4,
                 "children": [
-                    {"t": "box", "id": "gr_span_1", "s": "cell"},
-                    {"t": "box", "id": "gr_span_2", "span": 2, "s": "cell"},
-                    {"t": "box", "id": "gr_span_3", "s": "cell"},
-                    {"t": "box", "id": "gr_span_4", "span": 3, "s": "cell"},
-                    {"t": "box", "id": "gr_span_5", "s": "cell"}
+                    {"type": "box", "id": "gr_span_1", "class": "cell"},
+                    {"type": "box", "id": "gr_span_2", "span": 2, "class": "cell"},
+                    {"type": "box", "id": "gr_span_3", "class": "cell"},
+                    {"type": "box", "id": "gr_span_4", "span": 3, "class": "cell"},
+                    {"type": "box", "id": "gr_span_5", "class": "cell"}
                   ] },
 
-              { "t": "row", "id": "gr_hole", "s": "frame", "w": 112, "h": 64, "pad": 0, "gap": 4, "cols": 4,
+              { "type": "row", "id": "gr_hole", "class": "frame", "width": 112, "height": 64, "padding": 0, "gap": 4, "columns": 4,
                 "children": [
-                    {"t": "box", "id": "gr_hole_1", "s": "cell"},
-                    {"t": "box", "id": "gr_hole_2", "s": "cell"},
-                    {"t": "box", "id": "gr_hole_3", "span": 3, "s": "cell"},
-                    {"t": "box", "id": "gr_hole_4", "s": "cell"}
+                    {"type": "box", "id": "gr_hole_1", "class": "cell"},
+                    {"type": "box", "id": "gr_hole_2", "class": "cell"},
+                    {"type": "box", "id": "gr_hole_3", "span": 3, "class": "cell"},
+                    {"type": "box", "id": "gr_hole_4", "class": "cell"}
                   ] },
 
-              { "t": "row", "id": "gr_hug", "s": "frame", "w": 112, "h": "hug", "pad": 0, "gap": 4, "cols": 3,
+              { "type": "row", "id": "gr_hug", "class": "frame", "width": 112, "height": "hug", "padding": 0, "gap": 4, "columns": 3,
                 "children": [
-                    {"t": "box", "id": "gr_hug_1", "h": 12, "s": "cell"},
-                    {"t": "box", "id": "gr_hug_2", "h": 28, "s": "cell"},
-                    {"t": "box", "id": "gr_hug_3", "h": 12, "s": "cell"},
-                    {"t": "box", "id": "gr_hug_4", "h": 20, "s": "cell"},
-                    {"t": "box", "id": "gr_hug_5", "h": 12, "s": "cell"}
+                    {"type": "box", "id": "gr_hug_1", "height": 12, "class": "cell"},
+                    {"type": "box", "id": "gr_hug_2", "height": 28, "class": "cell"},
+                    {"type": "box", "id": "gr_hug_3", "height": 12, "class": "cell"},
+                    {"type": "box", "id": "gr_hug_4", "height": 20, "class": "cell"},
+                    {"type": "box", "id": "gr_hug_5", "height": 12, "class": "cell"}
                   ] }
             ] },
 
-          { "t": "col", "id": "gr_right", "w": "hug", "h": "hug", "pad": 0, "gap": 4, "children": [
-              { "t": "row", "id": "gr_stated", "s": "frame", "w": 112, "h": 64, "pad": 0, "gap": 4, "cols": 3,
+          { "type": "col", "id": "gr_right", "width": "hug", "height": "hug", "padding": 0, "gap": 4, "children": [
+              { "type": "row", "id": "gr_stated", "class": "frame", "width": 112, "height": 64, "padding": 0, "gap": 4, "columns": 3,
                 "children": [
-                    {"t": "box", "id": "gr_stated_1", "w": 16, "h": 12, "s": "cell"},
-                    {"t": "box", "id": "gr_stated_2", "w": 16, "h": 12, "s": "cell"},
-                    {"t": "box", "id": "gr_stated_3", "s": "cell"},
-                    {"t": "box", "id": "gr_stated_4", "w": "fill", "h": 12, "s": "cell"},
-                    {"t": "box", "id": "gr_stated_5", "w": 16, "h": "fill", "s": "cell"},
-                    {"t": "box", "id": "gr_stated_6", "w": 16, "h": 12, "s": "cell"}
+                    {"type": "box", "id": "gr_stated_1", "width": 16, "height": 12, "class": "cell"},
+                    {"type": "box", "id": "gr_stated_2", "width": 16, "height": 12, "class": "cell"},
+                    {"type": "box", "id": "gr_stated_3", "class": "cell"},
+                    {"type": "box", "id": "gr_stated_4", "width": "fill", "height": 12, "class": "cell"},
+                    {"type": "box", "id": "gr_stated_5", "width": 16, "height": "fill", "class": "cell"},
+                    {"type": "box", "id": "gr_stated_6", "width": 16, "height": 12, "class": "cell"}
                   ] },
 
-              { "t": "row", "id": "gr_place", "s": "frame", "w": 112, "h": 64, "pad": 0, "gap": 4, "cols": 3, "justify": "start", "align": "end",
+              { "type": "row", "id": "gr_place", "class": "frame", "width": 112, "height": 64, "padding": 0, "gap": 4, "columns": 3, "justify": "start", "align": "end",
                 "children": [
-                    {"t": "box", "id": "gr_place_1", "w": 16, "h": 12, "s": "cell"},
-                    {"t": "box", "id": "gr_place_2", "w": 16, "h": 12, "s": "cell"},
-                    {"t": "box", "id": "gr_place_3", "w": 16, "h": 12, "s": "cell"},
-                    {"t": "box", "id": "gr_place_4", "w": 16, "h": 12, "s": "cell"},
-                    {"t": "box", "id": "gr_place_5", "w": 16, "h": 12, "s": "cell"}
+                    {"type": "box", "id": "gr_place_1", "width": 16, "height": 12, "class": "cell"},
+                    {"type": "box", "id": "gr_place_2", "width": 16, "height": 12, "class": "cell"},
+                    {"type": "box", "id": "gr_place_3", "width": 16, "height": 12, "class": "cell"},
+                    {"type": "box", "id": "gr_place_4", "width": 16, "height": 12, "class": "cell"},
+                    {"type": "box", "id": "gr_place_5", "width": 16, "height": 12, "class": "cell"}
                   ] },
 
-              { "t": "row", "id": "gr_hidden", "s": "frame", "w": 112, "h": 64, "pad": 0, "gap": 4, "cols": 2,
+              { "type": "row", "id": "gr_hidden", "class": "frame", "width": 112, "height": 64, "padding": 0, "gap": 4, "columns": 2,
                 "children": [
-                    {"t": "box", "id": "gr_hidden_1", "s": "cell"},
-                    {"t": "box", "id": "gr_hidden_2", "hidden": true, "s": "cell"},
-                    {"t": "box", "id": "gr_hidden_3", "s": "cell"},
-                    {"t": "box", "id": "gr_hidden_4", "s": "cell"}
+                    {"type": "box", "id": "gr_hidden_1", "class": "cell"},
+                    {"type": "box", "id": "gr_hidden_2", "hidden": true, "class": "cell"},
+                    {"type": "box", "id": "gr_hidden_3", "class": "cell"},
+                    {"type": "box", "id": "gr_hidden_4", "class": "cell"}
                   ] },
 
-              { "t": "row", "id": "gr_nested", "s": "frame", "w": 112, "h": 64, "pad": 0, "gap": 4, "cols": 2,
+              { "type": "row", "id": "gr_nested", "class": "frame", "width": 112, "height": 64, "padding": 0, "gap": 4, "columns": 2,
                 "children": [
-                    {"t": "box", "id": "gr_nested_1", "s": "cell"},
-                    { "t": "row", "id": "gr_nested_in", "pad": 0, "gap": 4, "cols": 3,
+                    {"type": "box", "id": "gr_nested_1", "class": "cell"},
+                    { "type": "row", "id": "gr_nested_in", "padding": 0, "gap": 4, "columns": 3,
                       "children": [
-                          {"t": "box", "id": "gr_nested_in_1", "s": "cell"},
-                          {"t": "box", "id": "gr_nested_in_2", "s": "cell"},
-                          {"t": "box", "id": "gr_nested_in_3", "s": "cell"}
+                          {"type": "box", "id": "gr_nested_in_1", "class": "cell"},
+                          {"type": "box", "id": "gr_nested_in_2", "class": "cell"},
+                          {"type": "box", "id": "gr_nested_in_3", "class": "cell"}
                         ] },
-                    {"t": "box", "id": "gr_nested_3", "s": "cell"},
-                    {"t": "box", "id": "gr_nested_4", "s": "cell"}
+                    {"type": "box", "id": "gr_nested_3", "class": "cell"},
+                    {"type": "box", "id": "gr_nested_4", "class": "cell"}
                   ] },
 
-              { "t": "row", "id": "gr_when", "s": "frame", "w": 112, "h": 64, "pad": 0, "gap": 4, "cols": 4,
-                "when": {"compact": {"cols": 2}, "round": {"cols": 1}, "wide": {"cols": 8}},
+              { "type": "row", "id": "gr_when", "class": "frame", "width": 112, "height": 64, "padding": 0, "gap": 4, "columns": 4,
+                "when": {"compact": {"columns": 2}, "round": {"columns": 1}, "wide": {"columns": 8}},
                 "children": [
-                    {"t": "box", "id": "gr_when_1", "s": "cell"},
-                    {"t": "box", "id": "gr_when_2", "s": "cell"},
-                    {"t": "box", "id": "gr_when_3", "s": "cell"},
-                    {"t": "box", "id": "gr_when_4", "s": "cell"}
+                    {"type": "box", "id": "gr_when_1", "class": "cell"},
+                    {"type": "box", "id": "gr_when_2", "class": "cell"},
+                    {"type": "box", "id": "gr_when_3", "class": "cell"},
+                    {"type": "box", "id": "gr_when_4", "class": "cell"}
                   ] }
             ] }
         ] }

@@ -1,7 +1,7 @@
 /*
  * The token model.
  *
- * A document names `fg`, `surface2`, `danger`. It never names a colour, and
+ * A document names `fg`, `surface_2`, `danger`. It never names a colour, and
  * that is the whole of what makes one document correct on a warm OLED at
  * midnight, on a cheap TN panel in a lit kitchen, and on a 1-bit e-paper
  * badge - none of which the document knows about.
@@ -86,7 +86,7 @@ const lumilang_theme_cfg_t *lumilang_theme_cfg(void);
  * display class when it is not the plain colour one. */
 const char *lumilang_theme_id(void);
 
-/* 0xRRGGBB for a token name or an alias. An unknown name is `fg` - a document
+/* 0xRRGGBB for a token name. An unknown name is `fg` - a document
  * that asked for something that is not a token gets readable text rather than
  * an invisible one, and lumilangcheck.js is where the name is caught. */
 uint32_t lumilang_theme_rgb(const char *name);
@@ -95,8 +95,8 @@ bool lumilang_theme_is_token(const char *name);
 
 /* Whether the active theme has a surface ladder at all.
  *
- * On a 565 or 4-bit grey panel a card is a tint: bg -> surface1 -> surface2 ->
- * surface3, each a measurable step of lightness, and that is the whole depth
+ * On a 565 or 4-bit grey panel a card is a tint: bg -> surface_1 -> surface_2 ->
+ * surface_3, each a measurable step of lightness, and that is the whole depth
  * model. On a 1-bit or fixed-palette panel there are no intermediate tones, so
  * every surface is the paper and a filled card is invisible. Elevation there
  * is a hairline, and this is what the renderer asks before deciding which of

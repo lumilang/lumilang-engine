@@ -126,7 +126,7 @@ static lv_flex_align_t flex_align(lumiv_t v, lv_flex_align_t dflt)
     switch (lumiv_vocab(v)) {
     case LUMIVV_CENTER:  return LV_FLEX_ALIGN_CENTER;
     case LUMIVV_END:     return LV_FLEX_ALIGN_END;
-    case LUMIVV_BETWEEN: return LV_FLEX_ALIGN_SPACE_BETWEEN;
+    case LUMIVV_SPACE_BETWEEN: return LV_FLEX_ALIGN_SPACE_BETWEEN;
     default:          return LV_FLEX_ALIGN_START;
     }
 }
@@ -142,7 +142,7 @@ typedef enum { FLOW_NONE, FLOW_ROW, FLOW_COL, FLOW_GRID,
 
 /* ----------------------------------------------------------------- grid --- */
 
-/* `cols`: the document states the column count, instead of it being whatever
+/* `columns`: the document states the column count, instead of it being whatever
  * `usable width / child width` comes to on this panel. @req UI-16
  *
  * LVGL'S GRID TAKES ITS TRACK DESCRIPTORS BY POINTER and does not copy them -
@@ -205,7 +205,7 @@ static int grid_row_count(ctx_t *c, lumiv_t node, int cols)
         lumiv_t tmpl = lumiv_is_arr(kids) ? lumiv_at(kids, 0) : lumiv_none();
         if (!lumiv_ok(tmpl)) return 1;
         lumiv_t arr = bound(c, each);
-        lumiv_t mx = lumiv_get(each, LUMIK_MAX);
+        lumiv_t mx = lumiv_get(each, LUMIK_LIMIT);
         int max = lumiv_is_num(mx) ? lumiv_int(mx, LUMILANG_EACH_DEFAULT_MAX)
                                 : LUMILANG_EACH_DEFAULT_MAX;
         int n = lumiv_is_arr(arr) ? (int) lumiv_len(arr) : 0;
@@ -223,7 +223,7 @@ static int grid_row_count(ctx_t *c, lumiv_t node, int cols)
     return rows < 1 ? 1 : rows;
 }
 
-/* Decided by `h`. A SCROLLING grid takes content rows whatever `h` says: its
+/* Decided by `height`. A SCROLLING grid takes content rows whatever `height` says: its
  * height is its VIEWPORT, so equal rows would fit exactly and leave nothing to
  * scroll to. A grid never grows a row to rescue content too tall for it. */
 static const int32_t *grid_rows_dsc(ctx_t *c, lumiv_t node, flow_t pflow, int rows)
@@ -232,7 +232,7 @@ static const int32_t *grid_rows_dsc(ctx_t *c, lumiv_t node, flow_t pflow, int ro
     if (lumiv_is_str(sc) && lumiv_vocab(sc) != LUMIVV_NONE)
         return GRID_TRACK(GRID_CONTENT_TRACKS, rows);
 
-    lumiv_t h = P(c, node, LUMIK_H);
+    lumiv_t h = P(c, node, LUMIK_HEIGHT);
     bool hug;
     if (lumiv_is_num(h)) hug = false;
     else if (lumiv_is_str(h)) hug = lumiv_vocab(h) == LUMIVV_HUG;
@@ -240,15 +240,15 @@ static const int32_t *grid_rows_dsc(ctx_t *c, lumiv_t node, flow_t pflow, int ro
     return GRID_TRACK(hug ? GRID_CONTENT_TRACKS : GRID_FR, rows);
 }
 
-/* `between` has nothing left to distribute in a grid - the columns are already
+/* `space_between` has nothing left to distribute in a grid - the columns are already
  * even - so it is reported rather than quietly read as something else. */
 static lv_grid_align_t grid_align_of(ctx_t *c, lumiv_t v)
 {
     switch (lumiv_is_str(v) ? lumiv_vocab(v) : (int) LUMIVV_FREE) {
     case LUMIVV_START: return LV_GRID_ALIGN_START;
     case LUMIVV_END:   return LV_GRID_ALIGN_END;
-    case LUMIVV_BETWEEN:
-        LUMILOG(W, 46, "'between' on a grid: its columns are already even");
+    case LUMIVV_SPACE_BETWEEN:
+        LUMILOG(W, 46, "'space_between' on a grid: its columns are already even");
         c->rep->ignored_props++;
         break;
     default: break;
@@ -300,7 +300,7 @@ static void apply_scroll(ctx_t *c, lv_obj_t *o, lumiv_t node)
     switch (lumiv_vocab(v)) {
     case LUMIVV_X:  dir = LV_DIR_HOR; break;
     case LUMIVV_Y:  dir = LV_DIR_VER; break;
-    case LUMIVV_XY: dir = LV_DIR_HOR | LV_DIR_VER; break;
+    case LUMIVV_BOTH: dir = LV_DIR_HOR | LV_DIR_VER; break;
     default: break;
     }
     if (!dir) return;                       /* "none", and anything unknown */
@@ -331,7 +331,7 @@ static void apply_scroll(ctx_t *c, lv_obj_t *o, lumiv_t node)
 
     /* The set of rest positions becomes the set of children: finite, stated,
      * screenshot-able. START not CENTER, because a page starts at the top. */
-    lumiv_t snap = P(c, node, LUMIK_SNAP);
+    lumiv_t snap = P(c, node, LUMIK_SCROLL_SNAP);
     if (lumiv_is_str(snap) && lumiv_vocab(snap) == LUMIVV_CHILD) {
         if (dir & LV_DIR_VER) lv_obj_set_scroll_snap_y(o, LV_SCROLL_SNAP_START);
         if (dir & LV_DIR_HOR) lv_obj_set_scroll_snap_x(o, LV_SCROLL_SNAP_START);

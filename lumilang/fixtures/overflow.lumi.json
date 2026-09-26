@@ -1,17 +1,17 @@
 {
   "lumilang": 1, "id": "fx_overflow",
-  "styles": { "box": { "bg": "surface", "radius": "1mm", "pad": "1mm" }, "cap": { "font": "xs", "color": "muted" } },
-  "root": { "t": "col", "w": "fill", "h": "fill", "pad": "1mm", "gap": "1.5mm",
+  "classes": { "box": { "background_color": "surface_1", "border_radius": "1mm", "padding": "1mm" }, "cap": { "font": "caption", "color": "muted" } },
+  "root": { "type": "col", "width": "fill", "height": "fill", "padding": "1mm", "gap": "1.5mm",
     "children": [
-      { "t": "label", "w": "fill", "s": "cap", "text": "default: one line, ellipsis" },
-      { "t": "label", "id": "l_default", "w": "fill", "s": "box", "text": { "$": "long" } },
-      { "t": "label", "w": "fill", "s": "cap", "text": "overflow: clip" },
-      { "t": "label", "id": "l_clip", "w": "fill", "s": "box", "overflow": "clip", "text": { "$": "long" } },
-      { "t": "label", "w": "fill", "s": "cap", "text": "lines: 2 (wraps)" },
-      { "t": "label", "id": "l_two", "w": "fill", "s": "box", "lines": 2, "text": { "$": "long" } },
-      { "t": "label", "w": "fill", "s": "cap", "text": "overflow: ellipsis, lines: 3, centered" },
-      { "t": "label", "id": "l_wrap", "w": "fill", "s": "box", "overflow": "ellipsis", "lines": 3, "text_align": "center", "text": { "$": "long" } },
-      { "t": "label", "w": "fill", "s": "cap", "text": "text_align: end" },
-      { "t": "label", "id": "l_end", "w": "fill", "s": "box", "text_align": "end", "text": "right" }
+      { "type": "label", "width": "fill", "class": "cap", "text": "default: one line, ellipsis" },
+      { "type": "label", "id": "l_default", "width": "fill", "class": "box", "text": { "$": "long" } },
+      { "type": "label", "width": "fill", "class": "cap", "text": "overflow: clip" },
+      { "type": "label", "id": "l_clip", "width": "fill", "class": "box", "text_overflow": "clip", "text": { "$": "long" } },
+      { "type": "label", "width": "fill", "class": "cap", "text": "lines: 2 (wraps)" },
+      { "type": "label", "id": "l_two", "width": "fill", "class": "box", "max_lines": 2, "text": { "$": "long" } },
+      { "type": "label", "width": "fill", "class": "cap", "text": "overflow: ellipsis, lines: 3, centered" },
+      { "type": "label", "id": "l_wrap", "width": "fill", "class": "box", "text_overflow": "ellipsis", "max_lines": 3, "text_align": "center", "text": { "$": "long" } },
+      { "type": "label", "width": "fill", "class": "cap", "text": "text_align: end" },
+      { "type": "label", "id": "l_end", "width": "fill", "class": "box", "text_align": "end", "text": "right" }
     ] }
 }

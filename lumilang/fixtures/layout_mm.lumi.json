@@ -1,25 +1,25 @@
 {
   "lumilang": 1, "id": "fx_layout_mm",
-  "styles": {"cell": {"bg": "accent", "radius": 0, "pad": 0}, "frame": {"bg": "surface2", "radius": 0, "pad": 0}},
-  "root": { "t": "col", "w": "fill", "h": "fill", "pad": 4, "gap": 4, "align": "start", "justify": "start", "children": [
-      { "t": "row", "id": "mm_targets", "w": "hug", "h": "hug", "pad": "1mm", "gap": "2mm", "s": "frame", "children": [
-          {"t": "box", "id": "mm_targets_1", "w": "7mm", "h": "7mm", "s": "cell"},
-          {"t": "box", "id": "mm_targets_2", "w": "7mm", "h": "7mm", "s": "cell"},
-          {"t": "box", "id": "mm_targets_3", "w": "7mm", "h": "7mm", "s": "cell"}
+  "classes": {"cell": {"background_color": "accent", "border_radius": 0, "padding": 0}, "frame": {"background_color": "surface_2", "border_radius": 0, "padding": 0}},
+  "root": { "type": "col", "width": "fill", "height": "fill", "padding": 4, "gap": 4, "align": "start", "justify": "start", "children": [
+      { "type": "row", "id": "mm_targets", "width": "hug", "height": "hug", "padding": "1mm", "gap": "2mm", "class": "frame", "children": [
+          {"type": "box", "id": "mm_targets_1", "width": "7mm", "height": "7mm", "class": "cell"},
+          {"type": "box", "id": "mm_targets_2", "width": "7mm", "height": "7mm", "class": "cell"},
+          {"type": "box", "id": "mm_targets_3", "width": "7mm", "height": "7mm", "class": "cell"}
         ] },
-      { "t": "row", "id": "mm_frac", "w": "hug", "h": "hug", "pad": 0, "gap": "0.5mm", "children": [
-          {"t": "box", "id": "mm_frac_a", "w": "0.3mm", "h": "4mm", "s": "cell"},
-          {"t": "box", "id": "mm_frac_b", "w": "1.5mm", "h": "4mm", "s": "cell"},
-          {"t": "box", "id": "mm_frac_c", "w": "5.6mm", "h": "4mm", "s": "cell"},
-          {"t": "box", "id": "mm_frac_d", "w": "12mm", "h": "4mm", "s": "cell"}
+      { "type": "row", "id": "mm_frac", "width": "hug", "height": "hug", "padding": 0, "gap": "0.5mm", "children": [
+          {"type": "box", "id": "mm_frac_a", "width": "0.3mm", "height": "4mm", "class": "cell"},
+          {"type": "box", "id": "mm_frac_b", "width": "1.5mm", "height": "4mm", "class": "cell"},
+          {"type": "box", "id": "mm_frac_c", "width": "5.6mm", "height": "4mm", "class": "cell"},
+          {"type": "box", "id": "mm_frac_d", "width": "12mm", "height": "4mm", "class": "cell"}
         ] },
-      { "t": "row", "id": "mm_pct", "w": "fill", "h": "10mm", "pad": 0, "gap": "2mm", "children": [
-          {"t": "box", "id": "mm_pct_pct", "w": "50%", "h": "6mm", "s": "cell"},
-          {"t": "box", "id": "mm_pct_mm", "w": "12mm", "h": "6mm", "s": "cell"}
+      { "type": "row", "id": "mm_pct", "width": "fill", "height": "10mm", "padding": 0, "gap": "2mm", "children": [
+          {"type": "box", "id": "mm_pct_pct", "width": "50%", "height": "6mm", "class": "cell"},
+          {"type": "box", "id": "mm_pct_mm", "width": "12mm", "height": "6mm", "class": "cell"}
         ] },
-      { "t": "col", "id": "mm_col", "w": "20mm", "h": "hug", "pad": "2mm", "gap": "1mm", "s": "frame", "children": [
-          {"t": "box", "id": "mm_col_1", "w": "fill", "h": "6mm", "s": "cell"},
-          {"t": "box", "id": "mm_col_2", "w": "fill", "h": "6mm", "s": "cell"}
+      { "type": "col", "id": "mm_col", "width": "20mm", "height": "hug", "padding": "2mm", "gap": "1mm", "class": "frame", "children": [
+          {"type": "box", "id": "mm_col_1", "width": "fill", "height": "6mm", "class": "cell"},
+          {"type": "box", "id": "mm_col_2", "width": "fill", "height": "6mm", "class": "cell"}
         ] }
     ] }
 }

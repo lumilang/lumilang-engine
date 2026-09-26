@@ -37,7 +37,7 @@ static double ease_now(const ease_slot_t *s)
     return s->from + (double) (s->to - s->from) * s->p / EASE_SPAN;
 }
 
-/* `"follow"` is the follow role; an object's curve and ms default to the value role's. */
+/* `"follow"` is the follow role; an object's timing_function and duration default to the value role's. */
 static lumilang_motion_t ease_motion(ease_slot_t *s)
 {
     lumilang_display_t d = lumilang_theme_cfg()->display;
@@ -46,8 +46,8 @@ static lumilang_motion_t ease_motion(ease_slot_t *s)
     if (lumiv_is_str(spec)) return lumilang_motion_for(LUMILANG_MOTION_FOLLOW, d, period);
     lumilang_curve_t curve = LUMILANG_ROLE_VALUE_CURVE;
     char name[16];
-    lumilang_curve_from(lumiv_text(lumiv_get(spec, LUMIK_CURVE), name, sizeof name), &curve);
-    int32_t ms = lumiv_int(lumiv_get(spec, LUMIK_MS), LUMILANG_ROLE_VALUE_MS);
+    lumilang_curve_from(lumiv_text(lumiv_get(spec, LUMIK_TIMING_FUNCTION), name, sizeof name), &curve);
+    int32_t ms = lumiv_int(lumiv_get(spec, LUMIK_DURATION), LUMILANG_ROLE_VALUE_MS);
     return lumilang_motion_eased(d, curve, ms > 0 ? (uint32_t) ms : 0);
 }
 

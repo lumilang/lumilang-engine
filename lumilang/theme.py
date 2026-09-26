@@ -4,7 +4,7 @@
 """
 The token model: one seed becomes sixteen colours, three times over.
 
-A document never names a colour. It names `fg`, `surface2`, `danger` - and the
+A document never names a colour. It names `fg`, `surface_2`, `danger` - and the
 device decides what those are, from a seed the user picked, for the mode it is
 in and for the panel it has. That is what makes one document readable on a
 warm OLED at midnight and on a 1-bit e-paper panel in a sunlit kitchen without
@@ -222,7 +222,7 @@ def apca(txt, bg):
 # to land clear of a floor.
 
 LAT = DATA["lattice"]
-SURFACES = ("bg", "surface1", "surface2", "surface3")
+SURFACES = ("bg", "surface_1", "surface_2", "surface_3")
 
 
 class Unsatisfiable(Exception):
@@ -268,12 +268,12 @@ def _bindings(name, placed, fl, ladder, tint=None):
         prev, floor, sign = ladder[name]
         out.append(("ladder", f"{prev}->{name}", placed[prev], sign, floor, None))
         # A step against the surface below is not enough on a coarse lattice.
-        # The ramp is deliberately not monotone - light mode raises surface1
-        # ABOVE the page and sends surface2 and surface3 below it - so three
+        # The ramp is deliberately not monotone - light mode raises surface_1
+        # ABOVE the page and sends surface_2 and surface_3 below it - so three
         # consecutive steps can be satisfied by a ladder that folds back onto
         # itself. On 565 the tint keeps the two apart; on a 16-level grey
         # panel there is no tint, and the first derived light ladder put
-        # surface2 on exactly the level bg was already using. A card that is
+        # surface_2 on exactly the level bg was already using. A card that is
         # the same colour as the page is not an elevation.
         for other in SURFACES:
             if other == name:
@@ -389,9 +389,9 @@ def _colour_tokens(direction, seed_hex, mode, snap=lambda c: c,
 
     Each token gets an ideal (L, C, h) from the direction's ramp exactly as
     before; what changed is that it is then placed on the lattice by `_walk`,
-    against partners that are themselves already lattice points. `surface3` is
+    against partners that are themselves already lattice points. `surface_3` is
     the nearest representable colour a full ladder step from the SNAPPED
-    `surface2`, and `on_accent` is the nearest representable near-black or
+    `surface_2`, and `on_accent` is the nearest representable near-black or
     near-white that reaches its floor on the SNAPPED `accent`, because that
     pair is what a person actually looks at.
 
@@ -432,15 +432,15 @@ def _colour_tokens(direction, seed_hex, mode, snap=lambda c: c,
     # bg and its s3 BELOW s2, and both of those are elevation.
     lad_floor = DATA["ladder"]["grey_dL" if display == "grey" else "colour_dL"]
     ladder = {}
-    for prev, cur, pk, ck in (("bg", "surface1", "bg", "s1"),
-                              ("surface1", "surface2", "s1", "s2"),
-                              ("surface2", "surface3", "s2", "s3")):
+    for prev, cur, pk, ck in (("bg", "surface_1", "bg", "s1"),
+                              ("surface_1", "surface_2", "s1", "s2"),
+                              ("surface_2", "surface_3", "s2", "s3")):
         ladder[cur] = (prev, lad_floor, 1.0 if r[ck] >= r[pk] else -1.0)
 
     specs = [("bg", r["bg"], tint, nh),
-             ("surface1", r["s1"], tint, nh),
-             ("surface2", r["s2"], tint, nh),
-             ("surface3", r["s3"], tint, nh),
+             ("surface_1", r["s1"], tint, nh),
+             ("surface_2", r["s2"], tint, nh),
+             ("surface_3", r["s3"], tint, nh),
              fg,
              ("muted", r["muted"], tint * muted_k, nh),
              ("outline", r["outline"], tint * 1.6, nh),
@@ -518,7 +518,7 @@ def _palette_tokens(direction, seed_hex, palette):
     marks = [c for c in pal if c != paper]
     danger_ink = snap_palette(base["danger"], marks)
     free = [c for c in marks if c != danger_ink] or [ink]
-    t = {k: paper for k in ("bg", "surface1", "surface2", "surface3")}
+    t = {k: paper for k in ("bg", "surface_1", "surface_2", "surface_3")}
     t.update({k: ink for k in ("outline", "muted", "fg")})
     t["danger"] = danger_ink
     for k in ("accent", "ok", "warn", "heat", "cool", "water", "grass", "light"):
@@ -562,8 +562,6 @@ def derive(direction, seed_hex="", mode="dark", display="colour", palette="bwr")
         t, meta = _colour_tokens(direction, seed_hex, mode, snap565, "colour")
     snap = snapper(display, palette)
     tok = {k: snap(v) for k, v in t.items()}
-    for a, real in DATA["aliases"].items():
-        tok[a] = tok[real]
     meta.update(direction=direction, seed=seed_hex, mode=mode, display=display,
                 palette=palette if display == "palette" else None)
     return tok, meta
@@ -608,7 +606,7 @@ def check(tok, mode="dark", display="colour"):
         rows.append(dict(pair=f"{a}/{b}", lc=round(lc, 1), wcag=round(w, 2),
                          floor_lc=flc, floor_wcag=fw,
                          ok=abs(lc) >= flc and w >= fw))
-    keys = ["bg", "surface1", "surface2", "surface3"]
+    keys = ["bg", "surface_1", "surface_2", "surface_3"]
     ladder, lad = [], DATA["ladder"]
     if display in ("mono", "palette"):
         # There is no ladder to measure. What replaces it is the hairline: if
@@ -628,7 +626,7 @@ def check(tok, mode="dark", display="colour"):
     bands = set()
     for i in range(240):
         f = i / 239
-        bands.add(snap(tuple(round(tok["bg"][k] + (tok["surface3"][k] - tok["bg"][k]) * f)
+        bands.add(snap(tuple(round(tok["bg"][k] + (tok["surface_3"][k] - tok["bg"][k]) * f)
                              for k in range(3))))
     return rows, ladder, len(bands)
 
@@ -729,16 +727,6 @@ def header(out=None):
     w("};")
     w("#define LUMILANG_N_TOKENS (sizeof(LUMILANG_TOKENS) / sizeof(LUMILANG_TOKENS[0]))")
     w("")
-    w("/* Aliases: a second name for a token that already exists. `surface` is")
-    w(" * the pre-ladder name and is kept so documents written against it keep")
-    w(" * rendering; the rest are what a device state is called in a document")
-    w(" * that would rather say what it means than which colour it wants. */")
-    w("static const struct { const char *from, *to; } LUMILANG_ALIASES[] = {")
-    for a, b in DATA["aliases"].items():
-        w('  {"%s", "%s"},' % (a, b))
-    w("};")
-    w("#define LUMILANG_N_ALIASES (sizeof(LUMILANG_ALIASES) / sizeof(LUMILANG_ALIASES[0]))")
-    w("")
     w("/* 4-bit grey and 1-bit: not derived, chosen. See theme.json. */")
     for pol in ("light", "dark"):
         w("static const uint8_t LUMILANG_GREY_%s[LUMILANG_N_TOKENS] = {%s};" %
@@ -822,7 +810,7 @@ def _print_theme(g, verbose=True):
             print(f"    {mark} {l['step']:<38} Lc {l['lc']}")
         else:
             print(f"    {mark} {l['step']:<38} dL {l['dL']} (floor {l['floor']})")
-    print(f"    gradient bg->surface3 over 240 px: "
+    print(f"    gradient bg->surface_3 over 240 px: "
           f"{g['gradient_565_steps_240px']} distinct colours")
 
 

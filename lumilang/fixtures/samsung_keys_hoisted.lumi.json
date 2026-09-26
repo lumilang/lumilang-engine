@@ -1,89 +1,89 @@
 {
   "lumilang": 1,
   "id": "samsung_tv_keys_hoisted",
-  "styles": {
+  "classes": {
     "key": {
-      "bg": "surface",
+      "background_color": "surface_1",
       "color": "fg",
-      "radius": 8,
-      "font": "md"
+      "border_radius": 8,
+      "font": "body"
     },
     "app": {
-      "bg": "accent",
+      "background_color": "accent",
       "color": "on_accent",
-      "radius": 8,
-      "font": "md"
+      "border_radius": 8,
+      "font": "body"
     },
     "wake": {
-      "bg": "accent",
+      "background_color": "accent",
       "color": "on_accent",
-      "radius": 8,
-      "font": "lg"
+      "border_radius": 8,
+      "font": "title"
     },
     "status": {
       "color": "fg",
-      "font": "md"
+      "font": "body"
     },
     "note": {
       "color": "muted",
-      "font": "sm"
+      "font": "label"
     },
     "key_box": {
-      "h": "7mm",
-      "min_h": "7mm",
-      "min_w": "7mm",
-      "w": "14mm",
+      "height": "7mm",
+      "min_height": "7mm",
+      "min_width": "7mm",
+      "width": "14mm",
       "when": {
         "regular": {
-          "h": "9mm",
-          "min_h": "9mm",
-          "w": "16mm"
+          "height": "9mm",
+          "min_height": "9mm",
+          "width": "16mm"
         },
         "wide": {
-          "h": "12mm",
-          "min_h": "12mm",
-          "w": "18mm"
+          "height": "12mm",
+          "min_height": "12mm",
+          "width": "18mm"
         }
       }
     },
     "app_box": {
-      "w": "24mm",
+      "width": "24mm",
       "when": {
         "regular": {
-          "w": "26mm"
+          "width": "26mm"
         },
         "wide": {
-          "w": "30mm"
+          "width": "30mm"
         }
       }
     }
   },
   "root": {
-    "t": "col",
-    "w": "fill",
-    "h": "fill",
-    "pad": "0.4mm",
+    "type": "col",
+    "width": "fill",
+    "height": "fill",
+    "padding": "0.4mm",
     "gap": "2mm",
     "children": [
       {
-        "t": "row",
-        "w": "fill",
-        "h": "7mm",
+        "type": "row",
+        "width": "fill",
+        "height": "7mm",
         "gap": "2mm",
         "align": "center",
         "when": {
           "regular": {
-            "h": "9mm"
+            "height": "9mm"
           },
           "wide": {
-            "h": "12mm"
+            "height": "12mm"
           }
         },
         "children": [
           {
-            "t": "label",
+            "type": "label",
             "id": "status",
-            "s": "status",
+            "class": "status",
             "grow": 1,
             "text": {
               "$": "status"
@@ -92,19 +92,19 @@
         ]
       },
       {
-        "t": "row",
+        "type": "row",
         "id": "keys",
-        "w": "fill",
-        "h": "fill",
+        "width": "fill",
+        "height": "fill",
         "wrap": true,
         "gap": "2mm",
         "scroll": "y",
         "align": "start",
         "children": [
           {
-            "t": "button",
+            "type": "button",
             "id": "k_voldown",
-            "s": [
+            "class": [
               "key",
               "key_box"
             ],
@@ -116,9 +116,9 @@
             }
           },
           {
-            "t": "button",
+            "type": "button",
             "id": "k_volup",
-            "s": [
+            "class": [
               "key",
               "key_box"
             ],
@@ -130,9 +130,9 @@
             }
           },
           {
-            "t": "button",
+            "type": "button",
             "id": "k_mute",
-            "s": [
+            "class": [
               "key",
               "key_box"
             ],
@@ -144,9 +144,9 @@
             }
           },
           {
-            "t": "button",
+            "type": "button",
             "id": "k_chdown",
-            "s": [
+            "class": [
               "key",
               "key_box"
             ],
@@ -158,9 +158,9 @@
             }
           },
           {
-            "t": "button",
+            "type": "button",
             "id": "k_chup",
-            "s": [
+            "class": [
               "key",
               "key_box"
             ],
@@ -172,9 +172,9 @@
             }
           },
           {
-            "t": "button",
+            "type": "button",
             "id": "k_power",
-            "s": [
+            "class": [
               "key",
               "key_box"
             ],
@@ -188,9 +188,9 @@
             }
           },
           {
-            "t": "button",
+            "type": "button",
             "id": "k_source",
-            "s": [
+            "class": [
               "key",
               "key_box"
             ],
@@ -204,9 +204,9 @@
             }
           },
           {
-            "t": "button",
+            "type": "button",
             "id": "k_info",
-            "s": [
+            "class": [
               "key",
               "key_box"
             ],
@@ -218,9 +218,9 @@
             }
           },
           {
-            "t": "button",
+            "type": "button",
             "id": "k_guide",
-            "s": [
+            "class": [
               "key",
               "key_box"
             ],
@@ -232,9 +232,9 @@
             }
           },
           {
-            "t": "button",
+            "type": "button",
             "id": "k_menu",
-            "s": [
+            "class": [
               "key",
               "key_box"
             ],
@@ -246,9 +246,9 @@
             }
           },
           {
-            "t": "button",
+            "type": "button",
             "id": "k_up",
-            "s": [
+            "class": [
               "key",
               "key_box"
             ],
@@ -260,9 +260,9 @@
             }
           },
           {
-            "t": "button",
+            "type": "button",
             "id": "k_left",
-            "s": [
+            "class": [
               "key",
               "key_box"
             ],
@@ -274,9 +274,9 @@
             }
           },
           {
-            "t": "button",
+            "type": "button",
             "id": "k_ok",
-            "s": [
+            "class": [
               "key",
               "key_box"
             ],
@@ -288,9 +288,9 @@
             }
           },
           {
-            "t": "button",
+            "type": "button",
             "id": "k_right",
-            "s": [
+            "class": [
               "key",
               "key_box"
             ],
@@ -302,9 +302,9 @@
             }
           },
           {
-            "t": "button",
+            "type": "button",
             "id": "k_down",
-            "s": [
+            "class": [
               "key",
               "key_box"
             ],
@@ -316,9 +316,9 @@
             }
           },
           {
-            "t": "button",
+            "type": "button",
             "id": "k_back",
-            "s": [
+            "class": [
               "key",
               "key_box"
             ],
@@ -330,9 +330,9 @@
             }
           },
           {
-            "t": "button",
+            "type": "button",
             "id": "k_tvexit",
-            "s": [
+            "class": [
               "key",
               "key_box"
             ],
@@ -344,9 +344,9 @@
             }
           },
           {
-            "t": "button",
+            "type": "button",
             "id": "k_tvhome",
-            "s": [
+            "class": [
               "key",
               "key_box"
             ],
@@ -358,9 +358,9 @@
             }
           },
           {
-            "t": "button",
+            "type": "button",
             "id": "app1",
-            "s": [
+            "class": [
               "app",
               "key_box",
               "app_box"
@@ -379,9 +379,9 @@
             }
           },
           {
-            "t": "button",
+            "type": "button",
             "id": "app2",
-            "s": [
+            "class": [
               "app",
               "key_box",
               "app_box"
@@ -400,9 +400,9 @@
             }
           },
           {
-            "t": "button",
+            "type": "button",
             "id": "app3",
-            "s": [
+            "class": [
               "app",
               "key_box",
               "app_box"
@@ -421,9 +421,9 @@
             }
           },
           {
-            "t": "button",
+            "type": "button",
             "id": "app4",
-            "s": [
+            "class": [
               "app",
               "key_box",
               "app_box"
@@ -442,9 +442,9 @@
             }
           },
           {
-            "t": "button",
+            "type": "button",
             "id": "app5",
-            "s": [
+            "class": [
               "app",
               "key_box",
               "app_box"
@@ -463,9 +463,9 @@
             }
           },
           {
-            "t": "button",
+            "type": "button",
             "id": "app6",
-            "s": [
+            "class": [
               "app",
               "key_box",
               "app_box"
@@ -484,9 +484,9 @@
             }
           },
           {
-            "t": "button",
+            "type": "button",
             "id": "app7",
-            "s": [
+            "class": [
               "app",
               "key_box",
               "app_box"
@@ -505,9 +505,9 @@
             }
           },
           {
-            "t": "button",
+            "type": "button",
             "id": "app8",
-            "s": [
+            "class": [
               "app",
               "key_box",
               "app_box"
@@ -526,9 +526,9 @@
             }
           },
           {
-            "t": "button",
+            "type": "button",
             "id": "app9",
-            "s": [
+            "class": [
               "app",
               "key_box",
               "app_box"

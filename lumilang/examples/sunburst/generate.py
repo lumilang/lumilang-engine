@@ -43,28 +43,28 @@ def build_doc():
         "lumilang": 1,
         "id": "sunburst",
         "root": {
-            "t": "col", "w": "fill", "h": "fill",
+            "type": "col", "width": "fill", "height": "fill",
             "align": "center", "justify": "center",
             "children": [
                 {
-                    "t": "box", "id": "sunburst_box", "w": DIAL_W, "h": DIAL_H,
+                    "type": "box", "id": "sunburst_box", "width": DIAL_W, "height": DIAL_H,
                     "children": [
                         {
                             # `value` eases over one update interval (UI-49).
-                            "t": "repeat", "count": N_PETALS,
+                            "type": "repeat", "count": N_PETALS,
                             "binding": {"value": {"$": "levels", "ease": "follow"}},
                             "children": [
                                 # No line_color: a polygon without one skips the stroke pass.
-                                {"t": "polygon", "style": {"fill_color": "#a6baff"},
-                                 "w": "fill", "h": "fill",
+                                {"type": "polygon", "style": {"fill_color": "#a6baff"},
+                                 "width": "fill", "height": "fill",
                                  "points": _petal_points(), "rotate": _TURN},
                             ],
                         },
                         # After the petals, so it covers their inner ends;
                         # `at` centres it in the box (UI-51).
-                        {"t": "box", "id": "disc", "w": "58%", "h": "58%", "at": [50, 50],
-                         "style": {"bg": "#3a3355", "bg_to": "#7a5fa6", "bg_axis": "v",
-                                   "radius": "30mm"}},
+                        {"type": "box", "id": "disc", "width": "58%", "height": "58%", "at": [50, 50],
+                         "style": {"background_color": "#3a3355", "gradient_to": "#7a5fa6", "gradient_direction": "to_bottom",
+                                   "border_radius": "30mm"}},
                     ],
                 },
             ],
