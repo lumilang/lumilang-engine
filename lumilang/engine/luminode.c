@@ -314,6 +314,18 @@ static int member_key(const conv_t *c, const jsmntok_t *kt)
     return lumilang_key_id(c->text + kt->start, (unsigned) (kt->end - kt->start));
 }
 
+/* A member the schema does not name is not an error - section 10 requires it
+ * to be reported BY NAME, so its span is kept. Entered before its value, whose
+ * node is the next one, so the table stays sorted by node for
+ * luminode_key_span(). */
+static void note_unknown(conv_t *c, int key_ti)
+{
+    if (c->doc->n_unknown >= c->ucap) return;
+    luminode_unknown_t *u = &c->doc->unknown[c->doc->n_unknown++];
+    u->node = c->doc->n;
+    pool_add(c, key_ti, &u->off, &u->len);
+}
+
 /* Convert the value at token index `ti`. `key` is the member id when this
  * value is an object member, and `vkey` is the key whose vocabulary applies —
  * they differ inside an array, where the element has no key of its own but
@@ -346,16 +358,10 @@ static int conv(conv_t *c, int ti, int key, int vkey, uint16_t *out)
             const char *kp = c->text + kt->start;
             unsigned klen = (unsigned) (kt->end - kt->start);
             int kid_id = member_key(c, kt);
+            if (kid_id == LUMIK_UNKNOWN) note_unknown(c, key_ti);
             uint16_t child = 0;
             i = conv(c, i + 1, kid_id, kid_id, &child);
             if (i < 0) { c->depth--; return -1; }
-            /* A member the schema does not name is not an error - section 10
-             * requires it to be reported BY NAME, so keep the span. */
-            if (kid_id == LUMIK_UNKNOWN && c->doc->n_unknown < c->ucap) {
-                luminode_unknown_t *u = &c->doc->unknown[c->doc->n_unknown++];
-                u->node = child;
-                pool_add(c, key_ti, &u->off, &u->len);
-            }
             if (span_has_escape(kp, klen))
                 c->doc->node[child].meta |= LUMINODE_F_KEY_ESC;
             if (prev) c->doc->node[prev].sib = child;
@@ -534,11 +540,17 @@ const char *luminode_key_span(const luminode_doc_t *d, uint16_t h, unsigned *len
         if (len) *len = s ? (unsigned) strlen(s) : 0u;
         return s;
     }
-    for (unsigned i = 0; i < d->n_unknown; i++)
-        if (d->unknown[i].node == h) {
-            if (len) *len = d->unknown[i].len;
-            return d->text + d->unknown[i].off;
-        }
+    /* conv() appends in preorder, so the table is sorted by node. */
+    unsigned lo = 0, hi = d->n_unknown;
+    while (lo < hi) {
+        unsigned mid = (lo + hi) / 2u;
+        if (d->unknown[mid].node < h) lo = mid + 1u;
+        else hi = mid;
+    }
+    if (lo < d->n_unknown && d->unknown[lo].node == h) {
+        if (len) *len = d->unknown[lo].len;
+        return d->text + d->unknown[lo].off;
+    }
     if (len) *len = 0;
     return NULL;
 }

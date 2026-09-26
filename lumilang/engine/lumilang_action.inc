@@ -90,10 +90,11 @@ void lumilang_node_verbs(lv_obj_t *obj, const char **tap, const char **change)
 /* ------------------------------------------------------- names that stay -- */
 
 /* The strings a widget keeps OUTLIVE THE BUILD - an `id`, a `note`, an `emit`,
- * a `nav.` verb, a numbered instance id, a layer's scrim and sheet ids - and an
- * luminode string is a span with no NUL, so they are copied out. Per document and
- * on the heap: not by punching a NUL over a closing quote, which corrupts
- * another span, and not into `.bss`, which is scarce here. */
+ * a `nav.` verb, a numbered instance id, a layer's scrim and sheet ids. A
+ * plain document string is already one NUL-terminated copy in the document's
+ * pool and is kept by pointer; only what the document does not spell - an
+ * escaped string, decoded, and the formatted names - goes in this per-document
+ * arena. @req CAP-5 */
 typedef struct names_s { char *buf; size_t cap, at; unsigned numbered; } names_t;
 
 /* At most this many numbered ids (instance_id_of()) per document, each at most
@@ -114,8 +115,9 @@ static size_t names_needed(const luminode_doc_t *d)
         (void) luminode_span(d, h, &len);
         /* The trigger keys: `"on": {"tap": "verb"}` is an emit. */
         if (key == LUMIK_ID || key == LUMIK_NOTE || key == LUMIK_EMIT || key == LUMIK_TAP
-            || key == LUMIK_HOLD || key == LUMIK_CHANGE || key == LUMIK_DISMISS) n += (size_t) len + 1;
-        else if (key == LUMIK_NAV) n += (size_t) len + sizeof "nav.";
+            || key == LUMIK_HOLD || key == LUMIK_CHANGE || key == LUMIK_DISMISS) {
+            if (luminode_flags(d, h) & LUMINODE_F_ESCAPED) n += (size_t) len + 1;
+        } else if (key == LUMIK_NAV) n += (size_t) len + sizeof "nav.";
     }
     LUMIV_FOREACH(l, lumiv_get(lumiv_of(d, luminode_root(d)), LUMIK_LAYERS)) {
         unsigned len = 0;
@@ -187,26 +189,17 @@ static const char *names_printf(names_t *n, const char *fmt, ...)
     return names_commit(n, (size_t) w);
 }
 
-/* A NAME ALREADY IN THE ARENA IS RETURNED, NOT COPIED AGAIN, which is what
- * makes the sizing correct: the arena is sized by ONE walk, but
- * virt_build_item() re-enters build() over the same template on every window
- * move. THE LOOKUP IS BEFORE THE COPY, because a trial copy into the remaining
- * room is what exhausts the arena. */
+/* A plain string is the pool's own copy. An escaped one is decoded at the
+ * arena's end and kept only when no equal one is there, which keeps the
+ * one-walk sizing right: virt_build_item() re-enters build() over the same
+ * template on every window move. */
 static const char *name_of(ctx_t *c, lumiv_t v)
 {
-    if (!lumiv_is_str(v) || !c->names || !c->names->buf) return NULL;
+    if (!lumiv_is_str(v)) return NULL;
+    const char *sp = lumiv_span(v, NULL);
+    if (!sp || !(luminode_flags(v.d, v.h) & LUMINODE_F_ESCAPED)) return sp;
     names_t *n = c->names;
-    unsigned len = 0;
-    const char *sp = lumiv_span(v, &len);
-    if (!sp) return NULL;
-
-    if (!(luminode_flags(v.d, v.h) & LUMINODE_F_ESCAPED)) {
-        for (size_t at = 0; at < n->at; at += strlen(n->buf + at) + 1) {
-            size_t have = strlen(n->buf + at);
-            if (have == len && !memcmp(n->buf + at, sp, len)) return n->buf + at;
-        }
-    }
-
+    if (!n || !n->buf) return NULL;
     int w = luminode_str_copy(v.d, v.h, n->buf + n->at, n->cap - n->at);
     return w < 0 ? NULL : names_commit(n, (size_t) w);
 }

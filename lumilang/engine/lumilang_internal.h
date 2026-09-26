@@ -89,6 +89,25 @@ static const char *lumiv_span(lumiv_t v, unsigned *len)
     return luminode_span(v.d, v.h, len);
 }
 
+/* A member named by a string of the SAME document - a `class` naming one of
+ * `classes`. The pool holds one copy of each string, so an unknown member
+ * name matches by address and a known one by key id: no bytes compared.
+ * @req CAP-5 */
+static lumiv_t lumiv_get_ref(lumiv_t obj, lumiv_t name)
+{
+    unsigned len = 0;
+    const char *sp = lumiv_span(name, &len);
+    if (!sp || name.d != obj.d || (luminode_flags(name.d, name.h) & LUMINODE_F_ESCAPED))
+        return lumiv_get_name(obj, sp, len);
+    if (!lumiv_ok(obj) || luminode_type(obj.d, obj.h) != LUMIN_OBJECT) return lumiv_none();
+    int key = lumilang_key_id(sp, len);
+    for (uint16_t k = luminode_first(obj.d, obj.h); k; k = luminode_next(obj.d, k)) {
+        if (luminode_key(obj.d, k) != key) continue;
+        if (key != LUMIK_UNKNOWN || luminode_key_span(obj.d, k, NULL) == sp) return lumiv_of(obj.d, k);
+    }
+    return lumiv_none();
+}
+
 /* Returns "" and not NULL for a non-string, so an LVGL caller needs no test. */
 static const char *lumiv_text(lumiv_t v, char *buf, size_t cap)
 {

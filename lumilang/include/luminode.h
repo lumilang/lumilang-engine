@@ -126,8 +126,28 @@ _Static_assert(LUMILANG_N_SYNTAXES == 4 && LUMIVV_PX + 3 == LUMIVV_HEX,
 #define LUMINODE_MAX_NODES  65534u
 #define LUMINODE_MAX_DEPTH  32
 
-/* Eight naturally-aligned bytes. Preorder makes first-child implicit;
- * closed-vocabulary strings name generated flash through LUMIVV_* payloads. */
+/* Eight naturally-aligned bytes, nodes in preorder (index 0 the sentinel,
+ * the root 1). What a builder must produce, by `meta & LUMINODE_TYPE_MASK`:
+ *
+ *   LUMIN_NULL/FALSE/TRUE    payload 0
+ *   LUMIN_INT                payload = the int32 value
+ *   LUMIN_NUMBER             payload = pool offset | length << 16 (the literal)
+ *   LUMIN_STRING             payload = pool offset | length << 16, the raw span
+ *                         between the quotes; LUMINODE_F_ESCAPED if it has a `\`
+ *   LUMINODE_STRING_WORD     payload = LUMIVV_* id; no pool bytes
+ *   LUMINODE_STRING_MM       payload = thousandths of a mm (<= 3 decimals, int32)
+ *   LUMINODE_STRING_MM_SPAN  as LUMIN_STRING: millimetres past three decimals
+ *   LUMINODE_STRING_PCT      payload = the percentage, 1..100
+ *   LUMINODE_STRING_HEX      payload = 0xRRGGBB
+ *   LUMINODE_STRING_PX       as LUMIN_STRING: a bare integer string
+ *   LUMIN_ARRAY/LUMIN_OBJECT    payload 0; LUMINODE_F_CHILD when non-empty, the first
+ *                         child the next node
+ *
+ * `sib` is the next sibling (0 for the last); `key` the member's LUMIK_* id,
+ * LUMIK_NONE for an array element, LUMIK_UNKNOWN with a `unknown[]` entry (sorted
+ * by node) naming it; LUMINODE_F_KEY_ESC when the member name has a `\`. A
+ * value is classified under its member's key, an array element under its
+ * array's. The pool holds each distinct span once, NUL-terminated. */
 typedef struct {
     uint32_t payload;  /* int32, {pool offset,length}, or LUMIVV_* */
     uint16_t sib;

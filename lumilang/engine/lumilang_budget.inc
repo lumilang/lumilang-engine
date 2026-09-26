@@ -97,9 +97,7 @@ static bool any_class_named_by(lumiv_t styles, lumiv_t ref, int depth,
 {
     if (!lumiv_ok(ref) || depth > LUMILANG_NODE_CLASSES) return false;
     if (lumiv_is_str(ref)) {
-        unsigned len = 0;
-        const char *nm = lumiv_span(ref, &len);
-        lumiv_t st = lumiv_get_name(styles, nm, len);
+        lumiv_t st = lumiv_get_ref(styles, ref);
         return lumiv_ok(st) && pred(st);
     }
     if (lumiv_is_arr(ref)) {

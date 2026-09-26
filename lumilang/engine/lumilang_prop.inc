@@ -50,7 +50,7 @@ static void flatten_ref(ctx_t *c, lumiv_t ref, uint16_t *out, int *n, int depth)
     if (lumiv_is_str(ref)) {
         unsigned len = 0;
         const char *nm = lumiv_span(ref, &len);
-        lumiv_t st = lumiv_get_name(c->styles, nm, len);
+        lumiv_t st = lumiv_get_ref(c->styles, ref);
         if (!lumiv_ok(st)) {
             LUMILOG(W, 49, "style '%.*s' is not in the document", (int) len, nm);
             return;
