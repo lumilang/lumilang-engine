@@ -667,20 +667,11 @@ static bool fast_patch(luminode_doc_t *state, int *moved)
     return true;
 }
 
-/* memcmp() of two buffers of `n` bytes, either NULL when `n` is 0. */
-static bool same_bytes(const void *a, const void *b, size_t n)
-{
-    return !n || !memcmp(a, b, n);
-}
-
 /* Two parses of one state: the parser is deterministic, so equal text gives
- * equal nodes and pool, and equal nodes and pool are an equal state. */
+ * an equal document, and an equal document is an equal state. */
 static bool same_state(const luminode_doc_t *a, const luminode_doc_t *b)
 {
-    return a->text_len == b->text_len && a->n == b->n && a->n_unknown == b->n_unknown &&
-           same_bytes(a->text, b->text, a->text_len) &&
-           same_bytes(a->node, b->node, a->n * sizeof(*a->node)) &&
-           same_bytes(a->unknown, b->unknown, a->n_unknown * sizeof(*a->unknown));
+    return luminode_same(a, b);
 }
 
 /* Static documents use a compact FNV-1a identity and byte length. This is

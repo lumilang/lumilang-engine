@@ -42,7 +42,7 @@ static inline bool lumiv_is_true(lumiv_t v) { return lumiv_type(v) == LUMIN_TRUE
 static inline bool lumiv_is_bool(lumiv_t v) { int t = lumiv_type(v); return t == LUMIN_TRUE || t == LUMIN_FALSE; }
 static inline bool lumiv_is_num(lumiv_t v)  { int t = lumiv_type(v); return t == LUMIN_INT || t == LUMIN_NUMBER; }
 static inline int  lumiv_vocab(lumiv_t v)   { return lumiv_ok(v) ? luminode_vocab(v.d, v.h) : (int) LUMIVV_FREE; }
-static inline int  lumiv_key(lumiv_t v)     { return lumiv_ok(v) ? v.d->node[v.h].key : (int) LUMIK_NONE; }
+static inline int  lumiv_key(lumiv_t v)     { return lumiv_ok(v) ? luminode_key(v.d, v.h) : (int) LUMIK_NONE; }
 
 static inline lumiv_t lumiv_get(lumiv_t obj, int key)
 {
@@ -66,7 +66,7 @@ static lumiv_t lumiv_get_name(lumiv_t obj, const char *name, unsigned len)
 static inline lumiv_t lumiv_first(lumiv_t v)
 { return lumiv_ok(v) ? lumiv_of(v.d, luminode_first(v.d, v.h)) : lumiv_none(); }
 static inline lumiv_t lumiv_next(lumiv_t v)
-{ return lumiv_ok(v) ? lumiv_of(v.d, v.d->node[v.h].sib) : lumiv_none(); }
+{ return lumiv_ok(v) ? lumiv_of(v.d, luminode_next(v.d, v.h)) : lumiv_none(); }
 
 #define LUMIV_FOREACH(it, parent) \
     for (lumiv_t it = lumiv_first(parent); lumiv_ok(it); it = lumiv_next(it))

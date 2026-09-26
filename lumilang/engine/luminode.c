@@ -4,6 +4,7 @@
  * @req FMT-2
  * @req CAP-3
  * @req SEC-7
+ * @req CAP-6
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -206,27 +207,44 @@ typedef struct {
     uint8_t  obj, vkey;
 } frame_t;
 
-typedef struct { uint16_t off, len, pool; } slot_t;   /* pool == 0xFFFF: empty */
+typedef struct { uint16_t off, len; } slot_t;   /* len == 0xFFFF: empty */
 
-/* Counting (doc == NULL) sizes the block and plans the pool: each kept span
- * gets the offset of the first equal one, recorded in seq[]. Filling writes
- * the block, reading seq[] back in the same order. */
-typedef struct {
-    const char  *text;
-    size_t       pos;         /* the byte LwJSON is reading */
-    luminode_doc_t *doc;
-    luminode_err_t  err;
-    unsigned     nodes, nunk, pool;
-    slot_t      *slot;
-    unsigned     nslot, used;
-    uint16_t    *seq;
-    unsigned     nseq, capseq, at;
-    int          depth, root_seen, have_key, key_id, key_esc, cur_vkey;
-    uint16_t     key_pool, key_len;
-    frame_t      st[LUMINODE_MAX_DEPTH];
-} build_t;
+#define POOL_BLOCK_MAX (4096u >> LUMINODE_POOL_SHIFT)   /* chunks in a shared pool block */
 
-static int fail(build_t *b, luminode_err_t e) { if (!b->err) b->err = e; return 0; }
+/* Everything a parse holds that the document does not keep. The document is
+ * built in place, chunk by chunk, and nothing is copied at the end. @req CAP-6 */
+struct luminode_stream {
+    lwjson_stream_parser_t jsp;
+    luminode_doc_t   *doc;
+    luminode_err_t    err;
+    unsigned       max_nodes, max_pool, max_text;
+    size_t         fed;
+    char           last;                 /* the last byte seen between tokens */
+    unsigned       node_tab, pool_tab, unk_cap;
+    unsigned       blk_chunks, packed;      /* the last pool block's size; pool bytes without padding */
+    slot_t        *slot;
+    unsigned       nslot, used;
+    char          *s;                    /* a key or string that came in parts */
+    unsigned       s_len, s_cap;
+    int            depth, root_seen, have_key, key_id, key_esc, cur_vkey;
+    uint16_t       key_pool, key_len;
+    frame_t        st[LUMINODE_MAX_DEPTH];
+};
+
+static int fail(luminode_stream_t *b, luminode_err_t e) { if (!b->err) b->err = e; return 0; }
+
+/* Doubles `*tab` (entries of `size` bytes) until it holds `need`. */
+static int grow(luminode_stream_t *b, void *tab, unsigned *cap, unsigned need, size_t size)
+{
+    if (need <= *cap) return 1;
+    unsigned c = *cap ? *cap : 4u;
+    while (c < need) c *= 2u;
+    void *t = realloc(*(void **) tab, c * size);
+    if (!t) return fail(b, LUMINODE_E_NOMEM);
+    *(void **) tab = t;
+    *cap = c;
+    return 1;
+}
 
 static uint32_t span_hash(const char *p, unsigned n)
 {
@@ -237,144 +255,165 @@ static uint32_t span_hash(const char *p, unsigned n)
 
 /* The slot holding this span, or the empty one it would go in; NULL past a
  * short probe, so crafted collisions cost a missed dedup, not O(n^2) time. */
-static slot_t *slot_find(slot_t *tab, unsigned nslot, const char *text, const char *p, unsigned n)
+static slot_t *slot_find(const luminode_doc_t *d, slot_t *tab, unsigned nslot, const char *p, unsigned n)
 {
     unsigned at = span_hash(p, n) & (nslot - 1u);
-    for (unsigned probe = 0; tab[at].pool != 0xFFFF; at = (at + 1u) & (nslot - 1u)) {
-        if (tab[at].len == n && !memcmp(text + tab[at].off, p, n)) break;
+    for (unsigned probe = 0; tab[at].len != 0xFFFF; at = (at + 1u) & (nslot - 1u)) {
+        if (tab[at].len == n && !memcmp(luminode_pool_at(d, tab[at].off), p, n)) break;
         if (++probe == 32) return NULL;
     }
     return &tab[at];
 }
 
-static int slots_grow(build_t *b)
+static int slots_grow(luminode_stream_t *b)
 {
     unsigned n = b->nslot ? b->nslot * 2u : 64u;
     slot_t *t = malloc(n * sizeof *t);
     if (!t) return fail(b, LUMINODE_E_NOMEM);
     memset(t, 0xFF, n * sizeof *t);
-    for (unsigned i = 0; i < b->nslot; i++)
-        if (b->slot[i].pool != 0xFFFF) {
-            slot_t *s = slot_find(t, n, b->text, b->text + b->slot[i].off, b->slot[i].len);
-            if (s) *s = b->slot[i];
-        }
+    for (unsigned i = 0; i < b->nslot; i++) {
+        if (b->slot[i].len == 0xFFFF) continue;
+        slot_t *s = slot_find(b->doc, t, n, luminode_pool_at(b->doc, b->slot[i].off), b->slot[i].len);
+        if (s) *s = b->slot[i];
+    }
     free(b->slot);
     b->slot = t;
     b->nslot = n;
     return 1;
 }
 
-/* Plans one span's pool offset. @req CAP-5 */
-static int pool_plan(build_t *b, const char *p, unsigned n, uint16_t *off)
+/* A new pool block after the last: twice the last (256 B .. 4 KB), or what
+ * `n` needs. The last block's unused tail is padding. */
+static int pool_block(luminode_stream_t *b, unsigned n)
+{
+    luminode_doc_t *d = b->doc;
+    unsigned k = d->pool_chunks, m = b->blk_chunks ? b->blk_chunks * 2u : 1u;
+    if (m > POOL_BLOCK_MAX) m = POOL_BLOCK_MAX;
+    if (m << LUMINODE_POOL_SHIFT < n) m = (n + LUMINODE_POOL_CHUNK - 1u) >> LUMINODE_POOL_SHIFT;
+    if ((k + m) << LUMINODE_POOL_SHIFT > LUMINODE_MAX_TEXT + 1u) return fail(b, LUMINODE_E_TOO_BIG);
+    if (!grow(b, &d->pool, &b->pool_tab, k + m, sizeof *d->pool)) return 0;
+    char *block = calloc(m, LUMINODE_POOL_CHUNK);
+    if (!block) return fail(b, LUMINODE_E_NOMEM);
+    for (unsigned j = 0; j < m; j++) d->pool[k + j] = block + (j << LUMINODE_POOL_SHIFT) + !j;
+    d->pool_chunks = (uint16_t) (k + m);
+    d->text_len = (uint16_t) (k << LUMINODE_POOL_SHIFT);
+    b->blk_chunks = m;
+    return 1;
+}
+
+/* `n` contiguous pool bytes. A string never leaves its block, so a pointer
+ * into the pool is a C string; it may cross a chunk inside one. */
+static int pool_place(luminode_stream_t *b, unsigned n, uint16_t *off)
+{
+    luminode_doc_t *d = b->doc;
+    if (b->packed + n > b->max_pool) return fail(b, LUMINODE_E_TOO_BIG);
+    if (d->text_len + n > (unsigned) d->pool_chunks << LUMINODE_POOL_SHIFT && !pool_block(b, n)) return 0;
+    if (d->text_len + n > LUMINODE_MAX_TEXT) return fail(b, LUMINODE_E_TOO_BIG);
+    *off = d->text_len;
+    d->text_len = (uint16_t) (d->text_len + n);
+    b->packed += n;
+    return 1;
+}
+
+/* One span's pool offset: the first equal span's, or a new NUL-terminated
+ * copy. @req CAP-5 */
+static int pool_ref(luminode_stream_t *b, const char *p, unsigned n, uint16_t *off)
 {
     if ((b->used + 1u) * 4u > b->nslot * 3u && !slots_grow(b)) return 0;
-    slot_t *s = slot_find(b->slot, b->nslot, b->text, p, n), fresh;
-    if (!s || s->pool == 0xFFFF) {
-        if (b->pool + n + 1u > LUMINODE_MAX_TEXT) return fail(b, LUMINODE_E_TOO_BIG);
-        fresh = (slot_t) { (uint16_t) (p - b->text), (uint16_t) n, (uint16_t) b->pool };
-        if (s) { *s = fresh; b->used++; }
-        s = &fresh;
-        b->pool += n + 1u;
-    }
-    if (b->nseq == b->capseq) {
-        unsigned c = b->capseq ? b->capseq * 2u : 32u;
-        uint16_t *q = realloc(b->seq, c * sizeof *q);
-        if (!q) return fail(b, LUMINODE_E_NOMEM);
-        b->seq = q;
-        b->capseq = c;
-    }
-    *off = s->pool;
-    b->seq[b->nseq++] = s->pool;
+    slot_t *s = slot_find(b->doc, b->slot, b->nslot, p, n);
+    if (s && s->len != 0xFFFF) { *off = s->off; return 1; }
+    if (!pool_place(b, n + 1u, off)) return 0;
+    char *dst = (char *) luminode_pool_at(b->doc, *off);
+    memcpy(dst, p, n);
+    dst[n] = '\0';
+    if (s) { *s = (slot_t) { *off, (uint16_t) n }; b->used++; }
     return 1;
 }
 
-/* One span into the pool, NUL-terminated; a repeat is written again over the
- * same bytes. */
-static int pool_ref(build_t *b, const char *p, unsigned n, uint16_t *off)
+static int unknown_add(luminode_stream_t *b, uint16_t h, uint16_t off, uint16_t len)
 {
-    if (!b->doc) return pool_plan(b, p, n, off);
-    if (b->at >= b->nseq) return fail(b, LUMINODE_E_SYNTAX);
-    *off = b->seq[b->at++];
-    if ((unsigned) *off + n + 1u > b->doc->text_len) return fail(b, LUMINODE_E_SYNTAX);
-    char *pool = (char *) b->doc->text;
-    memcpy(pool + *off, p, n);
-    pool[*off + n] = '\0';
-    return 1;
-}
-
-static luminode_t *node_at(build_t *b, uint16_t h) { return &b->doc->node[h]; }
-
-static int unknown_add(build_t *b, uint16_t h, uint16_t off, uint16_t len)
-{
-    if (b->doc) {
-        if (b->doc->n_unknown >= b->nunk) return fail(b, LUMINODE_E_SYNTAX);
-        b->doc->unknown[b->doc->n_unknown++] = (luminode_unknown_t) { h, off, len };
-    } else {
-        b->nunk++;
-    }
+    luminode_doc_t *d = b->doc;
+    if (!grow(b, &d->unknown, &b->unk_cap, d->n_unknown + 1u, sizeof *d->unknown)) return 0;
+    d->unknown[d->n_unknown++] = (luminode_unknown_t) { h, off, len };
     return 1;
 }
 
 /* Why a value may not start here, or LUMINODE_OK. */
-static luminode_err_t value_refused(const build_t *b, const frame_t *f)
+static luminode_err_t value_refused(const luminode_stream_t *b, const frame_t *f)
 {
     if ((!f && b->root_seen) || (f && f->obj && !b->have_key)) return LUMINODE_E_SYNTAX;
     if (b->depth >= LUMINODE_MAX_DEPTH) return LUMINODE_E_TOO_DEEP;
-    if (b->doc && b->nodes >= b->doc->n) return LUMINODE_E_SYNTAX;
-    return b->nodes > LUMINODE_MAX_NODES ? LUMINODE_E_TOO_BIG : LUMINODE_OK;
+    return b->doc->n > b->max_nodes ? LUMINODE_E_TOO_BIG : LUMINODE_OK;
 }
 
-static void node_link(build_t *b, frame_t *f, uint16_t h, int key)
+/* Node `h`, allocating its chunk when it is the first of one. */
+static luminode_t *node_new(luminode_stream_t *b, uint16_t h)
 {
-    luminode_t *n = node_at(b, h);
+    luminode_doc_t *d = b->doc;
+    unsigned k = (unsigned) h >> LUMINODE_NODE_SHIFT;
+    if (k == d->node_chunks) {
+        if (!grow(b, &d->node, &b->node_tab, k + 1u, sizeof *d->node)) return NULL;
+        if (!(d->node[k] = calloc(LUMINODE_NODE_CHUNK, sizeof(luminode_t)))) { fail(b, LUMINODE_E_NOMEM); return NULL; }
+        d->node_chunks++;
+    }
+    luminode_t *n = luminode_nd(d, h);
     memset(n, 0, sizeof *n);
+    return n;
+}
+
+/* Node `h` made, keyed and linked under its parent. */
+static int node_link(luminode_stream_t *b, frame_t *f, uint16_t h, int key)
+{
+    luminode_t *n = node_new(b, h);
+    if (!n) return 0;
+    b->doc->n++;
     n->key = (uint8_t) key;
     if (b->have_key && b->key_esc) n->meta = LUMINODE_F_KEY_ESC;
-    if (f && f->prev) node_at(b, f->prev)->sib = h;
-    else if (f) node_at(b, f->h)->meta |= LUMINODE_F_CHILD;
+    if (f && f->prev) luminode_nd(b->doc, f->prev)->sib = h;
+    else if (f) luminode_nd(b->doc, f->h)->meta |= LUMINODE_F_CHILD;
+    if (f) f->prev = h;
+    return 1;
 }
 
 /* A value starts: depth, count, link to its parent, its key. 0 on failure. */
-static uint16_t value_begin(build_t *b)
+static uint16_t value_begin(luminode_stream_t *b)
 {
     frame_t *f = b->depth ? &b->st[b->depth - 1] : NULL;
     luminode_err_t why = b->err ? b->err : value_refused(b, f);
     if (why) return (uint16_t) fail(b, why);
-    uint16_t h = (uint16_t) b->nodes++;
+    uint16_t h = b->doc->n;
     int key = f && f->obj ? b->key_id : LUMIK_NONE;
-    if (b->doc) node_link(b, f, h, key);
-    if (f) f->prev = h;
+    if (!node_link(b, f, h, key)) return 0;
     /* Entered as its value starts, so the table stays sorted by node. */
-    if (key == LUMIK_UNKNOWN) unknown_add(b, h, b->key_pool, b->key_len);
+    if (key == LUMIK_UNKNOWN && !unknown_add(b, h, b->key_pool, b->key_len)) return 0;
     b->cur_vkey = f ? (f->obj ? b->key_id : f->vkey) : LUMIK_NONE;
     b->have_key = 0;
     b->root_seen = 1;
     return h;
 }
 
-static void value_set(build_t *b, uint16_t h, unsigned type, uint32_t payload)
+static void value_set(luminode_stream_t *b, uint16_t h, unsigned type, uint32_t payload)
 {
-    if (!b->doc) return;
-    luminode_t *n = node_at(b, h);
+    luminode_t *n = luminode_nd(b->doc, h);
     n->meta = (uint8_t) ((n->meta & ~LUMINODE_TYPE_MASK) | type);
     n->payload = payload;
 }
 
-static void on_container(build_t *b, int obj)
+static void on_container(luminode_stream_t *b, int obj)
 {
     uint16_t h = value_begin(b);
     if (!h) return;
-    if (b->doc) node_at(b, h)->meta |= obj ? LUMIN_OBJECT : LUMIN_ARRAY;
+    luminode_nd(b->doc, h)->meta |= obj ? LUMIN_OBJECT : LUMIN_ARRAY;
     b->st[b->depth++] = (frame_t) { h, 0, (uint8_t) obj, (uint8_t) b->cur_vkey };
 }
 
-static void on_end(build_t *b)
+static void on_end(luminode_stream_t *b)
 {
     if (!b->depth || b->have_key) { fail(b, LUMINODE_E_SYNTAX); return; }
     b->depth--;
 }
 
-static void on_key(build_t *b, const char *p, unsigned n)
+static void on_key(luminode_stream_t *b, const char *p, unsigned n)
 {
     if (!b->depth || !b->st[b->depth - 1].obj || b->have_key || !string_ok(p, n)) {
         fail(b, LUMINODE_E_SYNTAX);
@@ -387,7 +426,7 @@ static void on_key(build_t *b, const char *p, unsigned n)
     b->have_key = 1;
 }
 
-static void on_string(build_t *b, const char *p, unsigned n)
+static void on_string(luminode_stream_t *b, const char *p, unsigned n)
 {
     if (!string_ok(p, n)) { fail(b, LUMINODE_E_SYNTAX); return; }
     uint16_t h = value_begin(b), off;
@@ -402,7 +441,7 @@ static void on_string(build_t *b, const char *p, unsigned n)
     if (pool_ref(b, p, n, &off)) value_set(b, h, type, off | ((uint32_t) n << 16));
 }
 
-static void on_number(build_t *b, const char *p, unsigned n)
+static void on_number(luminode_stream_t *b, const char *p, unsigned n)
 {
     int32_t v;
     uint16_t off;
@@ -413,7 +452,7 @@ static void on_number(build_t *b, const char *p, unsigned n)
     else if (pool_ref(b, p, n, &off)) value_set(b, h, LUMIN_NUMBER, off | ((uint32_t) n << 16));
 }
 
-static void on_literal(build_t *b, unsigned type)
+static void on_literal(luminode_stream_t *b, unsigned type)
 {
     uint16_t h = value_begin(b);
     if (h) value_set(b, h, type, 0);
@@ -421,23 +460,50 @@ static void on_literal(build_t *b, unsigned type)
 
 /* ------------------------------------------------------- driving LwJSON */
 
+/* A key or string arrives in LwJSON-buffer-sized parts; it is gathered here
+ * whole, because a piece boundary may fall anywhere in it. */
+static int gather(luminode_stream_t *b, const char *p, unsigned n)
+{
+    if (b->s_len + n > b->max_pool) return fail(b, LUMINODE_E_TOO_BIG);
+    if (b->s_len + n > b->s_cap) {
+        unsigned cap = b->s_cap ? b->s_cap * 2u : 2u * sizeof b->jsp.data.str.buff;
+        while (cap < b->s_len + n) cap *= 2u;
+        char *t = realloc(b->s, cap);
+        if (!t) return fail(b, LUMINODE_E_NOMEM);
+        b->s = t;
+        b->s_cap = cap;
+    }
+    memcpy(b->s + b->s_len, p, n);
+    b->s_len += n;
+    return 1;
+}
+
+static void on_text(luminode_stream_t *b, const lwjson_stream_parser_t *jsp, int key)
+{
+    const char *p = jsp->data.str.buff;
+    unsigned n = (unsigned) jsp->data.str.buff_pos;
+    if (b->s_len || !jsp->data.str.is_last) {       /* in parts: gather it whole */
+        if (!gather(b, p, n) || !jsp->data.str.is_last) return;
+        p = b->s;
+        n = b->s_len;
+        b->s_len = 0;
+    }
+    if (key) on_key(b, p, n);
+    else on_string(b, p, n);
+}
+
 static void on_event(lwjson_stream_parser_t *jsp, lwjson_stream_type_t type)
 {
-    build_t *b = lwjson_stream_get_user_data(jsp);
-    const char *end = b->text + b->pos;       /* the byte that ended this token */
+    luminode_stream_t *b = lwjson_stream_get_user_data(jsp);
     if (b->err) return;
     switch (type) {
     case LWJSON_STREAM_TYPE_OBJECT: on_container(b, 1); break;
     case LWJSON_STREAM_TYPE_ARRAY:  on_container(b, 0); break;
     case LWJSON_STREAM_TYPE_OBJECT_END:
     case LWJSON_STREAM_TYPE_ARRAY_END: on_end(b); break;
-    case LWJSON_STREAM_TYPE_KEY:
-        if (jsp->data.str.is_last) on_key(b, end - jsp->data.str.buff_total_pos, (unsigned) jsp->data.str.buff_total_pos);
-        break;
-    case LWJSON_STREAM_TYPE_STRING:
-        if (jsp->data.str.is_last) on_string(b, end - jsp->data.str.buff_total_pos, (unsigned) jsp->data.str.buff_total_pos);
-        break;
-    case LWJSON_STREAM_TYPE_NUMBER: on_number(b, end - jsp->data.prim.buff_pos, (unsigned) jsp->data.prim.buff_pos); break;
+    case LWJSON_STREAM_TYPE_KEY:    on_text(b, jsp, 1); break;
+    case LWJSON_STREAM_TYPE_STRING: on_text(b, jsp, 0); break;
+    case LWJSON_STREAM_TYPE_NUMBER: on_number(b, jsp->data.prim.buff, (unsigned) jsp->data.prim.buff_pos); break;
     case LWJSON_STREAM_TYPE_TRUE:  on_literal(b, LUMIN_TRUE); break;
     case LWJSON_STREAM_TYPE_FALSE: on_literal(b, LUMIN_FALSE); break;
     case LWJSON_STREAM_TYPE_NULL:  on_literal(b, LUMIN_NULL); break;
@@ -463,84 +529,134 @@ static luminode_err_t stream_error(const lwjson_stream_parser_t *jsp, lwjsonr_t 
     return LUMINODE_E_SYNTAX;
 }
 
-static void build_run(build_t *b, size_t len)
+/* ----------------------------------------------------------- the stream */
+
+static unsigned limit(unsigned asked, unsigned most) { return asked && asked < most ? asked : most; }
+
+luminode_stream_t *luminode_stream_new(const luminode_limits_t *lim)
 {
-    lwjson_stream_parser_t *jsp = malloc(sizeof *jsp);   /* ~700 B: heap, not the caller's stack */
-    char last = 0;
-    if (!jsp) { fail(b, LUMINODE_E_NOMEM); return; }
-    lwjson_stream_init(jsp, on_event);
-    lwjson_stream_set_user_data(jsp, b);
-    for (size_t i = 0; i < len && !b->err; i++) {
-        if (jsp->parse_state != LWJSON_STREAM_STATE_PARSING_STRING && !between_tokens_ok(b->text[i], &last)) {
-            fail(b, LUMINODE_E_SYNTAX);
-            break;
-        }
-        b->pos = i;
-        lwjsonr_t r = lwjson_stream_parse(jsp, b->text[i]);
-        if (r != lwjsonSTREAMINPROG && r != lwjsonSTREAMDONE && r != lwjsonSTREAMWAITFIRSTCHAR)
-            fail(b, stream_error(jsp, r));
-    }
-    if (!b->err && (b->depth || !b->root_seen)) fail(b, LUMINODE_E_SYNTAX);
-    free(jsp);
+    luminode_stream_t *b = calloc(1, sizeof *b);
+    luminode_doc_t *d = calloc(1, sizeof *d);
+    if (!b || !d) { free(b); free(d); return NULL; }
+    b->doc = d;
+    d->n = 1;                                   /* index 0 is LUMIN_NONE */
+    b->max_nodes = limit(lim ? lim->nodes : 0, LUMINODE_MAX_NODES);
+    b->max_pool  = limit(lim ? lim->pool : 0, LUMINODE_MAX_TEXT);
+    b->max_text  = limit(lim ? lim->text : 0, LUMINODE_MAX_TEXT);
+    lwjson_stream_init(&b->jsp, on_event);
+    lwjson_stream_set_user_data(&b->jsp, b);
+    return b;
 }
 
-/* ------------------------------------------------------------------ parse */
-
-static luminode_doc_t *block_new(unsigned nodes, unsigned nunk, unsigned pool)
+/* Refuses as early as the bytes allow: a limit, a syntax error or a SEC-7
+ * refusal stops the feed, and every later call returns false at once. */
+bool luminode_stream_feed(luminode_stream_t *b, const char *p, size_t n)
 {
-    size_t head = sizeof(luminode_doc_t) + (size_t) nodes * sizeof(luminode_t)
-                + (size_t) nunk * sizeof(luminode_unknown_t);
-    unsigned char *block = calloc(1, head + pool);
-    if (!block) return NULL;
-    luminode_doc_t *d = (luminode_doc_t *) block;
-    d->node     = (luminode_t *) (block + sizeof(luminode_doc_t));
-    d->unknown  = (luminode_unknown_t *) (block + sizeof(luminode_doc_t) + (size_t) nodes * sizeof(luminode_t));
-    d->text     = (const char *) (block + head);
-    d->text_len = (uint16_t) pool;
-    d->n        = (uint16_t) nodes;           /* the capacity while filling */
+    if (b->err) return false;
+    if (n > b->max_text - b->fed) return fail(b, LUMINODE_E_TOO_BIG);
+    for (size_t i = 0; i < n && !b->err; i++) {
+        if (b->jsp.parse_state != LWJSON_STREAM_STATE_PARSING_STRING && !between_tokens_ok(p[i], &b->last))
+            return fail(b, LUMINODE_E_SYNTAX);
+        lwjsonr_t r = lwjson_stream_parse(&b->jsp, p[i]);
+        if (r != lwjsonSTREAMINPROG && r != lwjsonSTREAMDONE && r != lwjsonSTREAMWAITFIRSTCHAR)
+            fail(b, stream_error(&b->jsp, r));
+    }
+    b->fed += n;
+    return !b->err;
+}
+
+/* The pool's last allocation, cut to the bytes used: an in-place shrink,
+ * so nothing is copied. */
+static void trim_pool(luminode_doc_t *d)
+{
+    unsigned used = (d->text_len + LUMINODE_POOL_CHUNK - 1u) >> LUMINODE_POOL_SHIFT, k = used;
+    if (!used) return;
+    d->pool_chunks = (uint16_t) used;
+    while (!((uintptr_t) d->pool[--k] & 1u)) {}
+    char *base = d->pool[k] - 1, *t = realloc(base, d->text_len - (k << LUMINODE_POOL_SHIFT));
+    if (!t || t == base) return;
+    for (unsigned j = k; j < used; j++) d->pool[j] = t + ((j - k) << LUMINODE_POOL_SHIFT) + (j == k);
+}
+
+/* Tables, the last node chunk, the pool and the unknown list, trimmed to
+ * what the document holds. */
+static void trim(luminode_doc_t *d)
+{
+    void *t;
+    unsigned last = d->node_chunks - 1u, used = d->n - (last << LUMINODE_NODE_SHIFT);
+    if ((t = realloc(d->node[last], used * sizeof(luminode_t)))) d->node[last] = t;
+    trim_pool(d);
+    if ((t = realloc(d->node, d->node_chunks * sizeof *d->node))) d->node = t;
+    if (d->pool_chunks && (t = realloc(d->pool, d->pool_chunks * sizeof *d->pool))) d->pool = t;
+    if (d->n_unknown && (t = realloc(d->unknown, d->n_unknown * sizeof *d->unknown))) d->unknown = t;
+}
+
+luminode_doc_t *luminode_stream_finish(luminode_stream_t *b, luminode_err_t *err)
+{
+    luminode_err_t dummy;
+    if (!err) err = &dummy;
+    if (!b) { *err = LUMINODE_E_NOMEM; return NULL; }
+    if (!b->err && (b->depth || !b->root_seen)) fail(b, LUMINODE_E_SYNTAX);
+    luminode_doc_t *d = b->doc;
+    *err = b->err;
+    free(b->slot);
+    free(b->s);
+    free(b);
+    if (*err) { luminode_free(d); return NULL; }
+    trim(d);
     return d;
 }
 
-/* Two passes of the one stream parser over the whole text: the first counts
- * nodes, unknown names and the deduplicated pool, the second fills a block of
- * exactly that size. The input may leave as soon as this returns.
- * @req FMT-2 @req CAP-3 @req CAP-5 */
+void luminode_stream_abort(luminode_stream_t *b)
+{
+    luminode_err_t ignored;
+    if (b) { fail(b, LUMINODE_E_SYNTAX); luminode_stream_finish(b, &ignored); }
+}
+
+/* The stream parser fed the whole text in one piece. The input may leave as
+ * soon as this returns. @req FMT-2 @req CAP-3 @req CAP-5 */
 luminode_doc_t *luminode_parse(const char *text, size_t len, luminode_err_t *err)
 {
     luminode_err_t dummy;
     if (!err) err = &dummy;
-    *err = LUMINODE_OK;
     if (!text) { *err = LUMINODE_E_SYNTAX; return NULL; }
-    if (len > LUMINODE_MAX_TEXT) { *err = LUMINODE_E_TOO_BIG; return NULL; }
-
-    build_t b = { .text = text, .nodes = 1 };
-    build_run(&b, len);
-    free(b.slot);
-    luminode_doc_t *d = b.err ? NULL : block_new(b.nodes, b.nunk, b.pool);
-    if (!d) {
-        free(b.seq);
-        *err = b.err ? b.err : LUMINODE_E_NOMEM;
-        return NULL;
-    }
-    unsigned nodes = b.nodes, nunk = b.nunk, nseq = b.nseq;
-    b = (build_t) { .text = text, .doc = d, .nodes = 1, .nunk = nunk, .seq = b.seq, .nseq = nseq };
-    build_run(&b, len);
-    free(b.seq);
-    if (b.err || b.nodes != nodes || d->n_unknown != nunk || b.at != nseq) {
-        free(d);
-        *err = b.err ? b.err : LUMINODE_E_SYNTAX;
-        return NULL;
-    }
-    return d;
+    luminode_stream_t *b = luminode_stream_new(NULL);
+    if (b) luminode_stream_feed(b, text, len);
+    return luminode_stream_finish(b, err);
 }
 
-void luminode_free(luminode_doc_t *d) { free(d); }
+void luminode_free(luminode_doc_t *d)
+{
+    if (!d) return;
+    for (unsigned k = 0; k < d->node_chunks; k++) free(d->node[k]);
+    for (unsigned k = 0; k < d->pool_chunks; k++)
+        if ((uintptr_t) d->pool[k] & 1u) free(d->pool[k] - 1);
+    free(d->node);
+    free(d->pool);
+    free(d->unknown);
+    free(d);
+}
+
+/* Two parses of one text are the same document: same nodes, pool, names. */
+bool luminode_same(const luminode_doc_t *a, const luminode_doc_t *b)
+{
+    if (a->n != b->n || a->n_unknown != b->n_unknown || a->text_len != b->text_len) return false;
+    for (unsigned h = 0; h < a->n; h += LUMINODE_NODE_CHUNK) {
+        unsigned k = a->n - h < LUMINODE_NODE_CHUNK ? a->n - h : LUMINODE_NODE_CHUNK;
+        if (memcmp(luminode_nd(a, (uint16_t) h), luminode_nd(b, (uint16_t) h), k * sizeof(luminode_t))) return false;
+    }
+    for (unsigned o = 0; o < a->text_len; o += LUMINODE_POOL_CHUNK) {
+        unsigned k = a->text_len - o < LUMINODE_POOL_CHUNK ? a->text_len - o : LUMINODE_POOL_CHUNK;
+        if (memcmp(luminode_pool_at(a, (uint16_t) o), luminode_pool_at(b, (uint16_t) o), k)) return false;
+    }
+    return !a->n_unknown || !memcmp(a->unknown, b->unknown, a->n_unknown * sizeof *a->unknown);
+}
 
 /* --------------------------------------------------------------- accessors */
 
 const char *luminode_span(const luminode_doc_t *d, uint16_t h, unsigned *len)
 {
-    const luminode_t *n = &d->node[h];
+    const luminode_t *n = luminode_at(d, h);
     unsigned raw_type = n->meta & LUMINODE_TYPE_MASK;
     int type = luminode_type(d, h);
     if ((type != LUMIN_STRING && type != LUMIN_NUMBER) || luminode_is_value(d, h)) {
@@ -553,12 +669,12 @@ const char *luminode_span(const luminode_doc_t *d, uint16_t h, unsigned *len)
         return name;
     }
     if (len) *len = n->payload >> 16;
-    return d->text + (uint16_t) n->payload;
+    return luminode_pool_at(d, (uint16_t) n->payload);
 }
 
 const char *luminode_key_span(const luminode_doc_t *d, uint16_t h, unsigned *len)
 {
-    const luminode_t *n = &d->node[h];
+    const luminode_t *n = luminode_at(d, h);
     if (n->key == LUMIK_NONE) { if (len) *len = 0; return NULL; }
     if (n->key != LUMIK_UNKNOWN) {
         const char *s = lumilang_key_name(n->key);
@@ -574,7 +690,7 @@ const char *luminode_key_span(const luminode_doc_t *d, uint16_t h, unsigned *len
     }
     if (lo < d->n_unknown && d->unknown[lo].node == h) {
         if (len) *len = d->unknown[lo].len;
-        return d->text + d->unknown[lo].off;
+        return luminode_pool_at(d, d->unknown[lo].off);
     }
     if (len) *len = 0;
     return NULL;
@@ -584,7 +700,7 @@ uint16_t luminode_get(const luminode_doc_t *d, uint16_t obj, int key)
 {
     if (luminode_type(d, obj) != LUMIN_OBJECT) return 0;
     for (uint16_t k = luminode_first(d, obj); k; k = luminode_next(d, k))
-        if (d->node[k].key == key) return k;
+        if (luminode_key(d, k) == key) return k;
     return 0;
 }
 
@@ -684,9 +800,9 @@ static int decode(const char *p, unsigned len, char *buf, size_t cap)
 /* A value kept in the node, written back in its canonical spelling. */
 static int value_copy(const luminode_doc_t *d, uint16_t h, char *buf, size_t cap)
 {
-    uint32_t v = d->node[h].payload;
+    uint32_t v = luminode_at(d, h)->payload;
     int n;
-    switch (d->node[h].meta & LUMINODE_TYPE_MASK) {
+    switch (luminode_at(d, h)->meta & LUMINODE_TYPE_MASK) {
     case LUMINODE_STRING_PCT: n = snprintf(buf, cap, "%u%%", (unsigned) v); break;
     case LUMINODE_STRING_HEX: n = snprintf(buf, cap, "#%06x", (unsigned) v); break;
     default: {

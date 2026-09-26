@@ -6,15 +6,16 @@
  * @req FMT-2
  * @req CAP-3
  * @req SEC-7
+ * @req CAP-6
  *
  * THE SHAPE, IN ONE PARAGRAPH
  *
  *     JSON text --LwJSON stream--> events --generated mapping--> luminode array
  *
- * luminode.c checks what LwJSON does not (SEC-7) and builds the nodes, in two
- * passes: count, then fill a block of exactly that size. The tree owns a
- * deduplicated pool of strings, unknown names and non-integer literals, so
- * the caller may release the input immediately.
+ * luminode.c checks what LwJSON does not (SEC-7) and builds the nodes in one
+ * pass, in pieces as they arrive (CAP-6). The tree owns a deduplicated pool
+ * of strings, unknown names and non-integer literals, so the caller may
+ * release the input immediately.
  *
  * WHY THE KEYS AND VALUES ARE INTEGERS
  *
@@ -85,8 +86,7 @@
  *   - nesting is at most LUMINODE_MAX_DEPTH, the parser's fixed stack
  *   - a number literal is at most LUMINODE_MAX_NUMBER characters
  *
- * Nothing is held per token: LwJSON's parser and the pool plan are freed
- * before this returns.
+ * Nothing is held per token; the parser and dedup table go at finish.
  */
 #ifndef LUMINODE_H
 #define LUMINODE_H
@@ -165,14 +165,26 @@ typedef struct {
 
 typedef struct luminode_doc luminode_doc_t;
 
+/* Nodes and pool live in fixed chunks that are never moved or copied, so a
+ * streamed document is never held twice. A pool string never crosses a chunk:
+ * a pointer into the pool is a NUL-terminated C string. */
+#ifndef LUMINODE_NODE_SHIFT
+#define LUMINODE_NODE_SHIFT 5                        /* 32 nodes, 256 B */
+#endif
+#ifndef LUMINODE_POOL_SHIFT
+#define LUMINODE_POOL_SHIFT 8                        /* 256 pool bytes */
+#endif
+#define LUMINODE_NODE_CHUNK (1u << LUMINODE_NODE_SHIFT)
+#define LUMINODE_POOL_CHUNK (1u << LUMINODE_POOL_SHIFT)
+
 struct luminode_doc {
-    const char      *text;      /* owned string/literal pool */
-    uint16_t         text_len;  /* pool bytes */
+    luminode_t        **node;       /* handle h: node[h >> SHIFT][h & (CHUNK-1)] */
+    char           **pool;       /* offset o: pool[o >> SHIFT] + (o & (CHUNK-1)); bit 0 marks an allocation's first chunk */
+    luminode_unknown_t *unknown;
+    uint16_t         text_len;   /* pool bytes, padding included */
     uint16_t         n;          /* nodes used, including the index-0 sentinel */
     uint16_t         n_unknown;
-    uint16_t         _pad;
-    luminode_t         *node;
-    luminode_unknown_t *unknown;
+    uint16_t         node_chunks, pool_chunks;
 };
 
 typedef uint16_t luminode_t_handle;
@@ -185,6 +197,22 @@ typedef enum {
     LUMINODE_E_NOMEM,
 } luminode_err_t;
 
+/* A document read in pieces, as they arrive - an MQTT message, a writer's
+ * buffer - with no copy of the text held. Each limit is enforced as bytes
+ * arrive; 0 is the documented maximum. @req CAP-6 */
+typedef struct { unsigned nodes, pool, text; } luminode_limits_t;
+typedef struct luminode_stream luminode_stream_t;
+
+luminode_stream_t *luminode_stream_new(const luminode_limits_t *lim);   /* NULL: no memory */
+/* False once the document is refused; later pieces are ignored. */
+bool            luminode_stream_feed(luminode_stream_t *s, const char *p, size_t n);
+/* The document, or NULL with *err set. Frees the stream either way. */
+luminode_doc_t    *luminode_stream_finish(luminode_stream_t *s, luminode_err_t *err);
+void            luminode_stream_abort(luminode_stream_t *s);
+
+/* Two parses that built the same document. */
+bool luminode_same(const luminode_doc_t *a, const luminode_doc_t *b);
+
 /* Parse caller-owned `text` into a self-contained document. The input is read
  * only during this call and is never modified, retained or freed here. Returns
  * NULL on failure and sets *err. The caller frees the result with luminode_free(). */
@@ -196,20 +224,25 @@ const char  *luminode_strerror(luminode_err_t e);
 /* The root value. 0 for an empty document. */
 static inline uint16_t luminode_root(const luminode_doc_t *d) { return d->n > 1 ? 1u : 0u; }
 
+static inline luminode_t *luminode_nd(const luminode_doc_t *d, uint16_t h)
+{ return &d->node[h >> LUMINODE_NODE_SHIFT][h & (LUMINODE_NODE_CHUNK - 1u)]; }
+static inline const char *luminode_pool_at(const luminode_doc_t *d, uint16_t off)
+{ return (const char *) ((uintptr_t) d->pool[off >> LUMINODE_POOL_SHIFT] & ~(uintptr_t) 1)
+         + (off & (LUMINODE_POOL_CHUNK - 1u)); }
 static inline const luminode_t *luminode_at(const luminode_doc_t *d, uint16_t h)
-{ return &d->node[h]; }
+{ return luminode_nd(d, h); }
 static inline int luminode_type(const luminode_doc_t *d, uint16_t h)
-{ unsigned type = d->node[h].meta & LUMINODE_TYPE_MASK;
+{ unsigned type = luminode_at(d, h)->meta & LUMINODE_TYPE_MASK;
   return type >= LUMINODE_STRING_WORD ? LUMIN_STRING : (int) type; }
 static inline uint16_t luminode_first(const luminode_doc_t *d, uint16_t h)
-{ return (d->node[h].meta & LUMINODE_F_CHILD) ? (uint16_t) (h + 1u) : 0u; }
+{ return (luminode_at(d, h)->meta & LUMINODE_F_CHILD) ? (uint16_t) (h + 1u) : 0u; }
 static inline uint16_t luminode_next(const luminode_doc_t *d, uint16_t h)
-{ return d->node[h].sib; }
+{ return luminode_at(d, h)->sib; }
 static inline int luminode_key(const luminode_doc_t *d, uint16_t h)
-{ return d->node[h].key; }
+{ return luminode_at(d, h)->key; }
 static inline int luminode_vocab(const luminode_doc_t *d, uint16_t h)
-{ unsigned type = d->node[h].meta & LUMINODE_TYPE_MASK;
-  if (type == LUMINODE_STRING_WORD) return (int) d->node[h].payload;
+{ unsigned type = luminode_at(d, h)->meta & LUMINODE_TYPE_MASK;
+  if (type == LUMINODE_STRING_WORD) return (int) luminode_at(d, h)->payload;
   if (type == LUMINODE_STRING_PX) return LUMIVV_PX;
   if (type == LUMINODE_STRING_MM || type == LUMINODE_STRING_MM_SPAN) return LUMIVV_MM;
   if (type == LUMINODE_STRING_PCT) return LUMIVV_PCT;
@@ -218,12 +251,12 @@ static inline int luminode_vocab(const luminode_doc_t *d, uint16_t h)
 /* A length, percentage or colour held in the node rather than the pool:
  * luminode_int() is thousandths of a millimetre, the percentage, or 0xRRGGBB. */
 static inline bool luminode_is_value(const luminode_doc_t *d, uint16_t h)
-{ unsigned type = d->node[h].meta & LUMINODE_TYPE_MASK;
+{ unsigned type = luminode_at(d, h)->meta & LUMINODE_TYPE_MASK;
   return type == LUMINODE_STRING_MM || type == LUMINODE_STRING_PCT || type == LUMINODE_STRING_HEX; }
 static inline unsigned luminode_flags(const luminode_doc_t *d, uint16_t h)
-{ return d->node[h].meta & (LUMINODE_F_ESCAPED | LUMINODE_F_KEY_ESC); }
+{ return luminode_at(d, h)->meta & (LUMINODE_F_ESCAPED | LUMINODE_F_KEY_ESC); }
 static inline int32_t luminode_int(const luminode_doc_t *d, uint16_t h)
-{ return (int32_t) d->node[h].payload; }
+{ return (int32_t) luminode_at(d, h)->payload; }
 
 /* The raw span. NULL for a value held in the node (luminode_is_value()). For a
  * string this is the input between the quotes, undecoded, stored once in the
