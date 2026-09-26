@@ -39,6 +39,7 @@ static lumiv_t patched(const ctx_t *c, lumiv_t obj, int key)
 }
 
 static bool truthy(const ctx_t *c, lumiv_t v);
+static void lumip_stop_recording(void);
 
 /* Flatten one `class` entry onto `out`, in application order: last named wins. A
  * style name stays a by-name lookup, because the document invents it.
@@ -200,18 +201,41 @@ static lumiv_t bound(const ctx_t *c, lumiv_t v)
     return lumiv_ok(entry) ? el : lumiv_get_name(c->state, k, len);   /* absent -> caller keeps its default */
 }
 
+/* A flag's value: a `$` binding or an `expr`, then its comparison if it has one. */
 static bool truthy(const ctx_t *c, lumiv_t v)
 {
     if (lumiv_is_bool(v)) return lumiv_is_true(v);
     if (!lumiv_is_obj(v)) return false;
-    lumiv_t val = bound(c, v);
-    double n = lumiv_is_num(val) ? lumiv_dbl(val) : 0;
+    double n = 0;
+    bool known;
+    if (lumiv_is_expr_binding(v)) {
+        known = expr_binding_eval(c, v, c->in_repeat ? c->repeat_i : 0,
+                                  c->in_repeat ? c->repeat_total : 0, &n, NULL);
+    } else {
+        lumiv_t val = bound(c, v);
+        known = lumiv_is_num(val);
+        n = known ? lumiv_dbl(val) : 0;
+    }
+    if (!known) n = 0;
     lumiv_t t;
     if (lumiv_ok(t = lumiv_get(v, LUMIK_EQ))) return n == lumiv_dbl(t);
     if (lumiv_ok(t = lumiv_get(v, LUMIK_NE))) return n != lumiv_dbl(t);
     if (lumiv_ok(t = lumiv_get(v, LUMIK_GT))) return n >  lumiv_dbl(t);
     if (lumiv_ok(t = lumiv_get(v, LUMIK_LT))) return n <  lumiv_dbl(t);
-    return lumiv_is_num(val) && lumiv_dbl(val) != 0;
+    if (lumiv_ok(t = lumiv_get(v, LUMIK_GE))) return n >= lumiv_dbl(t);
+    if (lumiv_ok(t = lumiv_get(v, LUMIK_LE))) return n <= lumiv_dbl(t);
+    return known && n != 0;
+}
+
+/* An `expr` flag that reads the state has no patch entry: the document rebuilds. */
+static void flag_expr_rebuilds(const ctx_t *c, lumiv_t v)
+{
+    double r;
+    bool reads = false;
+    if (c->record && lumiv_is_expr_binding(v)) {
+        expr_binding_eval(c, v, 0, 0, &r, &reads);
+        if (reads) lumip_stop_recording();
+    }
 }
 
 /* ----------------------------------------- a state change, patched in ----- */

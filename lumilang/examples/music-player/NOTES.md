@@ -41,13 +41,13 @@ point of this example.
   Checked whether `repeat` (UI-47) closes this gap by generating N
   separate `line` instances instead: it doesn't. `panel/main/
   lumilang_build.inc`'s `resolve_h()` explicitly feeds `c->repeat_i`/
-  `c->repeat_total` into an `h`-expr binding, but the three call sites that
+  `c->repeat_total` into an `height`-expr binding, but the three call sites that
   evaluate a `line`'s own `each`-block points (`lumiexpr_eval(&entry->expr,
   seen, n_expanded, ...)`) pass only that block's own local point index and
   count — `c->repeat_i`/`c->repeat_total` never reach them. Confirmed
   empirically too: a 3-instance `repeat` of a line template referencing `i`
   in its own each-block rendered three geometrically identical segments,
-  not three progressively-rotated ones. `repeat` reaches `h` sizing, not
+  not three progressively-rotated ones. `repeat` reaches `height` sizing, not
   `line.points` — a real, distinct gap from the missing-positioning one
   above, not just a restatement of it.
 
@@ -72,8 +72,8 @@ point of this example.
 - **Shuffle, prev, play, pause, next.** All five are real, confirmed
   glyphs in this exact font (U+E422, U+E5A4, U+E3D0,
   U+E39E, U+E5A6) — built as-is, no substitution needed.
-- **The glassmorphic translucent card.** Approximated, not matched. `opa`
-  on a box's own `bg` is real and gives genuine alpha blending against
+- **The glassmorphic translucent card.** Approximated, not matched. `opacity`
+  on a box's own `background_color` is real and gives genuine alpha blending against
   whatever is behind it (used here, card at `opa: 235` over the gradient).
   What's missing is the *blur* half of "glassmorphic" — backdrop blur on
   whatever sits behind the translucent layer; no blur primitive exists
@@ -81,7 +81,7 @@ point of this example.
   frosted one.
 - **The filled circular play/pause button.** Buildable and built — a
   `box` with an oversized `radius` (bigger than the shape can use, so it
-  reads as fully round) plus a gradient `bg`/`bg_to`, with the icon glyph laid directly on top.
+  reads as fully round) plus a gradient `background_color`/`gradient_to`, with the icon glyph laid directly on top.
 - **Title/artist/genre, the scrubber, "ALL TRACKS."** All ordinary,
   already-proven mechanisms (`label`, `bar` with a bound `value`) — no
   gap here at all.
@@ -91,7 +91,7 @@ point of this example.
 - A `line`'s `points` can trace a real geometric shape from pure math
   (`each` + `cos`/`sin`, no state) when the format's lack of absolute
   positioning rules out the literal target shape.
-- `opa` gives real, working translucency; there is nothing beyond it to
+- `opacity` gives real, working translucency; there is nothing beyond it to
   reach for "glass" here.
 - The icon font's real coverage is a fixed, checkable list, not
   LVGL's own default `LV_SYMBOL_*` set — confirmed by rendering every

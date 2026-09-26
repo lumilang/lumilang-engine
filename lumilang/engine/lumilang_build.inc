@@ -1556,6 +1556,7 @@ static bool build_hidden(ctx_t *c, lumiv_t node)
     lumiv_t hid = P(c, node, LUMIK_HIDDEN);
     bool is_hidden = lumiv_ok(hid) && (lumiv_is_true(hid) || truthy(c, hid));
     if (state_binding(hid)) lumip_add(c, NULL, hid, LUMIP_COND, is_hidden);
+    else flag_expr_rebuilds(c, hid);
     return is_hidden;
 }
 
@@ -1614,6 +1615,7 @@ static void apply_disabled(ctx_t *c, lv_obj_t *o, lumiv_t node)
     bool is_disabled = lumiv_ok(dis) && (lumiv_is_true(dis) || truthy(c, dis));
     if (is_disabled) lv_obj_add_state(o, LV_STATE_DISABLED);
     if (state_binding(dis)) lumip_add(c, o, dis, LUMIP_DISABLED, is_disabled);
+    else flag_expr_rebuilds(c, dis);
 }
 
 static void apply_layout(ctx_t *c, lv_obj_t *o, lumiv_t node, const node_kind_t *k, flow_t pflow)

@@ -19,21 +19,21 @@ from one document — a 36mm-tall bench strip, a 240mm-wide dashboard, and a
   the pour — does all three, naming only the two elements it connects.
 - **A `polygon` is a genuine liquid-fill gauge.** The tank mixes two
   literal corners with an `each`-generated wave along the top; `fill_color`
-  fills the shape independently of the outline's `line_color`; `clip: true`
+  fills the shape independently of the outline's `stroke_color`; `clip: true`
   on the container masks the fill to its own rounded corners. See
   `tank-fill/` for this mechanism on its own.
 - **A `poc_trend` is history the device keeps**, not the document: `{"poc_trend":
   {"value": ..., "count": 16}}` names the newest reading, and the panel
   keeps the rest.
-- **A gradient states two colour stops, not a whole ramp.** `{"bg_to":
-  "heat", "bg_axis": "h"}` grades only the *filled* part of a bar — the
+- **A gradient states two colour stops, not a whole ramp.** `{"gradient_to":
+  "heat", "gradient_direction": "to_right"}` grades only the *filled* part of a bar — the
   track stays flat. Two stops on one axis is everything this LVGL build
   can draw; a mono panel refuses the gradient outright rather than
   drawing something misleading, and says so in the render report.
 
 ## Designing one document for six panels
 
-- **Anything that can be relative, is.** A `w`/`h` of `"fill"` or a
+- **Anything that can be relative, is.** A `width`/`height` of `"fill"` or a
   percentage recomputes from the box it lands in; a document that pins
   everything to a fixed millimetre size is wrong at every panel but one.
 - **What truly can't be relative — a `line` carrying `ticks` or `needle` —

@@ -112,7 +112,9 @@ static size_t names_needed(const luminode_doc_t *d)
         if (luminode_type(d, h) != LUMIN_STRING) continue;
         unsigned len = 0;
         (void) luminode_span(d, h, &len);
-        if (key == LUMIK_ID || key == LUMIK_NOTE || key == LUMIK_EMIT) n += (size_t) len + 1;
+        /* The trigger keys: `"on": {"tap": "verb"}` is an emit. */
+        if (key == LUMIK_ID || key == LUMIK_NOTE || key == LUMIK_EMIT || key == LUMIK_TAP
+            || key == LUMIK_HOLD || key == LUMIK_CHANGE || key == LUMIK_DISMISS) n += (size_t) len + 1;
         else if (key == LUMIK_NAV) n += (size_t) len + sizeof "nav.";
     }
     LUMIV_FOREACH(l, lumiv_get(lumiv_of(d, luminode_root(d)), LUMIK_LAYERS)) {
@@ -218,7 +220,7 @@ static void free_verb(lv_event_t *e)
     free(lv_event_get_user_data(e));
 }
 
-static const char *action_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
+static const char *object_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
 {
     if (!lumiv_is_obj(act)) return NULL;
     lumiv_t emit = lumiv_get(act, LUMIK_EMIT);
@@ -259,6 +261,14 @@ static const char *action_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
         c->rep->ignored_props++;
     }
     return NULL;
+}
+
+/* A string in place of the action object is `{"emit": string}`. */
+static const char *action_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
+{
+    unsigned len = 0;
+    if (!lumiv_is_str(act)) return object_verb(c, o, act);
+    return lumiv_span(act, &len) && len ? name_of(c, act) : NULL;
 }
 
 /* The screen document's `on.swipe` verbs, in its name arena: set by

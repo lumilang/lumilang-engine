@@ -25,8 +25,8 @@ onto something else.
 {
   "lumilang": 1,
   "id": "home",
-  "styles": { "card": { "bg": "surface_2", "radius": "1.5mm", "pad": "1mm" } },
-  "root": { "t": "col", "children": [] }
+  "classes": { "card": { "background_color": "surface_2", "border_radius": "1.5mm", "padding": "1mm" } },
+  "root": { "type": "col", "children": [] }
 }
 ```
 
@@ -34,7 +34,7 @@ onto something else.
 |---|---|---|
 | `lumilang` | required | Format version. A device rejects a major version it does not know. |
 | `id` | required | Document name. Stable; used for caching, navigation and reporting. |
-| `styles` | optional | Named property bundles, defined once and referenced by nodes. |
+| `classes` | optional | Named property bundles, defined once and referenced by nodes. |
 | `root` | required | The node tree. |
 | `on` | optional | Document-level actions: `swipe` (§7). |
 
@@ -43,11 +43,11 @@ server present (`DEV-6`).
 
 ## 2. Nodes
 
-Every node is `{"t": <type>, ...}`. Interactive or bound nodes also carry an
+Every node is `{"type": <type>, ...}`. Interactive or bound nodes also carry an
 `id`, unique within the document.
 
 ```json
-{ "t": "button", "id": "plus", "on": { "tap": { "emit": "setpoint.up" } } }
+{ "type": "button", "id": "plus", "on": { "tap": { "emit": "setpoint.up" } } }
 ```
 
 Core types in v1:
@@ -56,7 +56,7 @@ Core types in v1:
 |---|---|
 | `box` | A container. No layout of its own. |
 | `row`, `col` | Flex containers. The only way to arrange children. |
-| `spacer` | Consumes free space. `{"t":"spacer"}` is how you push things apart. |
+| `spacer` | Consumes free space. `{"type":"spacer"}` is how you push things apart. |
 | `label` | Text. |
 | `button` | Tappable. Children are its content. |
 | `arc` | A value display, and the one leaf that hosts children: they are centred on it, which is what makes concentric rings (§5). |
@@ -77,11 +77,11 @@ otherwise:
 
 | Property | Values | Meaning |
 |---|---|---|
-| `overflow` | `ellipsis` (default), `clip`, `wrap` | What happens past the box |
-| `lines` | 1..16, default 1 | Lines the label may take; more than one wraps |
+| `text_overflow` | `ellipsis` (default), `clip`, `wrap` | What happens past the box |
+| `max_lines` | 1..16, default 1 | Lines the label may take; more than one wraps |
 | `text_align` | `start` (default), `center`, `end` | Where the text sits in its box |
 
-`lines` alone turns wrapping on; the box is capped at `lines` line-heights
+`max_lines` alone turns wrapping on; the box is capped at `max_lines` line-heights
 plus padding, so a bound string that grows never pushes siblings off the
 panel (a track title did). A `button` carries `text` too, centred; anything
 richer is children. An `arc` carries both: `text` centres in the ring,
@@ -92,7 +92,7 @@ children are concentric rings (§5).
 **There are no coordinates in LumiLang** — no `x`, no `y`. Position follows
 from tree place and sizing.
 
-| `w` / `h` | Meaning |
+| `width` / `height` | Meaning |
 |---|---|
 | `"fill"` | Take the available space, sharing it with siblings that also fill |
 | `"hug"` | Exactly as large as the content needs |
@@ -102,18 +102,18 @@ from tree place and sizing.
 
 **Millimetres for anything a finger meets or an eye measures.** 44 px is
 6.7 mm on the 2.4" board and 2.4 mm on the 1.43" round panel (`TOUCH.md`
-rule 1). `w`, `h`, `min_*`, `max_*`, `pad`, `gap` and the style keys `radius`
-and `border_w` accept `"Nmm"`, converted with the panel's declared density and
+rule 1). `width`, `height`, `min_*`, `max_*`, `padding`, `gap` and the style keys `border_radius`
+and `border_width` accept `"Nmm"`, converted with the panel's declared density and
 rounded *up* (a 7 mm floor rounded down is 6.9 mm). Pixels are for genuine
 pixels: a 1 px rule, a 10 px bar, a value read off a screenshot. The rounding
 is one function in `lumilang.c` and one in `uicheck.py`, held equal by a test.
 
 | Say | Not | Because |
 |---|---|---|
-| `"h": "7mm"` | `"h": 46` | 46 is 7 mm on one panel only |
+| `"height": "7mm"` | `"height": 46` | 46 is 7 mm on one panel only |
 | `"gap": "2mm"` | `"gap": 13` | the gap is what keeps a mis-aim from firing the neighbour |
-| `"pad": "1mm"` | `"pad": 6` | inset is spacing, and spacing is physical |
-| `"h": 1` | `"h": "0.15mm"` | a hairline is a pixel |
+| `"padding": "1mm"` | `"padding": 6` | inset is spacing, and spacing is physical |
+| `"height": 1` | `"height": "0.15mm"` | a hairline is a pixel |
 
 **Axes swap when a size class flips a row into a column.** Two rules make a
 document survive that:
@@ -124,20 +124,20 @@ document survive that:
   column into a thin strip).
 
 **`grow`/`fill` divides a container's own size; it never gives the container
-one.** A row or column that itself states no `w`/`h` hugs its own content by
+one.** A row or column that itself states no `width`/`height` hugs its own content by
 default on its own main axis, same-orientation nesting included — a `row`
-with no `w`, sitting inside another `row`, is not stretched by its parent
+with no `width`, sitting inside another `row`, is not stretched by its parent
 (stretch is the cross-axis default; two `row`s share the same main axis) and
 is not filled by anything, so it hugs to its content's width. Any child
 inside it stating `grow` then divides a share of a width that is itself
-near zero. State the *container's* own axis (`w`/`h`: `fill`, a percent, or
+near zero. State the *container's* own axis (`width`/`height`: `fill`, a percent, or
 a length) before reaching for a child's `grow` — `grow` is what a sized
 container hands its children, not what gives an unsized one a size.
 `lumilangcheck` warns when a container's `grow`-ing child can only ever get a
 share of nothing (UI-7).
 
-`min_w` / `min_h` / `max_w` / `max_h` bound the result. `{"h": "fill",
-"min_h": "7mm"}` is "share the space, never smaller than a finger", which
+`min_width` / `min_height` / `max_width` / `max_height` bound the result. `{"height": "fill",
+"min_height": "7mm"}` is "share the space, never smaller than a finger", which
 neither `fill` nor a fixed size says alone (`TOUCH.md` rule 1).
 
 **Percent is of the content box; gaps are added after it.** Two `50%`
@@ -148,31 +148,31 @@ when siblings' percentages plus a gap exceed the box.
 
 **Wrapping.** `"wrap": true` on a `row` or `col` lets children that do not
 fit start a new line; without it what does not fit is not shown. For things
-whose count varies — chips, a keypad — not for text, which has `lines`.
+whose count varies — chips, a keypad — not for text, which has `max_lines`.
 
-**Grids: `"cols": 4` on a `row`, when the count is the point.** Wrapping
+**Grids: `"columns": 4` on a `row`, when the count is the point.** Wrapping
 takes the column count from the glass, which for a keypad is wrong: the
 calculator with `wrap: true` and mm key widths came out three across in six
 rows at 320x240 / 167 dpi (`7 8 9` / `/ 4 5` / `6 * 1`), six on the first
 line at 480x320, and four across only at the geometry somebody checked. Four
-columns is a fact about the calculator; `cols` states it.
+columns is a fact about the calculator; `columns` states it.
 
 ```json
-{ "t": "row", "id": "keys", "w": "fill", "h": "fill", "cols": 4, "gap": "2mm",
-  "children": [ { "t": "button", "text": "7", "on": {"tap": {"emit": "d.7"}} },
+{ "type": "row", "id": "keys", "width": "fill", "height": "fill", "columns": 4, "gap": "2mm",
+  "children": [ { "type": "button", "text": "7", "on": {"tap": {"emit": "d.7"}} },
                 "..." ] }
 ```
 
 No width, height, millimetre or `when`. Columns divide the content box evenly
 after the `gap` — the arithmetic `fill` does and `%` cannot.
 
-- **`cols` is honoured on a `row` only.** On a `col` it would be a second
+- **`columns` is honoured on a `row` only.** On a `col` it would be a second
   fill order (down, then across). `rows` is deliberately absent; `wrap` on a
   `col` still does down-then-across.
-- **`cols` and `wrap` on one node is refused** by `lumilangcheck` and in the
-  report: `cols` *is* the wrap point, and the pair is usually a migration
+- **`columns` and `wrap` on one node is refused** by `lumilangcheck` and in the
+  report: `columns` *is* the wrap point, and the pair is usually a migration
   leftover.
-- **`cols` is patchable in `when`**: four on compact, eight on wide, the
+- **`columns` is patchable in `when`**: four on compact, eight on wide, the
   count stated in both.
 
 Grid rules:
@@ -180,18 +180,18 @@ Grid rules:
 - **`fill` means "fill your cell"** — the one place "containers stretch,
   leaves hug" does not hold. A child stretches to its cell unless it states a
   size on that axis; one that does sits in the cell, centred, `justify`
-  horizontal and `align` vertical. `justify: "between"` is refused (the
+  horizontal and `align` vertical. `justify: "space_between"` is refused (the
   columns are already even). Hug would put the size back in every child —
   sixteen `when` blocks on a keypad.
-- **Row heights follow `h`.** A definite height (`fill`, `%`, mm, px, or
+- **Row heights follow `height`.** A definite height (`fill`, `%`, mm, px, or
   cross-axis stretch) gives **equal rows** after the gaps; a hugging grid has
   rows as tall as their tallest child. **A scrolling grid takes content rows
-  whatever its `h` says** — equal rows would fit the viewport exactly and
+  whatever its `height` says** — equal rows would fit the viewport exactly and
   leave nothing to scroll to, and content rows are the only way a keypad
   keeps 7 mm rows on a panel too short for four (the bench at 320x240 under
   a button bar). A row never grows to rescue a too-tall cell: equal rows
   clip; content rows grow and the nearest definite-height ancestor clips.
-- **`min_w` / `min_h` on a stretched child do nothing** — the cell sets the
+- **`min_width` / `min_height` on a stretched child do nothing** — the cell sets the
   rectangle outright. Put the floor on the grid, state a size on the child,
   or (usually) let `when` state a smaller count. A grid fails by a cell that
   **shrinks**, which `uicheck` reports as a rule 1 finding; a wrapping row
@@ -204,7 +204,7 @@ Grid rules:
   — the only possible hole, deterministic, and `lumilangcheck` warns on it.
 
 ```json
-{ "t": "button", "id": "k0", "text": "0", "span": 2 }
+{ "type": "button", "id": "k0", "text": "0", "span": 2 }
 ```
 
 - A `%` size on a grid child is of the **grid's** content box, not the cell —
@@ -218,24 +218,24 @@ Grid rules:
   the tree dump.
 
 **Nothing scrolls unless it says so.** A container is pinned. `"scroll": "y"`
-(or `"x"`, `"xy"`) on a `row`, `col` or `box` opts that node in; it needs an
+(or `"x"`, `"both"`) on a `row`, `col` or `box` opts that node in; it needs an
 `id` so its position survives a re-render.
 
 ```json
-{ "t": "col", "id": "keys", "h": "fill", "scroll": "y", "children": [ ... ] }
+{ "type": "col", "id": "keys", "height": "fill", "scroll": "y", "children": [ ... ] }
 ```
 
 Guaranteed for a scrolling node: a visible scrollbar sized in mm, no momentum
 and no elastic overscroll (§9: a view still moving after the finger has gone
 has no state to render from), no chaining to a parent, and a drag-versus-tap
 threshold of 2 mm rather than LVGL's fixed 10 pixels. `TOUCH.md` rule 20 is
-the design side. **`"snap": "child"`** aligns the child nearest the
+the design side. **`"scroll_snap": "child"`** aligns the child nearest the
 container's start to it when the finger lifts, immediately; the dump reports
-`snap` per widget.
+`scroll_snap` per widget.
 
 `grow` weights how `fill` siblings divide space (default `1`). `gap` spaces
-children; `pad` insets them. `align` (cross axis) and `justify` (main axis)
-take `start` / `center` / `end` / `between`.
+children; `padding` insets them. `align` (cross axis) and `justify` (main axis)
+take `start` / `center` / `end` / `space_between`.
 
 **`align` aligns the whole block, not only the items in it** — CSS
 `align-items` and `align-content` moving together. `"align": "center"` on a
@@ -245,11 +245,11 @@ items in a start-pinned block; put the block in its own `box`. Default: items
 centred in their track, the track at the start.
 
 ```json
-{ "t": "row", "gap": "1mm", "pad": "2mm", "align": "center",
+{ "type": "row", "gap": "1mm", "padding": "2mm", "align": "center",
   "children": [
-    { "t": "label", "text": "Temperature", "w": "hug" },
-    { "t": "spacer" },
-    { "t": "label", "id": "temp", "text": { "$": "temp_txt" } }
+    { "type": "label", "text": "Temperature", "width": "hug" },
+    { "type": "spacer" },
+    { "type": "label", "id": "temp", "text": { "$": "temp_txt" } }
   ] }
 ```
 
@@ -262,9 +262,9 @@ dashboard, any node may carry `when` — a patch applied if the device is in
 that class.
 
 ```json
-{ "t": "row", "gap": "2mm",
+{ "type": "row", "gap": "2mm",
   "when": {
-    "compact": { "t": "col", "gap": "0.5mm" },
+    "compact": { "type": "col", "gap": "0.5mm" },
     "round":   { "hidden": true }
   } }
 ```
@@ -292,16 +292,16 @@ only properties vary, which keeps review and validation mechanical.
 ## 5. Styles and tokens
 
 ```json
-"styles": { "card": { "bg": "surface_2", "radius": "1.5mm", "pad": "1mm" } }
+"classes": { "card": { "background_color": "surface_2", "border_radius": "1.5mm", "padding": "1mm" } }
 ```
 
-referenced as `"s": "card"` or `"s": ["card", "raised"]`, later wins.
+referenced as `"class": "card"` or `"class": ["card", "raised"]`, later wins.
 
 A reference may be **conditional on state**, in the comparison form a
 `hidden` binding uses (§6):
 
 ```json
-"s": ["row", { "$": "on", "eq": 1, "then": "lit", "else": "dim" }]
+"class": ["row", { "$": "on", "eq": 1, "then": "lit", "else": "dim" }]
 ```
 
 `then` and `else` are style references (a name, a list, another condition);
@@ -311,10 +311,10 @@ A node may carry one **nameless class** of its own, `style`, taking exactly a
 class's keys, its own `when` included:
 
 ```json
-{ "t": "box", "s": "card", "style": { "bg": "surface_3", "radius": "2mm" } }
+{ "type": "box", "class": "card", "style": { "background_color": "surface_3", "border_radius": "2mm" } }
 ```
 
-It applies after every class `s` names, including one a `when` patch swaps in,
+It applies after every class the node's `class` names, including one a `when` patch swaps in,
 so it beats them; a `when` patch cannot set `style` itself. @req UI-52
 
 ### A class carries shape as well as look
@@ -323,18 +323,18 @@ Besides paint, a style entry may carry the **layout subset** of a `when`
 patch (§4):
 
 ```
-w  h  min_w  min_h  max_w  max_h  grow  span
-gap  align  justify  wrap  cols
-lines  text_align  overflow  scroll  snap
+width  height  min_width  min_height  max_width  max_height  grow  span
+gap  align  justify  wrap  columns
+max_lines  text_align  text_overflow  scroll  scroll_snap
 ```
 
 and its own `when`, so a class carries its own breakpoints:
 
 ```json
-"styles": {
-  "key": { "bg": "surface", "color": "fg", "font": "md",
-           "w": "14mm", "h": "7mm", "min_w": "7mm", "min_h": "7mm",
-           "when": { "regular": { "w": "12mm" }, "wide": { "w": "18mm" } } }
+"classes": {
+  "key": { "background_color": "surface_1", "color": "fg", "font": "body",
+           "width": "14mm", "height": "7mm", "min_width": "7mm", "min_height": "7mm",
+           "when": { "regular": { "width": "12mm" }, "wide": { "width": "18mm" } } }
 }
 ```
 
@@ -343,13 +343,13 @@ by size class too. Four `when`-patch keys are **not** admitted in a class:
 
 | | why not |
 |---|---|
-| `t` | what a node *is* is the document's structure, not its appearance. The widget budget (§8) counts the structure without resolving classes, so a class that could change `t` would make a document's cost unknowable from the document. |
+| `type` | what a node *is* is the document's structure, not its appearance. The widget budget (§8) counts the structure without resolving classes, so a class that could change `type` would make a document's cost unknowable from the document. |
 | `hidden` | the same: whether a node exists at all. |
-| `s` | a class referencing a class is a graph, and this is a list. |
-| `pad` | already a style key. |
+| `class` | a class referencing a class is a graph, and this is a list. |
+| `padding` | already a style key. |
 
-The reference is unchanged: `"s"` takes a name, a list or a condition; a
-`when` patch may still swap a class with `s`.
+The reference is unchanged: `"class"` takes a name, a list or a condition; a
+`when` patch may still swap a class with `class`.
 
 ### Which value wins
 
@@ -362,7 +362,7 @@ of a renderer, because a cascade read out of one differs between them.
    active size class
 4. that class's own property
 
-Levels 3 and 4 are read **per class, from the last name in the `s` list to
+Levels 3 and 4 are read **per class, from the last name in the `class` list to
 the first**, a node's `style` counting as a name after the last: each class
 answers with its patch if it has one, else its own value; the first class that
 answers is the answer.
@@ -386,21 +386,21 @@ a document could reach neither. Seven class keys (paint is class):
 | key | means |
 |---|---|
 | `arc_color` | the **lit** stroke, the part `value` has swept. Default `accent`. |
-| `arc_bg` | the **unlit** stroke, the rest of the sweep. Default `surface_3`. Not the same thing as `bg`, which fills the widget's box *behind* the ring. |
-| `arc_w` | the weight of both strokes, pixels or millimetres. Default is the device's. |
-| `arc_from`, `arc_to` | where the sweep starts and ends, in degrees clockwise from three o'clock. Default 135 and 45 — the 270° gauge with the gap at the bottom. |
+| `track_color` | the **unlit** stroke, the rest of the sweep. Default `surface_3`. Not the same thing as `background_color`, which fills the widget's box *behind* the ring. |
+| `arc_width` | the weight of both strokes, pixels or millimetres. Default is the device's. |
+| `from`, `to` | where the sweep starts and ends, in degrees clockwise from three o'clock. Default 135 and 45 — the 270° gauge with the gap at the bottom. |
 | `arc_knob` | whether the dot at the leading end is drawn. Default `true`. |
 | `arc_mode` | `normal` (default), `reverse`, `symmetrical`. |
 
-**`arc_from` equal to `arc_to` is the full circle**, starting there (two
-angles cannot otherwise say "all of it"). `arc_to` below `arc_from` wraps
+**`from` equal to `to` is the full circle**, starting there (two
+angles cannot otherwise say "all of it"). `to` below `from` wraps
 past 360, so `315`/`45` is the 90° across the top. Writing one of the pair
 leaves the other at the device default; `lumilangcheck` warns.
 
 ```json
-"styles": {
-  "halo": { "arc_color": "accent", "arc_bg": "accent_container",
-            "arc_w": "1.5mm", "arc_from": 270, "arc_to": 270,
+"classes": {
+  "halo": { "arc_color": "accent", "track_color": "accent_container",
+            "arc_width": "1.5mm", "from": 270, "to": 270,
             "arc_knob": false }
 }
 ```
@@ -409,8 +409,8 @@ leaves the other at the device default; `lumilangcheck` warns.
 concentric is the only placement that means anything:
 
 ```json
-{ "t": "arc", "s": "hours", "value": 7,
-  "children": [ { "t": "arc", "s": "minutes", "w": "80%", "h": "80%" } ] }
+{ "type": "arc", "class": "hours", "value": 7,
+  "children": [ { "type": "arc", "class": "minutes", "width": "80%", "height": "80%" } ] }
 ```
 
 An arc is *not* a container: no cross-axis stretch, no scroll, and `each`
@@ -430,19 +430,19 @@ same primitive every other hand in the format uses. @req UI-31
 |---|---|
 | `scale_mode` | `round_inner`, `round_outer` (a dial), or `horizontal_top`, `horizontal_bottom`, `vertical_left`, `vertical_right` (a graduated bar). Default `round_inner`. |
 | `scale_labels` | draw LVGL's own auto-numbered label at every major tick. LVGL's own default is `true`; a round dial usually wants `false`, a linear gauge usually wants the default left alone. |
-| `scale_min`, `scale_max` | the range every tick is measured against. Default 0, 100. |
+| `min`, `max` | the range every tick is measured against. Default 0, 100. |
 | `scale_ticks` | total tick count. Default 6. |
 | `scale_major_every` | every Nth tick draws major. `scale_ticks: 61, scale_major_every: 5` is a clock's hour-and-5-minute marks in one pair. Default 1. |
-| `scale_angle`, `scale_rotation` | a round scale's arc span and where its zero tick sits, both in degrees. Read on `round_inner`/`round_outer` only. Default 360, 270 (a full dial starting at twelve o'clock). |
+| `from`, `to` | where a round scale's ticks start and end, degrees clockwise from three o'clock, as on an arc: equal is the full circle. Read on `round_inner`/`round_outer` only. Default 270 for both (a full dial starting at twelve o'clock). |
 
 ```json
-{ "t": "scale", "s": "dial",
-  "scale_mode": "round_inner", "scale_min": 0, "scale_max": 60,
+{ "type": "scale", "class": "dial",
+  "scale_mode": "round_inner", "min": 0, "max": 60,
   "scale_ticks": 61, "scale_major_every": 5 }
 ```
 
 The ring and every tick share one paint class key each — `scale_color`,
-`scale_w`, `scale_tick_len` — because a scale has no lit/unlit split the way
+`scale_width`, `scale_tick_length` — because a scale has no lit/unlit split the way
 an arc's swept value does.
 
 ### Coordinates
@@ -454,7 +454,7 @@ interchangeable wherever a position is taken and mix freely in one list
 | form | origin | units | 0 and direction |
 |---|---|---|---|
 | `[x, y]` or `{"x": x, "y": y}` | the box's top-left corner | 0–100 of the box's width and height | x right, y down |
-| `{"radius": r, "angle": a}` | the centre of the box | `r` in the same 0–100 units, 50 reaching the edge; `a` in degrees | 0° at three o'clock, clockwise — where `scale_rotation` and a `needle` put it |
+| `{"radius": r, "angle": a}` | the centre of the box | `r` in the same 0–100 units, 50 reaching the edge; `a` in degrees | 0° at three o'clock, clockwise — where a scale's `from` and a `needle` put it |
 
 So `{"radius": 40, "angle": 90}` is `[50, 90]`. The box is the one the
 position is given in — a shape's `points` use the shape's own, a widget's
@@ -471,14 +471,14 @@ clipped to it like any box's children (`lumilangcheck` warns). An `at` expressio
 is built, from a `repeat`'s `i`/`total` and arithmetic:
 
 ```json
-{ "t": "box", "w": "60%", "h": "80%", "children": [
-  { "t": "repeat", "count": 12, "children": [
-    { "t": "label", "text": "·", "at": { "radius": 45, "angle": { "expr": "i*30" } } } ] } ] }
+{ "type": "box", "width": "60%", "height": "80%", "children": [
+  { "type": "repeat", "count": 12, "children": [
+    { "type": "label", "text": "·", "at": { "radius": 45, "angle": { "expr": "i*30" } } } ] } ] }
 ```
 
 `rotate`, on a `line` or a `polygon`, turns every point clockwise about the
 centre of the shape's box, in degrees: a number, computed once at build; a
-`$` binding; or an `expr` under a bound `h`'s rules (§6, `i`/`total` under
+`$` binding; or an `expr` under a bound `height`'s rules (§6, `i`/`total` under
 a `repeat`). Either binding may carry its own `ease` (§9). The turn is in
 pixels, so a turned shape keeps its proportions in any box, and a corner
 turned past the box still draws.
@@ -487,20 +487,20 @@ turned past the box still draws.
 
 `line` follows arc's own split: **the shape is a node property, the paint is
 a class's.** `points` is a node's own vertices, because — unlike an arc's
-`arc_from`/`arc_to`, which several nodes commonly share as one reusable
+`from`/`to`, which several nodes commonly share as one reusable
 gauge look — a line's shape is normally unique to that line (one tick mark,
 one gridline segment) and gains nothing from being named in a shared class.
-Two class keys carry the stroke, the same shape `arc_w`/`arc_color` do:
+Two class keys carry the stroke, the same shape `arc_width`/`arc_color` do:
 
 | key | means |
 |---|---|
-| `line_color` | the stroke's colour. Default `outline`. |
-| `line_w` | the stroke weight, pixels or millimetres. Default 2px. |
+| `stroke_color` | the stroke's colour. Default `outline`. |
+| `stroke_width` | the stroke weight, pixels or millimetres. Default 2px. |
 | `fill_color` | a polygon's fill. Default `outline`. A line never fills, and `lumilangcheck` warns when this reaches one. |
 | `route_gap` | the clearance between connectors painted side by side (ports on one side, lanes in one channel), edge to edge; set on the container that hosts the routes and inherited by everything inside it. Default 1 mm. |
 
 ```json
-{ "t": "line", "s": "tick", "w": "2mm", "h": "6mm",
+{ "type": "line", "class": "tick", "width": "2mm", "height": "6mm",
   "points": [[50, 0], [50, 100]] }
 ```
 
@@ -515,10 +515,10 @@ laid out and again whenever its size changes.
 
 A `polygon` takes the same `points`, at least three, joins the last back to
 the first and fills; it strokes that closed outline only when its class
-states `line_color` or `line_w`:
+states `stroke_color` or `stroke_width`:
 
 ```json
-{ "t": "polygon", "s": "petal", "w": "100%", "h": "100%",
+{ "type": "polygon", "class": "petal", "width": "100%", "height": "100%",
   "points": [{ "radius": 26, "angle": -9.5 }, { "radius": 40, "angle": -10.7 },
              { "radius": 40, "angle": 10.7 }, { "radius": 26, "angle": 9.5 }],
   "rotate": 22.5 }
@@ -538,7 +538,7 @@ has the guidance.
 ### A trend is a line whose points are a value's own recent history (POC)
 
 ```json
-{ "t": "line", "s": "trace", "w": "fill", "grow": 1,
+{ "type": "line", "class": "trace", "width": "fill", "grow": 1,
   "poc_trend": { "value": {"$": "shot_ml"}, "count": 16, "min": 0, "max": 60 } }
 ```
 
@@ -559,8 +559,8 @@ recomputed from the box on every paint, never cached.
 ### A route is a line whose points come from the layout
 
 ```json
-{ "t": "line", "id": "solar_house", "s": "link",
-  "route": { "from": "solar.s", "to": "house.n", "shape": "ortho" } }
+{ "type": "line", "id": "solar_house", "class": "link",
+  "route": { "from": "solar.s", "to": "house.n", "shape": "orthogonal" } }
 ```
 
 A connector names two elements by `id` and the device routes it - on every
@@ -577,7 +577,7 @@ orthogonal edge style, d3-shape's link curve.
   `house.n`, `n e s w`. Without a port the router picks the side pair with
   the shortest straight distance; ties break in `n e s w` order.
 - `shape` is `curve` (default: a cubic leaving each side perpendicular to
-  it, at most 16 segments), `ortho` (at most two bends; routes whose middle
+  it, at most 16 segments), `orthogonal` (at most two bends; routes whose middle
   segment shares a channel get parallel lanes), or `straight`.
 - Several routes meeting one side are spread along it, ordered by where
   their far ends are so they never cross each other at the port; the
@@ -604,14 +604,14 @@ path.
 A gauge needle or a clock hand states `needle` instead of `points` — the
 far end is *computed* from a value, the same shape LVGL's own
 `lv_scale_set_line_needle_value()` computes: a pivot at the node's own box
-centre, a `length` (percent of the box's shorter side), and the value
+centre, a `length` (in the radius units of a position: 50 reaches the edge of the box's shorter side), and the value
 mapped onto `from`..`to` (degrees clockwise from three o'clock, arc's own
 convention).
 
 ```json
-{ "t": "line", "w": 100, "h": 100,
+{ "type": "line", "width": 100, "height": 100,
   "needle": { "value": { "$": "heading", "min": 0, "max": 359 },
-              "length": 80, "from": 0, "to": 360 } }
+              "length": 40, "from": 0, "to": 360 } }
 ```
 
 `value` is the same binding shape arc's/bar's own `value` already is
@@ -629,12 +629,12 @@ naming which one wins (build()'s own dispatch order: `points`, then
 segments — unlike `points`, which is one connected polyline, consecutive
 marks are never joined into a zigzag — evenly spaced across `from`..`to`
 (arc's own wraparound convention: equal values are the full circle
-starting there) and each drawn `inner` to `outer` (percent of half the
-box's own shorter side, `needle`'s own `length` convention).
+starting there) and each drawn `inner` to `outer` (radius units, 50 at the edge of the
+box's shorter side, `needle`'s own `length` convention).
 
 ```json
-{ "t": "line", "id": "dial", "w": 200, "h": 200,
-  "ticks": { "count": 12, "from": 270, "to": 270, "inner": 70, "outer": 92 } }
+{ "type": "line", "id": "dial", "width": 200, "height": 200,
+  "ticks": { "count": 12, "from": 270, "to": 270, "inner": 35, "outer": 46 } }
 ```
 
 A dial and its hand share one pivot with no anchor mechanism of their
@@ -644,9 +644,9 @@ each one's own centre — always its own resolved box's centre — is already
 the same point.
 
 ```json
-{ "t": "line", "id": "hand", "w": 200, "h": 200,
+{ "type": "line", "id": "hand", "width": 200, "height": 200,
   "needle": { "value": { "$": "second", "min": 0, "max": 59 },
-              "length": 55, "from": 270, "to": 270 } }
+              "length": 27.5, "from": 270, "to": 270 } }
 ```
 
 `lumilang/components.py`'s `dial()`/`hand()` build both of these; UI-32's
@@ -654,17 +654,17 @@ the same point.
 
 ### A fill may run between two colours
 
-`bg` fills a box with one colour. `bg_to` gives it a second, and the fill
+`background_color` fills a box with one colour. `gradient_to` gives it a second, and the fill
 becomes a ramp between them:
 
 ```json
-"styles": { "shot": { "bg_to": "heat", "bg_axis": "h" } }
+"classes": { "shot": { "gradient_to": "heat", "gradient_direction": "to_right" } }
 ```
 
 | key | means |
 |---|---|
-| `bg_to` | the **far** stop. The near stop is the fill's own colour: `bg` on a box, and the device's `accent` on a `bar` or `slider`, where the fill that carries the value is the indicator rather than the box behind it. |
-| `bg_axis` | `h` across the fill (the default) or `v` down it. |
+| `gradient_to` | the **far** stop. The near stop is the fill's own colour: `background_color` on a box, and the device's `accent` on a `bar` or `slider`, where the fill that carries the value is the indicator rather than the box behind it. |
+| `gradient_direction` | `to_right` across the fill (the default) or `to_bottom` down it. |
 
 Two stops and one axis is the whole of it, and that is not a rationing of the
 idea: the panel's LVGL is built with `LV_GRADIENT_MAX_STOPS` 2 and
@@ -674,8 +674,8 @@ gradient the device can draw. Expressed that way it also costs an object
 non-linear ramp would make LVGL own. While the fill is being drawn it takes a
 further **4 bytes per pixel of the ramp's extent**, released when the frame is.
 
-`bg_axis` without `bg_to` names an axis for a ramp with no far end, and
-`bg_to` without `bg` on anything but a `bar` or `slider` is a ramp with one
+`gradient_direction` without `gradient_to` names an axis for a ramp with no far end, and
+`gradient_to` without `background_color` on anything but a `bar` or `slider` is a ramp with one
 end; `lumilangcheck` warns about both.
 
 **A 1-bit class collapses it, and says so.** `mono` has no value between its
@@ -697,7 +697,7 @@ own properties would use. Hoisting into a class does not change widget-pool
 cost; it changes document cost, and that is the number to measure — a hoisted
 document against the same one flat.
 
-Paint reaches a widget through `s` or not at all: **no node property is a
+Paint reaches a widget through `class` or not at all: **no node property is a
 colour, font, border or radius.** How many classes to split a look into is a
 cost question: `BUDGET.md`, "When a property belongs in a class".
 
@@ -718,10 +718,6 @@ measurably lighter (or darker) tint than the last; `outline` a hairline;
 card is a tint, not a border or shadow. The accent four are a family. The last
 five are fixed meanings on purpose: `warn` is not seedable, because a person
 who chose a green theme did not choose a green warning.
-
-Five **aliases**: `state_on` (`accent`), `state_off` (`muted`),
-`state_unavailable` (`outline`), `state_heating` (`heat`), `state_cooling`
-(`cool`). `surface` aliases `surface_1`, the pre-ladder name.
 
 **The device derives tokens rather than looking them up.** One seed colour
 becomes all sixteen in OKLCH, gamut mapped into sRGB by shrinking chroma,
@@ -764,9 +760,7 @@ caption   label   body   title   numeral   display        (+ icon, icon_fill)
 `caption` under a tile, `label` on a control, `body` text, `title` heads a
 screen, `numeral` the reading in a dial, `display` the time on an idle clock.
 The device maps roles to its faces at sizes derived from its physical size
-class. `xs`, `sm`, `md`, `lg`, `xl` still resolve, onto `caption`, `label`,
-`body`, `title`, `title` — aliases, not a second ladder; `xl` on a compact
-panel is 22 px where it was a hard-coded 28.
+class.
 
 Digits are **tabular** in every face (proportional digits are why a stock
 clock twitches once a minute). Text with no style takes `fg` and `body`.
@@ -774,7 +768,7 @@ clock twitches once a minute). Text with no style takes `fg` and `body`.
 Larger text is a device setting: `lumilang_set_scale()` steps every role up or
 down the ladder (1.25 per step, so 1.25 reads `body` as `title`, 0.8 as
 `label`). Millimetre sizes are not scaled — a bigger-text preference is not a
-bigger thumb. Size boxes in `lines` and `min_h`, not pixels: a box sized in
+bigger thumb. Size boxes in `max_lines` and `min_height`, not pixels: a box sized in
 pixels to fit `body` will not fit `title`.
 
 ## 6. State binding
@@ -783,13 +777,14 @@ Layout changes rarely, values constantly; they travel separately, and a value
 update is a few bytes. Any value property may be a **binding**:
 
 ```json
-{ "t": "label",  "text":  { "$": "temp_txt" } }
-{ "t": "arc",    "value": { "$": "setpoint", "min": 5, "max": 30 } }
-{ "t": "box",    "hidden": { "$": "heating", "eq": 0 } }
+{ "type": "label",  "text":  { "$": "temp_txt" } }
+{ "type": "arc",    "value": { "$": "setpoint", "min": 5, "max": 30 } }
+{ "type": "box",    "hidden": { "$": "heating", "eq": 0 } }
 ```
 
-`{"$": "key"}` binds a state key. Comparison forms `eq`, `ne`, `gt`, `lt`
-produce a boolean, for `hidden` and `disabled`. A bound `value`, `h` or
+`{"$": "key"}` binds a state key. Comparison forms `eq`, `ne`, `gt`, `lt`, `ge`, `le`
+produce a boolean, for `hidden` and `disabled`, which also take an
+expression: `"hidden": {"expr": "open == 0"}`. A bound `value`, `height` or
 `rotate`, or a repeat's `binding` entry, may also carry `ease` (§9).
 
 State keys are declared by the server with a type and a default. **A restored
@@ -798,22 +793,22 @@ and never a placeholder** (`DEV-7`).
 
 ### Geometry
 
-`h` alone among the size properties may also be a binding, pixels rather
+`height` alone among the size properties may also be a binding, pixels rather
 than `$defs/size`'s fill/hug/pct/mm vocabulary:
 
 ```json
-{ "t": "box", "h": { "$": "slat0_h" } }
+{ "type": "box", "height": { "$": "slat0_h" } }
 ```
 
 A state change re-sets it without rebuilding the tree, the same fast path as
-`text`/`value`/`disabled` (`UI-41`). `w`, position and margin stay literal or
+`text`/`value`/`disabled` (`UI-41`). `width`, position and margin stay literal or
 class-conditional only.
 
-`h` alone may also be a computed **expression** in place of a bare state
+`height` alone may also be a computed **expression** in place of a bare state
 key:
 
 ```json
-{ "t": "box", "h": { "expr": "slat0_h * 2" } }
+{ "type": "box", "height": { "expr": "slat0_h * 2" } }
 ```
 
 A small arithmetic grammar (`+ - * / %`, comparisons, `? :`,
@@ -829,7 +824,7 @@ A `repeat` node draws nothing: its `children` are built `count` times in
 its place, as siblings in its parent (`UI-51`):
 
 ```json
-{ "t": "repeat", "count": 9, "children": [ { "t": "box", "h": { "expr": "..." } } ] }
+{ "type": "repeat", "count": 9, "children": [ { "type": "box", "height": { "expr": "..." } } ] }
 ```
 
 `count` is 0 to 16, a literal integer so a document's node budget stays
@@ -841,11 +836,11 @@ expression as `value` below reads `levels[i]`, and in any `$` - a `text`,
 an `emit`, a `hidden` - as that element itself:
 
 ```json
-{ "t": "repeat", "count": 16,
+{ "type": "repeat", "count": 16,
   "binding": { "value": { "$": "levels", "ease": "follow" } }, "children": [ ... ] }
-{ "t": "repeat", "count": 8,
+{ "type": "repeat", "count": 8,
   "binding": { "name": { "$": "apps" }, "verb": { "$": "verbs" } }, "children": [
-  { "t": "button", "id": "app", "text": { "$": "name" }, "on": { "tap": { "emit": { "$": "verb" } } } } ] }
+  { "type": "button", "id": "app", "text": { "$": "name" }, "on": { "tap": { "emit": { "$": "verb" } } } } ] }
 ```
 
 A name read by an expression needs numbers in its array; a checker refuses a
@@ -861,10 +856,10 @@ in a `box` so a lower slat can overlap the one above it; each instance is a
 column, a spacer down to its own top edge, then the slat:
 
 ```json
-{ "t": "repeat", "count": 9, "children": [ { "t": "col", "h": "fill", "gap": 0, "children": [
-  { "t": "box", "h": { "expr": "max(max(0, i*4+(max(edge0+9*pitch, 10)-100)*26/90), edge0+i*pitch)" } },
-  { "t": "box", "id": "slat",
-    "h": { "expr": "max(edge0+9*pitch, 10) - round(max(max(0, i*4+(max(edge0+9*pitch, 10)-100)*26/90), edge0+i*pitch))" } } ] } ] }
+{ "type": "repeat", "count": 9, "children": [ { "type": "col", "height": "fill", "gap": 0, "children": [
+  { "type": "box", "height": { "expr": "max(max(0, i*4+(max(edge0+9*pitch, 10)-100)*26/90), edge0+i*pitch)" } },
+  { "type": "box", "id": "slat",
+    "height": { "expr": "max(edge0+9*pitch, 10) - round(max(max(0, i*4+(max(edge0+9*pitch, 10)-100)*26/90), edge0+i*pitch))" } } ] } ] }
 ```
 
 `edge0` and `pitch` are two ordinary bound scalars, pushed once and shared
@@ -877,17 +872,17 @@ pushes on a value change, not nine.
 A container may be built once per item of a state array:
 
 ```json
-{ "t": "col", "id": "rooms", "scroll": "y", "snap": "child",
-  "each": { "$": "rooms", "max": 8 },
+{ "type": "col", "id": "rooms", "scroll": "y", "scroll_snap": "child",
+  "each": { "$": "rooms", "limit": 8 },
   "children": [
-    { "t": "button", "s": ["row", { "$": ".on", "eq": 1, "then": "lit", "else": "dim" }],
+    { "type": "button", "class": ["row", { "$": ".on", "eq": 1, "then": "lit", "else": "dim" }],
       "text": { "$": ".name" }, "on": { "tap": { "emit": { "$": ".verb" } } } }
   ] }
 ```
 
 The one child is the **template**. A binding key beginning with `.` reads the
 current item; a plain key reads the state. `emit` may be bound, so a list of
-rooms emits `room.kitchen` rather than one verb per row. `max` (default 16,
+rooms emits `room.kitchen` rather than one verb per row. `limit` (default 16,
 at most the device's `each_max`) caps the rows built; items past it are
 dropped, counted as `truncated` in the report, and logged. A length change is
 a state update, not a new document.
@@ -895,7 +890,7 @@ a state update, not a new document.
 #### The container builds the viewport, not the list
 
 An `each` container is **virtualised**: the renderer builds the items in the
-viewport plus `margin` either side and rebinds those objects as the viewport
+viewport plus `overscan` either side and rebinds those objects as the viewport
 moves. Three properties, and they are the requirement (`TREEDUMP.md`, "A
 virtualised container", is the dump side):
 
@@ -911,13 +906,13 @@ virtualised container", is the dump side):
 `overflow` on the `each` — `scroll` slides, `page` jumps — is defaulted from
 the display class (an LCD scrolls, e-paper paginates; `#41` owns the policy)
 and does not change what is realised: a paged container realises the current
-page only, and `overflow` picks what `offset` counts in. `margin` is items
+page only, and `overflow` picks what `offset` counts in. `overscan` is items
 built ahead either side: one for a scroller, zero for a pager. **A document
 may not encode a page count or a grid size** — it knows it has twenty-seven
 equal keys, and `wrap` plus mm sizes do the rest at every geometry;
 `fixtures/each_paged.lumi.json` is that shape.
 
-The budget (§8) still counts the template once per `max`: until the renderer
+The budget (§8) still counts the template once per `limit`: until the renderer
 builds windows rather than lists, that is what the pool sees, and
 under-counting would exhaust it silently (`CAP-1`). `UI-15` carries which
 half has landed.
@@ -925,7 +920,7 @@ half has landed.
 ## 7. Actions
 
 ```json
-{ "t": "button", "id": "plus", "on": { "tap": { "emit": "setpoint.up" } } }
+{ "type": "button", "id": "plus", "on": { "tap": { "emit": "setpoint.up" } } }
 ```
 
 | Action | Effect | Round trip? |
@@ -939,7 +934,8 @@ cost a round trip.
 
 Today: `emit` is delivered to the plugin as written, and may be bound
 (`{"$": ".verb"}`) in a list. `nav` reaches the runtime as the verb
-`nav.<target>`, which pushes the app's navigation stack (§12). `set` is
+`nav.<target>`, which pushes the app's navigation stack (§12). A string in
+place of the action is `emit` written short: `"on": {"tap": "setpoint.up"}`. `set` is
 accepted by the schema and **not implemented**: counted in `ignored_props`
 and logged, and `lumilangcheck` refuses it against a manifest not listing `set`.
 `hold` — `"on": {"hold": {"emit": ...}}` — is delivered on a long press; a
@@ -964,7 +960,7 @@ make it do anything new.
 Five places, each catching what the others cannot.
 
 **1 · Schema.** `lumilang.schema.json`, JSON Schema: structural, runs anywhere,
-the artefact the tests use. `$defs/node` is a closed shape per `t` (a
+the artefact the tests use. `$defs/node` is a closed shape per `type` (a
 `oneOf` of twelve, one per node kind above) rather than one bag of
 every property any kind takes, so a `box` naming `needle` is refused here
 rather than only reported as ignored after the document was sent.
@@ -983,7 +979,7 @@ for what a document spends, and says which of its rules `lumilangcheck` holds.
 **5 · Post-render.** The device replies with what it built:
 
 ```json
-{ "t": "built", "id": "home", "nodes": 14,
+{ "type": "built", "id": "home", "nodes": 14,
   "ids": ["temp", "plus", "minus"],
   "unknown_types": [], "ignored_props": [] }
 ```
@@ -1018,7 +1014,7 @@ binding's own `ease`, below:
 |---|---|---|---|
 | `value` | a bound arc or needle value | 300 ms ease-out | snap |
 | `follow` | that value, once retargets arrive at a steady period (a seconds ring) | one period, linear, capped 1 s | snap |
-| `state` | a conditional style flipping `bg`, `color`, `opa`, `border` | 180 ms ease-out | snap |
+| `state` | a conditional style flipping `background_color`, `color`, `opacity`, `border_color` | 180 ms ease-out | snap |
 | `press_down` / `press_up` | the pressed state (`TOUCH.md` §6: acknowledged inside 100 ms) | 0 / 120 ms | snap |
 | `reveal` | an element's first appearance: opacity in, element *i* among its siblings starting 40 ms × *i* later, everything in by 600 ms | 300 ms ease-out | drawn settled |
 | `history` | a trend's newest sample | step | step |
@@ -1030,34 +1026,34 @@ impossible. The device advertises the kinds its class draws (`motion_kinds`);
 a document naming a kind the device lacks renders still and is reported, a
 kind on a class that draws none is refused by `lumilangcheck`.
 
-Three author-facing words remain. `"transition": {"prop": "bg"}` keeps the
+Three author-facing words remain. `"transition_property": "background_color"` keeps the
 finite class — a paint property eases to its new value and is then settled.
-`prop` is any property LVGL repaints without a layout pass: `bg`, `color`,
-`opa`, `border`, `radius`, `line_color`, `line_w` (`lumilang/motion.json`);
-`w`, `h`, `pad`, `gap` and `border_w` relayout every frame and are not
-transitionable, `arc_color`/`arc_w` live on the indicator part and are not
-either. Its `ms` is an override of the `state` role, capped at 1000; a
-`transition` with no `ms` takes the role's. `"motion": {"kind": "none"}` opts
+`transition_property` is any property LVGL repaints without a layout pass: `background_color`, `color`,
+`opacity`, `border_color`, `border_radius`, `stroke_color`, `stroke_width` (`lumilang/motion.json`);
+`width`, `height`, `padding`, `gap` and `border_width` relayout every frame and are not
+transitionable, `arc_color`/`arc_width` live on the indicator part and are not
+either. `transition_duration` (ms) overrides the `state` role, capped at 1000;
+without it the role's duration holds. `"motion": {"kind": "none"}` opts
 one node out of the value role, for a control a finger is dragging live;
 `"motion": {"kind": "reveal"}` asks for the element's entrance.
 
 A binding may **ease** its own value (`UI-49`):
 
 ```json
-{ "t": "bar", "value": { "$": "level", "ease": { "curve": "bounce", "ms": 600 } } }
-{ "t": "repeat", "count": 16, "binding": { "value": { "$": "levels", "ease": "follow" } }, "children": [] }
+{ "type": "bar", "value": { "$": "level", "ease": { "timing_function": "bounce", "duration": 600 } } }
+{ "type": "repeat", "count": 16, "binding": { "value": { "$": "levels", "ease": "follow" } }, "children": [] }
 ```
 
-`ease` sits on a `value`, an `h` or a `rotate` (either arm) or a repeat's
+`ease` sits on a `value`, a `height` or a `rotate` (either arm) or a repeat's
 `binding` entry; every expression and `points` coordinate reading that
-entry's name reads the eased value. `curve` is one of `linear`, `ease_in`, `ease_out`,
-`ease_in_out`, `overshoot`, `bounce`, `step` (default `ease_out`), `ms` is
-0-2000 (default 300), and `"follow"` sweeps for one update interval (the
-`follow` role). Without `ease` a bar, a slider, an `h`, a `rotate` or a name snaps; an
+entry's name reads the eased value. `timing_function` is one of `linear`, `ease_in`, `ease_out`,
+`ease_in_out`, `overshoot`, `bounce`, `step_end` (default `ease_out`), `duration` is
+0-2000 ms (default 300), and `"follow"` sweeps for one update interval (the
+`follow` role). Without `ease` a bar, a slider, a `height`, a `rotate` or a name snaps; an
 arc or a needle keeps its role, which `ease` overrides. A reflective or
 1-bit panel snaps regardless. A value arriving mid-sweep sweeps on from
 where it is. The device keeps one animation per eased binding (per `repeat`
-instance), however many widgets read it. An eased `h` relayouts its parent
+instance), however many widgets read it. An eased `height` relayouts its parent
 on every frame, so `lumilangcheck` warns rather than refuses.
 
 Three layers, kept apart. **Runtime**: every document runs on every display
@@ -1080,7 +1076,7 @@ what `uicheck` grades.
 Whether a gradient, a shadow or a blur is *worth drawing* is not a spec rule:
 it is a per-board display-class decision, budgeted by the device and verified
 from a screenshot at a tick (`TOUCH.md`, and the design language's own notes).
-What the format can express is a separate question, and section 5's `bg_to`
+What the format can express is a separate question, and section 5's `gradient_to`
 answers it for a two-stop fill: a document may ask, every class decides what
 it draws, and `mono` says what it dropped. Shadow and blur remain unaskable —
 `GAPS.md`.
@@ -1105,13 +1101,13 @@ Overlays — a confirmation, a bottom sheet — without coordinates:
 
 ```json
 "layers": [
-  { "id": "sheet", "anchor": "bottom", "dismiss": "tap-outside",
+  { "id": "sheet", "anchor": "bottom", "dismiss": "tap_outside",
     "hidden": { "$": "sheet_open", "eq": 0 },
     "on": { "dismiss": { "emit": "sheet.close" } },
-    "root": { "t": "col", "children": [ ... ] } },
+    "root": { "type": "col", "children": [ ... ] } },
   { "id": "confirm", "anchor": "center", "dismiss": "button",
     "hidden": { "$": "asking", "eq": 0 },
-    "root": { "t": "col", "children": [ ..., { "t": "button", "text": "Delete",
+    "root": { "type": "col", "children": [ ..., { "type": "button", "text": "Delete",
               "on": { "tap": { "emit": "confirm.yes" } } } ] } }
 ]
 ```
@@ -1119,7 +1115,7 @@ Overlays — a confirmation, a bottom sheet — without coordinates:
 | Field | Values | Meaning |
 |---|---|---|
 | `anchor` | `top`, `bottom`, `center`, `fill` | Where the sheet sits; it spans the width at top and bottom, takes 80% centred, or everything |
-| `dismiss` | `tap-outside`, `button`, `none` | How it goes away: a tap on the scrim emits `on.dismiss`; a button inside the sheet; or only a state change |
+| `dismiss` | `tap_outside`, `button`, `none` | How it goes away: a tap on the scrim emits `on.dismiss`; a button inside the sheet; or only a state change |
 | `hidden` | binding | Whether it is up — a state key, so showing it is a state update |
 
 A layer is built on the display's top layer over a clickable **scrim**: it is
@@ -1133,7 +1129,7 @@ modal cannot stop `back` or `home`.
 The tree dump names `<id>`, `<id>.scrim` and `<id>.sheet`, so `uicheck`
 hit-tests overlays like anything else; an app target under a scrim is
 *blocked while the layer is up*, not a fault. `lumilangcheck` insists on the way
-out: `button` needs a tap inside the sheet, `tap-outside` needs an
+out: `button` needs a tap inside the sheet, `tap_outside` needs an
 `on.dismiss`.
 
 ## 12. Navigation and the system chrome
@@ -1155,7 +1151,7 @@ settings sheet:
 
 | Mode | What is drawn | Inset on every document |
 |---|---|---|
-| `gesture` (default) | nothing; the edge strips of `TOUCH.md` rule 21 | none - a document draws under them; a node may claim one back with `"gesture": "exclude"` |
+| `gesture` (default) | nothing; the edge strips of `TOUCH.md` rule 21 | none - a document draws under them; a node may claim one back with `"touch_action": "none"` |
 | `buttons` | an opaque bar across the bottom: back, home, settings, each 7 mm | the bar's height, 8 mm |
 | `edge` | one pill hugging the bottom edge, 12 x 7 mm, centred | none |
 
@@ -1167,7 +1163,7 @@ choice or 4 s. Gestures work in every mode. In `edge` mode nothing is inset
 so the pill covers whatever sits at the bottom centre and `uicheck` reports
 an app target under it as covered (`TOUCH-22`, an error when the centre is
 gone). A document is checked in every mode a device can be in; one that only
-fits `gesture` is a finding. On a round panel `buttons` becomes `edge` (a bar
+fits `touch_action` is a finding. On a round panel `buttons` becomes `edge` (a bar
 across a chord leaves a crescent that is neither content nor bar). The dump's
 `@@PANEL` line carries `nav` and `bar` so a checker grades clipping and the
 fold against the viewport the document actually got.

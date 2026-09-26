@@ -320,11 +320,9 @@ static double ctx_expr_lookup(void *user, const char *name, unsigned len, bool *
 static double lumilang_live_state_lookup(lumiv_t binding, int32_t repeat_i,
                                       const char *name, unsigned len, bool *found);
 
-/* $defs/binding's EXPR arm - {"expr": "...", min, max, eq, ne, gt, lt}.
- * Schema-scoped to $defs/bound_size (a box's own `height`) alone: no other
- * $defs/binding consumer's schema admits this shape, so this predicate is
- * safe to leave unconsulted everywhere state_binding() (lumilang_prop.inc) is
- * already asked instead - it can only ever be true of a `height`. @req UI-41 */
+/* $defs/binding's EXPR arm - {"expr": "...", min, max, eq, ne, gt, lt, ge, le}.
+ * Schema-scoped to $defs/bound_size (a box's own `height`) and $defs/flag
+ * (`hidden`, `disabled`), which truthy() reads. @req UI-41 */
 static inline bool lumiv_is_expr_binding(lumiv_t v)
 {
     if (!lumiv_is_obj(v)) return false;

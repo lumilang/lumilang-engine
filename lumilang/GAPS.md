@@ -1,7 +1,7 @@
 # LumiLang — what was considered and not built
 
 A catalogue of the widget/visual-feature gaps that were looked at and did
-not turn into a `t` kind, a style key, or an open issue that says "add" —
+not turn into a `type` kind, a style key, or an open issue that says "add" —
 plus pointers to the ones that did. `SPEC.md`, `TOUCH.md`, `BUDGET.md` and
 `lumilang.schema.json` are the format itself (see `lumilang/CLAUDE.md`'s own doc
 index); this file is the record of the *other* branch of that decision,
@@ -52,16 +52,16 @@ one `lv_buttonmatrix`'s pool cost, `lumilang_budget.inc`'s own accounting),
 flagged rather than resolved either way.
 
 **`$defs/style` staying one flat bag, not split by node kind.** `$defs/node`
-is now a closed `oneOf` per `t` (2026-09-19); `arc_color`/`arc_bg`/`arc_w`/
-`arc_from`/`arc_to`/`arc_knob`/`arc_mode` are arc-only, `line_color`/`line_w`
-line-only, and `scale_color`/`scale_w`/`scale_tick_len` scale-only in
+is now a closed `oneOf` per `type` (2026-09-19); `arc_color`/`track_color`/`arc_width`/
+`from`/`to`/`arc_knob`/`arc_mode` are arc-only, `stroke_color`/`stroke_width`
+line-only, and `scale_color`/`scale_width`/`scale_tick_length` scale-only in
 `apply_style_obj()` exactly the same way the node properties just split
 were - a `key` class with `arc_color` set validates today and is silently
 unread. Not done here: a style is referenced by name from any node kind
-(`"s": "halo"` says nothing about which nodes use it), so closing it the
-same way means gating on the *referencing* node's `t`, not the class's own
+(`"class": "halo"` says nothing about which nodes use it), so closing it the
+same way means gating on the *referencing* node's `type`, not the class's own
 shape - a different, larger change than discriminating `$defs/node` on its
-own `t`, and `test_lumilang.py`'s `$defs/style`/`style_patch` cross-checks
+own `type`, and `test_lumilang.py`'s `$defs/style`/`style_patch` cross-checks
 would need the same per-kind treatment `test_node_kind_gating` just added.
 Left as a flat bag, unwidened by this change; a real gap, not a hidden one.
 
@@ -95,7 +95,7 @@ of three re-evaluation triggers (plus a fourth, a box-resize retrigger, for
 an expression that reads only a box-relative unit suffix), and `fill_color`
 fills whatever polygon the array's own points describe (closing last back
 to first) - no assumed box corners, no rect/band fast path, a decoupled
-colour from the stroke's own `line_color`. A points-expr may also carry a
+colour from the stroke's own `stroke_color`. A points-expr may also carry a
 `%`/`mm`/`vw`/`vh` unit suffix, box-aware against the line's own resolved
 width/height, desugared to a named-identifier lookup rather than a new
 evaluator opcode. An earlier draft of this same requirement shipped
@@ -146,7 +146,7 @@ follow, each sequenced on a real dependency, not just difficulty — see #326
 for the full set and current status of each.
 
 **Gradients (UI-40) have landed, as two stops on one axis** — `SPEC.md` §5's
-`bg_to`/`bg_axis`, with the espresso example's `ml` bar as the first user.
+`gradient_to`/`gradient_direction`, with the espresso example's `ml` bar as the first user.
 Three things were considered beside it and not built.
 
 *More than two stops, and radial or conical.* Not a scoping preference: the
@@ -171,17 +171,17 @@ than widening the format, which is worth knowing before the next proposal.
 colour the palette does not have, and mixed one:
 `color-mix(in srgb, var(--cool) 26%, var(--fg))` — filling a window with plain
 `cool`, a *state* colour, is what made an earlier version read as a sprite.
-Not built, and deliberately **not foreclosed**: `bg_to` is a `$ref` to
+Not built, and deliberately **not foreclosed**: `gradient_to` is a `$ref` to
 `$defs/colour`, so anything that vocabulary later admits reaches this key on
 its own. A mix form is a change to what a colour *is*, reaching all sixteen
 colour keys at once, not a gradient feature — and it should be decided there.
 
-*A `bar_color` key, so a bar's fill could state its own near stop.* `bg_to`
+*A `bar_color` key, so a bar's fill could state its own near stop.* `gradient_to`
 on a `bar` or `slider` ramps from the fill's existing colour, which is the
-device's `accent`, because `bg` there paints the box behind the fill and
+device's `accent`, because `background_color` there paints the box behind the fill and
 always has (`SPEC.md` §5's arc row draws the same distinction). Naming the
 near stop explicitly wants a key for the indicator's colour, which is a
-second capability — the arc's `arc_color`/`arc_bg` pair is what it would
+second capability — the arc's `arc_color`/`track_color` pair is what it would
 look like — and no document has asked for it yet.
 
 *Making espresso's use pass the effects policy.* It does not, and the number

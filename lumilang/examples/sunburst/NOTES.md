@@ -24,7 +24,7 @@ a seam between neighbours rather than sixteen separately outlined pieces.
   moving without ever lagging behind it. The easing is the device's; the
   server only sends numbers.
 - **A petal has a fill and no outline.** Its style names `fill_color` and
-  no `line_color`, so the renderer never strokes it: the seam between
+  no `stroke_color`, so the renderer never strokes it: the seam between
   petals is the background showing through.
 - **The disc is a plain circle, drawn after the petals** so it overlaps
   their inner ends - later in the document's own child order paints on

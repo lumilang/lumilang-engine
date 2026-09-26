@@ -5,7 +5,7 @@ A wall panel's room picker: five rooms, one full-width card per swipe.
 ## What this demonstrates
 
 - **A snap carousel is a container property plus a sizing choice, not a
-  new node kind.** `"snap": "child"` on a horizontally-scrolling row, and
+  new node kind.** `"scroll_snap": "child"` on a horizontally-scrolling row, and
   each card sized to the full width of the row it scrolls in.
 - **A scrolling axis has no bound to divide**, so cards are sized as a
   percentage of the content box rather than with `grow`/`fill`, which only

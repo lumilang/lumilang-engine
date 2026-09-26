@@ -66,7 +66,7 @@ shape), the inputs to rules 14 and 18. One file describes one whole case.
 | **`item`** | **no** | on a realised item's root: which logical item it is showing, never the slot it was built in |
 | **`state`** | **no** | the LVGL states this node is in — `"pressed"`, `"focused"`, `"checked"`. Absent means none |
 | `fg` `bg` | yes | what this node's text is drawn in, and what it is drawn ON — the nearest ancestor that actually paints, resolved by the producer because the dump carries no opacity to walk |
-| `bg2` | yes | the ground at the far end of this node's own extent, where the ground is a two-stop ramp (`bg_to`, `SPEC.md` §5). Equal to `bg` on a flat ground, and absent — so equal — in every dump written before gradients. `uicheck` grades text against the worse of the two, and against neither when the ramp crosses the text's own luminance |
+| `bg2` | yes | the ground at the far end of this node's own extent, where the ground is a two-stop ramp (`gradient_to`, `SPEC.md` §5). Equal to `bg` on a flat ground, and absent — so equal — in every dump written before gradients. `uicheck` grades text against the worse of the two, and against neither when the ramp crosses the text's own luminance |
 | `font` | yes | which of the six type roles the node's text is in, reported rather than inferred: a contrast floor is stated per role and no rectangle carries a font size |
 
 ### Why a grid says so

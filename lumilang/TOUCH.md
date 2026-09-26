@@ -53,7 +53,7 @@ rare ones may sit at 7.
 Cell size is `(content box - gaps) / cols`; column count and panel width
 decide the target. Four columns in the 244 px a 320x240 panel gives a
 document, with 2 mm gaps, is a 59 px cell — 9.0 mm. Eight is 24 px — 3.6 mm —
-and nothing in the document says so. So **`cols` is at most `usable_mm / 7`
+and nothing in the document says so. So **`columns` is at most `usable_mm / 7`
 on the narrowest panel the document claims** (§14); `uicheck` is the
 backstop, not the design.
 
@@ -223,10 +223,10 @@ Any node may carry `when` (`SPEC.md` §4); the device patches properties for
 the classes it is in:
 
 ```json
-{ "t": "button", "id": "k7", "h": 40, "text": "7",
+{ "type": "button", "id": "k7", "height": 40, "text": "7",
   "when": {
-    "regular": { "h": 44 },
-    "wide":    { "h": 48 }
+    "regular": { "height": 44 },
+    "wide":    { "height": 48 }
   } }
 ```
 
@@ -245,9 +245,9 @@ the classes it is in:
   differences; `when` is for arrangements that genuinely differ.
 - **If the arrangement is a fact about the app, state it.** A wrapping row's
   count is `usable width / key width`, so the same keypad was three across at
-  320x240, six at 480x320, four at neither board this project owns. `cols` on
+  320x240, six at 480x320, four at neither board this project owns. `columns` on
   a `row` (`SPEC.md` §3) states the count once and `when` varies it
-  (`"cols": 4` compact, `"cols": 8` wide) — checkable against a screenshot.
+  (`"columns": 4` compact, `"columns": 8` wide) — checkable against a screenshot.
   A key width that no longer fits **wraps**, which nothing here can see; a
   cell too small **shrinks**, a rule 1 finding. Prefer the mistake a checker
   can catch.
@@ -277,7 +277,7 @@ A rule that can never be broken gets worked around silently. A document may
 sit under the floor when the alternative is genuinely worse — but it says so:
 
 ```json
-{ "t": "button", "id": "kdot", "h": "5mm",
+{ "type": "button", "id": "kdot", "height": "5mm",
   "note": "under the 7 mm floor: the fifth key row does not fit at 7 and dropping the decimal point costs more than 2 mm does" }
 ```
 
@@ -420,7 +420,7 @@ two answers, in order:
 2. **Claim the rectangle back**, on a node whose drag really needs the edge:
 
    ```json
-   { "t": "slider", "id": "balance", "w": "fill", "gesture": "exclude" }
+   { "type": "slider", "id": "balance", "width": "fill", "touch_action": "none" }
    ```
 
    **Left and right edges only.** Bottom and top carry home and settings, so

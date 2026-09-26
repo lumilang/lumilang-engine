@@ -180,7 +180,7 @@ LVGL objects each, identical structure `[host, real LVGL, callgrind]`:
 
 | | effect on the style **read** path |
 |---|---|
-| one extra **style entry** on an object — i.e. one more name in its `s` | **+6.8%** |
+| one extra **style entry** on an object — i.e. one more name in its `class` | **+6.8%** |
 | one extra **property** inside a style already on the object | **+1.3%** |
 
 Five to one, because `get_prop_core()` walks `obj->styles` and checks each

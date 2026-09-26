@@ -35,7 +35,7 @@ this and see what it looks like".
   composite case rather than a bare `line` fixture.
 - `tank-fill/` — `components.py`'s `tank()` (UI-43, issue #774) on its own:
   a `polygon` (UI-50) mixing two literal corner points with one `each`-generated
-  wave, filled via `fill_color` (decoupled from the outline's `line_color`),
+  wave, filled via `fill_color` (decoupled from the outline's `stroke_color`),
   animating for real off `tick` rather than a frozen ripple. `espresso/`'s
   Water card is the only other real caller - both are POC
   (lumilang/CLAUDE.md's FMT-3).
@@ -65,7 +65,7 @@ this and see what it looks like".
   and a smaller panel is told which parts to drop. Its `NOTES.md` has the
   three rules and what adapting costs in DRAM.
 - `window-blinds/` — a motorised venetian blind, and the caller `repeat`
-  (UI-51) and expr-bound `h` (UI-41) were both built for: nine slats from
+  (UI-51) and expr-bound `height` (UI-41) were both built for: nine slats from
   one `repeat` node, each computing its own edge on the device from
   `i` and two bound scalars, so the blind moves continuously (46/51 and
   46/46 distinct pictures over a full drop/tilt sweep; the stack stops
@@ -81,13 +81,13 @@ this and see what it looks like".
   `line.needle` target notch, the mockup's own round composition), each
   `hidden` unless the device is or is not `round`. One mode key colours the
   headline, the round gauge's lit arc and which of flow/return reads warm,
-  through a nested `s` condition. Confirms two gaps beyond H1-H4
+  through a nested `class` condition. Confirms two gaps beyond H1-H4
   (heatpump.md's own survey): a `bar`'s fill has no per-node colour key, and
   a `line.points` sized by `grow` inside certain `when`-conditioned
   ancestors silently fails to draw (`lumilangcheck` warns; both documented in
   `NOTES.md` with the working, millimetre-stated fallback used here).
 - `carousel/` — a wall panel's room picker: five real rooms, one full-width
-  card per swipe. `"snap": "child"` (SPEC.md §3) had no real caller before
+  card per swipe. `"scroll_snap": "child"` (SPEC.md §3) had no real caller before
   this — only `lumilang/fixtures/each.lumi.json` and `each_paged.lumi.json`
   set it, both on an `each`-bound list scrolling *vertically*. This is its
   first worked example, and a different shape from either fixture: a small,
@@ -102,7 +102,7 @@ this and see what it looks like".
   their inner ends (placed by `at`). A `repeat` node (UI-51) holds the
   petal, reading `value` - this instance's slot of `levels` through the
   repeat's `binding`, eased with `"ease": "follow"` (UI-49). The petal
-  has a fill and no `line_color`, so nothing strokes it.
+  has a fill and no `stroke_color`, so nothing strokes it.
   `sunburst.sequence.json` is a synthetic per-petal envelope follower
   (fast attack, slower decay - `NOTES.md` says so plainly), not a decoded
   signal.

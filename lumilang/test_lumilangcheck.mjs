@@ -314,6 +314,19 @@ function testNodeDispatchRefusesUnknownKind() {
   if (!kinds(problems(fc.checkSchema, doc)).has("schema")) fail("an unknown node t must be refused by the node dispatch");
 }
 
+/* #905: the emit shorthand, expression flags and `ge`/`le` are the schema's; an expression flag is checked like a bound height. */
+function testShorthandAndExpressionFlags() {
+  const doc = { lumilang: 1, id: "s", root: { type: "col", children: [
+    { type: "button", id: "go", text: "Go", on: { tap: "go.pressed" } },
+    { type: "label", text: "x", hidden: { expr: "n * 2 >= 4" } },
+    { type: "label", text: "y", disabled: { $: "n", ge: 1 } }] } };
+  const found = problems(fc.checkSchema, doc);
+  if (found.length) fail(`the shorthand and expression flags are valid: ${JSON.stringify(found)}`);
+  if (says(fc.check(doc, { manifest: MANIFEST }), "device has no action")) fail("a string trigger is the emit action");
+  doc.root.children[1].hidden = { expr: "i > 1" };
+  if (!kinds(problems(fc.checkHExpr, doc)).has("schema")) fail("an expression flag reading `i` outside a repeat is refused");
+}
+
 function testModels() {
   for (const [name, found] of [["motion.json", fc.checkMotionModel()], ["route.json", fc.checkRouteModel()]]) {
     if (found.length) fail(`${name}: ${JSON.stringify(found)}`);
@@ -322,7 +335,7 @@ function testModels() {
 
 const tests = [testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
   testRepeatRules, testPercentAndGrow, testClassRules, testLayerRules, testStyleDupRule, testFontRoles, testLineShapes, testCaseFiles,
-  testSchemaDepth, testNodeDispatchRefusesUnknownKind, testModels, testSwipeRules];
+  testSchemaDepth, testNodeDispatchRefusesUnknownKind, testModels, testSwipeRules, testShorthandAndExpressionFlags];
 for (const t of tests) {
   try { t(); } catch (e) { fail(`${t.name} threw: ${e.stack || e.message}`); }
 }
