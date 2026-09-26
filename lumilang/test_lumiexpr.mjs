@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import * as fc from "./lumilangcheck.js";
 import {
-  EXPR_CONTEXTS, EXPR_MAX_NAMES, EXPR_MAX_NODES, EXPR_RULE_NAMES, ExprError, exprNodeCount, pointsExprDesugar, pointsExprNodeCount, scanExpr,
+  EXPR_CONTEXTS, EXPR_FUNC_DOCS, EXPR_FUNCS, EXPR_MAX_NAMES, EXPR_MAX_NODES, EXPR_RULE_NAMES, ExprError, exprNodeCount, pointsExprDesugar, pointsExprNodeCount, scanExpr,
 } from "./lumiexpr.js";
 
 const ROOT = path.dirname(path.dirname(new URL(import.meta.url).pathname));
@@ -55,6 +55,9 @@ function testExpr() {
   for (const name of ["i", "total"]) if (hKinds(name, true).size) fail(`'${name}' inside a repeat template must not be refused`);
   for (const name of Object.keys(EXPR_RULE_NAMES).filter((n) => !EXPR_CONTEXTS.bound.repeat.includes(n))) {
     if (!hKinds(name, true).has("schema")) fail(`'${name}' stays refused inside a repeat`);
+  }
+  for (const [name, arity] of Object.entries(EXPR_FUNCS)) {
+    if (EXPR_FUNC_DOCS[name]?.params.length !== arity) fail(`EXPR_FUNC_DOCS.${name} names ${EXPR_FUNC_DOCS[name]?.params.length} parameter(s), the function takes ${arity}`);
   }
   const mapped = scanExpr("8vw + }", true).error;
   if (mapped?.at !== 6 || mapped.end !== 7 || mapped.code !== "char") fail(`a points error is at the typed offset: ${JSON.stringify(mapped)}`);
