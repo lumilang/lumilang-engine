@@ -48,10 +48,9 @@ Minifying is 7–12% of retained cost — the small half.
 is what the post-render report (`SPEC.md` §8), `@@FEV` and every `uicheck`
 rule name a widget by.
 
-*Enforced.* `lumilangcheck` prices every document at the target's allocator,
-prints the figure and its share of free DRAM, and refuses against a manifest
-carrying `doc_dram_bytes`. It reproduces the measurement: 7.00 values and
-12.00 strings per grid key, 16,684 B and 37,276 B on grid/24 and grid/60.
+*Not checked.* `lumilangcheck` does not price a document: its model was
+cJSON's, which the renderer no longer uses (FMT-2), and nothing enforces
+`doc_dram_bytes`.
 
 ## Rule 2 — the state is charged with the document, and on a list it is the larger half
 
@@ -64,8 +63,7 @@ that screen's cost standing.
 **When not to apply it.** The state is the data. What the rule rules out is
 sending fields the document does not read.
 
-*Enforced, partly.* `lumilangcheck --state` prices the state with the document;
-it says what a field costs, not whether it is needed.
+*Not checked*, for the same reason as rule 1.
 
 ## Rule 3 — make a state change move values, not structure
 
@@ -95,9 +93,7 @@ instructions.
 rebuild is correct. A conditional style pays only on the flip: on for an hour
 and off for an hour is twice a day.
 
-*Enforced.* `lumilangcheck` decides all four from the document and names which
-fired. The fifth's *frequency* is fleet traffic, not a file, so it counts the
-conditions and prices one flip.
+*Not checked.* `lumilangcheck` does not predict the fast path.
 
 ## Rule 4 — `each` for a long or a variable-length list; write a short fixed one out
 
@@ -143,17 +139,14 @@ instructions against 30,218 — for a net two kilobytes.
   **−912 B at N = 6** to **−49,072 B at N = 35**, and a list longer than the
   pool is only possible virtualised.
 
-*Enforced, both directions.* `lumilangcheck` reports an `each` whose realised
-row count is below six, and a run of six or more structurally identical
-siblings written out — priced per document at this target's allocator,
-counting only the rows' shared *structure*.
+*Not checked.* `lumilangcheck` does not grade the choice.
 
 ## When a property belongs in a class
 
 A style property a document's own classes could carry is written **once, in
 the class**: a property restated on twenty nodes is twenty copies in RAM for
-the life of the screen. `lumilangcheck` reports the exceptions; its docstring
-carries the arithmetic.
+the life of the screen. `lumilangcheck` reports only a copy the node's own class
+already sets.
 
 **Hoist fat classes on repeated nodes; leave thin ones inline.** Declaring a
 class costs `V+1` values and referencing it one value a node, or two where
@@ -235,12 +228,8 @@ not in a `*_box` class beside it (`shipped-remote-multiclass` in
 only the classes a document references**: a declaration nothing reads is
 document arena like any other value.
 
-*Enforced.* `lumilangcheck`'s style-duplication rule, with the guard above as
-its threshold. It **prints** the LVGL pool break-even, for whoever reopens
-the sharing question, and **does not gate** on it: it prices a renderer that
-shares an `lv_style_t`, and even there gating would trade tens of bytes of
-internal DRAM for single bytes of a static slab — the document term is 20–60×
-the larger where the two disagree.
+*Enforced, partly.* `lumilangcheck` reports, on the node, a property its own
+class already sets; it does not recommend hoisting.
 
 ## Rule 6 — a screen swap has to fit both documents at once
 
@@ -275,7 +264,7 @@ is not in this repository**: authoring is by raw codepoint.
 footnote. Just do not name `icon`/`icon_fill` by accident.
 
 *Enforced, partly.* `lumilangcheck` reports a non-digit character in literal
-text at `display` or `numeral`, and the flash a named icon role pulls in.
+text at `display` or `numeral`.
 
 **What it cannot check.** The device's text size preference steps roles along
 `caption → label → body → title → numeral → display`, so `"font": "xl"`

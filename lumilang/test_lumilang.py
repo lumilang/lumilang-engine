@@ -363,13 +363,13 @@ def test_depth_rule(fail):
                  f"level past LUMINODE_MAX_DEPTH ({limit}): {r_past!r}")
 
 
-def test_paint_keys_are_the_renderers(fail):
-    """lumilangcheck.js prices a class by PAINT_KEYS, so it must be the set the
-    renderer's paint path writes (BUDGET.md quotes the break-even)."""
-    got = set(lumilangcheck_value("[...fc.PAINT_KEYS]"))
-    want = renderer_style_keys("\n".join(p.read_text() for p in LUMILANG_SRC))
-    if got != want:
-        fail(f"lumilangcheck.js PAINT_KEYS differs from the renderer's paint path: {sorted(got ^ want)}")
+def test_ease_slots(fail):
+    """UI-49 - lumilangcheck.js refuses past the renderer's own LUMILANG_EASE_SLOTS."""
+    m = re.search(r'#define\s+LUMILANG_EASE_SLOTS\s+(\d+)', "\n".join(p.read_text() for p in LUMILANG_SRC))
+    assert m, "the renderer no longer defines LUMILANG_EASE_SLOTS the way this test reads"
+    checked = lumilangcheck_value("fc.EASE_SLOTS")
+    if checked != int(m.group(1)):
+        fail(f"lumilangcheck.js says EASE_SLOTS is {checked}, the renderer {m.group(1)}")
 
 
 def test_log_numbers(fail):
@@ -492,7 +492,7 @@ def main():
              test_node_union_is_disjoint, test_style_ref_union_is_disjoint,
              test_line_point_unions_are_disjoint,
              test_manifest_motion_kinds_follow_the_model, test_depth_rule,
-             test_paint_keys_are_the_renderers, test_lumilangcheck_rules, test_log_numbers)
+             test_ease_slots, test_lumilangcheck_rules, test_log_numbers)
     for t in tests:
         t(fail)
     # Counted, not written down: this line has been wrong once already, and a

@@ -275,7 +275,7 @@
     ]
    }
   },
-  "expect": "warn"
+  "expect": "ease"
  },
  {
   "name": "a label's text",

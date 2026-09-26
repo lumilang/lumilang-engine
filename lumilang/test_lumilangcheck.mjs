@@ -44,7 +44,7 @@ function testCorpusIsSendable() {
     const stateText = stateFile ? read(stateFile) : null;
     let found;
     try {
-      found = fc.check(JSON.parse(docText), { manifest, docText, stateText, state: stateText && JSON.parse(stateText) });
+      found = fc.check(JSON.parse(docText), { manifest, state: stateText && JSON.parse(stateText) });
     } catch (e) {
       fail(`${path.relative(ROOT, p)}: lumilangcheck threw: ${e.stack || e.message}`);
       continue;
@@ -71,6 +71,42 @@ function testSwipeRules() {
   const noFeature = { ...MANIFEST, features: MANIFEST.features.filter((f) => f !== "swipe") };
   if (!says(fc.check(doc({ up: { emit: "d" } }), { manifest: noFeature }), "device has no swipe", "capability")) {
     fail("a device without the swipe feature refuses on.swipe");
+  }
+}
+
+const WHERE = /^([A-Za-z_][\w-]*(?:\/[\w-]+)*)(?:(?:\.[A-Za-z_]\w*|\[\d+\])*)(?:\.\.\d+)?: /;
+
+/* What a finding names - a path, a style or a state key - exists; an editor has somewhere to put it. */
+function anchored(doc, state, msg) {
+  const w = WHERE.exec(msg);
+  if (w) {
+    let v = doc;
+    for (const seg of w[1].split("/")) {
+      if (v && typeof v === "object" && seg in v) v = v[seg];
+      else if (/^\d+$/.test(seg) && Array.isArray(v?.children)) v = v.children[Number(seg)];
+      else return false;
+    }
+    return v !== undefined;
+  }
+  const named = /^(style|state) '([^']+)'/.exec(msg);
+  if (!named) return false;
+  const [, what, name] = named;
+  return what === "style" ? !!doc.styles && name in doc.styles : !!state && name in state;
+}
+
+/* @req WEB-12 */
+function testEveryFindingIsLocated() {
+  for (const [p, { stateFile = null }] of corpus()) {
+    const st = stateFile || p.replace(/\.lumi\.json$/, ".state.json");
+    const state = fs.existsSync(st) ? json(st) : null;
+    const doc = json(p);
+    for (const [kind, msg] of fc.check(doc, { manifest: MANIFEST, state })) {
+      if (!anchored(doc, state, msg)) fail(`${path.relative(ROOT, p)}: [${kind}] names no node, style or state key: ${msg}`);
+    }
+  }
+  const lone = { lumilang: 1, id: "t", root: { t: "col", children: [{ t: "label", text: "x" }] } };
+  if (anchored(lone, null, "a document-level remark") || anchored(lone, null, "root/5: gone") || !anchored(lone, null, "root/0: here")) {
+    fail("anchored() must refuse a finding with no anchor or a path that resolves to nothing");
   }
 }
 
@@ -126,6 +162,7 @@ function testDepthRule() {
   if (problems(fc.checkDepth, chain(1)).length) fail("a one-level lumilang document must not be refused for depth");
   const deep = chain(limit), d = fc.jsonDepth(deep);
   const p = problems(fc.checkDepth, deep);
+  if (!p.some(([, m]) => anchored(deep, null, m))) fail(`the depth finding must name the path it nests down: ${JSON.stringify(p)}`);
   if (!p.some(([, m]) => m.includes(String(d)) && m.includes(String(limit)))) fail(`a document past LUMINODE_MAX_DEPTH must be refused naming ${d} and ${limit}; got ${JSON.stringify(p)}`);
 }
 
@@ -158,8 +195,6 @@ function testRepeatRules() {
   const inEach = { lumilang: 1, id: "t", root: { t: "col", each: { $: "rows" }, children: [{ t: "row", children: [inner] }] } };
   if (!says(problems(fc.checkRepeat, inEach), "nested")) fail("a `repeat` inside an `each` row template must be refused by name");
   if (fc.countNodes(ok.root) !== 4) fail(`repeat budget counts template x count: expected 4, got ${fc.countNodes(ok.root)}`);
-  const [, patchable] = fc.fastpathVerdict(ok);
-  if (patchable !== 3) fail(`a repeat's bound \`h\` costs one fast-path slot per instance: expected 3, got ${patchable}`);
   const outside = { lumilang: 1, id: "t", root: { t: "col", children: [{ t: "box", id: "b", w: 10, h: { expr: "i" } }] } };
   if (!kinds(problems(fc.checkHExpr, outside)).has("schema")) fail("an h-expr referencing `i` outside any repeat must be refused");
   if (problems(fc.checkHExpr, ok).length) fail(`an h-expr referencing \`i\` under a repeat must not be refused: ${JSON.stringify(problems(fc.checkHExpr, ok))}`);
@@ -212,111 +247,23 @@ function testLayerRules() {
 }
 
 function testStyleDupRule() {
-  const tiles = (n, padOnNode, stylePad = false) => {
-    const st = { bg: "surface", ...(stylePad ? { pad: "1mm" } : {}) };
-    const kids = [...Array(n).keys()].map((i) => ({ t: "button", s: "tile", text: String(i), ...(padOnNode ? { pad: "1mm" } : {}) }));
-    return { lumilang: 1, id: "t", styles: { tile: st }, root: { t: "row", children: kids } };
-  };
+  const tiles = (padOnNode, stylePad) => ({ lumilang: 1, id: "t", styles: { tile: { bg: "surface", ...(stylePad ? { pad: "1mm" } : {}) } },
+    root: { t: "row", children: [0, 1, 2].map((i) => ({ t: "button", s: "tile", text: String(i), ...(padOnNode ? { pad: "1mm" } : {}) })) } });
   const dup = (d) => problems(fc.checkStyleDup, d);
-  if (!says(dup(tiles(3, true)), "costs nothing")) fail("three nodes naming one class and restating one property are a free hoist");
-  if (dup(tiles(3, false, true)).length) fail("the property in the class is the answer the rule asks for and must be silent");
-  if (!says(dup(tiles(3, true, true)), "decides nothing")) fail("a node property its own class already sets is dead and must be reported as dead");
-  const partial = tiles(3, true);
-  partial.root.children.push({ t: "button", s: "tile", text: "x" });
-  if (says(dup(partial), "costs nothing")) fail("hoisting into a class some of whose nodes do not want the property must not be recommended");
-
-  if (![...fc.PAINT_KEYS].every((k) => fc.STYLE_KEYS.has(k))) fail("a paint key a class may not carry is not a paint key");
-  for (const [p, want] of [[1, null], [2, 14], [8, 2]]) {
-    let got = null;
-    for (let n = 2; n < 200 && got === null; n++) if (fc.poolDelta(p, n) > 0) got = n;
-    if (got !== want) fail(`a ${p}-property shared class should pay from ${want ?? "never"}, poolDelta says ${got ?? "never"}`);
-    if (fc.breakEven(p) !== (want ?? "no number of")) fail(`breakEven(${p}) disagrees with poolDelta()`);
-  }
-  if (fc.poolDelta(0, 27) !== 0) fail("a class that paints nothing is never attached and costs the pool nothing");
-
-  const one = { lumilang: 1, id: "t", styles: {}, root: { t: "row", children: [...Array(20)].map(() => ({ t: "box", pad: "1mm" })) } };
-  if (dup(one).length) fail("a one-value bundle on twenty unclassed nodes is still the smaller document");
-  const big = { bg: "surface", color: "fg", radius: 8, pad: 4, font: "md", opa: 200 };
-  const two = { lumilang: 1, id: "t", styles: {}, root: { t: "row", children: [0, 1].map(() => ({ t: "box", ...big })) } };
-  const msgs = dup(two).map(([, m]) => m);
-  if (!msgs.some((m) => m.includes("named style"))) fail("a six-value bundle on two nodes pays to hoist and must be reported");
-  if (!msgs.some((m) => m.includes("*worse* in the LVGL pool") && m.includes("breaks even at 3"))) fail("a six-property class on two nodes is worse in the pool and breaks even at three uses; the finding must say so");
-}
-
-/* Kept in step with panel/test/lvglcmp/arm_lumilang.c's doc_grid(). */
-function docGrid(keys) {
-  let s = '{"lumilang":1,"id":"cmp_grid","styles":{"read":{"font":"xl","color":"fg"},'
-    + '"key":{"bg":"surface2","radius":"0.9mm","font":"lg","color":"fg"}},'
-    + '"root":{"t":"col","w":"fill","h":"fill","pad":"1mm","gap":"1mm","children":['
-    + '{"t":"label","id":"cmp_read","text":{"$":"readout"},"s":"read","w":"fill","text_align":"end"},'
-    + '{"t":"row","id":"cmp_keys","w":"fill","h":"fill","wrap":true,"gap":"1mm","children":[';
-  s += [...Array(keys).keys()].map((i) => `{"t":"button","id":"cmp_k${i}","s":"key","w":"14mm","h":"9mm","text":"${i % 10}"}`).join(",");
-  return s + "]}]}}";
-}
-
-/* BUDGET.md rule 1, held to the QEMU/host measurements it quotes. */
-function testDocCost() {
-  const state = '{"readout":"1234"}';
-  const a = fc.docCost(docGrid(10), state), b = fc.docCost(docGrid(30), state);
-  const [dv, ds, db] = [(b[1] - a[1]) / 20, (b[2] - a[2]) / 20, (b[0] - a[0]) / 20];
-  if (dv !== 7 || ds !== 12) fail(`a grid key is 7 cJSON nodes and 12 string copies; docCost says ${dv} and ${ds}`);
-  if (Math.abs(db - 574.8) / 574.8 > 0.01) fail(`574.8 B per key measured on QEMU; docCost says ${db}`);
-  for (const [n, want] of [[24, 16684], [60, 37276]]) {
-    const got = fc.docCost(docGrid(n), state)[0];
-    if (got !== want) fail(`grid/${n}: the attribution report measures ${want} B retained; docCost says ${got}`);
-  }
-}
-
-/* BUDGET.md rule 3: the document constructs that take it off the fast path. */
-function testFastpathRule() {
-  const base = { lumilang: 1, id: "t", root: { t: "col", children: [{ t: "label", id: "v", text: { $: "now" } }] } };
-  const [bl0, p0, c0] = fc.fastpathVerdict(base);
-  if (bl0.length || p0 !== 1 || c0.length) fail(`a bound label is the patchable case: ${bl0} ${p0} ${c0}`);
-  const blocks = (d, word) => fc.fastpathVerdict(d)[0].some((b) => b.includes(word));
-  const each = clone(base); each.root.each = { $: "rows", max: 8 };
-  if (!blocks(each, "each")) fail("an `each` is fallback 4: every state change rebuilds");
-  const layers = clone(base); layers.layers = [{ id: "s", root: { t: "col" } }];
-  if (!blocks(layers, "layers")) fail("a `layers` array is fallback 5");
-  const emit = clone(base); emit.root.children[0].on = { tap: { emit: { $: "verb" } } };
-  if (!blocks(emit, "emit")) fail("a verb bound out of the state is fallback 6");
-  emit.root.children[0].on = { tap: { emit: "fixed.verb" } };
-  if (fc.fastpathVerdict(emit)[0].length) fail("a literal verb is not a fallback");
-  const wide = { lumilang: 1, id: "t", root: { t: "col", children: [...Array(33).keys()].map((i) => ({ t: "label", text: { $: `k${i}` } })) } };
-  if (!blocks(wide, String(fc.FAST_ENTRIES))) fail(`${fc.FAST_ENTRIES} bound properties is the table's size`);
-  const cond = clone(base); cond.root.children[0].hidden = { $: "off", eq: 1 };
-  const [bl, , cs] = fc.fastpathVerdict(cond);
-  if (bl.length || cs.length !== 1) fail("a bound `hidden` is a condition, not a blocker");
-}
-
-/* BUDGET.md rule 4, both directions. */
-function testEachCrossover() {
-  const eachDoc = (mx) => ({ lumilang: 1, id: "t", root: { t: "col", children: [
-    { t: "col", id: "rows", each: { $: "rows", max: mx }, children: [{ t: "label", text: { $: ".name" } }] }] } });
-  if (!says(problems(fc.checkEachShape, eachDoc(4)), "below the pool crossover")) fail("an `each` capped below six rows is the case rule 4 warns about");
-  if (problems(fc.checkEachShape, eachDoc(20)).length) fail("an `each` over twenty rows is what virtualisation is for");
-  const p = []; fc.checkEachShape(eachDoc(20), p, { rows: Array(3).fill({ name: "a" }) });
-  if (!says(p, "the state has 3")) fail("the state, when given, says how many rows there are");
-  const literal = (n) => ({ lumilang: 1, id: "t", root: { t: "col", children: [...Array(n).keys()].map((i) => (
-    { t: "row", id: `r${i}`, children: [{ t: "label", id: `n${i}`, text: `row ${i}` }] })) } });
-  if (problems(fc.checkEachShape, literal(5)).length) fail("five rows written out is the recommended form below the crossover");
-  const six = problems(fc.checkEachShape, literal(6));
-  if (!says(six, "identical structure")) fail("six identical siblings is where an `each` starts paying");
-  if (!says(six, " B of internal DRAM here")) fail("the literal-list finding is priced per document");
-  const mixed = literal(6); mixed.root.children[3].children.push({ t: "label", text: "x" });
-  if (problems(fc.checkEachShape, mixed).length) fail("rows that differ in structure are not one template");
+  const dead = dup(tiles(true, true));
+  if (dead.length !== 3 || !dead.every(([, m], i) => m.startsWith(`root/${i}: `) && m.includes("decides nothing"))) fail(`a node property its own class already sets is dead, reported on each node: ${JSON.stringify(dead)}`);
+  if (dup(tiles(true, false)).length || dup(tiles(false, true)).length) fail("a property only the node or only the class sets decides something");
 }
 
 /* BUDGET.md rule 7. */
 function testFontRoles() {
-  const doc = { lumilang: 1, id: "t", styles: { big: { font: "display" }, ic: { font: "icon" } },
+  const doc = { lumilang: 1, id: "t", styles: { big: { font: "display" } },
     root: { t: "col", children: [{ t: "label", s: "big", text: "21.5" }] } };
   if (problems(fc.checkFontRoles, doc).length) fail("digits and a decimal point are exactly what `display` carries");
   doc.root.children[0].text = "Kitchen 21.5";
   if (!says(problems(fc.checkFontRoles, doc), "montserrat_14")) fail("letters at `display` fall back to a 14 px face");
   doc.root.children[0].text = { $: "reading" };
   if (problems(fc.checkFontRoles, doc).length) fail("a bound text is the server's; the check must not guess");
-  doc.root.children.push({ t: "label", s: "ic", text: "x" });
-  if (!says(problems(fc.checkFontRoles, doc), "27,565")) fail("naming `icon` is the only path to the icon faces and their flash should be said");
 }
 
 /* @req UI-30 @req UI-32 */
@@ -373,9 +320,8 @@ function testModels() {
   }
 }
 
-const tests = [testCorpusIsSendable, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
-  testRepeatRules, testPercentAndGrow, testClassRules, testLayerRules, testStyleDupRule, testDocCost,
-  testFastpathRule, testEachCrossover, testFontRoles, testLineShapes, testCaseFiles,
+const tests = [testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
+  testRepeatRules, testPercentAndGrow, testClassRules, testLayerRules, testStyleDupRule, testFontRoles, testLineShapes, testCaseFiles,
   testSchemaDepth, testNodeDispatchRefusesUnknownKind, testModels, testSwipeRules];
 for (const t of tests) {
   try { t(); } catch (e) { fail(`${t.name} threw: ${e.stack || e.message}`); }

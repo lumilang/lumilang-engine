@@ -966,11 +966,8 @@ is refused *before it is sent*.
 silently. The manifest carries `max_nodes`; the validator counts and refuses.
 `CAP-1`, closed by arithmetic.
 
-**4 · Cost.** What the document will *spend*: parsed document, string copies
-and retained text, priced at the target's allocator, against the manifest's
-optional `doc_dram_bytes`. Absent that key it reports and refuses nothing.
-**`BUDGET.md` is the authoring guide these rules come from**; every
-machine-decidable rule there is one of `lumilangcheck`'s.
+**4 · Cost.** Not checked before sending: `BUDGET.md` is the authoring guide
+for what a document spends, and says which of its rules `lumilangcheck` holds.
 
 **5 · Post-render.** The device replies with what it built:
 
