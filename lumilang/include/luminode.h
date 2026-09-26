@@ -1,21 +1,20 @@
 /*
- * luminode — a lumilang document as a flat array of 12-byte typed nodes over an
+ * luminode — a lumilang document as a flat array of 8-byte typed nodes over an
  * owned compact string pool, with every key and every closed-vocabulary value
  * already resolved to an integer.
  *
  * @req FMT-2
  * @req CAP-3
+ * @req SEC-7
  *
  * THE SHAPE, IN ONE PARAGRAPH
  *
- *     JSON text --jsmn--> tokens --generated mapping--> luminode array
- *        |                (transient, freed)                |
- *        +------ retained: string pool + luminode array --------+
+ *     JSON text --LwJSON stream--> events --generated mapping--> luminode array
  *
- * jsmn tokenises over the caller's text. Its token array is scratch and is
- * freed before `luminode_parse()` returns. The retained tree owns an exact,
- * deduplicated pool of strings, unknown member names and non-integer number
- * literals, so the caller may release the input immediately.
+ * luminode.c checks what LwJSON does not (SEC-7) and builds the nodes, in two
+ * passes: count, then fill a block of exactly that size. The tree owns a
+ * deduplicated pool of strings, unknown names and non-integer literals, so
+ * the caller may release the input immediately.
  *
  * WHY THE KEYS AND VALUES ARE INTEGERS
  *
@@ -83,11 +82,11 @@
  *
  *   - text is at most LUMINODE_MAX_TEXT bytes, so an offset is 16 bits
  *   - a document is at most LUMINODE_MAX_NODES values, so a handle is 16 bits
- *   - nesting is at most LUMINODE_MAX_DEPTH, which bounds the recursion
+ *   - nesting is at most LUMINODE_MAX_DEPTH, the parser's fixed stack
+ *   - a number literal is at most LUMINODE_MAX_NUMBER characters
  *
- * THE TOKEN ARRAY IS NOT ON THE STACK. 304 tokens for a 2,756-byte document
- * at 16 bytes each is 4,864 bytes, and issue #76 is an open stack-overflow
- * bug on this firmware. It is heap, and it is freed before this returns.
+ * Nothing is held per token: LwJSON's parser and the pool plan are freed
+ * before this returns.
  */
 #ifndef LUMINODE_H
 #define LUMINODE_H
@@ -125,6 +124,7 @@ _Static_assert(LUMILANG_N_SYNTAXES == 4 && LUMIVV_PX + 3 == LUMIVV_HEX,
 #define LUMINODE_MAX_TEXT   65535u
 #define LUMINODE_MAX_NODES  65534u
 #define LUMINODE_MAX_DEPTH  32
+#define LUMINODE_MAX_NUMBER 128u   /* LwJSON buffers a number whole */
 
 /* Eight naturally-aligned bytes, nodes in preorder (index 0 the sentinel,
  * the root 1). What a builder must produce, by `meta & LUMINODE_TYPE_MASK`:
@@ -179,7 +179,7 @@ typedef uint16_t luminode_t_handle;
 
 typedef enum {
     LUMINODE_OK = 0,
-    LUMINODE_E_SYNTAX,      /* jsmn refused it */
+    LUMINODE_E_SYNTAX,      /* not JSON, or text SEC-7 refuses */
     LUMINODE_E_TOO_BIG,     /* over a documented limit */
     LUMINODE_E_TOO_DEEP,
     LUMINODE_E_NOMEM,

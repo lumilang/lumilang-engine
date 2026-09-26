@@ -1,0 +1,6 @@
+{
+  "url": "https://github.com/MaJerle/lwjson.git",
+  "commit": "3fab8e2e8852e27786f6d9f6db8dfdb2f25b4ed4",
+  "note": "v1.9.0, the first release with 98b36bd, the fix for CVE-2026-29975 (the stream parser never ends a string whose last character is an escaped backslash); test_luminode.c holds the regression, detection is tracked in #919",
+  "patches": []
+}

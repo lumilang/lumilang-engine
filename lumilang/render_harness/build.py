@@ -71,7 +71,7 @@ def main(depth=None):
         HERE / "render_harness.c",
     ] + harness.theme_sources()
 
-    incs = [harness.HOST / "shim", harness.PANEL_MAIN, harness.jsmn_dir(),
+    incs = [harness.HOST / "shim", harness.PANEL_MAIN, harness.lwjson_dir(),
            PLUGIN_HOST / "render", HERE,
            harness.LVGL / "src" / "libs" / "lodepng"]
     flags = ([harness.OPT, "-std=gnu17", "-g"] + harness.WARN

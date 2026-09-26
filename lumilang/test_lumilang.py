@@ -320,7 +320,7 @@ def build_depth_probe(tmp):
     generated = PANEL_MAIN / "generated"
     cmd = [cc, "-std=c99", "-O1", "-Wall", "-Wextra", "-Werror",
            "-I", str(PANEL_MAIN), "-I", str(generated),
-           "-I", str(fetchdep.source_dir(PANEL_MAIN / "deps" / "jsmn.json")),
+           "-I", str(fetchdep.source_dir(PANEL_MAIN / "deps" / "lwjson.json") / "lwjson" / "src" / "include"),
            str(PANEL_MAIN / "luminode.c"),
            str(generated / "lumilang_words.c"),
            str(generated / "lumilang_value.c"),
