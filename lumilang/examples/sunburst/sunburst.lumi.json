@@ -1,17 +1,6 @@
 {
   "lumilang": 1,
   "id": "sunburst",
-  "styles": {
-    "petal": {
-      "fill_color": "#a6baff"
-    },
-    "disc": {
-      "bg": "#3a3355",
-      "bg_to": "#7a5fa6",
-      "bg_axis": "v",
-      "radius": "30mm"
-    }
-  },
   "root": {
     "t": "col",
     "w": "fill",
@@ -37,7 +26,9 @@
             "children": [
               {
                 "t": "polygon",
-                "s": "petal",
+                "style": {
+                  "fill_color": "#a6baff"
+                },
                 "w": "fill",
                 "h": "fill",
                 "points": [
@@ -71,13 +62,18 @@
           {
             "t": "box",
             "id": "disc",
-            "s": "disc",
             "w": "58%",
             "h": "58%",
             "at": [
               50,
               50
-            ]
+            ],
+            "style": {
+              "bg": "#3a3355",
+              "bg_to": "#7a5fa6",
+              "bg_axis": "v",
+              "radius": "30mm"
+            }
           }
         ]
       }

@@ -42,7 +42,6 @@ def build_doc():
         "id": "watch_launcher",
         "styles": {
             "app": {"font": "icon", "radius": 256, "bg": "surface2", "color": "fg"},
-            "time": {"font": "title"},
         },
         "root": {
             "t": "box", "id": "ring", "w": "fill", "h": "fill", "pad": 0,
@@ -58,7 +57,7 @@ def build_doc():
                          "note": NOTE},
                     ],
                 },
-                {"t": "label", "id": "time", "s": "time",
+                {"t": "label", "id": "time", "style": {"font": "title"},
                  "text": {"$": "time"}, "at": [50, 50]},
             ],
         },

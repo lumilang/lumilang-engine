@@ -1,53 +1,6 @@
 {
   "lumilang": 1,
   "id": "clock_face",
-  "styles": {
-    "dial_style": {
-      "line_color": "outline",
-      "line_w": 2,
-      "when": {
-        "round": {
-          "line_w": 1
-        },
-        "wide": {
-          "line_w": 4
-        }
-      }
-    },
-    "hour_style": {
-      "line_color": "fg",
-      "line_w": 4,
-      "when": {
-        "round": {
-          "line_w": 2
-        },
-        "wide": {
-          "line_w": 8
-        }
-      }
-    },
-    "minute_style": {
-      "line_color": "fg",
-      "line_w": 2,
-      "when": {
-        "round": {
-          "line_w": 1
-        },
-        "wide": {
-          "line_w": 4
-        }
-      }
-    },
-    "second_style": {
-      "line_color": "accent",
-      "line_w": 1,
-      "when": {
-        "wide": {
-          "line_w": 2
-        }
-      }
-    }
-  },
   "root": {
     "t": "col",
     "w": "fill",
@@ -83,7 +36,18 @@
               "outer": 92
             },
             "id": "dial",
-            "s": "dial_style",
+            "style": {
+              "line_color": "outline",
+              "line_w": 2,
+              "when": {
+                "round": {
+                  "line_w": 1
+                },
+                "wide": {
+                  "line_w": 4
+                }
+              }
+            },
             "when": {
               "round": {
                 "w": "15mm",
@@ -110,7 +74,18 @@
               "to": 270
             },
             "id": "hour",
-            "s": "hour_style",
+            "style": {
+              "line_color": "fg",
+              "line_w": 4,
+              "when": {
+                "round": {
+                  "line_w": 2
+                },
+                "wide": {
+                  "line_w": 8
+                }
+              }
+            },
             "when": {
               "round": {
                 "w": "15mm",
@@ -137,7 +112,18 @@
               "to": 270
             },
             "id": "minute",
-            "s": "minute_style",
+            "style": {
+              "line_color": "fg",
+              "line_w": 2,
+              "when": {
+                "round": {
+                  "line_w": 1
+                },
+                "wide": {
+                  "line_w": 4
+                }
+              }
+            },
             "when": {
               "round": {
                 "w": "15mm",
@@ -164,7 +150,15 @@
               "to": 270
             },
             "id": "second",
-            "s": "second_style",
+            "style": {
+              "line_color": "accent",
+              "line_w": 1,
+              "when": {
+                "wide": {
+                  "line_w": 2
+                }
+              }
+            },
             "when": {
               "round": {
                 "w": "15mm",

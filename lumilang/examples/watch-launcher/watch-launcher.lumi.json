@@ -7,9 +7,6 @@
       "radius": 256,
       "bg": "surface2",
       "color": "fg"
-    },
-    "time": {
-      "font": "title"
     }
   },
   "root": {
@@ -60,7 +57,9 @@
       {
         "t": "label",
         "id": "time",
-        "s": "time",
+        "style": {
+          "font": "title"
+        },
         "text": {
           "$": "time"
         },

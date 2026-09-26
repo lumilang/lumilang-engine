@@ -67,21 +67,6 @@
       "bg": "accent",
       "color": "on_accent"
     },
-    "boiler": {
-      "arc_w": "1.6mm",
-      "arc_color": "heat",
-      "arc_bg": "surface3",
-      "arc_from": 135,
-      "arc_to": 45,
-      "when": {
-        "compact": {
-          "arc_w": "1.2mm"
-        },
-        "wide": {
-          "arc_w": "2.4mm"
-        }
-      }
-    },
     "tankwave": {
       "line_color": "water",
       "fill_color": "water"
@@ -114,18 +99,6 @@
         }
       }
     },
-    "pour": {
-      "line_color": "cool",
-      "line_w": "1.2mm"
-    },
-    "trace": {
-      "line_color": "accent",
-      "line_w": "0.5mm"
-    },
-    "shot": {
-      "bg_to": "heat",
-      "bg_axis": "h"
-    },
     "brew": {
       "bg": "accent",
       "color": "on_accent",
@@ -149,7 +122,10 @@
       {
         "t": "line",
         "id": "pour",
-        "s": "pour",
+        "style": {
+          "line_color": "cool",
+          "line_w": "1.2mm"
+        },
         "hidden": {
           "$": "brewing",
           "eq": 0
@@ -205,9 +181,23 @@
                   {
                     "t": "arc",
                     "id": "boiler",
-                    "s": "boiler",
                     "w": "40%",
                     "h": "fill",
+                    "style": {
+                      "arc_w": "1.6mm",
+                      "arc_color": "heat",
+                      "arc_bg": "surface3",
+                      "arc_from": 135,
+                      "arc_to": 45,
+                      "when": {
+                        "compact": {
+                          "arc_w": "1.2mm"
+                        },
+                        "wide": {
+                          "arc_w": "2.4mm"
+                        }
+                      }
+                    },
                     "value": {
                       "$": "boiler_c",
                       "min": 20,
@@ -459,7 +449,10 @@
                   {
                     "t": "bar",
                     "id": "shot_ml",
-                    "s": "shot",
+                    "style": {
+                      "bg_to": "heat",
+                      "bg_axis": "h"
+                    },
                     "w": "fill",
                     "h": "1.6mm",
                     "when": {
@@ -476,7 +469,10 @@
                   {
                     "t": "line",
                     "id": "shot_trace",
-                    "s": "trace",
+                    "style": {
+                      "line_color": "accent",
+                      "line_w": "0.5mm"
+                    },
                     "w": "fill",
                     "grow": 1,
                     "when": {

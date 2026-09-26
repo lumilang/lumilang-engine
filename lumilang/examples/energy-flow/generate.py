@@ -31,11 +31,11 @@ def source(id_, label):
                           "text": {"$": f"{id_}_txt"}}]}
 
 
-def link(id_, peak):
+def link(id_, peak, width, token):
     """One source's link into the house, listed before both elements it
     joins so it paints under them. `count` is the particle count at the
     TOP of the bound range, not a fixed number."""
-    return {"t": "line", "id": f"{id_}_link", "s": f"link_{id_}",
+    return {"t": "line", "id": f"{id_}_link", "style": {"line_color": token, "line_w": width},
             "route": {"from": f"{id_}.s", "to": "house.n"},
             "motion": {"kind": "flow", "count": 3,
                        "value": {"$": f"{id_}_w", "min": 0, "max": peak}}}
@@ -46,13 +46,10 @@ def build_doc():
         # route_gap set once, inherited by everything inside.
         "sheet": {"route_gap": "2.5mm", "pad": "3mm", "gap": "3mm"},
         "node": {"bg": "surface2", "radius": "3mm", "pad": "2mm"},
-        "house": {"bg": "surface3", "radius": "3mm", "pad": "2mm"},
         "cap": {"color": "muted", "font": "caption"},
         "num": {"color": "fg", "font": "title"},
     }
-    for id_, _, _, width, token in SOURCES:
-        styles[f"link_{id_}"] = {"line_color": token, "line_w": width}
-    links = [link(id_, peak) for id_, _, peak, _, _ in SOURCES]
+    links = [link(id_, peak, width, token) for id_, _, peak, width, token in SOURCES]
     return {
         "lumilang": 1, "id": "energy_flow", "styles": styles,
         "root": {
@@ -64,7 +61,8 @@ def build_doc():
                 # measure.
                 {"t": "row", "w": "fill", "h": "14mm", "gap": "2mm",
                  "children": [source(i, label) for i, label, _, _, _ in SOURCES]},
-                {"t": "col", "id": "house", "s": "house", "w": "40mm",
+                {"t": "col", "id": "house", "w": "40mm",
+                 "style": {"bg": "surface3", "radius": "3mm", "pad": "2mm"},
                  "align": "center", "gap": "1mm",
                  "children": [{"t": "label", "s": "cap", "text": "House"},
                               {"t": "label", "s": "num",

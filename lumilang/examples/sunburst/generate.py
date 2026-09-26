@@ -42,12 +42,6 @@ def build_doc():
     return {
         "lumilang": 1,
         "id": "sunburst",
-        "styles": {
-            # No line_color: a polygon without one skips the stroke pass.
-            "petal": {"fill_color": "#a6baff"},
-            "disc": {"bg": "#3a3355", "bg_to": "#7a5fa6", "bg_axis": "v",
-                     "radius": "30mm"},
-        },
         "root": {
             "t": "col", "w": "fill", "h": "fill",
             "align": "center", "justify": "center",
@@ -60,14 +54,17 @@ def build_doc():
                             "t": "repeat", "count": N_PETALS,
                             "binding": {"value": {"$": "levels", "ease": "follow"}},
                             "children": [
-                                {"t": "polygon", "s": "petal", "w": "fill", "h": "fill",
+                                # No line_color: a polygon without one skips the stroke pass.
+                                {"t": "polygon", "style": {"fill_color": "#a6baff"},
+                                 "w": "fill", "h": "fill",
                                  "points": _petal_points(), "rotate": _TURN},
                             ],
                         },
                         # After the petals, so it covers their inner ends;
                         # `at` centres it in the box (UI-51).
-                        {"t": "box", "id": "disc", "s": "disc",
-                         "w": "58%", "h": "58%", "at": [50, 50]},
+                        {"t": "box", "id": "disc", "w": "58%", "h": "58%", "at": [50, 50],
+                         "style": {"bg": "#3a3355", "bg_to": "#7a5fa6", "bg_axis": "v",
+                                   "radius": "30mm"}},
                     ],
                 },
             ],

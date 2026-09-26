@@ -141,8 +141,6 @@ static void record_cond_refs(ctx_t *c, lv_obj_t *o, lumiv_t ref, int depth)
     }
 }
 
-/* Application order here so the last class named wins the paint, and in reverse
- * in P() so the same class wins a property. @req UI-8 @req UI-19 */
 /* STYLE_CTX_ID's half of a class: not written to the object at all, but into
  * the build context, where the subtree inherits it (build() restores it on the
  * way out). Deliberately not on apply_style_obj()'s (c, o, st, when) chain -
@@ -161,13 +159,14 @@ static void apply_style_ctx(ctx_t *c, lumiv_t st)
         c->clip_want = lumiv_is_true(v);
 }
 
+/* Application order here so the last class named wins the paint, and in reverse
+ * in P() so the same class wins a property. @req UI-8 @req UI-19 */
 static void apply_styles(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
-    /* Fresh per node, THIS node's own classes only - apply_style_obj() (via
-     * LUMIK_CLIP above) may set it true again below; build() reads it back
-     * once this whole call returns. @req UI-48 */
+    /* Fresh per node, THIS node's own classes only - apply_style_ctx() may
+     * set it true again below; build() reads it back once this whole call
+     * returns. @req UI-48 */
     c->clip_want = false;
-    if (!lumiv_ok(c->styles)) return;
     resolve_node_classes(c, node);
     record_cond_refs(c, o, doc_node(c, c->cls_ref), 0);
     for (int i = 0; i < c->n_cls; i++) {

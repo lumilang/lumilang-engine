@@ -127,12 +127,6 @@ def _styles():
         "pill": {"bg": "surface2", "color": "fg", "radius": "4mm",
                  "pad": "1.2mm", "font": "caption"},
         "pill_on": {"bg": "accent", "color": "on_accent"},
-        # The stroke thickens with the panel because it is a physical
-        # mark on physical glass, not because anything measured it.
-        "boiler": {"arc_w": "1.6mm", "arc_color": "heat",
-                   "arc_bg": "surface3", "arc_from": 135, "arc_to": 45,
-                   "when": {"compact": {"arc_w": "1.2mm"},
-                            "wide": {"arc_w": "2.4mm"}}},
         # The wave's own stroke and fill (UI-43), decoupled, now `water`/
         # `water` (UI-45) rather than the state token `cool` and the seeded
         # `accent` - see the PR for why. Sizing comes from `_tank_meter`'s
@@ -156,13 +150,6 @@ def _styles():
         "dial": {"line_color": "outline", "line_w": "0.3mm"},
         "needle": {"line_color": "fg", "line_w": "0.6mm"},
         "gauge": GAUGE,
-        "pour": {"line_color": "cool", "line_w": "1.2mm"},
-        "trace": {"line_color": "accent", "line_w": "0.5mm"},
-        # The one gradient in this document, and the only place a ramp says
-        # something a flat fill cannot: the fill's near stop is its own
-        # `accent` and `bg_to` is where a finished shot lands, so the colour
-        # carries how far through the pour this is as well as the length does.
-        "shot": {"bg_to": "heat", "bg_axis": "h"},
         "brew": {"bg": "accent", "color": "on_accent", "radius": "2.5mm",
                  "font": "title", "w": "fill", "h": "10mm",
                  "when": {"round": {"h": "7mm"}}},
@@ -171,7 +158,13 @@ def _styles():
 
 def _boiler_card():
     return gauge_card(
-        {"t": "arc", "id": "boiler", "s": "boiler", "w": "40%", "h": "fill",
+        # The stroke thickens with the panel because it is a physical
+        # mark on physical glass, not because anything measured it.
+        {"t": "arc", "id": "boiler", "w": "40%", "h": "fill",
+         "style": {"arc_w": "1.6mm", "arc_color": "heat", "arc_bg": "surface3",
+                   "arc_from": 135, "arc_to": 45,
+                   "when": {"compact": {"arc_w": "1.2mm"},
+                            "wide": {"arc_w": "2.4mm"}}},
          "value": {"$": "boiler_c", "min": 20, "max": 130}},
         "Boiler", {"$": "boiler_txt"})
 
@@ -231,7 +224,11 @@ def _shot_card():
                       "text": {"$": "phase"},
                       "transition": {"prop": "bg"}},
                      {"t": "label", "s": "read", "text": {"$": "shot_txt"}}]},
-                {"t": "bar", "id": "shot_ml", "s": "shot",
+                # The one gradient in this document: the fill's near stop is
+                # its own `accent` and `bg_to` is where a finished shot lands,
+                # so the colour carries how far through the pour this is.
+                {"t": "bar", "id": "shot_ml",
+                 "style": {"bg_to": "heat", "bg_axis": "h"},
                  "w": "fill", "h": "1.6mm",
                  "when": gone_on("compact"),
                  "value": {"$": "shot_ml", "min": 0, "max": 40}},
@@ -241,7 +238,8 @@ def _shot_card():
                 # a trace on a wide panel instead of the hairline a fixed
                 # 5 mm gave, and it is what absorbs the difference between
                 # one panel and the next.
-                {"t": "line", "id": "shot_trace", "s": "trace",
+                {"t": "line", "id": "shot_trace",
+                 "style": {"line_color": "accent", "line_w": "0.5mm"},
                  "w": "fill", "grow": 1,
                  "when": gone_on("round"),
                  "poc_trend": {"value": {"$": "shot_ml"}, "count": 16,
@@ -255,7 +253,8 @@ def _pour():
     the root is the safer choice: putting it in the row instead costs
     width on the columns' own right edge, where the change is far more
     visible than the height it costs here on the sheet's bottom margin."""
-    return {"t": "line", "id": "pour", "s": "pour",
+    return {"t": "line", "id": "pour",
+            "style": {"line_color": "cool", "line_w": "1.2mm"},
             "hidden": {"$": "brewing", "eq": 0},
             "when": gone_on("round"),
             "route": {"from": "tank_bar.s", "to": "shot.w"},

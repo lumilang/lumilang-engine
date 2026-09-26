@@ -66,6 +66,7 @@ static const uint16_t KNOWN_KINDS[LUMIK__COUNT] = {
     [LUMIK_SCROLL] = K_BOX | K_BUTTON,
     [LUMIK_SNAP] = K_BOX | K_BUTTON,
     [LUMIK_SPAN] = K_ANY,
+    [LUMIK_STYLE] = K_ANY,
     [LUMIK_T] = K_ANY,
     [LUMIK_TEXT] = K_LABEL | K_BUTTON | K_ARC,
     [LUMIK_TEXT_ALIGN] = K_LABEL,

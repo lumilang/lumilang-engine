@@ -307,6 +307,16 @@ A reference may be **conditional on state**, in the comparison form a
 `then` and `else` are style references (a name, a list, another condition);
 either may be omitted. Evaluated at render; a state update re-evaluates.
 
+A node may carry one **nameless class** of its own, `style`, taking exactly a
+class's keys, its own `when` included:
+
+```json
+{ "t": "box", "s": "card", "style": { "bg": "surface3", "radius": "2mm" } }
+```
+
+It applies after every class `s` names, including one a `when` patch swaps in,
+so it beats them; a `when` patch cannot set `style` itself. @req UI-52
+
 ### A class carries shape as well as look
 
 Besides paint, a style entry may carry the **layout subset** of a `when`
@@ -353,8 +363,9 @@ of a renderer, because a cascade read out of one differs between them.
 4. that class's own property
 
 Levels 3 and 4 are read **per class, from the last name in the `s` list to
-the first**: each class answers with its patch if it has one, else its own
-value; the first class that answers is the answer.
+the first**, a node's `style` counting as a name after the last: each class
+answers with its patch if it has one, else its own value; the first class that
+answers is the answer.
 
 - **A node beats every class it references** — otherwise a class could not
   be opted out of one key at a time.

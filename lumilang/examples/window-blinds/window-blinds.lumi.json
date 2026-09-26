@@ -20,16 +20,6 @@
       "color": "fg",
       "font": "title"
     },
-    "glass": {
-      "bg": "cool",
-      "radius": "2mm"
-    },
-    "slat": {
-      "w": "fill",
-      "bg": "surface3",
-      "border": "outline",
-      "border_w": 1
-    },
     "tall": {
       "h": "7mm",
       "when": {
@@ -96,9 +86,12 @@
           {
             "t": "box",
             "id": "window",
-            "s": "glass",
             "w": "fill",
             "h": 100,
+            "style": {
+              "bg": "cool",
+              "radius": "2mm"
+            },
             "children": [
               {
                 "t": "repeat",
@@ -119,7 +112,12 @@
                       {
                         "t": "box",
                         "id": "slat",
-                        "s": "slat",
+                        "style": {
+                          "w": "fill",
+                          "bg": "surface3",
+                          "border": "outline",
+                          "border_w": 1
+                        },
                         "h": {
                           "expr": "max(edge0+9*pitch, 10) - round(max(max(0, i*4+(max(edge0+9*pitch, 10)-100)*26/90), edge0+i*pitch))"
                         }

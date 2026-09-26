@@ -112,12 +112,15 @@ static void resolve_node_classes(ctx_t *c, lumiv_t node)
     c->n_cls = 0;
     c->cls_keys = 0;
     c->cls_ref = 0;
-    if (!lumiv_ok(c->styles)) return;
     /* `s` is not a class key, so this cannot recurse. */
-    lumiv_t sref = patched(c, node, LUMIK_S);
-    if (!lumiv_ok(sref)) return;
-    c->cls_ref = sref.h;
-    flatten_ref(c, sref, c->cls, &c->n_cls, 0);
+    lumiv_t sref = lumiv_ok(c->styles) ? patched(c, node, LUMIK_S) : lumiv_none();
+    if (lumiv_ok(sref)) {
+        c->cls_ref = sref.h;
+        flatten_ref(c, sref, c->cls, &c->n_cls, 0);
+    }
+    /* A nameless class, last so it wins; never read from a `when`. @req UI-52 */
+    lumiv_t own = lumiv_get(node, LUMIK_STYLE);
+    if (lumiv_is_obj(own)) c->cls[c->n_cls++] = own.h;
     for (int i = 0; i < c->n_cls; i++)
         c->cls_keys |= class_keys_cached(c, doc_node(c, c->cls[i]));
 }
@@ -160,7 +163,7 @@ static lumiv_t patched_node(const ctx_t *c, lumiv_t node, int key)
 static lumiv_t P(ctx_t *c, lumiv_t node, int key)
 {
     lumiv_t v = patched_node(c, node, key);
-    if (lumiv_ok(v) || !lumiv_ok(c->styles)) return v;
+    if (lumiv_ok(v)) return v;
     /* Cheap test first: most nodes name no class. @req CAP-3 */
     int idx = class_key_index(key);
     if (idx < 0) return lumiv_none();

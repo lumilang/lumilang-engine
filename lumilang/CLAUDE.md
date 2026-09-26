@@ -90,6 +90,7 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
     python3 test_arc.py                    # UI-26; needs LVGL, as test_layout does
     python3 test_line.py                   # UI-29; needs LVGL, as test_arc does
     python3 test_render_boundary.py        # from the repo root, or anywhere
+    python3 test_inline_style.py           # UI-52; needs render_harness/build.py first
     python3 examples/check_examples.py     # every lumilang/examples/ generate.py --check
     python3 glyphcheck.py                  # every document, OS screen, manifest icon; needs LVGL
 

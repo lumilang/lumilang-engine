@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+# @req UI-52
+"""A node's inline `style` is a nameless class applied after its `s` classes.
+
+    python3 lumilang/test_inline_style.py [--keep DIR]
+
+SAME: each document draws the framebuffer of its twin that names the same
+body as a class `x` appended to `s`, in colour and mono. DIFFERENT: dropping
+the inline style changes the frame, so SAME cannot pass on a renderer that
+ignores `style`. lumilangcheck accepts every document and refuses an inline key
+a class would be refused. Needs `python3 lumilang/render_harness/build.py`.
+"""
+import argparse
+import copy
+import hashlib
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+BIN = HERE / "render_harness" / "build" / "render_harness"
+LUMILANGCHECK = ["node", "--no-warnings", str(HERE / "lumilangcheck.js"), "SRC",
+              "--manifest", str(HERE / "manifest.example.json")]
+EVERY = ["round", "compact", "regular", "wide", "portrait", "landscape"]
+INLINE = {"bg": "surface3", "radius": "2mm", "border": "accent", "border_w": 2,
+          "w": "30mm", "when": {c: {"h": "9mm"} for c in EVERY}}
+FAILS = []
+
+
+def fail(msg):
+    FAILS.append(msg)
+    print(f"FAIL  {msg}")
+
+
+def doc(inline, styles=True):
+    """A card with an inline style, one beaten by its node, one whose `when`
+    swaps `s`; `inline=False` moves each body into a named class instead."""
+    nodes = [
+        {"t": "box", "s": "card", "h": "8mm", "style": INLINE},
+        {"t": "box", "s": "card", "w": "20mm", "h": "8mm",
+         "style": {"w": "40mm", "bg": "accent"}},
+        {"t": "box", "s": "card", "w": "20mm", "h": "8mm",
+         "when": {c: {"s": "alt"} for c in EVERY},
+         "style": {"bg": "danger", "pad": 0}},
+    ]
+    d = {"lumilang": 1, "id": "inline_style",
+         "styles": {"card": {"bg": "surface2", "radius": "1mm", "pad": "1mm"},
+                    "alt": {"bg": "ok", "radius": 0}},
+         "root": {"t": "col", "w": "fill", "h": "fill", "gap": "2mm",
+                  "pad": "2mm", "children": nodes}}
+    if inline is None:
+        for n in nodes:
+            del n["style"]
+    elif not inline:
+        for i, n in enumerate(nodes):
+            name = f"x{i}"
+            d["styles"][name] = n.pop("style")
+            n["s"] = [n["s"], name]
+            for p in n.get("when", {}).values():
+                p["s"] = [p["s"], name]
+    if not styles:
+        d = {"lumilang": 1, "id": "inline_bare",
+             "root": {"t": "box", "w": "fill", "h": "fill",
+                      **({"style": INLINE} if inline else {"s": "x"})}}
+        if not inline:
+            d["styles"] = {"x": INLINE}
+    return d
+
+
+def run(tmp, name, document, argv):
+    src = tmp / f"{name}.lumi.json"
+    src.write_text(json.dumps(document))
+    return subprocess.run([a if a != "SRC" else str(src) for a in argv],
+                          capture_output=True, text=True)
+
+
+def render(tmp, name, document, display):
+    png = tmp / f"{name}-{display}.png"
+    r = run(tmp, name, document, [str(BIN), "--doc", "SRC", "--size", "320x240",
+                                  "--dpi", "150", "--display", display,
+                                  "--out", str(png)])
+    if r.returncode or not png.exists():
+        fail(f"{name}: render_harness refused it: {r.stderr.strip()}")
+        return None
+    return hashlib.sha256(png.read_bytes()).hexdigest()
+
+
+def sendable(tmp, name, document, want=0):
+    r = run(tmp, name, document, LUMILANGCHECK)
+    if r.returncode != want:
+        fail(f"{name}: lumilangcheck exit {r.returncode}, wanted {want}:\n{r.stdout}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--keep", metavar="DIR", help="leave the PNGs in DIR")
+    args = ap.parse_args()
+    if not BIN.exists():
+        print(f"test_inline_style: {BIN} is not built - run "
+              "python3 lumilang/render_harness/build.py")
+        return 1
+    tmp = Path(args.keep or tempfile.mkdtemp())
+    tmp.mkdir(parents=True, exist_ok=True)
+    pairs = [("styled", doc(True), doc(False), doc(None)),
+             ("bare", doc(True, False), doc(False, False),
+              {"lumilang": 1, "id": "inline_none",
+               "root": {"t": "box", "w": "fill", "h": "fill"}})]
+    for name, inline, named, without in pairs:
+        sendable(tmp, f"{name}-inline", inline)
+        for display in ("colour", "mono"):
+            a = render(tmp, f"{name}-inline", inline, display)
+            b = render(tmp, f"{name}-named", named, display)
+            c = render(tmp, f"{name}-without", without, display)
+            if a != b:
+                fail(f"{name} {display}: inline style draws other than its named twin")
+            if a == c:
+                fail(f"{name} {display}: inline style changes nothing")
+    bad = copy.deepcopy(doc(True))
+    bad["root"]["children"][0]["style"] = {"bg": "surface3", "t": "row"}
+    sendable(tmp, "refused", bad, want=1)
+    print(f"test_inline_style: {len(FAILS)} failure(s)" if FAILS else "test_inline_style: ok")
+    return 1 if FAILS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

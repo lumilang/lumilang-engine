@@ -178,7 +178,8 @@ typedef struct {
     lumiv_t cls_scope;
     /* The `s` resolution read, so apply_styles() need not ask twice. */
     uint16_t cls_ref;
-    uint16_t cls[LUMILANG_NODE_CLASSES];
+    /* +1: the inline style, which the name limit does not crowd out. */
+    uint16_t cls[LUMILANG_NODE_CLASSES + 1];
     int n_cls;
     bool cls_valid;
     /* Which of the eighteen layout keys any of `cls` states, so P() can answer

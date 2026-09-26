@@ -24,11 +24,6 @@ def _styles():
         "icn": {"font": "icon", "color": "#4a4260"},
         "time": {"font": "caption", "color": "#8f88a0"},
         "link": {"font": "caption", "color": "#8a5cff"},
-        "scrub": {"bg": "#e3ddee", "bg_to": "#8a5cff", "bg_axis": "h",
-                    "radius": "1mm"},
-        "disc": {"bg": "#3a3550", "bg_to": "#7a5aa0", "bg_axis": "v",
-                   "radius": "40mm"},
-        "ray": {"line_color": "#a6b8ff", "line_w": "0.6mm"},
         "playbtn": {"bg": "#7a5aff", "bg_to": "#5a3adf", "bg_axis": "v",
                      "radius": "40mm", "color": "#ffffff", "font": "icon"},
     }
@@ -52,14 +47,17 @@ def _rays():
                                     "*cos(i*%g)" % step},
                       "y": {"expr": "50%% + (42%%+8%%*cos(i*180))"
                                     "*sin(i*%g)" % step}}}
-    return {"t": "line", "s": "ray", "w": "44mm", "h": "44mm",
+    return {"t": "line", "w": "44mm", "h": "44mm",
+            "style": {"line_color": "#a6b8ff", "line_w": "0.6mm"},
             "points": [pts]}
 
 
 def _disc():
     return {"t": "box", "w": "44mm", "h": "44mm", "children": [
         _rays(),
-        _row([{"t": "box", "w": "20mm", "h": "20mm", "s": "disc"}],
+        _row([{"t": "box", "w": "20mm", "h": "20mm",
+               "style": {"bg": "#3a3550", "bg_to": "#7a5aa0", "bg_axis": "v",
+                         "radius": "40mm"}}],
              w="fill", h="fill", justify="center"),
     ]}
 
@@ -84,7 +82,9 @@ def _transport():
 
 def _scrub_row():
     return _row([
-        {"t": "bar", "id": "scrub", "s": "scrub", "grow": 1, "h": "1.6mm",
+        {"t": "bar", "id": "scrub", "grow": 1, "h": "1.6mm",
+         "style": {"bg": "#e3ddee", "bg_to": "#8a5cff", "bg_axis": "h",
+                   "radius": "1mm"},
          "value": {"$": "position", "min": 0, "max": 100}},
         _lbl("time", "0:16"),
     ], gap="1.6mm")

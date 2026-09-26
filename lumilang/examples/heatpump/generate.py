@@ -105,17 +105,8 @@ def _styles():
         "boosting": {"bg": "accent_container", "color": "on_accent_container"},
         "big_ok": {"font": "label", "color": "ok",
                    "when": {"wide": {"font": "display"}}},
-        # A `line` carrying `ticks` or `needle` refuses a relative size
-        # (TOUCH.md rule 15) - the round gauge box is the one graphic here
-        # stated in millimetres for that reason.
-        "gaugebox": {"w": "44mm", "h": "44mm"},
         "ring_base": {"arc_bg": "surface3", "arc_w": "2.4mm",
                       "arc_from": 135, "arc_to": 45, "arc_knob": False},
-        "ring2": {"w": "84%", "h": "84%", "arc_bg": "surface2", "arc_color": "warn",
-                  "arc_w": "1.4mm", "arc_from": 270, "arc_to": 270,
-                  "arc_knob": False},
-        "notch": {"line_color": "fg", "line_w": "0.6mm"},
-        "curveline": {"line_color": "accent", "line_w": "0.6mm"},
         "gridline": {"line_color": "surface3", "line_w": "0.3mm"},
     }
 
@@ -201,7 +192,8 @@ def _curve_card():
                     cap("weather curve"), {"t": "spacer"},
                     cap({"$": "curve_caption_txt"}),
                 ]},
-                {"t": "line", "s": "curveline", "w": "58mm", "h": "26mm",
+                {"t": "line", "w": "58mm", "h": "26mm",
+                 "style": {"line_color": "accent", "line_w": "0.6mm"},
                  "points": [[0, 22], [19, 31], [38, 40], [57, 53],
                             [76, 66], [100, 79]]},
                 {"t": "row", "justify": "between",
@@ -311,15 +303,22 @@ def _dashboard():
 # ---------------------------------------------------------------- round face
 
 def _round_gauge():
-    return {"t": "box", "s": "gaugebox", "children": [
+    # A `line` carrying `ticks` or `needle` refuses a relative size (TOUCH.md
+    # rule 15) - the round gauge box is the one graphic here stated in
+    # millimetres for that reason.
+    return {"t": "box", "style": {"w": "44mm", "h": "44mm"}, "children": [
         {"t": "arc", "id": "flow_ring", "s": ["ring_base", ARC_INK],
          "w": "44mm", "h": "44mm",
          "value": {"$": "flow", "min": 20, "max": 55}, "children": [
-             {"t": "arc", "id": "defrost_ring", "s": "ring2",
+             {"t": "arc", "id": "defrost_ring",
+              "style": {"w": "84%", "h": "84%", "arc_bg": "surface2",
+                        "arc_color": "warn", "arc_w": "1.4mm", "arc_from": 270,
+                        "arc_to": 270, "arc_knob": False},
               "value": {"$": "defrost_pct", "min": 0, "max": 100},
               "hidden": {"$": "mode", "ne": 2}},
          ]},
-        {"t": "line", "id": "target_notch", "s": "notch",
+        {"t": "line", "id": "target_notch",
+         "style": {"line_color": "fg", "line_w": "0.6mm"},
          "w": "44mm", "h": "44mm",
          "needle": {"value": {"$": "target", "min": 20, "max": 55},
                     "from": 135, "to": 45, "length": 96}},

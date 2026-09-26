@@ -39,22 +39,6 @@
       "font": "caption",
       "color": "#8a5cff"
     },
-    "scrub": {
-      "bg": "#e3ddee",
-      "bg_to": "#8a5cff",
-      "bg_axis": "h",
-      "radius": "1mm"
-    },
-    "disc": {
-      "bg": "#3a3550",
-      "bg_to": "#7a5aa0",
-      "bg_axis": "v",
-      "radius": "40mm"
-    },
-    "ray": {
-      "line_color": "#a6b8ff",
-      "line_w": "0.6mm"
-    },
     "playbtn": {
       "bg": "#7a5aff",
       "bg_to": "#5a3adf",
@@ -144,9 +128,14 @@
                       {
                         "t": "bar",
                         "id": "scrub",
-                        "s": "scrub",
                         "grow": 1,
                         "h": "1.6mm",
+                        "style": {
+                          "bg": "#e3ddee",
+                          "bg_to": "#8a5cff",
+                          "bg_axis": "h",
+                          "radius": "1mm"
+                        },
                         "value": {
                           "$": "position",
                           "min": 0,
@@ -175,9 +164,12 @@
                 "children": [
                   {
                     "t": "line",
-                    "s": "ray",
                     "w": "44mm",
                     "h": "44mm",
+                    "style": {
+                      "line_color": "#a6b8ff",
+                      "line_w": "0.6mm"
+                    },
                     "points": [
                       {
                         "each": {
@@ -200,7 +192,12 @@
                         "t": "box",
                         "w": "20mm",
                         "h": "20mm",
-                        "s": "disc"
+                        "style": {
+                          "bg": "#3a3550",
+                          "bg_to": "#7a5aa0",
+                          "bg_axis": "v",
+                          "radius": "40mm"
+                        }
                       }
                     ],
                     "w": "fill",

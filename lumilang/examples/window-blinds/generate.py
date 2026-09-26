@@ -35,7 +35,10 @@ def slats():
     return {"t": "repeat", "count": N, "children": [
         {"t": "col", "w": "fill", "h": "fill", "gap": 0, "children": [
             {"t": "box", "h": {"expr": top_expr()}},
-            {"t": "box", "id": "slat", "s": "slat",
+            # border/border_w (tank-fill's pattern) so same-colour,
+            # overlapping slats read as seams, not one block.
+            {"t": "box", "id": "slat",
+             "style": {"w": "fill", "bg": "surface3", "border": "outline", "border_w": 1},
              # round(): the device rounds each h on its own, and
              # every slat must end on the same pixel row as the rest.
              "h": {"expr": f"{bottom_expr()} - round({top_expr()})"}},
@@ -63,11 +66,6 @@ def build_doc():
                       "when": {"wide": {"pad": "4mm", "gap": "3mm"}}},
             "cap": {"color": "muted", "font": "caption"},
             "num": {"color": "fg", "font": "title"},
-            "glass": {"bg": "cool", "radius": "2mm"},
-            # border/border_w (tank-fill's pattern) so same-colour,
-            # overlapping slats read as seams, not one block.
-            "slat": {"w": "fill", "bg": "surface3",
-                     "border": "outline", "border_w": 1},
             # TOUCH.md 1's 7mm floor is the base value; roomier classes
             # patch upwards. Its own class since a slider is a touch
             # target too.
@@ -90,8 +88,9 @@ def build_doc():
                      # A literal height, not grow: 1: WINDOW_H is baked
                      # into every slat's own expr at generate time, so the
                      # rendered window height must match it on every panel.
-                     {"t": "box", "id": "window", "s": "glass", "w": "fill",
-                      "h": WINDOW_H, "children": [slats()]},
+                     {"t": "box", "id": "window", "w": "fill", "h": WINDOW_H,
+                      "style": {"bg": "cool", "radius": "2mm"},
+                      "children": [slats()]},
                      {"t": "col", "id": "side", "w": "fill", "gap": "2mm",
                       "when": {"wide": {"w": "60%", "align": "center"}},
                       "children": [
