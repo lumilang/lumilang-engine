@@ -291,7 +291,7 @@ int lumilang_fit_nodes(void)
 
 /* An luminode document owns its compact strings, so a parsed_t is self-contained.
  * Everything that can refuse a document without looking at the pool happens in
- * parse_doc(), because lumilang_render() has to know before it has given anything
+ * adopt_doc(), because lumilang_render() has to know before it has given anything
  * up; the live check stays in budget_check(). */
 typedef struct {
     luminode_doc_t *doc, *state;
@@ -328,7 +328,7 @@ void lumilang_register_evictable(const char *name, void (*evict)(void))
 }
 
 /* Refuse a document that will not fit, before anything is built. The STATED
- * ceiling does not move and parse_doc() asks it; this is the LIVE headroom.
+ * ceiling does not move and adopt_doc() asks it; this is the LIVE headroom.
  * THE RESERVE IS NOT PADDING: this returns with the widgets built and the frame
  * not yet drawn, so a document admitted with nothing to spare would build and
  * then halt in the draw. @req CAP-1 */

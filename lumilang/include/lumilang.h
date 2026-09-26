@@ -391,6 +391,24 @@ esp_err_t lumilang_render_into(lv_obj_t *parent, const char *doc_json,
 esp_err_t lumilang_render(const char *doc_json, const char *state_json,
                        lumilang_report_t *report);
 
+/* As lumilang_render(), for a tree parsed as it arrived (plug.h's document
+ * reader) - `fp` and `len` are its text's fingerprint and length, standing in
+ * for the text. `doc` is taken: kept while it is on the glass, freed when
+ * refused or already up. @req CAP-6 */
+struct luminode_doc;
+esp_err_t lumilang_render_doc(struct luminode_doc *doc, uint64_t fp, size_t len,
+                           const char *state_json, lumilang_report_t *report);
+
+/* A view as a plugin's view() returned it - text, plug_view_keep (NULL
+ * here), or plug_view_doc and the tree plug_view_parsed() handed over - onto
+ * the glass (panel/main/plug_view.c). */
+esp_err_t lumilang_render_view(const char *doc, const char *state_json, lumilang_report_t *report);
+
+/* As lumilang_render_into(), for a tree parsed as it arrived; `doc` is taken.
+ * @req CAP-6 */
+esp_err_t lumilang_render_into_doc(lv_obj_t *parent, struct luminode_doc *doc, uint64_t fp, size_t len,
+                                const char *state_json, lumilang_report_t *report);
+
 /* A new state for the document on the glass, with no document text: the
  * renderer patches against the parsed tree it retained from the last
  * lumilang_render(), in place where only bound values moved, else rebuilt from

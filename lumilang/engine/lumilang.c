@@ -99,25 +99,23 @@ static luminode_doc_t *parse_state(const char *state_json)
     return st;
 }
 
-/* @req CAP-1 @req FMT-2 */
-static esp_err_t parse_doc(const char *doc_json, const char *state_json, parsed_t *p)
+static uint64_t fingerprint(const char *text, size_t len)
+{
+    uint64_t fp = 1469598103934665603ULL;
+    for (size_t i = 0; i < len; i++) fp = (fp ^ (unsigned char) text[i]) * 1099511628211ULL;
+    return fp;
+}
+
+/* A parsed tree, however it arrived, checked and costed before anything is
+ * drawn; `doc` is the parsed_t's from here, freed on refusal.
+ * @req CAP-1 @req FMT-2 */
+static esp_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
+                           const char *state_json, parsed_t *p)
 {
     memset(p, 0, sizeof(*p));
-    if (!doc_json) return ESP_ERR_INVALID_ARG;
-
-    luminode_err_t err = LUMINODE_OK;
-    p->doc_len = strlen(doc_json);
-    p->doc_fingerprint = 1469598103934665603ULL;
-    for (size_t i = 0; i < p->doc_len; i++)
-        p->doc_fingerprint = (p->doc_fingerprint ^ (unsigned char) doc_json[i]) * 1099511628211ULL;
-    p->doc = luminode_parse(doc_json, p->doc_len, &err);
-    if (!p->doc) {
-        /* luminode separates "not well-formed" from "over a documented limit", so
-         * a document that is valid JSON and simply too large says which. */
-        LUMILOG(E, 1, "document refused: %s", luminode_strerror(err));
-        parsed_free(p);
-        return err == LUMINODE_E_NOMEM ? ESP_ERR_NO_MEM : ESP_ERR_INVALID_ARG;
-    }
+    p->doc = tree;
+    p->doc_len = len;
+    p->doc_fingerprint = fp;
 
     lumiv_t doc = lumiv_of(p->doc, luminode_root(p->doc));
     lumiv_t ver = lumiv_get(doc, LUMIK_LUMILANG);
@@ -151,6 +149,23 @@ static esp_err_t parse_doc(const char *doc_json, const char *state_json, parsed_
 
     p->state = parse_state(state_json);
     return ESP_OK;
+}
+
+/* The text parsed, with the identity a streamed tree carries: its FNV-1a
+ * fingerprint and length. NULL and `*err` when refused. */
+static luminode_doc_t *parse_text(const char *json, uint64_t *fp, size_t *len, esp_err_t *err)
+{
+    luminode_err_t ferr = LUMINODE_OK;
+    *err = ESP_ERR_INVALID_ARG;
+    if (!json) return NULL;
+    *len = strlen(json);
+    *fp = fingerprint(json, *len);
+    luminode_doc_t *doc = luminode_parse(json, *len, &ferr);
+    /* luminode separates "not well-formed" from "over a documented limit", so a
+     * document that is valid JSON and simply too large says which. */
+    if (!doc) LUMILOG(E, 1, "document refused: %s", luminode_strerror(ferr));
+    if (ferr == LUMINODE_E_NOMEM) *err = ESP_ERR_NO_MEM;
+    return doc;
 }
 
 /* The state's root is an object of a SECOND document, which is the whole reason
@@ -678,13 +693,14 @@ static bool same_state(const luminode_doc_t *a, const luminode_doc_t *b)
  * only a document routing key: state always enters the parsed fast-patch
  * path. A collision can delay a static replacement, so this optimisation is
  * for trusted static documents, not hostile input. */
+static bool same_identity(uint64_t fp, size_t len)
+{
+    return s_doc_owned && len == s_doc_len && fp == s_doc_fingerprint;
+}
+
 static bool same_document(const char *json)
 {
-    if (!json || !s_doc_owned) return false;
-    size_t len = strlen(json);
-    uint64_t fp = 1469598103934665603ULL;
-    for (size_t i = 0; i < len; i++) fp = (fp ^ (unsigned char) json[i]) * 1099511628211ULL;
-    return len == s_doc_len && fp == s_doc_fingerprint;
+    return json && same_identity(fingerprint(json, strlen(json)), strlen(json));
 }
 
 /* Our screen is up and laid out under the keys `when` resolves off: geometry,
@@ -823,6 +839,10 @@ static lv_obj_t *fresh_screen(lv_obj_t *old)
     return scr;
 }
 
+static esp_err_t render_parsed(parsed_t *p, lumilang_report_t *report);
+static esp_err_t render_tree_doc(luminode_doc_t *doc, uint64_t fp, size_t len,
+                                 const char *state_json, lumilang_report_t *report);
+
 /* The document arrives as a STRING this firmware did not compile in, and the
  * widget tree is instantiated from it. @req DEV-2 */
 esp_err_t lumilang_render(const char *doc_json, const char *state_json,
@@ -842,21 +862,55 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
 
     /* Before anything on the glass is touched, so a document that fits no panel
      * costs a log line in either ordering below. */
-    parsed_t p;
-    esp_err_t err = parse_doc(doc_json, state_json, &p);
-    if (err != ESP_OK) return err;
+    uint64_t fp = 0;
+    size_t len = 0;
+    esp_err_t err;
+    luminode_doc_t *doc = parse_text(doc_json, &fp, &len, &err);
+    return doc ? render_tree_doc(doc, fp, len, state_json, report) : err;
+}
 
+/* A tree checked, costed and put on the glass; `doc` is taken. */
+static esp_err_t render_tree_doc(luminode_doc_t *doc, uint64_t fp, size_t len,
+                                 const char *state_json, lumilang_report_t *report)
+{
+    parsed_t p;
+    esp_err_t err = adopt_doc(doc, fp, len, state_json, &p);
+    return err != ESP_OK ? err : render_parsed(&p, report);
+}
+
+/* As lumilang_render(), for a tree parsed as it arrived; `doc` is taken, and
+ * freed when refused or when it is the document already up. @req CAP-6 */
+esp_err_t lumilang_render_doc(luminode_doc_t *doc, uint64_t fp, size_t len,
+                           const char *state_json, lumilang_report_t *report)
+{
+    if (!report || !doc) {
+        luminode_free(doc);
+        return ESP_ERR_INVALID_ARG;
+    }
+    memset(report, 0, sizeof(*report));
+    when_memo_clear();
+    if (same_keys() && same_identity(fp, len) && patch_or_skip(state_json, report)) {
+        luminode_free(doc);
+        return ESP_OK;
+    }
+    return render_tree_doc(doc, fp, len, state_json, report);
+}
+
+/* The screen built from `p` goes up, or the one before stays. */
+static esp_err_t render_parsed(parsed_t *p, lumilang_report_t *report)
+{
+    esp_err_t err;
     lv_obj_t *old = lv_screen_active();
     lv_obj_t *scr = fresh_screen(old);
 
     /* ONE QUESTION picks the ordering: can this file put the screen on the glass
      * back if the replacement is refused? @req CAP-1 @req DEV-9 */
     bool restorable = old && old == s_tracked_scr && s_doc_owned;
-    err = restorable ? replace_in_place(scr, old, &p, report)
-                     : replace_beside(scr, old, &p, report);
+    err = restorable ? replace_in_place(scr, old, p, report)
+                     : replace_beside(scr, old, p, report);
     if (err != ESP_OK) return err;
 
-    adopt_screen(scr, &p, report);
+    adopt_screen(scr, p, report);
     return ESP_OK;
 }
 
@@ -910,6 +964,8 @@ static void on_sheet_deleted(lv_event_t *e)
     }
 }
 
+static esp_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report_t *report);
+
 esp_err_t lumilang_render_into(lv_obj_t *parent, const char *doc_json,
                             const char *state_json, lumilang_report_t *report)
 {
@@ -918,20 +974,45 @@ esp_err_t lumilang_render_into(lv_obj_t *parent, const char *doc_json,
     if (!parent || !report) {
         return ESP_ERR_INVALID_ARG;
     }
-    /* Before the new document is parsed, so a sheet that fails to render leaves
-     * an empty container rather than widgets pointing into a freed document. */
+    uint64_t fp = 0;
+    size_t len = 0;
+    esp_err_t err;
+    luminode_doc_t *doc = parse_text(doc_json, &fp, &len, &err);
+    if (doc) return lumilang_render_into_doc(parent, doc, fp, len, state_json, report);
+    /* A sheet that fails leaves an empty container, never widgets pointing
+     * into a freed document. */
     lv_obj_clean(parent);
     style_ground(parent);
+    memset(report, 0, sizeof(*report));
+    return err;
+}
 
+/* As lumilang_render_into(), for a tree parsed as it arrived; `doc` is taken.
+ * @req CAP-6 */
+esp_err_t lumilang_render_into_doc(lv_obj_t *parent, luminode_doc_t *doc, uint64_t fp, size_t len,
+                                const char *state_json, lumilang_report_t *report)
+{
+    if (!parent || !report || !doc) {
+        luminode_free(doc);
+        return ESP_ERR_INVALID_ARG;
+    }
+    lv_obj_clean(parent);
+    style_ground(parent);
     parsed_t p;
-    esp_err_t err = parse_doc(doc_json, state_json, &p);
+    esp_err_t err = adopt_doc(doc, fp, len, state_json, &p);
     if (err != ESP_OK) {
         memset(report, 0, sizeof(*report));
         return err;
     }
-    err = render_tree(parent, &p, report, false, false);
+    return render_into(parent, &p, report);
+}
+
+/* `p` built into `parent` and kept against it as a sheet; freed if refused. */
+static esp_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report_t *report)
+{
+    esp_err_t err = render_tree(parent, p, report, false, false);
     if (err != ESP_OK) {
-        parsed_free(&p);
+        parsed_free(p);
         return err;
     }
     /* A virtualised container's own box has to be a real number before its
@@ -952,7 +1033,7 @@ esp_err_t lumilang_render_into(lv_obj_t *parent, const char *doc_json,
             /* The whole parsed set: a sheet's widgets point into its text and
              * its name arena exactly as a screen's do. */
             parsed_free(&s_sheets[i].p);
-            s_sheets[i].p = p;
+            s_sheets[i].p = *p;
             return ESP_OK;
         }
     }
@@ -960,6 +1041,6 @@ esp_err_t lumilang_render_into(lv_obj_t *parent, const char *doc_json,
      * owns - the dangling-id bug above, reintroduced. */
     LUMILOG(E, 8, "no sheet slot left; %d is the bound", LUMILANG_SHEETS);
     lv_obj_clean(parent);
-    parsed_free(&p);
+    parsed_free(p);
     return ESP_ERR_NO_MEM;
 }
