@@ -897,6 +897,12 @@ esp_err_t lumilang_patch_state(const char *state_json, lumilang_report_t *report
     return ESP_OK;
 }
 
+uint64_t lumilang_doc_id(void)
+{
+    return s_doc_owned && s_tracked_scr && s_tracked_scr == lv_screen_active()
+         ? s_doc_fingerprint : 0;
+}
+
 /* Documents rendered into somebody else's container. Keyed by the CONTAINER,
  * because a container is reused across renders where a screen is not. */
 #define LUMILANG_SHEETS 3

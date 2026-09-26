@@ -398,3 +398,9 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
  * redraws with this. ESP_ERR_INVALID_STATE when the screen up is not one a
  * lumilang_render() built; `report` as lumilang_render(). @req DEV-3 */
 esp_err_t lumilang_patch_state(const char *state_json, lumilang_report_t *report);
+
+/* Which document the screen up was built from, as a number that changes with
+ * the document text; 0 when the screen up is not one lumilang_render() built.
+ * For a caller that must know its document is still the one on the glass
+ * before patching it. @req CAP-5 */
+uint64_t lumilang_doc_id(void);
