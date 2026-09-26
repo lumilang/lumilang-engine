@@ -7,19 +7,20 @@
 
 /* ------------------------------------------------------------- sizing ----- */
 
-/* See lumilang.h: a shape cannot be derived from a resolution. */
-static char s_shape[8] = "rect";
+/* See lumilang.h: a shape cannot be derived from a resolution. The word is read
+ * once, here; the renderer keeps the answer. */
+static bool s_round;
 
 void lumilang_set_shape(const char *shape)
 {
     if (shape && (!strcmp(shape, "rect") || !strcmp(shape, "round"))) {
-        snprintf(s_shape, sizeof(s_shape), "%s", shape);
+        s_round = shape[1] == 'o';
     }
 }
 
 const char *lumilang_shape(void)
 {
-    return s_shape;
+    return s_round ? "round" : "rect";
 }
 
 /* See lumilang.h: a stated default rather than a silent one. */

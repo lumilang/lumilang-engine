@@ -330,7 +330,7 @@ static void track_screen(lv_obj_t *scr, const lumilang_report_t *report)
     s_key_dpi = s_dpi;
     s_key_bar = s_bar_inset;
     s_key_scale = s_scale;
-    snprintf(s_key_shape, sizeof(s_key_shape), "%s", s_shape);
+    s_key_round = s_round;
 }
 
 static void adopt_screen(lv_obj_t *scr, parsed_t *p, const lumilang_report_t *report)
@@ -705,7 +705,7 @@ static bool same_keys(void)
         s_key_w == lv_display_get_horizontal_resolution(NULL) &&
         s_key_h == lv_display_get_vertical_resolution(NULL) && s_key_dpi == s_dpi &&
         s_key_bar == s_bar_inset && s_key_scale == s_scale &&
-        !strcmp(s_key_shape, s_shape);
+        s_key_round == s_round;
 }
 
 /* The same document, a different state: patch what moved rather than build the

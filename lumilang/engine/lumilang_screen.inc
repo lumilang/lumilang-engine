@@ -20,7 +20,7 @@ static void resolve_classes(ctx_t *c, int32_t w, int32_t h)
     /* `round` is the one class that is not a function of the resolution, and
      * for a long time nothing set it: a 466x466 round panel came out
      * regular,landscape. */
-    c->active[0] = !strcmp(s_shape, "round");   /* round    */
+    c->active[0] = s_round;                     /* round    */
     double lo_mm = lo * 25.4 / s_dpi, hi_mm = hi * 25.4 / s_dpi;
     c->active[1] = lo_mm < CLASS_COMPACT_MM;                     /* compact  */
     c->active[2] = lo_mm >= CLASS_COMPACT_MM && lo_mm <= CLASS_WIDE_MM;
@@ -100,7 +100,7 @@ static lv_obj_t *s_tracked_scr;        /* NULL when this file has no screen */
 static int32_t s_key_w, s_key_h, s_key_bar;
 static int s_key_dpi;
 static float s_key_scale;
-static char s_key_shape[8];
+static bool s_key_round;
 
 static void layers_clear(void);
 
@@ -159,18 +159,17 @@ int lumilang_bar_inset(void)
 
 /* Told, like the shape: the renderer cannot derive it and a checker has to know
  * whether the bottom of the glass is a bar, a pill or strips. */
-static char s_nav[8] = "gesture";
+static const char *const NAV_MODES[] = { "gesture", "buttons", "edge" };
+static uint8_t s_nav;
 
 void lumilang_set_nav(const char *mode)
 {
-    if (mode && (!strcmp(mode, "gesture") || !strcmp(mode, "buttons") ||
-                 !strcmp(mode, "edge"))) {
-        snprintf(s_nav, sizeof(s_nav), "%s", mode);
-    }
+    for (uint8_t i = 0; mode && i < sizeof NAV_MODES / sizeof *NAV_MODES; i++)
+        if (!strcmp(mode, NAV_MODES[i])) s_nav = i;
 }
 
 const char *lumilang_nav(void)
 {
-    return s_nav;
+    return NAV_MODES[s_nav];
 }
 
