@@ -120,7 +120,8 @@ static lv_color_t token_of(lumiv_t v)
         const char *n = lumilang_value_name(voc);
         if (n) return lumilang_token(n);
     }
-    /* `#rrggbb`, or a name the schema does not know. Both need a C string. */
+    if (voc == LUMIVV_HEX) return lv_color_hex((uint32_t) luminode_int(v.d, v.h));
+    /* A name the schema does not know needs a C string. */
     char buf[32];
     return lumilang_token(lumiv_text(v, buf, sizeof buf));
 }

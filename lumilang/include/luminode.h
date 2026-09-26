@@ -6,13 +6,6 @@
  * @req FMT-2
  * @req CAP-3
  *
- * WHAT THIS IS, AND WHAT IT IS NOT YET
- *
- * Nothing in this tree calls it. `panel/main/lumilang.c` is untouched and its
- * ~320 call sites are a separate change. This lands on its own because the
- * part that can be tested — "it parses what cJSON parses" — can be reviewed
- * without touching that file at all.
- *
  * THE SHAPE, IN ONE PARAGRAPH
  *
  *     JSON text --jsmn--> tokens --generated mapping--> luminode array
@@ -22,8 +15,7 @@
  * jsmn tokenises over the caller's text. Its token array is scratch and is
  * freed before `luminode_parse()` returns. The retained tree owns an exact,
  * deduplicated pool of strings, unknown member names and non-integer number
- * literals; every span points into that pool, so the caller may release the
- * input immediately.
+ * literals, so the caller may release the input immediately.
  *
  * WHY THE KEYS AND VALUES ARE INTEGERS
  *
@@ -70,7 +62,9 @@
  *
  * COMPACT STRING POOL
  *
- * A string is an offset and length into the owned pool.
+ * A string is an offset and length into the owned pool, one copy per
+ * distinct span. A word, a length in mm or %, and a `#rrggbb` colour are
+ * held in the node's payload and take no pool bytes at all.
  * Escaped input is flagged and its raw span is not decoded.
  * Copy accessors decode strings and escaped unknown keys into caller output.
  *
@@ -124,6 +118,7 @@ typedef enum {
 #define LUMINODE_STRING_MM   11u
 #define LUMINODE_STRING_PCT  12u
 #define LUMINODE_STRING_HEX  13u
+#define LUMINODE_STRING_MM_SPAN 14u   /* millimetres past three decimals: the span */
 _Static_assert(LUMILANG_N_SYNTAXES == 4 && LUMIVV_PX + 3 == LUMIVV_HEX,
                "compact luminode string subtypes track generated syntax ids");
 
@@ -196,17 +191,23 @@ static inline int luminode_vocab(const luminode_doc_t *d, uint16_t h)
 { unsigned type = d->node[h].meta & LUMINODE_TYPE_MASK;
   if (type == LUMINODE_STRING_WORD) return (int) d->node[h].payload;
   if (type == LUMINODE_STRING_PX) return LUMIVV_PX;
-  if (type == LUMINODE_STRING_MM) return LUMIVV_MM;
+  if (type == LUMINODE_STRING_MM || type == LUMINODE_STRING_MM_SPAN) return LUMIVV_MM;
   if (type == LUMINODE_STRING_PCT) return LUMIVV_PCT;
   if (type == LUMINODE_STRING_HEX) return LUMIVV_HEX;
   return LUMIVV_FREE; }
+/* A length, percentage or colour held in the node rather than the pool:
+ * luminode_int() is thousandths of a millimetre, the percentage, or 0xRRGGBB. */
+static inline bool luminode_is_value(const luminode_doc_t *d, uint16_t h)
+{ unsigned type = d->node[h].meta & LUMINODE_TYPE_MASK;
+  return type == LUMINODE_STRING_MM || type == LUMINODE_STRING_PCT || type == LUMINODE_STRING_HEX; }
 static inline unsigned luminode_flags(const luminode_doc_t *d, uint16_t h)
 { return d->node[h].meta & (LUMINODE_F_ESCAPED | LUMINODE_F_KEY_ESC); }
 static inline int32_t luminode_int(const luminode_doc_t *d, uint16_t h)
 { return (int32_t) d->node[h].payload; }
 
-/* The raw span. For a string this is the input between the quotes, undecoded,
- * stored in the document-owned pool:
+/* The raw span. NULL for a value held in the node (luminode_is_value()). For a
+ * string this is the input between the quotes, undecoded, stored once in the
+ * document-owned pool:
  * check LUMINODE_F_ESCAPED, or use luminode_str_copy(), before treating it as the
  * value. Returns NULL for a node that has no span. */
 const char *luminode_span(const luminode_doc_t *d, uint16_t h, unsigned *len);

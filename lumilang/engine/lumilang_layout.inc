@@ -50,9 +50,15 @@ static int32_t mm_to_px(double mm)
 }
 
 /* LUMIVV_MM means the span already matched the schema's regex, so this reads
- * digits, cannot fail, and needs no strtod() on a span with no NUL. */
+ * digits, cannot fail, and needs no strtod() on a span with no NUL. Held in
+ * the node it is thousandths; whole + frac / 1000.0 is the same double the
+ * digit walk gives, since both round the one exact quotient. */
 static double mm_of(lumiv_t v)
 {
+    if (luminode_is_value(v.d, v.h)) {
+        uint32_t m = (uint32_t) luminode_int(v.d, v.h);
+        return (double) (m / 1000u) + (double) (m % 1000u) / 1000.0;
+    }
     unsigned len = 0, i = 0;
     const char *p = lumiv_span(v, &len);
     double whole = 0, frac = 0, scale = 1;
@@ -78,14 +84,7 @@ static int32_t size_of(lumiv_t v, int32_t dflt)
         switch (lumiv_vocab(v)) {
         case LUMIVV_FILL: return lv_pct(100);
         case LUMIVV_HUG:  return LV_SIZE_CONTENT;
-        case LUMIVV_PCT: {
-            unsigned len = 0;
-            const char *p = lumiv_span(v, &len);
-            int n = 0;
-            for (unsigned i = 0; i < len && p[i] >= '0' && p[i] <= '9'; i++)
-                n = n * 10 + (p[i] - '0');
-            return lv_pct(n);
-        }
+        case LUMIVV_PCT:  return lv_pct(luminode_int(v.d, v.h));
         case LUMIVV_MM:   return mm_to_px(mm_of(v));
         default: break;
         }
