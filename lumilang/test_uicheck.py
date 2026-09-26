@@ -262,6 +262,22 @@ def test_exit_rule(fail):
              "app's button and must not be reported")
 
 
+def test_swipe_claims(fail):
+    """UI-53: a claimed swipe is advice naming the way out; `down` and a
+    system verb are errors; a dump claiming nothing says nothing."""
+    dump = json.loads((TREES / "no_way_out.json").read_text())
+    if uicheck.check_swipes(uicheck.load(dump)):
+        fail("a dump claiming no swipe must produce no swipe finding")
+    dump.setdefault("panel", {})["swipe"] = {"left": "page.next", "up": "drawer"}
+    f = uicheck.check_swipes(uicheck.load(dump))
+    if uicheck.errors(f) or len(f) != 2:
+        fail(f"two claimed swipes are two advice lines, got {[str(x) for x in f]}")
+    dump["panel"]["swipe"] = {"down": "x", "right": "app.home"}
+    rules = sorted(x.rule for x in uicheck.errors(uicheck.check_swipes(uicheck.load(dump))))
+    if rules != ["TOUCH-18", "TOUCH-21"]:
+        fail(f"`down` and a `home` swipe verb must both be errors, got {rules}")
+
+
 def test_scrolling(fail):
     """A view that scrolls, and the three things that makes different."""
     check(fail, "scrolling_list.json", [],
@@ -764,7 +780,8 @@ def main():
         bad.append(msg)
 
     for t in (test_hit_model, test_geometry, test_clipping, test_fixtures,
-              test_exemptions, test_exit_rule, test_scrolling,
+              test_exemptions, test_exit_rule, test_swipe_claims,
+              test_scrolling,
               test_millimetres_agree, test_derived_documents,
               test_contrast, test_contrast_gradient, test_theme_grading,
               test_virtualised, test_template_is_graded_once,

@@ -432,6 +432,9 @@ class Panel:
         self.mode = d.get("mode", "")
         self.display = d.get("display", "colour")
         self.seed = d.get("seed", "")
+        # The edge swipes the document claimed from back and home, direction
+        # to verb. Absent in a dump from before UI-53: nothing claimed.
+        self.swipe = dict(d.get("swipe") or {})
 
     @property
     def viewport_h(self):
@@ -1434,6 +1437,37 @@ def check_exit(s, manifest=None):
     return out
 
 
+SWIPE_CLAIMABLE = {"left": "back", "right": "back", "up": "home"}
+
+
+def check_swipes(s):
+    """TOUCH.md rules 18 and 21: what a document's `on.swipe` takes from the
+    system. @req UI-53
+
+    A claimed direction is the app's verb instead of back or home, so the
+    settings sheet's Home is then the way out: said as advice. `down` is the
+    pull-down and never the app's, and a swipe verb is held to rule 18 like
+    any other emit - both errors.
+    """
+    return [f for d, verb in sorted(s.panel.swipe.items())
+            for f in _swipe_findings(d, str(verb))]
+
+
+def _swipe_findings(d, verb):
+    where = f"swipe.{d}"
+    if d not in SWIPE_CLAIMABLE:
+        return [Finding("error", "TOUCH-21", where,
+                        f"claims the {d} swipe: only left, right and up may "
+                        f"be claimed; the pull-down is the panel's")]
+    found = [Finding("advice", "TOUCH-18", where,
+                     f"takes the {d} swipe from system {SWIPE_CLAIMABLE[d]}; "
+                     f"the settings sheet's Home is the way out")]
+    if any(part in SYSTEM_VERBS for part in verb.split(".")):
+        found.append(Finding("error", "TOUCH-18", where,
+                             f"emits `{verb}`: the exit is the system's"))
+    return found
+
+
 def check_designed_for(s, manifest=None):
     """TOUCH.md rule 14: a plugin states the shape it was drawn for.
 
@@ -1947,7 +1981,7 @@ def _check_recycling(s, b, w):
 
 REQUIRED = [check_dump_fields, check_ids, check_reachable, check_covered_by_chrome, check_inert_clickable, check_hit_spread,
             check_overlap, check_onscreen, check_size_floor, check_round,
-            check_scroll_affordance, check_gesture_strips,
+            check_scroll_affordance, check_gesture_strips, check_swipes,
             check_contrast, check_theme, check_virtualised]
 # Required too, but they need the manifest, so they take a second argument.
 REQUIRED_APP = [check_exit, check_designed_for]

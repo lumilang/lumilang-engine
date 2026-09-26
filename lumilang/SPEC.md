@@ -36,6 +36,7 @@ onto something else.
 | `id` | required | Document name. Stable; used for caching, navigation and reporting. |
 | `styles` | optional | Named property bundles, defined once and referenced by nodes. |
 | `root` | required | The node tree. |
+| `on` | optional | Document-level actions: `swipe` (§7). |
 
 Documents are self-contained: a device caches one and renders it with no
 server present (`DEV-6`).
@@ -933,6 +934,16 @@ and logged, and `lumilangcheck` refuses it against a manifest not listing `set`.
 `hold` — `"on": {"hold": {"emit": ...}}` — is delivered on a long press; a
 node with only `hold` is still a target.
 
+**Swipes** belong to the document, not a node. `"on": {"swipe": {"left":
+{"emit": "page.next"}, "right": ..., "up": ...}}` names a system edge swipe
+by the finger's travel (in from the left edge is `right`, from the right edge
+`left`, up from the bottom `up`) and delivers its literal `emit` instead of
+system back or home. A direction left out keeps its system meaning. There is
+no `down`: the pull-down is the panel's settings. Only edge strokes the
+system recogniser claims are forwarded; a stroke inside the screen stays a
+scroll. The manifest feature is `swipe`; the tree dump's `@@PANEL` line
+carries the claimed map as `swipe`.
+
 Actions are a closed vocabulary the firmware declares: a document selects
 behaviour, it cannot ship it. A hostile server can rearrange a panel but not
 make it do anything new.
@@ -1125,7 +1136,9 @@ the home document. `nav` moves within an app's documents and pushes its stack
 it when the stack is empty; system home pops everything and stops the app
 (`cap_keep` state persists); system settings opens over whatever is showing.
 The runtime exposes `plug_back_consumed` so an app can answer a back it
-handled, and **no** way to suppress home.
+handled. A document may claim the back and home *swipes* (`on.swipe`, §7),
+never the pull-down, so the settings sheet carries a Home control: home is
+always one pull-down and one tap away.
 
 How the three verbs reach a finger is a device setting, `nav`, in the
 settings sheet:

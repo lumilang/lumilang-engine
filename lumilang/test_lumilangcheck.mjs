@@ -54,6 +54,26 @@ function testCorpusIsSendable() {
   }
 }
 
+/* @req UI-53 */
+function testSwipeRules() {
+  const doc = (swipe) => ({ lumilang: 1, id: "s", on: { swipe }, root: { t: "label", text: "x" } });
+  const ok = fc.check(doc({ left: { emit: "page.next" }, up: { emit: "drawer" } }), { manifest: MANIFEST });
+  if (ok.some(([k]) => k !== "info" && k !== "warn")) fail(`a left/up swipe is sendable: ${JSON.stringify(ok)}`);
+  if (!says(ok, "takes system home", "info")) fail("a claimed up swipe says it takes home");
+  for (const [swipe, why] of [[{ down: { emit: "x" } }, "down is the panel's"],
+                              [{ left: { emit: { $: "v" } } }, "a swipe verb is literal"],
+                              [{ left: { nav: "other" } }, "a swipe only emits"],
+                              [{}, "an empty swipe map says nothing"]]) {
+    if (!kinds(fc.check(doc(swipe))).has("schema")) fail(`schema refuses: ${why}`);
+  }
+  if (!kinds(problems(fc.checkSwipe, doc({ right: { emit: "sys.home" } }))).has("swipe")) fail("sys. swipe verb refused");
+  if (!kinds(problems(fc.checkSwipe, doc({ up: { emit: "app.home" } }))).has("swipe")) fail("home swipe verb refused");
+  const noFeature = { ...MANIFEST, features: MANIFEST.features.filter((f) => f !== "swipe") };
+  if (!says(fc.check(doc({ up: { emit: "d" } }), { manifest: noFeature }), "device has no swipe", "capability")) {
+    fail("a device without the swipe feature refuses on.swipe");
+  }
+}
+
 /* @req UI-37 */
 function testRouteRules() {
   const doc = (children) => ({ lumilang: 1, id: "r", root: { t: "row", children } });
@@ -356,7 +376,7 @@ function testModels() {
 const tests = [testCorpusIsSendable, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
   testRepeatRules, testPercentAndGrow, testClassRules, testLayerRules, testStyleDupRule, testDocCost,
   testFastpathRule, testEachCrossover, testFontRoles, testLineShapes, testCaseFiles,
-  testSchemaDepth, testNodeDispatchRefusesUnknownKind, testModels];
+  testSchemaDepth, testNodeDispatchRefusesUnknownKind, testModels, testSwipeRules];
 for (const t of tests) {
   try { t(); } catch (e) { fail(`${t.name} threw: ${e.stack || e.message}`); }
 }

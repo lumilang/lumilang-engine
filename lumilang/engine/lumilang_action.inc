@@ -261,6 +261,41 @@ static const char *action_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
     return NULL;
 }
 
+/* The screen document's `on.swipe` verbs, in its name arena: set by
+ * adopt_screen(), cleared by forget_document(), so never dangling. @req UI-53 */
+static const char *s_swipe[3];
+static const char *const SWIPE_FROM[3] = { "swipe.left", "swipe.right", "swipe.up" };
+
+/* The slot `dir` names, or NULL. */
+static const char **swipe_slot(const char *dir)
+{
+    const char *const *from = SWIPE_FROM, *const *end = SWIPE_FROM + 3;
+    while (dir && from < end && strcmp(dir, *from + sizeof "swipe")) from++;
+    return dir && from < end ? &s_swipe[from - SWIPE_FROM] : NULL;
+}
+
+const char *lumilang_swipe_verb(const char *dir)
+{
+    return swipe_slot(dir) ? *swipe_slot(dir) : NULL;
+}
+
+/* main.c's callback says it as @@VERB, so no @@FEV of its own. */
+bool lumilang_swipe(const char *travel)
+{
+    const char **slot = swipe_slot(travel);
+    if (slot && *slot && s_emit_cb) s_emit_cb(*slot, SWIPE_FROM[slot - s_swipe]);
+    return slot && *slot;
+}
+
+static void swipes_adopt(lumiv_t doc, names_t *names)
+{
+    ctx_t c = { .names = names };
+    lumiv_t sw = lumiv_get(lumiv_get(doc, LUMIK_ON), LUMIK_SWIPE);
+    s_swipe[0] = name_of(&c, lumiv_get(lumiv_get(sw, LUMIK_LEFT), LUMIK_EMIT));
+    s_swipe[1] = name_of(&c, lumiv_get(lumiv_get(sw, LUMIK_RIGHT), LUMIK_EMIT));
+    s_swipe[2] = name_of(&c, lumiv_get(lumiv_get(sw, LUMIK_UP), LUMIK_EMIT));
+}
+
 /* KNOWN_KINDS and kind_of() (generated/lumilang_tables.h) say which node kinds
  * read a key: `wrap` once sat in the schema with no renderer reading it. @req FMT-1 */
 static void count_ignored(ctx_t *c, lumiv_t obj, unsigned kind, const char *t)

@@ -316,7 +316,9 @@ Three modes, chosen in the settings sheet (`nav`), never by an app:
   Nothing is inset, so the pill covers the bottom centre — rule 22.
 
 Home is not suppressible: `plug_back_consumed` lets an app say it handled a
-back itself; nothing turns home off.
+back itself; a document may take the home *swipe* (`SPEC.md` §7 `on.swipe`),
+and the settings sheet's Home then stays one pull-down away. Nothing turns
+the pull-down off.
 
 ### What still lifts
 

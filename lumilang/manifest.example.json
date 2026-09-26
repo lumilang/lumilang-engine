@@ -42,7 +42,8 @@
     "hold",
     "layers",
     "scale",
-    "transition"
+    "transition",
+    "swipe"
   ],
   "fonts": [
     "caption",

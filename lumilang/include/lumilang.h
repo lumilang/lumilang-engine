@@ -46,6 +46,11 @@ typedef struct {
  * runtime points it nowhere. */
 typedef void (*lumilang_emit_cb_t)(const char *verb, const char *from);
 void lumilang_set_emit_cb(lumilang_emit_cb_t cb);
+/* The screen document's `on.swipe` verb for `dir` ("left", "right", "up"),
+ * or NULL. lumilang_swipe() emits it through the callback above and answers
+ * whether it did; false leaves the swipe to the system. @req UI-53 */
+const char *lumilang_swipe_verb(const char *dir);
+bool lumilang_swipe(const char *dir);
 /* Where a `flow` dot sits at `permille` of the way along a line's path, by
  * length, in the line's own box. False for a node that is not a line.
  * @req UI-36 */

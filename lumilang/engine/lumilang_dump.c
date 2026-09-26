@@ -285,16 +285,28 @@ void lumilang_dump_panel(void)
      * same document passes in hearth-dark and can fail in hearth-night, and a
      * dump that does not say which one it is describes neither. @req UI-11 */
     const lumilang_theme_cfg_t *th = lumilang_theme_cfg();
+    int w = (int) lv_display_get_horizontal_resolution(NULL);
+    int h = (int) lv_display_get_vertical_resolution(NULL);
     printf("@@PANEL {\"w\":%d,\"h\":%d,\"dpi\":%d,\"shape\":\"%s\","
            "\"classes\":\"%s\",\"safe\":%d,\"nav\":\"%s\",\"bar\":%d,"
            "\"theme\":\"%s\",\"mode\":\"%s\",\"display\":\"%s\","
-           "\"seed\":\"#%06x\"}\n",
-           (int) lv_display_get_horizontal_resolution(NULL),
-           (int) lv_display_get_vertical_resolution(NULL),
-           lumilang_dpi(), lumilang_shape(), r ? r->classes : "",
+           "\"seed\":\"#%06x\",\"swipe\":{",
+           w, h, lumilang_dpi(), lumilang_shape(), r ? r->classes : "",
            lumilang_safe_inset(), lumilang_nav(), lumilang_bar_inset(),
            lumilang_theme_id(), lumilang_theme_mode_name(th->effective),
            lumilang_theme_display_name(th->display), (unsigned) th->seed);
+    /* The edge swipes the document claimed from back and home. @req UI-53 */
+    static const char *const dirs[] = { "left", "right", "up" };
+    const char *sep = "";
+    for (size_t d = 0; d < sizeof(dirs) / sizeof(dirs[0]); d++) {
+        char esc[104];
+        if (lumilang_swipe_verb(dirs[d])) {
+            lumilang_json_escape(esc, sizeof(esc), lumilang_swipe_verb(dirs[d]));
+            printf("%s\"%s\":\"%s\"", sep, dirs[d], esc);
+            sep = ",";
+        }
+    }
+    printf("}}\n");
 }
 
 void lumilang_dump_tree(lv_obj_t *root)

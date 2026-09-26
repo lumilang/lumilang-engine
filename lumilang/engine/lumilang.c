@@ -287,6 +287,7 @@ static void forget_document(void)
     s_doc_fingerprint = 0;
     s_doc_len = 0;
     s_lumip_describes_screen = false;
+    memset(s_swipe, 0, sizeof(s_swipe));
 }
 
 /* The screen is the caller's - loaded or not, kept or deleted - and on failure
@@ -342,6 +343,7 @@ static void adopt_screen(lv_obj_t *scr, parsed_t *p, const lumilang_report_t *re
     s_doc_fingerprint = p->doc_fingerprint;
     s_doc_len = p->doc_len;
     memset(p, 0, sizeof(*p));
+    swipes_adopt(lumiv_of(s_doc_owned, luminode_root(s_doc_owned)), s_names_owned);
     track_screen(scr, report);
 }
 
