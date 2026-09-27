@@ -18,7 +18,25 @@ void lumilang_set_emit_cb(lumilang_emit_cb_t cb)
 /* The callback pointer is the tag (event_user_data(), lumilang_internal.h). */
 static lumilang_value_cb_t s_value_cb;
 
-/* A node with `checked` also reports the value it asks for, !checked, and
+/* One gesture, one callback: a valued report never also calls the verb one,
+ * or a plugin publishes the gesture twice. @req PLG-92 */
+static void lumiev_report(const char *verb, const char *from, const double *value)
+{
+    char val[32] = "";
+    if (value) snprintf(val, sizeof val, ",\"value\":%.6g", *value);
+    printf("@@FEV {\"verb\":\"%s\",\"from\":\"%s\"%s}\n", verb, from, val);
+    fflush(stdout);
+    if (value && s_value_cb) s_value_cb(verb, from, *value);
+    else if (s_emit_cb) s_emit_cb(verb, from);
+}
+
+static const char *node_id(lv_obj_t *obj)
+{
+    const char *id = lv_obj_get_user_data(obj);
+    return id ? id : "";
+}
+
+/* A node with `checked` reports the value it asks for, !checked, and
  * leaves the flip to the server's next state. @req UI-56 */
 static void on_tap(lv_event_t *e)
 {
@@ -26,17 +44,9 @@ static void on_tap(lv_event_t *e)
     const char *emit = lv_event_get_user_data(e);
     lv_obj_t *obj = lv_event_get_target_obj(e);
     if (set_report(obj, lv_event_get_code(e), emit)) return;
-    const char *id = (const char *) lv_obj_get_user_data(obj);
     bool asks = lv_event_get_code(e) == LV_EVENT_CLICKED && lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_4);
-    int want = !lv_obj_has_state(obj, LV_STATE_CHECKED);
-    char val[16] = "";
-    if (asks) snprintf(val, sizeof val, ",\"value\":%d", want);
-    printf("@@FEV {\"verb\":\"%s\",\"from\":\"%s\"%s}\n", emit ? emit : "?", id ? id : "", val);
-    fflush(stdout);
-    if (s_emit_cb) {
-        s_emit_cb(emit ? emit : "", id ? id : "");
-    }
-    if (asks && s_value_cb) s_value_cb(emit ? emit : "", id ? id : "", want);
+    double want = !lv_obj_has_state(obj, LV_STATE_CHECKED);
+    lumiev_report(emit ? emit : "", node_id(obj), asks ? &want : NULL);
 }
 
 void lumilang_set_value_cb(lumilang_value_cb_t cb)
@@ -56,14 +66,15 @@ bool lumilang_node_value(lv_obj_t *o, int32_t *out)
 
 static void on_change(lv_event_t *e)
 {
-    on_tap(e);
     int32_t v;
     lv_obj_t *obj = lv_event_get_target_obj(e);
-    if (s_value_cb && lumilang_node_value(obj, &v)) {
-        const char *emit = lv_event_get_user_data(e);
-        const char *id = (const char *) lv_obj_get_user_data(obj);
-        s_value_cb(emit ? emit : "", id ? id : "", (double) v);
+    if (!lumilang_node_value(obj, &v)) {
+        on_tap(e);
+        return;
     }
+    const char *emit = lv_event_get_user_data(e);
+    double value = v;
+    lumiev_report(emit ? emit : "", node_id(obj), &value);
 }
 
 /* One registration, because a document cannot say how often it wants to be

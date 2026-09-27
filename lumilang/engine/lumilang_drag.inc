@@ -361,11 +361,7 @@ static const char *drag_verb(lumiv_t node, int which)
 /* One value report per part, `from` its key. @req UI-57 @req PLG-92 */
 static void drag_report(const char *verb, const char *key, double v)
 {
-    if (!verb) return;
-    printf("@@FEV {\"verb\":\"%s\",\"from\":\"%s\",\"value\":%.6g}\n", verb, key, v);
-    fflush(stdout);
-    if (s_emit_cb) s_emit_cb(verb, key);
-    if (s_value_cb) s_value_cb(verb, key, v);
+    if (verb) lumiev_report(verb, key, &v);
 }
 
 /* An `emit` beside a `set` reports each number it wrote, `from` its key, as
