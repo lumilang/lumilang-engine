@@ -25,6 +25,9 @@ for name in "$@"; do
     for s in sequence state; do
         [ -f "$dir/$name.$s.json" ] && { state="--state $dir/$name.$s.json"; break; }
     done
+    # <name>/press holds node ids down in every render (the pressed state).
+    press=
+    [ -f "$dir/press" ] && press="--press $(cat "$dir/press")"
     while read -r size display tick suffix; do
         case $size in ''|'#'*) continue ;; esac
         # A trailing `r` on the size is a round panel. That is a different
@@ -35,7 +38,7 @@ for name in "$@"; do
         # shellcheck disable=SC2086
         "$BIN" --doc "$dir/$name.lumi.json" $state \
                --size "$size" --dpi 150 --shape "$shape" \
-               --display "$display" --tick "$tick" \
+               --display "$display" --tick "$tick" $press \
                --out "$dir/$name$suffix.png"
     done < "$dir/renders.conf"
 done

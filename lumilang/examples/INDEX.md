@@ -22,6 +22,11 @@ this and see what it looks like".
   on `docs/src/lib/cycles.js`'s index-card list (the same sequence glob
   `espresso/` uses), so the card shows the download climbing rather than a
   frozen percentage.
+- `button-compare/` — the native `button` beside one composed from `row` +
+  `label`, at rest, held (`press`: render.sh holds those ids down), checked
+  and disabled: a class's `states` (UI-54) and a bound `checked` (UI-56),
+  with the LVGL pool per button measured in `NOTES.md` (#887). The docs
+  page lets a reader press both.
 - `scale-gauge/` — a `scale` node in `horizontal_bottom` mode: graduated
   ticks under a `bar` fill, no needles (LVGL positions those on a round
   scale only). The second demonstration of the `scale` node kind (#363,
