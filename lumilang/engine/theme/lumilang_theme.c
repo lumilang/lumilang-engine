@@ -22,7 +22,7 @@
  * from zero) disagrees with Python's on exactly the values a ramp lands on -
  * 127.5 is not a rare number when you are multiplying a 0..1 float by 255.
  * The ESP32-S3 has no double FPU, so this is software arithmetic; it runs once
- * per theme change, sixteen times, and costs about a millisecond. */
+ * per theme change, once per token, and costs about a millisecond. */
 
 static double py_round(double x)
 {
@@ -489,7 +489,7 @@ static void refuse(const lumilang_bind_t *w, int idx, lumilang_display_t display
 
 typedef struct { const char *name; double L, C, h; } lumilang_spec_t;
 
-/* The sixteen, derived ONTO what the panel can show.
+/* Every token, derived ONTO what the panel can show.
  *
  * Each token gets an ideal (L, C, h) from the direction's ramp exactly as
  * before; what changed is that it is then placed on the lattice, against
@@ -728,13 +728,15 @@ static void derive_palette(uint32_t *tok, const lumilang_dir_t *d, uint32_t seed
 
     static const char *const PAPER_T[] = {"bg", "surface_1", "surface_2", "surface_3"};
     static const char *const INK_T[] = {"outline", "muted", "fg"};
-    static const char *const MARK_T[] = {"accent", "ok", "warn", "heat", "cool",
-                                          "water", "grass", "light"};
     for (unsigned i = 0; i < sizeof(PAPER_T) / sizeof(*PAPER_T); i++) T(PAPER_T[i]) = paper;
     for (unsigned i = 0; i < sizeof(INK_T) / sizeof(*INK_T); i++) T(INK_T[i]) = ink;
     T("danger") = danger;
-    for (unsigned i = 0; i < sizeof(MARK_T) / sizeof(*MARK_T); i++)
-        T(MARK_T[i]) = snap_palette(base[tok_index(MARK_T[i])], free_, nf);
+    T("accent") = snap_palette(base[tok_index("accent")], free_, nf);
+    /* @req UI-62 */
+    for (unsigned i = 0; i < LUMILANG_N_SEM; i++) {
+        int k = tok_index(LUMILANG_SEM[i].name);
+        if (strcmp(LUMILANG_SEM[i].name, "danger")) tok[k] = snap_palette(base[k], free_, nf);
+    }
     double ap = fabs(apca(paper, T("accent"))), ai = fabs(apca(ink, T("accent")));
     T("on_accent") = ai > ap ? ink : paper;
     /* A container is the accent itself: a tinted fill needs a tone between

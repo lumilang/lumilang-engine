@@ -800,24 +800,27 @@ cost question: `BUDGET.md`, "When a property belongs in a class".
 
 ### Colour: a token is a name, not a colour
 
-A colour in a document is a **token** out of a closed set of sixteen, or
+A colour in a document is a **token** out of a closed set of twenty, or
 rarely a hex literal.
 
 ```
 bg  surface_1  surface_2  surface_3  outline  muted  fg
 accent  on_accent  accent_container  on_accent_container
 ok  warn  danger  heat  cool
+water  grass  light  shade
 ```
 
 The first seven are neutrals: `bg` the page; `surface_1..3` cards, each a
 measurably lighter (or darker) tint than the last; `outline` a hairline;
 `muted` secondary text; `fg` text. Depth is that ladder and nothing else — a
 card is a tint, not a border or shadow. The accent four are a family. The last
-five are fixed meanings on purpose: `warn` is not seedable, because a person
-who chose a green theme did not choose a green warning.
+nine are fixed across seeds on purpose: `warn` is not seedable, because a person
+who chose a green theme did not choose a green warning. `ok`..`cool` name a
+condition; `water`, `grass`, `light` and `shade` (an open cover or valve) name
+what a thing is (UI-45, UI-62).
 
 **The device derives tokens rather than looking them up.** One seed colour
-becomes all sixteen in OKLCH, gamut mapped into sRGB by shrinking chroma,
+becomes all twenty in OKLCH, gamut mapped into sRGB by shrinking chroma,
 never lightness — `panel/main/theme/lumilang_theme.c` on the device,
 `lumilang/theme.py` on a host, `lumilang/test_theme.py` holds them to the same
 bytes. The derivation happens **on the panel's lattice**: each token's floors
@@ -837,11 +840,11 @@ fixed few inks). A reflective panel has no night mode and a 1-bit panel no
 surface ladder, so there the renderer draws a hairline for a tint.
 
 Every derived set is checked on the snapped values before use: APCA `Lc` and
-a WCAG 2 ratio for eighteen text pairs, and a ladder step that survives the
+a WCAG 2 ratio for every pair `theme.json` lists, and a ladder step that survives the
 panel's quantisation. `lumilang/uicheck.py` runs the same check on a real screen
 and also sees whether the *document* named a readable pair — four tokens
 exist to be read (`fg`, `muted`, `on_accent`, `on_accent_container`), the
-other twelve are marks; a label coloured `accent` is unreadable at night.
+other sixteen are marks; a label coloured `accent` is unreadable at night.
 
 A hex literal (`"#4fa3ff"`) is for a colour that is not a role — a brand
 mark, a photo mount. It is the only way a document can look wrong at night.

@@ -2,7 +2,7 @@
 # @req UI-11
 # @req UI-45
 """
-The token model: one seed becomes sixteen colours, three times over.
+The token model: one seed becomes twenty colours, three times over.
 
 A document never names a colour. It names `fg`, `surface_2`, `danger` - and the
 device decides what those are, from a seed the user picked, for the mode it is
@@ -385,7 +385,7 @@ def _refuse(name, L0, C, h, snap, bindings, display):
 
 def _colour_tokens(direction, seed_hex, mode, snap=lambda c: c,
                    display="colour", constrain=True):
-    """The sixteen, derived ONTO what the panel can show.
+    """Every token, derived ONTO what the panel can show.
 
     Each token gets an ideal (L, C, h) from the direction's ramp exactly as
     before; what changed is that it is then placed on the lattice by `_walk`,
@@ -521,8 +521,10 @@ def _palette_tokens(direction, seed_hex, palette):
     t = {k: paper for k in ("bg", "surface_1", "surface_2", "surface_3")}
     t.update({k: ink for k in ("outline", "muted", "fg")})
     t["danger"] = danger_ink
-    for k in ("accent", "ok", "warn", "heat", "cool", "water", "grass", "light"):
-        t[k] = snap_palette(base[k], free)
+    # @req UI-62
+    for k in ["accent", *DATA["semantic"]]:
+        if not k.startswith("_") and k != "danger":
+            t[k] = snap_palette(base[k], free)
     t["on_accent"] = max((paper, ink), key=lambda c: abs(apca(c, t["accent"])))
     # A container is the accent itself: a tinted fill needs a tone between
     # paper and ink and there isn't one, so an "on" tile is drawn in the ink.
@@ -534,7 +536,7 @@ def _palette_tokens(direction, seed_hex, palette):
 
 
 def derive(direction, seed_hex="", mode="dark", display="colour", palette="bwr"):
-    """The sixteen tokens, snapped to what the panel can show.
+    """Every token, snapped to what the panel can show.
 
     `mode` is dark/light/night and `display` is what the glass is. They are not
     the same axis and collapsing them is the mistake this signature exists to
