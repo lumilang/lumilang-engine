@@ -732,7 +732,7 @@ where the contrast reaches zero however well the two ends grade.
 
 | key | means |
 |---|---|
-| `src` | a built-in the manifest's `images` names; `{"data": "<base64>"}`, one LVGL binary image inline; `"sha256:<64 hex>"`, an image the server delivers by content hash; or a binding (`{"$": "art"}`) to any of these, so a state swaps the picture without re-sending the document. Required. |
+| `src` | a built-in the manifest's `images` names; `{"data": "<base64>"}`, one LVGL binary image inline; an `http(s)://` link, an image the server serves (a camera, an entity picture, album art), which the panel fetches and revalidates by ETag, keeping the last frame while the link rotates (PLG-95); or a binding (`{"$": "art"}`) to any of these, so a state swaps the picture without re-sending the document. Required. |
 | `alt` | what the picture shows, in words; the placeholder draws it and the log names it. Required. |
 | `fit` | `contain` (the default: all of it, letterboxed), `cover` (all of the box, cropped), `fill` (stretched) or `none` (its own size, centred). |
 | `tint` | a colour for an `A8` image, which is a mask; `fg` when unstated. Any other format is refused a `tint`. |
@@ -753,8 +753,7 @@ own size when the source is there as the node is built, and 48 px when it is
 not; either way the box is fixed then. A picture that is absent, not yet
 delivered or refused draws a `surface_2` box of that size with `alt` in it and
 is counted in the report's `image_placeholders`; its arrival swaps the pixels
-in and moves no sibling. A `sha256:` source draws the placeholder until the
-delivery that PLG-95 describes exists.
+in and moves no sibling. A `sha256:` source is not delivered (PLG-95) and draws the placeholder.
 
 An `A8` icon follows the theme: `tint` is a token, so a theme change redraws
 it in the new colour from the same bytes.

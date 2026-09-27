@@ -7,6 +7,10 @@
 #include "images/lumilang_img_play.c"
 #include "images/lumilang_img_skip_back.c"
 #include "images/lumilang_img_skip_forward.c"
+#include <stdatomic.h>
+#ifdef ESP_PLATFORM
+#include "esp_heap_caps.h"
+#endif
 
 /* The manifest's `images`; test_lumilang.py holds the two equal. */
 static const struct { const char *name; const lv_image_dsc_t *dsc; } IMAGE_BUILTIN[] = {
@@ -26,18 +30,46 @@ static const struct { uint8_t cf, bpp; } IMAGE_CF[] = {
 #define IMAGE_HEADER 12        /* LVGL's binary header, and the 16 base64 characters of it */
 #define IMAGE_ALT_MAX 128      /* the schema's 120 characters of `alt`, truncated whole */
 
-/* `key` is the base64's: the same data patched in again decodes nothing. */
+/* `key` is the base64's: the same data patched in again decodes nothing.
+ * A `frame` came through a slot (PLG-95) and `px` starts with its header. */
 typedef struct {
     lv_image_dsc_t dsc;
     uint64_t key;
+    bool frame;
+    atomic_uchar lent;   /* IMAGE_LENT while a fetch writes into it; IMAGE_ORPHAN once no node holds it */
     uint8_t px[];
 } image_block_t;
+#define IMAGE_LENT 1
+#define IMAGE_ORPHAN 2
+
+/* An image node whose `src` is a link: a plugin fetches it into the slot. @req PLG-95 */
+typedef struct image_slot {
+    struct image_slot *next;
+    lv_obj_t *obj;
+    uint32_t id;
+    char src[];
+} image_slot_t;
+static image_slot_t *s_slots;
+static uint32_t s_slot_ids;
+
+/* No node draws it any more: freed now, or by the fetch writing into it when that ends. UI task. */
+static void image_block_release(image_block_t *blk)
+{
+    lv_image_cache_drop(&blk->dsc);
+    if (!(atomic_fetch_or(&blk->lent, IMAGE_ORPHAN) & IMAGE_LENT)) free(blk);
+}
+
+/* A fetch is done with a lent block; false when no node held it any more and it is freed. Any task. */
+static bool image_block_return(image_block_t *blk)
+{
+    if (!(atomic_fetch_and(&blk->lent, (unsigned char) ~IMAGE_LENT) & IMAGE_ORPHAN)) return true;
+    free(blk);
+    return false;
+}
 
 static void image_block_free(lv_event_t *e)
 {
-    image_block_t *blk = lv_event_get_user_data(e);
-    lv_image_cache_drop(&blk->dsc);
-    free(blk);
+    image_block_release(lv_event_get_user_data(e));
 }
 
 static uint32_t image_bpp(uint32_t cf)
@@ -92,6 +124,32 @@ static bool b64_exact(const char *in, unsigned len, uint8_t *out, size_t cap)
 
 static uint16_t le16(const uint8_t *p) { return (uint16_t) (p[0] | p[1] << 8); }
 
+static lv_image_header_t header_of(const uint8_t *hd)
+{
+    return (lv_image_header_t) { .magic = hd[0], .cf = hd[1], .flags = le16(hd + 2),
+                                 .w = le16(hd + 4), .h = le16(hd + 6), .stride = le16(hd + 8) };
+}
+
+/* Room for `need` bytes: in PSRAM above its reserve where the board has it,
+ * else in internal RAM above LUMINODE_HEAP_RESERVE. @req PLG-95 */
+static bool image_room(size_t need)
+{
+#if defined(ESP_PLATFORM) && defined(CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL)
+    if (need > CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL
+        && heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) >= need + LUMINODE_HEAP_RESERVE) return true;
+#endif
+    size_t free_now = luminode_heap_free();
+    return free_now > need && free_now - need >= LUMINODE_HEAP_RESERVE;
+}
+
+/* A block for `bytes` of image, or NULL when that would cut into the reserve. */
+static image_block_t *block_new(size_t bytes)
+{
+    image_block_t *blk = image_room(sizeof(image_block_t) + bytes) ? malloc(sizeof(image_block_t) + bytes) : NULL;
+    if (blk) atomic_init(&blk->lent, 0);
+    return blk;
+}
+
 /* Checked against its header before anything is allocated; NULL holds nothing. */
 static image_block_t *image_inline(lumiv_t data, image_block_t *have)
 {
@@ -104,16 +162,15 @@ static image_block_t *image_inline(lumiv_t data, image_block_t *have)
     }
     uint64_t key = fingerprint(b64, len);
     if (have && have->key == key) return have;
-    lv_image_header_t h = { .magic = hd[0], .cf = hd[1], .flags = le16(hd + 2),
-                            .w = le16(hd + 4), .h = le16(hd + 6), .stride = le16(hd + 8) };
-    size_t px = image_bytes(&h), need = sizeof(image_block_t) + px, free_now = luminode_heap_free();
-    if (!px || free_now <= need || free_now - need < LUMINODE_HEAP_RESERVE) {
+    lv_image_header_t h = header_of(hd);
+    size_t px = image_bytes(&h);
+    image_block_t *blk = px ? block_new(px) : NULL;
+    if (!blk) {
         LUMILOG(W, 93, "image %ux%u format %u: refused (%u bytes, %u free); placeholder",
-             (unsigned) h.w, (unsigned) h.h, (unsigned) h.cf, (unsigned) px, (unsigned) free_now);
+             (unsigned) h.w, (unsigned) h.h, (unsigned) h.cf, (unsigned) px, (unsigned) luminode_heap_free());
         return NULL;
     }
-    image_block_t *blk = malloc(need);
-    if (!blk || !b64_exact(b64 + 16, len - 16, blk->px, px)) {
+    if (!b64_exact(b64 + 16, len - 16, blk->px, px)) {
         LUMILOG(W, 94, "image data does not match its %ux%u header; placeholder",
              (unsigned) h.w, (unsigned) h.h);
         free(blk);
@@ -121,10 +178,49 @@ static image_block_t *image_inline(lumiv_t data, image_block_t *have)
     }
     blk->dsc = (lv_image_dsc_t) { .header = h, .data_size = (uint32_t) px, .data = blk->px };
     blk->key = key;
+    blk->frame = false;
     return blk;
 }
 
-/* A built-in by name; `sha256:` has no delivery yet (PLG-95), so it waits. */
+static bool image_is_link(const char *s, unsigned len)
+{
+    return (len > 7 && !memcmp(s, "http://", 7)) || (len > 8 && !memcmp(s, "https://", 8));
+}
+
+static void image_slot_drop(image_slot_t *slot)
+{
+    image_slot_t **at = &s_slots;
+    while (*at && *at != slot) at = &(*at)->next;
+    if (*at) *at = slot->next;
+    free(slot);
+}
+
+static void image_slot_free(lv_event_t *e)
+{
+    image_slot_drop(lv_event_get_user_data(e));
+}
+
+/* `o`'s slot now names `src`, or has none when `src` is not a link. */
+static void image_slot_set(lv_obj_t *o, const char *src, unsigned len)
+{
+    image_slot_t *had = event_user_data(o, image_slot_free);
+    bool link = src && image_is_link(src, len);
+    if (had && link && strlen(had->src) == len && !memcmp(had->src, src, len)) return;
+    image_slot_t *slot = link ? malloc(sizeof *slot + len + 1) : NULL;
+    uint32_t id = had ? had->id : ++s_slot_ids;
+    if (had) {
+        lv_obj_remove_event_cb(o, image_slot_free);
+        image_slot_drop(had);
+    }
+    if (!slot) return;
+    *slot = (image_slot_t) { .next = s_slots, .obj = o, .id = id };
+    memcpy(slot->src, src, len);
+    slot->src[len] = '\0';
+    s_slots = slot;
+    lv_obj_add_event_cb(o, image_slot_free, LV_EVENT_DELETE, slot);
+}
+
+/* A built-in by name; `sha256:` is not delivered (PLG-95) and draws its placeholder quietly. */
 static const lv_image_dsc_t *image_builtin(lumiv_t v)
 {
     unsigned len;
@@ -158,22 +254,27 @@ static void image_placeholder(lv_obj_t *o, lumiv_t altv)
     batch_finish(l);
 }
 
-/* A picture for `v` (a built-in name or `{"data"}`); `*blk` is set when it is inline. */
+/* A picture for `v` (a built-in name, a link or `{"data"}`); `*blk` is set when
+ * it is held: inline, or the last frame a link's slot was given. */
 static const lv_image_dsc_t *image_resolve(lumiv_t v, image_block_t *had, image_block_t **blk)
 {
     *blk = NULL;
-    if (lumiv_is_str(v)) return image_builtin(v);
+    unsigned len = 0;
+    const char *s = lumiv_is_str(v) ? lumiv_span(v, &len) : NULL;
+    if (s && image_is_link(s, len)) {
+        *blk = had && had->frame ? had : NULL;   /* a rotated link keeps its frame */
+        return *blk ? &had->dsc : NULL;
+    }
+    if (s) return image_builtin(v);
     if (lumiv_is_obj(v)) *blk = image_inline(lumiv_get(v, LUMIK_DATA), had);
     return *blk ? &(*blk)->dsc : NULL;
 }
 
-/* NULL when it drew the placeholder; the old block is freed only once LVGL lets go of it. */
-static const lv_image_dsc_t *image_show(lv_obj_t *o, lumiv_t v, lumiv_t altv)
+/* `pic` on `o` in place of what it showed; the old block is freed only once LVGL lets go of it. */
+static void image_attach(lv_obj_t *o, const lv_image_dsc_t *pic, image_block_t *had, image_block_t *blk,
+                         lumiv_t altv)
 {
-    image_block_t *had = event_user_data(o, image_block_free), *blk;
-    const lv_image_dsc_t *pic = image_resolve(v, had, &blk);
     const void *shown = lv_image_get_src(o);
-    if (pic && pic == shown) return pic;
     bool was_placeholder = lv_obj_get_child_count(o) > 0;
     if (pic || shown) lv_image_set_src(o, pic);
     if (blk != had) {
@@ -186,11 +287,110 @@ static const lv_image_dsc_t *image_show(lv_obj_t *o, lumiv_t v, lumiv_t altv)
     } else if (!pic && !was_placeholder) {
         image_placeholder(o, altv);
     }
-    if (had && had != blk) {
-        lv_image_cache_drop(&had->dsc);
-        free(had);
-    }
+    if (had && had != blk) image_block_release(had);
+}
+
+/* NULL when it drew the placeholder. */
+static const lv_image_dsc_t *image_show(lv_obj_t *o, lumiv_t v, lumiv_t altv)
+{
+    image_block_t *had = event_user_data(o, image_block_free), *blk;
+    unsigned len = 0;
+    const char *s = lumiv_is_str(v) ? lumiv_span(v, &len) : NULL;
+    image_slot_set(o, s, len);
+    const lv_image_dsc_t *pic = image_resolve(v, had, &blk);
+    if (pic && pic == lv_image_get_src(o)) return pic;
+    image_attach(o, pic, had, blk, altv);
     return pic;
+}
+
+/* ---------------------------------------------------- delivery (PLG-95) --- */
+
+bool lumilang_image_want(size_t i, lumilang_image_want_t *out)
+{
+    image_slot_t *slot = s_slots;
+    while (slot && i--) slot = slot->next;
+    if (!slot) return false;
+    int32_t w = lv_obj_get_width(slot->obj), h = lv_obj_get_height(slot->obj);
+    *out = (lumilang_image_want_t) { .slot = slot->id, .src = slot->src, .w = (uint16_t) w, .h = (uint16_t) h,
+                                 .full = w >= lv_display_get_horizontal_resolution(NULL)
+                                         && h >= lv_display_get_vertical_resolution(NULL) };
+    return true;
+}
+
+void *lumilang_image_begin(size_t bytes)
+{
+    image_block_t *blk = bytes > IMAGE_HEADER ? block_new(bytes) : NULL;
+    return blk ? blk->px : NULL;
+}
+
+static image_block_t *block_of(void *image)
+{
+    return image ? (image_block_t *) ((uint8_t *) image - offsetof(image_block_t, px)) : NULL;
+}
+
+static image_slot_t *slot_of(uint32_t slot)
+{
+    image_slot_t *s = s_slots;
+    while (s && s->id != slot) s = s->next;
+    return s;
+}
+
+static image_block_t *shown_of(const image_slot_t *s)
+{
+    return s ? event_user_data(s->obj, image_block_free) : NULL;
+}
+
+void *lumilang_image_lend(uint32_t slot, size_t *bytes)
+{
+    image_slot_t *s = slot_of(slot);
+    image_block_t *blk = shown_of(s);
+    if (!blk || !blk->frame) return NULL;
+    atomic_fetch_or(&blk->lent, IMAGE_LENT);
+    *bytes = IMAGE_HEADER + blk->dsc.data_size;
+    return blk->px;
+}
+
+void lumilang_image_abandon(void *image)
+{
+    image_block_t *blk = block_of(image);
+    if (blk && !(atomic_load(&blk->lent) & IMAGE_LENT)) free(blk);
+    else if (blk) image_block_return(blk);
+}
+
+/* A lent frame written in place: redrawn once whole, or dropped to the placeholder if it lies. */
+static bool image_put_in_place(image_slot_t *s, image_block_t *blk, size_t bytes)
+{
+    if (!image_block_return(blk)) return false;
+    lv_image_header_t h = header_of(blk->px);
+    bool same = !memcmp(&h, &blk->dsc.header, sizeof h) && bytes == IMAGE_HEADER + blk->dsc.data_size;
+    lv_image_cache_drop(&blk->dsc);
+    if (same) lv_obj_invalidate(s->obj);
+    else image_attach(s->obj, NULL, blk, NULL, lumiv_none());
+    return same;
+}
+
+bool lumilang_image_put(uint32_t slot, void *image, size_t bytes)
+{
+    image_slot_t *s = slot_of(slot);
+    image_block_t *blk = block_of(image);
+    if (blk && blk == shown_of(s)) return image_put_in_place(s, blk, bytes);
+    if (blk && atomic_load(&blk->lent) & IMAGE_LENT) {   /* lent by a node that has since let it go */
+        lumilang_image_abandon(image);
+        return false;
+    }
+    lv_image_header_t h = blk && bytes > IMAGE_HEADER ? header_of(blk->px) : (lv_image_header_t) { 0 };
+    size_t px = blk && bytes > IMAGE_HEADER ? image_bytes(&h) : 0;
+    if (!s || !px || px != bytes - IMAGE_HEADER) {
+        LUMILOG(W, 97, "frame of %u bytes for slot %u refused: %s", (unsigned) bytes, (unsigned) slot,
+             s ? "its header disagrees" : "no such slot");
+        lumilang_image_abandon(image);
+        return false;
+    }
+    blk->dsc = (lv_image_dsc_t) { .header = h, .data_size = (uint32_t) px, .data = blk->px + IMAGE_HEADER };
+    blk->key = 0;
+    blk->frame = true;
+    image_attach(s->obj, &blk->dsc, shown_of(s), blk, lumiv_none());
+    return true;
 }
 
 /* What `src` names now: a binding's value, or itself. */
