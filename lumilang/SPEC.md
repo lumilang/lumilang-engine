@@ -865,6 +865,47 @@ inside the expression is the same state-key binding the `$` form makes,
 usable in arithmetic; the reserved pair `i`/`total` is refused everywhere
 except under a `repeat` node — see below.
 
+### Drag
+
+A `box`, `row` or `col` may follow a finger (`UI-57`). Each part maps the
+finger's position in the node to a value and writes it to the device's own
+state as the finger moves, with no round trip; the visuals are ordinary
+bindings of that key:
+
+```json
+{ "type": "box", "id": "vol", "width": "fill", "height": "7mm",
+  "drag": { "x": { "set": "vol", "min": 0, "max": 100, "step": 1 } },
+  "on": { "drag_end": "vol.set" }, "children": [
+  { "type": "box", "height": "fill", "width": { "expr": "vol * 1%" } },
+  { "type": "box", "width": "5mm", "height": "5mm", "at": { "x": { "expr": "vol" }, "y": 50 } } ] }
+```
+
+| key | on | meaning |
+|---|---|---|
+| `x`, `y` / `angle`, `radius` | `drag` | the parts: one or both of a pair, never both pairs. Linear parts read the travel across the content box; polar ones the angle round its centre and the distance from it, in the Coordinates' units |
+| `set` | part | the state key it writes, the same local state the `set` action writes |
+| `min`, `max`, `step` | part | the value range; `step` snaps on release, the live value is continuous |
+| `direction` | part | where the value grows: `to_right`/`to_left`, `to_bottom`/`to_top`, `clockwise`/`counter_clockwise`, `outward`/`inward`; the first is the default |
+| `min_angle`, `max_angle` | `angle` | the gesture range, travelled clockwise; omitted, a full turn. A finger that goes on into the gap stays at the end |
+| `cyclic` | part | the value runs from max back to min instead of stopping |
+| `ease` | part | the release snap sweeps with it; never during the drag |
+| `mode` | `drag` | `absolute` (default: the value jumps to the finger) or `relative` (it moves by the travel; the whole gesture range is `max - min`) |
+| `min_radius`, `max_radius` | `drag` | the ring a polar drag reads, 15 and 50 by default: inside `min_radius` the angle is not read |
+
+`on.drag` reports while dragging, at most every 250 ms and only when the
+snapped value moved; `on.drag_end` reports the snapped absolute value on
+release, the one the server acts on; `on.drag_cancel` reports the value
+restored when the drag is taken away (a scroll, a system gesture, a
+rebuild). Each report's `from` is the part's `set` key and its value the
+document's own number. A server value for a key the finger holds is kept
+back until release, and after it the local value stays until the server
+sends a changed one. The node is in the `dragging` interaction state
+while the finger moves it. A reflective or 1-bit panel computes the value
+and writes it once, on release. A tappable child keeps its tap below 2 mm
+of travel; past it the press is the drag's. A drag inside a drag, a list,
+a repeat or a layer is refused; so are `on.tap` and `on.change` beside
+one.
+
 ### Repeat
 
 A `repeat` node draws nothing: its `children` are built `count` times in
@@ -986,7 +1027,8 @@ place of the action is `emit` written short: `"on": {"tap": "setpoint.up"}`. `se
 writes each key to the device's own state: bound nodes redraw at once,
 and the value holds until the server sends a changed one (`UI-57`).
 `hold` — `"on": {"hold": {"emit": ...}}` — is delivered on a long press; a
-node with only `hold` is still a target.
+node with only `hold` is still a target. `drag`, `drag_end` and
+`drag_cancel` are a drag node's own (§6, Drag).
 
 **Swipes** belong to the document, not a node. `"on": {"swipe": {"left":
 {"emit": "page.next"}, "right": ..., "up": ...}}` names a system edge swipe
@@ -1085,7 +1127,8 @@ finite class — a paint property eases to its new value and is then settled.
 transitionable, `arc_color`/`arc_width` live on the indicator part and are not
 either. On a node with a press motion, `transition_property` times the release
 in place of `press_up`. `transition_duration` (ms) overrides the `state` role, capped at 1000;
-without it the role's duration holds. `"motion": {"kind": "none"}` opts
+without it the role's duration holds. A drag writes its value with no
+role at all: the finger is the motion. `"motion": {"kind": "none"}` opts
 one node out of the value role, for a control a finger is dragging live;
 `"motion": {"kind": "reveal"}` asks for the element's entrance.
 
@@ -1195,8 +1238,9 @@ it when the stack is empty; system home pops everything and stops the app
 (`cap_keep` state persists); system settings opens over whatever is showing.
 The runtime exposes `plug_back_consumed` so an app can answer a back it
 handled. A document may claim the back and home *swipes* (`on.swipe`, §7),
-never the pull-down, so the settings sheet carries a Home control: home is
-always one pull-down and one tap away.
+and a node its rectangle of the side and bottom strips (`touch_action`, or
+being a drag), never the pull-down, so the settings sheet carries a Home
+control: home is always one pull-down and one tap away.
 
 How the three verbs reach a finger is a device setting, `nav`, in the
 settings sheet:

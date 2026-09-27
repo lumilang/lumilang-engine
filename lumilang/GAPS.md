@@ -35,6 +35,13 @@ small element, just not a general-purpose one.
 
 ## Deferred / low priority
 
+**Drag, what v1 leaves out** (#887, UI-57). A tap on a drag node below the
+slop (a jog wheel's play button) is refused rather than guessed at; a drag
+inside an `each` row or a layer waits for #715, which switches patching off
+there; an unbounded jog wheel needs a gain per turn, which `max - min` over
+the gesture range stands in for; an XY drag reports each axis as its own
+value, not one pair. Each waits for a real caller.
+
 **`span`** (mixed-style rich text in one block). A genuinely narrow gap —
 side-by-side `label`s cover "bold word in a sentence" but not a bold word
 inside text that has to *wrap* — against LVGL's `lv_span.c`, the largest

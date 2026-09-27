@@ -29,7 +29,8 @@
   ],
   "actions": [
     "emit",
-    "nav"
+    "nav",
+    "set"
   ],
   "features": [
     "mm",
@@ -44,7 +45,8 @@
     "scale",
     "transition",
     "swipe",
-    "checked"
+    "checked",
+    "drag"
   ],
   "fonts": [
     "caption",

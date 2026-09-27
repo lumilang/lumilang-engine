@@ -431,7 +431,35 @@ function testModels() {
   }
 }
 
-const tests = [testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
+/* @req UI-57 */
+function testDragRules() {
+  const slider = (drag, on = { drag_end: "vol.set" }, extra = {}) => ({ type: "box", id: "vol", width: "fill", height: "7mm", drag, on, ...extra });
+  const x = { x: { set: "vol", min: 0, max: 100, step: 1 } };
+  const doc = (root, more = {}) => ({ lumilang: 1, id: "d", root, ...more });
+  const errs = (d) => fc.check(d, { manifest: MANIFEST }).filter((f) => f.severity === "error");
+  if (errs(doc(slider(x))).length) fail(`a slider is sendable: ${JSON.stringify(errs(doc(slider(x))))}`);
+  const knob = { angle: { set: "sp", min: 16, max: 30, step: 0.5, min_angle: 135, max_angle: 45, cyclic: false } };
+  if (errs(doc(slider(knob))).length) fail("a 270-degree knob is sendable");
+  const refused = (d, rule, why) => { if (!kinds(fc.check(d, { manifest: MANIFEST })).has(rule)) fail(`refused (${rule}): ${why}`); };
+  refused(doc(slider({ x: { set: "vol", min: 5, max: 5 } })), "drag", "min not below max");
+  refused(doc(slider({ x: { set: "vol", min: 0, max: 10, step: 20 } })), "drag", "a step larger than the range");
+  refused(doc(slider({ x: { set: "a_key_far_too_long", min: 0, max: 1 } })), "drag", "a key past the device's 15 bytes");
+  refused(doc(slider({ x: { set: "v", min: 0, max: 1 }, y: { set: "v", min: 0, max: 1 } })), "drag", "two parts, one key");
+  refused(doc(slider(x, { tap: "vol.tap" })), "drag", "on.tap beside a drag");
+  refused(doc(slider(x, { drag_end: { nav: "other" } })), "drag", "a drag event that does not emit");
+  refused(doc({ type: "box", on: { drag_end: "x" } }), "drag", "on.drag_end with no drag");
+  refused(doc({ type: "box", children: [{ type: "repeat", count: 2, children: [slider(x)] }] }), "drag", "a drag inside a repeat");
+  refused(doc({ ...slider(x), children: [slider({ y: { set: "w", min: 0, max: 1 } }, {}, { id: "in" })] }), "drag", "a drag inside a drag");
+  refused(doc(slider({ x: { set: "v", min: 0, max: 1 }, angle: { set: "a", min: 0, max: 1 } })), "drag", "linear and polar parts in one drag");
+  refused(doc(slider({ x: { set: "v", min: 0, max: 1, wrap: true } })), "schema", "`wrap` on a drag part: the word is `cyclic`");
+  const grey = fc.check(doc(slider(x)), { manifest: { ...MANIFEST, display: "grey" } });
+  if (!says(grey, "live tracking is dropped", "info")) fail("a grey class says the drag writes on release");
+  if (!kinds(fc.check(doc(slider(x)), { manifest: { ...MANIFEST, features: MANIFEST.features.filter((f) => f !== "drag") } })).has("capability")) {
+    fail("a device without drag refuses one");
+  }
+}
+
+const tests = [testDragRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
   testRepeatRules, testPercentAndGrow, testClassRules, testLayerRules, testStyleDupRule, testFontRoles, testLineShapes, testCaseFiles,
   testSchemaDepth, testNodeDispatchRefusesUnknownKind, testModels, testSwipeRules, testShorthandAndExpressionFlags,
   testStructuredFindings, testExpressionContexts, testNames, testStates];
