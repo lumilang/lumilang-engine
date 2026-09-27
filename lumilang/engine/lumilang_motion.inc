@@ -66,7 +66,11 @@ static void ease_retarget(ease_slot_t *s, double to)
 static double ease_live(uint16_t binding, int32_t inst, double raw)
 {
     ease_slot_t *s = s_ease_mode == EASE_OFF ? NULL : ease_find(binding, inst);
-    if (s && (float) raw != s->to) ease_retarget(s, raw);
+    if (s && (float) raw != s->to && s_local_pass) {
+        lv_anim_delete(s, ease_exec_cb);
+        s->from = s->to = (float) raw;
+        s->p = EASE_SPAN;
+    } else if (s && (float) raw != s->to) ease_retarget(s, raw);
     return s ? ease_now(s) : raw;
 }
 
@@ -212,11 +216,9 @@ static void anim_retarget(lumip_entry_t *e, int32_t v)
 {
     int32_t old = entry_wrap(e, entry_live(e));
     int32_t target = shortest_target(old, v, entry_loop(e, NULL));
-    lumilang_motion_t m = {0, LUMILANG_CURVE_STEP};
-    if (!(e->flags & LUMIP_SNAP)) {
-        m = lumilang_motion_for(LUMILANG_MOTION_FOLLOW, lumilang_theme_cfg()->display,
-                             follow_period_of(e));
-    }
+    bool snap = (e->flags & LUMIP_SNAP) || s_local_pass;
+    lumilang_motion_t m = snap ? (lumilang_motion_t) {0, LUMILANG_CURVE_STEP}
+                            : lumilang_motion_for(LUMILANG_MOTION_FOLLOW, lumilang_theme_cfg()->display, follow_period_of(e));
     if (m.ms == 0) {
         lv_anim_delete(e, anim_exec_cb);
         anim_apply(e, target);

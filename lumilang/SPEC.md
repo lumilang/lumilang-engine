@@ -1129,9 +1129,10 @@ finite class — a paint property eases to its new value and is then settled.
 transitionable, `arc_color`/`arc_width` live on the indicator part and are not
 either. On a node with a press motion, `transition_property` times the release
 in place of `press_up`. `transition_duration` (ms) overrides the `state` role, capped at 1000;
-without it the role's duration holds. A drag writes its value with no
-role at all: the finger is the motion. `"motion": {"kind": "none"}` opts
-one node out of the value role, for a control a finger is dragging live;
+without it the role's duration holds. A value the device writes itself (a
+drag, a `set`) lands in the frame it is written, past any role or `ease`:
+the finger is the motion, and a role or `ease` times what the server
+changes. `"motion": {"kind": "none"}` opts one node out of the value role;
 `"motion": {"kind": "reveal"}` asks for the element's entrance.
 
 A binding may **ease** its own value (`UI-49`):

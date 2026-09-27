@@ -132,12 +132,16 @@ static void local_on_server(const luminode_doc_t *st)
 }
 
 /* Redraw what local state moved: the patch pass, or - when the screen cannot
- * be patched and no finger is down - a rebuild, deferred out of the event. */
+ * be patched and no finger is down - a rebuild, deferred out of the event.
+ * Snapped: an eased value restarting its sweep on every move trails the finger. */
 static void local_repaint(bool live)
 {
     if (!s_doc_owned || !s_tracked_scr || s_tracked_scr != lv_screen_active()) return;
     int moved = 0;
-    if (s_lumip_describes_screen && fast_patch(s_state_owned, &moved)) {
+    s_local_pass = true;
+    bool patched = s_lumip_describes_screen && fast_patch(s_state_owned, &moved);
+    s_local_pass = false;
+    if (patched) {
         if (moved) lv_obj_update_layout(s_tracked_scr);
         return;
     }
