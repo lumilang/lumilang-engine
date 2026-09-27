@@ -140,6 +140,12 @@ this and see what it looks like".
 - `knob/` — a thermostat knob: `drag.angle` over a 270-degree gesture range
   onto 16-30 °C in 0.5 steps, the ring an `arc`, the dot's `at` the inverse
   mapping, a dead zone at the centre.
+- `mixer/` — a mixing desk's EQ knob and channel fader: `drag.angle` over
+  300 degrees onto -12..+12 dB in 0.5 steps, read by an indicator `line`
+  whose `rotate` binds the value, and `drag.y` placing a fader cap with
+  `at`; both light through `states.dragging` and emit on `on.drag_end`.
+  The LED meter beside the fader is a `points` expression over `tick`,
+  `rand` and the fader's own key, so it moves with no server at all.
 - `music-player/` — an unconstrained design, not the house style, paired
   with a gap list of what a card this ambitious cannot build today: no
   image node, no polar positioning when it was drawn (the rays are one
