@@ -38,6 +38,7 @@ typedef struct {
     int  layers;                      /* document layers built on the top layer */
     int  truncated;                   /* `each` items past the declared max, dropped and logged */
     char classes[64];                 /* the size classes this device resolved */
+    int  err_line, err_col;           /* where a refused document broke; 0 when it parsed */
 } lumilang_report_t;
 
 /* Called when a document emits, with the verb it chose and the id of the node

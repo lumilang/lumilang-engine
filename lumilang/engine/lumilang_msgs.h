@@ -4,7 +4,7 @@
 
 #pragma once
 
-#define LUMILANG_MSG_1 "F1\037%s"
+#define LUMILANG_MSG_1 "F1\037%u\037%u\037%s"
 #define LUMILANG_MSG_2 "F2"
 #define LUMILANG_MSG_3 "F3\037%d\037%d"
 #define LUMILANG_MSG_4 "F4\037%s"

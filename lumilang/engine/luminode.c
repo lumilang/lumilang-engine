@@ -11,6 +11,9 @@
 #include <string.h>
 
 #include "luminode.h"
+#ifdef ESP_PLATFORM
+#include "esp_heap_caps.h"
+#endif
 
 /* LwJSON's stream parser is one file with no other dependency, compiled into
  * this translation unit so a recipe that builds luminode.c needs only its
@@ -82,19 +85,20 @@ static unsigned utf8_len(const unsigned char *p, unsigned len, unsigned i)
 }
 
 /* A string body as it appears between the quotes: no control byte, no NUL,
- * valid escapes, valid UTF-8. The span is kept raw. @req SEC-7 */
-static int string_ok(const char *s, unsigned len)
+ * valid escapes, valid UTF-8. The index of the first byte that breaks that,
+ * or `len`. The span is kept raw. @req SEC-7 */
+static unsigned string_bad(const char *s, unsigned len)
 {
     const unsigned char *p = (const unsigned char *) s;
     for (unsigned i = 0; i < len;) {
         unsigned n = 1;
-        if (p[i] < 0x20) return 0;
+        if (p[i] < 0x20) return i;
         if (p[i] == '\\') n = escape_len(s, len, i);
         else if (p[i] >= 0x80) n = utf8_len(p, len, i);
-        if (!n) return 0;
+        if (!n) return i;
         i += n;
     }
-    return 1;
+    return len;
 }
 
 static unsigned digits(const char *p, unsigned len, unsigned i)
@@ -217,8 +221,7 @@ struct luminode_stream {
     lwjson_stream_parser_t jsp;
     luminode_doc_t   *doc;
     luminode_err_t    err;
-    unsigned       max_nodes, max_pool, max_text;
-    size_t         fed;
+    luminode_pos_t    at, str_at, err_at;   /* the byte being read, the open quote, the refusal */
     char           last;                 /* the last byte seen between tokens */
     unsigned       node_tab, pool_tab, unk_cap;
     unsigned       blk_chunks, packed;      /* the last pool block's size; pool bytes without padding */
@@ -231,7 +234,49 @@ struct luminode_stream {
     frame_t        st[LUMINODE_MAX_DEPTH];
 };
 
-static int fail(luminode_stream_t *b, luminode_err_t e) { if (!b->err) b->err = e; return 0; }
+/* The first refusal, and where it was: the byte being read unless told. */
+static int fail_at(luminode_stream_t *b, luminode_err_t e, luminode_pos_t at)
+{
+    if (!b->err) { b->err = e; b->err_at = at; }
+    return 0;
+}
+
+static int fail(luminode_stream_t *b, luminode_err_t e) { return fail_at(b, e, b->at); }
+
+/* `pos` moved `n` bytes along one line. */
+static luminode_pos_t along(luminode_pos_t pos, long n)
+{
+    pos.col = (unsigned) ((long) pos.col + n);
+    pos.offset = (size_t) ((long) pos.offset + n);
+    return pos;
+}
+
+/* A key's or string's bytes refused where the first bad one sits: strings hold
+ * no raw newline, so it is on the open quote's line. */
+static int text_ok(luminode_stream_t *b, const char *p, unsigned n)
+{
+    unsigned bad = string_bad(p, n);
+    return bad == n || fail_at(b, LUMINODE_E_SYNTAX, along(b->str_at, (long) bad + 1));
+}
+
+static size_t heap_free_now(void)
+{
+#ifdef ESP_PLATFORM
+    return heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+#else
+    return SIZE_MAX;
+#endif
+}
+
+size_t (*luminode_heap_free)(void) = heap_free_now;
+
+/* Room for `n` more bytes above the reserve, or a refusal: the document
+ * gives way, never the connection or the renderer. @req CAP-6 */
+static int mem_ok(luminode_stream_t *b, size_t n)
+{
+    size_t free_now = luminode_heap_free();
+    return (free_now > n && free_now - n >= LUMINODE_HEAP_RESERVE) || fail(b, LUMINODE_E_NOMEM);
+}
 
 /* Doubles `*tab` (entries of `size` bytes) until it holds `need`. */
 static int grow(luminode_stream_t *b, void *tab, unsigned *cap, unsigned need, size_t size)
@@ -239,7 +284,7 @@ static int grow(luminode_stream_t *b, void *tab, unsigned *cap, unsigned need, s
     if (need <= *cap) return 1;
     unsigned c = *cap ? *cap : 4u;
     while (c < need) c *= 2u;
-    void *t = realloc(*(void **) tab, c * size);
+    void *t = mem_ok(b, c * size) ? realloc(*(void **) tab, c * size) : NULL;   /* a move holds both */
     if (!t) return fail(b, LUMINODE_E_NOMEM);
     *(void **) tab = t;
     *cap = c;
@@ -268,7 +313,7 @@ static slot_t *slot_find(const luminode_doc_t *d, slot_t *tab, unsigned nslot, c
 static int slots_grow(luminode_stream_t *b)
 {
     unsigned n = b->nslot ? b->nslot * 2u : 64u;
-    slot_t *t = malloc(n * sizeof *t);
+    slot_t *t = mem_ok(b, n * sizeof *t) ? malloc(n * sizeof *t) : NULL;
     if (!t) return fail(b, LUMINODE_E_NOMEM);
     memset(t, 0xFF, n * sizeof *t);
     for (unsigned i = 0; i < b->nslot; i++) {
@@ -290,9 +335,9 @@ static int pool_block(luminode_stream_t *b, unsigned n)
     unsigned k = d->pool_chunks, m = b->blk_chunks ? b->blk_chunks * 2u : 1u;
     if (m > POOL_BLOCK_MAX) m = POOL_BLOCK_MAX;
     if (m << LUMINODE_POOL_SHIFT < n) m = (n + LUMINODE_POOL_CHUNK - 1u) >> LUMINODE_POOL_SHIFT;
-    if ((k + m) << LUMINODE_POOL_SHIFT > LUMINODE_MAX_TEXT + 1u) return fail(b, LUMINODE_E_TOO_BIG);
+    if ((k + m) << LUMINODE_POOL_SHIFT > LUMINODE_MAX_POOL + 1u) return fail(b, LUMINODE_E_TOO_BIG);
     if (!grow(b, &d->pool, &b->pool_tab, k + m, sizeof *d->pool)) return 0;
-    char *block = calloc(m, LUMINODE_POOL_CHUNK);
+    char *block = mem_ok(b, (size_t) m << LUMINODE_POOL_SHIFT) ? calloc(m, LUMINODE_POOL_CHUNK) : NULL;
     if (!block) return fail(b, LUMINODE_E_NOMEM);
     for (unsigned j = 0; j < m; j++) d->pool[k + j] = block + (j << LUMINODE_POOL_SHIFT) + !j;
     d->pool_chunks = (uint16_t) (k + m);
@@ -306,9 +351,8 @@ static int pool_block(luminode_stream_t *b, unsigned n)
 static int pool_place(luminode_stream_t *b, unsigned n, uint16_t *off)
 {
     luminode_doc_t *d = b->doc;
-    if (b->packed + n > b->max_pool) return fail(b, LUMINODE_E_TOO_BIG);
     if (d->text_len + n > (unsigned) d->pool_chunks << LUMINODE_POOL_SHIFT && !pool_block(b, n)) return 0;
-    if (d->text_len + n > LUMINODE_MAX_TEXT) return fail(b, LUMINODE_E_TOO_BIG);
+    if (d->text_len + n > LUMINODE_MAX_POOL) return fail(b, LUMINODE_E_TOO_BIG);
     *off = d->text_len;
     d->text_len = (uint16_t) (d->text_len + n);
     b->packed += n;
@@ -343,7 +387,7 @@ static luminode_err_t value_refused(const luminode_stream_t *b, const frame_t *f
 {
     if ((!f && b->root_seen) || (f && f->obj && !b->have_key)) return LUMINODE_E_SYNTAX;
     if (b->depth >= LUMINODE_MAX_DEPTH) return LUMINODE_E_TOO_DEEP;
-    return b->doc->n > b->max_nodes ? LUMINODE_E_TOO_BIG : LUMINODE_OK;
+    return b->doc->n > LUMINODE_MAX_NODES ? LUMINODE_E_TOO_BIG : LUMINODE_OK;
 }
 
 /* Node `h`, allocating its chunk when it is the first of one. */
@@ -353,6 +397,7 @@ static luminode_t *node_new(luminode_stream_t *b, uint16_t h)
     unsigned k = (unsigned) h >> LUMINODE_NODE_SHIFT;
     if (k == d->node_chunks) {
         if (!grow(b, &d->node, &b->node_tab, k + 1u, sizeof *d->node)) return NULL;
+        if (!mem_ok(b, LUMINODE_NODE_CHUNK * sizeof(luminode_t))) return NULL;
         if (!(d->node[k] = calloc(LUMINODE_NODE_CHUNK, sizeof(luminode_t)))) { fail(b, LUMINODE_E_NOMEM); return NULL; }
         d->node_chunks++;
     }
@@ -415,10 +460,11 @@ static void on_end(luminode_stream_t *b)
 
 static void on_key(luminode_stream_t *b, const char *p, unsigned n)
 {
-    if (!b->depth || !b->st[b->depth - 1].obj || b->have_key || !string_ok(p, n)) {
+    if (!b->depth || !b->st[b->depth - 1].obj || b->have_key) {
         fail(b, LUMINODE_E_SYNTAX);
         return;
     }
+    if (!text_ok(b, p, n)) return;
     b->key_id = lumilang_key_id(p, n);
     b->key_esc = memchr(p, '\\', n) != NULL;
     b->key_len = (uint16_t) n;
@@ -428,7 +474,7 @@ static void on_key(luminode_stream_t *b, const char *p, unsigned n)
 
 static void on_string(luminode_stream_t *b, const char *p, unsigned n)
 {
-    if (!string_ok(p, n)) { fail(b, LUMINODE_E_SYNTAX); return; }
+    if (!text_ok(b, p, n)) return;
     uint16_t h = value_begin(b), off;
     unsigned type;
     uint32_t v;
@@ -445,7 +491,7 @@ static void on_number(luminode_stream_t *b, const char *p, unsigned n)
 {
     int32_t v;
     uint16_t off;
-    if (!number_ok(p, n)) { fail(b, LUMINODE_E_SYNTAX); return; }
+    if (!number_ok(p, n)) { fail_at(b, LUMINODE_E_SYNTAX, along(b->at, -(long) n)); return; }
     uint16_t h = value_begin(b);
     if (!h) return;
     if (int_of_span(p, n, &v)) value_set(b, h, LUMIN_INT, (uint32_t) v);
@@ -464,11 +510,11 @@ static void on_literal(luminode_stream_t *b, unsigned type)
  * whole, because a piece boundary may fall anywhere in it. */
 static int gather(luminode_stream_t *b, const char *p, unsigned n)
 {
-    if (b->s_len + n > b->max_pool) return fail(b, LUMINODE_E_TOO_BIG);
+    if (b->s_len + n > LUMINODE_MAX_POOL) return fail(b, LUMINODE_E_TOO_BIG);
     if (b->s_len + n > b->s_cap) {
         unsigned cap = b->s_cap ? b->s_cap * 2u : 2u * sizeof b->jsp.data.str.buff;
         while (cap < b->s_len + n) cap *= 2u;
-        char *t = realloc(b->s, cap);
+        char *t = mem_ok(b, cap) ? realloc(b->s, cap) : NULL;
         if (!t) return fail(b, LUMINODE_E_NOMEM);
         b->s = t;
         b->s_cap = cap;
@@ -531,18 +577,15 @@ static luminode_err_t stream_error(const lwjson_stream_parser_t *jsp, lwjsonr_t 
 
 /* ----------------------------------------------------------- the stream */
 
-static unsigned limit(unsigned asked, unsigned most) { return asked && asked < most ? asked : most; }
-
-luminode_stream_t *luminode_stream_new(const luminode_limits_t *lim)
+luminode_stream_t *luminode_stream_new(void)
 {
+    if (luminode_heap_free() < LUMINODE_HEAP_RESERVE + sizeof(luminode_stream_t) + sizeof(luminode_doc_t)) return NULL;
     luminode_stream_t *b = calloc(1, sizeof *b);
     luminode_doc_t *d = calloc(1, sizeof *d);
     if (!b || !d) { free(b); free(d); return NULL; }
     b->doc = d;
     d->n = 1;                                   /* index 0 is LUMIN_NONE */
-    b->max_nodes = limit(lim ? lim->nodes : 0, LUMINODE_MAX_NODES);
-    b->max_pool  = limit(lim ? lim->pool : 0, LUMINODE_MAX_TEXT);
-    b->max_text  = limit(lim ? lim->text : 0, LUMINODE_MAX_TEXT);
+    b->at = (luminode_pos_t) { 1, 1, 0 };
     lwjson_stream_init(&b->jsp, on_event);
     lwjson_stream_set_user_data(&b->jsp, b);
     return b;
@@ -553,15 +596,15 @@ luminode_stream_t *luminode_stream_new(const luminode_limits_t *lim)
 bool luminode_stream_feed(luminode_stream_t *b, const char *p, size_t n)
 {
     if (b->err) return false;
-    if (n > b->max_text - b->fed) return fail(b, LUMINODE_E_TOO_BIG);
     for (size_t i = 0; i < n && !b->err; i++) {
-        if (b->jsp.parse_state != LWJSON_STREAM_STATE_PARSING_STRING && !between_tokens_ok(p[i], &b->last))
-            return fail(b, LUMINODE_E_SYNTAX);
+        bool in_str = b->jsp.parse_state == LWJSON_STREAM_STATE_PARSING_STRING;
+        if (!in_str && !between_tokens_ok(p[i], &b->last)) return fail(b, LUMINODE_E_SYNTAX);
+        if (!in_str && p[i] == '"') b->str_at = b->at;
         lwjsonr_t r = lwjson_stream_parse(&b->jsp, p[i]);
         if (r != lwjsonSTREAMINPROG && r != lwjsonSTREAMDONE && r != lwjsonSTREAMWAITFIRSTCHAR)
             fail(b, stream_error(&b->jsp, r));
+        b->at = p[i] == '\n' ? (luminode_pos_t) { b->at.line + 1, 1, b->at.offset + 1 } : along(b->at, 1);
     }
-    b->fed += n;
     return !b->err;
 }
 
@@ -591,20 +634,29 @@ static void trim(luminode_doc_t *d)
     if (d->n_unknown && (t = realloc(d->unknown, d->n_unknown * sizeof *d->unknown))) d->unknown = t;
 }
 
-luminode_doc_t *luminode_stream_finish(luminode_stream_t *b, luminode_err_t *err)
+luminode_doc_t *luminode_stream_finish_at(luminode_stream_t *b, luminode_err_t *err, luminode_pos_t *at)
 {
     luminode_err_t dummy;
+    luminode_pos_t where;
     if (!err) err = &dummy;
+    if (!at) at = &where;
+    *at = (luminode_pos_t) { 0, 0, 0 };
     if (!b) { *err = LUMINODE_E_NOMEM; return NULL; }
     if (!b->err && (b->depth || !b->root_seen)) fail(b, LUMINODE_E_SYNTAX);
     luminode_doc_t *d = b->doc;
     *err = b->err;
+    if (b->err) *at = b->err_at;
     free(b->slot);
     free(b->s);
     free(b);
     if (*err) { luminode_free(d); return NULL; }
     trim(d);
     return d;
+}
+
+luminode_doc_t *luminode_stream_finish(luminode_stream_t *b, luminode_err_t *err)
+{
+    return luminode_stream_finish_at(b, err, NULL);
 }
 
 void luminode_stream_abort(luminode_stream_t *b)
@@ -615,14 +667,19 @@ void luminode_stream_abort(luminode_stream_t *b)
 
 /* The stream parser fed the whole text in one piece. The input may leave as
  * soon as this returns. @req FMT-2 @req CAP-3 @req CAP-5 */
-luminode_doc_t *luminode_parse(const char *text, size_t len, luminode_err_t *err)
+luminode_doc_t *luminode_parse_at(const char *text, size_t len, luminode_err_t *err, luminode_pos_t *at)
 {
     luminode_err_t dummy;
     if (!err) err = &dummy;
     if (!text) { *err = LUMINODE_E_SYNTAX; return NULL; }
-    luminode_stream_t *b = luminode_stream_new(NULL);
+    luminode_stream_t *b = luminode_stream_new();
     if (b) luminode_stream_feed(b, text, len);
-    return luminode_stream_finish(b, err);
+    return luminode_stream_finish_at(b, err, at);
+}
+
+luminode_doc_t *luminode_parse(const char *text, size_t len, luminode_err_t *err)
+{
+    return luminode_parse_at(text, len, err, NULL);
 }
 
 void luminode_free(luminode_doc_t *d)

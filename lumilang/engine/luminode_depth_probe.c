@@ -1,4 +1,4 @@
-/* A main() around luminode_parse(), so lumilang/test_lumilang.py can ask the panel's
+/* A main() around luminode's stream, so lumilang/test_lumilang.py can ask the panel's
  * own JSON depth counter what it thinks of a document and compare that with
  * lumilangcheck's json_depth()/luminode_max_depth() - the same shape
  * lumilang_theme_probe.c already uses to hold lumilang/theme.py to
@@ -8,31 +8,22 @@
  *
  *   luminode_depth_probe < doc.json
  *
- * Reads one JSON document from stdin and prints luminode_strerror() of what
- * luminode_parse() returned - "ok" on success, "nested deeper than
- * LUMINODE_MAX_DEPTH" past the boundary, or one of its other strings
- * otherwise. luminode_parse() already refuses anything over LUMINODE_MAX_TEXT, so
- * this does not duplicate that bound - it reads one byte past it and lets
- * luminode_parse() say so.
+ * Feeds stdin to the parser as it reads it and prints luminode_strerror() of
+ * the outcome - "ok" on success, "nested deeper than LUMINODE_MAX_DEPTH" past
+ * the boundary, or one of its other strings otherwise.
  */
 #include <stdio.h>
-#include <stdlib.h>
 
 #include "luminode.h"
 
 int main(void)
 {
-    size_t cap = (size_t) LUMINODE_MAX_TEXT + 2;
-    char *buf = malloc(cap);
-    if (!buf) { fprintf(stderr, "out of memory\n"); return 2; }
-
-    size_t len = fread(buf, 1, cap, stdin);
-
+    char buf[1024];
+    size_t n;
+    luminode_stream_t *s = luminode_stream_new();
+    while (s && (n = fread(buf, 1, sizeof buf, stdin)) > 0) luminode_stream_feed(s, buf, n);
     luminode_err_t err = LUMINODE_OK;
-    luminode_doc_t *d = luminode_parse(buf, len, &err);
-    if (d) luminode_free(d);
-    free(buf);
-
+    luminode_free(luminode_stream_finish(s, &err));
     printf("%s\n", luminode_strerror(err));
     return 0;
 }

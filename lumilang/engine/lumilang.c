@@ -152,20 +152,29 @@ static esp_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
 }
 
 /* The text parsed, with the identity a streamed tree carries: its FNV-1a
- * fingerprint and length. NULL and `*err` when refused. */
-static luminode_doc_t *parse_text(const char *json, uint64_t *fp, size_t *len, esp_err_t *err)
+ * fingerprint and length. NULL, `*err` and where it broke when refused. */
+static luminode_doc_t *parse_text(const char *json, uint64_t *fp, size_t *len, esp_err_t *err,
+                               luminode_pos_t *at)
 {
     luminode_err_t ferr = LUMINODE_OK;
     *err = ESP_ERR_INVALID_ARG;
+    *at = (luminode_pos_t) { 0, 0, 0 };
     if (!json) return NULL;
     *len = strlen(json);
     *fp = fingerprint(json, *len);
-    luminode_doc_t *doc = luminode_parse(json, *len, &ferr);
+    luminode_doc_t *doc = luminode_parse_at(json, *len, &ferr, at);
     /* luminode separates "not well-formed" from "over a documented limit", so a
-     * document that is valid JSON and simply too large says which. */
-    if (!doc) LUMILOG(E, 1, "document refused: %s", luminode_strerror(ferr));
+     * document that is valid JSON and simply too large says which, and where. */
+    if (!doc) LUMILOG(E, 1, "document refused at line %u, column %u: %s", at->line, at->col,
+                   luminode_strerror(ferr));
     if (ferr == LUMINODE_E_NOMEM) *err = ESP_ERR_NO_MEM;
     return doc;
+}
+
+static void broke_at(lumilang_report_t *report, luminode_pos_t at)
+{
+    report->err_line = (int) at.line;
+    report->err_col = (int) at.col;
 }
 
 /* The state's root is an object of a SECOND document, which is the whole reason
@@ -865,8 +874,11 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
     uint64_t fp = 0;
     size_t len = 0;
     esp_err_t err;
-    luminode_doc_t *doc = parse_text(doc_json, &fp, &len, &err);
-    return doc ? render_tree_doc(doc, fp, len, state_json, report) : err;
+    luminode_pos_t at;
+    luminode_doc_t *doc = parse_text(doc_json, &fp, &len, &err, &at);
+    if (doc) return render_tree_doc(doc, fp, len, state_json, report);
+    broke_at(report, at);
+    return err;
 }
 
 /* A tree checked, costed and put on the glass; `doc` is taken. */
@@ -977,13 +989,15 @@ esp_err_t lumilang_render_into(lv_obj_t *parent, const char *doc_json,
     uint64_t fp = 0;
     size_t len = 0;
     esp_err_t err;
-    luminode_doc_t *doc = parse_text(doc_json, &fp, &len, &err);
+    luminode_pos_t at;
+    luminode_doc_t *doc = parse_text(doc_json, &fp, &len, &err, &at);
     if (doc) return lumilang_render_into_doc(parent, doc, fp, len, state_json, report);
     /* A sheet that fails leaves an empty container, never widgets pointing
      * into a freed document. */
     lv_obj_clean(parent);
     style_ground(parent);
     memset(report, 0, sizeof(*report));
+    broke_at(report, at);
     return err;
 }
 

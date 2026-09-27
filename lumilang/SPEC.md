@@ -971,7 +971,11 @@ is refused *before it is sent*.
 
 **3 · Budget.** Roughly 800 bytes of LVGL pool per widget, exhausting
 silently. The manifest carries `max_nodes`; the validator counts and refuses.
-`CAP-1`, closed by arithmetic.
+`CAP-1`, closed by arithmetic. The document's *text* has no length limit on
+the panel - it is parsed as it arrives and never held (`CAP-6`); its parsed
+tree does: at most 65,534 values and 64 KiB of distinct strings, and it is
+refused, whole, when its next piece would leave the panel less internal RAM
+than a TLS handshake needs.
 
 **4 · Cost.** Not checked before sending: `BUDGET.md` is the authoring guide
 for what a document spends, and says which of its rules `lumilangcheck` holds.

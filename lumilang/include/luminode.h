@@ -81,7 +81,8 @@
  *
  * LIMITS, all checked at parse and reported rather than assumed:
  *
- *   - text is at most LUMINODE_MAX_TEXT bytes, so an offset is 16 bits
+ *   - the pool is at most LUMINODE_MAX_POOL bytes, so an offset is 16 bits; the
+ *     text has no limit, because it is never held
  *   - a document is at most LUMINODE_MAX_NODES values, so a handle is 16 bits
  *   - nesting is at most LUMINODE_MAX_DEPTH, the parser's fixed stack
  *   - a number literal is at most LUMINODE_MAX_NUMBER characters
@@ -121,7 +122,7 @@ typedef enum {
 _Static_assert(LUMILANG_N_SYNTAXES == 4 && LUMIVV_PX + 3 == LUMIVV_HEX,
                "compact luminode string subtypes track generated syntax ids");
 
-#define LUMINODE_MAX_TEXT   65535u
+#define LUMINODE_MAX_POOL   65535u
 #define LUMINODE_MAX_NODES  65534u
 #define LUMINODE_MAX_DEPTH  32
 #define LUMINODE_MAX_NUMBER 128u   /* LwJSON buffers a number whole */
@@ -198,16 +199,29 @@ typedef enum {
 } luminode_err_t;
 
 /* A document read in pieces, as they arrive - an MQTT message, a writer's
- * buffer - with no copy of the text held. Each limit is enforced as bytes
- * arrive; 0 is the documented maximum. @req CAP-6 */
-typedef struct { unsigned nodes, pool, text; } luminode_limits_t;
+ * buffer - with no copy of the text held, so its length is not limited. Its
+ * tree is bounded by the format (LUMINODE_MAX_NODES, LUMINODE_MAX_POOL) and by
+ * memory: a chunk that would leave less than LUMINODE_HEAP_RESERVE of internal
+ * RAM free is refused (LUMINODE_E_NOMEM), and a refusal frees everything built.
+ * @req CAP-6 */
 typedef struct luminode_stream luminode_stream_t;
 
-luminode_stream_t *luminode_stream_new(const luminode_limits_t *lim);   /* NULL: no memory */
+/* What stays free for WiFi, TLS and LVGL: mbedtls_ssl_setup()'s internal
+ * DRAM, measured at 23,384 B (DEV-14; research/mbedtls-psram-flag-and-dynbuf.md),
+ * the dip the manifest watch's handshake takes every minute. */
+#define LUMINODE_HEAP_RESERVE 23384u
+/* Internal RAM free now; a test may point it elsewhere. */
+extern size_t (*luminode_heap_free)(void);
+
+luminode_stream_t *luminode_stream_new(void);   /* NULL: no memory */
 /* False once the document is refused; later pieces are ignored. */
 bool            luminode_stream_feed(luminode_stream_t *s, const char *p, size_t n);
 /* The document, or NULL with *err set. Frees the stream either way. */
 luminode_doc_t    *luminode_stream_finish(luminode_stream_t *s, luminode_err_t *err);
+/* Where a refusal was found: 1-based line and byte column, and byte offset;
+ * the end of the input for one that ran out. All 0 when accepted. */
+typedef struct { unsigned line, col; size_t offset; } luminode_pos_t;
+luminode_doc_t    *luminode_stream_finish_at(luminode_stream_t *s, luminode_err_t *err, luminode_pos_t *at);
 void            luminode_stream_abort(luminode_stream_t *s);
 
 /* Two parses that built the same document. */
@@ -217,6 +231,7 @@ bool luminode_same(const luminode_doc_t *a, const luminode_doc_t *b);
  * only during this call and is never modified, retained or freed here. Returns
  * NULL on failure and sets *err. The caller frees the result with luminode_free(). */
 luminode_doc_t *luminode_parse(const char *text, size_t len, luminode_err_t *err);
+luminode_doc_t *luminode_parse_at(const char *text, size_t len, luminode_err_t *err, luminode_pos_t *at);
 void         luminode_free(luminode_doc_t *d);
 
 const char  *luminode_strerror(luminode_err_t e);
