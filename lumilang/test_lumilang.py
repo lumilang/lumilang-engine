@@ -461,14 +461,14 @@ def test_style_ref_union_is_disjoint(fail):
 
 def test_line_point_unions_are_disjoint(fail):
     """Both shapes take one points type: a shared position (array or object,
-    x/y or radius/angle) beside `each`; a coordinate is integer or expr."""
+    x/y or radius/angle) beside `repeat`; a coordinate is integer or expr."""
     _, defs = lumilang_src_and_schema()
     for kind in ("node_line", "node_polygon"):
         if defs[kind]["properties"]["points"] != {"$ref": "#/$defs/points"}:
             fail(f"{kind}.points is not the shared $defs/points")
     items = defs["points"]["items"].get("anyOf", [])
     if not items or items[0] != {"$ref": "#/$defs/position"}:
-        fail("points items must be the shared $defs/position beside `each`")
+        fail("points items must be the shared $defs/position beside `repeat`")
         return
     position = defs["position"].get("anyOf", [])
     if [b.get("type") for b in position] != ["array", "object"]:

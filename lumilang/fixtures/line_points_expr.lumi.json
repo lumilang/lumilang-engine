@@ -83,7 +83,7 @@
         "height": 70,
         "points": [
           {
-            "each": {
+            "repeat": {
               "count": 2,
               "period": 2000,
               "x": {

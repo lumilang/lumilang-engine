@@ -32,7 +32,7 @@ point of this example.
   CLAUDE.md`'s own antipattern table ("no `x`/`y` — position follows from
   the tree") and the schema's node properties (no coordinate property
   exists on any node kind). The only real approximation: one `line`
-  node's own `points`, an `each` block computing an inner/outer radius
+  node's own `points`, a `repeat` block computing an inner/outer radius
   per point with `cos`/`sin` (the same mechanism a clock face's ticks
   use), which draws a single **connected** sunburst outline — not N
   independent bars. Genuinely a different shape, not a lesser version of
@@ -42,11 +42,11 @@ point of this example.
   separate `line` instances instead: it doesn't. `panel/main/
   lumilang_build.inc`'s `resolve_h()` explicitly feeds `c->repeat_i`/
   `c->repeat_total` into an `height`-expr binding, but the three call sites that
-  evaluate a `line`'s own `each`-block points (`lumiexpr_eval(&entry->expr,
+  evaluate a `line`'s own `repeat`-block points (`lumiexpr_eval(&entry->expr,
   seen, n_expanded, ...)`) pass only that block's own local point index and
   count — `c->repeat_i`/`c->repeat_total` never reach them. Confirmed
   empirically too: a 3-instance `repeat` of a line template referencing `i`
-  in its own each-block rendered three geometrically identical segments,
+  in its own repeat block rendered three geometrically identical segments,
   not three progressively-rotated ones. `repeat` reaches `height` sizing, not
   `line.points` — a real, distinct gap from the missing-positioning one
   above, not just a restatement of it.

@@ -11,9 +11,9 @@
 #define LUMILANG_LINE_MAX_POINTS 32
 
 /* `points`' own expanded-point cap (UI-43) - literal entries plus every
- * `each.count`, once expanded. Up from UI-43's flat 8 so an authored
+ * `repeat.count`, once expanded. Up from UI-43's flat 8 so an authored
  * anchor point and a generated run can share one budget (the worked
- * example in requirements/UI-43.md is 2 anchors + an 8-point `each`).
+ * example in requirements/UI-43.md is 2 anchors + an 8-point `repeat`).
  * Matches `ticks`' own 16-mark cap, well inside LUMILANG_LINE_MAX_POINTS
  * (32). `lumilang/lumilangcheck.js` restates this number, because that file
  * cannot read this one. */
@@ -121,7 +121,7 @@ uint16_t lumilang_expr_pool_debug_refcount(const char *src, unsigned len)
 }
 
 /* One dynamic (`{"expr":...}`) run of point coordinates a line carries -
- * `count` 1 for a plain literal point's own `{"expr":...}`, an `each`
+ * `count` 1 for a plain literal point's own `{"expr":...}`, a `repeat`
  * block's own `count` otherwise: ONE compiled expression, `pt[pt_idx ..
  * pt_idx+count)` all written from it via `line_pt_expr_apply()`, `i`/
  * `total` bound per point at EVAL time rather than compiled once per
@@ -132,19 +132,19 @@ uint16_t lumilang_expr_pool_debug_refcount(const char *src, unsigned len)
 typedef struct {
     uint8_t pt_idx;   /* first ld->pt[] entry this run writes */
     uint8_t count;    /* how many consecutive entries, from pt_idx - 1 for
-                       * a plain point-expr, an each block's own count */
+                       * a plain point-expr, a repeat block's own count */
     uint8_t coord;    /* 0 = x, 1 = y */
     bool eased;       /* names an eased entry: the only run an eased frame can move */
     expr_pool_entry_t *pool;  /* a reference into the pool above - not an
                                * owned compile; released, not freed, by
                                * whatever tears this run down. @req UI-44 */
-    /* Milliseconds, from this run's own `each.period` (0: unset, or this
-     * run isn't part of an `each` block at all - a plain point's own
+    /* Milliseconds, from this run's own `repeat.period` (0: unset, or this
+     * run isn't part of a `repeat` block at all - a plain point's own
      * `{"expr":...}` has no `period` sibling in the schema). Shared by
-     * both the x- and y-run one `each` block produces; NOT part of the
+     * both the x- and y-run one `repeat` block produces; NOT part of the
      * pool key (`progress`'s value is caller-supplied context at eval
      * time, like box width/height already is - the compiled bytecode
-     * itself is identical regardless of period, so two `each` blocks with
+     * itself is identical regardless of period, so two `repeat` blocks with
      * the same formula but different `period` still share one pool
      * entry). @req UI-44 */
     uint32_t period_ms;
@@ -633,7 +633,7 @@ static bool line_area_clip(lv_area_t *a, const lv_area_t *b)
 /* Recompute every dynamic point run this line has, into `ld->pt[]` - the
  * same array line_draw_cb() strokes/fills. `count == 1`: `i`/`total` are
  * the point's own absolute index/`ld->n` (UI-41's window-blinds
- * precedent); an `each` block's own run: `[0, count)`/`count`. Returns
+ * precedent); a `repeat` block's own run: `[0, count)`/`count`. Returns
  * true if any point moved - anim_apply()'s 4.2x arc guard
  * (lumilang_motion.inc) for the same reason: most frames round to pixels already on
  * screen, and invalidating is the expensive part. @req UI-43 */

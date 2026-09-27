@@ -18,7 +18,7 @@ from one document — a 36mm-tall bench strip, a 240mm-wide dashboard, and a
   along it at a bound rate; `hidden` takes it off the glass.** One line —
   the pour — does all three, naming only the two elements it connects.
 - **A `polygon` is a genuine liquid-fill gauge.** The tank mixes two
-  literal corners with an `each`-generated wave along the top; `fill_color`
+  literal corners with a `repeat`-generated wave along the top; `fill_color`
   fills the shape independently of the outline's `stroke_color`; `clip: true`
   on the container masks the fill to its own rounded corners. See
   `tank-fill/` for this mechanism on its own.

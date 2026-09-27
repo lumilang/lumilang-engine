@@ -156,7 +156,7 @@ def tank(*, value, w=None, h=None, capacity=1.0, points=8, amplitude=4,
     `capacity` is baked into the generated expression string instead, a
     document constant exactly like any other generate-time literal.
 
-    The wave's `each.x`/`each.y` share ONE compiled expression across every
+    The wave's `repeat.x`/`repeat.y` share ONE compiled expression across every
     generated point (UI-43's own RAM point - `points` many separately-
     compiled, byte-identical formulas becomes 2, one per axis) rather than
     UI-43's original per-point compile.
@@ -195,7 +195,7 @@ def tank(*, value, w=None, h=None, capacity=1.0, points=8, amplitude=4,
              f"{amplitude}%*sin(progress*360 + i*{spread})")
     wave_points = [
         [0, 100],
-        {"each": {"count": points, "x": {"expr": x_expr}, "y": {"expr": y_expr},
+        {"repeat": {"count": points, "x": {"expr": x_expr}, "y": {"expr": y_expr},
                  "period": period_ms}},
         [100, 100],
     ]

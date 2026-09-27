@@ -39,7 +39,7 @@
                     20
                   ],
                   {
-                    "each": {
+                    "repeat": {
                       "count": 1,
                       "x": {
                         "expr": "50+10*progress"

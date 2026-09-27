@@ -34,7 +34,7 @@ this and see what it looks like".
   `axis()`. `line`'s first shipped use (#333), and deliberately the
   composite case rather than a bare `line` fixture.
 - `tank-fill/` — `components.py`'s `tank()` (UI-43, issue #774) on its own:
-  a `polygon` (UI-50) mixing two literal corner points with one `each`-generated
+  a `polygon` (UI-50) mixing two literal corner points with one `repeat`-generated
   wave, filled via `fill_color` (decoupled from the outline's `stroke_color`),
   animating for real off `tick` rather than a frozen ripple. `espresso/`'s
   Water card is the only other real caller - both are POC

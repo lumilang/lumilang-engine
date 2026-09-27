@@ -507,7 +507,7 @@ Two class keys carry the stroke, the same shape `arc_width`/`arc_color` do:
 ```
 
 **`points` is 2 to 16 positions (Coordinates, above) of the shape's own
-box as laid out** once every `each` block is expanded — never a device pixel,
+box as laid out** once every `repeat` block is expanded — never a device pixel,
 so a document still never states where on the *panel* anything is (§3's "no
 coordinates" rule holds for a shape's own box exactly as it holds for
 everything else's position). A line and a polygon are leaves: they host no

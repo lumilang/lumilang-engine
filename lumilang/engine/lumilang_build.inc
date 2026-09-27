@@ -421,21 +421,21 @@ static bool line_pt_comps(lumiv_t item, lumiv_t comp[2])
     return polar;
 }
 
-/* `[x, y]`, `{x, y}` or `{radius, angle}` - one point, not an `each`. @req UI-50 */
+/* `[x, y]`, `{x, y}` or `{radius, angle}` - one point, not a `repeat`. @req UI-50 */
 static bool line_pt_is_position(lumiv_t item)
 {
     return lumiv_is_arr(item) || lumiv_ok(lumiv_get(item, LUMIK_X)) || lumiv_ok(lumiv_get(item, LUMIK_RADIUS));
 }
 
 /* How many expanded points a single `points`-array ITEM contributes: 1 for
- * a position, an `each` block's own `count` (clamped to
+ * a position, a `repeat` block's own `count` (clamped to
  * LUMILANG_POINTS_MAX_EXPANDED). @req UI-43 */
 static unsigned line_pt_item_count(lumiv_t item)
 {
     if (line_pt_is_position(item)) return 1;
-    lumiv_t each = lumiv_get(item, LUMIK_EACH);
-    if (!lumiv_is_obj(each)) return 0;
-    int32_t count = clampi(lumiv_int(lumiv_get(each, LUMIK_COUNT), 0), 1, LUMILANG_POINTS_MAX_EXPANDED);
+    lumiv_t rep = lumiv_get(item, LUMIK_REPEAT);
+    if (!lumiv_is_obj(rep)) return 0;
+    int32_t count = clampi(lumiv_int(lumiv_get(rep, LUMIK_COUNT), 0), 1, LUMILANG_POINTS_MAX_EXPANDED);
     return (unsigned) count;
 }
 
@@ -452,7 +452,7 @@ static unsigned line_pt_item_count_clamped(lumiv_t item, unsigned seen, unsigned
     return (seen + n > n_expanded) ? n_expanded - seen : n;
 }
 
-/* The expanded point count `points` resolves to, once every `each` block is
+/* The expanded point count `points` resolves to, once every `repeat` block is
  * expanded and literal entries counted 1 each - mirrors lumilangcheck.js's
  * count so a document that passes the checker allocates exactly what it is
  * given. @req UI-43 */
@@ -549,7 +549,7 @@ static bool line_pt_expr_refuse(ctx_t *c, bool report, const char *why)
     return false;
 }
 
-/* A `points` coordinate, or an `each` block's own `x`/`y`, written as
+/* A `points` coordinate, or a `repeat` block's own `x`/`y`, written as
  * `{"expr": "..."}` (POC, UI-43), compiled - the source is desugared first
  * (`points_expr_desugar()`, lumilang_line_geom.inc) so a unit suffix reaches
  * lumiexpr_compile() as an ordinary named-identifier reference. False for a
@@ -605,14 +605,14 @@ static bool line_pt_coord_dynamic(const lumiexpr_t *e)
 
 /* Pass 1 of build_line_points(): how many DYNAMIC RUNS the expanded points
  * array needs (one per dynamic axis - a plain point's own `{"expr":...}`
- * counts 1, a whole `each` block's own dynamic x or y counts 1 regardless
+ * counts 1, a whole `repeat` block's own dynamic x or y counts 1 regardless
  * of `count`, the RAM point requirements/UI-43.md's `need` states), and
  * whether any references `tick` (so the caller knows which trigger to wire
  * up). @req UI-43 */
 /* `e` just classified as dynamic (line_pt_coord_dynamic() already true) -
  * folds `e`'s own `uses_tick` into the line's own `any_tick` and counts
  * one more dynamic run. Shared by all three classification sites below
- * (an array item's own x/y, an `each` block's own x, its own y) rather
+ * (an array item's own x/y, a `repeat` block's own x, its own y) rather
  * than the same two-line update repeated at each. */
 static uint8_t line_pt_note_dynamic(const lumiexpr_t *e, bool *any_tick, uint8_t n_dyn)
 {
@@ -626,11 +626,11 @@ static uint8_t line_pt_note_dynamic(const lumiexpr_t *e, bool *any_tick, uint8_t
     return (uint8_t) (n_dyn + 1);
 }
 
-/* One `each` block's own x or y (`key` is LUMIK_X or LUMIK_Y): compile-classify-
+/* One `repeat` block's own x or y (`key` is LUMIK_X or LUMIK_Y): compile-classify-
  * discard, the identical throwaway-compile shape both axes need - kept
  * once here rather than copy-pasted per axis in line_pt_classify() below. */
-static uint8_t line_pt_classify_each_axis(ctx_t *c, lumiv_t each, int key, bool *any_tick,
-                                          uint8_t n_dyn)
+static uint8_t line_pt_classify_repeat_axis(ctx_t *c, lumiv_t rep, int key, bool *any_tick,
+                                            uint8_t n_dyn)
 {
     /* A pool HIT (another widget's SEED pass already persisted this
      * source) costs a linear scan, no compile. A MISS still compiles: this
@@ -639,7 +639,7 @@ static uint8_t line_pt_classify_each_axis(ctx_t *c, lumiv_t each, int key, bool 
      * then seed) - unchanged from before this PR. The saving is real but
      * is only across repeated formulas (the 2nd+ widget naming one).
      * @req UI-44 */
-    expr_pool_entry_t *entry = line_pt_coord_expr(c, lumiv_get(each, key), false);
+    expr_pool_entry_t *entry = line_pt_coord_expr(c, lumiv_get(rep, key), false);
     if (!entry) return n_dyn;
     if (line_pt_coord_dynamic(&entry->expr)) n_dyn = line_pt_note_dynamic(&entry->expr, any_tick, n_dyn);
     expr_pool_release(entry);
@@ -671,10 +671,10 @@ static uint8_t line_pt_classify(ctx_t *c, lumiv_t pts, unsigned n_expanded, bool
             seen += count;
             continue;
         }
-        lumiv_t each = lumiv_get(item, LUMIK_EACH);
-        if (!lumiv_is_obj(each) || count == 0) continue;
-        n_dyn = line_pt_classify_each_axis(c, each, LUMIK_X, any_tick, n_dyn);
-        n_dyn = line_pt_classify_each_axis(c, each, LUMIK_Y, any_tick, n_dyn);
+        lumiv_t rep = lumiv_get(item, LUMIK_REPEAT);
+        if (!lumiv_is_obj(rep) || count == 0) continue;
+        n_dyn = line_pt_classify_repeat_axis(c, rep, LUMIK_X, any_tick, n_dyn);
+        n_dyn = line_pt_classify_repeat_axis(c, rep, LUMIK_Y, any_tick, n_dyn);
         seen += count;
     }
     return n_dyn;
@@ -701,7 +701,7 @@ static uint8_t line_pt_expr_store(line_draw_t *ld, uint8_t pt_idx, uint8_t count
         /* Ownership transfers into ld->pt_expr[] - the reference
          * line_pt_coord_expr() handed this caller is now that array
          * slot's, released by free_line_draw(), not here. `period_ms` is
-         * this run's own share of the `each` block's `period` (0 for a
+         * this run's own share of the `repeat` block's `period` (0 for a
          * plain point's own `{"expr":...}`, which has no `period` sibling
          * to read at all) - not part of the pool key, purely eval-time
          * context, same as `pt_idx`/`count`/`coord`. @req UI-44 */
@@ -738,11 +738,11 @@ static uint8_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, uns
             line_pt_put(ld, (uint8_t) seen, coord, 0.0);
             continue;
         }
-        /* A plain point's own `{"expr":...}` is never part of an `each`
+        /* A plain point's own `{"expr":...}` is never part of a `repeat`
          * block, so it has no `period` to read - `period_ms` stays 0
          * (`progress` resolves to 0.0 here; lumilangcheck.js refuses a
          * `progress` reference with no `period` sibling in scope at
-         * author time, same as an `each`'s own missing `period`).
+         * author time, same as a `repeat`'s own missing `period`).
          * @req UI-44 */
         uint32_t tick = lv_tick_get();
         pt_expr_lookup_ctx_t lc = { .axis = coord, .tick = tick, .period_ms = 0,
@@ -755,21 +755,21 @@ static uint8_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, uns
     return next_dyn;
 }
 
-/* One `each` block's own `count` points, from its ONE compiled x/y
+/* One `repeat` block's own `count` points, from its ONE compiled x/y
  * expression each, into src[seen .. seen+count) and, for either axis
  * that turned out dynamic, `ld->pt_expr[]`. One lookup context, its own
  * `axis` flipped between the x and y evaluation, rather than two
  * near-identical ones. Returns the updated `next_dyn`. @req UI-43 */
-static uint8_t line_pt_seed_each(ctx_t *c, line_draw_t *ld, lumiv_t each, unsigned seen,
-                                 unsigned count, uint8_t n_dyn, uint8_t next_dyn)
+static uint8_t line_pt_seed_repeat(ctx_t *c, line_draw_t *ld, lumiv_t rep, unsigned seen,
+                                   unsigned count, uint8_t n_dyn, uint8_t next_dyn)
 {
-    expr_pool_entry_t *ex = line_pt_coord_expr(c, lumiv_get(each, LUMIK_X), true);
-    expr_pool_entry_t *ey = line_pt_coord_expr(c, lumiv_get(each, LUMIK_Y), true);
+    expr_pool_entry_t *ex = line_pt_coord_expr(c, lumiv_get(rep, LUMIK_X), true);
+    expr_pool_entry_t *ey = line_pt_coord_expr(c, lumiv_get(rep, LUMIK_Y), true);
     /* ONE period for the whole block, shared by its x- and y-run alike
-     * (UI-44's own `need`: "one period per each block, not per-axis") -
+     * (UI-44's own `need`: "one period per repeat block, not per-axis") -
      * read once here, not duplicated per axis. 0: no `period` stated (a
      * document with no `progress` reference has no reason to). */
-    uint32_t period_ms = (uint32_t) lumiv_int(lumiv_get(each, LUMIK_PERIOD), 0);
+    uint32_t period_ms = (uint32_t) lumiv_int(lumiv_get(rep, LUMIK_PERIOD), 0);
     uint32_t tick = lv_tick_get();
     pt_expr_lookup_ctx_t lc = { .tick = tick, .period_ms = period_ms,
                                 .inner = ctx_expr_lookup, .inner_user = (void *) c };
@@ -789,7 +789,7 @@ static uint8_t line_pt_seed_each(ctx_t *c, line_draw_t *ld, lumiv_t each, unsign
 
 /* Pass 2: every point of the expanded array into src[], and every
  * dynamic RUN also into `ld->pt_expr[]` (sized to `n_dyn` by the caller) -
- * `line_pt_seed_literal()`/`_each()` do the two item shapes. Returns how
+ * `line_pt_seed_literal()`/`_repeat()` do the two item shapes. Returns how
  * many runs it actually stored - matches `n_dyn` unless `ld->pt_expr` is
  * NULL (the allocation failed). @req UI-43 */
 static uint8_t line_pt_seed(ctx_t *c, line_draw_t *ld, lumiv_t pts, unsigned n_expanded,
@@ -806,9 +806,9 @@ static uint8_t line_pt_seed(ctx_t *c, line_draw_t *ld, lumiv_t pts, unsigned n_e
             seen += count;
             continue;
         }
-        lumiv_t each = lumiv_get(item, LUMIK_EACH);
-        if (!lumiv_is_obj(each) || count == 0) continue;
-        next_dyn = line_pt_seed_each(c, ld, each, seen, count, n_dyn, next_dyn);
+        lumiv_t rep = lumiv_get(item, LUMIK_REPEAT);
+        if (!lumiv_is_obj(rep) || count == 0) continue;
+        next_dyn = line_pt_seed_repeat(c, ld, rep, seen, count, n_dyn, next_dyn);
         seen += count;
     }
     return next_dyn;
@@ -865,7 +865,7 @@ static void build_line_rotate(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
 static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *ld)
 {
     lumiv_t pts = P(c, node, LUMIK_POINTS);
-    /* Expanded (literal entries + every `each.count`); a second clamp against
+    /* Expanded (literal entries + every `repeat.count`); a second clamp against
      * n_alloc, so a mismatch truncates a render, never overflows. @req UI-32 */
     unsigned n = lumiv_is_arr(pts) ? line_pt_expand_count(pts) : 0;
     if (n > ld->n_alloc) n = ld->n_alloc;

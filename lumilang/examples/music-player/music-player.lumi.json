@@ -164,7 +164,7 @@
                     },
                     "points": [
                       {
-                        "each": {
+                        "repeat": {
                           "count": 15,
                           "x": {
                             "expr": "50% + (42%+8%*cos(i*180))*cos(i*25.7143)"

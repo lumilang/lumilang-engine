@@ -30,7 +30,7 @@ def _lbl(style, text, **extra):
 def _rays():
     # 2N+1 points (closing repeat) must fit LUMILANG_POINTS_MAX_EXPANDED (16).
     step = 360.0 / (RAY_COUNT * 2)
-    pts = {"each": {"count": RAY_COUNT * 2 + 1,
+    pts = {"repeat": {"count": RAY_COUNT * 2 + 1,
                       "x": {"expr": "50%% + (42%%+8%%*cos(i*180))"
                                     "*cos(i*%g)" % step},
                       "y": {"expr": "50%% + (42%%+8%%*cos(i*180))"

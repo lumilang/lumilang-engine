@@ -159,7 +159,7 @@
       "height": 100,
       "points": [
        {
-        "each": {
+        "repeat": {
          "count": 2,
          "x": {
           "expr": "i*100"

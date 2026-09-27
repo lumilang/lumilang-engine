@@ -298,7 +298,7 @@ def test_route(tmp):
              "output")
 
 
-# --- UI-43: mixed literal/each points, general fill, decoupled colour, -----
+# --- UI-43: mixed literal/repeat points, general fill, decoupled colour, -----
 # --- box-aware unit suffixes ------------------------------------------------
 
 def doc_each(count=6):
@@ -306,16 +306,16 @@ def doc_each(count=6):
     tank's own shape, without the tank. @req UI-43"""
     node = {"type": "line", "id": "ln", "width": 60, "height": 60,
             "points": [[0, 100],
-                       {"each": {"count": count,
+                       {"repeat": {"count": count,
                                  "x": {"expr": "i/(total-1)*100"},
                                  "y": {"expr": "20 + i*5"}}},
                        [100, 100]]}
     return box_doc(node, "each_probe", w=60, h=60)
 
 
-def test_points_each(tmp):
-    """A `points` array mixing literal entries with an `each` block draws a
-    different picture for a different `each.count`, and lumilangcheck accepts
+def test_points_repeat(tmp):
+    """A `points` array mixing literal entries with a `repeat` block draws a
+    different picture for a different `repeat.count`, and lumilangcheck accepts
     it - the shared-formula, compiled-once case. @req UI-43"""
     base = render(tmp, "each_base", doc_each())
     other = render(tmp, "each_other", doc_each(count=3))
@@ -324,8 +324,8 @@ def test_points_each(tmp):
     if base is None or other is None:
         return
     if base == other:
-        fail("two different `each.count` values drew the same "
-             "framebuffer; the renderer is not expanding the each block")
+        fail("two different `repeat.count` values drew the same "
+             "framebuffer; the renderer is not expanding the repeat block")
 
 
 def doc_fill(points, fill_color="danger", line_color="outline", w=80, h=80):
@@ -693,7 +693,7 @@ def main():
         test_needle(tmp)
         test_trend(tmp)
         test_route(tmp)
-        test_points_each(tmp)
+        test_points_repeat(tmp)
         test_fill_general(tmp)
         test_fill_decoupled_color(tmp)
         test_no_default_unit(tmp)

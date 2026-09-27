@@ -89,7 +89,7 @@ evaluator, deliberately not wired in). That earlier branch built the
 closest honest approximation instead — a static, Python-precomputed
 8-point ripple frozen at generation time, stroked over a plain `bar`'s
 fill. UI-43 closes both real gaps for real: a `points` array may mix
-ordinary `[x, y]` literals with an `each` block that expands to `count`
+ordinary `[x, y]` literals with a `repeat` block that expands to `count`
 points from one compiled expression per axis, classified into exactly one
 of three re-evaluation triggers (plus a fourth, a box-resize retrigger, for
 an expression that reads only a box-relative unit suffix), and `fill_color`

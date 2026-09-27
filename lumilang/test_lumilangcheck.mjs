@@ -142,9 +142,9 @@ function testStructuredFindings() {
 function testExpressionContexts() {
   const line = (points) => ({ lumilang: 1, id: "t", root: { type: "line", width: 100, height: 100, points } });
   const errs = (d) => fc.check(d).filter((f) => f.severity === "error").map(fc.line);
-  const each = { each: { count: 4, period: 1000, x: { expr: "i * 10 + progress * 5" }, y: { expr: "50% + 2vw" } } };
-  if (errs(line([each, [0, 0]])).length) fail(`\`progress\` in a points each block with a period is valid: ${errs(line([each, [0, 0]]))}`);
-  if (!errs(line([[{ expr: "progress * 100" }, 0], [0, 0]])).some((m) => m.includes("only an `each` block's `period` binds"))) {
+  const rep = { repeat: { count: 4, period: 1000, x: { expr: "i * 10 + progress * 5" }, y: { expr: "50% + 2vw" } } };
+  if (errs(line([rep, [0, 0]])).length) fail(`\`progress\` in a points repeat block with a period is valid: ${errs(line([rep, [0, 0]]))}`);
+  if (!errs(line([[{ expr: "progress * 100" }, 0], [0, 0]])).some((m) => m.includes("only a `repeat` block's `period` binds"))) {
     fail("`progress` in a plain points coordinate is refused");
   }
   const bound = (expr) => errs({ lumilang: 1, id: "t", root: { type: "box", height: { expr } } });

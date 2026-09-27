@@ -186,7 +186,7 @@ static const uint8_t lumilang_word_key[N_WORDS] = {
     LUMIK_PERIOD,
     LUMIK_POINTS,
     LUMIK_RADIUS,
-    LUMIK_UNKNOWN,
+    LUMIK_REPEAT,
     LUMIK_ROTATE,
     LUMIK_SCROLL,
     LUMIK_UNKNOWN,
@@ -810,6 +810,7 @@ static const uint8_t lumilang_key_word[LUMIK__COUNT] = {
     [LUMIK_RADIUS] = 110,
     [LUMIK_ANGLE] = 63,
     [LUMIK_PERIOD] = 108,
+    [LUMIK_REPEAT] = 111,
 };
 
 static const uint8_t lumilang_value_word[LUMIVV__COUNT] = {
