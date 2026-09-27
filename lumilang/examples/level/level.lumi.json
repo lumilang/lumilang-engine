@@ -1,0 +1,71 @@
+{
+  "lumilang": 1,
+  "id": "level",
+  "root": {
+    "type": "row",
+    "width": "fill",
+    "height": "fill",
+    "padding": "3mm",
+    "gap": "4mm",
+    "align": "center",
+    "justify": "center",
+    "children": [
+      {
+        "type": "box",
+        "id": "tank",
+        "width": "16mm",
+        "height": "fill",
+        "padding": "1mm",
+        "style": { "background_color": "surface_2", "border_radius": "2mm" },
+        "drag": { "y": { "set": "lvl", "min": 0, "max": 100, "step": 5, "direction": "to_top" } },
+        "on": { "drag_end": "tank.level" },
+        "children": [
+          {
+            "type": "box",
+            "id": "water",
+            "width": "fill",
+            "height": { "expr": "lvl * 1%" },
+            "at": { "x": 50, "y": { "expr": "100 - lvl / 2" } },
+            "style": {
+              "background_color": "water",
+              "border_radius": "1.5mm",
+              "states": { "dragging": { "background_color": "accent" } }
+            }
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "gap": "1mm",
+        "children": [
+          {
+            "type": "label",
+            "id": "title",
+            "style": { "font": "label", "color": "muted" },
+            "text": "Fill to"
+          },
+          {
+            "type": "row",
+            "width": "hug",
+            "gap": "0.5mm",
+            "align": "end",
+            "children": [
+              {
+                "type": "label",
+                "id": "lvl_txt",
+                "style": { "font": "numeral" },
+                "text": { "$": "lvl" }
+              },
+              {
+                "type": "label",
+                "id": "unit",
+                "style": { "font": "title", "color": "muted" },
+                "text": "%"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

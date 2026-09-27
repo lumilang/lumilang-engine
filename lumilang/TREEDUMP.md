@@ -58,6 +58,7 @@ shape), the inputs to rules 14 and 18. One file describes one whole case.
 | **`gesture`** | **yes** | `"exclude"` where the node claimed a system gesture strip back, `""` otherwise |
 | `note` | no | the document's stated exemption, if it carries one |
 | `emit_hold` | yes | the verb the node emits on a long press, `""` for none |
+| `drag` | yes | `true` on a node carrying a `drag` (UI-57), absent otherwise: a target whose action is the finger's |
 | `snap` | yes | `"child"` where a scrolling node settles on a child boundary, `""` otherwise |
 | `layer` | yes | the document layer (`SPEC.md` §11) the node belongs to, `""` on the base document |
 | `cols` | yes | on a container laid out as a grid (`SPEC.md` §3): how many columns it has, `0` on everything else |

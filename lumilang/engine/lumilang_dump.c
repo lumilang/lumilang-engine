@@ -223,7 +223,7 @@ static void dump_node(lv_obj_t *obj, int depth, bool tmpl)
            "\"enabled\":%s,\"emit\":\"%s\",\"emit_change\":\"%s\","
            "\"scroll\":\"%s\",\"scrollbar\":%s,\"gesture\":\"%s\","
            "\"layer\":\"%s\",\"note\":\"%s\",\"snap\":\"%s\","
-           "\"emit_hold\":\"%s\"%s,\"fg\":\"#%02x%02x%02x\","
+           "\"emit_hold\":\"%s\"%s%s,\"fg\":\"#%02x%02x%02x\","
            "\"bg\":\"#%02x%02x%02x\",\"bg2\":\"#%02x%02x%02x\","
            "\"font\":\"%s\"%s}\n",
            tmpl ? "@@TW" : "@@W", esc_name, widget_type(obj), depth,
@@ -239,6 +239,8 @@ static void dump_node(lv_obj_t *obj, int depth, bool tmpl)
            /* A knowing claim on a gesture strip (USER_1). @req UI-4 */
            lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_1) ? "exclude" : "",
            s_layer, esc_note, snap, hold ? hold : "", grid,
+           /* The finger's to drag: an action, not an inert blocker. @req UI-57 */
+           lumilang_node_is_drag(obj) ? ",\"drag\":true" : "",
            fg.red, fg.green, fg.blue, bg.red, bg.green, bg.blue,
            bg2.red, bg2.green, bg2.blue, font, live);
 

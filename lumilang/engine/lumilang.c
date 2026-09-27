@@ -560,7 +560,7 @@ static void patch_line_rotate(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *
 static void patch_text_value(lumip_entry_t *e, lumiv_t v, int *moved)
 {
     char tb[LUMILANG_TEXT_MAX];
-    const char *str = label_text(v, tb, sizeof tb);
+    const char *str = label_text(v, lumiv_of(s_doc_owned, e->binding), tb, sizeof tb);
     if (!str) str = "";
     if (strcmp(lv_label_get_text(e->obj), str)) {
         lv_label_set_text(e->obj, str);

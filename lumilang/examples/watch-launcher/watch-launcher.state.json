@@ -19,5 +19,6 @@
     "app.alarms",
     "app.lights"
   ],
-  "time": "10:09"
+  "time": "10:09",
+  "spin": 0
 }

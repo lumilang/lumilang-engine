@@ -897,7 +897,9 @@ snapped value moved; `on.drag_end` reports the snapped absolute value on
 release, the one the server acts on; `on.drag_cancel` reports the value
 restored when the drag is taken away (a scroll, a system gesture, a
 rebuild). Each report's `from` is the part's `set` key and its value the
-document's own number. A server value for a key the finger holds is kept
+document's own number. While the finger moves, a label bound to the key
+reads the value a release would report, snapped to `step`, and positions
+bound to it move smoothly. A server value for a key the finger holds is kept
 back until release, and after it the local value stays until the server
 sends a changed one. The node is in the `dragging` interaction state
 while the finger moves it. A reflective or 1-bit panel computes the value

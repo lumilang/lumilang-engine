@@ -583,3 +583,23 @@ static bool apply_drag(ctx_t *c, lv_obj_t *o, lumiv_t node)
     c->in_drag = true;
     return outer;
 }
+
+bool lumilang_node_is_drag(lv_obj_t *obj)
+{
+    return event_dsc_of(obj, drag_cb) != NULL;
+}
+
+/* A label bound to a key the finger is dragging reads the value a release
+ * would report, snapped, while the positions bound to it move smoothly. @req UI-57 */
+static bool drag_readout(lumiv_t binding, double v, char *buf, size_t cap)
+{
+    unsigned len = 0;
+    const char *k = state_binding(binding) ? lumiv_span(lumiv_get(binding, LUMIK__), &len) : NULL;
+    for (int i = 0; k && s_drag.obj && i < s_drag.n; i++) {
+        const drag_axis_t *a = &s_drag.axis[i];
+        if (!(a->step > 0.0) || strlen(s_drag.key[i]) != len || memcmp(s_drag.key[i], k, len)) continue;
+        snprintf(buf, cap, "%.6g", drag_snap(a, v));
+        return true;
+    }
+    return false;
+}

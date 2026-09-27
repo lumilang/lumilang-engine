@@ -154,6 +154,8 @@ void lumilang_node_verbs(lv_obj_t *obj, const char **tap, const char **change);
 /* And the verb `on.hold` emits, kept apart so the two-pointer reader above
  * did not have to change shape for a third verb. */
 const char *lumilang_node_hold_verb(lv_obj_t *obj);
+/* Whether the node carries a `drag`: its action is the finger's. @req UI-57 */
+bool lumilang_node_is_drag(lv_obj_t *obj);
 
 /* The node's stated exemption, or NULL for a node that carries none.
  *

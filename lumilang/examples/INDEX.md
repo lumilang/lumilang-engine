@@ -126,7 +126,20 @@ this and see what it looks like".
   under TOUCH.md's 7 mm floor with a stated `note` - eight fit about 4 mm
   each on either round panel. `test_launcher.py` grades it with `uicheck` at
   240x240/265 dpi and 466x466/461 dpi; `test_tap.mjs` taps every button
-  through `render.wasm` and checks the verb it emits.
+  through `render.wasm` and checks the verb it emits. A relative `angle`
+  drag on the ring spins it (`spin` joins every angle, UI-57), settling one
+  app per step, and a tap still opens the app it lands on.
+- `slider/` — a volume slider from three boxes: `drag.x` on the track
+  writes `vol` on the panel as the finger moves (UI-57), a fill sized
+  `vol * 1%` (UI-55) and a thumb placed with `at` follow, the thumb lights
+  through `states.dragging`, and `on.drag_end` reports the snapped value.
+- `level/` — a vertical tank level: `drag.y` growing `to_top`, the water a
+  percentage height stood on the floor with `at`.
+- `xy-pad/` — a camera aim pad: `drag.x` and `drag.y` write `pan` and `tilt`
+  from one finger over their own ranges, and the puck's `at` inverts them.
+- `knob/` — a thermostat knob: `drag.angle` over a 270-degree gesture range
+  onto 16-30 °C in 0.5 steps, the ring an `arc`, the dot's `at` the inverse
+  mapping, a dead zone at the centre.
 - `music-player/` — an unconstrained design, not the house style, paired
   with a gap list of what a card this ambitious cannot build today: no
   image node, no polar positioning when it was drawn (the rays are one

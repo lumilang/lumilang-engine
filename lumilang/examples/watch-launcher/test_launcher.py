@@ -54,8 +54,8 @@ def main():
             print(f"{size} round @ {dpi} dpi: {len(names)} target(s), {len(errs)} error(s), "
                   f"{len(found) - len(errs)} advice")
             bad += [f"{size}: {e}" for e in errs]
-            if names != sorted(f"app_{i}" for i in range(n)):
-                bad.append(f"{size}: targets {names}, want app_0..app_{n - 1}")
+            if names != sorted([f"app_{i}" for i in range(n)] + ["ring"]):
+                bad.append(f"{size}: targets {names}, want app_0..app_{n - 1} and the ring's drag")
     reach = glyphcheck.Check().reach("icon")
     missing = [f"U+{ord(c):04X}" for c in json.loads(STATE.read_text())["icons"] if ord(c) not in reach]
     if missing:

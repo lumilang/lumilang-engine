@@ -274,6 +274,7 @@ static void local_clear(void);
 static void local_on_server(const luminode_doc_t *st);
 static bool drag_claimed_tap(void);
 static bool apply_drag(ctx_t *c, lv_obj_t *o, lumiv_t node);
+static bool drag_readout(lumiv_t binding, double v, char *buf, size_t cap);
 
 /* A state key: the device's own value first, then the server's. */
 static inline lumiv_t state_get(lumiv_t state, const char *name, unsigned len)

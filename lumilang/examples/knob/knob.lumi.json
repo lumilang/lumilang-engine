@@ -1,0 +1,82 @@
+{
+  "lumilang": 1,
+  "id": "knob",
+  "root": {
+    "type": "col",
+    "width": "fill",
+    "height": "fill",
+    "padding": "2mm",
+    "align": "center",
+    "justify": "center",
+    "children": [
+      {
+        "type": "box",
+        "id": "sp",
+        "width": "34mm",
+        "height": "34mm",
+        "padding": 0,
+        "drag": {
+          "angle": {
+            "set": "sp",
+            "min": 16,
+            "max": 30,
+            "step": 0.5,
+            "min_angle": 135,
+            "max_angle": 45
+          }
+        },
+        "on": { "drag_end": "heat.setpoint" },
+        "children": [
+          {
+            "type": "arc",
+            "id": "ring",
+            "width": "fill",
+            "height": "fill",
+            "style": {
+              "arc_width": "2mm",
+              "arc_color": "heat",
+              "track_color": "surface_3",
+              "from": 135,
+              "to": 45,
+              "arc_knob": false
+            },
+            "value": { "$": "sp", "min": 16, "max": 30 }
+          },
+          {
+            "type": "box",
+            "id": "dot",
+            "width": "5mm",
+            "height": "5mm",
+            "at": { "radius": 47, "angle": { "expr": "135 + (sp - 16) / 14 * 270" } },
+            "style": {
+              "background_color": "fg",
+              "border_radius": "2.5mm",
+              "states": { "dragging": { "background_color": "heat" } }
+            }
+          },
+          {
+            "type": "row",
+            "id": "readout",
+            "gap": "0.5mm",
+            "align": "start",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "label",
+                "id": "sp_txt",
+                "style": { "font": "numeral" },
+                "text": { "$": "sp" }
+              },
+              {
+                "type": "label",
+                "id": "unit",
+                "style": { "font": "label", "color": "muted" },
+                "text": "°C"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

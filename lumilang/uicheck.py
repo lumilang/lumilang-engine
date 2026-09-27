@@ -85,20 +85,16 @@ class Widget:
         self.emit = d.get("emit") or ""
         self.emit_change = d.get("emit_change") or ""
         self.note = d.get("note") or ""
-        # "" | "x" | "y" | "xy". A dump that predates scrolling says nothing,
-        # and nothing is the right answer for it: every container in it was
-        # pinned, so every check below computes exactly what it computed
-        # before these fields existed.
-        # Which way this node moves, and whether it says so. The one fact no
-        # geometry carries: outside a pinned container is clipped, outside a
-        # scrolling one is below the fold, and the coordinates are identical.
-        # @req UI-5
+        # "" | "x" | "y" | "xy": which way this node moves, the one fact no
+        # geometry carries - outside a pinned container is clipped, outside a
+        # scrolling one below the fold. Absent in older dumps: pinned. @req UI-5
         self.scroll = d.get("scroll") or ""
         self.scrollbar = bool(d.get("scrollbar", False))
         # A long press is a target's action as much as a tap is; the edge
         # pill's whole second function is one. Absent from older dumps, and
         # absent means none.
         self.emit_hold = d.get("emit_hold") or ""
+        self.drag = bool(d.get("drag"))   # its action is the finger's (UI-57)
         # "child" for a scrolling container that settles on a child boundary.
         self.snap = d.get("snap") or ""
         # "screen" or "top": which of the display's layers this widget is on.
@@ -273,7 +269,7 @@ class Widget:
         thereby forgiven — check_inert_clickable is where they answer for
         themselves, and it is the mechanical form of TOUCH.md rule 2.
         """
-        return self.live and bool(self.emit or self.emit_change or self.emit_hold)
+        return self.live and bool(self.emit or self.emit_change or self.emit_hold or self.drag)
 
     def visible_rect(self, panel):
         """The rect after every ancestor has clipped it, and then the screen.
@@ -1338,7 +1334,8 @@ def check_round(s):
     cx, cy = s.panel.w / 2.0, s.panel.h / 2.0
     rad = min(cx, cy)
     for w in s.targets:
-        if s.folded(w):
+        # A drag reads the finger wherever the glass lets it land (UI-57).
+        if s.folded(w) or w.drag:
             continue
         vx, vy, vw, vh = w.visible_rect(s.panel)
         if vw <= 0 or vh <= 0:

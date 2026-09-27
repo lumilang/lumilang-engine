@@ -1180,10 +1180,11 @@ static void label_max_lines(lv_obj_t *o, int32_t n)
 
 /* A label's bound text: a string as it is, a number as its shortest decimal
  * - a dragged 22.5 reads "22.5" while the finger is down. @req UI-57 */
-static const char *label_text(lumiv_t v, char *buf, size_t cap)
+static const char *label_text(lumiv_t v, lumiv_t binding, char *buf, size_t cap)
 {
     if (lumiv_is_str(v)) return lumiv_text(v, buf, cap);
     if (!lumiv_is_num(v)) return NULL;
+    if (drag_readout(binding, lumiv_dbl(v), buf, cap)) return buf;
     snprintf(buf, cap, "%.6g", lumiv_dbl(v));
     return buf;
 }
@@ -1229,7 +1230,7 @@ static void build_text(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
     char tb[LUMILANG_TEXT_MAX];
     const char *str = has_str ? lumiv_text(sv, tb, sizeof tb) : NULL;
     if (t == LUMIVV_LABEL) {
-        str = label_text(sv, tb, sizeof tb);
+        str = label_text(sv, txt, tb, sizeof tb);
         build_label_text(c, o, node, txt, str);
     } else if (str) {
         /* The one place a child is positioned rather than flowed. */

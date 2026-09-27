@@ -3,7 +3,9 @@
 buttons on a ring from one `repeat` node (UI-51), each placed with `at` at
 `{"radius": R, "angle": i*360/total}` and labelled and wired from
 `repeat.binding` - an icon array and a verb array - with the time in the
-middle.
+middle. A relative `angle` drag on the ring (UI-57) spins it: `spin` joins
+each button's angle, snaps to one app per step on release, and a tap still
+opens the app it lands on.
 
 Every size is a percentage of the ring's `fill` box, so the picture is the
 same at any density; what that means for a finger is in NOTES.md.
@@ -42,6 +44,10 @@ def build_doc():
         "id": "watch_launcher",
         "root": {
             "type": "box", "id": "ring", "width": "fill", "height": "fill", "padding": 0,
+            # purely local: nothing reports a spin, the server hears the tap
+            "drag": {"mode": "relative",
+                     "angle": {"set": "spin", "min": 0, "max": 360, "step": 360 // len(APPS),
+                               "cyclic": True, "ease": {"duration": 200}}},
             "children": [
                 {
                     "type": "repeat", "count": len(APPS),
@@ -51,7 +57,7 @@ def build_doc():
                          "style": {"font": "icon", "border_radius": 256, "background_color": "surface_2",
                                    "color": "fg"},
                          "width": BUTTON, "height": BUTTON, "text": {"$": "icon"},
-                         "at": {"radius": RADIUS, "angle": {"expr": "i*360/total"}},
+                         "at": {"radius": RADIUS, "angle": {"expr": "i*360/total + spin"}},
                          "on": {"tap": {"emit": {"$": "verb"}}},
                          "note": NOTE},
                     ],
@@ -67,6 +73,7 @@ STATE = {
     "icons": [icon for icon, _ in APPS],
     "verbs": [verb for _, verb in APPS],
     "time": "10:09",
+    "spin": 0,
 }
 
 

@@ -7,7 +7,7 @@ for a round panel.
 
 - **One template, eight buttons.** A single `repeat` node holds one button;
   `i` and `total` place each copy with `at` at
-  `{"radius": 37, "angle": {"expr": "i*360/total"}}`, upright, from the
+  `{"radius": 37, "angle": {"expr": "i*360/total + spin"}}`, upright, from the
   centre of a `fill` box.
 - **Each copy says and does something different.** `repeat.binding` names
   two string arrays, `icons` and `verbs`; each button's `text` and its tap's
@@ -16,6 +16,10 @@ for a round panel.
 - **Sizes are shares of the ring.** Button and radius are percentages of the
   box, so the ring keeps its shape on any round panel; the time sits at
   `at: [50, 50]` inside it.
+- **The ring spins under a finger.** A relative `angle` drag on the ring
+  writes `spin`, which every button's angle adds; the ring turns with the
+  finger and settles on one app per 45 degrees when it lifts. A tap on a
+  button still opens it; a turn that starts on one does not.
 - **The buttons are under the 7 mm touch floor, and say so.** Eight targets
   with 2 mm between them fit about 3.8 mm each on a 240x240 1.28" round
   panel and 4.4 mm on a 466x466 1.43" one. A `note` on the button states the
@@ -24,8 +28,8 @@ for a round panel.
 
 ## What it costs
 
-Measured directly: 3,104 B live / 3,886 B at its peak of this document's
-own memory, plus 17,784 B used / 19,128 B at its own high-water mark of
+Measured directly: 2,992 B live / 4,457 B at its peak of this document's
+own memory, plus 17,864 B used / 19,208 B at its own high-water mark of
 LVGL's shared pool.
 
 ## Look at
