@@ -9,7 +9,7 @@ whoever writes a `.lumi.json`, generators included). The schema
 snake_case, which `tools/lumilanggen.py` builds the firmware word table from
 and holds the schema to, FMT-4), `motion.json` and `route.json` live in
 `../lumilang-tools/packages/lumilangcheck/`, the `@lumilang/check`
-package (WEB-15); `tools/lumilang_rename.py` rewrites a document from the old
+package (WEB-15) - a git submodule, `git submodule update --init lumilang-tools` after a clone, done by every lab at start; `tools/lumilang_rename.py` rewrites a document from the old
 names (#905); `lumilang-format` formats one, XML or JSON, with the code the LSP
 and the docs editor's Format run, and every example's `generate.py` writes through it (WEB-14); `GAPS.md` what was considered and not built — refused,
 deferred, or intentionally excluded, and why — with pointers to the issues
