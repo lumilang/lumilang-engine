@@ -137,9 +137,11 @@ this and see what it looks like".
   percentage height stood on the floor with `at`.
 - `xy-pad/` — a camera aim pad: `drag.x` and `drag.y` write `pan` and `tilt`
   from one finger over their own ranges, and the puck's `at` inverts them.
-- `knob/` — a thermostat knob: `drag.angle` over a 270-degree gesture range
+- `thermostat/` — a thermostat: `drag.angle` over a 270-degree gesture range
   onto 16-30 °C in 0.5 steps, the ring an `arc`, the dot's `at` the inverse
-  mapping, a dead zone at the centre.
+  mapping, a dead zone at the centre; + and - keys whose `set` computes
+  `clamp(sp ± 0.5, 16, 30)` on the panel, an `emit` beside it reporting the
+  value, and a `states.pressed` look.
 - `mixer/` — a mixing desk's EQ knob and channel fader: `drag.angle` over
   300 degrees onto -12..+12 dB in 0.5 steps, read by an indicator `line`
   whose `rotate` binds the value, and `drag.y` placing a fader cap with

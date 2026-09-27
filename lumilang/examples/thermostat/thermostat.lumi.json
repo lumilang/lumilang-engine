@@ -1,11 +1,25 @@
 {
   "lumilang": 1,
-  "id": "knob",
+  "id": "thermostat",
+  "classes": {
+    "step": {
+      "width": "10mm",
+      "height": "10mm",
+      "align": "center",
+      "justify": "center",
+      "background_color": "surface_2",
+      "color": "fg",
+      "border_radius": "5mm",
+      "states": { "pressed": { "background_color": "surface_3" } }
+    },
+    "glyph": { "font": "icon" }
+  },
   "root": {
-    "type": "col",
+    "type": "row",
     "width": "fill",
     "height": "fill",
     "padding": "2mm",
+    "gap": "3mm",
     "align": "center",
     "justify": "center",
     "children": [
@@ -14,7 +28,7 @@
         "id": "sp",
         "width": "34mm",
         "height": "34mm",
-        "padding": 0,
+        "padding": "1.5mm",
         "drag": {
           "angle": {
             "set": "sp",
@@ -74,6 +88,39 @@
                 "text": "°C"
               }
             ]
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "id": "keys",
+        "height": "fill",
+        "gap": "3mm",
+        "justify": "center",
+        "children": [
+          {
+            "type": "row",
+            "id": "up",
+            "class": "step",
+            "on": {
+              "tap": {
+                "set": { "sp": { "expr": "clamp(sp + 0.5, 16, 30)" } },
+                "emit": "heat.setpoint"
+              }
+            },
+            "children": [{ "type": "label", "class": "glyph", "text": "" }]
+          },
+          {
+            "type": "row",
+            "id": "down",
+            "class": "step",
+            "on": {
+              "tap": {
+                "set": { "sp": { "expr": "clamp(sp - 0.5, 16, 30)" } },
+                "emit": "heat.setpoint"
+              }
+            },
+            "children": [{ "type": "label", "class": "glyph", "text": "" }]
           }
         ]
       }
