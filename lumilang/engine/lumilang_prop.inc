@@ -275,6 +275,7 @@ typedef enum {
     LUMIP_AT,          /* an `at` that reads state: placed again, @req UI-55    */
     LUMIP_VALUE_LINE_ROTATE,   /* a shape's `rotate` that reads state, @req UI-50 */
     LUMIP_DISABLED,    /* LV_STATE_DISABLED                                     */
+    LUMIP_CHECKED,     /* LV_STATE_CHECKED, @req UI-56                          */
     LUMIP_COND,        /* structural: this must resolve the same way again      */
 } lumip_kind_t;
 
@@ -443,7 +444,8 @@ static bool lumip_kind_in_scope(lumip_kind_t k)
  * (entry_enter() in lumilang.c); anim_target is theirs to pack it in. */
 static bool lumip_kind_scoped(lumip_kind_t k)
 {
-    return k == LUMIP_TEXT || k == LUMIP_TEXT_SUB || k == LUMIP_DISABLED || k == LUMIP_COND;
+    return k == LUMIP_TEXT || k == LUMIP_TEXT_SUB || k == LUMIP_DISABLED || k == LUMIP_CHECKED
+        || k == LUMIP_COND;
 }
 
 /* NULL when this build records nothing - do not write past a refusal. */

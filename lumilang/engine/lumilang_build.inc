@@ -1758,13 +1758,27 @@ static void apply_id(ctx_t *c, lv_obj_t *o, lumiv_t node)
 
 /* The dump reports `enabled:false`, so uicheck can tell a control that is off
  * from one that is broken. A value, not structure: patched, never rebuilt. */
+static void apply_state_flag(ctx_t *c, lv_obj_t *o, lumiv_t v, lv_state_t state, lumip_kind_t k)
+{
+    bool on = lumiv_ok(v) && (lumiv_is_true(v) || truthy(c, v));
+    if (on) lv_obj_add_state(o, state);
+    if (state_binding(v)) lumip_add(c, o, v, k, on);
+    else flag_expr_rebuilds(c, v);
+}
+
 static void apply_disabled(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
-    lumiv_t dis = P(c, node, LUMIK_DISABLED);
-    bool is_disabled = lumiv_ok(dis) && (lumiv_is_true(dis) || truthy(c, dis));
-    if (is_disabled) lv_obj_add_state(o, LV_STATE_DISABLED);
-    if (state_binding(dis)) lumip_add(c, o, dis, LUMIP_DISABLED, is_disabled);
-    else flag_expr_rebuilds(c, dis);
+    apply_state_flag(c, o, P(c, node, LUMIK_DISABLED), LV_STATE_DISABLED, LUMIP_DISABLED);
+}
+
+/* Never LV_OBJ_FLAG_CHECKABLE: the server sets it, a tap only asks
+ * (USER_4 marks the node for on_tap). @req UI-56 */
+static void apply_checked(ctx_t *c, lv_obj_t *o, lumiv_t node)
+{
+    lumiv_t v = P(c, node, LUMIK_CHECKED);
+    if (!lumiv_ok(v)) return;
+    lv_obj_add_flag(o, LV_OBJ_FLAG_USER_4);
+    apply_state_flag(c, o, v, LV_STATE_CHECKED, LUMIP_CHECKED);
 }
 
 static void apply_layout(ctx_t *c, lv_obj_t *o, lumiv_t node, const node_kind_t *k, flow_t pflow)
@@ -1929,6 +1943,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
     apply_styles(c, o, node);
     set_clip_flag(o, k.hosts_children, c->clip_want);
     apply_disabled(c, o, node);
+    apply_checked(c, o, node);
 
     apply_layout(c, o, node, &k, pflow);
     apply_spacing(c, o, node, tstr);

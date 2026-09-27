@@ -485,10 +485,10 @@ static void patch_toggle_value(lumip_entry_t *e, int32_t v, int *moved)
     }
 }
 
-static void patch_disabled(lumip_entry_t *e, bool on, int *moved)
+static void patch_state(lumip_entry_t *e, lv_state_t state, bool on, int *moved)
 {
-    if (lv_obj_has_state(e->obj, LV_STATE_DISABLED) != on) {
-        lv_obj_set_state(e->obj, LV_STATE_DISABLED, on);
+    if (lv_obj_has_state(e->obj, state) != on) {
+        lv_obj_set_state(e->obj, state, on);
         (*moved)++;
     }
 }
@@ -620,7 +620,10 @@ static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
         patch_line_rotate(e, c, binding, moved);
         break;
     case LUMIP_DISABLED:
-        patch_disabled(e, entry_truthy(e, c, binding), moved);
+        patch_state(e, LV_STATE_DISABLED, entry_truthy(e, c, binding), moved);
+        break;
+    case LUMIP_CHECKED:
+        patch_state(e, LV_STATE_CHECKED, entry_truthy(e, c, binding), moved);
         break;
     default:
         patch_geometry(e, c, binding, moved);

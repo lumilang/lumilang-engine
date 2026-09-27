@@ -16,19 +16,26 @@ void lumilang_set_emit_cb(lumilang_emit_cb_t cb)
 }
 
 /* The callback pointer is the tag (event_user_data(), lumilang_internal.h). */
+static lumilang_value_cb_t s_value_cb;
+
+/* A node with `checked` also reports the value it asks for, !checked, and
+ * leaves the flip to the server's next state. @req UI-56 */
 static void on_tap(lv_event_t *e)
 {
     const char *emit = lv_event_get_user_data(e);
     lv_obj_t *obj = lv_event_get_target_obj(e);
     const char *id = (const char *) lv_obj_get_user_data(obj);
-    printf("@@FEV {\"verb\":\"%s\",\"from\":\"%s\"}\n", emit ? emit : "?", id ? id : "");
+    bool asks = lv_event_get_code(e) == LV_EVENT_CLICKED && lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_4);
+    int want = !lv_obj_has_state(obj, LV_STATE_CHECKED);
+    char val[16] = "";
+    if (asks) snprintf(val, sizeof val, ",\"value\":%d", want);
+    printf("@@FEV {\"verb\":\"%s\",\"from\":\"%s\"%s}\n", emit ? emit : "?", id ? id : "", val);
     fflush(stdout);
     if (s_emit_cb) {
         s_emit_cb(emit ? emit : "", id ? id : "");
     }
+    if (asks && s_value_cb) s_value_cb(emit ? emit : "", id ? id : "", want);
 }
-
-static lumilang_value_cb_t s_value_cb;
 
 void lumilang_set_value_cb(lumilang_value_cb_t cb)
 {

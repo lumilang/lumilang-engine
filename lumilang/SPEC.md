@@ -812,9 +812,24 @@ update is a few bytes. Any value property may be a **binding**:
 ```
 
 `{"$": "key"}` binds a state key. Comparison forms `eq`, `ne`, `gt`, `lt`, `ge`, `le`
-produce a boolean, for `hidden` and `disabled`, which also take an
+produce a boolean, for `hidden`, `disabled` and `checked`, which also take an
 expression: `"hidden": {"expr": "open == 0"}`. A bound `value`, `width`, `height`, `at` coordinate or
 `rotate`, or a repeat's `binding` entry, may also carry `ease` (§9).
+
+**`checked`** is a flag like `disabled` on any node but `toggle` (whose `value`
+is its checked): while true, its classes' `states.checked` body shows (§5).
+The server owns it. A tap does not flip it; it reports the node's verb with
+`value` set to the requested `!checked`, and the state that follows sets it,
+patched in place:
+
+```json
+{ "type": "row", "id": "lamp", "class": "chip", "checked": { "$": "lamp_on" },
+  "on": { "tap": "lamp.set" }, "children": [ { "type": "label", "text": "Lamp" } ] }
+```
+
+The pressed look acknowledges the tap inside 100 ms; an absolute value keeps a
+repeated tap idempotent, and an offline panel never shows a state that did not
+happen. The manifest feature is `checked`. @req UI-56
 
 State keys are declared by the server with a type and a default. **A restored
 document with no fresh state shows declared defaults, never a stale reading

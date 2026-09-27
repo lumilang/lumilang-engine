@@ -43,7 +43,8 @@
     "layers",
     "scale",
     "transition",
-    "swipe"
+    "swipe",
+    "checked"
   ],
   "fonts": [
     "caption",

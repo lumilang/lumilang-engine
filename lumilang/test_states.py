@@ -22,6 +22,7 @@ HERE = Path(__file__).resolve().parent
 BIN = HERE / "render_harness" / "build" / "render_harness"
 FAILS = []
 PRESSED = {"background_color": "accent", "color": "on_accent", "border_color": "ok"}
+CHECKED = {"background_color": "accent_container", "color": "on_accent_container"}
 DISABLED = {"background_color": "surface_1", "background_opacity": 40, "color": "muted", "border_color": "outline"}
 
 
@@ -41,7 +42,7 @@ def doc(key, extra=None, node=None):
 
 BASE = {"background_color": "surface_2", "color": "fg", "border_color": "outline", "border_width": 2,
         "border_radius": "1mm"}
-STYLED = {**BASE, "states": {"pressed": PRESSED, "disabled": DISABLED}}
+STYLED = {**BASE, "states": {"pressed": PRESSED, "disabled": DISABLED, "checked": CHECKED}}
 
 
 def render(tmp, name, document, *argv):
@@ -76,6 +77,8 @@ def main():
     tmp = Path(args.keep or tempfile.mkdtemp())
     tmp.mkdir(parents=True, exist_ok=True)
 
+    (tmp / "on.json").write_text('{"on": 1}')
+    (tmp / "off.json").write_text('{"on": 0}')
     rest = render(tmp, "rest", doc(STYLED))
     same(rest, render(tmp, "plain", doc(BASE)), "a resting node draws its base: the state bodies add nothing")
     held = render(tmp, "held", doc(STYLED), "--press", "k")
@@ -97,6 +100,14 @@ def main():
     inline = doc({}, node={"class": None, "style": STYLED})
     del inline["root"]["children"][0]["class"]
     same(render(tmp, "inline-held", inline, "--press", "k"), held, "an inline style's states draw as a class's")
+
+    # @req UI-56
+    on = render(tmp, "checked", doc(STYLED, node={"checked": {"$": "on"}}), "--state", str(tmp / "on.json"))
+    same(on, render(tmp, "checked-twin", doc({**BASE, **CHECKED})), "checked by state, the node draws its checked body")
+    same(render(tmp, "unchecked", doc(STYLED, node={"checked": {"$": "on"}}), "--state", str(tmp / "off.json")), rest,
+         "unchecked, the node draws its base")
+    same(render(tmp, "checked-held", doc(STYLED, node={"checked": True}), "--press", "k"), held,
+         "pressed beats checked (LVGL's precedence)")
 
     faded = {**BASE, "background_opacity": 30}
     same(render(tmp, "faded-danger", doc(faded, ["danger"])),

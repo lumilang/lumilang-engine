@@ -410,6 +410,17 @@ function testStates() {
   if (opa.some((f) => f.severity === "error")) fail("whole-object opacity is warned, not refused");
   const old = { ...MANIFEST, states: ["pressed"] };
   if (!says(fc.check(good, { manifest: old }), "device has no state 'checked'", "capability")) fail("a state the device lacks is refused");
+  // @req UI-56
+  const chk = doc({ states: { pressed: { color: "fg" }, checked: { color: "accent" } } }, { checked: { $: "on", eq: 1 } });
+  if (fc.check(chk, { manifest: MANIFEST }).some((f) => f.severity === "error")) fail("a bound `checked` is sendable");
+  const noChecked = { ...MANIFEST, features: MANIFEST.features.filter((f) => f !== "checked") };
+  if (!says(fc.check(chk, { manifest: noChecked }), "device has no 'checked'", "capability")) fail("a device without `checked` refuses it");
+  if (!kinds(fc.check({ lumilang: 1, id: "t", root: { type: "toggle", id: "t", checked: true } })).has("schema")) fail("`checked` on a toggle is refused (its value is its checked)");
+  if (!says(fc.check({ lumilang: 1, id: "s", root: { type: "slider", id: "s", checked: true, on: { change: "s.set" } } }), "beside `on.change`", "warn")) {
+    fail("`checked` beside `on.change` warns");
+  }
+  const frozen = fc.check({ lumilang: 1, id: "e", root: { type: "row", id: "r", checked: { expr: "tick % 2" } } });
+  if (!says(frozen, "bound 'checked' expression references 'tick'")) fail("a `checked` expression is checked like a `disabled` one");
   const older = { ...MANIFEST, style_keys: MANIFEST.style_keys.filter((k) => k !== "states") };
   if (!says(fc.check(good, { manifest: older }), "device has no style key 'states'", "capability")) fail("a device without states is refused");
 }
