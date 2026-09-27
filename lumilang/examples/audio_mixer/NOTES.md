@@ -14,10 +14,14 @@ fader along the bottom blending channels 1-2 (A) against 3-4 (B).
 - **Every key inside an instance is its own.** The fader in `ch1` writes
   `ch1.fader.v` and reports `ch1.fader.v.set` on release; the one in `ch2`
   writes `ch2.fader.v`. Nothing in the definition names a channel.
-- **Parameters with defaults.** `knob` takes `label`, a range `lo`/`hi`
-  defaulting to -12..+12 and a `mode` feeding its `arc_mode`: the EQ knob
-  passes `symmetrical`, so it lights from the middle. `label` has no default, so
-  a strip must give one.
+- **Parameters with defaults.** `knob` takes `label` and a range `lo`/`hi`
+  defaulting to -12..+12. `label` has no default, so a strip must give one.
+- **A knob drawn like a physical one.** Each knob is a fixed scale and one
+  `shapes` widget over a polar drag: its `binding` turns the value into
+  `turn`, the degrees the knob stands at, and every moving part reads it
+  through `rotate`. An eight-toothed star `polygon` is the knurled skirt;
+  a round cap and an accent pointer sit on it. The scale is one `ticks`
+  line that never moves: eleven marks over the 300-degree travel.
 - **A parameter may be an expression.** The cross fader writes `xf`; each
   strip receives it as `xfade`, `-0.8 * max(xf, 0)` for A and `0.8 *
   min(xf, 0)` for B, `xf` running -50 to 50, and its meter adds it to the
@@ -36,17 +40,22 @@ fader along the bottom blending channels 1-2 (A) against 3-4 (B).
 
 ## What it costs
 
-Measured directly: 32,710 B live / 32,730 B at its peak of this document's
-own memory, 22,588 B of it the parsed document, plus 46,688 B used /
-47,808 B at its own high-water mark of LVGL's shared pool. The same desk
-with each meter as ten widgets used 67,912 B of the pool. Written out per
-instance, the document takes 1,185 values (12,040 B on the panel) where the
-text with its components takes 396 (4,396 B). Five meters redraw every
-frame.
+Measured directly (lvglcmp, one build): 58,125 B live / 58,145 B at its
+peak of this document's own memory, 46,227 B of it the parsed document,
+plus 48,672 B used / 49,640 B at its own high-water mark of LVGL's shared
+pool. The same desk with each meter as ten widgets used 67,912 B of the
+pool. A component is written out once per instance, so the eight knobs
+cost eight times what one does: about 2.8 KB of heap each, the star
+~1.1 KB, the scale ~0.9 KB, the group and its binding ~0.7 KB, the
+pointer ~0.5 KB. A second star (sixteen teeth) cost another 8.6 KB, and a
+bolder min/centre/max line 3 KB of heap and 3.2 KB of pool. Five meters
+redraw every frame; a knob redraws only while it turns.
 
 ## Look at
 
 Four strips and a master, each meter lit to its fader: channel 3, at +4 dB,
-reaching yellow; channel 4, at -12 dB, low in green. The cross fader sits in
-the middle, so both groups play. Drag it to B and the meters of channels 1
-and 2 fall dark while 3 and 4 play on.
+reaching yellow; channel 4, at -12 dB, low in green. Each knob's pointer
+and knurling stand at its value: channel 1's gain a little right of the top
+mark, channel 3's EQ left of it. The cross fader sits in the middle, so
+both groups play. Drag it to B and the meters of channels 1 and 2 fall dark
+while 3 and 4 play on.

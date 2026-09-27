@@ -21,6 +21,9 @@ F_LO, F_HI = -60, 10
 XFADE = {"a": {"expr": "-0.8 * max(xf, 0)"}, "b": {"expr": "0.8 * min(xf, 0)"}}
 
 COMPACT_HIDES = {"compact": {"hidden": True}}
+# A knob's travel in degrees, centred on twelve o'clock (270): the drag, the scale and the turn all read it.
+TRAVEL = 300
+K_FROM, K_TO = 270 - TRAVEL // 2, (270 + TRAVEL // 2) % 360
 
 CLASSES = {
     "strip": {"background_color": "surface_1", "border_radius": "1.5mm", "padding": "1mm"},
@@ -33,19 +36,28 @@ CLASSES = {
 
 
 def knob():
-    """A 300-degree turn onto lo..hi, its value in the ring; `mode` symmetrical lights from the middle."""
+    """A turn onto lo..hi: a knurled skirt and pointer turning inside a fixed scale."""
+    # a star costs each of the eight instances ~1 KB of heap: one 8-tooth star, not two overlapped into 16
+    teeth = [{"radius": 41 if k % 2 else 35, "angle": k * 22.5} for k in range(16)]
+    skirt = {"type": "polygon", "points": teeth, "rotate": {"expr": "turn"}, "style": {"fill_color": "surface_3"}}
+    cap = {"type": "box", "width": "62%", "height": "62%",
+           "style": {"border_radius": 256, "background_color": "surface_2", "gradient_to": "surface_1",
+                     "gradient_direction": "to_bottom", "border_width": 1, "border_color": "outline"}}
+    pointer = {"type": "line", "points": [[50, 8], [50, 42]], "rotate": {"expr": "turn"},
+               "style": {"stroke_color": "accent", "stroke_width": "0.4mm"}}
+    dial = {"type": "shapes", "width": "fill", "height": "fill",
+            "binding": {"turn": {"expr": f"(v - lo) * {TRAVEL} / (hi - lo) - {TRAVEL // 2}"}}, "children": [skirt, cap, pointer]}
+    # eleven fixed marks in one widget; a bolder min/centre/max line cost 3 KB of heap and 3 KB of pool
+    scale = {"type": "line", "width": "fill", "height": "fill", "style": {"stroke_color": "muted", "stroke_width": 1},
+             "ticks": {"count": 11, "from": K_FROM, "to": K_TO, "inner": 44, "outer": 50}}
     box = {"type": "box", "id": "k", "width": "12mm", "height": "12mm", "padding": 0,
            "drag": {"angle": {"set": "v", "min": {"param": "lo"}, "max": {"param": "hi"}, "step": 0.5,
-                              "min_angle": 120, "max_angle": 60}},
-           "on": {"drag_end": "v.set"},
-           "children": [{"type": "arc", "id": "ring", "width": "fill", "height": "fill",
-                         "value": {"$": "v", "min": {"param": "lo"}, "max": {"param": "hi"}},
-                         "style": {"arc_width": "1.2mm", "from": 120, "to": 60, "arc_knob": False,
-                                   "arc_mode": {"param": "mode"}, "states": {"dragging": {"arc_color": "warn"}}}}]}
+                              "min_angle": K_FROM, "max_angle": K_TO}},
+           "on": {"drag_end": "v.set"}, "children": [scale, dial]}
     root = {"type": "col", "gap": "0.3mm", "align": "center",
             "children": [box, {"type": "label", "text": {"param": "label"},
                                        "style": {"font": "caption", "color": "muted", "text_align": "center"}}]}
-    return {"params": {"label": None, "lo": -12, "hi": 12, "mode": "normal"}, "root": root}
+    return {"params": {"label": None, "lo": -12, "hi": 12}, "root": root}
 
 
 def fader():
@@ -72,8 +84,7 @@ def channel_strip():
     root = {"type": "col", "class": "strip", "height": "fill", "gap": "1mm", "align": "center", "children": [
         {"type": "label", "class": "name", "width": "fill", "text": {"param": "label"}},
         # on a compact panel the knobs give their room to the fader and meter
-        {"type": "knob", "id": "gain", "label": "GAIN", "when": COMPACT_HIDES},
-        {"type": "knob", "id": "eq", "label": "EQ", "mode": "symmetrical", "when": COMPACT_HIDES},
+        *({"type": "knob", "id": k, "label": k.upper(), "when": COMPACT_HIDES} for k in ("gain", "eq")),
         {"type": "row", "width": "fill", "height": "fill", "gap": "1mm", "justify": "center", "children": [
             {"type": "fader", "id": "fader"},
             {"type": "vu_meter", "id": "vu", "db": level, "seed": {"param": "seed"}}]}]}

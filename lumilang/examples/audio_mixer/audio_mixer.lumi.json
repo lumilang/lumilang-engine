@@ -18,7 +18,7 @@
   },
   "components": {
     "knob": {
-      "params": { "label": null, "lo": -12, "hi": 12, "mode": "normal" },
+      "params": { "label": null, "lo": -12, "hi": 12 },
       "root": {
         "type": "col",
         "gap": "0.3mm",
@@ -43,19 +43,61 @@
             "on": { "drag_end": "v.set" },
             "children": [
               {
-                "type": "arc",
-                "id": "ring",
+                "type": "line",
                 "width": "fill",
                 "height": "fill",
-                "value": { "$": "v", "min": { "param": "lo" }, "max": { "param": "hi" } },
-                "style": {
-                  "arc_width": "1.2mm",
-                  "from": 120,
-                  "to": 60,
-                  "arc_knob": false,
-                  "arc_mode": { "param": "mode" },
-                  "states": { "dragging": { "arc_color": "warn" } }
-                }
+                "style": { "stroke_color": "muted", "stroke_width": 1 },
+                "ticks": { "count": 11, "from": 120, "to": 60, "inner": 44, "outer": 50 }
+              },
+              {
+                "type": "shapes",
+                "width": "fill",
+                "height": "fill",
+                "binding": { "turn": { "expr": "(v - lo) * 300 / (hi - lo) - 150" } },
+                "children": [
+                  {
+                    "type": "polygon",
+                    "points": [
+                      { "radius": 35, "angle": 0 },
+                      { "radius": 41, "angle": 22.5 },
+                      { "radius": 35, "angle": 45 },
+                      { "radius": 41, "angle": 67.5 },
+                      { "radius": 35, "angle": 90 },
+                      { "radius": 41, "angle": 112.5 },
+                      { "radius": 35, "angle": 135 },
+                      { "radius": 41, "angle": 157.5 },
+                      { "radius": 35, "angle": 180 },
+                      { "radius": 41, "angle": 202.5 },
+                      { "radius": 35, "angle": 225 },
+                      { "radius": 41, "angle": 247.5 },
+                      { "radius": 35, "angle": 270 },
+                      { "radius": 41, "angle": 292.5 },
+                      { "radius": 35, "angle": 315 },
+                      { "radius": 41, "angle": 337.5 }
+                    ],
+                    "rotate": { "expr": "turn" },
+                    "style": { "fill_color": "surface_3" }
+                  },
+                  {
+                    "type": "box",
+                    "width": "62%",
+                    "height": "62%",
+                    "style": {
+                      "border_radius": 256,
+                      "background_color": "surface_2",
+                      "gradient_to": "surface_1",
+                      "gradient_direction": "to_bottom",
+                      "border_width": 1,
+                      "border_color": "outline"
+                    }
+                  },
+                  {
+                    "type": "line",
+                    "points": [[50, 8], [50, 42]],
+                    "rotate": { "expr": "turn" },
+                    "style": { "stroke_color": "accent", "stroke_width": "0.4mm" }
+                  }
+                ]
               }
             ]
           },
@@ -182,13 +224,7 @@
             "label": "GAIN",
             "when": { "compact": { "hidden": true } }
           },
-          {
-            "type": "knob",
-            "id": "eq",
-            "label": "EQ",
-            "mode": "symmetrical",
-            "when": { "compact": { "hidden": true } }
-          },
+          { "type": "knob", "id": "eq", "label": "EQ", "when": { "compact": { "hidden": true } } },
           {
             "type": "row",
             "width": "fill",
