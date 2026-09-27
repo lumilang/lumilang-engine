@@ -192,6 +192,18 @@ this and see what it looks like".
   choice, its check key and a tap outside set it closed.
 - `ha_widgets_group/` — a light group's lamps, one `lamp` component each,
   whose ellipsis key reveals a hue row by a `set` the panel keeps.
+- `ha_widgets_weather/` — the weather tile's day columns and the weather
+  card's hours and day rows, `repeat`s over the server's arrays; each day's
+  range is a bar placed by `at` and sized by expressions over two numeric
+  arrays on one scale for the week.
+- `ha_widgets_nowplaying/` — the media card: title, artist, a progress
+  fill, the media key row and the volume row; the album art an empty frame
+  until the image node lands.
+- `ha_widgets_camera/` — a camera full screen: one tappable frame asking
+  for a new picture, empty until the image node lands.
+- `ha_widgets_history/` — a sensor's day as sixteen bars in one `shapes`
+  widget, a drag moving a cursor that picks the reading a label shows, and
+  an on/off timeline of boxes sized from an array.
 - `music-player/` — an unconstrained design, not the house style, paired
   with a gap list of what a card this ambitious cannot build today: no
   image node, no polar positioning when it was drawn (the rays are one

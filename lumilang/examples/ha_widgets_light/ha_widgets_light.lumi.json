@@ -388,9 +388,9 @@
       {
         "type": "row",
         "id": "cards",
-        "width": "fill",
-        "height": "fill",
         "gap": "3mm",
+        "height": "fill",
+        "width": "fill",
         "when": { "compact": { "type": "col", "scroll": "y" } },
         "children": [
           { "type": "light_card", "id": "desk", "name": "Desk lamp", "back": "ha_widgets_tall" },

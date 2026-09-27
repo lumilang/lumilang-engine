@@ -1,0 +1,186 @@
+{
+  "lumilang": 1,
+  "id": "ha_widgets_history",
+  "components": {
+    "history_view": {
+      "params": { "name": null, "back": null, "lo": 0, "hi": 100 },
+      "root": {
+        "type": "col",
+        "width": "fill",
+        "height": "fill",
+        "gap": "2mm",
+        "children": [
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "2mm",
+            "align": "center",
+            "children": [
+              {
+                "type": "row",
+                "id": "back",
+                "on": { "tap": { "nav": { "param": "back" } } },
+                "children": [{ "type": "label", "text": "" }],
+                "style": {
+                  "width": "8mm",
+                  "height": "8mm",
+                  "border_radius": "4mm",
+                  "align": "center",
+                  "justify": "center",
+                  "background_color": "surface_2",
+                  "color": "fg",
+                  "font": "icon",
+                  "states": {
+                    "checked": {
+                      "background_color": "accent_container",
+                      "color": "on_accent_container"
+                    },
+                    "pressed": { "background_color": "surface_3" }
+                  },
+                  "when": { "compact": { "width": "7mm", "height": "7mm" } }
+                }
+              },
+              {
+                "type": "label",
+                "text": { "param": "name" },
+                "width": "fill",
+                "style": { "font": "title" }
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "2mm",
+            "align": "center",
+            "height": "9mm",
+            "children": [
+              {
+                "type": "col",
+                "width": "fill",
+                "children": [
+                  {
+                    "type": "repeat",
+                    "count": 16,
+                    "binding": { "txt": { "$": "readings" } },
+                    "children": [
+                      {
+                        "type": "label",
+                        "text": { "$": "txt" },
+                        "hidden": { "expr": "i != hour" },
+                        "style": { "font": "title" }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "label",
+                "width": "hug",
+                "text": { "$": "span" },
+                "style": { "font": "caption", "color": "muted", "width": "fill" }
+              }
+            ]
+          },
+          {
+            "type": "col",
+            "width": "fill",
+            "height": "fill",
+            "children": [
+              {
+                "type": "box",
+                "id": "chart",
+                "width": "fill",
+                "height": "fill",
+                "drag": { "x": { "set": "hour", "min": 0, "max": 15, "step": 1 } },
+                "on": { "drag_end": "hour" },
+                "children": [
+                  {
+                    "type": "shapes",
+                    "width": "fill",
+                    "height": "fill",
+                    "children": [
+                      {
+                        "type": "repeat",
+                        "count": 16,
+                        "binding": { "v": { "$": "values" } },
+                        "children": [
+                          {
+                            "type": "box",
+                            "class": ["bar", { "expr": "i == hour", "then": "now" }],
+                            "width": "4%",
+                            "height": { "expr": "((v - lo) * 90 / (hi - lo) + 2) * 1%" },
+                            "at": {
+                              "x": { "expr": "i * 6.25 + 3" },
+                              "y": { "expr": "100 - ((v - lo) * 90 / (hi - lo) + 2) / 2" }
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "box",
+                    "width": 2,
+                    "height": "fill",
+                    "at": { "x": { "expr": "hour * 6.25 + 3" }, "y": 50 },
+                    "style": { "background_color": "fg" }
+                  }
+                ]
+              },
+              {
+                "type": "row",
+                "width": "fill",
+                "height": "3mm",
+                "gap": 0,
+                "children": [
+                  {
+                    "type": "repeat",
+                    "count": 6,
+                    "binding": { "run": { "$": "runs" }, "lit": { "$": "run_on" } },
+                    "children": [
+                      {
+                        "type": "box",
+                        "class": ["run", { "expr": "lit == 1", "then": "lit" }],
+                        "height": "fill",
+                        "width": { "expr": "run * 1%" }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            "style": {
+              "background_color": "surface_1",
+              "border_radius": "2mm",
+              "padding": "2mm",
+              "gap": "2mm"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "classes": {
+    "bar": { "background_color": "cool", "border_radius": "0.5mm" },
+    "now": { "background_color": "accent" },
+    "run": { "background_color": "surface_3" },
+    "lit": { "background_color": "danger" }
+  },
+  "root": {
+    "type": "col",
+    "padding": "2mm",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+      {
+        "type": "history_view",
+        "id": "humid",
+        "name": "Humidity",
+        "back": "ha_widgets_readings",
+        "lo": 30,
+        "hi": 70
+      }
+    ]
+  }
+}

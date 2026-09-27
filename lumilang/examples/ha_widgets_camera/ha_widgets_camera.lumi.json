@@ -1,0 +1,98 @@
+{
+  "lumilang": 1,
+  "id": "ha_widgets_camera",
+  "components": {
+    "camera_view": {
+      "params": { "name": null, "back": null },
+      "root": {
+        "type": "col",
+        "width": "fill",
+        "height": "fill",
+        "gap": "2mm",
+        "children": [
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "2mm",
+            "align": "center",
+            "children": [
+              {
+                "type": "row",
+                "id": "back",
+                "on": { "tap": { "nav": { "param": "back" } } },
+                "children": [{ "type": "label", "text": "" }],
+                "style": {
+                  "width": "8mm",
+                  "height": "8mm",
+                  "border_radius": "4mm",
+                  "align": "center",
+                  "justify": "center",
+                  "background_color": "surface_2",
+                  "color": "fg",
+                  "font": "icon",
+                  "states": {
+                    "checked": {
+                      "background_color": "accent_container",
+                      "color": "on_accent_container"
+                    },
+                    "pressed": { "background_color": "surface_3" }
+                  },
+                  "when": { "compact": { "width": "7mm", "height": "7mm" } }
+                }
+              },
+              {
+                "type": "label",
+                "text": { "param": "name" },
+                "width": "fill",
+                "style": { "font": "title" }
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "width": "fill",
+            "height": "fill",
+            "style": {
+              "background_color": "surface_2",
+              "border_width": 1,
+              "border_color": "outline",
+              "border_radius": "2mm",
+              "states": { "pressed": { "background_color": "surface_2" } }
+            },
+            "id": "frame",
+            "on": { "tap": "refresh" },
+            "children": [
+              {
+                "type": "label",
+                "text": "",
+                "at": [50, 50],
+                "style": { "font": "icon", "color": "muted" }
+              },
+              {
+                "type": "label",
+                "at": [50, 92],
+                "text": { "$": "stamp" },
+                "style": { "font": "caption" }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "classes": {},
+  "root": {
+    "type": "col",
+    "padding": "2mm",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+      {
+        "type": "camera_view",
+        "id": "porch",
+        "name": "Porch camera",
+        "back": "ha_widgets_readings"
+      }
+    ]
+  }
+}

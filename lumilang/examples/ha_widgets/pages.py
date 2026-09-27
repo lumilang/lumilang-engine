@@ -140,6 +140,37 @@ PAGES = {
         "hall.v": 0, "hall.on": 0, "hall.more": 0, "hall.hue": 0, "stairs.v": 25, "stairs.on": 1,
         "stairs.more": 0, "stairs.hue": 120,
     }, CARDS),
+    "ha_widgets_weather": ([
+        ("weather", "here", "forecast_tile", "Home", "cloud_sun", "warn", {}),
+        ("weather", "wx", "weather_card", "Weather", None, None, {"back": "ha_widgets_readings"}),
+    ], None, {
+        "here.v": 18, "here.state": "Partly cloudy", "here.days": ["Today", "Tue", "Wed", "Thu"],
+        "here.glyphs": [ICON["cloud_sun"], ICON["rain"], ICON["sun"], ICON["cloud_sun"]], "here.ranges": ["18° 9°", "14° 8°", "21° 11°", "19° 10°"],
+        "wx.v": 18, "wx.state": "Partly cloudy, feels like 16 °C",
+        "wx.hours": ["13:00", "14:00", "15:00", "16:00", "17:00", "18:00"],
+        "wx.hour_glyphs": [ICON["cloud_sun"], ICON["cloud_sun"], ICON["sun"], ICON["sun"], ICON["cloud_sun"], ICON["moon"]],
+        "wx.hour_temps": ["18°", "19°", "19°", "18°", "16°", "14°"],
+        "wx.days": ["Today", "Tue", "Wed", "Thu", "Fri"], "wx.glyphs": [ICON["cloud_sun"], ICON["rain"], ICON["sun"], ICON["cloud_sun"], ICON["rain"]],
+        "wx.lows": ["9°", "8°", "11°", "10°", "7°"], "wx.highs": ["18°", "14°", "21°", "19°", "16°"],
+        "wx.lo": [9, 8, 11, 10, 7], "wx.hi": [18, 14, 21, 19, 16],
+    }, None),
+    "ha_widgets_nowplaying": ([
+        ("media_player", "tv", "media_card", "Living room TV", None, None, {"back": "ha_widgets"}),
+    ], None, {
+        "tv.title": "Blue in Green", "tv.artist": "Miles Davis, Kind of Blue", "tv.pos": 124, "tv.dur": 337,
+        "tv.elapsed": "2:04", "tv.total": "5:37", "tv.on": 1, "tv.muted": 0, "tv.v": 35,
+    }, None),
+    "ha_widgets_camera": ([
+        ("camera", "porch", "camera_view", "Porch camera", None, None, {"back": "ha_widgets_readings"}),
+    ], None, {"porch.stamp": "12:04:31"}, None),
+    "ha_widgets_history": ([
+        ("sensor", "humid", "history_view", "Humidity", None, None, {"back": "ha_widgets_readings", "lo": 30, "hi": 70}),
+    ], None, {
+        "humid.values": [44, 45, 47, 50, 53, 55, 52, 49, 48, 46, 45, 47, 51, 54, 50, 48], "humid.hour": 8,
+        "humid.readings": [f"{v} % at {h * 3 // 2:02d}:{h % 2 * 30:02d}" for h, v in enumerate(
+            (44, 45, 47, 50, 53, 55, 52, 49, 48, 46, 45, 47, 51, 54, 50, 48))],
+        "humid.span": "Last 24 h", "humid.runs": [20, 10, 30, 15, 15, 10], "humid.run_on": [0, 1, 0, 1, 0, 1],
+    }, None),
 }
 
 # the picker the effects card's rows open, over the page: a tap outside closes it
