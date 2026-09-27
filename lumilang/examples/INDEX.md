@@ -167,6 +167,15 @@ this and see what it looks like".
   draws each instance's own `state` text and lit `on`, a tap reporting
   `<id>.more`; `tile_picture` is the camera's and the image's frame, empty
   until the image node lands. Two pages because 26 tiles overflow LVGL's pool.
+- `ha_widgets_sliders/` — the catalogue's double-width cards, switches and
+  sliders: `ctl_switch`'s knob eases to the `on` a tap sets, `ctl_slider`'s
+  drag writes `<id>.v` and reports `<id>.set` once on release (UI-57).
+- `ha_widgets_keys/` — steppers (`clamp(v + step, lo, hi)` over the
+  instance's own parameters), a chooser stepping `sel` through a state array,
+  and one key-row component per domain, each verb written in its body.
+- `ha_widgets_media/` — volume with a mute that swaps its glyph, four
+  written-out mode keys (a `set` may not read a repeat's `i`), and the run
+  key of scenes, scripts and buttons.
 - `music-player/` — an unconstrained design, not the house style, paired
   with a gap list of what a card this ambitious cannot build today: no
   image node, no polar positioning when it was drawn (the rays are one

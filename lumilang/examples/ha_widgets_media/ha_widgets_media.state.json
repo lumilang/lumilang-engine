@@ -1,0 +1,11 @@
+{
+  "tv.v": 35,
+  "tv.muted": 0,
+  "speaker.on": 1,
+  "study.mode": 1,
+  "study.state": "Heat",
+  "movie.state": "Scene",
+  "night.state": "Script",
+  "restart.state": "Press",
+  "doorbell.state": "Press"
+}

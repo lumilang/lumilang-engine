@@ -1,0 +1,12 @@
+{
+  "coffee.on": 0,
+  "guests.on": 1,
+  "hall.on": 1,
+  "fan.on": 0,
+  "kitchen.v": 64,
+  "bedfan.v": 50,
+  "garage.v": 30,
+  "office.v": 45,
+  "target.v": 45,
+  "wake.v": 20
+}

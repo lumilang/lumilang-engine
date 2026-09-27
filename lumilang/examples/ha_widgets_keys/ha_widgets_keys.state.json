@@ -1,0 +1,25 @@
+{
+  "living.v": 21.5,
+  "living.state": "Heating",
+  "boiler.v": 55,
+  "boiler.state": "Hot water",
+  "snooze.v": 10,
+  "snooze.state": "Snooze",
+  "washer.sel": 0,
+  "washer.options": [
+    "Cotton",
+    "Synthetics",
+    "Wool",
+    "Quick"
+  ],
+  "mode.sel": 0,
+  "mode.options": [
+    "Home",
+    "Away",
+    "Night",
+    "Vacation"
+  ],
+  "robot.on": 0,
+  "gate.on": 0,
+  "oven.on": 0
+}

@@ -1,15 +1,18 @@
 """The ha_widgets gallery pages: which entities each shows, and the state they open on.
 
-Both pages are the standard tile (UI-58): `ha_widgets` the thirteen
-domains a tap acts on, `ha_widgets_readings` the thirteen it reads, each
-ending in the `screen` domain's `tile_nav` to the other. 26 tiles on one
-page overflow LVGL's pool, so there are two. A page's generate.py names it.
+`ha_widgets` and `ha_widgets_readings` are the standard tile for
+the 26 Home Assistant tile domains; `_sliders`, `_keys` and `_media` its double-width cards
+with the control variants of core.py's CONTROLS (UI-58). Each page ends in
+the `screen` domain's `tile_nav` to the next. A page holds what LVGL's pool
+does, measured. A page's generate.py names it.
 """
-from ha import ICON, page, tile, tile_info, tile_nav, tile_picture, tile_run
+from ha import COMPONENTS, ICON, page
 
-COMPONENTS = {f.__name__: f for f in (tile, tile_run, tile_info, tile_picture, tile_nav)}
+TILES, CARDS = (2, 3, 4), (1, 2, 2)
+# the scene, script and buttons both a tile page and a card page show
+RUN = {"movie.state": "Scene", "night.state": "Script", "restart.state": "Press", "doorbell.state": "Press"}
 
-# per page: (domain, id, component, name, icon, tone, extra params) rows, the nav tile, the opening state
+# per page: (domain, id, component, name, icon, tone, extra params) rows, the nav tile, the opening state, columns
 PAGES = {
     "ha_widgets": ([
         ("light", "kitchen", "tile", "Kitchen", "bulb", "heat", {"on_txt": "64 %"}),
@@ -28,9 +31,8 @@ PAGES = {
         ("input_button", "doorbell", "tile_run", "Ring chime", "bell", "accent", {}),
     ], ("more", "Readings", "ha_widgets_readings"), {
         "kitchen.on": 1, "coffee.on": 0, "guests.on": 1, "fan.on": 1, "living.on": 1, "tv.on": 0,
-        "front.on": 1, "robot.on": 0, "garage.on": 0, "movie.state": "Scene", "night.state": "Script",
-        "restart.state": "Press", "doorbell.state": "Press",
-    }),
+        "front.on": 1, "robot.on": 0, "garage.on": 0, **RUN,
+    }, TILES),
     "ha_widgets_readings": ([
         ("sensor", "humid", "tile_info", "Humidity", "drop", "cool", {}),
         ("binary_sensor", "window", "tile_info", "Window", "door", "danger", {}),
@@ -45,24 +47,69 @@ PAGES = {
         ("alarm_control_panel", "alarm", "tile_info", "Alarm", "shield", "ok", {}),
         ("camera", "porch", "tile_picture", "Porch camera", "camera", "accent", {}),
         ("image", "map", "tile_picture", "Floor plan", "eye", "accent", {}),
-    ], ("back", "Actions", "ha_widgets"), {
+    ], ("more", "Sliders", "ha_widgets_sliders"), {
         "humid.on": 0, "humid.state": "48 %", "window.on": 1, "window.state": "Open",
         "washer.on": 0, "washer.state": "Cotton 40", "mode.on": 0, "mode.state": "Home",
         "target.on": 0, "target.state": "45 %", "wake.on": 0, "wake.state": "20 min",
         "weather.on": 1, "weather.state": "Sunny 18 °C", "sun.on": 1, "sun.state": "Sets 20:41",
         "oven.on": 0, "oven.state": "4:32 left", "anna.on": 1, "anna.state": "Home",
         "alarm.on": 1, "alarm.state": "Armed home",
-    }),
+    }, TILES),
+    "ha_widgets_sliders": ([
+        ("light", "kitchen", "ctl_slider", "Kitchen", "bulb", "heat", {}),
+        ("switch", "coffee", "ctl_switch", "Coffee maker", "plug", "accent", {}),
+        ("input_boolean", "guests", "ctl_switch", "Guest mode", "power", "accent", {}),
+        ("light", "hall", "ctl_switch", "Hall", "bulb", "heat", {}),
+        ("fan", "fan", "ctl_switch", "Ceiling fan", "fan", "cool", {}),
+        ("fan", "bedfan", "ctl_slider", "Bedroom fan", "fan", "cool", {"step": 25}),
+        ("cover", "garage", "ctl_slider", "Garage", "garage", "cool", {}),
+        ("cover", "office", "ctl_slider", "Office slats", "sliders", "cool", {}),
+        ("number", "target", "ctl_slider", "Target humidity", "drop", "accent", {"lo": 30, "hi": 70, "step": 5}),
+        ("input_number", "wake", "ctl_slider", "Wake-up light", "clock", "accent",
+         {"lo": 5, "hi": 60, "step": 5, "unit": "min"}),
+    ], ("more", "Keys", "ha_widgets_keys"), {
+        "coffee.on": 0, "guests.on": 1, "hall.on": 1, "fan.on": 0, "kitchen.v": 64, "bedfan.v": 50,
+        "garage.v": 30, "office.v": 45, "target.v": 45, "wake.v": 20,
+    }, CARDS),
+    "ha_widgets_keys": ([
+        ("climate", "living", "ctl_stepper", "Living room", "thermo", "heat",
+         {"lo": 7, "hi": 30, "step": 0.5, "unit": "°C"}),
+        ("select", "washer", "ctl_select", "Washer", "washer", "accent", {}),
+        ("number", "boiler", "ctl_stepper", "Hot water", "drop", "heat", {"lo": 40, "hi": 65, "unit": "°C"}),
+        ("input_number", "snooze", "ctl_stepper", "Snooze", "clock", "accent",
+         {"lo": 5, "hi": 30, "step": 5, "unit": "min"}),
+        ("input_select", "mode", "ctl_select", "House mode", "list", "accent", {}),
+        ("vacuum", "robot", "keys_vacuum", "Robot", "house", "accent", {"on_txt": "Cleaning", "off_txt": "Docked"}),
+        ("cover", "gate", "keys_cover", "Gate", "garage", "cool", {"on_txt": "Moving", "off_txt": "Closed"}),
+        ("timer", "oven", "keys_timer", "Oven timer", "timer", "warn", {"on_txt": "Running", "off_txt": "4:32 left"}),
+    ], ("more", "Media", "ha_widgets_media"), {
+        "living.v": 21.5, "living.state": "Heating", "boiler.v": 55, "boiler.state": "Hot water",
+        "snooze.v": 10, "snooze.state": "Snooze", "washer.sel": 0,
+        "washer.options": ["Cotton", "Synthetics", "Wool", "Quick"], "mode.sel": 0,
+        "mode.options": ["Home", "Away", "Night", "Vacation"], "robot.on": 0, "gate.on": 0, "oven.on": 0,
+    }, CARDS),
+    "ha_widgets_media": ([
+        ("media_player", "tv", "ctl_volume", "Television", "tv", "accent", {}),
+        ("climate", "study", "ctl_modes", "Study", "thermo", "heat", {}),
+        ("media_player", "speaker", "keys_media", "Kitchen speaker", "speaker", "accent",
+         {"on_txt": "Playing", "off_txt": "Paused"}),
+        ("scene", "movie", "ctl_run", "Movie night", "couch", "accent", {}),
+        ("script", "night", "ctl_run", "Good night", "moon", "accent", {}),
+        ("button", "restart", "ctl_run", "Restart router", "power", "accent", {}),
+        ("input_button", "doorbell", "ctl_run", "Ring chime", "bell", "accent", {}),
+    ], ("more", "Actions", "ha_widgets"), {
+        "tv.v": 35, "tv.muted": 0, "speaker.on": 1, "study.mode": 1, "study.state": "Heat", **RUN,
+    }, CARDS),
 }
 
 
 def build(name):
-    rows, (nav_id, nav_name, target), _ = PAGES[name]
+    rows, (nav_id, nav_name, target), _, columns = PAGES[name]
     used = sorted({row[2] for row in rows} | {"tile_nav"})
     tiles = [{"type": comp, "id": node_id, "name": title, "icon": ICON[icon], "tone": tone, **extra}
              for _, node_id, comp, title, icon, tone, extra in rows]
     nav = {"type": "tile_nav", "id": nav_id, "name": nav_name, "to": target}
-    return page(name, {c: COMPONENTS[c]() for c in used}, [*tiles, nav])
+    return page(name, {c: COMPONENTS[c]() for c in used}, [*tiles, nav], columns)
 
 
 def write(gen_file):

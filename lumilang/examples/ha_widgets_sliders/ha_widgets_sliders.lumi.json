@@ -1,0 +1,300 @@
+{
+  "lumilang": 1,
+  "id": "ha_widgets_sliders",
+  "components": {
+    "ctl_slider": {
+      "params": {
+        "icon": null,
+        "name": null,
+        "tone": "accent",
+        "lit": { "expr": "v > 0" },
+        "lo": 0,
+        "hi": 100,
+        "step": 1,
+        "unit": "%"
+      },
+      "root": {
+        "type": "row",
+        "class": "tile",
+        "children": [
+          {
+            "type": "row",
+            "class": "ico",
+            "checked": { "expr": "lit" },
+            "style": {
+              "states": { "checked": { "background_color": { "param": "tone" }, "color": "bg" } }
+            },
+            "children": [{ "type": "label", "text": { "param": "icon" } }]
+          },
+          {
+            "type": "col",
+            "width": "fill",
+            "gap": 0,
+            "children": [
+              { "type": "label", "class": "name", "text": { "param": "name" } },
+              {
+                "type": "row",
+                "width": "fill",
+                "gap": "0.5mm",
+                "children": [
+                  { "type": "label", "class": "note", "width": "hug", "text": { "$": "v" } },
+                  { "type": "label", "class": "note", "width": "hug", "text": { "param": "unit" } }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "50%",
+            "gap": "2mm",
+            "align": "center",
+            "justify": "end",
+            "children": [
+              {
+                "type": "box",
+                "id": "slider",
+                "style": { "border_radius": "1mm", "background_color": "surface_3" },
+                "width": "fill",
+                "height": "7mm",
+                "padding": "1mm",
+                "drag": {
+                  "x": {
+                    "set": "v",
+                    "min": { "param": "lo" },
+                    "max": { "param": "hi" },
+                    "step": { "param": "step" }
+                  }
+                },
+                "on": { "drag_end": "set" },
+                "children": [
+                  {
+                    "type": "box",
+                    "height": "fill",
+                    "width": { "expr": "(v - lo) * 100 / (hi - lo) * 1%" },
+                    "style": { "border_radius": "1mm", "background_color": { "param": "tone" } }
+                  },
+                  {
+                    "type": "box",
+                    "width": "1.5mm",
+                    "height": "fill",
+                    "at": { "x": { "expr": "(v - lo) * 100 / (hi - lo)" }, "y": 50 },
+                    "style": {
+                      "states": { "dragging": { "background_color": "accent" } },
+                      "background_color": "fg",
+                      "border_radius": "0.75mm"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "ctl_switch": {
+      "params": {
+        "icon": null,
+        "name": null,
+        "tone": "accent",
+        "lit": { "expr": "on" },
+        "on_txt": "On",
+        "off_txt": "Off"
+      },
+      "root": {
+        "type": "row",
+        "class": "tile",
+        "on": { "tap": { "set": { "on": { "expr": "1 - on" } }, "emit": "toggle" } },
+        "children": [
+          {
+            "type": "row",
+            "class": "ico",
+            "checked": { "expr": "lit" },
+            "style": {
+              "states": { "checked": { "background_color": { "param": "tone" }, "color": "bg" } }
+            },
+            "children": [{ "type": "label", "text": { "param": "icon" } }]
+          },
+          {
+            "type": "col",
+            "width": "fill",
+            "gap": 0,
+            "children": [
+              { "type": "label", "class": "name", "text": { "param": "name" } },
+              {
+                "type": "label",
+                "class": "note",
+                "text": { "param": "on_txt" },
+                "hidden": { "expr": "on != 1" }
+              },
+              {
+                "type": "label",
+                "class": "note",
+                "text": { "param": "off_txt" },
+                "hidden": { "expr": "on == 1" }
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "hug",
+            "gap": "2mm",
+            "align": "center",
+            "justify": "end",
+            "children": [
+              {
+                "type": "box",
+                "width": "11mm",
+                "height": "6mm",
+                "checked": { "expr": "on" },
+                "style": {
+                  "border_radius": "3mm",
+                  "background_color": "surface_3",
+                  "states": {
+                    "checked": { "background_color": { "param": "tone" }, "color": "bg" }
+                  }
+                },
+                "children": [
+                  {
+                    "type": "box",
+                    "width": "4.5mm",
+                    "height": "4.5mm",
+                    "at": { "x": { "expr": "on * 50 + 25", "ease": {} }, "y": 50 },
+                    "style": { "background_color": "fg", "border_radius": "2.25mm" }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "tile_nav": {
+      "params": { "icon": "", "name": null, "tone": "accent", "lit": 0, "to": null },
+      "root": {
+        "type": "row",
+        "class": "tile",
+        "on": { "tap": { "nav": { "param": "to" } } },
+        "children": [
+          {
+            "type": "row",
+            "class": "ico",
+            "checked": { "expr": "lit" },
+            "style": {
+              "states": { "checked": { "background_color": { "param": "tone" }, "color": "bg" } }
+            },
+            "children": [{ "type": "label", "text": { "param": "icon" } }]
+          },
+          {
+            "type": "col",
+            "width": "fill",
+            "gap": 0,
+            "children": [
+              { "type": "label", "class": "name", "text": { "param": "name" } },
+              { "type": "label", "class": "note", "text": "Page" }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "classes": {
+    "tile": {
+      "background_color": "surface_1",
+      "border_radius": "2mm",
+      "padding": "1.5mm",
+      "gap": "1.5mm",
+      "width": "fill",
+      "height": "12mm",
+      "align": "center",
+      "states": { "pressed": { "background_color": "surface_2" } }
+    },
+    "ico": {
+      "width": "8mm",
+      "height": "8mm",
+      "border_radius": "4mm",
+      "align": "center",
+      "justify": "center",
+      "background_color": "surface_3",
+      "color": "fg",
+      "font": "icon",
+      "when": { "compact": { "width": "6.5mm", "height": "6.5mm" } }
+    },
+    "name": { "font": "label", "width": "fill" },
+    "note": { "font": "caption", "color": "muted", "width": "fill" }
+  },
+  "root": {
+    "type": "col",
+    "padding": "1.5mm",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+      {
+        "type": "row",
+        "id": "grid",
+        "width": "fill",
+        "height": "fill",
+        "columns": 1,
+        "gap": "2mm",
+        "scroll": "y",
+        "children": [
+          { "type": "ctl_slider", "id": "kitchen", "name": "Kitchen", "icon": "", "tone": "heat" },
+          {
+            "type": "ctl_switch",
+            "id": "coffee",
+            "name": "Coffee maker",
+            "icon": "",
+            "tone": "accent"
+          },
+          {
+            "type": "ctl_switch",
+            "id": "guests",
+            "name": "Guest mode",
+            "icon": "",
+            "tone": "accent"
+          },
+          { "type": "ctl_switch", "id": "hall", "name": "Hall", "icon": "", "tone": "heat" },
+          { "type": "ctl_switch", "id": "fan", "name": "Ceiling fan", "icon": "", "tone": "cool" },
+          {
+            "type": "ctl_slider",
+            "id": "bedfan",
+            "name": "Bedroom fan",
+            "icon": "",
+            "tone": "cool",
+            "step": 25
+          },
+          { "type": "ctl_slider", "id": "garage", "name": "Garage", "icon": "", "tone": "cool" },
+          {
+            "type": "ctl_slider",
+            "id": "office",
+            "name": "Office slats",
+            "icon": "",
+            "tone": "cool"
+          },
+          {
+            "type": "ctl_slider",
+            "id": "target",
+            "name": "Target humidity",
+            "icon": "",
+            "tone": "accent",
+            "lo": 30,
+            "hi": 70,
+            "step": 5
+          },
+          {
+            "type": "ctl_slider",
+            "id": "wake",
+            "name": "Wake-up light",
+            "icon": "",
+            "tone": "accent",
+            "lo": 5,
+            "hi": 60,
+            "step": 5,
+            "unit": "min"
+          },
+          { "type": "tile_nav", "id": "more", "name": "Keys", "to": "ha_widgets_keys" }
+        ],
+        "when": { "regular": { "columns": 2 }, "wide": { "columns": 2 } }
+      }
+    ]
+  }
+}

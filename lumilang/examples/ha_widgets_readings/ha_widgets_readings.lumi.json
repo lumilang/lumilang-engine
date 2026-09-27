@@ -177,7 +177,7 @@
             "icon": "",
             "tone": "accent"
           },
-          { "type": "tile_nav", "id": "back", "name": "Actions", "to": "ha_widgets" }
+          { "type": "tile_nav", "id": "more", "name": "Sliders", "to": "ha_widgets_sliders" }
         ],
         "when": { "regular": { "columns": 3 }, "wide": { "columns": 4 } }
       }

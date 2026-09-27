@@ -2,7 +2,7 @@
 
 The second page of a Home Assistant wall panel's tile catalogue: the
 thirteen domains a tile reads rather than switches, from a humidity sensor
-to a camera. The last tile goes back to `ha_widgets`.
+to a camera. The last tile opens the double-width cards, `ha_widgets_sliders`.
 
 ## What this demonstrates
 
@@ -21,7 +21,7 @@ to a camera. The last tile goes back to `ha_widgets`.
 
 ## What it costs
 
-Measured directly: 12,288 B live / 16,680 B at its peak of this document's
+Measured directly: 12,312 B live / 16,691 B at its peak of this document's
 own memory, plus 43,944 B used / 45,608 B at its high-water mark of LVGL's
 shared pool, about the same as the first page's.
 
