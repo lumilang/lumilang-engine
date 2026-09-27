@@ -16,7 +16,7 @@ ICON = {
     "arrow": "\ue06c", "snow": "\ue5aa", "flame": "\ue624", "speaker": "\ue44a", "mute": "\ue45a", "play": "\ue3d0",
     "pause": "\ue39e", "prev": "\ue5a4", "next": "\ue5a6", "up": "\ue13c", "down": "\ue136", "left": "\ue138",
     "right": "\ue13a", "plus": "\ue3d4", "minus": "\ue32a", "x": "\ue4f6", "clock": "\ue19a",
-    "back": "\ue058",
+    "back": "\ue058", "dots": "\ue1fe", "check": "\ue182",
 }
 
 # the tile's colour token, shown while `lit`
@@ -46,6 +46,15 @@ CLASSES = {
 TRACK = {"border_radius": "1mm", "background_color": "surface_3"}
 
 
+def _comp(root, **params):
+    return {"params": params, "root": root}
+
+
+def _card(root, **params):
+    """A card page's component: its name and the page its back key returns to come first."""
+    return _comp(root, name=None, back=None, **params)
+
+
 def _head(state):
     """The lit circle, the name and the state line under it."""
     circle = {"type": "row", "class": "ico", "checked": {"expr": "lit"}, "style": LIT,
@@ -62,7 +71,7 @@ def _tile(tap, state, params=None, control=None, width="hug"):
     if control:
         root["children"].append({"type": "row", "width": width, "gap": "2mm", "align": "center", "justify": "end",
                                  "children": control})
-    return {"params": {**PARAMS, **(params or {})}, "root": root}
+    return _comp(root, **{**PARAMS, **(params or {})})
 
 
 def _state():
@@ -109,7 +118,7 @@ def tile_picture():
         frame,
         {"type": "label", "at": [50, 38], "style": {"font": "icon", "color": "muted"}, "text": {"param": "icon"}},
         {"type": "label", "at": [50, 78], "style": {"font": "caption"}, "text": {"param": "name"}}]}
-    return {"params": {"icon": None, "name": None, "tone": "accent"}, "root": root}
+    return _comp(root, icon=None, name=None, tone="accent")
 
 
 def _n(kind, *children, cls=None, **props):
@@ -155,11 +164,12 @@ def ctl_switch():
     return _tile(TOGGLE, _onoff(), ONOFF, [pill])
 
 
-def _slider(key="v", node_id="slider", lo="lo", hi="hi", step="step", verb="set"):
-    """A track a drag writes `key` into, lo to hi in `step`s (parameter names or numbers); reports `verb` on release."""
+def _slider(key="v", node_id="slider", lo="lo", hi="hi", step="step", verb="set", paint=None):
+    """A track a drag writes `key` into, lo to hi in `step`s (parameter names or numbers); reports `verb` on release.
+    `paint` draws the track instead of the fill: a hue's rainbow, a white's warm-to-cool ramp."""
     share = f"({key} - {lo}) * 100 / ({hi} - {lo})"
-    fill = _n("box", height="fill", width={"expr": f"{share} * 1%"},
-              style={"border_radius": "1mm", "background_color": {"param": "tone"}})
+    fill = paint or _n("box", height="fill", width={"expr": f"{share} * 1%"},
+                       style={"border_radius": "1mm", "background_color": {"param": "tone"}})
     thumb = _n("box", width="1.5mm", height="fill", at={"x": {"expr": share}, "y": 50},
                style={"states": {"dragging": {"background_color": "accent"}}, "background_color": "fg",
                       "border_radius": "0.75mm"})
@@ -258,7 +268,7 @@ def _tall(state, params, *lines, tap=None):
     opens = {"id": "head", "on": {"tap": tap}, "min_height": "7mm", "style": {"border_radius": "2mm", "states": PRESSED}}
     head = _line(*_head(state), **(opens if tap else {}))
     root = _n("col", head, *lines, cls="tile", height="32mm", align="start", gap="2mm")
-    return {"params": {**PARAMS, **params}, "root": root}
+    return _comp(root, **{**PARAMS, **params})
 
 
 TILT = dict(key="t", node_id="tilt", lo=0, hi=100, step=5, verb="tilt")
@@ -303,9 +313,6 @@ def _segments(key, verb, names):
 
 def climate_card():
     """The card a hold opens on a thermostat: power in the top bar, the setpoint, the modes, fan and swing."""
-    bar = _line(_key("back", {"nav": {"param": "back"}}, _glyph(ICON["back"])),
-                _n("label", text={"param": "name"}, width="fill", style={"font": "title"}),
-                _key("power", TOGGLE, _glyph(ICON["power"]), checked={"expr": "on"}))
     setpoint = _n("row", _set_key("minus", "v", "clamp(v - step, lo, hi)", "set"),
                   _setpoint("numeral"),
                   _set_key("plus", "v", "clamp(v + step, lo, hi)", "set"),
@@ -313,41 +320,145 @@ def climate_card():
     rows = _n("col", _line(_n("label", text="Fan", width="12mm"), *_segments("fan", "fan", ("Auto", "Low", "High"))),
               _line(_n("label", text="Swing", width="12mm"), *_segments("swing", "swing", ("Off", "On"))),
               cls="panel", width="fill")
-    root = _n("col", bar, _n("label", cls="note", text={"$": "state"}), setpoint,
+    root = _n("col", _bar(_power()), _n("label", cls="note", text={"$": "state"}), setpoint,
               _line(*_mode_keys(), justify="space_between"), rows,
               width="fill", height="fill", gap="2mm", scroll="y")
-    return {"params": {"name": None, "back": None, "lo": 7, "hi": 30, "step": 0.5, "unit": "°C", **MODES},
-            "root": root}
+    return _card(root, lo=7, hi=30, step=0.5, unit="°C", **MODES)
+
+
+# ten hues, 0 to 324 degrees, the hue slider's track
+HUES = ('#ff0000', '#ff9900', '#ccff00', '#33ff00', '#00ff66', '#00ffff', '#0066ff', '#3300ff', '#cc00ff', '#ff0099')
+
+
+def _rainbow():
+    """The hue track as one `shapes` widget: ten cells, none of them a widget of its own (UI-59)."""
+    return _n("shapes", *[_n("box", width="10%", at=[10 * k + 5, 50], style={"background_color": hue})
+                          for k, hue in enumerate(HUES)], width="fill", height="fill")
+
+
+def _bar(*keys):
+    """A card's top bar: back to the page `back` names, the name, then its own keys."""
+    return _line(_key("back", {"nav": {"param": "back"}}, _glyph(ICON["back"])),
+                 _n("label", text={"param": "name"}, width="fill", style={"font": "title"}), *keys)
+
+
+def _power():
+    return _key("power", TOGGLE, _glyph(ICON["power"]), checked={"expr": "on"})
+
+
+def light_card():
+    """A hold on a light without colour: power in the top bar, a standing slider, the value beside it."""
+    fill = _n("box", width="fill", height={"expr": "v * 1%"}, at={"x": 50, "y": {"expr": "100 - v / 2"}},
+              style={"background_color": {"param": "tone"}, "border_radius": "3mm"})
+    standing = _n("box", fill, id="slider", width="24mm", height="fill", style={**TRACK, "border_radius": "3mm"},
+                  drag={"y": {"set": "v", "min": 0, "max": 100, "step": 1, "direction": "to_top"}},
+                  on={"drag_end": "set"})
+    value = _n("col", _setpoint("numeral"), _n("label", cls="note", width="hug", text={"$": "state"}), gap="1mm",
+               width="fill")
+    root = _n("col", _bar(_power()), _n("row", standing, value, width="fill", height="fill", gap="4mm", align="center",
+                                      justify="center"), width="fill", height="fill", min_height="36mm", gap="2mm")
+    return _card(root, tone="heat", unit="%")
+
+
+WHITE = {"background_color": "#ffa757", "gradient_to": "#dbe8ff", "border_radius": "1mm"}
+
+
+def light_colour():
+    """A light's colour card: brightness, hue and white, and keys to its effects and its lamps."""
+    rows = _n("col", _marked("bulb"),
+              _line(_n("label", text="Hue", width="12mm"),
+                    _slider(key="hue", node_id="hue", lo=0, hi=360, step=1, verb="hue", paint=_rainbow())),
+              _line(_n("label", text="White", width="12mm"),
+                    _slider(key="k", node_id="white", lo=2200, hi=6500, step=100, verb="kelvin",
+                            paint=_n("box", width="fill", height="fill", style=WHITE))),
+              cls="panel", width="fill")
+    effects = _key("effects", {"nav": {"param": "effects"}}, _glyph(ICON["dots"]))
+    lamps = _key("lamps", {"nav": {"param": "lamps"}}, _glyph(ICON["list"]))
+    root = _n("col", _bar(effects, lamps, _power()), rows, width="fill", gap="2mm")
+    return _card(root, effects=None, lamps=None, **{**SLIDER, "tone": "heat"})
+
+
+def effects_card():
+    """A light's effects: a row per list the lamp offers, each opening the picker, and its speed and intensity."""
+    rows = [_n("row", _n("label", text=title, width="18mm"), _n("label", cls="note", text={"$": key}),
+               _glyph(ICON["right"], style={"font": "icon"}), id=key, width="fill", gap="2mm", align="center",
+               min_height="7mm", on={"tap": {"set": {"/pick.open": 1, "/pick.list": k}, "emit": "pick"}},
+               style={"states": PRESSED})
+            for k, (title, key) in enumerate((("Effect", "effect"), ("Palette", "palette"), ("Preset", "preset")))]
+    sliders = [_line(_n("label", text=title, width="18mm"),
+                     _slider(key=key, node_id=key, lo=0, hi=255, step=1, verb=key)) for title, key in
+               (("Speed", "speed"), ("Intensity", "intensity"))]
+    root = _n("col", _bar(), _n("col", *rows, cls="panel", width="fill"), _n("col", *sliders, cls="panel", width="fill"),
+              width="fill", height="fill", gap="2mm", scroll="y")
+    return _card(root, tone="accent")
+
+
+def picker():
+    """The names of one list, a row each: a tap picks one on the panel and reports it, the check key closes."""
+    rows = [_n("row", _n("label", text={"$": f"n{k}"}), cls="seg", id=f"n{k}", width="fill",
+               checked={"expr": f"sel == {k}"}, on={"tap": {"set": {"sel": k}, "emit": "choose"}}) for k in range(6)]
+    done = _key("done", {"set": {"open": 0}, "emit": "close"}, _glyph(ICON["check"]))
+    return {"root": _n("col", _line(_n("label", text={"$": "title"}, width="fill", style={"font": "title"}), done),
+                       _n("col", *rows, id="names", width="fill", height="30mm", gap="2mm", scroll="y",
+                          scroll_snap="child"), gap="2mm", width="fill")}
+
+
+def lamp():
+    """One lamp of a group: power, brightness, and under the ellipsis its hue."""
+    more = _key("more", {"set": {"more": {"expr": "1 - more"}}}, _glyph(ICON["dots"]), checked={"expr": "more"})
+    hue = _line(_n("label", text="Hue", width="12mm"),
+                _slider(key="hue", node_id="hue", lo=0, hi=360, step=1, verb="hue", paint=_rainbow()),
+                hidden={"expr": "more == 0"})
+    root = _n("col", _line(*_head(_reading("v")), more, _power()), _slider(), hue, cls="panel", width="fill")
+    return _comp(root, **{**PARAMS, **SLIDER})
 
 
 COMPONENTS = {f.__name__: f for f in (tile, tile_run, tile_info, tile_picture, tile_nav, ctl_switch, ctl_slider,
                                        ctl_volume, ctl_stepper, ctl_select, ctl_modes, ctl_run, tall_cover_keys,
-                                       tall_cover_sliders, tall_climate, climate_card)}
+                                       tall_cover_sliders, tall_climate, climate_card, light_card, light_colour,
+                                       effects_card, picker, lamp)}
 COMPONENTS.update({name: (lambda spec=spec: _keys(*spec)) for name, spec in KEYS.items()})
 
 
-def _doc(doc_id, components, content, padding):
+def _doc(doc_id, components, content, padding, layers=()):
     body = _n("col", content, padding=padding, width="fill", height="fill")
-    return dict(lumilang=1, id=doc_id, components=components, classes=_used(CLASSES, [components, content]), root=body)
+    classes = _used(CLASSES, [components, content, list(layers)])
+    doc = dict(lumilang=1, id=doc_id, components=components, classes=classes, root=body)
+    return {**doc, "layers": list(layers)} if layers else doc
 
 
-def card_page(doc_id, components, card):
-    """A page that is one card, as a tap or a hold opens it over the tiles."""
-    return _doc(doc_id, components, card, "2mm")
+def card_page(doc_id, components, *cards, layers=()):
+    """A page of one card, or two side by side on a wide panel, as a tap or a hold opens it over the tiles."""
+    content = cards[0] if len(cards) == 1 else _n("row", *cards, id="cards", width="fill", height="fill", gap="3mm",
+                                                   when={"compact": {"type": "col", "scroll": "y"}})
+    return _doc(doc_id, components, content, "2mm", layers)
 
 
 def _used(classes, drawn):
-    """The classes some node in `drawn` names: check_examples refuses a page carrying an unused one."""
-    names, todo = set(), [drawn]
+    """The classes nodes in `drawn` share. A class one node names as its only class becomes that node's `style`
+    (UI-52): check_examples refuses a page carrying it, or one nothing names."""
+    uses, todo = {}, [drawn]
     while todo:
         v = todo.pop()
         if isinstance(v, dict):
             ref = v.get("class")
-            names.update([ref] if isinstance(ref, str) else [r for r in ref if isinstance(r, str)] if ref else [])
+            for name in [ref] if isinstance(ref, str) else [r for r in ref or [] if isinstance(r, str)]:
+                uses.setdefault(name, []).append(v)
             todo.extend(v.values())
         elif isinstance(v, list):
             todo.extend(v)
-    return {k: v for k, v in classes.items() if k in names}
+    for name, nodes in uses.items():
+        if len(nodes) == 1 and nodes[0]["class"] == name:
+            node = nodes.pop()
+            del node["class"]
+            node["style"] = _merged(classes[name], node.get("style", {}))
+    return {k: v for k, v in classes.items() if uses.get(k)}
+
+
+def _merged(base, over):
+    """`over` on top of `base`, a state's look merged rather than replaced."""
+    states = {k: {**base.get("states", {}).get(k, {}), **v} for k, v in over.get("states", {}).items()}
+    return {**base, **over, **({"states": {**base.get("states", {}), **states}} if "states" in base or states else {})}
 
 
 def page(doc_id, components, children, columns=(2, 3, 4)):

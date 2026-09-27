@@ -521,7 +521,7 @@
             "icon": "",
             "tone": "cool"
           },
-          { "type": "tile_nav", "id": "more", "name": "Actions", "to": "ha_widgets" }
+          { "type": "tile_nav", "id": "more", "name": "Lights", "to": "ha_widgets_light" }
         ],
         "when": { "regular": { "columns": 2 }, "wide": { "columns": 2 } }
       }

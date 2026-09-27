@@ -105,7 +105,7 @@ PAGES = {
         ("cover", "blind", "tall_cover_keys", "Living blind", "sliders", "cool", {}),
         ("climate", "living", "tall_climate", "Living room", "thermo", "heat", {"card": "ha_widgets_climate"}),
         ("cover", "awning", "tall_cover_sliders", "Awning", "sun", "cool", {}),
-    ], ("more", "Actions", "ha_widgets"), {
+    ], ("more", "Lights", "ha_widgets_light"), {
         "living.v": 21.5, "living.mode": 1, "living.state": "Heating", "blind.v": 60, "blind.t": 45,
         "blind.on": 0, "awning.v": 30, "awning.t": 50,
     }, CARDS),
@@ -115,17 +115,49 @@ PAGES = {
         "living.v": 21.5, "living.mode": 1, "living.on": 1, "living.state": "Heating, 19.8 °C now",
         "living.fan": 0, "living.swing": 0,
     }, None),
+    "ha_widgets_light": ([
+        ("light", "desk", "light_card", "Desk lamp", None, None, {"back": "ha_widgets_tall"}),
+        ("light", "strip", "light_colour", "LED strip", None, None,
+         {"back": "ha_widgets_tall", "effects": "ha_widgets_effects", "lamps": "ha_widgets_group"}),
+    ], None, {
+        "desk.v": 64, "desk.on": 1, "desk.state": "Brightness", "strip.v": 80, "strip.hue": 30, "strip.k": 3000,
+        "strip.on": 1,
+    }, None),
+    "ha_widgets_effects": ([
+        ("light", "strip", "effects_card", "LED strip", None, None, {"back": "ha_widgets_light"}),
+    ], None, {
+        "strip.effect": "Rainbow", "strip.palette": "Party", "strip.preset": "Evening", "strip.speed": 128,
+        "strip.intensity": 200, "pick.open": 0, "pick.list": 0, "pick.sel": 3, "pick.title": "Effect",
+        **{f"pick.n{k}": n for k, n in enumerate(("Solid", "Blink", "Breathe", "Rainbow", "Fireworks", "Twinkle"))},
+    }, None),
+    "ha_widgets_group": ([
+        ("light", "left", "lamp", "Left", "bulb", "heat", {}),
+        ("light", "right", "lamp", "Right", "bulb", "heat", {}),
+        ("light", "hall", "lamp", "Hall", "bulb", "heat", {}),
+        ("light", "stairs", "lamp", "Stairs", "bulb", "heat", {}),
+    ], ("more", "Actions", "ha_widgets"), {
+        "left.v": 70, "left.on": 1, "left.more": 1, "left.hue": 40, "right.v": 40, "right.on": 1, "right.more": 0, "right.hue": 200,
+        "hall.v": 0, "hall.on": 0, "hall.more": 0, "hall.hue": 0, "stairs.v": 25, "stairs.on": 1,
+        "stairs.more": 0, "stairs.hue": 120,
+    }, CARDS),
 }
+
+# the picker the effects card's rows open, over the page: a tap outside closes it
+LAYERS = {"ha_widgets_effects": [{
+    "id": "picker", "anchor": "center", "dismiss": "tap_outside", "hidden": {"$": "pick.open", "eq": 0},
+    "on": {"dismiss": {"set": {"pick.open": 0}, "emit": "pick.dismiss"}}, "root": {"type": "picker", "id": "pick"}}]}
 
 
 def build(name):
     rows, nav, _, columns = PAGES[name]
-    used = sorted({row[2] for row in rows} | ({"tile_nav"} if nav else set()))
+    layers = LAYERS.get(name, [])
+    used = sorted({row[2] for row in rows} | {layer["root"]["type"] for layer in layers} |
+                  ({"tile_nav"} if nav else set()))
     comps = {c: COMPONENTS[c]() for c in used}
     tiles = [{"type": comp, "id": node_id, "name": title, **({"icon": ICON[icon], "tone": tone} if icon else {}),
               **extra} for _, node_id, comp, title, icon, tone, extra in rows]
     if not nav:
-        return card_page(name, comps, *tiles)
+        return card_page(name, comps, *tiles, layers=layers)
     nav_id, nav_name, target = nav
     return page(name, comps, [*tiles, {"type": "tile_nav", "id": nav_id, "name": nav_name, "to": target}], columns)
 

@@ -1,0 +1,9 @@
+{
+  "desk.v": 64,
+  "desk.on": 1,
+  "desk.state": "Brightness",
+  "strip.v": 80,
+  "strip.hue": 30,
+  "strip.k": 3000,
+  "strip.on": 1
+}

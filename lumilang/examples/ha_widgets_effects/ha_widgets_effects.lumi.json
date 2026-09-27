@@ -1,0 +1,330 @@
+{
+  "lumilang": 1,
+  "id": "ha_widgets_effects",
+  "components": {
+    "effects_card": {
+      "params": { "name": null, "back": null, "tone": "accent" },
+      "root": {
+        "type": "col",
+        "width": "fill",
+        "height": "fill",
+        "gap": "2mm",
+        "scroll": "y",
+        "children": [
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "2mm",
+            "align": "center",
+            "children": [
+              {
+                "type": "row",
+                "class": "key",
+                "id": "back",
+                "on": { "tap": { "nav": { "param": "back" } } },
+                "children": [{ "type": "label", "text": "" }]
+              },
+              {
+                "type": "label",
+                "text": { "param": "name" },
+                "width": "fill",
+                "style": { "font": "title" }
+              }
+            ]
+          },
+          {
+            "type": "col",
+            "class": "panel",
+            "width": "fill",
+            "children": [
+              {
+                "type": "row",
+                "id": "effect",
+                "width": "fill",
+                "gap": "2mm",
+                "align": "center",
+                "min_height": "7mm",
+                "on": { "tap": { "set": { "/pick.open": 1, "/pick.list": 0 }, "emit": "pick" } },
+                "style": { "states": { "pressed": { "background_color": "surface_2" } } },
+                "children": [
+                  { "type": "label", "text": "Effect", "width": "18mm" },
+                  { "type": "label", "class": "note", "text": { "$": "effect" } },
+                  { "type": "label", "text": "", "style": { "font": "icon" } }
+                ]
+              },
+              {
+                "type": "row",
+                "id": "palette",
+                "width": "fill",
+                "gap": "2mm",
+                "align": "center",
+                "min_height": "7mm",
+                "on": { "tap": { "set": { "/pick.open": 1, "/pick.list": 1 }, "emit": "pick" } },
+                "style": { "states": { "pressed": { "background_color": "surface_2" } } },
+                "children": [
+                  { "type": "label", "text": "Palette", "width": "18mm" },
+                  { "type": "label", "class": "note", "text": { "$": "palette" } },
+                  { "type": "label", "text": "", "style": { "font": "icon" } }
+                ]
+              },
+              {
+                "type": "row",
+                "id": "preset",
+                "width": "fill",
+                "gap": "2mm",
+                "align": "center",
+                "min_height": "7mm",
+                "on": { "tap": { "set": { "/pick.open": 1, "/pick.list": 2 }, "emit": "pick" } },
+                "style": { "states": { "pressed": { "background_color": "surface_2" } } },
+                "children": [
+                  { "type": "label", "text": "Preset", "width": "18mm" },
+                  { "type": "label", "class": "note", "text": { "$": "preset" } },
+                  { "type": "label", "text": "", "style": { "font": "icon" } }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "col",
+            "class": "panel",
+            "width": "fill",
+            "children": [
+              {
+                "type": "row",
+                "width": "fill",
+                "gap": "2mm",
+                "align": "center",
+                "children": [
+                  { "type": "label", "text": "Speed", "width": "18mm" },
+                  {
+                    "type": "box",
+                    "id": "speed",
+                    "style": { "border_radius": "1mm", "background_color": "surface_3" },
+                    "width": "fill",
+                    "height": "7mm",
+                    "padding": "1mm",
+                    "drag": { "x": { "set": "speed", "min": 0, "max": 255, "step": 1 } },
+                    "on": { "drag_end": "speed" },
+                    "children": [
+                      {
+                        "type": "box",
+                        "height": "fill",
+                        "width": { "expr": "(speed - 0) * 100 / (255 - 0) * 1%" },
+                        "style": {
+                          "border_radius": "1mm",
+                          "background_color": { "param": "tone" }
+                        }
+                      },
+                      {
+                        "type": "box",
+                        "width": "1.5mm",
+                        "height": "fill",
+                        "at": { "x": { "expr": "(speed - 0) * 100 / (255 - 0)" }, "y": 50 },
+                        "style": {
+                          "states": { "dragging": { "background_color": "accent" } },
+                          "background_color": "fg",
+                          "border_radius": "0.75mm"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "row",
+                "width": "fill",
+                "gap": "2mm",
+                "align": "center",
+                "children": [
+                  { "type": "label", "text": "Intensity", "width": "18mm" },
+                  {
+                    "type": "box",
+                    "id": "intensity",
+                    "style": { "border_radius": "1mm", "background_color": "surface_3" },
+                    "width": "fill",
+                    "height": "7mm",
+                    "padding": "1mm",
+                    "drag": { "x": { "set": "intensity", "min": 0, "max": 255, "step": 1 } },
+                    "on": { "drag_end": "intensity" },
+                    "children": [
+                      {
+                        "type": "box",
+                        "height": "fill",
+                        "width": { "expr": "(intensity - 0) * 100 / (255 - 0) * 1%" },
+                        "style": {
+                          "border_radius": "1mm",
+                          "background_color": { "param": "tone" }
+                        }
+                      },
+                      {
+                        "type": "box",
+                        "width": "1.5mm",
+                        "height": "fill",
+                        "at": { "x": { "expr": "(intensity - 0) * 100 / (255 - 0)" }, "y": 50 },
+                        "style": {
+                          "states": { "dragging": { "background_color": "accent" } },
+                          "background_color": "fg",
+                          "border_radius": "0.75mm"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "picker": {
+      "root": {
+        "type": "col",
+        "gap": "2mm",
+        "width": "fill",
+        "children": [
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "2mm",
+            "align": "center",
+            "children": [
+              {
+                "type": "label",
+                "text": { "$": "title" },
+                "width": "fill",
+                "style": { "font": "title" }
+              },
+              {
+                "type": "row",
+                "class": "key",
+                "id": "done",
+                "on": { "tap": { "set": { "open": 0 }, "emit": "close" } },
+                "children": [{ "type": "label", "text": "" }]
+              }
+            ]
+          },
+          {
+            "type": "col",
+            "id": "names",
+            "width": "fill",
+            "height": "30mm",
+            "gap": "2mm",
+            "scroll": "y",
+            "scroll_snap": "child",
+            "children": [
+              {
+                "type": "row",
+                "class": "seg",
+                "id": "n0",
+                "width": "fill",
+                "checked": { "expr": "sel == 0" },
+                "on": { "tap": { "set": { "sel": 0 }, "emit": "choose" } },
+                "children": [{ "type": "label", "text": { "$": "n0" } }]
+              },
+              {
+                "type": "row",
+                "class": "seg",
+                "id": "n1",
+                "width": "fill",
+                "checked": { "expr": "sel == 1" },
+                "on": { "tap": { "set": { "sel": 1 }, "emit": "choose" } },
+                "children": [{ "type": "label", "text": { "$": "n1" } }]
+              },
+              {
+                "type": "row",
+                "class": "seg",
+                "id": "n2",
+                "width": "fill",
+                "checked": { "expr": "sel == 2" },
+                "on": { "tap": { "set": { "sel": 2 }, "emit": "choose" } },
+                "children": [{ "type": "label", "text": { "$": "n2" } }]
+              },
+              {
+                "type": "row",
+                "class": "seg",
+                "id": "n3",
+                "width": "fill",
+                "checked": { "expr": "sel == 3" },
+                "on": { "tap": { "set": { "sel": 3 }, "emit": "choose" } },
+                "children": [{ "type": "label", "text": { "$": "n3" } }]
+              },
+              {
+                "type": "row",
+                "class": "seg",
+                "id": "n4",
+                "width": "fill",
+                "checked": { "expr": "sel == 4" },
+                "on": { "tap": { "set": { "sel": 4 }, "emit": "choose" } },
+                "children": [{ "type": "label", "text": { "$": "n4" } }]
+              },
+              {
+                "type": "row",
+                "class": "seg",
+                "id": "n5",
+                "width": "fill",
+                "checked": { "expr": "sel == 5" },
+                "on": { "tap": { "set": { "sel": 5 }, "emit": "choose" } },
+                "children": [{ "type": "label", "text": { "$": "n5" } }]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "classes": {
+    "note": { "font": "caption", "color": "muted", "width": "fill" },
+    "key": {
+      "width": "8mm",
+      "height": "8mm",
+      "border_radius": "4mm",
+      "align": "center",
+      "justify": "center",
+      "background_color": "surface_2",
+      "color": "fg",
+      "font": "icon",
+      "states": {
+        "checked": { "background_color": "accent_container", "color": "on_accent_container" },
+        "pressed": { "background_color": "surface_3" }
+      },
+      "when": { "compact": { "width": "7mm", "height": "7mm" } }
+    },
+    "panel": {
+      "background_color": "surface_1",
+      "border_radius": "2mm",
+      "padding": "2mm",
+      "gap": "2mm"
+    },
+    "seg": {
+      "height": "7mm",
+      "border_radius": "3.5mm",
+      "align": "center",
+      "justify": "center",
+      "background_color": "surface_2",
+      "font": "label",
+      "states": {
+        "checked": { "background_color": "accent", "color": "on_accent" },
+        "pressed": { "background_color": "surface_3" }
+      }
+    }
+  },
+  "root": {
+    "type": "col",
+    "padding": "2mm",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+      { "type": "effects_card", "id": "strip", "name": "LED strip", "back": "ha_widgets_light" }
+    ]
+  },
+  "layers": [
+    {
+      "id": "picker",
+      "anchor": "center",
+      "dismiss": "tap_outside",
+      "hidden": { "$": "pick.open", "eq": 0 },
+      "on": { "dismiss": { "set": { "pick.open": 0 }, "emit": "pick.dismiss" } },
+      "root": { "type": "picker", "id": "pick" }
+    }
+  ]
+}

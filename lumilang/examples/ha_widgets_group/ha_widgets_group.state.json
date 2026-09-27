@@ -1,0 +1,18 @@
+{
+  "left.v": 70,
+  "left.on": 1,
+  "left.more": 1,
+  "left.hue": 40,
+  "right.v": 40,
+  "right.on": 1,
+  "right.more": 0,
+  "right.hue": 200,
+  "hall.v": 0,
+  "hall.on": 0,
+  "hall.more": 0,
+  "hall.hue": 0,
+  "stairs.v": 25,
+  "stairs.on": 1,
+  "stairs.more": 0,
+  "stairs.hue": 120
+}

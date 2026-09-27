@@ -183,6 +183,15 @@ this and see what it looks like".
 - `ha_widgets_climate/` — the thermostat card as one component on a page of
   its own: a back key whose `nav` target is a parameter, power in the top
   bar, the setpoint, the modes, and fan and swing as segmented rows.
+- `ha_widgets_light/` — a light card (a standing slider, `drag.y`
+  `to_top`) beside a colour card whose hue track is one `shapes` widget of
+  ten cells (UI-59) and whose white track is a two-stop gradient; stacked
+  and scrolling on a compact panel.
+- `ha_widgets_effects/` — a light's effects card and, over it, a layer
+  (SPEC.md §11) holding a `picker` component: its rows set and report the
+  choice, its check key and a tap outside set it closed.
+- `ha_widgets_group/` — a light group's lamps, one `lamp` component each,
+  whose ellipsis key reveals a hue row by a `set` the panel keeps.
 - `music-player/` — an unconstrained design, not the house style, paired
   with a gap list of what a card this ambitious cannot build today: no
   image node, no polar positioning when it was drawn (the rays are one
