@@ -260,23 +260,24 @@ static inline void repeat_scope_swap(ctx_t *c, repeat_scope_t *s)
 static inline lumiv_t doc_node(const ctx_t *c, uint16_t h)
 { return lumiv_of(c->doc, h); }
 
-/* The one body both lumiexpr_lookup_fn implementations below share - resolve
- * `name` against a state object directly (not through `bound()`, which
- * reads a document-embedded `{"$":...}` handle; a point-expression's name
- * is free text in the expression string, never a document handle). @req UI-43 */
 /* Defined in lumilang_drag.inc: a key the device wrote itself, read before the
  * server's state. @req UI-57 */
 static lumiv_t local_get(const char *name, unsigned len);
 /* The `dragging` interaction state: LVGL's first user state. @req UI-57 */
 #define LUMILANG_STATE_DRAGGING LV_STATE_USER_1
 static void on_set(lv_event_t *e);
+static bool set_report(lv_obj_t *obj, lv_event_code_t code, const char *verb);
 static void local_clear(void);
 static void local_on_server(const luminode_doc_t *st);
 static bool drag_claimed_tap(void);
 static bool apply_drag(ctx_t *c, lv_obj_t *o, lumiv_t node);
 static bool drag_readout(lumiv_t binding, double v, char *buf, size_t cap);
 
-/* A state key: the device's own value first, then the server's. */
+/* A state key: the device's own value first, then the server's. The one
+ * body both lumiexpr_lookup_fn implementations below share - resolve `name`
+ * against a state object directly (not through `bound()`, which reads a
+ * document-embedded `{"$":...}` handle; an expression's name is free text,
+ * never a document handle). @req UI-43 */
 static inline lumiv_t state_get(lumiv_t state, const char *name, unsigned len)
 {
     lumiv_t v = local_get(name, len);

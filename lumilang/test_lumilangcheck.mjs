@@ -459,7 +459,18 @@ function testDragRules() {
   }
 }
 
-const tests = [testDragRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
+/* An expression `set`, and an `emit` beside it. @req UI-57 */
+function testSetRules() {
+  const btn = (tap) => ({ lumilang: 1, id: "s", root: { type: "box", id: "up", style: { states: { pressed: { background_color: "surface_3" } } }, on: { tap } } });
+  const found = (tap) => fc.check(btn(tap), { manifest: MANIFEST, state: { sp: 20 } }).filter((f) => f.severity === "error");
+  const step = { set: { sp: { expr: "clamp(sp + 0.5, 16, 30)" } }, emit: "heat.setpoint" };
+  if (found(step).length) fail(`a set expression with an emit beside it is sendable: ${JSON.stringify(found(step))}`);
+  if (!found({ set: { sp: 1 }, nav: "other" }).length) fail("set beside nav is refused");
+  if (!found({ set: { sp: { expr: "sp +" } } }).length) fail("a set expression that does not compile is refused");
+  if (!found({ set: { sp: { expr: "sp + i" } } }).some((f) => /read once, at the tap/.test(f.message))) fail("a set expression reading `i` is refused");
+}
+
+const tests = [testSetRules, testDragRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
   testRepeatRules, testPercentAndGrow, testClassRules, testLayerRules, testStyleDupRule, testFontRoles, testLineShapes, testCaseFiles,
   testSchemaDepth, testNodeDispatchRefusesUnknownKind, testModels, testSwipeRules, testShorthandAndExpressionFlags,
   testStructuredFindings, testExpressionContexts, testNames, testStates];

@@ -1027,7 +1027,12 @@ Today: `emit` is delivered to the plugin as written, and may be bound
 `nav.<target>`, which pushes the app's navigation stack (§12). A string in
 place of the action is `emit` written short: `"on": {"tap": "setpoint.up"}`. `set`
 writes each key to the device's own state: bound nodes redraw at once,
-and the value holds until the server sends a changed one (`UI-57`).
+and the value holds until the server sends a changed one (`UI-57`). A value
+is a literal or an expression over state, read at the tap after the keys
+before it were written: `{"set": {"sp": {"expr": "clamp(sp + 0.5, 16, 30)"}}}`.
+`set` and `emit` may share one action; the emit then reports each number the
+set wrote, `from` its key, as `on.drag_end` does. Holding a key to repeat a
+step is not built (#887 gap 6).
 `hold` — `"on": {"hold": {"emit": ...}}` — is delivered on a long press; a
 node with only `hold` is still a target. `drag`, `drag_end` and
 `drag_cancel` are a drag node's own (§6, Drag).

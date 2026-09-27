@@ -25,6 +25,7 @@ static void on_tap(lv_event_t *e)
     if (lv_event_get_code(e) == LV_EVENT_CLICKED && drag_claimed_tap()) return;
     const char *emit = lv_event_get_user_data(e);
     lv_obj_t *obj = lv_event_get_target_obj(e);
+    if (set_report(obj, lv_event_get_code(e), emit)) return;
     const char *id = (const char *) lv_obj_get_user_data(obj);
     bool asks = lv_event_get_code(e) == LV_EVENT_CLICKED && lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_4);
     int want = !lv_obj_has_state(obj, LV_STATE_CHECKED);

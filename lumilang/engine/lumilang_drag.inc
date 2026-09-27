@@ -172,6 +172,29 @@ static bool literal_text(lumiv_t v, char *out, size_t cap)
     return true;
 }
 
+/* The screen document read against its state, local keys first. */
+static ctx_t screen_ctx(void)
+{
+    return (ctx_t) { .doc = s_doc_owned,
+                     .state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none() };
+}
+
+/* One `set` value as JSON text: a literal, or an `expr` read now, after the
+ * keys before it in this `set` were written. False when it is neither. */
+static bool set_text(lumiv_t v, char *out, size_t cap)
+{
+    if (!lumiv_is_expr_binding(v)) return literal_text(v, out, cap);
+    ctx_t c = screen_ctx();
+    double d = 0.0;
+    if (!expr_binding_eval(&c, v, 0, 0, &d, NULL) || !isfinite(d)) return false;
+    snprintf(out, cap, "%.6g", d);
+    return true;
+}
+
+/* The `set` a tap just wrote, for the `emit` beside it to report (on_tap()
+ * runs after on_set(), both on the same event). */
+static struct { lv_obj_t *obj; uint16_t set; lv_event_code_t code; } s_set_done;
+
 /* A tap's `set`: each key written locally, the screen redrawn. The object's
  * handle rides in the user_data; it is the screen document's. @req UI-57 */
 static void on_set(lv_event_t *e)
@@ -182,9 +205,13 @@ static void on_set(lv_event_t *e)
     LUMIV_FOREACH(v, set) {
         unsigned klen = 0;
         const char *k = luminode_key_span(v.d, v.h, &klen);
-        if (k && literal_text(v, lit, sizeof lit)) local_put(k, klen, lit, false);
-        else LUMILOG(W, 64, "set: '%.*s' is not a number, a boolean or a short plain string", (int) klen, k ? k : "");
+        if (k && set_text(v, lit, sizeof lit)) local_put(k, klen, lit, false);
+        else LUMILOG(W, 64, "set: '%.*s' is not a number, a boolean, a short plain string or an expression that resolves",
+                  (int) klen, k ? k : "");
     }
+    s_set_done.obj = lv_event_get_target_obj(e);
+    s_set_done.set = set.h;
+    s_set_done.code = lv_event_get_code(e);
     local_repaint(false);
 }
 
@@ -341,6 +368,26 @@ static void drag_report(const char *verb, const char *key, double v)
     if (s_value_cb) s_value_cb(verb, key, v);
 }
 
+/* An `emit` beside a `set` reports each number it wrote, `from` its key, as
+ * `on.drag_end` does; false when this event wrote none. @req UI-57 */
+static bool set_report(lv_obj_t *obj, lv_event_code_t code, const char *verb)
+{
+    if (!s_doc_owned || s_set_done.obj != obj || s_set_done.code != code) return false;
+    s_set_done.obj = NULL;
+    bool any = false;
+    LUMIV_FOREACH(v, lumiv_of(s_doc_owned, s_set_done.set)) {
+        unsigned klen = 0;
+        const char *k = luminode_key_span(v.d, v.h, &klen);
+        lumiv_t now = k ? local_get(k, klen) : lumiv_none();
+        if (!lumiv_is_num(now)) continue;
+        char key[LUMIEXPR_NAME_LEN];
+        snprintf(key, sizeof key, "%.*s", (int) klen, k);
+        drag_report(verb, key, lumiv_dbl(now));
+        any = true;
+    }
+    return any;
+}
+
 static void drag_write(bool held)
 {
     for (int k = 0; k < s_drag.n; k++) local_put_num(s_drag.key[k], s_drag.v[k], held);
@@ -418,8 +465,7 @@ static void drag_press(lv_obj_t *o, uint16_t node)
     s_drag.deferred = !s_drag.relative && drag_in_scroller(o);
     s_drag.live = drag_animates() && s_lumip_describes_screen;
     s_drag.emitted_ms = 0;
-    ctx_t c = { .doc = s_doc_owned,
-                .state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none() };
+    ctx_t c = screen_ctx();
     double x, y, r, ang;
     drag_point(o, &x, &y, &r, &ang, &s_drag.px0, &s_drag.py0);
     for (int k = 0; k < s_drag.n; k++) drag_part_start(k, &c, r, ang);
