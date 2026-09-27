@@ -2,11 +2,12 @@
 
 `ha_widgets` and `ha_widgets_readings` are the standard tile for
 the 26 Home Assistant tile domains; `_sliders`, `_keys` and `_media` its double-width cards
-with the control variants of core.py's CONTROLS (UI-58). Each page ends in
-the `screen` domain's `tile_nav` to the next. A page holds what LVGL's pool
-does, measured. A page's generate.py names it.
+with the control variants of core.py's CONTROLS, `_tall` the two-row ones,
+and `_climate` a card page (UI-58). Each grid page ends in the `screen`
+domain's `tile_nav` to the next. A page holds what LVGL's pool does,
+measured. A page's generate.py names it.
 """
-from ha import COMPONENTS, ICON, page
+from ha import COMPONENTS, ICON, card_page, page
 
 TILES, CARDS = (2, 3, 4), (1, 2, 2)
 # the scene, script and buttons both a tile page and a card page show
@@ -97,19 +98,36 @@ PAGES = {
         ("script", "night", "ctl_run", "Good night", "moon", "accent", {}),
         ("button", "restart", "ctl_run", "Restart router", "power", "accent", {}),
         ("input_button", "doorbell", "ctl_run", "Ring chime", "bell", "accent", {}),
-    ], ("more", "Actions", "ha_widgets"), {
+    ], ("more", "Tall cards", "ha_widgets_tall"), {
         "tv.v": 35, "tv.muted": 0, "speaker.on": 1, "study.mode": 1, "study.state": "Heat", **RUN,
     }, CARDS),
+    "ha_widgets_tall": ([
+        ("cover", "blind", "tall_cover_keys", "Living blind", "sliders", "cool", {}),
+        ("climate", "living", "tall_climate", "Living room", "thermo", "heat", {"card": "ha_widgets_climate"}),
+        ("cover", "awning", "tall_cover_sliders", "Awning", "sun", "cool", {}),
+    ], ("more", "Actions", "ha_widgets"), {
+        "living.v": 21.5, "living.mode": 1, "living.state": "Heating", "blind.v": 60, "blind.t": 45,
+        "blind.on": 0, "awning.v": 30, "awning.t": 50,
+    }, CARDS),
+    "ha_widgets_climate": ([
+        ("climate", "living", "climate_card", "Living room", None, None, {"back": "ha_widgets_tall"}),
+    ], None, {
+        "living.v": 21.5, "living.mode": 1, "living.on": 1, "living.state": "Heating, 19.8 °C now",
+        "living.fan": 0, "living.swing": 0,
+    }, None),
 }
 
 
 def build(name):
-    rows, (nav_id, nav_name, target), _, columns = PAGES[name]
-    used = sorted({row[2] for row in rows} | {"tile_nav"})
-    tiles = [{"type": comp, "id": node_id, "name": title, "icon": ICON[icon], "tone": tone, **extra}
-             for _, node_id, comp, title, icon, tone, extra in rows]
-    nav = {"type": "tile_nav", "id": nav_id, "name": nav_name, "to": target}
-    return page(name, {c: COMPONENTS[c]() for c in used}, [*tiles, nav], columns)
+    rows, nav, _, columns = PAGES[name]
+    used = sorted({row[2] for row in rows} | ({"tile_nav"} if nav else set()))
+    comps = {c: COMPONENTS[c]() for c in used}
+    tiles = [{"type": comp, "id": node_id, "name": title, **({"icon": ICON[icon], "tone": tone} if icon else {}),
+              **extra} for _, node_id, comp, title, icon, tone, extra in rows]
+    if not nav:
+        return card_page(name, comps, *tiles)
+    nav_id, nav_name, target = nav
+    return page(name, comps, [*tiles, {"type": "tile_nav", "id": nav_id, "name": nav_name, "to": target}], columns)
 
 
 def write(gen_file):

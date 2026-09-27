@@ -1,0 +1,10 @@
+{
+  "living.v": 21.5,
+  "living.mode": 1,
+  "living.state": "Heating",
+  "blind.v": 60,
+  "blind.t": 45,
+  "blind.on": 0,
+  "awning.v": 30,
+  "awning.t": 50
+}

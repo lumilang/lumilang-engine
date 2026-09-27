@@ -176,6 +176,13 @@ this and see what it looks like".
 - `ha_widgets_media/` — volume with a mute that swaps its glyph, four
   written-out mode keys (a `set` may not read a repeat's `i`), and the run
   key of scenes, scripts and buttons.
+- `ha_widgets_tall/` — the two-row cards: a cover's keys over its slat tilt,
+  its position over its tilt (one `_slider` nested twice, each with its own
+  key and range), a thermostat's setpoint over its modes, whose head row's
+  `nav` opens `ha_widgets_climate/`.
+- `ha_widgets_climate/` — the thermostat card as one component on a page of
+  its own: a back key whose `nav` target is a parameter, power in the top
+  bar, the setpoint, the modes, and fan and swing as segmented rows.
 - `music-player/` — an unconstrained design, not the house style, paired
   with a gap list of what a card this ambitious cannot build today: no
   image node, no polar positioning when it was drawn (the rays are one

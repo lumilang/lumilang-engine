@@ -6,7 +6,6 @@ its key on the panel with `set` and reports it with `emit` beside it, so a
 tile switches with no server and the server's next state wins (UI-57, UI-58).
 A verb is scoped only where a body writes it, so each tile kind names its own.
 """
-import json
 
 # Phosphor glyphs the panel's icon faces carry (panel/main/theme/icons_*_24.c).
 ICON = {
@@ -17,15 +16,17 @@ ICON = {
     "arrow": "\ue06c", "snow": "\ue5aa", "flame": "\ue624", "speaker": "\ue44a", "mute": "\ue45a", "play": "\ue3d0",
     "pause": "\ue39e", "prev": "\ue5a4", "next": "\ue5a6", "up": "\ue13c", "down": "\ue136", "left": "\ue138",
     "right": "\ue13a", "plus": "\ue3d4", "minus": "\ue32a", "x": "\ue4f6", "clock": "\ue19a",
+    "back": "\ue058",
 }
 
 # the tile's colour token, shown while `lit`
 LIT = {"states": {"checked": {"background_color": {"param": "tone"}, "color": "bg"}}}
 
+PRESSED = {"pressed": {"background_color": "surface_2"}}
+
 CLASSES = {
     "tile": {"background_color": "surface_1", "border_radius": "2mm", "padding": "1.5mm", "gap": "1.5mm",
-             "width": "fill", "height": "12mm", "align": "center",
-             "states": {"pressed": {"background_color": "surface_2"}}},
+             "width": "fill", "height": "12mm", "align": "center", "states": PRESSED},
     "ico": {"width": "8mm", "height": "8mm", "border_radius": "4mm", "align": "center", "justify": "center",
             "background_color": "surface_3", "color": "fg", "font": "icon",
             "when": {"compact": {"width": "6.5mm", "height": "6.5mm"}}},
@@ -36,22 +37,32 @@ CLASSES = {
             "states": {"checked": {"background_color": "accent_container", "color": "on_accent_container"},
                        "pressed": {"background_color": "surface_3"}},
             "when": {"compact": {"width": "7mm", "height": "7mm"}}},
+    "panel": {"background_color": "surface_1", "border_radius": "2mm", "padding": "2mm", "gap": "2mm"},
+    "seg": {"height": "7mm", "border_radius": "3.5mm", "align": "center", "justify": "center",
+            "background_color": "surface_2", "font": "label",
+            "states": {"checked": {"background_color": "accent", "color": "on_accent"},
+                       "pressed": {"background_color": "surface_3"}}},
 }
 TRACK = {"border_radius": "1mm", "background_color": "surface_3"}
 
 
-def _tile(tap, state, params=None, control=None, width="hug"):
-    """The circle, the name and a state line; a double-width card adds one control group at the right."""
+def _head(state):
+    """The lit circle, the name and the state line under it."""
     circle = {"type": "row", "class": "ico", "checked": {"expr": "lit"}, "style": LIT,
               "children": [{"type": "label", "text": {"param": "icon"}}]}
-    text = {"type": "col", "width": "fill", "gap": 0, "children": [
-        {"type": "label", "class": "name", "text": {"param": "name"}}, *state]}
-    root = {"type": "row", "class": "tile", **({"on": {"tap": tap}} if tap else {}), "children": [circle, text]}
+    return [circle, _n("col", _n("label", cls="name", text={"param": "name"}), *state, width="fill", gap=0)]
+
+
+PARAMS = {"icon": None, "name": None, "tone": "accent", "lit": {"expr": "on"}}
+
+
+def _tile(tap, state, params=None, control=None, width="hug"):
+    """The circle, the name and a state line; a double-width card adds one control group at the right."""
+    root = {"type": "row", "class": "tile", **({"on": {"tap": tap}} if tap else {}), "children": _head(state)}
     if control:
         root["children"].append({"type": "row", "width": width, "gap": "2mm", "align": "center", "justify": "end",
                                  "children": control})
-    return {"params": {"icon": None, "name": None, "tone": "accent", "lit": {"expr": "on"}, **(params or {})},
-            "root": root}
+    return {"params": {**PARAMS, **(params or {})}, "root": root}
 
 
 def _state():
@@ -144,17 +155,18 @@ def ctl_switch():
     return _tile(TOGGLE, _onoff(), ONOFF, [pill])
 
 
-def _slider():
-    """A track a drag writes `v` into, lo to hi in `step`s; reports `set` once on release."""
-    share = "(v - lo) * 100 / (hi - lo)"
+def _slider(key="v", node_id="slider", lo="lo", hi="hi", step="step", verb="set"):
+    """A track a drag writes `key` into, lo to hi in `step`s (parameter names or numbers); reports `verb` on release."""
+    share = f"({key} - {lo}) * 100 / ({hi} - {lo})"
     fill = _n("box", height="fill", width={"expr": f"{share} * 1%"},
               style={"border_radius": "1mm", "background_color": {"param": "tone"}})
     thumb = _n("box", width="1.5mm", height="fill", at={"x": {"expr": share}, "y": 50},
                style={"states": {"dragging": {"background_color": "accent"}}, "background_color": "fg",
                       "border_radius": "0.75mm"})
-    part = {"set": "v", **{k: {"param": p} for k, p in (("min", "lo"), ("max", "hi"), ("step", "step"))}}
-    return _n("box", fill, thumb, id="slider", style=TRACK, width="fill", height="7mm", padding="1mm",
-              drag={"x": part}, on={"drag_end": "set"})
+    part = {"set": key, **{k: {"param": p} if isinstance(p, str) else p
+                           for k, p in (("min", lo), ("max", hi), ("step", step))}}
+    return _n("box", fill, thumb, id=node_id, style=TRACK, width="fill", height="7mm", padding="1mm",
+              drag={"x": part}, on={"drag_end": verb})
 
 
 SLIDER = {"lo": 0, "hi": 100, "step": 1, "unit": "%", "lit": {"expr": "v > 0"}}
@@ -197,12 +209,20 @@ def ctl_select():
 
 def ctl_modes():
     """mode: four keys, glyphs `m0`..`m3`; the one `mode` names is checked, a tap selects another, 0 being off."""
-    # written out, not a repeat: a `set` is read at the tap, where a repeat's `i` is not bound
-    keys = [_key(f"m{k}", {"set": {"mode": k}, "emit": "mode"}, _glyph({"param": f"m{k}"}),
-                 checked={"expr": f"mode == {k}"}) for k in range(4)]
+    keys = _mode_keys()
     keys[3]["when"] = dict(compact={"hidden": True})  # three 7 mm keys are what half a compact card holds
-    glyphs = dict(zip(("m0", "m1", "m2", "m3"), (ICON["power"], ICON["flame"], ICON["snow"], ICON["fan"])))
-    return _tile(None, _state(), {"lit": {"expr": "mode > 0"}, **glyphs}, keys)
+    return _tile(None, _state(), MODES, keys)
+
+
+def _mode_keys():
+    # written out, not a repeat: a `set` is read at the tap, where a repeat's `i` is not bound
+    return [_key(f"m{k}", {"set": {"mode": k}, "emit": "mode"}, _glyph({"param": f"m{k}"}),
+                 checked={"expr": f"mode == {k}"}) for k in range(4)]
+
+
+# off, heat, cool, fan only
+MODES = {"lit": {"expr": "mode > 0"},
+         **dict(zip(("m0", "m1", "m2", "m3"), (ICON["power"], ICON["flame"], ICON["snow"], ICON["fan"])))}
 
 
 def ctl_run():
@@ -210,12 +230,15 @@ def ctl_run():
     return _tile(None, _state(), {"lit": 0}, [_key("run", "run", _glyph(ICON["play"]))])
 
 
+def _key_row(keys):
+    """Keys, each `(icon, verb, icon while on)`: a key with a second icon flips `on` as it reports."""
+    return [_key(verb, verb, _glyph(ICON[icon])) if on_icon is None else
+            _key(verb, {**TOGGLE, "emit": verb}, *_swap("on", ICON[icon], ICON[on_icon]), checked={"expr": "on"})
+            for icon, verb, on_icon in keys]
+
+
 def _keys(*keys):
-    """A row of keys, each `(icon, verb, icon while on)`: a key with a second icon flips `on` as it reports."""
-    row = [_key(verb, verb, _glyph(ICON[icon])) if on_icon is None else
-           _key(verb, {**TOGGLE, "emit": verb}, *_swap("on", ICON[icon], ICON[on_icon]), checked={"expr": "on"})
-           for icon, verb, on_icon in keys]
-    return _tile(None, _onoff(), ONOFF, row)
+    return _tile(None, _onoff(), ONOFF, _key_row(keys))
 
 
 KEYS = {
@@ -226,9 +249,105 @@ KEYS = {
 }
 
 
+def _line(*children, **props):
+    return _n("row", *children, width="fill", gap="2mm", align="center", **props)
+
+
+def _tall(state, params, *lines, tap=None):
+    """A card two rows high: the head, then its control groups one under another (tall_tile.h)."""
+    opens = {"id": "head", "on": {"tap": tap}, "min_height": "7mm", "style": {"border_radius": "2mm", "states": PRESSED}}
+    head = _line(*_head(state), **(opens if tap else {}))
+    root = _n("col", head, *lines, cls="tile", height="32mm", align="start", gap="2mm")
+    return {"params": {**PARAMS, **params}, "root": root}
+
+
+TILT = dict(key="t", node_id="tilt", lo=0, hi=100, step=5, verb="tilt")
+
+
+def _marked(icon, **slider):
+    """A slider with the glyph of what it moves before it."""
+    return _line(_glyph(ICON[icon], style={"font": "icon"}), _slider(**slider))
+
+
+def _cover(top):
+    return _tall(_reading("v"), SLIDER, top, _marked("sliders", **TILT))
+
+
+def tall_cover_keys():
+    """buttons_tilt: open, stop and close, and under them the slats' tilt."""
+    return _cover(_line(*_key_row(KEYS["keys_cover"]), justify="center"))
+
+
+def tall_cover_sliders():
+    """position_tilt: the position and, under it, the slats' tilt."""
+    return _cover(_marked("garage"))
+
+
+def _setpoint(font="title"):
+    return _n("row", _n("label", style={"font": font}, text={"$": "v"}), _unit(), gap="0.3mm", align="center")
+
+
+def tall_climate():
+    """setpoint_mode: the setpoint between - and +, and the mode keys under it (climate_tile.h's big form)."""
+    return _tall(_state(), {"lo": 7, "hi": 30, "step": 0.5, "unit": "°C", "card": None, **MODES},
+                 _line(_set_key("minus", "v", "clamp(v - step, lo, hi)", "set"), _setpoint(),
+                       _set_key("plus", "v", "clamp(v + step, lo, hi)", "set"), justify="space_between"),
+                 _line(*_mode_keys(), justify="space_between"), tap={"nav": {"param": "card"}})
+
+
+def _segments(key, verb, names):
+    """One key per name; the one `key` holds is checked and a tap picks another."""
+    return [_n("row", _n("label", text=name), cls="seg", id=f"{key}{k}", grow=1, checked={"expr": f"{key} == {k}"},
+               on={"tap": {"set": {key: k}, "emit": verb}}) for k, name in enumerate(names)]
+
+
+def climate_card():
+    """The card a hold opens on a thermostat: power in the top bar, the setpoint, the modes, fan and swing."""
+    bar = _line(_key("back", {"nav": {"param": "back"}}, _glyph(ICON["back"])),
+                _n("label", text={"param": "name"}, width="fill", style={"font": "title"}),
+                _key("power", TOGGLE, _glyph(ICON["power"]), checked={"expr": "on"}))
+    setpoint = _n("row", _set_key("minus", "v", "clamp(v - step, lo, hi)", "set"),
+                  _setpoint("numeral"),
+                  _set_key("plus", "v", "clamp(v + step, lo, hi)", "set"),
+                  cls="panel", width="fill", justify="space_between", align="center")
+    rows = _n("col", _line(_n("label", text="Fan", width="12mm"), *_segments("fan", "fan", ("Auto", "Low", "High"))),
+              _line(_n("label", text="Swing", width="12mm"), *_segments("swing", "swing", ("Off", "On"))),
+              cls="panel", width="fill")
+    root = _n("col", bar, _n("label", cls="note", text={"$": "state"}), setpoint,
+              _line(*_mode_keys(), justify="space_between"), rows,
+              width="fill", height="fill", gap="2mm", scroll="y")
+    return {"params": {"name": None, "back": None, "lo": 7, "hi": 30, "step": 0.5, "unit": "°C", **MODES},
+            "root": root}
+
+
 COMPONENTS = {f.__name__: f for f in (tile, tile_run, tile_info, tile_picture, tile_nav, ctl_switch, ctl_slider,
-                                       ctl_volume, ctl_stepper, ctl_select, ctl_modes, ctl_run)}
+                                       ctl_volume, ctl_stepper, ctl_select, ctl_modes, ctl_run, tall_cover_keys,
+                                       tall_cover_sliders, tall_climate, climate_card)}
 COMPONENTS.update({name: (lambda spec=spec: _keys(*spec)) for name, spec in KEYS.items()})
+
+
+def _doc(doc_id, components, content, padding):
+    body = _n("col", content, padding=padding, width="fill", height="fill")
+    return dict(lumilang=1, id=doc_id, components=components, classes=_used(CLASSES, [components, content]), root=body)
+
+
+def card_page(doc_id, components, card):
+    """A page that is one card, as a tap or a hold opens it over the tiles."""
+    return _doc(doc_id, components, card, "2mm")
+
+
+def _used(classes, drawn):
+    """The classes some node in `drawn` names: check_examples refuses a page carrying an unused one."""
+    names, todo = set(), [drawn]
+    while todo:
+        v = todo.pop()
+        if isinstance(v, dict):
+            ref = v.get("class")
+            names.update([ref] if isinstance(ref, str) else [r for r in ref if isinstance(r, str)] if ref else [])
+            todo.extend(v.values())
+        elif isinstance(v, list):
+            todo.extend(v)
+    return {k: v for k, v in classes.items() if k in names}
 
 
 def page(doc_id, components, children, columns=(2, 3, 4)):
@@ -237,9 +356,5 @@ def page(doc_id, components, children, columns=(2, 3, 4)):
     grid = {"type": "row", "id": "grid", "width": "fill", "height": "fill", "columns": compact, "gap": "2mm",
             "scroll": "y", "children": children,
             "when": {"regular": {"columns": regular}, "wide": {"columns": wide}}}
-    body = {"type": "col", "padding": "1.5mm", "width": "fill", "height": "fill", "children": [grid]}
-    # a class is kept when its quoted name appears anywhere in the page: check_examples refuses an unused one
-    named = json.dumps([components, children])
-    classes = {k: v for k, v in CLASSES.items() if f'"{k}"' in named}
-    return dict(lumilang=1, id=doc_id, components=components, classes=classes, root=body)
+    return _doc(doc_id, components, grid, "1.5mm")
 
