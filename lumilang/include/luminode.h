@@ -20,7 +20,7 @@
  * WHY THE KEYS AND VALUES ARE INTEGERS
  *
  * `panel/main/generated/` is written by `tools/lumilanggen.py` from
- * `lumilang/lumilang.schema.json`:
+ * `lumilang-tools/packages/lumilangcheck/lumilang.schema.json`:
  *
  *   - **gperf** turns a key span into an id. It emits
  *     `memcmp(str + 1, s + 1, len - 1)`, which is span-safe as it stands — no

@@ -1,6 +1,7 @@
-/* The motion model: timing and curve by role and display class. Pure over
- * its inputs - no LVGL here, so it compiles anywhere a compiler does.
- * lumilang/motion.json is the numbers; SPEC.md 9 is the model. */
+/* The motion model: timing and curve by role and display class. Pure over its
+ * inputs - no LVGL here, so it compiles anywhere a compiler does.
+ * lumilang-tools/packages/lumilangcheck/motion.json is the numbers; SPEC.md 9 is the
+ * model. */
 #pragma once
 
 #include <stdbool.h>

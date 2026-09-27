@@ -11,12 +11,12 @@
 #define LUMILANG_LINE_MAX_POINTS 32
 
 /* `points`' own expanded-point cap (UI-43) - literal entries plus every
- * `repeat.count`, once expanded. Up from UI-43's flat 8 so an authored
- * anchor point and a generated run can share one budget (the worked
- * example in requirements/UI-43.md is 2 anchors + an 8-point `repeat`).
- * Matches `ticks`' own 16-mark cap, well inside LUMILANG_LINE_MAX_POINTS
- * (32). `lumilang/lumilangcheck.js` restates this number, because that file
- * cannot read this one. */
+ * `repeat.count`, once expanded. Up from UI-43's flat 8 so an authored anchor
+ * point and a generated run can share one budget (the worked example in
+ * requirements/UI-43.md is 2 anchors + an 8-point `repeat`). Matches `ticks`'
+ * own 16-mark cap, well inside LUMILANG_LINE_MAX_POINTS (32).
+ * `lumilang-tools/packages/lumilangcheck/lumilangcheck.js` restates this number,
+ * because that file cannot read this one. */
 #define LUMILANG_POINTS_MAX_EXPANDED 16
 
 /* --- lumiexpr interning pool (UI-44 part 2) ------------------------------

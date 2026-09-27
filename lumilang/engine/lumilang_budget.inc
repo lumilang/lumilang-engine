@@ -9,8 +9,9 @@
 
 /* ONE WALK produces both the count and the bytes, because two functions over
  * the same tree can disagree - and this count also has to agree with
- * lumilang/lumilangcheck.js's countNodes(). It counts the DOCUMENT and not the size
- * class, so the budget is the same number on every panel. @req CAP-1 */
+ * lumilang-tools/packages/lumilangcheck/lumilangcheck.js's countNodes(). It counts the
+ * DOCUMENT and not the size class, so the budget is the same number on every
+ * panel. @req CAP-1 */
 
 /* Bytes of pool one widget of each kind occupies - measured, not averaged;
  * CAP-1's `note` says what one number for every kind cost. The recipe, so the

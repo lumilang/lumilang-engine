@@ -11,11 +11,11 @@
 /* @req LIC-1 */
 /* This is the shipping renderer, and it is where that constraint is met: the
  * document it takes is LumiLang - the format lumilang/SPEC.md defines and
- * lumilang/lumilang.schema.json validates - and nothing here reads or writes an LVGL
- * XML Specification document. The marker used to sit only on the pre-merge
- * copy of this renderer, which nothing built and which has since been
- * deleted; a licence constraint anchored solely in dead code is a constraint
- * nobody is holding. */
+ * lumilang-tools/packages/lumilangcheck/lumilang.schema.json validates - and nothing
+ * here reads or writes an LVGL XML Specification document. The marker used to
+ * sit only on the pre-merge copy of this renderer, which nothing built and
+ * which has since been deleted; a licence constraint anchored solely in dead
+ * code is a constraint nobody is holding. */
 #include <stdbool.h>
 #include <stddef.h>
 #include "esp_err.h"

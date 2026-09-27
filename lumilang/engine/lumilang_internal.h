@@ -227,9 +227,9 @@ typedef struct {
     /* Whether this build produces the active screen, and so the one whose state
      * reads are worth recording. False for a sheet. */
     bool record;
-    /* px between connectors, inherited down the tree from the class that
-     * set `route_gap`; 0 until one does, and a `route` then takes the
-     * design default (lumilang/route.json). @req UI-37 */
+    /* px between connectors, inherited down the tree from the class that set
+     * `route_gap`; 0 until one does, and a `route` then takes the design
+     * default (lumilang-tools/packages/lumilangcheck/route.json). @req UI-37 */
     int32_t route_gap;
     /* This node's OWN last-class-wins `clip` (apply_style_obj(),
      * lumilang_style.inc), reset per node at the top of apply_styles().

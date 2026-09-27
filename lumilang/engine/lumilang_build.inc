@@ -304,8 +304,9 @@ static void apply_press_motion(ctx_t *c, lv_obj_t *o, lumiv_t node)
 
 /* @req UI-35 - a transition's timing is the state role's on this glass; a
  * document's `transition_duration` only shortens it. */
-/* The paint properties `transition_property` may name - lumilang/motion.json's
- * transition_props, the ones LVGL repaints without a layout pass. 0: none. */
+/* The paint properties `transition_property` may name -
+ * lumilang-tools/packages/lumilangcheck/motion.json's transition_props, the ones
+ * LVGL repaints without a layout pass. 0: none. */
 static lv_style_prop_t transition_prop(lumiv_t prop)
 {
     switch (lumiv_is_str(prop) ? lumiv_vocab(prop) : (int) LUMIVV_FREE) {
