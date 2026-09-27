@@ -467,13 +467,15 @@ of that box's content area, always upright (`UI-51`). The box may take any
 size; `at` inside a row or col is refused. An `at` child is out of flow: it
 never changes its box's size, so a box that hugs and holds only `at`
 children is as small as its padding and they all sit at its centre,
-clipped to it like any box's children (`lumilangcheck` warns). An `at` expression is evaluated once, when the widget
-is built, from a `repeat`'s `i`/`total` and arithmetic:
+clipped to it like any box's children (`lumilangcheck` warns). A coordinate
+may read state, as a `$` key or an `expr` over state keys and a `repeat`'s
+`i`/`total`, each with its own `ease` (§9); a state change places the
+widget again without a rebuild (`UI-55`):
 
 ```json
 { "type": "box", "width": "60%", "height": "80%", "children": [
   { "type": "repeat", "count": 12, "children": [
-    { "type": "label", "text": "·", "at": { "radius": 45, "angle": { "expr": "i*30" } } } ] } ] }
+    { "type": "label", "text": "·", "at": { "radius": 45, "angle": { "expr": "i*30 + spin" } } } ] } ] }
 ```
 
 `rotate`, on a `line` or a `polygon`, turns every point clockwise about the
@@ -784,7 +786,7 @@ update is a few bytes. Any value property may be a **binding**:
 
 `{"$": "key"}` binds a state key. Comparison forms `eq`, `ne`, `gt`, `lt`, `ge`, `le`
 produce a boolean, for `hidden` and `disabled`, which also take an
-expression: `"hidden": {"expr": "open == 0"}`. A bound `value`, `height` or
+expression: `"hidden": {"expr": "open == 0"}`. A bound `value`, `width`, `height`, `at` coordinate or
 `rotate`, or a repeat's `binding` entry, may also carry `ease` (§9).
 
 State keys are declared by the server with a type and a default. **A restored
@@ -793,22 +795,25 @@ and never a placeholder** (`DEV-7`).
 
 ### Geometry
 
-`height` alone among the size properties may also be a binding, pixels rather
-than `$defs/size`'s fill/hug/pct/mm vocabulary:
+`width` and `height` of a `box`, `row` or `col` may also be a binding, in
+pixels rather than `$defs/size`'s fill/hug/pct/mm vocabulary:
 
 ```json
 { "type": "box", "height": { "$": "slat0_h" } }
 ```
 
 A state change re-sets it without rebuilding the tree, the same fast path as
-`text`/`value`/`disabled` (`UI-41`). `width`, position and margin stay literal or
+`text`/`value`/`disabled` (`UI-41`). Margin stays literal or
 class-conditional only.
 
-`height` alone may also be a computed **expression** in place of a bare state
-key:
+Either may also be a computed **expression** in place of a bare state
+key. Its units read as CSS `calc()` does: a bare number is pixels, `mm` is
+millimetres and `%` is of the parent's content box, so the size follows
+that box when it resizes; `%` inside a function is refused (`UI-55`):
 
 ```json
 { "type": "box", "height": { "expr": "slat0_h * 2" } }
+{ "type": "box", "height": "fill", "width": { "expr": "vol * 1%" } }
 ```
 
 A small arithmetic grammar (`+ - * / %`, comparisons, `? :`,
@@ -1048,16 +1053,16 @@ A binding may **ease** its own value (`UI-49`):
 { "type": "repeat", "count": 16, "binding": { "value": { "$": "levels", "ease": "follow" } }, "children": [] }
 ```
 
-`ease` sits on a `value`, a `height` or a `rotate` (either arm) or a repeat's
+`ease` sits on a `value`, a `width`, a `height`, an `at` coordinate or a `rotate` (either arm) or a repeat's
 `binding` entry; every expression and `points` coordinate reading that
 entry's name reads the eased value. `timing_function` is one of `linear`, `ease_in`, `ease_out`,
 `ease_in_out`, `overshoot`, `bounce`, `step_end` (default `ease_out`), `duration` is
 0-2000 ms (default 300), and `"follow"` sweeps for one update interval (the
-`follow` role). Without `ease` a bar, a slider, a `height`, a `rotate` or a name snaps; an
+`follow` role). Without `ease` a bar, a slider, a size, a position, a `rotate` or a name snaps; an
 arc or a needle keeps its role, which `ease` overrides. A reflective or
 1-bit panel snaps regardless. A value arriving mid-sweep sweeps on from
 where it is. The device keeps one animation per eased binding (per `repeat`
-instance), however many widgets read it. An eased `height` relayouts its parent
+instance), however many widgets read it. An eased `width` or `height` relayouts its parent
 on every frame, so `lumilangcheck` warns rather than refuses.
 
 Three layers, kept apart. **Runtime**: every document runs on every display

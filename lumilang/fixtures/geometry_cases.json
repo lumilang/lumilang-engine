@@ -1011,7 +1011,77 @@
     ]
    }
   },
+  "expect": "ok"
+ },
+ {
+  "name": "an at expression reading tick",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "type": "box",
+    "width": 100,
+    "height": 100,
+    "children": [
+     {
+      "type": "box",
+      "width": 20,
+      "height": 20,
+      "at": {
+       "x": {
+        "expr": "tick"
+       },
+       "y": 50
+      }
+     }
+    ]
+   }
+  },
   "expect": "schema"
+ },
+ {
+  "name": "a bound width with a percent inside a function",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "type": "box",
+    "width": 100,
+    "height": 100,
+    "children": [
+     {
+      "type": "box",
+      "width": {
+       "expr": "max(level * 1%, 2mm)"
+      },
+      "height": 20
+     }
+    ]
+   }
+  },
+  "expect": "schema"
+ },
+ {
+  "name": "a bound width in percent of its parent",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "type": "box",
+    "width": 100,
+    "height": 100,
+    "children": [
+     {
+      "type": "box",
+      "width": {
+       "expr": "level * 1% + 2mm"
+      },
+      "height": 20
+     }
+    ]
+   }
+  },
+  "expect": "ok"
  },
  {
   "name": "i in at outside a repeat",

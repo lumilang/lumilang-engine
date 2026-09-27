@@ -270,7 +270,9 @@ typedef enum {
      * recomputes every point of that line, so this kind is never added for
      * one. @req UI-43 */
     LUMIP_VALUE_LINE_POINTS,
-    LUMIP_HEIGHT,      /* a box's bound `height`, in pixels, @req UI-41              */
+    LUMIP_HEIGHT,      /* a bound `height`, @req UI-41                          */
+    LUMIP_WIDTH,       /* a bound `width`, @req UI-55                           */
+    LUMIP_AT,          /* an `at` that reads state: placed again, @req UI-55    */
     LUMIP_VALUE_LINE_ROTATE,   /* a shape's `rotate` that reads state, @req UI-50 */
     LUMIP_DISABLED,    /* LV_STATE_DISABLED                                     */
     LUMIP_COND,        /* structural: this must resolve the same way again      */
@@ -291,8 +293,8 @@ typedef struct {
     uint8_t      flags;
     /* @req UI-28 - the value a sweep was asked to reach, so a patch of some
      * unrelated field mid-flight is not read as this value moving again. */
-    /* LUMIP_HEIGHT and LUMIP_VALUE_LINE_ROTATE repurpose these bytes (UI-51):
-     * patch_height_value() never reads them (the only reader, entry_live()'s default case, sits
+    /* The lumip_kind_in_scope() kinds repurpose these bytes (UI-51):
+     * their patches never read them (the only reader, entry_live()'s default case, sits
      * behind LUMIP_VALUE_ARC/LINE_NEEDLE's own retarget path), so
      * lumip_repeat_pack()/_unpack() below carry a `repeat` instance's own
      * `i`/`total` and `repeat.binding` instead of growing this struct. 0
@@ -431,6 +433,12 @@ static bool repeat_bound(const ctx_t *c, lumiv_t v)
     return lumiv_ok(entry);
 }
 
+/* The kinds whose anim_target packs their repeat instance instead of a sweep. */
+static bool lumip_kind_in_scope(lumip_kind_t k)
+{
+    return k == LUMIP_HEIGHT || k == LUMIP_WIDTH || k == LUMIP_AT || k == LUMIP_VALUE_LINE_ROTATE;
+}
+
 /* The kinds patch_one() re-reads through bound()/truthy() in their instance
  * (entry_enter() in lumilang.c); anim_target is theirs to pack it in. */
 static bool lumip_kind_scoped(lumip_kind_t k)
@@ -445,7 +453,7 @@ static lumip_entry_t *lumip_add(ctx_t *c, lv_obj_t *o, lumiv_t binding, lumip_ki
     if (!c->record || s_lumip_unpatchable) return NULL;
     bool scoped = repeat_bound(c, binding);
     /* A value kind's anim_target holds its sweep, not the instance a patch must read in. */
-    if (scoped && !lumip_kind_scoped(kind) && kind != LUMIP_HEIGHT && kind != LUMIP_VALUE_LINE_ROTATE) {
+    if (scoped && !lumip_kind_scoped(kind) && !lumip_kind_in_scope(kind)) {
         lumip_stop_recording();
         return NULL;
     }

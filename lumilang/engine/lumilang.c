@@ -395,29 +395,14 @@ static void reason_screen(lv_obj_t *scr, esp_err_t refused, esp_err_t restore)
 
 /* Exactly as build() computes it. The range is the document's and does not
  * move between two renders of the same text, so the patch never re-sets it.
- * @req UI-41 */
-/* The EXPR arm (bound_expr_value()) is handled here too, schema-safe not a
- * second trap: scoped to $defs/bound_size alone, so `val` is only ever
- * expr-shaped from LUMIP_HEIGHT - the one caller `i`/`total` (UI-51) mean
- * anything to, so it alone calls this directly; bound_value() below is
- * every other kind's unchanged 2-arg call. @req UI-51 */
-static int32_t bound_value_it(const ctx_t *c, lumiv_t val, int32_t i, int32_t total)
+ * A bound size's expression arm is size_value()'s (lumilang_build.inc). @req UI-41 */
+static int32_t bound_value(const ctx_t *c, lumiv_t val)
 {
     lumiv_t a = lumiv_get(val, LUMIK_MIN);
     int32_t min = lumiv_ok(a) ? lumiv_int(a, 0) : 0;
-    int32_t raw;
-    if (lumiv_is_expr_binding(val)) {
-        raw = bound_expr_value(c, val, min, i, total);
-    } else {
-        lumiv_t n = bound(c, val);
-        raw = lumiv_is_num(n) ? lumiv_int(n, min) : min;
-    }
-    return lumiv_eased(val) ? (int32_t) lround(ease_live(val.h, i, raw)) : raw;
-}
-
-static int32_t bound_value(const ctx_t *c, lumiv_t val)
-{
-    return bound_value_it(c, val, 0, 0);
+    lumiv_t n = bound(c, val);
+    int32_t raw = lumiv_is_num(n) ? lumiv_int(n, min) : min;
+    return lumiv_eased(val) ? (int32_t) lround(ease_live(val.h, 0, raw)) : raw;
 }
 
 /* anim_target is the last value asked for, so an unrelated field patching
@@ -508,15 +493,6 @@ static void patch_disabled(lumip_entry_t *e, bool on, int *moved)
     }
 }
 
-/* Eased only through its binding's own slot (UI-49). @req UI-41 */
-static void patch_height_value(lumip_entry_t *e, int32_t v, int *moved)
-{
-    if (lv_obj_get_height(e->obj) != v) {
-        lv_obj_set_height(e->obj, v);
-        (*moved)++;
-    }
-}
-
 /* Enters the `repeat` instance an entry was built in - its `i`/`total` and
  * `repeat.binding` slot, none for a 0 anim_target - returning what
  * repeat_scope_swap() takes to leave it. @req UI-49 @req UI-50 @req UI-51 */
@@ -530,15 +506,41 @@ static repeat_scope_t entry_enter(const lumip_entry_t *e, ctx_t *c)
     return rs;
 }
 
-/* An LUMIP_HEIGHT's or LUMIP_VALUE_LINE_ROTATE's value, in its instance. */
+/* An LUMIP_VALUE_LINE_ROTATE's value, in its instance. */
 static double entry_value(const lumip_entry_t *e, ctx_t *c, lumiv_t binding)
 {
     repeat_scope_t rs = entry_enter(e, c);
-    double v = e->kind == LUMIP_HEIGHT
-             ? bound_value_it(c, binding, c->repeat_i, c->repeat_total)
-             : rotate_value(c, binding, c->repeat_i, c->repeat_total, NULL);
+    double v = rotate_value(c, binding, c->repeat_i, c->repeat_total, NULL);
     repeat_scope_swap(c, &rs);
     return v;
+}
+
+/* A bound size, in its instance; eased only through its binding's own slot. @req UI-41 @req UI-55 */
+static void patch_size(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
+{
+    repeat_scope_t rs = entry_enter(e, c);
+    size_set(e->obj, size_value(c, binding, c->repeat_i, c->repeat_total), e->kind == LUMIP_WIDTH, moved);
+    repeat_scope_swap(c, &rs);
+}
+
+/* An `at` that reads state, placed again where its values now put it. @req UI-55 */
+static void patch_at(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
+{
+    repeat_scope_t rs = entry_enter(e, c);
+    bool reads = false;
+    uintptr_t pos = at_pos(c, binding, c->repeat_i, c->repeat_total, &reads);
+    repeat_scope_swap(c, &rs);
+    if ((uintptr_t) event_user_data(e->obj, at_carrier) == pos) return;
+    carrier_put(e->obj, at_carrier, pos);
+    at_place(e->obj, lv_obj_get_parent(e->obj), pos);
+    (*moved)++;
+}
+
+/* The kinds that size or place a widget. */
+static void patch_geometry(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
+{
+    if (e->kind == LUMIP_AT) patch_at(e, c, binding, moved);
+    else if (e->kind == LUMIP_WIDTH || e->kind == LUMIP_HEIGHT) patch_size(e, c, binding, moved);
 }
 
 /* Only a turn that moved a pixel repaints. @req UI-50 */
@@ -613,9 +615,7 @@ static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
     case LUMIP_VALUE_TOGGLE:
         patch_toggle_value(e, bound_value(c, binding), moved);
         break;
-    case LUMIP_HEIGHT:
-        patch_height_value(e, (int32_t) entry_value(e, c, binding), moved);
-        break;
+
     case LUMIP_VALUE_LINE_ROTATE:
         patch_line_rotate(e, c, binding, moved);
         break;
@@ -623,6 +623,7 @@ static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
         patch_disabled(e, entry_truthy(e, c, binding), moved);
         break;
     default:
+        patch_geometry(e, c, binding, moved);
         break;
     }
 }
@@ -632,13 +633,17 @@ static bool ease_feeds(const ease_slot_t *s, const lumip_entry_t *e)
 {
     int32_t ri = 0, rt;
     uint16_t rb = 0;
-    if (e->kind == LUMIP_HEIGHT || e->kind == LUMIP_VALUE_LINE_ROTATE)
-        lumip_repeat_unpack(e->anim_target, &ri, &rt, &rb);
+    if (lumip_kind_in_scope(e->kind)) lumip_repeat_unpack(e->anim_target, &ri, &rt, &rb);
     if (s->name && e->kind == LUMIP_VALUE_LINE_POINTS) {
         const line_draw_t *ld = line_draw_of(e->obj);
         return ld && lumiv_ok(ld->repeat_binding) && ld->repeat_i == s->inst;
     }
     if (s->name) return rb && ri == s->inst;
+    if (e->kind == LUMIP_AT) {
+        lumiv_t comp[2];
+        line_pt_comps(lumiv_of(s_doc_owned, e->binding), comp);
+        return (comp[0].h == s->binding || comp[1].h == s->binding) && ri == s->inst;
+    }
     return e->binding == s->binding && ri == s->inst;
 }
 

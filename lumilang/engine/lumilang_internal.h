@@ -368,19 +368,12 @@ static double expr_binding_lookup(void *user, const char *name, unsigned len, bo
     return v;
 }
 
-/* The EXPR arm's own value: compile `v`'s "expr" string FRESH, evaluate it
- * against `c`'s own state, free it right away, and fall back to `min` if
- * any name it referenced was unresolved. No persistent per-box struct
- * (unlike `line.points`' `pt_expr[]`) - a bound `height` is only re-read on the
- * state-change patch pass, never per-frame, so nothing amortises a cached
- * compile. Called from both build time (resolve_h()) and patch time
- * (bound_value()) - the one place this logic lives. @req UI-41 */
-/* `i`/`total`: the caller's job to supply, 0 outside a `repeat` (moot -
- * lumilangcheck.js refuses either name in a `height`-expr there) and the real
- * index/count inside one (UI-51). `tick` stays 0 always: no per-frame
- * trigger exists for `height` either way. */
-/* The EXPR arm as a double, false on a compile error or an unresolved name;
- * `*reads` (may be NULL) whether it names anything, so a patch must re-read it. */
+/* The EXPR arm as a double, compiled fresh and freed at once (a binding is
+ * re-read only on a state change, so nothing amortises a cached compile);
+ * false on a compile error or an unresolved name, which falls back to the
+ * binding's `min`. `i`/`total` are 0 outside a `repeat`; `tick` is always 0.
+ * `*reads` (may be NULL) whether it names anything, so a patch must re-read it.
+ * @req UI-41 */
 static bool expr_binding_eval(const ctx_t *c, lumiv_t v, int32_t i, int32_t total,
                               double *out, bool *reads)
 {
@@ -397,13 +390,6 @@ static bool expr_binding_eval(const ctx_t *c, lumiv_t v, int32_t i, int32_t tota
     if (reads) *reads = e.n_names > 0;
     lumiexpr_free(&e);
     return !lc.unresolved;
-}
-
-static int32_t bound_expr_value(const ctx_t *c, lumiv_t v, int32_t min,
-                                int32_t i, int32_t total)
-{
-    double r;
-    return expr_binding_eval(c, v, i, total, &r, NULL) ? (int32_t) lround(r) : min;
 }
 
 /* A point-expression's raw evaluated result, clamped to the 0-100 percentage

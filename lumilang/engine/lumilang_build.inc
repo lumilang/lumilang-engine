@@ -830,18 +830,23 @@ static double rotate_value(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, 
     return lumiv_eased(v) ? ease_live(v.h, i, raw) : raw;
 }
 
-/* A patch entry for a value read in this `repeat` instance, its ease slot seeded. */
-static void lumip_add_scoped(ctx_t *c, lv_obj_t *o, lumiv_t v, lumip_kind_t kind, double now)
+/* A patch entry for a value read in this `repeat` instance; NULL if not recorded. */
+static lumip_entry_t *lumip_add_in_scope(ctx_t *c, lv_obj_t *o, lumiv_t v, lumip_kind_t kind)
 {
     lumip_entry_t *e = lumip_add(c, o, v, kind, false);
-    if (!e) return;
-    e->anim_target = lumip_repeat_pack(repeat_i_of(c), repeat_total_of(c),
-                                    c->in_repeat ? c->repeat_binding.h : 0);
-    if (lumiv_eased(v)) ease_track(v.h, repeat_i_of(c), now, false);
+    if (e) e->anim_target = lumip_repeat_pack(repeat_i_of(c), repeat_total_of(c),
+                                           c->in_repeat ? c->repeat_binding.h : 0);
+    return e;
+}
+
+/* lumip_add_in_scope(), its ease slot seeded. */
+static void lumip_add_scoped(ctx_t *c, lv_obj_t *o, lumiv_t v, lumip_kind_t kind, double now)
+{
+    if (lumip_add_in_scope(c, o, v, kind) && lumiv_eased(v)) ease_track(v.h, repeat_i_of(c), now, false);
 }
 
 /* Sets `ld->rot`; one that reads state is recorded in its repeat instance's
- * scope, as resolve_h() records `height`. @req UI-50 */
+ * scope, as resolve_size() records `height`. @req UI-50 */
 static void build_line_rotate(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *ld)
 {
     lumiv_t rv = P(c, node, LUMIK_ROTATE);
@@ -1218,33 +1223,158 @@ static void size_default(lumiv_t wv, lumiv_t hv, int32_t dw, int32_t dh,
     if (!lumiv_ok(hv)) *h = dh;
 }
 
-/* `height` alone may be a binding (SPEC.md section 6), either arm, resolved with
- * the same `min` fallback `bound_value()` (lumilang.c) applies at patch time -
- * the `$` arm duplicated here since that function is not declared yet at
- * this point in the translation unit (same as the `value` block below); the
- * `expr` arm instead calls the shared, earlier-declared `bound_expr_value()`
- * (lumilang_internal.h), so the two never drift. A shape's points follow a
- * patched `height` (line_layout(), lumilang_line_draw.inc). @req UI-41 */
-/* `c->in_repeat` (UI-51) supplies the real `i`/`total`; 0/0 otherwise, the
- * pair lumilangcheck.js's refusal makes moot there. `lumip_repeat_pack()`
- * (lumilang_prop.inc) keeps the same pair for the patch pass, since every
- * `repeat` instance's `height` binding points at the one shared template node. */
-static int32_t resolve_h(ctx_t *c, lv_obj_t *o, lumiv_t hv, bool h_fill,
-                         bool h_is_main, bool fill_is_cell, int32_t hd)
+/* ------------------------------ what a box re-places when it resizes -- */
+
+/* `at`'s position rides in the user_data of a DELETE handler that does
+ * nothing: x and y, each in 1/AT_UNIT of a percent. @req UI-51 */
+#define AT_UNIT 640.0
+static void at_carrier(lv_event_t *e) { (void) e; }
+
+/* A `%` size's pixel and percent parts ride the same way, one carrier per
+ * axis, so the parent's resize re-sizes it with no state read. @req UI-55 */
+static void w_carrier(lv_event_t *e) { (void) e; }
+static void h_carrier(lv_event_t *e) { (void) e; }
+
+/* One `at` child's centre at its position of the box's content area, as laid out now. */
+static void at_place(lv_obj_t *o, lv_obj_t *box, uintptr_t pos)
 {
-    if (!h_binding(hv))
-        return (h_fill && (h_is_main || fill_is_cell)) ? LV_SIZE_CONTENT : size_of(hv, hd);
-    lumiv_t hmin = lumiv_get(hv, LUMIK_MIN);
-    int32_t min = lumiv_ok(hmin) ? lumiv_int(hmin, 0) : 0;
-    int32_t h;
-    if (lumiv_is_expr_binding(hv)) {
-        h = bound_expr_value(c, hv, min, repeat_i_of(c), repeat_total_of(c));
-    } else {
-        lumiv_t hn = bound(c, hv);
-        h = lumiv_is_num(hn) ? lumiv_int(hn, min) : min;
+    double x = (double) (pos >> 16) / AT_UNIT, y = (double) (pos & 0xFFFFu) / AT_UNIT;
+    lv_obj_align(o, LV_ALIGN_CENTER,
+                 (int32_t) lround((x - 50.0) * lv_obj_get_content_width(box) / 100.0),
+                 (int32_t) lround((y - 50.0) * lv_obj_get_content_height(box) / 100.0));
+}
+
+/* A bound size: pixels, plus hundredths of a percent of the parent's content
+ * box when its expression names `%`. @req UI-41 @req UI-55 */
+typedef struct { int32_t px, pct100; bool pct; } size_val_t;
+
+static int16_t to_i16(int32_t v)
+{
+    return (int16_t) (v < INT16_MIN ? INT16_MIN : v > INT16_MAX ? INT16_MAX : v);
+}
+
+static uintptr_t size_pack(size_val_t s)
+{
+    int16_t px = to_i16(s.px), pc = to_i16(s.pct100);
+    return (uintptr_t) (uint16_t) px << 16 | (uintptr_t) (uint16_t) pc;
+}
+
+static size_val_t size_unpack(uintptr_t u)
+{
+    return (size_val_t) { (int16_t) (uint16_t) (u >> 16), (int16_t) (uint16_t) (u & 0xFFFFu), true };
+}
+
+static void size_place(lv_obj_t *o, size_val_t s, bool w, int *moved)
+{
+    int32_t px = s.px;
+    lv_obj_t *box = lv_obj_get_parent(o);
+    if (s.pct && box) {
+        int32_t base = w ? lv_obj_get_content_width(box) : lv_obj_get_content_height(box);
+        px = LV_MAX(0, s.px + (int32_t) lround((double) s.pct100 * base / 10000.0));
     }
-    lumip_add_scoped(c, o, hv, LUMIP_HEIGHT, h);
-    return h;
+    int32_t now = w ? lv_obj_get_style_width(o, LV_PART_MAIN) : lv_obj_get_style_height(o, LV_PART_MAIN);
+    if (now == px) return;
+    if (w) lv_obj_set_width(o, px);
+    else lv_obj_set_height(o, px);
+    if (moved) (*moved)++;
+}
+
+/* A box's SIZE_CHANGED: its `at` children and `%` sizes move before LVGL lays
+ * them out again, which it does after every such event anyway - no pass of
+ * its own. @req UI-51 @req UI-55 */
+static void box_resized(lv_event_t *e)
+{
+    lv_obj_t *box = lv_event_get_target_obj(e);
+    s_layouts++;
+    for (uint32_t k = 0; k < lv_obj_get_child_count(box); k++) {
+        lv_obj_t *o = lv_obj_get_child(box, (int32_t) k);
+        lv_event_dsc_t *d = event_dsc_of(o, at_carrier);
+        if (d) at_place(o, box, (uintptr_t) lv_event_dsc_get_user_data(d));
+        if ((d = event_dsc_of(o, w_carrier)))
+            size_place(o, size_unpack((uintptr_t) lv_event_dsc_get_user_data(d)), true, NULL);
+        if ((d = event_dsc_of(o, h_carrier)))
+            size_place(o, size_unpack((uintptr_t) lv_event_dsc_get_user_data(d)), false, NULL);
+    }
+}
+
+/* A carrier's value, replaced: LVGL publishes no setter for a descriptor's
+ * user_data, and removing one keeps the list's capacity. */
+static void carrier_put(lv_obj_t *o, lv_event_cb_t cb, uintptr_t v)
+{
+    lv_event_dsc_t *d = event_dsc_of(o, cb);
+    if (d && (uintptr_t) lv_event_dsc_get_user_data(d) == v) return;
+    if (d) lv_obj_remove_event_cb(o, cb);
+    lv_obj_add_event_cb(o, cb, LV_EVENT_DELETE, (void *) v);
+    lv_obj_t *box = lv_obj_get_parent(o);
+    if (box && !event_dsc_of(box, box_resized))
+        lv_obj_add_event_cb(box, box_resized, LV_EVENT_SIZE_CHANGED, NULL);
+}
+
+/* The EXPR arm, compiled once and read twice - with 100% as 0 px and as
+ * 10000 - so a `%` enters as its own part (lumilangcheck refuses one inside a
+ * function, where it would not). False on a compile error or an unresolved name. */
+static bool size_expr_eval(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, size_val_t *out)
+{
+    unsigned len = 0;
+    const char *src = lumiv_span(lumiv_get(v, LUMIK_EXPR), &len);
+    lumiexpr_t e = {0};
+    bool ok = lumiexpr_compile(src, len, &e) == LUMIEXPR_OK;
+    expr_binding_lookup_t lc = { c, false };
+    if (ok) {
+        out->pct = lumiexpr_has_pct(&e);
+        s_lumiexpr_pct_full = 0.0;
+        double px = lumiexpr_eval(&e, i, total, 0, expr_binding_lookup, &lc);
+        s_lumiexpr_pct_full = 10000.0;
+        double full = out->pct ? lumiexpr_eval(&e, i, total, 0, expr_binding_lookup, &lc) : px;
+        s_lumiexpr_pct_full = 1.0;
+        out->px = (int32_t) lround(px);
+        out->pct100 = (int32_t) lround(full - px);
+    }
+    lumiexpr_free(&e);
+    return ok && !lc.unresolved;
+}
+
+/* A bound `width`/`height`, either arm, falling back to its `min` on an
+ * absent value or an unresolved name. `ease` sweeps the part that moves: the
+ * percent when there is one. Build and patch both read it here. @req UI-41 */
+static size_val_t size_value(const ctx_t *c, lumiv_t v, int32_t i, int32_t total)
+{
+    lumiv_t a = lumiv_get(v, LUMIK_MIN);
+    int32_t min = lumiv_ok(a) ? lumiv_int(a, 0) : 0;
+    size_val_t s = { min, 0, false };
+    if (lumiv_is_expr_binding(v)) {
+        if (!size_expr_eval(c, v, i, total, &s)) s = (size_val_t) { min, 0, false };
+    } else {
+        lumiv_t n = bound(c, v);
+        s.px = lumiv_is_num(n) ? lumiv_int(n, min) : min;
+    }
+    if (!lumiv_eased(v)) return s;
+    int32_t *moving = s.pct ? &s.pct100 : &s.px;
+    *moving = (int32_t) lround(ease_live(v.h, i, *moving));
+    return s;
+}
+
+/* A bound size, set; one naming `%` also carries its parts for the resize,
+ * and one that fell back to its `min` drops them. */
+static void size_set(lv_obj_t *o, size_val_t s, bool w, int *moved)
+{
+    lv_event_cb_t carrier = w ? w_carrier : h_carrier;
+    if (s.pct) carrier_put(o, carrier, size_pack(s));
+    else lv_obj_remove_event_cb(o, carrier);
+    size_place(o, s, w, moved);
+}
+
+/* `width`/`height` may be a binding (SPEC.md section 6), resolved once here
+ * and recorded in its repeat instance's scope - every instance's binding is
+ * the one template node. A shape's points follow a patched `height`
+ * (line_layout(), lumilang_line_draw.inc). @req UI-41 @req UI-55 */
+static int32_t resolve_size(ctx_t *c, lv_obj_t *o, lumiv_t v, bool w, bool fill_flex, int32_t dflt)
+{
+    if (!h_binding(v)) return fill_flex ? LV_SIZE_CONTENT : size_of(v, dflt);
+    size_val_t s = size_value(c, v, repeat_i_of(c), repeat_total_of(c));
+    lumip_add_scoped(c, o, v, w ? LUMIP_WIDTH : LUMIP_HEIGHT, s.pct ? s.pct100 : s.px);
+    if (s.pct) carrier_put(o, w ? w_carrier : h_carrier, size_pack(s));
+    return s.px;
 }
 
 /* `idv`'s own name, numbered `<id>_<n>` when this build is one instance of
@@ -1471,36 +1601,47 @@ static void apply_bound_value(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
     if (k && state_binding(val)) lumip_add_value(c, o, val, k, v);
 }
 
-/* `at`'s position rides in the user_data of a DELETE handler that does
- * nothing: x and y, each in 1/AT_UNIT of a percent. @req UI-51 */
-#define AT_UNIT 640.0
-static void at_carrier(lv_event_t *e) { (void) e; }
-
-/* One `at` child's centre at its position of the box's content area, as laid out now. */
-static void at_place(lv_obj_t *o, lv_obj_t *box, uintptr_t pos)
+/* One coordinate of `at`: a number, a `$` or an `expr`, through its own
+ * `ease`; `*reads` is set when a state change must place it again. @req UI-55 */
+static double at_coord(const ctx_t *c, lumiv_t comp, int32_t i, int32_t total, bool *reads)
 {
-    double x = (double) (pos >> 16) / AT_UNIT, y = (double) (pos & 0xFFFFu) / AT_UNIT;
-    lv_obj_align(o, LV_ALIGN_CENTER,
-                 (int32_t) lround((x - 50.0) * lv_obj_get_content_width(box) / 100.0),
-                 (int32_t) lround((y - 50.0) * lv_obj_get_content_height(box) / 100.0));
+    double v = 0.0;
+    if (lumiv_is_num(comp)) return lumiv_dbl(comp);
+    if (lumiv_is_expr_binding(comp)) {
+        bool r = false;
+        expr_binding_eval(c, comp, i, total, &v, &r);
+        *reads = *reads || r;
+    } else if (lumiv_is_obj(comp)) {
+        lumiv_t n = bound(c, comp);
+        v = lumiv_is_num(n) ? lumiv_dbl(n) : 0.0;
+        *reads = true;
+    }
+    return lumiv_eased(comp) ? ease_live(comp.h, i, v) : v;
 }
 
-/* A box's SIZE_CHANGED: its `at` children move before LVGL lays them out again,
- * which it does after every such event anyway - no pass of its own. @req UI-51 */
-static void at_box_resized(lv_event_t *e)
+/* `at` as the packed position at_place() reads. @req UI-51 @req UI-55 */
+static uintptr_t at_pos(const ctx_t *c, lumiv_t at, int32_t i, int32_t total, bool *reads)
 {
-    lv_obj_t *box = lv_event_get_target_obj(e);
-    s_layouts++;
-    for (uint32_t k = 0; k < lv_obj_get_child_count(box); k++) {
-        lv_obj_t *o = lv_obj_get_child(box, (int32_t) k);
-        lv_event_dsc_t *d = event_dsc_of(o, at_carrier);
-        if (d) at_place(o, box, (uintptr_t) lv_event_dsc_get_user_data(d));
+    lumiv_t comp[2];
+    bool polar = line_pt_comps(at, comp);
+    double v[2];
+    for (int k = 0; k < 2; k++) {
+        v[k] = at_coord(c, comp[k], i, total, reads);
+        if (lumiv_eased(comp[k]) && s_ease_mode == EASE_TRACK) ease_track(comp[k].h, i, v[k], false);
+        v[k] = line_pt_clamp(polar, (uint8_t) k, v[k]);
     }
+    double x = v[0], y = v[1];
+    if (polar) {
+        x = line_pt_clamp_pct(50.0 + v[0] * cos(v[1] * LUMIEXPR_PI / 180.0));
+        y = line_pt_clamp_pct(50.0 + v[0] * sin(v[1] * LUMIEXPR_PI / 180.0));
+    }
+    return (uintptr_t) lround(x * AT_UNIT) << 16 | (uintptr_t) lround(y * AT_UNIT);
 }
 
 /* `at`: this widget's centre at a position of its parent box, offset from the
- * box's content centre, out of flow so it never sizes the box. Placed now and
- * again whenever the box's size changes. @req UI-51 */
+ * box's content centre, out of flow so it never sizes the box. Placed now,
+ * again whenever the box's size changes, and on a state change when it
+ * reads one. @req UI-51 @req UI-55 */
 static void apply_at(ctx_t *c, lv_obj_t *o, lumiv_t node, lv_obj_t *parent, flow_t pflow)
 {
     lumiv_t at = P(c, node, LUMIK_AT);
@@ -1510,26 +1651,11 @@ static void apply_at(ctx_t *c, lv_obj_t *o, lumiv_t node, lv_obj_t *parent, flow
         c->rep->ignored_props++;
         return;
     }
-    lumiv_t comp[2];
-    bool polar = line_pt_comps(at, comp);
-    double v[2];
-    for (int k = 0; k < 2; k++) {
-        v[k] = 0.0;
-        if (lumiv_is_num(comp[k])) v[k] = lumiv_dbl(comp[k]);
-        else if (lumiv_is_expr_binding(comp[k]))
-            expr_binding_eval(c, comp[k], repeat_i_of(c), repeat_total_of(c), &v[k], NULL);
-        v[k] = line_pt_clamp(polar, (uint8_t) k, v[k]);
-    }
-    double x = v[0], y = v[1];
-    if (polar) {
-        x = 50.0 + v[0] * cos(v[1] * LUMIEXPR_PI / 180.0);
-        y = 50.0 + v[0] * sin(v[1] * LUMIEXPR_PI / 180.0);
-    }
-    uintptr_t pos = (uintptr_t) lround(x * AT_UNIT) << 16 | (uintptr_t) lround(y * AT_UNIT);
+    bool reads = false;
+    uintptr_t pos = at_pos(c, at, repeat_i_of(c), repeat_total_of(c), &reads);
     lv_obj_add_flag(o, LV_OBJ_FLAG_FLOATING);
-    lv_obj_add_event_cb(o, at_carrier, LV_EVENT_DELETE, (void *) pos);
-    if (!event_dsc_of(parent, at_box_resized))
-        lv_obj_add_event_cb(parent, at_box_resized, LV_EVENT_SIZE_CHANGED, NULL);
+    carrier_put(o, at_carrier, pos);
+    if (reads) lumip_add_in_scope(c, o, at, LUMIP_AT);
     at_place(o, parent, pos);
 }
 
@@ -1696,8 +1822,8 @@ static void apply_size(ctx_t *c, lv_obj_t *o, lumiv_t node, int t, const node_ki
     /* In a grid `fill` is the cell's (LV_GRID_ALIGN_STRETCH): pct(100) would claim
      * the whole grid for a pass, the circular case LVGL resolves by guessing. */
     bool fill_is_cell = (pflow == FLOW_GRID);
-    int32_t w = (w_fill && (w_is_main || fill_is_cell)) ? LV_SIZE_CONTENT : size_of(wv, wd);
-    int32_t h = resolve_h(c, o, hv, h_fill, h_is_main, fill_is_cell, hd);
+    int32_t w = resolve_size(c, o, wv, true, w_fill && (w_is_main || fill_is_cell), wd);
+    int32_t h = resolve_size(c, o, hv, false, h_fill && (h_is_main || fill_is_cell), hd);
     kind_size_default(t, wv, hv, &w, &h);
     lv_obj_set_size(o, w, h);
     if (is_shape(t)) build_line_shape(c, o, node, t == LUMIVV_POLYGON);

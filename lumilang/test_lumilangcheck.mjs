@@ -151,7 +151,7 @@ function testExpressionContexts() {
   for (const name of ["progress", "vw", "tick", "i"]) if (!bound(`${name} * 2`).length) fail(`a bound height reading '${name}' is refused`);
   if (bound("level * 2").length || bound("constructor * 2").length) fail("a bound height reading a state key, even one named like an Object member, is not refused");
   const at = (expr) => errs({ lumilang: 1, id: "t", root: { type: "box", children: [{ type: "label", text: "a", at: { x: { expr }, y: 0 } }] } });
-  if (!at("tick").length || !at("level").length) fail("`at` reads neither `tick` nor a state key");
+  if (!at("tick").length || at("level").length) fail("`at` reads a state key and refuses `tick` (UI-55)");
 }
 
 /* lumilangnames.js groups names.json's words; a word it names is one the format defines. @req FMT-4 */
