@@ -3,10 +3,10 @@
  * in CI. */
 import fs from "node:fs";
 import path from "node:path";
-import * as fc from "./lumilangcheck.js";
+import * as fc from "@lumilang/check";
 import {
   EXPR_CONTEXTS, EXPR_FUNC_DOCS, EXPR_FUNCS, EXPR_MAX_NAMES, EXPR_MAX_NODES, EXPR_RULE_NAMES, ExprError, exprNodeCount, pointsExprDesugar, pointsExprNodeCount, scanExpr,
-} from "./lumiexpr.js";
+} from "@lumilang/check/lumiexpr";
 
 const ROOT = path.dirname(path.dirname(new URL(import.meta.url).pathname));
 const bad = [];

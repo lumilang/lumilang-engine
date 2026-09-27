@@ -21,7 +21,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 BIN = HERE / "render_harness" / "build" / "render_harness"
-LUMILANGCHECK = ["node", "--no-warnings", str(HERE / "lumilangcheck.js"), "SRC",
+LUMILANGCHECK = ["node", "--no-warnings", str(HERE.parent / "node_modules" / ".bin" / "lumilangcheck"), "SRC",
               "--manifest", str(HERE / "manifest.example.json")]
 EVERY = ["round", "compact", "regular", "wide", "portrait", "landscape"]
 INLINE = {"background_color": "surface_3", "border_radius": "2mm", "border_color": "accent", "border_width": 2,

@@ -61,7 +61,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 HARNESS = ROOT / "plugin" / "host" / "harness.py"
 MANIFEST = HERE / "manifest.example.json"
-LUMILANGCHECK = ["node", "--no-warnings", str(HERE / "lumilangcheck.js")]
+LUMILANGCHECK = ["node", "--no-warnings", str(HERE.parent / "node_modules" / ".bin" / "lumilangcheck")]
 
 # The same carrier `test_layout.py` uses and for the same reason: `--doc`
 # replaces the document, so the plugin only supplies a set for plugc to

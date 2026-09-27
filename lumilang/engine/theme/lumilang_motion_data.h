@@ -1,4 +1,4 @@
-/* GENERATED from lumilang/motion.json - do not edit.
+/* GENERATED from lumilang-tools/packages/lumilangcheck/motion.json - do not edit.
  * Regenerate with:  python3 lumilang/motion.py header  */
 #pragma once
 

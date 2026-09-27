@@ -4,11 +4,13 @@ LumiLang describes what a panel shows, not where pixels go; the device owns
 layout. `SPEC.md` is the format — the one place saying what a document may
 contain; `TOUCH.md` the finger-imposed design rules, as checkable numbers;
 `BUDGET.md` what a document costs and which costs `lumilangcheck` decides (for
-whoever writes a `.lumi.json`, generators included); `lumilang.schema.json`
-the schema; `names.json` every word the format defines, snake_case, which
-`tools/lumilanggen.py` builds the firmware word table from and holds the schema
-to (FMT-4); `tools/lumilang_rename.py` rewrites a document from the old names
-(#905); `tools/lumilang_format.js` formats one, XML or JSON, with the code the LSP
+whoever writes a `.lumi.json`, generators included). The schema
+(`lumilang.schema.json`), `names.json` (every word the format defines,
+snake_case, which `tools/lumilanggen.py` builds the firmware word table from
+and holds the schema to, FMT-4), `motion.json` and `route.json` live in
+`../lumilang-tools/packages/lumilangcheck/`, the `@lumilang/check`
+package (WEB-15); `tools/lumilang_rename.py` rewrites a document from the old
+names (#905); `lumilang-format` formats one, XML or JSON, with the code the LSP
 and the docs editor's Format run, and every example's `generate.py` writes through it (WEB-14); `GAPS.md` what was considered and not built — refused,
 deferred, or intentionally excluded, and why — with pointers to the issues
 tracking what is in flight. Deliberately not the LVGL XML Specification, for
@@ -45,12 +47,13 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
 
 ## The checkers
 
-- `lumilangcheck.js <doc>` (node) — refuses a bad document before it is sent;
-  the CI gate every caller shells out to; `test_lumilangcheck.mjs` holds its
-  rules, `--help` its flags. `check()` returns structured findings; it shares
-  `lumiexpr.js` (grammar, and which names an expression reads where),
-  `lumilangwalk.js` (the document walk) and `lumilangnames.js` with tools/lumilang-lsp.
-- `lumilangexpand.js` — writes a document's components out per instance, as
+- `lumilangcheck <doc>` (node, `node_modules/.bin/lumilangcheck` after a root
+  `npm ci`) — refuses a bad document before it is sent; the CI gate every
+  caller shells out to; `test_lumilangcheck.mjs` holds its rules, `--help` its
+  flags. `check()` returns structured findings; it shares `lumiexpr.js`
+  (grammar, and which names an expression reads where), `lumilangwalk.js` (the
+  document walk) and `lumilangnames.js` with `@lumilang/lsp`.
+- `lumilangexpand.js` (in the lumilangcheck package) — writes a document's components out per instance, as
   `panel/main/lumilang_expand.inc` does before the renderer reads a tree;
   lumilangcheck checks the written-out document and places each finding on its
   source (`panel/test/test_lumilang_expand.py` holds the two equal, UI-58).
@@ -91,10 +94,10 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
   runs every `--check` in one command and refuses if the index drifts from
   the directories on disk.
 
-## Verifying (plain python3 plus node for lumilangcheck.js; a tinylab suffices)
+## Verifying (plain python3 plus node for lumilangcheck; a tinylab suffices)
 
-    npm ci --prefix .                                                  # once, for lumilangcheck.js
-    node --no-warnings lumilangcheck.js home.lumi.json --manifest manifest.example.json --state state.example.json
+    npm ci --prefix ..                                                 # once, for lumilangcheck
+    ../node_modules/.bin/lumilangcheck home.lumi.json --manifest manifest.example.json --state state.example.json
     python3 test_uicheck.py && python3 test_lumilang.py
     python3 theme.py check && python3 test_theme.py
     python3 test_layout.py && python3 test_displaysim.py

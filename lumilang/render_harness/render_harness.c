@@ -559,7 +559,7 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
     s_assets_dir = (assets_dir && *assets_dir) ? assets_dir : NULL;
     if (s_assets_dir) overlay_images(lv_screen_active());
 
-    /* Settled is 1000 ms - past the end of every role in lumilang/motion.json.
+    /* Settled is 1000 ms - past the end of every role in lumilang-tools/packages/lumilangcheck/motion.json.
      * The clock is ours, so the frame at a --tick is reproducible. @req UI-35 */
     pump_ms(press_and_release(now), s_tick_ms);
     lv_refr_now(s_disp);

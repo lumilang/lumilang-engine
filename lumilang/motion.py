@@ -5,7 +5,7 @@
     motion.py check                    the model's own invariants
     motion.py header [out.h]           regenerate lumilang_motion_data.h
 
-`lumilang/motion.json` is the numbers; this file answers from them on a host,
+`lumilang-tools/packages/lumilangcheck/motion.json` is the numbers; this file answers from them on a host,
 `panel/main/theme/lumilang_motion.c` answers from the generated header on the
 panel, and `lumilang/test_motion.py` holds the two to the same answer - the
 same arrangement as theme.py / lumilang_theme.c, for the same reason: a device
@@ -20,7 +20,7 @@ from pathlib import Path
 from _gen import emit, report
 
 HERE = Path(__file__).resolve().parent
-DATA = json.loads((HERE / "motion.json").read_text())
+DATA = json.loads((HERE.parent / "lumilang-tools/packages/lumilangcheck" / "motion.json").read_text())
 
 CURVES = list(DATA["curves"])
 ROLES = [k for k in DATA["roles"] if k != "_"]
@@ -145,7 +145,7 @@ def header(out=None):
     rows = "\n".join('  {"%s", %d, %d},' % (role, DATA["roles"][role].get("ms", 0),
                                               CURVES.index(DATA["roles"][role]["curve"]))
                      for role in ROLES)
-    text = f"""/* GENERATED from lumilang/motion.json - do not edit.
+    text = f"""/* GENERATED from lumilang-tools/packages/lumilangcheck/motion.json - do not edit.
  * Regenerate with:  python3 lumilang/motion.py header  */
 #pragma once
 

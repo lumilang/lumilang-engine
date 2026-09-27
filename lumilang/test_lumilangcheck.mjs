@@ -3,8 +3,8 @@
  * runs it in CI. */
 import fs from "node:fs";
 import path from "node:path";
-import * as fc from "./lumilangcheck.js";
-import * as fnames from "./lumilangnames.js";
+import * as fc from "@lumilang/check";
+import * as fnames from "@lumilang/check/lumilangnames";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.dirname(HERE);
@@ -156,7 +156,7 @@ function testExpressionContexts() {
 
 /* lumilangnames.js groups names.json's words; a word it names is one the format defines. @req FMT-4 */
 function testNames() {
-  const names = json(`${HERE}/names.json`);
+  const names = json(new URL(import.meta.resolve("@lumilang/check/names.json")));
   const all = new Set([...names.keys, ...names.values]);
   for (const [group, words] of Object.entries(fnames)) {
     for (const w of words) if (!all.has(w)) fail(`lumilangnames.js ${group}: '${w}' is not in names.json`);

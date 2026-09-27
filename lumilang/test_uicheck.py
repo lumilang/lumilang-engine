@@ -723,7 +723,7 @@ def test_paged_is_the_same_mechanism(fail):
 
 def test_margin_is_one_number(fail):
     """The prefetch margin is a named constant in one place. @req UI-15"""
-    schema = json.loads((HERE / "lumilang.schema.json").read_text())
+    schema = json.loads((HERE.parent / "lumilang-tools/packages/lumilangcheck" / "lumilang.schema.json").read_text())
     # `each` is declared identically on every node_* branch that carries it
     # (box/row/col/button); node_box is as good a source as any of them.
     each = schema["$defs"]["node_box"]["properties"]["each"]["properties"]

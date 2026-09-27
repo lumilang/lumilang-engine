@@ -33,7 +33,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 HARNESS = ROOT / "plugin" / "host" / "harness.py"
 MANIFEST = HERE / "manifest.example.json"
-LUMILANGCHECK = ["node", "--no-warnings", str(HERE / "lumilangcheck.js")]
+LUMILANGCHECK = ["node", "--no-warnings", str(HERE.parent / "node_modules" / ".bin" / "lumilangcheck")]
 
 CARRIER = "clock-face"
 SIZE = "320x240"

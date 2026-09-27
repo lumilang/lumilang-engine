@@ -14,6 +14,7 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+SCHEMA = json.loads((HERE.parent / "lumilang-tools/packages/lumilangcheck/lumilang.schema.json").read_text())
 PANEL = HERE.parent / "panel" / "main"
 sys.path.insert(0, str(HERE))
 import motion as M  # noqa: E402
@@ -85,18 +86,16 @@ class TestModelHolds(unittest.TestCase):
         self.assertEqual(M.motion_for("reveal", "colour"), (300, "ease_out"))
 
     def test_schema_transition_props_match(self):
-        schema = json.loads((HERE / "lumilang.schema.json").read_text())
-        self.assertEqual(schema["$defs"]["transition_property"]["enum"],
+        self.assertEqual(SCHEMA["$defs"]["transition_property"]["enum"],
                          M.TRANSITION_PROPS)
 
     def test_schema_ease_matches(self):
-        ease = json.loads((HERE / "lumilang.schema.json").read_text())["$defs"]["ease"]["oneOf"][1]
+        ease = SCHEMA["$defs"]["ease"]["oneOf"][1]
         self.assertEqual(ease["properties"]["timing_function"]["enum"], M.CURVES)
         self.assertEqual(ease["properties"]["duration"]["maximum"], M.EASE_CAP_MS)
 
     def test_schema_cap_matches(self):
-        schema = json.loads((HERE / "lumilang.schema.json").read_text())
-        self.assertEqual(schema["$defs"]["transition_duration"]["maximum"],
+        self.assertEqual(SCHEMA["$defs"]["transition_duration"]["maximum"],
                          M.DATA["transition_cap_ms"])
 
 

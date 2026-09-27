@@ -52,7 +52,7 @@ LUMILANG_C = ROOT / "panel" / "main" / "lumilang.c"
 TABLES_H = ROOT / "panel" / "main" / "generated" / "lumilang_tables.h"
 LUMILANG_SRC = ([LUMILANG_C, ROOT / "panel" / "main" / "lumilang_internal.h", TABLES_H]
              + sorted((ROOT / "panel" / "main").glob("lumilang_*.inc")))
-SCHEMA = HERE / "lumilang.schema.json"
+SCHEMA = ROOT / "lumilang-tools/packages/lumilangcheck" / "lumilang.schema.json"
 FIXTURES = sorted((HERE / "fixtures").glob("*.lumi.json"))
 MANIFEST = HERE / "manifest.example.json"
 
@@ -69,8 +69,8 @@ def node(*args):
 def lumilangcheck_value(expr):
     """A JSON value computed from lumilangcheck.js's exports, as `fc`."""
     rc, out = node("--input-type=module", "-e",
-                   f'import * as fc from "./lumilangcheck.js"; console.log(JSON.stringify({expr}));')
-    assert rc == 0, f"lumilangcheck.js did not load: {out}"
+                   f'import * as fc from "@lumilang/check"; console.log(JSON.stringify({expr}));')
+    assert rc == 0, f"@lumilang/check did not load: {out}"
     return json.loads(out)
 
 

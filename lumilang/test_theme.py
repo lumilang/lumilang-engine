@@ -128,7 +128,7 @@ class TestClosedSet(unittest.TestCase):
         other is a document that passes review and renders in the fallback
         colour, which is the quietest possible failure - so they are compared
         rather than kept in step by hand."""
-        schema = json.loads((ROOT / "lumilang" / "lumilang.schema.json").read_text())
+        schema = json.loads((ROOT / "lumilang-tools/packages/lumilangcheck" / "lumilang.schema.json").read_text())
         enum = None
         for branch in schema["$defs"]["colour"]["oneOf"]:
             if "enum" in branch:

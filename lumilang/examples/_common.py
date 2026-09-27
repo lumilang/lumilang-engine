@@ -23,12 +23,12 @@ def _text(obj):
 
 
 def _doc_text(obj):
-    """The document as tools/lumilang_format.js lays it out (WEB-14): one formatter, not a second in Python."""
-    fmt = ["node", str(ROOT / "tools" / "lumilang_format.js"), "--stdin", "json"]
+    """The document as lumilang-format lays it out (WEB-14): one formatter, not a second in Python."""
+    fmt = ["node", str(ROOT / "node_modules" / ".bin" / "lumilang-format"), "--stdin", "json"]
     try:
         return subprocess.check_output(fmt, input=json.dumps(obj, ensure_ascii=False), text=True)
     except subprocess.CalledProcessError as e:
-        sys.exit(f"lumilang_format.js refused the document (exit {e.returncode})")
+        sys.exit(f"lumilang-format refused the document (exit {e.returncode})")
 
 
 def _plan(here, build_doc, state, sequence, extra):
@@ -81,7 +81,7 @@ def _refused(doc, variants):
         # --no-warnings: lumilangcheck.js's JSON module imports are stable
         # syntax but still print an ExperimentalWarning on this node - noise
         # that would otherwise land ahead of a real DRIFT message below.
-        cmd = ["node", "--no-warnings", str(ROOT / "lumilang" / "lumilangcheck.js"),
+        cmd = ["node", "--no-warnings", str(ROOT / "node_modules" / ".bin" / "lumilangcheck"),
                str(doc), "--manifest", str(ROOT / "lumilang" / "manifest.example.json")]
         if state_file is not None:
             cmd += ["--state", str(state_file)]

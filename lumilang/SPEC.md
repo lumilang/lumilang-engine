@@ -628,7 +628,7 @@ orthogonal edge style, d3-shape's link curve.
 - Routes never move elements and never path-find around unrelated ones;
   crossings are counted by `lumilang/route.py`, never promised away. The router
   is `lumilang/route.py` and `panel/main/theme/lumilang_route.c`, held to one
-  output by `lumilang/test_route.py`; the numbers are `lumilang/route.json`.
+  output by `lumilang/test_route.py`; the numbers are `lumilang-tools/packages/lumilangcheck/route.json`.
 
 `motion: {"kind": "flow"}` composes unchanged: the dots follow the routed
 path.
@@ -1188,7 +1188,7 @@ makes screenshot comparison a test oracle (`LAB-5`), a requirement on the
 renderer as much as the format.
 
 Motion is **declared, classed, halted at a tick for a test — and timed by
-a model, not by the document** (UI-35, `lumilang/motion.json`; the sibling of
+a model, not by the document** (UI-35, `lumilang-tools/packages/lumilangcheck/motion.json`; the sibling of
 §5's colour model, with the same two readers and the same test holding them
 to one answer). A document says what a node *is*, and the change's **role**
 follows from that; the one place it may name a curve or a duration is a
@@ -1213,7 +1213,7 @@ kind on a class that draws none is refused by `lumilangcheck`.
 Three author-facing words remain. `"transition_property": "background_color"` keeps the
 finite class — a paint property eases to its new value and is then settled.
 `transition_property` is any property LVGL repaints without a layout pass: `background_color`,
-`background_opacity`, `color`, `opacity`, `border_color`, `border_radius`, `stroke_color`, `stroke_width` (`lumilang/motion.json`);
+`background_opacity`, `color`, `opacity`, `border_color`, `border_radius`, `stroke_color`, `stroke_width` (`lumilang-tools/packages/lumilangcheck/motion.json`);
 `width`, `height`, `padding`, `gap` and `border_width` relayout every frame and are not
 transitionable, `arc_color`/`arc_width` live on the indicator part and are not
 either. On a node with a press motion, `transition_property` times the release
