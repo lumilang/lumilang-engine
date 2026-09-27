@@ -148,6 +148,13 @@ this and see what it looks like".
   `at`; both light through `states.dragging` and emit on `on.drag_end`.
   The LED meter beside the fader is a `points` expression over `tick`,
   `rand` and the fader's own key, so it moves with no server at all.
+- `audio_mixer/` — a four-channel mixing desk on the 7" 800x480 board,
+  built from components (UI-58): `channel_strip` is defined once and used
+  four times, and holds `knob`, `fader` and `vu_meter` components of its
+  own, every state key and verb scoped by the instance's id (`ch1.fader.v`,
+  `ch1.fader.v.set`). A master fader reached as the global `/master.v`, and
+  a horizontal cross fader whose `xf` reaches each strip as its `xfade`
+  parameter, an expression, so the A and B meters follow it.
 - `music-player/` — an unconstrained design, not the house style, paired
   with a gap list of what a card this ambitious cannot build today: no
   image node, no polar positioning when it was drawn (the rays are one

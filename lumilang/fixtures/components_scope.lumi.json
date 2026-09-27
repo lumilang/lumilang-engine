@@ -134,6 +134,46 @@
                 ]
               }
             ]
+          },
+          {
+            "type": "shapes",
+            "width": "3mm",
+            "height": "10mm",
+            "binding": {
+              "level": {
+                "expr": "clamp(gain / 10, 0, 4)",
+                "ease": "follow"
+              }
+            },
+            "children": [
+              {
+                "type": "repeat",
+                "count": 4,
+                "children": [
+                  {
+                    "type": "box",
+                    "class": [
+                      "lit",
+                      {
+                        "expr": "level > i",
+                        "else": "strip"
+                      }
+                    ],
+                    "at": {
+                      "x": 50,
+                      "y": {
+                        "expr": "100 - (i + 0.5) * 25"
+                      }
+                    },
+                    "height": "20%"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "meter",
+            "id": "m"
           }
         ]
       }
@@ -151,6 +191,43 @@
           "$": "quiet",
           "eq": 1
         }
+      }
+    },
+    "meter": {
+      "root": {
+        "type": "shapes",
+        "width": "3mm",
+        "height": "10mm",
+        "binding": {
+          "lv": {
+            "expr": "clamp(v, 0, 4)"
+          }
+        },
+        "children": [
+          {
+            "type": "repeat",
+            "count": 4,
+            "children": [
+              {
+                "type": "box",
+                "class": [
+                  "lit",
+                  {
+                    "expr": "lv > i",
+                    "else": "strip"
+                  }
+                ],
+                "height": "20%",
+                "at": {
+                  "x": 50,
+                  "y": {
+                    "expr": "100 - (i + 0.5) * 25"
+                  }
+                }
+              }
+            ]
+          }
+        ]
       }
     }
   },

@@ -20,7 +20,7 @@ INDEX = HERE / "INDEX.md"
 
 # One line per example, `- `name/` — summary`. Anything else in INDEX.md
 # (headings, prose) is not a listing and is not read here.
-INDEX_LINE = re.compile(r"^- `([a-z][a-z0-9-]*)/`\s")
+INDEX_LINE = re.compile(r"^- `([a-z][a-z0-9_-]*)/`\s")
 
 
 def example_dirs():
@@ -63,11 +63,11 @@ def _keys(body):
         k for patch in (body.get("when") or {}).values() for k in patch}
 
 
-def stray_classes(doc):
-    """@req UI-52 - classes nothing uses, or one node uses and `style` could hold."""
-    styles = doc.get("classes") or {}
+def _class_uses(doc):
+    """{class: [nodes naming it plainly]}, and the classes named under a condition or a `when`."""
     uses, named = {}, set()
-    for n in _nodes(doc.get("root")):
+    trees = [doc.get("root"), doc.get("layers"), [c.get("root") for c in (doc.get("components") or {}).values()]]
+    for n in _nodes(trees):
         for name, cond in _refs(n.get("class")):
             if cond:
                 named.add(name)
@@ -75,6 +75,13 @@ def stray_classes(doc):
                 uses.setdefault(name, []).append(n)
         for patch in (n.get("when") or {}).values():
             named.update(name for name, _ in _refs(patch.get("class")))
+    return uses, named
+
+
+def stray_classes(doc):
+    """@req UI-52 - classes nothing uses, or one node uses and `style` could hold."""
+    styles = doc.get("classes") or {}
+    uses, named = _class_uses(doc)
     out = []
     for name, body in styles.items():
         users = uses.get(name, [])

@@ -124,6 +124,78 @@
                 ]
               }
             ]
+          },
+          {
+            "type": "shapes",
+            "width": "3mm",
+            "height": "10mm",
+            "binding": {
+              "level": {
+                "expr": "clamp(ch1.gain / 10, 0, 4)",
+                "ease": "follow"
+              }
+            },
+            "children": [
+              {
+                "type": "repeat",
+                "count": 4,
+                "children": [
+                  {
+                    "type": "box",
+                    "class": [
+                      "lit",
+                      {
+                        "expr": "level > i",
+                        "else": "strip"
+                      }
+                    ],
+                    "at": {
+                      "x": 50,
+                      "y": {
+                        "expr": "100 - (i + 0.5) * 25"
+                      }
+                    },
+                    "height": "20%"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "shapes",
+            "width": "3mm",
+            "height": "10mm",
+            "binding": {
+              "lv": {
+                "expr": "clamp(ch1.m.v, 0, 4)"
+              }
+            },
+            "children": [
+              {
+                "type": "repeat",
+                "count": 4,
+                "children": [
+                  {
+                    "type": "box",
+                    "class": [
+                      "lit",
+                      {
+                        "expr": "lv > i",
+                        "else": "strip"
+                      }
+                    ],
+                    "height": "20%",
+                    "at": {
+                      "x": 50,
+                      "y": {
+                        "expr": "100 - (i + 0.5) * 25"
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "id": "ch1.m"
           }
         ],
         "id": "ch1",
@@ -227,6 +299,78 @@
                 ]
               }
             ]
+          },
+          {
+            "type": "shapes",
+            "width": "3mm",
+            "height": "10mm",
+            "binding": {
+              "level": {
+                "expr": "clamp(ch2.gain / 10, 0, 4)",
+                "ease": "follow"
+              }
+            },
+            "children": [
+              {
+                "type": "repeat",
+                "count": 4,
+                "children": [
+                  {
+                    "type": "box",
+                    "class": [
+                      "lit",
+                      {
+                        "expr": "level > i",
+                        "else": "strip"
+                      }
+                    ],
+                    "at": {
+                      "x": 50,
+                      "y": {
+                        "expr": "100 - (i + 0.5) * 25"
+                      }
+                    },
+                    "height": "20%"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "shapes",
+            "width": "3mm",
+            "height": "10mm",
+            "binding": {
+              "lv": {
+                "expr": "clamp(ch2.m.v, 0, 4)"
+              }
+            },
+            "children": [
+              {
+                "type": "repeat",
+                "count": 4,
+                "children": [
+                  {
+                    "type": "box",
+                    "class": [
+                      "lit",
+                      {
+                        "expr": "lv > i",
+                        "else": "strip"
+                      }
+                    ],
+                    "height": "20%",
+                    "at": {
+                      "x": 50,
+                      "y": {
+                        "expr": "100 - (i + 0.5) * 25"
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "id": "ch2.m"
           }
         ],
         "id": "ch2",
