@@ -30,7 +30,7 @@ static void hairline_if_no_ladder(const ctx_t *c, lv_obj_t *o, lumiv_t st,
  * about what a class may say. lumilang/test_lumilang.py holds them equal. @req UI-19
  */
 static const unsigned char STYLE_PAINT_ID[] = {
-    LUMIK_BACKGROUND_COLOR, LUMIK_GRADIENT_TO, LUMIK_GRADIENT_DIRECTION, LUMIK_COLOR,
+    LUMIK_BACKGROUND_COLOR, LUMIK_BACKGROUND_OPACITY, LUMIK_STATES, LUMIK_GRADIENT_TO, LUMIK_GRADIENT_DIRECTION, LUMIK_COLOR,
     LUMIK_BORDER_COLOR, LUMIK_BORDER_WIDTH, LUMIK_BORDER_RADIUS,
     LUMIK_PADDING, LUMIK_OPACITY, LUMIK_FONT,
     LUMIK_ARC_COLOR, LUMIK_TRACK_COLOR, LUMIK_ARC_WIDTH, LUMIK_FROM, LUMIK_TO, LUMIK_ARC_KNOB,
@@ -41,21 +41,43 @@ static const unsigned char STYLE_PAINT_ID[] = {
 #define N_STYLE_PAINT (sizeof(STYLE_PAINT_ID) / sizeof(STYLE_PAINT_ID[0]))
 
 /* A class key that is neither paint nor layout: read into the build context
- * and inherited by the subtree, costing no lv_style_t property at all - which
- * is why it is not in STYLE_PAINT_ID, whose length IS lumilangcheck's pool
- * arithmetic. @req UI-37 */
+ * and inherited by the subtree, costing no lv_style_t property at all.
+ * @req UI-37 */
 static const unsigned char STYLE_CTX_ID[] = {
     LUMIK_ROUTE_GAP, LUMIK_CLIP,
 };
 #define N_STYLE_CTX (sizeof(STYLE_CTX_ID) / sizeof(STYLE_CTX_ID[0]))
 
+/* Paint without a layout pass, so a press never reflows the siblings. @req UI-54 */
+static const unsigned char STATE_PAINT_ID[] = {
+    LUMIK_BACKGROUND_COLOR, LUMIK_BACKGROUND_OPACITY, LUMIK_COLOR, LUMIK_BORDER_COLOR,
+    LUMIK_ARC_COLOR, LUMIK_TRACK_COLOR, LUMIK_OPACITY,
+};
+
+/* The four states a `states` object names, and LVGL's state for each. */
+static const struct { unsigned char key; lv_state_t state; } STATE_OF[] = {
+    {LUMIK_PRESSED, LV_STATE_PRESSED}, {LUMIK_CHECKED, LV_STATE_CHECKED},
+    {LUMIK_DISABLED, LV_STATE_DISABLED}, {LUMIK_FOCUSED, LV_STATE_FOCUSED},
+};
+#define N_STATE_OF (sizeof(STATE_OF) / sizeof(STATE_OF[0]))
+
+static lv_state_t state_of_key(int key)
+{
+    for (unsigned i = 0; i < N_STATE_OF; i++)
+        if (STATE_OF[i].key == key) return STATE_OF[i].state;
+    return LV_STATE_DEFAULT;
+}
+
+static bool key_in(const unsigned char *ids, size_t n, int key)
+{
+    for (size_t i = 0; i < n; i++)
+        if (ids[i] == key) return true;
+    return false;
+}
+
 static bool is_style_paint_key(int key)
 {
-    for (unsigned i = 0; i < N_STYLE_PAINT; i++)
-        if (STYLE_PAINT_ID[i] == key) return true;
-    for (unsigned i = 0; i < N_STYLE_CTX; i++)
-        if (STYLE_CTX_ID[i] == key) return true;
-    return false;
+    return key_in(STYLE_PAINT_ID, N_STYLE_PAINT, key) || key_in(STYLE_CTX_ID, N_STYLE_CTX, key);
 }
 
 /* A two-stop fill gradient, written as `bg_grad_color`/`bg_grad_dir` - style
@@ -93,6 +115,46 @@ static lv_opa_t opa_of_percent(int32_t pct)
     return (lv_opa_t) (((pct < 0 ? 0 : pct > 100 ? 100 : pct) * 255 + 50) / 100);
 }
 
+/* The keys a class and a `states` body share, under `state`: LVGL's lookup
+ * then makes a state body beat every base value while it is on. @req UI-54 */
+static void apply_paint_in(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when, lv_state_t state)
+{
+    lv_style_selector_t sel = LV_PART_MAIN | state;
+    lumiv_t v;
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BACKGROUND_COLOR))) {
+        lv_obj_set_style_bg_color(o, token_of(v), sel);
+        /* A state keeps the base's fill opacity when the base has one. */
+        if (state == LV_STATE_DEFAULT || !c->base_fill) lv_obj_set_style_bg_opa(o, LV_OPA_COVER, sel);
+        if (state == LV_STATE_DEFAULT) hairline_if_no_ladder(c, o, st, when, lumiv_vocab(v));
+    }
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BACKGROUND_OPACITY)))
+        lv_obj_set_style_bg_opa(o, opa_of_percent(lumiv_int(v, 100)), sel);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_COLOR)))
+        lv_obj_set_style_text_color(o, token_of(v), sel);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_COLOR)))
+        lv_obj_set_style_border_color(o, token_of(v), sel);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_OPACITY)))
+        lv_obj_set_style_opa(o, opa_of_percent(lumiv_int(v, 100)), sel);
+    /* Guarded on the class: the label an `arc` centres takes the same class. @req UI-26 */
+    if (!lv_obj_check_type(o, &lv_arc_class)) return;
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_COLOR)))
+        lv_obj_set_style_arc_color(o, token_of(v), LV_PART_INDICATOR | state);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_TRACK_COLOR)))
+        lv_obj_set_style_arc_color(o, token_of(v), sel);
+}
+
+/* Read off the class alone: a `when` cannot carry `states`. @req UI-54 */
+static void apply_state_styles(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
+{
+    (void) when;
+    LUMIV_FOREACH(b, lumiv_get(st, LUMIK_STATES)) {
+        lv_state_t s = state_of_key(lumiv_key(b));
+        if (s == LV_STATE_DEFAULT || !lumiv_is_obj(b)) continue;
+        apply_paint_in(c, o, b, lumiv_none(), s);
+        c->states |= s;
+    }
+}
+
 /* Every read goes through patched(), so a class carries its own breakpoints as
  * a node does. The LAYOUT half of a class reaches the object through P()
  * instead. @req UI-19 */
@@ -100,15 +162,7 @@ static void apply_style_obj(ctx_t *c, lv_obj_t *o, lumiv_t st)
 {
     lumiv_t when = lumiv_get(st, LUMIK_WHEN);
     lumiv_t v;
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BACKGROUND_COLOR))) {
-        lv_obj_set_style_bg_color(o, token_of(v), LV_PART_MAIN);
-        lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
-        hairline_if_no_ladder(c, o, st, when, lumiv_vocab(v));
-    }
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_COLOR)))
-        lv_obj_set_style_text_color(o, token_of(v), LV_PART_MAIN);
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_COLOR)))
-        lv_obj_set_style_border_color(o, token_of(v), LV_PART_MAIN);
+    apply_paint_in(c, o, st, when, LV_STATE_DEFAULT);
     /* length_of(): device pixels or millimetres, never a percentage. #65. */
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_WIDTH)))
         lv_obj_set_style_border_width(o, length_of(c, v, LUMIK_BORDER_WIDTH, "style", 0),
@@ -119,8 +173,6 @@ static void apply_style_obj(ctx_t *c, lv_obj_t *o, lumiv_t st)
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_PADDING)))
         lv_obj_set_style_pad_all(o, length_of(c, v, LUMIK_PADDING, "style", 0),
                                  LV_PART_MAIN);
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_OPACITY)))
-        lv_obj_set_style_opa(o, opa_of_percent(lumiv_int(v, 100)), LV_PART_MAIN);
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_FONT))) {
         const lv_font_t *f = font_role_v(scaled_role_v(lumiv_vocab(v)));
         if (f) lv_obj_set_style_text_font(o, f, LV_PART_MAIN);
@@ -174,11 +226,53 @@ static void apply_styles(ctx_t *c, lv_obj_t *o, lumiv_t node)
      * set it true again below; build() reads it back once this whole call
      * returns. @req UI-48 */
     c->clip_want = false;
+    c->states = 0;
+    c->base_fill = false;
     resolve_node_classes(c, node);
     record_cond_refs(c, o, doc_node(c, c->cls_ref), 0);
+    lumiv_t opa = lumiv_none();
     for (int i = 0; i < c->n_cls; i++) {
-        apply_style_obj(c, o, doc_node(c, c->cls[i]));
-        apply_style_ctx(c, doc_node(c, c->cls[i]));
+        lumiv_t st = doc_node(c, c->cls[i]);
+        apply_style_obj(c, o, st);
+        apply_style_ctx(c, st);
+        lumiv_t v = patched(c, st, LUMIK_BACKGROUND_OPACITY);
+        if (lumiv_ok(v)) opa = v;
+        c->base_fill |= lumiv_ok(v) || lumiv_ok(patched(c, st, LUMIK_BACKGROUND_COLOR));
+    }
+    /* A later class's background_color paints opaque; an earlier opacity still holds. @req UI-54 */
+    if (lumiv_ok(opa)) lv_obj_set_style_bg_opa(o, opa_of_percent(lumiv_int(opa, 100)), LV_PART_MAIN);
+    /* After every base value, so a state body sees the node's final fill. */
+    for (int i = 0; i < c->n_cls; i++) apply_state_styles(c, o, doc_node(c, c->cls[i]), lumiv_none());
+}
+
+/* A state not among the four, a non-paint key in a body, and `states` inside a
+ * `when` are named, never applied. @req UI-54 */
+static void count_ignored_states(ctx_t *c, lumiv_t states, const char *name,
+                                 int namelen, bool in_when)
+{
+    if (in_when) {
+        c->rep->ignored_props++;
+        LUMILOG(W, 59, "style '%.*s': `states` inside a `when` is not read",
+                 namelen, name);
+        return;
+    }
+    LUMIV_FOREACH(b, states) {
+        unsigned klen = 0;
+        const char *ks = luminode_key_span(b.d, b.h, &klen);
+        if (state_of_key(lumiv_key(b)) == LV_STATE_DEFAULT || !lumiv_is_obj(b)) {
+            c->rep->ignored_props++;
+            LUMILOG(W, 61, "state '%.*s' in style '%.*s' is not one of pressed, "
+                          "checked, disabled, focused", (int) klen, ks ? ks : "",
+                     namelen, name);
+            continue;
+        }
+        LUMIV_FOREACH(v, b) {
+            if (key_in(STATE_PAINT_ID, sizeof STATE_PAINT_ID, lumiv_key(v))) continue;
+            ks = luminode_key_span(v.d, v.h, &klen);
+            c->rep->ignored_props++;
+            LUMILOG(W, 60, "'%.*s' in a state of style '%.*s' is not paint; not applied",
+                     (int) klen, ks ? ks : "", namelen, name);
+        }
     }
 }
 
@@ -210,6 +304,10 @@ static void count_ignored_style_body(ctx_t *c, lumiv_t body, const char *name,
                     on = c->active[pk - LUMIK_CLASS_FIRST];
                 count_ignored_style_body(c, patch, name, namelen, true, on, mask);
             }
+            continue;
+        }
+        if (key == LUMIK_STATES) {
+            count_ignored_states(c, v, name, namelen, in_when);
             continue;
         }
         int idx = class_key_index(key);

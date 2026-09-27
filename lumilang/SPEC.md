@@ -691,6 +691,33 @@ both ends of each node's own extent, not at one end, and reports the worse —
 and separately reports a ramp that passes *through* the text's own luminance,
 where the contrast reaches zero however well the two ends grade.
 
+### Interaction states
+
+A class, or a node's `style`, may carry a look per interaction state, the
+way CSS has `:active`, `:checked`, `:disabled` and `:focus`:
+
+```json
+"classes": { "key": { "background_color": "surface_2", "color": "fg", "border_radius": "1mm",
+  "states": { "pressed":  { "background_color": "surface_3" },
+              "checked":  { "background_color": "accent", "color": "on_accent" },
+              "disabled": { "background_opacity": 40, "color": "muted" } } } }
+```
+
+| | |
+|---|---|
+| States | `pressed` (a finger holds the node), `checked`, `disabled` (the node's `disabled` is true), `focused` (keypad or encoder focus; never on a touch-only panel). Each is LVGL's own state. |
+| Body | **Paint only**: `background_color`, `background_opacity`, `color`, `border_color`, `arc_color`, `track_color`, `opacity`. A size, padding, gap or border width would reflow the siblings under a finger and is refused. |
+| Precedence | LVGL's, property by property: disabled over pressed over focused over checked over the base. While a state is on, its body beats **every** base value of every class the node names, so in `["key", "danger"]` a press shows `key`'s pressed colour over `danger`'s base. |
+| Where | A class's top level or a `style`, never inside `when`, and a body holds no `when`. |
+| Children | A state is the node's own. A `label` with no `color` of its own inherits the pressed `row`'s, so a composed button puts its colours on the row. |
+
+`background_opacity` (0–100, default 100) is also a plain class key: it fades
+the fill alone, and a later class's `background_color` or a state's keeps it. Whole-node `opacity` draws the node through an offscreen
+layer every frame it changes, so `lumilangcheck` warns on it in a state body or a
+`transition_property`. A node with `on.tap` or `on.hold` and no `pressed`
+look is warned too: nothing would acknowledge the press (`TOUCH.md` §6). The
+native `button`, `toggle` and `slider` draw their own and are exempt. @req UI-54
+
 ### What a class costs
 
 A class saves in the **document**, not on the glass: the renderer writes a
@@ -970,8 +997,8 @@ the artefact the tests use. `$defs/node` is a closed shape per `type` (a
 every property any kind takes, so a `box` naming `needle` is refused here
 rather than only reported as ignored after the document was sent.
 
-**2 · Capability.** Every type, style key, font role, colour token and action
-must appear in the target's manifest. A document a device cannot fully render
+**2 · Capability.** Every type, style key, interaction state, font role,
+colour token and action must appear in the target's manifest. A document a device cannot fully render
 is refused *before it is sent*.
 
 **3 · Budget.** Roughly 800 bytes of LVGL pool per widget, exhausting
@@ -1024,7 +1051,7 @@ binding's own `ease`, below:
 | `value` | a bound arc or needle value | 300 ms ease-out | snap |
 | `follow` | that value, once retargets arrive at a steady period (a seconds ring) | one period, linear, capped 1 s | snap |
 | `state` | a conditional style flipping `background_color`, `color`, `opacity`, `border_color` | 180 ms ease-out | snap |
-| `press_down` / `press_up` | the pressed state (`TOUCH.md` §6: acknowledged inside 100 ms) | 0 / 120 ms | snap |
+| `press_down` / `press_up` | the pressed state of a `button`, and of any node with `on.tap`/`on.hold` and a `pressed` look (`TOUCH.md` §6: acknowledged inside 100 ms) | 0 / 120 ms | snap |
 | `reveal` | an element's first appearance: opacity in, element *i* among its siblings starting 40 ms × *i* later, everything in by 600 ms | 300 ms ease-out | drawn settled |
 | `history` | a trend's newest sample | step | step |
 | ambient (`flow`) | particles along a `line`, one loop 6 s → 1 s and one particle → `count` as the bound magnitude rises; a magnitude of zero is a still track | drawn | not drawn |
@@ -1037,11 +1064,12 @@ kind on a class that draws none is refused by `lumilangcheck`.
 
 Three author-facing words remain. `"transition_property": "background_color"` keeps the
 finite class — a paint property eases to its new value and is then settled.
-`transition_property` is any property LVGL repaints without a layout pass: `background_color`, `color`,
-`opacity`, `border_color`, `border_radius`, `stroke_color`, `stroke_width` (`lumilang/motion.json`);
+`transition_property` is any property LVGL repaints without a layout pass: `background_color`,
+`background_opacity`, `color`, `opacity`, `border_color`, `border_radius`, `stroke_color`, `stroke_width` (`lumilang/motion.json`);
 `width`, `height`, `padding`, `gap` and `border_width` relayout every frame and are not
 transitionable, `arc_color`/`arc_width` live on the indicator part and are not
-either. `transition_duration` (ms) overrides the `state` role, capped at 1000;
+either. On a node with a press motion, `transition_property` times the release
+in place of `press_up`. `transition_duration` (ms) overrides the `state` role, capped at 1000;
 without it the role's duration holds. `"motion": {"kind": "none"}` opts
 one node out of the value role, for a control a finger is dragging live;
 `"motion": {"kind": "reveal"}` asks for the element's entrance.

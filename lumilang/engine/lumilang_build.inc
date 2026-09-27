@@ -253,19 +253,30 @@ static void add_transition(lv_obj_t *o, lv_style_prop_t sp, lumilang_motion_t m,
     lv_obj_add_event_cb(o, free_transition, LV_EVENT_DELETE, t);
 }
 
-/* @req UI-35 press_up: the release eases back on a colour panel. One
- * descriptor for every button - a per-button copy would cost heap and a
- * delete callback each. */
+/* @req UI-35 @req UI-54 - the press roles, one static descriptor each, shared
+ * by every pressable node: 0 B per object. */
+static const lv_style_prop_t PRESS_PROPS[] = {
+    LV_STYLE_BG_COLOR, LV_STYLE_BG_OPA, LV_STYLE_TEXT_COLOR,
+    LV_STYLE_BORDER_COLOR, LV_STYLE_OPA, LV_STYLE_ARC_COLOR, 0,
+};
+static const lv_style_transition_dsc_t PRESS_DOWN = {
+    .props = PRESS_PROPS, .path_xcb = LUMILANG_LV_PATH(LUMILANG_ROLE_PRESS_DOWN_CURVE),
+    .time = LUMILANG_ROLE_PRESS_DOWN_MS,
+};
+static const lv_style_transition_dsc_t PRESS_UP = {
+    .props = PRESS_PROPS, .path_xcb = LUMILANG_LV_PATH(LUMILANG_ROLE_PRESS_UP_CURVE),
+    .time = LUMILANG_ROLE_PRESS_UP_MS,
+};
+
+static bool press_animates(void)
+{
+    return lumilang_motion_for(LUMILANG_MOTION_PRESS_UP, lumilang_theme_cfg()->display, 0).ms != 0;
+}
+
+/* press_up: the release eases back on a colour panel. */
 static void button_release_motion(lv_obj_t *o)
 {
-    static const lv_style_prop_t press_props[2] = {LV_STYLE_BG_COLOR, 0};
-    static const lv_style_transition_dsc_t press_tr = {
-        .props = press_props, .path_xcb = LUMILANG_LV_PATH(LUMILANG_ROLE_PRESS_UP_CURVE),
-        .time = LUMILANG_ROLE_PRESS_UP_MS,
-    };
-    if (lumilang_motion_for(LUMILANG_MOTION_PRESS_UP, lumilang_theme_cfg()->display, 0).ms) {
-        lv_obj_set_style_transition(o, &press_tr, LV_PART_MAIN);
-    }
+    if (press_animates()) lv_obj_set_style_transition(o, &PRESS_UP, LV_PART_MAIN);
 }
 
 /* On e-paper the pressed state is the ONLY tap feedback there is - a partial
@@ -279,6 +290,17 @@ static void button_pressed_styles(ctx_t *c, lv_obj_t *o)
     hairline_if_no_ladder(c, o, lumiv_none(), lumiv_none(), LUMIVV_SURFACE_2);
 }
 
+/* Any node a finger can press that has a pressed look. press_down on PRESSED,
+ * so entering it does not fall back to the release's easing; a node's own
+ * transition_property keeps the release. @req UI-54 */
+static void apply_press_motion(ctx_t *c, lv_obj_t *o, lumiv_t node)
+{
+    if (!(c->states & LV_STATE_PRESSED) || !lv_obj_has_flag(o, LV_OBJ_FLAG_CLICKABLE)) return;
+    if (!press_animates()) return;
+    lv_obj_set_style_transition(o, &PRESS_DOWN, LV_PART_MAIN | LV_STATE_PRESSED);
+    if (!lumiv_ok(P(c, node, LUMIK_TRANSITION_PROPERTY))) lv_obj_set_style_transition(o, &PRESS_UP, LV_PART_MAIN);
+}
+
 /* @req UI-35 - a transition's timing is the state role's on this glass; a
  * document's `transition_duration` only shortens it. */
 /* The paint properties `transition_property` may name - lumilang/motion.json's
@@ -287,6 +309,7 @@ static lv_style_prop_t transition_prop(lumiv_t prop)
 {
     switch (lumiv_is_str(prop) ? lumiv_vocab(prop) : (int) LUMIVV_FREE) {
     case LUMIVV_BACKGROUND_COLOR: return LV_STYLE_BG_COLOR;
+    case LUMIVV_BACKGROUND_OPACITY: return LV_STYLE_BG_OPA;
     case LUMIVV_COLOR:            return LV_STYLE_TEXT_COLOR;
     case LUMIVV_OPACITY:          return LV_STYLE_OPA;
     case LUMIVV_BORDER_COLOR:     return LV_STYLE_BORDER_COLOR;
@@ -1929,6 +1952,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
     apply_note(c, o, node);
     apply_gesture(c, o, node);
     apply_motion(c, o, node);
+    apply_press_motion(c, o, node);
 
     /* NOTHING BELOW MAY WRITE A STYLE TO `o`. */
     batch_finish(o);

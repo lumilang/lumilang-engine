@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+# @req UI-54
+"""A class's `states` bodies reach the pixels under their LVGL states.
+
+    python3 lumilang/test_states.py [--keep DIR]
+
+Each held or disabled render draws the frame of a twin whose base carries the
+state body's values, so the state look is exactly its body and nothing else;
+a pressed body beats a later class's base; a release eases back over press_up
+and is settled by 200 ms. DIFFERENT checks keep SAME from passing on a renderer
+that ignores `states`. Needs `python3 lumilang/render_harness/build.py`.
+"""
+import argparse
+import hashlib
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+BIN = HERE / "render_harness" / "build" / "render_harness"
+FAILS = []
+PRESSED = {"background_color": "accent", "color": "on_accent", "border_color": "ok"}
+DISABLED = {"background_color": "surface_1", "background_opacity": 40, "color": "muted", "border_color": "outline"}
+
+
+def fail(msg):
+    FAILS.append(msg)
+    print(f"FAIL  {msg}")
+
+
+def doc(key, extra=None, node=None):
+    """One tappable row styled `key` (plus `extra` classes), a label inside."""
+    classes = {"key": key, "danger": {"background_color": "danger"}}
+    row = {"type": "row", "id": "k", "class": ["key", *(extra or [])], "width": "30mm", "height": "10mm",
+           "on": {"tap": "k.go"}, "children": [{"type": "label", "text": "Press"}], **(node or {})}
+    return {"lumilang": 1, "id": "states", "classes": classes,
+            "root": {"type": "col", "padding": "2mm", "children": [row]}}
+
+
+BASE = {"background_color": "surface_2", "color": "fg", "border_color": "outline", "border_width": 2,
+        "border_radius": "1mm"}
+STYLED = {**BASE, "states": {"pressed": PRESSED, "disabled": DISABLED}}
+
+
+def render(tmp, name, document, *argv):
+    src = tmp / f"{name}.lumi.json"
+    src.write_text(json.dumps(document))
+    png = tmp / f"{name}.png"
+    r = subprocess.run([str(BIN), "--doc", str(src), "--size", "320x240", "--dpi", "150",
+                        "--out", str(png), *argv], capture_output=True, text=True)
+    if r.returncode or not png.exists():
+        fail(f"{name}: render_harness refused it: {r.stderr.strip()}")
+        return name
+    return hashlib.sha256(png.read_bytes()).hexdigest()
+
+
+def same(a, b, what):
+    if a != b:
+        fail(what)
+
+
+def differ(a, b, what):
+    if a == b:
+        fail(what)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--keep", metavar="DIR", help="leave the PNGs in DIR")
+    args = ap.parse_args()
+    if not BIN.exists():
+        print(f"test_states: {BIN} is not built - run python3 lumilang/render_harness/build.py")
+        return 1
+    tmp = Path(args.keep or tempfile.mkdtemp())
+    tmp.mkdir(parents=True, exist_ok=True)
+
+    rest = render(tmp, "rest", doc(STYLED))
+    same(rest, render(tmp, "plain", doc(BASE)), "a resting node draws its base: the state bodies add nothing")
+    held = render(tmp, "held", doc(STYLED), "--press", "k")
+    same(held, render(tmp, "held-twin", doc({**BASE, **PRESSED})), "held, the node draws its pressed body")
+    differ(held, rest, "held differs from rest")
+    same(render(tmp, "held-0", doc(STYLED), "--press", "k", "--tick", "0"), held,
+         "the pressed look is there on the first frame (press_down is 0 ms)")
+    same(render(tmp, "held-danger", doc(STYLED, ["danger"]), "--press", "k"), held,
+         "a pressed body beats a later class's base value")
+    same(render(tmp, "held-bare", doc(BASE), "--press", "k"), rest, "a node with no pressed body does not change when held")
+
+    off = render(tmp, "off", doc(STYLED, node={"disabled": True}))
+    same(off, render(tmp, "off-twin", doc({**BASE, **DISABLED}, node={"disabled": True})),
+         "disabled, the node draws its disabled body")
+    differ(off, rest, "disabled differs from rest")
+    same(render(tmp, "off-held", doc(STYLED, node={"disabled": True}), "--press", "k"), off,
+         "disabled beats pressed, property by property (LVGL's precedence)")
+
+    inline = doc({}, node={"class": None, "style": STYLED})
+    del inline["root"]["children"][0]["class"]
+    same(render(tmp, "inline-held", inline, "--press", "k"), held, "an inline style's states draw as a class's")
+
+    faded = {**BASE, "background_opacity": 30}
+    same(render(tmp, "faded-danger", doc(faded, ["danger"])),
+         render(tmp, "faded-twin", doc({**faded, "background_color": "danger"})),
+         "a later class's background_color keeps an earlier background_opacity")
+    same(render(tmp, "faded-held", doc({**faded, "states": {"pressed": {"background_color": "accent"}}}), "--press", "k"),
+         render(tmp, "faded-held-twin", doc({**faded, "background_color": "accent"})),
+         "a pressed background_color keeps the base's fill opacity")
+
+    mid = render(tmp, "mid", doc(STYLED), "--press", "k", "--release", "500", "--tick", "560")
+    differ(mid, held, "60 ms after the release the colour is still easing (not the pressed frame)")
+    differ(mid, rest, "... and not yet at rest")
+    same(render(tmp, "after", doc(STYLED), "--press", "k", "--release", "500", "--tick", "700"), rest,
+         "200 ms after the release the node is at rest (press_up is 120 ms)")
+
+    print(f"test_states: {'FAIL' if FAILS else 'ok'} ({len(FAILS)} failure(s))")
+    return 1 if FAILS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

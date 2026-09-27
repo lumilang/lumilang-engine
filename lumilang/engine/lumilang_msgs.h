@@ -62,3 +62,6 @@
 #define LUMILANG_MSG_56 "F56\037%.*s"
 #define LUMILANG_MSG_57 "F57\037%.*s\037%.*s"
 #define LUMILANG_MSG_58 "F58\037%d\037%d\037%d"
+#define LUMILANG_MSG_59 "F59\037%.*s"
+#define LUMILANG_MSG_60 "F60\037%.*s\037%.*s"
+#define LUMILANG_MSG_61 "F61\037%.*s\037%.*s"

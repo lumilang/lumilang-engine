@@ -66,7 +66,8 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
   values; this puts the text back. `check` holds LUMILOG()'s numbering (DEV-15).
 - `render_harness/` — build-once render tool for static documents (UI-27):
   `python3 render_harness/build.py` once, then any number of CLI renders or
-  `--serve PORT` HTTP requests with no further compile. Unlike
+  `--serve PORT` HTTP requests with no further compile; `--press ID` holds a
+  node down (`--release MS` lets go). Unlike
   `plugin/host/harness.py render`: no plugin, no lifecycle, no dependency on
   `plugc.py`'s set composition. `render_harness/render_harness.c`'s header
   has the design; `dither.c` is the grey/mono/palette post-process.

@@ -484,6 +484,41 @@ static int64_t pump_ms(int64_t from, int64_t to)
     return t;
 }
 
+/* --press ID[,ID...] holds those nodes down from the first frame, the state
+ * LVGL's indev gives a finger; --release MS lets go at that tick, so the
+ * press_up easing can be looked at part-way. @req UI-54 */
+static const char *s_press_ids;
+static int64_t s_release_ms = -1;
+
+static bool id_listed(const char *list, const char *id)
+{
+    size_t n = strlen(id);
+    for (const char *p = list; p; p = strchr(p, ',')) {
+        if (*p == ',') p++;
+        if (!strncmp(p, id, n) && (p[n] == ',' || !p[n])) return true;
+    }
+    return false;
+}
+
+static void press_nodes(lv_obj_t *o, bool down)
+{
+    const char *id = (const char *) lv_obj_get_user_data(o);
+    if (id && *id && id_listed(s_press_ids, id)) lv_obj_set_state(o, LV_STATE_PRESSED, down);
+    uint32_t n = lv_obj_get_child_count(o);
+    for (uint32_t i = 0; i < n; i++) press_nodes(lv_obj_get_child(o, i), down);
+}
+
+/* Returns the clock where it leaves it. */
+static int64_t press_and_release(int64_t now)
+{
+    if (!s_press_ids) return now;
+    press_nodes(lv_screen_active(), true);
+    if (s_release_ms < 0 || s_release_ms >= s_tick_ms) return now;
+    now = pump_ms(now, s_release_ms);
+    press_nodes(lv_screen_active(), false);
+    return now;
+}
+
 /* --state array step `i`, --step-ms after the one before it. */
 static esp_err_t render_step(const char *doc_json, int i, lumilang_report_t *rep, int64_t *now)
 {
@@ -526,7 +561,7 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
 
     /* Settled is 1000 ms - past the end of every role in lumilang/motion.json.
      * The clock is ours, so the frame at a --tick is reproducible. @req UI-35 */
-    pump_ms(now, s_tick_ms);
+    pump_ms(press_and_release(now), s_tick_ms);
     lv_refr_now(s_disp);
 
     dither_apply(s_rgb, w, h, display);
@@ -553,6 +588,8 @@ static void usage(void)
         "                      [--display colour|grey|mono|palette]\n"
         "                      [--assets DIR] [--tick MS] [--state FILE]\n"
         "                      [--step-ms MS]  (a --state array's steps MS apart)\n"
+        "                      [--press ID[,ID...]]  (held down from the first frame)\n"
+        "                      [--release MS]  (the pressed ids let go at MS)\n"
         "       render_harness --serve PORT [--assets DIR]\n");
 }
 
@@ -841,6 +878,8 @@ static int parse_arg_group1(const char *a, int i, int argc, char **argv,
     if (!strcmp(a, "--dpi") && i + 1 < argc)   { o->dpi = atoi(argv[i + 1]); return i + 1; }
     if (!strcmp(a, "--step-ms") && i + 1 < argc) { s_step_ms = atoi(argv[i + 1]); return i + 1; }
     if (!strcmp(a, "--shape") && i + 1 < argc) { o->shape = argv[i + 1]; return i + 1; }
+    if (!strcmp(a, "--press") && i + 1 < argc) { s_press_ids = argv[i + 1]; return i + 1; }
+    if (!strcmp(a, "--release") && i + 1 < argc) { s_release_ms = atoi(argv[i + 1]); return i + 1; }
     return -1;
 }
 

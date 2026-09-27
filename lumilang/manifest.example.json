@@ -78,6 +78,7 @@
   ],
   "style_keys": [
     "background_color",
+    "background_opacity",
     "gradient_to",
     "gradient_direction",
     "color",
@@ -119,7 +120,14 @@
     "text_align",
     "text_overflow",
     "scroll",
-    "scroll_snap"
+    "scroll_snap",
+    "states"
+  ],
+  "states": [
+    "pressed",
+    "checked",
+    "disabled",
+    "focused"
   ],
   "max_nodes": 180,
   "max_layers": 4,

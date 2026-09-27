@@ -380,6 +380,40 @@ function testShorthandAndExpressionFlags() {
   if (!kinds(problems(fc.checkExprs, doc)).has("schema")) fail("an expression flag reading `i` outside a repeat is refused");
 }
 
+/* @req UI-54 - a state body is paint only, and the two cost/feedback rules warn rather than refuse. */
+function testStates() {
+  const doc = (key, node = {}) => ({ lumilang: 1, id: "s", classes: { key },
+    root: { type: "row", id: "k", class: "key", on: { tap: "k.go" }, children: [{ type: "label", text: "K" }], ...node } });
+  const good = doc({ background_color: "surface_2", states: { pressed: { background_color: "surface_3", background_opacity: 80 },
+    checked: { color: "on_accent" }, disabled: { background_opacity: 40 }, focused: { border_color: "accent" } } });
+  const found = fc.check(good, { manifest: MANIFEST });
+  if (found.some((f) => f.severity !== "info")) fail(`a composed button with a pressed look is clean: ${JSON.stringify(found)}`);
+  for (const [key, why] of [[{ states: { pressed: { width: "9mm" } } }, "a layout key in a state"],
+                            [{ states: { pressed: { padding: 2 } } }, "padding in a state"],
+                            [{ states: { pressed: { border_width: 2 } } }, "border_width in a state"],
+                            [{ states: { hovered: { color: "fg" } } }, "a state that is not one of the four"],
+                            [{ states: { pressed: { when: { wide: { color: "fg" } } } } }, "`when` inside a state"],
+                            [{ when: { wide: { states: { pressed: { color: "fg" } } } } }, "`states` inside `when`"]]) {
+    if (!kinds(fc.check(doc(key))).has("schema")) fail(`schema refuses ${why}`);
+  }
+  const bare = fc.check(doc({ background_color: "surface_2" }));
+  if (!says(bare, "no `states.pressed` look", "warn")) fail("a tap target without a pressed look warns");
+  if (bare.some((f) => f.severity === "error")) fail("a tap target without a pressed look is still sendable");
+  const inline = fc.check(doc({}, { class: undefined, style: { states: { pressed: { background_color: "surface_3" } } } }));
+  if (says(inline, "no `states.pressed` look")) fail("an inline style's pressed look counts");
+  const cond = fc.check(doc({ states: { pressed: { color: "fg" } } }, { class: { $: "on", eq: 1, then: "key" } }));
+  if (says(cond, "no `states.pressed` look")) fail("a conditional class's pressed look counts");
+  const opa = fc.check(doc({ states: { pressed: { opacity: 50 } } }, { transition_property: "opacity" }));
+  if (opa.filter((f) => fc.line(f).includes("LVGL layer") && fc.label(f) === "warn").length !== 2) {
+    fail(`opacity in a state and in transition_property each warn: ${JSON.stringify(opa)}`);
+  }
+  if (opa.some((f) => f.severity === "error")) fail("whole-object opacity is warned, not refused");
+  const old = { ...MANIFEST, states: ["pressed"] };
+  if (!says(fc.check(good, { manifest: old }), "device has no state 'checked'", "capability")) fail("a state the device lacks is refused");
+  const older = { ...MANIFEST, style_keys: MANIFEST.style_keys.filter((k) => k !== "states") };
+  if (!says(fc.check(good, { manifest: older }), "device has no style key 'states'", "capability")) fail("a device without states is refused");
+}
+
 function testModels() {
   for (const [name, found] of [["motion.json", fc.checkMotionModel()], ["route.json", fc.checkRouteModel()]]) {
     if (found.length) fail(`${name}: ${JSON.stringify(found)}`);
@@ -389,7 +423,7 @@ function testModels() {
 const tests = [testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
   testRepeatRules, testPercentAndGrow, testClassRules, testLayerRules, testStyleDupRule, testFontRoles, testLineShapes, testCaseFiles,
   testSchemaDepth, testNodeDispatchRefusesUnknownKind, testModels, testSwipeRules, testShorthandAndExpressionFlags,
-  testStructuredFindings, testExpressionContexts, testNames];
+  testStructuredFindings, testExpressionContexts, testNames, testStates];
 for (const t of tests) {
   try { t(); } catch (e) { fail(`${t.name} threw: ${e.stack || e.message}`); }
 }

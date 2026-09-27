@@ -236,6 +236,10 @@ typedef struct {
      * a `line` child's own draw callback reads the flag off its real
      * parent object instead. @req UI-48 */
     bool clip_want;
+    /* LV_STATE_* bits this node's classes give a look. @req UI-54 */
+    lv_state_t states;
+    /* A class gives this node a fill (colour or opacity). @req UI-54 */
+    bool base_fill;
 } ctx_t;
 
 /* A `repeat` instance's identity, swapped into a patch pass's shared ctx_t and back. */

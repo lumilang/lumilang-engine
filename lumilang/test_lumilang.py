@@ -200,7 +200,7 @@ def renderer_style_keys(src):
     functions here instead would make this check quietly narrower every time
     the path is split again, which is the failure it exists to catch.
     """
-    keys, todo, seen = set(), ["apply_style_obj"], set()
+    keys, todo, seen = set(), ["apply_style_obj", "apply_state_styles"], set()
     while todo:
         name = todo.pop()
         if name in seen:
@@ -210,7 +210,9 @@ def renderer_style_keys(src):
         assert m, f"{name}() is not in lumilang.c in the shape this reads"
         keys |= set(re.findall(r'patched_in\(c, st, when, (LUMIK_[A-Z0-9_]+)\)',
                                m.group(0)))
-        todo += re.findall(r"\b(apply_\w+)\(c, o, st, when\)", m.group(0))
+        # `states` is read off the class alone: a `when` cannot carry it.
+        keys |= set(re.findall(r'lumiv_get\(st, (LUMIK_[A-Z0-9_]+)\)', m.group(0))) - {"LUMIK_WHEN"}
+        todo += re.findall(r"\b(apply_\w+)\(c, o, st, when[,)]", m.group(0))
     return spell(keys)
 
 
@@ -264,11 +266,17 @@ def test_schema_matches_renderer(fail):
     for k in sorted(layout ^ (patch - {"type", "class", "hidden", "padding"})):
         fail(f"'{k}' is in exactly one of $defs/patch (minus type/class/hidden/padding) "
              f"and lumilang.c's CLASS_IDX1")
-    # A `when` inside a class takes the class's keys minus `when` itself.
+    # A `when` inside a class takes the class's keys minus `when` and `states`.
     sp = set(defs["style_patch"]["properties"])
-    for k in sorted(sp ^ (style - {"when"})):
+    for k in sorted(sp ^ (style - {"when", "states"})):
         fail(f"'{k}' is in exactly one of $defs/style_patch and $defs/style "
-             f"minus `when`")
+             f"minus `when` and `states`")
+    # @req UI-54 - what a state body may say is one list on both sides.
+    body = set(defs["state_body"]["properties"])
+    for k in sorted(body ^ renderer_table(src, "STATE_PAINT_ID")):
+        fail(f"state key '{k}' is in exactly one of $defs/state_body and lumilang.c's STATE_PAINT_ID")
+    for k in sorted(set(defs["states"]["properties"]) ^ set(json.loads(MANIFEST.read_text()).get("states", []))):
+        fail(f"state '{k}' is in exactly one of $defs/states and manifest.example.json's states")
 
     # The manifest example is what a real device would say, and the checker
     # grades documents against it: a style key or feature the renderer has

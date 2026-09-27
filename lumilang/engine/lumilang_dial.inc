@@ -42,10 +42,7 @@ static void apply_arc_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
 {
     if (!lv_obj_check_type(o, &lv_arc_class)) return;
     lumiv_t v;
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_COLOR)))
-        lv_obj_set_style_arc_color(o, token_of(v), LV_PART_INDICATOR);
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_TRACK_COLOR)))
-        lv_obj_set_style_arc_color(o, token_of(v), LV_PART_MAIN);
+    /* arc_color/track_color: apply_paint_in(), which states share. */
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_WIDTH))) {
         int32_t aw = length_of(c, v, LUMIK_ARC_WIDTH, "style", 0);
         lv_obj_set_style_arc_width(o, aw, LV_PART_MAIN);
