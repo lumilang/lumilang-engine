@@ -1,0 +1,15 @@
+{
+  "kitchen.on": 1,
+  "coffee.on": 0,
+  "guests.on": 1,
+  "fan.on": 1,
+  "living.on": 1,
+  "tv.on": 0,
+  "front.on": 1,
+  "robot.on": 0,
+  "garage.on": 0,
+  "movie.state": "Scene",
+  "night.state": "Script",
+  "restart.state": "Press",
+  "doorbell.state": "Press"
+}

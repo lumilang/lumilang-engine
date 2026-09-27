@@ -157,6 +157,16 @@ this and see what it looks like".
   `ch1.fader.v.set`). A master fader reached as the global `/master.v`, and
   a horizontal cross fader whose `xf` reaches each strip as its `xfade`
   parameter, an expression, so the A and B meters follow it.
+- `ha_widgets/` — a tile for each Home Assistant domain, built from
+  components (UI-58): `ha.py` defines each widget family once, and every
+  `ha_widgets*` page instances them per entity. This page holds the thirteen
+  domains a tap acts on: `tile`'s tap flips `<id>.on` with `set` and reports
+  `<id>.toggle` through the `emit` beside it; `tile_run` reports a one-shot
+  `<id>.run`; the `screen` tile is a `nav` to the next page.
+- `ha_widgets_readings/` — the catalogue's other thirteen domains: `tile_info`
+  draws each instance's own `state` text and lit `on`, a tap reporting
+  `<id>.more`; `tile_picture` is the camera's and the image's frame, empty
+  until the image node lands. Two pages because 26 tiles overflow LVGL's pool.
 - `music-player/` — an unconstrained design, not the house style, paired
   with a gap list of what a card this ambitious cannot build today: no
   image node, no polar positioning when it was drawn (the rays are one
