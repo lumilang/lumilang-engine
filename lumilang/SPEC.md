@@ -758,6 +758,12 @@ in and moves no sibling. A `sha256:` source is not delivered (PLG-95) and draws 
 An `A8` icon follows the theme: `tint` is a token, so a theme change redraws
 it in the new colour from the same bytes.
 
+Material Design Icons are built-ins named as Home Assistant names them,
+`mdi:<name>` (`mdi:lock-open-variant`), 24 px `A8`, so an integration passes an
+entity's icon through and colours it with `tint`. The manifest's `images` lists
+the subset the panel carries; a server falls back to a listed name, since one
+the panel lacks draws the placeholder (UI-63).
+
 ### Interaction states
 
 A class, or a node's `style`, may carry a look per interaction state, the

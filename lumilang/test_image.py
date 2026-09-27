@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # @req UI-60
+# @req UI-63
 """An `image` node draws built-in and inline pictures, and a placeholder for the rest.
 
     python3 lumilang/test_image.py [--keep DIR]
@@ -7,7 +8,8 @@
 SAME: render_harness and the host renderer (host_render.c, the docs' wasm
 renderer's source) draw each format to one frame. PIXELS: each format's two
 halves are the colours its bytes say, against boxes filled with those colours;
-an A8 mask takes `tint` in two themes. PLACEHOLDER: an absent, pending or
+an A8 mask takes `tint` in two themes. MDI: an `mdi:` built-in draws its
+generated mask's opaque pixels in its tint. PLACEHOLDER: an absent, pending or
 refused picture draws the frame of a placeholder of its declared size, a
 valid one does not, and a bound picture arriving moves no sibling. Needs
 `python3 lumilang/render_harness/build.py`; builds the host renderer itself.
@@ -16,6 +18,7 @@ import argparse
 import base64
 import json
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -27,6 +30,9 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT / "plugin" / "host" / "render"))
 from render_test_util import render_binary  # noqa: E402
+sys.path[:0] = [str(ROOT / "plugin" / "host"), str(ROOT / "panel" / "main" / "images")]
+import harness  # noqa: E402
+import mdigen  # noqa: E402
 
 HARNESS = HERE / "render_harness" / "build" / "render_harness"
 W, H = 320, 240
@@ -141,6 +147,16 @@ def px(frame, at):
     return tuple(frame[o:o + 3])
 
 
+def same_frame(r, d, what):
+    """The host renderer's frame of a picture that is there, and render_harness's the same."""
+    frame, tags = r.hosted(d, "--no-tree")
+    if frame != r.harness(d):
+        fail(f"{what}: render_harness and the host renderer draw different frames")
+    if tags["LUMILANG"][-1].get("image_placeholders") != 0:
+        fail(f"{what}: reported as a placeholder: {tags['LUMILANG'][-1]}")
+    return frame
+
+
 def check_formats(r):
     bg = px(r.harness(box("bg")), (5, 5))
     red, blue = px(r.harness(box("#ff0000")), (CX, CY)), px(r.harness(box("#0000ff")), (CX, CY))
@@ -148,23 +164,28 @@ def check_formats(r):
         node = {"src": {"data": halves(cf)}}
         if cf == "A8":
             node["tint"] = "accent"
-        d = doc(node)
-        frame, tags = r.hosted(d, "--no-tree")
-        if frame != r.harness(d):
-            fail(f"{cf}: render_harness and the host renderer draw different frames")
+        frame = same_frame(r, doc(node), cf)
         want = (bg, px(r.harness(box("accent")), (CX, CY))) if cf == "A8" else \
                (bg if cf == "RGB565A8" else red, blue)
         got = (px(frame, LEFT), px(frame, RIGHT))
         if got != want:
             fail(f"{cf}: halves are {got}, want {want}")
-        if tags["LUMILANG"][-1].get("image_placeholders") != 0:
-            fail(f"{cf}: reported as a placeholder: {tags['LUMILANG'][-1]}")
-    play = doc({"src": "play", "tint": "ok"})
-    frame, _ = r.hosted(play, "--no-tree")
-    if frame != r.harness(play):
-        fail("built-in play: render_harness and the host renderer draw different frames")
+    frame = same_frame(r, doc({"src": "play", "tint": "ok"}), "built-in play")
     if px(frame, (CX, CY)) != px(r.harness(box("ok")), (CX, CY)):
         fail("built-in play: its middle is not the `ok` tint")
+
+
+def check_mdi(r, name="robot-vacuum"):
+    """Every opaque pixel of the generated mask lands in the tint, where the picture sits."""
+    head = (harness.mdi_dir() / mdigen.OUT).read_text()
+    body = re.search(r"\{ /\* %s \*/\n(.*?)\n\};" % re.escape(name), head, re.S)[1]
+    mask = bytes(int(b, 16) for b in re.findall(r"0x([0-9a-f]{2})", body))
+    frame = same_frame(r, doc({"src": f"mdi:{name}", "tint": "ok"}), f"mdi:{name}")
+    ok, n, x0 = px(r.harness(box("ok")), (CX, CY)), mdigen.PX, CX - mdigen.PX // 2
+    solid = [(x0 + i % n, CY - n // 2 + i // n) for i, a in enumerate(mask) if a == 255]
+    wrong = [at for at in solid if px(frame, at) != ok]
+    if not solid or wrong:
+        fail(f"mdi:{name}: {len(wrong)} of {len(solid)} opaque pixels are not the `ok` tint")
 
 
 def check_tint_follows_theme(r):
@@ -202,8 +223,8 @@ def check_placeholders(r):
     surface = px(r.harness(box("surface_2", 40, 30)), (CX, CY))
     if px(held, (CX - 18, CY - 13)) != surface or px(held, (CX - 22, CY)) != px(held, (5, 5)):
         fail("pending: the placeholder is not a surface_2 box of its declared 40 x 30")
-    for why, data in dict(refusals(), **{"not built in": None}).items():
-        node = dict(size, src={"data": data} if data else "rain")
+    for why, data in dict(refusals(), **{"not built in": None, "an mdi: name not carried": None}).items():
+        node = dict(size, src={"data": data} if data else "rain" if why == "not built in" else "mdi:rain")
         if r.hosted(doc(node), "--no-tree")[0] != held:
             fail(f"{why}: not drawn as the placeholder")
     if r.hosted(doc(dict(size, src={"data": halves("RGB565")})), "--no-tree")[0] == held:
@@ -237,7 +258,7 @@ def main():
         if a.keep:
             Path(a.keep).mkdir(parents=True, exist_ok=True)
         r = Renderers(a.keep or tmp)
-        for check in (check_formats, check_tint_follows_theme, check_placeholders, check_arrival):
+        for check in (check_formats, check_mdi, check_tint_follows_theme, check_placeholders, check_arrival):
             check(r)
     print(f"{'FAILED' if FAILS else 'all passed'} ({r.n} renders)")
     return 1 if FAILS else 0

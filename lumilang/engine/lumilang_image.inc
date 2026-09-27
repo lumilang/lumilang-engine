@@ -7,6 +7,7 @@
 #include "images/lumilang_img_play.c"
 #include "images/lumilang_img_skip_back.c"
 #include "images/lumilang_img_skip_forward.c"
+#include "lumilang_mdi.h"   /* images/mdigen.py's output, in the build tree @req UI-63 */
 #include <stdatomic.h>
 #ifdef ESP_PLATFORM
 #include "esp_heap_caps.h"
@@ -18,6 +19,7 @@ static const struct { const char *name; const lv_image_dsc_t *dsc; } IMAGE_BUILT
     { "play", &lumilang_img_play },
     { "skip_back", &lumilang_img_skip_back },
     { "skip_forward", &lumilang_img_skip_forward },
+    LUMILANG_MDI_ENTRIES
 };
 
 /* The manifest's `image_formats`, with their bits per pixel. */

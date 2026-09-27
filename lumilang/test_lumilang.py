@@ -298,6 +298,9 @@ def test_images_agree(fail):
     for name, var in re.findall(r'\{ "(\w+)", &(\w+) \}', src):
         f = dict(re.findall(r"\.(w|h|cf) = (?:LV_COLOR_FORMAT_)?(\w+),", (PANEL_MAIN / "images" / f"{var}.c").read_text()))
         have[name] = {"w": int(f["w"]), "h": int(f["h"]), "cf": f["cf"]}
+    sys.path.insert(0, str(PANEL_MAIN / "images"))
+    import mdigen   # LUMILANG_MDI_ENTRIES @req UI-63
+    have.update({f"mdi:{n}": {"w": mdigen.PX, "h": mdigen.PX, "cf": "A8"} for n in mdigen.names()})
     if have != images:
         fail(f"lumilang_image.inc's built-ins {have} are not manifest.example.json's images {images}")
     taken = re.findall(r"\{ LV_COLOR_FORMAT_(\w+), \d+ \}", src)
