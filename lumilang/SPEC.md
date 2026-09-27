@@ -67,6 +67,7 @@ Core types in v1:
 | `line` | An open stroke through its own `points` (§5). A primitive, not a canvas: a document states vertices relative to its own box, never a device pixel, and composes it into a higher-level shape — a gauge's ticks, a chart's gridlines — rather than drawing one bare. `lumilang/components.py` is where that composition lives. |
 | `polygon` | A closed, filled shape through its own `points` (§5), the last point joined back to the first; its outline strokes only when a class states one. |
 | `repeat` | Draws nothing: its children are built `count` times in its place (§6). |
+| `shapes` | One widget that draws its `box`, `polygon`, `line` and `repeat` children itself; none of them is a widget (§5). |
 
 A device declares the types it understands in its capability manifest; the
 server must not send an undeclared one. One that arrives anyway renders a
@@ -307,6 +308,8 @@ A reference may be **conditional on state**, in the comparison form a
 
 `then` and `else` are style references (a name, a list, another condition);
 either may be omitted. Evaluated at render; a state update re-evaluates.
+`expr` in place of `$` tests an expression (§6), `{"expr": "level > i",
+"then": "lit", "else": "dim"}`; `i` and `total` read the enclosing `repeat`.
 
 A node may carry one **nameless class** of its own, `style`, taking exactly a
 class's keys, its own `when` included:
@@ -537,6 +540,34 @@ from the disc's rim 78.7%, `sunburst-tri`'s triangles from the centre 62.3%
 (146.2% filled row by row with an edge, 40.9% with the tip just inside the
 disc); all 0.14% at rest. The docs site's polygons page (`?page=polygons`)
 has the guidance.
+
+### A group draws many shapes as one widget
+
+A `shapes` node is one widget. It draws its children itself, in document
+order: rectangles, polygons and lines that take no touch and join no layout.
+A meter's cells cost the pool one object rather than one each (`UI-59`):
+
+```json
+{ "type": "shapes", "width": "3mm", "height": "100%",
+  "binding": { "level": { "expr": "clamp(floor(fader / 3) + 13, 0, 14)", "ease": "follow" } },
+  "children": [ { "type": "repeat", "count": 14, "children": [
+    { "type": "box", "class": ["cell", { "expr": "level > i", "then": "lit", "else": "dim" }],
+      "at": { "x": 50, "y": { "expr": "100 - (i + 0.5) * 100 / 14" } } } ] } ] }
+```
+
+| | |
+|---|---|
+| Children | `box`, a filled rectangle painted by its class (background, gradient, border, radius, `opacity`); `polygon` and `line` with `points` and `rotate`; `repeat` of these. |
+| Box | `at`, the child's centre in the group (default `[50, 50]`), and `width`/`height` in pixels, millimetres, `%` of the group or `fill`, also from a class, default 100%. Any of them may be a binding. |
+| Paint | Only through `class` and `style`, conditions included; `hidden` hides a child. |
+| `binding` | Named values computed once per update and read by name in every expression inside, a `$` or an `expr`, each with its own `ease`. A repeat's own `binding` name wins. |
+| `tick` | Any expression inside may read it; the group then updates every frame. |
+| Refused | An `id`, `on` or `drag` on a child, text, controls, rows, a nested group, a group inside a `repeat` or an `each`, and a class on a child that states `states`, `padding` or a layout key other than `width`/`height`. |
+
+A state change, an ease frame or a frame of `tick` re-reads what moves. A
+child whose box or paint changed repaints its old and new area, joined into
+at most four areas per group per update: LVGL keeps 32 invalid areas and
+redraws the whole screen past them, so a meter never tips it there.
 
 ### A trend is a line whose points are a value's own recent history (POC)
 

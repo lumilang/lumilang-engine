@@ -25,7 +25,8 @@
     "scale",
     "line",
     "polygon",
-    "repeat"
+    "repeat",
+    "shapes"
   ],
   "actions": [
     "emit",

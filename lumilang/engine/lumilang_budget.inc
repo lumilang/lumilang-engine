@@ -25,7 +25,7 @@ static size_t node_bytes(int t)
 {
     switch (t) {
     case LUMIVV_SPACER: return 384;   /* 328 measured */
-    case LUMIVV_ROW: case LUMIVV_COL: case LUMIVV_BOX:
+    case LUMIVV_ROW: case LUMIVV_COL: case LUMIVV_BOX: case LUMIVV_SHAPES:
                      return 416;   /* 360 - a row's flex costs more than a
                                       plain box's 312 */
     case LUMIVV_LABEL:  return 512;   /* 448, plus the text below */
@@ -105,7 +105,7 @@ static bool any_class_named_by(lumiv_t styles, lumiv_t ref, int depth,
             if (any_class_named_by(styles, r, depth + 1, pred)) return true;
         return false;
     }
-    if (lumiv_is_obj(ref) && lumiv_ok(lumiv_get(ref, LUMIK__)))
+    if (is_cond_ref(ref))
         return any_class_named_by(styles, lumiv_get(ref, LUMIK_THEN), depth + 1, pred)
             || any_class_named_by(styles, lumiv_get(ref, LUMIK_ELSE), depth + 1,
                                   pred);
@@ -219,6 +219,7 @@ static size_t cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes)
     if (type == LUMIVV_REPEAT) return cost_repeat(cc, node, kids, nodes);
 
     size_t own = own_cost(type, text, nodes);
+    if (type == LUMIVV_SHAPES) return own;   /* @req UI-59 */
 
     lumiv_t each = lumiv_get(node, LUMIK_EACH);
     if (lumiv_is_obj(each) && lumiv_is_arr(kids) && lumiv_len(kids)) {

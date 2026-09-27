@@ -41,6 +41,12 @@ static lumiv_t patched(const ctx_t *c, lumiv_t obj, int key)
 static bool truthy(const ctx_t *c, lumiv_t v);
 static void lumip_stop_recording(void);
 
+/* A conditional class: `$` or, since UI-59, `expr`. */
+static bool is_cond_ref(lumiv_t ref)
+{
+    return lumiv_is_obj(ref) && (lumiv_ok(lumiv_get(ref, LUMIK__)) || lumiv_is_expr_binding(ref));
+}
+
 /* Flatten one `class` entry onto `out`, in application order: last named wins. A
  * style name stays a by-name lookup, because the document invents it.
  * @req UI-8 @req UI-19 */
@@ -63,7 +69,7 @@ static void flatten_ref(ctx_t *c, lumiv_t ref, uint16_t *out, int *n, int depth)
         out[(*n)++] = st.h;
     } else if (lumiv_is_arr(ref)) {
         LUMIV_FOREACH(r, ref) flatten_ref(c, r, out, n, depth + 1);
-    } else if (lumiv_is_obj(ref) && lumiv_ok(lumiv_get(ref, LUMIK__))) {
+    } else if (is_cond_ref(ref)) {
         lumiv_t branch = lumiv_get(ref, truthy(c, ref) ? LUMIK_THEN : LUMIK_ELSE);
         if (lumiv_ok(branch)) flatten_ref(c, branch, out, n, depth + 1);
     }
@@ -105,9 +111,11 @@ static uint32_t class_keys_cached(ctx_t *c, lumiv_t st)
  * sized by another is a failure no check here would name. @req UI-19 */
 static void resolve_node_classes(ctx_t *c, lumiv_t node)
 {
-    if (c->cls_valid && c->cls_node == node.h &&
+    int32_t inst = c->in_repeat ? c->repeat_i : -1;
+    if (c->cls_valid && c->cls_node == node.h && c->cls_inst == inst &&
         c->cls_scope.d == c->scope.d && c->cls_scope.h == c->scope.h) return;
     c->cls_node = node.h;
+    c->cls_inst = inst;
     c->cls_scope = c->scope;
     c->cls_valid = true;
     c->n_cls = 0;
@@ -227,15 +235,20 @@ static bool truthy(const ctx_t *c, lumiv_t v)
     return known && n != 0;
 }
 
-/* An `expr` flag that reads the state has no patch entry: the document rebuilds. */
-static void flag_expr_rebuilds(const ctx_t *c, lumiv_t v)
+/* Whether an `expr` binding reads the state (or `tick`), so a patch must re-read it. */
+static bool expr_reads(const ctx_t *c, lumiv_t v)
 {
     double r;
     bool reads = false;
-    if (c->record && lumiv_is_expr_binding(v)) {
-        expr_binding_eval(c, v, 0, 0, &r, &reads);
-        if (reads) lumip_stop_recording();
-    }
+    if (lumiv_is_expr_binding(v)) expr_binding_eval(c, v, c->in_repeat ? c->repeat_i : 0,
+                                                 c->in_repeat ? c->repeat_total : 0, &r, &reads);
+    return reads;
+}
+
+/* An `expr` flag that reads the state has no patch entry: the document rebuilds. */
+static void flag_expr_rebuilds(const ctx_t *c, lumiv_t v)
+{
+    if (c->record && expr_reads(c, v)) lumip_stop_recording();
 }
 
 /* ----------------------------------------- a state change, patched in ----- */
@@ -278,6 +291,7 @@ typedef enum {
     LUMIP_CHECKED,     /* LV_STATE_CHECKED, @req UI-56                          */
     LUMIP_VERB,        /* structural: a bound `emit` must resolve to the same verb, @req UI-57 */
     LUMIP_COND,        /* structural: this must resolve the same way again      */
+    LUMIP_SHAPES,      /* a `shapes` group, updated as one, @req UI-59          */
 } lumip_kind_t;
 
 /* A BARE HANDLE, the one place a handle travels without its array, sound
@@ -430,6 +444,7 @@ static void lumip_stop_recording(void)
 /* Whether `v` is a `$` naming an entry of this build's repeat.binding. @req UI-51 */
 static bool repeat_bound(const ctx_t *c, lumiv_t v)
 {
+    if (lumiv_is_expr_binding(v)) return c->in_repeat;
     unsigned len = 0;
     const char *k = state_binding(v) ? lumiv_span(lumiv_get(v, LUMIK__), &len) : NULL;
     lumiv_t entry;

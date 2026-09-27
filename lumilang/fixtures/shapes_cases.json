@@ -1,0 +1,931 @@
+[
+ {
+  "name": "a meter: tick and an eased binding, cells lit by an expr class",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "classes": {
+    "lit": {
+     "background_color": "ok"
+    },
+    "dim": {
+     "background_color": "ok",
+     "background_opacity": 25
+    }
+   },
+   "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+     {
+      "type": "shapes",
+      "id": "g",
+      "width": "10mm",
+      "height": "20mm",
+      "binding": {
+       "level": {
+        "expr": "clamp(lvl + 2 * sin(tick / 4), 0, 14)",
+        "ease": "follow"
+       }
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "count": 14,
+        "children": [
+         {
+          "type": "box",
+          "width": "2mm",
+          "height": "1mm",
+          "at": {
+           "x": 50,
+           "y": {
+            "expr": "100 - (i + 0.5) * 100 / 14"
+           }
+          },
+          "class": {
+           "expr": "level > i",
+           "then": "lit",
+           "else": "dim"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "state": {
+   "lvl": 5
+  },
+  "expect": "ok"
+ },
+ {
+  "name": "a polygon and a line in a group, turned by tick",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "classes": {
+    "lit": {
+     "background_color": "ok"
+    },
+    "dim": {
+     "background_color": "ok",
+     "background_opacity": 25
+    }
+   },
+   "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+     {
+      "type": "shapes",
+      "id": "g",
+      "width": "10mm",
+      "height": "20mm",
+      "binding": {
+       "level": {
+        "expr": "clamp(lvl + 2 * sin(tick / 4), 0, 14)",
+        "ease": "follow"
+       }
+      },
+      "children": [
+       {
+        "type": "polygon",
+        "points": [
+         [
+          10,
+          10
+         ],
+         [
+          90,
+          10
+         ],
+         [
+          50,
+          90
+         ]
+        ],
+        "rotate": {
+         "expr": "tick / 10"
+        }
+       },
+       {
+        "type": "line",
+        "points": [
+         [
+          0,
+          0
+         ],
+         [
+          100,
+          100
+         ]
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "state": {
+   "lvl": 5
+  },
+  "expect": "ok"
+ },
+ {
+  "name": "a label inside a group",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "classes": {
+    "lit": {
+     "background_color": "ok"
+    },
+    "dim": {
+     "background_color": "ok",
+     "background_opacity": 25
+    }
+   },
+   "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+     {
+      "type": "shapes",
+      "id": "g",
+      "width": "10mm",
+      "height": "20mm",
+      "binding": {
+       "level": {
+        "expr": "clamp(lvl + 2 * sin(tick / 4), 0, 14)",
+        "ease": "follow"
+       }
+      },
+      "children": [
+       {
+        "type": "label",
+        "text": "x"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "state": {
+   "lvl": 5
+  },
+  "expect": "schema"
+ },
+ {
+  "name": "a shape that takes a tap",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "classes": {
+    "lit": {
+     "background_color": "ok"
+    },
+    "dim": {
+     "background_color": "ok",
+     "background_opacity": 25
+    }
+   },
+   "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+     {
+      "type": "shapes",
+      "id": "g",
+      "width": "10mm",
+      "height": "20mm",
+      "binding": {
+       "level": {
+        "expr": "clamp(lvl + 2 * sin(tick / 4), 0, 14)",
+        "ease": "follow"
+       }
+      },
+      "children": [
+       {
+        "type": "box",
+        "width": "2mm",
+        "height": "1mm",
+        "at": {
+         "x": 50,
+         "y": {
+          "expr": "100 - (i + 0.5) * 100 / 14"
+         }
+        },
+        "class": {
+         "expr": "level > i",
+         "then": "lit",
+         "else": "dim"
+        },
+        "on": {
+         "tap": "x"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "state": {
+   "lvl": 5
+  },
+  "expect": "schema"
+ },
+ {
+  "name": "a shape that drags",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "classes": {
+    "lit": {
+     "background_color": "ok"
+    },
+    "dim": {
+     "background_color": "ok",
+     "background_opacity": 25
+    }
+   },
+   "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+     {
+      "type": "shapes",
+      "id": "g",
+      "width": "10mm",
+      "height": "20mm",
+      "binding": {
+       "level": {
+        "expr": "clamp(lvl + 2 * sin(tick / 4), 0, 14)",
+        "ease": "follow"
+       }
+      },
+      "children": [
+       {
+        "type": "box",
+        "width": "2mm",
+        "height": "1mm",
+        "at": {
+         "x": 50,
+         "y": {
+          "expr": "100 - (i + 0.5) * 100 / 14"
+         }
+        },
+        "class": {
+         "expr": "level > i",
+         "then": "lit",
+         "else": "dim"
+        },
+        "drag": {
+         "x": {
+          "set": "v",
+          "min": 0,
+          "max": 1
+         }
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "state": {
+   "lvl": 5
+  },
+  "expect": "schema"
+ },
+ {
+  "name": "a shape with an id",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "classes": {
+    "lit": {
+     "background_color": "ok"
+    },
+    "dim": {
+     "background_color": "ok",
+     "background_opacity": 25
+    }
+   },
+   "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+     {
+      "type": "shapes",
+      "id": "g",
+      "width": "10mm",
+      "height": "20mm",
+      "binding": {
+       "level": {
+        "expr": "clamp(lvl + 2 * sin(tick / 4), 0, 14)",
+        "ease": "follow"
+       }
+      },
+      "children": [
+       {
+        "type": "box",
+        "width": "2mm",
+        "height": "1mm",
+        "at": {
+         "x": 50,
+         "y": {
+          "expr": "100 - (i + 0.5) * 100 / 14"
+         }
+        },
+        "class": {
+         "expr": "level > i",
+         "then": "lit",
+         "else": "dim"
+        },
+        "id": "c"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "state": {
+   "lvl": 5
+  },
+  "expect": "schema"
+ },
+ {
+  "name": "a box shape with children",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "classes": {
+    "lit": {
+     "background_color": "ok"
+    },
+    "dim": {
+     "background_color": "ok",
+     "background_opacity": 25
+    }
+   },
+   "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+     {
+      "type": "shapes",
+      "id": "g",
+      "width": "10mm",
+      "height": "20mm",
+      "binding": {
+       "level": {
+        "expr": "clamp(lvl + 2 * sin(tick / 4), 0, 14)",
+        "ease": "follow"
+       }
+      },
+      "children": [
+       {
+        "type": "box",
+        "width": "2mm",
+        "height": "1mm",
+        "at": {
+         "x": 50,
+         "y": {
+          "expr": "100 - (i + 0.5) * 100 / 14"
+         }
+        },
+        "class": {
+         "expr": "level > i",
+         "then": "lit",
+         "else": "dim"
+        },
+        "children": []
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "state": {
+   "lvl": 5
+  },
+  "expect": "schema"
+ },
+ {
+  "name": "a group inside a group",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "classes": {
+    "lit": {
+     "background_color": "ok"
+    },
+    "dim": {
+     "background_color": "ok",
+     "background_opacity": 25
+    }
+   },
+   "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+     {
+      "type": "shapes",
+      "id": "g",
+      "width": "10mm",
+      "height": "20mm",
+      "binding": {
+       "level": {
+        "expr": "clamp(lvl + 2 * sin(tick / 4), 0, 14)",
+        "ease": "follow"
+       }
+      },
+      "children": [
+       {
+        "type": "shapes",
+        "children": []
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "state": {
+   "lvl": 5
+  },
+  "expect": "schema"
+ },
+ {
+  "name": "a shape whose class has a pressed look",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "classes": {
+    "lit": {
+     "background_color": "ok",
+     "states": {
+      "pressed": {
+       "background_color": "warn"
+      }
+     }
+    },
+    "dim": {
+     "background_color": "ok",
+     "background_opacity": 25
+    }
+   },
+   "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+     {
+      "type": "shapes",
+      "id": "g",
+      "width": "10mm",
+      "height": "20mm",
+      "binding": {
+       "level": {
+        "expr": "clamp(lvl + 2 * sin(tick / 4), 0, 14)",
+        "ease": "follow"
+       }
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "count": 14,
+        "children": [
+         {
+          "type": "box",
+          "width": "2mm",
+          "height": "1mm",
+          "at": {
+           "x": 50,
+           "y": {
+            "expr": "100 - (i + 0.5) * 100 / 14"
+           }
+          },
+          "class": {
+           "expr": "level > i",
+           "then": "lit",
+           "else": "dim"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "state": {
+   "lvl": 5
+  },
+  "expect": "shapes"
+ },
+ {
+  "name": "a shape whose class lays out",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "classes": {
+    "lit": {
+     "background_color": "ok"
+    },
+    "dim": {
+     "background_color": "ok",
+     "grow": 1
+    }
+   },
+   "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+     {
+      "type": "shapes",
+      "id": "g",
+      "width": "10mm",
+      "height": "20mm",
+      "binding": {
+       "level": {
+        "expr": "clamp(lvl + 2 * sin(tick / 4), 0, 14)",
+        "ease": "follow"
+       }
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "count": 14,
+        "children": [
+         {
+          "type": "box",
+          "width": "2mm",
+          "height": "1mm",
+          "at": {
+           "x": 50,
+           "y": {
+            "expr": "100 - (i + 0.5) * 100 / 14"
+           }
+          },
+          "class": {
+           "expr": "level > i",
+           "then": "lit",
+           "else": "dim"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "state": {
+   "lvl": 5
+  },
+  "expect": "shapes"
+ },
+ {
+  "name": "a shape whose inline style pads",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "classes": {
+    "lit": {
+     "background_color": "ok"
+    },
+    "dim": {
+     "background_color": "ok",
+     "background_opacity": 25
+    }
+   },
+   "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+     {
+      "type": "shapes",
+      "id": "g",
+      "width": "10mm",
+      "height": "20mm",
+      "binding": {
+       "level": {
+        "expr": "clamp(lvl + 2 * sin(tick / 4), 0, 14)",
+        "ease": "follow"
+       }
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "count": 14,
+        "children": [
+         {
+          "type": "box",
+          "width": "2mm",
+          "height": "1mm",
+          "at": {
+           "x": 50,
+           "y": {
+            "expr": "100 - (i + 0.5) * 100 / 14"
+           }
+          },
+          "class": {
+           "expr": "level > i",
+           "then": "lit",
+           "else": "dim"
+          },
+          "style": {
+           "padding": "1mm"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "state": {
+   "lvl": 5
+  },
+  "expect": "shapes"
+ },
+ {
+  "name": "a group inside a repeat",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "classes": {
+    "lit": {
+     "background_color": "ok"
+    },
+    "dim": {
+     "background_color": "ok",
+     "background_opacity": 25
+    }
+   },
+   "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+     {
+      "type": "repeat",
+      "count": 2,
+      "children": [
+       {
+        "type": "shapes",
+        "id": "g",
+        "width": "10mm",
+        "height": "20mm",
+        "binding": {
+         "level": {
+          "expr": "clamp(lvl + 2 * sin(tick / 4), 0, 14)",
+          "ease": "follow"
+         }
+        },
+        "children": [
+         {
+          "type": "box",
+          "width": "2mm",
+          "height": "1mm",
+          "class": "lit"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "state": {
+   "lvl": 5
+  },
+  "expect": "shapes"
+ },
+ {
+  "name": "a group binding named like a rule name",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "classes": {
+    "lit": {
+     "background_color": "ok"
+    },
+    "dim": {
+     "background_color": "ok",
+     "background_opacity": 25
+    }
+   },
+   "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+     {
+      "type": "shapes",
+      "id": "g",
+      "width": "10mm",
+      "height": "20mm",
+      "binding": {
+       "i": {
+        "$": "lvl"
+       }
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "count": 14,
+        "children": [
+         {
+          "type": "box",
+          "width": "2mm",
+          "height": "1mm",
+          "at": {
+           "x": 50,
+           "y": {
+            "expr": "100 - (i + 0.5) * 100 / 14"
+           }
+          },
+          "class": {
+           "expr": "level > i",
+           "then": "lit",
+           "else": "dim"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "state": {
+   "lvl": 5
+  },
+  "expect": "shapes"
+ },
+ {
+  "name": "a group binding over undeclared state",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "classes": {
+    "lit": {
+     "background_color": "ok"
+    },
+    "dim": {
+     "background_color": "ok",
+     "background_opacity": 25
+    }
+   },
+   "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+     {
+      "type": "shapes",
+      "id": "g",
+      "width": "10mm",
+      "height": "20mm",
+      "binding": {
+       "level": {
+        "$": "nope"
+       }
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "count": 14,
+        "children": [
+         {
+          "type": "box",
+          "width": "2mm",
+          "height": "1mm",
+          "at": {
+           "x": 50,
+           "y": {
+            "expr": "100 - (i + 0.5) * 100 / 14"
+           }
+          },
+          "class": {
+           "expr": "level > i",
+           "then": "lit",
+           "else": "dim"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "state": {
+   "lvl": 5
+  },
+  "expect": "binding"
+ },
+ {
+  "name": "tick in a box's at, outside any group",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+     {
+      "type": "box",
+      "width": 10,
+      "height": 10,
+      "at": {
+       "x": {
+        "expr": "tick % 100"
+       },
+       "y": 50
+      }
+     }
+    ]
+   }
+  },
+  "state": {},
+  "expect": "schema"
+ },
+ {
+  "name": "a group with no size of its own",
+  "doc": {
+   "lumilang": 1,
+   "id": "s",
+   "classes": {
+    "lit": {
+     "background_color": "ok"
+    },
+    "dim": {
+     "background_color": "ok",
+     "background_opacity": 25
+    }
+   },
+   "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+     {
+      "type": "shapes",
+      "id": "g",
+      "binding": {
+       "level": {
+        "expr": "clamp(lvl + 2 * sin(tick / 4), 0, 14)",
+        "ease": "follow"
+       }
+      },
+      "children": [
+       {
+        "type": "repeat",
+        "count": 14,
+        "children": [
+         {
+          "type": "box",
+          "width": "2mm",
+          "height": "1mm",
+          "at": {
+           "x": 50,
+           "y": {
+            "expr": "100 - (i + 0.5) * 100 / 14"
+           }
+          },
+          "class": {
+           "expr": "level > i",
+           "then": "lit",
+           "else": "dim"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "state": {
+   "lvl": 5
+  },
+  "expect": "warn"
+ }
+]

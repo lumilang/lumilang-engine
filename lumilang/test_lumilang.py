@@ -212,7 +212,7 @@ def renderer_style_keys(src):
                                m.group(0)))
         # `states` is read off the class alone: a `when` cannot carry it.
         keys |= set(re.findall(r'lumiv_get\(st, (LUMIK_[A-Z0-9_]+)\)', m.group(0))) - {"LUMIK_WHEN"}
-        todo += re.findall(r"\b(apply_\w+)\(c, o, st, when[,)]", m.group(0))
+        todo += re.findall(r"\b(apply_\w+)\(c, \w+, st, when[,)]", m.group(0))
     return spell(keys)
 
 

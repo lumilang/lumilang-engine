@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+# @req UI-59
+"""A `shapes` group draws what its children draw as ordinary widgets.
+
+    python3 lumilang/test_shapes.py [--keep DIR]
+
+SAME: each group draws the framebuffer of its twin, a `box` holding the same
+children as widgets, in colour and mono - LED cells lit and dimmed by a
+conditional class, a bordered, rounded, gradient and faded box, and rotated
+polygon petals with a stroked line. DIFFERENT: a state that relights cells
+changes the frame, so SAME cannot pass on a group that ignores its state.
+MOVING: a level read from `tick`, and one eased between two states, each
+draws at a given tick what a fixed level draws.
+Needs `python3 lumilang/render_harness/build.py`.
+"""
+import argparse
+import copy
+import hashlib
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+BIN = HERE / "render_harness" / "build" / "render_harness"
+FAILS = []
+
+CLASSES = {
+    "lit": {"background_color": "ok", "border_radius": "0.3mm"},
+    "dim": {"background_color": "ok", "background_opacity": 25, "border_radius": "0.3mm"},
+    "card": {"background_color": "surface_2", "border_width": 2, "border_color": "accent",
+             "border_radius": "2mm"},
+    "ramp": {"background_color": "heat", "gradient_to": "cool", "gradient_direction": "to_bottom"},
+    "faint": {"background_color": "danger", "opacity": 40},
+    "petal": {"fill_color": "accent"},
+    "rim": {"stroke_color": "fg", "stroke_width": "0.5mm"},
+}
+
+CELL = {"type": "box", "width": "2.2mm", "height": "1.2mm",
+        "at": {"x": 50, "y": {"expr": "100 - (i + 0.5) * 100 / 14"}},
+        "class": {"expr": "lvl > i", "then": "lit", "else": "dim"}}
+PETAL = {"type": "polygon", "class": "petal", "width": "100%", "height": "100%",
+         "points": [{"radius": 20, "angle": -8}, {"radius": 45, "angle": -10},
+                    {"radius": 45, "angle": 10}, {"radius": 20, "angle": 8}],
+         "rotate": {"expr": "i * 45 + spin"}}
+PANELS = [
+    ("cells", {"type": "repeat", "count": 14, "children": [CELL]}),
+    ("boxes", [{"type": "box", "class": "card", "width": "60%", "height": "25%", "at": [50, 20]},
+               {"type": "box", "class": "ramp", "width": "40%", "height": "30%", "at": [30, 60]},
+               {"type": "box", "class": "faint", "width": "40%", "height": "30%", "at": [65, 70]}]),
+    ("petals", [{"type": "repeat", "count": 8, "children": [PETAL]},
+                {"type": "line", "class": "rim", "width": "100%", "height": "100%",
+                 "points": [[10, 90], [50, 10], [90, 90]]}]),
+]
+
+
+def doc(group):
+    """Three panels side by side; `group` draws each as a `shapes`, else a `box` of widgets."""
+    cols = []
+    for name, kids in PANELS:
+        kids = copy.deepcopy(kids if isinstance(kids, list) else [kids])
+        cols.append({"type": "shapes" if group else "box", "id": name, "width": "30%", "height": "90%",
+                     "children": kids})
+    return {"lumilang": 1, "id": "shapes_twin", "classes": CLASSES,
+            "root": {"type": "row", "width": "fill", "height": "fill", "justify": "space_between",
+                     "align": "center", "padding": "1mm", "children": cols}}
+
+
+def meter(level):
+    """One group of 14 cells lit below its `level` binding."""
+    return {"lumilang": 1, "id": "meter", "classes": CLASSES,
+            "root": {"type": "box", "width": "fill", "height": "fill", "children": [
+                {"type": "shapes", "width": "10mm", "height": "40mm", "binding": {"level": level},
+                 "children": [{"type": "repeat", "count": 14, "children": [
+                     dict(CELL, **{"class": {"expr": "level > i", "then": "lit", "else": "dim"}})]}]}]}}
+
+
+def render(tmp, name, document, state, display, extra=()):
+    src, st, png = tmp / f"{name}.lumi.json", tmp / f"{name}.state.json", tmp / f"{name}-{display}.png"
+    src.write_text(json.dumps(document))
+    st.write_text(json.dumps(state))
+    r = subprocess.run([str(BIN), "--doc", str(src), "--state", str(st), "--size", "480x320",
+                        "--dpi", "150", "--display", display, "--out", str(png), *extra],
+                       capture_output=True, text=True)
+    if r.returncode or not png.exists():
+        FAILS.append(f"{name}: render_harness refused it: {r.stderr.strip()}")
+        print(f"FAIL  {FAILS[-1]}")
+        return None
+    return hashlib.sha256(png.read_bytes()).hexdigest()
+
+
+def check(ok, msg):
+    if not ok:
+        FAILS.append(msg)
+        print(f"FAIL  {msg}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--keep", metavar="DIR", help="leave the PNGs in DIR")
+    args = ap.parse_args()
+    if not BIN.exists():
+        print(f"test_shapes: {BIN} is not built - run python3 lumilang/render_harness/build.py")
+        return 1
+    tmp = Path(args.keep or tempfile.mkdtemp())
+    tmp.mkdir(parents=True, exist_ok=True)
+    for display in ("colour", "mono"):
+        a = render(tmp, "group", doc(True), {"lvl": 9, "spin": 10}, display)
+        b = render(tmp, "widgets", doc(False), {"lvl": 9, "spin": 10}, display)
+        c = render(tmp, "group-relit", doc(True), {"lvl": 4, "spin": 10}, display)
+        check(a is not None and a == b, f"{display}: a group draws other than its widget twin")
+        check(a is not None and a != c, f"{display}: relighting the group's cells changed nothing")
+    at = ("--tick", "650")
+    ticked = render(tmp, "tick", meter({"expr": "floor(tick / 100) % 14"}), {}, "colour", at)
+    check(ticked is not None and ticked == render(tmp, "tick-6", meter({"expr": "6"}), {}, "colour", at),
+          "a level read from tick draws other than level 6 at 650 ms")
+    eased = meter({"$": "lvl", "ease": {"timing_function": "linear", "duration": 400}})
+    steps = [{"lvl": 0}, {"lvl": 14}]
+    mid = render(tmp, "eased", eased, steps, "colour", ("--step-ms", "400", "--tick", "600"))
+    check(mid is not None and mid == render(tmp, "eased-7", meter({"expr": "7"}), {}, "colour", ("--tick", "600")),
+          "an eased level halfway through its sweep draws other than level 7")
+    end = render(tmp, "eased-end", eased, steps, "colour", ("--step-ms", "400", "--tick", "1200"))
+    check(end is not None and end != mid, "an eased level drew the same frame mid-sweep and settled")
+    print(f"test_shapes: {len(FAILS)} failure(s)" if FAILS else "test_shapes: ok")
+    return 1 if FAILS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

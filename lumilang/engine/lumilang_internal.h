@@ -175,6 +175,8 @@ _Static_assert(LUMIK_LANDSCAPE - LUMIK_ROUND == N_CLASSES - 1,
  * Past it a render recomputes rather than caches: slower, never wrong. */
 #define LUMILANG_STYLE_MASKS 8
 
+struct shapes_s;
+
 typedef struct {
     /* Every bare handle in this struct indexes it. */
     const luminode_doc_t *doc;
@@ -194,6 +196,7 @@ typedef struct {
      * a conditional `class` can read the item, so the same node inside an `each`
      * resolves differently per row. @req UI-19 */
     uint16_t cls_node;
+    int32_t cls_inst;   /* the repeat instance, -1 outside one: a condition may read `i` */
     lumiv_t cls_scope;
     /* The `class` resolution read, so apply_styles() need not ask twice. */
     uint16_t cls_ref;
@@ -242,7 +245,19 @@ typedef struct {
     bool base_fill;
     /* Inside a `drag` node: a press on any of it bubbles to the drag. @req UI-57 */
     bool in_drag;
+    /* The `shapes` group being built or updated: its named values and compiled expressions. @req UI-59 */
+    const struct shapes_s *shapes;
+    /* `tick` for a binding's expression: the frame's clock inside a group, else 0. @req UI-59 */
+    uint32_t tick;
 } ctx_t;
+
+/* Defined in lumilang_shapes.inc. @req UI-59 */
+static bool shapes_bind_lookup(const struct shapes_s *g, const char *name, unsigned len, double *v);
+static const lumiexpr_t *shapes_expr(const struct shapes_s *g, uint16_t h);
+static void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_t node);
+static void shapes_track(const ctx_t *c, lumiv_t v, double now);
+/* lumilang.c's committed state when `doc` is the screen's document, else `fallback`. */
+static lumiv_t lumilang_live_state(const luminode_doc_t *doc, const luminode_doc_t *fallback);
 
 /* A `repeat` instance's identity, swapped into a patch pass's shared ctx_t and back. */
 typedef struct { bool in; int32_t i, total; lumiv_t binding; } repeat_scope_t;
@@ -345,6 +360,8 @@ static double ctx_or_binding_lookup(const ctx_t *c, const char *name, unsigned l
         double v = repeat_binding_lookup(c->repeat_binding, c->repeat_i, c->state, name, len, found);
         if (*found) return v;
     }
+    double v;
+    if (c->shapes && (*found = shapes_bind_lookup(c->shapes, name, len, &v))) return v;
     return lumiv_num_lookup(c->state, name, len, found);
 }
 
@@ -394,6 +411,19 @@ static double expr_binding_lookup(void *user, const char *name, unsigned len, bo
     return v;
 }
 
+/* A binding's `expr`: the group's compile when it holds one, else compiled
+ * into `scratch`, which the caller frees; NULL on a compile error. @req UI-59 */
+static const lumiexpr_t *expr_compiled(const ctx_t *c, lumiv_t v, lumiexpr_t *scratch)
+{
+    const lumiexpr_t *hit = c->shapes ? shapes_expr(c->shapes, v.h) : NULL;
+    if (hit) return hit->valid ? hit : NULL;
+    unsigned len = 0;
+    const char *src = lumiv_span(lumiv_get(v, LUMIK_EXPR), &len);
+    if (lumiexpr_compile(src, len, scratch) == LUMIEXPR_OK) return scratch;
+    lumiexpr_free(scratch);
+    return NULL;
+}
+
 /* The EXPR arm as a double, compiled fresh and freed at once (a binding is
  * re-read only on a state change, so nothing amortises a cached compile);
  * false on a compile error or an unresolved name, which falls back to the
@@ -403,17 +433,12 @@ static double expr_binding_lookup(void *user, const char *name, unsigned len, bo
 static bool expr_binding_eval(const ctx_t *c, lumiv_t v, int32_t i, int32_t total,
                               double *out, bool *reads)
 {
-    lumiv_t expr = lumiv_get(v, LUMIK_EXPR);
-    unsigned len = 0;
-    const char *src = lumiv_span(expr, &len);
     lumiexpr_t e = {0};
-    if (lumiexpr_compile(src, len, &e) != LUMIEXPR_OK) {
-        lumiexpr_free(&e);
-        return false;
-    }
+    const lumiexpr_t *x = expr_compiled(c, v, &e);
+    if (!x) return false;
     expr_binding_lookup_t lc = { c, false };
-    *out = lumiexpr_eval(&e, i, total, 0, expr_binding_lookup, &lc);
-    if (reads) *reads = e.n_names > 0;
+    *out = lumiexpr_eval(x, i, total, c->tick, expr_binding_lookup, &lc);
+    if (reads) *reads = x->n_names > 0 || x->uses_tick;
     lumiexpr_free(&e);
     return !lc.unresolved;
 }

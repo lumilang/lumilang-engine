@@ -1,0 +1,583 @@
+#pragma once
+/* A `shapes` group: one widget that draws its children itself, repainting only
+ * the ones whose box or paint moved. A part of lumilang.c. @req UI-59 */
+#ifndef LUMILANG_AMALGAMATION
+#error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
+#endif
+
+/* Children once every repeat is expanded: $defs/node_shapes lists at most 32. */
+#define LUMILANG_SHAPES_MAX 64
+/* Invalid areas one update adds: LVGL keeps 32 (LV_INV_BUF_SIZE) and redraws the whole screen past it. */
+#define LUMILANG_SHAPES_DIRTY 4
+#define LUMILANG_SHAPES_BINDINGS 8
+
+typedef struct {
+    lv_color_t bg, grad, border;
+    lv_opa_t bg_opa, border_opa, opa;
+    uint8_t grad_dir;
+    int32_t border_w, radius;
+} shape_paint_t;
+
+typedef struct {
+    uint16_t node, rbind;       /* the template, and its repeat's `binding` */
+    uint8_t kind, i, total;
+    bool hidden, dyn, paint_dyn, vis;
+    lv_area_t box, drawn;       /* in the group's content box; `drawn` what it paints, when `vis` */
+    shape_paint_t paint;
+    line_draw_t *ld;            /* a polygon's or line's points; NULL for a box */
+} shape_t;
+
+typedef struct { uint16_t h; lumiexpr_t e; } shapes_expr_t;
+
+struct shapes_s {
+    lv_obj_t *obj;
+    const luminode_doc_t *doc, *state;   /* `state`: the build's, read only until this is the screen's document */
+    uint16_t node, last;              /* the group and its subtree's last handle */
+    uint8_t n, n_bind, n_expr, cap_expr;
+    bool tick, active[N_CLASSES];
+    int32_t lay_w, lay_h;
+    lv_color_t outline;
+    uint16_t bind[LUMILANG_SHAPES_BINDINGS];
+    const char *bind_name[LUMILANG_SHAPES_BINDINGS];
+    uint8_t bind_len[LUMILANG_SHAPES_BINDINGS];
+    double bind_v[LUMILANG_SHAPES_BINDINGS];
+    shapes_expr_t *expr;
+    shape_t sh[];
+};
+typedef struct shapes_s shapes_t;
+
+static bool shapes_bind_lookup(const shapes_t *g, const char *name, unsigned len, double *v)
+{
+    for (uint8_t k = 0; k < g->n_bind; k++) {
+        if (g->bind_len[k] == len && !memcmp(g->bind_name[k], name, len)) {
+            *v = g->bind_v[k];
+            return true;
+        }
+    }
+    return false;
+}
+
+static const lumiexpr_t *shapes_expr(const shapes_t *g, uint16_t h)
+{
+    for (uint8_t k = 0; k < g->n_expr; k++)
+        if (g->expr[k].h == h) return &g->expr[k].e;
+    return NULL;
+}
+
+/* An eased value a group re-reads: its slot, seeded by a recording build. */
+static void shapes_track(const ctx_t *c, lumiv_t v, double now)
+{
+    if (lumiv_eased(v) && s_ease_mode == EASE_TRACK) ease_track(v.h, repeat_i_of(c), now, false);
+}
+
+/* ---------------------------------------------------------- the walk --- */
+
+static unsigned shapes_count(lumiv_t kids)
+{
+    unsigned n = 0;
+    LUMIV_FOREACH(k, kids) {
+        if (lumiv_vocab(lumiv_get(k, LUMIK_TYPE)) == LUMIVV_REPEAT)
+            n += (unsigned) repeat_count(k) * lumiv_len(lumiv_get(k, LUMIK_CHILDREN));
+        else n++;
+    }
+    return n > LUMILANG_SHAPES_MAX ? LUMILANG_SHAPES_MAX : n;
+}
+
+/* Every `expr` under `v`, compiled once for the group's updates; `points` stay the line's. */
+static void shapes_compile(shapes_t *g, lumiv_t v, bool *reads)
+{
+    if (lumiv_is_arr(v)) {
+        LUMIV_FOREACH(k, v) shapes_compile(g, k, reads);
+        return;
+    }
+    if (!lumiv_is_obj(v)) return;
+    lumiv_t src = lumiv_get(v, LUMIK_EXPR);
+    if (lumiv_is_str(src) && !shapes_expr(g, v.h) && g->n_expr < g->cap_expr) {
+        unsigned len = 0;
+        const char *p = lumiv_span(src, &len);
+        shapes_expr_t *x = &g->expr[g->n_expr++];
+        x->h = v.h;
+        lumiexpr_compile(p, len, &x->e);
+        g->tick |= x->e.uses_tick;
+    }
+    *reads |= lumiv_ok(src) || lumiv_ok(lumiv_get(v, LUMIK__));
+    LUMIV_FOREACH(k, v) if (lumiv_key(k) != LUMIK_POINTS) shapes_compile(g, k, reads);
+}
+
+/* How many `expr` objects shapes_compile() will keep, so the table is sized once. */
+static unsigned expr_count(lumiv_t v)
+{
+    unsigned n = lumiv_is_obj(v) && lumiv_is_str(lumiv_get(v, LUMIK_EXPR));
+    LUMIV_FOREACH(k, v) if (lumiv_key(k) != LUMIK_POINTS) n += expr_count(k);
+    return n;
+}
+
+static uint16_t subtree_last(lumiv_t v)
+{
+    uint16_t last = v.h;
+    LUMIV_FOREACH(k, v) {
+        uint16_t l = subtree_last(k);
+        if (l > last) last = l;
+    }
+    return last;
+}
+
+/* ---------------------------------------------------------- the paint --- */
+
+/* hairline_if_no_ladder()'s substitute for depth, on a panel with no `surface_2`. @req UI-11 */
+static void shape_hairline(ctx_t *c, lumiv_t st, lumiv_t when, lumiv_t bg, shape_paint_t *p)
+{
+    int voc = lumiv_vocab(bg);
+    if (voc == LUMIVV_FREE || voc == LUMIVV_HEX || voc == LUMIVV_BG || lumilang_theme_has_ladder()) return;
+    if (lumiv_ok(patched_in(c, st, when, LUMIK_BORDER_WIDTH))) return;
+    p->border_w = 1;
+    p->border = c->shapes->outline;
+    p->border_opa = LV_OPA_COVER;
+}
+
+static void shape_paint_class(ctx_t *c, lumiv_t st, lumiv_t when, shape_paint_t *p)
+{
+    lumiv_t v;
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BACKGROUND_COLOR))) {
+        p->bg = token_of(v);
+        p->bg_opa = LV_OPA_COVER;
+        shape_hairline(c, st, when, v, p);
+    }
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_COLOR))) p->border = token_of(v);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_OPACITY))) p->opa = opa_of_percent(lumiv_int(v, 100));
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_WIDTH))) p->border_w = length_of(c, v, LUMIK_BORDER_WIDTH, "style", 0);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_RADIUS))) p->radius = length_of(c, v, LUMIK_BORDER_RADIUS, "style", 0);
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_GRADIENT_TO)) && lumilang_theme_cfg()->display != LUMILANG_DISPLAY_MONO) {
+        lumiv_t ax = patched_in(c, st, when, LUMIK_GRADIENT_DIRECTION);
+        p->grad = token_of(v);
+        p->grad_dir = lumiv_ok(ax) && lumiv_vocab(ax) == LUMIVV_TO_BOTTOM ? LV_GRAD_DIR_VER : LV_GRAD_DIR_HOR;
+    }
+}
+
+/* apply_styles()'s answer, as values: the last `background_opacity` any class states holds. */
+static void shape_paint(ctx_t *c, lumiv_t node, shape_t *sh)
+{
+    shape_paint_t *p = &sh->paint;
+    memset(p, 0, sizeof *p);
+    p->border = c->shapes->outline;
+    p->bg_opa = LV_OPA_TRANSP;
+    p->border_opa = p->opa = LV_OPA_COVER;
+    line_draw_t *ld = sh->ld;
+    if (ld) {
+        ld->color = ld->fill_color = c->shapes->outline;
+        ld->width = 2;
+        ld->stroke = !ld->closed;
+    }
+    c->cls_valid = false;
+    resolve_node_classes(c, node);
+    lumiv_t opa = lumiv_none();
+    for (int k = 0; k < c->n_cls; k++) {
+        lumiv_t st = doc_node(c, c->cls[k]), when = lumiv_get(st, LUMIK_WHEN), v;
+        shape_paint_class(c, st, when, p);
+        if (ld) apply_line_style_ld(c, ld, st, when);
+        if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BACKGROUND_OPACITY))) opa = v;
+    }
+    if (lumiv_ok(opa)) p->bg_opa = opa_of_percent(lumiv_int(opa, 100));
+}
+
+/* ------------------------------------------------------------ the box --- */
+
+/* A side of a shape's box in px: its `width`/`height` against the group's content side `full`. */
+static int32_t shape_side(ctx_t *c, lumiv_t v, int32_t full, int32_t i, int32_t total)
+{
+    if (!lumiv_ok(v)) return full;
+    if (lumiv_is_str(v) && lumiv_vocab(v) == LUMIVV_FILL) return full;
+    if (lumiv_is_str(v) && lumiv_vocab(v) == LUMIVV_PCT) return full * luminode_int(v.d, v.h) / 100;
+    if (!lumiv_is_obj(v)) return size_of(v, full);
+    return size_px(size_value(c, v, i, total), full);
+}
+
+/* at_place()'s arithmetic: LVGL's centre alignment plus the offset `at` asks for. */
+static void shape_box(ctx_t *c, const shapes_t *g, lumiv_t node, shape_t *sh)
+{
+    int32_t w = shape_side(c, P(c, node, LUMIK_WIDTH), g->lay_w, sh->i, sh->total);
+    int32_t h = shape_side(c, P(c, node, LUMIK_HEIGHT), g->lay_h, sh->i, sh->total);
+    int32_t dx = 0, dy = 0;
+    lumiv_t at = lumiv_get(node, LUMIK_AT);
+    bool reads = false;
+    if (lumiv_ok(at)) at_offset(at_pos(c, at, sh->i, sh->total, &reads), g->lay_w, g->lay_h, &dx, &dy);
+    int32_t x = g->lay_w / 2 - w / 2 + dx, y = g->lay_h / 2 - h / 2 + dy;
+    sh->box = (lv_area_t) { x, y, x + w - 1, y + h - 1 };
+}
+
+/* A polygon's or line's points in its box; true if a pixel moved. */
+static bool shape_points(ctx_t *c, lumiv_t node, shape_t *sh)
+{
+    line_draw_t *ld = sh->ld;
+    if (!ld || ld->n < 2) return false;
+    lumiv_t rv = lumiv_get(node, LUMIK_ROTATE);
+    if (lumiv_ok(rv)) ld->rot = (float) rotate_value(c, rv, sh->i, sh->total, NULL);
+    int32_t w = sh->box.x2 - sh->box.x1 + 1, h = sh->box.y2 - sh->box.y1 + 1;
+    if (ld->n_pt_expr) return line_pt_expr_apply(ld, w, h, c->tick, ctx_expr_lookup, c);
+    return line_project(ld, w, h);
+}
+
+/* What a shape paints, in the group's content box, into `drawn`; `vis` false if nothing. */
+static void shape_bounds(shape_t *sh)
+{
+    sh->vis = !sh->hidden && (sh->ld ? sh->ld->n >= 2 : sh->box.x2 >= sh->box.x1 && sh->box.y2 >= sh->box.y1);
+    if (!sh->vis) return;
+    sh->drawn = sh->box;
+    if (!sh->ld) return;
+    sh->drawn = line_bounds(sh->ld);
+    line_paint_box(sh->ld, &sh->box, &sh->drawn);
+}
+
+/* A line's own paint, as shape_eval() compares it. */
+typedef struct { lv_color_t color, fill; int32_t width; bool stroke; } ink_t;
+
+static ink_t ink_of(const line_draw_t *ld)
+{
+    ink_t k;
+    memset(&k, 0, sizeof k);
+    if (ld) k = (ink_t) { ld->color, ld->fill_color, ld->width, ld->stroke };
+    return k;
+}
+
+/* One shape evaluated in its instance; true if what it paints changed. */
+static bool shape_eval(ctx_t *c, const shapes_t *g, shape_t *sh)
+{
+    lumiv_t node = lumiv_of(g->doc, sh->node);
+    repeat_scope_t rs = { sh->total > 0, sh->i, sh->total, lumiv_of(g->doc, sh->rbind) };
+    repeat_scope_swap(c, &rs);
+    shape_t was = *sh;
+    ink_t ink = ink_of(sh->ld), now;
+    lumiv_t hid = lumiv_get(node, LUMIK_HIDDEN);
+    sh->hidden = lumiv_ok(hid) && truthy(c, hid);
+    shape_box(c, g, node, sh);
+    if (sh->paint_dyn) shape_paint(c, node, sh);
+    bool moved = shape_points(c, node, sh);
+    repeat_scope_swap(c, &rs);
+    shape_bounds(sh);
+    now = ink_of(sh->ld);
+    return moved || was.hidden != sh->hidden || memcmp(&was.box, &sh->box, sizeof was.box)
+        || memcmp(&was.paint, &sh->paint, sizeof was.paint) || memcmp(&ink, &now, sizeof ink);
+}
+
+/* ------------------------------------------------------- invalidation --- */
+
+typedef struct { lv_area_t a[LUMILANG_SHAPES_DIRTY]; int n; } shapes_dirty_t;
+
+static int64_t area_px(const lv_area_t *a)
+{
+    return (int64_t) (a->x2 - a->x1 + 1) * (a->y2 - a->y1 + 1);
+}
+
+/* Joined where the union costs little more than the two (a quarter), or when the list is full. */
+static void dirty_add(shapes_dirty_t *d, const lv_area_t *r)
+{
+    int best = -1;
+    int64_t best_grow = INT64_MAX;
+    for (int k = 0; k < d->n; k++) {
+        lv_area_t u = d->a[k];
+        area_join(&u, r);
+        int64_t sum = area_px(&d->a[k]) + area_px(r), grow = area_px(&u) - sum;
+        if (grow * 4 <= sum) { d->a[k] = u; return; }
+        if (grow < best_grow) { best_grow = grow; best = k; }
+    }
+    if (d->n < LUMILANG_SHAPES_DIRTY) d->a[d->n++] = *r;
+    else area_join(&d->a[best], r);
+}
+
+/* `a`, from the group's content box to the screen's coordinates. */
+static lv_area_t area_on_screen(const lv_area_t *a, const lv_area_t *cc)
+{
+    return (lv_area_t) { a->x1 + cc->x1, a->y1 + cc->y1, a->x2 + cc->x1, a->y2 + cc->y1 };
+}
+
+static void dirty_flush(const shapes_t *g, const shapes_dirty_t *d)
+{
+    lv_area_t cc;
+    lv_obj_get_content_coords(g->obj, &cc);
+    for (int k = 0; k < d->n; k++) {
+        lv_area_t a = area_on_screen(&d->a[k], &cc);
+        lv_obj_invalidate_area(g->obj, &a);
+    }
+}
+
+/* -------------------------------------------------------- the update --- */
+
+static void shapes_ctx(const shapes_t *g, lumiv_t state, ctx_t *c)
+{
+    static lumilang_report_t scratch;
+    memset(c, 0, sizeof *c);
+    c->doc = g->doc;
+    c->styles = lumiv_get(lumiv_of(g->doc, luminode_root(g->doc)), LUMIK_CLASSES);
+    c->state = state;
+    c->rep = &scratch;
+    c->shapes = g;
+    c->tick = lv_tick_get();
+    memcpy(c->active, g->active, sizeof c->active);
+}
+
+/* The group's named values, once per update, each through its own `ease`. */
+static void shapes_bindings(ctx_t *c, shapes_t *g)
+{
+    for (uint8_t k = 0; k < g->n_bind; k++) {
+        lumiv_t v = lumiv_of(g->doc, g->bind[k]);
+        double raw = 0.0;
+        lumiv_t n = lumiv_is_expr_binding(v) ? lumiv_none() : bound(c, v);
+        bool ok = lumiv_is_expr_binding(v) ? expr_binding_eval(c, v, 0, 0, &raw, NULL) : lumiv_is_num(n);
+        if (lumiv_is_num(n)) raw = lumiv_dbl(n);
+        if (!ok) raw = lumiv_int(lumiv_get(v, LUMIK_MIN), 0);
+        shapes_track(c, v, raw);
+        g->bind_v[k] = lumiv_eased(v) ? ease_live(v.h, 0, raw) : raw;
+    }
+}
+
+/* Re-reads what moves and invalidates what changed; `all` after the box itself resized. */
+static int shapes_update(shapes_t *g, lumiv_t state, bool all)
+{
+    if (g->lay_w < 0) return 0;
+    ctx_t c;
+    shapes_ctx(g, state, &c);
+    shapes_bindings(&c, g);
+    shapes_dirty_t d = { .n = 0 };
+    for (uint8_t k = 0; k < g->n; k++) {
+        shape_t *sh = &g->sh[k];
+        if (!sh->dyn && !all) continue;
+        bool had = sh->vis;
+        lv_area_t before = sh->drawn;
+        if (!shape_eval(&c, g, sh) || all) continue;
+        if (had) dirty_add(&d, &before);
+        if (sh->vis) dirty_add(&d, &sh->drawn);
+    }
+    dirty_flush(g, &d);
+    return d.n;
+}
+
+static shapes_t *shapes_of(lv_obj_t *o);
+
+static void shapes_patch(lv_obj_t *o, lumiv_t state, int *moved)
+{
+    shapes_t *g = shapes_of(o);
+    if (g && shapes_update(g, state, false) && moved) (*moved)++;
+}
+
+/* An ease slot inside the group's subtree moves it. */
+static bool shapes_feeds(lv_obj_t *o, uint16_t binding)
+{
+    const shapes_t *g = shapes_of(o);
+    return g && binding > g->node && binding <= g->last;
+}
+
+/* A patch frees the state the build read: the screen's group reads the committed one. */
+static lumiv_t shapes_state(const shapes_t *g)
+{
+    return lumilang_live_state(g->doc, g->state);
+}
+
+static void shapes_frame_cb(void *var, int32_t v)
+{
+    (void) v;
+    shapes_t *g = var;
+    shapes_update(g, shapes_state(g), false);
+}
+
+
+/* ------------------------------------------------------------ drawing --- */
+
+static void shape_draw_box(lv_layer_t *layer, const shape_paint_t *p, const lv_area_t *a)
+{
+    lv_draw_rect_dsc_t d;
+    lv_draw_rect_dsc_init(&d);
+    d.radius = p->radius;
+    d.bg_color = p->bg;
+    d.bg_opa = p->bg_opa;
+    if (p->grad_dir != LV_GRAD_DIR_NONE) {
+        d.bg_grad.dir = (lv_grad_dir_t) p->grad_dir;
+        d.bg_grad.stops[0].color = p->bg;
+        d.bg_grad.stops[1].color = p->grad;
+        d.bg_grad.stops[0].frac = 0;
+        d.bg_grad.stops[1].frac = 255;
+        d.bg_grad.stops[0].opa = d.bg_grad.stops[1].opa = LV_OPA_COVER;
+    }
+    d.border_width = p->border_w;
+    d.border_color = p->border;
+    d.border_opa = p->border_w ? p->border_opa : LV_OPA_TRANSP;
+    d.border_side = LV_BORDER_SIDE_FULL;
+    /* lv_obj_init_draw_rect_dsc()'s whole-node `opa`. */
+    if (p->opa < LV_OPA_MAX) {
+        d.bg_opa = LV_OPA_MIX2(d.bg_opa, p->opa);
+        d.border_opa = LV_OPA_MIX2(d.border_opa, p->opa);
+    }
+    lv_draw_rect(layer, &d, a);
+}
+
+static void shape_draw(const shape_t *sh, lv_layer_t *layer, const lv_area_t *cc)
+{
+    lv_area_t a = area_on_screen(&sh->box, cc);
+    if (!sh->ld) {
+        shape_draw_box(layer, &sh->paint, &a);
+        return;
+    }
+    if (sh->ld->closed) line_fill(sh->ld, layer, &a, NULL);
+    if (sh->ld->stroke) line_draw_segments(sh->ld, layer, &a, line_track_color(sh->ld), sh->ld->paired ? 2 : 1, NULL);
+}
+
+/* Laid out against the group's content box, evaluating every child. */
+static bool shapes_layout(shapes_t *g)
+{
+    int32_t w = lv_obj_get_content_width(g->obj), h = lv_obj_get_content_height(g->obj);
+    if (w == g->lay_w && h == g->lay_h) return false;
+    g->lay_w = w;
+    g->lay_h = h;
+    shapes_update(g, shapes_state(g), true);
+    return true;
+}
+
+static void shapes_draw(shapes_t *g, lv_layer_t *layer)
+{
+    lv_area_t cc;
+    lv_obj_get_content_coords(g->obj, &cc);
+    for (uint8_t k = 0; k < g->n; k++) {
+        if (!g->sh[k].vis) continue;
+        lv_area_t abs = area_on_screen(&g->sh[k].drawn, &cc);
+        if (line_area_clip(&abs, &layer->_clip_area)) shape_draw(&g->sh[k], layer, &cc);
+    }
+}
+
+static void shapes_free(shapes_t *g)
+{
+    if (!g) return;
+    if (g->tick) lv_anim_delete(g, shapes_frame_cb);
+    for (uint8_t k = 0; k < g->n; k++) line_draw_free(g->sh[k].ld);
+    for (uint8_t k = 0; k < g->n_expr; k++) lumiexpr_free(&g->expr[k].e);
+    free(g->expr);
+    free(g);
+}
+
+static void shapes_cb(lv_event_t *e)
+{
+    shapes_t *g = lv_event_get_user_data(e);
+    lv_event_code_t code = lv_event_get_code(e);
+    if (code == LV_EVENT_DELETE) shapes_free(g);
+    else if (code == LV_EVENT_SIZE_CHANGED) shapes_layout(g);
+    else if (code == LV_EVENT_DRAW_MAIN) {
+        shapes_layout(g);
+        shapes_draw(g, lv_event_get_layer(e));
+    }
+}
+
+static shapes_t *shapes_of(lv_obj_t *o)
+{
+    return o ? event_user_data(o, shapes_cb) : NULL;
+}
+
+/* ----------------------------------------------------------- building --- */
+
+/* A `class` a condition can change, so a shape's paint is read again on every update. */
+static bool class_is_conditional(lumiv_t ref, int depth)
+{
+    if (is_cond_ref(ref)) return true;
+    if (!lumiv_is_arr(ref) || depth > LUMILANG_NODE_CLASSES) return false;
+    LUMIV_FOREACH(r, ref) if (class_is_conditional(r, depth + 1)) return true;
+    return false;
+}
+
+static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
+{
+    if (g->n >= LUMILANG_SHAPES_MAX) return;
+    int t = lumiv_vocab(lumiv_get(node, LUMIK_TYPE));
+    if (t != LUMIVV_BOX && t != LUMIVV_POLYGON && t != LUMIVV_LINE) {
+        LUMILOG(W, 90, "a shapes group draws box, polygon, line and repeat; a child is not drawn");
+        c->rep->ignored_props++;
+        return;
+    }
+    shape_t *sh = &g->sh[g->n++];
+    *sh = (shape_t) { .node = node.h, .kind = (uint8_t) t, .i = (uint8_t) repeat_i_of(c),
+                      .total = (uint8_t) repeat_total_of(c), .rbind = c->in_repeat ? c->repeat_binding.h : 0 };
+    bool reads = false;
+    shapes_compile(g, node, &reads);
+    sh->paint_dyn = class_is_conditional(lumiv_get(node, LUMIK_CLASS), 0);
+    if (t != LUMIVV_BOX && (sh->ld = line_draw_alloc(c, node, g->obj, t == LUMIVV_POLYGON))) {
+        build_line_points(c, g->obj, node, sh->ld);
+        g->tick |= sh->ld->pt_expr_tick;
+        reads |= sh->ld->n_pt_expr > 0 || sh->ld->turns;
+    }
+    shape_paint(c, node, sh);
+    /* Seeds the ease slots a later update reads: at_pos() seeds its own. */
+    lumiv_t at = lumiv_get(node, LUMIK_AT);
+    if (lumiv_ok(at)) at_pos(c, at, sh->i, sh->total, &reads);
+    sh->dyn = reads;
+    lumiv_t sides[2] = { P(c, node, LUMIK_WIDTH), P(c, node, LUMIK_HEIGHT) };
+    for (int k = 0; k < 2; k++) {
+        if (!lumiv_is_obj(sides[k])) continue;
+        size_val_t s = size_value(c, sides[k], sh->i, sh->total);
+        shapes_track(c, sides[k], s.pct ? s.pct100 : s.px);
+    }
+}
+
+static void shapes_children(ctx_t *c, shapes_t *g, lumiv_t kids)
+{
+    LUMIV_FOREACH(k, kids) {
+        if (lumiv_vocab(lumiv_get(k, LUMIK_TYPE)) != LUMIVV_REPEAT) {
+            shape_init(c, g, k);
+            continue;
+        }
+        repeat_scope_t rs = { true, 0, repeat_count(k), lumiv_get(k, LUMIK_BINDING) };
+        repeat_scope_swap(c, &rs);
+        for (int32_t i = 0; i < c->repeat_total; i++) {
+            c->repeat_i = i;
+            LUMIV_FOREACH(s, lumiv_get(k, LUMIK_CHILDREN)) shape_init(c, g, s);
+        }
+        repeat_scope_swap(c, &rs);
+    }
+}
+
+static shapes_t *shapes_new(ctx_t *c, lv_obj_t *o, lumiv_t node)
+{
+    unsigned n = shapes_count(lumiv_get(node, LUMIK_CHILDREN)), nx = expr_count(node);
+    if (nx > UINT8_MAX) nx = UINT8_MAX;
+    shapes_t *g = calloc(1, sizeof *g + n * sizeof g->sh[0]);
+    shapes_expr_t *x = nx ? calloc(nx, sizeof *x) : NULL;
+    if (!g || (nx && !x)) {
+        free(g);
+        free(x);
+        LUMILOG(W, 91, "no memory for a shapes group; nothing inside it is drawn");
+        c->rep->ignored_props++;
+        return NULL;
+    }
+    *g = (shapes_t) { .obj = o, .doc = c->doc, .state = c->state.d, .node = node.h,
+                      .last = subtree_last(node), .lay_w = -1, .lay_h = -1, .expr = x,
+                      .cap_expr = (uint8_t) nx, .outline = lumilang_token("outline") };
+    memcpy(g->active, c->active, sizeof g->active);
+    return g;
+}
+
+static void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_t node)
+{
+    shapes_t *g = shapes_new(c, o, node);
+    if (!g) return;
+    lv_obj_add_event_cb(o, shapes_cb, LV_EVENT_DELETE, g);
+    lv_obj_add_event_cb(o, shapes_cb, LV_EVENT_SIZE_CHANGED, g);
+    lv_obj_add_event_cb(o, shapes_cb, LV_EVENT_DRAW_MAIN, g);
+    bool reads = false;
+    LUMIV_FOREACH(b, lumiv_get(node, LUMIK_BINDING)) {
+        unsigned len = 0;
+        const char *name = luminode_key_span(b.d, b.h, &len);
+        if (name && len <= UINT8_MAX && g->n_bind < LUMILANG_SHAPES_BINDINGS) {
+            g->bind_name[g->n_bind] = name;
+            g->bind_len[g->n_bind] = (uint8_t) len;
+            g->bind[g->n_bind++] = b.h;
+        }
+        shapes_compile(g, b, &reads);
+    }
+    const shapes_t *outer = c->shapes;
+    uint32_t tick = c->tick;
+    c->shapes = g;
+    c->tick = lv_tick_get();
+    shapes_bindings(c, g);
+    shapes_children(c, g, lumiv_get(node, LUMIK_CHILDREN));
+    c->shapes = outer;
+    c->tick = tick;
+    bool dyn = reads;
+    for (uint8_t k = 0; k < g->n; k++) dyn |= g->sh[k].dyn;
+    if (dyn) lumip_add(c, o, node, LUMIP_SHAPES, false);
+    if (g->tick) anim_every_frame(g, shapes_frame_cb);
+}

@@ -194,9 +194,9 @@ static void record_cond_refs(ctx_t *c, lv_obj_t *o, lumiv_t ref, int depth)
     if (!lumiv_ok(ref) || depth > LUMILANG_NODE_CLASSES) return;
     if (lumiv_is_arr(ref)) {
         LUMIV_FOREACH(r, ref) record_cond_refs(c, o, r, depth + 1);
-    } else if (lumiv_is_obj(ref) && lumiv_ok(lumiv_get(ref, LUMIK__))) {
+    } else if (is_cond_ref(ref)) {
         bool on = truthy(c, ref);
-        if (state_binding(ref)) lumip_add(c, o, ref, LUMIP_COND, on);
+        if (state_binding(ref) || expr_reads(c, ref)) lumip_add(c, o, ref, LUMIP_COND, on);
         record_cond_refs(c, o, lumiv_get(ref, on ? LUMIK_THEN : LUMIK_ELSE), depth + 1);
     }
 }

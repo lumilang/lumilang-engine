@@ -134,7 +134,7 @@ static lv_flex_align_t flex_align(lumiv_t v, lv_flex_align_t dflt)
 /* FLOW_CENTER is an arc's: its children are centred ON it rather than
  * flowed, which is what makes three concentric rings one dial. @req UI-26 */
 typedef enum { FLOW_NONE, FLOW_ROW, FLOW_COL, FLOW_GRID,
-               FLOW_CENTER } flow_t;
+               FLOW_CENTER, FLOW_SHAPES } flow_t;
 
 /* Up here because grid_row_count() has to count the cells an `each` will fill
  * exactly as build_children() will fill them. */

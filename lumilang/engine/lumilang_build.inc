@@ -181,6 +181,7 @@ static void build_repeat(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow, bool 
  * the `text` label has always used. @req UI-26 */
 static void build_children_inner(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow)
 {
+    if (flow == FLOW_SHAPES) { shapes_build(c, o, node); return; }
     lumiv_t kids = lumiv_get(node, LUMIK_CHILDREN);
     bool centred = flow == FLOW_CENTER;
     lumiv_t each = centred ? lumiv_none() : lumiv_get(node, LUMIK_EACH);
@@ -536,7 +537,7 @@ static unsigned line_points_needed(ctx_t *c, lumiv_t node, bool closed)
  * line_points_needed()'s estimate; `ld` never moves after (no realloc),
  * so LVGL's event descriptors and a route/flow sibling's own reference to
  * it stay valid. @req UI-32 */
-static line_draw_t *line_draw_init(ctx_t *c, lumiv_t node, lv_obj_t *o, bool closed)
+static line_draw_t *line_draw_alloc(ctx_t *c, lumiv_t node, lv_obj_t *o, bool closed)
 {
     unsigned n_alloc = line_points_needed(c, node, closed);
     bool projects = closed || lumiv_ok(P(c, node, LUMIK_POINTS));
@@ -554,6 +555,13 @@ static line_draw_t *line_draw_init(ctx_t *c, lumiv_t node, lv_obj_t *o, bool clo
     ld->repeat_binding = c->in_repeat ? c->repeat_binding : lumiv_none();
     ld->repeat_i = (uint8_t) repeat_i_of(c);
     ld->lay_w = ld->lay_h = -1;
+    return ld;
+}
+
+static line_draw_t *line_draw_init(ctx_t *c, lumiv_t node, lv_obj_t *o, bool closed)
+{
+    line_draw_t *ld = line_draw_alloc(c, node, o, closed);
+    if (!ld) return NULL;
     lv_obj_add_event_cb(o, line_draw_cb, LV_EVENT_DRAW_MAIN, ld);
     lv_obj_add_event_cb(o, line_draw_cb, LV_EVENT_REFR_EXT_DRAW_SIZE, ld);
     lv_obj_add_event_cb(o, free_line_draw, LV_EVENT_DELETE, ld);
@@ -877,7 +885,8 @@ static void build_line_rotate(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
     bool reads = false;
     ld->turns = true;
     ld->rot = (float) rotate_value(c, rv, repeat_i_of(c), repeat_total_of(c), &reads);
-    if (reads) lumip_add_scoped(c, o, rv, LUMIP_VALUE_LINE_ROTATE, ld->rot);
+    if (reads && c->shapes) shapes_track(c, rv, ld->rot);
+    else if (reads) lumip_add_scoped(c, o, rv, LUMIP_VALUE_LINE_ROTATE, ld->rot);
 }
 
 /* A shape's vertices, kept as the document states them (src[]) until
@@ -921,7 +930,8 @@ static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
     for (uint8_t k = 0; k < ld->n_pt_expr; k++)
         line_pt_expr_classify_names(&ld->pt_expr[k].pool->expr, &any_state, &any_geom);
     ld->pt_expr_resize = any_geom;
-    if (any_tick) line_pt_expr_run(ld);
+    if (c->shapes) ld->pt_expr_tick = any_tick;
+    else if (any_tick) line_pt_expr_run(ld);
     else if (any_state) lumip_add(c, o, lumiv_none(), LUMIP_VALUE_LINE_POINTS, false);
 }
 
@@ -1270,13 +1280,20 @@ static void at_carrier(lv_event_t *e) { (void) e; }
 static void w_carrier(lv_event_t *e) { (void) e; }
 static void h_carrier(lv_event_t *e) { (void) e; }
 
+/* A packed `at` as its offset from the centre of a `w` x `h` content box. */
+static void at_offset(uintptr_t pos, int32_t w, int32_t h, int32_t *dx, int32_t *dy)
+{
+    double x = (double) (pos >> 16) / AT_UNIT, y = (double) (pos & 0xFFFFu) / AT_UNIT;
+    *dx = (int32_t) lround((x - 50.0) * w / 100.0);
+    *dy = (int32_t) lround((y - 50.0) * h / 100.0);
+}
+
 /* One `at` child's centre at its position of the box's content area, as laid out now. */
 static void at_place(lv_obj_t *o, lv_obj_t *box, uintptr_t pos)
 {
-    double x = (double) (pos >> 16) / AT_UNIT, y = (double) (pos & 0xFFFFu) / AT_UNIT;
-    lv_obj_align(o, LV_ALIGN_CENTER,
-                 (int32_t) lround((x - 50.0) * lv_obj_get_content_width(box) / 100.0),
-                 (int32_t) lround((y - 50.0) * lv_obj_get_content_height(box) / 100.0));
+    int32_t dx, dy;
+    at_offset(pos, lv_obj_get_content_width(box), lv_obj_get_content_height(box), &dx, &dy);
+    lv_obj_align(o, LV_ALIGN_CENTER, dx, dy);
 }
 
 /* A bound size: pixels, plus hundredths of a percent of the parent's content
@@ -1299,14 +1316,17 @@ static size_val_t size_unpack(uintptr_t u)
     return (size_val_t) { (int16_t) (uint16_t) (u >> 16), (int16_t) (uint16_t) (u & 0xFFFFu), true };
 }
 
+/* A bound size in px against a content side `base`. */
+static int32_t size_px(size_val_t s, int32_t base)
+{
+    return s.pct ? LV_MAX(0, s.px + (int32_t) lround((double) s.pct100 * base / 10000.0)) : s.px;
+}
+
 static void size_place(lv_obj_t *o, size_val_t s, bool w, int *moved)
 {
     int32_t px = s.px;
     lv_obj_t *box = lv_obj_get_parent(o);
-    if (s.pct && box) {
-        int32_t base = w ? lv_obj_get_content_width(box) : lv_obj_get_content_height(box);
-        px = LV_MAX(0, s.px + (int32_t) lround((double) s.pct100 * base / 10000.0));
-    }
+    if (s.pct && box) px = size_px(s, w ? lv_obj_get_content_width(box) : lv_obj_get_content_height(box));
     int32_t now = w ? lv_obj_get_style_width(o, LV_PART_MAIN) : lv_obj_get_style_height(o, LV_PART_MAIN);
     if (now == px) return;
     if (w) lv_obj_set_width(o, px);
@@ -1350,17 +1370,16 @@ static void carrier_put(lv_obj_t *o, lv_event_cb_t cb, uintptr_t v)
  * function, where it would not). False on a compile error or an unresolved name. */
 static bool size_expr_eval(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, size_val_t *out)
 {
-    unsigned len = 0;
-    const char *src = lumiv_span(lumiv_get(v, LUMIK_EXPR), &len);
     lumiexpr_t e = {0};
-    bool ok = lumiexpr_compile(src, len, &e) == LUMIEXPR_OK;
+    const lumiexpr_t *x = expr_compiled(c, v, &e);
+    bool ok = x != NULL;
     expr_binding_lookup_t lc = { c, false };
     if (ok) {
-        out->pct = lumiexpr_has_pct(&e);
+        out->pct = lumiexpr_has_pct(x);
         s_lumiexpr_pct_full = 0.0;
-        double px = lumiexpr_eval(&e, i, total, 0, expr_binding_lookup, &lc);
+        double px = lumiexpr_eval(x, i, total, c->tick, expr_binding_lookup, &lc);
         s_lumiexpr_pct_full = 10000.0;
-        double full = out->pct ? lumiexpr_eval(&e, i, total, 0, expr_binding_lookup, &lc) : px;
+        double full = out->pct ? lumiexpr_eval(x, i, total, c->tick, expr_binding_lookup, &lc) : px;
         s_lumiexpr_pct_full = 1.0;
         out->px = (int32_t) lround(px);
         out->pct100 = (int32_t) lround(full - px);
@@ -1528,6 +1547,7 @@ static const struct {
     { LUMIVV_SCALE, NK_VALUE, FLOW_NONE, lv_scale_create },
     { LUMIVV_LINE, NK_VALUE, FLOW_NONE, lv_obj_create },
     { LUMIVV_POLYGON, NK_VALUE, FLOW_NONE, lv_obj_create },
+    { LUMIVV_SHAPES, NK_CONTAINER | NK_HOSTS, FLOW_SHAPES, lv_obj_create },
 };
 
 /* The kind's lv_*_create() and what it decides; NULL for a `type` the schema does

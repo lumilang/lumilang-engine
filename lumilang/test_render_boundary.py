@@ -185,6 +185,7 @@ RENDERER = [
     "panel/main/lumilang_action.inc",
     "panel/main/lumilang_virt.inc",
     "panel/main/lumilang_build.inc",
+    "panel/main/lumilang_shapes.inc",
     "panel/main/lumilang_screen.inc",
     "panel/main/lumilang_layer.inc",
     "panel/main/lumilang_budget.inc",
@@ -300,6 +301,7 @@ DOUBLE = [
     "panel/test/test_lumilang_repeat.c",
     # UI-58: the same by_id() and rebuild-vs-patch questions of two component instances.
     "panel/test/test_lumilang_expand.c",
+    "panel/test/test_lumilang_shapes.c",  # UI-59: test_lumilang_repeat.c's class, of a `shapes` group
     # start()/broke()/passed()/world()/by_id()/render()/rebuilt() - the
     # harness test_lumilang_dev3.c and test_lumilang_repeat.c share rather than
     # each carrying its own copy (copycheck/jscpd caught the duplicate).

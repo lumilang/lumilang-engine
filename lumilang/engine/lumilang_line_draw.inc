@@ -116,19 +116,25 @@ static void line_pt_expr_anim_exec_cb(void *var, int32_t v)
                                               line_pt_expr_tick_lookup, ld), NULL);
 }
 
-static void line_pt_expr_run(line_draw_t *ld)
+/* One infinite anim calling `cb(var)` every frame; `v` carries nothing. */
+static void anim_every_frame(void *var, lv_anim_exec_xcb_t cb)
 {
-    ld->pt_expr_tick = true;
     lv_anim_t a;
     lv_anim_init(&a);
-    lv_anim_set_var(&a, ld);
-    lv_anim_set_exec_cb(&a, line_pt_expr_anim_exec_cb);
+    lv_anim_set_var(&a, var);
+    lv_anim_set_exec_cb(&a, cb);
     lv_anim_set_values(&a, 0, 1000);
     lv_anim_set_duration(&a, 1000);
     lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
     /* Started mid-build, before the box is laid out. @req UI-43 */
     lv_anim_set_early_apply(&a, false);
     lv_anim_start(&a);
+}
+
+static void line_pt_expr_run(line_draw_t *ld)
+{
+    ld->pt_expr_tick = true;
+    anim_every_frame(ld, line_pt_expr_anim_exec_cb);
 }
 
 /* pt[] as the box stands now: laid out, and a trend's samples placed on it. */
@@ -155,25 +161,24 @@ static void line_trend_push(line_draw_t *ld, int32_t v)
     lv_obj_invalidate(ld->self);
 }
 
+static void line_draw_free(line_draw_t *ld);
+
 static void free_line_draw(lv_event_t *e)
 {
-    line_draw_t *ld = lv_event_get_user_data(e);
-    if (ld && ld->routed) route_unregister(ld);
-    /* `line_flow_run()`'s animation targets `ld` itself, not `self` - the
-     * `lv_obj_t` LVGL's own delete path already stops animations against.
-     * A flow left running past this free reads and writes this block after
-     * it is somebody else's. @req UI-36 */
-    if (ld && ld->flow_active) lv_anim_delete(ld, line_flow_anim_exec_cb);
-    /* @req UI-43 - same rule, same reason: line_pt_expr_run()'s animation
-     * targets `ld` itself and must be stopped before `ld` is freed. */
-    if (ld && ld->pt_expr_tick) lv_anim_delete(ld, line_pt_expr_anim_exec_cb);
-    if (ld) free(ld->trend_val);
-    /* Each entry now holds a REFERENCE into the pool, not an owned compile
-     * (UI-44 part 2) - released here, individually, before the array
-     * itself; the pool entry itself is freed only when the last widget
-     * referencing it releases, which may be a different line entirely. */
-    if (ld) for (uint8_t k = 0; k < ld->n_pt_expr; k++) expr_pool_release(ld->pt_expr[k].pool);
-    if (ld) free(ld->pt_expr);
+    line_draw_free(lv_event_get_user_data(e));
+}
+
+static void line_draw_free(line_draw_t *ld)
+{
+    if (!ld) return;
+    if (ld->routed) route_unregister(ld);
+    /* Both animations target `ld`, not the object LVGL's delete stops them on. @req UI-36 @req UI-43 */
+    if (ld->flow_active) lv_anim_delete(ld, line_flow_anim_exec_cb);
+    if (ld->pt_expr_tick) lv_anim_delete(ld, line_pt_expr_anim_exec_cb);
+    free(ld->trend_val);
+    /* References into the shared pool, freed when the last holder lets go. @req UI-44 */
+    for (uint8_t k = 0; k < ld->n_pt_expr; k++) expr_pool_release(ld->pt_expr[k].pool);
+    free(ld->pt_expr);
     free(ld);
 }
 
@@ -554,10 +559,8 @@ static line_draw_t *line_draw_of(lv_obj_t *o)
  * register line_draw_cb on it", exactly what line_draw_of() answers - the
  * label build() centres inside a `button` or `arc` carrying `text` runs
  * through this same apply_style_obj() call and finds none. @req UI-29 */
-static void apply_line_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
+static void apply_line_style_ld(ctx_t *c, line_draw_t *ld, lumiv_t st, lumiv_t when)
 {
-    line_draw_t *ld = line_draw_of(o);
-    if (!ld) return;
     lumiv_t v;
     lumiv_t w = patched_in(c, st, when, LUMIK_STROKE_WIDTH);
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_STROKE_COLOR))) ld->color = token_of(v);
@@ -566,6 +569,12 @@ static void apply_line_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
     /* A line never fills; a polygon always does. @req UI-50 */
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_FILL_COLOR)))
         ld->fill_color = token_of(v);
+}
+
+static void apply_line_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
+{
+    line_draw_t *ld = line_draw_of(o);
+    if (ld) apply_line_style_ld(c, ld, st, when);
 }
 
 bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t *y)

@@ -61,6 +61,7 @@ static const char *TAG = "lumilang";
 #include "lumilang_action.inc"
 #include "lumilang_virt.inc"
 #include "lumilang_build.inc"
+#include "lumilang_shapes.inc"
 #include "lumilang_screen.inc"
 #include "lumilang_layer.inc"
 #include "lumilang_budget.inc"
@@ -327,6 +328,12 @@ static double lumilang_live_state_lookup(lumiv_t binding, int32_t repeat_i,
     return lumiv_num_lookup(state, name, len, found);
 }
 
+static lumiv_t lumilang_live_state(const luminode_doc_t *doc, const luminode_doc_t *fallback)
+{
+    const luminode_doc_t *st = doc == s_doc_owned ? s_state_owned : fallback;
+    return st ? lumiv_of(st, luminode_root(st)) : lumiv_none();
+}
+
 /* Ease slots and animated values: after the retained document ease_motion() reads. */
 #include "lumilang_motion.inc"
 
@@ -531,7 +538,7 @@ static repeat_scope_t entry_enter(const lumip_entry_t *e, ctx_t *c)
     int32_t ri, rt;
     uint16_t rb;
     lumip_repeat_unpack(e->anim_target, &ri, &rt, &rb);
-    repeat_scope_t rs = { rb != 0, ri, rt, rb ? lumiv_of(s_doc_owned, rb) : lumiv_none() };
+    repeat_scope_t rs = { rt != 0 || rb != 0, ri, rt, rb ? lumiv_of(s_doc_owned, rb) : lumiv_none() };
     repeat_scope_swap(c, &rs);
     return rs;
 }
@@ -571,6 +578,7 @@ static void patch_geometry(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *mov
 {
     if (e->kind == LUMIP_AT) patch_at(e, c, binding, moved);
     else if (e->kind == LUMIP_WIDTH || e->kind == LUMIP_HEIGHT) patch_size(e, c, binding, moved);
+    else if (e->kind == LUMIP_SHAPES) shapes_patch(e->obj, c->state, moved);
 }
 
 /* Only a turn that moved a pixel repaints. @req UI-50 */
@@ -667,6 +675,7 @@ static bool ease_feeds(const ease_slot_t *s, const lumip_entry_t *e)
 {
     int32_t ri = 0, rt;
     uint16_t rb = 0;
+    if (e->kind == LUMIP_SHAPES) return shapes_feeds(e->obj, s->binding);
     if (lumip_kind_in_scope(e->kind)) lumip_repeat_unpack(e->anim_target, &ri, &rt, &rb);
     if (s->name && e->kind == LUMIP_VALUE_LINE_POINTS) {
         const line_draw_t *ld = line_draw_of(e->obj);

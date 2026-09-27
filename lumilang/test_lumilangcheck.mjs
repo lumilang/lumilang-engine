@@ -505,7 +505,19 @@ function testComponentRules() {
   if (!warns.some((x) => fc.line(x).includes("is a string here and a number by default"))) fail("a param of the wrong kind warns");
 }
 
-const tests = [testComponentRules, testSetRules, testDragRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
+/* @req UI-59 - a shapes group: what it draws, what it refuses, and one widget in the count. */
+function testShapeRules() {
+  const order = ["schema", "shapes", "binding", "capability", "budget", "warn"];
+  for (const c of json(`${HERE}/fixtures/shapes_cases.json`)) {
+    const found = fc.check(c.doc, { manifest: MANIFEST, state: c.state });
+    const got = order.find((k) => kinds(found).has(k)) || "ok";
+    if (got !== c.expect) fail(`shapes case '${c.name}': expected ${c.expect}, got ${got}: ${JSON.stringify(found)}`);
+  }
+  const meter = json(`${HERE}/fixtures/shapes_cases.json`)[0].doc;
+  if (fc.countNodes(meter.root) !== 2) fail(`a box holding a group of 14 cells counts ${fc.countNodes(meter.root)} widgets, want 2`);
+}
+
+const tests = [testShapeRules, testComponentRules, testSetRules, testDragRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
   testRepeatRules, testPercentAndGrow, testClassRules, testLayerRules, testStyleDupRule, testFontRoles, testLineShapes, testCaseFiles,
   testSchemaDepth, testNodeDispatchRefusesUnknownKind, testModels, testSwipeRules, testShorthandAndExpressionFlags,
   testStructuredFindings, testExpressionContexts, testNames, testStates];
