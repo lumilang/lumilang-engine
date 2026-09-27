@@ -235,6 +235,19 @@ luminode_doc_t *luminode_parse(const char *text, size_t len, luminode_err_t *err
 luminode_doc_t *luminode_parse_at(const char *text, size_t len, luminode_err_t *err, luminode_pos_t *at);
 void         luminode_free(luminode_doc_t *d);
 
+/* The document as compact JSON, through a small buffer to `sink` a piece at
+ * a time; false when the sink refused one. Strings keep their escapes. */
+typedef bool (*luminode_sink_fn)(void *ctx, const char *p, size_t n);
+bool luminode_write(const luminode_doc_t *d, luminode_sink_fn sink, void *ctx);
+
+/* `base` with `over`'s top-level members over it, as a new document: a key
+ * in both takes `over`'s value where `base` had it, a new one is appended,
+ * and a `null` removes the key unless `keep_nulls` (merging two patches).
+ * NULL for either is `{}`. Refused (NULL, `err`) when either is not an
+ * object, or as a parse of the merged text would be. @req CAP-6 */
+luminode_doc_t *luminode_merge(const luminode_doc_t *base, const luminode_doc_t *over, bool keep_nulls,
+                         luminode_err_t *err);
+
 const char  *luminode_strerror(luminode_err_t e);
 
 /* The root value. 0 for an empty document. */

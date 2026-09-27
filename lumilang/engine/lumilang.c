@@ -88,10 +88,27 @@ static void parsed_free(parsed_t *p)
     memset(p, 0, sizeof(*p));
 }
 
+static luminode_doc_t *s_given_state;
+const char lumilang_state_tree[] = "";
+
+void lumilang_state_give(luminode_doc_t *state)
+{
+    luminode_free(s_given_state);
+    s_given_state = state;
+}
+
+static luminode_doc_t *given_state(void)
+{
+    luminode_doc_t *st = s_given_state;
+    s_given_state = NULL;
+    return st;
+}
+
 /* A state that will not parse is an ABSENT state, decided in exactly one
  * place because lumilang_render() and lumilang_patch_state() lean on that. */
 static luminode_doc_t *parse_state(const char *state_json)
 {
+    if (state_json == lumilang_state_tree) return given_state();
     if (!state_json) return NULL;
     luminode_err_t serr = LUMINODE_OK;
     luminode_doc_t *st = luminode_parse(state_json, strlen(state_json), &serr);
@@ -755,7 +772,9 @@ static bool same_keys(void)
  * True when `report` is answered. @req DEV-3 */
 static bool patch_screen(const char *state_json, lumilang_report_t *report)
 {
-    luminode_doc_t *st = state_json ? luminode_parse(state_json, strlen(state_json), NULL) : NULL;
+    bool given = state_json == lumilang_state_tree;
+    luminode_doc_t *st = given ? given_state()
+                    : state_json ? luminode_parse(state_json, strlen(state_json), NULL) : NULL;
     int moved = 0;
     if (st && s_state_owned && same_state(st, s_state_owned)) {
         luminode_free(st);
@@ -772,7 +791,8 @@ static bool patch_screen(const char *state_json, lumilang_report_t *report)
         *report = s_last_report;
         return true;
     }
-    luminode_free(st);
+    if (given) lumilang_state_give(st);   /* the rebuild takes it next */
+    else luminode_free(st);
     return false;
 }
 

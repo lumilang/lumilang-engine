@@ -11,7 +11,8 @@
 #include <string.h>
 
 #include "luminode.h"
-#ifdef ESP_PLATFORM
+#if defined(ESP_PLATFORM) || __has_include("esp_heap_caps.h")
+#define LUMINODE_HEAP_CAPS 1   /* the device, or the host's shim and its settable heap */
 #include "esp_heap_caps.h"
 #endif
 
@@ -261,7 +262,7 @@ static int text_ok(luminode_stream_t *b, const char *p, unsigned n)
 
 static size_t heap_free_now(void)
 {
-#ifdef ESP_PLATFORM
+#ifdef LUMINODE_HEAP_CAPS
     return heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
 #else
     return SIZE_MAX;

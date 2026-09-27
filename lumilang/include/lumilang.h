@@ -404,10 +404,19 @@ struct luminode_doc;
 esp_err_t lumilang_render_doc(struct luminode_doc *doc, uint64_t fp, size_t len,
                            const char *state_json, lumilang_report_t *report);
 
+/* A state parsed already: given here, then taken by the next entry point
+ * whose `state_json` is `lumilang_state_tree`, in place of parsing text. A new
+ * one replaces (and frees) one not yet taken; NULL drops it. @req CAP-6 */
+extern const char lumilang_state_tree[];
+void lumilang_state_give(struct luminode_doc *state);
+
 /* A view as a plugin's view() returned it - text, plug_view_keep (NULL
  * here), or plug_view_doc and the tree plug_view_parsed() handed over - onto
- * the glass (panel/main/plug_view.c). */
+ * the glass, with a state as text or plug_state_doc and the tree
+ * plug_refresh_doc() handed over (panel/main/plug_view.c). */
 esp_err_t lumilang_render_view(const char *doc, const char *state_json, lumilang_report_t *report);
+/* lumilang_patch_state() for such a state. */
+esp_err_t lumilang_patch_view(const char *state_json, lumilang_report_t *report);
 
 /* As lumilang_render_into(), for a tree parsed as it arrived; `doc` is taken.
  * @req CAP-6 */
