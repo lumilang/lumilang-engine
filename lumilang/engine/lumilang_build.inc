@@ -1178,6 +1178,16 @@ static void label_max_lines(lv_obj_t *o, int32_t n)
     lv_obj_set_style_max_height(o, n * lh + chrome, LV_PART_MAIN);
 }
 
+/* A label's bound text: a string as it is, a number as its shortest decimal
+ * - a dragged 22.5 reads "22.5" while the finger is down. @req UI-57 */
+static const char *label_text(lumiv_t v, char *buf, size_t cap)
+{
+    if (lumiv_is_str(v)) return lumiv_text(v, buf, cap);
+    if (!lumiv_is_num(v)) return NULL;
+    snprintf(buf, cap, "%.6g", lumiv_dbl(v));
+    return buf;
+}
+
 static void build_label_text(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t txt, const char *str)
 {
     lv_label_set_text(o, str ? str : "");
@@ -1219,6 +1229,7 @@ static void build_text(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
     char tb[LUMILANG_TEXT_MAX];
     const char *str = has_str ? lumiv_text(sv, tb, sizeof tb) : NULL;
     if (t == LUMIVV_LABEL) {
+        str = label_text(sv, tb, sizeof tb);
         build_label_text(c, o, node, txt, str);
     } else if (str) {
         /* The one place a child is positioned rather than flowed. */
@@ -1415,8 +1426,12 @@ static const char *instance_id_of(ctx_t *c, lumiv_t idv)
     int n = c->scope.d ? c->scope_idx : (int) c->repeat_i;
     char id[LUMILANG_INSTANCE_ID_LEN];
     snprintf(id, sizeof id, "%.*s_%d", (int) (ilen > 19 ? 19u : ilen), isp, n);
+    /* A rebuild from the retained tree (a local write, DEV-9's restore) finds
+     * the ids the first build numbered rather than running out. */
     names_t *names = c->names;
-    const char *out = names && names->numbered < LUMILANG_INSTANCE_IDS ? names_append(names, id) : NULL;
+    const char *out = names ? names_find(names, id) : NULL;
+    if (out) return out;
+    out = names && names->numbered < LUMILANG_INSTANCE_IDS ? names_append(names, id) : NULL;
     if (!out) {
         LUMILOG(W, 33, "each: no room to number '%.*s'; %d is the bound",
                  (int) ilen, isp, LUMILANG_INSTANCE_IDS);
@@ -1682,6 +1697,21 @@ static void apply_at(ctx_t *c, lv_obj_t *o, lumiv_t node, lv_obj_t *parent, flow
     at_place(o, parent, pos);
 }
 
+/* A `set` action: the device writes its own state, on the screen document
+ * alone - the handle is read back from it (on_set(), lumilang_drag.inc). @req UI-57 */
+static void apply_set(ctx_t *c, lv_obj_t *o, lumiv_t act, lv_event_code_t code)
+{
+    lumiv_t set = lumiv_is_obj(act) ? lumiv_get(act, LUMIK_SET) : lumiv_none();
+    if (!lumiv_is_obj(set)) return;
+    if (!c->record) {
+        LUMILOG(W, 11, "set: only the screen's own document writes local state; ignored");
+        c->rep->ignored_props++;
+        return;
+    }
+    lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(o, on_set, code, (void *) (uintptr_t) set.h);
+}
+
 static void apply_actions(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     lumiv_t on = P(c, node, LUMIK_ON);
@@ -1693,6 +1723,8 @@ static void apply_actions(ctx_t *c, lv_obj_t *o, lumiv_t node)
         /* Including a bare row or box the document hung an action on. */
         lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
     }
+    apply_set(c, o, lumiv_get(on, LUMIK_TAP), LV_EVENT_CLICKED);
+    apply_set(c, o, lumiv_get(on, LUMIK_HOLD), LV_EVENT_LONG_PRESSED);
     if (tap)  lv_obj_add_event_cb(o, on_tap, LV_EVENT_CLICKED, (void *) tap);
     if (hold) lv_obj_add_event_cb(o, on_hold, LV_EVENT_LONG_PRESSED, (void *) hold);
     if (chg)  lv_obj_add_event_cb(o, on_change, LV_EVENT_VALUE_CHANGED, (void *) chg);
@@ -1958,6 +1990,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
     build_text(c, o, node, t);
 
     apply_actions(c, o, node);
+    bool drag_outer = apply_drag(c, o, node);
     apply_at(c, o, node, parent, pflow);
     /* A value DISPLAY takes no press unless it has an action: a clickable arc,
      * bar, scale or line eats a tap meant for its ancestor (UI-31.md, UI-32.md).
@@ -1974,6 +2007,7 @@ static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
 
     if (k.hosts_children) build_children(c, o, node, k.flow);
     c->route_gap = route_gap_outer;
+    c->in_drag = drag_outer;
     return o;
 }
 

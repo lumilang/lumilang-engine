@@ -705,11 +705,11 @@ way CSS has `:active`, `:checked`, `:disabled` and `:focus`:
 
 | | |
 |---|---|
-| States | `pressed` (a finger holds the node), `checked`, `disabled` (the node's `disabled` is true), `focused` (keypad or encoder focus; never on a touch-only panel). Each is LVGL's own state. |
+| States | `pressed` (a finger holds the node), `checked`, `disabled` (the node's `disabled` is true), `focused` (keypad or encoder focus; never on a touch-only panel), `dragging` (a finger moves the drag node it sits in, §6 Drag). Each is LVGL's own state. |
 | Body | **Paint only**: `background_color`, `background_opacity`, `color`, `border_color`, `arc_color`, `track_color`, `opacity`. A size, padding, gap or border width would reflow the siblings under a finger and is refused. |
 | Precedence | LVGL's, property by property: disabled over pressed over focused over checked over the base. While a state is on, its body beats **every** base value of every class the node names, so in `["key", "danger"]` a press shows `key`'s pressed colour over `danger`'s base. |
 | Where | A class's top level or a `style`, never inside `when`, and a body holds no `when`. |
-| Children | A state is the node's own. A `label` with no `color` of its own inherits the pressed `row`'s, so a composed button puts its colours on the row. |
+| Children | A state is the node's own, except `dragging`, which every node inside the drag shares, so a thumb styles itself. A `label` with no `color` of its own inherits the pressed `row`'s, so a composed button puts its colours on the row. |
 
 `background_opacity` (0–100, default 100) is also a plain class key: it fades
 the fill alone, and a later class's `background_color` or a state's keeps it. Whole-node `opacity` draws the node through an offscreen
@@ -982,9 +982,9 @@ cost a round trip.
 Today: `emit` is delivered to the plugin as written, and may be bound
 (`{"$": ".verb"}`) in a list. `nav` reaches the runtime as the verb
 `nav.<target>`, which pushes the app's navigation stack (§12). A string in
-place of the action is `emit` written short: `"on": {"tap": "setpoint.up"}`. `set` is
-accepted by the schema and **not implemented**: counted in `ignored_props`
-and logged, and `lumilangcheck` refuses it against a manifest not listing `set`.
+place of the action is `emit` written short: `"on": {"tap": "setpoint.up"}`. `set`
+writes each key to the device's own state: bound nodes redraw at once,
+and the value holds until the server sends a changed one (`UI-57`).
 `hold` — `"on": {"hold": {"emit": ...}}` — is delivered on a long press; a
 node with only `hold` is still a target.
 

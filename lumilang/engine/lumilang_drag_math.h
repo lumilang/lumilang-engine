@@ -1,0 +1,144 @@
+#pragma once
+/* A drag's arithmetic: a finger position in a node to a value, LVGL-free so
+ * panel/test/test_lumilang_drag.c asks it directly. Positions are in the node's
+ * own Coordinates: 0-100 of its content box, and for a polar drag a radius
+ * (50 reaches the edge) and an angle in degrees, 0 at three o'clock,
+ * clockwise. @req UI-57 */
+#include <math.h>
+#include <stdbool.h>
+
+enum { DRAG_X, DRAG_Y, DRAG_ANGLE, DRAG_RADIUS };
+
+typedef struct {
+    double min, max, step;          /* step 0: continuous                   */
+    double min_angle, max_angle;    /* DRAG_ANGLE: the gesture range         */
+    double min_radius, max_radius;  /* DRAG_RADIUS: the ring it maps         */
+    bool   reverse, wrap;
+    unsigned char kind;
+} drag_axis_t;
+
+static inline double drag_clamp(double v, double lo, double hi)
+{
+    return v < lo ? lo : v > hi ? hi : v;
+}
+
+static inline double drag_wrap360(double a)
+{
+    a = fmod(a, 360.0);
+    return a < 0 ? a + 360.0 : a;
+}
+
+/* The shortest turn from one angle to another, in (-180, 180]. */
+static inline double drag_turn(double from, double to)
+{
+    double d = drag_wrap360(to - from);
+    return d > 180.0 ? d - 360.0 : d;
+}
+
+/* The angle part's gesture range in degrees: a full turn when unlimited. */
+static inline double drag_sweep(const drag_axis_t *a)
+{
+    double s = drag_wrap360(a->max_angle - a->min_angle);
+    return s == 0.0 ? 360.0 : s;
+}
+
+/* The gesture range a relative drag's whole travel is: 100 (% of the box),
+ * the sweep, or the ring's width. */
+static inline double drag_travel(const drag_axis_t *a)
+{
+    if (a->kind == DRAG_ANGLE) return drag_sweep(a);
+    if (a->kind == DRAG_RADIUS) return a->max_radius > a->min_radius ? a->max_radius - a->min_radius : 50.0;
+    return 100.0;
+}
+
+/* A value kept in min..max: wrapped when the part wraps, clamped otherwise. */
+static inline double drag_keep(const drag_axis_t *a, double v)
+{
+    double span = a->max - a->min;
+    if (!(span > 0.0)) return a->min;
+    if (!a->wrap) return drag_clamp(v, a->min, a->max);
+    double m = fmod(v - a->min, span);
+    return a->min + (m < 0 ? m + span : m);
+}
+
+/* A fraction 0..1 of the gesture range to a value, its direction applied. */
+static inline double drag_from_frac(const drag_axis_t *a, double f)
+{
+    f = drag_clamp(f, 0.0, 1.0);
+    if (a->reverse) f = 1.0 - f;
+    return a->min + f * (a->max - a->min);
+}
+
+/* The fraction a value sits at, the inverse of drag_from_frac(). */
+static inline double drag_to_frac(const drag_axis_t *a, double v)
+{
+    double span = a->max - a->min;
+    double f = span > 0.0 ? drag_clamp((v - a->min) / span, 0.0, 1.0) : 0.0;
+    return a->reverse ? 1.0 - f : f;
+}
+
+/* Where a finger at `angle` lands in the gesture range, 0..sweep; one in the
+ * gap outside a limited range takes the nearer end. */
+static inline double drag_theta_at(const drag_axis_t *a, double angle)
+{
+    double sweep = drag_sweep(a), t = drag_wrap360(angle - a->min_angle);
+    if (t <= sweep) return t;
+    return t - sweep < 360.0 - t ? sweep : 0.0;
+}
+
+/* The next theta as the finger turns from `prev` to `angle`: travel is
+ * accumulated the short way and clamped to the range, so a finger that goes
+ * on through the gap stays at the end instead of jumping to the other one.
+ * A full-turn range wraps. */
+static inline double drag_theta_move(const drag_axis_t *a, double theta, double prev, double angle)
+{
+    double sweep = drag_sweep(a);
+    theta += drag_turn(prev, angle);
+    return sweep >= 360.0 ? drag_wrap360(theta) : drag_clamp(theta, 0.0, sweep);
+}
+
+/* A linear part's absolute value at `p`, 0-100 of the box on its axis. */
+static inline double drag_linear_value(const drag_axis_t *a, double p)
+{
+    return drag_from_frac(a, p / 100.0);
+}
+
+/* A radius part's absolute value at radius `r`. */
+static inline double drag_radius_value(const drag_axis_t *a, double r)
+{
+    return drag_from_frac(a, (r - a->min_radius) / drag_travel(a));
+}
+
+/* A relative drag: the value moved by `delta` of the gesture range's units. */
+static inline double drag_relative(const drag_axis_t *a, double v, double delta)
+{
+    double d = delta / drag_travel(a) * (a->max - a->min);
+    return drag_keep(a, v + (a->reverse ? -d : d));
+}
+
+/* The value a release snaps to: the nearest min + n*step, kept in range. */
+static inline double drag_snap(const drag_axis_t *a, double v)
+{
+    if (!(a->step > 0.0)) return v;
+    return drag_keep(a, a->min + round((v - a->min) / a->step) * a->step);
+}
+
+/* Where an ease from `live` to a snapped `to` should aim, so a wrapping part
+ * goes the short way round rather than back across the whole range. */
+static inline double drag_ease_target(const drag_axis_t *a, double live, double to)
+{
+    double span = a->max - a->min;
+    if (!a->wrap || !(span > 0.0)) return to;
+    double d = to - live;
+    if (d > span / 2.0) return to - span;
+    if (d < -span / 2.0) return to + span;
+    return to;
+}
+
+/* A point in the box, 0-100 each axis, as a radius and an angle about its centre. */
+static inline void drag_polar(double x, double y, double *r, double *angle)
+{
+    double rx = x - 50.0, ry = y - 50.0;
+    *r = sqrt(rx * rx + ry * ry);
+    *angle = drag_wrap360(atan2(ry, rx) * 180.0 / 3.14159265358979323846);
+}

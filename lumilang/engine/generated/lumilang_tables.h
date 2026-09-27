@@ -34,6 +34,7 @@ static const uint16_t KNOWN_KINDS[LUMIK__COUNT] = {
     [LUMIK_COLUMNS] = K_BOX,
     [LUMIK_COUNT] = K_REPEAT,
     [LUMIK_DISABLED] = K_ANY,
+    [LUMIK_DRAG] = K_BOX,
     [LUMIK_EACH] = K_BOX | K_BUTTON,
     [LUMIK_FROM] = K_SCALE,
     [LUMIK_GAP] = K_BOX | K_BUTTON,

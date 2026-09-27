@@ -240,6 +240,8 @@ typedef struct {
     lv_state_t states;
     /* A class gives this node a fill (colour or opacity). @req UI-54 */
     bool base_fill;
+    /* Inside a `drag` node: a press on any of it bubbles to the drag. @req UI-57 */
+    bool in_drag;
 } ctx_t;
 
 /* A `repeat` instance's identity, swapped into a patch pass's shared ctx_t and back. */
@@ -262,9 +264,27 @@ static inline lumiv_t doc_node(const ctx_t *c, uint16_t h)
  * `name` against a state object directly (not through `bound()`, which
  * reads a document-embedded `{"$":...}` handle; a point-expression's name
  * is free text in the expression string, never a document handle). @req UI-43 */
+/* Defined in lumilang_drag.inc: a key the device wrote itself, read before the
+ * server's state. @req UI-57 */
+static lumiv_t local_get(const char *name, unsigned len);
+/* The `dragging` interaction state: LVGL's first user state. @req UI-57 */
+#define LUMILANG_STATE_DRAGGING LV_STATE_USER_1
+static void on_set(lv_event_t *e);
+static void local_clear(void);
+static void local_on_server(const luminode_doc_t *st);
+static bool drag_claimed_tap(void);
+static bool apply_drag(ctx_t *c, lv_obj_t *o, lumiv_t node);
+
+/* A state key: the device's own value first, then the server's. */
+static inline lumiv_t state_get(lumiv_t state, const char *name, unsigned len)
+{
+    lumiv_t v = local_get(name, len);
+    return lumiv_ok(v) ? v : lumiv_get_name(state, name, len);
+}
+
 static inline double lumiv_num_lookup(lumiv_t state, const char *name, unsigned len, bool *found)
 {
-    lumiv_t v = lumiv_get_name(state, name, len);
+    lumiv_t v = state_get(state, name, len);
     *found = lumiv_is_num(v);
     return *found ? lumiv_dbl(v) : 0.0;
 }

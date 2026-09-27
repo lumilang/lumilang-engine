@@ -90,7 +90,9 @@ int lumilang_route_short(lumilang_route_short_t *out, int cap);
  * `on.change` fired. Beside the verb callback rather than in it - every
  * listener today is a (verb, from) function and a tap has no value.
  * @req PLG-92 */
-typedef void (*lumilang_value_cb_t)(const char *verb, const char *from, int32_t value);
+/* `from` is the node id for an `on.change`, the part's `set` key for a drag;
+ * the value is the document's own number, 22.5 as written. @req PLG-92 @req UI-57 */
+typedef void (*lumilang_value_cb_t)(const char *verb, const char *from, double value);
 void lumilang_set_value_cb(lumilang_value_cb_t cb);
 /* A value-bearing widget's current value: arc, bar, slider. False otherwise. */
 bool lumilang_node_value(lv_obj_t *obj, int32_t *out);

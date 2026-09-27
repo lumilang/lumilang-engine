@@ -165,10 +165,10 @@ def test_fixtures(fail):
     # would land on nearly every screen in this tree and be switched off within
     # a week.
     check(fail, "gesture_strips.json",
-          [("TOUCH-21", "sld_wide"), ("TOUCH-21", "sld_bottom")],
+          [("TOUCH-21", "sld_wide")],
           "a slider whose ends are in the back strips loses the drag it exists "
-          "for; a slider claiming the bottom strip is claiming something the "
-          "runtime ignores. A button on the rim is neither.")
+          "for; one claiming the bottom strip keeps it (UI-57). A button on "
+          "the rim is neither.")
     check(fail, "gesture_safe.json", [],
           "the same panel laid out correctly: a slider inset to the safe area, "
           "one that claimed a strip it is allowed to claim, and a button on "

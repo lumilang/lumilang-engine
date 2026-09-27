@@ -67,7 +67,7 @@ static const char *state_list(lv_obj_t *obj, char *out, size_t cap)
 {
     static const struct { lv_state_t bit; const char *name; } STATES[] = {
         {LV_STATE_PRESSED, "pressed"}, {LV_STATE_FOCUSED, "focused"},
-        {LV_STATE_CHECKED, "checked"},
+        {LV_STATE_CHECKED, "checked"}, {LV_STATE_USER_1, "dragging"},
     };
     size_t o = 0;
     out[0] = '\0';

@@ -198,7 +198,7 @@ static lumiv_t bound(const ctx_t *c, lumiv_t v)
         return lumiv_get_name(c->scope, k + 1, len - 1);
     }
     lumiv_t entry, el = ctx_binding_el(c, k, len, &entry);
-    return lumiv_ok(entry) ? el : lumiv_get_name(c->state, k, len);   /* absent -> caller keeps its default */
+    return lumiv_ok(entry) ? el : state_get(c->state, k, len);   /* absent -> caller keeps its default */
 }
 
 /* A flag's value: a `$` binding or an `expr`, then its comparison if it has one. */
@@ -276,6 +276,7 @@ typedef enum {
     LUMIP_VALUE_LINE_ROTATE,   /* a shape's `rotate` that reads state, @req UI-50 */
     LUMIP_DISABLED,    /* LV_STATE_DISABLED                                     */
     LUMIP_CHECKED,     /* LV_STATE_CHECKED, @req UI-56                          */
+    LUMIP_VERB,        /* structural: a bound `emit` must resolve to the same verb, @req UI-57 */
     LUMIP_COND,        /* structural: this must resolve the same way again      */
 } lumip_kind_t;
 
@@ -445,7 +446,7 @@ static bool lumip_kind_in_scope(lumip_kind_t k)
 static bool lumip_kind_scoped(lumip_kind_t k)
 {
     return k == LUMIP_TEXT || k == LUMIP_TEXT_SUB || k == LUMIP_DISABLED || k == LUMIP_CHECKED
-        || k == LUMIP_COND;
+        || k == LUMIP_COND || k == LUMIP_VERB;
 }
 
 /* NULL when this build records nothing - do not write past a refusal. */

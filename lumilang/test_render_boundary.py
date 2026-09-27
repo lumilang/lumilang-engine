@@ -189,6 +189,8 @@ RENDERER = [
     "panel/main/lumilang_layer.inc",
     "panel/main/lumilang_budget.inc",
     "panel/main/lumilang_motion.inc",
+    "panel/main/lumilang_drag.inc",
+    "panel/main/lumilang_drag_math.h",
     "panel/main/lumilang_dump.c",
     "panel/main/lumilang_dump.h",
     "panel/main/theme/lumilang_fonts.h",

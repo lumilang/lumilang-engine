@@ -128,7 +128,8 @@
     "pressed",
     "checked",
     "disabled",
-    "focused"
+    "focused",
+    "dragging"
   ],
   "max_nodes": 180,
   "max_layers": 4,

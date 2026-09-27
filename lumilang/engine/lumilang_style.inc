@@ -58,6 +58,7 @@ static const unsigned char STATE_PAINT_ID[] = {
 static const struct { unsigned char key; lv_state_t state; } STATE_OF[] = {
     {LUMIK_PRESSED, LV_STATE_PRESSED}, {LUMIK_CHECKED, LV_STATE_CHECKED},
     {LUMIK_DISABLED, LV_STATE_DISABLED}, {LUMIK_FOCUSED, LV_STATE_FOCUSED},
+    {LUMIK_DRAGGING, LUMILANG_STATE_DRAGGING},
 };
 #define N_STATE_OF (sizeof(STATE_OF) / sizeof(STATE_OF[0]))
 
@@ -262,7 +263,7 @@ static void count_ignored_states(ctx_t *c, lumiv_t states, const char *name,
         if (state_of_key(lumiv_key(b)) == LV_STATE_DEFAULT || !lumiv_is_obj(b)) {
             c->rep->ignored_props++;
             LUMILOG(W, 61, "state '%.*s' in style '%.*s' is not one of pressed, "
-                          "checked, disabled, focused", (int) klen, ks ? ks : "",
+                          "checked, disabled, focused, dragging", (int) klen, ks ? ks : "",
                      namelen, name);
             continue;
         }

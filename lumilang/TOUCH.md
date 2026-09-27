@@ -423,11 +423,13 @@ two answers, in order:
    { "type": "slider", "id": "balance", "width": "fill", "touch_action": "none" }
    ```
 
-   **Left and right edges only.** Bottom and top carry home and settings, so
-   the runtime ignores an exclusion there and `uicheck.py` fails a document
-   that claims one — a claim silently dropped breeds a false belief. Back is
-   claimable only because a second back gesture inside 1.5 s reaches the
-   runtime whatever the app said.
+   **Never the top.** Left, right and bottom may be claimed, over the node's
+   own rectangle: back has a second back gesture inside 1.5 s that reaches
+   the runtime whatever the app said, and home stays one pull-down and a tap
+   away in the settings sheet. The top carries settings, the escape that is
+   always there, so the runtime ignores a claim on it and `uicheck.py` fails a
+   document that makes one — a claim silently dropped breeds a false belief.
+   A `drag` node claims its rectangle without saying so (UI-57).
 
 ### The numbers
 

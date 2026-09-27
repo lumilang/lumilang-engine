@@ -1529,12 +1529,12 @@ def check_gesture_strips(s):
     dragged from that part, which is the worst way for it to fail: it works
     when you grab the middle and does nothing when you grab the end.
 
-    A node may say `"gesture": "exclude"` and keep its drag - on the left and
-    right strips only. The bottom and top carry home and settings, gesture.c
-    ignores an exclusion there, and a document claiming one is stating
-    something untrue about its own behaviour. That is an error even though
-    nothing unsafe happens, because a claim the runtime silently drops is how a
-    plugin author comes to believe a thing that is not so.
+    A node may say `"gesture": "exclude"` and keep its drag - on every strip
+    but the top (UI-57). The top carries settings, gesture.c ignores an
+    exclusion there, and a document claiming it is stating something untrue
+    about its own behaviour. That is an error even though nothing unsafe
+    happens, because a claim the runtime silently drops is how a plugin
+    author comes to believe a thing that is not so.
     """
     if not s.panel.safe:
         return []
@@ -1546,7 +1546,7 @@ def check_gesture_strips(s):
         "top":    (0, 0, s.panel.w, k),
         "bottom": (0, s.panel.h - k, s.panel.w, k),
     }
-    claimable = ("left", "right")
+    claimable = ("left", "right", "bottom")
 
     for w in s.widgets:
         if w.hidden:
@@ -1562,10 +1562,10 @@ def check_gesture_strips(s):
                 out.append(Finding(
                     "error", "TOUCH-21", w.name or w.type,
                     f"claims the {'/'.join(sorted(forbidden))} gesture strip. "
-                    f"Only left and right may be claimed: the bottom and top "
-                    f"carry home and settings, and the runtime ignores this "
-                    f"claim - so the document says something about itself "
-                    f"that is not true"))
+                    f"Only left, right and bottom may be claimed: the top "
+                    f"carries settings, and the runtime ignores this claim - "
+                    f"so the document says something about itself that is "
+                    f"not true"))
             continue
 
         if w.type in DRAGGABLE or w.emit_change:
@@ -1575,8 +1575,8 @@ def check_gesture_strips(s):
                 f"is dragged, and overlaps the {'/'.join(sorted(hit))} gesture "
                 f"strip ({k} px, {s.panel.mm(k):.1f} mm). A drag starting "
                 f"there is taken by the system gesture. Move it inside the "
-                f"safe area, or say \"gesture\": \"exclude\" if it is on the "
-                f"left or right"))
+                f"safe area, or claim it (`touch_action`, or a `drag`) if it "
+                f"is not the top"))
     return out
 
 

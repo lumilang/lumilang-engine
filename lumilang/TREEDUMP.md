@@ -64,7 +64,7 @@ shape), the inputs to rules 14 and 18. One file describes one whole case.
 | `span` | yes | how many of its parent's columns this node's cell covers, `0` where the parent is not a grid |
 | **`virt`** | **no** | on a container: `"scroll"` or `"page"` where its children are built for the viewport rather than for the list, with `items`, `real_first`, `real_n`, `view_first`, `view_n`, `margin`, `offset` and `offset_max` beside it. See “A virtualised container” |
 | **`item`** | **no** | on a realised item's root: which logical item it is showing, never the slot it was built in |
-| **`state`** | **no** | the LVGL states this node is in — `"pressed"`, `"focused"`, `"checked"`. Absent means none |
+| **`state`** | **no** | the LVGL states this node is in — `"pressed"`, `"focused"`, `"checked"`, `"dragging"` (UI-57). Absent means none |
 | `fg` `bg` | yes | what this node's text is drawn in, and what it is drawn ON — the nearest ancestor that actually paints, resolved by the producer because the dump carries no opacity to walk |
 | `bg2` | yes | the ground at the far end of this node's own extent, where the ground is a two-stop ramp (`gradient_to`, `SPEC.md` §5). Equal to `bg` on a flat ground, and absent — so equal — in every dump written before gradients. `uicheck` grades text against the worse of the two, and against neither when the ramp crosses the text's own luminance |
 | `font` | yes | which of the six type roles the node's text is in, reported rather than inferred: a contrast floor is stated per role and no rectangle carries a font size |
@@ -169,7 +169,7 @@ in; a consumer that branches on it to decide *what is realised* is wrong.
 The item's root carries `item`: **the logical index**, never the slot it was
 built in. A recycled object changes `item` and `name` with it (`<id>_<n>` for
 logical `n`), so an `@@FEV` always names a list position. Every node carries
-`state` (`"pressed"`, `"focused"`, `"checked"`; absent means none) for
+`state` (`"pressed"`, `"focused"`, `"checked"`, `"dragging"`; absent means none) for
 recycling's failure mode — a row scrolling back still looking pressed, a
 focus ring left on whatever took the object — visible in no coordinate.
 

@@ -143,7 +143,19 @@ enum lumilang_key {
     LUMIK_ANGLE                     = 129,   /* "angle" */
     LUMIK_PERIOD                    = 130,   /* "period" */
     LUMIK_REPEAT                    = 131,   /* "repeat" */
-    LUMIK__COUNT = 132,
+    LUMIK_DRAG                      = 132,   /* "drag" */
+    LUMIK_DRAG_END                  = 133,   /* "drag_end" */
+    LUMIK_DRAG_CANCEL               = 134,   /* "drag_cancel" */
+    LUMIK_MODE                      = 135,   /* "mode" */
+    LUMIK_STEP                      = 136,   /* "step" */
+    LUMIK_DIRECTION                 = 137,   /* "direction" */
+    LUMIK_MIN_ANGLE                 = 138,   /* "min_angle" */
+    LUMIK_MAX_ANGLE                 = 139,   /* "max_angle" */
+    LUMIK_MIN_RADIUS                = 140,   /* "min_radius" */
+    LUMIK_MAX_RADIUS                = 141,   /* "max_radius" */
+    LUMIK_CYCLIC                    = 142,   /* "cyclic" */
+    LUMIK_DRAGGING                  = 143,   /* "dragging" */
+    LUMIK__COUNT = 144,
 };
 
 /* A value drawn from a closed vocabulary the schema states, or
@@ -246,14 +258,22 @@ enum lumilang_value {
     LUMIVV_CURVE                    = 93,   /* "curve" */
     LUMIVV_ORTHOGONAL               = 94,   /* "orthogonal" */
     LUMIVV_STRAIGHT                 = 95,   /* "straight" */
+    LUMIVV_ABSOLUTE                 = 96,   /* "absolute" */
+    LUMIVV_RELATIVE                 = 97,   /* "relative" */
+    LUMIVV_TO_LEFT                  = 98,   /* "to_left" */
+    LUMIVV_TO_TOP                   = 99,   /* "to_top" */
+    LUMIVV_CLOCKWISE                = 100,   /* "clockwise" */
+    LUMIVV_COUNTER_CLOCKWISE        = 101,   /* "counter_clockwise" */
+    LUMIVV_OUTWARD                  = 102,   /* "outward" */
+    LUMIVV_INWARD                   = 103,   /* "inward" */
 
     /* The value syntaxes that are not words. `luminode.c` decodes
      * these by hand; there is no generated automaton. */
-    LUMIVV_PX                       = 96,   /* a bare integer: device pixels */
-    LUMIVV_MM                       = 97,   /* millimetres, "14mm" or "1.5mm" */
-    LUMIVV_PCT                      = 98,   /* per cent of the parent, 1..100 */
-    LUMIVV_HEX                      = 99,   /* #rrggbb */
-    LUMIVV__COUNT = 100,
+    LUMIVV_PX                       = 104,   /* a bare integer: device pixels */
+    LUMIVV_MM                       = 105,   /* millimetres, "14mm" or "1.5mm" */
+    LUMIVV_PCT                      = 106,   /* per cent of the parent, 1..100 */
+    LUMIVV_HEX                      = 107,   /* #rrggbb */
+    LUMIVV__COUNT = 108,
 };
 
 /* What a key's value syntax may be, beyond its vocabulary of words.
@@ -266,10 +286,10 @@ enum lumilang_value {
 
 /* What the generator found in the schema. A test asserts these, so
  * a schema that grows a key without a regeneration is caught. */
-#define LUMILANG_N_KEYS      130
-#define LUMILANG_N_VALUES    95
+#define LUMILANG_N_KEYS      142
+#define LUMILANG_N_VALUES    103
 #define LUMILANG_N_PATTERNS  6
-#define LUMILANG_N_VOCABS    24
+#define LUMILANG_N_VOCABS    26
 /* The value syntaxes that are not words: LUMIVV_PX/MM/PCT/HEX. */
 #define LUMILANG_N_SYNTAXES  4
 

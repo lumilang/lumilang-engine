@@ -22,6 +22,7 @@ static lumilang_value_cb_t s_value_cb;
  * leaves the flip to the server's next state. @req UI-56 */
 static void on_tap(lv_event_t *e)
 {
+    if (lv_event_get_code(e) == LV_EVENT_CLICKED && drag_claimed_tap()) return;
     const char *emit = lv_event_get_user_data(e);
     lv_obj_t *obj = lv_event_get_target_obj(e);
     const char *id = (const char *) lv_obj_get_user_data(obj);
@@ -60,7 +61,7 @@ static void on_change(lv_event_t *e)
     if (s_value_cb && lumilang_node_value(obj, &v)) {
         const char *emit = lv_event_get_user_data(e);
         const char *id = (const char *) lv_obj_get_user_data(obj);
-        s_value_cb(emit ? emit : "", id ? id : "", v);
+        s_value_cb(emit ? emit : "", id ? id : "", (double) v);
     }
 }
 
@@ -166,13 +167,19 @@ static const char *names_take(names_t *n, size_t w)
     return out;
 }
 
+/* An equal string already in the arena, or NULL. */
+static const char *names_find(const names_t *n, const char *s)
+{
+    for (size_t at = 0; n->buf && at < n->at; at += strlen(n->buf + at) + 1)
+        if (!strcmp(n->buf + at, s)) return n->buf + at;
+    return NULL;
+}
+
 /* The string just written at the arena's end, or an equal one already there. */
 static const char *names_commit(names_t *n, size_t w)
 {
-    for (size_t at = 0; at < n->at; at += strlen(n->buf + at) + 1) {
-        if (!strcmp(n->buf + at, n->buf + n->at)) return n->buf + at;
-    }
-    return names_take(n, w);
+    const char *same = names_find(n, n->buf + n->at);
+    return same ? same : names_take(n, w);
 }
 
 /* `s` appended with no search for an equal one, or NULL when it does not fit. */
@@ -225,9 +232,6 @@ static const char *object_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
     if (!lumiv_is_obj(act)) return NULL;
     lumiv_t emit = lumiv_get(act, LUMIK_EMIT);
     if (lumiv_ok(emit)) {
-        /* Nothing here can re-point the callback when the state it read is
-         * freed, so a document binding a verb keeps the full rebuild. */
-        if (c->record && state_binding(emit)) lumip_stop_recording();
         lumiv_t v = bound(c, emit);
         unsigned len = 0;
         const char *sp = lumiv_is_str(v) ? lumiv_span(v, &len) : NULL;
@@ -238,6 +242,8 @@ static const char *object_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
             memcpy(own, sp, len);
             own[len] = '\0';
             if (o) lv_obj_add_event_cb(o, free_verb, LV_EVENT_DELETE, own);
+            /* The callback keeps this copy: a state that moves the verb rebuilds. */
+            if (c->record && state_binding(emit) && (!o || !lumip_add(c, o, emit, LUMIP_VERB, false))) lumip_stop_recording();
             return own;
         }
         LUMILOG(W, 9, "emit resolves to no verb");
@@ -256,11 +262,7 @@ static const char *object_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
         }
         return verb;
     }
-    if (lumiv_ok(lumiv_get(act, LUMIK_SET))) {
-        LUMILOG(W, 11, "set: a document does not write its own state; ignored");
-        c->rep->ignored_props++;
-    }
-    return NULL;
+    return NULL;   /* `set`: apply_set() */
 }
 
 /* A string in place of the action object is `{"emit": string}`. */

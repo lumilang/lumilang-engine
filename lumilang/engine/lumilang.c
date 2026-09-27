@@ -306,6 +306,7 @@ static double lumilang_live_state_lookup(lumiv_t binding, int32_t repeat_i,
 static void forget_document(void)
 {
     lumip_anims_stop();
+    local_clear();
     luminode_free(s_doc_owned);
     luminode_free(s_state_owned);
     s_doc_owned = s_state_owned = NULL;
@@ -559,7 +560,8 @@ static void patch_line_rotate(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *
 static void patch_text_value(lumip_entry_t *e, lumiv_t v, int *moved)
 {
     char tb[LUMILANG_TEXT_MAX];
-    const char *str = lumiv_is_str(v) ? lumiv_text(v, tb, sizeof tb) : "";
+    const char *str = label_text(v, tb, sizeof tb);
+    if (!str) str = "";
     if (strcmp(lv_label_get_text(e->obj), str)) {
         lv_label_set_text(e->obj, str);
         (*moved)++;
@@ -666,6 +668,19 @@ static void ease_exec_cb(void *var, int32_t p)
     s_ease_mode = was;
 }
 
+/* A bound verb that still names what the widget's callback carries. @req UI-57 */
+static bool verb_unchanged(lv_obj_t *o, lumiv_t v)
+{
+    unsigned len = 0;
+    const char *sp = lumiv_is_str(v) ? lumiv_span(v, &len) : NULL;
+    const char *tap = NULL, *chg = NULL, *hold = lumilang_node_hold_verb(o);
+    lumilang_node_verbs(o, &tap, &chg);
+    const char *had[3] = { tap, chg, hold };
+    for (int i = 0; sp && i < 3; i++)
+        if (had[i] && strlen(had[i]) == len && !memcmp(had[i], sp, len)) return true;
+    return false;
+}
+
 /* Re-resolve what the last build read out of the state and move only what
  * moved. Returns false having changed NOTHING, so the caller can fall back with
  * the glass as it found it - which is why it is TWO PASSES.
@@ -687,6 +702,8 @@ static bool fast_patch(luminode_doc_t *state, int *moved)
         lumiv_t binding = lumiv_of(s_doc_owned, e->binding);
         if (e->kind == LUMIP_COND) {
             if (entry_truthy(e, &c, binding) != !!(e->flags & LUMIP_BUILT_AS)) return false;
+        } else if (e->kind == LUMIP_VERB) {
+            if (!verb_unchanged(e->obj, entry_bound(e, &c, binding))) return false;
         } else if (e->kind == LUMIP_TEXT_SUB) {
             /* If the text is not a string now, a rebuild would not make this
              * label at all - and a patch cannot delete a widget it was told to
@@ -745,6 +762,7 @@ static bool patch_screen(const char *state_json, lumilang_report_t *report)
         *report = s_last_report;
         return true;
     }
+    if (st || !state_json) local_on_server(st);
     if (s_lumip_describes_screen && (st || !state_json) && fast_patch(st, &moved)) {
         luminode_free(s_state_owned);
         s_state_owned = st;
@@ -922,6 +940,9 @@ static esp_err_t render_parsed(parsed_t *p, lumilang_report_t *report)
     esp_err_t err;
     lv_obj_t *old = lv_screen_active();
     lv_obj_t *scr = fresh_screen(old);
+    /* Local state is the document's: another document starts without it. */
+    if (!s_doc_owned || s_doc_fingerprint != p->doc_fingerprint) local_clear();
+    local_on_server(p->state);
 
     /* ONE QUESTION picks the ordering: can this file put the screen on the glass
      * back if the replacement is refused? @req CAP-1 @req DEV-9 */
@@ -948,6 +969,7 @@ esp_err_t lumilang_patch_state(const char *state_json, lumilang_report_t *report
 
     parsed_t q = retained_parsed();
     luminode_doc_t *st = q.state = parse_state(state_json);
+    local_on_server(st);
     lv_obj_t *scr = fresh_screen(old);
     swap_out(scr, old);
     esp_err_t err = build_screen(scr, &q, report);
@@ -960,6 +982,28 @@ esp_err_t lumilang_patch_state(const char *state_json, lumilang_report_t *report
     s_state_owned = st;
     track_screen(scr, report);
     return ESP_OK;
+}
+
+/* A local write the patch pass could not follow: the retained document and
+ * state built again, with the device's own values read first. Deferred out
+ * of the event that wrote it (lv_async_call), which may be on a widget this
+ * deletes. @req UI-57 */
+static void local_rebuild(void *unused)
+{
+    (void) unused;
+    lv_obj_t *old = lv_screen_active();
+    if (!s_doc_owned || !old || old != s_tracked_scr) return;
+    when_memo_clear();
+    lumilang_report_t report = {0};
+    parsed_t q = retained_parsed();
+    lv_obj_t *scr = fresh_screen(old);
+    swap_out(scr, old);
+    esp_err_t err = build_screen(scr, &q, &report);
+    if (err != ESP_OK) {
+        restore_screen(scr, err);
+        return;
+    }
+    track_screen(scr, &report);
 }
 
 uint64_t lumilang_doc_id(void)
@@ -1066,3 +1110,6 @@ static esp_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report_t *r
     parsed_free(p);
     return ESP_ERR_NO_MEM;
 }
+
+/* Last: it drives the patch pass defined above. */
+#include "lumilang_drag.inc"
