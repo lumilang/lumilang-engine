@@ -208,7 +208,8 @@ typedef struct luminode_stream luminode_stream_t;
 
 /* What stays free for WiFi, TLS and LVGL: mbedtls_ssl_setup()'s internal
  * DRAM, measured at 23,384 B (DEV-14; research/mbedtls-psram-flag-and-dynbuf.md),
- * the dip the manifest watch's handshake takes every minute. */
+ * the dip the manifest watch's handshake takes every minute. plug.h's
+ * PLUG_HEAP_RESERVE is the same figure (plug_doc.c holds them equal). */
 #define LUMINODE_HEAP_RESERVE 23384u
 /* Internal RAM free now; a test may point it elsewhere. */
 extern size_t (*luminode_heap_free)(void);
