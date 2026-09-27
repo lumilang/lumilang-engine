@@ -37,18 +37,28 @@ static double ease_now(const ease_slot_t *s)
     return s->from + (double) (s->to - s->from) * s->p / EASE_SPAN;
 }
 
-/* `"follow"` is the follow role; an object's timing_function and duration default to the value role's. */
-static lumilang_motion_t ease_motion(ease_slot_t *s)
+/* An `ease` object's curve, the value role's when it names none. */
+static lumilang_curve_t ease_curve_of(lumiv_t spec)
 {
-    lumilang_display_t d = lumilang_theme_cfg()->display;
-    uint32_t period = follow_step(&s->last_ms, &s->interval_ms);
-    lumiv_t spec = lumiv_get(lumiv_of(s_doc_owned, s->binding), LUMIK_EASE);
-    if (lumiv_is_str(spec)) return lumilang_motion_for(LUMILANG_MOTION_FOLLOW, d, period);
     lumilang_curve_t curve = LUMILANG_ROLE_VALUE_CURVE;
     char name[16];
     lumilang_curve_from(lumiv_text(lumiv_get(spec, LUMIK_TIMING_FUNCTION), name, sizeof name), &curve);
+    return curve;
+}
+
+/* `"follow"` is the follow role; an object's timing_function and duration default to the value role's. */
+static lumilang_motion_t ease_motion_of(lumiv_t spec, uint32_t *last_ms, uint16_t *interval_ms)
+{
+    lumilang_display_t d = lumilang_theme_cfg()->display;
+    uint32_t period = follow_step(last_ms, interval_ms);
+    if (lumiv_is_str(spec)) return lumilang_motion_for(LUMILANG_MOTION_FOLLOW, d, period);
     int32_t ms = lumiv_int(lumiv_get(spec, LUMIK_DURATION), LUMILANG_ROLE_VALUE_MS);
-    return lumilang_motion_eased(d, curve, ms > 0 ? (uint32_t) ms : 0);
+    return lumilang_motion_eased(d, ease_curve_of(spec), ms > 0 ? (uint32_t) ms : 0);
+}
+
+static lumilang_motion_t ease_motion(ease_slot_t *s)
+{
+    return ease_motion_of(lumiv_get(lumiv_of(s_doc_owned, s->binding), LUMIK_EASE), &s->last_ms, &s->interval_ms);
 }
 
 /* From where the value is now, not where the last sweep was headed. */

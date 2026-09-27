@@ -24,12 +24,15 @@ and the meter climbs into its yellow and red cells.
 - **A server's value glides.** `ease` on the pointer's `rotate` and the
   cap's `at` sweeps a value the server sends; the finger's own value is
   never eased.
-- **The meter needs no server.** Its level is a `points` expression over
-  `tick`: a kick every 500 ms decaying over it, plus `rand` stepping every
-  125 ms and blended between steps, added to `fader` and floored to 3 dB
-  cells. A line the page colour masks the lit cells above the level; every
-  cell is then drawn again at a quarter opacity in its zone's colour, so
-  the unlit ones still read green, yellow and red.
+- **The meter is audio_mixer's.** `_meter.py` defines the `vu_meter`
+  component both examples instance: ten 4 dB cells from -40 dB,
+  seven green, two yellow, one red, fed the fader's reading as `db` plus
+  noise stepping every 100 ms, so it moves with no server at all.
+- **Ten cells, one widget.** The cells are the children of one `shapes`
+  group, which computes the level once per frame as a named
+  `binding` and repaints only the cells that changed. A cell is lit below
+  the level and takes the `dim` class, a quarter opacity of its zone's
+  colour, above it.
 
 ## Known gaps
 
@@ -40,15 +43,16 @@ and the meter climbs into its yellow and red cells.
 
 ## What it costs
 
-Measured directly: 20,524 B live / 20,524 B at its peak of this document's
-own memory, plus 35,992 B used / 37,744 B at its own high-water mark of
-LVGL's shared pool. The meter redraws every frame: about 5% of a 160 MHz
-CPU, estimated.
+Measured directly: 19,038 B live / 21,465 B at its peak of this document's
+own memory, plus 23,280 B used / 25,032 B at its own high-water mark of
+LVGL's shared pool. Drawn every 33 ms with the fader at 0 dB, the meter
+costs 1.3% of a 160 MHz core, and 0.24% with it at the bottom, where nothing
+moves: counted instructions on a desktop build at one per cycle, an estimate
+rather than a timing.
 
 ## Look at
 
 A dark knob with its line at 3.5 dB, turned 44 degrees clockwise from the
-notch, and a fader at 0 dB with its green cells lit into the first yellow
-one.
+notch, and a fader at 0 dB with most of its green cells lit.
 Push the fader to the top on the page and the meter reaches red; pull it to
 the bottom and it goes dark.

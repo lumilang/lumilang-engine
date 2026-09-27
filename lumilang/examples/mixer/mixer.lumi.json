@@ -6,7 +6,6 @@
     "unit": { "color": "muted", "font": "label" },
     "legend": { "font": "caption", "color": "muted" },
     "grip": { "stroke_color": "outline", "stroke_width": 1 },
-    "cell": { "width": "2.2mm", "height": "1.2mm", "border_radius": "0.3mm" },
     "cap": {
       "background_color": "surface_3",
       "gradient_to": "surface_1",
@@ -14,6 +13,61 @@
       "border_width": 1,
       "border_color": "outline",
       "states": { "dragging": { "border_color": "accent" } }
+    },
+    "cell": { "width": "100%", "height": "8%", "border_radius": "0.3mm" },
+    "dim": { "background_opacity": 25 }
+  },
+  "components": {
+    "vu_meter": {
+      "params": { "db": -60, "seed": 0 },
+      "root": {
+        "type": "shapes",
+        "width": "3mm",
+        "height": "fill",
+        "binding": {
+          "level": {
+            "expr": "clamp(floor((db + 8 * rand(floor(tick / 100) + seed) + 22) / 4), 0, 10)"
+          }
+        },
+        "children": [
+          {
+            "type": "repeat",
+            "count": 7,
+            "children": [
+              {
+                "type": "box",
+                "class": ["cell", { "expr": "level > i + 0", "else": "dim" }],
+                "style": { "background_color": "ok" },
+                "at": { "x": 50, "y": { "expr": "95 - (i + 0) * 10" } }
+              }
+            ]
+          },
+          {
+            "type": "repeat",
+            "count": 2,
+            "children": [
+              {
+                "type": "box",
+                "class": ["cell", { "expr": "level > i + 7", "else": "dim" }],
+                "style": { "background_color": "warn" },
+                "at": { "x": 50, "y": { "expr": "95 - (i + 7) * 10" } }
+              }
+            ]
+          },
+          {
+            "type": "repeat",
+            "count": 1,
+            "children": [
+              {
+                "type": "box",
+                "class": ["cell", { "expr": "level > i + 9", "else": "dim" }],
+                "style": { "background_color": "danger" },
+                "at": { "x": 50, "y": { "expr": "95 - (i + 9) * 10" } }
+              }
+            ]
+          }
+        ]
+      }
     }
   },
   "root": {
@@ -226,99 +280,11 @@
                 }
               },
               {
-                "type": "repeat",
-                "count": 10,
-                "children": [
-                  {
-                    "type": "box",
-                    "id": "lit_ok",
-                    "class": "cell",
-                    "at": { "x": 94, "y": { "expr": "100 - (0 + i + 0.5) * 100 / 14" } },
-                    "style": { "background_color": "ok" }
-                  }
-                ]
-              },
-              {
-                "type": "repeat",
-                "count": 2,
-                "children": [
-                  {
-                    "type": "box",
-                    "id": "lit_warn",
-                    "class": "cell",
-                    "at": { "x": 94, "y": { "expr": "100 - (10 + i + 0.5) * 100 / 14" } },
-                    "style": { "background_color": "warn" }
-                  }
-                ]
-              },
-              {
-                "type": "repeat",
-                "count": 2,
-                "children": [
-                  {
-                    "type": "box",
-                    "id": "lit_danger",
-                    "class": "cell",
-                    "at": { "x": 94, "y": { "expr": "100 - (12 + i + 0.5) * 100 / 14" } },
-                    "style": { "background_color": "danger" }
-                  }
-                ]
-              },
-              {
-                "type": "line",
-                "id": "vu_mask",
-                "width": "3mm",
+                "type": "vu_meter",
+                "id": "vu",
+                "db": { "expr": "fader" },
                 "height": "100%",
-                "at": [94, 50],
-                "style": { "stroke_color": "bg", "stroke_width": "3mm" },
-                "points": [
-                  [50, 0],
-                  {
-                    "x": 50,
-                    "y": {
-                      "expr": "100 - clamp(floor((fader - 14 + 8*pow(1 - (tick%500)/500, 2) + 6*(rand(floor(tick/125))*(1 - (tick%125)/125) + rand(floor(tick/125) + 1)*((tick%125)/125)) - -39) / 3), 0, 14) * 100 / 14"
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "repeat",
-                "count": 10,
-                "children": [
-                  {
-                    "type": "box",
-                    "id": "led_ok",
-                    "class": "cell",
-                    "at": { "x": 94, "y": { "expr": "100 - (0 + i + 0.5) * 100 / 14" } },
-                    "style": { "background_color": "ok", "background_opacity": 25 }
-                  }
-                ]
-              },
-              {
-                "type": "repeat",
-                "count": 2,
-                "children": [
-                  {
-                    "type": "box",
-                    "id": "led_warn",
-                    "class": "cell",
-                    "at": { "x": 94, "y": { "expr": "100 - (10 + i + 0.5) * 100 / 14" } },
-                    "style": { "background_color": "warn", "background_opacity": 25 }
-                  }
-                ]
-              },
-              {
-                "type": "repeat",
-                "count": 2,
-                "children": [
-                  {
-                    "type": "box",
-                    "id": "led_danger",
-                    "class": "cell",
-                    "at": { "x": 94, "y": { "expr": "100 - (12 + i + 0.5) * 100 / 14" } },
-                    "style": { "background_color": "danger", "background_opacity": 25 }
-                  }
-                ]
+                "at": [94, 50]
               },
               {
                 "type": "box",

@@ -61,6 +61,7 @@ static void line_frame_cb(lv_event_t *e)
 {
     (void) e;
     lumilang_route_refresh();
+    shapes_flush_pending();
     line_dirty_flush();
 }
 

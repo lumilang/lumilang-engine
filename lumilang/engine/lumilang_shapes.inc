@@ -21,7 +21,8 @@ typedef struct {
 typedef struct {
     uint16_t node, rbind;       /* the template, and its repeat's `binding` */
     uint8_t kind, i, total;
-    bool hidden, dyn, paint_dyn, vis;
+    bool hidden, vis;
+    uint8_t box_dyn, paint_dyn, pts_dyn;   /* what each part reads: READ_STATE | READ_TICK */
     lv_area_t box, drawn;       /* in the group's content box; `drawn` what it paints, when `vis` */
     shape_paint_t paint;
     line_draw_t *ld;            /* a polygon's or line's points; NULL for a box */
@@ -29,18 +30,23 @@ typedef struct {
 
 typedef struct { uint16_t h; lumiexpr_t e; } shapes_expr_t;
 
+/* A group reading `tick` eases a named value itself off lv_tick: an lv_anim slot retargeted every frame drifts. @req UI-59 */
+typedef struct { float from, to; uint32_t start, last_ms, ms; uint16_t interval; uint8_t curve; bool self, seeded; } shapes_ease_t;
+
 struct shapes_s {
     lv_obj_t *obj;
     const luminode_doc_t *doc, *state;   /* `state`: the build's, read only until this is the screen's document */
     uint16_t node, last;              /* the group and its subtree's last handle */
     uint8_t n, n_bind, n_expr, cap_expr;
-    bool tick, active[N_CLASSES];
+    bool tick, pending, child_eased, active[N_CLASSES];
+    struct shapes_s *next;            /* the groups an ease frame moved, updated once at refresh start */
     int32_t lay_w, lay_h;
     lv_color_t outline;
     uint16_t bind[LUMILANG_SHAPES_BINDINGS];
     const char *bind_name[LUMILANG_SHAPES_BINDINGS];
     uint8_t bind_len[LUMILANG_SHAPES_BINDINGS];
     double bind_v[LUMILANG_SHAPES_BINDINGS];
+    shapes_ease_t ease[LUMILANG_SHAPES_BINDINGS];
     shapes_expr_t *expr;
     shape_t sh[];
 };
@@ -110,6 +116,20 @@ static unsigned expr_count(lumiv_t v)
     unsigned n = lumiv_is_obj(v) && lumiv_is_str(lumiv_get(v, LUMIK_EXPR));
     LUMIV_FOREACH(k, v) if (lumiv_key(k) != LUMIK_POINTS) n += expr_count(k);
     return n;
+}
+
+/* What a value's bindings read: a `$` or an expression naming anything is state; `tick` is the clock. */
+enum { READ_STATE = 1, READ_TICK = 2 };
+
+static uint8_t value_reads(const shapes_t *g, lumiv_t v)
+{
+    uint8_t r = 0;
+    if (lumiv_is_obj(v) && lumiv_ok(lumiv_get(v, LUMIK__))) r |= READ_STATE;
+    const lumiexpr_t *e = lumiv_is_obj(v) ? shapes_expr(g, v.h) : NULL;
+    if (e && e->n_names) r |= READ_STATE;
+    if (e && e->uses_tick) r |= READ_TICK;
+    LUMIV_FOREACH(k, v) if (lumiv_key(k) != LUMIK_POINTS) r |= value_reads(g, k);
+    return r;
 }
 
 static uint16_t subtree_last(lumiv_t v)
@@ -239,19 +259,23 @@ static ink_t ink_of(const line_draw_t *ld)
     return k;
 }
 
-/* One shape evaluated in its instance; true if what it paints changed. */
-static bool shape_eval(ctx_t *c, const shapes_t *g, shape_t *sh)
+/* One shape evaluated in its instance, only the parts that read something unless `all`; true if what it paints changed. */
+static bool shape_eval(ctx_t *c, const shapes_t *g, shape_t *sh, bool all)
 {
     lumiv_t node = lumiv_of(g->doc, sh->node);
     repeat_scope_t rs = { sh->total > 0, sh->i, sh->total, lumiv_of(g->doc, sh->rbind) };
     repeat_scope_swap(c, &rs);
     shape_t was = *sh;
     ink_t ink = ink_of(sh->ld), now;
-    lumiv_t hid = lumiv_get(node, LUMIK_HIDDEN);
-    sh->hidden = lumiv_ok(hid) && truthy(c, hid);
-    shape_box(c, g, node, sh);
+    if (all || sh->box_dyn) {
+        lumiv_t hid = lumiv_get(node, LUMIK_HIDDEN);
+        sh->hidden = lumiv_ok(hid) && truthy(c, hid);
+        shape_box(c, g, node, sh);
+    }
     if (sh->paint_dyn) shape_paint(c, node, sh);
-    bool moved = shape_points(c, node, sh);
+    bool resized = was.box.x2 - was.box.x1 != sh->box.x2 - sh->box.x1
+                || was.box.y2 - was.box.y1 != sh->box.y2 - sh->box.y1;
+    bool moved = (all || sh->pts_dyn || resized) && shape_points(c, node, sh);
     repeat_scope_swap(c, &rs);
     shape_bounds(sh);
     now = ink_of(sh->ld);
@@ -315,9 +339,50 @@ static void shapes_ctx(const shapes_t *g, lumiv_t state, ctx_t *c)
     memcpy(c->active, g->active, sizeof c->active);
 }
 
-/* The group's named values, once per update, each through its own `ease`. */
-static void shapes_bindings(ctx_t *c, shapes_t *g)
+/* LVGL's own curves, as lv_anim_path_*() draw them, at `t` of LV_BEZIER_VAL_MAX. */
+static int32_t curve_at(uint8_t curve, int32_t t)
 {
+    switch (curve) {
+    case LUMILANG_CURVE_EASE_IN:     return lv_cubic_bezier(t, LV_BEZIER_VAL_FLOAT(0.42), 0, LV_BEZIER_VAL_MAX, LV_BEZIER_VAL_MAX);
+    case LUMILANG_CURVE_EASE_OUT:    return lv_cubic_bezier(t, 0, 0, LV_BEZIER_VAL_FLOAT(0.58), LV_BEZIER_VAL_MAX);
+    case LUMILANG_CURVE_EASE_IN_OUT: return lv_cubic_bezier(t, LV_BEZIER_VAL_FLOAT(0.42), 0, LV_BEZIER_VAL_FLOAT(0.58), LV_BEZIER_VAL_MAX);
+    case LUMILANG_CURVE_STEP:        return t >= LV_BEZIER_VAL_MAX ? LV_BEZIER_VAL_MAX : 0;
+    default:                      return t;
+    }
+}
+
+/* Whether a group that updates every frame eases this value itself: its curve is one curve_at() draws. */
+static bool shapes_eases_itself(const shapes_t *g, lumiv_t v)
+{
+    lumiv_t spec = lumiv_get(v, LUMIK_EASE);
+    if (!g->tick || !lumiv_ok(spec)) return false;
+    if (lumiv_is_str(spec)) return true;
+    lumilang_curve_t curve = ease_curve_of(spec);
+    return curve != LUMILANG_CURVE_OVERSHOOT && curve != LUMILANG_CURVE_BOUNCE;
+}
+
+/* The value now, retargeted from where it is when `raw` moves, as ease_live() does. */
+static double shapes_eased(shapes_ease_t *e, lumiv_t spec, double raw, uint32_t now)
+{
+    if (!e->seeded) *e = (shapes_ease_t) { .from = (float) raw, .to = (float) raw, .start = now, .last_ms = now, .self = true, .seeded = true };
+    double cur = e->to;
+    uint32_t el = now - e->start;
+    if (e->ms && el < e->ms)
+        cur = e->from + (e->to - e->from) * curve_at(e->curve, (int32_t) (el * LV_BEZIER_VAL_MAX / e->ms)) / LV_BEZIER_VAL_MAX;
+    if ((float) raw == e->to) return cur;
+    lumilang_motion_t m = ease_motion_of(spec, &e->last_ms, &e->interval);
+    e->from = (float) cur;
+    e->to = (float) raw;
+    e->start = now;
+    e->ms = m.ms;
+    e->curve = (uint8_t) m.curve;
+    return m.ms ? cur : raw;   /* a snap lands now, as ease_retarget() does */
+}
+
+/* The group's named values, once per update, each through its own `ease`; true if one moved. */
+static bool shapes_bindings(ctx_t *c, shapes_t *g)
+{
+    bool moved = false;
     for (uint8_t k = 0; k < g->n_bind; k++) {
         lumiv_t v = lumiv_of(g->doc, g->bind[k]);
         double raw = 0.0;
@@ -325,25 +390,34 @@ static void shapes_bindings(ctx_t *c, shapes_t *g)
         bool ok = lumiv_is_expr_binding(v) ? expr_binding_eval(c, v, 0, 0, &raw, NULL) : lumiv_is_num(n);
         if (lumiv_is_num(n)) raw = lumiv_dbl(n);
         if (!ok) raw = lumiv_int(lumiv_get(v, LUMIK_MIN), 0);
-        shapes_track(c, v, raw);
-        g->bind_v[k] = lumiv_eased(v) ? ease_live(v.h, 0, raw) : raw;
+        double now = raw;
+        if (g->ease[k].self) {
+            now = shapes_eased(&g->ease[k], lumiv_get(v, LUMIK_EASE), raw, c->tick);
+        } else if (lumiv_eased(v)) {
+            shapes_track(c, v, raw);
+            now = ease_live(v.h, 0, raw);
+        }
+        moved |= now != g->bind_v[k];
+        g->bind_v[k] = now;
     }
+    return moved;
 }
 
-/* Re-reads what moves and invalidates what changed; `all` after the box itself resized. */
-static int shapes_update(shapes_t *g, lumiv_t state, bool all)
+/* Re-reads what moves and invalidates what changed: everything after a resize (`all`), else a frame only reads `tick` shapes unless a named value moved. */
+static int shapes_update(shapes_t *g, lumiv_t state, bool all, bool frame)
 {
     if (g->lay_w < 0) return 0;
     ctx_t c;
     shapes_ctx(g, state, &c);
-    shapes_bindings(&c, g);
+    bool named = shapes_bindings(&c, g);
     shapes_dirty_t d = { .n = 0 };
     for (uint8_t k = 0; k < g->n; k++) {
         shape_t *sh = &g->sh[k];
-        if (!sh->dyn && !all) continue;
+        uint8_t reads = sh->box_dyn | sh->paint_dyn | sh->pts_dyn;
+        if (!all && (!reads || (frame && !named && !(reads & READ_TICK)))) continue;
         bool had = sh->vis;
         lv_area_t before = sh->drawn;
-        if (!shape_eval(&c, g, sh) || all) continue;
+        if (!shape_eval(&c, g, sh, all) || all) continue;
         if (had) dirty_add(&d, &before);
         if (sh->vis) dirty_add(&d, &sh->drawn);
     }
@@ -353,17 +427,58 @@ static int shapes_update(shapes_t *g, lumiv_t state, bool all)
 
 static shapes_t *shapes_of(lv_obj_t *o);
 
+static shapes_t *s_shapes_pending;
+
+/* Drained at LV_EVENT_REFR_START; the request resumes a refresh timer LVGL paused with nothing to draw. */
+static void shapes_pend(shapes_t *g)
+{
+    if (g->pending) return;
+    g->pending = true;
+    g->next = s_shapes_pending;
+    s_shapes_pending = g;
+    lv_display_t *disp = lv_obj_get_display(g->obj);
+    if (disp) lv_display_send_event(disp, LV_EVENT_REFR_REQUEST, NULL);
+}
+
+/* Coalesced: ease slots and `tick` each run per frame, the group re-reads once at REFR_START. */
 static void shapes_patch(lv_obj_t *o, lumiv_t state, int *moved)
 {
     shapes_t *g = shapes_of(o);
-    if (g && shapes_update(g, state, false) && moved) (*moved)++;
+    if (g && s_ease_mode == EASE_FRAME) shapes_pend(g);
+    else if (g && shapes_update(g, state, false, false) && moved) (*moved)++;
 }
 
-/* An ease slot inside the group's subtree moves it. */
+static lumiv_t shapes_state(const shapes_t *g);
+
+static void shapes_flush_pending(void)
+{
+    while (s_shapes_pending) {
+        shapes_t *g = s_shapes_pending;
+        s_shapes_pending = g->next;
+        g->pending = false;
+        shapes_update(g, shapes_state(g), false, !g->child_eased);
+        g->child_eased = false;
+    }
+}
+
+static void shapes_unpend(shapes_t *g)
+{
+    for (shapes_t **at = &s_shapes_pending; *at; at = &(*at)->next) {
+        if (*at != g) continue;
+        *at = g->next;
+        return;
+    }
+}
+
+/* An ease slot inside the group's subtree moves it; one that is not a named value moves every shape. */
 static bool shapes_feeds(lv_obj_t *o, uint16_t binding)
 {
-    const shapes_t *g = shapes_of(o);
-    return g && binding > g->node && binding <= g->last;
+    shapes_t *g = shapes_of(o);
+    if (!g || binding <= g->node || binding > g->last) return false;
+    bool named = false;
+    for (uint8_t k = 0; k < g->n_bind; k++) named |= g->bind[k] == binding;
+    g->child_eased |= !named;
+    return true;
 }
 
 /* A patch frees the state the build read: the screen's group reads the committed one. */
@@ -375,8 +490,7 @@ static lumiv_t shapes_state(const shapes_t *g)
 static void shapes_frame_cb(void *var, int32_t v)
 {
     (void) v;
-    shapes_t *g = var;
-    shapes_update(g, shapes_state(g), false);
+    shapes_pend(var);
 }
 
 
@@ -427,7 +541,7 @@ static bool shapes_layout(shapes_t *g)
     if (w == g->lay_w && h == g->lay_h) return false;
     g->lay_w = w;
     g->lay_h = h;
-    shapes_update(g, shapes_state(g), true);
+    shapes_update(g, shapes_state(g), true, false);
     return true;
 }
 
@@ -446,6 +560,7 @@ static void shapes_free(shapes_t *g)
 {
     if (!g) return;
     if (g->tick) lv_anim_delete(g, shapes_frame_cb);
+    if (g->pending) shapes_unpend(g);
     for (uint8_t k = 0; k < g->n; k++) line_draw_free(g->sh[k].ld);
     for (uint8_t k = 0; k < g->n_expr; k++) lumiexpr_free(&g->expr[k].e);
     free(g->expr);
@@ -480,6 +595,20 @@ static bool class_is_conditional(lumiv_t ref, int depth)
     return false;
 }
 
+/* Whether a class a condition swaps in states a size, so the shape's box moves with it. */
+static bool swaps_size(ctx_t *c, lumiv_t ref, bool branch, int depth)
+{
+    if (depth > LUMILANG_NODE_CLASSES) return false;
+    if (lumiv_is_str(ref)) {
+        lumiv_t st = lumiv_get_ref(c->styles, ref);
+        return branch && (lumiv_ok(patched(c, st, LUMIK_WIDTH)) || lumiv_ok(patched(c, st, LUMIK_HEIGHT)));
+    }
+    if (is_cond_ref(ref))
+        return swaps_size(c, lumiv_get(ref, LUMIK_THEN), true, depth + 1) || swaps_size(c, lumiv_get(ref, LUMIK_ELSE), true, depth + 1);
+    LUMIV_FOREACH(r, lumiv_is_arr(ref) ? ref : lumiv_none()) if (swaps_size(c, r, branch, depth + 1)) return true;
+    return false;
+}
+
 static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
 {
     if (g->n >= LUMILANG_SHAPES_MAX) return;
@@ -492,20 +621,23 @@ static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
     shape_t *sh = &g->sh[g->n++];
     *sh = (shape_t) { .node = node.h, .kind = (uint8_t) t, .i = (uint8_t) repeat_i_of(c),
                       .total = (uint8_t) repeat_total_of(c), .rbind = c->in_repeat ? c->repeat_binding.h : 0 };
-    bool reads = false;
+    bool reads;
     shapes_compile(g, node, &reads);
-    sh->paint_dyn = class_is_conditional(lumiv_get(node, LUMIK_CLASS), 0);
+    lumiv_t at = lumiv_get(node, LUMIK_AT), cls = lumiv_get(node, LUMIK_CLASS);
+    lumiv_t sides[2] = { P(c, node, LUMIK_WIDTH), P(c, node, LUMIK_HEIGHT) };
+    sh->box_dyn = value_reads(g, at) | value_reads(g, sides[0]) | value_reads(g, sides[1])
+                | value_reads(g, lumiv_get(node, LUMIK_HIDDEN));
+    sh->paint_dyn = class_is_conditional(cls, 0) ? value_reads(g, cls) : 0;
+    if (swaps_size(c, cls, false, 0)) sh->box_dyn |= sh->paint_dyn;
     if (t != LUMIVV_BOX && (sh->ld = line_draw_alloc(c, node, g->obj, t == LUMIVV_POLYGON))) {
         build_line_points(c, g->obj, node, sh->ld);
         g->tick |= sh->ld->pt_expr_tick;
-        reads |= sh->ld->n_pt_expr > 0 || sh->ld->turns;
+        sh->pts_dyn = value_reads(g, lumiv_get(node, LUMIK_ROTATE)) | (sh->ld->n_pt_expr ? READ_STATE : 0)
+                    | (sh->ld->pt_expr_tick ? READ_TICK : 0);
     }
     shape_paint(c, node, sh);
     /* Seeds the ease slots a later update reads: at_pos() seeds its own. */
-    lumiv_t at = lumiv_get(node, LUMIK_AT);
     if (lumiv_ok(at)) at_pos(c, at, sh->i, sh->total, &reads);
-    sh->dyn = reads;
-    lumiv_t sides[2] = { P(c, node, LUMIK_WIDTH), P(c, node, LUMIK_HEIGHT) };
     for (int k = 0; k < 2; k++) {
         if (!lumiv_is_obj(sides[k])) continue;
         size_val_t s = size_value(c, sides[k], sh->i, sh->total);
@@ -550,6 +682,25 @@ static shapes_t *shapes_new(ctx_t *c, lv_obj_t *o, lumiv_t node)
     return g;
 }
 
+/* Whether any `expr` under `v`, points included, names `tick` or `progress`: known before the children compile. */
+static bool subtree_reads_tick(lumiv_t v)
+{
+    lumiv_t e = lumiv_get(v, LUMIK_EXPR);
+    if (lumiv_is_str(e)) {
+        unsigned len = 0;
+        const char *s = lumiv_span(e, &len);
+        for (unsigned i = 0; i < len; i++) {
+            if (i && (lumiexpr_is_alnum(s[i - 1]))) continue;
+            unsigned j = i;
+            while (j < len && lumiexpr_is_alnum(s[j])) j++;
+            unsigned n = j - i;
+            if ((n == 4 && !memcmp(s + i, "tick", 4)) || (n == 8 && !memcmp(s + i, "progress", 8))) return true;
+        }
+    }
+    LUMIV_FOREACH(k, v) if (subtree_reads_tick(k)) return true;
+    return false;
+}
+
 static void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     shapes_t *g = shapes_new(c, o, node);
@@ -568,6 +719,8 @@ static void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_t node)
         }
         shapes_compile(g, b, &reads);
     }
+    g->tick = subtree_reads_tick(node);
+    for (uint8_t k = 0; k < g->n_bind; k++) g->ease[k].self = shapes_eases_itself(g, lumiv_of(g->doc, g->bind[k]));
     const shapes_t *outer = c->shapes;
     uint32_t tick = c->tick;
     c->shapes = g;
@@ -577,7 +730,7 @@ static void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_t node)
     c->shapes = outer;
     c->tick = tick;
     bool dyn = reads;
-    for (uint8_t k = 0; k < g->n; k++) dyn |= g->sh[k].dyn;
+    for (uint8_t k = 0; k < g->n; k++) dyn |= (g->sh[k].box_dyn | g->sh[k].paint_dyn | g->sh[k].pts_dyn) != 0;
     if (dyn) lumip_add(c, o, node, LUMIP_SHAPES, false);
     if (g->tick) anim_every_frame(g, shapes_frame_cb);
 }

@@ -256,6 +256,10 @@ static bool shapes_bind_lookup(const struct shapes_s *g, const char *name, unsig
 static const lumiexpr_t *shapes_expr(const struct shapes_s *g, uint16_t h);
 static void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_t node);
 static void shapes_track(const ctx_t *c, lumiv_t v, double now);
+/* Defined in lumilang_motion.inc: a binding's `ease` as a motion, its follow period stepped. @req UI-49 */
+static lumilang_motion_t ease_motion_of(lumiv_t spec, uint32_t *last_ms, uint16_t *interval_ms);
+static lumilang_curve_t ease_curve_of(lumiv_t spec);
+static void shapes_flush_pending(void);
 /* lumilang.c's committed state when `doc` is the screen's document, else `fallback`. */
 static lumiv_t lumilang_live_state(const luminode_doc_t *doc, const luminode_doc_t *fallback);
 

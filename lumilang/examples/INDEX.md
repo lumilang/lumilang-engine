@@ -146,8 +146,10 @@ this and see what it looks like".
   300 degrees onto -12..+12 dB in 0.5 steps, read by an indicator `line`
   whose `rotate` binds the value, and `drag.y` placing a fader cap with
   `at`; both light through `states.dragging` and emit on `on.drag_end`.
-  The LED meter beside the fader is a `points` expression over `tick`,
-  `rand` and the fader's own key, so it moves with no server at all.
+  The LED meter beside the fader is `_meter.py`'s `vu_meter` component,
+  the one audio_mixer's strips show: one `shapes` group of ten cells whose
+  level reads `tick`, `rand` and the fader's own key, so it moves with no
+  server at all.
 - `audio_mixer/` — a four-channel mixing desk on the 7" 800x480 board,
   built from components (UI-58): `channel_strip` is defined once and used
   four times, and holds `knob`, `fader` and `vu_meter` components of its

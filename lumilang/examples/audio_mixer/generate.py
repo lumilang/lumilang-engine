@@ -6,7 +6,7 @@ fader and meter are components of their own, and every key inside is scoped
 by the instance's id, so `ch1.fader.v` and `ch2.fader.v` never meet. The
 master fader is read through the global `/master.v`; the cross fader's `xf`
 reaches each strip as its `xfade` parameter, an expression. The meter is
-one component, `vu_meter`, so swapping how it draws touches one place.
+`_meter.py`'s `vu_meter` component, the one the small mixer shows too.
 """
 from pathlib import Path
 import sys
@@ -14,14 +14,9 @@ import sys
 EXAMPLES = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(EXAMPLES))
 from _common import main  # noqa: E402
+from _meter import CLASSES as METER_CLASSES, vu_meter  # noqa: E402
 
 F_LO, F_HI = -60, 10
-# Ten 4 dB cells from -40 dB; a signal 18 dB under the fader, so 0 dB reaches yellow and +10 red.
-CELLS, CELL_DB, HEADROOM = 10, 4, 22
-ZONES = (("ok", 7), ("warn", 2), ("danger", 1))
-# Noise stepping every 100 ms; `seed` keeps channels apart.
-PULSE = "8 * rand(floor(tick / 100) + seed)"
-LIT = f"clamp(floor((db + {PULSE} + {HEADROOM}) / {CELL_DB}), 0, {CELLS})"
 # `xf` runs -50 (A) to 50 (B). A: full up to the middle, fading out towards B; B the mirror.
 XFADE = {"a": {"expr": "-0.8 * max(xf, 0)"}, "b": {"expr": "0.8 * min(xf, 0)"}}
 
@@ -30,8 +25,7 @@ COMPACT_HIDES = {"compact": {"hidden": True}}
 CLASSES = {
     "strip": {"background_color": "surface_1", "border_radius": "1.5mm", "padding": "1mm"},
     "name": {"font": "label", "text_align": "center"},
-    "cell": {"width": "100%", "height": "8%", "border_radius": "0.3mm"},
-    "dim": {"background_opacity": 25},
+    **METER_CLASSES,
     "cap": {"background_color": "surface_3", "gradient_to": "surface_1", "gradient_direction": "to_bottom",
             "border_width": 1, "border_color": "outline", "border_radius": "1mm",
             "states": {"dragging": {"border_color": "accent"}}},
@@ -71,19 +65,6 @@ def fader():
             "drag": {"y": {"set": "v", "min": F_LO, "max": F_HI, "step": 0.5, "direction": "to_top"}},
             "on": {"drag_end": "v.set"}, "children": kids}
     return {"root": root}
-
-
-def vu_meter():
-    """One `shapes` widget: the level computed once per frame, and each cell lit while it is under it."""
-    zones, base = [], 0
-    for zone, n in ZONES:
-        cell = {"type": "box", "class": ["cell", {"expr": f"level > i + {base}", "else": "dim"}],
-                "style": {"background_color": zone},
-                "at": {"x": 50, "y": {"expr": f"{100 - 100 // CELLS // 2} - (i + {base}) * {100 // CELLS}"}}}
-        zones.append({"type": "repeat", "count": n, "children": [cell]})
-        base += n
-    root = {"type": "shapes", "width": "3mm", "height": "fill", "binding": {"level": {"expr": LIT}}, "children": zones}
-    return {"params": {"db": -60, "seed": 0}, "root": root}
 
 
 def channel_strip():

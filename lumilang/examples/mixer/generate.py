@@ -7,7 +7,9 @@ twelve o'clock, read by an indicator `line` whose `rotate` binds the value
 through `at` (UI-55). Both light through `states.dragging` (UI-54) and ease
 a server's value through `ease` (UI-49). The LED meter beside the fader is a
 simulated signal computed on the panel from `tick` and `rand`, scaled by
-the fader, so it moves with no server at all.
+the fader, so it moves with no server at all: `_meter.py`'s `vu_meter`
+component, the one audio_mixer's strips show (UI-58), one `shapes` widget
+that relights only the cells that changed (UI-59).
 """
 from pathlib import Path
 import sys
@@ -15,21 +17,14 @@ import sys
 EXAMPLES = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(EXAMPLES))
 from _common import main  # noqa: E402
+from _meter import CLASSES as METER_CLASSES, vu_meter  # noqa: E402
 
 # Knob: clockwise from 120 to 60 degrees, so its middle, 0 dB, is 270 - twelve o'clock.
 EQ_LO, EQ_HI, EQ_FROM, EQ_TO = -12, 12, 120, 60
 EQ_DEG = 300 / (EQ_HI - EQ_LO)
-# Fader and meter, both in dB; the meter's 14 cells are 3 dB each up to +3.
+# Fader in dB; the meter is `_meter.py`'s, its signal the fader's own reading.
 F_LO, F_HI = -60, 10
 F_MARKS = (10, 0, -10, -20, -30, -40, -50, -60)
-CELLS, CELL_DB, METER_FLOOR = 14, 3, -39
-ZONES = (("ok", 10), ("warn", 2), ("danger", 2))
-
-# A fader at 0 dB reaches yellow, +10 dB red: a kick every 500 ms decaying over
-# it, plus noise stepping every 125 ms and interpolated between steps.
-SIGNAL = ("fader - 14 + 8*pow(1 - (tick%500)/500, 2)"
-          " + 6*(rand(floor(tick/125))*(1 - (tick%125)/125) + rand(floor(tick/125) + 1)*((tick%125)/125))")
-LIT = f"clamp(floor(({SIGNAL} - {METER_FLOOR}) / {CELL_DB}), 0, {CELLS})"
 
 
 CLASSES = {
@@ -37,9 +32,9 @@ CLASSES = {
     "unit": {"color": "muted", "font": "label"},
     "legend": {"font": "caption", "color": "muted"},
     "grip": {"stroke_color": "outline", "stroke_width": 1},
-    "cell": {"width": "2.2mm", "height": "1.2mm", "border_radius": "0.3mm"},
     "cap": {"background_color": "surface_3", "gradient_to": "surface_1", "gradient_direction": "to_bottom",
             "border_width": 1, "border_color": "outline", "states": {"dragging": {"border_color": "accent"}}},
+    **METER_CLASSES,
 }
 
 
@@ -91,24 +86,9 @@ def knob():
          ]}, "LOW")
 
 
-def cell_y(base):
-    return {"expr": f"100 - ({base} + i + 0.5) * 100 / {CELLS}"}
-
-
 def meter():
-    """Lit cells, a mask over the ones above the level, then every cell dimmed in its zone's colour."""
-    def cells(ident, style):
-        out, base = [], 0
-        for zone, n in ZONES:
-            cell = {"type": "box", "id": f"{ident}_{zone}", "class": "cell", "at": {"x": 94, "y": cell_y(base)},
-                    "style": {"background_color": zone, **style}}
-            out.append({"type": "repeat", "count": n, "children": [cell]})
-            base += n
-        return out
-    mask = {"type": "line", "id": "vu_mask", "width": "3mm", "height": "100%", "at": [94, 50],
-            "style": {"stroke_color": "bg", "stroke_width": "3mm"},
-            "points": [[50, 0], {"x": 50, "y": {"expr": f"100 - {LIT} * 100 / {CELLS}"}}]}
-    return cells("lit", {}) + [mask] + cells("led", {"background_opacity": 25})
+    """The shared `vu_meter`, its signal the fader's reading, on the fader's right."""
+    return [{"type": "vu_meter", "id": "vu", "db": {"expr": "fader"}, "height": "100%", "at": [94, 50]}]
 
 
 def grip(y):
@@ -145,7 +125,7 @@ def fader():
 def build_doc():
     root = dict(type="row", width="fill", height="fill", padding="1.5mm", align="center",
                 justify="space_between", children=[knob(), fader()])
-    return dict(lumilang=1, id="mixer", classes=CLASSES, root=root)
+    return dict(lumilang=1, id="mixer", classes=CLASSES, components={"vu_meter": vu_meter()}, root=root)
 
 
 STATE = {"gain": 3.5, "fader": 0}
