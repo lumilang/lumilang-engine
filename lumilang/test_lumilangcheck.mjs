@@ -505,6 +505,31 @@ function testComponentRules() {
   if (!warns.some((x) => fc.line(x).includes("is a string here and a number by default"))) fail("a param of the wrong kind warns");
 }
 
+/* @req UI-60 - an image's source is one the device has, in a format it takes, and it says what it shows. */
+function testImageRules() {
+  const doc = (img) => ({ lumilang: 1, id: "img", root: { type: "row", children: [{ type: "image", alt: "Art", ...img }] } });
+  const RGB565 = { data: "GRIAAAIAAgAEAAAAAAAAAAAAAAA=" }, ARGB8888 = { data: "GRAAAAIAAgAIAAAAAAAAAAAAAAAAAAAAAAAAAA==" };
+  const accepted = [{ src: "play", tint: "accent" }, { src: RGB565, fit: "cover", radius: "1mm" }, { src: { $: "art" } },
+    { src: `sha256:${"0".repeat(64)}`, width: 120, height: 120 }];
+  for (const img of accepted) {
+    const found = fc.check(doc(img), { manifest: MANIFEST }).filter((f) => f.severity === "error");
+    if (found.length) fail(`image ${JSON.stringify(img)} is refused: ${found.map(fc.line).join("; ")}`);
+  }
+  const refused = (img, text, kind, what, manifest = MANIFEST) => {
+    if (!says(fc.check(doc(img), { manifest }), text, kind)) fail(`refused: ${what}`);
+  };
+  refused({ src: "rain" }, "device has no built-in image 'rain'", "capability", "an unlisted built-in");
+  refused({ src: ARGB8888 }, "device does not take ARGB8888 images", "capability", "inline data in a format the manifest lacks");
+  refused({ src: "play" }, "device does not take A8 images", "capability", "a built-in in a format the manifest lacks",
+    { ...MANIFEST, image_formats: MANIFEST.image_formats.filter((f) => f !== "A8") });
+  refused({ src: RGB565, tint: "accent" }, "`tint` colours an A8 image; this one is RGB565", "image", "`tint` on RGB565");
+  refused({ src: { data: "bm90IGFuIGltYWdlIGF0IGFsbA==" } }, "not an LVGL binary image", "image", "data that is no LVGL image");
+  refused({ src: "sha256:ABC" }, "64 lower-case hex digits", "image", "a malformed hash");
+  const noAlt = doc({ src: "play" });
+  delete noAlt.root.children[0].alt;
+  if (!kinds(fc.check(noAlt, { manifest: MANIFEST })).has("schema")) fail("refused: an image with no `alt`");
+}
+
 /* @req UI-59 - a shapes group: what it draws, what it refuses, and one widget in the count. */
 function testShapeRules() {
   const order = ["schema", "shapes", "binding", "capability", "budget", "warn"];
@@ -517,7 +542,7 @@ function testShapeRules() {
   if (fc.countNodes(meter.root) !== 2) fail(`a box holding a group of 14 cells counts ${fc.countNodes(meter.root)} widgets, want 2`);
 }
 
-const tests = [testShapeRules, testComponentRules, testSetRules, testDragRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
+const tests = [testImageRules, testShapeRules, testComponentRules, testSetRules, testDragRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
   testRepeatRules, testPercentAndGrow, testClassRules, testLayerRules, testStyleDupRule, testFontRoles, testLineShapes, testCaseFiles,
   testSchemaDepth, testNodeDispatchRefusesUnknownKind, testModels, testSwipeRules, testShorthandAndExpressionFlags,
   testStructuredFindings, testExpressionContexts, testNames, testStates];

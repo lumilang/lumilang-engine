@@ -71,3 +71,8 @@
 #define LUMILANG_MSG_66 "F66\037%s"
 #define LUMILANG_MSG_90 "F90"
 #define LUMILANG_MSG_91 "F91"
+#define LUMILANG_MSG_92 "F92"
+#define LUMILANG_MSG_93 "F93\037%u\037%u\037%u\037%u\037%u"
+#define LUMILANG_MSG_94 "F94\037%u\037%u"
+#define LUMILANG_MSG_95 "F95\037%.*s"
+#define LUMILANG_MSG_96 "F96\037%s"

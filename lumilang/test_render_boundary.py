@@ -186,6 +186,12 @@ RENDERER = [
     "panel/main/lumilang_virt.inc",
     "panel/main/lumilang_build.inc",
     "panel/main/lumilang_shapes.inc",
+    "panel/main/lumilang_image.inc",
+    # LVGLImage.py's tables, #included by lumilang_image.inc (UI-60).
+    "panel/main/images/lumilang_img_pause.c",
+    "panel/main/images/lumilang_img_play.c",
+    "panel/main/images/lumilang_img_skip_back.c",
+    "panel/main/images/lumilang_img_skip_forward.c",
     "panel/main/lumilang_screen.inc",
     "panel/main/lumilang_layer.inc",
     "panel/main/lumilang_budget.inc",

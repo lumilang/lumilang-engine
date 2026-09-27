@@ -290,6 +290,25 @@ def test_schema_matches_renderer(fail):
             fail(f"manifest.example.json does not advertise feature '{name}'")
 
 
+def test_images_agree(fail):
+    """@req UI-60 - the renderer's built-ins and formats are the manifest's, and `fit` is the schema's."""
+    src = (PANEL_MAIN / "lumilang_image.inc").read_text()
+    images, formats = (json.loads(MANIFEST.read_text()).get(k) for k in ("images", "image_formats"))
+    have = {}
+    for name, var in re.findall(r'\{ "(\w+)", &(\w+) \}', src):
+        f = dict(re.findall(r"\.(w|h|cf) = (?:LV_COLOR_FORMAT_)?(\w+),", (PANEL_MAIN / "images" / f"{var}.c").read_text()))
+        have[name] = {"w": int(f["w"]), "h": int(f["h"]), "cf": f["cf"]}
+    if have != images:
+        fail(f"lumilang_image.inc's built-ins {have} are not manifest.example.json's images {images}")
+    taken = re.findall(r"\{ LV_COLOR_FORMAT_(\w+), \d+ \}", src)
+    if sorted(taken) != sorted(formats or []):
+        fail(f"lumilang_image.inc's IMAGE_CF takes {taken}, manifest.example.json's image_formats says {formats}")
+    fits = {"contain"} | {v.lower() for v in re.findall(r"voc == LUMIVV_(\w+) \?", src)}
+    enum = set(json.loads(SCHEMA.read_text())["$defs"]["node_image"]["properties"]["fit"]["enum"])
+    if fits != enum:
+        fail(f"image_fit() reads {sorted(fits)}, $defs/node_image's fit is {sorted(enum)}")
+
+
 def test_manifest_motion_kinds_follow_the_model(fail):
     """@req UI-35 - a device advertises the kinds its class draws, no more."""
     import motion
@@ -498,7 +517,7 @@ def main():
 
     tests = (test_schema_matches_renderer, test_node_kind_gating,
              test_node_union_is_disjoint, test_style_ref_union_is_disjoint,
-             test_line_point_unions_are_disjoint,
+             test_line_point_unions_are_disjoint, test_images_agree,
              test_manifest_motion_kinds_follow_the_model, test_depth_rule,
              test_ease_slots, test_lumilangcheck_rules, test_log_numbers)
     for t in tests:

@@ -66,6 +66,7 @@ Core types in v1:
 | `scale` | A tick ring or graduated bar wrapping LVGL's own `lv_scale`, with any number of value-bound needles as flat parameters, not children (§5). |
 | `line` | An open stroke through its own `points` (§5). A primitive, not a canvas: a document states vertices relative to its own box, never a device pixel, and composes it into a higher-level shape — a gauge's ticks, a chart's gridlines — rather than drawing one bare. `lumilang/components.py` is where that composition lives. |
 | `polygon` | A closed, filled shape through its own `points` (§5), the last point joined back to the first; its outline strokes only when a class states one. |
+| `image` | A picture in the panel's own pixel format, blitted as it is, or a placeholder naming `alt` while it is not there (§5). |
 | `repeat` | Draws nothing: its children are built `count` times in its place (§6). |
 | `shapes` | One widget that draws its `box`, `polygon`, `line` and `repeat` children itself; none of them is a widget (§5). |
 
@@ -723,6 +724,41 @@ both ends of each node's own extent, not at one end, and reports the worse —
 and separately reports a ramp that passes *through* the text's own luminance,
 where the contrast reaches zero however well the two ends grade.
 
+### An image is pixels the panel already speaks
+
+```json
+{ "type": "image", "src": "play", "alt": "Play", "tint": "accent", "width": 24, "height": 24 }
+```
+
+| key | means |
+|---|---|
+| `src` | a built-in the manifest's `images` names; `{"data": "<base64>"}`, one LVGL binary image inline; `"sha256:<64 hex>"`, an image the server delivers by content hash; or a binding (`{"$": "art"}`) to any of these, so a state swaps the picture without re-sending the document. Required. |
+| `alt` | what the picture shows, in words; the placeholder draws it and the log names it. Required. |
+| `fit` | `contain` (the default: all of it, letterboxed), `cover` (all of the box, cropped), `fill` (stretched) or `none` (its own size, centred). |
+| `tint` | a colour for an `A8` image, which is a mask; `fg` when unstated. Any other format is refused a `tint`. |
+| `radius` | rounds the corners, clipping the picture, as `border_radius` rounds a box. |
+
+The panel decodes nothing: a server converts to the size and format the
+manifest's `image_formats` lists (`RGB565`, `RGB565A8`, `A8`, `I1`, `I2`, `I4`,
+uncompressed) and the panel checks the header against the bytes. Inline data
+is refused, and the placeholder drawn, when its header disagrees with its
+length or stride, when its width or height is more than twice the panel's, when
+its format is not in `image_formats`, or when holding it would leave less than
+`LUMINODE_HEAP_RESERVE` of internal RAM free (§8); the rest of the document stays
+up. The decoded copy lives as long as the widget; an inline image is the
+document's own bytes plus that copy, so it suits icons, not photographs.
+
+**The box never moves.** A side the node does not state takes the picture's
+own size when the source is there as the node is built, and 48 px when it is
+not; either way the box is fixed then. A picture that is absent, not yet
+delivered or refused draws a `surface_2` box of that size with `alt` in it and
+is counted in the report's `image_placeholders`; its arrival swaps the pixels
+in and moves no sibling. A `sha256:` source draws the placeholder until the
+delivery that PLG-95 describes exists.
+
+An `A8` icon follows the theme: `tint` is a token, so a theme change redraws
+it in the new colour from the same bytes.
+
 ### Interaction states
 
 A class, or a node's `style`, may carry a look per interaction state, the
@@ -1146,7 +1182,7 @@ every property any kind takes, so a `box` naming `needle` is refused here
 rather than only reported as ignored after the document was sent.
 
 **2 · Capability.** Every type, style key, interaction state, font role,
-colour token and action must appear in the target's manifest. A document a device cannot fully render
+colour token, action, built-in image and image format must appear in the target's manifest. A document a device cannot fully render
 is refused *before it is sent*.
 
 **3 · Budget.** Roughly 800 bytes of LVGL pool per widget, exhausting
@@ -1165,7 +1201,7 @@ for what a document spends, and says which of its rules `lumilangcheck` holds.
 ```json
 { "type": "built", "id": "home", "nodes": 14,
   "ids": ["temp", "plus", "minus"],
-  "unknown_types": [], "ignored_props": [] }
+  "unknown_types": [], "ignored_props": [], "image_placeholders": [] }
 ```
 
 The server compares against what it sent. `DEV-5`, generalised: "rendered"

@@ -251,6 +251,10 @@ typedef struct {
     uint32_t tick;
 } ctx_t;
 
+/* Defined in lumilang_image.inc, and in lumilang.c. @req UI-60 */
+static void image_build(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t wv, lumiv_t hv, int32_t *w, int32_t *h);
+static uint64_t fingerprint(const char *, size_t);
+
 /* Defined in lumilang_shapes.inc. @req UI-59 */
 static bool shapes_bind_lookup(const struct shapes_s *g, const char *name, unsigned len, double *v);
 static const lumiexpr_t *shapes_expr(const struct shapes_s *g, uint16_t h);

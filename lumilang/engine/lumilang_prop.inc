@@ -292,6 +292,7 @@ typedef enum {
     LUMIP_VERB,        /* structural: a bound `emit` must resolve to the same verb, @req UI-57 */
     LUMIP_COND,        /* structural: this must resolve the same way again      */
     LUMIP_SHAPES,      /* a `shapes` group, updated as one, @req UI-59          */
+    LUMIP_IMAGE,       /* an image's bound `src`; anim_target holds `alt`, @req UI-60 */
 } lumip_kind_t;
 
 /* A BARE HANDLE, the one place a handle travels without its array, sound

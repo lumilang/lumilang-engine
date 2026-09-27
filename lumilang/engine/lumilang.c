@@ -62,6 +62,7 @@ static const char *TAG = "lumilang";
 #include "lumilang_virt.inc"
 #include "lumilang_build.inc"
 #include "lumilang_shapes.inc"
+#include "lumilang_image.inc"
 #include "lumilang_screen.inc"
 #include "lumilang_layer.inc"
 #include "lumilang_budget.inc"
@@ -628,6 +629,10 @@ static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
 {
     lumiv_t binding = lumiv_of(s_doc_owned, e->binding);
     switch (e->kind) {
+    case LUMIP_IMAGE:
+        *moved += image_patch(e->obj, image_src(c, binding),
+                              lumiv_of(s_doc_owned, (uint16_t) e->anim_target));
+        break;
     case LUMIP_TEXT:
     case LUMIP_TEXT_SUB:
         patch_text_value(e, entry_bound(e, c, binding), moved);

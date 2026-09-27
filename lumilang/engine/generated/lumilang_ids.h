@@ -158,7 +158,12 @@ enum lumilang_key {
     LUMIK_COMPONENTS                = 144,   /* "components" */
     LUMIK_PARAMS                    = 145,   /* "params" */
     LUMIK_PARAM                     = 146,   /* "param" */
-    LUMIK__COUNT = 147,
+    LUMIK_SRC                       = 147,   /* "src" */
+    LUMIK_ALT                       = 148,   /* "alt" */
+    LUMIK_FIT                       = 149,   /* "fit" */
+    LUMIK_TINT                      = 150,   /* "tint" */
+    LUMIK_DATA                      = 151,   /* "data" */
+    LUMIK__COUNT = 152,
 };
 
 /* A value drawn from a closed vocabulary the schema states, or
@@ -270,14 +275,17 @@ enum lumilang_value {
     LUMIVV_OUTWARD                  = 102,   /* "outward" */
     LUMIVV_INWARD                   = 103,   /* "inward" */
     LUMIVV_SHAPES                   = 104,   /* "shapes" */
+    LUMIVV_IMAGE                    = 105,   /* "image" */
+    LUMIVV_CONTAIN                  = 106,   /* "contain" */
+    LUMIVV_COVER                    = 107,   /* "cover" */
 
     /* The value syntaxes that are not words. `luminode.c` decodes
      * these by hand; there is no generated automaton. */
-    LUMIVV_PX                       = 105,   /* a bare integer: device pixels */
-    LUMIVV_MM                       = 106,   /* millimetres, "14mm" or "1.5mm" */
-    LUMIVV_PCT                      = 107,   /* per cent of the parent, 1..100 */
-    LUMIVV_HEX                      = 108,   /* #rrggbb */
-    LUMIVV__COUNT = 109,
+    LUMIVV_PX                       = 108,   /* a bare integer: device pixels */
+    LUMIVV_MM                       = 109,   /* millimetres, "14mm" or "1.5mm" */
+    LUMIVV_PCT                      = 110,   /* per cent of the parent, 1..100 */
+    LUMIVV_HEX                      = 111,   /* #rrggbb */
+    LUMIVV__COUNT = 112,
 };
 
 /* What a key's value syntax may be, beyond its vocabulary of words.
@@ -290,10 +298,10 @@ enum lumilang_value {
 
 /* What the generator found in the schema. A test asserts these, so
  * a schema that grows a key without a regeneration is caught. */
-#define LUMILANG_N_KEYS      145
-#define LUMILANG_N_VALUES    104
+#define LUMILANG_N_KEYS      150
+#define LUMILANG_N_VALUES    107
 #define LUMILANG_N_PATTERNS  6
-#define LUMILANG_N_VOCABS    26
+#define LUMILANG_N_VOCABS    27
 /* The value syntaxes that are not words: LUMIVV_PX/MM/PCT/HEX. */
 #define LUMILANG_N_SYNTAXES  4
 

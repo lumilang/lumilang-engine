@@ -1548,6 +1548,7 @@ static const struct {
     { LUMIVV_SCALE, NK_VALUE, FLOW_NONE, lv_scale_create },
     { LUMIVV_LINE, NK_VALUE, FLOW_NONE, lv_obj_create },
     { LUMIVV_POLYGON, NK_VALUE, FLOW_NONE, lv_obj_create },
+    { LUMIVV_IMAGE, NK_VALUE, FLOW_NONE, lv_image_create },   /* @req UI-60 */
     { LUMIVV_SHAPES, NK_CONTAINER | NK_HOSTS, FLOW_SHAPES, lv_obj_create },
 };
 
@@ -1916,6 +1917,7 @@ static void apply_size(ctx_t *c, lv_obj_t *o, lumiv_t node, int t, const node_ki
     int32_t w = resolve_size(c, o, wv, true, w_fill && (w_is_main || fill_is_cell), wd);
     int32_t h = resolve_size(c, o, hv, false, h_fill && (h_is_main || fill_is_cell), hd);
     kind_size_default(t, wv, hv, &w, &h);
+    if (t == LUMIVV_IMAGE) image_build(c, o, node, wv, hv, &w, &h);
     lv_obj_set_size(o, w, h);
     if (is_shape(t)) build_line_shape(c, o, node, t == LUMIVV_POLYGON);
 

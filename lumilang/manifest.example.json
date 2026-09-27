@@ -25,6 +25,7 @@
     "scale",
     "line",
     "polygon",
+    "image",
     "repeat",
     "shapes"
   ],
@@ -79,6 +80,36 @@
     "water",
     "grass",
     "light"
+  ],
+  "images": {
+    "pause": {
+      "w": 24,
+      "h": 24,
+      "cf": "A8"
+    },
+    "play": {
+      "w": 24,
+      "h": 24,
+      "cf": "A8"
+    },
+    "skip_back": {
+      "w": 24,
+      "h": 24,
+      "cf": "A8"
+    },
+    "skip_forward": {
+      "w": 24,
+      "h": 24,
+      "cf": "A8"
+    }
+  },
+  "image_formats": [
+    "RGB565",
+    "RGB565A8",
+    "A8",
+    "I1",
+    "I2",
+    "I4"
   ],
   "style_keys": [
     "background_color",

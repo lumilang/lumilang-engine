@@ -37,6 +37,7 @@ typedef struct {
     int  motion_declared;             /* `motion` nodes: declared, not yet drawn */
     int  layers;                      /* document layers built on the top layer */
     int  truncated;                   /* `each` items past the declared max, dropped and logged */
+    int  image_placeholders;          /* images drawn as their `alt`: absent, pending or refused */
     char classes[64];                 /* the size classes this device resolved */
     int  err_line, err_col;           /* where a refused document broke; 0 when it parsed */
 } lumilang_report_t;
