@@ -50,6 +50,10 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
   rules, `--help` its flags. `check()` returns structured findings; it shares
   `lumiexpr.js` (grammar, and which names an expression reads where),
   `lumilangwalk.js` (the document walk) and `lumilangnames.js` with tools/lumilang-lsp.
+- `lumilangexpand.js` — writes a document's components out per instance, as
+  `panel/main/lumilang_expand.inc` does before the renderer reads a tree;
+  lumilangcheck checks the written-out document and places each finding on its
+  source (`panel/test/test_lumilang_expand.py` holds the two equal, UI-58).
 - `uicheck.py` — grades a laid-out tree dump (the `@@W` dump from `espsim
   tree` / `harness.py`) against TOUCH.md's rules, in mm via the dpi carried
   in the dump (150 if absent). TOUCH.md's numbers assume the bench

@@ -436,7 +436,7 @@ def test_node_union_is_disjoint(fail):
     for path in corpus:
         doc = json.loads(path.read_text())
         unknown = [n.get("type") for n in document_nodes(doc)
-                   if n.get("type") not in kinds]
+                   if n.get("type") not in kinds and n.get("type") not in doc.get("components", {})]
         if unknown:
             fail(f"{path.relative_to(ROOT)} has node kinds outside dispatch: "
                  f"{unknown}")

@@ -35,6 +35,7 @@ onto something else.
 | `lumilang` | required | Format version. A device rejects a major version it does not know. |
 | `id` | required | Document name. Stable; used for caching, navigation and reporting. |
 | `classes` | optional | Named property bundles, defined once and referenced by nodes. |
+| `components` | optional | Named node trees, defined once and used as nodes (§6, Components). |
 | `root` | required | The node tree. |
 | `on` | optional | Document-level actions: `swipe` (§7). |
 
@@ -1006,6 +1007,58 @@ The budget (§8) still counts the template once per `limit`: until the renderer
 builds windows rather than lists, that is what the pool sees, and
 under-counting would exhaust it silently (`CAP-1`). `UI-15` carries which
 half has landed.
+
+### Components
+
+A component is a node tree defined once and used as a node, any number of
+times (`UI-58`). The instance is a node whose `type` is the component's
+name:
+
+```json
+"components": { "channel_strip": {
+  "params": { "label": null, "range": 100 },
+  "root": { "type": "col", "children": [
+    { "type": "label", "text": { "param": "label" } },
+    { "type": "box", "id": "fader", "height": "fill",
+      "drag": { "y": { "set": "gain", "max": { "param": "range" }, "direction": "to_top" } },
+      "on": { "drag_end": "gain.set" },
+      "children": [ { "type": "box", "height": { "expr": "gain / range * 100%" } } ] } ] } } },
+"root": { "type": "row", "children": [
+  { "type": "channel_strip", "id": "ch1", "label": "CH 1", "grow": 1 },
+  { "type": "channel_strip", "id": "ch2", "label": "CH 2", "grow": 1 } ] }
+```
+
+- **`params`** declares every parameter with its default; `null` makes it
+  required. `{"param": "label"}` stands for its value anywhere in the body,
+  and a bare parameter name in an `expr` reads it. A parameter's value is
+  read in the *instance's* scope, so `"master": {"$": "master"}` passes a
+  global key in.
+- **An instance** needs an `id`. `width`, `height`, `min_*`, `max_*`, `grow`,
+  `span`, `at`, `hidden` and `when` place its root; every other key is a
+  parameter. A component is not named like a core type.
+- **Every name reaching state or the server is scoped `<id>.`**: inside
+  `ch1`, a `$`, a name in an `expr`, a drag part's or `set` action's key and
+  a repeat's or `each`'s array are `ch1.gain`; an `emit` (and the string
+  short form) is `ch1.gain.set`, so a drag report's `from` is `ch1.gain`.
+  Not scoped: `i`/`total`/`tick`, a repeat's `binding` names, an `each`
+  item's `.key`, a `nav` target. **`/gain` is the global key**, in any of
+  those places (`gain * /master`); outside a component it is refused.
+- **Ids are scoped the same way**: the root takes the instance's id (`ch1`),
+  an inner id becomes `ch1.fader`; a definition's root states none. A name
+  in an `expr` is at most 15 bytes scoped, so keep instance ids short.
+  **Classes stay shared**: a class is paint, never state; a per-instance
+  look is a parameter into `class` or `style`.
+- **Components nest**: prefixes join (`ch1.eq.lo`), at most 8 deep, never
+  recursively.
+- **A repeat of an instance** is unrolled: copy *i* has id `<id>_<i>`, and
+  `i`/`total` are numbers in its parameters (a body sees only its own
+  repeats). Such a repeat takes no `binding`; an instance is never an `each`
+  template, which would undo the virtualisation.
+
+The renderer never sees a component: the parsed tree is written out once
+per instance, through the parser and its limits, before it is costed or
+built, so the budget, the report, the dump and every id are the expanded
+document's. An instance costs what the same nodes written out cost.
 
 ## 7. Actions
 

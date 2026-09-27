@@ -298,6 +298,8 @@ DOUBLE = [
     "panel/test/test_lumilang_action.c",
     "panel/test/test_lumilang_dev3.c",
     "panel/test/test_lumilang_repeat.c",
+    # UI-58: the same by_id() and rebuild-vs-patch questions of two component instances.
+    "panel/test/test_lumilang_expand.c",
     # start()/broke()/passed()/world()/by_id()/render()/rebuilt() - the
     # harness test_lumilang_dev3.c and test_lumilang_repeat.c share rather than
     # each carrying its own copy (copycheck/jscpd caught the duplicate).

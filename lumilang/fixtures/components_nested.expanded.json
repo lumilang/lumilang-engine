@@ -1,0 +1,214 @@
+{
+  "lumilang": 1,
+  "id": "components_nested",
+  "root": {
+    "type": "row",
+    "gap": "2mm",
+    "children": [
+      {
+        "type": "col",
+        "gap": "1mm",
+        "children": [
+          {
+            "type": "label",
+            "id": "a.title",
+            "text": "A"
+          },
+          {
+            "type": "box",
+            "width": "12mm",
+            "height": "12mm",
+            "drag": {
+              "angle": {
+                "set": "a.gain.v",
+                "min": 0,
+                "max": 60,
+                "min_angle": 135,
+                "max_angle": 45
+              }
+            },
+            "on": {
+              "drag_end": "a.gain.v.set"
+            },
+            "children": [
+              {
+                "type": "arc",
+                "id": "a.gain.ring",
+                "width": "fill",
+                "height": "fill",
+                "value": {
+                  "$": "a.gain.v",
+                  "min": 0,
+                  "max": 60
+                }
+              },
+              {
+                "type": "label",
+                "id": "a.gain.cap",
+                "text": "A",
+                "at": [
+                  50,
+                  50
+                ]
+              }
+            ],
+            "id": "a.gain"
+          },
+          {
+            "type": "box",
+            "width": "12mm",
+            "height": "12mm",
+            "drag": {
+              "angle": {
+                "set": "a.pan.v",
+                "min": 0,
+                "max": 100,
+                "min_angle": 135,
+                "max_angle": 45
+              }
+            },
+            "on": {
+              "drag_end": "a.pan.v.set"
+            },
+            "children": [
+              {
+                "type": "arc",
+                "id": "a.pan.ring",
+                "width": "fill",
+                "height": "fill",
+                "value": {
+                  "$": "a.pan.v",
+                  "min": 0,
+                  "max": 100
+                }
+              },
+              {
+                "type": "label",
+                "id": "a.pan.cap",
+                "text": "PAN",
+                "at": [
+                  50,
+                  50
+                ]
+              }
+            ],
+            "id": "a.pan"
+          },
+          {
+            "type": "label",
+            "id": "a.sum",
+            "text": {
+              "$": "a.gain.v"
+            },
+            "hidden": {
+              "expr": "a.pan.v > a.gain.v"
+            }
+          }
+        ],
+        "id": "a"
+      },
+      {
+        "type": "col",
+        "gap": "1mm",
+        "children": [
+          {
+            "type": "label",
+            "id": "b.title",
+            "text": "CH"
+          },
+          {
+            "type": "box",
+            "width": "12mm",
+            "height": "12mm",
+            "drag": {
+              "angle": {
+                "set": "b.gain.v",
+                "min": 0,
+                "max": 60,
+                "min_angle": 135,
+                "max_angle": 45
+              }
+            },
+            "on": {
+              "drag_end": "b.gain.v.set"
+            },
+            "children": [
+              {
+                "type": "arc",
+                "id": "b.gain.ring",
+                "width": "fill",
+                "height": "fill",
+                "value": {
+                  "$": "b.gain.v",
+                  "min": 0,
+                  "max": 60
+                }
+              },
+              {
+                "type": "label",
+                "id": "b.gain.cap",
+                "text": "CH",
+                "at": [
+                  50,
+                  50
+                ]
+              }
+            ],
+            "id": "b.gain"
+          },
+          {
+            "type": "box",
+            "width": "12mm",
+            "height": "12mm",
+            "drag": {
+              "angle": {
+                "set": "b.pan.v",
+                "min": 0,
+                "max": 100,
+                "min_angle": 135,
+                "max_angle": 45
+              }
+            },
+            "on": {
+              "drag_end": "b.pan.v.set"
+            },
+            "children": [
+              {
+                "type": "arc",
+                "id": "b.pan.ring",
+                "width": "fill",
+                "height": "fill",
+                "value": {
+                  "$": "b.pan.v",
+                  "min": 0,
+                  "max": 100
+                }
+              },
+              {
+                "type": "label",
+                "id": "b.pan.cap",
+                "text": "PAN",
+                "at": [
+                  50,
+                  50
+                ]
+              }
+            ],
+            "id": "b.pan"
+          },
+          {
+            "type": "label",
+            "id": "b.sum",
+            "text": {
+              "$": "b.gain.v"
+            },
+            "hidden": {
+              "expr": "b.pan.v > b.gain.v"
+            }
+          }
+        ],
+        "id": "b"
+      }
+    ]
+  }
+}

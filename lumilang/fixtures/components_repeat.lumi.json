@@ -1,0 +1,64 @@
+{
+  "lumilang": 1,
+  "id": "components_repeat",
+  "components": {
+    "cell": {
+      "params": {
+        "n": 0,
+        "label": ""
+      },
+      "root": {
+        "type": "col",
+        "width": "fill",
+        "children": [
+          {
+            "type": "label",
+            "id": "t",
+            "text": {
+              "param": "label"
+            }
+          },
+          {
+            "type": "box",
+            "id": "lvl",
+            "width": "fill",
+            "height": {
+              "expr": "v * 2 + n"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "root": {
+    "type": "row",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+      {
+        "type": "repeat",
+        "count": 3,
+        "children": [
+          {
+            "type": "cell",
+            "id": "ch",
+            "n": {
+              "expr": "i * 10 + total"
+            },
+            "label": {
+              "$": "title"
+            },
+            "grow": 1
+          },
+          {
+            "type": "box",
+            "id": "gap",
+            "width": {
+              "expr": "2 + i"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

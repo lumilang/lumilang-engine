@@ -34,6 +34,13 @@ static bool lumiexpr_is_alpha(char c)
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
 }
 static bool lumiexpr_is_alnum(char c) { return lumiexpr_is_digit(c) || lumiexpr_is_alpha(c); }
+/* A name's end: letters, digits, `_`, and a `.` before a letter, which joins
+ * a component's scoped name (UI-58). */
+static const char *lumiexpr_name_end(const char *p, const char *end)
+{
+    while (p < end && (lumiexpr_is_alnum(*p) || (*p == '.' && p + 1 < end && lumiexpr_is_alpha(p[1])))) p++;
+    return p;
+}
 static bool lumiexpr_is_space(char c)
 {
     return c == ' ' || c == '\t' || c == '\n' || c == '\r';
@@ -266,7 +273,7 @@ static bool lumiexpr_intern_name(lumiexpr_parser_t *ps, const char *start, unsig
 static bool lumiexpr_parse_ident(lumiexpr_parser_t *ps)
 {
     const char *start = ps->p;
-    while (ps->p < ps->end && lumiexpr_is_alnum(*ps->p)) ps->p++;
+    ps->p = lumiexpr_name_end(ps->p, ps->end);
     unsigned len = (unsigned) (ps->p - start);
 
     if (lumiexpr_peek(ps) == '(') {

@@ -1,0 +1,263 @@
+{
+  "lumilang": 1,
+  "id": "components_scope",
+  "classes": {
+    "strip": {
+      "background_color": "surface_1"
+    },
+    "loud": {
+      "background_color": "surface_2"
+    },
+    "lit": {
+      "background_color": "accent"
+    },
+    "key": {
+      "background_color": "surface_2",
+      "states": {
+        "pressed": {
+          "background_color": "surface_3"
+        }
+      }
+    }
+  },
+  "root": {
+    "type": "row",
+    "width": "fill",
+    "height": "fill",
+    "gap": "2mm",
+    "children": [
+      {
+        "type": "col",
+        "class": "strip",
+        "width": "fill",
+        "height": "fill",
+        "gap": "1mm",
+        "hidden": {
+          "$": "ch1.gone",
+          "eq": 1
+        },
+        "children": [
+          {
+            "type": "label",
+            "id": "ch1.name",
+            "text": "CH 1"
+          },
+          {
+            "type": "bar",
+            "id": "ch1.meter",
+            "value": {
+              "$": "ch1.level"
+            }
+          },
+          {
+            "type": "box",
+            "id": "ch1.fader",
+            "width": "fill",
+            "height": "fill",
+            "drag": {
+              "y": {
+                "set": "ch1.gain",
+                "min": 0,
+                "max": 100,
+                "direction": "to_top"
+              }
+            },
+            "on": {
+              "drag_end": "ch1.gain.set"
+            },
+            "children": [
+              {
+                "type": "box",
+                "id": "ch1.fill",
+                "width": "fill",
+                "class": "lit",
+                "height": {
+                  "expr": "max(ch1.gain, 1) / (100) * 100% * master"
+                }
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "id": "ch1.mute",
+            "class": "key",
+            "height": "7mm",
+            "checked": {
+              "$": "ch1.muted"
+            },
+            "on": {
+              "tap": {
+                "set": {
+                  "ch1.muted": 1
+                }
+              },
+              "hold": "mixer.save"
+            },
+            "children": [
+              {
+                "type": "label",
+                "text": "M"
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "height": "7mm",
+            "children": [
+              {
+                "type": "repeat",
+                "count": 3,
+                "binding": {
+                  "lv": {
+                    "$": "ch1.leds"
+                  }
+                },
+                "children": [
+                  {
+                    "type": "box",
+                    "id": "ch1.led",
+                    "width": "2mm",
+                    "height": {
+                      "expr": "lv * 2 + i"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "id": "ch1",
+        "grow": 1
+      },
+      {
+        "type": "col",
+        "class": "loud",
+        "width": "fill",
+        "height": "fill",
+        "gap": "1mm",
+        "hidden": {
+          "$": "ch2.gone",
+          "eq": 1
+        },
+        "children": [
+          {
+            "type": "label",
+            "id": "ch2.name",
+            "text": "CH 2"
+          },
+          {
+            "type": "bar",
+            "id": "ch2.meter",
+            "value": {
+              "$": "bus"
+            }
+          },
+          {
+            "type": "box",
+            "id": "ch2.fader",
+            "width": "fill",
+            "height": "fill",
+            "drag": {
+              "y": {
+                "set": "ch2.gain",
+                "min": 0,
+                "max": 50,
+                "direction": "to_top"
+              }
+            },
+            "on": {
+              "drag_end": "ch2.gain.set"
+            },
+            "children": [
+              {
+                "type": "box",
+                "id": "ch2.fill",
+                "width": "fill",
+                "class": "lit",
+                "height": {
+                  "expr": "max(ch2.gain, 1) / (50) * 100% * master"
+                }
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "id": "ch2.mute",
+            "class": "key",
+            "height": "7mm",
+            "checked": {
+              "$": "ch2.muted"
+            },
+            "on": {
+              "tap": {
+                "set": {
+                  "ch2.muted": 1
+                }
+              },
+              "hold": "mixer.save"
+            },
+            "children": [
+              {
+                "type": "label",
+                "text": "M"
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "height": "7mm",
+            "children": [
+              {
+                "type": "repeat",
+                "count": 3,
+                "binding": {
+                  "lv": {
+                    "$": "ch2.leds"
+                  }
+                },
+                "children": [
+                  {
+                    "type": "box",
+                    "id": "ch2.led",
+                    "width": "2mm",
+                    "height": {
+                      "expr": "lv * 2 + i"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "id": "ch2",
+        "grow": 2
+      }
+    ]
+  },
+  "layers": [
+    {
+      "id": "sheet",
+      "anchor": "bottom",
+      "dismiss": "tap_outside",
+      "hidden": {
+        "$": "sheet_open",
+        "eq": 0
+      },
+      "on": {
+        "dismiss": {
+          "emit": "sheet.close"
+        }
+      },
+      "root": {
+        "type": "label",
+        "text": "Solo",
+        "hidden": {
+          "$": "note.quiet",
+          "eq": 1
+        },
+        "id": "note",
+        "height": "10mm"
+      }
+    }
+  ]
+}

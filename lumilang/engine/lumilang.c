@@ -64,6 +64,7 @@ static const char *TAG = "lumilang";
 #include "lumilang_screen.inc"
 #include "lumilang_layer.inc"
 #include "lumilang_budget.inc"
+#include "lumilang_expand.inc"
 
 /* A sheet's container is themed exactly like a screen. */
 static void style_ground(lv_obj_t *o)
@@ -124,12 +125,23 @@ static uint64_t fingerprint(const char *text, size_t len)
 }
 
 /* A parsed tree, however it arrived, checked and costed before anything is
- * drawn; `doc` is the parsed_t's from here, freed on refusal.
- * @req CAP-1 @req FMT-2 */
+ * drawn, its components written out first; `doc` is the parsed_t's from
+ * here, freed on refusal. @req CAP-1 @req FMT-2 @req UI-58 */
 static esp_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
                            const char *state_json, parsed_t *p)
 {
     memset(p, 0, sizeof(*p));
+    int xerr;
+    luminode_doc_t *wide = lumilang_expand(tree, &xerr);
+    if (wide) {
+        luminode_free(tree);
+        tree = wide;
+    } else if (xerr != LUMINODE_OK) {
+        LUMILOG(E, 66, "refusing the document: its components written out were refused: %s",
+             luminode_strerror((luminode_err_t) xerr));
+        luminode_free(tree);
+        return xerr == LUMINODE_E_NOMEM ? ESP_ERR_NO_MEM : ESP_ERR_INVALID_SIZE;
+    }
     p->doc = tree;
     p->doc_len = len;
     p->doc_fingerprint = fp;

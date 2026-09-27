@@ -1,0 +1,116 @@
+{
+  "lumilang": 1,
+  "id": "components_nested",
+  "components": {
+    "knob": {
+      "params": {
+        "label": "",
+        "top": 100,
+        "key": "v"
+      },
+      "root": {
+        "type": "box",
+        "width": "12mm",
+        "height": "12mm",
+        "drag": {
+          "angle": {
+            "set": {
+              "param": "key"
+            },
+            "min": 0,
+            "max": {
+              "param": "top"
+            },
+            "min_angle": 135,
+            "max_angle": 45
+          }
+        },
+        "on": {
+          "drag_end": "v.set"
+        },
+        "children": [
+          {
+            "type": "arc",
+            "id": "ring",
+            "width": "fill",
+            "height": "fill",
+            "value": {
+              "$": "v",
+              "min": 0,
+              "max": {
+                "param": "top"
+              }
+            }
+          },
+          {
+            "type": "label",
+            "id": "cap",
+            "text": {
+              "param": "label"
+            },
+            "at": [
+              50,
+              50
+            ]
+          }
+        ]
+      }
+    },
+    "strip": {
+      "params": {
+        "name": "CH"
+      },
+      "root": {
+        "type": "col",
+        "gap": "1mm",
+        "children": [
+          {
+            "type": "label",
+            "id": "title",
+            "text": {
+              "param": "name"
+            }
+          },
+          {
+            "type": "knob",
+            "id": "gain",
+            "label": {
+              "param": "name"
+            },
+            "top": 60
+          },
+          {
+            "type": "knob",
+            "id": "pan",
+            "label": "PAN"
+          },
+          {
+            "type": "label",
+            "id": "sum",
+            "text": {
+              "$": "gain.v"
+            },
+            "hidden": {
+              "expr": "pan.v > gain.v"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "root": {
+    "type": "row",
+    "gap": "2mm",
+    "children": [
+      {
+        "type": "strip",
+        "id": "a",
+        "name": "A"
+      },
+      {
+        "type": "strip",
+        "id": "b"
+      }
+    ]
+  }
+}

@@ -1,0 +1,204 @@
+{
+  "lumilang": 1,
+  "id": "components_scope",
+  "classes": {
+    "strip": {
+      "background_color": "surface_1"
+    },
+    "loud": {
+      "background_color": "surface_2"
+    },
+    "lit": {
+      "background_color": "accent"
+    },
+    "key": {
+      "background_color": "surface_2",
+      "states": {
+        "pressed": {
+          "background_color": "surface_3"
+        }
+      }
+    }
+  },
+  "components": {
+    "channel_strip": {
+      "params": {
+        "label": null,
+        "range": 100,
+        "tint": "strip",
+        "lvl": {
+          "$": "level"
+        }
+      },
+      "root": {
+        "type": "col",
+        "class": {
+          "param": "tint"
+        },
+        "width": "fill",
+        "height": "fill",
+        "gap": "1mm",
+        "hidden": {
+          "$": "gone",
+          "eq": 1
+        },
+        "children": [
+          {
+            "type": "label",
+            "id": "name",
+            "text": {
+              "param": "label"
+            }
+          },
+          {
+            "type": "bar",
+            "id": "meter",
+            "value": {
+              "param": "lvl"
+            }
+          },
+          {
+            "type": "box",
+            "id": "fader",
+            "width": "fill",
+            "height": "fill",
+            "drag": {
+              "y": {
+                "set": "gain",
+                "min": 0,
+                "max": {
+                  "param": "range"
+                },
+                "direction": "to_top"
+              }
+            },
+            "on": {
+              "drag_end": "gain.set"
+            },
+            "children": [
+              {
+                "type": "box",
+                "id": "fill",
+                "width": "fill",
+                "class": "lit",
+                "height": {
+                  "expr": "max(gain, 1) / range * 100% * /master"
+                }
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "id": "mute",
+            "class": "key",
+            "height": "7mm",
+            "checked": {
+              "$": "muted"
+            },
+            "on": {
+              "tap": {
+                "set": {
+                  "muted": 1
+                }
+              },
+              "hold": "/mixer.save"
+            },
+            "children": [
+              {
+                "type": "label",
+                "text": "M"
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "height": "7mm",
+            "children": [
+              {
+                "type": "repeat",
+                "count": 3,
+                "binding": {
+                  "lv": {
+                    "$": "leds"
+                  }
+                },
+                "children": [
+                  {
+                    "type": "box",
+                    "id": "led",
+                    "width": "2mm",
+                    "height": {
+                      "expr": "lv * 2 + i"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "tag": {
+      "params": {
+        "text": ""
+      },
+      "root": {
+        "type": "label",
+        "text": {
+          "param": "text"
+        },
+        "hidden": {
+          "$": "quiet",
+          "eq": 1
+        }
+      }
+    }
+  },
+  "root": {
+    "type": "row",
+    "width": "fill",
+    "height": "fill",
+    "gap": "2mm",
+    "children": [
+      {
+        "type": "channel_strip",
+        "id": "ch1",
+        "label": "CH 1",
+        "grow": 1
+      },
+      {
+        "type": "channel_strip",
+        "id": "ch2",
+        "label": "CH 2",
+        "range": 50,
+        "tint": "loud",
+        "lvl": {
+          "$": "bus"
+        },
+        "grow": 2
+      }
+    ]
+  },
+  "layers": [
+    {
+      "id": "sheet",
+      "anchor": "bottom",
+      "dismiss": "tap_outside",
+      "hidden": {
+        "$": "sheet_open",
+        "eq": 0
+      },
+      "on": {
+        "dismiss": {
+          "emit": "sheet.close"
+        }
+      },
+      "root": {
+        "type": "tag",
+        "id": "note",
+        "text": "Solo",
+        "height": "10mm"
+      }
+    }
+  ]
+}

@@ -470,7 +470,42 @@ function testSetRules() {
   if (!found({ set: { sp: { expr: "sp + i" } } }).some((f) => /read once, at the tap/.test(f.message))) fail("a set expression reading `i` is refused");
 }
 
-const tests = [testSetRules, testDragRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
+/* @req UI-58 */
+function testComponentRules() {
+  const strip = { params: { label: null, top: 100 }, root: { type: "col", children: [
+    { type: "label", id: "name", text: { param: "label" } },
+    { type: "box", id: "bar", width: "fill", height: { expr: "gain / top * 100%" } }] } };
+  const doc = (root, comps = { strip }) => ({ lumilang: 1, id: "c", components: comps, root });
+  const use = (extra = {}) => ({ type: "strip", id: "ch1", label: "CH 1", ...extra });
+  const errs = (d) => fc.check(d, { manifest: MANIFEST }).filter((f) => f.severity === "error");
+  const two = doc({ type: "row", children: [use(), use({ id: "ch2", top: 50 })] });
+  if (errs(two).length) fail(`two instances are sendable: ${JSON.stringify(errs(two))}`);
+  const refused = (d, text, why) => { if (!errs(d).some((f) => fc.line(f).includes(text))) fail(`refused: ${why}: ${JSON.stringify(errs(d))}`); };
+  refused(doc(use({ colour: "red" })), "`colour` is not a parameter of 'strip'", "an unknown param");
+  refused(doc({ type: "strip", id: "ch1" }), "'strip' needs `label`", "a required param missing");
+  refused(doc({ type: "strip", label: "x" }), "an instance needs an `id`", "an instance without an id");
+  refused(doc(use(), { strip, label: strip }), "is a core node type", "a component named like a core type");
+  refused(doc(use(), { strip: { root: { type: "col", children: [{ type: "strip", id: "again" }] } } }), "uses itself", "recursion");
+  refused(doc(use(), { strip: { ...strip, root: { ...strip.root, id: "x" } } }), "states no id", "a definition's root with an id");
+  refused(doc({ type: "row", children: [{ type: "repeat", count: 2, binding: { v: { $: "vs" } }, children: [use()] }] }),
+    "takes no `binding`", "binding on a repeat of an instance");
+  refused(doc({ type: "col", each: { $: "rows" }, children: [use()] }), "never an `each` template", "an instance as an each template");
+  refused(doc({ type: "row", children: [{ type: "repeat", count: 2, children: [{ type: "col", children: [{ type: "repeat", count: 2, children: [use()] }] }] }] }),
+    "a repeat does not nest", "a repeat of an instance inside a repeat");
+  refused(doc({ type: "label", text: { $: "/master" } }), "names a global key from inside a component", "/key outside a component");
+  if (!errs({ lumilang: 1, id: "p", root: { type: "label", text: { $: "/master" } } }).length) fail("refused: /key in a document without components");
+  refused(doc({ type: "label", text: { param: "label" } }), "outside every component", "param outside a component");
+  refused(doc(use(), { strip: { ...strip, root: { ...strip.root, children: [{ type: "label", text: { param: "nope" } }] } } }),
+    "has no parameter `nope`", "a param the component does not declare");
+  // A finding inside a body lands on the definition and names the instance.
+  const bad = doc(use(), { strip: { ...strip, root: { ...strip.root, children: [{ type: "label", text: "x", on: { tap: { nav: 3 } } }] } } });
+  const f = errs(bad)[0];
+  if (!f || !f.path.startsWith("components/strip/root") || !f.where.includes("(in ch1)")) fail(`a body's finding is placed on its definition: ${JSON.stringify(f)}`);
+  const warns = fc.check(doc(use({ top: "tall" })), { manifest: MANIFEST }).filter((x) => x.severity === "warning");
+  if (!warns.some((x) => fc.line(x).includes("is a string here and a number by default"))) fail("a param of the wrong kind warns");
+}
+
+const tests = [testComponentRules, testSetRules, testDragRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
   testRepeatRules, testPercentAndGrow, testClassRules, testLayerRules, testStyleDupRule, testFontRoles, testLineShapes, testCaseFiles,
   testSchemaDepth, testNodeDispatchRefusesUnknownKind, testModels, testSwipeRules, testShorthandAndExpressionFlags,
   testStructuredFindings, testExpressionContexts, testNames, testStates];
