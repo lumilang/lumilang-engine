@@ -12,10 +12,7 @@
       {
         "type": "label",
         "id": "title",
-        "style": {
-          "font": "title",
-          "color": "fg"
-        },
+        "style": { "font": "title", "color": "fg" },
         "text": "Tank"
       },
       {
@@ -24,43 +21,26 @@
           {
             "type": "polygon",
             "points": [
-              [
-                0,
-                100
-              ],
+              [0, 100],
               {
                 "repeat": {
                   "count": 8,
-                  "x": {
-                    "expr": "i/(total-1)*100"
-                  },
-                  "y": {
-                    "expr": "100% - tank_l*100% - 4%*sin(progress*360 + i*51)"
-                  },
+                  "x": { "expr": "i / (total - 1) * 100" },
+                  "y": { "expr": "100% - tank_l * 100% - 4% * sin(progress * 360 + i * 51)" },
                   "period": 3000
                 }
               },
-              [
-                100,
-                100
-              ]
+              [100, 100]
             ],
             "width": "30mm",
             "height": "30mm",
-            "style": {
-              "stroke_color": "water",
-              "fill_color": "water"
-            }
+            "style": { "stroke_color": "water", "fill_color": "water" }
           }
         ],
         "width": "30mm",
         "height": "30mm",
         "id": "tank_wave",
-        "style": {
-          "border_width": 1,
-          "border_color": "outline",
-          "border_radius": "1mm"
-        }
+        "style": { "border_width": 1, "border_color": "outline", "border_radius": "1mm" }
       }
     ]
   }

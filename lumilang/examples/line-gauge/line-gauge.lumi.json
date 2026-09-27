@@ -1,12 +1,7 @@
 {
   "lumilang": 1,
   "id": "line_gauge",
-  "classes": {
-    "tick": {
-      "stroke_color": "outline",
-      "stroke_width": 1
-    }
-  },
+  "classes": { "tick": { "stroke_color": "outline", "stroke_width": 1 } },
   "root": {
     "type": "col",
     "width": "fill",
@@ -17,29 +12,16 @@
       {
         "type": "label",
         "id": "title",
-        "style": {
-          "font": "title",
-          "color": "fg"
-        },
+        "style": { "font": "title", "color": "fg" },
         "text": "Tank level"
       },
       {
         "type": "col",
         "width": "fill",
         "gap": "0.8mm",
-        "style": {
-          "background_color": "surface_1",
-          "border_radius": "1.5mm",
-          "padding": "1.2mm"
-        },
+        "style": { "background_color": "surface_1", "border_radius": "1.5mm", "padding": "1.2mm" },
         "children": [
-          {
-            "type": "bar",
-            "id": "level",
-            "width": "fill",
-            "height": 12,
-            "value": 68
-          },
+          { "type": "bar", "id": "level", "width": "fill", "height": 12, "value": 68 },
           {
             "type": "row",
             "width": "fill",
@@ -51,144 +33,63 @@
                 "type": "line",
                 "width": 4,
                 "height": "3mm",
-                "points": [
-                  [
-                    50,
-                    0
-                  ],
-                  [
-                    50,
-                    100
-                  ]
-                ],
+                "points": [[50, 0], [50, 100]],
                 "class": "tick"
               },
               {
                 "type": "line",
                 "width": 4,
                 "height": "3mm",
-                "points": [
-                  [
-                    50,
-                    0
-                  ],
-                  [
-                    50,
-                    100
-                  ]
-                ],
+                "points": [[50, 0], [50, 100]],
                 "class": "tick"
               },
               {
                 "type": "line",
                 "width": 4,
                 "height": "3mm",
-                "points": [
-                  [
-                    50,
-                    0
-                  ],
-                  [
-                    50,
-                    100
-                  ]
-                ],
+                "points": [[50, 0], [50, 100]],
                 "class": "tick"
               },
               {
                 "type": "line",
                 "width": 4,
                 "height": "3mm",
-                "points": [
-                  [
-                    50,
-                    0
-                  ],
-                  [
-                    50,
-                    100
-                  ]
-                ],
+                "points": [[50, 0], [50, 100]],
                 "class": "tick"
               },
               {
                 "type": "line",
                 "width": 4,
                 "height": "3mm",
-                "points": [
-                  [
-                    50,
-                    0
-                  ],
-                  [
-                    50,
-                    100
-                  ]
-                ],
+                "points": [[50, 0], [50, 100]],
                 "class": "tick"
               },
               {
                 "type": "line",
                 "width": 4,
                 "height": "3mm",
-                "points": [
-                  [
-                    50,
-                    0
-                  ],
-                  [
-                    50,
-                    100
-                  ]
-                ],
+                "points": [[50, 0], [50, 100]],
                 "class": "tick"
               },
               {
                 "type": "line",
                 "width": 4,
                 "height": "3mm",
-                "points": [
-                  [
-                    50,
-                    0
-                  ],
-                  [
-                    50,
-                    100
-                  ]
-                ],
+                "points": [[50, 0], [50, 100]],
                 "class": "tick"
               },
               {
                 "type": "line",
                 "width": 4,
                 "height": "3mm",
-                "points": [
-                  [
-                    50,
-                    0
-                  ],
-                  [
-                    50,
-                    100
-                  ]
-                ],
+                "points": [[50, 0], [50, 100]],
                 "class": "tick"
               },
               {
                 "type": "line",
                 "width": 4,
                 "height": "3mm",
-                "points": [
-                  [
-                    50,
-                    0
-                  ],
-                  [
-                    50,
-                    100
-                  ]
-                ],
+                "points": [[50, 0], [50, 100]],
                 "class": "tick"
               }
             ]

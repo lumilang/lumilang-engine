@@ -1,12 +1,7 @@
 {
   "lumilang": 1,
   "id": "music_player",
-  "classes": {
-    "icn": {
-      "font": "icon",
-      "color": "#4a4260"
-    }
-  },
+  "classes": { "icn": { "font": "icon", "color": "#4a4260" } },
   "root": {
     "type": "row",
     "width": "fill",
@@ -45,26 +40,17 @@
                     "children": [
                       {
                         "type": "label",
-                        "style": {
-                          "font": "title",
-                          "color": "#2b2440"
-                        },
+                        "style": { "font": "title", "color": "#2b2440" },
                         "text": "Waiting for true love"
                       },
                       {
                         "type": "label",
-                        "style": {
-                          "font": "body",
-                          "color": "#6a6080"
-                        },
+                        "style": { "font": "body", "color": "#6a6080" },
                         "text": "The John Smith Band"
                       },
                       {
                         "type": "label",
-                        "style": {
-                          "font": "caption",
-                          "color": "#8f88a0"
-                        },
+                        "style": { "font": "caption", "color": "#8f88a0" },
                         "text": "Rock · 1997"
                       }
                     ]
@@ -73,18 +59,8 @@
                     "type": "row",
                     "align": "center",
                     "children": [
-                      {
-                        "type": "label",
-                        "class": "icn",
-                        "text": "",
-                        "id": "shuffle"
-                      },
-                      {
-                        "type": "label",
-                        "class": "icn",
-                        "text": "",
-                        "id": "prev"
-                      },
+                      { "type": "label", "class": "icn", "text": "", "id": "shuffle" },
+                      { "type": "label", "class": "icn", "text": "", "id": "prev" },
                       {
                         "type": "label",
                         "style": {
@@ -98,12 +74,7 @@
                         "text": "",
                         "id": "play_pause"
                       },
-                      {
-                        "type": "label",
-                        "class": "icn",
-                        "text": "",
-                        "id": "next"
-                      }
+                      { "type": "label", "class": "icn", "text": "", "id": "next" }
                     ],
                     "gap": "3mm"
                   },
@@ -122,18 +93,11 @@
                           "gradient_direction": "to_right",
                           "border_radius": "1mm"
                         },
-                        "value": {
-                          "$": "position",
-                          "min": 0,
-                          "max": 100
-                        }
+                        "value": { "$": "position", "min": 0, "max": 100 }
                       },
                       {
                         "type": "label",
-                        "style": {
-                          "font": "caption",
-                          "color": "#8f88a0"
-                        },
+                        "style": { "font": "caption", "color": "#8f88a0" },
                         "text": "0:16"
                       }
                     ],
@@ -141,10 +105,7 @@
                   },
                   {
                     "type": "label",
-                    "style": {
-                      "font": "caption",
-                      "color": "#8a5cff"
-                    },
+                    "style": { "font": "caption", "color": "#8a5cff" },
                     "text": "ALL TRACKS"
                   }
                 ]
@@ -158,20 +119,13 @@
                     "type": "line",
                     "width": "44mm",
                     "height": "44mm",
-                    "style": {
-                      "stroke_color": "#a6b8ff",
-                      "stroke_width": "0.6mm"
-                    },
+                    "style": { "stroke_color": "#a6b8ff", "stroke_width": "0.6mm" },
                     "points": [
                       {
                         "repeat": {
                           "count": 15,
-                          "x": {
-                            "expr": "50% + (42%+8%*cos(i*180))*cos(i*25.7143)"
-                          },
-                          "y": {
-                            "expr": "50% + (42%+8%*cos(i*180))*sin(i*25.7143)"
-                          }
+                          "x": { "expr": "50% + (42% + 8% * cos(i * 180)) * cos(i * 25.7143)" },
+                          "y": { "expr": "50% + (42% + 8% * cos(i * 180)) * sin(i * 25.7143)" }
                         }
                       }
                     ]

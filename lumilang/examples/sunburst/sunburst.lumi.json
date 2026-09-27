@@ -17,45 +17,20 @@
           {
             "type": "repeat",
             "count": 16,
-            "binding": {
-              "value": {
-                "$": "levels",
-                "ease": "follow"
-              }
-            },
+            "binding": { "value": { "$": "levels", "ease": "follow" } },
             "children": [
               {
                 "type": "polygon",
-                "style": {
-                  "fill_color": "#a6baff"
-                },
+                "style": { "fill_color": "#a6baff" },
                 "width": "fill",
                 "height": "fill",
                 "points": [
-                  {
-                    "radius": 26,
-                    "angle": -9.5
-                  },
-                  {
-                    "radius": {
-                      "expr": "29+value"
-                    },
-                    "angle": -10.7
-                  },
-                  {
-                    "radius": {
-                      "expr": "29+value"
-                    },
-                    "angle": 10.7
-                  },
-                  {
-                    "radius": 26,
-                    "angle": 9.5
-                  }
+                  { "radius": 26, "angle": -9.5 },
+                  { "radius": { "expr": "29 + value" }, "angle": -10.7 },
+                  { "radius": { "expr": "29 + value" }, "angle": 10.7 },
+                  { "radius": 26, "angle": 9.5 }
                 ],
-                "rotate": {
-                  "expr": "i*360/total"
-                }
+                "rotate": { "expr": "i * 360 / total" }
               }
             ]
           },
@@ -64,10 +39,7 @@
             "id": "disc",
             "width": "58%",
             "height": "58%",
-            "at": [
-              50,
-              50
-            ],
+            "at": [50, 50],
             "style": {
               "background_color": "#3a3355",
               "gradient_to": "#7a5fa6",

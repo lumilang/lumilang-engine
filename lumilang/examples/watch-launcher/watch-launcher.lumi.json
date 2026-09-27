@@ -11,14 +11,7 @@
       {
         "type": "repeat",
         "count": 8,
-        "binding": {
-          "icon": {
-            "$": "icons"
-          },
-          "verb": {
-            "$": "verbs"
-          }
-        },
+        "binding": { "icon": { "$": "icons" }, "verb": { "$": "verbs" } },
         "children": [
           {
             "type": "button",
@@ -31,22 +24,9 @@
             },
             "width": "17%",
             "height": "17%",
-            "text": {
-              "$": "icon"
-            },
-            "at": {
-              "radius": 37,
-              "angle": {
-                "expr": "i*360/total"
-              }
-            },
-            "on": {
-              "tap": {
-                "emit": {
-                  "$": "verb"
-                }
-              }
-            },
+            "text": { "$": "icon" },
+            "at": { "radius": 37, "angle": { "expr": "i * 360 / total" } },
+            "on": { "tap": { "emit": { "$": "verb" } } },
             "note": "under the 7 mm floor on purpose: eight targets round a 1.28-1.43 in watch face fit about 4 mm each - a demo of the watch-style ring, not a launcher to ship"
           }
         ]
@@ -54,16 +34,9 @@
       {
         "type": "label",
         "id": "time",
-        "style": {
-          "font": "title"
-        },
-        "text": {
-          "$": "time"
-        },
-        "at": [
-          50,
-          50
-        ]
+        "style": { "font": "title" },
+        "text": { "$": "time" },
+        "at": [50, 50]
       }
     ]
   }

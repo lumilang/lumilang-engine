@@ -14,49 +14,24 @@
         "width": "30mm",
         "height": "30mm",
         "when": {
-          "round": {
-            "width": "15mm",
-            "height": "15mm"
-          },
-          "wide": {
-            "width": "60mm",
-            "height": "60mm"
-          }
+          "round": { "width": "15mm", "height": "15mm" },
+          "wide": { "width": "60mm", "height": "60mm" }
         },
         "children": [
           {
             "type": "line",
             "width": "30mm",
             "height": "30mm",
-            "ticks": {
-              "count": 12,
-              "from": 270,
-              "to": 270,
-              "inner": 35,
-              "outer": 46
-            },
+            "ticks": { "count": 12, "from": 270, "to": 270, "inner": 35, "outer": 46 },
             "id": "dial",
             "style": {
               "stroke_color": "outline",
               "stroke_width": 2,
-              "when": {
-                "round": {
-                  "stroke_width": 1
-                },
-                "wide": {
-                  "stroke_width": 4
-                }
-              }
+              "when": { "round": { "stroke_width": 1 }, "wide": { "stroke_width": 4 } }
             },
             "when": {
-              "round": {
-                "width": "15mm",
-                "height": "15mm"
-              },
-              "wide": {
-                "width": "60mm",
-                "height": "60mm"
-              }
+              "round": { "width": "15mm", "height": "15mm" },
+              "wide": { "width": "60mm", "height": "60mm" }
             }
           },
           {
@@ -64,11 +39,7 @@
             "width": "30mm",
             "height": "30mm",
             "needle": {
-              "value": {
-                "$": "h12m",
-                "min": 0,
-                "max": 720
-              },
+              "value": { "$": "h12m", "min": 0, "max": 720 },
               "length": 20,
               "from": 270,
               "to": 270
@@ -77,24 +48,11 @@
             "style": {
               "stroke_color": "fg",
               "stroke_width": 4,
-              "when": {
-                "round": {
-                  "stroke_width": 2
-                },
-                "wide": {
-                  "stroke_width": 8
-                }
-              }
+              "when": { "round": { "stroke_width": 2 }, "wide": { "stroke_width": 8 } }
             },
             "when": {
-              "round": {
-                "width": "15mm",
-                "height": "15mm"
-              },
-              "wide": {
-                "width": "60mm",
-                "height": "60mm"
-              }
+              "round": { "width": "15mm", "height": "15mm" },
+              "wide": { "width": "60mm", "height": "60mm" }
             }
           },
           {
@@ -102,11 +60,7 @@
             "width": "30mm",
             "height": "30mm",
             "needle": {
-              "value": {
-                "$": "mm_n",
-                "min": 0,
-                "max": 60
-              },
+              "value": { "$": "mm_n", "min": 0, "max": 60 },
               "length": 31,
               "from": 270,
               "to": 270
@@ -115,24 +69,11 @@
             "style": {
               "stroke_color": "fg",
               "stroke_width": 2,
-              "when": {
-                "round": {
-                  "stroke_width": 1
-                },
-                "wide": {
-                  "stroke_width": 4
-                }
-              }
+              "when": { "round": { "stroke_width": 1 }, "wide": { "stroke_width": 4 } }
             },
             "when": {
-              "round": {
-                "width": "15mm",
-                "height": "15mm"
-              },
-              "wide": {
-                "width": "60mm",
-                "height": "60mm"
-              }
+              "round": { "width": "15mm", "height": "15mm" },
+              "wide": { "width": "60mm", "height": "60mm" }
             }
           },
           {
@@ -140,11 +81,7 @@
             "width": "30mm",
             "height": "30mm",
             "needle": {
-              "value": {
-                "$": "sec_n",
-                "min": 0,
-                "max": 60
-              },
+              "value": { "$": "sec_n", "min": 0, "max": 60 },
               "length": 43,
               "from": 270,
               "to": 270
@@ -153,21 +90,11 @@
             "style": {
               "stroke_color": "accent",
               "stroke_width": 1,
-              "when": {
-                "wide": {
-                  "stroke_width": 2
-                }
-              }
+              "when": { "wide": { "stroke_width": 2 } }
             },
             "when": {
-              "round": {
-                "width": "15mm",
-                "height": "15mm"
-              },
-              "wide": {
-                "width": "60mm",
-                "height": "60mm"
-              }
+              "round": { "width": "15mm", "height": "15mm" },
+              "wide": { "width": "60mm", "height": "60mm" }
             }
           }
         ]

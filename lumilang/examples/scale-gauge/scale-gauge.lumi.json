@@ -11,29 +11,16 @@
       {
         "type": "label",
         "id": "title",
-        "style": {
-          "font": "title",
-          "color": "fg"
-        },
+        "style": { "font": "title", "color": "fg" },
         "text": "Tank level"
       },
       {
         "type": "col",
         "width": "fill",
         "gap": "0.6mm",
-        "style": {
-          "background_color": "surface_1",
-          "border_radius": "1.5mm",
-          "padding": "1.2mm"
-        },
+        "style": { "background_color": "surface_1", "border_radius": "1.5mm", "padding": "1.2mm" },
         "children": [
-          {
-            "type": "bar",
-            "id": "level",
-            "width": "fill",
-            "height": 12,
-            "value": 68
-          },
+          { "type": "bar", "id": "level", "width": "fill", "height": 12, "value": 68 },
           {
             "type": "scale",
             "id": "ticks",
@@ -53,10 +40,7 @@
           {
             "type": "label",
             "id": "level_txt",
-            "style": {
-              "font": "label",
-              "color": "muted"
-            },
+            "style": { "font": "label", "color": "muted" },
             "text": "68%"
           }
         ]

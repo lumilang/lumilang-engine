@@ -22,6 +22,15 @@ def _text(obj):
     return json.dumps(obj, indent=2, ensure_ascii=False) + "\n"
 
 
+def _doc_text(obj):
+    """The document as tools/lumilang_format.js lays it out (WEB-14): one formatter, not a second in Python."""
+    fmt = ["node", str(ROOT / "tools" / "lumilang_format.js"), "--stdin", "json"]
+    try:
+        return subprocess.check_output(fmt, input=json.dumps(obj, ensure_ascii=False), text=True)
+    except subprocess.CalledProcessError as e:
+        sys.exit(f"lumilang_format.js refused the document (exit {e.returncode})")
+
+
 def _plan(here, build_doc, state, sequence, extra):
     """Every file this generator writes, and every state file lumilangcheck.js
     should later be asked to accept the document against.
@@ -34,7 +43,7 @@ def _plan(here, build_doc, state, sequence, extra):
     reading nobody renders still cannot silently rot.
     """
     doc = here / f"{here.name}.lumi.json"
-    want = [(doc, _text(build_doc()))]
+    want = [(doc, _doc_text(build_doc()))]
     state_path = here / f"{here.name}.state.json"
     if state is not None:
         want.append((state_path, _text(state)))

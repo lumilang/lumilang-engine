@@ -1,12 +1,7 @@
 {
   "lumilang": 1,
   "id": "bar_progress",
-  "classes": {
-    "muted": {
-      "font": "label",
-      "color": "muted"
-    }
-  },
+  "classes": { "muted": { "font": "label", "color": "muted" } },
   "root": {
     "type": "col",
     "width": "fill",
@@ -17,40 +12,22 @@
       {
         "type": "label",
         "id": "title",
-        "style": {
-          "font": "title",
-          "color": "fg"
-        },
+        "style": { "font": "title", "color": "fg" },
         "text": "Download"
       },
       {
         "type": "col",
         "width": "fill",
         "gap": "0.6mm",
-        "style": {
-          "background_color": "surface_1",
-          "border_radius": "1.5mm",
-          "padding": "1.2mm"
-        },
+        "style": { "background_color": "surface_1", "border_radius": "1.5mm", "padding": "1.2mm" },
         "children": [
-          {
-            "type": "label",
-            "id": "version",
-            "class": "muted",
-            "text": {
-              "$": "version_txt"
-            }
-          },
+          { "type": "label", "id": "version", "class": "muted", "text": { "$": "version_txt" } },
           {
             "type": "bar",
             "id": "progress",
             "width": "fill",
             "height": 12,
-            "value": {
-              "$": "pct",
-              "min": 0,
-              "max": 100
-            }
+            "value": { "$": "pct", "min": 0, "max": 100 }
           },
           {
             "type": "row",
@@ -61,17 +38,13 @@
                 "type": "label",
                 "id": "bytes_txt",
                 "class": "muted",
-                "text": {
-                  "$": "bytes_txt"
-                }
+                "text": { "$": "bytes_txt" }
               },
               {
                 "type": "label",
                 "id": "progress_txt",
                 "class": "muted",
-                "text": {
-                  "$": "pct_txt"
-                }
+                "text": { "$": "pct_txt" }
               }
             ]
           }

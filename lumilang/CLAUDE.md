@@ -8,7 +8,8 @@ whoever writes a `.lumi.json`, generators included); `lumilang.schema.json`
 the schema; `names.json` every word the format defines, snake_case, which
 `tools/lumilanggen.py` builds the firmware word table from and holds the schema
 to (FMT-4); `tools/lumilang_rename.py` rewrites a document from the old names
-(#905); `GAPS.md` what was considered and not built — refused,
+(#905); `tools/lumilang_format.js` formats one, XML or JSON, with the code the LSP
+and the docs editor's Format run, and every example's `generate.py` writes through it (WEB-14); `GAPS.md` what was considered and not built — refused,
 deferred, or intentionally excluded, and why — with pointers to the issues
 tracking what is in flight. Deliberately not the LVGL XML Specification, for
 licence reasons (LIC-1). An old "SPEC.md section 13" citation means

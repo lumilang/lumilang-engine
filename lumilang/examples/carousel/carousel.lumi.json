@@ -12,14 +12,8 @@
       "justify": "center",
       "gap": "1mm"
     },
-    "name": {
-      "font": "title",
-      "color": "fg"
-    },
-    "status": {
-      "font": "label",
-      "color": "muted"
-    }
+    "name": { "font": "title", "color": "fg" },
+    "status": { "font": "label", "color": "muted" }
   },
   "root": {
     "type": "col",
@@ -31,10 +25,7 @@
       {
         "type": "label",
         "id": "header",
-        "style": {
-          "font": "title",
-          "color": "fg"
-        },
+        "style": { "font": "title", "color": "fg" },
         "text": "Rooms"
       },
       {
@@ -49,18 +40,9 @@
             "type": "col",
             "id": "living",
             "class": "card",
-            "on": {
-              "tap": {
-                "emit": "room.living"
-              }
-            },
+            "on": { "tap": { "emit": "room.living" } },
             "children": [
-              {
-                "type": "label",
-                "id": "living_name",
-                "class": "name",
-                "text": "Living Room"
-              },
+              { "type": "label", "id": "living_name", "class": "name", "text": "Living Room" },
               {
                 "type": "label",
                 "id": "living_status",
@@ -73,18 +55,9 @@
             "type": "col",
             "id": "kitchen",
             "class": "card",
-            "on": {
-              "tap": {
-                "emit": "room.kitchen"
-              }
-            },
+            "on": { "tap": { "emit": "room.kitchen" } },
             "children": [
-              {
-                "type": "label",
-                "id": "kitchen_name",
-                "class": "name",
-                "text": "Kitchen"
-              },
+              { "type": "label", "id": "kitchen_name", "class": "name", "text": "Kitchen" },
               {
                 "type": "label",
                 "id": "kitchen_status",
@@ -97,18 +70,9 @@
             "type": "col",
             "id": "bedroom",
             "class": "card",
-            "on": {
-              "tap": {
-                "emit": "room.bedroom"
-              }
-            },
+            "on": { "tap": { "emit": "room.bedroom" } },
             "children": [
-              {
-                "type": "label",
-                "id": "bedroom_name",
-                "class": "name",
-                "text": "Bedroom"
-              },
+              { "type": "label", "id": "bedroom_name", "class": "name", "text": "Bedroom" },
               {
                 "type": "label",
                 "id": "bedroom_status",
@@ -121,18 +85,9 @@
             "type": "col",
             "id": "office",
             "class": "card",
-            "on": {
-              "tap": {
-                "emit": "room.office"
-              }
-            },
+            "on": { "tap": { "emit": "room.office" } },
             "children": [
-              {
-                "type": "label",
-                "id": "office_name",
-                "class": "name",
-                "text": "Office"
-              },
+              { "type": "label", "id": "office_name", "class": "name", "text": "Office" },
               {
                 "type": "label",
                 "id": "office_status",
@@ -145,18 +100,9 @@
             "type": "col",
             "id": "garage",
             "class": "card",
-            "on": {
-              "tap": {
-                "emit": "room.garage"
-              }
-            },
+            "on": { "tap": { "emit": "room.garage" } },
             "children": [
-              {
-                "type": "label",
-                "id": "garage_name",
-                "class": "name",
-                "text": "Garage"
-              },
+              { "type": "label", "id": "garage_name", "class": "name", "text": "Garage" },
               {
                 "type": "label",
                 "id": "garage_status",
