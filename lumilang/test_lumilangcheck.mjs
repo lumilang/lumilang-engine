@@ -487,6 +487,20 @@ function testDragRules() {
   refused(doc(slider({ ...x, zone: { pad: -1 } })), "schema", "a pad that is not a length");
   refused(doc(ring({ inner: "3cm" })), "schema", "an inner that is not a length");
   refused(doc(slider({ ...knob, angle: { ...knob.angle, travel: "40mm" }, mode: "relative" })), "schema", "travel on an angle part");
+  const cap = /#define LUMILANG_FAST_ENTRIES (\d+)/.exec(read(`${ROOT}/panel/main/lumilang_prop.inc`))?.[1];
+  if (Number(cap) !== fc.FAST_PATCH_ENTRIES) fail(`lumilangcheck's table (${fc.FAST_PATCH_ENTRIES}) is the device's (${cap})`);
+  const labels = (n) => ({ type: "col", children: [slider(x), ...Array.from({ length: n }, () => ({ type: "label", text: { $: "t" } }))] });
+  const table = (n) => fc.check(doc(labels(n))).find((f) => /can bind up to/.test(f.message));
+  if (table(48)) fail("a screen of 48 bound properties gets no note");
+  const note = table(49);
+  if (!note || note.severity !== "info" || !/screen 'd' can bind up to 49 .*about 588 B of heap/.test(note.message)) {
+    fail(`past 48 bound properties a note gives the table's heap: ${JSON.stringify(note)}`);
+  }
+  const landscape = { type: "col", children: [labels(fc.FAST_PATCH_ENTRIES + 1)], when: { portrait: { hidden: true } } };
+  const over = fc.check(doc(landscape)).find((f) => /can bind up to/.test(f.message));
+  if (!over || over.severity !== "warning" || !/up to 257 .* landscape panel.*a drag updates only on release/.test(over.message)) {
+    fail(`past the device's cap a warning names the screen and the panel that builds it: ${JSON.stringify(over)}`);
+  }
   const key = (extra) => ({ type: "box", id: "k", width: "4mm", height: "4mm", ...extra });
   if (errs(doc(key({ on: { tap: "k.tap" }, zone: { pad: "2mm" } }))).length) fail("a tap target's zone is sendable"); // @req UI-64
   refused(doc(key({ zone: { pad: "2mm" } })), "zone", "zone on a node that takes no press");

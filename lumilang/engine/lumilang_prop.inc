@@ -261,7 +261,8 @@ static bool expr_reads(const ctx_t *c, lumiv_t v)
  * or a failed grow turns the whole build's recording off rather than
  * truncating (a partial table would leave widgets stale): the screen rebuilds
  * on each state change and a drag on it repaints only on release. 256 keeps
- * follow_period_of()'s uint8_t index whole. @req UI-57 */
+ * follow_period_of()'s uint8_t index whole; lumilangcheck's FAST_PATCH_ENTRIES
+ * matches it (test_lumilangcheck.mjs). @req UI-57 */
 #define LUMILANG_FAST_ENTRIES 256
 #define LUMILANG_FAST_GROW    16
 
