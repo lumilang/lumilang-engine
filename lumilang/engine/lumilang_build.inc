@@ -67,6 +67,7 @@ static void build_each(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow,
     vt->styles = c->styles.h;
     vt->state = c->state;
     vt->names = c->names;
+    vt->fs = c->fs;
     vt->tmpl = tmpl.h;
     vt->arr = arr;
     memcpy(vt->active, c->active, sizeof(vt->active));
@@ -132,12 +133,15 @@ static size_t numbered_walk(lumiv_t node, int32_t mult, int *left)
     return n;
 }
 
-/* Room for every numbered id a render of `doc` can make, however it scrolls. */
-static size_t numbered_needed(lumiv_t doc)
+/* Room for every numbered id a render of `doc` can make, however it scrolls;
+ * each instance numbers its definition's own. */
+static size_t numbered_needed(lumiv_t doc, const lumilang_scopes_t *t)
 {
     int left = LUMILANG_INSTANCE_IDS;
     size_t n = numbered_walk(lumiv_get(doc, LUMIK_ROOT), 0, &left);
     LUMIV_FOREACH(l, lumiv_get(doc, LUMIK_LAYERS)) n += numbered_walk(lumiv_get(l, LUMIK_ROOT), 0, &left);
+    for (uint16_t s = 1; t && s < t->n; s++)
+        if (t->s[s].sub < 0) n += numbered_walk(lumiv_of(doc.d, t->s[s].def), 0, &left);
     return n;
 }
 
@@ -1071,11 +1075,16 @@ static void build_line_trend(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *l
     if (state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_TREND, v0);
 }
 
-/* `house.n` -> the id span and a port; `house` alone -> the id and ANY. */
-static bool route_end(lumiv_t v, const char **id, uint8_t *len, uint8_t *port)
+/* `house.n` -> the id span and a port; `house` alone -> the id and ANY; in a
+ * component scope the ref takes its prefix, composed into the arena. @req UI-58 */
+static bool route_end(ctx_t *c, lumiv_t v, const char **id, uint8_t *len, uint8_t *port)
 {
     unsigned n = 0;
     const char *s = lumiv_is_str(v) ? lumiv_span(v, &n) : NULL;
+    if (s && c->scopes && c->fs) {
+        s = scoped_name(c, v, LUMIS_REF);
+        n = s ? (unsigned) strlen(s) : 0;
+    }
     if (!s || n == 0 || n > 255) return false;
     lumilang_side_t side = LUMILANG_SIDE_ANY;
     if (n > 2 && s[n - 2] == '.') {
@@ -1095,8 +1104,8 @@ static bool route_end(lumiv_t v, const char **id, uint8_t *len, uint8_t *port)
 static void build_line_route(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *ld)
 {
     lumiv_t r = P(c, node, LUMIK_ROUTE);
-    if (!route_end(lumiv_get(r, LUMIK_FROM), &ld->r_id[0], &ld->r_len[0], &ld->r_port[0])
-            || !route_end(lumiv_get(r, LUMIK_TO), &ld->r_id[1], &ld->r_len[1], &ld->r_port[1])) {
+    if (!route_end(c, lumiv_get(r, LUMIK_FROM), &ld->r_id[0], &ld->r_len[0], &ld->r_port[0])
+            || !route_end(c, lumiv_get(r, LUMIK_TO), &ld->r_id[1], &ld->r_len[1], &ld->r_port[1])) {
         LUMILOG(W, 29, "line: 'route' needs 'from' and 'to' ids; not drawn");
         c->rep->ignored_props++;
         return;
@@ -1244,13 +1253,13 @@ static void num_text(double v, int dp, char *buf, size_t cap)
 
 /* A label's bound text: a string as it is, a number at its binding's `step` -
  * a dragged value reads snapped while the finger is down. @req UI-7 @req UI-57 */
-static const char *label_text(lumiv_t v, lumiv_t binding, char *buf, size_t cap)
+static const char *label_text(const ctx_t *c, lumiv_t v, lumiv_t binding, char *buf, size_t cap)
 {
     if (lumiv_is_str(v)) return lumiv_text(v, buf, cap);
     if (!lumiv_is_num(v)) return NULL;
     double d = lumiv_dbl(v);
     int dp = step_decimals(binding);
-    if (drag_readout(binding, d, buf, cap)) {
+    if (drag_readout(c, binding, d, buf, cap)) {
         if (dp < 0) return buf;
         d = strtod(buf, NULL);
     }
@@ -1319,7 +1328,7 @@ static void build_text(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
     char tb[LUMILANG_TEXT_MAX];
     const char *str = has_str ? lumiv_text(sv, tb, sizeof tb) : NULL;
     if (t == LUMIVV_LABEL) {
-        str = label_text(sv, txt, tb, sizeof tb);
+        str = label_text(c, sv, txt, tb, sizeof tb);
         build_label_text(c, o, node, txt, str);
         label_reserve(c, o, node, txt, tb, sizeof tb);
     } else if (str) {
@@ -1515,14 +1524,29 @@ static int32_t resolve_size(ctx_t *c, lv_obj_t *o, lumiv_t v, bool w, bool fill_
  * many - an `each` LIST item (`scope`) or a `repeat` instance (`in_repeat`,
  * UI-51), `scope.d` winning if somehow both are set. Pulled out of build()
  * to hold its own complexity down (complexcheck). @req UI-51 */
-static const char *instance_id_of(ctx_t *c, lumiv_t idv)
+/* The id a number is added to: an instance root's, else `idv` in its scope (UI-58), into `full` when composed. */
+static const char *id_text(const ctx_t *c, lumiv_t idv, const char *root, char *full, size_t cap, unsigned *len)
+{
+    if (root) {
+        *len = (unsigned) strlen(root);
+        return root;
+    }
+    const char *sp = lumiv_span(idv, len);
+    int w = c->scopes && c->fs ? lumis_compose(c->scopes, c->fs, LUMIS_ID, sp, *len, full, cap) : -1;
+    if (w < 0) return sp;
+    *len = (unsigned) w;
+    return full;
+}
+
+static const char *instance_id_of(ctx_t *c, lumiv_t idv, const char *root)
 {
     if (!((c->scope.d || c->in_repeat) && !c->template_mode))
-        return name_of(c, idv);
+        return root ? root : scoped_name(c, idv, LUMIS_ID);
     /* Numbered in the document's arena; one that runs out leaves the
      * template's own id, which uicheck's check_ids sees as a duplicate. */
     unsigned ilen = 0;
-    const char *isp = lumiv_span(idv, &ilen);
+    char full[XP_PREFIX + LUMILANG_INSTANCE_ID_LEN];
+    const char *isp = id_text(c, idv, root, full, sizeof full, &ilen);
     int n = c->scope.d ? c->scope_idx : (int) c->repeat_i;
     char id[LUMILANG_INSTANCE_ID_LEN];
     snprintf(id, sizeof id, "%.*s_%d", (int) (ilen > 19 ? 19u : ilen), isp, n);
@@ -1535,7 +1559,7 @@ static const char *instance_id_of(ctx_t *c, lumiv_t idv)
     if (!out) {
         LUMILOG(W, 33, "each: no room to number '%.*s'; %d is the bound",
                  (int) ilen, isp, LUMILANG_INSTANCE_IDS);
-        return name_of(c, idv);
+        return root ? root : scoped_name(c, idv, LUMIS_ID);
     }
     names->numbered++;
     return out;
@@ -1811,7 +1835,7 @@ static void apply_set(ctx_t *c, lv_obj_t *o, lumiv_t act, lv_event_code_t code)
         return;
     }
     lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(o, on_set, code, (void *) (uintptr_t) set.h);
+    lv_obj_add_event_cb(o, on_set, code, (void *) (uintptr_t) (set.h | (uint32_t) c->fs << 16));
 }
 
 static void apply_actions(ctx_t *c, lv_obj_t *o, lumiv_t node)
@@ -1885,8 +1909,16 @@ static void container_defaults(lv_obj_t *o)
 static void apply_id(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     lumiv_t idv = P(c, node, LUMIK_ID);
-    if (!lumiv_is_str(idv)) return;
-    const char *id = instance_id_of(c, idv);
+    const char *root = NULL;
+    if (lumis_is_root(c->scopes, c->fs, node.h)) {   /* an instance's root: the instance's id, its prefix @req UI-58 */
+        unsigned plen;
+        const char *pre = lumis_prefix(c->scopes, c->fs, &plen);
+        root = names_printf(c->names, "%.*s", (int) plen - 1, pre);
+        if (!root) return;
+    } else if (!lumiv_is_str(idv)) {
+        return;
+    }
+    const char *id = instance_id_of(c, idv, root);
     if (id) lv_obj_set_user_data(o, (void *) id);
 }
 

@@ -171,7 +171,7 @@ static esp_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
         return ESP_ERR_NOT_SUPPORTED;
     }
 
-    p->pool_bytes = cost_doc(doc, &p->node_count);
+    p->pool_bytes = cost_doc(doc, p->scopes, &p->node_count);
     int limit = lumilang_max_nodes();
     if (p->node_count > limit) {
         LUMILOG(E, 3, "refusing a %d-node document: this panel builds at most "
@@ -185,8 +185,8 @@ static esp_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
     /* Sized after the ceiling check, so a document refused outright never
      * allocates it; a document with no name to keep gets nothing. */
     {
-        size_t want = names_needed(p->doc)
-                    + numbered_needed(lumiv_of(p->doc, luminode_root(p->doc)));
+        size_t want = names_needed(p->doc) + scoped_names_needed(p->scopes, p->doc)
+                    + numbered_needed(lumiv_of(p->doc, luminode_root(p->doc)), p->scopes);
         if (want) {
             p->names = names_new(want);
             if (!p->names) { parsed_free(p); return ESP_ERR_NO_MEM; }
@@ -438,7 +438,7 @@ static void adopt_screen(lv_obj_t *scr, parsed_t *p, const lumilang_report_t *re
     s_doc_fingerprint = p->doc_fingerprint;
     s_doc_len = p->doc_len;
     memset(p, 0, sizeof(*p));
-    swipes_adopt(lumiv_of(s_doc_owned, luminode_root(s_doc_owned)), s_names_owned);
+    swipes_adopt(lumiv_of(s_doc_owned, luminode_root(s_doc_owned)), s_names_owned, s_scopes_owned);
     track_screen(scr, report);
 }
 
@@ -638,10 +638,10 @@ static void patch_line_rotate(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *
     line_repaint(ld, &was, line_project(ld, ld->lay_w, ld->lay_h), moved);
 }
 
-static void patch_text_value(lumip_entry_t *e, lumiv_t v, int *moved)
+static void patch_text_value(lumip_entry_t *e, const ctx_t *c, lumiv_t v, int *moved)
 {
     char tb[LUMILANG_TEXT_MAX];
-    const char *str = label_text(v, lumiv_of(s_doc_owned, e->binding), tb, sizeof tb);
+    const char *str = label_text(c, v, lumiv_of(s_doc_owned, e->binding), tb, sizeof tb);
     if (!str) str = "";
     if (strcmp(lv_label_get_text(e->obj), str)) {
         lv_label_set_text(e->obj, str);
@@ -675,7 +675,7 @@ static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
     switch (e->kind) {
     case LUMIP_TEXT:
     case LUMIP_TEXT_SUB:
-        patch_text_value(e, entry_bound(e, c, binding), moved);
+        patch_text_value(e, c, entry_bound(e, c, binding), moved);
         break;
     case LUMIP_VALUE_ARC:
     case LUMIP_VALUE_LINE_NEEDLE:

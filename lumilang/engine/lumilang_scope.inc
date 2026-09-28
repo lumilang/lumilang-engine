@@ -101,6 +101,31 @@ static uint16_t lumis_name(const lumilang_scopes_t *t, uint16_t s, const char **
     return !verb && (local || (*n && **p == '.')) ? 0 : s;
 }
 
+/* How a string names something in its scope, as lumilang_expand.inc's xp_kind() tells them apart. */
+typedef enum { LUMIS_ID, LUMIS_VERB, LUMIS_REF, LUMIS_KEY } lumis_kind_t;
+
+/* `sp` (`n` bytes) as the written-out document spells it in scope `s`: an id
+ * takes the prefix and, in an unrolled copy, `_<i>`; a verb the prefix unless
+ * `/verb`; a route end the prefix; a `set` key as lumis_name() reads a state key.
+ * Into `out`; its length, or -1 when it does not fit `cap`. @req UI-58 */
+static int lumis_compose(const lumilang_scopes_t *t, uint16_t s, lumis_kind_t kind, const char *sp, unsigned n,
+                      char *out, size_t cap)
+{
+    if (kind == LUMIS_VERB || kind == LUMIS_KEY) s = lumis_name(t, s, &sp, &n, kind == LUMIS_VERB, false);
+    unsigned plen;
+    const char *pre = lumis_prefix(t, s, &plen);
+    int w = snprintf(out, cap, "%.*s%.*s", (int) plen, pre, (int) n, sp);
+    if (kind == LUMIS_ID && t && s && t->s[s].sub >= 0 && w >= 0 && (size_t) w < cap)
+        w += snprintf(out + w, cap - (size_t) w, "_%d", t->s[s].sub);
+    return w >= 0 && (size_t) w < cap ? w : -1;
+}
+
+/* Whether `node` is the definition root instance scope `s` builds: it takes the instance's id. */
+static bool lumis_is_root(const lumilang_scopes_t *t, uint16_t s, uint16_t node)
+{
+    return t && s && t->s[s].sub < 0 && t->s[s].def == node;
+}
+
 /* A member of object `obj` named prefix `pre` then `name`: two compares, no copy. */
 static lumiv_t lumiv_get_name2(lumiv_t obj, const char *pre, unsigned plen, const char *name, unsigned len)
 {

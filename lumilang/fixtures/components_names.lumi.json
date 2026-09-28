@@ -1,0 +1,201 @@
+{
+  "lumilang": 1,
+  "id": "components_names",
+  "classes": {
+    "key": {
+      "background_color": "surface_2"
+    },
+    "lit": {
+      "background_color": "accent"
+    }
+  },
+  "components": {
+    "pad": {
+      "root": {
+        "type": "col",
+        "width": 150,
+        "height": "fill",
+        "gap": 4,
+        "children": [
+          {
+            "type": "button",
+            "id": "hit",
+            "class": "key",
+            "text": "hit",
+            "on": {
+              "tap": "press",
+              "hold": "/all"
+            }
+          },
+          {
+            "type": "button",
+            "id": "bump",
+            "class": "key",
+            "text": "+",
+            "on": {
+              "tap": {
+                "set": {
+                  "n": {
+                    "expr": "n + 1"
+                  }
+                },
+                "emit": "bumped"
+              }
+            }
+          },
+          {
+            "type": "label",
+            "id": "count",
+            "text": {
+              "$": "n",
+              "min": 0,
+              "max": 99
+            }
+          },
+          {
+            "type": "box",
+            "id": "fader",
+            "class": "key",
+            "width": "fill",
+            "height": 30,
+            "drag": {
+              "x": {
+                "set": "v",
+                "min": 0,
+                "max": 10,
+                "step": 1
+              }
+            },
+            "on": {
+              "drag_end": "v.set"
+            },
+            "children": [
+              {
+                "type": "box",
+                "class": "lit",
+                "width": 6,
+                "height": "fill",
+                "at": {
+                  "x": {
+                    "expr": "v * 10"
+                  },
+                  "y": 50
+                }
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "height": 40,
+            "width": "fill",
+            "children": [
+              {
+                "type": "line",
+                "route": {
+                  "from": "src",
+                  "to": "dst.w"
+                },
+                "id": "wire"
+              },
+              {
+                "type": "box",
+                "id": "src",
+                "class": "lit",
+                "width": 10,
+                "height": 10,
+                "at": {
+                  "x": 10,
+                  "y": 50
+                }
+              },
+              {
+                "type": "box",
+                "id": "dst",
+                "class": "lit",
+                "width": 10,
+                "height": 10,
+                "at": {
+                  "x": 90,
+                  "y": 50
+                }
+              }
+            ]
+          },
+          {
+            "type": "col",
+            "id": "list",
+            "each": {
+              "$": "items"
+            },
+            "children": [
+              {
+                "type": "label",
+                "id": "row",
+                "text": {
+                  "$": ".name"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "tag": {
+      "root": {
+        "type": "button",
+        "class": "key",
+        "text": "tag",
+        "on": {
+          "tap": "tagged"
+        }
+      }
+    }
+  },
+  "root": {
+    "type": "row",
+    "width": "fill",
+    "height": "fill",
+    "gap": 4,
+    "children": [
+      {
+        "type": "pad",
+        "id": "a"
+      },
+      {
+        "type": "repeat",
+        "count": 2,
+        "children": [
+          {
+            "type": "pad",
+            "id": "r"
+          },
+          {
+            "type": "label",
+            "id": "sep",
+            "text": "|"
+          }
+        ]
+      },
+      {
+        "type": "button",
+        "id": "top",
+        "text": "top",
+        "on": {
+          "tap": "top"
+        }
+      }
+    ]
+  },
+  "layers": [
+    {
+      "id": "pop",
+      "on": {
+        "dismiss": "closed"
+      },
+      "root": {
+        "type": "tag",
+        "id": "l"
+      }
+    }
+  ]
+}

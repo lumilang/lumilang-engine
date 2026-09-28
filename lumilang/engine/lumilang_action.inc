@@ -147,6 +147,37 @@ static size_t names_needed(const luminode_doc_t *d)
     return n;
 }
 
+/* Bytes the ids, verbs and route ends under `h` take with `extra` more each. */
+static size_t scoped_strings(const luminode_doc_t *d, uint16_t h, int pk, unsigned extra)
+{
+    size_t n = 0;
+    for (uint16_t k = luminode_first(d, h); k; k = luminode_next(d, k)) {
+        int key = luminode_key(d, k);
+        unsigned len = 0;
+        if (luminode_type(d, k) == LUMIN_STRING && (key == LUMIK_ID || key == LUMIK_EMIT || (pk == LUMIK_ON && key != LUMIK_NAV)
+                                             || (pk == LUMIK_ROUTE && (key == LUMIK_FROM || key == LUMIK_TO)))) {
+            (void) luminode_span(d, k, &len);
+            n += len + extra;
+        }
+        n += scoped_strings(d, k, key, extra);
+    }
+    return n;
+}
+
+/* The arena room composed names take (UI-58): each instance's root id, and
+ * every id, verb and route end a scope spells with its prefix and a copy's
+ * `_<i>`. An overestimate: a nested definition's strings count in its own. */
+static size_t scoped_names_needed(const lumilang_scopes_t *t, const luminode_doc_t *d)
+{
+    size_t n = 0;
+    for (uint16_t s = 1; t && s < t->n; s++) {
+        unsigned plen;
+        lumis_prefix(t, s, &plen);
+        n += plen + 1 + scoped_strings(d, t->s[s].sub < 0 ? t->s[s].def : t->s[s].node, LUMIK_NONE, plen + 6);
+    }
+    return n;
+}
+
 static void names_free(names_t **n)
 {
     if (!*n) return;
@@ -230,6 +261,39 @@ static const char *name_of(ctx_t *c, lumiv_t v)
     return w < 0 ? NULL : names_commit(n, (size_t) w);
 }
 
+/* name_of() for a string read in the scope `c` builds: composed into the
+ * arena where the written-out document would spell it otherwise. @req UI-58 */
+/* `v`'s text, decoded into `buf` when escaped as the written-out copy is; NULL when it does not fit. */
+static const char *plain_text(lumiv_t v, char *buf, size_t cap, unsigned *n)
+{
+    const char *sp = lumiv_span(v, n);
+    if (!(luminode_flags(v.d, v.h) & LUMINODE_F_ESCAPED)) return sp;
+    int w = luminode_str_copy(v.d, v.h, buf, cap);
+    *n = w < 0 ? 0u : (unsigned) w;
+    return w < 0 ? NULL : buf;
+}
+
+/* Whether the written-out document spells `sp` as the pool does: no prefix, no slash dropped. */
+static bool as_written(const ctx_t *c, const char *sp, unsigned n, lumis_kind_t kind)
+{
+    bool slash = n && sp[0] == '/' && (kind == LUMIS_VERB || kind == LUMIS_KEY);
+    return !c->scopes || (!c->fs && !slash);
+}
+
+static const char *scoped_name(ctx_t *c, lumiv_t v, lumis_kind_t kind)
+{
+    unsigned n = 0;
+    const char *sp = lumiv_is_str(v) ? lumiv_span(v, &n) : NULL;
+    if (!sp || as_written(c, sp, n, kind)) return name_of(c, v);
+    char plain[LUMILANG_TEXT_MAX];
+    if (!c->fs && !(luminode_flags(v.d, v.h) & LUMINODE_F_ESCAPED)) return sp + 1;   /* `/verb` at the document: past its slash */
+    sp = plain_text(v, plain, sizeof plain, &n);
+    names_t *a = c->names;
+    if (!sp || !a || !a->buf) return NULL;
+    int w = lumis_compose(c->scopes, c->fs, kind, sp, n, a->buf + a->at, a->cap - a->at);
+    return w < 0 ? NULL : names_commit(a, (size_t) w);
+}
+
 /* TWO LIFETIMES, which is why the object is a parameter: a literal `emit` or a
  * `nav` is the document's and goes in its arena, a BOUND `emit` is copied and
  * hung on the widget - which is what makes it survive a virtualised list.
@@ -248,7 +312,7 @@ static const char *object_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
         unsigned len = 0;
         const char *sp = lumiv_is_str(v) ? lumiv_span(v, &len) : NULL;
         if (sp && len) {
-            if (v.d == c->doc) return name_of(c, v);   /* a document literal */
+            if (v.d == c->doc) return scoped_name(c, v, LUMIS_VERB);   /* a document literal */
             char *own = malloc((size_t) len + 1);      /* the state, or an item */
             if (!own) return NULL;
             memcpy(own, sp, len);
@@ -282,7 +346,7 @@ static const char *action_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
 {
     unsigned len = 0;
     if (!lumiv_is_str(act)) return object_verb(c, o, act);
-    return lumiv_span(act, &len) && len ? name_of(c, act) : NULL;
+    return lumiv_span(act, &len) && len ? scoped_name(c, act, LUMIS_VERB) : NULL;
 }
 
 /* The screen document's `on.swipe` verbs, in its name arena: set by
@@ -311,13 +375,13 @@ bool lumilang_swipe(const char *travel)
     return slot && *slot;
 }
 
-static void swipes_adopt(lumiv_t doc, names_t *names)
+static void swipes_adopt(lumiv_t doc, names_t *names, const lumilang_scopes_t *scopes)
 {
-    ctx_t c = { .names = names };
+    ctx_t c = { .names = names, .scopes = scopes };
     lumiv_t sw = lumiv_get(lumiv_get(doc, LUMIK_ON), LUMIK_SWIPE);
-    s_swipe[0] = name_of(&c, lumiv_get(lumiv_get(sw, LUMIK_LEFT), LUMIK_EMIT));
-    s_swipe[1] = name_of(&c, lumiv_get(lumiv_get(sw, LUMIK_RIGHT), LUMIK_EMIT));
-    s_swipe[2] = name_of(&c, lumiv_get(lumiv_get(sw, LUMIK_UP), LUMIK_EMIT));
+    s_swipe[0] = scoped_name(&c, lumiv_get(lumiv_get(sw, LUMIK_LEFT), LUMIK_EMIT), LUMIS_VERB);
+    s_swipe[1] = scoped_name(&c, lumiv_get(lumiv_get(sw, LUMIK_RIGHT), LUMIK_EMIT), LUMIS_VERB);
+    s_swipe[2] = scoped_name(&c, lumiv_get(lumiv_get(sw, LUMIK_UP), LUMIK_EMIT), LUMIS_VERB);
 }
 
 /* KNOWN_KINDS and kind_of() (generated/lumilang_tables.h) say which node kinds

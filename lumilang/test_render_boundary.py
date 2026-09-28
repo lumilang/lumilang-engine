@@ -308,6 +308,7 @@ DOUBLE = [
     # UI-58: the same by_id() and rebuild-vs-patch questions of two component instances.
     "panel/test/test_lumilang_expand.c",
     "panel/test/test_lumilang_shapes.c",  # UI-59: test_lumilang_repeat.c's class, of a `shapes` group
+    "panel/test/test_lumilang_templates.c",  # UI-58: test_lumilang_expand.c's class, walking and tapping the faked tree
     # start()/broke()/passed()/world()/by_id()/render()/rebuilt() - the
     # harness test_lumilang_dev3.c and test_lumilang_repeat.c share rather than
     # each carrying its own copy (copycheck/jscpd caught the duplicate).

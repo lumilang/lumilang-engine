@@ -138,6 +138,8 @@ static bool node_or_class_states(lumiv_t styles, bool any, lumiv_t node,
 typedef struct {
     lumiv_t styles;
     bool any_cols, any_wrap;
+    const lumilang_scopes_t *t;   /* the scope an instance is costed in, as written out @req UI-58 */
+    uint16_t fs;
 } cost_ctx_t;
 
 static bool any_class_states(lumiv_t styles, bool (*pred)(lumiv_t))
@@ -190,7 +192,10 @@ static size_t cost_repeat(const cost_ctx_t *cc, lumiv_t node, lumiv_t kids, int 
 {
     int one = 0;
     size_t each_bytes = 0;
-    LUMIV_FOREACH(k, kids) each_bytes += cost_walk(cc, k, &one);
+    cost_ctx_t copy = *cc;   /* a repeat of instances: its copies cost as copy 0 does */
+    uint16_t c0 = lumis_copy(cc->t, node.h, cc->fs, 0);
+    if (c0) copy.fs = c0;
+    LUMIV_FOREACH(k, kids) each_bytes += cost_walk(&copy, k, &one);
     *nodes += one * repeat_count(node);
     return (size_t) repeat_count(node) * each_bytes;
 }
@@ -212,6 +217,12 @@ static int each_charge(const cost_ctx_t *cc, lumiv_t node, lumiv_t each)
 static size_t cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes)
 {
     if (!lumiv_is_obj(node)) return 0;
+    uint16_t s = lumis_find(cc->t, node.h, cc->fs);
+    if (s) {   /* an instance costs what its definition's root does, in its scope @req UI-58 */
+        cost_ctx_t in = *cc;
+        in.fs = s;
+        return cost_walk(&in, lumiv_of(node.d, cc->t->s[s].def), nodes);
+    }
     lumiv_t t = lumiv_get(node, LUMIK_TYPE);
     int type = lumiv_is_str(t) ? lumiv_vocab(t) : -1;
     lumiv_t text = lumiv_get(node, LUMIK_TEXT);
@@ -241,10 +252,10 @@ static size_t cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes)
     return own;
 }
 
-static size_t cost_doc(lumiv_t doc, int *nodes)
+static size_t cost_doc(lumiv_t doc, const lumilang_scopes_t *t, int *nodes)
 {
     *nodes = 0;
-    cost_ctx_t cc;
+    cost_ctx_t cc = { .t = t };
     cost_ctx_init(&cc, lumiv_get(doc, LUMIK_CLASSES));
     size_t bytes = LUMILANG_SCREEN_BYTES
                  + cost_walk(&cc, lumiv_get(doc, LUMIK_ROOT), nodes);

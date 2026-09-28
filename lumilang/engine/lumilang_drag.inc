@@ -174,18 +174,24 @@ static bool literal_text(lumiv_t v, char *out, size_t cap)
 }
 
 /* The screen document read against its state, local keys first. */
-static ctx_t screen_ctx(void)
+static ctx_t screen_ctx(uint16_t fs)
 {
-    return (ctx_t) { .doc = s_doc_owned,
+    return (ctx_t) { .doc = s_doc_owned, .scopes = s_scopes_owned, .fs = fs, .names = s_names_owned,
                      .state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none() };
+}
+
+/* A `set` key of scope `fs` as the written-out document spells it, into `out`; false when it does not fit. @req UI-58 */
+static bool set_key(uint16_t fs, const char *k, unsigned klen, char *out, size_t cap)
+{
+    return lumis_compose(s_scopes_owned, fs, LUMIS_KEY, k, klen, out, cap) >= 0;
 }
 
 /* One `set` value as JSON text: a literal, or an `expr` read now, after the
  * keys before it in this `set` were written. False when it is neither. */
-static bool set_text(lumiv_t v, char *out, size_t cap)
+static bool set_text(lumiv_t v, uint16_t fs, char *out, size_t cap)
 {
     if (!lumiv_is_expr_binding(v)) return literal_text(v, out, cap);
-    ctx_t c = screen_ctx();
+    ctx_t c = screen_ctx(fs);
     double d = 0.0;
     if (!expr_binding_eval(&c, v, 0, 0, &d, NULL) || !isfinite(d)) return false;
     snprintf(out, cap, "%.6g", d);
@@ -194,24 +200,28 @@ static bool set_text(lumiv_t v, char *out, size_t cap)
 
 /* The `set` a tap just wrote, for the `emit` beside it to report (on_tap()
  * runs after on_set(), both on the same event). */
-static struct { lv_obj_t *obj; uint16_t set; lv_event_code_t code; } s_set_done;
+static struct { lv_obj_t *obj; uint16_t set, fs; lv_event_code_t code; } s_set_done;
 
 /* A tap's `set`: each key written locally, the screen redrawn. The object's
  * handle rides in the user_data; it is the screen document's. @req UI-57 */
 static void on_set(lv_event_t *e)
 {
     if (!s_doc_owned || drag_claimed_tap()) return;
-    lumiv_t set = lumiv_of(s_doc_owned, (uint16_t) (uintptr_t) lv_event_get_user_data(e));
-    char lit[LUMILANG_LOCAL_VAL];
+    uintptr_t ud = (uintptr_t) lv_event_get_user_data(e);   /* the `set`, and its scope above it */
+    lumiv_t set = lumiv_of(s_doc_owned, (uint16_t) ud);
+    uint16_t fs = (uint16_t) (ud >> 16);
+    char lit[LUMILANG_LOCAL_VAL], key[LUMIEXPR_NAME_LEN];
     LUMIV_FOREACH(v, set) {
         unsigned klen = 0;
         const char *k = luminode_key_span(v.d, v.h, &klen);
-        if (k && set_text(v, lit, sizeof lit)) local_put(k, klen, lit, false);
+        if (k && set_key(fs, k, klen, key, sizeof key) && set_text(v, fs, lit, sizeof lit))
+            local_put(key, (unsigned) strlen(key), lit, false);
         else LUMILOG(W, 64, "set: '%.*s' is not a number, a boolean, a short plain string or an expression that resolves",
                   (int) klen, k ? k : "");
     }
     s_set_done.obj = lv_event_get_target_obj(e);
     s_set_done.set = set.h;
+    s_set_done.fs = fs;
     s_set_done.code = lv_event_get_code(e);
     local_repaint(false);
 }
@@ -221,13 +231,14 @@ static void on_set(lv_event_t *e)
 /* One drag at a time: there is one pointer. */
 typedef struct {
     lv_obj_t   *obj;
-    uint16_t    node;
+    uint16_t    node, fs;   /* the drag node and the component scope it was built in */
     uint8_t     n;
     int8_t      lock;       /* the one linear axis a 1-D drag reads, else -1 */
     bool        relative, claimed, live, dead;
     int32_t     slop;       /* px the finger travels before the press is the drag's */
     drag_axis_t axis[2];
     const char *key[2];
+    char        keys[2][LUMIEXPR_NAME_LEN];   /* `key`, composed in `fs` when it has a prefix @req UI-58 */
     double      v[2], v0[2], theta[2];
     char        before[2][LUMILANG_LOCAL_VAL];   /* a local value the press replaced, "" none */
     double      a_prev, r_prev, x_prev, y_prev;
@@ -336,7 +347,10 @@ static bool drag_config(lumiv_t node, lv_obj_t *o)
         a->min_radius = inner;
         a->max_radius = outer;
         unsigned len = 0;
-        s_drag.key[s_drag.n++] = lumiv_span(set, &len);
+        const char *sp = lumiv_span(set, &len);
+        s_drag.key[s_drag.n] = s_scopes_owned && set_key(s_drag.fs, sp, len, s_drag.keys[s_drag.n], sizeof s_drag.keys[0])
+                             ? s_drag.keys[s_drag.n] : sp;
+        s_drag.n++;
     }
     s_drag.lock = s_drag.n == 1 && s_drag.axis[0].kind <= DRAG_Y ? (int8_t) s_drag.axis[0].kind : -1;
     s_drag.slop = length_of(NULL, lumiv_get(cfg, LUMIK_SLOP), LUMIK_SLOP, "drag", mm_to_px(2.0));
@@ -389,8 +403,8 @@ static const char *drag_verb(lumiv_t node, int which)
 {
     lumiv_t act = lumiv_get(lumiv_get(node, LUMIK_ON), which);
     if (lumiv_is_obj(act)) act = lumiv_get(act, LUMIK_EMIT);
-    ctx_t c = { .doc = s_doc_owned, .names = s_names_owned };
-    return lumiv_is_str(act) ? name_of(&c, act) : NULL;
+    ctx_t c = screen_ctx(s_drag.fs);
+    return lumiv_is_str(act) ? scoped_name(&c, act, LUMIS_VERB) : NULL;
 }
 
 /* One value report per part, `from` its key. @req UI-57 @req PLG-92 */
@@ -409,10 +423,9 @@ static bool set_report(lv_obj_t *obj, lv_event_code_t code, const char *verb)
     LUMIV_FOREACH(v, lumiv_of(s_doc_owned, s_set_done.set)) {
         unsigned klen = 0;
         const char *k = luminode_key_span(v.d, v.h, &klen);
-        lumiv_t now = k ? local_get(k, klen) : lumiv_none();
-        if (!lumiv_is_num(now)) continue;
         char key[LUMIEXPR_NAME_LEN];
-        snprintf(key, sizeof key, "%.*s", (int) klen, k);
+        lumiv_t now = k && set_key(s_set_done.fs, k, klen, key, sizeof key) ? local_get(key, (unsigned) strlen(key)) : lumiv_none();
+        if (!lumiv_is_num(now)) continue;
         drag_report(verb, key, lumiv_dbl(now));
         any = true;
     }
@@ -512,17 +525,18 @@ static void drag_claim(void)
     else drag_track();
 }
 
-static void drag_press(lv_obj_t *o, uint16_t node)
+static void drag_press(lv_obj_t *o, uint16_t node, uint16_t fs)
 {
     drag_settle();
     s_drag_claimed = false;
+    s_drag.fs = fs;
     if (!s_doc_owned || !drag_config(lumiv_of(s_doc_owned, node), o)) return;
     s_drag.obj = o;
     s_drag.node = node;
     s_drag.claimed = false;
     s_drag.live = drag_animates() && s_lumip_describes_screen;
     s_drag.emitted_ms = 0;
-    ctx_t c = screen_ctx();
+    ctx_t c = screen_ctx(0);   /* the keys are composed already */
     drag_pt_t f = drag_point(o);
     s_drag.px0 = f.px;
     s_drag.py0 = f.py;
@@ -628,7 +642,7 @@ static void drag_cb(lv_event_t *e)
     lv_event_code_t code = lv_event_get_code(e);
     lv_obj_t *o = lv_event_get_current_target_obj(e);
     if (code == LV_EVENT_PRESSED) {
-        drag_press(o, (uint16_t) (uintptr_t) lv_event_get_user_data(e));
+        drag_press(o, (uint16_t) (uintptr_t) lv_event_get_user_data(e), (uint16_t) ((uintptr_t) lv_event_get_user_data(e) >> 16));
         return;
     }
     if (s_drag.obj != o) return;
@@ -664,7 +678,7 @@ static bool apply_drag(ctx_t *c, lv_obj_t *o, lumiv_t node)
     bool polar = !xs && !ys;
     if (xs || polar) lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
     if (ys || polar) lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLL_CHAIN_VER);
-    lv_obj_add_event_cb(o, drag_cb, LV_EVENT_ALL, (void *) (uintptr_t) node.h);
+    lv_obj_add_event_cb(o, drag_cb, LV_EVENT_ALL, (void *) (uintptr_t) (node.h | (uint32_t) c->fs << 16));
     c->rep->excluded++;
     c->in_drag = true;
     return outer;
@@ -675,12 +689,31 @@ bool lumilang_node_is_drag(lv_obj_t *obj)
     return event_dsc_of(obj, drag_cb) != NULL;
 }
 
+/* Test-only (test_lumilang_templates): the keys a press on drag node `o` writes
+ * and its `drag_end` verb, "key key verb"; -1 when `o` is no drag. */
+int lumilang_drag_debug(lv_obj_t *o, char *out, size_t cap)
+{
+    lv_event_dsc_t *d = event_dsc_of(o, drag_cb);
+    if (!d || !s_doc_owned) return -1;
+    uintptr_t ud = (uintptr_t) lv_event_dsc_get_user_data(d);
+    s_drag.fs = (uint16_t) (ud >> 16);
+    lumiv_t node = lumiv_of(s_doc_owned, (uint16_t) ud);
+    if (!drag_config(node, o)) return -1;
+    const char *verb = drag_verb(node, LUMIK_DRAG_END);
+    return snprintf(out, cap, "%s %s %s", s_drag.key[0], s_drag.n > 1 ? s_drag.key[1] : "-", verb ? verb : "-");
+}
+
 /* A label bound to a key the finger is dragging reads the value a release
  * would report, snapped, while the positions bound to it move smoothly. @req UI-57 */
-static bool drag_readout(lumiv_t binding, double v, char *buf, size_t cap)
+static bool drag_readout(const ctx_t *c, lumiv_t binding, double v, char *buf, size_t cap)
 {
     unsigned len = 0;
+    char full[LUMIEXPR_NAME_LEN];
     const char *k = state_binding(binding) ? lumiv_span(lumiv_get(binding, LUMIK__), &len) : NULL;
+    if (k && c->scopes && lumis_compose(c->scopes, c->fs, LUMIS_KEY, k, len, full, sizeof full) >= 0) {
+        k = full;
+        len = (unsigned) strlen(full);
+    }
     for (int i = 0; k && s_drag.obj && i < s_drag.n; i++) {
         const drag_axis_t *a = &s_drag.axis[i];
         if (!(a->step > 0.0) || strlen(s_drag.key[i]) != len || memcmp(s_drag.key[i], k, len)) continue;

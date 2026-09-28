@@ -1,0 +1,442 @@
+{
+  "lumilang": 1,
+  "id": "components_names",
+  "classes": {
+    "key": {
+      "background_color": "surface_2"
+    },
+    "lit": {
+      "background_color": "accent"
+    }
+  },
+  "root": {
+    "type": "row",
+    "width": "fill",
+    "height": "fill",
+    "gap": 4,
+    "children": [
+      {
+        "type": "col",
+        "width": 150,
+        "height": "fill",
+        "gap": 4,
+        "children": [
+          {
+            "type": "button",
+            "id": "a.hit",
+            "class": "key",
+            "text": "hit",
+            "on": {
+              "tap": "a.press",
+              "hold": "all"
+            }
+          },
+          {
+            "type": "button",
+            "id": "a.bump",
+            "class": "key",
+            "text": "+",
+            "on": {
+              "tap": {
+                "set": {
+                  "a.n": {
+                    "expr": "a.n + 1"
+                  }
+                },
+                "emit": "a.bumped"
+              }
+            }
+          },
+          {
+            "type": "label",
+            "id": "a.count",
+            "text": {
+              "$": "a.n",
+              "min": 0,
+              "max": 99
+            }
+          },
+          {
+            "type": "box",
+            "id": "a.fader",
+            "class": "key",
+            "width": "fill",
+            "height": 30,
+            "drag": {
+              "x": {
+                "set": "a.v",
+                "min": 0,
+                "max": 10,
+                "step": 1
+              }
+            },
+            "on": {
+              "drag_end": "a.v.set"
+            },
+            "children": [
+              {
+                "type": "box",
+                "class": "lit",
+                "width": 6,
+                "height": "fill",
+                "at": {
+                  "x": {
+                    "expr": "a.v * 10"
+                  },
+                  "y": 50
+                }
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "height": 40,
+            "width": "fill",
+            "children": [
+              {
+                "type": "line",
+                "route": {
+                  "from": "a.src",
+                  "to": "a.dst.w"
+                },
+                "id": "a.wire"
+              },
+              {
+                "type": "box",
+                "id": "a.src",
+                "class": "lit",
+                "width": 10,
+                "height": 10,
+                "at": {
+                  "x": 10,
+                  "y": 50
+                }
+              },
+              {
+                "type": "box",
+                "id": "a.dst",
+                "class": "lit",
+                "width": 10,
+                "height": 10,
+                "at": {
+                  "x": 90,
+                  "y": 50
+                }
+              }
+            ]
+          },
+          {
+            "type": "col",
+            "id": "a.list",
+            "each": {
+              "$": "a.items"
+            },
+            "children": [
+              {
+                "type": "label",
+                "id": "a.row",
+                "text": {
+                  "$": ".name"
+                }
+              }
+            ]
+          }
+        ],
+        "id": "a"
+      },
+      {
+        "type": "col",
+        "width": 150,
+        "height": "fill",
+        "gap": 4,
+        "children": [
+          {
+            "type": "button",
+            "id": "r_0.hit",
+            "class": "key",
+            "text": "hit",
+            "on": {
+              "tap": "r_0.press",
+              "hold": "all"
+            }
+          },
+          {
+            "type": "button",
+            "id": "r_0.bump",
+            "class": "key",
+            "text": "+",
+            "on": {
+              "tap": {
+                "set": {
+                  "r_0.n": {
+                    "expr": "r_0.n + 1"
+                  }
+                },
+                "emit": "r_0.bumped"
+              }
+            }
+          },
+          {
+            "type": "label",
+            "id": "r_0.count",
+            "text": {
+              "$": "r_0.n",
+              "min": 0,
+              "max": 99
+            }
+          },
+          {
+            "type": "box",
+            "id": "r_0.fader",
+            "class": "key",
+            "width": "fill",
+            "height": 30,
+            "drag": {
+              "x": {
+                "set": "r_0.v",
+                "min": 0,
+                "max": 10,
+                "step": 1
+              }
+            },
+            "on": {
+              "drag_end": "r_0.v.set"
+            },
+            "children": [
+              {
+                "type": "box",
+                "class": "lit",
+                "width": 6,
+                "height": "fill",
+                "at": {
+                  "x": {
+                    "expr": "r_0.v * 10"
+                  },
+                  "y": 50
+                }
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "height": 40,
+            "width": "fill",
+            "children": [
+              {
+                "type": "line",
+                "route": {
+                  "from": "r_0.src",
+                  "to": "r_0.dst.w"
+                },
+                "id": "r_0.wire"
+              },
+              {
+                "type": "box",
+                "id": "r_0.src",
+                "class": "lit",
+                "width": 10,
+                "height": 10,
+                "at": {
+                  "x": 10,
+                  "y": 50
+                }
+              },
+              {
+                "type": "box",
+                "id": "r_0.dst",
+                "class": "lit",
+                "width": 10,
+                "height": 10,
+                "at": {
+                  "x": 90,
+                  "y": 50
+                }
+              }
+            ]
+          },
+          {
+            "type": "col",
+            "id": "r_0.list",
+            "each": {
+              "$": "r_0.items"
+            },
+            "children": [
+              {
+                "type": "label",
+                "id": "r_0.row",
+                "text": {
+                  "$": ".name"
+                }
+              }
+            ]
+          }
+        ],
+        "id": "r_0"
+      },
+      {
+        "type": "label",
+        "id": "sep_0",
+        "text": "|"
+      },
+      {
+        "type": "col",
+        "width": 150,
+        "height": "fill",
+        "gap": 4,
+        "children": [
+          {
+            "type": "button",
+            "id": "r_1.hit",
+            "class": "key",
+            "text": "hit",
+            "on": {
+              "tap": "r_1.press",
+              "hold": "all"
+            }
+          },
+          {
+            "type": "button",
+            "id": "r_1.bump",
+            "class": "key",
+            "text": "+",
+            "on": {
+              "tap": {
+                "set": {
+                  "r_1.n": {
+                    "expr": "r_1.n + 1"
+                  }
+                },
+                "emit": "r_1.bumped"
+              }
+            }
+          },
+          {
+            "type": "label",
+            "id": "r_1.count",
+            "text": {
+              "$": "r_1.n",
+              "min": 0,
+              "max": 99
+            }
+          },
+          {
+            "type": "box",
+            "id": "r_1.fader",
+            "class": "key",
+            "width": "fill",
+            "height": 30,
+            "drag": {
+              "x": {
+                "set": "r_1.v",
+                "min": 0,
+                "max": 10,
+                "step": 1
+              }
+            },
+            "on": {
+              "drag_end": "r_1.v.set"
+            },
+            "children": [
+              {
+                "type": "box",
+                "class": "lit",
+                "width": 6,
+                "height": "fill",
+                "at": {
+                  "x": {
+                    "expr": "r_1.v * 10"
+                  },
+                  "y": 50
+                }
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "height": 40,
+            "width": "fill",
+            "children": [
+              {
+                "type": "line",
+                "route": {
+                  "from": "r_1.src",
+                  "to": "r_1.dst.w"
+                },
+                "id": "r_1.wire"
+              },
+              {
+                "type": "box",
+                "id": "r_1.src",
+                "class": "lit",
+                "width": 10,
+                "height": 10,
+                "at": {
+                  "x": 10,
+                  "y": 50
+                }
+              },
+              {
+                "type": "box",
+                "id": "r_1.dst",
+                "class": "lit",
+                "width": 10,
+                "height": 10,
+                "at": {
+                  "x": 90,
+                  "y": 50
+                }
+              }
+            ]
+          },
+          {
+            "type": "col",
+            "id": "r_1.list",
+            "each": {
+              "$": "r_1.items"
+            },
+            "children": [
+              {
+                "type": "label",
+                "id": "r_1.row",
+                "text": {
+                  "$": ".name"
+                }
+              }
+            ]
+          }
+        ],
+        "id": "r_1"
+      },
+      {
+        "type": "label",
+        "id": "sep_1",
+        "text": "|"
+      },
+      {
+        "type": "button",
+        "id": "top",
+        "text": "top",
+        "on": {
+          "tap": "top"
+        }
+      }
+    ]
+  },
+  "layers": [
+    {
+      "id": "pop",
+      "on": {
+        "dismiss": "closed"
+      },
+      "root": {
+        "type": "button",
+        "class": "key",
+        "text": "tag",
+        "on": {
+          "tap": "l.tagged"
+        },
+        "id": "l"
+      }
+    }
+  ]
+}

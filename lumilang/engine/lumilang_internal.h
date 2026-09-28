@@ -277,8 +277,9 @@ static uint64_t fingerprint(const char *, size_t);
 /* Defined in lumilang_scope.inc; test-only. @req UI-58 */
 int lumilang_scope_debug(const luminode_doc_t *d, const luminode_doc_t *state, unsigned at,
                       const char *name, char *out, size_t cap);
-/* Defined in lumilang.c; test-only. */
+/* Defined in lumilang.c and lumilang_drag.inc; test-only. */
 int lumilang_fast_debug(int *eases);
+int lumilang_drag_debug(lv_obj_t *o, char *out, size_t cap);
 
 /* Defined in lumilang_shapes.inc. @req UI-59 */
 static bool shapes_bind_lookup(const struct shapes_s *g, const char *name, unsigned len, double *v);
@@ -339,7 +340,7 @@ static bool drag_claimed_tap(void);
 static bool apply_drag(ctx_t *c, lv_obj_t *o, lumiv_t node);
 static void apply_zone(ctx_t *c, lv_obj_t *o, lumiv_t zone);
 static void zone_install(void);
-static bool drag_readout(lumiv_t binding, double v, char *buf, size_t cap);
+static bool drag_readout(const ctx_t *c, lumiv_t binding, double v, char *buf, size_t cap);
 
 /* A host test's record of every state key read, prefix then name; nothing else defines it. @req UI-58 */
 #ifdef LUMILANG_READ_TRACE
