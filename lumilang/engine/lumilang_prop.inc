@@ -245,12 +245,6 @@ static bool expr_reads(const ctx_t *c, lumiv_t v)
     return reads;
 }
 
-/* An `expr` flag that reads the state has no patch entry: the document rebuilds. */
-static void flag_expr_rebuilds(const ctx_t *c, lumiv_t v)
-{
-    if (c->record && expr_reads(c, v)) lumip_stop_recording();
-}
-
 /* ----------------------------------------- a state change, patched in ----- */
 
 /* A state change patches the widgets it moved instead of rebuilding the tree.
@@ -265,8 +259,9 @@ static void flag_expr_rebuilds(const ctx_t *c, lumiv_t v)
 
 /* Static internal DRAM, deliberately not the heap or the pool - a render must
  * not fail for want of it. Overflow turns the whole build's recording off
- * rather than truncating: a partial table would leave some widgets stale. */
-#define LUMILANG_FAST_ENTRIES 32
+ * rather than truncating: a partial table would leave some widgets stale, and
+ * a drag on that screen repaints only on release (ha_widgets_sliders needs 44). @req UI-57 */
+#define LUMILANG_FAST_ENTRIES 48
 
 typedef enum {
     LUMIP_TEXT = 1,    /* a label's own text                                    */
