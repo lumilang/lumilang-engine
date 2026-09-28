@@ -77,7 +77,10 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
 - `render_harness/` — build-once render tool for static documents (UI-27):
   `python3 render_harness/build.py` once, then any number of CLI renders or
   `--serve PORT` HTTP requests with no further compile; `--press ID` holds a
-  node down (`--release MS` lets go). Unlike
+  node down (`--release MS` lets go); `--dump FILE.json` writes the
+  laid-out tree as a flat, parent-linked node array with clip/off-screen/
+  glyph-gap/grab-area flags (UI-65), for a verify-retry loop - not the
+  console `@@TREE` framing. Unlike
   `plugin/host/harness.py render`: no plugin, no lifecycle, no dependency on
   `plugc.py`'s set composition. `render_harness/render_harness.c`'s header
   has the design; `dither.c` is the grey/mono/palette post-process.

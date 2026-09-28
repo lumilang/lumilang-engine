@@ -11,6 +11,8 @@
  * the same function.
  */
 /* @req PLG-21 */
+#include <stdio.h>
+
 #include "lvgl.h"
 
 /* @@PANEL, then @@TREE_BEGIN, one @@W line per widget depth-first,
@@ -21,3 +23,10 @@ void lumilang_dump_tree(lv_obj_t *root);
 /* The @@PANEL line on its own, for a producer that dumps a panel description
  * without a tree. */
 void lumilang_dump_panel(void);
+
+/* `root`'s tree as one JSON document on `out`: a flat array of nodes with a
+ * `parent` index in place of console dump's `depth`, meant for an LLM's
+ * verify-retry loop rather than a UART. render_harness's `--dump`. No
+ * dependency on ctrl_channel.c or the console framing - a plain lv_obj_t*
+ * walk, same as lumilang_dump_tree(). @req UI-65 */
+void lumilang_dump_json(lv_obj_t *root, FILE *out);

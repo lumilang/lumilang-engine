@@ -61,6 +61,7 @@ def main(depth=None):
 
     srcs = [
         harness.PANEL_MAIN / "lumilang.c",
+        harness.PANEL_MAIN / "lumilang_dump.c",
         harness.PANEL_MAIN / "luminode.c",
         harness.PANEL_MAIN / "generated" / "lumilang_words.c",
         harness.PANEL_MAIN / "generated" / "lumilang_value.c",

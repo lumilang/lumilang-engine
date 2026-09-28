@@ -138,6 +138,7 @@
 #include "esp_timer.h"
 
 #include "lumilang.h"
+#include "lumilang_dump.h"
 #include "png_write.h"
 #include "dither.h"
 
@@ -590,12 +591,28 @@ static void usage(void)
         "                      [--step-ms MS]  (a --state array's steps MS apart)\n"
         "                      [--press ID[,ID...]]  (held down from the first frame)\n"
         "                      [--release MS]  (the pressed ids let go at MS)\n"
+        "                      [--dump FILE.json]  (the laid-out tree, flat, parent-linked)\n"
         "       render_harness --serve PORT [--assets DIR]\n");
+}
+
+/* --dump's own write, kept out of run_cli() so a failure there (a bad path,
+ * a full disk) is its own message rather than read as the render itself
+ * having failed. Walks lv_screen_active() - render_document() just loaded
+ * it there - not lumilang_dump_tree(): no top layer, no @@TEMPLATE blocks, the
+ * one tree this tool ever has. */
+static bool write_dump(const char *dump_path)
+{
+    FILE *f = fopen(dump_path, "wb");
+    if (!f) { fprintf(stderr, "render_harness: cannot write %s\n", dump_path); return false; }
+    lumilang_dump_json(lv_screen_active(), f);
+    bool ok = fclose(f) == 0;
+    if (!ok) fprintf(stderr, "render_harness: could not write %s\n", dump_path);
+    return ok;
 }
 
 static int run_cli(const char *doc_path, const char *size, int dpi,
                    const char *shape, const char *display,
-                   const char *assets, const char *out)
+                   const char *assets, const char *out, const char *dump_path)
 {
     if (!out) { fprintf(stderr, "render_harness: --out is required\n"); return 2; }
     int w = 0, h = 0;
@@ -612,6 +629,7 @@ static int run_cli(const char *doc_path, const char *size, int dpi,
     bool ok = render_document(doc, w, h, dpi, shape, display, assets, out, NULL, NULL);
     free(doc);
     if (ok) fprintf(stderr, "render_harness: wrote %s\n", out);
+    if (ok && dump_path) ok = write_dump(dump_path);
     return ok ? 0 : 3;
 }
 
@@ -861,7 +879,7 @@ static int run_server(int port, const char *default_assets)
 /* ------------------------------------------------------------------ main -- */
 
 struct cli_args {
-    const char *doc, *size, *shape, *display, *assets, *out;
+    const char *doc, *size, *shape, *display, *assets, *out, *dump;
     int dpi, serve_port;
 };
 
@@ -941,6 +959,7 @@ static int parse_arg_group2(const char *a, int i, int argc, char **argv,
     if (!strcmp(a, "--display") && i + 1 < argc) { o->display = argv[i + 1]; return i + 1; }
     if (!strcmp(a, "--assets") && i + 1 < argc)  { o->assets = argv[i + 1]; return i + 1; }
     if (!strcmp(a, "--out") && i + 1 < argc)     { o->out = argv[i + 1]; return i + 1; }
+    if (!strcmp(a, "--dump") && i + 1 < argc)    { o->dump = argv[i + 1]; return i + 1; }
     if (!strcmp(a, "--serve") && i + 1 < argc)   { o->serve_port = atoi(argv[i + 1]); return i + 1; }
     if (!strcmp(a, "--tick") && i + 1 < argc)    { s_tick_ms = atoi(argv[i + 1]); return i + 1; }
     if (!strcmp(a, "--state") && i + 1 < argc)   { s_state_json = read_state(argv[i + 1]); return i + 1; }
@@ -976,5 +995,5 @@ int main(int argc, char **argv)
 
     if (args.serve_port >= 0) return run_server(args.serve_port, args.assets);
     return run_cli(args.doc, args.size, args.dpi, args.shape, args.display,
-                   args.assets, args.out);
+                   args.assets, args.out, args.dump);
 }
