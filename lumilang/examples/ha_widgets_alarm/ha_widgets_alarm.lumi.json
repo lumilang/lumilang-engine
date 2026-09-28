@@ -1,0 +1,345 @@
+{
+  "lumilang": 1,
+  "id": "ha_widgets_alarm",
+  "components": {
+    "alarm_keypad": {
+      "params": { "name": null, "back": null, "tone": "accent" },
+      "root": {
+        "type": "col",
+        "width": "fill",
+        "height": "fill",
+        "gap": "2mm",
+        "scroll": "y",
+        "children": [
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "2mm",
+            "align": "center",
+            "children": [
+              {
+                "type": "row",
+                "id": "back",
+                "on": { "tap": { "nav": { "param": "back" } } },
+                "children": [{ "type": "label", "text": "" }],
+                "style": {
+                  "width": "8mm",
+                  "height": "8mm",
+                  "border_radius": "4mm",
+                  "align": "center",
+                  "justify": "center",
+                  "background_color": "surface_2",
+                  "color": "fg",
+                  "font": "icon",
+                  "states": {
+                    "checked": {
+                      "background_color": "accent_container",
+                      "color": "on_accent_container"
+                    },
+                    "pressed": { "background_color": "surface_3" }
+                  },
+                  "when": { "compact": { "width": "7mm", "height": "7mm" } }
+                }
+              },
+              {
+                "type": "label",
+                "text": { "param": "name" },
+                "style": { "font": "title" },
+                "width": "fill"
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "2mm",
+            "align": "center",
+            "children": [
+              {
+                "type": "row",
+                "class": "seg",
+                "id": "want0",
+                "grow": 1,
+                "checked": { "expr": "want == 0" },
+                "on": { "tap": { "set": { "want": 0 }, "emit": "mode" } },
+                "children": [{ "type": "label", "text": "Off" }]
+              },
+              {
+                "type": "row",
+                "class": "seg",
+                "id": "want1",
+                "grow": 1,
+                "checked": { "expr": "want == 1" },
+                "on": { "tap": { "set": { "want": 1 }, "emit": "mode" } },
+                "children": [{ "type": "label", "text": "Home" }]
+              },
+              {
+                "type": "row",
+                "class": "seg",
+                "id": "want2",
+                "grow": 1,
+                "checked": { "expr": "want == 2" },
+                "on": { "tap": { "set": { "want": 2 }, "emit": "mode" } },
+                "children": [{ "type": "label", "text": "Away" }]
+              },
+              {
+                "type": "row",
+                "class": "seg",
+                "id": "want3",
+                "grow": 1,
+                "checked": { "expr": "want == 3" },
+                "on": { "tap": { "set": { "want": 3 }, "emit": "mode" } },
+                "children": [{ "type": "label", "text": "Night" }]
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "2mm",
+            "align": "center",
+            "children": [
+              {
+                "type": "label",
+                "text": { "$": "state" },
+                "style": { "font": "caption", "color": "muted", "width": "fill" }
+              },
+              {
+                "type": "shapes",
+                "width": "40mm",
+                "height": "5mm",
+                "children": [
+                  {
+                    "type": "repeat",
+                    "count": 6,
+                    "children": [
+                      {
+                        "type": "box",
+                        "class": ["dot", { "expr": "i < len", "then": "lit" }],
+                        "width": "10%",
+                        "height": "60%",
+                        "at": { "x": { "expr": "i * 16 + 10" }, "y": 50 }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "id": "pad",
+            "width": "fill",
+            "height": "fill",
+            "min_height": "35mm",
+            "columns": 3,
+            "gap": "2mm",
+            "children": [
+              {
+                "type": "row",
+                "class": "seg",
+                "id": "d1",
+                "height": "fill",
+                "on": {
+                  "tap": {
+                    "set": {
+                      "code": { "expr": "len < 6 ? code * 10 + 1 : code" },
+                      "len": { "expr": "min(len + 1, 6)" }
+                    }
+                  }
+                },
+                "children": [{ "type": "label", "text": "1" }]
+              },
+              {
+                "type": "row",
+                "class": "seg",
+                "id": "d2",
+                "height": "fill",
+                "on": {
+                  "tap": {
+                    "set": {
+                      "code": { "expr": "len < 6 ? code * 10 + 2 : code" },
+                      "len": { "expr": "min(len + 1, 6)" }
+                    }
+                  }
+                },
+                "children": [{ "type": "label", "text": "2" }]
+              },
+              {
+                "type": "row",
+                "class": "seg",
+                "id": "d3",
+                "height": "fill",
+                "on": {
+                  "tap": {
+                    "set": {
+                      "code": { "expr": "len < 6 ? code * 10 + 3 : code" },
+                      "len": { "expr": "min(len + 1, 6)" }
+                    }
+                  }
+                },
+                "children": [{ "type": "label", "text": "3" }]
+              },
+              {
+                "type": "row",
+                "class": "seg",
+                "id": "d4",
+                "height": "fill",
+                "on": {
+                  "tap": {
+                    "set": {
+                      "code": { "expr": "len < 6 ? code * 10 + 4 : code" },
+                      "len": { "expr": "min(len + 1, 6)" }
+                    }
+                  }
+                },
+                "children": [{ "type": "label", "text": "4" }]
+              },
+              {
+                "type": "row",
+                "class": "seg",
+                "id": "d5",
+                "height": "fill",
+                "on": {
+                  "tap": {
+                    "set": {
+                      "code": { "expr": "len < 6 ? code * 10 + 5 : code" },
+                      "len": { "expr": "min(len + 1, 6)" }
+                    }
+                  }
+                },
+                "children": [{ "type": "label", "text": "5" }]
+              },
+              {
+                "type": "row",
+                "class": "seg",
+                "id": "d6",
+                "height": "fill",
+                "on": {
+                  "tap": {
+                    "set": {
+                      "code": { "expr": "len < 6 ? code * 10 + 6 : code" },
+                      "len": { "expr": "min(len + 1, 6)" }
+                    }
+                  }
+                },
+                "children": [{ "type": "label", "text": "6" }]
+              },
+              {
+                "type": "row",
+                "class": "seg",
+                "id": "d7",
+                "height": "fill",
+                "on": {
+                  "tap": {
+                    "set": {
+                      "code": { "expr": "len < 6 ? code * 10 + 7 : code" },
+                      "len": { "expr": "min(len + 1, 6)" }
+                    }
+                  }
+                },
+                "children": [{ "type": "label", "text": "7" }]
+              },
+              {
+                "type": "row",
+                "class": "seg",
+                "id": "d8",
+                "height": "fill",
+                "on": {
+                  "tap": {
+                    "set": {
+                      "code": { "expr": "len < 6 ? code * 10 + 8 : code" },
+                      "len": { "expr": "min(len + 1, 6)" }
+                    }
+                  }
+                },
+                "children": [{ "type": "label", "text": "8" }]
+              },
+              {
+                "type": "row",
+                "class": "seg",
+                "id": "d9",
+                "height": "fill",
+                "on": {
+                  "tap": {
+                    "set": {
+                      "code": { "expr": "len < 6 ? code * 10 + 9 : code" },
+                      "len": { "expr": "min(len + 1, 6)" }
+                    }
+                  }
+                },
+                "children": [{ "type": "label", "text": "9" }]
+              },
+              {
+                "type": "row",
+                "class": "seg",
+                "id": "clear",
+                "height": "fill",
+                "on": { "tap": { "set": { "code": 0, "len": 0 } } },
+                "children": [{ "type": "label", "text": "", "style": { "font": "icon" } }]
+              },
+              {
+                "type": "row",
+                "class": "seg",
+                "id": "d0",
+                "height": "fill",
+                "on": {
+                  "tap": {
+                    "set": {
+                      "code": { "expr": "len < 6 ? code * 10 + 0 : code" },
+                      "len": { "expr": "min(len + 1, 6)" }
+                    }
+                  }
+                },
+                "children": [{ "type": "label", "text": "0" }]
+              },
+              {
+                "type": "row",
+                "class": "seg",
+                "id": "enter",
+                "height": "fill",
+                "on": {
+                  "tap": {
+                    "set": {
+                      "sent": { "expr": "code" },
+                      "target": { "expr": "want" },
+                      "code": 0,
+                      "len": 0
+                    },
+                    "emit": "submit"
+                  }
+                },
+                "children": [{ "type": "label", "text": "", "style": { "font": "icon" } }]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "classes": {
+    "dot": { "background_color": "surface_3", "border_radius": "1.5mm" },
+    "lit": { "background_color": "danger" },
+    "seg": {
+      "height": "7mm",
+      "border_radius": "3.5mm",
+      "align": "center",
+      "justify": "center",
+      "background_color": "surface_2",
+      "font": "label",
+      "states": {
+        "checked": { "background_color": "accent", "color": "on_accent" },
+        "pressed": { "background_color": "surface_3" }
+      }
+    }
+  },
+  "root": {
+    "type": "col",
+    "padding": "2mm",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+      { "type": "alarm_keypad", "id": "alarm", "name": "Alarm", "back": "ha_widgets_readings" }
+    ]
+  }
+}

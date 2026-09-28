@@ -204,6 +204,17 @@ this and see what it looks like".
 - `ha_widgets_history/` — a sensor's day as sixteen bars in one `shapes`
   widget, a drag moving a cursor that picks the reading a label shows, and
   an on/off timeline of boxes sized from an array.
+- `ha_widgets_lock/` — a lock card: a face green or red by a conditional
+  class, lock and unlock keys that set the state they ask for and report it.
+- `ha_widgets_alarm/` — an alarm keypad: the code built on the panel by an
+  expression per digit, drawn as dots in one `shapes` widget, and reported
+  once as `sent` while the panel clears it.
+- `ha_widgets_header/` — the header bar over a page of tiles: chips from a
+  `repeat` over two arrays in a sideways scroll, and a bell that raises the
+  alert, a layer, by setting the global `/alert.up`.
+- `ha_widgets_settings/` — the settings screen: a slider, a switch, a
+  stepper, text rows and a restart that asks for a second tap, two keys in
+  one place each hidden by the other's condition.
 - `music-player/` — an unconstrained design, not the house style, paired
   with a gap list of what a card this ambitious cannot build today: no
   image node, no polar positioning when it was drawn (the rays are one

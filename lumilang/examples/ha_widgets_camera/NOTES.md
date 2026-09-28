@@ -12,7 +12,7 @@ back key, with the time it was taken.
 
 ## What it costs
 
-Measured directly: 3,872 B live / 6,484 B at its peak of this document's
+Measured directly: 3,890 B live / 6,528 B at its peak of this document's
 own memory, plus 11,896 B used / 13,096 B at its high-water mark of LVGL's
 shared pool.
 

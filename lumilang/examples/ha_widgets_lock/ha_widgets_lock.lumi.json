@@ -1,0 +1,141 @@
+{
+  "lumilang": 1,
+  "id": "ha_widgets_lock",
+  "components": {
+    "lock_card": {
+      "params": { "name": null, "back": null, "tone": "accent" },
+      "root": {
+        "type": "col",
+        "width": "fill",
+        "height": "fill",
+        "gap": "2mm",
+        "scroll": "y",
+        "children": [
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "2mm",
+            "align": "center",
+            "children": [
+              {
+                "type": "row",
+                "id": "back",
+                "on": { "tap": { "nav": { "param": "back" } } },
+                "children": [{ "type": "label", "text": "" }],
+                "style": {
+                  "width": "8mm",
+                  "height": "8mm",
+                  "border_radius": "4mm",
+                  "align": "center",
+                  "justify": "center",
+                  "background_color": "surface_2",
+                  "color": "fg",
+                  "font": "icon",
+                  "states": {
+                    "checked": {
+                      "background_color": "accent_container",
+                      "color": "on_accent_container"
+                    },
+                    "pressed": { "background_color": "surface_3" }
+                  },
+                  "when": { "compact": { "width": "7mm", "height": "7mm" } }
+                }
+              },
+              {
+                "type": "label",
+                "text": { "param": "name" },
+                "style": { "font": "title" },
+                "width": "fill"
+              }
+            ]
+          },
+          {
+            "type": "col",
+            "width": "fill",
+            "align": "center",
+            "gap": "2mm",
+            "children": [
+              {
+                "type": "row",
+                "class": [{ "expr": "locked == 1", "then": "safe", "else": "open" }],
+                "id": "face",
+                "width": "24mm",
+                "height": "24mm",
+                "align": "center",
+                "justify": "center",
+                "style": { "border_radius": "12mm", "color": "bg", "font": "icon" },
+                "children": [
+                  { "type": "label", "text": "", "hidden": { "expr": "locked" } },
+                  { "type": "label", "text": "", "hidden": { "expr": "locked == 0" } }
+                ]
+              },
+              {
+                "type": "label",
+                "width": "hug",
+                "text": { "$": "state" },
+                "style": { "font": "caption", "color": "muted", "width": "fill" }
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "2mm",
+            "align": "center",
+            "children": [
+              {
+                "type": "row",
+                "class": "seg",
+                "id": "lock",
+                "grow": 1,
+                "on": { "tap": { "set": { "locked": 1 }, "emit": "lock" } },
+                "children": [{ "type": "label", "text": "Lock" }]
+              },
+              {
+                "type": "row",
+                "class": "seg",
+                "id": "unlock",
+                "grow": 1,
+                "on": { "tap": { "set": { "locked": 0 }, "emit": "unlock" } },
+                "children": [{ "type": "label", "text": "Unlock" }]
+              },
+              {
+                "type": "row",
+                "class": "seg",
+                "id": "open",
+                "grow": 1,
+                "on": { "tap": "open" },
+                "children": [{ "type": "label", "text": "Open" }]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "classes": {
+    "safe": { "background_color": "ok" },
+    "open": { "background_color": "danger" },
+    "seg": {
+      "height": "7mm",
+      "border_radius": "3.5mm",
+      "align": "center",
+      "justify": "center",
+      "background_color": "surface_2",
+      "font": "label",
+      "states": {
+        "checked": { "background_color": "accent", "color": "on_accent" },
+        "pressed": { "background_color": "surface_3" }
+      }
+    }
+  },
+  "root": {
+    "type": "col",
+    "padding": "2mm",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+      { "type": "lock_card", "id": "front", "name": "Front door", "back": "ha_widgets" }
+    ]
+  }
+}

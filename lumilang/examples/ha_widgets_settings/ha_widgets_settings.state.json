@@ -1,0 +1,8 @@
+{
+  "panel.light": 80,
+  "panel.dark": 1,
+  "panel.home_s": 120,
+  "panel.screen": "Hall panel",
+  "panel.address": "192.0.2.164",
+  "panel.armed": 0
+}

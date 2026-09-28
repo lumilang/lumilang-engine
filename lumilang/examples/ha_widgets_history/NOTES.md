@@ -17,7 +17,7 @@ the reading under a finger, and an on/off timeline under them.
 
 ## What it costs
 
-Measured directly: 11,450 B live / 12,479 B at its peak of this document's
+Measured directly: 11,468 B live / 12,527 B at its peak of this document's
 own memory, plus 16,936 B used / 18,072 B at its high-water mark of LVGL's
 shared pool.
 

@@ -19,7 +19,7 @@ thermostat's setpoint over its modes.
 
 ## What it costs
 
-Measured directly: 23,014 B live / 32,052 B at its peak of this document's
+Measured directly: 23,030 B live / 32,062 B at its peak of this document's
 own memory, plus 40,072 B used / 41,504 B at its high-water mark of LVGL's
 shared pool.
 

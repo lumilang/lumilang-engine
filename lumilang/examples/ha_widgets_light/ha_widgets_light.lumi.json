@@ -27,8 +27,8 @@
               {
                 "type": "label",
                 "text": { "param": "name" },
-                "width": "fill",
-                "style": { "font": "title" }
+                "style": { "font": "title" },
+                "width": "fill"
               },
               {
                 "type": "row",
@@ -129,8 +129,8 @@
               {
                 "type": "label",
                 "text": { "param": "name" },
-                "width": "fill",
-                "style": { "font": "title" }
+                "style": { "font": "title" },
+                "width": "fill"
               },
               {
                 "type": "row",

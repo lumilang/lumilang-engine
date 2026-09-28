@@ -6,12 +6,12 @@
       "params": {
         "name": null,
         "back": null,
+        "tone": "accent",
         "lo": 0,
         "hi": 100,
         "step": 1,
         "unit": "%",
-        "lit": { "expr": "v > 0" },
-        "tone": "accent"
+        "lit": { "expr": "v > 0" }
       },
       "root": {
         "type": "col",
@@ -36,8 +36,8 @@
               {
                 "type": "label",
                 "text": { "param": "name" },
-                "width": "fill",
-                "style": { "font": "title" }
+                "style": { "font": "title" },
+                "width": "fill"
               }
             ]
           },

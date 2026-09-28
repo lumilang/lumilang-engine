@@ -1,0 +1,29 @@
+{
+  "kitchen.on": 1,
+  "coffee.on": 0,
+  "guests.on": 1,
+  "movie.state": "Scene",
+  "top.glyphs": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+  ],
+  "top.texts": [
+    "Anna away",
+    "2 home",
+    "Visitors 3",
+    "Doorbell 5 min ago",
+    "Wake 07:00",
+    "Buy milk",
+    "Water 55 °C",
+    "Humidifier 45 %"
+  ],
+  "alert.up": 0,
+  "alert.title": "Someone at the door",
+  "alert.message": "The doorbell rang at 12:04."
+}

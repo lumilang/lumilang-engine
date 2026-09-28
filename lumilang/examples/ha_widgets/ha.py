@@ -17,6 +17,7 @@ ICON = {
     "pause": "\ue39e", "prev": "\ue5a4", "next": "\ue5a6", "up": "\ue13c", "down": "\ue136", "left": "\ue138",
     "right": "\ue13a", "plus": "\ue3d4", "minus": "\ue32a", "x": "\ue4f6", "clock": "\ue19a",
     "back": "\ue058", "dots": "\ue1fe", "check": "\ue182", "rain": "\ue1b4", "music": "\ue340",
+    "unlock": "\ue306", "warning": "\ue4e0", "car": "\ue112", "calendar": "\ue108",
 }
 
 # the tile's colour token, shown while `lit`
@@ -39,6 +40,10 @@ CLASSES = {
             "when": {"compact": {"width": "7mm", "height": "7mm"}}},
     "panel": {"background_color": "surface_1", "border_radius": "2mm", "padding": "2mm", "gap": "2mm"},
     "today": {"border_radius": "2mm", "background_color": "surface_2"},
+    **{name: {"background_color": token} for name, token in (("safe", "ok"), ("open", "danger"))},
+    "dot": {"background_color": "surface_3", "border_radius": "1.5mm"},
+    "chip": {"background_color": "surface_1", "border_radius": "3mm", "padding": "1mm", "gap": "1mm",
+             "align": "center", "height": "7mm"},
     "bar": {"background_color": "cool", "border_radius": "0.5mm"},
     **{name: {"background_color": token} for name, token in (("now", "accent"), ("run", "surface_3"), ("lit", "danger"))},
     "seg": {"height": "7mm", "border_radius": "3.5mm", "align": "center", "justify": "center",
@@ -48,6 +53,7 @@ CLASSES = {
 }
 TRACK = {"border_radius": "1mm", "background_color": "surface_3"}
 COMPACT_HIDDEN = dict(compact={"hidden": True})
+COMPACT_HUG = dict(compact={"height": "hug"})
 
 
 def _comp(root, **params):
@@ -137,6 +143,15 @@ def _glyph(icon, **props):
     return _n("label", text=icon, **props)
 
 
+def _icon(glyph, color=None, **props):
+    """A glyph in the icon face."""
+    return _glyph(glyph, style={"font": "icon", **({"color": color} if color else {})}, **props)
+
+
+def _title(text, **props):
+    return _n("label", text=text, style={"font": "title"}, **props)
+
+
 def _swap(key, off, on):
     """Two glyphs: `off` while `key` is 0, `on` while it is 1."""
     return _glyph(off, hidden={"expr": key}), _glyph(on, hidden={"expr": f"{key} == 0"})
@@ -161,11 +176,15 @@ def _reading(key):
 
 def ctl_switch():
     """toggle: the card flips `on` and the switch's knob slides to it."""
-    knob = _n("box", width="4.5mm", height="4.5mm", at={"x": {"expr": "on * 50 + 25", "ease": {}}, "y": 50},
+    return _tile(TOGGLE, _onoff(), ONOFF, [_switch("on", LIT)])
+
+
+def _switch(key, look, **props):
+    """A pill whose knob slides, eased, to where `key` stands; lit by `look` while it is 1."""
+    knob = _n("box", width="4.5mm", height="4.5mm", at={"x": {"expr": f"{key} * 50 + 25", "ease": {}}, "y": 50},
               style={"background_color": "fg", "border_radius": "2.25mm"})
-    pill = _n("box", knob, width="11mm", height="6mm", checked={"expr": "on"},
-              style={**TRACK, "border_radius": "3mm", **LIT})
-    return _tile(TOGGLE, _onoff(), ONOFF, [pill])
+    return _n("box", knob, width="11mm", **{"height": "6mm", **props}, checked={"expr": key},
+              style={**TRACK, "border_radius": "3mm", **look})
 
 
 def _slider(key="v", node_id="slider", lo="lo", hi="hi", step="step", verb="set", paint=None):
@@ -277,7 +296,8 @@ def _card_col(*children, **props):
 
 def _bar_card(*blocks, params=None, **col):
     """A card page's component: the top bar with the back key, then `blocks` one under another."""
-    return _card(_card_col(_bar(), *blocks, **col), **(params or {}))
+    params = {"tone": "accent", **(params or {})}
+    return _card(_card_col(_bar(), *blocks, **col), **params)
 
 
 def _line(*children, **props):
@@ -297,7 +317,7 @@ TILT = dict(key="t", node_id="tilt", lo=0, hi=100, step=5, verb="tilt")
 
 def _marked(icon, **slider):
     """A slider with the glyph of what it moves before it."""
-    return _line(_glyph(ICON[icon], style={"font": "icon"}), _slider(**slider))
+    return _line(_icon(ICON[icon]), _slider(**slider))
 
 
 def _cover(top):
@@ -358,7 +378,7 @@ def _rainbow():
 def _bar(*keys):
     """A card's top bar: back to the page `back` names, the name, then its own keys."""
     return _line(_key("back", {"nav": {"param": "back"}}, _glyph(ICON["back"])),
-                 _n("label", text={"param": "name"}, width="fill", style={"font": "title"}), *keys)
+                 _title({"param": "name"}, width="fill"), *keys)
 
 
 def _power():
@@ -399,14 +419,14 @@ def light_colour():
 def effects_card():
     """A light's effects: a row per list the lamp offers, each opening the picker, and its speed and intensity."""
     rows = [_n("row", _n("label", text=title, width="18mm"), _n("label", cls="note", text={"$": key}),
-               _glyph(ICON["right"], style={"font": "icon"}), id=key, width="fill", gap="2mm", align="center",
+               _icon(ICON["right"]), id=key, width="fill", gap="2mm", align="center",
                min_height="7mm", on={"tap": {"set": {"/pick.open": 1, "/pick.list": k}, "emit": "pick"}},
                style={"states": PRESSED})
             for k, (title, key) in enumerate((("Effect", "effect"), ("Palette", "palette"), ("Preset", "preset")))]
     sliders = [_line(_n("label", text=title, width="18mm"),
                      _slider(key=key, node_id=key, lo=0, hi=255, step=1, verb=key)) for title, key in
                (("Speed", "speed"), ("Intensity", "intensity"))]
-    return _bar_card(_panel(*rows), _panel(*sliders), scroll="y", params={"tone": "accent"})
+    return _bar_card(_panel(*rows), _panel(*sliders), scroll="y")
 
 
 def picker():
@@ -431,7 +451,7 @@ def lamp():
 
 def forecast_tile():
     """A weather card a double cell wide: the weather now, then a column per day, today on a pale pill."""
-    day = _n("col", _n("label", cls="note", width="hug", text={"$": "day"}), _glyph({"$": "glyph"}, style={"font": "icon"}),
+    day = _n("col", _n("label", cls="note", width="hug", text={"$": "day"}), _icon({"$": "glyph"}),
              _n("label", width="hug", text={"$": "range"}, style={"font": "caption"}), align="center", gap=0,
              width="fill", cls=[{"expr": "i == 0", "then": "today"}])
     days = _n("repeat", day, count=4, binding={"day": {"$": "days"}, "glyph": {"$": "glyphs"}, "range": {"$": "ranges"}})
@@ -448,7 +468,7 @@ def forecast_tile():
 
 def weather_card():
     """The weather card: now and the next hours, then a row per day with its range on one scale for the week."""
-    hour = _n("col", _n("label", cls="note", width="hug", text={"$": "at"}), _glyph({"$": "glyph"}, style={"font": "icon"}),
+    hour = _n("col", _n("label", cls="note", width="hug", text={"$": "at"}), _icon({"$": "glyph"}),
               _n("label", width="hug", text={"$": "temp"}, style={"font": "caption"}), align="center", gap=0, width="fill")
     hours = _n("row", _n("repeat", hour, count=6, binding={"at": {"$": "hours"}, "glyph": {"$": "hour_glyphs"},
                                                           "temp": {"$": "hour_temps"}}), width="fill")
@@ -457,7 +477,7 @@ def weather_card():
     mid = "((lo + hi) / 2 - lo_week) * 100 / (hi_week - lo_week)"
     bar = _n("box", width={"expr": f"{span} * 1%"}, height="2mm", at={"x": {"expr": mid}, "y": 50},
              style={"background_color": "warn", "border_radius": "1mm"})
-    row = _line(_n("label", text={"$": "day"}, width="12mm"), _glyph({"$": "glyph"}, style={"font": "icon"}),
+    row = _line(_n("label", text={"$": "day"}, width="12mm"), _icon({"$": "glyph"}),
                 _n("label", cls="note", width="8mm", text={"$": "low"}),
                 _n("box", bar, width="fill", height="4mm", style=TRACK),
                 _n("label", width="8mm", text={"$": "high"}, style={"font": "label"}))
@@ -492,9 +512,9 @@ def media_card():
                width="fill", height="hug", gap="2mm")
     art = _n("col", _picture(ICON["music"]), width="40%", height="fill",
              when=COMPACT_HIDDEN)
-    body = _n("row", art, texts, width="fill", height="fill", gap="3mm", when={"compact": {"height": "hug"}})
+    body = _n("row", art, texts, width="fill", height="fill", gap="3mm", when=COMPACT_HUG)
     # scrolls on a compact panel, where the art gives way and the rest is still taller than the glass
-    return _bar_card(body, scroll="y", params={**SLIDER, "tone": "accent"})
+    return _bar_card(body, scroll="y", params=SLIDER)
 
 
 def camera_view():
@@ -526,11 +546,95 @@ def history_view():
     return _bar_card(readout, _panel(chart, runs, height="fill"), params={"lo": 0, "hi": 100})
 
 
+def lock_card():
+    """A lock's card: green while locked, red while not, and lock, unlock and open keys that say so on the panel."""
+    face = _n("row", *_swap("locked", ICON["unlock"], ICON["lock"]), id="face", width="24mm", height="24mm",
+              align="center", justify="center", cls=[{"expr": "locked == 1", "then": "safe", "else": "open"}],
+              style={"border_radius": "12mm", "color": "bg", "font": "icon"})
+    keys = [_n("row", _n("label", text=title), cls="seg", id=verb, grow=1,
+               on={"tap": {"set": {"locked": value}, "emit": verb}} if value is not None else {"tap": verb})
+            for title, verb, value in (("Lock", "lock", 1), ("Unlock", "unlock", 0), ("Open", "open", None))]
+    return _bar_card(_n("col", face, _n("label", cls="note", width="hug", text={"$": "state"}), width="fill",
+                        align="center", gap="2mm"), _line(*keys), scroll="y")
+
+
+def _digit(d):
+    # a seventh digit is dropped, as the code has six places on the panel
+    return _n("row", _n("label", text=str(d)), cls="seg", id=f"d{d}", height="fill",
+              on={"tap": {"set": {"code": {"expr": f"len < 6 ? code * 10 + {d} : code"},
+                                  "len": {"expr": "min(len + 1, 6)"}}}})
+
+
+def alarm_keypad():
+    """An alarm panel's card: the mode to arm, the code as dots, digits, clear and enter."""
+    modes = _segments("want", "mode", ("Off", "Home", "Away", "Night"))
+    dots = _n("shapes", _n("repeat", _n("box", width="10%", height="60%", at={"x": {"expr": "i * 16 + 10"}, "y": 50},
+                                        cls=["dot", {"expr": "i < len", "then": "lit"}]), count=6),
+              width="40mm", height="5mm")
+    clear = _n("row", _icon(ICON["x"]), cls="seg", id="clear", height="fill",
+               on={"tap": {"set": {"code": 0, "len": 0}}})
+    # the code reaches the server once, as `sent`, and the panel forgets it
+    enter = _n("row", _icon(ICON["check"]), cls="seg", id="enter", height="fill",
+               on={"tap": {"set": {"sent": {"expr": "code"}, "target": {"expr": "want"}, "code": 0, "len": 0},
+                           "emit": "submit"}})
+    # four rows of 7 mm keys at least: on a compact panel the card scrolls rather than squeezing them
+    pad = _n("row", *[_digit(d) for d in range(1, 10)], clear, _digit(0), enter, id="pad", width="fill",
+             height="fill", min_height="35mm", columns=3, gap="2mm")
+    # the state beside the dots, not over them: a column of the two resizes wrong in a resident renderer
+    return _bar_card(_line(*modes), _line(_n("label", cls="note", text={"$": "state"}), dots), pad, scroll="y")
+
+
+def header_bar():
+    """The bar above the tiles: the screen's name, then what the server put there, one chip each."""
+    chip = _n("row", _icon({"$": "glyph"}), _n("label", text={"$": "text"}, width="hug"),
+              cls="chip")
+    chips = _n("row", _n("repeat", chip, count=8, binding={"glyph": {"$": "glyphs"}, "text": {"$": "texts"}}),
+               id="chips", width="fill", gap="2mm", scroll="x")
+    bell = _key("ring", {"set": {"/alert.up": 1}, "emit": "ring"}, _glyph(ICON["bell"]))
+    root = _line(_n("label", text={"param": "name"}, width="hug", style={"font": "title"}), chips, bell)
+    return _comp(root, name=None)
+
+
+def alert():
+    """What an automation puts over the whole screen: a glyph, a title, a message and the key that closes it."""
+    ok = _n("row", _n("label", text="OK"), cls="seg", id="ok", width="fill",
+            on={"tap": {"set": {"up": 0}, "emit": "ack"}})
+    return _comp(_n("col", _icon(ICON["warning"], color="warn"),
+                    _title({"$": "title"}), _n("label", cls="note", text={"$": "message"}, max_lines=3), ok,
+                    width="fill", gap="2mm",
+                    align="center"))
+
+
+def _setting(title, *control):
+    return _line(_n("label", text=title, width="fill"), *control, min_height="8mm")
+
+
+def settings_screen():
+    """The screen's own settings: brightness, dark mode, the page keys, going back to page 1, and a restart
+    that asks for a second tap."""
+    dark = _switch("dark", {"states": {**LIT["states"], **PRESSED}}, height="7mm", id="dark",
+                   on={"tap": {"set": {"dark": {"expr": "1 - dark"}}, "emit": "dark"}})
+    back_after = [_set_key("minus", "home_s", "clamp(home_s - 30, 0, 600)", "home_s"),
+                  _n("label", text={"$": "home_s"}, width="10mm", style={"text_align": "center"}),
+                  _set_key("plus", "home_s", "clamp(home_s + 30, 0, 600)", "home_s")]
+    arm = _n("row", _n("label", text="Restart"), cls="seg", id="arm", width="30mm",
+             hidden={"expr": "armed"}, on={"tap": {"set": {"armed": 1}}})
+    confirm = _n("row", _n("label", text="Tap again"), cls="seg", id="restart", width="30mm", checked=True,
+                 hidden={"expr": "armed == 0"}, on={"tap": {"set": {"armed": 0}, "emit": "restart"}})
+    rows = _panel(_setting("Brightness", _slider(key="light", node_id="light", lo=5, hi=100, step=5, verb="light")),
+                  _setting("Dark mode", dark), _setting("Back to page 1 after (s)", *back_after),
+                  _setting("Screen", _n("label", cls="note", width="hug", text={"$": "screen"})),
+                  _setting("Address", _n("label", cls="note", width="hug", text={"$": "address"})),
+                  _setting("", arm, confirm))
+    return _bar_card(rows, scroll="y")
+
+
 COMPONENTS = {f.__name__: f for f in (tile, tile_run, tile_info, tile_picture, tile_nav, ctl_switch, ctl_slider,
                                        ctl_volume, ctl_stepper, ctl_select, ctl_modes, ctl_run, tall_cover_keys,
                                        tall_cover_sliders, tall_climate, climate_card, light_card, light_colour,
                                        effects_card, picker, lamp, forecast_tile, weather_card, media_card,
-                                       camera_view, history_view)}
+                                       camera_view, history_view, lock_card, alarm_keypad, header_bar, alert,
+                                       settings_screen)}
 COMPONENTS.update({name: (lambda spec=spec: _keys(*spec)) for name, spec in KEYS.items()})
 
 
@@ -587,11 +691,12 @@ def _merged(base, over):
     return {**base, **over, **({"states": {**base.get("states", {}), **states}} if "states" in base or states else {})}
 
 
-def page(doc_id, components, children, columns=(2, 3, 4)):
-    """A gallery page: one scrolling grid, `columns` across on a compact, regular and wide panel."""
+def page(doc_id, components, children, columns=(2, 3, 4), header=None, layers=()):
+    """A gallery page: one scrolling grid, `columns` across on a compact, regular and wide panel, under `header`."""
     compact, regular, wide = columns
     grid = {"type": "row", "id": "grid", "width": "fill", "height": "fill", "columns": compact, "gap": "2mm",
             "scroll": "y", "children": children,
             "when": {"regular": {"columns": regular}, "wide": {"columns": wide}}}
-    return _doc(doc_id, components, grid, "1.5mm")
+    content = _n("col", header, grid, width="fill", height="fill", gap="2mm") if header else grid
+    return _doc(doc_id, components, content, "1.5mm", layers)
 

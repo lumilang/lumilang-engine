@@ -2,10 +2,11 @@
 
 `ha_widgets` and `ha_widgets_readings` are the standard tile for
 the 26 Home Assistant tile domains; `_sliders`, `_keys` and `_media` its double-width cards
-with the control variants of core.py's CONTROLS, `_tall` the two-row ones,
-and `_climate` a card page (UI-58). Each grid page ends in the `screen`
-domain's `tile_nav` to the next. A page holds what LVGL's pool does,
-measured. A page's generate.py names it.
+with the control variants of core.py's CONTROLS; `_tall` the two-row ones;
+the other pages its cards, views, header bar and settings (UI-58). A grid
+page ends in the `screen` domain's `tile_nav` to another, a card page has a
+back key. A page holds what LVGL's pool does, measured. A page's
+generate.py names it.
 """
 from ha import COMPONENTS, ICON, card_page, page
 
@@ -13,27 +14,31 @@ TILES, CARDS = (2, 3, 4), (1, 2, 2)
 # the scene, script and buttons both a tile page and a card page show
 RUN = {"movie.state": "Scene", "night.state": "Script", "restart.state": "Press", "doorbell.state": "Press"}
 
+# the first page's tiles and state, which the header page shows again
+ACTIONS = [
+    ("light", "kitchen", "tile", "Kitchen", "bulb", "heat", {"on_txt": "64 %"}),
+    ("switch", "coffee", "tile", "Coffee maker", "plug", "accent", {}),
+    ("scene", "movie", "tile_run", "Movie night", "couch", "accent", {}),
+    ("input_boolean", "guests", "tile", "Guest mode", "power", "accent", {}),
+    ("fan", "fan", "tile", "Ceiling fan", "fan", "cool", {"on_txt": "Speed 2"}),
+    ("climate", "living", "tile", "Living room", "thermo", "heat",
+     {"on_txt": "Heat 21.5 °C", "off_txt": "Off 19.8 °C"}),
+    ("media_player", "tv", "tile", "Television", "tv", "accent", {"on_txt": "Playing"}),
+    ("lock", "front", "tile", "Front door", "lock", "ok", {"on_txt": "Locked", "off_txt": "Unlocked"}),
+    ("vacuum", "robot", "tile", "Robot", "house", "accent", {"on_txt": "Cleaning", "off_txt": "Docked"}),
+    ("cover", "garage", "tile", "Garage", "garage", "cool", {"on_txt": "Open", "off_txt": "Closed"}),
+    ("script", "night", "tile_run", "Good night", "moon", "accent", {}),
+    ("button", "restart", "tile_run", "Restart router", "power", "accent", {}),
+    ("input_button", "doorbell", "tile_run", "Ring chime", "bell", "accent", {}),
+]
+ACTION_STATE = {
+    "kitchen.on": 1, "coffee.on": 0, "guests.on": 1, "fan.on": 1, "living.on": 1, "tv.on": 0,
+    "front.on": 1, "robot.on": 0, "garage.on": 0, **RUN,
+}
+
 # per page: (domain, id, component, name, icon, tone, extra params) rows, the nav tile, the opening state, columns
 PAGES = {
-    "ha_widgets": ([
-        ("light", "kitchen", "tile", "Kitchen", "bulb", "heat", {"on_txt": "64 %"}),
-        ("switch", "coffee", "tile", "Coffee maker", "plug", "accent", {}),
-        ("scene", "movie", "tile_run", "Movie night", "couch", "accent", {}),
-        ("input_boolean", "guests", "tile", "Guest mode", "power", "accent", {}),
-        ("fan", "fan", "tile", "Ceiling fan", "fan", "cool", {"on_txt": "Speed 2"}),
-        ("climate", "living", "tile", "Living room", "thermo", "heat",
-         {"on_txt": "Heat 21.5 °C", "off_txt": "Off 19.8 °C"}),
-        ("media_player", "tv", "tile", "Television", "tv", "accent", {"on_txt": "Playing"}),
-        ("lock", "front", "tile", "Front door", "lock", "ok", {"on_txt": "Locked", "off_txt": "Unlocked"}),
-        ("vacuum", "robot", "tile", "Robot", "house", "accent", {"on_txt": "Cleaning", "off_txt": "Docked"}),
-        ("cover", "garage", "tile", "Garage", "garage", "cool", {"on_txt": "Open", "off_txt": "Closed"}),
-        ("script", "night", "tile_run", "Good night", "moon", "accent", {}),
-        ("button", "restart", "tile_run", "Restart router", "power", "accent", {}),
-        ("input_button", "doorbell", "tile_run", "Ring chime", "bell", "accent", {}),
-    ], ("more", "Readings", "ha_widgets_readings"), {
-        "kitchen.on": 1, "coffee.on": 0, "guests.on": 1, "fan.on": 1, "living.on": 1, "tv.on": 0,
-        "front.on": 1, "robot.on": 0, "garage.on": 0, **RUN,
-    }, TILES),
+    "ha_widgets": (ACTIONS, ("more", "Readings", "ha_widgets_readings"), ACTION_STATE, TILES),
     "ha_widgets_readings": ([
         ("sensor", "humid", "tile_info", "Humidity", "drop", "cool", {}),
         ("binary_sensor", "window", "tile_info", "Window", "door", "danger", {}),
@@ -94,10 +99,7 @@ PAGES = {
         ("climate", "study", "ctl_modes", "Study", "thermo", "heat", {}),
         ("media_player", "speaker", "keys_media", "Kitchen speaker", "speaker", "accent",
          {"on_txt": "Playing", "off_txt": "Paused"}),
-        ("scene", "movie", "ctl_run", "Movie night", "couch", "accent", {}),
-        ("script", "night", "ctl_run", "Good night", "moon", "accent", {}),
-        ("button", "restart", "ctl_run", "Restart router", "power", "accent", {}),
-        ("input_button", "doorbell", "ctl_run", "Ring chime", "bell", "accent", {}),
+        *[(d, i, "ctl_run", n, g, t, e) for d, i, c, n, g, t, e in ACTIONS if c == "tile_run"],
     ], ("more", "Tall cards", "ha_widgets_tall"), {
         "tv.v": 35, "tv.muted": 0, "speaker.on": 1, "study.mode": 1, "study.state": "Heat", **RUN,
     }, CARDS),
@@ -171,26 +173,51 @@ PAGES = {
             (44, 45, 47, 50, 53, 55, 52, 49, 48, 46, 45, 47, 51, 54, 50, 48))],
         "humid.span": "Last 24 h", "humid.runs": [20, 10, 30, 15, 15, 10], "humid.run_on": [0, 1, 0, 1, 0, 1],
     }, None),
+    "ha_widgets_lock": ([
+        ("lock", "front", "lock_card", "Front door", None, None, {"back": "ha_widgets"}),
+    ], None, {"front.locked": 1, "front.state": "Locked"}, None),
+    "ha_widgets_alarm": ([
+        ("alarm_control_panel", "alarm", "alarm_keypad", "Alarm", None, None, {"back": "ha_widgets_readings"}),
+    ], None, {"alarm.want": 1, "alarm.code": 0, "alarm.len": 0, "alarm.state": "Disarmed, enter the code"}, None),
+    "ha_widgets_header": (ACTIONS[:4], ("more", "Settings", "ha_widgets_settings"), {
+        **{k: v for k, v in ACTION_STATE.items() if k.split(".")[0] in ("kitchen", "coffee", "movie", "guests")},
+        "top.glyphs": [ICON["car"], ICON["house"], ICON["list"], ICON["bell"], ICON["calendar"], ICON["list"], ICON["flame"], ICON["drop"]],
+        "top.texts": ["Anna away", "2 home", "Visitors 3", "Doorbell 5 min ago", "Wake 07:00", "Buy milk",
+                      "Water 55 °C", "Humidifier 45 %"],
+        "alert.up": 0, "alert.title": "Someone at the door", "alert.message": "The doorbell rang at 12:04.",
+    }, TILES),
+    "ha_widgets_settings": ([
+        ("screen", "panel", "settings_screen", "Settings", None, None, {"back": "ha_widgets_header"}),
+    ], None, {
+        "panel.light": 80, "panel.dark": 1, "panel.home_s": 120, "panel.screen": "Hall panel",
+        "panel.address": "192.0.2.164", "panel.armed": 0,
+    }, None),
 }
 
-# the picker the effects card's rows open, over the page: a tap outside closes it
+# the picker the effects card's rows open, over the page: a tap outside closes it; the alert an automation raises
 LAYERS = {"ha_widgets_effects": [{
     "id": "picker", "anchor": "center", "dismiss": "tap_outside", "hidden": {"$": "pick.open", "eq": 0},
-    "on": {"dismiss": {"set": {"pick.open": 0}, "emit": "pick.dismiss"}}, "root": {"type": "picker", "id": "pick"}}]}
+    "on": {"dismiss": {"set": {"pick.open": 0}, "emit": "pick.dismiss"}}, "root": {"type": "picker", "id": "pick"}}],
+    "ha_widgets_header": [{"id": "notice", "anchor": "center", "dismiss": "button", "hidden": {"$": "alert.up", "eq": 0},
+                           "root": {"type": "alert", "id": "alert"}}]}
+# the bar over a page's tiles
+HEADERS = {"ha_widgets_header": {"type": "header_bar", "id": "top", "name": "Hall"}}
 
 
 def build(name):
     rows, nav, _, columns = PAGES[name]
     layers = LAYERS.get(name, [])
+    header = HEADERS.get(name)
     used = sorted({row[2] for row in rows} | {layer["root"]["type"] for layer in layers} |
-                  ({"tile_nav"} if nav else set()))
+                  ({"tile_nav"} if nav else set()) | ({header["type"]} if header else set()))
     comps = {c: COMPONENTS[c]() for c in used}
     tiles = [{"type": comp, "id": node_id, "name": title, **({"icon": ICON[icon], "tone": tone} if icon else {}),
               **extra} for _, node_id, comp, title, icon, tone, extra in rows]
     if not nav:
         return card_page(name, comps, *tiles, layers=layers)
     nav_id, nav_name, target = nav
-    return page(name, comps, [*tiles, {"type": "tile_nav", "id": nav_id, "name": nav_name, "to": target}], columns)
+    return page(name, comps, [*tiles, {"type": "tile_nav", "id": nav_id, "name": nav_name, "to": target}], columns,
+                header, layers)
 
 
 def write(gen_file):

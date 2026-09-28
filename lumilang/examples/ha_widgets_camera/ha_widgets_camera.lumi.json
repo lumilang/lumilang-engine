@@ -3,7 +3,7 @@
   "id": "ha_widgets_camera",
   "components": {
     "camera_view": {
-      "params": { "name": null, "back": null },
+      "params": { "name": null, "back": null, "tone": "accent" },
       "root": {
         "type": "col",
         "width": "fill",
@@ -43,8 +43,8 @@
               {
                 "type": "label",
                 "text": { "param": "name" },
-                "width": "fill",
-                "style": { "font": "title" }
+                "style": { "font": "title" },
+                "width": "fill"
               }
             ]
           },
