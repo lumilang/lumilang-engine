@@ -39,6 +39,7 @@ struct shapes_s {
     uint16_t node, last;              /* the group and its subtree's last handle */
     uint8_t n, n_bind, n_expr, cap_expr;
     bool tick, pending, child_eased, active[N_CLASSES];
+    uint16_t scope;                   /* the component scope it was built in, UI-58: in padding */
     struct shapes_s *next;            /* the groups an ease frame moved, updated once at refresh start */
     int32_t lay_w, lay_h;
     lv_color_t outline;
@@ -63,6 +64,8 @@ static bool shapes_bind_lookup(const shapes_t *g, const char *name, unsigned len
     return false;
 }
 
+static uint16_t shapes_scope_of(const shapes_t *g) { return g->scope; }
+
 static const lumiexpr_t *shapes_expr(const shapes_t *g, uint16_t h)
 {
     for (uint8_t k = 0; k < g->n_expr; k++)
@@ -73,7 +76,7 @@ static const lumiexpr_t *shapes_expr(const shapes_t *g, uint16_t h)
 /* An eased value a group re-reads: its slot, seeded by a recording build. */
 static void shapes_track(const ctx_t *c, lumiv_t v, double now)
 {
-    if (lumiv_eased(v) && s_ease_mode == EASE_TRACK) ease_track(v.h, repeat_i_of(c), now, false);
+    if (lumiv_eased(v) && s_ease_mode == EASE_TRACK) ease_track(v.h, ease_inst(c, repeat_i_of(c)), now, false);
 }
 
 /* ---------------------------------------------------------- the walk --- */
@@ -264,6 +267,7 @@ static bool shape_eval(ctx_t *c, const shapes_t *g, shape_t *sh, bool all)
 {
     lumiv_t node = lumiv_of(g->doc, sh->node);
     repeat_scope_t rs = { sh->total > 0, sh->i, sh->total, lumiv_of(g->doc, sh->rbind) };
+    rs.binding.s = g->scope;
     repeat_scope_swap(c, &rs);
     shape_t was = *sh;
     ink_t ink = ink_of(sh->ld), now;
@@ -335,6 +339,8 @@ static void shapes_ctx(const shapes_t *g, lumiv_t state, ctx_t *c)
     c->state = state;
     c->rep = &scratch;
     c->shapes = g;
+    c->scopes = lumis_table_of(g->doc);
+    c->fs = g->scope;
     c->tick = lv_tick_get();
     memcpy(c->active, g->active, sizeof c->active);
 }
@@ -383,6 +389,7 @@ static double shapes_eased(shapes_ease_t *e, lumiv_t spec, double raw, uint32_t 
 static bool shapes_bindings(ctx_t *c, shapes_t *g)
 {
     bool moved = false;
+    c->group_own = true;
     for (uint8_t k = 0; k < g->n_bind; k++) {
         lumiv_t v = lumiv_of(g->doc, g->bind[k]);
         double raw = 0.0;
@@ -395,11 +402,12 @@ static bool shapes_bindings(ctx_t *c, shapes_t *g)
             now = shapes_eased(&g->ease[k], lumiv_get(v, LUMIK_EASE), raw, c->tick);
         } else if (lumiv_eased(v)) {
             shapes_track(c, v, raw);
-            now = ease_live(v.h, 0, raw);
+            now = ease_live(v.h, ease_inst(c, 0), raw);
         }
         moved |= now != g->bind_v[k];
         g->bind_v[k] = now;
     }
+    c->group_own = false;
     return moved;
 }
 
@@ -470,11 +478,11 @@ static void shapes_unpend(shapes_t *g)
     }
 }
 
-/* An ease slot inside the group's subtree moves it; one that is not a named value moves every shape. */
-static bool shapes_feeds(lv_obj_t *o, uint16_t binding)
+/* An ease slot inside the group's subtree, in its scope, moves it; one that is not a named value moves every shape. */
+static bool shapes_feeds(lv_obj_t *o, uint16_t binding, uint16_t scope)
 {
     shapes_t *g = shapes_of(o);
-    if (!g || binding <= g->node || binding > g->last) return false;
+    if (!g || binding <= g->node || binding > g->last || scope != g->scope) return false;
     bool named = false;
     for (uint8_t k = 0; k < g->n_bind; k++) named |= g->bind[k] == binding;
     g->child_eased |= !named;
@@ -653,6 +661,7 @@ static void shapes_children(ctx_t *c, shapes_t *g, lumiv_t kids)
             continue;
         }
         repeat_scope_t rs = { true, 0, repeat_count(k), lumiv_get(k, LUMIK_BINDING) };
+        rs.binding.s = c->fs;
         repeat_scope_swap(c, &rs);
         for (int32_t i = 0; i < c->repeat_total; i++) {
             c->repeat_i = i;
@@ -677,7 +686,7 @@ static shapes_t *shapes_new(ctx_t *c, lv_obj_t *o, lumiv_t node)
     }
     *g = (shapes_t) { .obj = o, .doc = c->doc, .state = c->state.d, .node = node.h,
                       .last = subtree_last(node), .lay_w = -1, .lay_h = -1, .expr = x,
-                      .cap_expr = (uint8_t) nx, .outline = lumilang_token("outline") };
+                      .cap_expr = (uint8_t) nx, .outline = lumilang_token("outline"), .scope = c->fs };
     memcpy(g->active, c->active, sizeof g->active);
     return g;
 }

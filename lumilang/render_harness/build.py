@@ -45,8 +45,10 @@ spec.loader.exec_module(harness)
 BUILD = HERE / "build"
 
 
-def main(depth=None):
-    """Build render_harness, or - with `depth` - its full-colour-depth
+def main(depth=None, templates=False):
+    """Build render_harness, or - with `templates` - one whose lumilang.c reads a
+    document's components through their scopes (LUMILANG_TEMPLATES, UI-58), or
+    - with `depth` - its full-colour-depth
     twin: the identical sources, LVGL configured at LV_COLOR_DEPTH=`depth`
     instead of the real panel's 16 (harness.ref_lv_config()), into its own
     binary and object directory so the two never share a stale object.
@@ -55,7 +57,7 @@ def main(depth=None):
     anything a board would show - lumilang/vivid's banding measurements are
     the worked example.
     """
-    suffix = harness.depth_suffix(depth)
+    suffix = harness.depth_suffix(depth) + ("-templates" if templates else "")
     exe = BUILD / f"render_harness{suffix}"
     lib = harness.build_lvgl(depth=depth)
 
@@ -87,6 +89,7 @@ def main(depth=None):
     per_src = {
         harness.LVGL / "src" / "libs" / "lodepng" / "lodepng.c": lodepng_flag,
         HERE / "render_harness.c": lodepng_flag,
+        harness.PANEL_MAIN / "lumilang.c": ["-DLUMILANG_TEMPLATES=1"] if templates else [],
     }
 
     units = [(s, s.stem, per_src.get(s, [])) for s in srcs]
@@ -103,4 +106,8 @@ if __name__ == "__main__":
                     help="build the full-colour-depth reference binary "
                          "(32 = ARGB/XRGB8888, no quantisation) instead of "
                          "the real render_harness")
-    sys.exit(main(ap.parse_args().depth))
+    ap.add_argument("--templates", action="store_true",
+                    help="build render_harness-templates: components read "
+                         "through their scopes, not written out (UI-58)")
+    a = ap.parse_args()
+    sys.exit(main(a.depth, a.templates))

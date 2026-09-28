@@ -308,6 +308,13 @@ static bool lumiexpr_parse_primary(lumiexpr_parser_t *ps)
     }
     if (lumiexpr_is_digit(c)) return lumiexpr_parse_number(ps);
     if (lumiexpr_is_alpha(c)) return lumiexpr_parse_ident(ps);
+#if LUMILANG_TEMPLATES
+    if (c == '/' && ps->p + 1 < ps->end && lumiexpr_is_alpha(ps->p[1])) {   /* `/key`, whole: its lookup drops the slash (UI-58) */
+        const char *start = ps->p;
+        ps->p = lumiexpr_name_end(ps->p + 1, ps->end);
+        return lumiexpr_intern_name(ps, start, (unsigned) (ps->p - start));
+    }
+#endif
     ps->err = LUMIEXPR_E_SYNTAX;
     return false;
 }

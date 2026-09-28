@@ -10,10 +10,13 @@
 #define XP_DEPTH  8     /* SPEC: components nest at most 8 deep */
 #define XP_PREFIX 96    /* the longest scope prefix, "ch1.eq.lo." */
 #define LUMIS_MAX    2047  /* an ease slot keys a scope in 11 bits */
+/* $defs/node_repeat's `count` maximum, restated: a build does not trust that
+ * every document it is handed passed lumilangcheck. @req UI-51 */
+#define LUMILANG_REPEAT_MAX_COUNT 16
 
 typedef struct {                  /* 14 B; index 0 is the document scope */
     uint16_t node, def, params;   /* instance node, its definition's root and `params`; a copy: its repeat, 0, 0 */
-    uint16_t caller, pre;         /* the enclosing scope; the prefix's offset in `lumilang_scopes_t.pre` */
+    uint16_t caller, pre;         /* the enclosing scope; the prefix's offset in the table's text */
     uint8_t  plen;                /* < XP_PREFIX */
     int8_t   sub, total;          /* an unrolled copy and its count; sub -1 outside one */
     uint8_t  depth : 4;           /* <= XP_DEPTH */
@@ -21,17 +24,17 @@ typedef struct {                  /* 14 B; index 0 is the document scope */
 } lumilang_scope_t;
 _Static_assert(sizeof(lumilang_scope_t) == 14, "lumilang_scope_t is 14 B on every target");
 
-/* One block: `n` scopes, then their prefixes. n 0: the document has no `components`. */
+/* One heap block: `n` scopes, then their prefixes from byte `text`. None when
+ * the document has no `components`. */
 typedef struct lumilang_scopes_s {
-    lumilang_scope_t *s;
-    const char *pre;
-    uint16_t n;
+    uint16_t n, text;
+    lumilang_scope_t s[];
 } lumilang_scopes_t;
 
-static void lumis_free(lumilang_scopes_t *t)
+static void lumis_free(lumilang_scopes_t **t)
 {
-    free(t->s);
-    memset(t, 0, sizeof *t);
+    free(*t);
+    *t = NULL;
 }
 
 /* The instance scope a copy was unrolled in, where its params are read; copies never nest. */
@@ -59,7 +62,32 @@ static lumiv_t lumis_member(const luminode_doc_t *d, const lumilang_scope_t *s, 
 static const char *lumis_prefix(const lumilang_scopes_t *t, uint16_t s, unsigned *len)
 {
     *len = t && s < t->n ? t->s[s].plen : 0u;
-    return *len ? t->pre + t->s[s].pre : "";
+    return *len ? (const char *) t + t->text + t->s[s].pre : "";
+}
+
+/* The scope instance node `node` has, built in scope `caller`; 0 when it has none. */
+static uint16_t lumis_find(const lumilang_scopes_t *t, uint16_t node, uint16_t caller)
+{
+    for (uint16_t i = 1; t && i < t->n; i++)
+        if (t->s[i].node == node && t->s[i].caller == caller && t->s[i].sub < 0) return i;
+    return 0;
+}
+
+/* Copy `i` of repeat `rep` unrolled in scope `caller`; 0 when it has none. */
+static uint16_t lumis_copy(const lumilang_scopes_t *t, uint16_t rep, uint16_t caller, int32_t i)
+{
+    for (uint16_t k = 1; t && k < t->n; k++)
+        if (t->s[k].node == rep && t->s[k].caller == caller && t->s[k].sub == i) return k;
+    return 0;
+}
+
+/* Whether `s` is an unrolled copy, whose `i` and `total` are its own numbers. */
+static bool lumis_counted(const lumilang_scopes_t *t, uint16_t s, int32_t *i, int32_t *total)
+{
+    if (!t || !s || t->s[s].sub < 0) return false;
+    *i = t->s[s].sub;
+    *total = t->s[s].total;
+    return true;
 }
 
 /* The scope a state key or verb `*p` read in scope `s` takes its prefix from:
@@ -92,6 +120,7 @@ static lumiv_t lumis_state(lumiv_t state, const lumilang_scopes_t *t, uint16_t s
     unsigned plen;
     const char *pre = lumis_prefix(t, s, &plen);
     if (!plen) return state_get(state, name, len);
+    LUMILANG_TRACE_READ(pre, plen, name, len);
     if (plen + len < LUMIEXPR_NAME_LEN) {   /* a local key is short: composed only when it could be one */
         char k[LUMIEXPR_NAME_LEN];
         memcpy(k, pre, plen);
@@ -145,7 +174,8 @@ static bool lumis_placement(int k)
 static int32_t lumis_copies(lumiv_t rep)
 {
     lumiv_t count = lumiv_get(rep, LUMIK_COUNT);
-    return lumiv_type(count) == LUMIN_INT ? clampi(luminode_int(count.d, count.h), 0, LUMILANG_REPEAT_MAX_COUNT) : 0;
+    int32_t n = lumiv_type(count) == LUMIN_INT ? luminode_int(count.d, count.h) : 0;
+    return n < 0 ? 0 : n > LUMILANG_REPEAT_MAX_COUNT ? LUMILANG_REPEAT_MAX_COUNT : n;
 }
 
 /* ------------------------------------------------------ the table, built -- */
@@ -275,12 +305,12 @@ static void lumis_value(lumis_builder_t *b, lumis_at_t at, lumiv_t v, int key, i
     }
 }
 
-/* The scopes of `d` into `*t`, one block; `t->n` 0 when it has no `components`
+/* The scopes of `d` into `*t`, one block; none when it has no `components`
  * (names read as written), else at least the document's, which drops `/`.
  * LUMINODE_OK, or the refusal lumilang_expand() would give. */
-static int lumis_build(const luminode_doc_t *d, lumilang_scopes_t *t)
+static int lumis_build(const luminode_doc_t *d, lumilang_scopes_t **t)
 {
-    memset(t, 0, sizeof *t);
+    *t = NULL;
     lumiv_t doc = lumiv_of(d, luminode_root(d));
     lumis_builder_t b = { .d = d, .comps = lumiv_is_obj(doc) ? lumiv_get(doc, LUMIK_COMPONENTS) : lumiv_none() };
     if (!lumiv_ok(b.comps)) return LUMINODE_OK;
@@ -289,13 +319,14 @@ static int lumis_build(const luminode_doc_t *d, lumilang_scopes_t *t)
     b.cap = 16;
     b.s[b.n++] = (lumilang_scope_t) { .sub = -1 };
     LUMIV_FOREACH(m, doc) if (lumiv_key(m) != LUMIK_COMPONENTS) lumis_visit(&b, (lumis_at_t) { 0, false }, m, LUMIK_NONE);
-    char *blk = b.err ? NULL : malloc(b.n * sizeof *b.s + b.used);
+    size_t text = sizeof(lumilang_scopes_t) + b.n * sizeof *b.s;
+    lumilang_scopes_t *blk = b.err ? NULL : malloc(text + b.used);
     if (blk) {
-        memcpy(blk, b.s, b.n * sizeof *b.s);
-        if (b.used) memcpy(blk + b.n * sizeof *b.s, b.pre, b.used);
-        t->s = (lumilang_scope_t *) blk;
-        t->pre = blk + b.n * sizeof *b.s;
-        t->n = (uint16_t) b.n;
+        blk->n = (uint16_t) b.n;
+        blk->text = (uint16_t) text;
+        memcpy(blk->s, b.s, b.n * sizeof *b.s);
+        if (b.used) memcpy((char *) blk + text, b.pre, b.used);
+        *t = blk;
     } else if (!b.err) {
         b.err = LUMINODE_E_NOMEM;
     }
@@ -311,19 +342,21 @@ static int lumis_build(const luminode_doc_t *d, lumilang_scopes_t *t)
 int lumilang_scope_debug(const luminode_doc_t *d, const luminode_doc_t *state, unsigned at,
                       const char *name, char *out, size_t cap)
 {
-    lumilang_scopes_t t;
+    lumilang_scopes_t *t;
     int err = lumis_build(d, &t), w = 0;
     if (err) return -err;
     if (name) {
         unsigned n = (unsigned) strlen(name);
-        uint16_t s = lumis_name(&t, (uint16_t) at, &name, &n, false, false);
-        lumiv_t v = lumis_state(lumiv_of(state, state ? luminode_root(state) : 0), &t, s, name, n);
+        uint16_t s = lumis_name(t, (uint16_t) at, &name, &n, false, false);
+        lumiv_t v = lumis_state(lumiv_of(state, state ? luminode_root(state) : 0), t, s, name, n);
         w = lumiv_is_num(v) ? snprintf(out, cap, "%g", lumiv_dbl(v)) : snprintf(out, cap, "-");
     }
-    for (unsigned i = 1; !name && i < t.n && (size_t) w < cap; i++) {
-        const lumilang_scope_t *s = &t.s[i];
+    for (unsigned i = 1; !name && t && i < t->n && (size_t) w < cap; i++) {
+        unsigned plen;
+        const char *pre = lumis_prefix(t, (uint16_t) i, &plen);
+        const lumilang_scope_t *s = &t->s[i];
         w += snprintf(out + w, cap - (size_t) w, "%c %u %d %d %u %.*s\n", s->sub >= 0 ? 'C' : 'I',
-                      s->caller, s->sub, s->total, (unsigned) s->depth, (int) s->plen, t.pre + s->pre);
+                      s->caller, s->sub, s->total, (unsigned) s->depth, (int) plen, pre);
     }
     lumis_free(&t);
     return (size_t) w < cap ? w : (int) cap - 1;   /* snprintf counts what a full buffer cut */

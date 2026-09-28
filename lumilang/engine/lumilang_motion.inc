@@ -8,7 +8,7 @@
 static ease_slot_t *ease_find(uint16_t binding, int32_t inst)
 {
     for (ease_slot_t *s = s_ease; s < s_ease + s_n_ease; s++)
-        if (s->binding == binding && s->inst == (uint8_t) inst) return s;
+        if (s->binding == binding && (s->inst & ~EASE_NAME) == (uint16_t) inst) return s;
     return NULL;
 }
 
@@ -29,7 +29,7 @@ static void ease_track(uint16_t binding, int32_t inst, double v, bool name)
     s_ease = grown;
     s_ease[s_n_ease++] = (ease_slot_t) {
         .from = (float) v, .to = (float) v, .last_ms = lv_tick_get(),
-        .binding = binding, .p = EASE_SPAN, .inst = (uint8_t) inst, .name = name };
+        .binding = binding, .p = EASE_SPAN, .inst = (uint16_t) ((uint32_t) inst | (name ? EASE_NAME : 0u)) };
 }
 
 static double ease_now(const ease_slot_t *s)
@@ -243,7 +243,9 @@ static void lumip_anims_stop(void)
 {
     for (int i = 0; i < s_n_fp; i++) lv_anim_delete(&s_fp[i], anim_exec_cb);
     free(s_fp);
+    free(s_lumip_scope);
     s_fp = NULL;
+    s_lumip_scope = NULL;
     s_n_fp = s_cap_fp = 0;
     for (int i = 0; i < s_n_ease; i++) lv_anim_delete(&s_ease[i], ease_exec_cb);
     free(s_ease);

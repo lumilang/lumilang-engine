@@ -298,6 +298,7 @@ int lumilang_fit_nodes(void)
 typedef struct {
     luminode_doc_t *doc, *state;
     names_t     *names;         /* the ids, notes and verbs the widgets keep */
+    struct lumilang_scopes_s *scopes;   /* its component scopes when LUMILANG_TEMPLATES; NULL else. @req UI-58 */
     size_t pool_bytes;
     int node_count;
     uint64_t doc_fingerprint;

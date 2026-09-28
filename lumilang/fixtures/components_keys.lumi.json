@@ -1,0 +1,192 @@
+{
+  "lumilang": 1,
+  "id": "components_keys",
+  "classes": {
+    "cell": {
+      "background_color": "surface_1"
+    },
+    "lit": {
+      "background_color": "accent"
+    },
+    "dim": {
+      "background_color": "surface_3"
+    }
+  },
+  "components": {
+    "pad": {
+      "root": {
+        "type": "box",
+        "class": "lit",
+        "width": {
+          "expr": "w * 2"
+        },
+        "height": 8
+      }
+    },
+    "dial": {
+      "root": {
+        "type": "shapes",
+        "width": 40,
+        "height": 40,
+        "binding": {
+          "turn": {
+            "expr": "v * 10"
+          },
+          "half": {
+            "expr": "turn / 2"
+          }
+        },
+        "children": [
+          {
+            "type": "box",
+            "width": 8,
+            "height": 8,
+            "class": [
+              "cell",
+              {
+                "expr": "turn > 50",
+                "else": "dim"
+              }
+            ],
+            "at": {
+              "x": {
+                "expr": "half + turn / 4"
+              },
+              "y": 50
+            }
+          }
+        ]
+      }
+    },
+    "cell": {
+      "root": {
+        "type": "col",
+        "class": "cell",
+        "width": 70,
+        "height": "fill",
+        "gap": 2,
+        "children": [
+          {
+            "type": "label",
+            "text": {
+              "$": "name"
+            }
+          },
+          {
+            "type": "bar",
+            "width": "fill",
+            "value": {
+              "$": "lvl",
+              "ease": {}
+            }
+          },
+          {
+            "type": "box",
+            "class": "lit",
+            "width": "fill",
+            "height": {
+              "$": "v",
+              "min": 0
+            }
+          },
+          {
+            "type": "box",
+            "class": "lit",
+            "width": 10,
+            "height": 10,
+            "hidden": {
+              "expr": "v + /g > 12"
+            }
+          },
+          {
+            "type": "pad",
+            "id": "p"
+          },
+          {
+            "type": "dial",
+            "id": "d"
+          },
+          {
+            "type": "trace",
+            "id": "t"
+          }
+        ]
+      }
+    },
+    "dot": {
+      "root": {
+        "type": "box",
+        "width": 20,
+        "height": 20,
+        "class": [
+          "cell",
+          {
+            "expr": "v > 4",
+            "else": "dim"
+          }
+        ]
+      }
+    },
+    "trace": {
+      "root": {
+        "type": "line",
+        "width": 40,
+        "height": 12,
+        "points": [
+          {
+            "x": 0,
+            "y": 50
+          },
+          {
+            "x": {
+              "expr": "min(w * 8, tick)"
+            },
+            "y": 50
+          }
+        ]
+      }
+    }
+  },
+  "root": {
+    "type": "row",
+    "gap": 4,
+    "children": [
+      {
+        "type": "cell",
+        "id": "a"
+      },
+      {
+        "type": "cell",
+        "id": "b"
+      },
+      {
+        "type": "repeat",
+        "count": 2,
+        "children": [
+          {
+            "type": "cell",
+            "id": "r"
+          }
+        ]
+      },
+      {
+        "type": "repeat",
+        "count": 2,
+        "children": [
+          {
+            "type": "dot",
+            "id": "q"
+          }
+        ]
+      },
+      {
+        "type": "label",
+        "text": {
+          "$": "g"
+        }
+      }
+    ],
+    "height": "fill",
+    "width": "fill"
+  }
+}

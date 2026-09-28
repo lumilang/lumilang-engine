@@ -1,0 +1,467 @@
+{
+  "lumilang": 1,
+  "id": "components_keys",
+  "classes": {
+    "cell": {
+      "background_color": "surface_1"
+    },
+    "lit": {
+      "background_color": "accent"
+    },
+    "dim": {
+      "background_color": "surface_3"
+    }
+  },
+  "root": {
+    "type": "row",
+    "gap": 4,
+    "children": [
+      {
+        "type": "col",
+        "class": "cell",
+        "width": 70,
+        "height": "fill",
+        "gap": 2,
+        "children": [
+          {
+            "type": "label",
+            "text": {
+              "$": "a.name"
+            }
+          },
+          {
+            "type": "bar",
+            "width": "fill",
+            "value": {
+              "$": "a.lvl",
+              "ease": {}
+            }
+          },
+          {
+            "type": "box",
+            "class": "lit",
+            "width": "fill",
+            "height": {
+              "$": "a.v",
+              "min": 0
+            }
+          },
+          {
+            "type": "box",
+            "class": "lit",
+            "width": 10,
+            "height": 10,
+            "hidden": {
+              "expr": "a.v + g > 12"
+            }
+          },
+          {
+            "type": "box",
+            "class": "lit",
+            "width": {
+              "expr": "a.p.w * 2"
+            },
+            "height": 8,
+            "id": "a.p"
+          },
+          {
+            "type": "shapes",
+            "width": 40,
+            "height": 40,
+            "binding": {
+              "turn": {
+                "expr": "a.d.v * 10"
+              },
+              "half": {
+                "expr": "a.d.turn / 2"
+              }
+            },
+            "children": [
+              {
+                "type": "box",
+                "width": 8,
+                "height": 8,
+                "class": [
+                  "cell",
+                  {
+                    "expr": "turn > 50",
+                    "else": "dim"
+                  }
+                ],
+                "at": {
+                  "x": {
+                    "expr": "half + turn / 4"
+                  },
+                  "y": 50
+                }
+              }
+            ],
+            "id": "a.d"
+          },
+          {
+            "type": "line",
+            "width": 40,
+            "height": 12,
+            "points": [
+              {
+                "x": 0,
+                "y": 50
+              },
+              {
+                "x": {
+                  "expr": "min(a.t.w * 8, tick)"
+                },
+                "y": 50
+              }
+            ],
+            "id": "a.t"
+          }
+        ],
+        "id": "a"
+      },
+      {
+        "type": "col",
+        "class": "cell",
+        "width": 70,
+        "height": "fill",
+        "gap": 2,
+        "children": [
+          {
+            "type": "label",
+            "text": {
+              "$": "b.name"
+            }
+          },
+          {
+            "type": "bar",
+            "width": "fill",
+            "value": {
+              "$": "b.lvl",
+              "ease": {}
+            }
+          },
+          {
+            "type": "box",
+            "class": "lit",
+            "width": "fill",
+            "height": {
+              "$": "b.v",
+              "min": 0
+            }
+          },
+          {
+            "type": "box",
+            "class": "lit",
+            "width": 10,
+            "height": 10,
+            "hidden": {
+              "expr": "b.v + g > 12"
+            }
+          },
+          {
+            "type": "box",
+            "class": "lit",
+            "width": {
+              "expr": "b.p.w * 2"
+            },
+            "height": 8,
+            "id": "b.p"
+          },
+          {
+            "type": "shapes",
+            "width": 40,
+            "height": 40,
+            "binding": {
+              "turn": {
+                "expr": "b.d.v * 10"
+              },
+              "half": {
+                "expr": "b.d.turn / 2"
+              }
+            },
+            "children": [
+              {
+                "type": "box",
+                "width": 8,
+                "height": 8,
+                "class": [
+                  "cell",
+                  {
+                    "expr": "turn > 50",
+                    "else": "dim"
+                  }
+                ],
+                "at": {
+                  "x": {
+                    "expr": "half + turn / 4"
+                  },
+                  "y": 50
+                }
+              }
+            ],
+            "id": "b.d"
+          },
+          {
+            "type": "line",
+            "width": 40,
+            "height": 12,
+            "points": [
+              {
+                "x": 0,
+                "y": 50
+              },
+              {
+                "x": {
+                  "expr": "min(b.t.w * 8, tick)"
+                },
+                "y": 50
+              }
+            ],
+            "id": "b.t"
+          }
+        ],
+        "id": "b"
+      },
+      {
+        "type": "col",
+        "class": "cell",
+        "width": 70,
+        "height": "fill",
+        "gap": 2,
+        "children": [
+          {
+            "type": "label",
+            "text": {
+              "$": "r_0.name"
+            }
+          },
+          {
+            "type": "bar",
+            "width": "fill",
+            "value": {
+              "$": "r_0.lvl",
+              "ease": {}
+            }
+          },
+          {
+            "type": "box",
+            "class": "lit",
+            "width": "fill",
+            "height": {
+              "$": "r_0.v",
+              "min": 0
+            }
+          },
+          {
+            "type": "box",
+            "class": "lit",
+            "width": 10,
+            "height": 10,
+            "hidden": {
+              "expr": "r_0.v + g > 12"
+            }
+          },
+          {
+            "type": "box",
+            "class": "lit",
+            "width": {
+              "expr": "r_0.p.w * 2"
+            },
+            "height": 8,
+            "id": "r_0.p"
+          },
+          {
+            "type": "shapes",
+            "width": 40,
+            "height": 40,
+            "binding": {
+              "turn": {
+                "expr": "r_0.d.v * 10"
+              },
+              "half": {
+                "expr": "r_0.d.turn / 2"
+              }
+            },
+            "children": [
+              {
+                "type": "box",
+                "width": 8,
+                "height": 8,
+                "class": [
+                  "cell",
+                  {
+                    "expr": "turn > 50",
+                    "else": "dim"
+                  }
+                ],
+                "at": {
+                  "x": {
+                    "expr": "half + turn / 4"
+                  },
+                  "y": 50
+                }
+              }
+            ],
+            "id": "r_0.d"
+          },
+          {
+            "type": "line",
+            "width": 40,
+            "height": 12,
+            "points": [
+              {
+                "x": 0,
+                "y": 50
+              },
+              {
+                "x": {
+                  "expr": "min(r_0.t.w * 8, tick)"
+                },
+                "y": 50
+              }
+            ],
+            "id": "r_0.t"
+          }
+        ],
+        "id": "r_0"
+      },
+      {
+        "type": "col",
+        "class": "cell",
+        "width": 70,
+        "height": "fill",
+        "gap": 2,
+        "children": [
+          {
+            "type": "label",
+            "text": {
+              "$": "r_1.name"
+            }
+          },
+          {
+            "type": "bar",
+            "width": "fill",
+            "value": {
+              "$": "r_1.lvl",
+              "ease": {}
+            }
+          },
+          {
+            "type": "box",
+            "class": "lit",
+            "width": "fill",
+            "height": {
+              "$": "r_1.v",
+              "min": 0
+            }
+          },
+          {
+            "type": "box",
+            "class": "lit",
+            "width": 10,
+            "height": 10,
+            "hidden": {
+              "expr": "r_1.v + g > 12"
+            }
+          },
+          {
+            "type": "box",
+            "class": "lit",
+            "width": {
+              "expr": "r_1.p.w * 2"
+            },
+            "height": 8,
+            "id": "r_1.p"
+          },
+          {
+            "type": "shapes",
+            "width": 40,
+            "height": 40,
+            "binding": {
+              "turn": {
+                "expr": "r_1.d.v * 10"
+              },
+              "half": {
+                "expr": "r_1.d.turn / 2"
+              }
+            },
+            "children": [
+              {
+                "type": "box",
+                "width": 8,
+                "height": 8,
+                "class": [
+                  "cell",
+                  {
+                    "expr": "turn > 50",
+                    "else": "dim"
+                  }
+                ],
+                "at": {
+                  "x": {
+                    "expr": "half + turn / 4"
+                  },
+                  "y": 50
+                }
+              }
+            ],
+            "id": "r_1.d"
+          },
+          {
+            "type": "line",
+            "width": 40,
+            "height": 12,
+            "points": [
+              {
+                "x": 0,
+                "y": 50
+              },
+              {
+                "x": {
+                  "expr": "min(r_1.t.w * 8, tick)"
+                },
+                "y": 50
+              }
+            ],
+            "id": "r_1.t"
+          }
+        ],
+        "id": "r_1"
+      },
+      {
+        "type": "box",
+        "width": 20,
+        "height": 20,
+        "class": [
+          "cell",
+          {
+            "expr": "q_0.v > 4",
+            "else": "dim"
+          }
+        ],
+        "id": "q_0"
+      },
+      {
+        "type": "box",
+        "width": 20,
+        "height": 20,
+        "class": [
+          "cell",
+          {
+            "expr": "q_1.v > 4",
+            "else": "dim"
+          }
+        ],
+        "id": "q_1"
+      },
+      {
+        "type": "label",
+        "text": {
+          "$": "g"
+        }
+      }
+    ],
+    "height": "fill",
+    "width": "fill"
+  }
+}

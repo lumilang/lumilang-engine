@@ -21,6 +21,12 @@
 #define LUMILOG(lvl, n, text, ...) ESP_LOG##lvl(TAG, text, ##__VA_ARGS__)
 #endif
 
+/* 1: a document's components are read through each instance's scope
+ * (lumilang_scope.inc) instead of written out (lumilang_expand.inc). @req UI-58 */
+#ifndef LUMILANG_TEMPLATES
+#define LUMILANG_TEMPLATES 0
+#endif
+
 /* --------------------------------------------------------- a value ------- */
 
 /* A document AND an index into it: a handle indexes one particular node array,
@@ -187,8 +193,11 @@ struct lumilang_scopes_s;
 typedef struct {
     /* Every bare handle in this struct indexes it. */
     const luminode_doc_t *doc;
-    /* `doc`'s component scopes, which an lumiv_t's `s` indexes; NULL: names read as written. @req UI-58 */
+    /* `doc`'s component scopes, NULL: names read as written; `fs` the one being built. @req UI-58 */
     const struct lumilang_scopes_s *scopes;
+    uint16_t fs;
+    /* A shapes group's own `binding` being read: in a scope with a prefix its names are not local. */
+    bool group_own;
     lumiv_t styles;
     lumiv_t state;
     /* The `each` item being built for. An lumiv_t and not a handle, because an
@@ -268,6 +277,8 @@ static uint64_t fingerprint(const char *, size_t);
 /* Defined in lumilang_scope.inc; test-only. @req UI-58 */
 int lumilang_scope_debug(const luminode_doc_t *d, const luminode_doc_t *state, unsigned at,
                       const char *name, char *out, size_t cap);
+/* Defined in lumilang.c; test-only. */
+int lumilang_fast_debug(int *eases);
 
 /* Defined in lumilang_shapes.inc. @req UI-59 */
 static bool shapes_bind_lookup(const struct shapes_s *g, const char *name, unsigned len, double *v);
@@ -280,6 +291,24 @@ static lumilang_curve_t ease_curve_of(lumiv_t spec);
 static void shapes_flush_pending(void);
 /* lumilang.c's committed state when `doc` is the screen's document, else `fallback`. */
 static lumiv_t lumilang_live_state(const luminode_doc_t *doc, const luminode_doc_t *fallback);
+
+/* Defined in lumilang_scope.inc: a name read in a component scope. @req UI-58 */
+static uint16_t lumis_name(const struct lumilang_scopes_s *t, uint16_t s, const char **p, unsigned *n,
+                        bool verb, bool local);
+static const char *lumis_prefix(const struct lumilang_scopes_s *t, uint16_t s, unsigned *len);
+static lumiv_t lumiv_get_name2(lumiv_t obj, const char *pre, unsigned plen, const char *name, unsigned len);
+static lumiv_t lumis_state(lumiv_t state, const struct lumilang_scopes_s *t, uint16_t s, const char *name, unsigned len);
+/* Defined in lumilang.c: the screen's or a sheet's table, by its document. */
+static const struct lumilang_scopes_s *lumis_table_of(const luminode_doc_t *doc);
+/* Defined in lumilang_shapes.inc. */
+static uint16_t shapes_scope_of(const struct shapes_s *g);
+
+/* An ease slot's key: the scope, then the repeat instance. @req UI-49 @req UI-58 */
+static inline int32_t ease_key(uint16_t s, int32_t i) { return (int32_t) ((uint32_t) s << 4 | ((uint32_t) i & 15u)); }
+static inline int32_t ease_inst(const ctx_t *c, int32_t i) { return ease_key(c->fs, i); }
+/* Defined in lumilang_build.inc: the repeat instance or unrolled copy being built. */
+static int32_t repeat_i_of(const ctx_t *c);
+static int32_t repeat_total_of(const ctx_t *c);
 
 /* A `repeat` instance's identity, swapped into a patch pass's shared ctx_t and back. */
 typedef struct { bool in; int32_t i, total; lumiv_t binding; } repeat_scope_t;
@@ -312,6 +341,14 @@ static void apply_zone(ctx_t *c, lv_obj_t *o, lumiv_t zone);
 static void zone_install(void);
 static bool drag_readout(lumiv_t binding, double v, char *buf, size_t cap);
 
+/* A host test's record of every state key read, prefix then name; nothing else defines it. @req UI-58 */
+#ifdef LUMILANG_READ_TRACE
+void lumilang_read_trace(const char *pre, unsigned plen, const char *name, unsigned len);
+#define LUMILANG_TRACE_READ(pre, plen, name, len) lumilang_read_trace(pre, plen, name, len)
+#else
+#define LUMILANG_TRACE_READ(pre, plen, name, len) ((void) 0)
+#endif
+
 /* A state key: the device's own value first, then the server's. The one
  * body both lumiexpr_lookup_fn implementations below share - resolve `name`
  * against a state object directly (not through `bound()`, which reads a
@@ -319,6 +356,7 @@ static bool drag_readout(lumiv_t binding, double v, char *buf, size_t cap);
  * never a document handle). @req UI-43 */
 static inline lumiv_t state_get(lumiv_t state, const char *name, unsigned len)
 {
+    LUMILANG_TRACE_READ("", 0, name, len);
     lumiv_t v = local_get(name, len);
     return lumiv_ok(v) ? v : lumiv_get_name(state, name, len);
 }
@@ -341,27 +379,30 @@ static double ease_name(uint16_t entry, int32_t inst, lumiv_t el);
 /* A repeat's `binding` entry named `name`, and its `$` array's element at
  * `i`, of any type; `*entry` is lumiv_none() when no entry has that name. @req UI-51 */
 static lumiv_t repeat_binding_el(lumiv_t binding, const char *name, unsigned len,
-                              lumiv_t state, int32_t i, lumiv_t *entry)
+                              lumiv_t state, const struct lumilang_scopes_s *t, int32_t i, lumiv_t *entry)
 {
     *entry = lumiv_get_name(binding, name, len);
     if (!lumiv_ok(*entry)) return lumiv_none();
     lumiv_t key = lumiv_get(*entry, LUMIK__);
-    unsigned klen = 0;
+    unsigned klen = 0, plen;
     const char *k = lumiv_is_str(key) ? lumiv_span(key, &klen) : NULL;
-    return lumiv_at(lumiv_get_name(state, k, klen), (unsigned) i);
+    if (!t) return lumiv_at(lumiv_get_name(state, k, klen), (unsigned) i);
+    const char *pre = lumis_prefix(t, k ? lumis_name(t, binding.s, &k, &klen, false, false) : 0, &plen);
+    return lumiv_at(plen ? lumiv_get_name2(state, pre, plen, k, klen) : lumiv_get_name(state, k, klen), (unsigned) i);
 }
 
 /* repeat_binding_el() as a number, for an expression. Fields, not a ctx_t,
  * so lumilang_live_state_lookup() can call it from a line's own build-time
  * capture. @req UI-51 */
 static double repeat_binding_lookup(lumiv_t binding, int32_t repeat_i, lumiv_t state,
+                                    const struct lumilang_scopes_s *t,
                                     const char *name, unsigned len, bool *found)
 {
     lumiv_t entry;
-    lumiv_t el = repeat_binding_el(binding, name, len, state, repeat_i, &entry);
+    lumiv_t el = repeat_binding_el(binding, name, len, state, t, repeat_i, &entry);
     *found = lumiv_is_num(el);
     if (!*found) return 0.0;
-    return lumiv_eased(entry) ? ease_name(entry.h, repeat_i, el) : lumiv_dbl(el);
+    return lumiv_eased(entry) ? ease_name(entry.h, ease_key(binding.s, repeat_i), el) : lumiv_dbl(el);
 }
 
 /* repeat_binding_el() in this build's instance; no entry outside a repeat. @req UI-51 */
@@ -369,7 +410,42 @@ static lumiv_t ctx_binding_el(const ctx_t *c, const char *name, unsigned len, lu
 {
     *entry = lumiv_none();
     if (!c->in_repeat || !lumiv_ok(c->repeat_binding)) return lumiv_none();
-    return repeat_binding_el(c->repeat_binding, name, len, c->state, c->repeat_i, entry);
+    return repeat_binding_el(c->repeat_binding, name, len, c->state, c->scopes, c->repeat_i, entry);
+}
+
+/* Whether a shapes group's names are local where `c` reads: always without
+ * scopes; else in the group's own scope, and in its own `binding` only where
+ * that scope has no prefix. @req UI-58 @req UI-59 */
+static inline bool ctx_group_local(const ctx_t *c)
+{
+    if (!c->shapes || !c->scopes) return c->shapes != NULL;
+    unsigned plen;
+    lumis_prefix(c->scopes, c->fs, &plen);
+    return shapes_scope_of(c->shapes) == c->fs && !(c->group_own && plen);
+}
+
+/* State key `k` as `c` reads it: in its scope, unless `local`. @req UI-58 */
+static lumiv_t ctx_state(const ctx_t *c, const char *k, unsigned len, bool local)
+{
+    if (!c->scopes) return state_get(c->state, k, len);
+    uint16_t s = lumis_name(c->scopes, c->fs, &k, &len, false, local);
+    return lumis_state(c->state, c->scopes, s, k, len);
+}
+
+/* ctx_or_binding_lookup() in a component scope: a binding name is local only where it is declared. @req UI-58 */
+static double ctx_scoped_lookup(const ctx_t *c, const char *name, unsigned len, bool *found)
+{
+    bool local = false;
+    if (c->in_repeat && lumiv_ok(c->repeat_binding)) {
+        double v = repeat_binding_lookup(c->repeat_binding, c->repeat_i, c->state, c->scopes, name, len, found);
+        if (*found) return v;
+        local = lumiv_ok(lumiv_get_name(c->repeat_binding, name, len));
+    }
+    double v;
+    if (ctx_group_local(c) && (*found = shapes_bind_lookup(c->shapes, name, len, &v))) return v;
+    lumiv_t n = ctx_state(c, name, len, local);
+    *found = lumiv_is_num(n);
+    return *found ? lumiv_dbl(n) : 0.0;
 }
 
 /* The shared lookup a build's or a patch's own `ctx_t` resolves an expr
@@ -380,8 +456,9 @@ static lumiv_t ctx_binding_el(const ctx_t *c, const char *name, unsigned len, lu
  * adding only its own `unresolved` flag on the fallback. @req UI-43 @req UI-51 */
 static double ctx_or_binding_lookup(const ctx_t *c, const char *name, unsigned len, bool *found)
 {
+    if (c->scopes) return ctx_scoped_lookup(c, name, len, found);
     if (c->in_repeat && lumiv_ok(c->repeat_binding)) {
-        double v = repeat_binding_lookup(c->repeat_binding, c->repeat_i, c->state, name, len, found);
+        double v = repeat_binding_lookup(c->repeat_binding, c->repeat_i, c->state, NULL, name, len, found);
         if (*found) return v;
     }
     double v;

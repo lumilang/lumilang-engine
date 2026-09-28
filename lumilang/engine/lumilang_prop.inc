@@ -111,7 +111,7 @@ static uint32_t class_keys_cached(ctx_t *c, lumiv_t st)
  * sized by another is a failure no check here would name. @req UI-19 */
 static void resolve_node_classes(ctx_t *c, lumiv_t node)
 {
-    int32_t inst = c->in_repeat ? c->repeat_i : -1;
+    int32_t inst = (c->in_repeat ? c->repeat_i : -1) + ((int32_t) c->fs << 8);   /* per scope, UI-58 */
     if (c->cls_valid && c->cls_node == node.h && c->cls_inst == inst &&
         c->cls_scope.d == c->scope.d && c->cls_scope.h == c->scope.h) return;
     c->cls_node = node.h;
@@ -206,7 +206,9 @@ static lumiv_t bound(const ctx_t *c, lumiv_t v)
         return lumiv_get_name(c->scope, k + 1, len - 1);
     }
     lumiv_t entry, el = ctx_binding_el(c, k, len, &entry);
-    return lumiv_ok(entry) ? el : state_get(c->state, k, len);   /* absent -> caller keeps its default */
+    double g;
+    if (lumiv_ok(entry) || !c->scopes) return lumiv_ok(entry) ? el : state_get(c->state, k, len);   /* absent -> caller keeps its default */
+    return ctx_state(c, k, len, ctx_group_local(c) && shapes_bind_lookup(c->shapes, k, len, &g));
 }
 
 /* A flag's value: a `$` binding or an `expr`, then its comparison if it has one. */
@@ -217,8 +219,7 @@ static bool truthy(const ctx_t *c, lumiv_t v)
     double n = 0;
     bool known;
     if (lumiv_is_expr_binding(v)) {
-        known = expr_binding_eval(c, v, c->in_repeat ? c->repeat_i : 0,
-                                  c->in_repeat ? c->repeat_total : 0, &n, NULL);
+        known = expr_binding_eval(c, v, repeat_i_of(c), repeat_total_of(c), &n, NULL);
     } else {
         lumiv_t val = bound(c, v);
         known = lumiv_is_num(val);
@@ -240,8 +241,7 @@ static bool expr_reads(const ctx_t *c, lumiv_t v)
 {
     double r;
     bool reads = false;
-    if (lumiv_is_expr_binding(v)) expr_binding_eval(c, v, c->in_repeat ? c->repeat_i : 0,
-                                                 c->in_repeat ? c->repeat_total : 0, &r, &reads);
+    if (lumiv_is_expr_binding(v)) expr_binding_eval(c, v, repeat_i_of(c), repeat_total_of(c), &r, &reads);
     return reads;
 }
 
@@ -386,6 +386,10 @@ static void anim_run(void *var, lv_anim_exec_xcb_t cb, int32_t from, int32_t to,
 
 static lumip_entry_t *s_fp;
 static int  s_n_fp, s_cap_fp;
+/* The scope each entry reads in, beside `s_fp`; only a document with scopes has one. @req UI-58 */
+static uint16_t *s_lumip_scope;
+
+static uint16_t lumip_scope_of(const lumip_entry_t *e) { return s_lumip_scope ? s_lumip_scope[e - s_fp] : 0; }
 
 /* One slot per eased binding per `repeat` instance, heap-allocated as a build
  * tracks it so a document without `ease` pays nothing; past LUMILANG_EASE_SLOTS
@@ -397,9 +401,9 @@ typedef struct {
     uint32_t last_ms;
     uint16_t binding, interval_ms;
     int16_t  p;          /* 0..EASE_SPAN along the curve; overshoot passes the end */
-    uint8_t  inst;
-    bool     name;       /* a `repeat.binding` entry, read by name in expressions */
+    uint16_t inst;       /* ease_key(); EASE_NAME: a `repeat.binding` entry, read by name in expressions */
 } ease_slot_t;
+#define EASE_NAME 0x8000u
 static ease_slot_t *s_ease;
 static uint8_t s_n_ease;
 /* A sheet's handles index another document: its build must not touch the screen's slots. */
@@ -470,11 +474,23 @@ static bool lumip_kind_scoped(lumip_kind_t k)
 static bool lumip_grow(void)
 {
     if (s_cap_fp >= LUMILANG_FAST_ENTRIES) return false;
-    lumip_entry_t *grown = realloc(s_fp, (size_t) (s_cap_fp + LUMILANG_FAST_GROW) * sizeof *grown);
+    int cap = s_cap_fp + LUMILANG_FAST_GROW;
+    uint16_t *sc = s_lumip_scope ? realloc(s_lumip_scope, (size_t) cap * sizeof *sc) : NULL;
+    if (s_lumip_scope && !sc) return false;
+    if (sc) s_lumip_scope = sc;
+    lumip_entry_t *grown = realloc(s_fp, (size_t) cap * sizeof *grown);
     if (!grown) return false;
     s_fp = grown;
-    s_cap_fp += LUMILANG_FAST_GROW;
+    s_cap_fp = cap;
     return true;
+}
+
+/* The scope array, made the first time an entry reads in a component scope. @req UI-58 */
+static bool lumip_scoped(void)
+{
+    if (s_lumip_scope) return true;
+    s_lumip_scope = calloc((size_t) s_cap_fp, sizeof *s_lumip_scope);
+    return s_lumip_scope != NULL;
 }
 
 /* The built screen keeps what it recorded and no slack; a refused recording keeps nothing. */
@@ -487,6 +503,13 @@ static void lumip_fit(void)
     if (!s_n_fp) free(s_fp);
     s_fp = fit;
     s_cap_fp = s_n_fp;
+    uint16_t *sc = s_n_fp && s_lumip_scope ? realloc(s_lumip_scope, (size_t) s_n_fp * sizeof *sc) : NULL;
+    if (!s_n_fp) {
+        free(s_lumip_scope);
+        s_lumip_scope = NULL;
+    } else if (sc) {
+        s_lumip_scope = sc;
+    }
 }
 
 /* NULL when this build records nothing - do not write past a refusal. */
@@ -500,12 +523,13 @@ static lumip_entry_t *lumip_add(ctx_t *c, lv_obj_t *o, lumiv_t binding, lumip_ki
         lumip_stop_recording();
         return NULL;
     }
-    if (s_n_fp == s_cap_fp && !lumip_grow()) {
+    if ((s_n_fp == s_cap_fp && !lumip_grow()) || (c->fs && !lumip_scoped())) {
         LUMILOG(W, 52, "no room to record past %d bound properties (the cap, or no heap): this document rebuilds",
              s_n_fp);
         lumip_stop_recording();
         return NULL;
     }
+    if (s_lumip_scope) s_lumip_scope[s_n_fp] = c->fs;
     lumip_entry_t *e = &s_fp[s_n_fp++];
     memset(e, 0, sizeof(*e));
     e->obj = o;
@@ -525,7 +549,7 @@ static void lumip_add_value(ctx_t *c, lv_obj_t *o, lumiv_t val, lumip_kind_t k, 
     if (!e) return;
     e->anim_target = v;
     if (lumiv_eased(val) && k != LUMIP_VALUE_LINE_FLOW && k != LUMIP_VALUE_LINE_TREND) {
-        ease_track(val.h, 0, v, false);
+        ease_track(val.h, ease_inst(c, 0), v, false);
         e->flags |= LUMIP_SNAP;
     }
 }

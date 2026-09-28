@@ -47,6 +47,7 @@ static const char *TAG = "lumilang";
 
 #include "lumilang_internal.h"
 #include "generated/lumilang_tables.h"
+#include "lumilang_scope.inc"
 
 #include "lumilang_theme.inc"
 #include "lumilang_prop.inc"
@@ -66,7 +67,6 @@ static const char *TAG = "lumilang";
 #include "lumilang_screen.inc"
 #include "lumilang_layer.inc"
 #include "lumilang_budget.inc"
-#include "lumilang_scope.inc"
 #include "lumilang_expand.inc"
 
 /* A sheet's container is themed exactly like a screen. */
@@ -84,11 +84,20 @@ static void style_ground(lv_obj_t *o)
     lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
 }
 
+/* The document being built and its table, until adopted: a group laid out before then reads through it. */
+static const luminode_doc_t *s_doc_building;
+static const lumilang_scopes_t *s_scopes_building;
+
 static void parsed_free(parsed_t *p)
 {
+    if (p->doc && p->doc == s_doc_building) {
+        s_doc_building = NULL;
+        s_scopes_building = NULL;
+    }
     luminode_free(p->doc);
     luminode_free(p->state);
     names_free(&p->names);
+    lumis_free(&p->scopes);
     memset(p, 0, sizeof(*p));
 }
 
@@ -135,7 +144,12 @@ static esp_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
 {
     memset(p, 0, sizeof(*p));
     int xerr;
+#if LUMILANG_TEMPLATES
+    luminode_doc_t *wide = NULL;
+    xerr = lumis_build(tree, &p->scopes);
+#else
     luminode_doc_t *wide = lumilang_expand(tree, &xerr);
+#endif
     if (wide) {
         luminode_free(tree);
         tree = wide;
@@ -250,10 +264,12 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     if (fit != ESP_OK) return fit;
 
     lumiv_t doc = parsed_doc(p);
+    s_doc_building = p->doc;
+    s_scopes_building = p->scopes;
     ctx_t c = { .doc = p->doc,
                 .styles = lumiv_get(doc, LUMIK_CLASSES),
                 .state = parsed_state(p),
-                .names = p->names,
+                .names = p->names, .scopes = p->scopes,
                 .rep = report, .record = record };
     resolve_classes(&c, disp_w, disp_h);
     count_ignored_styles(&c, c.styles);
@@ -308,6 +324,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
  * long as the widgets that can emit it. */
 static luminode_doc_t *s_doc_owned, *s_state_owned;
 static names_t *s_names_owned;   /* one lifetime with the trees: parsed_t */
+static lumilang_scopes_t *s_scopes_owned;
 static size_t s_pool_bytes;
 static int s_node_count;
 static uint64_t s_doc_fingerprint;
@@ -322,11 +339,16 @@ static double lumilang_live_state_lookup(lumiv_t binding, int32_t repeat_i,
                                       const char *name, unsigned len, bool *found)
 {
     lumiv_t state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none();
+    bool local = false;
     if (lumiv_ok(binding)) {
-        double v = repeat_binding_lookup(binding, repeat_i, state, name, len, found);
+        double v = repeat_binding_lookup(binding, repeat_i, state, s_scopes_owned, name, len, found);
         if (*found) return v;
+        local = s_scopes_owned && lumiv_ok(lumiv_get_name(binding, name, len));
     }
-    return lumiv_num_lookup(state, name, len, found);
+    uint16_t s = s_scopes_owned ? lumis_name(s_scopes_owned, binding.s, &name, &len, false, local) : 0;
+    lumiv_t n = s_scopes_owned ? lumis_state(state, s_scopes_owned, s, name, len) : state_get(state, name, len);
+    *found = lumiv_is_num(n);
+    return *found ? lumiv_dbl(n) : 0.0;
 }
 
 static lumiv_t lumilang_live_state(const luminode_doc_t *doc, const luminode_doc_t *fallback)
@@ -348,6 +370,7 @@ static void forget_document(void)
     luminode_free(s_state_owned);
     s_doc_owned = s_state_owned = NULL;
     names_free(&s_names_owned);
+    lumis_free(&s_scopes_owned);
     s_pool_bytes = 0;
     s_node_count = 0;
     s_doc_fingerprint = 0;
@@ -403,9 +426,13 @@ static void adopt_screen(lv_obj_t *scr, parsed_t *p, const lumilang_report_t *re
     luminode_free(s_doc_owned);
     luminode_free(s_state_owned);
     names_free(&s_names_owned);
+    lumis_free(&s_scopes_owned);
     s_doc_owned   = p->doc;
     s_state_owned = p->state;
     s_names_owned = p->names;
+    s_scopes_owned = p->scopes;
+    s_doc_building = NULL;   /* adopted: lumis_table_of() finds it as the screen's */
+    s_scopes_building = NULL;
     s_pool_bytes  = p->pool_bytes;
     s_node_count  = p->node_count;
     s_doc_fingerprint = p->doc_fingerprint;
@@ -442,7 +469,7 @@ static int32_t bound_value(const ctx_t *c, lumiv_t val)
     int32_t min = lumiv_ok(a) ? lumiv_int(a, 0) : 0;
     lumiv_t n = bound(c, val);
     int32_t raw = lumiv_is_num(n) ? lumiv_int(n, min) : min;
-    return lumiv_eased(val) ? (int32_t) lround(ease_live(val.h, 0, raw)) : raw;
+    return lumiv_eased(val) ? (int32_t) lround(ease_live(val.h, ease_inst(c, 0), raw)) : raw;
 }
 
 /* anim_target is the last value asked for, so an unrelated field patching
@@ -542,6 +569,7 @@ static repeat_scope_t entry_enter(const lumip_entry_t *e, ctx_t *c)
     uint16_t rb;
     lumip_repeat_unpack(e->anim_target, &ri, &rt, &rb);
     repeat_scope_t rs = { rt != 0 || rb != 0, ri, rt, rb ? lumiv_of(s_doc_owned, rb) : lumiv_none() };
+    rs.binding.s = c->fs;
     repeat_scope_swap(c, &rs);
     return rs;
 }
@@ -643,6 +671,7 @@ static bool entry_truthy(const lumip_entry_t *e, ctx_t *c, lumiv_t binding)
 static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
 {
     lumiv_t binding = lumiv_of(s_doc_owned, e->binding);
+    c->fs = lumip_scope_of(e);
     switch (e->kind) {
     case LUMIP_TEXT:
     case LUMIP_TEXT_SUB:
@@ -690,20 +719,21 @@ static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
 static bool ease_feeds(const ease_slot_t *s, const lumip_entry_t *e)
 {
     int32_t ri = 0, rt;
-    uint16_t rb = 0;
-    if (e->kind == LUMIP_SHAPES) return shapes_feeds(e->obj, s->binding);
+    uint16_t rb = 0, inst = s->inst & ~EASE_NAME;
+    if (e->kind == LUMIP_SHAPES) return shapes_feeds(e->obj, s->binding, (uint16_t) (inst >> 4));
     if (lumip_kind_in_scope(e->kind)) lumip_repeat_unpack(e->anim_target, &ri, &rt, &rb);
-    if (s->name && e->kind == LUMIP_VALUE_LINE_POINTS) {
+    bool here = (uint16_t) ease_key(lumip_scope_of(e), ri) == inst;
+    if ((s->inst & EASE_NAME) && e->kind == LUMIP_VALUE_LINE_POINTS) {
         const line_draw_t *ld = line_draw_of(e->obj);
-        return ld && lumiv_ok(ld->repeat_binding) && ld->repeat_i == s->inst;
+        return ld && lumiv_ok(ld->repeat_binding) && (uint16_t) ease_key(ld->repeat_binding.s, ld->repeat_i) == inst;
     }
-    if (s->name) return rb && ri == s->inst;
+    if (s->inst & EASE_NAME) return rb && here;
     if (e->kind == LUMIP_AT) {
         lumiv_t comp[2];
         line_pt_comps(lumiv_of(s_doc_owned, e->binding), comp);
-        return (comp[0].h == s->binding || comp[1].h == s->binding) && ri == s->inst;
+        return (comp[0].h == s->binding || comp[1].h == s->binding) && here;
     }
-    return e->binding == s->binding && ri == s->inst;
+    return e->binding == s->binding && here;
 }
 
 static void ease_exec_cb(void *var, int32_t p)
@@ -712,7 +742,7 @@ static void ease_exec_cb(void *var, int32_t p)
     /* Also swallows lv_anim_start()'s early frame, before fast_patch() adopts the new state. */
     if (s->p == p) return;
     s->p = (int16_t) p;
-    ctx_t c = { .doc = s_doc_owned,
+    ctx_t c = { .doc = s_doc_owned, .scopes = s_scopes_owned,
                 .state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none() };
     int moved = 0;
     uint8_t was = s_ease_mode;
@@ -747,13 +777,14 @@ static bool fast_patch(luminode_doc_t *state, int *moved)
     /* The document is the RETAINED one, whose text the caller has just checked
      * is byte-identical. Two fields and not one, which is what makes `binding`
      * safe as a bare index. */
-    ctx_t c = { .doc = s_doc_owned,
+    ctx_t c = { .doc = s_doc_owned, .scopes = s_scopes_owned,
                 .state = state ? lumiv_of(state, luminode_root(state)) : lumiv_none() };
     *moved = 0;
 
     for (int i = 0; i < s_n_fp; i++) {
         const lumip_entry_t *e = &s_fp[i];
         lumiv_t binding = lumiv_of(s_doc_owned, e->binding);
+        c.fs = lumip_scope_of(e);
         if (e->kind == LUMIP_COND) {
             if (entry_truthy(e, &c, binding) != !!(e->flags & LUMIP_BUILT_AS)) return false;
         } else if (e->kind == LUMIP_VERB) {
@@ -768,6 +799,14 @@ static bool fast_patch(luminode_doc_t *state, int *moved)
 
     for (int i = 0; i < s_n_fp; i++) patch_one(&s_fp[i], &c, moved);
     return true;
+}
+
+/* Test-only (test_lumilang_templates): the screen's recorded bound properties, -1
+ * when it rebuilds on every change, and its ease slots. */
+int lumilang_fast_debug(int *eases)
+{
+    *eases = s_n_ease;
+    return s_lumip_describes_screen ? s_n_fp : -1;
 }
 
 /* Two parses of one state: the parser is deterministic, so equal text gives
@@ -847,7 +886,7 @@ static bool patch_or_skip(const char *state_json, lumilang_report_t *report)
 static parsed_t retained_parsed(void)
 {
     return (parsed_t) { .doc = s_doc_owned, .state = s_state_owned,
-                        .names = s_names_owned, .pool_bytes = s_pool_bytes,
+                        .names = s_names_owned, .scopes = s_scopes_owned, .pool_bytes = s_pool_bytes,
                         .node_count = s_node_count, .doc_fingerprint = s_doc_fingerprint,
                         .doc_len = s_doc_len };
 }
@@ -1151,6 +1190,16 @@ uint64_t lumilang_doc_id(void)
 #define LUMILANG_SHEETS 3
 static struct { lv_obj_t *at; parsed_t p; } s_sheets[LUMILANG_SHEETS];
 
+/* The table that indexes `doc`: the screen's, or a sheet's. @req UI-58 */
+static const lumilang_scopes_t *lumis_table_of(const luminode_doc_t *doc)
+{
+    if (doc == s_doc_owned) return s_scopes_owned;
+    if (doc == s_doc_building) return s_scopes_building;
+    for (int i = 0; i < LUMILANG_SHEETS; i++)
+        if (s_sheets[i].at && s_sheets[i].p.doc == doc) return s_sheets[i].p.scopes;
+    return NULL;
+}
+
 static void on_sheet_deleted(lv_event_t *e)
 {
     lv_obj_t *o = lv_event_get_target_obj(e);
@@ -1234,6 +1283,8 @@ static esp_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report_t *r
              * its name arena exactly as a screen's do. */
             parsed_free(&s_sheets[i].p);
             s_sheets[i].p = *p;
+            s_doc_building = NULL;   /* kept as a sheet: found there */
+            s_scopes_building = NULL;
             return ESP_OK;
         }
     }

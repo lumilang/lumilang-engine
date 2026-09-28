@@ -94,10 +94,6 @@ static int32_t clampi(int32_t v, int32_t lo, int32_t hi)
     return v;
 }
 
-/* $defs/node_repeat's `count` maximum, restated: a build does not trust that
- * every document it is handed passed lumilangcheck. @req UI-51 */
-#define LUMILANG_REPEAT_MAX_COUNT 16
-
 /* A `repeat` node's literal `count`, clamped into [0, LUMILANG_REPEAT_MAX_COUNT]. @req UI-51 */
 static int32_t repeat_count(lumiv_t node)
 {
@@ -145,9 +141,29 @@ static size_t numbered_needed(lumiv_t doc)
     return n;
 }
 
-/* This build's `repeat` instance; 0 and 0 outside one. */
-static int32_t repeat_i_of(const ctx_t *c) { return c->in_repeat ? c->repeat_i : 0; }
-static int32_t repeat_total_of(const ctx_t *c) { return c->in_repeat ? c->repeat_total : 0; }
+/* This build's `repeat` instance and count, or the unrolled copy's; 0 and 0 outside both. */
+static void repeat_numbers(const ctx_t *c, int32_t *i, int32_t *total)
+{
+    *i = *total = 0;
+    if (c->in_repeat) {
+        *i = c->repeat_i;
+        *total = c->repeat_total;
+    } else {
+        lumis_counted(c->scopes, c->fs, i, total);
+    }
+}
+
+static int32_t repeat_i_of(const ctx_t *c) { int32_t i, t; repeat_numbers(c, &i, &t); return i; }
+static int32_t repeat_total_of(const ctx_t *c) { int32_t i, t; repeat_numbers(c, &i, &t); return t; }
+
+/* `kids` built into `o`, centred when the parent is an arc. */
+static void build_kids(ctx_t *c, lv_obj_t *o, lumiv_t kids, flow_t flow, bool centred)
+{
+    LUMIV_FOREACH(k, kids) {
+        lv_obj_t *k_obj = build(c, o, k, flow);
+        if (centred && k_obj) lv_obj_center(k_obj);
+    }
+}
 
 /* A `repeat` node draws nothing: its children are built `count` times into
  * its parent `o`, each instance's `i`/`total`/`binding` swapped into `c`. @req UI-51 */
@@ -155,15 +171,27 @@ static void build_repeat(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow, bool 
 {
     int32_t total = repeat_count(node);
     repeat_scope_t rs = { true, 0, total, lumiv_get(node, LUMIK_BINDING) };
+    rs.binding.s = c->fs;
     repeat_scope_swap(c, &rs);
     for (int32_t i = 0; i < total; i++) {
         c->repeat_i = i;
-        LUMIV_FOREACH(k, lumiv_get(node, LUMIK_CHILDREN)) {
-            lv_obj_t *k_obj = build(c, o, k, flow);
-            if (centred && k_obj) lv_obj_center(k_obj);
-        }
+        build_kids(c, o, lumiv_get(node, LUMIK_CHILDREN), flow, centred);
     }
     repeat_scope_swap(c, &rs);
+}
+
+/* A repeat of instances, built as the copies it unrolls into, each in its
+ * own scope; false when `rep` is not one. @req UI-58 */
+static bool build_copies(ctx_t *c, lv_obj_t *o, lumiv_t rep, flow_t flow, bool centred)
+{
+    uint16_t was = c->fs, copy = lumis_copy(c->scopes, rep.h, was, 0);
+    if (!copy) return false;
+    for (int32_t i = 0; copy; copy = lumis_copy(c->scopes, rep.h, was, ++i)) {
+        c->fs = copy;
+        build_kids(c, o, lumiv_get(rep, LUMIK_CHILDREN), flow, centred);
+    }
+    c->fs = was;
+    return true;
 }
 
 /* `each` is a CONTAINER's, which an arc is not: KNOWN_KINDS says so and
@@ -188,7 +216,7 @@ static void build_children_inner(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flo
     if (lumiv_is_obj(each)) { build_each(c, o, node, flow, kids, each); return; }
     LUMIV_FOREACH(k, kids) {
         if (lumiv_vocab(lumiv_get(k, LUMIK_TYPE)) == LUMIVV_REPEAT) {
-            build_repeat(c, o, k, flow, centred);
+            if (!build_copies(c, o, k, flow, centred)) build_repeat(c, o, k, flow, centred);
             continue;
         }
         lv_obj_t *k_obj = build(c, o, k, flow);
@@ -554,6 +582,7 @@ static line_draw_t *line_draw_alloc(ctx_t *c, lumiv_t node, lv_obj_t *o, bool cl
     ld->width = 2;
     ld->n_alloc = (uint8_t) n_alloc;
     ld->repeat_binding = c->in_repeat ? c->repeat_binding : lumiv_none();
+    ld->repeat_binding.s = c->fs;   /* the scope a tick reads in, set even outside a repeat */
     ld->repeat_i = (uint8_t) repeat_i_of(c);
     ld->lay_w = ld->lay_h = -1;
     return ld;
@@ -859,7 +888,7 @@ static double rotate_value(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, 
         lumiv_t n = bound(c, v);
         raw = lumiv_is_num(n) ? lumiv_dbl(n) : 0.0;
     }
-    return lumiv_eased(v) ? ease_live(v.h, i, raw) : raw;
+    return lumiv_eased(v) ? ease_live(v.h, ease_inst(c, i), raw) : raw;
 }
 
 /* A patch entry for a value read in this `repeat` instance; NULL if not recorded. */
@@ -874,7 +903,7 @@ static lumip_entry_t *lumip_add_in_scope(ctx_t *c, lv_obj_t *o, lumiv_t v, lumip
 /* lumip_add_in_scope(), its ease slot seeded. */
 static void lumip_add_scoped(ctx_t *c, lv_obj_t *o, lumiv_t v, lumip_kind_t kind, double now)
 {
-    if (lumip_add_in_scope(c, o, v, kind) && lumiv_eased(v)) ease_track(v.h, repeat_i_of(c), now, false);
+    if (lumip_add_in_scope(c, o, v, kind) && lumiv_eased(v)) ease_track(v.h, ease_inst(c, repeat_i_of(c)), now, false);
 }
 
 /* Sets `ld->rot`; one that reads state is recorded in its repeat instance's
@@ -1455,7 +1484,7 @@ static size_val_t size_value(const ctx_t *c, lumiv_t v, int32_t i, int32_t total
     }
     if (!lumiv_eased(v)) return s;
     int32_t *moving = s.pct ? &s.pct100 : &s.px;
-    *moving = (int32_t) lround(ease_live(v.h, i, *moving));
+    *moving = (int32_t) lround(ease_live(v.h, ease_inst(c, i), *moving));
     return s;
 }
 
@@ -1727,7 +1756,7 @@ static double at_coord(const ctx_t *c, lumiv_t comp, int32_t i, int32_t total, b
         v = lumiv_is_num(n) ? lumiv_dbl(n) : 0.0;
         *reads = true;
     }
-    return lumiv_eased(comp) ? ease_live(comp.h, i, v) : v;
+    return lumiv_eased(comp) ? ease_live(comp.h, ease_inst(c, i), v) : v;
 }
 
 /* `at` as the packed position at_place() reads. @req UI-51 @req UI-55 */
@@ -1738,7 +1767,7 @@ static uintptr_t at_pos(const ctx_t *c, lumiv_t at, int32_t i, int32_t total, bo
     double v[2];
     for (int k = 0; k < 2; k++) {
         v[k] = at_coord(c, comp[k], i, total, reads);
-        if (lumiv_eased(comp[k]) && s_ease_mode == EASE_TRACK) ease_track(comp[k].h, i, v[k], false);
+        if (lumiv_eased(comp[k]) && s_ease_mode == EASE_TRACK) ease_track(comp[k].h, ease_inst(c, i), v[k], false);
         v[k] = line_pt_clamp(polar, (uint8_t) k, v[k]);
     }
     double x = v[0], y = v[1];
@@ -2015,8 +2044,24 @@ static void apply_gesture(ctx_t *c, lv_obj_t *o, lumiv_t node)
     c->rep->excluded++;
 }
 
+/* An instance: its definition's root, built in the instance's scope;
+ * `*was_one` false and nothing built when `node` has no scope. @req UI-58 */
+static lv_obj_t *build_instance(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow, bool *was_one)
+{
+    uint16_t was = c->fs, s = lumis_find(c->scopes, node.h, was);
+    *was_one = s != 0;
+    if (!s) return NULL;
+    c->fs = s;
+    lv_obj_t *o = build(c, parent, lumiv_of(c->doc, c->scopes->s[s].def), pflow);
+    c->fs = was;
+    return o;
+}
+
 static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
 {
+    bool instance = false;
+    lv_obj_t *io = c->scopes ? build_instance(c, parent, node, pflow, &instance) : NULL;
+    if (instance) return io;
     lumiv_t tv = P(c, node, LUMIK_TYPE);
     if (!lumiv_is_str(tv)) return NULL;
     const int t = lumiv_vocab(tv);
