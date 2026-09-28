@@ -25,13 +25,19 @@
 
 /* A document AND an index into it: a handle indexes one particular node array,
  * so the array travels with it or document and state handles are silently
- * interchangeable. `lumip_entry_t.binding` is the one bare index.
- * @req FMT-2 @req CAP-3 */
-typedef struct { const luminode_doc_t *d; uint16_t h; } lumiv_t;
+ * interchangeable. `lumip_entry_t.binding` is the one bare index. `s`: the
+ * component scope it is read in (lumilang_scope.inc), 0 the document; carried
+ * through lumiv_get() it costs a build 1-2 % ir on x86-64, so nothing sets it
+ * yet. @req FMT-2 @req CAP-3 @req UI-58 */
+typedef struct { const luminode_doc_t *d; uint16_t h, s; } lumiv_t;
+_Static_assert(sizeof(void *) != 4 || sizeof(lumiv_t) == 8,
+               "lumiv_t is 8 B on a 32-bit target (esp32s3, wasm32): the scope fills what was padding");
 
-static inline lumiv_t lumiv_none(void) { lumiv_t v = { NULL, 0 }; return v; }
-static inline lumiv_t lumiv_of(const luminode_doc_t *d, uint16_t h)
-{ lumiv_t v; v.d = h ? d : NULL; v.h = h; return v; }
+/* Forced: -Os outlines them once the scope is set, +0.3 % build ir (lvglcmp). */
+#define LUMIV_INLINE static inline __attribute__((always_inline))
+LUMIV_INLINE lumiv_t lumiv_none(void) { lumiv_t v = { NULL, 0, 0 }; return v; }
+LUMIV_INLINE lumiv_t lumiv_of(const luminode_doc_t *d, uint16_t h)
+{ lumiv_t v = { h ? d : NULL, h, 0 }; return v; }
 
 static inline bool lumiv_ok(lumiv_t v)   { return v.d != NULL && v.h != 0; }
 static inline int  lumiv_type(lumiv_t v) { return lumiv_ok(v) ? luminode_type(v.d, v.h) : (int) LUMIN_NONE; }
@@ -176,10 +182,13 @@ _Static_assert(LUMIK_LANDSCAPE - LUMIK_ROUND == N_CLASSES - 1,
 #define LUMILANG_STYLE_MASKS 8
 
 struct shapes_s;
+struct lumilang_scopes_s;
 
 typedef struct {
     /* Every bare handle in this struct indexes it. */
     const luminode_doc_t *doc;
+    /* `doc`'s component scopes, which an lumiv_t's `s` indexes; NULL: names read as written. @req UI-58 */
+    const struct lumilang_scopes_s *scopes;
     lumiv_t styles;
     lumiv_t state;
     /* The `each` item being built for. An lumiv_t and not a handle, because an
@@ -255,6 +264,10 @@ typedef struct {
 static void image_build(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t wv, lumiv_t hv, int32_t *w, int32_t *h);
 static int tint_set(ctx_t *c, lv_obj_t *o, lumiv_t tint);
 static uint64_t fingerprint(const char *, size_t);
+
+/* Defined in lumilang_scope.inc; test-only. @req UI-58 */
+int lumilang_scope_debug(const luminode_doc_t *d, const luminode_doc_t *state, unsigned at,
+                      const char *name, char *out, size_t cap);
 
 /* Defined in lumilang_shapes.inc. @req UI-59 */
 static bool shapes_bind_lookup(const struct shapes_s *g, const char *name, unsigned len, double *v);

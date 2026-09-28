@@ -66,6 +66,7 @@ static const char *TAG = "lumilang";
 #include "lumilang_screen.inc"
 #include "lumilang_layer.inc"
 #include "lumilang_budget.inc"
+#include "lumilang_scope.inc"
 #include "lumilang_expand.inc"
 
 /* A sheet's container is themed exactly like a screen. */
