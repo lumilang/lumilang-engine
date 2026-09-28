@@ -257,11 +257,13 @@ static bool expr_reads(const ctx_t *c, lumiv_t v)
  * a different tree - so every COND is re-resolved FIRST and any movement forces
  * the full rebuild with nothing touched. @req DEV-3 */
 
-/* Static internal DRAM, deliberately not the heap or the pool - a render must
- * not fail for want of it. Overflow turns the whole build's recording off
- * rather than truncating: a partial table would leave some widgets stale, and
- * a drag on that screen repaints only on release (ha_widgets_sliders needs 44). @req UI-57 */
-#define LUMILANG_FAST_ENTRIES 48
+/* Heap, sized to the screen as its build records it and freed with it. A cap
+ * or a failed grow turns the whole build's recording off rather than
+ * truncating (a partial table would leave widgets stale): the screen rebuilds
+ * on each state change and a drag on it repaints only on release. 256 keeps
+ * follow_period_of()'s uint8_t index whole. @req UI-57 */
+#define LUMILANG_FAST_ENTRIES 256
+#define LUMILANG_FAST_GROW    16
 
 typedef enum {
     LUMIP_TEXT = 1,    /* a label's own text                                    */
@@ -380,8 +382,8 @@ static void anim_run(void *var, lv_anim_exec_xcb_t cb, int32_t from, int32_t to,
     lv_anim_start(&a);
 }
 
-static lumip_entry_t s_fp[LUMILANG_FAST_ENTRIES];
-static int  s_n_fp;
+static lumip_entry_t *s_fp;
+static int  s_n_fp, s_cap_fp;
 
 /* One slot per eased binding per `repeat` instance, heap-allocated as a build
  * tracks it so a document without `ease` pays nothing; past LUMILANG_EASE_SLOTS
@@ -462,6 +464,29 @@ static bool lumip_kind_scoped(lumip_kind_t k)
         || k == LUMIP_COND || k == LUMIP_VERB;
 }
 
+/* Moves every entry, an animation's var: only a recording build, after lumip_anims_stop(). */
+static bool lumip_grow(void)
+{
+    if (s_cap_fp >= LUMILANG_FAST_ENTRIES) return false;
+    lumip_entry_t *grown = realloc(s_fp, (size_t) (s_cap_fp + LUMILANG_FAST_GROW) * sizeof *grown);
+    if (!grown) return false;
+    s_fp = grown;
+    s_cap_fp += LUMILANG_FAST_GROW;
+    return true;
+}
+
+/* The built screen keeps what it recorded and no slack; a refused recording keeps nothing. */
+static void lumip_fit(void)
+{
+    if (s_lumip_unpatchable) s_n_fp = 0;
+    if (s_n_fp == s_cap_fp) return;
+    lumip_entry_t *fit = s_n_fp ? realloc(s_fp, (size_t) s_n_fp * sizeof *fit) : NULL;
+    if (s_n_fp && !fit) return;
+    if (!s_n_fp) free(s_fp);
+    s_fp = fit;
+    s_cap_fp = s_n_fp;
+}
+
 /* NULL when this build records nothing - do not write past a refusal. */
 static lumip_entry_t *lumip_add(ctx_t *c, lv_obj_t *o, lumiv_t binding, lumip_kind_t kind,
                           bool built_as)
@@ -473,9 +498,9 @@ static lumip_entry_t *lumip_add(ctx_t *c, lv_obj_t *o, lumiv_t binding, lumip_ki
         lumip_stop_recording();
         return NULL;
     }
-    if (s_n_fp >= LUMILANG_FAST_ENTRIES) {
-        LUMILOG(D, 52, "more than %d bound properties: this document rebuilds",
-                 LUMILANG_FAST_ENTRIES);
+    if (s_n_fp == s_cap_fp && !lumip_grow()) {
+        LUMILOG(W, 52, "no room to record past %d bound properties (the cap, or no heap): this document rebuilds",
+             s_n_fp);
         lumip_stop_recording();
         return NULL;
     }

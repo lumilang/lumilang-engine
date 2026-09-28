@@ -242,6 +242,9 @@ static void anim_retarget(lumip_entry_t *e, int32_t v)
 static void lumip_anims_stop(void)
 {
     for (int i = 0; i < s_n_fp; i++) lv_anim_delete(&s_fp[i], anim_exec_cb);
+    free(s_fp);
+    s_fp = NULL;
+    s_n_fp = s_cap_fp = 0;
     for (int i = 0; i < s_n_ease; i++) lv_anim_delete(&s_ease[i], ease_exec_cb);
     free(s_ease);
     s_ease = NULL;

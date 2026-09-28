@@ -236,7 +236,6 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
      * path. */
     if (record) {
         lumip_anims_stop();
-        s_n_fp = 0;
         s_lumip_unpatchable = false;
     }
 
@@ -384,6 +383,7 @@ static void track_screen(lv_obj_t *scr, const lumilang_report_t *report)
     /* Worth something only once the tree it describes is the tree on the glass.
      * A build that gave up halfway never reaches this line. */
     s_lumip_describes_screen = !s_lumip_unpatchable;
+    lumip_fit();
 
     s_last_report = *report;
     s_have_last_report = true;
