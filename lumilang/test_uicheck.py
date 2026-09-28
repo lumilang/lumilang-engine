@@ -320,6 +320,18 @@ def test_scrolling(fail):
         fail("with nothing scrolling, rows past the bottom of their container "
              "are clipped and must be reported as such")
 
+    # lumilang.c leaves a scroller clickable so a drag on its content scrolls it (UI-5); rule 2 passes that one alone.
+    sc = load("scrolling_list.json")
+    lst = next(w for w in sc.widgets if w.name == "list")
+    lst.clickable = True
+    if uicheck.check_inert_clickable(sc):
+        fail("a clickable scroller takes the press a drag on its content "
+             "scrolls with; rule 2 must not report it")
+    lst.scroll = ""
+    if not uicheck.check_inert_clickable(sc):
+        fail("the same container clickable and not scrolling is rule 2's "
+             "inert container and must still be reported")
+
 
 def test_millimetres_agree(fail):
     """The checker converts millimetres the way lumilang.c does — on purpose.

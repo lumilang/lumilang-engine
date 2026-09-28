@@ -305,7 +305,8 @@ static void apply_scroll(ctx_t *c, lv_obj_t *o, lumiv_t node)
     }
     if (!dir) return;                       /* "none", and anything unknown */
 
-    lv_obj_add_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    /* CLICKABLE: LVGL scrolls only a pressed object's ancestors, so a press on plain content scrolled nothing. */
+    lv_obj_add_flag(o, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_scroll_dir(o, dir);
     lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLL_MOMENTUM |
                           LV_OBJ_FLAG_SCROLL_ELASTIC |

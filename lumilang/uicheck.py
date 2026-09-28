@@ -973,7 +973,8 @@ def check_inert_clickable(s):
     """TOUCH.md rule 2: a container that does not act must not be clickable.
 
     lumilang.c strips CLICKABLE from every container and puts it back only for a
-    node carrying an `on`, so a document cannot produce one of these today.
+    node carrying an `on` and for a scrolling one, which LVGL scrolls only
+    from a press it takes, so a document cannot produce one of these today.
     A plugin that builds its view in C can — launcher.c does exactly that — and
     the whole point of checking a tree dump rather than a document is that both
     routes end up here.
@@ -989,6 +990,8 @@ def check_inert_clickable(s):
             continue                       # the screen; LVGL always leaves it
         if b.realiser is not None:
             continue        # graded once against the template. @req UI-15
+        if b.scroll:
+            continue        # takes a press so a drag on its content scrolls it. @req UI-5
         if b.is_scrim or b.is_sheet:
             # A layer's scrim with no tap-outside dismissal: clickable so the
             # press stops there instead of reaching the app, and that is its
