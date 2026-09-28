@@ -14,6 +14,8 @@ if [ ! -x "$BIN" ]; then
 fi
 
 [ $# -gt 0 ] || set -- $(cd "$ROOT/lumilang/examples" && ls */renders.conf | cut -d/ -f1)
+inlined=$(mktemp)
+trap 'rm -f "$inlined"' EXIT
 
 for name in "$@"; do
     dir=$ROOT/lumilang/examples/$name
@@ -25,6 +27,13 @@ for name in "$@"; do
     for s in sequence state; do
         [ -f "$dir/$name.$s.json" ] && { state="--state $dir/$name.$s.json"; break; }
     done
+    # A document with `use` is drawn as lumilanglib inlines it (FMT-5).
+    doc=$dir/$name.lumi.json
+    if grep -q '"use"' "$doc"; then
+        node "$ROOT/node_modules/.bin/lumilanglib" resolve "$doc" --lib "$ROOT/lumilang/lib" \
+            | node "$ROOT/node_modules/.bin/lumilang-format" --stdin json > "$inlined"
+        doc=$inlined
+    fi
     # <name>/press holds node ids down in every render (the pressed state).
     press=
     [ -f "$dir/press" ] && press="--press $(cat "$dir/press")"
@@ -36,7 +45,7 @@ for name in "$@"; do
         shape=rect
         case $size in *r) shape=round; size=${size%r} ;; esac
         # shellcheck disable=SC2086
-        "$BIN" --doc "$dir/$name.lumi.json" $state \
+        "$BIN" --doc "$doc" $state \
                --size "$size" --dpi 150 --shape "$shape" \
                --display "$display" --tick "$tick" $press \
                --out "$dir/$name$suffix.png"

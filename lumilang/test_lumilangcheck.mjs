@@ -5,12 +5,15 @@ import fs from "node:fs";
 import path from "node:path";
 import * as fc from "@lumilang/check";
 import * as fnames from "@lumilang/check/lumilangnames";
+import { loadLibs } from "@lumilang/check/libload";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.dirname(HERE);
 const read = (p) => fs.readFileSync(p, "utf8");
 const json = (p) => JSON.parse(read(p));
 const clone = (v) => JSON.parse(JSON.stringify(v));
+// @req FMT-5 - the libraries an example's `use` names, as check_examples.py hands them to lumilangcheck.
+const LIBS = fs.existsSync(`${ROOT}/lumilang/lib`) ? loadLibs([`${ROOT}/lumilang/lib`]) : [];
 const bad = [];
 const fail = (msg) => bad.push(msg);
 const problems = (fn, doc, ...args) => { const out = []; fn(doc, ...args, out); return out; };
@@ -45,7 +48,7 @@ function testCorpusIsSendable() {
     const stateText = stateFile ? read(stateFile) : null;
     let found;
     try {
-      found = fc.check(JSON.parse(docText), { manifest, state: stateText && JSON.parse(stateText) });
+      found = fc.check(JSON.parse(docText), { manifest, state: stateText && JSON.parse(stateText), libs: LIBS });
     } catch (e) {
       fail(`${path.relative(ROOT, p)}: lumilangcheck threw: ${e.stack || e.message}`);
       continue;

@@ -57,6 +57,7 @@ FIXTURES = sorted((HERE / "fixtures").glob("*.lumi.json"))
 MANIFEST = HERE / "manifest.example.json"
 
 sys.path.insert(0, str(HERE))
+import libdoc  # noqa: E402
 
 
 def node(*args):
@@ -457,11 +458,29 @@ def test_node_union_is_disjoint(fail):
     corpus = FIXTURES + sorted((HERE / "examples").glob("*/*.lumi.json"))
     for path in corpus:
         doc = json.loads(path.read_text())
+        doc = json.loads(libdoc.resolved_text(path)) if "use" in doc else doc
         unknown = [n.get("type") for n in document_nodes(doc)
                    if n.get("type") not in kinds and n.get("type") not in doc.get("components", {})]
         if unknown:
             fail(f"{path.relative_to(ROOT)} has node kinds outside dispatch: "
                  f"{unknown}")
+
+
+def test_missing_library_refused(fail):
+    """@req FMT-5 - an example naming a library lumilang/lib/ does not hold fails check_examples."""
+    import contextlib
+    import io
+    import tempfile
+    sys.path.insert(0, str(HERE / "examples"))
+    import _common
+    lost = {"lumilang": 1, "id": "lost", "use": {"x": "nowhere@1"}, "root": {"type": "label", "text": "only the library is missing"}}
+    with tempfile.NamedTemporaryFile("w", suffix=".lumi.json") as f:
+        json.dump(lost, f)
+        f.flush()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            refused = _common._refused(Path(f.name), [])
+    if not refused:
+        fail("an example whose `use` names a library nobody holds passed lumilangcheck")
 
 
 def test_style_ref_union_is_disjoint(fail):
@@ -522,7 +541,8 @@ def main():
              test_node_union_is_disjoint, test_style_ref_union_is_disjoint,
              test_line_point_unions_are_disjoint, test_images_agree,
              test_manifest_motion_kinds_follow_the_model, test_depth_rule,
-             test_ease_slots, test_lumilangcheck_rules, test_log_numbers)
+             test_ease_slots, test_lumilangcheck_rules, test_log_numbers,
+             test_missing_library_refused)
     for t in tests:
         t(fail)
     # Counted, not written down: this line has been wrong once already, and a

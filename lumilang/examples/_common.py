@@ -14,6 +14,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
+# FMT-5: lumilangcheck resolves a document's `use` against lumilang/lib/, once it exists.
+LIBS = ["--lib", str(ROOT / "lumilang" / "lib")] if (ROOT / "lumilang" / "lib").is_dir() else []
 
 # A knob a finger covers turns by the angle travelled; its middle holds the value (UI-57).
 KNOB_TOUCH = {"mode": "relative", "zone": {"pad": "2mm", "ring": {"inner": "3.5mm"}}}
@@ -84,7 +86,7 @@ def _refused(doc, variants):
         # --no-warnings: lumilangcheck.js's JSON module imports are stable
         # syntax but still print an ExperimentalWarning on this node - noise
         # that would otherwise land ahead of a real DRIFT message below.
-        cmd = ["node", "--no-warnings", str(ROOT / "node_modules" / ".bin" / "lumilangcheck"),
+        cmd = ["node", "--no-warnings", str(ROOT / "node_modules" / ".bin" / "lumilangcheck"), *LIBS,
                str(doc), "--manifest", str(ROOT / "lumilang" / "manifest.example.json")]
         if state_file is not None:
             cmd += ["--state", str(state_file)]

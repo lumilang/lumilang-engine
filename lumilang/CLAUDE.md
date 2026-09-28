@@ -57,6 +57,8 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
   `panel/main/lumilang_expand.inc` does before the renderer reads a tree;
   lumilangcheck checks the written-out document and places each finding on its
   source (`panel/test/test_lumilang_expand.py` holds the two equal, UI-58).
+- `lumilanglib resolve <doc> --lib lib` (FMT-5) inlines a document's `use` from `lib/`; the Python renderers and
+  checks read a document through `libdoc.py`, the docs build and test_lumilangcheck.mjs through the package.
 - `uicheck.py` — grades a laid-out tree dump (the `@@W` dump from `espsim
   tree` / `harness.py`) against TOUCH.md's rules, in mm via the dpi carried
   in the dump (150 if absent). TOUCH.md's numbers assume the bench
