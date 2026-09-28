@@ -747,7 +747,7 @@ where the contrast reaches zero however well the two ends grade.
 | `src` | a built-in the manifest's `images` names; `{"data": "<base64>"}`, one LVGL binary image inline; an `http(s)://` link, an image the server serves (a camera, an entity picture, album art), which the panel fetches and revalidates by ETag, keeping the last frame while the link rotates (PLG-95); or a binding (`{"$": "art"}`) to any of these, so a state swaps the picture without re-sending the document. Required. |
 | `alt` | what the picture shows, in words; the placeholder draws it and the log names it. Required. |
 | `fit` | `contain` (the default: all of it, letterboxed), `cover` (all of the box, cropped), `fill` (stretched) or `none` (its own size, centred). |
-| `tint` | a colour for an `A8` image, which is a mask; `fg` when unstated. Any other format is refused a `tint`. |
+| `tint` | a colour for an `A8` image, which is a mask; `fg` when unstated. Any other format is refused a `tint`. It is paint, as `color` is a label's: a class and a `states` body (`checked`, `pressed`, ...) may set it, and the node's own beats its classes'. On the node it may be a binding (`{"$": "t0.tint"}`) or a condition (`{"$": "on", "eq": 1, "then": "light", "else": "muted"}`, `expr` in place of `$`), repainted in place when the state changes (UI-60). |
 | `radius` | rounds the corners, clipping the picture, as `border_radius` rounds a box. |
 
 The panel decodes nothing: a server converts to the size and format the
@@ -791,7 +791,7 @@ way CSS has `:active`, `:checked`, `:disabled` and `:focus`:
 | | |
 |---|---|
 | States | `pressed` (a finger holds the node), `checked`, `disabled` (the node's `disabled` is true), `focused` (keypad or encoder focus; never on a touch-only panel), `dragging` (a finger moves the drag node it sits in, §6 Drag). Each is LVGL's own state. |
-| Body | **Paint only**: `background_color`, `background_opacity`, `color`, `border_color`, `arc_color`, `track_color`, `opacity`. A size, padding, gap or border width would reflow the siblings under a finger and is refused. |
+| Body | **Paint only**: `background_color`, `background_opacity`, `color`, `tint`, `border_color`, `arc_color`, `track_color`, `opacity`. A size, padding, gap or border width would reflow the siblings under a finger and is refused. |
 | Precedence | LVGL's, property by property: disabled over pressed over focused over checked over the base. While a state is on, its body beats **every** base value of every class the node names, so in `["key", "danger"]` a press shows `key`'s pressed colour over `danger`'s base. |
 | Where | A class's top level or a `style`, never inside `when`, and a body holds no `when`. |
 | Children | A state is the node's own, except `dragging`, which every node inside the drag shares, so a thumb styles itself. A `label` with no `color` of its own inherits the pressed `row`'s, so a composed button puts its colours on the row. |

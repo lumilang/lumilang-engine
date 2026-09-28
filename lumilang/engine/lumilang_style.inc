@@ -31,7 +31,7 @@ static void hairline_if_no_ladder(const ctx_t *c, lv_obj_t *o, lumiv_t st,
  */
 static const unsigned char STYLE_PAINT_ID[] = {
     LUMIK_BACKGROUND_COLOR, LUMIK_BACKGROUND_OPACITY, LUMIK_STATES, LUMIK_GRADIENT_TO, LUMIK_GRADIENT_DIRECTION, LUMIK_COLOR,
-    LUMIK_BORDER_COLOR, LUMIK_BORDER_WIDTH, LUMIK_BORDER_RADIUS,
+    LUMIK_TINT, LUMIK_BORDER_COLOR, LUMIK_BORDER_WIDTH, LUMIK_BORDER_RADIUS,
     LUMIK_PADDING, LUMIK_OPACITY, LUMIK_FONT,
     LUMIK_ARC_COLOR, LUMIK_TRACK_COLOR, LUMIK_ARC_WIDTH, LUMIK_FROM, LUMIK_TO, LUMIK_ARC_KNOB,
     LUMIK_ARC_MODE,
@@ -50,7 +50,7 @@ static const unsigned char STYLE_CTX_ID[] = {
 
 /* Paint without a layout pass, so a press never reflows the siblings. @req UI-54 */
 static const unsigned char STATE_PAINT_ID[] = {
-    LUMIK_BACKGROUND_COLOR, LUMIK_BACKGROUND_OPACITY, LUMIK_COLOR, LUMIK_BORDER_COLOR,
+    LUMIK_BACKGROUND_COLOR, LUMIK_BACKGROUND_OPACITY, LUMIK_COLOR, LUMIK_TINT, LUMIK_BORDER_COLOR,
     LUMIK_ARC_COLOR, LUMIK_TRACK_COLOR, LUMIK_OPACITY,
 };
 
@@ -132,6 +132,9 @@ static void apply_paint_in(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when, lv_s
         lv_obj_set_style_bg_opa(o, opa_of_percent(lumiv_int(v, 100)), sel);
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_COLOR)))
         lv_obj_set_style_text_color(o, token_of(v), sel);
+    /* An image's only: a label sharing the class would carry a property it never draws. @req UI-60 */
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_TINT)) && lv_obj_check_type(o, &lv_image_class))
+        lv_obj_set_style_image_recolor(o, token_of(v), sel);
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_COLOR)))
         lv_obj_set_style_border_color(o, token_of(v), sel);
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_OPACITY)))

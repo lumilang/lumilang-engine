@@ -550,7 +550,8 @@ function testImageRules() {
   const doc = (img) => ({ lumilang: 1, id: "img", root: { type: "row", children: [{ type: "image", alt: "Art", ...img }] } });
   const RGB565 = { data: "GRIAAAIAAgAEAAAAAAAAAAAAAAA=" }, ARGB8888 = { data: "GRAAAAIAAgAIAAAAAAAAAAAAAAAAAAAAAAAAAA==" };
   const accepted = [{ src: "play", tint: "accent" }, { src: RGB565, fit: "cover", radius: "1mm" }, { src: { $: "art" } },
-    { src: `sha256:${"0".repeat(64)}`, width: 120, height: 120 }];
+    { src: `sha256:${"0".repeat(64)}`, width: 120, height: 120 }, { src: "play", tint: { $: "t" } },
+    { src: "play", tint: { $: "on", eq: 1, then: "light", else: "muted" } }, { src: "play", tint: { expr: "on > 0", then: "light" } }];
   for (const img of accepted) {
     const found = fc.check(doc(img), { manifest: MANIFEST }).filter((f) => f.severity === "error");
     if (found.length) fail(`image ${JSON.stringify(img)} is refused: ${found.map(fc.line).join("; ")}`);
@@ -565,6 +566,17 @@ function testImageRules() {
   refused({ src: RGB565, tint: "accent" }, "`tint` colours an A8 image; this one is RGB565", "image", "`tint` on RGB565");
   refused({ src: { data: "bm90IGFuIGltYWdlIGF0IGFsbA==" } }, "not an LVGL binary image", "image", "data that is no LVGL image");
   refused({ src: "sha256:ABC" }, "64 lower-case hex digits", "image", "a malformed hash");
+  if (!kinds(fc.check(doc({ src: "play", tint: { $: "on", then: "lite" } }), { manifest: MANIFEST })).has("schema")) {
+    fail("refused: a condition's unknown token");
+  }
+  const classed = (style) => ({ ...doc({ src: "play", class: "ic" }), classes: { ic: style } });
+  for (const [style, what] of [[{ tint: "lite" }, "a class's"], [{ states: { checked: { tint: "lite" } } }, "a state's"]]) {
+    if (!kinds(fc.check(classed(style), { manifest: MANIFEST })).has("schema")) {
+      fail(`refused: ${what} unknown tint token`);
+    }
+  }
+  if (fc.check(classed({ tint: "muted", states: { checked: { tint: "light" } } }), { manifest: MANIFEST })
+    .some((f) => f.severity === "error")) fail("a class and its `checked` body may tint an image");
   const noAlt = doc({ src: "play" });
   delete noAlt.root.children[0].alt;
   if (!kinds(fc.check(noAlt, { manifest: MANIFEST })).has("schema")) fail("refused: an image with no `alt`");

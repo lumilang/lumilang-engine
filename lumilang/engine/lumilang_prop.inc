@@ -290,6 +290,7 @@ typedef enum {
     LUMIP_COND,        /* structural: this must resolve the same way again      */
     LUMIP_SHAPES,      /* a `shapes` group, updated as one, @req UI-59          */
     LUMIP_IMAGE,       /* an image's bound `src`; anim_target holds `alt`, @req UI-60 */
+    LUMIP_TINT,        /* an image's bound or conditional `tint`, @req UI-60 */
 } lumip_kind_t;
 
 /* A BARE HANDLE, the one place a handle travels without its array, sound
@@ -461,7 +462,7 @@ static bool lumip_kind_in_scope(lumip_kind_t k)
 static bool lumip_kind_scoped(lumip_kind_t k)
 {
     return k == LUMIP_TEXT || k == LUMIP_TEXT_SUB || k == LUMIP_DISABLED || k == LUMIP_CHECKED
-        || k == LUMIP_COND || k == LUMIP_VERB;
+        || k == LUMIP_COND || k == LUMIP_VERB || k == LUMIP_TINT;
 }
 
 /* Moves every entry, an animation's var: only a recording build, after lumip_anims_stop(). */

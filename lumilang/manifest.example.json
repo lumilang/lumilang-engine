@@ -993,6 +993,7 @@
     "gradient_to",
     "gradient_direction",
     "color",
+    "tint",
     "border_color",
     "border_width",
     "border_radius",

@@ -414,11 +414,47 @@ static void image_fit(ctx_t *c, lv_obj_t *img, lumiv_t node)
     if (r) lv_obj_set_style_radius(img, r, LV_PART_MAIN);
 }
 
+/* A `tint`'s colour now: a condition's branch, else the literal or the bound value. */
+static lumiv_t tint_value(ctx_t *c, lumiv_t tint)
+{
+    if (lumiv_ok(lumiv_get(tint, LUMIK_THEN)) || lumiv_ok(lumiv_get(tint, LUMIK_ELSE)))
+        return lumiv_get(tint, truthy(c, tint) ? LUMIK_THEN : LUMIK_ELSE);
+    return bound(c, tint);
+}
+
+/* 1 if the colour changed; an absent value keeps the last one. @req UI-60 */
+static int tint_set(ctx_t *c, lv_obj_t *o, lumiv_t tint)
+{
+    lumiv_t v = tint_value(c, tint);
+    if (!lumiv_ok(v)) return 0;
+    lv_style_value_t was;
+    lv_color_t now = token_of(v);
+    if (lv_obj_get_local_style_prop(o, LV_STYLE_IMAGE_RECOLOR, &was, LV_PART_MAIN) == LV_STYLE_RES_FOUND &&
+        lv_color_eq(was.color, now))
+        return 0;
+    lv_obj_set_style_image_recolor(o, now, LV_PART_MAIN);
+    return 1;
+}
+
+/* After the classes, so the node's own `tint` beats theirs; a state read is patched.
+ * @req UI-60 @lumilang-cap tint_state */
+static bool image_tint(ctx_t *c, lv_obj_t *o, lumiv_t node)
+{
+    lumiv_t tint = P(c, node, LUMIK_TINT);
+    if (!lumiv_ok(tint)) return false;
+    if (state_binding(tint) || expr_reads(c, tint)) lumip_add(c, o, tint, LUMIP_TINT, false);
+    tint_set(c, o, tint);
+    return true;
+}
+
 static void image_build(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t wv, lumiv_t hv, int32_t *w, int32_t *h)
 {
-    lumiv_t altv = P(c, node, LUMIK_ALT), src = P(c, node, LUMIK_SRC), tint = P(c, node, LUMIK_TINT);
-    /* Opacity stays 0, so only an A8 mask takes the colour. */
-    lv_obj_set_style_image_recolor(o, lumiv_ok(tint) ? token_of(tint) : lumilang_token("fg"), LV_PART_MAIN);
+    lumiv_t altv = P(c, node, LUMIK_ALT), src = P(c, node, LUMIK_SRC);
+    /* After the classes (apply_size()): `fg` where neither they nor the node set a tint. Opacity stays 0: A8 only. */
+    lv_style_value_t had;
+    if (!image_tint(c, o, node) &&
+        lv_obj_get_local_style_prop(o, LV_STYLE_IMAGE_RECOLOR, &had, LV_PART_MAIN) != LV_STYLE_RES_FOUND)
+        lv_obj_set_style_image_recolor(o, lumilang_token("fg"), LV_PART_MAIN);
     image_fit(c, o, node);
     const lv_image_dsc_t *pic = image_show(o, image_src(c, src), altv);
     if (!pic) c->rep->image_placeholders++;

@@ -308,7 +308,7 @@ enum lumilang_value {
 #define LUMILANG_N_KEYS      156
 #define LUMILANG_N_VALUES    108
 #define LUMILANG_N_PATTERNS  6
-#define LUMILANG_N_VOCABS    27
+#define LUMILANG_N_VOCABS    28
 /* The value syntaxes that are not words: LUMIVV_PX/MM/PCT/HEX. */
 #define LUMILANG_N_SYNTAXES  4
 

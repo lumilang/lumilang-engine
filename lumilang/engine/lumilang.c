@@ -575,10 +575,23 @@ static void patch_at(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
     (*moved)++;
 }
 
-/* The kinds that size or place a widget. */
+/* An image's bound `src`, or its bound or conditional `tint` in its instance. @req UI-60 */
+static void patch_picture(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
+{
+    if (e->kind == LUMIP_IMAGE) {
+        *moved += image_patch(e->obj, image_src(c, binding), lumiv_of(s_doc_owned, (uint16_t) e->anim_target));
+        return;
+    }
+    repeat_scope_t rs = entry_enter(e, c);
+    *moved += tint_set(c, e->obj, binding);
+    repeat_scope_swap(c, &rs);
+}
+
+/* The kinds that size, place or picture a widget. */
 static void patch_geometry(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
 {
-    if (e->kind == LUMIP_AT) patch_at(e, c, binding, moved);
+    if (e->kind == LUMIP_IMAGE || e->kind == LUMIP_TINT) patch_picture(e, c, binding, moved);
+    else if (e->kind == LUMIP_AT) patch_at(e, c, binding, moved);
     else if (e->kind == LUMIP_WIDTH || e->kind == LUMIP_HEIGHT) patch_size(e, c, binding, moved);
     else if (e->kind == LUMIP_SHAPES) shapes_patch(e->obj, c->state, moved);
 }
@@ -630,10 +643,6 @@ static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
 {
     lumiv_t binding = lumiv_of(s_doc_owned, e->binding);
     switch (e->kind) {
-    case LUMIP_IMAGE:
-        *moved += image_patch(e->obj, image_src(c, binding),
-                              lumiv_of(s_doc_owned, (uint16_t) e->anim_target));
-        break;
     case LUMIP_TEXT:
     case LUMIP_TEXT_SUB:
         patch_text_value(e, entry_bound(e, c, binding), moved);

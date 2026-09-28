@@ -585,16 +585,16 @@ static const uint32_t lumilang_word_voc[N_WORDS] = {
     0x00010000u,   /* x */
     0x00010000u,   /* y */
     0x00000000u,   /* at */
-    0x00000080u,   /* bg */
+    0x02000080u,   /* bg */
     0x00000000u,   /* eq */
-    0x00000080u,   /* fg */
+    0x02000080u,   /* fg */
     0x00000000u,   /* ge */
     0x00000000u,   /* gt */
     0x00000000u,   /* id */
     0x00000000u,   /* le */
     0x00000000u,   /* lt */
     0x00000000u,   /* ne */
-    0x00000080u,   /* ok */
+    0x02000080u,   /* ok */
     0x00000000u,   /* on */
     0x00000000u,   /* to */
     0x00000000u,   /* up */
@@ -619,7 +619,7 @@ static const uint32_t lumilang_word_voc[N_WORDS] = {
     0x00000400u,   /* body */
     0x00010000u,   /* both */
     0x00008000u,   /* clip */
-    0x00000080u,   /* cool */
+    0x02000080u,   /* cool */
     0x00000000u,   /* data */
     0x00000000u,   /* drag */
     0x00000000u,   /* each */
@@ -631,7 +631,7 @@ static const uint32_t lumilang_word_voc[N_WORDS] = {
     0x00000000u,   /* font */
     0x00000000u,   /* from */
     0x00000000u,   /* grow */
-    0x00000080u,   /* heat */
+    0x02000080u,   /* heat */
     0x00000000u,   /* hold */
     0x00000400u,   /* icon */
     0x00000000u,   /* kind */
@@ -650,7 +650,7 @@ static const uint32_t lumilang_word_voc[N_WORDS] = {
     0x00000000u,   /* then */
     0x00000000u,   /* tint */
     0x00000000u,   /* type */
-    0x00000080u,   /* warn */
+    0x02000080u,   /* warn */
     0x00000000u,   /* when */
     0x00000000u,   /* wide */
     0x00008000u,   /* wrap */
@@ -664,20 +664,20 @@ static const uint32_t lumilang_word_voc[N_WORDS] = {
     0x01000000u,   /* cover */
     0x00800000u,   /* curve */
     0x00000000u,   /* lumilang */
-    0x00000080u,   /* grass */
+    0x02000080u,   /* grass */
     0x00040000u,   /* image */
     0x00000000u,   /* inner */
     0x00040400u,   /* label */
-    0x00000080u,   /* light */
+    0x02000080u,   /* light */
     0x00000000u,   /* limit */
-    0x00000080u,   /* muted */
+    0x02000080u,   /* muted */
     0x00000000u,   /* outer */
     0x00000000u,   /* param */
     0x00000000u,   /* right */
     0x00000000u,   /* round */
     0x00000000u,   /* route */
     0x00040000u,   /* scale */
-    0x00000080u,   /* shade */
+    0x02000080u,   /* shade */
     0x00000000u,   /* shape */
     0x00006000u,   /* start */
     0x00000000u,   /* still */
@@ -686,9 +686,9 @@ static const uint32_t lumilang_word_voc[N_WORDS] = {
     0x00000000u,   /* ticks */
     0x00000400u,   /* title */
     0x00000000u,   /* value */
-    0x00000080u,   /* water */
+    0x02000080u,   /* water */
     0x00000000u,   /* width */
-    0x00000080u,   /* accent */
+    0x02000080u,   /* accent */
     0x00000000u,   /* anchor */
     0x00000004u,   /* bottom */
     0x00000040u,   /* bounce */
@@ -696,11 +696,11 @@ static const uint32_t lumilang_word_voc[N_WORDS] = {
     0x00006004u,   /* center */
     0x00000000u,   /* change */
     0x00000000u,   /* cyclic */
-    0x00000080u,   /* danger */
+    0x02000080u,   /* danger */
     0x00000020u,   /* follow */
     0x00000000u,   /* height */
     0x00000000u,   /* hidden */
-    0x04000000u,   /* inward */
+    0x08000000u,   /* inward */
     0x00000000u,   /* layers */
     0x00000000u,   /* length */
     0x00000040u,   /* linear */
@@ -718,7 +718,7 @@ static const uint32_t lumilang_word_voc[N_WORDS] = {
     0x00040000u,   /* slider */
     0x00040000u,   /* spacer */
     0x00000000u,   /* states */
-    0x04000000u,   /* to_top */
+    0x08000000u,   /* to_top */
     0x00040000u,   /* toggle */
     0x00000000u,   /* travel */
     0x00000000u,   /* binding */
@@ -735,16 +735,16 @@ static const uint32_t lumilang_word_voc[N_WORDS] = {
     0x00000000u,   /* justify */
     0x00000400u,   /* numeral */
     0x00100000u,   /* opacity */
-    0x00000080u,   /* outline */
-    0x04000000u,   /* outward */
+    0x02000080u,   /* outline */
+    0x08000000u,   /* outward */
     0x00000000u,   /* padding */
     0x00040000u,   /* polygon */
     0x00000000u,   /* pressed */
     0x00000000u,   /* regular */
     0x00000000u,   /* reserve */
     0x00000800u,   /* reverse */
-    0x04000000u,   /* to_left */
-    0x08000000u,   /* absolute */
+    0x08000000u,   /* to_left */
+    0x10000000u,   /* absolute */
     0x00000000u,   /* arc_knob */
     0x00000000u,   /* arc_mode */
     0x00000000u,   /* children */
@@ -757,13 +757,13 @@ static const uint32_t lumilang_word_voc[N_WORDS] = {
     0x00000000u,   /* overflow */
     0x00000000u,   /* overscan */
     0x00000000u,   /* portrait */
-    0x08000000u,   /* relative */
+    0x10000000u,   /* relative */
     0x00000040u,   /* step_end */
     0x00800000u,   /* straight */
-    0x04000100u,   /* to_right */
+    0x08000100u,   /* to_right */
     0x00000000u,   /* arc_color */
     0x00000000u,   /* arc_width */
-    0x04000000u,   /* clockwise */
+    0x08000000u,   /* clockwise */
     0x00000000u,   /* direction */
     0x00000400u,   /* icon_fill */
     0x00000000u,   /* landscape */
@@ -772,14 +772,14 @@ static const uint32_t lumilang_word_voc[N_WORDS] = {
     0x00000000u,   /* max_width */
     0x00000000u,   /* min_angle */
     0x00000000u,   /* min_width */
-    0x00000080u,   /* on_accent */
+    0x02000080u,   /* on_accent */
     0x00000040u,   /* overshoot */
     0x00000000u,   /* poc_trend */
     0x00000000u,   /* route_gap */
-    0x00000080u,   /* surface_1 */
-    0x00000080u,   /* surface_2 */
-    0x00000080u,   /* surface_3 */
-    0x04000100u,   /* to_bottom */
+    0x02000080u,   /* surface_1 */
+    0x02000080u,   /* surface_2 */
+    0x02000080u,   /* surface_3 */
+    0x08000100u,   /* to_bottom */
     0x00000000u,   /* components */
     0x00000000u,   /* fill_color */
     0x00000000u,   /* max_height */
@@ -814,15 +814,15 @@ static const uint32_t lumilang_word_voc[N_WORDS] = {
     0x00400000u,   /* horizontal_top */
     0x00400000u,   /* vertical_right */
     0x00000000u,   /* timing_function */
-    0x00000080u,   /* accent_container */
+    0x02000080u,   /* accent_container */
     0x00100000u,   /* background_color */
-    0x04000000u,   /* counter_clockwise */
+    0x08000000u,   /* counter_clockwise */
     0x00400000u,   /* horizontal_bottom */
     0x00000000u,   /* scale_major_every */
     0x00000000u,   /* scale_tick_length */
     0x00100000u,   /* background_opacity */
     0x00000000u,   /* gradient_direction */
-    0x00000080u,   /* on_accent_container */
+    0x02000080u,   /* on_accent_container */
     0x00000000u,   /* transition_duration */
     0x00000000u,   /* transition_property */
 };
@@ -1152,13 +1152,13 @@ static const unsigned char lumilang_voc_of_key[LUMIK__COUNT] = {
     [LUMIK_INNER] = 9,
     [LUMIK_OUTER] = 9,
     [LUMIK_SHAPE] = 23,
-    [LUMIK_THEN] = 1,
-    [LUMIK_ELSE] = 1,
-    [LUMIK_KIND] = 25,
+    [LUMIK_THEN] = 25,
+    [LUMIK_ELSE] = 25,
+    [LUMIK_KIND] = 26,
     [LUMIK_RADIUS] = 9,
-    [LUMIK_MODE] = 27,
-    [LUMIK_DIRECTION] = 26,
-    [LUMIK_PARAM] = 25,
+    [LUMIK_MODE] = 28,
+    [LUMIK_DIRECTION] = 27,
+    [LUMIK_PARAM] = 26,
     [LUMIK_FIT] = 24,
     [LUMIK_TINT] = 7,
     [LUMIK_SLOP] = 9,
@@ -1201,8 +1201,8 @@ static const unsigned char lumilang_cls_of_key[LUMIK__COUNT] = {
     [LUMIK_CLASS] = LUMIC_NAME,
     [LUMIK_INNER] = LUMIC_MM,
     [LUMIK_OUTER] = LUMIC_MM,
-    [LUMIK_THEN] = LUMIC_NAME,
-    [LUMIK_ELSE] = LUMIC_NAME,
+    [LUMIK_THEN] = LUMIC_HEX | LUMIC_NAME,
+    [LUMIK_ELSE] = LUMIC_HEX | LUMIC_NAME,
     [LUMIK_KIND] = LUMIC_NAME,
     [LUMIK_RADIUS] = LUMIC_MM,
     [LUMIK_PARAM] = LUMIC_NAME,
