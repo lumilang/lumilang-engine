@@ -1,5 +1,5 @@
 #pragma once
-/* The `image` node, or a placeholder naming `alt`. A part of lumilang.c. @req UI-60 */
+/* The `image` node, or a placeholder naming `alt`. A part of lumilang.c. @req UI-60 @lumilang-cap image */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -7,7 +7,7 @@
 #include "images/lumilang_img_play.c"
 #include "images/lumilang_img_skip_back.c"
 #include "images/lumilang_img_skip_forward.c"
-#include "lumilang_mdi.h"   /* images/mdigen.py's output, in the build tree @req UI-63 */
+#include "lumilang_mdi.h"   /* images/mdigen.py's output, in the build tree @req UI-63 @lumilang-cap mdi */
 #include <stdatomic.h>
 #ifdef ESP_PLATFORM
 #include "esp_heap_caps.h"

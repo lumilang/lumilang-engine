@@ -2,7 +2,8 @@
 /* Local state, the `set` action and the drag gesture: a finger writes a
  * value on the device, bound nodes follow it with no round trip, and the
  * server hears the snapped value on release. A part of lumilang.c, included
- * last: it drives the patch pass the rest of the file defines. @req UI-57 */
+ * last: it drives the patch pass the rest of the file defines. @req UI-57
+ * @lumilang-cap drag */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -300,7 +301,8 @@ static void drag_axis_read(lumiv_t part, unsigned char kind, double w, double h,
 }
 
 /* The ring every part reads, in the box's units (50 reaches the shorter
- * side's edge): `zone.ring` in lengths, else min_/max_radius, else the default. */
+ * side's edge): `zone.ring` in lengths, else min_/max_radius, else the default.
+ * @lumilang-cap drag_zones */
 static void drag_ring(lumiv_t cfg, double unit, double *inner, double *outer)
 {
     lumiv_t ring = lumiv_get(lumiv_get(cfg, LUMIK_ZONE), LUMIK_RING);
