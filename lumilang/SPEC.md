@@ -1029,9 +1029,10 @@ bound to it move smoothly. A server value for a key the finger holds is kept
 back until release, and after it the local value stays until the server
 sends a changed one. The node is in the `dragging` interaction state
 while the finger moves it. A reflective or 1-bit panel computes the value
-and writes it once, on release. A press released below the slop is a tap:
-no value moved and nothing is reported, and a tappable child under it
-fires. A drag inside a drag, a list,
+and writes it once, on release. A press released below the slop is a tap. On an
+absolute `x`/`y` drag it sets the value where it landed and `on.drag_end`
+reports it; on an angle, radius or relative drag nothing moves or is
+reported, and a tappable child under it fires. A drag inside a drag, a list,
 a repeat or a layer is refused; so are `on.tap` and `on.change` beside
 one.
 

@@ -558,9 +558,14 @@ static void drag_ease_cb(void *var, int32_t p)
 
 static void drag_release(void)
 {
-    if (!s_drag.claimed) {   /* a tap: nothing moved, nothing to report */
-        drag_cancel(false);
-        return;
+    if (!s_drag.claimed) {
+        if (s_drag.relative || s_drag.axis[0].kind > DRAG_Y) {   /* a tap on a knob moves nothing */
+            drag_cancel(false);
+            return;
+        }
+        s_drag.claimed = s_drag_claimed = true;   /* a tap on a slider: the value goes there */
+        s_drag.emitted_ms = lv_tick_get();        /* reported once, by on.drag_end */
+        drag_track();
     }
     lumiv_t node = lumiv_of(s_doc_owned, s_drag.node);
     const char *verb = drag_verb(node, LUMIK_DRAG_END);
