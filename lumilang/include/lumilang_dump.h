@@ -28,5 +28,10 @@ void lumilang_dump_panel(void);
  * `parent` index in place of console dump's `depth`, meant for an LLM's
  * verify-retry loop rather than a UART. render_harness's `--dump`. No
  * dependency on ctrl_channel.c or the console framing - a plain lv_obj_t*
- * walk, same as lumilang_dump_tree(). @req UI-65 */
+ * walk, same as lumilang_dump_tree(). @req UI-27 */
 void lumilang_dump_json(lv_obj_t *root, FILE *out);
+
+/* Extra fields appended to every non-template node, set by a tool that links one
+ * (tools/lumilangdump); NULL in a shipped image. */
+extern void (*lumilang_dump_extra_fn)(lv_obj_t *obj, const lv_area_t *a, const char *text,
+                                   lv_obj_t *owner, FILE *out);

@@ -743,14 +743,7 @@ static int32_t zone_pad(lv_obj_t *o)
     return (int32_t) drag_pad_auto(lv_obj_get_width(o), lv_obj_get_height(o), mm_to_px(7.0));
 }
 
-/* lumilang_dump.c's own window onto the zone above: the same pad zone_walk()
- * grows every side by, for a node zone_target() answers a press for. False
- * otherwise, so a dump does not draw a grab area for a node that has none.
- * Not zone.ring: a drag's dead zone/outer edge reshapes the *value* an
- * already-accepted position reads as, never which pixels a press lands in -
- * this project's own zone.pad/zone.ring work never calls
- * lv_obj_set_ext_click_area(), so there is nothing LVGL-visible it could
- * report instead. @req UI-65 */
+/* The pad zone_walk() grows a press target by; not zone.ring, which reshapes a drag's value. @req UI-65 */
 bool lumilang_node_grab_area(lv_obj_t *obj, int32_t *pad)
 {
     if (!zone_target(obj)) return false;

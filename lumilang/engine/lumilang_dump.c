@@ -9,12 +9,6 @@
 #include <stdio.h>
 #include <string.h>
 
-/* lv_text_encoded_next(): not in lvgl.h's public surface, but the same
- * decode LVGL's own label draw uses to walk a string one codepoint at a
- * time - reused here rather than a second UTF-8 decoder for one glyph-gap
- * check. @req UI-65 */
-#include "misc/lv_text_private.h"
-
 static const char *widget_type(lv_obj_t *obj)
 {
     if (lv_obj_check_type(obj, &lv_label_class))  return "label";
@@ -28,10 +22,7 @@ static const char *widget_type(lv_obj_t *obj)
 }
 
 /* The label a widget's text actually comes from: itself, or its first label
- * child (how a button carries its caption) - NULL for a node with neither.
- * Also glyph_gaps()'s own font source: a caption's font is not always
- * inherited from its container, so grading `obj`'s own font would grade
- * the wrong face's coverage. */
+ * child (how a button carries its caption) - NULL for a node with neither. */
 static lv_obj_t *text_owner_of(lv_obj_t *obj)
 {
     if (lv_obj_check_type(obj, &lv_label_class)) return obj;
@@ -62,6 +53,9 @@ __attribute__((noinline)) static const char *widget_text(lv_obj_t *obj)
  * overlaps between two things that are not on the same surface - which is
  * exactly what happened the first time this was fed to uicheck.py. @req UI-2 */
 static const char *s_layer = "screen";
+
+void (*lumilang_dump_extra_fn)(lv_obj_t *obj, const lv_area_t *a, const char *text,
+                            lv_obj_t *owner, FILE *out);
 
 /* Virtualised containers seen during the walk below, so their templates can
  * be dumped once the walk is done - a `@@TEMPLATE`/`@@TW` block per
@@ -190,121 +184,6 @@ static bool scroll_of(lv_obj_t *obj, const char **scroll, const char **snap)
     return lv_obj_get_scrollbar_mode(obj) != LV_SCROLLBAR_MODE_OFF;
 }
 
-/* Whether `obj` sits inside a scrollable ancestor's content - a carousel
- * page or a list row parked past the viewport is off-panel and past its
- * own parent's box on purpose, the same way TOUCH.md leaves a scrolled-out
- * clip to a scroll question rather than this one. Walks to the screen, not
- * just the immediate parent: a scroller's own children are ordinary boxes,
- * so the scrollable flag sits one level up from most of what it moves. */
-static bool inside_scrollable(lv_obj_t *obj)
-{
-    for (lv_obj_t *a = lv_obj_get_parent(obj); a; a = lv_obj_get_parent(a)) {
-        if (lv_obj_has_flag(a, LV_OBJ_FLAG_SCROLLABLE)) return true;
-    }
-    return false;
-}
-
-/* Any pixel of `a` outside the panel's own w/h - the glass itself, not a
- * scrolled-out parent's clip, which is a scroll question TOUCH.md already
- * grades. @req UI-65 */
-static bool node_offscreen(lv_obj_t *obj, const lv_area_t *a)
-{
-    if (inside_scrollable(obj)) return false;
-    int w = (int) lv_display_get_horizontal_resolution(NULL);
-    int h = (int) lv_display_get_vertical_resolution(NULL);
-    return a->x1 < 0 || a->y1 < 0 || a->x2 >= w || a->y2 >= h;
-}
-
-/* `dx`/`dy`: px past the parent's own box (0 if the parent is scrollable -
- * that is what a viewport is for). `starved`: flex_grow>0 (LVGL's own
- * trace of a `fill` axis) at w<=0/h<=0 - a bare w<=0/h<=0 also reads an
- * ordinary empty auto-sized label, which is not a defect. @req UI-65 */
-static void clip_of(lv_obj_t *obj, const lv_area_t *a, int *dx, int *dy, bool *starved)
-{
-    *dx = *dy = 0;
-    lv_obj_t *parent = lv_obj_get_parent(obj);
-    if (parent && !lv_obj_has_flag(parent, LV_OBJ_FLAG_SCROLLABLE)) {
-        lv_area_t p;
-        lv_obj_get_coords(parent, &p);
-        *dx = LV_MAX(0, (int) a->x2 - (int) p.x2) + LV_MAX(0, (int) p.x1 - (int) a->x1);
-        *dy = LV_MAX(0, (int) a->y2 - (int) p.y2) + LV_MAX(0, (int) p.y1 - (int) a->y1);
-    }
-    *starved = lv_obj_get_style_flex_grow(obj, LV_PART_MAIN) > 0
-             && (lv_area_get_width(a) <= 0 || lv_area_get_height(a) <= 0);
-}
-
-/* The grab area #1099/#1114 actually place a press with - the drawn box
- * grown by `zone.pad` on every side - or an empty fragment for a node that
- * answers no press. zone.ring never reaches here: it reshapes the *value*
- * an already-accepted drag position reads as, not which pixels register
- * one, so there is nothing to report for it. @req UI-65 */
-static void grab_fields(lv_obj_t *obj, const lv_area_t *a, char *out, size_t cap)
-{
-    out[0] = '\0';
-    int32_t pad;
-    if (!lumilang_node_grab_area(obj, &pad)) return;
-    snprintf(out, cap, ",\"grab\":[%d,%d,%d,%d]",
-             (int) a->x1 - (int) pad, (int) a->y1 - (int) pad,
-             (int) lv_area_get_width(a) + 2 * (int) pad,
-             (int) lv_area_get_height(a) + 2 * (int) pad);
-}
-
-/* The raw UTF-8 bytes of `text` that `font` (text_owner_of()'s own resolved
- * font - ground_of()'s counterpart for glyphs) has no glyph for: LVGL's own
- * get_glyph_dsc() is the renderer's coverage table, so this is a second
- * *reader* of it, not a second copy. Empty when every codepoint is covered
- * or there is no text. @req UI-65 */
-static void glyph_gaps(const lv_font_t *font, const char *text, char *out, size_t cap)
-{
-    out[0] = '\0';
-    if (!font || !text || !*text) return;
-    size_t o = 0;
-    uint32_t i = 0;
-    for (;;) {
-        uint32_t prev_i = i;
-        uint32_t cp = lv_text_encoded_next(text, &i);
-        if (!cp || i == prev_i) break;
-        lv_font_glyph_dsc_t dsc;
-        if (lv_font_get_glyph_dsc(font, &dsc, cp, 0)) continue;
-        size_t n = i - prev_i;
-        if (o + n >= cap - 1) break;
-        memcpy(out + o, text + prev_i, n);
-        o += n;
-    }
-    out[o] = '\0';
-}
-
-/* Everything above, as one fragment (each part already carries its own
- * leading comma) - the render-dump additions of UI-65, on by default in the
- * console dump too since none of them cost more than a handful of
- * comparisons and one font lookup per character actually drawn. `text` is
- * `dump_node_body()`'s own widget_text(obj) result, passed in rather than
- * read again here: wasmmeter.py counts @@W lines by counting calls to that
- * function, so it may run at most once per node. */
-static void dump_extra_fields(lv_obj_t *obj, const lv_area_t *a, const char *text, char *out, size_t cap)
-{
-    size_t o = 0;
-    int dx, dy;
-    bool starved;
-    clip_of(obj, a, &dx, &dy, &starved);
-    if (dx || dy) o += (size_t) snprintf(out + o, cap - o, ",\"clip\":[%d,%d]", dx, dy);
-    if (starved && o < cap) o += (size_t) snprintf(out + o, cap - o, ",\"starved\":true");
-    if (node_offscreen(obj, a) && o < cap) o += (size_t) snprintf(out + o, cap - o, ",\"off\":true");
-    if (o < cap) {
-        char grab[48];
-        grab_fields(obj, a, grab, sizeof grab);
-        o += (size_t) snprintf(out + o, cap - o, "%s", grab);
-    }
-    char raw_gap[64] = "";
-    lv_obj_t *owner = text_owner_of(obj);
-    if (owner) glyph_gaps(lv_obj_get_style_text_font(owner, LV_PART_MAIN), text, raw_gap, sizeof raw_gap);
-    if (raw_gap[0] && o < cap) {
-        char esc_gap[128];
-        lumilang_json_escape(esc_gap, sizeof esc_gap, raw_gap);
-        snprintf(out + o, cap - o, ",\"glyph_gap\":\"%s\"", esc_gap);
-    }
-}
-
 /* One node's fields as a JSON object body, written straight to `out` (no
  * surrounding braces, no tag, no trailing newline) - the console `@@W`/
  * `@@TW` line and render_harness's --dump JSON array element are one
@@ -335,9 +214,7 @@ static void dump_node_body(lv_obj_t *obj, const lv_area_t *a, bool tmpl, FILE *o
         grid_fields(obj, grid, sizeof grid);
         live_fields(obj, live, sizeof live);
     }
-    /* Called once, here: wasmmeter.py counts @@W lines by counting calls to
-     * this function, so `extra`'s own glyph check is fed this result rather
-     * than calling it again. */
+    /* Called once: wasmmeter.py counts @@W lines by its calls; lumilang_dump_extra_fn gets this result. */
     const char *text = widget_text(obj);
 
     char esc_name[64], esc_text[192], esc_note[512];
@@ -345,13 +222,6 @@ static void dump_node_body(lv_obj_t *obj, const lv_area_t *a, bool tmpl, FILE *o
     lumilang_json_escape(esc_text, sizeof esc_text, text);
     /* Rule 17's stated exemption, which UI-2 and TOUCH-20 read. @req UI-5 */
     lumilang_json_escape(esc_note, sizeof esc_note, lumilang_node_note(obj));
-
-    /* UI-65: clip/starved/off/grab/glyph_gap, computed once and read by
-     * both this line and render_harness's --dump JSON. Skipped for a
-     * template row the same way grid/live are - it previews item 0 at its
-     * own origin, never the glass a clip or an off-screen check means. */
-    char extra[320] = "";
-    if (!tmpl) dump_extra_fields(obj, a, text, extra, sizeof extra);
 
     fprintf(out,
            "\"name\":\"%s\",\"type\":\"%s\","
@@ -362,7 +232,7 @@ static void dump_node_body(lv_obj_t *obj, const lv_area_t *a, bool tmpl, FILE *o
            "\"layer\":\"%s\",\"note\":\"%s\",\"snap\":\"%s\","
            "\"emit_hold\":\"%s\"%s%s,\"fg\":\"#%02x%02x%02x\","
            "\"bg\":\"#%02x%02x%02x\",\"bg2\":\"#%02x%02x%02x\","
-           "\"font\":\"%s\"%s%s",
+           "\"font\":\"%s\"%s",
            esc_name, widget_type(obj),
            (int) a->x1, (int) a->y1,
            (int) lv_area_get_width(a), (int) lv_area_get_height(a),
@@ -379,7 +249,8 @@ static void dump_node_body(lv_obj_t *obj, const lv_area_t *a, bool tmpl, FILE *o
            /* The finger's to drag: an action, not an inert blocker. @req UI-57 */
            lumilang_node_is_drag(obj) ? ",\"drag\":true" : "",
            fg.red, fg.green, fg.blue, bg.red, bg.green, bg.blue,
-           bg2.red, bg2.green, bg2.blue, font, live, extra);
+           bg2.red, bg2.green, bg2.blue, font, live);
+    if (!tmpl && lumilang_dump_extra_fn) lumilang_dump_extra_fn(obj, a, text, text_owner_of(obj), out);
 }
 
 /* lumilang.c's sizer and template holder (see virt_measure()) are not document
@@ -438,7 +309,7 @@ static void dump_node_json(lv_obj_t *obj, int parent, int *n, FILE *out)
  * to find it. Not lumilang_dump_tree()'s console form: no `@@TREE_BEGIN`
  * framing (nothing here interleaves with another task's UART lines), no
  * top-layer plane and no `@@TEMPLATE` blocks - `root` is the one tree
- * render_harness ever has. @req UI-65 */
+ * render_harness ever has. @req UI-27 */
 void lumilang_dump_json(lv_obj_t *root, FILE *out)
 {
     fprintf(out, "{\"panel\":{\"w\":%d,\"h\":%d,\"dpi\":%d,\"shape\":\"%s\"},\"nodes\":[",

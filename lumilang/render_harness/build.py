@@ -45,7 +45,7 @@ spec.loader.exec_module(harness)
 BUILD = HERE / "build"
 
 
-def main(depth=None, templates=False, sanitize=False):
+def main(depth=None, templates=False, sanitize=False, extra_srcs=(), variant=""):
     """Build render_harness, or - with `templates` - one whose lumilang.c reads a
     document's components through their scopes (LUMILANG_TEMPLATES, UI-58), or
     - with `depth` - its full-colour-depth
@@ -57,7 +57,7 @@ def main(depth=None, templates=False, sanitize=False):
     anything a board would show - lumilang/vivid's banding measurements are
     the worked example.
     """
-    suffix = harness.depth_suffix(depth) + ("-templates" if templates else "") + ("-san" if sanitize else "")
+    suffix = harness.depth_suffix(depth) + ("-templates" if templates else "") + ("-san" if sanitize else "") + variant
     san = ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"] if sanitize else []
     exe = BUILD / f"render_harness{suffix}"
     lib = harness.build_lvgl(depth=depth)
@@ -73,7 +73,7 @@ def main(depth=None, templates=False, sanitize=False):
         HERE / "shim.c",
         HERE / "dither.c",
         HERE / "render_harness.c",
-    ] + harness.theme_sources()
+    ] + harness.theme_sources() + list(extra_srcs)   # a caller's own additions, e.g. an internal tool
 
     incs = [harness.HOST / "shim", harness.PANEL_MAIN, harness.lwjson_dir(), harness.mdi_dir(),
            PLUGIN_HOST / "render", HERE,
