@@ -436,6 +436,18 @@ void *lumilang_image_begin(size_t bytes);   /* room for one LVGL binary image, o
 void *lumilang_image_lend(uint32_t slot, size_t *bytes);   /* the slot's frame to write in place, or NULL */
 bool  lumilang_image_put(uint32_t slot, void *image, size_t bytes);   /* drawn, or refused and freed */
 void  lumilang_image_abandon(void *image);
+
+/* A theme a server set, as plug_theme() hands it (plug.h): derived, graded,
+ * the glass redrawn, and what happened written to `report` as JSON. NULL puts
+ * the panel's own theme back. `msg` is taken. @req UI-61 */
+struct plug_doc;
+bool lumilang_theme_view(struct plug_doc *msg, char *report, size_t cap);
+
+/* Every colour a widget took from token i's `from[i]` becomes `to[i]`, in place:
+ * no widget built, no layout run. A screen where two tokens shared a colour
+ * that now differ, or with a hex literal, is built again from the retained
+ * document instead; true when it was. @req UI-61 */
+bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n);
 /* lumilang_patch_state() for such a state. */
 esp_err_t lumilang_patch_view(const char *state_json, lumilang_report_t *report);
 

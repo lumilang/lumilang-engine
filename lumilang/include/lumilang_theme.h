@@ -6,7 +6,7 @@
  * midnight, on a cheap TN panel in a lit kitchen, and on a 1-bit e-paper
  * badge - none of which the document knows about.
  *
- * Sixteen tokens are derived here from four facts: which direction the house
+ * Every token is derived here from four facts: which direction the house
  * is in, one seed colour a person picked, which of dark/light/night the panel
  * is in, and what the glass can physically show. Derivation is OKLCH, gamut
  * mapped, then snapped to the panel's depth BEFORE anything is checked -
@@ -62,6 +62,24 @@ typedef struct {
  * understand would be a device nobody could read the screen of. */
 bool lumilang_theme_set(const char *direction, uint32_t seed, lumilang_mode_t mode,
                      lumilang_display_t display, const char *palette);
+
+/* Room for every token, for a caller sizing an array by it. */
+#define LUMILANG_THEME_MAX 32
+
+/* A colour a server gives a token, by index (lumilang_theme_name_at()), and a
+ * given colour the floors moved: what was asked, and what the glass shows. */
+typedef struct { uint8_t tok; uint32_t rgb; } lumilang_theme_given_t;
+typedef struct { uint8_t tok; uint32_t given, shown; } lumilang_theme_walk_t;
+
+/* lumilang_theme_set() in the current direction, display class and palette, with
+ * each `given` colour the ideal its token walks from instead of the seed's: a
+ * grey snapped onto the lattice's neutral axis, lightness walked until every
+ * floor holds. Ignored at night and on any display class but colour. Fills
+ * `walked` (lumilang_theme_count() long) with each given colour the walk moved and
+ * returns how many, or -1 having changed nothing, as lumilang_theme_set().
+ * @req UI-61 */
+int lumilang_theme_give(uint32_t seed, lumilang_mode_t mode, const lumilang_theme_given_t *given,
+                     int n, lumilang_theme_walk_t *walked);
 
 /* Why the last lumilang_theme_set() refused, or "" if it did not.
  *

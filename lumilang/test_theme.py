@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # @req UI-11
+# @req UI-61
 """
 The two derivations have to agree, so this compiles one and runs the other.
 
@@ -49,15 +50,31 @@ def build(tmp):
     return exe
 
 
-def run(exe, direction, seed, mode, display, palette="bwr"):
-    r = subprocess.run([str(exe), direction, seed, mode, display, palette],
+def run(exe, direction, seed, mode, display, palette="bwr", given=None):
+    args = [f"{k}={v}" for k, v in (given or {}).items()]
+    r = subprocess.run([str(exe), direction, seed, mode, display, palette, *args],
                        capture_output=True, text=True)
     assert r.returncode == 0, f"probe refused {direction} {seed} {mode} {display}: {r.stderr}"
-    out = {}
+    out = {"walked": {}}
     for line in r.stdout.splitlines():
-        k, v = line.split()
-        out[k] = v
+        k, *v = line.split()
+        if k == "walked":
+            out["walked"][v[0]] = (v[1], v[2])
+        else:
+            out[k] = v[0]
     return out
+
+
+# Home Assistant's default theme as a server gives it (display-fleet-ha's
+# docs/design/ha-look.md), and the two ways a given theme goes wrong.
+HA_DARK = {"bg": "#111111", "surface_1": "#1c1c1c", "surface_2": "#282828", "fg": "#e1e1e1",
+           "muted": "#9b9b9b", "ok": "#4caf50", "warn": "#ff9800", "danger": "#db4437",
+           "light": "#ff9800", "heat": "#ff8100", "cool": "#2b9af9", "water": "#00bcd4",
+           "shade": "#926bc7", "accent": "#03a9f4"}
+HA_LIGHT = {"bg": "#fafafa", "surface_1": "#ffffff", "surface_2": "#e5e5e5", "fg": "#212121",
+            "muted": "#727272", "accent": "#03a9f4", "light": "#ff9800", "cool": "#2b9af9"}
+GIVEN = [("dark", HA_DARK), ("light", HA_LIGHT), ("dark", {"muted": "#444444"}),
+         ("light", {"on_accent": "#ffff00", "accent": "#ffeb3b"}), ("night", HA_DARK), ("dark", {})]
 
 
 class TestGeneratedHeaderIsCurrent(unittest.TestCase):
@@ -108,6 +125,34 @@ class TestSameAnswer(unittest.TestCase):
         self.assertEqual(bad, [], f"{len(bad)} of {n * 16} tokens disagree:\n"
                                   + "\n".join(bad[:40]))
         self.assertGreater(n, 200)
+
+    def test_given_colours(self):
+        """UI-61: the same tokens, and the same walks, from a server's colours."""
+        bad = []
+        for direction in ("hearth", "lumen", "enamel"):
+            for mode, given in GIVEN:
+                for seed in ("-", "#03a9f4"):
+                    c = run(self.exe, direction, seed, mode, "colour", given=given)
+                    rgb = {k: T.unhex(v) for k, v in given.items()}
+                    tok, meta = T.derive(direction, "" if seed == "-" else seed, mode, "colour",
+                                         given=rgb)
+                    py = {k: T.hexs(tok[k]) for k in T.DATA["tokens"]}
+                    bad += [f"{direction}/{mode}/{seed} {k}: C {c[k]} != py {py[k]}"
+                            for k in T.DATA["tokens"] if c[k] != py[k]]
+                    if c["walked"] != meta.get("walked", {}):
+                        bad.append(f"{direction}/{mode}/{seed} walked: C {c['walked']} != py {meta.get('walked')}")
+        self.assertEqual(bad, [], "\n".join(bad[:40]))
+
+    def test_given_colours_hold_the_floors(self):
+        """A walked colour clears its floors, a grey stays grey, night ignores them."""
+        tok, meta = T.derive("hearth", "", "dark", "colour",
+                             given={k: T.unhex(v) for k, v in HA_DARK.items()})
+        self.assertEqual([r["pair"] for r in T.check(tok, "dark", "colour")[0] if not r["ok"]], [])
+        self.assertIn("muted", meta["walked"])
+        self.assertEqual(T.hexs(tok["surface_1"]), "#181818")
+        night, meta = T.derive("hearth", "", "night", "colour",
+                               given={k: T.unhex(v) for k, v in HA_DARK.items()})
+        self.assertEqual(night, T.derive("hearth", "", "night", "colour")[0])
 
     def test_theme_id_matches(self):
         for direction in T.DATA["directions"]:

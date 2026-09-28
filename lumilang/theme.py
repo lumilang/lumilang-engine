@@ -124,6 +124,15 @@ def snap565(rgb):
     return ((r5 << 3) | (r5 >> 2), (g6 << 2) | (g6 >> 4), (b5 << 3) | (b5 >> 2))
 
 
+def snap565_axis(rgb):
+    """A grey a server gave, onto the lattice's neutral axis: G6 is R5 scaled to
+    63 rather than snap565's truncation, which tints greys green or pink. @req UI-61"""
+    r5 = ((sum(rgb) + 1) // 3) >> 3
+    g6 = (r5 * 126 + 31) // 62
+    v = (r5 << 3) | (r5 >> 2)
+    return (v, (g6 << 2) | (g6 >> 4), v)
+
+
 def snap_grey4(rgb):
     """16 levels, no hue. Rec.709 luma, which is what a grey panel's driver
     does to a colour it was handed."""
@@ -383,8 +392,21 @@ def _refuse(name, L0, C, h, snap, bindings, display):
 
 # --------------------------------------------------------------- derivation --
 
+def _given_spec(spec, given, snap, ladder):
+    """A server's colour as the ideal its token walks from, the lattice it walks
+    on - a grey keeps to the neutral axis - and the ladder it answers to: a
+    given surface is the server's elevation, HA's card 0.02 L off its page. @req UI-61"""
+    name = spec[0] if spec else "on_accent"
+    if name not in given:
+        return spec, snap, ladder
+    g, lad = given[name], {k: v for k, v in ladder.items() if k != name}
+    if g[0] == g[1] == g[2]:
+        return (name, rgb_to_oklch(g)[0], 0.0, 0.0), snap565_axis if snap is snap565 else snap, lad
+    return (name, *rgb_to_oklch(g)), snap, lad
+
+
 def _colour_tokens(direction, seed_hex, mode, snap=lambda c: c,
-                   display="colour", constrain=True):
+                   display="colour", constrain=True, given=()):
     """Every token, derived ONTO what the panel can show.
 
     Each token gets an ideal (L, C, h) from the direction's ramp exactly as
@@ -397,9 +419,8 @@ def _colour_tokens(direction, seed_hex, mode, snap=lambda c: c,
 
     Order is the whole mechanism: a pair binds when the later of its two
     tokens is placed, so the neutrals go down first and everything that has to
-    read against them follows. `constrain=False` gives the old unbounded
-    derivation, which is what the palette path wants - there the lattice is
-    the ink set and `snap_palette` is the walk.
+    read against them follows. `constrain=False` is the palette path's
+    unbounded derivation: its lattice is the ink set, `snap_palette` its walk.
     """
     d = DATA["directions"][direction]
     Ls, Cs, hs = rgb_to_oklch(unhex(seed_hex))
@@ -452,6 +473,7 @@ def _colour_tokens(direction, seed_hex, mode, snap=lambda c: c,
     fl = floors_for(mode, display)
     t, steps = {}, {}
     for spec in specs:
+        spec, ts, lad = _given_spec(spec, given, snap, ladder)
         if spec is None:
             # on_accent is DECIDED, not fixed: whichever of near-black and
             # near-white has the larger |Lc| on the accent the panel will
@@ -482,10 +504,10 @@ def _colour_tokens(direction, seed_hex, mode, snap=lambda c: c,
         if not constrain:
             t[name], steps[name] = snap(oklch_to_rgb(L, C, h)), 0
             continue
-        bind = _bindings(name, t, fl, ladder, (tint, nh))
-        c, k = _walk(name, L, C, h, snap, bind, display)
+        bind = _bindings(name, t, fl, lad, (tint, nh))
+        c, k = _walk(name, L, C, h, ts, bind, display)
         if c is None:
-            _refuse(name, L, C, h, snap, bind, display)
+            _refuse(name, L, C, h, ts, bind, display)
         t[name], steps[name] = c, k
     return t, dict(hue=round(hue), accent_chroma=round(accC, 3),
                    grey_seed=grey_seed, walk=steps)
@@ -535,7 +557,7 @@ def _palette_tokens(direction, seed_hex, palette):
     return t, meta
 
 
-def derive(direction, seed_hex="", mode="dark", display="colour", palette="bwr"):
+def derive(direction, seed_hex="", mode="dark", display="colour", palette="bwr", given=None):
     """Every token, snapped to what the panel can show.
 
     `mode` is dark/light/night and `display` is what the glass is. They are not
@@ -544,6 +566,11 @@ def derive(direction, seed_hex="", mode="dark", display="colour", palette="bwr")
     turn down, only a front light), and a 1-bit panel has no dark theme, it has
     a polarity. So a display class that cannot express a mode says so here
     rather than rendering something that looks deliberate and is not.
+
+    `given` maps a token to the colour a server gave it (UI-61): its ideal
+    instead of the seed's, walked onto the floors; `meta["walked"]` names each
+    one the walk moved, `{token: (given, shown)}`. Ignored at night and on any
+    display class but colour, as lumilang_theme_give() ignores it.
     """
     if direction not in DATA["directions"]:
         raise KeyError(f"no such direction: {direction}")
@@ -561,7 +588,9 @@ def derive(direction, seed_hex="", mode="dark", display="colour", palette="bwr")
     elif display == "palette":
         t, meta = _palette_tokens(direction, seed_hex, palette)
     else:
-        t, meta = _colour_tokens(direction, seed_hex, mode, snap565, "colour")
+        given = {} if mode == "night" else given or {}
+        t, meta = _colour_tokens(direction, seed_hex, mode, snap565, "colour", given=given)
+        meta["walked"] = {k: (hexs(v), hexs(t[k])) for k, v in given.items() if meta["walk"][k] > 0}
     snap = snapper(display, palette)
     tok = {k: snap(v) for k, v in t.items()}
     meta.update(direction=direction, seed=seed_hex, mode=mode, display=display,

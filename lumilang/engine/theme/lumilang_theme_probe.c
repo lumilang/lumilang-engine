@@ -7,9 +7,10 @@
  * anywhere a compiler does, which is the point - the agreement between the
  * two derivations is checked in a tinylab, on every branch, in under a second.
  *
- *   probe <direction> <seed|-> <mode> <display> <palette>
+ *   probe <direction> <seed|-> <mode> <display> <palette> [<token>=<#rrggbb>...]
  *
- * prints one "name #rrggbb" line per token, plus the theme id.
+ * prints one "name #rrggbb" line per token, plus the theme id; given colours
+ * (UI-61) add a "walked name #given #shown" line for each the floors moved.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -38,8 +39,29 @@ int main(int argc, char **argv)
         fprintf(stderr, "refused: %s\n", why && *why ? why : "unknown direction or palette");
         return 1;
     }
+    lumilang_theme_given_t given[32];
+    lumilang_theme_walk_t walked[32];
+    int n = 0;
+    for (int i = 6; i < argc && n < 32; i++) {
+        const char *eq = strchr(argv[i], '=');
+        for (int t = 0; eq && t < lumilang_theme_count(); t++) {
+            if (strlen(lumilang_theme_name_at(t)) == (size_t) (eq - argv[i]) &&
+                !strncmp(lumilang_theme_name_at(t), argv[i], (size_t) (eq - argv[i]))) {
+                lumilang_theme_given_t g = {(uint8_t) t, (uint32_t) strtoul(eq + 2, NULL, 16)};
+                given[n++] = g;
+            }
+        }
+    }
+    int nw = n ? lumilang_theme_give(seed, mode, given, n, walked) : 0;
+    if (nw < 0) {
+        fprintf(stderr, "refused: %s\n", lumilang_theme_error());
+        return 1;
+    }
     printf("id %s\n", lumilang_theme_id());
     for (int i = 0; i < lumilang_theme_count(); i++)
         printf("%s #%06x\n", lumilang_theme_name_at(i), lumilang_theme_rgb_at(i));
+    for (int i = 0; i < nw; i++)
+        printf("walked %s #%06x #%06x\n", lumilang_theme_name_at(walked[i].tok),
+               (unsigned) walked[i].given, (unsigned) walked[i].shown);
     return 0;
 }

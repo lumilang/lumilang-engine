@@ -854,6 +854,39 @@ other sixteen are marks; a label coloured `accent` is unreadable at night.
 A hex literal (`"#4fa3ff"`) is for a colour that is not a role — a brand
 mark, a photo mount. It is the only way a document can look wrong at night.
 
+### A server sets the theme, live
+
+A server that owns the panel's look publishes one retained message on
+`dn/lumilang/theme` (lumilang-remote). Every key is optional:
+
+```json
+{ "seed": "#03a9f4", "mode": "dark", "colors": { "bg": "#111111", "muted": "#9b9b9b", "shade": "#926bc7" } }
+```
+
+`seed` replaces the panel's own, `mode` is `dark`, `light` or `night`, and
+`colors` gives a token a `#rrggbb`. The panel derives from the seed in its own
+direction, then takes each given colour as that token's ideal: snapped to the
+display class (a grey onto the lattice's neutral axis, G6 = round(R5·63/31)),
+its lightness walked until the pairs `theme.json` grades hold, as a derived
+token's is. A given surface keeps the server's elevation: no ladder floor. At
+`night`, and on any display class but colour, the colours are ignored. The
+screen redraws in place and at once, no widget built and no layout run, unless two tokens
+that shared a colour now differ or the screen draws a hex literal; then the
+retained document is built again. A cleared retain restores the panel's own
+theme. The panel answers on `up/lumilang/theme`, retained:
+
+```json
+{ "theme": "hearth-dark", "walked": { "muted": ["#9b9b9b", "#b5b6b5"] },
+  "refused": { "cool": "not #rrggbb" }, "rebuilt": false }
+```
+
+`walked` names each given colour the floors moved, from what to what;
+`refused` each key it could not take; `ignored` appears when the colours were.
+A theme no representable colour satisfies answers `{"theme", "error"}` and
+changes nothing; a message that is not JSON is refused on `up/lumilang/report`,
+as a document is. `lumilang/theme.py`'s `derive(..., given=)` lands on the same
+bytes (UI-61).
+
 ### Type: six roles, and the device owns the sizes
 
 Fonts are **roles**, never pixel sizes:

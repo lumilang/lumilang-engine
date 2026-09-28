@@ -10,10 +10,15 @@
 /* A token is a NAME; lumilang_theme.h decides the colour. `#rrggbb` is the escape
  * for a real colour rather than a role, and the only way a document can look
  * wrong at night. @req UI-11 */
+/* A hex literal is on the glass: lumilang_retheme() cannot tell it from a token. */
+static bool s_theme_literal;
+
 lv_color_t lumilang_token(const char *name)
 {
-    if (name && name[0] == '#')
+    if (name && name[0] == '#') {
+        s_theme_literal = true;
         return lv_color_hex((uint32_t) strtoul(name + 1, NULL, 16));
+    }
     return lv_color_hex(lumilang_theme_rgb(name));
 }
 
@@ -120,7 +125,10 @@ static lv_color_t token_of(lumiv_t v)
         const char *n = lumilang_value_name(voc);
         if (n) return lumilang_token(n);
     }
-    if (voc == LUMIVV_HEX) return lv_color_hex((uint32_t) luminode_int(v.d, v.h));
+    if (voc == LUMIVV_HEX) {
+        s_theme_literal = true;
+        return lv_color_hex((uint32_t) luminode_int(v.d, v.h));
+    }
     /* A name the schema does not know needs a C string. */
     char buf[32];
     return lumilang_token(lumiv_text(v, buf, sizeof buf));

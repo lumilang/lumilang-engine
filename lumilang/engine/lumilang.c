@@ -360,6 +360,7 @@ static void forget_document(void)
  * may hold whatever build() managed before it gave up. */
 static esp_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_report_t *report)
 {
+    s_theme_literal = false;
     esp_err_t err = render_tree(scr, p, report, true, true);
     if (err != ESP_OK) return err;
     /* Layout first: scrolling to an offset means nothing until the content has
@@ -1050,6 +1051,82 @@ static void local_rebuild(void *unused)
         return;
     }
     track_screen(scr, &report);
+}
+
+/* ------------------------------------------------------------- retheme --- */
+
+typedef struct { const uint32_t *from, *to; int n; } recolour_t;
+
+static bool recolour(const recolour_t *r, lv_color_t *c)
+{
+    uint32_t v = lv_color_to_u32(*c) & 0xFFFFFFu;
+    for (int i = 0; i < r->n; i++) {
+        if (r->from[i] != v) continue;
+        if (r->to[i] == v) return false;
+        *c = lv_color_hex(r->to[i]);
+        return true;
+    }
+    return false;
+}
+
+/* The colour properties build() writes, and the parts and states it writes them under. */
+static const lv_style_prop_t RETHEME_PROP[] = {
+    LV_STYLE_BG_COLOR, LV_STYLE_BG_GRAD_COLOR, LV_STYLE_BORDER_COLOR, LV_STYLE_OUTLINE_COLOR,
+    LV_STYLE_SHADOW_COLOR, LV_STYLE_IMAGE_RECOLOR, LV_STYLE_LINE_COLOR, LV_STYLE_ARC_COLOR,
+    LV_STYLE_TEXT_COLOR,
+};
+static const lv_part_t RETHEME_PART[] = {
+    LV_PART_MAIN, LV_PART_INDICATOR, LV_PART_KNOB, LV_PART_SCROLLBAR, LV_PART_ITEMS,
+};
+
+static void recolour_styles(lv_obj_t *o, const recolour_t *r)
+{
+    for (unsigned p = 0; p < sizeof RETHEME_PART / sizeof RETHEME_PART[0]; p++) {
+        for (unsigned s = 0; s <= N_STATE_OF; s++) {
+            lv_style_selector_t sel = RETHEME_PART[p] | (s ? STATE_OF[s - 1].state : LV_STATE_DEFAULT);
+            for (unsigned k = 0; k < sizeof RETHEME_PROP / sizeof RETHEME_PROP[0]; k++) {
+                lv_style_value_t v;
+                if (lv_obj_get_local_style_prop(o, RETHEME_PROP[k], &v, sel) == LV_STYLE_RES_FOUND &&
+                    recolour(r, &v.color))
+                    lv_obj_set_local_style_prop(o, RETHEME_PROP[k], v, sel);
+            }
+        }
+    }
+}
+
+/* What a line or a shapes group paints from its own copy, and every child. */
+static void recolour_tree(lv_obj_t *o, const recolour_t *r)
+{
+    recolour_styles(o, r);
+    line_draw_t *ld = line_draw_of(o);
+    shapes_t *g = shapes_of(o);
+    bool moved = ld && (recolour(r, &ld->color) | recolour(r, &ld->fill_color));
+    for (uint8_t i = 0; g && i < g->n; i++) {
+        shape_paint_t *p = &g->sh[i].paint;
+        moved |= recolour(r, &p->bg) | recolour(r, &p->grad) | recolour(r, &p->border);
+        if (g->sh[i].ld) moved |= recolour(r, &g->sh[i].ld->color) | recolour(r, &g->sh[i].ld->fill_color);
+    }
+    if (g) moved |= recolour(r, &g->outline);
+    if (moved) lv_obj_invalidate(o);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) recolour_tree(lv_obj_get_child(o, i), r);
+}
+
+bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
+{
+    /* Two tokens one colour before and two after cannot be told apart, nor a literal from a token. */
+    bool split = s_theme_literal;
+    for (int i = 0; i < n && !split; i++)
+        for (int j = i + 1; j < n && !split; j++) split = from[i] == from[j] && to[i] != to[j];
+    if (split && s_doc_owned && s_tracked_scr == lv_screen_active()) {
+        lv_async_call(local_rebuild, NULL);   /* not nested under the caller's stack */
+        return true;
+    }
+    recolour_t r = {from, to, n};
+    recolour_tree(lv_screen_active(), &r);
+    recolour_tree(lv_layer_top(), &r);
+    recolour_tree(lv_layer_sys(), &r);
+    lv_refr_now(NULL);
+    return false;
 }
 
 uint64_t lumilang_doc_id(void)

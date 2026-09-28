@@ -144,6 +144,16 @@ static uint32_t snap565(uint32_t c)
     return (r << 16) | (g << 8) | b;
 }
 
+/* A grey a server gave, onto the lattice's neutral axis: G6 is R5 scaled to
+ * 63 rather than snap565's truncation, which tints greys green or pink. @req UI-61 */
+static uint32_t snap565_axis(uint32_t c)
+{
+    uint32_t v = (((c >> 16) & 0xff) + ((c >> 8) & 0xff) + (c & 0xff) + 1) / 3;
+    uint32_t r5 = v >> 3, g6 = (r5 * 126 + 31) / 62;
+    uint32_t r = (r5 << 3) | (r5 >> 2), g = (g6 << 2) | (g6 >> 4);
+    return (r << 16) | (g << 8) | r;
+}
+
 static double luma(uint32_t c)
 {
     return 0.2126 * ((c >> 16) & 0xff) + 0.7152 * ((c >> 8) & 0xff) + 0.0722 * (c & 0xff);
@@ -331,7 +341,7 @@ static bool unmet(uint32_t c, const lumilang_bind_t *b, int nb, lumilang_snap_fn
  * 0..1 range - so a failure here is a statement about the panel. */
 static bool lattice_walk(double L0, double C, double h, lumilang_snap_fn snap,
                          const lumilang_bind_t *b, int nb, double tint, double nh,
-                         uint32_t *out)
+                         uint32_t *out, int *steps)
 {
     for (int k = 0; k <= LUMILANG_LATTICE_MAX_STEPS; k++) {
         for (int j = 0; j < (k == 0 ? 1 : 2); j++) {
@@ -342,6 +352,7 @@ static bool lattice_walk(double L0, double C, double h, lumilang_snap_fn snap,
             uint32_t c = snap(oklch_to_rgb(L, C, h));
             if (!unmet(c, b, nb, snap, tint, nh, NULL)) {
                 *out = c;
+                *steps = k;
                 return true;
             }
         }
@@ -350,6 +361,8 @@ static bool lattice_walk(double L0, double C, double h, lumilang_snap_fn snap,
 }
 
 /* ------------------------------------------------------------------ state -- */
+
+_Static_assert(LUMILANG_N_TOKENS <= LUMILANG_THEME_MAX, "LUMILANG_THEME_MAX sizes callers' token arrays");
 
 static lumilang_theme_cfg_t s_cfg;
 static uint32_t s_tok[LUMILANG_N_TOKENS];
@@ -505,7 +518,8 @@ typedef struct { const char *name; double L, C, h; } lumilang_spec_t;
  * lattice is the ink set and snap_palette is the walk. */
 static bool derive_colour(uint32_t *tok, const lumilang_dir_t *d, uint32_t seed,
                           lumilang_mode_t mode, lumilang_snap_fn snap, int fclass,
-                          bool constrain, lumilang_display_t display)
+                          bool constrain, lumilang_display_t display,
+                          const int32_t *giv, int *steps)
 {
     lch_t s = rgb_to_oklch(seed);
     bool grey_seed = s.C < LUMILANG_GREY_SEED_C;
@@ -592,6 +606,10 @@ static bool derive_colour(uint32_t *tok, const lumilang_dir_t *d, uint32_t seed,
         lad_sign[idx] = rung[i] >= rung[i - 1] ? 1.0 : -1.0;
     }
 
+    /* A given surface is the server's elevation: HA's card is 0.02 L off its page. */
+    for (unsigned i = 0; giv && i < LUMILANG_N_TOKENS; i++)
+        if (giv[i] >= 0) lad_prev[i] = -1;
+
     const lumilang_floors_t *fl = &LUMILANG_FLOORS[fclass];
     int i_accent = tok_index("accent"), i_on_accent = tok_index("on_accent");
     int i_oa_pair = -1;
@@ -601,6 +619,19 @@ static bool derive_colour(uint32_t *tok, const lumilang_dir_t *d, uint32_t seed,
 
     for (int si = 0; si < ns; si++) {
         lumilang_bind_t b[LUMILANG_MAX_BINDS];
+        int gi = spec[si].name ? tok_index(spec[si].name) : i_on_accent;
+        lumilang_snap_fn ts = snap;
+        if (giv && giv[gi] >= 0) {
+            /* A server's colour is the ideal, walked like a derived one. @req UI-61 */
+            uint32_t g = (uint32_t) giv[gi];
+            lch_t k = rgb_to_oklch(g);
+            bool grey = ((g >> 16) & 0xff) == (g & 0xff) && ((g >> 8) & 0xff) == (g & 0xff);
+            spec[si].name = LUMILANG_TOKENS[gi];
+            spec[si].L = k.L;
+            spec[si].C = grey ? 0.0 : k.C;
+            spec[si].h = grey ? 0.0 : k.h;
+            if (grey && snap == snap565) ts = snap565_axis;
+        }
         if (spec[si].name == NULL) {
             /* on_accent is DECIDED, not fixed: whichever of near-black and
              * near-white has the larger |Lc| on the accent the panel will
@@ -636,12 +667,13 @@ static bool derive_colour(uint32_t *tok, const lumilang_dir_t *d, uint32_t seed,
             }
             double pl, pc;
             pole(first, tint, &pl, &pc);
-            if (!lattice_walk(pl, pc, nh, snap, b, nb, tint, nh, &tok[i_on_accent]))
+            if (!lattice_walk(pl, pc, nh, snap, b, nb, tint, nh, &tok[i_on_accent],
+                              &steps[i_on_accent]))
                 return false;
             placed[i_on_accent] = true;
             continue;
         }
-        int idx = tok_index(spec[si].name);
+        int idx = gi;
         if (!constrain) {
             tok[idx] = snap(oklch_to_rgb(spec[si].L, spec[si].C, spec[si].h));
             placed[idx] = true;
@@ -660,11 +692,11 @@ static bool derive_colour(uint32_t *tok, const lumilang_dir_t *d, uint32_t seed,
                               LUMILANG_FLOORS[fclass].wc[i_oa_pair]};
             b[nb++] = x;
         }
-        if (!lattice_walk(spec[si].L, spec[si].C, spec[si].h, snap, b, nb,
-                          tint, nh, &tok[idx])) {
-            uint32_t miss = snap(oklch_to_rgb(spec[si].L, spec[si].C, spec[si].h));
+        if (!lattice_walk(spec[si].L, spec[si].C, spec[si].h, ts, b, nb,
+                          tint, nh, &tok[idx], &steps[idx])) {
+            uint32_t miss = ts(oklch_to_rgb(spec[si].L, spec[si].C, spec[si].h));
             const lumilang_bind_t *why = NULL;
-            unmet(miss, b, nb, snap, tint, nh, &why);
+            unmet(miss, b, nb, ts, tint, nh, &why);
             if (why) refuse(why, idx, display, miss);
             return false;
         }
@@ -704,8 +736,9 @@ static void derive_palette(uint32_t *tok, const lumilang_dir_t *d, uint32_t seed
      * a walk onto a lattice - the ink set - chosen by hue rather than by a
      * distance that lightness would dominate. So the base is derived
      * unconstrained and the inks do the constraining. */
+    int steps[LUMILANG_N_TOKENS];
     derive_colour(tok, d, seed, LUMILANG_MODE_LIGHT, snap_none, LUMILANG_FLOOR_PALETTE,
-                  false, LUMILANG_DISPLAY_PALETTE);
+                  false, LUMILANG_DISPLAY_PALETTE, NULL, steps);
     uint32_t base[LUMILANG_N_TOKENS];
     memcpy(base, tok, sizeof(base));
 
@@ -745,8 +778,9 @@ static void derive_palette(uint32_t *tok, const lumilang_dir_t *d, uint32_t seed
     T("on_accent_container") = T("on_accent");
 }
 
-bool lumilang_theme_set(const char *direction, uint32_t seed, lumilang_mode_t mode,
-                     lumilang_display_t display, const char *palette)
+static bool theme_derive(const char *direction, uint32_t seed, lumilang_mode_t mode,
+                         lumilang_display_t display, const char *palette,
+                         const int32_t *giv, int *steps)
 {
     const lumilang_dir_t *d = find_dir(direction ? direction : "");
     if (!d) return false;
@@ -769,7 +803,7 @@ bool lumilang_theme_set(const char *direction, uint32_t seed, lumilang_mode_t mo
     case LUMILANG_DISPLAY_PALETTE: derive_palette(tok, d, seed, pi); break;
     default:
         ok = derive_colour(tok, d, seed, eff, snap565,
-                           floor_class(eff, display), true, display);
+                           floor_class(eff, display), true, display, giv, steps);
         break;
     }
     if (!ok) return false;
@@ -798,6 +832,33 @@ bool lumilang_theme_set(const char *direction, uint32_t seed, lumilang_mode_t mo
                  lumilang_theme_display_name(display));
     s_ready = true;
     return true;
+}
+
+bool lumilang_theme_set(const char *direction, uint32_t seed, lumilang_mode_t mode,
+                     lumilang_display_t display, const char *palette)
+{
+    int steps[LUMILANG_N_TOKENS];
+    return theme_derive(direction, seed, mode, display, palette, NULL, steps);
+}
+
+int lumilang_theme_give(uint32_t seed, lumilang_mode_t mode, const lumilang_theme_given_t *given,
+                     int n, lumilang_theme_walk_t *walked)
+{
+    lumilang_theme_cfg_t cfg = *lumilang_theme_cfg();   /* theme_derive() rewrites s_cfg */
+    int32_t giv[LUMILANG_N_TOKENS];
+    int steps[LUMILANG_N_TOKENS] = {0};
+    bool take = cfg.display == LUMILANG_DISPLAY_COLOUR && mode != LUMILANG_MODE_NIGHT;
+    for (unsigned i = 0; i < LUMILANG_N_TOKENS; i++) giv[i] = -1;
+    for (int i = 0; take && i < n; i++)
+        if ((unsigned) given[i].tok < LUMILANG_N_TOKENS) giv[given[i].tok] = (int32_t) (given[i].rgb & 0xFFFFFFu);
+    if (!theme_derive(cfg.direction, seed, mode, cfg.display, cfg.palette, giv, steps)) return -1;
+    int nw = 0;
+    for (unsigned i = 0; i < LUMILANG_N_TOKENS; i++) {
+        if (giv[i] < 0 || steps[i] == 0) continue;
+        lumilang_theme_walk_t w = {(uint8_t) i, (uint32_t) giv[i], s_tok[i]};
+        walked[nw++] = w;
+    }
+    return nw;
 }
 
 /* ------------------------------------------------------------------- names -- */
