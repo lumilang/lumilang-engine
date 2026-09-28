@@ -144,6 +144,7 @@ static void local_repaint(bool live)
     s_local_pass = false;
     if (patched) {
         if (moved) lv_obj_update_layout(s_tracked_scr);
+        trig_restate(screen_ctx(0));
         return;
     }
     if (!live) lv_async_call(local_rebuild, NULL);

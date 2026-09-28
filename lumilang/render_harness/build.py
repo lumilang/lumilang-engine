@@ -45,7 +45,7 @@ spec.loader.exec_module(harness)
 BUILD = HERE / "build"
 
 
-def main(depth=None, templates=False):
+def main(depth=None, templates=False, sanitize=False):
     """Build render_harness, or - with `templates` - one whose lumilang.c reads a
     document's components through their scopes (LUMILANG_TEMPLATES, UI-58), or
     - with `depth` - its full-colour-depth
@@ -57,7 +57,8 @@ def main(depth=None, templates=False):
     anything a board would show - lumilang/vivid's banding measurements are
     the worked example.
     """
-    suffix = harness.depth_suffix(depth) + ("-templates" if templates else "")
+    suffix = harness.depth_suffix(depth) + ("-templates" if templates else "") + ("-san" if sanitize else "")
+    san = ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"] if sanitize else []
     exe = BUILD / f"render_harness{suffix}"
     lib = harness.build_lvgl(depth=depth)
 
@@ -78,7 +79,7 @@ def main(depth=None, templates=False):
            PLUGIN_HOST / "render", HERE,
            harness.LVGL / "src" / "libs" / "lodepng"]
     flags = ([harness.OPT, "-std=gnu17", "-g"] + harness.WARN
-            + [f"-I{p}" for p in incs] + harness.lv_flags(depth))
+            + [f"-I{p}" for p in incs] + harness.lv_flags(depth) + san)
 
     # lodepng.c and render_harness.c are the only sources that read
     # LV_USE_LODEPNG - see render_harness.c's header for why this is a
@@ -94,7 +95,7 @@ def main(depth=None, templates=False):
 
     units = [(s, s.stem, per_src.get(s, [])) for s in srcs]
     objs, built = harness.compile_all(units, flags, BUILD / f"obj{suffix}", "render_harness")
-    harness.link(objs, exe, extra=[str(lib), f"-Wl,-rpath,{lib.parent}"])
+    harness.link(objs, exe, extra=[str(lib), f"-Wl,-rpath,{lib.parent}"] + san)
     print(f"render_harness{suffix}: {len(objs)} objects, {built} compiled -> "
          f"{exe.relative_to(ROOT)}")
     return 0
@@ -109,5 +110,7 @@ if __name__ == "__main__":
     ap.add_argument("--templates", action="store_true",
                     help="build render_harness-templates: components read "
                          "through their scopes, not written out (UI-58)")
+    ap.add_argument("--sanitize", action="store_true",
+                    help="build render_harness-san under ASan+UBSan, for lumilang/test_animate.py --san")
     a = ap.parse_args()
-    sys.exit(main(a.depth, a.templates))
+    sys.exit(main(a.depth, a.templates, a.sanitize))

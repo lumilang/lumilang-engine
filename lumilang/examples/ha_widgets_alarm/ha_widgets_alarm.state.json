@@ -2,5 +2,6 @@
   "alarm.want": 1,
   "alarm.code": 0,
   "alarm.len": 0,
+  "alarm.triggered": 0,
   "alarm.state": "Disarmed, enter the code"
 }

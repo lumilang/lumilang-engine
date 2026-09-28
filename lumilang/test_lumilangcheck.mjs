@@ -365,6 +365,18 @@ function testCaseFiles() {
     if (!found.length) fc.checkEase(c.doc, found);
     if (verdict(found, ["schema", "ease", "warn"]) !== c.expect) fail(`ease case '${c.name}': expected ${c.expect}: ${JSON.stringify(found)}`);
   }
+  // @req UI-66
+  for (const c of cases("animate_cases.json")) {
+    const found = problems(fc.checkSchema, c.doc);
+    if (!found.length) {
+      fc.checkExprs(c.doc, found);
+      fc.checkBindings(c.doc, c.state ?? null, found);
+      if (c.manifest) fc.checkCapability(c.doc, MANIFEST, found);
+      fc.checkAnimate(c.doc, found, c.manifest ? MANIFEST : null);
+    }
+    const order = ["schema", "expr", "binding", "capability", "animate", "warn"];
+    if (verdict(found, order) !== c.expect) fail(`animate case '${c.name}': expected ${c.expect}: ${JSON.stringify(found)}`);
+  }
   for (const c of cases("geometry_cases.json")) {
     const found = problems(fc.checkSchema, c.doc);
     if (!found.length) for (const f of [fc.checkLine, fc.checkExprs, fc.checkEase, fc.checkRepeat, fc.checkAt]) f(c.doc, found);

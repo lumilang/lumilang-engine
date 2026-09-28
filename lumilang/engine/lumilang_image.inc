@@ -223,13 +223,30 @@ static void image_slot_set(lv_obj_t *o, const char *src, unsigned len)
 }
 
 /* A built-in by name; `sha256:` is not delivered (PLG-95) and draws its placeholder quietly. */
-static const lv_image_dsc_t *image_builtin(lumiv_t v)
+/* The built-in `v` names, or NULL - not logged. */
+static const lv_image_dsc_t *image_builtin_find(lumiv_t v)
 {
     unsigned len;
     const char *want = lumiv_span(v, &len);
-    for (size_t k = 0; k < sizeof IMAGE_BUILTIN / sizeof IMAGE_BUILTIN[0]; k++)
+    for (size_t k = 0; want && k < sizeof IMAGE_BUILTIN / sizeof IMAGE_BUILTIN[0]; k++)
         if (strlen(IMAGE_BUILTIN[k].name) == len && !memcmp(IMAGE_BUILTIN[k].name, want, len))
             return IMAGE_BUILTIN[k].dsc;
+    return NULL;
+}
+
+static bool image_is_builtin(const void *src)
+{
+    for (size_t k = 0; src && k < sizeof IMAGE_BUILTIN / sizeof IMAGE_BUILTIN[0]; k++)
+        if (IMAGE_BUILTIN[k].dsc == src) return true;
+    return false;
+}
+
+static const lv_image_dsc_t *image_builtin(lumiv_t v)
+{
+    const lv_image_dsc_t *pic = image_builtin_find(v);
+    if (pic) return pic;
+    unsigned len;
+    const char *want = lumiv_span(v, &len);
     if (len < 7 || memcmp(want, "sha256:", 7))
         LUMILOG(W, 95, "image '%.*s' is not built in; placeholder", (int) len, want);
     return NULL;
@@ -417,8 +434,7 @@ static void image_fit(ctx_t *c, lv_obj_t *img, lumiv_t node)
 /* A `tint`'s colour now: a condition's branch, else the literal or the bound value. */
 static lumiv_t tint_value(ctx_t *c, lumiv_t tint)
 {
-    if (lumiv_ok(lumiv_get(tint, LUMIK_THEN)) || lumiv_ok(lumiv_get(tint, LUMIK_ELSE)))
-        return lumiv_get(tint, truthy(c, tint) ? LUMIK_THEN : LUMIK_ELSE);
+    if (lumiv_is_pick(tint)) return lumiv_get(tint, truthy(c, tint) ? LUMIK_THEN : LUMIK_ELSE);
     return bound(c, tint);
 }
 
@@ -456,12 +472,14 @@ static void image_build(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t wv, lumiv_t
         lv_obj_get_local_style_prop(o, LV_STYLE_IMAGE_RECOLOR, &had, LV_PART_MAIN) != LV_STYLE_RES_FOUND)
         lv_obj_set_style_image_recolor(o, lumilang_token("fg"), LV_PART_MAIN);
     image_fit(c, o, node);
+    bool picked = lumiv_is_pick(src);
+    if (picked) src = trig_pick(c, o, node, src, true);   /* @req UI-66 */
     const lv_image_dsc_t *pic = image_show(o, image_src(c, src), altv);
     if (!pic) c->rep->image_placeholders++;
     /* Fixed now, so an arrival moves no sibling. */
     size_default(wv, hv, pic ? (int32_t) pic->header.w : IMAGE_SIDE,
                  pic ? (int32_t) pic->header.h : IMAGE_SIDE, w, h);
-    lumip_entry_t *e = state_binding(src) ? lumip_add(c, o, src, LUMIP_IMAGE, false) : NULL;
+    lumip_entry_t *e = !picked && state_binding(src) ? lumip_add(c, o, src, LUMIP_IMAGE, false) : NULL;
     if (e) e->anim_target = altv.h;
 }
 

@@ -254,7 +254,8 @@ PAGES = {
     ], None, {"front.locked": 1, "front.state": "Locked"}, None),
     "ha_widgets_alarm": ([
         ("alarm_control_panel", "alarm", "alarm_keypad", "Alarm", None, None, {"back": "ha_widgets_readings"}),
-    ], None, {"alarm.want": 1, "alarm.code": 0, "alarm.len": 0, "alarm.state": "Disarmed, enter the code"}, None),
+    ], None, {"alarm.want": 1, "alarm.code": 0, "alarm.len": 0, "alarm.triggered": 0,
+                "alarm.state": "Disarmed, enter the code"}, None),
     "ha_widgets_header": (ACTIONS[:4], ("more", "Settings", "ha_widgets_settings"), {
         **{k: v for k, v in ACTION_STATE.items() if k.split(".")[0] in ("kitchen", "coffee", "movie", "guests")},
         "top.glyphs": [ICON[k] for k in ("away", "zone", "counter", "event", "datetime", "text", "boiler", "humidifier")],

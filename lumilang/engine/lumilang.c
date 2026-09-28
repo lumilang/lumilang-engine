@@ -60,6 +60,7 @@ static const char *TAG = "lumilang";
 #include "lumilang_line_draw.inc"
 #include "lumilang_style.inc"
 #include "lumilang_action.inc"
+#include "lumilang_trigger.inc"
 #include "lumilang_virt.inc"
 #include "lumilang_build.inc"
 #include "lumilang_shapes.inc"
@@ -261,7 +262,11 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
      * screen on the glass is still up here is lumilang_render()'s decision.
      * @req CAP-1 */
     esp_err_t fit = budget_check(p);
-    if (fit != ESP_OK) return fit;
+    if (fit != ESP_OK) {
+        if (record) trig_stop();   /* the widgets may go; the memory stays with the screen that stays */
+        return fit;
+    }
+    if (record) trig_begin(p->doc_fingerprint);
 
     lumiv_t doc = parsed_doc(p);
     s_doc_building = p->doc;
@@ -293,6 +298,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     s_ease_mode = record ? EASE_TRACK : EASE_OFF;
     lv_obj_t *built = lumiv_ok(root) ? build(&c, parent, root, FLOW_NONE) : NULL;
     s_ease_mode = EASE_READ;
+    if (record) trig_end();
 
     /* A payload that produced no nodes is what a silently-rejected document
      * looks like; showing it would replace a working screen with a blank one.
@@ -365,6 +371,7 @@ static lumiv_t lumilang_live_state(const luminode_doc_t *doc, const luminode_doc
 static void forget_document(void)
 {
     lumip_anims_stop();
+    trig_forget();
     local_clear();
     luminode_free(s_doc_owned);
     luminode_free(s_state_owned);
@@ -608,7 +615,9 @@ static void patch_at(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
 static void patch_picture(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
 {
     if (e->kind == LUMIP_IMAGE) {
-        *moved += image_patch(e->obj, image_src(c, binding), lumiv_at_scope(s_doc_owned, (uint16_t) e->anim_target, lumip_scope_of(e)));
+        lumiv_t src = image_src(c, binding), alt = lumiv_at_scope(s_doc_owned, (uint16_t) e->anim_target, lumip_scope_of(e));
+        if (trig_swap_image(e->obj, src)) (*moved)++;   /* @req UI-66: a fade-through, retargeted */
+        else *moved += image_patch(e->obj, src, alt);
         return;
     }
     repeat_scope_t rs = entry_enter(e, c);
@@ -809,6 +818,14 @@ int lumilang_fast_debug(int *eases)
     return s_lumip_describes_screen ? s_n_fp : -1;
 }
 
+/* Test-only (test_lumilang_algo): the tick the first animation memory entry
+ * started at, and whether a build is open; -1 with no memory. @req UI-66 */
+int32_t lumilang_trig_debug(bool *building)
+{
+    *building = s_trig_building;
+    return s_n_trig_mem ? (int32_t) s_trig_mem[0].t0 : -1;
+}
+
 /* Two parses of one state: the parser is deterministic, so equal text gives
  * an equal document, and an equal document is an equal state. */
 static bool same_state(const luminode_doc_t *a, const luminode_doc_t *b)
@@ -842,6 +859,8 @@ static bool same_keys(void)
         s_key_round == s_round;
 }
 
+static ctx_t screen_ctx(uint16_t fs);   /* lumilang_drag.inc */
+
 /* The same document, a different state: patch what moved rather than build the
  * tree again, keeping every widget's `user_data` id valid. An identical state is
  * a skip even for an unpatchable document: a rebuild drops a press in flight.
@@ -861,6 +880,7 @@ static bool patch_screen(const char *state_json, lumilang_report_t *report)
     if (s_lumip_describes_screen && (st || !state_json) && fast_patch(st, &moved)) {
         luminode_free(s_state_owned);
         s_state_owned = st;
+        trig_restate(screen_ctx(0));
         /* Settled now, so a dump straight after describes it; LVGL lays out only
          * what was invalidated, and nothing when no setter fired. */
         if (moved) lv_obj_update_layout(s_tracked_scr);

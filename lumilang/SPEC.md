@@ -1361,6 +1361,49 @@ where it is. The device keeps one animation per eased binding (per `repeat`
 instance), however many widgets read it. An eased `width` or `height` relayouts its parent
 on every frame, so `lumilangcheck` warns rather than refuses.
 
+A node may also **animate** on a trigger (`UI-66`): a loop while a flag
+holds, or a one-shot on a tap, a hold or a change of a state key.
+
+```json
+{ "type": "label", "text": { "$": "state" },
+  "animate": [ { "while": { "$": "triggered" }, "property": "color", "to": "danger", "duration": 600 } ] }
+{ "type": "image", "src": "mdi:fan",
+  "animate": [ { "while": { "expr": "on" }, "property": "transform_rotation", "from": 0, "to": 360,
+                 "duration": 1000, "timing_function": "linear", "repeat": "loop" } ] }
+{ "type": "box", "on": { "tap": "go" },
+  "animate": [ { "on": "tap", "property": "transform_scale", "to": 92, "duration": 120 } ] }
+{ "type": "row", "animate": [ { "on": { "change": { "$": "page" }, "direction": "up" },
+                                "property": "background_color", "to": "accent" } ] }
+```
+
+Each entry moves one `property` of motion.json's `animate.props` from `from`
+(default: the node's own look) to `to`, with a `timing_function` and a
+`duration` capped as `ease` is; `repeat` is `once`, `once_back` (the `on`
+default), `alternate` (the `while` default) or `loop`, and only a `while`
+may repeat forever. A `while` plays from the tick its flag turned true and
+eases back to the node's own look over the `state` role when it drops; a
+rebuild draws the same frame at the same tick. An `on` plays once per
+trigger, a trigger mid-play does not restart it, and a document's first
+state is not a change. `translate_*` are not animatable (a parent layout
+per frame); `opacity`, `transform_scale` (both axes, a percentage) and
+`transform_rotation` (degrees, about the centre) are, and `lumilangcheck` warns
+on each: the node draws through a layer every frame it moves. A reflective
+or 1-bit panel draws every entry as the node's own look - which the still
+rule already makes enough. A screen holds 16 (`animate.slots`); past that
+an entry is drawn still. At most 3 turn at once (`animate.rotations`): a
+further one waits, drawn still. An image turns by its own rotation, at its
+own size and with no layer (`benchmarks/icon-spin-rotation.yml`).
+
+**Content a condition picks fades through.** A label's `text` or an image's
+`src` may be a pick, written as a conditional `tint` is:
+`{"$": "on", "then": "On", "else": "Off"}`. When the pick flips, the one
+object fades out through its own part opacity, takes the other content at
+the midpoint and fades back in, over the `state` role - no second object, no
+layer, never two contents at once. An image whose bound `src` names another
+built-in, in place of a built-in, does the same (a link, inline data or a placeholder cuts: each holds memory or a slot). A reading - text formatted from a bound value, a
+clock, anything the device writes itself - snaps: it is at its new value on
+the first frame. There is no default digit roll.
+
 Three layers, kept apart. **Runtime**: every document runs on every display
 class and degrades deterministically; nothing about that depends on the
 author. **Authoring**: the whole vocabulary is open to everyone; no kind is

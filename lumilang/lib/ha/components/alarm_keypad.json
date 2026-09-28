@@ -80,7 +80,20 @@
         "gap": "2mm",
         "align": "center",
         "children": [
-          { "type": "label", "class": "note", "text": { "$": "state" } },
+          {
+            "type": "label",
+            "class": "note",
+            "text": { "$": "state" },
+            "animate": [
+              {
+                "while": { "$": "triggered" },
+                "property": "color",
+                "to": "danger",
+                "duration": 600,
+                "timing_function": "ease_in_out"
+              }
+            ]
+          },
           {
             "type": "shapes",
             "width": "40mm",

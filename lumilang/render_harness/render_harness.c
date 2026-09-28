@@ -186,6 +186,7 @@ static uint32_t tick_cb(void)
 }
 
 static lv_display_t *s_disp;
+static lv_indev_t *s_ptr;   /* --tap/--hold's finger, below */
 static void *s_buf;
 
 /* A fresh display of this size, every render: a render harness is asked for
@@ -203,6 +204,8 @@ static void display_open(int w, int h, int dpi, const char *shape)
     s_rgb = calloc((size_t) w * h, 3);
     s_buf = malloc((size_t) w * h * (LV_COLOR_DEPTH / 8));
 
+    if (s_ptr) lv_indev_delete(s_ptr);   /* bound to the display that goes next */
+    s_ptr = NULL;
     if (s_disp) lv_display_delete(s_disp);
     s_disp = lv_display_create(w, h);
     lv_display_set_flush_cb(s_disp, flush_cb);
@@ -520,6 +523,93 @@ static int64_t press_and_release(int64_t now)
     return now;
 }
 
+/* --tap / --hold ID@MS[,ID@MS...]: a finger down on that node's centre at
+ * that tick and up again, through a real pointer indev - LVGL's own hit
+ * test picks what takes it. A tap's click lands at MS; a hold's long press
+ * LONG_PRESS ms later. @req UI-66 */
+#define MAX_TOUCHES 8
+static struct touch { const char *id; size_t len; int64_t ms; lv_event_code_t code; } s_touch[MAX_TOUCHES];
+static int s_n_touch;
+
+static void touch_parse(const char *spec, lv_event_code_t code)
+{
+    for (const char *p = spec; p && *p && s_n_touch < MAX_TOUCHES; ) {
+        const char *at = strchr(p, '@'), *comma = strchr(p, ',');
+        if (!at) break;
+        s_touch[s_n_touch++] = (struct touch) { p, (size_t) (at - p), atoll(at + 1), code };
+        p = comma ? comma + 1 : NULL;
+    }
+}
+
+static lv_obj_t *find_id(lv_obj_t *o, const char *id, size_t len)
+{
+    const char *have = (const char *) lv_obj_get_user_data(o);
+    if (have && strlen(have) == len && !strncmp(have, id, len)) return o;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        lv_obj_t *f = find_id(lv_obj_get_child(o, i), id, len);
+        if (f) return f;
+    }
+    return NULL;
+}
+
+#define LONG_PRESS (CONFIG_LV_INDEV_DEF_LONG_PRESS_TIME + 16)
+static lv_point_t s_ptr_at;
+static bool s_ptr_down;
+
+static void ptr_read(lv_indev_t *indev, lv_indev_data_t *d)
+{
+    (void) indev;
+    d->point = s_ptr_at;
+    d->state = s_ptr_down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+}
+
+/* Read only when a touch says so, never on LVGL's own timer: the tick of every event is ours. */
+static void ptr_open(void)
+{
+    if (!s_ptr) {
+        s_ptr = lv_indev_create();
+        lv_indev_set_type(s_ptr, LV_INDEV_TYPE_POINTER);
+        lv_indev_set_read_cb(s_ptr, ptr_read);
+        lv_indev_set_mode(s_ptr, LV_INDEV_MODE_EVENT);
+    }
+    lv_indev_set_display(s_ptr, s_disp);
+}
+
+static int64_t touch_one(int64_t now, const struct touch *t)
+{
+    lv_obj_t *o = find_id(lv_screen_active(), t->id, t->len);
+    if (!o) {
+        fprintf(stderr, "render_harness: no node '%.*s' to touch\n", (int) t->len, t->id);
+        return now;
+    }
+    lv_area_t a;
+    lv_obj_get_coords(o, &a);
+    s_ptr_at = (lv_point_t) { (a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2 };
+    ptr_open();
+    s_ptr_down = true;
+    lv_indev_read(s_ptr);
+    if (t->code == LV_EVENT_LONG_PRESSED) {
+        now = pump_ms(now, now + LONG_PRESS);
+        lv_indev_read(s_ptr);
+    }
+    s_ptr_down = false;
+    lv_indev_read(s_ptr);
+    return now;
+}
+
+/* Every touch before --tick, in order; returns the clock where it leaves it. */
+static int64_t touch_all(int64_t now)
+{
+    for (;;) {
+        int k = -1;
+        for (int i = 0; i < s_n_touch; i++)
+            if (s_touch[i].ms >= 0 && s_touch[i].ms < s_tick_ms && (k < 0 || s_touch[i].ms < s_touch[k].ms)) k = i;
+        if (k < 0) return now;
+        now = touch_one(pump_ms(now, s_touch[k].ms), &s_touch[k]);
+        s_touch[k].ms = -1;
+    }
+}
+
 /* --state array step `i`, --step-ms after the one before it. */
 static esp_err_t render_step(const char *doc_json, int i, lumilang_report_t *rep, int64_t *now)
 {
@@ -562,7 +652,7 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
 
     /* Settled is 1000 ms - past the end of every role in lumilang-tools/packages/lumilangcheck/motion.json.
      * The clock is ours, so the frame at a --tick is reproducible. @req UI-35 */
-    pump_ms(press_and_release(now), s_tick_ms);
+    pump_ms(touch_all(press_and_release(now)), s_tick_ms);
     lv_refr_now(s_disp);
 
     dither_apply(s_rgb, w, h, display);
@@ -591,6 +681,7 @@ static void usage(void)
         "                      [--step-ms MS]  (a --state array's steps MS apart)\n"
         "                      [--press ID[,ID...]]  (held down from the first frame)\n"
         "                      [--release MS]  (the pressed ids let go at MS)\n"
+        "                      [--tap ID@MS[,...]] [--hold ID@MS[,...]]  (a click / long press at MS)\n"
         "                      [--dump FILE.json]  (the laid-out tree, flat, parent-linked)\n"
         "       render_harness --serve PORT [--assets DIR]\n");
 }
@@ -966,6 +1057,14 @@ static int parse_arg_group2(const char *a, int i, int argc, char **argv,
     return -1;
 }
 
+/* @req UI-66 */
+static int parse_arg_touch(const char *a, int i, int argc, char **argv)
+{
+    if (!strcmp(a, "--tap") && i + 1 < argc)     { touch_parse(argv[i + 1], LV_EVENT_CLICKED); return i + 1; }
+    if (!strcmp(a, "--hold") && i + 1 < argc)    { touch_parse(argv[i + 1], LV_EVENT_LONG_PRESSED); return i + 1; }
+    return -1;
+}
+
 int main(int argc, char **argv)
 {
     /* Guarantee the compiled default theme regardless of the caller's shell:
@@ -986,6 +1085,7 @@ int main(int argc, char **argv)
         const char *a = argv[i];
         int j = parse_arg_group1(a, i, argc, argv, &args);
         if (j < 0) j = parse_arg_group2(a, i, argc, argv, &args);
+        if (j < 0) j = parse_arg_touch(a, i, argc, argv);
         if (j < 0) { usage(); return 2; }
         i = j;
     }

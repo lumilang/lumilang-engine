@@ -403,6 +403,20 @@ def test_ease_slots(fail):
         fail(f"lumilangcheck.js says EASE_SLOTS is {checked}, the renderer {m.group(1)}")
 
 
+def test_trig_slots(fail):
+    """UI-66 - motion.json's animate.slots is the renderer's LUMILANG_TRIG_SLOTS, and lumilangcheck's."""
+    m = re.search(r'#define\s+LUMILANG_TRIG_SLOTS\s+(\d+)', "\n".join(p.read_text() for p in LUMILANG_SRC))
+    assert m, "the renderer no longer defines LUMILANG_TRIG_SLOTS the way this test reads"
+    slots = json.loads((SCHEMA.parent / "motion.json").read_text())["animate"]["slots"]
+    if slots != int(m.group(1)) or lumilangcheck_value("fc.TRIG_SLOTS") != slots:
+        fail(f"animate slots: motion.json {slots}, the renderer {m.group(1)}, lumilangcheck {lumilangcheck_value('fc.TRIG_SLOTS')}")
+    fonts = ROOT / "panel" / "main" / "theme" / "lumilang_fonts.h"
+    faces = {r: int(px) for r, px in re.findall(r"extern lv_font_t lumilang_([a-z_]+)_(\d+);", fonts.read_text())}
+    font_px = json.loads((SCHEMA.parent / "motion.json").read_text())["animate"]["font_px"]
+    if faces != font_px:
+        fail(f"motion.json animate.font_px {font_px} is not the panel's faces {faces} (lumilang_fonts.h)")
+
+
 def test_log_numbers(fail):
     """DEV-15: every renderer log goes through LUMILOG(), numbered once, and decodes."""
     r = subprocess.run([sys.executable, str(ROOT / "tools" / "lumilanglog.py"), "check"],

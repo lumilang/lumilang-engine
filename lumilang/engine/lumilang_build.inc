@@ -1322,6 +1322,7 @@ static void build_text(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
 {
     lumiv_t txt = P(c, node, LUMIK_TEXT);
     if (!lumiv_ok(txt)) return;
+    if (lumiv_is_pick(txt)) txt = trig_pick(c, o, node, txt, t == LUMIVV_LABEL);   /* @req UI-66 */
     lumiv_t sv = lumiv_is_obj(txt) ? bound(c, txt) : txt;
     bool has_str = lumiv_is_str(sv);
     /* LVGL copies the text, so a stack buffer is its whole lifetime. */
@@ -2160,6 +2161,7 @@ static lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pfl
     apply_gesture(c, o, node);
     apply_motion(c, o, node);
     apply_press_motion(c, o, node);
+    trig_node(c, o, node);
 
     /* NOTHING BELOW MAY WRITE A STYLE TO `o`. */
     batch_finish(o);
