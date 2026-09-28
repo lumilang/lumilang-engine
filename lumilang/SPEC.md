@@ -1477,5 +1477,6 @@ fold against the viewport the document actually got.
 ## 13. Authoring for the budget
 
 Moved to `BUDGET.md`, whole: what a document *costs*, rule by rule, with the
-measurement behind each and which of them `lumilangcheck` decides. Everything
-above this line is what a document *means*.
+measurement behind each and which of them `lumilangcheck` decides; the docs'
+`?page=efficient` budgets a whole screen. Everything above this line is what
+a document *means*.

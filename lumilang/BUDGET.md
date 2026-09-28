@@ -4,7 +4,8 @@
 imposes on it; this file is what a document *costs*. Every mistake below
 renders correctly — no picture, tree dump or post-render report tells an
 author which document they wrote. **The audience is whoever writes a
-`.lumi.json`, including the server that generates one.**
+`.lumi.json`, including the server that generates one**; the docs'
+`?page=efficient` sums it per screen.
 
 **What binds.** **36–47 KB of free internal DRAM** with Wi-Fi up `[esp32s3,
 measured]`, plus a separate **96 KB LVGL pool**, also internal DRAM, with a
@@ -78,12 +79,12 @@ change on a recordable document calls only the setters whose values moved:
 The patched render moves the LVGL pool by **exactly zero** bytes; a rebuild
 moves it by 56–80.
 
-**Four constructs take a document off that path for every render, all
-visible in the file**: an `each` anywhere; a `layers` array; a verb bound out
-of the state (`{"on":{"tap":{"emit":{"$":…}}}}`); more than **32** bound
-properties (the renderer's recording table). A fifth — **a conditional
-resolving differently**, a bound `hidden` or a conditional style — costs the
-full rebuild only on the render where it *flips*.
+**Three constructs take a document off that path for every render, all
+visible in the file**: an `each` anywhere; a `layers` array; more than
+**256** bound properties (the renderer's recording table, #1122). A fourth —
+**a conditional resolving differently**, a bound `hidden`, a conditional
+style or a verb bound out of the state (`{"on":{"tap":{"emit":{"$":…}}}}`) —
+costs the full rebuild only on the render where it *flips*.
 
 Bind the value that changes. A row that appears and disappears twice a second
 is a rebuild twice a second; the same row with a bound `text` is 30,218
