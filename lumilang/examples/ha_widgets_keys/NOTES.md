@@ -23,8 +23,8 @@ timer.
 
 ## What it costs
 
-Measured directly: 29,586 B live / 39,569 B at its peak of this document's
-own memory, plus 54,168 B used / 55,080 B at its high-water mark of LVGL's
+Measured directly: 29,990 B live / 39,944 B at its peak of this document's
+own memory, plus 54,216 B used / 55,128 B at its high-water mark of LVGL's
 shared pool.
 
 ## Look at

@@ -18,8 +18,8 @@ white, side by side on a wide panel and one under the other on a small one.
 
 ## What it costs
 
-Measured directly: 21,293 B live / 26,598 B at its peak of this document's
-own memory, plus 26,632 B used / 28,848 B at its high-water mark of LVGL's
+Measured directly: 21,766 B live / 27,143 B at its peak of this document's
+own memory, plus 26,648 B used / 28,864 B at its high-water mark of LVGL's
 shared pool.
 
 ## Look at

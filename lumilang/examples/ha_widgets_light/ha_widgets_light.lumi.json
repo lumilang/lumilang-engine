@@ -3,7 +3,15 @@
   "id": "ha_widgets_light",
   "components": {
     "light_card": {
-      "params": { "name": null, "back": null, "tone": "heat", "unit": "%" },
+      "params": {
+        "name": null,
+        "back": null,
+        "tone": "heat",
+        "unit": "%",
+        "lo": 0,
+        "hi": 100,
+        "step": 1
+      },
       "root": {
         "type": "col",
         "width": "fill",
@@ -85,7 +93,17 @@
                     "gap": "0.3mm",
                     "align": "center",
                     "children": [
-                      { "type": "label", "style": { "font": "numeral" }, "text": { "$": "v" } },
+                      {
+                        "type": "label",
+                        "style": { "font": "numeral" },
+                        "text": {
+                          "$": "v",
+                          "min": { "param": "lo" },
+                          "max": { "param": "hi" },
+                          "step": { "param": "step" }
+                        },
+                        "text_align": "end"
+                      },
                       {
                         "type": "label",
                         "class": "note",

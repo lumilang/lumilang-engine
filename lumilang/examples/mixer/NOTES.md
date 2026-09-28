@@ -46,8 +46,8 @@ and the meter climbs into its yellow and red cells.
 
 ## What it costs
 
-Measured directly: 19,038 B live / 21,465 B at its peak of this document's
-own memory, plus 23,280 B used / 25,032 B at its own high-water mark of
+Measured directly: 19,038 B live / 22,227 B at its peak of this document's
+own memory, plus 23,336 B used / 25,088 B at its own high-water mark of
 LVGL's shared pool. Drawn every 33 ms with the fader at 0 dB, the meter
 costs 1.3% of a 160 MHz core, and 0.24% with it at the bottom, where nothing
 moves: counted instructions on a desktop build at one per cycle, an estimate

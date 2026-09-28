@@ -105,18 +105,19 @@ def _styles():
 # --------------------------------------------------------------------- head
 
 def _header():
-    def stat(cap_txt, val_txt, val_s="cap", gone=()):
+    def stat(cap_txt, val_txt, reserve, val_s="cap", gone=()):
+        # reserve: the widest reading, so the header does not re-centre as it changes
         node = {"type": "row", "height": "hug", "gap": "0.6mm", "align": "center",
-                "children": [cap(cap_txt), cap(val_txt, s=val_s)]}
+                "children": [cap(cap_txt), cap(val_txt, s=val_s, reserve=reserve, text_align="end")]}
         if gone:
             node["when"] = gone_on(*gone)
         return node
 
-    return {"type": "row", "align": "center", "gap": "1.8mm", "children": [
+    return {"type": "row", "align": "center", "gap": "1.2mm", "children": [
         {"type": "label", "style": {"font": "icon", "color": "fg"}, "text": "\ue5c6"},
         {"type": "label", "class": "title_lbl", "text": "Heat pump"},
-        stat("outside", {"$": "outside_txt"}, "c_cool"),
-        {**stat("inside", {"$": "inside_txt"}),
+        stat("outside", {"$": "outside_txt"}, "-88.8°", "c_cool"),
+        {**stat("inside", {"$": "inside_txt"}, "88.8°"),
          "when": gone_below_wide()},
         {"type": "spacer"},
         cap({"$": "time_txt"}),
@@ -188,7 +189,7 @@ def _curve_card():
                  "points": [[0, 22], [19, 31], [38, 40], [57, 53],
                             [76, 66], [100, 79]]},
                 {"type": "row", "justify": "space_between",
-                 "children": [cap("−10° out"), cap("+16° out")]},
+                 "children": [cap("-10° out"), cap("+16° out")]},
                 {"type": "row", "justify": "space_between", "children": [
                     cap({"$": "wants_txt"}),
                     cap({"$": "running_txt"}, s="c_heat"),
@@ -256,7 +257,7 @@ def _controls():
          "text": "Curve", "hidden": True,
          "when": {"regular": {"hidden": False}, "wide": {"hidden": True}},
          "on": {"tap": {"emit": "curve"}}},
-        {"type": "button", "id": "down", "class": "ctrl", "width": "9mm", "text": "−",
+        {"type": "button", "id": "down", "class": "ctrl", "width": "9mm", "text": "-",
          "hidden": True,
          "when": {"regular": {"hidden": False}, "wide": {"hidden": False}},
          "on": {"tap": {"emit": "setpoint.down"}}},
@@ -365,7 +366,7 @@ def build_doc():
 # Heating, matching heatpump-800x480.html / heatpump-480x320.html exactly.
 STATE = {
     "mode": 1, "mode_txt": "Heating",
-    "outside_txt": "−2.0°", "inside_txt": "20.8°",
+    "outside_txt": "-2.0°", "inside_txt": "20.8°",
     "time_txt": "14:22",
     "elapsed_txt": "42 min · 20.8 → 21.0°",
     "kw_in_txt": "0.94", "kw_out_txt": "3.2 kW of heat",
@@ -375,7 +376,7 @@ STATE = {
     "flow_temp": 1, "return_temp": 0,
     "target": 44,
     "cop": 3, "cop_txt": "3.4", "cop_today_txt": "today 3.1",
-    "curve_caption_txt": "what −2.0° out asks for",
+    "curve_caption_txt": "what -2.0° out asks for",
     "wants_txt": "wants 44.3°", "running_txt": "running 42.1°",
     "setpoint_txt": "21.0°",
     "daysum_txt": "3 defrosts · 11 starts",

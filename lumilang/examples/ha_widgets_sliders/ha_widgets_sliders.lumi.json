@@ -50,7 +50,18 @@
                 "width": "fill",
                 "gap": "0.5mm",
                 "children": [
-                  { "type": "label", "class": "note", "width": "hug", "text": { "$": "v" } },
+                  {
+                    "type": "label",
+                    "class": "note",
+                    "width": "hug",
+                    "text": {
+                      "$": "v",
+                      "min": { "param": "lo" },
+                      "max": { "param": "hi" },
+                      "step": { "param": "step" }
+                    },
+                    "text_align": "end"
+                  },
                   { "type": "label", "class": "note", "width": "hug", "text": { "param": "unit" } }
                 ]
               }

@@ -275,6 +275,29 @@ function testPercentAndGrow() {
   quiet("a col with no h inside a box must not warn");
 }
 
+/* @req UI-7: a bound number beside a sibling states its width and its decimals. */
+function testStableText() {
+  const num = { type: "label", text: { $: "sp" } };
+  const doc = { lumilang: 1, id: "t", root: { type: "box", drag: { x: { set: "sp", min: 16, max: 30, step: 0.5 } },
+    children: [{ type: "row", children: [num, { type: "label", text: "°C" }] }] } };
+  const p = () => problems(fc.checkStableText, doc);
+  if (!says(p(), "states no `step`")) fail("a text bound to a dragged key with no `step` must warn");
+  if (!says(p(), "width follows its value")) fail("a bound number beside a sibling with no reserve must warn");
+  num.text = { $: "sp", min: 16, max: 30, step: 0.5 };
+  if (p().length) fail("a binding stating min, max and step is stable and must not warn");
+  num.text = { $: "sp", step: 0.5 };
+  num.reserve = "30.0";
+  if (p().length) fail("a label with a `reserve` must not warn");
+  delete num.reserve;
+  num.width = "12mm";
+  if (p().length) fail("a label with a definite width must not warn");
+  doc.root = { type: "row", on: { tap: { set: { n: { expr: "n + 1" } } } },
+    children: [{ type: "label", text: { $: "n" } }, { type: "label", text: "x" }] };
+  if (!says(p(), "width follows its value")) fail("a key a `set` writes a number into is a bound number");
+  doc.root.children[0].text = { $: "name" };
+  if (p().length) fail("a text nothing says is a number must not warn");
+}
+
 /* @req UI-19: the grid rules read a node through its classes, including one a `when` swaps in. */
 function testClassRules() {
   const doc = { lumilang: 1, id: "t", classes: { gridded: { columns: 2 } },
@@ -555,7 +578,7 @@ function testShapeRules() {
 }
 
 const tests = [testImageRules, testShapeRules, testComponentRules, testSetRules, testDragRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
-  testRepeatRules, testPercentAndGrow, testClassRules, testLayerRules, testStyleDupRule, testFontRoles, testLineShapes, testCaseFiles,
+  testRepeatRules, testPercentAndGrow, testStableText, testClassRules, testLayerRules, testStyleDupRule, testFontRoles, testLineShapes, testCaseFiles,
   testSchemaDepth, testNodeDispatchRefusesUnknownKind, testModels, testSwipeRules, testShorthandAndExpressionFlags,
   testStructuredFindings, testExpressionContexts, testNames, testStates];
 for (const t of tests) {

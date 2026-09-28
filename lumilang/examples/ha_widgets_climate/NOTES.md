@@ -18,8 +18,8 @@ between round keys, the modes, and the fan and swing settings.
 
 ## What it costs
 
-Measured directly: 12,820 B live / 18,231 B at its peak of this document's
-own memory, plus 26,272 B used / 28,368 B at its high-water mark of LVGL's
+Measured directly: 13,164 B live / 18,600 B at its peak of this document's
+own memory, plus 26,288 B used / 28,384 B at its high-water mark of LVGL's
 shared pool.
 
 ## Look at

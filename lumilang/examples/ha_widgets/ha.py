@@ -180,8 +180,12 @@ def _unit():
     return _n("label", cls="note", width="hug", text={"param": "unit"})
 
 
-def _reading(key):
-    return [_n("row", _n("label", cls="note", width="hug", text={"$": key}), _unit(), width="fill", gap="0.5mm")]
+# The card's range and step: the number keeps its decimals and its width at every value (UI-7).
+VALUE = {"$": "v", "min": {"param": "lo"}, "max": {"param": "hi"}, "step": {"param": "step"}}
+
+
+def _reading():
+    return [_n("row", _n("label", cls="note", width="hug", text=VALUE, text_align="end"), _unit(), width="fill", gap="0.5mm")]
 
 
 def ctl_switch():
@@ -216,7 +220,7 @@ SLIDER = {"lo": 0, "hi": 100, "step": 1, "unit": "%", "lit": {"expr": "v > 0"}}
 
 
 def _slider_card(params, *keys):
-    return _tile(None, _reading("v"), {**SLIDER, **params}, [*keys, _slider()], "50%")
+    return _tile(None, _reading(), {**SLIDER, **params}, [*keys, _slider()], "50%")
 
 
 def ctl_slider():
@@ -236,7 +240,7 @@ def ctl_volume():
 
 def ctl_stepper():
     """-/+ keys step `v` on the panel, clamped to lo..hi, and report `set`; the card's line is the server's."""
-    value = _n("row", _n("label", style={"font": "label"}, text={"$": "v"}), _unit(),
+    value = _n("row", _n("label", style={"font": "label"}, text=VALUE, text_align="end"), _unit(),
                gap="0.3mm", width="hug", align="center")
     return _tile(None, _state(), {"lo": 0, "hi": 100, "step": 1, "unit": "", "lit": 1},
                  [_set_key("minus", "v", "clamp(v - step, lo, hi)", "set"), value,
@@ -331,7 +335,7 @@ def _marked(icon, **slider):
 
 
 def _cover(top):
-    return _tall(_reading("v"), SLIDER, top, _marked("blinds", **TILT))
+    return _tall(_reading(), SLIDER, top, _marked("blinds", **TILT))
 
 
 def tall_cover_keys():
@@ -344,8 +348,13 @@ def tall_cover_sliders():
     return _cover(_marked("cover"))
 
 
-def _setpoint(font="title"):
-    return _n("row", _n("label", style={"font": font}, text={"$": "v"}), _unit(), gap="0.3mm", align="center")
+def _setpoint(font="title", value=VALUE, **label):
+    return _n("row", _n("label", style={"font": font}, text=value, text_align="end", **label), _unit(), gap="0.3mm",
+              align="center")
+
+
+# The weather now: a server reading in whole degrees, two digits reserved; colder than -9 widens it.
+OUTSIDE = {"value": {"$": "v", "step": 1}, "reserve": "88"}
 
 
 def tall_climate():
@@ -406,7 +415,7 @@ def light_card():
                width="fill")
     root = _n("col", _bar(_power()), _n("row", standing, value, width="fill", height="fill", gap="4mm", align="center",
                                       justify="center"), width="fill", height="fill", min_height="36mm", gap="2mm")
-    return _card(root, tone="heat", unit="%")
+    return _card(root, tone="heat", unit="%", lo=0, hi=100, step=1)
 
 
 WHITE = {"background_color": "#ffa757", "gradient_to": "#dbe8ff", "border_radius": "1mm"}
@@ -456,7 +465,7 @@ def lamp():
                 _slider(key="hue", node_id="hue", lo=0, hi=360, step=1, verb="hue", paint=_rainbow()),
                 hidden={"expr": "more == 0"})
     # a stated height: in a grid, a card that hugs images measures short (#1110)
-    root = _panel(_line(*_head(_reading("v")), more, _power()), _slider(), hue,
+    root = _panel(_line(*_head(_reading()), more, _power()), _slider(), hue,
                   height={"expr": "more == 1 ? 31mm : 22mm"})
     return _comp(root, **{**PARAMS, **SLIDER})
 
@@ -467,7 +476,7 @@ def forecast_tile():
              _n("label", width="hug", text={"$": "range"}, style={"font": "caption"}), align="center", gap=0,
              width="fill", cls=[{"expr": "i == 0", "then": "today"}])
     days = _n("repeat", day, count=4, binding={"day": {"$": "days"}, "glyph": {"$": "glyphs"}, "range": {"$": "ranges"}})
-    now = _n("col", _n("label", cls="name", width="hug", text={"param": "name"}), _setpoint(),
+    now = _n("col", _n("label", cls="name", width="hug", text={"param": "name"}), _setpoint(**OUTSIDE),
              _n("label", cls="note", text={"$": "state"}), width="hug", gap=0)
     head = _n("row", _n("row", _glyph({"param": "icon"}, "bg"), cls="ico", checked=True, style=LIT), now, gap="1.5mm",
               align="center")
@@ -496,7 +505,7 @@ def weather_card():
     days = _n("repeat", row, count=5, binding={k: {"$": v} for k, v in (
         ("day", "days"), ("glyph", "glyphs"), ("low", "lows"), ("high", "highs"), ("lo", "lo"), ("hi", "hi"))})
     now = _n("row", _n("row", _glyph(ICON["weather"], "bg"), cls="ico", checked=True, style=LIT),
-             _setpoint("numeral"), _n("label", cls="note", text={"$": "state"}), gap="2mm", align="center")
+             _setpoint("numeral", **OUTSIDE), _n("label", cls="note", text={"$": "state"}), gap="2mm", align="center")
     return _bar_card(_panel(now, hours), _panel(days), scroll="y",
                      params={"tone": "warn", "unit": "°C", "lo_week": 0, "hi_week": 30})
 

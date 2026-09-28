@@ -54,7 +54,8 @@
                 "type": "label",
                 "id": "lvl_txt",
                 "style": { "font": "numeral" },
-                "text": { "$": "lvl" }
+                "text_align": "end",
+                "text": { "$": "lvl", "min": 0, "max": 100, "step": 5 }
               },
               {
                 "type": "label",

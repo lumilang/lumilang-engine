@@ -34,7 +34,8 @@ def build_doc():
                     {"type": "label", "id": "title", "style": {"font": "label", "color": "muted"},
                      "text": "Fill to"},
                     {"type": "row", "width": "hug", "gap": "0.5mm", "align": "end", "children": [
-                        {"type": "label", "id": "lvl_txt", "style": {"font": "numeral"}, "text": {"$": "lvl"}},
+                        {"type": "label", "id": "lvl_txt", "style": {"font": "numeral"}, "text_align": "end",
+                         "text": {"$": "lvl", "min": 0, "max": 100, "step": 5}},
                         {"type": "label", "id": "unit", "style": {"font": "title", "color": "muted"}, "text": "%"},
                     ]},
                 ]},

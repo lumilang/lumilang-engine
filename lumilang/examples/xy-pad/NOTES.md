@@ -16,8 +16,8 @@ A camera aim pad: one finger sets pan and tilt together.
 
 ## What it costs
 
-Measured directly: 3,238 B live / 5,097 B at its peak of this document's
-own memory, plus 11,920 B used / 12,912 B at its own high-water mark of
+Measured directly: 3,436 B live / 5,295 B at its peak of this document's
+own memory, plus 11,976 B used / 12,968 B at its own high-water mark of
 LVGL's shared pool.
 
 ## Look at

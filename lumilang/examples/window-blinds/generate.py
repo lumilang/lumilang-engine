@@ -80,8 +80,8 @@ def build_doc():
                  "children": [
                      {"type": "label", "id": "room", "class": "num", "grow": 1,
                       "text": "Living room"},
-                     {"type": "label", "class": "cap", "text": {"$": "tilt_txt"}},
-                     {"type": "label", "class": "num", "text": {"$": "pos_txt"}},
+                     {"type": "label", "class": "cap", "reserve": "90°", "text_align": "end", "text": {"$": "tilt_txt"}},
+                     {"type": "label", "class": "num", "reserve": "100%", "text_align": "end", "text": {"$": "pos_txt"}},
                  ]},
                 {"type": "col", "id": "stage", "width": "fill", "grow": 1, "gap": "2mm",
                  "children": [

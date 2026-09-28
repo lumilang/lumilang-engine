@@ -40,7 +40,13 @@
                     "gap": "0.3mm",
                     "align": "center",
                     "children": [
-                      { "type": "label", "style": { "font": "title" }, "text": { "$": "v" } },
+                      {
+                        "type": "label",
+                        "style": { "font": "title" },
+                        "text": { "$": "v", "step": 1 },
+                        "text_align": "end",
+                        "reserve": "88"
+                      },
                       {
                         "type": "label",
                         "class": "note",
@@ -190,7 +196,13 @@
                     "gap": "0.3mm",
                     "align": "center",
                     "children": [
-                      { "type": "label", "style": { "font": "numeral" }, "text": { "$": "v" } },
+                      {
+                        "type": "label",
+                        "style": { "font": "numeral" },
+                        "text": { "$": "v", "step": 1 },
+                        "text_align": "end",
+                        "reserve": "88"
+                      },
                       {
                         "type": "label",
                         "class": "note",

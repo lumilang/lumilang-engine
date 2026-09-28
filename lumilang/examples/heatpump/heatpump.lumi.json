@@ -76,7 +76,7 @@
           {
             "type": "row",
             "align": "center",
-            "gap": "1.8mm",
+            "gap": "1.2mm",
             "children": [
               { "type": "label", "style": { "font": "icon", "color": "fg" }, "text": "" },
               { "type": "label", "class": "title_lbl", "text": "Heat pump" },
@@ -87,7 +87,13 @@
                 "align": "center",
                 "children": [
                   { "type": "label", "class": "cap", "text": "outside" },
-                  { "type": "label", "class": "c_cool", "text": { "$": "outside_txt" } }
+                  {
+                    "type": "label",
+                    "class": "c_cool",
+                    "text": { "$": "outside_txt" },
+                    "reserve": "-88.8°",
+                    "text_align": "end"
+                  }
                 ]
               },
               {
@@ -97,7 +103,13 @@
                 "align": "center",
                 "children": [
                   { "type": "label", "class": "cap", "text": "inside" },
-                  { "type": "label", "class": "cap", "text": { "$": "inside_txt" } }
+                  {
+                    "type": "label",
+                    "class": "cap",
+                    "text": { "$": "inside_txt" },
+                    "reserve": "88.8°",
+                    "text_align": "end"
+                  }
                 ],
                 "when": {
                   "compact": { "hidden": true },
@@ -318,7 +330,7 @@
                         "id": "down",
                         "class": "ctrl",
                         "width": "9mm",
-                        "text": "−",
+                        "text": "-",
                         "hidden": true,
                         "when": { "regular": { "hidden": false }, "wide": { "hidden": false } },
                         "on": { "tap": { "emit": "setpoint.down" } }
@@ -377,7 +389,7 @@
                         "type": "row",
                         "justify": "space_between",
                         "children": [
-                          { "type": "label", "class": "cap", "text": "−10° out" },
+                          { "type": "label", "class": "cap", "text": "-10° out" },
                           { "type": "label", "class": "cap", "text": "+16° out" }
                         ]
                       },

@@ -62,6 +62,7 @@ static const uint16_t KNOWN_KINDS[LUMIK__COUNT] = {
     [LUMIK_POC_TREND] = K_LINE,
     [LUMIK_POINTS] = K_LINE | K_POLYGON,
     [LUMIK_RADIUS] = K_IMAGE,
+    [LUMIK_RESERVE] = K_LABEL,
     [LUMIK_ROTATE] = K_LINE | K_POLYGON,
     [LUMIK_ROUTE] = K_LINE,
     [LUMIK_SCALE_LABELS] = K_SCALE,
@@ -130,6 +131,7 @@ static const unsigned char CLASS_IDX1[LUMIK__COUNT] = {
     [LUMIK_TEXT_OVERFLOW] = 16,
     [LUMIK_MAX_LINES] = 17,
     [LUMIK_TEXT_ALIGN] = 18,
+    [LUMIK_RESERVE] = 19,
 };
 
 #endif /* LUMILANG_TABLES_H */

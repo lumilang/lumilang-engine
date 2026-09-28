@@ -83,12 +83,24 @@ otherwise:
 | `text_overflow` | `ellipsis` (default), `clip`, `wrap` | What happens past the box |
 | `max_lines` | 1..16, default 1 | Lines the label may take; more than one wraps |
 | `text_align` | `start` (default), `center`, `end` | Where the text sits in its box |
+| `reserve` | text, up to 32 characters | The box is at least as wide as this text, e.g. `"-88.8 °C"` |
 
 `max_lines` alone turns wrapping on; the box is capped at `max_lines` line-heights
 plus padding, so a bound string that grows never pushes siblings off the
 panel (a track title did). A `button` carries `text` too, centred; anything
 richer is children. An `arc` carries both: `text` centres in the ring,
 children are concentric rings (§5).
+
+A number keeps its place as it changes. Its binding's `step` fixes its
+decimals (`0.5`: 20 reads `20.0`; with none, a number prints its shortest
+form), and a binding with `min` and `max` reserves the wider of the two, as
+`reserve` does for any text. Digits are tabular (§5), so neither the label's
+alignment nor its siblings move; a value past the reserve widens the box
+rather than losing a digit. @req UI-7
+
+```json
+{ "type": "label", "text_align": "end", "text": { "$": "sp", "min": 16, "max": 30, "step": 0.5 } }
+```
 
 ## 3. Layout — how responsiveness actually works
 
@@ -330,7 +342,7 @@ patch (§4):
 ```
 width  height  min_width  min_height  max_width  max_height  grow  span
 gap  align  justify  wrap  columns
-max_lines  text_align  text_overflow  scroll  scroll_snap
+max_lines  text_align  text_overflow  reserve  scroll  scroll_snap
 ```
 
 and its own `when`, so a class carries its own breakpoints:
@@ -920,7 +932,8 @@ update is a few bytes. Any value property may be a **binding**:
 { "type": "box",    "hidden": { "$": "heating", "eq": 0 } }
 ```
 
-`{"$": "key"}` binds a state key. Comparison forms `eq`, `ne`, `gt`, `lt`, `ge`, `le`
+`{"$": "key"}` binds a state key; on a `text`, `min`, `max` and `step` format
+a number and reserve its width (§2). Comparison forms `eq`, `ne`, `gt`, `lt`, `ge`, `le`
 produce a boolean, for `hidden`, `disabled` and `checked`, which also take an
 expression: `"hidden": {"expr": "open == 0"}`. A bound `value`, `width`, `height`, `at` coordinate or
 `rotate`, or a repeat's `binding` entry, may also carry `ease` (§9).

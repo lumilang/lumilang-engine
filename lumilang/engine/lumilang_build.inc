@@ -1177,27 +1177,76 @@ static void build_scale(ctx_t *c, lv_obj_t *o, lumiv_t node)
 
 /* A label's own long-mode/line-clamp/align handling - split out of
  * build_text() below (lumilang_build.inc's own CCN gate). */
+/* A label's padding and border across one axis, which its text does not fill. */
+static int32_t label_chrome(lv_obj_t *o, bool across)
+{
+    return (across ? lv_obj_get_style_pad_left(o, LV_PART_MAIN) + lv_obj_get_style_pad_right(o, LV_PART_MAIN)
+                   : lv_obj_get_style_pad_top(o, LV_PART_MAIN) + lv_obj_get_style_pad_bottom(o, LV_PART_MAIN))
+         + 2 * lv_obj_get_style_border_width(o, LV_PART_MAIN);
+}
+
 /* `n` lines as the OBJECT's max height, chrome included: capped at a bare line
  * height, a padded label left DOTS no room and drew nothing. */
 static void label_max_lines(lv_obj_t *o, int32_t n)
 {
     const lv_font_t *f = lv_obj_get_style_text_font(o, LV_PART_MAIN);
     int32_t lh = lv_font_get_line_height(f) + lv_obj_get_style_text_line_space(o, LV_PART_MAIN);
-    int32_t chrome = lv_obj_get_style_pad_top(o, LV_PART_MAIN) +
-                     lv_obj_get_style_pad_bottom(o, LV_PART_MAIN) +
-                     2 * lv_obj_get_style_border_width(o, LV_PART_MAIN);
-    lv_obj_set_style_max_height(o, n * lh + chrome, LV_PART_MAIN);
+    lv_obj_set_style_max_height(o, n * lh + label_chrome(o, false), LV_PART_MAIN);
 }
 
-/* A label's bound text: a string as it is, a number as its shortest decimal
- * - a dragged 22.5 reads "22.5" while the finger is down. @req UI-57 */
+/* The decimals a binding's `step` shows (0.5 -> 1, 5 -> 0), or -1 with none. @req UI-7 */
+static int step_decimals(lumiv_t binding)
+{
+    lumiv_t s = lumiv_get(binding, LUMIK_STEP);
+    double st = lumiv_is_num(s) ? lumiv_dbl(s) : 0.0;
+    if (!(st > 0.0) || !isfinite(st)) return -1;
+    int d = 0;
+    while (d < 6 && fabs(st - round(st)) > 1e-9 * fmax(1.0, st)) { st *= 10.0; d++; }
+    return d;
+}
+
+/* A number at `dp` decimals, or its shortest decimal when `dp` < 0. */
+static void num_text(double v, int dp, char *buf, size_t cap)
+{
+    if (dp < 0) { snprintf(buf, cap, "%.6g", v); return; }
+    snprintf(buf, cap, "%.*f", dp, v);
+    if (buf[0] == '-' && !buf[1 + strspn(buf + 1, "0.")]) memmove(buf, buf + 1, strlen(buf));
+}
+
+/* A label's bound text: a string as it is, a number at its binding's `step` -
+ * a dragged value reads snapped while the finger is down. @req UI-7 @req UI-57 */
 static const char *label_text(lumiv_t v, lumiv_t binding, char *buf, size_t cap)
 {
     if (lumiv_is_str(v)) return lumiv_text(v, buf, cap);
     if (!lumiv_is_num(v)) return NULL;
-    if (drag_readout(binding, lumiv_dbl(v), buf, cap)) return buf;
-    snprintf(buf, cap, "%.6g", lumiv_dbl(v));
+    double d = lumiv_dbl(v);
+    int dp = step_decimals(binding);
+    if (drag_readout(binding, d, buf, cap)) {
+        if (dp < 0) return buf;
+        d = strtod(buf, NULL);
+    }
+    num_text(d, dp, buf, cap);
     return buf;
+}
+
+/* The width a label keeps at every value: `reserve`, else the wider end of a
+ * number bound with `min` and `max`. `buf` is free once LVGL copied the text. @req UI-7 */
+static void label_reserve(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t txt, char *buf, size_t cap)
+{
+    lumiv_t r = P(c, node, LUMIK_RESERVE), lo = lumiv_get(txt, LUMIK_MIN), hi = lumiv_get(txt, LUMIK_MAX);
+    bool ends = !lumiv_is_str(r) && lumiv_is_num(lo) && lumiv_is_num(hi);
+    if (!lumiv_is_str(r) && !ends) return;
+    const lv_font_t *f = lv_obj_get_style_text_font(o, LV_PART_MAIN);
+    int32_t ls = lv_obj_get_style_text_letter_space(o, LV_PART_MAIN);
+    int32_t w = 0;
+    for (int i = 0; i < (ends ? 2 : 1); i++) {
+        if (ends) num_text(lumiv_dbl(i ? hi : lo), step_decimals(txt), buf, cap);
+        else lumiv_text(r, buf, cap);
+        lv_point_t sz;
+        lv_text_get_size(&sz, buf, f, ls, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        if (sz.x > w) w = sz.x;
+    }
+    lv_obj_set_style_min_width(o, w + label_chrome(o, true), LV_PART_MAIN);
 }
 
 static void build_label_text(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t txt, const char *str)
@@ -1243,6 +1292,7 @@ static void build_text(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
     if (t == LUMIVV_LABEL) {
         str = label_text(sv, txt, tb, sizeof tb);
         build_label_text(c, o, node, txt, str);
+        label_reserve(c, o, node, txt, tb, sizeof tb);
     } else if (str) {
         /* The one place a child is positioned rather than flowed. */
         lv_obj_t *l = batch_rearm(lv_label_create(o));

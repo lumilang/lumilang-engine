@@ -1,7 +1,7 @@
 {
   "mode": 2,
   "mode_txt": "Defrost",
-  "outside_txt": "−2.0°",
+  "outside_txt": "-2.0°",
   "inside_txt": "20.8°",
   "time_txt": "14:22",
   "elapsed_txt": "6 min · defrosting",
@@ -19,7 +19,7 @@
   "cop": 3,
   "cop_txt": "3.4",
   "cop_today_txt": "today 3.1",
-  "curve_caption_txt": "what −2.0° out asks for",
+  "curve_caption_txt": "what -2.0° out asks for",
   "wants_txt": "wants 44.3°",
   "running_txt": "running 42.1°",
   "setpoint_txt": "21.0°",

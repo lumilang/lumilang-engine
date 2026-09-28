@@ -80,7 +80,8 @@
                 "type": "label",
                 "id": "sp_txt",
                 "style": { "font": "numeral" },
-                "text": { "$": "sp" }
+                "text_align": "end",
+                "text": { "$": "sp", "min": 16, "max": 30, "step": 0.5 }
               },
               {
                 "type": "label",

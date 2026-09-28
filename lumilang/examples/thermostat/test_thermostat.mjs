@@ -60,7 +60,7 @@ async function panel(sp) {
 const p = await panel(21.5);
 check(p.w.up && p.w.down, "the + and - keys are on the screen");
 const up = p.tap("up");
-check(up.shown === "22", `+ steps 21.5 to 22 in the tap's frame (${up.shown})`);
+check(up.shown === "22.0", `+ steps 21.5 to 22.0, at the step's one decimal, in the tap's frame (${up.shown})`);
 check(up.fev.length === 1 && up.fev[0].verb === "heat.setpoint" && up.fev[0].from === "sp" && up.fev[0].value === 22,
   `+ reports heat.setpoint 22 from sp (${JSON.stringify(up.fev)})`);
 const down = p.tap("down");
@@ -74,7 +74,7 @@ check(again.px === fresh.frame(50).px, "the tapped screen is the screen a server
 for (const [start, id, end] of [[29.5, "up", 30], [16.5, "down", 16]]) {
   const q = await panel(start);
   const first = q.tap(id), second = q.tap(id);
-  check(first.shown === String(end) && second.shown === String(end),
+  check(first.shown === end.toFixed(1) && second.shown === end.toFixed(1),
     `${id} from ${start} holds at ${end} (${first.shown}, ${second.shown})`);
   check(second.fev.length === 1 && second.fev[0].value === end, `and a tap at the end still reports ${end} (${JSON.stringify(second.fev)})`);
 }

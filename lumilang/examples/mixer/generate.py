@@ -50,20 +50,21 @@ def full(node):
     return {"width": "100%", "height": "100%", "at": CENTRE, **node}
 
 
-def readout(key):
+def readout(key, lo, hi):
     return {"type": "row", "gap": "0.5mm", "align": "end", "children": [
-        {"type": "label", "id": f"{key}_txt", "class": "reading", "text": {"$": key}},
+        {"type": "label", "id": f"{key}_txt", "class": "reading", "text_align": "end",
+         "text": {"$": key, "min": lo, "max": hi, "step": 0.5}},
         {"type": "label", "class": "unit", "text": "dB"}]}
 
 
-def channel(key, control, legend):
+def channel(key, lo, hi, control, legend):
     """A control with its reading above it, clear of the finger, and its legend below."""
-    parts = [readout(key), control, {"type": "label", "class": "legend", "text": legend}]
+    parts = [readout(key, lo, hi), control, {"type": "label", "class": "legend", "text": legend}]
     return dict(type="col", gap="1mm", align="center", children=parts)
 
 
 def knob():
-    return channel("gain", {"type": "box", "id": "eq_low", "width": "25mm", "height": "25mm", "padding": 0,
+    return channel("gain", EQ_LO, EQ_HI, {"type": "box", "id": "eq_low", "width": "25mm", "height": "25mm", "padding": 0,
          "drag": {**KNOB_TOUCH, "angle": {"set": "gain", "min": EQ_LO, "max": EQ_HI, "step": 0.5,
                             "min_angle": EQ_FROM, "max_angle": EQ_TO}},
          "on": {"drag_end": "eq.low"},
@@ -114,7 +115,7 @@ def fader():
                  "style": {"border_radius": "1mm"},
                  "children": [grip(22), index, grip(78)]})
     # padding: half the cap, so its centre reaches +10 and -60 without leaving the glass
-    return channel("fader", {
+    return channel("fader", F_LO, F_HI, {
         "type": "box", "id": "ch1", "width": "24mm", "height": "27mm", "padding": "3mm",
         "drag": {"y": {"set": "fader", "min": F_LO, "max": F_HI, "step": 0.5, "direction": "to_top"}},
         "on": {"drag_end": "fader.set"}, "children": kids}, "CH 1")

@@ -52,7 +52,8 @@ def build_doc():
                                 "states": {"dragging": {"background_color": "heat"}}}},
                      {"type": "row", "id": "readout", "gap": "0.5mm", "align": "start", "at": [50, 50],
                       "children": [
-                          {"type": "label", "id": "sp_txt", "style": {"font": "numeral"}, "text": {"$": "sp"}},
+                          {"type": "label", "id": "sp_txt", "style": {"font": "numeral"}, "text_align": "end",
+                           "text": {"$": "sp", "min": LO, "max": HI, "step": STEP}},
                           {"type": "label", "id": "unit", "style": {"font": "label", "color": "muted"}, "text": "°C"},
                       ]},
                  ]},

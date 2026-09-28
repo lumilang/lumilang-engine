@@ -23,7 +23,7 @@ def build_doc():
                     {"type": "label", "id": "title", "style": {"font": "title"}, "text": "Volume"},
                     {"type": "spacer"},
                     {"type": "label", "id": "vol_txt", "style": {"font": "title", "color": "accent"},
-                     "text": {"$": "vol"}},
+                     "text_align": "end", "text": {"$": "vol", "min": 0, "max": 100, "step": 1}},
                 ]},
                 # padding: the track reads the finger across its content box, so
                 # the thumb's centre never leaves the glass at 0 or 100

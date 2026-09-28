@@ -62,7 +62,8 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
   in the dump (150 if absent). TOUCH.md's numbers assume the bench
   geometries; other densities are SRV-6's problem — don't over-trust a green
   grade at an unusual density.
-- `glyphcheck.py` — every named glyph exists in the face that draws it. Needs
+- `glyphcheck.py` — every named glyph exists in the face that draws it, and
+  every generated face's digits share one advance (UI-11). Needs
   LVGL's cmaps (`LVGL_DIR`, seeded in every tinylab) and fails closed
   without them. CI runs it in `os-e2e`.
 - `theme.py` — the host half of the UI-11 colour derivation, byte-for-byte

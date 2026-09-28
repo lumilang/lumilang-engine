@@ -19,13 +19,15 @@
             "type": "label",
             "id": "pan_txt",
             "style": { "font": "label", "color": "muted" },
-            "text": { "$": "pan" }
+            "text_align": "end",
+            "text": { "$": "pan", "min": -90, "max": 90, "step": 1 }
           },
           {
             "type": "label",
             "id": "tilt_txt",
             "style": { "font": "label", "color": "muted" },
-            "text": { "$": "tilt" }
+            "text_align": "end",
+            "text": { "$": "tilt", "min": -45, "max": 45, "step": 1 }
           }
         ]
       },

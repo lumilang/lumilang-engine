@@ -13,8 +13,8 @@ behind an ellipsis key, its hue.
 
 ## What it costs
 
-Measured directly: 25,171 B live / 31,315 B at its peak of this document's
-own memory, plus 40,512 B used / 41,512 B at its high-water mark of LVGL's
+Measured directly: 25,671 B live / 31,751 B at its peak of this document's
+own memory, plus 40,576 B used / 41,576 B at its high-water mark of LVGL's
 shared pool.
 
 ## Look at

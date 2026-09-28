@@ -88,7 +88,13 @@
             "gap": "0.5mm",
             "align": "end",
             "children": [
-              { "type": "label", "id": "gain_txt", "class": "reading", "text": { "$": "gain" } },
+              {
+                "type": "label",
+                "id": "gain_txt",
+                "class": "reading",
+                "text_align": "end",
+                "text": { "$": "gain", "min": -12, "max": 12, "step": 0.5 }
+              },
               { "type": "label", "class": "unit", "text": "dB" }
             ]
           },
@@ -191,7 +197,13 @@
             "gap": "0.5mm",
             "align": "end",
             "children": [
-              { "type": "label", "id": "fader_txt", "class": "reading", "text": { "$": "fader" } },
+              {
+                "type": "label",
+                "id": "fader_txt",
+                "class": "reading",
+                "text_align": "end",
+                "text": { "$": "fader", "min": -60, "max": 10, "step": 0.5 }
+              },
               { "type": "label", "class": "unit", "text": "dB" }
             ]
           },

@@ -2,7 +2,8 @@
 # @req UI-11
 # @req UI-14
 """
-Every codepoint a document draws must exist in the face its role resolves to.
+Every codepoint a document draws must exist in the face its role resolves to,
+and every generated face draws its ten digits at one advance.
 
 The render checks prove determinism and grade tree dumps. A dump records that a
 label exists, carries font role `label`, and has text U+F015. It cannot record
@@ -46,14 +47,14 @@ class Refused(Exception):
 # ---------------------------------------------------------------- the faces
 
 # lv_font_conv writes one of four cmap forms. TINY means the glyph ids run
-# consecutively from glyph_id_start; FULL carries an offset list. Only the
-# codepoints matter here, and for those the pairs behave identically: FORMAT0
-# is a contiguous run from range_start, SPARSE is range_start plus each entry
-# of unicode_list.
+# consecutively from glyph_id_start; FULL carries an offset list. For the
+# codepoints the pairs behave identically: FORMAT0 is a contiguous run from
+# range_start, SPARSE is range_start plus each entry of unicode_list. Advances
+# are read through TINY's glyph ids only.
 _CMAP_ENTRY = re.compile(
     r"\.range_start\s*=\s*(\d+)\s*,\s*"
     r"\.range_length\s*=\s*(\d+)\s*,\s*"
-    r"\.glyph_id_start\s*=\s*\d+\s*,\s*"
+    r"\.glyph_id_start\s*=\s*(\d+)\s*,\s*"
     r"\.unicode_list\s*=\s*(NULL|[A-Za-z_][A-Za-z0-9_]*)\s*,\s*"
     r"\.glyph_id_ofs_list\s*=\s*(?:NULL|[A-Za-z_][A-Za-z0-9_]*)\s*,\s*"
     r"\.list_length\s*=\s*(\d+)\s*,\s*"
@@ -113,8 +114,28 @@ def strip_c_comments(src):
     return "".join(out)
 
 
+_ADV_W = re.compile(r"\.adv_w\s*=\s*(\d+)")
+
+
+def _cmap_offsets(path, rl, ulist, llen, kind, lists):
+    """One cmap entry's codepoints, as offsets from its range_start."""
+    if kind.startswith("FORMAT0"):
+        return range(rl)
+    if not kind.startswith("SPARSE"):
+        raise Refused(f"{path.name}: unknown cmap type {kind}")
+    if ulist == "NULL":
+        raise Refused(f"{path.name}: a SPARSE cmap with no unicode_list")
+    got = lists.get(ulist)
+    if got is None:
+        raise Refused(f"{path.name}: cmap names {ulist}, which is not in the file")
+    if len(got) != llen:
+        raise Refused(f"{path.name}: {ulist} has {len(got)} entries, "
+                      f"cmap says list_length {llen}")
+    return got
+
+
 def parse_font(path):
-    """(symbol, set-of-codepoints, line_height) from one lv_font_conv .c file."""
+    """(symbol, {codepoint: advance or None}, line_height) from one lv_font_conv .c file."""
     src = strip_c_comments(path.read_text(errors="replace"))
 
     lists = {}
@@ -122,25 +143,15 @@ def parse_font(path):
         vals = [v.strip() for v in body.replace("\n", " ").split(",") if v.strip()]
         lists[name] = [int(v, 0) for v in vals]
 
-    cps = set()
+    adv = [int(a) for a in _ADV_W.findall(src)]
+    cps = {}
     seen = 0
-    for rs, rl, ulist, llen, kind in _CMAP_ENTRY.findall(src):
+    for rs, rl, gid, ulist, llen, kind in _CMAP_ENTRY.findall(src):
         seen += 1
-        rs, rl, llen = int(rs), int(rl), int(llen)
-        if kind.startswith("FORMAT0"):
-            cps.update(range(rs, rs + rl))
-        elif kind.startswith("SPARSE"):
-            if ulist == "NULL":
-                raise Refused(f"{path.name}: a SPARSE cmap with no unicode_list")
-            got = lists.get(ulist)
-            if got is None:
-                raise Refused(f"{path.name}: cmap names {ulist}, which is not in the file")
-            if len(got) != llen:
-                raise Refused(f"{path.name}: {ulist} has {len(got)} entries, "
-                              f"cmap says list_length {llen}")
-            cps.update(rs + off for off in got)
-        else:
-            raise Refused(f"{path.name}: unknown cmap type {kind}")
+        rs, rl, gid, llen = int(rs), int(rl), int(gid), int(llen)
+        tiny = kind.endswith("TINY")
+        for k, off in enumerate(_cmap_offsets(path, rl, ulist, llen, kind, lists)):
+            cps[rs + off] = adv[gid + k] if tiny and gid + k < len(adv) else None
     if not seen:
         raise Refused(f"{path.name}: no lv_font_fmt_txt_cmap_t entries - "
                       f"this parser no longer understands lv_font_conv's output")
@@ -175,7 +186,7 @@ def load_faces(wanted):
             sym, cps, lh = parse_font(p)
         except Refused:
             continue                      # theme/lumilang_theme.c is not a face
-        faces[sym] = {"cps": cps, "line_height": lh, "path": p}
+        faces[sym] = {"cps": cps, "line_height": lh, "path": p, "generated": True}
 
     # The built-in faces are compiled by LVGL itself when sdkconfig asks for
     # them, so they are as real as the generated ones and a fallback may name
@@ -200,7 +211,7 @@ def load_faces(wanted):
             raise Refused(sym + " is named by the fallback chain and its source "
                           "is not reachable, so this check cannot say what it carries")
         s2, cps, lh = parse_font(fp)
-        faces[s2] = {"cps": cps, "line_height": lh, "path": fp}
+        faces[s2] = {"cps": cps, "line_height": lh, "path": fp, "generated": False}
     return faces
 
 
@@ -364,7 +375,7 @@ def walk_doc(doc, on_text, on_state_role):
             _style_fonts(styles, node["class"], here)
         roles = here if here else roles
 
-        for key in ("text", "label", "title"):
+        for key in ("text", "label", "title", "reserve"):
             v = node.get(key)
             where = f"{path}.{key}"
             if isinstance(v, str):
@@ -572,7 +583,7 @@ class Check:
         face = self.face_for(role)
         cps = set()
         for f in self.chains[face]:
-            cps |= self.faces[f]["cps"]
+            cps |= set(self.faces[f]["cps"])
         return cps
 
     def text(self, s, roles, where, what):
@@ -598,6 +609,14 @@ class Check:
                         + f", which has no glyph there.\n"
                         f"      LVGL draws a {self.faces[self.chains[face][0]]['line_height'] // 2} px "
                         f"hollow box (LV_USE_FONT_PLACEHOLDER).")
+
+    def tabular(self, face):
+        """A face whose ten digits do not share one advance: a changing number moves its row. @req UI-11"""
+        adv = {self.faces[face]["cps"].get(0x30 + d) for d in range(10)}
+        if len(adv) != 1 or None in adv:
+            self.bad.append(f"  {self.faces[face]['path'].name}: digits 0-9 advance "
+                            f"{sorted(a for a in adv if a is not None)} (1/16 px); a face's digits "
+                            f"must be tabular (pyftfeatfreeze -f tnum before lv_font_conv)")
 
     # -- the three kinds of document ------------------------------------
 
@@ -680,6 +699,9 @@ def describe(cp, symbols):
 
 
 def main(argv):
+    if "-h" in argv or "--help" in argv:
+        print(__doc__.strip())
+        return 0
     try:
         c = Check()
     except Refused as e:
@@ -702,13 +724,17 @@ def main(argv):
     probe.__dict__.update(c.__dict__)
     probe.bad, probe.checked = [], 0
     probe.text("\uE0FF", {"body"}, "selftest", "selftest")
-    if not probe.bad:
+    probe.tabular("lv_font_montserrat_14")
+    if len(probe.bad) != 2:
         print("glyphcheck: the self-test codepoint U+E0FF was reported as present "
-              "in hearth_body_17, which it is not. This check is not checking "
-              "anything and its pass means nothing.", file=sys.stderr)
+              "in hearth_body_17, or Montserrat 14's proportional digits as tabular, "
+              "and neither is so. This check is not checking anything and its pass "
+              "means nothing.", file=sys.stderr)
         return 2
 
     try:
+        for face in sorted(f for f, v in c.faces.items() if v["generated"] and 0x30 in v["cps"]):
+            c.tabular(face)
         c.lumilang_documents()
         c.os_screens()
         c.manifest_icons()
@@ -717,7 +743,7 @@ def main(argv):
         return 2
 
     if c.bad:
-        print(f"glyphcheck: {len(c.bad)} glyph(s) no face can draw.\n")
+        print(f"glyphcheck: {len(c.bad)} finding(s): a glyph no face can draw, or digits not tabular.\n")
         for b in c.bad:
             print(b + "\n")
         print("A missing glyph is not a blank. LVGL draws a hollow rectangle, and a\n"

@@ -92,7 +92,17 @@
                 "gap": "0.3mm",
                 "align": "center",
                 "children": [
-                  { "type": "label", "style": { "font": "title" }, "text": { "$": "v" } },
+                  {
+                    "type": "label",
+                    "style": { "font": "title" },
+                    "text": {
+                      "$": "v",
+                      "min": { "param": "lo" },
+                      "max": { "param": "hi" },
+                      "step": { "param": "step" }
+                    },
+                    "text_align": "end"
+                  },
                   { "type": "label", "class": "note", "width": "hug", "text": { "param": "unit" } }
                 ]
               },
@@ -216,7 +226,18 @@
                     "width": "fill",
                     "gap": "0.5mm",
                     "children": [
-                      { "type": "label", "class": "note", "width": "hug", "text": { "$": "v" } },
+                      {
+                        "type": "label",
+                        "class": "note",
+                        "width": "hug",
+                        "text": {
+                          "$": "v",
+                          "min": { "param": "lo" },
+                          "max": { "param": "hi" },
+                          "step": { "param": "step" }
+                        },
+                        "text_align": "end"
+                      },
                       {
                         "type": "label",
                         "class": "note",
@@ -366,7 +387,18 @@
                     "width": "fill",
                     "gap": "0.5mm",
                     "children": [
-                      { "type": "label", "class": "note", "width": "hug", "text": { "$": "v" } },
+                      {
+                        "type": "label",
+                        "class": "note",
+                        "width": "hug",
+                        "text": {
+                          "$": "v",
+                          "min": { "param": "lo" },
+                          "max": { "param": "hi" },
+                          "step": { "param": "step" }
+                        },
+                        "text_align": "end"
+                      },
                       {
                         "type": "label",
                         "class": "note",

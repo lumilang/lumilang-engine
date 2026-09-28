@@ -170,7 +170,17 @@
                 "width": "hug",
                 "align": "center",
                 "children": [
-                  { "type": "label", "style": { "font": "label" }, "text": { "$": "v" } },
+                  {
+                    "type": "label",
+                    "style": { "font": "label" },
+                    "text": {
+                      "$": "v",
+                      "min": { "param": "lo" },
+                      "max": { "param": "hi" },
+                      "step": { "param": "step" }
+                    },
+                    "text_align": "end"
+                  },
                   { "type": "label", "class": "note", "width": "hug", "text": { "param": "unit" } }
                 ]
               },

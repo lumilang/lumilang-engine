@@ -19,6 +19,9 @@ A thermostat: turn the ring round its centre, or tap + and -, to set
   ring's `drag_end` does, so the server hears one kind of message
   whichever control was used. At 16 or 30 a tap leaves the value where it
   is and reports it again.
+- **The number keeps its place.** The label's binding carries the range and
+  `step`, so it always shows one decimal and keeps the width of its widest
+  value; the unit beside it never moves.
 - **Everything reads one key.** The arc's `value`, the dot's `at` angle
   (the drag's mapping inverted) and the label all bind `sp`.
 - **The centre is a dead zone.** Within 5 mm of it (`zone.ring.inner`)
@@ -31,8 +34,8 @@ Holding a key does not repeat the step: tap once per half degree.
 
 ## What it costs
 
-Measured directly: 4,783 B live / 6,657 B at its peak of this document's
-own memory, plus 13,368 B used / 16,392 B at its own high-water mark of
+Measured directly: 4,961 B live / 6,835 B at its peak of this document's
+own memory, plus 13,408 B used / 16,432 B at its own high-water mark of
 LVGL's shared pool.
 
 ## Look at

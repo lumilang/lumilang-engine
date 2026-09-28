@@ -1030,6 +1030,7 @@
     "max_lines",
     "text_align",
     "text_overflow",
+    "reserve",
     "scroll",
     "scroll_snap",
     "states"

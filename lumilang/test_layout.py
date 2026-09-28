@@ -400,6 +400,15 @@ EACH_STATE = FIXTURES / "each_names.state.json"
 EACH_OFFSETS = (0, 400, 800, 1200)
 
 
+def bench_render(doc, state, *extra):
+    """One render of `doc` at the bench geometry, every pinned setting as render() pins it."""
+    return subprocess.run(
+        [sys.executable, str(HARNESS), "render", CARRIER, "--doc", str(doc), "--state", state,
+         "--size", "320x240", "--dpi", "150", "--shape", "rect", "--nav", "gesture",
+         "--scale", "1.0", "--tick", "1000", "--seed", "1", *extra],
+        capture_output=True, text=True, cwd=str(ROOT))
+
+
 def check_scrolled_each():
     """Every realised row of a scrolled `each` keeps its verb and its note."""
     report, runs = [], 0
@@ -408,13 +417,7 @@ def check_scrolled_each():
     want_note = json.loads(EACH_DOC.read_text())["root"]["children"][0] \
                     ["children"][0]["note"]
     for px in EACH_OFFSETS:
-        r = subprocess.run(
-            [sys.executable, str(HARNESS), "render", CARRIER,
-             "--doc", str(EACH_DOC), "--state", EACH_STATE.read_text(),
-             "--size", "320x240", "--dpi", "150", "--shape", "rect",
-             "--nav", "gesture", "--scale", "1.0", "--tick", "1000",
-             "--seed", "1", "--scroll", f"lst={px}"],
-            capture_output=True, text=True, cwd=str(ROOT))
+        r = bench_render(EACH_DOC, EACH_STATE.read_text(), "--scroll", f"lst={px}")
         if r.returncode != 0:
             report.append(f"each_names @ scroll {px}: render exited "
                           f"{r.returncode} - a crash here is the dangling "
@@ -438,6 +441,59 @@ def check_scrolled_each():
     return runs, report
 
 
+# A bound number swept through values of every length leaves every box where it
+# was: its decimals come from `step`, its width from `min`/`max` or `reserve`.
+STABLE_DOC = FIXTURES / "stable_text.lumi.json"
+STABLE_SWEEP = ((19.5, "19.5"), (20, "20.0"), (20.5, "20.5"), (-5, "-5.0"), (100, "100.0"))
+
+
+def check_stable_text():
+    """Every node's box, the swept labels' own included, is the same at every value. @req UI-7"""
+    report, first = [], None
+    for v, want in STABLE_SWEEP:
+        r = bench_render(STABLE_DOC, json.dumps({"t": v, "t_txt": f"{want} °C"}))
+        if r.returncode != 0:
+            report.append(f"stable_text @ {v}: render exited {r.returncode}\n{r.stderr.strip()[-400:]}")
+            continue
+        nodes = [json.loads(line[4:]) for line in r.stdout.splitlines() if line.startswith("@@W ")]
+        got = {w["name"]: w["text"] for w in nodes}
+        if got.get("num") != want:
+            report.append(f"stable_text @ {v}: num reads {got.get('num')!r}, wanted {want!r}")
+        boxes = [(label(w, i), tuple(w[k] for k in GEOM_KEYS)) for i, w in enumerate(nodes)]
+        if first is None:
+            first = (v, boxes)
+        elif [b[0] for b in boxes] != [b[0] for b in first[1]]:
+            report.append(f"stable_text @ {v}: the tree is not the one drawn at {first[0]}")
+        else:
+            report += [f"stable_text: {n} at {v} is x,y,w,h {b}, at {first[0]} {a}"
+                       for (n, a), (_, b) in zip(first[1], boxes) if a != b]
+    return len(STABLE_SWEEP), report
+
+
+def compare_all(docs, rendered):
+    """Every render against its committed dump: (changed, missing, report lines)."""
+    changed = missing = 0
+    report = []
+    for doc in docs:
+        for g in GEOMETRIES:
+            if (doc, g) not in rendered:
+                continue
+            got_panel, got = rendered[(doc, g)]
+            p = expected_path(doc, g)
+            where = f"{stem(doc)} @ {g.w}x{g.h} ({g.dpi} dpi, {g.shape})"
+            if not p.exists():
+                missing += 1
+                report.append(f"{where}\n    no expected dump committed "
+                              f"({p.relative_to(ROOT)}); --regen writes it")
+                continue
+            want_panel, want = parse(p.read_text())
+            lines = compare(want_panel, want, got_panel, got)
+            if lines:
+                changed += 1
+                report.append(where + "\n" + "\n".join(lines))
+    return changed, missing, report
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("pattern", nargs="?",
@@ -458,36 +514,20 @@ def main(argv=None):
         # Only on a full run: `test_layout.py align` is somebody narrowing to
         # one document, and a pair check that ran anyway would make the narrow
         # run slower than the whole suite.
-        n_eq, eq_bad = (0, []) if a.pattern else check_equivalence(tmp)
-        n_each, each_bad = (0, []) if a.pattern else check_scrolled_each()
+        if a.pattern:
+            (n_eq, eq_bad), (n_each, each_bad), (n_stable, stable_bad) = (0, []), (0, []), (0, [])
+        else:
+            (n_eq, eq_bad), (n_each, each_bad), (n_stable, stable_bad) = \
+                check_equivalence(tmp), check_scrolled_each(), check_stable_text()
     took = time.time() - t0
-
-    changed = missing = 0
-    report = []
-    for doc in docs:
-        for g in GEOMETRIES:
-            if (doc, g) not in rendered:
-                continue
-            got_panel, got = rendered[(doc, g)]
-            p = expected_path(doc, g)
-            where = (f"{stem(doc)} @ {g.w}x{g.h} "
-                     f"({g.dpi} dpi, {g.shape})")
-            if not p.exists():
-                missing += 1
-                report.append(f"{where}\n    no expected dump committed "
-                              f"({p.relative_to(ROOT)}); --regen writes it")
-                continue
-            want_panel, want = parse(p.read_text())
-            lines = compare(want_panel, want, got_panel, got)
-            if lines:
-                changed += 1
-                report.append(where + "\n" + "\n".join(lines))
+    changed, missing, report = compare_all(docs, rendered)
 
     n = len(rendered)
     print(f"layout: {len(docs)} document(s) x {len(GEOMETRIES)} geometries "
           f"= {n} render(s), {sum(len(v[1]) for v in rendered.values())} "
           f"nodes, {len(EQUIVALENT) if n_eq else 0} hoisted pair(s) over "
           f"{n_eq} geometry render(s), {n_each} scrolled each render(s), "
+          f"{n_stable} stable-text sweep render(s), "
           f"{took:.1f}s")
 
     if a.regen:
@@ -506,18 +546,13 @@ def main(argv=None):
         print("commit them beside the change that moved them.")
         return 1 if bad else 0
 
-    for line in report:
+    for line in report + bad + eq_bad + each_bad + stable_bad:
         print("\nFAIL " + line)
-    for line in bad:
-        print("\nFAIL " + line)
-    for line in eq_bad:
-        print("\nFAIL " + line)
-    for line in each_bad:
-        print("\nFAIL " + line)
-    if changed or missing or bad or eq_bad or each_bad:
+    if changed or missing or bad or eq_bad or each_bad or stable_bad:
         print(f"\n{changed} dump(s) differ, {missing} not committed, "
               f"{len(bad)} render(s) failed, {len(eq_bad)} hoisted-pair "
-              f"difference(s), {len(each_bad)} scrolled-each fault(s). If the "
+              f"difference(s), {len(each_bad)} scrolled-each fault(s), "
+              f"{len(stable_bad)} stable-text fault(s). If the "
               f"move is intended, `python3 lumilang/test_layout.py --regen` and "
               f"commit the diff — but a hoisted pair that differs is never "
               f"intended (the two documents are meant to be the same screen), "

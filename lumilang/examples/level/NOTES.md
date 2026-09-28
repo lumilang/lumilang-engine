@@ -15,8 +15,8 @@ A tank's fill level, set by dragging up and down the tank.
 
 ## What it costs
 
-Measured directly: 2,730 B live / 4,608 B at its peak of this document's
-own memory, plus 11,248 B used / 13,312 B at its own high-water mark of
+Measured directly: 2,832 B live / 4,710 B at its peak of this document's
+own memory, plus 11,304 B used / 13,360 B at its own high-water mark of
 LVGL's shared pool.
 
 ## Look at

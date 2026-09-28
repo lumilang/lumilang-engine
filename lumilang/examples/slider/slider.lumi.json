@@ -19,7 +19,8 @@
             "type": "label",
             "id": "vol_txt",
             "style": { "font": "title", "color": "accent" },
-            "text": { "$": "vol" }
+            "text_align": "end",
+            "text": { "$": "vol", "min": 0, "max": 100, "step": 1 }
           }
         ]
       },
