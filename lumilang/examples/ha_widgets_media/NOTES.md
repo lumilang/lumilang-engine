@@ -18,8 +18,8 @@ button and an input button.
 
 ## What it costs
 
-Measured directly: 19,959 B live / 28,584 B at its peak of this document's
-own memory, plus 46,560 B used / 48,080 B at its high-water mark of LVGL's
+Measured directly: 24,378 B live / 33,436 B at its peak of this document's
+own memory, plus 43,928 B used / 44,928 B at its high-water mark of LVGL's
 shared pool.
 
 ## Look at

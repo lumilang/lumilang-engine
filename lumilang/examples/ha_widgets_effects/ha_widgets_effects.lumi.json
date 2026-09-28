@@ -22,7 +22,14 @@
                 "class": "key",
                 "id": "back",
                 "on": { "tap": { "nav": { "param": "back" } } },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [
+                  {
+                    "type": "image",
+                    "src": "mdi:chevron-left",
+                    "alt": "chevron-left",
+                    "tint": "fg"
+                  }
+                ]
               },
               {
                 "type": "label",
@@ -49,7 +56,12 @@
                 "children": [
                   { "type": "label", "text": "Effect", "width": "18mm" },
                   { "type": "label", "class": "note", "text": { "$": "effect" } },
-                  { "type": "label", "text": "", "style": { "font": "icon" } }
+                  {
+                    "type": "image",
+                    "src": "mdi:chevron-right",
+                    "alt": "chevron-right",
+                    "tint": "fg"
+                  }
                 ]
               },
               {
@@ -64,7 +76,12 @@
                 "children": [
                   { "type": "label", "text": "Palette", "width": "18mm" },
                   { "type": "label", "class": "note", "text": { "$": "palette" } },
-                  { "type": "label", "text": "", "style": { "font": "icon" } }
+                  {
+                    "type": "image",
+                    "src": "mdi:chevron-right",
+                    "alt": "chevron-right",
+                    "tint": "fg"
+                  }
                 ]
               },
               {
@@ -79,7 +96,12 @@
                 "children": [
                   { "type": "label", "text": "Preset", "width": "18mm" },
                   { "type": "label", "class": "note", "text": { "$": "preset" } },
-                  { "type": "label", "text": "", "style": { "font": "icon" } }
+                  {
+                    "type": "image",
+                    "src": "mdi:chevron-right",
+                    "alt": "chevron-right",
+                    "tint": "fg"
+                  }
                 ]
               }
             ]
@@ -199,7 +221,7 @@
                 "class": "key",
                 "id": "done",
                 "on": { "tap": { "set": { "open": 0 }, "emit": "close" } },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [{ "type": "image", "src": "mdi:check", "alt": "check", "tint": "fg" }]
               }
             ]
           },
@@ -281,13 +303,11 @@
       "align": "center",
       "justify": "center",
       "background_color": "surface_2",
-      "color": "fg",
-      "font": "icon",
+      "when": { "compact": { "width": "7mm", "height": "7mm" } },
       "states": {
-        "checked": { "background_color": "accent_container", "color": "on_accent_container" },
+        "checked": { "background_color": "accent_container" },
         "pressed": { "background_color": "surface_3" }
-      },
-      "when": { "compact": { "width": "7mm", "height": "7mm" } }
+      }
     },
     "panel": {
       "background_color": "surface_1",

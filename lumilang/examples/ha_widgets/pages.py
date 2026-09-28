@@ -8,7 +8,33 @@ page ends in the `screen` domain's `tile_nav` to another, a card page has a
 back key. A page holds what LVGL's pool does, measured. A page's
 generate.py names it.
 """
+import base64
+import struct
+
 from ha import COMPONENTS, ICON, card_page, page
+
+
+def sample(kind, w, h):
+    """A made-up picture as an inline LVGL RGB565 image, what a server would send for a camera, a floor plan
+    or album art; a real panel gets an `https` link in the same key (PLG-95)."""
+    px = []
+    for y in range(h):
+        for x in range(w):
+            if kind == "porch":  # sky, a lawn, a door
+                c = (90 + y * 2, 140 + y, 200) if y < h * 0.55 else (70, 120 + (x * 7 + y * 3) % 30, 60)
+                c = (120, 70, 40) if w * 0.4 < x < w * 0.6 and h * 0.3 < y < h * 0.85 else c
+            elif kind == "plan":  # walls on paper
+                wall = x in (2, w - 3, w // 2) or y in (2, h - 3, h // 2)
+                c = (60, 60, 70) if wall and not (w // 2 - 3 < y < w // 2 + 3 and x == w // 2) else (235, 232, 222)
+            else:  # album art: a blue ramp with a pale disc
+                disc = (x - w / 2) ** 2 + (y - h / 2) ** 2 < (w / 4) ** 2
+                c = (220, 225, 240) if disc else (20 + x * 2, 40 + y * 2, 120 + x)
+            red, green, blue = (min(255, int(v)) for v in c)
+            px.append(red // 8 * 2048 + green // 4 * 32 + blue // 8)
+    # LVGL's 12-byte image header (magic, RGB565, flags, w, h, stride), then the pixels little-endian
+    head = struct.pack("<BBHHHHH", 0x19, 0x12, 0, w, h, w * 2, 0)
+    return {"data": base64.b64encode(head + struct.pack(f"<{len(px)}H", *px)).decode()}
+
 
 TILES, CARDS = (2, 3, 4), (1, 2, 2)
 # the scene, script and buttons both a tile page and a card page show
@@ -16,20 +42,20 @@ RUN = {"movie.state": "Scene", "night.state": "Script", "restart.state": "Press"
 
 # the first page's tiles and state, which the header page shows again
 ACTIONS = [
-    ("light", "kitchen", "tile", "Kitchen", "bulb", "heat", {"on_txt": "64 %"}),
-    ("switch", "coffee", "tile", "Coffee maker", "plug", "accent", {}),
-    ("scene", "movie", "tile_run", "Movie night", "couch", "accent", {}),
-    ("input_boolean", "guests", "tile", "Guest mode", "power", "accent", {}),
+    ("light", "kitchen", "tile", "Kitchen", "light", "heat", {"on_txt": "64 %"}),
+    ("switch", "coffee", "tile", "Coffee maker", "switch", "accent", {}),
+    ("scene", "movie", "tile_run", "Movie night", "scene", "accent", {}),
+    ("input_boolean", "guests", "tile", "Guest mode", "input_boolean", "accent", {}),
     ("fan", "fan", "tile", "Ceiling fan", "fan", "cool", {"on_txt": "Speed 2"}),
-    ("climate", "living", "tile", "Living room", "thermo", "heat",
+    ("climate", "living", "tile", "Living room", "climate", "heat",
      {"on_txt": "Heat 21.5 °C", "off_txt": "Off 19.8 °C"}),
-    ("media_player", "tv", "tile", "Television", "tv", "accent", {"on_txt": "Playing"}),
+    ("media_player", "tv", "tile", "Television", "media_player", "accent", {"on_txt": "Playing"}),
     ("lock", "front", "tile", "Front door", "lock", "ok", {"on_txt": "Locked", "off_txt": "Unlocked"}),
-    ("vacuum", "robot", "tile", "Robot", "house", "accent", {"on_txt": "Cleaning", "off_txt": "Docked"}),
-    ("cover", "garage", "tile", "Garage", "garage", "cool", {"on_txt": "Open", "off_txt": "Closed"}),
-    ("script", "night", "tile_run", "Good night", "moon", "accent", {}),
-    ("button", "restart", "tile_run", "Restart router", "power", "accent", {}),
-    ("input_button", "doorbell", "tile_run", "Ring chime", "bell", "accent", {}),
+    ("vacuum", "robot", "tile", "Robot", "vacuum", "accent", {"on_txt": "Cleaning", "off_txt": "Docked"}),
+    ("cover", "garage", "tile", "Garage", "cover", "cool", {"on_txt": "Open", "off_txt": "Closed"}),
+    ("script", "night", "tile_run", "Good night", "script", "accent", {}),
+    ("button", "restart", "tile_run", "Restart router", "button", "accent", {}),
+    ("input_button", "doorbell", "tile_run", "Ring chime", "button", "accent", {}),
 ]
 ACTION_STATE = {
     "kitchen.on": 1, "coffee.on": 0, "guests.on": 1, "fan.on": 1, "living.on": 1, "tv.on": 0,
@@ -40,53 +66,54 @@ ACTION_STATE = {
 PAGES = {
     "ha_widgets": (ACTIONS, ("more", "Readings", "ha_widgets_readings"), ACTION_STATE, TILES),
     "ha_widgets_readings": ([
-        ("sensor", "humid", "tile_info", "Humidity", "drop", "cool", {}),
-        ("binary_sensor", "window", "tile_info", "Window", "door", "danger", {}),
-        ("select", "washer", "tile_info", "Washer", "washer", "accent", {}),
-        ("input_select", "mode", "tile_info", "House mode", "list", "accent", {}),
-        ("number", "target", "tile_info", "Target humidity", "sliders", "accent", {}),
-        ("input_number", "wake", "tile_info", "Wake-up light", "sliders", "accent", {}),
-        ("weather", "weather", "tile_info", "Weather", "cloud_sun", "warn", {}),
+        ("sensor", "humid", "tile_info", "Humidity", "humidity", "cool", {}),
+        ("binary_sensor", "window", "tile_info", "Window", "window", "danger", {}),
+        ("select", "washer", "tile_info", "Washer", "select", "accent", {}),
+        ("input_select", "mode", "tile_info", "House mode", "select", "accent", {}),
+        ("number", "target", "tile_info", "Target humidity", "humidity", "accent", {}),
+        ("input_number", "wake", "tile_info", "Wake-up light", "number", "accent", {}),
+        ("weather", "weather", "tile_info", "Weather", "weather", "warn", {}),
         ("sun", "sun", "tile_info", "Sun", "sun", "warn", {}),
         ("timer", "oven", "tile_info", "Oven timer", "timer", "warn", {}),
-        ("person", "anna", "tile_info", "Anna", "house", "ok", {}),
-        ("alarm_control_panel", "alarm", "tile_info", "Alarm", "shield", "ok", {}),
+        ("person", "anna", "tile_info", "Anna", "person", "ok", {}),
+        ("alarm_control_panel", "alarm", "tile_info", "Alarm", "alarm", "ok", {}),
         ("camera", "porch", "tile_picture", "Porch camera", "camera", "accent", {}),
-        ("image", "map", "tile_picture", "Floor plan", "eye", "accent", {}),
+        ("image", "map", "tile_picture", "Floor plan", "image", "accent", {}),
     ], ("more", "Sliders", "ha_widgets_sliders"), {
         "humid.on": 0, "humid.state": "48 %", "window.on": 1, "window.state": "Open",
         "washer.on": 0, "washer.state": "Cotton 40", "mode.on": 0, "mode.state": "Home",
         "target.on": 0, "target.state": "45 %", "wake.on": 0, "wake.state": "20 min",
         "weather.on": 1, "weather.state": "Sunny 18 °C", "sun.on": 1, "sun.state": "Sets 20:41",
         "oven.on": 0, "oven.state": "4:32 left", "anna.on": 1, "anna.state": "Home",
-        "alarm.on": 1, "alarm.state": "Armed home",
+        "alarm.on": 1, "alarm.state": "Armed home", "porch.picture": sample("porch", 64, 48),
+        "map.picture": sample("plan", 48, 36),
     }, TILES),
     "ha_widgets_sliders": ([
-        ("light", "kitchen", "ctl_slider", "Kitchen", "bulb", "heat", {}),
-        ("switch", "coffee", "ctl_switch", "Coffee maker", "plug", "accent", {}),
-        ("input_boolean", "guests", "ctl_switch", "Guest mode", "power", "accent", {}),
-        ("light", "hall", "ctl_switch", "Hall", "bulb", "heat", {}),
+        ("light", "kitchen", "ctl_slider", "Kitchen", "light", "heat", {}),
+        ("switch", "coffee", "ctl_switch", "Coffee maker", "switch", "accent", {}),
+        ("input_boolean", "guests", "ctl_switch", "Guest mode", "input_boolean", "accent", {}),
+        ("light", "hall", "ctl_switch", "Hall", "light", "heat", {}),
         ("fan", "fan", "ctl_switch", "Ceiling fan", "fan", "cool", {}),
         ("fan", "bedfan", "ctl_slider", "Bedroom fan", "fan", "cool", {"step": 25}),
-        ("cover", "garage", "ctl_slider", "Garage", "garage", "cool", {}),
-        ("cover", "office", "ctl_slider", "Office slats", "sliders", "cool", {}),
-        ("number", "target", "ctl_slider", "Target humidity", "drop", "accent", {"lo": 30, "hi": 70, "step": 5}),
-        ("input_number", "wake", "ctl_slider", "Wake-up light", "clock", "accent",
+        ("cover", "garage", "ctl_slider", "Garage", "cover", "cool", {}),
+        ("cover", "office", "ctl_slider", "Office slats", "blinds", "cool", {}),
+        ("number", "target", "ctl_slider", "Target humidity", "humidity", "accent", {"lo": 30, "hi": 70, "step": 5}),
+        ("input_number", "wake", "ctl_slider", "Wake-up light", "number", "accent",
          {"lo": 5, "hi": 60, "step": 5, "unit": "min"}),
     ], ("more", "Keys", "ha_widgets_keys"), {
         "coffee.on": 0, "guests.on": 1, "hall.on": 1, "fan.on": 0, "kitchen.v": 64, "bedfan.v": 50,
         "garage.v": 30, "office.v": 45, "target.v": 45, "wake.v": 20,
     }, CARDS),
     "ha_widgets_keys": ([
-        ("climate", "living", "ctl_stepper", "Living room", "thermo", "heat",
+        ("climate", "living", "ctl_stepper", "Living room", "climate", "heat",
          {"lo": 7, "hi": 30, "step": 0.5, "unit": "°C"}),
-        ("select", "washer", "ctl_select", "Washer", "washer", "accent", {}),
-        ("number", "boiler", "ctl_stepper", "Hot water", "drop", "heat", {"lo": 40, "hi": 65, "unit": "°C"}),
-        ("input_number", "snooze", "ctl_stepper", "Snooze", "clock", "accent",
+        ("select", "washer", "ctl_select", "Washer", "select", "accent", {}),
+        ("number", "boiler", "ctl_stepper", "Hot water", "boiler", "heat", {"lo": 40, "hi": 65, "unit": "°C"}),
+        ("input_number", "snooze", "ctl_stepper", "Snooze", "number", "accent",
          {"lo": 5, "hi": 30, "step": 5, "unit": "min"}),
-        ("input_select", "mode", "ctl_select", "House mode", "list", "accent", {}),
-        ("vacuum", "robot", "keys_vacuum", "Robot", "house", "accent", {"on_txt": "Cleaning", "off_txt": "Docked"}),
-        ("cover", "gate", "keys_cover", "Gate", "garage", "cool", {"on_txt": "Moving", "off_txt": "Closed"}),
+        ("input_select", "mode", "ctl_select", "House mode", "select", "accent", {}),
+        ("vacuum", "robot", "keys_vacuum", "Robot", "vacuum", "accent", {"on_txt": "Cleaning", "off_txt": "Docked"}),
+        ("cover", "gate", "keys_cover", "Gate", "gate", "cool", {"on_txt": "Moving", "off_txt": "Closed"}),
         ("timer", "oven", "keys_timer", "Oven timer", "timer", "warn", {"on_txt": "Running", "off_txt": "4:32 left"}),
     ], ("more", "Media", "ha_widgets_media"), {
         "living.v": 21.5, "living.state": "Heating", "boiler.v": 55, "boiler.state": "Hot water",
@@ -95,8 +122,8 @@ PAGES = {
         "mode.options": ["Home", "Away", "Night", "Vacation"], "robot.on": 0, "gate.on": 0, "oven.on": 0,
     }, CARDS),
     "ha_widgets_media": ([
-        ("media_player", "tv", "ctl_volume", "Television", "tv", "accent", {}),
-        ("climate", "study", "ctl_modes", "Study", "thermo", "heat", {}),
+        ("media_player", "tv", "ctl_volume", "Television", "media_player", "accent", {}),
+        ("climate", "study", "ctl_modes", "Study", "climate", "heat", {}),
         ("media_player", "speaker", "keys_media", "Kitchen speaker", "speaker", "accent",
          {"on_txt": "Playing", "off_txt": "Paused"}),
         *[(d, i, "ctl_run", n, g, t, e) for d, i, c, n, g, t, e in ACTIONS if c == "tile_run"],
@@ -104,9 +131,9 @@ PAGES = {
         "tv.v": 35, "tv.muted": 0, "speaker.on": 1, "study.mode": 1, "study.state": "Heat", **RUN,
     }, CARDS),
     "ha_widgets_tall": ([
-        ("cover", "blind", "tall_cover_keys", "Living blind", "sliders", "cool", {}),
-        ("climate", "living", "tall_climate", "Living room", "thermo", "heat", {"card": "ha_widgets_climate"}),
-        ("cover", "awning", "tall_cover_sliders", "Awning", "sun", "cool", {}),
+        ("cover", "blind", "tall_cover_keys", "Living blind", "blinds", "cool", {}),
+        ("climate", "living", "tall_climate", "Living room", "climate", "heat", {"card": "ha_widgets_climate"}),
+        ("cover", "awning", "tall_cover_sliders", "Awning", "awning", "cool", {}),
     ], ("more", "Lights", "ha_widgets_light"), {
         "living.v": 21.5, "living.mode": 1, "living.state": "Heating", "blind.v": 60, "blind.t": 45,
         "blind.on": 0, "awning.v": 30, "awning.t": 50,
@@ -133,26 +160,26 @@ PAGES = {
         **{f"pick.n{k}": n for k, n in enumerate(("Solid", "Blink", "Breathe", "Rainbow", "Fireworks", "Twinkle"))},
     }, None),
     "ha_widgets_group": ([
-        ("light", "left", "lamp", "Left", "bulb", "heat", {}),
-        ("light", "right", "lamp", "Right", "bulb", "heat", {}),
-        ("light", "hall", "lamp", "Hall", "bulb", "heat", {}),
-        ("light", "stairs", "lamp", "Stairs", "bulb", "heat", {}),
+        ("light", "left", "lamp", "Left", "light", "heat", {}),
+        ("light", "right", "lamp", "Right", "light", "heat", {}),
+        ("light", "hall", "lamp", "Hall", "light", "heat", {}),
+        ("light", "stairs", "lamp", "Stairs", "light", "heat", {}),
     ], ("more", "Actions", "ha_widgets"), {
         "left.v": 70, "left.on": 1, "left.more": 1, "left.hue": 40, "right.v": 40, "right.on": 1, "right.more": 0, "right.hue": 200,
         "hall.v": 0, "hall.on": 0, "hall.more": 0, "hall.hue": 0, "stairs.v": 25, "stairs.on": 1,
         "stairs.more": 0, "stairs.hue": 120,
     }, CARDS),
     "ha_widgets_weather": ([
-        ("weather", "here", "forecast_tile", "Home", "cloud_sun", "warn", {}),
+        ("weather", "here", "forecast_tile", "Home", "weather", "warn", {}),
         ("weather", "wx", "weather_card", "Weather", None, None, {"back": "ha_widgets_readings"}),
     ], None, {
         "here.v": 18, "here.state": "Partly cloudy", "here.days": ["Today", "Tue", "Wed", "Thu"],
-        "here.glyphs": [ICON["cloud_sun"], ICON["rain"], ICON["sun"], ICON["cloud_sun"]], "here.ranges": ["18° 9°", "14° 8°", "21° 11°", "19° 10°"],
+        "here.glyphs": [ICON["weather"], ICON["rain"], ICON["sun"], ICON["weather"]], "here.ranges": ["18° 9°", "14° 8°", "21° 11°", "19° 10°"],
         "wx.v": 18, "wx.state": "Partly cloudy, feels like 16 °C",
         "wx.hours": ["13:00", "14:00", "15:00", "16:00", "17:00", "18:00"],
-        "wx.hour_glyphs": [ICON["cloud_sun"], ICON["cloud_sun"], ICON["sun"], ICON["sun"], ICON["cloud_sun"], ICON["moon"]],
+        "wx.hour_glyphs": [ICON["weather"], ICON["weather"], ICON["sun"], ICON["sun"], ICON["weather"], ICON["night"]],
         "wx.hour_temps": ["18°", "19°", "19°", "18°", "16°", "14°"],
-        "wx.days": ["Today", "Tue", "Wed", "Thu", "Fri"], "wx.glyphs": [ICON["cloud_sun"], ICON["rain"], ICON["sun"], ICON["cloud_sun"], ICON["rain"]],
+        "wx.days": ["Today", "Tue", "Wed", "Thu", "Fri"], "wx.glyphs": [ICON["weather"], ICON["rain"], ICON["sun"], ICON["weather"], ICON["rain"]],
         "wx.lows": ["9°", "8°", "11°", "10°", "7°"], "wx.highs": ["18°", "14°", "21°", "19°", "16°"],
         "wx.lo": [9, 8, 11, 10, 7], "wx.hi": [18, 14, 21, 19, 16],
     }, None),
@@ -160,11 +187,11 @@ PAGES = {
         ("media_player", "tv", "media_card", "Living room TV", None, None, {"back": "ha_widgets"}),
     ], None, {
         "tv.title": "Blue in Green", "tv.artist": "Miles Davis, Kind of Blue", "tv.pos": 124, "tv.dur": 337,
-        "tv.elapsed": "2:04", "tv.total": "5:37", "tv.on": 1, "tv.muted": 0, "tv.v": 35,
+        "tv.elapsed": "2:04", "tv.total": "5:37", "tv.art": sample("art", 48, 48), "tv.on": 1, "tv.muted": 0, "tv.v": 35,
     }, None),
     "ha_widgets_camera": ([
         ("camera", "porch", "camera_view", "Porch camera", None, None, {"back": "ha_widgets_readings"}),
-    ], None, {"porch.stamp": "12:04:31"}, None),
+    ], None, {"porch.stamp": "12:04:31", "porch.cam": sample("porch", 64, 48)}, None),
     "ha_widgets_history": ([
         ("sensor", "humid", "history_view", "Humidity", None, None, {"back": "ha_widgets_readings", "lo": 30, "hi": 70}),
     ], None, {
@@ -181,7 +208,7 @@ PAGES = {
     ], None, {"alarm.want": 1, "alarm.code": 0, "alarm.len": 0, "alarm.state": "Disarmed, enter the code"}, None),
     "ha_widgets_header": (ACTIONS[:4], ("more", "Settings", "ha_widgets_settings"), {
         **{k: v for k, v in ACTION_STATE.items() if k.split(".")[0] in ("kitchen", "coffee", "movie", "guests")},
-        "top.glyphs": [ICON["car"], ICON["house"], ICON["list"], ICON["bell"], ICON["calendar"], ICON["list"], ICON["flame"], ICON["drop"]],
+        "top.glyphs": [ICON[k] for k in ("away", "zone", "counter", "event", "datetime", "text", "boiler", "humidifier")],
         "top.texts": ["Anna away", "2 home", "Visitors 3", "Doorbell 5 min ago", "Wake 07:00", "Buy milk",
                       "Water 55 °C", "Humidifier 45 %"],
         "alert.up": 0, "alert.title": "Someone at the door", "alert.message": "The doorbell rang at 12:04.",

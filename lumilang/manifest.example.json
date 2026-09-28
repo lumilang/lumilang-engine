@@ -942,6 +942,41 @@
       "w": 24,
       "h": 24,
       "cf": "A8"
+    },
+    "mdi:image": {
+      "w": 24,
+      "h": 24,
+      "cf": "A8"
+    },
+    "mdi:format-list-bulleted": {
+      "w": 24,
+      "h": 24,
+      "cf": "A8"
+    },
+    "mdi:ray-vertex": {
+      "w": 24,
+      "h": 24,
+      "cf": "A8"
+    },
+    "mdi:map-marker-radius": {
+      "w": 24,
+      "h": 24,
+      "cf": "A8"
+    },
+    "mdi:form-textbox": {
+      "w": 24,
+      "h": 24,
+      "cf": "A8"
+    },
+    "mdi:eye-check": {
+      "w": 24,
+      "h": 24,
+      "cf": "A8"
+    },
+    "mdi:calendar-clock": {
+      "w": 24,
+      "h": 24,
+      "cf": "A8"
     }
   },
   "image_formats": [

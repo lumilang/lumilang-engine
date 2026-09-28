@@ -21,10 +21,23 @@
             "type": "row",
             "class": "ico",
             "checked": { "expr": "lit" },
-            "style": {
-              "states": { "checked": { "background_color": { "param": "tone" }, "color": "bg" } }
-            },
-            "children": [{ "type": "label", "text": { "param": "icon" } }]
+            "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+            "children": [
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "fg",
+                "hidden": { "expr": "lit" }
+              },
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "bg",
+                "hidden": { "expr": "lit == 0" }
+              }
+            ]
           },
           {
             "type": "col",
@@ -109,10 +122,23 @@
             "type": "row",
             "class": "ico",
             "checked": { "expr": "lit" },
-            "style": {
-              "states": { "checked": { "background_color": { "param": "tone" }, "color": "bg" } }
-            },
-            "children": [{ "type": "label", "text": { "param": "icon" } }]
+            "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+            "children": [
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "fg",
+                "hidden": { "expr": "lit" }
+              },
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "bg",
+                "hidden": { "expr": "lit == 0" }
+              }
+            ]
           },
           {
             "type": "col",
@@ -149,9 +175,7 @@
                 "style": {
                   "border_radius": "3mm",
                   "background_color": "surface_3",
-                  "states": {
-                    "checked": { "background_color": { "param": "tone" }, "color": "bg" }
-                  }
+                  "states": { "checked": { "background_color": { "param": "tone" } } }
                 },
                 "children": [
                   {
@@ -169,7 +193,13 @@
       }
     },
     "tile_nav": {
-      "params": { "icon": "", "name": null, "tone": "accent", "lit": 0, "to": null },
+      "params": {
+        "icon": "mdi:chevron-right",
+        "name": null,
+        "tone": "accent",
+        "lit": 0,
+        "to": null
+      },
       "root": {
         "type": "row",
         "class": "tile",
@@ -179,10 +209,23 @@
             "type": "row",
             "class": "ico",
             "checked": { "expr": "lit" },
-            "style": {
-              "states": { "checked": { "background_color": { "param": "tone" }, "color": "bg" } }
-            },
-            "children": [{ "type": "label", "text": { "param": "icon" } }]
+            "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+            "children": [
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "fg",
+                "hidden": { "expr": "lit" }
+              },
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "bg",
+                "hidden": { "expr": "lit == 0" }
+              }
+            ]
           },
           {
             "type": "col",
@@ -215,8 +258,6 @@
       "align": "center",
       "justify": "center",
       "background_color": "surface_3",
-      "color": "fg",
-      "font": "icon",
       "when": { "compact": { "width": "6.5mm", "height": "6.5mm" } }
     },
     "name": { "font": "label", "width": "fill" },
@@ -237,44 +278,68 @@
         "gap": "2mm",
         "scroll": "y",
         "children": [
-          { "type": "ctl_slider", "id": "kitchen", "name": "Kitchen", "icon": "", "tone": "heat" },
+          {
+            "type": "ctl_slider",
+            "id": "kitchen",
+            "name": "Kitchen",
+            "icon": "mdi:lightbulb",
+            "tone": "heat"
+          },
           {
             "type": "ctl_switch",
             "id": "coffee",
             "name": "Coffee maker",
-            "icon": "",
+            "icon": "mdi:toggle-switch-variant",
             "tone": "accent"
           },
           {
             "type": "ctl_switch",
             "id": "guests",
             "name": "Guest mode",
-            "icon": "",
+            "icon": "mdi:toggle-switch-outline",
             "tone": "accent"
           },
-          { "type": "ctl_switch", "id": "hall", "name": "Hall", "icon": "", "tone": "heat" },
-          { "type": "ctl_switch", "id": "fan", "name": "Ceiling fan", "icon": "", "tone": "cool" },
+          {
+            "type": "ctl_switch",
+            "id": "hall",
+            "name": "Hall",
+            "icon": "mdi:lightbulb",
+            "tone": "heat"
+          },
+          {
+            "type": "ctl_switch",
+            "id": "fan",
+            "name": "Ceiling fan",
+            "icon": "mdi:fan",
+            "tone": "cool"
+          },
           {
             "type": "ctl_slider",
             "id": "bedfan",
             "name": "Bedroom fan",
-            "icon": "",
+            "icon": "mdi:fan",
             "tone": "cool",
             "step": 25
           },
-          { "type": "ctl_slider", "id": "garage", "name": "Garage", "icon": "", "tone": "cool" },
+          {
+            "type": "ctl_slider",
+            "id": "garage",
+            "name": "Garage",
+            "icon": "mdi:garage",
+            "tone": "cool"
+          },
           {
             "type": "ctl_slider",
             "id": "office",
             "name": "Office slats",
-            "icon": "",
+            "icon": "mdi:blinds-horizontal",
             "tone": "cool"
           },
           {
             "type": "ctl_slider",
             "id": "target",
             "name": "Target humidity",
-            "icon": "",
+            "icon": "mdi:water-percent",
             "tone": "accent",
             "lo": 30,
             "hi": 70,
@@ -284,7 +349,7 @@
             "type": "ctl_slider",
             "id": "wake",
             "name": "Wake-up light",
-            "icon": "",
+            "icon": "mdi:ray-vertex",
             "tone": "accent",
             "lo": 5,
             "hi": 60,

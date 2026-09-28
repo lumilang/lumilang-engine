@@ -12,14 +12,15 @@ volume.
 - **Parts that are already components.** The key row is the one the media
   card on another page uses, and the volume row the same mute key and
   slider; each reports with this card's own id, `tv.play_pause`, `tv.set`.
-- **A frame for the art.** The album art is an empty bordered frame with a
-  glyph, holding the picture's place until the format draws images. On a
-  compact panel it gives way, and the rest scrolls.
+- **Album art as a bound image.** The art is an `image` bound to `art`,
+  the key the server fills with its link; here an inline sample, cropped to
+  the column by `fit: cover`. On a compact panel it gives way, and the rest
+  scrolls.
 
 ## What it costs
 
-Measured directly: 12,192 B live / 16,872 B at its peak of this document's
-own memory, plus 21,960 B used / 23,368 B at its high-water mark of LVGL's
+Measured directly: 19,250 B live / 24,239 B at its peak of this document's
+own memory, plus 21,528 B used / 22,392 B at its high-water mark of LVGL's
 shared pool.
 
 ## Look at

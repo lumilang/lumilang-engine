@@ -8,10 +8,10 @@
         "name": null,
         "tone": "accent",
         "lit": { "expr": "mode > 0" },
-        "m0": "",
-        "m1": "",
-        "m2": "",
-        "m3": ""
+        "m0": "mdi:power",
+        "m1": "mdi:fire",
+        "m2": "mdi:snowflake",
+        "m3": "mdi:fan"
       },
       "root": {
         "type": "row",
@@ -21,10 +21,23 @@
             "type": "row",
             "class": "ico",
             "checked": { "expr": "lit" },
-            "style": {
-              "states": { "checked": { "background_color": { "param": "tone" }, "color": "bg" } }
-            },
-            "children": [{ "type": "label", "text": { "param": "icon" } }]
+            "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+            "children": [
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "fg",
+                "hidden": { "expr": "lit" }
+              },
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "bg",
+                "hidden": { "expr": "lit == 0" }
+              }
+            ]
           },
           {
             "type": "col",
@@ -48,7 +61,9 @@
                 "id": "m0",
                 "on": { "tap": { "set": { "mode": 0 }, "emit": "mode" } },
                 "checked": { "expr": "mode == 0" },
-                "children": [{ "type": "label", "text": { "param": "m0" } }]
+                "children": [
+                  { "type": "image", "src": { "param": "m0" }, "alt": "icon", "tint": "fg" }
+                ]
               },
               {
                 "type": "row",
@@ -56,7 +71,9 @@
                 "id": "m1",
                 "on": { "tap": { "set": { "mode": 1 }, "emit": "mode" } },
                 "checked": { "expr": "mode == 1" },
-                "children": [{ "type": "label", "text": { "param": "m1" } }]
+                "children": [
+                  { "type": "image", "src": { "param": "m1" }, "alt": "icon", "tint": "fg" }
+                ]
               },
               {
                 "type": "row",
@@ -64,7 +81,9 @@
                 "id": "m2",
                 "on": { "tap": { "set": { "mode": 2 }, "emit": "mode" } },
                 "checked": { "expr": "mode == 2" },
-                "children": [{ "type": "label", "text": { "param": "m2" } }]
+                "children": [
+                  { "type": "image", "src": { "param": "m2" }, "alt": "icon", "tint": "fg" }
+                ]
               },
               {
                 "type": "row",
@@ -72,7 +91,9 @@
                 "id": "m3",
                 "on": { "tap": { "set": { "mode": 3 }, "emit": "mode" } },
                 "checked": { "expr": "mode == 3" },
-                "children": [{ "type": "label", "text": { "param": "m3" } }],
+                "children": [
+                  { "type": "image", "src": { "param": "m3" }, "alt": "icon", "tint": "fg" }
+                ],
                 "when": { "compact": { "hidden": true } }
               }
             ]
@@ -90,10 +111,23 @@
             "type": "row",
             "class": "ico",
             "checked": { "expr": "lit" },
-            "style": {
-              "states": { "checked": { "background_color": { "param": "tone" }, "color": "bg" } }
-            },
-            "children": [{ "type": "label", "text": { "param": "icon" } }]
+            "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+            "children": [
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "fg",
+                "hidden": { "expr": "lit" }
+              },
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "bg",
+                "hidden": { "expr": "lit == 0" }
+              }
+            ]
           },
           {
             "type": "col",
@@ -116,7 +150,7 @@
                 "class": "key",
                 "id": "run",
                 "on": { "tap": "run" },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [{ "type": "image", "src": "mdi:play", "alt": "play", "tint": "fg" }]
               }
             ]
           }
@@ -142,10 +176,23 @@
             "type": "row",
             "class": "ico",
             "checked": { "expr": "lit" },
-            "style": {
-              "states": { "checked": { "background_color": { "param": "tone" }, "color": "bg" } }
-            },
-            "children": [{ "type": "label", "text": { "param": "icon" } }]
+            "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+            "children": [
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "fg",
+                "hidden": { "expr": "lit" }
+              },
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "bg",
+                "hidden": { "expr": "lit == 0" }
+              }
+            ]
           },
           {
             "type": "col",
@@ -178,8 +225,20 @@
                 "on": { "tap": { "set": { "muted": { "expr": "1 - muted" } }, "emit": "mute" } },
                 "checked": { "expr": "muted" },
                 "children": [
-                  { "type": "label", "text": "", "hidden": { "expr": "muted" } },
-                  { "type": "label", "text": "", "hidden": { "expr": "muted == 0" } }
+                  {
+                    "type": "image",
+                    "src": "mdi:volume-high",
+                    "alt": "volume-high",
+                    "tint": "fg",
+                    "hidden": { "expr": "muted" }
+                  },
+                  {
+                    "type": "image",
+                    "src": "mdi:volume-off",
+                    "alt": "volume-off",
+                    "tint": "fg",
+                    "hidden": { "expr": "muted == 0" }
+                  }
                 ]
               },
               {
@@ -240,10 +299,23 @@
             "type": "row",
             "class": "ico",
             "checked": { "expr": "lit" },
-            "style": {
-              "states": { "checked": { "background_color": { "param": "tone" }, "color": "bg" } }
-            },
-            "children": [{ "type": "label", "text": { "param": "icon" } }]
+            "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+            "children": [
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "fg",
+                "hidden": { "expr": "lit" }
+              },
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "bg",
+                "hidden": { "expr": "lit == 0" }
+              }
+            ]
           },
           {
             "type": "col",
@@ -277,7 +349,14 @@
                 "class": "key",
                 "id": "previous",
                 "on": { "tap": "previous" },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [
+                  {
+                    "type": "image",
+                    "src": "mdi:skip-previous",
+                    "alt": "skip-previous",
+                    "tint": "fg"
+                  }
+                ]
               },
               {
                 "type": "row",
@@ -286,8 +365,20 @@
                 "on": { "tap": { "set": { "on": { "expr": "1 - on" } }, "emit": "play_pause" } },
                 "checked": { "expr": "on" },
                 "children": [
-                  { "type": "label", "text": "", "hidden": { "expr": "on" } },
-                  { "type": "label", "text": "", "hidden": { "expr": "on == 0" } }
+                  {
+                    "type": "image",
+                    "src": "mdi:play",
+                    "alt": "play",
+                    "tint": "fg",
+                    "hidden": { "expr": "on" }
+                  },
+                  {
+                    "type": "image",
+                    "src": "mdi:pause",
+                    "alt": "pause",
+                    "tint": "fg",
+                    "hidden": { "expr": "on == 0" }
+                  }
                 ]
               },
               {
@@ -295,7 +386,9 @@
                 "class": "key",
                 "id": "next",
                 "on": { "tap": "next" },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [
+                  { "type": "image", "src": "mdi:skip-next", "alt": "skip-next", "tint": "fg" }
+                ]
               }
             ]
           }
@@ -303,7 +396,13 @@
       }
     },
     "tile_nav": {
-      "params": { "icon": "", "name": null, "tone": "accent", "lit": 0, "to": null },
+      "params": {
+        "icon": "mdi:chevron-right",
+        "name": null,
+        "tone": "accent",
+        "lit": 0,
+        "to": null
+      },
       "root": {
         "type": "row",
         "class": "tile",
@@ -313,10 +412,23 @@
             "type": "row",
             "class": "ico",
             "checked": { "expr": "lit" },
-            "style": {
-              "states": { "checked": { "background_color": { "param": "tone" }, "color": "bg" } }
-            },
-            "children": [{ "type": "label", "text": { "param": "icon" } }]
+            "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+            "children": [
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "fg",
+                "hidden": { "expr": "lit" }
+              },
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "bg",
+                "hidden": { "expr": "lit == 0" }
+              }
+            ]
           },
           {
             "type": "col",
@@ -349,8 +461,6 @@
       "align": "center",
       "justify": "center",
       "background_color": "surface_3",
-      "color": "fg",
-      "font": "icon",
       "when": { "compact": { "width": "6.5mm", "height": "6.5mm" } }
     },
     "name": { "font": "label", "width": "fill" },
@@ -362,13 +472,11 @@
       "align": "center",
       "justify": "center",
       "background_color": "surface_2",
-      "color": "fg",
-      "font": "icon",
+      "when": { "compact": { "width": "7mm", "height": "7mm" } },
       "states": {
-        "checked": { "background_color": "accent_container", "color": "on_accent_container" },
+        "checked": { "background_color": "accent_container" },
         "pressed": { "background_color": "surface_3" }
-      },
-      "when": { "compact": { "width": "7mm", "height": "7mm" } }
+      }
     }
   },
   "root": {
@@ -386,13 +494,25 @@
         "gap": "2mm",
         "scroll": "y",
         "children": [
-          { "type": "ctl_volume", "id": "tv", "name": "Television", "icon": "", "tone": "accent" },
-          { "type": "ctl_modes", "id": "study", "name": "Study", "icon": "", "tone": "heat" },
+          {
+            "type": "ctl_volume",
+            "id": "tv",
+            "name": "Television",
+            "icon": "mdi:television",
+            "tone": "accent"
+          },
+          {
+            "type": "ctl_modes",
+            "id": "study",
+            "name": "Study",
+            "icon": "mdi:thermostat",
+            "tone": "heat"
+          },
           {
             "type": "keys_media",
             "id": "speaker",
             "name": "Kitchen speaker",
-            "icon": "",
+            "icon": "mdi:speaker",
             "tone": "accent",
             "on_txt": "Playing",
             "off_txt": "Paused"
@@ -401,22 +521,28 @@
             "type": "ctl_run",
             "id": "movie",
             "name": "Movie night",
-            "icon": "",
+            "icon": "mdi:palette",
             "tone": "accent"
           },
-          { "type": "ctl_run", "id": "night", "name": "Good night", "icon": "", "tone": "accent" },
+          {
+            "type": "ctl_run",
+            "id": "night",
+            "name": "Good night",
+            "icon": "mdi:script-text",
+            "tone": "accent"
+          },
           {
             "type": "ctl_run",
             "id": "restart",
             "name": "Restart router",
-            "icon": "",
+            "icon": "mdi:gesture-tap-button",
             "tone": "accent"
           },
           {
             "type": "ctl_run",
             "id": "doorbell",
             "name": "Ring chime",
-            "icon": "",
+            "icon": "mdi:gesture-tap-button",
             "tone": "accent"
           },
           { "type": "tile_nav", "id": "more", "name": "Tall cards", "to": "ha_widgets_tall" }

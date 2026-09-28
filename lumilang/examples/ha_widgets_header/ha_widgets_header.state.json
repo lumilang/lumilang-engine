@@ -4,14 +4,14 @@
   "guests.on": 1,
   "movie.state": "Scene",
   "top.glyphs": [
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    ""
+    "mdi:account-arrow-right",
+    "mdi:map-marker-radius",
+    "mdi:counter",
+    "mdi:eye-check",
+    "mdi:calendar-clock",
+    "mdi:form-textbox",
+    "mdi:water-boiler",
+    "mdi:air-humidifier"
   ],
   "top.texts": [
     "Anna away",

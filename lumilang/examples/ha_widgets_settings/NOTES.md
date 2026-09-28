@@ -14,8 +14,8 @@ and a restart.
 
 ## What it costs
 
-Measured directly: 12,578 B live / 17,430 B at its peak of this document's own memory,
-plus 22,288 B used / 23,488 B at its high-water mark of LVGL's shared pool.
+Measured directly: 12,898 B live / 17,737 B at its peak of this document's own memory,
+plus 21,944 B used / 23,080 B at its high-water mark of LVGL's shared pool.
 
 ## Look at
 

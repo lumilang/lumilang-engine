@@ -21,7 +21,14 @@
                 "type": "row",
                 "id": "back",
                 "on": { "tap": { "nav": { "param": "back" } } },
-                "children": [{ "type": "label", "text": "" }],
+                "children": [
+                  {
+                    "type": "image",
+                    "src": "mdi:chevron-left",
+                    "alt": "chevron-left",
+                    "tint": "fg"
+                  }
+                ],
                 "style": {
                   "width": "8mm",
                   "height": "8mm",
@@ -29,16 +36,11 @@
                   "align": "center",
                   "justify": "center",
                   "background_color": "surface_2",
-                  "color": "fg",
-                  "font": "icon",
+                  "when": { "compact": { "width": "7mm", "height": "7mm" } },
                   "states": {
-                    "checked": {
-                      "background_color": "accent_container",
-                      "color": "on_accent_container"
-                    },
+                    "checked": { "background_color": "accent_container" },
                     "pressed": { "background_color": "surface_3" }
-                  },
-                  "when": { "compact": { "width": "7mm", "height": "7mm" } }
+                  }
                 }
               },
               {
@@ -276,7 +278,7 @@
                 "id": "clear",
                 "height": "fill",
                 "on": { "tap": { "set": { "code": 0, "len": 0 } } },
-                "children": [{ "type": "label", "text": "", "style": { "font": "icon" } }]
+                "children": [{ "type": "image", "src": "mdi:close", "alt": "close", "tint": "fg" }]
               },
               {
                 "type": "row",
@@ -309,7 +311,7 @@
                     "emit": "submit"
                   }
                 },
-                "children": [{ "type": "label", "text": "", "style": { "font": "icon" } }]
+                "children": [{ "type": "image", "src": "mdi:check", "alt": "check", "tint": "fg" }]
               }
             ]
           }

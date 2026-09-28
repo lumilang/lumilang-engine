@@ -18,8 +18,8 @@ and sliders for speed and intensity. A row opens a picker over the page.
 
 ## What it costs
 
-Measured directly: 16,892 B live / 23,051 B at its peak of this document's
-own memory, plus 20,824 B used / 21,960 B at its high-water mark of LVGL's
+Measured directly: 17,456 B live / 23,472 B at its peak of this document's
+own memory, plus 20,400 B used / 21,536 B at its high-water mark of LVGL's
 shared pool.
 
 ## Look at

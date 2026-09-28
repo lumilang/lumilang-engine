@@ -22,7 +22,14 @@
                 "class": "key",
                 "id": "back",
                 "on": { "tap": { "nav": { "param": "back" } } },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [
+                  {
+                    "type": "image",
+                    "src": "mdi:chevron-left",
+                    "alt": "chevron-left",
+                    "tint": "fg"
+                  }
+                ]
               },
               {
                 "type": "label",
@@ -36,7 +43,7 @@
                 "id": "power",
                 "on": { "tap": { "set": { "on": { "expr": "1 - on" } }, "emit": "toggle" } },
                 "checked": { "expr": "on" },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [{ "type": "image", "src": "mdi:power", "alt": "power", "tint": "fg" }]
               }
             ]
           },
@@ -124,7 +131,14 @@
                 "class": "key",
                 "id": "back",
                 "on": { "tap": { "nav": { "param": "back" } } },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [
+                  {
+                    "type": "image",
+                    "src": "mdi:chevron-left",
+                    "alt": "chevron-left",
+                    "tint": "fg"
+                  }
+                ]
               },
               {
                 "type": "label",
@@ -137,14 +151,21 @@
                 "class": "key",
                 "id": "effects",
                 "on": { "tap": { "nav": { "param": "effects" } } },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [
+                  {
+                    "type": "image",
+                    "src": "mdi:dots-horizontal",
+                    "alt": "dots-horizontal",
+                    "tint": "fg"
+                  }
+                ]
               },
               {
                 "type": "row",
                 "class": "key",
                 "id": "lamps",
                 "on": { "tap": { "nav": { "param": "lamps" } } },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [{ "type": "image", "src": "mdi:menu", "alt": "menu", "tint": "fg" }]
               },
               {
                 "type": "row",
@@ -152,7 +173,7 @@
                 "id": "power",
                 "on": { "tap": { "set": { "on": { "expr": "1 - on" } }, "emit": "toggle" } },
                 "checked": { "expr": "on" },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [{ "type": "image", "src": "mdi:power", "alt": "power", "tint": "fg" }]
               }
             ]
           },
@@ -166,7 +187,7 @@
                 "gap": "2mm",
                 "align": "center",
                 "children": [
-                  { "type": "label", "text": "", "style": { "font": "icon" } },
+                  { "type": "image", "src": "mdi:lightbulb", "alt": "lightbulb", "tint": "fg" },
                   {
                     "type": "box",
                     "id": "slider",
@@ -370,13 +391,11 @@
       "align": "center",
       "justify": "center",
       "background_color": "surface_2",
-      "color": "fg",
-      "font": "icon",
+      "when": { "compact": { "width": "7mm", "height": "7mm" } },
       "states": {
-        "checked": { "background_color": "accent_container", "color": "on_accent_container" },
+        "checked": { "background_color": "accent_container" },
         "pressed": { "background_color": "surface_3" }
-      },
-      "when": { "compact": { "width": "7mm", "height": "7mm" } }
+      }
     }
   },
   "root": {

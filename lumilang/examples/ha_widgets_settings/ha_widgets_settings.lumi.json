@@ -22,7 +22,14 @@
                 "class": "key",
                 "id": "back",
                 "on": { "tap": { "nav": { "param": "back" } } },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [
+                  {
+                    "type": "image",
+                    "src": "mdi:chevron-left",
+                    "alt": "chevron-left",
+                    "tint": "fg"
+                  }
+                ]
               },
               {
                 "type": "label",
@@ -97,7 +104,7 @@
                       "border_radius": "3mm",
                       "background_color": "surface_3",
                       "states": {
-                        "checked": { "background_color": { "param": "tone" }, "color": "bg" },
+                        "checked": { "background_color": { "param": "tone" } },
                         "pressed": { "background_color": "surface_2" }
                       }
                     },
@@ -131,7 +138,9 @@
                         "emit": "home_s"
                       }
                     },
-                    "children": [{ "type": "label", "text": "" }]
+                    "children": [
+                      { "type": "image", "src": "mdi:minus", "alt": "minus", "tint": "fg" }
+                    ]
                   },
                   {
                     "type": "label",
@@ -149,7 +158,9 @@
                         "emit": "home_s"
                       }
                     },
-                    "children": [{ "type": "label", "text": "" }]
+                    "children": [
+                      { "type": "image", "src": "mdi:plus", "alt": "plus", "tint": "fg" }
+                    ]
                   }
                 ]
               },
@@ -225,13 +236,11 @@
       "align": "center",
       "justify": "center",
       "background_color": "surface_2",
-      "color": "fg",
-      "font": "icon",
+      "when": { "compact": { "width": "7mm", "height": "7mm" } },
       "states": {
-        "checked": { "background_color": "accent_container", "color": "on_accent_container" },
+        "checked": { "background_color": "accent_container" },
         "pressed": { "background_color": "surface_3" }
-      },
-      "when": { "compact": { "width": "7mm", "height": "7mm" } }
+      }
     },
     "seg": {
       "height": "7mm",

@@ -20,7 +20,14 @@
                 "type": "row",
                 "id": "back",
                 "on": { "tap": { "nav": { "param": "back" } } },
-                "children": [{ "type": "label", "text": "" }],
+                "children": [
+                  {
+                    "type": "image",
+                    "src": "mdi:chevron-left",
+                    "alt": "chevron-left",
+                    "tint": "fg"
+                  }
+                ],
                 "style": {
                   "width": "8mm",
                   "height": "8mm",
@@ -28,16 +35,11 @@
                   "align": "center",
                   "justify": "center",
                   "background_color": "surface_2",
-                  "color": "fg",
-                  "font": "icon",
+                  "when": { "compact": { "width": "7mm", "height": "7mm" } },
                   "states": {
-                    "checked": {
-                      "background_color": "accent_container",
-                      "color": "on_accent_container"
-                    },
+                    "checked": { "background_color": "accent_container" },
                     "pressed": { "background_color": "surface_3" }
-                  },
-                  "when": { "compact": { "width": "7mm", "height": "7mm" } }
+                  }
                 }
               },
               {
@@ -50,29 +52,35 @@
           },
           {
             "type": "box",
+            "id": "frame",
+            "on": { "tap": "refresh" },
             "width": "fill",
             "height": "fill",
             "style": {
-              "background_color": "surface_2",
-              "border_width": 1,
-              "border_color": "outline",
               "border_radius": "2mm",
               "states": { "pressed": { "background_color": "surface_2" } }
             },
-            "id": "frame",
-            "on": { "tap": "refresh" },
             "children": [
               {
-                "type": "label",
-                "text": "",
-                "at": [50, 50],
-                "style": { "font": "icon", "color": "muted" }
+                "type": "image",
+                "src": { "$": "cam" },
+                "alt": { "param": "name" },
+                "fit": "cover",
+                "radius": "2mm",
+                "width": "100%",
+                "height": "100%",
+                "at": [50, 50]
               },
               {
                 "type": "label",
                 "at": [50, 92],
                 "text": { "$": "stamp" },
-                "style": { "font": "caption" }
+                "style": {
+                  "font": "caption",
+                  "background_color": "surface_1",
+                  "background_opacity": 80,
+                  "padding": "0.5mm"
+                }
               }
             ]
           }

@@ -11,10 +11,10 @@
         "step": 0.5,
         "unit": "°C",
         "lit": { "expr": "mode > 0" },
-        "m0": "",
-        "m1": "",
-        "m2": "",
-        "m3": ""
+        "m0": "mdi:power",
+        "m1": "mdi:fire",
+        "m2": "mdi:snowflake",
+        "m3": "mdi:fan"
       },
       "root": {
         "type": "col",
@@ -34,7 +34,14 @@
                 "class": "key",
                 "id": "back",
                 "on": { "tap": { "nav": { "param": "back" } } },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [
+                  {
+                    "type": "image",
+                    "src": "mdi:chevron-left",
+                    "alt": "chevron-left",
+                    "tint": "fg"
+                  }
+                ]
               },
               {
                 "type": "label",
@@ -48,7 +55,7 @@
                 "id": "power",
                 "on": { "tap": { "set": { "on": { "expr": "1 - on" } }, "emit": "toggle" } },
                 "checked": { "expr": "on" },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [{ "type": "image", "src": "mdi:power", "alt": "power", "tint": "fg" }]
               }
             ]
           },
@@ -67,7 +74,7 @@
                 "on": {
                   "tap": { "set": { "v": { "expr": "clamp(v - step, lo, hi)" } }, "emit": "set" }
                 },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [{ "type": "image", "src": "mdi:minus", "alt": "minus", "tint": "fg" }]
               },
               {
                 "type": "row",
@@ -85,7 +92,7 @@
                 "on": {
                   "tap": { "set": { "v": { "expr": "clamp(v + step, lo, hi)" } }, "emit": "set" }
                 },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [{ "type": "image", "src": "mdi:plus", "alt": "plus", "tint": "fg" }]
               }
             ]
           },
@@ -102,7 +109,9 @@
                 "id": "m0",
                 "on": { "tap": { "set": { "mode": 0 }, "emit": "mode" } },
                 "checked": { "expr": "mode == 0" },
-                "children": [{ "type": "label", "text": { "param": "m0" } }]
+                "children": [
+                  { "type": "image", "src": { "param": "m0" }, "alt": "icon", "tint": "fg" }
+                ]
               },
               {
                 "type": "row",
@@ -110,7 +119,9 @@
                 "id": "m1",
                 "on": { "tap": { "set": { "mode": 1 }, "emit": "mode" } },
                 "checked": { "expr": "mode == 1" },
-                "children": [{ "type": "label", "text": { "param": "m1" } }]
+                "children": [
+                  { "type": "image", "src": { "param": "m1" }, "alt": "icon", "tint": "fg" }
+                ]
               },
               {
                 "type": "row",
@@ -118,7 +129,9 @@
                 "id": "m2",
                 "on": { "tap": { "set": { "mode": 2 }, "emit": "mode" } },
                 "checked": { "expr": "mode == 2" },
-                "children": [{ "type": "label", "text": { "param": "m2" } }]
+                "children": [
+                  { "type": "image", "src": { "param": "m2" }, "alt": "icon", "tint": "fg" }
+                ]
               },
               {
                 "type": "row",
@@ -126,7 +139,9 @@
                 "id": "m3",
                 "on": { "tap": { "set": { "mode": 3 }, "emit": "mode" } },
                 "checked": { "expr": "mode == 3" },
-                "children": [{ "type": "label", "text": { "param": "m3" } }]
+                "children": [
+                  { "type": "image", "src": { "param": "m3" }, "alt": "icon", "tint": "fg" }
+                ]
               }
             ]
           },
@@ -213,13 +228,11 @@
       "align": "center",
       "justify": "center",
       "background_color": "surface_2",
-      "color": "fg",
-      "font": "icon",
+      "when": { "compact": { "width": "7mm", "height": "7mm" } },
       "states": {
-        "checked": { "background_color": "accent_container", "color": "on_accent_container" },
+        "checked": { "background_color": "accent_container" },
         "pressed": { "background_color": "surface_3" }
-      },
-      "when": { "compact": { "width": "7mm", "height": "7mm" } }
+      }
     },
     "panel": {
       "background_color": "surface_1",

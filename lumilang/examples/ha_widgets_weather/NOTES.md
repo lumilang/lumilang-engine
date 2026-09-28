@@ -20,8 +20,8 @@ the next hours and a row per day.
 
 ## What it costs
 
-Measured directly: 15,775 B live / 21,749 B at its peak of this document's
-own memory, plus 47,952 B used / 50,408 B at its high-water mark of LVGL's
+Measured directly: 16,216 B live / 22,165 B at its peak of this document's
+own memory, plus 53,320 B used / 54,640 B at its high-water mark of LVGL's
 shared pool.
 
 ## Look at

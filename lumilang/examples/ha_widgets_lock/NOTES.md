@@ -14,8 +14,8 @@ while not, the state under it, and lock, unlock and open keys.
 
 ## What it costs
 
-Measured directly: 6,232 B live / 9,657 B at its peak of this document's own memory,
-plus 15,608 B used / 17,720 B at its high-water mark of LVGL's shared pool.
+Measured directly: 6,638 B live / 10,561 B at its peak of this document's own memory,
+plus 15,360 B used / 17,472 B at its high-water mark of LVGL's shared pool.
 
 ## Look at
 

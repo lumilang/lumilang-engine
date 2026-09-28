@@ -34,14 +34,17 @@ only reads.
 
 ## What it costs
 
-Measured directly: 14,267 B live / 20,506 B at its peak of this document's
-own memory, plus 45,728 B used / 47,488 B at its high-water mark of LVGL's
-shared pool. A tile costs about 2.6 KB of the pool; 24 tiles on one page
-reached 78 KB, which is why the catalogue is two pages.
+Measured directly: 17,152 B live / 23,366 B at its peak of this document's
+own memory, plus 43,944 B used / 44,864 B at its high-water mark of LVGL's
+shared pool. A tile costs about 2.6 KB of the pool, so the 26 domains are two
+pages: all of them on one would leave the pool too little for what a page
+does next.
 
 ## Look at
 
 At 320x240, two columns: Kitchen lit orange at 64 %, Coffee maker dark and
 Off. Tap Kitchen and its circle goes dark and its line reads Off; tap again
-and it is back. The vacuum tile borrows the house glyph: the panel's icon
-face has no vacuum.
+and it is back. Every icon is Home Assistant's own for its domain, an
+`mdi:` image such as `mdi:robot-vacuum`, drawn in `fg`, or in `bg` on the
+lit circle: an image's `tint` is fixed, so the circle holds both and shows
+one.

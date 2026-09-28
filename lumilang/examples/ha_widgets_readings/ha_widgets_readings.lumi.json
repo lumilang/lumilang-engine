@@ -13,10 +13,23 @@
             "type": "row",
             "class": "ico",
             "checked": { "expr": "lit" },
-            "style": {
-              "states": { "checked": { "background_color": { "param": "tone" }, "color": "bg" } }
-            },
-            "children": [{ "type": "label", "text": { "param": "icon" } }]
+            "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+            "children": [
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "fg",
+                "hidden": { "expr": "lit" }
+              },
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "bg",
+                "hidden": { "expr": "lit == 0" }
+              }
+            ]
           },
           {
             "type": "col",
@@ -31,7 +44,13 @@
       }
     },
     "tile_nav": {
-      "params": { "icon": "", "name": null, "tone": "accent", "lit": 0, "to": null },
+      "params": {
+        "icon": "mdi:chevron-right",
+        "name": null,
+        "tone": "accent",
+        "lit": 0,
+        "to": null
+      },
       "root": {
         "type": "row",
         "class": "tile",
@@ -41,10 +60,23 @@
             "type": "row",
             "class": "ico",
             "checked": { "expr": "lit" },
-            "style": {
-              "states": { "checked": { "background_color": { "param": "tone" }, "color": "bg" } }
-            },
-            "children": [{ "type": "label", "text": { "param": "icon" } }]
+            "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+            "children": [
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "fg",
+                "hidden": { "expr": "lit" }
+              },
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "bg",
+                "hidden": { "expr": "lit == 0" }
+              }
+            ]
           },
           {
             "type": "col",
@@ -67,28 +99,26 @@
         "on": { "tap": "more" },
         "children": [
           {
-            "type": "box",
+            "type": "image",
+            "src": { "$": "picture" },
+            "alt": { "param": "name" },
+            "fit": "cover",
+            "radius": "2mm",
             "width": "100%",
             "height": "100%",
-            "at": [50, 50],
+            "at": [50, 50]
+          },
+          {
+            "type": "label",
+            "at": [50, 84],
+            "text": { "param": "name" },
             "style": {
-              "background_color": "surface_2",
-              "border_width": 1,
-              "border_color": "outline",
-              "border_radius": "1.5mm"
+              "font": "caption",
+              "background_color": "surface_1",
+              "background_opacity": 80,
+              "border_radius": "1mm",
+              "padding": "0.5mm"
             }
-          },
-          {
-            "type": "label",
-            "at": [50, 38],
-            "style": { "font": "icon", "color": "muted" },
-            "text": { "param": "icon" }
-          },
-          {
-            "type": "label",
-            "at": [50, 78],
-            "style": { "font": "caption" },
-            "text": { "param": "name" }
           }
         ]
       }
@@ -112,8 +142,6 @@
       "align": "center",
       "justify": "center",
       "background_color": "surface_3",
-      "color": "fg",
-      "font": "icon",
       "when": { "compact": { "width": "6.5mm", "height": "6.5mm" } }
     },
     "name": { "font": "label", "width": "fill" },
@@ -134,47 +162,95 @@
         "gap": "2mm",
         "scroll": "y",
         "children": [
-          { "type": "tile_info", "id": "humid", "name": "Humidity", "icon": "", "tone": "cool" },
-          { "type": "tile_info", "id": "window", "name": "Window", "icon": "", "tone": "danger" },
-          { "type": "tile_info", "id": "washer", "name": "Washer", "icon": "", "tone": "accent" },
+          {
+            "type": "tile_info",
+            "id": "humid",
+            "name": "Humidity",
+            "icon": "mdi:water-percent",
+            "tone": "cool"
+          },
+          {
+            "type": "tile_info",
+            "id": "window",
+            "name": "Window",
+            "icon": "mdi:window-open",
+            "tone": "danger"
+          },
+          {
+            "type": "tile_info",
+            "id": "washer",
+            "name": "Washer",
+            "icon": "mdi:format-list-bulleted",
+            "tone": "accent"
+          },
           {
             "type": "tile_info",
             "id": "mode",
             "name": "House mode",
-            "icon": "",
+            "icon": "mdi:format-list-bulleted",
             "tone": "accent"
           },
           {
             "type": "tile_info",
             "id": "target",
             "name": "Target humidity",
-            "icon": "",
+            "icon": "mdi:water-percent",
             "tone": "accent"
           },
           {
             "type": "tile_info",
             "id": "wake",
             "name": "Wake-up light",
-            "icon": "",
+            "icon": "mdi:ray-vertex",
             "tone": "accent"
           },
-          { "type": "tile_info", "id": "weather", "name": "Weather", "icon": "", "tone": "warn" },
-          { "type": "tile_info", "id": "sun", "name": "Sun", "icon": "", "tone": "warn" },
-          { "type": "tile_info", "id": "oven", "name": "Oven timer", "icon": "", "tone": "warn" },
-          { "type": "tile_info", "id": "anna", "name": "Anna", "icon": "", "tone": "ok" },
-          { "type": "tile_info", "id": "alarm", "name": "Alarm", "icon": "", "tone": "ok" },
+          {
+            "type": "tile_info",
+            "id": "weather",
+            "name": "Weather",
+            "icon": "mdi:weather-partly-cloudy",
+            "tone": "warn"
+          },
+          {
+            "type": "tile_info",
+            "id": "sun",
+            "name": "Sun",
+            "icon": "mdi:weather-sunny",
+            "tone": "warn"
+          },
+          {
+            "type": "tile_info",
+            "id": "oven",
+            "name": "Oven timer",
+            "icon": "mdi:timer-outline",
+            "tone": "warn"
+          },
+          {
+            "type": "tile_info",
+            "id": "anna",
+            "name": "Anna",
+            "icon": "mdi:account",
+            "tone": "ok"
+          },
+          {
+            "type": "tile_info",
+            "id": "alarm",
+            "name": "Alarm",
+            "icon": "mdi:shield-home",
+            "tone": "ok"
+          },
           {
             "type": "tile_picture",
             "id": "porch",
             "name": "Porch camera",
-            "icon": "",
+            "icon": "mdi:video",
             "tone": "accent"
           },
           {
             "type": "tile_picture",
             "id": "map",
             "name": "Floor plan",
-            "icon": "",
+            "icon": "mdi:image",
             "tone": "accent"
           },
           { "type": "tile_nav", "id": "more", "name": "Sliders", "to": "ha_widgets_sliders" }

@@ -21,8 +21,8 @@ a blind's slat tilt and two numbers.
 
 ## What it costs
 
-Measured directly: 19,097 B live / 25,432 B at its peak of this document's
-own memory, plus 58,656 B used / 60,344 B at its high-water mark of LVGL's
+Measured directly: 21,730 B live / 28,531 B at its peak of this document's
+own memory, plus 57,496 B used / 58,528 B at its high-water mark of LVGL's
 shared pool. A card here costs about 4.5 KB of the pool, against 2.6 KB for a
 plain tile.
 

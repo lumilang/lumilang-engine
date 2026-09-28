@@ -17,8 +17,8 @@ dots, the digits, clear and enter.
 
 ## What it costs
 
-Measured directly: 17,032 B live / 22,977 B at its peak of this document's own memory,
-plus 29,208 B used / 30,248 B at its high-water mark of LVGL's shared pool.
+Measured directly: 17,097 B live / 23,081 B at its peak of this document's own memory,
+plus 28,872 B used / 29,848 B at its high-water mark of LVGL's shared pool.
 
 ## Look at
 

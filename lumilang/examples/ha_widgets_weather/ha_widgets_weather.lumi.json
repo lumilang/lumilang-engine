@@ -19,12 +19,10 @@
                 "type": "row",
                 "class": "ico",
                 "checked": true,
-                "style": {
-                  "states": {
-                    "checked": { "background_color": { "param": "tone" }, "color": "bg" }
-                  }
-                },
-                "children": [{ "type": "label", "text": { "param": "icon" } }]
+                "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+                "children": [
+                  { "type": "image", "src": { "param": "icon" }, "alt": "icon", "tint": "bg" }
+                ]
               },
               {
                 "type": "col",
@@ -79,7 +77,7 @@
                     "width": "fill",
                     "children": [
                       { "type": "label", "class": "note", "width": "hug", "text": { "$": "day" } },
-                      { "type": "label", "text": { "$": "glyph" }, "style": { "font": "icon" } },
+                      { "type": "image", "src": { "$": "glyph" }, "alt": "icon", "tint": "fg" },
                       {
                         "type": "label",
                         "width": "hug",
@@ -131,7 +129,14 @@
                 "type": "row",
                 "id": "back",
                 "on": { "tap": { "nav": { "param": "back" } } },
-                "children": [{ "type": "label", "text": "" }],
+                "children": [
+                  {
+                    "type": "image",
+                    "src": "mdi:chevron-left",
+                    "alt": "chevron-left",
+                    "tint": "fg"
+                  }
+                ],
                 "style": {
                   "width": "8mm",
                   "height": "8mm",
@@ -139,16 +144,11 @@
                   "align": "center",
                   "justify": "center",
                   "background_color": "surface_2",
-                  "color": "fg",
-                  "font": "icon",
+                  "when": { "compact": { "width": "7mm", "height": "7mm" } },
                   "states": {
-                    "checked": {
-                      "background_color": "accent_container",
-                      "color": "on_accent_container"
-                    },
+                    "checked": { "background_color": "accent_container" },
                     "pressed": { "background_color": "surface_3" }
-                  },
-                  "when": { "compact": { "width": "7mm", "height": "7mm" } }
+                  }
                 }
               },
               {
@@ -174,11 +174,16 @@
                     "class": "ico",
                     "checked": true,
                     "style": {
-                      "states": {
-                        "checked": { "background_color": { "param": "tone" }, "color": "bg" }
-                      }
+                      "states": { "checked": { "background_color": { "param": "tone" } } }
                     },
-                    "children": [{ "type": "label", "text": "" }]
+                    "children": [
+                      {
+                        "type": "image",
+                        "src": "mdi:weather-partly-cloudy",
+                        "alt": "weather-partly-cloudy",
+                        "tint": "bg"
+                      }
+                    ]
                   },
                   {
                     "type": "row",
@@ -222,11 +227,7 @@
                             "width": "hug",
                             "text": { "$": "at" }
                           },
-                          {
-                            "type": "label",
-                            "text": { "$": "glyph" },
-                            "style": { "font": "icon" }
-                          },
+                          { "type": "image", "src": { "$": "glyph" }, "alt": "icon", "tint": "fg" },
                           {
                             "type": "label",
                             "width": "hug",
@@ -265,7 +266,7 @@
                     "align": "center",
                     "children": [
                       { "type": "label", "text": { "$": "day" }, "width": "12mm" },
-                      { "type": "label", "text": { "$": "glyph" }, "style": { "font": "icon" } },
+                      { "type": "image", "src": { "$": "glyph" }, "alt": "icon", "tint": "fg" },
                       { "type": "label", "class": "note", "width": "8mm", "text": { "$": "low" } },
                       {
                         "type": "box",
@@ -311,8 +312,6 @@
       "align": "center",
       "justify": "center",
       "background_color": "surface_3",
-      "color": "fg",
-      "font": "icon",
       "when": { "compact": { "width": "6.5mm", "height": "6.5mm" } }
     },
     "note": { "font": "caption", "color": "muted", "width": "fill" },
@@ -338,7 +337,13 @@
         "width": "fill",
         "when": { "compact": { "type": "col", "scroll": "y" } },
         "children": [
-          { "type": "forecast_tile", "id": "here", "name": "Home", "icon": "", "tone": "warn" },
+          {
+            "type": "forecast_tile",
+            "id": "here",
+            "name": "Home",
+            "icon": "mdi:weather-partly-cloudy",
+            "tone": "warn"
+          },
           { "type": "weather_card", "id": "wx", "name": "Weather", "back": "ha_widgets_readings" }
         ]
       }

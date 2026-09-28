@@ -21,7 +21,14 @@
                 "type": "row",
                 "id": "back",
                 "on": { "tap": { "nav": { "param": "back" } } },
-                "children": [{ "type": "label", "text": "" }],
+                "children": [
+                  {
+                    "type": "image",
+                    "src": "mdi:chevron-left",
+                    "alt": "chevron-left",
+                    "tint": "fg"
+                  }
+                ],
                 "style": {
                   "width": "8mm",
                   "height": "8mm",
@@ -29,16 +36,11 @@
                   "align": "center",
                   "justify": "center",
                   "background_color": "surface_2",
-                  "color": "fg",
-                  "font": "icon",
+                  "when": { "compact": { "width": "7mm", "height": "7mm" } },
                   "states": {
-                    "checked": {
-                      "background_color": "accent_container",
-                      "color": "on_accent_container"
-                    },
+                    "checked": { "background_color": "accent_container" },
                     "pressed": { "background_color": "surface_3" }
-                  },
-                  "when": { "compact": { "width": "7mm", "height": "7mm" } }
+                  }
                 }
               },
               {
@@ -63,10 +65,22 @@
                 "height": "24mm",
                 "align": "center",
                 "justify": "center",
-                "style": { "border_radius": "12mm", "color": "bg", "font": "icon" },
+                "style": { "border_radius": "12mm" },
                 "children": [
-                  { "type": "label", "text": "", "hidden": { "expr": "locked" } },
-                  { "type": "label", "text": "", "hidden": { "expr": "locked == 0" } }
+                  {
+                    "type": "image",
+                    "src": "mdi:lock-open-variant",
+                    "alt": "lock-open-variant",
+                    "tint": "bg",
+                    "hidden": { "expr": "locked" }
+                  },
+                  {
+                    "type": "image",
+                    "src": "mdi:lock",
+                    "alt": "lock",
+                    "tint": "bg",
+                    "hidden": { "expr": "locked == 0" }
+                  }
                 ]
               },
               {

@@ -20,10 +20,23 @@
             "type": "row",
             "class": "ico",
             "checked": { "expr": "lit" },
-            "style": {
-              "states": { "checked": { "background_color": { "param": "tone" }, "color": "bg" } }
-            },
-            "children": [{ "type": "label", "text": { "param": "icon" } }]
+            "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+            "children": [
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "fg",
+                "hidden": { "expr": "lit" }
+              },
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "bg",
+                "hidden": { "expr": "lit == 0" }
+              }
+            ]
           },
           {
             "type": "col",
@@ -49,7 +62,13 @@
       }
     },
     "tile_nav": {
-      "params": { "icon": "", "name": null, "tone": "accent", "lit": 0, "to": null },
+      "params": {
+        "icon": "mdi:chevron-right",
+        "name": null,
+        "tone": "accent",
+        "lit": 0,
+        "to": null
+      },
       "root": {
         "type": "row",
         "class": "tile",
@@ -59,10 +78,23 @@
             "type": "row",
             "class": "ico",
             "checked": { "expr": "lit" },
-            "style": {
-              "states": { "checked": { "background_color": { "param": "tone" }, "color": "bg" } }
-            },
-            "children": [{ "type": "label", "text": { "param": "icon" } }]
+            "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+            "children": [
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "fg",
+                "hidden": { "expr": "lit" }
+              },
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "bg",
+                "hidden": { "expr": "lit == 0" }
+              }
+            ]
           },
           {
             "type": "col",
@@ -87,10 +119,23 @@
             "type": "row",
             "class": "ico",
             "checked": { "expr": "lit" },
-            "style": {
-              "states": { "checked": { "background_color": { "param": "tone" }, "color": "bg" } }
-            },
-            "children": [{ "type": "label", "text": { "param": "icon" } }]
+            "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+            "children": [
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "fg",
+                "hidden": { "expr": "lit" }
+              },
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "bg",
+                "hidden": { "expr": "lit == 0" }
+              }
+            ]
           },
           {
             "type": "col",
@@ -123,8 +168,6 @@
       "align": "center",
       "justify": "center",
       "background_color": "surface_3",
-      "color": "fg",
-      "font": "icon",
       "when": { "compact": { "width": "6.5mm", "height": "6.5mm" } }
     },
     "name": { "font": "label", "width": "fill" },
@@ -149,24 +192,36 @@
             "type": "tile",
             "id": "kitchen",
             "name": "Kitchen",
-            "icon": "",
+            "icon": "mdi:lightbulb",
             "tone": "heat",
             "on_txt": "64 %"
           },
-          { "type": "tile", "id": "coffee", "name": "Coffee maker", "icon": "", "tone": "accent" },
+          {
+            "type": "tile",
+            "id": "coffee",
+            "name": "Coffee maker",
+            "icon": "mdi:toggle-switch-variant",
+            "tone": "accent"
+          },
           {
             "type": "tile_run",
             "id": "movie",
             "name": "Movie night",
-            "icon": "",
+            "icon": "mdi:palette",
             "tone": "accent"
           },
-          { "type": "tile", "id": "guests", "name": "Guest mode", "icon": "", "tone": "accent" },
+          {
+            "type": "tile",
+            "id": "guests",
+            "name": "Guest mode",
+            "icon": "mdi:toggle-switch-outline",
+            "tone": "accent"
+          },
           {
             "type": "tile",
             "id": "fan",
             "name": "Ceiling fan",
-            "icon": "",
+            "icon": "mdi:fan",
             "tone": "cool",
             "on_txt": "Speed 2"
           },
@@ -174,7 +229,7 @@
             "type": "tile",
             "id": "living",
             "name": "Living room",
-            "icon": "",
+            "icon": "mdi:thermostat",
             "tone": "heat",
             "on_txt": "Heat 21.5 °C",
             "off_txt": "Off 19.8 °C"
@@ -183,7 +238,7 @@
             "type": "tile",
             "id": "tv",
             "name": "Television",
-            "icon": "",
+            "icon": "mdi:television",
             "tone": "accent",
             "on_txt": "Playing"
           },
@@ -191,7 +246,7 @@
             "type": "tile",
             "id": "front",
             "name": "Front door",
-            "icon": "",
+            "icon": "mdi:lock",
             "tone": "ok",
             "on_txt": "Locked",
             "off_txt": "Unlocked"
@@ -200,7 +255,7 @@
             "type": "tile",
             "id": "robot",
             "name": "Robot",
-            "icon": "",
+            "icon": "mdi:robot-vacuum",
             "tone": "accent",
             "on_txt": "Cleaning",
             "off_txt": "Docked"
@@ -209,7 +264,7 @@
             "type": "tile",
             "id": "garage",
             "name": "Garage",
-            "icon": "",
+            "icon": "mdi:garage",
             "tone": "cool",
             "on_txt": "Open",
             "off_txt": "Closed"
@@ -218,21 +273,21 @@
             "type": "tile_run",
             "id": "night",
             "name": "Good night",
-            "icon": "",
+            "icon": "mdi:script-text",
             "tone": "accent"
           },
           {
             "type": "tile_run",
             "id": "restart",
             "name": "Restart router",
-            "icon": "",
+            "icon": "mdi:gesture-tap-button",
             "tone": "accent"
           },
           {
             "type": "tile_run",
             "id": "doorbell",
             "name": "Ring chime",
-            "icon": "",
+            "icon": "mdi:gesture-tap-button",
             "tone": "accent"
           },
           { "type": "tile_nav", "id": "more", "name": "Readings", "to": "ha_widgets_readings" }

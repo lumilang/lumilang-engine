@@ -12,10 +12,23 @@
             "type": "row",
             "class": "ico",
             "checked": { "expr": "lit" },
-            "style": {
-              "states": { "checked": { "background_color": { "param": "tone" }, "color": "bg" } }
-            },
-            "children": [{ "type": "label", "text": { "param": "icon" } }]
+            "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+            "children": [
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "fg",
+                "hidden": { "expr": "lit" }
+              },
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "bg",
+                "hidden": { "expr": "lit == 0" }
+              }
+            ]
           },
           {
             "type": "col",
@@ -37,7 +50,14 @@
                 "on": {
                   "tap": { "set": { "sel": { "expr": "(sel + 3) % 4" } }, "emit": "select" }
                 },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [
+                  {
+                    "type": "image",
+                    "src": "mdi:chevron-left",
+                    "alt": "chevron-left",
+                    "tint": "fg"
+                  }
+                ]
               },
               {
                 "type": "col",
@@ -68,7 +88,14 @@
                 "on": {
                   "tap": { "set": { "sel": { "expr": "(sel + 1) % 4" } }, "emit": "select" }
                 },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [
+                  {
+                    "type": "image",
+                    "src": "mdi:chevron-right",
+                    "alt": "chevron-right",
+                    "tint": "fg"
+                  }
+                ]
               }
             ]
           }
@@ -94,10 +121,23 @@
             "type": "row",
             "class": "ico",
             "checked": { "expr": "lit" },
-            "style": {
-              "states": { "checked": { "background_color": { "param": "tone" }, "color": "bg" } }
-            },
-            "children": [{ "type": "label", "text": { "param": "icon" } }]
+            "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+            "children": [
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "fg",
+                "hidden": { "expr": "lit" }
+              },
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "bg",
+                "hidden": { "expr": "lit == 0" }
+              }
+            ]
           },
           {
             "type": "col",
@@ -122,7 +162,7 @@
                 "on": {
                   "tap": { "set": { "v": { "expr": "clamp(v - step, lo, hi)" } }, "emit": "set" }
                 },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [{ "type": "image", "src": "mdi:minus", "alt": "minus", "tint": "fg" }]
               },
               {
                 "type": "row",
@@ -141,7 +181,7 @@
                 "on": {
                   "tap": { "set": { "v": { "expr": "clamp(v + step, lo, hi)" } }, "emit": "set" }
                 },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [{ "type": "image", "src": "mdi:plus", "alt": "plus", "tint": "fg" }]
               }
             ]
           }
@@ -165,10 +205,23 @@
             "type": "row",
             "class": "ico",
             "checked": { "expr": "lit" },
-            "style": {
-              "states": { "checked": { "background_color": { "param": "tone" }, "color": "bg" } }
-            },
-            "children": [{ "type": "label", "text": { "param": "icon" } }]
+            "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+            "children": [
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "fg",
+                "hidden": { "expr": "lit" }
+              },
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "bg",
+                "hidden": { "expr": "lit == 0" }
+              }
+            ]
           },
           {
             "type": "col",
@@ -202,21 +255,25 @@
                 "class": "key",
                 "id": "open",
                 "on": { "tap": "open" },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [
+                  { "type": "image", "src": "mdi:arrow-up", "alt": "arrow-up", "tint": "fg" }
+                ]
               },
               {
                 "type": "row",
                 "class": "key",
                 "id": "stop",
                 "on": { "tap": "stop" },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [{ "type": "image", "src": "mdi:stop", "alt": "stop", "tint": "fg" }]
               },
               {
                 "type": "row",
                 "class": "key",
                 "id": "close",
                 "on": { "tap": "close" },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [
+                  { "type": "image", "src": "mdi:arrow-down", "alt": "arrow-down", "tint": "fg" }
+                ]
               }
             ]
           }
@@ -240,10 +297,23 @@
             "type": "row",
             "class": "ico",
             "checked": { "expr": "lit" },
-            "style": {
-              "states": { "checked": { "background_color": { "param": "tone" }, "color": "bg" } }
-            },
-            "children": [{ "type": "label", "text": { "param": "icon" } }]
+            "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+            "children": [
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "fg",
+                "hidden": { "expr": "lit" }
+              },
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "bg",
+                "hidden": { "expr": "lit == 0" }
+              }
+            ]
           },
           {
             "type": "col",
@@ -279,8 +349,20 @@
                 "on": { "tap": { "set": { "on": { "expr": "1 - on" } }, "emit": "start_pause" } },
                 "checked": { "expr": "on" },
                 "children": [
-                  { "type": "label", "text": "", "hidden": { "expr": "on" } },
-                  { "type": "label", "text": "", "hidden": { "expr": "on == 0" } }
+                  {
+                    "type": "image",
+                    "src": "mdi:play",
+                    "alt": "play",
+                    "tint": "fg",
+                    "hidden": { "expr": "on" }
+                  },
+                  {
+                    "type": "image",
+                    "src": "mdi:pause",
+                    "alt": "pause",
+                    "tint": "fg",
+                    "hidden": { "expr": "on == 0" }
+                  }
                 ]
               },
               {
@@ -288,7 +370,7 @@
                 "class": "key",
                 "id": "cancel",
                 "on": { "tap": "cancel" },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [{ "type": "image", "src": "mdi:close", "alt": "close", "tint": "fg" }]
               }
             ]
           }
@@ -312,10 +394,23 @@
             "type": "row",
             "class": "ico",
             "checked": { "expr": "lit" },
-            "style": {
-              "states": { "checked": { "background_color": { "param": "tone" }, "color": "bg" } }
-            },
-            "children": [{ "type": "label", "text": { "param": "icon" } }]
+            "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+            "children": [
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "fg",
+                "hidden": { "expr": "lit" }
+              },
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "bg",
+                "hidden": { "expr": "lit == 0" }
+              }
+            ]
           },
           {
             "type": "col",
@@ -351,8 +446,20 @@
                 "on": { "tap": { "set": { "on": { "expr": "1 - on" } }, "emit": "start_pause" } },
                 "checked": { "expr": "on" },
                 "children": [
-                  { "type": "label", "text": "", "hidden": { "expr": "on" } },
-                  { "type": "label", "text": "", "hidden": { "expr": "on == 0" } }
+                  {
+                    "type": "image",
+                    "src": "mdi:play",
+                    "alt": "play",
+                    "tint": "fg",
+                    "hidden": { "expr": "on" }
+                  },
+                  {
+                    "type": "image",
+                    "src": "mdi:pause",
+                    "alt": "pause",
+                    "tint": "fg",
+                    "hidden": { "expr": "on == 0" }
+                  }
                 ]
               },
               {
@@ -360,14 +467,14 @@
                 "class": "key",
                 "id": "stop",
                 "on": { "tap": "stop" },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [{ "type": "image", "src": "mdi:close", "alt": "close", "tint": "fg" }]
               },
               {
                 "type": "row",
                 "class": "key",
                 "id": "dock",
                 "on": { "tap": "dock" },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [{ "type": "image", "src": "mdi:home", "alt": "home", "tint": "fg" }]
               }
             ]
           }
@@ -375,7 +482,13 @@
       }
     },
     "tile_nav": {
-      "params": { "icon": "", "name": null, "tone": "accent", "lit": 0, "to": null },
+      "params": {
+        "icon": "mdi:chevron-right",
+        "name": null,
+        "tone": "accent",
+        "lit": 0,
+        "to": null
+      },
       "root": {
         "type": "row",
         "class": "tile",
@@ -385,10 +498,23 @@
             "type": "row",
             "class": "ico",
             "checked": { "expr": "lit" },
-            "style": {
-              "states": { "checked": { "background_color": { "param": "tone" }, "color": "bg" } }
-            },
-            "children": [{ "type": "label", "text": { "param": "icon" } }]
+            "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+            "children": [
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "fg",
+                "hidden": { "expr": "lit" }
+              },
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "bg",
+                "hidden": { "expr": "lit == 0" }
+              }
+            ]
           },
           {
             "type": "col",
@@ -421,8 +547,6 @@
       "align": "center",
       "justify": "center",
       "background_color": "surface_3",
-      "color": "fg",
-      "font": "icon",
       "when": { "compact": { "width": "6.5mm", "height": "6.5mm" } }
     },
     "name": { "font": "label", "width": "fill" },
@@ -434,13 +558,11 @@
       "align": "center",
       "justify": "center",
       "background_color": "surface_2",
-      "color": "fg",
-      "font": "icon",
+      "when": { "compact": { "width": "7mm", "height": "7mm" } },
       "states": {
-        "checked": { "background_color": "accent_container", "color": "on_accent_container" },
+        "checked": { "background_color": "accent_container" },
         "pressed": { "background_color": "surface_3" }
-      },
-      "when": { "compact": { "width": "7mm", "height": "7mm" } }
+      }
     }
   },
   "root": {
@@ -462,19 +584,25 @@
             "type": "ctl_stepper",
             "id": "living",
             "name": "Living room",
-            "icon": "",
+            "icon": "mdi:thermostat",
             "tone": "heat",
             "lo": 7,
             "hi": 30,
             "step": 0.5,
             "unit": "°C"
           },
-          { "type": "ctl_select", "id": "washer", "name": "Washer", "icon": "", "tone": "accent" },
+          {
+            "type": "ctl_select",
+            "id": "washer",
+            "name": "Washer",
+            "icon": "mdi:format-list-bulleted",
+            "tone": "accent"
+          },
           {
             "type": "ctl_stepper",
             "id": "boiler",
             "name": "Hot water",
-            "icon": "",
+            "icon": "mdi:water-boiler",
             "tone": "heat",
             "lo": 40,
             "hi": 65,
@@ -484,7 +612,7 @@
             "type": "ctl_stepper",
             "id": "snooze",
             "name": "Snooze",
-            "icon": "",
+            "icon": "mdi:ray-vertex",
             "tone": "accent",
             "lo": 5,
             "hi": 30,
@@ -495,14 +623,14 @@
             "type": "ctl_select",
             "id": "mode",
             "name": "House mode",
-            "icon": "",
+            "icon": "mdi:format-list-bulleted",
             "tone": "accent"
           },
           {
             "type": "keys_vacuum",
             "id": "robot",
             "name": "Robot",
-            "icon": "",
+            "icon": "mdi:robot-vacuum",
             "tone": "accent",
             "on_txt": "Cleaning",
             "off_txt": "Docked"
@@ -511,7 +639,7 @@
             "type": "keys_cover",
             "id": "gate",
             "name": "Gate",
-            "icon": "",
+            "icon": "mdi:gate",
             "tone": "cool",
             "on_txt": "Moving",
             "off_txt": "Closed"
@@ -520,7 +648,7 @@
             "type": "keys_timer",
             "id": "oven",
             "name": "Oven timer",
-            "icon": "",
+            "icon": "mdi:timer-outline",
             "tone": "warn",
             "on_txt": "Running",
             "off_txt": "4:32 left"

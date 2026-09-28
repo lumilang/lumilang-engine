@@ -13,10 +13,10 @@
         "step": 0.5,
         "unit": "°C",
         "card": null,
-        "m0": "",
-        "m1": "",
-        "m2": "",
-        "m3": ""
+        "m0": "mdi:power",
+        "m1": "mdi:fire",
+        "m2": "mdi:snowflake",
+        "m3": "mdi:fan"
       },
       "root": {
         "type": "col",
@@ -42,12 +42,23 @@
                 "type": "row",
                 "class": "ico",
                 "checked": { "expr": "lit" },
-                "style": {
-                  "states": {
-                    "checked": { "background_color": { "param": "tone" }, "color": "bg" }
+                "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+                "children": [
+                  {
+                    "type": "image",
+                    "src": { "param": "icon" },
+                    "alt": "icon",
+                    "tint": "fg",
+                    "hidden": { "expr": "lit" }
+                  },
+                  {
+                    "type": "image",
+                    "src": { "param": "icon" },
+                    "alt": "icon",
+                    "tint": "bg",
+                    "hidden": { "expr": "lit == 0" }
                   }
-                },
-                "children": [{ "type": "label", "text": { "param": "icon" } }]
+                ]
               },
               {
                 "type": "col",
@@ -74,7 +85,7 @@
                 "on": {
                   "tap": { "set": { "v": { "expr": "clamp(v - step, lo, hi)" } }, "emit": "set" }
                 },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [{ "type": "image", "src": "mdi:minus", "alt": "minus", "tint": "fg" }]
               },
               {
                 "type": "row",
@@ -92,7 +103,7 @@
                 "on": {
                   "tap": { "set": { "v": { "expr": "clamp(v + step, lo, hi)" } }, "emit": "set" }
                 },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [{ "type": "image", "src": "mdi:plus", "alt": "plus", "tint": "fg" }]
               }
             ]
           },
@@ -109,7 +120,9 @@
                 "id": "m0",
                 "on": { "tap": { "set": { "mode": 0 }, "emit": "mode" } },
                 "checked": { "expr": "mode == 0" },
-                "children": [{ "type": "label", "text": { "param": "m0" } }]
+                "children": [
+                  { "type": "image", "src": { "param": "m0" }, "alt": "icon", "tint": "fg" }
+                ]
               },
               {
                 "type": "row",
@@ -117,7 +130,9 @@
                 "id": "m1",
                 "on": { "tap": { "set": { "mode": 1 }, "emit": "mode" } },
                 "checked": { "expr": "mode == 1" },
-                "children": [{ "type": "label", "text": { "param": "m1" } }]
+                "children": [
+                  { "type": "image", "src": { "param": "m1" }, "alt": "icon", "tint": "fg" }
+                ]
               },
               {
                 "type": "row",
@@ -125,7 +140,9 @@
                 "id": "m2",
                 "on": { "tap": { "set": { "mode": 2 }, "emit": "mode" } },
                 "checked": { "expr": "mode == 2" },
-                "children": [{ "type": "label", "text": { "param": "m2" } }]
+                "children": [
+                  { "type": "image", "src": { "param": "m2" }, "alt": "icon", "tint": "fg" }
+                ]
               },
               {
                 "type": "row",
@@ -133,7 +150,9 @@
                 "id": "m3",
                 "on": { "tap": { "set": { "mode": 3 }, "emit": "mode" } },
                 "checked": { "expr": "mode == 3" },
-                "children": [{ "type": "label", "text": { "param": "m3" } }]
+                "children": [
+                  { "type": "image", "src": { "param": "m3" }, "alt": "icon", "tint": "fg" }
+                ]
               }
             ]
           }
@@ -168,12 +187,23 @@
                 "type": "row",
                 "class": "ico",
                 "checked": { "expr": "lit" },
-                "style": {
-                  "states": {
-                    "checked": { "background_color": { "param": "tone" }, "color": "bg" }
+                "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+                "children": [
+                  {
+                    "type": "image",
+                    "src": { "param": "icon" },
+                    "alt": "icon",
+                    "tint": "fg",
+                    "hidden": { "expr": "lit" }
+                  },
+                  {
+                    "type": "image",
+                    "src": { "param": "icon" },
+                    "alt": "icon",
+                    "tint": "bg",
+                    "hidden": { "expr": "lit == 0" }
                   }
-                },
-                "children": [{ "type": "label", "text": { "param": "icon" } }]
+                ]
               },
               {
                 "type": "col",
@@ -211,21 +241,25 @@
                 "class": "key",
                 "id": "open",
                 "on": { "tap": "open" },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [
+                  { "type": "image", "src": "mdi:arrow-up", "alt": "arrow-up", "tint": "fg" }
+                ]
               },
               {
                 "type": "row",
                 "class": "key",
                 "id": "stop",
                 "on": { "tap": "stop" },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [{ "type": "image", "src": "mdi:stop", "alt": "stop", "tint": "fg" }]
               },
               {
                 "type": "row",
                 "class": "key",
                 "id": "close",
                 "on": { "tap": "close" },
-                "children": [{ "type": "label", "text": "" }]
+                "children": [
+                  { "type": "image", "src": "mdi:arrow-down", "alt": "arrow-down", "tint": "fg" }
+                ]
               }
             ]
           },
@@ -235,7 +269,12 @@
             "gap": "2mm",
             "align": "center",
             "children": [
-              { "type": "label", "text": "", "style": { "font": "icon" } },
+              {
+                "type": "image",
+                "src": "mdi:blinds-horizontal",
+                "alt": "blinds-horizontal",
+                "tint": "fg"
+              },
               {
                 "type": "box",
                 "id": "tilt",
@@ -298,12 +337,23 @@
                 "type": "row",
                 "class": "ico",
                 "checked": { "expr": "lit" },
-                "style": {
-                  "states": {
-                    "checked": { "background_color": { "param": "tone" }, "color": "bg" }
+                "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+                "children": [
+                  {
+                    "type": "image",
+                    "src": { "param": "icon" },
+                    "alt": "icon",
+                    "tint": "fg",
+                    "hidden": { "expr": "lit" }
+                  },
+                  {
+                    "type": "image",
+                    "src": { "param": "icon" },
+                    "alt": "icon",
+                    "tint": "bg",
+                    "hidden": { "expr": "lit == 0" }
                   }
-                },
-                "children": [{ "type": "label", "text": { "param": "icon" } }]
+                ]
               },
               {
                 "type": "col",
@@ -335,7 +385,7 @@
             "gap": "2mm",
             "align": "center",
             "children": [
-              { "type": "label", "text": "", "style": { "font": "icon" } },
+              { "type": "image", "src": "mdi:garage", "alt": "garage", "tint": "fg" },
               {
                 "type": "box",
                 "id": "slider",
@@ -380,7 +430,12 @@
             "gap": "2mm",
             "align": "center",
             "children": [
-              { "type": "label", "text": "", "style": { "font": "icon" } },
+              {
+                "type": "image",
+                "src": "mdi:blinds-horizontal",
+                "alt": "blinds-horizontal",
+                "tint": "fg"
+              },
               {
                 "type": "box",
                 "id": "tilt",
@@ -416,7 +471,13 @@
       }
     },
     "tile_nav": {
-      "params": { "icon": "", "name": null, "tone": "accent", "lit": 0, "to": null },
+      "params": {
+        "icon": "mdi:chevron-right",
+        "name": null,
+        "tone": "accent",
+        "lit": 0,
+        "to": null
+      },
       "root": {
         "type": "row",
         "class": "tile",
@@ -426,10 +487,23 @@
             "type": "row",
             "class": "ico",
             "checked": { "expr": "lit" },
-            "style": {
-              "states": { "checked": { "background_color": { "param": "tone" }, "color": "bg" } }
-            },
-            "children": [{ "type": "label", "text": { "param": "icon" } }]
+            "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+            "children": [
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "fg",
+                "hidden": { "expr": "lit" }
+              },
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "bg",
+                "hidden": { "expr": "lit == 0" }
+              }
+            ]
           },
           {
             "type": "col",
@@ -462,8 +536,6 @@
       "align": "center",
       "justify": "center",
       "background_color": "surface_3",
-      "color": "fg",
-      "font": "icon",
       "when": { "compact": { "width": "6.5mm", "height": "6.5mm" } }
     },
     "name": { "font": "label", "width": "fill" },
@@ -475,13 +547,11 @@
       "align": "center",
       "justify": "center",
       "background_color": "surface_2",
-      "color": "fg",
-      "font": "icon",
+      "when": { "compact": { "width": "7mm", "height": "7mm" } },
       "states": {
-        "checked": { "background_color": "accent_container", "color": "on_accent_container" },
+        "checked": { "background_color": "accent_container" },
         "pressed": { "background_color": "surface_3" }
-      },
-      "when": { "compact": { "width": "7mm", "height": "7mm" } }
+      }
     }
   },
   "root": {
@@ -503,14 +573,14 @@
             "type": "tall_cover_keys",
             "id": "blind",
             "name": "Living blind",
-            "icon": "",
+            "icon": "mdi:blinds-horizontal",
             "tone": "cool"
           },
           {
             "type": "tall_climate",
             "id": "living",
             "name": "Living room",
-            "icon": "",
+            "icon": "mdi:thermostat",
             "tone": "heat",
             "card": "ha_widgets_climate"
           },
@@ -518,7 +588,7 @@
             "type": "tall_cover_sliders",
             "id": "awning",
             "name": "Awning",
-            "icon": "",
+            "icon": "mdi:awning-outline",
             "tone": "cool"
           },
           { "type": "tile_nav", "id": "more", "name": "Lights", "to": "ha_widgets_light" }

@@ -7,16 +7,18 @@ back key, with the time it was taken.
 
 - **A card that is one target.** The whole frame is the tap: it reports
   `porch.refresh`, and the server answers with a newer picture.
-- **Holding a picture's place.** The frame is a bordered box with a glyph,
-  the size the picture will be, until the format draws images.
+- **A picture bound like a camera link.** The picture is an `image` whose
+  `src` is `{"$": "cam"}`. On a panel that key holds the short-lived `https`
+  link the server rotates, fetched and revalidated by ETag; in this gallery
+  it holds a small inline RGB565 sample, and `fit: cover` fills the card.
 
 ## What it costs
 
-Measured directly: 3,890 B live / 6,528 B at its peak of this document's
-own memory, plus 11,896 B used / 13,096 B at its high-water mark of LVGL's
+Measured directly: 12,250 B live / 14,997 B at its peak of this document's
+own memory, plus 12,208 B used / 13,352 B at its high-water mark of LVGL's
 shared pool.
 
 ## Look at
 
-At 800x480: the frame filling the card, the camera glyph in its middle and
+At 800x480: the sample porch, sky over a lawn and a door, filling the card,
 12:04:31 near its foot.

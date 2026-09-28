@@ -5,39 +5,55 @@ and verb is the entity's own (`kitchen.on`, `kitchen.toggle`). A tap writes
 its key on the panel with `set` and reports it with `emit` beside it, so a
 tile switches with no server and the server's next state wins (UI-57, UI-58).
 A verb is scoped only where a body writes it, so each tile kind names its own.
+An icon is an `mdi:` built-in by Home Assistant's name (UI-63); a picture an
+`image` bound to a key, as a server's rotating link binds (UI-60, PLG-95).
 """
 
-# Phosphor glyphs the panel's icon faces carry (panel/main/theme/icons_*_24.c).
+# Material Design Icons by Home Assistant's own names (UI-63): every one is in the panel's subset,
+# panel/main/images/mdi.txt
 ICON = {
-    "house": "\ue2c2", "bulb": "\ue2dc", "sun": "\ue472", "moon": "\ue330", "thermo": "\ue5c6", "fan": "\ue9f2",
-    "drop": "\ue210", "plug": "\ue946", "power": "\ue3da", "lock": "\ue2fa", "door": "\ue61c", "garage": "\uecd6",
-    "tv": "\ue754", "bell": "\ue0ce", "couch": "\ue7f6", "camera": "\ue10e", "shield": "\ue40c", "timer": "\ue492",
-    "cloud_sun": "\ue540", "eye": "\ue220", "sliders": "\ue434", "list": "\ue2f0", "washer": "\uede8",
-    "arrow": "\ue06c", "snow": "\ue5aa", "flame": "\ue624", "speaker": "\ue44a", "mute": "\ue45a", "play": "\ue3d0",
-    "pause": "\ue39e", "prev": "\ue5a4", "next": "\ue5a6", "up": "\ue13c", "down": "\ue136", "left": "\ue138",
-    "right": "\ue13a", "plus": "\ue3d4", "minus": "\ue32a", "x": "\ue4f6", "clock": "\ue19a",
-    "back": "\ue058", "dots": "\ue1fe", "check": "\ue182", "rain": "\ue1b4", "music": "\ue340",
-    "unlock": "\ue306", "warning": "\ue4e0", "car": "\ue112", "calendar": "\ue108",
+    "light": "mdi:lightbulb", "switch": "mdi:toggle-switch-variant", "input_boolean": "mdi:toggle-switch-outline",
+    "fan": "mdi:fan", "climate": "mdi:thermostat", "media_player": "mdi:television", "lock": "mdi:lock",
+    "vacuum": "mdi:robot-vacuum", "cover": "mdi:garage", "scene": "mdi:palette", "script": "mdi:script-text",
+    "button": "mdi:gesture-tap-button", "humidity": "mdi:water-percent", "window": "mdi:window-open",
+    "select": "mdi:format-list-bulleted", "number": "mdi:ray-vertex", "weather": "mdi:weather-partly-cloudy",
+    "sun": "mdi:weather-sunny", "timer": "mdi:timer-outline", "person": "mdi:account", "alarm": "mdi:shield-home",
+    "camera": "mdi:video", "image": "mdi:image", "screen": "mdi:chevron-right", "blinds": "mdi:blinds-horizontal",
+    "boiler": "mdi:water-boiler", "clock": "mdi:clock-outline", "speaker": "mdi:speaker",
+    "awning": "mdi:awning-outline", "bell": "mdi:bell", "play": "mdi:play", "pause": "mdi:pause",
+    "prev": "mdi:skip-previous", "next": "mdi:skip-next", "up": "mdi:arrow-up", "down": "mdi:arrow-down",
+    "stop": "mdi:stop", "plus": "mdi:plus", "minus": "mdi:minus", "left": "mdi:chevron-left",
+    "right": "mdi:chevron-right", "x": "mdi:close", "check": "mdi:check", "back": "mdi:chevron-left",
+    "dots": "mdi:dots-horizontal", "list": "mdi:menu", "power": "mdi:power", "home": "mdi:home",
+    "volume": "mdi:volume-high", "mute": "mdi:volume-off", "heat": "mdi:fire", "cool": "mdi:snowflake",
+    "unlock": "mdi:lock-open-variant", "warning": "mdi:alert", "music": "mdi:music", "rain": "mdi:weather-rainy",
+    "night": "mdi:weather-night", "gate": "mdi:gate",
+    # the header bar's domains
+    "away": "mdi:account-arrow-right", "zone": "mdi:map-marker-radius", "counter": "mdi:counter",
+    "event": "mdi:eye-check", "datetime": "mdi:calendar-clock", "text": "mdi:form-textbox",
+    "humidifier": "mdi:air-humidifier",
 }
 
 # the tile's colour token, shown while `lit`
-LIT = {"states": {"checked": {"background_color": {"param": "tone"}, "color": "bg"}}}
+LIT = {"states": {"checked": {"background_color": {"param": "tone"}}}}
 
 PRESSED = {"pressed": {"background_color": "surface_2"}}
+HELD = {"pressed": {"background_color": "surface_3"}}  # a key's, a step darker than the card's
+
+
+def _disc(ground, compact):
+    """An 8 mm circle, `compact` across on a compact panel, centring what it holds."""
+    return dict(width="8mm", height="8mm", border_radius="4mm", align="center", justify="center",
+                background_color=ground, when={"compact": {"width": compact, "height": compact}})
+
 
 CLASSES = {
     "tile": {"background_color": "surface_1", "border_radius": "2mm", "padding": "1.5mm", "gap": "1.5mm",
              "width": "fill", "height": "12mm", "align": "center", "states": PRESSED},
-    "ico": {"width": "8mm", "height": "8mm", "border_radius": "4mm", "align": "center", "justify": "center",
-            "background_color": "surface_3", "color": "fg", "font": "icon",
-            "when": {"compact": {"width": "6.5mm", "height": "6.5mm"}}},
+    "ico": _disc("surface_3", "6.5mm"),
     "name": {"font": "label", "width": "fill"},
     "note": {"font": "caption", "color": "muted", "width": "fill"},
-    "key": {"width": "8mm", "height": "8mm", "border_radius": "4mm", "align": "center", "justify": "center",
-            "background_color": "surface_2", "color": "fg", "font": "icon",
-            "states": {"checked": {"background_color": "accent_container", "color": "on_accent_container"},
-                       "pressed": {"background_color": "surface_3"}},
-            "when": {"compact": {"width": "7mm", "height": "7mm"}}},
+    "key": {**_disc("surface_2", "7mm"), "states": {"checked": {"background_color": "accent_container"}, **HELD}},
     "panel": {"background_color": "surface_1", "border_radius": "2mm", "padding": "2mm", "gap": "2mm"},
     "today": {"border_radius": "2mm", "background_color": "surface_2"},
     **{name: {"background_color": token} for name, token in (("safe", "ok"), ("open", "danger"))},
@@ -48,8 +64,7 @@ CLASSES = {
     **{name: {"background_color": token} for name, token in (("now", "accent"), ("run", "surface_3"), ("lit", "danger"))},
     "seg": {"height": "7mm", "border_radius": "3.5mm", "align": "center", "justify": "center",
             "background_color": "surface_2", "font": "label",
-            "states": {"checked": {"background_color": "accent", "color": "on_accent"},
-                       "pressed": {"background_color": "surface_3"}}},
+            "states": {"checked": {"background_color": "accent", "color": "on_accent"}, **HELD}},
 }
 TRACK = {"border_radius": "1mm", "background_color": "surface_3"}
 COMPACT_HIDDEN = dict(compact={"hidden": True})
@@ -67,8 +82,8 @@ def _card(root, **params):
 
 def _head(state):
     """The lit circle, the name and the state line under it."""
-    circle = {"type": "row", "class": "ico", "checked": {"expr": "lit"}, "style": LIT,
-              "children": [{"type": "label", "text": {"param": "icon"}}]}
+    circle = _n("row", *_swap("lit", {"param": "icon"}, {"param": "icon"}, on_tint="bg"), cls="ico",
+                checked={"expr": "lit"}, style=LIT)
     return [circle, _n("col", _n("label", cls="name", text={"param": "name"}), *state, width="fill", gap=0)]
 
 
@@ -115,19 +130,16 @@ def tile_info():
 def tile_nav():
     """screen: a tap opens another page on the panel, with no round trip."""
     return _tile({"nav": {"param": "to"}}, [{"type": "label", "class": "note", "text": "Page"}],
-                 params={"to": None, "icon": ICON["arrow"], "lit": 0})
+                 params={"to": None, "icon": ICON["screen"], "lit": 0})
 
 
 def tile_picture():
-    """camera, image: the picture fills the card under its name; a tap reports `more`."""
-    # TODO(UI-60): an `image` node draws the snapshot in this frame; until it lands the frame holds its place.
-    frame = {"type": "box", "width": "100%", "height": "100%", "at": [50, 50],
-             "style": {"background_color": "surface_2", "border_width": 1, "border_color": "outline",
-                       "border_radius": "1.5mm"}}
-    root = {"type": "box", "class": "tile", "padding": 0, "on": {"tap": "more"}, "children": [
-        frame,
-        {"type": "label", "at": [50, 38], "style": {"font": "icon", "color": "muted"}, "text": {"param": "icon"}},
-        {"type": "label", "at": [50, 78], "style": {"font": "caption"}, "text": {"param": "name"}}]}
+    """camera, image: the picture `<id>.picture` names fills the card under its name; a tap reports `more`."""
+    name = {"type": "label", "at": [50, 84], "text": {"param": "name"},
+            "style": {"font": "caption", "background_color": "surface_1", "background_opacity": 80,
+                      "border_radius": "1mm", "padding": "0.5mm"}}
+    root = {"type": "box", "class": "tile", "padding": 0, "on": {"tap": "more"},
+            "children": [_picture("picture", {"param": "name"}, at=[50, 50], width="100%", height="100%"), name]}
     return _comp(root, icon=None, name=None, tone="accent")
 
 
@@ -139,22 +151,20 @@ def _n(kind, *children, cls=None, **props):
     return node
 
 
-def _glyph(icon, **props):
-    return _n("label", text=icon, **props)
-
-
-def _icon(glyph, color=None, **props):
-    """A glyph in the icon face."""
-    return _glyph(glyph, style={"font": "icon", **({"color": color} if color else {})}, **props)
+def _glyph(icon, tint="fg", **props):
+    """An `mdi:` built-in, a 24 px mask drawn in `tint`; `tint` is fixed at build, so a lit look swaps two."""
+    alt = icon.removeprefix("mdi:") if isinstance(icon, str) else "icon"
+    return _n("image", src=icon, alt=alt, tint=tint, **props)
 
 
 def _title(text, **props):
     return _n("label", text=text, style={"font": "title"}, **props)
 
 
-def _swap(key, off, on):
+def _swap(key, off, on, tint="fg", on_tint=None):
     """Two glyphs: `off` while `key` is 0, `on` while it is 1."""
-    return _glyph(off, hidden={"expr": key}), _glyph(on, hidden={"expr": f"{key} == 0"})
+    return (_glyph(off, tint, hidden={"expr": key}),
+            _glyph(on, on_tint or tint, hidden={"expr": f"{key} == 0"}))
 
 
 def _key(node_id, tap, *face, **props):
@@ -216,7 +226,7 @@ def ctl_slider():
 
 def _mute():
     return _key("mute", {"set": {"muted": {"expr": "1 - muted"}}, "emit": "mute"},
-                *_swap("muted", ICON["speaker"], ICON["mute"]), checked={"expr": "muted"})
+                *_swap("muted", ICON["volume"], ICON["mute"]), checked={"expr": "muted"})
 
 
 def ctl_volume():
@@ -258,7 +268,7 @@ def _mode_keys():
 
 # off, heat, cool, fan only
 MODES = {"lit": {"expr": "mode > 0"},
-         **dict(zip(("m0", "m1", "m2", "m3"), (ICON["power"], ICON["flame"], ICON["snow"], ICON["fan"])))}
+         **dict(zip(("m0", "m1", "m2", "m3"), (ICON["power"], ICON["heat"], ICON["cool"], ICON["fan"])))}
 
 
 def ctl_run():
@@ -278,9 +288,9 @@ def _keys(*keys):
 
 
 KEYS = {
-    "keys_cover": (("up", "open", None), ("pause", "stop", None), ("down", "close", None)),
+    "keys_cover": (("up", "open", None), ("stop", "stop", None), ("down", "close", None)),
     "keys_media": (("prev", "previous", None), ("play", "play_pause", "pause"), ("next", "next", None)),
-    "keys_vacuum": (("play", "start_pause", "pause"), ("x", "stop", None), ("house", "dock", None)),
+    "keys_vacuum": (("play", "start_pause", "pause"), ("x", "stop", None), ("home", "dock", None)),
     "keys_timer": (("play", "start_pause", "pause"), ("x", "cancel", None)),
 }
 
@@ -317,11 +327,11 @@ TILT = dict(key="t", node_id="tilt", lo=0, hi=100, step=5, verb="tilt")
 
 def _marked(icon, **slider):
     """A slider with the glyph of what it moves before it."""
-    return _line(_icon(ICON[icon]), _slider(**slider))
+    return _line(_glyph(ICON[icon]), _slider(**slider))
 
 
 def _cover(top):
-    return _tall(_reading("v"), SLIDER, top, _marked("sliders", **TILT))
+    return _tall(_reading("v"), SLIDER, top, _marked("blinds", **TILT))
 
 
 def tall_cover_keys():
@@ -331,7 +341,7 @@ def tall_cover_keys():
 
 def tall_cover_sliders():
     """position_tilt: the position and, under it, the slats' tilt."""
-    return _cover(_marked("garage"))
+    return _cover(_marked("cover"))
 
 
 def _setpoint(font="title"):
@@ -404,7 +414,7 @@ WHITE = {"background_color": "#ffa757", "gradient_to": "#dbe8ff", "border_radius
 
 def light_colour():
     """A light's colour card: brightness, hue and white, and keys to its effects and its lamps."""
-    rows = _panel(_marked("bulb"),
+    rows = _panel(_marked("light"),
                   _line(_n("label", text="Hue", width="12mm"),
                         _slider(key="hue", node_id="hue", lo=0, hi=360, step=1, verb="hue", paint=_rainbow())),
                   _line(_n("label", text="White", width="12mm"),
@@ -419,7 +429,7 @@ def light_colour():
 def effects_card():
     """A light's effects: a row per list the lamp offers, each opening the picker, and its speed and intensity."""
     rows = [_n("row", _n("label", text=title, width="18mm"), _n("label", cls="note", text={"$": key}),
-               _icon(ICON["right"]), id=key, width="fill", gap="2mm", align="center",
+               _glyph(ICON["right"]), id=key, width="fill", gap="2mm", align="center",
                min_height="7mm", on={"tap": {"set": {"/pick.open": 1, "/pick.list": k}, "emit": "pick"}},
                style={"states": PRESSED})
             for k, (title, key) in enumerate((("Effect", "effect"), ("Palette", "palette"), ("Preset", "preset")))]
@@ -445,19 +455,21 @@ def lamp():
     hue = _line(_n("label", text="Hue", width="12mm"),
                 _slider(key="hue", node_id="hue", lo=0, hi=360, step=1, verb="hue", paint=_rainbow()),
                 hidden={"expr": "more == 0"})
-    root = _panel(_line(*_head(_reading("v")), more, _power()), _slider(), hue)
+    # a stated height: in a grid, a card that hugs images measures short (#1110)
+    root = _panel(_line(*_head(_reading("v")), more, _power()), _slider(), hue,
+                  height={"expr": "more == 1 ? 31mm : 22mm"})
     return _comp(root, **{**PARAMS, **SLIDER})
 
 
 def forecast_tile():
     """A weather card a double cell wide: the weather now, then a column per day, today on a pale pill."""
-    day = _n("col", _n("label", cls="note", width="hug", text={"$": "day"}), _icon({"$": "glyph"}),
+    day = _n("col", _n("label", cls="note", width="hug", text={"$": "day"}), _glyph({"$": "glyph"}),
              _n("label", width="hug", text={"$": "range"}, style={"font": "caption"}), align="center", gap=0,
              width="fill", cls=[{"expr": "i == 0", "then": "today"}])
     days = _n("repeat", day, count=4, binding={"day": {"$": "days"}, "glyph": {"$": "glyphs"}, "range": {"$": "ranges"}})
     now = _n("col", _n("label", cls="name", width="hug", text={"param": "name"}), _setpoint(),
              _n("label", cls="note", text={"$": "state"}), width="hug", gap=0)
-    head = _n("row", _n("row", _glyph({"param": "icon"}), cls="ico", checked=True, style=LIT), now, gap="1.5mm",
+    head = _n("row", _n("row", _glyph({"param": "icon"}, "bg"), cls="ico", checked=True, style=LIT), now, gap="1.5mm",
               align="center")
     # the days beside the weather now, or on a compact panel under it (forecast_tile.h's `side` and `stacked`)
     root = _n("row", head, _n("row", days, width="fill", height="14mm", gap="1mm"), cls="tile", on={"tap": "more"},
@@ -468,7 +480,7 @@ def forecast_tile():
 
 def weather_card():
     """The weather card: now and the next hours, then a row per day with its range on one scale for the week."""
-    hour = _n("col", _n("label", cls="note", width="hug", text={"$": "at"}), _icon({"$": "glyph"}),
+    hour = _n("col", _n("label", cls="note", width="hug", text={"$": "at"}), _glyph({"$": "glyph"}),
               _n("label", width="hug", text={"$": "temp"}, style={"font": "caption"}), align="center", gap=0, width="fill")
     hours = _n("row", _n("repeat", hour, count=6, binding={"at": {"$": "hours"}, "glyph": {"$": "hour_glyphs"},
                                                           "temp": {"$": "hour_temps"}}), width="fill")
@@ -477,26 +489,23 @@ def weather_card():
     mid = "((lo + hi) / 2 - lo_week) * 100 / (hi_week - lo_week)"
     bar = _n("box", width={"expr": f"{span} * 1%"}, height="2mm", at={"x": {"expr": mid}, "y": 50},
              style={"background_color": "warn", "border_radius": "1mm"})
-    row = _line(_n("label", text={"$": "day"}, width="12mm"), _icon({"$": "glyph"}),
+    row = _line(_n("label", text={"$": "day"}, width="12mm"), _glyph({"$": "glyph"}),
                 _n("label", cls="note", width="8mm", text={"$": "low"}),
                 _n("box", bar, width="fill", height="4mm", style=TRACK),
                 _n("label", width="8mm", text={"$": "high"}, style={"font": "label"}))
     days = _n("repeat", row, count=5, binding={k: {"$": v} for k, v in (
         ("day", "days"), ("glyph", "glyphs"), ("low", "lows"), ("high", "highs"), ("lo", "lo"), ("hi", "hi"))})
-    now = _n("row", _n("row", _glyph(ICON["cloud_sun"]), cls="ico", checked=True, style=LIT),
+    now = _n("row", _n("row", _glyph(ICON["weather"], "bg"), cls="ico", checked=True, style=LIT),
              _setpoint("numeral"), _n("label", cls="note", text={"$": "state"}), gap="2mm", align="center")
     return _bar_card(_panel(now, hours), _panel(days), scroll="y",
                      params={"tone": "warn", "unit": "°C", "lo_week": 0, "hi_week": 30})
 
 
-FRAME = {"background_color": "surface_2", "border_width": 1, "border_color": "outline", "border_radius": "2mm"}
-
-
-def _picture(icon, *over, **props):
-    """Where a picture draws: an empty frame with a glyph, until the image node lands."""
-    # TODO(UI-60): an `image` node draws the snapshot or the album art in this frame
-    return _n("box", _glyph(icon, at=[50, 50], style={"font": "icon", "color": "muted"}), *over, width="fill",
-              height="fill", **{"style": FRAME, **props})
+def _picture(key, alt, **props):
+    """A picture the server serves, bound to `key` as PLG-95's rotating link is: an `https` link on a panel,
+    a sample inline image in the gallery; cropped to fill its box."""
+    return _n("image", src={"$": key}, alt=alt, fit="cover", radius="2mm", **{"width": "fill", "height": "fill",
+                                                                             **props})
 
 
 def media_card():
@@ -510,8 +519,7 @@ def media_card():
                _n("label", cls="note", text={"$": "artist"}), progress, times,
                _line(*_key_row(KEYS["keys_media"]), justify="center"), _line(_mute(), _slider()),
                width="fill", height="hug", gap="2mm")
-    art = _n("col", _picture(ICON["music"]), width="40%", height="fill",
-             when=COMPACT_HIDDEN)
+    art = _n("col", _picture("art", "Album art"), width="40%", height="fill", when=COMPACT_HIDDEN)
     body = _n("row", art, texts, width="fill", height="fill", gap="3mm", when=COMPACT_HUG)
     # scrolls on a compact panel, where the art gives way and the rest is still taller than the glass
     return _bar_card(body, scroll="y", params=SLIDER)
@@ -519,8 +527,11 @@ def media_card():
 
 def camera_view():
     """A camera full screen: the picture, its name and when it was taken; a tap asks for a new one."""
-    frame = _picture(ICON["camera"], _n("label", at=[50, 92], text={"$": "stamp"}, style={"font": "caption"}),
-                     id="frame", on={"tap": "refresh"}, style={**FRAME, "states": PRESSED})
+    stamp = _n("label", at=[50, 92], text={"$": "stamp"},
+               style={"font": "caption", "background_color": "surface_1", "background_opacity": 80, "padding": "0.5mm"})
+    frame = _n("box", _picture("cam", {"param": "name"}, at=[50, 50], width="100%", height="100%"), stamp,
+               id="frame", on={"tap": "refresh"}, width="fill", height="fill",
+               style={"border_radius": "2mm", "states": PRESSED})
     return _bar_card(frame)
 
 
@@ -548,9 +559,9 @@ def history_view():
 
 def lock_card():
     """A lock's card: green while locked, red while not, and lock, unlock and open keys that say so on the panel."""
-    face = _n("row", *_swap("locked", ICON["unlock"], ICON["lock"]), id="face", width="24mm", height="24mm",
-              align="center", justify="center", cls=[{"expr": "locked == 1", "then": "safe", "else": "open"}],
-              style={"border_radius": "12mm", "color": "bg", "font": "icon"})
+    face = _n("row", *_swap("locked", ICON["unlock"], ICON["lock"], tint="bg"), id="face", width="24mm",
+              height="24mm", align="center", justify="center",
+              cls=[{"expr": "locked == 1", "then": "safe", "else": "open"}], style={"border_radius": "12mm"})
     keys = [_n("row", _n("label", text=title), cls="seg", id=verb, grow=1,
                on={"tap": {"set": {"locked": value}, "emit": verb}} if value is not None else {"tap": verb})
             for title, verb, value in (("Lock", "lock", 1), ("Unlock", "unlock", 0), ("Open", "open", None))]
@@ -571,10 +582,10 @@ def alarm_keypad():
     dots = _n("shapes", _n("repeat", _n("box", width="10%", height="60%", at={"x": {"expr": "i * 16 + 10"}, "y": 50},
                                         cls=["dot", {"expr": "i < len", "then": "lit"}]), count=6),
               width="40mm", height="5mm")
-    clear = _n("row", _icon(ICON["x"]), cls="seg", id="clear", height="fill",
+    clear = _n("row", _glyph(ICON["x"]), cls="seg", id="clear", height="fill",
                on={"tap": {"set": {"code": 0, "len": 0}}})
     # the code reaches the server once, as `sent`, and the panel forgets it
-    enter = _n("row", _icon(ICON["check"]), cls="seg", id="enter", height="fill",
+    enter = _n("row", _glyph(ICON["check"]), cls="seg", id="enter", height="fill",
                on={"tap": {"set": {"sent": {"expr": "code"}, "target": {"expr": "want"}, "code": 0, "len": 0},
                            "emit": "submit"}})
     # four rows of 7 mm keys at least: on a compact panel the card scrolls rather than squeezing them
@@ -586,7 +597,7 @@ def alarm_keypad():
 
 def header_bar():
     """The bar above the tiles: the screen's name, then what the server put there, one chip each."""
-    chip = _n("row", _icon({"$": "glyph"}), _n("label", text={"$": "text"}, width="hug"),
+    chip = _n("row", _glyph({"$": "glyph"}), _n("label", text={"$": "text"}, width="hug"),
               cls="chip")
     chips = _n("row", _n("repeat", chip, count=8, binding={"glyph": {"$": "glyphs"}, "text": {"$": "texts"}}),
                id="chips", width="fill", gap="2mm", scroll="x")
@@ -599,7 +610,7 @@ def alert():
     """What an automation puts over the whole screen: a glyph, a title, a message and the key that closes it."""
     ok = _n("row", _n("label", text="OK"), cls="seg", id="ok", width="fill",
             on={"tap": {"set": {"up": 0}, "emit": "ack"}})
-    return _comp(_n("col", _icon(ICON["warning"], color="warn"),
+    return _comp(_n("col", _glyph(ICON["warning"], tint="warn"),
                     _title({"$": "title"}), _n("label", cls="note", text={"$": "message"}, max_lines=3), ok,
                     width="fill", gap="2mm",
                     align="center"))

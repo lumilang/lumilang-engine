@@ -19,8 +19,8 @@ and the alert an automation puts over the page.
 
 ## What it costs
 
-Measured directly: 14,284 B live / 19,598 B at its peak of this document's own memory,
-plus 33,680 B used / 35,152 B at its high-water mark of LVGL's shared pool.
+Measured directly: 16,099 B live / 21,619 B at its peak of this document's own memory,
+plus 32,072 B used / 33,152 B at its high-water mark of LVGL's shared pool.
 
 ## Look at
 

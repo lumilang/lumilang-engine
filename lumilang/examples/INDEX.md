@@ -165,8 +165,8 @@ this and see what it looks like".
   `<id>.run`; the `screen` tile is a `nav` to the next page.
 - `ha_widgets_readings/` — the catalogue's other thirteen domains: `tile_info`
   draws each instance's own `state` text and lit `on`, a tap reporting
-  `<id>.more`; `tile_picture` is the camera's and the image's frame, empty
-  until the image node lands. Two pages because 26 tiles overflow LVGL's pool.
+  `<id>.more`; `tile_picture` is the camera's and the image's picture, an
+  `image` bound to `<id>.picture`. Two pages because 26 tiles overflow LVGL's pool.
 - `ha_widgets_sliders/` — the catalogue's double-width cards, switches and
   sliders: `ctl_switch`'s knob eases to the `on` a tap sets, `ctl_slider`'s
   drag writes `<id>.v` and reports `<id>.set` once on release (UI-57).
@@ -197,10 +197,10 @@ this and see what it looks like".
   range is a bar placed by `at` and sized by expressions over two numeric
   arrays on one scale for the week.
 - `ha_widgets_nowplaying/` — the media card: title, artist, a progress
-  fill, the media key row and the volume row; the album art an empty frame
-  until the image node lands.
+  fill, the media key row and the volume row; the album art an `image`
+  bound to the key the server fills with its link.
 - `ha_widgets_camera/` — a camera full screen: one tappable frame asking
-  for a new picture, empty until the image node lands.
+  for a new picture, an `image` bound to `cam` as a camera link binds.
 - `ha_widgets_history/` — a sensor's day as sixteen bars in one `shapes`
   widget, a drag moving a cursor that picks the reading a label shows, and
   an on/off timeline of boxes sized from an array.

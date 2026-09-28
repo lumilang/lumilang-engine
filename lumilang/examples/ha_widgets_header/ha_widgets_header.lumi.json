@@ -10,7 +10,7 @@
         "gap": "2mm",
         "align": "center",
         "children": [
-          { "type": "label", "text": "", "style": { "font": "icon", "color": "warn" } },
+          { "type": "image", "src": "mdi:alert", "alt": "alert", "tint": "warn" },
           { "type": "label", "text": { "$": "title" }, "style": { "font": "title" } },
           { "type": "label", "class": "note", "text": { "$": "message" }, "max_lines": 3 },
           {
@@ -64,7 +64,7 @@
                   {
                     "type": "row",
                     "children": [
-                      { "type": "label", "text": { "$": "glyph" }, "style": { "font": "icon" } },
+                      { "type": "image", "src": { "$": "glyph" }, "alt": "icon", "tint": "fg" },
                       { "type": "label", "text": { "$": "text" }, "width": "hug" }
                     ],
                     "style": {
@@ -84,7 +84,7 @@
             "type": "row",
             "id": "ring",
             "on": { "tap": { "set": { "/alert.up": 1 }, "emit": "ring" } },
-            "children": [{ "type": "label", "text": "" }],
+            "children": [{ "type": "image", "src": "mdi:bell", "alt": "bell", "tint": "fg" }],
             "style": {
               "width": "8mm",
               "height": "8mm",
@@ -92,16 +92,11 @@
               "align": "center",
               "justify": "center",
               "background_color": "surface_2",
-              "color": "fg",
-              "font": "icon",
+              "when": { "compact": { "width": "7mm", "height": "7mm" } },
               "states": {
-                "checked": {
-                  "background_color": "accent_container",
-                  "color": "on_accent_container"
-                },
+                "checked": { "background_color": "accent_container" },
                 "pressed": { "background_color": "surface_3" }
-              },
-              "when": { "compact": { "width": "7mm", "height": "7mm" } }
+              }
             }
           }
         ]
@@ -125,10 +120,23 @@
             "type": "row",
             "class": "ico",
             "checked": { "expr": "lit" },
-            "style": {
-              "states": { "checked": { "background_color": { "param": "tone" }, "color": "bg" } }
-            },
-            "children": [{ "type": "label", "text": { "param": "icon" } }]
+            "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+            "children": [
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "fg",
+                "hidden": { "expr": "lit" }
+              },
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "bg",
+                "hidden": { "expr": "lit == 0" }
+              }
+            ]
           },
           {
             "type": "col",
@@ -154,7 +162,13 @@
       }
     },
     "tile_nav": {
-      "params": { "icon": "", "name": null, "tone": "accent", "lit": 0, "to": null },
+      "params": {
+        "icon": "mdi:chevron-right",
+        "name": null,
+        "tone": "accent",
+        "lit": 0,
+        "to": null
+      },
       "root": {
         "type": "row",
         "class": "tile",
@@ -164,10 +178,23 @@
             "type": "row",
             "class": "ico",
             "checked": { "expr": "lit" },
-            "style": {
-              "states": { "checked": { "background_color": { "param": "tone" }, "color": "bg" } }
-            },
-            "children": [{ "type": "label", "text": { "param": "icon" } }]
+            "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+            "children": [
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "fg",
+                "hidden": { "expr": "lit" }
+              },
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "bg",
+                "hidden": { "expr": "lit == 0" }
+              }
+            ]
           },
           {
             "type": "col",
@@ -192,10 +219,23 @@
             "type": "row",
             "class": "ico",
             "checked": { "expr": "lit" },
-            "style": {
-              "states": { "checked": { "background_color": { "param": "tone" }, "color": "bg" } }
-            },
-            "children": [{ "type": "label", "text": { "param": "icon" } }]
+            "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+            "children": [
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "fg",
+                "hidden": { "expr": "lit" }
+              },
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "bg",
+                "hidden": { "expr": "lit == 0" }
+              }
+            ]
           },
           {
             "type": "col",
@@ -228,8 +268,6 @@
       "align": "center",
       "justify": "center",
       "background_color": "surface_3",
-      "color": "fg",
-      "font": "icon",
       "when": { "compact": { "width": "6.5mm", "height": "6.5mm" } }
     },
     "name": { "font": "label", "width": "fill" },
@@ -261,7 +299,7 @@
                 "type": "tile",
                 "id": "kitchen",
                 "name": "Kitchen",
-                "icon": "",
+                "icon": "mdi:lightbulb",
                 "tone": "heat",
                 "on_txt": "64 %"
               },
@@ -269,21 +307,21 @@
                 "type": "tile",
                 "id": "coffee",
                 "name": "Coffee maker",
-                "icon": "",
+                "icon": "mdi:toggle-switch-variant",
                 "tone": "accent"
               },
               {
                 "type": "tile_run",
                 "id": "movie",
                 "name": "Movie night",
-                "icon": "",
+                "icon": "mdi:palette",
                 "tone": "accent"
               },
               {
                 "type": "tile",
                 "id": "guests",
                 "name": "Guest mode",
-                "icon": "",
+                "icon": "mdi:toggle-switch-outline",
                 "tone": "accent"
               },
               { "type": "tile_nav", "id": "more", "name": "Settings", "to": "ha_widgets_settings" }
