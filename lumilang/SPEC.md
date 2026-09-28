@@ -965,8 +965,25 @@ bindings of that key:
 | `min_angle`, `max_angle` | `angle` | the gesture range, travelled clockwise; omitted, a full turn. A finger that goes on into the gap stays at the end |
 | `cyclic` | part | the value runs from max back to min instead of stopping |
 | `ease` | part | the release snap sweeps with it; never during the drag |
-| `mode` | `drag` | `absolute` (default: the value jumps to the finger) or `relative` (it moves by the travel; the whole gesture range is `max - min`) |
-| `min_radius`, `max_radius` | `drag` | the ring a polar drag reads, 15 and 50 by default: inside `min_radius` the angle is not read |
+| `mode` | `drag` | `absolute` (the value jumps to the finger) or `relative` (it moves by the travel, never jumping: the whole gesture range is `max - min`, an `angle` part's 270 degrees unless `min_angle`/`max_angle` state its own) |
+| `travel` | `x`, `y` | a length, `relative` only: the finger distance that moves the value from min to max, whatever the node's size; the finger keeps the drag past the node's edge |
+| `slop` | `drag` | a length: until the finger has travelled this far no value moves, and a release is a tap. A drag with one linear part whose first travel runs along the other axis gives the press to the parent scroll |
+| `zone.pad` | `drag` | a length the grab area grows by beyond the drawn box, on every side; hit test only, nothing moves. It reaches no further than the parent's box |
+| `zone.ring.inner`, `.outer` | `drag` | lengths, polar only: the centre dead zone's radius and the ring's outer edge. Inside `inner` the value holds, and leaving it re-anchors the angle - a relative part moves only by the turn after it, an absolute one reads the finger afresh |
+| `min_radius`, `max_radius` | `drag` | `inner` and `outer` in the Coordinates' units (50 reaches the shorter side's edge), never beside `zone.ring` |
+
+A document that says nothing gets these; each key overrides its default,
+and 0 turns a length off:
+
+| key | default |
+|---|---|
+| `mode` | `absolute` |
+| `slop` | `2mm` |
+| axis handoff | on for a drag with one linear part; off for `x`+`y` and polar |
+| `zone.pad` | enough to make the box's shorter side 7 mm (`TOUCH.md`), else 0 |
+| `zone.ring.inner` | max(`3mm`, 25% of the outer radius) |
+| `zone.ring.outer` | the box's edge |
+| `travel` | the node's own length |
 
 `on.drag` reports while dragging, at most every 250 ms and only when the
 snapped value moved; `on.drag_end` reports the snapped absolute value on
@@ -979,8 +996,9 @@ bound to it move smoothly. A server value for a key the finger holds is kept
 back until release, and after it the local value stays until the server
 sends a changed one. The node is in the `dragging` interaction state
 while the finger moves it. A reflective or 1-bit panel computes the value
-and writes it once, on release. A tappable child keeps its tap below 2 mm
-of travel; past it the press is the drag's. A drag inside a drag, a list,
+and writes it once, on release. A press released below the slop is a tap:
+no value moved and nothing is reported, and a tappable child under it
+fires. A drag inside a drag, a list,
 a repeat or a layer is refused; so are `on.tap` and `on.change` beside
 one.
 

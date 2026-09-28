@@ -15,6 +15,10 @@ and a thumb follow it.
 - **The track's padding is the thumb's margin.** The finger is read across
   the content box, so at 0 and 100 the thumb's centre sits on the rail's
   ends.
+- **A press is a tap until the finger moves.** Below 2 mm of travel
+  nothing changes, and a start across the track is left to the page's
+  scroll: both are defaults, as is a grab area grown to 7 mm round a
+  thinner track.
 - **The thumb lights while it is dragged.** Its `states.dragging` body
   paints it accent until the finger lifts.
 

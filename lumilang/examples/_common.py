@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The CLI every lumilang/examples/<name>/generate.py shares.
+"""The CLI every lumilang/examples/<name>/generate.py shares, and the knobs' touch.
 
 A generator supplies its document and, where it has one, its state; this
 supplies the two modes check_examples.py drives: write the committed file,
@@ -14,6 +14,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
+
+# A knob a finger covers turns by the angle travelled; its middle holds the value (UI-57).
+KNOB_TOUCH = {"mode": "relative", "zone": {"pad": "2mm", "ring": {"inner": "3.5mm"}}}
 
 
 def _text(obj):

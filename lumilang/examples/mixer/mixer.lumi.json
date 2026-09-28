@@ -99,6 +99,8 @@
             "height": "25mm",
             "padding": 0,
             "drag": {
+              "mode": "relative",
+              "zone": { "pad": "2mm", "ring": { "inner": "3.5mm" } },
               "angle": {
                 "set": "gain",
                 "min": -12,

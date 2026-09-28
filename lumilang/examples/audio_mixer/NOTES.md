@@ -21,7 +21,10 @@ fader along the bottom blending channels 1-2 (A) against 3-4 (B).
   `turn`, the degrees the knob stands at, and every moving part reads it
   through `rotate`. An eight-toothed star `polygon` is the knurled skirt;
   a round cap and an accent pointer sit on it. The scale is one `ticks`
-  line that never moves: eleven marks over the 300-degree travel.
+  line that never moves: eleven marks over the 300-degree travel. The drag
+  is `relative`, so a finger covering a 12 mm knob turns it by the angle
+  travelled; its middle (`zone.ring.inner` 3.5 mm) holds the value and
+  `zone.pad` grabs 2 mm round it.
 - **A parameter may be an expression.** The cross fader writes `xf`; each
   strip receives it as `xfade`, `-0.8 * max(xf, 0)` for A and `0.8 *
   min(xf, 0)` for B, `xf` running -50 to 50, and its meter adds it to the

@@ -45,8 +45,9 @@ def build_doc():
         "root": {
             "type": "box", "id": "ring", "width": "fill", "height": "fill", "padding": 0,
             # purely local: nothing reports a spin, the server hears the tap
+            # a full turn stated: a relative angle with no range of its own spans 270 degrees
             "drag": {"mode": "relative",
-                     "angle": {"set": "spin", "min": 0, "max": 360, "step": 360 // len(APPS),
+                     "angle": {"set": "spin", "min": 0, "max": 360, "max_angle": 360, "step": 360 // len(APPS),
                                "cyclic": True, "ease": {"duration": 200}}},
             "children": [
                 {

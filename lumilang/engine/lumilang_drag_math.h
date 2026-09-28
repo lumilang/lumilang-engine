@@ -12,7 +12,8 @@ enum { DRAG_X, DRAG_Y, DRAG_ANGLE, DRAG_RADIUS };
 typedef struct {
     double min, max, step;          /* step 0: continuous                   */
     double min_angle, max_angle;    /* DRAG_ANGLE: the gesture range         */
-    double min_radius, max_radius;  /* DRAG_RADIUS: the ring it maps         */
+    double min_radius, max_radius;  /* the ring: inside min_radius, dead     */
+    double travel;                  /* relative gesture range; 0: drag_travel's own */
     bool   reverse, wrap;
     unsigned char kind;
 } drag_axis_t;
@@ -42,10 +43,11 @@ static inline double drag_sweep(const drag_axis_t *a)
     return s == 0.0 ? 360.0 : s;
 }
 
-/* The gesture range a relative drag's whole travel is: 100 (% of the box),
- * the sweep, or the ring's width. */
+/* The gesture range a relative drag's whole travel is: a stated `travel`,
+ * 100 (% of the box), the sweep, or the ring's width. */
 static inline double drag_travel(const drag_axis_t *a)
 {
+    if (a->travel > 0.0) return a->travel;
     if (a->kind == DRAG_ANGLE) return drag_sweep(a);
     if (a->kind == DRAG_RADIUS) return a->max_radius > a->min_radius ? a->max_radius - a->min_radius : 50.0;
     return 100.0;
@@ -114,6 +116,44 @@ static inline double drag_relative(const drag_axis_t *a, double v, double delta)
 {
     double d = delta / drag_travel(a) * (a->max - a->min);
     return drag_keep(a, v + (a->reverse ? -d : d));
+}
+
+/* One angle-part sample at radius `r`. Inside the dead zone the value holds;
+ * the first sample out (`was_dead`) re-anchors, so a relative part moves only
+ * by the turn after it and an absolute one reads the finger afresh. */
+static inline double drag_angle_step(const drag_axis_t *a, bool relative, bool was_dead, double r,
+                                     double v, double *theta, double prev, double angle)
+{
+    if (r < a->min_radius) return v;
+    if (relative) return was_dead ? v : drag_relative(a, v, drag_turn(prev, angle));
+    *theta = was_dead ? drag_theta_at(a, angle) : drag_theta_move(a, *theta, prev, angle);
+    return drag_from_frac(a, *theta / drag_sweep(a));
+}
+
+/* The default dead zone, in the ring's units: max(3 mm, a quarter of the outer radius). */
+static inline double drag_dead_default(double outer, double mm3)
+{
+    return mm3 > outer / 4.0 ? mm3 : outer / 4.0;
+}
+
+/* The pad that grows a w x h box's shorter side to `floor`, in the same units. */
+static inline double drag_pad_auto(double w, double h, double floor)
+{
+    double side = w < h ? w : h;
+    return side < floor ? ceil((floor - side) / 2.0) : 0.0;
+}
+
+enum { DRAG_WAIT, DRAG_TAKE, DRAG_YIELD };
+
+/* Whether a press that moved (dx, dy) is a drag yet: below `slop` it waits;
+ * past it a part locked to one linear axis (`lock` DRAG_X or DRAG_Y, else -1)
+ * whose travel runs along the other gives the press up to the scroll. */
+static inline int drag_slop(double dx, double dy, double slop, int lock)
+{
+    if (sqrt(dx * dx + dy * dy) < slop) return DRAG_WAIT;
+    if (lock == DRAG_X && fabs(dy) > fabs(dx)) return DRAG_YIELD;
+    if (lock == DRAG_Y && fabs(dx) > fabs(dy)) return DRAG_YIELD;
+    return DRAG_TAKE;
 }
 
 /* The value a release snaps to: the nearest min + n*step, kept in range. */

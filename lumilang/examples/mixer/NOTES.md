@@ -8,7 +8,10 @@ and the meter climbs into its yellow and red cells.
 
 - **A knob is a turned line.** `drag.angle` reads 300 degrees of travel,
   clockwise from `min_angle` 120 to `max_angle` 60, onto -12 to +12 dB, so
-  0 dB lands at twelve o'clock where the notch is. The indicator is one
+  0 dB lands at twelve o'clock where the notch is. The drag is `relative`:
+  the value moves by the angle turned and never jumps to the finger. Its
+  middle, `zone.ring.inner` 3.5 mm, holds the value, and a finger crossing
+  it comes out the far side with no jump; `zone.pad` grabs 2 mm round it. The indicator is one
   `line` pointing straight up whose `rotate` is `gain * 12.5`: the scale,
   notch and cap never move.
 - **A fader is a placed cap.** `drag.y` growing `to_top` maps the track

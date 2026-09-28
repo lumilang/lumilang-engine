@@ -21,8 +21,9 @@ A thermostat: turn the ring round its centre, or tap + and -, to set
   is and reports it again.
 - **Everything reads one key.** The arc's `value`, the dot's `at` angle
   (the drag's mapping inverted) and the label all bind `sp`.
-- **The centre is a dead zone.** Inside radius 15 the angle means
-  nothing, so a press there changes nothing.
+- **The centre is a dead zone.** Within 5 mm of it (`zone.ring.inner`)
+  the angle means nothing, so a finger there holds the value; leaving it,
+  the ring reads the finger again.
 - **A pressed look.** The keys' class carries `states.pressed`, so a
   finger on a key darkens it before anything else happens.
 

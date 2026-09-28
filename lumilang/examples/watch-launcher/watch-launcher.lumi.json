@@ -13,6 +13,7 @@
         "set": "spin",
         "min": 0,
         "max": 360,
+        "max_angle": 360,
         "step": 45,
         "cyclic": true,
         "ease": { "duration": 200 }

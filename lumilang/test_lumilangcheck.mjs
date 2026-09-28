@@ -452,6 +452,18 @@ function testDragRules() {
   refused(doc({ ...slider(x), children: [slider({ y: { set: "w", min: 0, max: 1 } }, {}, { id: "in" })] }), "drag", "a drag inside a drag");
   refused(doc(slider({ x: { set: "v", min: 0, max: 1 }, angle: { set: "a", min: 0, max: 1 } })), "drag", "linear and polar parts in one drag");
   refused(doc(slider({ x: { set: "v", min: 0, max: 1, wrap: true } })), "schema", "`wrap` on a drag part: the word is `cyclic`");
+  const ring = (r, more = {}) => slider({ ...knob, zone: { ring: r }, ...more });
+  if (errs(doc(ring({ inner: "3.5mm" }, { mode: "relative", slop: "2mm" }))).length) fail("a relative knob with a dead zone is sendable");
+  if (errs(doc(slider({ ...x, slop: 0, zone: { pad: "2mm" } }))).length) fail("slop 0 and a pad are sendable");
+  refused(doc(ring({ inner: "3mm" }, { min_radius: 10 })), "drag", "zone.ring beside min_radius");
+  refused(doc(slider({ ...x, zone: { ring: { inner: "3mm" } } })), "drag", "a ring on a linear drag");
+  refused(doc(ring({ inner: "5mm", outer: "4mm" })), "drag", "a ring inner not below its outer");
+  refused(doc(slider({ x: { ...x.x, travel: "40mm" } })), "drag", "travel on an absolute drag");
+  if (errs(doc(slider({ mode: "relative", x: { ...x.x, travel: "40mm" } }))).length) fail("a relative slider's travel is sendable");
+  refused(doc(slider({ ...x, slop: "2 mm" })), "schema", "a slop that is not a length");
+  refused(doc(slider({ ...x, zone: { pad: -1 } })), "schema", "a pad that is not a length");
+  refused(doc(ring({ inner: "3cm" })), "schema", "an inner that is not a length");
+  refused(doc(slider({ ...knob, angle: { ...knob.angle, travel: "40mm" }, mode: "relative" })), "schema", "travel on an angle part");
   const grey = fc.check(doc(slider(x)), { manifest: { ...MANIFEST, display: "grey" } });
   if (!says(grey, "live tracking is dropped", "info")) fail("a grey class says the drag writes on release");
   if (!kinds(fc.check(doc(slider(x)), { manifest: { ...MANIFEST, features: MANIFEST.features.filter((f) => f !== "drag") } })).has("capability")) {

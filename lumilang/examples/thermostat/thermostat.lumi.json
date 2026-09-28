@@ -30,6 +30,7 @@
         "height": "34mm",
         "padding": "1.5mm",
         "drag": {
+          "zone": { "ring": { "inner": "5mm" } },
           "angle": {
             "set": "sp",
             "min": 16,
