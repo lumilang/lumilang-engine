@@ -999,6 +999,7 @@ static esp_err_t render_parsed(parsed_t *p, lumilang_report_t *report)
     if (err != ESP_OK) return err;
 
     adopt_screen(scr, p, report);
+    zone_install();
     return ESP_OK;
 }
 

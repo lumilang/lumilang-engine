@@ -88,6 +88,7 @@ static const uint16_t KNOWN_KINDS[LUMIK__COUNT] = {
     [LUMIK_WHEN] = K_ANY,
     [LUMIK_WIDTH] = K_ANY,
     [LUMIK_WRAP] = K_BOX,
+    [LUMIK_ZONE] = K_BOX | K_SPACER | K_LABEL | K_BUTTON | K_ARC | K_BAR | K_SLIDER | K_TOGGLE | K_SCALE | K_LINE | K_POLYGON | K_IMAGE,
 };
 
 static unsigned kind_of(int voc)

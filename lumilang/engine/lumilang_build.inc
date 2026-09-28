@@ -1796,6 +1796,7 @@ static void apply_actions(ctx_t *c, lv_obj_t *o, lumiv_t node)
         /* Including a bare row or box the document hung an action on. */
         lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
     }
+    if (lumiv_ok(lumiv_get(on, LUMIK_TAP)) || lumiv_ok(lumiv_get(on, LUMIK_HOLD))) apply_zone(c, o, P(c, node, LUMIK_ZONE));
     apply_set(c, o, lumiv_get(on, LUMIK_TAP), LV_EVENT_CLICKED);
     apply_set(c, o, lumiv_get(on, LUMIK_HOLD), LV_EVENT_LONG_PRESSED);
     if (tap)  lv_obj_add_event_cb(o, on_tap, LV_EVENT_CLICKED, (void *) tap);

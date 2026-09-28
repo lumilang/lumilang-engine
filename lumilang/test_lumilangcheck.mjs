@@ -487,6 +487,11 @@ function testDragRules() {
   refused(doc(slider({ ...x, zone: { pad: -1 } })), "schema", "a pad that is not a length");
   refused(doc(ring({ inner: "3cm" })), "schema", "an inner that is not a length");
   refused(doc(slider({ ...knob, angle: { ...knob.angle, travel: "40mm" }, mode: "relative" })), "schema", "travel on an angle part");
+  const key = (extra) => ({ type: "box", id: "k", width: "4mm", height: "4mm", ...extra });
+  if (errs(doc(key({ on: { tap: "k.tap" }, zone: { pad: "2mm" } }))).length) fail("a tap target's zone is sendable"); // @req UI-64
+  refused(doc(key({ zone: { pad: "2mm" } })), "zone", "zone on a node that takes no press");
+  refused(doc(slider(x, undefined, { zone: { pad: "2mm" } })), "zone", "zone beside a drag, not in drag.zone");
+  refused(doc(key({ on: { tap: "k.tap" }, zone: { pad: "2 mm" } })), "schema", "a tap pad that is not a length");
   const grey = fc.check(doc(slider(x)), { manifest: { ...MANIFEST, display: "grey" } });
   if (!says(grey, "live tracking is dropped", "info")) fail("a grey class says the drag writes on release");
   if (!kinds(fc.check(doc(slider(x)), { manifest: { ...MANIFEST, features: MANIFEST.features.filter((f) => f !== "drag") } })).has("capability")) {

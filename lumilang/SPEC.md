@@ -1014,7 +1014,7 @@ bindings of that key:
 | `mode` | `drag` | `absolute` (the value jumps to the finger) or `relative` (it moves by the travel, never jumping: the whole gesture range is `max - min`, an `angle` part's 270 degrees unless `min_angle`/`max_angle` state its own) |
 | `travel` | `x`, `y` | a length, `relative` only: the finger distance that moves the value from min to max, whatever the node's size; the finger keeps the drag past the node's edge |
 | `slop` | `drag` | a length: until the finger has travelled this far no value moves, and a release is a tap. A drag with one linear part whose first travel runs along the other axis gives the press to the parent scroll |
-| `zone.pad` | `drag` | a length the grab area grows by beyond the drawn box, on every side; hit test only, nothing moves. It reaches no further than the parent's box |
+| `zone.pad` | `drag` | a length the grab area grows by beyond the drawn box, on every side; hit test only, nothing moves; the same as a tappable node's `zone.pad` (§7) |
 | `zone.ring.inner`, `.outer` | `drag` | lengths, polar only: the centre dead zone's radius and the ring's outer edge. Inside `inner` the value holds, and leaving it re-anchors the angle - a relative part moves only by the turn after it, an absolute one reads the finger afresh |
 | `min_radius`, `max_radius` | `drag` | `inner` and `outer` in the Coordinates' units (50 reaches the shorter side's edge), never beside `zone.ring` |
 
@@ -1229,6 +1229,15 @@ step is not built (#887 gap 6).
 `hold` — `"on": {"hold": {"emit": ...}}` — is delivered on a long press; a
 node with only `hold` is still a target. `drag`, `drag_end` and
 `drag_cancel` are a drag node's own (§6, Drag).
+
+A node with `on.tap` or `on.hold` takes a press a finger's width round it
+(`UI-64`): `"zone": {"pad": "2mm"}` grows its grab area that far beyond the
+drawn box on every side, past its parent's box too; by default a node drawn
+under 7 mm grows to 7 mm (`TOUCH.md`), and `pad: 0` keeps it to its box. It
+is hit test only: nothing moves or draws differently. A press on a node's
+drawn box is that node's; one in grab areas only goes to the node whose
+centre is nearest, so a keypad's gap between rows belongs to the key the
+finger was closer to. A drag says it in `drag.zone`.
 
 **Swipes** belong to the document, not a node. `"on": {"swipe": {"left":
 {"emit": "page.next"}, "right": ..., "up": ...}}` names a system edge swipe

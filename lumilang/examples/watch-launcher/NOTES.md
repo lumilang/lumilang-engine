@@ -27,7 +27,8 @@ for a round panel.
   with 2 mm between them fit about 3.8 mm each on a 240x240 1.28" round
   panel and 4.4 mm on a 466x466 1.43" one. A `note` on the button states the
   trade: this is a demo of the ring, not a launcher to ship. Four buttons
-  are what fit at full size.
+  are what fit at full size. Each still takes a press a finger's width
+  round it, and a press between two goes to the nearer.
 
 ## What it costs
 
