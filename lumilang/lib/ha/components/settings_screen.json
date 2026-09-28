@@ -1,0 +1,208 @@
+{
+  "params": { "name": null, "back": null, "tone": "accent" },
+  "root": {
+    "type": "col",
+    "width": "fill",
+    "height": "fill",
+    "gap": "2mm",
+    "scroll": "y",
+    "children": [
+      {
+        "type": "row",
+        "width": "fill",
+        "gap": "2mm",
+        "align": "center",
+        "children": [
+          {
+            "type": "row",
+            "class": "key",
+            "id": "back",
+            "on": { "tap": { "nav": { "param": "back" } } },
+            "children": [
+              { "type": "image", "src": "mdi:chevron-left", "alt": "chevron-left", "tint": "fg" }
+            ]
+          },
+          {
+            "type": "label",
+            "text": { "param": "name" },
+            "style": { "font": "title" },
+            "width": "fill"
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "class": "panel",
+        "width": "fill",
+        "children": [
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "2mm",
+            "align": "center",
+            "min_height": "8mm",
+            "children": [
+              { "type": "label", "text": "Brightness", "width": "fill" },
+              {
+                "type": "box",
+                "id": "light",
+                "style": { "border_radius": "1mm", "background_color": "surface_3" },
+                "width": "fill",
+                "height": "7mm",
+                "padding": "1mm",
+                "drag": { "x": { "set": "light", "min": 5, "max": 100, "step": 5 } },
+                "on": { "drag_end": "light" },
+                "children": [
+                  {
+                    "type": "box",
+                    "height": "fill",
+                    "width": { "expr": "(light - 5) * 100 / (100 - 5) * 1%" },
+                    "style": { "border_radius": "1mm", "background_color": { "param": "tone" } }
+                  },
+                  {
+                    "type": "box",
+                    "width": "1.5mm",
+                    "height": "fill",
+                    "at": { "x": { "expr": "(light - 5) * 100 / (100 - 5)" }, "y": 50 },
+                    "style": {
+                      "states": { "dragging": { "background_color": "accent" } },
+                      "background_color": "fg",
+                      "border_radius": "0.75mm"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "2mm",
+            "align": "center",
+            "min_height": "8mm",
+            "children": [
+              { "type": "label", "text": "Dark mode", "width": "fill" },
+              {
+                "type": "box",
+                "width": "11mm",
+                "height": "7mm",
+                "id": "dark",
+                "on": { "tap": { "set": { "dark": { "expr": "1 - dark" } }, "emit": "dark" } },
+                "checked": { "expr": "dark" },
+                "style": {
+                  "border_radius": "3mm",
+                  "background_color": "surface_3",
+                  "states": {
+                    "checked": { "background_color": { "param": "tone" } },
+                    "pressed": { "background_color": "surface_2" }
+                  }
+                },
+                "children": [
+                  {
+                    "type": "box",
+                    "width": "4.5mm",
+                    "height": "4.5mm",
+                    "at": { "x": { "expr": "dark * 50 + 25", "ease": {} }, "y": 50 },
+                    "style": { "background_color": "fg", "border_radius": "2.25mm" }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "2mm",
+            "align": "center",
+            "min_height": "8mm",
+            "children": [
+              { "type": "label", "text": "Back to page 1 after (s)", "width": "fill" },
+              {
+                "type": "row",
+                "class": "key",
+                "id": "minus",
+                "on": {
+                  "tap": {
+                    "set": { "home_s": { "expr": "clamp(home_s - 30, 0, 600)" } },
+                    "emit": "home_s"
+                  }
+                },
+                "children": [{ "type": "image", "src": "mdi:minus", "alt": "minus", "tint": "fg" }]
+              },
+              {
+                "type": "label",
+                "text": { "$": "home_s" },
+                "width": "10mm",
+                "style": { "text_align": "center" }
+              },
+              {
+                "type": "row",
+                "class": "key",
+                "id": "plus",
+                "on": {
+                  "tap": {
+                    "set": { "home_s": { "expr": "clamp(home_s + 30, 0, 600)" } },
+                    "emit": "home_s"
+                  }
+                },
+                "children": [{ "type": "image", "src": "mdi:plus", "alt": "plus", "tint": "fg" }]
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "2mm",
+            "align": "center",
+            "min_height": "8mm",
+            "children": [
+              { "type": "label", "text": "Screen", "width": "fill" },
+              { "type": "label", "class": "note", "width": "hug", "text": { "$": "screen" } }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "2mm",
+            "align": "center",
+            "min_height": "8mm",
+            "children": [
+              { "type": "label", "text": "Address", "width": "fill" },
+              { "type": "label", "class": "note", "width": "hug", "text": { "$": "address" } }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "2mm",
+            "align": "center",
+            "min_height": "8mm",
+            "children": [
+              { "type": "label", "text": "", "width": "fill" },
+              {
+                "type": "row",
+                "class": "seg",
+                "id": "arm",
+                "width": "30mm",
+                "hidden": { "expr": "armed" },
+                "on": { "tap": { "set": { "armed": 1 } } },
+                "children": [{ "type": "label", "text": "Restart" }]
+              },
+              {
+                "type": "row",
+                "class": "seg",
+                "id": "restart",
+                "width": "30mm",
+                "checked": true,
+                "hidden": { "expr": "armed == 0" },
+                "on": { "tap": { "set": { "armed": 0 }, "emit": "restart" } },
+                "children": [{ "type": "label", "text": "Tap again" }]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "example": { "instance": { "name": "Settings", "back": "ha_widgets_header" } }
+}

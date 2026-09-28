@@ -1,0 +1,49 @@
+{
+  "params": { "name": null },
+  "root": {
+    "type": "row",
+    "width": "fill",
+    "gap": "2mm",
+    "align": "center",
+    "children": [
+      {
+        "type": "label",
+        "text": { "param": "name" },
+        "width": "hug",
+        "style": { "font": "title" }
+      },
+      {
+        "type": "row",
+        "id": "chips",
+        "width": "fill",
+        "gap": "2mm",
+        "scroll": "x",
+        "children": [
+          {
+            "type": "repeat",
+            "count": 8,
+            "binding": { "glyph": { "$": "glyphs" }, "text": { "$": "texts" } },
+            "children": [
+              {
+                "type": "row",
+                "class": "chip",
+                "children": [
+                  { "type": "image", "src": { "$": "glyph" }, "alt": "icon", "tint": "fg" },
+                  { "type": "label", "text": { "$": "text" }, "width": "hug" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "row",
+        "class": "key",
+        "id": "ring",
+        "on": { "tap": { "set": { "/alert.up": 1 }, "emit": "ring" } },
+        "children": [{ "type": "image", "src": "mdi:bell", "alt": "bell", "tint": "fg" }]
+      }
+    ]
+  },
+  "example": { "instance": { "name": "Hall" } }
+}

@@ -1,0 +1,34 @@
+{
+  "params": { "icon": null, "name": null, "tone": "accent" },
+  "root": {
+    "type": "box",
+    "class": "tile",
+    "padding": 0,
+    "on": { "tap": "more" },
+    "children": [
+      {
+        "type": "image",
+        "src": { "$": "picture" },
+        "alt": { "param": "name" },
+        "fit": "cover",
+        "radius": "2mm",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50]
+      },
+      {
+        "type": "label",
+        "at": [50, 84],
+        "text": { "param": "name" },
+        "style": {
+          "font": "caption",
+          "background_color": "surface_1",
+          "background_opacity": 80,
+          "border_radius": "1mm",
+          "padding": "0.5mm"
+        }
+      }
+    ]
+  },
+  "example": { "instance": { "name": "Porch camera", "icon": "mdi:video", "tone": "accent" } }
+}

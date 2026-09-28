@@ -1,0 +1,22 @@
+{
+  "params": {},
+  "root": {
+    "type": "col",
+    "width": "fill",
+    "gap": "2mm",
+    "align": "center",
+    "children": [
+      { "type": "image", "src": "mdi:alert", "alt": "alert", "tint": "warn" },
+      { "type": "label", "text": { "$": "title" }, "style": { "font": "title" } },
+      { "type": "label", "class": "note", "text": { "$": "message" }, "max_lines": 3 },
+      {
+        "type": "row",
+        "class": "seg",
+        "id": "ok",
+        "width": "fill",
+        "on": { "tap": { "set": { "up": 0 }, "emit": "ack" } },
+        "children": [{ "type": "label", "text": "OK" }]
+      }
+    ]
+  }
+}

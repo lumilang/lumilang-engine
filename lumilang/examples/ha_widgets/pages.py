@@ -11,7 +11,56 @@ generate.py names it.
 import base64
 import struct
 
-from ha import COMPONENTS, ICON, card_page, page
+
+# The entities' Material Design Icons by Home Assistant's own names (UI-63), each in panel/main/images/mdi.txt
+ICON = {
+    "light": "mdi:lightbulb", "switch": "mdi:toggle-switch-variant", "input_boolean": "mdi:toggle-switch-outline",
+    "fan": "mdi:fan", "climate": "mdi:thermostat", "media_player": "mdi:television", "lock": "mdi:lock",
+    "vacuum": "mdi:robot-vacuum", "cover": "mdi:garage", "scene": "mdi:palette", "script": "mdi:script-text",
+    "button": "mdi:gesture-tap-button", "humidity": "mdi:water-percent", "window": "mdi:window-open",
+    "select": "mdi:format-list-bulleted", "number": "mdi:ray-vertex", "weather": "mdi:weather-partly-cloudy",
+    "sun": "mdi:weather-sunny", "timer": "mdi:timer-outline", "person": "mdi:account", "alarm": "mdi:shield-home",
+    "camera": "mdi:video", "image": "mdi:image", "blinds": "mdi:blinds-horizontal", "boiler": "mdi:water-boiler",
+    "speaker": "mdi:speaker", "awning": "mdi:awning-outline", "rain": "mdi:weather-rainy",
+    "night": "mdi:weather-night", "gate": "mdi:gate", "away": "mdi:account-arrow-right",
+    "zone": "mdi:map-marker-radius", "counter": "mdi:counter", "event": "mdi:eye-check",
+    "datetime": "mdi:calendar-clock", "text": "mdi:form-textbox", "humidifier": "mdi:air-humidifier",
+}
+
+
+USE = {"ha": "ha@1"}
+
+
+def _doc(doc_id, content, padding, layers=()):
+    """A page: `content` padded, every component from the `ha` library (FMT-5)."""
+    body = _n("col", content, padding=padding, width="fill", height="fill")
+    doc = dict(lumilang=1, id=doc_id, use=USE, root=body)
+    return {**doc, "layers": list(layers)} if layers else doc
+
+
+def _n(kind, *children, cls=None, **props):
+    """One node: `cls` is its class, the positional arguments its children."""
+    node = {"type": kind, **({"class": cls} if cls else {}), **props}
+    if children:
+        node["children"] = list(children)
+    return node
+
+
+def card_page(doc_id, *cards, layers=()):
+    """A page of one card, or two side by side on a wide panel, as a tap or a hold opens it over the tiles."""
+    content = cards[0] if len(cards) == 1 else _n("row", *cards, id="cards", gap="3mm", height="fill", width="fill",
+                                                   when={"compact": {"type": "col", "scroll": "y"}})
+    return _doc(doc_id, content, "2mm", layers)
+
+
+def page(doc_id, children, columns=(2, 3, 4), header=None, layers=()):
+    """A gallery page: one scrolling grid, `columns` across on a compact, regular and wide panel, under `header`."""
+    compact, regular, wide = columns
+    grid = {"type": "row", "id": "grid", "width": "fill", "height": "fill", "columns": compact, "gap": "2mm",
+            "scroll": "y", "children": children,
+            "when": {"regular": {"columns": regular}, "wide": {"columns": wide}}}
+    content = _n("col", header, grid, width="fill", height="fill", gap="2mm") if header else grid
+    return _doc(doc_id, content, "1.5mm", layers)
 
 
 def sample(kind, w, h):
@@ -224,26 +273,23 @@ PAGES = {
 # the picker the effects card's rows open, over the page: a tap outside closes it; the alert an automation raises
 LAYERS = {"ha_widgets_effects": [{
     "id": "picker", "anchor": "center", "dismiss": "tap_outside", "hidden": {"$": "pick.open", "eq": 0},
-    "on": {"dismiss": {"set": {"pick.open": 0}, "emit": "pick.dismiss"}}, "root": {"type": "picker", "id": "pick"}}],
+    "on": {"dismiss": {"set": {"pick.open": 0}, "emit": "pick.dismiss"}}, "root": {"type": "ha.picker", "id": "pick"}}],
     "ha_widgets_header": [{"id": "notice", "anchor": "center", "dismiss": "button", "hidden": {"$": "alert.up", "eq": 0},
-                           "root": {"type": "alert", "id": "alert"}}]}
+                           "root": {"type": "ha.alert", "id": "alert"}}]}
 # the bar over a page's tiles
-HEADERS = {"ha_widgets_header": {"type": "header_bar", "id": "top", "name": "Hall"}}
+HEADERS = {"ha_widgets_header": {"type": "ha.header_bar", "id": "top", "name": "Hall"}}
 
 
 def build(name):
     rows, nav, _, columns = PAGES[name]
     layers = LAYERS.get(name, [])
     header = HEADERS.get(name)
-    used = sorted({row[2] for row in rows} | {layer["root"]["type"] for layer in layers} |
-                  ({"tile_nav"} if nav else set()) | ({header["type"]} if header else set()))
-    comps = {c: COMPONENTS[c]() for c in used}
-    tiles = [{"type": comp, "id": node_id, "name": title, **({"icon": ICON[icon], "tone": tone} if icon else {}),
+    tiles = [{"type": f"ha.{comp}", "id": node_id, "name": title, **({"icon": ICON[icon], "tone": tone} if icon else {}),
               **extra} for _, node_id, comp, title, icon, tone, extra in rows]
     if not nav:
-        return card_page(name, comps, *tiles, layers=layers)
+        return card_page(name, *tiles, layers=layers)
     nav_id, nav_name, target = nav
-    return page(name, comps, [*tiles, {"type": "tile_nav", "id": nav_id, "name": nav_name, "to": target}], columns,
+    return page(name, [*tiles, {"type": "ha.tile_nav", "id": nav_id, "name": nav_name, "to": target}], columns,
                 header, layers)
 
 

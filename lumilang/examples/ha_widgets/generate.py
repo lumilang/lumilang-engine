@@ -3,7 +3,7 @@
 
 `tile` flips `<id>.on` on the panel and reports `<id>.toggle`; `tile_run`
 reports `<id>.run`; the last tile, `tile_nav`, opens the page of readings.
-The entities are in `pages.py`, every widget family's component in `ha.py`.
+The entities are in `pages.py`, every widget family's component in the `ha` library, `lumilang/lib/ha/`.
 """
 from pages import write
 

@@ -1,0 +1,101 @@
+{
+  "params": {
+    "icon": null,
+    "name": null,
+    "tone": "accent",
+    "lit": { "expr": "on" },
+    "on_txt": "On",
+    "off_txt": "Off"
+  },
+  "root": {
+    "type": "row",
+    "class": "tile",
+    "children": [
+      {
+        "type": "row",
+        "class": "ico",
+        "checked": { "expr": "lit" },
+        "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+        "children": [
+          {
+            "type": "image",
+            "src": { "param": "icon" },
+            "alt": "icon",
+            "tint": "fg",
+            "hidden": { "expr": "lit" }
+          },
+          {
+            "type": "image",
+            "src": { "param": "icon" },
+            "alt": "icon",
+            "tint": "bg",
+            "hidden": { "expr": "lit == 0" }
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "width": "fill",
+        "gap": 0,
+        "children": [
+          { "type": "label", "class": "name", "text": { "param": "name" } },
+          {
+            "type": "label",
+            "class": "note",
+            "text": { "param": "on_txt" },
+            "hidden": { "expr": "on != 1" }
+          },
+          {
+            "type": "label",
+            "class": "note",
+            "text": { "param": "off_txt" },
+            "hidden": { "expr": "on == 1" }
+          }
+        ]
+      },
+      {
+        "type": "row",
+        "width": "hug",
+        "gap": "2mm",
+        "align": "center",
+        "justify": "end",
+        "children": [
+          {
+            "type": "row",
+            "class": "key",
+            "id": "open",
+            "on": { "tap": "open" },
+            "children": [
+              { "type": "image", "src": "mdi:arrow-up", "alt": "arrow-up", "tint": "fg" }
+            ]
+          },
+          {
+            "type": "row",
+            "class": "key",
+            "id": "stop",
+            "on": { "tap": "stop" },
+            "children": [{ "type": "image", "src": "mdi:stop", "alt": "stop", "tint": "fg" }]
+          },
+          {
+            "type": "row",
+            "class": "key",
+            "id": "close",
+            "on": { "tap": "close" },
+            "children": [
+              { "type": "image", "src": "mdi:arrow-down", "alt": "arrow-down", "tint": "fg" }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "example": {
+    "instance": {
+      "name": "Gate",
+      "icon": "mdi:gate",
+      "tone": "cool",
+      "on_txt": "Moving",
+      "off_txt": "Closed"
+    }
+  }
+}

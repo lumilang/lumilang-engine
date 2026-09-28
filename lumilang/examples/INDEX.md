@@ -158,8 +158,8 @@ this and see what it looks like".
   a horizontal cross fader whose `xf` reaches each strip as its `xfade`
   parameter, an expression, so the A and B meters follow it.
 - `ha_widgets/` — a tile for each Home Assistant domain, built from
-  components (UI-58): `ha.py` defines each widget family once, and every
-  `ha_widgets*` page instances them per entity. This page holds the thirteen
+  components (UI-58): the `ha` library, `lumilang/lib/ha/` (FMT-5), defines each widget
+  family once, and every `ha_widgets*` page imports it as `ha` and instances them per entity. This page holds the thirteen
   domains a tap acts on: `tile`'s tap flips `<id>.on` with `set` and reports
   `<id>.toggle` through the `emit` beside it; `tile_run` reports a one-shot
   `<id>.run`; the `screen` tile is a `nav` to the next page.

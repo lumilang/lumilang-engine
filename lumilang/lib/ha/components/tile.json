@@ -1,0 +1,62 @@
+{
+  "params": {
+    "icon": null,
+    "name": null,
+    "tone": "accent",
+    "lit": { "expr": "on" },
+    "on_txt": "On",
+    "off_txt": "Off"
+  },
+  "root": {
+    "type": "row",
+    "class": "tile",
+    "on": { "tap": { "set": { "on": { "expr": "1 - on" } }, "emit": "toggle" } },
+    "children": [
+      {
+        "type": "row",
+        "class": "ico",
+        "checked": { "expr": "lit" },
+        "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+        "children": [
+          {
+            "type": "image",
+            "src": { "param": "icon" },
+            "alt": "icon",
+            "tint": "fg",
+            "hidden": { "expr": "lit" }
+          },
+          {
+            "type": "image",
+            "src": { "param": "icon" },
+            "alt": "icon",
+            "tint": "bg",
+            "hidden": { "expr": "lit == 0" }
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "width": "fill",
+        "gap": 0,
+        "children": [
+          { "type": "label", "class": "name", "text": { "param": "name" } },
+          {
+            "type": "label",
+            "class": "note",
+            "text": { "param": "on_txt" },
+            "hidden": { "expr": "on != 1" }
+          },
+          {
+            "type": "label",
+            "class": "note",
+            "text": { "param": "off_txt" },
+            "hidden": { "expr": "on == 1" }
+          }
+        ]
+      }
+    ]
+  },
+  "example": {
+    "instance": { "name": "Kitchen", "icon": "mdi:lightbulb", "tone": "heat", "on_txt": "64 %" }
+  }
+}

@@ -1,0 +1,176 @@
+{
+  "params": {
+    "name": null,
+    "back": null,
+    "tone": "warn",
+    "unit": "°C",
+    "lo_week": 0,
+    "hi_week": 30
+  },
+  "root": {
+    "type": "col",
+    "width": "fill",
+    "height": "fill",
+    "gap": "2mm",
+    "scroll": "y",
+    "children": [
+      {
+        "type": "row",
+        "width": "fill",
+        "gap": "2mm",
+        "align": "center",
+        "children": [
+          {
+            "type": "row",
+            "class": "key",
+            "id": "back",
+            "on": { "tap": { "nav": { "param": "back" } } },
+            "children": [
+              { "type": "image", "src": "mdi:chevron-left", "alt": "chevron-left", "tint": "fg" }
+            ]
+          },
+          {
+            "type": "label",
+            "text": { "param": "name" },
+            "style": { "font": "title" },
+            "width": "fill"
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "class": "panel",
+        "width": "fill",
+        "children": [
+          {
+            "type": "row",
+            "gap": "2mm",
+            "align": "center",
+            "children": [
+              {
+                "type": "row",
+                "class": "ico",
+                "checked": true,
+                "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+                "children": [
+                  {
+                    "type": "image",
+                    "src": "mdi:weather-partly-cloudy",
+                    "alt": "weather-partly-cloudy",
+                    "tint": "bg"
+                  }
+                ]
+              },
+              {
+                "type": "row",
+                "gap": "0.3mm",
+                "align": "center",
+                "children": [
+                  {
+                    "type": "label",
+                    "style": { "font": "numeral" },
+                    "text": { "$": "v", "step": 1 },
+                    "text_align": "end",
+                    "reserve": "88"
+                  },
+                  { "type": "label", "class": "note", "width": "hug", "text": { "param": "unit" } }
+                ]
+              },
+              { "type": "label", "class": "note", "text": { "$": "state" } }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "children": [
+              {
+                "type": "repeat",
+                "count": 6,
+                "binding": {
+                  "at": { "$": "hours" },
+                  "glyph": { "$": "hour_glyphs" },
+                  "temp": { "$": "hour_temps" }
+                },
+                "children": [
+                  {
+                    "type": "col",
+                    "align": "center",
+                    "gap": 0,
+                    "width": "fill",
+                    "children": [
+                      { "type": "label", "class": "note", "width": "hug", "text": { "$": "at" } },
+                      { "type": "image", "src": { "$": "glyph" }, "alt": "icon", "tint": "fg" },
+                      {
+                        "type": "label",
+                        "width": "hug",
+                        "text": { "$": "temp" },
+                        "style": { "font": "caption" }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "class": "panel",
+        "width": "fill",
+        "children": [
+          {
+            "type": "repeat",
+            "count": 5,
+            "binding": {
+              "day": { "$": "days" },
+              "glyph": { "$": "glyphs" },
+              "low": { "$": "lows" },
+              "high": { "$": "highs" },
+              "lo": { "$": "lo" },
+              "hi": { "$": "hi" }
+            },
+            "children": [
+              {
+                "type": "row",
+                "width": "fill",
+                "gap": "2mm",
+                "align": "center",
+                "children": [
+                  { "type": "label", "text": { "$": "day" }, "width": "12mm" },
+                  { "type": "image", "src": { "$": "glyph" }, "alt": "icon", "tint": "fg" },
+                  { "type": "label", "class": "note", "width": "8mm", "text": { "$": "low" } },
+                  {
+                    "type": "box",
+                    "width": "fill",
+                    "height": "4mm",
+                    "style": { "border_radius": "1mm", "background_color": "surface_3" },
+                    "children": [
+                      {
+                        "type": "box",
+                        "width": { "expr": "(hi - lo) * 100 / (hi_week - lo_week) * 1%" },
+                        "height": "2mm",
+                        "at": {
+                          "x": { "expr": "((lo + hi) / 2 - lo_week) * 100 / (hi_week - lo_week)" },
+                          "y": 50
+                        },
+                        "style": { "background_color": "warn", "border_radius": "1mm" }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "label",
+                    "width": "8mm",
+                    "text": { "$": "high" },
+                    "style": { "font": "label" }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "example": { "instance": { "name": "Weather", "back": "ha_widgets_readings" } }
+}

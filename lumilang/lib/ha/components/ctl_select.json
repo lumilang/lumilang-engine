@@ -1,0 +1,89 @@
+{
+  "params": { "icon": null, "name": null, "tone": "accent", "lit": 1 },
+  "root": {
+    "type": "row",
+    "class": "tile",
+    "children": [
+      {
+        "type": "row",
+        "class": "ico",
+        "checked": { "expr": "lit" },
+        "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+        "children": [
+          {
+            "type": "image",
+            "src": { "param": "icon" },
+            "alt": "icon",
+            "tint": "fg",
+            "hidden": { "expr": "lit" }
+          },
+          {
+            "type": "image",
+            "src": { "param": "icon" },
+            "alt": "icon",
+            "tint": "bg",
+            "hidden": { "expr": "lit == 0" }
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "width": "fill",
+        "gap": 0,
+        "children": [{ "type": "label", "class": "name", "text": { "param": "name" } }]
+      },
+      {
+        "type": "row",
+        "width": "hug",
+        "gap": "2mm",
+        "align": "center",
+        "justify": "end",
+        "children": [
+          {
+            "type": "row",
+            "class": "key",
+            "id": "left",
+            "on": { "tap": { "set": { "sel": { "expr": "(sel + 3) % 4" } }, "emit": "select" } },
+            "children": [
+              { "type": "image", "src": "mdi:chevron-left", "alt": "chevron-left", "tint": "fg" }
+            ]
+          },
+          {
+            "type": "col",
+            "width": "16mm",
+            "justify": "center",
+            "when": { "compact": { "width": "13mm" } },
+            "children": [
+              {
+                "type": "repeat",
+                "count": 4,
+                "binding": { "opt": { "$": "options" } },
+                "children": [
+                  {
+                    "type": "label",
+                    "width": "fill",
+                    "text": { "$": "opt" },
+                    "hidden": { "expr": "sel != i" },
+                    "style": { "text_align": "center", "font": "label" }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "class": "key",
+            "id": "right",
+            "on": { "tap": { "set": { "sel": { "expr": "(sel + 1) % 4" } }, "emit": "select" } },
+            "children": [
+              { "type": "image", "src": "mdi:chevron-right", "alt": "chevron-right", "tint": "fg" }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "example": {
+    "instance": { "name": "Washer", "icon": "mdi:format-list-bulleted", "tone": "accent" }
+  }
+}

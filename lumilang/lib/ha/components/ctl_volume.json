@@ -1,0 +1,137 @@
+{
+  "params": {
+    "icon": null,
+    "name": null,
+    "tone": "accent",
+    "lit": { "expr": "muted == 0" },
+    "lo": 0,
+    "hi": 100,
+    "step": 1,
+    "unit": "%"
+  },
+  "root": {
+    "type": "row",
+    "class": "tile",
+    "children": [
+      {
+        "type": "row",
+        "class": "ico",
+        "checked": { "expr": "lit" },
+        "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+        "children": [
+          {
+            "type": "image",
+            "src": { "param": "icon" },
+            "alt": "icon",
+            "tint": "fg",
+            "hidden": { "expr": "lit" }
+          },
+          {
+            "type": "image",
+            "src": { "param": "icon" },
+            "alt": "icon",
+            "tint": "bg",
+            "hidden": { "expr": "lit == 0" }
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "width": "fill",
+        "gap": 0,
+        "children": [
+          { "type": "label", "class": "name", "text": { "param": "name" } },
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "0.5mm",
+            "children": [
+              {
+                "type": "label",
+                "class": "note",
+                "width": "hug",
+                "text": {
+                  "$": "v",
+                  "min": { "param": "lo" },
+                  "max": { "param": "hi" },
+                  "step": { "param": "step" }
+                },
+                "text_align": "end"
+              },
+              { "type": "label", "class": "note", "width": "hug", "text": { "param": "unit" } }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "row",
+        "width": "50%",
+        "gap": "2mm",
+        "align": "center",
+        "justify": "end",
+        "children": [
+          {
+            "type": "row",
+            "class": "key",
+            "id": "mute",
+            "on": { "tap": { "set": { "muted": { "expr": "1 - muted" } }, "emit": "mute" } },
+            "checked": { "expr": "muted" },
+            "children": [
+              {
+                "type": "image",
+                "src": "mdi:volume-high",
+                "alt": "volume-high",
+                "tint": "fg",
+                "hidden": { "expr": "muted" }
+              },
+              {
+                "type": "image",
+                "src": "mdi:volume-off",
+                "alt": "volume-off",
+                "tint": "fg",
+                "hidden": { "expr": "muted == 0" }
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "slider",
+            "style": { "border_radius": "1mm", "background_color": "surface_3" },
+            "width": "fill",
+            "height": "7mm",
+            "padding": "1mm",
+            "drag": {
+              "x": {
+                "set": "v",
+                "min": { "param": "lo" },
+                "max": { "param": "hi" },
+                "step": { "param": "step" }
+              }
+            },
+            "on": { "drag_end": "set" },
+            "children": [
+              {
+                "type": "box",
+                "height": "fill",
+                "width": { "expr": "(v - lo) * 100 / (hi - lo) * 1%" },
+                "style": { "border_radius": "1mm", "background_color": { "param": "tone" } }
+              },
+              {
+                "type": "box",
+                "width": "1.5mm",
+                "height": "fill",
+                "at": { "x": { "expr": "(v - lo) * 100 / (hi - lo)" }, "y": 50 },
+                "style": {
+                  "states": { "dragging": { "background_color": "accent" } },
+                  "background_color": "fg",
+                  "border_radius": "0.75mm"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "example": { "instance": { "name": "Television", "icon": "mdi:television", "tone": "accent" } }
+}

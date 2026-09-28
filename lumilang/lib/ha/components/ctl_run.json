@@ -1,0 +1,57 @@
+{
+  "params": { "icon": null, "name": null, "tone": "accent", "lit": 0 },
+  "root": {
+    "type": "row",
+    "class": "tile",
+    "children": [
+      {
+        "type": "row",
+        "class": "ico",
+        "checked": { "expr": "lit" },
+        "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+        "children": [
+          {
+            "type": "image",
+            "src": { "param": "icon" },
+            "alt": "icon",
+            "tint": "fg",
+            "hidden": { "expr": "lit" }
+          },
+          {
+            "type": "image",
+            "src": { "param": "icon" },
+            "alt": "icon",
+            "tint": "bg",
+            "hidden": { "expr": "lit == 0" }
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "width": "fill",
+        "gap": 0,
+        "children": [
+          { "type": "label", "class": "name", "text": { "param": "name" } },
+          { "type": "label", "class": "note", "text": { "$": "state" } }
+        ]
+      },
+      {
+        "type": "row",
+        "width": "hug",
+        "gap": "2mm",
+        "align": "center",
+        "justify": "end",
+        "children": [
+          {
+            "type": "row",
+            "class": "key",
+            "id": "run",
+            "on": { "tap": "run" },
+            "children": [{ "type": "image", "src": "mdi:play", "alt": "play", "tint": "fg" }]
+          }
+        ]
+      }
+    ]
+  },
+  "example": { "instance": { "name": "Movie night", "icon": "mdi:palette", "tone": "accent" } }
+}

@@ -1,0 +1,103 @@
+{
+  "params": { "name": null, "back": null, "tone": "accent" },
+  "root": {
+    "type": "col",
+    "width": "fill",
+    "height": "fill",
+    "gap": "2mm",
+    "scroll": "y",
+    "children": [
+      {
+        "type": "row",
+        "width": "fill",
+        "gap": "2mm",
+        "align": "center",
+        "children": [
+          {
+            "type": "row",
+            "class": "key",
+            "id": "back",
+            "on": { "tap": { "nav": { "param": "back" } } },
+            "children": [
+              { "type": "image", "src": "mdi:chevron-left", "alt": "chevron-left", "tint": "fg" }
+            ]
+          },
+          {
+            "type": "label",
+            "text": { "param": "name" },
+            "style": { "font": "title" },
+            "width": "fill"
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "width": "fill",
+        "align": "center",
+        "gap": "2mm",
+        "children": [
+          {
+            "type": "row",
+            "class": [{ "expr": "locked == 1", "then": "safe", "else": "open" }],
+            "id": "face",
+            "width": "24mm",
+            "height": "24mm",
+            "align": "center",
+            "justify": "center",
+            "style": { "border_radius": "12mm" },
+            "children": [
+              {
+                "type": "image",
+                "src": "mdi:lock-open-variant",
+                "alt": "lock-open-variant",
+                "tint": "bg",
+                "hidden": { "expr": "locked" }
+              },
+              {
+                "type": "image",
+                "src": "mdi:lock",
+                "alt": "lock",
+                "tint": "bg",
+                "hidden": { "expr": "locked == 0" }
+              }
+            ]
+          },
+          { "type": "label", "class": "note", "width": "hug", "text": { "$": "state" } }
+        ]
+      },
+      {
+        "type": "row",
+        "width": "fill",
+        "gap": "2mm",
+        "align": "center",
+        "children": [
+          {
+            "type": "row",
+            "class": "seg",
+            "id": "lock",
+            "grow": 1,
+            "on": { "tap": { "set": { "locked": 1 }, "emit": "lock" } },
+            "children": [{ "type": "label", "text": "Lock" }]
+          },
+          {
+            "type": "row",
+            "class": "seg",
+            "id": "unlock",
+            "grow": 1,
+            "on": { "tap": { "set": { "locked": 0 }, "emit": "unlock" } },
+            "children": [{ "type": "label", "text": "Unlock" }]
+          },
+          {
+            "type": "row",
+            "class": "seg",
+            "id": "open",
+            "grow": 1,
+            "on": { "tap": "open" },
+            "children": [{ "type": "label", "text": "Open" }]
+          }
+        ]
+      }
+    ]
+  },
+  "example": { "instance": { "name": "Front door", "back": "ha_widgets" } }
+}

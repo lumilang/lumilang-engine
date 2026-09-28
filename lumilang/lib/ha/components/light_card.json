@@ -1,0 +1,107 @@
+{
+  "params": {
+    "name": null,
+    "back": null,
+    "tone": "heat",
+    "unit": "%",
+    "lo": 0,
+    "hi": 100,
+    "step": 1
+  },
+  "root": {
+    "type": "col",
+    "width": "fill",
+    "height": "fill",
+    "min_height": "36mm",
+    "gap": "2mm",
+    "children": [
+      {
+        "type": "row",
+        "width": "fill",
+        "gap": "2mm",
+        "align": "center",
+        "children": [
+          {
+            "type": "row",
+            "class": "key",
+            "id": "back",
+            "on": { "tap": { "nav": { "param": "back" } } },
+            "children": [
+              { "type": "image", "src": "mdi:chevron-left", "alt": "chevron-left", "tint": "fg" }
+            ]
+          },
+          {
+            "type": "label",
+            "text": { "param": "name" },
+            "style": { "font": "title" },
+            "width": "fill"
+          },
+          {
+            "type": "row",
+            "class": "key",
+            "id": "power",
+            "on": { "tap": { "set": { "on": { "expr": "1 - on" } }, "emit": "toggle" } },
+            "checked": { "expr": "on" },
+            "children": [{ "type": "image", "src": "mdi:power", "alt": "power", "tint": "fg" }]
+          }
+        ]
+      },
+      {
+        "type": "row",
+        "width": "fill",
+        "height": "fill",
+        "gap": "4mm",
+        "align": "center",
+        "justify": "center",
+        "children": [
+          {
+            "type": "box",
+            "id": "slider",
+            "width": "24mm",
+            "height": "fill",
+            "style": { "border_radius": "3mm", "background_color": "surface_3" },
+            "drag": { "y": { "set": "v", "min": 0, "max": 100, "step": 1, "direction": "to_top" } },
+            "on": { "drag_end": "set" },
+            "children": [
+              {
+                "type": "box",
+                "width": "fill",
+                "height": { "expr": "v * 1%" },
+                "at": { "x": 50, "y": { "expr": "100 - v / 2" } },
+                "style": { "background_color": { "param": "tone" }, "border_radius": "3mm" }
+              }
+            ]
+          },
+          {
+            "type": "col",
+            "gap": "1mm",
+            "width": "fill",
+            "children": [
+              {
+                "type": "row",
+                "gap": "0.3mm",
+                "align": "center",
+                "children": [
+                  {
+                    "type": "label",
+                    "style": { "font": "numeral" },
+                    "text": {
+                      "$": "v",
+                      "min": { "param": "lo" },
+                      "max": { "param": "hi" },
+                      "step": { "param": "step" }
+                    },
+                    "text_align": "end"
+                  },
+                  { "type": "label", "class": "note", "width": "hug", "text": { "param": "unit" } }
+                ]
+              },
+              { "type": "label", "class": "note", "width": "hug", "text": { "$": "state" } }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "example": { "instance": { "name": "Desk lamp", "back": "ha_widgets_tall" } }
+}

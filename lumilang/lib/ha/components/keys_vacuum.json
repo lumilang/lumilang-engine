@@ -1,0 +1,113 @@
+{
+  "params": {
+    "icon": null,
+    "name": null,
+    "tone": "accent",
+    "lit": { "expr": "on" },
+    "on_txt": "On",
+    "off_txt": "Off"
+  },
+  "root": {
+    "type": "row",
+    "class": "tile",
+    "children": [
+      {
+        "type": "row",
+        "class": "ico",
+        "checked": { "expr": "lit" },
+        "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+        "children": [
+          {
+            "type": "image",
+            "src": { "param": "icon" },
+            "alt": "icon",
+            "tint": "fg",
+            "hidden": { "expr": "lit" }
+          },
+          {
+            "type": "image",
+            "src": { "param": "icon" },
+            "alt": "icon",
+            "tint": "bg",
+            "hidden": { "expr": "lit == 0" }
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "width": "fill",
+        "gap": 0,
+        "children": [
+          { "type": "label", "class": "name", "text": { "param": "name" } },
+          {
+            "type": "label",
+            "class": "note",
+            "text": { "param": "on_txt" },
+            "hidden": { "expr": "on != 1" }
+          },
+          {
+            "type": "label",
+            "class": "note",
+            "text": { "param": "off_txt" },
+            "hidden": { "expr": "on == 1" }
+          }
+        ]
+      },
+      {
+        "type": "row",
+        "width": "hug",
+        "gap": "2mm",
+        "align": "center",
+        "justify": "end",
+        "children": [
+          {
+            "type": "row",
+            "class": "key",
+            "id": "start_pause",
+            "on": { "tap": { "set": { "on": { "expr": "1 - on" } }, "emit": "start_pause" } },
+            "checked": { "expr": "on" },
+            "children": [
+              {
+                "type": "image",
+                "src": "mdi:play",
+                "alt": "play",
+                "tint": "fg",
+                "hidden": { "expr": "on" }
+              },
+              {
+                "type": "image",
+                "src": "mdi:pause",
+                "alt": "pause",
+                "tint": "fg",
+                "hidden": { "expr": "on == 0" }
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "class": "key",
+            "id": "stop",
+            "on": { "tap": "stop" },
+            "children": [{ "type": "image", "src": "mdi:close", "alt": "close", "tint": "fg" }]
+          },
+          {
+            "type": "row",
+            "class": "key",
+            "id": "dock",
+            "on": { "tap": "dock" },
+            "children": [{ "type": "image", "src": "mdi:home", "alt": "home", "tint": "fg" }]
+          }
+        ]
+      }
+    ]
+  },
+  "example": {
+    "instance": {
+      "name": "Robot",
+      "icon": "mdi:robot-vacuum",
+      "tone": "accent",
+      "on_txt": "Cleaning",
+      "off_txt": "Docked"
+    }
+  }
+}

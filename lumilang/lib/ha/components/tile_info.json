@@ -1,0 +1,42 @@
+{
+  "params": { "icon": null, "name": null, "tone": "accent", "lit": { "expr": "on" } },
+  "root": {
+    "type": "row",
+    "class": "tile",
+    "on": { "tap": { "emit": "more" } },
+    "children": [
+      {
+        "type": "row",
+        "class": "ico",
+        "checked": { "expr": "lit" },
+        "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+        "children": [
+          {
+            "type": "image",
+            "src": { "param": "icon" },
+            "alt": "icon",
+            "tint": "fg",
+            "hidden": { "expr": "lit" }
+          },
+          {
+            "type": "image",
+            "src": { "param": "icon" },
+            "alt": "icon",
+            "tint": "bg",
+            "hidden": { "expr": "lit == 0" }
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "width": "fill",
+        "gap": 0,
+        "children": [
+          { "type": "label", "class": "name", "text": { "param": "name" } },
+          { "type": "label", "class": "note", "text": { "$": "state" } }
+        ]
+      }
+    ]
+  },
+  "example": { "instance": { "name": "Humidity", "icon": "mdi:water-percent", "tone": "cool" } }
+}

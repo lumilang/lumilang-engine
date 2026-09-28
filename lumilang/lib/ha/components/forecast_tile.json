@@ -1,0 +1,91 @@
+{
+  "params": { "name": null, "icon": null, "tone": "warn", "unit": "°C" },
+  "root": {
+    "type": "row",
+    "class": "tile",
+    "on": { "tap": "more" },
+    "height": "18mm",
+    "when": { "compact": { "type": "col", "height": "28mm", "align": "start" } },
+    "children": [
+      {
+        "type": "row",
+        "gap": "1.5mm",
+        "align": "center",
+        "children": [
+          {
+            "type": "row",
+            "class": "ico",
+            "checked": true,
+            "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+            "children": [
+              { "type": "image", "src": { "param": "icon" }, "alt": "icon", "tint": "bg" }
+            ]
+          },
+          {
+            "type": "col",
+            "width": "hug",
+            "gap": 0,
+            "children": [
+              { "type": "label", "class": "name", "width": "hug", "text": { "param": "name" } },
+              {
+                "type": "row",
+                "gap": "0.3mm",
+                "align": "center",
+                "children": [
+                  {
+                    "type": "label",
+                    "style": { "font": "title" },
+                    "text": { "$": "v", "step": 1 },
+                    "text_align": "end",
+                    "reserve": "88"
+                  },
+                  { "type": "label", "class": "note", "width": "hug", "text": { "param": "unit" } }
+                ]
+              },
+              { "type": "label", "class": "note", "text": { "$": "state" } }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "row",
+        "width": "fill",
+        "height": "14mm",
+        "gap": "1mm",
+        "children": [
+          {
+            "type": "repeat",
+            "count": 4,
+            "binding": {
+              "day": { "$": "days" },
+              "glyph": { "$": "glyphs" },
+              "range": { "$": "ranges" }
+            },
+            "children": [
+              {
+                "type": "col",
+                "class": [{ "expr": "i == 0", "then": "today" }],
+                "align": "center",
+                "gap": 0,
+                "width": "fill",
+                "children": [
+                  { "type": "label", "class": "note", "width": "hug", "text": { "$": "day" } },
+                  { "type": "image", "src": { "$": "glyph" }, "alt": "icon", "tint": "fg" },
+                  {
+                    "type": "label",
+                    "width": "hug",
+                    "text": { "$": "range" },
+                    "style": { "font": "caption" }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "example": {
+    "instance": { "name": "Home", "icon": "mdi:weather-partly-cloudy", "tone": "warn" }
+  }
+}

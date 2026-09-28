@@ -1,0 +1,69 @@
+{
+  "params": { "name": null, "back": null, "tone": "accent" },
+  "root": {
+    "type": "col",
+    "width": "fill",
+    "height": "fill",
+    "gap": "2mm",
+    "children": [
+      {
+        "type": "row",
+        "width": "fill",
+        "gap": "2mm",
+        "align": "center",
+        "children": [
+          {
+            "type": "row",
+            "class": "key",
+            "id": "back",
+            "on": { "tap": { "nav": { "param": "back" } } },
+            "children": [
+              { "type": "image", "src": "mdi:chevron-left", "alt": "chevron-left", "tint": "fg" }
+            ]
+          },
+          {
+            "type": "label",
+            "text": { "param": "name" },
+            "style": { "font": "title" },
+            "width": "fill"
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "id": "frame",
+        "on": { "tap": "refresh" },
+        "width": "fill",
+        "height": "fill",
+        "style": {
+          "border_radius": "2mm",
+          "states": { "pressed": { "background_color": "surface_2" } }
+        },
+        "children": [
+          {
+            "type": "image",
+            "src": { "$": "cam" },
+            "alt": { "param": "name" },
+            "fit": "cover",
+            "radius": "2mm",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50]
+          },
+          {
+            "type": "label",
+            "at": [50, 92],
+            "text": { "$": "stamp" },
+            "style": {
+              "font": "caption",
+              "background_color": "surface_1",
+              "background_opacity": 80,
+              "padding": "0.5mm"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "example": { "instance": { "name": "Porch camera", "back": "ha_widgets_readings" } }
+}

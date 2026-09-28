@@ -1,0 +1,152 @@
+{
+  "lumilang": 1,
+  "lib": "ha",
+  "version": "1.0.0",
+  "needs": {
+    "icons": [
+      "mdi:alert",
+      "mdi:arrow-down",
+      "mdi:arrow-up",
+      "mdi:bell",
+      "mdi:blinds-horizontal",
+      "mdi:check",
+      "mdi:chevron-left",
+      "mdi:chevron-right",
+      "mdi:close",
+      "mdi:dots-horizontal",
+      "mdi:fan",
+      "mdi:fire",
+      "mdi:garage",
+      "mdi:home",
+      "mdi:lightbulb",
+      "mdi:lock",
+      "mdi:lock-open-variant",
+      "mdi:menu",
+      "mdi:minus",
+      "mdi:pause",
+      "mdi:play",
+      "mdi:plus",
+      "mdi:power",
+      "mdi:skip-next",
+      "mdi:skip-previous",
+      "mdi:snowflake",
+      "mdi:stop",
+      "mdi:volume-high",
+      "mdi:volume-off",
+      "mdi:weather-partly-cloudy"
+    ]
+  },
+  "export": [
+    "alarm_keypad",
+    "alert",
+    "camera_view",
+    "climate_card",
+    "ctl_modes",
+    "ctl_run",
+    "ctl_select",
+    "ctl_slider",
+    "ctl_stepper",
+    "ctl_switch",
+    "ctl_volume",
+    "effects_card",
+    "forecast_tile",
+    "header_bar",
+    "history_view",
+    "keys_cover",
+    "keys_media",
+    "keys_timer",
+    "keys_vacuum",
+    "lamp",
+    "light_card",
+    "light_colour",
+    "lock_card",
+    "media_card",
+    "picker",
+    "settings_screen",
+    "tall_climate",
+    "tall_cover_keys",
+    "tall_cover_sliders",
+    "tile",
+    "tile_info",
+    "tile_nav",
+    "tile_picture",
+    "tile_run",
+    "weather_card"
+  ],
+  "classes": {
+    "tile": {
+      "background_color": "surface_1",
+      "border_radius": "2mm",
+      "padding": "1.5mm",
+      "gap": "1.5mm",
+      "width": "fill",
+      "height": "12mm",
+      "align": "center",
+      "states": { "pressed": { "background_color": "surface_2" } }
+    },
+    "ico": {
+      "width": "8mm",
+      "height": "8mm",
+      "border_radius": "4mm",
+      "align": "center",
+      "justify": "center",
+      "background_color": "surface_3",
+      "when": { "compact": { "width": "6.5mm", "height": "6.5mm" } }
+    },
+    "name": { "font": "label", "width": "fill" },
+    "note": { "font": "caption", "color": "muted", "width": "fill" },
+    "key": {
+      "width": "8mm",
+      "height": "8mm",
+      "border_radius": "4mm",
+      "align": "center",
+      "justify": "center",
+      "background_color": "surface_2",
+      "when": { "compact": { "width": "7mm", "height": "7mm" } },
+      "states": {
+        "checked": { "background_color": "accent_container" },
+        "pressed": { "background_color": "surface_3" }
+      }
+    },
+    "panel": {
+      "background_color": "surface_1",
+      "border_radius": "2mm",
+      "padding": "2mm",
+      "gap": "2mm"
+    },
+    "today": { "border_radius": "2mm", "background_color": "surface_2" },
+    "safe": { "background_color": "ok" },
+    "open": { "background_color": "danger" },
+    "dot": { "background_color": "surface_3", "border_radius": "1.5mm" },
+    "chip": {
+      "background_color": "surface_1",
+      "border_radius": "3mm",
+      "padding": "1mm",
+      "gap": "1mm",
+      "align": "center",
+      "height": "7mm"
+    },
+    "bar": { "background_color": "cool", "border_radius": "0.5mm" },
+    "now": { "background_color": "accent" },
+    "run": { "background_color": "surface_3" },
+    "lit": { "background_color": "danger" },
+    "seg": {
+      "height": "7mm",
+      "border_radius": "3.5mm",
+      "align": "center",
+      "justify": "center",
+      "background_color": "surface_2",
+      "font": "label",
+      "states": {
+        "checked": { "background_color": "accent", "color": "on_accent" },
+        "pressed": { "background_color": "surface_3" }
+      }
+    }
+  },
+  "meta": {
+    "license": "UNLICENSED",
+    "author": "display-fleet",
+    "source": "lumilang/lib/ha",
+    "forked_from": null
+  }
+}

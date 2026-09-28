@@ -1,0 +1,168 @@
+{
+  "params": {
+    "icon": null,
+    "name": null,
+    "tone": "accent",
+    "lit": { "expr": "v > 0" },
+    "lo": 0,
+    "hi": 100,
+    "step": 1,
+    "unit": "%"
+  },
+  "root": {
+    "type": "col",
+    "class": "tile",
+    "height": "32mm",
+    "align": "start",
+    "gap": "2mm",
+    "children": [
+      {
+        "type": "row",
+        "width": "fill",
+        "gap": "2mm",
+        "align": "center",
+        "children": [
+          {
+            "type": "row",
+            "class": "ico",
+            "checked": { "expr": "lit" },
+            "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+            "children": [
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "fg",
+                "hidden": { "expr": "lit" }
+              },
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "bg",
+                "hidden": { "expr": "lit == 0" }
+              }
+            ]
+          },
+          {
+            "type": "col",
+            "width": "fill",
+            "gap": 0,
+            "children": [
+              { "type": "label", "class": "name", "text": { "param": "name" } },
+              {
+                "type": "row",
+                "width": "fill",
+                "gap": "0.5mm",
+                "children": [
+                  {
+                    "type": "label",
+                    "class": "note",
+                    "width": "hug",
+                    "text": {
+                      "$": "v",
+                      "min": { "param": "lo" },
+                      "max": { "param": "hi" },
+                      "step": { "param": "step" }
+                    },
+                    "text_align": "end"
+                  },
+                  { "type": "label", "class": "note", "width": "hug", "text": { "param": "unit" } }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "row",
+        "width": "fill",
+        "gap": "2mm",
+        "align": "center",
+        "children": [
+          { "type": "image", "src": "mdi:garage", "alt": "garage", "tint": "fg" },
+          {
+            "type": "box",
+            "id": "slider",
+            "style": { "border_radius": "1mm", "background_color": "surface_3" },
+            "width": "fill",
+            "height": "7mm",
+            "padding": "1mm",
+            "drag": {
+              "x": {
+                "set": "v",
+                "min": { "param": "lo" },
+                "max": { "param": "hi" },
+                "step": { "param": "step" }
+              }
+            },
+            "on": { "drag_end": "set" },
+            "children": [
+              {
+                "type": "box",
+                "height": "fill",
+                "width": { "expr": "(v - lo) * 100 / (hi - lo) * 1%" },
+                "style": { "border_radius": "1mm", "background_color": { "param": "tone" } }
+              },
+              {
+                "type": "box",
+                "width": "1.5mm",
+                "height": "fill",
+                "at": { "x": { "expr": "(v - lo) * 100 / (hi - lo)" }, "y": 50 },
+                "style": {
+                  "states": { "dragging": { "background_color": "accent" } },
+                  "background_color": "fg",
+                  "border_radius": "0.75mm"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "row",
+        "width": "fill",
+        "gap": "2mm",
+        "align": "center",
+        "children": [
+          {
+            "type": "image",
+            "src": "mdi:blinds-horizontal",
+            "alt": "blinds-horizontal",
+            "tint": "fg"
+          },
+          {
+            "type": "box",
+            "id": "tilt",
+            "style": { "border_radius": "1mm", "background_color": "surface_3" },
+            "width": "fill",
+            "height": "7mm",
+            "padding": "1mm",
+            "drag": { "x": { "set": "t", "min": 0, "max": 100, "step": 5 } },
+            "on": { "drag_end": "tilt" },
+            "children": [
+              {
+                "type": "box",
+                "height": "fill",
+                "width": { "expr": "(t - 0) * 100 / (100 - 0) * 1%" },
+                "style": { "border_radius": "1mm", "background_color": { "param": "tone" } }
+              },
+              {
+                "type": "box",
+                "width": "1.5mm",
+                "height": "fill",
+                "at": { "x": { "expr": "(t - 0) * 100 / (100 - 0)" }, "y": 50 },
+                "style": {
+                  "states": { "dragging": { "background_color": "accent" } },
+                  "background_color": "fg",
+                  "border_radius": "0.75mm"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "example": { "instance": { "name": "Awning", "icon": "mdi:awning-outline", "tone": "cool" } }
+}

@@ -1,0 +1,136 @@
+{
+  "params": { "name": null, "back": null, "tone": "accent", "lo": 0, "hi": 100 },
+  "root": {
+    "type": "col",
+    "width": "fill",
+    "height": "fill",
+    "gap": "2mm",
+    "children": [
+      {
+        "type": "row",
+        "width": "fill",
+        "gap": "2mm",
+        "align": "center",
+        "children": [
+          {
+            "type": "row",
+            "class": "key",
+            "id": "back",
+            "on": { "tap": { "nav": { "param": "back" } } },
+            "children": [
+              { "type": "image", "src": "mdi:chevron-left", "alt": "chevron-left", "tint": "fg" }
+            ]
+          },
+          {
+            "type": "label",
+            "text": { "param": "name" },
+            "style": { "font": "title" },
+            "width": "fill"
+          }
+        ]
+      },
+      {
+        "type": "row",
+        "width": "fill",
+        "gap": "2mm",
+        "align": "center",
+        "height": "9mm",
+        "children": [
+          {
+            "type": "col",
+            "width": "fill",
+            "children": [
+              {
+                "type": "repeat",
+                "count": 16,
+                "binding": { "txt": { "$": "readings" } },
+                "children": [
+                  {
+                    "type": "label",
+                    "text": { "$": "txt" },
+                    "hidden": { "expr": "i != hour" },
+                    "style": { "font": "title" }
+                  }
+                ]
+              }
+            ]
+          },
+          { "type": "label", "class": "note", "width": "hug", "text": { "$": "span" } }
+        ]
+      },
+      {
+        "type": "col",
+        "class": "panel",
+        "width": "fill",
+        "height": "fill",
+        "children": [
+          {
+            "type": "box",
+            "id": "chart",
+            "width": "fill",
+            "height": "fill",
+            "drag": { "x": { "set": "hour", "min": 0, "max": 15, "step": 1 } },
+            "on": { "drag_end": "hour" },
+            "children": [
+              {
+                "type": "shapes",
+                "width": "fill",
+                "height": "fill",
+                "children": [
+                  {
+                    "type": "repeat",
+                    "count": 16,
+                    "binding": { "v": { "$": "values" } },
+                    "children": [
+                      {
+                        "type": "box",
+                        "class": ["bar", { "expr": "i == hour", "then": "now" }],
+                        "width": "4%",
+                        "height": { "expr": "((v - lo) * 90 / (hi - lo) + 2) * 1%" },
+                        "at": {
+                          "x": { "expr": "i * 6.25 + 3" },
+                          "y": { "expr": "100 - ((v - lo) * 90 / (hi - lo) + 2) / 2" }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "box",
+                "width": 2,
+                "height": "fill",
+                "at": { "x": { "expr": "hour * 6.25 + 3" }, "y": 50 },
+                "style": { "background_color": "fg" }
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "height": "3mm",
+            "gap": 0,
+            "children": [
+              {
+                "type": "repeat",
+                "count": 6,
+                "binding": { "run": { "$": "runs" }, "lit": { "$": "run_on" } },
+                "children": [
+                  {
+                    "type": "box",
+                    "class": ["run", { "expr": "lit == 1", "then": "lit" }],
+                    "height": "fill",
+                    "width": { "expr": "run * 1%" }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "example": {
+    "instance": { "name": "Humidity", "back": "ha_widgets_readings", "lo": 30, "hi": 70 }
+  }
+}

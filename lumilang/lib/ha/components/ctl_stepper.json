@@ -1,0 +1,107 @@
+{
+  "params": {
+    "icon": null,
+    "name": null,
+    "tone": "accent",
+    "lit": 1,
+    "lo": 0,
+    "hi": 100,
+    "step": 1,
+    "unit": ""
+  },
+  "root": {
+    "type": "row",
+    "class": "tile",
+    "children": [
+      {
+        "type": "row",
+        "class": "ico",
+        "checked": { "expr": "lit" },
+        "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+        "children": [
+          {
+            "type": "image",
+            "src": { "param": "icon" },
+            "alt": "icon",
+            "tint": "fg",
+            "hidden": { "expr": "lit" }
+          },
+          {
+            "type": "image",
+            "src": { "param": "icon" },
+            "alt": "icon",
+            "tint": "bg",
+            "hidden": { "expr": "lit == 0" }
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "width": "fill",
+        "gap": 0,
+        "children": [
+          { "type": "label", "class": "name", "text": { "param": "name" } },
+          { "type": "label", "class": "note", "text": { "$": "state" } }
+        ]
+      },
+      {
+        "type": "row",
+        "width": "hug",
+        "gap": "2mm",
+        "align": "center",
+        "justify": "end",
+        "children": [
+          {
+            "type": "row",
+            "class": "key",
+            "id": "minus",
+            "on": {
+              "tap": { "set": { "v": { "expr": "clamp(v - step, lo, hi)" } }, "emit": "set" }
+            },
+            "children": [{ "type": "image", "src": "mdi:minus", "alt": "minus", "tint": "fg" }]
+          },
+          {
+            "type": "row",
+            "gap": "0.3mm",
+            "width": "hug",
+            "align": "center",
+            "children": [
+              {
+                "type": "label",
+                "style": { "font": "label" },
+                "text": {
+                  "$": "v",
+                  "min": { "param": "lo" },
+                  "max": { "param": "hi" },
+                  "step": { "param": "step" }
+                },
+                "text_align": "end"
+              },
+              { "type": "label", "class": "note", "width": "hug", "text": { "param": "unit" } }
+            ]
+          },
+          {
+            "type": "row",
+            "class": "key",
+            "id": "plus",
+            "on": {
+              "tap": { "set": { "v": { "expr": "clamp(v + step, lo, hi)" } }, "emit": "set" }
+            },
+            "children": [{ "type": "image", "src": "mdi:plus", "alt": "plus", "tint": "fg" }]
+          }
+        ]
+      }
+    ]
+  },
+  "example": {
+    "instance": {
+      "name": "Living room",
+      "icon": "mdi:thermostat",
+      "tone": "heat",
+      "lo": 7,
+      "hi": 30,
+      "step": 0.5,
+      "unit": "°C"
+    }
+  }
+}
