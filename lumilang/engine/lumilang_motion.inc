@@ -58,7 +58,8 @@ static lumilang_motion_t ease_motion_of(lumiv_t spec, uint32_t *last_ms, uint16_
 
 static lumilang_motion_t ease_motion(ease_slot_t *s)
 {
-    return ease_motion_of(lumiv_get(lumiv_of(s_doc_owned, s->binding), LUMIK_EASE), &s->last_ms, &s->interval_ms);
+    lumiv_t b = lumiv_at_scope(s_doc_owned, s->binding, (uint16_t) ((s->inst & ~EASE_NAME) >> 4));   /* the slot's scope */
+    return ease_motion_of(lumiv_get(b, LUMIK_EASE), &s->last_ms, &s->interval_ms);
 }
 
 /* From where the value is now, not where the last sweep was headed. */

@@ -108,12 +108,12 @@ int lumilang_node_item(lv_obj_t *obj)
 /* `i` is the item's LOGICAL index, never the slot. */
 static lv_obj_t *virt_build_item(lumilang_virt_state_t *vt, lv_obj_t *parent, int i)
 {
-    ctx_t c = { .doc = vt->doc, .styles = lumiv_of(vt->doc, vt->styles), .scopes = lumis_table_of(vt->doc), .fs = vt->fs,
+    ctx_t c = { .doc = vt->doc, .styles = lumiv_of(vt->doc, vt->styles), .scopes = lumis_table_of(vt->doc), .fs = LUMIS_INDEX(vt->fs),
                 .state = vt->state, .names = vt->names, .rep = &vt->rep_scratch };
     memcpy(c.active, vt->active, sizeof(c.active));
     c.scope = lumiv_at(vt->arr, (unsigned) i);
     c.scope_idx = i;
-    lv_obj_t *root = build(&c, parent, lumiv_of(vt->doc, vt->tmpl), vt->flow);
+    lv_obj_t *root = build(&c, parent, lumiv_at_scope(vt->doc, vt->tmpl, vt->fs), vt->flow);
     if (root) mark_item(root, i);
     return root;
 }
@@ -141,14 +141,14 @@ static lv_obj_t *virt_holder(lv_obj_t *o)
 static lv_obj_t *virt_template(lumilang_virt_state_t *vt, lv_obj_t *holder)
 {
     if (lumiv_len(vt->arr) == 0) return NULL;
-    ctx_t c = { .doc = vt->doc, .styles = lumiv_of(vt->doc, vt->styles), .scopes = lumis_table_of(vt->doc), .fs = vt->fs,
+    ctx_t c = { .doc = vt->doc, .styles = lumiv_of(vt->doc, vt->styles), .scopes = lumis_table_of(vt->doc), .fs = LUMIS_INDEX(vt->fs),
                 .state = vt->state, .names = vt->names,
                 .rep = &vt->rep_scratch, .template_mode = true };
     memcpy(c.active, vt->active, sizeof(c.active));
     c.scope = lumiv_at(vt->arr, 0);
     c.scope_idx = 0;
     batch_begin();
-    lv_obj_t *item = build(&c, holder, lumiv_of(vt->doc, vt->tmpl), vt->flow);
+    lv_obj_t *item = build(&c, holder, lumiv_at_scope(vt->doc, vt->tmpl, vt->fs), vt->flow);
     batch_end();
     return item;
 }

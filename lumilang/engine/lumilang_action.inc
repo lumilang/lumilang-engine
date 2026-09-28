@@ -167,6 +167,17 @@ static size_t scoped_strings(const luminode_doc_t *d, uint16_t h, int pk, unsign
 /* The arena room composed names take (UI-58): each instance's root id, and
  * every id, verb and route end a scope spells with its prefix and a copy's
  * `_<i>`. An overestimate: a nested definition's strings count in its own. */
+/* Bytes the string members of object `h` take as names, each as a `nav.` verb with `extra` more. */
+static size_t param_strings(const luminode_doc_t *d, uint16_t h, unsigned extra)
+{
+    size_t n = 0;
+    for (uint16_t k = h ? luminode_first(d, h) : 0; k; k = luminode_next(d, k)) {
+        unsigned len = 0;
+        if (luminode_type(d, k) == LUMIN_STRING && luminode_span(d, k, &len)) n += len + sizeof "nav." + extra;
+    }
+    return n;
+}
+
 static size_t scoped_names_needed(const lumilang_scopes_t *t, const luminode_doc_t *d)
 {
     size_t n = 0;
@@ -174,6 +185,8 @@ static size_t scoped_names_needed(const lumilang_scopes_t *t, const luminode_doc
         unsigned plen;
         lumis_prefix(t, s, &plen);
         n += plen + 1 + scoped_strings(d, t->s[s].sub < 0 ? t->s[s].def : t->s[s].node, LUMIK_NONE, plen + 6);
+        if (t->s[s].sub < 0)   /* a string param can name a verb, an id or a `nav` target wherever it lands */
+            n += param_strings(d, t->s[s].node, plen + 6) + param_strings(d, t->s[s].params, plen + 6);
     }
     return n;
 }
@@ -218,13 +231,6 @@ static const char *names_find(const names_t *n, const char *s)
     return NULL;
 }
 
-/* The string just written at the arena's end, or an equal one already there. */
-static const char *names_commit(names_t *n, size_t w)
-{
-    const char *same = names_find(n, n->buf + n->at);
-    return same ? same : names_take(n, w);
-}
-
 /* `s` appended with no search for an equal one, or NULL when it does not fit. */
 static const char *names_append(names_t *n, const char *s)
 {
@@ -234,16 +240,23 @@ static const char *names_append(names_t *n, const char *s)
     return names_take(n, w);
 }
 
+/* An equal string already in the arena, else `s` appended; found before any
+ * room is asked for, so a rebuild into a full arena finds what the first build kept. */
+static const char *names_keep(names_t *n, const char *s)
+{
+    const char *same = n && n->buf ? names_find(n, s) : NULL;
+    return same ? same : names_append(n, s);
+}
+
 /* A formatted string into the arena, or NULL when it does not fit. */
 static const char *names_printf(names_t *n, const char *fmt, ...)
 {
-    if (!n || !n->buf) return NULL;
+    char s[LUMILANG_TEXT_MAX];
     va_list ap;
     va_start(ap, fmt);
-    int w = vsnprintf(n->buf + n->at, n->cap - n->at, fmt, ap);
+    int w = vsnprintf(s, sizeof s, fmt, ap);
     va_end(ap);
-    if (w < 0 || (size_t) w >= n->cap - n->at) return NULL;
-    return names_commit(n, (size_t) w);
+    return w < 0 || (size_t) w >= sizeof s ? NULL : names_keep(n, s);
 }
 
 /* A plain string is the pool's own copy. An escaped one is decoded at the
@@ -255,10 +268,8 @@ static const char *name_of(ctx_t *c, lumiv_t v)
     if (!lumiv_is_str(v)) return NULL;
     const char *sp = lumiv_span(v, NULL);
     if (!sp || !(luminode_flags(v.d, v.h) & LUMINODE_F_ESCAPED)) return sp;
-    names_t *n = c->names;
-    if (!n || !n->buf) return NULL;
-    int w = luminode_str_copy(v.d, v.h, n->buf + n->at, n->cap - n->at);
-    return w < 0 ? NULL : names_commit(n, (size_t) w);
+    char s[LUMILANG_TEXT_MAX];
+    return luminode_str_copy(v.d, v.h, s, sizeof s) < 0 ? NULL : names_keep(c->names, s);
 }
 
 /* name_of() for a string read in the scope `c` builds: composed into the
@@ -274,24 +285,23 @@ static const char *plain_text(lumiv_t v, char *buf, size_t cap, unsigned *n)
 }
 
 /* Whether the written-out document spells `sp` as the pool does: no prefix, no slash dropped. */
-static bool as_written(const ctx_t *c, const char *sp, unsigned n, lumis_kind_t kind)
+static bool as_written(const ctx_t *c, uint16_t s, const char *sp, unsigned n, lumis_kind_t kind)
 {
     bool slash = n && sp[0] == '/' && (kind == LUMIS_VERB || kind == LUMIS_KEY);
-    return !c->scopes || (!c->fs && !slash);
+    return !c->scopes || (!s && !slash);
 }
 
 static const char *scoped_name(ctx_t *c, lumiv_t v, lumis_kind_t kind)
 {
     unsigned n = 0;
     const char *sp = lumiv_is_str(v) ? lumiv_span(v, &n) : NULL;
-    if (!sp || as_written(c, sp, n, kind)) return name_of(c, v);
+    uint16_t s = lumiv_scope(v);   /* a param's string reads in its caller */
+    if (!sp || as_written(c, s, sp, n, kind)) return name_of(c, v);
     char plain[LUMILANG_TEXT_MAX];
-    if (!c->fs && !(luminode_flags(v.d, v.h) & LUMINODE_F_ESCAPED)) return sp + 1;   /* `/verb` at the document: past its slash */
+    if (!s && !(luminode_flags(v.d, v.h) & LUMINODE_F_ESCAPED)) return sp + 1;   /* `/verb` at the document: past its slash */
     sp = plain_text(v, plain, sizeof plain, &n);
-    names_t *a = c->names;
-    if (!sp || !a || !a->buf) return NULL;
-    int w = lumis_compose(c->scopes, c->fs, kind, sp, n, a->buf + a->at, a->cap - a->at);
-    return w < 0 ? NULL : names_commit(a, (size_t) w);
+    char full[XP_PREFIX + LUMILANG_TEXT_MAX];
+    return sp && lumis_compose(c->scopes, s, kind, sp, n, full, sizeof full) >= 0 ? names_keep(c->names, full) : NULL;
 }
 
 /* TWO LIFETIMES, which is why the object is a parameter: a literal `emit` or a

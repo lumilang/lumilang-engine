@@ -233,10 +233,10 @@ static void apply_styles(ctx_t *c, lv_obj_t *o, lumiv_t node)
     c->states = 0;
     c->base_fill = false;
     resolve_node_classes(c, node);
-    record_cond_refs(c, o, doc_node(c, c->cls_ref), 0);
+    record_cond_refs(c, o, lumiv_at_scope(c->doc, c->cls_ref, c->cls_ref_s), 0);
     lumiv_t opa = lumiv_none();
     for (int i = 0; i < c->n_cls; i++) {
-        lumiv_t st = doc_node(c, c->cls[i]);
+        lumiv_t st = cls_node(c, i);
         apply_style_obj(c, o, st);
         apply_style_ctx(c, st);
         lumiv_t v = patched(c, st, LUMIK_BACKGROUND_OPACITY);
@@ -246,7 +246,7 @@ static void apply_styles(ctx_t *c, lv_obj_t *o, lumiv_t node)
     /* A later class's background_color paints opaque; an earlier opacity still holds. @req UI-54 */
     if (lumiv_ok(opa)) lv_obj_set_style_bg_opa(o, opa_of_percent(lumiv_int(opa, 100)), LV_PART_MAIN);
     /* After every base value, so a state body sees the node's final fill. */
-    for (int i = 0; i < c->n_cls; i++) apply_state_styles(c, o, doc_node(c, c->cls[i]), lumiv_none());
+    for (int i = 0; i < c->n_cls; i++) apply_state_styles(c, o, cls_node(c, i), lumiv_none());
 }
 
 /* A state not among the four, a non-paint key in a body, and `states` inside a

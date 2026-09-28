@@ -32,10 +32,12 @@
 /* A document AND an index into it: a handle indexes one particular node array,
  * so the array travels with it or document and state handles are silently
  * interchangeable. `lumip_entry_t.binding` is the one bare index. `s`: the
- * component scope it is read in (lumilang_scope.inc), 0 the document; carried
- * through lumiv_get() it costs a build 1-2 % ir on x86-64, so nothing sets it
- * yet. @req FMT-2 @req CAP-3 @req UI-58 */
+ * component scope it is read in (lumilang_scope.inc), 0 the document; a member
+ * inherits it, and one that is `{"param": ...}` reads as the value it names.
+ * @req FMT-2 @req CAP-3 @req UI-58 */
 typedef struct { const luminode_doc_t *d; uint16_t h, s; } lumiv_t;
+#define LUMIS_BARE 0x8000u                         /* read in a param's default: no other param resolves */
+#define LUMIS_INDEX(s) ((uint16_t) ((s) & 0x7FFu))
 _Static_assert(sizeof(void *) != 4 || sizeof(lumiv_t) == 8,
                "lumiv_t is 8 B on a 32-bit target (esp32s3, wasm32): the scope fills what was padding");
 
@@ -44,6 +46,17 @@ _Static_assert(sizeof(void *) != 4 || sizeof(lumiv_t) == 8,
 LUMIV_INLINE lumiv_t lumiv_none(void) { lumiv_t v = { NULL, 0, 0 }; return v; }
 LUMIV_INLINE lumiv_t lumiv_of(const luminode_doc_t *d, uint16_t h)
 { lumiv_t v = { h ? d : NULL, h, 0 }; return v; }
+/* Handle `h` of `in`'s document, read in `in`'s scope. */
+LUMIV_INLINE lumiv_t lumiv_in(lumiv_t in, uint16_t h)
+{ lumiv_t v = { h ? in.d : NULL, h, LUMILANG_TEMPLATES ? in.s : 0 }; return v; }   /* off: nothing carries one, +1.6 % build ir */
+/* `h` of `d` read in scope `s`: a handle kept apart from its value, taken up again. */
+LUMIV_INLINE lumiv_t lumiv_at_scope(const luminode_doc_t *d, uint16_t h, uint16_t s)
+{ lumiv_t v = { h ? d : NULL, h, s }; return v; }
+static inline uint16_t lumiv_scope(lumiv_t v) { return LUMIS_INDEX(v.s); }
+/* Defined in lumilang_scope.inc: the value a `{"param"}` names, read in its scope. */
+static lumiv_t lumis_param(lumiv_t v);
+/* `v`, or the value it names when it is a param read in an instance. */
+LUMIV_INLINE lumiv_t lumiv_val(lumiv_t v) { return LUMILANG_TEMPLATES && v.s ? lumis_param(v) : v; }
 
 static inline bool lumiv_ok(lumiv_t v)   { return v.d != NULL && v.h != 0; }
 static inline int  lumiv_type(lumiv_t v) { return lumiv_ok(v) ? luminode_type(v.d, v.h) : (int) LUMIN_NONE; }
@@ -56,9 +69,16 @@ static inline bool lumiv_is_num(lumiv_t v)  { int t = lumiv_type(v); return t ==
 static inline int  lumiv_vocab(lumiv_t v)   { return lumiv_ok(v) ? luminode_vocab(v.d, v.h) : (int) LUMIVV_FREE; }
 static inline int  lumiv_key(lumiv_t v)     { return lumiv_ok(v) ? luminode_key(v.d, v.h) : (int) LUMIK_NONE; }
 
+/* lumiv_get() in a component scope: the member inherits it, and a param reads as its value. */
+static lumiv_t lumiv_get_scoped(lumiv_t obj, int key)
+{
+    return lumiv_val(lumiv_in(obj, luminode_get(obj.d, obj.h, key)));
+}
+
 static inline lumiv_t lumiv_get(lumiv_t obj, int key)
 {
     if (!lumiv_ok(obj)) return lumiv_none();
+    if (LUMILANG_TEMPLATES && obj.s) return lumiv_get_scoped(obj, key);   /* out of line: unscoped reads as it did */
     return lumiv_of(obj.d, luminode_get(obj.d, obj.h, key));
 }
 
@@ -70,15 +90,16 @@ static lumiv_t lumiv_get_name(lumiv_t obj, const char *name, unsigned len)
     for (uint16_t k = luminode_first(obj.d, obj.h); k; k = luminode_next(obj.d, k)) {
         unsigned klen = 0;
         const char *ks = luminode_key_span(obj.d, k, &klen);
-        if (ks && klen == len && !memcmp(ks, name, len)) return lumiv_of(obj.d, k);
+        if (ks && klen == len && !memcmp(ks, name, len)) return lumiv_in(obj, k);
     }
     return lumiv_none();
 }
 
+/* A member or element with its own key, not yet resolved: lumiv_val() reads a param member's value. */
 static inline lumiv_t lumiv_first(lumiv_t v)
-{ return lumiv_ok(v) ? lumiv_of(v.d, luminode_first(v.d, v.h)) : lumiv_none(); }
+{ return lumiv_ok(v) ? lumiv_in(v, luminode_first(v.d, v.h)) : lumiv_none(); }
 static inline lumiv_t lumiv_next(lumiv_t v)
-{ return lumiv_ok(v) ? lumiv_of(v.d, luminode_next(v.d, v.h)) : lumiv_none(); }
+{ return lumiv_ok(v) ? lumiv_in(v, luminode_next(v.d, v.h)) : lumiv_none(); }
 
 #define LUMIV_FOREACH(it, parent) \
     for (lumiv_t it = lumiv_first(parent); lumiv_ok(it); it = lumiv_next(it))
@@ -90,7 +111,7 @@ static lumiv_t lumiv_at(lumiv_t v, unsigned i)
 {
     if (!lumiv_ok(v)) return lumiv_none();
     for (uint16_t k = luminode_first(v.d, v.h); k; k = luminode_next(v.d, k))
-        if (i-- == 0) return lumiv_of(v.d, k);
+        if (i-- == 0) return lumiv_in(v, k);
     return lumiv_none();
 }
 
@@ -115,7 +136,7 @@ static lumiv_t lumiv_get_ref(lumiv_t obj, lumiv_t name)
     int key = lumilang_key_id(sp, len);
     for (uint16_t k = luminode_first(obj.d, obj.h); k; k = luminode_next(obj.d, k)) {
         if (luminode_key(obj.d, k) != key) continue;
-        if (key != LUMIK_UNKNOWN || luminode_key_span(obj.d, k, NULL) == sp) return lumiv_of(obj.d, k);
+        if (key != LUMIK_UNKNOWN || luminode_key_span(obj.d, k, NULL) == sp) return lumiv_in(obj, k);
     }
     return lumiv_none();
 }
@@ -216,8 +237,11 @@ typedef struct {
     uint16_t cls_node;
     int32_t cls_inst;   /* the repeat instance, -1 outside one: a condition may read `i` */
     lumiv_t cls_scope;
-    /* The `class` resolution read, so apply_styles() need not ask twice. */
-    uint16_t cls_ref;
+    /* The `class` resolution read, so apply_styles() need not ask twice, and the scope it reads in. */
+    uint16_t cls_ref, cls_ref_s;
+    /* The last of `cls` is the node's own `style`, read in the node's scope. @req UI-58 */
+    bool cls_own;
+    uint16_t cls_own_s;
     /* +1: the inline style, which the name limit does not crowd out. */
     uint16_t cls[LUMILANG_NODE_CLASSES + 1];
     int n_cls;
@@ -307,6 +331,8 @@ static uint16_t shapes_scope_of(const struct shapes_s *g);
 /* An ease slot's key: the scope, then the repeat instance. @req UI-49 @req UI-58 */
 static inline int32_t ease_key(uint16_t s, int32_t i) { return (int32_t) ((uint32_t) s << 4 | ((uint32_t) i & 15u)); }
 static inline int32_t ease_inst(const ctx_t *c, int32_t i) { return ease_key(c->fs, i); }
+/* The slot key of eased binding `v`, read in its own scope. */
+static inline int32_t ease_of(lumiv_t v, int32_t i) { return ease_key(lumiv_scope(v), i); }
 /* Defined in lumilang_build.inc: the repeat instance or unrolled copy being built. */
 static int32_t repeat_i_of(const ctx_t *c);
 static int32_t repeat_total_of(const ctx_t *c);
@@ -326,6 +352,10 @@ static inline void repeat_scope_swap(ctx_t *c, repeat_scope_t *s)
 
 static inline lumiv_t doc_node(const ctx_t *c, uint16_t h)
 { return lumiv_of(c->doc, h); }
+
+/* Class `i` of the node being resolved: a named class is the document's, its own `style` its scope's. */
+LUMIV_INLINE lumiv_t cls_node(const ctx_t *c, int i)
+{ return lumiv_at_scope(c->doc, c->cls[i], c->cls_own && i == c->n_cls - 1 ? c->cls_own_s : 0); }
 
 /* Defined in lumilang_drag.inc: a key the device wrote itself, read before the
  * server's state. @req UI-57 */
@@ -417,25 +447,35 @@ static lumiv_t ctx_binding_el(const ctx_t *c, const char *name, unsigned len, lu
 /* Whether a shapes group's names are local where `c` reads: always without
  * scopes; else in the group's own scope, and in its own `binding` only where
  * that scope has no prefix. @req UI-58 @req UI-59 */
-static inline bool ctx_group_local(const ctx_t *c)
+static inline bool ctx_group_local(const ctx_t *c, uint16_t s)
 {
     if (!c->shapes || !c->scopes) return c->shapes != NULL;
     unsigned plen;
-    lumis_prefix(c->scopes, c->fs, &plen);
-    return shapes_scope_of(c->shapes) == c->fs && !(c->group_own && plen);
+    lumis_prefix(c->scopes, LUMIS_INDEX(s), &plen);
+    return shapes_scope_of(c->shapes) == LUMIS_INDEX(s) && !(c->group_own && plen);
 }
 
-/* State key `k` as `c` reads it: in its scope, unless `local`. @req UI-58 */
-static lumiv_t ctx_state(const ctx_t *c, const char *k, unsigned len, bool local)
+/* State key `k` read in scope `s`, unless `local`. @req UI-58 */
+static lumiv_t ctx_state(const ctx_t *c, uint16_t s, const char *k, unsigned len, bool local)
 {
     if (!c->scopes) return state_get(c->state, k, len);
-    uint16_t s = lumis_name(c->scopes, c->fs, &k, &len, false, local);
-    return lumis_state(c->state, c->scopes, s, k, len);
+    uint16_t in = lumis_name(c->scopes, LUMIS_INDEX(s), &k, &len, false, local);
+    return lumis_state(c->state, c->scopes, in, k, len);
 }
 
+/* Defined below: a param's value as an expression reads it, a number. @req UI-58 */
+static bool expr_param(const ctx_t *c, uint16_t s, const char *name, unsigned len, double *v, bool *found);
+/* Defined in lumilang_scope.inc: a param an expression names, and an unrolled copy's numbers. */
+static bool lumis_expr_param(const struct lumilang_scopes_s *t, const luminode_doc_t *d, uint16_t s, const char *name,
+                          unsigned len, lumiv_t *out);
+static bool lumis_counted(const struct lumilang_scopes_s *t, uint16_t s, int32_t *i, int32_t *total);
+#define LUMIS_EXPR_DEPTH 8   /* params within params, as components nest */
+
 /* ctx_or_binding_lookup() in a component scope: a binding name is local only where it is declared. @req UI-58 */
-static double ctx_scoped_lookup(const ctx_t *c, const char *name, unsigned len, bool *found)
+static double ctx_scoped_lookup(const ctx_t *c, uint16_t s, const char *name, unsigned len, bool *found)
 {
+    double pv;
+    if (expr_param(c, s, name, len, &pv, found)) return pv;
     bool local = false;
     if (c->in_repeat && lumiv_ok(c->repeat_binding)) {
         double v = repeat_binding_lookup(c->repeat_binding, c->repeat_i, c->state, c->scopes, name, len, found);
@@ -443,8 +483,8 @@ static double ctx_scoped_lookup(const ctx_t *c, const char *name, unsigned len, 
         local = lumiv_ok(lumiv_get_name(c->repeat_binding, name, len));
     }
     double v;
-    if (ctx_group_local(c) && (*found = shapes_bind_lookup(c->shapes, name, len, &v))) return v;
-    lumiv_t n = ctx_state(c, name, len, local);
+    if (ctx_group_local(c, s) && (*found = shapes_bind_lookup(c->shapes, name, len, &v))) return v;
+    lumiv_t n = ctx_state(c, s, name, len, local);
     *found = lumiv_is_num(n);
     return *found ? lumiv_dbl(n) : 0.0;
 }
@@ -457,7 +497,7 @@ static double ctx_scoped_lookup(const ctx_t *c, const char *name, unsigned len, 
  * adding only its own `unresolved` flag on the fallback. @req UI-43 @req UI-51 */
 static double ctx_or_binding_lookup(const ctx_t *c, const char *name, unsigned len, bool *found)
 {
-    if (c->scopes) return ctx_scoped_lookup(c, name, len, found);
+    if (c->scopes) return ctx_scoped_lookup(c, c->fs, name, len, found);
     if (c->in_repeat && lumiv_ok(c->repeat_binding)) {
         double v = repeat_binding_lookup(c->repeat_binding, c->repeat_i, c->state, NULL, name, len, found);
         if (*found) return v;
@@ -503,18 +543,25 @@ static inline bool lumiv_is_expr_binding(lumiv_t v)
  * contract the `$` arm already has, rather than lumiexpr_eval()'s own
  * per-name "unresolved -> 0.0", which would only equal `min` by
  * coincidence when `min` is 0. @req UI-41 */
-typedef struct { const ctx_t *c; bool unresolved; } expr_binding_lookup_t;
+typedef struct { const ctx_t *c; uint16_t s; bool unresolved; } expr_binding_lookup_t;
 
 static double expr_binding_lookup(void *user, const char *name, unsigned len, bool *found)
 {
     expr_binding_lookup_t *lc = (expr_binding_lookup_t *) user;
-    double v = ctx_or_binding_lookup(lc->c, name, len, found);
+    double v = lc->c->scopes ? ctx_scoped_lookup(lc->c, lc->s, name, len, found)
+                             : ctx_or_binding_lookup(lc->c, name, len, found);
     if (!*found) lc->unresolved = true;
     return v;
 }
 
 /* A binding's `expr`: the group's compile when it holds one, else compiled
  * into `scratch`, which the caller frees; NULL on a compile error. @req UI-59 */
+/* READ_STATE | READ_TICK for `x` read in scope `s`: a param that is a number
+ * reads nothing, as it is a literal in the written-out text. @req UI-58 */
+#define READ_STATE 1u
+#define READ_TICK  2u
+static unsigned expr_reads_in(const ctx_t *c, const lumiexpr_t *x, uint16_t s, int depth);
+
 static const lumiexpr_t *expr_compiled(const ctx_t *c, lumiv_t v, lumiexpr_t *scratch)
 {
     const lumiexpr_t *hit = c->shapes ? shapes_expr(c->shapes, v.h) : NULL;
@@ -538,12 +585,15 @@ static bool expr_binding_eval(const ctx_t *c, lumiv_t v, int32_t i, int32_t tota
     lumiexpr_t e = {0};
     const lumiexpr_t *x = expr_compiled(c, v, &e);
     if (!x) return false;
-    expr_binding_lookup_t lc = { c, false };
+    if (!c->in_repeat) lumis_counted(c->scopes, lumiv_scope(v), &i, &total);   /* read in a copy: its own numbers, UI-58 */
+    expr_binding_lookup_t lc = { c, v.s, false };
     *out = lumiexpr_eval(x, i, total, c->tick, expr_binding_lookup, &lc);
-    if (reads) *reads = x->n_names > 0 || x->uses_tick;
+    if (reads) *reads = c->scopes ? expr_reads_in(c, x, v.s, 0) != 0 : x->n_names > 0 || x->uses_tick;
     lumiexpr_free(&e);
     return !lc.unresolved;
 }
+
+
 
 /* A point-expression's raw evaluated result, clamped to the 0-100 percentage
  * scale a literal point coordinate is already schema-bound to - the range

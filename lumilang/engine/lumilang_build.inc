@@ -67,7 +67,7 @@ static void build_each(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow,
     vt->styles = c->styles.h;
     vt->state = c->state;
     vt->names = c->names;
-    vt->fs = c->fs;
+    vt->fs = tmpl.s;
     vt->tmpl = tmpl.h;
     vt->arr = arr;
     memcpy(vt->active, c->active, sizeof(vt->active));
@@ -188,13 +188,13 @@ static void build_repeat(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow, bool 
  * own scope; false when `rep` is not one. @req UI-58 */
 static bool build_copies(ctx_t *c, lv_obj_t *o, lumiv_t rep, flow_t flow, bool centred)
 {
-    uint16_t was = c->fs, copy = lumis_copy(c->scopes, rep.h, was, 0);
+    uint16_t at = LUMIS_INDEX(rep.s), copy = lumis_copy(c->scopes, rep.h, at, 0);
     if (!copy) return false;
-    for (int32_t i = 0; copy; copy = lumis_copy(c->scopes, rep.h, was, ++i)) {
-        c->fs = copy;
-        build_kids(c, o, lumiv_get(rep, LUMIK_CHILDREN), flow, centred);
+    for (int32_t i = 0; copy; copy = lumis_copy(c->scopes, rep.h, at, ++i)) {
+        lumiv_t kids = lumiv_get(rep, LUMIK_CHILDREN);
+        kids.s = (uint16_t) (copy | (rep.s & LUMIS_BARE));
+        build_kids(c, o, kids, flow, centred);
     }
-    c->fs = was;
     return true;
 }
 
@@ -892,7 +892,7 @@ static double rotate_value(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, 
         lumiv_t n = bound(c, v);
         raw = lumiv_is_num(n) ? lumiv_dbl(n) : 0.0;
     }
-    return lumiv_eased(v) ? ease_live(v.h, ease_inst(c, i), raw) : raw;
+    return lumiv_eased(v) ? ease_live(v.h, ease_of(v, i), raw) : raw;
 }
 
 /* A patch entry for a value read in this `repeat` instance; NULL if not recorded. */
@@ -907,7 +907,7 @@ static lumip_entry_t *lumip_add_in_scope(ctx_t *c, lv_obj_t *o, lumiv_t v, lumip
 /* lumip_add_in_scope(), its ease slot seeded. */
 static void lumip_add_scoped(ctx_t *c, lv_obj_t *o, lumiv_t v, lumip_kind_t kind, double now)
 {
-    if (lumip_add_in_scope(c, o, v, kind) && lumiv_eased(v)) ease_track(v.h, ease_inst(c, repeat_i_of(c)), now, false);
+    if (lumip_add_in_scope(c, o, v, kind) && lumiv_eased(v)) ease_track(v.h, ease_of(v, repeat_i_of(c)), now, false);
 }
 
 /* Sets `ld->rot`; one that reads state is recorded in its repeat instance's
@@ -1081,7 +1081,7 @@ static bool route_end(ctx_t *c, lumiv_t v, const char **id, uint8_t *len, uint8_
 {
     unsigned n = 0;
     const char *s = lumiv_is_str(v) ? lumiv_span(v, &n) : NULL;
-    if (s && c->scopes && c->fs) {
+    if (s && c->scopes && lumiv_scope(v)) {
         s = scoped_name(c, v, LUMIS_REF);
         n = s ? (unsigned) strlen(s) : 0;
     }
@@ -1462,7 +1462,8 @@ static bool size_expr_eval(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, 
     lumiexpr_t e = {0};
     const lumiexpr_t *x = expr_compiled(c, v, &e);
     bool ok = x != NULL;
-    expr_binding_lookup_t lc = { c, false };
+    if (!c->in_repeat) lumis_counted(c->scopes, lumiv_scope(v), &i, &total);   /* read in a copy: its own numbers, UI-58 */
+    expr_binding_lookup_t lc = { c, v.s, false };
     if (ok) {
         out->pct = lumiexpr_has_pct(x);
         s_lumiexpr_pct_full = 0.0;
@@ -1493,7 +1494,7 @@ static size_val_t size_value(const ctx_t *c, lumiv_t v, int32_t i, int32_t total
     }
     if (!lumiv_eased(v)) return s;
     int32_t *moving = s.pct ? &s.pct100 : &s.px;
-    *moving = (int32_t) lround(ease_live(v.h, ease_inst(c, i), *moving));
+    *moving = (int32_t) lround(ease_live(v.h, ease_of(v, i), *moving));
     return s;
 }
 
@@ -1532,7 +1533,7 @@ static const char *id_text(const ctx_t *c, lumiv_t idv, const char *root, char *
         return root;
     }
     const char *sp = lumiv_span(idv, len);
-    int w = c->scopes && c->fs ? lumis_compose(c->scopes, c->fs, LUMIS_ID, sp, *len, full, cap) : -1;
+    int w = c->scopes && lumiv_scope(idv) ? lumis_compose(c->scopes, lumiv_scope(idv), LUMIS_ID, sp, *len, full, cap) : -1;
     if (w < 0) return sp;
     *len = (unsigned) w;
     return full;
@@ -1780,7 +1781,7 @@ static double at_coord(const ctx_t *c, lumiv_t comp, int32_t i, int32_t total, b
         v = lumiv_is_num(n) ? lumiv_dbl(n) : 0.0;
         *reads = true;
     }
-    return lumiv_eased(comp) ? ease_live(comp.h, ease_inst(c, i), v) : v;
+    return lumiv_eased(comp) ? ease_live(comp.h, ease_of(comp, i), v) : v;
 }
 
 /* `at` as the packed position at_place() reads. @req UI-51 @req UI-55 */
@@ -1791,7 +1792,7 @@ static uintptr_t at_pos(const ctx_t *c, lumiv_t at, int32_t i, int32_t total, bo
     double v[2];
     for (int k = 0; k < 2; k++) {
         v[k] = at_coord(c, comp[k], i, total, reads);
-        if (lumiv_eased(comp[k]) && s_ease_mode == EASE_TRACK) ease_track(comp[k].h, ease_inst(c, i), v[k], false);
+        if (lumiv_eased(comp[k]) && s_ease_mode == EASE_TRACK) ease_track(comp[k].h, ease_of(comp[k], i), v[k], false);
         v[k] = line_pt_clamp(polar, (uint8_t) k, v[k]);
     }
     double x = v[0], y = v[1];
@@ -1835,7 +1836,7 @@ static void apply_set(ctx_t *c, lv_obj_t *o, lumiv_t act, lv_event_code_t code)
         return;
     }
     lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(o, on_set, code, (void *) (uintptr_t) (set.h | (uint32_t) c->fs << 16));
+    lv_obj_add_event_cb(o, on_set, code, (void *) (uintptr_t) (set.h | (uint32_t) set.s << 16));
 }
 
 static void apply_actions(ctx_t *c, lv_obj_t *o, lumiv_t node)
@@ -1910,7 +1911,7 @@ static void apply_id(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     lumiv_t idv = P(c, node, LUMIK_ID);
     const char *root = NULL;
-    if (lumis_is_root(c->scopes, c->fs, node.h)) {   /* an instance's root: the instance's id, its prefix @req UI-58 */
+    if (lumis_is_root(c->scopes, LUMIS_INDEX(node.s), node.h)) {   /* an instance's root: the instance's id, its prefix @req UI-58 */
         unsigned plen;
         const char *pre = lumis_prefix(c->scopes, c->fs, &plen);
         root = names_printf(c->names, "%.*s", (int) plen - 1, pre);
@@ -2080,20 +2081,28 @@ static void apply_gesture(ctx_t *c, lv_obj_t *o, lumiv_t node)
  * `*was_one` false and nothing built when `node` has no scope. @req UI-58 */
 static lv_obj_t *build_instance(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow, bool *was_one)
 {
-    uint16_t was = c->fs, s = lumis_find(c->scopes, node.h, was);
+    uint16_t s = lumis_find(c->scopes, node.h, LUMIS_INDEX(node.s));
     *was_one = s != 0;
-    if (!s) return NULL;
-    c->fs = s;
-    lv_obj_t *o = build(c, parent, lumiv_of(c->doc, c->scopes->s[s].def), pflow);
+    return s ? build(c, parent, lumiv_at_scope(c->doc, c->scopes->s[s].def, s), pflow) : NULL;
+}
+
+static lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow);
+
+/* `node` built in the scope it is read in, which `c->fs` names while it builds. @req UI-58 */
+static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
+{
+    if (!c->scopes) return build_node(c, parent, node, pflow);
+    uint16_t was = c->fs;
+    c->fs = LUMIS_INDEX(node.s);
+    bool instance = false;
+    lv_obj_t *o = build_instance(c, parent, node, pflow, &instance);
+    if (!instance) o = build_node(c, parent, node, pflow);
     c->fs = was;
     return o;
 }
 
-static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
+static lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
 {
-    bool instance = false;
-    lv_obj_t *io = c->scopes ? build_instance(c, parent, node, pflow, &instance) : NULL;
-    if (instance) return io;
     lumiv_t tv = P(c, node, LUMIK_TYPE);
     if (!lumiv_is_str(tv)) return NULL;
     const int t = lumiv_vocab(tv);

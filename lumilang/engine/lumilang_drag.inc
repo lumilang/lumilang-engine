@@ -183,7 +183,7 @@ static ctx_t screen_ctx(uint16_t fs)
 /* A `set` key of scope `fs` as the written-out document spells it, into `out`; false when it does not fit. @req UI-58 */
 static bool set_key(uint16_t fs, const char *k, unsigned klen, char *out, size_t cap)
 {
-    return lumis_compose(s_scopes_owned, fs, LUMIS_KEY, k, klen, out, cap) >= 0;
+    return lumis_compose(s_scopes_owned, LUMIS_INDEX(fs), LUMIS_KEY, k, klen, out, cap) >= 0;
 }
 
 /* One `set` value as JSON text: a literal, or an `expr` read now, after the
@@ -208,8 +208,8 @@ static void on_set(lv_event_t *e)
 {
     if (!s_doc_owned || drag_claimed_tap()) return;
     uintptr_t ud = (uintptr_t) lv_event_get_user_data(e);   /* the `set`, and its scope above it */
-    lumiv_t set = lumiv_of(s_doc_owned, (uint16_t) ud);
     uint16_t fs = (uint16_t) (ud >> 16);
+    lumiv_t set = lumiv_at_scope(s_doc_owned, (uint16_t) ud, fs);
     char lit[LUMILANG_LOCAL_VAL], key[LUMIEXPR_NAME_LEN];
     LUMIV_FOREACH(v, set) {
         unsigned klen = 0;
@@ -348,7 +348,7 @@ static bool drag_config(lumiv_t node, lv_obj_t *o)
         a->max_radius = outer;
         unsigned len = 0;
         const char *sp = lumiv_span(set, &len);
-        s_drag.key[s_drag.n] = s_scopes_owned && set_key(s_drag.fs, sp, len, s_drag.keys[s_drag.n], sizeof s_drag.keys[0])
+        s_drag.key[s_drag.n] = s_scopes_owned && set_key(set.s, sp, len, s_drag.keys[s_drag.n], sizeof s_drag.keys[0])
                              ? s_drag.keys[s_drag.n] : sp;
         s_drag.n++;
     }
@@ -420,7 +420,7 @@ static bool set_report(lv_obj_t *obj, lv_event_code_t code, const char *verb)
     if (!s_doc_owned || s_set_done.obj != obj || s_set_done.code != code) return false;
     s_set_done.obj = NULL;
     bool any = false;
-    LUMIV_FOREACH(v, lumiv_of(s_doc_owned, s_set_done.set)) {
+    LUMIV_FOREACH(v, lumiv_at_scope(s_doc_owned, s_set_done.set, s_set_done.fs)) {
         unsigned klen = 0;
         const char *k = luminode_key_span(v.d, v.h, &klen);
         char key[LUMIEXPR_NAME_LEN];
@@ -458,7 +458,7 @@ static void drag_track(void)
     drag_write(true);
     uint32_t now = lv_tick_get();
     if (now - s_drag.emitted_ms < 250) return;
-    lumiv_t node = lumiv_of(s_doc_owned, s_drag.node);
+    lumiv_t node = lumiv_at_scope(s_doc_owned, s_drag.node, s_drag.fs);
     const char *verb = drag_verb(node, LUMIK_DRAG);
     for (int k = 0; verb && k < s_drag.n; k++) {
         double v = drag_snap(&s_drag.axis[k], s_drag.v[k]);
@@ -498,7 +498,7 @@ static void drag_settle(void)
  * Unreported: a deletion, or a press that never became a drag. */
 static void drag_cancel(bool report)
 {
-    lumiv_t node = lumiv_of(s_doc_owned, s_drag.node);
+    lumiv_t node = lumiv_at_scope(s_doc_owned, s_drag.node, s_drag.fs);
     const char *verb = report ? drag_verb(node, LUMIK_DRAG_CANCEL) : NULL;
     for (int k = 0; k < s_drag.n; k++) {
         unsigned len = (unsigned) strlen(s_drag.key[k]);
@@ -530,7 +530,7 @@ static void drag_press(lv_obj_t *o, uint16_t node, uint16_t fs)
     drag_settle();
     s_drag_claimed = false;
     s_drag.fs = fs;
-    if (!s_doc_owned || !drag_config(lumiv_of(s_doc_owned, node), o)) return;
+    if (!s_doc_owned || !drag_config(lumiv_at_scope(s_doc_owned, node, fs), o)) return;
     s_drag.obj = o;
     s_drag.node = node;
     s_drag.claimed = false;
@@ -583,7 +583,7 @@ static void drag_release(void)
         s_drag.emitted_ms = lv_tick_get();        /* reported once, by on.drag_end */
         drag_track();
     }
-    lumiv_t node = lumiv_of(s_doc_owned, s_drag.node);
+    lumiv_t node = lumiv_at_scope(s_doc_owned, s_drag.node, s_drag.fs);
     const char *verb = drag_verb(node, LUMIK_DRAG_END);
     lumilang_motion_t m = { 0, LUMILANG_CURVE_STEP };
     lumiv_t part0 = lumiv_get(lumiv_get(node, LUMIK_DRAG), s_drag.axis[0].kind == DRAG_X ? LUMIK_X
@@ -678,7 +678,7 @@ static bool apply_drag(ctx_t *c, lv_obj_t *o, lumiv_t node)
     bool polar = !xs && !ys;
     if (xs || polar) lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
     if (ys || polar) lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLL_CHAIN_VER);
-    lv_obj_add_event_cb(o, drag_cb, LV_EVENT_ALL, (void *) (uintptr_t) (node.h | (uint32_t) c->fs << 16));
+    lv_obj_add_event_cb(o, drag_cb, LV_EVENT_ALL, (void *) (uintptr_t) (node.h | (uint32_t) node.s << 16));
     c->rep->excluded++;
     c->in_drag = true;
     return outer;
@@ -697,7 +697,7 @@ int lumilang_drag_debug(lv_obj_t *o, char *out, size_t cap)
     if (!d || !s_doc_owned) return -1;
     uintptr_t ud = (uintptr_t) lv_event_dsc_get_user_data(d);
     s_drag.fs = (uint16_t) (ud >> 16);
-    lumiv_t node = lumiv_of(s_doc_owned, (uint16_t) ud);
+    lumiv_t node = lumiv_at_scope(s_doc_owned, (uint16_t) ud, s_drag.fs);
     if (!drag_config(node, o)) return -1;
     const char *verb = drag_verb(node, LUMIK_DRAG_END);
     return snprintf(out, cap, "%s %s %s", s_drag.key[0], s_drag.n > 1 ? s_drag.key[1] : "-", verb ? verb : "-");
@@ -710,7 +710,7 @@ static bool drag_readout(const ctx_t *c, lumiv_t binding, double v, char *buf, s
     unsigned len = 0;
     char full[LUMIEXPR_NAME_LEN];
     const char *k = state_binding(binding) ? lumiv_span(lumiv_get(binding, LUMIK__), &len) : NULL;
-    if (k && c->scopes && lumis_compose(c->scopes, c->fs, LUMIS_KEY, k, len, full, sizeof full) >= 0) {
+    if (k && c->scopes && lumis_compose(c->scopes, lumiv_scope(binding), LUMIS_KEY, k, len, full, sizeof full) >= 0) {
         k = full;
         len = (unsigned) strlen(full);
     }

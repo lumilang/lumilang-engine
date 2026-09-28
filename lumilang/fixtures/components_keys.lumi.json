@@ -16,11 +16,19 @@
     "pad": {
       "root": {
         "type": "box",
-        "class": "lit",
+        "class": [
+          "cell",
+          {
+            "param": "tint"
+          }
+        ],
         "width": {
           "expr": "w * 2"
         },
         "height": 8
+      },
+      "params": {
+        "tint": "lit"
       }
     },
     "dial": {
@@ -52,10 +60,15 @@
               "x": {
                 "expr": "half + turn / 4"
               },
-              "y": 50
+              "y": {
+                "param": "lift"
+              }
             }
           }
         ]
+      },
+      "params": {
+        "lift": 50
       }
     },
     "cell": {
@@ -100,11 +113,15 @@
           },
           {
             "type": "pad",
-            "id": "p"
+            "id": "p",
+            "tint": "dim"
           },
           {
             "type": "dial",
-            "id": "d"
+            "id": "d",
+            "lift": {
+              "expr": "turn / 4 + 30"
+            }
           },
           {
             "type": "trace",
@@ -175,7 +192,10 @@
         "children": [
           {
             "type": "dot",
-            "id": "q"
+            "id": "q",
+            "width": {
+              "expr": "i * 10 + 20"
+            }
           }
         ]
       },

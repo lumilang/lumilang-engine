@@ -345,7 +345,7 @@ static double lumilang_live_state_lookup(lumiv_t binding, int32_t repeat_i,
         if (*found) return v;
         local = s_scopes_owned && lumiv_ok(lumiv_get_name(binding, name, len));
     }
-    uint16_t s = s_scopes_owned ? lumis_name(s_scopes_owned, binding.s, &name, &len, false, local) : 0;
+    uint16_t s = s_scopes_owned ? lumis_name(s_scopes_owned, LUMIS_INDEX(binding.s), &name, &len, false, local) : 0;
     lumiv_t n = s_scopes_owned ? lumis_state(state, s_scopes_owned, s, name, len) : state_get(state, name, len);
     *found = lumiv_is_num(n);
     return *found ? lumiv_dbl(n) : 0.0;
@@ -469,7 +469,7 @@ static int32_t bound_value(const ctx_t *c, lumiv_t val)
     int32_t min = lumiv_ok(a) ? lumiv_int(a, 0) : 0;
     lumiv_t n = bound(c, val);
     int32_t raw = lumiv_is_num(n) ? lumiv_int(n, min) : min;
-    return lumiv_eased(val) ? (int32_t) lround(ease_live(val.h, ease_inst(c, 0), raw)) : raw;
+    return lumiv_eased(val) ? (int32_t) lround(ease_live(val.h, ease_of(val, 0), raw)) : raw;
 }
 
 /* anim_target is the last value asked for, so an unrelated field patching
@@ -608,7 +608,7 @@ static void patch_at(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
 static void patch_picture(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
 {
     if (e->kind == LUMIP_IMAGE) {
-        *moved += image_patch(e->obj, image_src(c, binding), lumiv_of(s_doc_owned, (uint16_t) e->anim_target));
+        *moved += image_patch(e->obj, image_src(c, binding), lumiv_at_scope(s_doc_owned, (uint16_t) e->anim_target, lumip_scope_of(e)));
         return;
     }
     repeat_scope_t rs = entry_enter(e, c);
@@ -641,7 +641,7 @@ static void patch_line_rotate(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *
 static void patch_text_value(lumip_entry_t *e, const ctx_t *c, lumiv_t v, int *moved)
 {
     char tb[LUMILANG_TEXT_MAX];
-    const char *str = label_text(c, v, lumiv_of(s_doc_owned, e->binding), tb, sizeof tb);
+    const char *str = label_text(c, v, lumiv_at_scope(s_doc_owned, e->binding, lumip_scope_of(e)), tb, sizeof tb);
     if (!str) str = "";
     if (strcmp(lv_label_get_text(e->obj), str)) {
         lv_label_set_text(e->obj, str);
@@ -670,8 +670,8 @@ static bool entry_truthy(const lumip_entry_t *e, ctx_t *c, lumiv_t binding)
  * that can take one - the list grows with the format. */
 static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
 {
-    lumiv_t binding = lumiv_of(s_doc_owned, e->binding);
-    c->fs = lumip_scope_of(e);
+    lumiv_t binding = lumiv_at_scope(s_doc_owned, e->binding, lumip_scope_of(e));
+    c->fs = lumiv_scope(binding);
     switch (e->kind) {
     case LUMIP_TEXT:
     case LUMIP_TEXT_SUB:
@@ -722,7 +722,7 @@ static bool ease_feeds(const ease_slot_t *s, const lumip_entry_t *e)
     uint16_t rb = 0, inst = s->inst & ~EASE_NAME;
     if (e->kind == LUMIP_SHAPES) return shapes_feeds(e->obj, s->binding, (uint16_t) (inst >> 4));
     if (lumip_kind_in_scope(e->kind)) lumip_repeat_unpack(e->anim_target, &ri, &rt, &rb);
-    bool here = (uint16_t) ease_key(lumip_scope_of(e), ri) == inst;
+    bool here = (uint16_t) ease_key(LUMIS_INDEX(lumip_scope_of(e)), ri) == inst;
     if ((s->inst & EASE_NAME) && e->kind == LUMIP_VALUE_LINE_POINTS) {
         const line_draw_t *ld = line_draw_of(e->obj);
         return ld && lumiv_ok(ld->repeat_binding) && (uint16_t) ease_key(ld->repeat_binding.s, ld->repeat_i) == inst;
@@ -730,7 +730,7 @@ static bool ease_feeds(const ease_slot_t *s, const lumip_entry_t *e)
     if (s->inst & EASE_NAME) return rb && here;
     if (e->kind == LUMIP_AT) {
         lumiv_t comp[2];
-        line_pt_comps(lumiv_of(s_doc_owned, e->binding), comp);
+        line_pt_comps(lumiv_at_scope(s_doc_owned, e->binding, lumip_scope_of(e)), comp);
         return (comp[0].h == s->binding || comp[1].h == s->binding) && here;
     }
     return e->binding == s->binding && here;
@@ -783,8 +783,8 @@ static bool fast_patch(luminode_doc_t *state, int *moved)
 
     for (int i = 0; i < s_n_fp; i++) {
         const lumip_entry_t *e = &s_fp[i];
-        lumiv_t binding = lumiv_of(s_doc_owned, e->binding);
-        c.fs = lumip_scope_of(e);
+        lumiv_t binding = lumiv_at_scope(s_doc_owned, e->binding, lumip_scope_of(e));
+        c.fs = lumiv_scope(binding);
         if (e->kind == LUMIP_COND) {
             if (entry_truthy(e, &c, binding) != !!(e->flags & LUMIP_BUILT_AS)) return false;
         } else if (e->kind == LUMIP_VERB) {

@@ -24,17 +24,54 @@ typedef struct {                  /* 14 B; index 0 is the document scope */
 } lumilang_scope_t;
 _Static_assert(sizeof(lumilang_scope_t) == 14, "lumilang_scope_t is 14 B on every target");
 
-/* One heap block: `n` scopes, then their prefixes from byte `text`. None when
- * the document has no `components`. */
+/* An `expr` compiled once per template handle and read by every instance. */
+typedef struct { uint16_t h; lumiexpr_t e; } lumis_expr_t;
+
+/* One heap block: `n` scopes, then their prefixes from byte `text`; `x` the
+ * expressions a shapes group compiled, shared by its instances (grown on use,
+ * the one mutable part). None when the document has no `components`. */
 typedef struct lumilang_scopes_s {
-    uint16_t n, text;
+    uint16_t n, text, n_x, cap_x;
+    lumis_expr_t *x;
     lumilang_scope_t s[];
 } lumilang_scopes_t;
 
 static void lumis_free(lumilang_scopes_t **t)
 {
+    for (uint16_t i = 0; *t && i < (*t)->n_x; i++) lumiexpr_free(&(*t)->x[i].e);
+    if (*t) free((*t)->x);
     free(*t);
     *t = NULL;
+}
+
+/* The compiled `expr` of template node `h`, or NULL when none was. */
+static const lumiexpr_t *lumis_expr_find(const lumilang_scopes_t *t, uint16_t h)
+{
+    for (uint16_t i = 0; t && i < t->n_x; i++)
+        if (t->x[i].h == h) return &t->x[i].e;
+    return NULL;
+}
+
+/* `v`'s `expr`, compiled once for every instance that reads it; NULL when it cannot be kept. @req UI-58 */
+static const lumiexpr_t *lumis_expr_compile(const lumilang_scopes_t *ct, lumiv_t v)
+{
+    const lumiexpr_t *hit = lumis_expr_find(ct, v.h);
+    unsigned len = 0;
+    const char *src = lumiv_span(lumiv_get(v, LUMIK_EXPR), &len);
+    if (hit || !ct || !src) return hit;
+    lumilang_scopes_t *t = (lumilang_scopes_t *) ct;   /* the shared table only grows */
+    if (t->n_x == t->cap_x) {
+        uint16_t cap = (uint16_t) (t->cap_x + 8);
+        lumis_expr_t *x = realloc(t->x, cap * sizeof *x);
+        if (!x) return NULL;
+        t->x = x;
+        t->cap_x = cap;
+    }
+    lumis_expr_t *e = &t->x[t->n_x++];
+    e->h = v.h;
+    memset(&e->e, 0, sizeof e->e);
+    lumiexpr_compile(src, len, &e->e);
+    return &e->e;
 }
 
 /* The instance scope a copy was unrolled in, where its params are read; copies never nest. */
@@ -55,7 +92,7 @@ static lumiv_t lumis_member(const luminode_doc_t *d, const lumilang_scope_t *s, 
     v = lumiv_get_name(lumiv_of(d, s[o].params), p, n);
     *in = at;
     *bare = true;
-    return lumiv_type(v) == LUMIN_NULL ? lumiv_none() : v;
+    return v;   /* a null default reads as the null the written-out copy holds */
 }
 
 /* The prefix names in scope `s` take, `ch1.eq.`; "" without a table. */
@@ -120,12 +157,6 @@ static int lumis_compose(const lumilang_scopes_t *t, uint16_t s, lumis_kind_t ki
     return w >= 0 && (size_t) w < cap ? w : -1;
 }
 
-/* Whether `node` is the definition root instance scope `s` builds: it takes the instance's id. */
-static bool lumis_is_root(const lumilang_scopes_t *t, uint16_t s, uint16_t node)
-{
-    return t && s && t->s[s].sub < 0 && t->s[s].def == node;
-}
-
 /* A member of object `obj` named prefix `pre` then `name`: two compares, no copy. */
 static lumiv_t lumiv_get_name2(lumiv_t obj, const char *pre, unsigned plen, const char *name, unsigned len)
 {
@@ -187,6 +218,22 @@ static bool lumis_is_param_ref(lumiv_t v)
     return lumiv_is_obj(v) && lumiv_key(k) == LUMIK_PARAM && !lumiv_ok(lumiv_next(k));
 }
 
+/* How many copies a repeat of instances unrolls into: its literal `count`, clamped. */
+static int32_t lumis_copies(lumiv_t rep)
+{
+    lumiv_t count = lumiv_get(rep, LUMIK_COUNT);
+    int32_t n = lumiv_type(count) == LUMIN_INT ? luminode_int(count.d, count.h) : 0;
+    return n < 0 ? 0 : n > LUMILANG_REPEAT_MAX_COUNT ? LUMILANG_REPEAT_MAX_COUNT : n;
+}
+
+/* --------------------------------------------------- params, resolved -- */
+
+/* Whether `node` is the definition root instance scope `s` builds: it takes the instance's id. */
+static bool lumis_is_root(const lumilang_scopes_t *t, uint16_t s, uint16_t node)
+{
+    return t && s && t->s[s].sub < 0 && t->s[s].def == node;
+}
+
 /* An instance's keys that place its root rather than name a param. */
 static bool lumis_placement(int k)
 {
@@ -195,12 +242,99 @@ static bool lumis_placement(int k)
         || k == LUMIK_AT || k == LUMIK_HIDDEN || k == LUMIK_WHEN;
 }
 
-/* How many copies a repeat of instances unrolls into: its literal `count`, clamped. */
-static int32_t lumis_copies(lumiv_t rep)
+
+/* The value `v` names when it is `{"param": name}` read in an instance: the
+ * instance's own, read in its caller, else the default, which reads no other
+ * param; as lumilang_expand.inc's xp_param() writes it. @req UI-58 */
+static lumiv_t lumis_param(lumiv_t v)
 {
-    lumiv_t count = lumiv_get(rep, LUMIK_COUNT);
-    int32_t n = lumiv_type(count) == LUMIN_INT ? luminode_int(count.d, count.h) : 0;
-    return n < 0 ? 0 : n > LUMILANG_REPEAT_MAX_COUNT ? LUMILANG_REPEAT_MAX_COUNT : n;
+    for (int hop = 0; hop < XP_DEPTH && !(v.s & LUMIS_BARE) && lumis_is_param_ref(v); hop++) {
+        const lumilang_scopes_t *t = lumis_table_of(v.d);
+        uint16_t at = LUMIS_INDEX(v.s), in;
+        bool bare;
+        unsigned n;
+        const char *p = t && at < t->n && lumis_owner(t->s, at) ? lumis_text(lumiv_first(v), &n) : NULL;
+        if (!p) break;
+        lumiv_t pv = lumis_member(v.d, t->s, at, p, n, &in, &bare);
+        if (!lumiv_ok(pv)) return lumiv_none();
+        v = lumiv_at_scope(pv.d, pv.h, (uint16_t) (in | (bare ? LUMIS_BARE : 0u)));
+    }
+    return v;
+}
+
+/* Placement key `key` of `node` when it is an instance's definition root: the
+ * instance's own, read in its caller; none otherwise. @req UI-58 */
+static lumiv_t lumis_placed(lumiv_t node, int key)
+{
+    const lumilang_scopes_t *t = lumis_table_of(node.d);
+    uint16_t s = LUMIS_INDEX(node.s);
+    if (!lumis_is_root(t, s, node.h) || !lumis_placement(key)) return lumiv_none();
+    const lumilang_scope_t *sc = &t->s[s];
+    return lumiv_get(lumiv_at_scope(node.d, sc->node, (uint16_t) (sc->caller | (sc->bare ? LUMIS_BARE : 0u))), key);
+}
+
+/* Param `name` of the instance owning scope `s`, when its definition declares
+ * it, into `*out` read in its own scope; as xp_expr_name() finds it. */
+static bool lumis_expr_param(const lumilang_scopes_t *t, const luminode_doc_t *d, uint16_t s, const char *name,
+                          unsigned len, lumiv_t *out)
+{
+    uint16_t at = LUMIS_INDEX(s), o, in;
+    bool bare;
+    if (!t || (s & LUMIS_BARE) || at >= t->n || !(o = lumis_owner(t->s, at))) return false;
+    if (!lumiv_ok(lumiv_get_name(lumiv_of(d, t->s[o].params), name, len))) return false;
+    lumiv_t pv = lumis_member(d, t->s, at, name, len, &in, &bare);
+    *out = lumiv_ok(pv) ? lumiv_val(lumiv_at_scope(d, pv.h, (uint16_t) (in | (bare ? LUMIS_BARE : 0u)))) : lumiv_none();
+    return true;
+}
+
+/* A param an expression names in scope `s`, as the written-out text spells it:
+ * a number, a state key, a nested expression read in its own scope, else 0.
+ * False when `name` is no param the definition declares. @req UI-58 */
+static bool expr_param(const ctx_t *c, uint16_t s, const char *name, unsigned len, double *v, bool *found)
+{
+    static uint8_t depth;
+    lumiv_t pv;
+    if (!c->scopes || depth >= LUMIS_EXPR_DEPTH || !lumis_expr_param(c->scopes, c->doc, s, name, len, &pv)) return false;
+    *v = 0.0;
+    *found = true;
+    lumiv_t key = lumiv_get(pv, LUMIK__);
+    unsigned klen = 0;
+    const char *k = lumiv_is_str(key) ? lumiv_span(key, &klen) : NULL;
+    if (lumiv_is_num(pv)) {
+        *v = lumiv_dbl(pv);
+    } else if (k) {
+        lumiv_t n = ctx_state(c, pv.s, k, klen, false);
+        *found = lumiv_is_num(n);
+        *v = *found ? lumiv_dbl(n) : 0.0;
+    } else if (lumiv_is_expr_binding(pv)) {
+        int32_t i = repeat_i_of(c), total = repeat_total_of(c);
+        lumis_counted(c->scopes, LUMIS_INDEX(pv.s), &i, &total);
+        depth++;
+        *found = expr_binding_eval(c, pv, i, total, v, NULL);
+        depth--;
+    }
+    return true;
+}
+
+/* READ_STATE | READ_TICK for `x` read in scope `s`, as its written-out text reads. */
+static unsigned expr_reads_in(const ctx_t *c, const lumiexpr_t *x, uint16_t s, int depth)
+{
+    unsigned r = x->uses_tick ? READ_TICK : 0u;
+    for (uint8_t k = 0; k < x->n_names && depth < LUMIS_EXPR_DEPTH; k++) {
+        lumiv_t pv;
+        const char *nm = x->names[k];
+        if (!lumis_expr_param(c->scopes, c->doc, s, nm, (unsigned) strlen(nm), &pv)) {
+            r |= READ_STATE;
+        } else if (lumiv_is_obj(pv) && lumiv_ok(lumiv_get(pv, LUMIK__))) {
+            r |= READ_STATE;
+        } else if (lumiv_is_expr_binding(pv)) {
+            lumiexpr_t e = {0};
+            const lumiexpr_t *nx = expr_compiled(c, pv, &e);
+            if (nx) r |= expr_reads_in(c, nx, pv.s, depth + 1);
+            lumiexpr_free(&e);
+        }
+    }
+    return r;
 }
 
 /* ------------------------------------------------------ the table, built -- */
@@ -320,7 +454,7 @@ static void lumis_value(lumis_builder_t *b, lumis_at_t at, lumiv_t v, int key, i
         const char *p = lumis_text(lumiv_first(v), &n);
         lumis_at_t in = at;
         lumiv_t pv = p ? lumis_member(b->d, b->s, at.s, p, n, &in.s, &in.bare) : lumiv_none();
-        if (lumiv_ok(pv)) lumis_value(b, in, pv, key, pk);
+        if (lumiv_ok(pv) && lumiv_type(pv) != LUMIN_NULL) lumis_value(b, in, pv, key, pk);
     } else if ((pk == LUMIK_CHILDREN || key == LUMIK_ROOT) && lumiv_ok(def = lumis_def_of(b->comps, v))) {
         lumis_instance(b, at, v, def);
     } else if (lumiv_is_obj(v)) {
@@ -347,8 +481,7 @@ static int lumis_build(const luminode_doc_t *d, lumilang_scopes_t **t)
     size_t text = sizeof(lumilang_scopes_t) + b.n * sizeof *b.s;
     lumilang_scopes_t *blk = b.err ? NULL : malloc(text + b.used);
     if (blk) {
-        blk->n = (uint16_t) b.n;
-        blk->text = (uint16_t) text;
+        *blk = (lumilang_scopes_t) { .n = (uint16_t) b.n, .text = (uint16_t) text };
         memcpy(blk->s, b.s, b.n * sizeof *b.s);
         if (b.used) memcpy((char *) blk + text, b.pre, b.used);
         *t = blk;

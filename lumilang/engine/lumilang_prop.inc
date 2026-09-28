@@ -53,6 +53,7 @@ static bool is_cond_ref(lumiv_t ref)
 static void flatten_ref(ctx_t *c, lumiv_t ref, uint16_t *out, int *n, int depth)
 {
     if (depth > LUMILANG_NODE_CLASSES) return;   /* a condition nested past reason */
+    ref = lumiv_val(ref);   /* an array's param element, UI-58 */
     if (lumiv_is_str(ref)) {
         unsigned len = 0;
         const char *nm = lumiv_span(ref, &len);
@@ -111,7 +112,7 @@ static uint32_t class_keys_cached(ctx_t *c, lumiv_t st)
  * sized by another is a failure no check here would name. @req UI-19 */
 static void resolve_node_classes(ctx_t *c, lumiv_t node)
 {
-    int32_t inst = (c->in_repeat ? c->repeat_i : -1) + ((int32_t) c->fs << 8);   /* per scope, UI-58 */
+    int32_t inst = (c->in_repeat ? c->repeat_i : -1) + ((int32_t) node.s << 8);   /* per scope, UI-58 */
     if (c->cls_valid && c->cls_node == node.h && c->cls_inst == inst &&
         c->cls_scope.d == c->scope.d && c->cls_scope.h == c->scope.h) return;
     c->cls_node = node.h;
@@ -125,45 +126,55 @@ static void resolve_node_classes(ctx_t *c, lumiv_t node)
     lumiv_t sref = lumiv_ok(c->styles) ? patched(c, node, LUMIK_CLASS) : lumiv_none();
     if (lumiv_ok(sref)) {
         c->cls_ref = sref.h;
+        c->cls_ref_s = sref.s;
         flatten_ref(c, sref, c->cls, &c->n_cls, 0);
     }
     /* A nameless class, last so it wins; never read from a `when`. @req UI-52 */
     lumiv_t own = lumiv_get(node, LUMIK_STYLE);
-    if (lumiv_is_obj(own)) c->cls[c->n_cls++] = own.h;
+    c->cls_own = lumiv_is_obj(own);
+    c->cls_own_s = own.s;
+    if (c->cls_own) c->cls[c->n_cls++] = own.h;
     for (int i = 0; i < c->n_cls; i++)
-        c->cls_keys |= class_keys_cached(c, doc_node(c, c->cls[i]));
+        c->cls_keys |= class_keys_cached(c, cls_node(c, i));
 }
 
 /* One `when` probe per node, since the calls arrive grouped by node. A handle,
  * so it cannot alias a node of a freed document; cleared per render anyway. */
-static uint16_t s_when_memo_node;
-static uint16_t s_when_memo_when;
+static uint32_t s_when_memo_node;   /* handle, then the scope it is read in above it */
+static lumiv_t s_when_memo_when;
 static const luminode_doc_t *s_when_memo_doc;
 
 static void when_memo_clear(void)
 {
     s_when_memo_node = 0;
-    s_when_memo_when = 0;
+    s_when_memo_when = lumiv_none();
     s_when_memo_doc = NULL;
 }
 
 /* patched(), for the one declaration P() reads on every call. @req CAP-3 */
+/* `node`'s own `key`: an instance's placement overrides its definition root's. @req UI-58 */
+LUMIV_INLINE lumiv_t node_member(lumiv_t node, int key)
+{
+    lumiv_t v = LUMILANG_TEMPLATES && node.s ? lumis_placed(node, key) : lumiv_none();
+    return lumiv_ok(v) ? v : lumiv_get(node, key);
+}
+
 static lumiv_t patched_node(const ctx_t *c, lumiv_t node, int key)
 {
-    if (node.d != s_when_memo_doc || node.h != s_when_memo_node) {
+    uint32_t key32 = node.h | (uint32_t) node.s << 16;
+    if (node.d != s_when_memo_doc || key32 != s_when_memo_node) {
         s_when_memo_doc = node.d;
-        s_when_memo_node = node.h;
-        s_when_memo_when = lumiv_get(node, LUMIK_WHEN).h;
+        s_when_memo_node = key32;
+        s_when_memo_when = node_member(node, LUMIK_WHEN);
     }
-    if (s_when_memo_when) {
+    if (lumiv_ok(s_when_memo_when)) {
         for (int i = N_CLASSES - 1; i >= 0; i--) {
             if (!c->active[i]) continue;
-            lumiv_t v = lumiv_get(lumiv_get(lumiv_of(node.d, s_when_memo_when),
-                                   LUMIK_CLASS_FIRST + i), key);
+            lumiv_t v = lumiv_get(lumiv_get(s_when_memo_when, LUMIK_CLASS_FIRST + i), key);
             if (lumiv_ok(v)) return v;
         }
     }
-    return lumiv_get(node, key);
+    return node_member(node, key);
 }
 
 /* SPEC.md section 5's four levels: the node's `when` patch, its own value, then
@@ -179,7 +190,7 @@ static lumiv_t P(ctx_t *c, lumiv_t node, int key)
     resolve_node_classes(c, node);
     if (!(c->cls_keys & (1u << idx))) return lumiv_none();
     for (int i = c->n_cls - 1; i >= 0; i--) {
-        v = patched(c, doc_node(c, c->cls[i]), key);
+        v = patched(c, cls_node(c, i), key);
         if (lumiv_ok(v)) return v;
     }
     return lumiv_none();
@@ -208,7 +219,7 @@ static lumiv_t bound(const ctx_t *c, lumiv_t v)
     lumiv_t entry, el = ctx_binding_el(c, k, len, &entry);
     double g;
     if (lumiv_ok(entry) || !c->scopes) return lumiv_ok(entry) ? el : state_get(c->state, k, len);   /* absent -> caller keeps its default */
-    return ctx_state(c, k, len, ctx_group_local(c) && shapes_bind_lookup(c->shapes, k, len, &g));
+    return ctx_state(c, v.s, k, len, ctx_group_local(c, v.s) && shapes_bind_lookup(c->shapes, k, len, &g));
 }
 
 /* A flag's value: a `$` binding or an `expr`, then its comparison if it has one. */
@@ -523,13 +534,13 @@ static lumip_entry_t *lumip_add(ctx_t *c, lv_obj_t *o, lumiv_t binding, lumip_ki
         lumip_stop_recording();
         return NULL;
     }
-    if ((s_n_fp == s_cap_fp && !lumip_grow()) || (c->fs && !lumip_scoped())) {
+    if ((s_n_fp == s_cap_fp && !lumip_grow()) || (binding.s && !lumip_scoped())) {
         LUMILOG(W, 52, "no room to record past %d bound properties (the cap, or no heap): this document rebuilds",
              s_n_fp);
         lumip_stop_recording();
         return NULL;
     }
-    if (s_lumip_scope) s_lumip_scope[s_n_fp] = c->fs;
+    if (s_lumip_scope) s_lumip_scope[s_n_fp] = binding.s;   /* the scope the binding reads in, a param's its caller's */
     lumip_entry_t *e = &s_fp[s_n_fp++];
     memset(e, 0, sizeof(*e));
     e->obj = o;
@@ -549,7 +560,7 @@ static void lumip_add_value(ctx_t *c, lv_obj_t *o, lumiv_t val, lumip_kind_t k, 
     if (!e) return;
     e->anim_target = v;
     if (lumiv_eased(val) && k != LUMIP_VALUE_LINE_FLOW && k != LUMIP_VALUE_LINE_TREND) {
-        ease_track(val.h, ease_inst(c, 0), v, false);
+        ease_track(val.h, ease_of(val, 0), v, false);
         e->flags |= LUMIP_SNAP;
     }
 }

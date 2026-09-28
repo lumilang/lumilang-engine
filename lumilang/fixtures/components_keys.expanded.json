@@ -57,7 +57,10 @@
           },
           {
             "type": "box",
-            "class": "lit",
+            "class": [
+              "cell",
+              "dim"
+            ],
             "width": {
               "expr": "a.p.w * 2"
             },
@@ -92,7 +95,9 @@
                   "x": {
                     "expr": "half + turn / 4"
                   },
-                  "y": 50
+                  "y": {
+                    "expr": "a.turn / 4 + 30"
+                  }
                 }
               }
             ],
@@ -160,7 +165,10 @@
           },
           {
             "type": "box",
-            "class": "lit",
+            "class": [
+              "cell",
+              "dim"
+            ],
             "width": {
               "expr": "b.p.w * 2"
             },
@@ -195,7 +203,9 @@
                   "x": {
                     "expr": "half + turn / 4"
                   },
-                  "y": 50
+                  "y": {
+                    "expr": "b.turn / 4 + 30"
+                  }
                 }
               }
             ],
@@ -263,7 +273,10 @@
           },
           {
             "type": "box",
-            "class": "lit",
+            "class": [
+              "cell",
+              "dim"
+            ],
             "width": {
               "expr": "r_0.p.w * 2"
             },
@@ -298,7 +311,9 @@
                   "x": {
                     "expr": "half + turn / 4"
                   },
-                  "y": 50
+                  "y": {
+                    "expr": "r_0.turn / 4 + 30"
+                  }
                 }
               }
             ],
@@ -366,7 +381,10 @@
           },
           {
             "type": "box",
-            "class": "lit",
+            "class": [
+              "cell",
+              "dim"
+            ],
             "width": {
               "expr": "r_1.p.w * 2"
             },
@@ -401,7 +419,9 @@
                   "x": {
                     "expr": "half + turn / 4"
                   },
-                  "y": 50
+                  "y": {
+                    "expr": "r_1.turn / 4 + 30"
+                  }
                 }
               }
             ],
@@ -430,7 +450,6 @@
       },
       {
         "type": "box",
-        "width": 20,
         "height": 20,
         "class": [
           "cell",
@@ -439,11 +458,13 @@
             "else": "dim"
           }
         ],
-        "id": "q_0"
+        "id": "q_0",
+        "width": {
+          "expr": "0 * 10 + 20"
+        }
       },
       {
         "type": "box",
-        "width": 20,
         "height": 20,
         "class": [
           "cell",
@@ -452,7 +473,10 @@
             "else": "dim"
           }
         ],
-        "id": "q_1"
+        "id": "q_1",
+        "width": {
+          "expr": "1 * 10 + 20"
+        }
       },
       {
         "type": "label",

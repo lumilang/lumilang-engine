@@ -64,10 +64,12 @@ static bool shapes_bind_lookup(const shapes_t *g, const char *name, unsigned len
     return false;
 }
 
-static uint16_t shapes_scope_of(const shapes_t *g) { return g->scope; }
+static uint16_t shapes_scope_of(const shapes_t *g) { return LUMIS_INDEX(g->scope); }
 
 static const lumiexpr_t *shapes_expr(const shapes_t *g, uint16_t h)
 {
+    const lumilang_scopes_t *t = lumis_table_of(g->doc);
+    if (t) return lumis_expr_find(t, h);   /* compiled once for every instance, UI-58 */
     for (uint8_t k = 0; k < g->n_expr; k++)
         if (g->expr[k].h == h) return &g->expr[k].e;
     return NULL;
@@ -76,7 +78,7 @@ static const lumiexpr_t *shapes_expr(const shapes_t *g, uint16_t h)
 /* An eased value a group re-reads: its slot, seeded by a recording build. */
 static void shapes_track(const ctx_t *c, lumiv_t v, double now)
 {
-    if (lumiv_eased(v) && s_ease_mode == EASE_TRACK) ease_track(v.h, ease_inst(c, repeat_i_of(c)), now, false);
+    if (lumiv_eased(v) && s_ease_mode == EASE_TRACK) ease_track(v.h, ease_of(v, repeat_i_of(c)), now, false);
 }
 
 /* ---------------------------------------------------------- the walk --- */
@@ -101,7 +103,10 @@ static void shapes_compile(shapes_t *g, lumiv_t v, bool *reads)
     }
     if (!lumiv_is_obj(v)) return;
     lumiv_t src = lumiv_get(v, LUMIK_EXPR);
-    if (lumiv_is_str(src) && !shapes_expr(g, v.h) && g->n_expr < g->cap_expr) {
+    const lumilang_scopes_t *t = lumiv_is_str(src) ? lumis_table_of(g->doc) : NULL;
+    const lumiexpr_t *shared = t ? lumis_expr_compile(t, v) : NULL;
+    if (shared) g->tick |= shared->uses_tick;
+    if (!t && lumiv_is_str(src) && !shapes_expr(g, v.h) && g->n_expr < g->cap_expr) {
         unsigned len = 0;
         const char *p = lumiv_span(src, &len);
         shapes_expr_t *x = &g->expr[g->n_expr++];
@@ -122,7 +127,6 @@ static unsigned expr_count(lumiv_t v)
 }
 
 /* What a value's bindings read: a `$` or an expression naming anything is state; `tick` is the clock. */
-enum { READ_STATE = 1, READ_TICK = 2 };
 
 static uint8_t value_reads(const shapes_t *g, lumiv_t v)
 {
@@ -195,7 +199,7 @@ static void shape_paint(ctx_t *c, lumiv_t node, shape_t *sh)
     resolve_node_classes(c, node);
     lumiv_t opa = lumiv_none();
     for (int k = 0; k < c->n_cls; k++) {
-        lumiv_t st = doc_node(c, c->cls[k]), when = lumiv_get(st, LUMIK_WHEN), v;
+        lumiv_t st = cls_node(c, k), when = lumiv_get(st, LUMIK_WHEN), v;
         shape_paint_class(c, st, when, p);
         if (ld) apply_line_style_ld(c, ld, st, when);
         if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BACKGROUND_OPACITY))) opa = v;
@@ -265,9 +269,8 @@ static ink_t ink_of(const line_draw_t *ld)
 /* One shape evaluated in its instance, only the parts that read something unless `all`; true if what it paints changed. */
 static bool shape_eval(ctx_t *c, const shapes_t *g, shape_t *sh, bool all)
 {
-    lumiv_t node = lumiv_of(g->doc, sh->node);
-    repeat_scope_t rs = { sh->total > 0, sh->i, sh->total, lumiv_of(g->doc, sh->rbind) };
-    rs.binding.s = g->scope;
+    lumiv_t node = lumiv_at_scope(g->doc, sh->node, g->scope);
+    repeat_scope_t rs = { sh->total > 0, sh->i, sh->total, lumiv_at_scope(g->doc, sh->rbind, g->scope) };
     repeat_scope_swap(c, &rs);
     shape_t was = *sh;
     ink_t ink = ink_of(sh->ld), now;
@@ -340,7 +343,7 @@ static void shapes_ctx(const shapes_t *g, lumiv_t state, ctx_t *c)
     c->rep = &scratch;
     c->shapes = g;
     c->scopes = lumis_table_of(g->doc);
-    c->fs = g->scope;
+    c->fs = LUMIS_INDEX(g->scope);
     c->tick = lv_tick_get();
     memcpy(c->active, g->active, sizeof c->active);
 }
@@ -391,7 +394,7 @@ static bool shapes_bindings(ctx_t *c, shapes_t *g)
     bool moved = false;
     c->group_own = true;
     for (uint8_t k = 0; k < g->n_bind; k++) {
-        lumiv_t v = lumiv_of(g->doc, g->bind[k]);
+        lumiv_t v = lumiv_val(lumiv_at_scope(g->doc, g->bind[k], g->scope));   /* a param binding reads its value */
         double raw = 0.0;
         lumiv_t n = lumiv_is_expr_binding(v) ? lumiv_none() : bound(c, v);
         bool ok = lumiv_is_expr_binding(v) ? expr_binding_eval(c, v, 0, 0, &raw, NULL) : lumiv_is_num(n);
@@ -402,7 +405,7 @@ static bool shapes_bindings(ctx_t *c, shapes_t *g)
             now = shapes_eased(&g->ease[k], lumiv_get(v, LUMIK_EASE), raw, c->tick);
         } else if (lumiv_eased(v)) {
             shapes_track(c, v, raw);
-            now = ease_live(v.h, ease_inst(c, 0), raw);
+            now = ease_live(v.h, ease_of(v, 0), raw);
         }
         moved |= now != g->bind_v[k];
         g->bind_v[k] = now;
@@ -482,7 +485,7 @@ static void shapes_unpend(shapes_t *g)
 static bool shapes_feeds(lv_obj_t *o, uint16_t binding, uint16_t scope)
 {
     shapes_t *g = shapes_of(o);
-    if (!g || binding <= g->node || binding > g->last || scope != g->scope) return false;
+    if (!g || binding <= g->node || binding > g->last || scope != LUMIS_INDEX(g->scope)) return false;
     bool named = false;
     for (uint8_t k = 0; k < g->n_bind; k++) named |= g->bind[k] == binding;
     g->child_eased |= !named;
@@ -629,7 +632,7 @@ static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
     shape_t *sh = &g->sh[g->n++];
     *sh = (shape_t) { .node = node.h, .kind = (uint8_t) t, .i = (uint8_t) repeat_i_of(c),
                       .total = (uint8_t) repeat_total_of(c), .rbind = c->in_repeat ? c->repeat_binding.h : 0 };
-    bool reads;
+    bool reads = false;   /* shapes_compile() ORs into it: UBSan read an uninitialised bool */
     shapes_compile(g, node, &reads);
     lumiv_t at = lumiv_get(node, LUMIK_AT), cls = lumiv_get(node, LUMIK_CLASS);
     lumiv_t sides[2] = { P(c, node, LUMIK_WIDTH), P(c, node, LUMIK_HEIGHT) };
@@ -673,7 +676,7 @@ static void shapes_children(ctx_t *c, shapes_t *g, lumiv_t kids)
 
 static shapes_t *shapes_new(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
-    unsigned n = shapes_count(lumiv_get(node, LUMIK_CHILDREN)), nx = expr_count(node);
+    unsigned n = shapes_count(lumiv_get(node, LUMIK_CHILDREN)), nx = c->scopes ? 0u : expr_count(node);   /* shared, UI-58 */
     if (nx > UINT8_MAX) nx = UINT8_MAX;
     shapes_t *g = calloc(1, sizeof *g + n * sizeof g->sh[0]);
     shapes_expr_t *x = nx ? calloc(nx, sizeof *x) : NULL;
@@ -686,7 +689,7 @@ static shapes_t *shapes_new(ctx_t *c, lv_obj_t *o, lumiv_t node)
     }
     *g = (shapes_t) { .obj = o, .doc = c->doc, .state = c->state.d, .node = node.h,
                       .last = subtree_last(node), .lay_w = -1, .lay_h = -1, .expr = x,
-                      .cap_expr = (uint8_t) nx, .outline = lumilang_token("outline"), .scope = c->fs };
+                      .cap_expr = (uint8_t) nx, .outline = lumilang_token("outline"), .scope = node.s };
     memcpy(g->active, c->active, sizeof g->active);
     return g;
 }
@@ -726,10 +729,10 @@ static void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_t node)
             g->bind_len[g->n_bind] = (uint8_t) len;
             g->bind[g->n_bind++] = b.h;
         }
-        shapes_compile(g, b, &reads);
+        shapes_compile(g, lumiv_val(b), &reads);
     }
     g->tick = subtree_reads_tick(node);
-    for (uint8_t k = 0; k < g->n_bind; k++) g->ease[k].self = shapes_eases_itself(g, lumiv_of(g->doc, g->bind[k]));
+    for (uint8_t k = 0; k < g->n_bind; k++) g->ease[k].self = shapes_eases_itself(g, lumiv_val(lumiv_at_scope(g->doc, g->bind[k], g->scope)));
     const shapes_t *outer = c->shapes;
     uint32_t tick = c->tick;
     c->shapes = g;
