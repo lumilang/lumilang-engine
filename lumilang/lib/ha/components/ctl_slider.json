@@ -47,10 +47,7 @@
               },
               {
                 "state": "pressed",
-                "scale": {
-                  "to": 90,
-                  "duration": 0
-                }
+                "scale": 90
               }
             ]
           }

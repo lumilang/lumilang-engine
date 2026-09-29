@@ -23,7 +23,7 @@
                 "src": { "param": "icon" },
                 "alt": "icon",
                 "tint": "bg",
-                "while": [{ "state": "pressed", "scale": { "to": 90, "duration": 0 } }]
+                "while": [{ "state": "pressed", "scale": 90 }]
               }
             ],
             "when": { "round": { "hidden": true } }

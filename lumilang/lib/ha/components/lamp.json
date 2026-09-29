@@ -34,7 +34,7 @@
                 "tint": "fg",
                 "while": [
                   { "expr": "lit", "tint": "bg" },
-                  { "state": "pressed", "scale": { "to": 90, "duration": 0 } }
+                  { "state": "pressed", "scale": 90 }
                 ]
               }
             ],

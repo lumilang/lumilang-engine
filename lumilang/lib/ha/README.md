@@ -59,6 +59,11 @@ no-PSRAM esp32c3's 39,252 B low-water mark under another screen
 (`benchmarks/camera-fetch-qemu-esp32c3.yml`); no board has run an HA page on
 glass with its heap read, so that is the open figure.
 
+## 2.0.1
+
+- A press's icon scale eases back over the pressed role's `press_up` instead
+  of snapping off; it still lands at once, so the press shows in its frame.
+
 ## 2.0.0
 
 Breaking, against 1.x:
