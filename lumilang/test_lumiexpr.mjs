@@ -18,7 +18,7 @@ const kinds = (p) => new Set(p.map(fc.label));
 const PARITY = [["1", 1], ["1+2", 3], ["1+2*3", 5], ["i % 5 == 0 ? 100 : 1", 8],
   ["clamp(cos(i*360/total)*0.5+0.5,0,1)", 13], ["rand(i)", 2], ["-5mm", 2], ["a+b+c+d", 7],
   ["i % 5 == 0 ? clamp(cos(i * 360 / total) * 0.5 + 0.5, 0, 1) : 0", 20]];
-/* points_expr_desugar()'s (lumilang_line_geom.inc) text and count. @req UI-43 */
+/* points_expr_desugar()'s (lumilang_line_expr.inc) text and count. @req UI-43 */
 const POINTS_PARITY = [["8vw", "(8*vw)", 3], ["20vh", "(20*vh)", 3], ["10mm", "(10*mm)", 3],
   ["30%", "(30*pct)", 3], ["level + vw", "level + vw", 3], ["vh*(100 - level)", "vh*(100 - level)", 5],
   ["1.5vw", "(1.5*vw)", 3], ["clamp(cos(i*360/total)*0.5+0.5,0,1)", "clamp(cos(i*360/total)*0.5+0.5,0,1)", 13],

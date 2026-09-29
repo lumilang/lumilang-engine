@@ -543,11 +543,9 @@ static unsigned line_points_needed(ctx_t *c, lumiv_t node, bool closed)
     }
     if (lumiv_ok(P(c, node, LUMIK_ROUTE))) return LUMILANG_ROUTE_CURVE_SEGMENTS + 1;
     lumiv_t trend = P(c, node, LUMIK_POC_TREND);
-    if (lumiv_ok(trend)) {
-        int32_t count = lumiv_is_obj(trend) ? lumiv_int(lumiv_get(trend, LUMIK_COUNT), 16) : 16;
-        return (unsigned) clampi(count, 2, LUMILANG_LINE_MAX_POINTS);
-    }
-    return 0;
+    if (!lumiv_ok(trend)) return 0;
+    int32_t count = lumiv_is_obj(trend) ? lumiv_int(lumiv_get(trend, LUMIK_COUNT), 16) : 16;
+    return (unsigned) clampi(count, 2, LUMILANG_LINE_MAX_POINTS);
 }
 
 /* Registered before apply_styles() runs, on purpose: apply_line_style()
@@ -588,7 +586,7 @@ static line_draw_t *line_draw_init(ctx_t *c, lumiv_t node, lv_obj_t *o, bool clo
     if (!ld) return NULL;
     lv_obj_add_event_cb(o, line_draw_cb, LV_EVENT_DRAW_MAIN, ld);
     lv_obj_add_event_cb(o, line_draw_cb, LV_EVENT_REFR_EXT_DRAW_SIZE, ld);
-    lv_obj_add_event_cb(o, free_line_draw, LV_EVENT_DELETE, ld);
+    lv_obj_add_event_cb(o, line_draw_delete_cb, LV_EVENT_DELETE, ld);
     return ld;
 }
 
@@ -606,7 +604,7 @@ static bool line_pt_expr_refuse(ctx_t *c, bool report, const char *why)
 
 /* A `points` coordinate, or a `repeat` block's own `x`/`y`, written as
  * `{"expr": "..."}` (POC, UI-43), compiled - the source is desugared first
- * (`points_expr_desugar()`, lumilang_line_geom.inc) so a unit suffix reaches
+ * (`points_expr_desugar()`, lumilang_line_expr.inc) so a unit suffix reaches
  * lumiexpr_compile() as an ordinary named-identifier reference. False for a
  * plain literal or a malformed object - `*out` uninitialized, the same
  * fall-back-to-0 cue a non-numeric literal already has. A compile (or
@@ -647,38 +645,19 @@ static expr_pool_entry_t *line_pt_coord_expr(ctx_t *c, lumiv_t coord, bool repor
     return entry;
 }
 
-/* True: `e` needs its own re-evaluation trigger - `tick`, or a named
- * binding (a real state key OR a reserved geometry identifier, UI-43's
- * unit-suffix desugaring - `line_pt_expr_classify_names()`, lumilang_line_geom.inc,
- * tells the two apart) - rather than being a one-off value baked into
- * `ld->pt[]` at build and never touched
- * again. @req UI-43 */
+/* True: `e` needs its own re-evaluation trigger (`tick` or any name, a state key or a box
+ * identifier), not a one-off value baked into `ld->pt[]` at build. @req UI-43 */
 static bool line_pt_coord_dynamic(const lumiexpr_t *e)
 {
     return e->uses_tick || e->n_names > 0;
 }
 
-/* Pass 1 of build_line_points(): how many DYNAMIC RUNS the expanded points
- * array needs (one per dynamic axis - a plain point's own `{"expr":...}`
- * counts 1, a whole `repeat` block's own dynamic x or y counts 1 regardless
- * of `count`, the RAM point requirements/UI-43.md's `need` states), and
- * whether any references `tick` (so the caller knows which trigger to wire
- * up). @req UI-43 */
-/* `e` just classified as dynamic (line_pt_coord_dynamic() already true) -
- * folds `e`'s own `uses_tick` into the line's own `any_tick` and counts
- * one more dynamic run. Shared by all three classification sites below
- * (an array item's own x/y, a `repeat` block's own x, its own y) rather
- * than the same two-line update repeated at each. */
-static uint8_t line_pt_note_dynamic(const lumiexpr_t *e, bool *any_tick, uint8_t n_dyn)
+/* `e` is dynamic (line_pt_coord_dynamic()): counts one more dynamic run and folds its tick use into `any_tick`. */
+static uint8_t line_pt_note_dynamic(const lumiexpr_t *e, bool *any_tick, uint8_t runs)
 {
-    /* `progress` forces the identical continuous-re-eval path a literal
-     * `tick` token does, even though the compiler's own `uses_tick` never
-     * saw that token - see line_pt_expr_uses_progress()'s own comment
-     * (lumilang_line_geom.inc). A `progress`-only run (no `tick` anywhere in its
-     * source) that skipped this would be evaluated once at build and
-     * never touched again - silently frozen. @req UI-44 */
-    *any_tick |= e->uses_tick || line_pt_expr_uses_progress(e);
-    return (uint8_t) (n_dyn + 1);
+    /* `progress` needs the tick path a literal `tick` does, though `uses_tick` never saw it; else it freezes. @req UI-44 */
+    *any_tick |= e->uses_tick || (line_pt_expr_names(e) >> PT_PROGRESS & 1u);
+    return (uint8_t) (runs + 1);
 }
 
 /* One `repeat` block's own x or y (`key` is LUMIK_X or LUMIK_Y): compile-classify-
@@ -701,6 +680,9 @@ static uint8_t line_pt_classify_repeat_axis(ctx_t *c, lumiv_t rep, int key, bool
     return n_dyn;
 }
 
+/* Pass 1 of build_line_points(): how many dynamic runs the expanded points need (one per
+ * dynamic axis; a `repeat` block's x or y counts 1 whatever its `count`, UI-43.md) and whether
+ * any references `tick`, so the caller knows which trigger to wire. @req UI-43 */
 static uint8_t line_pt_classify(ctx_t *c, lumiv_t pts, unsigned n_expanded, bool *any_tick)
 {
     uint8_t n_dyn = 0;
@@ -755,7 +737,7 @@ static uint8_t line_pt_expr_store(line_draw_t *ld, uint8_t pt_idx, uint8_t count
     if (line_pt_coord_dynamic(&entry->expr) && ld->pt_expr && next_dyn < n_dyn) {
         /* Ownership transfers into ld->pt_expr[] - the reference
          * line_pt_coord_expr() handed this caller is now that array
-         * slot's, released by free_line_draw(), not here. `period_ms` is
+         * slot's, released by line_draw_free(), not here. `period_ms` is
          * this run's own share of the `repeat` block's `period` (0 for a
          * plain point's own `{"expr":...}`, which has no `period` sibling
          * to read at all) - not part of the pool key, purely eval-time
@@ -914,7 +896,7 @@ static void build_line_rotate(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
 }
 
 /* A shape's vertices, kept as the document states them (src[]) until
- * line_layout() (lumilang_line_draw.inc) turns them into pixels of the laid-out box.
+ * line_layout() (lumilang_line_frame.inc) turns them into pixels of the laid-out box.
  * A coordinate may also be `{"expr":...}` (UI-43), read on the same 0-100
  * scale - see line_pt_coord_expr()/line_pt_coord_dynamic() above for the
  * classification this function seeds ld->pt_expr[] from. @req UI-29 @req UI-50 */
@@ -950,13 +932,12 @@ static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
      * and/or a reserved geometry name (`vw`/`vh`/`mm`/`pct`) is re-read by
      * line_layout() - independent, and a single dynamic run may need both
      * (`"vh - level"` with no `tick`). */
-    bool any_state = false, any_geom = false;
-    for (uint8_t k = 0; k < ld->n_pt_expr; k++)
-        line_pt_expr_classify_names(&ld->pt_expr[k].pool->expr, &any_state, &any_geom);
-    ld->pt_expr_resize = any_geom;
+    unsigned names = 0;
+    for (uint8_t k = 0; k < ld->n_pt_expr; k++) names |= line_pt_expr_names(&ld->pt_expr[k].pool->expr);
+    ld->pt_expr_resize = (names & PT_NAMES_BOX) != 0;
     if (c->shapes) ld->pt_expr_tick = any_tick;
     else if (any_tick) line_pt_expr_run(ld);
-    else if (any_state) lumip_add(c, o, lumiv_none(), LUMIP_VALUE_LINE_POINTS, false);
+    else if (names & PT_NAMES_STATE) lumip_add(c, o, lumiv_none(), LUMIP_VALUE_LINE_POINTS, false);
 }
 
 /* `needle`'s closed set (lumilang.schema.json), read once here at the value
@@ -1519,7 +1500,7 @@ static void size_set(lv_obj_t *o, size_val_t s, bool w, int *moved)
 /* `width`/`height` may be a binding (SPEC.md section 6), resolved once here
  * and recorded in its repeat instance's scope - every instance's binding is
  * the one template node. A shape's points follow a patched `height`
- * (line_layout(), lumilang_line_draw.inc). @req UI-41 @req UI-55 */
+ * (line_layout(), lumilang_line_frame.inc). @req UI-41 @req UI-55 */
 static int32_t resolve_size(ctx_t *c, lv_obj_t *o, lumiv_t v, bool w, bool fill_flex, int32_t dflt)
 {
     if (!h_binding(v)) return fill_flex ? LV_SIZE_CONTENT : size_of(v, dflt);
@@ -1685,6 +1666,13 @@ static lv_obj_t *create_node_obj(ctx_t *c, lv_obj_t *parent, lumiv_t node, int t
     return NULL;
 }
 
+/* LVGL's default lv_obj is a card: an opaque theme background and a border. */
+static void no_card(lv_obj_t *obj)
+{
+    lv_obj_set_style_border_width(obj, 0, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(obj, LV_OPA_TRANSP, LV_PART_MAIN);
+}
+
 /* An arc's track, a slider's knob and a switch's indicator are LVGL PARTS,
  * which lv_theme_default reaches directly - styling the container does not
  * touch them. apply_style_obj() runs after this, from build(). @req UI-11 */
@@ -1729,8 +1717,7 @@ static void apply_kind_part_styles(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
          * has to find it already registered to override its default stroke.
          * `points` is filled in once the box is sized - build_line_points(),
          * near lv_obj_set_size() below. @req UI-29 */
-        lv_obj_set_style_bg_opa(o, LV_OPA_TRANSP, LV_PART_MAIN);
-        lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
+        no_card(o);
         line_draw_init(c, node, o, t == LUMIVV_POLYGON);
     } else if (t == LUMIVV_BUTTON) {
         lv_obj_set_style_bg_color(o, lumilang_token("surface_2"), LV_PART_MAIN);
@@ -1743,8 +1730,7 @@ static void apply_kind_part_styles(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
          * so one default per part: the ring/track dim like an unswept arc,
          * major ticks readable, minor ticks quieter. A class's `scale_color`
          * overrides all three at once. */
-        lv_obj_set_style_bg_opa(o, LV_OPA_TRANSP, LV_PART_MAIN);
-        lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
+        no_card(o);
         lv_obj_set_style_line_color(o, lumilang_token("surface_3"), LV_PART_MAIN);
         lv_obj_set_style_arc_color(o, lumilang_token("surface_3"), LV_PART_MAIN);
         lv_obj_set_style_line_color(o, lumilang_token("fg"), LV_PART_INDICATOR);
@@ -1905,8 +1891,7 @@ static void report_ignored(ctx_t *c, lumiv_t node, int t, const char *tstr)
 /* LVGL's container default is a scrollable, clickable, theme-grey card. */
 static void container_defaults(lv_obj_t *o)
 {
-    lv_obj_set_style_bg_opa(o, LV_OPA_TRANSP, LV_PART_MAIN);
-    lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
+    no_card(o);
     lv_obj_set_style_pad_all(o, 0, LV_PART_MAIN);
     lv_obj_set_style_radius(o, 0, LV_PART_MAIN);
     lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);

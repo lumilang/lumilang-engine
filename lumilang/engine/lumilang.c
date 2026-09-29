@@ -54,10 +54,13 @@ static const char *TAG = "lumilang";
 #include "lumilang_prop.inc"
 #include "lumilang_layout.inc"
 #include "lumilang_expr.inc"
+#include "lumilang_expr_pool.inc"
 #include "lumilang_line_geom.inc"
+#include "lumilang_line_expr.inc"
 #include "lumilang_dial.inc"
 #include "lumilang_flow.inc"
 #include "lumilang_route.inc"
+#include "lumilang_line_frame.inc"
 #include "lumilang_line_draw.inc"
 #include "lumilang_style.inc"
 #include "lumilang_action.inc"
@@ -348,7 +351,7 @@ static size_t s_doc_len;
 
 /* lumilang_internal.h's forward declaration, defined here now that
  * s_state_owned exists. A `line`'s tick/resize re-evaluation
- * (lumilang_line_draw.inc) has no ctx_t of its own and reads whatever state last
+ * (lumilang_line_frame.inc) has no ctx_t of its own and reads whatever state last
  * committed instead. Safe: neither runs nested inside fast_patch()'s own
  * synchronous call, so neither observes a state mid-commit. @req UI-43 */
 static double lumilang_live_state_lookup(lumiv_t binding, int32_t repeat_i,
@@ -843,6 +846,48 @@ static bool fast_patch(luminode_doc_t *state, int *moved)
 
     for (int i = 0; i < s_n_fp; i++) patch_one(&s_fp[i], &c, moved);
     return true;
+}
+
+/* Test-only introspection (UI-44 part 2) - see lumilang.h's own comment. */
+int lumilang_expr_pool_debug_count(void)
+{
+    int count = 0;
+    for (const expr_pool_entry_t *e = s_expr_pool; e; e = e->next) count++;
+    return count;
+}
+
+uint16_t lumilang_expr_pool_debug_refcount(const char *src, unsigned len)
+{
+    expr_pool_entry_t *e = expr_pool_find(src, len);
+    return e ? e->refcount : 0;
+}
+
+uint32_t lumilang_layout_debug_count(void) { return s_layouts; }
+
+bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t *y)
+{
+    lv_point_precise_t p;
+    line_draw_t *ld = line_draw_of(line);
+    if (!ld) return false;
+    line_settle(ld);
+    line_flow_point(ld, permille / 1000.0, &p);
+    *x = (int32_t) p.x;
+    *y = (int32_t) p.y;
+    return true;
+}
+
+/* line_flow_run()'s own phase_ms/loop_ms, for a caller checking that a
+ * resumed session keeps a flow continuous rather than inferring it from
+ * pixels (test_flow_continuity.js). False with no active flow. @req UI-36 */
+bool lumilang_line_flow_state(lv_obj_t *line, uint32_t *phase_ms, uint32_t *loop_ms)
+{
+    const line_draw_t *ld = line_draw_of(line);
+    bool on = ld && ld->flow_active;
+    if (on) {
+        *phase_ms = ld->flow_phase_ms;
+        *loop_ms = ld->flow_loop_ms;
+    }
+    return on;
 }
 
 /* Test-only (test_lumilang_templates): the screen's recorded bound properties, -1

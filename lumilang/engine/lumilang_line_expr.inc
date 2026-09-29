@@ -1,0 +1,206 @@
+/* A `line`'s point expressions: unit desugar, name classes, lookup, apply. A part of lumilang.c. */
+#ifndef LUMILANG_AMALGAMATION
+#error "lumilang_line_expr.inc is a part of lumilang.c, not a unit of its own"
+#endif
+
+/* What a resolver sees: this coordinate's box and axis, the tick, and the caller's own lookup. */
+typedef struct {
+    int32_t box_w, box_h;
+    uint8_t axis;              /* 0 = x, 1 = y */
+    uint32_t tick, period_ms;  /* `progress` = (tick % period_ms) / period_ms; 0 with no period */
+    lumiexpr_lookup_fn inner;
+    void *inner_user;
+} pt_expr_lookup_ctx_t;
+
+/* Names an expression resolves itself, checked before any state key. The first four read the
+ * box (a resize re-evaluates); `progress` reads the tick (every frame). @req UI-43 @req UI-44 */
+enum { PT_VW, PT_VH, PT_MM, PT_PCT, PT_PROGRESS, PT_N_RESERVED };
+static const char *const PT_EXPR_RESERVED[PT_N_RESERVED] = { "vw", "vh", "mm", "pct", "progress" };
+
+static int pt_expr_reserved(const char *name, unsigned len)
+{
+    int k = PT_N_RESERVED;
+    while (--k >= 0 && (strncmp(PT_EXPR_RESERVED[k], name, len) || PT_EXPR_RESERVED[k][len])) {}
+    return k;
+}
+
+_Static_assert(PT_VW == 0 && PT_VH == 1, "pt_expr_reserved_value() compares PT_VW/PT_VH with the axis (0 = x, 1 = y)");
+
+static double pt_expr_reserved_value(int k, const pt_expr_lookup_ctx_t *lc)
+{
+    int32_t own = lc->axis ? lc->box_h : lc->box_w;
+    switch (k) {
+    case PT_VW:
+    case PT_VH:  /* the other axis's size as percent of this one; 1 on its own axis */
+        if (k == lc->axis) return 1.0;
+        return own > 0 ? (double) (k ? lc->box_h : lc->box_w) / own : 0.0;
+    case PT_MM:  return own > 0 ? (double) mm_to_px(1.0) * 100.0 / own : 0.0;
+    case PT_PCT: return 1.0;  /* `N%` is N itself, not UI-42's global n/100 */
+    default:     return lc->period_ms > 0 ? (double) (lc->tick % lc->period_ms) / (double) lc->period_ms : 0.0;
+    }
+}
+
+/* The names `e` mentions: bit k for reserved name k, bit PT_N_RESERVED for a state key. */
+static unsigned line_pt_expr_names(const lumiexpr_t *e)
+{
+    unsigned names = 0;
+    for (uint8_t k = 0; k < e->n_names; k++) {
+        const char *name = e->names[k];
+        int r = pt_expr_reserved(name, (unsigned) strlen(name));
+        names |= 1u << (r < 0 ? PT_N_RESERVED : r);
+    }
+    return names;
+}
+
+/* What re-evaluates a run: a box name is the resize trigger (UI-43 #6); a state key or
+ * `progress` is a state patch or a tick, so a run with no literal `tick` is not frozen (UI-44). */
+#define PT_NAMES_BOX   ((1u << PT_PROGRESS) - 1u)
+#define PT_NAMES_STATE (1u << PT_PROGRESS | 1u << PT_N_RESERVED)
+
+/* Desugar's unit suffixes and what each becomes; `%` is the only one that is not its own name. @req UI-43 */
+static const struct { const char *suf; unsigned suf_len; const char *ident; } PXD_SUFFIXES[] = {
+    { "mm", 2, "mm" }, { "vw", 2, "vw" }, { "vh", 2, "vh" }, { "%", 1, "pct" },
+};
+#define PXD_N_SUFFIXES (sizeof(PXD_SUFFIXES) / sizeof(PXD_SUFFIXES[0]))
+
+/* `src[i]`'s adjacent unit suffix, if any (no whitespace - lumiexpr_parse_number()'s
+ * own adjacency rule) - the matched entry's `ident`, or NULL, with `i`
+ * advanced past what matched. @req UI-43 */
+static const char *points_expr_match_suffix(const char *src, unsigned len, unsigned *i_io)
+{
+    unsigned i = *i_io;
+    const char *ident = NULL;
+    for (unsigned k = 0; !ident && k < PXD_N_SUFFIXES; k++) {
+        unsigned sl = PXD_SUFFIXES[k].suf_len;
+        if (i + sl <= len && !memcmp(&src[i], PXD_SUFFIXES[k].suf, sl)) {
+            *i_io = i + sl;
+            ident = PXD_SUFFIXES[k].ident;
+        }
+    }
+    return ident;
+}
+
+/* The desugar's output buffer; `ok` drops when it is too small for what was written and the NUL. */
+typedef struct { char *p; unsigned n, cap; bool ok; } pxd_out_t;
+
+static void pxd_write(pxd_out_t *o, const char *s, unsigned n)
+{
+    if (o->n + n >= o->cap) {
+        o->ok = false;
+        return;
+    }
+    memcpy(&o->p[o->n], s, n);
+    o->n += n;
+}
+
+/* The index after the digits of `p` that start at `i`, stopping at `end`. */
+static unsigned pxd_skip_digits(const char *p, unsigned end, unsigned i)
+{
+    while (i < end && lumiexpr_is_digit(p[i])) i++;
+    return i;
+}
+
+/* One numeral at `text[*pos]`, plus an adjacent unit suffix - emits
+ * `(N*ident)` when one matched, else the numeral unchanged. @req UI-43 */
+static void points_expr_desugar_number(pxd_out_t *out, const char *text, unsigned tlen, unsigned *pos)
+{
+    unsigned i = *pos, nstart = i;
+    i = pxd_skip_digits(text, tlen, i);
+    if (i < tlen && text[i] == '.') i = pxd_skip_digits(text, tlen, i + 1);
+    unsigned nend = i;
+    const char *ident = points_expr_match_suffix(text, tlen, &i);
+    if (ident) pxd_write(out, "(", 1);
+    pxd_write(out, &text[nstart], nend - nstart);
+    if (ident) {
+        pxd_write(out, "*", 1);
+        pxd_write(out, ident, (unsigned) strlen(ident));
+        pxd_write(out, ")", 1);
+    }
+    *pos = i;
+}
+
+/* `N%`/`Nmm`/`Nvw`/`Nvh` to `(N*pct)` etc. before lumiexpr sees the source; identifiers are copied
+ * untouched, an unknown suffix is lumiexpr's to refuse; false when `out_cap` is too small. @req UI-43 */
+static bool points_expr_desugar(const char *src, unsigned len, char *out, unsigned out_cap)
+{
+    pxd_out_t o = { out, 0, out_cap, out_cap > 0 };
+    unsigned i = 0;
+    while (i < len) {
+        unsigned start = i;
+        if (lumiexpr_is_alpha(src[i])) {
+            while (i < len && lumiexpr_is_alnum(src[i])) i++;
+            pxd_write(&o, &src[start], i - start);
+        } else if (lumiexpr_is_digit(src[i])) {
+            points_expr_desugar_number(&o, src, len, &i);
+        } else {
+            pxd_write(&o, &src[i++], 1);
+        }
+    }
+    if (o.ok) out[o.n] = '\0';
+    return o.ok;
+}
+
+static double pt_expr_lookup(void *user, const char *name, unsigned len, bool *found)
+{
+    const pt_expr_lookup_ctx_t *lc = user;
+    int r = pt_expr_reserved(name, len);
+    if (r >= 0) {
+        *found = true;
+        return pt_expr_reserved_value(r, lc);
+    }
+    if (lc->inner) return lc->inner(lc->inner_user, name, len, found);
+    *found = false;
+    return 0.0;
+}
+
+/* Clamped into its coordinate's range: 0-100, a polar radius 0-50, an angle only finite. */
+static double line_pt_clamp(bool polar, uint8_t coord, double v)
+{
+    if (polar && coord) return isfinite(v) ? v : 0.0;
+    v = line_pt_clamp_pct(v);
+    return polar && v > 50.0 ? 50.0 : v;
+}
+
+/* One coordinate of point `idx` into src[]. @req UI-50 */
+static void line_pt_put(line_draw_t *ld, uint8_t idx, uint8_t coord, double v)
+{
+    line_src(ld)[2 * idx + coord] = (float) line_pt_clamp(ld->polar >> idx & 1u, coord, v);
+}
+
+/* line_pt_expr_apply()'s lookup for the tick and resize triggers: `ld`'s repeat identity stands in for the ctx_t. */
+static double line_pt_expr_tick_lookup(void *user, const char *name, unsigned len, bool *found)
+{
+    const line_draw_t *ld = (const line_draw_t *) user;
+    return lumilang_live_state_lookup(ld->repeat_binding, ld->repeat_i, name, len, found);
+}
+
+/* Recompute every dynamic point run this line has, into `ld->pt[]` - the
+ * same array line_draw_cb() strokes/fills. `count == 1`: `i`/`total` are
+ * the point's own absolute index/`ld->n` (UI-41's window-blinds
+ * precedent); a `repeat` block's own run: `[0, count)`/`count`. Returns
+ * true if any point moved - anim_apply()'s 4.2x arc guard
+ * (lumilang_motion.inc) for the same reason: most frames round to pixels already on
+ * screen, and invalidating is the expensive part. @req UI-43 */
+static bool line_pt_expr_apply(line_draw_t *ld, int32_t w, int32_t h,
+                               uint32_t tick, lumiexpr_lookup_fn lookup, void *user)
+{
+    bool eased_only = s_ease_mode == EASE_FRAME && w == ld->applied_w && h == ld->applied_h;
+    ld->applied_w = w;
+    ld->applied_h = h;
+    for (uint8_t k = 0; k < ld->n_pt_expr; k++) {
+        line_pt_expr_t *pe = &ld->pt_expr[k];
+        if (eased_only && !pe->eased) continue;
+        pt_expr_lookup_ctx_t lc = { .box_w = w, .box_h = h, .axis = pe->coord,
+                                    .tick = tick, .period_ms = pe->period_ms,
+                                    .inner = lookup, .inner_user = user };
+        uint8_t n = pe->count ? pe->count : 1;
+        for (uint8_t j = 0; j < n; j++) {
+            int32_t i = (n == 1) ? pe->pt_idx : j;
+            int32_t total = (n == 1) ? ld->n : n;
+            double v = lumiexpr_eval(&pe->pool->expr, i, total, tick, pt_expr_lookup, &lc);
+            line_pt_put(ld, (uint8_t) (pe->pt_idx + j), pe->coord, v);
+        }
+    }
+    /* Every point, as the box stands now - not only the ones whose source moved. */
+    return line_project(ld, w, h);
+}

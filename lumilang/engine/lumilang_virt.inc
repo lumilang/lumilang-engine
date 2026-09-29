@@ -1,8 +1,7 @@
-#pragma once
 /* A container bound to a list realises only what its viewport shows. A part of
  * lumilang.c. */
 #ifndef LUMILANG_AMALGAMATION
-#error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
+#error "lumilang_virt.inc is a part of lumilang.c, not a unit of its own"
 #endif
 
 /* ------------------------------------------------------- virtualised each -- */

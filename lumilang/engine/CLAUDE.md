@@ -47,16 +47,14 @@ edit its entry in the same commit.
   - lengths and mm, flex, grid tracks and cells, scroll limit
   - display shape and dpi settings
 - `lumilang_expr.inc` — the expression evaluator `lumilang_expr.h` describes; not property lookup or any widget.
-- `lumilang_line_geom.inc` — mixed: split pending
-  - the shared pool of compiled point expressions
-  - a `line`'s points, box and projection
-  - point-expression desugar, classify and apply
+- `lumilang_expr_pool.inc` — the interning pool a line's point expressions share; not their desugar or evaluation.
+- `lumilang_line_geom.inc` — a `line`'s state, points, box and projection; not point expressions or painting.
+- `lumilang_line_expr.inc` — a `line`'s point expressions: unit desugar, name classes, lookup, apply; not the pool.
 - `lumilang_dial.inc` — arc sweep, scale ticks and needle placement; not painting a line.
 - `lumilang_flow.inc` — `flow` particles along a line; not the line's own stroke.
 - `lumilang_route.inc` — glue between routed lines and `theme/lumilang_route.c`; not the router itself.
-- `lumilang_line_draw.inc` — mixed: split pending
-  - a line's repaint, frame hook, settle, trend push and free
-  - fill and stroke pixels, clipping, line style
+- `lumilang_line_frame.inc` — a `line`'s layout, the repaint it marks, frame hook, settle, trend push and free; not pixels.
+- `lumilang_line_draw.inc` — a `line`'s fill and stroke pixels, clipping, draw callback and the style that sets them; not layout or repaint marking.
 - `lumilang_style.inc` — mixed: split pending
   - what a style class paints onto a widget
   - style-refresh batching a build runs inside
