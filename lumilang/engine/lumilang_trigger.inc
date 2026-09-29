@@ -120,12 +120,13 @@ static void trig_land(trig_slot_t *s)
 
 /* A swap `e` ms in: out to nothing by the midpoint, the content lands, back in by the end. */
 static int32_t look_scale_of(lv_obj_t *o);
+static void look_image_scale(lv_obj_t *o, int32_t scale);
 
 /* An image's scale in a fade: the dip times the node's own `scale` look, never one written over the other. */
 static void trig_dip(trig_slot_t *s, int32_t dip)
 {
     s->dip = dip;
-    lv_image_set_scale(s->obj, (uint32_t) (look_scale_of(s->obj) * dip / LV_SCALE_NONE));
+    look_image_scale(s->obj, look_scale_of(s->obj));
 }
 
 /* The fade's dip on `o`, of LV_SCALE_NONE: none when no fade runs on it. */

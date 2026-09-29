@@ -79,7 +79,7 @@ typedef struct look_node_s {
     uint32_t sig;                 /* its looks: each entry's node, condition and properties - a carry matches it too */
     lv_state_t exact;             /* the state the looks are also written under, to beat its selectors */
     uint8_t n, n_tracks;
-    bool image, pivoted, image_fit_saved, moving, pending, snap, own_state, in_ctl;   /* own_state: an item's or a sheet's, read when it is built */
+    bool image, pivoted, image_fit_saved, image_sized, moving, pending, snap, own_state, in_ctl;   /* own_state: an item's or a sheet's, read when it is built */
     bool layered, unlayered, unlayered_was;   /* a look can draw it through a transform layer; that layer did not fit, so it is drawn as it is */
     uint8_t image_align;
     uint32_t layer_need;          /* the layer's pool bytes at the last check */
@@ -267,7 +267,7 @@ static void look_read_base(look_node_t *n, look_track_t *t)
         return;
     }
     if (n->image && (t->lp == LP_ROTATE || t->lp == LP_SCALE)) {
-        t->base.num = t->lp == LP_ROTATE ? lv_image_get_rotation(n->obj) : (int32_t) lv_image_get_scale(n->obj);
+        t->base.num = t->lp == LP_ROTATE ? lv_image_get_rotation(n->obj) : LV_SCALE_NONE;   /* a scale is of its fitted size */
         return;
     }
     if (lv_obj_get_local_style_prop(n->obj, LOOK_OF[t->lp].prop, &t->paint, LOOK_OF[t->lp].part) == LV_STYLE_RES_FOUND)
@@ -275,13 +275,84 @@ static void look_read_base(look_node_t *n, look_track_t *t)
     t->base = look_rest_prop(n->obj, LOOK_OF[t->lp].part, LOOK_OF[t->lp].prop);
 }
 
-/* LVGL rotates or scales no fitted image: one that turns draws at its own size, centred, until it settles. */
+static int32_t look_scale_of(lv_obj_t *o);
+
+/* A freed image's fit, of LV_SCALE_NONE on each axis: what its `fit` drew it at in its box. */
+static void look_image_fit(const look_node_t *n, int32_t w, int32_t h, int32_t iw, int32_t ih, int32_t *fx, int32_t *fy)
+{
+    int32_t sx = w * LV_SCALE_NONE / iw, sy = h * LV_SCALE_NONE / ih;
+    switch (n->image_align) {
+    case LV_IMAGE_ALIGN_STRETCH: *fx = sx; *fy = sy; break;
+    case LV_IMAGE_ALIGN_COVER: *fx = *fy = LV_MAX(sx, sy); break;
+    case LV_IMAGE_ALIGN_CONTAIN: *fx = *fy = LV_MIN(sx, sy); break;
+    case LV_IMAGE_ALIGN_CONTAIN_DOWNSCALE: *fx = *fy = LV_MIN(LV_MIN(sx, sy), LV_SCALE_NONE); break;
+    default: *fx = *fy = LV_SCALE_NONE; break;
+    }
+}
+
+/* A freed image drawn as its fit drew it, times `scale` (of LV_SCALE_NONE) and a fade's dip, turned as it is, its
+ * source's centre on its box's centre. LVGL's pivot is a whole source pixel, so the offset carries the half pixel
+ * it misses, turned and scaled - on a small icon fitted large that half pixel is several on the glass. */
+static void look_image_place(look_node_t *n, int32_t scale)
+{
+    lv_obj_t *o = n->obj;
+    int32_t w = lv_obj_get_width(o), h = lv_obj_get_height(o), iw = lv_image_get_src_width(o), ih = lv_image_get_src_height(o);
+    if (w <= 0 || h <= 0 || iw <= 0 || ih <= 0) return;   /* placed once it is laid out (look_image_resized) */
+    int32_t fx, fy;
+    look_image_fit(n, w, h, iw, ih, &fx, &fy);
+    /* where the fit drew the source's centre: LVGL's own offset, then the centre pixel scaled from the corner */
+    double cx = (w - iw * fx / LV_SCALE_NONE) / 2 + (iw - 1) / 2.0 * fx / LV_SCALE_NONE;
+    double cy = (h - ih * fy / LV_SCALE_NONE) / 2 + (ih - 1) / 2.0 * fy / LV_SCALE_NONE;
+    int64_t s = (int64_t) scale * trig_dip_of(o) / LV_SCALE_NONE;
+    fx = (int32_t) (s * fx / LV_SCALE_NONE);
+    fy = (int32_t) (s * fy / LV_SCALE_NONE);
+    int32_t px = (iw - 1) / 2, py = (ih - 1) / 2;
+    double dx = ((iw - 1) / 2.0 - px) * fx / LV_SCALE_NONE, dy = ((ih - 1) / 2.0 - py) * fy / LV_SCALE_NONE;
+    double a = lv_image_get_rotation(o) * 3.14159265358979 / 1800.0, c = cos(a), sn = sin(a);
+    lv_image_set_pivot(o, px, py);
+    lv_image_set_scale_x(o, (uint32_t) fx);
+    lv_image_set_scale_y(o, (uint32_t) fy);
+    lv_image_set_offset_x(o, (int32_t) lround(cx - px - (dx * c - dy * sn)));
+    lv_image_set_offset_y(o, (int32_t) lround(cy - py - (dx * sn + dy * c)));
+}
+
+static look_node_t *look_node_of(lv_obj_t *o)
+{
+    for (look_node_t *n = s_looks; n; n = n->next)
+        if (n->obj == o) return n;
+    return NULL;
+}
+
+/* A freed image's box changed size: its fit and centre did too. */
+static void look_image_resized(lv_event_t *e)
+{
+    look_node_t *n = look_node_of(lv_event_get_target_obj(e));
+    if (n && n->image_fit_saved) look_image_place(n, look_scale_of(n->obj));
+}
+
+/* LVGL rotates or scales no fitted image: one that moves is freed of its fit and placed as it drew, until it settles. */
 static void look_image_free(look_node_t *n, bool free_it)
 {
     if (!n->image || free_it == n->image_fit_saved) return;
     if (free_it) n->image_align = (uint8_t) lv_image_get_inner_align(n->obj);
-    lv_image_set_inner_align(n->obj, free_it ? LV_IMAGE_ALIGN_CENTER : (lv_image_align_t) n->image_align);
+    lv_image_set_inner_align(n->obj, free_it ? LV_IMAGE_ALIGN_TOP_LEFT : (lv_image_align_t) n->image_align);
     n->image_fit_saved = free_it;
+    if (!free_it) {
+        lv_image_set_offset_x(n->obj, 0);
+        lv_image_set_offset_y(n->obj, 0);
+        return;
+    }
+    if (!n->image_sized) lv_obj_add_event_cb(n->obj, look_image_resized, LV_EVENT_SIZE_CHANGED, NULL);
+    n->image_sized = true;
+    look_image_place(n, look_scale_of(n->obj));   /* a turn alone keeps the fitted size */
+}
+
+/* An image's scale: a freed one placed, one at rest scaled as LVGL takes it (a fitted one not at all). */
+static void look_image_scale(lv_obj_t *o, int32_t scale)
+{
+    look_node_t *n = look_node_of(o);
+    if (n && n->image_fit_saved) look_image_place(n, scale);
+    else lv_image_set_scale(o, (uint32_t) (scale * trig_dip_of(o) / LV_SCALE_NONE));
 }
 
 static void look_style(lv_obj_t *o, uint8_t lp, lv_style_value_t v, lv_state_t st)
@@ -319,8 +390,12 @@ static bool look_put_own(look_node_t *n, uint8_t lp, lv_style_value_t v, bool se
     }
     if (!n->image || (lp != LP_ROTATE && lp != LP_SCALE)) return false;
     look_image_free(n, !settled);
-    if (lp == LP_ROTATE) lv_image_set_rotation(n->obj, v.num);
-    else lv_image_set_scale(n->obj, (uint32_t) (v.num * trig_dip_of(n->obj) / LV_SCALE_NONE));   /* a pick's fade dips it */
+    if (lp == LP_ROTATE) {
+        lv_image_set_rotation(n->obj, v.num);
+        if (n->image_fit_saved) look_image_place(n, look_scale_of(n->obj));
+    } else {
+        look_image_scale(n->obj, v.num);   /* a pick's fade dips it */
+    }
     return true;
 }
 
