@@ -38,7 +38,7 @@ def build_doc():
                      {"type": "box", "id": "thumb", "width": "7mm", "height": "7mm",
                       "at": {"x": {"expr": "vol"}, "y": 50},
                       "style": {"background_color": "fg", "border_radius": "3.5mm",
-                                "states": {"dragging": {"background_color": "accent"}}}},
+                                "while": [{"state": "dragging", "background_color": "accent"}]}},
                  ]},
             ],
         },

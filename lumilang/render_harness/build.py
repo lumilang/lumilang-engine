@@ -111,6 +111,6 @@ if __name__ == "__main__":
                     help="build render_harness-templates: components read "
                          "through their scopes, not written out (UI-58)")
     ap.add_argument("--sanitize", action="store_true",
-                    help="build render_harness-san under ASan+UBSan, for lumilang/test_animate.py --san")
+                    help="build render_harness-san under ASan+UBSan, for lumilang/test_while.py --san")
     a = ap.parse_args()
     sys.exit(main(a.depth, a.templates, a.sanitize))

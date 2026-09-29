@@ -1044,7 +1044,7 @@
     "reserve",
     "scroll",
     "scroll_snap",
-    "states"
+    "while"
   ],
   "states": [
     "pressed",

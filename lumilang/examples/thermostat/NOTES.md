@@ -27,7 +27,7 @@ A thermostat: turn the ring round its centre, or tap + and -, to set
 - **The centre is a dead zone.** Within 5 mm of it (`zone.ring.inner`)
   the angle means nothing, so a finger there holds the value; leaving it,
   the ring reads the finger again.
-- **A pressed look.** The keys' class carries `states.pressed`, so a
+- **A pressed look.** The keys' class carries a `{"state": "pressed"}` look, so a
   finger on a key darkens it before anything else happens.
 
 Holding a key does not repeat the step: tap once per half degree.

@@ -262,6 +262,7 @@ typedef struct {
      * `binding` dict, lumiv_none() when it has none. */
     bool in_repeat;
     int32_t repeat_i, repeat_total;
+    uint32_t repeat_path;          /* every enclosing repeat instance, hashed: a node instance's key (node_key) */
     lumiv_t repeat_binding;
     /* Building the hidden `@@TEMPLATE` copy (lumilang/TREEDUMP.md). It binds item
      * 0; the template's ids do not. @req UI-15 */
@@ -269,6 +270,7 @@ typedef struct {
     /* Whether this build produces the active screen, and so the one whose state
      * reads are worth recording. False for a sheet. */
     bool record;
+    bool keyed;                    /* a screen's `each` item: its looks carry across a rebuild as the screen's do */
     /* px between connectors, inherited down the tree from the class that set
      * `route_gap`; 0 until one does, and a `route` then takes the design
      * default (lumilang-tools/packages/lumilangcheck/route.json). @req UI-37 */
@@ -281,8 +283,6 @@ typedef struct {
      * a `line` child's own draw callback reads the flag off its real
      * parent object instead. @req UI-48 */
     bool clip_want;
-    /* LV_STATE_* bits this node's classes give a look. @req UI-54 */
-    lv_state_t states;
     /* A class gives this node a fill (colour or opacity). @req UI-54 */
     bool base_fill;
     /* Inside a `drag` node: a press on any of it bubbles to the drag. @req UI-57 */

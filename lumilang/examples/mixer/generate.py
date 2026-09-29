@@ -33,7 +33,7 @@ CLASSES = {
     "legend": {"font": "caption", "color": "muted"},
     "grip": {"stroke_color": "outline", "stroke_width": 1},
     "cap": {"background_color": "surface_3", "gradient_to": "surface_1", "gradient_direction": "to_bottom",
-            "border_width": 1, "border_color": "outline", "states": {"dragging": {"border_color": "accent"}}},
+            "border_width": 1, "border_color": "outline", "while": [{"state": "dragging", "border_color": "accent"}]},
     **METER_CLASSES,
 }
 
@@ -78,7 +78,7 @@ def knob():
                    "points": [polar(50, 265), polar(50, 275), polar(46, 270)]}),
              {"type": "box", "id": "skirt", "width": "16mm", "height": "16mm", "at": CENTRE,
               "style": {"background_color": "surface_2", "border_radius": "8mm", "border_width": 1,
-                        "border_color": "outline", "states": {"dragging": {"border_color": "accent"}}}},
+                        "border_color": "outline", "while": [{"state": "dragging", "border_color": "accent"}]}},
              {"type": "box", "id": "cap", "class": "cap", "width": "12.5mm", "height": "12.5mm", "at": CENTRE,
               "style": {"border_radius": "6.25mm"}},
              full({"type": "line", "id": "pointer", "style": {"stroke_color": "fg", "stroke_width": "0.7mm"},

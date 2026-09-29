@@ -27,6 +27,7 @@ typedef struct {
 
     flow_t flow;
     bool wrap;
+    bool keyed;                   /* the screen's list, not a sheet's: its items' looks carry across a rebuild */
     bool scroll_x;                /* which axis the container scrolls on */
     int max;
 
@@ -113,8 +114,11 @@ static lv_obj_t *virt_build_item(lumilang_virt_state_t *vt, lv_obj_t *parent, in
     memcpy(c.active, vt->active, sizeof(c.active));
     c.scope = lumiv_at(vt->arr, (unsigned) i);
     c.scope_idx = i;
+    c.keyed = vt->keyed;
     lv_obj_t *root = build(&c, parent, lumiv_at_scope(vt->doc, vt->tmpl, vt->fs), vt->flow);
     if (root) mark_item(root, i);
+    look_first_frames(lv_tick_get());   /* @req UI-66: its looks on before the frame that shows it */
+    look_stop();
     return root;
 }
 

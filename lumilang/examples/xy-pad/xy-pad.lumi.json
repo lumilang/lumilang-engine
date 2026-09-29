@@ -69,7 +69,7 @@
             "style": {
               "background_color": "accent",
               "border_radius": "4mm",
-              "states": { "dragging": { "background_color": "fg" } }
+              "while": [{ "state": "dragging", "background_color": "fg" }]
             }
           }
         ]

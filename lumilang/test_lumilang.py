@@ -201,7 +201,7 @@ def renderer_style_keys(src):
     functions here instead would make this check quietly narrower every time
     the path is split again, which is the failure it exists to catch.
     """
-    keys, todo, seen = set(), ["apply_style_obj", "apply_state_styles"], set()
+    keys, todo, seen = set(), ["apply_style_obj"], set()
     while todo:
         name = todo.pop()
         if name in seen:
@@ -211,9 +211,10 @@ def renderer_style_keys(src):
         assert m, f"{name}() is not in lumilang.c in the shape this reads"
         keys |= set(re.findall(r'patched_in\(c, st, when, (LUMIK_[A-Z0-9_]+)\)',
                                m.group(0)))
-        # `states` is read off the class alone: a `when` cannot carry it.
-        keys |= set(re.findall(r'lumiv_get\(st, (LUMIK_[A-Z0-9_]+)\)', m.group(0))) - {"LUMIK_WHEN"}
         todo += re.findall(r"\b(apply_\w+)\(c, \w+, st, when[,)]", m.group(0))
+    # @req UI-66 - a class's `while` is read off the class alone, by lumilang_look.inc, not the paint path.
+    if re.search(r"lumiv_get\(cls_node\(c, i\), LUMIK_WHILE\)", src):
+        keys.add("LUMIK_WHILE")
     return spell(keys)
 
 
@@ -267,17 +268,11 @@ def test_schema_matches_renderer(fail):
     for k in sorted(layout ^ (patch - {"type", "class", "hidden", "padding"})):
         fail(f"'{k}' is in exactly one of $defs/patch (minus type/class/hidden/padding) "
              f"and lumilang.c's CLASS_IDX1")
-    # A `when` inside a class takes the class's keys minus `when` and `states`.
+    # A `when` inside a class takes the class's keys minus `when` and `while`.
     sp = set(defs["style_patch"]["properties"])
-    for k in sorted(sp ^ (style - {"when", "states"})):
+    for k in sorted(sp ^ (style - {"when", "while"})):
         fail(f"'{k}' is in exactly one of $defs/style_patch and $defs/style "
-             f"minus `when` and `states`")
-    # @req UI-54 - what a state body may say is one list on both sides.
-    body = set(defs["state_body"]["properties"])
-    for k in sorted(body ^ renderer_table(src, "STATE_PAINT_ID")):
-        fail(f"state key '{k}' is in exactly one of $defs/state_body and lumilang.c's STATE_PAINT_ID")
-    for k in sorted(set(defs["states"]["properties"]) ^ set(json.loads(MANIFEST.read_text()).get("states", []))):
-        fail(f"state '{k}' is in exactly one of $defs/states and manifest.example.json's states")
+             f"minus `when` and `while`")
 
     # The manifest example is what a real device would say, and the checker
     # grades documents against it: a style key or feature the renderer has
@@ -289,6 +284,21 @@ def test_schema_matches_renderer(fail):
     for name in lumilangcheck_value("Object.keys(fc.FEATURES)"):
         if name not in man["features"]:
             fail(f"manifest.example.json does not advertise feature '{name}'")
+
+
+def test_looks_agree(fail):
+    """@req UI-66 - what a look may move is one list: the schema's, motion.json's and lumilang_look.inc's LOOK_OF."""
+    src, defs = lumilang_src_and_schema()
+    looks = spell(re.findall(r"\[LP_\w+\]\s*=\s*\{ (LUMIK_[A-Z0-9_]+),", src))
+    motion = json.loads((SCHEMA.parent / "motion.json").read_text())["while"]["props"]
+    for entry in defs["while_entry"]["oneOf"]:
+        for k in sorted(set(motion) ^ (set(entry["properties"]) & (looks | set(motion)))):
+            fail(f"look property '{k}' is in exactly one of a while entry's keys and motion.json while.props")
+    for k in sorted(set(motion) ^ looks):
+        fail(f"look property '{k}' is in exactly one of motion.json while.props and lumilang_look.inc's LOOK_OF")
+    states = set(defs["while_entry"]["oneOf"][0]["properties"]["state"]["enum"])
+    for k in sorted(states ^ set(json.loads(MANIFEST.read_text()).get("states", []))):
+        fail(f"state '{k}' is in exactly one of a while entry's `state` and manifest.example.json's states")
 
 
 def test_images_agree(fail):
@@ -403,18 +413,13 @@ def test_ease_slots(fail):
         fail(f"lumilangcheck.js says EASE_SLOTS is {checked}, the renderer {m.group(1)}")
 
 
-def test_trig_slots(fail):
-    """UI-66 - motion.json's animate.slots is the renderer's LUMILANG_TRIG_SLOTS, and lumilangcheck's."""
-    m = re.search(r'#define\s+LUMILANG_TRIG_SLOTS\s+(\d+)', "\n".join(p.read_text() for p in LUMILANG_SRC))
-    assert m, "the renderer no longer defines LUMILANG_TRIG_SLOTS the way this test reads"
-    slots = json.loads((SCHEMA.parent / "motion.json").read_text())["animate"]["slots"]
-    if slots != int(m.group(1)) or lumilangcheck_value("fc.TRIG_SLOTS") != slots:
-        fail(f"animate slots: motion.json {slots}, the renderer {m.group(1)}, lumilangcheck {lumilangcheck_value('fc.TRIG_SLOTS')}")
+def test_look_faces(fail):
+    """UI-66 - the glyph sizes lumilangcheck costs a turn by are the panel's faces."""
     fonts = ROOT / "panel" / "main" / "theme" / "lumilang_fonts.h"
     faces = {r: int(px) for r, px in re.findall(r"extern lv_font_t lumilang_([a-z_]+)_(\d+);", fonts.read_text())}
-    font_px = json.loads((SCHEMA.parent / "motion.json").read_text())["animate"]["font_px"]
+    font_px = json.loads((SCHEMA.parent / "motion.json").read_text())["while"]["font_px"]
     if faces != font_px:
-        fail(f"motion.json animate.font_px {font_px} is not the panel's faces {faces} (lumilang_fonts.h)")
+        fail(f"motion.json while.font_px {font_px} is not the panel's faces {faces} (lumilang_fonts.h)")
 
 
 def test_log_numbers(fail):
@@ -553,7 +558,7 @@ def main():
 
     tests = (test_schema_matches_renderer, test_node_kind_gating,
              test_node_union_is_disjoint, test_style_ref_union_is_disjoint,
-             test_line_point_unions_are_disjoint, test_images_agree,
+             test_line_point_unions_are_disjoint, test_images_agree, test_looks_agree,
              test_manifest_motion_kinds_follow_the_model, test_depth_rule,
              test_ease_slots, test_lumilangcheck_rules, test_log_numbers,
              test_missing_library_refused)

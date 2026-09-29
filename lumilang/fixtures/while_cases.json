@@ -1,0 +1,1520 @@
+[
+ {
+  "name": "a held look under a `$`",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "$": "on",
+        "background_color": "danger"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "ok",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "a loop, every timing key",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "$": "on",
+        "background_color": "danger",
+        "duration": 800,
+        "timing_function": "ease_in_out",
+        "repeat": -1,
+        "alternate": true
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "ok",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "an `expr` with a comparison",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "expr": "n + 1",
+        "gt": 1,
+        "border_color": "warn"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "ok",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "a count and its own `from`",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "$": "on",
+        "repeat": 3,
+        "background_color": {
+         "from": "ok",
+         "to": "danger"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "ok",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "a class's looks, pressed and checked",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "id": "b",
+      "class": "k",
+      "on": {
+       "tap": "b.go"
+      }
+     }
+    ]
+   },
+   "classes": {
+    "k": {
+     "while": [
+      {
+       "state": "pressed",
+       "background_color": "surface_3"
+      },
+      {
+       "state": "checked",
+       "color": "on_accent",
+       "duration": 120
+      }
+     ]
+    }
+   }
+  },
+  "expect": "ok",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "an image turns by its own rotation: no layer",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "image",
+      "src": "play",
+      "alt": "p",
+      "while": [
+       {
+        "$": "on",
+        "rotate": {
+         "from": 0,
+         "to": 360
+        },
+        "duration": 1000,
+        "repeat": -1,
+        "alternate": false
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "ok",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "a polygon turns through its points",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "polygon",
+      "width": "10mm",
+      "height": "10mm",
+      "points": [
+       [
+        50,
+        0
+       ],
+       [
+        100,
+        100
+       ],
+       [
+        0,
+        100
+       ]
+      ],
+      "while": [
+       {
+        "$": "on",
+        "rotate": 45
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "ok",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "a tap's one-shot beside its emit",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "id": "b",
+      "on": {
+       "tap": {
+        "emit": "b.go",
+        "background_color": "danger",
+        "duration": 150
+       }
+      },
+      "while": [
+       {
+        "state": "pressed",
+        "background_color": "surface_3"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "ok",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "a hold's one-shot",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "id": "b",
+      "on": {
+       "hold": {
+        "emit": "b.go",
+        "border_color": "accent",
+        "repeat": 2
+       }
+      },
+      "while": [
+       {
+        "state": "pressed",
+        "background_color": "surface_3"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "ok",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "a watched change, up",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "on": {
+       "change": {
+        "$": "v",
+        "direction": "up",
+        "background_color": "accent"
+       }
+      }
+     }
+    ]
+   }
+  },
+  "expect": "ok",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "two conditions in one entry",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "state": "pressed",
+        "$": "on",
+        "color": "fg"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "schema",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "an entry with no condition",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "color": "fg"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "schema",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "a look that relays out: width",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "$": "on",
+        "width": "5mm"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "schema",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "translate_x is no look",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "$": "on",
+        "translate_x": 4
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "schema",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "a repeat that is a word",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "$": "on",
+        "color": "fg",
+        "repeat": "alternate"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "schema",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "a repeat of 0",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "$": "on",
+        "color": "fg",
+        "repeat": 0
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "schema",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "-1 on a one-shot: nothing would stop it",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "id": "b",
+      "on": {
+       "tap": {
+        "emit": "b.go",
+        "color": "fg",
+        "repeat": -1
+       }
+      },
+      "while": [
+       {
+        "state": "pressed",
+        "background_color": "surface_3"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "schema",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "a duration past ease_cap_ms",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "$": "on",
+        "color": "fg",
+        "duration": 2001
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "schema",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "a state that is not one of the five",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "state": "hovered",
+        "color": "fg"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "schema",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "`while` inside `when`",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "class": "k"
+     }
+    ]
+   },
+   "classes": {
+    "k": {
+     "when": {
+      "wide": {
+       "while": [
+        {
+         "$": "on",
+         "color": "fg"
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  "expect": "schema",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "a colour look given a number",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "$": "on",
+        "background_color": 4
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "schema",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "`states` is retired",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "class": "k"
+     }
+    ]
+   },
+   "classes": {
+    "k": {
+     "states": {
+      "pressed": {
+       "color": "fg"
+      }
+     }
+    }
+   }
+  },
+  "expect": "schema",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "`animate` is retired",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "animate": [
+       {
+        "while": {
+         "$": "on"
+        },
+        "property": "color",
+        "to": "fg"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "schema",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "an expression that does not parse",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "expr": "on +",
+        "color": "fg"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "schema",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "a condition on an undeclared key",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "$": "nope",
+        "color": "fg"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "binding",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "a watched change of an undeclared key",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "on": {
+       "change": {
+        "$": "nope",
+        "color": "fg"
+       }
+      }
+     }
+    ]
+   }
+  },
+  "expect": "binding",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "a watched change with an emit",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "on": {
+       "change": {
+        "$": "v",
+        "emit": "x.y",
+        "color": "fg"
+       }
+      }
+     }
+    ]
+   }
+  },
+  "expect": "while",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "one condition twice",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "$": "on",
+        "color": "fg"
+       },
+       {
+        "$": "on",
+        "border_color": "warn"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "warn",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "`from` on a held look",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "$": "on",
+        "color": {
+         "from": "ok",
+         "to": "fg"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "warn",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "`alternate` with no repeat",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "$": "on",
+        "color": "fg",
+        "alternate": true
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "warn",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "`opacity` draws through a layer",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "$": "on",
+        "opacity": 40
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "warn",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "`scale` on a box draws through a layer",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "while": [
+       {
+        "$": "on",
+        "scale": 92
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "warn",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "`direction` with nothing watched",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "id": "b",
+      "on": {
+       "tap": {
+        "emit": "b.go",
+        "direction": "up",
+        "color": "fg"
+       }
+      },
+      "while": [
+       {
+        "state": "pressed",
+        "background_color": "surface_3"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "schema",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "a tap target with no pressed look",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "box",
+      "width": "10mm",
+      "height": "10mm",
+      "style": {
+       "background_color": "surface_2"
+      },
+      "id": "b",
+      "on": {
+       "tap": "b.go"
+      }
+     }
+    ]
+   }
+  },
+  "expect": "warn",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "a turning glyph past 32 px",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "label",
+      "text": "x",
+      "style": {
+       "font": "display"
+      },
+      "while": [
+       {
+        "$": "on",
+        "rotate": 360,
+        "repeat": -1
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "warn",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "twelve turning glyph layers past the CPU budget",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "label",
+      "text": "x",
+      "style": {
+       "font": "icon"
+      },
+      "while": [
+       {
+        "$": "on",
+        "rotate": 360,
+        "repeat": -1
+       }
+      ]
+     },
+     {
+      "type": "label",
+      "text": "x",
+      "style": {
+       "font": "icon"
+      },
+      "while": [
+       {
+        "$": "on",
+        "rotate": 360,
+        "repeat": -1
+       }
+      ]
+     },
+     {
+      "type": "label",
+      "text": "x",
+      "style": {
+       "font": "icon"
+      },
+      "while": [
+       {
+        "$": "on",
+        "rotate": 360,
+        "repeat": -1
+       }
+      ]
+     },
+     {
+      "type": "label",
+      "text": "x",
+      "style": {
+       "font": "icon"
+      },
+      "while": [
+       {
+        "$": "on",
+        "rotate": 360,
+        "repeat": -1
+       }
+      ]
+     },
+     {
+      "type": "label",
+      "text": "x",
+      "style": {
+       "font": "icon"
+      },
+      "while": [
+       {
+        "$": "on",
+        "rotate": 360,
+        "repeat": -1
+       }
+      ]
+     },
+     {
+      "type": "label",
+      "text": "x",
+      "style": {
+       "font": "icon"
+      },
+      "while": [
+       {
+        "$": "on",
+        "rotate": 360,
+        "repeat": -1
+       }
+      ]
+     },
+     {
+      "type": "label",
+      "text": "x",
+      "style": {
+       "font": "icon"
+      },
+      "while": [
+       {
+        "$": "on",
+        "rotate": 360,
+        "repeat": -1
+       }
+      ]
+     },
+     {
+      "type": "label",
+      "text": "x",
+      "style": {
+       "font": "icon"
+      },
+      "while": [
+       {
+        "$": "on",
+        "rotate": 360,
+        "repeat": -1
+       }
+      ]
+     },
+     {
+      "type": "label",
+      "text": "x",
+      "style": {
+       "font": "icon"
+      },
+      "while": [
+       {
+        "$": "on",
+        "rotate": 360,
+        "repeat": -1
+       }
+      ]
+     },
+     {
+      "type": "label",
+      "text": "x",
+      "style": {
+       "font": "icon"
+      },
+      "while": [
+       {
+        "$": "on",
+        "rotate": 360,
+        "repeat": -1
+       }
+      ]
+     },
+     {
+      "type": "label",
+      "text": "x",
+      "style": {
+       "font": "icon"
+      },
+      "while": [
+       {
+        "$": "on",
+        "rotate": 360,
+        "repeat": -1
+       }
+      ]
+     },
+     {
+      "type": "label",
+      "text": "x",
+      "style": {
+       "font": "icon"
+      },
+      "while": [
+       {
+        "$": "on",
+        "rotate": 360,
+        "repeat": -1
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "warn",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "seven turning glyph layers inside it",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "label",
+      "text": "x",
+      "style": {
+       "font": "icon"
+      },
+      "while": [
+       {
+        "$": "on",
+        "rotate": 360,
+        "repeat": -1
+       }
+      ]
+     },
+     {
+      "type": "label",
+      "text": "x",
+      "style": {
+       "font": "icon"
+      },
+      "while": [
+       {
+        "$": "on",
+        "rotate": 360,
+        "repeat": -1
+       }
+      ]
+     },
+     {
+      "type": "label",
+      "text": "x",
+      "style": {
+       "font": "icon"
+      },
+      "while": [
+       {
+        "$": "on",
+        "rotate": 360,
+        "repeat": -1
+       }
+      ]
+     },
+     {
+      "type": "label",
+      "text": "x",
+      "style": {
+       "font": "icon"
+      },
+      "while": [
+       {
+        "$": "on",
+        "rotate": 360,
+        "repeat": -1
+       }
+      ]
+     },
+     {
+      "type": "label",
+      "text": "x",
+      "style": {
+       "font": "icon"
+      },
+      "while": [
+       {
+        "$": "on",
+        "rotate": 360,
+        "repeat": -1
+       }
+      ]
+     },
+     {
+      "type": "label",
+      "text": "x",
+      "style": {
+       "font": "icon"
+      },
+      "while": [
+       {
+        "$": "on",
+        "rotate": 360,
+        "repeat": -1
+       }
+      ]
+     },
+     {
+      "type": "label",
+      "text": "x",
+      "style": {
+       "font": "icon"
+      },
+      "while": [
+       {
+        "$": "on",
+        "rotate": 360,
+        "repeat": -1
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "warn",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ }
+]

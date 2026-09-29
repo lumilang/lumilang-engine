@@ -24,7 +24,7 @@ this and see what it looks like".
   frozen percentage.
 - `button-compare/` — the native `button` beside one composed from `row` +
   `label`, at rest, held (`press`: render.sh holds those ids down), checked
-  and disabled: a class's `states` (UI-54) and a bound `checked` (UI-56),
+  and disabled: a class's `while` looks (UI-66) and a bound `checked` (UI-56),
   with the LVGL pool per button measured in `NOTES.md` (#887). The docs
   page lets a reader press both.
 - `scale-gauge/` — a `scale` node in `horizontal_bottom` mode: graduated
@@ -132,7 +132,7 @@ this and see what it looks like".
 - `slider/` — a volume slider from three boxes: `drag.x` on the track
   writes `vol` on the panel as the finger moves (UI-57), a fill sized
   `vol * 1%` (UI-55) and a thumb placed with `at` follow, the thumb lights
-  through `states.dragging`, and `on.drag_end` reports the snapped value.
+  through a `{"state": "dragging"}` look, and `on.drag_end` reports the snapped value.
 - `level/` — a vertical tank level: `drag.y` growing `to_top`, the water a
   percentage height stood on the floor with `at`.
 - `xy-pad/` — a camera aim pad: `drag.x` and `drag.y` write `pan` and `tilt`
@@ -141,11 +141,11 @@ this and see what it looks like".
   onto 16-30 °C in 0.5 steps, the ring an `arc`, the dot's `at` the inverse
   mapping, a dead zone at the centre; + and - keys whose `set` computes
   `clamp(sp ± 0.5, 16, 30)` on the panel, an `emit` beside it reporting the
-  value, and a `states.pressed` look.
+  value, and a `{"state": "pressed"}` look.
 - `mixer/` — a mixing desk's EQ knob and channel fader: `drag.angle` over
   300 degrees onto -12..+12 dB in 0.5 steps, read by an indicator `line`
   whose `rotate` binds the value, and `drag.y` placing a fader cap with
-  `at`; both light through `states.dragging` and emit on `on.drag_end`.
+  `at`; both light through a `{"state": "dragging"}` look and emit on `on.drag_end`.
   The LED meter beside the fader is `_meter.py`'s `vu_meter` component,
   the one audio_mixer's strips show: one `shapes` group of ten cells whose
   level reads `tick`, `rand` and the fader's own key, so it moves with no

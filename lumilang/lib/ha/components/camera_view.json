@@ -37,7 +37,7 @@
         "height": "fill",
         "style": {
           "border_radius": "2mm",
-          "states": { "pressed": { "background_color": "surface_2" } }
+          "while": [{ "state": "pressed", "background_color": "surface_2" }]
         },
         "children": [
           {

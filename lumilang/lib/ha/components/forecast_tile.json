@@ -16,7 +16,7 @@
             "type": "row",
             "class": "ico",
             "checked": true,
-            "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+            "style": { "while": [{ "state": "checked", "background_color": { "param": "tone" } }] },
             "children": [
               { "type": "image", "src": { "param": "icon" }, "alt": "icon", "tint": "bg" }
             ]

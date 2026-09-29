@@ -1,0 +1,375 @@
+#!/usr/bin/env python3
+# @req UI-66
+"""A node's `while` looks at their edges: lists, native controls, drops, keys, clock wrap and cost.
+
+    python3 lumilang/test_while_edges.py [--keep DIR] [--print] [--san]
+
+The #1167 review's cases, each drawn by render_harness and read back off
+pixels, beside lumilang/test_while.py's frame-by-frame semantics: an `each`
+item's looks, and across a rebuild; a native button's pressed look over its
+own pressed style, and its rest look after; a counted or looping entry
+dropped with no replay; a property's own pass duration; keys by the whole
+repeat path; the millisecond tick's 32-bit wrap; 40 pressable tiles' heap and
+per-frame visits (@@LOOKS), idle against moving.
+Needs `python3 lumilang/render_harness/build.py` (and `--sanitize` for --san).
+"""
+import argparse
+import re
+import sys
+import tempfile
+from pathlib import Path
+
+import test_while as tw
+from test_while import PULSE, Run, between, box_doc, fail, frac, near
+
+EPOCH = 4294966296   # 1000 ms short of the 32-bit millisecond wrap
+ROW_Y = (30, 95)     # inside the first and second `each` items (8 mm tall, 2 mm apart, 3 mm in)
+
+
+def list_doc(look):
+    look = [dict(e, **{"$": "." + e["$"]}) for e in look]   # an item's own field
+    item = {"type": "box", "id": "it", "width": "20mm", "height": "8mm",
+            "style": {"background_color": "surface_2"}, "while": look}
+    lst = {"type": "col", "id": "l", "width": "fill", "height": "fill", "gap": "2mm", "each": {"$": "rooms"},
+           "children": [item]}
+    return {"lumilang": 1, "id": "list", "root": {"type": "col", "padding": "3mm", "width": "fill", "height": "fill",
+                                               "children": [lst]}}
+
+
+def check_items(r, c):
+    """An `each` item's looks: its own item's state, moving, and carried across the rebuild a state change makes."""
+    base, red = c["surface_2"], c["danger"]
+    held = [{"$": "on", "background_color": "danger", "duration": 400, "timing_function": "linear"}]
+    two = r.state("i2", {"rooms": [{"on": 1}, {"on": 0}]})
+    got = [r.px(list_doc(held), "--state", two, "--tick", 0, at=(40, y)) for y in ROW_Y]
+    if not near(got[0], red) or not near(got[1], base):
+        fail(f"items: each item draws its own item's look at once: {got}")
+    mid = r.px(list_doc(PULSE), "--state", r.state("i1", {"rooms": [{"on": 1}]}), "--tick", 200, at=(40, 30))
+    if not between(mid, base, red):
+        fail(f"items: an item's loop moves: {mid}")
+    flip = r.state("iflip", [{"rooms": [{"on": 0}]}, {"rooms": [{"on": 1}]}])
+    at = r.px(list_doc(held), "--state", flip, "--step-ms", 100, "--tick", 300, at=(40, 30))
+    if abs(frac(at, base, red) - 0.5) > 0.12:
+        fail(f"items: an item's look moves in across the rebuild the change made, half way at 200 of 400 ms: {at}")
+
+
+def check_native_pressed(r, c):
+    """A button's pressed look beats its own pressed style; released, it is back at its rest look, not the pressed one."""
+    look = [{"state": "pressed", "background_color": "danger", "background_opacity": 100, "duration": 0}]
+    btn = {"type": "button", "id": "bt", "text": "", "width": "20mm", "height": "10mm", "on": {"tap": "bt.go"}}
+    doc = box_doc(children=[dict(btn, **{"while": look})])
+    plain = box_doc(children=[btn])
+    at = (60, 170)   # inside the button, below the box
+    rest = r.px(plain, "--tick", 400, at=at)
+    pressed = r.px(plain, "--press", "bt", "--tick", 10, at=at)
+    got = r.px(doc, "--press", "bt", "--tick", 10, at=at)
+    if not near(got, c["danger"]):
+        fail(f"native pressed: the look, not the button's pressed surface {pressed}: {got}")
+    back = r.px(doc, "--press", "bt", "--release", 100, "--tick", 800, at=at)
+    if not near(back, rest, 3):
+        fail(f"native pressed: pressed from the first frame and released, the button's rest look {rest}: {back}")
+
+
+def check_drops(r, c):
+    """A finished count or a loop dropped: back from where it is, never a replayed pass."""
+    base, red = c["surface_2"], c["danger"]
+    check_counted_drops(r, base, red)
+    for at_ms, want in ((800, base), (400, None)):
+        steps = [{"on": 1}] * (at_ms // 100) + [{"on": 0}]
+        s = r.state(f"d-loop{at_ms}", steps)
+        got = [r.px(box_doc(PULSE), "--state", s, "--step-ms", 100, "--tick", at_ms + d) for d in (5, 200, 450)]
+        if want and not all(near(g, base) for g in got):
+            fail(f"drops: a loop dropped at a cycle's end ({at_ms} ms) stays at rest, no replay: {got}")
+        if not want and not (near(got[0], red) and between(got[1], base, red) and near(got[2], base)):
+            fail(f"drops: a loop dropped at `to` ({at_ms} ms) runs back once over its pass: {got}")
+
+
+def check_counted_drops(r, base, red):
+    """A finished round trip stays where it ended; a held count runs straight back over one pass."""
+    trip = [{"$": "on", "background_color": "danger", "duration": 200, "timing_function": "linear", "repeat": 1,
+             "alternate": True}]
+    drop = r.state("d-trip", [{"on": 1}] * 6 + [{"on": 0}])   # the round trip ended at 400; dropped at 600
+    got = [r.px(box_doc(trip), "--state", drop, "--step-ms", 100, "--tick", t) for t in (620, 700, 800)]
+    if not all(near(g, base) for g in got):
+        fail(f"drops: a finished round trip dropped stays where it ended, no dip: {got}")
+    three = [{"$": "on", "background_color": "danger", "duration": 200, "timing_function": "linear", "repeat": 3}]
+    drop = r.state("d-three", [{"on": 1}] * 8 + [{"on": 0}])   # held from 600; dropped at 800
+    got = [r.px(box_doc(three), "--state", drop, "--step-ms", 100, "--tick", t) for t in (850, 900, 950, 1050)]
+    fr = [frac(g, base, red) for g in got]
+    if not (fr[0] > fr[1] > fr[2] and near(got[3], base)) or fr[0] < 0.6:
+        fail(f"drops: a held count dropped runs straight back over one pass, no replay: {fr}")
+
+
+def check_pass_duration(r, c):
+    """A property's own `duration` times its passes: a 200 ms colour in a 400 ms entry turns at 200."""
+    base, red = c["surface_2"], c["danger"]
+    look = [{"$": "on", "background_color": {"to": "danger", "duration": 200}, "duration": 400,
+             "timing_function": "linear", "repeat": -1}]
+    on = r.state("pd", {"on": 1})
+    got = {t: r.px(box_doc(look), "--state", on, "--tick", t) for t in (100, 200, 400)}
+    if abs(frac(got[100], base, red) - 0.5) > 0.12 or not near(got[200], red) or not near(got[400], base):
+        fail(f"pass duration: 200 ms passes, not the entry's 400: {got}")
+
+
+def keypad_doc():
+    key = {"type": "box", "id": "k", "width": "6mm", "height": "6mm", "style": {"background_color": "surface_2"},
+           "on": {"tap": {"emit": "k.go", "background_color": "danger", "duration": 400, "timing_function": "linear"}}}
+    return {"lumilang": 1, "id": "keys", "root": {"type": "col", "width": "fill", "height": "fill", "padding": "3mm",
+                                               "gap": "1mm", "children": [
+        {"type": "row", "width": "fill", "height": "6mm", "gap": "1mm", "children": [{"type": "repeat", "count": 3, "children": [key]}]},
+        {"type": "label", "text": "x", "hidden": {"$": "gone"}}]}}
+
+
+def check_keys(r):
+    """Keys by instance: a key's motion carried across a rebuild lands on that key, not its siblings."""
+    rb = r.state("k-rb", [{"gone": 0}, {"gone": 1}])
+    same = r.state("k-same", [{"gone": 0}, {"gone": 0}])
+    a = r.png(keypad_doc(), "--state", rb, "--step-ms", 150, "--tap", "k_1@100", "--tick", 300)
+    b = r.png(keypad_doc(), "--state", same, "--step-ms", 150, "--tap", "k_1@100", "--tick", 300)
+    if not (a and b):
+        return
+    if (r.builds(keypad_doc(), "--state", rb, "--step-ms", 150, "--tick", 300) or 0) < 2:
+        fail("keys: the `hidden` flip did build again (the check would prove nothing)")
+    pa, pb = tw.read_png(a)[2], tw.read_png(b)[2]
+    keys = [(30 + 41 * i, 30) for i in range(3)]
+    got = [tuple(pa[y][x * 3:x * 3 + 3]) for x, y in keys]
+    want = [tuple(pb[y][x * 3:x * 3 + 3]) for x, y in keys]
+    if got != want or near(want[1], want[0], 20):
+        fail(f"keys: three keys across a rebuild, the tapped one mid-motion and the others at rest: {got} {want}")
+
+
+def check_wrap(r):
+    """Across the millisecond tick's 32-bit wrap a loop and a move draw what they draw anywhere else."""
+    late = r.state("w-late", [{"on": 0}] * 9 + [{"on": 1}])   # on at 900: moving across the wrap at 1000
+    for t in (0, 600, 1100, 1300, 1700):
+        a = r.png(box_doc(PULSE), "--state", r.state("w-on", {"on": 1}), "--epoch", EPOCH, "--tick", t)
+        b = r.png(box_doc(PULSE), "--state", r.state("w-on", {"on": 1}), "--tick", t)
+        if a and b and a.read_bytes() != b.read_bytes():
+            fail(f"wrap: a loop across the wrap draws its frame at {t} ms as it does elsewhere")
+    held = [{"$": "on", "background_color": "danger", "duration": 400, "timing_function": "linear"}]
+    for t in (1100, 1500):
+        a = r.png(box_doc(held), "--state", late, "--step-ms", 100, "--epoch", EPOCH, "--tick", t)
+        b = r.png(box_doc(held), "--state", late, "--step-ms", 100, "--tick", t)
+        if a and b and a.read_bytes() != b.read_bytes():
+            fail(f"wrap: a move across the wrap draws its frame at {t} ms as it does elsewhere")
+
+
+def tiles_doc(looks):
+    tile = lambda i: {"type": "box", "id": f"t{i}", "width": "6mm", "height": "6mm", "on": {"tap": f"t{i}.go"},
+                      "style": {"background_color": "surface_2"}, "while": looks}
+    return {"lumilang": 1, "id": "tiles", "root": {"type": "row", "wrap": True, "padding": "1mm", "gap": "1mm",
+                                                "children": [tile(i) for i in range(40)]}}
+
+
+def looks_of(r, doc, *argv):
+    r.png(doc, *argv, "--looks")
+    m = re.search(r"@@LOOKS nodes=(\d+) bytes=(\d+) moving=(\d+) frames=(\d+) visits=(\d+)", r.err)
+    return dict(zip(("nodes", "bytes", "moving", "frames", "visits"), map(int, m.groups()))) if m else None
+
+
+def check_cost(r, show):
+    """40 pressable tiles: the heap their looks hold, and the frames' visits idle, one pressed, and all moving."""
+    press = [{"state": "pressed", "scale": {"to": 96, "duration": 0}, "background_color": "surface_3"}]
+    idle = looks_of(r, tiles_doc(press), "--tick", 2000)
+    one = looks_of(r, tiles_doc(press), "--press", "t0", "--release", 100, "--tick", 400)
+    loops = looks_of(r, tiles_doc(PULSE), "--state", r.state("c-on", {"on": 1}), "--tick", 400)
+    if not (idle and one and loops):
+        fail(f"cost: no @@LOOKS from render_harness --looks: {r.err.strip()[-200:]}")
+        return
+    print(f"cost: 40 pressable tiles hold {idle['bytes']} B of looks ({idle['bytes'] // 40} B a tile); "
+          f"idle {idle['frames']} frames, one press {one['visits']} visits in {one['frames']} frames, "
+          f"40 loops {loops['visits']} visits in {loops['frames']} frames")
+    cost_bounds(idle, one, loops)
+
+
+def cost_bounds(idle, one, loops):
+    """The claims UI-66 makes: a bounded block a tile, no frame at rest, a frame visits only what moves."""
+    if idle["nodes"] != 40 or idle["bytes"] > 40 * 400:
+        fail(f"cost: 40 tiles, at most 400 B of looks a tile: {idle}")
+    if idle["frames"] > 1 or idle["moving"]:
+        fail(f"cost: at rest the looks draw no frame: {idle}")
+    if one["visits"] > one["frames"] + 1:
+        fail(f"cost: a press visits its one tile a frame, never the other 39: {one}")
+    if loops["visits"] < 40 * (loops["frames"] - 1):
+        fail(f"cost: 40 loops, 40 visits a frame: {loops}")
+
+
+def check_grey_drop():
+    """Grey snaps a counted entry off as it snapped it on."""
+    sys.path.insert(0, str(tw.ROOT / "plugin" / "host" / "render"))
+    from render_test_util import clock_faces_render_binary, render_raw  # noqa: E402
+    import json
+    import os
+    exe = clock_faces_render_binary(tw.ROOT, f"{tw.W}x{tw.H}")
+    tmp = Path(tempfile.mkdtemp())
+    counted = [{"$": "on", "background_color": "danger", "duration": 400, "repeat": 2}]
+    paths = {}
+    for name, d in (("counted", box_doc(counted)), ("plain", box_doc())):
+        paths[name] = tmp / f"{name}.lumi.json"
+        paths[name].write_text(json.dumps(d))
+    os.environ["LUMILANG_THEME_DISPLAY"] = "grey"
+    try:
+        plain = render_raw(exe, tmp, "g-plain", paths["plain"], tw.W, tw.H, ["--tick", "100"])
+        got = render_raw(exe, tmp, "g-drop", paths["counted"], tw.W, tw.H,
+                         ["--state", '{"on":1}', "--again-state", '{"on":0}', "--tick", "10"])
+        if got != plain:
+            fail("grey: a counted entry dropped snaps off at once")
+    finally:
+        os.environ.pop("LUMILANG_THEME_DISPLAY", None)
+
+
+def check_own_phase(r, c):
+    """#1167 verification 1: a property keeps its own phase in its own cycle - no jump when its entry's cycle wraps."""
+    base, red = c["surface_2"], c["danger"]
+    look = [{"$": "on", "background_color": {"to": "danger", "duration": 200}, "border_radius": "1mm", "duration": 300,
+             "timing_function": "linear", "repeat": -1}]
+    on = r.state("ph", {"on": 1})
+    got = [r.px(box_doc(look), "--state", on, "--tick", t) for t in (50, 450, 850, 1250, 1650)]
+    if not all(near(g, got[0], 4) for g in got) or not between(got[0], base, red):
+        fail(f"own phase: a 200 ms colour in a 300 ms loop is the same every 400 ms, across the entry's wrap: {got}")
+    drop = r.state("ph-drop", [{"on": 1}] * 7 + [{"on": 0}])   # dropped at 700: the colour 300 ms into its 400 ms cycle
+    back = [r.px(box_doc(look), "--state", drop, "--step-ms", 100, "--tick", t) for t in (700, 750, 1100)]
+    if not near(back[0], r.px(box_doc(look), "--state", on, "--tick", 700), 4) or not near(back[2], base):
+        fail(f"own phase: dropped at 700 ms it leaves from its own phase, not the entry's: {back}")
+
+
+def check_snap(r, c):
+    """#1167 verification 2: `duration: 0` inside a loop snaps - it holds `to` while its entry holds."""
+    look = [{"$": "on", "background_color": {"to": "danger", "duration": 0}, "border_radius": "2mm", "duration": 400,
+             "repeat": -1}]
+    on = r.state("sn", {"on": 1})
+    got = [r.px(box_doc(look), "--state", on, "--tick", t) for t in (0, 101, 237, 399, 810)]
+    if not all(near(g, c["danger"]) for g in got):
+        fail(f"snap: a duration of 0 in a loop holds `to`, never a 1 ms pass: {got}")
+
+
+def button_doc(look, checked):
+    btn = {"type": "button", "id": "bt", "text": "", "width": "20mm", "height": "10mm", "on": {"tap": "bt.go"},
+           "checked": checked}
+    if look:
+        btn["while"] = look
+    return {"lumilang": 1, "id": "btn", "root": {"type": "col", "padding": "3mm", "children": [btn]}}
+
+
+def check_checked_base(r, c):
+    """#1167 verification 3: a checked button's look moves back to its checked surface, not the unchecked one."""
+    at = (60, 40)
+    look = [{"$": "hot", "background_color": "danger", "duration": 400, "timing_function": "linear"}]
+    checked = r.px(button_doc(None, {"$": "c"}), "--state", r.state("cb1", {"c": 1}), "--tick", 800, at=at)
+    unchecked = r.px(button_doc(None, {"$": "c"}), "--state", r.state("cb0", {"c": 0}), "--tick", 800, at=at)
+    if near(checked, unchecked, 8):
+        fail(f"checked base: a checked button draws as an unchecked one - the check would prove nothing: {checked}")
+        return
+    drop = r.state("cb-drop", [{"hot": 1, "c": 1}, {"hot": 0, "c": 1}])
+    mid = r.px(button_doc(look, {"$": "c"}), "--state", drop, "--step-ms", 100, "--tick", 300, at=at)
+    end = r.px(button_doc(look, {"$": "c"}), "--state", drop, "--step-ms", 100, "--tick", 800, at=at)
+    if not near(end, checked, 4) or abs(frac(mid, c["danger"], checked) - 0.5) > 0.15:
+        fail(f"checked base: the look leaves toward the checked surface {checked} and settles on it: {mid} {end}")
+
+
+def check_live_press(r, c):
+    """#1167 verification 4: a finger on a native button after it is built - the look on the first pressed frame, over the
+    theme's own ~80 ms fade (LVGL ends a transition on a property when a local style sets it: a guard, not a fix)."""
+    at = (60, 40)
+    look = [{"state": "pressed", "background_color": "danger", "duration": 0}]
+    doc = button_doc(look, 0)
+    got = [r.px(doc, "--down", "bt@100", "--tick", t, at=at) for t in (116, 132, 164, 400)]
+    if not all(near(g, c["danger"], 6) for g in got):
+        fail(f"live press: a finger down at 100 ms, the pressed look from its first frame, over the theme's fade: {got}")
+
+
+def check_from_boundary(r, c):
+    """#1167 verification 6: a loop with its own `from`, dropped at a cycle's end, moves back from `from` - no snap."""
+    base, green = c["surface_2"], c["ok"]
+    look = [{"$": "on", "background_color": {"from": "ok", "to": "danger"}, "duration": 400, "timing_function": "linear",
+             "repeat": -1}]
+    drop = r.state("fb", [{"on": 1}] * 8 + [{"on": 0}])   # dropped at 800: the end of a cycle, at `from`
+    got = {t: r.px(box_doc(look), "--state", drop, "--step-ms", 100, "--tick", t) for t in (805, 1000, 1400)}
+    if not near(got[805], green, 8) or not between(got[1000], base, green) or not near(got[1400], base):
+        fail(f"from at a boundary: it leaves `from` for the look beneath over a pass, never a snap: {got}")
+
+
+def check_pick_scale(r):
+    """#1167 verification 7: a picked image's fade-through keeps its `scale` look, and settles back onto it."""
+    img = lambda: {"type": "image", "id": "i", "alt": "x", "width": "12mm", "height": "12mm",
+                   "src": {"$": "on", "then": "pause", "else": "play"},
+                   "while": [{"$": "big", "scale": 150, "duration": 0}]}
+    doc = {"lumilang": 1, "id": "pk", "root": {"type": "col", "padding": "6mm", "children": [img()]}}
+    flip = r.state("pk", [{"on": 0, "big": 1}, {"on": 1, "big": 1}])
+    a = r.png(doc, "--state", flip, "--step-ms", 100, "--tick", 800)
+    b = r.png(doc, "--state", r.state("pk1", {"on": 1, "big": 1}), "--tick", 800)
+    if a and b and a.read_bytes() != b.read_bytes():
+        fail("pick and scale: after the fade-through the image is at its look's 150 %, as if it had never flipped")
+
+
+def check_class_swap(r, c):
+    """#1167 verification 8: a class swapping looks across a rebuild draws the new class's look, not the old one's tracks."""
+    doc = box_doc(extra={"class": [{"expr": "mode == 1", "then": "a", "else": "b"}]})
+    doc["root"]["children"][0]["style"]["border_width"] = "1mm"
+    doc["classes"] = {"a": {"while": [{"$": "on", "background_color": "danger", "duration": 400}]},
+                      "b": {"while": [{"$": "on", "border_color": "danger", "duration": 400}]}}
+    swap = r.state("cs", [{"mode": 1, "on": 1}, {"mode": 0, "on": 1}])
+    fill = r.px(doc, "--state", swap, "--step-ms", 100, "--tick", 150)
+    edge = r.px(doc, "--state", swap, "--step-ms", 100, "--tick", 150, at=(19, 40))
+    if not near(fill, c["surface_2"]) or not near(edge, c["danger"], 8):
+        fail(f"class swap: class b's border look, not class a's fill carried over it: fill {fill}, border {edge}")
+
+
+def check_states_named(r):
+    """HA's tiles.py still sends `states` to a panel that draws `while`: rendered, and every `states` named, never refused (SPEC 10)."""
+    doc = box_doc(extra={"class": "old", "style": {"states": {"checked": {"background_color": "accent"}}}})
+    doc["classes"] = {"old": {"border_radius": "1mm", "states": {"pressed": {"background_color": "surface_3"}}}}
+    if not r.png(doc, "--tick", 100):
+        fail("states: a document with `states` still renders")
+        return
+    named = [ln for ln in r.err.splitlines() if "'states'" in ln and "not read" in ln]
+    if len(named) < 2:
+        fail(f"states: a class's and an inline style's `states` are each named, not read: {named}")
+
+def check_caps():
+    """The panel announces `while`: display-fleet-ha sends a `while` look only to a panel that draws it."""
+    root = tw.ROOT
+    header = (root / "panel" / "main" / "lumilang_caps.h").read_text()
+    js = next((ln for ln in (root / "tools" / "websim" / "panel.js").read_text().splitlines() if "LUMILANG_CAPS" in ln), "")
+    if '\\"while\\"' not in header or '"while"' not in js:
+        fail("caps: the announced LUMILANG_CAPS (lumilang_caps.h, panel.js) name `while`")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--keep", metavar="DIR", help="leave the PNGs in DIR")
+    ap.add_argument("--print", action="store_true", help="print the sampled pixels")
+    ap.add_argument("--san", action="store_true", help="run render_harness-san (build.py --sanitize): ASan+UBSan")
+    args = ap.parse_args()
+    if args.san:
+        tw.BIN = tw.BIN.with_name("render_harness-san")
+    if not tw.BIN.exists():
+        print(f"test_while_edges: {tw.BIN} is not built - run python3 lumilang/render_harness/build.py")
+        return 1
+    tmp = Path(args.keep or tempfile.mkdtemp())
+    tmp.mkdir(parents=True, exist_ok=True)
+    r = Run(tmp)
+    c = tw.fills(r)
+    check_items(r, c)
+    check_native_pressed(r, c)
+    check_drops(r, c)
+    check_pass_duration(r, c)
+    check_keys(r)
+    check_wrap(r)
+    check_cost(r, args.print)
+    check_grey_drop()
+    check_own_phase(r, c)
+    check_snap(r, c)
+    check_checked_base(r, c)
+    check_live_press(r, c)
+    check_from_boundary(r, c)
+    check_pick_scale(r)
+    check_class_swap(r, c)
+    check_caps()
+    check_states_named(r)
+    print(f"test_while_edges: {'FAIL' if tw.FAILS else 'ok'} ({len(tw.FAILS)} failure(s))")
+    return 1 if tw.FAILS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

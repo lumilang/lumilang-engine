@@ -28,6 +28,7 @@
 #ifndef LUMILANG_LVGL_MOCK
 #include "draw/sw/lv_draw_sw_mask.h"
 #include "draw/sw/lv_draw_sw_mask_private.h"
+#include "core/lv_obj_private.h"   /* a look's base read at rest: lumilang_look.inc look_rest_prop() */
 #endif
 
 #include "theme/lumilang_fonts.h"
@@ -61,6 +62,9 @@ static const char *TAG = "lumilang";
 #include "lumilang_style.inc"
 #include "lumilang_action.inc"
 #include "lumilang_trigger.inc"
+#include "lumilang_look.inc"
+
+static int s_screen_builds;   /* lumilang_builds_debug() */
 #include "lumilang_virt.inc"
 #include "lumilang_build.inc"
 #include "lumilang_shapes.inc"
@@ -264,6 +268,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     esp_err_t fit = budget_check(p);
     if (fit != ESP_OK) {
         if (record) trig_stop();   /* the widgets may go; the memory stays with the screen that stays */
+        look_stop();
         return fit;
     }
     if (record) trig_begin(p->doc_fingerprint);
@@ -299,6 +304,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     lv_obj_t *built = lumiv_ok(root) ? build(&c, parent, root, FLOW_NONE) : NULL;
     s_ease_mode = EASE_READ;
     if (record) trig_end();
+    if (record) s_screen_builds++;
 
     /* A payload that produced no nodes is what a silently-rejected document
      * looks like; showing it would replace a working screen with a blank one.
@@ -308,6 +314,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
          * giving up must not be handed back with refreshing switched off.
          * @req DEV-9 */
         batch_end();
+        look_stop();
         return ESP_ERR_INVALID_RESPONSE;         /* refuse to show nothing */
     }
     if (with_layers) {
@@ -323,6 +330,9 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
         report->ignored_props++;
     }
     batch_end();
+    /* Every held look on at once off the committed styles, so a dump or still frame straight after shows it - a sheet's too. @req UI-66 */
+    look_first_frames(lv_tick_get());
+    look_stop();
     return ESP_OK;
 }
 
@@ -657,6 +667,27 @@ static void patch_text_value(lumip_entry_t *e, const ctx_t *c, lumiv_t v, int *m
         (*moved)++;
     }
 }
+/* A label's or an image's picked content that flipped: faded through in place, or cut to. @req UI-66 */
+static void patch_pick(lumip_entry_t *e, ctx_t *c, lumiv_t pick, int *moved)
+{
+    repeat_scope_t rs = entry_enter(e, c);
+    bool now = truthy(c, pick);
+    lumiv_t want = lumiv_get(pick, now ? LUMIK_THEN : LUMIK_ELSE);
+    int r = trig_pick_patch(e->obj, pick, now, want);
+    if (r < 0 && lv_obj_check_type(e->obj, &lv_image_class)) {
+        *moved += image_patch(e->obj, image_src(c, want), lumiv_none());
+    } else if (r < 0) {
+        char tb[LUMILANG_TEXT_MAX];
+        const char *str = label_text(c, want, lumiv_none(), tb, sizeof tb);
+        if (str && strcmp(lv_label_get_text(e->obj), str)) {
+            lv_label_set_text(e->obj, str);
+            (*moved)++;
+        }
+    }
+    *moved += r > 0;
+    repeat_scope_swap(c, &rs);
+}
+
 /* A scoped kind's bound() and truthy(), in its instance. @req UI-51 */
 static lumiv_t entry_bound(const lumip_entry_t *e, ctx_t *c, lumiv_t binding)
 {
@@ -717,6 +748,9 @@ static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
         break;
     case LUMIP_CHECKED:
         patch_state(e, LV_STATE_CHECKED, entry_truthy(e, c, binding), moved);
+        break;
+    case LUMIP_PICK:
+        patch_pick(e, c, binding, moved);
         break;
     default:
         patch_geometry(e, c, binding, moved);
@@ -818,12 +852,32 @@ int lumilang_fast_debug(int *eases)
     return s_lumip_describes_screen ? s_n_fp : -1;
 }
 
-/* Test-only (test_lumilang_algo): the tick the first animation memory entry
- * started at, and whether a build is open; -1 with no memory. @req UI-66 */
+/* Test-only (test_lumilang_algo): the tick the first running look's timeline started at, and whether a build is open; -1 with none. @req UI-66 */
 int32_t lumilang_trig_debug(bool *building)
 {
     *building = s_trig_building;
-    return s_n_trig_mem ? (int32_t) s_trig_mem[0].t0 : -1;
+    for (look_node_t *n = s_looks; n; n = n->next)
+        for (uint8_t k = 0; k < n->n; k++)
+            if (n->entry[k].tl.phase == LE_ON) return (int32_t) n->entry[k].tl.t0;
+    return -1;
+}
+
+/* Test-only (render_harness --looks): the looks' heap in bytes, their nodes, those moving, the frames drawn and nodes visited, the carry. @req UI-66 */
+size_t lumilang_looks_debug(int *nodes, int *moving, uint32_t *frames, uint32_t *visits, int *carried)
+{
+    *nodes = *moving = 0;
+    *carried = s_n_carry;
+    for (look_node_t *n = s_looks; n; n = n->next) (*nodes)++;
+    for (look_node_t *n = s_moving; n; n = n->next_moving) (*moving)++;
+    *frames = s_look_frames;
+    *visits = s_look_visits;
+    return s_look_bytes;
+}
+
+/* Test-only (render_harness --builds): how many times a screen was built, so a test can say a change was patched. @req UI-66 */
+int lumilang_builds_debug(void)
+{
+    return s_screen_builds;
 }
 
 /* Two parses of one state: the parser is deterministic, so equal text gives
@@ -1139,7 +1193,8 @@ static bool recolour(const recolour_t *r, lv_color_t *c)
     return false;
 }
 
-/* The colour properties build() writes, and the parts and states it writes them under. */
+/* The colour properties build() writes, and the parts and states it writes them under: a native control's own pressed and checked too. */
+static const lv_state_t RETHEME_STATE[] = { LV_STATE_DEFAULT, LV_STATE_PRESSED, LV_STATE_CHECKED };
 static const lv_style_prop_t RETHEME_PROP[] = {
     LV_STYLE_BG_COLOR, LV_STYLE_BG_GRAD_COLOR, LV_STYLE_BORDER_COLOR, LV_STYLE_OUTLINE_COLOR,
     LV_STYLE_SHADOW_COLOR, LV_STYLE_IMAGE_RECOLOR, LV_STYLE_LINE_COLOR, LV_STYLE_ARC_COLOR,
@@ -1152,8 +1207,8 @@ static const lv_part_t RETHEME_PART[] = {
 static void recolour_styles(lv_obj_t *o, const recolour_t *r)
 {
     for (unsigned p = 0; p < sizeof RETHEME_PART / sizeof RETHEME_PART[0]; p++) {
-        for (unsigned s = 0; s <= N_STATE_OF; s++) {
-            lv_style_selector_t sel = RETHEME_PART[p] | (s ? STATE_OF[s - 1].state : LV_STATE_DEFAULT);
+        for (unsigned s = 0; s < sizeof RETHEME_STATE / sizeof RETHEME_STATE[0]; s++) {
+            lv_style_selector_t sel = RETHEME_PART[p] | RETHEME_STATE[s];
             for (unsigned k = 0; k < sizeof RETHEME_PROP / sizeof RETHEME_PROP[0]; k++) {
                 lv_style_value_t v;
                 if (lv_obj_get_local_style_prop(o, RETHEME_PROP[k], &v, sel) == LV_STYLE_RES_FOUND &&
@@ -1181,6 +1236,29 @@ static void recolour_tree(lv_obj_t *o, const recolour_t *r)
     for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) recolour_tree(lv_obj_get_child(o, i), r);
 }
 
+/* A look's colours - what it moves to, from, and what it drew - as the glass's. @req UI-66 */
+static void recolour_looks(const recolour_t *r)
+{
+    for (look_node_t *n = s_looks; n; n = n->next) {
+        for (uint16_t i = 0; i < n->n; i++) {
+            for (uint8_t k = 0; k < n->entry[i].n_sets; k++) {
+                look_set_t *s = &n->set[n->entry[i].first_set + k];
+                if (!LOOK_OF[s->lp].colour) continue;
+                recolour(r, &s->to.color);
+                recolour(r, &s->from.color);
+            }
+        }
+        for (uint8_t i = 0; i < n->n_tracks; i++) {
+            look_track_t *t = &n->track[i];
+            if (!LOOK_OF[t->lp].colour) continue;
+            recolour(r, &t->base.color);
+            recolour(r, &t->paint.color);
+            recolour(r, &t->drawn.color);
+            recolour(r, &t->tw_from.color);
+        }
+    }
+}
+
 bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
 {
     /* Two tokens one colour before and two after cannot be told apart, nor a literal from a token. */
@@ -1195,6 +1273,8 @@ bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
     recolour_tree(lv_screen_active(), &r);
     recolour_tree(lv_layer_top(), &r);
     recolour_tree(lv_layer_sys(), &r);
+    recolour_looks(&r);
+    look_rewrite();   /* after the tree's styles: a look under a disabled or checked+pressed selector the tree does not rescan */
     lv_refr_now(NULL);
     return false;
 }

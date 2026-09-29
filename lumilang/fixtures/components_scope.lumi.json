@@ -13,11 +13,12 @@
     },
     "key": {
       "background_color": "surface_2",
-      "states": {
-        "pressed": {
+      "while": [
+        {
+          "state": "pressed",
           "background_color": "surface_3"
         }
-      }
+      ]
     }
   },
   "components": {

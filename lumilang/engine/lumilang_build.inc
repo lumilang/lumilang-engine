@@ -74,6 +74,7 @@ static void build_each(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow,
     vt->flow = flow;
     lumiv_t wrapv = P(c, node, LUMIK_WRAP);
     vt->wrap = lumiv_is_true(wrapv);
+    vt->keyed = c->record;
     vt->max = max;
     vt->pub.paged = paged;
     vt->pub.margin = margin;
@@ -177,10 +178,13 @@ static void build_repeat(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow, bool 
     repeat_scope_t rs = { true, 0, total, lumiv_get(node, LUMIK_BINDING) };
     rs.binding.s = c->fs;
     repeat_scope_swap(c, &rs);
+    uint32_t outer = c->repeat_path;
     for (int32_t i = 0; i < total; i++) {
         c->repeat_i = i;
+        c->repeat_path = ((outer ^ node.h) * 16777619u ^ (uint32_t) i) * 16777619u;
         build_kids(c, o, lumiv_get(node, LUMIK_CHILDREN), flow, centred);
     }
+    c->repeat_path = outer;
     repeat_scope_swap(c, &rs);
 }
 
@@ -286,15 +290,10 @@ static void add_transition(lv_obj_t *o, lv_style_prop_t sp, lumilang_motion_t m,
     lv_obj_add_event_cb(o, free_transition, LV_EVENT_DELETE, t);
 }
 
-/* @req UI-35 @req UI-54 - the press roles, one static descriptor each, shared
- * by every pressable node: 0 B per object. */
+/* @req UI-35 - a native button's release, one static descriptor shared by every button: 0 B per object. */
 static const lv_style_prop_t PRESS_PROPS[] = {
     LV_STYLE_BG_COLOR, LV_STYLE_BG_OPA, LV_STYLE_TEXT_COLOR,
     LV_STYLE_BORDER_COLOR, LV_STYLE_OPA, LV_STYLE_ARC_COLOR, 0,
-};
-static const lv_style_transition_dsc_t PRESS_DOWN = {
-    .props = PRESS_PROPS, .path_xcb = LUMILANG_LV_PATH(LUMILANG_ROLE_PRESS_DOWN_CURVE),
-    .time = LUMILANG_ROLE_PRESS_DOWN_MS,
 };
 static const lv_style_transition_dsc_t PRESS_UP = {
     .props = PRESS_PROPS, .path_xcb = LUMILANG_LV_PATH(LUMILANG_ROLE_PRESS_UP_CURVE),
@@ -321,17 +320,6 @@ static void button_pressed_styles(ctx_t *c, lv_obj_t *o)
                               LV_PART_MAIN | LV_STATE_PRESSED);
     button_release_motion(o);
     hairline_if_no_ladder(c, o, lumiv_none(), lumiv_none(), LUMIVV_SURFACE_2);
-}
-
-/* Any node a finger can press that has a pressed look. press_down on PRESSED,
- * so entering it does not fall back to the release's easing; a node's own
- * transition_property keeps the release. @req UI-54 */
-static void apply_press_motion(ctx_t *c, lv_obj_t *o, lumiv_t node)
-{
-    if (!(c->states & LV_STATE_PRESSED) || !lv_obj_has_flag(o, LV_OBJ_FLAG_CLICKABLE)) return;
-    if (!press_animates()) return;
-    lv_obj_set_style_transition(o, &PRESS_DOWN, LV_PART_MAIN | LV_STATE_PRESSED);
-    if (!lumiv_ok(P(c, node, LUMIK_TRANSITION_PROPERTY))) lv_obj_set_style_transition(o, &PRESS_UP, LV_PART_MAIN);
 }
 
 /* @req UI-35 - a transition's timing is the state role's on this glass; a
@@ -1891,6 +1879,8 @@ static void report_ignored(ctx_t *c, lumiv_t node, int t, const char *tstr)
     LUMIV_FOREACH(patch, lumiv_get(node, LUMIK_WHEN)) {
         if (lumiv_is_obj(patch)) count_ignored(c, patch, kind, tstr);
     }
+    lumiv_t own = lumiv_get(node, LUMIK_STYLE);   /* a nameless class: its unread keys named as a class's are (`states`, SPEC 10) */
+    if (lumiv_is_obj(own)) count_ignored_style_body(c, own, "(inline)", 8, false, true, NULL);
 }
 
 /* LVGL's container default is a scrollable, clickable, theme-grey card. */
@@ -2160,8 +2150,7 @@ static lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pfl
     apply_note(c, o, node);
     apply_gesture(c, o, node);
     apply_motion(c, o, node);
-    apply_press_motion(c, o, node);
-    trig_node(c, o, node);
+    look_node(c, o, node);
 
     /* NOTHING BELOW MAY WRITE A STYLE TO `o`. */
     batch_finish(o);

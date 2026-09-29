@@ -82,7 +82,7 @@
       "width": "fill",
       "height": "12mm",
       "align": "center",
-      "states": { "pressed": { "background_color": "surface_2" } }
+      "while": [{ "state": "pressed", "background_color": "surface_2" }]
     },
     "ico": {
       "width": "8mm",
@@ -103,10 +103,10 @@
       "justify": "center",
       "background_color": "surface_2",
       "when": { "compact": { "width": "7mm", "height": "7mm" } },
-      "states": {
-        "checked": { "background_color": "accent_container" },
-        "pressed": { "background_color": "surface_3" }
-      }
+      "while": [
+        { "state": "checked", "background_color": "accent_container" },
+        { "state": "pressed", "background_color": "surface_3" }
+      ]
     },
     "panel": {
       "background_color": "surface_1",
@@ -137,10 +137,10 @@
       "justify": "center",
       "background_color": "surface_2",
       "font": "label",
-      "states": {
-        "checked": { "background_color": "accent", "color": "on_accent" },
-        "pressed": { "background_color": "surface_3" }
-      }
+      "while": [
+        { "state": "checked", "background_color": "accent", "color": "on_accent" },
+        { "state": "pressed", "background_color": "surface_3" }
+      ]
     }
   },
   "meta": {

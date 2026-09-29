@@ -366,16 +366,17 @@ function testCaseFiles() {
     if (verdict(found, ["schema", "ease", "warn"]) !== c.expect) fail(`ease case '${c.name}': expected ${c.expect}: ${JSON.stringify(found)}`);
   }
   // @req UI-66
-  for (const c of cases("animate_cases.json")) {
+  for (const c of cases("while_cases.json")) {
     const found = problems(fc.checkSchema, c.doc);
+    fc.checkRetiredMotion(c.doc, found);
     if (!found.length) {
       fc.checkExprs(c.doc, found);
       fc.checkBindings(c.doc, c.state ?? null, found);
       if (c.manifest) fc.checkCapability(c.doc, MANIFEST, found);
-      fc.checkAnimate(c.doc, found, c.manifest ? MANIFEST : null);
+      fc.checkWhile(c.doc, found, c.manifest ? MANIFEST : null);
     }
-    const order = ["schema", "expr", "binding", "capability", "animate", "warn"];
-    if (verdict(found, order) !== c.expect) fail(`animate case '${c.name}': expected ${c.expect}: ${JSON.stringify(found)}`);
+    const order = ["schema", "expr", "binding", "capability", "while", "warn"];
+    if (verdict(found, order) !== c.expect) fail(`while case '${c.name}': expected ${c.expect}: ${JSON.stringify(found)}`);
   }
   for (const c of cases("geometry_cases.json")) {
     const found = problems(fc.checkSchema, c.doc);
@@ -418,38 +419,40 @@ function testShorthandAndExpressionFlags() {
   if (!kinds(problems(fc.checkExprs, doc)).has("schema")) fail("an expression flag reading `i` outside a repeat is refused");
 }
 
-/* @req UI-54 - a state body is paint only, and the two cost/feedback rules warn rather than refuse. */
+/* @req UI-54 @req UI-66 - an interaction state's look is a `while` entry, and the two cost/feedback rules warn rather than refuse. */
 function testStates() {
   const doc = (key, node = {}) => ({ lumilang: 1, id: "s", classes: { key },
     root: { type: "row", id: "k", class: "key", on: { tap: "k.go" }, children: [{ type: "label", text: "K" }], ...node } });
-  const good = doc({ background_color: "surface_2", states: { pressed: { background_color: "surface_3", background_opacity: 80 },
-    checked: { color: "on_accent" }, disabled: { background_opacity: 40 }, focused: { border_color: "accent" } } });
+  const good = doc({ background_color: "surface_2", while: [{ state: "pressed", background_color: "surface_3", background_opacity: 80 },
+    { state: "checked", color: "on_accent" }, { state: "disabled", background_opacity: 40 }, { state: "focused", border_color: "accent" }] });
   const found = fc.check(good, { manifest: MANIFEST });
   if (found.some((f) => f.severity !== "info")) fail(`a composed button with a pressed look is clean: ${JSON.stringify(found)}`);
-  for (const [key, why] of [[{ states: { pressed: { width: "9mm" } } }, "a layout key in a state"],
-                            [{ states: { pressed: { padding: 2 } } }, "padding in a state"],
-                            [{ states: { pressed: { border_width: 2 } } }, "border_width in a state"],
-                            [{ states: { hovered: { color: "fg" } } }, "a state that is not one of the four"],
-                            [{ states: { pressed: { when: { wide: { color: "fg" } } } } }, "`when` inside a state"],
-                            [{ when: { wide: { states: { pressed: { color: "fg" } } } } }, "`states` inside `when`"]]) {
+  for (const [key, why] of [[{ while: [{ state: "pressed", width: "9mm" }] }, "a layout key in a look"],
+                            [{ while: [{ state: "pressed", padding: 2 }] }, "padding in a look"],
+                            [{ while: [{ state: "pressed", border_width: 2 }] }, "border_width in a look"],
+                            [{ while: [{ state: "hovered", color: "fg" }] }, "a state that is not one of the five"],
+                            [{ while: [{ state: "pressed", when: { wide: { color: "fg" } } }] }, "`when` inside a look"],
+                            [{ when: { wide: { while: [{ state: "pressed", color: "fg" }] } } }, "`while` inside `when`"]]) {
     if (!kinds(fc.check(doc(key))).has("schema")) fail(`schema refuses ${why}`);
   }
+  const retired = fc.check(doc({ states: { pressed: { color: "fg" } } }));
+  if (!says(retired, "`states` is now `while`", "while")) fail("`states` is refused, and pointed at `while`");
   const bare = fc.check(doc({ background_color: "surface_2" }));
-  if (!says(bare, "no `states.pressed` look", "warn")) fail("a tap target without a pressed look warns");
+  if (!says(bare, "no `{\"state\": \"pressed\"}` look", "warn")) fail("a tap target without a pressed look warns");
   if (bare.some((f) => f.severity === "error")) fail("a tap target without a pressed look is still sendable");
-  const inline = fc.check(doc({}, { class: undefined, style: { states: { pressed: { background_color: "surface_3" } } } }));
-  if (says(inline, "no `states.pressed` look")) fail("an inline style's pressed look counts");
-  const cond = fc.check(doc({ states: { pressed: { color: "fg" } } }, { class: { $: "on", eq: 1, then: "key" } }));
-  if (says(cond, "no `states.pressed` look")) fail("a conditional class's pressed look counts");
-  const opa = fc.check(doc({ states: { pressed: { opacity: 50 } } }, { transition_property: "opacity" }));
+  const inline = fc.check(doc({}, { class: undefined, style: { while: [{ state: "pressed", background_color: "surface_3" }] } }));
+  if (says(inline, "no `{\"state\": \"pressed\"}` look")) fail("an inline style's pressed look counts");
+  const own = fc.check(doc({}, { class: undefined, while: [{ state: "pressed", background_color: "surface_3" }] }));
+  if (says(own, "no `{\"state\": \"pressed\"}` look")) fail("a node's own pressed look counts");
+  const opa = fc.check(doc({ while: [{ state: "pressed", opacity: 50 }] }, { transition_property: "opacity" }));
   if (opa.filter((f) => fc.line(f).includes("LVGL layer") && fc.label(f) === "warn").length !== 2) {
-    fail(`opacity in a state and in transition_property each warn: ${JSON.stringify(opa)}`);
+    fail(`opacity in a look and in transition_property each warn: ${JSON.stringify(opa)}`);
   }
   if (opa.some((f) => f.severity === "error")) fail("whole-object opacity is warned, not refused");
   const old = { ...MANIFEST, states: ["pressed"] };
   if (!says(fc.check(good, { manifest: old }), "device has no state 'checked'", "capability")) fail("a state the device lacks is refused");
   // @req UI-56
-  const chk = doc({ states: { pressed: { color: "fg" }, checked: { color: "accent" } } }, { checked: { $: "on", eq: 1 } });
+  const chk = doc({ while: [{ state: "pressed", color: "fg" }, { state: "checked", color: "accent" }] }, { checked: { $: "on", eq: 1 } });
   if (fc.check(chk, { manifest: MANIFEST }).some((f) => f.severity === "error")) fail("a bound `checked` is sendable");
   const noChecked = { ...MANIFEST, features: MANIFEST.features.filter((f) => f !== "checked") };
   if (!says(fc.check(chk, { manifest: noChecked }), "device has no 'checked'", "capability")) fail("a device without `checked` refuses it");
@@ -459,8 +462,94 @@ function testStates() {
   }
   const frozen = fc.check({ lumilang: 1, id: "e", root: { type: "row", id: "r", checked: { expr: "tick % 2" } } });
   if (!says(frozen, "bound 'checked' expression references 'tick'")) fail("a `checked` expression is checked like a `disabled` one");
-  const older = { ...MANIFEST, style_keys: MANIFEST.style_keys.filter((k) => k !== "states") };
-  if (!says(fc.check(good, { manifest: older }), "device has no style key 'states'", "capability")) fail("a device without states is refused");
+  const older = { ...MANIFEST, style_keys: MANIFEST.style_keys.filter((k) => k !== "while") };
+  if (!says(fc.check(good, { manifest: older }), "device has no style key 'while'", "capability")) fail("a device without `while` is refused");
+}
+
+/* @req UI-66 - what motion can run at once, against motion.json's budget; nothing is a fixed count. */
+function testMotionBudget() {
+  const spin = { type: "label", text: "x", style: { font: "icon" }, while: [{ $: "on", rotate: 360, repeat: -1 }] };
+  const col = (n) => ({ lumilang: 1, id: "b", root: { type: "col", children: Array.from({ length: n }, () => ({ ...spin })) } });
+  const over = fc.check(col(12), { state: { on: 1 } });
+  if (!says(over, "moving looks could run at once", "warn")) fail("twelve turning 24 px glyph layers pass the CPU budget");
+  if (says(fc.check(col(7), { state: { on: 1 } }), "moving looks could run at once")) fail("seven are inside it");
+  const held = { type: "box", width: "5mm", height: "5mm", style: { background_color: "surface_2" }, while: [{ $: "on", background_color: "danger" }] };
+  const many = { lumilang: 1, id: "m", root: { type: "col", children: Array.from({ length: 64 }, () => ({ ...held })) } };
+  const found = fc.check(many, { state: { on: 1 } });
+  if (found.some((f) => f.severity !== "info")) fail(`64 held looks cost nothing once on: ${JSON.stringify(found.slice(0, 3))}`);
+  const load = fc.motionLoad(col(3));
+  if (load.loops !== 3 || Math.abs(load.cpu_pct - 3 * 5.08) > 0.01 || load.layer_bytes !== 3 * 8216) {
+    fail(`three 24 px glyph layers: 3 loops, 15.24% and 24,648 B: ${JSON.stringify(load)}`);
+  }
+}
+
+/* @req UI-66 - the rules lumilang-tools#18's review asked for, each held to its verdict. */
+function testWhileRules() {
+  const node = (extra) => ({ type: "box", id: "b", width: "10mm", height: "10mm", ...extra });
+  const docOf = (n, classes) => ({ lumilang: 1, id: "w", ...(classes ? { classes } : {}), root: { type: "col", children: [n] } });
+  const pressed = { while: [{ state: "pressed", background_color: "surface_3" }] };
+  const errs = (d, o = {}) => fc.check(d, o).filter((f) => f.severity === "error");
+  // 1: a motion is no action, and its tokens are the device's
+  const tapMotion = docOf(node({ ...pressed, on: { tap: { emit: "b.go", color: "fg", duration: 120 } } }));
+  if (errs(tapMotion, { manifest: MANIFEST }).length) fail(`a tap's motion beside its emit is no device action: ${JSON.stringify(errs(tapMotion, { manifest: MANIFEST }))}`);
+  const watched = docOf(node({ on: { change: { $: "v", direction: "up", rotate: 20 } } }));
+  if (errs(watched, { manifest: MANIFEST, state: { v: 1 } }).length) fail("a watched change's `$`/`direction`/`rotate` are no device actions");
+  const noWarn = { ...MANIFEST, tokens: MANIFEST.tokens.filter((t) => t !== "warn") };
+  if (!says(fc.check(docOf(node({ ...pressed, on: { tap: { emit: "b.go", color: "warn" } } })), { manifest: noWarn }), "unknown colour token 'warn'", "capability")) {
+    fail("a tap motion's colour token is checked against the device");
+  }
+  // 3: the action rule, motions only where they are read, a look-less entry, an action-less `on`
+  if (!kinds(fc.check(docOf(node({ ...pressed, on: { tap: { emit: "b.go", nav: "x" } } })))).has("schema")) fail("`emit` beside `nav` is refused");
+  const drag = { type: "slider", id: "s", on: { drag_end: { emit: "s.set", color: "fg" } } };
+  if (!kinds(fc.check(docOf(drag))).has("schema")) fail("a motion on `drag_end` is refused: only tap, hold and change carry one");
+  if (!says(fc.check(docOf(node({ ...pressed, on: { tap: { rotate: 20 } } }))), "`on.tap` needs an action", "schema")) fail("a tap with a motion and no action is refused");
+  if (!says(fc.check(docOf(node({ while: [{ state: "pressed", duration: 100 }] }))), "needs a look to hold", "schema")) fail("a look-less entry is refused");
+  if (!says(fc.check(docOf(node({ while: [{ state: "pressed", $: "on", color: "fg" }] }))), "exactly one condition: `state`, `$` or `expr`, not `state` and `$`", "schema")) {
+    fail("an entry with two conditions is refused in the document's words");
+  }
+  if (!says(fc.check(docOf(node({ while: [{ color: "fg" }] }))), "exactly one condition", "schema")) fail("an entry with none is refused in the document's words");
+  // 3b: a screen built again on every change says so for its data looks, not for a pressed one (#1167 review 8)
+  const list = (look) => ({ lumilang: 1, id: "l", root: { type: "col", scroll: "y", height: 100, each: { $: "rooms" },
+    children: [node({ on: { tap: "b.go" }, while: [look] })] } });
+  const rebuilt = "every state change builds it again";
+  if (!says(fc.check(list({ $: ".on", color: "fg" }), { state: { rooms: [] } }), rebuilt, "info")) fail("an `each` screen's data look is reported as rebuilt per change");
+  if (says(fc.check(list({ state: "pressed", color: "fg" }), { state: { rooms: [] } }), rebuilt)) fail("a pressed look on an `each` screen is patched by LVGL, not reported");
+  const both = { ...list({ $: ".on", color: "fg" }), layers: [{ id: "m", root: { type: "label", text: "x" } }] };
+  if (!says(fc.check(both, { state: { rooms: [] } }), "has an `each` list and `layers`")) fail("a screen with `each` and `layers` names both");
+  const unused = { ...list({ state: "pressed", color: "fg" }), classes: { k: { while: [{ $: "on", color: "fg" }] } } };
+  if (says(fc.check(unused, { state: { rooms: [], on: 1 } }), rebuilt)) fail("a class no node uses is never built, so its data look is not reported");
+  unused.root.children[0].class = "k";
+  if (!says(fc.check(unused, { state: { rooms: [], on: 1 } }), rebuilt)) fail("a used class's data look is reported");
+  // 4: a class's conditions are bindings
+  const cls = docOf(node({ class: "k" }), { k: { while: [{ $: "nope", color: "fg" }, { expr: "on > 1", color: "ok" }] } });
+  const bound = fc.check(cls, { state: { on: 1 } });
+  if (!says(bound, "binds undeclared state 'nope'", "binding")) fail("a class's `while` `$` is checked against the declared state");
+  if (says(bound, "state 'on' is declared but never bound")) fail("a class's `while` `expr` binds its names");
+  // 5: a node's own entries get the device checks a class's do
+  const oldDevice = { ...MANIFEST, states: ["pressed"] };
+  if (!says(fc.check(docOf(node({ while: [{ state: "checked", color: "fg" }] })), { manifest: oldDevice }), "device has no state 'checked'", "capability")) {
+    fail("a node's own entry on a state the device lacks is refused");
+  }
+  // 7: cost by the box, one layer per node, image and shape their own ways, watched changes counted
+  const big = docOf(node({ width: 200, height: 200, while: [{ $: "on", opacity: 40, rotate: 20, repeat: -1 }] }));
+  const load = fc.motionLoad(big);
+  const area = (200 * 200) / (24 * 24);
+  if (load.loops !== 1 || Math.abs(load.layer_bytes - 8216 * area) > 1) fail(`a 200 px box: one layer for two properties, sized by its box: ${JSON.stringify(load)}`);
+  const img = fc.motionLoad(docOf({ type: "image", src: "play", alt: "p", width: 24, height: 24, while: [{ $: "on", scale: 90, repeat: -1 }] }));
+  if (img.layer_bytes !== 0) fail(`an image scales by its own transform, no layer: ${JSON.stringify(img)}`);
+  const ch = fc.motionLoad(docOf(node({ width: 24, height: 24, on: { change: { $: "v", opacity: 40 } } })));
+  if (ch.loops !== 1) fail(`a watched change's motion counts: ${JSON.stringify(ch)}`);
+  if (says(fc.check(docOf(node({ width: 24, height: 24, while: [{ $: "on", opacity: 40, repeat: -1 }] })), { state: { on: 1 }, manifest: { ...MANIFEST, display: "grey" } }), "could run at once")) {
+    fail("a class that does not animate has no motion budget");
+  }
+  // 8: `from` in a one-shot is read
+  if (says(fc.check(docOf(node({ ...pressed, on: { tap: { emit: "b.go", color: { from: "ok", to: "fg" } } } }))), "is read by a repeating entry's passes only")) {
+    fail("a one-shot's `from` is read: no warning");
+  }
+  // 9: warned only where lumilang-format folds, an expression by its tokens
+  const twice = (a, b) => fc.check(docOf(node({ while: [a, b] })), { state: { on: 1 } });
+  if (!says(twice({ expr: "on+1", color: "fg" }, { expr: "on + 1", border_color: "warn" }), "lumilang-format writes them as one")) fail("spacing is no part of an expr condition");
+  if (says(twice({ $: "on", color: "fg", repeat: 2 }, { $: "on", border_color: "warn" }), "lumilang-format writes them as one")) fail("a held and a repeating entry are not folded, so not warned");
 }
 
 function testModels() {
@@ -530,7 +619,7 @@ function testDragRules() {
 
 /* An expression `set`, and an `emit` beside it. @req UI-57 */
 function testSetRules() {
-  const btn = (tap) => ({ lumilang: 1, id: "s", root: { type: "box", id: "up", style: { states: { pressed: { background_color: "surface_3" } } }, on: { tap } } });
+  const btn = (tap) => ({ lumilang: 1, id: "s", root: { type: "box", id: "up", style: { while: [{ state: "pressed", background_color: "surface_3" }] }, on: { tap } } });
   const found = (tap) => fc.check(btn(tap), { manifest: MANIFEST, state: { sp: 20 } }).filter((f) => f.severity === "error");
   const step = { set: { sp: { expr: "clamp(sp + 0.5, 16, 30)" } }, emit: "heat.setpoint" };
   if (found(step).length) fail(`a set expression with an emit beside it is sendable: ${JSON.stringify(found(step))}`);
@@ -599,12 +688,12 @@ function testImageRules() {
     fail("refused: a condition's unknown token");
   }
   const classed = (style) => ({ ...doc({ src: "play", class: "ic" }), classes: { ic: style } });
-  for (const [style, what] of [[{ tint: "lite" }, "a class's"], [{ states: { checked: { tint: "lite" } } }, "a state's"]]) {
+  for (const [style, what] of [[{ tint: "lite" }, "a class's"], [{ while: [{ state: "checked", tint: "lite" }] }, "a look's"]]) {
     if (!kinds(fc.check(classed(style), { manifest: MANIFEST })).has("schema")) {
       fail(`refused: ${what} unknown tint token`);
     }
   }
-  if (fc.check(classed({ tint: "muted", states: { checked: { tint: "light" } } }), { manifest: MANIFEST })
+  if (fc.check(classed({ tint: "muted", while: [{ state: "checked", tint: "light" }] }), { manifest: MANIFEST })
     .some((f) => f.severity === "error")) fail("a class and its `checked` body may tint an image");
   const noAlt = doc({ src: "play" });
   delete noAlt.root.children[0].alt;
@@ -626,7 +715,7 @@ function testShapeRules() {
 const tests = [testImageRules, testShapeRules, testComponentRules, testSetRules, testDragRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
   testRepeatRules, testPercentAndGrow, testStableText, testClassRules, testLayerRules, testStyleDupRule, testFontRoles, testLineShapes, testCaseFiles,
   testSchemaDepth, testNodeDispatchRefusesUnknownKind, testModels, testSwipeRules, testShorthandAndExpressionFlags,
-  testStructuredFindings, testExpressionContexts, testNames, testStates];
+  testStructuredFindings, testExpressionContexts, testNames, testStates, testMotionBudget, testWhileRules];
 for (const t of tests) {
   try { t(); } catch (e) { fail(`${t.name} threw: ${e.stack || e.message}`); }
 }

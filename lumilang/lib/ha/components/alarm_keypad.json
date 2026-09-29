@@ -84,13 +84,13 @@
             "type": "label",
             "class": "note",
             "text": { "$": "state" },
-            "animate": [
+            "while": [
               {
-                "while": { "$": "triggered" },
-                "property": "color",
-                "to": "danger",
+                "$": "triggered",
+                "color": "danger",
                 "duration": 600,
-                "timing_function": "ease_in_out"
+                "timing_function": "ease_in_out",
+                "repeat": -1
               }
             ]
           },

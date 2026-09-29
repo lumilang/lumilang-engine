@@ -6,11 +6,11 @@
     "key": {
       "align": "center",
       "justify": "center",
-      "states": {
-        "pressed": { "background_color": "surface_3" },
-        "checked": { "background_color": "accent", "color": "on_accent" },
-        "disabled": { "background_opacity": 40, "color": "muted" }
-      }
+      "while": [
+        { "state": "pressed", "background_color": "surface_3" },
+        { "state": "checked", "background_color": "accent", "color": "on_accent" },
+        { "state": "disabled", "background_opacity": 40, "color": "muted" }
+      ]
     },
     "caption": { "font": "label", "color": "muted", "width": "14mm" }
   },

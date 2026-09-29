@@ -28,7 +28,7 @@ def build_doc():
         "id": "thermostat",
         "classes": {"step": {"width": "10mm", "height": "10mm", "align": "center", "justify": "center",
                              "background_color": "surface_2", "color": "fg", "border_radius": "5mm",
-                             "states": {"pressed": {"background_color": "surface_3"}}},
+                             "while": [{"state": "pressed", "background_color": "surface_3"}]},
                     "glyph": {"font": "icon"}},
         "root": {
             "type": "row", "width": "fill", "height": "fill", "padding": "2mm", "gap": "3mm", "align": "center",
@@ -49,7 +49,7 @@ def build_doc():
                       # on the arc's centre line: 2 mm of stroke inside a 31 mm ring
                       "at": {"radius": 47, "angle": {"expr": f"{FROM} + (sp - {LO}) / {HI - LO} * {SWEEP}"}},
                       "style": {"background_color": "fg", "border_radius": "2.5mm",
-                                "states": {"dragging": {"background_color": "heat"}}}},
+                                "while": [{"state": "dragging", "background_color": "heat"}]}},
                      {"type": "row", "id": "readout", "gap": "0.5mm", "align": "start", "at": [50, 50],
                       "children": [
                           {"type": "label", "id": "sp_txt", "style": {"font": "numeral"}, "text_align": "end",

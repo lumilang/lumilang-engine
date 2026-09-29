@@ -449,6 +449,7 @@ static int tint_set(ctx_t *c, lv_obj_t *o, lumiv_t tint)
         lv_color_eq(was.color, now))
         return 0;
     lv_obj_set_style_image_recolor(o, now, LV_PART_MAIN);
+    look_patched(o, LP_TINT, (lv_style_value_t) { .color = now });   /* @req UI-66: a look over the tint stays on it */
     return 1;
 }
 

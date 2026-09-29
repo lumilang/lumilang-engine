@@ -184,6 +184,7 @@ RENDERER = [
     "panel/main/lumilang_style.inc",
     "panel/main/lumilang_action.inc",
     "panel/main/lumilang_trigger.inc",
+    "panel/main/lumilang_look.inc",
     "panel/main/lumilang_virt.inc",
     "panel/main/lumilang_build.inc",
     "panel/main/lumilang_shapes.inc",

@@ -28,7 +28,7 @@ def build_doc():
                      {"type": "box", "id": "water", "width": "fill", "height": {"expr": "lvl * 1%"},
                       "at": {"x": 50, "y": {"expr": "100 - lvl / 2"}},
                       "style": {"background_color": "water", "border_radius": "1.5mm",
-                                "states": {"dragging": {"background_color": "accent"}}}},
+                                "while": [{"state": "dragging", "background_color": "accent"}]}},
                  ]},
                 {"type": "col", "gap": "1mm", "children": [
                     {"type": "label", "id": "title", "style": {"font": "label", "color": "muted"},

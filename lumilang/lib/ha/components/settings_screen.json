@@ -65,7 +65,7 @@
                     "height": "fill",
                     "at": { "x": { "expr": "(light - 5) * 100 / (100 - 5)" }, "y": 50 },
                     "style": {
-                      "states": { "dragging": { "background_color": "accent" } },
+                      "while": [{ "state": "dragging", "background_color": "accent" }],
                       "background_color": "fg",
                       "border_radius": "0.75mm"
                     }
@@ -92,10 +92,10 @@
                 "style": {
                   "border_radius": "3mm",
                   "background_color": "surface_3",
-                  "states": {
-                    "checked": { "background_color": { "param": "tone" } },
-                    "pressed": { "background_color": "surface_2" }
-                  }
+                  "while": [
+                    { "state": "checked", "background_color": { "param": "tone" } },
+                    { "state": "pressed", "background_color": "surface_2" }
+                  ]
                 },
                 "children": [
                   {

@@ -31,14 +31,14 @@
         "min_height": "7mm",
         "style": {
           "border_radius": "2mm",
-          "states": { "pressed": { "background_color": "surface_2" } }
+          "while": [{ "state": "pressed", "background_color": "surface_2" }]
         },
         "children": [
           {
             "type": "row",
             "class": "ico",
             "checked": { "expr": "lit" },
-            "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+            "style": { "while": [{ "state": "checked", "background_color": { "param": "tone" } }] },
             "children": [
               {
                 "type": "image",

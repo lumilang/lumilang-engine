@@ -17,7 +17,7 @@
         "type": "row",
         "class": "ico",
         "checked": { "expr": "lit" },
-        "style": { "states": { "checked": { "background_color": { "param": "tone" } } } },
+        "style": { "while": [{ "state": "checked", "background_color": { "param": "tone" } }] },
         "children": [
           {
             "type": "image",
@@ -99,7 +99,7 @@
                 "height": "fill",
                 "at": { "x": { "expr": "(v - lo) * 100 / (hi - lo)" }, "y": 50 },
                 "style": {
-                  "states": { "dragging": { "background_color": "accent" } },
+                  "while": [{ "state": "dragging", "background_color": "accent" }],
                   "background_color": "fg",
                   "border_radius": "0.75mm"
                 }

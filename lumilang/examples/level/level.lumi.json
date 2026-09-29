@@ -29,7 +29,7 @@
             "style": {
               "background_color": "water",
               "border_radius": "1.5mm",
-              "states": { "dragging": { "background_color": "accent" } }
+              "while": [{ "state": "dragging", "background_color": "accent" }]
             }
           }
         ]

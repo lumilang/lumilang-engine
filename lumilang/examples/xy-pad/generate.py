@@ -39,7 +39,7 @@ def build_doc():
                      {"type": "box", "id": "puck", "width": "8mm", "height": "8mm",
                       "at": {"x": {"expr": "(pan + 90) / 1.8"}, "y": {"expr": "(45 - tilt) / 0.9"}},
                       "style": {"background_color": "accent", "border_radius": "4mm",
-                                "states": {"dragging": {"background_color": "fg"}}}},
+                                "while": [{"state": "dragging", "background_color": "fg"}]}},
                  ]},
             ],
         },

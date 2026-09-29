@@ -575,7 +575,7 @@ A meter's cells cost the pool one object rather than one each (`UI-59`):
 | Paint | Only through `class` and `style`, conditions included; `hidden` hides a child. |
 | `binding` | Named values computed once per update and read by name in every expression inside, a `$` or an `expr`, each with its own `ease`. A repeat's own `binding` name wins. |
 | `tick` | Any expression inside may read it; the group then updates every frame. |
-| Refused | An `id`, `on` or `drag` on a child, text, controls, rows, a nested group, a group inside a `repeat` or an `each`, and a class on a child that states `states`, `padding` or a layout key other than `width`/`height`. |
+| Refused | An `id`, `on` or `drag` on a child, text, controls, rows, a nested group, a group inside a `repeat` or an `each`, and a class on a child that states `while`, `padding` or a layout key other than `width`/`height`. |
 
 A state change, an ease frame or a frame of `tick` re-reads what moves. A
 child whose box or paint changed repaints its old and new area, joined into
@@ -747,7 +747,7 @@ where the contrast reaches zero however well the two ends grade.
 | `src` | a built-in the manifest's `images` names; `{"data": "<base64>"}`, one LVGL binary image inline; an `http(s)://` link, an image the server serves (a camera, an entity picture, album art), which the panel fetches and revalidates by ETag, keeping the last frame while the link rotates (PLG-95); or a binding (`{"$": "art"}`) to any of these, so a state swaps the picture without re-sending the document. Required. |
 | `alt` | what the picture shows, in words; the placeholder draws it and the log names it. Required. |
 | `fit` | `contain` (the default: all of it, letterboxed), `cover` (all of the box, cropped), `fill` (stretched) or `none` (its own size, centred). |
-| `tint` | a colour for an `A8` image, which is a mask; `fg` when unstated. Any other format is refused a `tint`. It is paint, as `color` is a label's: a class and a `states` body (`checked`, `pressed`, ...) may set it, and the node's own beats its classes'. On the node it may be a binding (`{"$": "t0.tint"}`) or a condition (`{"$": "on", "eq": 1, "then": "light", "else": "muted"}`, `expr` in place of `$`), repainted in place when the state changes (UI-60). |
+| `tint` | a colour for an `A8` image, which is a mask; `fg` when unstated. Any other format is refused a `tint`. It is paint, as `color` is a label's: a class and a `while` look (`checked`, `pressed`, ...) may set it, and the node's own beats its classes'. On the node it may be a binding (`{"$": "t0.tint"}`) or a condition (`{"$": "on", "eq": 1, "then": "light", "else": "muted"}`, `expr` in place of `$`), repainted in place when the state changes (UI-60). |
 | `radius` | rounds the corners, clipping the picture, as `border_radius` rounds a box. |
 
 The panel decodes nothing: a server converts to the size and format the
@@ -776,32 +776,38 @@ entity's icon through and colours it with `tint`. The manifest's `images` lists
 the subset the panel carries; a server falls back to a listed name, since one
 the panel lacks draws the placeholder (UI-63).
 
-### Interaction states
+### Looks: `while`
 
-A class, or a node's `style`, may carry a look per interaction state, the
-way CSS has `:active`, `:checked`, `:disabled` and `:focus`:
+A class, a node's `style` or the node itself may carry `while`: a list of
+looks, each held while its condition is true. An interaction state is one
+condition - the way CSS has `:active`, `:checked`, `:disabled` and `:focus` -
+and state data is another:
 
 ```json
 "classes": { "key": { "background_color": "surface_2", "color": "fg", "border_radius": "1mm",
-  "states": { "pressed":  { "background_color": "surface_3" },
-              "checked":  { "background_color": "accent", "color": "on_accent" },
-              "disabled": { "background_opacity": 40, "color": "muted" } } } }
+  "while": [ { "state": "checked",  "background_color": "accent", "color": "on_accent" },
+             { "state": "pressed",  "scale": { "to": 92, "duration": 0 }, "background_color": "surface_3" },
+             { "state": "disabled", "background_opacity": 40, "color": "muted" } ] } }
 ```
 
 | | |
 |---|---|
-| States | `pressed` (a finger holds the node), `checked`, `disabled` (the node's `disabled` is true), `focused` (keypad or encoder focus; never on a touch-only panel), `dragging` (a finger moves the drag node it sits in, §6 Drag). Each is LVGL's own state. |
-| Body | **Paint only**: `background_color`, `background_opacity`, `color`, `tint`, `border_color`, `arc_color`, `track_color`, `opacity`. A size, padding, gap or border width would reflow the siblings under a finger and is refused. |
-| Precedence | LVGL's, property by property: disabled over pressed over focused over checked over the base. While a state is on, its body beats **every** base value of every class the node names, so in `["key", "danger"]` a press shows `key`'s pressed colour over `danger`'s base. |
-| Where | A class's top level or a `style`, never inside `when`, and a body holds no `when`. |
-| Children | A state is the node's own, except `dragging`, which every node inside the drag shares, so a thumb styles itself. A `label` with no `color` of its own inherits the pressed `row`'s, so a composed button puts its colours on the row. |
+| Condition | Exactly one: `{"state": ...}` - `pressed` (a finger holds the node's control: itself, or its nearest tappable ancestor), `checked`, `disabled` (the node's `disabled` is true), `focused` (keypad or encoder focus; never on a touch-only panel), `dragging` (a finger moves the drag node it sits in, §6 Drag), each LVGL's own state - or `{"$": key}` or `{"expr": ...}`, with `eq`/`ne`/`gt`/`lt`/`ge`/`le` as a flag takes them. |
+| Look | **Paint and layout-free properties**: `background_color`, `background_opacity`, `color`, `tint`, `border_color`, `border_radius`, `opacity`, `arc_color`, `track_color`, `rotate`, `scale` (motion.json `while.props`). A size, padding, gap or border width would reflow the siblings under a finger and is refused. An entry holds at least one. |
+| Layering | Every entry whose condition holds applies, in list order - a class's entries first, in `class` order, then the node's own: a later entry overrides an earlier one only on the properties it names. No kind of condition ranks above another; the author orders them. So in the example a disabled key is muted even while pressed, and a pressed one dims its checked fill. |
+| Where | A class's top level, a `style`, or a node - never inside `when`. |
+| Children | A look is the node's own, except `dragging`, which every node inside the drag shares, so a thumb styles itself. A `label` with no `color` of its own inherits its row's, so a composed button puts its colours on the row. |
 
-`background_opacity` (0–100, default 100) is also a plain class key: it fades
-the fill alone, and a later class's `background_color` or a state's keeps it. Whole-node `opacity` draws the node through an offscreen
-layer every frame it changes, so `lumilangcheck` warns on it in a state body or a
-`transition_property`. A node with `on.tap` or `on.hold` and no `pressed`
-look is warned too: nothing would acknowledge the press (`TOUCH.md` §6). The
-native `button`, `toggle` and `slider` draw their own and are exempt. @req UI-54
+How a look moves in and out is §9. `background_opacity` (0–100, default 100)
+is also a plain class key: it fades the fill alone, and a later class's
+`background_color` or a look's keeps it. Whole-node `opacity`, and `scale` or
+`rotate` on a node that is neither an image nor a shape, draw the node through
+an offscreen layer every frame they move, so `lumilangcheck` warns on them. A
+node with `on.tap` or `on.hold` and no `{"state": "pressed"}` look is warned
+too: nothing would acknowledge the press (`TOUCH.md` §6). The native `button`,
+`toggle` and `slider` draw their own and are exempt. `lumilangcheck` warns on two
+entries of one list on the same condition, and `lumilang-format` writes them as
+one where that keeps the same looks. @req UI-54 @req UI-66
 
 ### What a class costs
 
@@ -939,7 +945,7 @@ expression: `"hidden": {"expr": "open == 0"}`. A bound `value`, `width`, `height
 `rotate`, or a repeat's `binding` entry, may also carry `ease` (§9).
 
 **`checked`** is a flag like `disabled` on any node but `toggle` (whose `value`
-is its checked): while true, its classes' `states.checked` body shows (§5).
+is its checked): while true, a `{"state": "checked"}` look shows (§5).
 The server owns it. A tap does not flip it; it reports the node's verb with
 `value` set to the requested `!checked`, and the state that follows sets it,
 patched in place:
@@ -1334,8 +1340,8 @@ finite class — a paint property eases to its new value and is then settled.
 `background_opacity`, `color`, `opacity`, `border_color`, `border_radius`, `stroke_color`, `stroke_width` (`lumilang-tools/packages/lumilangcheck/motion.json`);
 `width`, `height`, `padding`, `gap` and `border_width` relayout every frame and are not
 transitionable, `arc_color`/`arc_width` live on the indicator part and are not
-either. On a node with a press motion, `transition_property` times the release
-in place of `press_up`. `transition_duration` (ms) overrides the `state` role, capped at 1000;
+either. A `pressed` look is timed by its own `while` entry, not by
+`transition_property`. `transition_duration` (ms) overrides the `state` role, capped at 1000;
 without it the role's duration holds. A value the device writes itself (a
 drag, a `set`) lands in the frame it is written, past any role or `ease`:
 the finger is the motion, and a role or `ease` times what the server
@@ -1361,38 +1367,67 @@ where it is. The device keeps one animation per eased binding (per `repeat`
 instance), however many widgets read it. An eased `width` or `height` relayouts its parent
 on every frame, so `lumilangcheck` warns rather than refuses.
 
-A node may also **animate** on a trigger (`UI-66`): a loop while a flag
-holds, or a one-shot on a tap, a hold or a change of a state key.
+A look (§5, `while`) **moves in and out** (`UI-66`). When the set of entries
+that hold changes, each property whose resolved look changed moves from where
+it is drawn to its new look, timed by the entry arriving on top - or, when an
+entry stops holding, by the one leaving - and an entry that stops holding
+moves its properties back to what lies beneath it: the entry below that names
+them, else the node's own look. A look is patched in place, never built again -
+except on a screen that is built again on every state change anyway: one with
+an `each` list (§6, Lists) or `layers` (§11). There each look is
+carried across the build by its node instance - no restart, no jump - and
+`lumilangcheck` reports the screen whose looks on state keys cost a build per
+change. An `each` item's and a sheet's looks are drawn with the item or sheet.
 
 ```json
-{ "type": "label", "text": { "$": "state" },
-  "animate": [ { "while": { "$": "triggered" }, "property": "color", "to": "danger", "duration": 600 } ] }
-{ "type": "image", "src": "mdi:fan",
-  "animate": [ { "while": { "expr": "on" }, "property": "transform_rotation", "from": 0, "to": 360,
-                 "duration": 1000, "timing_function": "linear", "repeat": "loop" } ] }
-{ "type": "box", "on": { "tap": "go" },
-  "animate": [ { "on": "tap", "property": "transform_scale", "to": 92, "duration": 120 } ] }
-{ "type": "row", "animate": [ { "on": { "change": { "$": "page" }, "direction": "up" },
-                                "property": "background_color", "to": "accent" } ] }
+{ "type": "box", "while": [
+  { "$": "armed", "background_color": "danger", "duration": 300 },
+  { "$": "triggered", "opacity": 40, "repeat": -1, "duration": 600 },
+  { "state": "pressed", "scale": { "to": 92, "duration": 0 }, "background_color": "surface_3" } ] }
+{ "type": "image", "src": "fan", "alt": "Fan",
+  "while": [ { "$": "fan.on", "rotate": { "from": 0, "to": 360 }, "duration": 1000,
+               "timing_function": "linear", "repeat": -1, "alternate": false } ] }
+{ "type": "box", "on": { "tap": { "emit": "b.go", "scale": 92, "duration": 120 } } }
+{ "type": "row", "on": { "change": { "$": "page", "direction": "up", "background_color": "accent" } } }
 ```
 
-Each entry moves one `property` of motion.json's `animate.props` from `from`
-(default: the node's own look) to `to`, with a `timing_function` and a
-`duration` capped as `ease` is; `repeat` is `once`, `once_back` (the `on`
-default), `alternate` (the `while` default) or `loop`, and only a `while`
-may repeat forever. A `while` plays from the tick its flag turned true and
-eases back to the node's own look over the `state` role when it drops; a
-rebuild draws the same frame at the same tick. An `on` plays once per
-trigger, a trigger mid-play does not restart it, and a document's first
-state is not a change. `translate_*` are not animatable (a parent layout
-per frame); `opacity`, `transform_scale` (both axes, a percentage) and
-`transform_rotation` (degrees, about the centre) are, and `lumilangcheck` warns
-on each: the node draws through a layer every frame it moves. A reflective
-or 1-bit panel draws every entry as the node's own look - which the still
-rule already makes enough. A screen holds 16 (`animate.slots`); past that
-an entry is drawn still. At most 3 turn at once (`animate.rotations`): a
-further one waits, drawn still. An image turns by its own rotation, at its
-own size and with no layer (`benchmarks/icon-spin-rotation.yml`).
+An entry's timing is `duration` (ms, 0 snaps, capped as `ease` is) and
+`timing_function`, the `state` role's when it names none - a `pressed` look's
+`press_down` in and `press_up` out. A property may carry its own:
+`{"to": v, "from"?: v, "duration"?: ms, "timing_function"?: c}`, so a scale
+can snap while a colour fades. An entry with `repeat` plays passes instead of
+holding: an integer 1-100 plays that many, then holds where its last pass
+ended; `-1` plays for as long as its condition holds. `alternate` steers the
+passes: true there and back (each repeat one round trip), false from `from`
+to `to` and again from `from` - true by default for `-1`, false for a count.
+A pass runs from `from`, by default the look beneath, to `to`. A condition that
+drops mid-pass runs back to the start of that pass over the time it had run;
+one that holds again mid-way goes on forward from where it is, its count kept -
+no restart, no jump. The phase is counted from the tick the condition turned
+true and kept per node instance across a rebuild of the same document, so a
+rebuild neither restarts a loop nor jumps a look.
+
+A `tap` or `hold` action, or an `on.change`, may carry a **one-shot motion**
+beside its action: look properties and their timing, played from the node's
+current look to `to` and back (one round trip; `repeat` counts round trips,
+and `-1` is refused - nothing would stop it). A trigger mid-play does not
+restart it. An `on.change` with `$` or `expr` watches a state key instead of
+the control's own value: a motion only, no action, played when the server
+changes the key (never for a document's first state), `direction` `up` or
+`down` comparing the new number with the old.
+
+`translate_*` are not a look (a parent layout per frame). A display class
+that does not animate snaps every look: a held look to its `to`, a counted
+entry to where its passes end, a loop to the look beneath; a one-shot is not
+drawn - which the still rule already makes enough. There is **no fixed
+count**: a held look is a style value and costs nothing once it is on, and a
+property is on the heartbeat only while it moves. What bounds a screen is the
+motion that can run at once - repeating entries and watched changes - which
+`lumilangcheck` estimates from motion.json `while.cost` (one layer per node,
+sized by its box; an image turns and scales by its own transform, a polygon or
+line turns through its points, `benchmarks/icon-spin-rotation.yml`) and warns
+past the display class's `while.budget`. A glyph turning past 32 px goes soft
+and is warned.
 
 **Content a condition picks fades through.** A label's `text` or an image's
 `src` may be a pick, written as a conditional `tint` is:

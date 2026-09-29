@@ -31,7 +31,7 @@ CLASSES = {
     **METER_CLASSES,
     "cap": {"background_color": "surface_3", "gradient_to": "surface_1", "gradient_direction": "to_bottom",
             "border_width": 1, "border_color": "outline", "border_radius": "1mm",
-            "states": {"dragging": {"border_color": "accent"}}},
+            "while": [{"state": "dragging", "border_color": "accent"}]},
 }
 
 

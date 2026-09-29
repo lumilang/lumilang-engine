@@ -474,11 +474,12 @@
    "classes": {
     "lit": {
      "background_color": "ok",
-     "states": {
-      "pressed": {
+     "while": [
+      {
+       "state": "pressed",
        "background_color": "warn"
       }
-     }
+     ]
     },
     "dim": {
      "background_color": "ok",

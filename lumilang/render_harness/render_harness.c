@@ -180,9 +180,11 @@ static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px)
     lv_display_flush_ready(disp);
 }
 
+static uint32_t s_epoch_ms;   /* --epoch: where the ms tick starts, to look across its 32-bit wrap */
+
 static uint32_t tick_cb(void)
 {
-    return (uint32_t) (esp_timer_get_time() / 1000);
+    return s_epoch_ms + (uint32_t) (esp_timer_get_time() / 1000);
 }
 
 static lv_display_t *s_disp;
@@ -488,6 +490,21 @@ static int64_t pump_ms(int64_t from, int64_t to)
     return t;
 }
 
+int lumilang_builds_debug(void);
+static bool s_builds;   /* --builds: say on stderr how many times the screen was built */
+size_t lumilang_looks_debug(int *nodes, int *moving, uint32_t *frames, uint32_t *visits, int *carried);
+static bool s_looks;    /* --looks: the looks' heap and frame work on stderr */
+
+/* @@LOOKS: the looks' heap and nodes, and what the frames since `mark` visited. @req UI-66 */
+static void looks_report(uint32_t frames0, uint32_t visits0)
+{
+    int nodes, moving, carried;
+    uint32_t frames, visits;
+    size_t bytes = lumilang_looks_debug(&nodes, &moving, &frames, &visits, &carried);
+    fprintf(stderr, "@@LOOKS nodes=%d bytes=%zu moving=%d frames=%u visits=%u\n", nodes, bytes, moving,
+            frames - frames0, visits - visits0);
+}
+
 /* --press ID[,ID...] holds those nodes down from the first frame, the state
  * LVGL's indev gives a finger; --release MS lets go at that tick, so the
  * press_up easing can be looked at part-way. @req UI-54 */
@@ -523,10 +540,7 @@ static int64_t press_and_release(int64_t now)
     return now;
 }
 
-/* --tap / --hold ID@MS[,ID@MS...]: a finger down on that node's centre at
- * that tick and up again, through a real pointer indev - LVGL's own hit
- * test picks what takes it. A tap's click lands at MS; a hold's long press
- * LONG_PRESS ms later. @req UI-66 */
+/* --tap / --hold / --down ID@MS[,ID@MS...]: a finger on that node's centre at that tick through a real pointer indev, LVGL's hit test picking what takes it - a tap's click at MS, a hold's long press LONG_PRESS later, a down's never lifted. @req UI-66 */
 #define MAX_TOUCHES 8
 static struct touch { const char *id; size_t len; int64_t ms; lv_event_code_t code; } s_touch[MAX_TOUCHES];
 static int s_n_touch;
@@ -588,6 +602,7 @@ static int64_t touch_one(int64_t now, const struct touch *t)
     ptr_open();
     s_ptr_down = true;
     lv_indev_read(s_ptr);
+    if (t->code == LV_EVENT_PRESSED) return now;   /* --down: the finger stays, the frame drawn under it */
     if (t->code == LV_EVENT_LONG_PRESSED) {
         now = pump_ms(now, now + LONG_PRESS);
         lv_indev_read(s_ptr);
@@ -652,8 +667,13 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
 
     /* Settled is 1000 ms - past the end of every role in lumilang-tools/packages/lumilangcheck/motion.json.
      * The clock is ours, so the frame at a --tick is reproducible. @req UI-35 */
+    int n0;
+    uint32_t frames0, visits0;
+    (void) lumilang_looks_debug(&n0, &n0, &frames0, &visits0, &n0);
     pump_ms(touch_all(press_and_release(now)), s_tick_ms);
     lv_refr_now(s_disp);
+    if (s_builds) fprintf(stderr, "@@BUILDS %d\n", lumilang_builds_debug());
+    if (s_looks) looks_report(frames0, visits0);
 
     dither_apply(s_rgb, w, h, display);
 
@@ -680,8 +700,12 @@ static void usage(void)
         "                      [--assets DIR] [--tick MS] [--state FILE]\n"
         "                      [--step-ms MS]  (a --state array's steps MS apart)\n"
         "                      [--press ID[,ID...]]  (held down from the first frame)\n"
+        "                      [--builds]  (@@BUILDS n on stderr: screen builds, a patch is none)\n"
+        "                      [--looks]  (@@LOOKS on stderr: the looks' heap, nodes, and the frames' visits)\n"
+        "                      [--epoch MS]  (the ms tick starts at MS: 4294966296 is 1 s short of its wrap)\n"
         "                      [--release MS]  (the pressed ids let go at MS)\n"
         "                      [--tap ID@MS[,...]] [--hold ID@MS[,...]]  (a click / long press at MS)\n"
+        "                      [--down ID@MS]  (a finger down at MS and kept there: a live press after the build)\n"
         "                      [--dump FILE.json]  (the laid-out tree, flat, parent-linked)\n"
         "       render_harness --serve PORT [--assets DIR]\n");
 }
@@ -1060,8 +1084,12 @@ static int parse_arg_group2(const char *a, int i, int argc, char **argv,
 /* @req UI-66 */
 static int parse_arg_touch(const char *a, int i, int argc, char **argv)
 {
+    if (!strcmp(a, "--builds"))                  { s_builds = true; return i; }
+    if (!strcmp(a, "--looks"))                   { s_looks = true; return i; }
+    if (!strcmp(a, "--epoch") && i + 1 < argc)   { s_epoch_ms = (uint32_t) strtoul(argv[i + 1], NULL, 0); return i + 1; }
     if (!strcmp(a, "--tap") && i + 1 < argc)     { touch_parse(argv[i + 1], LV_EVENT_CLICKED); return i + 1; }
     if (!strcmp(a, "--hold") && i + 1 < argc)    { touch_parse(argv[i + 1], LV_EVENT_LONG_PRESSED); return i + 1; }
+    if (!strcmp(a, "--down") && i + 1 < argc)    { touch_parse(argv[i + 1], LV_EVENT_PRESSED); return i + 1; }
     return -1;
 }
 

@@ -13,7 +13,7 @@
       "border_width": 1,
       "border_color": "outline",
       "border_radius": "1mm",
-      "states": { "dragging": { "border_color": "accent" } }
+      "while": [{ "state": "dragging", "border_color": "accent" }]
     }
   },
   "components": {

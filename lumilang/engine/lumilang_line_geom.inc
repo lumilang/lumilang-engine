@@ -244,8 +244,8 @@ typedef struct line_draw_s {
     /* The box pt[] was last laid out against; -1 until the first. @req UI-50 */
     int32_t lay_w, lay_h;
     int16_t applied_w, applied_h;   /* the box the runs were last evaluated in */
-    /* `rotate` in degrees; line_project() turns pt[] by it. @req UI-50 */
-    float rot;
+    /* `rotate` in degrees, and a look's turn added to it; line_project() turns pt[] by both. @req UI-50 @req UI-66 */
+    float rot, spin;
     /* THE FLEXIBLE ARRAY MEMBER - must stay the struct's last field (C99
      * 6.7.2.1p18). line_draw_init() (lumilang_build.inc) calloc's ONE block
      * sized `sizeof(line_draw_t) + n_alloc * sizeof(pt[0])`; free_line_draw()
@@ -579,7 +579,8 @@ static void line_pt_put(line_draw_t *ld, uint8_t idx, uint8_t coord, double v)
 static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
 {
     const double rad = LUMIEXPR_PI / 180.0;
-    double cr = cos(ld->rot * rad), sr = sin(ld->rot * rad), cx = w / 2.0, cy = h / 2.0;
+    double turn = (double) ld->rot + ld->spin;
+    double cr = cos(turn * rad), sr = sin(turn * rad), cx = w / 2.0, cy = h / 2.0;
     const float *src = line_src(ld);
     bool moved = false;
     for (uint8_t k = 0; k < ld->n; k++) {

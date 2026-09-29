@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-# @req UI-54
-"""A class's `states` bodies reach the pixels under their LVGL states.
+# @req UI-54 @req UI-66
+"""A class's interaction-state looks - `while` entries under `state` - reach the pixels.
 
     python3 lumilang/test_states.py [--keep DIR]
 
 Each held or disabled render draws the frame of a twin whose base carries the
-state body's values, so the state look is exactly its body and nothing else;
+look's values, so the look is exactly its body and nothing else;
 a pressed body beats a later class's base; a release eases back over press_up
 and is settled by 200 ms. DIFFERENT checks keep SAME from passing on a renderer
-that ignores `states`. Needs `python3 lumilang/render_harness/build.py`.
+that ignores the looks. Entries layer in list order: checked, pressed, disabled
+here, so disabled wins over pressed and pressed over checked. Needs `python3 lumilang/render_harness/build.py`.
 """
 import argparse
 import hashlib
@@ -42,7 +43,8 @@ def doc(key, extra=None, node=None):
 
 BASE = {"background_color": "surface_2", "color": "fg", "border_color": "outline", "border_width": 2,
         "border_radius": "1mm"}
-STYLED = {**BASE, "states": {"pressed": PRESSED, "disabled": DISABLED, "checked": CHECKED}}
+STYLED = {**BASE, "while": [{"state": "checked", **CHECKED}, {"state": "pressed", **PRESSED},
+                            {"state": "disabled", **DISABLED}]}
 
 
 def render(tmp, name, document, *argv):
@@ -80,7 +82,7 @@ def main():
     (tmp / "on.json").write_text('{"on": 1}')
     (tmp / "off.json").write_text('{"on": 0}')
     rest = render(tmp, "rest", doc(STYLED))
-    same(rest, render(tmp, "plain", doc(BASE)), "a resting node draws its base: the state bodies add nothing")
+    same(rest, render(tmp, "plain", doc(BASE)), "a resting node draws its base: the looks add nothing")
     held = render(tmp, "held", doc(STYLED), "--press", "k")
     same(held, render(tmp, "held-twin", doc({**BASE, **PRESSED})), "held, the node draws its pressed body")
     differ(held, rest, "held differs from rest")
@@ -95,11 +97,11 @@ def main():
          "disabled, the node draws its disabled body")
     differ(off, rest, "disabled differs from rest")
     same(render(tmp, "off-held", doc(STYLED, node={"disabled": True}), "--press", "k"), off,
-         "disabled beats pressed, property by property (LVGL's precedence)")
+         "disabled beats pressed, property by property (it comes later in the list)")
 
     inline = doc({}, node={"class": None, "style": STYLED})
     del inline["root"]["children"][0]["class"]
-    same(render(tmp, "inline-held", inline, "--press", "k"), held, "an inline style's states draw as a class's")
+    same(render(tmp, "inline-held", inline, "--press", "k"), held, "an inline style's looks draw as a class's")
 
     # @req UI-56
     on = render(tmp, "checked", doc(STYLED, node={"checked": {"$": "on"}}), "--state", str(tmp / "on.json"))
@@ -107,13 +109,13 @@ def main():
     same(render(tmp, "unchecked", doc(STYLED, node={"checked": {"$": "on"}}), "--state", str(tmp / "off.json")), rest,
          "unchecked, the node draws its base")
     same(render(tmp, "checked-held", doc(STYLED, node={"checked": True}), "--press", "k"), held,
-         "pressed beats checked (LVGL's precedence)")
+         "pressed beats checked (it comes later in the list)")
 
     faded = {**BASE, "background_opacity": 30}
     same(render(tmp, "faded-danger", doc(faded, ["danger"])),
          render(tmp, "faded-twin", doc({**faded, "background_color": "danger"})),
          "a later class's background_color keeps an earlier background_opacity")
-    same(render(tmp, "faded-held", doc({**faded, "states": {"pressed": {"background_color": "accent"}}}), "--press", "k"),
+    same(render(tmp, "faded-held", doc({**faded, "while": [{"state": "pressed", "background_color": "accent"}]}), "--press", "k"),
          render(tmp, "faded-held-twin", doc({**faded, "background_color": "accent"})),
          "a pressed background_color keeps the base's fill opacity")
 
