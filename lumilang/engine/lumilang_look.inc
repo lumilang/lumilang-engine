@@ -64,7 +64,7 @@ typedef struct {
     uint8_t lp, tw_curve, flags;
 } look_track_t;
 
-enum { LT_DRAWN = 1, LT_TWEEN = 2, LT_HELD = 4, LT_EXACT = 8, LT_OWN = 16 };   /* LT_HELD: `drawn` is what the glass showed before a rebuild; LT_OWN: `paint` holds the node's own */
+enum { LT_DRAWN = 1, LT_TWEEN = 2, LT_HELD = 4, LT_EXACT = 8, LT_OWN = 16, LT_AWAY = 32 };   /* LT_HELD: `drawn` is what the glass showed before a rebuild; LT_OWN: `paint` holds the node's own; LT_AWAY: a transform off its identity */
 
 /* One node with looks, freed with its widget: one block holds its entries, sets and tracks. */
 typedef struct look_node_s {
@@ -79,10 +79,14 @@ typedef struct look_node_s {
     lv_state_t exact;             /* the state the looks are also written under, to beat its selectors */
     uint8_t n, n_tracks;
     bool image, pivoted, image_fit_saved, moving, pending, snap, own_state, in_ctl;   /* own_state: an item's or a sheet's, read when it is built */
+    bool layered, unlayered, unlayered_was;   /* a look can draw it through a transform layer; that layer did not fit, so it is drawn as it is */
     uint8_t image_align;
+    uint32_t layer_need;          /* the layer's pool bytes at the last check */
 } look_node_t;
 
 static look_node_t *s_looks, *s_moving, *s_pending;
+static uint16_t s_n_layered;
+static bool s_layer_said, s_layer_dirty;
 static size_t s_look_bytes;                   /* every node's block: the looks' heap */
 static uint32_t s_look_frames, s_look_visits;   /* frames drawn, and the nodes they visited */
 /* The recorded screen's nodes as they stood before a rebuild, by key, until its first frames. */
@@ -329,10 +333,34 @@ static int32_t look_scale_of(lv_obj_t *o)
     return LV_SCALE_NONE;
 }
 
+/* Whether `lp` draws `n` through a transform layer: a turn or a scale on neither an image nor a shape's points. */
+static bool look_layer_lp(const look_node_t *n, uint8_t lp)
+{
+    if (lp == LP_SCALE) return !n->image;
+    return lp == LP_ROTATE && !n->image && !n->shape;
+}
+
+static lv_style_value_t look_identity(uint8_t lp)
+{
+    return (lv_style_value_t) { .num = lp == LP_SCALE ? LV_SCALE_NONE : 0 };
+}
+
+/* A transform track's value to write: noted when it leaves or reaches its identity; its base while the node is unlayered. */
+static lv_style_value_t look_layer_value(look_node_t *n, look_track_t *t, lv_style_value_t v)
+{
+    if (!look_layer_lp(n, t->lp)) return v;
+    if ((v.num != look_identity(t->lp).num) != !!(t->flags & LT_AWAY)) {
+        t->flags ^= LT_AWAY;
+        s_layer_dirty = true;
+    }
+    return n->unlayered ? t->base : v;
+}
+
 /* A look on the glass: at rest, and under the node's current state too, so no state selector (a native button's pressed surface) hides it. */
 static void look_put(look_node_t *n, look_track_t *t, lv_style_value_t v, bool settled)
 {
     uint8_t lp = t->lp;
+    v = look_layer_value(n, t, v);
     if (look_put_own(n, lp, v, settled)) return;
     if ((lp == LP_ROTATE || lp == LP_SCALE) && !n->pivoted) {
         lv_obj_set_style_transform_pivot_x(n->obj, lv_pct(50), LV_PART_MAIN);
@@ -609,6 +637,135 @@ static bool look_draw(uint32_t now)
         p = &n->next_moving;
     }
     return any;
+}
+
+/* -------------------------------------------------------------- layers --- */
+
+#define LOOK_LAYER_RESERVE (8u * 1024u)   /* hazard: a transform's scratch rows and masks come from the same pool */
+#define LOOK_LAYER_HYST (4u * 1024u)      /* a node drawn untransformed takes its layer back only with this to spare */
+
+static bool look_away(const look_node_t *n)
+{
+    for (const look_track_t *t = n->track; t < n->track + n->n_tracks; t++)
+        if (t->flags & LT_AWAY) return true;
+    return false;
+}
+
+/* Whether `n` holds a transform layer now: a transform off its identity, on a node drawn this refresh. */
+static bool look_layer_live(const look_node_t *n)
+{
+    if (!look_away(n) || !lv_obj_is_visible(n->obj)) return false;
+    lv_obj_t *scr = lv_obj_get_screen(n->obj);
+    return scr == lv_screen_active() || scr == lv_layer_top() || scr == lv_layer_sys();
+}
+
+/* One transform layer's pool: draw area + 5 px a side at 4 B, cut to the display and to a band's rows back through the scale. */
+static uint32_t look_layer_bytes(const look_node_t *n)
+{
+    lv_display_t *d = lv_display_get_default();
+    /* lv_refr.c layer_get_area: 5 px plus the ext draw area, private in 9.6 - only a line's is nonzero here */
+    int32_t pad = 5 + (n->shape ? line_ext_draw(n->shape) : 0), scale = LV_SCALE_NONE;
+    bool turns = false;
+    for (const look_track_t *t = n->track; t < n->track + n->n_tracks; t++) {
+        if (!(t->flags & LT_AWAY)) continue;
+        if (t->lp == LP_SCALE && t->drawn.num > 0 && t->drawn.num < scale) scale = t->drawn.num;
+        turns |= t->lp == LP_ROTATE;
+    }
+    int32_t w = LV_MIN(lv_obj_get_width(n->obj), lv_display_get_horizontal_resolution(d)) + 2 * pad;
+    int32_t h = LV_MIN(lv_obj_get_height(n->obj), lv_display_get_vertical_resolution(d)) + 2 * pad;
+    const lv_draw_buf_t *band = lv_display_get_buf_active(d);
+    if (band && !turns) h = LV_MIN(h, (int32_t) band->header.h * LV_SCALE_NONE / scale + 2 * pad);
+    return (uint32_t) w * (uint32_t) h * 4u;
+}
+
+/* Write each transform track again: its look, or its base while the node is drawn untransformed. */
+static void look_layer_reput(look_node_t *n)
+{
+    for (look_track_t *t = n->track; t < n->track + n->n_tracks; t++)
+        if ((t->flags & LT_DRAWN) && look_layer_lp(n, t->lp)) look_put(n, t, t->drawn, !(t->flags & LT_EXACT));
+}
+
+/* A layer's need with the layered nodes it is drawn inside: LVGL holds a parent's layer while a child's is drawn. */
+static uint32_t look_layer_chain(const look_node_t *n)
+{
+    uint32_t sum = n->layer_need;
+    for (const look_node_t *a = s_looks; a; a = a->next) {
+        if (a == n || !a->layer_need || a->unlayered) continue;
+        for (lv_obj_t *p = lv_obj_get_parent(n->obj); p; p = lv_obj_get_parent(p))
+            if (p == a->obj) sum += a->layer_need;
+    }
+    return sum;
+}
+
+/* The peak the kept layers can reach: LVGL 9.6 keeps two layer buffers alive, the last one's until the next pass. */
+static uint32_t look_layer_peak(uint32_t *largest)
+{
+    uint32_t a = 0, b = 0;
+    for (const look_node_t *n = s_looks; n; n = n->next) {
+        if (!n->layer_need || n->unlayered) continue;
+        uint32_t c = look_layer_chain(n);
+        if (c > a) {
+            b = a;
+            a = c;
+        } else if (c > b) {
+            b = c;
+        }
+    }
+    *largest = a;
+    return a + b;
+}
+
+/* Each node holding a transform, laid out and sized; one no longer drawn takes its look back. */
+static void look_layer_size(void)
+{
+    for (look_node_t *n = s_looks; n; n = n->next) {
+        n->layer_need = 0;
+        if (!n->layered || (!look_away(n) && !n->unlayered)) continue;
+        s_look_visits++;
+        lv_obj_update_layout(n->obj);
+        bool live = look_layer_live(n);
+        n->layer_need = live ? look_layer_bytes(n) + (n->unlayered ? LOOK_LAYER_HYST : 0) : 0;
+        if (!live && n->unlayered) {
+            n->unlayered = false;
+            look_layer_reput(n);
+        }
+    }
+}
+
+/* From every live layer kept, the largest dropped until the two LVGL keeps alive fit what `m` has free. */
+static void look_layer_drop(const lv_mem_monitor_t *m)
+{
+    for (look_node_t *n = s_looks; n; n = n->next) {
+        n->unlayered_was = n->unlayered;
+        if (n->layer_need) n->unlayered = false;
+    }
+    uint32_t largest, peak = look_layer_peak(&largest);
+    while (peak && (largest + LOOK_LAYER_RESERVE > m->free_biggest_size || peak + LOOK_LAYER_RESERVE > m->free_size)) {
+        look_node_t *big = NULL;
+        for (look_node_t *n = s_looks; n; n = n->next)
+            if (n->layer_need && !n->unlayered && (!big || n->layer_need > big->layer_need)) big = n;
+        big->unlayered = true;
+        if (!s_layer_said) {
+            LUMILOG(W, 99, "a look's layer of %u KB does not fit the LVGL pool's %u KB free: drawn untransformed",
+                 (unsigned) (big->layer_need / 1024u), (unsigned) (m->free_biggest_size / 1024u));
+            s_layer_said = true;
+        }
+        peak = look_layer_peak(&largest);
+    }
+}
+
+/* When a transform or a layered node changed: drop layers the pool can't hold, largest first, before LVGL allocates them. */
+static void look_layer_guard(void)
+{
+    if (!s_layer_dirty) return;
+    s_layer_dirty = false;
+    look_layer_size();
+    lv_mem_monitor_t m = { 0 };
+    lv_mem_monitor(&m);
+    if (!m.total_size) return;   /* no LVGL pool to ask: the system heap's own failures are not ours */
+    look_layer_drop(&m);
+    for (look_node_t *n = s_looks; n; n = n->next)
+        if (n->unlayered != n->unlayered_was) look_layer_reput(n);
 }
 
 /* ------------------------------------------------------------ triggers --- */
@@ -978,6 +1135,10 @@ static void look_on_delete(lv_event_t *e)
     look_unlink(&s_moving, n, offsetof(look_node_t, next_moving));
     look_unlink(&s_pending, n, offsetof(look_node_t, next_pending));
     s_look_bytes -= look_bytes(n);
+    if (n->layered) {
+        s_n_layered--;
+        s_layer_dirty = true;
+    }
     if (n->control && n->control != n->obj) lv_obj_remove_event_cb_with_user_data(n->control, look_on_event, n);
     if (n->in_ctl) look_off_control(n);
     free(n);
@@ -996,7 +1157,21 @@ static void look_on_control_join(look_node_t *n)
     n->in_ctl = true;
 }
 
+static void look_on_resize(lv_event_t *e)
+{
+    (void) e;
+    s_layer_dirty = true;
+}
+
 /* Where a trigger reaches the node: its state, its control's, and its taps. */
+/* The node's own widget: its delete, its state if it can move, its size if a look can draw it through a layer. */
+static void look_listen_obj(look_node_t *n, bool stateful)
+{
+    lv_obj_add_event_cb(n->obj, look_on_delete, LV_EVENT_DELETE, n);
+    if (stateful) lv_obj_add_event_cb(n->obj, look_on_state, LV_EVENT_STATE_CHANGED, n);   /* none on a widget whose state never moves */
+    if (n->layered) lv_obj_add_event_cb(n->obj, look_on_resize, LV_EVENT_SIZE_CHANGED, NULL);
+}
+
 static void look_listen(look_node_t *n, bool stateful)
 {
     bool state = false, tap = false, hold = false, change = false;
@@ -1006,8 +1181,7 @@ static void look_listen(look_node_t *n, bool stateful)
         hold |= n->entry[k].cond == LC_HOLD;
         change |= n->entry[k].cond == LC_CHANGE && !is_cond_ref(n->entry[k].en);
     }
-    lv_obj_add_event_cb(n->obj, look_on_delete, LV_EVENT_DELETE, n);
-    if (state || stateful) lv_obj_add_event_cb(n->obj, look_on_state, LV_EVENT_STATE_CHANGED, n);   /* none on a widget whose state never moves */
+    look_listen_obj(n, state || stateful);
     if ((tap || hold) && !n->control) {
         lv_obj_add_flag(n->obj, LV_OBJ_FLAG_CLICKABLE);
         n->control = n->obj;
@@ -1105,6 +1279,9 @@ static void look_node(ctx_t *c, lv_obj_t *o, lumiv_t node)
     look_node_t *n = s_n_scr_entry ? look_block(&one) : NULL;
     if (!n) return;
     bool carried = look_restore(n);
+    for (uint8_t i = 0; i < n->n_tracks; i++) n->layered |= look_layer_lp(n, n->track[i].lp);
+    s_n_layered += n->layered;
+    s_layer_dirty |= n->layered;
     bool stateful = lv_obj_has_flag(o, LV_OBJ_FLAG_CLICKABLE) || lv_obj_has_flag(o, LV_OBJ_FLAG_CHECKABLE) ||
                     lumiv_ok(P(c, node, LUMIK_CHECKED)) || lumiv_ok(P(c, node, LUMIK_DISABLED));
     look_listen(n, stateful);
@@ -1161,7 +1338,10 @@ static void look_carry_add(const look_node_t *p)
 static void look_begin(bool fresh)
 {
     s_look_gone = false;
-    if (fresh) look_carry_drop();
+    if (fresh) {
+        look_carry_drop();
+        s_layer_said = false;
+    }
     for (look_node_t *p = s_looks; !fresh && p; p = p->next) look_carry_add(p);
 }
 

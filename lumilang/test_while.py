@@ -32,6 +32,7 @@ sys.path.insert(0, str(HERE))
 from displaysim import read_png  # noqa: E402
 
 W, H = 320, 240
+RENDER_S = 60   # a sanitizer build of the slowest render is well inside it
 FAILS = []
 PX = (40, 40)   # inside the box at (3mm, 3mm), 20mm x 20mm at 150 dpi
 CORNER = (22, 22)   # inside the box, near its corner: only a box near its own size covers it
@@ -65,10 +66,16 @@ class Run:
         src = self.tmp / f"d{self.n}.lumi.json"
         src.write_text(json.dumps(doc))
         out = self.tmp / f"d{self.n}.png"
-        r = subprocess.run([str(BIN), "--doc", str(src), "--size", f"{W}x{H}", "--dpi", "150",
-                            "--out", str(out), *map(str, argv)], capture_output=True, text=True,
-                           env={**os.environ, "ASAN_OPTIONS": "detect_leaks=0", "UBSAN_OPTIONS": "print_stacktrace=1"})
+        try:
+            r = subprocess.run([str(BIN), "--doc", str(src), "--size", f"{W}x{H}", "--dpi", "150",
+                                "--out", str(out), *map(str, argv)], capture_output=True, text=True, timeout=RENDER_S,
+                               env={**os.environ, "ASAN_OPTIONS": "detect_leaks=0", "UBSAN_OPTIONS": "print_stacktrace=1"})
+        except subprocess.TimeoutExpired:   # a hang is a failure, not a stalled suite
+            fail(f"render_harness hung on d{self.n} ({' '.join(map(str, argv))}): no frame in {RENDER_S} s")
+            self.err = self.log = ""
+            return None
         self.err = r.stderr
+        self.log = r.stdout + r.stderr
         bad = next((m for m in SANITIZER if m in r.stderr), None)
         if bad:
             fail(f"d{self.n} ({' '.join(map(str, argv))}): {r.stderr[r.stderr.index(bad):][:600]}")

@@ -56,6 +56,7 @@ static void trig_frame_cb(lv_event_t *e);
 /* lumilang_look.inc's, on the same clock. */
 static bool look_draw(uint32_t now);
 static bool look_any(void);
+static void look_layer_guard(void);
 
 /* A node instance's key, the same across a rebuild: its node, scope, item and every enclosing repeat instance. */
 static uint32_t node_key(const ctx_t *c, lumiv_t node, unsigned slot)
@@ -224,6 +225,7 @@ static void trig_frame_cb(lv_event_t *e)
 {
     (void) e;
     if ((s_n_trig || look_any()) && !s_trig_building) trig_draw(lv_tick_get());
+    if (!s_trig_building) look_layer_guard();   /* after the frame's looks are written, before LVGL allocates their layers */
 }
 
 /* A slot for this object and memory entry; the table grows by doubling, so a page with one swap holds two. */

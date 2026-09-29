@@ -502,15 +502,19 @@ static bool line_in_pass(const line_draw_t *ld, const lv_layer_t *layer, const l
     return line_area_clip(&b, &layer->_clip_area);
 }
 
+/* How far past its box a line paints: the stroke, a flow dot, a turn's reach. */
+static int32_t line_ext_draw(const line_draw_t *line)
+{
+    const int32_t ext = LV_MAX(LUMILANG_LINE_EXT_DRAW, line->flow_active ? line_flow_dot_r(line) + 2 : 0);
+    return line->turns ? line_turn_ext(line, ext) : ext;
+}
+
 static void line_draw_cb(lv_event_t *e)
 {
     line_draw_t *ld = lv_event_get_user_data(e);
     if (!ld) return;
     if (lv_event_get_code(e) == LV_EVENT_REFR_EXT_DRAW_SIZE) {
-        int32_t ext = LUMILANG_LINE_EXT_DRAW;
-        if (ld->flow_active && line_flow_dot_r(ld) + 2 > ext) ext = line_flow_dot_r(ld) + 2;
-        if (ld->turns) ext = line_turn_ext(ld, ext);
-        lv_event_set_ext_draw_size(e, ext);
+        lv_event_set_ext_draw_size(e, line_ext_draw(ld));
         return;
     }
     /* Not on SIZE_CHANGED, which LVGL may send more than once while a layout settles. */

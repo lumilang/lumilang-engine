@@ -445,8 +445,8 @@ function testStates() {
   const own = fc.check(doc({}, { class: undefined, while: [{ state: "pressed", background_color: "surface_3" }] }));
   if (says(own, "no `{\"state\": \"pressed\"}` look")) fail("a node's own pressed look counts");
   const opa = fc.check(doc({ while: [{ state: "pressed", opacity: 50 }] }, { transition_property: "opacity" }));
-  if (opa.filter((f) => fc.line(f).includes("LVGL layer") && fc.label(f) === "warn").length !== 2) {
-    fail(`opacity in a look and in transition_property each warn: ${JSON.stringify(opa)}`);
+  if (opa.some((f) => fc.line(f).includes("layer"))) {
+    fail(`opacity draws no layer in LVGL 9.6, in a look or in transition_property: ${JSON.stringify(opa)}`);
   }
   if (opa.some((f) => f.severity === "error")) fail("whole-object opacity is warned, not refused");
   const old = { ...MANIFEST, states: ["pressed"] };
@@ -478,9 +478,48 @@ function testMotionBudget() {
   const found = fc.check(many, { state: { on: 1 } });
   if (found.some((f) => f.severity !== "info")) fail(`64 held looks cost nothing once on: ${JSON.stringify(found.slice(0, 3))}`);
   const load = fc.motionLoad(col(3));
-  if (load.loops !== 3 || Math.abs(load.cpu_pct - 3 * 5.08) > 0.01 || load.layer_bytes !== 3 * 8216) {
-    fail(`three 24 px glyph layers: 3 loops, 15.24% and 24,648 B: ${JSON.stringify(load)}`);
+  if (load.loops !== 3 || Math.abs(load.cpu_pct - 3 * 5.08) > 0.01 || load.layer_bytes !== 3 * fc.layerBytes(24, 24)) {
+    fail(`three 24 px glyph layers: 3 loops, 15.24% and 3 x ${fc.layerBytes(24, 24)} B: ${JSON.stringify(load)}`);
   }
+}
+
+/* @req UI-66 - a transform layer is allocated whole when its node is drawn, held or moving: one past the display
+ * class's per-layer limit is warned, since the panel then draws the node untransformed. */
+function testLayerFits() {
+  const MOTION = JSON.parse(read(path.join(ROOT, "lumilang-tools/packages/lumilangcheck/motion.json"))).while;
+  const { layer, budget } = MOTION;
+  // one formula: the measured benchmark and tools/lumilangdump's `layer_bytes` ((w + 10) x (h + 10) x 4, less the scratch)
+  for (const [side, measured] of [[24, MOTION.cost.layer_bytes_24px], [48, 17048]]) {
+    const got = fc.layerBytes(side, side);
+    if (Math.abs(got - measured) / measured > 0.05) fail(`a ${side} px layer: ${got} B, within 5% of the ${measured} B measured`);
+    if (got - layer.scratch_bytes_per_hres_px * layer.hres_px !== (side + 10) * (side + 10) * 4) fail(`a ${side} px layer is lumilangdump's figure plus the scratch`);
+  }
+  const limit = budget.colour.layer_max_bytes;
+  if (limit >= budget.colour.pool_bytes || limit > budget.colour.layer_bytes) fail("one layer's limit is a share of the pool and of all motion's");
+  const warned = (doc, st = {}) => fc.check(doc, { state: st }).filter((f) => /for one layer/.test(f.message));
+  const docOf = (n, classes = {}) => ({ lumilang: 1, id: "l", classes, root: { type: "col", id: "r", children: [n] } });
+  const box = (side, extra = {}) => ({ type: "box", id: "b", width: side, height: side, while: [{ $: "on", scale: 90 }], ...extra });
+  let under = 1;
+  while (fc.layerBytes(under + 1, under + 1) <= limit) under++;
+  if (warned(docOf(box(under)), { on: 1 }).length) fail(`a ${under} px box's layer, at the limit, is not warned`);
+  if (!warned(docOf(box(under + 1)), { on: 1 }).length) fail(`a ${under + 1} px box's layer, past the limit, is warned`);
+  const tile = { type: "row", id: "t", width: "fill", on: { tap: "t.go" }, while: [{ state: "pressed", scale: 96 }],
+                 children: [{ type: "label", id: "n", text: "Kitchen" }] };
+  if (!says(fc.check(docOf(tile)), "as big as layout makes this node", "warn")) fail("a held scale on a layout-sized tile is warned");
+  const ico = { ico: { width: "6.5mm", height: "6.5mm", while: [{ state: "pressed", scale: { to: 90, duration: 0 } }] } };
+  const circle = { type: "box", id: "c", class: "ico", on: { tap: "c.go" } };
+  if (warned(docOf(circle, ico)).length) fail("a class-sized 6.5 mm icon circle's layer fits");
+  const hugs = { type: "row", id: "h", on: { tap: "h.go" }, while: [{ state: "pressed", scale: 96 }],
+                 children: [{ type: "box", id: "a", width: 20, height: 20 }, { type: "box", id: "z", width: 20, height: 20 }] };
+  if (warned(docOf(hugs)).length) fail("a row hugging two 20 px boxes is 40 x 20 px, and fits");
+  const bigClass = { big: { width: 300, height: 200, while: [{ $: "on", scale: 90 }] } };
+  if (!warned(docOf({ type: "box", id: "g", class: "big" }, bigClass), { on: 1 }).length) fail("a class-sized 300 x 200 px box's layer is warned");
+  if (!warned(docOf({ type: "box", id: "f", width: "fill", height: "50%", while: [{ $: "on", scale: 90 }] }), { on: 1 }).length) {
+    fail("a box `fill` and `%` size is layout-sized, and warned");
+  }
+  const tapped = { type: "box", id: "b", width: 100, height: 100, on: { tap: { emit: "b.go", scale: { to: 90 } } } };
+  if (!warned(docOf(tapped)).length) fail("a tap's one-shot scale on a 100 px box draws a layer too big, and is warned");
+  if (warned(docOf(box(300, { while: [{ $: "on", opacity: 50 }] })), { on: 1 }).length) fail("opacity alone draws no layer in LVGL 9.6");
 }
 
 /* @req UI-66 - the rules lumilang-tools#18's review asked for, each held to its verdict. */
@@ -533,8 +572,7 @@ function testWhileRules() {
   // 7: cost by the box, one layer per node, image and shape their own ways, watched changes counted
   const big = docOf(node({ width: 200, height: 200, while: [{ $: "on", opacity: 40, rotate: 20, repeat: -1 }] }));
   const load = fc.motionLoad(big);
-  const area = (200 * 200) / (24 * 24);
-  if (load.loops !== 1 || Math.abs(load.layer_bytes - 8216 * area) > 1) fail(`a 200 px box: one layer for two properties, sized by its box: ${JSON.stringify(load)}`);
+  if (load.loops !== 1 || load.layer_bytes !== fc.layerBytes(200, 200)) fail(`a 200 px box: one layer for two properties, sized by its box: ${JSON.stringify(load)}`);
   const img = fc.motionLoad(docOf({ type: "image", src: "play", alt: "p", width: 24, height: 24, while: [{ $: "on", scale: 90, repeat: -1 }] }));
   if (img.layer_bytes !== 0) fail(`an image scales by its own transform, no layer: ${JSON.stringify(img)}`);
   const ch = fc.motionLoad(docOf(node({ width: 24, height: 24, on: { change: { $: "v", opacity: 40 } } })));
@@ -715,7 +753,7 @@ function testShapeRules() {
 const tests = [testImageRules, testShapeRules, testComponentRules, testSetRules, testDragRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
   testRepeatRules, testPercentAndGrow, testStableText, testClassRules, testLayerRules, testStyleDupRule, testFontRoles, testLineShapes, testCaseFiles,
   testSchemaDepth, testNodeDispatchRefusesUnknownKind, testModels, testSwipeRules, testShorthandAndExpressionFlags,
-  testStructuredFindings, testExpressionContexts, testNames, testStates, testMotionBudget, testWhileRules];
+  testStructuredFindings, testExpressionContexts, testNames, testStates, testMotionBudget, testLayerFits, testWhileRules];
 for (const t of tests) {
   try { t(); } catch (e) { fail(`${t.name} threw: ${e.stack || e.message}`); }
 }

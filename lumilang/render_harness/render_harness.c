@@ -189,7 +189,8 @@ static uint32_t tick_cb(void)
 
 static lv_display_t *s_disp;
 static lv_indev_t *s_ptr;   /* --tap/--hold's finger, below */
-static void *s_buf;
+static void *s_buf, *s_buf2;
+static bool s_partial;      /* --partial: the board's two 40-line bands (panel_display.c DRAW_BUFFER_LINES), not one full buffer */
 
 /* A fresh display of this size, every render: a render harness is asked for
  * many different documents in one server process and a document that
@@ -201,19 +202,21 @@ static void display_open(int w, int h, int dpi, const char *shape)
 {
     free(s_rgb);
     free(s_buf);
+    free(s_buf2);
     s_w = w;
     s_h = h;
     s_rgb = calloc((size_t) w * h, 3);
-    s_buf = malloc((size_t) w * h * (LV_COLOR_DEPTH / 8));
+    size_t bytes = (size_t) w * (s_partial ? 40 : h) * (LV_COLOR_DEPTH / 8);
+    s_buf = malloc(bytes);
+    s_buf2 = s_partial ? malloc(bytes) : NULL;
 
     if (s_ptr) lv_indev_delete(s_ptr);   /* bound to the display that goes next */
     s_ptr = NULL;
     if (s_disp) lv_display_delete(s_disp);
     s_disp = lv_display_create(w, h);
     lv_display_set_flush_cb(s_disp, flush_cb);
-    lv_display_set_buffers(s_disp, s_buf, NULL,
-                           (uint32_t) w * h * (LV_COLOR_DEPTH / 8),
-                           LV_DISPLAY_RENDER_MODE_FULL);
+    lv_display_set_buffers(s_disp, s_buf, s_buf2, (uint32_t) bytes,
+                           s_partial ? LV_DISPLAY_RENDER_MODE_PARTIAL : LV_DISPLAY_RENDER_MODE_FULL);
     lv_display_set_default(s_disp);
     /* lv_display_create() auto-shows lv_sysmon's own label whenever
      * LV_USE_PERF_MONITOR is on (lv_sysmon_neutralize.h, @req UI-33) - a
@@ -703,6 +706,7 @@ static void usage(void)
         "                      [--builds]  (@@BUILDS n on stderr: screen builds, a patch is none)\n"
         "                      [--looks]  (@@LOOKS on stderr: the looks' heap, nodes, and the frames' visits)\n"
         "                      [--epoch MS]  (the ms tick starts at MS: 4294966296 is 1 s short of its wrap)\n"
+        "                      [--partial]  (the board's two 40-line bands, RENDER_MODE_PARTIAL)\n"
         "                      [--release MS]  (the pressed ids let go at MS)\n"
         "                      [--tap ID@MS[,...]] [--hold ID@MS[,...]]  (a click / long press at MS)\n"
         "                      [--down ID@MS]  (a finger down at MS and kept there: a live press after the build)\n"
@@ -1085,6 +1089,7 @@ static int parse_arg_group2(const char *a, int i, int argc, char **argv,
 static int parse_arg_touch(const char *a, int i, int argc, char **argv)
 {
     if (!strcmp(a, "--builds"))                  { s_builds = true; return i; }
+    if (!strcmp(a, "--partial"))                 { s_partial = true; return i; }
     if (!strcmp(a, "--looks"))                   { s_looks = true; return i; }
     if (!strcmp(a, "--epoch") && i + 1 < argc)   { s_epoch_ms = (uint32_t) strtoul(argv[i + 1], NULL, 0); return i + 1; }
     if (!strcmp(a, "--tap") && i + 1 < argc)     { touch_parse(argv[i + 1], LV_EVENT_CLICKED); return i + 1; }

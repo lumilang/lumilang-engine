@@ -1050,7 +1050,7 @@
   }
  },
  {
-  "name": "`opacity` draws through a layer",
+  "name": "`opacity` draws no layer in LVGL 9.6",
   "doc": {
    "lumilang": 1,
    "id": "a",
@@ -1074,7 +1074,7 @@
     ]
    }
   },
-  "expect": "warn",
+  "expect": "ok",
   "state": {
    "on": 1,
    "v": 1,

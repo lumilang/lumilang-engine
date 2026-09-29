@@ -10,7 +10,7 @@ item's looks, and across a rebuild; a native button's pressed look over its
 own pressed style, and its rest look after; a counted or looping entry
 dropped with no replay; a property's own pass duration; keys by the whole
 repeat path; the millisecond tick's 32-bit wrap; 40 pressable tiles' heap and
-per-frame visits (@@LOOKS), idle against moving.
+per-frame visits (@@LOOKS), idle against moving; held transforms at the pool's edge in partial bands.
 Needs `python3 lumilang/render_harness/build.py` (and `--sanitize` for --san).
 """
 import argparse
@@ -335,6 +335,49 @@ def check_caps():
         fail("caps: the announced LUMILANG_CAPS (lumilang_caps.h, panel.js) name `while`")
 
 
+LAYER_SAID = "does not fit the LVGL pool"
+
+
+def held_boxes(widths_mm, scale=80):
+    """Boxes stacked from the top-left, each holding a `scale` look, as the board draws them: 40-line partial bands."""
+    boxes = [{"type": "box", "id": f"h{i}", "width": f"{w}mm", "height": "17mm",
+              "style": {"background_color": "danger"}, "while": [{"$": "on", "scale": scale, "duration": 0}]}
+             for i, w in enumerate(widths_mm)]
+    return {"lumilang": 1, "id": "lg", "root": {"type": "col", "gap": "0mm", "width": "fill", "height": "fill",
+                                             "children": boxes}}
+
+
+def check_layer_guard(r, c):
+    """Held transforms at the pool's edge, in partial bands: drawn transformed below it, untransformed from it, never hung."""
+    on = r.state("lg-on", {"on": 1})
+    corner = [(3, 2), (3, 102)]   # inside each 17 mm box's corner, which an 80% scale leaves empty
+
+    def render(widths):
+        png = r.png(held_boxes(widths), "--partial", "--state", on, "--tick", 100)
+        if not png:
+            return None, 0
+        rows = tw.read_png(png)[2]
+        red = [near(tuple(rows[y][x * 3:x * 3 + 3]), c["danger"]) for x, y in corner[:len(widths)]]
+        return red, r.log.count(LAYER_SAID)
+
+    edge = next((w for w in range(10, 55) if render([w])[1]), None)
+    if edge is None:
+        fail("layers: no box width up to the full screen made the guard draw a layer untransformed")
+        return
+    red, said = render([edge - 1])
+    if red is not None and (said or red[0]):
+        fail(f"layers: a {edge - 1} mm box's layer fits beside the page: transformed, not logged ({red}, {said})")
+    red, said = render([edge])
+    if red is not None and (said != 1 or not red[0]):
+        fail(f"layers: a {edge} mm box's layer is at the pool's edge: drawn untransformed and logged once ({red}, {said})")
+    pair = max(10, edge * 2 // 3)   # each fits alone; LVGL keeps two layer buffers alive, so both at once don't
+    red, said = render([pair, pair])
+    if red is not None and (said != 1 or red.count(True) != 1):
+        fail(f"layers: two {pair} mm boxes: one kept transformed, one drawn untransformed and logged once ({red}, {said})")
+    if red is not None and render([pair])[1]:
+        fail(f"layers: one {pair} mm box alone fits")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--keep", metavar="DIR", help="leave the PNGs in DIR")
@@ -367,6 +410,7 @@ def main():
     check_class_swap(r, c)
     check_caps()
     check_states_named(r)
+    check_layer_guard(r, c)
     print(f"test_while_edges: {'FAIL' if tw.FAILS else 'ok'} ({len(tw.FAILS)} failure(s))")
     return 1 if tw.FAILS else 0
 

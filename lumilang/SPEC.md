@@ -800,9 +800,13 @@ and state data is another:
 
 How a look moves in and out is §9. `background_opacity` (0–100, default 100)
 is also a plain class key: it fades the fill alone, and a later class's
-`background_color` or a look's keeps it. Whole-node `opacity`, and `scale` or
-`rotate` on a node that is neither an image nor a shape, draw the node through
-an offscreen layer every frame they move, so `lumilangcheck` warns on them. A
+`background_color` or a look's keeps it. Whole-node `opacity` draws no layer.
+`scale` or `rotate` on a node that is neither an image nor a shape draws the
+node through a transform layer, which LVGL allocates whole from its pool
+whenever the node is drawn, held or moving - a tile's is 40-100 KB - so
+`lumilangcheck` warns on it, and past the display class's `layer_max_bytes`
+(motion.json) says it may not fit. The panel draws a node whose layer does not
+fit beside the page untransformed, and logs it once. A
 node with `on.tap` or `on.hold` and no `{"state": "pressed"}` look is warned
 too: nothing would acknowledge the press (`TOUCH.md` §6). The native `button`,
 `toggle` and `slider` draw their own and are exempt. `lumilangcheck` warns on two
