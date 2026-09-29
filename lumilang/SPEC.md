@@ -1124,6 +1124,12 @@ at most the device's `each_max`) caps the rows built; items past it are
 dropped, counted as `truncated` in the report, and logged. A length change is
 a state update, not a new document.
 
+A scrolling container keeps its place across a new document or a state
+update by the item it showed: the node's `id`, else, in an `each`, the
+item's `key` (else `id`) member in state, else its position in the tree -
+which holds only when items are added after it, so a scrolling container
+or `each` without an `id` is a lumilangcheck warning (`HA-2`).
+
 #### The container builds the viewport, not the list
 
 An `each` container is **virtualised**: the renderer builds the items in the
