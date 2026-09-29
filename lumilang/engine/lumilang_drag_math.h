@@ -1,5 +1,5 @@
 #pragma once
-/* A drag's arithmetic, LVGL-free: positions are 0-100 of the content box; a polar drag reads a radius (50 = the edge) and an angle in degrees, 0 at three o'clock, clockwise. @req UI-57 */
+/* A drag's arithmetic, LVGL-free: positions are 0-100 of the content box; a polar drag reads a radius (50 = the edge of the shorter side) and an angle in degrees, 0 at three o'clock, clockwise. Single precision: the S3's FPU does it, double is soft-float. @req UI-57 */
 #include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -7,163 +7,150 @@
 enum { DRAG_X, DRAG_Y, DRAG_ANGLE, DRAG_RADIUS };
 
 typedef struct {
-    double min, max, step;          /* step 0: continuous                   */
-    double min_angle, max_angle;    /* DRAG_ANGLE: the gesture range         */
-    double min_radius, max_radius;  /* the ring: inside min_radius, dead     */
-    double travel;                  /* relative gesture range; 0: drag_travel's own */
+    float min, max, step;          /* step 0: continuous                   */
+    float min_angle, max_angle;    /* DRAG_ANGLE: the gesture range         */
+    float min_radius, max_radius;  /* the ring: inside min_radius, dead     */
+    float travel;                  /* relative gesture range; 0: drag_travel's own */
     bool   reverse, wrap;
     unsigned char kind;
 } drag_axis_t;
 
-static inline double drag_clamp(double v, double lo, double hi)
+static inline float drag_clamp(float v, float lo, float hi)
 {
     return v < lo ? lo : v > hi ? hi : v;
 }
 
-static inline double drag_wrap360(double a)
+static inline float drag_min(float a, float b)
 {
-    a = fmod(a, 360.0);
-    return a < 0 ? a + 360.0 : a;
+    return a < b ? a : b;
 }
 
-/* The shortest turn from one angle to another, in (-180, 180]. */
-static inline double drag_turn(double from, double to)
+static inline float drag_wrap360(float a)
 {
-    double d = drag_wrap360(to - from);
-    return d > 180.0 ? d - 360.0 : d;
+    a = fmod(a, 360.0f);
+    return a < 0 ? a + 360.0f : a;
+}
+
+/* The shortest turn from one angle to another (each 0-360), in (-180, 180]. */
+static inline float drag_turn(float from, float to)
+{
+    float d = to - from;
+    return d > 180.0f ? d - 360.0f : d <= -180.0f ? d + 360.0f : d;
 }
 
 /* The angle part's gesture range in degrees: a full turn when unlimited. */
-static inline double drag_sweep(const drag_axis_t *a)
+static inline float drag_sweep(const drag_axis_t *a)
 {
-    double s = drag_wrap360(a->max_angle - a->min_angle);
-    return s == 0.0 ? 360.0 : s;
+    float s = drag_wrap360(a->max_angle - a->min_angle);
+    return s == 0.0f ? 360.0f : s;
 }
 
 /* The gesture range a relative drag's whole travel is: a stated `travel`,
  * 100 (% of the box), the sweep, or the ring's width. */
-static inline double drag_travel(const drag_axis_t *a)
+static inline float drag_travel(const drag_axis_t *a)
 {
-    if (a->travel > 0.0) return a->travel;
+    if (a->travel > 0.0f) return a->travel;
     if (a->kind == DRAG_ANGLE) return drag_sweep(a);
-    if (a->kind == DRAG_RADIUS) return a->max_radius > a->min_radius ? a->max_radius - a->min_radius : 50.0;
-    return 100.0;
+    if (a->kind == DRAG_RADIUS) return a->max_radius > a->min_radius ? a->max_radius - a->min_radius : 50.0f;
+    return 100.0f;
 }
 
-/* A value kept in min..max: wrapped when the part wraps, clamped otherwise. */
-static inline double drag_keep(const drag_axis_t *a, double v)
+/* A value kept in min..max: wrapped when `wrap`, clamped otherwise. */
+static inline float drag_fold(const drag_axis_t *a, float v, bool wrap)
 {
-    double span = a->max - a->min;
-    if (!(span > 0.0)) return a->min;
-    if (!a->wrap) return drag_clamp(v, a->min, a->max);
-    double m = fmod(v - a->min, span);
+    float span = a->max - a->min;
+    if (!(span > 0.0f)) return a->min;
+    if (!wrap) return drag_clamp(v, a->min, a->max);
+    float m = fmod(v - a->min, span);
     return a->min + (m < 0 ? m + span : m);
 }
 
-/* A fraction 0..1 of the gesture range to a value, its direction applied. */
-static inline double drag_from_frac(const drag_axis_t *a, double f)
+static inline float drag_keep(const drag_axis_t *a, float v)
 {
-    f = drag_clamp(f, 0.0, 1.0);
-    if (a->reverse) f = 1.0 - f;
+    return drag_fold(a, v, a->wrap);
+}
+
+/* A fraction 0..1 of the gesture range to a value, its direction applied. */
+static inline float drag_from_frac(const drag_axis_t *a, float f)
+{
+    f = drag_clamp(f, 0.0f, 1.0f);
+    if (a->reverse) f = 1.0f - f;
     return a->min + f * (a->max - a->min);
 }
 
-/* The fraction a value sits at, the inverse of drag_from_frac(). */
-static inline double drag_to_frac(const drag_axis_t *a, double v)
+/* Where a finger at `angle` lands in the range; one in the gap outside a limited range takes the nearer end. */
+static inline float drag_land(const drag_axis_t *a, float angle)
 {
-    double span = a->max - a->min;
-    double f = span > 0.0 ? drag_clamp((v - a->min) / span, 0.0, 1.0) : 0.0;
-    return a->reverse ? 1.0 - f : f;
-}
-
-/* Where a finger at `angle` lands in the gesture range, 0..sweep; one in the
- * gap outside a limited range takes the nearer end. */
-static inline double drag_theta_at(const drag_axis_t *a, double angle)
-{
-    double sweep = drag_sweep(a), t = drag_wrap360(angle - a->min_angle);
-    if (t <= sweep) return t;
-    return t - sweep < 360.0 - t ? sweep : 0.0;
-}
-
-/* Theta moved by `delta` degrees: clamped to the range (a finger going on through the gap stays at the end), wrapped on a full turn. */
-static inline double drag_theta_add(const drag_axis_t *a, double theta, double delta)
-{
-    double moved = theta + delta, sweep = drag_sweep(a);
-    return sweep >= 360.0 ? drag_wrap360(moved) : drag_clamp(moved, 0.0, sweep);
+    float sweep = drag_sweep(a), t = drag_wrap360(angle - a->min_angle);
+    if (t >= (sweep + 360.0f) / 2.0f) t -= 360.0f;
+    return drag_from_frac(a, t / sweep);
 }
 
 /* Turn's share by `rho` radii from the centre: 1 inside, 0 from 2 out; steep so the height wins from 1.25 radii (#1268). @req UI-68 */
-static inline double drag_turn_weight(double rho)
+static inline float drag_turn_weight(float rho)
 {
-    double u = 2.0 - rho;
-    return u >= 1.0 ? 1.0 : u <= 0.0 ? 0.0 : u * u * u;
+    float u = drag_clamp(2.0f - rho, 0.0f, 1.0f);
+    return u * u * u;
 }
 
 /* Finger travel (px) for the whole range by height: the rim's arc, capped by the room from the knob's far edge so a sweep fits. */
-static inline double drag_vertical_travel(double sweep, double diameter, double cy, double screen_h)
+static inline float drag_vertical_travel(float sweep, float diameter, float cy, float screen_h)
 {
-    double rim = sweep * 3.14159265358979323846 / 360.0 * diameter;
-    cy = drag_clamp(cy, 0.0, screen_h);
-    double up = fmin(cy + diameter / 2.0, screen_h);            /* room above the far bottom edge */
-    double down = screen_h - fmax(cy - diameter / 2.0, 0.0);    /* room below the far top edge */
-    return fmin(rim, fmin(up, down));
+    float rim = sweep * 3.14159265358979323846f / 360.0f * diameter;
+    float edge = drag_min(cy, screen_h - cy);   /* the centre's distance to the nearer display edge */
+    return drag_min(rim, drag_min(screen_h, diameter / 2.0f + (edge > 0.0f ? edge : 0.0f)));
 }
 
-/* The finger rising `up_px` as a gesture delta: up raises the value whatever the direction. */
-static inline double drag_rise(const drag_axis_t *a, double up_px, double travel_px)
+/* An absolute linear or radius part's value at coordinate `c`: 0-100 of the box on its axis, or a radius, mapped over its gesture range. */
+static inline float drag_absolute(const drag_axis_t *a, float c)
 {
-    if (!(travel_px > 0.0)) return 0.0;
-    double d = up_px / travel_px * drag_travel(a);
+    return drag_from_frac(a, (c - (a->kind == DRAG_RADIUS ? a->min_radius : 0.0f)) / drag_travel(a));
+}
+
+/* A gesture move of `d` units as a fraction of the value range, its direction applied. */
+static inline float drag_frac(const drag_axis_t *a, float d)
+{
+    d /= drag_travel(a);
     return a->reverse ? -d : d;
 }
 
-/* A linear part's absolute value at `p`, 0-100 of the box on its axis. */
-static inline double drag_linear_value(const drag_axis_t *a, double p)
+/* A value moved by `frac` of its range: wrapped when `wrap`, else clamped. */
+static inline float drag_step(const drag_axis_t *a, float v, float frac, bool wrap)
 {
-    return drag_from_frac(a, p / 100.0);
-}
-
-/* A radius part's absolute value at radius `r`. */
-static inline double drag_radius_value(const drag_axis_t *a, double r)
-{
-    return drag_from_frac(a, (r - a->min_radius) / drag_travel(a));
+    return drag_fold(a, v + frac * (a->max - a->min), wrap);
 }
 
 /* A relative drag: the value moved by `delta` of the gesture range's units. */
-static inline double drag_relative(const drag_axis_t *a, double v, double delta)
+static inline float drag_relative(const drag_axis_t *a, float v, float delta)
 {
-    double d = delta / drag_travel(a) * (a->max - a->min);
-    return drag_keep(a, v + (a->reverse ? -d : d));
+    return drag_step(a, v, drag_frac(a, delta), a->wrap);
 }
 
-/* The finger's distance from a box's centre in radii (`diam` px across), from its offset (dx, dy) px. */
-static inline double drag_rho(double dx, double dy, double diam)
+/* The fraction of the range a finger rising `up_px` moves a knob whose whole range takes `travel_px` of height: up raises the value whatever the direction. */
+static inline float drag_rise(float up_px, float travel_px)
 {
-    return diam > 0.0 ? sqrt(dx * dx + dy * dy) * 2.0 / diam : 0.0;
+    return travel_px > 0.0f ? up_px / travel_px : 0.0f;
 }
 
-/* A sample's gesture delta: w * turn + (1 - w) * rise, an increment, so a change of w moves nothing. `up_px` is the finger's rise. */
-static inline double drag_blend(const drag_axis_t *a, double rho, double turn, double up_px, double diam, double centre_y, double display_h)
+/* A sample's move as a fraction of the range: w * turn + (1 - w) * rise, an increment, so a change of w moves nothing. `turn` degrees, `up_px` the finger's rise. */
+static inline float drag_blend(const drag_axis_t *a, float rho, float turn, float up_px, float diam, float centre_y, float display_h)
 {
-    double w = drag_turn_weight(rho);
-    if (w >= 1.0) return turn;
-    return w * turn + (1.0 - w) * drag_rise(a, up_px, drag_vertical_travel(drag_travel(a), diam, centre_y, display_h));
+    float w = drag_turn_weight(rho);
+    return drag_frac(a, w * turn) + (1.0f - w) * drag_rise(up_px, drag_vertical_travel(drag_travel(a), diam, centre_y, display_h));
 }
 
-/* One angle-part sample at radius `r`, moved by `delta`. Inside the dead zone the value holds; the first sample out (`was_dead`) re-anchors. */
-static inline double drag_angle_step(const drag_axis_t *a, bool relative, bool was_dead, double r,
-                                     double v, double *theta, double angle, double delta)
+/* One angle-part sample at radius `r`, moved by `frac`. Inside the dead zone the value holds; the first sample out (`was_dead`) re-anchors: a relative part holds, an absolute one lands on the finger. A full-turn absolute part wraps. */
+static inline float drag_angle_step(const drag_axis_t *a, bool relative, bool was_dead, float r, float v, float angle, float frac)
 {
     if (r < a->min_radius) return v;
-    if (relative) return was_dead ? v : drag_relative(a, v, delta);
-    *theta = was_dead ? drag_theta_at(a, angle) : drag_theta_add(a, *theta, delta);
-    return drag_from_frac(a, *theta / drag_sweep(a));
+    if (was_dead) return relative ? v : drag_land(a, angle);
+    return drag_step(a, v, frac, relative ? a->wrap : drag_sweep(a) >= 360.0f);
 }
 
 /* The default dead zone, in the ring's units: max(3 mm, a quarter of the outer radius). */
-static inline double drag_dead_default(double outer, double mm3)
+static inline float drag_dead_default(float outer, float mm3)
 {
-    return mm3 > outer / 4.0 ? mm3 : outer / 4.0;
+    return mm3 > outer / 4.0f ? mm3 : outer / 4.0f;
 }
 
 enum { DRAG_WAIT, DRAG_TAKE, DRAG_YIELD };
@@ -171,37 +158,36 @@ enum { DRAG_WAIT, DRAG_TAKE, DRAG_YIELD };
 /* Whether a press that moved (dx, dy) is a drag yet: below `slop` it waits;
  * past it a part locked to one linear axis (`lock` DRAG_X or DRAG_Y, else -1)
  * whose travel runs along the other gives the press up to the scroll. */
-static inline int drag_slop(double dx, double dy, double slop, int lock)
+static inline int drag_slop(float dx, float dy, float slop, int lock)
 {
-    if (sqrt(dx * dx + dy * dy) < slop) return DRAG_WAIT;
-    if (lock == DRAG_X && fabs(dy) > fabs(dx)) return DRAG_YIELD;
-    if (lock == DRAG_Y && fabs(dx) > fabs(dy)) return DRAG_YIELD;
+    if (slop > 0.0f && dx * dx + dy * dy < slop * slop) return DRAG_WAIT;
+    if (lock == DRAG_X && dy * dy > dx * dx) return DRAG_YIELD;
+    if (lock == DRAG_Y && dx * dx > dy * dy) return DRAG_YIELD;
     return DRAG_TAKE;
 }
 
 /* The value a release snaps to: the nearest min + n*step, kept in range. */
-static inline double drag_snap(const drag_axis_t *a, double v)
+static inline float drag_snap(const drag_axis_t *a, float v)
 {
-    if (!(a->step > 0.0)) return v;
+    if (!(a->step > 0.0f)) return v;
     return drag_keep(a, a->min + round((v - a->min) / a->step) * a->step);
 }
 
 /* Where an ease from `live` to a snapped `to` should aim, so a wrapping part
  * goes the short way round rather than back across the whole range. */
-static inline double drag_ease_target(const drag_axis_t *a, double live, double to)
+static inline float drag_ease_target(const drag_axis_t *a, float live, float to)
 {
-    double span = a->max - a->min;
-    if (!a->wrap || !(span > 0.0)) return to;
-    double d = to - live;
-    if (d > span / 2.0) return to - span;
-    if (d < -span / 2.0) return to + span;
+    float span = a->max - a->min;
+    if (!a->wrap || !(span > 0.0f)) return to;
+    float d = to - live;
+    if (d > span / 2.0f) return to - span;
+    if (d < -span / 2.0f) return to + span;
     return to;
 }
 
-/* A point in the box, 0-100 each axis, as a radius and an angle about its centre. */
-static inline void drag_polar(double x, double y, double *r, double *angle)
+/* A finger's offset (dx, dy) px from a knob's centre, `diam` px across: its radius (50 = the rim) and angle. */
+static inline void drag_polar(float dx, float dy, float diam, float *r, float *angle)
 {
-    double rx = x - 50.0, ry = y - 50.0;
-    *r = sqrt(rx * rx + ry * ry);
-    *angle = drag_wrap360(atan2(ry, rx) * 180.0 / 3.14159265358979323846);
+    *r = sqrt(dx * dx + dy * dy) * 100.0f / diam;
+    *angle = drag_wrap360(atan2(dy, dx) * 180.0f / 3.14159265358979323846f);
 }

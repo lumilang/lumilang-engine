@@ -13,14 +13,14 @@ typedef struct {
     uint16_t    node, fs;   /* the drag node and the component scope it was built in */
     uint8_t     n;
     int8_t      lock;       /* the one linear axis a 1-D drag reads, else -1 */
-    bool        relative, claimed, live, dead;
+    bool        relative, claimed, live, dead;   /* dead: the last sample gave no anchor: pressed, or in the centre */
     int32_t     slop;       /* px the finger travels before the press is the drag's */
     drag_axis_t axis[2];
     const char *key[2];
     char        keys[2][LUMIEXPR_NAME_LEN];   /* `key`, composed in `fs` when it has a prefix @req UI-58 */
-    double      v[2], v0[2], theta[2];
+    double      v[2], v0[2], to[2];   /* the release sweep runs v0 to `to` */
     char        before[2][LUMILANG_LOCAL_VAL];   /* a local value the press replaced, "" none */
-    double      a_prev, r_prev, x_prev, y_prev;
+    float       prev[4];             /* the last sample's coordinates, by DRAG_X..DRAG_RADIUS */
     int32_t     px0, py0, py_prev;   /* px: where the press began; the finger's last height */
     uint32_t    emitted_ms;
     double      emitted[2];
@@ -46,7 +46,7 @@ static void drag_state(bool on)
 }
 
 /* Whether the finger is in a polar drag's centre dead zone. */
-static bool drag_in_centre(double r)
+static bool drag_in_centre(float r)
 {
     return s_drag.axis[0].kind >= DRAG_ANGLE && r < s_drag.axis[0].min_radius;
 }
@@ -91,16 +91,21 @@ static void drag_axis_read(lumiv_t part, unsigned char kind, double w, double h,
     a->reverse = d == LUMIVV_TO_LEFT || d == LUMIVV_TO_TOP || d == LUMIVV_COUNTER_CLOCKWISE || d == LUMIVV_INWARD;
 }
 
+/* One edge of the ring in the box's units: `ring`'s length at `key`, else the number at `num` on the drag, else `dflt`. */
+static double drag_edge(lumiv_t cfg, lumiv_t ring, int key, int num, double unit, double dflt)
+{
+    lumiv_t len = lumiv_get(ring, key);
+    return lumiv_ok(len) ? length_of(NULL, len, key, "ring", 0) / unit : num_or(lumiv_get(cfg, num), dflt);
+}
+
 /* The ring every part reads, in the box's units (50 reaches the shorter
  * side's edge): `zone.ring` in lengths, else min_/max_radius, else the default.
  * @lumilang-cap drag_zones */
 static void drag_ring(lumiv_t cfg, double unit, double *inner, double *outer)
 {
     lumiv_t ring = lumiv_get(lumiv_get(cfg, LUMIK_ZONE), LUMIK_RING);
-    lumiv_t in = lumiv_get(ring, LUMIK_INNER), out = lumiv_get(ring, LUMIK_OUTER);
-    *outer = lumiv_ok(out) ? length_of(NULL, out, LUMIK_OUTER, "ring", 0) / unit : num_or(lumiv_get(cfg, LUMIK_MAX_RADIUS), 50.0);
-    *inner = lumiv_ok(in) ? length_of(NULL, in, LUMIK_INNER, "ring", 0) / unit
-           : num_or(lumiv_get(cfg, LUMIK_MIN_RADIUS), drag_dead_default(*outer, mm_to_px(3.0) / unit));
+    *outer = drag_edge(cfg, ring, LUMIK_OUTER, LUMIK_MAX_RADIUS, unit, 50.0);
+    *inner = drag_edge(cfg, ring, LUMIK_INNER, LUMIK_MIN_RADIUS, unit, drag_dead_default(*outer, mm_to_px(3.0) / unit));
 }
 
 /* The node's drag parts, up to two, in s_drag, their lengths read against
@@ -143,8 +148,8 @@ static bool drag_animates(void)
     return lumilang_motion_for(LUMILANG_MOTION_VALUE, lumilang_theme_cfg()->display, 0).ms > 0;
 }
 
-/* The pointer: in the node's content box, 0-100 each axis, and polar; in px; and the box's shorter side, centre height and `rho` from its centre. */
-typedef struct { double x, y, r, ang, rho, diam, cy; int32_t px, py; } drag_pt_t;
+/* The pointer: its coordinates by DRAG_X..DRAG_RADIUS (0-100 of the content box; the angle and the radius, 50 the shorter side's edge, about its centre), in px, and the box's shorter side and centre height. */
+typedef struct { float c[4], diam, cy; int32_t px, py; } drag_pt_t;
 
 static drag_pt_t drag_point(lv_obj_t *o)
 {
@@ -154,13 +159,11 @@ static drag_pt_t drag_point(lv_obj_t *o)
     lv_area_t a;
     lv_obj_get_content_coords(o, &a);
     int32_t w = lv_area_get_width(&a), h = lv_area_get_height(&a);
-    drag_pt_t f = { .px = p.x, .py = p.y };
-    f.x = w > 0 ? (double) (p.x - a.x1) * 100.0 / w : 50.0;
-    f.y = h > 0 ? (double) (p.y - a.y1) * 100.0 / h : 50.0;
-    drag_polar(f.x, f.y, &f.r, &f.ang);
-    f.diam = LV_MIN(w, h);
-    f.cy = a.y1 + h / 2.0;
-    f.rho = drag_rho(p.x - (a.x1 + w / 2.0), p.y - f.cy, f.diam);
+    drag_pt_t f = { .diam = LV_MAX(LV_MIN(w, h), 1), .cy = a.y1 + h / 2.0, .px = p.x, .py = p.y };
+    f.c[DRAG_X] = (p.x - a.x1) * 100.0 / LV_MAX(w, 1);
+    f.c[DRAG_Y] = (p.y - a.y1) * 100.0 / LV_MAX(h, 1);
+    drag_polar(p.x - (a.x1 + w / 2.0), p.y - f.cy, f.diam, &f.c[DRAG_RADIUS], &f.c[DRAG_ANGLE]);
+    if (w <= 0 || h <= 0) f.c[DRAG_X] = f.c[DRAG_Y] = 50, f.c[DRAG_RADIUS] = 0;   /* an empty box is all centre */
     return f;
 }
 
@@ -168,19 +171,12 @@ static drag_pt_t drag_point(lv_obj_t *o)
 static double drag_value_at(int k, const drag_pt_t *f)
 {
     const drag_axis_t *a = &s_drag.axis[k];
-    double v = s_drag.v[k];
-    switch (a->kind) {
-    case DRAG_X:
-        return s_drag.relative ? drag_relative(a, v, f->x - s_drag.x_prev) : drag_linear_value(a, f->x);
-    case DRAG_Y:
-        return s_drag.relative ? drag_relative(a, v, f->y - s_drag.y_prev) : drag_linear_value(a, f->y);
-    case DRAG_RADIUS:
-        return s_drag.relative ? drag_relative(a, v, f->r - s_drag.r_prev) : drag_radius_value(a, f->r);
-    default:
-        return drag_angle_step(a, s_drag.relative, s_drag.dead, f->r, v, &s_drag.theta[k], f->ang,
-                               drag_blend(a, f->rho, drag_turn(s_drag.a_prev, f->ang), s_drag.py_prev - f->py, f->diam, f->cy,
-                                          lv_display_get_vertical_resolution(NULL)));
-    }
+    float c = f->c[a->kind], v = (float) s_drag.v[k];
+    if (a->kind != DRAG_ANGLE) return s_drag.relative ? drag_relative(a, v, c - s_drag.prev[a->kind]) : drag_absolute(a, c);
+    float turn = drag_turn(s_drag.prev[DRAG_ANGLE], c);
+    return drag_angle_step(a, s_drag.relative, s_drag.dead, f->c[DRAG_RADIUS], v, c,
+                           drag_blend(a, f->c[DRAG_RADIUS] / 50.0f, turn, s_drag.py_prev - f->py, f->diam, f->cy,
+                                      lv_display_get_vertical_resolution(NULL)));
 }
 
 /* The node's `on.<which>` as a verb, or NULL: an emit, literal or short. */
@@ -204,15 +200,12 @@ static void drag_write(bool held)
     local_repaint(held, true);
 }
 
-/* Where the next sample's travel counts from; the angle only outside the dead zone. */
+/* Where the next sample's travel counts from. */
 static void drag_anchor(const drag_pt_t *f)
 {
-    s_drag.dead = drag_in_centre(f->r);
-    if (!s_drag.dead) s_drag.a_prev = f->ang;
-    s_drag.x_prev = f->x;
-    s_drag.y_prev = f->y;
+    s_drag.dead = drag_in_centre(f->c[DRAG_RADIUS]);
+    memcpy(s_drag.prev, f->c, sizeof s_drag.prev);
     s_drag.py_prev = f->py;
-    s_drag.r_prev = f->r;
 }
 
 /* A move: every part follows the finger; `on.drag` at most every 250 ms. */
@@ -237,7 +230,7 @@ static void drag_track(void)
 }
 
 /* One part at the press: its value now, held, and what it replaced. */
-static void drag_part_start(int k, const ctx_t *c, double r, double ang)
+static void drag_part_start(int k, const ctx_t *c)
 {
     const drag_axis_t *a = &s_drag.axis[k];
     unsigned len = (unsigned) strlen(s_drag.key[k]);
@@ -246,9 +239,6 @@ static void drag_part_start(int k, const ctx_t *c, double r, double ang)
     bool found = false;
     double v = ctx_or_binding_lookup(c, s_drag.key[k], len, &found);
     s_drag.v[k] = s_drag.v0[k] = s_drag.emitted[k] = drag_keep(a, found ? v : a->min);
-    s_drag.theta[k] = s_drag.relative ? 0.0 : drag_theta_at(a, ang);
-    if (a->kind == DRAG_ANGLE && r < a->min_radius)   /* the dead zone: start from the value */
-        s_drag.theta[k] = drag_to_frac(a, s_drag.v[k]) * drag_sweep(a);
     local_put_num(s_drag.key[k], s_drag.v[k], true);
 }
 
@@ -259,7 +249,7 @@ static void drag_ease_cb(void *var, int32_t p)
     (void) var;
     for (int k = 0; k < s_drag.n; k++) {
         const drag_axis_t *a = &s_drag.axis[k];
-        double v = s_drag.v0[k] + (s_drag.theta[k] - s_drag.v0[k]) * p / 1024.0;
+        double v = s_drag.v0[k] + (s_drag.to[k] - s_drag.v0[k]) * p / 1024.0;
         local_put_num(s_drag.key[k], drag_keep(a, v), false);
     }
     local_repaint(true, true);
@@ -277,7 +267,7 @@ static void drag_settle(void)
     if (!lv_anim_get(&s_drag_anim_var, drag_ease_cb)) return;
     drag_stop();
     for (int k = 0; k < s_drag.n; k++)
-        local_put_num(s_drag.key[k], drag_keep(&s_drag.axis[k], s_drag.theta[k]), false);
+        local_put_num(s_drag.key[k], drag_keep(&s_drag.axis[k], s_drag.to[k]), false);
 }
 
 /* Taken away - a scroll, a system gesture, a rebuild: the value goes back.
@@ -304,7 +294,7 @@ static void drag_cancel(bool report)
 static void drag_claim(void)
 {
     drag_pt_t f = drag_point(s_drag.obj);
-    if (drag_in_centre(f.r)) return;
+    if (drag_in_centre(f.c[DRAG_RADIUS])) return;
     s_drag.claimed = s_drag_claimed = true;
     drag_state(true);
     if (s_drag.relative) drag_anchor(&f);
@@ -326,8 +316,8 @@ static void drag_press(lv_obj_t *o, uint16_t node, uint16_t fs)
     drag_pt_t f = drag_point(o);
     s_drag.px0 = f.px;
     s_drag.py0 = f.py;
-    for (int k = 0; k < s_drag.n; k++) drag_part_start(k, &c, f.r, f.ang);
-    drag_anchor(&f);
+    for (int k = 0; k < s_drag.n; k++) drag_part_start(k, &c);
+    s_drag.dead = true;   /* the first sample anchors: prev is read only after it */
     if (s_drag.slop <= 0) drag_claim();
 }
 
@@ -372,9 +362,8 @@ static void drag_release(void)
     for (int k = 0; k < s_drag.n; k++) {
         const drag_axis_t *a = &s_drag.axis[k];
         double to = drag_snap(a, s_drag.v[k]);
-        /* The sweep's ends ride in v0 (from) and theta (to): the press is over. */
         s_drag.v0[k] = s_drag.v[k];
-        s_drag.theta[k] = drag_ease_target(a, s_drag.v[k], to);
+        s_drag.to[k] = drag_ease_target(a, s_drag.v[k], to);
         s_drag.v[k] = to;
         drag_report(verb, s_drag.key[k], to);
     }
