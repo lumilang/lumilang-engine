@@ -1,0 +1,137 @@
+{
+  "lumilang": 1,
+  "id": "stretch_hug_fixed",
+  "root": {
+    "type": "col",
+    "padding": 10,
+    "gap": 6,
+    "children": [
+      {
+        "type": "row",
+        "width": "hug",
+        "children": [
+          {
+            "type": "col",
+            "width": "60mm",
+            "grow": 1,
+            "children": [
+              {
+                "type": "row",
+                "children": [
+                  {
+                    "type": "box",
+                    "id": "k5",
+                    "width": "16mm",
+                    "height": "4mm"
+                  },
+                  {
+                    "type": "box",
+                    "id": "k4",
+                    "width": "16mm",
+                    "height": "4mm"
+                  },
+                  {
+                    "type": "box",
+                    "id": "k3",
+                    "width": "16mm",
+                    "height": "4mm"
+                  },
+                  {
+                    "type": "box",
+                    "id": "k2",
+                    "width": "16mm",
+                    "height": "4mm"
+                  },
+                  {
+                    "type": "box",
+                    "id": "k1",
+                    "width": "16mm",
+                    "height": "4mm"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "width": "hug",
+        "children": [
+          {
+            "type": "row",
+            "max_width": "30mm",
+            "children": [
+              {
+                "type": "box",
+                "id": "k7",
+                "width": "4mm",
+                "height": "4mm"
+              },
+              {
+                "type": "box",
+                "id": "k6",
+                "width": "4mm",
+                "height": "4mm"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "width": "hug",
+        "children": [
+          {
+            "type": "row",
+            "id": "sc",
+            "scroll": "x",
+            "children": [
+              {
+                "type": "box",
+                "id": "k9",
+                "width": "4mm",
+                "height": "4mm"
+              },
+              {
+                "type": "box",
+                "id": "k8",
+                "width": "4mm",
+                "height": "4mm"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "width": "hug",
+        "children": [
+          {
+            "type": "row",
+            "max_width": "30mm",
+            "children": [
+              {
+                "type": "box",
+                "id": "k11",
+                "width": "4mm",
+                "height": "4mm"
+              },
+              {
+                "type": "box",
+                "id": "k10",
+                "width": "4mm",
+                "height": "4mm"
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "width": "50mm",
+            "height": "1mm"
+          }
+        ]
+      }
+    ]
+  }
+}

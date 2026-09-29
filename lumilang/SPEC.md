@@ -138,7 +138,9 @@ document survive that:
 - **Cross axis: containers stretch, leaves hug** (hug everywhere collapses a
   column into a thin strip). Into a parent that hugs that axis, a stretch
   takes its siblings' size and never less than its own content, as CSS's
-  `stretch` does: never zero, never cut to a narrower sibling.
+  `stretch` does: never zero, never cut to a narrower sibling. A parent with
+  a stated length does not hug, `grow` or not, and a `max_width`, a scroll or
+  a bound `%` at 100% stretches the same way, built or patched.
 
 **`grow`/`fill` divides a container's own size; it never gives the container
 one.** A row or column that itself states no `width`/`height` hugs its own content by

@@ -1359,6 +1359,7 @@ static void at_carrier(lv_event_t *e) { (void) e; }
  * axis, so the parent's resize re-sizes it with no state read. @req UI-55 */
 static void w_carrier(lv_event_t *e) { (void) e; }
 static void h_carrier(lv_event_t *e) { (void) e; }
+static void floor_carrier(lv_event_t *e) { (void) e; }   /* a bound `%` stretched into a hugging parent: axis 1 w / 2 h, plus 4 while floored */
 
 /* A packed `at` as its offset from the centre of a `w` x `h` content box. */
 static void at_offset(uintptr_t pos, int32_t w, int32_t h, int32_t *dx, int32_t *dy)
@@ -1396,6 +1397,8 @@ static size_val_t size_unpack(uintptr_t u)
     return (size_val_t) { (int16_t) (uint16_t) (u >> 16), (int16_t) (uint16_t) (u & 0xFFFFu), true };
 }
 
+static size_val_t carried_size(lv_event_dsc_t *d) { return size_unpack((uintptr_t) lv_event_dsc_get_user_data(d)); }
+
 /* A bound size in px against a content side `base`. */
 static int32_t size_px(size_val_t s, int32_t base)
 {
@@ -1426,9 +1429,9 @@ static void box_resized(lv_event_t *e)
         lv_event_dsc_t *d = event_dsc_of(o, at_carrier);
         if (d) at_place(o, box, (uintptr_t) lv_event_dsc_get_user_data(d));
         if ((d = event_dsc_of(o, w_carrier)))
-            size_place(o, size_unpack((uintptr_t) lv_event_dsc_get_user_data(d)), true, NULL);
+            size_place(o, carried_size(d), true, NULL);
         if ((d = event_dsc_of(o, h_carrier)))
-            size_place(o, size_unpack((uintptr_t) lv_event_dsc_get_user_data(d)), false, NULL);
+            size_place(o, carried_size(d), false, NULL);
     }
 }
 
@@ -1489,6 +1492,19 @@ static size_val_t size_value(const ctx_t *c, lumiv_t v, int32_t i, int32_t total
     return s;
 }
 
+/* A minimum on one axis. */
+static void min_axis(lv_obj_t *o, int32_t v, bool w) { if (w) lv_obj_set_style_min_width(o, v, LV_PART_MAIN); else lv_obj_set_style_min_height(o, v, LV_PART_MAIN); }
+
+/* A bound `%` stretch into a parent that hugs is floored while it is 100%, as a written one is. */
+static void floor_bound(lv_obj_t *o, bool w, size_val_t s)
+{
+    uintptr_t axis = w ? 1 : 2, was = (uintptr_t) event_user_data(o, floor_carrier);
+    uintptr_t on = s.pct && s.px == 0 && s.pct100 == 10000 ? 4 : 0;
+    if ((was & 3) != axis || (was & 4) == on) return;
+    carrier_put(o, floor_carrier, axis | on);
+    min_axis(o, on ? LV_SIZE_CONTENT : 0, w);
+}
+
 /* A bound size, set; one naming `%` also carries its parts for the resize,
  * and one that fell back to its `min` drops them. */
 static void size_set(lv_obj_t *o, size_val_t s, bool w, int *moved)
@@ -1496,6 +1512,7 @@ static void size_set(lv_obj_t *o, size_val_t s, bool w, int *moved)
     lv_event_cb_t carrier = w ? w_carrier : h_carrier;
     if (s.pct) carrier_put(o, carrier, size_pack(s));
     else lv_obj_remove_event_cb(o, carrier);
+    floor_bound(o, w, s);
     size_place(o, s, w, moved);
 }
 
@@ -2003,31 +2020,38 @@ static void apply_grow(ctx_t *c, lv_obj_t *o, lumiv_t node, bool from_fill, bool
 /* Cross axis: containers stretch, leaves hug. Main axis: `fill` is flex-grow,
  * or 100% would let the first child consume the row. */
 /* Whether a size leaves this node hugging its content: content, or a percent, share
- * or grid cell of a parent that hugs. A minimum is a floor, never nothing. */
+ * or grid cell of a parent that hugs. A stated length is never hugging, `grow` or not:
+ * its children stretch into that length. A minimum is a floor, never nothing. */
 static bool hugs_axis(int32_t v, bool shares, bool parent_hugs, lumiv_t min)
 {
     if (lumiv_ok(min)) return false;
-    if (shares || (LV_COORD_IS_SPEC(v) && v != LV_SIZE_CONTENT)) return parent_hugs;   /* a percent */
-    return v == LV_SIZE_CONTENT;
+    if (LV_COORD_IS_SPEC(v) && v != LV_SIZE_CONTENT) return parent_hugs;   /* a percent */
+    return v == LV_SIZE_CONTENT && (parent_hugs || !shares);
 }
 
 /* A cross-axis stretch into a parent that hugs it is pct(100) of a size that does
  * not count it: its siblings', or 0 alone, and a 0-wide row takes no tap (#1117).
- * Its own content is its floor, unless a max or a scroll on that axis says less. */
-static bool may_floor(ctx_t *c, lumiv_t node, bool hugs, int32_t v, int scroll_axis, int max, int min)
+ * Its own content is its floor, whatever a max or a scroll says (LVGL's min wins over max). */
+static void floor_axis(ctx_t *c, lv_obj_t *o, lumiv_t node, bool hugs, int32_t v, bool w)
 {
-    lumiv_t sc = P(c, node, LUMIK_SCROLL);
-    int sv = lumiv_is_str(sc) ? lumiv_vocab(sc) : LUMIVV_NONE;
-    return hugs && v == lv_pct(100) && sv != scroll_axis && sv != LUMIVV_BOTH
-        && !lumiv_ok(P(c, node, max)) && !lumiv_ok(P(c, node, min));
+    if (!hugs) return;
+    lv_event_dsc_t *d = event_dsc_of(o, w ? w_carrier : h_carrier);
+    if ((!d && v != lv_pct(100)) || lumiv_ok(P(c, node, w ? LUMIK_MIN_WIDTH : LUMIK_MIN_HEIGHT))) return;
+    if (d) {
+        carrier_put(o, floor_carrier, w ? 1 : 2);
+        floor_bound(o, w, carried_size(d));
+    } else {
+        min_axis(o, LV_SIZE_CONTENT, w);
+    }
 }
+
+/* What a node's children read as its size: a bound `%` is a percent, as a written one is. */
+static int32_t hug_size(lv_obj_t *o, lv_event_cb_t carrier, int32_t v) { return event_dsc_of(o, carrier) ? lv_pct(100) : v; }
 
 static void floor_stretch(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t pflow, int32_t w, int32_t h)
 {
-    if (pflow == FLOW_COL && may_floor(c, node, c->hug_w, w, LUMIVV_X, LUMIK_MAX_WIDTH, LUMIK_MIN_WIDTH))
-        lv_obj_set_style_min_width(o, LV_SIZE_CONTENT, LV_PART_MAIN);
-    if (pflow == FLOW_ROW && may_floor(c, node, c->hug_h, h, LUMIVV_Y, LUMIK_MAX_HEIGHT, LUMIK_MIN_HEIGHT))
-        lv_obj_set_style_min_height(o, LV_SIZE_CONTENT, LV_PART_MAIN);
+    if (pflow != FLOW_COL && pflow != FLOW_ROW) return;
+    floor_axis(c, o, node, pflow == FLOW_COL ? c->hug_w : c->hug_h, pflow == FLOW_COL ? w : h, pflow == FLOW_COL);
 }
 
 /* What this node's children stretch into: content, or a share or cell of a parent that hugs. */
@@ -2069,7 +2093,7 @@ static void apply_size(ctx_t *c, lv_obj_t *o, lumiv_t node, int t, const node_ki
     floor_stretch(c, o, node, pflow, w, h);
     apply_min_max(c, o, node);
     apply_grow(c, o, node, grow_from_fill, k->is_spacer);
-    hug_of(c, node, pflow, w, h, w_fill, h_fill, grow_from_fill, hug);
+    hug_of(c, node, pflow, hug_size(o, w_carrier, w), hug_size(o, h_carrier, h), w_fill, h_fill, grow_from_fill, hug);
 }
 
 /* lv_obj_set_grid_cell() writes six local style properties and creates

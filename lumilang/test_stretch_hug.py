@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 # @req UI-7
-"""A row stretched across a col that hugs its width is never 0 wide, and still matches its siblings (#1117).
+"""A row stretched across a col that hugs its width is never 0 wide, and still matches its siblings (#1117, #1230).
 
     python3 lumilang/test_stretch_hug.py
 
 Alone in the col, the row was pct(100) of a width that did not count it: 0 wide,
 so a tap on a child fired nothing. Beside a wider sibling it must still take that
-width, and beside a narrower one keep its own. Needs `python3 lumilang/render_harness/build.py`.
+width, and beside a narrower one keep its own. A `max_width` or a scroll changes
+none of that; a fixed length is what its children stretch into, `grow` or not; and
+a bound `%` is the written one at its value, built or patched. Needs
+`python3 lumilang/render_harness/build.py`.
 """
+import json
+import re
 import sys
 import tempfile
 
@@ -15,9 +20,14 @@ import test_while as tw
 from test_while import Run, fail, read_png
 
 
+def keys(ids, width, prefix="k", tap=False):
+    """One 4 mm box per id; with `tap`, each fires its own `<id>.tap`."""
+    return [{"type": "box", "id": f"{prefix}{i}", "width": width, "height": "4mm",
+             **({"on": {"tap": f"{prefix}{i}.tap"}} if tap else {})} for i in ids]
+
+
 def keys_doc(extra=()):
-    keys = [{"type": "box", "id": f"k{i}", "width": "4mm", "height": "4mm", "on": {"tap": f"k{i}.tap"}} for i in (1, 2)]
-    row = {"type": "row", "id": "r", "gap": "2mm", "style": {"background_color": "accent"}, "children": keys}
+    row = {"type": "row", "id": "r", "gap": "2mm", "style": {"background_color": "accent"}, "children": keys((1, 2), "4mm", tap=True)}
     return {"lumilang": 1, "id": "rowbug", "root": {"type": "col", "padding": 40, "children": [*extra, row]}}
 
 
@@ -32,26 +42,111 @@ def row_width(r, doc):
     return sum(1 for x in range(40, w) if line[x * 3:x * 3 + 3] == fill)
 
 
+def taps(r, doc, what):
+    """A tap on the first key of `doc` fires its verb."""
+    r.png(doc, "--tap", "k1@100", "--tick", 400)
+    if '"verb":"k1.tap"' not in r.log:
+        fail(f"a tap on a key in {what} fires nothing")
+
+
+def mm(v):
+    return round(v * 150 / 25.4)
+
+
+def boxes(r, doc, steps=None):
+    """Every named node's box after the last --state step, and how many times the screen was built."""
+    argv = ["--tick", 400, "--dump", r.tmp / "tree.json"]
+    if steps:
+        argv += ["--state", r.state("steps", steps), "--step-ms", 100, "--builds"]
+    if not r.png(doc, *argv):
+        return {}, None
+    built = re.search(r"@@BUILDS (\d+)", r.err)
+    tree = json.loads((r.tmp / "tree.json").read_text())["nodes"]
+    return {n["name"]: n for n in tree if n["name"]}, int(built.group(1)) if built else None
+
+
+def key_row(extra, sibling=None):
+    """Two keys in a row (`extra` on the row) in a col that hugs, alone or beside a box `sibling` wide."""
+    box = [{"type": "box", "id": "s", "width": sibling, "height": "1mm"}] if sibling else []
+    return {"lumilang": 1, "id": "bounded", "root": {"type": "col", "padding": 10, "children": [
+        {"type": "col", "id": "o", "width": "hug", "children": [
+            {"type": "row", "id": "r", **extra, "children": keys((1, 2), "4mm", tap=True)}, *box]}]}}
+
+
+def check_fixed_with_grow(r):
+    """A stated length is what its children stretch into: a row of keys wider than it is cut to it, never spilled."""
+    for grow in ({}, {"grow": 1}):
+        col = {"type": "col", "id": "c", "width": "60mm", **grow, "children": [
+            {"type": "row", "id": "keys", "children": keys(range(5), "16mm")}]}
+        doc = {"lumilang": 1, "id": "fixed", "root": {"type": "col", "padding": 10, "children": [
+            {"type": "row", "id": "outer", "width": "hug", "children": [col]}]}}
+        b, _ = boxes(r, doc)
+        if b and b["keys"]["w"] > min(b["c"]["w"], mm(60)) + 2:
+            fail(f"a row of keys in a 60 mm col{' with grow' if grow else ''} in a hugging row is {b['keys']['w']} px "
+                 f"in a col of {b['c']['w']} px: cut to the col, never wider")
+
+
+def check_max_and_scroll(r):
+    """A row with a `max_width` or a scroll is never 0 wide alone in a hugging col, and still takes a sibling's width up to its max."""
+    content = boxes(r, key_row({"width": "hug"}))[0]["r"]["w"]
+    for what, extra in (("max_width 30mm", {"max_width": "30mm"}), ("scroll x", {"scroll": "x"})):
+        alone = boxes(r, key_row(extra))[0]["r"]["w"]
+        if alone < content:
+            fail(f"a row with {what} alone in a hugging col is {alone} px, its content {content} px")
+        taps(r, key_row(extra), f"a row with {what} alone in a hugging col")
+    got = [boxes(r, key_row(extra, sib))[0]["r"]["w"] for extra, sib in
+           (({"max_width": "30mm"}, "20mm"), ({"max_width": "30mm"}, "50mm"), ({"scroll": "x"}, "50mm"))]
+    if any(abs(g - mm(want)) > 2 for g, want in zip(got, (20, 30, 50))):
+        fail(f"beside a 20 mm sibling max 30 mm takes 20, beside 50 mm it stops at 30, a scroll takes 50 (mm): {got} px")
+
+
+def bound_doc(width, sibling):
+    """`width` on a row and on a col holding a row of wide keys, in a col that hugs."""
+    kids = [{"type": "row", "id": "r", "width": width, "children": keys(range(2), "16mm", "a")},
+            {"type": "col", "id": "p", "width": width, "children": [
+                {"type": "row", "id": "wide", "children": keys(range(5), "16mm", "b")}]}]
+    if sibling:
+        kids.append({"type": "box", "id": "s", "width": "20mm", "height": "1mm"})
+    return {"lumilang": 1, "id": "bound", "root": {"type": "col", "padding": 10, "children": [
+        {"type": "col", "id": "o", "width": "hug", "children": kids}]}}
+
+
+def check_bound(r):
+    """A bound `%` is the written one at its value, built or patched (to a px): 30% to 100% and back land where a document at that value does."""
+    bound = {"expr": "w * 1%"}
+    for sibling in (False, True):
+        for was, now in ((30, 100), (100, 30)):
+            written = boxes(r, bound_doc(f"{now}%", sibling))[0]
+            built = boxes(r, bound_doc(bound, sibling), [{"w": now}])[0]
+            patched, builds = boxes(r, bound_doc(bound, sibling), [{"w": was}, {"w": now}])
+            where = f"{'beside a 20 mm sibling' if sibling else 'alone'}, {was}% to {now}%"
+            if builds != 1:
+                fail(f"a bound % {where} was built {builds} times, not patched")
+            for what, got in (("built at", built), ("patched", patched)):
+                off = {k: (got[k]["w"], written[k]["w"]) for k in ("o", "r", "p", "wide") if abs(got[k]["w"] - written[k]["w"]) > 1}
+                if off:
+                    fail(f"a bound % {what} {now}% {where} is not the written {now}% (px, written): {off}")
+
+
 def main():
     if not tw.BIN.exists():
         print(f"test_stretch_hug: {tw.BIN} is not built - run python3 lumilang/render_harness/build.py")
         return 1
     with tempfile.TemporaryDirectory() as tmp:
         r = Run(tmp)
-        r.png(keys_doc(), "--tap", "k1@100", "--tick", 400)
-        if '"verb":"k1.tap"' not in r.log:
-            fail(f"a tap on a key in a row alone in a hugging col fires nothing: {r.log.strip()[-300:]}")
+        taps(r, keys_doc(), "a row alone in a hugging col")
         wide = {"type": "box", "width": "30mm", "height": "1mm"}
         with_wide = keys_doc([wide])
         with_wide["root"]["children"].reverse()   # the row first, so its line is where row_width() reads
         alone, beside = row_width(r, keys_doc()), row_width(r, with_wide)
         pct = keys_doc()
         pct["root"]["children"][0]["width"] = "100%"
-        r.png(pct, "--tap", "k1@100", "--tick", 400)
-        if '"verb":"k1.tap"' not in r.log:
-            fail("a row written width 100% alone in a hugging col is still 0 wide")
+        taps(r, pct, "a row written width 100% alone in a hugging col")
         if not alone or not beside or beside < alone + 50:
             fail(f"the row alone is {alone} px, beside a 30 mm sibling {beside} px: it should take the sibling's width")
+        check_fixed_with_grow(r)
+        check_max_and_scroll(r)
+        check_bound(r)
     print(f"stretch into hug: {len(tw.FAILS)} failure(s)")
     return 1 if tw.FAILS else 0
 

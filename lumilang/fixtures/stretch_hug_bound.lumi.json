@@ -1,0 +1,85 @@
+{
+  "lumilang": 1,
+  "id": "stretch_hug_bound",
+  "root": {
+    "type": "col",
+    "padding": 10,
+    "gap": 6,
+    "children": [
+      {
+        "type": "col",
+        "width": "hug",
+        "children": [
+          {
+            "type": "row",
+            "width": {
+              "expr": "w * 1%"
+            },
+            "children": [
+              {
+                "type": "box",
+                "id": "k13",
+                "width": "4mm",
+                "height": "4mm"
+              },
+              {
+                "type": "box",
+                "id": "k12",
+                "width": "4mm",
+                "height": "4mm"
+              }
+            ]
+          },
+          {
+            "type": "col",
+            "width": {
+              "expr": "w * 1%"
+            },
+            "children": [
+              {
+                "type": "row",
+                "children": [
+                  {
+                    "type": "box",
+                    "id": "k18",
+                    "width": "16mm",
+                    "height": "4mm"
+                  },
+                  {
+                    "type": "box",
+                    "id": "k17",
+                    "width": "16mm",
+                    "height": "4mm"
+                  },
+                  {
+                    "type": "box",
+                    "id": "k16",
+                    "width": "16mm",
+                    "height": "4mm"
+                  },
+                  {
+                    "type": "box",
+                    "id": "k15",
+                    "width": "16mm",
+                    "height": "4mm"
+                  },
+                  {
+                    "type": "box",
+                    "id": "k14",
+                    "width": "16mm",
+                    "height": "4mm"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "width": "20mm",
+            "height": "1mm"
+          }
+        ]
+      }
+    ]
+  }
+}
