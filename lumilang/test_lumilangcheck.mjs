@@ -750,6 +750,13 @@ function testShapeRules() {
   if (fc.countNodes(meter.root) !== 2) fail(`a box holding a group of 14 cells counts ${fc.countNodes(meter.root)} widgets, want 2`);
 }
 
+/* #1008: a box whose class gives it its size does not hug, whatever the node itself states. */
+function testAtBoxClassSize() {
+  const doc = { lumilang: 1, id: "t", classes: { tile: { width: "20mm", height: "20mm" } }, root: { type: "col", children: [
+    { type: "box", class: "tile", children: [{ type: "label", text: "a", at: [0, 0] }] }] } };
+  if (says(problems(fc.checkAt, doc), "hugs and holds only")) fail("a box sized by its class is warned that it hugs");
+}
+
 /* #1142: an `expr` where only `$` or a pick is taken says so, not that `$` is missing. */
 function testBareExpr() {
   const doc = { lumilang: 1, id: "t", root: { type: "label", text: { expr: "on ? 'On' : 'Off'" } } };
@@ -797,7 +804,7 @@ function testPoolBudget() {
 const tests = [testImageRules, testShapeRules, testComponentRules, testSetRules, testDragRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
   testRepeatRules, testPercentAndGrow, testStableText, testClassRules, testLayerRules, testStyleDupRule, testFontRoles, testLineShapes, testCaseFiles,
   testSchemaDepth, testNodeDispatchRefusesUnknownKind, testModels, testSwipeRules, testShorthandAndExpressionFlags,
-  testStructuredFindings, testExpressionContexts, testNames, testStates, testMotionBudget, testLayerFits, testWhileRules, testPoolBudget, testBareExpr];
+  testStructuredFindings, testExpressionContexts, testNames, testStates, testMotionBudget, testLayerFits, testWhileRules, testPoolBudget, testBareExpr, testAtBoxClassSize];
 for (const t of tests) {
   try { t(); } catch (e) { fail(`${t.name} threw: ${e.stack || e.message}`); }
 }
