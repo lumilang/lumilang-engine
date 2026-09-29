@@ -195,7 +195,7 @@ def cost_bounds(idle, one, loops):
 
 
 def check_grey_drop():
-    """Grey snaps a counted entry off as it snapped it on."""
+    """Grey snaps a counted entry off as it snapped it on, and `min` keeps nothing on a panel that does not animate."""
     sys.path.insert(0, str(tw.ROOT / "plugin" / "host" / "render"))
     from render_test_util import clock_faces_render_binary, render_raw  # noqa: E402
     import json
@@ -203,17 +203,19 @@ def check_grey_drop():
     exe = clock_faces_render_binary(tw.ROOT, f"{tw.W}x{tw.H}")
     tmp = Path(tempfile.mkdtemp())
     counted = [{"$": "on", "background_color": "danger", "duration": 400, "repeat": 2}]
+    kept = [{"$": "on", "background_color": "danger", "duration": [80, 300], "min": 500}]
     paths = {}
-    for name, d in (("counted", box_doc(counted)), ("plain", box_doc())):
+    for name, d in (("counted", box_doc(counted)), ("kept", box_doc(kept)), ("plain", box_doc())):
         paths[name] = tmp / f"{name}.lumi.json"
         paths[name].write_text(json.dumps(d))
+    drop = ["--state", '{"on":1}', "--again-state", '{"on":0}', "--tick", "10"]
     os.environ["LUMILANG_THEME_DISPLAY"] = "grey"
     try:
         plain = render_raw(exe, tmp, "g-plain", paths["plain"], tw.W, tw.H, ["--tick", "100"])
-        got = render_raw(exe, tmp, "g-drop", paths["counted"], tw.W, tw.H,
-                         ["--state", '{"on":1}', "--again-state", '{"on":0}', "--tick", "10"])
-        if got != plain:
+        if render_raw(exe, tmp, "g-drop", paths["counted"], tw.W, tw.H, drop) != plain:
             fail("grey: a counted entry dropped snaps off at once")
+        if render_raw(exe, tmp, "g-min", paths["kept"], tw.W, tw.H, drop) != plain:
+            fail("grey: an entry with `min` dropped snaps off at once - `min` keeps nothing on grey")
     finally:
         os.environ.pop("LUMILANG_THEME_DISPLAY", None)
 
@@ -335,6 +337,47 @@ def check_caps():
         fail("caps: the announced LUMILANG_CAPS (lumilang_caps.h, panel.js) name `while`")
 
 
+TAP_TICKS = (110, 130, 150, 180, 230, 330, 430, 490)
+
+
+def press_doc(duration, minimum=None):
+    look = {"state": "pressed", "background_color": "danger", "duration": duration, "timing_function": "linear"}
+    if minimum is not None:
+        look["min"] = minimum
+    return box_doc([look], extra={"on": {"tap": "b.go"}})
+
+
+def tap_fracs(r, c, doc, *touch):
+    return {t: round(frac(r.px(doc, *touch, "--tick", t), c["surface_2"], c["danger"]), 2) for t in TAP_TICKS}
+
+
+def check_min_tap(r, c, show):
+    """A 30 ms tap drives a longer press look: `duration` [in, out] and `min` play the whole way in, then out."""
+    doc = press_doc([80, 300], 80)
+    tap = ("--down", "b@100", "--up", "b@130")
+    got = tap_fracs(r, c, doc, *tap)
+    if show:
+        print(f"  30 ms tap, [80, 300] min 80: {got}")
+    if got[180] < 0.95 or not 0.2 < got[330] < 0.6 or got[490] > 0.05 or not got[130] < got[150] < got[180]:
+        fail(f"min tap: in over 80 ms to `to` though the finger left at 30, then out over 300 ms: {got}")
+    sym = tap_fracs(r, c, press_doc(200), *tap)
+    if not 0.05 < sym[130] < 0.3 or sym[180] > 0.05:
+        fail(f"min tap: a plain number keeps today's meaning - a short press turns back after the time it ran: {sym}")
+    check_min_held(r, c, doc, tap)
+
+
+def check_min_held(r, c, doc, tap):
+    """A long press holds `to` and eases out over `out`; pressed again mid-release it goes on forward."""
+    def at(ticks, *touch):
+        return {t: round(frac(r.px(doc, *touch, "--tick", t), c["surface_2"], c["danger"]), 2) for t in ticks}
+    held = at((1090, 1250, 1410), "--down", "b@100", "--up", "b@1100")
+    if held[1090] < 0.95 or not 0.3 < held[1250] < 0.7 or held[1410] > 0.05:
+        fail(f"min tap: a 1 s press holds `to`, then eases out over 300 ms: {held}")
+    again = at((245, 262, 340), *tap, "--down", "b@250")
+    if not 0.55 < again[245] < 0.9 or again[262] < again[245] or again[340] < 0.95:
+        fail(f"min tap: pressed again mid-release it moves forward from where it is: {again}")
+
+
 LAYER_SAID = "does not fit the LVGL pool"
 
 
@@ -410,6 +453,7 @@ def main():
     check_class_swap(r, c)
     check_caps()
     check_states_named(r)
+    check_min_tap(r, c, args.print)
     check_layer_guard(r, c)
     print(f"test_while_edges: {'FAIL' if tw.FAILS else 'ok'} ({len(tw.FAILS)} failure(s))")
     return 1 if tw.FAILS else 0

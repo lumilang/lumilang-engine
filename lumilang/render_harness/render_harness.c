@@ -543,7 +543,7 @@ static int64_t press_and_release(int64_t now)
     return now;
 }
 
-/* --tap / --hold / --down ID@MS[,ID@MS...]: a finger on that node's centre at that tick through a real pointer indev, LVGL's hit test picking what takes it - a tap's click at MS, a hold's long press LONG_PRESS later, a down's never lifted. @req UI-66 */
+/* --tap / --hold / --down / --up ID@MS[,ID@MS...]: a finger on that node's centre at that tick through a real pointer indev, LVGL's hit test picking what takes it - a tap's click at MS, a hold's long press LONG_PRESS later, a down's kept until an --up lifts it. @req UI-66 */
 #define MAX_TOUCHES 8
 static struct touch { const char *id; size_t len; int64_t ms; lv_event_code_t code; } s_touch[MAX_TOUCHES];
 static int s_n_touch;
@@ -603,9 +603,9 @@ static int64_t touch_one(int64_t now, const struct touch *t)
     lv_obj_get_coords(o, &a);
     s_ptr_at = (lv_point_t) { (a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2 };
     ptr_open();
-    s_ptr_down = true;
+    s_ptr_down = t->code != LV_EVENT_RELEASED;
     lv_indev_read(s_ptr);
-    if (t->code == LV_EVENT_PRESSED) return now;   /* --down: the finger stays, the frame drawn under it */
+    if (t->code == LV_EVENT_PRESSED || t->code == LV_EVENT_RELEASED) return now;   /* --down: the finger stays, the frame drawn under it; --up: lifted */
     if (t->code == LV_EVENT_LONG_PRESSED) {
         now = pump_ms(now, now + LONG_PRESS);
         lv_indev_read(s_ptr);
@@ -710,6 +710,7 @@ static void usage(void)
         "                      [--release MS]  (the pressed ids let go at MS)\n"
         "                      [--tap ID@MS[,...]] [--hold ID@MS[,...]]  (a click / long press at MS)\n"
         "                      [--down ID@MS]  (a finger down at MS and kept there: a live press after the build)\n"
+        "                      [--up ID@MS]  (the finger lifted off that node at MS: a press of a given length)\n"
         "                      [--dump FILE.json]  (the laid-out tree, flat, parent-linked)\n"
         "       render_harness --serve PORT [--assets DIR]\n");
 }
@@ -1095,6 +1096,7 @@ static int parse_arg_touch(const char *a, int i, int argc, char **argv)
     if (!strcmp(a, "--tap") && i + 1 < argc)     { touch_parse(argv[i + 1], LV_EVENT_CLICKED); return i + 1; }
     if (!strcmp(a, "--hold") && i + 1 < argc)    { touch_parse(argv[i + 1], LV_EVENT_LONG_PRESSED); return i + 1; }
     if (!strcmp(a, "--down") && i + 1 < argc)    { touch_parse(argv[i + 1], LV_EVENT_PRESSED); return i + 1; }
+    if (!strcmp(a, "--up") && i + 1 < argc)      { touch_parse(argv[i + 1], LV_EVENT_RELEASED); return i + 1; }
     return -1;
 }
 

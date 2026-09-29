@@ -31,7 +31,7 @@ typedef struct {
     uint16_t ms_in, ms_out, ms_pass;  /* entering on top, leaving, one pass: 0 snaps and holds `to` */
     uint16_t back_ms;             /* how long its move back takes, set when its entry drops */
     uint8_t lp, curve;
-    bool from_given;
+    bool from_given, split;       /* split: `duration` [in, out] times its move back too */
 } look_set_t;
 
 /* A repeating entry's passes: a count `u` ms into them, counted from `t0`; kept across a rebuild. */
@@ -44,12 +44,13 @@ typedef struct {
 typedef struct {
     lumiv_t en;                      /* re-read after a patch, in its own scope */
     repeat_scope_t rs;
-    uint16_t fs, ms;              /* scope; the entry's own pass */
-    lv_state_t state;             /* LC_STATE */
-    int16_t repeat;               /* 0: held; N passes; -1 until it drops */
+    uint16_t fs, ms, min;         /* scope; the entry's own pass; the least it stays once on (`min`) */
     uint16_t first_set;
+    lv_state_t state;             /* LC_STATE */
+    uint32_t since;               /* when it last came on */
+    int16_t repeat;               /* 0: held; N passes; -1 until it drops */
     uint8_t cond, dir, n_sets;
-    bool alternate, holds, has_last;
+    bool alternate : 1, holds : 1, has_last : 1, wants : 1, split : 1;   /* wants: the condition itself; holds: the entry, kept on through `min` */
     double last;                  /* a watched change: the value last seen */
     look_time_t tl;
 } look_entry_t;
@@ -510,7 +511,7 @@ static uint16_t look_back_ms(look_node_t *n, int i, const look_set_t *s, uint32_
     lv_style_value_t from = s->from_given ? s->from : under;
     int32_t away = look_gap(s->lp, shows, under), span = LV_MAX(look_gap(s->lp, s->to, under), look_gap(s->lp, from, under));
     if (!away || !span) return 0;
-    uint32_t ms = (uint32_t) s->ms_pass * (uint32_t) LV_MIN(away, span) / (uint32_t) span;
+    uint32_t ms = (uint32_t) (s->split ? s->ms_out : s->ms_pass) * (uint32_t) LV_MIN(away, span) / (uint32_t) span;
     return (uint16_t) LV_MAX(ms, 1u);
 }
 
@@ -542,6 +543,37 @@ static void look_turn(look_node_t *n, look_entry_t *en, bool on, uint32_t now)
         look_drop(n, en, now);   /* read while the entry still holds: what it shows is what the move leaves from */
     }
     en->holds = on;
+}
+
+/* How long an entry stays on once it came on, however soon its condition drops: `min`, or its move in if longer. */
+static uint32_t look_min_ms(const look_node_t *n, const look_entry_t *en)
+{
+    uint32_t w = en->min;
+    for (uint8_t k = 0; w && k < en->n_sets; k++) w = LV_MAX(w, n->set[en->first_set + k].ms_in);
+    return look_animates() ? w : 0;
+}
+
+/* A `state` or data condition turned: the entry comes on at once, and goes once `min` has run; true when it turned now. */
+static bool look_want(look_node_t *n, look_entry_t *en, bool on, uint32_t now)
+{
+    en->wants = on;
+    if (on == en->holds) return false;   /* back on inside `min`: it stays */
+    if (on) en->since = now;
+    else if (now - en->since < look_min_ms(n, en)) {
+        look_move(n);   /* the heartbeat lets it go */
+        return false;
+    }
+    look_turn(n, en, on, now);
+    return true;
+}
+
+/* An entry kept on through `min`, its condition gone: true once it lets go at `now`; `*waits` while it has not. */
+static bool look_release(look_node_t *n, look_entry_t *en, uint32_t now, bool *waits)
+{
+    if (!en->holds || en->wants || look_oneshot(en)) return false;
+    if (now - en->since < look_min_ms(n, en)) return *waits = true, false;
+    look_turn(n, en, false, now);
+    return true;
 }
 
 /* A running timeline at `now`: a count that played out is held; true where a one-shot ended. */
@@ -625,8 +657,8 @@ static bool look_draw(uint32_t now)
         look_node_t *n = *p;
         s_look_visits++;
         bool ended = false, moving = false;
-        for (uint8_t k = 0; k < n->n; k++) ended |= look_tick(n, &n->entry[k], now);
-        if (ended) moving = look_resolve(n, now);
+        for (uint8_t k = 0; k < n->n; k++) ended |= look_tick(n, &n->entry[k], now) | look_release(n, &n->entry[k], now, &moving);
+        if (ended) moving |= look_resolve(n, now);
         else for (uint8_t i = 0; i < n->n_tracks; i++) moving |= look_frame(n, &n->track[i], now);
         if (!moving) {
             n->moving = false;
@@ -813,10 +845,7 @@ static void look_state_moved(look_node_t *n)
     bool any = rebase && !n->pending;   /* a new base: a property at it moves there */
     for (uint8_t k = 0; k < n->n; k++) {
         look_entry_t *en = &n->entry[k];
-        bool on = en->cond == LC_STATE && look_state_on(n, en->state);
-        if (en->cond != LC_STATE || on == en->holds) continue;
-        look_turn(n, en, on, now);
-        any = true;
+        if (en->cond == LC_STATE) any |= look_want(n, en, look_state_on(n, en->state), now);
     }
     if (any) look_changed(n, now);
 }
@@ -865,10 +894,7 @@ static bool look_read_value(const ctx_t *c, lumiv_t binding, double *out)
 static bool look_eval(look_node_t *n, look_entry_t *en, const ctx_t *c, uint32_t now)
 {
     if (en->cond == LC_BIND) {
-        bool on = truthy(c, en->en);
-        if (on == en->holds) return false;
-        look_turn(n, en, on, now);
-        return true;
+        return look_want(n, en, truthy(c, en->en), now);
     }
     if (en->cond != LC_CHANGE || !en->repeat || !is_cond_ref(en->en)) return false;
     double v;
@@ -918,6 +944,15 @@ static uint16_t look_ms(lumiv_t v, uint16_t dflt)
     return (uint16_t) (ms < 0 ? 0 : (uint32_t) ms > cap ? cap : (uint32_t) ms);
 }
 
+/* A `duration`: one time for both ways, or [in, out]; true for the pair. */
+static bool look_ms_pair(lumiv_t v, uint16_t dflt, uint16_t *in, uint16_t *out)
+{
+    bool pair = lumiv_is_arr(v) && lumiv_len(v) == 2;
+    *in = look_ms(pair ? lumiv_at(v, 0) : v, dflt);
+    *out = pair ? look_ms(lumiv_at(v, 1), dflt) : *in;
+    return pair;
+}
+
 static uint8_t look_curve(lumiv_t v, uint8_t dflt)
 {
     char name[16];
@@ -937,7 +972,7 @@ static look_set_t *look_set(ctx_t *c, look_entry_t *en, uint8_t lp, lumiv_t v, u
     if (!trig_grow((void **) &s_scr_set, &s_cap_scr_set, s_n_scr_set, sizeof *s_scr_set, 4)) return NULL;
     look_set_t *s = &s_scr_set[s_n_scr_set++];
     en->n_sets++;
-    *s = (look_set_t) { .lp = lp, .ms_in = in, .ms_out = out, .ms_pass = en->ms, .curve = curve };
+    *s = (look_set_t) { .lp = lp, .ms_in = in, .ms_out = out, .ms_pass = en->ms, .curve = curve, .split = en->split };
     lumiv_t to = v;
     if (lumiv_is_obj(v)) {
         to = lumiv_get(v, LUMIK_TO);
@@ -946,7 +981,10 @@ static look_set_t *look_set(ctx_t *c, look_entry_t *en, uint8_t lp, lumiv_t v, u
             s->from = look_value(c, lp, from);
             s->from_given = true;
         }
-        if (lumiv_ok(d)) s->ms_in = s->ms_out = s->ms_pass = look_ms(d, in);
+        if (lumiv_ok(d)) {
+            s->split = look_ms_pair(d, in, &s->ms_in, &s->ms_out);
+            s->ms_pass = s->ms_in;
+        }
         s->curve = look_curve(lumiv_get(v, LUMIK_TIMING_FUNCTION), curve);
     }
     s->to = look_value(c, lp, to);
@@ -968,7 +1006,7 @@ static const unsigned char STATE_KEY[] = { LUMIVV_PRESSED, LUMIVV_CHECKED, LUMIV
 static const lv_state_t STATE_LV[] = { LV_STATE_PRESSED, LV_STATE_CHECKED, LV_STATE_DISABLED, LV_STATE_FOCUSED,
                                        LUMILANG_STATE_DRAGGING };
 /* The keys an entry reads besides its look: the rest are named, never applied. */
-static const unsigned char LOOK_KEYS[] = { LUMIK_STATE, LUMIK__, LUMIK_EXPR, LUMIK_EQ, LUMIK_NE, LUMIK_GT, LUMIK_LT, LUMIK_GE, LUMIK_LE, LUMIK_DURATION,
+static const unsigned char LOOK_KEYS[] = { LUMIK_STATE, LUMIK__, LUMIK_EXPR, LUMIK_EQ, LUMIK_NE, LUMIK_GT, LUMIK_LT, LUMIK_GE, LUMIK_LE, LUMIK_DURATION, LUMIK_MIN,
                                            LUMIK_TIMING_FUNCTION, LUMIK_REPEAT, LUMIK_ALTERNATE, LUMIK_DIRECTION, LUMIK_EMIT, LUMIK_NAV, LUMIK_SET };
 
 /* An entry's LVGL state; false, logged, when it names none of them. */
@@ -1014,9 +1052,10 @@ static void look_timing(look_entry_t *en, lumiv_t obj, uint16_t *in, uint16_t *o
     *in = press ? (uint16_t) lumilang_motion_for(LUMILANG_MOTION_PRESS_DOWN, disp, 0).ms : (uint16_t) st.ms;
     *out = press ? (uint16_t) lumilang_motion_for(LUMILANG_MOTION_PRESS_UP, disp, 0).ms : (uint16_t) st.ms;
     lumiv_t d = lumiv_get(obj, LUMIK_DURATION);
-    if (lumiv_ok(d)) *in = *out = look_ms(d, (uint16_t) st.ms);
+    if (lumiv_ok(d)) en->split = look_ms_pair(d, (uint16_t) st.ms, in, out);
     *curve = look_curve(lumiv_get(obj, LUMIK_TIMING_FUNCTION), (uint8_t) (press ? LUMILANG_ROLE_PRESS_UP_CURVE : st.curve));
-    en->ms = look_ms(d, (uint16_t) (lumiv_ok(d) ? *in : LUMILANG_ROLE_VALUE_MS));
+    en->ms = lumiv_ok(d) ? *in : LUMILANG_ROLE_VALUE_MS;
+    en->min = lumiv_ok(lumiv_get(obj, LUMIK_MIN)) ? look_ms(lumiv_get(obj, LUMIK_MIN), 0) : 0;
     if (en->repeat && !en->ms) en->repeat = 0;
 }
 
@@ -1236,6 +1275,8 @@ static bool look_restore(look_node_t *n)
         if (!was || was->key != n->key || was->sig != n->sig) continue;
         for (uint8_t k = 0; k < n->n; k++) {
             n->entry[k].tl = was->entry[k].tl;
+            n->entry[k].holds = was->entry[k].holds;
+            n->entry[k].since = was->entry[k].since;
             n->entry[k].last = was->entry[k].last;
             n->entry[k].has_last = was->entry[k].has_last;
         }
@@ -1259,9 +1300,15 @@ static bool look_restore(look_node_t *n)
 /* Where an entry stood at the build: a state or a data condition read now; a carried timeline runs on. */
 static void look_stand(ctx_t *c, look_node_t *n, look_entry_t *en, uint32_t now)
 {
-    if (en->cond == LC_STATE) en->holds = look_state_on(n, en->state);
-    else if (en->cond == LC_BIND) en->holds = truthy(c, en->en);
-    else if (en->cond == LC_CHANGE) (void) look_eval(n, en, c, now);
+    if (en->cond == LC_STATE || en->cond == LC_BIND) {
+        bool on = en->cond == LC_STATE ? look_state_on(n, en->state) : truthy(c, en->en);
+        if (on && !en->holds) en->since = now;
+        en->wants = on;
+        if (en->holds && !on && now - en->since < look_min_ms(n, en)) look_move(n);   /* a carried press still inside `min` */
+        else en->holds = on;
+    } else if (en->cond == LC_CHANGE) {
+        (void) look_eval(n, en, c, now);
+    }
     if (look_oneshot(en)) en->holds = en->tl.phase == LE_ON;
     else if (en->repeat && en->holds != (en->tl.phase != LE_IDLE)) look_turn(n, en, en->holds, now);
 }

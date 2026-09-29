@@ -1393,7 +1393,8 @@ change. An `each` item's and a sheet's looks are drawn with the item or sheet.
 { "type": "box", "while": [
   { "$": "armed", "background_color": "danger", "duration": 300 },
   { "$": "triggered", "opacity": 40, "repeat": -1, "duration": 600 },
-  { "state": "pressed", "scale": { "to": 92, "duration": 0 }, "background_color": "surface_3" } ] }
+  { "state": "pressed", "scale": { "to": 92, "duration": 0 }, "background_color": "surface_3",
+    "duration": [80, 300], "min": 80 } ] }
 { "type": "image", "src": "fan", "alt": "Fan",
   "while": [ { "$": "fan.on", "rotate": { "from": 0, "to": 360 }, "duration": 1000,
                "timing_function": "linear", "repeat": -1, "alternate": false } ] }
@@ -1403,7 +1404,12 @@ change. An `each` item's and a sheet's looks are drawn with the item or sheet.
 
 An entry's timing is `duration` (ms, 0 snaps, capped as `ease` is) and
 `timing_function`, the `state` role's when it names none - a `pressed` look's
-`press_down` in and `press_up` out. A property may carry its own:
+`press_down` in and `press_up` out. `duration` may be `[in, out]`, timing the
+way in and the way back apart (a plain number times both). `min` (ms) keeps a
+`state`, `$` or `expr` entry on at least that long once it matched, or until
+its way in has played if that is longer, so a 30 ms tap plays the whole press;
+the condition back inside it simply keeps it on, and a class that does not
+animate keeps nothing. A property may carry its own:
 `{"to": v, "from"?: v, "duration"?: ms, "timing_function"?: c}`, so a scale
 can snap while a colour fades. An entry with `repeat` plays passes instead of
 holding: an integer 1-100 plays that many, then holds where its last pass
@@ -1411,7 +1417,8 @@ ended; `-1` plays for as long as its condition holds. `alternate` steers the
 passes: true there and back (each repeat one round trip), false from `from`
 to `to` and again from `from` - true by default for `-1`, false for a count.
 A pass runs from `from`, by default the look beneath, to `to`. A condition that
-drops mid-pass runs back to the start of that pass over the time it had run;
+drops mid-pass runs back to the start of that pass over the time it had run
+(with `[in, out]`, that share of `out`);
 one that holds again mid-way goes on forward from where it is, its count kept -
 no restart, no jump. The phase is counted from the tick the condition turned
 true and kept per node instance across a rebuild of the same document, so a
