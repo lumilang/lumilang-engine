@@ -1283,8 +1283,9 @@ rather than only reported as ignored after the document was sent.
 colour token, action, built-in image and image format must appear in the target's manifest. A document a device cannot fully render
 is refused *before it is sent*.
 
-**3 · Budget.** Roughly 800 bytes of LVGL pool per widget, exhausting
-silently. The manifest carries `max_nodes`; the validator counts and refuses.
+**3 · Budget.** Each kind of widget costs its own bytes of LVGL pool. The
+manifest carries `max_nodes` and `pool_bytes`; the validator counts widgets
+and bytes as the panel does and refuses either over.
 `CAP-1`, closed by arithmetic. The document's *text* has no length limit on
 the panel - it is parsed as it arrives and never held (`CAP-6`); its parsed
 tree does: at most 65,534 values and 64 KiB of distinct strings, and it is

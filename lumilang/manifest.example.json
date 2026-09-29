@@ -1056,7 +1056,7 @@
   "max_nodes": 180,
   "max_layers": 4,
   "each_max": 64,
-  "pool_bytes_per_node": 576,
+  "pool_bytes": 86896,
   "nav": {
     "mode": "gesture",
     "modes": [

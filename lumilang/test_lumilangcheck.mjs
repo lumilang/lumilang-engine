@@ -750,10 +750,47 @@ function testShapeRules() {
   if (fc.countNodes(meter.root) !== 2) fail(`a box holding a group of 14 cells counts ${fc.countNodes(meter.root)} widgets, want 2`);
 }
 
+/* @req CAP-1 - the pool bytes lumilangcheck charges are the panel's own: node_bytes() and lumilang.h's constants. */
+function testPoolBudget() {
+  const main = `${HERE}/../panel/main`;
+  const h = read(`${main}/lumilang.h`), inc = read(`${main}/lumilang_budget.inc`);
+  const def = (src, name) => Number((new RegExp(`#define ${name}\\s+(\\d+)`).exec(src) || [])[1]);
+  const want = { node_max: def(h, "LUMILANG_NODE_BYTES_MAX"), screen: def(h, "LUMILANG_SCREEN_BYTES"),
+    reserve: def(h, "LUMILANG_POOL_RESERVE"), grid_cell: def(inc, "LUMILANG_GRID_CELL_BYTES"),
+    binding_text: Number((/lumiv_ok\(text\) \? (\d+) : 0/.exec(inc) || [])[1]) };
+  if (JSON.stringify(fc.BUDGET_BYTES) !== JSON.stringify(want)) fail(`BUDGET_BYTES ${JSON.stringify(fc.BUDGET_BYTES)} != the panel's ${JSON.stringify(want)}`);
+  const table = {}, body = /static size_t node_bytes\(int t\)\s*\{([\s\S]*?)\n\}/.exec(inc)[1];
+  let pending = [];
+  for (const line of body.split("\n")) {
+    for (const m of line.matchAll(/case LUMIVV_(\w+):/g)) pending.push(m[1].toLowerCase());
+    const r = /return (\w+);/.exec(line);
+    if (r && pending.length) {
+      for (const k of pending) table[k] = /^\d+$/.test(r[1]) ? Number(r[1]) : def(h, r[1]);
+      pending = [];
+    }
+  }
+  if (JSON.stringify(Object.entries(fc.NODE_BYTES).sort()) !== JSON.stringify(Object.entries(table).sort())) {
+    fail(`NODE_BYTES ${JSON.stringify(fc.NODE_BYTES)} != node_bytes() ${JSON.stringify(table)}`);
+  }
+  // #1007: 40 labels fit the node limit and not the pool; the pool is what refuses.
+  const labels = { lumilang: 1, id: "t", root: { type: "col", children: Array.from({ length: 40 }, (_, i) => ({ type: "label", text: `row ${i}` })) } };
+  const over = problems(fc.checkBudget, labels, { max_nodes: 180, pool_bytes: 20000 });   // they cost 21,694 + 2,048
+  if (!says(over, "bytes of LVGL pool", "budget")) fail(`a document over pool_bytes is not refused: ${JSON.stringify(over)}`);
+  if (problems(fc.checkBudget, labels, { max_nodes: 180, pool_bytes: 40000 }).length) fail("a document within pool_bytes is refused");
+  const bytes = (root, classes) => Number(/about (\d+) bytes/.exec(fc.line(problems(fc.checkBudget, { lumilang: 1, id: "t", root, classes },
+    { pool_bytes: 1 })[0]))[1]);
+  const grid = (child, extra = {}) => bytes({ type: "row", columns: 2, children: [child], ...extra });
+  const box = { type: "box" };
+  if (grid({ type: "repeat", count: 4, children: [box] }) - grid(box) !== 3 * (416 + 64)) fail("a repeat in a grid is charged one cell, not one a copy");
+  if (bytes({ type: "label", text: "a\nb°" }) !== 512 + 512 + 11) fail("a label's text is not charged as sent, escapes included");
+  const list = (extra, classes) => bytes({ type: "col", each: { $: "xs", limit: 64 }, children: [box], ...extra }, classes);
+  if (list({ class: "flow" }, { flow: { wrap: true } }) !== list({ wrap: true })) fail("a class's `wrap` does not keep an each's whole limit");
+}
+
 const tests = [testImageRules, testShapeRules, testComponentRules, testSetRules, testDragRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
   testRepeatRules, testPercentAndGrow, testStableText, testClassRules, testLayerRules, testStyleDupRule, testFontRoles, testLineShapes, testCaseFiles,
   testSchemaDepth, testNodeDispatchRefusesUnknownKind, testModels, testSwipeRules, testShorthandAndExpressionFlags,
-  testStructuredFindings, testExpressionContexts, testNames, testStates, testMotionBudget, testLayerFits, testWhileRules];
+  testStructuredFindings, testExpressionContexts, testNames, testStates, testMotionBudget, testLayerFits, testWhileRules, testPoolBudget];
 for (const t of tests) {
   try { t(); } catch (e) { fail(`${t.name} threw: ${e.stack || e.message}`); }
 }

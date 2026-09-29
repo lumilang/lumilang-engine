@@ -8,8 +8,9 @@
 /* --------------------------------------------------------------- budget --- */
 
 /* ONE WALK produces both the count and the bytes, because two functions over
- * the same tree can disagree - and this count also has to agree with
- * lumilang-tools/packages/lumilangcheck/lumilangcheck.js's countNodes(). It counts the
+ * the same tree can disagree - and the count and bytes also have to agree with
+ * lumilang-tools/packages/lumilangcheck/lumilangcheck.js's cost(), whose table
+ * lumilang/test_lumilangcheck.mjs holds to node_bytes() below. It counts the
  * DOCUMENT and not the size class, so the budget is the same number on every
  * panel. @req CAP-1 */
 
@@ -187,6 +188,17 @@ static size_t own_cost(int type, lumiv_t text, int *nodes)
 
 static size_t cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes);
 
+/* The cells a grid child takes: build places every widget a repeat makes in a
+ * cell of its own, so a repeat takes count x its children's. @req CAP-1 */
+static size_t grid_cells(lumiv_t node)
+{
+    lumiv_t t = lumiv_get(node, LUMIK_TYPE);
+    if (!lumiv_is_str(t) || lumiv_vocab(t) != LUMIVV_REPEAT) return 1;
+    size_t n = 0;
+    LUMIV_FOREACH(k, lumiv_get(node, LUMIK_CHILDREN)) n += grid_cells(k);
+    return (size_t) repeat_count(node) * n;
+}
+
 /* A `repeat` is no widget: its children, `count` times. @req UI-51 */
 static size_t cost_repeat(const cost_ctx_t *cc, lumiv_t node, lumiv_t kids, int *nodes)
 {
@@ -248,7 +260,7 @@ static size_t cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes)
      * moved with the geometry would not be a ceiling. */
     size_t cell = cost_cols(cc, node) ? LUMILANG_GRID_CELL_BYTES : 0;
 
-    LUMIV_FOREACH(k, kids) own += cost_walk(cc, k, nodes) + cell;
+    LUMIV_FOREACH(k, kids) own += cost_walk(cc, k, nodes) + cell * grid_cells(k);
     return own;
 }
 
