@@ -1,235 +1,11 @@
 #pragma once
-/* Local state, the `set` action and the drag gesture: a finger writes a
- * value on the device, bound nodes follow it with no round trip, and the
- * server hears the snapped value on release. A part of lumilang.c, included
- * last: it drives the patch pass the rest of the file defines. @req UI-57
+/* The drag gesture: bound nodes follow the finger with no round trip and the server hears the snapped value on release. A part of lumilang.c. @req UI-57
  * @lumilang-cap drag */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
 #include "lumilang_drag_math.h"
-
-/* ------------------------------------------------------ local state ------ */
-
-/* Keys the device wrote itself, read before the server's state. A key the
- * finger holds keeps its local value whatever the server sends; released,
- * it keeps it until the server sends a changed value for the key (the
- * server's answer). Held as JSON text and parsed into one small tree, so
- * every reader - a `$`, an expression, a label - reads it as it reads the
- * server's. Static: a drag must not fail for want of heap. */
-#define LUMILANG_LOCAL_MAX 8
-#define LUMILANG_LOCAL_VAL 24
-typedef struct {
-    char     key[LUMIEXPR_NAME_LEN];
-    char     val[LUMILANG_LOCAL_VAL];   /* a JSON literal */
-    uint32_t server;                 /* the server's value when last seen */
-    bool     held;
-} local_t;
-static local_t s_local[LUMILANG_LOCAL_MAX];
-static uint8_t s_n_local;
-static luminode_doc_t *s_local_doc;
-
-static local_t *local_find(const char *name, unsigned len)
-{
-    for (local_t *l = s_local; l < s_local + s_n_local; l++)
-        if (strlen(l->key) == len && !memcmp(l->key, name, len)) return l;
-    return NULL;
-}
-
-static lumiv_t local_get(const char *name, unsigned len)
-{
-    if (!s_local_doc || !local_find(name, len)) return lumiv_none();
-    return lumiv_get_name(lumiv_of(s_local_doc, luminode_root(s_local_doc)), name, len);
-}
-
-static void local_reparse(void)
-{
-    char buf[LUMILANG_LOCAL_MAX * (LUMIEXPR_NAME_LEN + LUMILANG_LOCAL_VAL + 4) + 2];
-    size_t at = 0;
-    buf[at++] = '{';
-    for (uint8_t i = 0; i < s_n_local; i++)
-        at += (size_t) snprintf(buf + at, sizeof buf - at, "%s\"%s\":%s", i ? "," : "",
-                                s_local[i].key, s_local[i].val);
-    buf[at++] = '}';
-    luminode_free(s_local_doc);
-    s_local_doc = s_n_local ? luminode_parse(buf, at, NULL) : NULL;
-}
-
-/* A value's identity, to tell a server value that changed from one that did not. */
-static uint32_t local_sig(lumiv_t v)
-{
-    if (!lumiv_ok(v)) return 0;
-    if (lumiv_is_num(v)) {
-        double d = lumiv_dbl(v);
-        uint32_t h = 2166136261u;
-        const unsigned char *p = (const unsigned char *) &d;
-        for (size_t i = 0; i < sizeof d; i++) h = (h ^ p[i]) * 16777619u;
-        return h | 1u;
-    }
-    unsigned len = 0;
-    const char *s = lumiv_is_str(v) ? lumiv_span(v, &len) : NULL;
-    uint32_t h = lumiv_is_true(v) ? 3u : 5u;
-    for (unsigned i = 0; s && i < len; i++) h = (h ^ (unsigned char) s[i]) * 16777619u;
-    return h | 1u;
-}
-
-static uint32_t server_sig(const char *key)
-{
-    if (!s_state_owned) return 0;
-    return local_sig(lumiv_get_name(lumiv_of(s_state_owned, luminode_root(s_state_owned)), key, (unsigned) strlen(key)));
-}
-
-static char s_drag_anim_var;   /* the release sweep's lv_anim var */
-
-/* False when the key does not fit or every slot is taken: the write is dropped. */
-static bool local_put(const char *key, unsigned klen, const char *lit, bool held)
-{
-    local_t *l = local_find(key, klen);
-    if (!l) {
-        if (s_n_local >= LUMILANG_LOCAL_MAX || klen >= LUMIEXPR_NAME_LEN) {
-            LUMILOG(W, 63, "more than %d locally written keys, or a key over %d bytes: '%.*s' not written",
-                 LUMILANG_LOCAL_MAX, LUMIEXPR_NAME_LEN - 1, (int) klen, key);
-            return false;
-        }
-        l = &s_local[s_n_local++];
-        memcpy(l->key, key, klen);
-        l->key[klen] = '\0';
-        l->server = server_sig(l->key);
-    }
-    snprintf(l->val, sizeof l->val, "%s", lit);
-    l->held = held;
-    local_reparse();
-    return true;
-}
-
-static void local_drop(local_t *l)
-{
-    *l = s_local[--s_n_local];
-    local_reparse();
-}
-
-static void drag_ease_cb(void *var, int32_t p);
-
-/* A document going: its keys and any release sweep reading them go too. */
-static void local_clear(void)
-{
-    lv_anim_delete(&s_drag_anim_var, drag_ease_cb);
-    s_n_local = 0;
-    local_reparse();
-}
-
-/* A new server state arrives: a held key keeps its local value and notes
- * what the server said; a released one gives way once the server changes it. */
-static void local_on_server(const luminode_doc_t *st)
-{
-    lumiv_t root = st ? lumiv_of(st, luminode_root(st)) : lumiv_none();
-    for (uint8_t i = s_n_local; i-- > 0;) {
-        local_t *l = &s_local[i];
-        uint32_t sig = local_sig(lumiv_get_name(root, l->key, (unsigned) strlen(l->key)));
-        if (!l->held && sig != l->server) local_drop(l);
-        else l->server = sig;
-    }
-}
-
-/* Redraw what local state moved: the patch pass, or - when the screen cannot
- * be patched and no finger is down - a rebuild, deferred out of the event.
- * A finger's value snaps (an eased value restarting its sweep on every move
- * trails the finger); a tap's `set` lands past any role but keeps its `ease`. */
-static void local_repaint(bool live, bool finger)
-{
-    if (!s_doc_owned || !s_tracked_scr || s_tracked_scr != lv_screen_active()) return;
-    int moved = 0;
-    s_local_pass = true;
-    s_local_drag = finger;
-    bool patched = s_lumip_describes_screen && fast_patch(s_state_owned, &moved);
-    s_local_pass = s_local_drag = false;
-    if (patched) {
-        if (moved) lv_obj_update_layout(s_tracked_scr);
-        trig_restate(screen_ctx(0));
-        return;
-    }
-    if (!live) lv_async_call(local_rebuild, NULL);
-}
-
-static void local_put_num(const char *key, double v, bool held)
-{
-    char lit[LUMILANG_LOCAL_VAL];
-    snprintf(lit, sizeof lit, "%.6g", v);
-    local_put(key, (unsigned) strlen(key), lit, held);
-}
-
-/* ---------------------------------------------------------- `set` ------ */
-
-/* One literal as JSON text; false for anything else. */
-static bool literal_text(lumiv_t v, char *out, size_t cap)
-{
-    if (lumiv_is_num(v)) { snprintf(out, cap, "%.6g", lumiv_dbl(v)); return true; }
-    if (lumiv_type(v) == LUMIN_TRUE || lumiv_type(v) == LUMIN_FALSE) {
-        snprintf(out, cap, "%s", lumiv_is_true(v) ? "true" : "false");
-        return true;
-    }
-    unsigned len = 0;
-    const char *s = lumiv_is_str(v) ? lumiv_span(v, &len) : NULL;
-    if (!s || len + 3 > cap || memchr(s, '"', len) || memchr(s, '\\', len)) return false;
-    snprintf(out, cap, "\"%.*s\"", (int) len, s);
-    return true;
-}
-
-/* The screen document read against its state, local keys first. */
-static ctx_t screen_ctx(uint16_t fs)
-{
-    return (ctx_t) { .doc = s_doc_owned, .scopes = s_scopes_owned, .fs = fs, .names = s_names_owned,
-                     .state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none() };
-}
-
-/* A `set` key of scope `fs` as the written-out document spells it, into `out`; false when it does not fit. @req UI-58 */
-static bool set_key(uint16_t fs, const char *k, unsigned klen, char *out, size_t cap)
-{
-    return lumis_compose(s_scopes_owned, LUMIS_INDEX(fs), LUMIS_KEY, k, klen, out, cap) >= 0;
-}
-
-/* One `set` value as JSON text: a literal, or an `expr` read now, after the
- * keys before it in this `set` were written. False when it is neither. */
-static bool set_text(lumiv_t v, uint16_t fs, char *out, size_t cap)
-{
-    if (!lumiv_is_expr_binding(v)) return literal_text(v, out, cap);
-    ctx_t c = screen_ctx(fs);
-    double d = 0.0;
-    if (!expr_binding_eval(&c, v, 0, 0, &d, NULL) || !isfinite(d)) return false;
-    snprintf(out, cap, "%.6g", d);
-    return true;
-}
-
-/* The `set` a tap just wrote, for the `emit` beside it to report (on_tap()
- * runs after on_set(), both on the same event). */
-static struct { lv_obj_t *obj; uint16_t set, fs; lv_event_code_t code; } s_set_done;
-
-/* A tap's `set`: each key written locally, the screen redrawn. The object's
- * handle rides in the user_data; it is the screen document's. @req UI-57 */
-static void on_set(lv_event_t *e)
-{
-    if (!s_doc_owned || drag_claimed_tap()) return;
-    uintptr_t ud = (uintptr_t) lv_event_get_user_data(e);   /* the `set`, and its scope above it */
-    uint16_t fs = (uint16_t) (ud >> 16);
-    lumiv_t set = lumiv_at_scope(s_doc_owned, (uint16_t) ud, fs);
-    char lit[LUMILANG_LOCAL_VAL], key[LUMIEXPR_NAME_LEN];
-    LUMIV_FOREACH(v, set) {
-        unsigned klen = 0;
-        const char *k = luminode_key_span(v.d, v.h, &klen);
-        if (k && set_key(fs, k, klen, key, sizeof key) && set_text(v, fs, lit, sizeof lit))
-            local_put(key, (unsigned) strlen(key), lit, false);
-        else LUMILOG(W, 64, "set: '%.*s' is not a number, a boolean, a short plain string or an expression that resolves",
-                  (int) klen, k ? k : "");
-    }
-    s_set_done.obj = lv_event_get_target_obj(e);
-    s_set_done.set = set.h;
-    s_set_done.fs = fs;
-    s_set_done.code = lv_event_get_code(e);
-    local_repaint(false, false);
-}
-
-/* ---------------------------------------------------------- drag ------- */
 
 /* One drag at a time: there is one pointer. */
 typedef struct {
@@ -251,6 +27,7 @@ typedef struct {
 } drag_live_t;
 static drag_live_t s_drag;
 static bool s_drag_claimed;   /* this press became a drag: a child's click is not a tap */
+static char s_drag_anim_var;   /* the release sweep's lv_anim var */
 
 /* The `dragging` interaction state (#887), LVGL's first user state: on the
  * drag node and everything in it while the finger moves it, so a thumb's own
@@ -421,25 +198,6 @@ static void drag_report(const char *verb, const char *key, double v)
     if (verb) lumiev_report(verb, key, &v);
 }
 
-/* An `emit` beside a `set` reports each number it wrote, `from` its key, as
- * `on.drag_end` does; false when this event wrote none. @req UI-57 */
-static bool set_report(lv_obj_t *obj, lv_event_code_t code, const char *verb)
-{
-    if (!s_doc_owned || s_set_done.obj != obj || s_set_done.code != code) return false;
-    s_set_done.obj = NULL;
-    bool any = false;
-    LUMIV_FOREACH(v, lumiv_at_scope(s_doc_owned, s_set_done.set, s_set_done.fs)) {
-        unsigned klen = 0;
-        const char *k = luminode_key_span(v.d, v.h, &klen);
-        char key[LUMIEXPR_NAME_LEN];
-        lumiv_t now = k && set_key(s_set_done.fs, k, klen, key, sizeof key) ? local_get(key, (unsigned) strlen(key)) : lumiv_none();
-        if (!lumiv_is_num(now)) continue;
-        drag_report(verb, key, lumiv_dbl(now));
-        any = true;
-    }
-    return any;
-}
-
 static void drag_write(bool held)
 {
     for (int k = 0; k < s_drag.n; k++) local_put_num(s_drag.key[k], s_drag.v[k], held);
@@ -494,11 +252,30 @@ static void drag_part_start(int k, const ctx_t *c, double r, double ang)
     local_put_num(s_drag.key[k], s_drag.v[k], true);
 }
 
+/* An eased release: the value sweeps from where the finger left it to the
+ * step, the short way round a wrapping part. */
+static void drag_ease_cb(void *var, int32_t p)
+{
+    (void) var;
+    for (int k = 0; k < s_drag.n; k++) {
+        const drag_axis_t *a = &s_drag.axis[k];
+        double v = s_drag.v0[k] + (s_drag.theta[k] - s_drag.v0[k]) * p / 1024.0;
+        local_put_num(s_drag.key[k], drag_keep(a, v), false);
+    }
+    local_repaint(true, true);
+}
+
+/* Ends a release sweep where it stands. */
+static void drag_stop(void)
+{
+    lv_anim_delete(&s_drag_anim_var, drag_ease_cb);
+}
+
 /* A new press ends a release sweep still running: its targets land first. */
 static void drag_settle(void)
 {
     if (!lv_anim_get(&s_drag_anim_var, drag_ease_cb)) return;
-    lv_anim_delete(&s_drag_anim_var, drag_ease_cb);
+    drag_stop();
     for (int k = 0; k < s_drag.n; k++)
         local_put_num(s_drag.key[k], drag_keep(&s_drag.axis[k], s_drag.theta[k]), false);
 }
@@ -568,19 +345,6 @@ static void drag_move(void)
     else if (verdict == DRAG_TAKE) drag_claim();
 }
 
-/* An eased release: the value sweeps from where the finger left it to the
- * step, the short way round a wrapping part. */
-static void drag_ease_cb(void *var, int32_t p)
-{
-    (void) var;
-    for (int k = 0; k < s_drag.n; k++) {
-        const drag_axis_t *a = &s_drag.axis[k];
-        double v = s_drag.v0[k] + (s_drag.theta[k] - s_drag.v0[k]) * p / 1024.0;
-        local_put_num(s_drag.key[k], drag_keep(a, v), false);
-    }
-    local_repaint(true, true);
-}
-
 static void drag_release(void)
 {
     if (!s_drag.claimed) {
@@ -616,31 +380,13 @@ static void drag_release(void)
     }
     drag_state(false);
     s_drag.obj = NULL;
-    lv_anim_delete(&s_drag_anim_var, drag_ease_cb);
+    drag_stop();
     lv_async_call(drag_unclaim, NULL);
     if (m.ms && s_drag.live) {
         anim_run(&s_drag_anim_var, drag_ease_cb, 0, 1024, m, 0);
         return;
     }
     drag_write(false);
-}
-
-/* ------------------------------------------------------- grab areas ---- */
-
-/* Never called: its user_data carries a stated `zone.pad` + 1, px. */
-static void zone_pad_mark(lv_event_t *e)
-{
-    (void) e;
-}
-
-/* A tap or drag node's stated grab area; the default costs nothing until a
- * press asks zone_pad(). @req UI-64 */
-static void apply_zone(ctx_t *c, lv_obj_t *o, lumiv_t zone)
-{
-    lumiv_t grow = lumiv_get(zone, LUMIK_PAD);
-    if (!lumiv_ok(grow)) return;
-    intptr_t px = length_of(c, grow, LUMIK_PAD, "zone", 0);
-    lv_obj_add_event_cb(o, zone_pad_mark, LV_EVENT_DELETE, (void *) (px + 1));
 }
 
 /* One callback per drag node, its document handle the user_data: the
@@ -730,98 +476,4 @@ static bool drag_readout(const ctx_t *c, lumiv_t binding, double v, char *buf, s
         return true;
     }
     return false;
-}
-
-/* A node that answers a press: a tap, a hold, a `set` or a drag. */
-static bool zone_target(lv_obj_t *o)
-{
-    return event_dsc_of(o, on_tap) || event_dsc_of(o, on_hold) || event_dsc_of(o, on_set) || event_dsc_of(o, drag_cb);
-}
-
-static zone_box_t zone_box(const lv_area_t *a)
-{
-    return (zone_box_t) { a->x1, a->y1, a->x2, a->y2 };
-}
-
-/* A target's pad in px: the stated one, else enough to grow its shorter side to 7 mm. */
-static int32_t zone_pad(lv_obj_t *o)
-{
-    lv_event_dsc_t *mark = event_dsc_of(o, zone_pad_mark);
-    if (mark) return (int32_t) ((intptr_t) lv_event_dsc_get_user_data(mark) - 1);
-    return (int32_t) drag_pad_auto(lv_obj_get_width(o), lv_obj_get_height(o), mm_to_px(7.0));
-}
-
-/* The pad zone_walk() grows a press target by; not zone.ring, which reshapes a drag's value. @req UI-65 */
-bool lumilang_node_grab_area(lv_obj_t *obj, int32_t *pad)
-{
-    if (!zone_target(obj)) return false;
-    *pad = zone_pad(obj);
-    return true;
-}
-
-/* The visible target under `o` whose grab area holds p, nearest centre first. */
-static void zone_walk(lv_obj_t *o, lv_point_t p, lv_obj_t **best, int64_t *d2)
-{
-    if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return;
-    lv_area_t a;
-    lv_obj_get_coords(o, &a);
-    if (zone_target(o) && zone_holds(zone_box(&a), zone_pad(o), p.x, p.y) && lv_obj_is_visible(o)) {
-        int64_t d = zone_d2(zone_box(&a), p.x, p.y);
-        if (d < *d2) {
-            *d2 = d;
-            *best = o;
-        }
-    }
-    for (uint32_t k = 0; k < lv_obj_get_child_count(o); k++) zone_walk(lv_obj_get_child(o, (int32_t) k), p, best, d2);
-}
-
-/* The move that puts a press on the target it meant: none for a press on a
- * target's drawn box; else into the nearest-centre target whose grab area holds
- * it, searched in the top-level node LVGL found (a sheet keeps its own), or the screen. */
-static lv_point_t zone_shift(lv_point_t p)
-{
-    lv_obj_t *found = lv_indev_search_obj(lv_layer_top(), &p);
-    if (!found) found = lv_indev_search_obj(lv_screen_active(), &p);
-    lv_point_t none = { 0, 0 };
-    lv_area_t a;
-    if (found) lv_obj_get_coords(found, &a);
-    if (found && zone_target(found) && zone_holds(zone_box(&a), 0, p.x, p.y)) return none;
-    lv_obj_t *root = found ? found : lv_screen_active();
-    while (root && lv_obj_get_parent(root) && lv_obj_get_parent(lv_obj_get_parent(root))) root = lv_obj_get_parent(root);
-    lv_obj_t *best = NULL;
-    int64_t d2 = INT64_MAX;
-    if (root) zone_walk(root, p, &best, &d2);
-    if (!best) return none;
-    lv_point_t q = p;
-    lv_obj_get_coords(best, &a);
-    zone_clamp(zone_box(&a), &q.x, &q.y);
-    return (lv_point_t) { q.x - p.x, q.y - p.y };
-}
-
-/* The port's own read, then this press's shift, held from press to release
- * so the finger's travel is untouched. @req UI-64 */
-static lv_indev_read_cb_t s_zone_inner;
-static lv_point_t s_zone_move;
-static bool s_zone_down;
-
-static void zone_read(lv_indev_t *in, lv_indev_data_t *d)
-{
-    s_zone_inner(in, d);
-    bool down = d->state == LV_INDEV_STATE_PRESSED;
-    if (down && !s_zone_down) s_zone_move = zone_shift(d->point);
-    if (down || s_zone_down) {
-        d->point.x += s_zone_move.x;
-        d->point.y += s_zone_move.y;
-    }
-    s_zone_down = down;
-}
-
-/* Wraps the first pointer's read once, outermost of whatever wrapped it before. */
-static void zone_install(void)
-{
-    lv_indev_t *in = NULL;
-    while ((in = lv_indev_get_next(in)) && lv_indev_get_type(in) != LV_INDEV_TYPE_POINTER) {}
-    if (!in || s_zone_inner || !lv_indev_get_read_cb(in)) return;
-    s_zone_inner = lv_indev_get_read_cb(in);
-    lv_indev_set_read_cb(in, zone_read);
 }

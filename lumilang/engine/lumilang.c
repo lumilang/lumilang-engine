@@ -382,6 +382,7 @@ static void forget_document(void)
 {
     lumip_anims_stop();
     trig_forget();
+    drag_stop();
     local_clear();
     luminode_free(s_doc_owned);
     luminode_free(s_state_owned);
@@ -913,7 +914,12 @@ static bool same_keys(void)
         s_key_round == s_round;
 }
 
-static ctx_t screen_ctx(uint16_t fs);   /* lumilang_drag.inc */
+/* The screen document read against its state, in scope `fs`; the local-state parts below use it. */
+static ctx_t screen_ctx(uint16_t fs)
+{
+    return (ctx_t) { .doc = s_doc_owned, .scopes = s_scopes_owned, .fs = fs, .names = s_names_owned,
+                     .state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none() };
+}
 
 /* The same document, a different state: patch what moved rather than build the
  * tree again, keeping every widget's `user_data` id valid. An identical state is
@@ -1111,7 +1117,10 @@ static esp_err_t render_parsed(parsed_t *p, lumilang_report_t *report)
     lv_obj_t *old = lv_screen_active();
     lv_obj_t *scr = fresh_screen(old);
     /* Local state is the document's: another document starts without it. */
-    if (!s_doc_owned || s_doc_fingerprint != p->doc_fingerprint) local_clear();
+    if (!s_doc_owned || s_doc_fingerprint != p->doc_fingerprint) {
+        drag_stop();
+        local_clear();
+    }
     local_on_server(p->state);
 
     /* ONE QUESTION picks the ordering: can this file put the screen on the glass
@@ -1396,5 +1405,8 @@ static esp_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report_t *r
     return ESP_ERR_NO_MEM;
 }
 
-/* Last: it drives the patch pass defined above. */
+/* Last, in this order: they drive the patch pass defined above; a call to a later part goes through lumilang_internal.h. */
+#include "lumilang_local.inc"
+#include "lumilang_set.inc"
 #include "lumilang_drag.inc"
+#include "lumilang_zone.inc"

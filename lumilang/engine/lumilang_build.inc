@@ -1833,7 +1833,7 @@ static void apply_at(ctx_t *c, lv_obj_t *o, lumiv_t node, lv_obj_t *parent, flow
 }
 
 /* A `set` action: the device writes its own state, on the screen document
- * alone - the handle is read back from it (on_set(), lumilang_drag.inc). @req UI-57 */
+ * alone - the handle is read back from it (on_set(), lumilang_set.inc). @req UI-57 */
 static void apply_set(ctx_t *c, lv_obj_t *o, lumiv_t act, lv_event_code_t code)
 {
     lumiv_t set = lumiv_is_obj(act) ? lumiv_get(act, LUMIK_SET) : lumiv_none();

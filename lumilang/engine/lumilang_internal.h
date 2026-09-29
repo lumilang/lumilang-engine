@@ -359,20 +359,24 @@ static inline lumiv_t doc_node(const ctx_t *c, uint16_t h)
 LUMIV_INLINE lumiv_t cls_node(const ctx_t *c, int i)
 { return lumiv_at_scope(c->doc, c->cls[i], c->cls_own && i == c->n_cls - 1 ? c->cls_own_s : 0); }
 
-/* Defined in lumilang_drag.inc: a key the device wrote itself, read before the
- * server's state. @req UI-57 */
-static lumiv_t local_get(const char *name, unsigned len);
 /* The `dragging` interaction state: LVGL's first user state. @req UI-57 */
 #define LUMILANG_STATE_DRAGGING LV_STATE_USER_1
-static void on_set(lv_event_t *e);
-static bool set_report(lv_obj_t *obj, lv_event_code_t code, const char *verb);
+/* Defined in lumilang_local.inc: a key the device wrote itself, read before the
+ * server's state. @req UI-57 */
+static lumiv_t local_get(const char *name, unsigned len);
 static void local_clear(void);
 static void local_on_server(const luminode_doc_t *st);
+/* Defined in lumilang_set.inc. @req UI-57 */
+static void on_set(lv_event_t *e);
+static bool set_report(lv_obj_t *obj, lv_event_code_t code, const char *verb);
+/* Defined in lumilang_drag.inc. */
+static void drag_stop(void);
 static bool drag_claimed_tap(void);
 static bool apply_drag(ctx_t *c, lv_obj_t *o, lumiv_t node);
+static bool drag_readout(const ctx_t *c, lumiv_t binding, double v, char *buf, size_t cap);
+/* Defined in lumilang_zone.inc. */
 static void apply_zone(ctx_t *c, lv_obj_t *o, lumiv_t zone);
 static void zone_install(void);
-static bool drag_readout(const ctx_t *c, lumiv_t binding, double v, char *buf, size_t cap);
 
 /* A host test's record of every state key read, prefix then name; nothing else defines it. @req UI-58 */
 #ifdef LUMILANG_READ_TRACE

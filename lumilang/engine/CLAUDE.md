@@ -13,10 +13,11 @@ edit its entry in the same commit.
 
 - `lumilang.c` is one translation unit: the `.inc` parts are `#include`d in
   dependency order (a part uses only earlier ones), `lumilang.c`'s own entry
-  points come after them, `lumilang_motion.inc` mid-file, `lumilang_drag.inc` last.
+  points come after them, `lumilang_motion.inc` mid-file, `lumilang_zone.inc` last.
 - A document goes `luminode` (parse) → `lumilang_expand`/`lumilang_scope` (components)
   → `lumilang_build` (widgets) → the patch pass in `lumilang.c` (state to widgets);
-  `lumilang_look`, `lumilang_trigger`, `lumilang_motion`, `lumilang_drag` animate what it built.
+  `lumilang_look`, `lumilang_trigger`, `lumilang_motion`, `lumilang_drag` animate what it built;
+  `lumilang_local`, `lumilang_set` and `lumilang_zone` are what a press writes and reaches.
 - `theme/` and `generated/` are separate translation units, pure C that a
   host probe can call; the amalgamation reaches them through headers only.
 - lwjson is fetched (`deps/lwjson.json`, REG-7), never committed; only `luminode.c` calls it.
@@ -82,11 +83,12 @@ edit its entry in the same commit.
 - `lumilang_budget.inc` — what a document costs before it is built and what an over-budget pool does; not building.
 - `lumilang_expand.inc` — components written out per instance before anything reads the tree; not scope reads.
 - `lumilang_motion.inc` — eased bindings and animated values (ease slots); not looks.
-- `lumilang_drag.inc` — mixed: split pending
-  - the drag gesture and its grab zones
-  - local state (`s_local`): values written on the device
-  - the `set` action
-- `lumilang_drag_math.h` — a drag's arithmetic and a grab area's, LVGL-free; not gesture state.
+- `lumilang_local.inc` — keys the device wrote itself (`s_local`), read before the server's state; not the `set` action or a gesture.
+- `lumilang_set.inc` — the `set` action a tap fires and the `emit` that reports it; not a drag.
+- `lumilang_drag.inc` — the drag gesture: press, move, release, its ease and readout; not a grab area or local storage.
+- `lumilang_drag_math.h` — a drag's arithmetic, LVGL-free; not gesture state or a grab area.
+- `lumilang_zone.inc` — a widget's pressable area: `grab`, `zone.pad`, exclusions, the pad redirect; not the drag itself.
+- `lumilang_zone_math.h` — a grab area's geometry, LVGL-free; not a drag's value.
 - `lumilang_expr.h` — the expression evaluator's public API and ownership rule; not its opcodes.
 - `lumilang_dump.c` — the widget tree as one JSON line per widget; not rendering.
 - `lumilang_dump.h` — the dump's interface; not widget reads of its own.

@@ -1,0 +1,86 @@
+#pragma once
+/* The `set` action: a tap writes local keys, and an `emit` beside it reports them. A part of lumilang.c. @req UI-57 */
+#ifndef LUMILANG_AMALGAMATION
+#error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
+#endif
+
+/* One literal as JSON text; false for anything else. */
+static bool literal_text(lumiv_t v, char *out, size_t cap)
+{
+    if (lumiv_is_num(v)) { snprintf(out, cap, "%.6g", lumiv_dbl(v)); return true; }
+    if (lumiv_type(v) == LUMIN_TRUE || lumiv_type(v) == LUMIN_FALSE) {
+        snprintf(out, cap, "%s", lumiv_is_true(v) ? "true" : "false");
+        return true;
+    }
+    unsigned len = 0;
+    const char *s = lumiv_is_str(v) ? lumiv_span(v, &len) : NULL;
+    if (!s || len + 3 > cap || memchr(s, '"', len) || memchr(s, '\\', len)) return false;
+    snprintf(out, cap, "\"%.*s\"", (int) len, s);
+    return true;
+}
+
+/* A `set` key of scope `fs` as the written-out document spells it, into `out`; false when it does not fit. @req UI-58 */
+static bool set_key(uint16_t fs, const char *k, unsigned klen, char *out, size_t cap)
+{
+    return lumis_compose(s_scopes_owned, LUMIS_INDEX(fs), LUMIS_KEY, k, klen, out, cap) >= 0;
+}
+
+/* One `set` value as JSON text: a literal, or an `expr` read now, after the
+ * keys before it in this `set` were written. False when it is neither. */
+static bool set_text(lumiv_t v, uint16_t fs, char *out, size_t cap)
+{
+    if (!lumiv_is_expr_binding(v)) return literal_text(v, out, cap);
+    ctx_t c = screen_ctx(fs);
+    double d = 0.0;
+    if (!expr_binding_eval(&c, v, 0, 0, &d, NULL) || !isfinite(d)) return false;
+    snprintf(out, cap, "%.6g", d);
+    return true;
+}
+
+/* The `set` a tap just wrote, for the `emit` beside it to report (on_tap()
+ * runs after on_set(), both on the same event). */
+static struct { lv_obj_t *obj; uint16_t set, fs; lv_event_code_t code; } s_set_done;
+
+/* A tap's `set`: each key written locally, the screen redrawn. The object's
+ * handle rides in the user_data; it is the screen document's. @req UI-57 */
+static void on_set(lv_event_t *e)
+{
+    if (!s_doc_owned || drag_claimed_tap()) return;
+    uintptr_t ud = (uintptr_t) lv_event_get_user_data(e);   /* the `set`, and its scope above it */
+    uint16_t fs = (uint16_t) (ud >> 16);
+    lumiv_t set = lumiv_at_scope(s_doc_owned, (uint16_t) ud, fs);
+    char lit[LUMILANG_LOCAL_VAL], key[LUMIEXPR_NAME_LEN];
+    LUMIV_FOREACH(v, set) {
+        unsigned klen = 0;
+        const char *k = luminode_key_span(v.d, v.h, &klen);
+        if (k && set_key(fs, k, klen, key, sizeof key) && set_text(v, fs, lit, sizeof lit))
+            local_put(key, (unsigned) strlen(key), lit, false);
+        else LUMILOG(W, 64, "set: '%.*s' is not a number, a boolean, a short plain string or an expression that resolves",
+                  (int) klen, k ? k : "");
+    }
+    s_set_done.obj = lv_event_get_target_obj(e);
+    s_set_done.set = set.h;
+    s_set_done.fs = fs;
+    s_set_done.code = lv_event_get_code(e);
+    local_repaint(false, false);
+}
+
+/* An `emit` beside a `set` reports each number it wrote, `from` its key, as
+ * `on.drag_end` does; false when this event wrote none. @req UI-57 */
+static bool set_report(lv_obj_t *obj, lv_event_code_t code, const char *verb)
+{
+    if (!s_doc_owned || s_set_done.obj != obj || s_set_done.code != code) return false;
+    s_set_done.obj = NULL;
+    bool any = false;
+    LUMIV_FOREACH(v, lumiv_at_scope(s_doc_owned, s_set_done.set, s_set_done.fs)) {
+        unsigned klen = 0;
+        const char *k = luminode_key_span(v.d, v.h, &klen);
+        char key[LUMIEXPR_NAME_LEN];
+        lumiv_t now = k && set_key(s_set_done.fs, k, klen, key, sizeof key) ? local_get(key, (unsigned) strlen(key)) : lumiv_none();
+        if (!lumiv_is_num(now)) continue;
+        double num = lumiv_dbl(now);
+        if (verb) lumiev_report(verb, key, &num);
+        any = true;
+    }
+    return any;
+}
