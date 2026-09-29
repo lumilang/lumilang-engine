@@ -750,6 +750,13 @@ function testShapeRules() {
   if (fc.countNodes(meter.root) !== 2) fail(`a box holding a group of 14 cells counts ${fc.countNodes(meter.root)} widgets, want 2`);
 }
 
+/* #1142: an `expr` where only `$` or a pick is taken says so, not that `$` is missing. */
+function testBareExpr() {
+  const doc = { lumilang: 1, id: "t", root: { type: "label", text: { expr: "on ? 'On' : 'Off'" } } };
+  const found = problems(fc.checkSchema, doc);
+  if (!says(found, "takes no bare `expr`", "schema") || says(found, 'missing required property "$"')) fail(`a bare expr: ${JSON.stringify(found)}`);
+}
+
 /* @req CAP-1 - the pool bytes lumilangcheck charges are the panel's own: node_bytes() and lumilang.h's constants. */
 function testPoolBudget() {
   const main = `${HERE}/../panel/main`;
@@ -790,7 +797,7 @@ function testPoolBudget() {
 const tests = [testImageRules, testShapeRules, testComponentRules, testSetRules, testDragRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
   testRepeatRules, testPercentAndGrow, testStableText, testClassRules, testLayerRules, testStyleDupRule, testFontRoles, testLineShapes, testCaseFiles,
   testSchemaDepth, testNodeDispatchRefusesUnknownKind, testModels, testSwipeRules, testShorthandAndExpressionFlags,
-  testStructuredFindings, testExpressionContexts, testNames, testStates, testMotionBudget, testLayerFits, testWhileRules, testPoolBudget];
+  testStructuredFindings, testExpressionContexts, testNames, testStates, testMotionBudget, testLayerFits, testWhileRules, testPoolBudget, testBareExpr];
 for (const t of tests) {
   try { t(); } catch (e) { fail(`${t.name} threw: ${e.stack || e.message}`); }
 }
