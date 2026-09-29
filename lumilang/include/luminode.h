@@ -128,11 +128,11 @@ _Static_assert(LUMILANG_N_SYNTAXES == 4 && LUMIVV_PX + 3 == LUMIVV_HEX,
 #define LUMINODE_MAX_NUMBER 128u   /* LwJSON buffers a number whole */
 
 /* Eight naturally-aligned bytes, nodes in preorder (index 0 the sentinel,
- * the root 1). What a builder must produce, by `meta & LUMINODE_TYPE_MASK`:
+ * the root 1), by `meta & LUMINODE_TYPE_MASK`:
  *
  *   LUMIN_NULL/FALSE/TRUE    payload 0
  *   LUMIN_INT                payload = the int32 value
- *   LUMIN_NUMBER             payload = pool offset | length << 16 (the literal)
+ *   LUMIN_NUMBER             payload = pool offset | length << 16
  *   LUMIN_STRING             payload = pool offset | length << 16, the raw span
  *                         between the quotes; LUMINODE_F_ESCAPED if it has a `\`
  *   LUMINODE_STRING_WORD     payload = LUMIVV_* id; no pool bytes
@@ -141,8 +141,8 @@ _Static_assert(LUMILANG_N_SYNTAXES == 4 && LUMIVV_PX + 3 == LUMIVV_HEX,
  *   LUMINODE_STRING_PCT      payload = the percentage, 1..100
  *   LUMINODE_STRING_HEX      payload = 0xRRGGBB
  *   LUMINODE_STRING_PX       as LUMIN_STRING: a bare integer string
- *   LUMIN_ARRAY/LUMIN_OBJECT    payload 0; LUMINODE_F_CHILD when non-empty, the first
- *                         child the next node
+ *   LUMIN_ARRAY/LUMIN_OBJECT    payload = the first child with LUMINODE_F_CHILD: the
+ *                         next node, or an earlier one's (luminode_share())
  *
  * `sib` is the next sibling (0 for the last); `key` the member's LUMIK_* id,
  * LUMIK_NONE for an array element, LUMIK_UNKNOWN with a `unknown[]` entry (sorted
@@ -250,6 +250,13 @@ luminode_doc_t *luminode_merge(const luminode_doc_t *base, const luminode_doc_t 
 
 const char  *luminode_strerror(luminode_err_t e);
 
+/* Each container whose children equal an earlier one's, with no member
+ * `pinned` or unknown among them, takes that one's and its own are freed: a
+ * document written out from components holds what its instances share once.
+ * Reads and luminode_write() see the same document; handles change. Best
+ * effort: short of memory it shares less. Returns the nodes freed. @req UI-58 */
+unsigned luminode_share(luminode_doc_t *d, const uint32_t pinned[8]);   /* a bit per LUMIK_* id */
+
 /* The root value. 0 for an empty document. */
 static inline uint16_t luminode_root(const luminode_doc_t *d) { return d->n > 1 ? 1u : 0u; }
 
@@ -264,7 +271,8 @@ static inline int luminode_type(const luminode_doc_t *d, uint16_t h)
 { unsigned type = luminode_at(d, h)->meta & LUMINODE_TYPE_MASK;
   return type >= LUMINODE_STRING_WORD ? LUMIN_STRING : (int) type; }
 static inline uint16_t luminode_first(const luminode_doc_t *d, uint16_t h)
-{ return (luminode_at(d, h)->meta & LUMINODE_F_CHILD) ? (uint16_t) (h + 1u) : 0u; }
+{ const luminode_t *n = luminode_at(d, h);
+  return (n->meta & LUMINODE_F_CHILD) ? (uint16_t) n->payload : 0u; }
 static inline uint16_t luminode_next(const luminode_doc_t *d, uint16_t h)
 { return luminode_at(d, h)->sib; }
 static inline int luminode_key(const luminode_doc_t *d, uint16_t h)

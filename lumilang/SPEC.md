@@ -1216,7 +1216,9 @@ name:
 The renderer never sees a component: the parsed tree is written out once
 per instance, through the parser and its limits, before it is costed or
 built, so the budget, the report, the dump and every id are the expanded
-document's. An instance costs what the same nodes written out cost.
+document's. An instance costs what the same nodes written out cost, less
+the constant values (`points`, `style`, ...) it holds alike with an earlier
+one, which are held once.
 
 ## 7. Actions
 

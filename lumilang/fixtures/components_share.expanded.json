@@ -1,0 +1,134 @@
+{
+  "lumilang": 1,
+  "id": "components_share",
+  "root": {
+    "type": "row",
+    "gap": "2mm",
+    "children": [
+      {
+        "type": "col",
+        "gap": "1mm",
+        "children": [
+          {
+            "type": "box",
+            "id": "a.swatch",
+            "width": "8mm",
+            "height": {
+              "$": "level"
+            },
+            "style": {
+              "background_color": "accent",
+              "border_width": 1,
+              "border_color": "outline"
+            }
+          },
+          {
+            "type": "line",
+            "width": "12mm",
+            "height": "6mm",
+            "points": [
+              [
+                0,
+                100
+              ],
+              [
+                25,
+                20
+              ],
+              [
+                50,
+                80
+              ],
+              [
+                75,
+                0
+              ],
+              [
+                100,
+                60
+              ]
+            ],
+            "style": {
+              "stroke_color": "muted",
+              "stroke_width": 2
+            }
+          },
+          {
+            "type": "box",
+            "id": "a.base",
+            "width": "8mm",
+            "height": "2mm",
+            "style": {
+              "background_color": "surface_2",
+              "border_width": 1,
+              "border_color": "outline"
+            }
+          }
+        ],
+        "id": "a"
+      },
+      {
+        "type": "col",
+        "gap": "1mm",
+        "children": [
+          {
+            "type": "box",
+            "id": "b.swatch",
+            "width": "8mm",
+            "height": {
+              "$": "level"
+            },
+            "style": {
+              "background_color": "surface_3",
+              "border_width": 1,
+              "border_color": "outline"
+            }
+          },
+          {
+            "type": "line",
+            "width": "12mm",
+            "height": "6mm",
+            "points": [
+              [
+                0,
+                100
+              ],
+              [
+                25,
+                20
+              ],
+              [
+                50,
+                80
+              ],
+              [
+                75,
+                0
+              ],
+              [
+                100,
+                60
+              ]
+            ],
+            "style": {
+              "stroke_color": "muted",
+              "stroke_width": 2
+            }
+          },
+          {
+            "type": "box",
+            "id": "b.base",
+            "width": "8mm",
+            "height": "2mm",
+            "style": {
+              "background_color": "surface_2",
+              "border_width": 1,
+              "border_color": "outline"
+            }
+          }
+        ],
+        "id": "b"
+      }
+    ]
+  }
+}
