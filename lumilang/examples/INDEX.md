@@ -14,6 +14,8 @@ directories on disk. `lumilang/fixtures/` is the sibling role for parser and
 renderer test coverage ("assert this parses"); this directory is "look at
 this and see what it looks like".
 
+## LumiLang capabilities
+
 - `bar-progress/` — a firmware download screen: a version, a `bar` bound to
   a sequence of readings, and bytes downloaded against the total. The
   worked example for #332 itself: proves the `generate.py` / `--check` /
@@ -157,6 +159,17 @@ this and see what it looks like".
   `ch1.fader.v.set`). A master fader reached as the global `/master.v`, and
   a horizontal cross fader whose `xf` reaches each strip as its `xfade`
   parameter, an expression, so the A and B meters follow it.
+- `music-player/` — an unconstrained design, not the house style, paired
+  with a gap list of what a card this ambitious cannot build today: no
+  image node, no polar positioning when it was drawn (the rays are one
+  sunburst polygon; `at` and `rotate` have since closed that gap),
+  and icons the curated font subset lacks. `NOTES.md` has each.
+
+## Home Assistant widgets
+
+On the docs site's own page, `?page=ha`, grouped by `docs/src/groups.js`'s
+`HA_GROUPS`; every other example is on the index.
+
 - `ha_widgets/` — a tile for each Home Assistant domain, built from
   components (UI-58): the `ha` library, `lumilang/lib/ha/` (FMT-5), defines each widget
   family once, and every `ha_widgets*` page imports it as `ha` and instances them per entity. This page holds the thirteen
@@ -215,8 +228,3 @@ this and see what it looks like".
 - `ha_widgets_settings/` — the settings screen: a slider, a switch, a
   stepper, text rows and a restart that asks for a second tap, two keys in
   one place each hidden by the other's condition.
-- `music-player/` — an unconstrained design, not the house style, paired
-  with a gap list of what a card this ambitious cannot build today: no
-  image node, no polar positioning when it was drawn (the rays are one
-  sunburst polygon; `at` and `rotate` have since closed that gap),
-  and icons the curated font subset lacks. `NOTES.md` has each.
