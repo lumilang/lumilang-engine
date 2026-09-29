@@ -1349,9 +1349,9 @@ transitionable, `arc_color`/`arc_width` live on the indicator part and are not
 either. A `pressed` look is timed by its own `while` entry, not by
 `transition_property`. `transition_duration` (ms) overrides the `state` role, capped at 1000;
 without it the role's duration holds. A value the device writes itself (a
-drag, a `set`) lands in the frame it is written, past any role or `ease`:
-the finger is the motion, and a role or `ease` times what the server
-changes. `"motion": {"kind": "none"}` opts one node out of the value role;
+drag, a `set`) lands in the frame it is written, past any role: the finger
+is the motion. A drag lands past an `ease` too; a tap's `set` is timed by
+an `ease` it moves, so a switch's eased knob slides. `"motion": {"kind": "none"}` opts one node out of the value role;
 `"motion": {"kind": "reveal"}` asks for the element's entrance.
 
 A binding may **ease** its own value (`UI-49`):

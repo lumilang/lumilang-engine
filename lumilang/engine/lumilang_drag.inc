@@ -134,14 +134,16 @@ static void local_on_server(const luminode_doc_t *st)
 
 /* Redraw what local state moved: the patch pass, or - when the screen cannot
  * be patched and no finger is down - a rebuild, deferred out of the event.
- * Snapped: an eased value restarting its sweep on every move trails the finger. */
-static void local_repaint(bool live)
+ * A finger's value snaps (an eased value restarting its sweep on every move
+ * trails the finger); a tap's `set` lands past any role but keeps its `ease`. */
+static void local_repaint(bool live, bool finger)
 {
     if (!s_doc_owned || !s_tracked_scr || s_tracked_scr != lv_screen_active()) return;
     int moved = 0;
     s_local_pass = true;
+    s_local_drag = finger;
     bool patched = s_lumip_describes_screen && fast_patch(s_state_owned, &moved);
-    s_local_pass = false;
+    s_local_pass = s_local_drag = false;
     if (patched) {
         if (moved) lv_obj_update_layout(s_tracked_scr);
         trig_restate(screen_ctx(0));
@@ -224,7 +226,7 @@ static void on_set(lv_event_t *e)
     s_set_done.set = set.h;
     s_set_done.fs = fs;
     s_set_done.code = lv_event_get_code(e);
-    local_repaint(false);
+    local_repaint(false, false);
 }
 
 /* ---------------------------------------------------------- drag ------- */
@@ -436,7 +438,7 @@ static bool set_report(lv_obj_t *obj, lv_event_code_t code, const char *verb)
 static void drag_write(bool held)
 {
     for (int k = 0; k < s_drag.n; k++) local_put_num(s_drag.key[k], s_drag.v[k], held);
-    local_repaint(held);
+    local_repaint(held, true);
 }
 
 /* Where the next sample's travel counts from; the angle only outside the dead zone. */
@@ -511,7 +513,7 @@ static void drag_cancel(bool report)
     if (report) drag_state(false);
     s_drag.obj = NULL;
     lv_async_call(drag_unclaim, NULL);
-    if (report) local_repaint(false);
+    if (report) local_repaint(false, true);
 }
 
 /* The press becomes the drag's, unless the finger is in a polar drag's dead
@@ -570,7 +572,7 @@ static void drag_ease_cb(void *var, int32_t p)
         double v = s_drag.v0[k] + (s_drag.theta[k] - s_drag.v0[k]) * p / 1024.0;
         local_put_num(s_drag.key[k], drag_keep(a, v), false);
     }
-    local_repaint(true);
+    local_repaint(true, true);
 }
 
 static void drag_release(void)

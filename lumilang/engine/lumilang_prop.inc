@@ -421,8 +421,10 @@ static uint8_t s_n_ease;
 /* A sheet's handles index another document: its build must not touch the screen's slots. */
 enum { EASE_READ, EASE_TRACK, EASE_OFF, EASE_FRAME };
 static uint8_t s_ease_mode;
-/* A patch for a value the device wrote itself (a drag, a `set`): what it moves lands now. @req UI-57 */
+/* A patch for a value the device wrote itself (a drag, a `set`): what it moves lands now, past any role. @req UI-57 */
 static bool s_local_pass;
+/* ... and past an `ease` too when a finger drags it; a tap's `set` is timed by the `ease` it names. */
+static bool s_local_drag;
 static bool s_lumip_unpatchable;
 static bool s_lumip_describes_screen;
 static void lumip_anims_stop(void);
