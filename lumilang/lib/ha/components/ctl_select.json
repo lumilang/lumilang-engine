@@ -15,22 +15,35 @@
             "src": { "param": "icon" },
             "alt": "icon",
             "tint": "fg",
-            "hidden": { "expr": "lit" }
-          },
-          {
-            "type": "image",
-            "src": { "param": "icon" },
-            "alt": "icon",
-            "tint": "bg",
-            "hidden": { "expr": "lit == 0" }
+            "while": [
+              { "expr": "lit", "tint": "bg" },
+              { "state": "pressed", "scale": { "to": 90, "duration": 0 } }
+            ]
           }
-        ]
+        ],
+        "when": { "round": { "hidden": true } }
       },
       {
         "type": "col",
         "width": "fill",
         "gap": 0,
-        "children": [{ "type": "label", "class": "name", "text": { "param": "name" } }]
+        "children": [
+          { "type": "label", "class": "name", "text": { "param": "name" } },
+          {
+            "type": "repeat",
+            "count": 4,
+            "binding": { "opt": { "$": "options" } },
+            "children": [
+              {
+                "type": "label",
+                "width": "fill",
+                "text": { "$": "opt" },
+                "hidden": { "expr": "sel != i" },
+                "class": "note"
+              }
+            ]
+          }
+        ]
       },
       {
         "type": "row",
@@ -49,28 +62,6 @@
             ]
           },
           {
-            "type": "col",
-            "width": "16mm",
-            "justify": "center",
-            "when": { "compact": { "width": "13mm" } },
-            "children": [
-              {
-                "type": "repeat",
-                "count": 4,
-                "binding": { "opt": { "$": "options" } },
-                "children": [
-                  {
-                    "type": "label",
-                    "width": "fill",
-                    "text": { "$": "opt" },
-                    "hidden": { "expr": "sel != i" },
-                    "style": { "text_align": "center", "font": "label" }
-                  }
-                ]
-              }
-            ]
-          },
-          {
             "type": "row",
             "class": "key",
             "id": "right",
@@ -79,9 +70,11 @@
               { "type": "image", "src": "mdi:chevron-right", "alt": "chevron-right", "tint": "fg" }
             ]
           }
-        ]
+        ],
+        "when": { "round": { "gap": "1mm", "width": "fill", "justify": "space_between" } }
       }
-    ]
+    ],
+    "when": { "round": { "type": "col", "align": "start", "height": "hug" } }
   },
   "example": {
     "instance": { "name": "Washer", "icon": "mdi:format-list-bulleted", "tone": "accent" }

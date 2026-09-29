@@ -1,7 +1,7 @@
 {
   "lumilang": 1,
   "id": "ha_widgets",
-  "use": { "ha": "ha@1" },
+  "use": { "ha": "ha@2" },
   "root": {
     "type": "col",
     "padding": "1.5mm",
@@ -23,7 +23,9 @@
             "name": "Kitchen",
             "icon": "mdi:lightbulb",
             "tone": "heat",
-            "on_txt": "64 %"
+            "note": { "expr": "kitchen.on == 1", "then": "64 %", "else": "Off" },
+            "lit_fill": 20,
+            "lit_icon": "heat"
           },
           {
             "type": "ha.tile",
@@ -42,9 +44,10 @@
           {
             "type": "ha.tile",
             "id": "guests",
-            "name": "Guest mode",
+            "name": "Guest mode for the long weekend",
             "icon": "mdi:toggle-switch-outline",
-            "tone": "accent"
+            "tone": "accent",
+            "lines": 2
           },
           {
             "type": "ha.tile",
@@ -52,7 +55,8 @@
             "name": "Ceiling fan",
             "icon": "mdi:fan",
             "tone": "cool",
-            "on_txt": "Speed 2"
+            "note": { "expr": "fan.on == 1", "then": "Speed 2", "else": "Off" },
+            "spin": 1
           },
           {
             "type": "ha.tile",
@@ -60,8 +64,7 @@
             "name": "Living room",
             "icon": "mdi:thermostat",
             "tone": "heat",
-            "on_txt": "Heat 21.5 °C",
-            "off_txt": "Off 19.8 °C"
+            "note": { "expr": "living.on == 1", "then": "Heat 21.5 °C", "else": "Off 19.8 °C" }
           },
           {
             "type": "ha.tile",
@@ -69,7 +72,7 @@
             "name": "Television",
             "icon": "mdi:television",
             "tone": "accent",
-            "on_txt": "Playing"
+            "note": { "expr": "tv.on == 1", "then": "Playing", "else": "Off" }
           },
           {
             "type": "ha.tile",
@@ -77,8 +80,7 @@
             "name": "Front door",
             "icon": "mdi:lock",
             "tone": "ok",
-            "on_txt": "Locked",
-            "off_txt": "Unlocked"
+            "note": { "expr": "front.on == 1", "then": "Locked", "else": "Unlocked" }
           },
           {
             "type": "ha.tile",
@@ -86,8 +88,7 @@
             "name": "Robot",
             "icon": "mdi:robot-vacuum",
             "tone": "accent",
-            "on_txt": "Cleaning",
-            "off_txt": "Docked"
+            "note": { "expr": "robot.on == 1", "then": "Cleaning", "else": "Docked" }
           },
           {
             "type": "ha.tile",
@@ -95,8 +96,7 @@
             "name": "Garage",
             "icon": "mdi:garage",
             "tone": "cool",
-            "on_txt": "Open",
-            "off_txt": "Closed"
+            "note": { "expr": "garage.on == 1", "then": "Open", "else": "Closed" }
           },
           {
             "type": "ha.tile_run",
@@ -121,7 +121,11 @@
           },
           { "type": "ha.tile_nav", "id": "more", "name": "Readings", "to": "ha_widgets_readings" }
         ],
-        "when": { "regular": { "columns": 3 }, "wide": { "columns": 4 } }
+        "when": {
+          "round": { "columns": 1 },
+          "regular": { "columns": 3 },
+          "wide": { "columns": 4 }
+        }
       }
     ]
   }

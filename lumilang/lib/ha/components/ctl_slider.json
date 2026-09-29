@@ -3,7 +3,9 @@
     "icon": null,
     "name": null,
     "tone": "accent",
-    "lit": { "expr": "v > 0" },
+    "lit": {
+      "expr": "v > 0"
+    },
     "lo": 0,
     "hi": 100,
     "step": 1,
@@ -15,32 +17,67 @@
     "children": [
       {
         "type": "row",
+        "id": "ico",
         "class": "ico",
-        "checked": { "expr": "lit" },
-        "style": { "while": [{ "state": "checked", "background_color": { "param": "tone" } }] },
+        "checked": {
+          "expr": "lit"
+        },
+        "style": {
+          "while": [
+            {
+              "state": "checked",
+              "background_color": {
+                "param": "tone"
+              }
+            }
+          ]
+        },
         "children": [
           {
             "type": "image",
-            "src": { "param": "icon" },
+            "src": {
+              "param": "icon"
+            },
             "alt": "icon",
             "tint": "fg",
-            "hidden": { "expr": "lit" }
-          },
-          {
-            "type": "image",
-            "src": { "param": "icon" },
-            "alt": "icon",
-            "tint": "bg",
-            "hidden": { "expr": "lit == 0" }
+            "while": [
+              {
+                "expr": "lit",
+                "tint": "bg"
+              },
+              {
+                "state": "pressed",
+                "scale": {
+                  "to": 90,
+                  "duration": 0
+                }
+              }
+            ]
           }
-        ]
+        ],
+        "when": {
+          "round": {
+            "hidden": true
+          }
+        },
+        "on": {
+          "tap": {
+            "emit": "toggle"
+          }
+        }
       },
       {
         "type": "col",
         "width": "fill",
         "gap": 0,
         "children": [
-          { "type": "label", "class": "name", "text": { "param": "name" } },
+          {
+            "type": "label",
+            "class": "name",
+            "text": {
+              "param": "name"
+            }
+          },
           {
             "type": "row",
             "width": "fill",
@@ -52,13 +89,26 @@
                 "width": "hug",
                 "text": {
                   "$": "v",
-                  "min": { "param": "lo" },
-                  "max": { "param": "hi" },
-                  "step": { "param": "step" }
+                  "min": {
+                    "param": "lo"
+                  },
+                  "max": {
+                    "param": "hi"
+                  },
+                  "step": {
+                    "param": "step"
+                  }
                 },
                 "text_align": "end"
               },
-              { "type": "label", "class": "note", "width": "hug", "text": { "param": "unit" } }
+              {
+                "type": "label",
+                "class": "note",
+                "width": "hug",
+                "text": {
+                  "param": "unit"
+                }
+              }
             ]
           }
         ]
@@ -73,33 +123,61 @@
           {
             "type": "box",
             "id": "slider",
-            "style": { "border_radius": "1mm", "background_color": "surface_3" },
+            "style": {
+              "border_radius": "1mm",
+              "background_color": "surface_3"
+            },
             "width": "fill",
             "height": "7mm",
             "padding": "1mm",
             "drag": {
               "x": {
                 "set": "v",
-                "min": { "param": "lo" },
-                "max": { "param": "hi" },
-                "step": { "param": "step" }
+                "min": {
+                  "param": "lo"
+                },
+                "max": {
+                  "param": "hi"
+                },
+                "step": {
+                  "param": "step"
+                }
               }
             },
-            "on": { "drag_end": "set" },
+            "on": {
+              "drag_end": "set"
+            },
             "children": [
               {
                 "type": "box",
                 "height": "fill",
-                "width": { "expr": "(v - lo) * 100 / (hi - lo) * 1%" },
-                "style": { "border_radius": "1mm", "background_color": { "param": "tone" } }
+                "width": {
+                  "expr": "(v - lo) * 100 / (hi - lo) * 1%"
+                },
+                "style": {
+                  "border_radius": "1mm",
+                  "background_color": {
+                    "param": "tone"
+                  }
+                }
               },
               {
                 "type": "box",
                 "width": "1.5mm",
                 "height": "fill",
-                "at": { "x": { "expr": "(v - lo) * 100 / (hi - lo)" }, "y": 50 },
+                "at": {
+                  "x": {
+                    "expr": "(v - lo) * 100 / (hi - lo)"
+                  },
+                  "y": 50
+                },
                 "style": {
-                  "while": [{ "state": "dragging", "background_color": "accent" }],
+                  "while": [
+                    {
+                      "state": "dragging",
+                      "background_color": "accent"
+                    }
+                  ],
                   "background_color": "fg",
                   "border_radius": "0.75mm"
                 }
@@ -110,5 +188,11 @@
       }
     ]
   },
-  "example": { "instance": { "name": "Kitchen", "icon": "mdi:lightbulb", "tone": "heat" } }
+  "example": {
+    "instance": {
+      "name": "Kitchen",
+      "icon": "mdi:lightbulb",
+      "tone": "heat"
+    }
+  }
 }

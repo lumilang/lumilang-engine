@@ -44,7 +44,8 @@
             "checked": { "expr": "on" },
             "children": [{ "type": "image", "src": "mdi:power", "alt": "power", "tint": "fg" }]
           }
-        ]
+        ],
+        "when": { "round": { "gap": "1mm", "wrap": true } }
       },
       {
         "type": "row",
@@ -57,7 +58,7 @@
           {
             "type": "box",
             "id": "slider",
-            "width": "24mm",
+            "width": "20mm",
             "height": "fill",
             "style": { "border_radius": "3mm", "background_color": "surface_3" },
             "drag": { "y": { "set": "v", "min": 0, "max": 100, "step": 1, "direction": "to_top" } },
@@ -70,7 +71,11 @@
                 "at": { "x": 50, "y": { "expr": "100 - v / 2" } },
                 "style": { "background_color": { "param": "tone" }, "border_radius": "3mm" }
               }
-            ]
+            ],
+            "when": {
+              "round": { "width": "fill", "max_width": "20mm" },
+              "regular": { "width": "24mm" }
+            }
           },
           {
             "type": "col",
@@ -94,12 +99,15 @@
                     "text_align": "end"
                   },
                   { "type": "label", "class": "note", "width": "hug", "text": { "param": "unit" } }
-                ]
+                ],
+                "width": "hug",
+                "height": "hug"
               },
               { "type": "label", "class": "note", "width": "hug", "text": { "$": "state" } }
             ]
           }
-        ]
+        ],
+        "when": { "round": { "type": "col" } }
       }
     ]
   },

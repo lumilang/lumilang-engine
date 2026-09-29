@@ -15,16 +15,13 @@
             "src": { "param": "icon" },
             "alt": "icon",
             "tint": "fg",
-            "hidden": { "expr": "lit" }
-          },
-          {
-            "type": "image",
-            "src": { "param": "icon" },
-            "alt": "icon",
-            "tint": "bg",
-            "hidden": { "expr": "lit == 0" }
+            "while": [
+              { "expr": "lit", "tint": "bg" },
+              { "state": "pressed", "scale": { "to": 90, "duration": 0 } }
+            ]
           }
-        ]
+        ],
+        "when": { "round": { "hidden": true } }
       },
       {
         "type": "col",
@@ -49,9 +46,11 @@
             "on": { "tap": "run" },
             "children": [{ "type": "image", "src": "mdi:play", "alt": "play", "tint": "fg" }]
           }
-        ]
+        ],
+        "when": { "round": { "width": "fill", "justify": "space_between", "gap": "1mm" } }
       }
-    ]
+    ],
+    "when": { "round": { "type": "col", "align": "start", "height": "hug" } }
   },
   "example": { "instance": { "name": "Movie night", "icon": "mdi:palette", "tone": "accent" } }
 }

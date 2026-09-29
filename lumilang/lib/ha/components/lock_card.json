@@ -1,5 +1,5 @@
 {
-  "params": { "name": null, "back": null, "tone": "accent" },
+  "params": { "name": null, "back": null, "tone": "accent", "busy_txt": "Busy" },
   "root": {
     "type": "col",
     "width": "fill",
@@ -48,21 +48,30 @@
             "children": [
               {
                 "type": "image",
-                "src": "mdi:lock-open-variant",
-                "alt": "lock-open-variant",
-                "tint": "bg",
-                "hidden": { "expr": "locked" }
-              },
+                "src": { "expr": "locked", "then": "mdi:lock", "else": "mdi:lock-open-variant" },
+                "alt": "lock open variant or lock",
+                "tint": "bg"
+              }
+            ],
+            "when": { "round": { "width": "fill", "max_width": "24mm" } },
+            "while": [
               {
-                "type": "image",
-                "src": "mdi:lock",
-                "alt": "lock",
-                "tint": "bg",
-                "hidden": { "expr": "locked == 0" }
+                "$": "busy",
+                "background_color": "warn",
+                "duration": 600,
+                "timing_function": "ease_in_out",
+                "repeat": -1
               }
             ]
           },
-          { "type": "label", "class": "note", "width": "hug", "text": { "$": "state" } }
+          { "type": "label", "class": "note", "width": "hug", "text": { "$": "state" } },
+          {
+            "type": "label",
+            "class": "note",
+            "width": "hug",
+            "text": { "param": "busy_txt" },
+            "hidden": { "$": "busy", "eq": 0 }
+          }
         ]
       },
       {
@@ -95,7 +104,8 @@
             "on": { "tap": "open" },
             "children": [{ "type": "label", "text": "Open" }]
           }
-        ]
+        ],
+        "when": { "round": { "wrap": true } }
       }
     ]
   },

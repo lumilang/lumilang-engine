@@ -49,14 +49,23 @@
                     "type": "label",
                     "text": { "$": "txt" },
                     "hidden": { "expr": "i != hour" },
-                    "style": { "font": "title" }
+                    "style": { "font": "title" },
+                    "when": { "round": { "width": "fill" } }
                   }
                 ]
               }
-            ]
+            ],
+            "height": "hug"
           },
-          { "type": "label", "class": "note", "width": "hug", "text": { "$": "span" } }
-        ]
+          {
+            "type": "label",
+            "class": "note",
+            "width": "hug",
+            "text": { "$": "span" },
+            "when": { "round": { "width": "fill" } }
+          }
+        ],
+        "when": { "round": { "height": "hug" } }
       },
       {
         "type": "col",
@@ -126,9 +135,11 @@
               }
             ]
           }
-        ]
+        ],
+        "when": { "round": { "min_height": "12mm" } }
       }
-    ]
+    ],
+    "when": { "round": { "scroll": "y" } }
   },
   "example": {
     "instance": { "name": "Humidity", "back": "ha_widgets_readings", "lo": 30, "hi": 70 }

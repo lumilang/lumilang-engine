@@ -1,7 +1,7 @@
 {
   "lumilang": 1,
   "id": "ha_widgets_readings",
-  "use": { "ha": "ha@1" },
+  "use": { "ha": "ha@2" },
   "root": {
     "type": "col",
     "padding": "1.5mm",
@@ -22,7 +22,8 @@
             "id": "humid",
             "name": "Humidity",
             "icon": "mdi:water-percent",
-            "tone": "cool"
+            "tone": "cool",
+            "act": {}
           },
           {
             "type": "ha.tile_info",
@@ -110,7 +111,11 @@
           },
           { "type": "ha.tile_nav", "id": "more", "name": "Sliders", "to": "ha_widgets_sliders" }
         ],
-        "when": { "regular": { "columns": 3 }, "wide": { "columns": 4 } }
+        "when": {
+          "round": { "columns": 1 },
+          "regular": { "columns": 3 },
+          "wide": { "columns": 4 }
+        }
       }
     ]
   }

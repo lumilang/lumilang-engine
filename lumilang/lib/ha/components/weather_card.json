@@ -10,7 +10,6 @@
   "root": {
     "type": "col",
     "width": "fill",
-    "height": "fill",
     "gap": "2mm",
     "scroll": "y",
     "children": [
@@ -59,9 +58,11 @@
                     "type": "image",
                     "src": "mdi:weather-partly-cloudy",
                     "alt": "weather-partly-cloudy",
-                    "tint": "bg"
+                    "tint": "bg",
+                    "while": [{ "state": "pressed", "scale": { "to": 90, "duration": 0 } }]
                   }
-                ]
+                ],
+                "when": { "round": { "hidden": true } }
               },
               {
                 "type": "row",
@@ -76,7 +77,8 @@
                     "reserve": "88"
                   },
                   { "type": "label", "class": "note", "width": "hug", "text": { "param": "unit" } }
-                ]
+                ],
+                "height": "hug"
               },
               { "type": "label", "class": "note", "text": { "$": "state" } }
             ]
@@ -100,15 +102,29 @@
                     "gap": 0,
                     "width": "fill",
                     "children": [
-                      { "type": "label", "class": "note", "width": "hug", "text": { "$": "at" } },
-                      { "type": "image", "src": { "$": "glyph" }, "alt": "icon", "tint": "fg" },
                       {
                         "type": "label",
-                        "width": "hug",
-                        "text": { "$": "temp" },
+                        "width": "fill",
+                        "text": { "$": "at" },
+                        "text_align": "center",
                         "style": { "font": "caption" }
+                      },
+                      {
+                        "type": "image",
+                        "src": { "$": "glyph" },
+                        "alt": "icon",
+                        "tint": "fg",
+                        "when": { "round": { "width": "1.2mm", "height": "1.2mm" } }
+                      },
+                      {
+                        "type": "label",
+                        "width": "fill",
+                        "text": { "$": "temp" },
+                        "style": { "font": "caption" },
+                        "text_align": "center"
                       }
-                    ]
+                    ],
+                    "height": "hug"
                   }
                 ]
               }
@@ -136,12 +152,31 @@
               {
                 "type": "row",
                 "width": "fill",
-                "gap": "2mm",
+                "gap": "1.5mm",
                 "align": "center",
                 "children": [
-                  { "type": "label", "text": { "$": "day" }, "width": "12mm" },
-                  { "type": "image", "src": { "$": "glyph" }, "alt": "icon", "tint": "fg" },
-                  { "type": "label", "class": "note", "width": "8mm", "text": { "$": "low" } },
+                  {
+                    "type": "label",
+                    "text": { "$": "day" },
+                    "width": "hug",
+                    "reserve": "Today",
+                    "when": { "round": { "width": "fill", "reserve": "Mon" } }
+                  },
+                  {
+                    "type": "image",
+                    "src": { "$": "glyph" },
+                    "alt": "icon",
+                    "tint": "fg",
+                    "when": { "round": { "width": "1.5mm", "height": "1.5mm" } }
+                  },
+                  {
+                    "type": "label",
+                    "class": "note",
+                    "width": "hug",
+                    "text": { "$": "low" },
+                    "reserve": "-88°",
+                    "text_align": "end"
+                  },
                   {
                     "type": "box",
                     "width": "fill",
@@ -158,15 +193,19 @@
                         },
                         "style": { "background_color": "warn", "border_radius": "1mm" }
                       }
-                    ]
+                    ],
+                    "when": { "round": { "hidden": true } }
                   },
                   {
                     "type": "label",
-                    "width": "8mm",
+                    "width": "hug",
                     "text": { "$": "high" },
-                    "style": { "font": "label" }
+                    "style": { "font": "label" },
+                    "reserve": "-88°",
+                    "text_align": "end"
                   }
-                ]
+                ],
+                "when": { "round": { "gap": "0.3mm" } }
               }
             ]
           }

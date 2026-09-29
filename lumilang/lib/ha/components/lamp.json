@@ -32,16 +32,13 @@
                 "src": { "param": "icon" },
                 "alt": "icon",
                 "tint": "fg",
-                "hidden": { "expr": "lit" }
-              },
-              {
-                "type": "image",
-                "src": { "param": "icon" },
-                "alt": "icon",
-                "tint": "bg",
-                "hidden": { "expr": "lit == 0" }
+                "while": [
+                  { "expr": "lit", "tint": "bg" },
+                  { "state": "pressed", "scale": { "to": 90, "duration": 0 } }
+                ]
               }
-            ]
+            ],
+            "when": { "round": { "hidden": true } }
           },
           {
             "type": "col",
@@ -67,9 +64,11 @@
                     "text_align": "end"
                   },
                   { "type": "label", "class": "note", "width": "hug", "text": { "param": "unit" } }
-                ]
+                ],
+                "when": { "round": { "hidden": true } }
               }
-            ]
+            ],
+            "height": "hug"
           },
           {
             "type": "row",
@@ -84,7 +83,8 @@
                 "alt": "dots-horizontal",
                 "tint": "fg"
               }
-            ]
+            ],
+            "when": { "round": { "hidden": true } }
           },
           {
             "type": "row",
@@ -94,7 +94,8 @@
             "checked": { "expr": "on" },
             "children": [{ "type": "image", "src": "mdi:power", "alt": "power", "tint": "fg" }]
           }
-        ]
+        ],
+        "when": { "round": { "gap": "1mm" } }
       },
       {
         "type": "box",
@@ -139,7 +140,12 @@
         "align": "center",
         "hidden": { "expr": "more == 0" },
         "children": [
-          { "type": "label", "text": "Hue", "width": "12mm" },
+          {
+            "type": "label",
+            "text": "Hue",
+            "width": "12mm",
+            "when": { "round": { "width": "hug" } }
+          },
           {
             "type": "box",
             "id": "hue",
@@ -230,9 +236,11 @@
               }
             ]
           }
-        ]
+        ],
+        "when": { "round": { "hidden": false } }
       }
-    ]
+    ],
+    "when": { "round": { "height": "hug" } }
   },
   "example": { "instance": { "name": "Left", "icon": "mdi:lightbulb", "tone": "heat" } }
 }

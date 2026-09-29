@@ -1,7 +1,7 @@
 {
   "lumilang": 1,
   "id": "ha_widgets_sliders",
-  "use": { "ha": "ha@1" },
+  "use": { "ha": "ha@2" },
   "root": {
     "type": "col",
     "padding": "1.5mm",
@@ -97,7 +97,11 @@
           },
           { "type": "ha.tile_nav", "id": "more", "name": "Keys", "to": "ha_widgets_keys" }
         ],
-        "when": { "regular": { "columns": 2 }, "wide": { "columns": 2 } }
+        "when": {
+          "round": { "columns": 1 },
+          "regular": { "columns": 1 },
+          "wide": { "columns": 2 }
+        }
       }
     ]
   }

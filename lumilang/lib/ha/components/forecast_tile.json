@@ -18,8 +18,15 @@
             "checked": true,
             "style": { "while": [{ "state": "checked", "background_color": { "param": "tone" } }] },
             "children": [
-              { "type": "image", "src": { "param": "icon" }, "alt": "icon", "tint": "bg" }
-            ]
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "bg",
+                "while": [{ "state": "pressed", "scale": { "to": 90, "duration": 0 } }]
+              }
+            ],
+            "when": { "round": { "hidden": true } }
           },
           {
             "type": "col",
@@ -40,10 +47,12 @@
                     "reserve": "88"
                   },
                   { "type": "label", "class": "note", "width": "hug", "text": { "param": "unit" } }
-                ]
+                ],
+                "width": "hug"
               },
               { "type": "label", "class": "note", "text": { "$": "state" } }
-            ]
+            ],
+            "height": "hug"
           }
         ]
       },
@@ -69,15 +78,23 @@
                 "gap": 0,
                 "width": "fill",
                 "children": [
-                  { "type": "label", "class": "note", "width": "hug", "text": { "$": "day" } },
+                  {
+                    "type": "label",
+                    "width": "fill",
+                    "text": { "$": "day" },
+                    "text_align": "center",
+                    "style": { "font": "caption" }
+                  },
                   { "type": "image", "src": { "$": "glyph" }, "alt": "icon", "tint": "fg" },
                   {
                     "type": "label",
-                    "width": "hug",
+                    "width": "fill",
                     "text": { "$": "range" },
-                    "style": { "font": "caption" }
+                    "style": { "font": "caption" },
+                    "text_align": "center"
                   }
-                ]
+                ],
+                "height": "hug"
               }
             ]
           }

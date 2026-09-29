@@ -3,60 +3,132 @@
     "icon": null,
     "name": null,
     "tone": "accent",
-    "lit": { "expr": "on" },
-    "on_txt": "On",
-    "off_txt": "Off"
+    "lit": {
+      "expr": "on"
+    },
+    "spin": 0,
+    "note": {
+      "expr": "on == 1",
+      "then": "On",
+      "else": "Off"
+    },
+    "lines": 1,
+    "lit_fill": 100,
+    "lit_icon": "bg"
   },
   "root": {
     "type": "row",
     "class": "tile",
-    "on": { "tap": { "set": { "on": { "expr": "1 - on" } }, "emit": "toggle" } },
+    "on": {
+      "tap": {
+        "set": {
+          "on": {
+            "expr": "1 - on"
+          }
+        },
+        "emit": "toggle"
+      }
+    },
     "children": [
       {
         "type": "row",
         "class": "ico",
-        "checked": { "expr": "lit" },
-        "style": { "while": [{ "state": "checked", "background_color": { "param": "tone" } }] },
+        "checked": {
+          "expr": "lit"
+        },
+        "style": {
+          "while": [
+            {
+              "state": "checked",
+              "background_color": {
+                "param": "tone"
+              },
+              "background_opacity": {
+                "param": "lit_fill"
+              }
+            }
+          ]
+        },
         "children": [
           {
             "type": "image",
-            "src": { "param": "icon" },
+            "src": {
+              "param": "icon"
+            },
             "alt": "icon",
             "tint": "fg",
-            "hidden": { "expr": "lit" }
-          },
-          {
-            "type": "image",
-            "src": { "param": "icon" },
-            "alt": "icon",
-            "tint": "bg",
-            "hidden": { "expr": "lit == 0" }
+            "while": [
+              {
+                "expr": "lit",
+                "tint": {
+                  "param": "lit_icon"
+                }
+              },
+              {
+                "expr": "spin * on",
+                "rotate": {
+                  "from": 0,
+                  "to": 360
+                },
+                "duration": 1500,
+                "timing_function": "linear",
+                "repeat": -1,
+                "alternate": false
+              },
+              {
+                "state": "pressed",
+                "scale": {
+                  "to": 90,
+                  "duration": 0
+                }
+              }
+            ]
           }
-        ]
+        ],
+        "when": {
+          "round": {
+            "hidden": true
+          }
+        }
       },
       {
         "type": "col",
         "width": "fill",
         "gap": 0,
         "children": [
-          { "type": "label", "class": "name", "text": { "param": "name" } },
           {
             "type": "label",
-            "class": "note",
-            "text": { "param": "on_txt" },
-            "hidden": { "expr": "on != 1" }
+            "class": "name",
+            "text": {
+              "param": "name"
+            },
+            "max_lines": {
+              "param": "lines"
+            }
           },
           {
             "type": "label",
             "class": "note",
-            "text": { "param": "off_txt" },
-            "hidden": { "expr": "on == 1" }
+            "text": {
+              "param": "note"
+            }
           }
         ]
       }
-    ]
+    ],
+    "height": "hug",
+    "min_height": "12mm"
   },
   "example": {
-    "instance": { "name": "Kitchen", "icon": "mdi:lightbulb", "tone": "heat", "on_txt": "64 %" }
+    "instance": {
+      "name": "Kitchen",
+      "icon": "mdi:lightbulb",
+      "tone": "heat",
+      "note": {
+        "expr": "x.on == 1",
+        "then": "64 %",
+        "else": "Off"
+      }
+    }
   }
 }

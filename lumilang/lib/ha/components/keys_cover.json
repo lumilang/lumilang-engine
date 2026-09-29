@@ -4,8 +4,7 @@
     "name": null,
     "tone": "accent",
     "lit": { "expr": "on" },
-    "on_txt": "On",
-    "off_txt": "Off"
+    "moving_txt": "Moving"
   },
   "root": {
     "type": "row",
@@ -22,14 +21,20 @@
             "src": { "param": "icon" },
             "alt": "icon",
             "tint": "fg",
-            "hidden": { "expr": "lit" }
-          },
+            "while": [
+              { "expr": "lit", "tint": "bg" },
+              { "state": "pressed", "scale": { "to": 90, "duration": 0 } }
+            ]
+          }
+        ],
+        "when": { "round": { "hidden": true } },
+        "while": [
           {
-            "type": "image",
-            "src": { "param": "icon" },
-            "alt": "icon",
-            "tint": "bg",
-            "hidden": { "expr": "lit == 0" }
+            "$": "moving",
+            "background_color": "warn",
+            "duration": 600,
+            "timing_function": "ease_in_out",
+            "repeat": -1
           }
         ]
       },
@@ -39,17 +44,13 @@
         "gap": 0,
         "children": [
           { "type": "label", "class": "name", "text": { "param": "name" } },
+          { "type": "label", "class": "note", "text": { "$": "state" } },
           {
             "type": "label",
             "class": "note",
-            "text": { "param": "on_txt" },
-            "hidden": { "expr": "on != 1" }
-          },
-          {
-            "type": "label",
-            "class": "note",
-            "text": { "param": "off_txt" },
-            "hidden": { "expr": "on == 1" }
+            "width": "fill",
+            "text": { "param": "moving_txt" },
+            "hidden": { "$": "moving", "eq": 0 }
           }
         ]
       },
@@ -71,10 +72,11 @@
           },
           {
             "type": "row",
-            "class": "key",
+            "class": ["key", "aux"],
             "id": "stop",
             "on": { "tap": "stop" },
-            "children": [{ "type": "image", "src": "mdi:stop", "alt": "stop", "tint": "fg" }]
+            "children": [{ "type": "image", "src": "mdi:stop", "alt": "stop", "tint": "fg" }],
+            "when": { "round": { "hidden": true } }
           },
           {
             "type": "row",
@@ -85,17 +87,12 @@
               { "type": "image", "src": "mdi:arrow-down", "alt": "arrow-down", "tint": "fg" }
             ]
           }
-        ]
+        ],
+        "when": { "round": { "gap": "1mm", "width": "fill", "justify": "space_between" } }
       }
-    ]
+    ],
+    "when": { "round": { "type": "col", "align": "start", "height": "hug" } },
+    "on": { "hold": { "set": { "more": 1 }, "emit": "more" } }
   },
-  "example": {
-    "instance": {
-      "name": "Gate",
-      "icon": "mdi:gate",
-      "tone": "cool",
-      "on_txt": "Moving",
-      "off_txt": "Closed"
-    }
-  }
+  "example": { "instance": { "name": "Gate", "icon": "mdi:gate", "tone": "cool" } }
 }

@@ -28,7 +28,7 @@ ICON = {
 }
 
 
-USE = {"ha": "ha@1"}
+USE = {"ha": "ha@2"}
 
 
 def _doc(doc_id, content, padding, layers=()):
@@ -47,18 +47,24 @@ def _n(kind, *children, cls=None, **props):
 
 
 def card_page(doc_id, *cards, layers=()):
-    """A page of one card, or two side by side on a wide panel, as a tap or a hold opens it over the tiles."""
-    content = cards[0] if len(cards) == 1 else _n("row", *cards, id="cards", gap="3mm", height="fill", width="fill",
-                                                   when={"compact": {"type": "col", "scroll": "y"}})
+    """A page of one card, or two side by side on a wide panel, as a tap or a hold opens it over the tiles.
+
+    Stacked, scrolling, below `wide`: two cards on a 74 mm 3.5" panel leave a forecast's cells narrower than a glyph.
+    """
+    content = cards[0] if len(cards) == 1 else _n("col", *cards, id="cards", gap="3mm", height="fill", width="fill",
+                                                   scroll="y", when={"wide": {"type": "row", "scroll": "none"}})
     return _doc(doc_id, content, "2mm", layers)
 
 
 def page(doc_id, children, columns=(2, 3, 4), header=None, layers=()):
-    """A gallery page: one scrolling grid, `columns` across on a compact, regular and wide panel, under `header`."""
+    """A gallery page: one scrolling grid, `columns` across on a compact, regular and wide panel, under `header`.
+
+    One across on a round panel: a 1.28" or 1.43" disc is 20-25 mm across, and a tile's 6.5 mm icon needs half of it.
+    """
     compact, regular, wide = columns
     grid = {"type": "row", "id": "grid", "width": "fill", "height": "fill", "columns": compact, "gap": "2mm",
             "scroll": "y", "children": children,
-            "when": {"regular": {"columns": regular}, "wide": {"columns": wide}}}
+            "when": {"round": {"columns": 1}, "regular": {"columns": regular}, "wide": {"columns": wide}}}
     content = _n("col", header, grid, width="fill", height="fill", gap="2mm") if header else grid
     return _doc(doc_id, content, "1.5mm", layers)
 
@@ -85,23 +91,30 @@ def sample(kind, w, h):
     return {"data": base64.b64encode(head + struct.pack(f"<{len(px)}H", *px)).decode()}
 
 
-TILES, CARDS = (2, 3, 4), (1, 2, 2)
+# Double-width cards one a row below `wide`: two on a 74 mm 3.5" panel leave a card's name no room.
+TILES, CARDS = (2, 3, 4), (1, 1, 2)
 # the scene, script and buttons both a tile page and a card page show
 RUN = {"movie.state": "Scene", "night.state": "Script", "restart.state": "Press", "doorbell.state": "Press"}
 
-# the first page's tiles and state, which the header page shows again
+def note(node_id, on, off="Off"):
+    """A tile's note in the consumer's words: `on` while it is on, else `off`."""
+    return {"note": {"expr": f"{node_id}.on == 1", "then": on, "else": off}}
+
+
+# the first page's tiles and state, which the header page shows again; the kitchen light wears Home Assistant's own
+# lit look (a 20 % circle, the glyph in the tone), the guest switch a name on two lines
 ACTIONS = [
-    ("light", "kitchen", "tile", "Kitchen", "light", "heat", {"on_txt": "64 %"}),
+    ("light", "kitchen", "tile", "Kitchen", "light", "heat", {**note("kitchen", "64 %"), "lit_fill": 20, "lit_icon": "heat"}),
     ("switch", "coffee", "tile", "Coffee maker", "switch", "accent", {}),
     ("scene", "movie", "tile_run", "Movie night", "scene", "accent", {}),
-    ("input_boolean", "guests", "tile", "Guest mode", "input_boolean", "accent", {}),
-    ("fan", "fan", "tile", "Ceiling fan", "fan", "cool", {"on_txt": "Speed 2"}),
+    ("input_boolean", "guests", "tile", "Guest mode for the long weekend", "input_boolean", "accent", {"lines": 2}),
+    ("fan", "fan", "tile", "Ceiling fan", "fan", "cool", {**note("fan", "Speed 2"), "spin": 1}),
     ("climate", "living", "tile", "Living room", "climate", "heat",
-     {"on_txt": "Heat 21.5 °C", "off_txt": "Off 19.8 °C"}),
-    ("media_player", "tv", "tile", "Television", "media_player", "accent", {"on_txt": "Playing"}),
-    ("lock", "front", "tile", "Front door", "lock", "ok", {"on_txt": "Locked", "off_txt": "Unlocked"}),
-    ("vacuum", "robot", "tile", "Robot", "vacuum", "accent", {"on_txt": "Cleaning", "off_txt": "Docked"}),
-    ("cover", "garage", "tile", "Garage", "cover", "cool", {"on_txt": "Open", "off_txt": "Closed"}),
+     note("living", "Heat 21.5 °C", "Off 19.8 °C")),
+    ("media_player", "tv", "tile", "Television", "media_player", "accent", note("tv", "Playing")),
+    ("lock", "front", "tile", "Front door", "lock", "ok", note("front", "Locked", "Unlocked")),
+    ("vacuum", "robot", "tile", "Robot", "vacuum", "accent", note("robot", "Cleaning", "Docked")),
+    ("cover", "garage", "tile", "Garage", "cover", "cool", note("garage", "Open", "Closed")),
     ("script", "night", "tile_run", "Good night", "script", "accent", {}),
     ("button", "restart", "tile_run", "Restart router", "button", "accent", {}),
     ("input_button", "doorbell", "tile_run", "Ring chime", "button", "accent", {}),
@@ -115,7 +128,7 @@ ACTION_STATE = {
 PAGES = {
     "ha_widgets": (ACTIONS, ("more", "Readings", "ha_widgets_readings"), ACTION_STATE, TILES),
     "ha_widgets_readings": ([
-        ("sensor", "humid", "tile_info", "Humidity", "humidity", "cool", {}),
+        ("sensor", "humid", "tile_info", "Humidity", "humidity", "cool", {"act": {}}),
         ("binary_sensor", "window", "tile_info", "Window", "window", "danger", {}),
         ("select", "washer", "tile_info", "Washer", "select", "accent", {}),
         ("input_select", "mode", "tile_info", "House mode", "select", "accent", {}),
@@ -162,13 +175,13 @@ PAGES = {
          {"lo": 5, "hi": 30, "step": 5, "unit": "min"}),
         ("input_select", "mode", "ctl_select", "House mode", "select", "accent", {}),
         ("vacuum", "robot", "keys_vacuum", "Robot", "vacuum", "accent", {"on_txt": "Cleaning", "off_txt": "Docked"}),
-        ("cover", "gate", "keys_cover", "Gate", "gate", "cool", {"on_txt": "Moving", "off_txt": "Closed"}),
+        ("cover", "gate", "keys_cover", "Gate", "gate", "cool", {}),
         ("timer", "oven", "keys_timer", "Oven timer", "timer", "warn", {"on_txt": "Running", "off_txt": "4:32 left"}),
     ], ("more", "Media", "ha_widgets_media"), {
         "living.v": 21.5, "living.state": "Heating", "boiler.v": 55, "boiler.state": "Hot water",
         "snooze.v": 10, "snooze.state": "Snooze", "washer.sel": 0,
         "washer.options": ["Cotton", "Synthetics", "Wool", "Quick"], "mode.sel": 0,
-        "mode.options": ["Home", "Away", "Night", "Vacation"], "robot.on": 0, "gate.on": 0, "oven.on": 0,
+        "mode.options": ["Home", "Away", "Night", "Vacation"], "robot.on": 0, "gate.on": 0, "gate.moving": 0, "gate.state": "Closed", "oven.on": 0,
     }, CARDS),
     "ha_widgets_media": ([
         ("media_player", "tv", "ctl_volume", "Television", "media_player", "accent", {}),
@@ -251,7 +264,7 @@ PAGES = {
     }, None),
     "ha_widgets_lock": ([
         ("lock", "front", "lock_card", "Front door", None, None, {"back": "ha_widgets"}),
-    ], None, {"front.locked": 1, "front.state": "Locked"}, None),
+    ], None, {"front.locked": 1, "front.busy": 0, "front.state": "Locked"}, None),
     "ha_widgets_alarm": ([
         ("alarm_control_panel", "alarm", "alarm_keypad", "Alarm", None, None, {"back": "ha_widgets_readings"}),
     ], None, {"alarm.want": 1, "alarm.code": 0, "alarm.len": 0, "alarm.triggered": 0,
@@ -277,13 +290,45 @@ LAYERS = {"ha_widgets_effects": [{
     "on": {"dismiss": {"set": {"pick.open": 0}, "emit": "pick.dismiss"}}, "root": {"type": "ha.picker", "id": "pick"}}],
     "ha_widgets_header": [{"id": "notice", "anchor": "center", "dismiss": "button", "hidden": {"$": "alert.up", "eq": 0},
                            "root": {"type": "ha.alert", "id": "alert"}}]}
+
+def more_sheets(rows):
+    """A demo sheet per tile whose keys a round face moves behind its hold: shown while `<id>.more`, every key on it."""
+    import json
+    from pathlib import Path
+    lib = Path(__file__).resolve().parents[2] / "lib" / "ha" / "components"
+    out = []
+    for _, node_id, comp, title, *_ in rows:
+        d = json.loads((lib / f"{comp}.json").read_text())
+        if (d["root"].get("on") or {}).get("hold", {}).get("set", {}).get("more") != 1:
+            continue
+        keys = [n["id"] for n in _walk(d["root"]) if n.get("id") and "key" in _classes(n)]
+        buttons = [{"type": "button", "id": f"{node_id}_all_{k}", "text": k.replace("_", " "), "height": "7mm",
+                    "on": {"tap": f"{node_id}.{k}"}} for k in keys]
+        out.append({"id": f"{node_id}_more", "anchor": "center", "dismiss": "tap_outside",
+                    "hidden": {"$": f"{node_id}.more", "eq": 0}, "on": {"dismiss": {"set": {f"{node_id}.more": 0}}},
+                    "root": {"type": "col", "gap": "2mm", "padding": "2mm", "children": [
+                        {"type": "label", "text": title}, *buttons]}})
+    return out
+
+
+def _walk(n):
+    yield n
+    for k in n.get("children", []):
+        yield from _walk(k)
+
+
+def _classes(n):
+    k = n.get("class")
+    return [k] if isinstance(k, str) else [x for x in (k or []) if isinstance(x, str)]
+
+
 # the bar over a page's tiles
 HEADERS = {"ha_widgets_header": {"type": "ha.header_bar", "id": "top", "name": "Hall"}}
 
 
 def build(name):
     rows, nav, _, columns = PAGES[name]
-    layers = LAYERS.get(name, [])
+    layers = [*LAYERS.get(name, []), *more_sheets(rows)]
     header = HEADERS.get(name)
     tiles = [{"type": f"ha.{comp}", "id": node_id, "name": title, **({"icon": ICON[icon], "tone": tone} if icon else {}),
               **extra} for _, node_id, comp, title, icon, tone, extra in rows]
@@ -301,4 +346,6 @@ def write(gen_file):
     here = PurePath(gen_file).parent
     sys.path.append(str(here.parent))
     from _common import main
-    return main(gen_file, lambda: build(here.name), PAGES[here.name][2])
+    rows, _, state, _ = PAGES[here.name]
+    sheets = {layer["hidden"]["$"]: 0 for layer in more_sheets(rows)}   # each demo sheet closed
+    return main(gen_file, lambda: build(here.name), {**state, **sheets})

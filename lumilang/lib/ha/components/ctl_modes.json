@@ -24,16 +24,13 @@
             "src": { "param": "icon" },
             "alt": "icon",
             "tint": "fg",
-            "hidden": { "expr": "lit" }
-          },
-          {
-            "type": "image",
-            "src": { "param": "icon" },
-            "alt": "icon",
-            "tint": "bg",
-            "hidden": { "expr": "lit == 0" }
+            "while": [
+              { "expr": "lit", "tint": "bg" },
+              { "state": "pressed", "scale": { "to": 90, "duration": 0 } }
+            ]
           }
-        ]
+        ],
+        "when": { "round": { "hidden": true } }
       },
       {
         "type": "col",
@@ -73,28 +70,32 @@
           },
           {
             "type": "row",
-            "class": "key",
+            "class": ["key", "aux"],
             "id": "m2",
             "on": { "tap": { "set": { "mode": 2 }, "emit": "mode" } },
             "checked": { "expr": "mode == 2" },
             "children": [
               { "type": "image", "src": { "param": "m2" }, "alt": "icon", "tint": "fg" }
-            ]
+            ],
+            "when": { "round": { "hidden": true } }
           },
           {
             "type": "row",
-            "class": "key",
+            "class": ["key", "aux"],
             "id": "m3",
             "on": { "tap": { "set": { "mode": 3 }, "emit": "mode" } },
             "checked": { "expr": "mode == 3" },
             "children": [
               { "type": "image", "src": { "param": "m3" }, "alt": "icon", "tint": "fg" }
             ],
-            "when": { "compact": { "hidden": true } }
+            "when": { "round": { "hidden": true }, "compact": { "hidden": true } }
           }
-        ]
+        ],
+        "when": { "round": { "gap": "1mm", "width": "fill", "justify": "space_between" } }
       }
-    ]
+    ],
+    "when": { "round": { "type": "col", "align": "start", "height": "hug" } },
+    "on": { "hold": { "set": { "more": 1 }, "emit": "more" } }
   },
   "example": { "instance": { "name": "Study", "icon": "mdi:thermostat", "tone": "heat" } }
 }

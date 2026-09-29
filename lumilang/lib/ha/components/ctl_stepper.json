@@ -24,16 +24,13 @@
             "src": { "param": "icon" },
             "alt": "icon",
             "tint": "fg",
-            "hidden": { "expr": "lit" }
-          },
-          {
-            "type": "image",
-            "src": { "param": "icon" },
-            "alt": "icon",
-            "tint": "bg",
-            "hidden": { "expr": "lit == 0" }
+            "while": [
+              { "expr": "lit", "tint": "bg" },
+              { "state": "pressed", "scale": { "to": 90, "duration": 0 } }
+            ]
           }
-        ]
+        ],
+        "when": { "round": { "hidden": true } }
       },
       {
         "type": "col",
@@ -89,9 +86,11 @@
             },
             "children": [{ "type": "image", "src": "mdi:plus", "alt": "plus", "tint": "fg" }]
           }
-        ]
+        ],
+        "when": { "round": { "gap": "1mm", "width": "fill", "type": "col", "align": "center" } }
       }
-    ]
+    ],
+    "when": { "round": { "type": "col", "align": "start", "height": "hug" } }
   },
   "example": {
     "instance": {

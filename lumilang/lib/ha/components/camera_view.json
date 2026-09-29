@@ -52,7 +52,7 @@
           },
           {
             "type": "label",
-            "at": [50, 92],
+            "at": [50, 85],
             "text": { "$": "stamp" },
             "style": {
               "font": "caption",

@@ -21,5 +21,9 @@
   ],
   "robot.on": 0,
   "gate.on": 0,
-  "oven.on": 0
+  "gate.moving": 0,
+  "gate.state": "Closed",
+  "oven.on": 0,
+  "robot.more": 0,
+  "gate.more": 0
 }

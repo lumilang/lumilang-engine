@@ -33,16 +33,13 @@
                 "src": { "param": "icon" },
                 "alt": "icon",
                 "tint": "fg",
-                "hidden": { "expr": "lit" }
-              },
-              {
-                "type": "image",
-                "src": { "param": "icon" },
-                "alt": "icon",
-                "tint": "bg",
-                "hidden": { "expr": "lit == 0" }
+                "while": [
+                  { "expr": "lit", "tint": "bg" },
+                  { "state": "pressed", "scale": { "to": 90, "duration": 0 } }
+                ]
               }
-            ]
+            ],
+            "when": { "round": { "hidden": true } }
           },
           {
             "type": "col",
@@ -70,7 +67,8 @@
                   { "type": "label", "class": "note", "width": "hug", "text": { "param": "unit" } }
                 ]
               }
-            ]
+            ],
+            "height": "hug"
           }
         ]
       },
@@ -92,10 +90,11 @@
           },
           {
             "type": "row",
-            "class": "key",
+            "class": ["key", "aux"],
             "id": "stop",
             "on": { "tap": "stop" },
-            "children": [{ "type": "image", "src": "mdi:stop", "alt": "stop", "tint": "fg" }]
+            "children": [{ "type": "image", "src": "mdi:stop", "alt": "stop", "tint": "fg" }],
+            "when": { "round": { "hidden": true } }
           },
           {
             "type": "row",
@@ -106,7 +105,8 @@
               { "type": "image", "src": "mdi:arrow-down", "alt": "arrow-down", "tint": "fg" }
             ]
           }
-        ]
+        ],
+        "when": { "round": { "gap": "1mm" } }
       },
       {
         "type": "row",
@@ -151,7 +151,8 @@
           }
         ]
       }
-    ]
+    ],
+    "on": { "hold": { "set": { "more": 1 }, "emit": "more" } }
   },
   "example": {
     "instance": { "name": "Living blind", "icon": "mdi:blinds-horizontal", "tone": "cool" }

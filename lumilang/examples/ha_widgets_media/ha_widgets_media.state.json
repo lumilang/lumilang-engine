@@ -7,5 +7,7 @@
   "movie.state": "Scene",
   "night.state": "Script",
   "restart.state": "Press",
-  "doorbell.state": "Press"
+  "doorbell.state": "Press",
+  "study.more": 0,
+  "speaker.more": 0
 }

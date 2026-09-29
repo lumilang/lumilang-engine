@@ -1,7 +1,7 @@
 {
   "lumilang": 1,
   "id": "ha_widgets_header",
-  "use": { "ha": "ha@1" },
+  "use": { "ha": "ha@2" },
   "root": {
     "type": "col",
     "padding": "1.5mm",
@@ -30,7 +30,9 @@
                 "name": "Kitchen",
                 "icon": "mdi:lightbulb",
                 "tone": "heat",
-                "on_txt": "64 %"
+                "note": { "expr": "kitchen.on == 1", "then": "64 %", "else": "Off" },
+                "lit_fill": 20,
+                "lit_icon": "heat"
               },
               {
                 "type": "ha.tile",
@@ -49,9 +51,10 @@
               {
                 "type": "ha.tile",
                 "id": "guests",
-                "name": "Guest mode",
+                "name": "Guest mode for the long weekend",
                 "icon": "mdi:toggle-switch-outline",
-                "tone": "accent"
+                "tone": "accent",
+                "lines": 2
               },
               {
                 "type": "ha.tile_nav",
@@ -60,7 +63,11 @@
                 "to": "ha_widgets_settings"
               }
             ],
-            "when": { "regular": { "columns": 3 }, "wide": { "columns": 4 } }
+            "when": {
+              "round": { "columns": 1 },
+              "regular": { "columns": 3 },
+              "wide": { "columns": 4 }
+            }
           }
         ]
       }

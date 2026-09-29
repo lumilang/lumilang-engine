@@ -6,5 +6,7 @@
   "blind.t": 45,
   "blind.on": 0,
   "awning.v": 30,
-  "awning.t": 50
+  "awning.t": 50,
+  "blind.more": 0,
+  "living.more": 0
 }

@@ -24,16 +24,13 @@
             "src": { "param": "icon" },
             "alt": "icon",
             "tint": "fg",
-            "hidden": { "expr": "lit" }
-          },
-          {
-            "type": "image",
-            "src": { "param": "icon" },
-            "alt": "icon",
-            "tint": "bg",
-            "hidden": { "expr": "lit == 0" }
+            "while": [
+              { "expr": "lit", "tint": "bg" },
+              { "state": "pressed", "scale": { "to": 90, "duration": 0 } }
+            ]
           }
-        ]
+        ],
+        "when": { "round": { "hidden": true } }
       },
       {
         "type": "col",
@@ -79,17 +76,9 @@
             "children": [
               {
                 "type": "image",
-                "src": "mdi:volume-high",
-                "alt": "volume-high",
-                "tint": "fg",
-                "hidden": { "expr": "muted" }
-              },
-              {
-                "type": "image",
-                "src": "mdi:volume-off",
-                "alt": "volume-off",
-                "tint": "fg",
-                "hidden": { "expr": "muted == 0" }
+                "src": { "expr": "muted", "then": "mdi:volume-off", "else": "mdi:volume-high" },
+                "alt": "volume high or volume off",
+                "tint": "fg"
               }
             ]
           },
@@ -129,9 +118,11 @@
               }
             ]
           }
-        ]
+        ],
+        "when": { "round": { "width": "fill", "gap": "1mm" } }
       }
-    ]
+    ],
+    "when": { "round": { "type": "col", "align": "start", "height": "hug" } }
   },
   "example": { "instance": { "name": "Television", "icon": "mdi:television", "tone": "accent" } }
 }

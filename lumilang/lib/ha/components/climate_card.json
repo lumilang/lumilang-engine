@@ -48,7 +48,8 @@
             "checked": { "expr": "on" },
             "children": [{ "type": "image", "src": "mdi:power", "alt": "power", "tint": "fg" }]
           }
-        ]
+        ],
+        "when": { "round": { "gap": "1mm", "wrap": true } }
       },
       { "type": "label", "class": "note", "text": { "$": "state" } },
       {
@@ -84,7 +85,8 @@
                 "text_align": "end"
               },
               { "type": "label", "class": "note", "width": "hug", "text": { "param": "unit" } }
-            ]
+            ],
+            "height": "hug"
           },
           {
             "type": "row",
@@ -95,7 +97,8 @@
             },
             "children": [{ "type": "image", "src": "mdi:plus", "alt": "plus", "tint": "fg" }]
           }
-        ]
+        ],
+        "when": { "round": { "wrap": true } }
       },
       {
         "type": "row",
@@ -144,7 +147,8 @@
               { "type": "image", "src": { "param": "m3" }, "alt": "icon", "tint": "fg" }
             ]
           }
-        ]
+        ],
+        "when": { "round": { "gap": "1mm", "wrap": true } }
       },
       {
         "type": "col",
@@ -157,7 +161,12 @@
             "gap": "2mm",
             "align": "center",
             "children": [
-              { "type": "label", "text": "Fan", "width": "12mm" },
+              {
+                "type": "label",
+                "text": "Fan",
+                "width": "12mm",
+                "when": { "round": { "width": "hug" } }
+              },
               {
                 "type": "row",
                 "class": "seg",
@@ -185,7 +194,8 @@
                 "on": { "tap": { "set": { "fan": 2 }, "emit": "fan" } },
                 "children": [{ "type": "label", "text": "High" }]
               }
-            ]
+            ],
+            "when": { "round": { "wrap": true } }
           },
           {
             "type": "row",
@@ -193,7 +203,12 @@
             "gap": "2mm",
             "align": "center",
             "children": [
-              { "type": "label", "text": "Swing", "width": "12mm" },
+              {
+                "type": "label",
+                "text": "Swing",
+                "width": "12mm",
+                "when": { "round": { "width": "hug" } }
+              },
               {
                 "type": "row",
                 "class": "seg",
@@ -212,7 +227,8 @@
                 "on": { "tap": { "set": { "swing": 1 }, "emit": "swing" } },
                 "children": [{ "type": "label", "text": "On" }]
               }
-            ]
+            ],
+            "when": { "round": { "wrap": true } }
           }
         ]
       }

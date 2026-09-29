@@ -42,9 +42,9 @@
       {
         "type": "row",
         "width": "fill",
-        "height": "fill",
+        "height": "hug",
         "gap": "3mm",
-        "when": { "compact": { "height": "hug" } },
+        "when": { "wide": { "height": "fill" } },
         "children": [
           {
             "type": "col",
@@ -128,17 +128,9 @@
                     "children": [
                       {
                         "type": "image",
-                        "src": "mdi:play",
-                        "alt": "play",
-                        "tint": "fg",
-                        "hidden": { "expr": "on" }
-                      },
-                      {
-                        "type": "image",
-                        "src": "mdi:pause",
-                        "alt": "pause",
-                        "tint": "fg",
-                        "hidden": { "expr": "on == 0" }
+                        "src": { "expr": "on", "then": "mdi:pause", "else": "mdi:play" },
+                        "alt": "play or pause",
+                        "tint": "fg"
                       }
                     ]
                   },
@@ -151,7 +143,8 @@
                       { "type": "image", "src": "mdi:skip-next", "alt": "skip-next", "tint": "fg" }
                     ]
                   }
-                ]
+                ],
+                "when": { "round": { "gap": "1mm", "wrap": true } }
               },
               {
                 "type": "row",
@@ -170,17 +163,13 @@
                     "children": [
                       {
                         "type": "image",
-                        "src": "mdi:volume-high",
-                        "alt": "volume-high",
-                        "tint": "fg",
-                        "hidden": { "expr": "muted" }
-                      },
-                      {
-                        "type": "image",
-                        "src": "mdi:volume-off",
-                        "alt": "volume-off",
-                        "tint": "fg",
-                        "hidden": { "expr": "muted == 0" }
+                        "src": {
+                          "expr": "muted",
+                          "then": "mdi:volume-off",
+                          "else": "mdi:volume-high"
+                        },
+                        "alt": "volume high or volume off",
+                        "tint": "fg"
                       }
                     ]
                   },

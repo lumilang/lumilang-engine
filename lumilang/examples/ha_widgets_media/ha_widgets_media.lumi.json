@@ -1,7 +1,7 @@
 {
   "lumilang": 1,
   "id": "ha_widgets_media",
-  "use": { "ha": "ha@1" },
+  "use": { "ha": "ha@2" },
   "root": {
     "type": "col",
     "padding": "1.5mm",
@@ -70,8 +70,93 @@
           },
           { "type": "ha.tile_nav", "id": "more", "name": "Tall cards", "to": "ha_widgets_tall" }
         ],
-        "when": { "regular": { "columns": 2 }, "wide": { "columns": 2 } }
+        "when": {
+          "round": { "columns": 1 },
+          "regular": { "columns": 1 },
+          "wide": { "columns": 2 }
+        }
       }
     ]
-  }
+  },
+  "layers": [
+    {
+      "id": "study_more",
+      "anchor": "center",
+      "dismiss": "tap_outside",
+      "hidden": { "$": "study.more", "eq": 0 },
+      "on": { "dismiss": { "set": { "study.more": 0 } } },
+      "root": {
+        "type": "col",
+        "gap": "2mm",
+        "padding": "2mm",
+        "children": [
+          { "type": "label", "text": "Study" },
+          {
+            "type": "button",
+            "id": "study_all_m0",
+            "text": "m0",
+            "height": "7mm",
+            "on": { "tap": "study.m0" }
+          },
+          {
+            "type": "button",
+            "id": "study_all_m1",
+            "text": "m1",
+            "height": "7mm",
+            "on": { "tap": "study.m1" }
+          },
+          {
+            "type": "button",
+            "id": "study_all_m2",
+            "text": "m2",
+            "height": "7mm",
+            "on": { "tap": "study.m2" }
+          },
+          {
+            "type": "button",
+            "id": "study_all_m3",
+            "text": "m3",
+            "height": "7mm",
+            "on": { "tap": "study.m3" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "speaker_more",
+      "anchor": "center",
+      "dismiss": "tap_outside",
+      "hidden": { "$": "speaker.more", "eq": 0 },
+      "on": { "dismiss": { "set": { "speaker.more": 0 } } },
+      "root": {
+        "type": "col",
+        "gap": "2mm",
+        "padding": "2mm",
+        "children": [
+          { "type": "label", "text": "Kitchen speaker" },
+          {
+            "type": "button",
+            "id": "speaker_all_previous",
+            "text": "previous",
+            "height": "7mm",
+            "on": { "tap": "speaker.previous" }
+          },
+          {
+            "type": "button",
+            "id": "speaker_all_play_pause",
+            "text": "play pause",
+            "height": "7mm",
+            "on": { "tap": "speaker.play_pause" }
+          },
+          {
+            "type": "button",
+            "id": "speaker_all_next",
+            "text": "next",
+            "height": "7mm",
+            "on": { "tap": "speaker.next" }
+          }
+        ]
+      }
+    }
+  ]
 }

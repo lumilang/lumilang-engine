@@ -72,7 +72,8 @@
             "on": { "tap": { "set": { "want": 3 }, "emit": "mode" } },
             "children": [{ "type": "label", "text": "Night" }]
           }
-        ]
+        ],
+        "when": { "round": { "wrap": true } }
       },
       {
         "type": "row",
@@ -96,7 +97,7 @@
           },
           {
             "type": "shapes",
-            "width": "40mm",
+            "width": "fill",
             "height": "5mm",
             "children": [
               {
@@ -112,7 +113,8 @@
                   }
                 ]
               }
-            ]
+            ],
+            "max_width": "40mm"
           }
         ]
       },
@@ -138,7 +140,8 @@
                 }
               }
             },
-            "children": [{ "type": "label", "text": "1" }]
+            "children": [{ "type": "label", "text": "1" }],
+            "when": { "round": { "height": "7mm" } }
           },
           {
             "type": "row",
@@ -153,7 +156,8 @@
                 }
               }
             },
-            "children": [{ "type": "label", "text": "2" }]
+            "children": [{ "type": "label", "text": "2" }],
+            "when": { "round": { "height": "7mm" } }
           },
           {
             "type": "row",
@@ -168,7 +172,8 @@
                 }
               }
             },
-            "children": [{ "type": "label", "text": "3" }]
+            "children": [{ "type": "label", "text": "3" }],
+            "when": { "round": { "height": "7mm" } }
           },
           {
             "type": "row",
@@ -183,7 +188,8 @@
                 }
               }
             },
-            "children": [{ "type": "label", "text": "4" }]
+            "children": [{ "type": "label", "text": "4" }],
+            "when": { "round": { "height": "7mm" } }
           },
           {
             "type": "row",
@@ -198,7 +204,8 @@
                 }
               }
             },
-            "children": [{ "type": "label", "text": "5" }]
+            "children": [{ "type": "label", "text": "5" }],
+            "when": { "round": { "height": "7mm" } }
           },
           {
             "type": "row",
@@ -213,7 +220,8 @@
                 }
               }
             },
-            "children": [{ "type": "label", "text": "6" }]
+            "children": [{ "type": "label", "text": "6" }],
+            "when": { "round": { "height": "7mm" } }
           },
           {
             "type": "row",
@@ -228,7 +236,8 @@
                 }
               }
             },
-            "children": [{ "type": "label", "text": "7" }]
+            "children": [{ "type": "label", "text": "7" }],
+            "when": { "round": { "height": "7mm" } }
           },
           {
             "type": "row",
@@ -243,7 +252,8 @@
                 }
               }
             },
-            "children": [{ "type": "label", "text": "8" }]
+            "children": [{ "type": "label", "text": "8" }],
+            "when": { "round": { "height": "7mm" } }
           },
           {
             "type": "row",
@@ -258,7 +268,8 @@
                 }
               }
             },
-            "children": [{ "type": "label", "text": "9" }]
+            "children": [{ "type": "label", "text": "9" }],
+            "when": { "round": { "height": "7mm" } }
           },
           {
             "type": "row",
@@ -266,7 +277,8 @@
             "id": "clear",
             "height": "fill",
             "on": { "tap": { "set": { "code": 0, "len": 0 } } },
-            "children": [{ "type": "image", "src": "mdi:close", "alt": "close", "tint": "fg" }]
+            "children": [{ "type": "image", "src": "mdi:close", "alt": "close", "tint": "fg" }],
+            "when": { "round": { "height": "7mm" } }
           },
           {
             "type": "row",
@@ -281,7 +293,8 @@
                 }
               }
             },
-            "children": [{ "type": "label", "text": "0" }]
+            "children": [{ "type": "label", "text": "0" }],
+            "when": { "round": { "height": "7mm" } }
           },
           {
             "type": "row",
@@ -299,9 +312,11 @@
                 "emit": "submit"
               }
             },
-            "children": [{ "type": "image", "src": "mdi:check", "alt": "check", "tint": "fg" }]
+            "children": [{ "type": "image", "src": "mdi:check", "alt": "check", "tint": "fg" }],
+            "when": { "round": { "height": "7mm" } }
           }
-        ]
+        ],
+        "when": { "round": { "columns": 2, "height": "hug", "min_height": "0mm" } }
       }
     ]
   },

@@ -1,7 +1,7 @@
 {
   "lumilang": 1,
   "id": "ha_widgets_tall",
-  "use": { "ha": "ha@1" },
+  "use": { "ha": "ha@2" },
   "root": {
     "type": "col",
     "padding": "1.5mm",
@@ -41,8 +41,107 @@
           },
           { "type": "ha.tile_nav", "id": "more", "name": "Lights", "to": "ha_widgets_light" }
         ],
-        "when": { "regular": { "columns": 2 }, "wide": { "columns": 2 } }
+        "when": {
+          "round": { "columns": 1 },
+          "regular": { "columns": 1 },
+          "wide": { "columns": 2 }
+        }
       }
     ]
-  }
+  },
+  "layers": [
+    {
+      "id": "blind_more",
+      "anchor": "center",
+      "dismiss": "tap_outside",
+      "hidden": { "$": "blind.more", "eq": 0 },
+      "on": { "dismiss": { "set": { "blind.more": 0 } } },
+      "root": {
+        "type": "col",
+        "gap": "2mm",
+        "padding": "2mm",
+        "children": [
+          { "type": "label", "text": "Living blind" },
+          {
+            "type": "button",
+            "id": "blind_all_open",
+            "text": "open",
+            "height": "7mm",
+            "on": { "tap": "blind.open" }
+          },
+          {
+            "type": "button",
+            "id": "blind_all_stop",
+            "text": "stop",
+            "height": "7mm",
+            "on": { "tap": "blind.stop" }
+          },
+          {
+            "type": "button",
+            "id": "blind_all_close",
+            "text": "close",
+            "height": "7mm",
+            "on": { "tap": "blind.close" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "living_more",
+      "anchor": "center",
+      "dismiss": "tap_outside",
+      "hidden": { "$": "living.more", "eq": 0 },
+      "on": { "dismiss": { "set": { "living.more": 0 } } },
+      "root": {
+        "type": "col",
+        "gap": "2mm",
+        "padding": "2mm",
+        "children": [
+          { "type": "label", "text": "Living room" },
+          {
+            "type": "button",
+            "id": "living_all_minus",
+            "text": "minus",
+            "height": "7mm",
+            "on": { "tap": "living.minus" }
+          },
+          {
+            "type": "button",
+            "id": "living_all_plus",
+            "text": "plus",
+            "height": "7mm",
+            "on": { "tap": "living.plus" }
+          },
+          {
+            "type": "button",
+            "id": "living_all_m0",
+            "text": "m0",
+            "height": "7mm",
+            "on": { "tap": "living.m0" }
+          },
+          {
+            "type": "button",
+            "id": "living_all_m1",
+            "text": "m1",
+            "height": "7mm",
+            "on": { "tap": "living.m1" }
+          },
+          {
+            "type": "button",
+            "id": "living_all_m2",
+            "text": "m2",
+            "height": "7mm",
+            "on": { "tap": "living.m2" }
+          },
+          {
+            "type": "button",
+            "id": "living_all_m3",
+            "text": "m3",
+            "height": "7mm",
+            "on": { "tap": "living.m3" }
+          }
+        ]
+      }
+    }
+  ]
 }

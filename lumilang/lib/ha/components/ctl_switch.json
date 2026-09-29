@@ -5,7 +5,8 @@
     "tone": "accent",
     "lit": { "expr": "on" },
     "on_txt": "On",
-    "off_txt": "Off"
+    "off_txt": "Off",
+    "no_pill": false
   },
   "root": {
     "type": "row",
@@ -23,16 +24,13 @@
             "src": { "param": "icon" },
             "alt": "icon",
             "tint": "fg",
-            "hidden": { "expr": "lit" }
-          },
-          {
-            "type": "image",
-            "src": { "param": "icon" },
-            "alt": "icon",
-            "tint": "bg",
-            "hidden": { "expr": "lit == 0" }
+            "while": [
+              { "expr": "lit", "tint": "bg" },
+              { "state": "pressed", "scale": { "to": 90, "duration": 0 } }
+            ]
           }
-        ]
+        ],
+        "when": { "round": { "hidden": true } }
       },
       {
         "type": "col",
@@ -43,14 +41,11 @@
           {
             "type": "label",
             "class": "note",
-            "text": { "param": "on_txt" },
-            "hidden": { "expr": "on != 1" }
-          },
-          {
-            "type": "label",
-            "class": "note",
-            "text": { "param": "off_txt" },
-            "hidden": { "expr": "on == 1" }
+            "text": {
+              "expr": "on == 1",
+              "then": { "param": "on_txt" },
+              "else": { "param": "off_txt" }
+            }
           }
         ]
       },
@@ -81,9 +76,12 @@
               }
             ]
           }
-        ]
+        ],
+        "hidden": { "param": "no_pill" },
+        "when": { "round": { "width": "fill", "justify": "space_between", "gap": "1mm" } }
       }
-    ]
+    ],
+    "when": { "round": { "type": "col", "align": "start", "height": "hug" } }
   },
   "example": {
     "instance": { "name": "Coffee maker", "icon": "mdi:toggle-switch-variant", "tone": "accent" }

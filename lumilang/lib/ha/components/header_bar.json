@@ -43,7 +43,8 @@
         "on": { "tap": { "set": { "/alert.up": 1 }, "emit": "ring" } },
         "children": [{ "type": "image", "src": "mdi:bell", "alt": "bell", "tint": "fg" }]
       }
-    ]
+    ],
+    "when": { "round": { "wrap": true } }
   },
   "example": { "instance": { "name": "Hall" } }
 }

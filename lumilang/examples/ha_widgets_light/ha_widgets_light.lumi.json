@@ -1,7 +1,7 @@
 {
   "lumilang": 1,
   "id": "ha_widgets_light",
-  "use": { "ha": "ha@1" },
+  "use": { "ha": "ha@2" },
   "root": {
     "type": "col",
     "padding": "2mm",
@@ -9,12 +9,13 @@
     "height": "fill",
     "children": [
       {
-        "type": "row",
+        "type": "col",
         "id": "cards",
         "gap": "3mm",
         "height": "fill",
         "width": "fill",
-        "when": { "compact": { "type": "col", "scroll": "y" } },
+        "scroll": "y",
+        "when": { "wide": { "type": "row", "scroll": "none" } },
         "children": [
           { "type": "ha.light_card", "id": "desk", "name": "Desk lamp", "back": "ha_widgets_tall" },
           {

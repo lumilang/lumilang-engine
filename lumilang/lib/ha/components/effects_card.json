@@ -45,7 +45,12 @@
             "on": { "tap": { "set": { "/pick.open": 1, "/pick.list": 0 }, "emit": "pick" } },
             "style": { "while": [{ "state": "pressed", "background_color": "surface_2" }] },
             "children": [
-              { "type": "label", "text": "Effect", "width": "18mm" },
+              {
+                "type": "label",
+                "text": "Effect",
+                "width": "18mm",
+                "when": { "round": { "width": "hug" } }
+              },
               { "type": "label", "class": "note", "text": { "$": "effect" } },
               { "type": "image", "src": "mdi:chevron-right", "alt": "chevron-right", "tint": "fg" }
             ]
@@ -60,7 +65,12 @@
             "on": { "tap": { "set": { "/pick.open": 1, "/pick.list": 1 }, "emit": "pick" } },
             "style": { "while": [{ "state": "pressed", "background_color": "surface_2" }] },
             "children": [
-              { "type": "label", "text": "Palette", "width": "18mm" },
+              {
+                "type": "label",
+                "text": "Palette",
+                "width": "18mm",
+                "when": { "round": { "width": "hug" } }
+              },
               { "type": "label", "class": "note", "text": { "$": "palette" } },
               { "type": "image", "src": "mdi:chevron-right", "alt": "chevron-right", "tint": "fg" }
             ]
@@ -75,7 +85,12 @@
             "on": { "tap": { "set": { "/pick.open": 1, "/pick.list": 2 }, "emit": "pick" } },
             "style": { "while": [{ "state": "pressed", "background_color": "surface_2" }] },
             "children": [
-              { "type": "label", "text": "Preset", "width": "18mm" },
+              {
+                "type": "label",
+                "text": "Preset",
+                "width": "18mm",
+                "when": { "round": { "width": "hug" } }
+              },
               { "type": "label", "class": "note", "text": { "$": "preset" } },
               { "type": "image", "src": "mdi:chevron-right", "alt": "chevron-right", "tint": "fg" }
             ]
@@ -93,7 +108,12 @@
             "gap": "2mm",
             "align": "center",
             "children": [
-              { "type": "label", "text": "Speed", "width": "18mm" },
+              {
+                "type": "label",
+                "text": "Speed",
+                "width": "18mm",
+                "when": { "round": { "width": "hug" } }
+              },
               {
                 "type": "box",
                 "id": "speed",
@@ -131,7 +151,12 @@
             "gap": "2mm",
             "align": "center",
             "children": [
-              { "type": "label", "text": "Intensity", "width": "18mm" },
+              {
+                "type": "label",
+                "text": "Intensity",
+                "width": "18mm",
+                "when": { "round": { "width": "hug" } }
+              },
               {
                 "type": "box",
                 "id": "intensity",
