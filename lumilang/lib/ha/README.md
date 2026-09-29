@@ -16,20 +16,24 @@ A component reads its entity's state keys under its instance id (`<id>.on`,
   lock locks or unlocks, while a cover opens or closes. Each pulses a look and
   shows a static word (`busy_txt`, `moving_txt`) beside `<id>.state`, so a
   still class and the still rule (UI-66) still say it. Both default to 0.
-- **`<id>.more`**, emitted by a tile's hold (`ctl_modes`, `keys_cover`,
-  `keys_media`, `keys_vacuum`, `tall_climate`, `tall_cover_keys`): open the
-  entity's sheet, where every key is. On a round face those tiles show at most
-  two 7 mm keys (look.md 11); the rest are class `aux`, reached only through
-  this hold. The hold also sets `<id>.more` to 1 so a page can route it
-  itself: the gallery shows a demo sheet (a layer hidden while `<id>.more` is
-  0). Home Assistant's integration maps the verb to its own more-info sheet.
+- **`<id>.more`**, emitted by a tap on a tile's head, its icon and name
+  (`ctl_modes`, `keys_cover`, `keys_media`, `keys_vacuum`, `tall_cover_keys`):
+  open the entity's sheet, where every key is. On a round face those tiles
+  show at most two 7 mm keys (look.md 11); the rest are class `aux`, reached
+  through the sheet (`tall_climate`'s head taps to its `card` and holds for
+  `more`). It also sets `<id>.more` to 1 so a page can route it itself: the
+  gallery shows a demo sheet (a layer hidden while `<id>.more` is 0). Home
+  Assistant's integration maps the verb to its own more-info sheet. Only the
+  head opens it: no touch target holds another, so a press between a card's
+  keys operates nothing.
 
 ## What holds the library
 
 - `lumilanglib check lumilang/lib/ha --lib lumilang/lib`: schema, scope, examples.
 - `lumilang/test_ha_lib.py`: the round-face rule - keys and segments at 7 mm,
-  two keys a tile, `aux` behind hold → `more`, card rows wrap - and every aux
-  tile in the gallery has a sheet its `more` opens.
+  two keys a tile, `aux` behind the head's tap, card rows wrap, no touch
+  target inside another - and every aux tile in the gallery has a sheet its
+  `more` opens.
 - `lumilang/test_ha_look.py`: display-fleet-ha docs/ux/look.md's on-glass
   acceptance (press feedback, no swap pairs, calm at rest, the still rule).
 - `tools/lumilangdump/test_ha_dump.py`: every gallery page on five boards, in
@@ -58,6 +62,13 @@ the 3.5" S3's 77,431 B free internal (`research/settings-scroll.md`) and a
 no-PSRAM esp32c3's 39,252 B low-water mark under another screen
 (`benchmarks/camera-fetch-qemu-esp32c3.yml`); no board has run an HA page on
 glass with its heap read, so that is the open figure.
+
+## 2.1.0
+
+- A tile's sheet opens from a tap on its head (icon and name), not a hold
+  anywhere on it: the hold made the whole card a touch target around its keys,
+  so a press between them lit the card and a long one opened the sheet.
+  `tall_climate`'s head keeps its tap to the card and takes the hold.
 
 ## 2.0.1
 
@@ -93,7 +104,7 @@ Added:
   for a sensor with no sheet: no tap, no press feedback.
 - `ctl_slider`: a tap on the icon circle emits `<id>.toggle` (HA's 2×1 light).
 
-Left for 2.1.0 (#1178): `lamp`'s colour temperature, a position slider on
+Left for a later minor (#1178): `lamp`'s colour temperature, a position slider on
 `keys_cover`, a volume control on the 2×2 media tile, and a tint bound to a
 state key (a light's own colour, faded as it changes), which needs the
 renderer to read a look's colour from state.

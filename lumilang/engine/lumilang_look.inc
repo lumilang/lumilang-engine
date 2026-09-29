@@ -1170,11 +1170,18 @@ static void look_entry(ctx_t *c, look_node_t *n, lumiv_t obj, uint8_t cond)
     else s_n_scr_set = en->first_set;
 }
 
-/* The nearest tappable node, itself or an ancestor: whose `pressed` a look reads, and whose tap plays a motion. */
+/* The nearest tappable node, itself or an ancestor: whose `pressed` a look reads, and whose tap plays a motion.
+ * A scrolling container is clickable only so LVGL scrolls it: no control, or a press anywhere in a list lights
+ * every inert card in it (TOUCH.md 2). */
+static bool look_is_control(lv_obj_t *t)
+{
+    return lv_obj_has_flag(t, LV_OBJ_FLAG_CLICKABLE) && !lv_obj_has_flag(t, LV_OBJ_FLAG_SCROLLABLE);
+}
+
 static lv_obj_t *look_control(lv_obj_t *o)
 {
     lv_obj_t *t = o;
-    while (t && lv_obj_get_parent(t) && !lv_obj_has_flag(t, LV_OBJ_FLAG_CLICKABLE)) t = lv_obj_get_parent(t);
+    while (t && lv_obj_get_parent(t) && !look_is_control(t)) t = lv_obj_get_parent(t);
     return t && lv_obj_get_parent(t) ? t : NULL;
 }
 

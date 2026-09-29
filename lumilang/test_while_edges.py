@@ -7,7 +7,8 @@
 The #1167 review's cases, each drawn by render_harness and read back off
 pixels, beside lumilang/test_while.py's frame-by-frame semantics: an `each`
 item's looks, and across a rebuild; a native button's pressed look over its
-own pressed style, and its rest look after; a counted or looping entry
+own pressed style, and its rest look after; no `pressed` look from a scrolling
+list an inert item sits in; a counted or looping entry
 dropped with no replay; a property's own pass duration; keys by the whole
 repeat path; the millisecond tick's 32-bit wrap; 40 pressable tiles' heap and
 per-frame visits (@@LOOKS), idle against moving; held transforms at the pool's edge in partial bands.
@@ -68,6 +69,22 @@ def check_native_pressed(r, c):
     back = r.px(doc, "--press", "bt", "--release", 100, "--tick", 800, at=at)
     if not near(back, rest, 3):
         fail(f"native pressed: pressed from the first frame and released, the button's rest look {rest}: {back}")
+
+
+def check_scroll_not_control(r, c):
+    """A finger on a scrolling list's item that does not act: the list takes the press to scroll, and the item draws
+    no `pressed` look - a scroll container is no item's control. Control: the same item with a tap does."""
+    look = [{"state": "pressed", "background_color": "danger", "duration": 0}]
+    item = dict(box_doc()["root"]["children"][0], id="it", **{"while": look})
+    doc = lambda it: box_doc(children=[{"type": "col", "id": "l", "width": "30mm", "height": "30mm", "scroll": "y",
+                                        "children": [it]}])
+    at = (40, 190)   # inside the list's item, below the box
+    got = r.px(doc(item), "--down", "it@0", "--tick", 100, at=at)
+    if not near(got, c["surface_2"]):
+        fail(f"scroll not control: a press on a list's inert item lit the item's pressed look: {got}")
+    acts = r.px(doc(dict(item, on={"tap": "it.go"})), "--down", "it@0", "--tick", 100, at=at)
+    if not near(acts, c["danger"]):
+        fail(f"scroll not control: the control - an item with a tap - draws no pressed look: {acts}")
 
 
 def check_drops(r, c):
@@ -438,6 +455,7 @@ def main():
     c = tw.fills(r)
     check_items(r, c)
     check_native_pressed(r, c)
+    check_scroll_not_control(r, c)
     check_drops(r, c)
     check_pass_duration(r, c)
     check_keys(r)

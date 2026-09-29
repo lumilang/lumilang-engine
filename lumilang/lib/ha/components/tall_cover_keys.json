@@ -18,9 +18,16 @@
     "children": [
       {
         "type": "row",
+        "id": "head",
         "width": "fill",
         "gap": "2mm",
         "align": "center",
+        "min_height": "7mm",
+        "on": { "tap": { "set": { "more": 1 }, "emit": "more" } },
+        "style": {
+          "border_radius": "2mm",
+          "while": [{ "state": "pressed", "background_color": "surface_2" }]
+        },
         "children": [
           {
             "type": "row",
@@ -33,10 +40,7 @@
                 "src": { "param": "icon" },
                 "alt": "icon",
                 "tint": "fg",
-                "while": [
-                  { "expr": "lit", "tint": "bg" },
-                  { "state": "pressed", "scale": 90 }
-                ]
+                "while": [{ "expr": "lit", "tint": "bg" }, { "state": "pressed", "scale": 90 }]
               }
             ],
             "when": { "round": { "hidden": true } }
@@ -151,8 +155,7 @@
           }
         ]
       }
-    ],
-    "on": { "hold": { "set": { "more": 1 }, "emit": "more" } }
+    ]
   },
   "example": {
     "instance": { "name": "Living blind", "icon": "mdi:blinds-horizontal", "tone": "cool" }

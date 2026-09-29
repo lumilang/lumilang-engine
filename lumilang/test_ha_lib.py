@@ -10,9 +10,11 @@ included, so a round face shows fewer keys rather than smaller ones:
 - the `key` and `seg` classes are never under 7 mm, round or not, and a row of keys keeps
   at least 1 mm between them on a round face;
 - a tile shows at most two keys on a round face, counted across its rows; a secondary key is class
-  `aux`, hidden on a round face, and its tile's hold emits `more` - the
-  entity's sheet, where every key is; the consumer routes it, and every aux
-  tile in the gallery has a sheet its `<id>.more` opens;
+  `aux`, hidden on a round face, and a tap on its tile's head (icon and name) opens
+  the entity's sheet, where every key is: it emits `more`, or `nav`s to a card; the
+  consumer routes `more`, and every such tile in the gallery has a sheet its `<id>.more` opens;
+- no touch target holds another (TOUCH.md 2): a node with an `on` has none below it, in a
+  component or a gallery page, so a press between a card's keys operates nothing;
 - a card is that sheet: a row of two or more controls (a key, a segment, anything with an
   `id`) among three or more parts wraps on a round face.
 
@@ -106,17 +108,37 @@ def check_card_row(name, n):
              "on a round face")
 
 
+def acts(n):
+    """A touch target: anything with an `on` (a tap, a hold, a drag, or a parameter naming one)."""
+    return bool(n.get("on"))
+
+
+def opens_sheet(n):
+    """A tap that opens the entity's sheet: it emits `more`, or it navigates to the entity's card."""
+    tap = (n.get("on") or {}).get("tap")
+    return isinstance(tap, dict) and (tap.get("emit") == "more" or "nav" in tap)
+
+
+def check_nested(name, root, inner=acts):
+    """No touch target holds another: the outer one would take every press between the inner ones."""
+    for n in nodes(root):
+        if acts(n):
+            held = [k.get("id") or k.get("type") for c in n.get("children", []) for k in nodes(c) if inner(k)]
+            if held:
+                fail(f"{name}: '{n.get('id') or n.get('type')}' is a touch target holding {held}")
+
+
 def check_aux(name, n, root):
-    """An aux key hides on a round face, and its tile's hold reaches it: `more`, the entity's sheet."""
+    """An aux key hides on a round face, and a tap on its tile's head reaches it: the entity's sheet."""
     if not round_of(n, "hidden"):
         fail(f"{name}: aux key '{n.get('id')}' shows on a round face")
-    hold = (root.get("on") or {}).get("hold")
-    if not (isinstance(hold, dict) and hold.get("emit") == "more"):
-        fail(f"{name}: aux key '{n.get('id')}' hides with no hold → `more` to reach it")
+    if not any(opens_sheet(k) for k in nodes(root)):
+        fail(f"{name}: aux key '{n.get('id')}' hides with no tap to the entity's sheet to reach it")
 
 
 def check_component(name, d):
     root = d["root"]
+    check_nested(name, root)
     tile = "tile" in classes(root)
     if tile:
         check_tile_keys(name, root)
@@ -128,28 +150,44 @@ def check_component(name, d):
             check_aux(name, n, root)
 
 
-def aux_components():
-    """The components whose hold marks `more`: a round face hides keys behind it."""
-    out = set()
-    for f in (HA / "components").glob("*.json"):
-        hold = (json.loads(f.read_text())["root"].get("on") or {}).get("hold")
-        if isinstance(hold, dict) and hold.get("emit") == "more":
-            out.add(f.stem)
-    return out
+def components():
+    return {f.stem: json.loads(f.read_text()) for f in sorted((HA / "components").glob("*.json"))}
+
+
+def emits_more(d):
+    """A component some action of which emits `more`: the gallery answers it with a sheet."""
+    return any(isinstance(a, dict) and a.get("emit") == "more" for n in nodes(d["root"]) for a in (n.get("on") or {}).values())
+
+
+def comp_of(n):
+    """The library component an instance names, `ha.tile` -> `tile`."""
+    return str(n.get("type", "")).removeprefix("ha.")
+
+
+def gallery():
+    """(page name, document) for every HA gallery page."""
+    for doc_path in sorted((ROOT / "lumilang" / "examples").glob("ha_widgets*/*.lumi.json")):
+        yield doc_path.parent.name, json.loads(doc_path.read_text())
+
+
+def check_gallery_nesting(comps):
+    """No page puts a touch target around an instance that holds one."""
+    acting = {name for name, d in comps.items() if any(map(acts, nodes(d["root"])))}
+    inner = lambda n: acts(n) or comp_of(n) in acting
+    for page, doc in gallery():
+        sheets = [layer["root"] for layer in doc.get("layers") or ()]
+        check_nested(page, {"children": [doc["root"], *sheets]}, inner)   # a page and its layers, under no target
 
 
 def check_gallery_routes(aux):
     """Every aux tile in the gallery leads somewhere: a layer its `<id>.more` opens - the consumer's job, shown."""
     seen = 0
-    for doc_path in sorted((ROOT / "lumilang" / "examples").glob("ha_widgets*/*.lumi.json")):
-        doc = json.loads(doc_path.read_text())
+    for page, doc in gallery():
         opens = {(layer.get("hidden") or {}).get("$") for layer in doc.get("layers", []) if isinstance(layer, dict)}
-        for n in nodes(doc["root"]):
-            comp = str(n.get("type", "")).removeprefix("ha.")
-            if comp in aux and n.get("id"):
-                seen += 1
-                if f"{n['id']}.more" not in opens:
-                    fail(f"{doc_path.parent.name}: {n['id']} ({comp}) holds `more` into nothing: no layer opens on {n['id']}.more")
+        for n in (k for k in nodes(doc["root"]) if comp_of(k) in aux and k.get("id")):
+            seen += 1
+            if f"{n['id']}.more" not in opens:
+                fail(f"{page}: {n['id']} ({comp_of(n)}) opens `more` into nothing: no layer opens on {n['id']}.more")
     if not seen:
         fail("the gallery shows no tile with an aux key: the route check proves nothing")
 
@@ -159,10 +197,11 @@ def main():
     if "aux" not in lib["classes"]:
         fail("the library defines no `aux` class")
     check_key_class(lib)
-    comps = sorted((HA / "components").glob("*.json"))
-    for f in comps:
-        check_component(f.stem, json.loads(f.read_text()))
-    check_gallery_routes(aux_components())
+    comps = components()
+    for name, d in comps.items():
+        check_component(name, d)
+    check_gallery_nesting(comps)
+    check_gallery_routes({name for name, d in comps.items() if emits_more(d)})
     print(f"test_ha_lib: {'FAIL' if FAILS else 'ok'} - {len(comps)} components, {len(FAILS)} failure(s)")
     return 1 if FAILS else 0
 

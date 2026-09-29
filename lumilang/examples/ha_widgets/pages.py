@@ -47,7 +47,7 @@ def _n(kind, *children, cls=None, **props):
 
 
 def card_page(doc_id, *cards, layers=()):
-    """A page of one card, or two side by side on a wide panel, as a tap or a hold opens it over the tiles.
+    """A page of one card, or two side by side on a wide panel, as a tap opens it over the tiles.
 
     Stacked, scrolling, below `wide`: two cards on a 74 mm 3.5" panel leave a forecast's cells narrower than a glyph.
     """
@@ -292,14 +292,14 @@ LAYERS = {"ha_widgets_effects": [{
                            "root": {"type": "ha.alert", "id": "alert"}}]}
 
 def more_sheets(rows):
-    """A demo sheet per tile whose keys a round face moves behind its hold: shown while `<id>.more`, every key on it."""
+    """A demo sheet per tile whose head opens `more`: shown while `<id>.more`, every key on it."""
     import json
     from pathlib import Path
     lib = Path(__file__).resolve().parents[2] / "lib" / "ha" / "components"
     out = []
     for _, node_id, comp, title, *_ in rows:
         d = json.loads((lib / f"{comp}.json").read_text())
-        if (d["root"].get("on") or {}).get("hold", {}).get("set", {}).get("more") != 1:
+        if not any(isinstance(a, dict) and a.get("emit") == "more" for n in _walk(d["root"]) for a in (n.get("on") or {}).values()):
             continue
         keys = [n["id"] for n in _walk(d["root"]) if n.get("id") and "key" in _classes(n)]
         buttons = [{"type": "button", "id": f"{node_id}_all_{k}", "text": k.replace("_", " "), "height": "7mm",

@@ -13,39 +13,52 @@
     "children": [
       {
         "type": "row",
-        "class": "ico",
-        "checked": { "expr": "lit" },
-        "style": { "while": [{ "state": "checked", "background_color": { "param": "tone" } }] },
+        "id": "head",
+        "width": "fill",
+        "gap": "1.5mm",
+        "align": "center",
+        "min_height": "7mm",
+        "on": { "tap": { "set": { "more": 1 }, "emit": "more" } },
+        "style": {
+          "border_radius": "2mm",
+          "while": [{ "state": "pressed", "background_color": "surface_2" }]
+        },
         "children": [
           {
-            "type": "image",
-            "src": { "param": "icon" },
-            "alt": "icon",
-            "tint": "fg",
-            "while": [
-              { "expr": "lit", "tint": "bg" },
-              { "state": "pressed", "scale": 90 }
+            "type": "row",
+            "class": "ico",
+            "checked": { "expr": "lit" },
+            "style": { "while": [{ "state": "checked", "background_color": { "param": "tone" } }] },
+            "children": [
+              {
+                "type": "image",
+                "src": { "param": "icon" },
+                "alt": "icon",
+                "tint": "fg",
+                "while": [{ "expr": "lit", "tint": "bg" }, { "state": "pressed", "scale": 90 }]
+              }
+            ],
+            "when": { "round": { "hidden": true } }
+          },
+          {
+            "type": "col",
+            "width": "fill",
+            "gap": 0,
+            "children": [
+              { "type": "label", "class": "name", "text": { "param": "name" } },
+              {
+                "type": "label",
+                "class": "note",
+                "text": {
+                  "expr": "on == 1",
+                  "then": { "param": "on_txt" },
+                  "else": { "param": "off_txt" }
+                }
+              }
             ]
           }
         ],
-        "when": { "round": { "hidden": true } }
-      },
-      {
-        "type": "col",
-        "width": "fill",
-        "gap": 0,
-        "children": [
-          { "type": "label", "class": "name", "text": { "param": "name" } },
-          {
-            "type": "label",
-            "class": "note",
-            "text": {
-              "expr": "on == 1",
-              "then": { "param": "on_txt" },
-              "else": { "param": "off_txt" }
-            }
-          }
-        ]
+        "when": { "round": { "gap": "1mm" } }
       },
       {
         "type": "row",
@@ -93,8 +106,7 @@
         "when": { "round": { "gap": "1mm", "width": "fill", "justify": "space_between" } }
       }
     ],
-    "when": { "round": { "type": "col", "align": "start", "height": "hug" } },
-    "on": { "hold": { "set": { "more": 1 }, "emit": "more" } }
+    "when": { "round": { "type": "col", "align": "start", "height": "hug" } }
   },
   "example": {
     "instance": {

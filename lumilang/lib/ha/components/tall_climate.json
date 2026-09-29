@@ -27,7 +27,10 @@
         "gap": "2mm",
         "align": "center",
         "id": "head",
-        "on": { "tap": { "nav": { "param": "card" } } },
+        "on": {
+          "tap": { "nav": { "param": "card" } },
+          "hold": { "set": { "more": 1 }, "emit": "more" }
+        },
         "min_height": "7mm",
         "style": {
           "border_radius": "2mm",
@@ -45,10 +48,7 @@
                 "src": { "param": "icon" },
                 "alt": "icon",
                 "tint": "fg",
-                "while": [
-                  { "expr": "lit", "tint": "bg" },
-                  { "state": "pressed", "scale": 90 }
-                ]
+                "while": [{ "expr": "lit", "tint": "bg" }, { "state": "pressed", "scale": 90 }]
               }
             ],
             "when": { "round": { "hidden": true } }
@@ -166,8 +166,7 @@
         ],
         "when": { "round": { "gap": "1mm" } }
       }
-    ],
-    "on": { "hold": { "set": { "more": 1 }, "emit": "more" } }
+    ]
   },
   "example": {
     "instance": {
