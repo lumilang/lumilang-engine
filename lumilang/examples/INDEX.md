@@ -29,6 +29,13 @@ this and see what it looks like".
   and disabled: a class's `while` looks (UI-66) and a bound `checked` (UI-56),
   with the LVGL pool per button measured in `NOTES.md` (#887). The docs
   page lets a reader press both.
+- `animations/` — every way a look moves (UI-66): a press, a switch whose
+  knob slides on an eased `at` (UI-49), `while` entries layered in list order,
+  a pulse and a spin while a key holds, a counted entry that holds and runs
+  back, one-shots on a tap and on a watched change up or down, a property
+  with its own timing, and picked content fading through. A scrolling grid
+  laid out on all five boards; rendered mid-motion and on grey, where every
+  look snaps. `test_animations.mjs` taps every card through render.wasm.
 - `scale-gauge/` — a `scale` node in `horizontal_bottom` mode: graduated
   ticks under a `bar` fill, no needles (LVGL positions those on a round
   scale only). The second demonstration of the `scale` node kind (#363,

@@ -6,10 +6,10 @@ in four rows: at rest, pressed, checked and disabled.
 ## What this demonstrates
 
 - **A button is a composition.** The composed one is a `row` with
-  `on.tap` and a label inside. Its class carries `states`: a `pressed`,
-  a `checked` and a `disabled` body, each only colours. While a state is
-  on, its body wins over every base value; with two on, disabled beats
-  pressed, which beats checked.
+  `on.tap` and a label inside. Its class carries `while` looks: a
+  `pressed`, a `checked` and a `disabled` entry, each only colours. While
+  one holds, it wins over every base value; with two on, the later in the
+  list wins on what it names, so disabled beats checked, which beats pressed.
 - **Press motion comes for free.** A tap target with a `pressed` look
   shows it on the first frame and eases back over 120 ms when released.
   On e-paper it snaps both ways.
