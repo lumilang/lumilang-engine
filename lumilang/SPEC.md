@@ -1063,6 +1063,19 @@ reported, and a tappable child under it fires. A drag inside a drag, a list,
 a repeat or a layer is refused; so are `on.tap` and `on.change` beside
 one.
 
+An `angle` part is turned by the finger's angle and, once the finger leaves the
+knob, by its height: each move changes the value by `w` times the angular
+change plus `1 - w` times the height's, an increment on the value, so a change
+of `w` moves nothing. `w` is 1 while the finger is inside the knob (its shorter
+side's half is one radius) and falls smoothly to 0 at 2 radii. The finger's
+height for the whole range is the rim's arc length over the gesture range, or
+less where the display has less room above and below the knob, so a full sweep
+always fits. Up raises the value whatever `direction` says. From 1.25 radii out
+beside the knob the height wins, so up never lowers it; between 1 and 1.25 a
+finger rising on the side that turns the knob down still turns it that way. The
+knob keeps the touch wherever the finger goes, in `absolute` and `relative`
+alike.
+
 ### Repeat
 
 A `repeat` node draws nothing: its `children` are built `count` times in

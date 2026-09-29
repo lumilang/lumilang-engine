@@ -245,7 +245,7 @@ typedef struct {
     double      v[2], v0[2], theta[2];
     char        before[2][LUMILANG_LOCAL_VAL];   /* a local value the press replaced, "" none */
     double      a_prev, r_prev, x_prev, y_prev;
-    int32_t     px0, py0;
+    int32_t     px0, py0, py_prev;   /* px: where the press began; the finger's last height */
     uint32_t    emitted_ms;
     double      emitted[2];
 } drag_live_t;
@@ -366,8 +366,8 @@ static bool drag_animates(void)
     return lumilang_motion_for(LUMILANG_MOTION_VALUE, lumilang_theme_cfg()->display, 0).ms > 0;
 }
 
-/* The pointer: in the node's content box, 0-100 each axis, and polar; and in px. */
-typedef struct { double x, y, r, ang; int32_t px, py; } drag_pt_t;
+/* The pointer: in the node's content box, 0-100 each axis, and polar; in px; and the box's shorter side, centre height and `rho` from its centre. */
+typedef struct { double x, y, r, ang, rho, diam, cy; int32_t px, py; } drag_pt_t;
 
 static drag_pt_t drag_point(lv_obj_t *o)
 {
@@ -381,6 +381,9 @@ static drag_pt_t drag_point(lv_obj_t *o)
     f.x = w > 0 ? (double) (p.x - a.x1) * 100.0 / w : 50.0;
     f.y = h > 0 ? (double) (p.y - a.y1) * 100.0 / h : 50.0;
     drag_polar(f.x, f.y, &f.r, &f.ang);
+    f.diam = LV_MIN(w, h);
+    f.cy = a.y1 + h / 2.0;
+    f.rho = drag_rho(p.x - (a.x1 + w / 2.0), p.y - f.cy, f.diam);
     return f;
 }
 
@@ -397,7 +400,9 @@ static double drag_value_at(int k, const drag_pt_t *f)
     case DRAG_RADIUS:
         return s_drag.relative ? drag_relative(a, v, f->r - s_drag.r_prev) : drag_radius_value(a, f->r);
     default:
-        return drag_angle_step(a, s_drag.relative, s_drag.dead, f->r, v, &s_drag.theta[k], s_drag.a_prev, f->ang);
+        return drag_angle_step(a, s_drag.relative, s_drag.dead, f->r, v, &s_drag.theta[k], f->ang,
+                               drag_blend(a, f->rho, drag_turn(s_drag.a_prev, f->ang), s_drag.py_prev - f->py, f->diam, f->cy,
+                                          lv_display_get_vertical_resolution(NULL)));
     }
 }
 
@@ -448,6 +453,7 @@ static void drag_anchor(const drag_pt_t *f)
     if (!s_drag.dead) s_drag.a_prev = f->ang;
     s_drag.x_prev = f->x;
     s_drag.y_prev = f->y;
+    s_drag.py_prev = f->py;
     s_drag.r_prev = f->r;
 }
 

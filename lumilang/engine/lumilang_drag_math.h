@@ -90,15 +90,36 @@ static inline double drag_theta_at(const drag_axis_t *a, double angle)
     return t - sweep < 360.0 - t ? sweep : 0.0;
 }
 
-/* The next theta as the finger turns from `prev` to `angle`: travel is
- * accumulated the short way and clamped to the range, so a finger that goes
- * on through the gap stays at the end instead of jumping to the other one.
- * A full-turn range wraps. */
-static inline double drag_theta_move(const drag_axis_t *a, double theta, double prev, double angle)
+/* Theta moved by `delta` degrees: clamped to the range (a finger going on through the gap stays at the end), wrapped on a full turn. */
+static inline double drag_theta_add(const drag_axis_t *a, double theta, double delta)
 {
-    double sweep = drag_sweep(a);
-    theta += drag_turn(prev, angle);
-    return sweep >= 360.0 ? drag_wrap360(theta) : drag_clamp(theta, 0.0, sweep);
+    double moved = theta + delta, sweep = drag_sweep(a);
+    return sweep >= 360.0 ? drag_wrap360(moved) : drag_clamp(moved, 0.0, sweep);
+}
+
+/* Turn's share by `rho` radii from the centre: 1 inside, 0 from 2 out; steep so the height wins from 1.25 radii (#1268). @req UI-68 */
+static inline double drag_turn_weight(double rho)
+{
+    double u = 2.0 - rho;
+    return u >= 1.0 ? 1.0 : u <= 0.0 ? 0.0 : u * u * u;
+}
+
+/* Finger travel (px) for the whole range by height: the rim's arc, capped by the room from the knob's far edge so a sweep fits. */
+static inline double drag_vertical_travel(double sweep, double diameter, double cy, double screen_h)
+{
+    double rim = sweep * 3.14159265358979323846 / 360.0 * diameter;
+    cy = drag_clamp(cy, 0.0, screen_h);
+    double up = fmin(cy + diameter / 2.0, screen_h);            /* room above the far bottom edge */
+    double down = screen_h - fmax(cy - diameter / 2.0, 0.0);    /* room below the far top edge */
+    return fmin(rim, fmin(up, down));
+}
+
+/* The finger rising `up_px` as a gesture delta: up raises the value whatever the direction. */
+static inline double drag_rise(const drag_axis_t *a, double up_px, double travel_px)
+{
+    if (!(travel_px > 0.0)) return 0.0;
+    double d = up_px / travel_px * drag_travel(a);
+    return a->reverse ? -d : d;
 }
 
 /* A linear part's absolute value at `p`, 0-100 of the box on its axis. */
@@ -120,15 +141,27 @@ static inline double drag_relative(const drag_axis_t *a, double v, double delta)
     return drag_keep(a, v + (a->reverse ? -d : d));
 }
 
-/* One angle-part sample at radius `r`. Inside the dead zone the value holds;
- * the first sample out (`was_dead`) re-anchors, so a relative part moves only
- * by the turn after it and an absolute one reads the finger afresh. */
+/* The finger's distance from a box's centre in radii (`diam` px across), from its offset (dx, dy) px. */
+static inline double drag_rho(double dx, double dy, double diam)
+{
+    return diam > 0.0 ? sqrt(dx * dx + dy * dy) * 2.0 / diam : 0.0;
+}
+
+/* A sample's gesture delta: w * turn + (1 - w) * rise, an increment, so a change of w moves nothing. `up_px` is the finger's rise. */
+static inline double drag_blend(const drag_axis_t *a, double rho, double turn, double up_px, double diam, double centre_y, double display_h)
+{
+    double w = drag_turn_weight(rho);
+    if (w >= 1.0) return turn;
+    return w * turn + (1.0 - w) * drag_rise(a, up_px, drag_vertical_travel(drag_travel(a), diam, centre_y, display_h));
+}
+
+/* One angle-part sample at radius `r`, moved by `delta`. Inside the dead zone the value holds; the first sample out (`was_dead`) re-anchors. */
 static inline double drag_angle_step(const drag_axis_t *a, bool relative, bool was_dead, double r,
-                                     double v, double *theta, double prev, double angle)
+                                     double v, double *theta, double angle, double delta)
 {
     if (r < a->min_radius) return v;
-    if (relative) return was_dead ? v : drag_relative(a, v, drag_turn(prev, angle));
-    *theta = was_dead ? drag_theta_at(a, angle) : drag_theta_move(a, *theta, prev, angle);
+    if (relative) return was_dead ? v : drag_relative(a, v, delta);
+    *theta = was_dead ? drag_theta_at(a, angle) : drag_theta_add(a, *theta, delta);
     return drag_from_frac(a, *theta / drag_sweep(a));
 }
 
