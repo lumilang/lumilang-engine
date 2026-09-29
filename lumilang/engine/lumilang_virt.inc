@@ -28,6 +28,7 @@ typedef struct {
     flow_t flow;
     bool wrap;
     bool keyed;                   /* the screen's list, not a sheet's: its items' looks carry across a rebuild */
+    bool hug_w, hug_h;            /* the list hugs that axis: its items' stretch is built as build() would (#1117) */
     bool scroll_x;                /* which axis the container scrolls on */
     int max;
 
@@ -110,7 +111,7 @@ int lumilang_node_item(lv_obj_t *obj)
 static lv_obj_t *virt_build_item(lumilang_virt_state_t *vt, lv_obj_t *parent, int i)
 {
     ctx_t c = { .doc = vt->doc, .styles = lumiv_of(vt->doc, vt->styles), .scopes = lumis_table_of(vt->doc), .fs = LUMIS_INDEX(vt->fs),
-                .state = vt->state, .names = vt->names, .rep = &vt->rep_scratch };
+                .state = vt->state, .names = vt->names, .rep = &vt->rep_scratch, .hug_w = vt->hug_w, .hug_h = vt->hug_h };
     memcpy(c.active, vt->active, sizeof(c.active));
     c.scope = lumiv_at(vt->arr, (unsigned) i);
     c.scope_idx = i;
@@ -147,7 +148,7 @@ static lv_obj_t *virt_template(lumilang_virt_state_t *vt, lv_obj_t *holder)
     if (lumiv_len(vt->arr) == 0) return NULL;
     ctx_t c = { .doc = vt->doc, .styles = lumiv_of(vt->doc, vt->styles), .scopes = lumis_table_of(vt->doc), .fs = LUMIS_INDEX(vt->fs),
                 .state = vt->state, .names = vt->names,
-                .rep = &vt->rep_scratch, .template_mode = true };
+                .rep = &vt->rep_scratch, .template_mode = true, .hug_w = vt->hug_w, .hug_h = vt->hug_h };
     memcpy(c.active, vt->active, sizeof(c.active));
     c.scope = lumiv_at(vt->arr, 0);
     c.scope_idx = 0;

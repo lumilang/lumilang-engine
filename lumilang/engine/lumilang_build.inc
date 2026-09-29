@@ -72,6 +72,8 @@ static void build_each(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow,
     vt->arr = arr;
     memcpy(vt->active, c->active, sizeof(vt->active));
     vt->flow = flow;
+    vt->hug_w = c->hug_w;
+    vt->hug_h = c->hug_h;
     lumiv_t wrapv = P(c, node, LUMIK_WRAP);
     vt->wrap = lumiv_is_true(wrapv);
     vt->keyed = c->record;
@@ -2000,7 +2002,48 @@ static void apply_grow(ctx_t *c, lv_obj_t *o, lumiv_t node, bool from_fill, bool
 
 /* Cross axis: containers stretch, leaves hug. Main axis: `fill` is flex-grow,
  * or 100% would let the first child consume the row. */
-static void apply_size(ctx_t *c, lv_obj_t *o, lumiv_t node, int t, const node_kind_t *k, flow_t pflow)
+/* Whether a size leaves this node hugging its content: content, or a percent, share
+ * or grid cell of a parent that hugs. A minimum is a floor, never nothing. */
+static bool hugs_axis(int32_t v, bool shares, bool parent_hugs, lumiv_t min)
+{
+    if (lumiv_ok(min)) return false;
+    if (shares || (LV_COORD_IS_SPEC(v) && v != LV_SIZE_CONTENT)) return parent_hugs;   /* a percent */
+    return v == LV_SIZE_CONTENT;
+}
+
+/* A cross-axis stretch into a parent that hugs it is pct(100) of a size that does
+ * not count it: its siblings', or 0 alone, and a 0-wide row takes no tap (#1117).
+ * Its own content is its floor, unless a max or a scroll on that axis says less. */
+static bool may_floor(ctx_t *c, lumiv_t node, bool hugs, int32_t v, int scroll_axis, int max, int min)
+{
+    lumiv_t sc = P(c, node, LUMIK_SCROLL);
+    int sv = lumiv_is_str(sc) ? lumiv_vocab(sc) : LUMIVV_NONE;
+    return hugs && v == lv_pct(100) && sv != scroll_axis && sv != LUMIVV_BOTH
+        && !lumiv_ok(P(c, node, max)) && !lumiv_ok(P(c, node, min));
+}
+
+static void floor_stretch(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t pflow, int32_t w, int32_t h)
+{
+    if (pflow == FLOW_COL && may_floor(c, node, c->hug_w, w, LUMIVV_X, LUMIK_MAX_WIDTH, LUMIK_MIN_WIDTH))
+        lv_obj_set_style_min_width(o, LV_SIZE_CONTENT, LV_PART_MAIN);
+    if (pflow == FLOW_ROW && may_floor(c, node, c->hug_h, h, LUMIVV_Y, LUMIK_MAX_HEIGHT, LUMIK_MIN_HEIGHT))
+        lv_obj_set_style_min_height(o, LV_SIZE_CONTENT, LV_PART_MAIN);
+}
+
+/* What this node's children stretch into: content, or a share or cell of a parent that hugs. */
+static void hug_of(ctx_t *c, lumiv_t node, flow_t pflow, int32_t w, int32_t h, bool w_fill, bool h_fill,
+                   bool grow_from_fill, bool hug[2])
+{
+    bool cell = pflow == FLOW_GRID;
+    bool w_cell = cell && (w_fill || !lumiv_ok(P(c, node, LUMIK_WIDTH)));
+    bool h_cell = cell && (h_fill || !lumiv_ok(P(c, node, LUMIK_HEIGHT)));
+    lumiv_t gv = P(c, node, LUMIK_GROW);
+    bool grows = lumiv_ok(gv) ? lumiv_int(gv, 0) > 0 : grow_from_fill;
+    hug[0] = hugs_axis(w, (pflow == FLOW_ROW && grows) || w_cell, c->hug_w, P(c, node, LUMIK_MIN_WIDTH));
+    hug[1] = hugs_axis(h, (pflow == FLOW_COL && grows) || h_cell, c->hug_h, P(c, node, LUMIK_MIN_HEIGHT));
+}
+
+static void apply_size(ctx_t *c, lv_obj_t *o, lumiv_t node, int t, const node_kind_t *k, flow_t pflow, bool hug[2])
 {
     lumiv_t wv = P(c, node, LUMIK_WIDTH), hv = P(c, node, LUMIK_HEIGHT);
     bool w_is_main = (pflow == FLOW_ROW), h_is_main = (pflow == FLOW_COL);
@@ -2023,8 +2066,10 @@ static void apply_size(ctx_t *c, lv_obj_t *o, lumiv_t node, int t, const node_ki
     lv_obj_set_size(o, w, h);
     if (is_shape(t)) build_line_shape(c, o, node, t == LUMIVV_POLYGON);
 
+    floor_stretch(c, o, node, pflow, w, h);
     apply_min_max(c, o, node);
     apply_grow(c, o, node, grow_from_fill, k->is_spacer);
+    hug_of(c, node, pflow, w, h, w_fill, h_fill, grow_from_fill, hug);
 }
 
 /* lv_obj_set_grid_cell() writes six local style properties and creates
@@ -2129,7 +2174,8 @@ static lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pfl
 
     apply_layout(c, o, node, &k, pflow);
     apply_spacing(c, o, node, tstr);
-    apply_size(c, o, node, t, &k, pflow);
+    bool hug[2];
+    apply_size(c, o, node, t, &k, pflow, hug);
     apply_cell(c, o, node, pflow);
     /* After `padding`: the lane is added to the document's padding, not instead. */
     if (k.container && !k.is_spacer) apply_scroll(c, o, node);
@@ -2155,7 +2201,14 @@ static lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pfl
     /* NOTHING BELOW MAY WRITE A STYLE TO `o`. */
     batch_finish(o);
 
-    if (k.hosts_children) build_children(c, o, node, k.flow);
+    if (k.hosts_children) {
+        bool hug_w = c->hug_w, hug_h = c->hug_h;
+        c->hug_w = hug[0];
+        c->hug_h = hug[1];
+        build_children(c, o, node, k.flow);
+        c->hug_w = hug_w;
+        c->hug_h = hug_h;
+    }
     c->route_gap = route_gap_outer;
     c->in_drag = drag_outer;
     return o;

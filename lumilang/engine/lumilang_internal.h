@@ -230,6 +230,8 @@ typedef struct {
      * grid. */
     int grid_cols, grid_col, grid_row;
     lv_grid_align_t grid_x, grid_y;
+    /* The parent now building its children hugs that axis, so a stretch into it hugs too (#1117). */
+    bool hug_w, hug_h;
     bool active[N_CLASSES];
     /* Resolved once per node, not once per property. Keyed on the PAIR, because
      * a conditional `class` can read the item, so the same node inside an `each`

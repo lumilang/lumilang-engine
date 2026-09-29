@@ -136,7 +136,9 @@ document survive that:
 - **Main axis: `fill` shares with siblings** (flex-grow, not 100% — read as
   100%, the first child pushes its siblings off the panel).
 - **Cross axis: containers stretch, leaves hug** (hug everywhere collapses a
-  column into a thin strip).
+  column into a thin strip). Into a parent that hugs that axis, a stretch
+  takes its siblings' size and never less than its own content, as CSS's
+  `stretch` does: never zero, never cut to a narrower sibling.
 
 **`grow`/`fill` divides a container's own size; it never gives the container
 one.** A row or column that itself states no `width`/`height` hugs its own content by
