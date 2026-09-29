@@ -10,8 +10,7 @@ so. The schema is the contract a document author reads, so a property the
 schema accepts and the renderer ignores is a promise the format does not
 keep - and a property the renderer reads and the schema refuses is a feature
 nobody can use. Both directions are checked, against lumilang.c's own text:
-what it reads through P(c, node, "...") and jget(node, "...") - lumilang.c's
-own one-pass replacement for cJSON_GetObjectItem() - and the style keys
+what it reads through P(c, node, LUMIK_...) or lumiv_get(node, LUMIK_...) and the style keys
 apply_style_obj() looks up. Greps rather than a parser,
 because the reads are written one way in one file and the day that changes
 this test fails loudly and gets fixed.
