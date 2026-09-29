@@ -12,6 +12,7 @@ ZONES = (("ok", 7), ("warn", 2), ("danger", 1))
 PULSE = "8 * rand(floor(tick / 100) + seed)"
 LIT = f"clamp(floor((db + {PULSE} + {HEADROOM}) / {CELL_DB}), 0, {CELLS})"
 
+# the meter's own styles: they travel with the component
 CLASSES = {
     "cell": {"width": "100%", "height": "8%", "border_radius": "0.3mm"},
     "dim": {"background_opacity": 25},
@@ -28,4 +29,4 @@ def vu_meter():
         zones.append({"type": "repeat", "count": n, "children": [cell]})
         base += n
     root = {"type": "shapes", "width": "3mm", "height": "fill", "binding": {"level": {"expr": LIT}}, "children": zones}
-    return {"params": {"db": -60, "seed": 0}, "root": root}
+    return {"params": {"db": -60, "seed": 0}, "classes": CLASSES, "root": root}

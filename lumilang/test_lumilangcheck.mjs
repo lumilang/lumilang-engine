@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import * as fc from "@lumilang/check";
 import * as fnames from "@lumilang/check/lumilangnames";
+import { expand } from "@lumilang/check/lumilangexpand";
 import { loadLibs } from "@lumilang/check/libload";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
@@ -701,6 +702,73 @@ function testComponentRules() {
   if (!warns.some((x) => fc.line(x).includes("is a string here and a number by default"))) fail("a param of the wrong kind warns");
 }
 
+/* @req UI-69 - a component owns its `classes`: qualified on expansion, only its body sees them, use elsewhere is refused. */
+function testScopedClasses() {
+  const cell = (id, cls) => ({ type: "box", id, width: 10, height: 10, class: cls });
+  const comp = (classes, ...cls) => ({ ...(classes ? { classes } : {}), root: { type: "row", children: cls.map((c, i) => cell(`b${i}`, c)) } });
+  const doc = (root, comps, classes = { cell: { background_color: "surface_2" } }) => ({ lumilang: 1, id: "s", classes, components: comps, root });
+  const inst = (type, id) => ({ type, id });
+  const all = (d) => fc.check(d, { manifest: MANIFEST });
+  const errs = (d) => all(d).filter((f) => f.severity === "error");
+  const core = new Set(fc.NODE_TYPES);
+  const meter = { cell: { background_color: "accent" }, dim: { background_color: "surface_3" } };
+  const pad = { cell: { background_color: "surface_3" } };
+
+  // Two components each define `cell`: expansion qualifies both, and the body reads its own.
+  const two = doc({ type: "col", children: [inst("meter", "m"), inst("pad", "p"), cell("own", "cell")] }, { meter: comp(meter, "cell"), pad: comp(pad, "cell") });
+  const ex = expand(two, core).doc;
+  if (JSON.stringify(Object.keys(ex.classes)) !== JSON.stringify(["cell", "meter.cell", "meter.dim", "pad.cell"])) fail(`expansion qualifies each component's classes after the document's: ${Object.keys(ex.classes)}`);
+  const refs = ex.root.children.map((n) => n.children?.[0]?.class ?? n.class);
+  if (JSON.stringify(refs) !== JSON.stringify(["meter.cell", "pad.cell", "cell"])) fail(`each body resolves its own \`cell\`, the document's the document's: ${JSON.stringify(refs)}`);
+  if (errs(two).length) fail(`two components with a \`cell\` each are sendable: ${JSON.stringify(errs(two))}`);
+
+  // Resolution order: the component's style, then the document's.
+  const order = doc(inst("meter", "m"), { meter: comp(meter, "cell", "hot") }, { cell: {}, hot: { background_color: "accent" } });
+  const seen = expand(order, core).doc.root.children.map((n) => n.class);
+  if (JSON.stringify(seen) !== JSON.stringify(["meter.cell", "hot"])) fail(`a body's class is the component's, else the document's: ${JSON.stringify(seen)}`);
+
+  // Use outside: a document node, and another component's body, each an error naming the owner.
+  const outside = doc({ type: "col", children: [inst("meter", "m"), cell("x", "dim")] }, { meter: comp(meter, "dim") });
+  const e = errs(outside).find((f) => f.message.includes("style 'dim' belongs to component meter"));
+  if (!e || e.data?.code !== "style-scope" || e.data.owner !== "meter" || e.path !== "root/1") fail(`a component style used in the document is an error naming the owner: ${JSON.stringify(errs(outside))}`);
+  if (e && !/define it in the document|move the use/.test(e.message)) fail(`the error offers both fixes: ${e.message}`);
+  const other = doc({ type: "col", children: [inst("meter", "m"), inst("pad", "p")] }, { meter: comp(meter, "dim"), pad: comp(pad, "dim") });
+  if (!errs(other).some((f) => f.message.includes("style 'dim' belongs to component meter") && f.path.startsWith("components/pad/root"))) fail(`a component style used in another component is an error: ${JSON.stringify(errs(other))}`);
+  const shadow = doc({ type: "col", children: [inst("meter", "m"), cell("x", "dim")] }, { meter: comp(meter, "dim") }, { dim: {} });
+  if (errs(shadow).length) fail(`a document style of that name makes the outside use the document's: ${JSON.stringify(errs(shadow))}`);
+
+  const proto = doc({ type: "col", children: [inst("meter", "m"), cell("x", "constructor")] }, { meter: comp({ constructor: {} }, "constructor") });
+  if (!errs(proto).some((f) => f.message.includes("style 'constructor' belongs to component meter"))) fail(`an Object.prototype name is no document style: ${JSON.stringify(errs(proto))}`);
+
+  // A document style used in only one component: a warning naming it, no failure.
+  const only = doc(inst("meter", "m"), { meter: comp(null, "moved") }, { moved: { background_color: "accent" } });
+  const w = all(only).find((f) => f.message.includes("style 'moved' is used only in meter; move it there"));
+  if (!w || w.severity !== "warning" || w.data?.code !== "style-only-in" || w.data.owner !== "meter" || w.style !== "moved") fail(`a document style used in one component warns: ${JSON.stringify(all(only))}`);
+  if (errs(only).length) fail(`that warning is no failure: ${JSON.stringify(errs(only))}`);
+  const twice = doc({ type: "col", children: [inst("meter", "m"), inst("pad", "p")] }, { meter: comp(null, "moved"), pad: comp(null, "moved") }, { moved: {} });
+  if (all(twice).some((f) => f.data?.code === "style-only-in")) fail("a document style two components use stays where it is");
+  const shared = doc({ type: "col", children: [inst("meter", "m"), cell("x", "moved")] }, { meter: comp(null, "moved") }, { moved: {} });
+  if (all(shared).some((f) => f.data?.code === "style-only-in")) fail("a document style the document also uses stays where it is");
+  const passed = doc({ type: "col", children: [{ ...inst("pass", "m"), look: "moved" }] }, { pass: { params: { look: "" }, root: cell("a", { param: "look" }) } }, { moved: {} });
+  if (all(passed).some((f) => f.data?.code === "style-only-in")) fail("a document style passed in as a parameter stays where it is");
+
+  // The definition itself: names, length, shape; a bad style body is placed on the component.
+  const named = (classes) => errs(doc(inst("meter", "m"), { meter: comp(classes, "cell") }));
+  if (!named({ "Not-Snake": {} }).some((f) => f.message.includes("is not a style name"))) fail("a component style name is snake_case");
+  if (!named({ [`x${"y".repeat(24)}`]: {} }).some((f) => f.message.includes("is not a style name"))) fail("a component style name is at most 24 characters");
+  const longName = { lumilang: 1, id: "s", components: { a_long_component_name_xx: comp({ a_long_style: {} }, "a_long_style") }, root: inst("a_long_component_name_xx", "m") };
+  if (!errs(longName).some((f) => f.message.includes("32"))) fail(`component plus style name over 32 bytes is refused: ${JSON.stringify(errs(longName))}`);
+  if (!errs(doc(inst("meter", "m"), { meter: { classes: [], root: cell("a", "cell") } })).some((f) => f.message.includes("`classes` names each style"))) fail("classes is an object");
+  const dotted = doc(inst("meter", "m"), { meter: comp({ cell: {} }, "cell") }, { "meter.cell": {} });
+  if (!errs(dotted).some((f) => f.message.includes("clashes with the document's style 'meter.cell'"))) fail(`a document style spelled like a qualified one clashes: ${JSON.stringify(errs(dotted))}`);
+  const badBody = errs(doc(inst("meter", "m"), { meter: comp({ cell: { border_radius: "big" } }, "cell") }));
+  if (!badBody.length || !badBody.every((f) => f.path?.startsWith("components/meter/classes/cell") && !f.style)) fail(`a bad style body is placed on the component's own classes: ${JSON.stringify(badBody)}`);
+
+  // The written-out fixture and audio_mixer stay clean.
+  const fixture = json(`${HERE}/fixtures/components_scoped.lumi.json`);
+  if (errs(fixture).length) fail(`the scoped fixture is sendable: ${JSON.stringify(errs(fixture))}`);
+}
+
 /* @req UI-60 - an image's source is one the device has, in a format it takes, and it says what it shows. */
 function testImageRules() {
   const doc = (img) => ({ lumilang: 1, id: "img", root: { type: "row", children: [{ type: "image", alt: "Art", ...img }] } });
@@ -801,7 +869,7 @@ function testPoolBudget() {
   if (list({ class: "flow" }, { flow: { wrap: true } }) !== list({ wrap: true })) fail("a class's `wrap` does not keep an each's whole limit");
 }
 
-const tests = [testImageRules, testShapeRules, testComponentRules, testSetRules, testDragRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
+const tests = [testScopedClasses, testImageRules, testShapeRules, testComponentRules, testSetRules, testDragRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
   testRepeatRules, testPercentAndGrow, testStableText, testClassRules, testLayerRules, testStyleDupRule, testFontRoles, testLineShapes, testCaseFiles,
   testSchemaDepth, testNodeDispatchRefusesUnknownKind, testModels, testSwipeRules, testShorthandAndExpressionFlags,
   testStructuredFindings, testExpressionContexts, testNames, testStates, testMotionBudget, testLayerFits, testWhileRules, testPoolBudget, testBareExpr, testAtBoxClassSize];

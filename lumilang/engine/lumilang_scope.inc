@@ -14,15 +14,16 @@
  * every document it is handed passed lumilangcheck. @req UI-51 */
 #define LUMILANG_REPEAT_MAX_COUNT 16
 
-typedef struct {                  /* 14 B; index 0 is the document scope */
+typedef struct {                  /* 16 B; index 0 is the document scope */
     uint16_t node, def, params;   /* instance node, its definition's root and `params`; a copy: its repeat, 0, 0 */
+    uint16_t classes;             /* its definition's `classes`, 0 none @req UI-69 */
     uint16_t caller, pre;         /* the enclosing scope; the prefix's offset in the table's text */
     uint8_t  plen;                /* < XP_PREFIX */
     int8_t   sub, total;          /* an unrolled copy and its count; sub -1 outside one */
     uint8_t  depth : 4;           /* <= XP_DEPTH */
     uint8_t  bare : 1;            /* made inside a param's default: its caller reads no param */
 } lumilang_scope_t;
-_Static_assert(sizeof(lumilang_scope_t) == 14, "lumilang_scope_t is 14 B on every target");
+_Static_assert(sizeof(lumilang_scope_t) == 16, "lumilang_scope_t is 16 B on every target");
 
 /* An `expr` compiled once per template handle and read by every instance. */
 typedef struct { uint16_t h; lumiexpr_t e; } lumis_expr_t;
@@ -93,6 +94,17 @@ static lumiv_t lumis_member(const luminode_doc_t *d, const lumilang_scope_t *s, 
     *in = at;
     *bare = true;
     return v;   /* a null default reads as the null the written-out copy holds */
+}
+
+/* Style `ref` names in scope `s`: its component's own first, then the document's `styles`. @req UI-69 */
+static lumiv_t lumis_style_at(const lumilang_scopes_t *t, uint16_t s, lumiv_t styles, lumiv_t ref)
+{
+    s = t && s < t->n ? lumis_owner(t->s, s) : 0;
+    if (LUMILANG_TEMPLATES && s && t->s[s].classes) {
+        lumiv_t own = lumiv_get_ref(lumiv_of(ref.d, t->s[s].classes), ref);
+        if (lumiv_ok(own)) return own;
+    }
+    return lumiv_get_ref(styles, ref);
 }
 
 /* The prefix names in scope `s` take, `ch1.eq.`; "" without a table. */
@@ -411,7 +423,8 @@ static void lumis_instance(lumis_builder_t *b, lumis_at_t at, lumiv_t v, lumiv_t
     char seg[XP_PREFIX];
     int sn = snprintf(seg, sizeof seg, "%.*s", (int) idn, ids);
     if (up.sub >= 0) sn += snprintf(seg + sn, sizeof seg - (size_t) sn, "_%d", up.sub);
-    lumilang_scope_t sc = { .node = v.h, .def = root.h, .params = lumiv_get(def, LUMIK_PARAMS).h, .caller = at.s,
+    lumilang_scope_t sc = { .node = v.h, .def = root.h, .params = lumiv_get(def, LUMIK_PARAMS).h,
+                         .classes = lumiv_get(def, LUMIK_CLASSES).h, .caller = at.s,
                          .sub = -1, .depth = (uint8_t) (up.depth + 1), .bare = at.bare };
     lumis_at_t in = { lumis_push(b, sc, seg, (unsigned) sn), false };
     if (b->err) return;

@@ -17,7 +17,7 @@ import sys
 EXAMPLES = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(EXAMPLES))
 from _common import KNOB_TOUCH, main  # noqa: E402
-from _meter import CLASSES as METER_CLASSES, vu_meter  # noqa: E402
+from _meter import vu_meter  # noqa: E402
 
 # Knob: clockwise from 120 to 60 degrees, so its middle, 0 dB, is 270 - twelve o'clock.
 EQ_LO, EQ_HI, EQ_FROM, EQ_TO = -12, 12, 120, 60
@@ -34,7 +34,6 @@ CLASSES = {
     "grip": {"stroke_color": "outline", "stroke_width": 1},
     "cap": {"background_color": "surface_3", "gradient_to": "surface_1", "gradient_direction": "to_bottom",
             "border_width": 1, "border_color": "outline", "while": [{"state": "dragging", "border_color": "accent"}]},
-    **METER_CLASSES,
 }
 
 

@@ -282,7 +282,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
                 .names = p->names, .scopes = p->scopes,
                 .rep = report, .record = record };
     resolve_classes(&c, disp_w, disp_h);
-    count_ignored_styles(&c, c.styles);
+    count_ignored_all(&c, c.styles);
 
     /* Nothing in this span reads computed geometry: the `each` branch only
      * REGISTERS a container, and settle_virt() realises it after this. */

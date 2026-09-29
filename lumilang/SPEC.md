@@ -1219,8 +1219,16 @@ name:
 - **Ids are scoped the same way**: the root takes the instance's id (`ch1`),
   an inner id becomes `ch1.fader`; a definition's root states none. A name
   in an `expr` is at most 15 bytes scoped, so keep instance ids short.
-  **Classes stay shared**: a class is paint, never state; a per-instance
-  look is a parameter into `class` or `style`.
+- **A component owns its classes**: it may declare `classes`, seen by its
+  body only, which reads them before the document's; two components may each
+  define `cell`, told apart as `<component>.cell` once written out. A style
+  a component owns, used outside it, is an error naming the owner; a
+  document style used in one component only is a warning to move it there.
+  A class is paint, never state: a per-instance look is a parameter into
+  `class` or `style`, and a document restyles a component from outside only
+  that way, or by patching a library's exported class through `use`. A
+  shared component that uses a style outside itself is refused by the store
+  (a rule; no gate is built).
 - **Components nest**: prefixes join (`ch1.eq.lo`), at most 8 deep, never
   recursively.
 - **A repeat of an instance** is unrolled: copy *i* has id `<id>_<i>`, and

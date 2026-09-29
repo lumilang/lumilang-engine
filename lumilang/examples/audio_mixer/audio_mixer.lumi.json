@@ -4,8 +4,6 @@
   "classes": {
     "strip": { "background_color": "surface_1", "border_radius": "1.5mm", "padding": "1mm" },
     "name": { "font": "label", "text_align": "center" },
-    "cell": { "width": "100%", "height": "8%", "border_radius": "0.3mm" },
-    "dim": { "background_opacity": 25 },
     "cap": {
       "background_color": "surface_3",
       "gradient_to": "surface_1",
@@ -161,6 +159,10 @@
     },
     "vu_meter": {
       "params": { "db": -60, "seed": 0 },
+      "classes": {
+        "cell": { "width": "100%", "height": "8%", "border_radius": "0.3mm" },
+        "dim": { "background_opacity": 25 }
+      },
       "root": {
         "type": "shapes",
         "width": "3mm",

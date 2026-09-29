@@ -13,13 +13,15 @@
       "border_width": 1,
       "border_color": "outline",
       "while": [{ "state": "dragging", "border_color": "accent" }]
-    },
-    "cell": { "width": "100%", "height": "8%", "border_radius": "0.3mm" },
-    "dim": { "background_opacity": 25 }
+    }
   },
   "components": {
     "vu_meter": {
       "params": { "db": -60, "seed": 0 },
+      "classes": {
+        "cell": { "width": "100%", "height": "8%", "border_radius": "0.3mm" },
+        "dim": { "background_opacity": 25 }
+      },
       "root": {
         "type": "shapes",
         "width": "3mm",

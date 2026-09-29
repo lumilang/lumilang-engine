@@ -286,6 +286,14 @@ static void count_ignored_styles(ctx_t *c, lumiv_t styles)
     }
 }
 
+/* `styles`, then each component's own `classes`, which the document as sent still holds. @req UI-69 */
+static void count_ignored_all(ctx_t *c, lumiv_t styles)
+{
+    count_ignored_styles(c, styles);
+    LUMIV_FOREACH(comp, lumiv_get(lumiv_of(c->doc, luminode_root(c->doc)), LUMIK_COMPONENTS))
+        if (lumiv_is_obj(comp)) count_ignored_styles(c, lumiv_get(comp, LUMIK_CLASSES));
+}
+
 /* ------------------------------------------------- one refresh per object --
  *
  * `lv_obj_set_style_*()` is a setter that is also a NOTIFICATION, and a build

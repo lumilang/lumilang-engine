@@ -63,10 +63,9 @@ def _keys(body):
         k for patch in (body.get("when") or {}).values() for k in patch}
 
 
-def _class_uses(doc):
+def _class_uses(trees):
     """{class: [nodes naming it plainly]}, and the classes named under a condition or a `when`."""
     uses, named = {}, set()
-    trees = [doc.get("root"), doc.get("layers"), [c.get("root") for c in (doc.get("components") or {}).values()]]
     for n in _nodes(trees):
         for name, cond in _refs(n.get("class")):
             if cond:
@@ -79,21 +78,29 @@ def _class_uses(doc):
 
 
 def stray_classes(doc):
-    """@req UI-52 - classes nothing uses, or one node uses and `style` could hold."""
-    styles = doc.get("classes") or {}
-    uses, named = _class_uses(doc)
+    """@req UI-52 - classes nothing uses, or one node uses and `style` could hold; a component's own too."""
+    comps = doc.get("components") or {}
+    trees = [doc.get("root"), doc.get("layers"), [c.get("root") for c in comps.values()]]
+    out = _strays(doc.get("classes") or {}, trees, "")
+    for cname, c in comps.items():
+        out += _strays(c.get("classes") or {}, [c.get("root")], f"component {cname}: ")
+    return out
+
+
+def _strays(styles, trees, where):
+    uses, named = _class_uses(trees)
     out = []
     for name, body in styles.items():
         users = uses.get(name, [])
         if name in named or len(users) > 1:
             continue
         if not users:
-            out.append(f"class '{name}' is referenced by no node - delete it")
+            out.append(f"{where}class '{name}' is referenced by no node - delete it")
             continue
         refs = [r for r, _ in _refs(users[0]["class"])]
         later = set().union(*(_keys(styles.get(r, {})) for r in refs[refs.index(name) + 1:]))
         if not _keys(body) & later:
-            out.append(f"class '{name}' is used by one node - make it that node's `style`")
+            out.append(f"{where}class '{name}' is used by one node - make it that node's `style`")
     return out
 
 

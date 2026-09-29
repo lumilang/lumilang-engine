@@ -1,0 +1,231 @@
+{
+  "lumilang": 1,
+  "id": "components_scoped",
+  "classes": {
+    "cell": {
+      "background_color": "surface_2"
+    },
+    "hot": {
+      "background_color": "accent"
+    },
+    "meter.cell": {
+      "background_color": "accent",
+      "border_radius": "1mm"
+    },
+    "meter.dim": {
+      "background_color": "surface_3"
+    },
+    "pad.cell": {
+      "background_color": "surface_3",
+      "border_radius": "3mm"
+    }
+  },
+  "root": {
+    "type": "col",
+    "width": "fill",
+    "height": "fill",
+    "gap": 4,
+    "children": [
+      {
+        "type": "box",
+        "id": "own",
+        "width": "fill",
+        "height": 30,
+        "class": "cell"
+      },
+      {
+        "type": "row",
+        "gap": 4,
+        "children": [
+          {
+            "type": "box",
+            "id": "m1.a",
+            "width": 40,
+            "height": "fill",
+            "class": [
+              "meter.cell",
+              {
+                "$": "m1.on",
+                "eq": 1,
+                "then": "meter.dim"
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "m1.b",
+            "width": 40,
+            "height": "fill",
+            "class": "meter.cell"
+          },
+          {
+            "type": "box",
+            "id": "m1.c",
+            "width": 40,
+            "height": "fill",
+            "class": "hot",
+            "when": {
+              "compact": {
+                "class": "meter.dim"
+              }
+            }
+          }
+        ],
+        "id": "m1",
+        "height": 30
+      },
+      {
+        "type": "row",
+        "gap": 4,
+        "children": [
+          {
+            "type": "box",
+            "id": "m2.a",
+            "width": 40,
+            "height": "fill",
+            "class": [
+              "meter.cell",
+              {
+                "$": "m2.on",
+                "eq": 1,
+                "then": "meter.dim"
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "m2.b",
+            "width": 40,
+            "height": "fill",
+            "class": "cell"
+          },
+          {
+            "type": "box",
+            "id": "m2.c",
+            "width": 40,
+            "height": "fill",
+            "class": "hot",
+            "when": {
+              "compact": {
+                "class": "meter.dim"
+              }
+            }
+          }
+        ],
+        "id": "m2",
+        "height": 30
+      },
+      {
+        "type": "row",
+        "gap": 4,
+        "children": [
+          {
+            "type": "box",
+            "id": "m3.a",
+            "width": 40,
+            "height": "fill",
+            "class": [
+              "meter.cell",
+              {
+                "$": "m3.on",
+                "eq": 1,
+                "then": "meter.dim"
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "m3.b",
+            "width": 40,
+            "height": "fill",
+            "class": "hot"
+          },
+          {
+            "type": "box",
+            "id": "m3.c",
+            "width": 40,
+            "height": "fill",
+            "class": "hot",
+            "when": {
+              "compact": {
+                "class": "meter.dim"
+              }
+            }
+          }
+        ],
+        "id": "m3",
+        "height": 30
+      },
+      {
+        "type": "row",
+        "gap": 4,
+        "children": [
+          {
+            "type": "box",
+            "id": "p1.a",
+            "width": 40,
+            "height": "fill",
+            "class": "pad.cell"
+          },
+          {
+            "type": "box",
+            "id": "p1.b",
+            "width": 40,
+            "height": "fill",
+            "class": "pad.cell"
+          }
+        ],
+        "id": "p1",
+        "height": 30
+      },
+      {
+        "type": "row",
+        "children": [
+          {
+            "type": "row",
+            "height": "fill",
+            "gap": 4,
+            "children": [
+              {
+                "type": "box",
+                "id": "q1.in.a",
+                "width": 40,
+                "height": "fill",
+                "class": [
+                  "meter.cell",
+                  {
+                    "$": "q1.in.on",
+                    "eq": 1,
+                    "then": "meter.dim"
+                  }
+                ]
+              },
+              {
+                "type": "box",
+                "id": "q1.in.b",
+                "width": 40,
+                "height": "fill",
+                "class": "cell"
+              },
+              {
+                "type": "box",
+                "id": "q1.in.c",
+                "width": 40,
+                "height": "fill",
+                "class": "hot",
+                "when": {
+                  "compact": {
+                    "class": "meter.dim"
+                  }
+                }
+              }
+            ],
+            "id": "q1.in"
+          }
+        ],
+        "id": "q1",
+        "height": 30
+      }
+    ]
+  }
+}

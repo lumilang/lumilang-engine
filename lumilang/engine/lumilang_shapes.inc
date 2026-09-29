@@ -611,7 +611,7 @@ static bool swaps_size(ctx_t *c, lumiv_t ref, bool branch, int depth)
 {
     if (depth > LUMILANG_NODE_CLASSES) return false;
     if (lumiv_is_str(ref)) {
-        lumiv_t st = lumiv_get_ref(c->styles, ref);
+        lumiv_t st = lumis_style_at(c->scopes, lumiv_scope(ref), c->styles, ref);
         return branch && (lumiv_ok(patched(c, st, LUMIK_WIDTH)) || lumiv_ok(patched(c, st, LUMIK_HEIGHT)));
     }
     if (is_cond_ref(ref))

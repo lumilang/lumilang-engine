@@ -91,47 +91,6 @@ static bool states_wrap(lumiv_t obj)
     return false;
 }
 
-/* EVERY branch of a conditional reference, not the one the state picks: a
- * ceiling that depended on the state would not be a ceiling.
- * @req CAP-1 @req UI-19 */
-static bool any_class_named_by(lumiv_t styles, lumiv_t ref, int depth,
-                               bool (*pred)(lumiv_t))
-{
-    if (!lumiv_ok(ref) || depth > LUMILANG_NODE_CLASSES) return false;
-    if (lumiv_is_str(ref)) {
-        lumiv_t st = lumiv_get_ref(styles, ref);
-        return lumiv_ok(st) && pred(st);
-    }
-    if (lumiv_is_arr(ref)) {
-        LUMIV_FOREACH(r, ref)
-            if (any_class_named_by(styles, r, depth + 1, pred)) return true;
-        return false;
-    }
-    if (is_cond_ref(ref))
-        return any_class_named_by(styles, lumiv_get(ref, LUMIK_THEN), depth + 1, pred)
-            || any_class_named_by(styles, lumiv_get(ref, LUMIK_ELSE), depth + 1,
-                                  pred);
-    return false;
-}
-
-/* The node and every class it names, including one a `class` inside a `when` patch
- * swaps in. Reading the node alone would charge a four-column grid nothing the
- * moment a document moved `columns` into a class - CAP-1's two counts diverging
- * toward admitting a document the pool cannot hold. `any` false skips the class
- * walk; an inline style is read regardless. @req CAP-1 @req UI-19 @req UI-52 */
-static bool node_or_class_states(lumiv_t styles, bool any, lumiv_t node,
-                                 bool (*pred)(lumiv_t))
-{
-    if (pred(node) || pred(lumiv_get(node, LUMIK_STYLE))) return true;
-    if (!any || !lumiv_ok(styles)) return false;
-    if (any_class_named_by(styles, lumiv_get(node, LUMIK_CLASS), 0, pred)) return true;
-    LUMIV_FOREACH(patch, lumiv_get(node, LUMIK_WHEN))
-        if (lumiv_is_obj(patch) &&
-            any_class_named_by(styles, lumiv_get(patch, LUMIK_CLASS), 0, pred))
-            return true;
-    return false;
-}
-
 /* `any_cols`/`any_wrap` are a cache of a question about the `classes` MAP, not
  * about any node, which is why one answer serves the whole walk: no class in
  * this tree states either today, so the class walk is skipped entirely.
@@ -143,6 +102,47 @@ typedef struct {
     uint16_t fs;
 } cost_ctx_t;
 
+/* EVERY branch of a conditional reference, not the one the state picks: a
+ * ceiling that depended on the state would not be a ceiling.
+ * @req CAP-1 @req UI-19 */
+static bool any_class_named_by(const cost_ctx_t *cc, lumiv_t ref, int depth,
+                               bool (*pred)(lumiv_t))
+{
+    if (!lumiv_ok(ref) || depth > LUMILANG_NODE_CLASSES) return false;
+    if (lumiv_is_str(ref)) {
+        lumiv_t st = lumis_style_at(cc->t, cc->fs, cc->styles, ref);
+        return lumiv_ok(st) && pred(st);
+    }
+    if (lumiv_is_arr(ref)) {
+        LUMIV_FOREACH(r, ref)
+            if (any_class_named_by(cc, r, depth + 1, pred)) return true;
+        return false;
+    }
+    if (is_cond_ref(ref))
+        return any_class_named_by(cc, lumiv_get(ref, LUMIK_THEN), depth + 1, pred)
+            || any_class_named_by(cc, lumiv_get(ref, LUMIK_ELSE), depth + 1,
+                                  pred);
+    return false;
+}
+
+/* The node and every class it names, including one a `class` inside a `when` patch
+ * swaps in. Reading the node alone would charge a four-column grid nothing the
+ * moment a document moved `columns` into a class - CAP-1's two counts diverging
+ * toward admitting a document the pool cannot hold. `any` false skips the class
+ * walk; an inline style is read regardless. @req CAP-1 @req UI-19 @req UI-52 */
+static bool node_or_class_states(const cost_ctx_t *cc, bool any, lumiv_t node,
+                                 bool (*pred)(lumiv_t))
+{
+    if (pred(node) || pred(lumiv_get(node, LUMIK_STYLE))) return true;
+    if (!any) return false;
+    if (any_class_named_by(cc, lumiv_get(node, LUMIK_CLASS), 0, pred)) return true;
+    LUMIV_FOREACH(patch, lumiv_get(node, LUMIK_WHEN))
+        if (lumiv_is_obj(patch) &&
+            any_class_named_by(cc, lumiv_get(patch, LUMIK_CLASS), 0, pred))
+            return true;
+    return false;
+}
+
 static bool any_class_states(lumiv_t styles, bool (*pred)(lumiv_t))
 {
     LUMIV_FOREACH(st, styles)
@@ -150,16 +150,24 @@ static bool any_class_states(lumiv_t styles, bool (*pred)(lumiv_t))
     return false;
 }
 
-static void cost_ctx_init(cost_ctx_t *cc, lumiv_t styles)
+/* A component's own classes count too: its body reads them. @req UI-69 */
+static bool any_component_class_states(lumiv_t doc, bool (*pred)(lumiv_t))
 {
-    cc->styles = styles;
-    cc->any_cols = any_class_states(styles, states_cols);
-    cc->any_wrap = any_class_states(styles, states_wrap);
+    LUMIV_FOREACH(comp, lumiv_get(doc, LUMIK_COMPONENTS))
+        if (any_class_states(lumiv_get(comp, LUMIK_CLASSES), pred)) return true;
+    return false;
+}
+
+static void cost_ctx_init(cost_ctx_t *cc, lumiv_t doc)
+{
+    cc->styles = lumiv_get(doc, LUMIK_CLASSES);
+    cc->any_cols = any_class_states(cc->styles, states_cols) || any_component_class_states(doc, states_cols);
+    cc->any_wrap = any_class_states(cc->styles, states_wrap) || any_component_class_states(doc, states_wrap);
 }
 
 static bool cost_cols(const cost_ctx_t *cc, lumiv_t node)
 {
-    return node_or_class_states(cc->styles, cc->any_cols, node, states_cols);
+    return node_or_class_states(cc, cc->any_cols, node, states_cols);
 }
 
 /* Whether a virtualised `each` could put more than one item on a line, in which
@@ -168,7 +176,7 @@ static bool cost_cols(const cost_ctx_t *cc, lumiv_t node)
  * patch under-charges.) @req UI-15 @req CAP-1 @req UI-19 */
 static bool each_may_wrap(const cost_ctx_t *cc, lumiv_t node)
 {
-    return node_or_class_states(cc->styles, cc->any_wrap, node, states_wrap);
+    return node_or_class_states(cc, cc->any_wrap, node, states_wrap);
 }
 
 /* One node's own widgets and bytes. A `button` or an `arc` carrying `text`
@@ -268,7 +276,7 @@ static size_t cost_doc(lumiv_t doc, const lumilang_scopes_t *t, int *nodes)
 {
     *nodes = 0;
     cost_ctx_t cc = { .t = t };
-    cost_ctx_init(&cc, lumiv_get(doc, LUMIK_CLASSES));
+    cost_ctx_init(&cc, doc);
     size_t bytes = LUMILANG_SCREEN_BYTES
                  + cost_walk(&cc, lumiv_get(doc, LUMIK_ROOT), nodes);
     LUMIV_FOREACH(l, lumiv_get(doc, LUMIK_LAYERS)) {

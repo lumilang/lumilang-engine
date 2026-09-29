@@ -14,7 +14,7 @@ import sys
 EXAMPLES = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(EXAMPLES))
 from _common import KNOB_TOUCH, main  # noqa: E402
-from _meter import CLASSES as METER_CLASSES, vu_meter  # noqa: E402
+from _meter import vu_meter  # noqa: E402
 
 F_LO, F_HI = -60, 10
 # `xf` runs -50 (A) to 50 (B). A: full up to the middle, fading out towards B; B the mirror.
@@ -28,7 +28,6 @@ K_FROM, K_TO = 270 - TRAVEL // 2, (270 + TRAVEL // 2) % 360
 CLASSES = {
     "strip": {"background_color": "surface_1", "border_radius": "1.5mm", "padding": "1mm"},
     "name": {"font": "label", "text_align": "center"},
-    **METER_CLASSES,
     "cap": {"background_color": "surface_3", "gradient_to": "surface_1", "gradient_direction": "to_bottom",
             "border_width": 1, "border_color": "outline", "border_radius": "1mm",
             "while": [{"state": "dragging", "border_color": "accent"}]},
