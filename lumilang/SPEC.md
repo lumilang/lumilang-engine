@@ -1403,7 +1403,7 @@ change. An `each` item's and a sheet's looks are drawn with the item or sheet.
   { "state": "pressed", "scale": { "to": 92, "duration": 0 }, "background_color": "surface_3",
     "duration": [80, 300], "min": 80 } ] }
 { "type": "image", "src": "fan", "alt": "Fan",
-  "while": [ { "$": "fan.on", "rotate": { "from": 0, "to": 360 }, "duration": 1000,
+  "while": [ { "$": "fan.on", "rotate": { "from": 0, "to": 360, "symmetry": 4 }, "duration": 1000,
                "timing_function": "linear", "repeat": -1, "alternate": false } ] }
 { "type": "box", "on": { "tap": { "emit": "b.go", "scale": 92, "duration": 120 } } }
 { "type": "row", "on": { "change": { "$": "page", "direction": "up", "background_color": "accent" } } }
@@ -1417,7 +1417,8 @@ way in and the way back apart (a plain number times both). `min` (ms) keeps a
 its way in has played if that is longer, so a 30 ms tap plays the whole press;
 the condition back inside it simply keeps it on, and a class that does not
 animate keeps nothing. A property may carry its own:
-`{"to": v, "from"?: v, "duration"?: ms, "timing_function"?: c}`, so a scale
+`{"to": v, "from"?: v, "duration"?: ms, "timing_function"?: c}` (a `rotate` also
+`"symmetry"?: N`, below), so a scale
 can snap while a colour fades. An entry with `repeat` plays passes instead of
 holding: an integer 1-100 plays that many, then holds where its last pass
 ended; `-1` plays for as long as its condition holds. `alternate` steers the
@@ -1427,7 +1428,15 @@ A pass runs from `from`, by default the look beneath, to `to`. A condition that
 drops mid-pass runs back to the start of that pass over the time it had run
 (with `[in, out]`, that share of `out`);
 one that holds again mid-way goes on forward from where it is, its count kept -
-no restart, no jump. The phase is counted from the tick the condition turned
+no restart, no jump. A turn from 0 to 360 unwinds visibly, so an author whose
+node looks the same every 360/N degrees (a four-bladed fan) declares
+`"symmetry": N` (an integer 2-12, `UI-67`) on a one-way loop (`repeat: -1`,
+`alternate: false`): when its condition drops it goes on the same way at the
+loop's own mean speed (`to - from` over one pass) and rests on the next step of
+360/N degrees, within one step's time - 250 ms for a four-fold fan at 1000 ms
+a turn - never running back; one that holds again mid-way goes on forward.
+Without it, and for a counted or held `rotate`, the run back above stands;
+`lumilangcheck` warns of a `symmetry` no entry reads. @req UI-67 The phase is counted from the tick the condition turned
 true and kept per node instance across a rebuild of the same document, so a
 rebuild neither restarts a loop nor jumps a look.
 

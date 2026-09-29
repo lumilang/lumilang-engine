@@ -418,6 +418,19 @@ def check_unknown_repeat(r, c):
         fail(f"unknown repeat: logged, and the look held: {got} {r.err.strip()[-160:]}")
 
 
+def check_finish_forward(r, fan, plain, drop):
+    """UI-67: dropped 350 ms into a turn (126 deg), a symmetric loop finishes its quarter forward, at rest in 150 ms;
+    the same loop undeclared is still running back at 200 ms, and a counted one too."""
+    sym = {"rotate": {"from": 0, "to": 360, "symmetry": 4}}
+    rest = r.png({**fan, "root": {**fan["root"], "children": [plain]}}, "--tick", 550).read_bytes()
+    for what, edit, rests in (("symmetric", sym, True), ("undeclared", {}, False), ("counted", {**sym, "repeat": 100}, False)):
+        turned = json.loads(json.dumps(fan))
+        turned["root"]["children"][0]["while"][0].update(edit)
+        at = r.png(turned, "--state", drop, "--step-ms", 350, "--tick", 550).read_bytes()
+        if (at == rest) != rests:
+            fail(f"rotate {what}: dropped 350 ms into a turn, at rest 200 ms on is {rests}")
+
+
 def check_transform(r):
     """`rotate` turns an image by its own rotation and a polygon through its points; a turn reaches past the box."""
     on = r.state("t-on", {"on": 1})
@@ -435,6 +448,7 @@ def check_transform(r):
     b = r.png({**fan, "root": {**fan["root"], "children": [plain]}}, "--tick", 1500)
     if not (a and b and a.read_bytes() == b.read_bytes()):
         fail("rotate on an image: once it stops the image is drawn fitted again, as the node without `while`")
+    check_finish_forward(r, fan, plain, drop)
     # #1165 review 2: a polygon with no `rotate` of its own turns without its corners clipped.
     tri = {"lumilang": 1, "id": "tri", "root": {"type": "col", "padding": "8mm", "children": [
         {"type": "polygon", "id": "p", "width": "16mm", "height": "16mm", "style": {"fill_color": "accent"},

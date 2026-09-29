@@ -7,6 +7,7 @@
       "expr": "on"
     },
     "spin": 0,
+    "spin_symmetry": 4,
     "note": {
       "expr": "on == 1",
       "then": "On",
@@ -68,7 +69,10 @@
                 "expr": "spin * on",
                 "rotate": {
                   "from": 0,
-                  "to": 360
+                  "to": 360,
+                  "symmetry": {
+                    "param": "spin_symmetry"
+                  }
                 },
                 "duration": 1500,
                 "timing_function": "linear",

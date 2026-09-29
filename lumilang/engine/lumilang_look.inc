@@ -30,8 +30,8 @@ typedef struct {
     uint32_t u0;                  /* a loop's phase in this property's own cycle, as its entry last stood */
     uint16_t ms_in, ms_out, ms_pass;  /* entering on top, leaving, one pass: 0 snaps and holds `to` */
     uint16_t back_ms;             /* how long its move back takes, set when its entry drops */
-    uint8_t lp, curve;
-    bool from_given, split;       /* split: `duration` [in, out] times its move back too */
+    uint8_t lp, curve, symmetry;  /* symmetry: a rotation that looks the same every 360/N degrees, 0 none (UI-67) */
+    bool from_given : 1, split : 1;   /* split: `duration` [in, out] times its move back too */
 } look_set_t;
 
 /* A repeating entry's passes: a count `u` ms into them, counted from `t0`; kept across a rebuild. */
@@ -520,6 +520,19 @@ static uint16_t look_move_ms(look_node_t *n, const look_track_t *t, int was, int
     return (uint16_t) ms;
 }
 
+/* A one-way loop of a symmetric turn ends forward, at its own mean speed, on the next step: the move draws what the run
+ * back would end on, a step early. Sets `from` to the equivalent angle `*ms` before `to`; false: not that loop. @req UI-67 */
+static bool look_finish(const look_node_t *n, int was, const look_set_t *s, lv_style_value_t *from, lv_style_value_t to, uint16_t *ms)
+{
+    const look_entry_t *en = &n->entry[was];
+    int32_t q = 3600 / (s->symmetry ? s->symmetry : 1), run = s->to.num - (s->from_given ? s->from.num : to.num);
+    if (!s->symmetry || en->repeat >= 0 || en->alternate || !s->ms_pass || !run) return false;
+    int32_t dir = run > 0 ? 1 : -1, rem = ((dir * (to.num - from->num)) % q + q) % q;
+    *ms = (uint16_t) LV_MIN(LV_MAX((uint32_t) rem * s->ms_pass / (uint32_t) (run * dir), rem ? 1u : 0u), 65535u);
+    from->num = to.num - dir * rem;
+    return true;
+}
+
 /* Entry `now_owner` has `t` now in place of `was`: a move from where it is. */
 static void look_retime(look_node_t *n, look_track_t *t, int was, int now_owner, uint32_t now)
 {
@@ -529,14 +542,15 @@ static void look_retime(look_node_t *n, look_track_t *t, int was, int now_owner,
     lv_style_value_t to = look_target(n, t->lp, now_owner, now);
     const look_set_t *s;
     uint16_t ms = look_move_ms(n, t, was, now_owner, to, now, &s);
-    if (!look_animates() || !ms || !s || look_same(t->lp, from, to)) {
+    bool finish = s && now_owner < was && look_finish(n, was, s, &from, to, &ms);
+    if (!ms || !s || !look_animates() || look_same(t->lp, from, to)) {
         t->flags &= (uint8_t) ~LT_TWEEN;
         return;
     }
     t->tw_from = from;
     t->tw_t0 = now;
     t->tw_ms = ms;
-    t->tw_curve = s->curve;
+    t->tw_curve = finish ? LUMILANG_CURVE_LINEAR : s->curve;
     t->flags |= LT_TWEEN;
 }
 
@@ -1061,6 +1075,9 @@ static look_set_t *look_set(ctx_t *c, look_entry_t *en, uint8_t lp, lumiv_t v, u
             s->ms_pass = s->ms_in;
         }
         s->curve = look_curve(lumiv_get(v, LUMIK_TIMING_FUNCTION), curve);
+        lumiv_t sym = lumiv_get(v, LUMIK_SYMMETRY);
+        if (lp == LP_ROTATE && lumiv_is_num(sym) && lumiv_dbl(sym) == (double) lumiv_int(sym, 0) && lumiv_int(sym, 0) >= 2 && lumiv_int(sym, 0) <= 12)
+            s->symmetry = (uint8_t) lumiv_int(sym, 0);
     }
     s->to = look_value(c, lp, to);
     return s;

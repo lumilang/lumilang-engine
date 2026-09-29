@@ -88,6 +88,12 @@ no-PSRAM esp32c3's 39,252 B low-water mark under another screen
 (`benchmarks/camera-fetch-qemu-esp32c3.yml`); no board has run an HA page on
 glass with its heap read, so that is the open figure.
 
+## 2.2.0
+
+- A `tile` with `spin: 1` that turns off finishes its turn forward and rests
+  within a quarter turn, as the four-bladed fan it is, instead of running
+  back (UI-67). `spin_symmetry` (default 4) names an icon's own N (2-12).
+
 ## 2.1.1
 
 - Touch, written down and held by `lumilang/test_ha_lib.py`; `light_card`'s

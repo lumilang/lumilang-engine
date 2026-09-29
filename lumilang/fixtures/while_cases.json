@@ -1516,5 +1516,180 @@
    "v": 1,
    "n": 0
   }
+ },
+ {
+  "name": "a one-way loop declares its icon symmetric: read",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "image",
+      "src": "play",
+      "alt": "p",
+      "while": [
+       {
+        "$": "on",
+        "rotate": {
+         "from": 0,
+         "to": 360,
+         "symmetry": 4
+        },
+        "duration": 1000,
+        "repeat": -1,
+        "alternate": false
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "ok",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "symmetry on a loop that runs there and back is never read",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "image",
+      "src": "play",
+      "alt": "p",
+      "while": [
+       {
+        "$": "on",
+        "rotate": {
+         "from": 0,
+         "to": 360,
+         "symmetry": 4
+        },
+        "duration": 1000,
+        "repeat": -1
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "warn",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "symmetry on a counted turn is never read",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "image",
+      "src": "play",
+      "alt": "p",
+      "while": [
+       {
+        "$": "on",
+        "rotate": {
+         "from": 0,
+         "to": 360,
+         "symmetry": 4
+        },
+        "duration": 1000,
+        "repeat": 3
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "warn",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "symmetry on a held turn is never read",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "image",
+      "src": "play",
+      "alt": "p",
+      "while": [
+       {
+        "$": "on",
+        "rotate": {
+         "to": 90,
+         "symmetry": 4
+        },
+        "duration": 1000
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "warn",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
+ },
+ {
+  "name": "symmetry is a step count of 2 to 12",
+  "doc": {
+   "lumilang": 1,
+   "id": "a",
+   "root": {
+    "type": "col",
+    "children": [
+     {
+      "type": "image",
+      "src": "play",
+      "alt": "p",
+      "while": [
+       {
+        "$": "on",
+        "rotate": {
+         "from": 0,
+         "to": 360,
+         "symmetry": 1
+        },
+        "duration": 1000,
+        "repeat": -1,
+        "alternate": false
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "expect": "schema",
+  "state": {
+   "on": 1,
+   "v": 1,
+   "n": 0
+  }
  }
 ]

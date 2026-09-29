@@ -16,7 +16,9 @@ Change's count belongs to the server, which this page plays.
   on the properties it names.
 - **Pulse and Spin.** `repeat: -1` plays for as long as the key holds: the
   bell's fill goes there and back, the fan turns one way with
-  `alternate: false`. Turn either off and it runs back from where it is.
+  `alternate: false`. Turn the bell off and it runs back from where it is;
+  the fan declares `symmetry: 4` (it looks the same every quarter turn), so
+  it goes on turning and rests within a quarter turn, 250 ms, never reversing.
 - **Hold.** `repeat: 3` plays three passes, then holds the green; the tap
   that drops it runs the look back, timed by the entry that is leaving.
 - **Change.** A tap carries a one-shot beside its emit: each key flashes
