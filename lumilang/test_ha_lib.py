@@ -15,6 +15,11 @@ included, so a round face shows fewer keys rather than smaller ones:
   consumer routes `more`, and every such tile in the gallery has a sheet its `<id>.more` opens;
 - no touch target holds another (TOUCH.md 2): a node with an `on` has none below it, in a
   component or a gallery page, so a press between a card's keys operates nothing;
+- every target is one of README's four kinds, with that kind's press look: a key or segment
+  (`surface_3`), a surface - a tile, a head, a picker row (`surface_2`), an icon circle (its
+  glyph at 90 %), or a slider; a label or an image is never one;
+- every slider is one model: one axis writing its key live, snapped to `step`, one verb on
+  release, a 7 mm cross size, and the same thumb - 1.5 mm of `fg`, `accent` while dragging;
 - a card is that sheet: a row of two or more controls (a key, a segment, anything with an
   `id`) among three or more parts wraps on a round face.
 
@@ -119,13 +124,73 @@ def opens_sheet(n):
     return isinstance(tap, dict) and (tap.get("emit") == "more" or "nav" in tap)
 
 
+def targets(root):
+    return (n for n in nodes(root) if acts(n))
+
+
+def label(n):
+    return n.get("id") or n.get("type")
+
+
 def check_nested(name, root, inner=acts):
     """No touch target holds another: the outer one would take every press between the inner ones."""
-    for n in nodes(root):
-        if acts(n):
-            held = [k.get("id") or k.get("type") for c in n.get("children", []) for k in nodes(c) if inner(k)]
-            if held:
-                fail(f"{name}: '{n.get('id') or n.get('type')}' is a touch target holding {held}")
+    for n in targets(root):
+        held = [label(k) for c in n.get("children", []) for k in nodes(c) if inner(k)]
+        if held:
+            fail(f"{name}: '{label(n)}' is a touch target holding {held}")
+
+
+THUMB = {"background_color": "fg", "border_radius": "0.75mm", "while": [{"state": "dragging", "background_color": "accent"}]}
+
+
+def press_looks(n, lib):
+    """Every `pressed` entry that reaches `n`: its classes' first, then its own and its style's."""
+    own = [*(n.get("while") or []), *((n.get("style") or {}).get("while") or [])]
+    looks = [*(e for c in classes(n) for e in lib["classes"].get(c, {}).get("while", [])), *own]
+    return [e for e in looks if e.get("state") == "pressed"]
+
+
+def target_kind(n, lib):
+    """Which of the four kinds a node with an `on` is, by the look a press gives it, or None."""
+    if "drag" in n:
+        return "slider"
+    grounds = {e.get("background_color") for e in press_looks(n, lib)}
+    if n.get("type") in ("row", "box") and grounds == {"surface_3"} and {"key", "seg"} & set(classes(n)):
+        return "key"
+    if n.get("type") in ("row", "box") and grounds == {"surface_2"}:
+        return "surface"
+    if "ico" in classes(n) and any(e.get("scale") == 90 for k in nodes(n) for e in press_looks(k, lib)):
+        return "icon"
+    return None
+
+
+def check_targets(name, root, lib):
+    """Every touch target is one of the four kinds, so the same action draws the same press."""
+    for n in (t for t in targets(root) if not target_kind(t, lib)):
+        fail(f"{name}: '{label(n)}' takes a finger but is no key, surface, icon or slider")
+
+
+def slider_axis(n):
+    """The one axis a slider drags, when it drags one with set, min, max and step, else None."""
+    axes = n["drag"]
+    axis, spec = next(iter(axes.items())) if len(axes) == 1 else (None, {})
+    return axis if axis in ("x", "y") and {"set", "min", "max", "step"} <= set(spec) else None
+
+
+def check_slider(name, n):
+    """A slider: one axis, live and snapped, one verb on release, 7 mm across, the shared thumb."""
+    axis = slider_axis(n)
+    if not axis:
+        fail(f"{name}: slider '{n.get('id')}' does not drag one axis with set, min, max and step")
+        return
+    if set(n.get("on") or {}) != {"drag_end"}:
+        fail(f"{name}: slider '{n.get('id')}' acts on {sorted(n.get('on') or {})}, not once on release")
+    across = n.get("height" if axis == "x" else "width")
+    if across != "fill" and (mm(across) or 0) < 7:
+        fail(f"{name}: slider '{n.get('id')}' is {across} across, under 7 mm")
+    along = "width" if axis == "x" else "height"
+    if sum(k.get(along) == "1.5mm" and k.get("style") == THUMB for k in n.get("children", [])) != 1:
+        fail(f"{name}: slider '{n.get('id')}' has no shared thumb (1.5 mm of fg, accent while dragging)")
 
 
 def check_aux(name, n, root):
@@ -136,13 +201,16 @@ def check_aux(name, n, root):
         fail(f"{name}: aux key '{n.get('id')}' hides with no tap to the entity's sheet to reach it")
 
 
-def check_component(name, d):
+def check_component(name, d, lib):
     root = d["root"]
     check_nested(name, root)
+    check_targets(name, root, lib)
     tile = "tile" in classes(root)
     if tile:
         check_tile_keys(name, root)
     for n in nodes(root):
+        if "drag" in n:
+            check_slider(name, n)
         check_keys(name, n)
         if not tile:
             check_card_row(name, n)
@@ -199,7 +267,7 @@ def main():
     check_key_class(lib)
     comps = components()
     for name, d in comps.items():
-        check_component(name, d)
+        check_component(name, d, lib)
     check_gallery_nesting(comps)
     check_gallery_routes({name for name, d in comps.items() if emits_more(d)})
     print(f"test_ha_lib: {'FAIL' if FAILS else 'ok'} - {len(comps)} components, {len(FAILS)} failure(s)")

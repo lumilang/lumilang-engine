@@ -70,7 +70,10 @@ and the button never fires. Symptom: the button highlights and nothing
 happens — reads as a broken handler, sends you into the plugin, the one place
 the fault is not. `lumilang.c` removes `LV_OBJ_FLAG_CLICKABLE` from every
 container and restores it only on nodes carrying `on`. Layout is invisible to
-input.
+input. Nor does a target hold another: a card with a hold around its keys lit
+under every press between them. A scrolling container takes presses only to
+scroll, so it is no node's `pressed` control. `lumilang/lib/ha/README.md`'s
+Touch is this rule for a library.
 
 ## 3. Leave a gap between adjacent targets
 

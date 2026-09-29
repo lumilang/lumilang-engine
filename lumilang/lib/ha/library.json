@@ -1,7 +1,7 @@
 {
   "lumilang": 1,
   "lib": "ha",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "needs": {
     "icons": [
       "mdi:alert",

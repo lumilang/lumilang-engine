@@ -70,6 +70,17 @@
                 "height": { "expr": "v * 1%" },
                 "at": { "x": 50, "y": { "expr": "100 - v / 2" } },
                 "style": { "background_color": { "param": "tone" }, "border_radius": "3mm" }
+              },
+              {
+                "type": "box",
+                "width": "fill",
+                "height": "1.5mm",
+                "at": { "x": 50, "y": { "expr": "100 - v" } },
+                "style": {
+                  "background_color": "fg",
+                  "border_radius": "0.75mm",
+                  "while": [{ "state": "dragging", "background_color": "accent" }]
+                }
               }
             ],
             "when": {

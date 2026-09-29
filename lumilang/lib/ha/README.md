@@ -27,13 +27,38 @@ A component reads its entity's state keys under its instance id (`<id>.on`,
   head opens it: no touch target holds another, so a press between a card's
   keys operates nothing.
 
+## Touch
+
+One model for every component, on top of `lumilang/TOUCH.md`:
+
+- **A target changes something.** Four kinds take a finger, nothing else:
+  a **key** or segment (`key`, `seg`) sends a verb or sets a value; a
+  **surface** is a tile whose one action is its own (toggle, run, its
+  sheet), a card's head (icon and name) opening the entity's sheet or card,
+  or a picker row; an **icon** circle toggles its entity (`ctl_slider`); a
+  **slider** drags. A label, an image, a readout or a card's ground takes
+  none, and a press between a card's keys does nothing.
+- **No target holds another**, and a scrolling list is no card's control,
+  so nothing lights under a finger that operates nothing.
+- **7 mm at least**: keys and segments by class, a head's `min_height`, a
+  slider's cross size.
+- **One press look a kind**: a key or segment darkens to `surface_3`, a
+  surface to `surface_2`, an icon's glyph scales to 90 %. Lit is `checked`:
+  the tone on a tile's circle, `accent_container` on a key.
+- **One slider**: a drag on one axis writes its key live, snapped to
+  `step` between `min` and `max`; the release sends one verb (`drag_end`);
+  the entity's reported state then replaces the value. A `surface_3` track
+  with a tone fill (or a hue, white or chart track) and one thumb, 1.5 mm
+  of `fg`, `accent` while dragging.
+
 ## What holds the library
 
 - `lumilanglib check lumilang/lib/ha --lib lumilang/lib`: schema, scope, examples.
 - `lumilang/test_ha_lib.py`: the round-face rule - keys and segments at 7 mm,
-  two keys a tile, `aux` behind the head's tap, card rows wrap, no touch
-  target inside another - and every aux tile in the gallery has a sheet its
-  `more` opens.
+  two keys a tile, `aux` behind the head's tap, card rows wrap - and Touch
+  above: no target inside another, each target one of the four kinds with
+  its press look, every slider the one model; every aux tile in the gallery
+  has a sheet its `more` opens.
 - `lumilang/test_ha_look.py`: display-fleet-ha docs/ux/look.md's on-glass
   acceptance (press feedback, no swap pairs, calm at rest, the still rule).
 - `tools/lumilangdump/test_ha_dump.py`: every gallery page on five boards, in
@@ -62,6 +87,11 @@ the 3.5" S3's 77,431 B free internal (`research/settings-scroll.md`) and a
 no-PSRAM esp32c3's 39,252 B low-water mark under another screen
 (`benchmarks/camera-fetch-qemu-esp32c3.yml`); no board has run an HA page on
 glass with its heap read, so that is the open figure.
+
+## 2.1.1
+
+- Touch, written down and held by `lumilang/test_ha_lib.py`; `light_card`'s
+  column and `history_view`'s chart get the shared slider thumb.
 
 ## 2.1.0
 

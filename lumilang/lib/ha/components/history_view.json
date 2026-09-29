@@ -107,10 +107,14 @@
               },
               {
                 "type": "box",
-                "width": 2,
+                "width": "1.5mm",
                 "height": "fill",
                 "at": { "x": { "expr": "hour * 6.25 + 3" }, "y": 50 },
-                "style": { "background_color": "fg" }
+                "style": {
+                  "background_color": "fg",
+                  "border_radius": "0.75mm",
+                  "while": [{ "state": "dragging", "background_color": "accent" }]
+                }
               }
             ]
           },
