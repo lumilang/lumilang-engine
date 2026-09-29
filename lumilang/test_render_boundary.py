@@ -361,6 +361,8 @@ BENCHMARK = [
     "panel/test/lvglcmp/cmp_tree.c",
     "panel/test/lvglcmp/arm_lumilang.c",
     "panel/test/lvglcmp/arm_raw.c",
+    # Measures nothing, but by the same argument: LVGL as patched (panel/main/patches/lvgl/) is its subject.
+    "panel/test/test_lvgl_patches.c",
 ]
 
 # --- the ratchet -----------------------------------------------------------
