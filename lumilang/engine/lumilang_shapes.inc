@@ -33,21 +33,20 @@ typedef struct { uint16_t h; lumiexpr_t e; } shapes_expr_t;
 /* A group reading `tick` eases a named value itself off lv_tick: an lv_anim slot retargeted every frame drifts. @req UI-59 */
 typedef struct { float from, to; uint32_t start, last_ms, ms; uint16_t interval; uint8_t curve; bool self, seeded; } shapes_ease_t;
 
+/* One named value of the group's `binding`: the node, its name, its value this update and its ease. */
+typedef struct { double v; shapes_ease_t ease; const char *name; uint16_t h; uint8_t len; } shapes_bind_t;
+
 struct shapes_s {
     lv_obj_t *obj;
     const luminode_doc_t *doc, *state;   /* `state`: the build's, read only until this is the screen's document */
     uint16_t node, last;              /* the group and its subtree's last handle */
-    uint8_t n, n_bind, n_expr, cap_expr;
+    uint8_t n, n_bind, cap_bind, n_expr, cap_expr;
     bool tick, pending, child_eased, active[N_CLASSES];
     uint16_t scope;                   /* the component scope it was built in, UI-58: in padding */
     struct shapes_s *next;            /* the groups an ease frame moved, updated once at refresh start */
     int32_t lay_w, lay_h;
     lv_color_t outline;
-    uint16_t bind[LUMILANG_SHAPES_BINDINGS];
-    const char *bind_name[LUMILANG_SHAPES_BINDINGS];
-    uint8_t bind_len[LUMILANG_SHAPES_BINDINGS];
-    double bind_v[LUMILANG_SHAPES_BINDINGS];
-    shapes_ease_t ease[LUMILANG_SHAPES_BINDINGS];
+    shapes_bind_t *bind;              /* cap_bind slots, in this block after sh[] */
     shapes_expr_t *expr;
     shape_t sh[];
 };
@@ -56,8 +55,8 @@ typedef struct shapes_s shapes_t;
 static bool shapes_bind_lookup(const shapes_t *g, const char *name, unsigned len, double *v)
 {
     for (uint8_t k = 0; k < g->n_bind; k++) {
-        if (g->bind_len[k] == len && !memcmp(g->bind_name[k], name, len)) {
-            *v = g->bind_v[k];
+        if (g->bind[k].len == len && !memcmp(g->bind[k].name, name, len)) {
+            *v = g->bind[k].v;
             return true;
         }
     }
@@ -394,21 +393,22 @@ static bool shapes_bindings(ctx_t *c, shapes_t *g)
     bool moved = false;
     c->group_own = true;
     for (uint8_t k = 0; k < g->n_bind; k++) {
-        lumiv_t v = lumiv_val(lumiv_at_scope(g->doc, g->bind[k], g->scope));   /* a param binding reads its value */
+        shapes_bind_t *b = &g->bind[k];
+        lumiv_t v = lumiv_val(lumiv_at_scope(g->doc, b->h, g->scope));   /* a param binding reads its value */
         double raw = 0.0;
         lumiv_t n = lumiv_is_expr_binding(v) ? lumiv_none() : bound(c, v);
         bool ok = lumiv_is_expr_binding(v) ? expr_binding_eval(c, v, 0, 0, &raw, NULL) : lumiv_is_num(n);
         if (lumiv_is_num(n)) raw = lumiv_dbl(n);
         if (!ok) raw = lumiv_int(lumiv_get(v, LUMIK_MIN), 0);
         double now = raw;
-        if (g->ease[k].self) {
-            now = shapes_eased(&g->ease[k], lumiv_get(v, LUMIK_EASE), raw, c->tick);
+        if (b->ease.self) {
+            now = shapes_eased(&b->ease, lumiv_get(v, LUMIK_EASE), raw, c->tick);
         } else if (lumiv_eased(v)) {
             shapes_track(c, v, raw);
             now = ease_live(v.h, ease_of(v, 0), raw);
         }
-        moved |= now != g->bind_v[k];
-        g->bind_v[k] = now;
+        moved |= now != b->v;
+        b->v = now;
     }
     c->group_own = false;
     return moved;
@@ -487,7 +487,7 @@ static bool shapes_feeds(lv_obj_t *o, uint16_t binding, uint16_t scope)
     shapes_t *g = shapes_of(o);
     if (!g || binding <= g->node || binding > g->last || scope != LUMIS_INDEX(g->scope)) return false;
     bool named = false;
-    for (uint8_t k = 0; k < g->n_bind; k++) named |= g->bind[k] == binding;
+    for (uint8_t k = 0; k < g->n_bind; k++) named |= g->bind[k].h == binding;
     g->child_eased |= !named;
     return true;
 }
@@ -676,9 +676,12 @@ static void shapes_children(ctx_t *c, shapes_t *g, lumiv_t kids)
 
 static shapes_t *shapes_new(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
-    unsigned n = shapes_count(lumiv_get(node, LUMIK_CHILDREN)), nx = c->scopes ? 0u : expr_count(node);   /* shared, UI-58 */
+    unsigned n = shapes_count(lumiv_get(node, LUMIK_CHILDREN)), nx = c->scopes ? 0u : expr_count(node), nb = 0;   /* shared, UI-58 */
     if (nx > UINT8_MAX) nx = UINT8_MAX;
-    shapes_t *g = calloc(1, sizeof *g + n * sizeof g->sh[0]);
+    LUMIV_FOREACH(b, lumiv_get(node, LUMIK_BINDING)) if (nb < LUMILANG_SHAPES_BINDINGS) nb++;
+    size_t at = sizeof(shapes_t) + n * sizeof(shape_t), al = _Alignof(shapes_bind_t);
+    at = (at + al - 1) / al * al;
+    shapes_t *g = calloc(1, at + nb * sizeof(shapes_bind_t));
     shapes_expr_t *x = nx ? calloc(nx, sizeof *x) : NULL;
     if (!g || (nx && !x)) {
         free(g);
@@ -689,7 +692,8 @@ static shapes_t *shapes_new(ctx_t *c, lv_obj_t *o, lumiv_t node)
     }
     *g = (shapes_t) { .obj = o, .doc = c->doc, .state = c->state.d, .node = node.h,
                       .last = subtree_last(node), .lay_w = -1, .lay_h = -1, .expr = x,
-                      .cap_expr = (uint8_t) nx, .outline = lumilang_token("outline"), .scope = node.s };
+                      .cap_expr = (uint8_t) nx, .outline = lumilang_token("outline"), .scope = node.s,
+                      .bind = (shapes_bind_t *) ((char *) g + at), .cap_bind = (uint8_t) nb };
     memcpy(g->active, c->active, sizeof g->active);
     return g;
 }
@@ -724,15 +728,13 @@ static void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_t node)
     LUMIV_FOREACH(b, lumiv_get(node, LUMIK_BINDING)) {
         unsigned len = 0;
         const char *name = luminode_key_span(b.d, b.h, &len);
-        if (name && len <= UINT8_MAX && g->n_bind < LUMILANG_SHAPES_BINDINGS) {
-            g->bind_name[g->n_bind] = name;
-            g->bind_len[g->n_bind] = (uint8_t) len;
-            g->bind[g->n_bind++] = b.h;
-        }
+        if (name && len <= UINT8_MAX && g->n_bind < g->cap_bind)
+            g->bind[g->n_bind++] = (shapes_bind_t) { .name = name, .len = (uint8_t) len, .h = b.h };
         shapes_compile(g, lumiv_val(b), &reads);
     }
     g->tick = subtree_reads_tick(node);
-    for (uint8_t k = 0; k < g->n_bind; k++) g->ease[k].self = shapes_eases_itself(g, lumiv_val(lumiv_at_scope(g->doc, g->bind[k], g->scope)));
+    for (shapes_bind_t *b = g->bind; b < g->bind + g->n_bind; b++)
+        b->ease.self = shapes_eases_itself(g, lumiv_val(lumiv_at_scope(g->doc, b->h, g->scope)));
     const shapes_t *outer = c->shapes;
     uint32_t tick = c->tick;
     c->shapes = g;
