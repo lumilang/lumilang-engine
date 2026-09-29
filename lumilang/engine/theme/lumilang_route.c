@@ -1,3 +1,4 @@
+/* The connector router, twinned with lumilang/route.py; lumilang_route.h says what it does. */
 #include "theme/lumilang_route.h"
 
 #include <string.h>

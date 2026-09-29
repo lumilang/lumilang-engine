@@ -1,0 +1,115 @@
+# panel/main — the lumilang renderer's files
+
+Each line: what the file owns; after "not", what it must not. A file that
+carries several scopes is written as it is, one line per scope, marked
+`mixed: split pending` — a record, not an endorsement. Paths are relative to
+this directory. Order is `lumilang.c`'s include order.
+`python3 tools/treecheck.py check` fails on an unlisted file, an entry
+whose file is gone, a file with no header comment, or an order that has
+drifted from `lumilang.c`'s includes. Change a file's scope, add or remove one:
+edit its entry in the same commit.
+
+## How the parts relate
+
+- `lumilang.c` is one translation unit: the `.inc` parts are `#include`d in
+  dependency order (a part uses only earlier ones), `lumilang.c`'s own entry
+  points come after them, `lumilang_motion.inc` mid-file, `lumilang_drag.inc` last.
+- A document goes `luminode` (parse) → `lumilang_expand`/`lumilang_scope` (components)
+  → `lumilang_build` (widgets) → the patch pass in `lumilang.c` (state to widgets);
+  `lumilang_look`, `lumilang_trigger`, `lumilang_motion`, `lumilang_drag` animate what it built.
+- `theme/` and `generated/` are separate translation units, pure C that a
+  host probe can call; the amalgamation reaches them through headers only.
+- lwjson is fetched (`deps/lwjson.json`, REG-7), never committed; only `luminode.c` calls it.
+- Callers outside this list: `plug_view.c`, `plug_doc.c`, `ctrl_channel.c`, `sim_control.c`.
+
+## Files
+
+- `lumilang.c` — mixed: split pending
+  - document parse, fingerprint, adoption, retained and given state
+  - screen build/replace and sheet slots: the `lumilang_render*` entry points
+  - the patch pass: a state change walked into widgets (`patch_*`, `fast_patch`)
+  - retheme (`recolour_*`)
+  - test-only `lumilang_*_debug` counters
+- `lumilang.h` — the public surface of the renderer and nothing internal; not a declaration only `lumilang.c` needs.
+- `lumilang_internal.h` — types shared by the parts (`lumiv_t`, `ctx_t`, patch-entry and scope types, `LUMILOG`); not public API.
+- `generated/lumilang_tables.h` — generated key/class tables; not edited by hand (`tools/lumilanggen.py`).
+- `lumilang_scope.inc` — component scopes: reading a name through an instance's scope; not writing instances out (`lumilang_expand.inc`).
+- `lumilang_theme.inc` — mixed: split pending
+  - colour token, font role, display scale
+  - per-device seed and its random source
+  - stragglers: JSON escape, touch-down probe
+- `lumilang_prop.inc` — mixed: split pending
+  - property lookup: size-class cascade, `P()`, `bound()`, `truthy()`
+  - the table a state change is patched from (`fp_*`)
+  - animation runner and curve choice (`anim_run`, `anim_path_of`)
+- `lumilang_layout.inc` — mixed: split pending
+  - lengths and mm, flex, grid tracks and cells, scroll limit
+  - display shape and dpi settings
+- `lumilang_expr.inc` — the expression evaluator `lumilang_expr.h` describes; not property lookup or any widget.
+- `lumilang_line_geom.inc` — mixed: split pending
+  - the shared pool of compiled point expressions
+  - a `line`'s points, box and projection
+  - point-expression desugar, classify and apply
+- `lumilang_dial.inc` — arc sweep, scale ticks and needle placement; not painting a line.
+- `lumilang_flow.inc` — `flow` particles along a line; not the line's own stroke.
+- `lumilang_route.inc` — glue between routed lines and `theme/lumilang_route.c`; not the router itself.
+- `lumilang_line_draw.inc` — mixed: split pending
+  - a line's repaint, frame hook, settle, trend push and free
+  - fill and stroke pixels, clipping, line style
+- `lumilang_style.inc` — mixed: split pending
+  - what a style class paints onto a widget
+  - style-refresh batching a build runs inside
+- `lumilang_action.inc` — mixed: split pending
+  - the LVGL callbacks a verb becomes; emit and value callbacks; swipes
+  - the names arena ids, notes and verbs are copied into
+- `lumilang_trigger.inc` — mixed: split pending
+  - fade-through of picked content (`pick`, swap)
+  - the clock every look runs on and `lumilang_look.inc`'s build hooks
+- `lumilang_look.inc` — `while` looks layered in list order and `on` motions; not a style class or the drag gesture.
+- `lumilang_virt.inc` — a container bound to a list realises only its viewport; not a static `each`.
+- `lumilang_build.inc` — mixed: split pending
+  - one widget per node: children, `each`, `repeat`
+  - size, `at` and cell placement
+  - `line`, `scale`, needle and ticks construction
+  - label and text construction
+  - transitions, reveal, ambient motion and press motion
+- `lumilang_shapes.inc` — a `shapes` group drawing its children itself; not a `line`.
+- `lumilang_image.inc` — the `image` node: blocks, inline and built-in images, tint; not a look's image fit.
+- `lumilang_screen.inc` — mixed: split pending
+  - size classes a resolution resolves to; what survives a screen replacement
+  - screen chrome settings: safe and bar inset, nav mode, last report
+- `lumilang_layer.inc` — a document's overlays: sheet and scrim on the top layer; not a screen.
+- `lumilang_budget.inc` — what a document costs before it is built and what an over-budget pool does; not building.
+- `lumilang_expand.inc` — components written out per instance before anything reads the tree; not scope reads.
+- `lumilang_motion.inc` — eased bindings and animated values (ease slots); not looks.
+- `lumilang_drag.inc` — mixed: split pending
+  - the drag gesture and its grab zones
+  - local state (`s_local`): values written on the device
+  - the `set` action
+- `lumilang_drag_math.h` — a drag's arithmetic and a grab area's, LVGL-free; not gesture state.
+- `lumilang_expr.h` — the expression evaluator's public API and ownership rule; not its opcodes.
+- `lumilang_dump.c` — the widget tree as one JSON line per widget; not rendering.
+- `lumilang_dump.h` — the dump's interface; not widget reads of its own.
+- `lumilang_caps.h` — generated capability list (`tools/lumilangcaps.py`); not edited by hand.
+- `lumilang_msgs.h` — generated log-message table (`tools/lumilanglog.py`); not edited by hand.
+- `luminode.h` — the flat node array, string pool and stream-parser API; not rendering.
+- `luminode.c` — lwjson's stream to node array, with the limits lwjson lacks (SEC-7); not the renderer's meaning of a node.
+- `luminode_merge.c` — a document written back as JSON and two merged; not parsing, linked only where `plug_doc.c` is.
+- `luminode_depth_probe.c` — a host test main over the parser's depth counter; not shipped.
+- `generated/lumilang_ids.h` — generated key and value ids (`tools/lumilanggen.py`); not edited by hand.
+- `generated/lumilang_value.c` — generated value lookup; not edited by hand.
+- `generated/lumilang_words.c` — generated word tables; not edited by hand.
+- `theme/lumilang_theme.h` — the token model's interface and its reason; not LVGL.
+- `theme/lumilang_theme.c` — token to colour derivation for a display class; not fonts or motion.
+- `theme/lumilang_theme_data.h` — generated numbers behind the tokens (`lumilang/theme.py header`); not edited by hand.
+- `theme/lumilang_theme_probe.c` — host test main over `lumilang_theme.c`; not shipped.
+- `theme/lumilang_fonts.h` — the faces this build carries and the six roles; not glyph data.
+- `theme/lumilang_fonts.c` — generated face tables each with a fallback; not role choice.
+- `theme/lumilang_motion.h` — the motion model: timing and curve by role and class, no LVGL; not an animation.
+- `theme/lumilang_motion.c` — motion derivation over the data table; not LVGL animation.
+- `theme/lumilang_motion_data.h` — generated numbers behind motion (`lumilang/motion.py header`); not edited by hand.
+- `theme/lumilang_motion_probe.c` — host test main over `lumilang_motion.c`; not shipped.
+- `theme/lumilang_route.h` — the connector router's interface, rectangles in and polylines out; not LVGL.
+- `theme/lumilang_route.c` — the router, twinned with `lumilang/route.py`; not the glue that reads anchors.
+- `theme/lumilang_route_data.h` — generated numbers behind the router (`lumilang/route.py header`); not edited by hand.
+- `theme/lumilang_route_probe.c` — host test main over `lumilang_route.c`; not shipped.

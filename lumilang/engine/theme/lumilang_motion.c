@@ -1,3 +1,4 @@
+/* The motion model's derivation over lumilang_motion_data.h; no LVGL. */
 #include "theme/lumilang_motion.h"
 
 #include <string.h>
