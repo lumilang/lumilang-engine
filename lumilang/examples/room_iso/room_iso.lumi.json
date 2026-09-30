@@ -1,0 +1,951 @@
+{
+  "lumilang": 1,
+  "id": "room_iso",
+  "classes": {
+    "hit": {
+      "background_color": "fg",
+      "background_opacity": 0,
+      "border_width": 0,
+      "border_radius": "1.5mm",
+      "while": [{ "state": "pressed", "background_opacity": 16, "duration": [0, 120] }]
+    },
+    "sky_day": { "fill_color": "cool" },
+    "sky_night": { "fill_color": "bg" },
+    "lamp_on": { "fill_color": "light" },
+    "shade_off": { "fill_color": "surface_3" },
+    "screen_on": { "fill_color": "accent" },
+    "screen_off": { "fill_color": "bg" }
+  },
+  "root": {
+    "type": "row",
+    "width": "fill",
+    "height": "fill",
+    "padding": "1.5mm",
+    "gap": "2mm",
+    "align": "center",
+    "justify": "center",
+    "when": { "round": { "padding": 0 } },
+    "children": [
+      {
+        "type": "box",
+        "id": "room",
+        "width": "70%",
+        "height": "100%",
+        "padding": 0,
+        "when": {
+          "compact": { "width": "79%", "height": "100%" },
+          "wide": { "width": "64%", "height": "100%" },
+          "round": { "width": "90%", "height": "83%" }
+        },
+        "children": [
+          {
+            "type": "shapes",
+            "width": "100%",
+            "height": "100%",
+            "binding": {
+              "drop": { "expr": "100 - blind.position", "ease": {} },
+              "dim": { "expr": "(35 + ceiling.level * 0.65) / 100", "ease": {} }
+            },
+            "children": [
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "surface_1"
+                },
+                "points": [[1, 28], [3, 29], [3, 70], [50, 95], [50, 99], [1, 72]]
+              },
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "surface_2"
+                },
+                "points": [[99, 28], [97, 29], [97, 70], [50, 95], [50, 99], [99, 72]]
+              },
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "surface_2"
+                },
+                "points": [[50, 44], [50, 3], [3, 29], [3, 70]]
+              },
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "surface_1"
+                },
+                "points": [[50, 44], [50, 3], [97, 29], [97, 70]]
+              },
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "surface_3"
+                },
+                "points": [[50, 44], [97, 70], [50, 95], [3, 70]]
+              },
+              {
+                "type": "polygon",
+                "style": { "stroke_color": "outline", "stroke_width": 1, "fill_color": "outline" },
+                "points": [[1, 28], [50, 1], [99, 28], [97, 29], [50, 3], [3, 29]]
+              },
+              {
+                "type": "box",
+                "at": [76, 32],
+                "hidden": { "$": "ceiling.on", "eq": 0 },
+                "width": { "expr": "24.4 * dim * 1%" },
+                "height": { "expr": "26.4 * dim * 1%" },
+                "style": {
+                  "background_color": "light",
+                  "background_opacity": 11,
+                  "border_radius": 256,
+                  "border_width": 0
+                }
+              },
+              {
+                "type": "box",
+                "at": [29, 30],
+                "hidden": { "$": "ceiling.on", "eq": 0 },
+                "width": { "expr": "24.4 * dim * 1%" },
+                "height": { "expr": "26.4 * dim * 1%" },
+                "style": {
+                  "background_color": "light",
+                  "background_opacity": 11,
+                  "border_radius": 256,
+                  "border_width": 0
+                }
+              },
+              {
+                "type": "box",
+                "at": [76, 32],
+                "hidden": { "$": "ceiling.on", "eq": 0 },
+                "width": { "expr": "16.9 * dim * 1%" },
+                "height": { "expr": "18.3 * dim * 1%" },
+                "style": {
+                  "background_color": "light",
+                  "background_opacity": 11,
+                  "border_radius": 256,
+                  "border_width": 0
+                }
+              },
+              {
+                "type": "box",
+                "at": [29, 30],
+                "hidden": { "$": "ceiling.on", "eq": 0 },
+                "width": { "expr": "16.9 * dim * 1%" },
+                "height": { "expr": "18.3 * dim * 1%" },
+                "style": {
+                  "background_color": "light",
+                  "background_opacity": 11,
+                  "border_radius": 256,
+                  "border_width": 0
+                }
+              },
+              {
+                "type": "box",
+                "at": [76, 32],
+                "hidden": { "$": "ceiling.on", "eq": 0 },
+                "width": { "expr": "9.4 * dim * 1%" },
+                "height": { "expr": "10.1 * dim * 1%" },
+                "style": {
+                  "background_color": "light",
+                  "background_opacity": 11,
+                  "border_radius": 256,
+                  "border_width": 0
+                }
+              },
+              {
+                "type": "box",
+                "at": [29, 30],
+                "hidden": { "$": "ceiling.on", "eq": 0 },
+                "width": { "expr": "9.4 * dim * 1%" },
+                "height": { "expr": "10.1 * dim * 1%" },
+                "style": {
+                  "background_color": "light",
+                  "background_opacity": 11,
+                  "border_radius": 256,
+                  "border_width": 0
+                }
+              },
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "surface_2"
+                },
+                "points": [[55, 58], [75, 70], [55, 81], [34, 70]]
+              },
+              {
+                "type": "box",
+                "at": [55, 70],
+                "hidden": { "$": "ceiling.on", "eq": 0 },
+                "width": { "expr": "31.9 * dim * 1%" },
+                "height": { "expr": "17.2 * dim * 1%" },
+                "style": {
+                  "background_color": "light",
+                  "background_opacity": 11,
+                  "border_radius": 256,
+                  "border_width": 0
+                }
+              },
+              {
+                "type": "box",
+                "at": [55, 70],
+                "hidden": { "$": "ceiling.on", "eq": 0 },
+                "width": { "expr": "22.6 * dim * 1%" },
+                "height": { "expr": "12.2 * dim * 1%" },
+                "style": {
+                  "background_color": "light",
+                  "background_opacity": 11,
+                  "border_radius": 256,
+                  "border_width": 0
+                }
+              },
+              {
+                "type": "box",
+                "at": [55, 70],
+                "hidden": { "$": "ceiling.on", "eq": 0 },
+                "width": { "expr": "13.3 * dim * 1%" },
+                "height": { "expr": "7.2 * dim * 1%" },
+                "style": {
+                  "background_color": "light",
+                  "background_opacity": 11,
+                  "border_radius": 256,
+                  "border_width": 0
+                }
+              },
+              {
+                "type": "box",
+                "at": [42, 87],
+                "hidden": { "$": "lamp.on", "eq": 0 },
+                "width": { "expr": "17.3 * 1%" },
+                "height": { "expr": "9.3 * 1%" },
+                "style": {
+                  "background_color": "light",
+                  "background_opacity": 11,
+                  "border_radius": 256,
+                  "border_width": 0
+                }
+              },
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "surface_3"
+                },
+                "points": [[15, 64], [15, 3], [92, 31], [92, 92]],
+                "at": [82, 39],
+                "width": "24%",
+                "height": "36%"
+              },
+              {
+                "type": "polygon",
+                "class": [{ "$": "sun.up", "eq": 1, "then": "sky_day", "else": "sky_night" }],
+                "style": { "stroke_color": "outline", "stroke_width": 1 },
+                "points": [[18, 62], [18, 7], [89, 32], [89, 87]],
+                "at": [82, 39],
+                "width": "24%",
+                "height": "36%"
+              },
+              {
+                "type": "line",
+                "style": { "stroke_color": "surface_3", "stroke_width": 2 },
+                "points": [[54, 75], [54, 20]],
+                "at": [82, 39],
+                "width": "24%",
+                "height": "36%"
+              },
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "surface_1"
+                },
+                "points": [[4, 66], [86, 96], [86, 98], [4, 68]],
+                "at": [82, 39],
+                "width": "24%",
+                "height": "36%"
+              },
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "surface_2"
+                },
+                "points": [[95, 92], [86, 96], [86, 98], [95, 94]],
+                "at": [82, 39],
+                "width": "24%",
+                "height": "36%"
+              },
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "surface_3"
+                },
+                "points": [[13, 63], [95, 92], [86, 96], [4, 66]],
+                "at": [82, 39],
+                "width": "24%",
+                "height": "36%"
+              },
+              {
+                "type": "polygon",
+                "points": [
+                  [2, 2],
+                  [96, 32],
+                  { "x": 96, "y": { "expr": "32 + drop * 0.6614" } },
+                  { "x": 2, "y": { "expr": "2 + drop * 0.6614" } }
+                ],
+                "style": { "fill_color": "shade" },
+                "at": [83, 38],
+                "width": "18%",
+                "height": "30%"
+              },
+              {
+                "type": "line",
+                "points": [
+                  { "x": 96, "y": { "expr": "32 + drop * 0.1654" } },
+                  { "x": 2, "y": { "expr": "2 + drop * 0.1654" } }
+                ],
+                "style": { "stroke_color": "bg", "stroke_width": 1 },
+                "at": [83, 38],
+                "width": "18%",
+                "height": "30%"
+              },
+              {
+                "type": "line",
+                "points": [
+                  { "x": 96, "y": { "expr": "32 + drop * 0.3307" } },
+                  { "x": 2, "y": { "expr": "2 + drop * 0.3307" } }
+                ],
+                "style": { "stroke_color": "bg", "stroke_width": 1 },
+                "at": [83, 38],
+                "width": "18%",
+                "height": "30%"
+              },
+              {
+                "type": "line",
+                "points": [
+                  { "x": 96, "y": { "expr": "32 + drop * 0.4961" } },
+                  { "x": 2, "y": { "expr": "2 + drop * 0.4961" } }
+                ],
+                "style": { "stroke_color": "bg", "stroke_width": 1 },
+                "at": [83, 38],
+                "width": "18%",
+                "height": "30%"
+              },
+              {
+                "type": "line",
+                "points": [
+                  { "x": 96, "y": { "expr": "32 + drop * 0.6614" } },
+                  { "x": 2, "y": { "expr": "2 + drop * 0.6614" } }
+                ],
+                "style": { "stroke_color": "bg", "stroke_width": "0.5mm" },
+                "at": [83, 38],
+                "width": "18%",
+                "height": "30%"
+              },
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "surface_1"
+                },
+                "points": [[3, 11], [92, 80], [92, 92], [3, 24]],
+                "at": [82, 28],
+                "width": "20%",
+                "height": "14%"
+              },
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "surface_2"
+                },
+                "points": [[99, 74], [92, 80], [92, 92], [99, 87]],
+                "at": [82, 28],
+                "width": "20%",
+                "height": "14%"
+              },
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "surface_3"
+                },
+                "points": [[10, 6], [99, 74], [92, 80], [3, 11]],
+                "at": [82, 28],
+                "width": "20%",
+                "height": "14%"
+              },
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "surface_1"
+                },
+                "points": [[2, 50], [23, 64], [23, 93], [2, 79]],
+                "at": [22, 60],
+                "width": "28%",
+                "height": "22%"
+              },
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "surface_2"
+                },
+                "points": [[93, 16], [23, 64], [23, 93], [93, 45]],
+                "at": [22, 60],
+                "width": "28%",
+                "height": "22%"
+              },
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "surface_3"
+                },
+                "points": [[73, 2], [93, 16], [23, 64], [2, 50]],
+                "at": [22, 60],
+                "width": "28%",
+                "height": "22%"
+              },
+              {
+                "type": "polygon",
+                "style": { "stroke_color": "outline", "stroke_width": 1, "fill_color": "outline" },
+                "points": [[2, 43], [5, 44], [5, 100], [2, 98]],
+                "at": [19, 39],
+                "width": "20%",
+                "height": "24%"
+              },
+              {
+                "type": "polygon",
+                "style": { "stroke_color": "outline", "stroke_width": 1, "fill_color": "outline" },
+                "points": [[96, 3], [5, 44], [5, 100], [96, 59]],
+                "at": [19, 39],
+                "width": "20%",
+                "height": "24%"
+              },
+              {
+                "type": "polygon",
+                "style": { "stroke_color": "outline", "stroke_width": 1, "fill_color": "outline" },
+                "points": [[93, 1], [96, 3], [5, 44], [2, 43]],
+                "at": [19, 39],
+                "width": "20%",
+                "height": "24%"
+              },
+              {
+                "type": "polygon",
+                "class": [
+                  { "$": "tv.playing", "eq": 1, "then": "screen_on", "else": "screen_off" }
+                ],
+                "style": { "stroke_color": "outline", "stroke_width": 1 },
+                "points": [[93, 56], [93, 8], [8, 46], [8, 95]],
+                "at": [19, 39],
+                "width": "20%",
+                "height": "24%"
+              },
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "surface_1"
+                },
+                "points": [[67, 7], [92, 23], [92, 55], [67, 38]],
+                "at": [63, 79],
+                "width": "32%",
+                "height": "26%"
+              },
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "surface_2"
+                },
+                "points": [[99, 18], [92, 23], [92, 55], [99, 50]],
+                "at": [63, 79],
+                "width": "32%",
+                "height": "26%"
+              },
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "accent_container"
+                },
+                "points": [[74, 2], [99, 18], [92, 23], [67, 7]],
+                "at": [63, 79],
+                "width": "32%",
+                "height": "26%"
+              },
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "surface_1"
+                },
+                "points": [[8, 59], [24, 70], [24, 88], [8, 77]],
+                "at": [63, 79],
+                "width": "32%",
+                "height": "26%"
+              },
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "surface_2"
+                },
+                "points": [[83, 31], [24, 70], [24, 88], [83, 49]],
+                "at": [63, 79],
+                "width": "32%",
+                "height": "26%"
+              },
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "accent_container"
+                },
+                "points": [[67, 20], [83, 31], [24, 70], [8, 59]],
+                "at": [63, 79],
+                "width": "32%",
+                "height": "26%"
+              },
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "surface_1"
+                },
+                "points": [[24, 45], [33, 51], [33, 94], [24, 88]],
+                "at": [63, 79],
+                "width": "32%",
+                "height": "26%"
+              },
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "surface_2"
+                },
+                "points": [[92, 12], [33, 51], [33, 94], [92, 55]],
+                "at": [63, 79],
+                "width": "32%",
+                "height": "26%"
+              },
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "accent_container"
+                },
+                "points": [[83, 6], [92, 12], [33, 51], [24, 45]],
+                "at": [63, 79],
+                "width": "32%",
+                "height": "26%"
+              },
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "surface_1"
+                },
+                "points": [[1, 50], [26, 67], [26, 98], [1, 82]],
+                "at": [63, 79],
+                "width": "32%",
+                "height": "26%"
+              },
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "surface_2"
+                },
+                "points": [[33, 62], [26, 67], [26, 98], [33, 94]],
+                "at": [63, 79],
+                "width": "32%",
+                "height": "26%"
+              },
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "accent_container"
+                },
+                "points": [[8, 46], [33, 62], [26, 67], [1, 50]],
+                "at": [63, 79],
+                "width": "32%",
+                "height": "26%"
+              },
+              {
+                "type": "polygon",
+                "style": {
+                  "stroke_color": "outline",
+                  "stroke_width": 1,
+                  "fill_color": "surface_3"
+                },
+                "points": [
+                  [74, 93],
+                  [63, 94],
+                  [50, 95],
+                  [37, 94],
+                  [27, 93],
+                  [19, 90],
+                  [17, 87],
+                  [19, 84],
+                  [27, 81],
+                  [37, 79],
+                  [50, 79],
+                  [63, 79],
+                  [74, 81],
+                  [81, 84],
+                  [83, 87],
+                  [81, 90]
+                ],
+                "at": [42, 77],
+                "width": "12%",
+                "height": "26%"
+              },
+              {
+                "type": "line",
+                "style": { "stroke_color": "outline", "stroke_width": 2 },
+                "points": [[50, 86], [50, 26]],
+                "at": [42, 77],
+                "width": "12%",
+                "height": "26%"
+              },
+              {
+                "type": "polygon",
+                "class": [{ "$": "lamp.on", "eq": 1, "then": "lamp_on", "else": "shade_off" }],
+                "style": { "stroke_color": "outline", "stroke_width": 1 },
+                "points": [
+                  [94, 26],
+                  [91, 30],
+                  [81, 34],
+                  [67, 36],
+                  [50, 37],
+                  [33, 36],
+                  [19, 34],
+                  [9, 30],
+                  [6, 26],
+                  [24, 8],
+                  [27, 4],
+                  [37, 2],
+                  [50, 1],
+                  [63, 2],
+                  [73, 4],
+                  [77, 8]
+                ],
+                "at": [42, 77],
+                "width": "12%",
+                "height": "26%"
+              },
+              {
+                "type": "polygon",
+                "style": { "stroke_color": "outline", "stroke_width": 1, "fill_color": "outline" },
+                "points": [
+                  [69, 12],
+                  [57, 14],
+                  [43, 14],
+                  [31, 12],
+                  [25, 9],
+                  [25, 6],
+                  [31, 3],
+                  [43, 1],
+                  [57, 1],
+                  [69, 3],
+                  [76, 6],
+                  [76, 9]
+                ],
+                "at": [42, 77],
+                "width": "12%",
+                "height": "26%"
+              },
+              {
+                "type": "line",
+                "style": { "stroke_color": "outline", "stroke_width": 1 },
+                "points": [[48, 75], [48, 2]],
+                "at": [55, 21],
+                "width": "18%",
+                "height": "44%"
+              },
+              {
+                "type": "polygon",
+                "class": [{ "$": "ceiling.on", "eq": 1, "then": "lamp_on", "else": "shade_off" }],
+                "style": { "stroke_color": "outline", "stroke_width": 1 },
+                "points": [
+                  [93, 87],
+                  [89, 91],
+                  [80, 94],
+                  [65, 96],
+                  [48, 97],
+                  [31, 96],
+                  [17, 94],
+                  [7, 91],
+                  [4, 87],
+                  [35, 75],
+                  [37, 74],
+                  [42, 73],
+                  [48, 73],
+                  [55, 73],
+                  [59, 74],
+                  [61, 75]
+                ],
+                "at": [55, 21],
+                "width": "18%",
+                "height": "44%"
+              },
+              {
+                "type": "polygon",
+                "style": { "stroke_color": "outline", "stroke_width": 1, "fill_color": "outline" },
+                "points": [
+                  [57, 77],
+                  [52, 78],
+                  [45, 78],
+                  [39, 77],
+                  [36, 76],
+                  [36, 75],
+                  [39, 73],
+                  [45, 73],
+                  [52, 73],
+                  [57, 73],
+                  [61, 75],
+                  [61, 76]
+                ],
+                "at": [55, 21],
+                "width": "18%",
+                "height": "44%"
+              },
+              {
+                "type": "polygon",
+                "class": [{ "$": "ceiling.on", "eq": 1, "then": "lamp_on", "else": "shade_off" }],
+                "style": { "stroke_color": "outline", "stroke_width": 1 },
+                "points": [
+                  [68, 74],
+                  [48, 85],
+                  [26, 81],
+                  [10, 64],
+                  [6, 40],
+                  [17, 18],
+                  [37, 7],
+                  [59, 11],
+                  [75, 28],
+                  [78, 52]
+                ],
+                "at": [55, 13],
+                "width": "4%",
+                "height": "2%"
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "tv",
+            "class": "hit",
+            "min_width": "7mm",
+            "min_height": "7mm",
+            "checked": { "$": "tv.playing", "eq": 1 },
+            "on": { "tap": "media.toggle" },
+            "when": { "round": { "hidden": true } },
+            "at": [19, 39],
+            "width": "20%",
+            "height": "24%"
+          },
+          {
+            "type": "box",
+            "id": "lamp",
+            "class": "hit",
+            "min_width": "7mm",
+            "min_height": "7mm",
+            "checked": { "$": "lamp.on", "eq": 1 },
+            "on": { "tap": "light.toggle" },
+            "when": { "round": { "hidden": true } },
+            "at": [42, 69],
+            "width": "12%",
+            "height": "10%"
+          },
+          {
+            "type": "box",
+            "id": "blind",
+            "class": "hit",
+            "min_width": "7mm",
+            "min_height": "7mm",
+            "drag": {
+              "mode": "relative",
+              "y": {
+                "set": "blind.position",
+                "step": 1,
+                "min": 0,
+                "max": 100,
+                "direction": "to_top"
+              }
+            },
+            "on": { "drag_end": "cover.set", "hold": "cover.toggle" },
+            "when": { "round": { "hidden": true } },
+            "at": [83, 38],
+            "width": "18%",
+            "height": "20%"
+          },
+          {
+            "type": "box",
+            "id": "ceiling",
+            "class": "hit",
+            "min_width": "7mm",
+            "min_height": "7mm",
+            "checked": { "$": "ceiling.on", "eq": 1 },
+            "on": { "tap": "light.toggle" },
+            "at": [55, 36],
+            "width": "18%",
+            "height": "12%"
+          },
+          {
+            "type": "box",
+            "id": "cord",
+            "class": "hit",
+            "min_width": "7mm",
+            "min_height": "7mm",
+            "drag": {
+              "mode": "relative",
+              "y": {
+                "set": "ceiling.level",
+                "step": 1,
+                "min": 0,
+                "max": 100,
+                "direction": "to_top",
+                "travel": "20mm"
+              }
+            },
+            "on": { "drag_end": "light.set" },
+            "when": { "compact": { "hidden": true } },
+            "at": [55, 13],
+            "width": "4%",
+            "height": "4%"
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "width": "fill",
+        "gap": "1.5mm",
+        "children": [
+          { "type": "label", "text": "Living room", "style": { "font": "title" } },
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "1mm",
+            "children": [
+              {
+                "type": "label",
+                "text": "Ceiling",
+                "style": { "font": "caption", "color": "muted" }
+              },
+              { "type": "spacer" },
+              {
+                "type": "label",
+                "text": { "$": "ceiling.on", "eq": 1, "then": "On", "else": "Off" },
+                "style": { "font": "label", "text_align": "end" }
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "1mm",
+            "children": [
+              {
+                "type": "label",
+                "text": "Brightness",
+                "style": { "font": "caption", "color": "muted" }
+              },
+              { "type": "spacer" },
+              {
+                "type": "label",
+                "text": { "$": "ceiling.level", "step": 1, "min": 0, "max": 100 },
+                "style": { "font": "label", "text_align": "end" }
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "1mm",
+            "children": [
+              {
+                "type": "label",
+                "text": "Blind open",
+                "style": { "font": "caption", "color": "muted" }
+              },
+              { "type": "spacer" },
+              {
+                "type": "label",
+                "text": { "$": "blind.position", "step": 1, "min": 0, "max": 100 },
+                "style": { "font": "label", "text_align": "end" }
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "1mm",
+            "children": [
+              { "type": "label", "text": "Lamp", "style": { "font": "caption", "color": "muted" } },
+              { "type": "spacer" },
+              {
+                "type": "label",
+                "text": { "$": "lamp.on", "eq": 1, "then": "On", "else": "Off" },
+                "style": { "font": "label", "text_align": "end" }
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "1mm",
+            "children": [
+              { "type": "label", "text": "TV", "style": { "font": "caption", "color": "muted" } },
+              { "type": "spacer" },
+              {
+                "type": "label",
+                "text": { "$": "tv.playing", "eq": 1, "then": "Playing", "else": "Off" },
+                "style": { "font": "label", "text_align": "end" }
+              }
+            ]
+          }
+        ],
+        "when": { "compact": { "hidden": true } }
+      }
+    ]
+  }
+}

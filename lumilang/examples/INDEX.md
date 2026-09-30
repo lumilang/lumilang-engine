@@ -190,6 +190,14 @@ this and see what it looks like".
   `test_room.mjs` operates it through render.wasm; `test_room.py` holds it
   on five boards in four states through `_roomcheck.py` (lumilangcheck, clip,
   grab, targets, budget), which the other room examples share.
+- `room_iso/` — a living room as its own control surface, drawn in 2:1
+  isometric projection by its generator (world coordinates through one
+  `iso()`), polygons in one `shapes` widget shaded by face. Transparent
+  targets over the drawing tap the pendant, lamp and TV, drag its cord to
+  dim it and drag the blind; the blind, the pool of light and
+  the window's sky are bindings of `_room.py`'s shared keys, so a server's
+  change moves the picture as a finger does. `test_room.py` holds it on
+  five boards in four states through `_roomcheck.py`.
 - `music-player/` — an unconstrained design, not the house style, paired
   with a gap list of what a card this ambitious cannot build today: no
   image node, no polar positioning when it was drawn (the rays are one
