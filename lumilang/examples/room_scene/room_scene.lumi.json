@@ -1,0 +1,462 @@
+{
+  "lumilang": 1,
+  "id": "room_scene",
+  "classes": {
+    "hit": {
+      "background_color": "fg",
+      "background_opacity": 0,
+      "border_width": 0,
+      "border_radius": "1.5mm",
+      "while": [{ "state": "pressed", "background_opacity": 16, "duration": [0, 120] }]
+    },
+    "glow": {
+      "background_color": "light",
+      "background_opacity": 9,
+      "border_width": 0,
+      "border_radius": 256
+    },
+    "lit": { "fill_color": "light", "background_color": "light" },
+    "unlit": {
+      "fill_color": "surface_3",
+      "background_color": "surface_3",
+      "stroke_color": "outline",
+      "stroke_width": 1
+    },
+    "sofa": { "background_color": "accent_container", "border_radius": "1mm" },
+    "wood": { "background_color": "surface_3", "border_radius": "0.5mm" },
+    "wire": { "stroke_color": "outline", "stroke_width": "0.4mm" },
+    "seam": { "stroke_color": "surface_3", "stroke_width": 1 },
+    "frame": { "stroke_color": "surface_3", "stroke_width": "0.6mm" },
+    "day": {
+      "background_color": "cool",
+      "gradient_to": "water",
+      "gradient_direction": "to_bottom"
+    },
+    "night": {
+      "background_color": "bg",
+      "gradient_to": "surface_2",
+      "gradient_direction": "to_bottom"
+    },
+    "sun": {
+      "background_color": "light",
+      "border_radius": 256,
+      "width": "2mm",
+      "height": "2mm",
+      "when": {
+        "regular": { "width": "3mm", "height": "3mm" },
+        "wide": { "width": "5mm", "height": "5mm" }
+      }
+    },
+    "moon": {
+      "background_color": "muted",
+      "border_radius": 256,
+      "width": "2mm",
+      "height": "2mm",
+      "when": {
+        "regular": { "width": "3mm", "height": "3mm" },
+        "wide": { "width": "5mm", "height": "5mm" }
+      }
+    }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "background_color": "surface_1", "padding": 0 },
+    "children": [
+      {
+        "type": "shapes",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "box",
+            "at": [50, { "expr": "2.5" }],
+            "width": "100%",
+            "height": "5%",
+            "style": { "background_color": "surface_2" }
+          },
+          {
+            "type": "box",
+            "at": [50, 88],
+            "width": "100%",
+            "height": "24%",
+            "style": { "background_color": "surface_2" }
+          },
+          {
+            "type": "line",
+            "points": [[26, 0], [4, 100]],
+            "class": "seam",
+            "width": "100%",
+            "height": "24%",
+            "at": [50, 88]
+          },
+          {
+            "type": "line",
+            "points": [[42, 0], [35, 100]],
+            "class": "seam",
+            "width": "100%",
+            "height": "24%",
+            "at": [50, 88]
+          },
+          {
+            "type": "line",
+            "points": [[58, 0], [65, 100]],
+            "class": "seam",
+            "width": "100%",
+            "height": "24%",
+            "at": [50, 88]
+          },
+          {
+            "type": "line",
+            "points": [[74, 0], [96, 100]],
+            "class": "seam",
+            "width": "100%",
+            "height": "24%",
+            "at": [50, 88]
+          },
+          { "type": "box", "at": [50, 76], "width": "100%", "height": "2%", "class": "wood" },
+          {
+            "type": "box",
+            "at": [23, { "expr": "77 + open * 0.08" }],
+            "width": "26%",
+            "height": { "expr": "open * 0.16%" },
+            "style": {
+              "background_color": "light",
+              "gradient_to": "surface_2",
+              "gradient_direction": "to_bottom",
+              "background_opacity": 22
+            },
+            "hidden": { "expr": "min(sun.up, open - 3) <= 0" }
+          },
+          {
+            "type": "box",
+            "at": [23, { "expr": "61.5" }],
+            "width": "30%",
+            "height": "3%",
+            "class": "wood"
+          },
+          {
+            "type": "box",
+            "at": [63, { "expr": "91.5" }],
+            "width": "38%",
+            "height": "11%",
+            "style": { "background_color": "surface_3", "border_radius": 256 }
+          },
+          {
+            "type": "box",
+            "at": [60, { "expr": "63.5" }],
+            "width": "28%",
+            "height": "13%",
+            "class": "sofa"
+          },
+          {
+            "type": "box",
+            "at": [60, { "expr": "71.5" }],
+            "width": "32%",
+            "height": "9%",
+            "class": "sofa"
+          },
+          {
+            "type": "box",
+            "at": [{ "expr": "44.5" }, 69],
+            "width": "5%",
+            "height": "14%",
+            "class": "sofa"
+          },
+          {
+            "type": "box",
+            "at": [{ "expr": "75.5" }, 69],
+            "width": "5%",
+            "height": "14%",
+            "class": "sofa"
+          },
+          { "type": "line", "points": [[60, 58], [60, 67]], "class": "wire" },
+          { "type": "box", "at": [63, 81], "width": "16%", "height": "2%", "class": "wood" },
+          { "type": "line", "points": [[57, 82], [57, 89]], "class": "wire" },
+          { "type": "line", "points": [[69, 82], [69, 89]], "class": "wire" },
+          {
+            "type": "box",
+            "class": "glow",
+            "at": [63, 90],
+            "width": { "expr": "38% * (0.55 + 0.45 * b / 100)" },
+            "height": "10%",
+            "hidden": { "expr": "ceiling.on == 0" }
+          },
+          {
+            "type": "box",
+            "class": "glow",
+            "at": [63, 27],
+            "style": { "width": "44%", "height": "66%", "when": { "round": { "width": "66%" } } },
+            "hidden": { "expr": "min(ceiling.on, b - 67) <= 0" }
+          },
+          {
+            "type": "box",
+            "class": "glow",
+            "at": [63, 27],
+            "style": { "width": "30%", "height": "46%", "when": { "round": { "width": "46%" } } },
+            "hidden": { "expr": "min(ceiling.on, b - 34) <= 0" }
+          },
+          {
+            "type": "box",
+            "class": "glow",
+            "at": [63, 27],
+            "style": { "width": "18%", "height": "28%", "when": { "round": { "width": "28%" } } },
+            "hidden": { "expr": "min(ceiling.on, b - 0) <= 0" }
+          },
+          {
+            "type": "box",
+            "class": "glow",
+            "at": [81, 46],
+            "style": { "width": "26%", "height": "40%", "when": { "round": { "width": "40%" } } },
+            "hidden": { "expr": "lamp.on == 0" }
+          },
+          {
+            "type": "box",
+            "class": "glow",
+            "at": [81, 46],
+            "style": { "width": "16%", "height": "24%", "when": { "round": { "width": "24%" } } },
+            "hidden": { "expr": "lamp.on == 0" }
+          },
+          {
+            "type": "box",
+            "class": "glow",
+            "at": [83, 77],
+            "width": "12%",
+            "height": "4%",
+            "hidden": { "expr": "lamp.on == 0" }
+          },
+          { "type": "box", "at": [63, 6], "width": "6%", "height": "2%", "class": "wood" },
+          { "type": "line", "points": [[63, 7], [63, 18]], "class": "wire" },
+          {
+            "type": "polygon",
+            "points": [[60, 18], [66, 18], [69, 28], [57, 28]],
+            "class": { "$": "ceiling.on", "eq": 1, "then": "lit", "else": "unlit" }
+          },
+          {
+            "type": "box",
+            "class": { "$": "ceiling.on", "eq": 1, "then": "lit", "else": "unlit" },
+            "at": [63, 29],
+            "width": "1.6mm",
+            "height": "1.6mm",
+            "style": { "border_radius": 256 }
+          },
+          { "type": "line", "points": [[81, 50], [81, 76]], "class": "wire" },
+          { "type": "box", "at": [81, 76], "width": "6%", "height": "2%", "class": "wood" },
+          {
+            "type": "polygon",
+            "points": [[78, 41], [84, 41], [86, 51], [76, 51]],
+            "class": { "$": "lamp.on", "eq": 1, "then": "lit", "else": "unlit" }
+          }
+        ],
+        "binding": {
+          "b": { "$": "ceiling.level", "ease": {} },
+          "open": { "$": "blind.position", "ease": { "duration": 600 } }
+        }
+      },
+      {
+        "type": "shapes",
+        "id": "window",
+        "at": [23, 41],
+        "width": "26%",
+        "height": "38%",
+        "children": [
+          { "type": "box", "at": [50, 50], "width": "100%", "height": "100%", "class": "wood" },
+          {
+            "type": "box",
+            "at": [50, 49],
+            "width": "84%",
+            "height": "82%",
+            "class": { "$": "sun.up", "eq": 1, "then": "day", "else": "night" }
+          },
+          {
+            "type": "box",
+            "class": { "$": "sun.up", "eq": 1, "then": "sun", "else": "moon" },
+            "at": [72, 40]
+          },
+          { "type": "line", "points": [[50, 8], [50, 90]], "class": "frame" },
+          { "type": "line", "points": [[8, 49], [92, 49]], "class": "frame" },
+          {
+            "type": "box",
+            "at": [50, { "expr": "8 + (100 - open) * 0.41" }],
+            "width": "84%",
+            "height": { "expr": "(100 - open) * 0.82%" },
+            "style": {
+              "background_color": "shade",
+              "gradient_to": "surface_3",
+              "gradient_direction": "to_bottom",
+              "background_opacity": 70
+            }
+          },
+          {
+            "type": "repeat",
+            "count": 8,
+            "children": [
+              {
+                "type": "line",
+                "points": [[0, 50], [100, 50]],
+                "class": "seam",
+                "width": "84%",
+                "height": "4%",
+                "at": [50, { "expr": "8 + (i + 1) * 82 / 9" }],
+                "hidden": { "expr": "8 + (i + 1) * 82 / 9 > 8 + (100 - open) * 0.82 - 3" }
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "at": [50, { "expr": "6.5" }],
+            "width": "92%",
+            "height": "7%",
+            "class": "wood"
+          },
+          {
+            "type": "box",
+            "class": "wood",
+            "at": [50, { "expr": "8 + (100 - open) * 0.82" }],
+            "width": "88%",
+            "height": "3%"
+          }
+        ],
+        "binding": { "open": { "$": "blind.position", "ease": { "duration": 600 } } }
+      },
+      {
+        "type": "box",
+        "id": "blind",
+        "at": [23, 41],
+        "width": "22%",
+        "height": "31%",
+        "min_width": "7mm",
+        "min_height": "7mm",
+        "drag": {
+          "mode": "relative",
+          "y": { "set": "blind.position", "min": 0, "max": 100, "step": 1, "direction": "to_top" }
+        },
+        "on": { "drag_end": "cover.set", "hold": "cover.toggle" }
+      },
+      {
+        "type": "box",
+        "id": "dimmer",
+        "at": [63, 50],
+        "width": "14%",
+        "height": "18%",
+        "min_width": "7mm",
+        "min_height": "7mm",
+        "when": { "compact": { "hidden": true } },
+        "drag": {
+          "mode": "relative",
+          "y": {
+            "set": "ceiling.level",
+            "min": 1,
+            "max": 100,
+            "step": 1,
+            "direction": "to_top",
+            "travel": "20mm"
+          }
+        },
+        "on": { "drag_end": "light.set" }
+      },
+      {
+        "type": "box",
+        "id": "ceiling",
+        "class": "hit",
+        "at": [63, 25],
+        "width": "16%",
+        "height": "18%",
+        "min_width": "7mm",
+        "min_height": "7mm",
+        "checked": { "$": "ceiling.on", "eq": 1 },
+        "on": { "tap": "light.toggle" }
+      },
+      {
+        "type": "box",
+        "id": "lamp",
+        "class": "hit",
+        "at": [81, 60],
+        "width": "8%",
+        "height": "38%",
+        "min_width": "7mm",
+        "min_height": "7mm",
+        "checked": { "$": "lamp.on", "eq": 1 },
+        "on": { "tap": "light.toggle" },
+        "when": { "round": { "hidden": true } }
+      },
+      {
+        "type": "box",
+        "id": "tv",
+        "class": "hit",
+        "at": [94, 57],
+        "width": "10%",
+        "height": "38%",
+        "min_width": "7mm",
+        "min_height": "7mm",
+        "checked": { "$": "tv.playing", "eq": 1 },
+        "on": { "tap": "media.toggle" },
+        "when": { "compact": { "hidden": true } },
+        "children": [
+          {
+            "type": "shapes",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "box",
+                "at": [50, 23],
+                "width": "100%",
+                "height": "46%",
+                "style": {
+                  "background_color": "bg",
+                  "border_radius": "0.8mm",
+                  "border_width": 1,
+                  "border_color": "outline"
+                }
+              },
+              {
+                "type": "box",
+                "at": [50, 23],
+                "width": "90%",
+                "height": "34%",
+                "style": {
+                  "background_color": "accent",
+                  "gradient_to": "accent_container",
+                  "gradient_direction": "to_bottom"
+                },
+                "hidden": { "$": "tv.playing", "eq": 0 }
+              },
+              {
+                "type": "polygon",
+                "points": [[10, 40], [38, 18], [62, 40]],
+                "style": { "fill_color": "accent_container" },
+                "hidden": { "$": "tv.playing", "eq": 0 }
+              },
+              {
+                "type": "polygon",
+                "points": [[40, 40], [68, 14], [92, 40]],
+                "style": { "fill_color": "on_accent_container" },
+                "hidden": { "$": "tv.playing", "eq": 0 }
+              },
+              {
+                "type": "polygon",
+                "points": [[41, 18], [61, 23], [41, 28]],
+                "style": { "fill_color": "muted" },
+                "hidden": { "$": "tv.playing", "eq": 1 }
+              },
+              { "type": "box", "at": [50, 54], "width": "8%", "height": "16%", "class": "wood" },
+              { "type": "box", "at": [50, 81], "width": "100%", "height": "38%", "class": "wood" },
+              { "type": "line", "points": [[50, 66], [50, 96]], "class": "seam" }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "label",
+        "at": [12, 11],
+        "text": "Living room",
+        "when": { "round": { "hidden": true } },
+        "style": { "font": "caption", "color": "muted" }
+      }
+    ]
+  }
+}

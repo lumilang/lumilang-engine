@@ -166,6 +166,15 @@ this and see what it looks like".
   `ch1.fader.v.set`). A master fader reached as the global `/master.v`, and
   a horizontal cross fader whose `xf` reaches each strip as its `xfade`
   parameter, an expression, so the A and B meters follow it.
+- `room_scene/` — a living room drawn in two `shapes` widgets whose
+  fixtures are the controls: transparent targets over the pendant, lamp,
+  TV and window, each reporting `_room.py`'s shared verbs from its
+  entity's id (`light.toggle` from `ceiling`), the blind a relative drag
+  as tall as its rail's travel with a hold to toggle, the pendant's
+  brightness in halo rings, and fewer targets on compact and round panels.
+  `test_room.mjs` operates it through render.wasm; `test_room.py` holds it
+  on five boards in four states through `_roomcheck.py` (lumilangcheck, clip,
+  grab, targets, budget), which the other room examples share.
 - `music-player/` — an unconstrained design, not the house style, paired
   with a gap list of what a card this ambitious cannot build today: no
   image node, no polar positioning when it was drawn (the rays are one

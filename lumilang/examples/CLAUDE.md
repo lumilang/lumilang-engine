@@ -42,4 +42,4 @@ refuses it, and a class nothing uses (UI-52).
 
 A check only one example needs sits beside it and runs in CI's `os-e2e`
 (`espresso/test_corner.py`, `watch-launcher/test_launcher.py` and `test_tap.mjs`,
-`thermostat/test_thermostat.mjs`, `animations/test_animations.mjs`).
+`thermostat/test_thermostat.mjs`, `animations/test_animations.mjs`, `room_scene/test_room.mjs` and `test_room.py`).
