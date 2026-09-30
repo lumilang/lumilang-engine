@@ -374,27 +374,10 @@ def compare(want_panel, want, got_panel, got):
 
 # ------------------------------------------------------- a scrolled `each` --
 
-# A virtualised list whose template carries a NOTE and a LITERAL `emit`, and
-# the two offsets that matter. @req UI-15 @req FMT-2
-#
-# This is here because nothing else in the tree scrolls one. `each` re-enters
-# `build()` on every window move, for the screen's life and long after
-# `lumilang_render()` has returned, and until FMT-2 that path touched only
-# `s_inst_ids` - a static pool - so no fixture ever needed a name that outlives
-# the build. It does now: a node's `id`, its `note` and a literal `emit` verb
-# are copied into an arena the parsed document owns.
-#
-# Two defects were found here and neither was visible to any other check.
-# The arena was sized for one copy of each name and asked for a fresh one per
-# realised row, so the second row onwards got NULL: six rows with no tap verb
-# and no exemption, against `main`'s six with both. And a pointer to the arena
-# was taken from a STACK LOCAL of lumilang_render(), so the first scroll wrote a
-# decoded name through a dangling `buf` - an arbitrary heap write that landed
-# in the LVGL pool and surfaced as a segfault inside lv_obj_get_parent().
-#
-# The assertion is deliberately about behaviour and not a recorded dump: what
-# has to hold is that every realised row carries what the document gave it, at
-# any offset, however many times the window has moved.
+# A virtualised list whose template carries a NOTE and a LITERAL `emit`, at four
+# offsets: every realised row keeps its names (FMT-2's per-document arena, which
+# once handed rows 2+ NULL and once dangled) and sits where its index puts it
+# (#186). Behaviour, not a recorded dump. @req UI-15 @req FMT-2
 EACH_DOC = FIXTURES / "each_names.lumi.json"
 EACH_STATE = FIXTURES / "each_names.state.json"
 EACH_OFFSETS = (0, 400, 800, 1200)
@@ -409,9 +392,20 @@ def bench_render(doc, state, *extra):
         capture_output=True, text=True, cwd=str(ROOT))
 
 
+def row_place(report, px, rows, first):
+    """Each realised row at row 0's top plus its index's pitches, less the scroll; `first` is taken from offset 0."""
+    ys = {int(w["name"].rsplit("_", 1)[1]): w["y"] for w in rows}
+    if not first:
+        first.update(top=ys.get(0), pitch=ys.get(1, 0) - ys.get(0, 0))
+    want = {i: first["top"] + i * first["pitch"] - px for i in ys}
+    off = {i: (ys[i], want[i]) for i in ys if ys[i] != want[i]}
+    if off:
+        report.append(f"each_names @ scroll {px}: rows off their place (y, wanted): {off}")
+
+
 def check_scrolled_each():
-    """Every realised row of a scrolled `each` keeps its verb and its note."""
-    report, runs = [], 0
+    """Every realised row of a scrolled `each` keeps its verb and its note, and sits where its index puts it."""
+    report, runs, first = [], 0, {}
     if not EACH_DOC.exists() or not EACH_STATE.exists():
         return 0, [f"{EACH_DOC.name}: the fixture is not in the tree"]
     want_note = json.loads(EACH_DOC.read_text())["root"]["children"][0] \
@@ -431,6 +425,7 @@ def check_scrolled_each():
             report.append(f"each_names @ scroll {px}: no row was realised; "
                           f"the window moved past the list or nothing built")
             continue
+        row_place(report, px, rows, first)
         for w in rows:
             if w["emit"] != "pick":
                 report.append(f"each_names @ scroll {px}: row {w['name']} has "

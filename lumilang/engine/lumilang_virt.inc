@@ -34,6 +34,7 @@ typedef struct {
     bool measured;
     bool underfill_logged;        /* the clamp in virt_resync() warns once */
     int pitch;                    /* item extent along the scroll axis, +gap */
+    int gap;
     int items_per_line;
     int total_lines;
     int total_extent;             /* the scrollable range LVGL is told the list
@@ -122,20 +123,27 @@ static lv_obj_t *virt_build_item(lumilang_virt_state_t *vt, lv_obj_t *parent, in
     return root;
 }
 
+/* An invisible child that is no document node: USER_2 keeps it out of the dump. */
+static lv_obj_t *virt_blank(lv_obj_t *parent, int32_t width, int32_t height)
+{
+    lv_obj_t *b = lv_obj_create(parent);
+    lv_obj_remove_flag(b, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_SNAPPABLE);
+    lv_obj_add_flag(b, LV_OBJ_FLAG_USER_2);
+    lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, LV_PART_MAIN);
+    lv_obj_set_style_border_width(b, 0, LV_PART_MAIN);
+    lv_obj_set_size(b, width, height);
+    return b;
+}
+
 /* The hidden holder the template item is built in, on the document's own
  * screen at its own origin (TREEDUMP.md), sized to the container's inner box so a
  * `%` size resolves the same number. USER_2: not a document node, so
  * lumilang_dump.c skips it; the dump reaches it through lumilang_node_template(). */
 static lv_obj_t *virt_holder(lv_obj_t *o)
 {
-    lv_obj_t *holder = lv_obj_create(lv_obj_get_screen(o));
-    lv_obj_add_flag(holder, LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_IGNORE_LAYOUT
-                          | LV_OBJ_FLAG_USER_2);
-    lv_obj_remove_flag(holder, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t *holder = virt_blank(lv_obj_get_screen(o), lv_obj_get_content_width(o), lv_obj_get_content_height(o));
+    lv_obj_add_flag(holder, LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_IGNORE_LAYOUT);
     lv_obj_set_style_pad_all(holder, 0, LV_PART_MAIN);
-    lv_obj_set_style_border_width(holder, 0, LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(holder, LV_OPA_TRANSP, LV_PART_MAIN);
-    lv_obj_set_size(holder, lv_obj_get_content_width(o), lv_obj_get_content_height(o));
     lv_obj_set_pos(holder, 0, 0);
     return holder;
 }
@@ -176,15 +184,11 @@ static void virt_extent(lumilang_virt_state_t *vt, int32_t item_along)
 }
 
 /* LVGL derives its scroll bound from the children PRESENT, so an invisible child
- * at the true end makes it the whole list's extent. USER_2 keeps it out of the dump. */
+ * at the true end makes it the whole list's extent. */
 static lv_obj_t *virt_sizer(lv_obj_t *o, const lumilang_virt_state_t *vt)
 {
-    lv_obj_t *sizer = lv_obj_create(o);
-    lv_obj_remove_flag(sizer, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_flag(sizer, LV_OBJ_FLAG_IGNORE_LAYOUT | LV_OBJ_FLAG_USER_2);
-    lv_obj_set_style_bg_opa(sizer, LV_OPA_TRANSP, LV_PART_MAIN);
-    lv_obj_set_style_border_width(sizer, 0, LV_PART_MAIN);
-    lv_obj_set_size(sizer, 1, 1);
+    lv_obj_t *sizer = virt_blank(o, 1, 1);
+    lv_obj_add_flag(sizer, LV_OBJ_FLAG_IGNORE_LAYOUT);
     int32_t end = vt->total_extent > 0 ? vt->total_extent - 1 : 0;
     if (vt->scroll_x) lv_obj_set_pos(sizer, end, 0);
     else               lv_obj_set_pos(sizer, 0, end);
@@ -213,6 +217,7 @@ static void virt_measure(lv_obj_t *o, lumilang_virt_state_t *vt)
     int32_t item_main, item_cross;
     virt_item_size(item, row, &item_main, &item_cross);
     int32_t gap = lv_obj_get_style_pad_row(o, LV_PART_MAIN);
+    vt->gap = gap;
     int32_t content_main = row ? lv_obj_get_content_width(o) : lv_obj_get_content_height(o);
 
     lv_dir_t dir = lv_obj_get_scroll_dir(o);
@@ -290,20 +295,41 @@ static int virt_clamp(lumilang_virt_state_t *vt, int view_n, int real_n)
     return win;
 }
 
-/* Every realised item deleted and the window rebuilt. Nested inside
- * render_tree()'s batch when a scroll fires from a build; the depth counter
- * stops this batch_end() un-suppressing that one. */
-static void virt_rebuild(lv_obj_t *o, lumilang_virt_state_t *vt, int real_first, int real_n)
+/* Where line-aligned item `first` starts along the scroll axis, counted back
+ * from the viewed item `anchor` so a page shown starts at its page. */
+static int32_t virt_lead(const lumilang_virt_state_t *vt, int anchor, int first)
+{
+    int ipl = vt->items_per_line;
+    int32_t at = vt->pub.paged ? anchor / vt->page_items * vt->viewport : anchor / ipl * vt->pitch;
+    at -= (anchor / ipl - first / ipl) * vt->pitch;
+    return at > 0 ? at : 0;
+}
+
+/* Every realised item deleted and the window rebuilt behind a spacer as long
+ * as the items not realised before it (#186). Nested inside render_tree()'s
+ * batch when a scroll fires from a build; the depth counter stops this
+ * batch_end() un-suppressing that one. @req UI-15 */
+static void virt_rebuild(lv_obj_t *o, lumilang_virt_state_t *vt, int anchor, int real_first, int real_n)
 {
     uint32_t n = lv_obj_get_child_count(o);
     for (uint32_t i = n; i > 0; i--) {
         lv_obj_t *ch = lv_obj_get_child(o, i - 1);
         if (ch != vt->sizer) lv_obj_delete(ch);
     }
+    int32_t lead = real_n > 0 ? virt_lead(vt, anchor, real_first) : 0;
+    if (lead > 0) {
+        /* Flex puts a gap after it, and a wrapping list needs it on a track of its own. */
+        int32_t along = lead > vt->gap ? lead - vt->gap : 0;
+        int32_t across = vt->wrap ? lv_pct(100) : 1;
+        if (vt->scroll_x) virt_blank(o, along, across);
+        else              virt_blank(o, across, along);
+    }
     batch_begin();
     for (int i = real_first; i < real_first + real_n; i++) virt_build_item(vt, o, i);
     batch_end();
     lv_obj_update_layout(o);
+    vt->pub.real_first = real_first;
+    vt->pub.real_n = real_n;
 }
 
 /* An item outside the window has no LVGL object at all, not a hidden one, so
@@ -323,6 +349,7 @@ static void virt_resync(lv_obj_t *o, lumilang_virt_state_t *vt)
     int margin = vt->pub.margin;
     int real_first = v.first - margin;
     if (real_first < 0) real_first = 0;
+    real_first -= real_first % vt->items_per_line;   /* flex starts the window on a line */
     int real_end = v.first + v.n + margin;
     if (real_end > vt->pub.items) real_end = vt->pub.items;
     int real_n = virt_clamp(vt, v.n, real_end > real_first ? real_end - real_first : 0);
@@ -335,9 +362,7 @@ static void virt_resync(lv_obj_t *o, lumilang_virt_state_t *vt)
     if (real_first == vt->pub.real_first && real_n == vt->pub.real_n) {
         return;                              /* the window did not move */
     }
-    virt_rebuild(o, vt, real_first, real_n);
-    vt->pub.real_first = real_first;
-    vt->pub.real_n = real_n;
+    virt_rebuild(o, vt, v.first, real_first, real_n);
 }
 
 static void virt_scroll_cb(lv_event_t *e)
