@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# @req UI-66
+# @req UI-66 @req HA-23
 """display-fleet-ha docs/ux/look.md's on-glass acceptance, over the HA gallery on 320x240.
 
     python3 lumilang/test_ha_look.py
@@ -211,8 +211,34 @@ def main():
                       ("ha_widgets_alarm", "alarm.triggered")):
         check_motion(Page(page, tmp), key)
     check_tile_gaps(tmp)
+    if check_busy(tmp) != 4:
+        fail("the wait was not rendered for 2 tiles, unlit and lit: check_busy lost its producer")
     print(f"test_ha_look: {'FAIL' if FAILS else 'ok'} - {len(names)} pages, {len(ids)} tap targets, {len(FAILS)} failure(s)")
     return 1 if FAILS else 0
+
+
+def check_busy(tmp):
+    """HA-23: the screens display-fleet-ha compiles (tests/fixtures/busy_*.json) draw a tap's wait from the state it
+    sends - `t0.busy` 1 pulses the icon disc, 2 turns it red - unlit and lit, for its own tile and the library's.
+    Returns how many screens it rendered."""
+    rendered = 0
+    for name in ("busy_own", "busy_lib"):
+        rec = json.loads((ROOT / "display-fleet-ha" / "tests" / "fixtures" / f"{name}.json").read_text())
+        p = Page.__new__(Page)
+        p.name, p.tmp, p.doc, p.state = name, tmp, tmp / f"{name}.doc.json", rec["state"]
+        p.doc.write_text(json.dumps(rec["document"]))
+        wait = [pt["t0.busy"] for pt in rec["patches"] if "t0.busy" in pt]
+        if wait != [1, 2]:
+            fail(f"{name}: the tap sent busy {wait}, not [1, 2]")
+            continue
+        for lit in (0, 1):
+            base = {**rec["state"], "t0.on": lit, **({"t0.tone": lit} if "t0.tone" in rec["state"] else {})}
+            rest, one, two = (p.render({**base, "t0.busy": v}, "--tick", 350 if v == 1 else 1000)[0] for v in (0, 1, 2))
+            start = p.render({**base, "t0.busy": 1}, "--tick", 0)[0]   # the pulse moves: another tick, another frame
+            if len({rest, one, two}) < 3 or one == start:
+                fail(f"{name} lit={lit}: the wait does not draw: rest, busy 1, busy 2 differ, busy 1 pulses")
+            rendered += 1
+    return rendered
 
 
 if __name__ == "__main__":
