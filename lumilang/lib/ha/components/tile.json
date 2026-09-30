@@ -15,7 +15,8 @@
     },
     "lines": 1,
     "lit_fill": 100,
-    "lit_icon": "bg"
+    "lit_icon": "bg",
+    "busy": 0
   },
   "root": {
     "type": "row",
@@ -47,6 +48,18 @@
               "background_opacity": {
                 "param": "lit_fill"
               }
+            },
+            {
+              "expr": "busy == 1",
+              "background_color": "accent_container",
+              "duration": 700,
+              "timing_function": "ease_in_out",
+              "repeat": -1
+            },
+            {
+              "expr": "busy == 2",
+              "background_color": "danger",
+              "duration": 150
             }
           ]
         },

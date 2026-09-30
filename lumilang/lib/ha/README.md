@@ -88,6 +88,12 @@ no-PSRAM esp32c3's 39,252 B low-water mark under another screen
 (`benchmarks/camera-fetch-qemu-esp32c3.yml`); no board has run an HA page on
 glass with its heap read, so that is the open figure.
 
+## 2.4.0
+
+- A `tile` takes `busy` (default 0, a consumer's `<id>.busy`): 1 while a tap waits
+  for its entity, the icon disc pulses; 2 when nothing answered, it flashes the
+  danger colour once. A tile that never gets `busy` looks as before.
+
 ## 2.3.0
 
 - `spin_symmetry` is deprecated: still accepted, now ignored (a minor keeps every
