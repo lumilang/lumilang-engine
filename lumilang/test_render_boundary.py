@@ -238,6 +238,7 @@ PORT = [
     "panel/main/board_qemu.c",
     "panel/main/panel_display.c",
     "panel/main/panel_gesture.h",
+    "panel/main/lvhook/lv_assert_hook.c",
     "panel/main/lvhook/lv_assert_hook.h",
     "plugin/host/board/host_board.c",
 ]
@@ -264,7 +265,7 @@ PORT_NAMES = {
     # lv_display_set_buffers() and LV_COLOR_FORMAT_* above it, not a draw
     # call - nothing is rendered here.
     "lv_draw_buf_width_to_stride",
-    # lvhook/lv_assert_hook.h: how LVGL dies on a failed assert (restart, not a freeze), the pool it reports.
+    # lvhook/lv_assert_hook.c: how LVGL dies on a failed assert (restart, not a freeze), the pool it reports.
     "LV_ASSERT_HANDLER", "lv_mem_monitor", "lv_mem_monitor_t",
 }
 
