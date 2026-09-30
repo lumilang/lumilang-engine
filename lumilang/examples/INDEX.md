@@ -203,6 +203,13 @@ this and see what it looks like".
   image node, no polar positioning when it was drawn (the rays are one
   sunburst polygon; `at` and `rotate` have since closed that gap),
   and icons the curated font subset lacks. `NOTES.md` has each.
+- `room_pixel/` — a living room as an isometric pixel-art scene you control,
+  on _room.py's contract: an art grid whose pixel is a whole, even number of
+  device pixels on every board (a sizer per size class; the round panels'
+  from millimetres), the 2:1 lines as `repeat` rows and columns in `shapes`
+  groups, and 7 mm clear targets over the drawing. `test_room_pixel.py`
+  holds it on the five boards: lumilangcheck, the tree's judgements, the
+  targets each board keeps, and every art pixel one flat colour.
 
 ## Home Assistant widgets
 
