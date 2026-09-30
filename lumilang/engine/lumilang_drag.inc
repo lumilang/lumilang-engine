@@ -141,7 +141,7 @@ static bool drag_animates(void)
     return lumilang_motion_for(LUMILANG_MOTION_VALUE, lumilang_theme_cfg()->display, 0).ms > 0;
 }
 
-/* The pointer: its coordinates by DRAG_X..DRAG_RADIUS (0-100 of the content box; the angle and the radius, 50 the shorter side's edge, about its centre), in px, the box's shorter side and centre height, and `rho`: its distance in radii of the whole box, padding included (the knob's own circle). */
+/* The pointer: its coordinates by DRAG_X..DRAG_RADIUS (0-100 of the content box; the angle and the radius, 50 the shorter side's edge, about its centre), in px, the box's shorter side and centre height, and `rho`: its distance in radii of the whole box grown by its grab pad (the knob's own touch circle). */
 typedef struct { float c[4], diam, cy, rho; int32_t px, py; } drag_pt_t;
 
 static drag_pt_t drag_point(lv_obj_t *o)
@@ -153,7 +153,7 @@ static drag_pt_t drag_point(lv_obj_t *o)
     drag_coords(drag_area_of(o), p.x, p.y, f.c, &f.diam, &f.cy);
     lv_area_t box;
     lv_obj_get_coords(o, &box);
-    f.rho = f.c[DRAG_RADIUS] / 50.0f * f.diam / LV_MAX(LV_MIN(lv_area_get_width(&box), lv_area_get_height(&box)), 1);
+    f.rho = drag_rho(f.c[DRAG_RADIUS], f.diam, LV_MAX(LV_MIN(lv_area_get_width(&box), lv_area_get_height(&box)), 1), zone_pad(o));
     return f;
 }
 

@@ -83,9 +83,9 @@ edit its entry in the same commit.
 - `lumilang_local.inc` — keys the device wrote itself (`s_local`), read before the server's state; not the `set` action or a gesture.
 - `lumilang_press.inc` — press ownership: whether a drag claimed the press and which nodes answer one; not the drag, the tap or the grab area.
 - `lumilang_set.inc` — the `set` action a tap fires and the `emit` that reports it; not a drag.
+- `lumilang_zone.inc` — a widget's pressable area: `grab`, `zone.pad`, exclusions, the pad redirect; not the drag itself.
 - `lumilang_drag.inc` — the drag gesture: press, move, release, its ease and readout; not a grab area or local storage.
 - `lumilang_drag_math.h` — a drag's arithmetic, LVGL-free; not gesture state or a grab area.
-- `lumilang_zone.inc` — a widget's pressable area: `grab`, `zone.pad`, exclusions, the pad redirect; not the drag itself.
 - `lumilang_zone_math.h` — a grab area's geometry, LVGL-free; not a drag's value.
 - `lumilang_expr.h` — the expression evaluator's public API and ownership rule; not its opcodes.
 - `lumilang_dump.c` — the widget tree as one JSON line per widget; not rendering.

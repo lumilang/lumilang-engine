@@ -86,6 +86,12 @@ static inline float drag_land(const drag_axis_t *a, float angle)
     return drag_from_frac(a, t / sweep);
 }
 
+/* A finger `radius` (0-100, 50 the content box's shorter side `diam` px) out, in radii of the touch area: the `box` px across grown by `pad` px on every side, which is the knob's own, so the turn owns all of it. */
+static inline float drag_rho(float radius, float diam, float box, float pad)
+{
+    return (radius / 50.0f * diam - 2.0f * pad) / box;
+}
+
 /* Turn's share by `rho` radii from the centre: 1 inside, 0 from 2 out, (u^2 + u^3) / 2 between: the height wins from 1.25 radii (#1268), and a finger just outside the ring still mostly turns. @req UI-68 */
 static inline float drag_turn_weight(float rho)
 {

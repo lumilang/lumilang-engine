@@ -1445,5 +1445,5 @@ static esp_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report_t *r
 #include "lumilang_local.inc"
 #include "lumilang_press.inc"
 #include "lumilang_set.inc"
-#include "lumilang_drag.inc"
 #include "lumilang_zone.inc"
+#include "lumilang_drag.inc"
