@@ -12,6 +12,7 @@
  * one exactly like this, once per rect - not per row or per call), and a
  * row-width `lv_opa_t` scratch buffer reused by every row every call draws,
  * freed once via line_fill_clip_free(). NULL: no clip, the unmasked path. */
+/* LV_STYLE_CLIP_CORNER could replace this mask (-944 B esp32s3, -1320 B arm, CPU unmeasured; docs' cost claim unverified) */
 typedef struct {
     lv_area_t rect;
     /* Same clamped value `mp` was `_init()`-ed with (line_fill_polygon()
