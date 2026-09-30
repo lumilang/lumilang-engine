@@ -1062,6 +1062,9 @@ static bool route_end(ctx_t *c, lumiv_t v, const char **id, uint8_t *len, uint8_
 static void build_line_route(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *ld)
 {
     lumiv_t r = P(c, node, LUMIK_ROUTE);
+    lv_obj_add_flag(o, LV_OBJ_FLAG_IGNORE_LAYOUT);
+    lv_obj_set_pos(o, 0, 0);
+    lv_obj_set_size(o, lv_pct(100), lv_pct(100));
     if (!route_end(c, lumiv_get(r, LUMIK_FROM), &ld->r_id[0], &ld->r_len[0], &ld->r_port[0])
             || !route_end(c, lumiv_get(r, LUMIK_TO), &ld->r_id[1], &ld->r_len[1], &ld->r_port[1])) {
         LUMILOG(W, 29, "line: 'route' needs 'from' and 'to' ids; not drawn");
@@ -1074,9 +1077,6 @@ static void build_line_route(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *l
                 : v == LUMIVV_STRAIGHT ? LUMILANG_ROUTE_STRAIGHT : LUMILANG_ROUTE_CURVE;
     ld->r_gap = c->route_gap > 0 ? c->route_gap : mm_to_px(LUMILANG_ROUTE_GAP_MM_X100 / 100.0);
     ld->r_slot = -1;
-    lv_obj_add_flag(o, LV_OBJ_FLAG_IGNORE_LAYOUT);
-    lv_obj_set_pos(o, 0, 0);
-    lv_obj_set_size(o, lv_pct(100), lv_pct(100));
     if (!route_register(ld)) {
         LUMILOG(W, 30, "line: more than %d routes on one screen; not drawn",
                  LUMILANG_ROUTE_MAX_ROUTES);
@@ -2074,6 +2074,7 @@ static void apply_size(ctx_t *c, lv_obj_t *o, lumiv_t node, int t, const node_ki
 static void apply_cell(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t pflow)
 {
     if (pflow == FLOW_GRID && c->grid_cols > 0) {
+        if (line_is_route(c, node)) return;
         int span = grid_span_of(c, node, c->grid_cols);
         int cell_row = 0, cell_col = 0;
         grid_place(&c->grid_row, &c->grid_col, span, c->grid_cols, &cell_row, &cell_col);

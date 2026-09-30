@@ -201,9 +201,16 @@ static void grid_place(int *row, int *col, int span, int cols,
     if (*col >= cols) { *col = 0; (*row)++; }
 }
 
-/* Counted the same way build() will place them - hidden children take no cell,
- * an `each` counts once per item - or the last row lands in a track that is
- * not there. */
+/* In build_line_shape()'s precedence: points, needle and ticks win over `route`. @req UI-37 */
+static bool line_is_route(ctx_t *c, lumiv_t node)
+{
+    return lumiv_ok(P(c, node, LUMIK_ROUTE)) && lumiv_vocab(P(c, node, LUMIK_TYPE)) == LUMIVV_LINE
+        && !lumiv_ok(P(c, node, LUMIK_POINTS)) && !lumiv_ok(P(c, node, LUMIK_NEEDLE)) && !lumiv_ok(P(c, node, LUMIK_TICKS));
+}
+
+/* Counted the same way build() will place them - hidden children and a route
+ * take no cell, an `each` counts once per item - or the last row lands in a
+ * track that is not there. @req UI-16 */
 static int grid_row_count(ctx_t *c, lumiv_t node, int cols)
 {
     lumiv_t kids = lumiv_get(node, LUMIK_CHILDREN);
@@ -224,7 +231,7 @@ static int grid_row_count(ctx_t *c, lumiv_t node, int cols)
     } else {
         LUMIV_FOREACH(k, kids) {
             lumiv_t hid = P(c, k, LUMIK_HIDDEN);
-            if (lumiv_ok(hid) && (lumiv_is_true(hid) || truthy(c, hid))) continue;
+            if ((lumiv_ok(hid) && (lumiv_is_true(hid) || truthy(c, hid))) || line_is_route(c, k)) continue;
             grid_place(&row, &col, grid_span_of(c, k, cols), cols, &ar, &ac);
         }
     }
