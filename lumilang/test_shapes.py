@@ -122,6 +122,20 @@ def main():
           "an eased level halfway through its sweep draws other than level 7")
     end = render(tmp, "eased-end", eased, steps, "colour", ("--step-ms", "400", "--tick", "1200"))
     check(end is not None and end != mid, "an eased level drew the same frame mid-sweep and settled")
+    def dial(read):
+        """A group whose pointer, box and flag read its `binding` through `read(name)`: a `$` or an `expr`."""
+        pointer = {"points": [[50, 50], [50, 5]], "rotate": read("turn"), "type": "line", "class": "rim"}
+        slider = {"at": {"x": read("x"), "y": 70}, "type": "box", "class": "card", "width": "20%", "height": "20%"}
+        flag = {"hidden": dict(read("turn"), gt=10), "at": [20, 20], "type": "box", "class": "faint"}
+        names = {"turn": {"expr": "spin * 3"}, "x": {"expr": "spin + 20"}}
+        group = {"binding": names, "children": [pointer, slider, flag], "type": "shapes", "width": "30mm", "height": "30mm"}
+        return dict(lumilang=1, id="dial", classes=CLASSES, root={"type": "col", "children": [group]})
+
+    by_expr = render(tmp, "dial-expr", dial(lambda n: {"expr": n}), {"spin": 10}, "colour")
+    check(by_expr != render(tmp, "dial-0", dial(lambda n: {"expr": "0"}), {"spin": 10}, "colour"),
+          "reading a group binding draws what reading 0 draws")
+    check(by_expr == render(tmp, "dial-dollar", dial(lambda n: {"$": n}), {"spin": 10}, "colour"),
+          "a group binding read by `$` draws other than read by `expr` (#1011)")
     print(f"test_shapes: {len(FAILS)} failure(s)" if FAILS else "test_shapes: ok")
     return 1 if FAILS else 0
 

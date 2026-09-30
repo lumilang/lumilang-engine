@@ -40,6 +40,7 @@ static lumiv_t patched(const ctx_t *c, lumiv_t obj, int key)
 
 static bool truthy(const ctx_t *c, lumiv_t v);
 static void lumip_stop_recording(void);
+static bool bound_group(const ctx_t *c, lumiv_t v, double *out);
 
 /* A conditional class: `$` or, since UI-59, `expr`. */
 static bool is_cond_ref(lumiv_t ref)
@@ -236,6 +237,7 @@ static bool truthy(const ctx_t *c, lumiv_t v)
         known = lumiv_is_num(val);
         n = known ? lumiv_dbl(val) : 0;
     }
+    if (bound_group(c, v, &n)) known = true;
     if (!known) n = 0;
     lumiv_t t;
     if (lumiv_ok(t = lumiv_get(v, LUMIK_EQ))) return n == lumiv_dbl(t);
@@ -468,6 +470,14 @@ static bool repeat_bound(const ctx_t *c, lumiv_t v)
     lumiv_t entry;
     ctx_binding_el(c, k, len, &entry);
     return lumiv_ok(entry);
+}
+
+/* A `$` naming the shapes group's `binding`, which bound() cannot return; a repeat's own name wins. @req UI-59 */
+static bool bound_group(const ctx_t *c, lumiv_t v, double *out)
+{
+    unsigned glen = 0;
+    const char *name = state_binding(v) && ctx_group_local(c, v.s) && !repeat_bound(c, v) ? binding_key(v, &glen) : NULL;
+    return name && shapes_bind_lookup(c->shapes, name, glen, out);
 }
 
 /* The kinds whose anim_target packs their repeat instance instead of a sweep. */

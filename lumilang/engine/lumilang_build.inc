@@ -851,6 +851,7 @@ static double rotate_value(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, 
         lumiv_t n = bound(c, v);
         raw = lumiv_is_num(n) ? lumiv_dbl(n) : 0.0;
     }
+    bound_group(c, v, &raw);
     return lumiv_eased(v) ? ease_live(v.h, ease_of(v, i), raw) : raw;
 }
 
@@ -1763,6 +1764,7 @@ static double at_coord(const ctx_t *c, lumiv_t comp, int32_t i, int32_t total, b
         v = lumiv_is_num(n) ? lumiv_dbl(n) : 0.0;
         *reads = true;
     }
+    bound_group(c, comp, &v);
     return lumiv_eased(comp) ? ease_live(comp.h, ease_of(comp, i), v) : v;
 }
 
