@@ -301,21 +301,23 @@ def test_looks_agree(fail):
 
 
 def test_images_agree(fail):
-    """@req UI-60 - the renderer's built-ins and formats are the manifest's, and `fit` is the schema's."""
+    """@req UI-60 - the panel's compiled icons and the renderer's formats are the manifest's, and `fit` is the schema's."""
     src = (PANEL_MAIN / "lumilang_image.inc").read_text()
+    formats_src = (PANEL_MAIN / "lumilang_image_bin.inc").read_text()
+    icons = (PANEL_MAIN / "images" / "icons_compiled.c").read_text()
     images, formats = (json.loads(MANIFEST.read_text()).get(k) for k in ("images", "image_formats"))
     have = {}
-    for name, var in re.findall(r'\{ "(\w+)", &(\w+) \}', src):
+    for name, var in re.findall(r'\{ "(\w+)", &(\w+) \}', icons):
         f = dict(re.findall(r"\.(w|h|cf) = (?:LV_COLOR_FORMAT_)?(\w+),", (PANEL_MAIN / "images" / f"{var}.c").read_text()))
         have[name] = {"w": int(f["w"]), "h": int(f["h"]), "cf": f["cf"]}
     sys.path.insert(0, str(PANEL_MAIN / "images"))
     import mdigen   # LUMILANG_MDI_ENTRIES @req UI-63
     have.update({f"mdi:{n}": {"w": mdigen.PX, "h": mdigen.PX, "cf": "A8"} for n in mdigen.names()})
     if have != images:
-        fail(f"lumilang_image.inc's built-ins {have} are not manifest.example.json's images {images}")
-    taken = re.findall(r"\{ LV_COLOR_FORMAT_(\w+), \d+ \}", src)
+        fail(f"images/icons_compiled.c's icons {have} are not manifest.example.json's images {images}")
+    taken = re.findall(r"\{ LV_COLOR_FORMAT_(\w+), \d+ \}", formats_src)
     if sorted(taken) != sorted(formats or []):
-        fail(f"lumilang_image.inc's IMAGE_CF takes {taken}, manifest.example.json's image_formats says {formats}")
+        fail(f"lumilang_image_bin.inc's IMAGE_CF takes {taken}, manifest.example.json's image_formats says {formats}")
     fits = {"contain"} | {v.lower() for v in re.findall(r"voc == LUMIVV_(\w+) \?", src)}
     enum = set(json.loads(SCHEMA.read_text())["$defs"]["node_image"]["properties"]["fit"]["enum"])
     if fits != enum:

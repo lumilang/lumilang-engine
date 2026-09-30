@@ -1,6 +1,7 @@
 /* LumiLang renderer: an LVGL widget tree built from a document this firmware did
  * not compile in. FMT-1 states what the format promises. */
 #include "lumilang.h"
+#include "lumilang_icons.h"
 /* @req UI-1 */
 /* @req FMT-1 */
 
@@ -71,6 +72,8 @@ static int s_screen_builds;   /* lumilang_builds_debug() */
 #include "lumilang_virt.inc"
 #include "lumilang_build.inc"
 #include "lumilang_shapes.inc"
+#include "lumilang_image_bin.inc"
+#include "lumilang_icons.inc"
 #include "lumilang_image.inc"
 #include "lumilang_screen.inc"
 #include "lumilang_layer.inc"
@@ -236,6 +239,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
                              bool with_layers, bool record)
 {
     memset(report, 0, sizeof(*report));
+    icons_on_ui_task();
     s_n_virt = 0;
     /* The memo still holds the handle it answered for the PREVIOUS render's
      * document, and a handle means nothing against another node array. Not "the

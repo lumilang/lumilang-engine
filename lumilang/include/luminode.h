@@ -213,6 +213,11 @@ typedef struct luminode_stream luminode_stream_t;
 #define LUMINODE_HEAP_RESERVE 23384u
 /* Internal RAM free now; a test may point it elsewhere. */
 extern size_t (*luminode_heap_free)(void);
+/* Bytes freed toward `need` when a check comes up short, asked once before it
+ * refuses; NULL frees nothing. The renderer points it at its icon store. */
+extern size_t (*luminode_heap_reclaim)(size_t need);
+/* Whether `n` more bytes leave LUMINODE_HEAP_RESERVE free, after one reclaim if not. */
+bool luminode_heap_room(size_t n);
 
 luminode_stream_t *luminode_stream_new(void);   /* NULL: no memory */
 /* False once the document is refused; later pieces are ignored. */

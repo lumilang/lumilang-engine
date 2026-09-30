@@ -73,7 +73,9 @@ edit its entry in the same commit.
   - label and text construction
   - transitions, reveal, ambient motion and press motion
 - `lumilang_shapes.inc` — a `shapes` group drawing its children itself; not a `line`.
-- `lumilang_image.inc` — the `image` node: blocks, inline and built-in images, tint; not a look's image fit.
+- `lumilang_image_bin.inc` — an LVGL binary image: its header, the formats taken, the bytes a header promises; not a node or a store.
+- `lumilang_icons.inc` — the icon store a name is asked of, lumilang's own RAM store, reclaim on the UI task; not the `image` node.
+- `lumilang_image.inc` — the `image` node: blocks, inline images, icons by name, link slots, tint; not where an icon's bytes live.
 - `lumilang_screen.inc` — mixed: split pending
   - size classes a resolution resolves to; what survives a screen replacement
   - screen chrome settings: safe and bar inset, nav mode, last report
@@ -88,6 +90,7 @@ edit its entry in the same commit.
 - `lumilang_drag_math.h` — a drag's arithmetic, LVGL-free; not gesture state or a grab area.
 - `lumilang_zone_math.h` — a grab area's geometry, LVGL-free; not a drag's value.
 - `lumilang_expr.h` — the expression evaluator's public API and ownership rule; not its opcodes.
+- `lumilang_icons.h` — the icon store a firmware sets: get, streamed put, release, hint, reclaim; not an icon.
 - `lumilang_dump.c` — the widget tree as one JSON line per widget; not rendering.
 - `lumilang_dump.h` — the dump's interface; not widget reads of its own.
 - `lumilang_caps.h` — generated capability list (`tools/lumilangcaps.py`); not edited by hand.

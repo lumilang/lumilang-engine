@@ -191,8 +191,13 @@ RENDERER = [
     "panel/main/lumilang_virt.inc",
     "panel/main/lumilang_build.inc",
     "panel/main/lumilang_shapes.inc",
+    "panel/main/lumilang_image_bin.inc",
+    "panel/main/lumilang_icons.h",
+    "panel/main/lumilang_icons.inc",
     "panel/main/lumilang_image.inc",
-    # LVGLImage.py's tables, #included by lumilang_image.inc (UI-60).
+    # The icons compiled in, as the store lumilang_icons.h describes (UI-71), and
+    # LVGLImage.py's tables it #includes (UI-60).
+    "panel/main/images/icons_compiled.c",
     "panel/main/images/lumilang_img_pause.c",
     "panel/main/images/lumilang_img_play.c",
     "panel/main/images/lumilang_img_skip_back.c",

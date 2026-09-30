@@ -271,13 +271,21 @@ static size_t heap_free_now(void)
 }
 
 size_t (*luminode_heap_free)(void) = heap_free_now;
+size_t (*luminode_heap_reclaim)(size_t need);
+
+bool luminode_heap_room(size_t n)
+{
+    size_t want = n < SIZE_MAX - LUMINODE_HEAP_RESERVE ? n + LUMINODE_HEAP_RESERVE : SIZE_MAX;
+    size_t free_now = luminode_heap_free();
+    if (free_now >= want) return true;
+    return luminode_heap_reclaim && luminode_heap_reclaim(want - free_now) && luminode_heap_free() >= want;
+}
 
 /* Room for `n` more bytes above the reserve, or a refusal: the document
  * gives way, never the connection or the renderer. @req CAP-6 */
 static int mem_ok(luminode_stream_t *b, size_t n)
 {
-    size_t free_now = luminode_heap_free();
-    return (free_now > n && free_now - n >= LUMINODE_HEAP_RESERVE) || fail(b, LUMINODE_E_NOMEM);
+    return luminode_heap_room(n) || fail(b, LUMINODE_E_NOMEM);
 }
 
 /* Doubles `*tab` (entries of `size` bytes) until it holds `need`. */
@@ -623,7 +631,7 @@ static uint32_t s_serial;
 
 luminode_stream_t *luminode_stream_new(void)
 {
-    if (luminode_heap_free() < LUMINODE_HEAP_RESERVE + sizeof(luminode_stream_t) + sizeof(luminode_doc_t)) return NULL;
+    if (!luminode_heap_room(sizeof(luminode_stream_t) + sizeof(luminode_doc_t))) return NULL;
     luminode_stream_t *b = calloc(1, sizeof *b);
     luminode_doc_t *d = calloc(1, sizeof *d);
     if (!b || !d) { free(b); free(d); return NULL; }

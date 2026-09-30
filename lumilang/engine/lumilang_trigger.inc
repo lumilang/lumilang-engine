@@ -32,7 +32,7 @@ typedef struct {
     int32_t dip;                  /* an image's scale in the fade, of LV_SCALE_NONE: a `scale` look is drawn times it */
     uint8_t curve;
     bool have_base, have_drawn, swapped;
-    const void *swap_pic; /* a swap lands this built-in, or ... */
+    const void *swap_pic; /* a swap lands this static icon, or ... */
     char *swap_text;      /* ... this text, owned: the state it came from is freed on the next patch */
 } trig_slot_t;
 
@@ -47,9 +47,9 @@ static bool s_trig_known;   /* s_trig_doc names the document the memory is for *
 static bool s_trig_fresh;   /* the document's first build: nothing changed yet */
 static bool s_trig_building;
 
-/* lumilang_image.inc's: the built-in `v` names, not logged; whether `src` is a built-in; a link. */
-static const lv_image_dsc_t *image_builtin_find(lumiv_t v);
-static bool image_is_builtin(const void *src);
+/* lumilang_image.inc's: the static icon `v` names, not logged; whether `o` shows one; a link. */
+static const lv_image_dsc_t *image_icon_static(lumiv_t v);
+static bool image_shows_static(lv_obj_t *o);
 static bool image_is_link(const char *s, unsigned len);
 static void trig_tick_cb(lv_timer_t *t);
 static void trig_frame_cb(lv_event_t *e);
@@ -109,7 +109,7 @@ static lumilang_motion_t trig_state_motion(void)
     return lumilang_motion_for(LUMILANG_MOTION_STATE, lumilang_theme_cfg()->display, 0);
 }
 
-/* A swap's content lands on its one object: owned text, or a built-in picture. */
+/* A swap's content lands on its one object: owned text, or a static icon. */
 static void trig_land(trig_slot_t *s)
 {
     if (s->swapped) return;
@@ -251,13 +251,13 @@ static bool lumiv_is_pick(lumiv_t v)
     return lumiv_is_obj(v) && (lumiv_ok(lumiv_get(v, LUMIK_THEN)) || lumiv_ok(lumiv_get(v, LUMIK_ELSE)));
 }
 
-/* Whether a pick fades between its branches on `o`: two strings, and on an image two built-ins. A link, inline data, a placeholder or a binding cuts. */
+/* Whether a pick fades between its branches on `o`: two strings, and on an image two static icons. A link, inline data, a placeholder or a binding cuts. */
 static bool trig_pick_fades(lv_obj_t *o, lumiv_t pick)
 {
     lumiv_t b[2] = { lumiv_get(pick, LUMIK_THEN), lumiv_get(pick, LUMIK_ELSE) };
     bool image = lv_obj_check_type(o, &lv_image_class);
     for (int i = 0; i < 2; i++)
-        if (!lumiv_is_str(b[i]) || (image && !image_builtin_find(b[i]))) return false;
+        if (!lumiv_is_str(b[i]) || (image && !image_icon_static(b[i]))) return false;
     return image || lv_obj_check_type(o, &lv_label_class);
 }
 
@@ -269,7 +269,7 @@ static void trig_swap_to(trig_slot_t *s, lv_obj_t *o, lumiv_t to)
     s->swap_pic = NULL;
     if (lv_obj_check_type(o, &lv_image_class)) {
         s->prop = LV_STYLE_IMAGE_OPA;
-        s->swap_pic = image_builtin_find(to);
+        s->swap_pic = image_icon_static(to);
     } else {
         char tb[LUMILANG_TEXT_MAX];
         s->prop = LV_STYLE_TEXT_OPA;
@@ -370,16 +370,16 @@ static int trig_pick_patch(lv_obj_t *o, lumiv_t pick, bool now, lumiv_t want)
     return 1;
 }
 
-/* The built-in a patch's `src` names, where a swap may land it: NULL cuts. */
+/* The static icon a patch's `src` names, where a swap may land it: NULL cuts. */
 static const lv_image_dsc_t *trig_swap_pic(lumiv_t src)
 {
     unsigned len = 0;
     const char *str = lumiv_is_str(src) ? lumiv_span(src, &len) : NULL;
     bool fades = str && !image_is_link(str, len) && !s_local_pass && trig_state_motion().ms > 1;
-    return fades ? image_builtin_find(src) : NULL;
+    return fades ? image_icon_static(src) : NULL;
 }
 
-/* An image's bound `src` on a patch: a fade-through from the built-in on glass to another, retargeted by every later patch - to a new built-in it lands instead, to anything else it stops and the caller cuts. False: cut. */
+/* An image's bound `src` on a patch: a fade-through from the static icon on glass to another, retargeted by every later patch - to a new one it lands instead, to anything else it stops and the caller cuts. False: cut. */
 static bool trig_swap_image(lv_obj_t *o, lumiv_t src)
 {
     trig_slot_t *s = trig_swap_of(o);
@@ -395,8 +395,7 @@ static bool trig_swap_image(lv_obj_t *o, lumiv_t src)
         if (s->swapped) lv_image_set_src(o, pic);
         return true;
     }
-    const void *shown = lv_image_get_src(o);
-    if (!image_is_builtin(shown) || shown == pic) return false;
+    if (!image_shows_static(o) || lv_image_get_src(o) == pic) return false;
     if (!s) {
         m = trig_mem((uint32_t) (uintptr_t) o * 2654435761u | TRIG_PICK, true);
         s = trig_swap_slot(o, m, src);

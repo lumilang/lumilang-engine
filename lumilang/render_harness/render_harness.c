@@ -130,6 +130,7 @@
 
 #include "lvgl.h"
 #include "lv_sysmon_neutralize.h"
+#include "images/icons_compiled.h"
 #include "misc/cache/instance/lv_image_cache.h"          /* lv_image_cache_drop() */
 #include "misc/cache/instance/lv_image_header_cache.h"   /* lv_image_header_cache_drop() */
 #include "draw/lv_draw_buf.h"                            /* lv_draw_buf_t, lv_draw_buf_destroy() */
@@ -224,6 +225,7 @@ static void display_open(int w, int h, int dpi, const char *shape)
      * stray corner label would otherwise reach a design-sketch PNG this
      * tool exists to produce. */
     lv_sysmon_neutralize(s_disp);
+    lumilang_icons_set(&icons_compiled);
     lumilang_set_dpi(dpi);
     lumilang_set_shape(shape ? shape : "rect");
     lumilang_set_scale(1.0f);

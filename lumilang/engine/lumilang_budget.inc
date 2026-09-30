@@ -369,12 +369,14 @@ void lumilang_register_evictable(const char *name, void (*evict)(void))
 static esp_err_t budget_check(const parsed_t *p)
 {
     int nodes = p->node_count;
-    size_t need = p->pool_bytes;
+    size_t need = p->pool_bytes, want = need + LUMILANG_POOL_RESERVE;
 
     lv_mem_monitor_t m;
     lv_mem_monitor(&m);
+    /* Frees pool only where the icon store keeps its bytes in it. @req UI-71 */
+    if (want > m.free_size && icons_reclaim(want - m.free_size)) lv_mem_monitor(&m);
     bool evicted = false;
-    if (need + LUMILANG_POOL_RESERVE > m.free_size && s_n_evictable > 0) {
+    if (want > m.free_size && s_n_evictable > 0) {
         /* Measured again ONCE, not in a loop: an evictor that cannot help this
          * document will not start on a second call. */
         LUMILOG(W, 14, "tight on pool for a %d-node document (%u needed, "
@@ -388,7 +390,7 @@ static esp_err_t budget_check(const parsed_t *p)
         lv_mem_monitor(&m);
         evicted = true;
     }
-    if (need + LUMILANG_POOL_RESERVE > m.free_size) {
+    if (want > m.free_size) {
         LUMILOG(E, 15, "refusing a %d-node document: its widgets cost about %u "
                       "bytes of pool and %u are free (%u%% used, largest block "
                       "%u), of which %u is reserved for the draw. This panel "

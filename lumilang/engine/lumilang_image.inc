@@ -3,39 +3,12 @@
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
-#include "images/lumilang_img_pause.c"
-#include "images/lumilang_img_play.c"
-#include "images/lumilang_img_skip_back.c"
-#include "images/lumilang_img_skip_forward.c"
-#include "lumilang_mdi.h"   /* images/mdigen.py's output, in the build tree @req UI-63 @lumilang-cap mdi */
 #include <stdatomic.h>
 #ifdef ESP_PLATFORM
 #include "esp_heap_caps.h"
 #endif
 
-/* The manifest's `images`; test_lumilang.py holds the two equal. */
-static const struct { const char *name; const lv_image_dsc_t *dsc; } IMAGE_BUILTIN[] = {
-    { "pause", &lumilang_img_pause },
-    { "play", &lumilang_img_play },
-    { "skip_back", &lumilang_img_skip_back },
-    { "skip_forward", &lumilang_img_skip_forward },
-    LUMILANG_MDI_ENTRIES
-};
-
-#if LUMILANG_DENSITY
-/* The same icons drawn at 2x (mdigen.py), for --density 2 (lumilang.h). */
-#include "lumilang_mdi_2x.h"
-static const struct { const char *name; const lv_image_dsc_t *dsc; } IMAGE_BUILTIN_2X[] = { LUMILANG_MDI_2X_ENTRIES };
-#endif
-
-/* The manifest's `image_formats`, with their bits per pixel. */
-static const struct { uint8_t cf, bpp; } IMAGE_CF[] = {
-    { LV_COLOR_FORMAT_RGB565, 16 }, { LV_COLOR_FORMAT_RGB565A8, 16 }, { LV_COLOR_FORMAT_A8, 8 },
-    { LV_COLOR_FORMAT_I1, 1 }, { LV_COLOR_FORMAT_I2, 2 }, { LV_COLOR_FORMAT_I4, 4 },
-};
-
 #define IMAGE_SIDE 48          /* a side the node leaves unstated, with no picture */
-#define IMAGE_HEADER 12        /* LVGL's binary header, and the 16 base64 characters of it */
 #define IMAGE_ALT_MAX 128      /* the schema's 120 characters of `alt`, truncated whole */
 
 /* `key` is the base64's: the same data patched in again decodes nothing.
@@ -80,26 +53,6 @@ static void image_block_free(lv_event_t *e)
     image_block_release(lv_event_get_user_data(e));
 }
 
-static uint32_t image_bpp(uint32_t cf)
-{
-    for (size_t k = 0; k < sizeof IMAGE_CF / sizeof IMAGE_CF[0]; k++)
-        if (IMAGE_CF[k].cf == cf) return IMAGE_CF[k].bpp;
-    return 0;
-}
-
-/* The bytes a header promises, palette included; 0 refuses it. */
-static size_t image_bytes(const lv_image_header_t *h)
-{
-    uint32_t bpp = image_bpp(h->cf);
-    uint32_t max_w = 2u * (uint32_t) lv_display_get_horizontal_resolution(NULL);
-    uint32_t max_h = 2u * (uint32_t) lv_display_get_vertical_resolution(NULL);
-    if (!bpp || h->magic != LV_IMAGE_HEADER_MAGIC || h->flags || !h->w || !h->h
-        || h->w > max_w || h->h > max_h || h->stride < (h->w * bpp + 7) / 8) return 0;
-    uint64_t bytes = (uint64_t) h->stride * h->h + (bpp < 8 ? 4u << bpp : 0);
-    if (h->cf == LV_COLOR_FORMAT_RGB565A8) bytes += (uint64_t) (h->stride / 2) * h->h;
-    return bytes < SIZE_MAX / 2 ? (size_t) bytes : 0;
-}
-
 static int b64_val(unsigned char ch)
 {
     if (ch >= 'A' && ch <= 'Z') return ch - 'A';
@@ -130,14 +83,6 @@ static bool b64_exact(const char *in, unsigned len, uint8_t *out, size_t cap)
     return true;
 }
 
-static uint16_t le16(const uint8_t *p) { return (uint16_t) (p[0] | p[1] << 8); }
-
-static lv_image_header_t header_of(const uint8_t *hd)
-{
-    return (lv_image_header_t) { .magic = hd[0], .cf = hd[1], .flags = le16(hd + 2),
-                                 .w = le16(hd + 4), .h = le16(hd + 6), .stride = le16(hd + 8) };
-}
-
 /* Room for `need` bytes: in PSRAM above its reserve where the board has it,
  * else in internal RAM above LUMINODE_HEAP_RESERVE. @req PLG-95 */
 static bool image_room(size_t need)
@@ -146,8 +91,7 @@ static bool image_room(size_t need)
     if (need > CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL
         && heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) >= need + LUMINODE_HEAP_RESERVE) return true;
 #endif
-    size_t free_now = luminode_heap_free();
-    return free_now > need && free_now - need >= LUMINODE_HEAP_RESERVE;
+    return luminode_heap_room(need);
 }
 
 /* A block for `bytes` of image, or NULL when that would cut into the reserve. */
@@ -228,42 +172,49 @@ static void image_slot_set(lv_obj_t *o, const char *src, unsigned len)
     lv_obj_add_event_cb(o, image_slot_free, LV_EVENT_DELETE, slot);
 }
 
-/* A built-in by name; `sha256:` is not delivered (PLG-95) and draws its placeholder quietly. */
-/* The built-in `v` names, or NULL - not logged. */
-static const lv_image_dsc_t *image_builtin_find(lumiv_t v)
+/* The icon store's hold on what `o` shows, let go of with the widget. */
+static void icon_hold_free(lv_event_t *e)
 {
-    unsigned len;
-    const char *want = lumiv_span(v, &len);
-#if LUMILANG_DENSITY
-    for (size_t k = 0; want && lumilang_density_d == 2 && k < sizeof IMAGE_BUILTIN_2X / sizeof IMAGE_BUILTIN_2X[0]; k++)
-        if (strlen(IMAGE_BUILTIN_2X[k].name) == len && !memcmp(IMAGE_BUILTIN_2X[k].name, want, len))
-            return IMAGE_BUILTIN_2X[k].dsc;
-#endif
-    for (size_t k = 0; want && k < sizeof IMAGE_BUILTIN / sizeof IMAGE_BUILTIN[0]; k++)
-        if (strlen(IMAGE_BUILTIN[k].name) == len && !memcmp(IMAGE_BUILTIN[k].name, want, len))
-            return IMAGE_BUILTIN[k].dsc;
+    icon_release((lumilang_icon_t) (uintptr_t) lv_event_get_user_data(e));
+}
+
+/* `o` holds `h` from now on, and lets go of what it held before. */
+static void icon_hold(lv_obj_t *o, lumilang_icon_t h)
+{
+    lumilang_icon_t was = (lumilang_icon_t) (uintptr_t) event_user_data(o, icon_hold_free);
+    if (was == h) return;
+    if (was) {
+        lv_obj_remove_event_cb(o, icon_hold_free);
+        icon_release(was);
+    }
+    if (h) lv_obj_add_event_cb(o, icon_hold_free, LV_EVENT_DELETE, (void *) (uintptr_t) h);
+}
+
+/* The icon `v` names where nothing need hold it, or NULL - not logged. A fade lands only these. */
+static const lv_image_dsc_t *image_icon_static(lumiv_t v)
+{
+    lumilang_icon_t held;
+    const lv_image_dsc_t *pic = icon_get(v, &held);
+    if (!held) return pic;
+    icon_release(held);
     return NULL;
 }
 
-static bool image_is_builtin(const void *src)
+/* Whether `o` shows such an icon: a picture, and neither a block nor a hold behind it. */
+static bool image_shows_static(lv_obj_t *o)
 {
-#if LUMILANG_DENSITY
-    for (size_t k = 0; src && k < sizeof IMAGE_BUILTIN_2X / sizeof IMAGE_BUILTIN_2X[0]; k++)
-        if (IMAGE_BUILTIN_2X[k].dsc == src) return true;
-#endif
-    for (size_t k = 0; src && k < sizeof IMAGE_BUILTIN / sizeof IMAGE_BUILTIN[0]; k++)
-        if (IMAGE_BUILTIN[k].dsc == src) return true;
-    return false;
+    return lv_image_get_src(o) && !event_user_data(o, image_block_free) && !event_user_data(o, icon_hold_free);
 }
 
-static const lv_image_dsc_t *image_builtin(lumiv_t v)
+/* An icon by name; `sha256:` is not delivered (PLG-95) and draws its placeholder quietly. */
+static const lv_image_dsc_t *image_icon(lumiv_t v, lumilang_icon_t *held)
 {
-    const lv_image_dsc_t *pic = image_builtin_find(v);
+    const lv_image_dsc_t *pic = icon_get(v, held);
     if (pic) return pic;
     unsigned len;
     const char *want = lumiv_span(v, &len);
     if (len < 7 || memcmp(want, "sha256:", 7))
-        LUMILOG(W, 95, "image '%.*s' is not built in; placeholder", (int) len, want);
+        LUMILOG(W, 95, "image '%.*s' is not in the icon store; placeholder", (int) len, want);
     return NULL;
 }
 
@@ -288,18 +239,19 @@ static void image_placeholder(lv_obj_t *o, lumiv_t altv)
     batch_finish(l);
 }
 
-/* A picture for `v` (a built-in name, a link or `{"data"}`); `*blk` is set when
- * it is held: inline, or the last frame a link's slot was given. */
-static const lv_image_dsc_t *image_resolve(lumiv_t v, image_block_t *had, image_block_t **blk)
+/* A picture for `v` (an icon's name, a link or `{"data"}`); `*blk` is set when
+ * it is held: inline, or the last frame a link's slot was given; `*held` for a held icon. */
+static const lv_image_dsc_t *image_resolve(lumiv_t v, image_block_t *had, image_block_t **blk, lumilang_icon_t *held)
 {
     *blk = NULL;
+    *held = 0;
     unsigned len = 0;
     const char *s = lumiv_is_str(v) ? lumiv_span(v, &len) : NULL;
     if (s && image_is_link(s, len)) {
         *blk = had && had->frame ? had : NULL;   /* a rotated link keeps its frame */
         return *blk ? &had->dsc : NULL;
     }
-    if (s) return image_builtin(v);
+    if (s) return image_icon(v, held);
     if (lumiv_is_obj(v)) *blk = image_inline(lumiv_get(v, LUMIK_DATA), had);
     return *blk ? &(*blk)->dsc : NULL;
 }
@@ -331,9 +283,14 @@ static const lv_image_dsc_t *image_show(lv_obj_t *o, lumiv_t v, lumiv_t altv)
     unsigned len = 0;
     const char *s = lumiv_is_str(v) ? lumiv_span(v, &len) : NULL;
     image_slot_set(o, s, len);
-    const lv_image_dsc_t *pic = image_resolve(v, had, &blk);
-    if (pic && pic == lv_image_get_src(o)) return pic;
+    lumilang_icon_t held;
+    const lv_image_dsc_t *pic = image_resolve(v, had, &blk, &held);
+    if (pic && pic == lv_image_get_src(o)) {
+        icon_release(held);   /* `o` holds it already */
+        return pic;
+    }
     image_attach(o, pic, had, blk, altv);
+    icon_hold(o, held);
     return pic;
 }
 
@@ -479,7 +436,7 @@ static bool image_tint(ctx_t *c, lv_obj_t *o, lumiv_t node)
     return true;
 }
 
-/* A picture's side in document px: a 2x built-in (LUMILANG_DENSITY) covers half its pixels. */
+/* A picture's side in document px: a 2x icon (LUMILANG_DENSITY) covers half its pixels. */
 #if LUMILANG_DENSITY
 #define PIC_SIDE(pic, f) ((int32_t) (pic)->header.f / ((pic)->header.flags & LV_IMAGE_FLAGS_USER1 ? 2 : 1))
 #else
