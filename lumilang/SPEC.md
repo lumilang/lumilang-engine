@@ -36,6 +36,7 @@ onto something else.
 | `id` | required | Document name. Stable; used for caching, navigation and reporting. |
 | `classes` | optional | Named property bundles, defined once and referenced by nodes. |
 | `components` | optional | Named node trees, defined once and used as nodes (§6, Components). |
+| `icons` | optional | Where an icon name resolves from: `provider`, `pushed` (§5, Icons come from somewhere). |
 | `root` | required | The node tree. |
 | `on` | optional | Document-level actions: `swipe` (§7). |
 
@@ -748,7 +749,7 @@ where the contrast reaches zero however well the two ends grade.
 
 | key | means |
 |---|---|
-| `src` | a built-in the manifest's `images` names; `{"data": "<base64>"}`, one LVGL binary image inline; an `http(s)://` link, an image the server serves (a camera, an entity picture, album art), which the panel fetches and revalidates by ETag, keeping the last frame while the link rotates (PLG-95); or a binding (`{"$": "art"}`) to any of these, so a state swaps the picture without re-sending the document. Required. |
+| `src` | an icon name (§5, Icons come from somewhere): a built-in the manifest's `images` names, an icon the document's `icons` pushes or its provider serves; `{"data": "<base64>"}`, one LVGL binary image inline; an `http(s)://` link, an image the server serves (a camera, an entity picture, album art), which the panel fetches and revalidates by ETag, keeping the last frame while the link rotates (PLG-95); or a binding (`{"$": "art"}`) to any of these, so a state swaps the picture without re-sending the document. Required. |
 | `alt` | what the picture shows, in words; the placeholder draws it and the log names it. Required. |
 | `fit` | `contain` (the default: all of it, letterboxed), `cover` (all of the box, cropped), `fill` (stretched) or `none` (its own size, centred). |
 | `tint` | a colour for an `A8` image, which is a mask; `fg` when unstated. Any other format is refused a `tint`. It is paint, as `color` is a label's: a class and a `while` look (`checked`, `pressed`, ...) may set it, and the node's own beats its classes'. On the node it may be a binding (`{"$": "t0.tint"}`) or a condition (`{"$": "on", "eq": 1, "then": "light", "else": "muted"}`, `expr` in place of `$`), repainted in place when the state changes (UI-60). |
@@ -774,11 +775,51 @@ in and moves no sibling. A `sha256:` source is not delivered (PLG-95) and draws 
 An `A8` icon follows the theme: `tint` is a token, so a theme change redraws
 it in the new colour from the same bytes.
 
-Material Design Icons are built-ins named as Home Assistant names them,
+Material Design Icons are named as Home Assistant names them,
 `mdi:<name>` (`mdi:lock-open-variant`), 24 px `A8`, so an integration passes an
-entity's icon through and colours it with `tint`. The manifest's `images` lists
-the subset the panel carries; a server falls back to a listed name, since one
-the panel lacks draws the placeholder (UI-63).
+entity's icon through and colours it with `tint`. `mdi:` is only a name space:
+a name the manifest's `images` lists is a built-in, any other resolves as
+below (UI-63).
+
+#### Icons come from somewhere
+
+An `A8` image no larger than the manifest's `icon_store.max_icon` is an icon;
+anything else is a picture (an `http(s)://` link, or inline `data`). A document
+that names icons may say where they come from, once:
+
+```json
+"icons": { "provider": "https://icons.example/mdi/", "pushed": { "play": { "data": "<base64 A8 LVGL binary>" } } }
+```
+
+| key | means |
+|---|---|
+| `provider` | a URL prefix ending in `/`; the panel requests `<provider><name>.a8`, one `A8` LVGL binary image. One per document. |
+| `pushed` | icons sent with the document, by name; the device holds them while the document lives. Each `data` is decoded as it arrives, straight into the store: the base64 text is not kept, and the 12-byte header that opens it gives the size, so the store is asked for exactly that many bytes. |
+
+A name resolves pushed, then the device's icon store (the built-ins its
+manifest's `images` lists are in it), then the provider, then the placeholder
+(`alt`, UI-60). A document with neither a provider nor a pushed
+entry for a name the manifest does not list has an unresolved name, which
+lumilangcheck refuses. A device whose manifest has no `icon_store` ignores the
+block. The manifest's `icon_store` says what the device can promise:
+
+| field | means |
+|---|---|
+| `bytes` | icon bytes the store holds, headers included, pushed and fetched together |
+| `pinned_bytes` | of those, what one document's pushed icons may take, decoded size, counted once per distinct content |
+| `max_icon` | `{"w", "h"}`, the largest icon; a larger image is a picture |
+| `format` | the icon format, `A8` |
+| `persistent` | whether fetched icons outlive a reboot; pushed ones never do |
+
+These are capacity, not a promise about which provider icons stay resident: a
+page's icons that do not fit are fetched again on navigation. `icon_store` is
+optional until the panel emits it. lumilangcheck refuses a pinned set over
+`pinned_bytes`, a page's icons plus the pinned over `bytes` and an icon over
+`max_icon` or not `A8`; it warns when the whole document's icons do not fit
+(they refetch on navigation), and otherwise reports the figures. `--icons
+index.json`, a list of `{name, w, h}`, gives a provider's sizes; without it a
+provider icon counts as 24x24. An `each` or bound `src` gives a lower bound,
+and a bound name is not counted.
 
 ### Looks: `while`
 

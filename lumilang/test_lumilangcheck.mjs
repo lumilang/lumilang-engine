@@ -827,6 +827,49 @@ function testImageRules() {
   if (!kinds(fc.check(noAlt, { manifest: MANIFEST })).has("schema")) fail("refused: an image with no `alt`");
 }
 
+/* @req UI-85 - a document's `icons` block against the device's `icon_store`, one fixture per verdict. */
+function testIconRules() {
+  const pixels = (cf, w, h, fill) => {
+    const stride = cf === 0x0e ? w : 2 * w, bin = new Uint8Array(12 + stride * h).fill(fill, 12);
+    bin.set([0x19, cf, 0, 0, w & 255, w >> 8, h & 255, h >> 8, stride & 255, stride >> 8]);
+    return Buffer.from(bin).toString("base64");
+  };
+  const expandData = (v) => {
+    if (typeof v === "string") {
+      const m = /^@(a8|rgb565):(\d+)x(\d+)(?::(\d+))?$/.exec(v);
+      return m ? pixels(m[1] === "a8" ? 0x0e : 0x12, +m[2], +m[3], +(m[4] ?? 0)) : v;
+    }
+    return v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, expandData(x)])) : v;
+  };
+  const cases = json(`${HERE}/fixtures/icons_rules.json`);
+  const image = (src) => ({ type: "image", src, alt: "i" });
+  const tree = (srcs, each) => {
+    const imgs = srcs.map(image);
+    return each ? { type: "col", id: "rows", each: { $: "xs", limit: 4 }, children: imgs } : { type: "col", children: imgs };
+  };
+  const doc = (c) => ({ lumilang: 1, id: "ic", ...(c.icons ? { icons: expandData(c.icons) } : {}), root: tree(c.srcs, c.each),
+    layers: (c.layers ?? []).map((srcs, i) => ({ id: `l${i}`, anchor: "center", dismiss: "button", root: { type: "col",
+      children: [{ type: "button", id: `ok${i}`, text: "ok", on: { tap: { emit: `l${i}.ok` } } }, ...srcs.map(image)] } })) });
+  const manifest = (store) => (store === false ? null : { ...MANIFEST, ...(store === null ? {} : { icon_store: cases.stores[store] ?? store }) });
+  for (const c of cases.cases) {
+    const found = fc.check(doc(c), { manifest: manifest(c.store), icons: c.index }).filter((f) => f.severity !== "info" || c.expect.some((e) => e[0] === "info"));
+    const want = c.expect;
+    const matches = (f, [sev, rule, text]) => f.severity === sev && f.rule === rule && fc.line(f).includes(text);
+    for (const e of want) if (!found.some((f) => matches(f, e))) fail(`icon case '${c.name}': expected ${e.join(" / ")}: ${found.map(fc.line).join("; ")}`);
+    for (const f of found) {
+      if (f.severity !== "info" && !want.some((e) => matches(f, e))) fail(`icon case '${c.name}': unexpected ${fc.line(f)}`);
+    }
+  }
+  // The five TOUCH.md 13 boards: a typical page fits every one, a heavy one (40 icons, 23520 B) only the roomy ones.
+  const names = (n) => Array.from({ length: n }, (_, i) => `mdi:n${i}`);
+  for (const [board, store] of Object.entries(cases.boards).filter(([k]) => k !== "_")) {
+    const at = (n) => fc.check(doc({ icons: { provider: "https://icons.example/mdi/" }, srcs: names(n) }), { manifest: { ...MANIFEST, icon_store: store } });
+    if (at(12).some((f) => f.severity !== "info")) fail(`${board}: a page of 12 icons is refused`);
+    if (at(40).some((f) => f.severity === "error") !== (store.bytes < 23520)) fail(`${board}: 40 icons against ${store.bytes} B is not judged by the figures`);
+  }
+  if (!fc.check(doc({ srcs: ["mdi:lightbulb"] }), { manifest: MANIFEST }).every((f) => f.severity === "info")) fail("a document with no `icons` block gets a finding on a board with no icon_store");
+}
+
 /* @req UI-59 - a shapes group: what it draws, what it refuses, and one widget in the count. */
 function testShapeRules() {
   const order = ["schema", "shapes", "binding", "capability", "budget", "warn"];
@@ -890,7 +933,7 @@ function testPoolBudget() {
   if (list({ class: "flow" }, { flow: { wrap: true } }) !== list({ wrap: true })) fail("a class's `wrap` does not keep an each's whole limit");
 }
 
-const tests = [testNotesAreIgnored, testScopedClasses, testImageRules, testShapeRules, testComponentRules, testSetRules, testDragRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
+const tests = [testNotesAreIgnored, testScopedClasses, testImageRules, testIconRules, testShapeRules, testComponentRules, testSetRules, testDragRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
   testRepeatRules, testPercentAndGrow, testStableText, testClassRules, testLayerRules, testStyleDupRule, testFontRoles, testLineShapes, testCaseFiles,
   testSchemaDepth, testNodeDispatchRefusesUnknownKind, testModels, testSwipeRules, testShorthandAndExpressionFlags,
   testStructuredFindings, testExpressionContexts, testNames, testStates, testMotionBudget, testLayerFits, testWhileRules, testPoolBudget, testBareExpr, testAtBoxClassSize];

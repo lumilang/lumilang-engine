@@ -322,6 +322,22 @@ def test_images_agree(fail):
         fail(f"image_fit() reads {sorted(fits)}, $defs/node_image's fit is {sorted(enum)}")
 
 
+def test_icons_agree(fail):
+    """@req UI-85 - SPEC names every `icons` key and every `icon_store` field the checker reads; a manifest's icon_store is optional."""
+    spec = (HERE / "SPEC.md").read_text()
+    flat = " ".join(spec.split())
+    fields = re.search(r"ICON_STORE_KEYS = (\[.*?\]);", (SCHEMA.parent / "icons.js").read_text()).group(1)
+    props = json.loads(SCHEMA.read_text())["$defs"]["icons"]["properties"]
+    for table, keys in (("icon_store", json.loads(fields)), ("`icons`", props)):
+        for k in keys:
+            if f"| `{k}` |" not in spec:
+                fail(f"SPEC.md's {table} table lacks '{k}'")
+    if "icons" not in json.loads(SCHEMA.read_text())["properties"] or "`icon_store` is optional until the panel emits it" not in flat:
+        fail("the schema's `icons` or SPEC's 'icon_store is optional until the panel emits it' is missing")
+    if "icon_store" in json.loads(MANIFEST.read_text()):
+        fail("manifest.example.json carries icon_store before the panel emits it")
+
+
 def test_manifest_motion_kinds_follow_the_model(fail):
     """@req UI-35 - a device advertises the kinds its class draws, no more."""
     import motion
@@ -557,7 +573,7 @@ def main():
 
     tests = (test_schema_matches_renderer, test_node_kind_gating,
              test_node_union_is_disjoint, test_style_ref_union_is_disjoint,
-             test_line_point_unions_are_disjoint, test_images_agree, test_looks_agree,
+             test_line_point_unions_are_disjoint, test_images_agree, test_icons_agree, test_looks_agree,
              test_manifest_motion_kinds_follow_the_model, test_depth_rule,
              test_ease_slots, test_lumilangcheck_rules, test_log_numbers,
              test_missing_library_refused)
