@@ -43,20 +43,16 @@ fader along the bottom blending channels 1-2 (A) against 3-4 (B).
 
 ## What it costs
 
-Measured (lvglcmp, one build, x86-64): 42,171 B of heap is this
-document's own, about 18.5 KB of it the parsed document and the rest the
-shapes groups, lines and expressions built from it, plus 48,672 B used /
-49,640 B at peak of LVGL's shared pool. The docs page runs the same code as
-wasm32, whose struct sizes match the esp32s3's: 38.3 KB heap, 29.9 KB pool.
-The same desk with each meter as ten widgets used 67,912 B of the pool. A
-component is written out once per instance, so each of the eight knobs
-costs what one does: about 2.5 KB of heap at target width (its document
-nodes 0.9 KB, star points 0.4 KB, scale 0.3 KB, group 0.3 KB, pointer
-0.2 KB, expressions 0.2 KB) and 0.8 KB of pool. Turning is vertex
-arithmetic; no LVGL layer or pixel buffer is involved. A second star
-(sixteen teeth) cost another 8.6 KB, and a bolder min/centre/max line
-3 KB of heap and 3.2 KB of pool. Five meters redraw every frame; a knob
-redraws only while it turns.
+Measured on main at ed4068ab (lvglcmp, x86-64): 28,656 B of heap is this
+document's own and 49,176 B of LVGL's shared pool is used (50,144 at peak).
+The docs page runs the same code as wasm32, whose struct sizes match the
+esp32s3's: 25.3 KB heap, 25.6 KB pool. An instance builds its widgets from
+one shared definition (UI-58), so each of the eight knobs costs 1.3 KB of
+pool and 1.4 KB of heap; per-instance figures and the recipe are on the
+Efficient designs docs page. Turning is vertex arithmetic; no LVGL layer or
+pixel buffer is involved. A second star (sixteen teeth) cost another 8.6 KB
+when tried, and a bolder min/centre/max line 3 KB of heap and 3.2 KB of
+pool. Five meters redraw every frame; a knob redraws only while it turns.
 
 ## Look at
 
