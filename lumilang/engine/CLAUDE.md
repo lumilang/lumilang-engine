@@ -83,7 +83,7 @@ edit its entry in the same commit.
 - `lumilang_budget.inc` — what a document costs before it is built and what an over-budget pool does; not building.
 - `lumilang_motion.inc` — eased bindings and animated values (ease slots); not looks.
 - `lumilang_local.inc` — keys the device wrote itself (`s_local`), read before the server's state; not the `set` action or a gesture.
-- `lumilang_press.inc` — press ownership: whether a drag claimed the press and which nodes answer one; not the drag, the tap or the grab area.
+- `lumilang_press.inc` — press ownership: which one gesture a press is (a drag's, a hold's, a tap's) and which nodes answer one; not the drag, the tap or the grab area.
 - `lumilang_set.inc` — the `set` action a tap fires and the `emit` that reports it; not a drag.
 - `lumilang_zone.inc` — a widget's pressable area: `grab`, `zone.pad`, exclusions, the pad redirect; not the drag itself.
 - `lumilang_drag.inc` — the drag gesture: press, move, release, its ease and readout; not a grab area or local storage.

@@ -41,7 +41,7 @@ static const char *node_id(lv_obj_t *obj)
 static void on_tap(lv_event_t *e)
 {
     bool clicked = lv_event_get_code(e) == LV_EVENT_CLICKED;
-    if (clicked && press_claimed_tap()) return;
+    if (!press_answer(e)) return;
     const char *emit = lv_event_get_user_data(e);
     lv_obj_t *obj = lv_event_get_target_obj(e);
     if (set_report(obj, lv_event_get_code(e), emit)) return;

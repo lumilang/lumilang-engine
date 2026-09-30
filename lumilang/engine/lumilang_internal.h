@@ -393,7 +393,7 @@ static bool drag_readout(const ctx_t *c, lumiv_t binding, double v, char *buf, s
 static void apply_zone(ctx_t *c, lv_obj_t *o, lumiv_t zone);
 static void zone_install(void);
 /* Defined in lumilang_press.inc. */
-static bool press_claimed_tap(void);
+static bool press_answer(lv_event_t *e);
 
 /* A host test's record of every state key read, prefix then name; nothing else defines it. @req UI-58 */
 #ifdef LUMILANG_READ_TRACE

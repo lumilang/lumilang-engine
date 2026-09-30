@@ -45,8 +45,8 @@ static struct { lv_obj_t *obj; uint16_t set, fs; lv_event_code_t code; } s_set_d
  * handle rides in the user_data; it is the screen document's. @req UI-57 */
 static void on_set(lv_event_t *e)
 {
-    bool silent = press_claimed_tap();
-    if (!s_doc_owned || silent) return;
+    bool mine = press_answer(e);
+    if (!s_doc_owned || !mine) return;
     uintptr_t ud = (uintptr_t) lv_event_get_user_data(e);   /* the `set`, and its scope above it */
     uint16_t fs = (uint16_t) (ud >> 16);
     lumiv_t set = lumiv_at_scope(s_doc_owned, (uint16_t) ud, fs);

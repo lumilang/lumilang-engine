@@ -986,7 +986,8 @@ static void look_on_event(lv_event_t *e)
     look_node_t *n = lv_event_get_user_data(e);
     lv_event_code_t code = lv_event_get_code(e);
     uint8_t cond = code == LV_EVENT_CLICKED ? LC_TAP : code == LV_EVENT_LONG_PRESSED ? LC_HOLD : LC_CHANGE;
-    for (uint8_t k = 0; k < n->n; k++)
+    uint8_t count = press_answer(e) ? n->n : 0;   /* a one-shot plays beside its action, or not at all */
+    for (uint8_t k = 0; k < count; k++)
         if (n->entry[k].cond == cond && (cond != LC_CHANGE || !is_cond_ref(n->entry[k].en))) look_play(n, &n->entry[k], lv_tick_get());
 }
 

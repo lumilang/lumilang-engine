@@ -1,5 +1,5 @@
 #pragma once
-/* Press ownership: whether a drag claimed this press, and which nodes answer one. A part of lumilang.c. @req UI-57 @req UI-64 */
+/* Press ownership: a press is one gesture's - a drag's, a hold's or a tap's - and which nodes answer one. A part of lumilang.c. @req UI-57 @req UI-64 */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -26,10 +26,14 @@ static void press_unclaim_later(void)
     lv_async_call(press_unclaim_cb, NULL);
 }
 
-/* Read by on_tap() and on_set(): a tap under a drag that claimed the press is silent. */
-static bool press_claimed_tap(void)
+/* Asked by each tap and hold listener (any other event is its own): silent under a drag that claimed the press; a hold that answers ends it, so LVGL sends no CLICKED and a drag under it gets PRESS_LOST. */
+static bool press_answer(lv_event_t *e)
 {
-    return s_press.claimed;
+    lv_indev_t *in = lv_indev_active();
+    lv_event_code_t code = lv_event_get_code(e);
+    bool mine = !s_press.claimed || (code != LV_EVENT_CLICKED && code != LV_EVENT_LONG_PRESSED);
+    if (mine && code == LV_EVENT_LONG_PRESSED && in) lv_indev_wait_release(in);
+    return mine;
 }
 
 /* `cb` becomes `o`'s drag handler, the one press_answers() looks for. */
