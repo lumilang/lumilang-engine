@@ -191,3 +191,27 @@ static inline void drag_polar(float dx, float dy, float diam, float *r, float *a
     *r = sqrt(dx * dx + dy * dy) * 100.0f / diam;
     *angle = drag_wrap360(atan2(dy, dx) * 180.0f / 3.14159265358979323846f);
 }
+
+#include "lumilang_zone_math.h"
+/* A box in px, inclusive, as LVGL's areas are. */
+typedef zone_box_t drag_box_t;
+
+/* What a drag maps over: the content box, except on an axis its padding empties (a fader's narrow width), where the whole box stands in. */
+static inline drag_box_t drag_area(drag_box_t content, drag_box_t box)
+{
+    if (content.x2 < content.x1) content.x1 = box.x1, content.x2 = box.x2;
+    if (content.y2 < content.y1) content.y1 = box.y1, content.y2 = box.y2;
+    return content;
+}
+
+/* The pointer at (px, py) over `a`: `c` by DRAG_X..DRAG_RADIUS (0-100 of the box; the radius and angle about its centre), and the shorter side and centre height in px. An empty box is all centre. */
+static inline void drag_coords(drag_box_t a, int32_t px, int32_t py, float c[4], float *diam, float *cy)
+{
+    int32_t w = a.x2 - a.x1 + 1, h = a.y2 - a.y1 + 1;
+    *diam = w < h ? (w > 1 ? (float) w : 1.0f) : (h > 1 ? (float) h : 1.0f);
+    *cy = a.y1 + h / 2.0f;
+    c[DRAG_X] = (px - a.x1) * 100.0f / (w > 1 ? (float) w : 1.0f);
+    c[DRAG_Y] = (py - a.y1) * 100.0f / (h > 1 ? (float) h : 1.0f);
+    drag_polar(px - (a.x1 + w / 2.0f), py - *cy, *diam, &c[DRAG_RADIUS], &c[DRAG_ANGLE]);
+    if (w <= 0 || h <= 0) c[DRAG_X] = c[DRAG_Y] = 50, c[DRAG_RADIUS] = 0;
+}

@@ -93,6 +93,15 @@ static void drag_ring(lumiv_t cfg, double unit, double *inner, double *outer)
     *inner = drag_edge(cfg, ring, LUMIK_INNER, LUMIK_MIN_RADIUS, unit, drag_dead_default(*outer, mm_to_px(3.0) / unit));
 }
 
+/* What `o`'s drag maps over: its content box, the whole box on an axis padding empties. */
+static drag_box_t drag_area_of(lv_obj_t *o)
+{
+    lv_area_t c, b;
+    lv_obj_get_content_coords(o, &c);
+    lv_obj_get_coords(o, &b);
+    return drag_area((drag_box_t) { c.x1, c.y1, c.x2, c.y2 }, (drag_box_t) { b.x1, b.y1, b.x2, b.y2 });
+}
+
 /* The node's drag parts, up to two, in s_drag, their lengths read against
  * `o`'s content box; false when it has none. */
 static bool drag_config(lumiv_t node, lv_obj_t *o)
@@ -102,9 +111,8 @@ static bool drag_config(lumiv_t node, lv_obj_t *o)
     lumiv_t cfg = lumiv_get(node, LUMIK_DRAG);
     lumiv_t mode = lumiv_get(cfg, LUMIK_MODE);
     s_drag.relative = lumiv_is_str(mode) && lumiv_vocab(mode) == LUMIVV_RELATIVE;
-    lv_area_t box;
-    lv_obj_get_content_coords(o, &box);
-    double w = LV_MAX(lv_area_get_width(&box), 1), h = LV_MAX(lv_area_get_height(&box), 1);
+    drag_box_t box = drag_area_of(o);
+    double w = LV_MAX(box.x2 - box.x1 + 1, 1), h = LV_MAX(box.y2 - box.y1 + 1, 1);
     double inner, outer;
     drag_ring(cfg, LV_MIN(w, h) / 100.0, &inner, &outer);
     s_drag.n = 0;
@@ -141,14 +149,8 @@ static drag_pt_t drag_point(lv_obj_t *o)
     lv_point_t p = { 0, 0 };
     lv_indev_t *in = lv_indev_active();
     if (in) lv_indev_get_point(in, &p);
-    lv_area_t a;
-    lv_obj_get_content_coords(o, &a);
-    int32_t w = lv_area_get_width(&a), h = lv_area_get_height(&a);
-    drag_pt_t f = { .diam = LV_MAX(LV_MIN(w, h), 1), .cy = a.y1 + h / 2.0, .px = p.x, .py = p.y };
-    f.c[DRAG_X] = (p.x - a.x1) * 100.0 / LV_MAX(w, 1);
-    f.c[DRAG_Y] = (p.y - a.y1) * 100.0 / LV_MAX(h, 1);
-    drag_polar(p.x - (a.x1 + w / 2.0), p.y - f.cy, f.diam, &f.c[DRAG_RADIUS], &f.c[DRAG_ANGLE]);
-    if (w <= 0 || h <= 0) f.c[DRAG_X] = f.c[DRAG_Y] = 50, f.c[DRAG_RADIUS] = 0;   /* an empty box is all centre */
+    drag_pt_t f = { .px = p.x, .py = p.y };
+    drag_coords(drag_area_of(o), p.x, p.y, f.c, &f.diam, &f.cy);
     lv_area_t box;
     lv_obj_get_coords(o, &box);
     f.rho = f.c[DRAG_RADIUS] / 50.0f * f.diam / LV_MAX(LV_MIN(lv_area_get_width(&box), lv_area_get_height(&box)), 1);
