@@ -419,16 +419,20 @@ def check_unknown_repeat(r, c):
 
 
 def check_finish_forward(r, fan, plain, drop):
-    """UI-67: dropped 350 ms into a turn (126 deg), a symmetric loop finishes its quarter forward, at rest in 150 ms;
-    the same loop undeclared is still running back at 200 ms, and a counted one too."""
-    sym = {"rotate": {"from": 0, "to": 360, "symmetry": 4}}
+    """UI-67: a one-way loop dropped 800 ms into its turn (200 ms from the end of the cycle) is at rest 250 ms on, and still
+    turning 100 ms on; dropped at 50 ms it is at rest a cycle later and not before. A counted loop and a there-and-back one run back."""
     rest = r.png({**fan, "root": {**fan["root"], "children": [plain]}}, "--tick", 550).read_bytes()
-    for what, edit, rests in (("symmetric", sym, True), ("undeclared", {}, False), ("counted", {**sym, "repeat": 100}, False)):
+    for what, edit, at, after, rests in (
+            ("one-way", {}, 800, 250, True), ("one-way", {}, 800, 100, False),
+            ("one-way, early in its turn", {}, 50, 1000, True), ("one-way, early in its turn", {}, 50, 900, False),
+            ("shorter one-way", {"duration": 600}, 500, 150, True), ("shorter one-way", {"duration": 600}, 500, 60, False),
+            ("one-way dropped on a cycle start", {}, 1000, 1050, True), ("one-way dropped on a cycle start", {}, 1000, 900, False),
+            ("counted", {"repeat": 100}, 800, 250, False), ("there and back", {"alternate": True}, 800, 250, False)):
         turned = json.loads(json.dumps(fan))
         turned["root"]["children"][0]["while"][0].update(edit)
-        at = r.png(turned, "--state", drop, "--step-ms", 350, "--tick", 550).read_bytes()
-        if (at == rest) != rests:
-            fail(f"rotate {what}: dropped 350 ms into a turn, at rest 200 ms on is {rests}")
+        got = r.png(turned, "--state", drop, "--step-ms", at, "--tick", at + after).read_bytes()
+        if (got == rest) != rests:
+            fail(f"rotate, {what}: dropped {at} ms into a turn, at rest {after} ms on is {rests}")
 
 
 def check_transform(r):

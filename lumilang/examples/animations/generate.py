@@ -87,9 +87,9 @@ def pulse():
 
 
 def spin():
-    # alternate false: from 0 to 360 again and again, one way; the fan looks the same every quarter turn.
+    # alternate false: a quarter turn again and again, one way, 1000 ms a turn; the four-bladed fan looks the same each time.
     return card("Spin", toggle("spin", "fan", icon("mdi:fan", "fan", **{"while": [
-        {"$": "fan", "rotate": {"from": 0, "to": 360, "symmetry": 4}, "duration": 1000,
+        {"$": "fan", "rotate": {"from": 0, "to": 90}, "duration": 250,
          "timing_function": "linear", "repeat": -1, "alternate": False}]})))
 
 

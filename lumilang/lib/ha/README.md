@@ -88,6 +88,15 @@ no-PSRAM esp32c3's 39,252 B low-water mark under another screen
 (`benchmarks/camera-fetch-qemu-esp32c3.yml`); no board has run an HA page on
 glass with its heap read, so that is the open figure.
 
+## 2.3.0
+
+- `spin_symmetry` is deprecated: still accepted, now ignored (a minor keeps every
+  parameter, so removing it waits for 3.0). A `tile`'s spin is a plain
+  quarter-turn loop (0 to 90 in 375 ms, the speed of a 1500 ms turn), which the
+  four-bladed fan shows as a turn; off, it finishes the cycle forward and rests
+  within one cycle (UI-67), whatever the icon: an icon that is not four-fold
+  shows the step.
+
 ## 2.2.0
 
 - A `tile` with `spin: 1` that turns off finishes its turn forward and rests

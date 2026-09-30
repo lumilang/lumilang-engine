@@ -3,7 +3,7 @@
  * sends it: each target emits its verb and its look moves mid-frame and settles
  * changed; a local `set` holds under the re-sent state; the server moving `cnt`
  * flashes the count; on grey a loop is still. The fan's angle is read from its pixels, and
- * when its state drops it goes on the way it turned and rests within a quarter turn (UI-67).
+ * when its state drops it goes on the way it turned and rests within one cycle (UI-67).
  *
  *   node lumilang/examples/animations/test_animations.mjs [render.wasm]
  *
@@ -120,7 +120,7 @@ const a = g.box(g.settle(), "spin"), b = g.box(g.frame(250), "spin");
 const q = await panel();
 const c = q.box(q.settle(), "spin");
 check(a === b, "on grey the spinning fan draws the same frame 250 ms on");
-check(c !== q.box(q.frame(250), "spin"), "in colour it has turned 250 ms on");
+check(c !== q.box(q.frame(60), "spin"), "in colour it has turned 60 ms on");
 
 /* The fan's turn as the state drops (fan 0 at t = 0) or comes back: angles in degrees unwound from the pixels
  * `step` ms apart, the first sample the frame before. `then` maps a frame's index to a state patch. */
@@ -154,42 +154,88 @@ const fan = (edit) => {
   walk(d);
   return Buffer.from(JSON.stringify(d));
 };
-const sym = /"symmetry":\s*4/.test(DOC.toString());
-check(sym, "the fan's rotate declares symmetry: 4");
+check(!/symmetry/.test(DOC.toString()), "the fan's rotate declares nothing but its turn");
 {
   const r = await panel("colour", DOC);
   r.serve({ fan: 0 });
   const rest = r.box(r.settle(), "spin");
 
-  /* Dropped at eight phases of the turn: the worst of them. */
-  let back = 0, stopped = 0, at = true, d0 = 0;
-  for (const lead of [0, 125, 250, 375, 500, 625, 750, 875]) {
-    const t = await turn(DOC, { lead });
-    const dt = deltas(t.seq);
-    back = Math.min(back, ...dt);
-    stopped = Math.max(stopped, ...dt.map((v, i) => (Math.abs(v) > 2 ? (i + 1) * 33 : 0)));
-    at &&= t.last === rest;
-    const mv = dt.map((v, i) => (Math.abs(v) > 2 ? i : -1)).filter((i) => i >= 0).slice(0, -1);   /* the last moving frame is a part step */
-    for (const i of mv) d0 = Math.max(d0, Math.abs(dt[i] - 360 * 33 / 1000));
+  /* Worst of eight drop phases; `stopped` is ms from the drop to the last frame that moved over 2 deg (33 ms steps). */
+  const finish = async (doc, cycle) => {
+    let back = 0, stopped = 0, at = true, slows = true;
+    for (let k = 0; k < 8; k++) {
+      const t = await turn(doc, { lead: Math.round(cycle * k / 8), frames: Math.round(cycle / 33) + 12 });
+      const dt = deltas(t.seq);
+      back = Math.min(back, ...dt);
+      stopped = Math.max(stopped, ...dt.map((v, i) => (Math.abs(v) > 2 ? (i + 1) * 33 : 0)));
+      at &&= t.last === rest;
+      const mv = dt.filter((v) => Math.abs(v) > 2).slice(0, -1);   /* the last moving frame is a part step */
+      if (mv.length >= 8) slows &&= mv.slice(-3).reduce((x, y) => x + y) < mv.slice(0, 3).reduce((x, y) => x + y);
+    }
+    return { back, stopped, at, slows };
+  };
+  const turnOf = (to, duration, edit = () => {}) => fan((e) => { e.rotate = { from: 0, to }; e.duration = duration; edit(e); });
+
+  const q = await finish(DOC, 250);
+  check(q.back > -1, `the fan (0 to 90 in 250 ms) never turns back once its state drops, at any phase (least step ${q.back.toFixed(1)} deg)`);
+  check(q.stopped <= 250 + 33, `it is at rest within a quarter turn, 250 ms (last moved at ${q.stopped} ms)`);
+  check(q.at, "its last frame is the rest frame, byte for byte");
+
+  /* The seam: a pass ends on 90 and the next starts on 0; the four-bladed fan draws both as one picture. */
+  const still = await panel("colour", fan((e) => { delete e.repeat; delete e.alternate; e.rotate = 90; e.duration = 0; }));
+  /* 90 deg goes down the turn path, whose edge pixels round differently from an unturned blit: equal in angle, not in bytes. */
+  const gap = Math.abs((((still.angle(still.settle(), "spin") - r.angle(r.settle(), "spin") + 135) % 90) + 90) % 90 - 45);
+  check(gap < 1, `the seam: the fan turned 90 deg is the picture of the fan at rest, to the pixel's rounding (${gap.toFixed(2)} deg apart)`);
+  const cyc = await panel("colour", DOC);
+  const s0 = cyc.box(cyc.settle(), "spin");
+  check(s0 === cyc.box(cyc.frame(250), "spin") && s0 !== cyc.box(cyc.frame(60), "spin"), "the seam: a pass later is the same frame, byte for byte, and a part of a pass is not");
+
+  const run = await panel("colour", DOC);
+  run.serve({ fan: 1 });
+  let last = run.angle(run.frame(33), "spin");
+  const steps = [];
+  for (let i = 0; i < 24; i++) {
+    const a = run.angle(run.frame(33), "spin");
+    steps.push((((a - last) % 90) + 90) % 90);
+    last = a;
   }
-  check(back > -1, `symmetry: the fan never turns back once its state drops, at any phase (least step ${back.toFixed(1)} deg)`);
-  check(d0 < 3, `symmetry: it keeps its speed of 360 deg/s until its last step (off by ${d0.toFixed(1)} deg of ${(360 * 33 / 1000).toFixed(1)})`);
-  check(stopped <= 250 + 33, `symmetry: it is at rest within a quarter turn, 250 ms (last moved at ${stopped} ms)`);
-  check(at, "symmetry: its last frame is the rest frame, byte for byte");
+  check(steps.every((v) => v > 8 && v < 16), `the seam: every 33 ms step is 12 deg, no pause and no flash at the seam (${Math.min(...steps).toFixed(1)} to ${Math.max(...steps).toFixed(1)} deg)`);
 
-  const und = await turn(fan((e) => delete e.rotate.symmetry), {});
-  const du = deltas(und.seq);
-  check(Math.min(...du) < -5, `no symmetry: the fan still runs back (least step ${Math.min(...du).toFixed(1)} deg)`);
+  /* Turned on again after a rest, it turns on forward, with no jump. */
+  const on = await panel("colour", DOC);
+  on.settle();
+  on.serve({ fan: 0 });
+  for (let i = 0; i < 20; i++) on.frame(33);
+  check(on.box(on.frame(33), "spin") === rest, "after its finish the fan is drawn at its rest look");
+  on.serve({ fan: 1 });
+  let prev = on.angle(on.frame(33), "spin"), least = 0, most = 0;
+  for (let i = 0; i < 30; i++) {
+    let d = on.angle(on.frame(33), "spin") - prev;
+    while (d > 45) d -= 90;
+    while (d <= -45) d += 90;
+    prev += d;
+    least = Math.min(least, d);
+    most = Math.max(most, d);
+  }
+  check(least > -1 && most < 25, `turned on again after a rest it turns forward without a jump (steps ${least.toFixed(1)} to ${most.toFixed(1)} deg)`);
 
-  const cnt = await turn(fan((e) => { e.repeat = 100; }), {});
-  check(Math.min(...deltas(cnt.seq)) < -5, "a counted rotate keeps the run back, symmetry or not");
+  const one = await finish(turnOf(360, 1000), 1000);
+  check(one.back > -1 && one.at, `a 0 to 360 loop of 1000 ms never turns back and ends on the rest frame (least step ${one.back.toFixed(1)} deg)`);
+  check(one.stopped <= 1000 + 33, `it finishes its whole turn, within its cycle, 1000 ms (last moved at ${one.stopped} ms)`);
+  check(one.slows, "it slows as it comes to rest: its last steps are shorter than its first");
+  const slow = await finish(turnOf(360, 2500), 2500);
+  check(slow.back > -1 && slow.at && slow.stopped <= 2500 + 33, `a slower loop, 2500 ms, rests within its own cycle (last moved at ${slow.stopped} ms)`);
 
-  const held = await turn(fan((e) => { delete e.repeat; delete e.alternate; e.rotate = { to: 30, symmetry: 4 }; e.duration = 600; }), {});
-  check(Math.min(...deltas(held.seq)) < -1 && Math.abs(held.seq[held.seq.length - 1]) > 0, "a held rotate keeps the run back, symmetry or not");
+  const cnt = await turn(turnOf(360, 1000, (e) => { e.repeat = 100; }), {});
+  check(Math.min(...deltas(cnt.seq)) < -5, "a counted rotate keeps the run back");
+  const alt = await turn(turnOf(360, 1000, (e) => { e.alternate = true; }), {});
+  check(Math.min(...deltas(alt.seq)) < -5, "a rotate that runs there and back keeps the run back");
+  const hold = await turn(fan((e) => { delete e.repeat; delete e.alternate; e.rotate = { to: 30 }; e.duration = 600; }), {});
+  check(Math.min(...deltas(hold.seq)) < -1 && Math.abs(hold.seq[hold.seq.length - 1]) > 0, "a held rotate keeps the run back");
 
-  const again = await turn(DOC, { step: 8, frames: 60, then: { 8: { fan: 1 } } });
+  const again = await turn(turnOf(360, 1000), { step: 8, frames: 60, then: { 8: { fan: 1 } } });
   const da = deltas(again.seq);
-  check(da.every((v) => v > -1) && again.seq[again.seq.length - 1] > 90, `symmetry: the state back on mid-finish goes on forward (least step ${Math.min(...da).toFixed(1)} deg)`);
+  check(da.every((v) => v > -1) && again.seq[again.seq.length - 1] > 90, `the state back on mid-finish goes on forward (least step ${Math.min(...da).toFixed(1)} deg)`);
 }
 
 console.log(`animations: ${fail.length} failure(s)`);

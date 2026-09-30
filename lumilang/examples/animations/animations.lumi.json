@@ -149,8 +149,8 @@
                 "while": [
                   {
                     "$": "fan",
-                    "rotate": { "from": 0, "to": 360, "symmetry": 4 },
-                    "duration": 1000,
+                    "rotate": { "from": 0, "to": 90 },
+                    "duration": 250,
                     "timing_function": "linear",
                     "repeat": -1,
                     "alternate": false

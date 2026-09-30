@@ -31,8 +31,7 @@ this and see what it looks like".
   page lets a reader press both.
 - `animations/` — every way a look moves (UI-66): a press, a switch whose
   knob slides on an eased `at` (UI-49), `while` entries layered in list order,
-  a pulse and a spin while a key holds (the fan finishes its turn forward on a declared
-  `symmetry`, UI-67), a counted entry that holds and runs
+  a pulse and a spin while a key holds (the fan finishes its cycle forward, UI-67), a counted entry that holds and runs
   back, one-shots on a tap and on a watched change up or down, a property
   with its own timing, and picked content fading through. A scrolling grid
   laid out on all five boards; rendered mid-motion and on grey, where every

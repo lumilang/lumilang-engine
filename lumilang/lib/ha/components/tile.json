@@ -69,12 +69,9 @@
                 "expr": "spin * on",
                 "rotate": {
                   "from": 0,
-                  "to": 360,
-                  "symmetry": {
-                    "param": "spin_symmetry"
-                  }
+                  "to": 90
                 },
-                "duration": 1500,
+                "duration": 375,
                 "timing_function": "linear",
                 "repeat": -1,
                 "alternate": false

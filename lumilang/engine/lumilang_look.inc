@@ -30,8 +30,8 @@ typedef struct {
     uint32_t u0;                  /* a loop's phase in this property's own cycle, as its entry last stood */
     uint16_t ms_in, ms_out, ms_pass;  /* entering on top, leaving, one pass: 0 snaps and holds `to` */
     uint16_t back_ms;             /* how long its move back takes, set when its entry drops */
-    uint8_t lp, curve, symmetry;  /* symmetry: a rotation that looks the same every 360/N degrees, 0 none (UI-67) */
-    bool from_given : 1, split : 1;   /* split: `duration` [in, out] times its move back too */
+    uint8_t lp, curve;
+    bool from_given, split;       /* split: `duration` [in, out] times its move back too */
 } look_set_t;
 
 /* A repeating entry's passes: a count `u` ms into them, counted from `t0`; kept across a rebuild. */
@@ -63,6 +63,7 @@ typedef struct {
     uint16_t tw_ms;
     int8_t owner;                 /* the entry that has it, -1 none */
     uint8_t lp, tw_curve, flags;
+    uint8_t tw_fin;               /* 1 + the entry whose pass this move finishes, 0 none: it ends on that pass's end (UI-67) */
 } look_track_t;
 
 enum { LT_DRAWN = 1, LT_TWEEN = 2, LT_HELD = 4, LT_EXACT = 8, LT_OWN = 16, LT_AWAY = 32 };   /* LT_HELD: `drawn` is what the glass showed before a rebuild; LT_OWN: `paint` holds the node's own; LT_AWAY: a transform off its identity */
@@ -475,6 +476,7 @@ static lv_style_value_t look_shows(look_node_t *n, const look_track_t *t, uint32
         *moving = en->repeat && en->tl.phase == LE_ON && look_set_of(n, en, t->lp)->ms_pass;
     }
     if ((t->flags & LT_TWEEN) && now - t->tw_t0 < t->tw_ms) {
+        if (t->tw_fin && t->tw_fin <= n->n) v = look_set_of(n, &n->entry[t->tw_fin - 1], t->lp)->to;
         v = look_mix(t->lp, t->tw_from, v, trig_curve(t->tw_curve, now - t->tw_t0, t->tw_ms));
         *moving = true;
     }
@@ -486,7 +488,11 @@ static bool look_frame(look_node_t *n, look_track_t *t, uint32_t now)
 {
     bool moving;
     lv_style_value_t v = look_shows(n, t, now, &moving);
-    if ((t->flags & LT_TWEEN) && now - t->tw_t0 >= t->tw_ms) t->flags &= (uint8_t) ~LT_TWEEN;
+    if ((t->flags & LT_TWEEN) && now - t->tw_t0 >= t->tw_ms) {
+        t->flags &= (uint8_t) ~LT_TWEEN;
+        if (t->tw_fin && t->tw_fin <= n->n) ((look_set_t *) look_set_of(n, &n->entry[t->tw_fin - 1], t->lp))->u0 = 0;   /* its pass is done: on again starts a new one */
+        t->tw_fin = 0;
+    }
     if (t->owner < 0 && !(t->flags & LT_TWEEN)) {
         if (t->flags & LT_DRAWN) look_settle(n, t);
         t->flags &= (uint8_t) ~(LT_DRAWN | LT_HELD);
@@ -520,17 +526,17 @@ static uint16_t look_move_ms(look_node_t *n, const look_track_t *t, int was, int
     return (uint16_t) ms;
 }
 
-/* A one-way loop of a symmetric turn ends forward, at its own mean speed, on the next step: the move draws what the run
- * back would end on, a step early. Sets `from` to the equivalent angle `*ms` before `to`; false: not that loop. @req UI-67 */
-static bool look_finish(const look_node_t *n, int was, const look_set_t *s, lv_style_value_t *from, lv_style_value_t to, uint16_t *ms)
+static uint32_t look_pass_left(const look_set_t *s)
+{
+    uint32_t done = s->u0 % s->ms_pass;
+    return s->ms_pass - done;
+}
+
+/* A one-way loop that drops has no way back: its move runs on to the end of its pass, over the time that had left (0: not one). @req UI-67 */
+static uint16_t look_finish_ms(const look_node_t *n, int was, const look_set_t *s)
 {
     const look_entry_t *en = &n->entry[was];
-    int32_t q = 3600 / (s->symmetry ? s->symmetry : 1), run = s->to.num - (s->from_given ? s->from.num : to.num);
-    if (!s->symmetry || en->repeat >= 0 || en->alternate || !s->ms_pass || !run) return false;
-    int32_t dir = run > 0 ? 1 : -1, rem = ((dir * (to.num - from->num)) % q + q) % q;
-    *ms = (uint16_t) LV_MIN(LV_MAX((uint32_t) rem * s->ms_pass / (uint32_t) (run * dir), rem ? 1u : 0u), 65535u);
-    from->num = to.num - dir * rem;
-    return true;
+    return en->repeat >= 0 || en->alternate || !s->ms_pass ? 0 : (uint16_t) look_pass_left(s);
 }
 
 /* Entry `now_owner` has `t` now in place of `was`: a move from where it is. */
@@ -542,15 +548,19 @@ static void look_retime(look_node_t *n, look_track_t *t, int was, int now_owner,
     lv_style_value_t to = look_target(n, t->lp, now_owner, now);
     const look_set_t *s;
     uint16_t ms = look_move_ms(n, t, was, now_owner, to, now, &s);
-    bool finish = s && now_owner < was && look_finish(n, was, s, &from, to, &ms);
-    if (!ms || !s || !look_animates() || look_same(t->lp, from, to)) {
+    uint16_t fin_ms = s && now_owner < was ? look_finish_ms(n, was, s) : 0;
+    bool finish = fin_ms != 0;
+    if (finish) ms = fin_ms;
+    if (!ms || !s || !look_animates() || look_same(t->lp, from, finish ? s->to : to)) {
         t->flags &= (uint8_t) ~LT_TWEEN;
+        t->tw_fin = 0;
         return;
     }
     t->tw_from = from;
     t->tw_t0 = now;
     t->tw_ms = ms;
-    t->tw_curve = finish ? LUMILANG_CURVE_LINEAR : s->curve;
+    t->tw_curve = finish ? LUMILANG_CURVE_EASE_OUT : s->curve;
+    t->tw_fin = finish ? (uint8_t) (was + 1) : 0;
     t->flags |= LT_TWEEN;
 }
 
@@ -616,6 +626,17 @@ static void look_drop(look_node_t *n, look_entry_t *en, uint32_t now)
     en->tl = (look_time_t) { .t0 = now, .u0 = look_u(n, en, now), .phase = LE_IDLE };
 }
 
+/* A loop that comes on while its finish still runs takes up at the phase that finish has reached, so it goes on forward. @req UI-67 */
+static void look_resume(look_node_t *n, look_entry_t *en, uint32_t now)
+{
+    look_track_t *end = n->track + n->n_tracks;
+    for (look_track_t *t = n->track; t < end; t++) {
+        if (t->tw_fin != (uint8_t) (en - n->entry) + 1 || !(t->flags & LT_TWEEN) || now - t->tw_t0 >= t->tw_ms) continue;
+        look_set_t *s = (look_set_t *) look_set_of(n, en, t->lp);
+        s->u0 += (uint32_t) ((int64_t) look_pass_left(s) * trig_curve(t->tw_curve, now - t->tw_t0, t->tw_ms) / TRIG_SPAN);
+    }
+}
+
 /* An entry's condition turned. On, its passes run from where they stopped; off, they stop and its properties move back from where they are. */
 static void look_turn(look_node_t *n, look_entry_t *en, bool on, uint32_t now)
 {
@@ -625,6 +646,7 @@ static void look_turn(look_node_t *n, look_entry_t *en, bool on, uint32_t now)
     }
     look_time_t *t = &en->tl;
     if (on && t->phase == LE_IDLE) {
+        if (en->repeat < 0) look_resume(n, en, now);
         uint32_t hi = look_entry_span(n, en), u = t->u0;
         *t = (look_time_t) { .t0 = now, .u0 = en->repeat > 0 && u >= hi ? hi : u, .phase = LE_ON };
         if (!look_animates() && en->repeat > 0) t->phase = LE_DONE;
@@ -1075,9 +1097,6 @@ static look_set_t *look_set(ctx_t *c, look_entry_t *en, uint8_t lp, lumiv_t v, u
             s->ms_pass = s->ms_in;
         }
         s->curve = look_curve(lumiv_get(v, LUMIK_TIMING_FUNCTION), curve);
-        lumiv_t sym = lumiv_get(v, LUMIK_SYMMETRY);
-        if (lp == LP_ROTATE && lumiv_is_num(sym) && lumiv_dbl(sym) == (double) lumiv_int(sym, 0) && lumiv_int(sym, 0) >= 2 && lumiv_int(sym, 0) <= 12)
-            s->symmetry = (uint8_t) lumiv_int(sym, 0);
     }
     s->to = look_value(c, lp, to);
     return s;
