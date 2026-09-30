@@ -66,10 +66,7 @@ class Widget:
         self.name = d.get("name", "")
         self.type = d.get("type", "obj")
         self.depth = int(d.get("depth", 0))
-        self.x = int(d["x"])
-        self.y = int(d["y"])
-        self.w = int(d["w"])
-        self.h = int(d["h"])
+        self.x, self.y, self.w, self.h = int(d["x"]), int(d["y"]), int(d["w"]), int(d["h"])
         self.text = d.get("text", "")
         self.hidden = bool(d.get("hidden", False))
         # The fields today's @@W line does not carry. Their defaults are chosen
@@ -90,6 +87,9 @@ class Widget:
         # scrolling one below the fold. Absent in older dumps: pinned. @req UI-5
         self.scroll = d.get("scroll") or ""
         self.scrollbar = bool(d.get("scrollbar", False))
+        self.scroll_x, self.scroll_x_max = d.get("scroll_x"), d.get("scroll_x_max")   # None: absent, not 0 (scrolled to the start) @req UI-5
+        self.scroll_y, self.scroll_y_max = d.get("scroll_y"), d.get("scroll_y_max")
+        self.settled = d.get("settled")   # False while a finger or animation still moves it
         # A long press is a target's action as much as a tap is; the edge
         # pill's whole second function is one. Absent from older dumps, and
         # absent means none.

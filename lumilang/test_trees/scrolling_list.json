@@ -77,7 +77,10 @@
       "emit": "",
       "emit_change": "",
       "scroll": "y",
-      "scrollbar": true
+      "scrollbar": true,
+      "scroll_y": 0,
+      "scroll_y_max": 192,
+      "settled": true
     },
     {
       "name": "row1",

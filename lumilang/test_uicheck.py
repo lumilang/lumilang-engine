@@ -278,6 +278,17 @@ def test_swipe_claims(fail):
         fail(f"`down` and a `home` swipe verb must both be errors, got {rules}")
 
 
+def test_scroll_state(fail):
+    """The scroll state a firmware dump adds to a scrolling node, and its absence in a dump that predates it."""
+    lst = next(w for w in load("scrolling_list.json").widgets if w.name == "list")
+    got = (lst.scroll_y, lst.scroll_y_max, lst.settled, lst.scroll_x)
+    if got != (0, 192, True, None):
+        fail(f"scroll_y, scroll_y_max and settled must reach the Widget, an axis it does not scroll stays None: {got}")
+    old = next(w for w in load("scroll_no_hint.json").widgets if w.scroll)
+    if (old.scroll_y, old.scroll_y_max, old.settled) != (None, None, None):
+        fail("a dump without scroll state must read as None, not 0: 0 is scrolled to the start")
+
+
 def test_scrolling(fail):
     """A view that scrolls, and the three things that makes different."""
     check(fail, "scrolling_list.json", [],
@@ -794,6 +805,7 @@ def main():
     for t in (test_hit_model, test_geometry, test_clipping, test_fixtures,
               test_exemptions, test_exit_rule, test_swipe_claims,
               test_scrolling,
+              test_scroll_state,
               test_millimetres_agree, test_derived_documents,
               test_contrast, test_contrast_gradient, test_theme_grading,
               test_virtualised, test_template_is_graded_once,

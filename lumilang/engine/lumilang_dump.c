@@ -183,6 +183,25 @@ static bool scroll_of(lv_obj_t *obj, const char **scroll, const char **snap)
     return lv_obj_get_scrollbar_mode(obj) != LV_SCROLLBAR_MODE_OFF;
 }
 
+/* Where a scrolling node is and how far it goes, per axis it scrolls, and
+ * whether a drag, momentum or animation is still moving it: absent on a node
+ * that does not scroll. lumilang/TREEDUMP.md "Scroll state". @req UI-5 */
+static void scroll_state(lv_obj_t *obj, const char *scroll, char *out, size_t cap)
+{
+    *out = '\0';
+    if (!*scroll) return;
+    const int32_t pos[2] = { lv_obj_get_scroll_x(obj), lv_obj_get_scroll_y(obj) };
+    const int32_t left[2] = { lv_obj_get_scroll_right(obj), lv_obj_get_scroll_bottom(obj) };
+    char *p = out;
+    for (int a = 0; a < 2; a++) {
+        const char k = "xy"[a];
+        if (strchr(scroll, k))
+            p += snprintf(p, cap - (size_t) (p - out), ",\"scroll_%c\":%d,\"scroll_%c_max\":%d",
+                          k, (int) pos[a], k, (int) (pos[a] + LV_MAX(left[a], 0)));
+    }
+    snprintf(p, cap - (size_t) (p - out), ",\"settled\":%s", tf(!lv_obj_is_scrolling(obj)));
+}
+
 /* One node's fields as a JSON object body, written straight to `out` (no
  * surrounding braces, no tag, no trailing newline) - the console `@@W`/
  * `@@TW` line and render_harness's --dump JSON array element are one
@@ -208,10 +227,11 @@ static void dump_node_body(lv_obj_t *obj, const lv_area_t *a, bool tmpl, FILE *o
     lv_color_t bg, bg2;
     ground_of(obj, &bg, &bg2);
 
-    char grid[24] = "", live[264] = "";
+    char grid[24] = "", live[264] = "", pos[112] = "";
     if (!tmpl) {
         grid_fields(obj, grid, sizeof grid);
         live_fields(obj, live, sizeof live);
+        scroll_state(obj, scroll, pos, sizeof pos);
     }
     /* Called once: wasmmeter.py counts @@W lines by its calls; lumilang_dump_extra_fn gets this result. */
     const char *text = widget_text(obj);
@@ -231,7 +251,7 @@ static void dump_node_body(lv_obj_t *obj, const lv_area_t *a, bool tmpl, FILE *o
            "\"layer\":\"%s\",\"note\":\"%s\",\"snap\":\"%s\","
            "\"emit_hold\":\"%s\"%s%s,\"fg\":\"#%02x%02x%02x\","
            "\"bg\":\"#%02x%02x%02x\",\"bg2\":\"#%02x%02x%02x\","
-           "\"font\":\"%s\"%s",
+           "\"font\":\"%s\"%s%s",
            esc_name, widget_type(obj),
            (int) a->x1, (int) a->y1,
            (int) lv_area_get_width(a), (int) lv_area_get_height(a),
@@ -248,7 +268,7 @@ static void dump_node_body(lv_obj_t *obj, const lv_area_t *a, bool tmpl, FILE *o
            /* The finger's to drag: an action, not an inert blocker. @req UI-57 */
            lumilang_node_is_drag(obj) ? ",\"drag\":true" : "",
            fg.red, fg.green, fg.blue, bg.red, bg.green, bg.blue,
-           bg2.red, bg2.green, bg2.blue, font, live);
+           bg2.red, bg2.green, bg2.blue, font, live, pos);
     if (!tmpl && lumilang_dump_extra_fn) lumilang_dump_extra_fn(obj, a, text, text_owner_of(obj), out);
 }
 

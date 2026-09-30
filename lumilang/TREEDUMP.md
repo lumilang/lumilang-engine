@@ -45,7 +45,7 @@ shape), the inputs to rules 14 and 18. One file describes one whole case.
 | `name` | yes | the document's `id`, and the `from` in an `@@FEV` line |
 | `type` | yes | `button`, `label`, `slider`, `obj`, … |
 | `depth` | yes | nesting level; with line order this is the tree |
-| `x` `y` `w` `h` | yes | `lv_obj_get_coords`, **before** any ancestor clips it |
+| `x` `y` `w` `h` | yes | `lv_obj_get_coords`, **before** any ancestor clips it, and where the node is *now*: a scrolled node's `x` `y` already include its ancestors' scroll |
 | `cx` `cy` | yes | centre, convenience for `espsim click` |
 | `text` | yes | own label text, or the first label child's |
 | `hidden` | yes | `LV_OBJ_FLAG_HIDDEN` |
@@ -59,6 +59,9 @@ shape), the inputs to rules 14 and 18. One file describes one whole case.
 | `note` | no | the document's stated exemption, if it carries one |
 | `emit_hold` | yes | the verb the node emits on a long press, `""` for none |
 | `drag` | yes | `true` on a node carrying a `drag` (UI-57), absent otherwise: a target whose action is the finger's |
+| **`scroll_x` `scroll_y`** | **no** | on a node whose `scroll` names the axis: how far it is scrolled (`lv_obj_get_scroll_x/y`), `0` at the start. Absent on a node that does not scroll |
+| **`scroll_x_max` `scroll_y_max`** | **no** | the position at the far end (`scroll + lv_obj_get_scroll_right/bottom`): `scroll_y == scroll_y_max` is scrolled to the end, `0` a scrolling axis with nowhere to go. Overscroll reads past it for a moment |
+| **`settled`** | **no** | on a scrolling node: `false` while a finger, momentum or a scroll animation still moves it (`lv_obj_is_scrolling`), so a reader waits for `true` before it trusts a position |
 | `snap` | yes | `"child"` where a scrolling node settles on a child boundary, `""` otherwise |
 | `layer` | yes | the document layer (`SPEC.md` §11) the node belongs to, `""` on the base document |
 | `cols` | yes | on a container laid out as a grid (`SPEC.md` §3): how many columns it has, `0` on everything else |
@@ -115,6 +118,11 @@ is:
   sign of it is its own failure (`TOUCH.md` rule 20), and `launcher.c` writes
   its view in C and could make one without a hint. A dump predating these
   fields says nothing, correctly: every container in it was pinned.
+  `scroll_x`, `scroll_y`, their `_max` and `settled` say where it is now: what
+  a reader scrolls by to bring a widget under the finger. They are not
+  `offset`/`offset_max`, which only a virtualised container carries and which
+  count pages for `"page"`; on a `"scroll"` one `offset` is the same position
+  (`lumilang_virt.inc` reads `lv_obj_get_scroll_x/y`), its range the list's own.
 
 **`panel.dpi`.** Without it every millimetre is a guess, wrong by a factor of
 three between panels this project owns. **`panel.safe`**: the system gesture
