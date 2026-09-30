@@ -619,6 +619,8 @@ static luminode_err_t stream_error(const lwjson_stream_parser_t *jsp, lwjsonr_t 
 
 /* ----------------------------------------------------------- the stream */
 
+static uint32_t s_serial;
+
 luminode_stream_t *luminode_stream_new(void)
 {
     if (luminode_heap_free() < LUMINODE_HEAP_RESERVE + sizeof(luminode_stream_t) + sizeof(luminode_doc_t)) return NULL;
@@ -626,6 +628,7 @@ luminode_stream_t *luminode_stream_new(void)
     luminode_doc_t *d = calloc(1, sizeof *d);
     if (!b || !d) { free(b); free(d); return NULL; }
     b->doc = d;
+    d->serial = __atomic_add_fetch(&s_serial, 1u, __ATOMIC_RELAXED);
     d->n = 1;                                   /* index 0 is LUMIN_NONE */
     b->at = (luminode_pos_t) { 1, 1, 0 };
     lwjson_stream_init(&b->jsp, on_event);

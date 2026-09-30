@@ -25,6 +25,10 @@ static local_t *local_find(const char *name, unsigned len)
     return NULL;
 }
 
+#ifndef LUMILANG_READ_TRACE
+static bool local_active(void) { return s_local_doc != NULL; }
+#endif
+
 static lumiv_t local_get(const char *name, unsigned len)
 {
     if (!s_local_doc || !local_find(name, len)) return lumiv_none();

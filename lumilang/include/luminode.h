@@ -185,6 +185,7 @@ struct luminode_doc {
     uint16_t         n;          /* nodes used, including the index-0 sentinel */
     uint16_t         n_unknown;
     uint16_t         node_chunks, pool_chunks;
+    uint32_t         serial;     /* one per parse: a cache keyed on a document knows it read this one */
 };
 
 typedef uint16_t luminode_t_handle;

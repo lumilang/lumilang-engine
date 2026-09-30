@@ -357,7 +357,7 @@ static double lumilang_live_state_lookup(lumiv_t binding, int32_t repeat_i,
         local = lumiv_ok(lumiv_get_name(binding, name, len));
     }
     double v;
-    *found = lumis_state_num(state, s_scopes_owned, binding.s, name, len, local, &v);
+    *found = lumis_state_num(state, s_scopes_owned, binding.s, name, len, local, NULL, &v);
     return v;
 }
 
