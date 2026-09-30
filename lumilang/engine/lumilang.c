@@ -183,7 +183,7 @@ static esp_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
     /* Sized after the ceiling check, so a document refused outright never
      * allocates it; a document with no name to keep gets nothing. */
     {
-        size_t want = names_needed(p->doc) + scoped_names_needed(p->scopes, p->doc)
+        size_t want = names_needed(p->doc) + p->scopes->names
                     + numbered_needed(lumiv_of(p->doc, luminode_root(p->doc)), p->scopes);
         if (want) {
             p->names = names_new(want);
@@ -349,15 +349,16 @@ static double lumilang_live_state_lookup(lumiv_t binding, int32_t repeat_i,
 {
     lumiv_t state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none();
     bool local = false;
+    *found = false;
+    if (!s_scopes_owned) return 0.0;   /* no screen: nothing to read */
     if (lumiv_ok(binding)) {
         double v = repeat_binding_lookup(binding, repeat_i, state, s_scopes_owned, name, len, found);
         if (*found) return v;
-        local = s_scopes_owned && lumiv_ok(lumiv_get_name(binding, name, len));
+        local = lumiv_ok(lumiv_get_name(binding, name, len));
     }
-    uint16_t s = s_scopes_owned ? lumis_name(s_scopes_owned, LUMIS_INDEX(binding.s), &name, &len, false, local) : 0;
-    lumiv_t n = s_scopes_owned ? lumis_state(state, s_scopes_owned, s, name, len) : state_get(state, name, len);
-    *found = lumiv_is_num(n);
-    return *found ? lumiv_dbl(n) : 0.0;
+    double v;
+    *found = lumis_state_num(state, s_scopes_owned, binding.s, name, len, local, &v);
+    return v;
 }
 
 static lumiv_t lumilang_live_state(const luminode_doc_t *doc, const luminode_doc_t *fallback)

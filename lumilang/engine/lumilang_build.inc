@@ -130,7 +130,7 @@ static size_t numbered_needed(lumiv_t doc, const lumilang_scopes_t *t)
     int left = LUMILANG_INSTANCE_IDS;
     size_t n = numbered_walk(lumiv_get(doc, LUMIK_ROOT), 0, &left);
     LUMIV_FOREACH(l, lumiv_get(doc, LUMIK_LAYERS)) n += numbered_walk(lumiv_get(l, LUMIK_ROOT), 0, &left);
-    for (uint16_t s = 1; t && s < t->n; s++)
+    for (uint16_t s = 1; s < t->n; s++)
         if (t->s[s].sub < 0) n += numbered_walk(lumiv_of(doc.d, t->s[s].def), 0, &left);
     return n;
 }
@@ -1039,7 +1039,7 @@ static bool route_end(ctx_t *c, lumiv_t v, const char **id, uint8_t *len, uint8_
 {
     unsigned n = 0;
     const char *s = lumiv_is_str(v) ? lumiv_span(v, &n) : NULL;
-    if (s && c->scopes && lumiv_scope(v)) {
+    if (s && lumiv_scope(v)) {
         s = scoped_name(c, v, LUMIS_REF);
         n = s ? (unsigned) strlen(s) : 0;
     }
@@ -1509,7 +1509,7 @@ static const char *id_text(const ctx_t *c, lumiv_t idv, const char *root, char *
         return root;
     }
     const char *sp = lumiv_span(idv, len);
-    int w = c->scopes && lumiv_scope(idv) ? lumis_compose(c->scopes, lumiv_scope(idv), LUMIS_ID, sp, *len, full, cap) : -1;
+    int w = lumiv_scope(idv) ? lumis_compose(c->scopes, lumiv_scope(idv), LUMIS_ID, sp, *len, full, cap) : -1;
     if (w < 0) return sp;
     *len = (unsigned) w;
     return full;
@@ -2123,7 +2123,6 @@ static lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pfl
 /* `node` built in the scope it is read in, which `c->fs` names while it builds. @req UI-58 */
 static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
 {
-    if (!c->scopes) return build_node(c, parent, node, pflow);
     uint16_t was = c->fs;
     c->fs = LUMIS_INDEX(node.s);
     bool instance = false;

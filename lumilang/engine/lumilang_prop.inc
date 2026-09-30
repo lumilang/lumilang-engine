@@ -123,7 +123,7 @@ static void resolve_node_classes(ctx_t *c, lumiv_t node)
     c->cls_keys = 0;
     c->cls_ref = 0;
     /* `class` is not a class key, so this cannot recurse. */
-    lumiv_t sref = lumiv_ok(c->styles) || c->scopes ? patched(c, node, LUMIK_CLASS) : lumiv_none();
+    lumiv_t sref = lumiv_ok(c->styles) || c->scopes->rewrites ? patched(c, node, LUMIK_CLASS) : lumiv_none();
     if (lumiv_ok(sref)) {
         c->cls_ref = sref.h;
         c->cls_ref_s = sref.s;
@@ -218,8 +218,8 @@ static lumiv_t bound(const ctx_t *c, lumiv_t v)
     }
     lumiv_t entry, el = ctx_binding_el(c, k, len, &entry);
     double g;
-    if (lumiv_ok(entry) || !c->scopes) return lumiv_ok(entry) ? el : state_get(c->state, k, len);   /* absent -> caller keeps its default */
-    return ctx_state(c, v.s, k, len, ctx_group_local(c, v.s) && shapes_bind_lookup(c->shapes, k, len, &g));
+    if (lumiv_ok(entry)) return el;   /* absent -> caller keeps its default */
+    return lumis_state(c->state, c->scopes, v.s, k, len, ctx_group_local(c, v.s) && shapes_bind_lookup(c->shapes, k, len, &g));
 }
 
 /* A flag's value: a `$` binding or an `expr`, then its comparison if it has one. */

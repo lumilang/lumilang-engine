@@ -110,9 +110,8 @@ void lumiexpr_free(lumiexpr_t *e);
 /* A named-binding lookup: `name`/`len` is the identifier as written in the
  * expression (no NUL). Set `*found` and return the value; `*found = false`
  * resolves to 0.0, the same "absent -> caller's default" shape lumilang.c's
- * own bound() already has. A future integration supplies one that
- * forwards to lumilang.c's own `bound()`/`lumiv_get_name(c->state, ...)`; kept
- * as a callback so this file has no dependency on ctx_t/lumiv_t. */
+ * own bound() already has. lumilang.c's supplies read state through its one
+ * scope resolver; a callback keeps this file free of ctx_t/lumiv_t. */
 typedef double (*lumiexpr_lookup_fn)(void *user, const char *name, unsigned len,
                                   bool *found);
 

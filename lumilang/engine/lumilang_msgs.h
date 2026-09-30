@@ -69,6 +69,7 @@
 #define LUMILANG_MSG_64 "F64\037%.*s"
 #define LUMILANG_MSG_65 "F65"
 #define LUMILANG_MSG_66 "F66\037%s"
+#define LUMILANG_MSG_67 "F67\037%.*s"
 #define LUMILANG_MSG_90 "F90"
 #define LUMILANG_MSG_91 "F91"
 #define LUMILANG_MSG_92 "F92"

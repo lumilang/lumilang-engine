@@ -118,7 +118,7 @@ static bool drag_config(lumiv_t node, lv_obj_t *o)
         a->max_radius = outer;
         unsigned len = 0;
         const char *sp = lumiv_span(set, &len);
-        s_drag.key[s_drag.n] = s_scopes_owned && set_key(set.s, sp, len, s_drag.keys[s_drag.n], sizeof s_drag.keys[0])
+        s_drag.key[s_drag.n] = set_key(set.s, sp, len, s_drag.keys[s_drag.n], sizeof s_drag.keys[0])
                              ? s_drag.keys[s_drag.n] : sp;
         s_drag.n++;
     }
@@ -225,7 +225,7 @@ static void drag_part_start(int k, const ctx_t *c)
     local_t *l = local_find(s_drag.key[k], len);
     snprintf(s_drag.before[k], sizeof s_drag.before[k], "%s", l ? l->val : "");
     bool found = false;
-    double v = ctx_or_binding_lookup(c, s_drag.key[k], len, &found);
+    double v = ctx_or_binding_lookup(c, c->fs, s_drag.key[k], len, &found);
     s_drag.v[k] = s_drag.v0[k] = s_drag.emitted[k] = drag_keep(a, found ? v : a->min);
     local_put_num(s_drag.key[k], s_drag.v[k], true);
 }
@@ -452,7 +452,7 @@ static bool drag_readout(const ctx_t *c, lumiv_t binding, double v, char *buf, s
     unsigned len = 0;
     char full[LUMIEXPR_NAME_LEN];
     const char *k = state_binding(binding) ? lumiv_span(lumiv_get(binding, LUMIK__), &len) : NULL;
-    if (k && c->scopes && lumis_compose(c->scopes, lumiv_scope(binding), LUMIS_KEY, k, len, full, sizeof full) >= 0) {
+    if (k && lumis_compose(c->scopes, lumiv_scope(binding), LUMIS_KEY, k, len, full, sizeof full) >= 0) {
         k = full;
         len = (unsigned) strlen(full);
     }

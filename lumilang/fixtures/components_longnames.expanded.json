@@ -1,0 +1,113 @@
+{
+  "lumilang": 1,
+  "id": "components_longnames",
+  "root": {
+    "type": "row",
+    "children": [
+      {
+        "type": "col",
+        "children": [
+          {
+            "type": "button",
+            "id": "p.the_button_with_a_long_name",
+            "text": "go",
+            "on": {
+              "tap": "p.a_long_verb_the_button_emits"
+            }
+          },
+          {
+            "type": "button",
+            "id": "p.button_number_1_with_long_id",
+            "text": "go",
+            "on": {
+              "tap": "p.verb_number_1_the_button_emits"
+            }
+          },
+          {
+            "type": "button",
+            "id": "p.button_number_2_with_long_id",
+            "text": "go",
+            "on": {
+              "tap": "p.verb_number_2_the_button_emits"
+            }
+          },
+          {
+            "type": "button",
+            "id": "p.button_number_3_with_long_id",
+            "text": "go",
+            "on": {
+              "tap": "p.verb_number_3_the_button_emits"
+            }
+          },
+          {
+            "type": "button",
+            "id": "p.button_number_4_with_long_id",
+            "text": "go",
+            "on": {
+              "tap": "p.verb_number_4_the_button_emits"
+            }
+          },
+          {
+            "type": "box",
+            "id": "p.a_long_default_identifier",
+            "width": 10,
+            "height": 10
+          }
+        ],
+        "id": "p"
+      },
+      {
+        "type": "col",
+        "children": [
+          {
+            "type": "button",
+            "id": "q.the_button_with_a_long_name",
+            "text": "go",
+            "on": {
+              "tap": "q.a_long_verb_the_button_emits"
+            }
+          },
+          {
+            "type": "button",
+            "id": "q.button_number_1_with_long_id",
+            "text": "go",
+            "on": {
+              "tap": "q.verb_number_1_the_button_emits"
+            }
+          },
+          {
+            "type": "button",
+            "id": "q.button_number_2_with_long_id",
+            "text": "go",
+            "on": {
+              "tap": "q.verb_number_2_the_button_emits"
+            }
+          },
+          {
+            "type": "button",
+            "id": "q.button_number_3_with_long_id",
+            "text": "go",
+            "on": {
+              "tap": "q.verb_number_3_the_button_emits"
+            }
+          },
+          {
+            "type": "button",
+            "id": "q.button_number_4_with_long_id",
+            "text": "go",
+            "on": {
+              "tap": "q.verb_number_4_the_button_emits"
+            }
+          },
+          {
+            "type": "box",
+            "id": "another_long_ident_given",
+            "width": 10,
+            "height": 10
+          }
+        ],
+        "id": "q"
+      }
+    ]
+  }
+}

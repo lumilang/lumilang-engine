@@ -28,8 +28,6 @@ typedef struct {
     line_draw_t *ld;            /* a polygon's or line's points; NULL for a box */
 } shape_t;
 
-typedef struct { uint16_t h; lumiexpr_t e; } shapes_expr_t;
-
 /* A group reading `tick` eases a named value itself off lv_tick: an lv_anim slot retargeted every frame drifts. @req UI-59 */
 typedef struct { float from, to; uint32_t start, last_ms, ms; uint16_t interval; uint8_t curve; bool self, seeded; } shapes_ease_t;
 
@@ -40,14 +38,13 @@ struct shapes_s {
     lv_obj_t *obj;
     const luminode_doc_t *doc, *state;   /* `state`: the build's, read only until this is the screen's document */
     uint16_t node, last;              /* the group and its subtree's last handle */
-    uint8_t n, n_bind, cap_bind, n_expr, cap_expr;
+    uint8_t n, n_bind, cap_bind;
     bool tick, pending, child_eased, active[N_CLASSES];
     uint16_t scope;                   /* the component scope it was built in, UI-58: in padding */
     struct shapes_s *next;            /* the groups an ease frame moved, updated once at refresh start */
     int32_t lay_w, lay_h;
     lv_color_t outline;
     shapes_bind_t *bind;              /* cap_bind slots, in this block after sh[] */
-    shapes_expr_t *expr;
     shape_t sh[];
 };
 typedef struct shapes_s shapes_t;
@@ -67,11 +64,7 @@ static uint16_t shapes_scope_of(const shapes_t *g) { return LUMIS_INDEX(g->scope
 
 static const lumiexpr_t *shapes_expr(const shapes_t *g, uint16_t h)
 {
-    const lumilang_scopes_t *t = lumis_table_of(g->doc);
-    if (t) return lumis_expr_find(t, h);   /* compiled once for every instance, UI-58 */
-    for (uint8_t k = 0; k < g->n_expr; k++)
-        if (g->expr[k].h == h) return &g->expr[k].e;
-    return NULL;
+    return lumis_expr_find(lumis_table_of(g->doc), h);   /* compiled once for every instance, UI-58 */
 }
 
 /* An eased value a group re-reads: its slot, seeded by a recording build. */
@@ -102,27 +95,10 @@ static void shapes_compile(shapes_t *g, lumiv_t v, bool *reads)
     }
     if (!lumiv_is_obj(v)) return;
     lumiv_t src = lumiv_get(v, LUMIK_EXPR);
-    const lumilang_scopes_t *t = lumiv_is_str(src) ? lumis_table_of(g->doc) : NULL;
-    const lumiexpr_t *shared = t ? lumis_expr_compile(t, v) : NULL;
+    const lumiexpr_t *shared = lumiv_is_str(src) ? lumis_expr_compile(lumis_table_of(g->doc), v) : NULL;
     if (shared) g->tick |= shared->uses_tick;
-    if (!t && lumiv_is_str(src) && !shapes_expr(g, v.h) && g->n_expr < g->cap_expr) {
-        unsigned len = 0;
-        const char *p = lumiv_span(src, &len);
-        shapes_expr_t *x = &g->expr[g->n_expr++];
-        x->h = v.h;
-        lumiexpr_compile(p, len, &x->e);
-        g->tick |= x->e.uses_tick;
-    }
     *reads |= lumiv_ok(src) || lumiv_ok(lumiv_get(v, LUMIK__));
     LUMIV_FOREACH(k, v) if (lumiv_key(k) != LUMIK_POINTS) shapes_compile(g, k, reads);
-}
-
-/* How many `expr` objects shapes_compile() will keep, so the table is sized once. */
-static unsigned expr_count(lumiv_t v)
-{
-    unsigned n = lumiv_is_obj(v) && lumiv_is_str(lumiv_get(v, LUMIK_EXPR));
-    LUMIV_FOREACH(k, v) if (lumiv_key(k) != LUMIK_POINTS) n += expr_count(k);
-    return n;
 }
 
 /* What a value's bindings read: a `$` or an expression naming anything is state; `tick` is the clock. */
@@ -573,8 +549,6 @@ static void shapes_free(shapes_t *g)
     if (g->tick) lv_anim_delete(g, shapes_frame_cb);
     if (g->pending) shapes_unpend(g);
     for (uint8_t k = 0; k < g->n; k++) line_draw_free(g->sh[k].ld);
-    for (uint8_t k = 0; k < g->n_expr; k++) lumiexpr_free(&g->expr[k].e);
-    free(g->expr);
     free(g);
 }
 
@@ -676,23 +650,19 @@ static void shapes_children(ctx_t *c, shapes_t *g, lumiv_t kids)
 
 static shapes_t *shapes_new(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
-    unsigned n = shapes_count(lumiv_get(node, LUMIK_CHILDREN)), nx = c->scopes ? 0u : expr_count(node), nb = 0;   /* shared, UI-58 */
-    if (nx > UINT8_MAX) nx = UINT8_MAX;
+    unsigned n = shapes_count(lumiv_get(node, LUMIK_CHILDREN)), nb = 0;
     LUMIV_FOREACH(b, lumiv_get(node, LUMIK_BINDING)) if (nb < LUMILANG_SHAPES_BINDINGS) nb++;
     size_t at = sizeof(shapes_t) + n * sizeof(shape_t), al = _Alignof(shapes_bind_t);
     at = (at + al - 1) / al * al;
     shapes_t *g = calloc(1, at + nb * sizeof(shapes_bind_t));
-    shapes_expr_t *x = nx ? calloc(nx, sizeof *x) : NULL;
-    if (!g || (nx && !x)) {
-        free(g);
-        free(x);
+    if (!g) {
         LUMILOG(W, 91, "no memory for a shapes group; nothing inside it is drawn");
         c->rep->ignored_props++;
         return NULL;
     }
     *g = (shapes_t) { .obj = o, .doc = c->doc, .state = c->state.d, .node = node.h,
-                      .last = subtree_last(node), .lay_w = -1, .lay_h = -1, .expr = x,
-                      .cap_expr = (uint8_t) nx, .outline = lumilang_token("outline"), .scope = node.s,
+                      .last = subtree_last(node), .lay_w = -1, .lay_h = -1,
+                      .outline = lumilang_token("outline"), .scope = node.s,
                       .bind = (shapes_bind_t *) ((char *) g + at), .cap_bind = (uint8_t) nb };
     memcpy(g->active, c->active, sizeof g->active);
     return g;
