@@ -211,8 +211,9 @@ static void display_open(int w, int h, int dpi, const char *shape)
     s_buf2 = s_partial ? malloc(bytes) : NULL;
 
     if (s_ptr) lv_indev_delete(s_ptr);   /* bound to the display that goes next */
-    s_ptr = NULL;
     if (s_disp) lv_display_delete(s_disp);
+    lv_theme_default_deinit();   /* else lv_display_create() keeps the last display's theme paddings */
+    s_ptr = NULL;
     s_disp = lv_display_create(w, h);
     lv_display_set_flush_cb(s_disp, flush_cb);
     lv_display_set_buffers(s_disp, s_buf, s_buf2, (uint32_t) bytes,

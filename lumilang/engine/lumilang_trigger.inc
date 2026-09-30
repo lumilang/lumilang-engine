@@ -184,11 +184,18 @@ static int trig_apply(trig_slot_t *s, trig_mem_t *m, uint32_t now)
     return how;
 }
 
+/* A display created where a deleted one was would otherwise pass as already hooked. @req WEB-10 */
+static void trig_disp_gone_cb(lv_event_t *e)
+{
+    s_trig_disp = lv_event_get_target(e) == s_trig_disp ? NULL : s_trig_disp;
+}
+
 static void trig_run(void)
 {
     lv_display_t *d = lv_display_get_default();
     if (d && d != s_trig_disp) {
         lv_display_add_event_cb(d, trig_frame_cb, LV_EVENT_REFR_START, NULL);
+        lv_display_add_event_cb(d, trig_disp_gone_cb, LV_EVENT_DELETE, NULL);
         s_trig_disp = d;
     }
     if (!s_trig_timer) s_trig_timer = lv_timer_create(trig_tick_cb, LV_DEF_REFR_PERIOD, NULL);
