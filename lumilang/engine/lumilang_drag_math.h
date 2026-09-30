@@ -86,11 +86,11 @@ static inline float drag_land(const drag_axis_t *a, float angle)
     return drag_from_frac(a, t / sweep);
 }
 
-/* Turn's share by `rho` radii from the centre: 1 inside, 0 from 2 out; steep so the height wins from 1.25 radii (#1268). @req UI-68 */
+/* Turn's share by `rho` radii from the centre: 1 inside, 0 from 2 out, (u^2 + u^3) / 2 between: the height wins from 1.25 radii (#1268), and a finger just outside the ring still mostly turns. @req UI-68 */
 static inline float drag_turn_weight(float rho)
 {
     float u = drag_clamp(2.0f - rho, 0.0f, 1.0f);
-    return u * u * u;
+    return u * u * (1.0f + u) * 0.5f;
 }
 
 /* Finger travel (px) for the whole range by height: the rim's arc, capped by the room from the knob's far edge so a sweep fits. */

@@ -148,8 +148,8 @@ static bool drag_animates(void)
     return lumilang_motion_for(LUMILANG_MOTION_VALUE, lumilang_theme_cfg()->display, 0).ms > 0;
 }
 
-/* The pointer: its coordinates by DRAG_X..DRAG_RADIUS (0-100 of the content box; the angle and the radius, 50 the shorter side's edge, about its centre), in px, and the box's shorter side and centre height. */
-typedef struct { float c[4], diam, cy; int32_t px, py; } drag_pt_t;
+/* The pointer: its coordinates by DRAG_X..DRAG_RADIUS (0-100 of the content box; the angle and the radius, 50 the shorter side's edge, about its centre), in px, the box's shorter side and centre height, and `rho`: its distance in radii of the whole box, padding included (the knob's own circle). */
+typedef struct { float c[4], diam, cy, rho; int32_t px, py; } drag_pt_t;
 
 static drag_pt_t drag_point(lv_obj_t *o)
 {
@@ -164,6 +164,9 @@ static drag_pt_t drag_point(lv_obj_t *o)
     f.c[DRAG_Y] = (p.y - a.y1) * 100.0 / LV_MAX(h, 1);
     drag_polar(p.x - (a.x1 + w / 2.0), p.y - f.cy, f.diam, &f.c[DRAG_RADIUS], &f.c[DRAG_ANGLE]);
     if (w <= 0 || h <= 0) f.c[DRAG_X] = f.c[DRAG_Y] = 50, f.c[DRAG_RADIUS] = 0;   /* an empty box is all centre */
+    lv_area_t box;
+    lv_obj_get_coords(o, &box);
+    f.rho = f.c[DRAG_RADIUS] / 50.0f * f.diam / LV_MAX(LV_MIN(lv_area_get_width(&box), lv_area_get_height(&box)), 1);
     return f;
 }
 
@@ -175,7 +178,7 @@ static double drag_value_at(int k, const drag_pt_t *f)
     if (a->kind != DRAG_ANGLE) return s_drag.relative ? drag_relative(a, v, c - s_drag.prev[a->kind]) : drag_absolute(a, c);
     float turn = drag_turn(s_drag.prev[DRAG_ANGLE], c);
     return drag_angle_step(a, s_drag.relative, s_drag.dead, f->c[DRAG_RADIUS], v, c,
-                           drag_blend(a, f->c[DRAG_RADIUS] / 50.0f, turn, s_drag.py_prev - f->py, f->diam, f->cy,
+                           drag_blend(a, f->rho, turn, s_drag.py_prev - f->py, f->diam, f->cy,
                                       lv_display_get_vertical_resolution(NULL)));
 }
 
