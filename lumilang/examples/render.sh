@@ -1,8 +1,8 @@
 #!/bin/sh
 # Render lumilang/examples/<name>/ documents to PNG with render_harness.
 #     sh lumilang/examples/render.sh [name...]    (no name: every example)
-#     variants per example: renders.conf, `size display tick [suffix]`,
-#     size being WxH, or WxHr for a round panel
+#     variants per example: renders.conf, `size display tick [suffix [case]]`,
+#     size being WxH, or WxHr for a round panel; `case` draws <name>-<case>.state.json
 set -e
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 BIN=${BIN:-$ROOT/lumilang/render_harness/build/render_harness}
@@ -37,15 +37,17 @@ for name in "$@"; do
     # <name>/press holds node ids down in every render (the pressed state).
     press=
     [ -f "$dir/press" ] && press="--press $(cat "$dir/press")"
-    while read -r size display tick suffix; do
+    while read -r size display tick suffix scene; do
         case $size in ''|'#'*) continue ;; esac
+        drawn=$state
+        [ -z "$scene" ] || drawn="--state $dir/$name-$scene.state.json"
         # A trailing `r` on the size is a round panel. That is a different
         # layout and not a crop - `round` is a size class a document patches
         # against (SPEC.md section 4) - and nothing here could ask for one.
         shape=rect
         case $size in *r) shape=round; size=${size%r} ;; esac
         # shellcheck disable=SC2086
-        "$BIN" --doc "$doc" $state \
+        "$BIN" --doc "$doc" $drawn \
                --size "$size" --dpi 150 --shape "$shape" \
                --display "$display" --tick "$tick" $press \
                --out "$dir/$name$suffix.png"

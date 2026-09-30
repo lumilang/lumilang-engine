@@ -1,0 +1,9 @@
+{
+  "pv_power": 0,
+  "battery_power": 0,
+  "battery_soc": 100,
+  "grid_power": 0,
+  "load_power": 0,
+  "sun_elevation": -40,
+  "grid_charge": 0
+}

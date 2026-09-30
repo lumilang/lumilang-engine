@@ -100,6 +100,12 @@ this and see what it looks like".
   a `line.points` sized by `grow` inside certain `when`-conditioned
   ancestors silently fails to draw (`lumilangcheck` warns; both documented in
   `NOTES.md` with the working, millimetre-stated fallback used here).
+- `energy_house/` — a home's solar, battery and grid as a cut-away house:
+  line pictograms, each one `shapes` widget in a millimetre box, placed by
+  `at` on a stage; every link one `shapes` group whose dots read `tick` and
+  a signed power, so the sign of a Home Assistant reading turns the flow
+  round on the panel. A state file per case (day, night, import, idle); the
+  pictograms and links are `_house.py`'s, shared with `heatpump_house/`.
 - `carousel/` — a wall panel's room picker: five real rooms, one full-width
   card per swipe. `"scroll_snap": "child"` (SPEC.md §3) had no real caller before
   this — only `lumilang/fixtures/each.lumi.json` and `each_paged.lumi.json`
