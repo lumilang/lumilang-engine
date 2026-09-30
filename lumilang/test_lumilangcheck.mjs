@@ -6,6 +6,7 @@ import path from "node:path";
 import * as fc from "@lumilang/check";
 import * as fnames from "@lumilang/check/lumilangnames";
 import { expand } from "@lumilang/check/lumilangexpand";
+import { resolve } from "@lumilang/check/lumilanglib";
 import { loadLibs } from "@lumilang/check/libload";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
@@ -57,6 +58,26 @@ function testCorpusIsSendable() {
     const fatal = found.filter((f) => f.severity === "error");
     if (fatal.length) fail(`${path.relative(ROOT, p)}: refused: ${JSON.stringify(fatal)}`);
   }
+}
+
+/* @req FMT-6 - a `_` member in every object of every shipped document, state and library changes no finding and no resolved text. */
+function testNotesAreIgnored() {
+  const noted = (v) => (Array.isArray(v) ? v.map(noted) : v && typeof v === "object" ? { _doc: "a note", ...Object.fromEntries(Object.entries(v).map(([k, x]) => [k, noted(x)])) } : v);
+  const libs = LIBS.map(noted);
+  let seen = 0;
+  for (const [p, { manifest = null, stateFile = null }] of corpus()) {
+    const doc = json(p);
+    const state = stateFile ? json(stateFile) : null;
+    const want = JSON.stringify(fc.check(doc, { manifest, state, libs: LIBS }));
+    const got = JSON.stringify(fc.check(noted(doc), { manifest, state: state && noted(state), libs }));
+    if (got !== want) fail(`${path.relative(ROOT, p)}: a note changed the findings: ${got.slice(0, 300)}`);
+    if ("use" in doc && JSON.stringify(resolve(noted(doc), libs).doc) !== JSON.stringify(resolve(doc, LIBS).doc)) fail(`${path.relative(ROOT, p)}: a note changed what \`use\` resolves to`);
+    seen++;
+  }
+  if (!seen) fail("no document to hold a note against");
+  const one = { lumilang: 1, id: "t", root: { type: "box" } };
+  if (fc.check({ ...one, _doc: "x", root: { _doc: "y", type: "box" } }).length !== fc.check(one).length) fail("a note on the root or a node is reported");
+  if (!fc.check({ ...one, root: { type: "box", colour: 1, _doc: "y" } }).some((f) => f.severity === "error")) fail("a note hides a real error beside it");
 }
 
 /* @req UI-53 */
@@ -869,7 +890,7 @@ function testPoolBudget() {
   if (list({ class: "flow" }, { flow: { wrap: true } }) !== list({ wrap: true })) fail("a class's `wrap` does not keep an each's whole limit");
 }
 
-const tests = [testScopedClasses, testImageRules, testShapeRules, testComponentRules, testSetRules, testDragRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
+const tests = [testNotesAreIgnored, testScopedClasses, testImageRules, testShapeRules, testComponentRules, testSetRules, testDragRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
   testRepeatRules, testPercentAndGrow, testStableText, testClassRules, testLayerRules, testStyleDupRule, testFontRoles, testLineShapes, testCaseFiles,
   testSchemaDepth, testNodeDispatchRefusesUnknownKind, testModels, testSwipeRules, testShorthandAndExpressionFlags,
   testStructuredFindings, testExpressionContexts, testNames, testStates, testMotionBudget, testLayerFits, testWhileRules, testPoolBudget, testBareExpr, testAtBoxClassSize];

@@ -43,6 +43,7 @@
             "on": { "drag_end": "v.set" },
             "children": [
               {
+                "_doc": "Eleven fixed marks in one widget. A bolder min/centre/max line cost 3 KB of heap and 3 KB of pool.",
                 "type": "line",
                 "width": "fill",
                 "height": "fill",
@@ -53,9 +54,15 @@
                 "type": "shapes",
                 "width": "fill",
                 "height": "fill",
-                "binding": { "turn": { "expr": "(v - lo) * 300 / (hi - lo) - 150" } },
+                "binding": {
+                  "turn": {
+                    "_doc": "Degrees from twelve o'clock, -150..150: v's share of lo..hi over the 300 degree travel, less half of it. The skirt and the pointer rotate by it.",
+                    "expr": "(v - lo) * 300 / (hi - lo) - 150"
+                  }
+                },
                 "children": [
                   {
+                    "_doc": "One 8-tooth star as 16 points, radius alternating 35/41 every 22.5 degrees. Two overlapped stars would look the same and cost each of the eight instances ~1 KB of heap.",
                     "type": "polygon",
                     "points": [
                       { "radius": 35, "angle": 0 },
@@ -111,6 +118,7 @@
     },
     "fader": {
       "root": {
+        "_doc": "The padding is half the cap's height, so the cap's centre reaches both ends of the slot.",
         "type": "box",
         "width": "fill",
         "max_width": "11mm",
@@ -311,6 +319,7 @@
                 "children": [
                   { "type": "fader", "id": "master" },
                   {
+                    "_doc": "The louder group, each through its side of the cross fade.",
                     "type": "vu_meter",
                     "id": "mix",
                     "db": {

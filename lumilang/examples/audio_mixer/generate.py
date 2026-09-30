@@ -36,18 +36,22 @@ CLASSES = {
 
 def knob():
     """A turn onto lo..hi: a knurled skirt and pointer turning inside a fixed scale."""
-    # a star costs each of the eight instances ~1 KB of heap: one 8-tooth star, not two overlapped into 16
     teeth = [{"radius": 41 if k % 2 else 35, "angle": k * 22.5} for k in range(16)]
-    skirt = {"type": "polygon", "points": teeth, "rotate": {"expr": "turn"}, "style": {"fill_color": "surface_3"}}
+    skirt = {"_doc": "One 8-tooth star as 16 points, radius alternating 35/41 every 22.5 degrees. Two overlapped stars "
+                     "would look the same and cost each of the eight instances ~1 KB of heap.",
+             "type": "polygon", "points": teeth, "rotate": {"expr": "turn"}, "style": {"fill_color": "surface_3"}}
     cap = {"type": "box", "width": "62%", "height": "62%",
            "style": {"border_radius": 256, "background_color": "surface_2", "gradient_to": "surface_1",
                      "gradient_direction": "to_bottom", "border_width": 1, "border_color": "outline"}}
     pointer = {"type": "line", "points": [[50, 8], [50, 42]], "rotate": {"expr": "turn"},
                "style": {"stroke_color": "accent", "stroke_width": "0.4mm"}}
     dial = {"type": "shapes", "width": "fill", "height": "fill",
-            "binding": {"turn": {"expr": f"(v - lo) * {TRAVEL} / (hi - lo) - {TRAVEL // 2}"}}, "children": [skirt, cap, pointer]}
-    # eleven fixed marks in one widget; a bolder min/centre/max line cost 3 KB of heap and 3 KB of pool
-    scale = {"type": "line", "width": "fill", "height": "fill", "style": {"stroke_color": "muted", "stroke_width": 1},
+            "binding": {"turn": {"_doc": "Degrees from twelve o'clock, -150..150: v's share of lo..hi over the 300 degree "
+                                         "travel, less half of it. The skirt and the pointer rotate by it.",
+                                 "expr": f"(v - lo) * {TRAVEL} / (hi - lo) - {TRAVEL // 2}"}},
+            "children": [skirt, cap, pointer]}
+    scale = {"_doc": "Eleven fixed marks in one widget. A bolder min/centre/max line cost 3 KB of heap and 3 KB of pool.",
+             "type": "line", "width": "fill", "height": "fill", "style": {"stroke_color": "muted", "stroke_width": 1},
              "ticks": {"count": 11, "from": K_FROM, "to": K_TO, "inner": 44, "outer": 50}}
     box = {"type": "box", "id": "k", "width": "12mm", "height": "12mm", "padding": 0,
            "drag": {**KNOB_TOUCH, "angle": {"set": "v", "min": {"param": "lo"}, "max": {"param": "hi"}, "step": 0.5,
@@ -71,8 +75,8 @@ def fader():
         {"type": "box", "id": "cap", "class": "cap", "width": "7mm", "height": "5mm",
          "at": {"x": 60, "y": {"expr": f"({F_HI} - v) * 100 / {F_HI - F_LO}", "ease": {}}}},
     ]
-    # padding: half the cap, so its centre reaches both ends
-    root = {"type": "box", "width": "fill", "max_width": "11mm", "height": "fill", "padding": "2.5mm",
+    root = {"_doc": "The padding is half the cap's height, so the cap's centre reaches both ends of the slot.",
+            "type": "box", "width": "fill", "max_width": "11mm", "height": "fill", "padding": "2.5mm",
             "drag": {"y": {"set": "v", "min": F_LO, "max": F_HI, "step": 0.5, "direction": "to_top"}},
             "on": {"drag_end": "v.set"}, "children": kids}
     return {"root": root}
@@ -91,14 +95,14 @@ def channel_strip():
 
 
 def master():
-    # the louder group, each through its side of the cross fade
     a, b = XFADE["a"]["expr"], XFADE["b"]["expr"]
     mix = {"expr": f"master.v + max(max(ch1.fader.v, ch2.fader.v) - {a[1:]}, max(ch3.fader.v, ch4.fader.v) + {b})"}
     return {"type": "col", "class": "strip", "height": "fill", "grow": 1, "gap": "1mm", "align": "center", "children": [
         {"type": "label", "class": "name", "width": "fill", "text": "MASTER"},
         {"type": "row", "height": "fill", "gap": "1mm", "justify": "center", "children": [
             {"type": "fader", "id": "master"},
-            {"type": "vu_meter", "id": "mix", "db": mix, "seed": 7}]}]}
+            {"_doc": "The louder group, each through its side of the cross fade.",
+             "type": "vu_meter", "id": "mix", "db": mix, "seed": 7}]}]}
 
 
 def crossfader():

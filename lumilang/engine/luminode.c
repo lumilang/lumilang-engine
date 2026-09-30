@@ -231,6 +231,7 @@ struct luminode_stream {
     char          *s;                    /* a key or string that came in parts */
     unsigned       s_len, s_cap;
     int            depth, root_seen, have_key, key_id, key_esc, cur_vkey;
+    int            skip;                 /* a `_` member's value: 1 awaited, then 1 + its open containers */
     uint16_t       key_pool, key_len;
     frame_t        st[LUMINODE_MAX_DEPTH];
 };
@@ -470,6 +471,7 @@ static void on_key(luminode_stream_t *b, const char *p, unsigned n)
         return;
     }
     if (!text_ok(b, p, n)) return;
+    if (n && p[0] == '_') { b->skip = 1; return; }
     b->key_id = lumilang_key_id(p, n);
     b->key_esc = memchr(p, '\\', n) != NULL;
     b->key_len = (uint16_t) n;
@@ -511,6 +513,36 @@ static void on_literal(luminode_stream_t *b, unsigned type)
 
 /* ------------------------------------------------------- driving LwJSON */
 
+static int note_ok(luminode_stream_t *b, const char *p, lwjson_stream_type_t type, unsigned n)
+{
+    if (type == LWJSON_STREAM_TYPE_STRING || type == LWJSON_STREAM_TYPE_KEY) return text_ok(b, p, n);
+    return type != LWJSON_STREAM_TYPE_NUMBER || number_ok(p, n) || fail_at(b, LUMINODE_E_SYNTAX, along(b->at, -(long) n));
+}
+
+/* Inside a `_` member: its depth is counted and its text and numbers are read
+ * for syntax, as anywhere; nothing is built and nothing is counted. */
+static void in_note(luminode_stream_t *b, lwjson_stream_type_t type, unsigned n, const char *p)
+{
+    if (!note_ok(b, p, type, n)) return;
+    switch (type) {
+    case LWJSON_STREAM_TYPE_OBJECT_END:
+    case LWJSON_STREAM_TYPE_ARRAY_END:
+        if (b->skip < 2) fail(b, LUMINODE_E_SYNTAX);
+        else if (--b->skip == 1) b->skip = 0;
+        break;
+    case LWJSON_STREAM_TYPE_OBJECT:
+    case LWJSON_STREAM_TYPE_ARRAY:
+        if (b->depth + b->skip > LUMINODE_MAX_DEPTH) fail(b, LUMINODE_E_TOO_DEEP);
+        else b->skip++;
+        break;
+    case LWJSON_STREAM_TYPE_KEY:
+        if (b->skip == 1) fail(b, LUMINODE_E_SYNTAX);
+        break;
+    default:
+        if (b->skip == 1) b->skip = 0;
+    }
+}
+
 /* A key or string arrives in LwJSON-buffer-sized parts; it is gathered here
  * whole, because a piece boundary may fall anywhere in it. */
 static int gather(luminode_stream_t *b, const char *p, unsigned n)
@@ -539,7 +571,8 @@ static void on_text(luminode_stream_t *b, const lwjson_stream_parser_t *jsp, int
         n = b->s_len;
         b->s_len = 0;
     }
-    if (key) on_key(b, p, n);
+    if (b->skip) in_note(b, key ? LWJSON_STREAM_TYPE_KEY : LWJSON_STREAM_TYPE_STRING, n, p);
+    else if (key) on_key(b, p, n);
     else on_string(b, p, n);
 }
 
@@ -547,6 +580,10 @@ static void on_event(lwjson_stream_parser_t *jsp, lwjson_stream_type_t type)
 {
     luminode_stream_t *b = lwjson_stream_get_user_data(jsp);
     if (b->err) return;
+    if (b->skip && type != LWJSON_STREAM_TYPE_KEY && type != LWJSON_STREAM_TYPE_STRING) {
+        in_note(b, type, (unsigned) jsp->data.prim.buff_pos, jsp->data.prim.buff);
+        return;
+    }
     switch (type) {
     case LWJSON_STREAM_TYPE_OBJECT: on_container(b, 1); break;
     case LWJSON_STREAM_TYPE_ARRAY:  on_container(b, 0); break;

@@ -1527,6 +1527,8 @@ The device cannot be changed. Therefore:
 Every one degrades **loudly**: a newer server on an older device gives a
 visibly incomplete panel and a report naming exactly what was dropped.
 
+A member whose key begins with `_` is a note (`"_doc": "why this is 62%"`): ignored in every object, never reported, and dropped by a sender before it costs a byte (`FMT-6`).
+
 Names are not aliased across versions: a device needs firmware from the same commit as the documents it is sent (`FMT-4`).
 
 ## 11. Layers
