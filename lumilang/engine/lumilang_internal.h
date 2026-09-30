@@ -21,12 +21,6 @@
 #define LUMILOG(lvl, n, text, ...) ESP_LOG##lvl(TAG, text, ##__VA_ARGS__)
 #endif
 
-/* 1: a document's components are read through each instance's scope
- * (lumilang_scope.inc) instead of written out (lumilang_expand.inc). @req UI-58 */
-#ifndef LUMILANG_TEMPLATES
-#define LUMILANG_TEMPLATES 0
-#endif
-
 /* --------------------------------------------------------- a value ------- */
 
 /* A document AND an index into it: a handle indexes one particular node array,
@@ -48,7 +42,7 @@ LUMIV_INLINE lumiv_t lumiv_of(const luminode_doc_t *d, uint16_t h)
 { lumiv_t v = { h ? d : NULL, h, 0 }; return v; }
 /* Handle `h` of `in`'s document, read in `in`'s scope. */
 LUMIV_INLINE lumiv_t lumiv_in(lumiv_t in, uint16_t h)
-{ lumiv_t v = { h ? in.d : NULL, h, LUMILANG_TEMPLATES ? in.s : 0 }; return v; }   /* off: nothing carries one, +1.6 % build ir */
+{ lumiv_t v = { h ? in.d : NULL, h, in.s }; return v; }
 /* `h` of `d` read in scope `s`: a handle kept apart from its value, taken up again. */
 LUMIV_INLINE lumiv_t lumiv_at_scope(const luminode_doc_t *d, uint16_t h, uint16_t s)
 { lumiv_t v = { h ? d : NULL, h, s }; return v; }
@@ -56,7 +50,7 @@ static inline uint16_t lumiv_scope(lumiv_t v) { return LUMIS_INDEX(v.s); }
 /* Defined in lumilang_scope.inc: the value a `{"param"}` names, read in its scope. */
 static lumiv_t lumis_param(lumiv_t v);
 /* `v`, or the value it names when it is a param read in an instance. */
-LUMIV_INLINE lumiv_t lumiv_val(lumiv_t v) { return LUMILANG_TEMPLATES && v.s ? lumis_param(v) : v; }
+LUMIV_INLINE lumiv_t lumiv_val(lumiv_t v) { return v.s ? lumis_param(v) : v; }
 
 static inline bool lumiv_ok(lumiv_t v)   { return v.d != NULL && v.h != 0; }
 static inline int  lumiv_type(lumiv_t v) { return lumiv_ok(v) ? luminode_type(v.d, v.h) : (int) LUMIN_NONE; }
@@ -78,7 +72,7 @@ static lumiv_t lumiv_get_scoped(lumiv_t obj, int key)
 static inline lumiv_t lumiv_get(lumiv_t obj, int key)
 {
     if (!lumiv_ok(obj)) return lumiv_none();
-    if (LUMILANG_TEMPLATES && obj.s) return lumiv_get_scoped(obj, key);   /* out of line: unscoped reads as it did */
+    if (obj.s) return lumiv_get_scoped(obj, key);   /* out of line: the document itself reads as a plain handle */
     return lumiv_of(obj.d, luminode_get(obj.d, obj.h, key));
 }
 
@@ -185,6 +179,24 @@ static int32_t lumiv_int(lumiv_t v, int32_t dflt)
     /* Fractional, or out of int32_t range. A plugin's STATE can hold one. */
     if (luminode_type(v.d, v.h) == LUMIN_NUMBER) return (int32_t) lumiv_dbl(v);
     return dflt;
+}
+
+static int32_t clampi(int32_t v, int32_t lo, int32_t hi)
+{
+    if (v < lo) return lo;
+    if (v > hi) return hi;
+    return v;
+}
+
+/* $defs/node_repeat's `count` maximum, restated: a build does not trust that
+ * every document it is handed passed lumilangcheck. @req UI-51 */
+#define LUMILANG_REPEAT_MAX_COUNT 16
+
+/* A `repeat` node's literal `count`, clamped into [0, LUMILANG_REPEAT_MAX_COUNT]:
+ * the build, the budget and the scopes read one count. @req UI-51 @req UI-75 */
+static int32_t repeat_count(lumiv_t node)
+{
+    return clampi(lumiv_int(lumiv_get(node, LUMIK_COUNT), 0), 0, LUMILANG_REPEAT_MAX_COUNT);
 }
 
 /* In application order - a later class wins. Key ids: a `when` names them. */

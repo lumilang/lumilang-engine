@@ -1,18 +1,15 @@
 #pragma once
 /* lumilang.c part: component scopes (SPEC 6, Components). A scope per instance
  * and per unrolled copy of a repeat of instances, found in the document as
- * sent, by the rules lumilang_expand.inc writes instances out with; a read site
- * resolves a name through its scope. Index 0 is the document. @req UI-58 */
+ * sent; a read site resolves a name through its scope. Index 0 is the
+ * document. @req UI-58 @req UI-77 */
 #ifndef LUMILANG_AMALGAMATION
-#error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
+#error "lumilang_scope.inc is #included by lumilang.c, not compiled on its own"
 #endif
 
 #define XP_DEPTH  8     /* SPEC: components nest at most 8 deep */
 #define XP_PREFIX 96    /* the longest scope prefix, "ch1.eq.lo." */
 #define LUMIS_MAX    2047  /* an ease slot keys a scope in 11 bits */
-/* $defs/node_repeat's `count` maximum, restated: a build does not trust that
- * every document it is handed passed lumilangcheck. @req UI-51 */
-#define LUMILANG_REPEAT_MAX_COUNT 16
 
 typedef struct {                  /* 16 B; index 0 is the document scope */
     uint16_t node, def, params;   /* instance node, its definition's root and `params`; a copy: its repeat, 0, 0 */
@@ -100,7 +97,7 @@ static lumiv_t lumis_member(const luminode_doc_t *d, const lumilang_scope_t *s, 
 static lumiv_t lumis_style_at(const lumilang_scopes_t *t, uint16_t s, lumiv_t styles, lumiv_t ref)
 {
     s = t && s < t->n ? lumis_owner(t->s, s) : 0;
-    if (LUMILANG_TEMPLATES && s && t->s[s].classes) {
+    if (s && t->s[s].classes) {
         lumiv_t own = lumiv_get_ref(lumiv_of(ref.d, t->s[s].classes), ref);
         if (lumiv_ok(own)) return own;
     }
@@ -150,10 +147,10 @@ static uint16_t lumis_name(const lumilang_scopes_t *t, uint16_t s, const char **
     return !verb && (local || (*n && **p == '.')) ? 0 : s;
 }
 
-/* How a string names something in its scope, as lumilang_expand.inc's xp_kind() tells them apart. */
+/* How a string names something in its scope. */
 typedef enum { LUMIS_ID, LUMIS_VERB, LUMIS_REF, LUMIS_KEY } lumis_kind_t;
 
-/* `sp` (`n` bytes) as the written-out document spells it in scope `s`: an id
+/* `sp` (`n` bytes) as the document written out would spell it in scope `s`: an id
  * takes the prefix and, in an unrolled copy, `_<i>`; a verb the prefix unless
  * `/verb`; a route end the prefix; a `set` key as lumis_name() reads a state key.
  * Into `out`; its length, or -1 when it does not fit `cap`. @req UI-58 */
@@ -199,7 +196,7 @@ static lumiv_t lumis_state(lumiv_t state, const lumilang_scopes_t *t, uint16_t s
     return lumiv_get_name2(state, pre, plen, name, len);
 }
 
-/* ------------------------------ what an instance is, lumilang_expand.inc's too -- */
+/* --------------------------------------------------- what an instance is -- */
 
 /* A string's span; NULL for anything else and for a length held in the node. */
 static const char *lumis_text(lumiv_t v, unsigned *len)
@@ -230,14 +227,6 @@ static bool lumis_is_param_ref(lumiv_t v)
     return lumiv_is_obj(v) && lumiv_key(k) == LUMIK_PARAM && !lumiv_ok(lumiv_next(k));
 }
 
-/* How many copies a repeat of instances unrolls into: its literal `count`, clamped. */
-static int32_t lumis_copies(lumiv_t rep)
-{
-    lumiv_t count = lumiv_get(rep, LUMIK_COUNT);
-    int32_t n = lumiv_type(count) == LUMIN_INT ? luminode_int(count.d, count.h) : 0;
-    return n < 0 ? 0 : n > LUMILANG_REPEAT_MAX_COUNT ? LUMILANG_REPEAT_MAX_COUNT : n;
-}
-
 /* --------------------------------------------------- params, resolved -- */
 
 /* Whether `node` is the definition root instance scope `s` builds: it takes the instance's id. */
@@ -257,7 +246,7 @@ static bool lumis_placement(int k)
 
 /* The value `v` names when it is `{"param": name}` read in an instance: the
  * instance's own, read in its caller, else the default, which reads no other
- * param; as lumilang_expand.inc's xp_param() writes it. @req UI-58 */
+ * param. @req UI-58 */
 static lumiv_t lumis_param(lumiv_t v)
 {
     for (int hop = 0; hop < XP_DEPTH && !(v.s & LUMIS_BARE) && lumis_is_param_ref(v); hop++) {
@@ -286,7 +275,7 @@ static lumiv_t lumis_placed(lumiv_t node, int key)
 }
 
 /* Param `name` of the instance owning scope `s`, when its definition declares
- * it, into `*out` read in its own scope; as xp_expr_name() finds it. */
+ * it, into `*out` read in its own scope. */
 static bool lumis_expr_param(const lumilang_scopes_t *t, const luminode_doc_t *d, uint16_t s, const char *name,
                           unsigned len, lumiv_t *out)
 {
@@ -438,7 +427,7 @@ static void lumis_instance(lumis_builder_t *b, lumis_at_t at, lumiv_t v, lumiv_t
 /* A repeat of instances: a copy scope per `i`, its instances' ids ending `_<i>`. */
 static void lumis_unroll(lumis_builder_t *b, lumis_at_t at, lumiv_t rep)
 {
-    int32_t total = lumis_copies(rep);
+    int32_t total = repeat_count(rep);
     for (int32_t i = 0; i < total && !b->err; i++) {
         lumilang_scope_t sc = { .node = rep.h, .caller = at.s, .sub = (int8_t) i, .total = (int8_t) total,
                              .depth = b->s[at.s].depth };
@@ -457,7 +446,7 @@ static void lumis_array(lumis_builder_t *b, lumis_at_t at, lumiv_t v, int key, i
     }
 }
 
-/* `v` under member `key` of an object under `pk`, walked as xp_value() writes it. */
+/* `v` under member `key` of an object under `pk`. */
 static void lumis_value(lumis_builder_t *b, lumis_at_t at, lumiv_t v, int key, int pk)
 {
     lumiv_t def;
@@ -479,7 +468,7 @@ static void lumis_value(lumis_builder_t *b, lumis_at_t at, lumiv_t v, int key, i
 
 /* The scopes of `d` into `*t`, one block; none when it has no `components`
  * (names read as written), else at least the document's, which drops `/`.
- * LUMINODE_OK, or the refusal lumilang_expand() would give. */
+ * LUMINODE_OK, or the refusal: too deep, too long a prefix, no memory. */
 static int lumis_build(const luminode_doc_t *d, lumilang_scopes_t **t)
 {
     *t = NULL;

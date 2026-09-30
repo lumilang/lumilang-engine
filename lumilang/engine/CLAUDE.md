@@ -14,7 +14,7 @@ edit its entry in the same commit.
 - `lumilang.c` is one translation unit: the `.inc` parts are `#include`d in
   dependency order (a part uses only earlier ones), `lumilang.c`'s own entry
   points come after them, `lumilang_motion.inc` mid-file, `lumilang_zone.inc` last.
-- A document goes `luminode` (parse) → `lumilang_expand`/`lumilang_scope` (components)
+- A document goes `luminode` (parse) → `lumilang_scope` (components)
   → `lumilang_build` (widgets) → the patch pass in `lumilang.c` (state to widgets);
   `lumilang_look`, `lumilang_trigger`, `lumilang_motion`, `lumilang_drag` animate what it built;
   `lumilang_local`, `lumilang_press`, `lumilang_set` and `lumilang_zone` are what a press writes and reaches.
@@ -34,7 +34,7 @@ edit its entry in the same commit.
 - `lumilang.h` — the public surface of the renderer and nothing internal; not a declaration only `lumilang.c` needs.
 - `lumilang_internal.h` — types shared by the parts (`lumiv_t`, `ctx_t`, patch-entry and scope types, `LUMILOG`); not public API.
 - `generated/lumilang_tables.h` — generated key/class tables; not edited by hand (`tools/lumilanggen.py`).
-- `lumilang_scope.inc` — component scopes: reading a name through an instance's scope; not writing instances out (`lumilang_expand.inc`).
+- `lumilang_scope.inc` — component scopes: building an instance from its definition and reading a name through its scope; not a widget.
 - `lumilang_theme.inc` — mixed: split pending
   - colour token, font role, display scale
   - per-device seed and its random source
@@ -79,7 +79,6 @@ edit its entry in the same commit.
   - screen chrome settings: safe and bar inset, nav mode, last report
 - `lumilang_layer.inc` — a document's overlays: sheet and scrim on the top layer; not a screen.
 - `lumilang_budget.inc` — what a document costs before it is built and what an over-budget pool does; not building.
-- `lumilang_expand.inc` — components written out per instance before anything reads the tree; not scope reads.
 - `lumilang_motion.inc` — eased bindings and animated values (ease slots); not looks.
 - `lumilang_local.inc` — keys the device wrote itself (`s_local`), read before the server's state; not the `set` action or a gesture.
 - `lumilang_press.inc` — press ownership: whether a drag claimed the press and which nodes answer one; not the drag, the tap or the grab area.

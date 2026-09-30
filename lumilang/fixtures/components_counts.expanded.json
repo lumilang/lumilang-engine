@@ -1,0 +1,100 @@
+{
+  "lumilang": 1,
+  "id": "components_counts",
+  "root": {
+    "type": "col",
+    "width": "fill",
+    "children": [
+      {
+        "type": "label",
+        "text": "n",
+        "id": "two_0"
+      },
+      {
+        "type": "label",
+        "text": "n",
+        "id": "two_1"
+      },
+      {
+        "type": "label",
+        "text": "n",
+        "id": "big_0"
+      },
+      {
+        "type": "label",
+        "text": "n",
+        "id": "big_1"
+      },
+      {
+        "type": "label",
+        "text": "n",
+        "id": "big_2"
+      },
+      {
+        "type": "label",
+        "text": "n",
+        "id": "big_3"
+      },
+      {
+        "type": "label",
+        "text": "n",
+        "id": "big_4"
+      },
+      {
+        "type": "label",
+        "text": "n",
+        "id": "big_5"
+      },
+      {
+        "type": "label",
+        "text": "n",
+        "id": "big_6"
+      },
+      {
+        "type": "label",
+        "text": "n",
+        "id": "big_7"
+      },
+      {
+        "type": "label",
+        "text": "n",
+        "id": "big_8"
+      },
+      {
+        "type": "label",
+        "text": "n",
+        "id": "big_9"
+      },
+      {
+        "type": "label",
+        "text": "n",
+        "id": "big_10"
+      },
+      {
+        "type": "label",
+        "text": "n",
+        "id": "big_11"
+      },
+      {
+        "type": "label",
+        "text": "n",
+        "id": "big_12"
+      },
+      {
+        "type": "label",
+        "text": "n",
+        "id": "big_13"
+      },
+      {
+        "type": "label",
+        "text": "n",
+        "id": "big_14"
+      },
+      {
+        "type": "label",
+        "text": "n",
+        "id": "big_15"
+      }
+    ]
+  }
+}

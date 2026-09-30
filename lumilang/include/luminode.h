@@ -141,8 +141,7 @@ _Static_assert(LUMILANG_N_SYNTAXES == 4 && LUMIVV_PX + 3 == LUMIVV_HEX,
  *   LUMINODE_STRING_PCT      payload = the percentage, 1..100
  *   LUMINODE_STRING_HEX      payload = 0xRRGGBB
  *   LUMINODE_STRING_PX       as LUMIN_STRING: a bare integer string
- *   LUMIN_ARRAY/LUMIN_OBJECT    payload = the first child with LUMINODE_F_CHILD: the
- *                         next node, or an earlier one's (luminode_share())
+ *   LUMIN_ARRAY/LUMIN_OBJECT    payload = the first child (the next node), with LUMINODE_F_CHILD
  *
  * `sib` is the next sibling (0 for the last); `key` the member's LUMIK_* id,
  * LUMIK_NONE for an array element, LUMIK_UNKNOWN with a `unknown[]` entry (sorted
@@ -249,13 +248,6 @@ luminode_doc_t *luminode_merge(const luminode_doc_t *base, const luminode_doc_t 
                          luminode_err_t *err);
 
 const char  *luminode_strerror(luminode_err_t e);
-
-/* Each container whose children equal an earlier one's, with no member
- * `pinned` or unknown among them, takes that one's and its own are freed: a
- * document written out from components holds what its instances share once.
- * Reads and luminode_write() see the same document; handles change. Best
- * effort: short of memory it shares less. Returns the nodes freed. @req UI-58 */
-unsigned luminode_share(luminode_doc_t *d, const uint32_t pinned[8]);   /* a bit per LUMIK_* id */
 
 /* The root value. 0 for an empty document. */
 static inline uint16_t luminode_root(const luminode_doc_t *d) { return d->n > 1 ? 1u : 0u; }

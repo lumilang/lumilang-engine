@@ -1,0 +1,25 @@
+{
+  "lumilang": 1,
+  "id": "components_count",
+  "root": {
+    "type": "col",
+    "width": "fill",
+    "children": [
+      {
+        "type": "label",
+        "text": "n",
+        "id": "c_0"
+      },
+      {
+        "type": "label",
+        "text": "n",
+        "id": "c_1"
+      },
+      {
+        "type": "label",
+        "text": "n",
+        "id": "c_2"
+      }
+    ]
+  }
+}

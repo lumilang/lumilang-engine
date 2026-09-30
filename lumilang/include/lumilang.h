@@ -408,11 +408,6 @@ struct luminode_doc;
 esp_err_t lumilang_render_doc(struct luminode_doc *doc, uint64_t fp, size_t len,
                            const char *state_json, lumilang_report_t *report);
 
-/* `doc` with every component instance written out (SPEC 6, Components),
- * as the renderer does before anything reads a tree; NULL with `*err` 0
- * when it has no `components`, else luminode's refusal. Not taken. @req UI-58 */
-struct luminode_doc *lumilang_expand(const struct luminode_doc *doc, int *err);
-
 /* A state parsed already: given here, then taken by the next entry point
  * whose `state_json` is `lumilang_state_tree`, in place of parsing text. A new
  * one replaces (and frees) one not yet taken; NULL drops it. @req CAP-6 */

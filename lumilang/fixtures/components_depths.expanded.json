@@ -1,0 +1,523 @@
+{
+  "lumilang": 1,
+  "id": "components_depths",
+  "root": {
+    "type": "row",
+    "gap": "2mm",
+    "children": [
+      {
+        "type": "box",
+        "width": "12mm",
+        "height": "12mm",
+        "drag": {
+          "angle": {
+            "set": "solo.v",
+            "min": 0,
+            "max": 100,
+            "min_angle": 135,
+            "max_angle": 45
+          }
+        },
+        "children": [
+          {
+            "type": "arc",
+            "id": "solo.ring",
+            "width": "fill",
+            "height": "fill",
+            "value": {
+              "$": "solo.v",
+              "min": 0,
+              "max": 100
+            }
+          },
+          {
+            "type": "label",
+            "id": "solo.cap",
+            "text": "S",
+            "at": [
+              50,
+              50
+            ]
+          }
+        ],
+        "id": "solo"
+      },
+      {
+        "type": "col",
+        "gap": "1mm",
+        "children": [
+          {
+            "type": "label",
+            "id": "p1.tag",
+            "text": "A"
+          },
+          {
+            "type": "box",
+            "width": "12mm",
+            "height": "12mm",
+            "drag": {
+              "angle": {
+                "set": "p1.l.v",
+                "min": 0,
+                "max": 60,
+                "min_angle": 135,
+                "max_angle": 45
+              }
+            },
+            "children": [
+              {
+                "type": "arc",
+                "id": "p1.l.ring",
+                "width": "fill",
+                "height": "fill",
+                "value": {
+                  "$": "p1.l.v",
+                  "min": 0,
+                  "max": 60
+                }
+              },
+              {
+                "type": "label",
+                "id": "p1.l.cap",
+                "text": "A",
+                "at": [
+                  50,
+                  50
+                ]
+              }
+            ],
+            "id": "p1.l"
+          },
+          {
+            "type": "box",
+            "width": "12mm",
+            "height": "12mm",
+            "drag": {
+              "angle": {
+                "set": "p1.r.v",
+                "min": 0,
+                "max": 100,
+                "min_angle": 135,
+                "max_angle": 45
+              }
+            },
+            "children": [
+              {
+                "type": "arc",
+                "id": "p1.r.ring",
+                "width": "fill",
+                "height": "fill",
+                "value": {
+                  "$": "p1.r.v",
+                  "min": 0,
+                  "max": 100
+                }
+              },
+              {
+                "type": "label",
+                "id": "p1.r.cap",
+                "text": "R",
+                "at": [
+                  50,
+                  50
+                ]
+              }
+            ],
+            "id": "p1.r"
+          },
+          {
+            "type": "box",
+            "id": "p1.sum",
+            "width": {
+              "expr": "p1.l.v + p1.r.v"
+            },
+            "height": "2mm"
+          }
+        ],
+        "id": "p1"
+      },
+      {
+        "type": "col",
+        "gap": "1mm",
+        "children": [
+          {
+            "type": "label",
+            "id": "p2.tag",
+            "text": "B"
+          },
+          {
+            "type": "box",
+            "width": "12mm",
+            "height": "12mm",
+            "drag": {
+              "angle": {
+                "set": "p2.l.v",
+                "min": 0,
+                "max": 30,
+                "min_angle": 135,
+                "max_angle": 45
+              }
+            },
+            "children": [
+              {
+                "type": "arc",
+                "id": "p2.l.ring",
+                "width": "fill",
+                "height": "fill",
+                "value": {
+                  "$": "p2.l.v",
+                  "min": 0,
+                  "max": 30
+                }
+              },
+              {
+                "type": "label",
+                "id": "p2.l.cap",
+                "text": "B",
+                "at": [
+                  50,
+                  50
+                ]
+              }
+            ],
+            "id": "p2.l"
+          },
+          {
+            "type": "box",
+            "width": "12mm",
+            "height": "12mm",
+            "drag": {
+              "angle": {
+                "set": "p2.r.v",
+                "min": 0,
+                "max": 100,
+                "min_angle": 135,
+                "max_angle": 45
+              }
+            },
+            "children": [
+              {
+                "type": "arc",
+                "id": "p2.r.ring",
+                "width": "fill",
+                "height": "fill",
+                "value": {
+                  "$": "p2.r.v",
+                  "min": 0,
+                  "max": 100
+                }
+              },
+              {
+                "type": "label",
+                "id": "p2.r.cap",
+                "text": "R",
+                "at": [
+                  50,
+                  50
+                ]
+              }
+            ],
+            "id": "p2.r"
+          },
+          {
+            "type": "box",
+            "id": "p2.sum",
+            "width": {
+              "expr": "p2.l.v + p2.r.v"
+            },
+            "height": "2mm"
+          }
+        ],
+        "id": "p2"
+      },
+      {
+        "type": "row",
+        "children": [
+          {
+            "type": "col",
+            "gap": "1mm",
+            "children": [
+              {
+                "type": "label",
+                "id": "w.in.tag",
+                "text": "C"
+              },
+              {
+                "type": "box",
+                "width": "12mm",
+                "height": "12mm",
+                "drag": {
+                  "angle": {
+                    "set": "w.in.l.v",
+                    "min": 0,
+                    "max": 80,
+                    "min_angle": 135,
+                    "max_angle": 45
+                  }
+                },
+                "children": [
+                  {
+                    "type": "arc",
+                    "id": "w.in.l.ring",
+                    "width": "fill",
+                    "height": "fill",
+                    "value": {
+                      "$": "w.in.l.v",
+                      "min": 0,
+                      "max": 80
+                    }
+                  },
+                  {
+                    "type": "label",
+                    "id": "w.in.l.cap",
+                    "text": "C",
+                    "at": [
+                      50,
+                      50
+                    ]
+                  }
+                ],
+                "id": "w.in.l"
+              },
+              {
+                "type": "box",
+                "width": "12mm",
+                "height": "12mm",
+                "drag": {
+                  "angle": {
+                    "set": "w.in.r.v",
+                    "min": 0,
+                    "max": 100,
+                    "min_angle": 135,
+                    "max_angle": 45
+                  }
+                },
+                "children": [
+                  {
+                    "type": "arc",
+                    "id": "w.in.r.ring",
+                    "width": "fill",
+                    "height": "fill",
+                    "value": {
+                      "$": "w.in.r.v",
+                      "min": 0,
+                      "max": 100
+                    }
+                  },
+                  {
+                    "type": "label",
+                    "id": "w.in.r.cap",
+                    "text": "R",
+                    "at": [
+                      50,
+                      50
+                    ]
+                  }
+                ],
+                "id": "w.in.r"
+              },
+              {
+                "type": "box",
+                "id": "w.in.sum",
+                "width": {
+                  "expr": "w.in.l.v + w.in.r.v"
+                },
+                "height": "2mm"
+              }
+            ],
+            "id": "w.in"
+          }
+        ],
+        "id": "w"
+      },
+      {
+        "type": "col",
+        "gap": "1mm",
+        "children": [
+          {
+            "type": "label",
+            "id": "q_0.tag",
+            "text": "Q"
+          },
+          {
+            "type": "box",
+            "width": "12mm",
+            "height": "12mm",
+            "drag": {
+              "angle": {
+                "set": "q_0.l.v",
+                "min": 0,
+                "max": 60,
+                "min_angle": 135,
+                "max_angle": 45
+              }
+            },
+            "children": [
+              {
+                "type": "arc",
+                "id": "q_0.l.ring",
+                "width": "fill",
+                "height": "fill",
+                "value": {
+                  "$": "q_0.l.v",
+                  "min": 0,
+                  "max": 60
+                }
+              },
+              {
+                "type": "label",
+                "id": "q_0.l.cap",
+                "text": "Q",
+                "at": [
+                  50,
+                  50
+                ]
+              }
+            ],
+            "id": "q_0.l"
+          },
+          {
+            "type": "box",
+            "width": "12mm",
+            "height": "12mm",
+            "drag": {
+              "angle": {
+                "set": "q_0.r.v",
+                "min": 0,
+                "max": 100,
+                "min_angle": 135,
+                "max_angle": 45
+              }
+            },
+            "children": [
+              {
+                "type": "arc",
+                "id": "q_0.r.ring",
+                "width": "fill",
+                "height": "fill",
+                "value": {
+                  "$": "q_0.r.v",
+                  "min": 0,
+                  "max": 100
+                }
+              },
+              {
+                "type": "label",
+                "id": "q_0.r.cap",
+                "text": "R",
+                "at": [
+                  50,
+                  50
+                ]
+              }
+            ],
+            "id": "q_0.r"
+          },
+          {
+            "type": "box",
+            "id": "q_0.sum",
+            "width": {
+              "expr": "q_0.l.v + q_0.r.v"
+            },
+            "height": "2mm"
+          }
+        ],
+        "id": "q_0"
+      },
+      {
+        "type": "col",
+        "gap": "1mm",
+        "children": [
+          {
+            "type": "label",
+            "id": "q_1.tag",
+            "text": "Q"
+          },
+          {
+            "type": "box",
+            "width": "12mm",
+            "height": "12mm",
+            "drag": {
+              "angle": {
+                "set": "q_1.l.v",
+                "min": 0,
+                "max": 60,
+                "min_angle": 135,
+                "max_angle": 45
+              }
+            },
+            "children": [
+              {
+                "type": "arc",
+                "id": "q_1.l.ring",
+                "width": "fill",
+                "height": "fill",
+                "value": {
+                  "$": "q_1.l.v",
+                  "min": 0,
+                  "max": 60
+                }
+              },
+              {
+                "type": "label",
+                "id": "q_1.l.cap",
+                "text": "Q",
+                "at": [
+                  50,
+                  50
+                ]
+              }
+            ],
+            "id": "q_1.l"
+          },
+          {
+            "type": "box",
+            "width": "12mm",
+            "height": "12mm",
+            "drag": {
+              "angle": {
+                "set": "q_1.r.v",
+                "min": 0,
+                "max": 100,
+                "min_angle": 135,
+                "max_angle": 45
+              }
+            },
+            "children": [
+              {
+                "type": "arc",
+                "id": "q_1.r.ring",
+                "width": "fill",
+                "height": "fill",
+                "value": {
+                  "$": "q_1.r.v",
+                  "min": 0,
+                  "max": 100
+                }
+              },
+              {
+                "type": "label",
+                "id": "q_1.r.cap",
+                "text": "R",
+                "at": [
+                  50,
+                  50
+                ]
+              }
+            ],
+            "id": "q_1.r"
+          },
+          {
+            "type": "box",
+            "id": "q_1.sum",
+            "width": {
+              "expr": "q_1.l.v + q_1.r.v"
+            },
+            "height": "2mm"
+          }
+        ],
+        "id": "q_1"
+      }
+    ]
+  }
+}

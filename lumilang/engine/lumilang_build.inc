@@ -91,19 +91,6 @@ static void build_each(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow,
     s_n_virt++;
 }
 
-static int32_t clampi(int32_t v, int32_t lo, int32_t hi)
-{
-    if (v < lo) return lo;
-    if (v > hi) return hi;
-    return v;
-}
-
-/* A `repeat` node's literal `count`, clamped into [0, LUMILANG_REPEAT_MAX_COUNT]. @req UI-51 */
-static int32_t repeat_count(lumiv_t node)
-{
-    return clampi(lumiv_int(lumiv_get(node, LUMIK_COUNT), 0), 0, LUMILANG_REPEAT_MAX_COUNT);
-}
-
 static unsigned decimal_digits(int32_t v)
 {
     unsigned d = 1;

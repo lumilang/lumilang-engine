@@ -155,7 +155,7 @@ static void when_memo_clear(void)
 /* `node`'s own `key`: an instance's placement overrides its definition root's. @req UI-58 */
 LUMIV_INLINE lumiv_t node_member(lumiv_t node, int key)
 {
-    lumiv_t v = LUMILANG_TEMPLATES && node.s ? lumis_placed(node, key) : lumiv_none();
+    lumiv_t v = node.s ? lumis_placed(node, key) : lumiv_none();
     return lumiv_ok(v) ? v : lumiv_get(node, key);
 }
 

@@ -53,8 +53,8 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
   flags. `check()` returns structured findings; it shares `lumiexpr.js`
   (grammar, and which names an expression reads where), `lumilangwalk.js` (the
   document walk) and `lumilangnames.js` with `@lumilang/lsp`.
-- `lumilangexpand.js` (in the lumilangcheck package) — writes a document's components out per instance, as
-  `panel/main/lumilang_expand.inc` does before the renderer reads a tree;
+- `lumilangexpand.js` (in the lumilangcheck package) — writes a document's components out per instance, the
+  oracle for what `panel/main/lumilang_scope.inc` builds from a definition;
   lumilangcheck checks the written-out document and places each finding on its
   source (`panel/test/test_lumilang_expand.py` holds the two equal, UI-58).
 - `lumilanglib resolve <doc> --lib lib` (FMT-5) inlines a document's `use` from `lib/`; the Python renderers and
