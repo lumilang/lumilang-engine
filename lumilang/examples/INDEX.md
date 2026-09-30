@@ -166,6 +166,15 @@ this and see what it looks like".
   `ch1.fader.v.set`). A master fader reached as the global `/master.v`, and
   a horizontal cross fader whose `xf` reaches each strip as its `xfade`
   parameter, an expression, so the A and B meters follow it.
+- `sonos_mixer/` — a speaker mixer on all five boards: a `strip` component
+  written out per slot (twelve, the pool's share), `hidden` by the speaker
+  count `n` in state; strips with a `min_width` in an `x` scroller with
+  `scroll_snap`, so how many sit side by side follows the glass; a `checked`
+  select key per strip writing `/sel` with `set` and reporting it, and a
+  detail row with the selected speaker's treble drag and play key. An
+  unavailable speaker is `disabled`: greyed, and its fader takes no finger.
+  `test_sonos_mixer.py` holds it clean on every board with 3, 6 and 12
+  speakers.
 - `room_scene/` — a living room drawn in two `shapes` widgets whose
   fixtures are the controls: transparent targets over the pendant, lamp,
   TV and window, each reporting `_room.py`'s shared verbs from its
