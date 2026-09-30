@@ -18,7 +18,8 @@ in the tree and both are exact:
                    `lv_font_fmt_txt_cmap_t` tables say precisely which
                    codepoints they carry. Parsed, not assumed - the generator
                    line at the top of the file is a comment and comments drift.
-  * the documents   lumilang documents, the OS screens' documents built as C string
+  * the documents   lumilang documents (and the state an example commits beside
+                   one), the OS screens' documents built as C string
                    literals in panel/main, and every plugin manifest's `icon`.
 
 ...joined by the renderer's own role table, read out of lumilang.c's font_role_v() so
@@ -344,18 +345,29 @@ def load_fallbacks(faces):
 # it, and the ground is `body` (style_ground). A conditional `class` may take either
 # branch at runtime, so both count: a glyph that is only in one branch's face is
 # a box the moment the state flips.
-def _style_fonts(styles, ref, out):
+def _load(p):
+    return json.loads(p.read_text()), p.relative_to(ROOT)
+
+
+def _fonts(st, base, patched):
+    """A style's own font into `base`, each screen-class `when` patch's into `patched`."""
+    st = st if isinstance(st, dict) else {}
+    base.update(f for f in [st.get("font")] if isinstance(f, str))
+    when = st.get("when") if isinstance(st.get("when"), dict) else {}
+    patched.update(v["font"] for v in when.values()
+                   if isinstance(v, dict) and isinstance(v.get("font"), str))
+
+
+def _style_fonts(styles, ref, base, patched):
     if isinstance(ref, str):
-        st = styles.get(ref)
-        if isinstance(st, dict) and isinstance(st.get("font"), str):
-            out.add(st["font"])
+        _fonts(styles.get(ref), base, patched)
     elif isinstance(ref, list):
         for r in ref:
-            _style_fonts(styles, r, out)
+            _style_fonts(styles, r, base, patched)
     elif isinstance(ref, dict) and "$" in ref:
         for branch in ("then", "else"):
             if branch in ref:
-                _style_fonts(styles, ref[branch], out)
+                _style_fonts(styles, ref[branch], base, patched)
 
 
 def walk_doc(doc, on_text, on_state_role):
@@ -370,10 +382,12 @@ def walk_doc(doc, on_text, on_state_role):
     def rec(node, roles, path):
         if not isinstance(node, dict):
             return
-        here = set()
+        here, here_when, own, own_when = set(), set(), set(), set()
         if "class" in node:
-            _style_fonts(styles, node["class"], here)
-        roles = here if here else roles
+            _style_fonts(styles, node["class"], here, here_when)
+        _fonts(node.get("style"), own, own_when)
+        # The inline style applies after every class and their patches, so its font beats theirs (UI-52).
+        roles = own | own_when if own else (here or roles) | here_when | own_when
 
         for key in ("text", "label", "title", "reserve"):
             v = node.get(key)
@@ -622,14 +636,28 @@ class Check:
 
     def lumilang_documents(self):
         docs = sorted(ROOT.glob("lumilang/*.lumi.json")) + \
+               sorted(ROOT.glob("lumilang/examples/*/*.lumi.json")) + \
                sorted(PLUGINS.glob("*/*.lumi.json"))
         for p in docs:
-            doc = json.loads(p.read_text())
-            rel = p.relative_to(ROOT)
+            doc, rel = _load(p)
+            bound = {}
             walk_doc(doc,
                      lambda t, r, w, rel=rel: self.text(
                          t, r, f"{rel}  {w}", f"  {rel}"),
-                     lambda k, r: None)
+                     lambda k, r, bound=bound: bound.setdefault(k, set()).update(r))
+            self.committed_state(p, bound)
+
+    def committed_state(self, doc_path, bound):
+        """The readings committed beside a document: its renders draw them."""
+        stem = doc_path.name[:-len(".lumi.json")]
+        files = sorted(doc_path.parent.glob(f"{stem}*.state.json")) + \
+            sorted(doc_path.parent.glob(f"{stem}.sequence.json"))
+        for p in files:
+            data, rel = _load(p)
+            for reading in data if isinstance(data, list) else [data]:
+                for k, v in (reading.items() if isinstance(reading, dict) else ()):
+                    if isinstance(v, str) and k in bound:
+                        self.text(v, bound[k], f'{rel}  "{k}"', f"  {rel}")
 
     def os_screens(self):
         srcs = os_screen_sources()

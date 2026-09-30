@@ -165,7 +165,7 @@ def _flowreturn_card():
             {"type": "spacer"},
             {"type": "row", "gap": "0.6mm", "children": [
                 cap("target"), cap({"$": "target_txt"}),
-                cap("· ΔT"), cap({"$": "dt_txt"}),
+                cap("· dT"), cap({"$": "dt_txt"}),
             ], "when": gone_on("compact")},
         ]},
         _bar_row("Flow", "flow", FLOW_INK),
@@ -368,7 +368,7 @@ STATE = {
     "mode": 1, "mode_txt": "Heating",
     "outside_txt": "-2.0°", "inside_txt": "20.8°",
     "time_txt": "14:22",
-    "elapsed_txt": "42 min · 20.8 → 21.0°",
+    "elapsed_txt": "42 min · 20.8 to 21.0°",
     "kw_in_txt": "0.94", "kw_out_txt": "3.2 kW of heat",
     "target_txt": "44.3°", "dt_txt": "5.3 K",
     "flow": 42, "flow_txt": "42.1°",

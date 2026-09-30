@@ -221,7 +221,7 @@
                             "children": [
                               { "type": "label", "class": "cap", "text": "target" },
                               { "type": "label", "class": "cap", "text": { "$": "target_txt" } },
-                              { "type": "label", "class": "cap", "text": "· ΔT" },
+                              { "type": "label", "class": "cap", "text": "· dT" },
                               { "type": "label", "class": "cap", "text": { "$": "dt_txt" } }
                             ],
                             "when": { "compact": { "hidden": true } }
