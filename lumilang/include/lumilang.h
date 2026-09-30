@@ -255,6 +255,21 @@ const char *lumilang_nav(void);
 void  lumilang_set_scale(float scale);
 float lumilang_scale(void);
 
+/* Device pixels per document pixel (1 or 2): the same layout drawn with d x
+ * the pixels, as a browser's devicePixelRatio. Compiled only where
+ * LUMILANG_DENSITY is defined (the host and wasm renderers); a firmware build has
+ * no such variable and LUMILANG_PX() is the identity, so it costs no code. Call
+ * before the display's first render: the fonts are chosen once. */
+#if LUMILANG_DENSITY
+extern int lumilang_density_d;
+void lumilang_set_density(int d);
+#define LUMILANG_PX(v)   ((v) * lumilang_density_d)
+#define LUMILANG_UNPX(v) ((v) / lumilang_density_d)
+#else
+#define LUMILANG_PX(v)   (v)
+#define LUMILANG_UNPX(v) (v)
+#endif
+
 /* The renderer's one random source, seeded by whoever needs the picture at
  * tick N to be the same picture twice - the host harness, for uicheck and
  * for screenshots that can be compared. SPEC.md section 9. */

@@ -16,7 +16,7 @@
 
 static void resolve_classes(ctx_t *c, int32_t w, int32_t h)
 {
-    int32_t lo = w < h ? w : h, hi = w > h ? w : h;
+    int32_t lo = LUMILANG_UNPX(w < h ? w : h), hi = LUMILANG_UNPX(w > h ? w : h);
     /* `round` is the one class that is not a function of the resolution, and
      * for a long time nothing set it: a 466x466 round panel came out
      * regular,landscape. */

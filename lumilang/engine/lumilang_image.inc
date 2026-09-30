@@ -22,6 +22,12 @@ static const struct { const char *name; const lv_image_dsc_t *dsc; } IMAGE_BUILT
     LUMILANG_MDI_ENTRIES
 };
 
+#if LUMILANG_DENSITY
+/* The same icons drawn at 2x (mdigen.py), for --density 2 (lumilang.h). */
+#include "lumilang_mdi_2x.h"
+static const struct { const char *name; const lv_image_dsc_t *dsc; } IMAGE_BUILTIN_2X[] = { LUMILANG_MDI_2X_ENTRIES };
+#endif
+
 /* The manifest's `image_formats`, with their bits per pixel. */
 static const struct { uint8_t cf, bpp; } IMAGE_CF[] = {
     { LV_COLOR_FORMAT_RGB565, 16 }, { LV_COLOR_FORMAT_RGB565A8, 16 }, { LV_COLOR_FORMAT_A8, 8 },
@@ -228,6 +234,11 @@ static const lv_image_dsc_t *image_builtin_find(lumiv_t v)
 {
     unsigned len;
     const char *want = lumiv_span(v, &len);
+#if LUMILANG_DENSITY
+    for (size_t k = 0; want && lumilang_density_d == 2 && k < sizeof IMAGE_BUILTIN_2X / sizeof IMAGE_BUILTIN_2X[0]; k++)
+        if (strlen(IMAGE_BUILTIN_2X[k].name) == len && !memcmp(IMAGE_BUILTIN_2X[k].name, want, len))
+            return IMAGE_BUILTIN_2X[k].dsc;
+#endif
     for (size_t k = 0; want && k < sizeof IMAGE_BUILTIN / sizeof IMAGE_BUILTIN[0]; k++)
         if (strlen(IMAGE_BUILTIN[k].name) == len && !memcmp(IMAGE_BUILTIN[k].name, want, len))
             return IMAGE_BUILTIN[k].dsc;
@@ -236,6 +247,10 @@ static const lv_image_dsc_t *image_builtin_find(lumiv_t v)
 
 static bool image_is_builtin(const void *src)
 {
+#if LUMILANG_DENSITY
+    for (size_t k = 0; src && k < sizeof IMAGE_BUILTIN_2X / sizeof IMAGE_BUILTIN_2X[0]; k++)
+        if (IMAGE_BUILTIN_2X[k].dsc == src) return true;
+#endif
     for (size_t k = 0; src && k < sizeof IMAGE_BUILTIN / sizeof IMAGE_BUILTIN[0]; k++)
         if (IMAGE_BUILTIN[k].dsc == src) return true;
     return false;
@@ -464,6 +479,13 @@ static bool image_tint(ctx_t *c, lv_obj_t *o, lumiv_t node)
     return true;
 }
 
+/* A picture's side in document px: a 2x built-in (LUMILANG_DENSITY) covers half its pixels. */
+#if LUMILANG_DENSITY
+#define PIC_SIDE(pic, f) ((int32_t) (pic)->header.f / ((pic)->header.flags & LV_IMAGE_FLAGS_USER1 ? 2 : 1))
+#else
+#define PIC_SIDE(pic, f) (int32_t) (pic)->header.f
+#endif
+
 static void image_build(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t wv, lumiv_t hv, int32_t *w, int32_t *h)
 {
     lumiv_t altv = P(c, node, LUMIK_ALT), src = P(c, node, LUMIK_SRC);
@@ -478,8 +500,8 @@ static void image_build(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t wv, lumiv_t
     const lv_image_dsc_t *pic = image_show(o, image_src(c, src), altv);
     if (!pic) c->rep->image_placeholders++;
     /* Fixed now, so an arrival moves no sibling. */
-    size_default(wv, hv, pic ? (int32_t) pic->header.w : IMAGE_SIDE,
-                 pic ? (int32_t) pic->header.h : IMAGE_SIDE, w, h);
+    size_default(wv, hv, LUMILANG_PX(pic ? PIC_SIDE(pic, w) : IMAGE_SIDE),
+                 LUMILANG_PX(pic ? PIC_SIDE(pic, h) : IMAGE_SIDE), w, h);
     lumip_entry_t *e = !picked && state_binding(src) ? lumip_add(c, o, src, LUMIP_IMAGE, false) : NULL;
     if (e) e->anim_target = altv.h;
 }

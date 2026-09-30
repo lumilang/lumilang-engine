@@ -558,7 +558,7 @@ static line_draw_t *line_draw_alloc(ctx_t *c, lumiv_t node, lv_obj_t *o, bool cl
     ld->fill_color = ld->color;
     ld->closed = closed;
     ld->stroke = !closed;
-    ld->width = 2;
+    ld->width = LUMILANG_PX(2);
     ld->n_alloc = (uint8_t) n_alloc;
     ld->repeat_binding = c->in_repeat ? c->repeat_binding : lumiv_none();
     ld->repeat_binding.s = c->fs;   /* the scope a tick reads in, set even outside a repeat */
@@ -1454,6 +1454,7 @@ static size_val_t size_value(const ctx_t *c, lumiv_t v, int32_t i, int32_t total
         lumiv_t n = bound(c, v);
         s.px = lumiv_is_num(n) ? lumiv_int(n, min) : min;
     }
+    s.px = LUMILANG_PX(s.px);
     if (!lumiv_eased(v)) return s;
     int32_t *moving = s.pct ? &s.pct100 : &s.px;
     *moving = (int32_t) lround(ease_live(v.h, ease_of(v, i), *moving));
@@ -1595,9 +1596,9 @@ static inline bool is_shape(int t) { return t == LUMIVV_LINE || t == LUMIVV_POLY
  * has no content to hug, so its box needs a size of its own. */
 static void kind_size_default(int t, lumiv_t wv, lumiv_t hv, int32_t *w, int32_t *h)
 {
-    if ((t == LUMIVV_SLIDER || t == LUMIVV_BAR) && !lumiv_ok(hv)) *h = 14;
-    if (t == LUMIVV_TOGGLE) size_default(wv, hv, 52, 28, w, h);
-    if (is_shape(t)) size_default(wv, hv, 24, 24, w, h);
+    if ((t == LUMIVV_SLIDER || t == LUMIVV_BAR) && !lumiv_ok(hv)) *h = LUMILANG_PX(14);
+    if (t == LUMIVV_TOGGLE) size_default(wv, hv, LUMILANG_PX(52), LUMILANG_PX(28), w, h);
+    if (is_shape(t)) size_default(wv, hv, LUMILANG_PX(24), LUMILANG_PX(24), w, h);
 }
 
 /* What a node's kind decides at construction: build() reads these after. */
@@ -1856,7 +1857,7 @@ static lv_obj_t *build_placeholder(ctx_t *c, lv_obj_t *parent, const char *tname
     LUMILOG(W, 38, "unknown node type '%.*s' — placeholder", (int) tlen, tname);
     c->rep->unknown_types++;
     lv_obj_t *o = batch_rearm(lv_obj_create(parent));
-    lv_obj_set_size(o, 24, 24);
+    lv_obj_set_size(o, LUMILANG_PX(24), LUMILANG_PX(24));
     lv_obj_set_style_bg_color(o, lumilang_token("danger"), LV_PART_MAIN);
     batch_finish(o);
     return o;
@@ -1986,7 +1987,7 @@ static void apply_grow(ctx_t *c, lv_obj_t *o, lumiv_t node, bool from_fill, bool
     lumiv_t grow = P(c, node, LUMIK_GROW);
     if (lumiv_ok(grow)) lv_obj_set_flex_grow(o, (uint8_t) lumiv_int(grow, 0));
     else if (from_fill) lv_obj_set_flex_grow(o, 1);
-    if (spacer) { lv_obj_set_flex_grow(o, 1); lv_obj_set_size(o, 1, 1); }
+    if (spacer) { lv_obj_set_flex_grow(o, 1); lv_obj_set_size(o, LUMILANG_PX(1), LUMILANG_PX(1)); }
 }
 
 /* Cross axis: containers stretch, leaves hug. Main axis: `fill` is flex-grow,

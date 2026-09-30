@@ -538,7 +538,7 @@ static bool lumiexpr_has_pct(const lumiexpr_t *e)
 static double lumiexpr_lit_value(uint8_t op, float num)
 {
     switch (op) {
-    case LUMIEXPR_OP_LIT_MM:  return (double) mm_to_px((double) num);
+    case LUMIEXPR_OP_LIT_MM:  return (double) LUMILANG_UNPX(mm_to_px((double) num));   /* its destination scales */
     case LUMIEXPR_OP_LIT_PCT: return (double) num / 100.0 * s_lumiexpr_pct_full;
     default:               return (double) num;   /* LUMIEXPR_OP_LIT_PX */
     }

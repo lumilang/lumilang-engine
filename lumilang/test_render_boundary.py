@@ -212,6 +212,10 @@ RENDERER = [
     "panel/main/lumilang_dump.h",
     "panel/main/theme/lumilang_fonts.h",
     "panel/main/theme/lumilang_fonts.c",
+    # --density 2's LVGL theme (lumilang.h's LUMILANG_DENSITY): lumilang_fonts.c's
+    # class, the same widgets' looks at twice the pixels. Host and wasm only.
+    "plugin/host/render/hidpi/density_theme.h",
+    "plugin/host/render/hidpi/density_theme.c",
 ]
 
 # 2. The port: the code that brings LVGL up and runs it. One per target,

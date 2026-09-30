@@ -110,6 +110,57 @@ lv_font_t lumilang_caption_12;
 lv_font_t lumilang_icon_24;
 lv_font_t lumilang_icon_fill_24;
 
+#if LUMILANG_DENSITY
+/* d = 2 (lumilang.h): each face's picture from plugin/host/render/hidpi, its
+ * advances and line height the 1x face's doubled, so text measures exactly 2x. */
+extern int lumilang_density_d;
+LV_FONT_DECLARE(lv_font_montserrat_28)
+LV_FONT_DECLARE(hearth_display_62_2x)
+LV_FONT_DECLARE(hearth_numeral_44_2x)
+LV_FONT_DECLARE(hearth_title_22_2x)
+LV_FONT_DECLARE(hearth_body_17_2x)
+LV_FONT_DECLARE(hearth_label_14_2x)
+LV_FONT_DECLARE(hearth_caption_12_2x)
+LV_FONT_DECLARE(icons_regular_24_2x)
+LV_FONT_DECLARE(icons_fill_24_2x)
+
+static const lv_font_t *const TWICE[] = {
+    &hearth_display_62_2x, &hearth_numeral_44_2x, &hearth_title_22_2x, &hearth_body_17_2x,
+    &hearth_label_14_2x, &hearth_caption_12_2x, &icons_regular_24_2x, &icons_fill_24_2x,
+};
+_Static_assert(sizeof TWICE / sizeof TWICE[0] == sizeof CHAIN / sizeof CHAIN[0], "one 2x face per face");
+
+static bool glyph_2x(const lv_font_t *f, lv_font_glyph_dsc_t *g, uint32_t cp, uint32_t next)
+{
+    const lv_font_t *one = f->user_data;
+    if (!one->get_glyph_dsc(one, g, cp, next)) return false;
+    int32_t adv = g->adv_w;
+    if (!lv_font_get_glyph_dsc_fmt_txt(f, g, cp, 0)) return false;
+    g->adv_w = (uint16_t) (2 * adv);
+    return true;
+}
+
+static void fonts_2x(void)
+{
+    for (unsigned i = 0; i < sizeof(CHAIN) / sizeof(CHAIN[0]); i++) {
+        lv_font_t *w = CHAIN[i].wrapper;
+        const lv_font_t *one = CHAIN[i].base;
+        *w = *TWICE[i];
+        w->get_glyph_dsc = glyph_2x;
+        w->user_data = (void *) one;
+        w->line_height = 2 * one->line_height;
+        w->base_line = 2 * one->base_line;
+        w->cap_height = 2 * one->cap_height;
+        w->x_height = 2 * one->x_height;
+        w->underline_position = (int8_t) (2 * one->underline_position);
+        w->underline_thickness = (int8_t) (2 * one->underline_thickness);
+        w->kerning = one->kerning;
+        /* Not exactly 2x: a fallback glyph is the error path lumilang/glyphcheck.py reports. */
+        w->fallback = CHAIN[i].behind == &lv_font_montserrat_14 ? &lv_font_montserrat_28 : CHAIN[i].behind;
+    }
+}
+#endif
+
 /* Lazy rather than called from app_main, because the ordering bug this would
  * otherwise introduce - a face used before it is filled, which is a font with
  * a NULL get_glyph_dsc and an immediate crash - is worse than the branch. It
@@ -117,9 +168,16 @@ lv_font_t lumilang_icon_fill_24;
  * lock. */
 void lumilang_fonts_ready(void)
 {
+#if LUMILANG_DENSITY
+    static int done_d;
+    if (done_d == lumilang_density_d) return;
+    done_d = lumilang_density_d;
+    if (done_d == 2) { fonts_2x(); return; }
+#else
     static bool done;
     if (done) return;
     done = true;
+#endif
     for (unsigned i = 0; i < sizeof(CHAIN) / sizeof(CHAIN[0]); i++) {
         *CHAIN[i].wrapper = *CHAIN[i].base;
         CHAIN[i].wrapper->fallback = CHAIN[i].behind;

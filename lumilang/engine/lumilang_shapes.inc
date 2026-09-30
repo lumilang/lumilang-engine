@@ -167,7 +167,7 @@ static void shape_paint(ctx_t *c, lumiv_t node, shape_t *sh)
     line_draw_t *ld = sh->ld;
     if (ld) {
         ld->color = ld->fill_color = c->shapes->outline;
-        ld->width = 2;
+        ld->width = LUMILANG_PX(2);
         ld->stroke = !ld->closed;
     }
     c->cls_valid = false;

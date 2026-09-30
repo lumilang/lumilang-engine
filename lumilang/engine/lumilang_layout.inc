@@ -47,8 +47,17 @@ static int32_t mm_to_px(double mm)
 {
     double px = mm * s_dpi / 25.4;
     int32_t down = (int32_t) px;
-    return (px - down <= 0.05) ? down : down + 1;
+    return LUMILANG_PX((px - down <= 0.05) ? down : down + 1);   /* d x the rounded, so d=2 is exactly 2x */
 }
+
+#if LUMILANG_DENSITY
+int lumilang_density_d = 1;
+
+void lumilang_set_density(int d)
+{
+    if (d == 1 || d == 2) lumilang_density_d = d;
+}
+#endif
 
 /* LUMIVV_MM means the span already matched the schema's regex, so this reads
  * digits, cannot fail, and needs no strtod() on a span with no NUL. Held in
@@ -80,7 +89,7 @@ static double mm_of(lumiv_t v)
  * takes length_of(). Issue #65. @req UI-7 */
 static int32_t size_of(lumiv_t v, int32_t dflt)
 {
-    if (lumiv_type(v) == LUMIN_INT) return luminode_int(v.d, v.h);   /* px */
+    if (lumiv_type(v) == LUMIN_INT) return LUMILANG_PX(luminode_int(v.d, v.h));   /* px */
     if (lumiv_is_str(v)) {
         switch (lumiv_vocab(v)) {
         case LUMIVV_FILL: return lv_pct(100);
@@ -98,7 +107,7 @@ static int32_t size_of(lumiv_t v, int32_t dflt)
 static int32_t length_of(ctx_t *c, lumiv_t v, int key, const char *what,
                          int32_t dflt)
 {
-    if (lumiv_type(v) == LUMIN_INT) return luminode_int(v.d, v.h);   /* px */
+    if (lumiv_type(v) == LUMIN_INT) return LUMILANG_PX(luminode_int(v.d, v.h));   /* px */
     if (lumiv_is_str(v)) {
         if (lumiv_vocab(v) == LUMIVV_MM) return mm_to_px(mm_of(v));
         unsigned len = 0;

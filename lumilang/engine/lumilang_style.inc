@@ -21,7 +21,7 @@ static void hairline_if_no_ladder(const ctx_t *c, lv_obj_t *o, lumiv_t st,
      * frame. */
     if (lv_obj_check_type(o, &lv_label_class)) return;
     if (lumiv_ok(st) && lumiv_ok(patched_in(c, st, when, LUMIK_BORDER_WIDTH))) return;
-    lv_obj_set_style_border_width(o, 1, LV_PART_MAIN);
+    lv_obj_set_style_border_width(o, LUMILANG_PX(1), LV_PART_MAIN);
     lv_obj_set_style_border_color(o, lumilang_token("outline"), LV_PART_MAIN);
     lv_obj_set_style_border_opa(o, LV_OPA_COVER, LV_PART_MAIN);
 }
