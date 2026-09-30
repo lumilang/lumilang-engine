@@ -77,7 +77,7 @@ static void ease_retarget(ease_slot_t *s, double to)
 static double ease_live(uint16_t binding, int32_t inst, double raw)
 {
     ease_slot_t *s = s_ease_mode == EASE_OFF ? NULL : ease_find(binding, inst);
-    if (s && (float) raw != s->to && s_local_drag) {
+    if (s && (float) raw != s->to && s_local_finger) {
         lv_anim_delete(s, ease_exec_cb);
         s->from = s->to = (float) raw;
         s->p = EASE_SPAN;

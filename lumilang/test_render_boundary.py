@@ -202,6 +202,7 @@ RENDERER = [
     "panel/main/lumilang_budget.inc",
     "panel/main/lumilang_motion.inc",
     "panel/main/lumilang_local.inc",
+    "panel/main/lumilang_press.inc",
     "panel/main/lumilang_set.inc",
     "panel/main/lumilang_drag.inc",
     "panel/main/lumilang_drag_math.h",

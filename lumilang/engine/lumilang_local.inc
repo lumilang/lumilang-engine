@@ -124,9 +124,9 @@ static void local_repaint(bool live, bool finger)
     if (!s_doc_owned || !s_tracked_scr || s_tracked_scr != lv_screen_active()) return;
     int moved = 0;
     s_local_pass = true;
-    s_local_drag = finger;
+    s_local_finger = finger;
     bool patched = s_lumip_describes_screen && fast_patch(s_state_owned, &moved);
-    s_local_pass = s_local_drag = false;
+    s_local_pass = s_local_finger = false;
     if (patched) {
         if (moved) lv_obj_update_layout(s_tracked_scr);
         trig_restate(screen_ctx(0));

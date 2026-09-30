@@ -26,7 +26,6 @@ typedef struct {
     double      emitted[2];
 } drag_live_t;
 static drag_live_t s_drag;
-static bool s_drag_claimed;   /* this press became a drag: a child's click is not a tap */
 static char s_drag_anim_var;   /* the release sweep's lv_anim var */
 
 /* The `dragging` interaction state (#887), LVGL's first user state: on the
@@ -49,20 +48,6 @@ static void drag_state(bool on)
 static bool drag_in_centre(float r)
 {
     return s_drag.axis[0].kind >= DRAG_ANGLE && r < s_drag.axis[0].min_radius;
-}
-
-/* Read by on_tap() and on_set(): a tap under a drag that claimed the press
- * is silent. The flag outlives the release by one timer pass, which is when
- * LVGL delivers that release's CLICKED. */
-static bool drag_claimed_tap(void)
-{
-    return s_drag_claimed;
-}
-
-static void drag_unclaim(void *unused)
-{
-    (void) unused;
-    s_drag_claimed = false;
 }
 
 static double num_or(lumiv_t v, double d)
@@ -273,6 +258,14 @@ static void drag_settle(void)
         local_put_num(s_drag.key[k], drag_keep(&s_drag.axis[k], s_drag.to[k]), false);
 }
 
+/* The gesture is over; the press's claim ends with this release's CLICKED. */
+static void drag_let_go(bool was_dragging)
+{
+    if (was_dragging) drag_state(false);
+    s_drag.obj = NULL;
+    press_unclaim_later();
+}
+
 /* Taken away - a scroll, a system gesture, a rebuild: the value goes back.
  * Unreported: a deletion, or a press that never became a drag. */
 static void drag_cancel(bool report)
@@ -286,10 +279,14 @@ static void drag_cancel(bool report)
         else if (l) local_drop(l);
         drag_report(verb, s_drag.key[k], s_drag.v0[k]);
     }
-    if (report) drag_state(false);
-    s_drag.obj = NULL;
-    lv_async_call(drag_unclaim, NULL);
+    drag_let_go(report);
     if (report) local_repaint(false, true);
+}
+
+static void drag_own_press(void)
+{
+    s_drag.claimed = true;
+    press_claim(true);
 }
 
 /* The press becomes the drag's, unless the finger is in a polar drag's dead
@@ -298,7 +295,7 @@ static void drag_claim(void)
 {
     drag_pt_t f = drag_point(s_drag.obj);
     if (drag_in_centre(f.c[DRAG_RADIUS])) return;
-    s_drag.claimed = s_drag_claimed = true;
+    drag_own_press();
     drag_state(true);
     if (s_drag.relative) drag_anchor(&f);
     else drag_track();
@@ -307,7 +304,7 @@ static void drag_claim(void)
 static void drag_press(lv_obj_t *o, uint16_t node, uint16_t fs)
 {
     drag_settle();
-    s_drag_claimed = false;
+    press_claim(false);
     s_drag.fs = fs;
     if (!s_doc_owned || !drag_config(lumiv_at_scope(s_doc_owned, node, fs), o)) return;
     s_drag.obj = o;
@@ -345,8 +342,8 @@ static void drag_release(void)
             drag_cancel(false);
             return;
         }
-        s_drag.claimed = s_drag_claimed = true;   /* a tap on a slider: the value goes there */
-        s_drag.emitted_ms = lv_tick_get();        /* reported once, by on.drag_end */
+        drag_own_press();   /* a tap on a slider: the value goes there */
+        s_drag.emitted_ms = lv_tick_get();   /* reported once, by on.drag_end */
         drag_track();
     }
     lumiv_t node = lumiv_at_scope(s_doc_owned, s_drag.node, s_drag.fs);
@@ -370,10 +367,8 @@ static void drag_release(void)
         s_drag.v[k] = to;
         drag_report(verb, s_drag.key[k], to);
     }
-    drag_state(false);
-    s_drag.obj = NULL;
     drag_stop();
-    lv_async_call(drag_unclaim, NULL);
+    drag_let_go(true);
     if (m.ms && s_drag.live) {
         anim_run(&s_drag_anim_var, drag_ease_cb, 0, 1024, m, 0);
         return;
@@ -425,8 +420,8 @@ static bool apply_drag(ctx_t *c, lv_obj_t *o, lumiv_t node)
     bool polar = !xs && !ys;
     if (xs || polar) lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
     if (ys || polar) lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLL_CHAIN_VER);
-    lv_obj_add_event_cb(o, drag_cb, LV_EVENT_ALL, (void *) (uintptr_t) (node.h | (uint32_t) node.s << 16));
-    c->rep->excluded++;
+    press_add_drag(o, (void *) (uintptr_t) (node.h | (uint32_t) node.s << 16), drag_cb);
+    ++c->rep->excluded;
     c->in_drag = true;
     return outer;
 }

@@ -17,7 +17,7 @@ edit its entry in the same commit.
 - A document goes `luminode` (parse) → `lumilang_expand`/`lumilang_scope` (components)
   → `lumilang_build` (widgets) → the patch pass in `lumilang.c` (state to widgets);
   `lumilang_look`, `lumilang_trigger`, `lumilang_motion`, `lumilang_drag` animate what it built;
-  `lumilang_local`, `lumilang_set` and `lumilang_zone` are what a press writes and reaches.
+  `lumilang_local`, `lumilang_press`, `lumilang_set` and `lumilang_zone` are what a press writes and reaches.
 - `theme/` and `generated/` are separate translation units, pure C that a
   host probe can call; the amalgamation reaches them through headers only.
 - lwjson is fetched (`deps/lwjson.json`, REG-7), never committed; only `luminode.c` calls it.
@@ -82,6 +82,7 @@ edit its entry in the same commit.
 - `lumilang_expand.inc` — components written out per instance before anything reads the tree; not scope reads.
 - `lumilang_motion.inc` — eased bindings and animated values (ease slots); not looks.
 - `lumilang_local.inc` — keys the device wrote itself (`s_local`), read before the server's state; not the `set` action or a gesture.
+- `lumilang_press.inc` — press ownership: whether a drag claimed the press and which nodes answer one; not the drag, the tap or the grab area.
 - `lumilang_set.inc` — the `set` action a tap fires and the `emit` that reports it; not a drag.
 - `lumilang_drag.inc` — the drag gesture: press, move, release, its ease and readout; not a grab area or local storage.
 - `lumilang_drag_math.h` — a drag's arithmetic, LVGL-free; not gesture state or a grab area.

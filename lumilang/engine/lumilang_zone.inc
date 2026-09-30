@@ -22,12 +22,6 @@ static void apply_zone(ctx_t *c, lv_obj_t *o, lumiv_t zone)
     lv_obj_add_event_cb(o, zone_pad_mark, LV_EVENT_DELETE, (void *) (px + 1));
 }
 
-/* A node that answers a press: a tap, a hold, a `set` or a drag. */
-static bool zone_target(lv_obj_t *o)
-{
-    return event_dsc_of(o, on_tap) || event_dsc_of(o, on_hold) || event_dsc_of(o, on_set) || event_dsc_of(o, drag_cb);
-}
-
 static zone_box_t zone_box(const lv_area_t *a)
 {
     return (zone_box_t) { a->x1, a->y1, a->x2, a->y2 };
@@ -44,7 +38,7 @@ static int32_t zone_pad(lv_obj_t *o)
 /* The pad zone_walk() grows a press target by; not zone.ring, which reshapes a drag's value. @req UI-65 */
 bool lumilang_node_grab_area(lv_obj_t *obj, int32_t *pad)
 {
-    if (!zone_target(obj)) return false;
+    if (!press_answers(obj)) return false;
     *pad = zone_pad(obj);
     return true;
 }
@@ -53,10 +47,10 @@ bool lumilang_node_grab_area(lv_obj_t *obj, int32_t *pad)
 static void zone_walk(lv_obj_t *o, lv_point_t p, lv_obj_t **best, int64_t *d2)
 {
     if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return;
-    lv_area_t a;
-    lv_obj_get_coords(o, &a);
-    if (zone_target(o) && zone_holds(zone_box(&a), zone_pad(o), p.x, p.y) && lv_obj_is_visible(o)) {
-        int64_t d = zone_d2(zone_box(&a), p.x, p.y);
+    lv_area_t area;
+    lv_obj_get_coords(o, &area);
+    if (press_answers(o) && zone_holds(zone_box(&area), zone_pad(o), p.x, p.y) && lv_obj_is_visible(o)) {
+        int64_t d = zone_d2(zone_box(&area), p.x, p.y);
         if (d < *d2) {
             *d2 = d;
             *best = o;
@@ -75,7 +69,7 @@ static lv_point_t zone_shift(lv_point_t p)
     lv_point_t none = { 0, 0 };
     lv_area_t a;
     if (found) lv_obj_get_coords(found, &a);
-    if (found && zone_target(found) && zone_holds(zone_box(&a), 0, p.x, p.y)) return none;
+    if (found && press_answers(found) && zone_holds(zone_box(&a), 0, p.x, p.y)) return none;
     lv_obj_t *root = found ? found : lv_screen_active();
     while (root && lv_obj_get_parent(root) && lv_obj_get_parent(lv_obj_get_parent(root))) root = lv_obj_get_parent(root);
     lv_obj_t *best = NULL;

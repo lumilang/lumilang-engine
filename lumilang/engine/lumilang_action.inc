@@ -40,11 +40,12 @@ static const char *node_id(lv_obj_t *obj)
  * leaves the flip to the server's next state. @req UI-56 */
 static void on_tap(lv_event_t *e)
 {
-    if (lv_event_get_code(e) == LV_EVENT_CLICKED && drag_claimed_tap()) return;
+    bool clicked = lv_event_get_code(e) == LV_EVENT_CLICKED;
+    if (clicked && press_claimed_tap()) return;
     const char *emit = lv_event_get_user_data(e);
     lv_obj_t *obj = lv_event_get_target_obj(e);
     if (set_report(obj, lv_event_get_code(e), emit)) return;
-    bool asks = lv_event_get_code(e) == LV_EVENT_CLICKED && lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_4);
+    bool asks = clicked && lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_4);
     double want = !lv_obj_has_state(obj, LV_STATE_CHECKED);
     lumiev_report(emit ? emit : "", node_id(obj), asks ? &want : NULL);
 }

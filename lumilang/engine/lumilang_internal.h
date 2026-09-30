@@ -371,12 +371,13 @@ static void on_set(lv_event_t *e);
 static bool set_report(lv_obj_t *obj, lv_event_code_t code, const char *verb);
 /* Defined in lumilang_drag.inc. */
 static void drag_stop(void);
-static bool drag_claimed_tap(void);
 static bool apply_drag(ctx_t *c, lv_obj_t *o, lumiv_t node);
 static bool drag_readout(const ctx_t *c, lumiv_t binding, double v, char *buf, size_t cap);
 /* Defined in lumilang_zone.inc. */
 static void apply_zone(ctx_t *c, lv_obj_t *o, lumiv_t zone);
 static void zone_install(void);
+/* Defined in lumilang_press.inc. */
+static bool press_claimed_tap(void);
 
 /* A host test's record of every state key read, prefix then name; nothing else defines it. @req UI-58 */
 #ifdef LUMILANG_READ_TRACE
