@@ -77,8 +77,8 @@ static uint32_t line_flow_fade(double u)
  * track rather than a slow lie. @req UI-36 */
 static uint8_t line_flow_shown(const line_draw_t *ld, double len, int32_t r)
 {
-    if (ld->flow_mag == 0 || ld->flow_count == 0) return 0;
-    int32_t n = 1 + ((int32_t) ld->flow_mag * (ld->flow_count - 1) + 500) / 1000;
+    if (ld->x->flow_mag == 0 || ld->x->flow_count == 0) return 0;
+    int32_t n = 1 + ((int32_t) ld->x->flow_mag * (ld->x->flow_count - 1) + 500) / 1000;
     int32_t cap = (int32_t) (len / (double) (LUMILANG_FLOW_PITCH * r));
     if (cap < 1) cap = 1;
     return (uint8_t) (n > cap ? cap : n);
@@ -89,7 +89,7 @@ static uint8_t line_flow_shown(const line_draw_t *ld, double len, int32_t r)
  * so the two read the same geometry rather than two copies of it. */
 static bool line_flow_geom(const line_draw_t *ld, double *len, int32_t *r, uint8_t *n)
 {
-    if (!ld->flow_active || ld->paired || ld->flow_loop_ms == 0 || ld->n < 2) return false;
+    if (!ld->flow_active || ld->paired || ld->x->flow_loop_ms == 0 || ld->n < 2) return false;
     *len = line_path_len(ld);
     if (*len <= 0) return false;
     *r = line_flow_dot_r(ld);
@@ -100,7 +100,7 @@ static bool line_flow_geom(const line_draw_t *ld, double *len, int32_t *r, uint8
 /* Particle `i` of `n` at `phase_ms`, as a fraction of the path. */
 static double line_flow_at(const line_draw_t *ld, uint32_t phase_ms, uint8_t i, uint8_t n)
 {
-    double t = (double) phase_ms / (double) ld->flow_loop_ms + (double) i / n;
+    double t = (double) phase_ms / (double) ld->x->flow_loop_ms + (double) i / n;
     return t - (long) t;
 }
 
@@ -154,7 +154,7 @@ static void line_flow_draw(line_draw_t *ld, lv_layer_t *layer, const lv_area_t *
     rdsc.bg_color = ld->color;
     rdsc.radius = LV_RADIUS_CIRCLE;
     for (uint8_t i = 0; i < n; i++) {
-        double t = line_flow_at(ld, ld->flow_phase_ms, i, n);
+        double t = line_flow_at(ld, ld->x->flow_phase_ms, i, n);
         for (uint8_t j = 0; j < LUMILANG_FLOW_TRAIL; j++) {
             lv_area_t a;
             uint32_t opa;
@@ -165,7 +165,7 @@ static void line_flow_draw(line_draw_t *ld, lv_layer_t *layer, const lv_area_t *
             lv_draw_rect(layer, &rdsc, &a);
         }
     }
-    ld->flow_painted_ms = ld->flow_phase_ms;
+    ld->x->flow_painted_ms = ld->x->flow_phase_ms;
 }
 
 /* The rail does not move; the dots do. Invalidating the line's own box -
@@ -176,8 +176,8 @@ static void line_flow_draw(line_draw_t *ld, lv_layer_t *layer, const lv_area_t *
 static void line_flow_anim_exec_cb(void *var, int32_t v)
 {
     line_draw_t *ld = (line_draw_t *) var;
-    uint32_t painted = ld->flow_painted_ms;
-    ld->flow_phase_ms = (uint32_t) v;
+    uint32_t painted = ld->x->flow_painted_ms;
+    ld->x->flow_phase_ms = (uint32_t) v;
     double len;
     int32_t r;
     uint8_t n;
@@ -187,7 +187,7 @@ static void line_flow_anim_exec_cb(void *var, int32_t v)
     for (uint8_t i = 0; i < n; i++) {
         lv_area_t was, now;
         bool a = line_flow_dot_rect(ld, painted, i, n, len, r, &was);
-        bool b = line_flow_dot_rect(ld, ld->flow_phase_ms, i, n, len, r, &now);
+        bool b = line_flow_dot_rect(ld, ld->x->flow_phase_ms, i, n, len, r, &now);
         if (!a && !b) continue;
         if (!a) {
             was = now;
@@ -213,25 +213,25 @@ static void line_flow_anim_exec_cb(void *var, int32_t v)
  * the loop - a no-op retune, not a speed change. */
 static void line_flow_run(line_draw_t *ld, uint32_t loop_ms)
 {
-    if (loop_ms == ld->flow_loop_ms) return;
-    uint32_t phase = ld->flow_loop_ms
-        ? (uint32_t) (((uint64_t) ld->flow_phase_ms * loop_ms + ld->flow_loop_ms / 2)
-                       / ld->flow_loop_ms)
+    if (loop_ms == ld->x->flow_loop_ms) return;
+    uint32_t phase = ld->x->flow_loop_ms
+        ? (uint32_t) (((uint64_t) ld->x->flow_phase_ms * loop_ms + ld->x->flow_loop_ms / 2)
+                       / ld->x->flow_loop_ms)
         : 0;
-    ld->flow_loop_ms = loop_ms;
-    ld->flow_phase_ms = loop_ms ? phase % loop_ms : 0;
+    ld->x->flow_loop_ms = loop_ms;
+    ld->x->flow_phase_ms = loop_ms ? phase % loop_ms : 0;
     lv_anim_delete(ld, line_flow_anim_exec_cb);
     /* Retuning changes the scale flow_painted_ms is expressed in, so the
      * next frame's erase rectangle would be read off a stale phase. One
      * full invalidate settles it - a retune is a state patch, not a frame. */
     lv_obj_invalidate(ld->self);
-    ld->flow_painted_ms = ld->flow_phase_ms;
+    ld->x->flow_painted_ms = ld->x->flow_phase_ms;
     if (!loop_ms) return;
     lv_anim_t a;
     lv_anim_init(&a);
     lv_anim_set_var(&a, ld);
     lv_anim_set_exec_cb(&a, line_flow_anim_exec_cb);
-    lv_anim_set_values(&a, (int32_t) ld->flow_phase_ms, (int32_t) (ld->flow_phase_ms + loop_ms));
+    lv_anim_set_values(&a, (int32_t) ld->x->flow_phase_ms, (int32_t) (ld->x->flow_phase_ms + loop_ms));
     lv_anim_set_duration(&a, loop_ms);
     lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
     lv_anim_start(&a);
@@ -243,18 +243,18 @@ static void line_flow_run(line_draw_t *ld, uint32_t loop_ms)
  * @req UI-36 */
 static uint32_t line_flow_loop_for(line_draw_t *ld, int32_t v)
 {
-    int32_t span = ld->flow_max - ld->flow_min;
-    int32_t m = span > 0 ? (int32_t) (((int64_t) (v - ld->flow_min) * 1000) / span) : 1000;
-    ld->flow_mag = (uint16_t) (m < 0 ? 0 : m > 1000 ? 1000 : m);
-    return ld->flow_mag == 0 ? 0
-         : lumilang_motion_flow_loop_ms(lumilang_theme_cfg()->display, ld->flow_mag);
+    int32_t span = ld->x->flow_max - ld->x->flow_min;
+    int32_t m = span > 0 ? (int32_t) (((int64_t) (v - ld->x->flow_min) * 1000) / span) : 1000;
+    ld->x->flow_mag = (uint16_t) (m < 0 ? 0 : m > 1000 ? 1000 : m);
+    return ld->x->flow_mag == 0 ? 0
+         : lumilang_motion_flow_loop_ms(lumilang_theme_cfg()->display, ld->x->flow_mag);
 }
 
 static void line_flow_init(line_draw_t *ld, uint8_t count, int32_t min, int32_t max, int32_t v)
 {
     ld->flow_active = true;
-    ld->flow_count = count;
-    ld->flow_min = min;
-    ld->flow_max = max;
+    ld->x->flow_count = count;
+    ld->x->flow_min = min;
+    ld->x->flow_max = max;
     line_flow_run(ld, line_flow_loop_for(ld, v));
 }

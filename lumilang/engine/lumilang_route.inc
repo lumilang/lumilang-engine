@@ -44,10 +44,10 @@ static void route_registry_reset(void)
 
 static void route_unregister(line_draw_t *ld)
 {
-    for (line_draw_t **at = &s_route_head; *at; at = &(*at)->r_next) {
+    for (line_draw_t **at = &s_route_head; *at; at = &(*at)->x->r_next) {
         if (*at != ld) continue;
-        *at = ld->r_next;
-        ld->r_next = NULL;
+        *at = ld->x->r_next;
+        ld->x->r_next = NULL;
         ld->routed = false;
         s_rt->n--;
         s_rt->fp = 0;
@@ -69,8 +69,8 @@ static bool route_register(line_draw_t *ld)
     if (!s_rt && !(s_rt = calloc(1, sizeof *s_rt))) return false;
     if (s_rt->n >= LUMILANG_ROUTE_MAX_ROUTES) return false;
     line_draw_t **at = &s_route_head;
-    while (*at && strcmp(route_id(*at), route_id(ld)) <= 0) at = &(*at)->r_next;
-    ld->r_next = *at;
+    while (*at && strcmp(route_id(*at), route_id(ld)) <= 0) at = &(*at)->x->r_next;
+    ld->x->r_next = *at;
     *at = ld;
     s_rt->n++;
     s_rt->fp = 0;
@@ -94,16 +94,16 @@ static lv_obj_t *find_by_id(lv_obj_t *o, const char *id, unsigned len)
  * own last word. */
 static lv_obj_t *route_anchor(line_draw_t *ld, int k)
 {
-    if (!ld->r_obj[k]) {
-        ld->r_obj[k] = find_by_id(lv_obj_get_screen(ld->self), ld->r_id[k], ld->r_len[k]);
-        if (!ld->r_obj[k]) {
+    if (!ld->x->r_obj[k]) {
+        ld->x->r_obj[k] = find_by_id(lv_obj_get_screen(ld->self), ld->x->r_id[k], ld->x->r_len[k]);
+        if (!ld->x->r_obj[k]) {
             LUMILOG(W, 53, "route '%s': no element with id '%.*s'; not drawn",
-                     route_id(ld), (int) ld->r_len[k], ld->r_id[k]);
+                     route_id(ld), (int) ld->x->r_len[k], ld->x->r_id[k]);
             ld->n = 0;
             route_unregister(ld);
         }
     }
-    return ld->r_obj[k];
+    return ld->x->r_obj[k];
 }
 
 static lumilang_rect_t rect_of(lv_obj_t *o)
@@ -187,8 +187,8 @@ static void route_simplify(line_draw_t *ld)
 
 static void route_take(line_draw_t *ld)
 {
-    if (ld->r_slot < 0) { ld->n = 0; return; }
-    const lumilang_route_out_t *r = &s_rt->out.route[ld->r_slot];
+    if (ld->x->r_slot < 0) { ld->n = 0; return; }
+    const lumilang_route_out_t *r = &s_rt->out.route[ld->x->r_slot];
     lv_area_t a;
     lv_obj_get_coords(ld->self, &a);
     /* Against ld->n_alloc, the real capacity line_draw_init() gave this
@@ -210,19 +210,19 @@ static void route_gather(route_input_t *g)
 {
     line_draw_t *next = NULL;
     for (line_draw_t *ld = s_route_head; ld; ld = next) {
-        next = ld->r_next;
+        next = ld->x->r_next;
         lv_obj_t *a = route_anchor(ld, 0), *b = a ? route_anchor(ld, 1) : NULL;
         if (!a || !b) continue;              /* route_anchor() unlinked it */
         int ia = anchor_index(g->objs, &g->n_anchors, a);
         int ib = anchor_index(g->objs, &g->n_anchors, b);
-        ld->r_slot = (int8_t) ((ia < 0 || ib < 0) ? -1 : g->n);
-        if (ld->r_slot < 0) continue;
+        ld->x->r_slot = (int8_t) ((ia < 0 || ib < 0) ? -1 : g->n);
+        if (ld->x->r_slot < 0) continue;
         g->in[g->n] = (lumilang_route_in_t) {
             .id = route_id(ld), .from = (uint8_t) ia, .to = (uint8_t) ib,
-            .from_port = ld->r_port[0], .to_port = ld->r_port[1],
-            .shape = ld->r_shape, .thickness = route_thickness(ld) };
+            .from_port = ld->x->r_port[0], .to_port = ld->x->r_port[1],
+            .shape = ld->x->r_shape, .thickness = route_thickness(ld) };
         g->boxes[g->n++] = rect_of(ld->self);
-        if (ld->r_gap > g->gap) g->gap = ld->r_gap;
+        if (ld->x->r_gap > g->gap) g->gap = ld->x->r_gap;
     }
 }
 
@@ -267,7 +267,7 @@ int lumilang_route_refresh(void)
     s_rt->fp = fp;
     lumilang_route(anchors, g->n_anchors, g->in, g->n, g->gap, bounds, &s_rt->out);
     route_report();
-    for (line_draw_t *ld = s_route_head; ld; ld = ld->r_next) route_take(ld);
+    for (line_draw_t *ld = s_route_head; ld; ld = ld->x->r_next) route_take(ld);
     return s_rt->n;
 }
 

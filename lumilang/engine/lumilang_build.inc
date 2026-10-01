@@ -550,8 +550,11 @@ static line_draw_t *line_draw_alloc(ctx_t *c, lumiv_t node, lv_obj_t *o, bool cl
     unsigned n_alloc = line_points_needed(c, node, closed);
     bool projects = closed || lumiv_ok(P(c, node, LUMIK_POINTS));
     size_t per_point = sizeof(lv_point_precise_t) + (projects ? 2 * sizeof(float) : 0);
-    line_draw_t *ld = calloc(1, sizeof(*ld) + n_alloc * per_point);
+    bool has_ext = !projects || lumiv_ok(P(c, node, LUMIK_MOTION));   /* needle, ticks, route, trend, or a flow */
+    size_t tail = (sizeof(line_draw_t) + n_alloc * per_point + 7u) & ~(size_t) 7u;
+    line_draw_t *ld = calloc(1, tail + (has_ext ? sizeof(line_ext_t) : 0));
     if (!ld) return NULL;
+    ld->x = has_ext ? (line_ext_t *) ((char *) ld + tail) : (line_ext_t *) &line_ext_none;
     ld->projects = projects;
     ld->self = o;
     ld->color = lumilang_token("outline");
@@ -941,10 +944,10 @@ static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
 static void build_line_needle_value(ctx_t *c, line_draw_t *ld, lumiv_t needle, lv_obj_t *o)
 {
     lumiv_t val = lumiv_get(needle, LUMIK_VALUE);
-    resolve_bound_range(val, &ld->n_min, &ld->n_max);
+    resolve_bound_range(val, &ld->x->n_min, &ld->x->n_max);
     lumiv_t resolved = bound(c, val);
-    int32_t v = lumiv_is_num(resolved) ? lumiv_int(resolved, ld->n_min) : ld->n_min;
-    ld->cur_value = v;
+    int32_t v = lumiv_is_num(resolved) ? lumiv_int(resolved, ld->x->n_min) : ld->x->n_min;
+    ld->x->cur_value = v;
     ld->n = 2;
     if (state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_NEEDLE, v);
 }
@@ -957,9 +960,9 @@ static void build_line_needle(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
     lumiv_t fromv = lumiv_get(needle, LUMIK_FROM), tov = lumiv_get(needle, LUMIK_TO);
     ld->has_needle = true;
     /* Radius units (50 reaches the edge); n_length is lv_scale's percent. */
-    ld->n_length = lumiv_is_num(lenv) ? (int32_t) lround(lumiv_dbl(lenv) * 2) : 0;
-    ld->n_from = lumiv_is_num(fromv) ? lumiv_int(fromv, 0) : 0;
-    ld->n_to = lumiv_is_num(tov) ? lumiv_int(tov, 360) : 360;
+    ld->x->n_length = lumiv_is_num(lenv) ? (int32_t) lround(lumiv_dbl(lenv) * 2) : 0;
+    ld->x->n_from = lumiv_is_num(fromv) ? lumiv_int(fromv, 0) : 0;
+    ld->x->n_to = lumiv_is_num(tov) ? lumiv_int(tov, 360) : 360;
     build_line_needle_value(c, ld, needle, o);
 }
 
@@ -985,10 +988,10 @@ static void build_line_ticks(ctx_t *c, lumiv_t node, line_draw_t *ld)
         c->rep->ignored_props++;
         return;
     }
-    ld->n_from = lumiv_is_num(fromv) ? lumiv_int(fromv, 0) : 0;
-    ld->n_to = lumiv_is_num(tov) ? lumiv_int(tov, 360) : 360;
-    ld->n_min = lumiv_is_num(innerv) ? (int32_t) lround(lumiv_dbl(innerv) * 2) : 0;
-    ld->n_max = lumiv_is_num(outerv) ? (int32_t) lround(lumiv_dbl(outerv) * 2) : 0;
+    ld->x->n_from = lumiv_is_num(fromv) ? lumiv_int(fromv, 0) : 0;
+    ld->x->n_to = lumiv_is_num(tov) ? lumiv_int(tov, 360) : 360;
+    ld->x->n_min = lumiv_is_num(innerv) ? (int32_t) lround(lumiv_dbl(innerv) * 2) : 0;
+    ld->x->n_max = lumiv_is_num(outerv) ? (int32_t) lround(lumiv_dbl(outerv) * 2) : 0;
     ld->paired = true;
     ld->n = (uint8_t) (count * 2);
 }
@@ -1023,12 +1026,12 @@ static void build_line_trend(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *l
         c->rep->ignored_props++;
         return;
     }
-    ld->trend_min = lumiv_int(lumiv_get(trend, LUMIK_MIN), 0);
-    ld->trend_max = lumiv_int(lumiv_get(trend, LUMIK_MAX), 100);
+    ld->x->trend_min = lumiv_int(lumiv_get(trend, LUMIK_MIN), 0);
+    ld->x->trend_max = lumiv_int(lumiv_get(trend, LUMIK_MAX), 100);
     lumiv_t val = lumiv_get(trend, LUMIK_VALUE);
     lumiv_t now = bound(c, val);
-    int32_t v0 = lumiv_is_num(now) ? lumiv_int(now, 0) : (ld->trend_min + ld->trend_max) / 2;
-    ld->trend_count = (uint8_t) count;
+    int32_t v0 = lumiv_is_num(now) ? lumiv_int(now, 0) : (ld->x->trend_min + ld->x->trend_max) / 2;
+    ld->x->trend_count = (uint8_t) count;
     for (int32_t i = 0; i < count; i++) ld->trend_val[i] = v0;
     ld->n = (uint8_t) count;
     if (state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_TREND, v0);
@@ -1066,18 +1069,18 @@ static void build_line_route(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *l
     lv_obj_add_flag(o, LV_OBJ_FLAG_IGNORE_LAYOUT);
     lv_obj_set_pos(o, 0, 0);
     lv_obj_set_size(o, lv_pct(100), lv_pct(100));
-    if (!route_end(c, lumiv_get(r, LUMIK_FROM), &ld->r_id[0], &ld->r_len[0], &ld->r_port[0])
-            || !route_end(c, lumiv_get(r, LUMIK_TO), &ld->r_id[1], &ld->r_len[1], &ld->r_port[1])) {
+    if (!route_end(c, lumiv_get(r, LUMIK_FROM), &ld->x->r_id[0], &ld->x->r_len[0], &ld->x->r_port[0])
+            || !route_end(c, lumiv_get(r, LUMIK_TO), &ld->x->r_id[1], &ld->x->r_len[1], &ld->x->r_port[1])) {
         LUMILOG(W, 29, "line: 'route' needs 'from' and 'to' ids; not drawn");
         c->rep->ignored_props++;
         return;
     }
     lumiv_t sh = lumiv_get(r, LUMIK_SHAPE);
     int v = lumiv_is_str(sh) ? lumiv_vocab(sh) : LUMIVV_CURVE;
-    ld->r_shape = v == LUMIVV_ORTHOGONAL ? LUMILANG_ROUTE_ORTHO
+    ld->x->r_shape = v == LUMIVV_ORTHOGONAL ? LUMILANG_ROUTE_ORTHO
                 : v == LUMIVV_STRAIGHT ? LUMILANG_ROUTE_STRAIGHT : LUMILANG_ROUTE_CURVE;
-    ld->r_gap = c->route_gap > 0 ? c->route_gap : mm_to_px(LUMILANG_ROUTE_GAP_MM_X100 / 100.0);
-    ld->r_slot = -1;
+    ld->x->r_gap = c->route_gap > 0 ? c->route_gap : mm_to_px(LUMILANG_ROUTE_GAP_MM_X100 / 100.0);
+    ld->x->r_slot = -1;
     if (!route_register(ld)) {
         LUMILOG(W, 30, "line: more than %d routes on one screen; not drawn",
                  LUMILANG_ROUTE_MAX_ROUTES);

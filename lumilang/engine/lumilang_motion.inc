@@ -123,8 +123,8 @@ static int32_t entry_loop(const lumip_entry_t *e, int32_t *min)
     case LUMIP_VALUE_LINE_NEEDLE: {
         const line_draw_t *ld = entry_line(e);
         if (ld && line_needle_is_full_circle(ld)) {
-            m = ld->n_min;
-            range = ld->n_max - ld->n_min;
+            m = ld->x->n_min;
+            range = ld->x->n_max - ld->x->n_min;
         }
         break;
     }
@@ -157,7 +157,7 @@ static int32_t entry_live(const lumip_entry_t *e)
     case LUMIP_VALUE_SLIDER: return lv_slider_get_value(e->obj);
     case LUMIP_VALUE_LINE_NEEDLE: {
         const line_draw_t *ld = entry_line(e);
-        return ld ? ld->cur_value : e->anim_target;
+        return ld ? ld->x->cur_value : e->anim_target;
     }
     default:              return e->anim_target;
     }
@@ -175,10 +175,10 @@ static void anim_apply(lumip_entry_t *e, int32_t v)
     case LUMIP_VALUE_LINE_NEEDLE: {
         line_draw_t *ld = entry_line(e);
         if (!ld || !ld->has_needle) return;
-        ld->cur_value = out;
+        ld->x->cur_value = out;
         line_layout(ld);
-        line_needle_point(ld->lay_w, ld->lay_h, ld->n_min, ld->n_max, ld->n_from,
-                          ld->n_to, ld->n_length, out, &ld->pt[0], &ld->pt[1]);
+        line_needle_point(ld->lay_w, ld->lay_h, ld->x->n_min, ld->x->n_max, ld->x->n_from,
+                          ld->x->n_to, ld->x->n_length, out, &ld->pt[0], &ld->pt[1]);
         lv_obj_invalidate(ld->self);
         break;
     }

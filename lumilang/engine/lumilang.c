@@ -880,8 +880,8 @@ bool lumilang_line_flow_state(lv_obj_t *line, uint32_t *phase_ms, uint32_t *loop
     const line_draw_t *ld = line_draw_of(line);
     bool on = ld && ld->flow_active;
     if (on) {
-        *phase_ms = ld->flow_phase_ms;
-        *loop_ms = ld->flow_loop_ms;
+        *phase_ms = ld->x->flow_phase_ms;
+        *loop_ms = ld->x->flow_loop_ms;
     }
     return on;
 }

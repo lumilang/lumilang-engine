@@ -80,8 +80,8 @@ static void line_layout(line_draw_t *ld)
     ld->lay_h = h;
     s_layouts++;
     if (ld->has_needle)
-        line_needle_point(w, h, ld->n_min, ld->n_max, ld->n_from, ld->n_to,
-                          ld->n_length, ld->cur_value, &ld->pt[0], &ld->pt[1]);
+        line_needle_point(w, h, ld->x->n_min, ld->x->n_max, ld->x->n_from, ld->x->n_to,
+                          ld->x->n_length, ld->x->cur_value, &ld->pt[0], &ld->pt[1]);
     else if (ld->projects && ld->pt_expr_resize)
         line_pt_expr_apply(ld, w, h, lv_tick_get(), line_pt_expr_tick_lookup, ld);
     else if (ld->projects)
@@ -139,7 +139,7 @@ static void line_pt_expr_run(line_draw_t *ld)
 static void line_settle(line_draw_t *ld)
 {
     line_layout(ld);
-    if (ld->trend_val && ld->trend_count >= 2) line_trend_points(ld, ld->lay_w, ld->lay_h);
+    if (ld->trend_val && ld->x->trend_count >= 2) line_trend_points(ld, ld->lay_w, ld->lay_h);
 }
 
 /* One reading arrives: the oldest leaves. A repeated value is a real sample -
@@ -147,9 +147,9 @@ static void line_settle(line_draw_t *ld)
  * SPEC 9's `history` role is a step. @req UI-38 */
 static void line_trend_push(line_draw_t *ld, int32_t v)
 {
-    if (!ld->trend_val || ld->trend_count < 2) return;
-    for (uint8_t i = 1; i < ld->trend_count; i++) ld->trend_val[i - 1] = ld->trend_val[i];
-    ld->trend_val[ld->trend_count - 1] = v;
+    if (!ld->trend_val || ld->x->trend_count < 2) return;
+    for (uint8_t i = 1; i < ld->x->trend_count; i++) ld->trend_val[i - 1] = ld->trend_val[i];
+    ld->trend_val[ld->x->trend_count - 1] = v;
     /* Recomputed against the box as it is NOW rather than left for the paint:
      * a reader that asks where the trace runs between a patch and the next
      * frame must not be told where it ran before the sample arrived. */

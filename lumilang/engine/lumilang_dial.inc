@@ -168,9 +168,9 @@ static void line_ticks_place(line_draw_t *ld, int32_t w, int32_t h)
 {
     int32_t count = ld->n / 2;
     for (int32_t i = 0; i < count; i++) {
-        int32_t angle = line_tick_angle(ld->n_from, ld->n_to, count, i);
-        line_polar_point(w, h, angle, ld->n_min, &ld->pt[2 * i]);
-        line_polar_point(w, h, angle, ld->n_max, &ld->pt[2 * i + 1]);
+        int32_t angle = line_tick_angle(ld->x->n_from, ld->x->n_to, count, i);
+        line_polar_point(w, h, angle, ld->x->n_min, &ld->pt[2 * i]);
+        line_polar_point(w, h, angle, ld->x->n_max, &ld->pt[2 * i + 1]);
     }
 }
 
@@ -217,5 +217,5 @@ static bool arc_is_full_circle(lv_obj_t *obj)
  * addendum has the bug a needle without this gate produced. */
 static bool line_needle_is_full_circle(const line_draw_t *ld)
 {
-    return ld->n_from == ld->n_to;
+    return ld->x->n_from == ld->x->n_to;
 }

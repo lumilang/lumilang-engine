@@ -49,6 +49,48 @@ typedef struct {
     uint32_t period_ms;
 } line_pt_expr_t;
 
+typedef struct line_ext_s {
+    /* build_line_shape() builds one of needle, ticks, route and trend, so their state shares storage: -64 B a line. */
+    union {
+        struct {   /* `ticks` keeps its from/to in n_from/n_to and inner/outer in n_min/n_max. */
+            int32_t n_min, n_max, n_length, n_from, n_to;
+            int32_t cur_value;
+        };
+        struct {   /* `route` (UI-37): the two ends as spans into the document's own text, their ports, the shape, and the elements once found. */
+            int8_t r_slot;
+            uint8_t r_shape, r_port[2], r_len[2];
+            const char *r_id[2];
+            lv_obj_t *r_obj[2];
+            int32_t r_gap;
+            struct line_draw_s *r_next;   /* the screen's routed lines, by id */
+        };
+        struct {   /* `trend` */
+            uint8_t trend_count;
+            int32_t trend_min, trend_max;
+        };
+    };
+    /* `motion: {kind: flow}` @req UI-36 - one infinite lv_anim drives
+     * flow_phase_ms around flow_loop_ms; the paint callback places the
+     * dots from it, reading the box live. */
+    uint8_t flow_count;
+    /* The bound value's own position in its range, 0..1000, kept because the
+     * paint reads it: the particle count follows the magnitude, and 0 is a
+     * resting track with nothing on it. Sits in this struct's existing
+     * padding - no RAM. */
+    uint16_t flow_mag;
+    int32_t flow_min, flow_max;
+    uint32_t flow_loop_ms, flow_phase_ms;
+    /* The phase the last paint ACTUALLY used, written by line_flow_draw()
+     * and read by the animation callback to erase from where the dots are
+     * rather than from where they were predicted to be. A dirty-rect scheme
+     * that derives the old rect from the previous exec_cb value instead
+     * leaves a trail on any frame LVGL did not paint - the one class of
+     * defect that only shows on a real panel. @req UI-36 */
+    uint32_t flow_painted_ms;
+} line_ext_t;
+
+static const line_ext_t line_ext_none;
+
 typedef struct line_draw_s {
     uint8_t n;
     /* The real capacity of `pt[]` below, in elements - set once by
@@ -85,44 +127,11 @@ typedef struct line_draw_s {
      * is allocated only for a line that has one - a dial's twelve ticks
      * are `line`s too, and none of them should carry a history buffer. */
     int32_t *trend_val;
-    /* build_line_shape() builds one of needle, ticks, route and trend, so their state shares storage: -64 B a line. */
-    union {
-        struct {   /* `ticks` keeps its from/to in n_from/n_to and inner/outer in n_min/n_max. */
-            int32_t n_min, n_max, n_length, n_from, n_to;
-            int32_t cur_value;
-        };
-        struct {   /* `route` (UI-37): the two ends as spans into the document's own text, their ports, the shape, and the elements once found. */
-            int8_t r_slot;
-            uint8_t r_shape, r_port[2], r_len[2];
-            const char *r_id[2];
-            lv_obj_t *r_obj[2];
-            int32_t r_gap;
-            struct line_draw_s *r_next;   /* the screen's routed lines, by id */
-        };
-        struct {   /* `trend` */
-            uint8_t trend_count;
-            int32_t trend_min, trend_max;
-        };
-    };
-    /* `motion: {kind: flow}` @req UI-36 - one infinite lv_anim drives
-     * flow_phase_ms around flow_loop_ms; the paint callback places the
-     * dots from it, reading the box live. */
+    /* needle, ticks, route, trend and flow state: `x` is the zero block shared by every line that has none (reads
+     * see zeros, as a calloc'd line's did), else a tail of this block. A write to the shared one faults. */
+    struct line_ext_s *x;
+    /* `motion: {kind: flow}` @req UI-36: running, its state in `x` */
     bool flow_active;
-    uint8_t flow_count;
-    /* The bound value's own position in its range, 0..1000, kept because the
-     * paint reads it: the particle count follows the magnitude, and 0 is a
-     * resting track with nothing on it. Sits in this struct's existing
-     * padding - no RAM. */
-    uint16_t flow_mag;
-    int32_t flow_min, flow_max;
-    uint32_t flow_loop_ms, flow_phase_ms;
-    /* The phase the last paint ACTUALLY used, written by line_flow_draw()
-     * and read by the animation callback to erase from where the dots are
-     * rather than from where they were predicted to be. A dirty-rect scheme
-     * that derives the old rect from the previous exec_cb value instead
-     * leaves a trail on any frame LVGL did not paint - the one class of
-     * defect that only shows on a real panel. @req UI-36 */
-    uint32_t flow_painted_ms;
     /* `rotate` stated, and which points are {radius, angle}. @req UI-50 */
     bool turns;
     uint16_t polar;
@@ -299,14 +308,14 @@ static bool line_area_clip(lv_area_t *a, const lv_area_t *b)
  * the full height (screen y grows downward). @req UI-38 */
 static void line_trend_points(line_draw_t *ld, int32_t w, int32_t h)
 {
-    int32_t range = ld->trend_max - ld->trend_min;
+    int32_t range = ld->x->trend_max - ld->x->trend_min;
     if (range == 0) range = 1;
-    for (uint8_t i = 0; i < ld->trend_count; i++) {
+    for (uint8_t i = 0; i < ld->x->trend_count; i++) {
         int32_t v = ld->trend_val[i];
-        if (v < ld->trend_min) v = ld->trend_min;
-        if (v > ld->trend_max) v = ld->trend_max;
-        ld->pt[i].x = (lv_value_precise_t) (i * w / (ld->trend_count - 1));
-        ld->pt[i].y = (lv_value_precise_t) (h - (v - ld->trend_min) * h / range);
+        if (v < ld->x->trend_min) v = ld->x->trend_min;
+        if (v > ld->x->trend_max) v = ld->x->trend_max;
+        ld->pt[i].x = (lv_value_precise_t) (i * w / (ld->x->trend_count - 1));
+        ld->pt[i].y = (lv_value_precise_t) (h - (v - ld->x->trend_min) * h / range);
     }
-    ld->n = ld->trend_count;
+    ld->n = ld->x->trend_count;
 }
