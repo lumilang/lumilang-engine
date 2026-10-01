@@ -173,7 +173,8 @@ enum lumilang_key {
     LUMIK_ICONS                     = 159,   /* "icons" */
     LUMIK_PROVIDER                  = 160,   /* "provider" */
     LUMIK_PUSHED                    = 161,   /* "pushed" */
-    LUMIK__COUNT = 162,
+    LUMIK_HIT                       = 162,   /* "hit" */
+    LUMIK__COUNT = 163,
 };
 
 /* A value drawn from a closed vocabulary the schema states, or
@@ -296,14 +297,17 @@ enum lumilang_value {
     LUMIVV_DISABLED                 = 113,   /* "disabled" */
     LUMIVV_FOCUSED                  = 114,   /* "focused" */
     LUMIVV_DRAGGING                 = 115,   /* "dragging" */
+    LUMIVV_POLY                     = 116,   /* "poly" */
+    LUMIVV_CIRCLE                   = 117,   /* "circle" */
+    LUMIVV_ELLIPSE                  = 118,   /* "ellipse" */
 
     /* The value syntaxes that are not words. `luminode.c` decodes
      * these by hand; there is no generated automaton. */
-    LUMIVV_PX                       = 116,   /* a bare integer: device pixels */
-    LUMIVV_MM                       = 117,   /* millimetres, "14mm" or "1.5mm" */
-    LUMIVV_PCT                      = 118,   /* per cent of the parent, 1..100 */
-    LUMIVV_HEX                      = 119,   /* #rrggbb */
-    LUMIVV__COUNT = 120,
+    LUMIVV_PX                       = 119,   /* a bare integer: device pixels */
+    LUMIVV_MM                       = 120,   /* millimetres, "14mm" or "1.5mm" */
+    LUMIVV_PCT                      = 121,   /* per cent of the parent, 1..100 */
+    LUMIVV_HEX                      = 122,   /* #rrggbb */
+    LUMIVV__COUNT = 123,
 };
 
 /* What a key's value syntax may be, beyond its vocabulary of words.
@@ -316,8 +320,8 @@ enum lumilang_value {
 
 /* What the generator found in the schema. A test asserts these, so
  * a schema that grows a key without a regeneration is caught. */
-#define LUMILANG_N_KEYS      160
-#define LUMILANG_N_VALUES    115
+#define LUMILANG_N_KEYS      161
+#define LUMILANG_N_VALUES    118
 #define LUMILANG_N_PATTERNS  7
 #define LUMILANG_N_VOCABS    30
 /* The value syntaxes that are not words: LUMIVV_PX/MM/PCT/HEX. */

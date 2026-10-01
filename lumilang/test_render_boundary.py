@@ -210,6 +210,8 @@ RENDERER = [
     "panel/main/lumilang_press.inc",
     "panel/main/lumilang_set.inc",
     "panel/main/lumilang_drag.inc",
+    "panel/main/lumilang_hit.inc",
+    "panel/main/lumilang_hit_math.h",
     "panel/main/lumilang_drag_math.h",
     "panel/main/lumilang_zone.inc",
     "panel/main/lumilang_zone_math.h",

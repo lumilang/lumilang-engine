@@ -31,6 +31,7 @@ static zone_box_t zone_box(const lv_area_t *a)
 static int32_t zone_pad(lv_obj_t *o)
 {
     lv_event_dsc_t *mark = event_dsc_of(o, zone_pad_mark);
+    if (hit_blob_of(o)) return 0;   /* the shape is its whole area */
     if (mark) return (int32_t) ((intptr_t) lv_event_dsc_get_user_data(mark) - 1);
     return (int32_t) zone_pad_auto(lv_obj_get_width(o), lv_obj_get_height(o), mm_to_px(7.0));
 }
@@ -49,7 +50,7 @@ static void zone_walk(lv_obj_t *o, lv_point_t p, lv_obj_t **best, int64_t *d2)
     if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return;
     lv_area_t area;
     lv_obj_get_coords(o, &area);
-    if (press_answers(o) && zone_holds(zone_box(&area), zone_pad(o), p.x, p.y) && lv_obj_is_visible(o)) {
+    if (press_answers(o) && !hit_blob_of(o) && zone_holds(zone_box(&area), zone_pad(o), p.x, p.y) && lv_obj_is_visible(o)) {
         int64_t d = zone_d2(zone_box(&area), p.x, p.y);
         if (d < *d2) {
             *d2 = d;

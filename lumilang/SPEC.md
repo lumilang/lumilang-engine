@@ -1323,6 +1323,59 @@ drawn box is that node's; one in grab areas only goes to the node whose
 centre is nearest, so a keypad's gap between rows belongs to the key the
 finger was closer to. A drag says it in `drag.zone`.
 
+### A touch area may be a shape (`UI-88`)
+
+A touch area is the node's box unless the node says `hit`. A star is touchable
+everywhere inside it and nowhere between its arms; a U is a U, not its
+bounding rectangle. `hit` is one piece, or an array of pieces whose union is
+the area. Every piece is convex; a concave outline is the generator's to cut
+up, and `lumilangcheck` refuses one with the instruction to:
+
+```json
+{ "type": "box", "id": "u", "width": "20mm", "height": "20mm",
+  "on": { "tap": "u.tap" },
+  "hit": [ { "shape": "poly", "points": [[0, 0], [25, 0], [25, 50], [0, 50]] },
+           { "shape": "poly", "points": [[0, 50], [100, 50], [100, 100], [0, 100]] },
+           { "shape": "poly", "points": [[75, 0], [100, 0], [100, 50], [75, 50]] } ] }
+```
+
+| piece | fields |
+|---|---|
+| `poly` | `points`: 3 to 8 `[x, y]`, convex, wound either way, collinear points allowed |
+| `circle` | `at`: `[x, y]`; `radius`: a number, percent of the box's *shorter* side, so it is round in any box |
+| `ellipse` | `at`: `[x, y]`; `radius`: `[rx, ry]`, percent of the box's width and height |
+
+- **Coordinates** are the same percent of the node's own box as a shape's
+  `points` (Coordinates, §5): `[0, 0]` the top-left corner, `[100, 100]` the
+  bottom-right. They are plain numbers, to two decimals, from -100 to 200: no
+  expression, unit or polar form, and nothing binds, so the area is built once.
+  The box clips what lies outside it.
+- **Inclusive, whole.** A pixel counts by its centre and an edge is inside, so
+  two pieces that share an edge leave no dead pixel on it; overlapping pieces
+  are fine. A node without `hit` is unchanged, and `hit` adds nothing to what
+  is drawn.
+- **One area, one node.** The pieces are not targets: press ownership, tap,
+  hold and drag all belong to the node. A stroke that crosses a seam, or
+  starts in one piece and ends in another, is one gesture. Leaving the union
+  is leaving the box: a tap or hold is lost as it is for a rectangle, and a
+  drag keeps the finger as it does for one. A clickable child is still the
+  child's, wherever it lies in the box.
+- **Caps, each refused by name.** At most 8 pieces and 8 points to a `poly`.
+  `lumilangcheck` names the cap and the piece; the panel logs `F100` with a
+  code (what, and which piece) and the node keeps its box. A piece that is not
+  convex, crosses itself or has no area is `lumilangcheck`'s alone to refuse: the
+  panel trusts a checked document, and a bad ring only misshapes its own area.
+- **Needs a press** (`on.tap`, `on.hold`, `set` or `drag`), and takes no `zone`:
+  the shape is the whole grab area, so a thin one is drawn larger, not padded.
+  Not a `when` patch's to carry.
+- **Size** is the widest disc the area holds, measured on the glass against the
+  7 mm floor (`TOUCH.md` rule 1): a rectangle's short side, a circle's
+  diameter. A star's thin arm adds nothing, its body counts. Overlap
+  (`TOUCH.md` rule 2) is shared area and the gap (rule 3) the distance between
+  shapes, not between boxes.
+- **Cost.** The LVGL pool is charged 48 B plus 36 B a piece (the most one can take; a quadrilateral takes 18 B);
+  a hit test is a few integer multiplications a piece and no allocation.
+
 **Swipes** belong to the document, not a node. `"on": {"swipe": {"left":
 {"emit": "page.next"}, "right": ..., "up": ...}}` names a system edge swipe
 by the finger's travel (in from the left edge is `right`, from the right edge

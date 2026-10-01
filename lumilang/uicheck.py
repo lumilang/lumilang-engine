@@ -43,6 +43,9 @@ import math
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import uihit   # a hit shape's pixel test and geometry (UI-88)
+
 # --------------------------------------------------------------------- model
 
 
@@ -61,6 +64,9 @@ class Finding:
 
 
 class Widget:
+    hit = []        # the union of convex pieces a press lands in, in place of the box (UI-88); set by _widget()
+    _pole = None
+
     def __init__(self, d, index):
         self.index = index
         self.name = d.get("name", "")
@@ -270,6 +276,35 @@ class Widget:
         themselves, and it is the mechanical form of TOUCH.md rule 2.
         """
         return self.live and bool(self.emit or self.emit_change or self.emit_hold or self.drag)
+
+    @property
+    def shaped(self):
+        return bool(self.hit)
+
+    def hit_at(self, x, y):
+        """Whether a press at panel pixel (x, y), inside the box, lands on this node: the whole box unless it is shaped."""
+        return not self.hit or uihit.contains(self.hit, self.w, self.h, x - self.x, y - self.y)
+
+    def region(self, panel):
+        """What a finger can touch of this node on the glass, as convex polygons: the visible rectangle, or the shape in it."""
+        vx, vy, vw, vh = self.visible_rect(panel)
+        box = uihit.rect_poly(vx, vy, vw, vh)
+        if not self.hit:
+            return [box]
+        return [c for c in (uihit.clip(p, box) for p in uihit.polygons(self.hit, self.x, self.y, self.w, self.h)) if len(c) >= 3]
+
+    def pole(self, panel):
+        """(x, y, diameter): the pixel at the heart of the widest disc the touchable area holds, and that disc's width in px."""
+        if self._pole is None:
+            self._pole = uihit.pole(self.hit, self.x, self.y, self.w, self.h, self.reachable_rect(panel))
+        return self._pole
+
+    def anchor(self, panel):
+        """A pixel a person aims at: the middle of the visible rectangle, or the heart of the shape (a U's middle is its notch)."""
+        if not self.hit:
+            vx, vy, vw, vh = self.visible_rect(panel)
+            return vx + vw // 2, vy + vh // 2
+        return self.pole(panel)[:2]
 
     def visible_rect(self, panel):
         """The rect after every ancestor has clipped it, and then the screen.
@@ -559,6 +594,12 @@ class Template:
         return Screen({"panel": p, "widgets": [root] + kids})
 
 
+def _widget(d, index):
+    w = Widget(d, index)
+    w.hit = d.get("hit", [])
+    return w
+
+
 class Screen:
     def __init__(self, dump):
         self.panel = Panel(dump["panel"])
@@ -569,7 +610,7 @@ class Screen:
         # describe one whole case instead of two files that must be kept
         # together by hand.
         self.manifest = dump.get("manifest")
-        self.widgets = _link([Widget(d, i)
+        self.widgets = _link([_widget(d, i)
                               for i, d in enumerate(dump["widgets"])])
         # The item template of every virtualised container on this screen,
         # laid out once at its own origin. Empty for every pinned screen and
@@ -672,7 +713,7 @@ class Screen:
             hit = self._search(c, x, y)
             if hit is not None:
                 return hit
-        return w if (w.clickable and w.enabled) else None
+        return w if (w.clickable and w.enabled and w.hit_at(x, y)) else None
 
 
 def load(path_or_dump):
@@ -816,12 +857,17 @@ def check_size_floor(s, floor_mm=7.0):
         # Inside a scrolling container these differ, and grading the second
         # fails a correct row for being scrolled halfway past.
         _, _, vw, vh = w.reachable_rect(s.panel)
-        small = min(vw, vh)
+        # A shaped target is measured by the widest disc it holds (UI-88): the same number as the short side of a
+        # rectangle, and a star's thin arm adds nothing to it.
+        small = w.pole(s.panel)[2] if w.shaped else min(vw, vh)
         if small >= floor:
             continue
         got = s.panel.mm(small)
         msg = (f"{vw}x{vh} px is {got:.1f} mm on its short side; the floor is "
                f"{floor_mm} mm ({floor} px at {s.panel.dpi} dpi)")
+        if w.shaped:
+            msg = (f"the widest disc its hit shape holds is {small:.0f} px, {got:.1f} mm; the floor is "
+                   f"{floor_mm} mm ({floor} px at {s.panel.dpi} dpi)")
         if _excused(w, "TOUCH-1"):
             out.append(Finding("advice", "TOUCH-1", w.name,
                                msg + f" — excused: {w.note}"))
@@ -856,7 +902,8 @@ def check_overlap(s):
                 # the sheet sits on it by construction; the sheet's keys are
                 # in front of it by z-order, which here is not chance.
                 continue
-            area = _inter(a.visible_rect(s.panel), b.visible_rect(s.panel))
+            area = (uihit.overlap_area(a.region(s.panel), b.region(s.panel)) if a.shaped or b.shaped
+                    else _inter(a.visible_rect(s.panel), b.visible_rect(s.panel)))
             if area > 0:
                 out.append(Finding("error", "TOUCH-2", a.name or "?",
                                    f"overlaps {b.name or '?'} by {area} px²; "
@@ -888,7 +935,7 @@ def check_reachable(s):
                                "clipped to nothing: on screen in the tree, "
                                "absent from the glass"))
             continue
-        hit = s.resolve(vx + vw // 2, vy + vh // 2)
+        hit = s.resolve(*w.anchor(s.panel))
         if hit is w:
             continue
         if hit is None:
@@ -1053,7 +1100,7 @@ def check_hit_spread(s, finger_mm=8.0, misfire_frac=0.05, miss_advice=0.34):
         vx, vy, vw, vh = w.visible_rect(s.panel)
         if vw <= 0 or vh <= 0:
             continue
-        pts = _disc(vx + vw // 2, vy + vh // 2, r)
+        pts = _disc(*w.anchor(s.panel), r)
         wrong, miss = {}, 0
         for (px_, py_) in pts:
             hit = s.resolve(px_, py_)
@@ -1109,7 +1156,7 @@ def check_hit_spread(s, finger_mm=8.0, misfire_frac=0.05, miss_advice=0.34):
                 level, msg = "advice", msg + f" — excused: {w.note}"
             out.append(Finding(level, "TOUCH-3", w.name or "?", msg))
         frac = miss / n
-        reached = s.resolve(vx + vw // 2, vy + vh // 2) is w
+        reached = s.resolve(*w.anchor(s.panel)) is w
         if frac > miss_advice and not wrong and reached:
             out.append(Finding("advice", "TOUCH-1", w.name or "?",
                                f"{frac:.0%} of an {finger_mm:.0f} mm contact "
@@ -1154,9 +1201,15 @@ def check_separation(s, gap_mm=2.0):
             if a.is_ancestor_of(b) or b.is_ancestor_of(a):
                 continue
             ra, rb = a.visible_rect(s.panel), b.visible_rect(s.panel)
-            if _inter(ra, rb) > 0:
+            if a.shaped or b.shaped:
+                ga, gb = a.region(s.panel), b.region(s.panel)
+                if uihit.overlap_area(ga, gb) > 0:
+                    continue                  # check_overlap owns this one
+                d = uihit.gap(ga, gb)
+            elif _inter(ra, rb) > 0:
                 continue                      # check_overlap owns this one
-            d = _gap(ra, rb)
+            else:
+                d = _gap(ra, rb)
             if d < need:
                 close.append((d, a, b))
     if not close:

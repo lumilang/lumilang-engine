@@ -80,3 +80,4 @@
 #define LUMILANG_MSG_97 "F97\037%u\037%u\037%s"
 #define LUMILANG_MSG_98 "F98\037%s"
 #define LUMILANG_MSG_99 "F99\037%u\037%u"
+#define LUMILANG_MSG_100 "F100\037%d\037%d"

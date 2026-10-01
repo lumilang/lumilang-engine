@@ -64,6 +64,112 @@ def check(fail, name, expect_errors, note=""):
 # --------------------------------------------------------------- hit model
 
 
+def _shaped(widgets, w=320, h=240):
+    """A screen of a root and the given targets, for the hit-shape checks."""
+    root = {"name": "scr", "type": "obj", "depth": 0, "x": 0, "y": 0, "w": w, "h": h, "clickable": True,
+            "fg": "#f7efef", "bg": "#181008"}
+    return uicheck.load({"panel": {"w": w, "h": h, "dpi": 167, "shape": "rect", "classes": ["regular"], "theme": "hearth-dark",
+                                   "mode": "dark", "display": "colour"}, "widgets": [root] + widgets})
+
+
+def _target(name, x, y, w, h, hit=None, **more):
+    d = {"name": name, "type": "obj", "depth": 1, "x": x, "y": y, "w": w, "h": h, "clickable": True, "emit": f"{name}.tap", "bg": "#181008", "fg": "#f7efef"}
+    if hit:
+        d["hit"] = hit
+    d.update(more)
+    return d
+
+
+def _poly(*pts):
+    return {"poly": [round(v * 100) for p in pts for v in p]}
+
+
+# A U in percent: two arms 20 wide and a base from 50 down, as three pieces; the notch is 60 wide.
+U_ARMS = [_poly((0, 0), (20, 0), (20, 100), (0, 100)), _poly((80, 0), (100, 0), (100, 100), (80, 100))]
+U = U_ARMS + [_poly((0, 50), (100, 50), (100, 100), (0, 100))]
+
+
+def _errs(s):
+    """(rule, where) of every error but TOUCH-14: none of these screens has a way out."""
+    return {(f.rule, f.where) for f in uicheck.errors(uicheck.run(s)) if f.rule != "TOUCH-14"}
+
+
+def test_hit_shapes(fail):
+    """A target's shape is what it is graded and resolved by, not its bounding rectangle. @req UI-88"""
+    errs = _errs
+    u = _shaped([_target("u", 20, 20, 150, 150, U)])
+    if errs(u):
+        fail(f"a U whose base is 75 px tall passes every required check: {errs(u)}")
+    w = u.widgets[1]
+    if u.resolve(20 + 75, 20 + 20) is not u.widgets[0] or u.resolve(20 + 75, 20 + 120) is not w or u.resolve(20 + 5, 20 + 20) is not w:
+        fail("a press in the U's notch reaches the screen and one on its arm or base reaches it")
+    if w.pole(u.panel)[1] < 20 + 75:
+        fail(f"the heart of a U is in its base, not its notch: {w.pole(u.panel)}")
+
+    arms = _shaped([_target("arms", 20, 20, 150, 150, U_ARMS)])
+    got = errs(arms)
+    if ("TOUCH-1", "arms") not in got:
+        fail(f"two arms with no base are 30 px wide discs at best, and a 150 px bounding box does not hide it: {got}")
+    if errs(_shaped([_target("box", 20, 20, 150, 150)])):
+        fail("the same box without a shape is a fine target")
+
+    test_hit_neighbours(fail)
+    test_hit_reference(fail)
+
+
+def test_hit_neighbours(fail):
+    """A key in a U's notch overlaps its box and not the U; two keys too close are caught by the shape's distance. @req UI-88"""
+    errs = _errs
+    notch = _target("key", 20 + 52, 20 + 8, 46, 46)
+    inside = _shaped([_target("u", 20, 20, 150, 150, U), notch])
+    got = errs(inside)
+    if got:
+        fail(f"a key in the U's notch overlaps its bounding box and not the U, and is 22 px from each arm and the base (2 mm is 14): {got}")
+    close = _shaped([_target("u", 20, 20, 150, 150, U), _target("key", 20 + 40, 20 + 8, 70, 46)])
+    got = errs(close)
+    if ("TOUCH-3", "") not in got or any(r == "TOUCH-2" for r, _ in got):
+        fail(f"a key 10 px from each arm is too close and does not overlap: {got}")
+    onto = _shaped([_target("u", 20, 20, 150, 150, U), _target("key", 20 + 15, 20 + 8, 50, 46)])
+    if ("TOUCH-2", "u") not in errs(onto) and ("TOUCH-2", "key") not in errs(onto):
+        fail("a key over the U's arm overlaps it")
+
+
+def test_hit_reference(fail):
+    """uihit.contains against a concave reference, and a circle in a wide box. @req UI-88"""
+    ring = [(0, 0), (20, 0), (20, 50), (80, 50), (80, 0), (100, 0), (100, 100), (0, 100)]
+    ring = [(round(x * 100), round(y * 100)) for x, y in ring]
+
+    def inside_ring(q):
+        r, ins = ring, False
+        for i in range(len(r)):
+            (ax, ay), (bx, by) = r[i], r[i - 1]
+            if (bx - ax) * (q[1] - ay) - (by - ay) * (q[0] - ax) == 0 and min(ax, bx) <= q[0] <= max(ax, bx) and min(ay, by) <= q[1] <= max(ay, by):
+                return True
+            if (ay > q[1]) != (by > q[1]) and q[0] < ax + (q[1] - ay) * (bx - ax) / (by - ay):
+                ins = not ins
+        return ins
+
+    seed, wrong = 5, 0
+    for _ in range(1000):
+        seed = (seed * 1103515245 + 12345) & 0xFFFFFFFF
+        bw, bh = 20 + (seed >> 8) % 300, 20 + (seed >> 12) % 200
+        seed = (seed * 1103515245 + 12345) & 0xFFFFFFFF
+        px, py = (seed >> 8) % bw, (seed >> 14) % bh
+        wrong += uihit_contains(U, bw, bh, px, py) != inside_ring(((2 * px + 1) * 5000 // bw, (2 * py + 1) * 5000 // bh))
+    if wrong:
+        fail(f"uihit.contains disagrees with a concave reference on {wrong} of 1000 random pixels")
+    circle = [{"circle": [5000, 5000, 5000]}]
+    if uihit_contains(circle, 160, 60, 20, 30) or not uihit_contains(circle, 160, 60, 80, 30):
+        fail("a circle is round in a wide box: its radius is of the shorter side")
+    disc = _shaped([_target("disc", 20, 20, 160, 60, circle)])
+    if abs(disc.widgets[1].pole(disc.panel)[2] - 60) > 2:
+        fail(f"a circle in a 160x60 box holds a 60 px disc: {disc.widgets[1].pole(disc.panel)}")
+
+
+def uihit_contains(hit, w, h, px, py):
+    return uicheck.uihit.contains(hit, w, h, px, py)
+
+
 def test_hit_model(fail):
     """resolve() must agree with LVGL's search: topmost clickable, and a
     subtree with nothing clickable in it does not consume the press."""
@@ -802,7 +908,7 @@ def main():
     def fail(msg):
         bad.append(msg)
 
-    for t in (test_hit_model, test_geometry, test_clipping, test_fixtures,
+    for t in (test_hit_model, test_hit_shapes, test_geometry, test_clipping, test_fixtures,
               test_exemptions, test_exit_rule, test_swipe_claims,
               test_scrolling,
               test_scroll_state,

@@ -159,6 +159,11 @@ this and see what it looks like".
   writes `vol` on the panel as the finger moves (UI-57), a fill sized
   `vol * 1%` (UI-55) and a thumb placed with `at` follow, the thumb lights
   through a `{"state": "dragging"}` look, and `on.drag_end` reports the snapped value.
+- `hit_shapes/` — a star and a U that take a press where they are drawn:
+  `hit` lists the convex pieces each outline was cut into (a pentagon and five
+  tips, three rectangles), a tap anywhere in their union flips the shape's key
+  and a tap in the U's notch does nothing (UI-88). The polygon inside each box
+  is only the paint.
 - `level/` — a vertical tank level: `drag.y` growing `to_top`, the water a
   percentage height stood on the floor with `at`.
 - `xy-pad/` — a camera aim pad: `drag.x` and `drag.y` write `pan` and `tilt`

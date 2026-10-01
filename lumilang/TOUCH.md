@@ -48,6 +48,17 @@ Half of all "unresponsive" reports are people tapping the word.
 **Spend the budget where the taps are.** Constantly-hit controls get 9 mm;
 rare ones may sit at 7.
 
+### A shaped target is the widest disc it holds
+
+A node's `hit` (SPEC.md §7, `UI-88`) replaces its box as the touch area, and
+rule 1 follows the area: the floor is the diameter of the widest disc that fits
+inside it, which for a rectangle is its short side. A finger lands as a disc, so
+that is the question; a star's arm that a fingertip cannot fit in adds touchable
+area and no target, and a U of two thin arms is two thin targets however wide
+its box. Rule 2 counts the shared area of the shapes, and rule 3 the distance
+between them, so a key can sit in a U's notch if it clears both arms by 2 mm.
+`uicheck` measures to a pixel on the glass.
+
 ### In a grid, the cell is the target
 
 Cell size is `(content box - gaps) / cols`; column count and panel width

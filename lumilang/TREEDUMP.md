@@ -124,6 +124,13 @@ is:
   count pages for `"page"`; on a `"scroll"` one `offset` is the same position
   (`lumilang_virt.inc` reads `lv_obj_get_scroll_x/y`), its range the list's own.
 
+**`hit`** (absent for a plain rectangle). A shaped node's pieces in the box's own
+units, 1/100 % of its width and height (`UI-88`): `[{"poly": [x, y, ...]},
+{"circle": [cx, cy, r]}, {"ellipse": [cx, cy, rx, ry]}]`, a circle's `r` of the
+shorter side, polys wound with positive area. `uicheck` resolves a press by it
+with the panel's own integer test, and grades size, overlap and gap by the
+shape, not the box; `grab` is the box, since a shaped node takes no pad.
+
 **`panel.dpi`.** Without it every millimetre is a guess, wrong by a factor of
 three between panels this project owns. **`panel.safe`**: the system gesture
 strips' width in device pixels (`TOUCH.md` rule 21), also the inset the

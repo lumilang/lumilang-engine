@@ -194,6 +194,15 @@ static size_t own_cost(int type, lumiv_t text, int *nodes)
     return own;
 }
 
+/* A hit shape: its two event records, and the most a piece can take (8 points); lumilangcheck's hitBytes() charges the same. @req CAP-1 @req UI-88 */
+#define LUMILANG_HIT_BYTES_BASE 48
+#define LUMILANG_HIT_PIECE_BYTES 36
+static size_t hit_bytes(lumiv_t hit)
+{
+    if (!LUMILANG_HIT_SHAPES) return 0;
+    return lumiv_ok(hit) ? LUMILANG_HIT_BYTES_BASE + LUMILANG_HIT_PIECE_BYTES * (lumiv_is_arr(hit) ? lumiv_len(hit) : 1) : 0;
+}
+
 static size_t cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes);
 
 /* The cells a grid child takes: build places every widget a repeat makes in a
@@ -250,7 +259,7 @@ static size_t cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes)
 
     if (type == LUMIVV_REPEAT) return cost_repeat(cc, node, kids, nodes);
 
-    size_t own = own_cost(type, text, nodes);
+    size_t own = own_cost(type, text, nodes) + hit_bytes(lumiv_get(node, LUMIK_HIT));
     if (type == LUMIVV_SHAPES) return own;   /* @req UI-59 */
 
     lumiv_t each = lumiv_get(node, LUMIK_EACH);

@@ -8,6 +8,7 @@ import * as fnames from "@lumilang/check/lumilangnames";
 import { expand } from "@lumilang/check/lumilangexpand";
 import { resolve } from "@lumilang/check/lumilanglib";
 import { loadLibs } from "@lumilang/check/libload";
+import { HIT_BYTES_BASE, HIT_PIECE_BYTES, hitBytes, hitContains, hitRingStatus } from "@lumilang/check/hitshape";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.dirname(HERE);
@@ -896,6 +897,103 @@ function testBareExpr() {
   if (!says(found, "takes no bare `expr`", "schema") || says(found, 'missing required property "$"')) fail(`a bare expr: ${JSON.stringify(found)}`);
 }
 
+/* @req UI-88 - a hit shape: convex pieces in a union, every cap refused by name, and the integer rules the panel has. */
+function testHitShapes() {
+  const errs = (d) => fc.check(d, { manifest: MANIFEST }).filter((f) => f.severity === "error");
+  const node = (hit, extra = {}) => ({ lumilang: 1, id: "h", root: { type: "box", id: "k", width: "20mm", height: "20mm", on: { tap: "k.tap" }, hit, ...extra } });
+  const refused = (hit, text, why, extra) => {
+    if (!errs(node(hit, extra)).some((f) => f.rule === "hit" && fc.line(f).includes(text))) fail(`hit refused (${text}): ${why}: ${JSON.stringify(errs(node(hit, extra)))}`);
+  };
+  const schemaRefused = (hit, why) => {
+    if (!errs(node(hit)).some((f) => f.rule === "schema" && f.path.startsWith("root/hit"))) fail(`hit refused by the schema: ${why}: ${JSON.stringify(errs(node(hit)))}`);
+  };
+  const ok = (hit, why) => { if (errs(node(hit)).length) fail(`hit sendable: ${why}: ${JSON.stringify(errs(node(hit)))}`); };
+  const rect = (x0, y0, x1, y1) => ({ shape: "poly", points: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] });
+  ok(rect(0, 0, 100, 100), "one rectangle");
+  ok([rect(0, 0, 30, 50), rect(0, 50, 100, 100), rect(70, 0, 100, 50)], "a U of three pieces");
+  ok({ shape: "poly", points: [[0, 0], [0, 100], [100, 100], [100, 0]] }, "a clockwise piece, wound either way");
+  ok([{ shape: "circle", at: [50, 50], radius: 40 }, { shape: "ellipse", at: [50, 50], radius: [50, 20] }], "a circle and an ellipse");
+  ok({ shape: "poly", points: [[-20, -20], [150, 0], [100, 120]] }, "a piece reaching past the box, which clips it");
+  ok({ shape: "poly", points: [[0, 0], [50, 0], [100, 0], [50, 50]] }, "a vertex in the middle of an edge");
+  const u = [[0, 0], [30, 0], [30, 50], [70, 50], [70, 0], [100, 0], [100, 100], [0, 100]];
+  refused({ shape: "poly", points: u }, "Split the outline into convex pieces", "a concave U");
+  refused({ shape: "poly", points: u }, "piece 0 is concave", "a concave U names the piece");
+  const penta = Array.from({ length: 5 }, (_, i) => [50 + 40 * Math.cos((i * 4 * Math.PI) / 5), 50 + 40 * Math.sin((i * 4 * Math.PI) / 5)]);
+  refused({ shape: "poly", points: penta }, "crosses itself", "a pentagram in one stroke");
+  refused({ shape: "poly", points: [[0, 0], [100, 0], [0, 100], [100, 100]] }, "crosses itself", "a bow tie whose lobes cancel in area");
+  refused({ shape: "poly", points: [[0, 0], [50, 0], [100, 0]] }, "no area", "three collinear points");
+  refused({ shape: "poly", points: [[0, 0], [0, 0], [100, 100]] }, "no area", "a repeated point");
+  refused({ shape: "poly", points: [[0, 0], [100, 0]] }, "a poly takes 3 to 8", "two points");
+  refused({ shape: "poly", points: Array.from({ length: 9 }, (_, i) => [50 + 40 * Math.cos((i * 2 * Math.PI) / 9), 50 + 40 * Math.sin((i * 2 * Math.PI) / 9)]) },
+    "a poly takes 3 to 8", "nine vertices");
+  refused(Array.from({ length: 9 }, () => rect(0, 0, 10, 10)), "a node takes 1 to 8", "nine pieces");
+  refused([], "a node takes 1 to 8", "no pieces");
+  schemaRefused({ shape: "poly", points: [[0, 0], [100, 0], [{ expr: "x" }, 100]] }, "an expression coordinate");
+  refused({ shape: "poly", points: [[0, 0], [100, 0], [250, 100]] }, "-100 to 200", "a coordinate out of range");
+  schemaRefused({ shape: "poly", points: [[0, 0], ["10mm", 0], [50, 100]] }, "a unit");
+  schemaRefused({ shape: "poly", points: [{ radius: 40, angle: 0 }, { radius: 40, angle: 120 }, { radius: 40, angle: 240 }] }, "a polar point");
+  refused({ shape: "circle", at: [50, 50], radius: 0 }, "a circle needs `radius`", "a circle of radius 0");
+  refused({ shape: "ellipse", at: [50, 50], radius: 30 }, "an ellipse needs `radius`", "an ellipse with one radius");
+  refused({ shape: "ellipse", radius: [30, 30] }, "needs `at`", "an ellipse with no centre");
+  schemaRefused({ shape: "star" }, "an unknown shape");
+  refused(rect(0, 0, 100, 100), "takes no press", "a hit on a node with no on or drag", { on: { change: "k.change" } });
+  refused(rect(0, 0, 100, 100), "zone.pad has no meaning", "a hit beside zone.pad", { zone: { pad: "2mm" } });
+  const drag = { type: "box", id: "d", width: "20mm", height: "20mm", drag: { x: { set: "v", min: 0, max: 100 } }, on: { drag_end: "v.set" }, hit: rect(0, 0, 100, 100) };
+  if (errs({ lumilang: 1, id: "h", root: drag }).length) fail(`a shaped drag is sendable: ${JSON.stringify(errs({ lumilang: 1, id: "h", root: drag }))}`);
+  const zoned = { ...drag, drag: { ...drag.drag, zone: { pad: "2mm" } } };
+  if (!errs({ lumilang: 1, id: "h", root: zoned }).some((f) => f.rule === "hit")) fail("a shaped drag with drag.zone is refused");
+  /* a patch cannot carry it: the shape is built once */
+  if (!kinds(fc.check({ lumilang: 1, id: "h", root: { type: "box", id: "k", on: { tap: "k.tap" }, when: { compact: { hit: rect(0, 0, 100, 100) } } } })).has("schema")) fail("hit in a `when` patch is refused");
+
+  /* the panel's rules, against an independent reference: convex by exterior angles */
+  let seed = 99;
+  const rnd = (n) => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % n; };
+  let tried = 0, accepted = 0, differ = 0;
+  for (let t = 0; t < 20000; t++) {
+    const n = 3 + rnd(5), ring = Array.from({ length: n }, () => [rnd(7) * 1000, rnd(7) * 1000]);
+    let pos = 0, neg = 0, turn = 0, fold = false;
+    for (let i = 0; i < n; i++) {
+      const a = ring[i], b = ring[(i + 1) % n], c = ring[(i + 2) % n];
+      const ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1], cr = ux * vy - uy * vx, dt = ux * vx + uy * vy;
+      fold ||= cr === 0 && dt < 0;
+      pos += cr > 0; neg += cr < 0;
+      turn += Math.atan2(cr, dt);
+    }
+    if (fold || ring.some((q, i) => q[0] === ring[(i + 1) % n][0] && q[1] === ring[(i + 1) % n][1])) continue;
+    const want = !(pos && neg) && Math.abs(Math.abs(turn) - 2 * Math.PI) < 1e-6;
+    const got = hitRingStatus(ring) === "ok";
+    tried++; accepted += got; differ += got !== want;
+  }
+  if (differ || accepted < 200) fail(`hitRingStatus against the exterior-angle reference: ${tried} rings, ${accepted} convex, ${differ} differ`);
+
+  /* the panel's test, a thousand random pixels against a concave reference that never sees the pieces */
+  const ring = [[0, 0], [30, 0], [30, 50], [70, 50], [70, 0], [100, 0], [100, 100], [0, 100]].map(([x, y]) => [x * 100, y * 100]);
+  const inRing = ([x, y]) => {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [ax, ay] = ring[i], [bx, by] = ring[j];
+      if ((bx - ax) * (y - ay) - (by - ay) * (x - ax) === 0 && x >= Math.min(ax, bx) && x <= Math.max(ax, bx) && y >= Math.min(ay, by) && y <= Math.max(ay, by)) return true;
+      if ((ay > y) !== (by > y) && x < ax + ((y - ay) * (bx - ax)) / (by - ay)) inside = !inside;
+    }
+    return inside;
+  };
+  const pieces = [rect(0, 0, 30, 50), rect(0, 50, 100, 100), rect(70, 0, 100, 50)];
+  let wrong = 0;
+  for (let i = 0; i < 1000; i++) {
+    const w = 20 + rnd(300), h = 20 + rnd(200), x = rnd(w), y = rnd(h);
+    wrong += hitContains(pieces, w, h, x, y) !== inRing([Math.floor(((2 * x + 1) * 5000) / w), Math.floor(((2 * y + 1) * 5000) / h)]);
+  }
+  if (wrong) fail(`hitContains disagrees with the reference on ${wrong} of 1000 random pixels`);
+  if (hitContains({ shape: "circle", at: [50, 50], radius: 50 }, 160, 60, 20, 30) || !hitContains({ shape: "circle", at: [50, 50], radius: 50 }, 160, 60, 80, 30)) fail("a circle is round in a wide box");
+
+  /* the pool: lumilangcheck charges the panel's own base, and a shaped node costs more than a plain one */
+  const inc = read(`${HERE}/../panel/main/lumilang_budget.inc`);
+  if (Number((/#define LUMILANG_HIT_BYTES_BASE\s+(\d+)/.exec(inc) || [])[1]) !== HIT_BYTES_BASE) fail("HIT_BYTES_BASE is not LUMILANG_HIT_BYTES_BASE");
+  if (Number((/#define LUMILANG_HIT_PIECE_BYTES\s+(\d+)/.exec(inc) || [])[1]) !== HIT_PIECE_BYTES) fail("HIT_PIECE_BYTES is not LUMILANG_HIT_PIECE_BYTES");
+  const cost = (hit) => Number(/about (\d+) bytes/.exec(fc.line(problems(fc.checkBudget, node(hit), { pool_bytes: 1 })[0]))[1]);
+  if (cost(pieces) - cost(undefined) !== hitBytes(pieces) || hitBytes(pieces) !== 48 + 3 * 36) fail(`a U's pool charge is ${cost(pieces) - cost(undefined)} / ${hitBytes(pieces)}, want 156`);
+}
+
 /* @req CAP-1 - the pool bytes lumilangcheck charges are the panel's own: node_bytes() and lumilang.h's constants. */
 function testPoolBudget() {
   const main = `${HERE}/../panel/main`;
@@ -936,7 +1034,7 @@ function testPoolBudget() {
 const tests = [testNotesAreIgnored, testScopedClasses, testImageRules, testIconRules, testShapeRules, testComponentRules, testSetRules, testDragRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
   testRepeatRules, testPercentAndGrow, testStableText, testClassRules, testLayerRules, testStyleDupRule, testFontRoles, testLineShapes, testCaseFiles,
   testSchemaDepth, testNodeDispatchRefusesUnknownKind, testModels, testSwipeRules, testShorthandAndExpressionFlags,
-  testStructuredFindings, testExpressionContexts, testNames, testStates, testMotionBudget, testLayerFits, testWhileRules, testPoolBudget, testBareExpr, testAtBoxClassSize];
+  testStructuredFindings, testExpressionContexts, testNames, testStates, testMotionBudget, testLayerFits, testWhileRules, testPoolBudget, testBareExpr, testAtBoxClassSize, testHitShapes];
 for (const t of tests) {
   try { t(); } catch (e) { fail(`${t.name} threw: ${e.stack || e.message}`); }
 }

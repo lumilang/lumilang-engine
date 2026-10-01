@@ -2186,6 +2186,7 @@ static lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pfl
 
     apply_actions(c, o, node);
     bool drag_outer = apply_drag(c, o, node);
+    apply_hit(c, o, node);
     apply_at(c, o, node, parent, pflow);
     /* A value DISPLAY takes no press unless it has an action: a clickable arc,
      * bar, scale or line eats a tap meant for its ancestor (UI-31.md, UI-32.md).

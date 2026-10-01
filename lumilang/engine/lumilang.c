@@ -30,6 +30,7 @@
 #include "draw/sw/lv_draw_sw_mask.h"
 #include "draw/sw/lv_draw_sw_mask_private.h"
 #include "core/lv_obj_private.h"   /* a look's base read at rest: lumilang_look.inc look_rest_prop() */
+#include "core/lv_obj_event_private.h"   /* LV_EVENT_HIT_TEST's lv_hit_test_info_t: lumilang_hit.inc */
 #endif
 
 #include "theme/lumilang_fonts.h"
@@ -1449,5 +1450,6 @@ static esp_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report_t *r
 #include "lumilang_local.inc"
 #include "lumilang_press.inc"
 #include "lumilang_set.inc"
+#include "lumilang_hit.inc"
 #include "lumilang_zone.inc"
 #include "lumilang_drag.inc"

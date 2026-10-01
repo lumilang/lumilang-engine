@@ -1,0 +1,67 @@
+#pragma once
+/* A node's hit shape's arithmetic, LVGL-free: integers only, no heap. Units are 1/100 % of the node's box. @req UI-88 */
+#include <stdbool.h>
+#include <stdint.h>
+
+#define HIT_ONE 10000          /* the box's whole side */
+#define HIT_MIN (-HIT_ONE)     /* a vertex or centre may lie this far outside the box (the box clips it) */
+#define HIT_MAX (2 * HIT_ONE)
+#define HIT_MAX_PIECES 8
+#define HIT_MAX_VERTS 8
+
+enum { HIT_POLY = 1, HIT_ELLIPSE = 2, HIT_CIRCLE = 3 };
+typedef struct { int32_t x, y; } hit_pt_t;
+
+/* The blob: int16 words. [0] the piece count, then per piece a header (kind | n << 4) and its data -
+ * poly: n x,y pairs of a convex ring in either winding (lumilangcheck is the gate); ellipse: cx, cy, rx, ry; circle: cx, cy, r (of the shorter side). */
+
+/* The pixel (px, py) of a w x h box, by its centre, in box units; 32 bits hold it for any box a panel has. */
+static inline hit_pt_t hit_unit(int32_t px, int32_t py, int32_t w, int32_t h)
+{
+    hit_pt_t u = { (2 * px + 1) * (HIT_ONE / 2) / w, (2 * py + 1) * (HIT_ONE / 2) / h };
+    return u;
+}
+
+/* Which side of the edge a-b the point u is on (the sign of a cross product), box units: each product is under 6e8, so 32 bits hold the difference. */
+static inline int32_t hit_side(hit_pt_t a, hit_pt_t b, hit_pt_t u)
+{
+    return (b.x - a.x) * (u.y - a.y) - (b.y - a.y) * (u.x - a.x);
+}
+
+/* Whether the pixel (px, py) of a w x h box (px, py counted from its top left) lies in the blob's union, edges inclusive. */
+static inline bool hit_test(const int16_t *blob, int32_t w, int32_t h, int32_t px, int32_t py)
+{
+    if (w < 1 || h < 1) return false;
+    hit_pt_t u = hit_unit(px, py, w, h);
+    const int16_t *q = blob + 1;
+    for (int k = 0; k < blob[0]; k++) {
+        int kind = q[0] & 15, n = q[0] >> 4;
+        q++;
+        if (kind == HIT_POLY) {
+            bool pos = false, neg = false;   /* inside a convex ring is on one side of every edge, whichever way it winds */
+            for (int i = 0; i < n; i++) {
+                int j = i + 1 == n ? 0 : i + 1;
+                int32_t side = hit_side((hit_pt_t) { q[2 * i], q[2 * i + 1] }, (hit_pt_t) { q[2 * j], q[2 * j + 1] }, u);
+                pos |= side > 0;
+                neg |= side < 0;
+            }
+            if (!(pos && neg)) return true;
+            q += 2 * n;
+        } else {
+            int64_t cx = q[0], cy = q[1], rx, ry;
+            if (kind == HIT_CIRCLE) {
+                int32_t side = w < h ? w : h;
+                rx = ((int64_t) q[2] * side + w / 2) / w;
+                ry = ((int64_t) q[2] * side + h / 2) / h;
+                q += 3;
+            } else {
+                rx = q[2];
+                ry = q[3];
+                q += 4;
+            }
+            int64_t dx = u.x - cx, dy = u.y - cy;
+            if (rx > 0 && ry > 0 && (dx * ry) * (dx * ry) + (dy * rx) * (dy * rx) <= (rx * ry) * (rx * ry)) return true;
+        }
+    }
+    return false;
+}

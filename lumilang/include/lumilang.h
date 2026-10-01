@@ -17,6 +17,7 @@
  * which has since been deleted; a licence constraint anchored solely in dead
  * code is a constraint nobody is holding. */
 #include <stdbool.h>
+#include <stdio.h>
 #include <stddef.h>
 #include "esp_err.h"
 #include "lvgl.h"
@@ -160,6 +161,14 @@ bool lumilang_node_is_drag(lv_obj_t *obj);
 
 /* A press target's box grows by `*pad` px; false if the node takes no press (read by tools/lumilangdump). @req UI-65 */
 bool lumilang_node_grab_area(lv_obj_t *obj, int32_t *pad);
+
+/* 0 compiles out `hit` (UI-88): a document that states one keeps every node its box and the panel logs nothing. */
+#ifndef LUMILANG_HIT_SHAPES
+#define LUMILANG_HIT_SHAPES 1
+#endif
+
+/* A shaped node's hit pieces as `,"hit":[...]` in box units (1/100 %); nothing for a node with none (read by tools/lumilangdump). @req UI-88 */
+void lumilang_node_hit_json(lv_obj_t *obj, FILE *out);
 
 /* The node's stated exemption, or NULL for a node that carries none.
  *
