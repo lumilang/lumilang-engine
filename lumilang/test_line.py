@@ -678,6 +678,33 @@ def test_state_and_geometry(tmp):
              "binding it shares an expression with")
 
 
+def test_decimal_coords(tmp):
+    """`at` and `points` take decimals (#1404): they draw as `{"expr": "13.5"}`
+    does, not as the rounded integer, and lumilangcheck accepts them."""
+    def ex(v):
+        return {"expr": str(v)}
+
+    def at_doc(c):
+        return box_doc({"type": "label", "id": "t", "text": "o", "at": c}, "at_dec", w="fill", h="fill")
+
+    def line_doc(c):
+        return box_doc({"type": "line", "id": "ln", "width": "fill", "height": "fill", "points": c},
+                       "pts_dec", w="fill", h="fill")
+
+    cases = (("at", at_doc, [13.5, 40.5], [14, 41]),
+             ("points", line_doc, [[10.5, 20.25], [89.5, 70.75]], [[11, 20], [90, 71]]))
+    for kind, make, dec, rnd in cases:
+        as_expr = [ex(v) for v in dec] if kind == "at" else [[ex(v) for v in p] for p in dec]
+        sendable(tmp, f"dec_{kind}", make(dec))
+        d, e, w = (render(tmp, f"dec_{kind}_{n}", make(c)) for n, c in (("plain", dec), ("expr", as_expr), ("int", rnd)))
+        if None in (d, e, w):
+            continue
+        if d != e:
+            fail(f"decimal {kind}: a plain number drew {d}, an expr {e}")
+        if d == w:
+            fail(f"decimal {kind}: the decimals drew as their rounded integers")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -709,6 +736,7 @@ def main():
         test_late_layout(tmp)
         test_patched_height(tmp)
         test_at_late(tmp)
+        test_decimal_coords(tmp)
         if a.keep:
             print(f"renders in {tmp}")
     print(f"\nline: {len(CASES)} paint case(s), "

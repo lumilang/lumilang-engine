@@ -481,8 +481,12 @@ interchangeable wherever a position is taken and mix freely in one list
 So `{"radius": 40, "angle": 90}` is `[50, 90]`. The box is the one the
 position is given in — a shape's `points` use the shape's own, a widget's
 `at` its parent box — and a box that is not square stretches both forms
-with it: a polar ring there is an ellipse. Any coordinate may be
-`{"expr": ...}`.
+with it: a polar ring there is an ellipse. A coordinate may be a decimal,
+`[13.5, 40.25]`, two places at most (`lumilangcheck` refuses a third): the panel
+keeps 1/640 of a percent and rounds to a pixel only when it lays the box out,
+so `13.5` draws apart from `13` and `14`. Any coordinate may be
+`{"expr": ...}`, which for a constant (`{"expr": "45.52"}`) only costs
+memory: `lumilangcheck` notes that it can be written `45.52`.
 
 `at`, on any widget inside a `box`, puts the widget's centre at a position
 of that box's content area, always upright (`UI-51`). The box may take any

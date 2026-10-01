@@ -556,7 +556,7 @@ def test_style_ref_union_is_disjoint(fail):
 
 def test_line_point_unions_are_disjoint(fail):
     """Both shapes take one points type: a shared position (array or object,
-    x/y or radius/angle) beside `repeat`; a coordinate is integer or expr."""
+    x/y or radius/angle) beside `repeat`; a coordinate is a number or expr."""
     _, defs = lumilang_src_and_schema()
     for kind in ("node_line", "node_polygon"):
         if defs[kind]["properties"]["points"] != {"$ref": "#/$defs/points"}:
@@ -573,8 +573,8 @@ def test_line_point_unions_are_disjoint(fail):
     if forms != [["x", "y"], ["radius", "angle"]]:
         fail(f"a position object is not exactly {{x, y}} or {{radius, angle}}: {forms}")
     coordinate_branches = defs["coord"].get("anyOf")
-    if [b.get("type") for b in coordinate_branches or []] != ["integer", "object"]:
-        fail("line coordinate alternatives are not integer/object")
+    if [b.get("type") for b in coordinate_branches or []] != ["number", "object"]:
+        fail("line coordinate alternatives are not number/object")
 
 
 def main():
