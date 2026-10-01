@@ -79,9 +79,31 @@ typedef struct line_draw_s {
      * nothing in LVGL can read a custom draw's own state back, so this is
      * where the sweep's current position actually lives. @req UI-30 */
     bool has_needle;
-    /* `ticks` keeps its from/to in n_from/n_to and inner/outer in n_min/n_max. */
-    int32_t n_min, n_max, n_length, n_from, n_to;
-    int32_t cur_value;
+    /* `route` (UI-37): which of its two ends have been found. `routed` and `trend_val` below say which union arm is live. */
+    bool routed;
+    /* `trend` (UI-38): RAW READINGS, never pixels, oldest first. The ring
+     * is allocated only for a line that has one - a dial's twelve ticks
+     * are `line`s too, and none of them should carry a history buffer. */
+    int32_t *trend_val;
+    /* build_line_shape() builds one of needle, ticks, route and trend, so their state shares storage: -64 B a line. */
+    union {
+        struct {   /* `ticks` keeps its from/to in n_from/n_to and inner/outer in n_min/n_max. */
+            int32_t n_min, n_max, n_length, n_from, n_to;
+            int32_t cur_value;
+        };
+        struct {   /* `route` (UI-37): the two ends as spans into the document's own text, their ports, the shape, and the elements once found. */
+            int8_t r_slot;
+            uint8_t r_shape, r_port[2], r_len[2];
+            const char *r_id[2];
+            lv_obj_t *r_obj[2];
+            int32_t r_gap;
+            struct line_draw_s *r_next;   /* the screen's routed lines, by id */
+        };
+        struct {   /* `trend` */
+            uint8_t trend_count;
+            int32_t trend_min, trend_max;
+        };
+    };
     /* `motion: {kind: flow}` @req UI-36 - one infinite lv_anim drives
      * flow_phase_ms around flow_loop_ms; the paint callback places the
      * dots from it, reading the box live. */
@@ -101,24 +123,9 @@ typedef struct line_draw_s {
      * leaves a trail on any frame LVGL did not paint - the one class of
      * defect that only shows on a real panel. @req UI-36 */
     uint32_t flow_painted_ms;
-    /* `route` (UI-37): the two ends as spans into the document's own text,
-     * their ports, the shape, and the elements once found. */
-    bool routed;
-    int8_t r_slot;
-    uint8_t r_shape, r_port[2], r_len[2];
-    const char *r_id[2];
-    lv_obj_t *r_obj[2];
-    int32_t r_gap;
-    struct line_draw_s *r_next;   /* the screen's routed lines, by id */
-    /* `trend` (UI-38): RAW READINGS, never pixels, oldest first. The ring
-     * is allocated only for a line that has one - a dial's twelve ticks
-     * are `line`s too, and none of them should carry a history buffer. */
-    int32_t *trend_val;
-    uint8_t trend_count;
     /* `rotate` stated, and which points are {radius, angle}. @req UI-50 */
     bool turns;
     uint16_t polar;
-    int32_t trend_min, trend_max;
     /* `points` with an `{"expr":...}` coordinate (POC, UI-43). Allocated
      * only for the dynamic (tick- or named-binding-referencing) coordinates
      * a line has - the same "allocated only for a line that has one" rule
