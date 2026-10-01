@@ -1,7 +1,9 @@
 # lumilang/examples/ — writing the docs
 
 `INDEX.md` says what this directory is; this file says how each example's
-`generate.py` comments and `NOTES.md` should read.
+`generate.py` comments and `NOTES.md` should read. An example ported to
+`@lumilang/scenes` has a `generate.mjs` of four lines instead, and its generator
+is a registry entry there (pure JavaScript: no clock, file, network or environment).
 
 ## NOTES.md ships to a public reader
 
@@ -35,6 +37,8 @@ Not the alternatives it beat. Requirement IDs are fine here.
 
     python3 generate.py            # (re)writes the .lumi.json + state
     python3 generate.py --check    # CI's shape: diff + validate, write nothing
+    node generate.mjs [--check]    # a ported example: the same two modes
+    node generate.mjs --print      # a ported example's document with its `_comment` notes
     sh ../render.sh <name>         # every geometry in renders.conf
 
 A class one node uses is that node's `style` instead; `check_examples.py`

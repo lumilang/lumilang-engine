@@ -1,6 +1,6 @@
 {
   "pv_power": 0.3,
-  "battery_power": 2.0,
+  "battery_power": 2,
   "battery_soc": 8,
   "grid_power": 5.1,
   "load_power": 3.4,

@@ -8,7 +8,7 @@ example is bound to state), `renders.conf` (the sizes and ticks the shared
 `render.sh` draws it at), and `NOTES.md` (what it demonstrates, what it
 costs).
 
-`python3 lumilang/examples/check_examples.py` runs every `generate.py --check`
+`python3 lumilang/examples/check_examples.py` runs every `generate.py --check` or `generate.mjs --check`
 in one command and refuses if this file's listing drifts from the
 directories on disk. `lumilang/fixtures/` is the sibling role for parser and
 renderer test coverage ("assert this parses"); this directory is "look at
@@ -105,7 +105,7 @@ this and see what it looks like".
   `at` on a stage; every link one `shapes` group whose dots read `tick` and
   a signed power, so the sign of a Home Assistant reading turns the flow
   round on the panel. A state file per case (day, night, import, idle); the
-  pictograms and links are `_house.py`'s, shared with `heatpump_house/`.
+  pictograms and links are `@lumilang/scenes`' house helpers (`generate.mjs`, a registry entry with bounded parameters), shared with `heatpump_house/`.
 - `heatpump_house/` — the same plant as `heatpump/`, drawn rather than
   tabulated: where `heatpump/` is cards of readings branching by `when`,
   this is a schematic in `energy_house/`'s house. Two rooms with their

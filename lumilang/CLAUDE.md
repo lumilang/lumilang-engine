@@ -93,7 +93,7 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
   counted and failed separately, because a `delete` line is a lumilang coverage
   gap, not the file owner's debt.
 - `examples/` — one directory per capability, regenerated and re-rendered
-  rather than hand-typed: `generate.py --check`, a
+  rather than hand-typed: `generate.py --check` (or `generate.mjs --check`), a
   `renders.conf` the shared `examples/render.sh` draws it from, a
   `NOTES.md`. `examples/INDEX.md` lists them; `examples/check_examples.py`
   runs every `--check` in one command and refuses if the index drifts from
@@ -111,7 +111,7 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
     python3 test_render_boundary.py        # from the repo root, or anywhere
     python3 test_inline_style.py           # UI-52; needs render_harness/build.py first
     python3 test_image.py                  # UI-60; needs render_harness/build.py first
-    python3 examples/check_examples.py     # every lumilang/examples/ generate.py --check
+    python3 examples/check_examples.py     # every lumilang/examples/ generate.py / generate.mjs --check
     python3 glyphcheck.py                  # every document, OS screen, manifest icon; needs LVGL
 
 CI's `validate` job runs the ones needing no compiler; `test_layout.py` and

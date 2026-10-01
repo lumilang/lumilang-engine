@@ -7,10 +7,10 @@
   "outlet_temp": 27.3,
   "inlet_temp": 26.8,
   "living_temp": 21.2,
-  "living_target": 21.0,
+  "living_target": 21,
   "living_heating": 0,
   "bath_temp": 23.1,
-  "bath_target": 23.0,
+  "bath_target": 23,
   "bath_heating": 0,
   "dhw_temp": 50,
   "dhw_boost": 0

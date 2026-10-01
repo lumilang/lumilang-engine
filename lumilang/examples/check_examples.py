@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Run every lumilang/examples/<capability>/generate.py --check in one command.
+"""Run every lumilang/examples/<capability>/generate.py or generate.mjs --check in one command.
 
     python3 lumilang/examples/check_examples.py
 
 Also refuses when INDEX.md's listing drifts from the directories holding a
-generate.py (INDEX.md is the discovery doc, so there is no --list mode), and
+generate.py or generate.mjs (INDEX.md is the discovery doc, so there is no --list mode), and
 when a document declares a class that should be an inline `style` (UI-52).
 """
 import argparse
@@ -23,9 +23,15 @@ INDEX = HERE / "INDEX.md"
 INDEX_LINE = re.compile(r"^- `([a-z][a-z0-9_-]*)/`\s")
 
 
+def generator(d):
+    """The command that regenerates `d`: its generate.mjs (@lumilang/scenes) or its generate.py, else None."""
+    if (d / "generate.mjs").exists():
+        return ["node", "--no-warnings", str(d / "generate.mjs")]
+    return [sys.executable, str(d / "generate.py")] if (d / "generate.py").exists() else None
+
+
 def example_dirs():
-    return sorted(d for d in HERE.iterdir()
-                  if d.is_dir() and (d / "generate.py").exists())
+    return sorted(d for d in HERE.iterdir() if d.is_dir() and generator(d))
 
 
 def indexed_names():
@@ -117,7 +123,7 @@ def main():
         ok = False
     for stale in sorted(indexed - names):
         print(f"DRIFT: INDEX.md lists '{stale}/' and there is no "
-              f"lumilang/examples/{stale}/generate.py")
+              f"lumilang/examples/{stale}/generate.py or generate.mjs")
         ok = False
 
     if not dirs:
@@ -135,7 +141,7 @@ def main():
         started = time.monotonic()
         print(f"START {d.name}", flush=True)
         r = subprocess.run(
-            [sys.executable, str(d / "generate.py"), "--check"],
+            [*generator(d), "--check"],
             capture_output=True, text=True,
         )
         status = "ok" if r.returncode == 0 else "FAIL"
