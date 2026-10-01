@@ -90,6 +90,27 @@ def render(tmp, name, document, state, display, extra=()):
     return hashlib.sha256(png.read_bytes()).hexdigest()
 
 
+def cells(tmp, n):
+    """How many of n unit squares, laid 32 to a row over the group, a group of n polygons paints."""
+    kids = [{"type": "polygon", "class": "petal", "points": [[x + dx, y + dy] for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]}
+            for x, y in ((i % 32 * 3 + 1.5, i // 32 * 3 + 1.5) for i in range(n))]
+    document = {"lumilang": 1, "id": "cap", "classes": CLASSES,
+                "root": {"type": "box", "width": "fill", "height": "fill", "children": [
+                    {"type": "shapes", "width": "fill", "height": "fill", "children": kids}]}}
+    png = tmp / f"cap{n}.png"
+    src = tmp / f"cap{n}.lumi.json"
+    src.write_text(json.dumps(document))
+    r = subprocess.run([str(BIN), "--doc", str(src), "--size", "640x640", "--out", str(png)], capture_output=True, text=True)
+    if r.returncode or not png.exists():
+        return -1
+    from displaysim import read_png
+    _, _, rows = read_png(png)
+    px = lambda x, y: bytes(rows[int(y * 6.4)][3 * int(x * 6.4):3 * int(x * 6.4) + 3])
+    bg = px(0, 0)
+    return sum(px(x, y) != bg
+               for x, y in ((i % 32 * 3 + 1.5, i // 32 * 3 + 1.5) for i in range(n)))
+
+
 def check(ok, msg):
     if not ok:
         FAILS.append(msg)
@@ -136,6 +157,10 @@ def main():
           "reading a group binding draws what reading 0 draws")
     check(by_expr == render(tmp, "dial-dollar", dial(lambda n: {"$": n}), {"spin": 10}, "colour"),
           "a group binding read by `$` draws other than read by `expr` (#1011)")
+    # CAP-1: a group sized to its children draws every one, the 100th included; past the ceiling it draws none and says so.
+    for n, drawn in ((100, 100), (1024, 1024), (1025, 0)):
+        lit = cells(tmp, n)
+        check(lit == drawn, f"a group of {n} polygons drew {lit}, expected {drawn}")
     print(f"test_shapes: {len(FAILS)} failure(s)" if FAILS else "test_shapes: ok")
     return 1 if FAILS else 0
 

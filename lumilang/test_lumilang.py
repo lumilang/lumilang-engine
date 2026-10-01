@@ -421,13 +421,23 @@ def test_depth_rule(fail):
                  f"level past LUMINODE_MAX_DEPTH ({limit}): {r_past!r}")
 
 
+def lumilangcheck_holds_define(fail, define, export):
+    """lumilangcheck.js's `export` is the renderer's `#define`."""
+    m = re.search(rf'#define\s+{define}\s+(\d+)', "\n".join(p.read_text() for p in LUMILANG_SRC))
+    assert m, f"the renderer no longer defines {define} the way this test reads"
+    checked = lumilangcheck_value(f"fc.{export}")
+    if checked != int(m.group(1)):
+        fail(f"lumilangcheck.js says {export} is {checked}, the renderer {m.group(1)}")
+
+
 def test_ease_slots(fail):
     """UI-49 - lumilangcheck.js refuses past the renderer's own LUMILANG_EASE_SLOTS."""
-    m = re.search(r'#define\s+LUMILANG_EASE_SLOTS\s+(\d+)', "\n".join(p.read_text() for p in LUMILANG_SRC))
-    assert m, "the renderer no longer defines LUMILANG_EASE_SLOTS the way this test reads"
-    checked = lumilangcheck_value("fc.EASE_SLOTS")
-    if checked != int(m.group(1)):
-        fail(f"lumilangcheck.js says EASE_SLOTS is {checked}, the renderer {m.group(1)}")
+    lumilangcheck_holds_define(fail, "LUMILANG_EASE_SLOTS", "EASE_SLOTS")
+
+
+def test_shapes_max(fail):
+    """UI-59 - lumilangcheck.js refuses a shapes group past the renderer's own LUMILANG_SHAPES_MAX."""
+    lumilangcheck_holds_define(fail, "LUMILANG_SHAPES_MAX", "SHAPES_MAX")
 
 
 def test_look_faces(fail):
@@ -577,7 +587,7 @@ def main():
              test_node_union_is_disjoint, test_style_ref_union_is_disjoint,
              test_line_point_unions_are_disjoint, test_images_agree, test_icons_agree, test_looks_agree,
              test_manifest_motion_kinds_follow_the_model, test_depth_rule,
-             test_ease_slots, test_lumilangcheck_rules, test_log_numbers,
+             test_ease_slots, test_shapes_max, test_lumilangcheck_rules, test_log_numbers,
              test_missing_library_refused)
     for t in tests:
         t(fail)

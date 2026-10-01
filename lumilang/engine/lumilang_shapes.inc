@@ -5,8 +5,9 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-/* Children once every repeat is expanded: $defs/node_shapes lists at most 32. */
-#define LUMILANG_SHAPES_MAX 64
+/* Children once every repeat is expanded: sh[] is sized to exactly them, so this is a sanity ceiling, not a pool.
+ * A group past it is refused with F100; lumilangcheck.js's SHAPES_MAX is this number (lumilang/test_lumilang.py). */
+#define LUMILANG_SHAPES_MAX 1024
 /* Invalid areas one update adds: LVGL keeps 32 (LV_INV_BUF_SIZE) and redraws the whole screen past it. */
 #define LUMILANG_SHAPES_DIRTY 4
 #define LUMILANG_SHAPES_BINDINGS 8
@@ -38,7 +39,8 @@ struct shapes_s {
     lv_obj_t *obj;
     const luminode_doc_t *doc, *state;   /* `state`: the build's, read only until this is the screen's document */
     uint16_t node, last;              /* the group and its subtree's last handle */
-    uint8_t n, n_bind, cap_bind;
+    uint16_t n;
+    uint8_t n_bind, cap_bind;
     bool tick, pending, child_eased, active[N_CLASSES];
     uint16_t scope;                   /* the component scope it was built in, UI-58: in padding */
     struct shapes_s *next;            /* the groups an ease frame moved, updated once at refresh start */
@@ -83,7 +85,7 @@ static unsigned shapes_count(lumiv_t kids)
             n += (unsigned) repeat_count(k) * lumiv_len(lumiv_get(k, LUMIK_CHILDREN));
         else n++;
     }
-    return n > LUMILANG_SHAPES_MAX ? LUMILANG_SHAPES_MAX : n;
+    return n;
 }
 
 /* Every `expr` under `v`, compiled once for the group's updates; `points` stay the line's. */
@@ -398,7 +400,7 @@ static int shapes_update(shapes_t *g, lumiv_t state, bool all, bool frame)
     shapes_ctx(g, state, &c);
     bool named = shapes_bindings(&c, g);
     shapes_dirty_t d = { .n = 0 };
-    for (uint8_t k = 0; k < g->n; k++) {
+    for (uint16_t k = 0; k < g->n; k++) {
         shape_t *sh = &g->sh[k];
         uint8_t reads = sh->box_dyn | sh->paint_dyn | sh->pts_dyn;
         if (!all && (!reads || (frame && !named && !(reads & READ_TICK)))) continue;
@@ -536,7 +538,7 @@ static void shapes_draw(shapes_t *g, lv_layer_t *layer)
 {
     lv_area_t cc;
     lv_obj_get_content_coords(g->obj, &cc);
-    for (uint8_t k = 0; k < g->n; k++) {
+    for (uint16_t k = 0; k < g->n; k++) {
         if (!g->sh[k].vis) continue;
         lv_area_t abs = area_on_screen(&g->sh[k].drawn, &cc);
         if (line_area_clip(&abs, &layer->_clip_area)) shape_draw(&g->sh[k], layer, &cc);
@@ -548,7 +550,7 @@ static void shapes_free(shapes_t *g)
     if (!g) return;
     if (g->tick) lv_anim_delete(g, shapes_frame_cb);
     if (g->pending) shapes_unpend(g);
-    for (uint8_t k = 0; k < g->n; k++) line_draw_free(g->sh[k].ld);
+    for (uint16_t k = 0; k < g->n; k++) line_draw_free(g->sh[k].ld);
     free(g);
 }
 
@@ -596,7 +598,6 @@ static bool swaps_size(ctx_t *c, lumiv_t ref, bool branch, int depth)
 
 static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
 {
-    if (g->n >= LUMILANG_SHAPES_MAX) return;
     int t = lumiv_vocab(lumiv_get(node, LUMIK_TYPE));
     if (t != LUMIVV_BOX && t != LUMIVV_POLYGON && t != LUMIVV_LINE) {
         LUMILOG(W, 90, "a shapes group draws box, polygon, line and repeat; a child is not drawn");
@@ -614,7 +615,9 @@ static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
                 | value_reads(g, lumiv_get(node, LUMIK_HIDDEN));
     sh->paint_dyn = class_is_conditional(cls, 0) ? value_reads(g, cls) : 0;
     if (swaps_size(c, cls, false, 0)) sh->box_dyn |= sh->paint_dyn;
-    if (t != LUMIVV_BOX && (sh->ld = line_draw_alloc(c, node, g->obj, t == LUMIVV_POLYGON))) {
+    if (t != LUMIVV_BOX && !(sh->ld = line_draw_alloc(c, node, g->obj, t == LUMIVV_POLYGON)))
+        LUMILOG(W, 101, "no memory for a shape's points; it is not drawn");
+    if (sh->ld) {
         build_line_points(c, g->obj, node, sh->ld);
         g->tick |= sh->ld->pt_expr_tick;
         sh->pts_dyn = value_reads(g, lumiv_get(node, LUMIK_ROTATE)) | (sh->ld->n_pt_expr ? READ_STATE : 0)
@@ -652,11 +655,16 @@ static shapes_t *shapes_new(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     unsigned n = shapes_count(lumiv_get(node, LUMIK_CHILDREN)), nb = 0;
     LUMIV_FOREACH(b, lumiv_get(node, LUMIK_BINDING)) if (nb < LUMILANG_SHAPES_BINDINGS) nb++;
+    if (n > LUMILANG_SHAPES_MAX) {
+        LUMILOG(E, 102, "a shapes group of %u shapes is past the limit of %u; nothing inside it is drawn", n, (unsigned) LUMILANG_SHAPES_MAX);
+        c->rep->ignored_props++;
+        return NULL;
+    }
     size_t at = sizeof(shapes_t) + n * sizeof(shape_t), al = _Alignof(shapes_bind_t);
     at = (at + al - 1) / al * al;
     shapes_t *g = calloc(1, at + nb * sizeof(shapes_bind_t));
     if (!g) {
-        LUMILOG(W, 91, "no memory for a shapes group; nothing inside it is drawn");
+        LUMILOG(W, 91, "no memory for a shapes group of %u shapes; nothing inside it is drawn", n);
         c->rep->ignored_props++;
         return NULL;
     }
@@ -714,7 +722,7 @@ static void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_t node)
     c->shapes = outer;
     c->tick = tick;
     bool dyn = reads;
-    for (uint8_t k = 0; k < g->n; k++) dyn |= (g->sh[k].box_dyn | g->sh[k].paint_dyn | g->sh[k].pts_dyn) != 0;
+    for (uint16_t k = 0; k < g->n; k++) dyn |= (g->sh[k].box_dyn | g->sh[k].paint_dyn | g->sh[k].pts_dyn) != 0;
     if (dyn) lumip_add(c, o, node, LUMIP_SHAPES, false);
     if (g->tick) anim_every_frame(g, shapes_frame_cb);
 }

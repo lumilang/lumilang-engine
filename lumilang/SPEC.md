@@ -580,6 +580,7 @@ A meter's cells cost the pool one object rather than one each (`UI-59`):
 | Paint | Only through `class` and `style`, conditions included; `hidden` hides a child. |
 | `binding` | Named values computed once per update and read by name in every expression inside, a `$` or an `expr`, each with its own `ease`. A repeat's own `binding` name wins. |
 | `tick` | Any expression inside may read it; the group then updates every frame. |
+| Size | At most 1024 shapes once repeats are expanded; a shape's storage is sized to the document, not to a fixed table. lumilangcheck refuses a larger group, and the device, which draws none of it, logs F102. |
 | Refused | An `id`, `on` or `drag` on a child, text, controls, rows, a nested group, a group inside a `repeat` or an `each`, and a class on a child that states `while`, `padding` or a layout key other than `width`/`height`. |
 
 A state change, an ease frame or a frame of `tick` re-reads what moves. A
@@ -1361,7 +1362,7 @@ up, and `lumilangcheck` refuses one with the instruction to:
   drag keeps the finger as it does for one. A clickable child is still the
   child's, wherever it lies in the box.
 - **Caps, each refused by name.** At most 8 pieces and 8 points to a `poly`.
-  `lumilangcheck` names the cap and the piece; the panel logs `F100` with a
+  `lumilangcheck` names the cap and the piece; the panel logs `F102` with a
   code (what, and which piece) and the node keeps its box. A piece that is not
   convex, crosses itself or has no area is `lumilangcheck`'s alone to refuse: the
   panel trusts a checked document, and a bad ring only misshapes its own area.

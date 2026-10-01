@@ -245,6 +245,18 @@ function testDepthRule() {
   if (!p.some((f) => f.message.includes(String(d)) && f.message.includes(String(limit)))) fail(`a document past LUMINODE_MAX_DEPTH must be refused naming ${d} and ${limit}; got ${JSON.stringify(p)}`);
 }
 
+/* CAP-1: a shapes group past the device's limit is refused naming the limit and the count; test_lumilang.py holds SHAPES_MAX to the renderer's. */
+function testShapesMax() {
+  const box = { type: "polygon", points: [[0, 0], [10, 0], [10, 10]] };
+  const group = (kids) => ({ lumilang: 1, id: "t", root: { type: "box", children: [{ type: "shapes", width: 50, height: 50, children: kids }] } });
+  const reps = (n) => Array.from({ length: Math.ceil(n / 16) }, (_, i) => ({ type: "repeat", count: Math.min(16, n - i * 16), children: [box] }));
+  if (problems(fc.checkShapes, group(reps(fc.SHAPES_MAX))).length) fail("a group of exactly SHAPES_MAX shapes must be accepted");
+  const p = problems(fc.checkShapes, group(reps(fc.SHAPES_MAX + 1)));
+  if (!says(p, `${fc.SHAPES_MAX + 1} shapes (${3 * (fc.SHAPES_MAX + 1)} points`, "shapes") || !says(p, `limit of ${fc.SHAPES_MAX}`)) {
+    fail(`a group past SHAPES_MAX must be refused naming the count, the points and the limit; got ${JSON.stringify(p)}`);
+  }
+}
+
 function testEachRules() {
   const doc = { lumilang: 1, id: "t", root: { type: "col", each: { $: "rooms", limit: 4 },
     children: [{ type: "label", text: { $: ".name" } }, { type: "label", text: "second" }] } };
@@ -1031,7 +1043,7 @@ function testPoolBudget() {
   if (list({ class: "flow" }, { flow: { wrap: true } }) !== list({ wrap: true })) fail("a class's `wrap` does not keep an each's whole limit");
 }
 
-const tests = [testNotesAreIgnored, testScopedClasses, testImageRules, testIconRules, testShapeRules, testComponentRules, testSetRules, testDragRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testEachRules,
+const tests = [testNotesAreIgnored, testScopedClasses, testImageRules, testIconRules, testShapeRules, testComponentRules, testSetRules, testDragRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testShapesMax, testEachRules,
   testRepeatRules, testPercentAndGrow, testStableText, testClassRules, testLayerRules, testStyleDupRule, testFontRoles, testLineShapes, testCaseFiles,
   testSchemaDepth, testNodeDispatchRefusesUnknownKind, testModels, testSwipeRules, testShorthandAndExpressionFlags,
   testStructuredFindings, testExpressionContexts, testNames, testStates, testMotionBudget, testLayerFits, testWhileRules, testPoolBudget, testBareExpr, testAtBoxClassSize, testHitShapes];
