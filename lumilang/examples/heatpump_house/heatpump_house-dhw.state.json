@@ -1,0 +1,17 @@
+{
+  "mode": 1,
+  "action": 2,
+  "pump": 1,
+  "flow_rate": 24,
+  "outdoor_temp": 3.5,
+  "outlet_temp": 54.8,
+  "inlet_temp": 48.9,
+  "living_temp": 21.0,
+  "living_target": 21.0,
+  "living_heating": 0,
+  "bath_temp": 22.9,
+  "bath_target": 23.0,
+  "bath_heating": 0,
+  "dhw_temp": 44,
+  "dhw_boost": 1
+}

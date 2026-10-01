@@ -266,3 +266,76 @@ def tidy(doc):
         if all(_inline(classes, name, node) for node in uses.get(name, [])):
             del classes[name]
     return doc
+
+
+# ---------------------------------------------------------------- heating ---
+# heatpump_house/'s pictograms and its pipe, on the conventions above. Each
+# fills its box to the bottom edge, so it stands on whatever its box stands on.
+
+CLASSES.update({
+    "h_faint": {"background_opacity": 45},
+    "h_pipe": {"stroke_width": "0.5mm"},
+    "h_track": {"stroke_color": "surface_3", "stroke_width": "0.5mm"},
+})
+
+
+def lit(cond, ink):
+    """A pictogram stroke in `ink` while `cond` holds, the plain line otherwise."""
+    return ["h_ink", {**cond, "then": f"h_s_{ink}"}]
+
+
+def radiator(heating):
+    """A panel radiator on two feet, for a box about 8:5; warm while `heating` (a condition) holds."""
+    warm = lit(heating, "heat")
+    fins = [ln([[x, 20], [x, 66]], warm) for x in (20, 35, 50, 65, 80)]
+    feet = [ln([[x, 82], [x, 100]], warm) for x in (16, 84)]
+    return [ln([[4, 4], [96, 4], [96, 82], [4, 82], [4, 4]], warm), *fins, *feet]
+
+
+def cylinder(temp, lo, hi, charging):
+    """A hot-water cylinder, for a box about 2:3: its warm layer stands as high as
+    `temp` (a state key) lies between `lo` and `hi`, solid while `charging` (a condition) holds."""
+    level = f"clamp(({temp} - {lo}) / {hi - lo}, 0.08, 1)"
+    layer = {"type": "box", "class": ["h_f_heat", {**charging, "else": "h_faint"}],
+             "style": {"border_radius": "0.8mm"}, "width": "60%",
+             "height": {"expr": f"{level} * 78%"}, "at": {"x": 50, "y": {"expr": f"88 - {level} * 39"}}}
+    return [layer, outline_box([50, 48], "90%", "92%", "1.6mm"), *[ln([[x, 94], [x, 100]]) for x in (28, 72)]]
+
+
+def heat_pump(running, thawed):
+    """An outdoor unit, for a 4:3 box: `running` (an expression, 0 or 1) turns the fan
+    off `tick` in steps, and frost lies over it unless `thawed` (a flag) holds."""
+    fan = {"at": [36, 46], "width": "48%", "height": "64%"}
+    # a twelfth of a turn at a time: the group repaints when the blades move, not every frame
+    blade = ln([[50, 50], [50, 10]], rotate={"expr": f"i * 120 + ({running}) * floor(tick / 150) * 30"}, **fan)
+    ice = ln([[50, 0], [50, 100]], ["h_ink", "h_s_cool"], rotate={"expr": "i * 60"}, hidden=thawed, **fan)
+    ring = rect(fan["at"], fan["width"], fan["height"],
+                border_color="fg", border_width=STROKE["stroke_width"], border_radius="10mm")
+    return [outline_box([50, 46], "98%", "88%"), ring,
+            *[{"type": "repeat", "count": 3, "children": [part]} for part in (blade, ice)],
+            *[ln([[72, y], [90, y]]) for y in (26, 39, 53, 66)], *[ln([[x, 90], [x, 100]]) for x in (14, 86)]]
+
+
+def pipe(points, ink, rate, still, dots=3, steps=5):
+    """Water moving through stage `points`, one widget: the pipe in `ink` (a class
+    reference) and `dots` on it that hop a fifth of their spacing at a time, `rate`
+    (a state expression) hops a second, so the group repaints a few times a second
+    and not every frame. Gone while `still` holds: draw the resting track under it."""
+    # by length on a 3:2 stage; another shape only spaces the dots a little unevenly
+    run = [abs(b[0] - a[0]) * 1.5 + abs(b[1] - a[1]) for a, b in zip(points, points[1:])]
+    ends = [sum(run[:k + 1]) / sum(run) for k in range(len(run))]
+    along = "(i + hop) / total"
+
+    def place(axis):
+        """This dot's x or y: a chain of `? :`, one arm per segment of the path."""
+        arms = str(points[-1][axis])
+        for k in reversed(range(len(run))):
+            a, b, start = points[k][axis], points[k + 1][axis], ([0] + ends)[k]
+            arm = str(a) if a == b else f"{a} + ({along} - {start:.3g}) * {(b - a) / (ends[k] - start):.4g}"
+            arms = arm if k == len(run) - 1 else f"{along} < {ends[k]:.3g} ? {arm} : {arms}"
+        return {"expr": arms}
+    # its own millimetre, not h_dot's: a pipe's dot stays one size while the link's grows on the wide panel
+    dot = rect({"x": place(0), "y": place(1)}, "1mm", "1mm", background_color="fg", border_radius="2mm")
+    return {"type": "shapes", "width": "100%", "height": "100%", "hidden": still,
+            "binding": {"hop": {"expr": f"floor(tick * ({rate}) / 1000) % {steps} / {steps}"}},
+            "children": [ln(points, ["h_pipe", ink]), {"type": "repeat", "count": dots, "children": [dot]}]}

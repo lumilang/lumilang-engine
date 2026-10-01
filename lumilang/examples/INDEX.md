@@ -106,6 +106,17 @@ this and see what it looks like".
   a signed power, so the sign of a Home Assistant reading turns the flow
   round on the panel. A state file per case (day, night, import, idle); the
   pictograms and links are `_house.py`'s, shared with `heatpump_house/`.
+- `heatpump_house/` — the same plant as `heatpump/`, drawn rather than
+  tabulated: where `heatpump/` is cards of readings branching by `when`,
+  this is a schematic in `energy_house/`'s house. Two rooms with their
+  radiators, the hot-water cylinder and the outdoor unit are line
+  pictograms, one `shapes` widget each, every reading at the thing it
+  belongs to. A flow and a return pipe under the floor carry `flow` dots to
+  whichever consumer is served, warm out and cool back, the colours swapped
+  while it defrosts. A relative drag in a room moves its target, a tap on
+  the cylinder boosts the hot water, a key steps the mode; a round panel
+  draws one room over the unit and cylinder. `test_boards.py` grades it on
+  the five panels in every state case, `test_taps.mjs` its taps and drag.
 - `carousel/` — a wall panel's room picker: five real rooms, one full-width
   card per swipe. `"scroll_snap": "child"` (SPEC.md §3) had no real caller before
   this — only `lumilang/fixtures/each.lumi.json` and `each_paged.lumi.json`
