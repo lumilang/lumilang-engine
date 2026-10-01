@@ -156,6 +156,10 @@ typedef struct {
 } luminode_t;
 _Static_assert(sizeof(luminode_t) == 8, "luminode_t must stay compact");
 
+/* Set by the renderer: whether `{"expr": S}` under `at` is only a number. 0 no; 1 an integer, in *iv; 2 S is a plain
+ * decimal, so the span of S is the number. The parser then keeps that one node and not the object around it. */
+extern int (*luminode_fold)(const char *src, unsigned len, int32_t *iv);
+
 /* An object member whose name the schema does not know. Kept so section 10's
  * `ignored_props` can NAME it; a well-formed document produces none. */
 typedef struct {

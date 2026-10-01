@@ -466,10 +466,28 @@ static void on_container(luminode_stream_t *b, int obj)
     b->st[b->depth++] = (frame_t) { h, 0, (uint8_t) obj, (uint8_t) b->cur_vkey };
 }
 
+int (*luminode_fold)(const char *src, unsigned len, int32_t *iv);
+
+/* `{"expr": "S"}` under `at`, closed with nothing else in it, and S a constant: one number node in its place. */
+static void fold_expr(luminode_stream_t *b, const frame_t *f)
+{
+    if (!luminode_fold || !f->obj || f->vkey != LUMIK_AT || b->doc->n != f->h + 2u) return;
+    luminode_t *o = luminode_nd(b->doc, f->h), *s = luminode_nd(b->doc, (uint16_t) (f->h + 1u));
+    if (s->key != LUMIK_EXPR || (s->meta & (LUMINODE_TYPE_MASK | LUMINODE_F_ESCAPED)) != LUMIN_STRING) return;
+    int32_t v = 0;
+    int how = luminode_fold(luminode_pool_at(b->doc, (uint16_t) (s->payload & 0xFFFFu)), s->payload >> 16, &v);
+    if (!how) return;
+    o->meta = (uint8_t) (o->meta & LUMINODE_F_KEY_ESC) | (how == 1 ? LUMIN_INT : LUMIN_NUMBER);
+    o->payload = how == 1 ? (uint32_t) v : s->payload;
+    memset(s, 0, sizeof *s);
+    b->doc->n--;
+}
+
 static void on_end(luminode_stream_t *b)
 {
     if (!b->depth || b->have_key) { fail(b, LUMINODE_E_SYNTAX); return; }
     b->depth--;
+    fold_expr(b, &b->st[b->depth]);
 }
 
 static void on_key(luminode_stream_t *b, const char *p, unsigned n)

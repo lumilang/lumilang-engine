@@ -107,6 +107,10 @@ lumiexpr_err_t lumiexpr_compile(const char *src, size_t len, lumiexpr_t *out);
  * reference, exactly as before UI-44. */
 void lumiexpr_free(lumiexpr_t *e);
 
+/* Whether `e` evaluates to the same number on every read: no name, `i`, `total`, `tick`, `rand`, and no `mm` or
+ * `%` literal (dpi, box). Such an expression may be replaced by one lumiexpr_eval() of it. */
+bool lumiexpr_is_const(const lumiexpr_t *e);
+
 /* A named-binding lookup: `name`/`len` is the identifier as written in the
  * expression (no NUL). Set `*found` and return the value; `*found = false`
  * resolves to 0.0, the same "absent -> caller's default" shape lumilang.c's

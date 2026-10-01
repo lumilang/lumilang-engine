@@ -683,3 +683,21 @@ double lumiexpr_eval(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tic
     }
     return sp > 0 ? stack[sp - 1] : 0.0;
 }
+
+/* Whether `e` is the same number on every read: bare numbers, operators, `?:`, clamp and the pure
+ * functions. A name, `i`/`total`, `tick`, `rand`, and an `mm` or `%` literal (dpi, box) are not. */
+bool lumiexpr_is_const(const lumiexpr_t *e)
+{
+    if (!e->valid || e->n_names || e->uses_tick) return false;
+    for (uint8_t k = 0; k < e->n_instr; k++) {
+        uint8_t op = e->instr[k].op;
+        switch (lumiexpr_op_kind(op)) {
+        case LUMIEXPR_KIND_LIT:   if (op != LUMIEXPR_OP_LIT_PX) return false; break;
+        case LUMIEXPR_KIND_VAR:
+        case LUMIEXPR_KIND_NAMED: return false;
+        case LUMIEXPR_KIND_UNOP:  if (op == LUMIEXPR_OP_RAND) return false; break;
+        default: break;
+        }
+    }
+    return true;
+}

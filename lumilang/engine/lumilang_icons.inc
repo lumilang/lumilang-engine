@@ -140,9 +140,31 @@ const lumilang_icon_store_t lumilang_icons_ram = {
 
 static const lumilang_icon_store_t *s_icons = &lumilang_icons_ram;
 
+/* `{"expr": S}` under `at` with S a number or arithmetic on numbers: set with the icons, before any document is read. */
+static bool plain_decimal(const char *src, unsigned len)
+{
+    unsigned i = 0, dots = 0;
+    while (i < len && ((src[i] >= '0' && src[i] <= '9') || (src[i] == '.' && !dots++))) i++;
+    return i == len && dots && len < 24 && src[0] != '.' && src[len - 1] != '.';   /* lumiv_dbl() reads 31 characters */
+}
+
+static int fold_at_expr(const char *src, unsigned len, int32_t *iv)
+{
+    if (plain_decimal(src, len)) return 2;
+    lumiexpr_t e;
+    int how = 0;
+    if (lumiexpr_compile(src, len, &e) == LUMIEXPR_OK && lumiexpr_is_const(&e)) {
+        double v = lumiexpr_eval(&e, 0, 0, 0, NULL, NULL);
+        if (v > -2147483648.0 && v < 2147483647.0 && v == (double) (int32_t) v) { *iv = (int32_t) v; how = 1; }
+    }
+    lumiexpr_free(&e);
+    return how;
+}
+
 void lumilang_icons_set(const lumilang_icon_store_t *s)
 {
     s_icons = s ? s : &lumilang_icons_ram;
+    luminode_fold = fold_at_expr;
 }
 
 /* `v`'s picture, held until icon_release(*held); NULL when the store has none. */
