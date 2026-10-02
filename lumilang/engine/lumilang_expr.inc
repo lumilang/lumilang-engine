@@ -73,8 +73,9 @@ static double lumiexpr_accum(const char *start, const char *stop)
 typedef struct {
     bool          uses_tick;
     uint8_t       n_instr;
-    uint8_t       n_names;
+    uint8_t       n_names, n_lit;
     lumiexpr_instr_t instr[LUMIEXPR_MAX_INSTR];
+    float         lit[LUMIEXPR_MAX_INSTR];
     char          names[LUMIEXPR_MAX_NAMES][LUMIEXPR_NAME_LEN];
 } lumiexpr_scratch_t;
 
@@ -124,7 +125,8 @@ static bool lumiexpr_emit_num(lumiexpr_parser_t *ps, uint8_t op, float num)
     lumiexpr_instr_t *ins = lumiexpr_reserve(ps);
     if (!ins) return false;
     ins->op = op;
-    ins->v.num = num;
+    ins->arg = ps->out->n_lit;
+    ps->out->lit[ps->out->n_lit++] = num;   /* at most one per instruction, and those are capped */
     return true;
 }
 
@@ -133,7 +135,7 @@ static bool lumiexpr_emit_var(lumiexpr_parser_t *ps, uint8_t name_idx)
     lumiexpr_instr_t *ins = lumiexpr_reserve(ps);
     if (!ins) return false;
     ins->op = LUMIEXPR_OP_VAR_NAMED;
-    ins->v.name_idx = name_idx;
+    ins->arg = name_idx;
     return true;
 }
 
@@ -432,19 +434,18 @@ lumiexpr_err_t lumiexpr_compile(const char *src, size_t len, lumiexpr_t *out)
     if (!lumiexpr_parse_ternary(&ps)) return ps.err != LUMIEXPR_OK ? ps.err : LUMIEXPR_E_SYNTAX;
     if (lumiexpr_peek(&ps) != '\0') return LUMIEXPR_E_SYNTAX;   /* trailing garbage */
 
-    /* scratch.n_instr is always >= 1 here (a valid parse emits at least one
-     * instruction; LUMIEXPR_E_EMPTY already returned above otherwise). `instr`
-     * leads the block so its own (4-byte, via the float in its union)
-     * alignment comes straight from malloc()'s own guarantee; `names`
-     * trailing it needs none. */
+    /* scratch.n_instr is always >= 1 here (a valid parse emits at least one instruction; LUMIEXPR_E_EMPTY already
+     * returned above otherwise). One block: the instructions, then the names, then (4-byte aligned) the literals. */
     size_t instr_bytes = scratch.n_instr * sizeof(lumiexpr_instr_t);
     size_t names_bytes = scratch.n_names * sizeof(scratch.names[0]);
-    lumiexpr_instr_t *instr = malloc(instr_bytes + names_bytes);
+    size_t lit_at = (instr_bytes + names_bytes + 3u) & ~(size_t) 3u;
+    lumiexpr_instr_t *instr = malloc(lit_at + scratch.n_lit * sizeof(float));
     if (!instr) return LUMIEXPR_E_NOMEM;
     char (*names)[LUMIEXPR_NAME_LEN] = scratch.n_names
         ? (void *) ((char *) instr + instr_bytes) : NULL;
     memcpy(instr, scratch.instr, instr_bytes);
     if (names) memcpy(names, scratch.names, names_bytes);
+    memcpy((char *) instr + lit_at, scratch.lit, scratch.n_lit * sizeof(float));
 
     out->uses_tick = scratch.uses_tick;
     out->n_instr = scratch.n_instr;
@@ -644,6 +645,7 @@ double lumiexpr_eval(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tic
                   lumiexpr_lookup_fn lookup, void *user)
 {
     if (!e || !e->valid) return 0.0;
+    const float *lit = (const float *) ((const char *) e->instr + (((size_t) e->n_instr * sizeof(lumiexpr_instr_t) + (size_t) e->n_names * LUMIEXPR_NAME_LEN + 3u) & ~(size_t) 3u));
     double stack[LUMIEXPR_MAX_INSTR];
     int sp = 0;
     for (uint8_t k = 0; k < e->n_instr; k++) {
@@ -651,13 +653,13 @@ double lumiexpr_eval(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tic
         uint8_t op = ins->op;
         switch (lumiexpr_op_kind(op)) {
         case LUMIEXPR_KIND_LIT:
-            stack[sp++] = lumiexpr_lit_value(op, ins->v.num);
+            stack[sp++] = lumiexpr_lit_value(op, lit[ins->arg]);
             break;
         case LUMIEXPR_KIND_VAR:
             stack[sp++] = lumiexpr_var_value(op, i, total, tick);
             break;
         case LUMIEXPR_KIND_NAMED:
-            stack[sp++] = lumiexpr_named_value(e, ins->v.name_idx, lookup, user);
+            stack[sp++] = lumiexpr_named_value(e, ins->arg, lookup, user);
             break;
         case LUMIEXPR_KIND_BINOP: {
             double b = stack[--sp], a = stack[--sp];

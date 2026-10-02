@@ -54,17 +54,12 @@ typedef enum {
 
 const char *lumiexpr_strerror(lumiexpr_err_t e);
 
-/* One compiled instruction: an opcode, and its own literal or a name-table
- * index - never a pointer, so one instruction has no address anything else
- * can outlive. Defined here (not opaque) because `lumiexpr_t.instr` points at
- * an array of these; lumilang_expr.inc is the only place that reads `op`/`v`
- * directly. */
+/* One compiled instruction: an opcode and one byte of argument, an index into the expression's own literal table
+ * (LUMIEXPR_OP_LIT_*) or into lumiexpr_t.names (LUMIEXPR_OP_VAR_NAMED) - never a pointer. Two bytes where a float beside the
+ * opcode made it eight. Defined here (not opaque) because `lumiexpr_t.instr` points at an array of these. */
 typedef struct {
     uint8_t op;
-    union {
-        float   num;      /* LUMIEXPR_OP_LIT_* */
-        uint8_t name_idx; /* LUMIEXPR_OP_VAR_NAMED: index into lumiexpr_t.names */
-    } v;
+    uint8_t arg;
 } lumiexpr_instr_t;
 
 /* The compiled expression. `instr`/`names` are heap allocations right-
