@@ -875,53 +875,53 @@ Paint reaches a widget through `class` or not at all: **no node property is a
 colour, font, border or radius.** How many classes to split a look into is a
 cost question: `BUDGET.md`, "When a property belongs in a class".
 
-### Colour: a token is a name, not a colour
+### Colour: a token is a name the firmware's theme contract provides
 
-A colour in a document is a **token** out of a closed set of twenty, or
-rarely a hex literal.
+A colour in a document is a **theme token**, or rarely a hex literal. LumiLang
+defines no palette (FMT-8): the firmware's **theme contract** says which tokens
+exist, their type and default, versioned and additive within `"lumilang": 1`
+(FMT-9). This panel's is `lumilang-tools/packages/lumilangcheck/theme-contract.json`,
+whose names are the schema's enums; `lumilangcheck --theme-contract` checks
+against another firmware's. How this panel derives them is its reference
+theme, Hearth: `THEME.md`, a guide, not the format.
 
-```
-bg  surface_1  surface_2  surface_3  outline  muted  fg
-accent  on_accent  accent_container  on_accent_container
-ok  warn  danger  heat  cool
-water  grass  light  shade
-```
+<!-- theme-contract:begin -->
+_display-fleet-panel v2, generated from theme-contract.json by `python3 lumilang/theme_contract.py write`._
 
-The first seven are neutrals: `bg` the page; `surface_1..3` cards, each a
-measurably lighter (or darker) tint than the last; `outline` a hairline;
-`muted` secondary text; `fg` text. Depth is that ladder and nothing else — a
-card is a tint, not a border or shadow. The accent four are a family. The last
-nine are fixed across seeds on purpose: `warn` is not seedable, because a person
-who chose a green theme did not choose a green warning. `ok`..`cool` name a
-condition; `water`, `grass`, `light` and `shade` (an open cover or valve) name
-what a thing is (UI-45, UI-62).
+| token | type | kind | default | |
+|---|---|---|---|---|
+| `bg` | color | neutral | `#181008` | firmware |
+| `surface_1` | color | neutral | `#211c18` |  |
+| `surface_2` | color | neutral | `#312821` | firmware |
+| `surface_3` | color | neutral | `#423831` | firmware |
+| `outline` | color | neutral | `#5a4942` | firmware |
+| `muted` | color | neutral | `#ceb2a5` | text, firmware |
+| `fg` | color | neutral | `#f7efef` | text, firmware |
+| `accent` | color | accent | `#ffa66b` | firmware |
+| `on_accent` | color | accent | `#100800` | text, firmware |
+| `accent_container` | color | accent | `#522c10` |  |
+| `on_accent_container` | color | accent | `#ffd7bd` | text |
+| `ok` | color | condition | `#6bcb84` |  |
+| `warn` | color | condition | `#ffba42` |  |
+| `danger` | color | condition | `#f76d63` | firmware |
+| `heat` | color | condition | `#ff965a` |  |
+| `cool` | color | condition | `#52baef` |  |
+| `water` | color | subject | `#08a6ad` |  |
+| `grass` | color | subject | `#84a200` |  |
+| `light` | color | subject | `#efb221` |  |
+| `shade` | color | subject | `#ad8ae7` |  |
+| `caption` | font | role | `12 px` |  |
+| `label` | font | role | `14 px` |  |
+| `body` | font | role | `17 px` | firmware |
+| `title` | font | role | `22 px` |  |
+| `numeral` | font | role | `44 px` |  |
+| `display` | font | role | `62 px` |  |
+| `icon` | font | icon | `24 px` |  |
+| `icon_fill` | font | icon | `24 px` |  |
+<!-- theme-contract:end -->
 
-**The device derives tokens rather than looking them up.** One seed colour
-becomes all twenty in OKLCH, gamut mapped into sRGB by shrinking chroma,
-never lightness — `panel/main/theme/lumilang_theme.c` on the device,
-`lumilang/theme.py` on a host, `lumilang/test_theme.py` holds them to the same
-bytes. The derivation happens **on the panel's lattice**: each token's floors
-are evaluated on the *representable* value, walking lightness a fixed count
-of fixed steps (nearest first, positive before negative on a tie — no
-tolerance or optimiser, so two compilers land on the same byte) against
-partners already snapped. **A floor no representable colour can reach is
-refused, naming the token, constraint, floor and display class** — a near
-miss nobody is told about is how a hand-made table starts.
-
-Three **modes**: `dark`, `light`, `night` (amber for every seed). Every token
-exists in every mode; mode is a table swap underneath, never a document
-concern. Four **display classes**, a property of the panel: `colour` (any 565
-screen), `grey` (4-bit e-paper), `mono` (1-bit e-paper, and the
-high-contrast accessibility theme on an LCD), `palette` (colour e-paper,
-fixed few inks). A reflective panel has no night mode and a 1-bit panel no
-surface ladder, so there the renderer draws a hairline for a tint.
-
-Every derived set is checked on the snapped values before use: APCA `Lc` and
-a WCAG 2 ratio for every pair `theme.json` lists, and a ladder step that survives the
-panel's quantisation. `lumilang/uicheck.py` runs the same check on a real screen
-and also sees whether the *document* named a readable pair — four tokens
-exist to be read (`fg`, `muted`, `on_accent`, `on_accent_container`), the
-other sixteen are marks; a label coloured `accent` is unreadable at night.
+A `text` token is read, the rest are marks; `firmware` ones the renderer
+paints itself, so a contract keeps them.
 
 A hex literal (`"#4fa3ff"`) is for a colour that is not a role — a brand
 mark, a photo mount. It is the only way a document can look wrong at night.
@@ -936,7 +936,7 @@ A server that owns the panel's look publishes one retained message on
 ```
 
 `seed` replaces the panel's own, `mode` is `dark`, `light` or `night`, and
-`colors` gives a token a `#rrggbb`. The panel derives from the seed in its own
+`colors` gives a token the contract marks `settable` a `#rrggbb`. The panel derives from the seed in its own
 direction, then takes each given colour as that token's ideal: snapped to the
 display class (a grey onto the lattice's neutral axis, G6 = round(R5·63/31)),
 its lightness walked until the pairs `theme.json` grades hold, as a derived
@@ -959,18 +959,12 @@ changes nothing; a message that is not JSON is refused on `up/lumilang/report`,
 as a document is. `lumilang/theme.py`'s `derive(..., given=)` lands on the same
 bytes (UI-61).
 
-### Type: six roles, and the device owns the sizes
+### Type: font tokens, and the device owns the sizes
 
-Fonts are **roles**, never pixel sizes:
-
-```
-caption   label   body   title   numeral   display        (+ icon, icon_fill)
-```
-
-`caption` under a tile, `label` on a control, `body` text, `title` heads a
-screen, `numeral` the reading in a dial, `display` the time on an idle clock.
-The device maps roles to its faces at sizes derived from its physical size
-class.
+Fonts are **font tokens** of the contract, never pixel sizes: `caption` under
+a tile, `label` on a control, `body` text, `title` heads a screen, `numeral`
+the reading in a dial, `display` the time on an idle clock, sized by the
+device from its physical size class.
 
 Digits are **tabular** in every face (proportional digits are why a stock
 clock twitches once a minute). Text with no style takes `fg` and `body`.

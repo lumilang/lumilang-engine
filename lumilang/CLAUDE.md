@@ -71,6 +71,9 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
 - `theme.py` — the host half of the UI-11 colour derivation, byte-for-byte
   equal to `panel/main/theme/`: two implementations on purpose, shared
   numbers and shared test, no shared code.
+- `theme_contract.py check` — the panel provides exactly the theme tokens
+  lumilang-tools' `theme-contract.json` publishes (FMT-9); `THEME.md` is that
+  reference theme's guide, not the format.
 - `displaysim.py` — board simulation.
 - `tools/lumilanglog.py decode` — a device prints renderer warnings as `F<n>` and
   values; this puts the text back. `check` holds LUMILOG()'s numbering (DEV-15).
@@ -104,7 +107,7 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
     npm ci --prefix ..                                                 # once, for lumilangcheck
     ../node_modules/.bin/lumilangcheck home.lumi.json --manifest manifest.example.json --state state.example.json
     python3 test_uicheck.py && python3 test_lumilang.py
-    python3 theme.py check && python3 test_theme.py
+    python3 theme.py check && python3 test_theme.py && python3 theme_contract.py check
     python3 test_layout.py && python3 test_displaysim.py
     python3 test_arc.py                    # UI-26; needs LVGL, as test_layout does
     python3 test_line.py                   # UI-29; needs LVGL, as test_arc does
