@@ -647,9 +647,9 @@
             "type": "box",
             "id": "blind_d",
             "class": "hit",
-            "at": [58.8, 47],
+            "at": [58.8, 36.3],
             "width": "23%",
-            "height": "16%",
+            "height": "38%",
             "drag": {
               "mode": "relative",
               "slop": "1mm",

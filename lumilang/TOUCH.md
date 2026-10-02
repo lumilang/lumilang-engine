@@ -70,8 +70,11 @@ backstop, not the design.
 
 ## 2. Touch surfaces must not overlap, and structure must be transparent
 
-Two tappable things must not share a pixel; otherwise document order decides
-which fires. The half that actually bit:
+Two tappable things should not share a pixel. Where they do, the press goes to
+the node whose centre is nearest (a tie to the one drawn later) and a tap-only node
+drawn over a `drag` node hands a press that moves to the drag (`UI-57`, SPEC §7):
+well defined, so `uicheck` says it as advice, not an error. A `drag` node drawn
+over a tap node is still an error: the tap cannot be reached in the overlap. The half that actually bit:
 
 > **A container that does not act must not be clickable.**
 

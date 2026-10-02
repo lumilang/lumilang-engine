@@ -26,8 +26,10 @@ the window and the door.
 - **A drag box per blind.** A relative vertical drag over the window or the
   door moves its value by the finger's travel, down closing and up opening,
   and reports `cover.set` once on release. A small chip under each blind
-  reads the percent closed. The door's box stops short of the lamps, so
-  three lamps and two blinds are five targets that never overlap.
+  reads the percent closed. The door's box covers the whole door and two
+  lamps hang in front of it: a tap on a lamp toggles it, and a press that starts
+  on a lamp and moves is handed to the door's drag (UI-57), so the lamps do not
+  take the blind's drag.
 
 ## Boards
 

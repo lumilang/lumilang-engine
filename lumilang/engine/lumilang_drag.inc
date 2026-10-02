@@ -26,6 +26,9 @@ typedef struct {
     double      emitted[2];
 } drag_live_t;
 static drag_live_t s_drag;
+/* A press on tap-only `tap` over `target`'s drawn area: `tap`'s press events reach `target`'s drag as a container's child's reach
+ * it by bubbling, and the drag's claim silences `tap`'s click and hold (press_answer). @req UI-57 */
+static struct { lv_obj_t *tap, *target; } s_ho;
 static char s_drag_anim_var;   /* the release sweep's lv_anim var */
 
 /* The `dragging` interaction state (#887), LVGL's first user state: on the
@@ -147,17 +150,22 @@ static bool drag_animates(void)
 /* The pointer: its coordinates by DRAG_X..DRAG_RADIUS (0-100 of the content box; the angle and the radius, 50 the shorter side's edge, about its centre), in px, the box's shorter side and centre height, and `rho`: its distance in radii of the whole box grown by its grab pad (the knob's own touch circle). */
 typedef struct { float c[4], diam, cy, rho; int32_t px, py; } drag_pt_t;
 
-static drag_pt_t drag_point(lv_obj_t *o)
+static drag_pt_t drag_point_at(lv_obj_t *o, lv_point_t p)
 {
-    lv_point_t p = { 0, 0 };
-    lv_indev_t *in = lv_indev_active();
-    if (in) lv_indev_get_point(in, &p);
     drag_pt_t f = { .px = p.x, .py = p.y };
     drag_coords(drag_area_of(o), p.x, p.y, f.c, &f.diam, &f.cy);
     lv_area_t box;
     lv_obj_get_coords(o, &box);
     f.rho = drag_rho(f.c[DRAG_RADIUS], f.diam, LV_MAX(LV_MIN(lv_area_get_width(&box), lv_area_get_height(&box)), 1), zone_pad(o));
     return f;
+}
+
+static drag_pt_t drag_point(lv_obj_t *o)
+{
+    lv_point_t p = { 0, 0 };
+    lv_indev_t *in = lv_indev_active();
+    if (in) lv_indev_get_point(in, &p);
+    return drag_point_at(o, p);
 }
 
 /* One part's new value at this point. */
@@ -302,7 +310,12 @@ static void drag_claim(void)
     if (drag_in_centre(f.c[DRAG_RADIUS])) return;
     drag_own_press();
     drag_state(true);
-    if (s_drag.relative) drag_anchor(&f);
+    if (s_drag.obj == s_ho.target) {   /* handed over: the travel since the press counts; the tap node stops looking pressed, as under an LVGL scroll */
+        drag_pt_t f0 = drag_point_at(s_drag.obj, (lv_point_t) { s_drag.px0, s_drag.py0 });
+        drag_anchor(&f0);
+        drag_track();
+        if (s_ho.tap) lv_obj_remove_state(s_ho.tap, LV_STATE_PRESSED);
+    } else if (s_drag.relative) drag_anchor(&f);
     else drag_track();
 }
 
@@ -323,6 +336,7 @@ static void drag_press(lv_obj_t *o, uint16_t node, uint16_t fs)
     s_drag.py0 = f.py;
     for (int k = 0; k < s_drag.n; k++) drag_part_start(k, &c);
     s_drag.dead = true;   /* the first sample anchors: prev is read only after it */
+    if (o == s_ho.target) s_drag.slop = LV_MAX(s_drag.slop, mm_to_px(2.0));   /* a tap's tremor must not hand it over */
     if (s_drag.slop <= 0) drag_claim();
 }
 
@@ -343,7 +357,7 @@ static void drag_move(void)
 static void drag_release(void)
 {
     if (!s_drag.claimed) {
-        if (s_drag.relative || s_drag.axis[0].kind > DRAG_Y) {   /* a tap on a knob moves nothing */
+        if (s_drag.relative || s_drag.axis[0].kind > DRAG_Y || s_drag.obj == s_ho.target) {   /* a tap on a knob, or on a tap node over the drag, moves nothing */
             drag_cancel(false);
             return;
         }
@@ -384,12 +398,11 @@ static void drag_release(void)
 /* One callback per drag node, its document handle the user_data: the
  * configuration is read from the held document at event time. A child's
  * press bubbles here (apply_drag() marks the subtree). @req UI-57 */
-static void drag_cb(lv_event_t *e)
+static void drag_on(lv_obj_t *o, lv_event_code_t code, void *ud)
 {
-    lv_event_code_t code = lv_event_get_code(e);
-    lv_obj_t *o = lv_event_get_current_target_obj(e);
+    if (code == LV_EVENT_DELETE && o == s_ho.target) s_ho.target = NULL;
     if (code == LV_EVENT_PRESSED) {
-        drag_press(o, (uint16_t) (uintptr_t) lv_event_get_user_data(e), (uint16_t) ((uintptr_t) lv_event_get_user_data(e) >> 16));
+        drag_press(o, (uint16_t) (uintptr_t) ud, (uint16_t) ((uintptr_t) ud >> 16));
         return;
     }
     if (s_drag.obj != o) return;
@@ -400,6 +413,11 @@ static void drag_cb(lv_event_t *e)
     else if (code == LV_EVENT_RELEASED) drag_release();
     else if (code == LV_EVENT_PRESS_LOST) drag_cancel(s_drag.claimed);
     else if (code == LV_EVENT_DELETE) drag_cancel(false);
+}
+
+static void drag_cb(lv_event_t *e)
+{
+    drag_on(lv_event_get_current_target_obj(e), lv_event_get_code(e), lv_event_get_user_data(e));
 }
 
 /* `drag` on a box, row or col: the node takes the finger, keeps it when the
@@ -429,6 +447,30 @@ static bool apply_drag(ctx_t *c, lv_obj_t *o, lumiv_t node)
     ++c->rep->excluded;
     c->in_drag = true;
     return outer;
+}
+
+/* `tap`'s press events, forwarded to the drag under it. Not lv_indev_wait_release(): LVGL would stop sending PRESSING. */
+static void drag_handover_cb(lv_event_t *e)
+{
+    lv_event_code_t code = lv_event_get_code(e);
+    lv_event_dsc_t *d = s_ho.target ? event_dsc_of(s_ho.target, drag_cb) : NULL;
+    if (code == LV_EVENT_DELETE) s_ho.tap = NULL;
+    if (d && (code == LV_EVENT_PRESSED || code == LV_EVENT_PRESSING || code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST))
+        drag_on(s_ho.target, code, lv_event_dsc_get_user_data(d));
+}
+
+/* Called from the indev read, before LVGL dispatches the press. */
+static void drag_handover_arm(lv_obj_t *tap, lv_obj_t *target)
+{
+    s_ho.tap = tap;
+    s_ho.target = target;
+    lv_obj_add_event_cb(tap, drag_handover_cb, LV_EVENT_ALL, NULL);
+}
+
+static void drag_handover_off(void)
+{
+    if (s_ho.tap) lv_obj_remove_event_cb(s_ho.tap, drag_handover_cb);
+    s_ho.tap = s_ho.target = NULL;
 }
 
 bool lumilang_node_is_drag(lv_obj_t *obj)

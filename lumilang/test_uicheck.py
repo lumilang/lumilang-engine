@@ -114,7 +114,32 @@ def test_hit_shapes(fail):
         fail("the same box without a shape is a fine target")
 
     test_hit_neighbours(fail)
+    test_press_ownership(fail)
     test_hit_reference(fail)
+
+
+def test_press_ownership(fail):
+    """A tap node over a drag node hands a moving press down and is advice; a drag node over a tap node is an error; the nearer centre owns a press on two taps. @req UI-57"""
+    blind = _target("blind", 20, 20, 150, 150, drag=True, emit="")
+    lamp = _target("lamp", 90, 30, 56, 56)
+    over = _shaped([blind, lamp])
+    found = [f for f in uicheck.run(over) if f.rule == "TOUCH-2"]
+    if uicheck.errors(found) or len(found) != 1 or "handed" not in found[0].message:
+        fail(f"a tap node drawn over a drag node is advice that says the drag is handed over: {[str(f) for f in found]}")
+    if _errs(over):
+        fail(f"a blind whose centre is under a lamp is not a misfire for the drag it was aimed with: {_errs(over)}")
+    if over.resolve(110, 50) is not over.widgets[2] or over.resolve(30, 150) is not over.widgets[1]:
+        fail("a press on the lamp is the lamp's, one on the blind outside it is the blind's")
+    centre = _shaped([blind, _target("lamp", 70, 70, 50, 50)])
+    got = [f for f in uicheck.run(centre) if f.rule == "TOUCH-2" and f.where == "blind"]
+    if not got or uicheck.errors(got):
+        fail(f"a drag node whose centre is under a tap node drawn over it is reachable by its drag, so advice: {[str(f) for f in got]}")
+    under = _shaped([lamp, blind])
+    if ("TOUCH-2", "lamp") not in _errs(under) and ("TOUCH-2", "blind") not in _errs(under):
+        fail("a drag node drawn over a tap node keeps every press there: an error")
+    two = _shaped([_target("a", 20, 20, 100, 60), _target("b", 100, 20, 100, 60)])
+    if uicheck.errors([f for f in uicheck.run(two) if f.rule == "TOUCH-2"]) or two.resolve(108, 50) is not two.widgets[1] or two.resolve(112, 50) is not two.widgets[2]:
+        fail("two overlapping taps: the press goes to the nearer centre (a at 108, b at 112), later one on a tie, and it is advice")
 
 
 def test_hit_neighbours(fail):
@@ -130,7 +155,7 @@ def test_hit_neighbours(fail):
     if ("TOUCH-3", "") not in got or any(r == "TOUCH-2" for r, _ in got):
         fail(f"a key 10 px from each arm is too close and does not overlap: {got}")
     onto = _shaped([_target("u", 20, 20, 150, 150, U), _target("key", 20 + 15, 20 + 8, 50, 46)])
-    if ("TOUCH-2", "u") not in errs(onto) and ("TOUCH-2", "key") not in errs(onto):
+    if not any(f.rule == "TOUCH-2" for f in uicheck.run(onto)):
         fail("a key over the U's arm overlaps it")
 
 
@@ -244,7 +269,11 @@ def test_fixtures(fail):
           "front of the button — the bug that already cost this tree a "
           "debugging session in the wrong file.")
 
-    check(fail, "overlapping.json", [("TOUCH-2", "btn_a")])
+    # Two taps that overlap are well defined (the nearer centre owns the press, UI-57) and so only advice.
+    check(fail, "overlapping.json", [])
+    adv = [f for f in uicheck.run(load("overlapping.json")) if f.rule == "TOUCH-2"]
+    if len(adv) != 1 or adv[0].level != "advice" or "nearer" not in adv[0].message:
+        fail(f"overlapping.json: two overlapping taps are one advice that names the nearer-centre rule: {[str(f) for f in adv]}")
 
     check(fail, "tiny_and_crowded.json",
           [("TOUCH-1", n) for n in ("s1", "s2", "s3", "s4")] +

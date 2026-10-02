@@ -1344,9 +1344,31 @@ A node with `on.tap` or `on.hold` takes a press a finger's width round it
 drawn box on every side, past its parent's box too; by default a node drawn
 under 7 mm grows to 7 mm (`TOUCH.md`), and `pad: 0` keeps it to its box. It
 is hit test only: nothing moves or draws differently. A press on a node's
-drawn box is that node's; one in grab areas only goes to the node whose
+drawn box (or hit shape, §7) is that node's; one in grab areas only goes to the node whose
 centre is nearest, so a keypad's gap between rows belongs to the key the
 finger was closer to. A drag says it in `drag.zone`.
+
+**Overlapping touch areas (`UI-57`).** A press is one gesture's and one node's,
+decided when the finger goes down, among the nodes whose drawn area holds the
+point:
+
+1. The topmost one sets the kind: a tap-only node (`tap`, `hold`, `set`) or a
+   node with `drag`. Among the nodes of that kind the one whose box centre is
+   nearest owns the press (a shaped node's centre is its box's); a node that
+   holds another candidate loses to the inner one, and a tie goes to the one
+   drawn later. Grab pads only count when no drawn area holds the point.
+2. A tap-only owner with a drag node's drawn area under the point hands the
+   press over when the finger moves past that node's `slop` (at least 2 mm,
+   so a tap's tremor stays a tap): the drag node, nearest centre among those
+   under the point, receives the drag **from the press point**, so a relative
+   drag counts the whole travel since the press and an absolute one lands on
+   the finger, no jump. The owner then stops looking pressed and reports no
+   `tap` and no `hold`. A press that does not move, or is held first, stays
+   with the owner; a drag node that gives the press up (a 1-D slider the finger
+   left across its axis) leaves the owner its tap; a tap-only owner with no drag
+   node under it keeps a press that moves, as a tap. A drag node drawn over a tap
+   node keeps every press, and a drag node that holds the tap node is its
+   container's drag, as before.
 
 ### A touch area may be a shape (`UI-88`)
 

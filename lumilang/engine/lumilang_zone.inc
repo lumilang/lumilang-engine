@@ -44,43 +44,150 @@ bool lumilang_node_grab_area(lv_obj_t *obj, int32_t *pad)
     return true;
 }
 
-/* The visible target under `o` whose grab area holds p, nearest centre first. */
-static void zone_walk(lv_obj_t *o, lv_point_t p, lv_obj_t **best, int64_t *d2)
+/* One node whose area holds the press: `exact` its drawn box or hit shape, else only its grab pad. */
+typedef struct { lv_obj_t *o; bool exact, drag; } arb_t;
+
+#define ARB_MAX 12
+/* Past ARB_MAX nodes holding one point the press is left to LVGL's z-order, as it was before arbitration. */
+static struct {
+    arb_t    c[ARB_MAX];
+    lv_point_t p;             /* the press */
+    uint8_t  n;
+    bool     full;
+    lv_obj_t *sup[ARB_MAX];   /* losers whose CLICKABLE this press cleared; restored at its release */
+    uint8_t  nsup;
+} s_arb;
+
+/* A drawn area holds p: the hit shape's pieces, else the box. */
+static bool zone_exact(lv_obj_t *o, const lv_area_t *a, lv_point_t p)
+{
+#if LUMILANG_HIT_SHAPES
+    const int16_t *blob = hit_blob_of(o);
+    if (blob) return zone_holds(zone_box(a), 0, p.x, p.y) && hit_test(blob, lv_area_get_width(a), lv_area_get_height(a), p.x - a->x1, p.y - a->y1);
+#else
+    (void) o;
+#endif
+    return zone_holds(zone_box(a), 0, p.x, p.y);
+}
+
+/* Every visible node under `o` that answers a press and whose drawn area or grab pad holds p, in draw order (a later one is above). */
+static void zone_walk(lv_obj_t *o, lv_point_t p)
 {
     if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return;
     lv_area_t area;
     lv_obj_get_coords(o, &area);
-    if (press_answers(o) && !hit_blob_of(o) && zone_holds(zone_box(&area), zone_pad(o), p.x, p.y) && lv_obj_is_visible(o)) {
-        int64_t d = zone_d2(zone_box(&area), p.x, p.y);
-        if (d < *d2) {
-            *d2 = d;
-            *best = o;
+    if (press_answers(o) && lv_obj_is_visible(o)) {
+        bool exact = zone_exact(o, &area, p);
+        if (exact || (!hit_blob_of(o) && zone_holds(zone_box(&area), zone_pad(o), p.x, p.y))) {
+            if (s_arb.n == ARB_MAX) s_arb.full = true;
+            else s_arb.c[s_arb.n++] = (arb_t) { o, exact, lumilang_node_is_drag(o) };
         }
     }
-    for (uint32_t k = 0; k < lv_obj_get_child_count(o); k++) zone_walk(lv_obj_get_child(o, (int32_t) k), p, best, d2);
+    for (uint32_t k = 0; k < lv_obj_get_child_count(o); k++) zone_walk(lv_obj_get_child(o, (int32_t) k), p);
 }
 
-/* The move that puts a press on the target it meant: none for a press on a
- * target's drawn box; else into the nearest-centre target whose grab area holds
- * it, searched in the top-level node LVGL found (a sheet keeps its own), or the screen. */
-static lv_point_t zone_shift(lv_point_t p)
+static bool zone_is_above(lv_obj_t *anc, lv_obj_t *o)
+{
+    for (o = lv_obj_get_parent(o); o; o = lv_obj_get_parent(o))
+        if (o == anc) return true;
+    return false;
+}
+
+/* Candidate `a` holds another one of its kind (`drag` -1: any) with this `exact`: the inner one competes, not `a`. */
+static bool zone_holds_one(const arb_t *a, bool exact, int drag)
+{
+    for (int j = 0; j < s_arb.n; j++) {
+        const arb_t *b = &s_arb.c[j];
+        if (b != a && b->exact == exact && (drag < 0 || b->drag == a->drag) && zone_is_above(a->o, b->o)) return true;
+    }
+    return false;
+}
+
+/* The candidate that gets the press among those with this `exact` and `drag` (-1: any), skipping `except`'s ancestors and any
+ * that holds another such candidate: nearest centre (the box's, also for a shaped node), a tie to the one drawn above. @req UI-57 */
+static const arb_t *zone_pick(bool exact, int drag, lv_obj_t *except)
+{
+    const arb_t *best = NULL;
+    int64_t best_d2 = 0;
+    for (int i = 0; i < s_arb.n; i++) {
+        const arb_t *a = &s_arb.c[i];
+        if (a->exact != exact || (drag >= 0 && a->drag != (drag == 1)) || (except && (a->o == except || zone_is_above(a->o, except)))) continue;
+        if (zone_holds_one(a, exact, drag)) continue;
+        lv_area_t box;
+        lv_obj_get_coords(a->o, &box);
+        int64_t d2 = zone_d2(zone_box(&box), s_arb.p.x, s_arb.p.y);
+        if (!best || d2 <= best_d2) {
+            best = a;
+            best_d2 = d2;
+        }
+    }
+    return best;
+}
+
+static void zone_gone_cb(lv_event_t *e)
+{
+    lv_obj_t *o = lv_event_get_target_obj(e);
+    for (int i = 0; i < s_arb.nsup; i++)
+        if (s_arb.sup[i] == o) s_arb.sup[i] = s_arb.sup[--s_arb.nsup];
+}
+
+/* The losers of the last press get their touch back. */
+static void zone_restore(void)
+{
+    for (int i = 0; i < s_arb.nsup; i++) {
+        lv_obj_remove_event_cb(s_arb.sup[i], zone_gone_cb);
+        lv_obj_add_flag(s_arb.sup[i], LV_OBJ_FLAG_CLICKABLE);
+    }
+    s_arb.nsup = 0;
+}
+
+static void zone_suppress(lv_obj_t *o)
+{
+    if (!lv_obj_has_flag(o, LV_OBJ_FLAG_CLICKABLE)) return;
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(o, zone_gone_cb, LV_EVENT_DELETE, NULL);
+    s_arb.sup[s_arb.nsup++] = o;
+}
+
+static void drag_handover_arm(lv_obj_t *tap, lv_obj_t *target);
+
+/* The press's candidates, gathered in the top-level node LVGL found (a sheet keeps its own), or on the screen. */
+static void zone_gather(lv_point_t p)
 {
     lv_obj_t *found = lv_indev_search_obj(lv_layer_top(), &p);
     if (!found) found = lv_indev_search_obj(lv_screen_active(), &p);
-    lv_point_t none = { 0, 0 };
-    lv_area_t a;
-    if (found) lv_obj_get_coords(found, &a);
-    if (found && press_answers(found) && zone_holds(zone_box(&a), 0, p.x, p.y)) return none;
     lv_obj_t *root = found ? found : lv_screen_active();
     while (root && lv_obj_get_parent(root) && lv_obj_get_parent(lv_obj_get_parent(root))) root = lv_obj_get_parent(root);
-    lv_obj_t *best = NULL;
-    int64_t d2 = INT64_MAX;
-    if (root) zone_walk(root, p, &best, &d2);
-    if (!best) return none;
-    lv_point_t q = p;
-    lv_obj_get_coords(best, &a);
-    zone_clamp(zone_box(&a), &q.x, &q.y);
-    return (lv_point_t) { q.x - p.x, q.y - p.y };
+    s_arb.n = 0;
+    s_arb.full = false;
+    s_arb.p = p;
+    if (root) zone_walk(root, p);
+}
+
+/* The move that puts a press at p on its node. Drawn areas first: the nearest centre among the topmost one's kind (tap or
+ * drag) owns it and the other drawn ones lose it until release; else the nearest grab pad, the press moved into its box.
+ * A tap owner hands a moving press to a drag drawn under it. @req UI-57 @req UI-64 */
+static lv_point_t zone_shift(lv_point_t p)
+{
+    zone_gather(p);
+    lv_point_t none = { 0, 0 };
+    if (s_arb.full || !s_arb.n) return none;
+    int top = -1;
+    for (int i = 0; i < s_arb.n; i++) if (s_arb.c[i].exact) top = i;
+    const arb_t *own = top >= 0 ? zone_pick(true, s_arb.c[top].drag, NULL) : zone_pick(false, -1, NULL);
+    if (!own) return none;
+    if (top < 0) {
+        lv_area_t a;
+        lv_obj_get_coords(own->o, &a);
+        lv_point_t q = p;
+        zone_clamp(zone_box(&a), &q.x, &q.y);
+        return (lv_point_t) { q.x - p.x, q.y - p.y };
+    }
+    for (int i = 0; i < s_arb.n; i++)
+        if (s_arb.c[i].exact && s_arb.c[i].o != own->o && !zone_is_above(s_arb.c[i].o, own->o)) zone_suppress(s_arb.c[i].o);   /* a container's drag hears its child by bubbling */
+    const arb_t *under = own->drag ? NULL : zone_pick(true, 1, own->o);
+    if (under) drag_handover_arm(own->o, under->o);
+    return none;
 }
 
 /* The port's own read, then this press's shift, held from press to release
@@ -89,15 +196,22 @@ static lv_indev_read_cb_t s_zone_inner;
 static lv_point_t s_zone_move;
 static bool s_zone_down;
 
+static void drag_handover_off(void);
+
 static void zone_read(lv_indev_t *in, lv_indev_data_t *d)
 {
     s_zone_inner(in, d);
     bool down = d->state == LV_INDEV_STATE_PRESSED;
-    if (down && !s_zone_down) s_zone_move = zone_shift(d->point);
+    if (down && !s_zone_down) {
+        zone_restore();
+        drag_handover_off();
+        s_zone_move = zone_shift(d->point);
+    }
     if (down || s_zone_down) {
         d->point.x += s_zone_move.x;
         d->point.y += s_zone_move.y;
     }
+    if (!down && s_zone_down) zone_restore();
     s_zone_down = down;
 }
 

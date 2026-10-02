@@ -416,6 +416,10 @@ class Widget:
             w = w.parent
         return None
 
+    def hands_drag_to(self, other):
+        """A tap-only target drawn over drag target `other`, not its container: a press that moves is `other`'s (UI-57)."""
+        return other.drag and not self.drag and self.target and self.index > other.index and not self.is_ancestor_of(other)
+
     def is_ancestor_of(self, other):
         a = other.parent
         while a is not None:
@@ -700,8 +704,25 @@ class Screen:
         for r in reversed(self.roots()):
             hit = self._search(r, x, y)
             if hit is not None:
-                return hit
+                return hit if not hit.target else self._owner(hit, x, y)
         return None
+
+    def _owner(self, top, x, y):
+        """The target that owns a press at (x, y) once `top`, the topmost one, is known (UI-57).
+
+        Among the targets whose drawn area holds the point and that are of the topmost one's kind, drag or
+        tap-only, the nearest box centre; a node holding another of them loses to it, and a tie goes to the
+        one drawn later. The rest lose the press; a tap-only owner hands a moving press to the drag node below.
+        """
+        layer = bool(top.chrome or top.overlay)
+        pool = [t for t in self.targets if t.drag == top.drag and bool(t.chrome or t.overlay) == layer
+                and not t.hidden and t.hit_at(x, y)
+                and t.visible_rect(self.panel)[0] <= x < t.visible_rect(self.panel)[0] + t.visible_rect(self.panel)[2]
+                and t.visible_rect(self.panel)[1] <= y < t.visible_rect(self.panel)[1] + t.visible_rect(self.panel)[3]]
+        pool = [t for t in pool if not any(t.is_ancestor_of(o) for o in pool)]
+        if not pool:
+            return top
+        return min(pool, key=lambda t: ((2 * x - 2 * t.x - t.w) ** 2 + (2 * y - 2 * t.y - t.h) ** 2, -t.index))
 
     def _search(self, w, x, y):
         if w.hidden:
@@ -905,11 +926,28 @@ def check_overlap(s):
             area = (uihit.overlap_area(a.region(s.panel), b.region(s.panel)) if a.shaped or b.shaped
                     else _inter(a.visible_rect(s.panel), b.visible_rect(s.panel)))
             if area > 0:
-                out.append(Finding("error", "TOUCH-2", a.name or "?",
-                                   f"overlaps {b.name or '?'} by {area} px²; "
-                                   f"which one fires is decided by document "
-                                   f"order, which nobody is thinking about"))
+                out.append(_overlap_finding(a, b, area))
     return out
+
+
+def _overlap_finding(a, b, area):
+    """What an overlap of two targets means under UI-57: both are well defined but a finger may not get the one it aimed at.
+
+    A tap-only node drawn over a drag node: a tap is the tap node's, a press that moves is handed to the drag node (advice).
+    Two nodes of one kind: the nearer centre owns the press, a tie the one drawn later (advice). A drag node drawn over a
+    tap-only one keeps every press, so the overlapped part of the tap node cannot be tapped (error).
+    """
+    lo, hi = sorted((a, b), key=lambda t: t.index)   # hi is drawn later, so on top
+    nb, nlo, nhi = (t.name or "?" for t in (b, lo, hi))
+    head = f"overlaps {nb} by {area} px²; "
+    if hi.drag and not lo.drag:
+        return Finding("error", "TOUCH-2", a.name or "?", head + f"{nhi} has a drag and is drawn over {nlo}, so it keeps "
+                       f"every press there and {nlo} cannot be tapped in the overlap")
+    if lo.drag != hi.drag:
+        return Finding("advice", "TOUCH-2", a.name or "?", head + f"a tap there is {nhi}'s, a press that moves past the "
+                       f"slop is handed to {nlo}'s drag (UI-57)")
+    return Finding("advice", "TOUCH-2", a.name or "?", head + "a press there goes to the target whose centre is nearer, "
+                   f"a tie to {nhi} (drawn later), so a finger near the middle may get the other one (UI-57)")
 
 
 def check_reachable(s):
@@ -965,6 +1003,11 @@ def check_reachable(s):
             out.append(Finding("advice", "TOUCH-2", w.name or "?",
                                f"blocked while the overlay ({hit.holder.name or 'layer'}) "
                                f"is up: a press at its centre reaches the scrim"))
+        elif hit.hands_drag_to(w):
+            # UI-57: a drag from there is handed to it; only a tap at its centre is the other node's.
+            out.append(Finding("advice", "TOUCH-2", w.name or "?",
+                               f"a tap at its own centre operates {hit.name or hit.type}, drawn over it; "
+                               f"a press that moves from there is handed to this drag"))
         else:
             out.append(Finding("error", "TOUCH-2", w.name or "?",
                                f"a press at its own centre operates "
@@ -1114,6 +1157,10 @@ def check_hit_spread(s, finger_mm=8.0, misfire_frac=0.05, miss_advice=0.34):
                 # doing its job; either counted here would put a second
                 # finding, in the wrong words, on every screen in buttons
                 # mode. Neither wrong nor a miss: not this check's.
+                continue
+            if hit is not None and hit.hands_drag_to(w):
+                # A tap-only node drawn over a drag node hands the drag it was aimed with to it (UI-57): the aim
+                # is not a misfire, and check_overlap says the two share pixels.
                 continue
             if hit is None or hit.is_ancestor_of(w) or not hit.target:
                 # Falling through to the container the target sits in — or to

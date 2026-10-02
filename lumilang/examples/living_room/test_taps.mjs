@@ -1,6 +1,7 @@
 /* living_room is operated through render.wasm's resident instance, the docs page's own path, its state re-sent every frame as a
  * server would: a tap on a lamp reports light.toggle from that lamp, a drag down or up on a blind reports cover.set from the blind
- * once, on the lift, with a value above or below where it stood, and a tap on a blind reports nothing. The picture follows the state.
+ * once, on the lift, with a value above or below where it stood, and a tap on a blind reports nothing. A drag that starts on a lamp
+ * in front of the door is the door's and no lamp is toggled; where two lamps' areas overlap the nearer centre is tapped. The picture follows the state.
  *
  *   node lumilang/examples/living_room/test_taps.mjs [render.wasm]
  */
@@ -93,6 +94,62 @@ for (const id of ["blind_w", "blind_d"]) {
   check(one(up, "cover.set", id) && up[0].value < 80 && up[0].value >= 0,
     `a drag up on ${id} reports cover.set once, below 80 (${JSON.stringify(up)})`);
   check(box(settle(shut), id) !== box(settle(open), id), `${id} is drawn differently open and shut`);
+}
+
+/* A drag that starts on a lamp hanging in front of the door's drag box is the door's: one cover.set from blind_d on the lift, no
+ * light.toggle (the lamp's tap is cancelled); a press that moves less than the slop is still the lamp's tap; a lamp with no drag node
+ * under it keeps a press that moves, as a tap. */
+{
+  const start = { ...START, blind_d: 40 };
+  for (const lamp of ["lamp1", "lamp2"]) {
+    const [x, y] = centre(lamp);
+    settle(start);
+    const down = drag([x, y], [x, y + 40], start);
+    check(one(down, "cover.set", "blind_d") && down[0].value > 40 && down[0].value <= 100,
+      `a drag down from ${lamp} reports cover.set from blind_d once, above 40, and no light.toggle (${JSON.stringify(down)})`);
+    const high = { ...START, blind_d: 80 };
+    settle(high);
+    const up = drag([x, y + 20], [x, y - 10], high);
+    check(up.every((e) => e.verb !== "light.toggle"), `a drag up starting on ${lamp} reports no light.toggle (${JSON.stringify(up)})`);
+    settle(START);
+    const wobble = drag([x, y], [x + 1, y + 2], START, 2);
+    check(one(wobble, "light.toggle", lamp), `a press on ${lamp} that moves 2 px is still its tap (${JSON.stringify(wobble)})`);
+  }
+  const [x3, y3] = centre("lamp3");
+  const away = drag([x3, y3], [x3, y3 + 40], START);
+  check(one(away, "light.toggle", "lamp3"), `a press on lamp3, which has no drag node under it, that moves is still its tap (${JSON.stringify(away)})`);
+}
+
+/* Two tap areas that overlap: the press goes to the node whose centre is nearest, symmetric about the midpoint, on the boards
+ * where the lamps' 7 mm areas overlap as on the ones where they do not. */
+for (const [bw, bh, dpi, shape] of [[480, 320, 165, "rect"], [320, 240, 167, "rect"], [240, 240, 265, "round"]]) {
+  const rig = await resident(module, { env: ["LUMILANG_THEME=hearth-dark", "LUMILANG_THEME_DISPLAY=colour"], files: new Map() });
+  let up = false;
+  const go = (tick, touch) => {
+    const argv = ["--size", `${bw}x${bh}`, "--dpi", String(dpi), "--shape", shape, "--nav", "gesture", "--scale", "1", "--tick", String(tick), "--seed", "1",
+      "--doc", "/doc.lumi.json", "--state", JSON.stringify(START), "--raw", "/f"];
+    if (up) argv.push("--resume");
+    if (touch) argv.push("--touch", touch);
+    up = true;
+    rig.files.set("doc.lumi.json", DOC);
+    rig.files.set("cmd", enc.encode(argv.join("\0")));
+    const out = String(rig.call().stdout ?? "");
+    return { w: Object.fromEntries(lines(out, "@@W").map((x) => [x.name, x])), fev: lines(out, "@@FEV") };
+  };
+  const g = go(1000).w;
+  const hit = (x, y) => { go(50, `${x},${y},1`); return go(33, `${x},${y},0`).fev.map((e) => e.from).join(); };
+  for (const [a, b] of [["lamp1", "lamp2"], ["lamp2", "lamp3"]]) {
+    const mid = (g[a].cx + g[b].cx) / 2, y = Math.round((g[a].cy + g[b].cy) / 2);
+    const inside = (id, x) => x >= g[id].x && x < g[id].x + g[id].w;
+    const wants = [];
+    for (const d of [-9, -4, -1.5, 1.5, 4, 9]) {
+      const x = Math.round(mid + d);
+      if (!inside(a, x) && !inside(b, x)) continue;
+      wants.push([x, d < 0 ? a : b]);
+    }
+    const bad = wants.filter(([x, want]) => hit(x, y) !== want);
+    check(wants.length > 0 && !bad.length, `${bw}x${bh} ${shape}: taps around the midpoint of ${a} and ${b} go to the nearer lamp (${wants.length} points${bad.length ? `, wrong at ${JSON.stringify(bad)}` : ""})`);
+  }
 }
 
 if (fail.length) {

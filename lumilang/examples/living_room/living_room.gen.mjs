@@ -231,8 +231,8 @@ export function run() {
   foreground(S);
   const controls = [];
   LAMPS.forEach((L, i) => controls.push(pendant(S, i, L)));
-  // The door's drag box starts at its garden line, clear of the lamps' boxes, and runs to the frame's foot to reach 7 mm on a 480x320 panel.
-  controls.unshift(dragBox("blind_w", WINDOW.x0, WINDOW.x1, WINDOW.y0, WINDOW.y1), dragBox("blind_d", DOOR.x0, DOOR.x1, 39, DOOR.y1 + 2));
+  // The door's drag box covers the whole door; the lamps hang in front of it and a drag that starts on one is the door's (UI-57).
+  controls.unshift(dragBox("blind_w", WINDOW.x0, WINDOW.x1, WINDOW.y0, WINDOW.y1), dragBox("blind_d", DOOR.x0, DOOR.x1, DOOR.y0, DOOR.y1 + 2));
   controls.push(chip("blind_w", 29, 35.5), chip("blind_d", 66.3, 49.5));
   // A shapes group holds 32 shapes at most on the smallest panel.
   const groups = [];
