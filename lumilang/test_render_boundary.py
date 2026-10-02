@@ -248,6 +248,7 @@ PORT = [
     "panel/main/panel_gesture.h",
     "panel/main/lvhook/lv_assert_hook.c",
     "panel/main/lvhook/lv_assert_hook.h",
+    "panel/main/lvhook/lv_pool_alloc.c",
     "plugin/host/board/host_board.c",
 ]
 
