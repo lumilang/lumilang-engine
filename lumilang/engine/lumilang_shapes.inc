@@ -29,6 +29,22 @@ typedef struct {
     line_draw_t *ld;            /* a polygon's or line's points; NULL for a box */
 } shape_t;
 
+/* A static polygon or line kept as what it paints, in place of its shape_t and line_draw_t (~30 B for ~190): it reads
+ * nothing, so it is never re-evaluated but at a layout; its pixels are projected from the packed points at each draw. */
+typedef struct {
+    uint16_t node, pts;        /* the template, and its packed `points` */
+    int16_t x1, y1, x2, y2;    /* its box in the group's content box */
+    int16_t width;
+    uint8_t n, flags;
+    lv_color_t color, fill;
+    float rot;
+} shape_st_t;
+enum { ST_CLOSED = 1, ST_STROKE = 2, ST_HIDDEN = 4 };
+
+/* g->ord[k]: the k-th shape is g->st[ord] or, with ORD_DYN, g->dyn[ord & ~ORD_DYN]. */
+#define ORD_DYN 0x8000u
+typedef union { line_draw_t ld; char room[sizeof(line_draw_t) + LUMILANG_POINTS_MAX_EXPANDED * sizeof(lv_point_precise_t)]; } shape_ld_t;
+
 /* A group reading `tick` eases a named value itself off lv_tick: an lv_anim slot retargeted every frame drifts. @req UI-59 */
 typedef struct { float from, to; uint32_t start, last_ms, ms; uint16_t interval; uint8_t curve; bool self, seeded; } shapes_ease_t;
 
@@ -47,7 +63,10 @@ struct shapes_s {
     int32_t lay_w, lay_h;
     lv_color_t outline;
     shapes_bind_t *bind;              /* cap_bind slots, in this block after sh[] */
-    shape_t sh[];
+    shape_st_t *st;                   /* the static shapes, then the ones that read something */
+    shape_t *dyn;
+    uint16_t n_st, n_dyn, cap_st, cap_dyn;
+    uint16_t ord[];
 };
 typedef struct shapes_s shapes_t;
 
@@ -232,6 +251,38 @@ static void shape_bounds(shape_t *sh)
     line_paint_box(sh->ld, &sh->box, &sh->drawn);
 }
 
+/* A static shape as a shape_t over a line_draw_t, for one layout or draw: `one` and `b` are the caller's. */
+static shape_t *shape_load(const shapes_t *g, uint16_t k, shape_t *one, shape_ld_t *b)
+{
+    if (g->ord[k] & ORD_DYN) return &g->dyn[g->ord[k] & ~ORD_DYN];
+    const shape_st_t *t = &g->st[g->ord[k]];
+    line_draw_t *ld = &b->ld;
+    memset(b, 0, sizeof *b);
+    ld->n = ld->n_alloc = t->n;
+    ld->color = t->color;
+    ld->fill_color = t->fill;
+    ld->width = t->width;
+    ld->closed = t->flags & ST_CLOSED;
+    ld->stroke = t->flags & ST_STROKE;
+    ld->projects = ld->packed = true;
+    ld->packed_pts = lumiv_at_scope(g->doc, t->pts, g->scope);
+    ld->rot = t->rot;
+    ld->x = (line_ext_t *) &line_ext_none;
+    ld->lay_w = ld->lay_h = -1;
+    *one = (shape_t) { .node = t->node, .hidden = t->flags & ST_HIDDEN, .box = { t->x1, t->y1, t->x2, t->y2 }, .ld = ld };
+    return one;
+}
+
+/* What a static shape keeps of `sh`. */
+static void shape_keep(shape_st_t *s, const shape_t *sh)
+{
+    const line_draw_t *ld = sh->ld;
+    *s = (shape_st_t) { .node = sh->node, .pts = ld->packed_pts.h, .x1 = (int16_t) sh->box.x1, .y1 = (int16_t) sh->box.y1,
+                           .x2 = (int16_t) sh->box.x2, .y2 = (int16_t) sh->box.y2, .width = (int16_t) ld->width, .n = ld->n,
+                           .flags = (uint8_t) ((ld->closed ? ST_CLOSED : 0) | (ld->stroke ? ST_STROKE : 0) | (sh->hidden ? ST_HIDDEN : 0)),
+                           .color = ld->color, .fill = ld->fill_color, .rot = ld->rot };
+}
+
 /* A line's own paint, as shape_eval() compares it. */
 typedef struct { lv_color_t color, fill; int32_t width; bool stroke; } ink_t;
 
@@ -401,12 +452,18 @@ static int shapes_update(shapes_t *g, lumiv_t state, bool all, bool frame)
     bool named = shapes_bindings(&c, g);
     shapes_dirty_t d = { .n = 0 };
     for (uint16_t k = 0; k < g->n; k++) {
-        shape_t *sh = &g->sh[k];
+        bool is_dyn = g->ord[k] & ORD_DYN;
+        shape_t one, *sh;
+        shape_ld_t b;
+        if (!is_dyn && !all) continue;   /* a static shape reads nothing */
+        sh = shape_load(g, k, &one, &b);
         uint8_t reads = sh->box_dyn | sh->paint_dyn | sh->pts_dyn;
         if (!all && (!reads || (frame && !named && !(reads & READ_TICK)))) continue;
         bool had = sh->vis;
         lv_area_t before = sh->drawn;
-        if (!shape_eval(&c, g, sh, all) || all) continue;
+        bool moved = shape_eval(&c, g, sh, all);
+        if (!is_dyn) shape_keep(&g->st[g->ord[k]], sh);
+        if (!moved || all) continue;
         if (had) dirty_add(&d, &before);
         if (sh->vis) dirty_add(&d, &sh->drawn);
     }
@@ -539,9 +596,16 @@ static void shapes_draw(shapes_t *g, lv_layer_t *layer)
     lv_area_t cc;
     lv_obj_get_content_coords(g->obj, &cc);
     for (uint16_t k = 0; k < g->n; k++) {
-        if (!g->sh[k].vis) continue;
-        lv_area_t abs = area_on_screen(&g->sh[k].drawn, &cc);
-        if (line_area_clip(&abs, &layer->_clip_area)) shape_draw(&g->sh[k], layer, &cc);
+        shape_t one, *sh;
+        shape_ld_t b;
+        sh = shape_load(g, k, &one, &b);
+        if (!(g->ord[k] & ORD_DYN)) {   /* static: its pixels from the packed points, in this call's stack */
+            line_project(sh->ld, sh->box.x2 - sh->box.x1 + 1, sh->box.y2 - sh->box.y1 + 1);
+            shape_bounds(sh);
+        }
+        if (!sh->vis) continue;
+        lv_area_t abs = area_on_screen(&sh->drawn, &cc);
+        if (line_area_clip(&abs, &layer->_clip_area)) shape_draw(sh, layer, &cc);
     }
 }
 
@@ -550,7 +614,9 @@ static void shapes_free(shapes_t *g)
     if (!g) return;
     if (g->tick) lv_anim_delete(g, shapes_frame_cb);
     if (g->pending) shapes_unpend(g);
-    for (uint16_t k = 0; k < g->n; k++) line_draw_free(g->sh[k].ld);
+    for (uint16_t k = 0; k < g->n_dyn; k++) line_draw_free(g->dyn[k].ld);
+    free(g->dyn);
+    free(g->st);
     free(g);
 }
 
@@ -596,6 +662,40 @@ static bool swaps_size(ctx_t *c, lumiv_t ref, bool branch, int depth)
     return false;
 }
 
+/* Room for one more of `size` bytes in `*arr`, grown eight at a time and cut back when the group is built. */
+static bool shape_room(void **arr, uint16_t *cap, uint16_t n, size_t size)
+{
+    if (n < *cap) return true;
+    void *t = realloc(*arr, (size_t) (*cap + 8) * size);
+    if (!t) return false;
+    *arr = t;
+    *cap = (uint16_t) (*cap + 8);
+    return true;
+}
+
+/* Where a built shape lives: a record if it reads nothing, else a shape_t. */
+static void shape_store(ctx_t *c, shapes_t *g, shape_t *sh)
+{
+    bool fixed = sh->ld && sh->ld->packed && sh->ld->n >= 2 && !sh->ld->n_pt_expr && sh->ld->x == &line_ext_none && !sh->total
+              && !(sh->box_dyn | sh->paint_dyn | sh->pts_dyn);
+    bool room = fixed ? shape_room((void **) &g->st, &g->cap_st, g->n_st, sizeof *g->st)
+                      : shape_room((void **) &g->dyn, &g->cap_dyn, g->n_dyn, sizeof *g->dyn);
+    if (!room) {
+        LUMILOG(W, 103, "no memory for a shape; it is not drawn");
+        c->rep->ignored_props++;
+        line_draw_free(sh->ld);
+        return;
+    }
+    if (fixed) {
+        shape_keep(&g->st[g->n_st], sh);
+        line_draw_free(sh->ld);
+        g->ord[g->n++] = g->n_st++;
+    } else {
+        g->dyn[g->n_dyn] = *sh;
+        g->ord[g->n++] = (uint16_t) (ORD_DYN | g->n_dyn++);
+    }
+}
+
 static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
 {
     int t = lumiv_vocab(lumiv_get(node, LUMIK_TYPE));
@@ -604,7 +704,7 @@ static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
         c->rep->ignored_props++;
         return;
     }
-    shape_t *sh = &g->sh[g->n++];
+    shape_t loc, *sh = &loc;
     *sh = (shape_t) { .node = node.h, .kind = (uint8_t) t, .i = (uint8_t) repeat_i_of(c),
                       .total = (uint8_t) repeat_total_of(c), .rbind = c->in_repeat ? c->repeat_binding.h : 0 };
     bool reads = false;   /* shapes_compile() ORs into it: UBSan read an uninitialised bool */
@@ -631,6 +731,7 @@ static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
         size_val_t s = size_value(c, sides[k], sh->i, sh->total);
         shapes_track(c, sides[k], s.pct ? s.pct100 : s.px);
     }
+    shape_store(c, g, sh);
 }
 
 static void shapes_children(ctx_t *c, shapes_t *g, lumiv_t kids)
@@ -660,7 +761,7 @@ static shapes_t *shapes_new(ctx_t *c, lv_obj_t *o, lumiv_t node)
         c->rep->ignored_props++;
         return NULL;
     }
-    size_t at = sizeof(shapes_t) + n * sizeof(shape_t), al = _Alignof(shapes_bind_t);
+    size_t at = sizeof(shapes_t) + n * sizeof(uint16_t), al = _Alignof(shapes_bind_t);
     at = (at + al - 1) / al * al;
     shapes_t *g = calloc(1, at + nb * sizeof(shapes_bind_t));
     if (!g) {
@@ -722,7 +823,10 @@ static void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_t node)
     c->shapes = outer;
     c->tick = tick;
     bool dyn = reads;
-    for (uint16_t k = 0; k < g->n; k++) dyn |= (g->sh[k].box_dyn | g->sh[k].paint_dyn | g->sh[k].pts_dyn) != 0;
+    for (uint16_t k = 0; k < g->n_dyn; k++) dyn |= (g->dyn[k].box_dyn | g->dyn[k].paint_dyn | g->dyn[k].pts_dyn) != 0;
+    void *t;
+    if (g->n_st < g->cap_st && (t = realloc(g->st, g->n_st * sizeof *g->st))) { g->st = t; g->cap_st = g->n_st; }
+    if (g->n_dyn < g->cap_dyn && (t = realloc(g->dyn, g->n_dyn * sizeof *g->dyn))) { g->dyn = t; g->cap_dyn = g->n_dyn; }
     if (dyn) lumip_add(c, o, node, LUMIP_SHAPES, false);
     if (g->tick) anim_every_frame(g, shapes_frame_cb);
 }

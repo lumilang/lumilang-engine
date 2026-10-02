@@ -38,6 +38,18 @@ def expr(s):
     return {"expr": s}
 
 
+def static_polygons(draw, rows):
+    # a static polygon (kept as a record, projected at each draw) draws what the same polygon does when something reads state
+    still = {"type": "polygon", "class": "ink", "width": "60%", "height": "60%", "at": [50, 50], "rotate": 25, "points": rows}
+    live = dict(still, hidden={"$": "gone", "eq": 1})
+    two = [still, dict(still, at=[30, 40])]
+    for name, shapes in (("one", [still]), ("two", two)):
+        left = draw(f"static-{name}", group(shapes), {"gone": 0})
+        right = draw(f"live-{name}", group([live] + shapes[1:]) if name == "two" else group([live]), {"gone": 0})
+        ts.check(left is not None and left == right, f"a static polygon ({name}) draws other than the same polygon read from state")
+    ts.check(draw("gone", group([live]), {"gone": 1}) != draw("here", group([live]), {"gone": 0}), "hiding a polygon by state changed nothing")
+
+
 def main():
     if not ts.BIN.exists():
         print(f"test_fold: {ts.BIN} is not built - run python3 lumilang/render_harness/build.py")
@@ -90,6 +102,8 @@ def main():
         one = draw(f"pts-{kind}", wrap(dict(poly, points=rows)), {})
         two = draw(f"pts-{kind}-x", wrap(dict(poly, points=rows_x)), {})
         ts.check(one is not None and one == two, f"literal points in a {kind} draw other than the same points with one expression")
+
+    static_polygons(draw, rows)
 
     print(f"test_fold: {len(ts.FAILS)} failure(s)" if ts.FAILS else "test_fold: ok")
     return 1 if ts.FAILS else 0

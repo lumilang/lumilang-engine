@@ -1276,10 +1276,11 @@ static void recolour_tree(lv_obj_t *o, const recolour_t *r)
     line_draw_t *ld = line_draw_of(o);
     shapes_t *g = shapes_of(o);
     bool moved = ld && (recolour(r, &ld->color) | recolour(r, &ld->fill_color));
-    for (uint8_t i = 0; g && i < g->n; i++) {
-        shape_paint_t *p = &g->sh[i].paint;
-        moved |= recolour(r, &p->bg) | recolour(r, &p->grad) | recolour(r, &p->border);
-        if (g->sh[i].ld) moved |= recolour(r, &g->sh[i].ld->color) | recolour(r, &g->sh[i].ld->fill_color);
+    for (uint16_t i = 0; g && i < g->n_st; i++) moved |= recolour(r, &g->st[i].color) | recolour(r, &g->st[i].fill);
+    for (uint16_t i = 0; g && i < g->n_dyn; i++) {
+        shape_t *sh = &g->dyn[i];
+        moved |= recolour(r, &sh->paint.bg) | recolour(r, &sh->paint.grad) | recolour(r, &sh->paint.border);
+        if (sh->ld) moved |= recolour(r, &sh->ld->color) | recolour(r, &sh->ld->fill_color);
     }
     if (g) moved |= recolour(r, &g->outline);
     if (moved) lv_obj_invalidate(o);
