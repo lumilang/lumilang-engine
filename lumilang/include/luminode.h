@@ -179,7 +179,7 @@ typedef struct luminode_doc luminode_doc_t;
  * streamed document is never held twice. A pool string never crosses a chunk:
  * a pointer into the pool is a NUL-terminated C string. */
 #ifndef LUMINODE_NODE_SHIFT
-#define LUMINODE_NODE_SHIFT 5                        /* 32 nodes, 256 B */
+#define LUMINODE_NODE_SHIFT 5                        /* 32 nodes, 256 B: measured against 6 and 7, it has the lowest parse peak */
 #endif
 #ifndef LUMINODE_POOL_SHIFT
 #define LUMINODE_POOL_SHIFT 8                        /* 256 pool bytes */

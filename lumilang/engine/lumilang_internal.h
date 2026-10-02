@@ -157,27 +157,21 @@ static const char *lumiv_text(lumiv_t v, char *buf, size_t cap)
  * value, which has no schema. truthy() is the only caller. */
 static double lumiv_dbl(lumiv_t v)
 {
-    if (!lumiv_ok(v)) return 0;
-    if (luminode_type(v.d, v.h) == LUMIN_INT) return (double) luminode_int(v.d, v.h);
-    if (luminode_type(v.d, v.h) == LUMIN_NUMBER) {
-        char buf[32];
-        unsigned len = 0;
-        const char *p = luminode_span(v.d, v.h, &len);
-        if (!p || len >= sizeof buf) return 0;
-        memcpy(buf, p, len);
-        buf[len] = '\0';
-        return strtod(buf, NULL);
-    }
-    return 0;
+    unsigned len = 0;
+    const char *p = lumiv_ok(v) && luminode_type(v.d, v.h) == LUMIN_NUMBER ? luminode_span(v.d, v.h, &len) : NULL;
+    if (lumiv_ok(v) && luminode_type(v.d, v.h) == LUMIN_INT) return (double) luminode_int(v.d, v.h);
+    return p ? strtod(p, NULL) : 0;   /* the pool keeps a span NUL-terminated, whatever its length (LUMINODE_MAX_NUMBER) */
 }
 
+/* A whole number: a decimal is cut (a plugin's STATE holds readings like 23.7, so it cannot be a warning) and one
+ * past int32 saturates, where a bare cast is undefined. */
 static int32_t lumiv_int(lumiv_t v, int32_t dflt)
 {
     if (!lumiv_ok(v)) return dflt;
     if (luminode_type(v.d, v.h) == LUMIN_INT) return luminode_int(v.d, v.h);
-    /* Fractional, or out of int32_t range. A plugin's STATE can hold one. */
-    if (luminode_type(v.d, v.h) == LUMIN_NUMBER) return (int32_t) lumiv_dbl(v);
-    return dflt;
+    if (luminode_type(v.d, v.h) != LUMIN_NUMBER) return dflt;
+    double x = lumiv_dbl(v);
+    return x >= 2147483647.0 ? INT32_MAX : x <= -2147483648.0 ? INT32_MIN : (int32_t) x;
 }
 
 static int32_t clampi(int32_t v, int32_t lo, int32_t hi)
