@@ -422,15 +422,12 @@ static int node_link(luminode_stream_t *b, frame_t *f, uint16_t h, int key)
     luminode_t *n = node_new(b, h);
     if (!n) return 0;
     b->doc->n++;
-    n->key = (uint8_t) key;
-    if (b->have_key && b->key_esc) n->meta = LUMINODE_F_KEY_ESC;
-    if (f && f->prev) luminode_nd(b->doc, f->prev)->sib = h;
-    else if (f) {
-        luminode_t *parent = luminode_nd(b->doc, f->h);
-        parent->meta |= LUMINODE_F_CHILD;
-        parent->payload = h;
+    luminode_set_ky(n, (unsigned) key);
+    luminode_set_mt(n, (b->have_key && b->key_esc ? LUMINODE_F_KEY_ESC : 0u) | (f ? 0u : LUMINODE_F_LAST));
+    if (f) {
+        luminode_set_pl(luminode_nd(b->doc, f->h), luminode_pl(luminode_nd(b->doc, f->h)) + 1u);   /* one more child */
+        f->prev = h;
     }
-    if (f) f->prev = h;
     return 1;
 }
 
@@ -454,15 +451,15 @@ static uint16_t value_begin(luminode_stream_t *b)
 static void value_set(luminode_stream_t *b, uint16_t h, unsigned type, uint32_t payload)
 {
     luminode_t *n = luminode_nd(b->doc, h);
-    n->meta = (uint8_t) ((n->meta & ~LUMINODE_TYPE_MASK) | type);
-    n->payload = payload;
+    luminode_set_mt(n, (luminode_mt(n) & ~LUMINODE_TYPE_MASK) | type);
+    luminode_set_pl(n, payload);
 }
 
 static void on_container(luminode_stream_t *b, int obj)
 {
     uint16_t h = value_begin(b);
     if (!h) return;
-    luminode_nd(b->doc, h)->meta |= obj ? LUMIN_OBJECT : LUMIN_ARRAY;
+    luminode_set_mt(luminode_nd(b->doc, h), luminode_mt(luminode_nd(b->doc, h)) | (obj ? LUMIN_OBJECT : LUMIN_ARRAY));
     b->st[b->depth++] = (frame_t) { h, 0, (uint8_t) obj, (uint8_t) b->cur_vkey };
 }
 
@@ -499,13 +496,23 @@ static int hundredths(const luminode_doc_t *d, uint16_t h)
     unsigned len = 0;
     const char *p = luminode_span(d, h, &len);
     int32_t v = luminode_int(d, h);
-    if (luminode_at(d, h)->meta == LUMIN_INT) return v >= 0 && v <= 100 ? v * 100 : -1;
+    if ((luminode_meta(d, h) & LUMINODE_TYPE_MASK) == LUMIN_INT) return v >= 0 && v <= 100 ? v * 100 : -1;
     return p ? decimal_hundredths(p, len) : -1;
 }
 
+/* One 16-bit word of the packed data after `arr`; a node's three words are lo, hi, km. */
+static void put_word(luminode_doc_t *d, uint16_t arr, unsigned w, uint16_t v)
+{
+    luminode_t *n = luminode_nd(d, (uint16_t) (arr + 1u + w / 3u));
+    if (w % 3u == 0) memset(n, 0, sizeof *n);
+    if (w % 3u == 0) n->lo = v;
+    else if (w % 3u == 1) n->hi = v;
+    else n->km = v;
+}
+
 /* The pairs of `points` array `arr`, every item a literal [x, y]: how many, or 0 if any item is not one. With `store`
- * each lands as hundredths in a data node right after `arr`; a pair's three nodes are read before its data node is
- * written, and a data node is never past the pair it holds, so the writing may overlap what is read. */
+ * each lands as two words of hundredths after `arr`. A pair's three nodes are read before its words are written and
+ * its words never reach past the pair itself (word 2k is in node 2k/3 <= 3k), so the writing may overlap what is read. */
 static unsigned pack_pairs(luminode_doc_t *d, uint16_t arr, bool store)
 {
     unsigned n = 0;
@@ -515,31 +522,29 @@ static unsigned pack_pairs(luminode_doc_t *d, uint16_t arr, bool store)
         next = luminode_next(d, k);
         if (v < 0) return 0;
         if (store) {
-            uint16_t *w = (uint16_t *) luminode_nd(d, (uint16_t) (arr + 1u + (n >> 1)));
-            if (!(n & 1u)) memset(w, 0, sizeof(luminode_t));
-            w[(n & 1u) * 2u] = (uint16_t) u;
-            w[(n & 1u) * 2u + 1u] = (uint16_t) v;
+            put_word(d, arr, 2u * n, (uint16_t) u);
+            put_word(d, arr, 2u * n + 1u, (uint16_t) v);
         }
     }
     return n;
 }
 
-/* `points` closed with every item a literal pair: the pairs become data nodes right after it. */
+/* `points` closed with every item a literal pair: the pairs become words of data nodes right after it. */
 static void pack_points(luminode_stream_t *b, const frame_t *f)
 {
     luminode_doc_t *d = b->doc;
     if (!luminode_pack_points || f->obj || f->vkey != LUMIK_POINTS || !b->depth || !b->st[b->depth - 1].obj) return;
     if (b->st[b->depth - 1].vkey == LUMIK_HIT) return;   /* a hit shape's points run -100 to 200 and are read as items */
-    unsigned n = pack_pairs(d, f->h, false);
+    unsigned n = pack_pairs(d, f->h, false), data = (2u * n + 2u) / 3u;
     if (!n || n > 0xFFFFu) return;
     uint16_t old_end = d->n;
     pack_pairs(d, f->h, true);
-    d->n = (uint16_t) (f->h + 1u + ((n + 1u) >> 1));
+    d->n = (uint16_t) (f->h + 1u + data);
     for (uint16_t h = d->n; h < old_end; h++) memset(luminode_nd(d, h), 0, sizeof(luminode_t));
     drop_chunks(d);
     luminode_t *arr = luminode_nd(d, f->h);
-    arr->meta = (uint8_t) ((arr->meta & ~LUMINODE_F_CHILD) | LUMINODE_F_PACKED);
-    arr->payload = n;
+    luminode_set_mt(arr, luminode_mt(arr) | LUMINODE_F_PACKED);
+    luminode_set_pl(arr, n | (data + 1u) << 16);   /* the pair count, and the array with its data nodes */
 }
 
 /* `{"expr": "S"}` under `at`, closed with nothing else in it, and S a constant: one number node in its place. */
@@ -547,12 +552,12 @@ static void fold_expr(luminode_stream_t *b, const frame_t *f)
 {
     if (!luminode_fold || !f->obj || f->vkey != LUMIK_AT || b->doc->n != f->h + 2u) return;
     luminode_t *o = luminode_nd(b->doc, f->h), *s = luminode_nd(b->doc, (uint16_t) (f->h + 1u));
-    if (s->key != LUMIK_EXPR || (s->meta & (LUMINODE_TYPE_MASK | LUMINODE_F_ESCAPED)) != LUMIN_STRING) return;
+    if (luminode_ky(s) != LUMIK_EXPR || (luminode_mt(s) & (LUMINODE_TYPE_MASK | LUMINODE_F_ESCAPED)) != LUMIN_STRING) return;
     int32_t v = 0;
-    int how = luminode_fold(luminode_pool_at(b->doc, (uint16_t) (s->payload & 0xFFFFu)), s->payload >> 16, &v);
+    int how = luminode_fold(luminode_pool_at(b->doc, s->lo), s->hi, &v);
     if (!how) return;
-    o->meta = (uint8_t) (o->meta & LUMINODE_F_KEY_ESC) | (how == 1 ? LUMIN_INT : LUMIN_NUMBER);
-    o->payload = how == 1 ? (uint32_t) v : s->payload;
+    luminode_set_mt(o, (luminode_mt(o) & LUMINODE_F_KEY_ESC) | (how == 1 ? LUMIN_INT : LUMIN_NUMBER));
+    luminode_set_pl(o, how == 1 ? (uint32_t) v : luminode_pl(s));
     memset(s, 0, sizeof *s);
     b->doc->n--;
     drop_chunks(b->doc);
@@ -562,8 +567,13 @@ static void on_end(luminode_stream_t *b)
 {
     if (!b->depth || b->have_key) { fail(b, LUMINODE_E_SYNTAX); return; }
     b->depth--;
-    fold_expr(b, &b->st[b->depth]);
-    pack_points(b, &b->st[b->depth]);
+    const frame_t *f = &b->st[b->depth];
+    if (f->prev) luminode_set_mt(luminode_nd(b->doc, f->prev), luminode_mt(luminode_nd(b->doc, f->prev)) | LUMINODE_F_LAST);
+    fold_expr(b, f);
+    pack_points(b, f);
+    luminode_t *n = luminode_nd(b->doc, f->h);
+    if (luminode_container(luminode_mt(n)) && !(luminode_mt(n) & LUMINODE_F_PACKED))
+        n->hi = (uint16_t) (b->doc->n - f->h);   /* the subtree it ends: the next sibling is that far on */
 }
 
 static void on_key(luminode_stream_t *b, const char *p, unsigned n)
@@ -861,27 +871,27 @@ bool luminode_same(const luminode_doc_t *a, const luminode_doc_t *b)
 const char *luminode_span(const luminode_doc_t *d, uint16_t h, unsigned *len)
 {
     const luminode_t *n = luminode_at(d, h);
-    unsigned raw_type = n->meta & LUMINODE_TYPE_MASK;
+    unsigned raw_type = luminode_mt(n) & LUMINODE_TYPE_MASK;
     int type = luminode_type(d, h);
     if ((type != LUMIN_STRING && type != LUMIN_NUMBER) || luminode_is_value(d, h)) {
         if (len) *len = 0;
         return NULL;
     }
     if (raw_type == LUMINODE_STRING_WORD) {
-        const char *name = lumilang_value_name((int) n->payload);
+        const char *name = lumilang_value_name((int) luminode_pl(n));
         if (len) *len = name ? (unsigned) strlen(name) : 0u;
         return name;
     }
-    if (len) *len = n->payload >> 16;
-    return luminode_pool_at(d, (uint16_t) n->payload);
+    if (len) *len = n->hi;
+    return luminode_pool_at(d, n->lo);
 }
 
 const char *luminode_key_span(const luminode_doc_t *d, uint16_t h, unsigned *len)
 {
     const luminode_t *n = luminode_at(d, h);
-    if (n->key == LUMIK_NONE) { if (len) *len = 0; return NULL; }
-    if (n->key != LUMIK_UNKNOWN) {
-        const char *s = lumilang_key_name(n->key);
+    if (luminode_ky(n) == LUMIK_NONE) { if (len) *len = 0; return NULL; }
+    if (luminode_ky(n) != LUMIK_UNKNOWN) {
+        const char *s = lumilang_key_name((int) luminode_ky(n));
         if (len) *len = s ? (unsigned) strlen(s) : 0u;
         return s;
     }
@@ -908,11 +918,21 @@ uint16_t luminode_get(const luminode_doc_t *d, uint16_t obj, int key)
     return 0;
 }
 
+uint16_t luminode_first(const luminode_doc_t *d, uint16_t h)
+{
+    const luminode_t *n = luminode_at(d, h);
+    return luminode_container(luminode_mt(n)) && !(luminode_mt(n) & LUMINODE_F_PACKED) && n->lo ? (uint16_t) (h + 1u) : 0u;
+}
+
+uint16_t luminode_next(const luminode_doc_t *d, uint16_t h)
+{
+    const luminode_t *n = luminode_at(d, h);
+    return luminode_mt(n) & LUMINODE_F_LAST ? 0u : (uint16_t) (h + (luminode_container(luminode_mt(n)) ? n->hi : 1u));
+}
+
 unsigned luminode_len(const luminode_doc_t *d, uint16_t h)
 {
-    unsigned c = 0;
-    for (uint16_t k = luminode_first(d, h); k; k = luminode_next(d, k)) c++;
-    return c;
+    return luminode_first(d, h) ? luminode_pl(luminode_at(d, h)) & 0xFFFFu : 0u;
 }
 
 /* ------------------------------------------------- the one function that copies */
@@ -1004,9 +1024,9 @@ static int decode(const char *p, unsigned len, char *buf, size_t cap)
 /* A value kept in the node, written back in its canonical spelling. */
 static int value_copy(const luminode_doc_t *d, uint16_t h, char *buf, size_t cap)
 {
-    uint32_t v = luminode_at(d, h)->payload;
+    uint32_t v = luminode_pl(luminode_at(d, h));
     int n;
-    switch (luminode_at(d, h)->meta & LUMINODE_TYPE_MASK) {
+    switch (luminode_meta(d, h) & LUMINODE_TYPE_MASK) {
     case LUMINODE_STRING_PCT: n = snprintf(buf, cap, "%u%%", (unsigned) v); break;
     case LUMINODE_STRING_HEX: n = snprintf(buf, cap, "#%06x", (unsigned) v); break;
     default: {
