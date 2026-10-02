@@ -130,6 +130,12 @@ static size_t names_needed(const luminode_doc_t *d)
 {
     size_t n = 0;
     for (uint16_t h = 1; h < d->n; h++) {
+        /* A packed `points` array's data slots are coordinates, not nodes: a word there can read as a string
+         * under any key. Step over them: the array's subtree size counts the array and its data. */
+        if (luminode_type(d, h) == LUMIN_ARRAY && luminode_packed(d, h)) {
+            h = (uint16_t) (h + luminode_at(d, h)->hi - 1u);
+            continue;
+        }
         int key = luminode_key(d, h);
         if (luminode_type(d, h) != LUMIN_STRING) continue;
         unsigned len = 0;

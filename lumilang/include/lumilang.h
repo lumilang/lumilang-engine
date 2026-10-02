@@ -81,6 +81,9 @@ uint16_t lumilang_expr_pool_debug_refcount(const char *src, unsigned len);
  * boot - one per change of its size, never more (UI-50, UI-51). */
 uint32_t lumilang_layout_debug_count(void);
 
+/* Test-only: the bytes this document's names arena was sized for (CAP-5); 0 when it has none. */
+size_t lumilang_names_debug_cap(void);
+
 /* Read every routed line's anchors now and route again if one moved -
  * what the renderer does before each refresh (LV_EVENT_REFR_START); a
  * test or a harness may ask directly. Returns how many lines are routed.

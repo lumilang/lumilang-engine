@@ -870,6 +870,8 @@ uint16_t lumilang_expr_pool_debug_refcount(const char *src, unsigned len)
 
 uint32_t lumilang_layout_debug_count(void) { return s_layouts; }
 
+size_t lumilang_names_debug_cap(void) { return s_names_owned ? s_names_owned->cap : 0; }
+
 bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t *y)
 {
     lv_point_precise_t p;
