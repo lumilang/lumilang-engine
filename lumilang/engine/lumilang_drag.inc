@@ -17,7 +17,7 @@ typedef struct {
     int32_t     slop;       /* px the finger travels before the press is the drag's */
     drag_axis_t axis[2];
     const char *key[2];
-    char        keys[2][LUMIEXPR_NAME_LEN];   /* `key`, composed in `fs` when it has a prefix @req UI-58 */
+    char        keys[2][LUMILANG_LOCAL_KEY];   /* `key`, composed in `fs` when it has a prefix @req UI-58 */
     double      v[2], v0[2], to[2];   /* the release sweep runs v0 to `to` */
     char        before[2][LUMILANG_LOCAL_VAL];   /* a local value the press replaced, "" none */
     float       prev[4];             /* the last sample's coordinates, by DRAG_X..DRAG_RADIUS */
@@ -126,8 +126,11 @@ static bool drag_config(lumiv_t node, lv_obj_t *o)
         a->max_radius = outer;
         unsigned len = 0;
         const char *sp = lumiv_span(set, &len);
-        s_drag.key[s_drag.n] = set_key(set.s, sp, len, s_drag.keys[s_drag.n], sizeof s_drag.keys[0])
-                             ? s_drag.keys[s_drag.n] : sp;
+        if (!set_key(set.s, sp, len, s_drag.keys[s_drag.n], sizeof s_drag.keys[0])) {   /* never the unscoped key: it is every instance's */
+            LUMILOG(W, 62, "drag: '%.*s' composed in its instance does not fit %d bytes: part not dragged", (int) len, sp, LUMILANG_LOCAL_KEY - 1);
+            continue;
+        }
+        s_drag.key[s_drag.n] = s_drag.keys[s_drag.n];
         s_drag.n++;
     }
     s_drag.lock = s_drag.n == 1 && s_drag.axis[0].kind <= DRAG_Y ? (int8_t) s_drag.axis[0].kind : -1;
@@ -452,9 +455,10 @@ int lumilang_drag_debug(lv_obj_t *o, char *out, size_t cap)
 static bool drag_readout(const ctx_t *c, lumiv_t binding, double v, char *buf, size_t cap)
 {
     unsigned len = 0;
-    char full[LUMIEXPR_NAME_LEN];
+    char full[LUMILANG_LOCAL_KEY];
     const char *k = state_binding(binding) ? lumiv_span(lumiv_get(binding, LUMIK__), &len) : NULL;
-    if (k && lumis_compose(c->scopes, lumiv_scope(binding), LUMIS_KEY, k, len, full, sizeof full) >= 0) {
+    if (k && lumis_compose(c->scopes, lumiv_scope(binding), LUMIS_KEY, k, len, full, sizeof full) < 0) return false;   /* no drag holds a key that long */
+    if (k) {
         k = full;
         len = (unsigned) strlen(full);
     }

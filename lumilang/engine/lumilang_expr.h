@@ -37,6 +37,7 @@ extern "C" {
 #define LUMIEXPR_MAX_INSTR 64
 #define LUMIEXPR_MAX_NAMES 8
 #define LUMIEXPR_NAME_LEN  16
+#define LUMILANG_LOCAL_KEY 32   /* a state key the device writes itself, instance prefix and all: "F63815ch3.fader.v" */
 
 typedef enum {
     LUMIEXPR_OK = 0,

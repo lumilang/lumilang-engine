@@ -6,16 +6,17 @@
 
 /* A held key keeps its value whatever the server sends; a released one until the server sends a
  * changed value. Held as JSON text in one small tree, so every reader reads it as the server's. */
-#define LUMILANG_LOCAL_MAX 8
+#define LUMILANG_LOCAL_MAX 16   /* audio_mixer's 14 controls */
 #define LUMILANG_LOCAL_VAL 24
 typedef struct {
-    char     key[LUMIEXPR_NAME_LEN];
+    char     key[LUMILANG_LOCAL_KEY];
     char     val[LUMILANG_LOCAL_VAL];   /* a JSON literal */
     uint32_t server;                 /* the server's value when last seen */
     bool     held;
 } local_t;
 static local_t s_local[LUMILANG_LOCAL_MAX];
 static uint8_t s_n_local;
+static bool s_local_evicted;   /* the store gave a key way since boot: said once */
 static luminode_doc_t *s_local_doc;
 
 static local_t *local_find(const char *name, unsigned len)
@@ -37,7 +38,7 @@ static lumiv_t local_get(const char *name, unsigned len)
 
 static void local_reparse(void)
 {
-    char buf[LUMILANG_LOCAL_MAX * (LUMIEXPR_NAME_LEN + LUMILANG_LOCAL_VAL + 4) + 2];
+    char buf[LUMILANG_LOCAL_MAX * (LUMILANG_LOCAL_KEY + LUMILANG_LOCAL_VAL + 4) + 2];
     size_t at = 0;
     buf[at++] = '{';
     for (uint8_t i = 0; i < s_n_local; i++)
@@ -72,17 +73,30 @@ static uint32_t server_sig(const char *key)
     return local_sig(lumiv_get_name(lumiv_of(s_state_owned, luminode_root(s_state_owned)), key, (unsigned) strlen(key)));
 }
 
-/* False when the key does not fit or every slot is taken: the write is dropped. */
+/* A slot for a new key: a free one, else the oldest released key's, else NULL (every slot is a finger's). */
+static local_t *local_room(void)
+{
+    if (s_n_local < LUMILANG_LOCAL_MAX) return &s_local[s_n_local++];
+    local_t *old = s_local;
+    while (old < s_local + s_n_local && old->held) old++;
+    if (old == s_local + s_n_local) return NULL;
+    if (!s_local_evicted) LUMILOG(W, 68, "more than %d locally written keys: '%s' gives way", LUMILANG_LOCAL_MAX, old->key);
+    s_local_evicted = true;
+    *old = s_local[s_n_local - 1];
+    return &s_local[s_n_local - 1];
+}
+
+/* False when the key is too long or every slot is a finger's: the write is dropped. */
 static bool local_put(const char *key, unsigned klen, const char *lit, bool held)
 {
     local_t *l = local_find(key, klen);
     if (!l) {
-        if (s_n_local >= LUMILANG_LOCAL_MAX || klen >= LUMIEXPR_NAME_LEN) {
-            LUMILOG(W, 63, "more than %d locally written keys, or a key over %d bytes: '%.*s' not written",
-                 LUMILANG_LOCAL_MAX, LUMIEXPR_NAME_LEN - 1, (int) klen, key);
+        l = klen < LUMILANG_LOCAL_KEY ? local_room() : NULL;
+        if (!l) {
+            LUMILOG(W, 63, "a locally written key over %d bytes, or every slot held by a finger: '%.*s' not written",
+                 LUMILANG_LOCAL_KEY - 1, (int) klen, key);
             return false;
         }
-        l = &s_local[s_n_local++];
         memcpy(l->key, key, klen);
         l->key[klen] = '\0';
         l->server = server_sig(l->key);

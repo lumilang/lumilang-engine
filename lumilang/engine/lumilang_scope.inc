@@ -236,8 +236,8 @@ static lumiv_t lumis_state(lumiv_t state, const lumilang_scopes_t *t, uint16_t s
     lumiv_t v = lumiv_none();
     if (!plen) {
         v = local_get(name, len);
-    } else if (plen + len < LUMIEXPR_NAME_LEN) {   /* a local key is short: composed only when it could be one */
-        char k[LUMIEXPR_NAME_LEN];
+    } else if (plen + len < LUMILANG_LOCAL_KEY) {   /* a local key is short: composed only when it could be one */
+        char k[LUMILANG_LOCAL_KEY];
         memcpy(k, pre, plen);
         memcpy(k + plen, name, len);
         v = local_get(k, plen + len);

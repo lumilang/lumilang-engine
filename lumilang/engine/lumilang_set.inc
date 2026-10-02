@@ -50,7 +50,7 @@ static void on_set(lv_event_t *e)
     uintptr_t ud = (uintptr_t) lv_event_get_user_data(e);   /* the `set`, and its scope above it */
     uint16_t fs = (uint16_t) (ud >> 16);
     lumiv_t set = lumiv_at_scope(s_doc_owned, (uint16_t) ud, fs);
-    char lit[LUMILANG_LOCAL_VAL], key[LUMIEXPR_NAME_LEN];
+    char lit[LUMILANG_LOCAL_VAL], key[LUMILANG_LOCAL_KEY];
     LUMIV_FOREACH(v, set) {
         unsigned klen = 0;
         const char *k = luminode_key_span(v.d, v.h, &klen);
