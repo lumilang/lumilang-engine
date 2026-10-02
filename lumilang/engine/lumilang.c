@@ -414,6 +414,10 @@ static esp_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_report_
     return ESP_OK;
 }
 
+#if LUMILANG_DEBUG_HOOKS
+void (*lumilang_built_hook)(void) = NULL;
+#endif
+
 /* Called once the screen is loaded and built, never before. build() hands each
  * node's id straight to lv_obj_set_user_data() and the dump reads it back, so
  * THE DOCUMENT MUST OUTLIVE THE CALL - freeing it at the end of the render
@@ -438,6 +442,9 @@ static void track_screen(lv_obj_t *scr, const lumilang_report_t *report)
     s_key_bar = s_bar_inset;
     s_key_scale = s_scale;
     s_key_round = s_round;
+#if LUMILANG_DEBUG_HOOKS
+    if (lumilang_built_hook) lumilang_built_hook();
+#endif
 }
 
 static void adopt_screen(lv_obj_t *scr, parsed_t *p, const lumilang_report_t *report)

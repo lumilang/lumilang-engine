@@ -77,7 +77,8 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant=""):
            PLUGIN_HOST / "render", HERE,
            harness.LVGL / "src" / "libs" / "lodepng"]
     flags = ([harness.OPT, "-std=gnu17", "-g"] + harness.WARN
-            + [f"-I{p}" for p in incs] + harness.lv_flags(depth) + san)
+            + [f"-I{p}" for p in incs] + harness.lv_flags(depth) + san
+            + (["-DLUMILANG_DEBUG_HOOKS=1"] if extra_srcs else []))   # an internal tool's seams (WEB-22)
 
     # lodepng.c and render_harness.c are the only sources that read
     # LV_USE_LODEPNG - see render_harness.c's header for why this is a

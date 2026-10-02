@@ -49,6 +49,11 @@ typedef struct {
  * runtime points it nowhere. */
 typedef void (*lumilang_emit_cb_t)(const char *verb, const char *from);
 void lumilang_set_emit_cb(lumilang_emit_cb_t cb);
+#if LUMILANG_DEBUG_HOOKS
+/* Called each time a screen has been built; NULL unless a module PANEL_DEBUG_MODULES links sets it. Internal
+ * builds only (LUMILANG_DEBUG_HOOKS, beside tools/lumilangdump): a shipped image has neither. @req WEB-22 */
+extern void (*lumilang_built_hook)(void);
+#endif
 /* The screen document's `on.swipe` verb for `dir` ("left", "right", "up"),
  * or NULL. lumilang_swipe() emits it through the callback above and answers
  * whether it did; false leaves the swipe to the system. @req UI-53 */
