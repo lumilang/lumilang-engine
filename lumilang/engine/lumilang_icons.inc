@@ -165,6 +165,7 @@ void lumilang_icons_set(const lumilang_icon_store_t *s)
 {
     s_icons = s ? s : &lumilang_icons_ram;
     luminode_fold = fold_at_expr;
+    luminode_pack_points = true;
 }
 
 /* `v`'s picture, held until icon_release(*held); NULL when the store has none. */

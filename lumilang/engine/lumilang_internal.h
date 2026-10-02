@@ -56,6 +56,8 @@ static inline bool lumiv_ok(lumiv_t v)   { return v.d != NULL && v.h != 0; }
 static inline int  lumiv_type(lumiv_t v) { return lumiv_ok(v) ? luminode_type(v.d, v.h) : (int) LUMIN_NONE; }
 static inline bool lumiv_is_str(lumiv_t v)  { return lumiv_type(v) == LUMIN_STRING; }
 static inline bool lumiv_is_obj(lumiv_t v)  { return lumiv_type(v) == LUMIN_OBJECT; }
+/* A `points` array the parser packed (luminode_pack_points): its pair count, else 0; the pairs are luminode_packed_pair()'s. */
+static inline unsigned lumiv_packed_len(lumiv_t v) { return lumiv_ok(v) && luminode_packed(v.d, v.h) ? luminode_packed_len(v.d, v.h) : 0u; }
 static inline bool lumiv_is_arr(lumiv_t v)  { return lumiv_type(v) == LUMIN_ARRAY; }
 static inline bool lumiv_is_true(lumiv_t v) { return lumiv_type(v) == LUMIN_TRUE; }
 static inline bool lumiv_is_bool(lumiv_t v) { int t = lumiv_type(v); return t == LUMIN_TRUE || t == LUMIN_FALSE; }

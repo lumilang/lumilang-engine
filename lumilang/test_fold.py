@@ -80,6 +80,17 @@ def main():
     ts.check(bad is not None and bad == draw("gone", group([box(expr("nosuch"), 50, 20, 20)]), {}),
              "an expression that does not compile draws other than an unresolved name")
 
+    # literal `points` are packed by the parser; one expression item keeps the generic path, and both draw alike
+    rows = [[10, 90], [50, 10], [90.5, 90], [30.25, 60]]
+    rows_x = [[10, 90], [{"expr": "50"}, 10], [90.5, 90], [30.25, 60]]
+    for kind, wrap in (("shape", lambda p: group([p])),
+                       ("widget", lambda p: {"lumilang": 1, "id": "pts", "classes": {"fl": {"fill_color": "accent"}},
+                                             "root": {"type": "box", "width": "fill", "height": "fill", "children": [p]}})):
+        poly = {"type": "polygon", "class": "ink" if kind == "shape" else "fl", "width": "60%", "height": "60%", "at": [50, 50]}
+        one = draw(f"pts-{kind}", wrap(dict(poly, points=rows)), {})
+        two = draw(f"pts-{kind}-x", wrap(dict(poly, points=rows_x)), {})
+        ts.check(one is not None and one == two, f"literal points in a {kind} draw other than the same points with one expression")
+
     print(f"test_fold: {len(ts.FAILS)} failure(s)" if ts.FAILS else "test_fold: ok")
     return 1 if ts.FAILS else 0
 

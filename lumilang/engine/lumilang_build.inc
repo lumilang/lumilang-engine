@@ -512,6 +512,7 @@ static unsigned line_pt_expand_count(lumiv_t pts)
 static unsigned line_points_needed(ctx_t *c, lumiv_t node, bool closed)
 {
     lumiv_t pts = P(c, node, LUMIK_POINTS);
+    if (lumiv_packed_len(pts)) return LV_MIN(lumiv_packed_len(pts), LUMILANG_POINTS_MAX_EXPANDED);
     if (lumiv_ok(pts) || closed) {
         return lumiv_is_arr(pts) ? line_pt_expand_count(pts) : 0;
     }
@@ -548,8 +549,9 @@ static unsigned line_points_needed(ctx_t *c, lumiv_t node, bool closed)
 static line_draw_t *line_draw_alloc(ctx_t *c, lumiv_t node, lv_obj_t *o, bool closed)
 {
     unsigned n_alloc = line_points_needed(c, node, closed);
-    bool projects = closed || lumiv_ok(P(c, node, LUMIK_POINTS));
-    size_t per_point = sizeof(lv_point_precise_t) + (projects ? 2 * sizeof(float) : 0);
+    lumiv_t pts = P(c, node, LUMIK_POINTS);
+    bool projects = closed || lumiv_ok(pts), packed = lumiv_packed_len(pts) > 0;
+    size_t per_point = sizeof(lv_point_precise_t) + (projects && !packed ? 2 * sizeof(float) : 0);
     bool has_ext = !projects || lumiv_ok(P(c, node, LUMIK_MOTION));   /* needle, ticks, route, trend, or a flow */
     size_t tail = (sizeof(line_draw_t) + n_alloc * per_point + 7u) & ~(size_t) 7u;
     line_draw_t *ld = calloc(1, tail + (has_ext ? sizeof(line_ext_t) : 0));
@@ -566,6 +568,10 @@ static line_draw_t *line_draw_alloc(ctx_t *c, lumiv_t node, lv_obj_t *o, bool cl
     ld->repeat_binding = c->in_repeat ? c->repeat_binding : lumiv_none();
     ld->repeat_binding.s = c->fs;   /* the scope a tick reads in, set even outside a repeat */
     ld->repeat_i = (uint8_t) repeat_i_of(c);
+    if (packed) {
+        ld->packed = true;
+        ld->packed_pts = pts;
+    }
     ld->lay_w = ld->lay_h = -1;
     return ld;
 }
@@ -896,7 +902,8 @@ static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
     lumiv_t pts = P(c, node, LUMIK_POINTS);
     /* Expanded (literal entries + every `repeat.count`); a second clamp against
      * n_alloc, so a mismatch truncates a render, never overflows. @req UI-32 */
-    unsigned n = lumiv_is_arr(pts) ? line_pt_expand_count(pts) : 0;
+    unsigned n = lumiv_packed_len(pts) ? LV_MIN(lumiv_packed_len(pts), LUMILANG_POINTS_MAX_EXPANDED)
+               : lumiv_is_arr(pts) ? line_pt_expand_count(pts) : 0;
     if (n > ld->n_alloc) n = ld->n_alloc;
     if (n < 2) {
         LUMILOG(W, 24, "line has fewer than 2 points; nothing to draw");
@@ -905,6 +912,10 @@ static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
     }
 
     build_line_rotate(c, o, node, ld);
+    if (ld->packed) {   /* literal pairs: read in place, nothing to classify or seed */
+        ld->n = (uint8_t) n;
+        return;
+    }
     bool any_tick;
     uint8_t n_dyn = line_pt_classify(c, pts, n, &any_tick);
     if (n_dyn > 0) {

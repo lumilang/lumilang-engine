@@ -72,8 +72,32 @@ static void write_string(out_t *o, const luminode_doc_t *d, uint16_t h)
     out_quoted(o, s ? s : "", s ? len : 0u);
 }
 
+/* A packed pair's coordinate: hundredths as `W` or `W.FF`. */
+static void write_hundredths(out_t *o, unsigned v)
+{
+    char num[12];
+    int n = v % 100u ? snprintf(num, sizeof num, "%u.%02u", v / 100u, v % 100u) : snprintf(num, sizeof num, "%u", v / 100u);
+    out_put(o, num, (size_t) n);
+}
+
+static void write_packed(out_t *o, const luminode_doc_t *d, uint16_t h)
+{
+    out_put(o, "[", 1);
+    for (unsigned k = 0; k < luminode_packed_len(d, h); k++) {
+        uint16_t x, y;
+        luminode_packed_pair(d, h, k, &x, &y);
+        out_put(o, k ? ",[" : "[", k ? 2 : 1);
+        write_hundredths(o, x);
+        out_put(o, ",", 1);
+        write_hundredths(o, y);
+        out_put(o, "]", 1);
+    }
+    out_put(o, "]", 1);
+}
+
 static void write_container(out_t *o, const luminode_doc_t *d, uint16_t h, bool obj)
 {
+    if (!obj && luminode_packed(d, h)) { write_packed(o, d, h); return; }
     out_put(o, obj ? "{" : "[", 1);
     for (uint16_t k = luminode_first(d, h); k; k = luminode_next(d, k)) {
         if (k != luminode_first(d, h)) out_put(o, ",", 1);

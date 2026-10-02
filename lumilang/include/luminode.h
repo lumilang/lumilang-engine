@@ -113,6 +113,7 @@ typedef enum {
 #define LUMINODE_F_ESCAPED  0x10u
 #define LUMINODE_F_KEY_ESC  0x20u
 #define LUMINODE_F_CHILD    0x40u
+#define LUMINODE_F_PACKED   0x80u   /* an LUMIN_ARRAY of [x, y] pairs held as data nodes; payload is the pair count */
 #define LUMINODE_STRING_WORD 9u
 #define LUMINODE_STRING_PX   10u
 #define LUMINODE_STRING_MM   11u
@@ -159,6 +160,11 @@ _Static_assert(sizeof(luminode_t) == 8, "luminode_t must stay compact");
 /* Set by the renderer: whether `{"expr": S}` under `at` is only a number. 0 no; 1 an integer, in *iv; 2 S is a plain
  * decimal, so the span of S is the number. The parser then keeps that one node and not the object around it. */
 extern int (*luminode_fold)(const char *src, unsigned len, int32_t *iv);
+
+/* Set by the renderer: whether a `points` array of [x, y] pairs, each 0-100 with at most two decimals, is kept as
+ * one node plus two pairs per data node, in hundredths, instead of three nodes a pair. The array then reads as
+ * empty to luminode_first(); luminode_packed_pair() and luminode_write() are how it is read. */
+extern bool luminode_pack_points;
 
 /* An object member whose name the schema does not know. Kept so section 10's
  * `ignored_props` can NAME it; a well-formed document produces none. */
@@ -272,6 +278,15 @@ static inline const luminode_t *luminode_at(const luminode_doc_t *d, uint16_t h)
 static inline int luminode_type(const luminode_doc_t *d, uint16_t h)
 { unsigned type = luminode_at(d, h)->meta & LUMINODE_TYPE_MASK;
   return type >= LUMINODE_STRING_WORD ? LUMIN_STRING : (int) type; }
+static inline bool luminode_packed(const luminode_doc_t *d, uint16_t h) { return (luminode_at(d, h)->meta & LUMINODE_F_PACKED) != 0; }
+static inline unsigned luminode_packed_len(const luminode_doc_t *d, uint16_t h) { return luminode_at(d, h)->payload; }
+/* Pair `k` of a packed array, in hundredths: two to a data node, which sit after it in the node array. */
+static inline void luminode_packed_pair(const luminode_doc_t *d, uint16_t h, unsigned k, uint16_t *x, uint16_t *y)
+{
+    const uint16_t *p = (const uint16_t *) luminode_at(d, (uint16_t) (h + 1u + (k >> 1)));
+    *x = p[(k & 1u) * 2u];
+    *y = p[(k & 1u) * 2u + 1u];
+}
 static inline uint16_t luminode_first(const luminode_doc_t *d, uint16_t h)
 { const luminode_t *n = luminode_at(d, h);
   return (n->meta & LUMINODE_F_CHILD) ? (uint16_t) n->payload : 0u; }

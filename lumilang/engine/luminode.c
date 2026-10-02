@@ -467,6 +467,80 @@ static void on_container(luminode_stream_t *b, int obj)
 }
 
 int (*luminode_fold)(const char *src, unsigned len, int32_t *iv);
+bool luminode_pack_points;
+
+/* Node chunks past the one `d->n` ends in: trim() reallocs the last chunk to the nodes in it, and none is not a size. */
+static void drop_chunks(luminode_doc_t *d)
+{
+    while (d->node_chunks > 1 && ((unsigned) (d->node_chunks - 1) << LUMINODE_NODE_SHIFT) >= d->n) free(d->node[--d->node_chunks]);
+}
+
+/* Up to `max` digits of p[at..len) added to *v: how many. */
+static unsigned take_digits(const char *p, unsigned len, unsigned at, unsigned max, unsigned *v)
+{
+    unsigned n = 0;
+    for (; n < max && at + n < len && p[at + n] >= '0' && p[at + n] <= '9'; n++) *v = *v * 10 + (unsigned) (p[at + n] - '0');
+    return n;
+}
+
+/* `W.F` or `W.FF` with W at most 100, in hundredths; else -1. */
+static int decimal_hundredths(const char *p, unsigned len)
+{
+    unsigned whole = 0, frac = 0, a = take_digits(p, len, 0, 3, &whole), b = 0;
+    if (a && a + 2 <= len && p[a] == '.') b = take_digits(p, len, a + 1, 2, &frac);
+    if (!b || a + 1 + b != len || whole > 100) return -1;
+    frac = whole * 100 + frac * (b == 1 ? 10u : 1u);
+    return frac > 10000 ? -1 : (int) frac;
+}
+
+/* A coordinate of a `points` pair in hundredths: an integer 0-100 or a decimal; else -1. */
+static int hundredths(const luminode_doc_t *d, uint16_t h)
+{
+    unsigned len = 0;
+    const char *p = luminode_span(d, h, &len);
+    int32_t v = luminode_int(d, h);
+    if (luminode_at(d, h)->meta == LUMIN_INT) return v >= 0 && v <= 100 ? v * 100 : -1;
+    return p ? decimal_hundredths(p, len) : -1;
+}
+
+/* The pairs of `points` array `arr`, every item a literal [x, y]: how many, or 0 if any item is not one. With `store`
+ * each lands as hundredths in a data node right after `arr`; a pair's three nodes are read before its data node is
+ * written, and a data node is never past the pair it holds, so the writing may overlap what is read. */
+static unsigned pack_pairs(luminode_doc_t *d, uint16_t arr, bool store)
+{
+    unsigned n = 0;
+    for (uint16_t k = luminode_first(d, arr), next; k; k = next, n++) {
+        uint16_t a = luminode_type(d, k) == LUMIN_ARRAY ? luminode_first(d, k) : 0, c = a ? luminode_next(d, a) : 0;
+        int u = c && !luminode_next(d, c) ? hundredths(d, a) : -1, v = u < 0 ? -1 : hundredths(d, c);
+        next = luminode_next(d, k);
+        if (v < 0) return 0;
+        if (store) {
+            uint16_t *w = (uint16_t *) luminode_nd(d, (uint16_t) (arr + 1u + (n >> 1)));
+            if (!(n & 1u)) memset(w, 0, sizeof(luminode_t));
+            w[(n & 1u) * 2u] = (uint16_t) u;
+            w[(n & 1u) * 2u + 1u] = (uint16_t) v;
+        }
+    }
+    return n;
+}
+
+/* `points` closed with every item a literal pair: the pairs become data nodes right after it. */
+static void pack_points(luminode_stream_t *b, const frame_t *f)
+{
+    luminode_doc_t *d = b->doc;
+    if (!luminode_pack_points || f->obj || f->vkey != LUMIK_POINTS || !b->depth || !b->st[b->depth - 1].obj) return;
+    if (b->st[b->depth - 1].vkey == LUMIK_HIT) return;   /* a hit shape's points run -100 to 200 and are read as items */
+    unsigned n = pack_pairs(d, f->h, false);
+    if (!n || n > 0xFFFFu) return;
+    uint16_t old_end = d->n;
+    pack_pairs(d, f->h, true);
+    d->n = (uint16_t) (f->h + 1u + ((n + 1u) >> 1));
+    for (uint16_t h = d->n; h < old_end; h++) memset(luminode_nd(d, h), 0, sizeof(luminode_t));
+    drop_chunks(d);
+    luminode_t *arr = luminode_nd(d, f->h);
+    arr->meta = (uint8_t) ((arr->meta & ~LUMINODE_F_CHILD) | LUMINODE_F_PACKED);
+    arr->payload = n;
+}
 
 /* `{"expr": "S"}` under `at`, closed with nothing else in it, and S a constant: one number node in its place. */
 static void fold_expr(luminode_stream_t *b, const frame_t *f)
@@ -481,6 +555,7 @@ static void fold_expr(luminode_stream_t *b, const frame_t *f)
     o->payload = how == 1 ? (uint32_t) v : s->payload;
     memset(s, 0, sizeof *s);
     b->doc->n--;
+    drop_chunks(b->doc);
 }
 
 static void on_end(luminode_stream_t *b)
@@ -488,6 +563,7 @@ static void on_end(luminode_stream_t *b)
     if (!b->depth || b->have_key) { fail(b, LUMINODE_E_SYNTAX); return; }
     b->depth--;
     fold_expr(b, &b->st[b->depth]);
+    pack_points(b, &b->st[b->depth]);
 }
 
 static void on_key(luminode_stream_t *b, const char *p, unsigned n)

@@ -145,7 +145,12 @@ typedef struct line_draw_s {
     /* The `repeat` instance this line was built in (lumiv_none() outside one):
      * a later tick, resize or patch reads its binding names in that
      * instance's slot. @req UI-51 */
-    lumiv_t repeat_binding;
+    union {
+        lumiv_t repeat_binding;
+        lumiv_t packed_pts;   /* `packed`: the literal pairs are read from this document node, which outlives the line (widgets
+                            * go before the tree, adopt_screen()); such a line has no expressions, so no repeat_binding */
+    };
+    bool packed;
     uint8_t repeat_i;
     /* true: at least one pt_expr entry references `tick`, so line_pt_expr_run()
      * runs the whole line off one per-frame anim rather than a patch entry -
@@ -174,7 +179,7 @@ typedef struct line_draw_s {
  * `polar` bit), in the same block after pt[n_alloc]; NULL unless `projects`. */
 static inline float *line_src(const line_draw_t *ld)
 {
-    return ld->projects ? (float *) (ld->pt + ld->n_alloc) : NULL;
+    return ld->projects && !ld->packed ? (float *) (ld->pt + ld->n_alloc) : NULL;
 }
 
 /* "Half the box's own shorter side" - the same bound `line_polar_point()`'s
@@ -255,7 +260,16 @@ static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
     const float *src = line_src(ld);
     bool moved = false;
     for (int k = 0; k < ld->n; k++) {
-        double a = src[2 * k], b = src[2 * k + 1], x, y;
+        double a, b, x, y;
+        if (ld->packed) {
+            uint16_t u, v;
+            luminode_packed_pair(ld->packed_pts.d, ld->packed_pts.h, (unsigned) k, &u, &v);
+            a = u / 100.0;
+            b = v / 100.0;
+        } else {
+            a = src[2 * k];
+            b = src[2 * k + 1];
+        }
         if (ld->polar >> k & 1u) {
             x = (50.0 + a * cos(b * rad)) * w / 100.0;
             y = (50.0 + a * sin(b * rad)) * h / 100.0;
