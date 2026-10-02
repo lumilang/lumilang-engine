@@ -17,7 +17,7 @@ edit its entry in the same commit.
 - A document goes `luminode` (parse) → `lumilang_scope` (components)
   → `lumilang_build` (widgets) → the patch pass in `lumilang.c` (state to widgets);
   `lumilang_look`, `lumilang_trigger`, `lumilang_motion`, `lumilang_drag` animate what it built;
-  `lumilang_local`, `lumilang_press`, `lumilang_set` and `lumilang_zone` are what a press writes and reaches.
+  `lumilang_local`, `lumilang_press`, `lumilang_set` and `lumilang_zone` are what a press writes and reaches; `lumilang_global` is what the host feeds.
 - `theme/` and `generated/` are separate translation units, pure C that a
   host probe can call; the amalgamation reaches them through headers only.
 - lwjson is fetched (`deps/lwjson.json`, REG-7), never committed; only `luminode.c` calls it.
@@ -83,6 +83,7 @@ edit its entry in the same commit.
 - `lumilang_budget.inc` — what a document costs before it is built and what an over-budget pool does; not building.
 - `lumilang_motion.inc` — eased bindings and animated values (ease slots); not looks.
 - `lumilang_local.inc` — keys the device wrote itself (`s_local`), read before the server's state; not the `set` action or a gesture.
+- `lumilang_global.inc` — keys the host feeds (`s_global`), read where a document declares them in `globals`, and the patch a moved one triggers; not a key a document writes.
 - `lumilang_press.inc` — press ownership: which one gesture a press is (a drag's, a hold's, a tap's) and which nodes answer one; not the drag, the tap or the grab area.
 - `lumilang_set.inc` — the `set` action a tap fires and the `emit` that reports it; not a drag.
 - `lumilang_hit.inc` — a node's `hit` shape: the pieces compiled once into a blob, `LV_EVENT_HIT_TEST` answering from it, the dump's `hit`; not a grab pad (a shaped node takes none).

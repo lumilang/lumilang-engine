@@ -271,6 +271,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     }
     if (record) trig_begin(p->doc_fingerprint);
 
+    global_before_build(lumis_globals(p->scopes), p->doc_fingerprint, record);
     lumiv_t doc = parsed_doc(p);
     s_doc_building = p->doc;
     s_scopes_building = p->scopes;
@@ -339,6 +340,8 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
 static luminode_doc_t *s_doc_owned, *s_state_owned;
 static names_t *s_names_owned;   /* one lifetime with the trees: parsed_t */
 static lumilang_scopes_t *s_scopes_owned;
+/* The globals the document on the glass declares (UI-89). */
+static lumiv_t owned_globals(void) { return lumis_globals(s_scopes_owned); }
 static size_t s_pool_bytes;
 static int s_node_count;
 static uint64_t s_doc_fingerprint;
@@ -1449,6 +1452,7 @@ static esp_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report_t *r
 
 /* Last, in this order: they drive the patch pass defined above; a call to a later part goes through lumilang_internal.h. */
 #include "lumilang_local.inc"
+#include "lumilang_global.inc"
 #include "lumilang_press.inc"
 #include "lumilang_set.inc"
 #include "lumilang_hit.inc"

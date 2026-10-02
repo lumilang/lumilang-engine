@@ -378,6 +378,10 @@ static bool local_active(void);
 #endif
 static void local_clear(void);
 static void local_on_server(const luminode_doc_t *st);
+/* Defined in lumilang_global.inc: a name a document declares in `globals`, read from the host. @req UI-89 */
+static bool global_of(lumiv_t decl, const char *name, unsigned len, lumiv_t *out);
+static bool global_is(lumiv_t decl, const char *name, unsigned len);
+static void global_before_build(lumiv_t decl, uint64_t fp, bool screen);
 /* Defined in lumilang_set.inc. @req UI-57 */
 static void on_set(lv_event_t *e);
 static bool set_report(lv_obj_t *obj, lv_event_code_t code, const char *verb);

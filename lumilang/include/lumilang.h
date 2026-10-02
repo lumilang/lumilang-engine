@@ -491,3 +491,21 @@ esp_err_t lumilang_patch_state(const char *state_json, lumilang_report_t *report
  * For a caller that must know its document is still the one on the glass
  * before patching it. @req CAP-5 */
 uint64_t lumilang_doc_id(void);
+
+/* Global state (SPEC.md "Global state", lumilang-tools globals.json): keys the host feeds, read where a
+ * document declares them in `globals`. UI task only. A set only stores; false: refused and logged. @req UI-89 */
+bool lumilang_global_set_num(const char *key, double v);
+bool lumilang_global_set_str(const char *key, const char *s);
+bool lumilang_global_clear(const char *key);
+/* 0: nothing wanted moved; 1: patched in place; 2: a rebuild is queued. */
+int  lumilang_global_apply(void);
+/* The document on the glass declares `key`: the host feeds only what this says. */
+bool lumilang_global_wanted(const char *key);
+/* Called on the UI task when the wanted set changes, before the build that changed it reads a
+ * value, so a host feeding from it is read by that build. */
+void lumilang_global_on_want(void (*cb)(void));
+/* A harness's globals as one JSON object, each member set (null clears); how many were taken,
+ * -1 when it is not an object. Then lumilang_global_apply(), as after any set. */
+int  lumilang_global_set_json(const char *json);
+/* Test-only: patches lumilang_global_apply() made, and the keys registered. */
+int  lumilang_global_debug(int *n_keys);

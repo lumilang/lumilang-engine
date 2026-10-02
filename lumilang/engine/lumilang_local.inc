@@ -86,9 +86,13 @@ static local_t *local_room(void)
     return &s_local[s_n_local - 1];
 }
 
-/* False when the key is too long or every slot is a finger's: the write is dropped. */
+/* False when the key is too long, every slot is a finger's or it names a global: the write is dropped. */
 static bool local_put(const char *key, unsigned klen, const char *lit, bool held)
 {
+    if (global_is(owned_globals(), key, klen)) {
+        LUMILOG(W, 107, "'%.*s' is a global: the host writes it, a document only reads it", (int) klen, key);
+        return false;
+    }
     local_t *l = local_find(key, klen);
     if (!l) {
         l = klen < LUMILANG_LOCAL_KEY ? local_room() : NULL;

@@ -36,6 +36,7 @@ typedef struct lumilang_scopes_s {
     uint16_t n, text, n_x, cap_x;
     bool rewrites;
     uint32_t names;               /* the arena bytes the names its scopes compose take */
+    lumiv_t globals;                 /* the document's `globals`: the host keys it reads (UI-89) */
     lumis_xtab_t *x;                 /* each expression its own block: an eval in flight holds a pointer across a compile */
     lumilang_scope_t s[];
 } lumilang_scopes_t;
@@ -225,10 +226,16 @@ static lumiv_t lumiv_get_name2(lumiv_t obj, const char *pre, unsigned plen, cons
     return lumiv_none();
 }
 
+/* The document's `globals` (UI-89). */
+static lumiv_t lumis_globals(const lumilang_scopes_t *t) { return t ? t->globals : lumiv_none(); }
+
 /* THE reader of a state key: `name` read in scope `s` (a `/k`, `.k` or `local` name
- * takes the document's), as the written-out key: the device's own value, then the server's. */
+ * takes the document's), as the written-out key: the device's own value, then the server's.
+ * A declared global is neither, and never scoped: the host's (lumilang_global.inc). */
 static lumiv_t lumis_state(lumiv_t state, const lumilang_scopes_t *t, uint16_t s, const char *name, unsigned len, bool local)
 {
+    lumiv_t g;
+    if (global_of(lumis_globals(t), name, len, &g)) return g;
     s = lumis_name(t, LUMIS_INDEX(s), &name, &len, false, local);
     unsigned plen;
     const char *pre = lumis_prefix(t, s, &plen);
@@ -253,7 +260,7 @@ static bool lumis_state_num(lumiv_t state, const lumilang_scopes_t *t, uint16_t 
 {
     lumiv_t n = lumiv_none();
 #ifndef LUMILANG_READ_TRACE
-    bool memo = pm && lumiv_ok(state) && !local_active();
+    bool memo = pm && lumiv_ok(state) && !local_active() && !global_is(lumis_globals(t), name, len);   /* the memo holds a state node */
     if (memo && pm->ss == state.d->serial && pm->loc == local) {
         n = pm->sh ? lumiv_of(state.d, pm->sh) : lumiv_none();
     } else
@@ -627,7 +634,8 @@ static int lumis_build(const luminode_doc_t *d, lumilang_scopes_t **t)
     lumilang_scopes_t *blk = b.err ? NULL : malloc(text + b.used);
     if (blk) {
         *blk = (lumilang_scopes_t) { .n = (uint16_t) b.n, .text = (uint16_t) text, .rewrites = lumiv_ok(b.comps),
-                                  .names = (uint32_t) b.names };
+                                  .names = (uint32_t) b.names,
+                                  .globals = lumiv_is_obj(doc) ? lumiv_get(doc, LUMIK_GLOBALS) : lumiv_none() };
         memcpy(blk->s, b.s, b.n * sizeof *b.s);
         if (b.used) memcpy((char *) blk + text, b.pre, b.used);
         *t = blk;
