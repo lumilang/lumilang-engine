@@ -504,9 +504,22 @@ static int decimal_hundredths(const char *p, unsigned len)
     return frac > 10000 ? -1 : (int) frac;
 }
 
+/* An LUMIN_NUMBER read as a coordinate of a `points` pair holds its value in hundredths, not a pool offset, until the
+ * array closes: packed, the pool never sees it; not packed, unpend() writes the text it was read as. Bit 15: it was
+ * written with one decimal. The flag exists only between the number and its array's close. */
+#define LUMINODE_F_PENDING LUMINODE_F_ESCAPED
+#define PENDING_ONE     0x8000u
+#define PENDING_VALUE   0x3FFFu
+
+static bool pending(const luminode_t *n)
+{
+    return (luminode_mt(n) & (LUMINODE_TYPE_MASK | LUMINODE_F_PENDING)) == (LUMIN_NUMBER | LUMINODE_F_PENDING);
+}
+
 /* A coordinate of a `points` pair in hundredths: an integer 0-100 or a decimal; else -1. */
 static int hundredths(const luminode_doc_t *d, uint16_t h)
 {
+    if (pending(luminode_at(d, h))) return luminode_at(d, h)->pl & PENDING_VALUE;
     unsigned len = 0;
     const char *p = luminode_span(d, h, &len);
     int32_t v = luminode_int(d, h);
@@ -530,6 +543,36 @@ static unsigned pack_pairs(luminode_doc_t *d, uint16_t arr, bool store)
     return n;
 }
 
+/* Whether a number read now is a coordinate of a `points` pair that pack_points() may pack. */
+static bool in_packable_pair(const luminode_stream_t *b)
+{
+    if (!luminode_pack_points || b->depth < 3) return false;
+    const frame_t *pair = &b->st[b->depth - 1], *arr = &b->st[b->depth - 2], *obj = &b->st[b->depth - 3];
+    return !pair->obj && !arr->obj && arr->vkey == LUMIK_POINTS && obj->obj && obj->vkey != LUMIK_HIT;
+}
+
+/* The pending numbers of array `arr` (it did not pack), written to the pool as the text they were read as. They sit
+ * only directly in its pairs: an item's own subtree may hold a packed array, whose data nodes are not numbers. */
+static void unpend(luminode_stream_t *b, uint16_t arr)
+{
+    luminode_doc_t *d = b->doc;
+    for (uint16_t k = luminode_first(d, arr); k; k = luminode_next(d, k)) {
+        for (uint16_t h = luminode_type(d, k) == LUMIN_ARRAY ? luminode_first(d, k) : 0; h; h = luminode_next(d, h)) {
+            luminode_t *n = luminode_nd(d, h);
+            if (!pending(n)) continue;
+            unsigned v = n->pl & PENDING_VALUE;
+            char s[8];   /* at most "100.00" */
+            int len = n->pl & PENDING_ONE ? snprintf(s, sizeof s, "%u.%u", v / 100u, v % 100u / 10u)
+                                          : snprintf(s, sizeof s, "%u.%02u", v / 100u, v % 100u);
+            uint16_t off;
+            if (!pool_ref(b, s, (unsigned) len, &off)) return;
+            n = luminode_nd(d, h);
+            luminode_set_mt(n, luminode_mt(n) & ~LUMINODE_F_PENDING);
+            n->pl = off;
+        }
+    }
+}
+
 /* `points` closed with every item a literal pair: the pairs become words of data nodes right after it. */
 static void pack_points(luminode_stream_t *b, const frame_t *f)
 {
@@ -537,7 +580,7 @@ static void pack_points(luminode_stream_t *b, const frame_t *f)
     if (!luminode_pack_points || f->obj || f->vkey != LUMIK_POINTS || !b->depth || !b->st[b->depth - 1].obj) return;
     if (b->st[b->depth - 1].vkey == LUMIK_HIT) return;   /* a hit shape's points run -100 to 200 and are read as items */
     unsigned n = pack_pairs(d, f->h, false);
-    if (!n) return;
+    if (!n) { unpend(b, f->h); return; }
     uint16_t old_end = d->n;
     pack_pairs(d, f->h, true);
     d->n = (uint16_t) (f->h + 1u + n);
@@ -615,7 +658,10 @@ static void on_number(luminode_stream_t *b, const char *p, unsigned n)
     if (!number_ok(p, n)) { fail_at(b, LUMINODE_E_SYNTAX, along(b->at, -(long) n)); return; }
     uint16_t h = value_begin(b);
     if (!h) return;
+    int c;
     if (int_of_span(p, n, &v)) value_set(b, h, LUMIN_INT, (uint32_t) v);
+    else if (in_packable_pair(b) && (c = decimal_hundredths(p, n)) >= 0)
+        value_set(b, h, LUMIN_NUMBER | LUMINODE_F_PENDING, (uint32_t) c | (p[n - 2] == '.' ? PENDING_ONE : 0u));
     else if (pool_ref(b, p, n, &off)) value_set(b, h, LUMIN_NUMBER, off);
 }
 
