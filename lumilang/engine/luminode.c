@@ -275,6 +275,7 @@ size_t (*luminode_heap_reclaim)(size_t need);
 
 bool luminode_heap_room(size_t n)
 {
+    /* Wi-Fi, TLS and LVGL keep their reserve: short of memory, the parse is refused, not them. @req DEV-24 */
     size_t want = n < SIZE_MAX - LUMINODE_HEAP_RESERVE ? n + LUMINODE_HEAP_RESERVE : SIZE_MAX;
     size_t free_now = luminode_heap_free();
     if (free_now >= want) return true;
