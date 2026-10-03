@@ -1,5 +1,5 @@
 /*
- * luminode — a lumilang document as a flat array of 6-byte typed nodes over an
+ * luminode — a lumilang document as a flat array of 4-byte typed nodes over an
  * owned compact string pool, with every key and every closed-vocabulary value
  * already resolved to an integer.
  *
@@ -62,9 +62,8 @@
  *
  * COMPACT STRING POOL
  *
- * A string is an offset and length into the owned pool, one copy per
- * distinct span. A word, a length in mm or %, and a `#rrggbb` colour are
- * held in the node's payload and take no pool bytes at all.
+ * A string is an offset into the owned pool, one C string per distinct span.
+ * A word, a length in mm or %, and a `#rrggbb` colour are held in the node.
  * Escaped input is flagged and its raw span is not decoded.
  * Copy accessors decode strings and escaped unknown keys into caller output.
  *
@@ -83,7 +82,7 @@
  *
  *   - the pool is at most LUMINODE_MAX_POOL bytes, so an offset is 16 bits; the
  *     text has no limit, because it is never held
- *   - a document is at most LUMINODE_MAX_NODES values, so a handle is 16 bits
+ *   - a document is at most LUMINODE_MAX_NODES nodes, so a handle is 16 bits
  *   - nesting is at most LUMINODE_MAX_DEPTH, the parser's fixed stack
  *   - a number literal is at most LUMINODE_MAX_NUMBER characters
  *
@@ -110,10 +109,11 @@ typedef enum {
 } luminode_type_t;
 
 #define LUMINODE_TYPE_MASK  0x0fu
-#define LUMINODE_F_ESCAPED  0x10u
+#define LUMINODE_F_ESCAPED  0x10u   /* on an LUMIN_STRING */
+#define LUMINODE_F_PACKED   0x10u   /* on an LUMIN_ARRAY: [x, y] pairs held one a node after it */
 #define LUMINODE_F_KEY_ESC  0x20u
 #define LUMINODE_F_LAST     0x40u   /* the last of its siblings (and a top-level value): luminode_next() is 0 */
-#define LUMINODE_F_PACKED   0x80u   /* an LUMIN_ARRAY of [x, y] pairs held as data nodes; its count is the pair count */
+#define LUMINODE_F_WIDE     0x80u   /* a value past 16 bits: the next node's payload is its high half */
 #define LUMINODE_STRING_WORD 9u
 #define LUMINODE_STRING_PX   10u
 #define LUMINODE_STRING_MM   11u
@@ -128,34 +128,29 @@ _Static_assert(LUMILANG_N_SYNTAXES == 4 && LUMIVV_PX + 3 == LUMIVV_HEX,
 #define LUMINODE_MAX_DEPTH  32
 #define LUMINODE_MAX_NUMBER 128u   /* LwJSON buffers a number whole */
 
-/* Six bytes, two-byte aligned, nodes in preorder (index 0 the sentinel, the root 1), by `meta & LUMINODE_TYPE_MASK`:
+/* Four bytes, two-byte aligned, nodes in preorder (index 0 the sentinel, the root 1), by `meta & LUMINODE_TYPE_MASK`:
  *
  *   LUMIN_NULL/FALSE/TRUE    payload 0
- *   LUMIN_INT                payload = the int32 value
- *   LUMIN_NUMBER             payload = pool offset | length << 16
- *   LUMIN_STRING             payload = pool offset | length << 16, the raw span
- *                         between the quotes; LUMINODE_F_ESCAPED if it has a `\`
- *   LUMINODE_STRING_WORD     payload = LUMIVV_* id; no pool bytes
- *   LUMINODE_STRING_MM       payload = thousandths of a mm (<= 3 decimals, int32)
+ *   LUMIN_INT                payload = int16; LUMINODE_F_WIDE: the low half, the next node's payload the high
+ *   LUMIN_NUMBER, LUMIN_STRING  payload = pool offset of the raw span; LUMINODE_F_ESCAPED if a string has a `\`
+ *   LUMINODE_STRING_WORD     payload = LUMIVV_* id
+ *   LUMINODE_STRING_MM       payload = thousandths of a mm (<= 3 decimals), wide past 65535
  *   LUMINODE_STRING_MM_SPAN  as LUMIN_STRING: millimetres past three decimals
  *   LUMINODE_STRING_PCT      payload = the percentage, 1..100
- *   LUMINODE_STRING_HEX      payload = 0xRRGGBB
+ *   LUMINODE_STRING_HEX      payload = 0xRRGGBB, wide past 0xFFFF
  *   LUMINODE_STRING_PX       as LUMIN_STRING: a bare integer string
- *   LUMIN_ARRAY/LUMIN_OBJECT    payload = children | subtree size << 16: the first child is the next node, the next
- *                         sibling of any node is `size` nodes on (1 for a leaf), LUMINODE_F_LAST marks the last
+ *   LUMIN_ARRAY/LUMIN_OBJECT    payload = subtree size: the first child is the next node, the next sibling of any
+ *                         node is `size` nodes on (1 for a leaf, 2 for a wide one), LUMINODE_F_LAST marks the last;
+ *                         a packed array's pairs follow it, one a node, x in `km` and y in the payload
  *
  * `key` the member's LUMIK_* id, LUMIK_NONE for an array element, LUMIK_UNKNOWN with a `unknown[]` entry (sorted
- * by node) naming it; LUMINODE_F_KEY_ESC when the member name has a `\`. A
- * value is classified under its member's key, an array element under its
- * array's. The pool holds each distinct span once, NUL-terminated. The fields are
- * 16-bit halves so no access is unaligned on a target that forbids it. */
+ * by node) naming it; LUMINODE_F_KEY_ESC when the member name has a `\`. A value is classified under its
+ * member's key, an element under its array's. 16-bit fields: no unaligned access. */
 typedef struct {
-    uint16_t lo, hi;   /* payload: int32, {pool offset,length}, LUMIVV_*, or {children, size} */
     uint16_t km;       /* key, then type plus LUMINODE_F_* in the high byte */
+    uint16_t pl;       /* payload: int16, pool offset, LUMIVV_*, or subtree size */
 } luminode_t;
-_Static_assert(sizeof(luminode_t) == 6, "luminode_t must stay compact");
-static inline uint32_t luminode_pl(const luminode_t *n) { return n->lo | (uint32_t) n->hi << 16; }
-static inline void luminode_set_pl(luminode_t *n, uint32_t v) { n->lo = (uint16_t) v; n->hi = (uint16_t) (v >> 16); }
+_Static_assert(sizeof(luminode_t) == 4, "luminode_t must stay compact");
 static inline unsigned luminode_mt(const luminode_t *n) { return n->km >> 8; }
 static inline unsigned luminode_ky(const luminode_t *n) { return n->km & 0xFFu; }
 static inline void luminode_set_mt(luminode_t *n, unsigned m) { n->km = (uint16_t) ((n->km & 0xFFu) | m << 8); }
@@ -183,7 +178,7 @@ typedef struct luminode_doc luminode_doc_t;
  * streamed document is never held twice. A pool string never crosses a chunk:
  * a pointer into the pool is a NUL-terminated C string. */
 #ifndef LUMINODE_NODE_SHIFT
-#define LUMINODE_NODE_SHIFT 5                        /* 32 nodes, 192 B: measured against 64 and 128, it has the lowest parse peak */
+#define LUMINODE_NODE_SHIFT 5                        /* 32 nodes, 128 B: measured against 64 and 128, it has the lowest parse peak */
 #endif
 #ifndef LUMINODE_POOL_SHIFT
 #define LUMINODE_POOL_SHIFT 8                        /* 256 pool bytes */
@@ -283,17 +278,20 @@ static inline unsigned luminode_meta(const luminode_doc_t *d, uint16_t h) { retu
 static inline int luminode_type(const luminode_doc_t *d, uint16_t h)
 { unsigned type = luminode_meta(d, h) & LUMINODE_TYPE_MASK;
   return type >= LUMINODE_STRING_WORD ? LUMIN_STRING : (int) type; }
-static inline bool luminode_packed(const luminode_doc_t *d, uint16_t h) { return (luminode_meta(d, h) & LUMINODE_F_PACKED) != 0; }
+static inline bool luminode_packed(const luminode_doc_t *d, uint16_t h)
+{ return (luminode_meta(d, h) & (LUMINODE_TYPE_MASK | LUMINODE_F_PACKED)) == (LUMIN_ARRAY | LUMINODE_F_PACKED); }
 static inline bool luminode_container(unsigned meta) { unsigned t = meta & LUMINODE_TYPE_MASK; return t == LUMIN_ARRAY || t == LUMIN_OBJECT; }
-/* A packed array's pair count; its data nodes sit after it, 4 bytes a pair run on through the nodes' 16-bit words. */
-static inline unsigned luminode_packed_len(const luminode_doc_t *d, uint16_t h) { return luminode_pl(luminode_at(d, h)) & 0xFFFFu; }
-static inline uint16_t luminode_packed_word(const luminode_doc_t *d, uint16_t h, unsigned w)
-{ const luminode_t *n = luminode_at(d, (uint16_t) (h + 1u + w / 3u)); return w % 3u == 0 ? n->lo : w % 3u == 1 ? n->hi : n->km; }
+/* A packed array's pair count: the nodes after it, one a pair. */
+static inline unsigned luminode_packed_len(const luminode_doc_t *d, uint16_t h) { return luminode_at(d, h)->pl - 1u; }
+/* The node after `h` in preorder, past a packed array's pairs and a wide value's high half, which are not nodes. */
+static inline uint16_t luminode_step(const luminode_doc_t *d, uint16_t h)
+{ return (uint16_t) (h + (luminode_packed(d, h) ? luminode_at(d, h)->pl : luminode_meta(d, h) & LUMINODE_F_WIDE ? 2u : 1u)); }
 /* Pair `k` of a packed array, in hundredths. */
 static inline void luminode_packed_pair(const luminode_doc_t *d, uint16_t h, unsigned k, uint16_t *x, uint16_t *y)
 {
-    *x = luminode_packed_word(d, h, 2u * k);
-    *y = luminode_packed_word(d, h, 2u * k + 1u);
+    const luminode_t *n = luminode_at(d, (uint16_t) (h + 1u + k));
+    *x = n->km;
+    *y = n->pl;
 }
 /* The first child of a container, 0 for none or for a packed array; the next sibling, 0 after the last. Out of line:
  * they run at every step of every walk, and inlined they were a third of the change in lumilang.c's size. */
@@ -303,7 +301,7 @@ static inline int luminode_key(const luminode_doc_t *d, uint16_t h)
 { return (int) luminode_ky(luminode_at(d, h)); }
 static inline int luminode_vocab(const luminode_doc_t *d, uint16_t h)
 { unsigned type = luminode_meta(d, h) & LUMINODE_TYPE_MASK;
-  if (type == LUMINODE_STRING_WORD) return (int) luminode_pl(luminode_at(d, h));
+  if (type == LUMINODE_STRING_WORD) return (int) luminode_at(d, h)->pl;
   if (type == LUMINODE_STRING_PX) return LUMIVV_PX;
   if (type == LUMINODE_STRING_MM || type == LUMINODE_STRING_MM_SPAN) return LUMIVV_MM;
   if (type == LUMINODE_STRING_PCT) return LUMIVV_PCT;
@@ -315,9 +313,10 @@ static inline bool luminode_is_value(const luminode_doc_t *d, uint16_t h)
 { unsigned type = luminode_meta(d, h) & LUMINODE_TYPE_MASK;
   return type == LUMINODE_STRING_MM || type == LUMINODE_STRING_PCT || type == LUMINODE_STRING_HEX; }
 static inline unsigned luminode_flags(const luminode_doc_t *d, uint16_t h)
-{ return luminode_meta(d, h) & (LUMINODE_F_ESCAPED | LUMINODE_F_KEY_ESC); }
-static inline int32_t luminode_int(const luminode_doc_t *d, uint16_t h)
-{ return (int32_t) luminode_pl(luminode_at(d, h)); }
+{ unsigned m = luminode_meta(d, h);
+  return m & ((m & LUMINODE_TYPE_MASK) == LUMIN_STRING ? LUMINODE_F_ESCAPED | LUMINODE_F_KEY_ESC : LUMINODE_F_KEY_ESC); }
+/* An LUMIN_INT, or a value luminode_is_value() says is held in the node. */
+int32_t luminode_int(const luminode_doc_t *d, uint16_t h);
 
 /* The raw span. NULL for a value held in the node (luminode_is_value()). For a
  * string this is the input between the quotes, undecoded, stored once in the
