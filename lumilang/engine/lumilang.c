@@ -1298,7 +1298,10 @@ static void recolour_tree(lv_obj_t *o, const recolour_t *r)
     line_draw_t *ld = line_draw_of(o);
     shapes_t *g = shapes_of(o);
     bool moved = ld && (recolour(r, &ld->color) | recolour(r, &ld->fill_color));
-    for (uint16_t i = 0; g && i < g->n_st; i++) moved |= recolour(r, &g->st[i].color) | recolour(r, &g->st[i].fill);
+    for (uint16_t i = 0; g && i < g->n_st; i++) {
+        shape_st_t *s = &g->st[i];
+        moved |= s->flags & ST_BOX ? recolour(r, &s->b.bg) | recolour(r, &s->b.border) : recolour(r, &s->l.color) | recolour(r, &s->l.fill);
+    }
     for (uint16_t i = 0; g && i < g->n_dyn; i++) {
         shape_t *sh = &g->dyn[i];
         moved |= recolour(r, &sh->paint.bg) | recolour(r, &sh->paint.grad) | recolour(r, &sh->paint.border);
