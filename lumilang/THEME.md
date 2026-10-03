@@ -6,8 +6,8 @@ This is the design language display-fleet's panel implements behind its
 contract - what its twenty colour tokens mean and how it derives them. Another
 firmware may publish other tokens; a document written against this one is
 checked with `lumilangcheck` and renders with these. The numbers are
-`theme.json`, derived by `theme.py` on a host and `panel/main/theme/` on the
-panel; `python3 lumilang/theme_contract.py check` holds the firmware to the
+`theme.json`, derived by `theme.py` on a host, `panel/main/theme/` on the
+panel and lumilang-tools' `@lumilang/theme` in a browser; `python3 lumilang/theme_contract.py check` holds the firmware to the
 contract.
 
 The tokens are `SPEC.md`'s table. The first seven are neutrals: `bg` the page; `surface_1..3` cards, each a

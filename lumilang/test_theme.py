@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # @req UI-11
 # @req UI-61
+# @req UI-46
 """
 The two derivations have to agree, so this compiles one and runs the other.
 
@@ -19,6 +20,7 @@ actually show is a figure about nothing.
     python3 lumilang/test_theme.py
 """
 
+import itertools
 import json
 import shutil
 import subprocess
@@ -126,22 +128,36 @@ class TestSameAnswer(unittest.TestCase):
                                   + "\n".join(bad[:40]))
         self.assertGreater(n, 200)
 
+    def given_disagree(self, direction, seed, mode, given):
+        """The C's answer to a server's colours, and each token or walk where theme.py's differs."""
+        c = run(self.exe, direction, seed, mode, "colour", given=given)
+        tok, meta = T.derive(direction, "" if seed == "-" else seed, mode, "colour",
+                             given={k: T.unhex(v) for k, v in given.items()})
+        at = f"{direction}/{mode}/{seed}"
+        bad = [f"{at} {k}: C {c[k]} != py {T.hexs(tok[k])}" for k in T.DATA["tokens"] if c[k] != T.hexs(tok[k])]
+        if c["walked"] != meta.get("walked", {}):
+            bad.append(f"{at} walked: C {c['walked']} != py {meta.get('walked')}")
+        return c, bad
+
     def test_given_colours(self):
         """UI-61: the same tokens, and the same walks, from a server's colours."""
         bad = []
         for direction in ("hearth", "lumen", "enamel"):
             for mode, given in GIVEN:
                 for seed in ("-", "#03a9f4"):
-                    c = run(self.exe, direction, seed, mode, "colour", given=given)
-                    rgb = {k: T.unhex(v) for k, v in given.items()}
-                    tok, meta = T.derive(direction, "" if seed == "-" else seed, mode, "colour",
-                                         given=rgb)
-                    py = {k: T.hexs(tok[k]) for k in T.DATA["tokens"]}
-                    bad += [f"{direction}/{mode}/{seed} {k}: C {c[k]} != py {py[k]}"
-                            for k in T.DATA["tokens"] if c[k] != py[k]]
-                    if c["walked"] != meta.get("walked", {}):
-                        bad.append(f"{direction}/{mode}/{seed} walked: C {c['walked']} != py {meta.get('walked')}")
+                    bad += self.given_disagree(direction, seed, mode, given)[1]
         self.assertEqual(bad, [], "\n".join(bad[:40]))
+
+    def test_a_theme_in_another_direction_is_taken_unwalked(self):
+        """UI-46: lumilang-theme sends a theme in another direction than the panel's as all its
+        colours; a panel in any direction shows them as given, walking none."""
+        dirs, bad = list(T.DATA["directions"]), []
+        for theme, mode, seed, panel in itertools.product(dirs, ("dark", "light"), ("#c9743a", "#808080", "#ffff00"), dirs):
+            sent = {k: T.hexs(v) for k, v in T.derive(theme, seed, mode)[0].items()}
+            c, diff = self.given_disagree(panel, seed, mode, sent)
+            moved = {k: c[k] for k in sent if c[k] != sent[k]}
+            bad += diff + ([f"{theme}/{mode}/{seed} on {panel}: {moved} {c['walked']}"] if moved or c["walked"] else [])
+        self.assertFalse(bad, "\n".join(bad[:40]))
 
     def test_given_colours_hold_the_floors(self):
         """A walked colour clears its floors, a grey stays grey, night ignores them."""
