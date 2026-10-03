@@ -104,6 +104,23 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
   runs every `--check` in one command and refuses if the index drifts from
   the directories on disk.
 
+## Words: ingredient, recipe, cookbook
+
+One meaning each, here, in the docs and in the MCP guide (full text:
+`requirements/UI-86.md`, `## definitions`).
+
+- **Ingredient**: one reusable building block a generator function draws,
+  such as a sky, a house, a flow line or a status card. Its card gives typed
+  parameters, the state keys that drive it, its fragment, its renders on
+  five boards, its cost and a counterexample.
+- **Recipe**: a worked solution to one user goal, such as "an energy house
+  with flows". It gives the ingredients and their layout, the state-key
+  conventions, the steps, the variants, the pitfalls with their fixes, the
+  budget and the renders. It composes ingredients and is followed end to end.
+- **Cookbook**: the rules every recipe obeys (each with its why and its
+  number), the ingredient cards and the recipes, generated from the scene
+  library and checked against it (UI-86).
+
 ## Verifying (plain python3 plus node for lumilangcheck; a tinylab suffices)
 
     npm ci --prefix ..                                                 # once, for lumilangcheck
