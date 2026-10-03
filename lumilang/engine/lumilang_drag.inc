@@ -30,6 +30,12 @@ static drag_live_t s_drag;
  * it by bubbling, and the drag's claim silences `tap`'s click and hold (press_answer). @req UI-57 */
 static struct { lv_obj_t *tap, *target; } s_ho;
 static char s_drag_anim_var;   /* the release sweep's lv_anim var */
+static lumilang_drag_probe_t s_drag_probe;   /* @req UI-90 */
+
+void lumilang_set_drag_probe(lumilang_drag_probe_t probe)
+{
+    s_drag_probe = probe;
+}
 
 /* The `dragging` interaction state (#887), LVGL's first user state: on the
  * drag node and everything in it while the finger moves it, so a thumb's own
@@ -213,10 +219,17 @@ static void drag_anchor(const drag_pt_t *f)
 static void drag_track(void)
 {
     drag_pt_t f = drag_point(s_drag.obj);
-    for (int k = 0; k < s_drag.n; k++) s_drag.v[k] = drag_value_at(k, &f);
+    bool moved = false;
+    for (int k = 0; k < s_drag.n; k++) {
+        double v = drag_value_at(k, &f);
+        moved |= v != s_drag.v[k];
+        s_drag.v[k] = v;
+    }
     drag_anchor(&f);
     if (!s_drag.live) return;
+    if (s_drag_probe) s_drag_probe(false, false);
     drag_write(true);
+    if (s_drag_probe) s_drag_probe(true, moved);
     uint32_t now = lv_tick_get();
     if (now - s_drag.emitted_ms < 250) return;
     lumiv_t node = lumiv_at_scope(s_doc_owned, s_drag.node, s_drag.fs);

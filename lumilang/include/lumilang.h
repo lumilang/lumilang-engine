@@ -49,6 +49,12 @@ typedef struct {
  * runtime points it nowhere. */
 typedef void (*lumilang_emit_cb_t)(const char *verb, const char *from);
 void lumilang_set_emit_cb(lumilang_emit_cb_t cb);
+/* Called on the LVGL task around a live drag's write of its values: `after`
+ * false just before it, true just after it with `moved` saying whether a value
+ * changed. The board's touch instrument times the write and the move's way to
+ * the glass from it; NULL, the default, costs one compare. @req UI-90 */
+typedef void (*lumilang_drag_probe_t)(bool after, bool moved);
+void lumilang_set_drag_probe(lumilang_drag_probe_t probe);
 #if LUMILANG_DEBUG_HOOKS
 /* Called each time a screen has been built; NULL unless a module PANEL_DEBUG_MODULES links sets it. Internal
  * builds only (LUMILANG_DEBUG_HOOKS, beside tools/lumilangdump): a shipped image has neither. @req WEB-22 */
