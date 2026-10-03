@@ -210,23 +210,32 @@ typedef enum {
 /* A document read in pieces, as they arrive - an MQTT message, a writer's
  * buffer - with no copy of the text held, so its length is not limited. Its
  * tree is bounded by the format (LUMINODE_MAX_NODES, LUMINODE_MAX_POOL) and by
- * memory: a chunk that would leave less than LUMINODE_HEAP_RESERVE of internal
- * RAM free is refused (LUMINODE_E_NOMEM), and a refusal frees everything built.
- * @req CAP-6 */
+ * memory: a chunk luminode_mem() has no room for is refused (LUMINODE_E_NOMEM), and
+ * a refusal frees everything built. @req CAP-6 */
 typedef struct luminode_stream luminode_stream_t;
 
 /* What stays free for WiFi, TLS and LVGL: mbedtls_ssl_setup()'s internal
  * DRAM, measured at 23,384 B (DEV-14; research/mbedtls-psram-flag-and-dynbuf.md),
  * the dip the manifest watch's handshake takes every minute. plug.h's
- * PLUG_HEAP_RESERVE is the same figure (plug_doc.c holds them equal). */
+ * PLUG_HEAP_RESERVE is the same figure (plug_doc.c holds them equal). PSRAM
+ * keeps the same figure free for TLS records and images. */
 #define LUMINODE_HEAP_RESERVE 23384u
 /* Internal RAM free now; a test may point it elsewhere. */
 extern size_t (*luminode_heap_free)(void);
 /* Bytes freed toward `need` when a check comes up short, asked once before it
  * refuses; NULL frees nothing. The renderer points it at its icon store. */
 extern size_t (*luminode_heap_reclaim)(size_t need);
-/* Whether `n` more bytes leave LUMINODE_HEAP_RESERVE free, after one reclaim if not. */
-bool luminode_heap_room(size_t n);
+/* A document's memory - its tree and what the renderer builds from it - as
+ * realloc(p, n): in PSRAM where the board has it, LUMINODE_HEAP_RESERVE kept
+ * free there, and never internal RAM; else internal RAM, where `checked`
+ * keeps LUMINODE_HEAP_RESERVE free and unchecked is plain realloc. Short of the
+ * reserve, luminode_heap_reclaim is asked once. NULL, `p` untouched: no room.
+ * Freed with free(). @req CAP-6 */
+void *luminode_mem(void *p, size_t n, bool checked);
+/* luminode_mem(NULL, k * n, checked), zeroed; NULL on overflow too. */
+void *luminode_mem_zero(size_t k, size_t n, bool checked);
+/* Bytes free where luminode_mem() allocates. */
+size_t luminode_mem_free(void);
 
 luminode_stream_t *luminode_stream_new(void);   /* NULL: no memory */
 /* False once the document is refused; later pieces are ignored. */

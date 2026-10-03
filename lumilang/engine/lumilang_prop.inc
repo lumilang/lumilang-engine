@@ -499,10 +499,10 @@ static bool lumip_grow(void)
 {
     if (s_cap_fp >= LUMILANG_FAST_ENTRIES) return false;
     int cap = s_cap_fp + LUMILANG_FAST_GROW;
-    uint16_t *sc = s_lumip_scope ? realloc(s_lumip_scope, (size_t) cap * sizeof *sc) : NULL;
+    uint16_t *sc = s_lumip_scope ? lumilang_realloc(s_lumip_scope, (size_t) cap * sizeof *sc) : NULL;
     if (s_lumip_scope && !sc) return false;
     if (sc) s_lumip_scope = sc;
-    lumip_entry_t *grown = realloc(s_fp, (size_t) cap * sizeof *grown);
+    lumip_entry_t *grown = lumilang_realloc(s_fp, (size_t) cap * sizeof *grown);
     if (!grown) return false;
     s_fp = grown;
     s_cap_fp = cap;
@@ -513,7 +513,7 @@ static bool lumip_grow(void)
 static bool lumip_scoped(void)
 {
     if (s_lumip_scope) return true;
-    s_lumip_scope = calloc((size_t) s_cap_fp, sizeof *s_lumip_scope);
+    s_lumip_scope = lumilang_calloc((size_t) s_cap_fp, sizeof *s_lumip_scope);
     return s_lumip_scope != NULL;
 }
 
@@ -522,12 +522,12 @@ static void lumip_fit(void)
 {
     if (s_lumip_unpatchable) s_n_fp = 0;
     if (s_n_fp == s_cap_fp) return;
-    lumip_entry_t *fit = s_n_fp ? realloc(s_fp, (size_t) s_n_fp * sizeof *fit) : NULL;
+    lumip_entry_t *fit = s_n_fp ? lumilang_realloc(s_fp, (size_t) s_n_fp * sizeof *fit) : NULL;
     if (s_n_fp && !fit) return;
     if (!s_n_fp) free(s_fp);
     s_fp = fit;
     s_cap_fp = s_n_fp;
-    uint16_t *sc = s_n_fp && s_lumip_scope ? realloc(s_lumip_scope, (size_t) s_n_fp * sizeof *sc) : NULL;
+    uint16_t *sc = s_n_fp && s_lumip_scope ? lumilang_realloc(s_lumip_scope, (size_t) s_n_fp * sizeof *sc) : NULL;
     if (!s_n_fp) {
         free(s_lumip_scope);
         s_lumip_scope = NULL;

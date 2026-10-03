@@ -67,8 +67,7 @@ static const lv_image_dsc_t *ram_get(const char *name, size_t n, lumilang_icon_t
 static lumilang_icon_t ram_put_begin(const char *name, size_t n, size_t len, unsigned flags)
 {
     size_t bytes = sizeof(ram_icon_t) + len + n;
-    ram_icon_t *e = len > IMAGE_HEADER && n <= UINT16_MAX && len < SIZE_MAX / 2 && luminode_heap_room(bytes)
-                        ? malloc(bytes) : NULL;
+    ram_icon_t *e = len > IMAGE_HEADER && n <= UINT16_MAX && len < SIZE_MAX / 2 ? luminode_mem(NULL, bytes, true) : NULL;
     if (!e) return 0;
     if (!++s_ram_ids) s_ram_ids = 1;
     *e = (ram_icon_t) { .next = s_ram_icons, .len = len, .id = s_ram_ids, .holds = 1,

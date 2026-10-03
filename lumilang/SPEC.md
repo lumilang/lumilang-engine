@@ -766,7 +766,8 @@ uncompressed) and the panel checks the header against the bytes. Inline data
 is refused, and the placeholder drawn, when its header disagrees with its
 length or stride, when its width or height is more than twice the panel's, when
 its format is not in `image_formats`, or when holding it would leave less than
-`LUMINODE_HEAP_RESERVE` of internal RAM free (§8); the rest of the document stays
+`LUMINODE_HEAP_RESERVE` free where it is held - PSRAM where the board has it, else
+internal RAM (§8); the rest of the document stays
 up. The decoded copy lives as long as the widget; an inline image is the
 document's own bytes plus that copy, so it suits icons, not photographs.
 

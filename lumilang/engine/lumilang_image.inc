@@ -4,9 +4,6 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 #include <stdatomic.h>
-#ifdef ESP_PLATFORM
-#include "esp_heap_caps.h"
-#endif
 
 #define IMAGE_SIDE 48          /* a side the node leaves unstated, with no picture */
 #define IMAGE_ALT_MAX 128      /* the schema's 120 characters of `alt`, truncated whole */
@@ -83,21 +80,12 @@ static bool b64_exact(const char *in, unsigned len, uint8_t *out, size_t cap)
     return true;
 }
 
-/* Room for `need` bytes: in PSRAM above its reserve where the board has it,
- * else in internal RAM above LUMINODE_HEAP_RESERVE. @req PLG-95 */
-static bool image_room(size_t need)
-{
-#if defined(ESP_PLATFORM) && defined(CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL)
-    if (need > CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL
-        && heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) >= need + LUMINODE_HEAP_RESERVE) return true;
-#endif
-    return luminode_heap_room(need);
-}
-
-/* A block for `bytes` of image, or NULL when that would cut into the reserve. */
+/* A block for `bytes` of image, or NULL when that would cut into a reserve:
+ * PSRAM's where the board has it, else internal RAM's. @req PLG-95 */
 static image_block_t *block_new(size_t bytes)
 {
-    image_block_t *blk = image_room(sizeof(image_block_t) + bytes) ? malloc(sizeof(image_block_t) + bytes) : NULL;
+    if (bytes > SIZE_MAX / 2) return NULL;
+    image_block_t *blk = luminode_mem(NULL, sizeof(image_block_t) + bytes, true);
     if (blk) atomic_init(&blk->lent, 0);
     return blk;
 }
@@ -119,7 +107,7 @@ static image_block_t *image_inline(lumiv_t data, image_block_t *have)
     image_block_t *blk = px ? block_new(px) : NULL;
     if (!blk) {
         LUMILOG(W, 93, "image %ux%u format %u: refused (%u bytes, %u free); placeholder",
-             (unsigned) h.w, (unsigned) h.h, (unsigned) h.cf, (unsigned) px, (unsigned) luminode_heap_free());
+             (unsigned) h.w, (unsigned) h.h, (unsigned) h.cf, (unsigned) px, (unsigned) luminode_mem_free());
         return NULL;
     }
     if (!b64_exact(b64 + 16, len - 16, blk->px, px)) {
@@ -158,7 +146,7 @@ static void image_slot_set(lv_obj_t *o, const char *src, unsigned len)
     image_slot_t *had = event_user_data(o, image_slot_free);
     bool link = src && image_is_link(src, len);
     if (had && link && strlen(had->src) == len && !memcmp(had->src, src, len)) return;
-    image_slot_t *slot = link ? malloc(sizeof *slot + len + 1) : NULL;
+    image_slot_t *slot = link ? lumilang_malloc(sizeof *slot + len + 1) : NULL;
     uint32_t id = had ? had->id : ++s_slot_ids;
     if (had) {
         lv_obj_remove_event_cb(o, image_slot_free);

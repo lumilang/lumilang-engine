@@ -24,5 +24,5 @@ typedef struct {
 /* The store lumilang asks from now on; NULL puts back lumilang's RAM store. Before the first render. */
 void lumilang_icons_set(const lumilang_icon_store_t *store);
 
-/* lumilang's own store: internal RAM above LUMINODE_HEAP_RESERVE, what no widget holds reclaimed oldest first. */
+/* lumilang's own store: luminode_mem() (PSRAM where the board has it, else internal RAM above LUMINODE_HEAP_RESERVE), what no widget holds reclaimed oldest first. */
 extern const lumilang_icon_store_t lumilang_icons_ram;

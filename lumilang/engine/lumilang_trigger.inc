@@ -72,7 +72,7 @@ static bool trig_grow(void **arr, uint16_t *cap, uint16_t n, size_t each, uint16
 {
     if (n < *cap) return true;
     uint16_t c = *cap ? (uint16_t) (*cap * 2u) : first;
-    void *g = realloc(*arr, c * each);
+    void *g = lumilang_realloc(*arr, c * each);
     if (!g) return false;
     *arr = g;
     *cap = c;

@@ -736,7 +736,7 @@ static bool swaps_size(ctx_t *c, lumiv_t ref, bool branch, int depth)
 static bool shape_room(void **arr, uint16_t *cap, uint16_t n, size_t size)
 {
     if (n < *cap) return true;
-    void *t = realloc(*arr, (size_t) (*cap + 8) * size);
+    void *t = lumilang_realloc(*arr, (size_t) (*cap + 8) * size);
     if (!t) return false;
     *arr = t;
     *cap = (uint16_t) (*cap + 8);
@@ -847,7 +847,7 @@ static shapes_t *shapes_new(ctx_t *c, lv_obj_t *o, lumiv_t node)
     }
     size_t at = sizeof(shapes_t) + n * sizeof(uint16_t), al = _Alignof(shapes_bind_t);
     at = (at + al - 1) / al * al;
-    shapes_t *g = calloc(1, at + nb * sizeof(shapes_bind_t));
+    shapes_t *g = lumilang_calloc(1, at + nb * sizeof(shapes_bind_t));
     if (!g) {
         LUMILOG(W, 91, "no memory for a shapes group of %u shapes; nothing inside it is drawn", n);
         c->rep->ignored_props++;
@@ -910,8 +910,8 @@ static __attribute__((noinline)) void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_
     for (uint16_t k = 0; k < g->n_dyn; k++) dyn |= (g->dyn[k].box_dyn | g->dyn[k].paint_dyn | g->dyn[k].pts_dyn) != 0;
     for (uint16_t k = 0; k < g->n_st; k++) dyn |= g->st[k].reads != 0;
     void *t;
-    if (g->n_st < g->cap_st && (t = realloc(g->st, g->n_st * sizeof *g->st))) { g->st = t; g->cap_st = g->n_st; }
-    if (g->n_dyn < g->cap_dyn && (t = realloc(g->dyn, g->n_dyn * sizeof *g->dyn))) { g->dyn = t; g->cap_dyn = g->n_dyn; }
+    if (g->n_st < g->cap_st && (t = lumilang_realloc(g->st, g->n_st * sizeof *g->st))) { g->st = t; g->cap_st = g->n_st; }
+    if (g->n_dyn < g->cap_dyn && (t = lumilang_realloc(g->dyn, g->n_dyn * sizeof *g->dyn))) { g->dyn = t; g->cap_dyn = g->n_dyn; }
     if (dyn) lumip_add(c, o, node, LUMIP_SHAPES, false);
     if (g->tick) anim_every_frame(g, shapes_frame_cb);
 }

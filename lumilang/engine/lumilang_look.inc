@@ -1365,7 +1365,7 @@ static look_node_t *look_block(const look_node_t *one)
         }
     }
     size_t sz = sizeof *one + s_n_scr_entry * sizeof *s_scr_entry + s_n_scr_set * sizeof *s_scr_set + nt * sizeof(look_track_t);
-    look_node_t *n = malloc(sz);
+    look_node_t *n = lumilang_malloc(sz);
     if (!n) return NULL;
     *n = *one;
     n->entry = (look_entry_t *) (n + 1);
@@ -1488,7 +1488,7 @@ static uint16_t s_cap_carry;
 static void look_carry_add(const look_node_t *p)
 {
     if (!p->key || !trig_grow((void **) &s_carry, &s_cap_carry, s_n_carry, sizeof *s_carry, 4)) return;
-    look_node_t *copy = malloc(look_bytes(p));
+    look_node_t *copy = lumilang_malloc(look_bytes(p));
     if (!copy) return;
     *copy = *p;
     copy->entry = (look_entry_t *) (copy + 1);

@@ -273,20 +273,63 @@ static size_t heap_free_now(void)
 size_t (*luminode_heap_free)(void) = heap_free_now;
 size_t (*luminode_heap_reclaim)(size_t need);
 
-bool luminode_heap_room(size_t n)
+#ifdef LUMINODE_HEAP_CAPS
+/* None on a PSRAM-tier board missing the part (SPIRAM_IGNORE_NOTFOUND). Fixed
+ * from boot on a device, so asked once there; a host test changes it. */
+static bool psram_there(void)
 {
-    /* Wi-Fi, TLS and LVGL keep their reserve: short of memory, the parse is refused, not them. @req DEV-24 */
-    size_t want = n < SIZE_MAX - LUMINODE_HEAP_RESERVE ? n + LUMINODE_HEAP_RESERVE : SIZE_MAX;
-    size_t free_now = luminode_heap_free();
-    if (free_now >= want) return true;
-    return luminode_heap_reclaim && luminode_heap_reclaim(want - free_now) && luminode_heap_free() >= want;
+#ifdef ESP_PLATFORM
+    static int8_t there = -1;
+    if (there < 0) there = heap_caps_get_total_size(MALLOC_CAP_SPIRAM) > 0;
+    return there;
+#else
+    return heap_caps_get_total_size(MALLOC_CAP_SPIRAM) > 0;
+#endif
+}
+#endif
+
+size_t luminode_mem_free(void)
+{
+#ifdef LUMINODE_HEAP_CAPS
+    if (psram_there()) return heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
+#endif
+    return luminode_heap_free();
 }
 
-/* Room for `n` more bytes above the reserve, or a refusal: the document
- * gives way, never the connection or the renderer. @req CAP-6 */
-static int mem_ok(luminode_stream_t *b, size_t n)
+/* Whether `n` more bytes leave LUMINODE_HEAP_RESERVE free where luminode_mem()
+ * allocates, after one reclaim if not. */
+static bool room(size_t n)
 {
-    return luminode_heap_room(n) || fail(b, LUMINODE_E_NOMEM);
+    /* Wi-Fi, TLS and LVGL keep their reserve: short of memory, the parse is refused, not them. @req DEV-24 */
+    size_t want = n + LUMINODE_HEAP_RESERVE, free_now = luminode_mem_free();
+    if (free_now >= want) return true;
+    return luminode_heap_reclaim && luminode_heap_reclaim(want - free_now) && luminode_mem_free() >= want;
+}
+
+void *luminode_mem(void *p, size_t n, bool checked)
+{
+    if (!n || n > SIZE_MAX - LUMINODE_HEAP_RESERVE) return NULL;
+#ifdef LUMINODE_HEAP_CAPS
+    /* Plain realloc would move a block under CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL back inside. */
+    if (psram_there()) return room(n) ? heap_caps_realloc(p, n, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) : NULL;
+#endif
+    return !checked || room(n) ? realloc(p, n) : NULL;
+}
+
+void *luminode_mem_zero(size_t k, size_t n, bool checked)
+{
+    void *p = n && k <= SIZE_MAX / n ? luminode_mem(NULL, k * n, checked) : NULL;
+    if (p) memset(p, 0, k * n);
+    return p;
+}
+
+/* Room for `n` more bytes, or a refusal: the document gives way, never the
+ * connection or the renderer. @req CAP-6 */
+static void *mem(luminode_stream_t *b, void *p, size_t n)
+{
+    void *t = luminode_mem(p, n, true);
+    if (!t) fail(b, LUMINODE_E_NOMEM);
+    return t;
 }
 
 /* Doubles `*tab` (entries of `size` bytes) until it holds `need`. */
@@ -295,11 +338,12 @@ static int grow(luminode_stream_t *b, void *tab, unsigned *cap, unsigned need, s
     if (need <= *cap) return 1;
     unsigned c = *cap ? *cap : 4u;
     while (c < need) c *= 2u;
-    void *t = mem_ok(b, c * size) ? realloc(*(void **) tab, c * size) : NULL;   /* a move holds both */
-    if (!t) return fail(b, LUMINODE_E_NOMEM);
-    *(void **) tab = t;
-    *cap = c;
-    return 1;
+    void *t = mem(b, *(void **) tab, c * size);   /* a move holds both */
+    if (t) {
+        *(void **) tab = t;
+        *cap = c;
+    }
+    return t != NULL;
 }
 
 static uint32_t span_hash(const char *p, unsigned n)
@@ -324,8 +368,8 @@ static slot_t *slot_find(const luminode_doc_t *d, slot_t *tab, unsigned nslot, c
 static int slots_grow(luminode_stream_t *b)
 {
     unsigned n = b->nslot ? b->nslot * 2u : 64u;
-    slot_t *t = mem_ok(b, n * sizeof *t) ? malloc(n * sizeof *t) : NULL;
-    if (!t) return fail(b, LUMINODE_E_NOMEM);
+    slot_t *t;
+    if (!(t = mem(b, NULL, n * sizeof *t))) return 0;
     memset(t, 0xFF, n * sizeof *t);
     for (unsigned i = 0; i < b->nslot; i++) {
         if (b->slot[i].len == 0xFFFF) continue;
@@ -348,7 +392,7 @@ static int pool_block(luminode_stream_t *b, unsigned n)
     if (m << LUMINODE_POOL_SHIFT < n) m = (n + LUMINODE_POOL_CHUNK - 1u) >> LUMINODE_POOL_SHIFT;
     if ((k + m) << LUMINODE_POOL_SHIFT > LUMINODE_MAX_POOL + 1u) return fail(b, LUMINODE_E_TOO_BIG);
     if (!grow(b, &d->pool, &b->pool_tab, k + m, sizeof *d->pool)) return 0;
-    char *block = mem_ok(b, (size_t) m << LUMINODE_POOL_SHIFT) ? calloc(m, LUMINODE_POOL_CHUNK) : NULL;
+    char *block = luminode_mem_zero(m, LUMINODE_POOL_CHUNK, true);
     if (!block) return fail(b, LUMINODE_E_NOMEM);
     for (unsigned j = 0; j < m; j++) d->pool[k + j] = block + (j << LUMINODE_POOL_SHIFT) + !j;
     d->pool_chunks = (uint16_t) (k + m);
@@ -408,8 +452,7 @@ static luminode_t *node_new(luminode_stream_t *b, uint16_t h)
     unsigned k = (unsigned) h >> LUMINODE_NODE_SHIFT;
     if (k == d->node_chunks) {
         if (!grow(b, &d->node, &b->node_tab, k + 1u, sizeof *d->node)) return NULL;
-        if (!mem_ok(b, LUMINODE_NODE_CHUNK * sizeof(luminode_t))) return NULL;
-        if (!(d->node[k] = calloc(LUMINODE_NODE_CHUNK, sizeof(luminode_t)))) { fail(b, LUMINODE_E_NOMEM); return NULL; }
+        if (!(d->node[k] = luminode_mem_zero(LUMINODE_NODE_CHUNK, sizeof(luminode_t), true))) { fail(b, LUMINODE_E_NOMEM); return NULL; }
         d->node_chunks++;
     }
     luminode_t *n = luminode_nd(d, h);
@@ -711,8 +754,8 @@ static int gather(luminode_stream_t *b, const char *p, unsigned n)
     if (b->s_len + n > b->s_cap) {
         unsigned cap = b->s_cap ? b->s_cap * 2u : 2u * sizeof b->jsp.data.str.buff;
         while (cap < b->s_len + n) cap *= 2u;
-        char *t = mem_ok(b, cap) ? realloc(b->s, cap) : NULL;
-        if (!t) return fail(b, LUMINODE_E_NOMEM);
+        char *t = mem(b, b->s, cap);
+        if (!t) return 0;
         b->s = t;
         b->s_cap = cap;
     }
@@ -783,9 +826,8 @@ static uint32_t s_serial;
 
 luminode_stream_t *luminode_stream_new(void)
 {
-    if (!luminode_heap_room(sizeof(luminode_stream_t) + sizeof(luminode_doc_t))) return NULL;
-    luminode_stream_t *b = calloc(1, sizeof *b);
-    luminode_doc_t *d = calloc(1, sizeof *d);
+    luminode_stream_t *b = luminode_mem_zero(1, sizeof *b, true);
+    luminode_doc_t *d = b ? luminode_mem_zero(1, sizeof *d, true) : NULL;
     if (!b || !d) { free(b); free(d); return NULL; }
     b->doc = d;
     d->serial = __atomic_add_fetch(&s_serial, 1u, __ATOMIC_RELAXED);
@@ -821,7 +863,7 @@ static void trim_pool(luminode_doc_t *d)
     if (!used) return;
     d->pool_chunks = (uint16_t) used;
     while (!((uintptr_t) d->pool[--k] & 1u)) {}
-    char *base = d->pool[k] - 1, *t = realloc(base, d->text_len - (k << LUMINODE_POOL_SHIFT));
+    char *base = d->pool[k] - 1, *t = luminode_mem(base, d->text_len - (k << LUMINODE_POOL_SHIFT), false);
     if (!t || t == base) return;
     for (unsigned j = k; j < used; j++) d->pool[j] = t + ((j - k) << LUMINODE_POOL_SHIFT) + (j == k);
 }
@@ -832,11 +874,11 @@ static void trim(luminode_doc_t *d)
 {
     void *t;
     unsigned last = d->node_chunks - 1u, used = d->n - (last << LUMINODE_NODE_SHIFT);
-    if ((t = realloc(d->node[last], used * sizeof(luminode_t)))) d->node[last] = t;
+    if ((t = luminode_mem(d->node[last], used * sizeof(luminode_t), false))) d->node[last] = t;
     trim_pool(d);
-    if ((t = realloc(d->node, d->node_chunks * sizeof *d->node))) d->node = t;
-    if (d->pool_chunks && (t = realloc(d->pool, d->pool_chunks * sizeof *d->pool))) d->pool = t;
-    if (d->n_unknown && (t = realloc(d->unknown, d->n_unknown * sizeof *d->unknown))) d->unknown = t;
+    if ((t = luminode_mem(d->node, d->node_chunks * sizeof *d->node, false))) d->node = t;
+    if (d->pool_chunks && (t = luminode_mem(d->pool, d->pool_chunks * sizeof *d->pool, false))) d->pool = t;
+    if (d->n_unknown && (t = luminode_mem(d->unknown, d->n_unknown * sizeof *d->unknown, false))) d->unknown = t;
 }
 
 luminode_doc_t *luminode_stream_finish_at(luminode_stream_t *b, luminode_err_t *err, luminode_pos_t *at)

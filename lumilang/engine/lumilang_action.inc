@@ -164,9 +164,9 @@ static names_t *names_new(size_t cap)
 {
     names_t *n;
     if (cap == 0) return NULL;
-    n = calloc(1, sizeof *n);
+    n = lumilang_calloc(1, sizeof *n);
     if (!n) return NULL;
-    n->buf = malloc(cap);
+    n->buf = lumilang_malloc(cap);
     if (!n->buf) { free(n); return NULL; }
     n->cap = cap;
     return n;
@@ -280,7 +280,7 @@ static const char *object_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
         const char *sp = lumiv_is_str(v) ? lumiv_span(v, &len) : NULL;
         if (sp && len) {
             if (v.d == c->doc) return scoped_name(c, v, LUMIS_VERB);   /* a document literal */
-            char *own = malloc((size_t) len + 1);      /* the state, or an item */
+            char *own = lumilang_malloc((size_t) len + 1);      /* the state, or an item */
             if (!own) return NULL;
             memcpy(own, sp, len);
             own[len] = '\0';

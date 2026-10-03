@@ -11,6 +11,12 @@
 #include "lumilang.h"
 #include "luminode.h"
 
+/* The renderer's per-document state: PSRAM where the board has it, else
+ * plain malloc as before (luminode_mem). Freed with free(). @req CAP-6 */
+#define lumilang_malloc(n)     luminode_mem(NULL, (n), false)
+#define lumilang_realloc(p, n) luminode_mem((p), (n), false)
+#define lumilang_calloc(k, n)  luminode_mem_zero((k), (n), false)
+
 /* LUMILOG(W, n, "text", ...): a device prints `F<n>` and the values, a host the
  * text; tools/lumilanglog.py decodes a device log and checks n is used once.
  * @req DEV-15 */

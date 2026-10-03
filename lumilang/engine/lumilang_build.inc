@@ -61,7 +61,7 @@ static __attribute__((noinline)) void build_each(ctx_t *c, lv_obj_t *o, lumiv_t 
                  s_n_virt + 1);
         return;
     }
-    lumilang_virt_state_t *vt = calloc(1, sizeof(*vt));
+    lumilang_virt_state_t *vt = lumilang_calloc(1, sizeof(*vt));
     if (!vt) return;
     vt->doc = c->doc;
     vt->styles = c->styles.h;
@@ -271,7 +271,7 @@ static void free_transition(lv_event_t *e)
 static void add_transition(lv_obj_t *o, lv_style_prop_t sp, lumilang_motion_t m, uint32_t ms)
 {
     struct { lv_style_transition_dsc_t dsc; lv_style_prop_t props[2]; } *t
-        = calloc(1, sizeof(*t));
+        = lumilang_calloc(1, sizeof(*t));
     if (!t) return;
     t->props[0] = sp;
     t->props[1] = 0;
@@ -555,7 +555,7 @@ static line_draw_t *line_draw_alloc(ctx_t *c, lumiv_t node, lv_obj_t *o, bool cl
     size_t per_point = sizeof(lv_point_precise_t) + (projects && !packed ? 2 * sizeof(float) : 0);
     bool has_ext = !projects || lumiv_ok(P(c, node, LUMIK_MOTION));   /* needle, ticks, route, trend, or a flow */
     size_t tail = (sizeof(line_draw_t) + n_alloc * per_point + 7u) & ~(size_t) 7u;
-    line_draw_t *ld = calloc(1, tail + (has_ext ? sizeof(line_ext_t) : 0));
+    line_draw_t *ld = lumilang_calloc(1, tail + (has_ext ? sizeof(line_ext_t) : 0));
     if (!ld) return NULL;
     ld->x = has_ext ? (line_ext_t *) ((char *) ld + tail) : (line_ext_t *) &line_ext_none;
     ld->projects = projects;
@@ -920,7 +920,7 @@ static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
     bool any_tick;
     uint8_t n_dyn = line_pt_classify(c, pts, n, &any_tick);
     if (n_dyn > 0) {
-        ld->pt_expr = calloc(n_dyn, sizeof(*ld->pt_expr));
+        ld->pt_expr = lumilang_calloc(n_dyn, sizeof(*ld->pt_expr));
         if (!ld->pt_expr) {
             LUMILOG(W, 25, "line: no memory for %u dynamic point run(s); frozen", n_dyn);
             c->rep->ignored_props++;
@@ -1033,7 +1033,7 @@ static void build_line_trend(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *l
         c->rep->ignored_props++;
         return;
     }
-    if (!(ld->trend_val = calloc((size_t) count, sizeof *ld->trend_val))) {
+    if (!(ld->trend_val = lumilang_calloc((size_t) count, sizeof *ld->trend_val))) {
         LUMILOG(W, 28, "line: no room for %d trend samples; not drawn", (int) count);
         c->rep->ignored_props++;
         return;

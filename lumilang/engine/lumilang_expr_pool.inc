@@ -46,12 +46,12 @@ static expr_pool_entry_t *expr_pool_intern(const char *key, unsigned key_len,
         if (err_out) *err_out = LUMIEXPR_OK;
         return e;
     }
-    e = calloc(1, sizeof *e);
+    e = lumilang_calloc(1, sizeof *e);
     if (!e) {
         if (err_out) *err_out = LUMIEXPR_E_NOMEM;
         return NULL;
     }
-    e->src = malloc(key_len + 1u);
+    e->src = lumilang_malloc(key_len + 1u);
     if (!e->src) {
         free(e);
         if (err_out) *err_out = LUMIEXPR_E_NOMEM;

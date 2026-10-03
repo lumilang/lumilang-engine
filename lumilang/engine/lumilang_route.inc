@@ -66,7 +66,7 @@ static const char *route_id(const line_draw_t *ld)
  * document and the layout. */
 static bool route_register(line_draw_t *ld)
 {
-    if (!s_rt && !(s_rt = calloc(1, sizeof *s_rt))) return false;
+    if (!s_rt && !(s_rt = lumilang_calloc(1, sizeof *s_rt))) return false;
     if (s_rt->n >= LUMILANG_ROUTE_MAX_ROUTES) return false;
     line_draw_t **at = &s_route_head;
     while (*at && strcmp(route_id(*at), route_id(ld)) <= 0) at = &(*at)->x->r_next;

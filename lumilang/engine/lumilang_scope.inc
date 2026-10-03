@@ -82,13 +82,13 @@ static const lumiexpr_t *lumis_expr_compile_new(const lumilang_scopes_t *ct, lum
     lumilang_scopes_t *t = (lumilang_scopes_t *) ct;   /* the shared table only grows */
     if (t->n_x == t->cap_x) {
         uint16_t cap = (uint16_t) (t->cap_x + 8);
-        lumis_xtab_t *x = realloc(t->x, sizeof *x + cap * sizeof *x->e);
+        lumis_xtab_t *x = lumilang_realloc(t->x, sizeof *x + cap * sizeof *x->e);
         if (!x) return NULL;
         if (!t->x) memset(x->recent, 0, sizeof x->recent);
         t->x = x;
         t->cap_x = cap;
     }
-    lumis_expr_t *e = calloc(1, sizeof *e);
+    lumis_expr_t *e = lumilang_calloc(1, sizeof *e);
     if (!e) return NULL;
     t->x->e[t->n_x++] = e;
     e->h = v.h;
@@ -109,7 +109,7 @@ static lumis_pm_t *lumis_pm_slot(const lumiexpr_t *x, uint16_t s, const char *na
         for (b = 0; b < e->n_pm && e->pm[b * w].s != s; b++) {}
     e->last = b;
     if (b == e->n_pm) {
-        lumis_pm_t *pm = realloc(e->pm, (size_t) (b + 1) * w * sizeof *pm);
+        lumis_pm_t *pm = lumilang_realloc(e->pm, (size_t) (b + 1) * w * sizeof *pm);
         if (!pm) return NULL;
         e->pm = pm;
         memset(&pm[b * w], 0, w * sizeof *pm);
@@ -487,7 +487,7 @@ static void lumis_room(lumis_builder_t *b, const lumilang_scope_t *sc)
         if (b->room_of[i].h == h) r = &b->room_of[i];
     if (!r) {
         if (b->n_room == b->cap_room) {
-            lumis_room_t *rs = realloc(b->room_of, (b->cap_room + 8) * sizeof *rs);
+            lumis_room_t *rs = lumilang_realloc(b->room_of, (b->cap_room + 8) * sizeof *rs);
             if (!rs) { b->err = LUMINODE_E_NOMEM; return; }
             b->room_of = rs;
             b->cap_room += 8;
@@ -511,14 +511,14 @@ static uint16_t lumis_push(lumis_builder_t *b, lumilang_scope_t sc, const char *
     if (b->n >= LUMIS_MAX || b->used + plen > UINT16_MAX) { b->err = LUMINODE_E_TOO_BIG; return 0; }
     if (b->n == b->cap) {
         unsigned cap = b->cap ? b->cap * 2 : 16;
-        lumilang_scope_t *s = realloc(b->s, cap * sizeof *s);
+        lumilang_scope_t *s = lumilang_realloc(b->s, cap * sizeof *s);
         if (!s) { b->err = LUMINODE_E_NOMEM; return 0; }
         b->s = s;
         b->cap = cap;
     }
     if (seg && b->used + plen > b->room) {
         unsigned room = (b->used + plen) * 2;
-        char *pre = realloc(b->pre, room);
+        char *pre = lumilang_realloc(b->pre, room);
         if (!pre) { b->err = LUMINODE_E_NOMEM; return 0; }
         b->pre = pre;
         b->room = room;
@@ -625,13 +625,13 @@ static int lumis_build(const luminode_doc_t *d, lumilang_scopes_t **t)
     *t = NULL;
     lumiv_t doc = lumiv_of(d, luminode_root(d));
     lumis_builder_t b = { .d = d, .comps = lumiv_is_obj(doc) ? lumiv_get(doc, LUMIK_COMPONENTS) : lumiv_none() };
-    b.s = malloc(16 * sizeof *b.s);
+    b.s = lumilang_malloc(16 * sizeof *b.s);
     if (!b.s) return LUMINODE_E_NOMEM;
     b.cap = 16;
     b.s[b.n++] = (lumilang_scope_t) { .sub = -1 };
     if (lumiv_ok(b.comps)) LUMIV_FOREACH(m, doc) if (lumiv_key(m) != LUMIK_COMPONENTS) lumis_visit(&b, (lumis_at_t) { 0, false }, m, LUMIK_NONE);
     size_t text = sizeof(lumilang_scopes_t) + b.n * sizeof *b.s;
-    lumilang_scopes_t *blk = b.err ? NULL : malloc(text + b.used);
+    lumilang_scopes_t *blk = b.err ? NULL : lumilang_malloc(text + b.used);
     if (blk) {
         *blk = (lumilang_scopes_t) { .n = (uint16_t) b.n, .text = (uint16_t) text, .rewrites = lumiv_ok(b.comps),
                                   .names = (uint32_t) b.names,

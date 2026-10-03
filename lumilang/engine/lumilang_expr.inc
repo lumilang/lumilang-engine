@@ -439,7 +439,7 @@ lumiexpr_err_t lumiexpr_compile(const char *src, size_t len, lumiexpr_t *out)
     size_t instr_bytes = scratch.n_instr * sizeof(lumiexpr_instr_t);
     size_t names_bytes = scratch.n_names * sizeof(scratch.names[0]);
     size_t lit_at = (instr_bytes + names_bytes + 3u) & ~(size_t) 3u;
-    lumiexpr_instr_t *instr = malloc(lit_at + scratch.n_lit * sizeof(float));
+    lumiexpr_instr_t *instr = lumilang_malloc(lit_at + scratch.n_lit * sizeof(float));
     if (!instr) return LUMIEXPR_E_NOMEM;
     char (*names)[LUMIEXPR_NAME_LEN] = scratch.n_names
         ? (void *) ((char *) instr + instr_bytes) : NULL;
