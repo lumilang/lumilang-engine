@@ -269,6 +269,7 @@ static void dump_node_body(lv_obj_t *obj, const lv_area_t *a, bool tmpl, FILE *o
            lumilang_node_is_drag(obj) ? ",\"drag\":true" : "",
            fg.red, fg.green, fg.blue, bg.red, bg.green, bg.blue,
            bg2.red, bg2.green, bg2.blue, font, live, pos);
+    lumilang_node_hit_json(obj, out);   /* every dump, so uicheck and the MCP grade a shaped node by its shape @req UI-88 */
     if (!tmpl && lumilang_dump_extra_fn) lumilang_dump_extra_fn(obj, a, text, text_owner_of(obj), out);
 }
 

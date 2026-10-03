@@ -96,15 +96,14 @@ const lampOff = p.box(p.settle(), "lamp");
 p.serve({ "lamp.on": 1 });
 check(p.box(p.settle(), "lamp") !== lampOff, "the lamp's shade lights once the server says it is on");
 
-/* The blind: a drag on the glass moves its edge as far as the finger, less the slop; a tap moves nothing. */
+/* The blind: a drag on the glass moves its edge as far as the finger, slop included; a tap moves nothing. */
 const g0 = p.w.blind, at = (pos) => [Math.round(g0.x + g0.w / 2), Math.round(g0.y + g0.h * (100 - pos) / 100)];
-const slop = 2 * 165 / 25.4 * 100 / g0.h;
 const near = (e, pos) => e.verb === "cover.set" && e.from === "blind.position" && Math.abs(e.value - pos) <= 2;
 const tap = (p.frame(50, `${at(25)},1`), p.frame(33, `${at(25)},0`));
 check(tap.fev.length === 0, `a tap on the glass reports nothing (${JSON.stringify(tap.fev)})`);
 const rest = p.box(p.settle(), "window");
 const { fev, mid } = p.drag(at(DAY["blind.position"]), at(50));
-const want = Math.round(50 + slop);
+const want = 50;
 check(fev.length === 1 && near(fev[0], want), `the rail dragged half-way down reports cover.set ~${want} once (${JSON.stringify(fev)})`);
 const dragged = p.box(p.settle(), "window");
 check(p.box(mid, "window") !== rest && p.box(mid, "window") !== dragged, "the blind moves under the finger before the lift");

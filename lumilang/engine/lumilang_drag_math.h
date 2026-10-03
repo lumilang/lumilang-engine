@@ -70,12 +70,17 @@ static inline float drag_keep(const drag_axis_t *a, float v)
     return drag_fold(a, v, a->wrap);
 }
 
+/* A running value moved by `frac` of its range, unclamped: what a finger runs past an end it must come back across (drag_written keeps it in range). */
+static inline float drag_step(const drag_axis_t *a, float v, float frac)
+{
+    return v + frac * (a->max - a->min);
+}
+
 /* A fraction 0..1 of the gesture range to a value, its direction applied. */
 static inline float drag_from_frac(const drag_axis_t *a, float f)
 {
     f = drag_clamp(f, 0.0f, 1.0f);
-    if (a->reverse) f = 1.0f - f;
-    return a->min + f * (a->max - a->min);
+    return drag_step(a, a->min, a->reverse ? 1.0f - f : f);
 }
 
 /* Where a finger at `angle` lands in the range; one in the gap outside a limited range takes the nearer end. */
@@ -120,16 +125,16 @@ static inline float drag_frac(const drag_axis_t *a, float d)
     return a->reverse ? -d : d;
 }
 
-/* A value moved by `frac` of its range: wrapped when `wrap`, else clamped. */
-static inline float drag_step(const drag_axis_t *a, float v, float frac, bool wrap)
-{
-    return drag_fold(a, v + frac * (a->max - a->min), wrap);
-}
-
-/* A relative drag: the value moved by `delta` of the gesture range's units. */
+/* A relative drag: the running value moved by `delta` of the gesture range's units. */
 static inline float drag_relative(const drag_axis_t *a, float v, float delta)
 {
-    return drag_step(a, v, drag_frac(a, delta), a->wrap);
+    return drag_step(a, v, drag_frac(a, delta));
+}
+
+/* The value a running one writes: wrapped where the part wraps (cyclic, or a full-turn absolute knob), else clamped. */
+static inline float drag_written(const drag_axis_t *a, bool relative, float run)
+{
+    return drag_fold(a, run, relative ? a->wrap : a->kind == DRAG_ANGLE && drag_sweep(a) >= 360.0f);
 }
 
 /* The fraction of the range a finger rising `up_px` moves a knob whose whole range takes `travel_px` of height: up raises the value whatever the direction. */
@@ -145,12 +150,12 @@ static inline float drag_blend(const drag_axis_t *a, float rho, float turn, floa
     return drag_frac(a, w * turn) + (1.0f - w) * drag_rise(up_px, drag_vertical_travel(drag_travel(a), diam, centre_y, display_h));
 }
 
-/* One angle-part sample at radius `r`, moved by `frac`. Inside the dead zone the value holds; the first sample out (`was_dead`) re-anchors: a relative part holds, an absolute one lands on the finger. A full-turn absolute part wraps. */
+/* One angle-part sample at radius `r`: the running value `v` moved by `frac`. Inside the dead zone it holds; the first sample out (`was_dead`) re-anchors: a relative part holds what it wrote, an absolute one lands on the finger. */
 static inline float drag_angle_step(const drag_axis_t *a, bool relative, bool was_dead, float r, float v, float angle, float frac)
 {
     if (r < a->min_radius) return v;
-    if (was_dead) return relative ? v : drag_land(a, angle);
-    return drag_step(a, v, frac, relative ? a->wrap : drag_sweep(a) >= 360.0f);
+    if (was_dead) return relative ? drag_written(a, true, v) : drag_land(a, angle);
+    return drag_step(a, v, frac);
 }
 
 /* The default dead zone, in the ring's units: max(3 mm, a quarter of the outer radius). */

@@ -1067,7 +1067,7 @@ bindings of that key:
 | `ease` | part | the release snap sweeps with it; never during the drag |
 | `mode` | `drag` | `absolute` (the value jumps to the finger) or `relative` (it moves by the travel, never jumping: the whole gesture range is `max - min`, an `angle` part's 270 degrees unless `min_angle`/`max_angle` state its own) |
 | `travel` | `x`, `y` | a length, `relative` only: the finger distance that moves the value from min to max, whatever the node's size; the finger keeps the drag past the node's edge |
-| `slop` | `drag` | a length: until the finger has travelled this far no value moves, and a release is a tap. A drag with one linear part whose first travel runs along the other axis gives the press to the parent scroll |
+| `slop` | `drag` | a length: until the finger has travelled this far no value moves, and a release is a tap; past it a relative part counts the whole travel from the press. A drag with one linear part whose first travel runs along the other axis gives the press to the parent scroll |
 | `zone.pad` | `drag` | a length the grab area grows by beyond the drawn box, on every side; hit test only, nothing moves; the same as a tappable node's `zone.pad` (§7) |
 | `zone.ring.inner`, `.outer` | `drag` | lengths, polar only: the centre dead zone's radius and the ring's outer edge. Inside `inner` the value holds, and leaving it re-anchors the angle - a relative part moves only by the turn after it, an absolute one reads the finger afresh |
 | `min_radius`, `max_radius` | `drag` | `inner` and `outer` in the Coordinates' units (50 reaches the shorter side's edge), never beside `zone.ring` |
@@ -1087,14 +1087,16 @@ and 0 turns a length off:
 
 `on.drag` reports while dragging, at most every 250 ms and only when the
 snapped value moved; `on.drag_end` reports the snapped absolute value on
-release, the one the server acts on; `on.drag_cancel` reports the value
+release, at the point the finger lifted, the one the server acts on; `on.drag_cancel` reports the value
 restored when the drag is taken away (a scroll, a system gesture, a
 rebuild). Each report's `from` is the part's `set` key and its value the
 document's own number. While the finger moves, a label bound to the key
 reads the value a release would report, snapped to `step`, and positions
 bound to it move smoothly. A server value for a key the finger holds is kept
 back until release, and after it the local value stays until the server
-sends a changed one. The node is in the `dragging` interaction state
+sends a changed one. A value that reaches an end stays there while the finger runs on, and
+moves again only once the finger comes back across what it overran; a
+cyclic part has no end. The node is in the `dragging` interaction state
 while the finger moves it. A reflective or 1-bit panel computes the value
 and writes it once, on release. A press released below the slop is a tap. On an
 absolute `x`/`y` drag it sets the value where it landed and `on.drag_end`

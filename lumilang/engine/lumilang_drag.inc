@@ -14,11 +14,13 @@ typedef struct {
     uint8_t     n;
     int8_t      lock;       /* the one linear axis a 1-D drag reads, else -1 */
     bool        relative, claimed, live, dead;   /* dead: the last sample gave no anchor: pressed, or in the centre */
+    bool        centred;    /* the unclaimed finger was in the dead zone: the claim re-anchors, the press no longer counts */
     int32_t     slop;       /* px the finger travels before the press is the drag's */
     drag_axis_t axis[2];
     const char *key[2];
     char        keys[2][LUMILANG_LOCAL_KEY];   /* `key`, composed in `fs` when it has a prefix @req UI-58 */
     double      v[2], v0[2], to[2];   /* the release sweep runs v0 to `to` */
+    double      run[2];   /* v unclamped: a finger past an end comes back across what it overran */
     char        before[2][LUMILANG_LOCAL_VAL];   /* a local value the press replaced, "" none */
     float       prev[4];             /* the last sample's coordinates, by DRAG_X..DRAG_RADIUS */
     int32_t     px0, py0, py_prev;   /* px: where the press began; the finger's last height */
@@ -178,12 +180,18 @@ static drag_pt_t drag_point(lv_obj_t *o)
 static double drag_value_at(int k, const drag_pt_t *f)
 {
     const drag_axis_t *a = &s_drag.axis[k];
-    float c = f->c[a->kind], v = (float) s_drag.v[k];
+    float c = f->c[a->kind], v = (float) s_drag.run[k];
     if (a->kind != DRAG_ANGLE) return s_drag.relative ? drag_relative(a, v, c - s_drag.prev[a->kind]) : drag_absolute(a, c);
     float turn = drag_turn(s_drag.prev[DRAG_ANGLE], c);
     return drag_angle_step(a, s_drag.relative, s_drag.dead, f->c[DRAG_RADIUS], v, c,
                            drag_blend(a, f->rho, turn, s_drag.py_prev - f->py, f->diam, f->cy,
                                       lv_display_get_vertical_resolution(NULL)));
+}
+
+/* The dragged node in the held document. */
+static lumiv_t drag_node(void)
+{
+    return lumiv_at_scope(s_doc_owned, s_drag.node, s_drag.fs);
 }
 
 /* The node's `on.<which>` as a verb, or NULL: an emit, literal or short. */
@@ -221,7 +229,8 @@ static void drag_track(void)
     drag_pt_t f = drag_point(s_drag.obj);
     bool moved = false;
     for (int k = 0; k < s_drag.n; k++) {
-        double v = drag_value_at(k, &f);
+        s_drag.run[k] = drag_value_at(k, &f);
+        double v = drag_written(&s_drag.axis[k], s_drag.relative, (float) s_drag.run[k]);
         moved |= v != s_drag.v[k];
         s_drag.v[k] = v;
     }
@@ -232,7 +241,7 @@ static void drag_track(void)
     if (s_drag_probe) s_drag_probe(true, moved);
     uint32_t now = lv_tick_get();
     if (now - s_drag.emitted_ms < 250) return;
-    lumiv_t node = lumiv_at_scope(s_doc_owned, s_drag.node, s_drag.fs);
+    lumiv_t node = drag_node();
     const char *verb = drag_verb(node, LUMIK_DRAG);
     for (int k = 0; verb && k < s_drag.n; k++) {
         double v = drag_snap(&s_drag.axis[k], s_drag.v[k]);
@@ -252,7 +261,7 @@ static void drag_part_start(int k, const ctx_t *c)
     snprintf(s_drag.before[k], sizeof s_drag.before[k], "%s", l ? l->val : "");
     bool found = false;
     double v = ctx_or_binding_lookup(c, c->fs, s_drag.key[k], len, &found);
-    s_drag.v[k] = s_drag.v0[k] = s_drag.emitted[k] = drag_keep(a, found ? v : a->min);
+    s_drag.v[k] = s_drag.v0[k] = s_drag.run[k] = s_drag.emitted[k] = drag_keep(a, found ? v : a->min);
     local_put_num(s_drag.key[k], s_drag.v[k], true);
 }
 
@@ -296,7 +305,7 @@ static void drag_let_go(bool was_dragging)
  * Unreported: a deletion, or a press that never became a drag. */
 static void drag_cancel(bool report)
 {
-    lumiv_t node = lumiv_at_scope(s_doc_owned, s_drag.node, s_drag.fs);
+    lumiv_t node = drag_node();
     const char *verb = report ? drag_verb(node, LUMIK_DRAG_CANCEL) : NULL;
     for (int k = 0; k < s_drag.n; k++) {
         unsigned len = (unsigned) strlen(s_drag.key[k]);
@@ -316,20 +325,21 @@ static void drag_own_press(void)
 }
 
 /* The press becomes the drag's, unless the finger is in a polar drag's dead
- * zone: relative, travel counts from here; absolute, the value goes to the finger. */
+ * zone: relative, the travel counts from the press, the slop's too; absolute,
+ * the value goes to the finger. Handed over, the tap node stops looking
+ * pressed, as under an LVGL scroll. */
 static void drag_claim(void)
 {
     drag_pt_t f = drag_point(s_drag.obj);
     if (drag_in_centre(f.c[DRAG_RADIUS])) return;
     drag_own_press();
     drag_state(true);
-    if (s_drag.obj == s_ho.target) {   /* handed over: the travel since the press counts; the tap node stops looking pressed, as under an LVGL scroll */
-        drag_pt_t f0 = drag_point_at(s_drag.obj, (lv_point_t) { s_drag.px0, s_drag.py0 });
+    if (s_drag.relative) {
+        drag_pt_t f0 = s_drag.centred ? f : drag_point_at(s_drag.obj, (lv_point_t) { s_drag.px0, s_drag.py0 });
         drag_anchor(&f0);
-        drag_track();
-        if (s_ho.tap) lv_obj_remove_state(s_ho.tap, LV_STATE_PRESSED);
-    } else if (s_drag.relative) drag_anchor(&f);
-    else drag_track();
+    }
+    drag_track();
+    if (s_drag.obj == s_ho.target && s_ho.tap) lv_obj_remove_state(s_ho.tap, LV_STATE_PRESSED);
 }
 
 static void drag_press(lv_obj_t *o, uint16_t node, uint16_t fs)
@@ -347,6 +357,7 @@ static void drag_press(lv_obj_t *o, uint16_t node, uint16_t fs)
     drag_pt_t f = drag_point(o);
     s_drag.px0 = f.px;
     s_drag.py0 = f.py;
+    s_drag.centred = false;
     for (int k = 0; k < s_drag.n; k++) drag_part_start(k, &c);
     s_drag.dead = true;   /* the first sample anchors: prev is read only after it */
     if (o == s_ho.target) s_drag.slop = LV_MAX(s_drag.slop, mm_to_px(2.0));   /* a tap's tremor must not hand it over */
@@ -362,6 +373,7 @@ static void drag_move(void)
         return;
     }
     drag_pt_t f = drag_point(s_drag.obj);
+    s_drag.centred |= drag_in_centre(f.c[DRAG_RADIUS]);
     int verdict = drag_slop(f.px - s_drag.px0, f.py - s_drag.py0, s_drag.slop, s_drag.lock);
     if (verdict == DRAG_YIELD) drag_cancel(false);
     else if (verdict == DRAG_TAKE) drag_claim();
@@ -375,10 +387,10 @@ static void drag_release(void)
             return;
         }
         drag_own_press();   /* a tap on a slider: the value goes there */
-        s_drag.emitted_ms = lv_tick_get();   /* reported once, by on.drag_end */
-        drag_track();
     }
-    lumiv_t node = lumiv_at_scope(s_doc_owned, s_drag.node, s_drag.fs);
+    s_drag.emitted_ms = lv_tick_get();   /* the release sample is reported once, by on.drag_end */
+    drag_track();   /* read where the finger left: a flick's last move may be in this sample alone */
+    lumiv_t node = drag_node();
     const char *verb = drag_verb(node, LUMIK_DRAG_END);
     lumilang_motion_t m = { 0, LUMILANG_CURVE_STEP };
     lumiv_t part0 = lumiv_get(lumiv_get(node, LUMIK_DRAG), s_drag.axis[0].kind == DRAG_X ? LUMIK_X

@@ -157,6 +157,42 @@ def test_hit_neighbours(fail):
     onto = _shaped([_target("u", 20, 20, 150, 150, U), _target("key", 20 + 15, 20 + 8, 50, 46)])
     if not any(f.rule == "TOUCH-2" for f in uicheck.run(onto)):
         fail("a key over the U's arm overlaps it")
+    corner = [_poly((0, 0), (30, 0), (0, 30))]   # the excavator's handles: big drag boxes, a grip in each corner
+    drags = _shaped([_target(n, x, x, 150, 150, corner, drag=True, emit="") for n, x in (("boom", 20), ("arm", 90))])
+    got = [str(f) for f in uicheck.run(drags) if f.rule in ("TOUCH-2", "TOUCH-3")]
+    if got:
+        fail(f"two drag nodes whose boxes overlap and whose shapes are 67 px apart neither overlap nor crowd: {got}")
+    test_drag_grips(fail)
+
+
+def test_drag_grips(fail):
+    """The excavator's shape: pivot-centred drag boxes past the screen's edge, each pressed by a grip child that bubbles to it. @req UI-57 @req UI-88"""
+    corner = [_poly((0, 0), (15, 0), (0, 15))]
+    ws = []
+    for n, (x, y, gx, gy) in {"boom": (-117, -170, 286, 118), "arm": (-27, -220, 351, 170), "bkt": (5, -129, 200, 243)}.items():
+        ws += [_target(f"drag_{n}", x, y, 749, 750, corner, drag=True, emit=""),
+               _target(f"drag_{n}_h", gx, gy, 48, 48, depth=2, emit="")]
+    s = _shaped(ws, 480, 320)
+    got = sorted({(f.rule, f.where) for f in uicheck.run(s) if f.where.startswith("drag_") and f.level == "error"})
+    if got:
+        fail(f"a drag reached through its grips: none of its shape on the glass is no clipping, no reach and no size finding: {got}")
+    adv = [str(f) for f in uicheck.run(s) if f.where.endswith("_h")]
+    if adv:
+        fail(f"a grip with no action of its own is its drag's, not an inert or nested target: {adv}")
+    if not s.widgets[2].target or s.resolve(286 + 24, 118 + 24) is not s.widgets[2]:
+        fail("a grip is a drag target, and a press on it is its own")
+    test_shape_clipping(fail)
+
+
+def test_shape_clipping(fail):
+    """TOUCH-16 on a shaped node counts the shape's area off the glass, not its box's. @req UI-88"""
+    edge = _shaped([_target("e", -100, 20, 200, 100, [_poly((50, 0), (100, 0), (100, 100), (50, 100))], drag=True, emit="")])
+    if any(f.rule == "TOUCH-16" for f in uicheck.run(edge)):
+        fail("a shape wholly on the glass is not clipped, however far its box runs off it")
+    whole = _shaped([_target("p", -50, 20, 200, 100, [_poly((0, 0), (100, 0), (100, 100), (0, 100))], drag=True, emit="")])
+    part = [str(f) for f in uicheck.run(whole) if f.rule == "TOUCH-16"]
+    if len(part) != 1 or "5000 px²" not in part[0]:
+        fail(f"a shape clipped by the screen loses the shape's area off it: {part}")
 
 
 def test_hit_reference(fail):

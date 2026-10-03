@@ -65,6 +65,8 @@ class Finding:
 
 class Widget:
     hit = []        # the union of convex pieces a press lands in, in place of the box (UI-88); set by _widget()
+    grip = None     # the drag node a press on this clickable child bubbles to (UI-57); set by _grips()
+    off_glass = False   # a shaped drag node with none of its shape on the glass, reached through its grips alone
     _pole = None
 
     def __init__(self, d, index):
@@ -253,7 +255,7 @@ class Widget:
         meant to be pressable. The screen is one of these — LVGL leaves it
         clickable — and so is the row that swallowed a tap.
         """
-        if self.hidden or not self.enabled or not self.clickable:
+        if self.hidden or not self.enabled or not self.clickable or self.off_glass:
             return False
         return self.w > 0 and self.h > 0
 
@@ -537,6 +539,37 @@ def _link(widgets):
     return widgets
 
 
+def _grips(widgets, panel):
+    """A clickable child of a drag node with no action of its own bubbles its press to the drag (UI-57): it is the
+    drag's grip, a drag target where it is drawn. A shaped drag node with none of its shape on the glass but a grip
+    is pressed through its grips alone, so it is not graded as a target of its own."""
+    for w in widgets:
+        a = _drag_above(w)
+        if a is not None and w.clickable and not (w.emit or w.emit_change or w.emit_hold or w.drag):
+            w.drag, w.grip = True, a.grip or a
+    for g in {w.grip for w in widgets} - {None}:
+        g.off_glass = bool(g.hit) and not g.region(panel)
+
+
+def _drag_above(w):
+    a = w.parent
+    while a is not None and not a.drag:
+        a = a.parent
+    return a
+
+
+def _shape_area(w, rect):
+    """The px² of a shaped node's pieces inside `rect` (x, y, w, h); overlapping pieces count twice, alike everywhere."""
+    return uihit.overlap_area(uihit.polygons(w.hit, w.x, w.y, w.w, w.h), [uihit.rect_poly(*rect)])
+
+
+def _lost(w, visible):
+    """px² of a target off the glass: its shape's (UI-88), else its box's."""
+    if not w.shaped:
+        return w.w * w.h - visible[2] * visible[3]
+    return round(_shape_area(w, w.rect) - _shape_area(w, visible))
+
+
 class Template:
     """One virtualised container's item, laid out once and graded once.
 
@@ -616,6 +649,7 @@ class Screen:
         self.manifest = dump.get("manifest")
         self.widgets = _link([_widget(d, i)
                               for i, d in enumerate(dump["widgets"])])
+        _grips(self.widgets, self.panel)
         # The item template of every virtualised container on this screen,
         # laid out once at its own origin. Empty for every pinned screen and
         # for every dump written before UI-15, which is what keeps those
@@ -1286,7 +1320,9 @@ def check_onscreen(s):
         vx, vy, vw, vh = w.visible_rect(s.panel)
         if (vx, vy, vw, vh) == w.rect:
             continue
-        lost = w.w * w.h - vw * vh
+        lost = _lost(w, (vx, vy, vw, vh))
+        if lost < 1:
+            continue
         where = "the screen" if (w.x < 0 or w.y < 0 or w.x + w.w > s.panel.w
                                  or w.y + w.h > s.panel.h) else "an ancestor"
         out.append(Finding("error", "TOUCH-16", w.name or "?",
@@ -1692,7 +1728,7 @@ def check_nested_actionable(s):
     """
     out = []
     for w in s.targets:
-        a = w.parent
+        a = w.parent if w.grip is None else None   # a grip is its drag's own, not a second target
         while a is not None:
             if a.target:
                 out.append(Finding("advice", "TOUCH-2", w.name or "?",
