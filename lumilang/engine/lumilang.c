@@ -870,6 +870,16 @@ uint16_t lumilang_expr_pool_debug_refcount(const char *src, unsigned len)
 
 uint32_t lumilang_layout_debug_count(void) { return s_layouts; }
 
+bool lumilang_display_classes(char *out, size_t n)
+{
+    lv_display_t *d = lv_display_get_default();
+    if (!d || !out || n < sizeof(((lumilang_report_t *) 0)->classes)) return false;
+    bool active[N_CLASSES];
+    classes_of(lv_display_get_horizontal_resolution(d), lv_display_get_vertical_resolution(d), active);
+    classes_text(active, out, n);
+    return true;
+}
+
 size_t lumilang_names_debug_cap(void) { return s_names_owned ? s_names_owned->cap : 0; }
 
 bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t *y)

@@ -158,6 +158,13 @@ const char *lumilang_shape(void);
  * render. */
 const lumilang_report_t *lumilang_last_report(void);
 
+/* The size classes a document is laid out in on this panel now - its display's resolution at its dpi and shape, the
+ * rule resolve_classes() applies to every render - as a render's report writes them ("regular,landscape"), whether
+ * or not anything has been rendered yet. For the announce, so a server can drop the `when` patches that do not apply
+ * before it sends a document. False with no display, or when `n` is smaller than lumilang_report_t's `classes`.
+ * @req DEV-25 */
+bool lumilang_display_classes(char *out, size_t n);
+
 /* The verbs a node emits, or NULL for a node that emits nothing.
  *
  * A dump has to say which widgets are touch *targets* and which are merely

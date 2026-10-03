@@ -290,7 +290,7 @@ that class.
 ```
 
 The device computes its class from its geometry and declares it in its
-manifest, so the server knows which patches apply:
+announce (`display.classes`, `DEV-25`), so the server knows which patches apply:
 
 | Class | When |
 |---|---|

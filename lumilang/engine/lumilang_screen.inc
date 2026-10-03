@@ -14,27 +14,37 @@
 #define CLASS_COMPACT_MM  42.0
 #define CLASS_WIDE_MM    100.0
 
-static void resolve_classes(ctx_t *c, int32_t w, int32_t h)
+/* The size classes `w`x`h` device pixels resolve to at this panel's dpi and shape, in CLASS_NAMES order. */
+static void classes_of(int32_t w, int32_t h, bool active[N_CLASSES])
 {
     int32_t lo = LUMILANG_UNPX(w < h ? w : h), hi = LUMILANG_UNPX(w > h ? w : h);
     /* `round` is the one class that is not a function of the resolution, and
      * for a long time nothing set it: a 466x466 round panel came out
      * regular,landscape. */
-    c->active[0] = s_round;                     /* round    */
+    active[0] = s_round;                     /* round    */
     double lo_mm = lo * 25.4 / s_dpi, hi_mm = hi * 25.4 / s_dpi;
-    c->active[1] = lo_mm < CLASS_COMPACT_MM;                     /* compact  */
-    c->active[2] = lo_mm >= CLASS_COMPACT_MM && lo_mm <= CLASS_WIDE_MM;
-    c->active[3] = hi_mm > CLASS_WIDE_MM;                        /* wide     */
-    c->active[4] = h > w;                       /* portrait */
-    c->active[5] = w >= h;                      /* landscape*/
+    active[1] = lo_mm < CLASS_COMPACT_MM;                     /* compact  */
+    active[2] = lo_mm >= CLASS_COMPACT_MM && lo_mm <= CLASS_WIDE_MM;
+    active[3] = hi_mm > CLASS_WIDE_MM;                        /* wide     */
+    active[4] = h > w;                       /* portrait */
+    active[5] = w >= h;                      /* landscape*/
+}
 
-    c->rep->classes[0] = '\0';
+/* `active` as the report and the announce write it: "round,compact,landscape". */
+static void classes_text(const bool active[N_CLASSES], char *out, size_t n)
+{
+    out[0] = '\0';
     for (int i = 0; i < N_CLASSES; i++) {
-        if (!c->active[i]) continue;
-        if (c->rep->classes[0]) strncat(c->rep->classes, ",", 2);
-        strncat(c->rep->classes, CLASS_NAMES[i],
-                sizeof(c->rep->classes) - strlen(c->rep->classes) - 1);
+        if (!active[i]) continue;
+        if (out[0]) strncat(out, ",", n - strlen(out) - 1);
+        strncat(out, CLASS_NAMES[i], n - strlen(out) - 1);
     }
+}
+
+static void resolve_classes(ctx_t *c, int32_t w, int32_t h)
+{
+    classes_of(w, h, c->active);
+    classes_text(c->active, c->rep->classes, sizeof(c->rep->classes));
 }
 
 /* The width of the system gesture strips, in device pixels. Not applied to any
