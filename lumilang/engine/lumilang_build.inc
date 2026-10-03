@@ -29,7 +29,7 @@ static int each_params(lumiv_t each, bool *paged, int *margin)
                          : LUMILANG_EACH_DEFAULT_MAX;
 }
 
-static void build_each(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow,
+static __attribute__((noinline)) void build_each(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow,
                        lumiv_t kids, lumiv_t each)
 {
     /* A list is off the patch path entirely: its items are realised and freed
@@ -74,6 +74,7 @@ static void build_each(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow,
     vt->flow = flow;
     vt->hug_w = c->hug_w;
     vt->hug_h = c->hug_h;
+    vt->depth = c->depth;
     lumiv_t wrapv = P(c, node, LUMIK_WRAP);
     vt->wrap = lumiv_is_true(wrapv);
     vt->keyed = c->record;
@@ -2141,16 +2142,31 @@ static lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pfl
 /* `node` built in the scope it is read in, which `c->fs` names while it builds. @req UI-58 */
 static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
 {
+    if (c->depth >= LUMILANG_MAX_DEPTH) return NULL;   /* adopt_doc() refused this deep @req DEV-21 */
+    c->depth++;
     uint16_t was = c->fs;
     c->fs = LUMIS_INDEX(node.s);
     bool instance = false;
     lv_obj_t *o = build_instance(c, parent, node, pflow, &instance);
     if (!instance) o = build_node(c, parent, node, pflow);
     c->fs = was;
+    c->depth--;
     return o;
 }
 
-static lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
+/* What build_node() carries across the build of a node's children. */
+typedef struct {
+    flow_t flow;
+    bool hosts, hug[2], drag_outer;
+    int32_t route_gap_outer;
+} built_t;
+
+/* One node's own widget, everything but its children. Out of line on purpose:
+ * the apply_*() helpers inline into it and their locals are most of a frame,
+ * which would otherwise sit on the stack once per level of the recursion
+ * below. @req DEV-21 */
+static __attribute__((noinline)) lv_obj_t *build_self(ctx_t *c, lv_obj_t *parent, lumiv_t node,
+                                                      flow_t pflow, built_t *b)
 {
     lumiv_t tv = P(c, node, LUMIK_TYPE);
     if (!lumiv_is_str(tv)) return NULL;
@@ -2179,7 +2195,7 @@ static lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pfl
     if (k.container) container_defaults(o);
     apply_id(c, o, node);
 
-    int32_t route_gap_outer = c->route_gap;   /* a class's route_gap is the subtree's */
+    b->route_gap_outer = c->route_gap;   /* a class's route_gap is the subtree's */
     apply_styles(c, o, node);
     set_clip_flag(o, k.hosts_children, c->clip_want);
     apply_disabled(c, o, node);
@@ -2187,8 +2203,7 @@ static lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pfl
 
     apply_layout(c, o, node, &k, pflow);
     apply_spacing(c, o, node, tstr);
-    bool hug[2];
-    apply_size(c, o, node, t, &k, pflow, hug);
+    apply_size(c, o, node, t, &k, pflow, b->hug);
     apply_cell(c, o, node, pflow);
     /* After `padding`: the lane is added to the document's padding, not instead. */
     if (k.container && !k.is_spacer) apply_scroll(c, o, node);
@@ -2199,7 +2214,7 @@ static lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pfl
     build_text(c, o, node, t);
 
     apply_actions(c, o, node);
-    bool drag_outer = apply_drag(c, o, node);
+    b->drag_outer = apply_drag(c, o, node);
     apply_hit(c, o, node);
     apply_at(c, o, node, parent, pflow);
     /* A value DISPLAY takes no press unless it has an action: a clickable arc,
@@ -2214,17 +2229,28 @@ static lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pfl
 
     /* NOTHING BELOW MAY WRITE A STYLE TO `o`. */
     batch_finish(o);
+    b->hosts = k.hosts_children;
+    b->flow = k.flow;
+    return o;
+}
 
-    if (k.hosts_children) {
-        bool hug_w = c->hug_w, hug_h = c->hug_h;
-        c->hug_w = hug[0];
-        c->hug_h = hug[1];
-        build_children(c, o, node, k.flow);
-        c->hug_w = hug_w;
-        c->hug_h = hug_h;
+static lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
+{
+    built_t b = { .route_gap_outer = c->route_gap, .drag_outer = c->in_drag };
+    lv_obj_t *o = build_self(c, parent, node, pflow, &b);
+    if (!o || !b.hosts) {
+        c->route_gap = b.route_gap_outer;
+        c->in_drag = b.drag_outer;
+        return o;
     }
-    c->route_gap = route_gap_outer;
-    c->in_drag = drag_outer;
+    bool hug_w = c->hug_w, hug_h = c->hug_h;
+    c->hug_w = b.hug[0];
+    c->hug_h = b.hug[1];
+    build_children(c, o, node, b.flow);
+    c->hug_w = hug_w;
+    c->hug_h = hug_h;
+    c->route_gap = b.route_gap_outer;
+    c->in_drag = b.drag_outer;
     return o;
 }
 

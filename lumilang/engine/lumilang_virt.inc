@@ -27,6 +27,7 @@ typedef struct {
     flow_t flow;
     bool wrap;
     bool keyed;                   /* the screen's list, not a sheet's: its items' looks carry across a rebuild */
+    uint8_t depth;                /* its items' build() depth: the list's own (LUMILANG_MAX_DEPTH) */
     bool hug_w, hug_h;            /* the list hugs that axis: its items' stretch is built as build() would (#1117) */
     bool scroll_x;                /* which axis the container scrolls on */
     int max;
@@ -107,14 +108,23 @@ int lumilang_node_item(lv_obj_t *obj)
     return (int) (intptr_t) event_user_data(obj, virt_item_cb) - 1;
 }
 
+/* The context item `i` of the list builds in: the list's own, as build_each() left it. */
+static void virt_ctx(ctx_t *c, lumilang_virt_state_t *vt, int i)
+{
+    *c = (ctx_t) { .doc = vt->doc, .styles = lumiv_of(vt->doc, vt->styles), .scopes = lumis_table_of(vt->doc),
+                   .fs = LUMIS_INDEX(vt->fs), .state = vt->state, .names = vt->names,
+                   .rep = &vt->rep_scratch, .hug_w = vt->hug_w, .hug_h = vt->hug_h,
+                   .depth = vt->depth };
+    memcpy(c->active, vt->active, sizeof(c->active));
+    c->scope = lumiv_at(vt->arr, (unsigned) i);
+    c->scope_idx = i;
+}
+
 /* `i` is the item's LOGICAL index, never the slot. */
 static lv_obj_t *virt_build_item(lumilang_virt_state_t *vt, lv_obj_t *parent, int i)
 {
-    ctx_t c = { .doc = vt->doc, .styles = lumiv_of(vt->doc, vt->styles), .scopes = lumis_table_of(vt->doc), .fs = LUMIS_INDEX(vt->fs),
-                .state = vt->state, .names = vt->names, .rep = &vt->rep_scratch, .hug_w = vt->hug_w, .hug_h = vt->hug_h };
-    memcpy(c.active, vt->active, sizeof(c.active));
-    c.scope = lumiv_at(vt->arr, (unsigned) i);
-    c.scope_idx = i;
+    ctx_t c;
+    virt_ctx(&c, vt, i);
     c.keyed = vt->keyed;
     lv_obj_t *root = build(&c, parent, lumiv_at_scope(vt->doc, vt->tmpl, vt->fs), vt->flow);
     if (root) mark_item(root, i);
@@ -153,12 +163,9 @@ static lv_obj_t *virt_holder(lv_obj_t *o)
 static lv_obj_t *virt_template(lumilang_virt_state_t *vt, lv_obj_t *holder)
 {
     if (lumiv_len(vt->arr) == 0) return NULL;
-    ctx_t c = { .doc = vt->doc, .styles = lumiv_of(vt->doc, vt->styles), .scopes = lumis_table_of(vt->doc), .fs = LUMIS_INDEX(vt->fs),
-                .state = vt->state, .names = vt->names,
-                .rep = &vt->rep_scratch, .template_mode = true, .hug_w = vt->hug_w, .hug_h = vt->hug_h };
-    memcpy(c.active, vt->active, sizeof(c.active));
-    c.scope = lumiv_at(vt->arr, 0);
-    c.scope_idx = 0;
+    ctx_t c;
+    virt_ctx(&c, vt, 0);
+    c.template_mode = true;
     batch_begin();
     lv_obj_t *item = build(&c, holder, lumiv_at_scope(vt->doc, vt->tmpl, vt->fs), vt->flow);
     batch_end();

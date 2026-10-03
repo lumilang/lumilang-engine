@@ -174,6 +174,13 @@ static esp_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
     }
 
     p->pool_bytes = cost_doc(doc, p->scopes, &p->node_count);
+    if (s_cost_deep) {
+        LUMILOG(E, 108, "refusing the document: its widgets nest more than %d deep. "
+                     "Nothing was drawn and the screen that is up stays up.",
+             LUMILANG_MAX_DEPTH);
+        parsed_free(p);
+        return ESP_ERR_INVALID_SIZE;
+    }
     int limit = lumilang_max_nodes();
     if (p->node_count > limit) {
         LUMILOG(E, 3, "refusing a %d-node document: this panel builds at most "

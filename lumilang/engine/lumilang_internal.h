@@ -222,6 +222,7 @@ typedef struct {
     /* `doc`'s scopes (never NULL; `rewrites` only with `components`); `fs` the one being built. @req UI-58 */
     const struct lumilang_scopes_s *scopes;
     uint16_t fs;
+    uint8_t depth;   /* build() calls open on this path, at most LUMILANG_MAX_DEPTH */
     /* A shapes group's own `binding` being read: in a scope with a prefix its names are not local. */
     bool group_own;
     lumiv_t styles;

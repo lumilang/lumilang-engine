@@ -516,10 +516,37 @@ typedef struct { const char *name; double L, C, h; } lumilang_spec_t;
  * that has to read against them follows. `constrain == false` gives the old
  * unbounded derivation, which is what the palette path wants - there the
  * lattice is the ink set and snap_palette is the walk. */
+/* derive_colour()'s per-token scratch: ~900 bytes, on the heap for the one
+ * derivation in flight rather than on whichever stack first asks for a token
+ * - the LVGL task's, possibly at the bottom of a draw. @req DEV-21 */
+typedef struct {
+    lumilang_spec_t spec[LUMILANG_N_TOKENS];
+    int lad_prev[LUMILANG_N_TOKENS];
+    double lad_sign[LUMILANG_N_TOKENS];
+    bool placed[LUMILANG_N_TOKENS];
+} derive_scratch_t;
+
+static bool derive_colour_in(derive_scratch_t *w, uint32_t *tok, const lumilang_dir_t *d, uint32_t seed,
+                             lumilang_mode_t mode, lumilang_snap_fn snap, int fclass,
+                             bool constrain, lumilang_display_t display,
+                             const int32_t *giv, int *steps);
+
 static bool derive_colour(uint32_t *tok, const lumilang_dir_t *d, uint32_t seed,
                           lumilang_mode_t mode, lumilang_snap_fn snap, int fclass,
                           bool constrain, lumilang_display_t display,
                           const int32_t *giv, int *steps)
+{
+    derive_scratch_t *w = malloc(sizeof(*w));
+    if (!w) return false;   /* refused like an unreachable floor: the theme in force stays */
+    bool ok = derive_colour_in(w, tok, d, seed, mode, snap, fclass, constrain, display, giv, steps);
+    free(w);
+    return ok;
+}
+
+static bool derive_colour_in(derive_scratch_t *w, uint32_t *tok, const lumilang_dir_t *d, uint32_t seed,
+                             lumilang_mode_t mode, lumilang_snap_fn snap, int fclass,
+                             bool constrain, lumilang_display_t display,
+                             const int32_t *giv, int *steps)
 {
     lch_t s = rgb_to_oklch(seed);
     bool grey_seed = s.C < LUMILANG_GREY_SEED_C;
@@ -552,7 +579,7 @@ static bool derive_colour(uint32_t *tok, const lumilang_dir_t *d, uint32_t seed,
         sem_c = 1.0;
     }
 
-    lumilang_spec_t spec[LUMILANG_N_TOKENS];
+    lumilang_spec_t *spec = w->spec;
     int ns = 0;
     spec[ns].name = "bg";       spec[ns].L = r->bg;      spec[ns].C = tint;         spec[ns++].h = nh;
     spec[ns].name = "surface_1"; spec[ns].L = r->s1;      spec[ns].C = tint;         spec[ns++].h = nh;
@@ -591,9 +618,9 @@ static bool derive_colour(uint32_t *tok, const lumilang_dir_t *d, uint32_t seed,
      * and its s3 BELOW s2, and both of those are elevation. */
     double lad_dl = display == LUMILANG_DISPLAY_GREY ? LUMILANG_LADDER_GREY_DL
                                                   : LUMILANG_LADDER_DL;
-    int lad_prev[LUMILANG_N_TOKENS];
-    double lad_sign[LUMILANG_N_TOKENS];
-    bool placed[LUMILANG_N_TOKENS];
+    int *lad_prev = w->lad_prev;
+    double *lad_sign = w->lad_sign;
+    bool *placed = w->placed;
     for (unsigned i = 0; i < LUMILANG_N_TOKENS; i++) {
         lad_prev[i] = -1;
         lad_sign[i] = 0.0;

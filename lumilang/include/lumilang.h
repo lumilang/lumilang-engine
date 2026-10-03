@@ -355,6 +355,14 @@ uint32_t lumilang_rand(void);
 #define LUMILANG_NODE_BYTES_MAX      896   /* the dearest: a styled slider       */
 #define LUMILANG_SCREEN_BYTES        512   /* the screen a document is built on  */
 #define LUMILANG_POOL_RESERVE       2048   /* left free for the frame to draw in */
+
+/* How deep a document's widgets may nest, an instance counting as a level:
+ * deeper is refused before anything is built (cost_walk()) and never built
+ * (build()). Twice the deepest example's 8. The LVGL task's stack is bounded
+ * from this many levels of build() and of LVGL's own walks over the tree
+ * (tools/stackbound.json). @req DEV-21 */
+#define LUMILANG_MAX_DEPTH 16
+
 void lumilang_set_max_nodes(int n);
 int  lumilang_max_nodes(void);
 int  lumilang_fit_nodes(void);

@@ -243,7 +243,25 @@ static int each_charge(const cost_ctx_t *cc, lumiv_t node, lumiv_t each)
     return win < max ? win : max;
 }
 
+static size_t cost_node(const cost_ctx_t *cc, lumiv_t node, int *nodes);
+
+/* Nesting past LUMILANG_MAX_DEPTH is not walked, and marks the document refused. @req DEV-21 */
+static int s_cost_depth;
+static bool s_cost_deep;
+
 static size_t cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes)
+{
+    if (s_cost_depth >= LUMILANG_MAX_DEPTH) {
+        s_cost_deep = true;
+        return 0;
+    }
+    s_cost_depth++;
+    size_t n = cost_node(cc, node, nodes);
+    s_cost_depth--;
+    return n;
+}
+
+static size_t cost_node(const cost_ctx_t *cc, lumiv_t node, int *nodes)
 {
     if (!lumiv_is_obj(node)) return 0;
     uint16_t s = lumis_find(cc->t, node.h, cc->fs);
@@ -284,6 +302,7 @@ static size_t cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes)
 static size_t cost_doc(lumiv_t doc, const lumilang_scopes_t *t, int *nodes)
 {
     *nodes = 0;
+    s_cost_deep = false;
     cost_ctx_t cc = { .t = t };
     cost_ctx_init(&cc, doc);
     size_t bytes = LUMILANG_SCREEN_BYTES

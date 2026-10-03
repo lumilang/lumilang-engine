@@ -850,7 +850,7 @@ static bool subtree_reads_tick(lumiv_t v)
     return false;
 }
 
-static void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_t node)
+static __attribute__((noinline)) void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     shapes_t *g = shapes_new(c, o, node);
     if (!g) return;
