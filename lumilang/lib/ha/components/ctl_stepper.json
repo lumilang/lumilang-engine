@@ -30,7 +30,7 @@
             ]
           }
         ],
-        "when": { "round": { "hidden": true } }
+        "when": { "round": { "hidden": true }, "compact": { "hidden": true } }
       },
       {
         "type": "col",
@@ -87,10 +87,16 @@
             "children": [{ "type": "image", "src": "mdi:plus", "alt": "plus", "tint": "fg" }]
           }
         ],
-        "when": { "round": { "gap": "1mm", "width": "fill", "type": "col", "align": "center" } }
+        "when": {
+          "round": { "gap": "1mm", "width": "fill", "type": "col", "align": "center" },
+          "compact": { "width": "fill", "justify": "space_between" }
+        }
       }
     ],
-    "when": { "round": { "type": "col", "align": "start", "height": "hug" } }
+    "when": {
+      "round": { "type": "col", "align": "start", "height": "hug" },
+      "compact": { "type": "col", "align": "start", "height": "hug" }
+    }
   },
   "example": {
     "instance": {

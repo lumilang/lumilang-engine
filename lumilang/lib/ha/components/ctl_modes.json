@@ -104,10 +104,16 @@
             "when": { "round": { "hidden": true }, "compact": { "hidden": true } }
           }
         ],
-        "when": { "round": { "gap": "1mm", "width": "fill", "justify": "space_between" } }
+        "when": {
+          "round": { "gap": "1mm", "width": "fill", "justify": "space_between" },
+          "compact": { "width": "fill", "justify": "space_between" }
+        }
       }
     ],
-    "when": { "round": { "type": "col", "align": "start", "height": "hug" } }
+    "when": {
+      "round": { "type": "col", "align": "start", "height": "hug" },
+      "compact": { "type": "col", "align": "start", "height": "hug" }
+    }
   },
   "example": { "instance": { "name": "Study", "icon": "mdi:thermostat", "tone": "heat" } }
 }

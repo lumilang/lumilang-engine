@@ -50,8 +50,15 @@
               }
             },
             {
-              "expr": "busy == 1",
-              "background_color": "accent_container",
+              "expr": "busy * 2 + lit == 2",
+              "background_color": "accent",
+              "duration": 700,
+              "timing_function": "ease_in_out",
+              "repeat": -1
+            },
+            {
+              "expr": "busy * 2 + lit == 3",
+              "background_color": "surface_3",
               "duration": 700,
               "timing_function": "ease_in_out",
               "repeat": -1

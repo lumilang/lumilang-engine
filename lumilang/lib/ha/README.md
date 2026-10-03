@@ -88,6 +88,14 @@ no-PSRAM esp32c3's 39,252 B low-water mark under another screen
 (`benchmarks/camera-fetch-qemu-esp32c3.yml`); no board has run an HA page on
 glass with its heap read, so that is the open figure.
 
+## 2.5.0
+
+- On a compact glass (a 2.4"), `keys_cover`, `keys_media`, `keys_timer`, `keys_vacuum`, `ctl_modes` and `ctl_stepper`
+  put their keys under the name, across the tile, as a round face does: beside it they cut the name to two letters.
+  `ctl_stepper` and `keys_timer` drop their icon circle there, as on a round face.
+- A `tile`'s wait (`busy` 1) pulses its icon circle to `accent`, or a lit one to `surface_3`: `accent_container`
+  sat within WCAG 1.24 of the circle, so the wait barely showed.
+
 ## 2.4.0
 
 - A `tile` takes `busy` (default 0, a consumer's `<id>.busy`): 1 while a tap waits
