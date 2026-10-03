@@ -4,20 +4,27 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-/* A held key keeps its value whatever the server sends; a released one until the server sends a
- * changed value. Held as JSON text in one small tree, so every reader reads it as the server's. */
-#define LUMILANG_LOCAL_MAX 16   /* audio_mixer's 14 controls */
+/* A held key keeps its value whatever the server sends. A released one is pending: it gives way when
+ * the server's value equals it, or - once the server's value has moved since the write - when
+ * LUMILANG_SETTLE_MS have passed since the last local write (C2). Held as JSON text in one small tree,
+ * so every reader reads it as the server's. */
+#define LUMILANG_LOCAL_MAX 16      /* audio_mixer's 14 controls */
 #define LUMILANG_LOCAL_VAL 24
+#define LUMILANG_SETTLE_MS 3000u   /* a cover's or a transition's answers on the way, then the server's value shows */
+#define LUMILANG_SETTLE_POLL 100u  /* how often a due key is looked for: the server's value shows this late at most */
 typedef struct {
     char     key[LUMILANG_LOCAL_KEY];
     char     val[LUMILANG_LOCAL_VAL];   /* a JSON literal */
     uint32_t server;                 /* the server's value when last seen */
+    uint32_t wrote;                  /* lv_tick_get() at the last local write */
     bool     held;
+    bool     moved;                  /* the server's value changed since the last local write */
 } local_t;
 static local_t s_local[LUMILANG_LOCAL_MAX];
 static uint8_t s_n_local;
 static bool s_local_evicted;   /* the store gave a key way since boot: said once */
 static luminode_doc_t *s_local_doc;
+static lv_timer_t *s_settle_timer;
 
 static local_t *local_find(const char *name, unsigned len)
 {
@@ -107,6 +114,8 @@ static bool local_put(const char *key, unsigned klen, const char *lit, bool held
     }
     snprintf(l->val, sizeof l->val, "%s", lit);
     l->held = held;
+    l->moved = false;
+    l->wrote = lv_tick_get();
     local_reparse();
     return true;
 }
@@ -124,17 +133,29 @@ static void local_clear(void)
     local_reparse();
 }
 
-/* A new server state arrives: a held key keeps its local value and notes
- * what the server said; a released one gives way once the server changes it. */
-static void local_on_server(const luminode_doc_t *st)
+/* The server reached a local value: numbers alike to the 6 digits a local number is written
+ * with (a cover's 80 is a drag's 80.0), strings byte for byte, booleans by truth; kinds never cross. */
+static bool local_equal(lumiv_t server, lumiv_t mine)
 {
-    lumiv_t root = st ? lumiv_of(st, luminode_root(st)) : lumiv_none();
-    for (uint8_t i = s_n_local; i-- > 0;) {
-        local_t *l = &s_local[i];
-        uint32_t sig = local_sig(lumiv_get_name(root, l->key, (unsigned) strlen(l->key)));
-        if (!l->held && sig != l->server) local_drop(l);
-        else l->server = sig;
+    if (lumiv_is_num(server) && lumiv_is_num(mine)) {
+        char a[LUMILANG_LOCAL_VAL], b[LUMILANG_LOCAL_VAL];
+        snprintf(a, sizeof a, "%.6g", lumiv_dbl(server));
+        snprintf(b, sizeof b, "%.6g", lumiv_dbl(mine));
+        return !strcmp(a, b);
     }
+    if (lumiv_is_str(server) && lumiv_is_str(mine)) {
+        unsigned n = 0, m = 0;
+        const char *s = lumiv_span(server, &n), *t = lumiv_span(mine, &m);
+        return n == m && !memcmp(s, t, n);
+    }
+    return lumiv_is_bool(server) && lumiv_type(server) == lumiv_type(mine);
+}
+
+/* A released key past its settle time, the server having answered something else: the server's value shows.
+ * A key the server never moves (no server key, a sheet's closed default) stays, as before C2. */
+static bool local_due(const local_t *l, uint32_t now)
+{
+    return !l->held && l->moved && now - l->wrote >= LUMILANG_SETTLE_MS;
 }
 
 /* Redraw what local state moved: the patch pass, or - when the screen cannot
@@ -155,6 +176,51 @@ static void local_repaint(bool live, bool finger)
         return;
     }
     if (!live) lv_async_call(local_rebuild, NULL);
+}
+
+/* A released key waits on a server that has moved: the settle timer has work. */
+static bool local_waiting(void)
+{
+    const local_t *l = s_local, *end = s_local + s_n_local;
+    while (l < end && (l->held || !l->moved)) l++;
+    return l < end;
+}
+
+/* With no new server message: a due key gives way and the server's value is drawn. UI task. */
+static void local_settle_cb(lv_timer_t *t)
+{
+    uint8_t had = s_n_local;
+    for (uint8_t i = had; i-- > 0;)
+        if (local_due(&s_local[i], lv_tick_get())) local_drop(&s_local[i]);
+    if (s_n_local < had) local_repaint(false, false);
+    if (local_waiting()) return;
+    lv_timer_pause(t);
+}
+
+/* The settle timer runs while a released key waits; it pauses itself after. */
+static void local_settle_arm(void)
+{
+    if (!local_waiting()) return;
+    if (!s_settle_timer) s_settle_timer = lv_timer_create(local_settle_cb, LUMILANG_SETTLE_POLL, NULL);
+    else lv_timer_resume(s_settle_timer);
+}
+
+/* A new server state arrives: a held key keeps its local value and notes what the server said;
+ * a released one gives way once the server reaches it, or when it is due. @req UI-57 */
+static void local_on_server(const luminode_doc_t *st)
+{
+    lumiv_t root = st ? lumiv_of(st, luminode_root(st)) : lumiv_none();
+    for (uint8_t i = s_n_local; i-- > 0;) {
+        local_t *l = &s_local[i];
+        unsigned len = (unsigned) strlen(l->key);
+        lumiv_t v = lumiv_get_name(root, l->key, len);
+        uint32_t sig = local_sig(v);
+        if (!l->held && sig != l->server) l->moved = true;
+        l->server = sig;
+        bool gives = local_equal(v, local_get(l->key, len)) || local_due(l, lv_tick_get());
+        if (!l->held && gives) local_drop(l);
+    }
+    local_settle_arm();
 }
 
 static void local_put_num(const char *key, double v, bool held)

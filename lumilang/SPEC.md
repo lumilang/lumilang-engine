@@ -1094,8 +1094,15 @@ rebuild). Each report's `from` is the part's `set` key and its value the
 document's own number. While the finger moves, a label bound to the key
 reads the value a release would report, snapped to `step`, and positions
 bound to it move smoothly. A server value for a key the finger holds is kept
-back until release, and after it the local value stays until the server
-sends a changed one. A value that reaches an end stays there while the finger runs on, and
+back until release. After it the local value is pending: it stays until the
+server's value equals it, so answers on the way (a cover travelling, a light's
+transition, an older answer to a quicker tap) do not move it. Once the
+server's value for the key has changed since the last local write and about
+3 s have passed since that write, the server's value shows, with no further
+message needed. A number equals to 6 significant digits (a cover's `80` is a
+drag's `80.0`), a string byte for byte, a boolean by its truth; a string is
+never a number. A key the server never changes (one it does not send, or a
+default it keeps) keeps the local value. A value that reaches an end stays there while the finger runs on, and
 moves again only once the finger comes back across what it overran; a
 cyclic part has no end. The node is in the `dragging` interaction state
 while the finger moves it. A reflective or 1-bit panel computes the value
@@ -1332,7 +1339,9 @@ Today: `emit` is delivered to the plugin as written, and may be bound
 `nav.<target>`, which pushes the app's navigation stack (§12). A string in
 place of the action is `emit` written short: `"on": {"tap": "setpoint.up"}`. `set`
 writes each key to the device's own state: bound nodes redraw at once,
-and the value holds until the server sends a changed one (`UI-57`). A value
+and the value is pending as a released drag's is (§6, Drag): it holds until
+the server's value equals it, or until the server's value has changed and
+about 3 s have passed since the write (`UI-57`). A value
 is a literal or an expression over state, read at the tap after the keys
 before it were written: `{"set": {"sp": {"expr": "clamp(sp + 0.5, 16, 30)"}}}`.
 `set` and `emit` may share one action; the emit then reports each number the

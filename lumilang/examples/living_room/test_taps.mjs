@@ -87,12 +87,15 @@ for (const id of ["blind_w", "blind_d"]) {
   const down = drag([x, y - 20], [x, y + 20], START);
   check(one(down, "cover.set", id) && down[0].value > START[id] && down[0].value <= 100,
     `a drag down on ${id} reports cover.set once, above ${START[id]} (${JSON.stringify(down)})`);
-  /* The drag moved the value on the glass; the server sends the reading it holds, and a drag up starts from that. */
+  /* The drag moved the value on the glass; the server reaches it (till then it is pending, #1468), then sends the
+   * reading it holds, and a drag up starts from that. */
+  settle({ ...START, [id]: down[0].value });
   const high = { ...START, [id]: 80 };
   settle(high);
   const up = drag([x, y + 20], [x, y - 20], high);
   check(one(up, "cover.set", id) && up[0].value < 80 && up[0].value >= 0,
     `a drag up on ${id} reports cover.set once, below 80 (${JSON.stringify(up)})`);
+  settle({ ...START, [id]: up[0].value });
   check(box(settle(shut), id) !== box(settle(open), id), `${id} is drawn differently open and shut`);
 }
 

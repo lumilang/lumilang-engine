@@ -115,7 +115,10 @@ const hf = held.flatMap((f) => f.fev);
 check(hf.length === 1 && hf[0].verb === "cover.toggle" && hf[0].from === "blind",
   `a hold on the glass reports cover.toggle from blind, alone (${JSON.stringify(hf)})`);
 
-/* And back the other way: a position sent by the server draws the blind a fresh panel draws at that position. */
+/* And back the other way: a position sent by the server draws the blind a fresh panel draws at that position.
+ * The server reaches the dragged position first: till then the released value is pending (#1468). */
+p.serve({ "blind.position": fev[0].value });
+p.settle();
 p.serve({ "blind.position": 10 });
 const early = p.box(p.frame(100), "window");
 const served = p.box(p.settle(), "window");
