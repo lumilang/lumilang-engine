@@ -31,18 +31,26 @@ typedef struct {
 
 /* A shape kept as what it paints, in place of its shape_t (72 B) and line_draw_t (80 B + 16 B a point): a polygon or line
  * whose points are packed literals, or a box with no gradient. `reads` is what its box and paint read (READ_* twice, the
- * paint's shifted by 2): a record that reads something is evaluated through a stack shape_t (shape_load()), never kept in one. */
+ * paint's shifted by 2): a record that reads something is evaluated through a stack shape_t (shape_load()), never kept in one.
+ * A repeat's instance keeps its `i` and, in `rep`, 1 + its entry in g->rep (0: in no repeat). */
 typedef struct {
     uint16_t node;             /* the template */
     int16_t x1, y1, x2, y2;    /* its box in the group's content box */
-    uint8_t flags, reads;
+    uint8_t flags : 4, reads : 4;
+    uint8_t i;
     union {
-        struct { uint16_t pts; int16_t width; uint8_t n; lv_color_t color, fill; float rot; } l;   /* packed `points` */
-        struct { int16_t border_w, radius; lv_color_t bg, border; lv_opa_t bg_opa, border_opa, opa; } b;
+        struct { uint16_t pts; int16_t width; uint8_t n; lv_color_t color, fill; uint8_t rep; float rot; } l;   /* packed `points` */
+        struct { int16_t border_w, radius; lv_color_t bg, border; lv_opa_t bg_opa, border_opa, opa; uint8_t rep; } b;
     };
 } shape_st_t;
 _Static_assert(sizeof(void *) != 4 || sizeof(shape_st_t) == 28, "shape_st_t is 28 B on a 32-bit target");
 enum { ST_CLOSED = 1, ST_STROKE = 2, ST_HIDDEN = 4, ST_BOX = 8 };
+
+static uint8_t st_rep(const shape_st_t *t) { return t->flags & ST_BOX ? t->b.rep : t->l.rep; }
+
+/* A repeat that records were built in: its `binding` and count, what shape_eval() re-reads them with. */
+typedef struct { uint16_t rbind; uint8_t total; } shapes_rep_t;
+#define SHAPES_REPS_MAX 255
 
 /* g->ord[k]: the k-th shape is g->st[ord] or, with ORD_DYN, g->dyn[ord & ~ORD_DYN]. */
 #define ORD_DYN 0x8000u
@@ -59,7 +67,7 @@ struct shapes_s {
     const luminode_doc_t *doc, *state;   /* `state`: the build's, read only until this is the screen's document */
     uint16_t node, last;              /* the group and its subtree's last handle */
     uint16_t n;
-    uint8_t n_bind, cap_bind;
+    uint8_t n_bind, cap_bind, n_rep;
     bool tick, pending, child_eased, active[N_CLASSES];
     uint16_t scope;                   /* the component scope it was built in, UI-58: in padding */
     struct shapes_s *next;            /* the groups an ease frame moved, updated once at refresh start */
@@ -67,6 +75,7 @@ struct shapes_s {
     lv_color_t outline;
     shapes_bind_t *bind;              /* cap_bind slots, in this block after sh[] */
     shape_st_t *st;                   /* the static shapes, then the ones that read something */
+    shapes_rep_t *rep;                /* n_rep repeats the records were built in */
     shape_t *dyn;
     uint16_t n_st, n_dyn, cap_st, cap_dyn;
     uint16_t ord[];
@@ -259,8 +268,10 @@ static shape_t *shape_load(const shapes_t *g, uint16_t k, shape_t *one, shape_ld
 {
     if (g->ord[k] & ORD_DYN) return &g->dyn[g->ord[k] & ~ORD_DYN];
     const shape_st_t *t = &g->st[g->ord[k]];
+    uint8_t rep = st_rep(t);
     *one = (shape_t) { .node = t->node, .hidden = t->flags & ST_HIDDEN, .box = { t->x1, t->y1, t->x2, t->y2 },
-                       .box_dyn = t->reads & 3u, .paint_dyn = t->reads >> 2 };
+                       .box_dyn = t->reads & 3u, .paint_dyn = t->reads >> 2, .i = t->i,
+                       .total = rep ? g->rep[rep - 1].total : 0, .rbind = rep ? g->rep[rep - 1].rbind : 0 };
     if (t->flags & ST_BOX) {
         one->paint = (shape_paint_t) { .bg = t->b.bg, .border = t->b.border, .bg_opa = t->b.bg_opa, .border_opa = t->b.border_opa,
                                        .opa = t->b.opa, .border_w = t->b.border_w, .radius = t->b.radius };
@@ -290,14 +301,16 @@ static void shape_place(shape_t *sh)
     shape_bounds(sh);
 }
 
-/* What a record keeps of `sh`; a box side past +-32767 px is off any glass, and stays off it clamped. */
-static void shape_keep(shape_st_t *s, const shape_t *sh)
+/* What a record keeps of `sh`, built in repeat entry `rep` (0: none); a box side past +-32767 px is off any glass,
+ * and stays off it clamped. */
+static void shape_keep(shape_st_t *s, const shape_t *sh, uint8_t rep)
 {
     const line_draw_t *ld = sh->ld;
     *s = (shape_st_t) { .node = sh->node, .x1 = to_i16(sh->box.x1), .y1 = to_i16(sh->box.y1), .x2 = to_i16(sh->box.x2),
                         .y2 = to_i16(sh->box.y2), .reads = (uint8_t) (sh->box_dyn | sh->paint_dyn << 2),
-                        .flags = (uint8_t) (sh->hidden ? ST_HIDDEN : 0) };
+                        .flags = (uint8_t) (sh->hidden ? ST_HIDDEN : 0), .i = sh->i };
     if (!ld) {
+        s->b.rep = rep;
         const shape_paint_t *p = &sh->paint;
         s->flags |= ST_BOX;
         s->b.border_w = (int16_t) p->border_w;
@@ -310,6 +323,7 @@ static void shape_keep(shape_st_t *s, const shape_t *sh)
         return;
     }
     s->flags |= (uint8_t) ((ld->closed ? ST_CLOSED : 0) | (ld->stroke ? ST_STROKE : 0));
+    s->l.rep = rep;
     s->l.pts = ld->packed_pts.h;
     s->l.width = (int16_t) ld->width;
     s->l.n = ld->n;
@@ -321,7 +335,7 @@ static void shape_keep(shape_st_t *s, const shape_t *sh)
 /* Whether `sh` can be kept as a record: its points (a line's) read nothing and its paint fits one. */
 static bool shape_recordable(const shape_t *sh)
 {
-    if (sh->total || sh->pts_dyn) return false;
+    if (sh->pts_dyn) return false;
     if (sh->ld) return sh->ld->packed && sh->ld->n >= 2 && !sh->ld->n_pt_expr && sh->ld->x == &line_ext_none
                     && sh->ld->width >= INT16_MIN && sh->ld->width <= INT16_MAX;
     const shape_paint_t *p = &sh->paint;   /* a box: a class a condition swaps could bring a gradient, which no record holds */
@@ -510,7 +524,7 @@ static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame
     bool had = sh->vis;
     lv_area_t before = sh->drawn;
     bool moved = shape_eval(c, g, sh, all);
-    if (!is_dyn) shape_keep(&g->st[g->ord[k]], sh);
+    if (!is_dyn) shape_keep(&g->st[g->ord[k]], sh, st_rep(&g->st[g->ord[k]]));
     if (!moved || all) return;
     if (had) dirty_add(d, &before);
     if (sh->vis) dirty_add(d, &sh->drawn);
@@ -672,6 +686,7 @@ static void shapes_free(shapes_t *g)
     for (uint16_t k = 0; k < g->n_dyn; k++) line_draw_free(g->dyn[k].ld);
     free(g->dyn);
     free(g->st);
+    free(g->rep);
     free(g);
 }
 
@@ -728,10 +743,25 @@ static bool shape_room(void **arr, uint16_t *cap, uint16_t n, size_t size)
     return true;
 }
 
-/* Where a built shape lives: a record if it reads nothing, else a shape_t. */
+/* 1 + the entry of `sh`'s repeat in g->rep, added if new; 0 if it is in none, or with no room for one. */
+static uint8_t shapes_rep_of(shapes_t *g, const shape_t *sh)
+{
+    if (!sh->total) return 0;
+    for (uint8_t k = 0; k < g->n_rep; k++)
+        if (g->rep[k].rbind == sh->rbind && g->rep[k].total == sh->total) return (uint8_t) (k + 1u);
+    if (g->n_rep == SHAPES_REPS_MAX) return 0;
+    shapes_rep_t *t = realloc(g->rep, (g->n_rep + 1u) * sizeof *g->rep);
+    if (!t) return 0;
+    g->rep = t;
+    g->rep[g->n_rep++] = (shapes_rep_t) { sh->rbind, sh->total };
+    return g->n_rep;
+}
+
+/* Where a built shape lives: a record if what it reads fits one, else a shape_t. */
 static void shape_store(ctx_t *c, shapes_t *g, shape_t *sh)
 {
-    bool fixed = shape_recordable(sh);
+    uint8_t rep = 0;
+    bool fixed = shape_recordable(sh) && (!sh->total || (rep = shapes_rep_of(g, sh)));
     bool room = fixed ? shape_room((void **) &g->st, &g->cap_st, g->n_st, sizeof *g->st)
                       : shape_room((void **) &g->dyn, &g->cap_dyn, g->n_dyn, sizeof *g->dyn);
     if (!room) {
@@ -741,7 +771,7 @@ static void shape_store(ctx_t *c, shapes_t *g, shape_t *sh)
         return;
     }
     if (fixed) {
-        shape_keep(&g->st[g->n_st], sh);
+        shape_keep(&g->st[g->n_st], sh, rep);
         line_draw_free(sh->ld);
         g->ord[g->n++] = g->n_st++;
     } else {
