@@ -234,9 +234,7 @@ export function run() {
   // The door's drag box covers the whole door; the lamps hang in front of it and a drag that starts on one is the door's (UI-57).
   controls.unshift(dragBox("blind_w", WINDOW.x0, WINDOW.x1, WINDOW.y0, WINDOW.y1), dragBox("blind_d", DOOR.x0, DOOR.x1, DOOR.y0, DOOR.y1 + 2));
   controls.push(chip("blind_w", 29, 35.5), chip("blind_d", 66.3, 49.5));
-  // A shapes group holds 32 shapes at most on the smallest panel.
-  const groups = [];
-  for (let i = 0; i < S.length; i += 32) groups.push({ _comment: "a run of the room's shapes, back to front", _role: "scenery", type: "shapes", width: "100%", height: "100%", at: [50, 50], children: S.slice(i, i + 32) });
+  const groups = [{ _comment: "the room's shapes, back to front", _role: "scenery", type: "shapes", width: "100%", height: "100%", at: [50, 50], children: S }];
   const scene = { _comment: "living room, front view; nodes after the shapes are the controls", _role: "layout", type: "box", id: "room", at: [50, 50], width: "100%", height: "100%", children: groups.concat(controls) };
   const root = { _comment: "the stage the room fills", _role: "layout", type: "box", width: "fill", height: "fill", children: [scene] };
   return { document: inlineSingleUse({ lumilang: 1, id, classes: classes(), root }), state: DEFAULT_STATE, cases: CASES };

@@ -9,11 +9,11 @@ the window and the door.
 
 ## What this demonstrates
 
-- **A whole scene is a handful of `shapes` groups.** Every piece of
+- **A whole scene is one `shapes` group.** Every piece of
   furniture is a polygon, line or ellipse in the stage's 0-100 units, styled
   by a class that names a theme colour, so the room scales to any panel and
-  follows the theme. A group holds 32 shapes, so the picture is four
-  groups stacked back to front, and the controls come after them.
+  follows the theme. The shapes are drawn back to front in the one group,
+  and the controls come after it.
 - **A blind is a polygon whose far edge is an expression.** The cloth runs
   from the roller down to a y that is an expression over `blind_w` or
   `blind_d` (percent closed, 0 open, 100 shut); the rail rides the same

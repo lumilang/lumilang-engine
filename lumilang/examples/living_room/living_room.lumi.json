@@ -177,15 +177,7 @@
               { "type": "line", "class": "rad_rib", "points": [[23.5, 42.8], [23.5, 49]] },
               { "type": "line", "class": "rad_rib", "points": [[25, 42.8], [25, 49]] },
               { "type": "line", "class": "rad_rib", "points": [[26.5, 42.8], [26.5, 49]] },
-              { "type": "line", "class": "rad_rib", "points": [[28, 42.8], [28, 49]] }
-            ]
-          },
-          {
-            "type": "shapes",
-            "width": "100%",
-            "height": "100%",
-            "at": [50, 50],
-            "children": [
+              { "type": "line", "class": "rad_rib", "points": [[28, 42.8], [28, 49]] },
               { "type": "line", "class": "rad_rib", "points": [[29.5, 42.8], [29.5, 49]] },
               {
                 "type": "box",
@@ -348,15 +340,7 @@
                 "type": "polygon",
                 "class": "leg",
                 "points": [[21.4, 52], [22.2, 52], [22.2, 64], [21.4, 64]]
-              }
-            ]
-          },
-          {
-            "type": "shapes",
-            "width": "100%",
-            "height": "100%",
-            "at": [50, 50],
-            "children": [
+              },
               {
                 "type": "polygon",
                 "style": { "fill_color": "bg" },
@@ -560,15 +544,7 @@
                 "height": "17%",
                 "hidden": { "$": "lamp2", "eq": 0 }
               },
-              { "type": "line", "class": "cord", "points": [[66, 0], [66, 18]] }
-            ]
-          },
-          {
-            "type": "shapes",
-            "width": "100%",
-            "height": "100%",
-            "at": [50, 50],
-            "children": [
+              { "type": "line", "class": "cord", "points": [[66, 0], [66, 18]] },
               {
                 "type": "polygon",
                 "class": [{ "$": "lamp2", "eq": 1, "then": "cage_on", "else": "cage_off" }],
