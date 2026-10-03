@@ -909,6 +909,21 @@ function testBareExpr() {
   if (!says(found, "takes no bare `expr`", "schema") || says(found, 'missing required property "$"')) fail(`a bare expr: ${JSON.stringify(found)}`);
 }
 
+/* @req UI-88 - a polygon takes a press where it is drawn: on, zone and drag are its own, concave and crossing rings included. */
+function testPolygonTouch() {
+  const errs = (n) => fc.check({ lumilang: 1, id: "p", root: { type: "col", children: [{ type: "polygon", id: "g", width: 80, height: 80, ...n }] } }, { manifest: MANIFEST }).filter((f) => f.severity === "error");
+  const ring = [[0, 0], [25, 0], [25, 50], [75, 50], [75, 0], [100, 0], [100, 100], [0, 100]];
+  const bow = [[0, 0], [100, 0], [0, 100], [100, 100]];
+  if (errs({ points: ring, on: { tap: "g.tap" } }).length) fail("a concave polygon with on.tap is sendable");
+  if (errs({ points: bow, on: { tap: "g.tap" } }).length) fail("a self-crossing polygon with on.tap is sendable: even-odd defines it as it is drawn");
+  if (errs({ points: ring, on: { tap: "g.tap" }, zone: { pad: "2mm" } }).length) fail("a polygon's zone.pad is sendable");
+  if (errs({ points: ring, on: { hold: "g.hold" }, zone: { pad: 0 } }).length) fail("a polygon's pad: 0 is sendable");
+  const drag = { y: { set: "blind", min: 0, max: 100, step: 5 }, zone: { pad: "2mm" } };
+  if (errs({ points: ring, drag, on: { drag_end: "blind.set" } }).length) fail(`a polygon with a drag and drag.zone is sendable: ${JSON.stringify(errs({ points: ring, drag, on: { drag_end: "blind.set" } }))}`);
+  if (!errs({ points: ring, zone: { pad: "2mm" } }).some((f) => f.rule === "zone")) fail("a polygon's zone without a press is refused");
+  if (!errs({ points: ring, on: { tap: "g.tap" }, zone: { pad: "2mm" }, hit: { shape: "circle", at: [50, 50], radius: 40 } }).some((f) => f.rule === "hit")) fail("hit beside zone on a polygon is refused");
+}
+
 /* @req UI-88 - a hit shape: convex pieces in a union, every cap refused by name, and the integer rules the panel has. */
 function testHitShapes() {
   const errs = (d) => fc.check(d, { manifest: MANIFEST }).filter((f) => f.severity === "error");
@@ -1046,7 +1061,7 @@ function testPoolBudget() {
 const tests = [testNotesAreIgnored, testScopedClasses, testImageRules, testIconRules, testShapeRules, testComponentRules, testSetRules, testDragRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testShapesMax, testEachRules,
   testRepeatRules, testPercentAndGrow, testStableText, testClassRules, testLayerRules, testStyleDupRule, testFontRoles, testLineShapes, testCaseFiles,
   testSchemaDepth, testNodeDispatchRefusesUnknownKind, testModels, testSwipeRules, testShorthandAndExpressionFlags,
-  testStructuredFindings, testExpressionContexts, testNames, testStates, testMotionBudget, testLayerFits, testWhileRules, testPoolBudget, testBareExpr, testAtBoxClassSize, testHitShapes];
+  testStructuredFindings, testExpressionContexts, testNames, testStates, testMotionBudget, testLayerFits, testWhileRules, testPoolBudget, testBareExpr, testAtBoxClassSize, testHitShapes, testPolygonTouch];
 for (const t of tests) {
   try { t(); } catch (e) { fail(`${t.name} threw: ${e.stack || e.message}`); }
 }

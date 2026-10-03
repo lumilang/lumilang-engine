@@ -59,6 +59,15 @@ its box. Rule 2 counts the shared area of the shapes, and rule 3 the distance
 between them, so a key can sit in a U's notch if it clears both arms by 2 mm.
 `uicheck` measures to a pixel on the glass.
 
+### A polygon target is the shape, and grows only when told to
+
+A `polygon` with a press (SPEC.md §7, `UI-88`) is touchable where it is drawn, and rule 1
+measures the widest disc that fits in that area, pad included. It has no automatic 7 mm
+pad: a slanted window or door is as big as it is drawn, and a pad of 1 to 2 mm
+(`zone.pad`, `drag.zone.pad` on a drag) is the stated way to make it easier to hit
+without overlapping its neighbours. `uicheck` warns, rather than fails, below 7 mm and
+names the pad; rules 2 and 3 count the shared area and the distance between the real areas.
+
 ### In a grid, the cell is the target
 
 Cell size is `(content box - gaps) / cols`; column count and panel width

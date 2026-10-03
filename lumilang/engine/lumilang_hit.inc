@@ -6,6 +6,8 @@
 
 #include "lumilang_hit_math.h"
 
+static lv_obj_t *s_poly_pad;   /* the polygon the pad redirect chose for this press (lumilang_zone.inc) */
+
 #if !LUMILANG_HIT_SHAPES
 static void apply_hit(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
@@ -18,6 +20,26 @@ static const int16_t *hit_blob_of(lv_obj_t *o)
 {
     (void) o;
     return NULL;
+}
+
+static bool hit_is_polygon(lv_obj_t *o)
+{
+    (void) o;
+    return false;
+}
+
+static bool polygon_covers(lv_obj_t *o, int32_t x, int32_t y, int32_t pad)
+{
+    (void) o;
+    (void) x;
+    (void) y;
+    (void) pad;
+    return false;
+}
+
+static void polygon_pad_for(lv_obj_t *o)
+{
+    (void) o;
 }
 
 void lumilang_node_hit_json(lv_obj_t *obj, FILE *out)
@@ -37,6 +59,46 @@ static void hit_cb(lv_event_t *e)
     lv_area_t a;
     lv_obj_get_coords(o, &a);
     info->res = hit_test(lv_event_get_user_data(e), lv_area_get_width(&a), lv_area_get_height(&a), info->point->x - a.x1, info->point->y - a.y1);
+}
+
+/* A polygon that takes a press is touchable where it is drawn (UI-88): its own laid-out points, even-odd, and the pad
+ * around the outline when the pad redirect chose it for this press. Points and the pixel are doubled, so a pixel is its centre. */
+static bool polygon_covers(lv_obj_t *o, int32_t x, int32_t y, int32_t pad)
+{
+    const line_draw_t *ld = line_draw_of(o);
+    hit_pt_t p[LUMILANG_LINE_MAX_POINTS];
+    int n = ld ? LV_MIN(ld->n, LUMILANG_LINE_MAX_POINTS) : 0;
+    for (int k = 0; k < n; k++) p[k] = (hit_pt_t) { 2 * (int32_t) ld->pt[k].x, 2 * (int32_t) ld->pt[k].y };
+    return n >= 3 && hit_outline(p, n, (hit_pt_t) { 2 * x + 1, 2 * y + 1 }, 2 * pad);
+}
+
+static void polygon_hit_cb(lv_event_t *e)
+{
+    lv_obj_t *o = lv_event_get_current_target_obj(e);
+    lv_hit_test_info_t *info = lv_event_get_param(e);
+    lv_area_t a;
+    lv_obj_get_coords(o, &a);
+    info->res = polygon_covers(o, info->point->x - a.x1, info->point->y - a.y1, o == s_poly_pad ? zone_pad(o) : 0);
+}
+
+static bool hit_is_polygon(lv_obj_t *o)
+{
+    return event_dsc_of(o, polygon_hit_cb) != NULL;
+}
+
+/* The pad redirect chose o for this press: its pad ring is now part of the click area. */
+static void polygon_pad_for(lv_obj_t *o)
+{
+    s_poly_pad = o;
+    lv_obj_set_ext_click_area(o, zone_pad(o));
+}
+
+/* A polygon target: its outline in px of its box, and the pad round it. */
+static void outline_json(lv_obj_t *obj, const line_draw_t *ld, FILE *out)
+{
+    fprintf(out, ",\"outline\":[");
+    for (int i = 0; i < ld->n; i++) fprintf(out, "%s%d,%d", i ? "," : "", (int) ld->pt[i].x, (int) ld->pt[i].y);
+    fprintf(out, "],\"pad\":%d", (int) zone_pad(obj));
 }
 
 static void hit_free_cb(lv_event_t *e)
@@ -133,7 +195,13 @@ static int hit_compile(lumiv_t hit, int16_t *w, hit_fault_t *f)
 static void apply_hit(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     lumiv_t hit = lumiv_get(node, LUMIK_HIT);
-    if (!lumiv_ok(hit)) return;
+    if (!lumiv_ok(hit)) {
+        if (lumiv_vocab(lumiv_get(node, LUMIK_TYPE)) == LUMIVV_POLYGON && press_answers(o) && line_draw_of(o)) {
+            lv_obj_add_flag(o, LV_OBJ_FLAG_ADV_HITTEST);
+            lv_obj_add_event_cb(o, polygon_hit_cb, LV_EVENT_HIT_TEST, NULL);
+        }
+        return;
+    }
     hit_fault_t f = { 0, 0 };
     int16_t w[HIT_WORDS_MAX], *blob = NULL;
     int words = 0;
@@ -155,7 +223,9 @@ static void apply_hit(ctx_t *c, lv_obj_t *o, lumiv_t node)
 void lumilang_node_hit_json(lv_obj_t *obj, FILE *out)
 {
     const int16_t *q = hit_blob_of(obj);
-    if (!q) return;
+    const line_draw_t *ld = hit_is_polygon(obj) ? line_draw_of(obj) : NULL;
+    if (ld) outline_json(obj, ld, out);
+    if (ld || !q) return;
     fputs(",\"hit\":[", out);
     for (int k = 0, left = *q++; k < left; k++) {
         int kind = q[0] & 15, n = q[0] >> 4, len = kind == HIT_POLY ? 2 * n : kind == HIT_CIRCLE ? 3 : 4;

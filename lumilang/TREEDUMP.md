@@ -131,6 +131,10 @@ shorter side, polys wound with positive area. `uicheck` resolves a press by it
 with the panel's own integer test, and grades size, overlap and gap by the
 shape, not the box; `grab` is the box, since a shaped node takes no pad.
 
+**`outline`, `pad`** (a polygon target only). Its laid-out vertices, flat `x, y` px of its
+own box, and the pad in px round them (`UI-88`). `uicheck` resolves a press by the even-odd
+rule on the outline and grades the area it, and its pad, make; `grab` is still the box.
+
 **`panel.dpi`.** Without it every millimetre is a guess, wrong by a factor of
 three between panels this project owns. **`panel.safe`**: the system gesture
 strips' width in device pixels (`TOUCH.md` rule 21), also the inset the

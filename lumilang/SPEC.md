@@ -1425,6 +1425,38 @@ up, and `lumilangcheck` refuses one with the instruction to:
 - **Cost.** The LVGL pool is charged 48 B plus 36 B a piece (the most one can take; a quadrilateral takes 18 B);
   a hit test is a few integer multiplications a piece and no allocation.
 
+### A polygon with a press is touchable where it is drawn (`UI-88`)
+
+A `polygon` with `on.tap`, `on.hold`, `set` or a `drag` takes a press exactly where it is
+drawn: inside its outline by the even-odd rule, so a star or a U (any ring, concave or
+crossing itself, as it fills) is touchable everywhere inside it and nowhere in a notch. It is
+the way to make a slanted window or door of an isometric scene tappable or draggable: give
+the window polygon the `on` or `drag`, not a box over it.
+
+```json
+{ "type": "polygon", "id": "window", "width": 63, "height": 83,
+  "points": [[100, 0], [1, 44], [1, 99], [100, 56]],
+  "drag": { "y": { "set": "blind", "min": 0, "max": 100, "step": 5 }, "zone": { "pad": "1.5mm" } },
+  "on": { "drag_end": "blind.set" } }
+```
+
+- **The outline is the laid-out points,** rotated, eased or bound as they are drawn, so the
+  area follows them with no rebuild. A node that also states `hit` takes that instead.
+- **No default pad.** `zone: {"pad": "1.5mm"}` (`drag.zone.pad` on a drag) inflates the
+  outline: a point inside it, or within the pad of an edge, takes the press, past the
+  polygon's box and its parent's too. `pad: 0`, or no `zone`, is the exact outline. A box or
+  button keeps its 7 mm default; a polygon does not, because its drawn size says nothing about
+  its box. `uicheck` warns when the widest disc the area (pad included) holds is under 7 mm,
+  and names `zone.pad`.
+- **Overlap.** A press on a polygon's own outline is its own, even inside another target's
+  pad. A press in the pads of two targets goes to the one whose box centre is nearer, as for
+  boxes. Pads do not move the press: the finger stays where it is, and only the choice of
+  node changes.
+- **Gestures.** The node owns the press, as a box does: tap, hold and drag are one gesture
+  whether it starts in the outline or in the pad, and a drag keeps the finger once it has it.
+  The drag reads its value over the polygon's box. A polygon is a leaf, so it has no
+  children to claim a press.
+
 **Swipes** belong to the document, not a node. `"on": {"swipe": {"left":
 {"emit": "page.next"}, "right": ..., "up": ...}}` names a system edge swipe
 by the finger's travel (in from the left edge is `right`, from the right edge

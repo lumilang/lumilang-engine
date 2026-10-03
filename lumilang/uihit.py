@@ -143,7 +143,7 @@ def _edt1(f, n):
     return d
 
 
-def _distances(hit, x, y, w, h, rect):
+def _distances(inside, x, y, w, h, rect):
     """Squared distance from each pixel of the shape inside `rect` to the nearest pixel outside it, on a grid with a ring of
     outside round it: (cols, nx, ny, x1, y1), cols[i][j] for column i, row j, 0 outside, and (x1, y1) the grid's pixel 1, 1."""
     rx, ry, rw, rh = rect
@@ -151,7 +151,7 @@ def _distances(hit, x, y, w, h, rect):
     if x2 <= x1 or y2 <= y1:
         return None
     nx, ny = x2 - x1 + 2, y2 - y1 + 2
-    g = [[BIG if 0 < i < nx - 1 and 0 < j < ny - 1 and contains(hit, w, h, x1 + i - 1 - x, y1 + j - 1 - y) else 0.0
+    g = [[BIG if 0 < i < nx - 1 and 0 < j < ny - 1 and inside(x1 + i - 1, y1 + j - 1) else 0.0
           for i in range(nx)] for j in range(ny)]
     g = [_edt1(row, nx) for row in g]
     return [_edt1([g[j][i] for j in range(ny)], ny) for i in range(nx)], nx, ny, x1, y1
@@ -176,10 +176,15 @@ def _widest(cols, nx, ny):
 
 
 def pole(hit, x, y, w, h, rect):
+    """pole_of() a convex-pieces `hit` of the w x h box at (x, y)."""
+    return pole_of(lambda px, py: contains(hit, w, h, px - x, py - y), x, y, w, h, rect)
+
+
+def pole_of(inside, x, y, w, h, rect):
     """The widest disc inside the shape and `rect` (x, y, w, h clipping it): (cx, cy, diameter in px).
 
     The centre is the pixel furthest from any outside, nearest the box middle on a tie; nothing outside `rect` counts."""
-    found = _distances(hit, x, y, w, h, rect)
+    found = _distances(inside, x, y, w, h, rect)
     if not found:
         return x + w // 2, y + h // 2, 0
     cols, nx, ny, x1, y1 = found
@@ -190,3 +195,60 @@ def pole(hit, x, y, w, h, rect):
     top = max(c[0] for c in cells)
     _, ai, aj = min((c for c in cells if c[0] == top), key=lambda c: math.hypot(x1 + c[1] - 1 - mid[0], y1 + c[2] - 1 - mid[1]))
     return x1 + ai - 1, y1 + aj - 1, 2 * _widest(cols, nx, ny)
+
+
+def outline_contains(pts, px, py, pad):
+    """Whether pixel (px, py) of the box is inside the ring `pts` (flat x, y px of the box, even-odd) or within `pad` px of
+    its outline: lumilang_hit_math.h's hit_outline() on doubled coordinates, a pixel by its centre, integer for integer."""
+    ring = [(2 * pts[i], 2 * pts[i + 1]) for i in range(0, len(pts), 2)]
+    ux0, uy0, r, inside = 2 * px + 1, 2 * py + 1, 2 * pad, False
+    for i, (bx, by) in enumerate(ring):
+        ax, ay = ring[i - 1]
+        dx, dy, ux, uy = bx - ax, by - ay, ux0 - ax, uy0 - ay
+        cr = dx * uy - dy * ux
+        if (ay > uy0) != (by > uy0) and (cr < 0 if ay > by else cr > 0):
+            inside = not inside
+        if r <= 0:
+            continue
+        len2, t = dx * dx + dy * dy, ux * dx + uy * dy
+        if 0 < t < len2:
+            if abs(cr) * 16 <= r * math.isqrt(len2 << 8):
+                return True
+        else:
+            if t >= len2 and len2:
+                ux, uy = ux0 - bx, uy0 - by
+            if ux * ux + uy * uy <= r * r:
+                return True
+    return inside
+
+
+class Region:
+    """A touchable area as a pixel predicate over a bounding box (x1, y1, x2, y2), x2 and y2 exclusive."""
+
+    def __init__(self, bbox, has):
+        self.bbox, self.has = bbox, has
+
+    def pixels(self, clip=None):
+        x1, y1, x2, y2 = self.bbox
+        if clip:
+            x1, y1, x2, y2 = max(x1, clip[0]), max(y1, clip[1]), min(x2, clip[2]), min(y2, clip[3])
+        return [(x, y) for y in range(y1, y2) for x in range(x1, x2) if self.has(x, y)]
+
+
+def raster_overlap(a, b):
+    """Pixels two regions share."""
+    clip = (max(a.bbox[0], b.bbox[0]), max(a.bbox[1], b.bbox[1]), min(a.bbox[2], b.bbox[2]), min(a.bbox[3], b.bbox[3]))
+    return len(a.pixels(clip)) if clip[0] < clip[2] and clip[1] < clip[3] and b.pixels(clip) else 0
+
+
+def _rim(region):
+    on = set(region.pixels())
+    return [p for p in on if any((p[0] + dx, p[1] + dy) not in on for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+
+
+def raster_gap(a, b):
+    """The shortest distance between two regions' outlines, rim pixel to rim pixel; 0 once they share a pixel."""
+    if raster_overlap(a, b):
+        return 0.0
+    ra, rb = _rim(a), _rim(b)
+    return min((math.hypot(p[0] - q[0], p[1] - q[1]) for p in ra for q in rb), default=math.inf)

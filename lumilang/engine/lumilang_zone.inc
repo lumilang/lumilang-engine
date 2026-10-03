@@ -33,6 +33,7 @@ static int32_t zone_pad(lv_obj_t *o)
     lv_event_dsc_t *mark = event_dsc_of(o, zone_pad_mark);
     if (hit_blob_of(o)) return 0;   /* the shape is its whole area */
     if (mark) return (int32_t) ((intptr_t) lv_event_dsc_get_user_data(mark) - 1);
+    if (hit_is_polygon(o)) return 0;   /* a polygon grows only by a stated pad */
     return (int32_t) zone_pad_auto(lv_obj_get_width(o), lv_obj_get_height(o), mm_to_px(7.0));
 }
 
@@ -58,12 +59,13 @@ static struct {
     uint8_t  nsup;
 } s_arb;
 
-/* A drawn area holds p: the hit shape's pieces, else the box. */
+/* A drawn area holds p: the hit shape's pieces, a polygon target's outline, else the box. */
 static bool zone_exact(lv_obj_t *o, const lv_area_t *a, lv_point_t p)
 {
 #if LUMILANG_HIT_SHAPES
     const int16_t *blob = hit_blob_of(o);
     if (blob) return zone_holds(zone_box(a), 0, p.x, p.y) && hit_test(blob, lv_area_get_width(a), lv_area_get_height(a), p.x - a->x1, p.y - a->y1);
+    if (hit_is_polygon(o)) return zone_holds(zone_box(a), 0, p.x, p.y) && polygon_covers(o, p.x - a->x1, p.y - a->y1, 0);
 #else
     (void) o;
 #endif
@@ -78,7 +80,8 @@ static void zone_walk(lv_obj_t *o, lv_point_t p)
     lv_obj_get_coords(o, &area);
     if (press_answers(o) && lv_obj_is_visible(o)) {
         bool exact = zone_exact(o, &area, p);
-        if (exact || (!hit_blob_of(o) && zone_holds(zone_box(&area), zone_pad(o), p.x, p.y))) {
+        if (exact || (!hit_blob_of(o) && zone_holds(zone_box(&area), zone_pad(o), p.x, p.y)
+                      && (!hit_is_polygon(o) || polygon_covers(o, p.x - area.x1, p.y - area.y1, zone_pad(o))))) {
             if (s_arb.n == ARB_MAX) s_arb.full = true;
             else s_arb.c[s_arb.n++] = (arb_t) { o, exact, lumilang_node_is_drag(o) };
         }
@@ -154,6 +157,7 @@ static void drag_handover_arm(lv_obj_t *tap, lv_obj_t *target);
 /* The press's candidates, gathered in the top-level node LVGL found (a sheet keeps its own), or on the screen. */
 static void zone_gather(lv_point_t p)
 {
+    s_poly_pad = NULL;
     lv_obj_t *found = lv_indev_search_obj(lv_layer_top(), &p);
     if (!found) found = lv_indev_search_obj(lv_screen_active(), &p);
     lv_obj_t *root = found ? found : lv_screen_active();
@@ -162,6 +166,30 @@ static void zone_gather(lv_point_t p)
     s_arb.full = false;
     s_arb.p = p;
     if (root) zone_walk(root, p);
+}
+
+/* A drawn-area owner: the other drawn candidates lose the press until release, and a tap owner arms the handover to a drag
+ * drawn under it. @req UI-57 */
+static void zone_own(const arb_t *own)
+{
+    for (int i = 0; i < s_arb.n; i++)
+        if (s_arb.c[i].exact && s_arb.c[i].o != own->o && !zone_is_above(s_arb.c[i].o, own->o)) zone_suppress(s_arb.c[i].o);   /* a container's drag hears its child by bubbling */
+    const arb_t *under = own->drag ? NULL : zone_pick(true, 1, own->o);
+    if (under) drag_handover_arm(own->o, under->o);
+}
+
+/* A press held only by o's grab pad: a polygon's pad takes it where it is, a box's moves it into the box. @req UI-88 */
+static lv_point_t zone_pad_win(lv_obj_t *won, lv_point_t at)
+{
+    lv_point_t q = at;
+    if (hit_is_polygon(won)) {
+        polygon_pad_for(won);
+    } else {
+        lv_area_t box;
+        lv_obj_get_coords(won, &box);
+        zone_clamp(zone_box(&box), &q.x, &q.y);
+    }
+    return (lv_point_t) { q.x - at.x, q.y - at.y };
 }
 
 /* The move that puts a press at p on its node. Drawn areas first: the nearest centre among the topmost one's kind (tap or
@@ -176,17 +204,8 @@ static lv_point_t zone_shift(lv_point_t p)
     for (int i = 0; i < s_arb.n; i++) if (s_arb.c[i].exact) top = i;
     const arb_t *own = top >= 0 ? zone_pick(true, s_arb.c[top].drag, NULL) : zone_pick(false, -1, NULL);
     if (!own) return none;
-    if (top < 0) {
-        lv_area_t a;
-        lv_obj_get_coords(own->o, &a);
-        lv_point_t q = p;
-        zone_clamp(zone_box(&a), &q.x, &q.y);
-        return (lv_point_t) { q.x - p.x, q.y - p.y };
-    }
-    for (int i = 0; i < s_arb.n; i++)
-        if (s_arb.c[i].exact && s_arb.c[i].o != own->o && !zone_is_above(s_arb.c[i].o, own->o)) zone_suppress(s_arb.c[i].o);   /* a container's drag hears its child by bubbling */
-    const arb_t *under = own->drag ? NULL : zone_pick(true, 1, own->o);
-    if (under) drag_handover_arm(own->o, under->o);
+    if (top < 0) return zone_pad_win(own->o, p);
+    zone_own(own);
     return none;
 }
 
@@ -207,6 +226,7 @@ static void zone_read(lv_indev_t *in, lv_indev_data_t *d)
         drag_handover_off();
         s_zone_move = zone_shift(d->point);
     }
+    if (!down) s_poly_pad = NULL;
     if (down || s_zone_down) {
         d->point.x += s_zone_move.x;
         d->point.y += s_zone_move.y;

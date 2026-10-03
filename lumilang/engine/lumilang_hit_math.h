@@ -65,3 +65,44 @@ static inline bool hit_test(const int16_t *blob, int32_t w, int32_t h, int32_t p
     }
     return false;
 }
+
+/* floor(sqrt(v)), bit by bit: no division, no 64 bits. */
+static inline uint32_t hit_isqrt(uint32_t v)
+{
+    uint32_t r = 0, bit = 1u << 30;
+    while (bit > v) bit >>= 2;
+    for (; bit; bit >>= 2) {
+        if (v >= r + bit) {
+            v -= r + bit;
+            r = (r >> 1) + bit;
+        } else {
+            r >>= 1;
+        }
+    }
+    return r;
+}
+
+/* Whether u is inside the ring p[0..n) by the even-odd rule (any ring, concave or crossing itself) or within r of its outline.
+ * One pass over the edges does both. Units are half pixels of a box under 1000 px, so a cross product is under 2^23, a squared
+ * length under 2^23 too, and the distance to an edge's line is compared as |cross| * 16 <= r * floor(16 * length): 32 bits hold
+ * it all, and the length is exact to 1/16 of a half pixel. */
+static inline bool hit_outline(const hit_pt_t *p, int n, hit_pt_t u, int32_t r)
+{
+    bool in = false;
+    for (int i = 0, j = n - 1; i < n; j = i++) {
+        int32_t dx = p[i].x - p[j].x, dy = p[i].y - p[j].y, ux = u.x - p[j].x, uy = u.y - p[j].y, cr = dx * uy - dy * ux;
+        if ((p[j].y > u.y) != (p[i].y > u.y) && (p[j].y > p[i].y ? cr < 0 : cr > 0)) in = !in;
+        if (r <= 0) continue;
+        int32_t len2 = dx * dx + dy * dy, t = ux * dx + uy * dy;
+        if (t > 0 && t < len2) {
+            if ((cr < 0 ? -cr : cr) * 16 <= r * (int32_t) hit_isqrt((uint32_t) len2 << 8)) return true;
+        } else {
+            if (t >= len2 && len2) {
+                ux = u.x - p[i].x;
+                uy = u.y - p[i].y;
+            }
+            if (ux * ux + uy * uy <= r * r) return true;
+        }
+    }
+    return in;
+}

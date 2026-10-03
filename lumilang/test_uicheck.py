@@ -116,6 +116,7 @@ def test_hit_shapes(fail):
     test_hit_neighbours(fail)
     test_press_ownership(fail)
     test_hit_reference(fail)
+    test_hit_outline(fail)
 
 
 def test_press_ownership(fail):
@@ -225,6 +226,73 @@ def test_hit_reference(fail):
     disc = _shaped([_target("disc", 20, 20, 160, 60, circle)])
     if abs(disc.widgets[1].pole(disc.panel)[2] - 60) > 2:
         fail(f"a circle in a 160x60 box holds a 60 px disc: {disc.widgets[1].pole(disc.panel)}")
+
+
+def test_hit_outline(fail):
+    """A polygon target: exact outline plus the pad it states, warned (not failed) under 7 mm, graded on its real area. @req UI-88"""
+    errs = _errs
+    star = [50, 2, 60, 38, 98, 38, 67, 60, 79, 96, 50, 74, 21, 96, 33, 60, 2, 38, 40, 38]
+    u = [0, 0, 25, 0, 25, 50, 75, 50, 75, 0, 100, 0, 100, 100, 0, 100]
+    arm = [0, 0, 100, 0, 100, 100, 0, 100]
+
+    def tgt(name, x, y, w, h, pts, pad=0):
+        return _target(name, x, y, w, h, outline=[round(v * (w if i % 2 == 0 else h) / 100) for i, v in enumerate(pts)], pad=pad)
+
+    if errs(_shaped([tgt("star", 20, 20, 150, 150, star)])):
+        fail("a star polygon with a 7 mm body is a fine target")
+    test_outline_warning(fail, tgt, arm)
+    test_outline_neighbours(fail, tgt, u)
+    test_outline_reference(fail, star)
+
+
+def test_outline_warning(fail, tgt, arm):
+    """A thin polygon is warned, a stated pad answers the warning. @req UI-88"""
+    warn = [f for f in uicheck.run(_shaped([tgt("arm", 20, 20, 14, 100, arm)])) if f.rule == "TOUCH-1" and f.where == "arm" and "widest disc" in f.message]
+    if not warn or any(f.level == "error" for f in warn) or "zone.pad" not in warn[0].message:
+        fail(f"a 14 px polygon is warned and told about zone.pad, not failed: {[str(f) for f in warn]}")
+    padded = _shaped([tgt("arm", 20, 20, 14, 100, arm, pad=16)])
+    if any(f.rule == "TOUCH-1" and "widest disc" in f.message for f in uicheck.run(padded)):
+        fail("a pad of 16 px makes the 14 px arm a 46 px disc, over the floor, and the warning goes")
+    area = padded.widgets[1].area(padded.panel)
+    if not (area.has(20 - 10, 60) and not area.has(20 - 20, 60)):
+        fail("the area is the outline and 16 px round it")
+
+
+def test_outline_neighbours(fail, tgt, u):
+    """A key beside a polygon U: in the notch, over an arm, too close. @req UI-88"""
+    def key(x, w):
+        """The U at (20, 20), 150 px, and a 46 px tall key x px into it, w wide."""
+        return _shaped([tgt("u", 20, 20, 150, 150, u), _target("key", 20 + x, 20 + 8, w, 46)])
+
+    if _errs(key(52, 46)):
+        fail("a key in a polygon U's notch overlaps its box and not the U")
+    if not any(f.rule == "TOUCH-2" for f in uicheck.run(key(15, 50))):   # two taps that overlap are advice (UI-57)
+        fail("a key over the polygon U's arm overlaps it")
+    if ("TOUCH-3", "") not in _errs(key(40, 70)):
+        fail("a key 10 px from each arm of a polygon U is too close")
+
+
+def test_outline_reference(fail, star):
+    """uihit.outline_contains against a float reference, the pad ring included. @req UI-88"""
+    pts = [round(v * 150 / 100) for v in star]
+    P = [(pts[i], pts[i + 1]) for i in range(0, len(pts), 2)]
+    seed, wrong = 3, 0
+    for _ in range(1000):
+        seed = (seed * 1103515245 + 12345) & 0xFFFFFFFF
+        px, py = (seed >> 8) % 150, (seed >> 14) % 150
+        x, y, inside, near = px + 0.5, py + 0.5, False, 1e9
+        for i in range(len(P)):
+            (ax, ay), (bx, by) = P[i], P[i - 1]
+            if (ay > y) != (by > y) and x < ax + (y - ay) * (bx - ax) / (by - ay):
+                inside = not inside
+            dx, dy = bx - ax, by - ay
+            t = max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)))
+            near = min(near, ((x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2) ** 0.5)
+        if abs(near - 8) < 0.3:
+            continue
+        wrong += uicheck.uihit.outline_contains(pts, px, py, 8) != (inside or near <= 8)
+    if wrong:
+        fail(f"uihit.outline_contains disagrees with a float reference on {wrong} of 1000 random pixels")
 
 
 def uihit_contains(hit, w, h, px, py):

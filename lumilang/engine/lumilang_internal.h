@@ -392,6 +392,7 @@ static bool drag_readout(const ctx_t *c, lumiv_t binding, double v, char *buf, s
 /* Defined in lumilang_hit.inc. @req UI-88 */
 static void apply_hit(ctx_t *c, lv_obj_t *o, lumiv_t node);
 static const int16_t *hit_blob_of(lv_obj_t *o);
+static int32_t zone_pad(lv_obj_t *o);
 /* Defined in lumilang_zone.inc. */
 static void apply_zone(ctx_t *c, lv_obj_t *o, lumiv_t zone);
 static void zone_install(void);

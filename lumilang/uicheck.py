@@ -65,6 +65,8 @@ class Finding:
 
 class Widget:
     hit = []        # the union of convex pieces a press lands in, in place of the box (UI-88); set by _widget()
+    outline = []    # a polygon target's vertices, flat px of its box: touchable inside it (even-odd) and within `pad` of it
+    pad = 0
     grip = None     # the drag node a press on this clickable child bubbles to (UI-57); set by _grips()
     off_glass = False   # a shaped drag node with none of its shape on the glass, reached through its grips alone
     _pole = None
@@ -281,11 +283,26 @@ class Widget:
 
     @property
     def shaped(self):
-        return bool(self.hit)
+        return bool(self.hit or self.outline)
 
     def hit_at(self, x, y):
         """Whether a press at panel pixel (x, y), inside the box, lands on this node: the whole box unless it is shaped."""
+        if self.outline:
+            return uihit.outline_contains(self.outline, x - self.x, y - self.y, 0)
         return not self.hit or uihit.contains(self.hit, self.w, self.h, x - self.x, y - self.y)
+
+    def area(self, panel):
+        """The touchable area as a uihit.Region, clipped to what is on the glass: a shape, its pad round it, or the rectangle."""
+        vx, vy, vw, vh = self.visible_rect(panel)
+        on = lambda x, y: vx <= x < vx + vw and vy <= y < vy + vh   # noqa: E731
+        if self.outline:
+            on = lambda x, y: 0 <= x < panel.w and 0 <= y < panel.h   # noqa: E731  a pad reaches past its parent's box
+            p = self.pad
+            return uihit.Region((self.x - p, self.y - p, self.x + self.w + p, self.y + self.h + p),
+                                lambda x, y: on(x, y) and uihit.outline_contains(self.outline, x - self.x, y - self.y, p))
+        if self.hit:
+            return uihit.Region((self.x, self.y, self.x + self.w, self.y + self.h), lambda x, y: on(x, y) and self.hit_at(x, y))
+        return uihit.Region((vx, vy, vx + vw, vy + vh), on)
 
     def region(self, panel):
         """What a finger can touch of this node on the glass, as convex polygons: the visible rectangle, or the shape in it."""
@@ -298,12 +315,16 @@ class Widget:
     def pole(self, panel):
         """(x, y, diameter): the pixel at the heart of the widest disc the touchable area holds, and that disc's width in px."""
         if self._pole is None:
-            self._pole = uihit.pole(self.hit, self.x, self.y, self.w, self.h, self.reachable_rect(panel))
+            p = self.pad if self.outline else 0
+            has = self.area(panel).has if self.outline else None
+            rect = (0, 0, panel.w, panel.h) if self.outline else self.reachable_rect(panel)
+            self._pole = (uihit.pole_of(has, self.x - p, self.y - p, self.w + 2 * p, self.h + 2 * p, rect) if has
+                          else uihit.pole(self.hit, self.x, self.y, self.w, self.h, rect))
         return self._pole
 
     def anchor(self, panel):
         """A pixel a person aims at: the middle of the visible rectangle, or the heart of the shape (a U's middle is its notch)."""
-        if not self.hit:
+        if not self.shaped:
             vx, vy, vw, vh = self.visible_rect(panel)
             return vx + vw // 2, vy + vh // 2
         return self.pole(panel)[:2]
@@ -564,8 +585,8 @@ def _shape_area(w, rect):
 
 
 def _lost(w, visible):
-    """px² of a target off the glass: its shape's (UI-88), else its box's."""
-    if not w.shaped:
+    """px² of a target off the glass: its hit shape's (UI-88), else its box's (a polygon's outline too)."""
+    if not w.hit:
         return w.w * w.h - visible[2] * visible[3]
     return round(_shape_area(w, w.rect) - _shape_area(w, visible))
 
@@ -634,6 +655,7 @@ class Template:
 def _widget(d, index):
     w = Widget(d, index)
     w.hit = d.get("hit", [])
+    w.outline, w.pad = d.get("outline", []), d.get("pad", 0)
     return w
 
 
@@ -923,12 +945,35 @@ def check_size_floor(s, floor_mm=7.0):
         if w.shaped:
             msg = (f"the widest disc its hit shape holds is {small:.0f} px, {got:.1f} mm; the floor is "
                    f"{floor_mm} mm ({floor} px at {s.panel.dpi} dpi)")
+        if w.outline:
+            # A polygon has no default pad (UI-88): a warning that names the size and the way out, not an error.
+            out.append(Finding("advice", "TOUCH-1", w.name,
+                               msg.replace("hit shape", "outline") + "; give it `zone.pad` (`drag.zone.pad` on a drag) to grow it"))
+            continue
         if _excused(w, "TOUCH-1"):
             out.append(Finding("advice", "TOUCH-1", w.name,
                                msg + f" — excused: {w.note}"))
         else:
             out.append(Finding("error", "TOUCH-1", w.name, msg))
     return out
+
+
+def _shared(s, a, b):
+    """Pixels two targets' touchable areas share: rectangles, convex hit pieces or polygon outlines (UI-88)."""
+    if a.outline or b.outline:
+        return uihit.raster_overlap(a.area(s.panel), b.area(s.panel))
+    if a.shaped or b.shaped:
+        return uihit.overlap_area(a.region(s.panel), b.region(s.panel))
+    return _inter(a.visible_rect(s.panel), b.visible_rect(s.panel))
+
+
+def _distance(s, a, b):
+    """The shortest distance between two targets' touchable areas, in the same terms."""
+    if a.outline or b.outline:
+        return uihit.raster_gap(a.area(s.panel), b.area(s.panel))
+    if a.shaped or b.shaped:
+        return uihit.gap(a.region(s.panel), b.region(s.panel))
+    return _gap(a.visible_rect(s.panel), b.visible_rect(s.panel))
 
 
 def check_overlap(s):
@@ -957,8 +1002,7 @@ def check_overlap(s):
                 # the sheet sits on it by construction; the sheet's keys are
                 # in front of it by z-order, which here is not chance.
                 continue
-            area = (uihit.overlap_area(a.region(s.panel), b.region(s.panel)) if a.shaped or b.shaped
-                    else _inter(a.visible_rect(s.panel), b.visible_rect(s.panel)))
+            area = _shared(s, a, b)
             if area > 0:
                 out.append(_overlap_finding(a, b, area))
     return out
@@ -1281,16 +1325,9 @@ def check_separation(s, gap_mm=2.0):
         for b in acts[i + 1:]:
             if a.is_ancestor_of(b) or b.is_ancestor_of(a):
                 continue
-            ra, rb = a.visible_rect(s.panel), b.visible_rect(s.panel)
-            if a.shaped or b.shaped:
-                ga, gb = a.region(s.panel), b.region(s.panel)
-                if uihit.overlap_area(ga, gb) > 0:
-                    continue                  # check_overlap owns this one
-                d = uihit.gap(ga, gb)
-            elif _inter(ra, rb) > 0:
+            if _shared(s, a, b) > 0:
                 continue                      # check_overlap owns this one
-            else:
-                d = _gap(ra, rb)
+            d = _distance(s, a, b)
             if d < need:
                 close.append((d, a, b))
     if not close:
