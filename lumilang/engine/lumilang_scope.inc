@@ -332,10 +332,9 @@ static bool lumis_placement(int k)
 /* The value `v` names when it is `{"param": name}` read in an instance: the
  * instance's own, read in its caller, else the default, which reads no other
  * param. @req UI-58 */
-static lumiv_t lumis_param(lumiv_t v)
+static lumiv_t lumis_param_in(const lumilang_scopes_t *t, lumiv_t v)
 {
-    for (int hop = 0; hop < XP_DEPTH && !(v.s & LUMIS_BARE) && lumis_is_param_ref(v); hop++) {
-        const lumilang_scopes_t *t = lumis_table_of(v.d);
+    for (int hop = 0; t && hop < XP_DEPTH && !(v.s & LUMIS_BARE) && lumis_is_param_ref(v); hop++) {
         uint16_t at = LUMIS_INDEX(v.s), in;
         bool bare;
         unsigned n;
@@ -346,6 +345,12 @@ static lumiv_t lumis_param(lumiv_t v)
         v = lumiv_at_scope(pv.d, pv.h, (uint16_t) (in | (bare ? LUMIS_BARE : 0u)));
     }
     return v;
+}
+
+/* lumis_param_in() the table of `v`'s document: the screen's or a sheet's. */
+static lumiv_t lumis_param(lumiv_t v)
+{
+    return lumis_param_in(lumis_table_of(v.d), v);
 }
 
 /* Placement key `key` of `node` when it is an instance's definition root: the

@@ -273,6 +273,7 @@ static size_t cost_node(const cost_ctx_t *cc, lumiv_t node, int *nodes)
     lumiv_t t = lumiv_get(node, LUMIK_TYPE);
     int type = lumiv_is_str(t) ? lumiv_vocab(t) : -1;
     lumiv_t text = lumiv_get(node, LUMIK_TEXT);
+    if (cc->fs && lumiv_ok(text)) text = lumis_param_in(cc->t, lumiv_at_scope(text.d, text.h, cc->fs));   /* a param's value, as written out */
     lumiv_t kids = lumiv_get(node, LUMIK_CHILDREN);
 
     if (type == LUMIVV_REPEAT) return cost_repeat(cc, node, kids, nodes);
