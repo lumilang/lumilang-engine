@@ -1,8 +1,9 @@
 #!/bin/sh
 # Render lumilang/examples/<name>/ documents to PNG with render_harness.
 #     sh lumilang/examples/render.sh [name...]    (no name: every example)
-#     variants per example: renders.conf, `size display tick [suffix [case]]`,
+#     variants per example: renders.conf, `size display tick [suffix [case [doc]]]`,
 #     size being WxH, or WxHr for a round panel; `case` draws <name>-<case>.state.json
+#     (`-`: the example's own), `doc` draws <name>-<doc>.lumi.json
 set -e
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 BIN=${BIN:-$ROOT/lumilang/render_harness/build/render_harness}
@@ -27,20 +28,23 @@ for name in "$@"; do
     for s in sequence state; do
         [ -f "$dir/$name.$s.json" ] && { state="--state $dir/$name.$s.json"; break; }
     done
-    # A document with `use` is drawn as lumilanglib inlines it (FMT-5).
-    doc=$dir/$name.lumi.json
-    if grep -q '"use"' "$doc"; then
-        node "$ROOT/node_modules/.bin/lumilanglib" resolve "$doc" --lib "$ROOT/lumilang/lib" \
-            | node "$ROOT/node_modules/.bin/lumilang-format" --stdin json > "$inlined"
-        doc=$inlined
-    fi
     # <name>/press holds node ids down in every render (the pressed state).
     press=
     [ -f "$dir/press" ] && press="--press $(cat "$dir/press")"
-    while read -r size display tick suffix scene; do
+    while read -r size display tick suffix scene screen; do
         case $size in ''|'#'*) continue ;; esac
         drawn=$state
-        [ -z "$scene" ] || drawn="--state $dir/$name-$scene.state.json"
+        case $scene in ''|-) ;; *) drawn="--state $dir/$name-$scene.state.json" ;; esac
+        # A document with `use` is drawn as lumilanglib inlines it (FMT-5), once per document.
+        src=$dir/$name${screen:+-$screen}.lumi.json
+        if [ "$src" != "${last:-}" ]; then
+            last=$src doc=$src
+            if grep -q '"use"' "$doc"; then
+                node "$ROOT/node_modules/.bin/lumilanglib" resolve "$doc" --lib "$ROOT/lumilang/lib" \
+                    | node "$ROOT/node_modules/.bin/lumilang-format" --stdin json > "$inlined"
+                doc=$inlined
+            fi
+        fi
         # A trailing `r` on the size is a round panel. That is a different
         # layout and not a crop - `round` is a size class a document patches
         # against (SPEC.md section 4) - and nothing here could ask for one.

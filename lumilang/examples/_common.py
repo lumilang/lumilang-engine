@@ -36,19 +36,21 @@ def _doc_text(obj):
         sys.exit(f"lumilang-format refused the document (exit {e.returncode})")
 
 
-def _plan(here, build_doc, state, sequence, extra):
-    """Every file this generator writes, and every state file lumilangcheck.js
-    should later be asked to accept the document against.
+def _plan(here, build_doc, state, sequence, extra, docs):
+    """Every file this generator writes, the documents among them, and every
+    state file lumilangcheck.js should later be asked to accept each against.
 
     `extra` is `{filename: obj}` for any further committed file that wants
     the same write-or-diff treatment as the state/sequence below - a second
     scenario's state file (`heatpump/`'s defrost), or `clock-face/`'s
     several further times, neither the one `render.sh` draws. A name ending
     `.state.json` also gets the refusal-gate check below - a demonstrative
-    reading nobody renders still cannot silently rot.
+    reading nobody renders still cannot silently rot. `docs` is
+    `{suffix: build}` for a further screen, <name>-<suffix>.lumi.json.
     """
-    doc = here / f"{here.name}.lumi.json"
-    want = [(doc, _doc_text(build_doc()))]
+    builds = [(here / f"{here.name}.lumi.json", build_doc)]
+    builds += [(here / f"{here.name}-{suffix}.lumi.json", b) for suffix, b in (docs or {}).items()]
+    want = [(path, _doc_text(b())) for path, b in builds]
     state_path = here / f"{here.name}.state.json"
     if state is not None:
         want.append((state_path, _text(state)))
@@ -62,7 +64,7 @@ def _plan(here, build_doc, state, sequence, extra):
         want.append((p, _text(obj)))
         if name.endswith(".state.json"):
             variants.append(p)
-    return doc, want, variants
+    return [path for path, _ in builds], want, variants
 
 
 def _drift(want):
@@ -100,7 +102,7 @@ def _refused(doc, variants):
     return False
 
 
-def main(gen_file, build_doc, state=None, sequence=None, argv=None, extra=None):
+def main(gen_file, build_doc, state=None, sequence=None, argv=None, extra=None, docs=None):
     """`gen_file` is the caller's __file__; the directory it sits in names
     the document (<dir>.lumi.json) and the state file beside it."""
     here = Path(gen_file).resolve().parent
@@ -110,7 +112,7 @@ def main(gen_file, build_doc, state=None, sequence=None, argv=None, extra=None):
                          "through lumilangcheck.js; write nothing")
     args = ap.parse_args(argv)
 
-    doc, want, variants = _plan(here, build_doc, state, sequence, extra)
+    paths, want, variants = _plan(here, build_doc, state, sequence, extra, docs)
 
     if not args.check:
         for path, text in want:
@@ -118,8 +120,9 @@ def main(gen_file, build_doc, state=None, sequence=None, argv=None, extra=None):
             print(f"wrote {path.relative_to(ROOT)}")
         return 0
 
-    if _drift(want) or _refused(doc, variants):
+    if _drift(want) or any(_refused(doc, variants) for doc in paths):
         return 1
 
-    print(f"{doc.relative_to(ROOT)}: matches, and lumilangcheck accepts it")
+    for doc in paths:
+        print(f"{doc.relative_to(ROOT)}: matches, and lumilangcheck accepts it")
     return 0
