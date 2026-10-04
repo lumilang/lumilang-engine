@@ -1040,7 +1040,10 @@ A small arithmetic grammar (`+ - * / %`, comparisons, `? :`,
 degrees) re-evaluates it whenever a name it reads changes. A bare word
 inside the expression is the same state-key binding the `$` form makes,
 usable in arithmetic; the reserved pair `i`/`total` is refused everywhere
-except under a `repeat` node — see below.
+except under a `repeat` node — see below. An expression nests at most 8 deep (a
+parenthesis, a function's argument or a ternary's middle each add one, and
+in `points` so does each `mm`/`%`/`vw`/`vh` literal, read as `(n*unit)`) and
+compiles to at most 64 nodes; deeper or larger is refused.
 
 ### Drag
 

@@ -627,14 +627,22 @@ static expr_pool_entry_t *line_pt_coord_expr(ctx_t *c, lumiv_t coord, bool repor
     /* 4x an authored expr's own 200-char schema cap: worst case every
      * literal is a lone digit immediately followed by a 3-char suffix
      * ("1%1%1%..."), which desugars to "(1*pct)", a 7x blow-up on 2 chars -
-     * generous rather than exact, since the real bound is per-document. */
-    char buf[800];
-    if (!points_expr_desugar(src, len, buf, sizeof buf)) {
+     * generous rather than exact, since the real bound is per-document.
+     * Heap, not stack: this runs at the bottom of a deep build (DEV-21). */
+    enum { DESUGAR_MAX = 800 };
+    char *buf = malloc(DESUGAR_MAX);
+    if (!buf) {
+        line_pt_expr_refuse(c, report, lumiexpr_strerror(LUMIEXPR_E_NOMEM));
+        return NULL;
+    }
+    if (!points_expr_desugar(src, len, buf, DESUGAR_MAX)) {
+        free(buf);
         line_pt_expr_refuse(c, report, "too long once its unit suffixes are expanded");
         return NULL;
     }
     lumiexpr_err_t err;
     entry = expr_pool_intern(src, len, buf, (unsigned) strlen(buf), &err);
+    free(buf);
     if (!entry) {
         line_pt_expr_refuse(c, report, lumiexpr_strerror(err));
         return NULL;

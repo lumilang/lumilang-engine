@@ -37,6 +37,10 @@ extern "C" {
 #define LUMIEXPR_MAX_INSTR 64
 #define LUMIEXPR_MAX_NAMES 8
 #define LUMIEXPR_NAME_LEN  16
+/* Nesting: parentheses, call arguments and ternary middles, the top level counting one; lumiexpr.js's
+ * EXPR_MAX_DEPTH restates it. Each level is one lumiexpr_parse_ternary() frame chain on the LVGL task
+ * (tools/stackbound.json `levels`). @req DEV-21 */
+#define LUMIEXPR_MAX_DEPTH 8
 #define LUMILANG_LOCAL_KEY 32   /* a state key the device writes itself, instance prefix and all: "F63815ch3.fader.v" */
 
 typedef enum {
@@ -51,6 +55,7 @@ typedef enum {
     LUMIEXPR_E_NOMEM,        /* the right-sized allocation failed (UI-44) -
                              a real possibility on an ESP32's heap; out is
                              left invalid, never a partially-owned struct */
+    LUMIEXPR_E_TOO_DEEP,     /* nests more than LUMIEXPR_MAX_DEPTH levels */
 } lumiexpr_err_t;
 
 const char *lumiexpr_strerror(lumiexpr_err_t e);
@@ -84,8 +89,8 @@ typedef struct {
 } lumiexpr_t;
 
 /* Compile `src` (need not be NUL-terminated; `len` bytes) into `out`, per
- * the grammar above and the `LUMIEXPR_MAX_INSTR`/`LUMIEXPR_MAX_NAMES` scratch
- * bounds. Returns LUMIEXPR_OK and leaves `out->valid == true` on success,
+ * the grammar above, the `LUMIEXPR_MAX_INSTR`/`LUMIEXPR_MAX_NAMES` scratch
+ * bounds and `LUMIEXPR_MAX_DEPTH` (LUMIEXPR_E_TOO_DEEP, logged as F109). Returns LUMIEXPR_OK and leaves `out->valid == true` on success,
  * `out->instr`/`out->names` newly allocated to the real, right-sized
  * count - never evaluate `out` on any other return. On failure (including
  * LUMIEXPR_E_NOMEM) sets `out->valid = false` and `out->instr`/`out->names`

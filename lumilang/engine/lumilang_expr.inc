@@ -66,7 +66,7 @@ static double lumiexpr_accum(const char *start, const char *stop)
 /* The parser's own working copy, shaped exactly like the pre-UI-44 lumiexpr_t
  * (fixed arrays at the LUMIEXPR_MAX_INSTR/LUMIEXPR_MAX_NAMES scratch bound) -
  * every lumiexpr_reserve()/lumiexpr_intern_name() below is unchanged from before
- * UI-44 because the field names match; only lumiexpr_compile()'s own epilogue
+ * UI-44 because the field names match; only lumiexpr_compile_in()'s own epilogue
  * differs, copying this into a right-sized lumiexpr_t once compilation
  * succeeds. Never exposed outside this file - the public lumiexpr_t (lumilang_expr.h)
  * only ever holds the right-sized copy. @req UI-44 */
@@ -83,6 +83,7 @@ typedef struct {
     const char       *p, *end;
     lumiexpr_scratch_t  *out;
     lumiexpr_err_t       err;
+    uint8_t           depth;   /* lumiexpr_parse_ternary() calls in flight */
 } lumiexpr_parser_t;
 
 static void lumiexpr_skip_ws(lumiexpr_parser_t *ps)
@@ -139,13 +140,13 @@ static bool lumiexpr_emit_var(lumiexpr_parser_t *ps, uint8_t name_idx)
     return true;
 }
 
-/* ---------------------------------------------------- recursive descent ---
+/* ------------------------------------------------------------ parsing ---
  *
  * One pass, straight into lumiexpr_t.instr[] as postfix - no AST, nothing to
  * free if a later step refuses. Each parse_X() returns false and sets
  * ps->err on failure; the chain below is the grammar lumilang_expr.h states:
- * ternary (lowest) -> equality -> relational -> additive -> multiplicative
- * -> unary -> primary. */
+ * ternary (lowest) -> binary (equality, relational, additive,
+ * multiplicative) -> unary -> primary. */
 
 static bool lumiexpr_parse_ternary(lumiexpr_parser_t *ps);   /* forward: parens recurse into it */
 
@@ -319,93 +320,69 @@ static bool lumiexpr_parse_primary(lumiexpr_parser_t *ps)
     return false;
 }
 
-static bool lumiexpr_parse_unary(lumiexpr_parser_t *ps)
-{
-    char c = lumiexpr_peek(ps);
-    if (c == '-') {
-        ps->p++;
-        if (!lumiexpr_parse_unary(ps)) return false;
-        return lumiexpr_emit(ps, LUMIEXPR_OP_NEG);
-    }
-    if (c == '+') {
-        ps->p++;
-        return lumiexpr_parse_unary(ps);
-    }
-    return lumiexpr_parse_primary(ps);
-}
-
-/* One LEFT-associative infix level: parse `next`, then repeatedly match a
- * token in `ops` (two-character tokens listed first, so "<=" wins over
- * "<"), parse `next` again and emit. mul/add/rel/eq below are four
- * instances of exactly this shape. */
+/* The binary operators, two-character tokens first so "<=" wins over "<". `prec`: 1 equality, 2 relational,
+ * 3 additive, 4 multiplicative, all left-associative. */
 typedef struct {
     const char *tok;
-    uint8_t     op;
+    uint8_t     len, op, prec;
 } lumiexpr_infix_t;
 
-typedef bool (*lumiexpr_level_fn)(lumiexpr_parser_t *);
+static const lumiexpr_infix_t LUMIEXPR_INFIX[] = {
+    { "<=", 2, LUMIEXPR_OP_LE, 2 }, { ">=", 2, LUMIEXPR_OP_GE, 2 }, { "==", 2, LUMIEXPR_OP_EQ, 1 }, { "!=", 2, LUMIEXPR_OP_NE, 1 },
+    { "*", 1, LUMIEXPR_OP_MUL, 4 }, { "/", 1, LUMIEXPR_OP_DIV, 4 }, { "%", 1, LUMIEXPR_OP_MOD, 4 },
+    { "+", 1, LUMIEXPR_OP_ADD, 3 }, { "-", 1, LUMIEXPR_OP_SUB, 3 }, { "<", 1, LUMIEXPR_OP_LT, 2 }, { ">", 1, LUMIEXPR_OP_GT, 2 },
+};
 
-static bool lumiexpr_parse_infix_level(lumiexpr_parser_t *ps, lumiexpr_level_fn next,
-                                    const lumiexpr_infix_t *ops, int n_ops)
+static const lumiexpr_infix_t *lumiexpr_match_infix(lumiexpr_parser_t *ps)
 {
-    if (!next(ps)) return false;
-    for (;;) {
-        lumiexpr_skip_ws(ps);
-        uint8_t op = 0;
-        size_t adv = 0;
-        for (int k = 0; k < n_ops; k++) {
-            size_t tl = strlen(ops[k].tok);
-            if ((size_t) (ps->end - ps->p) >= tl && !strncmp(ps->p, ops[k].tok, tl)) {
-                op = ops[k].op;
-                adv = tl;
-                break;
-            }
-        }
-        if (!op) break;
-        ps->p += adv;
-        if (!next(ps)) return false;
-        if (!lumiexpr_emit(ps, op)) return false;
+    lumiexpr_skip_ws(ps);
+    for (unsigned k = 0; k < sizeof LUMIEXPR_INFIX / sizeof LUMIEXPR_INFIX[0]; k++) {
+        const lumiexpr_infix_t *o = &LUMIEXPR_INFIX[k];
+        if (ps->end - ps->p >= o->len && !memcmp(ps->p, o->tok, o->len)) return o;
     }
+    return NULL;
+}
+
+/* Prefix signs, then a primary: a loop, so `- - - x` costs no stack; `-` emits NEG after its operand. */
+static bool lumiexpr_parse_unary(lumiexpr_parser_t *ps)
+{
+    unsigned negs = 0;
+    for (char c; (c = lumiexpr_peek(ps)) == '-' || c == '+'; ps->p++) negs += c == '-';
+    if (!lumiexpr_parse_primary(ps)) return false;
+    while (negs--) if (!lumiexpr_emit(ps, LUMIEXPR_OP_NEG)) return false;
     return true;
 }
 
-static bool lumiexpr_parse_mul(lumiexpr_parser_t *ps)
+/* Every binary level at once, by operator precedence: the pending operators rise strictly in `prec`, so at most
+ * four wait. The same postfix the four-level recursive descent wrote, with no recursion. */
+static bool lumiexpr_parse_binary(lumiexpr_parser_t *ps)
 {
-    static const lumiexpr_infix_t ops[] = {
-        { "*", LUMIEXPR_OP_MUL }, { "/", LUMIEXPR_OP_DIV }, { "%", LUMIEXPR_OP_MOD },
-    };
-    return lumiexpr_parse_infix_level(ps, lumiexpr_parse_unary, ops, 3);
+    const lumiexpr_infix_t *wait[4];
+    unsigned n = 0;
+    if (!lumiexpr_parse_unary(ps)) return false;
+    for (;;) {
+        const lumiexpr_infix_t *o = lumiexpr_match_infix(ps);
+        while (n && (!o || wait[n - 1]->prec >= o->prec))
+            if (!lumiexpr_emit(ps, wait[--n]->op)) return false;
+        if (!o) return true;
+        ps->p += o->len;
+        wait[n++] = o;
+        if (!lumiexpr_parse_unary(ps)) return false;
+    }
 }
 
-static bool lumiexpr_parse_add(lumiexpr_parser_t *ps)
-{
-    static const lumiexpr_infix_t ops[] = { { "+", LUMIEXPR_OP_ADD }, { "-", LUMIEXPR_OP_SUB } };
-    return lumiexpr_parse_infix_level(ps, lumiexpr_parse_mul, ops, 2);
-}
-
-static bool lumiexpr_parse_rel(lumiexpr_parser_t *ps)
-{
-    static const lumiexpr_infix_t ops[] = {
-        { "<=", LUMIEXPR_OP_LE }, { ">=", LUMIEXPR_OP_GE }, { "<", LUMIEXPR_OP_LT }, { ">", LUMIEXPR_OP_GT },
-    };
-    return lumiexpr_parse_infix_level(ps, lumiexpr_parse_add, ops, 4);
-}
-
-static bool lumiexpr_parse_eq(lumiexpr_parser_t *ps)
-{
-    static const lumiexpr_infix_t ops[] = { { "==", LUMIEXPR_OP_EQ }, { "!=", LUMIEXPR_OP_NE } };
-    return lumiexpr_parse_infix_level(ps, lumiexpr_parse_rel, ops, 2);
-}
-
-/* Right-associative: the false-branch recurses at this same level, so
- * `a?b:c?d:e` groups as `a?b:(c?d:e)`. Both branches always evaluate (no
- * jump/branch instructions - this stays a straight-line op sequence, per
- * lumilang_expr.h); each is pure arithmetic so that costs nothing but cycles,
- * never a wrong answer. */
+/* The one recursion: a parenthesis, a call's argument and a ternary's middle each nest one level, refused past
+ * LUMIEXPR_MAX_DEPTH (DEV-21). Right-associative by a loop: `a?b:c?d:e` is `a?b:(c?d:e)`, emitting both TERNARYs
+ * last. Both branches always evaluate (straight-line ops, lumilang_expr.h); each is pure arithmetic. */
 static bool lumiexpr_parse_ternary(lumiexpr_parser_t *ps)
 {
-    if (!lumiexpr_parse_eq(ps)) return false;
-    if (lumiexpr_peek(ps) == '?') {
+    if (++ps->depth > LUMIEXPR_MAX_DEPTH) {
+        ps->err = LUMIEXPR_E_TOO_DEEP;
+        return false;
+    }
+    unsigned pending = 0;
+    if (!lumiexpr_parse_binary(ps)) return false;
+    while (lumiexpr_peek(ps) == '?') {
         ps->p++;
         if (!lumiexpr_parse_ternary(ps)) return false;
         if (lumiexpr_peek(ps) != ':') {
@@ -413,51 +390,62 @@ static bool lumiexpr_parse_ternary(lumiexpr_parser_t *ps)
             return false;
         }
         ps->p++;
-        if (!lumiexpr_parse_ternary(ps)) return false;
-        if (!lumiexpr_emit(ps, LUMIEXPR_OP_TERNARY)) return false;
+        if (!lumiexpr_parse_binary(ps)) return false;
+        pending++;
     }
+    while (pending--) if (!lumiexpr_emit(ps, LUMIEXPR_OP_TERNARY)) return false;
+    ps->depth--;
     return true;
 }
 
-/* Parses into a fixed-size scratch (the shared code above), then right-
- * sizes `out` to what was actually used (UI-44) - ONE allocation for
- * `instr[]` and `names[]` back to back (`line_draw_t`'s own "one calloc
- * block" precedent), `names` a pointer into its tail rather than a second
- * malloc. `out` is `memset` to all-zero on every path, so it is always
- * safe to `lumiexpr_free()` regardless of the return value. */
-lumiexpr_err_t lumiexpr_compile(const char *src, size_t len, lumiexpr_t *out)
+/* Parses into `scratch` (the shared code above), then right-sizes `out` to what was used (UI-44): ONE allocation,
+ * the instructions, then the names, then (4-byte aligned) the literals. */
+static lumiexpr_err_t lumiexpr_compile_in(const char *src, size_t len, lumiexpr_t *out, lumiexpr_scratch_t *scratch)
 {
-    memset(out, 0, sizeof(*out));
-    lumiexpr_scratch_t scratch = { 0 };
-    lumiexpr_parser_t ps = { .p = src, .end = src + len, .out = &scratch, .err = LUMIEXPR_OK };
+    lumiexpr_parser_t ps = { .p = src, .end = src + len, .out = scratch, .err = LUMIEXPR_OK };
     if (lumiexpr_peek(&ps) == '\0') return LUMIEXPR_E_EMPTY;
-    if (!lumiexpr_parse_ternary(&ps)) return ps.err != LUMIEXPR_OK ? ps.err : LUMIEXPR_E_SYNTAX;
+    if (!lumiexpr_parse_ternary(&ps)) {
+        if (ps.err == LUMIEXPR_E_TOO_DEEP)
+            LUMILOG(W, 109, "refusing an expression that nests more than %d deep: %.*s",
+                 LUMIEXPR_MAX_DEPTH, (int) len, src);
+        return ps.err != LUMIEXPR_OK ? ps.err : LUMIEXPR_E_SYNTAX;
+    }
     if (lumiexpr_peek(&ps) != '\0') return LUMIEXPR_E_SYNTAX;   /* trailing garbage */
 
-    /* scratch.n_instr is always >= 1 here (a valid parse emits at least one instruction; LUMIEXPR_E_EMPTY already
-     * returned above otherwise). One block: the instructions, then the names, then (4-byte aligned) the literals. */
-    size_t instr_bytes = scratch.n_instr * sizeof(lumiexpr_instr_t);
-    size_t names_bytes = scratch.n_names * sizeof(scratch.names[0]);
+    size_t instr_bytes = scratch->n_instr * sizeof(lumiexpr_instr_t);
+    size_t names_bytes = scratch->n_names * sizeof(scratch->names[0]);
     size_t lit_at = (instr_bytes + names_bytes + 3u) & ~(size_t) 3u;
-    lumiexpr_instr_t *instr = lumilang_malloc(lit_at + scratch.n_lit * sizeof(float));
+    lumiexpr_instr_t *instr = lumilang_malloc(lit_at + scratch->n_lit * sizeof(float));
     if (!instr) return LUMIEXPR_E_NOMEM;
-    char (*names)[LUMIEXPR_NAME_LEN] = scratch.n_names
+    char (*names)[LUMIEXPR_NAME_LEN] = scratch->n_names
         ? (void *) ((char *) instr + instr_bytes) : NULL;
-    memcpy(instr, scratch.instr, instr_bytes);
-    if (names) memcpy(names, scratch.names, names_bytes);
-    memcpy((char *) instr + lit_at, scratch.lit, scratch.n_lit * sizeof(float));
+    memcpy(instr, scratch->instr, instr_bytes);
+    if (names) memcpy(names, scratch->names, names_bytes);
+    memcpy((char *) instr + lit_at, scratch->lit, scratch->n_lit * sizeof(float));
 
-    out->uses_tick = scratch.uses_tick;
-    out->n_instr = scratch.n_instr;
-    out->n_names = scratch.n_names;
+    out->uses_tick = scratch->uses_tick;
+    out->n_instr = scratch->n_instr;
+    out->n_names = scratch->n_names;
     out->instr = instr;
     out->names = names;
     out->valid = true;
     return LUMIEXPR_OK;
 }
 
+/* The scratch is heap for the call: a compile can run at the bottom of a deep build on the LVGL task (DEV-21).
+ * `out` is zeroed on every path, so it is always safe to `lumiexpr_free()`. */
+lumiexpr_err_t lumiexpr_compile(const char *src, size_t len, lumiexpr_t *out)
+{
+    memset(out, 0, sizeof(*out));
+    lumiexpr_scratch_t *scratch = calloc(1, sizeof *scratch);
+    if (!scratch) return LUMIEXPR_E_NOMEM;
+    lumiexpr_err_t err = lumiexpr_compile_in(src, len, out, scratch);
+    free(scratch);
+    return err;
+}
+
 /* `e->names`, when set, points into the TAIL of the same block `e->instr`
- * owns (lumiexpr_compile()'s own comment) - one free, not two. */
+ * owns (lumiexpr_compile_in()'s own comment) - one free, not two. */
 void lumiexpr_free(lumiexpr_t *e)
 {
     if (!e) return;
@@ -480,6 +468,7 @@ const char *lumiexpr_strerror(lumiexpr_err_t e)
     case LUMIEXPR_E_NAME_TOO_LONG:    return "a named binding in the expression is too long";
     case LUMIEXPR_E_EMPTY:            return "expression is empty";
     case LUMIEXPR_E_NOMEM:            return "no memory for the compiled expression";
+    case LUMIEXPR_E_TOO_DEEP:         return "expression nests too deep";
     }
     return "unknown expression error";
 }
