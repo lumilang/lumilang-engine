@@ -460,6 +460,9 @@ static void lumiexpr_name_drop(uint16_t id)
 
 static const uint16_t *lumiexpr_ids(const lumiexpr_t *e) { return (const uint16_t *) (e->instr + e->n_instr); }
 
+/* Name `k`'s id in the shared table: equal names, equal ids. */
+static uint16_t lumiexpr_name_id(const lumiexpr_t *e, unsigned k) { return lumiexpr_ids(e)[k]; }
+
 const char *lumiexpr_name(const lumiexpr_t *e, unsigned k, unsigned *len)
 {
     const lumiexpr_name_t *n = lumiexpr_name_at(lumiexpr_ids(e)[k]);

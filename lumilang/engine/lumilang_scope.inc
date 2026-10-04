@@ -22,9 +22,16 @@ typedef struct {                  /* 16 B; index 0 is the document scope */
 } lumilang_scope_t;
 _Static_assert(sizeof(lumilang_scope_t) == 16, "lumilang_scope_t is 16 B on every target");
 
-/* An `expr` compiled once per template handle and read by every instance, and
- * its names resolved once per scope read in: block `b` is a header slot whose `s` is the scope, then one slot per name. */
-typedef struct { uint16_t h; lumiexpr_t e; lumis_pm_t *pm; uint16_t n_pm, last; float lit[]; } lumis_expr_t;   /* its literals in its own block */
+/* An `expr` compiled once per template handle and read by every instance. */
+typedef struct { uint16_t h; lumiexpr_t e; float lit[]; } lumis_expr_t;   /* its literals in its own block */
+
+/* What a name read in a scope resolved to, kept once per (scope, name id) for every table expression that reads it:
+ * a resolution depends on nothing else. Entries live in chunks that never move, so a slot handed out stays put across
+ * a nested lookup that adds one; `idx` is an open-addressed index of entry number + 1. Every id here is held by a
+ * template of this table's expressions, which the table outlives none of. @req UI-84 */
+#define LUMIS_MEMO_CHUNK 4
+typedef struct { lumis_pm_t pm; uint16_t s, id; } lumis_memo_t;
+typedef struct { uint16_t n, n_chunk, cap; uint16_t *idx; lumis_memo_t **chunk; } lumis_memos_t;
 
 /* One heap block per document: `n` scopes, then their prefixes from byte `text`;
  * `x` the expressions a shapes group compiled, shared by its instances (grown on
@@ -39,6 +46,7 @@ typedef struct lumilang_scopes_s {
     uint32_t names;               /* the arena bytes the names its scopes compose take */
     lumiv_t globals;                 /* the document's `globals`: the host keys it reads (UI-89) */
     lumis_xtab_t *x;                 /* each expression its own block: an eval in flight holds a pointer across a compile */
+    lumis_memos_t *memo;             /* the name memo, made on first use */
     lumilang_scope_t s[];
 } lumilang_scopes_t;
 
@@ -47,9 +55,11 @@ static void lumis_free(lumilang_scopes_t **t)
     for (uint16_t i = 0; *t && i < (*t)->n_x; i++) {
         lumis_expr_t *e = (*t)->x->e[i];
         lumiexpr_free(&e->e);
-        free(e->pm);
         free(e);
     }
+    lumis_memos_t *m = *t ? (*t)->memo : NULL;
+    for (uint16_t i = 0; m && i < m->n_chunk; i++) free(m->chunk[i]);
+    if (m) { free(m->chunk); free(m->idx); free(m); }
     if (*t) free((*t)->x);
     free(*t);
     *t = NULL;
@@ -100,27 +110,63 @@ static const lumiexpr_t *lumis_expr_compile_new(const lumilang_scopes_t *ct, lum
     return &e->e;
 }
 
-/* The memo slot of name `name` of table expression `x` read in scope `s`, or NULL when `name` is not one of its names or memory is short. @req UI-84 */
-static lumis_pm_t *lumis_pm_slot(const lumiexpr_t *x, uint16_t s, const char *name)
+static unsigned lumis_memo_hash(uint16_t s, uint16_t id) { return ((uint32_t) s << 16 | id) * 2654435761u >> 16; }
+
+/* Room for one more entry in the index, grown (and rebuilt) past three quarters full; false when memory is short. */
+static bool lumis_memo_room(lumis_memos_t *m)
 {
-    lumis_expr_t *e = (lumis_expr_t *) ((char *) x - offsetof(lumis_expr_t, e));
+    if ((unsigned) (m->n + 1) * 4u <= (unsigned) m->cap * 3u) return true;
+    unsigned cap = m->cap ? m->cap * 2u : 8u;
+    if (cap > 32768u) return false;
+    uint16_t *idx = lumilang_calloc(cap, sizeof *idx);
+    if (!idx) return false;
+    for (uint16_t i = 0; i < m->n; i++) {
+        const lumis_memo_t *e = &m->chunk[i / LUMIS_MEMO_CHUNK][i % LUMIS_MEMO_CHUNK];
+        unsigned h = lumis_memo_hash(e->s, e->id) & (cap - 1u);
+        while (idx[h]) h = (h + 1u) & (cap - 1u);
+        idx[h] = (uint16_t) (i + 1u);
+    }
+    free(m->idx);
+    m->idx = idx;
+    m->cap = (uint16_t) cap;
+    return true;
+}
+
+/* Entry `m->n`, its chunk made when it starts one; NULL when memory is short. */
+static lumis_memo_t *lumis_memo_new(lumis_memos_t *m)
+{
+    if (m->n % LUMIS_MEMO_CHUNK == 0) {
+        lumis_memo_t **ch = lumilang_realloc(m->chunk, (m->n_chunk + 1u) * sizeof *ch);
+        if (!ch) return NULL;
+        m->chunk = ch;
+        if (!(ch[m->n_chunk] = lumilang_malloc(LUMIS_MEMO_CHUNK * sizeof **ch))) return NULL;
+        m->n_chunk++;
+    }
+    return &m->chunk[m->n / LUMIS_MEMO_CHUNK][m->n % LUMIS_MEMO_CHUNK];
+}
+
+/* The memo slot of name `name` of table expression `x` read in scope `s`, or NULL when `name` is not one of its
+ * names or memory is short. @req UI-84 */
+static lumis_pm_t *lumis_pm_slot(const lumilang_scopes_t *ct, const lumiexpr_t *x, uint16_t s, const char *name)
+{
     unsigned k = 0;
     while (k < x->n_names && lumiexpr_name(x, k, NULL) != name) k++;   /* the name table's pointer, as the lookup got it */
-    if (k == x->n_names) return NULL;
-    size_t w = (size_t) x->n_names + 1;   /* a block: its header, then a slot per name */
-    uint16_t b = e->last;
-    if (b >= e->n_pm || e->pm[b * w].s != s)
-        for (b = 0; b < e->n_pm && e->pm[b * w].s != s; b++) {}
-    e->last = b;
-    if (b == e->n_pm) {
-        lumis_pm_t *pm = lumilang_realloc(e->pm, (size_t) (b + 1) * w * sizeof *pm);
-        if (!pm) return NULL;
-        e->pm = pm;
-        memset(&pm[b * w], 0, w * sizeof *pm);
-        pm[b * w].s = s;
-        e->n_pm++;
+    if (!ct || k == x->n_names) return NULL;
+    uint16_t id = lumiexpr_name_id(x, k);
+    lumilang_scopes_t *t = (lumilang_scopes_t *) ct;   /* the memo is the table's one mutable part, with `x` */
+    lumis_memos_t *m = t->memo;
+    if (!m && !(m = t->memo = lumilang_calloc(1, sizeof *m))) return NULL;
+    for (unsigned h = m->cap ? lumis_memo_hash(s, id) & (m->cap - 1u) : 0; m->cap && m->idx[h]; h = (h + 1u) & (m->cap - 1u)) {
+        lumis_memo_t *e = &m->chunk[(m->idx[h] - 1u) / LUMIS_MEMO_CHUNK][(m->idx[h] - 1u) % LUMIS_MEMO_CHUNK];
+        if (e->s == s && e->id == id) return &e->pm;
     }
-    return &e->pm[b * w + 1 + k];
+    lumis_memo_t *e = m->n < UINT16_MAX - 1u && lumis_memo_room(m) ? lumis_memo_new(m) : NULL;
+    if (!e) return NULL;
+    *e = (lumis_memo_t) { .s = s, .id = id };
+    unsigned h = lumis_memo_hash(s, id) & (m->cap - 1u);
+    while (m->idx[h]) h = (h + 1u) & (m->cap - 1u);
+    m->idx[h] = (uint16_t) (++m->n);
+    return &e->pm;
 }
 
 /* The instance scope a copy was unrolled in, where its params are read; copies never nest. */

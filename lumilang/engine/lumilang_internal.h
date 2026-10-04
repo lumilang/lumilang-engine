@@ -363,10 +363,11 @@ static const lumiexpr_t *lumis_expr_compile(const struct lumilang_scopes_s *ct, 
 /* What a name of a compiled expression read in one scope resolved to (kept in the shared table, see lumilang_scope.inc):
  * `st` 0 not yet, 1 a param at `h`/`s`, 2 no param; `sh` the state key it read in the state document of serial `ss`. */
 typedef struct { uint32_t ss; uint16_t h, s, sh; uint8_t st; bool loc; } lumis_pm_t;
-static lumis_pm_t *lumis_pm_slot(const lumiexpr_t *x, uint16_t s, const char *name);
+static lumis_pm_t *lumis_pm_slot(const struct lumilang_scopes_s *t, const lumiexpr_t *x, uint16_t s, const char *name);
 /* Defined in lumilang_expr.inc: an expression's literals kept in its owner's block. */
 static unsigned lumiexpr_n_lit(const lumiexpr_t *e);
 static void lumiexpr_lit_inline(lumiexpr_t *e, float *room);
+static uint16_t lumiexpr_name_id(const lumiexpr_t *e, unsigned k);
 static bool lumis_state_num(lumiv_t state, const struct lumilang_scopes_s *t, uint16_t s, const char *name, unsigned len,
                          bool local, lumis_pm_t *pm, double *v);
 /* Defined in lumilang.c: the screen's or a sheet's table, by its document. */
@@ -534,7 +535,7 @@ static double ctx_lookup_in(const ctx_t *c, uint16_t s, const char *name, unsign
                             const lumiexpr_t *tx)
 {
     double pv;
-    lumis_pm_t *pm = tx ? lumis_pm_slot(tx, s, name) : NULL;
+    lumis_pm_t *pm = tx ? lumis_pm_slot(c->scopes, tx, s, name) : NULL;
     if ((!pm || pm->st != 2) && expr_param(c, s, name, len, &pv, found, pm)) return pv;   /* st 2: known not a param */
     bool local = false;
     if (c->in_repeat && lumiv_ok(c->repeat_binding)) {
