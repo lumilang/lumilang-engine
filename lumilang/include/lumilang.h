@@ -41,6 +41,7 @@ typedef struct {
     int  image_placeholders;          /* images drawn as their `alt`: absent, pending or refused */
     char classes[64];                 /* the size classes this device resolved */
     int  err_line, err_col;           /* where a refused document broke; 0 when it parsed */
+    int  depth;                       /* widget levels it nests, an instance one (LUMILANG_MAX_DEPTH) @req DEV-21 */
 } lumilang_report_t;
 
 /* Called when a document emits, with the verb it chose and the id of the node
@@ -361,10 +362,11 @@ uint32_t lumilang_rand(void);
 
 /* How deep a document's widgets may nest, an instance counting as a level:
  * deeper is refused before anything is built (cost_walk()) and never built
- * (build()). Twice the deepest example's 8. The LVGL task's stack is bounded
- * from this many levels of build() and of LVGL's own walks over the tree
- * (tools/stackbound.json). @req DEV-21 */
-#define LUMILANG_MAX_DEPTH 16
+ * (build()). The deepest shipped document is 8. 14 is the deepest the LVGL
+ * task holds with 25% of its stack free on the worst measured shape (QEMU
+ * esp32s3, #1534); 16 left 24%. lumilangcheck's LUMILANG_MAX_DEPTH restates it.
+ * tools/stackbound.json bounds a level of build() and of LVGL's walks. @req DEV-21 */
+#define LUMILANG_MAX_DEPTH 14
 
 void lumilang_set_max_nodes(int n);
 int  lumilang_max_nodes(void);

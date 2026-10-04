@@ -159,7 +159,7 @@ static esp_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
     memset(p, 0, sizeof(*p));
     unsigned mark = s_mem_refused;
     bool class_sized = shapes_drop_defaults(tree);
-    int xerr = s_mem_refused != mark ? LUMINODE_E_NOMEM : lumis_build(tree, &p->scopes);   /* @req DEV-24 */
+    int xerr = s_mem_refused != mark ? LUMINODE_E_NOMEM : lumis_build(tree, &p->scopes, NULL);   /* @req DEV-24 */
     if (xerr != LUMINODE_OK) {
         LUMILOG(E, 66, "refusing the document: its components were refused: %s",
              luminode_strerror((luminode_err_t) xerr));
@@ -180,6 +180,7 @@ static esp_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
     }
 
     p->pool_bytes = cost_doc(doc, p->scopes, &p->node_count);
+    p->depth = s_cost_most;
     if (s_cost_deep) {
         LUMILOG(E, 108, "refusing the document: its widgets nest more than %d deep. "
                      "Nothing was drawn and the screen that is up stays up.",
@@ -275,6 +276,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
                              bool with_layers, bool record)
 {
     memset(report, 0, sizeof(*report));
+    report->depth = p->depth;
     icons_on_ui_task();
     s_n_virt = 0;
     /* The memo still holds the handle it answered for the PREVIOUS render's

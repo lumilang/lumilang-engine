@@ -459,6 +459,8 @@ typedef struct {
     lumis_room_t *room_of;
     size_t names;
     unsigned n, cap, used, room, n_room, cap_room;
+    unsigned level, deepest;   /* JSON levels open in the written-out document, the document's own 1 @req DEV-21 */
+    char seg[XP_PREFIX];       /* lumis_instance()'s scope segment, dead before it recurses: off the walk's stack */
     int err;
 } lumis_builder_t;
 
@@ -474,17 +476,35 @@ static bool lumis_spelled(int key, int pk)
         || (pk == LUMIK_ROUTE && (key == LUMIK_FROM || key == LUMIK_TO));
 }
 
-/* The names under `h` (a string member of a param object counts as one, a `nav.` verb at most). */
+/* The names under `h` (a string member of a param object counts as one, a `nav.` verb at most). A loop with
+ * its own stack: the parser held the document to LUMINODE_MAX_DEPTH levels, and this runs at the bottom of
+ * lumis_value()'s (DEV-21). */
 static void lumis_count_names(const luminode_doc_t *d, uint16_t h, int pk, bool params, lumis_room_t *r)
 {
-    for (uint16_t k = h ? luminode_first(d, h) : 0; k; k = luminode_next(d, k)) {
-        int key = luminode_key(d, k);
-        unsigned len = 0;
-        if (luminode_type(d, k) == LUMIN_STRING && (params || lumis_spelled(key, pk)) && luminode_span(d, k, &len)) {
-            r->n++;
-            r->bytes += len + (params ? sizeof "nav." : 0);
+    struct { uint16_t k; int16_t pk; } up[LUMINODE_MAX_DEPTH];
+    unsigned sp = 0;
+    uint16_t k = h ? luminode_first(d, h) : 0;
+    for (;;) {
+        for (; k; k = luminode_next(d, k)) {
+            int key = luminode_key(d, k);
+            unsigned len = 0;
+            if (luminode_type(d, k) == LUMIN_STRING && (params || lumis_spelled(key, pk)) && luminode_span(d, k, &len)) {
+                r->n++;
+                r->bytes += len + (params ? sizeof "nav." : 0);
+            }
+            uint16_t in = params ? 0 : luminode_first(d, k);
+            if (in && sp < LUMINODE_MAX_DEPTH) {
+                up[sp].k = luminode_next(d, k);
+                up[sp++].pk = (int16_t) pk;
+                pk = key;
+                k = in;
+                break;
+            }
         }
-        if (!params) lumis_count_names(d, k, key, false, r);
+        if (k) continue;
+        if (!sp) return;
+        k = up[--sp].k;
+        pk = up[sp].pk;
     }
 }
 
@@ -551,14 +571,19 @@ static uint16_t lumis_push(lumis_builder_t *b, lumilang_scope_t sc, const char *
 static void lumis_visit(lumis_builder_t *b, lumis_at_t at, lumiv_t m, int pk)
 {
     if (lumiv_key(m) == LUMIK_SET && lumiv_is_obj(m) && !lumis_is_param_ref(m)) {
-        LUMIV_FOREACH(e, m) if (!lumiv_is_str(e)) lumis_value(b, at, e, LUMIK_NONE, LUMIK_SET);
+        if (b->level + 1 > LUMINODE_MAX_DEPTH) { b->err = LUMINODE_E_TOO_DEEP; return; }   /* the `set` object's own level */
+        if (b->level + 1 > b->deepest) b->deepest = b->level + 1;
+        b->level++;
+        LUMIV_FOREACH(e, m) lumis_value(b, at, e, LUMIK_NONE, LUMIK_SET);
+        b->level--;
     } else {
         lumis_value(b, at, m, lumiv_key(m), pk);
     }
 }
 
-/* An instance: its definition's root walked in a scope of its own, its placement in the caller's. */
-static void lumis_instance(lumis_builder_t *b, lumis_at_t at, lumiv_t v, lumiv_t def)
+/* An instance: its definition's root walked in a scope of its own, its placement in the caller's. Out of
+ * line: its scope record stays off lumis_value()'s frame, which the walk repeats once a JSON level. */
+static __attribute__((noinline)) void lumis_instance(lumis_builder_t *b, lumis_at_t at, lumiv_t v, lumiv_t def)
 {
     unsigned idn;
     lumiv_t root = lumiv_get(def, LUMIK_ROOT), id = lumiv_get(v, LUMIK_ID);
@@ -569,9 +594,9 @@ static void lumis_instance(lumis_builder_t *b, lumis_at_t at, lumiv_t v, lumiv_t
         return;
     }
     if (up.plen + idn + 5u >= XP_PREFIX) { b->err = LUMINODE_E_TOO_BIG; return; }
-    char seg[XP_PREFIX];
-    int sn = snprintf(seg, sizeof seg, "%.*s", (int) idn, ids);
-    if (up.sub >= 0) sn += snprintf(seg + sn, sizeof seg - (size_t) sn, "_%d", up.sub);
+    char *seg = b->seg;
+    int sn = snprintf(seg, sizeof b->seg, "%.*s", (int) idn, ids);
+    if (up.sub >= 0) sn += snprintf(seg + sn, sizeof b->seg - (size_t) sn, "_%d", up.sub);
     lumilang_scope_t sc = { .node = v.h, .def = root.h, .params = lumiv_get(def, LUMIK_PARAMS).h,
                          .classes = lumiv_get(def, LUMIK_CLASSES).h, .caller = at.s,
                          .sub = -1, .depth = (uint8_t) (up.depth + 1), .bare = at.bare };
@@ -584,8 +609,8 @@ static void lumis_instance(lumis_builder_t *b, lumis_at_t at, lumiv_t v, lumiv_t
     LUMIV_FOREACH(m, v) if (lumis_placement(lumiv_key(m))) lumis_value(b, at, m, lumiv_key(m), LUMIK_NONE);
 }
 
-/* A repeat of instances: a copy scope per `i`, its instances' ids ending `_<i>`. */
-static void lumis_unroll(lumis_builder_t *b, lumis_at_t at, lumiv_t rep)
+/* A repeat of instances: a copy scope per `i`, its instances' ids ending `_<i>`. Out of line, as lumis_instance(). */
+static __attribute__((noinline)) void lumis_unroll(lumis_builder_t *b, lumis_at_t at, lumiv_t rep)
 {
     int32_t total = repeat_count(rep);
     for (int32_t i = 0; i < total && !b->err; i++) {
@@ -606,35 +631,52 @@ static void lumis_array(lumis_builder_t *b, lumis_at_t at, lumiv_t v, int key, i
     }
 }
 
+/* The value param reference `v` reads, and the scope it is read in, `*in`; none when it reads nothing.
+ * Out of line: its log call's frame stays off lumis_value()'s, which the walk repeats once a JSON level. */
+static __attribute__((noinline)) lumiv_t lumis_param_value(lumis_builder_t *b, lumis_at_t *in, lumiv_t v)
+{
+    unsigned n;
+    const char *p = lumis_text(lumiv_first(v), &n);
+    lumiv_t pv = p ? lumis_member(b->d, b->s, in->s, p, n, &in->s, &in->bare) : lumiv_none();
+    if (p && !lumiv_ok(pv)) LUMILOG(W, 67, "param '%.*s' is neither set nor given a default: it reads as nothing", (int) n, p);
+    return lumiv_ok(pv) && lumiv_type(pv) != LUMIN_NULL ? pv : lumiv_none();
+}
+
 /* `v` under member `key` of an object under `pk`. */
 static void lumis_value(lumis_builder_t *b, lumis_at_t at, lumiv_t v, int key, int pk)
 {
     lumiv_t def;
     if (b->err) return;
-    if (!at.bare && lumis_owner(b->s, at.s) && lumis_is_param_ref(v)) {
-        unsigned n;
-        const char *p = lumis_text(lumiv_first(v), &n);
-        lumis_at_t in = at;
-        lumiv_t pv = p ? lumis_member(b->d, b->s, at.s, p, n, &in.s, &in.bare) : lumiv_none();
-        if (lumiv_ok(pv) && lumiv_type(pv) != LUMIN_NULL) lumis_value(b, in, pv, key, pk);
-        else if (p && !lumiv_ok(pv)) LUMILOG(W, 67, "param '%.*s' is neither set nor given a default: it reads as nothing", (int) n, p);
-    } else if ((pk == LUMIK_CHILDREN || key == LUMIK_ROOT) && lumiv_ok(def = lumis_def_of(b->comps, v))) {
+    /* `v` sits one level inside what is open: the written-out document's JSON depth, lumilangcheck's
+     * jsonDepth(), refused past the parser's own bound before the walk goes deeper. @req DEV-21 */
+    if (b->level + 1 > LUMINODE_MAX_DEPTH) { b->err = LUMINODE_E_TOO_DEEP; return; }
+    if (b->level + 1 > b->deepest) b->deepest = b->level + 1;
+    /* A param reads as its value, at the same level: a loop, so a chain of them costs no frames. */
+    while (!at.bare && lumis_owner(b->s, at.s) && lumis_is_param_ref(v))
+        if (!lumiv_ok(v = lumis_param_value(b, &at, v))) return;
+    if ((pk == LUMIK_CHILDREN || key == LUMIK_ROOT) && lumiv_ok(def = lumis_def_of(b->comps, v))) {
+        b->level++;
         lumis_instance(b, at, v, def);
+        b->level--;
     } else if (lumiv_is_obj(v)) {
+        b->level++;
         LUMIV_FOREACH(m, v) lumis_visit(b, at, m, key);
+        b->level--;
     } else if (lumiv_is_arr(v)) {
+        b->level++;
         lumis_array(b, at, v, key, pk);
+        b->level--;
     }
 }
 
 /* The scopes of `d` into `*t`, one block: the document's, then an instance's
  * and a copy's; a document with no `components` has the first alone, its names
  * read as written. LUMINODE_OK, or the refusal: too deep, too long a prefix, no memory. */
-static int lumis_build(const luminode_doc_t *d, lumilang_scopes_t **t)
+static int lumis_build(const luminode_doc_t *d, lumilang_scopes_t **t, unsigned *deepest)
 {
     *t = NULL;
     lumiv_t doc = lumiv_of(d, luminode_root(d));
-    lumis_builder_t b = { .d = d, .comps = lumiv_is_obj(doc) ? lumiv_get(doc, LUMIK_COMPONENTS) : lumiv_none() };
+    lumis_builder_t b = { .d = d, .comps = lumiv_is_obj(doc) ? lumiv_get(doc, LUMIK_COMPONENTS) : lumiv_none(), .level = 1, .deepest = 1 };
     b.s = lumilang_malloc(16 * sizeof *b.s);
     if (!b.s) return LUMINODE_E_NOMEM;
     b.cap = 16;
@@ -652,10 +694,23 @@ static int lumis_build(const luminode_doc_t *d, lumilang_scopes_t **t)
     } else if (!b.err) {
         b.err = LUMINODE_E_NOMEM;
     }
+    if (deepest) *deepest = b.deepest;
     free(b.s);
     free(b.pre);
     free(b.room_of);
     return b.err;
+}
+
+/* Test-only (test_lumilang_scope): the JSON depth of `d` written out, as lumis_build() walks it, or minus its
+ * refusal; 1 when `d` has no components, which lumis_build() does not walk. No production caller. @req DEV-21 */
+int lumilang_scope_depth(const luminode_doc_t *d)
+{
+    lumilang_scopes_t *t;
+    unsigned deepest;
+    int err = lumis_build(d, &t, &deepest);
+    if (err) return -err;
+    lumis_free(&t);
+    return (int) deepest;
 }
 
 /* Test-only (test_lumilang_scope): `d`'s scopes, one line each after the first,
@@ -666,7 +721,7 @@ int lumilang_scope_debug(const luminode_doc_t *d, const luminode_doc_t *state, u
                       const char *name, char *out, size_t cap)
 {
     lumilang_scopes_t *t;
-    int err = lumis_build(d, &t), w = 0;
+    int err = lumis_build(d, &t, NULL), w = 0;
     if (err) return -err;
     if (name) {
         unsigned n = (unsigned) strlen(name);

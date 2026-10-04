@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import * as fc from "@lumilang/check";
 import {
-  EXPR_CONTEXTS, EXPR_FUNC_DOCS, EXPR_FUNCS, EXPR_MAX_NAMES, EXPR_MAX_NODES, EXPR_RULE_NAMES, ExprError, exprNodeCount, pointsExprDesugar, pointsExprNodeCount, scanExpr,
+  EXPR_CONTEXTS, EXPR_FUNC_DOCS, EXPR_FUNCS, EXPR_MAX_DEPTH, EXPR_MAX_NAMES, EXPR_MAX_NODES, EXPR_RULE_NAMES, ExprError, exprNodeCount, pointsExprDesugar, pointsExprNodeCount, scanExpr,
 } from "@lumilang/check/lumiexpr";
 
 const ROOT = path.dirname(path.dirname(new URL(import.meta.url).pathname));
@@ -26,7 +26,7 @@ const POINTS_PARITY = [["8vw", "(8*vw)", 3], ["20vh", "(20*vh)", 3], ["10mm", "(
 
 function testExpr() {
   const h = fs.readFileSync(`${ROOT}/panel/main/lumilang_expr.h`, "utf8");
-  for (const [c, js] of [["LUMIEXPR_MAX_INSTR", EXPR_MAX_NODES], ["LUMIEXPR_MAX_NAMES", EXPR_MAX_NAMES]]) {
+  for (const [c, js] of [["LUMIEXPR_MAX_INSTR", EXPR_MAX_NODES], ["LUMIEXPR_MAX_NAMES", EXPR_MAX_NAMES], ["LUMIEXPR_MAX_DEPTH", EXPR_MAX_DEPTH]]) {
     const v = Number(h.match(new RegExp(`#define ${c}\\s+(\\d+)`))[1]);
     if (v !== js) fail(`${c}=${v} (lumilang_expr.h) and lumiexpr.js says ${js}`);
   }
@@ -46,6 +46,17 @@ function testExpr() {
     if (!threw) fail(`${JSON.stringify(src)} should throw ExprError`);
     if (!kinds(problems(fc.checkExpr, src, "t")).has("schema")) fail(`checkExpr(${JSON.stringify(src)}) should be refused`);
   }
+  // DEV-21: test_lumilang_expr.c's depth_cap() strings, refused and accepted alike.
+  const nest = (n, open, mid, close) => open.repeat(n) + mid + close.repeat(n);
+  for (const [open, mid, close] of [["(", "1", ")"], ["abs(", "1", ")"], ["1?", "1", ":1"], ["(1+", "1", ")"]]) {
+    const most = Math.floor((200 - mid.length) / (open.length + close.length));
+    for (const n of [most, EXPR_MAX_DEPTH]) {
+      if (!kinds(problems(fc.checkExpr, nest(n, open, mid, close), "t")).has("budget")) fail(`${n} levels of ${open}..${close} must be a 'budget' problem`);
+    }
+    if (problems(fc.checkExpr, nest(EXPR_MAX_DEPTH - 1, open, mid, close), "t").length) fail(`${EXPR_MAX_DEPTH - 1} levels of ${open}..${close} must compile`);
+  }
+  if (exprNodeCount(`${"0?1:".repeat(20)}7`) !== 61) fail("a ternary's last branch is a loop, not a nesting level");
+  if (!kinds(problems(fc.checkExpr, `${"-".repeat(199)}x`, "t")).has("budget")) fail("199 signs must be over the node budget");
   const hKinds = (expr, inRepeat = false) => kinds(problems((out) => fc.checkHExprOne("root/box.h", { expr }, out, inRepeat)));
   if (!hKinds("1 +").has("schema")) fail("a malformed h-expr must be refused");
   if (!hKinds(overCap).has("budget")) fail("an h-expr over the node cap must be a 'budget' problem");

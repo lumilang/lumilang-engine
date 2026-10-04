@@ -398,7 +398,8 @@ def run_depth_probe(exe, doc):
 
 
 def test_depth_rule(fail):
-    """CAP-4 - lumilangcheck.js's LUMINODE_MAX_DEPTH is luminode.h's, and a document
+    """CAP-4 - lumilangcheck.js's LUMINODE_MAX_DEPTH is luminode.h's (and its LUMILANG_MAX_DEPTH
+    lumilang.h's, DEV-21), and a document
     exactly that deep is one the real luminode_parse() accepts and one level
     more one it refuses; test_lumilangcheck.mjs holds jsonDepth() to the same
     two documents."""
@@ -409,6 +410,9 @@ def test_depth_rule(fail):
     checked = lumilangcheck_value("fc.LUMINODE_MAX_DEPTH")
     if checked != limit:
         fail(f"lumilangcheck.js says LUMINODE_MAX_DEPTH is {checked}, luminode.h {limit}")
+    widgets = int(re.search(r'#define\s+LUMILANG_MAX_DEPTH\s+(\d+)', (ROOT / "panel" / "main" / "lumilang.h").read_text())[1])
+    if lumilangcheck_value("fc.LUMILANG_MAX_DEPTH") != widgets:   # DEV-21: the widget depth F108 refuses past
+        fail(f"lumilangcheck.js says LUMILANG_MAX_DEPTH is {lumilangcheck_value('fc.LUMILANG_MAX_DEPTH')}, lumilang.h {widgets}")
     with tempfile.TemporaryDirectory() as tmp:
         exe = build_depth_probe(tmp)
         r_at = run_depth_probe(exe, _nest(limit))

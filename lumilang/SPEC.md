@@ -1283,7 +1283,10 @@ name:
   shared component that uses a style outside itself is refused by the store
   (a rule; no gate is built).
 - **Components nest**: prefixes join (`ch1.eq.lo`), at most 8 deep, never
-  recursively.
+  recursively. A document's widgets nest at most 14 deep, an instance counting
+  a level and its definition's root another. Written out, with every instance
+  replaced by its definition, it nests at most 32 JSON levels. A deeper
+  document is refused whole, and the screen that is up stays up.
 - **A repeat of an instance** is unrolled: copy *i* has id `<id>_<i>`, and
   `i`/`total` are numbers in its parameters (a body sees only its own
   repeats). Such a repeat takes no `binding`; an instance is never an `each`

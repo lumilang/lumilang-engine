@@ -246,7 +246,7 @@ static int each_charge(const cost_ctx_t *cc, lumiv_t node, lumiv_t each)
 static size_t cost_node(const cost_ctx_t *cc, lumiv_t node, int *nodes);
 
 /* Nesting past LUMILANG_MAX_DEPTH is not walked, and marks the document refused. @req DEV-21 */
-static int s_cost_depth;
+static int s_cost_depth, s_cost_most;
 static bool s_cost_deep;
 
 static size_t cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes)
@@ -255,7 +255,7 @@ static size_t cost_walk(const cost_ctx_t *cc, lumiv_t node, int *nodes)
         s_cost_deep = true;
         return 0;
     }
-    s_cost_depth++;
+    if (++s_cost_depth > s_cost_most) s_cost_most = s_cost_depth;
     size_t n = cost_node(cc, node, nodes);
     s_cost_depth--;
     return n;
@@ -304,6 +304,7 @@ static size_t cost_doc(lumiv_t doc, const lumilang_scopes_t *t, int *nodes)
 {
     *nodes = 0;
     s_cost_deep = false;
+    s_cost_most = 0;
     cost_ctx_t cc = { .t = t };
     cost_ctx_init(&cc, doc);
     size_t bytes = LUMILANG_SCREEN_BYTES
@@ -314,6 +315,18 @@ static size_t cost_doc(lumiv_t doc, const lumilang_scopes_t *t, int *nodes)
                + cost_walk(&cc, lumiv_get(l, LUMIK_ROOT), nodes);
     }
     return bytes;
+}
+
+/* Test-only (test_lumilang_scope): the widget levels `d` nests as cost_walk() counts them, an instance one,
+ * or minus lumis_build()'s refusal. No production caller. @req DEV-21 */
+int lumilang_doc_depth(const luminode_doc_t *d)
+{
+    lumilang_scopes_t *t;
+    int err = lumis_build(d, &t, NULL), nodes;
+    if (err) return -err;
+    cost_doc(lumiv_of(d, luminode_root(d)), t, &nodes);
+    lumis_free(&t);
+    return s_cost_deep ? LUMILANG_MAX_DEPTH + 1 : s_cost_most;
 }
 
 static int s_max_nodes;
@@ -361,6 +374,7 @@ typedef struct {
     struct lumilang_scopes_s *scopes;   /* its scopes: the document's, then its instances'. @req UI-58 */
     size_t pool_bytes;
     int node_count;
+    int depth;                  /* the widget levels cost_walk() counted, at most LUMILANG_MAX_DEPTH */
     uint64_t doc_fingerprint;
     size_t doc_len;
 } parsed_t;
