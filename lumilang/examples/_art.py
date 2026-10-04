@@ -3,9 +3,10 @@
 
 Each house draws two views of one home, switched by a local `view` key (0
 energy, 1 heat pump), and every one is held to the same five readings, so
-the designs differ only in how they are painted.
+the designs differ only in how they are painted. The excavator has its own.
 
     house(gen_file, build, ground)      _common.main with the house's five states
+    excavator(gen_file, build, ground)  _common.main with the excavator's poses and alarm
     legible(doc, ground)                text no theme can flip, on a plate it reads on
 """
 import json
@@ -45,17 +46,35 @@ def _named(gen_file, build, ground):
     return name, lambda: tidy(legible({**build(), "id": name}, ground or {}))
 
 
-def house(gen_file, build, ground=None):
+def house(gen_file, build, ground=None, more=None, local=None):
+    """`more`, {suffix: keys}: further readings over the typical one; `local`: keys the panel itself
+    writes, at their opening value in every reading (turntable_house's yaw)."""
     name, doc = _named(gen_file, build, ground)
-    extra = {f"{name}-worst.state.json": {**HOUSE, **ENERGY["worst"]},
-             f"{name}-absent.state.json": {**HOUSE, **ENERGY["absent"]},
-             f"{name}-heat.state.json": {**HOUSE, "view": 1},
-             f"{name}-heat-worst.state.json": {**HOUSE, **HEAT["worst"], "view": 1}}
-    return main(gen_file, doc, HOUSE, extra=extra)
+    typical = {**HOUSE, **(local or {})}
+    extra = {f"{name}-worst.state.json": {**typical, **ENERGY["worst"]},
+             f"{name}-absent.state.json": {**typical, **ENERGY["absent"]},
+             f"{name}-heat.state.json": {**typical, "view": 1},
+             f"{name}-heat-worst.state.json": {**typical, **HEAT["worst"], "view": 1},
+             **{f"{name}-{k}.state.json": {**typical, **v} for k, v in (more or {}).items()}}
+    return main(gen_file, doc, typical, extra=extra)
 
 
 
 
+DIG = {"status_text": "All systems normal", "eng_oil_bar": 4.1, "coolant_c": 88, "eng_rpm": 1850,
+       "p1_bar": 286, "p2_bar": 254, "pilot_bar": 38, "hyd_oil_c": 64, "boom_bar": 212,
+       "arm_bar": 178, "bucket_bar": 236, "fuel_pct": 64, "def_pct": 48, "batt_v": 27.8,
+       "hours": 4812, "boom_deg": 28, "arm_deg": 82, "bucket_deg": 95}
+POSES = {"high": (55, 40, 120), "reach": (10, 148, 5), "transport": (14, 30, 128)}  # boom, arm, bucket
+
+
+def excavator(gen_file, build, ground=None):
+    name, doc = _named(gen_file, build, ground)
+    extra = {f"{name}-{p}.state.json": {**DIG, "boom_deg": b, "arm_deg": a, "bucket_deg": k}
+             for p, (b, a, k) in POSES.items()}
+    extra[f"{name}-warn.state.json"] = {**DIG, "status_text": "ALARM: engine oil pressure low · 1 warning",
+                                        "eng_oil_bar": 0.8, "hyd_oil_c": 88}
+    return main(gen_file, doc, DIG, extra=extra)
 
 
 # ---------------------------------------------------------------- legible text

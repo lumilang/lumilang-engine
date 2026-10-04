@@ -355,3 +355,7 @@ painter's own builder.
 - `perspective_house/` — 3D: a two-point perspective drawing, cards on leader lines.
 - `voxel_house/` — 3D: voxels, every block a lit cuboid.
 - `lowpoly_house/` — 3D: flat-shaded low poly, flows as tubes routed in 3D.
+- `turntable_house/` — 3D: every corner projected by an expression of a local `yaw` that a drag on the stage writes, so the panel turns the house itself.
+- `excavator_hokusai/` — an excavator's telemetry over a woodblock wave:
+  boom, arm and bucket posed by expressions of three angle keys, each a
+  relative drag on a handle at its joint.

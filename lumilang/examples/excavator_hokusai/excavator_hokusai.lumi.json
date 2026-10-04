@@ -1,0 +1,1394 @@
+{
+  "lumilang": 1,
+  "id": "excavator_hokusai",
+  "classes": {
+    "hero": {
+      "background_color": "#1f3f6e",
+      "border_color": "#22304f",
+      "border_width": 2,
+      "padding": "1mm"
+    },
+    "hero_w": { "background_color": "#9a6512" },
+    "hero_a": { "background_color": "#b8352a", "border_color": "#7d1d16" },
+    "tag": {
+      "background_color": "#f8efd9",
+      "border_color": "#1f3f6e",
+      "border_width": 1,
+      "padding": "0.5mm"
+    },
+    "tag_w": { "background_color": "#f3d58e", "border_color": "#9a6512", "border_width": 2 },
+    "tag_a": { "background_color": "#f8efd9", "border_color": "#b8352a", "border_width": 2 },
+    "val": { "font": "body", "color": "#22304f" },
+    "val_a": { "color": "#fbf7ec", "background_color": "#b8352a", "background_opacity": 100 },
+    "unit": { "font": "caption", "color": "#1f3f6e" },
+    "name": { "font": "caption", "color": "#1f3f6e" },
+    "fname": { "font": "caption", "color": "#1f3f6e" },
+    "fval": { "font": "label", "color": "#22304f" },
+    "fval_w": { "color": "#9a6512" },
+    "fval_a": { "color": "#b8352a" },
+    "cloud": { "background_color": "#f6ead0", "border_radius": "3mm" },
+    "cloud2": { "background_color": "#e3cfa6", "border_radius": "3mm" },
+    "wave": { "fill_color": "#1f3f6e", "stroke_color": "#22304f", "stroke_width": 2 },
+    "foam": { "fill_color": "#fbf7ec", "stroke_color": "#1f3f6e", "stroke_width": 1 },
+    "foamln": { "stroke_color": "#a9bfd3", "stroke_width": 2 },
+    "spray": { "background_color": "#fbf7ec", "border_radius": "1mm" },
+    "wheel": { "background_color": "#9a9584", "border_radius": "3mm" },
+    "roller": { "background_color": "#9a9584", "border_radius": "1mm" },
+    "steel": { "fill_color": "#dba940", "stroke_color": "#22304f", "stroke_width": 2 },
+    "barrel": { "stroke_color": "#22304f", "stroke_width": 8 },
+    "rod": { "stroke_color": "#4f77a3", "stroke_width": 4 },
+    "pin": { "background_color": "#22304f", "border_radius": "1mm" },
+    "lead": { "stroke_color": "#22304f", "stroke_width": 1 },
+    "handle": {
+      "border_color": "#b8352a",
+      "border_width": 2,
+      "border_radius": "2.5mm",
+      "background_color": "#b8352a",
+      "background_opacity": 0,
+      "while": [
+        { "state": "dragging", "background_opacity": 35 },
+        { "state": "pressed", "background_opacity": 35 }
+      ]
+    },
+    "dot": { "background_color": "#22304f", "border_radius": "1mm" },
+    "grip": {
+      "background_color": "#b8352a",
+      "background_opacity": 0,
+      "border_radius": "4mm",
+      "while": [{ "state": "pressed", "background_opacity": 20 }]
+    }
+  },
+  "root": {
+    "type": "col",
+    "width": "fill",
+    "height": "fill",
+    "padding": "1mm",
+    "gap": "1mm",
+    "children": [
+      {
+        "type": "row",
+        "id": "hero",
+        "width": "fill",
+        "height": "6.5mm",
+        "align": "center",
+        "gap": "1.5mm",
+        "class": [
+          "hero",
+          {
+            "expr": "(coolant_c > 102) + ((eng_oil_bar < 2) * (eng_rpm > 1400)) + (eng_rpm > 2150) + (hyd_oil_c > 85) + (p1_bar > 340) + (p2_bar > 340) + ((pilot_bar < 30) + (pilot_bar > 45)) + (boom_bar > 340) > 0",
+            "then": "hero_w"
+          },
+          {
+            "expr": "(arm_bar > 340) + (bucket_bar > 340) + (fuel_pct < 15) + (def_pct < 10) + ((batt_v < 24) + (batt_v > 29.5)) > 0",
+            "then": "hero_w"
+          },
+          {
+            "expr": "(coolant_c > 105) + (eng_oil_bar < 1) + (hyd_oil_c > 95) + (p1_bar > 360) + (p2_bar > 360) + (pilot_bar < 25) + (fuel_pct < 5) + (def_pct < 3) > 0",
+            "then": "hero_a"
+          },
+          { "expr": "(batt_v < 22) > 0", "then": "hero_a" }
+        ],
+        "children": [
+          {
+            "type": "label",
+            "id": "hero_txt",
+            "width": "fill",
+            "text_overflow": "ellipsis",
+            "max_lines": 1,
+            "text": { "$": "status_text" },
+            "style": { "font": "title", "color": "#fbf7ec" }
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "id": "scene",
+        "width": "fill",
+        "height": "fill",
+        "children": [
+          {
+            "type": "shapes",
+            "id": "print",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "box",
+                "at": [50, 2.7],
+                "width": "100%",
+                "height": "5%",
+                "style": { "background_color": "#1f3f6e", "opacity": 55 }
+              },
+              {
+                "type": "box",
+                "at": [50, 6.76],
+                "width": "100%",
+                "height": "3%",
+                "style": { "background_color": "#1f3f6e", "opacity": 25 }
+              },
+              {
+                "type": "polygon",
+                "points": [
+                  [8.33, 57.66],
+                  [23.33, 33.33],
+                  [25.83, 28.83],
+                  [29.17, 28.83],
+                  [31.67, 33.33],
+                  [47.5, 57.66]
+                ],
+                "style": { "fill_color": "#7f9cbd", "stroke_color": "#1f3f6e", "stroke_width": 1 }
+              },
+              {
+                "type": "polygon",
+                "points": [
+                  [29.17, 28.83],
+                  [31.67, 33.33],
+                  [47.5, 57.66],
+                  [33.33, 57.66],
+                  [30.42, 40.54]
+                ],
+                "style": { "fill_color": "#5b7aa0" }
+              },
+              {
+                "type": "polygon",
+                "points": [
+                  [23.33, 33.33],
+                  [25.83, 28.83],
+                  [29.17, 28.83],
+                  [31.67, 33.33],
+                  [30.42, 35.59],
+                  [28.96, 32.88],
+                  [27.71, 36.04],
+                  [26.25, 32.88],
+                  [24.79, 35.59]
+                ],
+                "style": { "fill_color": "#fbf7ec" }
+              },
+              {
+                "type": "box",
+                "class": "cloud",
+                "at": [19.17, 20.72],
+                "width": "20%",
+                "height": "3%"
+              },
+              {
+                "type": "box",
+                "class": "cloud2",
+                "at": [31.25, 24.32],
+                "width": "15%",
+                "height": "3%"
+              },
+              {
+                "type": "box",
+                "class": "cloud",
+                "at": [62.5, 18.02],
+                "width": "15%",
+                "height": "3%"
+              },
+              {
+                "type": "box",
+                "class": "cloud",
+                "at": [25, 53.15],
+                "width": "35%",
+                "height": "4%"
+              },
+              {
+                "type": "box",
+                "class": "cloud2",
+                "at": [41.67, 56.31],
+                "width": "25%",
+                "height": "3%"
+              },
+              {
+                "type": "box",
+                "at": [35.42, 98.65],
+                "width": "73%",
+                "height": "4%",
+                "style": { "background_color": "#d9c08e" }
+              },
+              {
+                "type": "polygon",
+                "points": [[62.5, 100], [68.75, 95.5], [79.17, 93.69], [100, 92.79], [100, 100]],
+                "style": { "fill_color": "#1f3f6e" }
+              },
+              {
+                "type": "polygon",
+                "class": "wave",
+                "points": [
+                  [68.75, 98.2],
+                  [68.75, 82.43],
+                  [66.92, 79.95],
+                  [64.17, 78.38],
+                  [60.96, 77.59],
+                  [58.21, 77.82],
+                  [56.15, 78.72],
+                  [55.69, 79.95],
+                  [57.06, 79.39],
+                  [58.9, 79.28],
+                  [60.96, 80.07],
+                  [62.33, 81.76],
+                  [63.25, 84.68],
+                  [63.02, 88.06],
+                  [61.42, 90.54],
+                  [59.58, 98.2]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "foam",
+                "points": [
+                  [66, 79.05],
+                  [63.71, 78.04],
+                  [60.96, 77.36],
+                  [58.21, 77.48],
+                  [56.15, 78.27],
+                  [55.23, 79.5],
+                  [55.46, 80.52],
+                  [56.38, 79.62],
+                  [56.93, 80.14],
+                  [57.52, 79.05],
+                  [58.53, 79.68],
+                  [59.22, 78.67],
+                  [60.27, 79.39],
+                  [61.28, 78.45],
+                  [62.79, 79.17],
+                  [64.17, 78.94]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "wave",
+                "points": [
+                  [100, 98.2],
+                  [100, 60.36],
+                  [96.08, 54.41],
+                  [90.21, 50.63],
+                  [83.35, 48.74],
+                  [77.48, 49.28],
+                  [73.07, 51.44],
+                  [72.09, 54.41],
+                  [75.03, 53.06],
+                  [78.95, 52.79],
+                  [83.35, 54.68],
+                  [86.29, 58.74],
+                  [88.25, 65.77],
+                  [87.76, 73.87],
+                  [84.33, 79.82],
+                  [80.42, 98.2]
+                ]
+              },
+              {
+                "type": "polygon",
+                "points": [
+                  [88.25, 65.77],
+                  [86.29, 58.74],
+                  [83.35, 55.23],
+                  [79.44, 53.6],
+                  [81.89, 56.58],
+                  [83.84, 60.9],
+                  [84.82, 67.93],
+                  [83.84, 75.5],
+                  [86.29, 72.25]
+                ],
+                "style": { "fill_color": "#4f77a3" }
+              },
+              {
+                "type": "polygon",
+                "class": "foam",
+                "points": [
+                  [94.12, 52.25],
+                  [89.23, 49.82],
+                  [83.35, 48.2],
+                  [77.48, 48.47],
+                  [73.07, 50.36],
+                  [71.11, 53.33],
+                  [71.6, 55.77],
+                  [73.56, 53.6],
+                  [74.74, 54.85],
+                  [76.01, 52.25],
+                  [78.16, 53.77],
+                  [79.63, 51.33],
+                  [81.89, 53.06],
+                  [84.04, 50.79],
+                  [87.27, 52.52],
+                  [90.21, 51.98]
+                ]
+              },
+              {
+                "type": "line",
+                "class": "foamln",
+                "points": [[98.04, 65.77], [95.1, 60.36], [90.21, 56.04], [85.31, 53.33]]
+              },
+              {
+                "type": "line",
+                "class": "foamln",
+                "points": [[97.06, 77.66], [94.12, 71.17], [90.21, 64.68]]
+              },
+              {
+                "type": "line",
+                "class": "foamln",
+                "points": [[95.1, 90.09], [92.17, 84.14], [88.25, 78.74]]
+              },
+              {
+                "type": "line",
+                "points": [[64.58, 96.85], [70.83, 95.05], [77.08, 95.95]],
+                "style": { "stroke_color": "#fbf7ec", "stroke_width": 2 }
+              },
+              {
+                "type": "box",
+                "class": "spray",
+                "at": [70.14, 49.01],
+                "width": "1%",
+                "height": "2%"
+              },
+              {
+                "type": "box",
+                "class": "spray",
+                "at": [68.18, 51.71],
+                "width": "1%",
+                "height": "2%"
+              },
+              {
+                "type": "box",
+                "class": "spray",
+                "at": [71.6, 46.31],
+                "width": "1%",
+                "height": "2%"
+              },
+              {
+                "type": "box",
+                "class": "spray",
+                "at": [75.52, 46.04],
+                "width": "1%",
+                "height": "1%"
+              },
+              {
+                "type": "box",
+                "class": "spray",
+                "at": [66.71, 47.39],
+                "width": "1%",
+                "height": "1%"
+              }
+            ]
+          },
+          {
+            "type": "shapes",
+            "id": "mach_a",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "box",
+                "at": [39.3, 91.29],
+                "width": "37%",
+                "height": "11%",
+                "style": { "background_color": "#22304f", "border_radius": "3mm" }
+              },
+              {
+                "type": "box",
+                "at": [39.3, 90.96],
+                "width": "29%",
+                "height": "5%",
+                "style": { "background_color": "#3a4660", "border_radius": "1mm" }
+              },
+              {
+                "type": "box",
+                "class": "wheel",
+                "at": [23.93, 91.29],
+                "width": "4%",
+                "height": "9%"
+              },
+              {
+                "type": "box",
+                "class": "wheel",
+                "at": [54.68, 91.29],
+                "width": "4%",
+                "height": "8%"
+              },
+              {
+                "type": "box",
+                "class": "roller",
+                "at": [31.1, 93.95],
+                "width": "2%",
+                "height": "3%"
+              },
+              {
+                "type": "box",
+                "class": "roller",
+                "at": [36.57, 93.95],
+                "width": "2%",
+                "height": "3%"
+              },
+              {
+                "type": "box",
+                "class": "roller",
+                "at": [42.04, 93.95],
+                "width": "2%",
+                "height": "3%"
+              },
+              {
+                "type": "box",
+                "class": "roller",
+                "at": [47.5, 93.95],
+                "width": "2%",
+                "height": "3%"
+              },
+              {
+                "type": "box",
+                "at": [39.3, 84.32],
+                "width": "21%",
+                "height": "3%",
+                "style": { "background_color": "#22304f" }
+              },
+              {
+                "type": "box",
+                "at": [20.17, 74.03],
+                "width": "8%",
+                "height": "18%",
+                "style": { "background_color": "#2b344a", "border_radius": "2mm" }
+              },
+              {
+                "type": "box",
+                "at": [39.3, 75.69],
+                "width": "36%",
+                "height": "15%",
+                "style": { "background_color": "#dba940", "border_radius": "0.5mm" }
+              },
+              {
+                "type": "polygon",
+                "points": [
+                  [22.22, 68.39],
+                  [22.22, 63.08],
+                  [23.93, 60.75],
+                  [36.91, 60.75],
+                  [36.91, 68.39]
+                ],
+                "style": { "fill_color": "#c08a35", "stroke_color": "#22304f", "stroke_width": 2 }
+              },
+              {
+                "type": "box",
+                "at": [32.47, 58.43],
+                "width": "1%",
+                "height": "5%",
+                "style": { "background_color": "#22304f" }
+              },
+              {
+                "type": "box",
+                "at": [39.48, 60.09],
+                "width": "5%",
+                "height": "17%",
+                "style": { "background_color": "#a8732a", "border_radius": "0.5mm" }
+              },
+              {
+                "type": "box",
+                "at": [26.66, 76.69],
+                "width": "8%",
+                "height": "9%",
+                "style": { "background_color": "#c08a35", "border_radius": "0.5mm" }
+              },
+              {
+                "type": "line",
+                "points": [
+                  [23.59, 74.03],
+                  [29.74, 74.03],
+                  [29.74, 76.69],
+                  [23.59, 76.69],
+                  [23.59, 79.34],
+                  [29.74, 79.34]
+                ],
+                "style": { "stroke_color": "#6b4128", "stroke_width": 2 }
+              },
+              {
+                "type": "box",
+                "class": "pin",
+                "at": [53.65, 67.39],
+                "width": "1%",
+                "height": "2%"
+              }
+            ]
+          },
+          {
+            "type": "shapes",
+            "id": "mach_b",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "polygon",
+                "points": [
+                  [42.21, 68.39],
+                  [42.21, 44.15],
+                  [48.87, 42.83],
+                  [53.48, 54.78],
+                  [53.48, 68.39]
+                ],
+                "style": { "fill_color": "#dba940", "stroke_color": "#22304f", "stroke_width": 2 }
+              },
+              {
+                "type": "polygon",
+                "points": [
+                  [43.4, 66.06],
+                  [43.4, 46.48],
+                  [48.36, 45.15],
+                  [52.12, 55.44],
+                  [52.12, 66.06]
+                ],
+                "style": { "fill_color": "#a9bfd3" }
+              },
+              {
+                "type": "line",
+                "points": [[47.85, 45.48], [47.85, 66.06]],
+                "style": { "stroke_color": "#dba940", "stroke_width": 3 }
+              }
+            ]
+          },
+          {
+            "type": "shapes",
+            "id": "equip",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "polygon",
+                "class": "steel",
+                "points": [
+                  [7.65, 90.01],
+                  [19.04, 97.67],
+                  [61.74, 32.12],
+                  [94.49, 38.93],
+                  [96.62, 21.91],
+                  [57.47, 2.33],
+                  [3.38, 78.09]
+                ],
+                "width": "24%",
+                "height": "39%",
+                "at": {
+                  "x": { "expr": "53.7 + 11.0 * cos(boom_deg + 9)" },
+                  "y": { "expr": "67.4 - 23.8 * sin(boom_deg + 9)" }
+                },
+                "rotate": { "expr": "27.9 - boom_deg" }
+              },
+              {
+                "type": "line",
+                "class": "rod",
+                "points": [
+                  [54.68, 81.67],
+                  [
+                    { "expr": "53.7 + 11.6 * cos(boom_deg + 10)" },
+                    { "expr": "67.4 - 25.1 * sin(boom_deg + 10)" }
+                  ]
+                ]
+              },
+              {
+                "type": "line",
+                "class": "barrel",
+                "points": [
+                  [54.68, 81.67],
+                  [
+                    {
+                      "expr": "54.7 + (-1.0 + 11.6 * cos(boom_deg + 10)) * 54.9 / pow(4139 + 3577 * cos(boom_deg - 89), 0.5)"
+                    },
+                    {
+                      "expr": "81.7 + (-14.3 - 25.1 * sin(boom_deg + 10)) * 54.9 / pow(4139 + 3577 * cos(boom_deg - 89), 0.5)"
+                    }
+                  ]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "steel",
+                "points": [
+                  [8.07, 4.67],
+                  [40.68, 1.48],
+                  [91.93, 92.14],
+                  [71.74, 98.52],
+                  [12.73, 28.93]
+                ],
+                "width": "11%",
+                "height": "52%",
+                "at": {
+                  "x": {
+                    "expr": "53.7 + 21.7 * cos(boom_deg + 0) + 8.0 * cos(boom_deg + arm_deg - 175)"
+                  },
+                  "y": {
+                    "expr": "67.4 - 46.8 * sin(boom_deg + 0) - 17.3 * sin(boom_deg + arm_deg - 175)"
+                  }
+                },
+                "rotate": { "expr": "-249.7 - boom_deg - arm_deg" }
+              },
+              {
+                "type": "line",
+                "class": "rod",
+                "points": [
+                  [
+                    { "expr": "53.7 + 12.7 * cos(boom_deg + 31)" },
+                    { "expr": "67.4 - 27.4 * sin(boom_deg + 31)" }
+                  ],
+                  [
+                    {
+                      "expr": "53.7 + 21.7 * cos(boom_deg + 0) + 3.7 * cos(boom_deg + arm_deg - 15)"
+                    },
+                    {
+                      "expr": "67.4 - 46.8 * sin(boom_deg + 0) - 8.0 * sin(boom_deg + arm_deg - 15)"
+                    }
+                  ]
+                ]
+              },
+              {
+                "type": "line",
+                "class": "barrel",
+                "points": [
+                  [
+                    { "expr": "53.7 + 12.7 * cos(boom_deg + 31)" },
+                    { "expr": "67.4 - 27.4 * sin(boom_deg + 31)" }
+                  ],
+                  [
+                    {
+                      "expr": "53.7 + 12.7 * cos(boom_deg + 31) + (12.7 * cos(boom_deg - 31) + 3.7 * cos(boom_deg + arm_deg - 15)) * 40.2 / pow(4011 + 2160 * cos(arm_deg + 16), 0.5)"
+                    },
+                    {
+                      "expr": "67.4 - 27.4 * sin(boom_deg + 31) + (-27.4 * sin(boom_deg - 31) - 8.0 * sin(boom_deg + arm_deg - 15)) * 40.2 / pow(4011 + 2160 * cos(arm_deg + 16), 0.5)"
+                    }
+                  ]
+                ]
+              },
+              {
+                "type": "polygon",
+                "points": [
+                  [29.36, 18.55],
+                  [72.07, 4.57],
+                  [93.42, 39.52],
+                  [79.18, 79.7],
+                  [47.86, 91.93],
+                  [6.58, 95.43],
+                  [16.55, 84.95],
+                  [25.09, 56.99]
+                ],
+                "width": "12%",
+                "height": "19%",
+                "at": {
+                  "x": {
+                    "expr": "53.7 + 21.7 * cos(boom_deg + 0) + 19.7 * cos(boom_deg + arm_deg - 180) + 2.2 * cos(boom_deg + arm_deg - bucket_deg - 74)"
+                  },
+                  "y": {
+                    "expr": "67.4 - 46.8 * sin(boom_deg + 0) - 42.5 * sin(boom_deg + arm_deg - 180) - 4.7 * sin(boom_deg + arm_deg - bucket_deg - 74)"
+                  }
+                },
+                "rotate": { "expr": "-344.7 - boom_deg - arm_deg + bucket_deg" },
+                "style": { "fill_color": "#c08a35", "stroke_color": "#22304f", "stroke_width": 2 }
+              },
+              {
+                "type": "line",
+                "points": [
+                  [
+                    {
+                      "expr": "53.7 + 21.7 * cos(boom_deg + 0) + 3.6 * cos(boom_deg + arm_deg - 79)"
+                    },
+                    {
+                      "expr": "67.4 - 46.8 * sin(boom_deg + 0) - 7.8 * sin(boom_deg + arm_deg - 79)"
+                    }
+                  ],
+                  [
+                    {
+                      "expr": "53.7 + 21.7 * cos(boom_deg + 0) + 19.7 * cos(boom_deg + arm_deg - 180) + 3.5 * cos(boom_deg + arm_deg - bucket_deg + 36)"
+                    },
+                    {
+                      "expr": "67.4 - 46.8 * sin(boom_deg + 0) - 42.5 * sin(boom_deg + arm_deg - 180) - 7.7 * sin(boom_deg + arm_deg - bucket_deg + 36)"
+                    }
+                  ]
+                ],
+                "style": { "stroke_color": "#4f77a3", "stroke_width": 3 }
+              },
+              {
+                "type": "line",
+                "points": [
+                  [
+                    {
+                      "expr": "53.7 + 21.7 * cos(boom_deg + 0) + 3.6 * cos(boom_deg + arm_deg - 79)"
+                    },
+                    {
+                      "expr": "67.4 - 46.8 * sin(boom_deg + 0) - 7.8 * sin(boom_deg + arm_deg - 79)"
+                    }
+                  ],
+                  [
+                    {
+                      "expr": "53.7+21.7*cos(boom_deg+0)+3.6*cos(boom_deg+arm_deg-79)+(20.6*cos(boom_deg+arm_deg+170)+3.5*cos(boom_deg+arm_deg-bucket_deg+36))*75.4/pow(10079+3368*cos(bucket_deg+134),0.5)"
+                    },
+                    {
+                      "expr": "67.4-46.8*sin(boom_deg+0)-7.8*sin(boom_deg+arm_deg-79)+(-44.6*sin(boom_deg+arm_deg+170)-7.7*sin(boom_deg+arm_deg-bucket_deg+36))*75.4/pow(10079+3368*cos(bucket_deg+134),0.5)"
+                    }
+                  ]
+                ],
+                "style": { "stroke_color": "#22304f", "stroke_width": 6 }
+              },
+              {
+                "type": "box",
+                "class": "pin",
+                "at": {
+                  "x": { "expr": "53.7 + 21.7 * cos(boom_deg + 0)" },
+                  "y": { "expr": "67.4 - 46.8 * sin(boom_deg + 0)" }
+                },
+                "width": "1%",
+                "height": "2%"
+              },
+              {
+                "type": "box",
+                "class": "pin",
+                "at": {
+                  "x": {
+                    "expr": "53.7 + 21.7 * cos(boom_deg + 0) + 19.7 * cos(boom_deg + arm_deg - 180)"
+                  },
+                  "y": {
+                    "expr": "67.4 - 46.8 * sin(boom_deg + 0) - 42.5 * sin(boom_deg + arm_deg - 180)"
+                  }
+                },
+                "width": "1%",
+                "height": "2%"
+              }
+            ]
+          },
+          {
+            "type": "shapes",
+            "id": "leads",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              { "type": "line", "class": "lead", "points": [[8.75, 7.66], [25.3, 61.75]] },
+              { "type": "box", "class": "dot", "at": [25.3, 61.75], "width": "1%", "height": "2%" },
+              { "type": "line", "class": "lead", "points": [[26.46, 7.66], [29.91, 61.08]] },
+              {
+                "type": "box",
+                "class": "dot",
+                "at": [29.91, 61.08],
+                "width": "1%",
+                "height": "2%"
+              },
+              { "type": "line", "class": "lead", "points": [[42.92, 7.66], [39.48, 51.12]] },
+              {
+                "type": "box",
+                "class": "dot",
+                "at": [39.48, 51.12],
+                "width": "1%",
+                "height": "2%"
+              },
+              { "type": "line", "class": "lead", "points": [[7.71, 33.78], [22.56, 63.41]] },
+              {
+                "type": "box",
+                "class": "dot",
+                "at": [22.56, 63.41],
+                "width": "1%",
+                "height": "2%"
+              },
+              { "type": "line", "class": "lead", "points": [[7.71, 51.8], [24.27, 74.03]] },
+              {
+                "type": "box",
+                "class": "dot",
+                "at": [24.27, 74.03],
+                "width": "1%",
+                "height": "2%"
+              },
+              { "type": "line", "class": "lead", "points": [[7.71, 69.82], [24.27, 76.69]] },
+              {
+                "type": "box",
+                "class": "dot",
+                "at": [24.27, 76.69],
+                "width": "1%",
+                "height": "2%"
+              },
+              { "type": "line", "class": "lead", "points": [[7.71, 87.84], [24.27, 79.34]] },
+              {
+                "type": "box",
+                "class": "dot",
+                "at": [24.27, 79.34],
+                "width": "1%",
+                "height": "2%"
+              },
+              {
+                "type": "line",
+                "class": "lead",
+                "points": [
+                  [91.67, 18.02],
+                  [
+                    { "expr": "53.7 + 12.7 * cos(boom_deg + 31)" },
+                    { "expr": "67.4 - 27.4 * sin(boom_deg + 31)" }
+                  ]
+                ]
+              },
+              {
+                "type": "line",
+                "class": "lead",
+                "points": [
+                  [91.67, 35.59],
+                  [
+                    {
+                      "expr": "53.7 + 21.7 * cos(boom_deg + 0) + 3.6 * cos(boom_deg + arm_deg - 79)"
+                    },
+                    {
+                      "expr": "67.4 - 46.8 * sin(boom_deg + 0) - 7.8 * sin(boom_deg + arm_deg - 79)"
+                    }
+                  ]
+                ]
+              },
+              { "type": "line", "class": "lead", "points": [[59.58, 7.66], [54.68, 81.67]] },
+              {
+                "type": "box",
+                "class": "dot",
+                "at": { "x": 54.68, "y": 81.67 },
+                "width": "1%",
+                "height": "2%"
+              }
+            ]
+          },
+          {
+            "type": "col",
+            "id": "t_rpm",
+            "class": ["tag", { "expr": "eng_rpm > 2150", "then": "tag_w" }],
+            "width": 80,
+            "height": 36,
+            "gap": 0,
+            "align": "start",
+            "justify": "center",
+            "children": [
+              {
+                "type": "row",
+                "gap": "0.6mm",
+                "align": "end",
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "t_rpm_v",
+                    "class": ["val"],
+                    "text": { "$": "eng_rpm", "min": 0, "max": 2500, "step": 10 }
+                  },
+                  { "type": "label", "class": "unit", "text": "rpm" }
+                ]
+              },
+              { "type": "label", "class": "name", "text": "Engine" }
+            ],
+            "at": [8.75, 7.66]
+          },
+          {
+            "type": "col",
+            "id": "t_eoil",
+            "class": [
+              "tag",
+              { "expr": "(eng_oil_bar < 2) * (eng_rpm > 1400)", "then": "tag_w" },
+              { "expr": "eng_oil_bar < 1", "then": "tag_a" }
+            ],
+            "width": 72,
+            "height": 36,
+            "gap": 0,
+            "align": "start",
+            "justify": "center",
+            "children": [
+              {
+                "type": "row",
+                "gap": "0.6mm",
+                "align": "end",
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "t_eoil_v",
+                    "class": ["val", { "expr": "eng_oil_bar < 1", "then": "val_a" }],
+                    "text": { "$": "eng_oil_bar", "min": 0, "max": 10, "step": 0.1 }
+                  },
+                  { "type": "label", "class": "unit", "text": "bar" }
+                ]
+              },
+              { "type": "label", "class": "name", "text": "Engine oil" }
+            ],
+            "at": [26.46, 7.66]
+          },
+          {
+            "type": "col",
+            "id": "t_hoil",
+            "class": [
+              "tag",
+              { "expr": "hyd_oil_c > 85", "then": "tag_w" },
+              { "expr": "hyd_oil_c > 95", "then": "tag_a" }
+            ],
+            "width": 72,
+            "height": 36,
+            "gap": 0,
+            "align": "start",
+            "justify": "center",
+            "children": [
+              {
+                "type": "row",
+                "gap": "0.6mm",
+                "align": "end",
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "t_hoil_v",
+                    "class": ["val", { "expr": "hyd_oil_c > 95", "then": "val_a" }],
+                    "text": { "$": "hyd_oil_c", "min": 0, "max": 130, "step": 1 }
+                  },
+                  { "type": "label", "class": "unit", "text": "°C" }
+                ]
+              },
+              { "type": "label", "class": "name", "text": "Hyd oil" }
+            ],
+            "at": [42.92, 7.66]
+          },
+          {
+            "type": "col",
+            "id": "t_cool",
+            "class": [
+              "tag",
+              { "expr": "coolant_c > 102", "then": "tag_w" },
+              { "expr": "coolant_c > 105", "then": "tag_a" }
+            ],
+            "width": 72,
+            "height": 36,
+            "gap": 0,
+            "align": "start",
+            "justify": "center",
+            "children": [
+              {
+                "type": "row",
+                "gap": "0.6mm",
+                "align": "end",
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "t_cool_v",
+                    "class": ["val", { "expr": "coolant_c > 105", "then": "val_a" }],
+                    "text": { "$": "coolant_c", "min": 0, "max": 130, "step": 1 }
+                  },
+                  { "type": "label", "class": "unit", "text": "°C" }
+                ]
+              },
+              { "type": "label", "class": "name", "text": "Coolant" }
+            ],
+            "at": [7.71, 33.78]
+          },
+          {
+            "type": "col",
+            "id": "t_pil",
+            "class": [
+              "tag",
+              { "expr": "(pilot_bar < 30) + (pilot_bar > 45) > 0", "then": "tag_w" },
+              { "expr": "pilot_bar < 25", "then": "tag_a" }
+            ],
+            "width": 72,
+            "height": 36,
+            "gap": 0,
+            "align": "start",
+            "justify": "center",
+            "children": [
+              {
+                "type": "row",
+                "gap": "0.6mm",
+                "align": "end",
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "t_pil_v",
+                    "class": ["val", { "expr": "pilot_bar < 25", "then": "val_a" }],
+                    "text": { "$": "pilot_bar", "min": 0, "max": 60, "step": 1 }
+                  },
+                  { "type": "label", "class": "unit", "text": "bar" }
+                ]
+              },
+              { "type": "label", "class": "name", "text": "Pilot" }
+            ],
+            "at": [7.71, 51.8]
+          },
+          {
+            "type": "col",
+            "id": "t_p1",
+            "class": [
+              "tag",
+              { "expr": "p1_bar > 340", "then": "tag_w" },
+              { "expr": "p1_bar > 360", "then": "tag_a" }
+            ],
+            "width": 72,
+            "height": 36,
+            "gap": 0,
+            "align": "start",
+            "justify": "center",
+            "children": [
+              {
+                "type": "row",
+                "gap": "0.6mm",
+                "align": "end",
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "t_p1_v",
+                    "class": ["val", { "expr": "p1_bar > 360", "then": "val_a" }],
+                    "text": { "$": "p1_bar", "min": 0, "max": 400, "step": 1 }
+                  },
+                  { "type": "label", "class": "unit", "text": "bar" }
+                ]
+              },
+              { "type": "label", "class": "name", "text": "Pump P1" }
+            ],
+            "at": [7.71, 69.82]
+          },
+          {
+            "type": "col",
+            "id": "t_p2",
+            "class": [
+              "tag",
+              { "expr": "p2_bar > 340", "then": "tag_w" },
+              { "expr": "p2_bar > 360", "then": "tag_a" }
+            ],
+            "width": 72,
+            "height": 36,
+            "gap": 0,
+            "align": "start",
+            "justify": "center",
+            "children": [
+              {
+                "type": "row",
+                "gap": "0.6mm",
+                "align": "end",
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "t_p2_v",
+                    "class": ["val", { "expr": "p2_bar > 360", "then": "val_a" }],
+                    "text": { "$": "p2_bar", "min": 0, "max": 400, "step": 1 }
+                  },
+                  { "type": "label", "class": "unit", "text": "bar" }
+                ]
+              },
+              { "type": "label", "class": "name", "text": "Pump P2" }
+            ],
+            "at": [7.71, 87.84]
+          },
+          {
+            "type": "col",
+            "id": "t_arm",
+            "class": ["tag", { "expr": "arm_bar > 340", "then": "tag_w" }],
+            "width": 72,
+            "height": 36,
+            "gap": 0,
+            "align": "start",
+            "justify": "center",
+            "children": [
+              {
+                "type": "row",
+                "gap": "0.6mm",
+                "align": "end",
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "t_arm_v",
+                    "class": ["val"],
+                    "text": { "$": "arm_bar", "min": 0, "max": 400, "step": 1 }
+                  },
+                  { "type": "label", "class": "unit", "text": "bar" }
+                ]
+              },
+              { "type": "label", "class": "name", "text": "Arm cyl" }
+            ],
+            "at": [91.67, 18.02]
+          },
+          {
+            "type": "col",
+            "id": "t_bkt",
+            "class": ["tag", { "expr": "bucket_bar > 340", "then": "tag_w" }],
+            "width": 72,
+            "height": 36,
+            "gap": 0,
+            "align": "start",
+            "justify": "center",
+            "children": [
+              {
+                "type": "row",
+                "gap": "0.6mm",
+                "align": "end",
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "t_bkt_v",
+                    "class": ["val"],
+                    "text": { "$": "bucket_bar", "min": 0, "max": 400, "step": 1 }
+                  },
+                  { "type": "label", "class": "unit", "text": "bar" }
+                ]
+              },
+              { "type": "label", "class": "name", "text": "Bucket cyl" }
+            ],
+            "at": [91.67, 35.59]
+          },
+          {
+            "type": "col",
+            "id": "t_boom",
+            "class": ["tag", { "expr": "boom_bar > 340", "then": "tag_w" }],
+            "width": 72,
+            "height": 36,
+            "gap": 0,
+            "align": "start",
+            "justify": "center",
+            "children": [
+              {
+                "type": "row",
+                "gap": "0.6mm",
+                "align": "end",
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "t_boom_v",
+                    "class": ["val"],
+                    "text": { "$": "boom_bar", "min": 0, "max": 400, "step": 1 }
+                  },
+                  { "type": "label", "class": "unit", "text": "bar" }
+                ]
+              },
+              { "type": "label", "class": "name", "text": "Boom cyl" }
+            ],
+            "at": [59.58, 7.66]
+          },
+          {
+            "type": "box",
+            "id": "drag_boom",
+            "width": { "expr": "160%" },
+            "height": { "expr": "345.95%" },
+            "at": [53.65, 67.39],
+            "hit": { "shape": "poly", "points": [[0, 0], [15, 0], [0, 15]] },
+            "drag": {
+              "mode": "relative",
+              "slop": 0,
+              "min_radius": 1,
+              "angle": {
+                "set": "boom_deg",
+                "min": -10,
+                "max": 60,
+                "step": 1,
+                "direction": "counter_clockwise",
+                "min_angle": 0,
+                "max_angle": 70
+              }
+            },
+            "on": { "drag_end": "boom.set" },
+            "children": [
+              {
+                "type": "box",
+                "id": "drag_boom_h",
+                "width": "7mm",
+                "height": "7mm",
+                "at": {
+                  "x": {
+                    "expr": "clamp(50 + 11.00 * cos(boom_deg + 25.0), 53.12 - (53.7) * 0.6250, 109.38 - (53.7) * 0.6250)"
+                  },
+                  "y": {
+                    "expr": "clamp(50 - 11.00 * sin(boom_deg + 25.0), 53.18 - (67.4) * 0.2891, 75.73 - (67.4) * 0.2891)"
+                  }
+                },
+                "class": "grip",
+                "on": { "tap": { "set": { "grab": "boom_deg" } } },
+                "note": "folded, the boom, arm and bucket sit closer than 9 mm, so their grips come within 2 mm; each rides its own part, and a press drags only the part it lands on",
+                "children": [{ "type": "box", "class": "handle", "width": "5mm", "height": "5mm" }]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "drag_arm",
+            "width": { "expr": "160%" },
+            "height": { "expr": "345.95%" },
+            "at": {
+              "x": { "expr": "53.7 + 21.7 * cos(boom_deg + 0)" },
+              "y": { "expr": "67.4 - 46.8 * sin(boom_deg + 0)" }
+            },
+            "hit": { "shape": "poly", "points": [[0, 0], [15, 0], [0, 15]] },
+            "drag": {
+              "mode": "relative",
+              "slop": 0,
+              "min_radius": 1,
+              "angle": {
+                "set": "arm_deg",
+                "min": 30,
+                "max": 150,
+                "step": 1,
+                "direction": "counter_clockwise",
+                "min_angle": 0,
+                "max_angle": 120
+              }
+            },
+            "on": { "drag_end": "arm.set" },
+            "children": [
+              {
+                "type": "box",
+                "id": "drag_arm_h",
+                "width": "7mm",
+                "height": "7mm",
+                "at": {
+                  "x": {
+                    "expr": "clamp(50 + 5.08 * cos(boom_deg + arm_deg - 165.0), 53.12 - (53.7 + 21.7 * cos(boom_deg + 0)) * 0.6250, 109.38 - (53.7 + 21.7 * cos(boom_deg + 0)) * 0.6250)"
+                  },
+                  "y": {
+                    "expr": "clamp(50 - 5.07 * sin(boom_deg + arm_deg - 165.0), 53.18 - (67.4 - 46.8 * sin(boom_deg + 0)) * 0.2891, 75.73 - (67.4 - 46.8 * sin(boom_deg + 0)) * 0.2891)"
+                  }
+                },
+                "class": "grip",
+                "on": { "tap": { "set": { "grab": "arm_deg" } } },
+                "note": "folded, the boom, arm and bucket sit closer than 9 mm, so their grips come within 2 mm; each rides its own part, and a press drags only the part it lands on",
+                "children": [{ "type": "box", "class": "handle", "width": "5mm", "height": "5mm" }]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "drag_bkt",
+            "width": { "expr": "160%" },
+            "height": { "expr": "345.95%" },
+            "at": {
+              "x": {
+                "expr": "53.7 + 21.7 * cos(boom_deg + 0) + 19.7 * cos(boom_deg + arm_deg - 180)"
+              },
+              "y": {
+                "expr": "67.4 - 46.8 * sin(boom_deg + 0) - 42.5 * sin(boom_deg + arm_deg - 180)"
+              }
+            },
+            "hit": { "shape": "poly", "points": [[0, 0], [15, 0], [0, 15]] },
+            "drag": {
+              "mode": "relative",
+              "slop": 0,
+              "min_radius": 1,
+              "angle": {
+                "set": "bucket_deg",
+                "min": 0,
+                "max": 130,
+                "step": 1,
+                "direction": "clockwise",
+                "min_angle": 0,
+                "max_angle": 130
+              }
+            },
+            "on": { "drag_end": "bucket.set" },
+            "children": [
+              {
+                "type": "box",
+                "id": "drag_bkt_h",
+                "width": "7mm",
+                "height": "7mm",
+                "at": {
+                  "x": {
+                    "expr": "clamp(50+2.54*cos(boom_deg+arm_deg-bucket_deg-125.3),53.12-(53.7+21.7*cos(boom_deg+0)+19.7*cos(boom_deg+arm_deg-180))*0.6250,109.38-(53.7+21.7*cos(boom_deg+0)+19.7*cos(boom_deg+arm_deg-180))*0.6250)"
+                  },
+                  "y": {
+                    "expr": "clamp(50-2.54*sin(boom_deg+arm_deg-bucket_deg-125.3),53.18-(67.4-46.8*sin(boom_deg+0)-42.5*sin(boom_deg+arm_deg-180))*0.2891,75.73-(67.4-46.8*sin(boom_deg+0)-42.5*sin(boom_deg+arm_deg-180))*0.2891)"
+                  }
+                },
+                "class": "grip",
+                "on": { "tap": { "set": { "grab": "bucket_deg" } } },
+                "note": "folded, the boom, arm and bucket sit closer than 9 mm, so their grips come within 2 mm; each rides its own part, and a press drags only the part it lands on",
+                "children": [{ "type": "box", "class": "handle", "width": "5mm", "height": "5mm" }]
+              }
+            ]
+          }
+        ],
+        "style": {
+          "background_color": "#a9bfd3",
+          "gradient_to": "#f1e4c6",
+          "gradient_direction": "to_bottom",
+          "border_color": "#22304f",
+          "border_width": 2
+        }
+      },
+      {
+        "type": "row",
+        "id": "footer",
+        "width": "fill",
+        "height": "4.6mm",
+        "align": "center",
+        "justify": "space_between",
+        "children": [
+          {
+            "type": "row",
+            "id": "f_fuel",
+            "gap": "0.8mm",
+            "align": "center",
+            "children": [
+              { "type": "label", "class": "fname", "text": "Fuel" },
+              {
+                "type": "label",
+                "id": "f_fuel_v",
+                "class": [
+                  "fval",
+                  { "expr": "fuel_pct < 15", "then": "fval_w" },
+                  { "expr": "fuel_pct < 5", "then": "fval_a" }
+                ],
+                "text": { "$": "fuel_pct", "min": 0, "max": 100, "step": 1 }
+              },
+              { "type": "label", "class": "unit", "text": "%" }
+            ]
+          },
+          {
+            "type": "row",
+            "id": "f_def",
+            "gap": "0.8mm",
+            "align": "center",
+            "children": [
+              { "type": "label", "class": "fname", "text": "DEF" },
+              {
+                "type": "label",
+                "id": "f_def_v",
+                "class": [
+                  "fval",
+                  { "expr": "def_pct < 10", "then": "fval_w" },
+                  { "expr": "def_pct < 3", "then": "fval_a" }
+                ],
+                "text": { "$": "def_pct", "min": 0, "max": 100, "step": 1 }
+              },
+              { "type": "label", "class": "unit", "text": "%" }
+            ]
+          },
+          {
+            "type": "row",
+            "id": "f_batt",
+            "gap": "0.8mm",
+            "align": "center",
+            "children": [
+              { "type": "label", "class": "fname", "text": "Battery" },
+              {
+                "type": "label",
+                "id": "f_batt_v",
+                "class": [
+                  "fval",
+                  { "expr": "(batt_v < 24) + (batt_v > 29.5) > 0", "then": "fval_w" },
+                  { "expr": "batt_v < 22", "then": "fval_a" }
+                ],
+                "text": { "$": "batt_v", "min": 0, "max": 32, "step": 0.1 }
+              },
+              { "type": "label", "class": "unit", "text": "V" }
+            ]
+          },
+          {
+            "type": "row",
+            "id": "f_hrs",
+            "gap": "0.8mm",
+            "align": "center",
+            "children": [
+              { "type": "label", "class": "fname", "text": "Hours" },
+              {
+                "type": "label",
+                "id": "f_hrs_v",
+                "class": ["fval"],
+                "text": { "$": "hours", "min": 0, "max": 99999, "step": 1 }
+              },
+              { "type": "label", "class": "unit", "text": "h" }
+            ]
+          }
+        ],
+        "style": {
+          "background_color": "#f8efd9",
+          "border_color": "#1f3f6e",
+          "border_width": 1,
+          "padding": "0.6mm"
+        }
+      }
+    ],
+    "style": { "background_color": "#f1e4c6" }
+  }
+}
