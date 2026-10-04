@@ -1,0 +1,19 @@
+{
+ "note": "The one list every CI check that iterates the examples reads (check_examples, doclist, test_resident, test_density, wasmsim check; the pre-push gate through them). A pull request runs these plus the examples it touches, everything when schema, lib, manifest or generator code moved; --all in a lab. CI-12.",
+ "examples": [
+  "audio_mixer",
+  "thermostat",
+  "watch-launcher",
+  "energy_house",
+  "carousel",
+  "ha_widgets"
+ ],
+ "covers": {
+  "audio_mixer": "shapes groups, repeat, scoped components, a bound theme",
+  "thermostat": "text and layout, arc and drag keys",
+  "watch-launcher": "round panel, repeat, theme tokens",
+  "energy_house": "the big scene: 20 shapes groups, repeat, 35 KB",
+  "carousel": "scroll and snap, a page of cards",
+  "ha_widgets": "a library `use`, native controls, scroll"
+ }
+}

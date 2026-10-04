@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 """Run every lumilang/examples/<capability>/generate.py or generate.mjs --check in one command.
 
-    python3 lumilang/examples/check_examples.py
+    python3 lumilang/examples/check_examples.py [--all | --changed REF]
+    python3 lumilang/examples/check_examples.py --names [--all | --changed REF]
+
+Default: the examples in representative.json. --changed REF adds those changed since REF and takes
+all of them when something every example reads moved (REF empty or unreadable: all). --names prints
+the chosen example names (CI-12); doclist.py prints the documents a lumilangcheck loop covers.
 
 Also refuses when INDEX.md's listing drifts from the directories holding a
 generate.py or generate.mjs (INDEX.md is the discovery doc, so there is no --list mode), and
@@ -16,6 +21,7 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
 INDEX = HERE / "INDEX.md"
 
 # One line per example, `- `name/` — summary`. Anything else in INDEX.md
@@ -110,19 +116,50 @@ def _strays(styles, trees, where):
     return out
 
 
-def chosen(dirs, only):
-    """`dirs` narrowed to the names in `only`; a name that is no example is an error, never an empty pass."""
-    unknown = set(only or ()) - {d.name for d in dirs}
-    if unknown:
-        sys.exit(f"--only names no example: {sorted(unknown)}")
-    return [d for d in dirs if not only or d.name in only]
+# Paths every example's check reads: a change to one is a change to all of them.
+SHARED = ("lumilang-tools", "package.json", "package-lock.json", "lumilang/lib/", "lumilang/manifest.example.json",
+          "lumilang/state.example.json")
+
+
+def moved(ref):
+    """Paths changed since ref, or None when that cannot be known - the caller then takes everything."""
+    if not ref:
+        return None
+    r = subprocess.run(["git", "diff", "--name-only", ref, "HEAD"], capture_output=True, text=True)
+    return r.stdout.split() if r.returncode == 0 else None
+
+
+def everything_moved(paths):
+    """True when a changed path is read by every example's check, not by one example alone."""
+    own = lambda f: f.startswith("lumilang/examples/") and f.count("/") > 2
+    mine = lambda f: own(f) or f.endswith(".md") or f.rsplit("/", 1)[-1].startswith("test_") or f in ("lumilang/examples/representative.json", "lumilang/examples/doclist.py", "lumilang/examples/check_examples.py")
+    return any(f.startswith(SHARED) or (not mine(f) and f.startswith(("lumilang/", "tools/lumilang"))) for f in paths)
+
+
+def chosen(a, dirs):
+    """The example directories this run covers."""
+    if a.all:
+        return dirs
+    want = set(json.loads((HERE / "representative.json").read_text())["examples"])
+    if a.changed is not None:
+        paths = moved(a.changed)
+        if paths is None or everything_moved(paths):
+            return dirs
+        want |= {f.split("/")[2] for f in paths if f.startswith("lumilang/examples/") and f.count("/") > 2}
+    return [d for d in dirs if d.name in want]
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--only", action="append", metavar="NAME", help="regenerate only these examples (repeatable); every other check still runs")
-    only = ap.parse_args().only
+    ap.add_argument("--all", action="store_true", help="every example, not the representative ones")
+    ap.add_argument("--changed", metavar="REF", help="the representative ones plus those changed since REF")
+    ap.add_argument("--names", action="store_true", help="print the chosen example names and stop")
+    a = ap.parse_args()
     dirs = example_dirs()
+    run = chosen(a, dirs)
+    if a.names:
+        print("\n".join(d.name for d in run))
+        return 0
     names = {d.name for d in dirs}
     indexed = indexed_names()
 
@@ -143,7 +180,6 @@ def main():
         print("lumilang/examples: no example directories found")
         return 1
 
-    run = chosen(dirs, only)
     for d in run:
         for doc in sorted(d.glob("*.lumi.json")):
             for msg in stray_classes(json.loads(doc.read_text())):
@@ -163,7 +199,7 @@ def main():
                 print(f"      {line}")
             ok = False
 
-    print(f"lumilang/examples: {len(run)} example(s), "
+    print(f"lumilang/examples: {len(run)} of {len(dirs)} example(s), "
           f"{'all pass' if ok else 'failures above'}")
     return 0 if ok else 1
 
