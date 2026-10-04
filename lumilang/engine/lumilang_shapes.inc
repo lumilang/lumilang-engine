@@ -217,6 +217,23 @@ static void shape_paint(ctx_t *c, lumiv_t node, shape_t *sh)
 
 /* ------------------------------------------------------------ the box --- */
 
+/* Whether any key in `h`'s subtree is `width` or `height`. */
+static bool states_size(const luminode_doc_t *d, uint16_t h)
+{
+    for (uint16_t k = h, end = (uint16_t) (h + (luminode_container(luminode_meta(d, h)) ? luminode_at(d, h)->pl : 1u)); k < end; k = luminode_step(d, k))
+        if (luminode_key(d, k) == LUMIK_WIDTH || luminode_key(d, k) == LUMIK_HEIGHT) return true;
+    return false;
+}
+
+/* A shape's `width`/`height` as P() reads it, past the class walk when no class of the document states a size: a
+ * size the defaults pass dropped (shapes_drop_defaults()) then costs no walk to find absent. */
+static lumiv_t shape_size(ctx_t *c, lumiv_t node, int key)
+{
+    lumiv_t own = lumiv_get(node, LUMIK_STYLE);   /* the nameless class P() reads last, `when` and all */
+    if (!c->scopes->sizes_own || (lumiv_ok(own) && states_size(own.d, own.h))) return P(c, node, key);
+    return patched_node(c, node, key);
+}
+
 /* A side of a shape's box in px: its `width`/`height` against the group's content side `full`. */
 static int32_t shape_side(ctx_t *c, lumiv_t v, int32_t full, int32_t i, int32_t total)
 {
@@ -230,8 +247,8 @@ static int32_t shape_side(ctx_t *c, lumiv_t v, int32_t full, int32_t i, int32_t 
 /* at_place()'s arithmetic: LVGL's centre alignment plus the offset `at` asks for. */
 static void shape_box(ctx_t *c, const shapes_t *g, lumiv_t node, shape_t *sh)
 {
-    int32_t w = shape_side(c, P(c, node, LUMIK_WIDTH), g->lay_w, sh->i, sh->total);
-    int32_t h = shape_side(c, P(c, node, LUMIK_HEIGHT), g->lay_h, sh->i, sh->total);
+    int32_t w = shape_side(c, shape_size(c, node, LUMIK_WIDTH), g->lay_w, sh->i, sh->total);
+    int32_t h = shape_side(c, shape_size(c, node, LUMIK_HEIGHT), g->lay_h, sh->i, sh->total);
     int32_t dx = 0, dy = 0;
     lumiv_t at = lumiv_get(node, LUMIK_AT);
     bool reads = false;
@@ -612,6 +629,93 @@ static void shapes_frame_cb(void *var, int32_t v)
 }
 
 
+/* ------------------------------------------------------- stated defaults --- */
+
+
+static void drop_bit(uint8_t *bits, uint16_t h) { bits[h >> 3] |= (uint8_t) (1u << (h & 7u)); }
+
+/* `at` stated as the centre, [50, 50]. */
+static bool at_centre(const luminode_doc_t *d, uint16_t at)
+{
+    uint16_t x = at && luminode_type(d, at) == LUMIN_ARRAY ? luminode_first(d, at) : 0, y = x ? luminode_next(d, x) : 0;
+    return y && !luminode_next(d, y) && luminode_type(d, x) == LUMIN_INT && luminode_type(d, y) == LUMIN_INT && luminode_int(d, x) == 50
+        && luminode_int(d, y) == 50;
+}
+
+/* A side stated as the whole of the group's: "100%" or "fill". */
+static bool side_full(const luminode_doc_t *d, uint16_t v)
+{
+    int vv = v ? luminode_vocab(d, v) : LUMIVV_FREE;
+    return (vv == LUMIVV_PCT && luminode_int(d, v) == 100) || vv == LUMIVV_FILL;
+}
+
+/* What shape `s` keeps no node for: `at` [50, 50], and a full `width`/`height` unless a class or its own style could
+ * state a size its own value would have hidden. */
+static void shape_defaults(const luminode_doc_t *d, uint16_t s, bool class_sized, uint8_t *bits)
+{
+    uint16_t at = luminode_get(d, s, LUMIK_AT), own = luminode_get(d, s, LUMIK_STYLE);
+    if (at_centre(d, at)) drop_bit(bits, at);
+    if (class_sized || (own && states_size(d, own))) return;
+    uint16_t w = luminode_get(d, s, LUMIK_WIDTH), h = luminode_get(d, s, LUMIK_HEIGHT);
+    if (side_full(d, w)) drop_bit(bits, w);
+    if (side_full(d, h)) drop_bit(bits, h);
+}
+
+/* Whether any class of the document, or of one of its components, states a size. */
+static bool classes_size(const luminode_doc_t *d)
+{
+    uint16_t root = luminode_root(d), cls = luminode_get(d, root, LUMIK_CLASSES);
+    if (cls && states_size(d, cls)) return true;
+    for (uint16_t c = luminode_first(d, luminode_get(d, root, LUMIK_COMPONENTS)); c; c = luminode_next(d, c))
+        if ((cls = luminode_type(d, c) == LUMIN_OBJECT ? luminode_get(d, c, LUMIK_CLASSES) : 0) && states_size(d, cls)) return true;
+    return false;
+}
+
+/* Group `g`'s children, and its repeats', marked in `*bits`, allocated on the first: false with no memory for it. */
+static bool group_defaults(const luminode_doc_t *d, uint16_t g, bool class_sized, uint8_t **bits)
+{
+    for (uint16_t k = luminode_first(d, luminode_get(d, g, LUMIK_CHILDREN)); k; k = luminode_next(d, k)) {
+        uint16_t kt = luminode_type(d, k) == LUMIN_OBJECT ? luminode_get(d, k, LUMIK_TYPE) : 0;
+        bool rep = kt && luminode_vocab(d, kt) == LUMIVV_REPEAT;
+        for (uint16_t s = rep ? luminode_first(d, luminode_get(d, k, LUMIK_CHILDREN)) : k; s; s = rep ? luminode_next(d, s) : 0) {
+            if (luminode_type(d, s) != LUMIN_OBJECT) continue;
+            if (!*bits && !(*bits = lumilang_calloc((d->n + 7u) / 8u, 1))) return false;
+            shape_defaults(d, s, class_sized, *bits);
+        }
+    }
+    return true;
+}
+
+/* A document's shapes children keep no node for a value they state as its default: Gaudi's 224 polygons each
+ * stated all three. Before anything keeps a handle; with no memory for the marks, nothing is dropped, nor when what
+ * would go is too little to pay for moving the nodes after it. Whether any class states a size, which shape_size()
+ * reads. @req UI-59 */
+/* Whether `bits` (n of them) marks at least `min`. */
+static bool marks_reach(const uint8_t *bits, unsigned n, unsigned min)
+{
+    unsigned marked = 0;
+    for (unsigned k = 0; k < (n + 7u) / 8u && marked < min; k++) marked += (unsigned) __builtin_popcount(bits[k]);
+    return marked >= min;
+}
+
+#define SHAPES_DROP_MIN 32   /* members: under it moving every node after the first costs more than it gives back */
+static bool shapes_drop_defaults(luminode_doc_t *d)
+{
+    uint16_t root = luminode_root(d), tree = root ? luminode_get(d, root, LUMIK_ROOT) : 0;
+    bool class_sized = root && classes_size(d);
+    uint8_t *bits = NULL;
+    bool ok = tree && luminode_container(luminode_meta(d, tree));
+    for (uint16_t g = tree, end = ok ? (uint16_t) (tree + luminode_at(d, tree)->pl) : 0; ok && g < end;) {
+        uint16_t f = luminode_type(d, g) == LUMIN_OBJECT ? luminode_first(d, g) : 0;   /* `type` first, as written: else no drop */
+        if (!f || luminode_key(d, f) != LUMIK_TYPE || luminode_vocab(d, f) != LUMIVV_SHAPES) { g = luminode_step(d, g); continue; }
+        ok = group_defaults(d, g, class_sized, &bits);
+        g = (uint16_t) (g + luminode_at(d, g)->pl);
+    }
+    if (ok && bits && marks_reach(bits, d->n, SHAPES_DROP_MIN)) luminode_drop(d, bits);
+    free(bits);
+    return class_sized;
+}
+
 /* ------------------------------------------------------------ drawing --- */
 
 static void shape_draw_box(lv_layer_t *layer, const shape_paint_t *p, const lv_area_t *a)
@@ -750,7 +854,7 @@ static uint8_t shapes_rep_of(shapes_t *g, const shape_t *sh)
     for (uint8_t k = 0; k < g->n_rep; k++)
         if (g->rep[k].rbind == sh->rbind && g->rep[k].total == sh->total) return (uint8_t) (k + 1u);
     if (g->n_rep == SHAPES_REPS_MAX) return 0;
-    shapes_rep_t *t = realloc(g->rep, (g->n_rep + 1u) * sizeof *g->rep);
+    shapes_rep_t *t = lumilang_realloc(g->rep, (g->n_rep + 1u) * sizeof *g->rep);
     if (!t) return 0;
     g->rep = t;
     g->rep[g->n_rep++] = (shapes_rep_t) { sh->rbind, sh->total };
@@ -794,7 +898,7 @@ static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
     bool reads = false;   /* shapes_compile() ORs into it: UBSan read an uninitialised bool */
     shapes_compile(g, node, &reads);
     lumiv_t at = lumiv_get(node, LUMIK_AT), cls = lumiv_get(node, LUMIK_CLASS);
-    lumiv_t sides[2] = { P(c, node, LUMIK_WIDTH), P(c, node, LUMIK_HEIGHT) };
+    lumiv_t sides[2] = { shape_size(c, node, LUMIK_WIDTH), shape_size(c, node, LUMIK_HEIGHT) };
     sh->box_dyn = value_reads(g, at) | value_reads(g, sides[0]) | value_reads(g, sides[1])
                 | value_reads(g, lumiv_get(node, LUMIK_HIDDEN));
     sh->paint_dyn = class_is_conditional(cls, 0) ? value_reads(g, cls) : 0;

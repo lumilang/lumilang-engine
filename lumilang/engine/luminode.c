@@ -941,6 +941,61 @@ void luminode_free(luminode_doc_t *d)
     free(d);
 }
 
+typedef struct { uint16_t at, end, last; } drop_open_t;   /* a container being copied: new handle, old end, last member */
+
+/* The containers luminode_drop() has copied up to old node `h`: their sizes, and the last member's flag. */
+static void drop_close(luminode_doc_t *d, drop_open_t *open, unsigned *depth, unsigned h, unsigned w)
+{
+    while (*depth && (h >= d->n || h >= open[*depth - 1u].end)) {
+        drop_open_t *o = &open[--*depth];
+        luminode_nd(d, o->at)->pl = (uint16_t) (w - o->at);
+        if (o->last) luminode_set_mt(luminode_nd(d, o->last), luminode_mt(luminode_nd(d, o->last)) | LUMINODE_F_LAST);
+    }
+}
+
+/* The unknown-name entries from `*u` before old node `end` dropped, and one at `h` kept as new node `w`. */
+static void drop_unknown(luminode_doc_t *d, unsigned *u, unsigned *uw, unsigned h, unsigned end, unsigned w)
+{
+    for (; *u < d->n_unknown && d->unknown[*u].node < end; ++*u) {
+        if (d->unknown[*u].node != h) continue;
+        d->unknown[*uw] = d->unknown[*u];
+        d->unknown[(*uw)++].node = (uint16_t) w;
+    }
+}
+
+unsigned luminode_drop(luminode_doc_t *d, const uint8_t *drop)
+{
+    drop_open_t open[LUMINODE_MAX_DEPTH];
+    unsigned depth = 0, w = 1, h = 1, gone = 0, u = 0, uw = 0;
+    for (drop_close(d, open, &depth, h, w); h < d->n; drop_close(d, open, &depth, h, w)) {
+        const luminode_t *n = luminode_nd(d, (uint16_t) h);
+        unsigned sub = luminode_container(luminode_mt(n)) ? n->pl : luminode_mt(n) & LUMINODE_F_WIDE ? 2u : 1u;
+        bool dropped = h > 1 && (drop[h >> 3] >> (h & 7u) & 1u), opens = !dropped && luminode_first(d, (uint16_t) h);
+        drop_unknown(d, &u, &uw, dropped ? ~0u : h, dropped ? h + sub : h + 1u, w);
+        if (dropped) {
+            h += sub;
+            gone += sub;
+            continue;
+        }
+        unsigned copy = opens ? 1u : sub;   /* a packed array's pairs and a wide value's high half go with it */
+        for (unsigned k = 0; k < copy && gone; k++) *luminode_nd(d, (uint16_t) (w + k)) = *luminode_nd(d, (uint16_t) (h + k));
+        if (depth) {
+            luminode_t *m = luminode_nd(d, (uint16_t) w);
+            luminode_set_mt(m, luminode_mt(m) & ~LUMINODE_F_LAST);
+            open[depth - 1u].last = (uint16_t) w;
+        }
+        if (opens) open[depth++] = (drop_open_t) { (uint16_t) w, (uint16_t) (h + sub), 0 };
+        w += copy;
+        h += copy;
+    }
+    if (!gone) return 0;
+    d->n_unknown = (uint16_t) uw;
+    d->n = (uint16_t) w;
+    drop_chunks(d);
+    trim(d);
+    return gone;
+}
+
 /* Two parses of one text are the same document: same nodes, pool, names. */
 bool luminode_same(const luminode_doc_t *a, const luminode_doc_t *b)
 {

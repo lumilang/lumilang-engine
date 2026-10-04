@@ -35,6 +35,7 @@ typedef struct { uint16_t recent[32]; lumis_expr_t *e[]; } lumis_xtab_t;   /* re
 typedef struct lumilang_scopes_s {
     uint16_t n, text, n_x, cap_x;
     bool rewrites;
+    bool sizes_own;               /* proven: no class of the document states a size (shapes_drop_defaults()) */
     uint32_t names;               /* the arena bytes the names its scopes compose take */
     lumiv_t globals;                 /* the document's `globals`: the host keys it reads (UI-89) */
     lumis_xtab_t *x;                 /* each expression its own block: an eval in flight holds a pointer across a compile */

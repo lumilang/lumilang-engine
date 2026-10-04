@@ -248,6 +248,11 @@ typedef struct { unsigned line, col; size_t offset; } luminode_pos_t;
 luminode_doc_t    *luminode_stream_finish_at(luminode_stream_t *s, luminode_err_t *err, luminode_pos_t *at);
 void            luminode_stream_abort(luminode_stream_t *s);
 
+/* The object members whose value node `h` has bit h of `drop` set (byte h / 8; never the root, never an array item),
+ * removed with their subtrees and the nodes after them moved down in place: call it before anything keeps a handle.
+ * How many nodes went. */
+unsigned luminode_drop(luminode_doc_t *d, const uint8_t *drop);
+
 /* Two parses that built the same document. */
 bool luminode_same(const luminode_doc_t *a, const luminode_doc_t *b);
 

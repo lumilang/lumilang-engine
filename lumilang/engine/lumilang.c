@@ -154,6 +154,7 @@ static esp_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
                            const char *state_json, parsed_t *p)
 {
     memset(p, 0, sizeof(*p));
+    bool class_sized = shapes_drop_defaults(tree);
     int xerr = lumis_build(tree, &p->scopes);
     if (xerr != LUMINODE_OK) {
         LUMILOG(E, 66, "refusing the document: its components were refused: %s",
@@ -161,6 +162,7 @@ static esp_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
         luminode_free(tree);
         return xerr == LUMINODE_E_NOMEM ? ESP_ERR_NO_MEM : ESP_ERR_INVALID_SIZE;
     }
+    p->scopes->sizes_own = !class_sized;
     p->doc = tree;
     p->doc_len = len;
     p->doc_fingerprint = fp;
