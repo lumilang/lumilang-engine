@@ -1,0 +1,76 @@
+{
+  "kitchen.on": 1,
+  "hall.on": 0,
+  "dim.v": 64,
+  "movie.state": "Scene",
+  "top.glyphs": [
+    "mdi:account-arrow-right",
+    "mdi:map-marker-radius",
+    "mdi:counter",
+    "mdi:eye-check",
+    "mdi:calendar-clock",
+    "mdi:form-textbox",
+    "mdi:water-boiler",
+    "mdi:air-humidifier"
+  ],
+  "top.texts": [
+    "Anna away",
+    "2 home",
+    "Visitors 3",
+    "Doorbell 5 min ago",
+    "Wake 07:00",
+    "Buy milk",
+    "Water 55 °C",
+    "Humidifier 45 %"
+  ],
+  "gain": 3.5,
+  "fader": 0,
+  "lamp1": 0,
+  "lamp2": 0,
+  "lamp3": 0,
+  "blind_w": 55,
+  "blind_d": 45,
+  "h12m": 648,
+  "mm_n": 48,
+  "sec_n": 54,
+  "page": 2,
+  "more": 1,
+  "speakers": [
+    {
+      "line": "CH 1  Kitchen · 30 %"
+    },
+    {
+      "line": "CH 2  Living Room · 47 %"
+    },
+    {
+      "line": "CH 3  Bedroom · 64 %"
+    },
+    {
+      "line": "CH 4  Office · 81 %"
+    },
+    {
+      "line": "CH 5  Bathroom · 8 %"
+    },
+    {
+      "line": "CH 6  Patio · 25 %"
+    },
+    {
+      "line": "CH 7   · 0 %"
+    },
+    {
+      "line": "CH 8   · 0 %"
+    },
+    {
+      "line": "CH 9   · 0 %"
+    },
+    {
+      "line": "CH 10   · 0 %"
+    },
+    {
+      "line": "CH 11   · 0 %"
+    },
+    {
+      "line": "CH 12   · 0 %"
+    }
+  ]
+}

@@ -41,6 +41,11 @@ Not the alternatives it beat. Requirement IDs are fine here.
     node generate.mjs --print      # a ported example's document with its `_comment` notes
     sh ../render.sh <name>         # every geometry in renders.conf
 
+A document kept past the device's budget on purpose (examples may exceed a
+board to show where the architecture has to grow) goes in the example's
+`over_budget/`, passed as `main(..., over_budget=...)`: `--check` then
+requires lumilangcheck to refuse it on its budget alone, and INDEX.md says so.
+
 A class one node uses is that node's `style` instead; `check_examples.py`
 refuses it, and a class nothing uses (UI-52).
 

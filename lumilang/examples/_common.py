@@ -77,6 +77,44 @@ def _drift(want):
     return False
 
 
+def _lumilangcheck(doc, state_file=None):
+    # --no-warnings: lumilangcheck.js's JSON module imports are stable syntax but
+    # still print an ExperimentalWarning on this node - noise that would
+    # otherwise land ahead of a real DRIFT message below.
+    cmd = ["node", "--no-warnings", str(ROOT / "node_modules" / ".bin" / "lumilangcheck"), *LIBS,
+           str(doc), "--manifest", str(ROOT / "lumilang" / "manifest.example.json")]
+    if state_file is not None:
+        cmd += ["--state", str(state_file)]
+    return subprocess.run(cmd, capture_output=True, text=True)
+
+
+def _over_budget(here, docs):
+    """`{stem: (doc, state)}` kept past the device's budget on purpose, written to over_budget/ like
+    the example's own files; returns (files, [(doc, state)] to hold to a refusal)."""
+    want, held = [], []
+    for stem, (doc, state) in (docs or {}).items():
+        d = here / "over_budget" / f"{stem}.lumi.json"
+        s = d.with_name(f"{stem}.state.json")
+        want += [(d, _doc_text(doc)), (s, _text(state))]
+        held.append((d, s))
+    return want, held
+
+
+def _fits(held):
+    """True (and printed), the first over_budget/ document refused for more than its budget, or not at all:
+    one that starts to fit leaves over_budget/, one that breaks another way is a bug."""
+    for doc, state in held:
+        r = _lumilangcheck(doc, state)
+        fails = [ln for ln in r.stdout.splitlines() if ln.startswith("[ FAIL ]")]
+        if r.returncode == 1 and fails and all(ln.split()[3] == "budget" for ln in fails):
+            continue
+        print(r.stdout, end="")
+        print(f"DRIFT: {doc.relative_to(ROOT)} should be refused on its budget alone "
+              f"(over_budget/ holds documents past it on purpose)")
+        return True
+    return False
+
+
 def _refused(doc, variants):
     """True (and printed), the first state lumilangcheck.js refuses `doc` with.
 
@@ -85,14 +123,7 @@ def _refused(doc, variants):
     state and every extra one, since a demonstrative reading lumilangcheck
     never sees is a claim nobody has checked."""
     for state_file in variants or [None]:
-        # --no-warnings: lumilangcheck.js's JSON module imports are stable
-        # syntax but still print an ExperimentalWarning on this node - noise
-        # that would otherwise land ahead of a real DRIFT message below.
-        cmd = ["node", "--no-warnings", str(ROOT / "node_modules" / ".bin" / "lumilangcheck"), *LIBS,
-               str(doc), "--manifest", str(ROOT / "lumilang" / "manifest.example.json")]
-        if state_file is not None:
-            cmd += ["--state", str(state_file)]
-        r = subprocess.run(cmd, capture_output=True, text=True)
+        r = _lumilangcheck(doc, state_file)
         if r.returncode != 0:
             print(r.stdout, end="")
             print(r.stderr, end="", file=sys.stderr)
@@ -102,9 +133,11 @@ def _refused(doc, variants):
     return False
 
 
-def main(gen_file, build_doc, state=None, sequence=None, argv=None, extra=None, docs=None):
+def main(gen_file, build_doc, state=None, sequence=None, argv=None, extra=None, docs=None, over_budget=None):
     """`gen_file` is the caller's __file__; the directory it sits in names
-    the document (<dir>.lumi.json) and the state file beside it."""
+    the document (<dir>.lumi.json) and the state file beside it.
+    `over_budget` is `{stem: (doc, state)}`: documents past the device's
+    budget on purpose, held to a refusal on the budget alone."""
     here = Path(gen_file).resolve().parent
     ap = argparse.ArgumentParser(description=f"generate {here.name}.lumi.json")
     ap.add_argument("--check", action="store_true",
@@ -113,14 +146,17 @@ def main(gen_file, build_doc, state=None, sequence=None, argv=None, extra=None, 
     args = ap.parse_args(argv)
 
     paths, want, variants = _plan(here, build_doc, state, sequence, extra, docs)
+    over, held = _over_budget(here, over_budget)
+    want += over
 
     if not args.check:
         for path, text in want:
+            path.parent.mkdir(exist_ok=True)
             path.write_text(text)
             print(f"wrote {path.relative_to(ROOT)}")
         return 0
 
-    if _drift(want) or any(_refused(doc, variants) for doc in paths):
+    if _drift(want) or any(_refused(doc, variants) for doc in paths) or _fits(held):
         return 1
 
     for doc in paths:

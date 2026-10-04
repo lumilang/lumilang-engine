@@ -321,6 +321,29 @@ On the docs site's own page, `?page=ha`, grouped by `docs/src/groups.js`'s
 - `ha_widgets_settings/` — the settings screen: a slider, a switch, a
   stepper, text rows and a restart that asks for a second tap, two keys in
   one place each hidden by the other's condition.
+- `pages/` — four existing examples as the pages of one document (page 1 `ha`
+  library controls under its header bar, 2 `mixer/`, 4 `living_room/`, 5
+  `clock-face/`'s dial as a component; the request named no page 3), each read
+  from its own committed document by `_pages.py`. This variant shows a page
+  while a local `page` key names it (`hidden` per page builds nothing) and
+  tappable dots set it. `measure.py` takes `NOTES.md`'s memory table (wasm32
+  heap and pool, host Ir, the CAP-1 charge) for each page alone and every
+  variant; `test_pages.mjs` switches pages and works one control a page in
+  every variant. **Over budget on purpose:** `over_budget/pages_sonos` puts
+  `sonos_mixer/` on page 2 and is refused on every board (241 widgets, 119.5 KB
+  charged against 86.9 KB) because the budget charges hidden pages (#1445);
+  `generate.py --check` holds it to that refusal and `test_pages.mjs` to the
+  panel's logged one. Mechanisms and limits: `research/page-navigation.md`.
+- `pages_carousel/` — the four pages in a `scroll: x` + `scroll_snap: child`
+  row: follows the finger, builds every page, dots inside each page because
+  the scroll position is not state (#1446); a fast flick skips pages (#1460).
+- `pages_scroll/` — the four pages in a `scroll: y` column, no snap.
+- `pages_snap/` — the same column with `scroll_snap: child`.
+- `pages_overview/` — page 0 a grid of keys setting `page`, each page a back key.
+- `pages_drill/` — page 0 a list of rows setting `page`, each page a back key.
+- `pages_sheet/` — `pages/` plus a `layers` sheet raised by a key, its list an
+  `each` (only the rows in view built), closed by a key inside it because a
+  layer's `on.dismiss` drops `set` (#1459).
 
 ## Art
 
