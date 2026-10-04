@@ -372,18 +372,11 @@ void lumilang_set_max_nodes(int n);
 int  lumilang_max_nodes(void);
 int  lumilang_fit_nodes(void);
 
-/* A screen that keeps a widget tree resident across navigation rather than
- * letting lumilang_render() tear it down - today only ui_settings.c's pull-down
- * sheet, created once and only ever hidden - registers an evict callback
- * here. When a document is refused for want of free pool, budget_check()
- * calls every registered callback once and measures again before falling
- * back to the refusal; LV_ASSERT_MALLOC's halt is what is left once that
- * still is not enough. `name` is for the log line only. A callback must not
- * disturb a view that is actually on screen, and must be safe to call when
- * it has nothing to give back - see panel/main/ui_settings.c for the shape.
- * Bounded at a small fixed number of registrations (lumilang.c); a name past
- * the bound is logged and dropped, not asserted, because a screen that
- * forgot to register is a smaller bug than a panel that halts on boot. */
+/* A screen that keeps a widget tree resident across navigation registers an
+ * evict callback (none does today). A document refused for want of free pool
+ * calls each once and measures again; a callback must not disturb a view on
+ * screen and must be safe with nothing to give back. A name past the small
+ * fixed bound is logged and dropped. */
 void lumilang_register_evictable(const char *name, void (*evict)(void));
 
 /* Copy `in` into `out` as the body of a JSON string - `"` and `\` escaped,
