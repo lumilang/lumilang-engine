@@ -110,8 +110,18 @@ def _strays(styles, trees, where):
     return out
 
 
+def chosen(dirs, only):
+    """`dirs` narrowed to the names in `only`; a name that is no example is an error, never an empty pass."""
+    unknown = set(only or ()) - {d.name for d in dirs}
+    if unknown:
+        sys.exit(f"--only names no example: {sorted(unknown)}")
+    return [d for d in dirs if not only or d.name in only]
+
+
 def main():
-    argparse.ArgumentParser(description=__doc__.splitlines()[0]).parse_args()
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--only", action="append", metavar="NAME", help="regenerate only these examples (repeatable); every other check still runs")
+    only = ap.parse_args().only
     dirs = example_dirs()
     names = {d.name for d in dirs}
     indexed = indexed_names()
@@ -133,7 +143,8 @@ def main():
         print("lumilang/examples: no example directories found")
         return 1
 
-    for d in dirs:
+    run = chosen(dirs, only)
+    for d in run:
         for doc in sorted(d.glob("*.lumi.json")):
             for msg in stray_classes(json.loads(doc.read_text())):
                 print(f"STYLE: {d.name}/{doc.name}: {msg}")
@@ -152,7 +163,7 @@ def main():
                 print(f"      {line}")
             ok = False
 
-    print(f"lumilang/examples: {len(dirs)} example(s), "
+    print(f"lumilang/examples: {len(run)} example(s), "
           f"{'all pass' if ok else 'failures above'}")
     return 0 if ok else 1
 
