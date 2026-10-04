@@ -902,7 +902,11 @@ int lumilang_expr_pool_debug_count(void)
 
 uint16_t lumilang_expr_pool_debug_refcount(const char *src, unsigned len)
 {
-    expr_pool_entry_t *e = expr_pool_find(src, len);
+    char buf[800];
+    lumiexpr_t x;
+    if (!points_expr_desugar(src, len, buf, sizeof buf) || lumiexpr_compile(buf, (unsigned) strlen(buf), &x) != LUMIEXPR_OK) return 0;
+    expr_pool_entry_t *e = expr_pool_find_same(&x);
+    lumiexpr_free(&x);
     return e ? e->refcount : 0;
 }
 

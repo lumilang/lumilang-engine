@@ -77,6 +77,7 @@ typedef struct {
     lumiexpr_instr_t instr[LUMIEXPR_MAX_INSTR];
     float         lit[LUMIEXPR_MAX_INSTR];
     char          names[LUMIEXPR_MAX_NAMES][LUMIEXPR_NAME_LEN];
+    uint16_t      code[LUMIEXPR_MAX_INSTR * sizeof(lumiexpr_instr_t) / sizeof(uint16_t) + LUMIEXPR_MAX_NAMES];   /* a template */
 } lumiexpr_scratch_t;
 
 typedef struct {
@@ -398,36 +399,163 @@ static bool lumiexpr_parse_ternary(lumiexpr_parser_t *ps)
     return true;
 }
 
-/* Parses into `scratch` (the shared code above), then right-sizes `out` to what was used (UI-44): ONE allocation,
- * the instructions, then the names, then (4-byte aligned) the literals. */
-static lumiexpr_err_t lumiexpr_compile_in(const char *src, size_t len, lumiexpr_t *out, lumiexpr_scratch_t *scratch)
+/* Every name a compiled expression reads, once, refcounted by the templates naming it: an id is 16 bits where a
+ * name was 16 bytes in every template. A name is its own block, so its pointer holds while a lookup runs and a
+ * document with one name pays for one. Templates and the pool outlive documents (a sheet over a screen), so a name
+ * is the table's, never a document's text. */
+typedef struct { uint16_t refs; uint8_t len; char s[LUMIEXPR_NAME_LEN]; } lumiexpr_name_t;
+static lumiexpr_name_t **s_lumiexpr_names;   /* by id; NULL a free id */
+static uint16_t s_lumiexpr_name_cap, s_lumiexpr_names_live;
+
+static lumiexpr_name_t *lumiexpr_name_at(uint16_t id) { return s_lumiexpr_names[id]; }
+
+/* `name`'s id, one reference taken; false with no memory. */
+static bool lumiexpr_name_take(const char *name, uint16_t *id)
+{
+    size_t len = strlen(name);
+    uint16_t free_id = s_lumiexpr_name_cap;
+    for (uint16_t k = 0; k < s_lumiexpr_name_cap; k++) {
+        lumiexpr_name_t *n = s_lumiexpr_names[k];
+        if (!n) { if (free_id == s_lumiexpr_name_cap) free_id = k; continue; }
+        if (n->len != len || memcmp(n->s, name, len)) continue;
+        if (n->refs == UINT16_MAX) return false;
+        n->refs++;
+        *id = k;
+        return true;
+    }
+    if (free_id == s_lumiexpr_name_cap) {   /* no free id: the table doubles, from one */
+        unsigned cap = s_lumiexpr_name_cap ? s_lumiexpr_name_cap * 2u : 1u;
+        if (cap > UINT16_MAX) return false;
+        lumiexpr_name_t **t = lumilang_realloc(s_lumiexpr_names, cap * sizeof *t);
+        if (!t) return false;
+        memset(t + s_lumiexpr_name_cap, 0, (cap - s_lumiexpr_name_cap) * sizeof *t);
+        s_lumiexpr_names = t;
+        s_lumiexpr_name_cap = (uint16_t) cap;
+    }
+    lumiexpr_name_t *n = lumilang_malloc(offsetof(lumiexpr_name_t, s) + len + 1u);
+    if (!n) {
+        if (!s_lumiexpr_names_live) { free(s_lumiexpr_names); s_lumiexpr_names = NULL; s_lumiexpr_name_cap = 0; }   /* holds nothing */
+        return false;
+    }
+    n->refs = 1;
+    n->len = (uint8_t) len;
+    memcpy(n->s, name, len + 1u);
+    s_lumiexpr_names[free_id] = n;
+    s_lumiexpr_names_live++;
+    *id = free_id;
+    return true;
+}
+
+/* One reference dropped; a name goes with its last, the table with the last name. */
+static void lumiexpr_name_drop(uint16_t id)
+{
+    if (--s_lumiexpr_names[id]->refs) return;
+    free(s_lumiexpr_names[id]);
+    s_lumiexpr_names[id] = NULL;
+    if (--s_lumiexpr_names_live) return;
+    free(s_lumiexpr_names);
+    s_lumiexpr_names = NULL;
+    s_lumiexpr_name_cap = 0;
+}
+
+static const uint16_t *lumiexpr_ids(const lumiexpr_t *e) { return (const uint16_t *) (e->instr + e->n_instr); }
+
+const char *lumiexpr_name(const lumiexpr_t *e, unsigned k, unsigned *len)
+{
+    const lumiexpr_name_t *n = lumiexpr_name_at(lumiexpr_ids(e)[k]);
+    if (len) *len = n->len;
+    return n->s;
+}
+
+/* A compiled expression's code and name ids, shared by every expression that differs from it only in its literals.
+ * Refcounted; at zero it drops its names and is freed. */
+typedef struct lumiexpr_tmpl_s {
+    struct lumiexpr_tmpl_s *next;
+    uint16_t refs, bytes;   /* bytes: the code and ids after this header */
+    uint8_t n_names, n_lit; /* n_lit: its literal instructions, the floats an expression of it holds */
+} lumiexpr_tmpl_t;
+static lumiexpr_tmpl_t *s_lumiexpr_tmpl;
+static uint16_t s_lumiexpr_tmpls;
+
+static lumiexpr_tmpl_t *lumiexpr_tmpl_of(const lumiexpr_instr_t *instr)
+{
+    return (lumiexpr_tmpl_t *) ((char *) instr - sizeof(lumiexpr_tmpl_t));
+}
+
+/* The template holding `code`/`bytes` (its last `n_names` 16-bit words ids it holds a reference to each), made or
+ * shared; NULL when there is no memory. A shared one keeps its own references, so the caller's are dropped. */
+static lumiexpr_tmpl_t *lumiexpr_tmpl_intern(const void *code, size_t bytes, uint8_t n_names, uint8_t n_lit)
+{
+    const uint16_t *ids = (const uint16_t *) ((const char *) code + bytes) - n_names;
+    for (lumiexpr_tmpl_t *t = s_lumiexpr_tmpl; t; t = t->next) {
+        if (t->bytes != bytes || t->refs == UINT16_MAX || memcmp(t + 1, code, bytes)) continue;
+        for (uint8_t k = 0; k < n_names; k++) lumiexpr_name_drop(ids[k]);
+        t->refs++;
+        return t;
+    }
+    lumiexpr_tmpl_t *t = lumilang_malloc(sizeof *t + bytes);
+    if (!t) return NULL;
+    *t = (lumiexpr_tmpl_t) { .next = s_lumiexpr_tmpl, .refs = 1, .bytes = (uint16_t) bytes, .n_names = n_names, .n_lit = n_lit };
+    memcpy(t + 1, code, bytes);
+    s_lumiexpr_tmpl = t;
+    s_lumiexpr_tmpls++;
+    return t;
+}
+
+static void lumiexpr_tmpl_release(const lumiexpr_instr_t *instr)
+{
+    if (!instr) return;
+    lumiexpr_tmpl_t *t = lumiexpr_tmpl_of(instr);
+    if (--t->refs) return;
+    for (lumiexpr_tmpl_t **at = &s_lumiexpr_tmpl; *at; at = &(*at)->next)
+        if (*at == t) { *at = t->next; break; }
+    const uint16_t *ids = (const uint16_t *) ((const char *) (t + 1) + t->bytes) - t->n_names;
+    for (uint8_t k = 0; k < t->n_names; k++) lumiexpr_name_drop(ids[k]);
+    s_lumiexpr_tmpls--;
+    free(t);
+}
+
+/* `src` parsed into `scratch`: LUMIEXPR_OK, or why not. Touches nothing shared. */
+static lumiexpr_err_t lumiexpr_parse_src(const char *src, size_t len, lumiexpr_scratch_t *scratch)
 {
     lumiexpr_parser_t ps = { .p = src, .end = src + len, .out = scratch, .err = LUMIEXPR_OK };
     if (lumiexpr_peek(&ps) == '\0') return LUMIEXPR_E_EMPTY;
     if (!lumiexpr_parse_ternary(&ps)) {
         if (ps.err == LUMIEXPR_E_TOO_DEEP)
-            LUMILOG(W, 109, "refusing an expression that nests more than %d deep: %.*s",
-                 LUMIEXPR_MAX_DEPTH, (int) len, src);
+            LUMILOG(W, 109, "refusing an expression that nests more than %d deep: %.*s", LUMIEXPR_MAX_DEPTH, (int) len, src);
         return ps.err != LUMIEXPR_OK ? ps.err : LUMIEXPR_E_SYNTAX;
     }
-    if (lumiexpr_peek(&ps) != '\0') return LUMIEXPR_E_SYNTAX;   /* trailing garbage */
+    return lumiexpr_peek(&ps) != '\0' ? LUMIEXPR_E_SYNTAX : LUMIEXPR_OK;   /* trailing garbage */
+}
 
-    size_t instr_bytes = scratch->n_instr * sizeof(lumiexpr_instr_t);
-    size_t names_bytes = scratch->n_names * sizeof(scratch->names[0]);
-    size_t lit_at = (instr_bytes + names_bytes + 3u) & ~(size_t) 3u;
-    lumiexpr_instr_t *instr = lumilang_malloc(lit_at + scratch->n_lit * sizeof(float));
-    if (!instr) return LUMIEXPR_E_NOMEM;
-    char (*names)[LUMIEXPR_NAME_LEN] = scratch->n_names
-        ? (void *) ((char *) instr + instr_bytes) : NULL;
-    memcpy(instr, scratch->instr, instr_bytes);
-    if (names) memcpy(names, scratch->names, names_bytes);
-    memcpy((char *) instr + lit_at, scratch->lit, scratch->n_lit * sizeof(float));
+/* Parses into a fixed-size scratch, then keeps the code and names in a shared template and the literals in a
+ * right-sized block of this expression's own (UI-44). `out` is `memset` to all-zero on every path, so it is always
+ * safe to `lumiexpr_free()` regardless of the return value; a failure holds nothing. */
+static lumiexpr_err_t lumiexpr_compile_in(const char *src, size_t len, lumiexpr_t *out, lumiexpr_scratch_t *sc)
+{
+    lumiexpr_err_t perr = lumiexpr_parse_src(src, len, sc);
+    if (perr != LUMIEXPR_OK) return perr;
 
-    out->uses_tick = scratch->uses_tick;
-    out->n_instr = scratch->n_instr;
-    out->n_names = scratch->n_names;
-    out->instr = instr;
-    out->names = names;
+    /* sc->n_instr >= 1 here (LUMIEXPR_E_EMPTY returned otherwise). The template: the instructions, then the name
+     * ids, so equal code compares equal byte for byte. */
+    size_t instr_bytes = sc->n_instr * sizeof(lumiexpr_instr_t), bytes = instr_bytes + sc->n_names * sizeof(uint16_t);
+    memcpy(sc->code, sc->instr, instr_bytes);
+    uint16_t *ids = (uint16_t *) ((char *) sc->code + instr_bytes);
+    uint8_t taken = 0;
+    while (taken < sc->n_names && lumiexpr_name_take(sc->names[taken], &ids[taken])) taken++;
+    float *lit = taken < sc->n_names || !sc->n_lit ? NULL : lumilang_malloc(sc->n_lit * sizeof(float));
+    lumiexpr_tmpl_t *t = taken < sc->n_names || (sc->n_lit && !lit) ? NULL : lumiexpr_tmpl_intern(sc->code, bytes, sc->n_names, sc->n_lit);
+    if (!t) {
+        while (taken) lumiexpr_name_drop(ids[--taken]);
+        free(lit);
+        return LUMIEXPR_E_NOMEM;
+    }
+    if (lit) memcpy(lit, sc->lit, sc->n_lit * sizeof(float));
+    out->uses_tick = sc->uses_tick;
+    out->n_instr = sc->n_instr;
+    out->n_names = sc->n_names;
+    out->instr = (const lumiexpr_instr_t *) (t + 1);
+    out->lit = lit;
     out->valid = true;
     return LUMIEXPR_OK;
 }
@@ -444,18 +572,44 @@ lumiexpr_err_t lumiexpr_compile(const char *src, size_t len, lumiexpr_t *out)
     return err;
 }
 
-/* `e->names`, when set, points into the TAIL of the same block `e->instr`
- * owns (lumiexpr_compile_in()'s own comment) - one free, not two. */
+/* How many literals `e` holds. */
+static unsigned lumiexpr_n_lit(const lumiexpr_t *e)
+{
+    return e->valid ? lumiexpr_tmpl_of(e->instr)->n_lit : 0u;
+}
+
+/* Two compiles that evaluate alike: one template, equal literals. */
+static bool lumiexpr_same(const lumiexpr_t *a, const lumiexpr_t *b)
+{
+    if (a->instr != b->instr || a->valid != b->valid) return false;
+    unsigned n = lumiexpr_n_lit(a);
+    return !n || !memcmp(a->lit, b->lit, n * sizeof(float));
+}
+
+/* `e`'s literals moved into `room` (lumiexpr_n_lit() floats in its owner's own block), which lumiexpr_free() then leaves:
+ * one block fewer an expression. */
+static void lumiexpr_lit_inline(lumiexpr_t *e, float *room)
+{
+    unsigned n = lumiexpr_n_lit(e);
+    if (!n || e->lit_inline) return;
+    memcpy(room, e->lit, n * sizeof *room);
+    free((void *) e->lit);
+    e->lit = room;
+    e->lit_inline = true;
+}
+
 void lumiexpr_free(lumiexpr_t *e)
 {
     if (!e) return;
-    free(e->instr);
-    e->instr = NULL;
-    e->names = NULL;
-    e->n_instr = 0;
-    e->n_names = 0;
-    e->uses_tick = false;
-    e->valid = false;
+    lumiexpr_tmpl_release(e->instr);
+    if (!e->lit_inline) free((void *) e->lit);
+    memset(e, 0, sizeof *e);
+}
+
+void lumilang_expr_debug_counts(int *templates, int *names)
+{
+    *templates = s_lumiexpr_tmpls;
+    *names = s_lumiexpr_names_live;
 }
 
 const char *lumiexpr_strerror(lumiexpr_err_t e)
@@ -594,8 +748,9 @@ static double lumiexpr_named_value(const lumiexpr_t *e, uint8_t name_idx,
 {
     bool found = false;
     double v = 0.0;
-    const char *nm = e->names[name_idx];
-    if (lookup) v = lookup(user, nm, (unsigned) strlen(nm), &found);
+    unsigned len = 0;
+    const char *nm = lumiexpr_name(e, name_idx, &len);
+    if (lookup) v = lookup(user, nm, len, &found);
     return found ? v : 0.0;
 }
 
@@ -634,7 +789,7 @@ double lumiexpr_eval(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tic
                   lumiexpr_lookup_fn lookup, void *user)
 {
     if (!e || !e->valid) return 0.0;
-    const float *lit = (const float *) ((const char *) e->instr + (((size_t) e->n_instr * sizeof(lumiexpr_instr_t) + (size_t) e->n_names * LUMIEXPR_NAME_LEN + 3u) & ~(size_t) 3u));
+    const float *lit = e->lit;
     double stack[LUMIEXPR_MAX_INSTR];
     int sp = 0;
     for (uint8_t k = 0; k < e->n_instr; k++) {
@@ -691,4 +846,15 @@ bool lumiexpr_is_const(const lumiexpr_t *e)
         }
     }
     return true;
+}
+
+bool lumiexpr_constant(const char *src, size_t len, double *v)
+{
+    lumiexpr_scratch_t *sc = calloc(1, sizeof *sc);   /* heap, as lumiexpr_compile()'s */
+    bool is = sc && lumiexpr_parse_src(src, len, sc) == LUMIEXPR_OK && !sc->n_names;
+    lumiexpr_t e = { .valid = true, .uses_tick = is && sc->uses_tick, .lit_inline = true, .n_instr = is ? sc->n_instr : 0,
+                  .instr = is ? sc->instr : NULL, .lit = is ? sc->lit : NULL };   /* the scratch's own: no template, no name */
+    if ((is = is && lumiexpr_is_const(&e))) *v = lumiexpr_eval(&e, 0, 0, 0, NULL, NULL);
+    free(sc);
+    return is;
 }

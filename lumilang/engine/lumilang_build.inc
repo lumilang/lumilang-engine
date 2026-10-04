@@ -615,15 +615,7 @@ static expr_pool_entry_t *line_pt_coord_expr(ctx_t *c, lumiv_t coord, bool repor
     if (!lumiv_is_str(e)) return NULL;
     unsigned len = 0;
     const char *src = lumiv_span(e, &len);
-    /* `src`/`len` (the AUTHORED text, pre-desugar) is the pool's dedup key -
-     * checked BEFORE desugaring, so a hit is genuinely just a linear scan
-     * with no desugar pass thrown away; only a miss needs the desugared
-     * form to actually compile. @req UI-44 */
-    expr_pool_entry_t *entry = expr_pool_find(src, len);
-    if (entry) {
-        entry->refcount++;
-        return entry;
-    }
+    expr_pool_entry_t *entry;
     /* 4x an authored expr's own 200-char schema cap: worst case every
      * literal is a lone digit immediately followed by a 3-char suffix
      * ("1%1%1%..."), which desugars to "(1*pct)", a 7x blow-up on 2 chars -
@@ -641,7 +633,8 @@ static expr_pool_entry_t *line_pt_coord_expr(ctx_t *c, lumiv_t coord, bool repor
         return NULL;
     }
     lumiexpr_err_t err;
-    entry = expr_pool_intern(src, len, buf, (unsigned) strlen(buf), &err);
+    bool pooled = (luminode_meta(e.d, e.h) & LUMINODE_TYPE_MASK) == LUMIN_STRING;   /* its payload a pool offset: the key */
+    entry = expr_pool_intern(pooled ? e.d->serial : 0, pooled ? luminode_at(e.d, e.h)->pl : 0, buf, (unsigned) strlen(buf), &err);
     free(buf);
     if (!entry) {
         line_pt_expr_refuse(c, report, lumiexpr_strerror(err));
@@ -725,8 +718,11 @@ static uint8_t line_pt_classify(ctx_t *c, lumiv_t pts, unsigned n_expanded, bool
 static bool line_pt_run_eased(const lumiexpr_t *e, lumiv_t binding)
 {
     if (e->uses_tick) return true;
-    for (uint8_t k = 0; k < e->n_names; k++)
-        if (lumiv_eased(lumiv_get_name(binding, e->names[k], (unsigned) strlen(e->names[k])))) return true;
+    for (uint8_t k = 0; k < e->n_names; k++) {
+        unsigned len = 0;
+        const char *nm = lumiexpr_name(e, k, &len);
+        if (lumiv_eased(lumiv_get_name(binding, nm, len))) return true;
+    }
     return false;
 }
 

@@ -83,6 +83,8 @@ bool lumilang_line_flow_state(lv_obj_t *line, uint32_t *phase_ms, uint32_t *loop
  * plugin/host/render/test_expr_pool_dedup.py is what uses these. */
 int lumilang_expr_pool_debug_count(void);
 uint16_t lumilang_expr_pool_debug_refcount(const char *src, unsigned len);
+/* Test-only: compiled-expression templates and names alive now, every document's and the pool's (UI-44). */
+void lumilang_expr_debug_counts(int *templates, int *names);
 
 /* Test-only: how many times a shape or an `at` box has been laid out since
  * boot - one per change of its size, never more (UI-50, UI-51). */

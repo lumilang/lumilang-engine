@@ -45,8 +45,9 @@ static unsigned line_pt_expr_names(const lumiexpr_t *e)
 {
     unsigned names = 0;
     for (uint8_t k = 0; k < e->n_names; k++) {
-        const char *name = e->names[k];
-        int r = pt_expr_reserved(name, (unsigned) strlen(name));
+        unsigned len = 0;
+        const char *name = lumiexpr_name(e, k, &len);
+        int r = pt_expr_reserved(name, len);
         names |= 1u << (r < 0 ? PT_N_RESERVED : r);
     }
     return names;

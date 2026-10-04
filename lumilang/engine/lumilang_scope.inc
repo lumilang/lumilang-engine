@@ -24,7 +24,7 @@ _Static_assert(sizeof(lumilang_scope_t) == 16, "lumilang_scope_t is 16 B on ever
 
 /* An `expr` compiled once per template handle and read by every instance, and
  * its names resolved once per scope read in: block `b` is a header slot whose `s` is the scope, then one slot per name. */
-typedef struct { uint16_t h; lumiexpr_t e; lumis_pm_t *pm; uint16_t n_pm, last; } lumis_expr_t;
+typedef struct { uint16_t h; lumiexpr_t e; lumis_pm_t *pm; uint16_t n_pm, last; float lit[]; } lumis_expr_t;   /* its literals in its own block */
 
 /* One heap block per document: `n` scopes, then their prefixes from byte `text`;
  * `x` the expressions a shapes group compiled, shared by its instances (grown on
@@ -89,11 +89,14 @@ static const lumiexpr_t *lumis_expr_compile_new(const lumilang_scopes_t *ct, lum
         t->x = x;
         t->cap_x = cap;
     }
-    lumis_expr_t *e = lumilang_calloc(1, sizeof *e);
-    if (!e) return NULL;
+    lumiexpr_t x;
+    lumiexpr_compile(src, len, &x);   /* a failed compile is kept as such: its node is not compiled again */
+    lumis_expr_t *e = lumilang_calloc(1, sizeof *e + lumiexpr_n_lit(&x) * sizeof(float));
+    if (!e) { lumiexpr_free(&x); return NULL; }
     t->x->e[t->n_x++] = e;
     e->h = v.h;
-    lumiexpr_compile(src, len, &e->e);
+    e->e = x;
+    lumiexpr_lit_inline(&e->e, e->lit);
     return &e->e;
 }
 
@@ -101,9 +104,9 @@ static const lumiexpr_t *lumis_expr_compile_new(const lumilang_scopes_t *ct, lum
 static lumis_pm_t *lumis_pm_slot(const lumiexpr_t *x, uint16_t s, const char *name)
 {
     lumis_expr_t *e = (lumis_expr_t *) ((char *) x - offsetof(lumis_expr_t, e));
-    if (!x->names) return NULL;
-    ptrdiff_t k = name - x->names[0];
-    if (k < 0 || k >= (ptrdiff_t) x->n_names * LUMIEXPR_NAME_LEN || k % LUMIEXPR_NAME_LEN) return NULL;
+    unsigned k = 0;
+    while (k < x->n_names && lumiexpr_name(x, k, NULL) != name) k++;   /* the name table's pointer, as the lookup got it */
+    if (k == x->n_names) return NULL;
     size_t w = (size_t) x->n_names + 1;   /* a block: its header, then a slot per name */
     uint16_t b = e->last;
     if (b >= e->n_pm || e->pm[b * w].s != s)
@@ -117,7 +120,7 @@ static lumis_pm_t *lumis_pm_slot(const lumiexpr_t *x, uint16_t s, const char *na
         pm[b * w].s = s;
         e->n_pm++;
     }
-    return &e->pm[b * w + 1 + (size_t) (k / LUMIEXPR_NAME_LEN)];
+    return &e->pm[b * w + 1 + k];
 }
 
 /* The instance scope a copy was unrolled in, where its params are read; copies never nest. */
@@ -426,8 +429,9 @@ static unsigned expr_reads_in(const ctx_t *c, const lumiexpr_t *x, uint16_t s, i
     unsigned r = x->uses_tick ? READ_TICK : 0u;
     for (uint8_t k = 0; k < x->n_names && depth < LUMIS_EXPR_DEPTH; k++) {
         lumiv_t pv;
-        const char *nm = x->names[k];
-        if (!lumis_expr_param(c->scopes, c->doc, s, nm, (unsigned) strlen(nm), &pv, NULL)) {
+        unsigned len = 0;
+        const char *nm = lumiexpr_name(x, k, &len);
+        if (!lumis_expr_param(c->scopes, c->doc, s, nm, len, &pv, NULL)) {
             r |= READ_STATE;
         } else if (lumiv_is_obj(pv) && lumiv_ok(lumiv_get(pv, LUMIK__))) {
             r |= READ_STATE;

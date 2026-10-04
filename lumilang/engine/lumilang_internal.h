@@ -364,6 +364,9 @@ static const lumiexpr_t *lumis_expr_compile(const struct lumilang_scopes_s *ct, 
  * `st` 0 not yet, 1 a param at `h`/`s`, 2 no param; `sh` the state key it read in the state document of serial `ss`. */
 typedef struct { uint32_t ss; uint16_t h, s, sh; uint8_t st; bool loc; } lumis_pm_t;
 static lumis_pm_t *lumis_pm_slot(const lumiexpr_t *x, uint16_t s, const char *name);
+/* Defined in lumilang_expr.inc: an expression's literals kept in its owner's block. */
+static unsigned lumiexpr_n_lit(const lumiexpr_t *e);
+static void lumiexpr_lit_inline(lumiexpr_t *e, float *room);
 static bool lumis_state_num(lumiv_t state, const struct lumilang_scopes_s *t, uint16_t s, const char *name, unsigned len,
                          bool local, lumis_pm_t *pm, double *v);
 /* Defined in lumilang.c: the screen's or a sheet's table, by its document. */

@@ -150,14 +150,10 @@ static bool plain_decimal(const char *src, unsigned len)
 static int fold_at_expr(const char *src, unsigned len, int32_t *iv)
 {
     if (plain_decimal(src, len)) return 2;
-    lumiexpr_t e;
-    int how = 0;
-    if (lumiexpr_compile(src, len, &e) == LUMIEXPR_OK && lumiexpr_is_const(&e)) {
-        double v = lumiexpr_eval(&e, 0, 0, 0, NULL, NULL);
-        if (v > -2147483648.0 && v < 2147483647.0 && v == (double) (int32_t) v) { *iv = (int32_t) v; how = 1; }
-    }
-    lumiexpr_free(&e);
-    return how;
+    double v;   /* parsed on the transport's task: lumiexpr_compile() would touch the UI task's shared tables */
+    if (!lumiexpr_constant(src, len, &v) || !(v > -2147483648.0 && v < 2147483647.0 && v == (double) (int32_t) v)) return 0;
+    *iv = (int32_t) v;
+    return 1;
 }
 
 void lumilang_icons_set(const lumilang_icon_store_t *s)

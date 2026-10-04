@@ -61,56 +61,51 @@ typedef enum {
 const char *lumiexpr_strerror(lumiexpr_err_t e);
 
 /* One compiled instruction: an opcode and one byte of argument, an index into the expression's own literal table
- * (LUMIEXPR_OP_LIT_*) or into lumiexpr_t.names (LUMIEXPR_OP_VAR_NAMED) - never a pointer. Two bytes where a float beside the
+ * (LUMIEXPR_OP_LIT_*) or into the expression's names (LUMIEXPR_OP_VAR_NAMED) - never a pointer. Two bytes where a float beside the
  * opcode made it eight. Defined here (not opaque) because `lumiexpr_t.instr` points at an array of these. */
 typedef struct {
     uint8_t op;
     uint8_t arg;
 } lumiexpr_instr_t;
 
-/* The compiled expression. `instr`/`names` are heap allocations right-
- * sized to `n_instr`/`n_names` (UI-44), owned by this `lumiexpr_t` alone,
- * freed by `lumiexpr_free()`. Safe to zero-init; NOT safe to copy by value
- * and use both copies (a struct copy moves the pointers - exactly one copy
- * may be freed; `line_pt_expr_store()`, lumilang_build.inc, is the worked
- * example). Embed BY VALUE in a caller's own struct, freed by that
- * struct's own teardown, same as `line_draw_t.pt[]`'s precedent. */
+/* A compiled expression: a refcounted template (code, then name ids) shared by every expression differing only in
+ * literals, and its own literals (`lit_inline`: in its owner's block). Zero-init safe; of a by-value copy, exactly
+ * one may be freed. @req UI-44 */
 typedef struct {
-    bool          valid;              /* false: compile failed, do not eval */
-    /* Set at compile time, alongside `names`/`n_names`: a caller classifying
-     * a compiled expression (continuous per-frame re-evaluation vs. only on
-     * a named binding's own change vs. genuinely static) needs both without
-     * re-walking `instr[]` itself. @req UI-43 */
-    bool          uses_tick;
+    bool          valid : 1;          /* false: compile failed, do not eval */
+    /* Set at compile time: a caller classifying a compiled expression (continuous per-frame re-evaluation vs. only
+     * on a named binding's own change vs. genuinely static) needs it without re-walking `instr[]`. @req UI-43 */
+    bool          uses_tick : 1;
+    bool          lit_inline : 1;     /* `lit` is the owner's: lumiexpr_free() leaves it */
     uint8_t       n_instr;
     uint8_t       n_names;
-    lumiexpr_instr_t *instr;               /* owned, right-sized to n_instr (UI-44) */
-    char          (*names)[LUMIEXPR_NAME_LEN]; /* owned, right-sized to n_names (UI-44) */
+    const lumiexpr_instr_t *instr;       /* the template's code, then its n_names name ids */
+    const float   *lit;               /* this expression's literals, NULL for none */
 } lumiexpr_t;
 
+/* Name `k` of `e` (< n_names), NUL-terminated, and its length; the pointer stays put while any expression names it. */
+const char *lumiexpr_name(const lumiexpr_t *e, unsigned k, unsigned *len);
+
 /* Compile `src` (need not be NUL-terminated; `len` bytes) into `out`, per
- * the grammar above, the `LUMIEXPR_MAX_INSTR`/`LUMIEXPR_MAX_NAMES` scratch
- * bounds and `LUMIEXPR_MAX_DEPTH` (LUMIEXPR_E_TOO_DEEP, logged as F109). Returns LUMIEXPR_OK and leaves `out->valid == true` on success,
- * `out->instr`/`out->names` newly allocated to the real, right-sized
- * count - never evaluate `out` on any other return. On failure (including
- * LUMIEXPR_E_NOMEM) sets `out->valid = false` and `out->instr`/`out->names`
- * NULL; `out` is always safe to pass to `lumiexpr_free()` either way. Never
- * keeps a pointer into `src` past the call. */
+ * the grammar above, the `LUMIEXPR_MAX_INSTR`/`LUMIEXPR_MAX_NAMES` scratch bounds and `LUMIEXPR_MAX_DEPTH`
+ * (LUMIEXPR_E_TOO_DEEP, logged as F109). Returns LUMIEXPR_OK and leaves `out->valid == true` on success,
+ * `out` holding a template reference and its literals - never evaluate `out` on any other return. On failure
+ * (including LUMIEXPR_E_NOMEM) `out` is zeroed and nothing is held; `out` is always safe to pass to `lumiexpr_free()`
+ * either way. Never keeps a pointer into `src` past the call. */
 lumiexpr_err_t lumiexpr_compile(const char *src, size_t len, lumiexpr_t *out);
 
-/* Frees `e`'s owned `instr`/`names` allocations (each may be NULL; freeing
- * NULL is a no-op) and leaves `e` zeroed - `valid = false`, both pointers
- * NULL, counts 0 - so a second `lumiexpr_free(e)` or an `lumiexpr_eval(e, ...)`
- * afterward is defined and harmless, the same "never crashes" contract
- * `lumiexpr_eval()` already has for a never-compiled `lumiexpr_t`. Safe on a
- * zero-initialized or already-freed `e`; `e` itself (the struct, not what
- * it points to) is never freed here - it is the caller's, by value or by
- * reference, exactly as before UI-44. */
+/* Drops `e`'s template reference, frees its literals unless they are its owner's, and leaves `e` zeroed, so a second
+ * `lumiexpr_free(e)` or an `lumiexpr_eval(e, ...)` afterward is defined and harmless. Safe on a zero-initialized or
+ * already-freed `e`; `e` itself is never freed here - it is the caller's. */
 void lumiexpr_free(lumiexpr_t *e);
 
 /* Whether `e` evaluates to the same number on every read: no name, `i`, `total`, `tick`, `rand`, and no `mm` or
  * `%` literal (dpi, box). Such an expression may be replaced by one lumiexpr_eval() of it. */
 bool lumiexpr_is_const(const lumiexpr_t *e);
+
+/* `src` evaluated, when it is a constant (lumiexpr_is_const()), into `*v`; false when not or when it does not parse.
+ * Touches no shared template or name table, so any task may call it (luminode's fold runs on a transport's). */
+bool lumiexpr_constant(const char *src, size_t len, double *v);
 
 /* A named-binding lookup: `name`/`len` is the identifier as written in the
  * expression (no NUL). Set `*found` and return the value; `*found = false`
