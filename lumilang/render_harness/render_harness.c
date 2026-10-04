@@ -116,6 +116,7 @@
 #define _POSIX_C_SOURCE 200809L
 #define LV_USE_LODEPNG 1
 
+#include <malloc.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -1003,7 +1004,7 @@ static int run_server(int port, const char *default_assets)
 
 struct cli_args {
     const char *doc, *size, *shape, *display, *assets, *out, *dump;
-    int dpi, serve_port;
+    int dpi, serve_port, cycle;
 };
 
 /* Each group below returns the argv index `a` (at position `i`) was
@@ -1089,6 +1090,48 @@ static int parse_arg_group2(const char *a, int i, int argc, char **argv,
     return -1;
 }
 
+/* @req MEA-4
+ * --cycle N --doc A,B,...: one display kept up, each document replaced by the next, then cleared
+ * (a blank screen loaded, the tracked one deleted), N times; `@@MEM` per stage, the pools' bytes in use. */
+static void mem_line(int cycle, const char *stage)
+{
+    lv_mem_monitor_t m;
+    lv_mem_monitor(&m);
+    struct mallinfo2 mi = mallinfo2();
+    printf("@@MEM cycle=%d stage=%s lv_used=%u lv_free_biggest=%u lv_frag=%u libc_used=%zu\n", cycle, stage,
+           (unsigned) (m.total_size - m.free_size), (unsigned) m.free_biggest_size, (unsigned) m.frag_pct, mi.uordblks);
+}
+
+static int run_cycle(int n, const char *docs, const char *size, int dpi, const char *shape)
+{
+    int w = 0, h = 0;
+    if (!docs || sscanf(size, "%dx%d", &w, &h) != 2) { fprintf(stderr, "render_harness: --cycle needs --doc A,B and --size\n"); return 2; }
+    char *list = strdup(docs), *text[16];
+    int k = 0;
+    for (char *t = strtok(list, ","); t && k < 16; t = strtok(NULL, ",")) {
+        FILE *f = fopen(t, "rb");
+        if (!f || !(text[k] = slurp_file(f))) { fprintf(stderr, "render_harness: cannot read %s\n", t); return 2; }
+        fclose(f);
+        k++;
+    }
+    display_open(w, h, dpi, shape);
+    mem_line(0, "boot");
+    for (int c = 1; c <= n; c++) {
+        lumilang_report_t rep;
+        for (int i = 0; i < k; i++) {
+            esp_err_t err = lumilang_render(text[i], NULL, &rep);
+            char stage[16];
+            snprintf(stage, sizeof(stage), err == ESP_OK ? "doc%d" : "doc%d-%s", i, esp_err_to_name(err));
+            mem_line(c, stage);
+        }
+        lv_obj_t *old = lv_screen_active(), *blank = lv_obj_create(NULL);
+        lv_screen_load(blank);
+        lv_obj_delete(old);
+        mem_line(c, "clear");
+    }
+    return 0;
+}
+
 /* @req UI-66 */
 static int parse_arg_touch(const char *a, int i, int argc, char **argv)
 {
@@ -1100,6 +1143,13 @@ static int parse_arg_touch(const char *a, int i, int argc, char **argv)
     if (!strcmp(a, "--hold") && i + 1 < argc)    { touch_parse(argv[i + 1], LV_EVENT_LONG_PRESSED); return i + 1; }
     if (!strcmp(a, "--down") && i + 1 < argc)    { touch_parse(argv[i + 1], LV_EVENT_PRESSED); return i + 1; }
     if (!strcmp(a, "--up") && i + 1 < argc)      { touch_parse(argv[i + 1], LV_EVENT_RELEASED); return i + 1; }
+    return -1;
+}
+
+/* @req MEA-4 */
+static int parse_arg_cycle(const char *a, int i, int argc, char **argv, struct cli_args *o)
+{
+    if (!strcmp(a, "--cycle") && i + 1 < argc)   { o->cycle = atoi(argv[i + 1]); return i + 1; }
     return -1;
 }
 
@@ -1124,6 +1174,7 @@ int main(int argc, char **argv)
         int j = parse_arg_group1(a, i, argc, argv, &args);
         if (j < 0) j = parse_arg_group2(a, i, argc, argv, &args);
         if (j < 0) j = parse_arg_touch(a, i, argc, argv);
+        if (j < 0) j = parse_arg_cycle(a, i, argc, argv, &args);
         if (j < 0) { usage(); return 2; }
         i = j;
     }
@@ -1131,6 +1182,7 @@ int main(int argc, char **argv)
     lv_init();
     lv_tick_set_cb(tick_cb);
 
+    if (args.cycle > 0) return run_cycle(args.cycle, args.doc, args.size, args.dpi, args.shape);
     if (args.serve_port >= 0) return run_server(args.serve_port, args.assets);
     return run_cli(args.doc, args.size, args.dpi, args.shape, args.display,
                    args.assets, args.out, args.dump);
