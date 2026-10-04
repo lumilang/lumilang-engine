@@ -63,6 +63,11 @@ typedef struct {
 bool lumilang_theme_set(const char *direction, uint32_t seed, lumilang_mode_t mode,
                      lumilang_display_t display, const char *palette);
 
+/* The theme contract this firmware publishes: lumilang-tools theme-contract.json's
+ * `name` and `version` (lumilang/theme_contract.py holds them equal). @req FMT-9 */
+#define LUMILANG_THEME_CONTRACT "display-fleet-panel"
+#define LUMILANG_THEME_CONTRACT_VERSION 2
+
 /* Room for every token, for a caller sizing an array by it. */
 #define LUMILANG_THEME_MAX 32
 

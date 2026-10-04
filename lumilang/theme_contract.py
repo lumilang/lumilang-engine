@@ -27,7 +27,7 @@ SPEC = ROOT / "lumilang" / "SPEC.md"
 MAIN = ROOT / "panel" / "main"
 BEGIN, END = "<!-- theme-contract:begin -->", "<!-- theme-contract:end -->"
 # A literal that is no token draws `fg`; this list may only shrink. Each names its fix.
-NOT_TOKENS = {"surface": "#1440: ui_wifi.c and panel_gesture.c mean a surface_* token"}
+NOT_TOKENS = {}
 LITERAL = re.compile(r'lumilang_token\("([^"]*)"\)')
 
 
@@ -92,6 +92,10 @@ def literal_problems(c):
 
 
 def problems(c):
+    h = (MAIN / "theme" / "lumilang_theme.h").read_text()
+    said = re.search(r'LUMILANG_THEME_CONTRACT "([^"]*)"', h), re.search(r"LUMILANG_THEME_CONTRACT_VERSION (\d+)", h)
+    if not all(said) or (said[0][1], int(said[1][1])) != (c["name"], c["version"]):
+        yield f"lumilang_theme.h's LUMILANG_THEME_CONTRACT/_VERSION are not {c['name']} v{c['version']}"
     yield from colour_problems(c)
     yield from font_problems(c)
     yield from literal_problems(c)

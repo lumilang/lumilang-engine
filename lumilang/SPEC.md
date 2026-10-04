@@ -949,11 +949,12 @@ retained document is built again. A cleared retain restores the panel's own
 theme. The panel answers on `up/lumilang/theme`, retained:
 
 ```json
-{ "theme": "hearth-dark", "walked": { "muted": ["#9b9b9b", "#b5b6b5"] },
+{ "theme": "hearth-dark", "contract": { "name": "display-fleet-panel", "version": 2 },
+  "walked": { "muted": ["#9b9b9b", "#b5b6b5"] },
   "refused": { "cool": "not #rrggbb" }, "rebuilt": false }
 ```
 
-`walked` names each given colour the floors moved, from what to what;
+`contract` is the theme contract the panel implements (FMT-9); `walked` names each given colour the floors moved, from what to what;
 `refused` each key it could not take; `ignored` appears when the colours were.
 A theme no representable colour satisfies answers `{"theme", "error"}` and
 changes nothing; a message that is not JSON is refused on `up/lumilang/report`,
