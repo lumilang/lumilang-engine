@@ -1,0 +1,2848 @@
+{
+  "lumilang": 1,
+  "id": "thrash_house",
+  "classes": {
+    "f_bg": { "fill_color": "bg" },
+    "f_s3": { "fill_color": "surface_3" },
+    "f_fg": { "fill_color": "fg" },
+    "f_mut": { "fill_color": "muted" },
+    "f_red": { "fill_color": "danger" },
+    "f_heat": { "fill_color": "heat" },
+    "f_warn": { "fill_color": "warn" },
+    "f_lite": { "fill_color": "light" },
+    "f_ok": { "fill_color": "ok" },
+    "ink": { "fill_color": "bg", "stroke_color": "bg", "stroke_width": 2 },
+    "wall": { "fill_color": "surface_3", "stroke_color": "bg", "stroke_width": 2 },
+    "l_ink": { "stroke_color": "bg", "stroke_width": 2 },
+    "l_ink3": { "stroke_color": "bg", "stroke_width": 3 },
+    "l_fg": { "stroke_color": "fg", "stroke_width": 1 },
+    "quiet": { "fill_color": "surface_2", "stroke_color": "bg", "stroke_width": 1 },
+    "quiet_f": { "fill_color": "surface_2" },
+    "quiet_b": { "background_color": "surface_2", "border_color": "bg", "border_width": 1 },
+    "panel": { "fill_color": "cool", "stroke_color": "fg", "stroke_width": 1 },
+    "chrome": {
+      "background_color": "fg",
+      "gradient_to": "muted",
+      "gradient_direction": "to_bottom",
+      "border_color": "bg",
+      "border_width": 2
+    },
+    "wbox": { "fill_color": "danger", "stroke_color": "bg", "stroke_width": 2 },
+    "brass": { "fill_color": "warn", "stroke_color": "bg", "stroke_width": 2 },
+    "hpump": { "fill_color": "danger", "stroke_color": "bg", "stroke_width": 2 },
+    "car": { "fill_color": "danger", "stroke_color": "bg", "stroke_width": 2 },
+    "batcase": { "background_color": "surface_1", "border_color": "fg", "border_width": 2 },
+    "tyre": {
+      "background_color": "bg",
+      "border_color": "muted",
+      "border_width": 2,
+      "border_radius": 100
+    },
+    "hub": { "background_color": "fg", "border_radius": 100 },
+    "room": {
+      "background_color": "bg",
+      "gradient_to": "accent_container",
+      "gradient_direction": "to_bottom",
+      "border_color": "fg",
+      "border_width": 2
+    },
+    "room_hot": {
+      "background_color": "bg",
+      "gradient_to": "danger",
+      "gradient_direction": "to_bottom",
+      "border_color": "heat",
+      "border_width": 2
+    },
+    "room_idle": {
+      "background_color": "bg",
+      "gradient_to": "surface_3",
+      "gradient_direction": "to_bottom",
+      "border_color": "muted",
+      "border_width": 2
+    },
+    "fe": { "stroke_color": "light" },
+    "fh": { "stroke_color": "heat" },
+    "fc": { "stroke_color": "bg" },
+    "he": { "fill_color": "light", "stroke_color": "bg", "stroke_width": 1 },
+    "hh": { "fill_color": "heat", "stroke_color": "bg", "stroke_width": 1 },
+    "val": { "font": "label", "color": "fg" },
+    "unit": { "font": "caption", "color": "fg" },
+    "name": { "font": "caption", "color": "muted" },
+    "plate": {
+      "background_color": "bg",
+      "border_color": "danger",
+      "border_width": 1,
+      "padding": 2
+    },
+    "tabt": { "font": "body", "color": "#f7efef" },
+    "tabt_on": { "font": "body", "color": "#181008" },
+    "tabs": { "font": "body", "color": "danger" },
+    "tab": {
+      "background_color": "#211c18",
+      "border_color": "muted",
+      "border_width": 1,
+      "while": [{ "state": "pressed", "background_color": "danger" }]
+    },
+    "tab_on": {
+      "background_color": "#f7efef",
+      "gradient_to": "muted",
+      "gradient_direction": "to_bottom",
+      "border_color": "fg",
+      "border_width": 1
+    },
+    "tip": { "fill_color": "surface_3" },
+    "tip_on": { "fill_color": "fg" },
+    "hero": { "background_color": "bg", "border_width": 2, "border_color": "ok" },
+    "hero_bad": { "border_color": "danger" },
+    "hw_ok": { "font": "title", "color": "ok" },
+    "hw_bad": { "font": "title", "color": "danger" },
+    "hn_ok": { "font": "numeral", "color": "ok", "when": { "wide": { "font": "display" } } },
+    "hn_bad": { "font": "numeral", "color": "danger", "when": { "wide": { "font": "display" } } },
+    "hu_ok": { "font": "body", "color": "ok" },
+    "hu_bad": { "font": "body", "color": "danger" },
+    "hnum": { "font": "numeral", "color": "fg", "when": { "wide": { "font": "display" } } },
+    "zcap": { "font": "caption", "color": "heat" },
+    "zno": { "font": "title", "color": "heat" },
+    "deg": { "font": "body", "color": "fg" },
+    "lc_c1554d": { "color": "#c1554d" },
+    "lc_fa9f98": { "color": "#fa9f98" },
+    "lc_f7efef": { "color": "#f7efef" }
+  },
+  "root": {
+    "type": "box",
+    "id": "scene",
+    "width": "fill",
+    "height": "fill",
+    "padding": 0,
+    "style": { "background_color": "bg" },
+    "children": [
+      {
+        "type": "box",
+        "at": [50, 8],
+        "width": "100%",
+        "height": "16%",
+        "style": {
+          "background_color": "surface_2",
+          "gradient_to": "bg",
+          "gradient_direction": "to_bottom"
+        }
+      },
+      {
+        "type": "box",
+        "at": [50, 34.5],
+        "width": "100%",
+        "height": "37%",
+        "style": {
+          "background_color": "shade",
+          "gradient_to": "danger",
+          "gradient_direction": "to_bottom"
+        }
+      },
+      {
+        "type": "box",
+        "at": [50, 69],
+        "width": "100%",
+        "height": "32%",
+        "style": {
+          "background_color": "danger",
+          "gradient_to": "warn",
+          "gradient_direction": "to_bottom"
+        }
+      },
+      {
+        "type": "box",
+        "at": [89.17, 36.88],
+        "width": 100,
+        "height": 100,
+        "when": { "wide": { "width": 150, "height": 150 } },
+        "style": {
+          "background_color": "light",
+          "gradient_to": "heat",
+          "gradient_direction": "to_bottom",
+          "border_radius": 200
+        }
+      },
+      {
+        "type": "shapes",
+        "id": "back0",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [
+              [0, 46.88],
+              [31.25, 44.38],
+              [62.5, 45.62],
+              [62.5, 46.25],
+              [31.25, 45.62],
+              [0, 48.12]
+            ],
+            "class": "f_warn"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [31.25, 58.12],
+              [68.75, 55.62],
+              [100, 57.5],
+              [100, 58.12],
+              [68.75, 56.88],
+              [31.25, 59.38]
+            ],
+            "class": "f_lite"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [0, 64.38],
+              [25, 62.5],
+              [45.83, 63.75],
+              [45.83, 64.38],
+              [25, 63.44],
+              [0, 65.31]
+            ],
+            "class": "f_lite"
+          },
+          {
+            "type": "polygon",
+            "points": [[70.83, 28.12], [100, 26.25], [100, 26.88], [70.83, 28.75]],
+            "class": "f_heat"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [0, 85],
+              [0, 66.88],
+              [2.92, 62.5],
+              [5.83, 69.38],
+              [9.17, 61.25],
+              [12.5, 70.62],
+              [16.67, 65],
+              [20, 71.88],
+              [54.58, 71.88],
+              [68.75, 64.38],
+              [72.5, 69.38],
+              [77.08, 59.38],
+              [81.67, 68.12],
+              [89.58, 62.5],
+              [100, 70.62],
+              [100, 85]
+            ],
+            "style": { "fill_color": "surface_1" }
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [6.25, 18.12],
+              [10.83, 18.12],
+              [7.92, 23.12],
+              [10.42, 22.81],
+              [6.67, 27.5],
+              [8.33, 27.19],
+              [5.62, 30.62],
+              [6.25, 28.12],
+              [4.58, 28.44],
+              [6.67, 25],
+              [4.17, 25.31]
+            ],
+            "class": "ink"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [6.88, 18.75],
+              [10, 18.75],
+              [7.08, 23.75],
+              [9.58, 23.44],
+              [6.46, 27.5],
+              [7.92, 27.19],
+              [5.83, 29.69],
+              [6.04, 27.81],
+              [5, 27.81],
+              [7.08, 24.38],
+              [5, 24.69]
+            ],
+            "class": "f_lite"
+          },
+          {
+            "type": "line",
+            "points": [[8.75, 19.38], [7.08, 23.44], [8.75, 23.44], [6.67, 26.88]],
+            "class": "l_fg"
+          },
+          {
+            "type": "line",
+            "points": [[2.08, 85], [5, 31.25], [5.83, 31.25], [8.75, 85]],
+            "class": "l_ink3"
+          },
+          { "type": "line", "points": [[0.83, 35], [10, 35]], "class": "l_ink3" },
+          { "type": "line", "points": [[1.67, 41.25], [9.17, 41.25]], "class": "l_ink3" },
+          {
+            "type": "line",
+            "points": [
+              [2.71, 73.75],
+              [8.12, 73.75],
+              [3.12, 62.5],
+              [7.71, 62.5],
+              [3.75, 51.88],
+              [7.08, 51.88],
+              [4.38, 41.25]
+            ],
+            "class": "l_ink"
+          },
+          { "type": "line", "points": [[8.12, 73.75], [3.12, 62.5]], "class": "l_ink" },
+          { "type": "line", "points": [[7.71, 62.5], [3.75, 51.88]], "class": "l_ink" },
+          {
+            "type": "polygon",
+            "points": [[5.42, 28.75], [6.46, 31.25], [4.38, 31.25]],
+            "class": "ink"
+          },
+          {
+            "type": "polygon",
+            "points": [[0.83, 35], [1.25, 35], [1.25, 37.5], [0.83, 37.5]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[9.58, 35], [10, 35], [10, 37.5], [9.58, 37.5]],
+            "class": "f_fg"
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "house0",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[17.92, 35.62], [37.29, 18.12], [56.67, 35.62]],
+            "style": { "fill_color": "bg", "stroke_color": "danger", "stroke_width": 2 }
+          },
+          {
+            "type": "polygon",
+            "points": [[20, 35.62], [54.58, 35.62], [54.58, 85], [20, 85]],
+            "class": "wall"
+          },
+          {
+            "type": "polygon",
+            "points": [[20, 58.75], [54.58, 58.75], [54.58, 60.62], [20, 60.62]],
+            "class": "ink"
+          },
+          {
+            "type": "polygon",
+            "points": [[37.29, 14.38], [38.12, 18.75], [36.46, 18.75]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[17.08, 33.75], [19.17, 35], [17.92, 36.25]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[57.5, 33.75], [55.42, 35], [56.67, 36.25]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[22.5, 38.12], [37.5, 35.62], [52.5, 38.12]],
+            "class": "ink"
+          },
+          {
+            "type": "polygon",
+            "points": [[22.5, 61.88], [37.5, 60.62], [52.5, 61.88]],
+            "class": "ink"
+          },
+          {
+            "type": "polygon",
+            "points": [[31.51, 25], [43.07, 25], [47.47, 29.06], [27.11, 29.06]],
+            "class": { "$": "view", "eq": 0, "then": "panel", "else": "quiet" }
+          },
+          {
+            "type": "polygon",
+            "points": [[26.09, 30], [48.49, 30], [53.23, 34.38], [21.35, 34.38]],
+            "class": { "$": "view", "eq": 0, "then": "panel", "else": "quiet" }
+          },
+          { "type": "line", "points": [[34.4, 25], [32.2, 29.06]], "class": "l_ink" },
+          { "type": "line", "points": [[37.29, 25], [37.29, 29.06]], "class": "l_ink" },
+          { "type": "line", "points": [[40.18, 25], [42.38, 29.06]], "class": "l_ink" },
+          { "type": "line", "points": [[31.69, 30], [29.32, 34.38]], "class": "l_ink" },
+          { "type": "line", "points": [[37.29, 30], [37.29, 34.38]], "class": "l_ink" },
+          { "type": "line", "points": [[42.89, 30], [45.26, 34.38]], "class": "l_ink" },
+          {
+            "type": "polygon",
+            "points": [
+              [54.58, 85],
+              [54.58, 31.25],
+              [56.46, 31.25],
+              [56.46, 33.75],
+              [58.54, 33.75],
+              [58.54, 31.25],
+              [60.42, 31.25],
+              [60.42, 33.75],
+              [62.5, 33.75],
+              [62.5, 31.25],
+              [66.25, 31.25],
+              [66.25, 85]
+            ],
+            "class": "wall"
+          },
+          {
+            "type": "polygon",
+            "points": [[55.83, 35.62], [65, 35.62], [65, 83.75], [55.83, 83.75]],
+            "style": { "fill_color": "surface_2" }
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [60.83, 37.5],
+              [58.75, 41.56],
+              [60.21, 41.56],
+              [59.17, 44.38],
+              [61.67, 40],
+              [60.21, 40]
+            ],
+            "class": { "$": "view", "eq": 0, "then": "f_red", "else": "quiet_f" }
+          },
+          {
+            "type": "polygon",
+            "points": [[59.38, 61.25], [61.46, 61.25], [61.46, 62.5], [59.38, 62.5]],
+            "class": { "$": "view", "eq": 0, "then": "f_fg", "else": "quiet_f" }
+          }
+        ]
+      },
+      { "type": "box", "at": [37.5, 48.12], "width": "30%", "height": "19%", "class": "room" },
+      { "type": "box", "at": [37.5, 73.12], "width": "30%", "height": "21%", "class": "room" },
+      {
+        "type": "box",
+        "at": [37.5, 48.12],
+        "width": "30%",
+        "height": "19%",
+        "class": "room_hot",
+        "id": "rm2h",
+        "hidden": { "expr": "(view < 1) + (z2_on < 1)" }
+      },
+      {
+        "type": "box",
+        "at": [37.5, 48.12],
+        "width": "30%",
+        "height": "19%",
+        "class": "room_idle",
+        "id": "rm2i",
+        "hidden": { "expr": "(view < 1) + (z2_on > 0)" }
+      },
+      {
+        "type": "box",
+        "at": [37.5, 73.12],
+        "width": "30%",
+        "height": "21%",
+        "class": "room_hot",
+        "id": "rm1h",
+        "hidden": { "expr": "(view < 1) + (z1_on < 1)" }
+      },
+      {
+        "type": "box",
+        "at": [37.5, 73.12],
+        "width": "30%",
+        "height": "21%",
+        "class": "room_idle",
+        "id": "rm1i",
+        "hidden": { "expr": "(view < 1) + (z1_on > 0)" }
+      },
+      {
+        "type": "shapes",
+        "id": "tank",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [
+              [47.92, 82.5],
+              [47.92, 70],
+              [48.54, 66.88],
+              [49.79, 64.38],
+              [51.04, 66.88],
+              [51.67, 70],
+              [51.67, 82.5]
+            ],
+            "class": { "$": "view", "eq": 1, "then": "brass", "else": "quiet" }
+          },
+          {
+            "type": "polygon",
+            "points": [[47.71, 76.88], [51.88, 76.88], [51.88, 78.12], [47.71, 78.12]],
+            "class": { "$": "view", "eq": 1, "then": "f_heat", "else": "quiet_f" }
+          },
+          {
+            "type": "polygon",
+            "points": [[48.54, 70.62], [48.96, 70.62], [48.96, 81.25], [48.54, 81.25]],
+            "class": { "$": "view", "eq": 1, "then": "f_lite", "else": "quiet_f" }
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "vee",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [
+              [25.42, 55],
+              [31.25, 44.38],
+              [32.5, 45.62],
+              [28.33, 53.12],
+              [34.58, 47.5],
+              [34.17, 50],
+              [26.67, 56.25]
+            ],
+            "class": "car"
+          },
+          { "type": "line", "points": [[31.88, 45], [36.67, 40.62]], "class": "l_fg" },
+          {
+            "type": "polygon",
+            "points": [[36.25, 39.38], [37.92, 40], [37.08, 41.88]],
+            "class": "f_mut"
+          }
+        ],
+        "hidden": { "$": "view", "ne": 0 }
+      },
+      {
+        "type": "box",
+        "at": [60.21, 40.94],
+        "width": "8%",
+        "height": "8%",
+        "class": { "$": "view", "eq": 0, "then": "chrome", "else": "quiet" },
+        "id": "inv_box"
+      },
+      {
+        "type": "box",
+        "at": [60.42, 72.81],
+        "width": "6%",
+        "height": "21%",
+        "class": { "$": "view", "eq": 0, "then": "batcase", "else": "quiet_b" },
+        "id": "bat_case"
+      },
+      {
+        "type": "shapes",
+        "id": "gar0",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[66.25, 52.5], [99.17, 52.5], [99.17, 85], [66.25, 85]],
+            "class": "wall"
+          },
+          {
+            "type": "polygon",
+            "points": [[67.92, 56.88], [97.92, 56.88], [97.92, 85], [67.92, 85]],
+            "class": "f_bg"
+          },
+          {
+            "type": "polygon",
+            "points": [[66.25, 51.25], [99.17, 51.25], [99.17, 53.12], [66.25, 53.12]],
+            "class": "ink"
+          },
+          {
+            "type": "polygon",
+            "points": [[66.67, 51.56], [67.71, 47.5], [68.75, 51.56]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[67.71, 47.5], [68.75, 51.56], [67.92, 51.56]],
+            "class": "f_s3"
+          },
+          {
+            "type": "polygon",
+            "points": [[69.38, 51.56], [70.42, 47.5], [71.46, 51.56]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[70.42, 47.5], [71.46, 51.56], [70.62, 51.56]],
+            "class": "f_s3"
+          },
+          {
+            "type": "polygon",
+            "points": [[72.08, 51.56], [73.12, 47.5], [74.17, 51.56]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[73.12, 47.5], [74.17, 51.56], [73.33, 51.56]],
+            "class": "f_s3"
+          },
+          {
+            "type": "polygon",
+            "points": [[74.79, 51.56], [75.83, 47.5], [76.88, 51.56]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[75.83, 47.5], [76.88, 51.56], [76.04, 51.56]],
+            "class": "f_s3"
+          },
+          {
+            "type": "polygon",
+            "points": [[77.5, 51.56], [78.54, 47.5], [79.58, 51.56]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[78.54, 47.5], [79.58, 51.56], [78.75, 51.56]],
+            "class": "f_s3"
+          },
+          {
+            "type": "polygon",
+            "points": [[80.21, 51.56], [81.25, 47.5], [82.29, 51.56]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[81.25, 47.5], [82.29, 51.56], [81.46, 51.56]],
+            "class": "f_s3"
+          },
+          {
+            "type": "polygon",
+            "points": [[82.92, 51.56], [83.96, 47.5], [85, 51.56]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[83.96, 47.5], [85, 51.56], [84.17, 51.56]],
+            "class": "f_s3"
+          },
+          {
+            "type": "polygon",
+            "points": [[85.62, 51.56], [86.67, 47.5], [87.71, 51.56]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[86.67, 47.5], [87.71, 51.56], [86.88, 51.56]],
+            "class": "f_s3"
+          },
+          {
+            "type": "polygon",
+            "points": [[88.33, 51.56], [89.38, 47.5], [90.42, 51.56]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[89.38, 47.5], [90.42, 51.56], [89.58, 51.56]],
+            "class": "f_s3"
+          },
+          {
+            "type": "polygon",
+            "points": [[91.04, 51.56], [92.08, 47.5], [93.12, 51.56]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[92.08, 47.5], [93.12, 51.56], [92.29, 51.56]],
+            "class": "f_s3"
+          },
+          {
+            "type": "polygon",
+            "points": [[93.75, 51.56], [94.79, 47.5], [95.83, 51.56]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[94.79, 47.5], [95.83, 51.56], [95, 51.56]],
+            "class": "f_s3"
+          },
+          {
+            "type": "polygon",
+            "points": [[96.46, 51.56], [97.5, 47.5], [98.54, 51.56]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[97.5, 47.5], [98.54, 51.56], [97.71, 51.56]],
+            "class": "f_s3"
+          },
+          {
+            "type": "polygon",
+            "points": [[69.58, 61.25], [72.92, 61.25], [72.92, 72.5], [69.58, 72.5]],
+            "class": { "$": "view", "eq": 0, "then": "wbox", "else": "quiet" }
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [71.67, 62.5],
+              [70.42, 66.56],
+              [71.25, 66.56],
+              [70.62, 71.25],
+              [72.29, 65.62],
+              [71.46, 65.62]
+            ],
+            "class": { "$": "view", "eq": 0, "then": "f_lite", "else": "quiet_f" }
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "car",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [
+              [80, 83.12],
+              [80, 78.12],
+              [82.5, 76.88],
+              [85.42, 72.5],
+              [91.67, 71.88],
+              [94.58, 76.25],
+              [98.33, 77.5],
+              [98.75, 83.12]
+            ],
+            "class": { "$": "view", "eq": 0, "then": "car", "else": "quiet" }
+          },
+          {
+            "type": "polygon",
+            "points": [[86.25, 73.12], [88.75, 73.12], [88.75, 76.25], [84.17, 76.25]],
+            "class": "f_bg"
+          },
+          {
+            "type": "polygon",
+            "points": [[89.58, 73.12], [91.67, 72.81], [93.54, 76.25], [89.58, 76.25]],
+            "class": "f_bg"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [80.42, 80.62],
+              [82.5, 78.75],
+              [84.17, 79.69],
+              [86.25, 77.81],
+              [87.5, 79.38],
+              [90, 77.81],
+              [88.75, 80.62],
+              [90.42, 81.88],
+              [80.42, 81.88]
+            ],
+            "class": { "$": "view", "eq": 0, "then": "f_warn", "else": "quiet_f" }
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [80.83, 80.62],
+              [82.92, 79.69],
+              [84.17, 80.62],
+              [86.25, 79.06],
+              [87.08, 80.62],
+              [80.42, 81.25]
+            ],
+            "class": { "$": "view", "eq": 0, "then": "f_lite", "else": "quiet_f" }
+          }
+        ],
+        "hidden": { "$": "ev_present", "eq": 0 }
+      },
+      {
+        "type": "box",
+        "id": "wheels",
+        "at": [50, 50],
+        "width": "100%",
+        "height": "100%",
+        "hidden": { "$": "ev_present", "eq": 0 },
+        "children": [
+          {
+            "type": "box",
+            "at": [83.33, 82.81],
+            "width": 15,
+            "height": 15,
+            "class": "tyre",
+            "when": { "wide": { "width": 22, "height": 22 } },
+            "id": "tyre_r"
+          },
+          {
+            "type": "box",
+            "at": [95.42, 82.81],
+            "width": 15,
+            "height": 15,
+            "class": "tyre",
+            "when": { "wide": { "width": 22, "height": 22 } },
+            "id": "tyre_f"
+          },
+          {
+            "type": "box",
+            "at": [83.33, 82.81],
+            "width": 5,
+            "height": 5,
+            "class": "hub",
+            "when": { "wide": { "width": 8, "height": 8 } },
+            "id": "hub_r"
+          },
+          {
+            "type": "box",
+            "at": [95.42, 82.81],
+            "width": 5,
+            "height": 5,
+            "class": "hub",
+            "when": { "wide": { "width": 8, "height": 8 } },
+            "id": "hub_f"
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "mascot0",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [
+              [80.42, 22.5],
+              [83.75, 22.5],
+              [88.75, 32.5],
+              [87.5, 32.5],
+              [92.92, 44.38],
+              [86.67, 35],
+              [87.92, 35]
+            ],
+            "class": "ink"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [81.25, 23.12],
+              [83.33, 23.12],
+              [88.33, 31.88],
+              [87.08, 31.88],
+              [91.67, 41.88],
+              [86.25, 34.38],
+              [87.5, 34.38]
+            ],
+            "class": "f_lite"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [99.58, 22.5],
+              [96.25, 22.5],
+              [91.25, 32.5],
+              [92.5, 32.5],
+              [87.08, 44.38],
+              [93.33, 35],
+              [92.08, 35]
+            ],
+            "class": "ink"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [98.75, 23.12],
+              [96.67, 23.12],
+              [91.67, 31.88],
+              [92.92, 31.88],
+              [88.33, 41.88],
+              [93.75, 34.38],
+              [92.5, 34.38]
+            ],
+            "class": "f_lite"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [86.25, 28.75],
+              [87.08, 22.5],
+              [88.33, 27.5],
+              [89.38, 20.62],
+              [90.62, 27.5],
+              [91.67, 22.5],
+              [92.92, 27.5],
+              [93.75, 28.75]
+            ],
+            "class": "ink"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [86.67, 28.44],
+              [87.08, 23.75],
+              [88.12, 27.81],
+              [89.38, 21.88],
+              [90.42, 27.81],
+              [91.67, 23.75],
+              [92.5, 27.81],
+              [93.33, 28.44]
+            ],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [85.42, 33.12],
+              [85.83, 29.38],
+              [87.5, 26.88],
+              [90, 25.94],
+              [92.5, 26.88],
+              [94.17, 29.38],
+              [94.58, 33.12],
+              [93.75, 37.5],
+              [92.92, 38.75],
+              [87.08, 38.75],
+              [86.25, 37.5]
+            ],
+            "class": "ink"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [85.83, 33.12],
+              [86.25, 29.69],
+              [87.71, 27.5],
+              [90, 26.56],
+              [92.29, 27.5],
+              [93.75, 29.69],
+              [94.17, 33.12],
+              [93.33, 37.19],
+              [92.5, 38.12],
+              [87.5, 38.12],
+              [86.67, 37.19]
+            ],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [87.5, 37.81],
+              [92.5, 37.81],
+              [92.08, 41.88],
+              [90.83, 43.12],
+              [89.17, 43.12],
+              [87.92, 41.88]
+            ],
+            "class": "ink"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [87.92, 38.12],
+              [92.08, 38.12],
+              [91.67, 41.25],
+              [90.62, 42.5],
+              [89.38, 42.5],
+              [88.33, 41.25]
+            ],
+            "class": "f_fg"
+          },
+          { "type": "line", "points": [[88.12, 39.69], [91.88, 39.69]], "class": "l_ink" },
+          { "type": "line", "points": [[88.96, 38.44], [88.96, 41.25]], "class": "l_ink" },
+          { "type": "line", "points": [[90, 38.44], [90, 41.88]], "class": "l_ink" },
+          { "type": "line", "points": [[91.04, 38.44], [91.04, 41.25]], "class": "l_ink" },
+          {
+            "type": "polygon",
+            "points": [[86.46, 32.19], [89.17, 33.44], [88.75, 35.62], [87.08, 35.62]],
+            "class": "f_bg"
+          },
+          {
+            "type": "polygon",
+            "points": [[93.54, 32.19], [90.83, 33.44], [91.25, 35.62], [92.92, 35.62]],
+            "class": "f_bg"
+          },
+          {
+            "type": "polygon",
+            "points": [[90, 35.62], [90.62, 37.5], [89.38, 37.5]],
+            "class": "f_bg"
+          },
+          {
+            "type": "polygon",
+            "points": [[86.25, 30], [87.71, 27.81], [88.75, 28.12], [87.08, 30.94]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[87.29, 33.44], [88.54, 34.06], [88.12, 35], [87.5, 35]],
+            "class": "f_ok",
+            "hidden": { "expr": "view + (grid_dir > 0)" }
+          },
+          {
+            "type": "polygon",
+            "points": [[92.71, 33.44], [91.46, 34.06], [91.88, 35], [92.5, 35]],
+            "class": "f_ok",
+            "hidden": { "expr": "view + (grid_dir > 0)" }
+          },
+          {
+            "type": "polygon",
+            "points": [[87.29, 33.44], [88.54, 34.06], [88.12, 35], [87.5, 35]],
+            "class": "f_red",
+            "hidden": { "expr": "view + (grid_dir < 1)" }
+          },
+          {
+            "type": "polygon",
+            "points": [[92.71, 33.44], [91.46, 34.06], [91.88, 35], [92.5, 35]],
+            "class": "f_red",
+            "hidden": { "expr": "view + (grid_dir < 1)" }
+          },
+          {
+            "type": "polygon",
+            "points": [[87.29, 33.44], [88.54, 34.06], [88.12, 35], [87.5, 35]],
+            "class": "f_heat",
+            "hidden": { "expr": "view < 1" }
+          },
+          {
+            "type": "polygon",
+            "points": [[92.71, 33.44], [91.46, 34.06], [91.88, 35], [92.5, 35]],
+            "class": "f_heat",
+            "hidden": { "expr": "view < 1" }
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "hp0",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[10.42, 73.12], [18.75, 73.12], [18.75, 85], [10.42, 85]],
+            "class": { "$": "view", "eq": 1, "then": "hpump", "else": "quiet" }
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [14.58, 75.31],
+              [15.21, 76.88],
+              [16.46, 75.94],
+              [15.83, 77.81],
+              [17.08, 78.75],
+              [15.83, 79.69],
+              [16.46, 81.56],
+              [15.21, 80.62],
+              [14.58, 82.5],
+              [13.96, 80.62],
+              [12.71, 81.56],
+              [13.33, 79.69],
+              [12.08, 78.75],
+              [13.33, 77.81],
+              [12.71, 75.94],
+              [13.96, 76.88]
+            ],
+            "class": { "$": "view", "eq": 1, "then": "f_fg", "else": "quiet_f" }
+          },
+          { "type": "line", "points": [[11.04, 74.38], [11.04, 83.75]], "class": "l_ink" },
+          { "type": "line", "points": [[18.12, 74.38], [18.12, 83.75]], "class": "l_ink" }
+        ]
+      },
+      {
+        "type": "box",
+        "at": [50, 92.5],
+        "width": "100%",
+        "height": "15%",
+        "style": {
+          "background_color": "bg",
+          "gradient_to": "surface_1",
+          "gradient_direction": "to_bottom"
+        }
+      },
+      {
+        "type": "shapes",
+        "id": "fire0",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [
+              [0, 100],
+              [0.42, 99.38],
+              [1.04, 93.75],
+              [4.58, 99.38],
+              [6.46, 91.25],
+              [8.75, 99.38],
+              [9.38, 95],
+              [12.92, 99.38],
+              [14.79, 90],
+              [17.08, 99.38],
+              [17.71, 93.12],
+              [21.25, 99.38],
+              [23.12, 91.88],
+              [25.42, 99.38],
+              [26.04, 95.62],
+              [28.33, 99.38]
+            ],
+            "class": "f_red"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [28.75, 100],
+              [29.58, 99.38],
+              [30.21, 90.62],
+              [33.75, 99.38],
+              [35.62, 92.5],
+              [37.92, 99.38],
+              [38.54, 94.38],
+              [42.08, 99.38],
+              [43.96, 90],
+              [46.25, 99.38],
+              [46.88, 93.75],
+              [50.42, 99.38],
+              [52.29, 91.88],
+              [54.58, 99.38],
+              [55.21, 95],
+              [57.5, 99.38]
+            ],
+            "class": "f_red"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [57.92, 100],
+              [58.75, 99.38],
+              [59.38, 91.25],
+              [62.92, 99.38],
+              [64.79, 93.12],
+              [67.08, 99.38],
+              [67.71, 90.62],
+              [71.25, 99.38],
+              [73.12, 94.38],
+              [75.42, 99.38],
+              [76.04, 92.5],
+              [79.58, 99.38],
+              [81.46, 90],
+              [83.75, 99.38],
+              [84.38, 95],
+              [86.67, 99.38]
+            ],
+            "class": "f_red"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [87.08, 100],
+              [87.92, 99.38],
+              [88.54, 91.88],
+              [92.08, 99.38],
+              [93.96, 93.75],
+              [96.25, 99.38],
+              [96.88, 91.25],
+              [100, 99.38],
+              [100, 93.12],
+              [100, 99.38],
+              [100, 100]
+            ],
+            "class": "f_red"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [1.67, 100],
+              [2.5, 99.38],
+              [4.38, 96],
+              [6.67, 99.38],
+              [7.29, 94.5],
+              [10.83, 99.38],
+              [12.71, 96.75],
+              [15, 99.38],
+              [15.62, 93.75],
+              [19.17, 99.38],
+              [21.04, 95.62],
+              [23.33, 99.38],
+              [23.96, 94.88],
+              [27.5, 99.38],
+              [29.38, 97.12],
+              [30.42, 99.38]
+            ],
+            "class": "f_heat"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [30.83, 100],
+              [31.67, 99.38],
+              [33.54, 94.12],
+              [35.83, 99.38],
+              [36.46, 95.25],
+              [40, 99.38],
+              [41.88, 96.37],
+              [44.17, 99.38],
+              [44.79, 93.75],
+              [48.33, 99.38],
+              [50.21, 96],
+              [52.5, 99.38],
+              [53.12, 94.88],
+              [56.67, 99.38],
+              [58.54, 96.75],
+              [59.58, 99.38]
+            ],
+            "class": "f_heat"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [60, 100],
+              [60.83, 99.38],
+              [62.71, 94.5],
+              [65, 99.38],
+              [65.62, 95.62],
+              [69.17, 99.38],
+              [71.04, 94.12],
+              [73.33, 99.38],
+              [73.96, 96.37],
+              [77.5, 99.38],
+              [79.38, 95.25],
+              [81.67, 99.38],
+              [82.29, 93.75],
+              [85.83, 99.38],
+              [87.71, 96.75],
+              [88.75, 99.38]
+            ],
+            "class": "f_heat"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [89.17, 100],
+              [90, 99.38],
+              [91.88, 94.88],
+              [94.17, 99.38],
+              [94.79, 96],
+              [98.33, 99.38],
+              [100, 94.5],
+              [100, 99.38],
+              [100, 95.62],
+              [100, 99.38],
+              [100, 100]
+            ],
+            "class": "f_heat"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [0.42, 100],
+              [1.25, 99.38],
+              [1.88, 97.69],
+              [5.42, 99.38],
+              [7.29, 96.94],
+              [9.58, 99.38],
+              [10.21, 98.06],
+              [13.75, 99.38],
+              [15.62, 96.56],
+              [17.92, 99.38],
+              [18.54, 97.5],
+              [22.08, 99.38],
+              [23.96, 97.12],
+              [26.25, 99.38],
+              [26.88, 98.25],
+              [29.17, 99.38]
+            ],
+            "class": "f_warn"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [29.58, 100],
+              [30.42, 99.38],
+              [31.04, 96.75],
+              [34.58, 99.38],
+              [36.46, 97.31],
+              [38.75, 99.38],
+              [39.38, 97.88],
+              [42.92, 99.38],
+              [44.79, 96.56],
+              [47.08, 99.38],
+              [47.71, 97.69],
+              [51.25, 99.38],
+              [53.12, 97.12],
+              [55.42, 99.38],
+              [56.04, 98.06],
+              [58.33, 99.38]
+            ],
+            "class": "f_warn"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [58.75, 100],
+              [59.58, 99.38],
+              [60.21, 96.94],
+              [63.75, 99.38],
+              [65.62, 97.5],
+              [67.92, 99.38],
+              [68.54, 96.75],
+              [72.08, 99.38],
+              [73.96, 97.88],
+              [76.25, 99.38],
+              [76.88, 97.31],
+              [80.42, 99.38],
+              [82.29, 96.56],
+              [84.58, 99.38],
+              [85.21, 98.06],
+              [87.5, 99.38]
+            ],
+            "class": "f_warn"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [87.92, 100],
+              [88.75, 99.38],
+              [89.38, 97.12],
+              [92.92, 99.38],
+              [94.79, 97.69],
+              [97.08, 99.38],
+              [97.71, 96.94],
+              [100, 99.38],
+              [100, 97.5],
+              [100, 99.38],
+              [100, 100]
+            ],
+            "class": "f_warn"
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "belt0",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[0, 15.62], [100, 15.62], [100, 18.12], [0, 18.12]],
+            "class": "f_bg"
+          },
+          {
+            "type": "polygon",
+            "points": [[0.83, 16.88], [1.67, 15.62], [2.5, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[0.83, 16.88], [2.5, 16.88], [1.67, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[4.17, 16.88], [5, 15.62], [5.83, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[4.17, 16.88], [5.83, 16.88], [5, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[7.5, 16.88], [8.33, 15.62], [9.17, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[7.5, 16.88], [9.17, 16.88], [8.33, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[10.83, 16.88], [11.67, 15.62], [12.5, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[10.83, 16.88], [12.5, 16.88], [11.67, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[14.17, 16.88], [15, 15.62], [15.83, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[14.17, 16.88], [15.83, 16.88], [15, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[17.5, 16.88], [18.33, 15.62], [19.17, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[17.5, 16.88], [19.17, 16.88], [18.33, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[20.83, 16.88], [21.67, 15.62], [22.5, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[20.83, 16.88], [22.5, 16.88], [21.67, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[24.17, 16.88], [25, 15.62], [25.83, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[24.17, 16.88], [25.83, 16.88], [25, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[27.5, 16.88], [28.33, 15.62], [29.17, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[27.5, 16.88], [29.17, 16.88], [28.33, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[30.83, 16.88], [31.67, 15.62], [32.5, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[30.83, 16.88], [32.5, 16.88], [31.67, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[34.17, 16.88], [35, 15.62], [35.83, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[34.17, 16.88], [35.83, 16.88], [35, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[37.5, 16.88], [38.33, 15.62], [39.17, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[37.5, 16.88], [39.17, 16.88], [38.33, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[40.83, 16.88], [41.67, 15.62], [42.5, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[40.83, 16.88], [42.5, 16.88], [41.67, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[44.17, 16.88], [45, 15.62], [45.83, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[44.17, 16.88], [45.83, 16.88], [45, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[47.5, 16.88], [48.33, 15.62], [49.17, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[47.5, 16.88], [49.17, 16.88], [48.33, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[50.83, 16.88], [51.67, 15.62], [52.5, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[50.83, 16.88], [52.5, 16.88], [51.67, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[54.17, 16.88], [55, 15.62], [55.83, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[54.17, 16.88], [55.83, 16.88], [55, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[57.5, 16.88], [58.33, 15.62], [59.17, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[57.5, 16.88], [59.17, 16.88], [58.33, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[60.83, 16.88], [61.67, 15.62], [62.5, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[60.83, 16.88], [62.5, 16.88], [61.67, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[64.17, 16.88], [65, 15.62], [65.83, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[64.17, 16.88], [65.83, 16.88], [65, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[67.5, 16.88], [68.33, 15.62], [69.17, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[67.5, 16.88], [69.17, 16.88], [68.33, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[70.83, 16.88], [71.67, 15.62], [72.5, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[70.83, 16.88], [72.5, 16.88], [71.67, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[74.17, 16.88], [75, 15.62], [75.83, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[74.17, 16.88], [75.83, 16.88], [75, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[77.5, 16.88], [78.33, 15.62], [79.17, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[77.5, 16.88], [79.17, 16.88], [78.33, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[80.83, 16.88], [81.67, 15.62], [82.5, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[80.83, 16.88], [82.5, 16.88], [81.67, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[84.17, 16.88], [85, 15.62], [85.83, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[84.17, 16.88], [85.83, 16.88], [85, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[87.5, 16.88], [88.33, 15.62], [89.17, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[87.5, 16.88], [89.17, 16.88], [88.33, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[90.83, 16.88], [91.67, 15.62], [92.5, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[90.83, 16.88], [92.5, 16.88], [91.67, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[94.17, 16.88], [95, 15.62], [95.83, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[94.17, 16.88], [95.83, 16.88], [95, 18.12]],
+            "class": "f_mut"
+          },
+          {
+            "type": "polygon",
+            "points": [[97.5, 16.88], [98.33, 15.62], [99.17, 16.88]],
+            "class": "f_fg"
+          },
+          {
+            "type": "polygon",
+            "points": [[97.5, 16.88], [99.17, 16.88], [98.33, 18.12]],
+            "class": "f_mut"
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "tips",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[2.08, 3.75], [0.42, 7.81], [2.08, 11.88]],
+            "class": { "$": "view", "eq": 0, "then": "tip_on", "else": "tip" }
+          },
+          {
+            "type": "polygon",
+            "points": [[15, 3.75], [16.67, 7.81], [15, 11.88]],
+            "class": { "$": "view", "eq": 0, "then": "tip_on", "else": "tip" }
+          },
+          {
+            "type": "polygon",
+            "points": [[18.33, 3.75], [16.67, 7.81], [18.33, 11.88]],
+            "class": { "$": "view", "eq": 1, "then": "tip_on", "else": "tip" }
+          },
+          {
+            "type": "polygon",
+            "points": [[37.08, 3.75], [38.75, 7.81], [37.08, 11.88]],
+            "class": { "$": "view", "eq": 1, "then": "tip_on", "else": "tip" }
+          },
+          {
+            "type": "polygon",
+            "points": [[40.21, 3.75], [38.54, 7.81], [40.21, 11.88]],
+            "class": { "$": "grid_dir", "eq": 1, "then": "f_red", "else": "f_ok" },
+            "hidden": { "$": "view", "ne": 0 }
+          },
+          {
+            "type": "polygon",
+            "points": [[40.21, 3.75], [38.54, 7.81], [40.21, 11.88]],
+            "class": "f_heat",
+            "hidden": { "$": "view", "ne": 1 }
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "id": "tab_e",
+        "at": [8.54, 7.81],
+        "width": "13%",
+        "height": "15%",
+        "class": ["tab", { "$": "view", "eq": 0, "then": "tab_on" }],
+        "on": { "tap": { "set": { "view": 0 } } },
+        "children": [
+          {
+            "type": "label",
+            "class": [
+              "tabs",
+              "lc_fa9f98",
+              { "$": "view", "eq": 0, "then": "lc_c1554d", "else": "lc_fa9f98" }
+            ],
+            "text": "Energy",
+            "id": "tab_e_sh",
+            "at": [51, 53]
+          },
+          {
+            "type": "label",
+            "class": ["lc_f7efef", { "$": "view", "eq": 0, "then": "tabt_on", "else": "tabt" }],
+            "text": "Energy",
+            "id": "tab_e_t",
+            "at": [50, 50]
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "id": "tab_h",
+        "at": [27.71, 7.81],
+        "width": "19%",
+        "height": "15%",
+        "class": ["tab", { "$": "view", "eq": 1, "then": "tab_on" }],
+        "on": { "tap": { "set": { "view": 1 } } },
+        "children": [
+          {
+            "type": "label",
+            "class": [
+              "tabs",
+              "lc_fa9f98",
+              { "$": "view", "eq": 1, "then": "lc_c1554d", "else": "lc_fa9f98" }
+            ],
+            "text": "Heat pump",
+            "id": "tab_h_sh",
+            "at": [51, 53]
+          },
+          {
+            "type": "label",
+            "class": ["lc_f7efef", { "$": "view", "eq": 1, "then": "tabt_on", "else": "tabt" }],
+            "text": "Heat pump",
+            "id": "tab_h_t",
+            "at": [50, 50]
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "id": "energy",
+        "at": [50, 50],
+        "width": "100%",
+        "height": "100%",
+        "hidden": { "$": "view", "ne": 0 },
+        "children": [
+          {
+            "type": "box",
+            "id": "bat_fill",
+            "width": "5%",
+            "hidden": { "$": "view", "ne": 0 },
+            "at": [60.42, { "expr": "82.5 - bat_pct * 0.095" }],
+            "height": { "expr": "bat_pct * 0.19 * 1%" },
+            "style": {
+              "background_color": "ok",
+              "gradient_to": "grass",
+              "gradient_direction": "to_bottom"
+            }
+          },
+          {
+            "type": "shapes",
+            "id": "f_pv",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [[49.17, 32.5], [60.21, 32.5], [60.21, 34.38]],
+                "class": "fc",
+                "style": { "stroke_width": 5 },
+                "hidden": { "expr": "pv_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[49.17, 32.5], [60.21, 32.5], [60.21, 34.38]],
+                "class": "fe",
+                "style": { "stroke_width": 2 },
+                "hidden": { "expr": "pv_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[49.17, 32.5], [60.21, 32.5], [60.21, 34.38]],
+                "class": "fc",
+                "style": { "stroke_width": 7 },
+                "hidden": { "expr": "(pv_kw < 2) + (pv_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[49.17, 32.5], [60.21, 32.5], [60.21, 34.38]],
+                "class": "fe",
+                "style": { "stroke_width": 4 },
+                "hidden": { "expr": "(pv_kw < 2) + (pv_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[49.17, 32.5], [60.21, 32.5], [60.21, 34.38]],
+                "class": "fc",
+                "style": { "stroke_width": 10 },
+                "hidden": { "expr": "pv_kw < 6" }
+              },
+              {
+                "type": "line",
+                "points": [[49.17, 32.5], [60.21, 32.5], [60.21, 34.38]],
+                "class": "fe",
+                "style": { "stroke_width": 7 },
+                "hidden": { "expr": "pv_kw < 6" }
+              },
+              {
+                "type": "polygon",
+                "points": [[60.21, 36.88], [58.96, 33.44], [61.46, 33.44]],
+                "class": "he"
+              }
+            ],
+            "hidden": { "expr": "pv_kw < 0.05" }
+          },
+          {
+            "type": "shapes",
+            "id": "f_home",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [
+                  [56.25, 43.75],
+                  [53.54, 43.75],
+                  [53.54, 59.69],
+                  [40.83, 59.69],
+                  [40.83, 61.25]
+                ],
+                "class": "fc",
+                "style": { "stroke_width": 5 },
+                "hidden": { "expr": "home_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [
+                  [56.25, 43.75],
+                  [53.54, 43.75],
+                  [53.54, 59.69],
+                  [40.83, 59.69],
+                  [40.83, 61.25]
+                ],
+                "class": "fe",
+                "style": { "stroke_width": 2 },
+                "hidden": { "expr": "home_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [
+                  [56.25, 43.75],
+                  [53.54, 43.75],
+                  [53.54, 59.69],
+                  [40.83, 59.69],
+                  [40.83, 61.25]
+                ],
+                "class": "fc",
+                "style": { "stroke_width": 7 },
+                "hidden": { "expr": "(home_kw < 2) + (home_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [
+                  [56.25, 43.75],
+                  [53.54, 43.75],
+                  [53.54, 59.69],
+                  [40.83, 59.69],
+                  [40.83, 61.25]
+                ],
+                "class": "fe",
+                "style": { "stroke_width": 4 },
+                "hidden": { "expr": "(home_kw < 2) + (home_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [
+                  [56.25, 43.75],
+                  [53.54, 43.75],
+                  [53.54, 59.69],
+                  [40.83, 59.69],
+                  [40.83, 61.25]
+                ],
+                "class": "fc",
+                "style": { "stroke_width": 10 },
+                "hidden": { "expr": "home_kw < 6" }
+              },
+              {
+                "type": "line",
+                "points": [
+                  [56.25, 43.75],
+                  [53.54, 43.75],
+                  [53.54, 59.69],
+                  [40.83, 59.69],
+                  [40.83, 61.25]
+                ],
+                "class": "fe",
+                "style": { "stroke_width": 7 },
+                "hidden": { "expr": "home_kw < 6" }
+              },
+              {
+                "type": "polygon",
+                "points": [[40.83, 63.75], [39.58, 60.31], [42.08, 60.31]],
+                "class": "he"
+              }
+            ],
+            "hidden": { "expr": "home_kw < 0.05" }
+          },
+          {
+            "type": "shapes",
+            "id": "f_bat",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [[64.79, 45], [64.79, 71.88], [64.58, 71.88]],
+                "class": "fc",
+                "style": { "stroke_width": 5 },
+                "hidden": { "expr": "bat_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[64.79, 45], [64.79, 71.88], [64.58, 71.88]],
+                "class": "fe",
+                "style": { "stroke_width": 2 },
+                "hidden": { "expr": "bat_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[64.79, 45], [64.79, 71.88], [64.58, 71.88]],
+                "class": "fc",
+                "style": { "stroke_width": 7 },
+                "hidden": { "expr": "(bat_kw < 2) + (bat_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[64.79, 45], [64.79, 71.88], [64.58, 71.88]],
+                "class": "fe",
+                "style": { "stroke_width": 4 },
+                "hidden": { "expr": "(bat_kw < 2) + (bat_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[64.79, 45], [64.79, 71.88], [64.58, 71.88]],
+                "class": "fc",
+                "style": { "stroke_width": 10 },
+                "hidden": { "expr": "bat_kw < 6" }
+              },
+              {
+                "type": "line",
+                "points": [[64.79, 45], [64.79, 71.88], [64.58, 71.88]],
+                "class": "fe",
+                "style": { "stroke_width": 7 },
+                "hidden": { "expr": "bat_kw < 6" }
+              },
+              {
+                "type": "polygon",
+                "points": [[63.33, 71.88], [65.62, 70], [65.62, 73.75]],
+                "class": "he",
+                "hidden": { "$": "bat_dir", "ne": 1 }
+              },
+              {
+                "type": "polygon",
+                "points": [[64.79, 45], [63.54, 48.44], [66.04, 48.44]],
+                "class": "he",
+                "hidden": { "$": "bat_dir", "eq": 1 }
+              }
+            ],
+            "hidden": { "expr": "bat_kw < 0.05" }
+          },
+          {
+            "type": "shapes",
+            "id": "f_grid",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [[9.58, 36.25], [20, 45.62]],
+                "class": "fc",
+                "style": { "stroke_width": 5 },
+                "hidden": { "expr": "grid_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[9.58, 36.25], [20, 45.62]],
+                "class": "fe",
+                "style": { "stroke_width": 2 },
+                "hidden": { "expr": "grid_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[9.58, 36.25], [20, 45.62]],
+                "class": "fc",
+                "style": { "stroke_width": 7 },
+                "hidden": { "expr": "(grid_kw < 2) + (grid_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[9.58, 36.25], [20, 45.62]],
+                "class": "fe",
+                "style": { "stroke_width": 4 },
+                "hidden": { "expr": "(grid_kw < 2) + (grid_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[9.58, 36.25], [20, 45.62]],
+                "class": "fc",
+                "style": { "stroke_width": 10 },
+                "hidden": { "expr": "grid_kw < 6" }
+              },
+              {
+                "type": "line",
+                "points": [[9.58, 36.25], [20, 45.62]],
+                "class": "fe",
+                "style": { "stroke_width": 7 },
+                "hidden": { "expr": "grid_kw < 6" }
+              },
+              {
+                "type": "polygon",
+                "points": [[21.67, 47.19], [19.38, 45.31], [19.38, 49.06]],
+                "class": "he",
+                "hidden": { "$": "grid_dir", "ne": 1 }
+              },
+              {
+                "type": "polygon",
+                "points": [[8.33, 35.31], [10.62, 33.44], [10.62, 37.19]],
+                "class": "he",
+                "hidden": { "$": "grid_dir", "eq": 1 }
+              }
+            ],
+            "hidden": { "expr": "grid_kw < 0.05" }
+          },
+          {
+            "type": "shapes",
+            "id": "f_ev",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [[64.17, 38.75], [71.25, 38.75], [71.25, 58.12]],
+                "class": "fc",
+                "style": { "stroke_width": 5 },
+                "hidden": { "expr": "ev_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[64.17, 38.75], [71.25, 38.75], [71.25, 58.12]],
+                "class": "fe",
+                "style": { "stroke_width": 2 },
+                "hidden": { "expr": "ev_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[64.17, 38.75], [71.25, 38.75], [71.25, 58.12]],
+                "class": "fc",
+                "style": { "stroke_width": 7 },
+                "hidden": { "expr": "(ev_kw < 2) + (ev_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[64.17, 38.75], [71.25, 38.75], [71.25, 58.12]],
+                "class": "fe",
+                "style": { "stroke_width": 4 },
+                "hidden": { "expr": "(ev_kw < 2) + (ev_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[64.17, 38.75], [71.25, 38.75], [71.25, 58.12]],
+                "class": "fc",
+                "style": { "stroke_width": 10 },
+                "hidden": { "expr": "ev_kw < 6" }
+              },
+              {
+                "type": "line",
+                "points": [[64.17, 38.75], [71.25, 38.75], [71.25, 58.12]],
+                "class": "fe",
+                "style": { "stroke_width": 7 },
+                "hidden": { "expr": "ev_kw < 6" }
+              },
+              {
+                "type": "polygon",
+                "points": [[71.25, 60.62], [70, 57.19], [72.5, 57.19]],
+                "class": "he"
+              }
+            ],
+            "hidden": { "expr": "ev_present * ev_plugged * ev_kw < 0.05" }
+          },
+          {
+            "type": "shapes",
+            "id": "f_car",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [[71.25, 72.5], [71.25, 78.75], [78.75, 78.75]],
+                "class": "fc",
+                "style": { "stroke_width": 5 },
+                "hidden": { "expr": "ev_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[71.25, 72.5], [71.25, 78.75], [78.75, 78.75]],
+                "class": "fe",
+                "style": { "stroke_width": 2 },
+                "hidden": { "expr": "ev_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[71.25, 72.5], [71.25, 78.75], [78.75, 78.75]],
+                "class": "fc",
+                "style": { "stroke_width": 7 },
+                "hidden": { "expr": "(ev_kw < 2) + (ev_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[71.25, 72.5], [71.25, 78.75], [78.75, 78.75]],
+                "class": "fe",
+                "style": { "stroke_width": 4 },
+                "hidden": { "expr": "(ev_kw < 2) + (ev_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[71.25, 72.5], [71.25, 78.75], [78.75, 78.75]],
+                "class": "fc",
+                "style": { "stroke_width": 10 },
+                "hidden": { "expr": "ev_kw < 6" }
+              },
+              {
+                "type": "line",
+                "points": [[71.25, 72.5], [71.25, 78.75], [78.75, 78.75]],
+                "class": "fe",
+                "style": { "stroke_width": 7 },
+                "hidden": { "expr": "ev_kw < 6" }
+              },
+              {
+                "type": "polygon",
+                "points": [[80.42, 78.75], [78.12, 76.88], [78.12, 80.62]],
+                "class": "he"
+              }
+            ],
+            "hidden": { "expr": "ev_present * ev_plugged * ev_kw < 0.05" }
+          },
+          {
+            "type": "shapes",
+            "id": "cable",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [[71.25, 72.5], [71.25, 78.75], [80.42, 78.75]],
+                "style": { "stroke_color": "fg", "stroke_width": 2 }
+              }
+            ],
+            "hidden": { "expr": "ev_present * ev_plugged * (ev_kw < 0.05) < 1" }
+          },
+          {
+            "type": "box",
+            "at": [89.58, 77.81],
+            "width": "18%",
+            "height": "12%",
+            "id": "bay",
+            "hidden": { "$": "ev_present", "eq": 1 },
+            "style": { "border_color": "muted", "border_width": 1, "background_opacity": 0 }
+          },
+          {
+            "type": "label",
+            "class": "name",
+            "text": "No car",
+            "at": [89.58, 77.81],
+            "id": "nocar",
+            "hidden": { "$": "ev_present", "eq": 1 }
+          },
+          {
+            "type": "col",
+            "at": [52.92, 22.5],
+            "align": "center",
+            "gap": 0,
+            "children": [
+              {
+                "type": "row",
+                "gap": 2,
+                "align": "end",
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "pv",
+                    "class": "val",
+                    "text": { "$": "pv_kw", "min": 0, "max": 99.9, "step": 0.1 }
+                  },
+                  { "type": "label", "class": "unit", "text": "kW" }
+                ],
+                "padding": 0
+              },
+              { "type": "label", "class": "name", "text": "Solar" }
+            ],
+            "class": "plate"
+          },
+          {
+            "type": "col",
+            "at": [73.33, 32.5],
+            "align": "center",
+            "gap": 0,
+            "children": [
+              {
+                "type": "row",
+                "gap": 2,
+                "align": "end",
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "inv",
+                    "class": "val",
+                    "text": { "$": "inv_kw", "min": 0, "max": 99.9, "step": 0.1 }
+                  },
+                  { "type": "label", "class": "unit", "text": "kW" }
+                ],
+                "padding": 0
+              },
+              { "type": "label", "class": "name", "text": "Inverter" }
+            ],
+            "class": "plate"
+          },
+          {
+            "type": "col",
+            "at": [60.42, 53.75],
+            "align": "center",
+            "gap": 0,
+            "children": [
+              {
+                "type": "row",
+                "gap": 2,
+                "align": "end",
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "batp",
+                    "class": "val",
+                    "text": { "$": "bat_pct", "min": 0, "max": 100, "step": 1 }
+                  },
+                  { "type": "label", "class": "unit", "text": "%" }
+                ],
+                "padding": 0
+              },
+              {
+                "type": "row",
+                "gap": 2,
+                "align": "end",
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "batk",
+                    "class": "val",
+                    "text": { "$": "bat_kw", "min": 0, "max": 99.9, "step": 0.1 }
+                  },
+                  { "type": "label", "class": "unit", "text": "kW" }
+                ],
+                "padding": 0
+              },
+              { "type": "label", "class": "name", "text": "Battery" }
+            ],
+            "padding": 0
+          },
+          {
+            "type": "col",
+            "at": [32.92, 73.75],
+            "align": "center",
+            "gap": 0,
+            "children": [
+              {
+                "type": "row",
+                "gap": 2,
+                "align": "end",
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "home",
+                    "class": "val",
+                    "text": { "$": "home_kw", "min": 0, "max": 99.9, "step": 0.1 }
+                  },
+                  { "type": "label", "class": "unit", "text": "kW" }
+                ],
+                "padding": 0
+              },
+              { "type": "label", "class": "name", "text": "Home" }
+            ],
+            "padding": 0
+          },
+          {
+            "type": "col",
+            "at": [5.42, 90.62],
+            "align": "center",
+            "gap": 0,
+            "children": [{ "type": "label", "class": "name", "text": "Grid" }],
+            "class": "plate"
+          },
+          {
+            "type": "col",
+            "at": [88.33, 63.75],
+            "align": "center",
+            "gap": 0,
+            "children": [
+              {
+                "type": "row",
+                "gap": 6,
+                "align": "end",
+                "children": [
+                  {
+                    "type": "row",
+                    "id": "ev_l1",
+                    "gap": 2,
+                    "align": "end",
+                    "hidden": { "expr": "ev_present * ev_plugged * ev_kw < 0.05" },
+                    "children": [
+                      {
+                        "type": "label",
+                        "id": "evkw",
+                        "class": "val",
+                        "text": { "$": "ev_kw", "min": 0, "max": 22, "step": 0.1 }
+                      },
+                      { "type": "label", "class": "unit", "text": "kW" }
+                    ],
+                    "padding": 0
+                  },
+                  {
+                    "type": "row",
+                    "id": "ev_l2",
+                    "gap": 2,
+                    "align": "end",
+                    "hidden": { "$": "ev_present", "eq": 0 },
+                    "children": [
+                      {
+                        "type": "label",
+                        "id": "evsoc",
+                        "class": "val",
+                        "text": { "$": "ev_soc", "min": 0, "max": 100, "step": 1 }
+                      },
+                      { "type": "label", "class": "unit", "text": "%" }
+                    ],
+                    "padding": 0
+                  }
+                ],
+                "padding": 0
+              },
+              {
+                "type": "label",
+                "class": "name",
+                "text": "Charging",
+                "id": "ev_chg",
+                "hidden": { "expr": "ev_present * ev_plugged * ev_kw < 0.05" }
+              },
+              {
+                "type": "label",
+                "class": "name",
+                "text": "Plugged in",
+                "id": "ev_idle",
+                "hidden": { "expr": "ev_present * ev_plugged * (ev_kw < 0.05) < 1" }
+              },
+              {
+                "type": "label",
+                "class": "name",
+                "text": "Not plugged",
+                "id": "ev_unpl",
+                "hidden": { "expr": "ev_present * (ev_plugged < 1) < 1" }
+              }
+            ],
+            "padding": 0
+          },
+          {
+            "type": "box",
+            "id": "hero_e",
+            "at": [69.79, 7.81],
+            "width": "59%",
+            "height": "15%",
+            "class": ["hero", { "$": "grid_dir", "eq": 1, "then": "hero_bad" }],
+            "hidden": { "$": "view", "ne": 0 },
+            "children": [
+              {
+                "type": "row",
+                "at": [50, 50],
+                "width": "94%",
+                "height": "fill",
+                "padding": 0,
+                "justify": "space_between",
+                "align": "center",
+                "children": [
+                  {
+                    "type": "col",
+                    "align": "start",
+                    "gap": 0,
+                    "children": [
+                      {
+                        "type": "label",
+                        "class": { "$": "grid_dir", "eq": 1, "then": "hw_bad", "else": "hw_ok" },
+                        "text": {
+                          "$": "grid_dir",
+                          "eq": 1,
+                          "then": "Importing",
+                          "else": "Exporting"
+                        },
+                        "id": "hero_word"
+                      },
+                      {
+                        "type": "label",
+                        "text": {
+                          "$": "grid_dir",
+                          "eq": 1,
+                          "then": "from the grid",
+                          "else": "to the grid"
+                        },
+                        "id": "hero_sub",
+                        "style": { "font": "caption", "color": "fg" }
+                      }
+                    ],
+                    "padding": 0
+                  },
+                  {
+                    "type": "row",
+                    "gap": 3,
+                    "align": "end",
+                    "children": [
+                      {
+                        "type": "label",
+                        "id": "grid",
+                        "class": { "$": "grid_dir", "eq": 1, "then": "hn_bad", "else": "hn_ok" },
+                        "text": { "$": "grid_kw", "min": 0, "max": 99.9, "step": 0.1 }
+                      },
+                      {
+                        "type": "label",
+                        "class": { "$": "grid_dir", "eq": 1, "then": "hu_bad", "else": "hu_ok" },
+                        "text": "kW",
+                        "id": "hero_kw"
+                      }
+                    ],
+                    "padding": 0
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "id": "heat",
+        "at": [50, 50],
+        "width": "100%",
+        "height": "100%",
+        "hidden": { "$": "view", "ne": 1 },
+        "children": [
+          {
+            "type": "shapes",
+            "id": "f_z2",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [[14.58, 73.12], [14.58, 48.12], [21.67, 48.12]],
+                "class": "fc",
+                "style": { "stroke_width": 5 },
+                "hidden": { "expr": "hp_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[14.58, 73.12], [14.58, 48.12], [21.67, 48.12]],
+                "class": "fh",
+                "style": { "stroke_width": 2 },
+                "hidden": { "expr": "hp_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[14.58, 73.12], [14.58, 48.12], [21.67, 48.12]],
+                "class": "fc",
+                "style": { "stroke_width": 7 },
+                "hidden": { "expr": "(hp_kw < 2) + (hp_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[14.58, 73.12], [14.58, 48.12], [21.67, 48.12]],
+                "class": "fh",
+                "style": { "stroke_width": 4 },
+                "hidden": { "expr": "(hp_kw < 2) + (hp_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[14.58, 73.12], [14.58, 48.12], [21.67, 48.12]],
+                "class": "fc",
+                "style": { "stroke_width": 10 },
+                "hidden": { "expr": "hp_kw < 6" }
+              },
+              {
+                "type": "line",
+                "points": [[14.58, 73.12], [14.58, 48.12], [21.67, 48.12]],
+                "class": "fh",
+                "style": { "stroke_width": 7 },
+                "hidden": { "expr": "hp_kw < 6" }
+              },
+              {
+                "type": "polygon",
+                "points": [[23.33, 48.12], [21.04, 46.25], [21.04, 50]],
+                "class": "hh"
+              }
+            ],
+            "hidden": { "expr": "hp_on * z2_on < 1" }
+          },
+          {
+            "type": "shapes",
+            "id": "f_z1",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [[18.75, 78.75], [21.67, 78.75]],
+                "class": "fc",
+                "style": { "stroke_width": 5 },
+                "hidden": { "expr": "hp_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[18.75, 78.75], [21.67, 78.75]],
+                "class": "fh",
+                "style": { "stroke_width": 2 },
+                "hidden": { "expr": "hp_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[18.75, 78.75], [21.67, 78.75]],
+                "class": "fc",
+                "style": { "stroke_width": 7 },
+                "hidden": { "expr": "(hp_kw < 2) + (hp_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[18.75, 78.75], [21.67, 78.75]],
+                "class": "fh",
+                "style": { "stroke_width": 4 },
+                "hidden": { "expr": "(hp_kw < 2) + (hp_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[18.75, 78.75], [21.67, 78.75]],
+                "class": "fc",
+                "style": { "stroke_width": 10 },
+                "hidden": { "expr": "hp_kw < 6" }
+              },
+              {
+                "type": "line",
+                "points": [[18.75, 78.75], [21.67, 78.75]],
+                "class": "fh",
+                "style": { "stroke_width": 7 },
+                "hidden": { "expr": "hp_kw < 6" }
+              },
+              {
+                "type": "polygon",
+                "points": [[23.33, 78.75], [21.04, 76.88], [21.04, 80.62]],
+                "class": "hh"
+              }
+            ],
+            "hidden": { "expr": "hp_on * z1_on < 1" }
+          },
+          {
+            "type": "shapes",
+            "id": "f_dhw",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [[14.58, 85], [14.58, 87.5], [49.79, 87.5], [49.79, 85.62]],
+                "class": "fc",
+                "style": { "stroke_width": 5 },
+                "hidden": { "expr": "hp_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[14.58, 85], [14.58, 87.5], [49.79, 87.5], [49.79, 85.62]],
+                "class": "fh",
+                "style": { "stroke_width": 2 },
+                "hidden": { "expr": "hp_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[14.58, 85], [14.58, 87.5], [49.79, 87.5], [49.79, 85.62]],
+                "class": "fc",
+                "style": { "stroke_width": 7 },
+                "hidden": { "expr": "(hp_kw < 2) + (hp_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[14.58, 85], [14.58, 87.5], [49.79, 87.5], [49.79, 85.62]],
+                "class": "fh",
+                "style": { "stroke_width": 4 },
+                "hidden": { "expr": "(hp_kw < 2) + (hp_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[14.58, 85], [14.58, 87.5], [49.79, 87.5], [49.79, 85.62]],
+                "class": "fc",
+                "style": { "stroke_width": 10 },
+                "hidden": { "expr": "hp_kw < 6" }
+              },
+              {
+                "type": "line",
+                "points": [[14.58, 85], [14.58, 87.5], [49.79, 87.5], [49.79, 85.62]],
+                "class": "fh",
+                "style": { "stroke_width": 7 },
+                "hidden": { "expr": "hp_kw < 6" }
+              },
+              {
+                "type": "polygon",
+                "points": [[49.79, 83.12], [48.54, 86.56], [51.04, 86.56]],
+                "class": "hh"
+              }
+            ],
+            "hidden": { "expr": "hp_on * dhw_on < 1" }
+          },
+          {
+            "type": "col",
+            "at": [14.58, 93.12],
+            "align": "center",
+            "gap": 0,
+            "children": [
+              {
+                "type": "row",
+                "gap": 2,
+                "align": "end",
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "hp",
+                    "class": "val",
+                    "text": { "$": "hp_kw", "min": 0, "max": 99.9, "step": 0.1 }
+                  },
+                  { "type": "label", "class": "unit", "text": "kW" }
+                ],
+                "padding": 0
+              },
+              { "type": "label", "class": "name", "text": "Heat pump" }
+            ],
+            "class": "plate"
+          },
+          {
+            "type": "col",
+            "at": [42.92, 93.12],
+            "align": "center",
+            "gap": 0,
+            "children": [
+              {
+                "type": "row",
+                "gap": 2,
+                "align": "end",
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "dhw",
+                    "class": "val",
+                    "text": { "$": "dhw_t", "min": 0, "max": 99, "step": 1 }
+                  },
+                  { "type": "label", "class": "unit", "text": "°C" }
+                ],
+                "padding": 0
+              },
+              { "type": "label", "class": "name", "text": "Hot water" }
+            ],
+            "class": "plate"
+          },
+          {
+            "type": "col",
+            "at": [37.5, 48.12],
+            "align": "center",
+            "gap": 0,
+            "children": [
+              {
+                "type": "row",
+                "gap": 4,
+                "align": "end",
+                "children": [
+                  { "type": "label", "class": "zcap", "text": "ZONE 2" },
+                  {
+                    "type": "label",
+                    "class": "unit",
+                    "text": { "$": "z2_on", "eq": 1, "then": "heating", "else": "idle" },
+                    "id": "z2st"
+                  }
+                ],
+                "padding": 0
+              },
+              {
+                "type": "row",
+                "gap": 2,
+                "align": "end",
+                "children": [
+                  { "type": "label", "class": "name", "text": "set" },
+                  {
+                    "type": "label",
+                    "id": "z2sp",
+                    "class": "val",
+                    "text": { "$": "z2_sp", "min": 5, "max": 35, "step": 0.1 }
+                  },
+                  { "type": "label", "class": "unit", "text": "°C" }
+                ],
+                "padding": 0
+              }
+            ],
+            "padding": 0
+          },
+          {
+            "type": "col",
+            "at": [34.58, 72.5],
+            "align": "center",
+            "gap": 0,
+            "children": [
+              {
+                "type": "row",
+                "gap": 4,
+                "align": "end",
+                "children": [
+                  { "type": "label", "class": "zcap", "text": "ZONE 1" },
+                  {
+                    "type": "label",
+                    "class": "unit",
+                    "text": { "$": "z1_on", "eq": 1, "then": "heating", "else": "idle" },
+                    "id": "z1st"
+                  }
+                ],
+                "padding": 0
+              },
+              {
+                "type": "row",
+                "gap": 2,
+                "align": "end",
+                "children": [
+                  { "type": "label", "class": "name", "text": "set" },
+                  {
+                    "type": "label",
+                    "id": "z1sp",
+                    "class": "val",
+                    "text": { "$": "z1_sp", "min": 5, "max": 35, "step": 0.1 }
+                  },
+                  { "type": "label", "class": "unit", "text": "°C" }
+                ],
+                "padding": 0
+              }
+            ],
+            "padding": 0
+          },
+          {
+            "type": "box",
+            "id": "hero_h",
+            "at": [69.79, 7.81],
+            "width": "59%",
+            "height": "15%",
+            "hidden": { "$": "view", "ne": 1 },
+            "children": [
+              {
+                "type": "row",
+                "at": [50, 50],
+                "width": "98%",
+                "height": "fill",
+                "padding": 0,
+                "justify": "space_between",
+                "align": "center",
+                "children": [
+                  {
+                    "type": "row",
+                    "gap": 1,
+                    "align": "center",
+                    "children": [
+                      {
+                        "type": "col",
+                        "align": "center",
+                        "gap": 0,
+                        "children": [
+                          { "type": "label", "class": "zcap", "text": "ZONE" },
+                          { "type": "label", "class": "zno", "text": "1" }
+                        ],
+                        "padding": 0
+                      },
+                      {
+                        "type": "label",
+                        "id": "z1t",
+                        "class": "hnum",
+                        "text": { "$": "z1_t", "min": 0, "max": 99.9, "step": 0.1 }
+                      },
+                      { "type": "label", "class": "deg", "text": "°" }
+                    ],
+                    "padding": 0
+                  },
+                  {
+                    "type": "shapes",
+                    "id": "hsep",
+                    "width": 10,
+                    "height": 36,
+                    "children": [
+                      {
+                        "type": "polygon",
+                        "class": "f_heat",
+                        "points": [
+                          [60, 0],
+                          [10, 55],
+                          [45, 55],
+                          [30, 100],
+                          [95, 40],
+                          [60, 40],
+                          [90, 0]
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "row",
+                    "gap": 1,
+                    "align": "center",
+                    "children": [
+                      {
+                        "type": "col",
+                        "align": "center",
+                        "gap": 0,
+                        "children": [
+                          { "type": "label", "class": "zcap", "text": "ZONE" },
+                          { "type": "label", "class": "zno", "text": "2" }
+                        ],
+                        "padding": 0
+                      },
+                      {
+                        "type": "label",
+                        "id": "z2t",
+                        "class": "hnum",
+                        "text": { "$": "z2_t", "min": 0, "max": 99.9, "step": 0.1 }
+                      },
+                      { "type": "label", "class": "deg", "text": "°" }
+                    ],
+                    "padding": 0
+                  }
+                ]
+              }
+            ],
+            "style": { "background_color": "bg", "border_width": 2, "border_color": "heat" }
+          }
+        ]
+      }
+    ]
+  }
+}

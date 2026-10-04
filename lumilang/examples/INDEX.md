@@ -309,3 +309,42 @@ On the docs site's own page, `?page=ha`, grouped by `docs/src/groups.js`'s
 - `ha_widgets_settings/` — the settings screen: a slider, a switch, a
   stepper, text rows and a restart that asks for a second tap, two keys in
   one place each hidden by the other's condition.
+
+## Art
+
+Documents drawn after a painter or a genre rather than to fit a board; the docs site
+shows them on a page of their own. Each house draws the same energy and
+heat-pump home against the same keys and five readings (`_art.py`), with a
+local `view` key switching its two screens; each `generate.py` is its
+painter's own builder.
+
+- `mondrian_house/` — a De Stijl grid: devices as flat colour cells between
+  black bars, readings in white cells, dashed flows along the bars.
+- `picasso_house/` — cubist planes seen from several sides, each device
+  drawn vivid over a quiet silhouette in its own view.
+- `lichtenstein_house/` — a comic panel: black-outlined primaries, speech
+  bubble readings, a sky of Ben-Day dots as hundreds of boxes in shapes groups.
+- `hokusai_house/` — a woodblock print: the Great Wave, Fuji and banded
+  clouds in Prussian blue on cream paper, readings in cartouches.
+- `monet_house/` — an impression: haze, willow and water-lily pond as
+  hundreds of seeded dabs, the house reflected in the water.
+- `vangogh_house/` — the Starry Night over the Yellow House: swirls as lines,
+  flows whose stroke thickens with their power.
+- `hundertwasser_house/` — no straight lines: patchwork facade, onion domes,
+  trees growing from the roof.
+- `dali_house/` — a surreal plain: the array on stilts, the transformer on
+  long legs, long shadows from a low sun.
+- `klimt_house/` — Klimt: gold-leaf facade of ornaments, a tree of life for the grid.
+- `kandinsky_house/` — Kandinsky: circles, triangles and dotted flow lines that thicken with power.
+- `matisse_house/` — Matisse: paper cut-outs in flat colour, flows as thick black strokes.
+- `escher_house/` — Escher: a tessellated grey print with an impossible-triangle inverter.
+- `warhol_house/` — Warhol: a four-panel screen print in clashing colour.
+- `magritte_house/` — Magritte: a night street under a day sky, floating bowler hats.
+- `haring_house/` — Haring: dancing outlined figures on flat colour.
+- `kusama_house/` — Kusama: polka dots over every surface.
+- `hopper_house/` — Hopper: a late-afternoon street, a figure at a lit window.
+- `mucha_house/` — Mucha: Art Nouveau halo, tendrils and mosaic border.
+- `blackmetal_house/` — black metal: white line art on black with a spiky band logo.
+- `thrash_house/` — thrash metal: a sunset, a skull mascot and flames.
+- `doom_house/` — doom metal: a setting sun, a hooded figure and dripping slime.
+- `neon_house/` — Japanese neon: a night street, every flow a neon tube.

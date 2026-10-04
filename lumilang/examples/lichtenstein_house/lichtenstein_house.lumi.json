@@ -1,0 +1,2371 @@
+{
+  "lumilang": 1,
+  "id": "lichtenstein_house",
+  "classes": {
+    "p_red": { "fill_color": "#E2231A", "stroke_color": "#111111", "stroke_width": 3 },
+    "p_yel": { "fill_color": "#FFD91A", "stroke_color": "#111111", "stroke_width": 3 },
+    "p_blue": { "fill_color": "#1C4FB5", "stroke_color": "#111111", "stroke_width": 3 },
+    "p_wht": { "fill_color": "#FFFFFF", "stroke_color": "#111111", "stroke_width": 3 },
+    "p_blk": { "fill_color": "#111111", "stroke_color": "#111111", "stroke_width": 1 },
+    "p_sil": { "fill_color": "#ECE6D8", "stroke_color": "#CFC6B2", "stroke_width": 2 },
+    "p_hot": { "fill_color": "#E2231A", "stroke_color": "#111111", "stroke_width": 2 },
+    "l_ink": { "stroke_color": "#111111", "stroke_width": 3 },
+    "l_ink2": { "stroke_color": "#111111", "stroke_width": 2 },
+    "l_wht": { "stroke_color": "#FFFFFF", "stroke_width": 3 },
+    "l_sil": { "stroke_color": "#CFC6B2", "stroke_width": 3 },
+    "l_yel": { "stroke_color": "#FFD91A", "stroke_width": 5 },
+    "eo": {
+      "stroke_color": "#111111",
+      "stroke_width": 11,
+      "when": { "wide": { "stroke_width": 15 } }
+    },
+    "eo_t": { "stroke_width": 7, "when": { "wide": { "stroke_width": 9 } } },
+    "eo_k": { "stroke_width": 16, "when": { "wide": { "stroke_width": 22 } } },
+    "ei": {
+      "stroke_color": "#FFD91A",
+      "stroke_width": 6,
+      "when": { "wide": { "stroke_width": 9 } }
+    },
+    "ei_t": { "stroke_width": 3, "when": { "wide": { "stroke_width": 4 } } },
+    "ei_k": { "stroke_width": 11, "when": { "wide": { "stroke_width": 16 } } },
+    "ho": {
+      "stroke_color": "#111111",
+      "stroke_width": 11,
+      "when": { "wide": { "stroke_width": 15 } }
+    },
+    "ho_t": { "stroke_width": 7, "when": { "wide": { "stroke_width": 9 } } },
+    "ho_k": { "stroke_width": 16, "when": { "wide": { "stroke_width": 22 } } },
+    "hi": {
+      "stroke_color": "#E2231A",
+      "stroke_width": 6,
+      "when": { "wide": { "stroke_width": 9 } }
+    },
+    "hi_t": { "stroke_width": 3, "when": { "wide": { "stroke_width": 4 } } },
+    "hi_k": { "stroke_width": 11, "when": { "wide": { "stroke_width": 16 } } },
+    "ae_t": { "width": 13, "height": 13, "when": { "wide": { "width": 18, "height": 18 } } },
+    "ae_k": { "width": 24, "height": 24, "when": { "wide": { "width": 34, "height": 34 } } },
+    "ae": {
+      "width": 18,
+      "height": 18,
+      "fill_color": "#FFD91A",
+      "stroke_color": "#111111",
+      "stroke_width": 2,
+      "when": { "wide": { "width": 26, "height": 26 } }
+    },
+    "ah_t": { "width": 13, "height": 13, "when": { "wide": { "width": 18, "height": 18 } } },
+    "ah_k": { "width": 24, "height": 24, "when": { "wide": { "width": 34, "height": 34 } } },
+    "ah": {
+      "width": 18,
+      "height": 18,
+      "fill_color": "#E2231A",
+      "stroke_color": "#111111",
+      "stroke_width": 2,
+      "when": { "wide": { "width": 24, "height": 24 } }
+    },
+    "d_sky": {
+      "width": 5,
+      "height": 5,
+      "border_radius": 5,
+      "background_color": "#86BCEA",
+      "when": { "wide": { "width": 7, "height": 7 } }
+    },
+    "d_red": {
+      "width": 4,
+      "height": 4,
+      "border_radius": 4,
+      "background_color": "#B0140E",
+      "when": { "wide": { "width": 6, "height": 6 } }
+    },
+    "d_wht": {
+      "width": 4,
+      "height": 4,
+      "border_radius": 4,
+      "background_color": "#FFFFFF",
+      "when": { "wide": { "width": 6, "height": 6 } }
+    },
+    "d_blue": {
+      "width": 4,
+      "height": 4,
+      "border_radius": 4,
+      "background_color": "#0E2F75",
+      "when": { "wide": { "width": 6, "height": 6 } }
+    },
+    "d_pink": {
+      "width": 5,
+      "height": 5,
+      "border_radius": 5,
+      "background_color": "#F6A6A0",
+      "when": { "wide": { "width": 7, "height": 7 } }
+    },
+    "wheel": {
+      "width": 16,
+      "height": 16,
+      "border_radius": 16,
+      "background_color": "#111111",
+      "when": { "wide": { "width": 26, "height": 26 } }
+    },
+    "hub": {
+      "width": 6,
+      "height": 6,
+      "border_radius": 6,
+      "background_color": "#FFFFFF",
+      "when": { "wide": { "width": 10, "height": 10 } }
+    },
+    "wheel_s": {
+      "width": 16,
+      "height": 16,
+      "border_radius": 16,
+      "background_color": "#CFC6B2",
+      "when": { "wide": { "width": 26, "height": 26 } }
+    },
+    "led": {
+      "width": 6,
+      "height": 6,
+      "border_radius": 6,
+      "background_color": "#138A36",
+      "when": { "wide": { "width": 9, "height": 9 } }
+    },
+    "led_on": { "background_color": "#FFD91A" },
+    "bal": {
+      "background_color": "#FFFFFF",
+      "border_color": "#111111",
+      "border_width": 2,
+      "border_radius": 8,
+      "padding": 3
+    },
+    "val": { "font": "body", "color": "#111111", "text_align": "end" },
+    "unit": { "font": "caption", "color": "#111111" },
+    "tab": {
+      "background_color": "#FFFFFF",
+      "border_color": "#111111",
+      "border_width": 2,
+      "color": "#111111",
+      "font": "label",
+      "padding": "1mm",
+      "when": { "wide": { "font": "body" } },
+      "border_radius": 0,
+      "while": [{ "state": "pressed", "background_color": "#E2231A", "color": "#FFFFFF" }]
+    },
+    "tab_on": { "background_color": "#FFD91A", "border_width": 4 },
+    "tabt": { "color": "#111111", "font": "label", "when": { "wide": { "font": "body" } } }
+  },
+  "root": {
+    "type": "col",
+    "id": "page",
+    "width": "fill",
+    "height": "fill",
+    "padding": "1mm",
+    "gap": "1mm",
+    "style": { "background_color": "#FFFDF4" },
+    "children": [
+      {
+        "type": "row",
+        "id": "header",
+        "width": "fill",
+        "height": 76,
+        "gap": "2mm",
+        "align": "center",
+        "padding": "1mm",
+        "children": [
+          {
+            "type": "row",
+            "id": "tab_e",
+            "height": "8mm",
+            "width": "12mm",
+            "when": { "wide": { "width": "17mm" } },
+            "align": "center",
+            "justify": "center",
+            "class": ["tab", { "$": "view", "eq": 0, "then": "tab_on" }],
+            "on": { "tap": { "set": { "view": 0 } } },
+            "children": [{ "type": "label", "text": "Energy", "class": "tabt" }]
+          },
+          {
+            "type": "row",
+            "id": "tab_h",
+            "height": "8mm",
+            "width": "18mm",
+            "when": { "wide": { "width": "23mm" } },
+            "align": "center",
+            "justify": "center",
+            "class": ["tab", { "$": "view", "eq": 1, "then": "tab_on" }],
+            "on": { "tap": { "set": { "view": 1 } } },
+            "children": [{ "type": "label", "text": "Heat pump", "class": "tabt" }]
+          },
+          {
+            "type": "box",
+            "id": "hero",
+            "width": "fill",
+            "height": "fill",
+            "children": [
+              {
+                "type": "box",
+                "id": "hero_e",
+                "width": "100%",
+                "height": "100%",
+                "hidden": { "$": "view", "ne": 0 },
+                "children": [
+                  {
+                    "type": "shapes",
+                    "id": "burst",
+                    "width": "100%",
+                    "height": "100%",
+                    "at": [50, 50],
+                    "hidden": { "$": "grid_dir", "lt": 1 },
+                    "children": [
+                      {
+                        "type": "polygon",
+                        "at": [50, 50],
+                        "width": "100%",
+                        "height": "100%",
+                        "class": "p_yel",
+                        "points": [
+                          [2, 50],
+                          [10, 8],
+                          [24, 30],
+                          [38, 0],
+                          [50, 24],
+                          [64, 2],
+                          [74, 26],
+                          [92, 6],
+                          [88, 36],
+                          [100, 50],
+                          [88, 64],
+                          [94, 96],
+                          [72, 76],
+                          [50, 100],
+                          [30, 76],
+                          [8, 92]
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "box",
+                    "id": "hero_eb",
+                    "width": "fill",
+                    "height": "fill",
+                    "children": [
+                      {
+                        "type": "row",
+                        "id": "imp",
+                        "gap": 4,
+                        "align": "center",
+                        "hidden": { "$": "grid_dir", "lt": 1 },
+                        "children": [
+                          {
+                            "type": "col",
+                            "gap": 0,
+                            "align": "end",
+                            "children": [
+                              {
+                                "type": "label",
+                                "text": "Importing",
+                                "style": { "font": "title", "color": "#E2231A" }
+                              },
+                              {
+                                "type": "label",
+                                "text": "from the grid",
+                                "style": { "font": "caption", "color": "#111111" }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "label",
+                            "id": "imp_v",
+                            "text": { "$": "grid_kw", "min": 0, "max": 99.9, "step": 0.1 },
+                            "style": { "font": "numeral", "color": "#E2231A", "text_align": "end" }
+                          },
+                          {
+                            "type": "label",
+                            "text": "kW",
+                            "style": { "font": "body", "color": "#E2231A" }
+                          }
+                        ],
+                        "at": [50, 50]
+                      },
+                      {
+                        "type": "row",
+                        "id": "exp",
+                        "gap": 4,
+                        "align": "center",
+                        "hidden": { "$": "grid_dir", "gt": -1 },
+                        "children": [
+                          {
+                            "type": "col",
+                            "gap": 0,
+                            "align": "end",
+                            "children": [
+                              {
+                                "type": "label",
+                                "text": "Exporting",
+                                "style": { "font": "title", "color": "#138A36" }
+                              },
+                              {
+                                "type": "label",
+                                "text": "to the grid",
+                                "style": { "font": "caption", "color": "#111111" }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "label",
+                            "id": "exp_v",
+                            "text": { "$": "grid_kw", "min": 0, "max": 99.9, "step": 0.1 },
+                            "style": { "font": "numeral", "color": "#138A36", "text_align": "end" }
+                          },
+                          {
+                            "type": "label",
+                            "text": "kW",
+                            "style": { "font": "body", "color": "#138A36" }
+                          }
+                        ],
+                        "at": [50, 50]
+                      },
+                      {
+                        "type": "row",
+                        "id": "idl",
+                        "gap": 4,
+                        "align": "center",
+                        "hidden": { "$": "grid_dir", "ne": 0 },
+                        "children": [
+                          {
+                            "type": "col",
+                            "gap": 0,
+                            "align": "end",
+                            "children": [
+                              {
+                                "type": "label",
+                                "text": "Balanced",
+                                "style": { "font": "title", "color": "#111111" }
+                              },
+                              {
+                                "type": "label",
+                                "text": "with the grid",
+                                "style": { "font": "caption", "color": "#111111" }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "label",
+                            "id": "idl_v",
+                            "text": { "$": "grid_kw", "min": 0, "max": 99.9, "step": 0.1 },
+                            "style": { "font": "numeral", "color": "#111111", "text_align": "end" }
+                          },
+                          {
+                            "type": "label",
+                            "text": "kW",
+                            "style": { "font": "body", "color": "#111111" }
+                          }
+                        ],
+                        "at": [50, 50]
+                      }
+                    ]
+                  }
+                ],
+                "at": [50, 50]
+              },
+              {
+                "type": "row",
+                "id": "hero_h",
+                "width": "100%",
+                "height": "100%",
+                "gap": "4mm",
+                "align": "center",
+                "justify": "end",
+                "hidden": { "$": "view", "ne": 1 },
+                "children": [
+                  {
+                    "type": "col",
+                    "gap": 0,
+                    "align": "end",
+                    "children": [
+                      {
+                        "type": "label",
+                        "text": "Ground °C",
+                        "style": { "font": "caption", "color": "#111111" }
+                      },
+                      {
+                        "type": "label",
+                        "id": "z1t",
+                        "text": { "$": "z1_t", "min": 0, "max": 99.9, "step": 0.1 },
+                        "style": { "font": "numeral", "color": "#1C4FB5" }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "col",
+                    "gap": 0,
+                    "align": "end",
+                    "children": [
+                      {
+                        "type": "label",
+                        "text": "Upstairs °C",
+                        "style": { "font": "caption", "color": "#111111" }
+                      },
+                      {
+                        "type": "label",
+                        "id": "z2t",
+                        "text": { "$": "z2_t", "min": 0, "max": 99.9, "step": 0.1 },
+                        "style": { "font": "numeral", "color": "#1C4FB5" }
+                      }
+                    ]
+                  }
+                ],
+                "at": [50, 50]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "id": "scene",
+        "width": "fill",
+        "height": "fill",
+        "style": {
+          "background_color": "#FFFFFF",
+          "border_color": "#111111",
+          "border_width": 4,
+          "clip": true
+        },
+        "children": [
+          {
+            "type": "shapes",
+            "id": "sky4",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              { "type": "box", "class": "d_sky", "at": [1, 4] },
+              { "type": "box", "class": "d_sky", "at": [3.5, 4] },
+              { "type": "box", "class": "d_sky", "at": [6, 4] },
+              { "type": "box", "class": "d_sky", "at": [8.5, 4] },
+              { "type": "box", "class": "d_sky", "at": [11, 4] },
+              { "type": "box", "class": "d_sky", "at": [13.5, 4] },
+              { "type": "box", "class": "d_sky", "at": [16, 4] },
+              { "type": "box", "class": "d_sky", "at": [18.5, 4] },
+              { "type": "box", "class": "d_sky", "at": [21, 4] },
+              { "type": "box", "class": "d_sky", "at": [23.5, 4] },
+              { "type": "box", "class": "d_sky", "at": [26, 4] },
+              { "type": "box", "class": "d_sky", "at": [28.5, 4] },
+              { "type": "box", "class": "d_sky", "at": [31, 4] },
+              { "type": "box", "class": "d_sky", "at": [33.5, 4] },
+              { "type": "box", "class": "d_sky", "at": [36, 4] },
+              { "type": "box", "class": "d_sky", "at": [38.5, 4] },
+              { "type": "box", "class": "d_sky", "at": [41, 4] },
+              { "type": "box", "class": "d_sky", "at": [43.5, 4] },
+              { "type": "box", "class": "d_sky", "at": [46, 4] },
+              { "type": "box", "class": "d_sky", "at": [48.5, 4] },
+              { "type": "box", "class": "d_sky", "at": [51, 4] },
+              { "type": "box", "class": "d_sky", "at": [53.5, 4] },
+              { "type": "box", "class": "d_sky", "at": [56, 4] },
+              { "type": "box", "class": "d_sky", "at": [58.5, 4] },
+              { "type": "box", "class": "d_sky", "at": [61, 4] },
+              { "type": "box", "class": "d_sky", "at": [63.5, 4] },
+              { "type": "box", "class": "d_sky", "at": [66, 4] },
+              { "type": "box", "class": "d_sky", "at": [68.5, 4] },
+              { "type": "box", "class": "d_sky", "at": [71, 4] },
+              { "type": "box", "class": "d_sky", "at": [73.5, 4] },
+              { "type": "box", "class": "d_sky", "at": [76, 4] },
+              { "type": "box", "class": "d_sky", "at": [78.5, 4] },
+              { "type": "box", "class": "d_sky", "at": [81, 4] },
+              { "type": "box", "class": "d_sky", "at": [83.5, 4] },
+              { "type": "box", "class": "d_sky", "at": [86, 4] },
+              { "type": "box", "class": "d_sky", "at": [88.5, 4] },
+              { "type": "box", "class": "d_sky", "at": [91, 4] },
+              { "type": "box", "class": "d_sky", "at": [93.5, 4] },
+              { "type": "box", "class": "d_sky", "at": [96, 4] },
+              { "type": "box", "class": "d_sky", "at": [98.5, 4] },
+              { "type": "box", "class": "d_sky", "at": [2.25, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [4.75, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [7.25, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [9.75, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [12.25, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [14.75, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [17.25, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [19.75, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [22.25, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [24.75, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [27.25, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [29.75, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [32.25, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [34.75, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [37.25, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [39.75, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [42.25, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [44.75, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [47.25, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [49.75, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [52.25, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [54.75, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [57.25, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [59.75, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [62.25, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [64.75, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [67.25, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [69.75, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [72.25, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [74.75, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [77.25, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [79.75, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [82.25, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [84.75, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [87.25, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [89.75, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [92.25, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [94.75, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [97.25, 8.4] },
+              { "type": "box", "class": "d_sky", "at": [1, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [3.5, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [6, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [8.5, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [11, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [13.5, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [16, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [18.5, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [21, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [23.5, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [26, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [28.5, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [31, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [33.5, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [36, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [38.5, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [41, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [43.5, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [46, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [48.5, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [51, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [53.5, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [56, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [58.5, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [61, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [63.5, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [66, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [68.5, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [71, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [73.5, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [76, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [78.5, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [81, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [83.5, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [86, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [88.5, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [91, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [93.5, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [96, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [98.5, 12.8] },
+              { "type": "box", "class": "d_sky", "at": [2.25, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [4.75, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [7.25, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [9.75, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [12.25, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [14.75, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [17.25, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [19.75, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [22.25, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [24.75, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [27.25, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [29.75, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [32.25, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [34.75, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [37.25, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [39.75, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [42.25, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [44.75, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [47.25, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [49.75, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [52.25, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [54.75, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [57.25, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [59.75, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [62.25, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [64.75, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [67.25, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [69.75, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [72.25, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [74.75, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [77.25, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [79.75, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [82.25, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [84.75, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [87.25, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [89.75, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [92.25, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [94.75, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [97.25, 17.2] },
+              { "type": "box", "class": "d_sky", "at": [1, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [3.5, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [6, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [8.5, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [11, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [13.5, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [16, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [18.5, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [21, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [23.5, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [26, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [28.5, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [31, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [33.5, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [36, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [38.5, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [41, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [43.5, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [46, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [48.5, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [51, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [53.5, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [56, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [58.5, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [61, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [63.5, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [66, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [68.5, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [71, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [73.5, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [76, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [78.5, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [81, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [83.5, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [86, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [88.5, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [91, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [93.5, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [96, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [98.5, 21.6] },
+              { "type": "box", "class": "d_sky", "at": [2.25, 26] },
+              { "type": "box", "class": "d_sky", "at": [4.75, 26] },
+              { "type": "box", "class": "d_sky", "at": [7.25, 26] },
+              { "type": "box", "class": "d_sky", "at": [9.75, 26] },
+              { "type": "box", "class": "d_sky", "at": [12.25, 26] },
+              { "type": "box", "class": "d_sky", "at": [14.75, 26] },
+              { "type": "box", "class": "d_sky", "at": [17.25, 26] },
+              { "type": "box", "class": "d_sky", "at": [19.75, 26] },
+              { "type": "box", "class": "d_sky", "at": [22.25, 26] },
+              { "type": "box", "class": "d_sky", "at": [24.75, 26] },
+              { "type": "box", "class": "d_sky", "at": [27.25, 26] },
+              { "type": "box", "class": "d_sky", "at": [29.75, 26] },
+              { "type": "box", "class": "d_sky", "at": [32.25, 26] },
+              { "type": "box", "class": "d_sky", "at": [34.75, 26] },
+              { "type": "box", "class": "d_sky", "at": [37.25, 26] },
+              { "type": "box", "class": "d_sky", "at": [39.75, 26] },
+              { "type": "box", "class": "d_sky", "at": [42.25, 26] },
+              { "type": "box", "class": "d_sky", "at": [44.75, 26] },
+              { "type": "box", "class": "d_sky", "at": [47.25, 26] },
+              { "type": "box", "class": "d_sky", "at": [49.75, 26] },
+              { "type": "box", "class": "d_sky", "at": [52.25, 26] },
+              { "type": "box", "class": "d_sky", "at": [54.75, 26] },
+              { "type": "box", "class": "d_sky", "at": [57.25, 26] },
+              { "type": "box", "class": "d_sky", "at": [59.75, 26] },
+              { "type": "box", "class": "d_sky", "at": [62.25, 26] },
+              { "type": "box", "class": "d_sky", "at": [64.75, 26] },
+              { "type": "box", "class": "d_sky", "at": [67.25, 26] },
+              { "type": "box", "class": "d_sky", "at": [69.75, 26] },
+              { "type": "box", "class": "d_sky", "at": [72.25, 26] },
+              { "type": "box", "class": "d_sky", "at": [74.75, 26] },
+              { "type": "box", "class": "d_sky", "at": [77.25, 26] },
+              { "type": "box", "class": "d_sky", "at": [79.75, 26] },
+              { "type": "box", "class": "d_sky", "at": [82.25, 26] },
+              { "type": "box", "class": "d_sky", "at": [84.75, 26] },
+              { "type": "box", "class": "d_sky", "at": [87.25, 26] },
+              { "type": "box", "class": "d_sky", "at": [89.75, 26] },
+              { "type": "box", "class": "d_sky", "at": [92.25, 26] },
+              { "type": "box", "class": "d_sky", "at": [94.75, 26] },
+              { "type": "box", "class": "d_sky", "at": [97.25, 26] },
+              { "type": "box", "class": "d_sky", "at": [1, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [3.5, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [6, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [8.5, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [11, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [13.5, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [16, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [18.5, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [21, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [23.5, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [26, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [28.5, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [31, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [33.5, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [36, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [38.5, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [41, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [43.5, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [46, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [48.5, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [51, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [53.5, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [56, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [58.5, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [61, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [63.5, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [66, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [68.5, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [71, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [73.5, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [76, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [78.5, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [81, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [83.5, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [86, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [88.5, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [91, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [93.5, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [96, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [98.5, 30.4] },
+              { "type": "box", "class": "d_sky", "at": [2.25, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [4.75, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [7.25, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [9.75, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [12.25, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [14.75, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [17.25, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [19.75, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [22.25, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [24.75, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [27.25, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [29.75, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [32.25, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [34.75, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [37.25, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [39.75, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [42.25, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [44.75, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [47.25, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [49.75, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [52.25, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [54.75, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [57.25, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [59.75, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [62.25, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [64.75, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [67.25, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [69.75, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [72.25, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [74.75, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [77.25, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [79.75, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [82.25, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [84.75, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [87.25, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [89.75, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [92.25, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [94.75, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [97.25, 34.8] },
+              { "type": "box", "class": "d_sky", "at": [1, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [3.5, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [6, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [8.5, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [11, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [13.5, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [16, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [18.5, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [21, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [23.5, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [26, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [28.5, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [31, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [33.5, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [36, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [38.5, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [41, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [43.5, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [46, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [48.5, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [51, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [53.5, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [56, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [58.5, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [61, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [63.5, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [66, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [68.5, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [71, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [73.5, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [76, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [78.5, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [81, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [83.5, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [86, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [88.5, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [91, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [93.5, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [96, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [98.5, 39.2] },
+              { "type": "box", "class": "d_sky", "at": [2.25, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [4.75, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [7.25, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [9.75, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [12.25, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [14.75, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [17.25, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [19.75, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [22.25, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [24.75, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [27.25, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [29.75, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [32.25, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [34.75, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [37.25, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [39.75, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [42.25, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [44.75, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [47.25, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [49.75, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [52.25, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [54.75, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [57.25, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [59.75, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [62.25, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [64.75, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [67.25, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [69.75, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [72.25, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [74.75, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [77.25, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [79.75, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [82.25, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [84.75, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [87.25, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [89.75, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [92.25, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [94.75, 43.6] },
+              { "type": "box", "class": "d_sky", "at": [97.25, 43.6] }
+            ]
+          },
+          {
+            "type": "shapes",
+            "id": "sc5",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "polygon",
+                "at": [6.5, 15],
+                "points": [
+                  [50, 0],
+                  [59.95, 25.98],
+                  [85.36, 14.64],
+                  [74.02, 40.05],
+                  [100, 50],
+                  [74.02, 59.95],
+                  [85.36, 85.36],
+                  [59.95, 74.02],
+                  [50, 100],
+                  [40.05, 74.02],
+                  [14.64, 85.36],
+                  [25.98, 59.95],
+                  [0, 50],
+                  [25.98, 40.05],
+                  [14.64, 14.64],
+                  [40.05, 25.98]
+                ],
+                "style": {
+                  "width": 46,
+                  "height": 46,
+                  "fill_color": "#E2231A",
+                  "stroke_color": "#111111",
+                  "stroke_width": 2,
+                  "when": { "wide": { "width": 74, "height": 74 } }
+                }
+              },
+              {
+                "type": "box",
+                "at": [6.5, 15],
+                "style": {
+                  "width": 30,
+                  "height": 30,
+                  "border_radius": 30,
+                  "background_color": "#FFD91A",
+                  "border_color": "#111111",
+                  "border_width": 3,
+                  "when": { "wide": { "width": 48, "height": 48 } }
+                }
+              },
+              {
+                "type": "polygon",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "class": "p_yel",
+                "points": [[0, 95.5], [100, 95.5], [100, 100], [0, 100]]
+              },
+              { "type": "box", "class": "d_red", "at": [2, 97.8] },
+              { "type": "box", "class": "d_red", "at": [6, 97.8] },
+              { "type": "box", "class": "d_red", "at": [10, 97.8] },
+              { "type": "box", "class": "d_red", "at": [14, 97.8] },
+              { "type": "box", "class": "d_red", "at": [18, 97.8] },
+              { "type": "box", "class": "d_red", "at": [22, 97.8] },
+              { "type": "box", "class": "d_red", "at": [26, 97.8] },
+              { "type": "box", "class": "d_red", "at": [30, 97.8] },
+              { "type": "box", "class": "d_red", "at": [34, 97.8] },
+              { "type": "box", "class": "d_red", "at": [38, 97.8] },
+              { "type": "box", "class": "d_red", "at": [42, 97.8] },
+              { "type": "box", "class": "d_red", "at": [46, 97.8] },
+              { "type": "box", "class": "d_red", "at": [50, 97.8] },
+              { "type": "box", "class": "d_red", "at": [54, 97.8] },
+              { "type": "box", "class": "d_red", "at": [58, 97.8] },
+              { "type": "box", "class": "d_red", "at": [62, 97.8] },
+              { "type": "box", "class": "d_red", "at": [66, 97.8] },
+              { "type": "box", "class": "d_red", "at": [70, 97.8] },
+              { "type": "box", "class": "d_red", "at": [74, 97.8] },
+              { "type": "box", "class": "d_red", "at": [78, 97.8] },
+              { "type": "box", "class": "d_red", "at": [82, 97.8] },
+              { "type": "box", "class": "d_red", "at": [86, 97.8] },
+              { "type": "box", "class": "d_red", "at": [90, 97.8] },
+              { "type": "box", "class": "d_red", "at": [94, 97.8] },
+              { "type": "box", "class": "d_red", "at": [98, 97.8] },
+              {
+                "type": "polygon",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "points": [[2, 51], [26, 51], [26, 95.5], [2, 95.5]],
+                "style": { "fill_color": "#D3E6F8", "stroke_color": "#111111", "stroke_width": 4 }
+              },
+              {
+                "type": "polygon",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "class": "p_blk",
+                "points": [[1, 47], [27, 47], [27, 51], [1, 51]]
+              },
+              { "type": "box", "class": "d_pink", "at": [4.5, 54.5] },
+              { "type": "box", "class": "d_pink", "at": [7, 54.5] },
+              { "type": "box", "class": "d_pink", "at": [9.5, 54.5] },
+              { "type": "box", "class": "d_pink", "at": [12, 54.5] },
+              { "type": "box", "class": "d_pink", "at": [14.5, 54.5] },
+              { "type": "box", "class": "d_pink", "at": [17, 54.5] },
+              { "type": "box", "class": "d_pink", "at": [19.5, 54.5] },
+              { "type": "box", "class": "d_pink", "at": [22, 54.5] },
+              { "type": "box", "class": "d_pink", "at": [24.5, 54.5] },
+              {
+                "type": "polygon",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "class": "p_red",
+                "points": [[62, 9], [67, 9], [67, 24], [62, 24]]
+              },
+              {
+                "type": "polygon",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "points": [[36, 35], [72, 35], [72, 95.5], [36, 95.5]],
+                "style": { "fill_color": "#FFF1A8", "stroke_color": "#111111", "stroke_width": 4 }
+              },
+              {
+                "type": "polygon",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "class": "p_red",
+                "points": [[32.5, 35.5], [54, 5], [75.5, 35.5]]
+              },
+              {
+                "type": "line",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "class": "l_wht",
+                "points": [[39, 32], [54, 10], [69, 32]]
+              },
+              {
+                "type": "polygon",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "class": "p_blk",
+                "points": [[36, 62.5], [72, 62.5], [72, 65.5], [36, 65.5]]
+              },
+              {
+                "type": "polygon",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "class": "p_blk",
+                "points": [[36, 92.5], [72, 92.5], [72, 95.5], [36, 95.5]]
+              },
+              { "type": "box", "class": "d_wht", "at": [56.8, 12.6] },
+              { "type": "box", "class": "d_wht", "at": [58.95, 15.65] },
+              { "type": "box", "class": "d_wht", "at": [61.1, 18.7] },
+              { "type": "box", "class": "d_wht", "at": [63.25, 21.75] },
+              { "type": "box", "class": "d_wht", "at": [65.4, 24.8] },
+              { "type": "box", "class": "d_wht", "at": [67.55, 27.85] },
+              { "type": "box", "class": "d_wht", "at": [69.7, 30.9] }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "g_energy",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "hidden": { "$": "view", "ne": 0 },
+            "children": [
+              {
+                "type": "shapes",
+                "id": "es1",
+                "width": "100%",
+                "height": "100%",
+                "at": [50, 50],
+                "children": [
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_sil",
+                    "points": [[79, 68], [89.5, 68], [89.5, 95.5], [79, 95.5]]
+                  },
+                  {
+                    "type": "box",
+                    "at": [84.25, 78],
+                    "style": {
+                      "width": 30,
+                      "height": 30,
+                      "border_radius": 30,
+                      "background_color": "#ECE6D8",
+                      "border_color": "#CFC6B2",
+                      "border_width": 2,
+                      "when": { "wide": { "width": 46, "height": 46 } }
+                    }
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_sil",
+                    "points": [[62.5, 70], [69, 70], [69, 91.5], [62.5, 91.5]]
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_wht",
+                    "points": [[28, 15], [32, 15], [37.6, 24.5]],
+                    "hidden": { "$": "pv_kw", "lt": 0.05 }
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "l_ink",
+                    "points": [[93, 95.5], [96, 20], [99, 95.5]]
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "l_ink",
+                    "points": [[91.5, 28], [100, 28]]
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "l_ink",
+                    "points": [[92.5, 38], [99.5, 38]]
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "l_ink",
+                    "points": [[94, 70], [98.3, 52], [94.8, 52], [98.7, 80]]
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_blue",
+                    "points": [[38.25, 27.75], [45.6, 17.6], [47.1, 21.4], [39.7, 31.55]]
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "l_wht",
+                    "points": [[40.68, 24.4], [42.16, 28.2]]
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "l_wht",
+                    "points": [[43.1, 21.05], [44.58, 24.85]]
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "l_wht",
+                    "points": [[38.97, 29.65], [46.35, 19.5]]
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_wht",
+                    "points": [[37.5, 48], [43.5, 48], [43.5, 60], [37.5, 60]]
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [
+                      [38.6, 54],
+                      [39.4, 51.5],
+                      [40.2, 54],
+                      [41, 56.5],
+                      [41.8, 54],
+                      [42.4, 52.5]
+                    ],
+                    "style": { "stroke_color": "#1C4FB5", "stroke_width": 2 }
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_blk",
+                    "points": [[39, 57.5], [42, 57.5], [42, 58.5], [39, 58.5]]
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_blk",
+                    "points": [[62.2, 58], [63.8, 58], [63.8, 61.5], [62.2, 61.5]]
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_blk",
+                    "points": [[58.5, 47], [67.5, 47], [67.5, 58], [58.5, 58]]
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_blue",
+                    "points": [[59.5, 49], [66.5, 49], [66.5, 56], [59.5, 56]]
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "l_wht",
+                    "points": [[60.5, 54.5], [63, 50]]
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "l_wht",
+                    "points": [[62, 55], [64, 51.5]]
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_blk",
+                    "points": [[39.3, 69], [41.7, 69], [41.7, 71.5], [39.3, 71.5]]
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_blue",
+                    "points": [[22, 65], [25, 65], [25, 77], [22, 77]]
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_wht",
+                    "points": [[23, 67], [24, 67], [24, 70], [23, 70]]
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": [
+                      "eo",
+                      { "$": "pv_kw", "lt": 2, "then": "eo_t" },
+                      { "$": "pv_kw", "gt": 6, "then": "eo_k" }
+                    ],
+                    "points": [[40.5, 31.5], [40.5, 46]],
+                    "hidden": { "$": "pv_kw", "lt": 0.05 }
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": [
+                      "ei",
+                      { "$": "pv_kw", "lt": 2, "then": "ei_t" },
+                      { "$": "pv_kw", "gt": 6, "then": "ei_k" }
+                    ],
+                    "points": [[40.5, 31.5], [40.5, 46]],
+                    "hidden": { "$": "pv_kw", "lt": 0.05 }
+                  },
+                  {
+                    "type": "polygon",
+                    "class": [
+                      "ae",
+                      { "$": "pv_kw", "lt": 2, "then": "ae_t" },
+                      { "$": "pv_kw", "gt": 6, "then": "ae_k" }
+                    ],
+                    "at": [40.5, 44.5],
+                    "points": [[0, 0], [100, 0], [50, 100]],
+                    "hidden": { "$": "pv_kw", "lt": 0.05 }
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": [
+                      "eo",
+                      { "$": "inv_kw", "lt": 2, "then": "eo_t" },
+                      { "$": "inv_kw", "gt": 6, "then": "eo_k" }
+                    ],
+                    "points": [[43.5, 54], [57, 54]],
+                    "hidden": { "$": "inv_kw", "lt": 0.05 }
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": [
+                      "ei",
+                      { "$": "inv_kw", "lt": 2, "then": "ei_t" },
+                      { "$": "inv_kw", "gt": 6, "then": "ei_k" }
+                    ],
+                    "points": [[43.5, 54], [57, 54]],
+                    "hidden": { "$": "inv_kw", "lt": 0.05 }
+                  },
+                  {
+                    "type": "polygon",
+                    "class": [
+                      "ae",
+                      { "$": "inv_kw", "lt": 2, "then": "ae_t" },
+                      { "$": "inv_kw", "gt": 6, "then": "ae_k" }
+                    ],
+                    "at": [56.7, 54],
+                    "points": [[0, 0], [100, 50], [0, 100]],
+                    "hidden": { "$": "inv_kw", "lt": 0.05 }
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": [
+                      "eo",
+                      { "$": "bat_kw", "lt": 2, "then": "eo_t" },
+                      { "$": "bat_kw", "gt": 6, "then": "eo_k" }
+                    ],
+                    "points": [[40.5, 60], [40.5, 68.5]],
+                    "hidden": { "$": "bat_kw", "lt": 0.05 }
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": [
+                      "ei",
+                      { "$": "bat_kw", "lt": 2, "then": "ei_t" },
+                      { "$": "bat_kw", "gt": 6, "then": "ei_k" }
+                    ],
+                    "points": [[40.5, 60], [40.5, 68.5]],
+                    "hidden": { "$": "bat_kw", "lt": 0.05 }
+                  },
+                  {
+                    "type": "polygon",
+                    "class": [
+                      "ae",
+                      { "$": "bat_kw", "lt": 2, "then": "ae_t" },
+                      { "$": "bat_kw", "gt": 6, "then": "ae_k" }
+                    ],
+                    "at": [40.5, 65.8],
+                    "points": [[0, 0], [100, 0], [50, 100]],
+                    "hidden": { "expr": "(bat_dir > 0.5) * (bat_kw >= 0.05) < 1" }
+                  },
+                  {
+                    "type": "polygon",
+                    "class": [
+                      "ae",
+                      { "$": "bat_kw", "lt": 2, "then": "ae_t" },
+                      { "$": "bat_kw", "gt": 6, "then": "ae_k" }
+                    ],
+                    "at": [40.5, 63.2],
+                    "points": [[50, 0], [100, 100], [0, 100]],
+                    "hidden": { "expr": "(bat_dir < -0.5) * (bat_kw >= 0.05) < 1" }
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": [
+                      "eo",
+                      { "$": "grid_kw", "lt": 2, "then": "eo_t" },
+                      { "$": "grid_kw", "gt": 6, "then": "eo_k" }
+                    ],
+                    "points": [[72, 51], [93.4, 51]],
+                    "hidden": { "$": "grid_kw", "lt": 0.05 }
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": [
+                      "ei",
+                      { "$": "grid_kw", "lt": 2, "then": "ei_t" },
+                      { "$": "grid_kw", "gt": 6, "then": "ei_k" }
+                    ],
+                    "points": [[72, 51], [93.4, 51]],
+                    "hidden": { "$": "grid_kw", "lt": 0.05 }
+                  },
+                  {
+                    "type": "polygon",
+                    "class": [
+                      "ae",
+                      { "$": "grid_kw", "lt": 2, "then": "ae_t" },
+                      { "$": "grid_kw", "gt": 6, "then": "ae_k" }
+                    ],
+                    "at": [73.9, 51],
+                    "points": [[100, 0], [0, 50], [100, 100]],
+                    "hidden": { "expr": "(grid_dir > 0.5) * (grid_kw >= 0.05) < 1" }
+                  },
+                  {
+                    "type": "polygon",
+                    "class": [
+                      "ae",
+                      { "$": "grid_kw", "lt": 2, "then": "ae_t" },
+                      { "$": "grid_kw", "gt": 6, "then": "ae_k" }
+                    ],
+                    "at": [91.8, 51],
+                    "points": [[0, 0], [100, 50], [0, 100]],
+                    "hidden": { "expr": "(grid_dir < -0.5) * (grid_kw >= 0.05) < 1" }
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": [
+                      "eo",
+                      { "$": "ev_kw", "lt": 2, "then": "eo_t" },
+                      { "$": "ev_kw", "gt": 6, "then": "eo_k" }
+                    ],
+                    "points": [[36, 71], [27.2, 71]],
+                    "hidden": { "expr": "ev_present * ev_plugged * (ev_kw >= 0.05) < 1" }
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": [
+                      "ei",
+                      { "$": "ev_kw", "lt": 2, "then": "ei_t" },
+                      { "$": "ev_kw", "gt": 6, "then": "ei_k" }
+                    ],
+                    "points": [[36, 71], [27.2, 71]],
+                    "hidden": { "expr": "ev_present * ev_plugged * (ev_kw >= 0.05) < 1" }
+                  },
+                  {
+                    "type": "polygon",
+                    "class": [
+                      "ae",
+                      { "$": "ev_kw", "lt": 2, "then": "ae_t" },
+                      { "$": "ev_kw", "gt": 6, "then": "ae_k" }
+                    ],
+                    "at": [26.9, 71],
+                    "points": [[100, 0], [0, 50], [100, 100]],
+                    "hidden": { "expr": "ev_present * ev_plugged * (ev_kw >= 0.05) < 1" }
+                  }
+                ]
+              },
+              {
+                "type": "shapes",
+                "id": "ec2",
+                "width": "100%",
+                "height": "100%",
+                "at": [50, 50],
+                "children": [
+                  {
+                    "type": "box",
+                    "at": [12.5, 86.5],
+                    "hidden": { "$": "ev_present", "eq": 1 },
+                    "style": {
+                      "width": "17%",
+                      "height": "16%",
+                      "border_color": "#111111",
+                      "border_width": 2,
+                      "border_radius": 4,
+                      "background_opacity": 0
+                    }
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_red",
+                    "points": [
+                      [3.5, 91.5],
+                      [3.5, 86.5],
+                      [5.5, 85],
+                      [8.5, 84.5],
+                      [10.5, 79.5],
+                      [16, 79.5],
+                      [18.5, 84.5],
+                      [21, 85.5],
+                      [21.5, 88],
+                      [21, 91.5]
+                    ],
+                    "hidden": { "$": "ev_present", "eq": 0 }
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_blue",
+                    "points": [[9.6, 84.3], [11.2, 81], [13, 81], [13, 84.3]],
+                    "hidden": { "$": "ev_present", "eq": 0 }
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_blue",
+                    "points": [[14, 84.3], [14, 81], [15.4, 81], [17.2, 84.3]],
+                    "hidden": { "$": "ev_present", "eq": 0 }
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "l_wht",
+                    "points": [[5, 87.3], [19.5, 87.3]],
+                    "hidden": { "$": "ev_present", "eq": 0 }
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_yel",
+                    "points": [[19.8, 86], [21.3, 86], [21.3, 87.6], [19.8, 87.6]],
+                    "hidden": { "$": "ev_present", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "wheel",
+                    "at": [7.5, 91.5],
+                    "hidden": { "$": "ev_present", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "wheel",
+                    "at": [17, 91.5],
+                    "hidden": { "$": "ev_present", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "hub",
+                    "at": [7.5, 91.5],
+                    "hidden": { "$": "ev_present", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "hub",
+                    "at": [17, 91.5],
+                    "hidden": { "$": "ev_present", "eq": 0 }
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": ["l_ink", { "$": "ev_kw", "ge": 0.05, "then": "l_yel" }],
+                    "points": [[23.5, 77], [23.5, 81], [21.4, 86.8]],
+                    "hidden": { "expr": "ev_present * ev_plugged < 1" }
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "l_ink",
+                    "points": [[23.5, 77], [24.2, 84], [25, 84], [25.2, 79]],
+                    "hidden": { "expr": "ev_present * ev_plugged > 0" }
+                  },
+                  {
+                    "type": "box",
+                    "class": ["led", { "$": "ev_kw", "ge": 0.05, "then": "led_on" }],
+                    "at": [23.5, 72]
+                  }
+                ]
+              },
+              {
+                "type": "box",
+                "id": "bat",
+                "at": [40.5, 81],
+                "width": "6%",
+                "height": "20%",
+                "style": {
+                  "background_color": "#FFFFFF",
+                  "border_color": "#111111",
+                  "border_width": 3,
+                  "border_radius": 3,
+                  "clip": true
+                },
+                "children": [
+                  {
+                    "type": "box",
+                    "id": "bat_fill",
+                    "width": "fill",
+                    "height": { "expr": "bat_pct * 1%" },
+                    "at": { "x": 50, "y": { "expr": "100 - bat_pct / 2" } },
+                    "style": { "background_color": "#1C4FB5" }
+                  },
+                  {
+                    "type": "shapes",
+                    "id": "bat_dots",
+                    "width": "100%",
+                    "height": "100%",
+                    "at": [50, 50],
+                    "children": [
+                      { "type": "box", "class": "d_blue", "at": [75, 12] },
+                      { "type": "box", "class": "d_blue", "at": [75, 23] },
+                      { "type": "box", "class": "d_blue", "at": [75, 34] },
+                      { "type": "box", "class": "d_blue", "at": [75, 45] },
+                      { "type": "box", "class": "d_blue", "at": [75, 56] },
+                      { "type": "box", "class": "d_blue", "at": [75, 67] },
+                      { "type": "box", "class": "d_blue", "at": [75, 78] },
+                      { "type": "box", "class": "d_blue", "at": [75, 89] },
+                      {
+                        "type": "box",
+                        "at": [28, 50],
+                        "width": "12%",
+                        "height": "84%",
+                        "style": { "background_color": "#FFFFFF", "opacity": 70 }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "row",
+                "id": "pv",
+                "class": "bal",
+                "at": [25.5, 13],
+                "gap": 3,
+                "align": "end",
+                "hidden": { "$": "pv_kw", "lt": 0.05 },
+                "children": [
+                  {
+                    "type": "label",
+                    "class": "val",
+                    "style": { "color": "#E2231A", "font": "title" },
+                    "text": "ZAP!"
+                  },
+                  {
+                    "type": "label",
+                    "id": "pv_v",
+                    "class": "val",
+                    "text": { "$": "pv_kw", "min": 0, "max": 99.9, "step": 0.1 }
+                  },
+                  { "type": "label", "class": "unit", "text": "kW" }
+                ]
+              },
+              {
+                "type": "row",
+                "id": "pv0",
+                "class": "bal",
+                "at": [25.5, 13],
+                "gap": 3,
+                "align": "end",
+                "hidden": { "$": "pv_kw", "ge": 0.05 },
+                "children": [
+                  { "type": "label", "class": "val", "text": "0.0" },
+                  { "type": "label", "class": "unit", "text": "kW  zzz" }
+                ]
+              },
+              {
+                "type": "row",
+                "id": "inv",
+                "class": "bal",
+                "at": [49, 40],
+                "gap": 3,
+                "align": "end",
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "inv_v",
+                    "class": "val",
+                    "text": { "$": "inv_kw", "min": 0, "max": 99.9, "step": 0.1 }
+                  },
+                  { "type": "label", "class": "unit", "text": "kW" }
+                ]
+              },
+              {
+                "type": "row",
+                "id": "home",
+                "class": "bal",
+                "at": [64.5, 41],
+                "gap": 3,
+                "align": "end",
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "home_v",
+                    "class": "val",
+                    "text": { "$": "home_kw", "min": 0, "max": 99.9, "step": 0.1 }
+                  },
+                  { "type": "label", "class": "unit", "text": "kW" }
+                ]
+              },
+              {
+                "type": "row",
+                "id": "bsoc",
+                "class": "bal",
+                "at": [50.5, 76],
+                "gap": 3,
+                "align": "end",
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "bsoc_v",
+                    "class": "val",
+                    "text": { "$": "bat_pct", "min": 0, "max": 100, "step": 1 }
+                  },
+                  { "type": "label", "class": "unit", "text": "%" }
+                ]
+              },
+              {
+                "type": "row",
+                "id": "bkw",
+                "class": "bal",
+                "at": [51, 85.5],
+                "gap": 3,
+                "align": "end",
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "bkw_v",
+                    "class": "val",
+                    "text": { "$": "bat_kw", "min": 0, "max": 99.9, "step": 0.1 }
+                  },
+                  { "type": "label", "class": "unit", "text": "kW" }
+                ]
+              },
+              {
+                "type": "row",
+                "id": "evkw",
+                "class": "bal",
+                "at": [13, 60],
+                "gap": 3,
+                "align": "end",
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "evkw_v",
+                    "class": "val",
+                    "text": { "$": "ev_kw", "min": 0, "max": 99.9, "step": 0.1 }
+                  },
+                  { "type": "label", "class": "unit", "text": "kW" }
+                ],
+                "hidden": { "expr": "ev_present * ev_plugged * (ev_kw >= 0.05) < 1" }
+              },
+              {
+                "type": "label",
+                "id": "evst",
+                "class": ["unit", "bal"],
+                "at": [13, 60],
+                "style": { "font": "label" },
+                "text": { "$": "ev_plugged", "eq": 1, "then": "Plugged in", "else": "Not plugged" },
+                "hidden": { "expr": "ev_present * (ev_plugged * (ev_kw >= 0.05) < 1) < 1" }
+              },
+              {
+                "type": "row",
+                "id": "evsoc",
+                "class": "bal",
+                "at": [13, 71.5],
+                "gap": 3,
+                "align": "end",
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "evsoc_v",
+                    "class": "val",
+                    "text": { "$": "ev_soc", "min": 0, "max": 100, "step": 1 }
+                  },
+                  { "type": "label", "class": "unit", "text": "%" }
+                ],
+                "hidden": { "$": "ev_present", "eq": 0 }
+              },
+              {
+                "type": "label",
+                "id": "nocar",
+                "at": [12.5, 86.5],
+                "text": "No car",
+                "style": { "font": "caption", "color": "#111111" },
+                "hidden": { "$": "ev_present", "eq": 1 }
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "g_heat",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "hidden": { "$": "view", "ne": 1 },
+            "children": [
+              {
+                "type": "shapes",
+                "id": "hs3",
+                "width": "100%",
+                "height": "100%",
+                "at": [50, 50],
+                "children": [
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "l_sil",
+                    "points": [[93, 95.5], [96, 20], [99, 95.5]]
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "l_sil",
+                    "points": [[91.5, 28], [100, 28]]
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "l_sil",
+                    "points": [[92.5, 38], [99.5, 38]]
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "l_sil",
+                    "points": [[94, 70], [98.3, 52], [94.8, 52], [98.7, 80]]
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_sil",
+                    "points": [[38.25, 27.75], [45.6, 17.6], [47.1, 21.4], [39.7, 31.55]]
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_sil",
+                    "points": [[37.5, 48], [43.5, 48], [43.5, 60], [37.5, 60]]
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_sil",
+                    "points": [[58.5, 47], [67.5, 47], [67.5, 58], [58.5, 58]]
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_sil",
+                    "points": [[62, 58], [64, 58], [64, 61], [62, 61]]
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_sil",
+                    "points": [[39.3, 69], [41.7, 69], [41.7, 71], [39.3, 71]]
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_sil",
+                    "points": [[37.5, 71], [43.5, 71], [43.5, 91], [37.5, 91]]
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_sil",
+                    "points": [[22, 65], [25, 65], [25, 77], [22, 77]]
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_sil",
+                    "points": [
+                      [3.5, 91.5],
+                      [3.5, 86.5],
+                      [5.5, 85],
+                      [8.5, 84.5],
+                      [10.5, 79.5],
+                      [16, 79.5],
+                      [18.5, 84.5],
+                      [21, 85.5],
+                      [21.5, 88],
+                      [21, 91.5]
+                    ],
+                    "hidden": { "$": "ev_present", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "wheel_s",
+                    "at": [7.5, 91.5],
+                    "hidden": { "$": "ev_present", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "wheel_s",
+                    "at": [17, 91.5],
+                    "hidden": { "$": "ev_present", "eq": 0 }
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_wht",
+                    "points": [[79, 68], [89.5, 68], [89.5, 95.5], [79, 95.5]]
+                  },
+                  {
+                    "type": "box",
+                    "at": [84.25, 78],
+                    "style": {
+                      "width": 30,
+                      "height": 30,
+                      "border_radius": 30,
+                      "background_color": "#D3E6F8",
+                      "border_color": "#111111",
+                      "border_width": 3,
+                      "when": { "wide": { "width": 46, "height": 46 } }
+                    }
+                  },
+                  {
+                    "type": "box",
+                    "at": [84.25, 78],
+                    "style": {
+                      "width": 22,
+                      "height": 6,
+                      "border_radius": 3,
+                      "background_color": "#111111",
+                      "when": { "wide": { "width": 34, "height": 9 } }
+                    }
+                  },
+                  {
+                    "type": "box",
+                    "at": [84.25, 78],
+                    "style": {
+                      "width": 6,
+                      "height": 22,
+                      "border_radius": 3,
+                      "background_color": "#111111",
+                      "when": { "wide": { "width": 9, "height": 34 } }
+                    }
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "l_ink2",
+                    "points": [[80.5, 87], [88, 87]]
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "l_ink2",
+                    "points": [[80.5, 89], [88, 89]]
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "l_ink2",
+                    "points": [[80.5, 91], [88, 91]]
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "l_ink2",
+                    "points": [[80.5, 93], [88, 93]]
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_blue",
+                    "points": [[62.5, 70], [69, 70], [69, 91.5], [62.5, 91.5]]
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_red",
+                    "points": [[62.5, 70], [69, 70], [69, 80], [62.5, 80]]
+                  },
+                  { "type": "box", "class": "d_wht", "at": [64, 74] },
+                  { "type": "box", "class": "d_wht", "at": [66.5, 76.5] },
+                  { "type": "box", "class": "d_wht", "at": [64, 79] },
+                  { "type": "box", "class": "d_blue", "at": [66.5, 84] },
+                  { "type": "box", "class": "d_blue", "at": [64, 87] },
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_hot",
+                    "points": [[36.3, 62.5], [71.7, 62.5], [71.7, 65.5], [36.3, 65.5]],
+                    "hidden": { "$": "z2_on", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "d_wht",
+                    "at": [38, 64],
+                    "hidden": { "$": "z2_on", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "d_wht",
+                    "at": [40.5, 64],
+                    "hidden": { "$": "z2_on", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "d_wht",
+                    "at": [43, 64],
+                    "hidden": { "$": "z2_on", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "d_wht",
+                    "at": [45.5, 64],
+                    "hidden": { "$": "z2_on", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "d_wht",
+                    "at": [48, 64],
+                    "hidden": { "$": "z2_on", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "d_wht",
+                    "at": [50.5, 64],
+                    "hidden": { "$": "z2_on", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "d_wht",
+                    "at": [53, 64],
+                    "hidden": { "$": "z2_on", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "d_wht",
+                    "at": [55.5, 64],
+                    "hidden": { "$": "z2_on", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "d_wht",
+                    "at": [58, 64],
+                    "hidden": { "$": "z2_on", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "d_wht",
+                    "at": [60.5, 64],
+                    "hidden": { "$": "z2_on", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "d_wht",
+                    "at": [63, 64],
+                    "hidden": { "$": "z2_on", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "d_wht",
+                    "at": [65.5, 64],
+                    "hidden": { "$": "z2_on", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "d_wht",
+                    "at": [68, 64],
+                    "hidden": { "$": "z2_on", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "d_wht",
+                    "at": [70.5, 64],
+                    "hidden": { "$": "z2_on", "eq": 0 }
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": "p_hot",
+                    "points": [[36.3, 92.5], [71.7, 92.5], [71.7, 95.5], [36.3, 95.5]],
+                    "hidden": { "$": "z1_on", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "d_wht",
+                    "at": [38, 94],
+                    "hidden": { "$": "z1_on", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "d_wht",
+                    "at": [40.5, 94],
+                    "hidden": { "$": "z1_on", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "d_wht",
+                    "at": [43, 94],
+                    "hidden": { "$": "z1_on", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "d_wht",
+                    "at": [45.5, 94],
+                    "hidden": { "$": "z1_on", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "d_wht",
+                    "at": [48, 94],
+                    "hidden": { "$": "z1_on", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "d_wht",
+                    "at": [50.5, 94],
+                    "hidden": { "$": "z1_on", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "d_wht",
+                    "at": [53, 94],
+                    "hidden": { "$": "z1_on", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "d_wht",
+                    "at": [55.5, 94],
+                    "hidden": { "$": "z1_on", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "d_wht",
+                    "at": [58, 94],
+                    "hidden": { "$": "z1_on", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "d_wht",
+                    "at": [60.5, 94],
+                    "hidden": { "$": "z1_on", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "d_wht",
+                    "at": [63, 94],
+                    "hidden": { "$": "z1_on", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "d_wht",
+                    "at": [65.5, 94],
+                    "hidden": { "$": "z1_on", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "d_wht",
+                    "at": [68, 94],
+                    "hidden": { "$": "z1_on", "eq": 0 }
+                  },
+                  {
+                    "type": "box",
+                    "class": "d_wht",
+                    "at": [70.5, 94],
+                    "hidden": { "$": "z1_on", "eq": 0 }
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": [
+                      "ho",
+                      { "$": "hp_kw", "lt": 2, "then": "ho_t" },
+                      { "$": "hp_kw", "gt": 6, "then": "ho_k" }
+                    ],
+                    "points": [[79, 73], [75.5, 73], [75.5, 59.5], [71.5, 59.5]],
+                    "hidden": { "expr": "hp_on * z2_on < 1" }
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": [
+                      "hi",
+                      { "$": "hp_kw", "lt": 2, "then": "hi_t" },
+                      { "$": "hp_kw", "gt": 6, "then": "hi_k" }
+                    ],
+                    "points": [[79, 73], [75.5, 73], [75.5, 59.5], [71.5, 59.5]],
+                    "hidden": { "expr": "hp_on * z2_on < 1" }
+                  },
+                  {
+                    "type": "polygon",
+                    "class": [
+                      "ah",
+                      { "$": "hp_kw", "lt": 2, "then": "ah_t" },
+                      { "$": "hp_kw", "gt": 6, "then": "ah_k" }
+                    ],
+                    "at": [71.6, 59.5],
+                    "points": [[100, 0], [0, 50], [100, 100]],
+                    "hidden": { "expr": "hp_on * z2_on < 1" }
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": [
+                      "ho",
+                      { "$": "hp_kw", "lt": 2, "then": "ho_t" },
+                      { "$": "hp_kw", "gt": 6, "then": "ho_k" }
+                    ],
+                    "points": [[79, 81], [71.5, 81]],
+                    "hidden": { "expr": "hp_on * dhw_on < 1" }
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": [
+                      "hi",
+                      { "$": "hp_kw", "lt": 2, "then": "hi_t" },
+                      { "$": "hp_kw", "gt": 6, "then": "hi_k" }
+                    ],
+                    "points": [[79, 81], [71.5, 81]],
+                    "hidden": { "expr": "hp_on * dhw_on < 1" }
+                  },
+                  {
+                    "type": "polygon",
+                    "class": [
+                      "ah",
+                      { "$": "hp_kw", "lt": 2, "then": "ah_t" },
+                      { "$": "hp_kw", "gt": 6, "then": "ah_k" }
+                    ],
+                    "at": [70.9, 81],
+                    "points": [[100, 0], [0, 50], [100, 100]],
+                    "hidden": { "expr": "hp_on * dhw_on < 1" }
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": [
+                      "ho",
+                      { "$": "hp_kw", "lt": 2, "then": "ho_t" },
+                      { "$": "hp_kw", "gt": 6, "then": "ho_k" }
+                    ],
+                    "points": [[79, 90], [75, 90]],
+                    "hidden": { "expr": "hp_on * z1_on < 1" }
+                  },
+                  {
+                    "type": "line",
+                    "at": [50, 50],
+                    "width": "100%",
+                    "height": "100%",
+                    "class": [
+                      "hi",
+                      { "$": "hp_kw", "lt": 2, "then": "hi_t" },
+                      { "$": "hp_kw", "gt": 6, "then": "hi_k" }
+                    ],
+                    "points": [[79, 90], [75, 90]],
+                    "hidden": { "expr": "hp_on * z1_on < 1" }
+                  },
+                  {
+                    "type": "polygon",
+                    "class": [
+                      "ah",
+                      { "$": "hp_kw", "lt": 2, "then": "ah_t" },
+                      { "$": "hp_kw", "gt": 6, "then": "ah_k" }
+                    ],
+                    "at": [74.6, 90],
+                    "points": [[100, 0], [0, 50], [100, 100]],
+                    "hidden": { "expr": "hp_on * z1_on < 1" }
+                  }
+                ]
+              },
+              {
+                "type": "row",
+                "id": "z2",
+                "class": "bal",
+                "at": [54, 41.5],
+                "gap": 3,
+                "align": "end",
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "z2_v",
+                    "class": "val",
+                    "text": { "$": "z2_sp", "min": 0, "max": 99.9, "step": 0.1 }
+                  },
+                  { "type": "label", "class": "unit", "text": "°C set" }
+                ]
+              },
+              {
+                "type": "row",
+                "id": "z1",
+                "class": "bal",
+                "at": [53, 70],
+                "gap": 3,
+                "align": "end",
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "z1_v",
+                    "class": "val",
+                    "text": { "$": "z1_sp", "min": 0, "max": 99.9, "step": 0.1 }
+                  },
+                  { "type": "label", "class": "unit", "text": "°C set" }
+                ]
+              },
+              {
+                "type": "col",
+                "id": "dhw",
+                "class": "bal",
+                "at": [53, 84],
+                "gap": 0,
+                "align": "center",
+                "children": [
+                  {
+                    "type": "row",
+                    "gap": 3,
+                    "align": "end",
+                    "children": [
+                      {
+                        "type": "label",
+                        "id": "dhw_v",
+                        "class": "val",
+                        "text": { "$": "dhw_t", "min": 0, "max": 99, "step": 1 }
+                      },
+                      { "type": "label", "class": "unit", "text": "°C" }
+                    ]
+                  },
+                  { "type": "label", "class": "unit", "text": "hot water" }
+                ]
+              },
+              {
+                "type": "row",
+                "id": "hp",
+                "class": "bal",
+                "at": [86.3, 62],
+                "gap": 3,
+                "align": "end",
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "hp_v",
+                    "class": "val",
+                    "text": { "$": "hp_kw", "min": 0, "max": 99.9, "step": 0.1 }
+                  },
+                  {
+                    "type": "label",
+                    "class": "unit",
+                    "text": { "$": "hp_on", "eq": 1, "then": "kW", "else": "kW off" }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

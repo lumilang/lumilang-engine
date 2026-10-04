@@ -1,0 +1,1397 @@
+{
+  "lumilang": 1,
+  "id": "dali_house",
+  "classes": {
+    "tab": {
+      "background_color": "#26305e",
+      "color": "#f4e8cc",
+      "font": "label",
+      "border_radius": 6,
+      "padding": 4,
+      "while": [{ "state": "pressed", "background_color": "#3b4785" }]
+    },
+    "tab_on": {
+      "background_color": "#f5dc9b",
+      "color": "#0f1531",
+      "font": "label",
+      "border_radius": 6,
+      "padding": 4,
+      "while": [{ "state": "pressed", "background_color": "#e2c37a" }]
+    },
+    "tag": {
+      "background_color": "#f6eed8",
+      "border_radius": 4,
+      "padding": 3,
+      "border_color": "#22170f",
+      "border_width": 1
+    },
+    "t_v": { "font": "label", "color": "#22170f", "text_align": "end" },
+    "t_u": { "font": "caption", "color": "#5e4636" },
+    "shd": { "fill_color": "#6a4a2a" },
+    "shd_l": { "stroke_color": "#6a4a2a", "stroke_width": 2 },
+    "qt": { "background_color": "#2b2038", "opacity": 26 },
+    "qt_l": { "stroke_color": "#8c8578", "stroke_width": 1 },
+    "cas": { "stroke_color": "#1d1230", "stroke_width": 5 },
+    "cas_m": { "stroke_width": 8 },
+    "cas_t": { "stroke_width": 12 },
+    "fh": { "stroke_color": "#ff7a3a", "stroke_width": 2 },
+    "fh_m": { "stroke_width": 5 },
+    "fh_t": { "stroke_width": 9 },
+    "ahh": {
+      "fill_color": "#ff7a3a",
+      "stroke_color": "#1d1230",
+      "stroke_width": 2,
+      "width": 18,
+      "height": 18
+    },
+    "ahh_m": { "width": 24, "height": 24 },
+    "ahh_t": { "width": 28, "height": 28 },
+    "hz_w": { "font": "body", "color": "#f4e8cc" },
+    "hero_s": { "font": "caption", "color": "#b9c3dd" },
+    "hz_v": { "font": "numeral", "color": "#f4e8cc", "text_align": "end" },
+    "zone": { "background_color": "#f4e8cc" },
+    "zone_on": { "background_color": "#ffc98a" },
+    "fe": { "stroke_color": "#fff1a6", "stroke_width": 2 },
+    "fe_m": { "stroke_width": 5 },
+    "fe_t": { "stroke_width": 9 },
+    "ah": {
+      "fill_color": "#fff1a6",
+      "stroke_color": "#1d1230",
+      "stroke_width": 2,
+      "width": 18,
+      "height": 18
+    },
+    "ah_m": { "width": 24, "height": 24 },
+    "ah_t": { "width": 28, "height": 28 },
+    "hero_w": { "font": "body" },
+    "exp": { "color": "#5fe08f" },
+    "imp": { "color": "#ff9a8e" },
+    "lc_5fe08f": { "color": "#5fe08f" }
+  },
+  "root": {
+    "type": "col",
+    "width": "fill",
+    "height": "fill",
+    "gap": 0,
+    "padding": 0,
+    "style": { "background_color": "#0f1531" },
+    "children": [
+      {
+        "type": "row",
+        "id": "head",
+        "width": "fill",
+        "height": 56,
+        "align": "center",
+        "gap": "2mm",
+        "style": { "background_color": "#0f1531", "padding": 4 },
+        "children": [
+          {
+            "type": "row",
+            "gap": "2mm",
+            "align": "center",
+            "children": [
+              {
+                "type": "button",
+                "id": "tab_energy",
+                "class": ["tab", { "$": "view", "eq": 0, "then": "tab_on" }],
+                "text": "Energy",
+                "height": "7mm",
+                "width": 62,
+                "on": { "tap": { "set": { "view": 0 } } }
+              },
+              {
+                "type": "button",
+                "id": "tab_heat",
+                "class": ["tab", { "$": "view", "eq": 1, "then": "tab_on" }],
+                "text": "Heat pump",
+                "height": "7mm",
+                "width": 84,
+                "on": { "tap": { "set": { "view": 1 } } }
+              }
+            ]
+          },
+          { "type": "spacer", "width": "fill" },
+          {
+            "type": "row",
+            "id": "hero_e",
+            "gap": 4,
+            "align": "center",
+            "children": [
+              {
+                "type": "col",
+                "gap": 0,
+                "align": "end",
+                "children": [
+                  {
+                    "type": "label",
+                    "id": "hero_w",
+                    "class": [
+                      "lc_5fe08f",
+                      "hero_w",
+                      { "$": "grid_dir", "eq": 1, "then": "imp", "else": "exp" }
+                    ],
+                    "text": { "$": "grid_dir", "eq": 1, "then": "Importing", "else": "Exporting" }
+                  },
+                  {
+                    "type": "label",
+                    "id": "hero_s",
+                    "class": "hero_s",
+                    "text": {
+                      "$": "grid_dir",
+                      "eq": 1,
+                      "then": "from the grid",
+                      "else": "to the grid"
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "label",
+                "id": "hero_v",
+                "text": { "$": "grid_kw", "min": 0, "max": 99.9, "step": 0.1 },
+                "style": { "font": "numeral", "text_align": "end" },
+                "class": ["lc_5fe08f", { "$": "grid_dir", "eq": 1, "then": "imp", "else": "exp" }]
+              },
+              {
+                "type": "label",
+                "class": [
+                  "lc_5fe08f",
+                  "hero_w",
+                  { "$": "grid_dir", "eq": 1, "then": "imp", "else": "exp" }
+                ],
+                "text": "kW"
+              }
+            ],
+            "hidden": { "$": "view", "ne": 0 }
+          },
+          {
+            "type": "row",
+            "id": "hero_h",
+            "gap": 4,
+            "align": "center",
+            "children": [
+              {
+                "type": "row",
+                "gap": 3,
+                "align": "center",
+                "children": [
+                  {
+                    "type": "col",
+                    "gap": 0,
+                    "align": "end",
+                    "children": [
+                      { "type": "label", "class": "hero_s", "text": "Zone" },
+                      { "type": "label", "class": "hz_w", "text": "1" }
+                    ]
+                  },
+                  {
+                    "type": "label",
+                    "id": "hero_z1",
+                    "class": "hz_v",
+                    "text": { "$": "z1_t", "min": 0, "max": 99.9, "step": 0.1 }
+                  },
+                  { "type": "label", "class": "hz_w", "text": "°" }
+                ]
+              },
+              {
+                "type": "row",
+                "gap": 3,
+                "align": "center",
+                "children": [
+                  {
+                    "type": "col",
+                    "gap": 0,
+                    "align": "end",
+                    "children": [
+                      { "type": "label", "class": "hero_s", "text": "Zone" },
+                      { "type": "label", "class": "hz_w", "text": "2" }
+                    ]
+                  },
+                  {
+                    "type": "label",
+                    "id": "hero_z2",
+                    "class": "hz_v",
+                    "text": { "$": "z2_t", "min": 0, "max": 99.9, "step": 0.1 }
+                  },
+                  { "type": "label", "class": "hz_w", "text": "°" }
+                ]
+              }
+            ],
+            "hidden": { "$": "view", "ne": 1 }
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "id": "scene",
+        "width": "fill",
+        "height": "fill",
+        "padding": 0,
+        "children": [
+          {
+            "type": "box",
+            "at": [50, 17.5],
+            "width": "100%",
+            "height": "35%",
+            "style": {
+              "background_color": "#182a6b",
+              "gradient_to": "#9cb0cc",
+              "gradient_direction": "to_bottom"
+            }
+          },
+          {
+            "type": "box",
+            "at": [50, 47.5],
+            "width": "100%",
+            "height": "27%",
+            "style": {
+              "background_color": "#9cb0cc",
+              "gradient_to": "#f5dc9b",
+              "gradient_direction": "to_bottom"
+            }
+          },
+          {
+            "type": "box",
+            "at": [50, 80],
+            "width": "100%",
+            "height": "40%",
+            "style": {
+              "background_color": "#e3be78",
+              "gradient_to": "#86602f",
+              "gradient_direction": "to_bottom"
+            }
+          },
+          {
+            "type": "shapes",
+            "id": "land",
+            "at": [50, 50],
+            "width": "100%",
+            "height": "100%",
+            "children": [
+              {
+                "type": "polygon",
+                "points": [
+                  [0, 60],
+                  [0, 55],
+                  [2.5, 53.2],
+                  [5, 54.5],
+                  [6.5, 52.8],
+                  [9.5, 55.5],
+                  [11, 60]
+                ],
+                "style": { "fill_color": "#6b4330" }
+              },
+              {
+                "type": "polygon",
+                "points": [[6.5, 52.8], [9.5, 55.5], [11, 60], [8, 60]],
+                "style": { "fill_color": "#4a2c22" }
+              },
+              {
+                "type": "polygon",
+                "points": [[22, 86], [46, 86], [50, 83], [76, 90], [70, 95], [40, 95]],
+                "class": "shd"
+              },
+              {
+                "type": "polygon",
+                "points": [[66, 88], [94, 88], [100, 92], [100, 97], [80, 97]],
+                "class": "shd"
+              },
+              { "type": "line", "points": [[96, 88], [100, 90.5]], "class": "shd_l" },
+              { "type": "line", "points": [[1.5, 88], [12, 93]], "class": "shd_l" },
+              { "type": "line", "points": [[8.5, 88], [19, 93]], "class": "shd_l" },
+              {
+                "type": "polygon",
+                "points": [
+                  [95.3, 88],
+                  [97.6, 88],
+                  [97, 60],
+                  [96.9, 40],
+                  [96.6, 30],
+                  [96.1, 30],
+                  [96.1, 45],
+                  [95.9, 62]
+                ],
+                "style": { "fill_color": "#3b2a22" }
+              },
+              {
+                "type": "polygon",
+                "points": [
+                  [96.4, 33],
+                  [88, 30.2],
+                  [80, 29.4],
+                  [76, 30.6],
+                  [80, 30.6],
+                  [88, 31.8],
+                  [96.4, 35.2]
+                ],
+                "style": { "fill_color": "#3b2a22" }
+              },
+              {
+                "type": "polygon",
+                "points": [[96.6, 31], [99, 24], [99.4, 24.4], [97.2, 33]],
+                "style": { "fill_color": "#3b2a22" }
+              }
+            ]
+          },
+          {
+            "type": "shapes",
+            "id": "q_heat",
+            "at": [50, 50],
+            "width": "100%",
+            "height": "100%",
+            "children": [
+              { "type": "box", "at": [60, 83], "width": "8%", "height": "10%", "class": "qt" },
+              {
+                "type": "polygon",
+                "points": [
+                  [80, 30.5],
+                  [82, 29.6],
+                  [86, 29.4],
+                  [89, 30.4],
+                  [89.5, 44],
+                  [88, 47],
+                  [86.5, 51],
+                  [85.5, 47],
+                  [81, 46],
+                  [80.4, 40]
+                ],
+                "style": { "fill_color": "#8193b5" }
+              }
+            ],
+            "hidden": { "$": "view", "ne": 0 }
+          },
+          {
+            "type": "shapes",
+            "id": "q_energy",
+            "at": [50, 50],
+            "width": "100%",
+            "height": "100%",
+            "children": [
+              {
+                "type": "polygon",
+                "points": [[23, 12], [45, 12], [43, 19], [25, 19]],
+                "style": { "fill_color": "#3a4d88" }
+              },
+              { "type": "line", "points": [[27, 19], [27, 39]], "class": "qt_l" },
+              { "type": "line", "points": [[34, 19], [34, 32]], "class": "qt_l" },
+              { "type": "line", "points": [[41, 19], [41, 39]], "class": "qt_l" },
+              { "type": "box", "at": [19.75, 60], "width": "4%", "height": "10%", "class": "qt" },
+              { "type": "box", "at": [6, 35], "width": "7%", "height": "10%", "class": "qt" },
+              { "type": "line", "points": [[3, 40], [1.5, 88]], "class": "qt_l" },
+              { "type": "line", "points": [[5, 40], [4, 88]], "class": "qt_l" },
+              { "type": "line", "points": [[7, 40], [6.2, 88]], "class": "qt_l" },
+              { "type": "line", "points": [[9, 40], [8.5, 88]], "class": "qt_l" },
+              { "type": "box", "at": [17, 85], "width": "7%", "height": "6%", "class": "qt" },
+              {
+                "type": "box",
+                "at": [17, 78],
+                "width": "7%",
+                "height": "8%",
+                "class": "qt",
+                "style": { "border_radius": 8 }
+              },
+              { "type": "box", "at": [80, 73], "width": "28%", "height": "30%", "class": "qt" },
+              { "type": "box", "at": [67.75, 73.5], "width": "2%", "height": "7%", "class": "qt" },
+              {
+                "type": "polygon",
+                "points": [
+                  [71.6, 85],
+                  [71.6, 79.5],
+                  [74, 77.6],
+                  [76.5, 72.6],
+                  [85, 72.6],
+                  [87.6, 77.4],
+                  [89.4, 78.6],
+                  [89.4, 85]
+                ],
+                "hidden": { "$": "ev_present", "eq": 0 },
+                "style": { "fill_color": "#5a4a52" }
+              }
+            ],
+            "hidden": { "$": "view", "ne": 1 }
+          },
+          {
+            "type": "shapes",
+            "id": "house",
+            "at": [50, 50],
+            "width": "100%",
+            "height": "100%",
+            "children": [
+              {
+                "type": "polygon",
+                "points": [[46, 46], [50, 43], [50, 83], [46, 86]],
+                "style": { "fill_color": "#b48f63" }
+              },
+              {
+                "type": "polygon",
+                "points": [[34, 32], [38, 30.5], [52, 44.5], [48, 46]],
+                "style": { "fill_color": "#7a321c" }
+              },
+              {
+                "type": "box",
+                "at": [34, 66],
+                "width": "24%",
+                "height": "40%",
+                "style": { "background_color": "#f4e8cc" }
+              },
+              {
+                "type": "polygon",
+                "points": [[20, 46.5], [34, 32], [48, 46.5]],
+                "style": { "fill_color": "#b7522c" }
+              },
+              {
+                "type": "line",
+                "points": [[22, 66], [46, 66]],
+                "style": { "stroke_color": "#b48f63", "stroke_width": 1 }
+              },
+              {
+                "type": "box",
+                "at": [43.75, 53],
+                "width": "4%",
+                "height": "8%",
+                "style": {
+                  "background_color": "#9cb0cc",
+                  "border_color": "#22170f",
+                  "border_width": 1
+                }
+              },
+              {
+                "type": "box",
+                "at": [43.75, 79],
+                "width": "4%",
+                "height": "14%",
+                "style": { "background_color": "#4f3322" }
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "v_energy",
+            "at": [50, 50],
+            "width": "100%",
+            "height": "100%",
+            "padding": 0,
+            "hidden": { "$": "view", "ne": 0 },
+            "children": [
+              {
+                "type": "shapes",
+                "id": "devices",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "children": [
+                  {
+                    "type": "line",
+                    "points": [[27, 19], [27, 39]],
+                    "style": { "stroke_color": "#2a1a14", "stroke_width": 1 }
+                  },
+                  {
+                    "type": "line",
+                    "points": [[34, 19], [34, 32]],
+                    "style": { "stroke_color": "#2a1a14", "stroke_width": 1 }
+                  },
+                  {
+                    "type": "line",
+                    "points": [[41, 19], [41, 39]],
+                    "style": { "stroke_color": "#2a1a14", "stroke_width": 1 }
+                  },
+                  {
+                    "type": "polygon",
+                    "points": [[23, 12], [45, 12], [43, 19], [25, 19]],
+                    "style": {
+                      "fill_color": "#22397e",
+                      "stroke_color": "#22170f",
+                      "stroke_width": 1
+                    }
+                  },
+                  {
+                    "type": "line",
+                    "points": [[30.3, 12], [30, 19]],
+                    "style": { "stroke_color": "#a9c0ea", "stroke_width": 1 }
+                  },
+                  {
+                    "type": "line",
+                    "points": [[37.6, 12], [37.6, 19]],
+                    "style": { "stroke_color": "#a9c0ea", "stroke_width": 1 }
+                  },
+                  {
+                    "type": "line",
+                    "points": [[24, 15.5], [44, 15.5]],
+                    "style": { "stroke_color": "#a9c0ea", "stroke_width": 1 }
+                  },
+                  {
+                    "type": "box",
+                    "at": [19.75, 60],
+                    "width": "4%",
+                    "height": "10%",
+                    "style": {
+                      "background_color": "#dcd6c8",
+                      "border_color": "#22170f",
+                      "border_width": 1,
+                      "border_radius": 2
+                    }
+                  },
+                  {
+                    "type": "box",
+                    "at": [19.75, 58],
+                    "width": 6,
+                    "height": 6,
+                    "style": { "background_color": "#4fe08a", "border_radius": 3 }
+                  },
+                  {
+                    "type": "line",
+                    "points": [[3, 40], [2.3, 64], [1.5, 88]],
+                    "style": { "stroke_color": "#2a1a14", "stroke_width": 2 }
+                  },
+                  {
+                    "type": "line",
+                    "points": [[5, 40], [4.6, 64], [4, 88]],
+                    "style": { "stroke_color": "#2a1a14", "stroke_width": 2 }
+                  },
+                  {
+                    "type": "line",
+                    "points": [[7, 40], [6.8, 64], [6.2, 88]],
+                    "style": { "stroke_color": "#2a1a14", "stroke_width": 2 }
+                  },
+                  {
+                    "type": "line",
+                    "points": [[9, 40], [9.2, 64], [8.5, 88]],
+                    "style": { "stroke_color": "#2a1a14", "stroke_width": 2 }
+                  },
+                  {
+                    "type": "box",
+                    "at": [6, 35],
+                    "width": "7%",
+                    "height": "10%",
+                    "style": {
+                      "background_color": "#5d4a40",
+                      "border_color": "#22170f",
+                      "border_width": 1,
+                      "border_radius": 3
+                    }
+                  },
+                  {
+                    "type": "polygon",
+                    "points": [[4, 30], [6, 22], [8, 30]],
+                    "style": { "fill_color": "#5d4a40" }
+                  },
+                  {
+                    "type": "box",
+                    "at": [17, 85],
+                    "width": "7%",
+                    "height": "6%",
+                    "style": { "background_color": "#7a5638" }
+                  },
+                  {
+                    "type": "polygon",
+                    "points": [[20.5, 82], [22, 80.8], [22, 86.8], [20.5, 88]],
+                    "style": { "fill_color": "#55391f" }
+                  },
+                  {
+                    "type": "polygon",
+                    "points": [
+                      [15, 80.2],
+                      [13.6, 81],
+                      [12.7, 83.5],
+                      [12.5, 87.5],
+                      [12.9, 90],
+                      [13.5, 88],
+                      [13.8, 84.6],
+                      [15.2, 82.4]
+                    ],
+                    "style": { "fill_color": "#d9a43a" }
+                  },
+                  {
+                    "type": "box",
+                    "at": [12.9, 91.4],
+                    "width": 6,
+                    "height": 6,
+                    "style": { "background_color": "#d9a43a", "border_radius": 3 }
+                  },
+                  {
+                    "type": "box",
+                    "at": [80, 60],
+                    "width": "30%",
+                    "height": "4%",
+                    "style": { "background_color": "#8d3b24" }
+                  },
+                  {
+                    "type": "box",
+                    "at": [80, 75],
+                    "width": "28%",
+                    "height": "26%",
+                    "style": { "background_color": "#e9dcc0" }
+                  },
+                  {
+                    "type": "box",
+                    "at": [80.5, 76.5],
+                    "width": "21%",
+                    "height": "23%",
+                    "style": { "background_color": "#2b2236" }
+                  },
+                  {
+                    "type": "box",
+                    "at": [67.9, 73.5],
+                    "width": "3%",
+                    "height": "7%",
+                    "style": { "background_color": "#2f3242", "border_radius": 2 }
+                  },
+                  {
+                    "type": "box",
+                    "at": [67.9, 72],
+                    "width": 5,
+                    "height": 5,
+                    "style": { "background_color": "#4fe08a", "border_radius": 3 },
+                    "hidden": { "expr": "ev_present * ev_plugged < 1" }
+                  },
+                  {
+                    "type": "box",
+                    "at": [80.5, 79.5],
+                    "width": "17%",
+                    "height": "15%",
+                    "style": { "border_color": "#f6eed8", "border_width": 1, "border_radius": 3 },
+                    "hidden": { "$": "ev_present", "eq": 1 }
+                  }
+                ]
+              },
+              {
+                "type": "shapes",
+                "id": "flows",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "children": [
+                  {
+                    "type": "line",
+                    "points": [[23, 15.5], [19.75, 15.5], [19.75, 52]],
+                    "class": [
+                      "cas",
+                      { "$": "pv_kw", "ge": 2, "then": "cas_m" },
+                      { "$": "pv_kw", "gt": 6, "then": "cas_t" }
+                    ],
+                    "hidden": { "expr": "pv_kw < 0.05" }
+                  },
+                  {
+                    "type": "line",
+                    "points": [[23, 15.5], [19.75, 15.5], [19.75, 52]],
+                    "class": [
+                      "fe",
+                      { "$": "pv_kw", "ge": 2, "then": "fe_m" },
+                      { "$": "pv_kw", "gt": 6, "then": "fe_t" }
+                    ],
+                    "hidden": { "expr": "pv_kw < 0.05" }
+                  },
+                  {
+                    "type": "line",
+                    "points": [[9.5, 35], [13, 35], [13, 60], [17.5, 60]],
+                    "class": [
+                      "cas",
+                      { "$": "grid_kw", "ge": 2, "then": "cas_m" },
+                      { "$": "grid_kw", "gt": 6, "then": "cas_t" }
+                    ],
+                    "hidden": { "expr": "grid_kw < 0.05" }
+                  },
+                  {
+                    "type": "line",
+                    "points": [[9.5, 35], [13, 35], [13, 60], [17.5, 60]],
+                    "class": [
+                      "fe",
+                      { "$": "grid_kw", "ge": 2, "then": "fe_m" },
+                      { "$": "grid_kw", "gt": 6, "then": "fe_t" }
+                    ],
+                    "hidden": { "expr": "grid_kw < 0.05" }
+                  },
+                  {
+                    "type": "line",
+                    "points": [[19, 65], [19, 74]],
+                    "class": [
+                      "cas",
+                      { "$": "bat_kw", "ge": 2, "then": "cas_m" },
+                      { "$": "bat_kw", "gt": 6, "then": "cas_t" }
+                    ],
+                    "hidden": { "expr": "bat_kw < 0.05" }
+                  },
+                  {
+                    "type": "line",
+                    "points": [[19, 65], [19, 74]],
+                    "class": [
+                      "fe",
+                      { "$": "bat_kw", "ge": 2, "then": "fe_m" },
+                      { "$": "bat_kw", "gt": 6, "then": "fe_t" }
+                    ],
+                    "hidden": { "expr": "bat_kw < 0.05" }
+                  },
+                  {
+                    "type": "line",
+                    "points": [[50, 74], [65, 74]],
+                    "class": [
+                      "cas",
+                      { "$": "ev_kw", "ge": 2, "then": "cas_m" },
+                      { "$": "ev_kw", "gt": 6, "then": "cas_t" }
+                    ],
+                    "hidden": { "expr": "ev_present * ev_plugged * ev_kw < 0.05" }
+                  },
+                  {
+                    "type": "line",
+                    "points": [[50, 74], [65, 74]],
+                    "class": [
+                      "fe",
+                      { "$": "ev_kw", "ge": 2, "then": "fe_m" },
+                      { "$": "ev_kw", "gt": 6, "then": "fe_t" }
+                    ],
+                    "hidden": { "expr": "ev_present * ev_plugged * ev_kw < 0.05" }
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [19.75, 55],
+                    "class": [
+                      "ah",
+                      { "$": "pv_kw", "ge": 2, "then": "ah_m" },
+                      { "$": "pv_kw", "gt": 6, "then": "ah_t" }
+                    ],
+                    "points": [[15, 0], [50, 50], [85, 0]],
+                    "hidden": { "expr": "pv_kw < 0.05" }
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [13, 48.5],
+                    "class": [
+                      "ah",
+                      { "$": "grid_kw", "ge": 2, "then": "ah_m" },
+                      { "$": "grid_kw", "gt": 6, "then": "ah_t" }
+                    ],
+                    "points": [[15, 0], [50, 50], [85, 0]],
+                    "hidden": { "expr": "grid_kw * (grid_dir > 0) < 0.05" }
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [13, 46.5],
+                    "class": [
+                      "ah",
+                      { "$": "grid_kw", "ge": 2, "then": "ah_m" },
+                      { "$": "grid_kw", "gt": 6, "then": "ah_t" }
+                    ],
+                    "points": [[15, 100], [50, 50], [85, 100]],
+                    "hidden": { "expr": "grid_kw * (grid_dir < 0) < 0.05" }
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [19, 71],
+                    "class": [
+                      "ah",
+                      { "$": "bat_kw", "ge": 2, "then": "ah_m" },
+                      { "$": "bat_kw", "gt": 6, "then": "ah_t" }
+                    ],
+                    "points": [[15, 0], [50, 50], [85, 0]],
+                    "hidden": { "expr": "bat_kw * (bat_dir > 0) < 0.05" }
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [19, 68],
+                    "class": [
+                      "ah",
+                      { "$": "bat_kw", "ge": 2, "then": "ah_m" },
+                      { "$": "bat_kw", "gt": 6, "then": "ah_t" }
+                    ],
+                    "points": [[15, 100], [50, 50], [85, 100]],
+                    "hidden": { "expr": "bat_kw * (bat_dir < 0) < 0.05" }
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [66.6, 74],
+                    "class": [
+                      "ah",
+                      { "$": "ev_kw", "ge": 2, "then": "ah_m" },
+                      { "$": "ev_kw", "gt": 6, "then": "ah_t" }
+                    ],
+                    "points": [[0, 15], [50, 50], [0, 85]],
+                    "hidden": { "expr": "ev_present * ev_plugged * ev_kw < 0.05" }
+                  }
+                ]
+              },
+              {
+                "type": "box",
+                "id": "bat",
+                "at": [17, 78],
+                "width": "7%",
+                "height": "8%",
+                "style": {
+                  "background_color": "#f6eed6",
+                  "border_color": "#d9a43a",
+                  "border_width": 3,
+                  "border_radius": 9,
+                  "padding": 0
+                },
+                "children": [
+                  {
+                    "type": "box",
+                    "id": "bat_liq",
+                    "width": "100%",
+                    "height": { "expr": "clamp(bat_pct, 4, 100) * 1%" },
+                    "at": { "x": 50, "y": { "expr": "100 - clamp(bat_pct, 4, 100) / 2" } },
+                    "style": { "background_color": "#2aa58f", "border_radius": 6 }
+                  }
+                ]
+              },
+              {
+                "type": "shapes",
+                "id": "car",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "children": [
+                  {
+                    "type": "polygon",
+                    "points": [
+                      [71.6, 85],
+                      [71.6, 79.5],
+                      [74, 77.6],
+                      [76.5, 72.6],
+                      [85, 72.6],
+                      [87.6, 77.4],
+                      [89.4, 78.6],
+                      [89.4, 85]
+                    ],
+                    "style": { "fill_color": "#c0371f" }
+                  },
+                  {
+                    "type": "polygon",
+                    "points": [[77.4, 73.8], [80.6, 73.8], [80.6, 77.4], [75.6, 77.4]],
+                    "style": { "fill_color": "#1c2c66" }
+                  },
+                  {
+                    "type": "polygon",
+                    "points": [[81.4, 73.8], [84.4, 73.8], [86.4, 77.4], [81.4, 77.4]],
+                    "style": { "fill_color": "#1c2c66" }
+                  },
+                  {
+                    "type": "box",
+                    "at": [75.4, 85.3],
+                    "width": 15,
+                    "height": 15,
+                    "style": { "background_color": "#141010", "border_radius": 8 }
+                  },
+                  {
+                    "type": "box",
+                    "at": [85.6, 85.3],
+                    "width": 15,
+                    "height": 15,
+                    "style": { "background_color": "#141010", "border_radius": 8 }
+                  },
+                  {
+                    "type": "line",
+                    "points": [[68.4, 77], [69.2, 83], [70.6, 84], [71.6, 81]],
+                    "style": { "stroke_color": "#111111", "stroke_width": 2 },
+                    "hidden": { "expr": "ev_plugged < 1" }
+                  }
+                ],
+                "hidden": { "$": "ev_present", "eq": 0 }
+              },
+              {
+                "type": "row",
+                "id": "tg_pv",
+                "class": "tag",
+                "at": [54, 15.5],
+                "gap": 3,
+                "align": "center",
+                "children": [
+                  {
+                    "type": "label",
+                    "class": "t_v",
+                    "text": { "$": "pv_kw", "min": 0, "max": 99.9, "step": 0.1 },
+                    "id": "tg_pv_0"
+                  },
+                  { "type": "label", "class": "t_u", "text": "kW solar" }
+                ]
+              },
+              {
+                "type": "row",
+                "id": "tg_inv",
+                "class": "tag",
+                "at": [35, 61],
+                "gap": 3,
+                "align": "center",
+                "children": [
+                  {
+                    "type": "label",
+                    "class": "t_v",
+                    "text": { "$": "inv_kw", "min": 0, "max": 99.9, "step": 0.1 },
+                    "id": "tg_inv_0"
+                  },
+                  { "type": "label", "class": "t_u", "text": "kW inverter" }
+                ]
+              },
+              {
+                "type": "row",
+                "id": "tg_bat",
+                "class": "tag",
+                "at": [15, 94.5],
+                "gap": 3,
+                "align": "center",
+                "children": [
+                  {
+                    "type": "label",
+                    "class": "t_v",
+                    "text": { "$": "bat_pct", "min": 0, "max": 100, "step": 1 },
+                    "id": "tg_bat_0"
+                  },
+                  { "type": "label", "class": "t_u", "text": "%" },
+                  {
+                    "type": "label",
+                    "class": "t_v",
+                    "text": { "$": "bat_kw", "min": 0, "max": 99.9, "step": 0.1 },
+                    "id": "tg_bat_2"
+                  },
+                  { "type": "label", "class": "t_u", "text": "kW" }
+                ]
+              },
+              {
+                "type": "row",
+                "id": "tg_home",
+                "class": "tag",
+                "at": [32, 76],
+                "gap": 3,
+                "align": "center",
+                "children": [
+                  {
+                    "type": "label",
+                    "class": "t_v",
+                    "text": { "$": "home_kw", "min": 0, "max": 99.9, "step": 0.1 },
+                    "id": "tg_home_0"
+                  },
+                  { "type": "label", "class": "t_u", "text": "kW home" }
+                ]
+              },
+              {
+                "type": "row",
+                "id": "tg_ev",
+                "class": "tag",
+                "at": [80, 52],
+                "gap": 3,
+                "align": "center",
+                "children": [
+                  {
+                    "type": "label",
+                    "class": "t_v",
+                    "text": { "$": "ev_kw", "min": 0, "max": 22, "step": 0.1 },
+                    "hidden": { "expr": "ev_present * ev_plugged * ev_kw < 0.05" },
+                    "id": "tg_ev_0"
+                  },
+                  {
+                    "type": "label",
+                    "class": "t_u",
+                    "text": "kW ·",
+                    "hidden": { "expr": "ev_present * ev_plugged * ev_kw < 0.05" }
+                  },
+                  {
+                    "type": "label",
+                    "class": "t_v",
+                    "text": { "$": "ev_soc", "min": 0, "max": 100, "step": 1 },
+                    "id": "tg_ev_2"
+                  },
+                  { "type": "label", "class": "t_u", "text": "%" },
+                  {
+                    "type": "label",
+                    "class": "t_u",
+                    "text": "charging",
+                    "hidden": { "expr": "ev_present * ev_plugged * ev_kw < 0.05" }
+                  },
+                  {
+                    "type": "label",
+                    "class": "t_u",
+                    "text": "plugged in",
+                    "hidden": { "expr": "ev_plugged - ev_kw * 100 < 0.5" }
+                  },
+                  {
+                    "type": "label",
+                    "class": "t_u",
+                    "text": "not plugged",
+                    "hidden": { "expr": "ev_present - ev_plugged < 0.5" }
+                  }
+                ],
+                "hidden": { "$": "ev_present", "eq": 0 }
+              },
+              {
+                "type": "label",
+                "id": "nocar",
+                "class": "t_u",
+                "at": [80.5, 79.5],
+                "text": "No car",
+                "style": { "color": "#f6eed8" },
+                "hidden": { "$": "ev_present", "eq": 1 }
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "v_heat",
+            "at": [50, 50],
+            "width": "100%",
+            "height": "100%",
+            "padding": 0,
+            "hidden": { "$": "view", "ne": 1 },
+            "children": [
+              {
+                "type": "shapes",
+                "id": "zones",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "children": [
+                  {
+                    "type": "box",
+                    "at": [34, 56],
+                    "width": "24%",
+                    "height": "20%",
+                    "class": ["zone", { "$": "z2_on", "eq": 1, "then": "zone_on" }]
+                  },
+                  {
+                    "type": "box",
+                    "at": [34, 76],
+                    "width": "24%",
+                    "height": "20%",
+                    "class": ["zone", { "$": "z1_on", "eq": 1, "then": "zone_on" }]
+                  },
+                  {
+                    "type": "line",
+                    "points": [[22, 66], [46, 66]],
+                    "style": { "stroke_color": "#b48f63", "stroke_width": 1 }
+                  },
+                  {
+                    "type": "box",
+                    "at": [43.75, 53],
+                    "width": "4%",
+                    "height": "8%",
+                    "style": {
+                      "background_color": "#9cb0cc",
+                      "border_color": "#22170f",
+                      "border_width": 1
+                    }
+                  },
+                  {
+                    "type": "box",
+                    "at": [43.75, 79],
+                    "width": "4%",
+                    "height": "14%",
+                    "style": { "background_color": "#4f3322" }
+                  }
+                ]
+              },
+              {
+                "type": "shapes",
+                "id": "h_devices",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "children": [
+                  {
+                    "type": "polygon",
+                    "points": [[64, 88], [56, 88], [60, 91], [74, 93]],
+                    "class": "shd"
+                  },
+                  {
+                    "type": "box",
+                    "at": [60, 83],
+                    "width": "8%",
+                    "height": "10%",
+                    "style": {
+                      "background_color": "#d4d8dc",
+                      "border_color": "#22170f",
+                      "border_width": 1,
+                      "border_radius": 2
+                    }
+                  },
+                  {
+                    "type": "box",
+                    "at": [60, 83],
+                    "width": 20,
+                    "height": 20,
+                    "style": {
+                      "background_color": "#3a3f4a",
+                      "border_radius": 10,
+                      "border_color": "#22170f",
+                      "border_width": 1
+                    }
+                  },
+                  {
+                    "type": "box",
+                    "at": [60, 83],
+                    "width": 6,
+                    "height": 6,
+                    "style": { "background_color": "#d4d8dc", "border_radius": 3 }
+                  },
+                  {
+                    "type": "polygon",
+                    "points": [
+                      [81, 30.5],
+                      [83, 27.6],
+                      [87, 27.4],
+                      [89, 29.6],
+                      [88.8, 31],
+                      [81, 31]
+                    ],
+                    "style": { "fill_color": "#b9b2a6" }
+                  },
+                  {
+                    "type": "polygon",
+                    "points": [
+                      [80.8, 44],
+                      [89.2, 44],
+                      [88.9, 46.8],
+                      [87.6, 48.6],
+                      [86.8, 51.5],
+                      [86.3, 53.5],
+                      [85.7, 51],
+                      [84.6, 48.6],
+                      [82, 47.6],
+                      [80.9, 46.2]
+                    ],
+                    "style": { "fill_color": "#e8572a" }
+                  },
+                  {
+                    "type": "box",
+                    "at": [86.4, 55.2],
+                    "width": 6,
+                    "height": 6,
+                    "style": { "background_color": "#e8572a", "border_radius": 3 }
+                  }
+                ]
+              },
+              {
+                "type": "shapes",
+                "id": "h_flows",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "children": [
+                  {
+                    "type": "line",
+                    "points": [[56, 84], [51.6, 84]],
+                    "class": [
+                      "cas",
+                      { "$": "hp_kw", "ge": 2, "then": "cas_m" },
+                      { "$": "hp_kw", "gt": 6, "then": "cas_t" }
+                    ],
+                    "hidden": { "expr": "hp_on * z1_on < 1" }
+                  },
+                  {
+                    "type": "line",
+                    "points": [[56, 84], [51.6, 84]],
+                    "class": [
+                      "fh",
+                      { "$": "hp_kw", "ge": 2, "then": "fh_m" },
+                      { "$": "hp_kw", "gt": 6, "then": "fh_t" }
+                    ],
+                    "hidden": { "expr": "hp_on * z1_on < 1" }
+                  },
+                  {
+                    "type": "line",
+                    "points": [[58, 78], [58, 56], [51.6, 56]],
+                    "class": [
+                      "cas",
+                      { "$": "hp_kw", "ge": 2, "then": "cas_m" },
+                      { "$": "hp_kw", "gt": 6, "then": "cas_t" }
+                    ],
+                    "hidden": { "expr": "hp_on * z2_on < 1" }
+                  },
+                  {
+                    "type": "line",
+                    "points": [[58, 78], [58, 56], [51.6, 56]],
+                    "class": [
+                      "fh",
+                      { "$": "hp_kw", "ge": 2, "then": "fh_m" },
+                      { "$": "hp_kw", "gt": 6, "then": "fh_t" }
+                    ],
+                    "hidden": { "expr": "hp_on * z2_on < 1" }
+                  },
+                  {
+                    "type": "line",
+                    "points": [[62, 78], [62, 40], [78.9, 40]],
+                    "class": [
+                      "cas",
+                      { "$": "hp_kw", "ge": 2, "then": "cas_m" },
+                      { "$": "hp_kw", "gt": 6, "then": "cas_t" }
+                    ],
+                    "hidden": { "expr": "hp_on * dhw_on < 1" }
+                  },
+                  {
+                    "type": "line",
+                    "points": [[62, 78], [62, 40], [78.9, 40]],
+                    "class": [
+                      "fh",
+                      { "$": "hp_kw", "ge": 2, "then": "fh_m" },
+                      { "$": "hp_kw", "gt": 6, "then": "fh_t" }
+                    ],
+                    "hidden": { "expr": "hp_on * dhw_on < 1" }
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 84],
+                    "class": [
+                      "ahh",
+                      { "$": "hp_kw", "ge": 2, "then": "ahh_m" },
+                      { "$": "hp_kw", "gt": 6, "then": "ahh_t" }
+                    ],
+                    "points": [[100, 15], [50, 50], [100, 85]],
+                    "hidden": { "expr": "hp_on * z1_on < 1" }
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [50, 56],
+                    "class": [
+                      "ahh",
+                      { "$": "hp_kw", "ge": 2, "then": "ahh_m" },
+                      { "$": "hp_kw", "gt": 6, "then": "ahh_t" }
+                    ],
+                    "points": [[100, 15], [50, 50], [100, 85]],
+                    "hidden": { "expr": "hp_on * z2_on < 1" }
+                  },
+                  {
+                    "type": "polygon",
+                    "at": [80.5, 40],
+                    "class": [
+                      "ahh",
+                      { "$": "hp_kw", "ge": 2, "then": "ahh_m" },
+                      { "$": "hp_kw", "gt": 6, "then": "ahh_t" }
+                    ],
+                    "points": [[0, 15], [50, 50], [0, 85]],
+                    "hidden": { "expr": "hp_on * dhw_on < 1" }
+                  }
+                ]
+              },
+              {
+                "type": "box",
+                "id": "tank",
+                "at": [85, 38.6],
+                "width": "9%",
+                "height": "16%",
+                "style": {
+                  "background_color": "#ece7dc",
+                  "border_color": "#22170f",
+                  "border_width": 1,
+                  "border_radius": 12,
+                  "padding": 0
+                },
+                "children": [
+                  {
+                    "type": "box",
+                    "id": "tank_liq",
+                    "width": "100%",
+                    "height": { "expr": "clamp((dhw_t - 20) * 1.6, 6, 100) * 1%" },
+                    "at": {
+                      "x": 50,
+                      "y": { "expr": "100 - clamp((dhw_t - 20) * 1.6, 6, 100) / 2" }
+                    },
+                    "style": { "background_color": "#e8572a", "border_radius": 10 }
+                  }
+                ]
+              },
+              {
+                "type": "shapes",
+                "id": "branch",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "children": [
+                  {
+                    "type": "polygon",
+                    "points": [
+                      [96.4, 33],
+                      [88, 30.2],
+                      [80, 29.4],
+                      [76, 30.6],
+                      [80, 30.6],
+                      [88, 31.8],
+                      [96.4, 35.2]
+                    ],
+                    "style": { "fill_color": "#3b2a22" }
+                  }
+                ]
+              },
+              {
+                "type": "row",
+                "id": "tg_z2",
+                "class": "tag",
+                "at": [30.5, 56],
+                "gap": 3,
+                "align": "center",
+                "children": [
+                  {
+                    "type": "label",
+                    "class": "t_v",
+                    "text": { "$": "z2_sp", "min": 5, "max": 35, "step": 0.1 },
+                    "id": "tg_z2_0"
+                  },
+                  { "type": "label", "class": "t_u", "text": "° set" }
+                ]
+              },
+              {
+                "type": "row",
+                "id": "tg_z1",
+                "class": "tag",
+                "at": [30.5, 76],
+                "gap": 3,
+                "align": "center",
+                "children": [
+                  {
+                    "type": "label",
+                    "class": "t_v",
+                    "text": { "$": "z1_sp", "min": 5, "max": 35, "step": 0.1 },
+                    "id": "tg_z1_0"
+                  },
+                  { "type": "label", "class": "t_u", "text": "° set" }
+                ]
+              },
+              {
+                "type": "row",
+                "id": "tg_hp",
+                "class": "tag",
+                "at": [60, 94.5],
+                "gap": 3,
+                "align": "center",
+                "children": [
+                  {
+                    "type": "label",
+                    "class": "t_v",
+                    "text": { "$": "hp_kw", "min": 0, "max": 99.9, "step": 0.1 },
+                    "hidden": { "$": "hp_on", "eq": 0 },
+                    "id": "tg_hp_0"
+                  },
+                  {
+                    "type": "label",
+                    "class": "t_u",
+                    "text": "kW heat pump",
+                    "hidden": { "$": "hp_on", "eq": 0 }
+                  },
+                  {
+                    "type": "label",
+                    "class": "t_u",
+                    "text": "heat pump off",
+                    "hidden": { "$": "hp_on", "eq": 1 }
+                  }
+                ]
+              },
+              {
+                "type": "row",
+                "id": "tg_dhw",
+                "class": "tag",
+                "at": [71, 29],
+                "gap": 3,
+                "align": "center",
+                "children": [
+                  {
+                    "type": "label",
+                    "class": "t_v",
+                    "text": { "$": "dhw_t", "min": 0, "max": 99, "step": 1 },
+                    "id": "tg_dhw_0"
+                  },
+                  { "type": "label", "class": "t_u", "text": "° hot water" }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
