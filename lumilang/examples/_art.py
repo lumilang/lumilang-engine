@@ -56,6 +56,8 @@ def house(gen_file, build, ground=None):
 
 
 
+
+
 # ---------------------------------------------------------------- legible text
 # lumilang-lsp grades text against the nearest plain background behind it, in every theme and mode. An artist's
 # fixed palette meets theme tokens there, so text a theme could flip is pinned: its colour and its chip become
@@ -263,10 +265,20 @@ def _inherit(classes, node, parents):
     if _styled(classes, node, "color") or _branch(classes, node, "color") or not parents:
         return
     donor = parents[-1]
-    if _branch(classes, donor, "color"):
-        node["class"] = [*_plain(node.get("class")), *_colour_conds(classes, donor)]
-    elif _styled(classes, donor, "color"):
-        node.setdefault("style", {})["color"] = _styled(classes, donor, "color")
+    base = _styled(classes, donor, "color")
+    conds = _colour_conds(classes, donor)
+    if not conds:
+        if base:
+            node.setdefault("style", {})["color"] = base
+        return
+    def colour_only(name):   # the donor's class may paint a chip too; the text takes its colour alone
+        hexed = _hex(classes[name]["color"] if name else base or "fg")
+        classes[f"lci_{hexed[1:]}"] = {"color": hexed}
+        return f"lci_{hexed[1:]}"
+    node["class"] = [*_plain(node.get("class")), *[
+        {**_cond_of(c), "then": colour_only(c.get("then") if isinstance((classes.get(c.get("then")) or {}).get("color"), str) else None),
+         "else": colour_only(c.get("else") if isinstance((classes.get(c.get("else")) or {}).get("color"), str) else None)}
+        for c in conds]]
 
 
 def _fit_conds(classes, node, texts, holders, branches):

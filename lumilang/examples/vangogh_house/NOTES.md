@@ -10,7 +10,7 @@ Two screens in one document: a tap on a tab sets a local `view` key, and every d
 
 ## What it costs
 
-Measured in the energy view with the car charging, on a 480x320 panel: 27,466 B live / 28,078 B at its peak of this document's own memory once parsed, plus 19,476 B used / 20,768 B at its high-water mark of LVGL's shared pool, for 49 widgets. The style is the point; nothing was slimmed to fit a board.
+Measured in the energy view with the car charging, on a 480x320 panel: 27,562 B live / 28,174 B at its peak of this document's own memory once parsed, plus 19,476 B used / 20,768 B at its high-water mark of LVGL's shared pool, for 49 widgets. The style is the point; nothing was slimmed to fit a board.
 
 ## Look at
 

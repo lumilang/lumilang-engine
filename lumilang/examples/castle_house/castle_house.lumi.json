@@ -1,0 +1,4548 @@
+{
+  "lumilang": 1,
+  "id": "castle_house",
+  "classes": {
+    "l5a4a3aw1": { "stroke_color": "#5a4a3a", "stroke_width": 1 },
+    "cbbaf91": { "background_color": "#bbaf91" },
+    "cb5a98c": { "background_color": "#b5a98c" },
+    "cafa386": { "background_color": "#afa386" },
+    "cb2a689": { "background_color": "#b2a689" },
+    "cb3a88a": { "background_color": "#b3a88a" },
+    "caea285": { "background_color": "#aea285" },
+    "cbaae90": { "background_color": "#baae90" },
+    "cb5aa8c": { "background_color": "#b5aa8c" },
+    "cada285": { "background_color": "#ada285" },
+    "cb0a487": { "background_color": "#b0a487" },
+    "cbbb091": { "background_color": "#bbb091" },
+    "cb3a78a": { "background_color": "#b3a78a" },
+    "cb6aa8c": { "background_color": "#b6aa8c" },
+    "cb1a588": { "background_color": "#b1a588" },
+    "cb7ab8d": { "background_color": "#b7ab8d" },
+    "caea386": { "background_color": "#aea386" },
+    "l5f7f36w1": { "stroke_color": "#5f7f36", "stroke_width": 1 },
+    "ca89b7c": { "fill_color": "#a89b7c" },
+    "c7d725fs3b342c1": { "fill_color": "#7d725f", "stroke_color": "#3b342c", "stroke_width": 1 },
+    "cada18as3b342c1": { "fill_color": "#ada18a", "stroke_color": "#3b342c", "stroke_width": 1 },
+    "cd3cab6s3b342c1": { "fill_color": "#d3cab6", "stroke_color": "#3b342c", "stroke_width": 1 },
+    "c694524s3b342c1": { "fill_color": "#694524", "stroke_color": "#3b342c", "stroke_width": 1 },
+    "c8f6234s3b342c1": { "fill_color": "#8f6234", "stroke_color": "#3b342c", "stroke_width": 1 },
+    "cb3824as3b342c1": { "fill_color": "#b3824a", "stroke_color": "#3b342c", "stroke_width": 1 },
+    "l694524w1": { "stroke_color": "#694524", "stroke_width": 1 },
+    "c877c69": { "fill_color": "#877c69" },
+    "c7a3020": { "fill_color": "#7a3020" },
+    "c877c69s3b342c1": { "fill_color": "#877c69", "stroke_color": "#3b342c", "stroke_width": 1 },
+    "cb9ad97s3b342c1": { "fill_color": "#b9ad97", "stroke_color": "#3b342c", "stroke_width": 1 },
+    "cddd5c4s3b342c1": { "fill_color": "#ddd5c4", "stroke_color": "#3b342c", "stroke_width": 1 },
+    "c2c2a33": { "fill_color": "#2c2a33" },
+    "cffc56a": { "fill_color": "#ffc56a" },
+    "cecb059": { "fill_color": "#ecb059" },
+    "c24396as16233f1": { "fill_color": "#24396a", "stroke_color": "#16233f", "stroke_width": 1 },
+    "c82807bs78756f1": { "fill_color": "#82807b", "stroke_color": "#78756f", "stroke_width": 1 },
+    "l6f8fcfw1": { "stroke_color": "#6f8fcf", "stroke_width": 1 },
+    "labaaa7w1": { "stroke_color": "#abaaa7", "stroke_width": 1 },
+    "l3b342cw2": { "stroke_color": "#3b342c", "stroke_width": 2 },
+    "ca7a297s837e741": { "fill_color": "#a7a297", "stroke_color": "#837e74", "stroke_width": 1 },
+    "cc0baafs837e741": { "fill_color": "#c0baaf", "stroke_color": "#837e74", "stroke_width": 1 },
+    "cd3cec3s837e741": { "fill_color": "#d3cec3", "stroke_color": "#837e74", "stroke_width": 1 },
+    "c30373fs3b342c1": { "fill_color": "#30373f", "stroke_color": "#3b342c", "stroke_width": 1 },
+    "c837f76s837e741": { "fill_color": "#837f76", "stroke_color": "#837e74", "stroke_width": 1 },
+    "c46505cs3b342c1": { "fill_color": "#46505c", "stroke_color": "#3b342c", "stroke_width": 1 },
+    "c8e8a83s837e741": { "fill_color": "#8e8a83", "stroke_color": "#837e74", "stroke_width": 1 },
+    "c5d6a78s3b342c1": { "fill_color": "#5d6a78", "stroke_color": "#3b342c", "stroke_width": 1 },
+    "c9b9790s837e741": { "fill_color": "#9b9790", "stroke_color": "#837e74", "stroke_width": 1 },
+    "ce0ae35": { "fill_color": "#e0ae35", "background_color": "#e0ae35" },
+    "cc5bba6": { "fill_color": "#c5bba6", "background_color": "#c5bba6" },
+    "c22272ds3b342c1": { "fill_color": "#22272d", "stroke_color": "#3b342c", "stroke_width": 1 },
+    "c7b776es837e741": { "fill_color": "#7b776e", "stroke_color": "#837e74", "stroke_width": 1 },
+    "c2c323as3b342c1": { "fill_color": "#2c323a", "stroke_color": "#3b342c", "stroke_width": 1 },
+    "c807c74s837e741": { "fill_color": "#807c74", "stroke_color": "#837e74", "stroke_width": 1 },
+    "c3d4550s3b342c1": { "fill_color": "#3d4550", "stroke_color": "#3b342c", "stroke_width": 1 },
+    "c8a867ds837e741": { "fill_color": "#8a867d", "stroke_color": "#837e74", "stroke_width": 1 },
+    "c7f7462": { "fill_color": "#7f7462" },
+    "ca39e93": { "fill_color": "#a39e93" },
+    "cdbd1be": { "fill_color": "#dbd1be" },
+    "cd1ccc1": { "fill_color": "#d1ccc1" },
+    "cc7bdaa": { "fill_color": "#c7bdaa" },
+    "cc8c2b7": { "fill_color": "#c8c2b7" },
+    "c827765": { "fill_color": "#827765" },
+    "ca59f94": { "fill_color": "#a59f94" },
+    "cafa492": { "fill_color": "#afa492" },
+    "cbbb6ab": { "fill_color": "#bbb6ab" },
+    "c968c79": { "fill_color": "#968c79" },
+    "cafaa9f": { "fill_color": "#afaa9f" },
+    "ce3dbc9": { "fill_color": "#e3dbc9" },
+    "cd6d0c5": { "fill_color": "#d6d0c5" },
+    "c2a3f74": { "fill_color": "#2a3f74" },
+    "c86837f": { "fill_color": "#86837f" },
+    "c5f7ec4": { "fill_color": "#5f7ec4" },
+    "ca3a19f": { "fill_color": "#a3a19f" },
+    "c5a78bc": { "fill_color": "#5a78bc" },
+    "ca09e9c": { "fill_color": "#a09e9c" },
+    "c2d4278": { "fill_color": "#2d4278" },
+    "c878581": { "fill_color": "#878581" },
+    "c4b66a6": { "fill_color": "#4b66a6" },
+    "c989693": { "fill_color": "#989693" },
+    "c3a538d": { "fill_color": "#3a538d" },
+    "c8f8c89": { "fill_color": "#8f8c89" },
+    "l837e74w2": { "stroke_color": "#837e74", "stroke_width": 2 },
+    "ce0ae35s9c74141": { "fill_color": "#e0ae35", "stroke_color": "#9c7414", "stroke_width": 1 },
+    "cc5bba6sa69e8b1": { "fill_color": "#c5bba6", "stroke_color": "#a69e8b", "stroke_width": 1 },
+    "c2a2018s2a20181": { "fill_color": "#2a2018", "stroke_color": "#2a2018", "stroke_width": 1 },
+    "c7a756bs7a756b1": { "fill_color": "#7a756b", "stroke_color": "#7a756b", "stroke_width": 1 },
+    "cb9a985": { "fill_color": "#b9a985" },
+    "cbeb8ac": { "fill_color": "#beb8ac" },
+    "ca29d92s837e741": { "fill_color": "#a29d92", "stroke_color": "#837e74", "stroke_width": 1 },
+    "cbab4a9s837e741": { "fill_color": "#bab4a9", "stroke_color": "#837e74", "stroke_width": 1 },
+    "ccec8bds837e741": { "fill_color": "#cec8bd", "stroke_color": "#837e74", "stroke_width": 1 },
+    "c2d4f99s1a2f601": { "fill_color": "#2d4f99", "stroke_color": "#1a2f60", "stroke_width": 1 },
+    "c8c8a88s7d7b761": { "fill_color": "#8c8a88", "stroke_color": "#7d7b76", "stroke_width": 1 },
+    "c71675as3b342c1": { "fill_color": "#71675a", "stroke_color": "#3b342c", "stroke_width": 1 },
+    "c9d988ds837e741": { "fill_color": "#9d988d", "stroke_color": "#837e74", "stroke_width": 1 },
+    "c9f937cs3b342c1": { "fill_color": "#9f937c", "stroke_color": "#3b342c", "stroke_width": 1 },
+    "cb3ada2s837e741": { "fill_color": "#b3ada2", "stroke_color": "#837e74", "stroke_width": 1 },
+    "ccfc4aes3b342c1": { "fill_color": "#cfc4ae", "stroke_color": "#3b342c", "stroke_width": 1 },
+    "ccbc6bas837e741": { "fill_color": "#cbc6ba", "stroke_color": "#837e74", "stroke_width": 1 },
+    "cff8c2esa3410f1": { "fill_color": "#ff8c2e", "stroke_color": "#a3410f", "stroke_width": 1 },
+    "cc3b3a0s9c8d7f1": { "fill_color": "#c3b3a0", "stroke_color": "#9c8d7f", "stroke_width": 1 },
+    "c2c2d31s3b342c1": { "fill_color": "#2c2d31", "stroke_color": "#3b342c", "stroke_width": 1 },
+    "c7f7a72s837e741": { "fill_color": "#7f7a72", "stroke_color": "#837e74", "stroke_width": 1 },
+    "c3e3f44s3b342c1": { "fill_color": "#3e3f44", "stroke_color": "#3b342c", "stroke_width": 1 },
+    "c88837as837e741": { "fill_color": "#88837a", "stroke_color": "#837e74", "stroke_width": 1 },
+    "c55565cs3b342c1": { "fill_color": "#55565c", "stroke_color": "#3b342c", "stroke_width": 1 },
+    "c938e86s837e741": { "fill_color": "#938e86", "stroke_color": "#837e74", "stroke_width": 1 },
+    "cc39a45s7d5f221": { "fill_color": "#c39a45", "stroke_color": "#7d5f22", "stroke_width": 1 },
+    "cd6b25a": { "fill_color": "#d6b25a" },
+    "c9f7c32": { "fill_color": "#9f7c32" },
+    "c7d7362": { "fill_color": "#7d7362" },
+    "ca39d92": { "fill_color": "#a39d92" },
+    "cd6cdba": { "fill_color": "#d6cdba" },
+    "ccfcabf": { "fill_color": "#cfcabf" },
+    "cc3baa7": { "fill_color": "#c3baa7" },
+    "cc6c1b5": { "fill_color": "#c6c1b5" },
+    "c807665": { "fill_color": "#807665" },
+    "ca49f94": { "fill_color": "#a49f94" },
+    "caba290": { "fill_color": "#aba290" },
+    "cbab5aa": { "fill_color": "#bab5aa" },
+    "c948a78": { "fill_color": "#948a78" },
+    "caea99e": { "fill_color": "#aea99e" },
+    "cc8bea8": { "fill_color": "#c8bea8" },
+    "cc8c3b7": { "fill_color": "#c8c3b7" },
+    "c3f86b8": { "fill_color": "#3f86b8" },
+    "c9da09c": { "fill_color": "#9da09c" },
+    "c91897cs837e741": { "fill_color": "#91897c", "stroke_color": "#837e74", "stroke_width": 1 },
+    "ca0978as837e741": { "fill_color": "#a0978a", "stroke_color": "#837e74", "stroke_width": 1 },
+    "cb1a899s837e741": { "fill_color": "#b1a899", "stroke_color": "#837e74", "stroke_width": 1 },
+    "l5a3a20w2": { "stroke_color": "#5a3a20", "stroke_width": 2 },
+    "l8b8477w2": { "stroke_color": "#8b8477", "stroke_width": 2 },
+    "l3b342cw1": { "stroke_color": "#3b342c", "stroke_width": 1 },
+    "l837e74w1": { "stroke_color": "#837e74", "stroke_width": 1 },
+    "ld9c27aw1": { "stroke_color": "#d9c27a", "stroke_width": 1 },
+    "c714c25s3b342c1": { "fill_color": "#714c25", "stroke_color": "#3b342c", "stroke_width": 1 },
+    "c948c7fs837e741": { "fill_color": "#948c7f", "stroke_color": "#837e74", "stroke_width": 1 },
+    "c9a6a36s3b342c1": { "fill_color": "#9a6a36", "stroke_color": "#3b342c", "stroke_width": 1 },
+    "ca59c8es837e741": { "fill_color": "#a59c8e", "stroke_color": "#837e74", "stroke_width": 1 },
+    "cc08a4es3b342c1": { "fill_color": "#c08a4e", "stroke_color": "#3b342c", "stroke_width": 1 },
+    "cb6ac9ds837e741": { "fill_color": "#b6ac9d", "stroke_color": "#837e74", "stroke_width": 1 },
+    "cb3322a": { "fill_color": "#b3322a" },
+    "c9d8b82": { "fill_color": "#9d8b82" },
+    "c4a3220s2a1a0e1": { "fill_color": "#4a3220", "stroke_color": "#2a1a0e", "stroke_width": 1 },
+    "c867f74s7872681": { "fill_color": "#867f74", "stroke_color": "#787268", "stroke_width": 1 },
+    "lc9a35aw1": { "stroke_color": "#c9a35a", "stroke_width": 1 },
+    "lbeb6a6w1": { "stroke_color": "#beb6a6", "stroke_width": 1 },
+    "lfff6dcw2": { "stroke_color": "#fff6dc", "stroke_width": 2 },
+    "c38404as3b342c1": { "fill_color": "#38404a", "stroke_color": "#3b342c", "stroke_width": 1 },
+    "c87837bs837e741": { "fill_color": "#87837b", "stroke_color": "#837e74", "stroke_width": 1 },
+    "c4f5a66s3b342c1": { "fill_color": "#4f5a66", "stroke_color": "#3b342c", "stroke_width": 1 },
+    "c938f88s837e741": { "fill_color": "#938f88", "stroke_color": "#837e74", "stroke_width": 1 },
+    "c6d7a88s3b342c1": { "fill_color": "#6d7a88", "stroke_color": "#3b342c", "stroke_width": 1 },
+    "ca39f98s837e741": { "fill_color": "#a39f98", "stroke_color": "#837e74", "stroke_width": 1 },
+    "l2a2018w2": { "stroke_color": "#2a2018", "stroke_width": 2 },
+    "l7a756bw2": { "stroke_color": "#7a756b", "stroke_width": 2 },
+    "fe_h": { "fill_color": "#e0ae35", "stroke_color": "#5a4210", "stroke_width": 1 },
+    "fh_h": { "fill_color": "#e2532d", "stroke_color": "#6a1f0e", "stroke_width": 1 },
+    "fe": { "stroke_color": "#e0ae35" },
+    "fe_edge": { "stroke_color": "#5a4210" },
+    "fh": { "stroke_color": "#e2532d" },
+    "fh_edge": { "stroke_color": "#6a1f0e" },
+    "tag": {
+      "background_color": "#f5ecd8",
+      "border_color": "#4a3b2a",
+      "border_width": 1,
+      "border_radius": 3
+    },
+    "v": { "font": "label", "color": "#2a2420", "text_align": "end" },
+    "u": { "font": "caption", "color": "#2a2420" },
+    "n": { "font": "caption", "color": "#8e2a1e" },
+    "s": { "font": "caption", "color": "#2d4f99" },
+    "leader": { "stroke_color": "#3b342c", "stroke_width": 1 },
+    "ldot": { "background_color": "#3b342c" },
+    "tabt": { "font": "title", "color": "#fbf3dc" },
+    "tabt_q": { "font": "title", "color": "#3b352e" },
+    "tab": {
+      "background_color": "#c9bfab",
+      "border_color": "#7d725f",
+      "border_width": 2,
+      "border_radius": 4,
+      "while": [{ "state": "pressed", "background_color": "#e0ae35" }]
+    },
+    "tab_on": { "background_color": "#2d4f99", "border_color": "#e0ae35", "border_width": 2 },
+    "hw_exp": { "font": "title", "color": "#2c6a2a" },
+    "hw_imp": { "font": "title", "color": "#a3271b" },
+    "hn_exp": { "font": "numeral", "color": "#2c6a2a", "text_align": "end" },
+    "hn_imp": { "font": "numeral", "color": "#a3271b", "text_align": "end" },
+    "hu_exp": { "font": "body", "color": "#2c6a2a" },
+    "hu_imp": { "font": "body", "color": "#a3271b" },
+    "hzu": { "font": "body", "color": "#2a2420" },
+    "ceef4f7": { "background_color": "#eef4f7" },
+    "c3f6a2a": { "fill_color": "#3f6a2a" },
+    "c86b04e": { "fill_color": "#86b04e" },
+    "c7fa94a": { "fill_color": "#7fa94a" },
+    "c436e2c": { "fill_color": "#436e2c" },
+    "c6b9540": { "fill_color": "#6b9540" },
+    "c558035": { "fill_color": "#558035" },
+    "c47752e": { "fill_color": "#47752e" },
+    "c93bd58": { "fill_color": "#93bd58" },
+    "c8bb654": { "fill_color": "#8bb654" },
+    "c4b7930": { "fill_color": "#4b7930" },
+    "c76a248": { "fill_color": "#76a248" },
+    "c5f8b3b": { "fill_color": "#5f8b3b" },
+    "lc_2c6a2a": { "color": "#2c6a2a" },
+    "lc_3b352e": { "color": "#3b352e" }
+  },
+  "root": {
+    "type": "box",
+    "id": "sky",
+    "width": "fill",
+    "height": "fill",
+    "padding": 0,
+    "style": { "background_color": "#d6e4ec" },
+    "children": [
+      {
+        "type": "shapes",
+        "id": "clouds",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "box",
+            "at": [26.8, 24.6],
+            "width": 18,
+            "height": 18,
+            "class": "ceef4f7",
+            "style": { "border_radius": 18 }
+          },
+          {
+            "type": "box",
+            "at": [30, 23.6],
+            "width": 26,
+            "height": 26,
+            "class": "ceef4f7",
+            "style": { "border_radius": 26 }
+          },
+          {
+            "type": "box",
+            "at": [33.4, 24.6],
+            "width": 20,
+            "height": 20,
+            "class": "ceef4f7",
+            "style": { "border_radius": 20 }
+          },
+          {
+            "type": "box",
+            "at": [31.2, 25.4],
+            "width": 22,
+            "height": 22,
+            "class": "ceef4f7",
+            "style": { "border_radius": 22 }
+          },
+          {
+            "type": "box",
+            "at": [60.44, 22.48],
+            "width": 14,
+            "height": 14,
+            "class": "ceef4f7",
+            "style": { "border_radius": 14 }
+          },
+          {
+            "type": "box",
+            "at": [63, 21.68],
+            "width": 21,
+            "height": 21,
+            "class": "ceef4f7",
+            "style": { "border_radius": 20 }
+          },
+          {
+            "type": "box",
+            "at": [65.72, 22.48],
+            "width": 16,
+            "height": 16,
+            "class": "ceef4f7",
+            "style": { "border_radius": 16 }
+          },
+          {
+            "type": "box",
+            "at": [63.96, 23.12],
+            "width": 18,
+            "height": 18,
+            "class": "ceef4f7",
+            "style": { "border_radius": 17 }
+          },
+          {
+            "type": "box",
+            "at": [90.76, 60.42],
+            "width": 13,
+            "height": 13,
+            "class": "ceef4f7",
+            "style": { "border_radius": 12 }
+          },
+          {
+            "type": "box",
+            "at": [93, 59.72],
+            "width": 18,
+            "height": 18,
+            "class": "ceef4f7",
+            "style": { "border_radius": 18 }
+          },
+          {
+            "type": "box",
+            "at": [95.38, 60.42],
+            "width": 14,
+            "height": 14,
+            "class": "ceef4f7",
+            "style": { "border_radius": 14 }
+          },
+          {
+            "type": "box",
+            "at": [93.84, 60.98],
+            "width": 15,
+            "height": 15,
+            "class": "ceef4f7",
+            "style": { "border_radius": 15 }
+          },
+          {
+            "type": "box",
+            "at": [3.44, 86.48],
+            "width": 14,
+            "height": 14,
+            "class": "ceef4f7",
+            "style": { "border_radius": 14 }
+          },
+          {
+            "type": "box",
+            "at": [6, 85.68],
+            "width": 21,
+            "height": 21,
+            "class": "ceef4f7",
+            "style": { "border_radius": 20 }
+          },
+          {
+            "type": "box",
+            "at": [8.72, 86.48],
+            "width": 16,
+            "height": 16,
+            "class": "ceef4f7",
+            "style": { "border_radius": 16 }
+          },
+          {
+            "type": "box",
+            "at": [6.96, 87.12],
+            "width": 18,
+            "height": 18,
+            "class": "ceef4f7",
+            "style": { "border_radius": 17 }
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "slab",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[89.38, 60.16], [50, 89.69], [50, 94.94], [89.38, 65.41]],
+            "style": { "fill_color": "#694e31", "stroke_color": "#3b342c", "stroke_width": 1 }
+          },
+          {
+            "type": "polygon",
+            "points": [[10.62, 60.16], [50, 89.69], [50, 94.94], [10.62, 65.41]],
+            "style": { "fill_color": "#8f6c46", "stroke_color": "#3b342c", "stroke_width": 1 }
+          },
+          {
+            "type": "polygon",
+            "points": [[50, 30.62], [89.38, 60.16], [50, 89.69], [10.62, 60.16]],
+            "style": { "fill_color": "#93b45a", "stroke_color": "#3b342c", "stroke_width": 1 }
+          },
+          { "type": "line", "points": [[10.62, 61.89], [50, 91.42]], "class": "l5a4a3aw1" },
+          { "type": "line", "points": [[89.38, 61.89], [50, 91.42]], "class": "l5a4a3aw1" },
+          { "type": "line", "points": [[10.62, 63.41], [50, 92.94]], "class": "l5a4a3aw1" },
+          { "type": "line", "points": [[89.38, 63.41], [50, 92.94]], "class": "l5a4a3aw1" }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "yard",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[50, 32.92], [85.66, 59.66], [50, 86.41], [14.34, 59.66]],
+            "style": { "fill_color": "#cbbf9f" }
+          },
+          {
+            "type": "box",
+            "at": [39.82, 54.07],
+            "width": 3,
+            "height": 3,
+            "style": { "background_color": "#b6ab8d", "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [49.28, 65.23],
+            "width": 3,
+            "height": 3,
+            "class": "cbbaf91",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [22.59, 55.78],
+            "width": 3,
+            "height": 3,
+            "style": { "background_color": "#b8ac8e", "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [24.69, 65.24],
+            "width": 3,
+            "height": 3,
+            "class": "cb5a98c",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [61.97, 67.3],
+            "width": 3,
+            "height": 3,
+            "style": { "background_color": "#b2a789", "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [33.9, 54.15],
+            "width": 3,
+            "height": 3,
+            "class": "cafa386",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [42.75, 66.09],
+            "width": 3,
+            "height": 3,
+            "class": "cb2a689",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [26.92, 55.07],
+            "width": 3,
+            "height": 3,
+            "class": "cb3a88a",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [58.99, 42.85],
+            "width": 3,
+            "height": 3,
+            "class": "cafa386",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [41.82, 64.28],
+            "width": 3,
+            "height": 3,
+            "class": "cafa386",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [43.12, 75.34],
+            "width": 3,
+            "height": 3,
+            "style": { "background_color": "#b6aa8d", "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [61.85, 65.62],
+            "width": 3,
+            "height": 3,
+            "class": "caea285",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [75.98, 58.91],
+            "width": 3,
+            "height": 3,
+            "class": "cbaae90",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [25.11, 64.05],
+            "width": 3,
+            "height": 3,
+            "class": "cb5aa8c",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [60.83, 57.7],
+            "width": 3,
+            "height": 3,
+            "style": { "background_color": "#b4a98b", "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [51.16, 52.94],
+            "width": 3,
+            "height": 3,
+            "class": "cb3a88a",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [39.36, 71.68],
+            "width": 3,
+            "height": 3,
+            "class": "cb2a689",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [52.41, 79.08],
+            "width": 3,
+            "height": 3,
+            "class": "cada285",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [66.9, 55.37],
+            "width": 3,
+            "height": 3,
+            "style": { "background_color": "#afa486", "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [51.99, 81.18],
+            "width": 3,
+            "height": 3,
+            "class": "cb3a88a",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [66.71, 57.63],
+            "width": 3,
+            "height": 3,
+            "class": "cb0a487",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [59.6, 55.97],
+            "width": 3,
+            "height": 3,
+            "class": "cbbaf91",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [45.48, 80.54],
+            "width": 3,
+            "height": 3,
+            "class": "cbbaf91",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [62.97, 64.76],
+            "width": 3,
+            "height": 3,
+            "class": "cbaae90",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [34.21, 61.06],
+            "width": 3,
+            "height": 3,
+            "class": "cafa386",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [31.04, 50.99],
+            "width": 3,
+            "height": 3,
+            "class": "cbbb091",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [62.88, 60.73],
+            "width": 3,
+            "height": 3,
+            "class": "cafa386",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [65.8, 71.62],
+            "width": 3,
+            "height": 3,
+            "class": "cada285",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [57.74, 44.2],
+            "width": 3,
+            "height": 3,
+            "class": "cb3a78a",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [44.48, 40.27],
+            "width": 3,
+            "height": 3,
+            "class": "cb6aa8c",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [65.1, 53.68],
+            "width": 3,
+            "height": 3,
+            "class": "cbbb091",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [68.42, 64.03],
+            "width": 3,
+            "height": 3,
+            "class": "caea285",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [67.25, 66.34],
+            "width": 3,
+            "height": 3,
+            "class": "cb5a98c",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [45.88, 63.59],
+            "width": 3,
+            "height": 3,
+            "class": "cb3a78a",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [47.98, 63.97],
+            "width": 3,
+            "height": 3,
+            "class": "caea285",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [52.52, 57.96],
+            "width": 3,
+            "height": 3,
+            "style": { "background_color": "#b1a688", "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [47.89, 48],
+            "width": 3,
+            "height": 3,
+            "class": "cada285",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [49.09, 61.23],
+            "width": 3,
+            "height": 3,
+            "style": { "background_color": "#bcb092", "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [44.52, 59.38],
+            "width": 3,
+            "height": 3,
+            "style": { "background_color": "#bcb091", "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [49.46, 65.68],
+            "width": 3,
+            "height": 3,
+            "class": "cbbaf91",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [55.36, 61.83],
+            "width": 3,
+            "height": 3,
+            "class": "cb2a689",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [38.22, 60.98],
+            "width": 3,
+            "height": 3,
+            "class": "cb1a588",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [48.72, 36.63],
+            "width": 3,
+            "height": 3,
+            "class": "cb2a689",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [73.68, 64.85],
+            "width": 3,
+            "height": 3,
+            "class": "cb5aa8c",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [59.07, 57.32],
+            "width": 3,
+            "height": 3,
+            "class": "cb7ab8d",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [48.12, 51.57],
+            "width": 3,
+            "height": 3,
+            "class": "cb3a78a",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [47.45, 51.46],
+            "width": 3,
+            "height": 3,
+            "style": { "background_color": "#b0a588", "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [31.97, 49.43],
+            "width": 3,
+            "height": 3,
+            "class": "cb1a588",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [52.91, 47.84],
+            "width": 3,
+            "height": 3,
+            "class": "cb0a487",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [51.71, 45.19],
+            "width": 3,
+            "height": 3,
+            "class": "cb5aa8c",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [69.82, 54.51],
+            "width": 3,
+            "height": 3,
+            "style": { "background_color": "#b7ac8d", "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [33.38, 63.67],
+            "width": 3,
+            "height": 3,
+            "class": "cb5aa8c",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [72.82, 60.12],
+            "width": 3,
+            "height": 3,
+            "class": "cb7ab8d",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [42.2, 72.84],
+            "width": 3,
+            "height": 3,
+            "class": "cb5aa8c",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [53.46, 43.19],
+            "width": 3,
+            "height": 3,
+            "style": { "background_color": "#b4a88b", "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [29.52, 59.44],
+            "width": 3,
+            "height": 3,
+            "style": { "background_color": "#afa487", "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [46.84, 46.09],
+            "width": 3,
+            "height": 3,
+            "class": "cb0a487",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [44.54, 70.68],
+            "width": 3,
+            "height": 3,
+            "class": "cb7ab8d",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [44.61, 45.08],
+            "width": 3,
+            "height": 3,
+            "style": { "background_color": "#b0a587", "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [47.5, 49.96],
+            "width": 3,
+            "height": 3,
+            "class": "cb6aa8c",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [50.34, 55.24],
+            "width": 3,
+            "height": 3,
+            "class": "caea386",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [55.03, 38.57],
+            "width": 3,
+            "height": 3,
+            "class": "caea285",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [46.44, 81.12],
+            "width": 3,
+            "height": 3,
+            "class": "cb5aa8c",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [50.76, 81.38],
+            "width": 3,
+            "height": 3,
+            "style": { "background_color": "#b9ad8f", "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [46.97, 74.02],
+            "width": 3,
+            "height": 3,
+            "class": "cb2a689",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [57.65, 54.71],
+            "width": 3,
+            "height": 3,
+            "class": "cb7ab8d",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [55.3, 41.93],
+            "width": 3,
+            "height": 3,
+            "class": "cb3a88a",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [32.6, 61.92],
+            "width": 3,
+            "height": 3,
+            "class": "cbbb091",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [56.98, 74.4],
+            "width": 3,
+            "height": 3,
+            "class": "caea386",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [49.9, 79.36],
+            "width": 3,
+            "height": 3,
+            "class": "cb3a88a",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "line",
+            "points": [[87.88, 59.34], [88.28, 57.74], [88.68, 59.34]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[11.32, 59.34], [11.72, 57.74], [12.12, 59.34]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[86.37, 60.47], [86.77, 58.87], [87.17, 60.47]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[12.83, 60.47], [13.23, 58.87], [13.63, 60.47]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[84.85, 61.61], [85.25, 60.01], [85.65, 61.61]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[14.35, 61.61], [14.75, 60.01], [15.15, 61.61]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[83.34, 62.74], [83.74, 61.14], [84.14, 62.74]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[15.86, 62.74], [16.26, 61.14], [16.66, 62.74]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[81.82, 63.88], [82.22, 62.28], [82.62, 63.88]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[17.38, 63.88], [17.78, 62.28], [18.18, 63.88]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[80.31, 65.02], [80.71, 63.42], [81.11, 65.02]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[18.89, 65.02], [19.29, 63.42], [19.69, 65.02]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[78.79, 66.15], [79.19, 64.55], [79.59, 66.15]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[20.41, 66.15], [20.81, 64.55], [21.21, 66.15]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[77.28, 67.29], [77.68, 65.69], [78.08, 67.29]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[21.92, 67.29], [22.32, 65.69], [22.72, 67.29]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[75.77, 68.42], [76.17, 66.82], [76.57, 68.42]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[23.43, 68.42], [23.83, 66.82], [24.23, 68.42]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[74.25, 69.56], [74.65, 67.96], [75.05, 69.56]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[24.95, 69.56], [25.35, 67.96], [25.75, 69.56]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[72.74, 70.69], [73.14, 69.09], [73.54, 70.69]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[26.46, 70.69], [26.86, 69.09], [27.26, 70.69]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[71.22, 71.83], [71.62, 70.23], [72.02, 71.83]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[27.98, 71.83], [28.38, 70.23], [28.78, 71.83]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[69.71, 72.97], [70.11, 71.37], [70.51, 72.97]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[29.49, 72.97], [29.89, 71.37], [30.29, 72.97]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[68.19, 74.1], [68.59, 72.5], [68.99, 74.1]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[31.01, 74.1], [31.41, 72.5], [31.81, 74.1]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[66.68, 75.24], [67.08, 73.64], [67.48, 75.24]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[32.52, 75.24], [32.92, 73.64], [33.32, 75.24]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[65.16, 76.37], [65.56, 74.77], [65.96, 76.37]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[34.04, 76.37], [34.44, 74.77], [34.84, 76.37]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[63.65, 77.51], [64.05, 75.91], [64.45, 77.51]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[35.55, 77.51], [35.95, 75.91], [36.35, 77.51]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[62.14, 78.64], [62.54, 77.04], [62.94, 78.64]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[37.06, 78.64], [37.46, 77.04], [37.86, 78.64]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[60.62, 79.78], [61.02, 78.18], [61.42, 79.78]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[38.58, 79.78], [38.98, 78.18], [39.38, 79.78]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[59.11, 80.92], [59.51, 79.32], [59.91, 80.92]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[40.09, 80.92], [40.49, 79.32], [40.89, 80.92]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[57.59, 82.05], [57.99, 80.45], [58.39, 82.05]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[41.61, 82.05], [42.01, 80.45], [42.41, 82.05]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[56.08, 83.19], [56.48, 81.59], [56.88, 83.19]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[43.12, 83.19], [43.52, 81.59], [43.92, 83.19]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[54.56, 84.32], [54.96, 82.72], [55.36, 84.32]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[44.64, 84.32], [45.04, 82.72], [45.44, 84.32]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[53.05, 85.46], [53.45, 83.86], [53.85, 85.46]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[46.15, 85.46], [46.55, 83.86], [46.95, 85.46]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[51.54, 86.6], [51.94, 85], [52.34, 86.6]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[47.66, 86.6], [48.06, 85], [48.46, 86.6]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[50.02, 87.73], [50.42, 86.13], [50.82, 87.73]],
+            "class": "l5f7f36w1"
+          },
+          {
+            "type": "line",
+            "points": [[49.18, 87.73], [49.58, 86.13], [49.98, 87.73]],
+            "class": "l5f7f36w1"
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "road",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[67.72, 58.61], [79.53, 67.47], [76.91, 69.44], [65.09, 60.58]],
+            "class": [{ "$": "view", "eq": 0, "then": "cb9a985", "else": "cbeb8ac" }]
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "shadows",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [
+              [50.88, 40.47],
+              [64.71, 43.93],
+              [76.96, 53.11],
+              [65.58, 61.65],
+              [51.75, 58.19],
+              [39.5, 49]
+            ],
+            "class": "ca89b7c"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [65.75, 54.91],
+              [69.62, 55.87],
+              [73.12, 58.5],
+              [69.62, 61.12],
+              [65.75, 60.16],
+              [62.25, 57.53]
+            ],
+            "class": "ca89b7c"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [77.87, 58.09],
+              [80.19, 57.2],
+              [82.76, 57.51],
+              [92.52, 59.95],
+              [94.36, 61.33],
+              [94.77, 63.25],
+              [93.58, 64.99],
+              [91.27, 65.88],
+              [88.7, 65.57],
+              [78.93, 63.13],
+              [77.09, 61.75],
+              [76.69, 59.83]
+            ],
+            "class": "ca89b7c"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [79.09, 64.59],
+              [85.6, 66.21],
+              [87.57, 67.69],
+              [81.45, 72.28],
+              [74.94, 70.66],
+              [72.97, 69.18]
+            ],
+            "class": "ca89b7c"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [28.12, 50.97],
+              [32.8, 52.14],
+              [41.55, 58.7],
+              [32.8, 65.27],
+              [28.12, 64.09],
+              [19.38, 57.53]
+            ],
+            "class": "ca89b7c"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [30.53, 67.54],
+              [32.23, 66.89],
+              [34.12, 67.11],
+              [36.56, 67.72],
+              [37.92, 68.74],
+              [38.22, 70.15],
+              [37.35, 71.43],
+              [35.65, 72.08],
+              [33.76, 71.86],
+              [31.31, 71.25],
+              [29.96, 70.23],
+              [29.66, 68.82]
+            ],
+            "class": "ca89b7c"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [56.12, 69.34],
+              [61.82, 70.77],
+              [71.01, 77.66],
+              [67.73, 80.12],
+              [62.03, 78.7],
+              [52.84, 71.8]
+            ],
+            "class": "ca89b7c"
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "tree_sh",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [
+              [49.04, 84.7],
+              [50.13, 84.28],
+              [51.33, 84.43],
+              [56.42, 85.7],
+              [57.29, 86.35],
+              [57.48, 87.25],
+              [56.93, 88.07],
+              [55.83, 88.49],
+              [54.62, 88.35],
+              [49.54, 87.07],
+              [48.67, 86.42],
+              [48.48, 85.52]
+            ],
+            "class": "ca89b7c"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [15.79, 59.76],
+              [16.88, 59.35],
+              [18.08, 59.49],
+              [22.56, 60.61],
+              [23.43, 61.26],
+              [23.62, 62.16],
+              [23.06, 62.98],
+              [21.97, 63.4],
+              [20.77, 63.25],
+              [16.29, 62.13],
+              [15.42, 61.49],
+              [15.23, 60.58]
+            ],
+            "class": "ca89b7c"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [66.98, 71.57],
+              [68.06, 71.16],
+              [69.27, 71.3],
+              [73.34, 72.32],
+              [74.21, 72.97],
+              [74.4, 73.88],
+              [73.84, 74.69],
+              [72.75, 75.11],
+              [71.55, 74.96],
+              [67.48, 73.95],
+              [66.61, 73.3],
+              [66.42, 72.39]
+            ],
+            "class": "ca89b7c"
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "o0",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[89.38, 60.16], [87.84, 61.3], [87.84, 54.41], [89.38, 53.27]],
+            "class": "c7d725fs3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[50, 32.92], [87.84, 61.3], [87.84, 54.41], [50, 26.03]],
+            "class": "cada18as3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[51.53, 24.88], [89.38, 53.27], [87.84, 54.41], [50, 26.03]],
+            "class": "cd3cab6s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[50, 32.92], [12.16, 61.3], [12.16, 54.41], [50, 26.03]],
+            "class": "c7d725fs3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[10.62, 60.16], [12.16, 61.3], [12.16, 54.41], [10.62, 53.27]],
+            "class": "cada18as3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[48.47, 24.88], [50, 26.03], [12.16, 54.41], [10.62, 53.27]],
+            "class": "cd3cab6s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[51.53, 31.77], [50, 32.92], [50, 26.03], [51.53, 24.88]],
+            "class": "c7d725fs3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[48.47, 31.77], [50, 32.92], [50, 26.03], [48.47, 24.88]],
+            "class": "cada18as3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[50, 23.73], [51.53, 24.88], [50, 26.03], [48.47, 24.88]],
+            "class": "cd3cab6s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[88.94, 52.28], [86.27, 54.28], [86.27, 52.18], [88.94, 50.18]],
+            "class": "c694524s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[51.71, 28.36], [86.27, 54.28], [86.27, 52.18], [51.71, 26.26]],
+            "class": "c8f6234s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[54.38, 24.26], [88.94, 50.18], [86.27, 52.18], [51.71, 26.26]],
+            "class": "cb3824as3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[48.29, 28.36], [13.73, 54.28], [13.73, 52.18], [48.29, 26.26]],
+            "class": "c694524s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[11.06, 52.28], [13.73, 54.28], [13.73, 52.18], [11.06, 50.18]],
+            "class": "c8f6234s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[45.62, 24.26], [48.29, 26.26], [13.73, 52.18], [11.06, 50.18]],
+            "class": "cb3824as3b342c1"
+          },
+          { "type": "line", "points": [[53.02, 29.21], [53.02, 27.38]], "class": "l694524w1" },
+          { "type": "line", "points": [[46.98, 29.21], [46.98, 27.38]], "class": "l694524w1" },
+          { "type": "line", "points": [[55.91, 31.38], [55.91, 29.54]], "class": "l694524w1" },
+          { "type": "line", "points": [[44.09, 31.38], [44.09, 29.54]], "class": "l694524w1" },
+          { "type": "line", "points": [[58.79, 33.55], [58.79, 31.71]], "class": "l694524w1" },
+          { "type": "line", "points": [[41.21, 33.55], [41.21, 31.71]], "class": "l694524w1" },
+          { "type": "line", "points": [[61.68, 35.71], [61.68, 33.87]], "class": "l694524w1" },
+          { "type": "line", "points": [[38.32, 35.71], [38.32, 33.87]], "class": "l694524w1" },
+          { "type": "line", "points": [[64.57, 37.88], [64.57, 36.04]], "class": "l694524w1" },
+          { "type": "line", "points": [[35.43, 37.88], [35.43, 36.04]], "class": "l694524w1" },
+          { "type": "line", "points": [[67.46, 40.04], [67.46, 38.2]], "class": "l694524w1" },
+          { "type": "line", "points": [[32.54, 40.04], [32.54, 38.2]], "class": "l694524w1" },
+          { "type": "line", "points": [[70.34, 42.21], [70.34, 40.37]], "class": "l694524w1" },
+          { "type": "line", "points": [[29.66, 42.21], [29.66, 40.37]], "class": "l694524w1" },
+          { "type": "line", "points": [[73.23, 44.37], [73.23, 42.54]], "class": "l694524w1" },
+          { "type": "line", "points": [[26.77, 44.37], [26.77, 42.54]], "class": "l694524w1" },
+          { "type": "line", "points": [[76.12, 46.54], [76.12, 44.7]], "class": "l694524w1" },
+          { "type": "line", "points": [[23.88, 46.54], [23.88, 44.7]], "class": "l694524w1" },
+          { "type": "line", "points": [[79.01, 48.7], [79.01, 46.87]], "class": "l694524w1" },
+          { "type": "line", "points": [[20.99, 48.7], [20.99, 46.87]], "class": "l694524w1" },
+          { "type": "line", "points": [[81.89, 50.87], [81.89, 49.03]], "class": "l694524w1" },
+          { "type": "line", "points": [[18.11, 50.87], [18.11, 49.03]], "class": "l694524w1" },
+          { "type": "line", "points": [[84.78, 53.04], [84.78, 51.2]], "class": "l694524w1" },
+          { "type": "line", "points": [[15.22, 53.04], [15.22, 51.2]], "class": "l694524w1" }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "o1",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[54.8, 33.83], [54.56, 35.43], [54.56, 25.26], [54.8, 23.66]],
+            "class": "c877c69"
+          },
+          {
+            "type": "polygon",
+            "points": [[45.91, 36.16], [45.2, 34.64], [45.2, 24.47], [45.91, 25.99]],
+            "style": { "fill_color": "#dbd3c2" }
+          },
+          {
+            "type": "polygon",
+            "points": [[54.56, 35.43], [53.41, 36.79], [53.41, 26.62], [54.56, 25.26]],
+            "class": "c877c69"
+          },
+          {
+            "type": "polygon",
+            "points": [[47.43, 37.3], [45.91, 36.16], [45.91, 25.99], [47.43, 27.13]],
+            "style": { "fill_color": "#c9c0af" }
+          },
+          {
+            "type": "polygon",
+            "points": [[53.41, 36.79], [51.59, 37.65], [51.59, 27.48], [53.41, 26.62]],
+            "style": { "fill_color": "#8a7f6c" }
+          },
+          {
+            "type": "polygon",
+            "points": [[49.46, 37.83], [47.43, 37.3], [47.43, 27.13], [49.46, 27.66]],
+            "style": { "fill_color": "#b3a997" }
+          },
+          {
+            "type": "polygon",
+            "points": [[51.59, 37.65], [49.46, 37.83], [49.46, 27.66], [51.59, 27.48]],
+            "style": { "fill_color": "#9c9280" }
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [53.41, 26.62],
+              [51.85, 27.41],
+              [50, 27.68],
+              [48.15, 27.41],
+              [46.59, 26.62],
+              [45.54, 25.45],
+              [45.17, 24.06],
+              [45.54, 22.68],
+              [46.59, 21.5],
+              [48.15, 20.72],
+              [50, 20.44],
+              [51.85, 20.72],
+              [53.41, 21.5],
+              [54.46, 22.68],
+              [54.83, 24.06],
+              [54.46, 25.45]
+            ],
+            "style": { "fill_color": "#ddd5c4" }
+          },
+          {
+            "type": "polygon",
+            "points": [[55.5, 22.96], [55.5, 25.17], [50, 19.14]],
+            "class": "c7a3020"
+          },
+          {
+            "type": "polygon",
+            "points": [[44.5, 25.17], [44.5, 22.96], [50, 19.14]],
+            "style": { "fill_color": "#c8674a" }
+          },
+          {
+            "type": "polygon",
+            "points": [[45.98, 27.08], [44.5, 25.17], [50, 19.14]],
+            "style": { "fill_color": "#c06146" }
+          },
+          {
+            "type": "polygon",
+            "points": [[55.5, 25.17], [54.02, 27.08], [50, 19.14]],
+            "class": "c7a3020"
+          },
+          {
+            "type": "polygon",
+            "points": [[54.02, 27.08], [51.47, 28.19], [50, 19.14]],
+            "style": { "fill_color": "#7e3322" }
+          },
+          {
+            "type": "polygon",
+            "points": [[48.53, 28.19], [45.98, 27.08], [50, 19.14]],
+            "style": { "fill_color": "#aa523a" }
+          },
+          {
+            "type": "polygon",
+            "points": [[51.47, 28.19], [48.53, 28.19], [50, 19.14]],
+            "style": { "fill_color": "#92412d" }
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "o2",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[63.12, 49.66], [51.75, 58.19], [51.75, 39.16], [63.12, 30.62]],
+            "class": "c877c69s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[39.5, 49], [51.75, 58.19], [51.75, 39.16], [39.5, 29.97]],
+            "class": "cb9ad97s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[50.88, 21.44], [63.12, 30.62], [51.75, 39.16], [39.5, 29.97]],
+            "class": "cddd5c4s3b342c1"
+          },
+          {
+            "type": "line",
+            "points": [[39.5, 39.48], [51.75, 48.67], [63.12, 40.14]],
+            "style": { "stroke_color": "#877c69", "stroke_width": 2 }
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [42.08, 38.86],
+              [43.83, 40.17],
+              [43.83, 36.37],
+              [42.96, 34.92],
+              [42.08, 35.05]
+            ],
+            "class": "c2c2a33"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [42.08, 38.86],
+              [43.83, 40.17],
+              [43.83, 36.37],
+              [42.96, 34.92],
+              [42.08, 35.05]
+            ],
+            "class": "cffc56a",
+            "hidden": { "expr": "view * z2_on < 1" }
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [48.86, 43.95],
+              [50.61, 45.26],
+              [50.61, 41.45],
+              [49.74, 40.01],
+              [48.86, 40.14]
+            ],
+            "class": "c2c2a33"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [48.86, 43.95],
+              [50.61, 45.26],
+              [50.61, 41.45],
+              [49.74, 40.01],
+              [48.86, 40.14]
+            ],
+            "class": "cffc56a",
+            "hidden": { "expr": "view * z2_on < 1" }
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [48.86, 52.81],
+              [50.61, 54.12],
+              [50.61, 50.64],
+              [49.74, 49.2],
+              [48.86, 49.33]
+            ],
+            "class": "c2c2a33"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [48.86, 52.81],
+              [50.61, 54.12],
+              [50.61, 50.64],
+              [49.74, 49.2],
+              [48.86, 49.33]
+            ],
+            "class": "cffc56a",
+            "hidden": { "expr": "view * z1_on < 1" }
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [61.2, 39.03],
+              [59.45, 40.34],
+              [59.45, 36.53],
+              [60.33, 35.09],
+              [61.2, 35.22]
+            ],
+            "class": "c2c2a33"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [61.2, 39.03],
+              [59.45, 40.34],
+              [59.45, 36.53],
+              [60.33, 35.09],
+              [61.2, 35.22]
+            ],
+            "class": "cecb059",
+            "hidden": { "expr": "view * z2_on < 1" }
+          },
+          {
+            "type": "polygon",
+            "points": [[61.2, 47.88], [59.45, 49.2], [59.45, 45.72], [60.33, 44.27], [61.2, 44.41]],
+            "class": "c2c2a33"
+          },
+          {
+            "type": "polygon",
+            "points": [[61.2, 47.88], [59.45, 49.2], [59.45, 45.72], [60.33, 44.27], [61.2, 44.41]],
+            "class": "cecb059",
+            "hidden": { "expr": "view * z1_on < 1" }
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [54.86, 43.78],
+              [53.11, 45.1],
+              [53.11, 41.29],
+              [53.98, 39.85],
+              [54.86, 39.98]
+            ],
+            "class": "c2c2a33"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [54.86, 43.78],
+              [53.11, 45.1],
+              [53.11, 41.29],
+              [53.98, 39.85],
+              [54.86, 39.98]
+            ],
+            "class": "cecb059",
+            "hidden": { "expr": "view * z2_on < 1" }
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [54.86, 52.64],
+              [53.11, 53.95],
+              [53.11, 50.48],
+              [53.98, 49.03],
+              [54.86, 49.16]
+            ],
+            "class": "c2c2a33"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [54.86, 52.64],
+              [53.11, 53.95],
+              [53.11, 50.48],
+              [53.98, 49.03],
+              [54.86, 49.16]
+            ],
+            "class": "cecb059",
+            "hidden": { "expr": "view * z1_on < 1" }
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [40.77, 50.02],
+              [43.39, 51.99],
+              [43.39, 46.74],
+              [42.08, 44.44],
+              [40.77, 44.77]
+            ],
+            "style": { "fill_color": "#5a3a22", "stroke_color": "#3b342c", "stroke_width": 1 }
+          },
+          {
+            "type": "polygon",
+            "points": [[50.88, 21.44], [57, 19.47], [45.62, 28], [39.5, 29.97]],
+            "style": { "fill_color": "#cf7252", "stroke_color": "#3b342c", "stroke_width": 1 }
+          },
+          {
+            "type": "polygon",
+            "points": [[57, 19.47], [45.62, 28], [51.75, 39.16], [63.12, 30.62]],
+            "style": { "fill_color": "#8e3a26", "stroke_color": "#3b342c", "stroke_width": 1 }
+          },
+          {
+            "type": "polygon",
+            "points": [[56.6, 21.53], [53.87, 23.58], [56.07, 27.59], [58.8, 25.55]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "c24396as16233f1", "else": "c82807bs78756f1" }
+            ]
+          },
+          {
+            "type": "line",
+            "points": [[55.23, 22.55], [57.44, 26.57]],
+            "class": [{ "$": "view", "eq": 0, "then": "l6f8fcfw1", "else": "labaaa7w1" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[53.41, 23.92], [50.68, 25.97], [52.89, 29.98], [55.62, 27.93]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "c24396as16233f1", "else": "c82807bs78756f1" }
+            ]
+          },
+          {
+            "type": "line",
+            "points": [[52.05, 24.94], [54.25, 28.96]],
+            "class": [{ "$": "view", "eq": 0, "then": "l6f8fcfw1", "else": "labaaa7w1" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[50.23, 26.31], [47.5, 28.35], [49.7, 32.37], [52.43, 30.32]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "c24396as16233f1", "else": "c82807bs78756f1" }
+            ]
+          },
+          {
+            "type": "line",
+            "points": [[48.86, 27.33], [51.07, 31.35]],
+            "class": [{ "$": "view", "eq": 0, "then": "l6f8fcfw1", "else": "labaaa7w1" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[59.17, 26.21], [56.44, 28.26], [58.65, 32.28], [61.38, 30.23]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "c24396as16233f1", "else": "c82807bs78756f1" }
+            ]
+          },
+          {
+            "type": "line",
+            "points": [[57.8, 27.24], [60.01, 31.25]],
+            "class": [{ "$": "view", "eq": 0, "then": "l6f8fcfw1", "else": "labaaa7w1" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[55.99, 28.6], [53.26, 30.65], [55.46, 34.67], [58.19, 32.62]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "c24396as16233f1", "else": "c82807bs78756f1" }
+            ]
+          },
+          {
+            "type": "line",
+            "points": [[54.62, 29.63], [56.83, 33.64]],
+            "class": [{ "$": "view", "eq": 0, "then": "l6f8fcfw1", "else": "labaaa7w1" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[52.8, 30.99], [50.07, 33.04], [52.28, 37.06], [55.01, 35.01]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "c24396as16233f1", "else": "c82807bs78756f1" }
+            ]
+          },
+          {
+            "type": "line",
+            "points": [[51.44, 32.02], [53.64, 36.03]],
+            "class": [{ "$": "view", "eq": 0, "then": "l6f8fcfw1", "else": "labaaa7w1" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[39.5, 29.97], [51.75, 39.16], [45.62, 28]],
+            "style": { "fill_color": "#c8674a", "stroke_color": "#3b342c", "stroke_width": 1 }
+          },
+          {
+            "type": "polygon",
+            "points": [[41.99, 30.4], [41.03, 31.12], [41.03, 29.15], [41.99, 28.43]],
+            "class": "c877c69s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[39.72, 30.13], [41.03, 31.12], [41.03, 29.15], [39.72, 28.16]],
+            "class": "cb9ad97s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[40.68, 27.44], [41.99, 28.43], [41.03, 29.15], [39.72, 28.16]],
+            "class": "cddd5c4s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[44.14, 32], [43.18, 32.72], [43.18, 30.76], [44.14, 30.03]],
+            "class": "c877c69s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[41.86, 31.74], [43.18, 32.72], [43.18, 30.76], [41.86, 29.77]],
+            "class": "cb9ad97s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[42.83, 29.05], [44.14, 30.03], [43.18, 30.76], [41.86, 29.77]],
+            "class": "cddd5c4s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[46.28, 33.61], [45.32, 34.33], [45.32, 32.36], [46.28, 31.64]],
+            "class": "c877c69s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[44.01, 33.35], [45.32, 34.33], [45.32, 32.36], [44.01, 31.38]],
+            "class": "cb9ad97s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[44.97, 30.66], [46.28, 31.64], [45.32, 32.36], [44.01, 31.38]],
+            "class": "cddd5c4s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[48.43, 35.22], [47.46, 35.94], [47.46, 33.97], [48.43, 33.25]],
+            "class": "c877c69s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[46.15, 34.96], [47.46, 35.94], [47.46, 33.97], [46.15, 32.99]],
+            "class": "cb9ad97s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[47.11, 32.27], [48.43, 33.25], [47.46, 33.97], [46.15, 32.99]],
+            "class": "cddd5c4s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[50.57, 36.83], [49.61, 37.55], [49.61, 35.58], [50.57, 34.86]],
+            "class": "c877c69s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[48.29, 36.56], [49.61, 37.55], [49.61, 35.58], [48.29, 34.6]],
+            "class": "cb9ad97s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[49.26, 33.87], [50.57, 34.86], [49.61, 35.58], [48.29, 34.6]],
+            "class": "cddd5c4s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[52.71, 38.43], [51.75, 39.16], [51.75, 37.19], [52.71, 36.47]],
+            "class": "c877c69s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[50.44, 38.17], [51.75, 39.16], [51.75, 37.19], [50.44, 36.2]],
+            "class": "cb9ad97s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[51.4, 35.48], [52.71, 36.47], [51.75, 37.19], [50.44, 36.2]],
+            "class": "cddd5c4s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[62.91, 30.79], [61.59, 31.77], [61.59, 29.8], [62.91, 28.82]],
+            "class": "c877c69s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[60.63, 31.05], [61.59, 31.77], [61.59, 29.8], [60.63, 29.08]],
+            "class": "cb9ad97s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[61.94, 28.1], [62.91, 28.82], [61.59, 29.8], [60.63, 29.08]],
+            "class": "cddd5c4s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[60.72, 32.43], [59.41, 33.41], [59.41, 31.45], [60.72, 30.46]],
+            "class": "c877c69s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[58.44, 32.69], [59.41, 33.41], [59.41, 31.45], [58.44, 30.72]],
+            "class": "cb9ad97s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[59.76, 29.74], [60.72, 30.46], [59.41, 31.45], [58.44, 30.72]],
+            "class": "cddd5c4s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[58.53, 34.07], [57.22, 35.05], [57.22, 33.09], [58.53, 32.1]],
+            "class": "c877c69s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[56.26, 34.33], [57.22, 35.05], [57.22, 33.09], [56.26, 32.36]],
+            "class": "cb9ad97s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[57.57, 31.38], [58.53, 32.1], [57.22, 33.09], [56.26, 32.36]],
+            "class": "cddd5c4s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[56.34, 35.71], [55.03, 36.7], [55.03, 34.73], [56.34, 33.74]],
+            "class": "c877c69s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[54.07, 35.97], [55.03, 36.7], [55.03, 34.73], [54.07, 34]],
+            "class": "cb9ad97s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[55.38, 33.02], [56.34, 33.74], [55.03, 34.73], [54.07, 34]],
+            "class": "cddd5c4s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[54.16, 37.35], [52.84, 38.34], [52.84, 36.37], [54.16, 35.38]],
+            "class": "c877c69s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[51.88, 37.61], [52.84, 38.34], [52.84, 36.37], [51.88, 35.65]],
+            "class": "cb9ad97s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[53.19, 34.66], [54.16, 35.38], [52.84, 36.37], [51.88, 35.65]],
+            "class": "cddd5c4s3b342c1"
+          },
+          { "type": "line", "points": [[51.75, 36.53], [51.75, 31.61]], "class": "l3b342cw2" },
+          {
+            "type": "polygon",
+            "points": [[51.75, 31.61], [54.59, 34.6], [51.75, 33.64]],
+            "style": { "fill_color": "#b3322a", "stroke_color": "#6e1a14", "stroke_width": 1 }
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "o3",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[36.88, 57.53], [36.35, 57.93], [36.35, 50.38], [36.88, 49.98]],
+            "class": "c694524s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[27.6, 51.36], [36.35, 57.93], [36.35, 50.38], [27.6, 43.82]],
+            "class": "c8f6234s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[28.12, 43.42], [36.88, 49.98], [36.35, 50.38], [27.6, 43.82]],
+            "class": "cb3824as3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[28.65, 51.36], [19.9, 57.93], [19.9, 50.38], [28.65, 43.82]],
+            "class": "c694524s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[19.38, 57.53], [19.9, 57.93], [19.9, 50.38], [19.38, 49.98]],
+            "class": "c8f6234s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[28.12, 43.42], [28.65, 43.82], [19.9, 50.38], [19.38, 49.98]],
+            "class": "cb3824as3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[32.06, 56.22], [28.56, 58.84], [28.56, 55.56], [32.06, 52.94]],
+            "class": [
+              { "$": "view", "eq": 1, "then": "c71675as3b342c1", "else": "c9d988ds837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[24.62, 55.89], [28.56, 58.84], [28.56, 55.56], [24.62, 52.61]],
+            "class": [
+              { "$": "view", "eq": 1, "then": "c9f937cs3b342c1", "else": "cb3ada2s837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[28.12, 49.98], [32.06, 52.94], [28.56, 55.56], [24.62, 52.61]],
+            "class": [
+              { "$": "view", "eq": 1, "then": "ccfc4aes3b342c1", "else": "ccbc6bas837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[28.12, 50.57], [31.19, 52.87], [28.56, 54.84], [25.5, 52.54]],
+            "class": [
+              { "$": "view", "eq": 1, "then": "cff8c2esa3410f1", "else": "cc3b3a0s9c8d7f1" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[28.12, 51.17], [30.31, 52.81], [28.56, 54.12], [26.38, 52.48]],
+            "hidden": { "expr": "view * hp_on < 1" },
+            "style": { "fill_color": "#ffe07a" }
+          },
+          {
+            "type": "polygon",
+            "points": [[30.31, 60.48], [29.44, 61.14], [29.44, 59.17], [30.31, 58.52]],
+            "class": [
+              { "$": "view", "eq": 1, "then": "c2c2d31s3b342c1", "else": "c7f7a72s837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[28.12, 60.16], [29.44, 61.14], [29.44, 59.17], [28.12, 58.19]],
+            "class": [
+              { "$": "view", "eq": 1, "then": "c3e3f44s3b342c1", "else": "c88837as837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[29, 57.53], [30.31, 58.52], [29.44, 59.17], [28.12, 58.19]],
+            "class": [
+              { "$": "view", "eq": 1, "then": "c55565cs3b342c1", "else": "c938e86s837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[30.01, 49.89], [28.26, 51.2], [28.26, 42.01], [30.01, 40.7]],
+            "class": [
+              { "$": "view", "eq": 1, "then": "c71675as3b342c1", "else": "c9d988ds837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[26.51, 49.89], [28.26, 51.2], [28.26, 42.01], [26.51, 40.7]],
+            "class": [
+              { "$": "view", "eq": 1, "then": "c9f937cs3b342c1", "else": "cb3ada2s837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[28.26, 39.39], [30.01, 40.7], [28.26, 42.01], [26.51, 40.7]],
+            "class": [
+              { "$": "view", "eq": 1, "then": "ccfc4aes3b342c1", "else": "ccbc6bas837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[28.12, 41.12], [37.75, 48.34], [27.91, 58.02], [18.28, 50.8]],
+            "class": "cc39a45s7d5f221"
+          },
+          {
+            "type": "polygon",
+            "points": [[18.28, 50.8], [27.91, 58.02], [27.91, 58.81], [18.28, 51.59]],
+            "class": "cd6b25a"
+          },
+          {
+            "type": "polygon",
+            "points": [[37.75, 48.34], [27.91, 58.02], [27.91, 58.81], [37.75, 49.13]],
+            "class": "c9f7c32"
+          },
+          {
+            "type": "polygon",
+            "points": [[30.01, 43.98], [28.26, 45.29], [28.26, 42.01], [30.01, 40.7]],
+            "class": [
+              { "$": "view", "eq": 1, "then": "c71675as3b342c1", "else": "c9d988ds837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[26.51, 43.98], [28.26, 45.29], [28.26, 42.01], [26.51, 40.7]],
+            "class": [
+              { "$": "view", "eq": 1, "then": "c9f937cs3b342c1", "else": "cb3ada2s837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[28.26, 39.39], [30.01, 40.7], [28.26, 42.01], [26.51, 40.7]],
+            "class": [
+              { "$": "view", "eq": 1, "then": "ccfc4aes3b342c1", "else": "ccbc6bas837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[28.65, 63.7], [28.12, 64.09], [28.12, 57.2], [28.65, 56.81]],
+            "class": "c694524s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[27.6, 63.7], [28.12, 64.09], [28.12, 57.2], [27.6, 56.81]],
+            "class": "c8f6234s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[28.12, 56.42], [28.65, 56.81], [28.12, 57.2], [27.6, 56.81]],
+            "class": "cb3824as3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[20.43, 57.53], [19.9, 57.93], [19.9, 51.03], [20.43, 50.64]],
+            "class": "c694524s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[19.38, 57.53], [19.9, 57.93], [19.9, 51.03], [19.38, 50.64]],
+            "class": "c8f6234s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[19.9, 50.25], [20.43, 50.64], [19.9, 51.03], [19.38, 50.64]],
+            "class": "cb3824as3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[36.88, 57.53], [36.35, 57.93], [36.35, 50.38], [36.88, 49.98]],
+            "class": "c694524s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[35.83, 57.53], [36.35, 57.93], [36.35, 50.38], [35.83, 49.98]],
+            "class": "c8f6234s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[36.35, 49.59], [36.88, 49.98], [36.35, 50.38], [35.83, 49.98]],
+            "class": "cb3824as3b342c1"
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "o4",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[69.25, 57.53], [65.75, 60.16], [65.75, 58.06], [69.25, 55.43]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "c877c69s3b342c1", "else": "ca7a297s837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[62.25, 57.53], [65.75, 60.16], [65.75, 58.06], [62.25, 55.43]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "cb9ad97s3b342c1", "else": "cc0baafs837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[65.75, 52.81], [69.25, 55.43], [65.75, 58.06], [62.25, 55.43]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "cddd5c4s3b342c1", "else": "cd3cec3s837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[68.55, 55.43], [65.75, 57.53], [65.75, 54.05], [68.55, 51.95]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "c30373fs3b342c1", "else": "c837f76s837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[62.95, 55.43], [65.75, 57.53], [65.75, 54.05], [62.95, 51.95]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "c46505cs3b342c1", "else": "c8e8a83s837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[65.75, 49.85], [68.55, 51.95], [65.75, 54.05], [62.95, 51.95]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "c5d6a78s3b342c1", "else": "c9b9790s837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[63.43, 54.81], [65.18, 56.12], [65.18, 54.81], [63.43, 53.5]],
+            "class": [{ "$": "view", "eq": 0, "then": "ce0ae35", "else": "cc5bba6" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[69.08, 51.95], [65.75, 54.45], [65.75, 53.79], [69.08, 51.3]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "c22272ds3b342c1", "else": "c7b776es837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[62.42, 51.95], [65.75, 54.45], [65.75, 53.79], [62.42, 51.3]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "c2c323as3b342c1", "else": "c807c74s837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[65.75, 48.8], [69.08, 51.3], [65.75, 53.79], [62.42, 51.3]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "c3d4550s3b342c1", "else": "c8a867ds837e741" }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "o5",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[85.02, 59.97], [84.81, 61.36], [84.81, 48.89], [85.02, 47.5]],
+            "class": [{ "$": "view", "eq": 0, "then": "c7f7462", "else": "ca39e93" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[77.28, 62], [76.66, 60.67], [76.66, 48.2], [77.28, 49.53]],
+            "class": [{ "$": "view", "eq": 0, "then": "cdbd1be", "else": "cd1ccc1" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[84.81, 61.36], [83.82, 62.55], [83.82, 50.08], [84.81, 48.89]],
+            "class": [{ "$": "view", "eq": 0, "then": "c7f7462", "else": "ca39e93" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[78.61, 62.99], [77.28, 62], [77.28, 49.53], [78.61, 50.52]],
+            "class": [{ "$": "view", "eq": 0, "then": "cc7bdaa", "else": "cc8c2b7" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[83.82, 62.55], [82.23, 63.3], [82.23, 50.83], [83.82, 50.08]],
+            "class": [{ "$": "view", "eq": 0, "then": "c827765", "else": "ca59f94" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[80.37, 63.46], [78.61, 62.99], [78.61, 50.52], [80.37, 50.99]],
+            "class": [{ "$": "view", "eq": 0, "then": "cafa492", "else": "cbbb6ab" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[82.23, 63.3], [80.37, 63.46], [80.37, 50.99], [82.23, 50.83]],
+            "class": [{ "$": "view", "eq": 0, "then": "c968c79", "else": "cafaa9f" }]
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [83.82, 50.08],
+              [82.45, 50.77],
+              [80.84, 51.01],
+              [79.23, 50.77],
+              [77.87, 50.08],
+              [76.96, 49.06],
+              [76.64, 47.85],
+              [76.96, 46.64],
+              [77.87, 45.62],
+              [79.23, 44.94],
+              [80.84, 44.7],
+              [82.45, 44.94],
+              [83.82, 45.62],
+              [84.73, 46.64],
+              [85.05, 47.85],
+              [84.73, 49.06]
+            ],
+            "class": [{ "$": "view", "eq": 0, "then": "ce3dbc9", "else": "cd6d0c5" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[85.62, 46.89], [85.62, 48.81], [80.84, 42.27]],
+            "class": [{ "$": "view", "eq": 0, "then": "c2a3f74", "else": "c86837f" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[76.06, 48.81], [76.06, 46.89], [80.84, 42.27]],
+            "class": [{ "$": "view", "eq": 0, "then": "c5f7ec4", "else": "ca3a19f" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[77.34, 50.48], [76.06, 48.81], [80.84, 42.27]],
+            "class": [{ "$": "view", "eq": 0, "then": "c5a78bc", "else": "ca09e9c" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[85.62, 48.81], [84.34, 50.48], [80.84, 42.27]],
+            "class": [{ "$": "view", "eq": 0, "then": "c2a3f74", "else": "c86837f" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[84.34, 50.48], [82.12, 51.44], [80.84, 42.27]],
+            "class": [{ "$": "view", "eq": 0, "then": "c2d4278", "else": "c878581" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[79.56, 51.44], [77.34, 50.48], [80.84, 42.27]],
+            "class": [{ "$": "view", "eq": 0, "then": "c4b66a6", "else": "c989693" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[82.12, 51.44], [79.56, 51.44], [80.84, 42.27]],
+            "class": [{ "$": "view", "eq": 0, "then": "c3a538d", "else": "c8f8c89" }]
+          },
+          {
+            "type": "line",
+            "points": [[80.84, 42.27], [80.84, 38.66]],
+            "class": [{ "$": "view", "eq": 0, "then": "l3b342cw2", "else": "l837e74w2" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[80.84, 38.66], [83.91, 40.83], [80.84, 40.63]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "ce0ae35s9c74141", "else": "cc5bba6sa69e8b1" }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "o6",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[80.62, 66.06], [79.31, 67.05], [79.31, 58.52], [80.62, 57.53]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "c7d725fs3b342c1", "else": "ca29d92s837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[77.78, 65.9], [79.31, 67.05], [79.31, 58.52], [77.78, 57.37]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "cada18as3b342c1", "else": "cbab4a9s837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[79.09, 56.38], [80.62, 57.53], [79.31, 58.52], [77.78, 57.37]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "cd3cab6s3b342c1", "else": "ccec8bds837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[76.25, 69.34], [74.94, 70.33], [74.94, 61.8], [76.25, 60.81]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "c7d725fs3b342c1", "else": "ca29d92s837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[73.41, 69.18], [74.94, 70.33], [74.94, 61.8], [73.41, 60.65]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "cada18as3b342c1", "else": "cbab4a9s837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[74.72, 59.66], [76.25, 60.81], [74.94, 61.8], [73.41, 60.65]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "cd3cab6s3b342c1", "else": "ccec8bds837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[81.06, 57.53], [74.94, 62.12], [74.94, 60.16], [81.06, 55.56]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "c7d725fs3b342c1", "else": "ca29d92s837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[72.97, 60.65], [74.94, 62.12], [74.94, 60.16], [72.97, 58.68]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "cada18as3b342c1", "else": "cbab4a9s837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[79.09, 54.09], [81.06, 55.56], [74.94, 60.16], [72.97, 58.68]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "cd3cab6s3b342c1", "else": "ccec8bds837e741" }
+            ]
+          },
+          {
+            "type": "line",
+            "points": [[74.81, 58.75], [74.81, 52.84]],
+            "class": [{ "$": "view", "eq": 0, "then": "l3b342cw2", "else": "l837e74w2" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[74.81, 52.84], [71.53, 56.28], [74.81, 55.14]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "c2d4f99s1a2f601", "else": "c8c8a88s7d7b761" }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "o7",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[35.79, 68.92], [35.64, 69.95], [35.64, 66.66], [35.79, 65.64]],
+            "class": [{ "$": "view", "eq": 1, "then": "c7d7362", "else": "ca39d92" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[30.1, 70.41], [29.64, 69.44], [29.64, 66.16], [30.1, 67.13]],
+            "class": [{ "$": "view", "eq": 1, "then": "cd6cdba", "else": "ccfcabf" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[35.64, 69.95], [34.91, 70.82], [34.91, 67.54], [35.64, 66.66]],
+            "class": [{ "$": "view", "eq": 1, "then": "c7d7362", "else": "ca39d92" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[31.07, 71.14], [30.1, 70.41], [30.1, 67.13], [31.07, 67.86]],
+            "class": [{ "$": "view", "eq": 1, "then": "cc3baa7", "else": "cc6c1b5" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[34.91, 70.82], [33.74, 71.37], [33.74, 68.09], [34.91, 67.54]],
+            "class": [{ "$": "view", "eq": 1, "then": "c807665", "else": "ca49f94" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[32.37, 71.49], [31.07, 71.14], [31.07, 67.86], [32.37, 68.2]],
+            "class": [{ "$": "view", "eq": 1, "then": "caba290", "else": "cbab5aa" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[33.74, 71.37], [32.37, 71.49], [32.37, 68.2], [33.74, 68.09]],
+            "class": [{ "$": "view", "eq": 1, "then": "c948a78", "else": "caea99e" }]
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [34.91, 67.54],
+              [33.9, 68.04],
+              [32.72, 68.22],
+              [31.53, 68.04],
+              [30.53, 67.54],
+              [29.86, 66.79],
+              [29.63, 65.9],
+              [29.86, 65.01],
+              [30.53, 64.26],
+              [31.53, 63.75],
+              [32.72, 63.58],
+              [33.9, 63.75],
+              [34.91, 64.26],
+              [35.58, 65.01],
+              [35.81, 65.9],
+              [35.58, 66.79]
+            ],
+            "class": [{ "$": "view", "eq": 1, "then": "cc8bea8", "else": "cc8c3b7" }]
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [34.56, 67.21],
+              [33.58, 67.67],
+              [32.43, 67.77],
+              [31.34, 67.48],
+              [30.52, 66.87],
+              [30.14, 66.05],
+              [30.27, 65.19],
+              [30.88, 64.45],
+              [31.86, 63.99],
+              [33.01, 63.9],
+              [34.1, 64.18],
+              [34.92, 64.8],
+              [35.3, 65.61],
+              [35.17, 66.48]
+            ],
+            "class": [{ "$": "view", "eq": 1, "then": "c3f86b8", "else": "c9da09c" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[35.3, 64.29], [34.86, 64.62], [34.86, 62.32], [35.3, 61.99]],
+            "class": [
+              { "$": "view", "eq": 1, "then": "c694524s3b342c1", "else": "c91897cs837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[34.43, 64.29], [34.86, 64.62], [34.86, 62.32], [34.43, 61.99]],
+            "class": [
+              { "$": "view", "eq": 1, "then": "c8f6234s3b342c1", "else": "ca0978as837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[34.86, 61.67], [35.3, 61.99], [34.86, 62.32], [34.43, 61.99]],
+            "class": [
+              { "$": "view", "eq": 1, "then": "cb3824as3b342c1", "else": "cb1a899s837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[31.01, 67.51], [30.57, 67.83], [30.57, 65.54], [31.01, 65.21]],
+            "class": [
+              { "$": "view", "eq": 1, "then": "c694524s3b342c1", "else": "c91897cs837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[30.14, 67.51], [30.57, 67.83], [30.57, 65.54], [30.14, 65.21]],
+            "class": [
+              { "$": "view", "eq": 1, "then": "c8f6234s3b342c1", "else": "ca0978as837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[30.57, 64.88], [31.01, 65.21], [30.57, 65.54], [30.14, 65.21]],
+            "class": [
+              { "$": "view", "eq": 1, "then": "cb3824as3b342c1", "else": "cb1a899s837e741" }
+            ]
+          },
+          {
+            "type": "line",
+            "points": [[34.91, 62.29], [30.53, 65.57]],
+            "class": [{ "$": "view", "eq": 1, "then": "l5a3a20w2", "else": "l8b8477w2" }]
+          },
+          {
+            "type": "line",
+            "points": [[32.28, 64.26], [32.28, 65.44]],
+            "class": [{ "$": "view", "eq": 1, "then": "l3b342cw1", "else": "l837e74w1" }]
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "o8",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[65.31, 76.23], [64.79, 76.63], [64.79, 69.41], [65.31, 69.02]],
+            "class": "c694524s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[55.6, 69.74], [64.79, 76.63], [64.79, 69.41], [55.6, 62.52]],
+            "class": "c8f6234s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[56.12, 62.12], [65.31, 69.02], [64.79, 69.41], [55.6, 62.52]],
+            "class": "cb3824as3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[65.31, 76.23], [56.56, 82.8], [56.56, 75.58], [65.31, 69.02]],
+            "class": "c694524s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[56.04, 82.4], [56.56, 82.8], [56.56, 75.58], [56.04, 75.18]],
+            "class": "c8f6234s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[64.79, 68.62], [65.31, 69.02], [56.56, 75.58], [56.04, 75.18]],
+            "class": "cb3824as3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[56.65, 69.74], [47.9, 76.3], [47.9, 69.08], [56.65, 62.52]],
+            "class": "c694524s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[47.38, 75.91], [47.9, 76.3], [47.9, 69.08], [47.38, 68.69]],
+            "class": "c8f6234s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[56.12, 62.12], [56.65, 62.52], [47.9, 69.08], [47.38, 68.69]],
+            "class": "cb3824as3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[56.12, 70.07], [64.26, 76.17], [56.04, 82.34], [47.9, 76.23]],
+            "style": { "fill_color": "#b49a6a" }
+          },
+          { "type": "line", "points": [[50.06, 75.94], [51.26, 75.54]], "class": "ld9c27aw1" },
+          { "type": "line", "points": [[51.59, 77.09], [52.79, 76.69]], "class": "ld9c27aw1" },
+          { "type": "line", "points": [[53.12, 78.24], [54.32, 77.84]], "class": "ld9c27aw1" },
+          { "type": "line", "points": [[54.65, 79.38], [55.85, 78.98]], "class": "ld9c27aw1" },
+          { "type": "line", "points": [[56.18, 80.53], [57.38, 80.13]], "class": "ld9c27aw1" }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "bay",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          { "type": "line", "points": [[54.38, 73.15], [55.31, 73.85]], "class": "lfff6dcw2" },
+          { "type": "line", "points": [[56.05, 74.41], [56.98, 75.11]], "class": "lfff6dcw2" },
+          { "type": "line", "points": [[57.73, 75.67], [58.66, 76.36]], "class": "lfff6dcw2" },
+          { "type": "line", "points": [[59.41, 76.92], [60.34, 77.62]], "class": "lfff6dcw2" },
+          { "type": "line", "points": [[60.72, 77.91], [59.79, 78.61]], "class": "lfff6dcw2" },
+          { "type": "line", "points": [[59.04, 79.17], [58.11, 79.86]], "class": "lfff6dcw2" },
+          { "type": "line", "points": [[57.36, 80.42], [56.43, 81.12]], "class": "lfff6dcw2" },
+          { "type": "line", "points": [[56.34, 81.19], [55.41, 80.49]], "class": "lfff6dcw2" },
+          { "type": "line", "points": [[54.67, 79.93], [53.74, 79.23]], "class": "lfff6dcw2" },
+          { "type": "line", "points": [[52.99, 78.67], [52.06, 77.97]], "class": "lfff6dcw2" },
+          { "type": "line", "points": [[51.31, 77.42], [50.38, 76.72]], "class": "lfff6dcw2" },
+          { "type": "line", "points": [[50, 76.43], [50.93, 75.73]], "class": "lfff6dcw2" },
+          { "type": "line", "points": [[51.68, 75.17], [52.61, 74.47]], "class": "lfff6dcw2" },
+          { "type": "line", "points": [[53.35, 73.92], [54.29, 73.22]], "class": "lfff6dcw2" }
+        ],
+        "hidden": { "$": "ev_present", "eq": 1 }
+      },
+      {
+        "type": "shapes",
+        "id": "car_sh",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [
+              [53.72, 73.77],
+              [55.75, 74.28],
+              [61.88, 78.88],
+              [59.03, 81.01],
+              [57, 80.5],
+              [50.88, 75.91]
+            ],
+            "style": { "fill_color": "#957f55" }
+          }
+        ],
+        "hidden": { "$": "ev_present", "eq": 0 }
+      },
+      {
+        "type": "shapes",
+        "id": "car",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[59.84, 75.87], [57, 78.01], [57, 75.25], [59.84, 73.12]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "c714c25s3b342c1", "else": "c948c7fs837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[50.88, 73.41], [57, 78.01], [57, 75.25], [50.88, 70.66]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "c9a6a36s3b342c1", "else": "ca59c8es837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[53.72, 68.52], [59.84, 73.12], [57, 75.25], [50.88, 70.66]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "cc08a4es3b342c1", "else": "cb6ac9ds837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[50.83, 72.99], [56.96, 77.58], [56.96, 76.92], [50.83, 72.33]],
+            "class": [{ "$": "view", "eq": 0, "then": "cb3322a", "else": "c9d8b82" }]
+          },
+          {
+            "type": "line",
+            "points": [[52.84, 71.15], [50.22, 70.36]],
+            "class": [{ "$": "view", "eq": 0, "then": "l5a3a20w2", "else": "l8b8477w2" }]
+          },
+          {
+            "type": "line",
+            "points": [[51.53, 72.13], [48.91, 71.35]],
+            "class": [{ "$": "view", "eq": 0, "then": "l5a3a20w2", "else": "l8b8477w2" }]
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [55.38, 77.12],
+              [55.22, 75.91],
+              [54.76, 74.7],
+              [54.09, 73.72],
+              [53.35, 73.16],
+              [52.68, 73.15],
+              [52.22, 73.67],
+              [52.06, 74.63],
+              [52.22, 75.83],
+              [52.68, 77.05],
+              [53.35, 78.03],
+              [54.09, 78.58],
+              [54.76, 78.6],
+              [55.22, 78.08]
+            ],
+            "class": [
+              { "$": "view", "eq": 0, "then": "c4a3220s2a1a0e1", "else": "c867f74s7872681" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [54.2, 76.3],
+              [54.05, 75.63],
+              [53.67, 75.12],
+              [53.3, 75.07],
+              [53.15, 75.51],
+              [53.3, 76.18],
+              [53.67, 76.69],
+              [54.05, 76.74]
+            ],
+            "class": [{ "$": "view", "eq": 0, "then": "ce0ae35", "else": "cc5bba6" }]
+          },
+          {
+            "type": "line",
+            "points": [[52.19, 74.79], [55.16, 77.02]],
+            "class": [{ "$": "view", "eq": 0, "then": "lc9a35aw1", "else": "lbeb6a6w1" }]
+          },
+          {
+            "type": "line",
+            "points": [[52.62, 76.7], [54.73, 75.12]],
+            "class": [{ "$": "view", "eq": 0, "then": "lc9a35aw1", "else": "lbeb6a6w1" }]
+          },
+          {
+            "type": "line",
+            "points": [[53.67, 78.14], [53.67, 73.67]],
+            "class": [{ "$": "view", "eq": 0, "then": "lc9a35aw1", "else": "lbeb6a6w1" }]
+          },
+          {
+            "type": "line",
+            "points": [[54.73, 78.27], [52.62, 73.54]],
+            "class": [{ "$": "view", "eq": 0, "then": "lc9a35aw1", "else": "lbeb6a6w1" }]
+          }
+        ],
+        "hidden": { "$": "ev_present", "eq": 0 }
+      },
+      {
+        "type": "shapes",
+        "id": "stable_roof",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[56.12, 59.5], [66.19, 67.05], [62.47, 71.8], [52.41, 64.26]],
+            "class": "cc39a45s7d5f221"
+          },
+          {
+            "type": "polygon",
+            "points": [[66.19, 67.05], [62.47, 71.8], [62.47, 72.46], [66.19, 67.7]],
+            "class": "c9f7c32"
+          },
+          {
+            "type": "polygon",
+            "points": [[52.41, 64.26], [62.47, 71.8], [62.47, 72.46], [52.41, 64.91]],
+            "class": "cd6b25a"
+          }
+        ]
+      },
+      {
+        "type": "label",
+        "text": "No car",
+        "id": "nocar",
+        "at": [55.34, 77.15],
+        "hidden": { "$": "ev_present", "eq": 1 },
+        "style": { "font": "caption", "color": "#4a3b2a" }
+      },
+      {
+        "type": "shapes",
+        "id": "cable",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "line",
+            "points": [[43.96, 70.26], [47.59, 74.76], [50.88, 72.62]],
+            "class": [{ "$": "view", "eq": 0, "then": "l2a2018w2", "else": "l7a756bw2" }]
+          }
+        ],
+        "hidden": { "expr": "ev_present * ev_plugged < 1" }
+      },
+      {
+        "type": "shapes",
+        "id": "post",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[45.01, 76.23], [44.31, 76.76], [44.31, 70.52], [45.01, 70]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "c694524s3b342c1", "else": "c91897cs837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[43.61, 76.23], [44.31, 76.76], [44.31, 70.52], [43.61, 70]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "c8f6234s3b342c1", "else": "ca0978as837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[44.31, 69.47], [45.01, 70], [44.31, 70.52], [43.61, 70]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "cb3824as3b342c1", "else": "cb1a899s837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[45.45, 70], [44.31, 70.85], [44.31, 69.21], [45.45, 68.36]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "c38404as3b342c1", "else": "c87837bs837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[43.18, 70], [44.31, 70.85], [44.31, 69.21], [43.18, 68.36]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "c4f5a66s3b342c1", "else": "c938f88s837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[44.31, 67.51], [45.45, 68.36], [44.31, 69.21], [43.18, 68.36]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "c6d7a88s3b342c1", "else": "ca39f98s837e741" }
+            ]
+          },
+          {
+            "type": "polygon",
+            "points": [[43.37, 69.85], [44.07, 70.38], [44.07, 69.39], [43.37, 68.87]],
+            "class": [{ "$": "view", "eq": 0, "then": "ce0ae35", "else": "cc5bba6" }]
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "gauge",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[80.09, 53.03], [81.59, 53.03], [81.59, 61.56], [80.09, 61.56]],
+            "class": [
+              { "$": "view", "eq": 0, "then": "c2a2018s2a20181", "else": "c7a756bs7a756b1" }
+            ]
+          },
+          {
+            "type": "box",
+            "class": [{ "$": "view", "eq": 0, "then": "ce0ae35", "else": "cc5bba6" }],
+            "width": 5,
+            "height": { "expr": "bat_pct * 0.0853 * 1%" },
+            "at": [80.84, { "expr": "61.56 - bat_pct * 0.0427" }]
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "at": [28.34, 50.15],
+        "width": 40,
+        "height": 30,
+        "style": { "background_color": "#ffb04a", "border_radius": 20, "opacity": 38 },
+        "hidden": { "expr": "view * hp_on < 1" }
+      },
+      {
+        "type": "box",
+        "at": [32.28, 62.95],
+        "width": 12,
+        "height": 12,
+        "style": { "background_color": "#ffffff", "border_radius": 12, "opacity": 70 },
+        "hidden": { "expr": "view * hp_on * dhw_on < 1" }
+      },
+      {
+        "type": "box",
+        "at": [33.16, 61.3],
+        "width": 10,
+        "height": 10,
+        "style": { "background_color": "#ffffff", "border_radius": 10, "opacity": 70 },
+        "hidden": { "expr": "view * hp_on * dhw_on < 1" }
+      },
+      {
+        "type": "box",
+        "at": [31.84, 58.02],
+        "width": 8,
+        "height": 8,
+        "style": { "background_color": "#ffffff", "border_radius": 8, "opacity": 70 },
+        "hidden": { "expr": "view * hp_on * dhw_on < 1" }
+      },
+      {
+        "type": "shapes",
+        "id": "trees",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[51.05, 85.75], [50.44, 86.21], [50.44, 83.34], [51.05, 82.88]],
+            "class": "c694524s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[49.82, 85.75], [50.44, 86.21], [50.44, 83.34], [49.82, 82.88]],
+            "class": "c8f6234s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[50.44, 82.42], [51.05, 82.88], [50.44, 83.34], [49.82, 82.88]],
+            "class": "cb3824as3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[52.95, 82.78], [52.95, 83.79], [50.44, 79.19]],
+            "class": "c3f6a2a"
+          },
+          {
+            "type": "polygon",
+            "points": [[47.93, 83.79], [47.93, 82.78], [50.44, 79.19]],
+            "class": "c86b04e"
+          },
+          {
+            "type": "polygon",
+            "points": [[48.6, 84.67], [47.93, 83.79], [50.44, 79.19]],
+            "class": "c7fa94a"
+          },
+          {
+            "type": "polygon",
+            "points": [[52.95, 83.79], [52.27, 84.67], [50.44, 79.19]],
+            "class": "c3f6a2a"
+          },
+          {
+            "type": "polygon",
+            "points": [[52.27, 84.67], [51.11, 85.17], [50.44, 79.19]],
+            "class": "c436e2c"
+          },
+          {
+            "type": "polygon",
+            "points": [[49.76, 85.17], [48.6, 84.67], [50.44, 79.19]],
+            "class": "c6b9540"
+          },
+          {
+            "type": "polygon",
+            "points": [[51.11, 85.17], [49.76, 85.17], [50.44, 79.19]],
+            "class": "c558035"
+          },
+          {
+            "type": "polygon",
+            "points": [[52.35, 80.44], [52.35, 81.21], [50.44, 77.14]],
+            "class": "c47752e"
+          },
+          {
+            "type": "polygon",
+            "points": [[48.53, 81.21], [48.53, 80.44], [50.44, 77.14]],
+            "class": "c93bd58"
+          },
+          {
+            "type": "polygon",
+            "points": [[49.04, 81.88], [48.53, 81.21], [50.44, 77.14]],
+            "class": "c8bb654"
+          },
+          {
+            "type": "polygon",
+            "points": [[52.35, 81.21], [51.84, 81.88], [50.44, 77.14]],
+            "class": "c47752e"
+          },
+          {
+            "type": "polygon",
+            "points": [[51.84, 81.88], [50.95, 82.26], [50.44, 77.14]],
+            "class": "c4b7930"
+          },
+          {
+            "type": "polygon",
+            "points": [[49.93, 82.26], [49.04, 81.88], [50.44, 77.14]],
+            "class": "c76a248"
+          },
+          {
+            "type": "polygon",
+            "points": [[50.95, 82.26], [49.93, 82.26], [50.44, 77.14]],
+            "class": "c5f8b3b"
+          },
+          {
+            "type": "polygon",
+            "points": [[17.8, 60.81], [17.19, 61.27], [17.19, 58.75], [17.8, 58.29]],
+            "class": "c694524s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[16.58, 60.81], [17.19, 61.27], [17.19, 58.75], [16.58, 58.29]],
+            "class": "c8f6234s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[17.19, 57.83], [17.8, 58.29], [17.19, 58.75], [16.58, 58.29]],
+            "class": "cb3824as3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[19.7, 58.14], [19.7, 59.15], [17.19, 55.04]],
+            "class": "c3f6a2a"
+          },
+          {
+            "type": "polygon",
+            "points": [[14.68, 59.15], [14.68, 58.14], [17.19, 55.04]],
+            "class": "c86b04e"
+          },
+          {
+            "type": "polygon",
+            "points": [[15.35, 60.02], [14.68, 59.15], [17.19, 55.04]],
+            "class": "c7fa94a"
+          },
+          {
+            "type": "polygon",
+            "points": [[19.7, 59.15], [19.02, 60.02], [17.19, 55.04]],
+            "class": "c3f6a2a"
+          },
+          {
+            "type": "polygon",
+            "points": [[19.02, 60.02], [17.86, 60.53], [17.19, 55.04]],
+            "class": "c436e2c"
+          },
+          {
+            "type": "polygon",
+            "points": [[16.51, 60.53], [15.35, 60.02], [17.19, 55.04]],
+            "class": "c6b9540"
+          },
+          {
+            "type": "polygon",
+            "points": [[17.86, 60.53], [16.51, 60.53], [17.19, 55.04]],
+            "class": "c558035"
+          },
+          {
+            "type": "polygon",
+            "points": [[19.1, 56.1], [19.1, 56.87], [17.19, 53.23]],
+            "class": "c47752e"
+          },
+          {
+            "type": "polygon",
+            "points": [[15.28, 56.87], [15.28, 56.1], [17.19, 53.23]],
+            "class": "c93bd58"
+          },
+          {
+            "type": "polygon",
+            "points": [[15.79, 57.53], [15.28, 56.87], [17.19, 53.23]],
+            "class": "c8bb654"
+          },
+          {
+            "type": "polygon",
+            "points": [[19.1, 56.87], [18.59, 57.53], [17.19, 53.23]],
+            "class": "c47752e"
+          },
+          {
+            "type": "polygon",
+            "points": [[18.59, 57.53], [17.7, 57.92], [17.19, 53.23]],
+            "class": "c4b7930"
+          },
+          {
+            "type": "polygon",
+            "points": [[16.68, 57.92], [15.79, 57.53], [17.19, 53.23]],
+            "class": "c76a248"
+          },
+          {
+            "type": "polygon",
+            "points": [[17.7, 57.92], [16.68, 57.92], [17.19, 53.23]],
+            "class": "c5f8b3b"
+          },
+          {
+            "type": "polygon",
+            "points": [[68.99, 72.62], [68.38, 73.08], [68.38, 70.79], [68.99, 70.33]],
+            "class": "c694524s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[67.76, 72.62], [68.38, 73.08], [68.38, 70.79], [67.76, 70.33]],
+            "class": "c8f6234s3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[68.38, 69.87], [68.99, 70.33], [68.38, 70.79], [67.76, 70.33]],
+            "class": "cb3824as3b342c1"
+          },
+          {
+            "type": "polygon",
+            "points": [[70.89, 70.15], [70.89, 71.16], [68.38, 67.38]],
+            "class": "c3f6a2a"
+          },
+          {
+            "type": "polygon",
+            "points": [[65.86, 71.16], [65.86, 70.15], [68.38, 67.38]],
+            "class": "c86b04e"
+          },
+          {
+            "type": "polygon",
+            "points": [[66.54, 72.03], [65.86, 71.16], [68.38, 67.38]],
+            "class": "c7fa94a"
+          },
+          {
+            "type": "polygon",
+            "points": [[70.89, 71.16], [70.21, 72.03], [68.38, 67.38]],
+            "class": "c3f6a2a"
+          },
+          {
+            "type": "polygon",
+            "points": [[70.21, 72.03], [69.05, 72.54], [68.38, 67.38]],
+            "class": "c436e2c"
+          },
+          {
+            "type": "polygon",
+            "points": [[67.7, 72.54], [66.54, 72.03], [68.38, 67.38]],
+            "class": "c6b9540"
+          },
+          {
+            "type": "polygon",
+            "points": [[69.05, 72.54], [67.7, 72.54], [68.38, 67.38]],
+            "class": "c558035"
+          },
+          {
+            "type": "polygon",
+            "points": [[70.29, 68.3], [70.29, 69.07], [68.38, 65.73]],
+            "class": "c47752e"
+          },
+          {
+            "type": "polygon",
+            "points": [[66.46, 69.07], [66.46, 68.3], [68.38, 65.73]],
+            "class": "c93bd58"
+          },
+          {
+            "type": "polygon",
+            "points": [[66.98, 69.74], [66.46, 69.07], [68.38, 65.73]],
+            "class": "c8bb654"
+          },
+          {
+            "type": "polygon",
+            "points": [[70.29, 69.07], [69.78, 69.74], [68.38, 65.73]],
+            "class": "c47752e"
+          },
+          {
+            "type": "polygon",
+            "points": [[69.78, 69.74], [68.89, 70.12], [68.38, 65.73]],
+            "class": "c4b7930"
+          },
+          {
+            "type": "polygon",
+            "points": [[67.86, 70.12], [66.98, 69.74], [68.38, 65.73]],
+            "class": "c76a248"
+          },
+          {
+            "type": "polygon",
+            "points": [[68.89, 70.12], [67.86, 70.12], [68.38, 65.73]],
+            "class": "c5f8b3b"
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "id": "energy",
+        "at": [50, 50],
+        "width": "100%",
+        "height": "100%",
+        "padding": 0,
+        "children": [
+          {
+            "type": "shapes",
+            "id": "f_pv",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [[56.34, 37.02], [60.72, 44.9], [64.26, 49.39]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "0.65mm" },
+                "hidden": { "expr": "pv_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[56.34, 37.02], [60.72, 44.9], [64.26, 49.39]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "(pv_kw < 2) + (pv_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[56.34, 37.02], [60.72, 44.9], [64.26, 49.39]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "1.45mm" },
+                "hidden": { "expr": "pv_kw < 6" }
+              },
+              {
+                "type": "line",
+                "points": [[56.34, 37.02], [60.72, 44.9], [64.26, 49.39]],
+                "class": "fe",
+                "style": { "stroke_width": "0.3mm" },
+                "hidden": { "expr": "pv_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[56.34, 37.02], [60.72, 44.9], [64.26, 49.39]],
+                "class": "fe",
+                "style": { "stroke_width": "0.6mm" },
+                "hidden": { "expr": "(pv_kw < 2) + (pv_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[56.34, 37.02], [60.72, 44.9], [64.26, 49.39]],
+                "class": "fe",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "pv_kw < 6" }
+              },
+              {
+                "type": "polygon",
+                "points": [[65.53, 51], [62.45, 50.17], [64.47, 46.59]],
+                "class": "fe_h"
+              }
+            ],
+            "hidden": { "expr": "pv_kw < 0.05" }
+          },
+          {
+            "type": "shapes",
+            "id": "f_home",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [[62.91, 58.22], [61.59, 59.2], [57.75, 56.32]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "0.65mm" },
+                "hidden": { "expr": "home_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[62.91, 58.22], [61.59, 59.2], [57.75, 56.32]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "(home_kw < 2) + (home_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[62.91, 58.22], [61.59, 59.2], [57.75, 56.32]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "1.45mm" },
+                "hidden": { "expr": "home_kw < 6" }
+              },
+              {
+                "type": "line",
+                "points": [[62.91, 58.22], [61.59, 59.2], [57.75, 56.32]],
+                "class": "fe",
+                "style": { "stroke_width": "0.3mm" },
+                "hidden": { "expr": "home_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[62.91, 58.22], [61.59, 59.2], [57.75, 56.32]],
+                "class": "fe",
+                "style": { "stroke_width": "0.6mm" },
+                "hidden": { "expr": "(home_kw < 2) + (home_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[62.91, 58.22], [61.59, 59.2], [57.75, 56.32]],
+                "class": "fe",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "home_kw < 6" }
+              },
+              {
+                "type": "polygon",
+                "points": [[56.26, 55.2], [59.58, 55.99], [57.31, 57.7]],
+                "class": "fe_h"
+              }
+            ],
+            "hidden": { "expr": "home_kw < 0.05" }
+          },
+          {
+            "type": "shapes",
+            "id": "f_bat",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [[70.3, 59.17], [74.28, 62.16], [74.76, 61.8]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "0.65mm" },
+                "hidden": { "expr": "bat_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[70.3, 59.17], [74.28, 62.16], [74.76, 61.8]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "(bat_kw < 2) + (bat_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[70.3, 59.17], [74.28, 62.16], [74.76, 61.8]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "1.45mm" },
+                "hidden": { "expr": "bat_kw < 6" }
+              },
+              {
+                "type": "line",
+                "points": [[70.3, 59.17], [74.28, 62.16], [74.76, 61.8]],
+                "class": "fe",
+                "style": { "stroke_width": "0.3mm" },
+                "hidden": { "expr": "bat_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[70.3, 59.17], [74.28, 62.16], [74.76, 61.8]],
+                "class": "fe",
+                "style": { "stroke_width": "0.6mm" },
+                "hidden": { "expr": "(bat_kw < 2) + (bat_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[70.3, 59.17], [74.28, 62.16], [74.76, 61.8]],
+                "class": "fe",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "bat_kw < 6" }
+              },
+              {
+                "type": "polygon",
+                "points": [[76.25, 60.68], [75.2, 63.17], [72.93, 61.47]],
+                "class": "fe_h",
+                "hidden": { "$": "bat_dir", "ne": 1 }
+              },
+              {
+                "type": "polygon",
+                "points": [[68.81, 58.06], [72.14, 58.84], [69.86, 60.55]],
+                "class": "fe_h",
+                "hidden": { "$": "bat_dir", "eq": 1 }
+              }
+            ],
+            "hidden": { "expr": "bat_kw < 0.05" }
+          },
+          {
+            "type": "shapes",
+            "id": "f_grid",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [[68.12, 60.81], [71.26, 63.17]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "0.65mm" },
+                "hidden": { "expr": "grid_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[68.12, 60.81], [71.26, 63.17]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "(grid_kw < 2) + (grid_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[68.12, 60.81], [71.26, 63.17]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "1.45mm" },
+                "hidden": { "expr": "grid_kw < 6" }
+              },
+              {
+                "type": "line",
+                "points": [[68.12, 60.81], [71.26, 63.17]],
+                "class": "fe",
+                "style": { "stroke_width": "0.3mm" },
+                "hidden": { "expr": "grid_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[68.12, 60.81], [71.26, 63.17]],
+                "class": "fe",
+                "style": { "stroke_width": "0.6mm" },
+                "hidden": { "expr": "(grid_kw < 2) + (grid_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[68.12, 60.81], [71.26, 63.17]],
+                "class": "fe",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "grid_kw < 6" }
+              },
+              {
+                "type": "polygon",
+                "points": [[72.75, 64.29], [69.43, 63.5], [71.7, 61.8]],
+                "class": "fe_h",
+                "hidden": { "$": "grid_dir", "eq": 1 }
+              },
+              {
+                "type": "polygon",
+                "points": [[66.62, 59.7], [69.95, 60.48], [67.68, 62.19]],
+                "class": "fe_h",
+                "hidden": { "$": "grid_dir", "ne": 1 }
+              }
+            ],
+            "hidden": { "expr": "grid_kw < 0.05" }
+          },
+          {
+            "type": "shapes",
+            "id": "f_ev",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [
+                  [64.66, 59.53],
+                  [60.28, 62.81],
+                  [55.47, 59.2],
+                  [38.62, 71.84],
+                  [42.17, 74.49]
+                ],
+                "class": "fe_edge",
+                "style": { "stroke_width": "0.65mm" },
+                "hidden": { "expr": "ev_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [
+                  [64.66, 59.53],
+                  [60.28, 62.81],
+                  [55.47, 59.2],
+                  [38.62, 71.84],
+                  [42.17, 74.49]
+                ],
+                "class": "fe_edge",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "(ev_kw < 2) + (ev_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [
+                  [64.66, 59.53],
+                  [60.28, 62.81],
+                  [55.47, 59.2],
+                  [38.62, 71.84],
+                  [42.17, 74.49]
+                ],
+                "class": "fe_edge",
+                "style": { "stroke_width": "1.45mm" },
+                "hidden": { "expr": "ev_kw < 6" }
+              },
+              {
+                "type": "line",
+                "points": [
+                  [64.66, 59.53],
+                  [60.28, 62.81],
+                  [55.47, 59.2],
+                  [38.62, 71.84],
+                  [42.17, 74.49]
+                ],
+                "class": "fe",
+                "style": { "stroke_width": "0.3mm" },
+                "hidden": { "expr": "ev_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [
+                  [64.66, 59.53],
+                  [60.28, 62.81],
+                  [55.47, 59.2],
+                  [38.62, 71.84],
+                  [42.17, 74.49]
+                ],
+                "class": "fe",
+                "style": { "stroke_width": "0.6mm" },
+                "hidden": { "expr": "(ev_kw < 2) + (ev_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [
+                  [64.66, 59.53],
+                  [60.28, 62.81],
+                  [55.47, 59.2],
+                  [38.62, 71.84],
+                  [42.17, 74.49]
+                ],
+                "class": "fe",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "ev_kw < 6" }
+              },
+              {
+                "type": "polygon",
+                "points": [[43.66, 75.61], [40.33, 74.82], [42.61, 73.12]],
+                "class": "fe_h"
+              }
+            ],
+            "hidden": { "expr": "ev_present * ev_plugged * ev_kw < 0.05" }
+          },
+          {
+            "type": "shapes",
+            "id": "e_lead",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              { "type": "line", "points": [[62.08, 21.88], [56.34, 28.16]], "class": "leader" },
+              {
+                "type": "box",
+                "at": [56.34, 28.16],
+                "width": 4,
+                "height": 4,
+                "class": "ldot",
+                "style": { "border_radius": 4 }
+              },
+              { "type": "line", "points": [[70.42, 36.88], [67.72, 52.45]], "class": "leader" },
+              {
+                "type": "box",
+                "at": [67.72, 52.45],
+                "width": 4,
+                "height": 4,
+                "class": "ldot",
+                "style": { "border_radius": 4 }
+              },
+              { "type": "line", "points": [[27.08, 28.75], [40.59, 32.43]], "class": "leader" },
+              {
+                "type": "box",
+                "at": [40.59, 32.43],
+                "width": 4,
+                "height": 4,
+                "class": "ldot",
+                "style": { "border_radius": 4 }
+              },
+              { "type": "line", "points": [[86.67, 33.12], [80.84, 47.2]], "class": "leader" },
+              {
+                "type": "box",
+                "at": [80.84, 47.2],
+                "width": 4,
+                "height": 4,
+                "class": "ldot",
+                "style": { "border_radius": 4 }
+              },
+              { "type": "line", "points": [[90.62, 64.06], [73.28, 54.64]], "class": "leader" },
+              {
+                "type": "box",
+                "at": [73.28, 54.64],
+                "width": 4,
+                "height": 4,
+                "class": "ldot",
+                "style": { "border_radius": 4 }
+              }
+            ]
+          },
+          {
+            "type": "shapes",
+            "id": "car_lead",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              { "type": "line", "points": [[70.21, 91.25], [57.88, 73.94]], "class": "leader" },
+              {
+                "type": "box",
+                "at": [57.88, 73.94],
+                "width": 4,
+                "height": 4,
+                "class": "ldot",
+                "style": { "border_radius": 4 }
+              }
+            ],
+            "hidden": { "$": "ev_present", "eq": 0 }
+          },
+          {
+            "type": "box",
+            "id": "t_pv",
+            "class": "tag",
+            "at": [72.08, 21.88],
+            "width": 96,
+            "height": 22,
+            "padding": 0,
+            "children": [
+              {
+                "type": "col",
+                "gap": 0,
+                "align": "center",
+                "padding": 0,
+                "children": [
+                  {
+                    "type": "row",
+                    "gap": "0.6mm",
+                    "align": "end",
+                    "padding": 0,
+                    "children": [
+                      {
+                        "type": "label",
+                        "class": "v",
+                        "text": { "$": "pv_kw", "min": 0, "max": 99.9, "step": 0.1 },
+                        "id": "pv"
+                      },
+                      { "type": "label", "class": "u", "text": "kW" },
+                      { "type": "label", "class": "n", "text": "Solar" }
+                    ]
+                  }
+                ],
+                "at": [50, 50]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "t_inv",
+            "class": "tag",
+            "at": [70.42, 31.56],
+            "width": 62,
+            "height": 34,
+            "padding": 0,
+            "children": [
+              {
+                "type": "col",
+                "gap": 0,
+                "align": "center",
+                "padding": 0,
+                "children": [
+                  {
+                    "type": "row",
+                    "gap": "0.6mm",
+                    "align": "end",
+                    "padding": 0,
+                    "children": [
+                      {
+                        "type": "label",
+                        "class": "v",
+                        "text": { "$": "inv_kw", "min": 0, "max": 99.9, "step": 0.1 },
+                        "id": "inv"
+                      },
+                      { "type": "label", "class": "u", "text": "kW" }
+                    ]
+                  },
+                  { "type": "label", "class": "n", "text": "Inverter" }
+                ],
+                "at": [50, 50]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "t_home",
+            "class": "tag",
+            "at": [17.5, 28.75],
+            "width": 92,
+            "height": 22,
+            "padding": 0,
+            "children": [
+              {
+                "type": "col",
+                "gap": 0,
+                "align": "center",
+                "padding": 0,
+                "children": [
+                  {
+                    "type": "row",
+                    "gap": "0.6mm",
+                    "align": "end",
+                    "padding": 0,
+                    "children": [
+                      {
+                        "type": "label",
+                        "class": "v",
+                        "text": { "$": "home_kw", "min": 0, "max": 99.9, "step": 0.1 },
+                        "id": "home"
+                      },
+                      { "type": "label", "class": "u", "text": "kW" },
+                      { "type": "label", "class": "n", "text": "Home" }
+                    ]
+                  }
+                ],
+                "at": [50, 50]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "t_bat",
+            "class": "tag",
+            "at": [93.12, 33.12],
+            "width": 62,
+            "height": 48,
+            "padding": 0,
+            "children": [
+              {
+                "type": "col",
+                "gap": 0,
+                "align": "center",
+                "padding": 0,
+                "children": [
+                  {
+                    "type": "row",
+                    "gap": "0.6mm",
+                    "align": "end",
+                    "padding": 0,
+                    "children": [
+                      {
+                        "type": "label",
+                        "class": "v",
+                        "text": { "$": "bat_pct", "min": 0, "max": 100, "step": 1 },
+                        "id": "batp"
+                      },
+                      { "type": "label", "class": "u", "text": "%" }
+                    ]
+                  },
+                  {
+                    "type": "row",
+                    "gap": "0.6mm",
+                    "align": "end",
+                    "padding": 0,
+                    "children": [
+                      {
+                        "type": "label",
+                        "class": "v",
+                        "text": { "$": "bat_kw", "min": 0, "max": 99.9, "step": 0.1 },
+                        "id": "batk"
+                      },
+                      { "type": "label", "class": "u", "text": "kW" }
+                    ]
+                  },
+                  { "type": "label", "class": "n", "text": "Battery" }
+                ],
+                "at": [50, 50]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "t_grid",
+            "class": "tag",
+            "at": [94.79, 64.06],
+            "width": 40,
+            "height": 18,
+            "padding": 0,
+            "children": [
+              {
+                "type": "col",
+                "gap": 0,
+                "align": "center",
+                "padding": 0,
+                "children": [{ "type": "label", "class": "n", "text": "Grid" }],
+                "at": [50, 50]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "t_car",
+            "class": "tag",
+            "at": [81.67, 91.25],
+            "width": 110,
+            "height": 34,
+            "padding": 0,
+            "hidden": { "$": "ev_present", "eq": 0 },
+            "children": [
+              {
+                "type": "col",
+                "gap": 0,
+                "align": "center",
+                "padding": 0,
+                "children": [
+                  {
+                    "type": "row",
+                    "gap": "2mm",
+                    "align": "end",
+                    "padding": 0,
+                    "children": [
+                      {
+                        "type": "row",
+                        "gap": "0.6mm",
+                        "align": "end",
+                        "padding": 0,
+                        "children": [
+                          {
+                            "type": "label",
+                            "class": "v",
+                            "text": { "$": "ev_kw", "min": 0, "max": 22, "step": 0.1 },
+                            "id": "evkw"
+                          },
+                          { "type": "label", "class": "u", "text": "kW" }
+                        ],
+                        "id": "ev_l1",
+                        "hidden": { "expr": "ev_present * ev_plugged * ev_kw < 0.05" }
+                      },
+                      {
+                        "type": "row",
+                        "gap": "0.6mm",
+                        "align": "end",
+                        "padding": 0,
+                        "children": [
+                          {
+                            "type": "label",
+                            "class": "v",
+                            "text": { "$": "ev_soc", "min": 0, "max": 100, "step": 1 },
+                            "id": "evsoc"
+                          },
+                          { "type": "label", "class": "u", "text": "%" }
+                        ],
+                        "id": "ev_l2"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "label",
+                    "class": "n",
+                    "text": "Car charging",
+                    "id": "ev_chg",
+                    "hidden": { "expr": "ev_present * ev_plugged * ev_kw < 0.05" }
+                  },
+                  {
+                    "type": "label",
+                    "class": "n",
+                    "text": "Car plugged in",
+                    "id": "ev_idle",
+                    "hidden": { "expr": "ev_present * ev_plugged * (ev_kw < 0.05) < 1" }
+                  },
+                  {
+                    "type": "label",
+                    "class": "n",
+                    "text": "Car not plugged",
+                    "id": "ev_unpl",
+                    "hidden": { "expr": "ev_present * (ev_plugged < 1) < 1" }
+                  }
+                ],
+                "at": [50, 50]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "hero_e",
+            "at": [72.2, 9.7],
+            "width": "54%",
+            "height": 62,
+            "padding": 0,
+            "children": [
+              {
+                "type": "row",
+                "gap": "0.8mm",
+                "align": "center",
+                "padding": 0,
+                "children": [
+                  {
+                    "type": "col",
+                    "gap": 0,
+                    "align": "end",
+                    "padding": 0,
+                    "children": [
+                      {
+                        "type": "label",
+                        "class": [
+                          "lc_2c6a2a",
+                          { "$": "grid_dir", "eq": 1, "then": "hw_imp", "else": "hw_exp" }
+                        ],
+                        "text": {
+                          "$": "grid_dir",
+                          "eq": 1,
+                          "then": "Importing",
+                          "else": "Exporting"
+                        },
+                        "id": "hero_word"
+                      },
+                      {
+                        "type": "label",
+                        "text": {
+                          "$": "grid_dir",
+                          "eq": 1,
+                          "then": "from the grid",
+                          "else": "to the grid"
+                        },
+                        "id": "hero_sub",
+                        "style": { "font": "caption", "color": "#3b342c" }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "label",
+                    "class": [
+                      "lc_2c6a2a",
+                      { "$": "grid_dir", "eq": 1, "then": "hn_imp", "else": "hn_exp" }
+                    ],
+                    "text": { "$": "grid_kw", "min": 0, "max": 99.9, "step": 0.1 },
+                    "id": "grid"
+                  },
+                  {
+                    "type": "label",
+                    "class": [
+                      "lc_2c6a2a",
+                      { "$": "grid_dir", "eq": 1, "then": "hu_imp", "else": "hu_exp" }
+                    ],
+                    "text": "kW"
+                  }
+                ],
+                "at": [50, 50]
+              }
+            ],
+            "style": { "background_color": "#d6e7ef" }
+          }
+        ],
+        "hidden": { "$": "view", "ne": 0 }
+      },
+      {
+        "type": "box",
+        "id": "heat",
+        "at": [50, 50],
+        "width": "100%",
+        "height": "100%",
+        "padding": 0,
+        "children": [
+          {
+            "type": "shapes",
+            "id": "f_z1",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [[35.34, 58.88], [36.88, 60.02], [43.78, 54.84]],
+                "class": "fh_edge",
+                "style": { "stroke_width": "0.65mm" },
+                "hidden": { "expr": "hp_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[35.34, 58.88], [36.88, 60.02], [43.78, 54.84]],
+                "class": "fh_edge",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "(hp_kw < 2) + (hp_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[35.34, 58.88], [36.88, 60.02], [43.78, 54.84]],
+                "class": "fh_edge",
+                "style": { "stroke_width": "1.45mm" },
+                "hidden": { "expr": "hp_kw < 6" }
+              },
+              {
+                "type": "line",
+                "points": [[35.34, 58.88], [36.88, 60.02], [43.78, 54.84]],
+                "class": "fh",
+                "style": { "stroke_width": "0.3mm" },
+                "hidden": { "expr": "hp_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[35.34, 58.88], [36.88, 60.02], [43.78, 54.84]],
+                "class": "fh",
+                "style": { "stroke_width": "0.6mm" },
+                "hidden": { "expr": "(hp_kw < 2) + (hp_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[35.34, 58.88], [36.88, 60.02], [43.78, 54.84]],
+                "class": "fh",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "hp_kw < 6" }
+              },
+              {
+                "type": "polygon",
+                "points": [[45.27, 53.73], [44.23, 56.22], [41.95, 54.51]],
+                "class": "fh_h"
+              }
+            ],
+            "hidden": { "expr": "hp_on * z1_on < 1" }
+          },
+          {
+            "type": "shapes",
+            "id": "f_z2",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [[33.38, 60.35], [37.31, 63.31], [47.9, 55.37], [47.9, 46.51]],
+                "class": "fh_edge",
+                "style": { "stroke_width": "0.65mm" },
+                "hidden": { "expr": "hp_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[33.38, 60.35], [37.31, 63.31], [47.9, 55.37], [47.9, 46.51]],
+                "class": "fh_edge",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "(hp_kw < 2) + (hp_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[33.38, 60.35], [37.31, 63.31], [47.9, 55.37], [47.9, 46.51]],
+                "class": "fh_edge",
+                "style": { "stroke_width": "1.45mm" },
+                "hidden": { "expr": "hp_kw < 6" }
+              },
+              {
+                "type": "line",
+                "points": [[33.38, 60.35], [37.31, 63.31], [47.9, 55.37], [47.9, 46.51]],
+                "class": "fh",
+                "style": { "stroke_width": "0.3mm" },
+                "hidden": { "expr": "hp_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[33.38, 60.35], [37.31, 63.31], [47.9, 55.37], [47.9, 46.51]],
+                "class": "fh",
+                "style": { "stroke_width": "0.6mm" },
+                "hidden": { "expr": "(hp_kw < 2) + (hp_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[33.38, 60.35], [37.31, 63.31], [47.9, 55.37], [47.9, 46.51]],
+                "class": "fh",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "hp_kw < 6" }
+              },
+              {
+                "type": "polygon",
+                "points": [[47.9, 44.01], [49.46, 48.07], [46.34, 48.07]],
+                "class": "fh_h"
+              }
+            ],
+            "hidden": { "expr": "hp_on * z2_on < 1" }
+          },
+          {
+            "type": "shapes",
+            "id": "f_dhw",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [[26.46, 63.24], [22.35, 66.32], [29.35, 71.58], [29.35, 71.58]],
+                "class": "fh_edge",
+                "style": { "stroke_width": "0.65mm" },
+                "hidden": { "expr": "hp_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[26.46, 63.24], [22.35, 66.32], [29.35, 71.58], [29.35, 71.58]],
+                "class": "fh_edge",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "(hp_kw < 2) + (hp_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[26.46, 63.24], [22.35, 66.32], [29.35, 71.58], [29.35, 71.58]],
+                "class": "fh_edge",
+                "style": { "stroke_width": "1.45mm" },
+                "hidden": { "expr": "hp_kw < 6" }
+              },
+              {
+                "type": "line",
+                "points": [[26.46, 63.24], [22.35, 66.32], [29.35, 71.58], [29.35, 71.58]],
+                "class": "fh",
+                "style": { "stroke_width": "0.3mm" },
+                "hidden": { "expr": "hp_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[26.46, 63.24], [22.35, 66.32], [29.35, 71.58], [29.35, 71.58]],
+                "class": "fh",
+                "style": { "stroke_width": "0.6mm" },
+                "hidden": { "expr": "(hp_kw < 2) + (hp_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[26.46, 63.24], [22.35, 66.32], [29.35, 71.58], [29.35, 71.58]],
+                "class": "fh",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "hp_kw < 6" }
+              },
+              {
+                "type": "polygon",
+                "points": [[30.27, 70.89], [29.22, 73.38], [26.94, 71.67]],
+                "class": "fh_h"
+              }
+            ],
+            "hidden": { "expr": "hp_on * dhw_on < 1" }
+          },
+          {
+            "type": "shapes",
+            "id": "h_lead",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              { "type": "line", "points": [[24.17, 24.38], [43, 37.19]], "class": "leader" },
+              {
+                "type": "box",
+                "at": [43, 37.19],
+                "width": 4,
+                "height": 4,
+                "class": "ldot",
+                "style": { "border_radius": 4 }
+              },
+              { "type": "line", "points": [[24.17, 36.25], [49.78, 51.46]], "class": "leader" },
+              {
+                "type": "box",
+                "at": [49.78, 51.46],
+                "width": 4,
+                "height": 4,
+                "class": "ldot",
+                "style": { "border_radius": 4 }
+              },
+              { "type": "line", "points": [[14.58, 48.75], [28.26, 40.7]], "class": "leader" },
+              {
+                "type": "box",
+                "at": [28.26, 40.7],
+                "width": 4,
+                "height": 4,
+                "class": "ldot",
+                "style": { "border_radius": 4 }
+              },
+              { "type": "line", "points": [[35.83, 89.06], [33.24, 69.57]], "class": "leader" },
+              {
+                "type": "box",
+                "at": [33.24, 69.57],
+                "width": 4,
+                "height": 4,
+                "class": "ldot",
+                "style": { "border_radius": 4 }
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "t_z2",
+            "class": "tag",
+            "at": [14.58, 24.38],
+            "width": 92,
+            "height": 34,
+            "padding": 0,
+            "children": [
+              {
+                "type": "col",
+                "gap": 0,
+                "align": "center",
+                "padding": 0,
+                "children": [
+                  {
+                    "type": "row",
+                    "gap": "1.2mm",
+                    "align": "center",
+                    "padding": 0,
+                    "children": [
+                      { "type": "label", "class": "n", "text": "Zone 2" },
+                      {
+                        "type": "label",
+                        "class": "s",
+                        "text": { "$": "z2_on", "eq": 1, "then": "heating", "else": "idle" },
+                        "id": "z2st"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "row",
+                    "gap": "0.6mm",
+                    "align": "end",
+                    "padding": 0,
+                    "children": [
+                      { "type": "label", "class": "u", "text": "set" },
+                      {
+                        "type": "label",
+                        "class": "v",
+                        "text": { "$": "z2_sp", "min": 5, "max": 35, "step": 0.1 },
+                        "id": "z2sp"
+                      },
+                      { "type": "label", "class": "u", "text": "°C" }
+                    ]
+                  }
+                ],
+                "at": [50, 50]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "t_z1",
+            "class": "tag",
+            "at": [14.58, 36.25],
+            "width": 92,
+            "height": 34,
+            "padding": 0,
+            "children": [
+              {
+                "type": "col",
+                "gap": 0,
+                "align": "center",
+                "padding": 0,
+                "children": [
+                  {
+                    "type": "row",
+                    "gap": "1.2mm",
+                    "align": "center",
+                    "padding": 0,
+                    "children": [
+                      { "type": "label", "class": "n", "text": "Zone 1" },
+                      {
+                        "type": "label",
+                        "class": "s",
+                        "text": { "$": "z1_on", "eq": 1, "then": "heating", "else": "idle" },
+                        "id": "z1st"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "row",
+                    "gap": "0.6mm",
+                    "align": "end",
+                    "padding": 0,
+                    "children": [
+                      { "type": "label", "class": "u", "text": "set" },
+                      {
+                        "type": "label",
+                        "class": "v",
+                        "text": { "$": "z1_sp", "min": 5, "max": 35, "step": 0.1 },
+                        "id": "z1sp"
+                      },
+                      { "type": "label", "class": "u", "text": "°C" }
+                    ]
+                  }
+                ],
+                "at": [50, 50]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "t_hp",
+            "class": "tag",
+            "at": [7.92, 48.75],
+            "width": 64,
+            "height": 34,
+            "padding": 0,
+            "children": [
+              {
+                "type": "col",
+                "gap": 0,
+                "align": "center",
+                "padding": 0,
+                "children": [
+                  {
+                    "type": "row",
+                    "gap": "0.6mm",
+                    "align": "end",
+                    "padding": 0,
+                    "children": [
+                      {
+                        "type": "label",
+                        "class": "v",
+                        "text": { "$": "hp_kw", "min": 0, "max": 99.9, "step": 0.1 },
+                        "id": "hp"
+                      },
+                      { "type": "label", "class": "u", "text": "kW" }
+                    ]
+                  },
+                  { "type": "label", "class": "n", "text": "Heat pump" }
+                ],
+                "at": [50, 50]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "t_dhw",
+            "class": "tag",
+            "at": [35.83, 92.5],
+            "width": 98,
+            "height": 22,
+            "padding": 0,
+            "children": [
+              {
+                "type": "col",
+                "gap": 0,
+                "align": "center",
+                "padding": 0,
+                "children": [
+                  {
+                    "type": "row",
+                    "gap": "0.6mm",
+                    "align": "end",
+                    "padding": 0,
+                    "children": [
+                      {
+                        "type": "label",
+                        "class": "v",
+                        "text": { "$": "dhw_t", "min": 0, "max": 99, "step": 1 },
+                        "id": "dhw"
+                      },
+                      { "type": "label", "class": "u", "text": "°C" },
+                      { "type": "label", "class": "n", "text": "Hot water" }
+                    ]
+                  }
+                ],
+                "at": [50, 50]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "hero_h",
+            "at": [72.2, 9.7],
+            "width": "54%",
+            "height": 62,
+            "padding": 0,
+            "children": [
+              {
+                "type": "row",
+                "gap": "1.6mm",
+                "align": "center",
+                "padding": 0,
+                "children": [
+                  {
+                    "type": "col",
+                    "gap": 0,
+                    "align": "start",
+                    "padding": 0,
+                    "children": [
+                      {
+                        "type": "label",
+                        "text": "Zone 1",
+                        "style": { "font": "caption", "color": "#a3271b" }
+                      },
+                      {
+                        "type": "row",
+                        "gap": "0.6mm",
+                        "align": "center",
+                        "padding": 0,
+                        "children": [
+                          {
+                            "type": "label",
+                            "text": { "$": "z1_t", "min": 0, "max": 99.9, "step": 0.1 },
+                            "id": "z1t",
+                            "style": { "font": "numeral", "color": "#a3271b", "text_align": "end" }
+                          },
+                          { "type": "label", "class": "hzu", "text": "°C" }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "col",
+                    "gap": 0,
+                    "align": "start",
+                    "padding": 0,
+                    "children": [
+                      {
+                        "type": "label",
+                        "text": "Zone 2",
+                        "style": { "font": "caption", "color": "#2d4f99" }
+                      },
+                      {
+                        "type": "row",
+                        "gap": "0.6mm",
+                        "align": "center",
+                        "padding": 0,
+                        "children": [
+                          {
+                            "type": "label",
+                            "text": { "$": "z2_t", "min": 0, "max": 99.9, "step": 0.1 },
+                            "id": "z2t",
+                            "style": { "font": "numeral", "color": "#2d4f99", "text_align": "end" }
+                          },
+                          { "type": "label", "class": "hzu", "text": "°C" }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "at": [50, 50]
+              }
+            ]
+          }
+        ],
+        "hidden": { "$": "view", "ne": 1 }
+      },
+      {
+        "type": "box",
+        "id": "tab_e",
+        "at": [10, 9],
+        "width": "17%",
+        "height": "15%",
+        "padding": 0,
+        "class": ["tab", { "$": "view", "eq": 0, "then": "tab_on" }],
+        "on": { "tap": { "set": { "view": 0 } } },
+        "children": [
+          {
+            "type": "label",
+            "class": ["lc_3b352e", { "$": "view", "eq": 0, "then": "tabt", "else": "tabt_q" }],
+            "text": "Energy",
+            "at": [50, 50]
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "id": "tab_h",
+        "at": [31.75, 9],
+        "width": "24%",
+        "height": "15%",
+        "padding": 0,
+        "class": ["tab", { "$": "view", "eq": 1, "then": "tab_on" }],
+        "on": { "tap": { "set": { "view": 1 } } },
+        "children": [
+          {
+            "type": "label",
+            "class": ["lc_3b352e", { "$": "view", "eq": 1, "then": "tabt", "else": "tabt_q" }],
+            "text": "Heat pump",
+            "at": [50, 50]
+          }
+        ]
+      }
+    ]
+  }
+}

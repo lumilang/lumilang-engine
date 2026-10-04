@@ -348,3 +348,10 @@ painter's own builder.
 - `thrash_house/` — thrash metal: a sunset, a skull mascot and flames.
 - `doom_house/` — doom metal: a setting sun, a hooded figure and dripping slime.
 - `neon_house/` — Japanese neon: a night street, every flow a neon tube.
+- `illuminated_house/` — Medieval: a page of a book of hours, gold-leaf initials on the tabs, a vine border and banded readings.
+- `tapestry_house/` — Medieval: a woven tapestry, flows as running stitches, millefleurs ground.
+- `castle_house/` — Medieval: the house as a castle under siege, readings on banners.
+- `diorama_house/` — 3D: a clay diorama, solids projected through a camera, shadows cast on the ground.
+- `perspective_house/` — 3D: a two-point perspective drawing, cards on leader lines.
+- `voxel_house/` — 3D: voxels, every block a lit cuboid.
+- `lowpoly_house/` — 3D: flat-shaded low poly, flows as tubes routed in 3D.

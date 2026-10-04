@@ -1,0 +1,1 @@
+Design the energy and heat-pump house screen with the style elements of Salvador Dalí. Use melting forms, long shadows and a dreamlike desert, and let the tabs switch between the two views on the panel itself.

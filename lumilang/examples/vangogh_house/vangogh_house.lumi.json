@@ -14,7 +14,7 @@
     "tab_on": { "background_color": "#e9c84a", "color": "#0b1a4e" },
     "hero": { "color": "#fdf3c4" },
     "exp": { "color": "#8be08a" },
-    "imp": { "color": "#ffa594" },
+    "imp": { "color": "#ff7a62" },
     "hz": { "font": "body", "color": "#fdf3c4", "text_align": "end" },
     "hzs": { "font": "caption", "color": "#9cc0ea" },
     "hnum": { "font": "numeral", "color": "#fbe98a", "text_align": "end" },
@@ -44,6 +44,8 @@
     "tk": { "background_color": "#3a5384", "border_radius": 3 },
     "tk_on": { "background_color": "#ff8a3a" },
     "unit": { "font": "caption", "color": "#9cc0ea" },
+    "lci_ff7a62": { "color": "#ffa594" },
+    "lci_8be08a": { "color": "#8be08a" },
     "lc_8be08a": { "color": "#8be08a" }
   },
   "root": {
@@ -121,13 +123,19 @@
                 "id": "g_kw",
                 "style": { "font": "numeral", "text_align": "end" },
                 "text": { "$": "grid_kw", "min": 0, "max": 99.9, "step": 0.1 },
-                "class": ["lc_8be08a", { "$": "grid_dir", "eq": 1, "then": "imp", "else": "exp" }]
+                "class": [
+                  "lc_8be08a",
+                  { "$": "grid_dir", "eq": 1, "then": "lci_ff7a62", "else": "lci_8be08a" }
+                ]
               },
               {
                 "type": "label",
                 "style": { "font": "body" },
                 "text": "kW",
-                "class": ["lc_8be08a", { "$": "grid_dir", "eq": 1, "then": "imp", "else": "exp" }]
+                "class": [
+                  "lc_8be08a",
+                  { "$": "grid_dir", "eq": 1, "then": "lci_ff7a62", "else": "lci_8be08a" }
+                ]
               }
             ],
             "style": { "background_color": "#10286b" }

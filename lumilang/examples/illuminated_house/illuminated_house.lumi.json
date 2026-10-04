@@ -1,0 +1,3734 @@
+{
+  "lumilang": 1,
+  "id": "illuminated_house",
+  "classes": {
+    "q": {
+      "fill_color": "#d3c4a2",
+      "background_color": "#d3c4a2",
+      "stroke_color": "#a8977a",
+      "stroke_width": 1
+    },
+    "qd": { "fill_color": "#b9a882", "background_color": "#b9a882" },
+    "ql": { "stroke_color": "#a8977a", "stroke_width": 1 },
+    "lat": { "stroke_color": "#3a5cae", "stroke_width": 1 },
+    "bez": { "background_color": "#e6c350" },
+    "tuft": { "stroke_color": "#41672a", "stroke_width": 1 },
+    "fl_r": { "background_color": "#a3231a" },
+    "fl_w": { "background_color": "#f9f1dc" },
+    "fl_b": { "background_color": "#3a5cae" },
+    "ray": { "fill_color": "#c9a227" },
+    "ray2": { "fill_color": "#a3231a" },
+    "ink": { "background_color": "#2b1d10" },
+    "pla": { "fill_color": "#ecd9b5", "stroke_color": "#5a3a22", "stroke_width": 1 },
+    "tim": { "fill_color": "#5a3a22" },
+    "timl": { "stroke_color": "#5a3a22", "stroke_width": 2 },
+    "tilel": { "stroke_color": "#74220f", "stroke_width": 1 },
+    "barge": { "stroke_color": "#6b2a14", "stroke_width": 4 },
+    "room": { "fill_color": "#f4e6c6" },
+    "floor": { "fill_color": "#b98a52" },
+    "warm": { "fill_color": "#f6c27a" },
+    "straw": { "stroke_color": "#8f6d2a", "stroke_width": 1 },
+    "post": { "fill_color": "#5a3a22" },
+    "leader": { "stroke_color": "#2b1d10", "stroke_width": 1 },
+    "pv": { "fill_color": "#172d66", "stroke_color": "#c9a227", "stroke_width": 1 },
+    "pvl": { "stroke_color": "#c9a227", "stroke_width": 1 },
+    "inv": { "fill_color": "#e9dfc6", "stroke_color": "#2b1d10", "stroke_width": 1 },
+    "inv_d": { "background_color": "#c9a227" },
+    "chest": { "fill_color": "#7a4a24", "stroke_color": "#2b1d10", "stroke_width": 1 },
+    "iron": { "fill_color": "#3a2a1a" },
+    "coin": { "background_color": "#e6c350" },
+    "slot": { "fill_color": "#2a1a0c" },
+    "pole": { "fill_color": "#5a3a22" },
+    "wire": { "stroke_color": "#2b1d10", "stroke_width": 1 },
+    "wb": { "fill_color": "#2f5a3a", "stroke_color": "#2b1d10", "stroke_width": 1 },
+    "wb_l": { "background_color": "#e6c350" },
+    "hp": { "fill_color": "#d8d0bd", "stroke_color": "#2b1d10", "stroke_width": 1 },
+    "fan": { "fill_color": "#3a2f25" },
+    "blade": { "fill_color": "#a3231a" },
+    "grill": { "stroke_color": "#9f9580", "stroke_width": 1 },
+    "tank": { "fill_color": "#b8692e", "stroke_color": "#7d4219", "stroke_width": 1 },
+    "tank_b": { "fill_color": "#7d4219" },
+    "car": { "fill_color": "#b0281c", "stroke_color": "#6e150c", "stroke_width": 1 },
+    "glass": { "fill_color": "#cfe0e6", "stroke_color": "#6e150c", "stroke_width": 1 },
+    "wheel": { "background_color": "#2b1d10" },
+    "hub": { "background_color": "#c9a227" },
+    "cable": { "stroke_color": "#2b1d10", "stroke_width": 2 },
+    "chalk": { "stroke_color": "#efe4c8", "stroke_width": 2 },
+    "fe": { "stroke_color": "#e6c350", "stroke_width": 1 },
+    "fe_edge": { "stroke_color": "#2b1d10", "stroke_width": 1 },
+    "fe_h": { "fill_color": "#e6c350", "stroke_color": "#2b1d10", "stroke_width": 1 },
+    "fh": { "stroke_color": "#d8462c", "stroke_width": 1 },
+    "fh_edge": { "stroke_color": "#2b1d10", "stroke_width": 1 },
+    "fh_h": { "fill_color": "#d8462c", "stroke_color": "#2b1d10", "stroke_width": 1 },
+    "v": { "font": "label", "color": "#2b1d10", "text_align": "end" },
+    "u": { "font": "caption", "color": "#2b1d10" },
+    "n": { "font": "caption", "color": "#a3231a" },
+    "s": { "font": "caption", "color": "#5a4630" },
+    "band": { "fill_color": "#f9f1dc", "stroke_color": "#7a5a3a", "stroke_width": 1 },
+    "ini_frame": { "fill_color": "#c9a227", "stroke_color": "#8a6a12", "stroke_width": 1 },
+    "ini_ground": { "fill_color": "#22408c" },
+    "ini_let": { "fill_color": "#e6c350", "stroke_color": "#2b1d10", "stroke_width": 1 },
+    "ini_dot": { "background_color": "#f9f1dc" },
+    "ini_frame_q": { "fill_color": "#e0cca0", "stroke_color": "#c9b284", "stroke_width": 1 },
+    "ini_ground_q": { "fill_color": "#d9c9a5" },
+    "ini_let_q": { "fill_color": "#b7a27a", "stroke_color": "#9a8662", "stroke_width": 1 },
+    "ini_dot_q": { "background_color": "#f9f1dc" },
+    "tabt": { "font": "body", "color": "#2b1d10" },
+    "tabt_q": { "font": "body", "color": "#77674c" },
+    "tab": {
+      "background_color": "#e0cca0",
+      "background_opacity": 0,
+      "border_radius": 3,
+      "while": [{ "state": "pressed", "background_color": "#e0cca0", "background_opacity": 100 }]
+    },
+    "tab_on": {
+      "background_color": "#f9f1dc",
+      "background_opacity": 100,
+      "border_color": "#c9a227",
+      "border_width": 2
+    },
+    "hw_exp": { "font": "title", "color": "#2d7538" },
+    "hw_imp": { "font": "title", "color": "#b52a1c" },
+    "hn_exp": { "font": "numeral", "color": "#2d7538", "text_align": "end" },
+    "hn_imp": { "font": "numeral", "color": "#b52a1c", "text_align": "end" },
+    "hu_exp": { "font": "body", "color": "#2d7538" },
+    "hu_imp": { "font": "body", "color": "#b52a1c" },
+    "hzu": { "font": "body", "color": "#2b1d10" },
+    "bar_gold": { "fill_color": "#c9a227" },
+    "bar_red": { "fill_color": "#a3231a" },
+    "vine": { "stroke_color": "#41672a", "stroke_width": 2 },
+    "leaf_g": { "fill_color": "#e6c350", "stroke_color": "#8a6a12", "stroke_width": 1 },
+    "leaf_b": { "fill_color": "#3a5cae", "stroke_color": "#172d66", "stroke_width": 1 },
+    "leaf_r": { "fill_color": "#a3231a", "stroke_color": "#6b1810", "stroke_width": 1 },
+    "leaf_v": { "fill_color": "#7da84a", "stroke_color": "#41672a", "stroke_width": 1 },
+    "lc_2d7538": { "color": "#2d7538" },
+    "lc_8e7b5a": { "color": "#8e7b5a" },
+    "lc_77674c": { "color": "#77674c" }
+  },
+  "root": {
+    "type": "box",
+    "id": "page",
+    "width": "fill",
+    "height": "fill",
+    "padding": 0,
+    "style": { "background_color": "#efe2c2" },
+    "children": [
+      {
+        "type": "shapes",
+        "id": "sky",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[5.7, 20.5], [96.8, 20.5], [96.8, 70], [5.7, 70]],
+            "style": { "fill_color": "#22408c" }
+          },
+          { "type": "line", "points": [[96.17, 20.5], [96.8, 21.45]], "class": "lat" },
+          { "type": "line", "points": [[91.58, 20.5], [96.8, 28.32]], "class": "lat" },
+          { "type": "line", "points": [[87, 20.5], [96.8, 35.2]], "class": "lat" },
+          { "type": "line", "points": [[82.42, 20.5], [96.8, 42.07]], "class": "lat" },
+          { "type": "line", "points": [[77.83, 20.5], [96.8, 48.95]], "class": "lat" },
+          { "type": "line", "points": [[73.25, 20.5], [96.8, 55.82]], "class": "lat" },
+          { "type": "line", "points": [[68.67, 20.5], [96.8, 62.7]], "class": "lat" },
+          { "type": "line", "points": [[64.08, 20.5], [94.42, 66]], "class": "lat" },
+          { "type": "line", "points": [[59.5, 20.5], [89.83, 66]], "class": "lat" },
+          { "type": "line", "points": [[54.92, 20.5], [85.25, 66]], "class": "lat" },
+          { "type": "line", "points": [[50.33, 20.5], [80.67, 66]], "class": "lat" },
+          { "type": "line", "points": [[45.75, 20.5], [76.08, 66]], "class": "lat" },
+          { "type": "line", "points": [[41.17, 20.5], [71.5, 66]], "class": "lat" },
+          { "type": "line", "points": [[36.58, 20.5], [66.92, 66]], "class": "lat" },
+          { "type": "line", "points": [[32, 20.5], [62.33, 66]], "class": "lat" },
+          { "type": "line", "points": [[27.42, 20.5], [57.75, 66]], "class": "lat" },
+          { "type": "line", "points": [[22.83, 20.5], [53.17, 66]], "class": "lat" },
+          { "type": "line", "points": [[18.25, 20.5], [48.58, 66]], "class": "lat" },
+          { "type": "line", "points": [[13.67, 20.5], [44, 66]], "class": "lat" },
+          { "type": "line", "points": [[9.08, 20.5], [39.42, 66]], "class": "lat" },
+          { "type": "line", "points": [[5.7, 22.3], [34.83, 66]], "class": "lat" },
+          { "type": "line", "points": [[5.7, 29.17], [30.25, 66]], "class": "lat" },
+          { "type": "line", "points": [[5.7, 36.05], [25.67, 66]], "class": "lat" },
+          { "type": "line", "points": [[5.7, 42.93], [21.08, 66]], "class": "lat" },
+          { "type": "line", "points": [[5.7, 49.8], [16.5, 66]], "class": "lat" },
+          { "type": "line", "points": [[5.7, 56.68], [11.92, 66]], "class": "lat" },
+          { "type": "line", "points": [[5.7, 63.55], [7.33, 66]], "class": "lat" },
+          { "type": "line", "points": [[5.7, 25.82], [9.25, 20.5]], "class": "lat" },
+          { "type": "line", "points": [[5.7, 32.7], [13.83, 20.5]], "class": "lat" },
+          { "type": "line", "points": [[5.7, 39.57], [18.42, 20.5]], "class": "lat" },
+          { "type": "line", "points": [[5.7, 46.45], [23, 20.5]], "class": "lat" },
+          { "type": "line", "points": [[5.7, 53.32], [27.58, 20.5]], "class": "lat" },
+          { "type": "line", "points": [[5.7, 60.2], [32.17, 20.5]], "class": "lat" },
+          { "type": "line", "points": [[6.42, 66], [36.75, 20.5]], "class": "lat" },
+          { "type": "line", "points": [[11, 66], [41.33, 20.5]], "class": "lat" },
+          { "type": "line", "points": [[15.58, 66], [45.92, 20.5]], "class": "lat" },
+          { "type": "line", "points": [[20.17, 66], [50.5, 20.5]], "class": "lat" },
+          { "type": "line", "points": [[24.75, 66], [55.08, 20.5]], "class": "lat" },
+          { "type": "line", "points": [[29.33, 66], [59.67, 20.5]], "class": "lat" },
+          { "type": "line", "points": [[33.92, 66], [64.25, 20.5]], "class": "lat" },
+          { "type": "line", "points": [[38.5, 66], [68.83, 20.5]], "class": "lat" },
+          { "type": "line", "points": [[43.08, 66], [73.42, 20.5]], "class": "lat" },
+          { "type": "line", "points": [[47.67, 66], [78, 20.5]], "class": "lat" },
+          { "type": "line", "points": [[52.25, 66], [82.58, 20.5]], "class": "lat" },
+          { "type": "line", "points": [[56.83, 66], [87.17, 20.5]], "class": "lat" },
+          { "type": "line", "points": [[61.42, 66], [91.75, 20.5]], "class": "lat" },
+          { "type": "line", "points": [[66, 66], [96.33, 20.5]], "class": "lat" },
+          { "type": "line", "points": [[70.58, 66], [96.8, 26.67]], "class": "lat" },
+          { "type": "line", "points": [[75.17, 66], [96.8, 33.55]], "class": "lat" },
+          { "type": "line", "points": [[79.75, 66], [96.8, 40.43]], "class": "lat" },
+          { "type": "line", "points": [[84.33, 66], [96.8, 47.3]], "class": "lat" },
+          { "type": "line", "points": [[88.92, 66], [96.8, 54.18]], "class": "lat" },
+          { "type": "line", "points": [[93.5, 66], [96.8, 61.05]], "class": "lat" }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "sky2",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "box",
+            "at": [91.67, 24.06],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [87.08, 24.06],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [91.67, 30.94],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [82.5, 24.06],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [87.08, 30.94],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [91.67, 37.81],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [77.92, 24.06],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [82.5, 30.94],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [87.08, 37.81],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [91.67, 44.69],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [73.33, 24.06],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [77.92, 30.94],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [82.5, 37.81],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [87.08, 44.69],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [91.67, 51.56],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [68.75, 24.06],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [73.33, 30.94],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [77.92, 37.81],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [82.5, 44.69],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [87.08, 51.56],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [91.67, 58.44],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [64.17, 24.06],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [68.75, 30.94],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [73.33, 37.81],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [77.92, 44.69],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [82.5, 51.56],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [87.08, 58.44],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [59.58, 24.06],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [64.17, 30.94],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [68.75, 37.81],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [73.33, 44.69],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [77.92, 51.56],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [82.5, 58.44],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [55, 24.06],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [59.58, 30.94],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [64.17, 37.81],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [68.75, 44.69],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [73.33, 51.56],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [77.92, 58.44],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [50.42, 24.06],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [55, 30.94],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [59.58, 37.81],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [64.17, 44.69],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [68.75, 51.56],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [73.33, 58.44],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [45.83, 24.06],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [50.42, 30.94],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [55, 37.81],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [59.58, 44.69],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [64.17, 51.56],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [68.75, 58.44],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [41.25, 24.06],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [45.83, 30.94],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [50.42, 37.81],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [55, 44.69],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [59.58, 51.56],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [64.17, 58.44],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [36.67, 24.06],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [41.25, 30.94],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [45.83, 37.81],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [50.42, 44.69],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [55, 51.56],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [59.58, 58.44],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [32.08, 24.06],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [36.67, 30.94],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [41.25, 37.81],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [45.83, 44.69],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [50.42, 51.56],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [55, 58.44],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [27.5, 24.06],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [32.08, 30.94],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [36.67, 37.81],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [41.25, 44.69],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [45.83, 51.56],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [50.42, 58.44],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [22.92, 24.06],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [27.5, 30.94],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [32.08, 37.81],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [36.67, 44.69],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [41.25, 51.56],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [45.83, 58.44],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [18.33, 24.06],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [22.92, 30.94],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [27.5, 37.81],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [32.08, 44.69],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [36.67, 51.56],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [41.25, 58.44],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [13.75, 24.06],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [18.33, 30.94],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [22.92, 37.81],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [27.5, 44.69],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [32.08, 51.56],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [36.67, 58.44],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [9.17, 24.06],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [13.75, 30.94],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [18.33, 37.81],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [22.92, 44.69],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [27.5, 51.56],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [32.08, 58.44],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [9.17, 30.94],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [13.75, 37.81],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [18.33, 44.69],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [22.92, 51.56],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [27.5, 58.44],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [9.17, 37.81],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [13.75, 44.69],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [18.33, 51.56],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [22.92, 58.44],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [9.17, 44.69],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [13.75, 51.56],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [18.33, 58.44],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [9.17, 51.56],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [13.75, 58.44],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [9.17, 58.44],
+            "width": 3,
+            "height": 3,
+            "class": "bez",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "polygon",
+            "points": [[15.88, 29], [13.74, 28.25], [13.74, 29.75]],
+            "class": "ray"
+          },
+          {
+            "type": "polygon",
+            "points": [[14.57, 31.66], [13.69, 30.03], [13.19, 31.33]],
+            "class": "ray2"
+          },
+          {
+            "type": "polygon",
+            "points": [[13.69, 34.68], [13.05, 31.53], [12.19, 32.28]],
+            "class": "ray"
+          },
+          {
+            "type": "polygon",
+            "points": [[11.5, 34.31], [12, 32.35], [11, 32.35]],
+            "class": "ray2"
+          },
+          {
+            "type": "polygon",
+            "points": [[9.31, 34.68], [10.81, 32.28], [9.95, 31.53]],
+            "class": "ray"
+          },
+          {
+            "type": "polygon",
+            "points": [[8.43, 31.66], [9.81, 31.33], [9.31, 30.03]],
+            "class": "ray2"
+          },
+          {
+            "type": "polygon",
+            "points": [[7.12, 29], [9.26, 29.75], [9.26, 28.25]],
+            "class": "ray"
+          },
+          {
+            "type": "polygon",
+            "points": [[8.43, 26.34], [9.31, 27.97], [9.81, 26.67]],
+            "class": "ray2"
+          },
+          {
+            "type": "polygon",
+            "points": [[9.31, 23.32], [9.95, 26.47], [10.81, 25.72]],
+            "class": "ray"
+          },
+          {
+            "type": "polygon",
+            "points": [[11.5, 23.69], [11, 25.65], [12, 25.65]],
+            "class": "ray2"
+          },
+          {
+            "type": "polygon",
+            "points": [[13.69, 23.32], [12.19, 25.72], [13.05, 26.47]],
+            "class": "ray"
+          },
+          {
+            "type": "polygon",
+            "points": [[14.57, 26.34], [13.19, 26.67], [13.69, 27.97]],
+            "class": "ray2"
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [14.1, 29],
+              [13.91, 30.49],
+              [13.34, 31.76],
+              [12.5, 32.61],
+              [11.5, 32.91],
+              [10.5, 32.61],
+              [9.66, 31.76],
+              [9.09, 30.49],
+              [8.9, 29],
+              [9.09, 27.51],
+              [9.66, 26.24],
+              [10.5, 25.39],
+              [11.5, 25.09],
+              [12.5, 25.39],
+              [13.34, 26.24],
+              [13.91, 27.51]
+            ],
+            "style": { "fill_color": "#e6c350", "stroke_color": "#8a6a12", "stroke_width": 1 }
+          },
+          {
+            "type": "box",
+            "at": [10.67, 28.22],
+            "width": 3,
+            "height": 3,
+            "class": "ink",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [12.33, 28.22],
+            "width": 3,
+            "height": 3,
+            "class": "ink",
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "line",
+            "points": [[10.56, 30.09], [11.5, 30.72], [12.44, 30.09]],
+            "style": { "stroke_color": "#2b1d10", "stroke_width": 1 }
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "ground",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [
+              [5.7, 66],
+              [12, 63.5],
+              [20, 64.5],
+              [30, 62],
+              [42, 64],
+              [55, 63],
+              [68, 64.5],
+              [80, 62.5],
+              [90, 64],
+              [96.8, 63],
+              [96.8, 93.6],
+              [5.7, 93.6]
+            ],
+            "style": { "fill_color": "#5d8a35" }
+          },
+          {
+            "type": "polygon",
+            "points": [[5.7, 76], [30, 74], [60, 75.5], [96.8, 74], [96.8, 93.6], [5.7, 93.6]],
+            "style": { "fill_color": "#41672a" }
+          },
+          {
+            "type": "polygon",
+            "points": [[5.7, 89.2], [40, 88.8], [96.8, 89.4], [96.8, 93.6], [5.7, 93.6]],
+            "style": { "fill_color": "#c4a577" }
+          },
+          {
+            "type": "box",
+            "at": [8, 90.9],
+            "width": 4,
+            "height": 4,
+            "class": "fl_r",
+            "style": { "border_radius": 4 }
+          },
+          { "type": "line", "points": [[7.2, 92.5], [8, 91.5], [8.8, 92.5]], "class": "tuft" },
+          {
+            "type": "box",
+            "at": [14, 92.2],
+            "width": 4,
+            "height": 4,
+            "class": "fl_w",
+            "style": { "border_radius": 4 }
+          },
+          { "type": "line", "points": [[13.2, 93.8], [14, 92.8], [14.8, 93.8]], "class": "tuft" },
+          {
+            "type": "box",
+            "at": [21, 90.9],
+            "width": 4,
+            "height": 4,
+            "class": "fl_b",
+            "style": { "border_radius": 4 }
+          },
+          { "type": "line", "points": [[20.2, 92.5], [21, 91.5], [21.8, 92.5]], "class": "tuft" },
+          {
+            "type": "box",
+            "at": [33, 92.2],
+            "width": 4,
+            "height": 4,
+            "class": "fl_r",
+            "style": { "border_radius": 4 }
+          },
+          { "type": "line", "points": [[32.2, 93.8], [33, 92.8], [33.8, 93.8]], "class": "tuft" },
+          {
+            "type": "box",
+            "at": [41, 90.9],
+            "width": 4,
+            "height": 4,
+            "class": "fl_w",
+            "style": { "border_radius": 4 }
+          },
+          { "type": "line", "points": [[40.2, 92.5], [41, 91.5], [41.8, 92.5]], "class": "tuft" },
+          {
+            "type": "box",
+            "at": [47, 92.2],
+            "width": 4,
+            "height": 4,
+            "class": "fl_b",
+            "style": { "border_radius": 4 }
+          },
+          { "type": "line", "points": [[46.2, 93.8], [47, 92.8], [47.8, 93.8]], "class": "tuft" },
+          {
+            "type": "box",
+            "at": [58, 90.9],
+            "width": 4,
+            "height": 4,
+            "class": "fl_r",
+            "style": { "border_radius": 4 }
+          },
+          { "type": "line", "points": [[57.2, 92.5], [58, 91.5], [58.8, 92.5]], "class": "tuft" },
+          {
+            "type": "box",
+            "at": [66, 92.2],
+            "width": 4,
+            "height": 4,
+            "class": "fl_w",
+            "style": { "border_radius": 4 }
+          },
+          { "type": "line", "points": [[65.2, 93.8], [66, 92.8], [66.8, 93.8]], "class": "tuft" },
+          {
+            "type": "box",
+            "at": [79, 90.9],
+            "width": 4,
+            "height": 4,
+            "class": "fl_b",
+            "style": { "border_radius": 4 }
+          },
+          { "type": "line", "points": [[78.2, 92.5], [79, 91.5], [79.8, 92.5]], "class": "tuft" },
+          {
+            "type": "box",
+            "at": [87, 92.2],
+            "width": 4,
+            "height": 4,
+            "class": "fl_r",
+            "style": { "border_radius": 4 }
+          },
+          { "type": "line", "points": [[86.2, 93.8], [87, 92.8], [87.8, 93.8]], "class": "tuft" },
+          {
+            "type": "box",
+            "at": [93, 90.9],
+            "width": 4,
+            "height": 4,
+            "class": "fl_w",
+            "style": { "border_radius": 4 }
+          },
+          { "type": "line", "points": [[92.2, 92.5], [93, 91.5], [93.8, 92.5]], "class": "tuft" }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "house",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[32.5, 53], [53, 53], [53, 88.6], [32.5, 88.6]],
+            "style": { "fill_color": "#d6be93", "stroke_color": "#5a3a22", "stroke_width": 1 }
+          },
+          { "type": "line", "points": [[32.5, 70.4], [53, 70.4]], "class": "timl" },
+          { "type": "line", "points": [[32.5, 53.4], [53, 53.4]], "class": "timl" },
+          { "type": "line", "points": [[32.9, 53], [32.9, 88.6]], "class": "timl" },
+          {
+            "type": "polygon",
+            "points": [[43, 30], [63.5, 30], [53, 53], [32.5, 53]],
+            "style": { "fill_color": "#a8321e", "stroke_color": "#74220f", "stroke_width": 1 }
+          },
+          { "type": "line", "points": [[40.9, 34.6], [61.4, 34.6]], "class": "tilel" },
+          { "type": "line", "points": [[38.8, 39.2], [59.3, 39.2]], "class": "tilel" },
+          { "type": "line", "points": [[36.7, 43.8], [57.2, 43.8]], "class": "tilel" },
+          { "type": "line", "points": [[34.6, 48.4], [55.1, 48.4]], "class": "tilel" },
+          {
+            "type": "polygon",
+            "points": [[53, 53], [74, 53], [74, 88.6], [53, 88.6]],
+            "class": "pla"
+          },
+          { "type": "polygon", "points": [[53, 53], [74, 53], [63.5, 31]], "class": "pla" },
+          {
+            "type": "polygon",
+            "points": [
+              [64.85, 44.5],
+              [64.67, 45.52],
+              [64.18, 46.26],
+              [63.5, 46.53],
+              [62.82, 46.26],
+              [62.33, 45.52],
+              [62.15, 44.5],
+              [62.33, 43.48],
+              [62.82, 42.74],
+              [63.5, 42.47],
+              [64.18, 42.74],
+              [64.67, 43.48]
+            ],
+            "style": { "fill_color": "#c9a227", "stroke_color": "#5a3a22", "stroke_width": 1 }
+          },
+          {
+            "type": "box",
+            "at": [63.5, 44.5],
+            "width": 6,
+            "height": 6,
+            "style": { "background_color": "#172d66", "border_radius": 6 }
+          },
+          {
+            "type": "line",
+            "points": [[51.8, 54.6], [63.5, 29.4], [75.2, 54.6]],
+            "class": "barge"
+          },
+          { "type": "line", "points": [[43, 29.6], [63.5, 29.6]], "class": "barge" },
+          {
+            "type": "polygon",
+            "points": [[54.2, 54.2], [72.8, 54.2], [72.8, 69.8], [54.2, 69.8]],
+            "class": "room"
+          },
+          {
+            "type": "polygon",
+            "points": [[54.2, 71.4], [72.8, 71.4], [72.8, 87.6], [54.2, 87.6]],
+            "class": "room"
+          },
+          {
+            "type": "polygon",
+            "points": [[54.2, 67.6], [72.8, 67.6], [72.8, 69.8], [54.2, 69.8]],
+            "class": "floor"
+          },
+          {
+            "type": "polygon",
+            "points": [[54.2, 85.4], [72.8, 85.4], [72.8, 87.6], [54.2, 87.6]],
+            "class": "floor"
+          },
+          {
+            "type": "polygon",
+            "points": [[54.2, 54.2], [72.8, 54.2], [72.8, 69.8], [54.2, 69.8]],
+            "class": "warm",
+            "hidden": { "expr": "view * z2_on < 1" }
+          },
+          {
+            "type": "polygon",
+            "points": [[54.2, 71.4], [72.8, 71.4], [72.8, 85.4], [54.2, 85.4]],
+            "class": "warm",
+            "hidden": { "expr": "view * z1_on < 1" }
+          },
+          {
+            "type": "polygon",
+            "points": [[53, 69.8], [74, 69.8], [74, 71.4], [53, 71.4]],
+            "class": "tim"
+          },
+          { "type": "line", "points": [[53.3, 53], [53.3, 88.6]], "class": "timl" },
+          { "type": "line", "points": [[73.7, 53], [73.7, 88.6]], "class": "timl" },
+          {
+            "type": "polygon",
+            "points": [[31.8, 88.2], [74.6, 88.2], [74.6, 89.6], [31.8, 89.6]],
+            "class": "tim"
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "garage",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[7.6, 59.8], [30, 59.8], [30, 88.6], [7.6, 88.6]],
+            "style": { "fill_color": "#5f412a" }
+          },
+          {
+            "type": "polygon",
+            "points": [[6.4, 58.5], [7.6, 58.5], [7.6, 88.6], [6.4, 88.6]],
+            "class": "post"
+          },
+          {
+            "type": "polygon",
+            "points": [[30, 58.5], [31.2, 58.5], [31.2, 88.6], [30, 88.6]],
+            "class": "post"
+          },
+          {
+            "type": "polygon",
+            "points": [[5.6, 61.2], [31.8, 61.2], [28.6, 51.6], [8.8, 51.6]],
+            "style": { "fill_color": "#c79f4c", "stroke_color": "#8f6d2a", "stroke_width": 1 }
+          },
+          { "type": "line", "points": [[11, 52.2], [8.51, 60.8]], "class": "straw" },
+          { "type": "line", "points": [[13.2, 52.2], [11.42, 60.8]], "class": "straw" },
+          { "type": "line", "points": [[15.4, 52.2], [14.33, 60.8]], "class": "straw" },
+          { "type": "line", "points": [[17.6, 52.2], [17.24, 60.8]], "class": "straw" },
+          { "type": "line", "points": [[19.8, 52.2], [20.16, 60.8]], "class": "straw" },
+          { "type": "line", "points": [[22, 52.2], [23.07, 60.8]], "class": "straw" },
+          { "type": "line", "points": [[24.2, 52.2], [25.98, 60.8]], "class": "straw" },
+          { "type": "line", "points": [[26.4, 52.2], [28.89, 60.8]], "class": "straw" }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "pv_art",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[43.17, 33.22], [48.5, 33.22], [45.14, 40.58], [39.81, 40.58]],
+            "class": [{ "$": "view", "eq": 0, "then": "pv", "else": "q" }]
+          },
+          {
+            "type": "line",
+            "points": [[45.84, 33.22], [42.48, 40.58]],
+            "class": [{ "$": "view", "eq": 0, "then": "pvl", "else": "ql" }]
+          },
+          {
+            "type": "line",
+            "points": [[41.49, 36.9], [46.82, 36.9]],
+            "class": [{ "$": "view", "eq": 0, "then": "pvl", "else": "ql" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[49.12, 33.22], [54.45, 33.22], [51.09, 40.58], [45.76, 40.58]],
+            "class": [{ "$": "view", "eq": 0, "then": "pv", "else": "q" }]
+          },
+          {
+            "type": "line",
+            "points": [[51.78, 33.22], [48.42, 40.58]],
+            "class": [{ "$": "view", "eq": 0, "then": "pvl", "else": "ql" }]
+          },
+          {
+            "type": "line",
+            "points": [[47.44, 36.9], [52.77, 36.9]],
+            "class": [{ "$": "view", "eq": 0, "then": "pvl", "else": "ql" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[55.06, 33.22], [60.39, 33.22], [57.03, 40.58], [51.7, 40.58]],
+            "class": [{ "$": "view", "eq": 0, "then": "pv", "else": "q" }]
+          },
+          {
+            "type": "line",
+            "points": [[57.72, 33.22], [54.36, 40.58]],
+            "class": [{ "$": "view", "eq": 0, "then": "pvl", "else": "ql" }]
+          },
+          {
+            "type": "line",
+            "points": [[53.38, 36.9], [58.71, 36.9]],
+            "class": [{ "$": "view", "eq": 0, "then": "pvl", "else": "ql" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[39.39, 41.5], [44.72, 41.5], [41.36, 48.86], [36.03, 48.86]],
+            "class": [{ "$": "view", "eq": 0, "then": "pv", "else": "q" }]
+          },
+          {
+            "type": "line",
+            "points": [[42.05, 41.5], [38.7, 48.86]],
+            "class": [{ "$": "view", "eq": 0, "then": "pvl", "else": "ql" }]
+          },
+          {
+            "type": "line",
+            "points": [[37.71, 45.18], [43.04, 45.18]],
+            "class": [{ "$": "view", "eq": 0, "then": "pvl", "else": "ql" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[45.34, 41.5], [50.66, 41.5], [47.3, 48.86], [41.98, 48.86]],
+            "class": [{ "$": "view", "eq": 0, "then": "pv", "else": "q" }]
+          },
+          {
+            "type": "line",
+            "points": [[48, 41.5], [44.64, 48.86]],
+            "class": [{ "$": "view", "eq": 0, "then": "pvl", "else": "ql" }]
+          },
+          {
+            "type": "line",
+            "points": [[43.66, 45.18], [48.98, 45.18]],
+            "class": [{ "$": "view", "eq": 0, "then": "pvl", "else": "ql" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[51.28, 41.5], [56.61, 41.5], [53.25, 48.86], [47.92, 48.86]],
+            "class": [{ "$": "view", "eq": 0, "then": "pv", "else": "q" }]
+          },
+          {
+            "type": "line",
+            "points": [[53.94, 41.5], [50.58, 48.86]],
+            "class": [{ "$": "view", "eq": 0, "then": "pvl", "else": "ql" }]
+          },
+          {
+            "type": "line",
+            "points": [[49.6, 45.18], [54.93, 45.18]],
+            "class": [{ "$": "view", "eq": 0, "then": "pvl", "else": "ql" }]
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "dev_e",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[94.9, 31.5], [95.9, 31.5], [95.9, 89], [94.9, 89]],
+            "class": [{ "$": "view", "eq": 0, "then": "pole", "else": "q" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[92.8, 32.4], [96.8, 32.4], [96.8, 33.6], [92.8, 33.6]],
+            "class": [{ "$": "view", "eq": 0, "then": "pole", "else": "q" }]
+          },
+          {
+            "type": "box",
+            "at": [93.2, 31.6],
+            "width": 4,
+            "height": 4,
+            "class": [{ "$": "view", "eq": 0, "then": "ink", "else": "qd" }],
+            "style": { "border_radius": 4 }
+          },
+          {
+            "type": "box",
+            "at": [96.4, 31.6],
+            "width": 4,
+            "height": 4,
+            "class": [{ "$": "view", "eq": 0, "then": "ink", "else": "qd" }],
+            "style": { "border_radius": 4 }
+          },
+          {
+            "type": "line",
+            "points": [[93.2, 32.6], [86, 39.5], [78, 44.2], [71.6, 46.2]],
+            "class": [{ "$": "view", "eq": 0, "then": "wire", "else": "ql" }]
+          },
+          {
+            "type": "line",
+            "points": [[96.4, 32.6], [96.8, 33.6]],
+            "class": [{ "$": "view", "eq": 0, "then": "wire", "else": "ql" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[34.8, 54.4], [40.2, 54.4], [40.2, 60.6], [34.8, 60.6]],
+            "class": [{ "$": "view", "eq": 0, "then": "inv", "else": "q" }]
+          },
+          {
+            "type": "box",
+            "at": [37.5, 56.5],
+            "width": 14,
+            "height": 4,
+            "class": [{ "$": "view", "eq": 0, "then": "inv_d", "else": "qd" }]
+          },
+          {
+            "type": "box",
+            "at": [36.3, 59],
+            "width": 3,
+            "height": 3,
+            "class": [{ "$": "view", "eq": 0, "then": "ink", "else": "qd" }],
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "box",
+            "at": [38.7, 59],
+            "width": 3,
+            "height": 3,
+            "class": [{ "$": "view", "eq": 0, "then": "ink", "else": "qd" }],
+            "style": { "border_radius": 3 }
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [33.1, 79.2],
+              [33.9, 77.4],
+              [37, 76.6],
+              [40.1, 77.4],
+              [40.9, 79.2],
+              [40.9, 86.6],
+              [33.1, 86.6]
+            ],
+            "class": [{ "$": "view", "eq": 0, "then": "chest", "else": "q" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[33.1, 79.2], [40.9, 79.2], [40.9, 80], [33.1, 80]],
+            "class": [{ "$": "view", "eq": 0, "then": "iron", "else": "qd" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[34.6, 77], [35.3, 77], [35.3, 86.6], [34.6, 86.6]],
+            "class": [{ "$": "view", "eq": 0, "then": "iron", "else": "qd" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[38.7, 77], [39.4, 77], [39.4, 86.6], [38.7, 86.6]],
+            "class": [{ "$": "view", "eq": 0, "then": "iron", "else": "qd" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[33.7, 81.6], [40.3, 81.6], [40.3, 84.6], [33.7, 84.6]],
+            "class": [{ "$": "view", "eq": 0, "then": "slot", "else": "qd" }]
+          },
+          {
+            "type": "box",
+            "class": [{ "$": "view", "eq": 0, "then": "coin", "else": "q" }],
+            "height": "2%",
+            "width": { "expr": "bat_pct * 0.064 * 1%" },
+            "at": [{ "expr": "33.8 + bat_pct * 0.032" }, 83.1]
+          },
+          {
+            "type": "polygon",
+            "points": [[27.2, 63.2], [29.6, 63.2], [29.6, 68.8], [27.2, 68.8]],
+            "class": [{ "$": "view", "eq": 0, "then": "wb", "else": "q" }]
+          },
+          {
+            "type": "box",
+            "at": [28.4, 65],
+            "width": 4,
+            "height": 4,
+            "class": [{ "$": "view", "eq": 0, "then": "wb_l", "else": "qd" }],
+            "style": { "border_radius": 4 }
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "dev_h",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[77, 76], [85.4, 76], [85.4, 88.4], [77, 88.4]],
+            "class": [{ "$": "view", "eq": 1, "then": "hp", "else": "q" }]
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [83.19, 82.8],
+              [82.96, 84.29],
+              [82.33, 85.49],
+              [81.41, 86.15],
+              [80.39, 86.15],
+              [79.47, 85.49],
+              [78.84, 84.29],
+              [78.61, 82.8],
+              [78.84, 81.31],
+              [79.47, 80.11],
+              [80.39, 79.45],
+              [81.41, 79.45],
+              [82.33, 80.11],
+              [82.96, 81.31]
+            ],
+            "class": [{ "$": "view", "eq": 1, "then": "fan", "else": "qd" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[80.9, 82.8], [81.13, 84.64], [82.3, 84.9]],
+            "class": [{ "$": "view", "eq": 1, "then": "blade", "else": "q" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[80.9, 82.8], [79.67, 83.15], [79.5, 84.9]],
+            "class": [{ "$": "view", "eq": 1, "then": "blade", "else": "q" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[80.9, 82.8], [80.67, 80.96], [79.5, 80.7]],
+            "class": [{ "$": "view", "eq": 1, "then": "blade", "else": "q" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[80.9, 82.8], [82.13, 82.45], [82.3, 80.7]],
+            "class": [{ "$": "view", "eq": 1, "then": "blade", "else": "q" }]
+          },
+          {
+            "type": "line",
+            "points": [[77.8, 77.4], [84.6, 77.4]],
+            "class": [{ "$": "view", "eq": 1, "then": "grill", "else": "ql" }]
+          },
+          {
+            "type": "box",
+            "at": [80.9, 82.8],
+            "width": 4,
+            "height": 4,
+            "class": [{ "$": "view", "eq": 1, "then": "hub", "else": "q" }],
+            "style": { "border_radius": 4 }
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [88.5, 71.6],
+              [89, 70.4],
+              [90.05, 70],
+              [91.1, 70.4],
+              [91.6, 71.6],
+              [91.6, 88.4],
+              [88.5, 88.4]
+            ],
+            "class": [{ "$": "view", "eq": 1, "then": "tank", "else": "q" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[88.5, 75.5], [91.6, 75.5], [91.6, 76.3], [88.5, 76.3]],
+            "class": [{ "$": "view", "eq": 1, "then": "tank_b", "else": "qd" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[88.5, 82.5], [91.6, 82.5], [91.6, 83.3], [88.5, 83.3]],
+            "class": [{ "$": "view", "eq": 1, "then": "tank_b", "else": "qd" }]
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "id": "bay",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          { "type": "line", "points": [[8.6, 76], [10.29, 76]], "class": "chalk" },
+          { "type": "line", "points": [[11.67, 76], [13.35, 76]], "class": "chalk" },
+          { "type": "line", "points": [[14.73, 76], [16.42, 76]], "class": "chalk" },
+          { "type": "line", "points": [[17.8, 76], [19.49, 76]], "class": "chalk" },
+          { "type": "line", "points": [[20.87, 76], [22.55, 76]], "class": "chalk" },
+          { "type": "line", "points": [[23.93, 76], [25.62, 76]], "class": "chalk" },
+          { "type": "line", "points": [[27, 76], [27, 77.1]], "class": "chalk" },
+          { "type": "line", "points": [[27, 78], [27, 79.1]], "class": "chalk" },
+          { "type": "line", "points": [[27, 80], [27, 81.1]], "class": "chalk" },
+          { "type": "line", "points": [[27, 82], [27, 83.1]], "class": "chalk" },
+          { "type": "line", "points": [[27, 84], [27, 85.1]], "class": "chalk" },
+          { "type": "line", "points": [[27, 86], [27, 87.1]], "class": "chalk" },
+          { "type": "line", "points": [[27, 88], [25.31, 88]], "class": "chalk" },
+          { "type": "line", "points": [[23.93, 88], [22.25, 88]], "class": "chalk" },
+          { "type": "line", "points": [[20.87, 88], [19.18, 88]], "class": "chalk" },
+          { "type": "line", "points": [[17.8, 88], [16.11, 88]], "class": "chalk" },
+          { "type": "line", "points": [[14.73, 88], [13.05, 88]], "class": "chalk" },
+          { "type": "line", "points": [[11.67, 88], [9.98, 88]], "class": "chalk" },
+          { "type": "line", "points": [[8.6, 88], [8.6, 86.9]], "class": "chalk" },
+          { "type": "line", "points": [[8.6, 86], [8.6, 84.9]], "class": "chalk" },
+          { "type": "line", "points": [[8.6, 84], [8.6, 82.9]], "class": "chalk" },
+          { "type": "line", "points": [[8.6, 82], [8.6, 80.9]], "class": "chalk" },
+          { "type": "line", "points": [[8.6, 80], [8.6, 78.9]], "class": "chalk" },
+          { "type": "line", "points": [[8.6, 78], [8.6, 76.9]], "class": "chalk" }
+        ],
+        "hidden": { "$": "ev_present", "eq": 1 }
+      },
+      {
+        "type": "label",
+        "text": "No car",
+        "id": "nocar",
+        "at": [17.8, 82],
+        "hidden": { "$": "ev_present", "eq": 1 },
+        "style": { "font": "caption", "color": "#f9f1dc", "background_color": "#5a4129" }
+      },
+      {
+        "type": "shapes",
+        "id": "car",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [
+              [8.6, 85.6],
+              [8.6, 81.6],
+              [10.6, 80],
+              [13.2, 76.6],
+              [21, 76.6],
+              [24, 79.8],
+              [26.6, 80.8],
+              [26.6, 85.6]
+            ],
+            "class": [{ "$": "view", "eq": 0, "then": "car", "else": "q" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[13.8, 77.6], [17.2, 77.6], [17.2, 80], [11.6, 80]],
+            "class": [{ "$": "view", "eq": 0, "then": "glass", "else": "qd" }]
+          },
+          {
+            "type": "polygon",
+            "points": [[18, 77.6], [20.6, 77.6], [23, 80], [18, 80]],
+            "class": [{ "$": "view", "eq": 0, "then": "glass", "else": "qd" }]
+          },
+          {
+            "type": "box",
+            "at": [12.4, 86],
+            "width": 13,
+            "height": 13,
+            "class": [{ "$": "view", "eq": 0, "then": "wheel", "else": "qd" }],
+            "style": { "border_radius": 13 }
+          },
+          {
+            "type": "box",
+            "at": [22.6, 86],
+            "width": 13,
+            "height": 13,
+            "class": [{ "$": "view", "eq": 0, "then": "wheel", "else": "qd" }],
+            "style": { "border_radius": 13 }
+          },
+          {
+            "type": "box",
+            "at": [12.4, 86],
+            "width": 5,
+            "height": 5,
+            "class": [{ "$": "view", "eq": 0, "then": "hub", "else": "q" }],
+            "style": { "border_radius": 5 }
+          },
+          {
+            "type": "box",
+            "at": [22.6, 86],
+            "width": 5,
+            "height": 5,
+            "class": [{ "$": "view", "eq": 0, "then": "hub", "else": "q" }],
+            "style": { "border_radius": 5 }
+          }
+        ],
+        "hidden": { "$": "ev_present", "eq": 0 }
+      },
+      {
+        "type": "shapes",
+        "id": "cable",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "line",
+            "points": [[28.4, 68.8], [28.4, 72.5], [27.6, 79], [26.6, 81.2]],
+            "class": [{ "$": "view", "eq": 0, "then": "cable", "else": "ql" }]
+          }
+        ],
+        "hidden": { "expr": "ev_present * ev_plugged < 1" }
+      },
+      {
+        "type": "box",
+        "at": [51.25, 57],
+        "width": "93%",
+        "height": "76%",
+        "style": { "border_color": "#a3231a", "border_width": 1, "background_opacity": 0 }
+      },
+      {
+        "type": "box",
+        "at": [51.25, 57],
+        "width": "92%",
+        "height": "75%",
+        "style": { "border_color": "#c9a227", "border_width": 3, "background_opacity": 0 }
+      },
+      {
+        "type": "shapes",
+        "id": "border",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [[1.5, 19.4], [2.4, 19.4], [2.4, 96.6], [1.5, 96.6]],
+            "class": "bar_gold"
+          },
+          {
+            "type": "polygon",
+            "points": [[2.4, 19.4], [2.7, 19.4], [2.7, 96.6], [2.4, 96.6]],
+            "class": "bar_red"
+          },
+          {
+            "type": "polygon",
+            "points": [[1.5, 96.6], [97.5, 96.6], [97.5, 97.6], [1.5, 97.6]],
+            "class": "bar_gold"
+          },
+          {
+            "type": "polygon",
+            "points": [[1.5, 97.6], [97.5, 97.6], [97.5, 97.9], [1.5, 97.9]],
+            "class": "bar_red"
+          },
+          {
+            "type": "line",
+            "points": [
+              [3.7, 20.4],
+              [4.52, 25.4],
+              [4.37, 30.4],
+              [3.43, 35.4],
+              [2.81, 40.4],
+              [3.24, 45.4],
+              [4.22, 50.4],
+              [4.58, 55.4],
+              [3.9, 60.4],
+              [2.98, 65.4],
+              [2.91, 70.4],
+              [3.78, 75.4],
+              [4.55, 80.4],
+              [4.32, 85.4],
+              [3.36, 90.4],
+              [2.8, 95.4]
+            ],
+            "class": "vine"
+          },
+          {
+            "type": "line",
+            "points": [
+              [4, 95.4],
+              [10.2, 96.36],
+              [16.4, 95.92],
+              [22.6, 94.71],
+              [28.8, 94.52],
+              [35, 95.62],
+              [41.2, 96.4],
+              [47.4, 95.72],
+              [53.6, 94.57],
+              [59.8, 94.64],
+              [66, 95.82],
+              [72.2, 96.39],
+              [78.4, 95.51],
+              [84.6, 94.47],
+              [90.8, 94.8],
+              [97, 96.01]
+            ],
+            "class": "vine"
+          },
+          {
+            "type": "polygon",
+            "points": [[4.52, 25.4], [4.34, 26.27], [3.26, 26.14], [4, 24.94]],
+            "class": "leaf_g"
+          },
+          {
+            "type": "polygon",
+            "points": [[4.37, 30.4], [4.9, 29.94], [5.63, 31.14], [4.55, 31.27]],
+            "class": "leaf_b"
+          },
+          {
+            "type": "box",
+            "at": [3.07, 32.6],
+            "width": 4,
+            "height": 4,
+            "class": "bez",
+            "style": { "border_radius": 4 }
+          },
+          {
+            "type": "polygon",
+            "points": [[3.43, 35.4], [3.25, 36.27], [2.16, 36.14], [2.9, 34.94]],
+            "class": "leaf_r"
+          },
+          {
+            "type": "polygon",
+            "points": [[2.81, 40.4], [3.33, 39.94], [4.07, 41.14], [2.99, 41.27]],
+            "class": "leaf_v"
+          },
+          {
+            "type": "box",
+            "at": [1.51, 42.6],
+            "width": 4,
+            "height": 4,
+            "class": "bez",
+            "style": { "border_radius": 4 }
+          },
+          {
+            "type": "polygon",
+            "points": [[3.24, 45.4], [3.06, 46.27], [1.98, 46.14], [2.72, 44.94]],
+            "class": "leaf_g"
+          },
+          {
+            "type": "polygon",
+            "points": [[4.22, 50.4], [4.75, 49.94], [5.48, 51.14], [4.4, 51.27]],
+            "class": "leaf_b"
+          },
+          {
+            "type": "box",
+            "at": [2.92, 52.6],
+            "width": 4,
+            "height": 4,
+            "class": "bez",
+            "style": { "border_radius": 4 }
+          },
+          {
+            "type": "polygon",
+            "points": [[4.58, 55.4], [4.4, 56.27], [3.32, 56.14], [4.06, 54.94]],
+            "class": "leaf_r"
+          },
+          {
+            "type": "polygon",
+            "points": [[3.9, 60.4], [4.43, 59.94], [5.16, 61.14], [4.08, 61.27]],
+            "class": "leaf_v"
+          },
+          {
+            "type": "box",
+            "at": [2.6, 62.6],
+            "width": 4,
+            "height": 4,
+            "class": "bez",
+            "style": { "border_radius": 4 }
+          },
+          {
+            "type": "polygon",
+            "points": [[2.98, 65.4], [2.8, 66.27], [1.72, 66.14], [2.46, 64.94]],
+            "class": "leaf_g"
+          },
+          {
+            "type": "polygon",
+            "points": [[2.91, 70.4], [3.44, 69.94], [4.17, 71.14], [3.09, 71.27]],
+            "class": "leaf_b"
+          },
+          {
+            "type": "box",
+            "at": [1.61, 72.6],
+            "width": 4,
+            "height": 4,
+            "class": "bez",
+            "style": { "border_radius": 4 }
+          },
+          {
+            "type": "polygon",
+            "points": [[3.78, 75.4], [3.6, 76.27], [2.51, 76.14], [3.25, 74.94]],
+            "class": "leaf_r"
+          },
+          {
+            "type": "polygon",
+            "points": [[4.55, 80.4], [5.08, 79.94], [5.81, 81.14], [4.73, 81.27]],
+            "class": "leaf_v"
+          },
+          {
+            "type": "box",
+            "at": [3.25, 82.6],
+            "width": 4,
+            "height": 4,
+            "class": "bez",
+            "style": { "border_radius": 4 }
+          },
+          {
+            "type": "polygon",
+            "points": [[4.32, 85.4], [4.14, 86.27], [3.06, 86.14], [3.79, 84.94]],
+            "class": "leaf_g"
+          },
+          {
+            "type": "polygon",
+            "points": [[3.36, 90.4], [3.88, 89.94], [4.62, 91.14], [3.54, 91.27]],
+            "class": "leaf_b"
+          },
+          {
+            "type": "box",
+            "at": [2.06, 92.6],
+            "width": 4,
+            "height": 4,
+            "class": "bez",
+            "style": { "border_radius": 4 }
+          },
+          {
+            "type": "polygon",
+            "points": [[10.2, 96.36], [10.02, 95.57], [10.88, 94.79], [10.76, 96.28]],
+            "class": "leaf_b"
+          },
+          {
+            "type": "polygon",
+            "points": [[16.4, 95.92], [16.96, 96], [17.08, 97.49], [16.22, 96.71]],
+            "class": "leaf_r"
+          },
+          {
+            "type": "box",
+            "at": [18, 97.72],
+            "width": 4,
+            "height": 4,
+            "class": "bez",
+            "style": { "border_radius": 4 }
+          },
+          {
+            "type": "polygon",
+            "points": [[22.6, 94.71], [22.42, 93.91], [23.28, 93.13], [23.16, 94.63]],
+            "class": "leaf_v"
+          },
+          {
+            "type": "polygon",
+            "points": [[28.8, 94.52], [29.36, 94.6], [29.48, 96.09], [28.62, 95.31]],
+            "class": "leaf_g"
+          },
+          {
+            "type": "box",
+            "at": [30.4, 96.32],
+            "width": 4,
+            "height": 4,
+            "class": "bez",
+            "style": { "border_radius": 4 }
+          },
+          {
+            "type": "polygon",
+            "points": [[35, 95.62], [34.82, 94.82], [35.68, 94.04], [35.56, 95.53]],
+            "class": "leaf_b"
+          },
+          {
+            "type": "polygon",
+            "points": [[41.2, 96.4], [41.76, 96.48], [41.88, 97.98], [41.02, 97.2]],
+            "class": "leaf_r"
+          },
+          {
+            "type": "box",
+            "at": [42.8, 98.2],
+            "width": 4,
+            "height": 4,
+            "class": "bez",
+            "style": { "border_radius": 4 }
+          },
+          {
+            "type": "polygon",
+            "points": [[47.4, 95.72], [47.22, 94.92], [48.08, 94.14], [47.96, 95.63]],
+            "class": "leaf_v"
+          },
+          {
+            "type": "polygon",
+            "points": [[53.6, 94.57], [54.16, 94.66], [54.28, 96.15], [53.42, 95.37]],
+            "class": "leaf_g"
+          },
+          {
+            "type": "box",
+            "at": [55.2, 96.37],
+            "width": 4,
+            "height": 4,
+            "class": "bez",
+            "style": { "border_radius": 4 }
+          },
+          {
+            "type": "polygon",
+            "points": [[59.8, 94.64], [59.62, 93.84], [60.48, 93.06], [60.36, 94.55]],
+            "class": "leaf_b"
+          },
+          {
+            "type": "polygon",
+            "points": [[66, 95.82], [66.56, 95.9], [66.68, 97.4], [65.82, 96.62]],
+            "class": "leaf_r"
+          },
+          {
+            "type": "box",
+            "at": [67.6, 97.62],
+            "width": 4,
+            "height": 4,
+            "class": "bez",
+            "style": { "border_radius": 4 }
+          },
+          {
+            "type": "polygon",
+            "points": [[72.2, 96.39], [72.02, 95.59], [72.88, 94.81], [72.76, 96.3]],
+            "class": "leaf_v"
+          },
+          {
+            "type": "polygon",
+            "points": [[78.4, 95.51], [78.96, 95.59], [79.08, 97.09], [78.22, 96.31]],
+            "class": "leaf_g"
+          },
+          {
+            "type": "box",
+            "at": [80, 97.31],
+            "width": 4,
+            "height": 4,
+            "class": "bez",
+            "style": { "border_radius": 4 }
+          },
+          {
+            "type": "polygon",
+            "points": [[84.6, 94.47], [84.42, 93.67], [85.28, 92.89], [85.16, 94.39]],
+            "class": "leaf_b"
+          },
+          {
+            "type": "polygon",
+            "points": [[90.8, 94.8], [91.36, 94.88], [91.48, 96.37], [90.62, 95.59]],
+            "class": "leaf_r"
+          },
+          {
+            "type": "box",
+            "at": [92.4, 96.6],
+            "width": 4,
+            "height": 4,
+            "class": "bez",
+            "style": { "border_radius": 4 }
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [3.25, 97.1],
+              [2.88, 98.43],
+              [2, 98.97],
+              [1.12, 98.43],
+              [0.75, 97.1],
+              [1.12, 95.77],
+              [2, 95.22],
+              [2.88, 95.77]
+            ],
+            "class": "leaf_r"
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "id": "energy",
+        "at": [50, 50],
+        "width": "100%",
+        "height": "100%",
+        "padding": 0,
+        "children": [
+          {
+            "type": "shapes",
+            "id": "f_pv",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [[38.6, 45], [37.87, 51.53]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "0.65mm" },
+                "hidden": { "expr": "pv_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[38.6, 45], [37.87, 51.53]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "(pv_kw < 2) + (pv_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[38.6, 45], [37.87, 51.53]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "1.45mm" },
+                "hidden": { "expr": "pv_kw < 6" }
+              },
+              {
+                "type": "line",
+                "points": [[38.6, 45], [37.87, 51.53]],
+                "class": "fe",
+                "style": { "stroke_width": "0.3mm" },
+                "hidden": { "expr": "pv_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[38.6, 45], [37.87, 51.53]],
+                "class": "fe",
+                "style": { "stroke_width": "0.6mm" },
+                "hidden": { "expr": "(pv_kw < 2) + (pv_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[38.6, 45], [37.87, 51.53]],
+                "class": "fe",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "pv_kw < 6" }
+              },
+              {
+                "type": "polygon",
+                "points": [[37.6, 54], [36.5, 49.61], [39.59, 50.38]],
+                "class": "fe_h"
+              }
+            ],
+            "hidden": { "expr": "pv_kw < 0.05" }
+          },
+          {
+            "type": "shapes",
+            "id": "f_home",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [[39.4, 60.9], [39.4, 66], [54.53, 66]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "0.65mm" },
+                "hidden": { "expr": "home_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[39.4, 60.9], [39.4, 66], [54.53, 66]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "(home_kw < 2) + (home_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[39.4, 60.9], [39.4, 66], [54.53, 66]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "1.45mm" },
+                "hidden": { "expr": "home_kw < 6" }
+              },
+              {
+                "type": "line",
+                "points": [[39.4, 60.9], [39.4, 66], [54.53, 66]],
+                "class": "fe",
+                "style": { "stroke_width": "0.3mm" },
+                "hidden": { "expr": "home_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[39.4, 60.9], [39.4, 66], [54.53, 66]],
+                "class": "fe",
+                "style": { "stroke_width": "0.6mm" },
+                "hidden": { "expr": "(home_kw < 2) + (home_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[39.4, 60.9], [39.4, 66], [54.53, 66]],
+                "class": "fe",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "home_kw < 6" }
+              },
+              {
+                "type": "polygon",
+                "points": [[56.2, 66], [53.49, 68.34], [53.49, 63.66]],
+                "class": "fe_h"
+              }
+            ],
+            "hidden": { "expr": "home_kw < 0.05" }
+          },
+          {
+            "type": "shapes",
+            "id": "f_bat",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [[35.8, 63.5], [35.8, 74.9]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "0.65mm" },
+                "hidden": { "expr": "bat_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[35.8, 63.5], [35.8, 74.9]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "(bat_kw < 2) + (bat_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[35.8, 63.5], [35.8, 74.9]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "1.45mm" },
+                "hidden": { "expr": "bat_kw < 6" }
+              },
+              {
+                "type": "line",
+                "points": [[35.8, 63.5], [35.8, 74.9]],
+                "class": "fe",
+                "style": { "stroke_width": "0.3mm" },
+                "hidden": { "expr": "bat_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[35.8, 63.5], [35.8, 74.9]],
+                "class": "fe",
+                "style": { "stroke_width": "0.6mm" },
+                "hidden": { "expr": "(bat_kw < 2) + (bat_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[35.8, 63.5], [35.8, 74.9]],
+                "class": "fe",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "bat_kw < 6" }
+              },
+              {
+                "type": "polygon",
+                "points": [[35.8, 77.4], [34.24, 73.34], [37.36, 73.34]],
+                "class": "fe_h",
+                "hidden": { "$": "bat_dir", "ne": 1 }
+              },
+              {
+                "type": "polygon",
+                "points": [[35.8, 61], [37.36, 65.06], [34.24, 65.06]],
+                "class": "fe_h",
+                "hidden": { "$": "bat_dir", "eq": 1 }
+              }
+            ],
+            "hidden": { "expr": "bat_kw < 0.05" }
+          },
+          {
+            "type": "shapes",
+            "id": "f_grid",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [[90.64, 35.05], [86, 40], [78, 44.7], [74.01, 46.27]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "0.65mm" },
+                "hidden": { "expr": "grid_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[90.64, 35.05], [86, 40], [78, 44.7], [74.01, 46.27]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "(grid_kw < 2) + (grid_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[90.64, 35.05], [86, 40], [78, 44.7], [74.01, 46.27]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "1.45mm" },
+                "hidden": { "expr": "grid_kw < 6" }
+              },
+              {
+                "type": "line",
+                "points": [[90.64, 35.05], [86, 40], [78, 44.7], [74.01, 46.27]],
+                "class": "fe",
+                "style": { "stroke_width": "0.3mm" },
+                "hidden": { "expr": "grid_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[90.64, 35.05], [86, 40], [78, 44.7], [74.01, 46.27]],
+                "class": "fe",
+                "style": { "stroke_width": "0.6mm" },
+                "hidden": { "expr": "(grid_kw < 2) + (grid_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[90.64, 35.05], [86, 40], [78, 44.7], [74.01, 46.27]],
+                "class": "fe",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "grid_kw < 6" }
+              },
+              {
+                "type": "polygon",
+                "points": [[72.4, 46.9], [74.62, 43.6], [75.42, 48.14]],
+                "class": "fe_h",
+                "hidden": { "$": "grid_dir", "ne": 1 }
+              },
+              {
+                "type": "polygon",
+                "points": [[92, 33.6], [90.7, 37.86], [88.89, 34.04]],
+                "class": "fe_h",
+                "hidden": { "$": "grid_dir", "eq": 1 }
+              }
+            ],
+            "hidden": { "expr": "grid_kw < 0.05" }
+          },
+          {
+            "type": "shapes",
+            "id": "f_ev",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [[34.6, 57.5], [28.4, 57.5], [28.4, 60.4]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "0.65mm" },
+                "hidden": { "expr": "ev_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[34.6, 57.5], [28.4, 57.5], [28.4, 60.4]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "(ev_kw < 2) + (ev_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[34.6, 57.5], [28.4, 57.5], [28.4, 60.4]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "1.45mm" },
+                "hidden": { "expr": "ev_kw < 6" }
+              },
+              {
+                "type": "line",
+                "points": [[34.6, 57.5], [28.4, 57.5], [28.4, 60.4]],
+                "class": "fe",
+                "style": { "stroke_width": "0.3mm" },
+                "hidden": { "expr": "ev_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[34.6, 57.5], [28.4, 57.5], [28.4, 60.4]],
+                "class": "fe",
+                "style": { "stroke_width": "0.6mm" },
+                "hidden": { "expr": "(ev_kw < 2) + (ev_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[34.6, 57.5], [28.4, 57.5], [28.4, 60.4]],
+                "class": "fe",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "ev_kw < 6" }
+              },
+              {
+                "type": "polygon",
+                "points": [[28.4, 62.9], [26.84, 58.84], [29.96, 58.84]],
+                "class": "fe_h"
+              }
+            ],
+            "hidden": { "expr": "ev_present * ev_plugged * ev_kw < 0.05" }
+          },
+          {
+            "type": "shapes",
+            "id": "f_chg",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [[26.8, 70], [25.65, 74.1]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "0.65mm" },
+                "hidden": { "expr": "ev_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[26.8, 70], [25.65, 74.1]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "(ev_kw < 2) + (ev_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[26.8, 70], [25.65, 74.1]],
+                "class": "fe_edge",
+                "style": { "stroke_width": "1.45mm" },
+                "hidden": { "expr": "ev_kw < 6" }
+              },
+              {
+                "type": "line",
+                "points": [[26.8, 70], [25.65, 74.1]],
+                "class": "fe",
+                "style": { "stroke_width": "0.3mm" },
+                "hidden": { "expr": "ev_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[26.8, 70], [25.65, 74.1]],
+                "class": "fe",
+                "style": { "stroke_width": "0.6mm" },
+                "hidden": { "expr": "(ev_kw < 2) + (ev_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[26.8, 70], [25.65, 74.1]],
+                "class": "fe",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "ev_kw < 6" }
+              },
+              {
+                "type": "polygon",
+                "points": [[25, 76.4], [24.61, 71.75], [27.49, 73.57]],
+                "class": "fe_h"
+              }
+            ],
+            "hidden": { "expr": "ev_present * ev_plugged * ev_kw < 0.05" }
+          },
+          {
+            "type": "shapes",
+            "id": "e_lead",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              { "type": "line", "points": [[89.6, 27.6], [93.8, 31.2]], "class": "leader" }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "b_pv",
+            "at": [53, 25.4],
+            "width": 100,
+            "height": 22,
+            "padding": 0,
+            "children": [
+              {
+                "type": "polygon",
+                "class": "band",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "points": [[0, 0], [100, 0], [93, 50], [100, 100], [0, 100], [7, 50]]
+              },
+              {
+                "type": "col",
+                "gap": 0,
+                "align": "center",
+                "padding": 0,
+                "children": [
+                  {
+                    "type": "row",
+                    "gap": "0.6mm",
+                    "align": "end",
+                    "padding": 0,
+                    "children": [
+                      {
+                        "type": "label",
+                        "class": "v",
+                        "text": { "$": "pv_kw", "min": 0, "max": 99.9, "step": 0.1 },
+                        "id": "pv"
+                      },
+                      { "type": "label", "class": "u", "text": "kW" },
+                      { "type": "label", "class": "n", "text": "Solar" }
+                    ]
+                  }
+                ],
+                "at": [50, 50]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "b_inv",
+            "at": [47, 57],
+            "width": 62,
+            "height": 34,
+            "padding": 0,
+            "children": [
+              {
+                "type": "polygon",
+                "class": "band",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "points": [[0, 0], [100, 0], [88.71, 50], [100, 100], [0, 100], [11.29, 50]]
+              },
+              {
+                "type": "col",
+                "gap": 0,
+                "align": "center",
+                "padding": 0,
+                "children": [
+                  {
+                    "type": "row",
+                    "gap": "0.6mm",
+                    "align": "end",
+                    "padding": 0,
+                    "children": [
+                      {
+                        "type": "label",
+                        "class": "v",
+                        "text": { "$": "inv_kw", "min": 0, "max": 99.9, "step": 0.1 },
+                        "id": "inv"
+                      },
+                      { "type": "label", "class": "u", "text": "kW" }
+                    ]
+                  },
+                  { "type": "label", "class": "n", "text": "Inverter" }
+                ],
+                "at": [50, 50]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "b_bat",
+            "at": [47.8, 81],
+            "width": 60,
+            "height": 48,
+            "padding": 0,
+            "children": [
+              {
+                "type": "polygon",
+                "class": "band",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "points": [[0, 0], [100, 0], [88.33, 50], [100, 100], [0, 100], [11.67, 50]]
+              },
+              {
+                "type": "col",
+                "gap": 0,
+                "align": "center",
+                "padding": 0,
+                "children": [
+                  {
+                    "type": "row",
+                    "gap": "0.6mm",
+                    "align": "end",
+                    "padding": 0,
+                    "children": [
+                      {
+                        "type": "label",
+                        "class": "v",
+                        "text": { "$": "bat_pct", "min": 0, "max": 100, "step": 1 },
+                        "id": "batp"
+                      },
+                      { "type": "label", "class": "u", "text": "%" }
+                    ]
+                  },
+                  {
+                    "type": "row",
+                    "gap": "0.6mm",
+                    "align": "end",
+                    "padding": 0,
+                    "children": [
+                      {
+                        "type": "label",
+                        "class": "v",
+                        "text": { "$": "bat_kw", "min": 0, "max": 99.9, "step": 0.1 },
+                        "id": "batk"
+                      },
+                      { "type": "label", "class": "u", "text": "kW" }
+                    ]
+                  },
+                  { "type": "label", "class": "n", "text": "Battery" }
+                ],
+                "at": [50, 50]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "b_home",
+            "at": [63.5, 61.6],
+            "width": 62,
+            "height": 34,
+            "padding": 0,
+            "children": [
+              {
+                "type": "polygon",
+                "class": "band",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "points": [[0, 0], [100, 0], [88.71, 50], [100, 100], [0, 100], [11.29, 50]]
+              },
+              {
+                "type": "col",
+                "gap": 0,
+                "align": "center",
+                "padding": 0,
+                "children": [
+                  {
+                    "type": "row",
+                    "gap": "0.6mm",
+                    "align": "end",
+                    "padding": 0,
+                    "children": [
+                      {
+                        "type": "label",
+                        "class": "v",
+                        "text": { "$": "home_kw", "min": 0, "max": 99.9, "step": 0.1 },
+                        "id": "home"
+                      },
+                      { "type": "label", "class": "u", "text": "kW" }
+                    ]
+                  },
+                  { "type": "label", "class": "n", "text": "Home" }
+                ],
+                "at": [50, 50]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "b_grid",
+            "at": [86, 26.4],
+            "width": 44,
+            "height": 18,
+            "padding": 0,
+            "children": [
+              {
+                "type": "polygon",
+                "class": "band",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "points": [[0, 0], [100, 0], [84.09, 50], [100, 100], [0, 100], [15.91, 50]]
+              },
+              {
+                "type": "col",
+                "gap": 0,
+                "align": "center",
+                "padding": 0,
+                "children": [{ "type": "label", "class": "n", "text": "Grid" }],
+                "at": [50, 50]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "b_car",
+            "at": [18.6, 41.5],
+            "width": 112,
+            "height": 34,
+            "padding": 0,
+            "hidden": { "$": "ev_present", "eq": 0 },
+            "children": [
+              {
+                "type": "polygon",
+                "class": "band",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "points": [[0, 0], [100, 0], [93.75, 50], [100, 100], [0, 100], [6.25, 50]]
+              },
+              {
+                "type": "col",
+                "gap": 0,
+                "align": "center",
+                "padding": 0,
+                "children": [
+                  {
+                    "type": "row",
+                    "gap": "2mm",
+                    "align": "end",
+                    "padding": 0,
+                    "children": [
+                      {
+                        "type": "row",
+                        "gap": "0.6mm",
+                        "align": "end",
+                        "padding": 0,
+                        "children": [
+                          {
+                            "type": "label",
+                            "class": "v",
+                            "text": { "$": "ev_kw", "min": 0, "max": 22, "step": 0.1 },
+                            "id": "evkw"
+                          },
+                          { "type": "label", "class": "u", "text": "kW" }
+                        ],
+                        "id": "ev_l1",
+                        "hidden": { "expr": "ev_present * ev_plugged * ev_kw < 0.05" }
+                      },
+                      {
+                        "type": "row",
+                        "gap": "0.6mm",
+                        "align": "end",
+                        "padding": 0,
+                        "children": [
+                          {
+                            "type": "label",
+                            "class": "v",
+                            "text": { "$": "ev_soc", "min": 0, "max": 100, "step": 1 },
+                            "id": "evsoc"
+                          },
+                          { "type": "label", "class": "u", "text": "%" }
+                        ],
+                        "id": "ev_l2"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "label",
+                    "class": "n",
+                    "text": "Car charging",
+                    "id": "ev_chg",
+                    "hidden": { "expr": "ev_present * ev_plugged * ev_kw < 0.05" }
+                  },
+                  {
+                    "type": "label",
+                    "class": "n",
+                    "text": "Car plugged in",
+                    "id": "ev_idle",
+                    "hidden": { "expr": "ev_present * ev_plugged * (ev_kw < 0.05) < 1" }
+                  },
+                  {
+                    "type": "label",
+                    "class": "n",
+                    "text": "Car not plugged",
+                    "id": "ev_unpl",
+                    "hidden": { "expr": "ev_present * (ev_plugged < 1) < 1" }
+                  }
+                ],
+                "at": [50, 50]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "hero_e",
+            "at": [72.5, 9.7],
+            "width": "53%",
+            "height": 62,
+            "padding": 0,
+            "children": [
+              {
+                "type": "row",
+                "gap": "0.8mm",
+                "align": "center",
+                "padding": 0,
+                "children": [
+                  {
+                    "type": "label",
+                    "text": "¶",
+                    "style": { "font": "title", "color": "#22408c" }
+                  },
+                  {
+                    "type": "col",
+                    "gap": 0,
+                    "align": "end",
+                    "padding": 0,
+                    "children": [
+                      {
+                        "type": "label",
+                        "class": [
+                          "lc_2d7538",
+                          { "$": "grid_dir", "eq": 1, "then": "hw_imp", "else": "hw_exp" }
+                        ],
+                        "text": {
+                          "$": "grid_dir",
+                          "eq": 1,
+                          "then": "Importing",
+                          "else": "Exporting"
+                        },
+                        "id": "hero_word"
+                      },
+                      {
+                        "type": "label",
+                        "text": {
+                          "$": "grid_dir",
+                          "eq": 1,
+                          "then": "from the grid",
+                          "else": "to the grid"
+                        },
+                        "id": "hero_sub",
+                        "style": { "font": "caption", "color": "#5a4630" }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "label",
+                    "class": [
+                      "lc_2d7538",
+                      { "$": "grid_dir", "eq": 1, "then": "hn_imp", "else": "hn_exp" }
+                    ],
+                    "text": { "$": "grid_kw", "min": 0, "max": 99.9, "step": 0.1 },
+                    "id": "grid"
+                  },
+                  {
+                    "type": "label",
+                    "class": [
+                      "lc_2d7538",
+                      { "$": "grid_dir", "eq": 1, "then": "hu_imp", "else": "hu_exp" }
+                    ],
+                    "text": "kW"
+                  }
+                ],
+                "at": [50, 50]
+              }
+            ],
+            "style": { "background_color": "#efe3c6" }
+          }
+        ],
+        "hidden": { "$": "view", "ne": 0 }
+      },
+      {
+        "type": "box",
+        "id": "heat",
+        "at": [50, 50],
+        "width": "100%",
+        "height": "100%",
+        "padding": 0,
+        "children": [
+          {
+            "type": "shapes",
+            "id": "f_z1",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [[77, 82.6], [74.27, 82.6]],
+                "class": "fh_edge",
+                "style": { "stroke_width": "0.65mm" },
+                "hidden": { "expr": "hp_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[77, 82.6], [74.27, 82.6]],
+                "class": "fh_edge",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "(hp_kw < 2) + (hp_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[77, 82.6], [74.27, 82.6]],
+                "class": "fh_edge",
+                "style": { "stroke_width": "1.45mm" },
+                "hidden": { "expr": "hp_kw < 6" }
+              },
+              {
+                "type": "line",
+                "points": [[77, 82.6], [74.27, 82.6]],
+                "class": "fh",
+                "style": { "stroke_width": "0.3mm" },
+                "hidden": { "expr": "hp_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[77, 82.6], [74.27, 82.6]],
+                "class": "fh",
+                "style": { "stroke_width": "0.6mm" },
+                "hidden": { "expr": "(hp_kw < 2) + (hp_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[77, 82.6], [74.27, 82.6]],
+                "class": "fh",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "hp_kw < 6" }
+              },
+              {
+                "type": "polygon",
+                "points": [[72.6, 82.6], [75.31, 80.26], [75.31, 84.94]],
+                "class": "fh_h"
+              }
+            ],
+            "hidden": { "expr": "hp_on * z1_on < 1" }
+          },
+          {
+            "type": "shapes",
+            "id": "f_z2",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [[77, 78.2], [75.6, 78.2], [75.6, 61.6], [74.27, 61.6]],
+                "class": "fh_edge",
+                "style": { "stroke_width": "0.65mm" },
+                "hidden": { "expr": "hp_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[77, 78.2], [75.6, 78.2], [75.6, 61.6], [74.27, 61.6]],
+                "class": "fh_edge",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "(hp_kw < 2) + (hp_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[77, 78.2], [75.6, 78.2], [75.6, 61.6], [74.27, 61.6]],
+                "class": "fh_edge",
+                "style": { "stroke_width": "1.45mm" },
+                "hidden": { "expr": "hp_kw < 6" }
+              },
+              {
+                "type": "line",
+                "points": [[77, 78.2], [75.6, 78.2], [75.6, 61.6], [74.27, 61.6]],
+                "class": "fh",
+                "style": { "stroke_width": "0.3mm" },
+                "hidden": { "expr": "hp_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[77, 78.2], [75.6, 78.2], [75.6, 61.6], [74.27, 61.6]],
+                "class": "fh",
+                "style": { "stroke_width": "0.6mm" },
+                "hidden": { "expr": "(hp_kw < 2) + (hp_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[77, 78.2], [75.6, 78.2], [75.6, 61.6], [74.27, 61.6]],
+                "class": "fh",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "hp_kw < 6" }
+              },
+              {
+                "type": "polygon",
+                "points": [[72.6, 61.6], [75.31, 59.26], [75.31, 63.94]],
+                "class": "fh_h"
+              }
+            ],
+            "hidden": { "expr": "hp_on * z2_on < 1" }
+          },
+          {
+            "type": "shapes",
+            "id": "f_dhw",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [[85.4, 84.4], [86.73, 84.4]],
+                "class": "fh_edge",
+                "style": { "stroke_width": "0.65mm" },
+                "hidden": { "expr": "hp_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[85.4, 84.4], [86.73, 84.4]],
+                "class": "fh_edge",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "(hp_kw < 2) + (hp_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[85.4, 84.4], [86.73, 84.4]],
+                "class": "fh_edge",
+                "style": { "stroke_width": "1.45mm" },
+                "hidden": { "expr": "hp_kw < 6" }
+              },
+              {
+                "type": "line",
+                "points": [[85.4, 84.4], [86.73, 84.4]],
+                "class": "fh",
+                "style": { "stroke_width": "0.3mm" },
+                "hidden": { "expr": "hp_kw >= 2" }
+              },
+              {
+                "type": "line",
+                "points": [[85.4, 84.4], [86.73, 84.4]],
+                "class": "fh",
+                "style": { "stroke_width": "0.6mm" },
+                "hidden": { "expr": "(hp_kw < 2) + (hp_kw >= 6)" }
+              },
+              {
+                "type": "line",
+                "points": [[85.4, 84.4], [86.73, 84.4]],
+                "class": "fh",
+                "style": { "stroke_width": "1.0mm" },
+                "hidden": { "expr": "hp_kw < 6" }
+              },
+              {
+                "type": "polygon",
+                "points": [[88.4, 84.4], [85.69, 86.74], [85.69, 82.06]],
+                "class": "fh_h"
+              }
+            ],
+            "hidden": { "expr": "hp_on * dhw_on < 1" }
+          },
+          {
+            "type": "shapes",
+            "id": "h_lead",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "line",
+                "points": [[91.6, 52.6], [92.6, 52.6], [92.6, 73], [91.7, 73]],
+                "class": "leader"
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "b_z2",
+            "at": [63.5, 61.8],
+            "width": 74,
+            "height": 46,
+            "padding": 0,
+            "children": [
+              {
+                "type": "polygon",
+                "class": "band",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "points": [[0, 0], [100, 0], [90.54, 50], [100, 100], [0, 100], [9.46, 50]]
+              },
+              {
+                "type": "col",
+                "gap": 0,
+                "align": "center",
+                "padding": 0,
+                "children": [
+                  { "type": "label", "class": "n", "text": "Zone 2" },
+                  {
+                    "type": "row",
+                    "gap": "0.6mm",
+                    "align": "end",
+                    "padding": 0,
+                    "children": [
+                      { "type": "label", "class": "u", "text": "set" },
+                      {
+                        "type": "label",
+                        "class": "v",
+                        "text": { "$": "z2_sp", "min": 5, "max": 35, "step": 0.1 },
+                        "id": "z2sp"
+                      },
+                      { "type": "label", "class": "u", "text": "°C" }
+                    ]
+                  },
+                  {
+                    "type": "label",
+                    "class": "s",
+                    "text": { "$": "z2_on", "eq": 1, "then": "heating", "else": "idle" },
+                    "id": "z2st"
+                  }
+                ],
+                "at": [50, 50]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "b_z1",
+            "at": [63.5, 78.8],
+            "width": 74,
+            "height": 46,
+            "padding": 0,
+            "children": [
+              {
+                "type": "polygon",
+                "class": "band",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "points": [[0, 0], [100, 0], [90.54, 50], [100, 100], [0, 100], [9.46, 50]]
+              },
+              {
+                "type": "col",
+                "gap": 0,
+                "align": "center",
+                "padding": 0,
+                "children": [
+                  { "type": "label", "class": "n", "text": "Zone 1" },
+                  {
+                    "type": "row",
+                    "gap": "0.6mm",
+                    "align": "end",
+                    "padding": 0,
+                    "children": [
+                      { "type": "label", "class": "u", "text": "set" },
+                      {
+                        "type": "label",
+                        "class": "v",
+                        "text": { "$": "z1_sp", "min": 5, "max": 35, "step": 0.1 },
+                        "id": "z1sp"
+                      },
+                      { "type": "label", "class": "u", "text": "°C" }
+                    ]
+                  },
+                  {
+                    "type": "label",
+                    "class": "s",
+                    "text": { "$": "z1_on", "eq": 1, "then": "heating", "else": "idle" },
+                    "id": "z1st"
+                  }
+                ],
+                "at": [50, 50]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "b_hp",
+            "at": [84.2, 63.4],
+            "width": 70,
+            "height": 34,
+            "padding": 0,
+            "children": [
+              {
+                "type": "polygon",
+                "class": "band",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "points": [[0, 0], [100, 0], [90, 50], [100, 100], [0, 100], [10, 50]]
+              },
+              {
+                "type": "col",
+                "gap": 0,
+                "align": "center",
+                "padding": 0,
+                "children": [
+                  {
+                    "type": "row",
+                    "gap": "0.6mm",
+                    "align": "end",
+                    "padding": 0,
+                    "children": [
+                      {
+                        "type": "label",
+                        "class": "v",
+                        "text": { "$": "hp_kw", "min": 0, "max": 99.9, "step": 0.1 },
+                        "id": "hp"
+                      },
+                      { "type": "label", "class": "u", "text": "kW" }
+                    ]
+                  },
+                  { "type": "label", "class": "n", "text": "Heat pump" }
+                ],
+                "at": [50, 50]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "b_dhw",
+            "at": [84.6, 51.6],
+            "width": 70,
+            "height": 34,
+            "padding": 0,
+            "children": [
+              {
+                "type": "polygon",
+                "class": "band",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "points": [[0, 0], [100, 0], [90, 50], [100, 100], [0, 100], [10, 50]]
+              },
+              {
+                "type": "col",
+                "gap": 0,
+                "align": "center",
+                "padding": 0,
+                "children": [
+                  {
+                    "type": "row",
+                    "gap": "0.6mm",
+                    "align": "end",
+                    "padding": 0,
+                    "children": [
+                      {
+                        "type": "label",
+                        "class": "v",
+                        "text": { "$": "dhw_t", "min": 0, "max": 99, "step": 1 },
+                        "id": "dhw"
+                      },
+                      { "type": "label", "class": "u", "text": "°C" }
+                    ]
+                  },
+                  { "type": "label", "class": "n", "text": "Hot water" }
+                ],
+                "at": [50, 50]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "hero_h",
+            "at": [72.5, 9.7],
+            "width": "53%",
+            "height": 62,
+            "padding": 0,
+            "children": [
+              {
+                "type": "row",
+                "gap": "3mm",
+                "align": "center",
+                "padding": 0,
+                "children": [
+                  {
+                    "type": "col",
+                    "gap": 0,
+                    "align": "start",
+                    "padding": 0,
+                    "children": [
+                      {
+                        "type": "label",
+                        "text": "Zone 1",
+                        "style": { "font": "caption", "color": "#a3231a" }
+                      },
+                      {
+                        "type": "row",
+                        "gap": "0.6mm",
+                        "align": "center",
+                        "padding": 0,
+                        "children": [
+                          {
+                            "type": "label",
+                            "text": { "$": "z1_t", "min": 0, "max": 99.9, "step": 0.1 },
+                            "id": "z1t",
+                            "style": { "font": "numeral", "color": "#a3231a", "text_align": "end" }
+                          },
+                          { "type": "label", "class": "hzu", "text": "°C" }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "col",
+                    "gap": 0,
+                    "align": "start",
+                    "padding": 0,
+                    "children": [
+                      {
+                        "type": "label",
+                        "text": "Zone 2",
+                        "style": { "font": "caption", "color": "#22408c" }
+                      },
+                      {
+                        "type": "row",
+                        "gap": "0.6mm",
+                        "align": "center",
+                        "padding": 0,
+                        "children": [
+                          {
+                            "type": "label",
+                            "text": { "$": "z2_t", "min": 0, "max": 99.9, "step": 0.1 },
+                            "id": "z2t",
+                            "style": { "font": "numeral", "color": "#22408c", "text_align": "end" }
+                          },
+                          { "type": "label", "class": "hzu", "text": "°C" }
+                        ]
+                      }
+                    ]
+                  }
+                ],
+                "at": [50, 50]
+              }
+            ]
+          }
+        ],
+        "hidden": { "$": "view", "ne": 1 }
+      },
+      {
+        "type": "box",
+        "id": "tab_e",
+        "at": [11.25, 9.7],
+        "width": "18%",
+        "height": "15%",
+        "padding": 0,
+        "class": ["tab", { "$": "view", "eq": 0, "then": "tab_on" }],
+        "on": { "tap": { "set": { "view": 0 } } },
+        "children": [
+          {
+            "type": "row",
+            "gap": "0.4mm",
+            "align": "center",
+            "padding": 0,
+            "children": [
+              {
+                "type": "box",
+                "width": 34,
+                "height": 34,
+                "padding": 0,
+                "children": [
+                  {
+                    "type": "shapes",
+                    "id": "ini0",
+                    "width": "100%",
+                    "height": "100%",
+                    "at": [50, 50],
+                    "children": [
+                      {
+                        "type": "polygon",
+                        "points": [[0, 0], [100, 0], [100, 100], [0, 100]],
+                        "class": [
+                          { "$": "view", "eq": 0, "then": "ini_frame", "else": "ini_frame_q" }
+                        ]
+                      },
+                      {
+                        "type": "polygon",
+                        "points": [[9, 9], [91, 9], [91, 91], [9, 91]],
+                        "class": [
+                          { "$": "view", "eq": 0, "then": "ini_ground", "else": "ini_ground_q" }
+                        ]
+                      },
+                      {
+                        "type": "polygon",
+                        "points": [
+                          [28, 16],
+                          [72, 16],
+                          [79, 24],
+                          [72, 32],
+                          [45, 32],
+                          [45, 43],
+                          [61, 43],
+                          [67, 50],
+                          [61, 57],
+                          [45, 57],
+                          [45, 68],
+                          [72, 68],
+                          [79, 76],
+                          [72, 84],
+                          [28, 84],
+                          [22, 50]
+                        ],
+                        "class": [{ "$": "view", "eq": 0, "then": "ini_let", "else": "ini_let_q" }]
+                      },
+                      {
+                        "type": "box",
+                        "at": [15, 15],
+                        "width": 3,
+                        "height": 3,
+                        "class": [{ "$": "view", "eq": 0, "then": "ini_dot", "else": "ini_dot_q" }]
+                      },
+                      {
+                        "type": "box",
+                        "at": [85, 15],
+                        "width": 3,
+                        "height": 3,
+                        "class": [{ "$": "view", "eq": 0, "then": "ini_dot", "else": "ini_dot_q" }]
+                      },
+                      {
+                        "type": "box",
+                        "at": [15, 85],
+                        "width": 3,
+                        "height": 3,
+                        "class": [{ "$": "view", "eq": 0, "then": "ini_dot", "else": "ini_dot_q" }]
+                      },
+                      {
+                        "type": "box",
+                        "at": [85, 85],
+                        "width": 3,
+                        "height": 3,
+                        "class": [{ "$": "view", "eq": 0, "then": "ini_dot", "else": "ini_dot_q" }]
+                      },
+                      {
+                        "type": "box",
+                        "at": [88, 50],
+                        "width": 3,
+                        "height": 3,
+                        "class": [{ "$": "view", "eq": 0, "then": "ini_dot", "else": "ini_dot_q" }]
+                      },
+                      {
+                        "type": "box",
+                        "at": [50, 92],
+                        "width": 3,
+                        "height": 3,
+                        "class": [{ "$": "view", "eq": 0, "then": "ini_dot", "else": "ini_dot_q" }]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "label",
+                "class": ["lc_8e7b5a", { "$": "view", "eq": 0, "then": "tabt", "else": "tabt_q" }],
+                "text": "nergy",
+                "style": { "background_color": "#fff3de" }
+              }
+            ],
+            "at": [50, 50]
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "id": "tab_h",
+        "at": [33, 9.7],
+        "width": "24%",
+        "height": "15%",
+        "padding": 0,
+        "class": ["tab", { "$": "view", "eq": 1, "then": "tab_on" }],
+        "on": { "tap": { "set": { "view": 1 } } },
+        "children": [
+          {
+            "type": "row",
+            "gap": "0.4mm",
+            "align": "center",
+            "padding": 0,
+            "children": [
+              {
+                "type": "box",
+                "width": 34,
+                "height": 34,
+                "padding": 0,
+                "children": [
+                  {
+                    "type": "shapes",
+                    "id": "ini1",
+                    "width": "100%",
+                    "height": "100%",
+                    "at": [50, 50],
+                    "children": [
+                      {
+                        "type": "polygon",
+                        "points": [[0, 0], [100, 0], [100, 100], [0, 100]],
+                        "class": [
+                          { "$": "view", "eq": 1, "then": "ini_frame", "else": "ini_frame_q" }
+                        ]
+                      },
+                      {
+                        "type": "polygon",
+                        "points": [[9, 9], [91, 9], [91, 91], [9, 91]],
+                        "class": [
+                          { "$": "view", "eq": 1, "then": "ini_ground", "else": "ini_ground_q" }
+                        ]
+                      },
+                      {
+                        "type": "polygon",
+                        "points": [
+                          [22, 16],
+                          [40, 16],
+                          [40, 43],
+                          [60, 43],
+                          [60, 16],
+                          [78, 16],
+                          [78, 79],
+                          [69, 88],
+                          [60, 79],
+                          [60, 57],
+                          [40, 57],
+                          [40, 79],
+                          [31, 88],
+                          [22, 79]
+                        ],
+                        "class": [{ "$": "view", "eq": 1, "then": "ini_let", "else": "ini_let_q" }]
+                      },
+                      {
+                        "type": "box",
+                        "at": [15, 15],
+                        "width": 3,
+                        "height": 3,
+                        "class": [{ "$": "view", "eq": 1, "then": "ini_dot", "else": "ini_dot_q" }]
+                      },
+                      {
+                        "type": "box",
+                        "at": [85, 15],
+                        "width": 3,
+                        "height": 3,
+                        "class": [{ "$": "view", "eq": 1, "then": "ini_dot", "else": "ini_dot_q" }]
+                      },
+                      {
+                        "type": "box",
+                        "at": [15, 85],
+                        "width": 3,
+                        "height": 3,
+                        "class": [{ "$": "view", "eq": 1, "then": "ini_dot", "else": "ini_dot_q" }]
+                      },
+                      {
+                        "type": "box",
+                        "at": [85, 85],
+                        "width": 3,
+                        "height": 3,
+                        "class": [{ "$": "view", "eq": 1, "then": "ini_dot", "else": "ini_dot_q" }]
+                      },
+                      {
+                        "type": "box",
+                        "at": [88, 50],
+                        "width": 3,
+                        "height": 3,
+                        "class": [{ "$": "view", "eq": 1, "then": "ini_dot", "else": "ini_dot_q" }]
+                      },
+                      {
+                        "type": "box",
+                        "at": [50, 92],
+                        "width": 3,
+                        "height": 3,
+                        "class": [{ "$": "view", "eq": 1, "then": "ini_dot", "else": "ini_dot_q" }]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "label",
+                "class": ["lc_77674c", { "$": "view", "eq": 1, "then": "tabt", "else": "tabt_q" }],
+                "text": "eat pump",
+                "style": { "background_color": "#efe3c6" }
+              }
+            ],
+            "at": [50, 50]
+          }
+        ]
+      }
+    ]
+  }
+}
