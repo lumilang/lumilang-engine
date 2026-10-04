@@ -338,6 +338,7 @@ DOUBLE = [
     "panel/test/test_lumilang_templates.c",  # UI-58: test_lumilang_expand.c's class, walking and tapping the faked tree
     "panel/test/test_lumilang_swipe.c",  # UI-53: test_lumilang_dev3.c's class, a swipe's set read back off the faked tree
     "panel/test/test_lumilang_global.c",  # UI-89: the same rebuild-vs-patch question of a host global
+    "panel/test/test_lumilang_oom.c",  # DEV-24: test_lumilang_algo.c's class, a build refused for memory
     # start()/broke()/passed()/world()/by_id()/render()/rebuilt() - the
     # harness test_lumilang_dev3.c and test_lumilang_repeat.c share rather than
     # each carrying its own copy (copycheck/jscpd caught the duplicate).

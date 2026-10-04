@@ -273,7 +273,9 @@ static void trig_swap_to(trig_slot_t *s, lv_obj_t *o, lumiv_t to)
     } else {
         char tb[LUMILANG_TEXT_MAX];
         s->prop = LV_STYLE_TEXT_OPA;
-        s->swap_text = strdup(lumiv_text(to, tb, sizeof tb));
+        const char *text = lumiv_text(to, tb, sizeof tb);
+        size_t n = strlen(text) + 1;
+        if ((s->swap_text = lumilang_malloc(n))) memcpy(s->swap_text, text, n);
     }
 }
 

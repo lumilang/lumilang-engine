@@ -522,12 +522,12 @@ static void lumip_fit(void)
 {
     if (s_lumip_unpatchable) s_n_fp = 0;
     if (s_n_fp == s_cap_fp) return;
-    lumip_entry_t *fit = s_n_fp ? lumilang_realloc(s_fp, (size_t) s_n_fp * sizeof *fit) : NULL;
+    lumip_entry_t *fit = s_n_fp ? lumilang_trim(s_fp, (size_t) s_n_fp * sizeof *fit) : NULL;
     if (s_n_fp && !fit) return;
     if (!s_n_fp) free(s_fp);
     s_fp = fit;
     s_cap_fp = s_n_fp;
-    uint16_t *sc = s_n_fp && s_lumip_scope ? lumilang_realloc(s_lumip_scope, (size_t) s_n_fp * sizeof *sc) : NULL;
+    uint16_t *sc = s_n_fp && s_lumip_scope ? lumilang_trim(s_lumip_scope, (size_t) s_n_fp * sizeof *sc) : NULL;
     if (!s_n_fp) {
         free(s_lumip_scope);
         s_lumip_scope = NULL;

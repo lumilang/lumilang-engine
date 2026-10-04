@@ -129,14 +129,17 @@ static luminode_doc_t *given_state(void)
 }
 
 /* A state that will not parse is an ABSENT state, decided in exactly one
- * place because lumilang_render() and lumilang_patch_state() lean on that. */
-static luminode_doc_t *parse_state(const char *state_json)
+ * place because lumilang_render() and lumilang_patch_state() lean on that; one
+ * refused for memory sets *nomem, and no screen is built without it. @req DEV-24 */
+static luminode_doc_t *parse_state(const char *state_json, bool *nomem)
 {
+    *nomem = false;
     if (state_json == lumilang_state_tree) return given_state();
     if (!state_json) return NULL;
     luminode_err_t serr = LUMINODE_OK;
     luminode_doc_t *st = luminode_parse(state_json, strlen(state_json), &serr);
     if (!st) LUMILOG(W, 4, "state not read: %s", luminode_strerror(serr));
+    *nomem = serr == LUMINODE_E_NOMEM;
     return st;
 }
 
@@ -154,8 +157,9 @@ static esp_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
                            const char *state_json, parsed_t *p)
 {
     memset(p, 0, sizeof(*p));
+    unsigned mark = s_mem_refused;
     bool class_sized = shapes_drop_defaults(tree);
-    int xerr = lumis_build(tree, &p->scopes);
+    int xerr = s_mem_refused != mark ? LUMINODE_E_NOMEM : lumis_build(tree, &p->scopes);   /* @req DEV-24 */
     if (xerr != LUMINODE_OK) {
         LUMILOG(E, 66, "refusing the document: its components were refused: %s",
              luminode_strerror((luminode_err_t) xerr));
@@ -204,7 +208,9 @@ static esp_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
         }
     }
 
-    p->state = parse_state(state_json);
+    bool nomem;
+    p->state = parse_state(state_json, &nomem);
+    if (nomem) { parsed_free(p); return ESP_ERR_NO_MEM; }
     return ESP_OK;
 }
 
@@ -241,6 +247,26 @@ static lumiv_t parsed_doc(const parsed_t *p)
 
 static lumiv_t parsed_state(const parsed_t *p)
 { return p->state ? lumiv_of(p->state, luminode_root(p->state)) : lumiv_none(); }
+
+/* ESP_ERR_NO_MEM when an allocation was refused since `mark` (lumilang_mem()):
+ * a build that is short anywhere is refused whole, never shown half built.
+ * @req DEV-24 */
+static esp_err_t mem_verdict(unsigned mark, int nodes)
+{
+    if (s_mem_refused == mark) return ESP_OK;
+    LUMILOG(E, 110, "refusing a %d-node document: %u more bytes would cut into the %u B reserve kept where "
+                 "documents live (%u free). Nothing of it stays; the screen that was up stays up.",
+         nodes, (unsigned) s_mem_refused_need, (unsigned) LUMINODE_HEAP_RESERVE, (unsigned) luminode_mem_free());
+    return ESP_ERR_NO_MEM;
+}
+
+/* A payload that produced no nodes is what a silently-rejected document looks
+ * like, refused rather than replacing a working screen with a blank one (DEV-5);
+ * so is one an allocation failed in. */
+static esp_err_t built_verdict(const lv_obj_t *built, int nodes, unsigned mark)
+{
+    return built && nodes ? mem_verdict(mark, nodes) : ESP_ERR_INVALID_RESPONSE;
+}
 
 /* The parsed document stays the CALLER's: the widgets point into it for their
  * ids, so on success the caller keeps it alive as long as they are. */
@@ -279,6 +305,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
         return fit;
     }
     if (record) trig_begin(p->doc_fingerprint);
+    unsigned mark = s_mem_refused;
 
     global_before_build(lumis_globals(p->scopes), p->doc_fingerprint, record);
     lumiv_t doc = parsed_doc(p);
@@ -314,16 +341,15 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     if (record) trig_end();
     if (record) s_screen_builds++;
 
-    /* A payload that produced no nodes is what a silently-rejected document
-     * looks like; showing it would replace a working screen with a blank one.
-     * @req DEV-5 */
-    if (!built || report->nodes == 0) {
+    /* @req DEV-5 */
+    esp_err_t refused = built_verdict(built, report->nodes, mark);
+    if (refused != ESP_OK) {
         /* The refusal path still closes the batch: what build() managed before
          * giving up must not be handed back with refreshing switched off.
          * @req DEV-9 */
         batch_end();
         look_stop();
-        return ESP_ERR_INVALID_RESPONSE;         /* refuse to show nothing */
+        return refused;
     }
     if (with_layers) {
         /* Past the budget check, so a render refused for budget leaves the
@@ -412,6 +438,7 @@ static void forget_document(void)
  * may hold whatever build() managed before it gave up. */
 static esp_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_report_t *report)
 {
+    unsigned mark = s_mem_refused;
     s_theme_literal = false;
     esp_err_t err = render_tree(scr, p, report, true, true);
     if (err != ESP_OK) return err;
@@ -420,7 +447,9 @@ static esp_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_report_
     lv_obj_update_layout(scr);
     settle_virt();
     if (s_n_keep) restore_scroll(scr);
-    return ESP_OK;
+    /* The layers and the realised windows count too; the layers are this document's. */
+    if ((err = mem_verdict(mark, report->nodes)) != ESP_OK) layers_clear();
+    return err;
 }
 
 #if LUMILANG_DEBUG_HOOKS
@@ -1220,7 +1249,9 @@ esp_err_t lumilang_patch_state(const char *state_json, lumilang_report_t *report
     if (same_keys() && patch_or_skip(state_json, report)) return ESP_OK;
 
     parsed_t q = retained_parsed();
-    luminode_doc_t *st = q.state = parse_state(state_json);
+    bool nomem;
+    luminode_doc_t *st = q.state = parse_state(state_json, &nomem);
+    if (nomem) return ESP_ERR_NO_MEM;   /* before the screen up is touched */
     local_on_server(st);
     lv_obj_t *scr = fresh_screen(old);
     swap_out(scr, old);
@@ -1444,15 +1475,22 @@ esp_err_t lumilang_render_into_doc(lv_obj_t *parent, luminode_doc_t *doc, uint64
 /* `p` built into `parent` and kept against it as a sheet; freed if refused. */
 static esp_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report_t *report)
 {
+    unsigned mark = s_mem_refused;
     esp_err_t err = render_tree(parent, p, report, false, false);
+    if (err == ESP_OK) {
+        /* A virtualised container's own box has to be a real number before its
+         * window can be realised. */
+        lv_obj_update_layout(parent);
+        settle_virt();
+        err = mem_verdict(mark, report->nodes);
+    }
     if (err != ESP_OK) {
+        /* Empty, never widgets pointing into the document freed next. */
+        lv_obj_clean(parent);
+        style_ground(parent);
         parsed_free(p);
         return err;
     }
-    /* A virtualised container's own box has to be a real number before its
-     * window can be realised. */
-    lv_obj_update_layout(parent);
-    settle_virt();
 
     for (int i = 0; i < LUMILANG_SHEETS; i++) {
         if (s_sheets[i].at == parent || s_sheets[i].at == NULL) {

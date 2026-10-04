@@ -437,7 +437,7 @@ static lumiexpr_err_t lumiexpr_compile_in(const char *src, size_t len, lumiexpr_
 lumiexpr_err_t lumiexpr_compile(const char *src, size_t len, lumiexpr_t *out)
 {
     memset(out, 0, sizeof(*out));
-    lumiexpr_scratch_t *scratch = calloc(1, sizeof *scratch);
+    lumiexpr_scratch_t *scratch = lumilang_calloc(1, sizeof *scratch);
     if (!scratch) return LUMIEXPR_E_NOMEM;
     lumiexpr_err_t err = lumiexpr_compile_in(src, len, out, scratch);
     free(scratch);

@@ -32,7 +32,7 @@ edit its entry in the same commit.
   - retheme (`recolour_*`)
   - test-only `lumilang_*_debug` counters
 - `lumilang.h` — the public surface of the renderer and nothing internal; not a declaration only `lumilang.c` needs.
-- `lumilang_internal.h` — types shared by the parts (`lumiv_t`, `ctx_t`, patch-entry and scope types, `LUMILOG`); not public API.
+- `lumilang_internal.h` — types shared by the parts (`lumiv_t`, `ctx_t`, patch-entry and scope types, `LUMILOG`) and the checked allocator they all use (`lumilang_malloc`); not public API.
 - `generated/lumilang_tables.h` — generated key/class tables; not edited by hand (`tools/lumilanggen.py`).
 - `lumilang_scope.inc` — component scopes: building an instance from its definition and reading a name through its scope; not a widget.
 - `lumilang_theme.inc` — mixed: split pending

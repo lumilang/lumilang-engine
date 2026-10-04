@@ -630,7 +630,7 @@ static expr_pool_entry_t *line_pt_coord_expr(ctx_t *c, lumiv_t coord, bool repor
      * generous rather than exact, since the real bound is per-document.
      * Heap, not stack: this runs at the bottom of a deep build (DEV-21). */
     enum { DESUGAR_MAX = 800 };
-    char *buf = malloc(DESUGAR_MAX);
+    char *buf = lumilang_malloc(DESUGAR_MAX);
     if (!buf) {
         line_pt_expr_refuse(c, report, lumiexpr_strerror(LUMIEXPR_E_NOMEM));
         return NULL;

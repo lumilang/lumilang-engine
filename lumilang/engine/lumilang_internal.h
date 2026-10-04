@@ -11,12 +11,6 @@
 #include "lumilang.h"
 #include "luminode.h"
 
-/* The renderer's per-document state: PSRAM where the board has it, else
- * plain malloc as before (luminode_mem). Freed with free(). @req CAP-6 */
-#define lumilang_malloc(n)     luminode_mem(NULL, (n), false)
-#define lumilang_realloc(p, n) luminode_mem((p), (n), false)
-#define lumilang_calloc(k, n)  luminode_mem_zero((k), (n), false)
-
 /* LUMILOG(W, n, "text", ...): a device prints `F<n>` and the values, a host the
  * text; tools/lumilanglog.py decodes a device log and checks n is used once.
  * @req DEV-15 */
@@ -26,6 +20,37 @@
 #else
 #define LUMILOG(lvl, n, text, ...) ESP_LOG##lvl(TAG, text, ##__VA_ARGS__)
 #endif
+
+/* The renderer's per-document memory, as malloc/calloc/realloc, where the
+ * parser's goes (luminode_mem(): PSRAM where the board has it, else internal RAM)
+ * and under its rule: NULL rather than cut into LUMINODE_HEAP_RESERVE, every NULL
+ * counted, so a build that met one is refused whole (mem_verdict()).
+ * lumilang_trim() only shrinks and is never counted. Freed with free().
+ * @req CAP-6 @req DEV-24 */
+static unsigned s_mem_refused;
+static size_t s_mem_refused_need;
+
+static inline void *lumilang_mem(void *p, size_t n)
+{
+    void *t = n ? luminode_mem(p, n, true) : NULL;
+    if (!t && n) {
+        s_mem_refused++;
+        s_mem_refused_need = n;
+    }
+    return t;
+}
+
+static inline void *lumilang_mem_zero(size_t k, size_t n)
+{
+    void *p = k && n && k <= SIZE_MAX / n ? lumilang_mem(NULL, k * n) : NULL;
+    if (p) memset(p, 0, k * n);
+    return p;
+}
+
+#define lumilang_malloc(n)     lumilang_mem(NULL, (n))
+#define lumilang_realloc(p, n) lumilang_mem((p), (n))
+#define lumilang_calloc(k, n)  lumilang_mem_zero((k), (n))
+#define lumilang_trim(p, n)    luminode_mem((p), (n), false)
 
 /* --------------------------------------------------------- a value ------- */
 
