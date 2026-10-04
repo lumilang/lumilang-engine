@@ -41,15 +41,10 @@ static bool set_text(lumiv_t v, uint16_t fs, char *out, size_t cap)
  * runs after on_set(), both on the same event). */
 static struct { lv_obj_t *obj; uint16_t set, fs; lv_event_code_t code; } s_set_done;
 
-/* A tap's `set`: each key written locally, the screen redrawn. The object's
- * handle rides in the user_data; it is the screen document's. @req UI-57 */
-static void on_set(lv_event_t *e)
+/* Each key of the screen document's `set` at `h`, scope `fs`, written locally, the screen redrawn. */
+static lumiv_t set_write(uint16_t h, uint16_t fs)
 {
-    bool mine = press_answer(e);
-    if (!s_doc_owned || !mine) return;
-    uintptr_t ud = (uintptr_t) lv_event_get_user_data(e);   /* the `set`, and its scope above it */
-    uint16_t fs = (uint16_t) (ud >> 16);
-    lumiv_t set = lumiv_at_scope(s_doc_owned, (uint16_t) ud, fs);
+    lumiv_t set = lumiv_at_scope(s_doc_owned, h, fs);
     char lit[LUMILANG_LOCAL_VAL], key[LUMILANG_LOCAL_KEY];
     LUMIV_FOREACH(v, set) {
         unsigned klen = 0;
@@ -59,29 +54,56 @@ static void on_set(lv_event_t *e)
         else LUMILOG(W, 64, "set: '%.*s' is not a number, a boolean, a short plain string or an expression that resolves",
                   (int) klen, k ? k : "");
     }
+    local_repaint(false, false);
+    return set;
+}
+
+/* A tap's `set`. The object's handle rides in the user_data; it is the
+ * screen document's. @req UI-57 */
+static void on_set(lv_event_t *e)
+{
+    bool mine = press_answer(e);
+    if (!s_doc_owned || !mine) return;
+    uintptr_t ud = (uintptr_t) lv_event_get_user_data(e);   /* the `set`, and its scope above it */
+    uint16_t fs = (uint16_t) (ud >> 16);
+    lumiv_t set = set_write((uint16_t) ud, fs);
     s_set_done.obj = lv_event_get_target_obj(e);
     s_set_done.set = set.h;
     s_set_done.fs = fs;
     s_set_done.code = lv_event_get_code(e);
-    local_repaint(false, false);
 }
 
 /* An `emit` beside a `set` reports each number it wrote, `from` its key, as
- * `on.drag_end` does; false when this event wrote none. @req UI-57 */
-static bool set_report(lv_obj_t *obj, lv_event_code_t code, const char *verb)
+ * `on.drag_end` does; false when it wrote none. @req UI-57 */
+static bool set_reported(uint16_t h, uint16_t fs, const char *verb)
 {
-    if (!s_doc_owned || s_set_done.obj != obj || s_set_done.code != code) return false;
-    s_set_done.obj = NULL;
     bool any = false;
-    LUMIV_FOREACH(v, lumiv_at_scope(s_doc_owned, s_set_done.set, s_set_done.fs)) {
+    LUMIV_FOREACH(v, lumiv_at_scope(s_doc_owned, h, fs)) {
         unsigned klen = 0;
         const char *k = luminode_key_span(v.d, v.h, &klen);
         char key[LUMIEXPR_NAME_LEN];
-        lumiv_t now = k && set_key(s_set_done.fs, k, klen, key, sizeof key) ? local_get(key, (unsigned) strlen(key)) : lumiv_none();
+        lumiv_t now = k && set_key(fs, k, klen, key, sizeof key) ? local_get(key, (unsigned) strlen(key)) : lumiv_none();
         if (!lumiv_is_num(now)) continue;
         double num = lumiv_dbl(now);
         if (verb) lumiev_report(verb, key, &num);
         any = true;
     }
     return any;
+}
+
+static bool set_report(lv_obj_t *obj, lv_event_code_t code, const char *verb)
+{
+    if (!s_doc_owned || s_set_done.obj != obj || s_set_done.code != code) return false;
+    s_set_done.obj = NULL;
+    return set_reported(s_set_done.set, s_set_done.fs, verb);
+}
+
+/* A claimed swipe's `set` (packed as on_set()'s user_data), written as a
+ * tap's, once per committed stroke and never queued; true when `verb`
+ * reported what it wrote. @req UI-53 @lumilang-cap swipe_set */
+static bool swipe_set(uintptr_t ud, const char *verb)
+{
+    uint16_t fs = (uint16_t) (ud >> 16);
+    if (s_doc_owned) set_write((uint16_t) ud, fs);
+    return s_doc_owned && verb && set_reported((uint16_t) ud, fs, verb);
 }

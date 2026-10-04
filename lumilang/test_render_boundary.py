@@ -336,6 +336,7 @@ DOUBLE = [
     "panel/test/test_lumilang_expand.c",
     "panel/test/test_lumilang_shapes.c",  # UI-59: test_lumilang_repeat.c's class, of a `shapes` group
     "panel/test/test_lumilang_templates.c",  # UI-58: test_lumilang_expand.c's class, walking and tapping the faked tree
+    "panel/test/test_lumilang_swipe.c",  # UI-53: test_lumilang_dev3.c's class, a swipe's set read back off the faked tree
     "panel/test/test_lumilang_global.c",  # UI-89: the same rebuild-vs-patch question of a host global
     # start()/broke()/passed()/world()/by_id()/render()/rebuilt() - the
     # harness test_lumilang_dev3.c and test_lumilang_repeat.c share rather than

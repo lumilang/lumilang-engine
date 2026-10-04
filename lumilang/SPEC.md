@@ -1470,8 +1470,13 @@ the window polygon the `on` or `drag`, not a box over it.
 **Swipes** belong to the document, not a node. `"on": {"swipe": {"left":
 {"emit": "page.next"}, "right": ..., "up": ...}}` names a system edge swipe
 by the finger's travel (in from the left edge is `right`, from the right edge
-`left`, up from the bottom `up`) and delivers its literal `emit` instead of
-system back or home. A direction left out keeps its system meaning. There is
+`left`, up from the bottom `up`) and delivers its action instead of system
+back or home: a literal `emit`, a `set`, or both. A `set` is a tap's (above):
+written on the panel once per committed stroke, no round trip, and an `emit`
+beside it reports each number it wrote, `from` its key - `{"set": {"page":
+{"expr": "page >= 2 ? 0 : page + 1"}}, "emit": "page.show"}`. A panel
+announcing no `swipe_set` cap ignores the `set` and sends only the `emit`,
+so a server gates on the cap. A direction left out keeps its system meaning. There is
 no `down`: the pull-down is the panel's settings. Only edge strokes the
 system recogniser claims are forwarded; a stroke inside the screen stays a
 scroll. The manifest feature is `swipe`; the tree dump's `@@PANEL` line

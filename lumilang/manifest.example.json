@@ -47,6 +47,7 @@
     "scale",
     "transition",
     "swipe",
+    "swipe_set",
     "checked",
     "drag"
   ],

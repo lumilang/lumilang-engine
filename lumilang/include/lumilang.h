@@ -61,8 +61,9 @@ void lumilang_set_drag_probe(lumilang_drag_probe_t probe);
 extern void (*lumilang_built_hook)(void);
 #endif
 /* The screen document's `on.swipe` verb for `dir` ("left", "right", "up"),
- * or NULL. lumilang_swipe() emits it through the callback above and answers
- * whether it did; false leaves the swipe to the system. @req UI-53 */
+ * "" for a claim with a `set` and no emit, or NULL. lumilang_swipe() writes the
+ * `set` locally, emits the verb, and answers whether the document claimed the
+ * swipe; false leaves it to the system. @req UI-53 */
 const char *lumilang_swipe_verb(const char *dir);
 bool lumilang_swipe(const char *dir);
 /* Where a `flow` dot sits at `permille` of the way along a line's path, by

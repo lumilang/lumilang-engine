@@ -435,6 +435,12 @@ owns the pointer — a button on the very rim receives every tap; the recogniser
 *observes* rather than sitting in the hit path. On a claim the widget under
 the finger gets `LV_EVENT_PRESS_LOST` instead of a click.
 
+A document may take a committed left, right or up stroke (`SPEC.md` §7
+`on.swipe`): its `emit`, or a local `set` that pages with no round trip,
+replaces back or home, on the same claim and the same numbers. Only an edge
+stroke is offered; one that starts inside the screen stays a scroll or a
+press (rule 23).
+
 ### What it does cost
 
 **A control whose whole interaction is a drag**: a slider or arc partly in a

@@ -316,39 +316,47 @@ static const char *action_verb(ctx_t *c, lv_obj_t *o, lumiv_t act)
     return lumiv_span(act, &len) && len ? scoped_name(c, act, LUMIS_VERB) : NULL;
 }
 
-/* The screen document's `on.swipe` verbs, in its name arena: set by
- * adopt_screen(), cleared by forget_document(), so never dangling. @req UI-53 */
-static const char *s_swipe[3];
+/* The screen document's `on.swipe` per direction: its verb, in its name
+ * arena, and its `set` handle (0: none). Set by adopt_screen(), cleared by
+ * forget_document(), so never dangling. @req UI-53 */
+static struct { const char *verb; uintptr_t set; } s_swipe[3];
 static const char *const SWIPE_FROM[3] = { "swipe.left", "swipe.right", "swipe.up" };
 
-/* The slot `dir` names, or NULL. */
-static const char **swipe_slot(const char *dir)
+/* The direction `dir` names, or -1. */
+static int swipe_at(const char *dir)
 {
-    const char *const *from = SWIPE_FROM, *const *end = SWIPE_FROM + 3;
-    while (dir && from < end && strcmp(dir, *from + sizeof "swipe")) from++;
-    return dir && from < end ? &s_swipe[from - SWIPE_FROM] : NULL;
+    for (int i = 0; dir && i < 3; i++)
+        if (!strcmp(dir, SWIPE_FROM[i] + sizeof "swipe")) return i;
+    return -1;
 }
 
 const char *lumilang_swipe_verb(const char *dir)
 {
-    return swipe_slot(dir) ? *swipe_slot(dir) : NULL;
+    int i = swipe_at(dir);
+    if (i < 0 || (!s_swipe[i].verb && !s_swipe[i].set)) return NULL;
+    return s_swipe[i].verb ? s_swipe[i].verb : "";
 }
 
-/* main.c's callback says it as @@VERB, so no @@FEV of its own. */
+/* main.c's callback says a bare emit as @@VERB, so no @@FEV of its own. */
 bool lumilang_swipe(const char *travel)
 {
-    const char **slot = swipe_slot(travel);
-    if (slot && *slot && s_emit_cb) s_emit_cb(*slot, SWIPE_FROM[slot - s_swipe]);
-    return slot && *slot;
+    if (!lumilang_swipe_verb(travel)) return false;
+    int i = swipe_at(travel);
+    bool reported = s_swipe[i].set && swipe_set(s_swipe[i].set, s_swipe[i].verb);
+    if (!reported && s_swipe[i].verb && s_emit_cb) s_emit_cb(s_swipe[i].verb, SWIPE_FROM[i]);
+    return true;
 }
 
 static void swipes_adopt(lumiv_t doc, names_t *names, const lumilang_scopes_t *scopes)
 {
+    static const int DIRS[3] = { LUMIK_LEFT, LUMIK_RIGHT, LUMIK_UP };
     ctx_t c = { .names = names, .scopes = scopes };
     lumiv_t sw = lumiv_get(lumiv_get(doc, LUMIK_ON), LUMIK_SWIPE);
-    s_swipe[0] = scoped_name(&c, lumiv_get(lumiv_get(sw, LUMIK_LEFT), LUMIK_EMIT), LUMIS_VERB);
-    s_swipe[1] = scoped_name(&c, lumiv_get(lumiv_get(sw, LUMIK_RIGHT), LUMIK_EMIT), LUMIS_VERB);
-    s_swipe[2] = scoped_name(&c, lumiv_get(lumiv_get(sw, LUMIK_UP), LUMIK_EMIT), LUMIS_VERB);
+    for (int i = 0; i < 3; i++) {
+        lumiv_t act = lumiv_get(sw, DIRS[i]), set = lumiv_get(act, LUMIK_SET);
+        s_swipe[i].verb = scoped_name(&c, lumiv_get(act, LUMIK_EMIT), LUMIS_VERB);
+        s_swipe[i].set = lumiv_is_obj(set) ? (uintptr_t) (set.h | (uint32_t) set.s << 16) : 0;
+    }
 }
 
 /* KNOWN_KINDS and kind_of() (generated/lumilang_tables.h) say which node kinds

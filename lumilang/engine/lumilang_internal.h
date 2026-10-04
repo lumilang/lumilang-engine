@@ -392,6 +392,7 @@ static void global_before_build(lumiv_t decl, uint64_t fp, bool screen);
 /* Defined in lumilang_set.inc. @req UI-57 */
 static void on_set(lv_event_t *e);
 static bool set_report(lv_obj_t *obj, lv_event_code_t code, const char *verb);
+static bool swipe_set(uintptr_t ud, const char *verb);
 /* Defined in lumilang_drag.inc. */
 static void drag_stop(void);
 static bool apply_drag(ctx_t *c, lv_obj_t *o, lumiv_t node);
