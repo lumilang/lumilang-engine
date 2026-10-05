@@ -22,8 +22,11 @@ typedef struct {                  /* 16 B; index 0 is the document scope */
 } lumilang_scope_t;
 _Static_assert(sizeof(lumilang_scope_t) == 16, "lumilang_scope_t is 16 B on every target");
 
-/* An `expr` compiled once per template handle and read by every instance. */
-typedef struct { uint16_t h; lumiexpr_t e; float lit[]; } lumis_expr_t;   /* its literals in its own block */
+/* An `expr` compiled once per distinct text of the document - its pool offset `off`, as luminode interns equal strings -
+ * and read by every template node with that text and every instance; its literals in its own block. */
+#define LUMIS_TEXT_NONE 0xFFFFu   /* a text held in its node, not the pool: compiled for its node alone */
+typedef struct { uint16_t off; lumiexpr_t e; float lit[]; } lumis_expr_t;
+typedef struct { uint16_t h, k; } lumis_xref_t;   /* template node `h` reads compile `k`; sorted by `h` */
 
 /* What a name read in a scope resolved to, kept once per (scope, name id) for every table expression that reads it:
  * a resolution depends on nothing else. Entries live in chunks that never move, so a slot handed out stays put across
@@ -37,26 +40,25 @@ typedef struct { uint16_t n, n_chunk, cap; uint16_t *idx; lumis_memo_t **chunk; 
  * `x` the expressions a shapes group compiled, shared by its instances (grown on
  * use, the one mutable part). `rewrites`: the document has `components`, so its
  * names are spelled by their scopes; else scope 0 alone and names read as written. */
-typedef struct { uint16_t recent[32]; lumis_expr_t *e[]; } lumis_xtab_t;   /* recent: by node, where its expression last was found - a guess the scan confirms */
-
 typedef struct lumilang_scopes_s {
-    uint16_t n, text, n_x, cap_x;
+    uint16_t n, text, n_x, n_u;   /* x and u hold n_x and n_u rounded up to their step (lumis_grow()) */
     bool rewrites;
     bool sizes_own;               /* proven: no class of the document states a size (shapes_drop_defaults()) */
     uint32_t names;               /* the arena bytes the names its scopes compose take */
     lumiv_t globals;                 /* the document's `globals`: the host keys it reads (UI-89) */
-    lumis_xtab_t *x;                 /* each expression its own block: an eval in flight holds a pointer across a compile */
+    lumis_xref_t *x;                 /* node -> compile, n_x of them, by node */
+    lumis_expr_t **u;                /* the compiles, n_u of them; each its own block: an eval in flight holds a pointer across a compile */
     lumis_memos_t *memo;             /* the name memo, made on first use */
     lumilang_scope_t s[];
 } lumilang_scopes_t;
 
 static void lumis_free(lumilang_scopes_t **t)
 {
-    for (uint16_t i = 0; *t && i < (*t)->n_x; i++) {
-        lumis_expr_t *e = (*t)->x->e[i];
-        lumiexpr_free(&e->e);
-        free(e);
+    for (uint16_t i = 0; *t && i < (*t)->n_u; i++) {
+        lumiexpr_free(&(*t)->u[i]->e);
+        free((*t)->u[i]);
     }
+    if (*t) free((*t)->u);
     lumis_memos_t *m = *t ? (*t)->memo : NULL;
     for (uint16_t i = 0; m && i < m->n_chunk; i++) free(m->chunk[i]);
     if (m) { free(m->chunk); free(m->idx); free(m); }
@@ -65,16 +67,23 @@ static void lumis_free(lumilang_scopes_t **t)
     *t = NULL;
 }
 
-/* The compiled `expr` of template node `h`, or NULL when none was. */
-static const lumiexpr_t *lumis_expr_find(const lumilang_scopes_t *ct, uint16_t h)
+/* Where node `h` is, or would go, in the table's node index. */
+static uint16_t lumis_xref_at(const lumilang_scopes_t *t, uint16_t h)
 {
-    lumilang_scopes_t *t = (lumilang_scopes_t *) ct;
-    if (!t->n_x) return NULL;
-    uint16_t *r = &t->x->recent[h & 31u];
-    if (*r < t->n_x && t->x->e[*r]->h == h) return &t->x->e[*r]->e;
-    for (uint16_t i = 0; i < t->n_x; i++)
-        if (t->x->e[i]->h == h) { *r = i; return &t->x->e[i]->e; }
-    return NULL;
+    uint16_t lo = 0, hi = t->n_x;
+    while (lo < hi) {
+        uint16_t mid = (uint16_t) ((lo + hi) / 2u);
+        if (t->x[mid].h < h) lo = (uint16_t) (mid + 1u);
+        else hi = mid;
+    }
+    return lo;
+}
+
+/* The compiled `expr` of template node `h`, or NULL when none was. */
+static const lumiexpr_t *lumis_expr_find(const lumilang_scopes_t *t, uint16_t h)
+{
+    uint16_t i = lumis_xref_at(t, h);
+    return i < t->n_x && t->x[i].h == h ? &t->u[t->x[i].k]->e : NULL;
 }
 
 /* `v`'s `expr`, compiled once for every instance that reads it; NULL when it cannot be kept. @req UI-58 */
@@ -85,29 +94,52 @@ static const lumiexpr_t *lumis_expr_compile(const lumilang_scopes_t *ct, lumiv_t
     return hit ? hit : lumis_expr_compile_new(ct, v);
 }
 
+/* Room for one more of `size` bytes in `*arr`, which holds `n` rounded up to `step`: no capacity is kept. False when
+ * memory is short. */
+static bool lumis_grow(void **arr, uint16_t n, size_t size, uint16_t step)
+{
+    if (n % step) return true;
+    if (n > UINT16_MAX - step) return false;
+    void *t = lumilang_realloc(*arr, (size_t) (n + step) * size);
+    if (!t) return false;
+    *arr = t;
+    return true;
+}
+
+/* The compile of text `src` at pool offset `off`, made if this table has none; its index, or n_u when memory is short. */
+static uint16_t lumis_text_compile(lumilang_scopes_t *t, uint16_t off, const char *src, unsigned len)
+{
+    uint16_t k = 0;
+    while (off != LUMIS_TEXT_NONE && k < t->n_u && t->u[k]->off != off) k++;
+    if (off != LUMIS_TEXT_NONE && k < t->n_u) return k;
+    if (!lumis_grow((void **) &t->u, t->n_u, sizeof *t->u, 4)) return t->n_u;
+    lumiexpr_t x;
+    lumiexpr_compile(src, len, &x);   /* a failed compile is kept as such: its text is not compiled again */
+    lumis_expr_t *e = lumilang_calloc(1, sizeof *e + lumiexpr_n_lit(&x) * sizeof(float));
+    if (!e) { lumiexpr_free(&x); return t->n_u; }
+    e->off = off;
+    e->e = x;
+    lumiexpr_lit_inline(&e->e, e->lit);
+    t->u[t->n_u] = e;
+    return t->n_u++;
+}
+
 static const lumiexpr_t *lumis_expr_compile_new(const lumilang_scopes_t *ct, lumiv_t v)
 {
     unsigned len = 0;
-    const char *src = lumiv_span(lumiv_get(v, LUMIK_EXPR), &len);
+    lumiv_t sv = lumiv_get(v, LUMIK_EXPR);
+    const char *src = lumiv_span(sv, &len);
     if (!src) return NULL;
     lumilang_scopes_t *t = (lumilang_scopes_t *) ct;   /* the shared table only grows */
-    if (t->n_x == t->cap_x) {
-        uint16_t cap = (uint16_t) (t->cap_x + 8);
-        lumis_xtab_t *x = lumilang_realloc(t->x, sizeof *x + cap * sizeof *x->e);
-        if (!x) return NULL;
-        if (!t->x) memset(x->recent, 0, sizeof x->recent);
-        t->x = x;
-        t->cap_x = cap;
-    }
-    lumiexpr_t x;
-    lumiexpr_compile(src, len, &x);   /* a failed compile is kept as such: its node is not compiled again */
-    lumis_expr_t *e = lumilang_calloc(1, sizeof *e + lumiexpr_n_lit(&x) * sizeof(float));
-    if (!e) { lumiexpr_free(&x); return NULL; }
-    t->x->e[t->n_x++] = e;
-    e->h = v.h;
-    e->e = x;
-    lumiexpr_lit_inline(&e->e, e->lit);
-    return &e->e;
+    if (!lumis_grow((void **) &t->x, t->n_x, sizeof *t->x, 8)) return NULL;
+    bool pooled = (luminode_meta(sv.d, sv.h) & LUMINODE_TYPE_MASK) == LUMIN_STRING;   /* its payload a pool offset: the key */
+    uint16_t k = lumis_text_compile(t, pooled ? luminode_at(sv.d, sv.h)->pl : LUMIS_TEXT_NONE, src, len);
+    if (k == t->n_u) return NULL;
+    uint16_t at = lumis_xref_at(t, v.h);
+    memmove(&t->x[at + 1u], &t->x[at], (size_t) (t->n_x - at) * sizeof *t->x);
+    t->x[at] = (lumis_xref_t) { v.h, k };
+    t->n_x++;
+    return &t->u[k]->e;
 }
 
 static unsigned lumis_memo_hash(uint16_t s, uint16_t id) { return ((uint32_t) s << 16 | id) * 2654435761u >> 16; }

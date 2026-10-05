@@ -926,6 +926,12 @@ bool lumilang_display_classes(char *out, size_t n)
 
 size_t lumilang_names_debug_cap(void) { return s_names_owned ? s_names_owned->cap : 0; }
 
+void lumilang_scope_debug_compiles(int *texts, int *nodes)
+{
+    *texts = s_scopes_owned ? s_scopes_owned->n_u : 0;
+    *nodes = s_scopes_owned ? s_scopes_owned->n_x : 0;
+}
+
 bool lumilang_line_flow_point(lv_obj_t *line, int permille, int32_t *x, int32_t *y)
 {
     lv_point_precise_t p;
