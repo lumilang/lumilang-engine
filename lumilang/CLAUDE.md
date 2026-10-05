@@ -101,7 +101,8 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
   rather than hand-typed: `generate.py --check` (or `generate.mjs --check`), a
   `renders.conf` the shared `examples/render.sh` draws it from, a
   `NOTES.md`. `examples/INDEX.md` lists them; `examples/check_examples.py`
-  runs every `--check` in one command and refuses if the index drifts from
+  runs the representative set's `--check` (`--all`: every one) through one
+  `examples/lumilangcheck_server.mjs`, and refuses if the index drifts from
   the directories on disk.
 
 ## Words: ingredient, recipe, cookbook

@@ -1,5 +1,5 @@
 {
- "note": "The one list every CI check that iterates the examples reads (check_examples, doclist, test_resident, test_density, wasmsim check; the pre-push gate through them). A pull request runs these plus the examples it touches, everything when schema, lib, manifest or generator code moved; --all in a lab. CI-12.",
+ "note": "The one list every CI check that iterates the examples reads (check_examples, doclist, test_resident, test_density, wasmsim check; the pre-push gate through them). A pull request runs these plus the examples it touches, everything when schema, lib, manifest or lumilang code outside the examples moved; a shared generator helper (_*.py) runs these, the scheduled run --all. CI-12.",
  "examples": [
   "audio_mixer",
   "thermostat",

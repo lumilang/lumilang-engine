@@ -3,12 +3,15 @@
 
 A generator supplies its document and, where it has one, its state; this
 supplies the two modes check_examples.py drives: write the committed file,
-or regenerate in memory, diff, and put the result through lumilangcheck.js.
+or regenerate in memory, diff, and put the result through lumilangcheck.js
+(the one check_examples.py serves when LUMILANGCHECK_SOCKET names it, else a new node).
 Comparing text built in memory rather than round-tripping a temp file is
 what makes --check give the same answer on any machine.
 """
 import argparse
 import json
+import os
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -78,14 +81,24 @@ def _drift(want):
 
 
 def _lumilangcheck(doc, state_file=None):
-    # --no-warnings: lumilangcheck.js's JSON module imports are stable syntax but
-    # still print an ExperimentalWarning on this node - noise that would
-    # otherwise land ahead of a real DRIFT message below.
-    cmd = ["node", "--no-warnings", str(ROOT / "node_modules" / ".bin" / "lumilangcheck"), *LIBS,
-           str(doc), "--manifest", str(ROOT / "lumilang" / "manifest.example.json")]
+    args = [*LIBS, str(doc), "--manifest", str(ROOT / "lumilang" / "manifest.example.json")]
     if state_file is not None:
-        cmd += ["--state", str(state_file)]
+        args += ["--state", str(state_file)]
+    if os.environ.get("LUMILANGCHECK_SOCKET"):
+        return _served(os.environ["LUMILANGCHECK_SOCKET"], args)
+    # --no-warnings: the JSON module imports print an ExperimentalWarning ahead of a real DRIFT message.
+    cmd = ["node", "--no-warnings", str(ROOT / "node_modules" / ".bin" / "lumilangcheck"), *args]
     return subprocess.run(cmd, capture_output=True, text=True)
+
+
+def _served(sock, args):
+    """lumilangcheck `args` through check_examples.py's lumilangcheck_server.mjs, as subprocess.run returns it."""
+    with socket.socket(socket.AF_UNIX) as s:
+        s.connect(sock)
+        s.sendall(json.dumps({"argv": args}).encode())
+        s.shutdown(socket.SHUT_WR)
+        reply = json.loads(b"".join(iter(lambda: s.recv(65536), b"")))
+    return subprocess.CompletedProcess(args, reply["code"], reply["stdout"], reply["stderr"])
 
 
 def _over_budget(here, docs):

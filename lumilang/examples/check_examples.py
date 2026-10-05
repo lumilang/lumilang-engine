@@ -5,18 +5,23 @@
     python3 lumilang/examples/check_examples.py --names [--all | --changed REF]
 
 Default: the examples in representative.json. --changed REF adds those changed since REF and takes
-all of them when something every example reads moved (REF empty or unreadable: all). --names prints
+all of them when something every example reads moved (REF empty or unreadable: all); a shared
+generator helper (_*.py) does not count, the scheduled run's --all covers it. --names prints
 the chosen example names (CI-12); doclist.py prints the documents a lumilangcheck loop covers.
+One lumilangcheck_server.mjs serves every Python generator's lumilangcheck (LUMILANGCHECK_SOCKET).
 
 Also refuses when INDEX.md's listing drifts from the directories holding a
 generate.py or generate.mjs (INDEX.md is the discovery doc, so there is no --list mode), and
 when a document declares a class that should be an inline `style` (UI-52).
 """
 import argparse
+import contextlib
 import json
+import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -135,11 +140,20 @@ def shared_moved(paths):
     return any(f.startswith(SHARED) and not f.endswith(".md") for f in paths)
 
 
+# Read by this check alone; a change to one runs the representative set.
+CHECK_FILES = ("lumilang/examples/representative.json", "lumilang/examples/doclist.py",
+               "lumilang/examples/check_examples.py", "lumilang/examples/lumilangcheck_server.mjs")
+
+
 def everything_moved(paths):
-    """True when a changed path is read by every example's check, not by one example alone."""
-    own = lambda f: f.startswith("lumilang/examples/") and f.count("/") > 2
-    mine = lambda f: own(f) or f.endswith(".md") or f.rsplit("/", 1)[-1].startswith("test_") or f in ("lumilang/examples/representative.json", "lumilang/examples/doclist.py", "lumilang/examples/check_examples.py")
-    return shared_moved(paths) or any(not mine(f) and f.startswith(("lumilang/", "tools/lumilang")) for f in paths)
+    """True when a changed path is read by every example's check, not by one example alone.
+    A shared generator helper (lumilang/examples/_*.py) is not: the scheduled run takes every example (CI-12)."""
+    def narrow(f):
+        name = f.rsplit("/", 1)[-1]
+        under = f.startswith("lumilang/examples/")
+        return ((under and (f.count("/") > 2 or name.startswith("_"))) or f.endswith(".md")
+                or name.startswith("test_") or f in CHECK_FILES)
+    return shared_moved(paths) or any(not narrow(f) and f.startswith(("lumilang/", "tools/lumilang")) for f in paths)
 
 
 def chosen(a, dirs):
@@ -155,10 +169,32 @@ def chosen(a, dirs):
     return [d for d in dirs if d.name in want]
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+@contextlib.contextmanager
+def lumilangcheck_server():
+    """The environment every generator runs in: LUMILANGCHECK_SOCKET names one lumilangcheck for the whole run."""
+    with tempfile.TemporaryDirectory() as tmp:
+        sock = os.path.join(tmp, "lumilangcheck.sock")
+        # stdin is a pipe so the server exits with this process, however it ends.
+        with subprocess.Popen(["node", "--no-warnings", str(HERE / "lumilangcheck_server.mjs"), sock],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as p:
+            try:
+                if p.stdout.readline().strip() != "ready":
+                    sys.exit("lumilang/examples: lumilangcheck_server.mjs did not start")
+                yield dict(os.environ, LUMILANGCHECK_SOCKET=sock)
+            finally:
+                p.kill()
+
+
+def scope_parser(doc):
+    """The --all / --changed choice this and doclist.py share."""
+    ap = argparse.ArgumentParser(description=doc.splitlines()[0])
     ap.add_argument("--all", action="store_true", help="every example, not the representative ones")
     ap.add_argument("--changed", metavar="REF", help="the representative ones plus those changed since REF")
+    return ap
+
+
+def main():
+    ap = scope_parser(__doc__)
     ap.add_argument("--names", action="store_true", help="print the chosen example names and stop")
     a = ap.parse_args()
     dirs = example_dirs()
@@ -186,6 +222,17 @@ def main():
         print("lumilang/examples: no example directories found")
         return 1
 
+    with lumilangcheck_server() as env:
+        ok = check_each(run, env) and ok
+
+    print(f"lumilang/examples: {len(run)} of {len(dirs)} example(s), "
+          f"{'all pass' if ok else 'failures above'}")
+    return 0 if ok else 1
+
+
+def check_each(run, env):
+    """True when every example in `run` regenerates unchanged and its documents pass; failures printed."""
+    ok = True
     for d in run:
         for doc in sorted(d.glob("*.lumi.json")):
             for msg in stray_classes(json.loads(doc.read_text())):
@@ -193,10 +240,7 @@ def main():
                 ok = False
         started = time.monotonic()
         print(f"START {d.name}", flush=True)
-        r = subprocess.run(
-            [*generator(d), "--check"],
-            capture_output=True, text=True,
-        )
+        r = subprocess.run([*generator(d), "--check"], capture_output=True, text=True, env=env)
         status = "ok" if r.returncode == 0 else "FAIL"
         print(f"{status}  {d.name} ({time.monotonic() - started:.1f}s)",
               flush=True)
@@ -204,10 +248,7 @@ def main():
             for line in (r.stdout + r.stderr).splitlines():
                 print(f"      {line}")
             ok = False
-
-    print(f"lumilang/examples: {len(run)} of {len(dirs)} example(s), "
-          f"{'all pass' if ok else 'failures above'}")
-    return 0 if ok else 1
+    return ok
 
 
 if __name__ == "__main__":
