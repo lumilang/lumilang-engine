@@ -245,6 +245,102 @@ static int each_charge(const cost_ctx_t *cc, lumiv_t node, lumiv_t each)
 
 static size_t cost_node(const cost_ctx_t *cc, lumiv_t node, int *nodes);
 
+/* A page: `hidden: {"expr": "KEY != N"}` and no `when`, shown only while KEY is N, so siblings on one
+ * KEY with a different N each show one at a time (page_t: lumilang_build.inc). lumilangcheck's pageOf()
+ * reads the same. @req CAP-1 */
+static bool is_digit(char ch) { return ch >= '0' && ch <= '9'; }
+static bool is_word(char ch) { return is_digit(ch) || ch == '_' || ch == '.' || ((ch | 32) >= 'a' && (ch | 32) <= 'z'); }
+
+static const char *spaces(const char *s, const char *end)
+{
+    while (s < end && *s == ' ') s++;
+    return s;
+}
+
+/* `[-]digits` to the end, at most six digits. */
+static bool page_n(const char *s, const char *end, long *out)
+{
+    bool neg = s < end && *s == '-';
+    unsigned digits = 0;
+    long n = 0;
+    for (s += neg; s < end && is_digit(*s) && digits < 6; s++, digits++) n = n * 10 + (*s - '0');
+    *out = neg ? -n : n;
+    return digits && spaces(s, end) == end;
+}
+
+/* A page was charged its dearest; with s_cost_summed every page is charged, as if none were one. @req CAP-1 */
+static bool s_cost_paged, s_cost_summed;
+
+/* The `hidden` expr text of a node that may be a page: no `when`, not a repeat. */
+static lumiv_t page_expr(lumiv_t node)
+{
+    if (s_cost_summed || !lumiv_is_obj(node) || lumiv_ok(lumiv_get(node, LUMIK_WHEN))) return lumiv_none();
+    lumiv_t t = lumiv_get(node, LUMIK_TYPE);
+    if (lumiv_is_str(t) && lumiv_vocab(t) == LUMIVV_REPEAT) return lumiv_none();
+    return lumis_expr_src(lumiv_get(node, LUMIK_HIDDEN));
+}
+
+static bool page_of(lumiv_t node, page_t *pg)
+{
+    lumiv_t e = page_expr(node);
+    if (!lumiv_is_str(e)) return false;
+    unsigned len = 0;
+    const char *s = lumiv_span(e, &len), *end = s + len;
+    pg->key = s = spaces(s, end);
+    while (s < end && is_word(*s)) s++;
+    pg->len = (unsigned) (s - pg->key);
+    s = spaces(s, end);
+    if (!pg->len || is_digit(*pg->key) || end - s < 2 || s[0] != '!' || s[1] != '=') return false;
+    return page_n(spaces(s + 2, end), end, &pg->n);
+}
+
+static bool same_key(const page_t *a, const page_t *b)
+{
+    return a->len == b->len && !memcmp(a->key, b->key, a->len);
+}
+
+static size_t cost_kid(const cost_ctx_t *cc, lumiv_t k, size_t cell, int *nodes)
+{
+    return cost_walk(cc, k, nodes) + cell * grid_cells(k);
+}
+
+/* Whether `k` is the first of `kids` that is a page on pg's KEY. */
+static bool page_first(lumiv_t kids, lumiv_t k, const page_t *pg)
+{
+    LUMIV_FOREACH(j, kids) {
+        page_t b;
+        if (j.h == k.h) return true;
+        if (page_of(j, &b) && same_key(&b, pg)) return false;
+    }
+    return true;
+}
+
+/* The pages of `kids` on pg's KEY: the dearest, in widgets and in bytes, or every one when two share an N. */
+static size_t cost_pages(const cost_ctx_t *cc, lumiv_t kids, const page_t *pg, size_t cell, int *nodes)
+{
+    size_t sum = 0, most = 0;
+    int sum_n = 0, most_n = 0;
+    bool distinct = true;
+    LUMIV_FOREACH(k, kids) {
+        page_t a;
+        if (!page_of(k, &a) || !same_key(&a, pg)) continue;
+        LUMIV_FOREACH(j, kids) {
+            page_t b;
+            if (j.h == k.h) break;
+            if (page_of(j, &b) && same_key(&b, pg) && b.n == a.n) distinct = false;
+        }
+        int n = 0;
+        size_t bytes = cost_kid(cc, k, cell, &n);
+        sum += bytes;
+        sum_n += n;
+        if (bytes > most) most = bytes;
+        if (n > most_n) most_n = n;
+    }
+    s_cost_paged = s_cost_paged || distinct;
+    *nodes += distinct ? most_n : sum_n;
+    return distinct ? most : sum;
+}
+
 /* Nesting past LUMILANG_MAX_DEPTH is not walked, and marks the document refused. @req DEV-21 */
 static int s_cost_depth, s_cost_most;
 static bool s_cost_deep;
@@ -296,7 +392,11 @@ static size_t cost_node(const cost_ctx_t *cc, lumiv_t node, int *nodes)
      * moved with the geometry would not be a ceiling. */
     size_t cell = cost_cols(cc, node) ? LUMILANG_GRID_CELL_BYTES : 0;
 
-    LUMIV_FOREACH(k, kids) own += cost_walk(cc, k, nodes) + cell * grid_cells(k);
+    LUMIV_FOREACH(k, kids) {
+        page_t pg;
+        if (!page_of(k, &pg)) own += cost_kid(cc, k, cell, nodes);
+        else if (page_first(kids, k, &pg)) own += cost_pages(cc, kids, &pg, cell, nodes);
+    }
     return own;
 }
 
@@ -304,6 +404,7 @@ static size_t cost_doc(lumiv_t doc, const lumilang_scopes_t *t, int *nodes)
 {
     *nodes = 0;
     s_cost_deep = false;
+    s_cost_paged = false;
     s_cost_most = 0;
     cost_ctx_t cc = { .t = t };
     cost_ctx_init(&cc, doc);
@@ -372,8 +473,8 @@ typedef struct {
     luminode_doc_t *doc, *state;
     names_t     *names;         /* the ids, notes and verbs the widgets keep */
     struct lumilang_scopes_s *scopes;   /* its scopes: the document's, then its instances'. @req UI-58 */
-    size_t pool_bytes;
-    int node_count;
+    size_t pool_bytes, all_pages_bytes;   /* charged a page per KEY; charged every page */
+    int node_count, all_pages_nodes;
     int depth;                  /* the widget levels cost_walk() counted, at most LUMILANG_MAX_DEPTH */
     uint64_t doc_fingerprint;
     size_t doc_len;
@@ -402,6 +503,39 @@ void lumilang_register_evictable(const char *name, void (*evict)(void))
     s_evictable[s_n_evictable].name = name;
     s_evictable[s_n_evictable].evict = evict;
     s_n_evictable++;
+}
+
+/* A build about to show `k`, a page, when an earlier sibling page on its KEY shows too (KEY absent or
+ * not a number): the pages are not exclusive, so the document gets the verdict budget_check() gave it
+ * charged every page, and short of that the build is refused whole and the previous screen goes back.
+ * Decided at admission, not against a pool half built: the table is no ceiling on a 64-bit host.
+ * Out of line: build()'s recursion keeps its frame (DEV-21). @req CAP-1 */
+static bool s_page_refused;   /* the refusal is F111's, not F110's */
+static bool s_all_pages_fit;
+static size_t s_all_pages_bytes;
+static int s_all_pages_nodes;
+
+static bool page_shown(ctx_t *c, lumiv_t node)
+{
+    lumiv_t hid = P(c, node, LUMIK_HIDDEN);
+    return !lumiv_is_true(hid) && !truthy(c, hid);
+}
+
+__attribute__((noinline)) static bool page_room(ctx_t *c, lumiv_t kids, lumiv_t k)
+{
+    page_t pg, b;
+    if (s_all_pages_fit || !page_of(k, &pg) || !page_shown(c, k)) return true;
+    if (s_page_refused) return false;
+    LUMIV_FOREACH(j, kids) {
+        if (j.h == k.h) return true;
+        if (page_of(j, &b) && same_key(&b, &pg) && page_shown(c, j)) break;
+    }
+    LUMILOG(E, 111, "refusing the build: '%.*s' shows more than one page, and charged every page (%d widgets, about "
+                 "%u bytes of pool) the document did not fit when it was admitted. The screen that was up goes back.",
+         (int) pg.len, pg.key, s_all_pages_nodes, (unsigned) s_all_pages_bytes);
+    s_page_refused = true;
+    s_mem_refused++;
+    return false;
 }
 
 /* Refuse a document that will not fit, before anything is built. The STATED
@@ -444,6 +578,10 @@ static esp_err_t budget_check(const parsed_t *p)
                  (unsigned) LUMILANG_POOL_RESERVE, lumilang_fit_nodes());
         return ESP_ERR_NO_MEM;
     }
+    s_page_refused = false;
+    s_all_pages_bytes = p->all_pages_bytes;
+    s_all_pages_nodes = p->all_pages_nodes;
+    s_all_pages_fit = s_all_pages_bytes + LUMILANG_POOL_RESERVE <= m.free_size && s_all_pages_nodes <= lumilang_max_nodes();
     if (evicted) {
         LUMILOG(I, 16, "eviction freed enough pool for the %d-node document: "
                       "%u now free", nodes, (unsigned) m.free_size);

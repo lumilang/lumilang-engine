@@ -1,7 +1,7 @@
 /* The pages_* variants operated through render.wasm's resident instance, the docs page's own path, the state re-sent
  * every frame as a server would: the dots switch pages on the panel, one control on each page reports, a sideways drag
  * moves the carousel with the finger and snaps, the vertical variants scroll with and without snap, the opener variants
- * go in and come back, the sheet opens and closes, and over_budget/pages_sonos is refused with a reason, never drawn.
+ * go in and come back, the sheet opens and closes, and pages_sonos, sonos_mixer as page 2, opens and switches pages.
  *
  *   node lumilang/examples/pages/test_pages.mjs [render.wasm]
  */
@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 if (process.argv.includes("--help") || process.argv.includes("-h")) {
   console.log("usage: node lumilang/examples/pages/test_pages.mjs [render.wasm]\n"
     + "Switches pages and works one control a page in every pages_* variant through render.wasm (480x320),\n"
-    + "and checks over_budget/pages_sonos is refused with its reason.");
+    + "and opens pages_sonos (sonos_mixer as page 2) and switches its pages.");
   process.exit(0);
 }
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -156,12 +156,15 @@ for (const name of ["pages_overview", "pages_drill"]) {
   check(!s.w["more.sheet"], "Close lowers the sheet");
 }
 
-/* over_budget/pages_sonos: refused before anything is built, with the reason and the figures in the log. */
+/* pages_sonos: charged its dearest page, not all four (#1445), so it opens on the twelve-strip mixer and switches. */
 {
-  const s = await open(join(HERE, "over_budget", "pages_sonos.lumi.json"),
-    JSON.parse(readFileSync(join(HERE, "over_budget", "pages_sonos.state.json"), "utf8")));
-  const why = s.out.match(/refusing a (\d+)-node document: its widgets cost about (\d+) bytes of pool/);
-  check(!!why && built(s).length === 0, `over_budget/pages_sonos is refused, nothing built (${why ? why[0] : s.out.slice(0, 200)})`);
+  const s = await open(...variant("pages_sonos"));
+  check(built(s).join() === "p2" && !/refusing/.test(s.out), `pages_sonos opens on page 2 alone (${built(s)}${s.out.match(/refusing[^\n]*/)?.[0] ?? ""})`);
+  for (const n of [4, 1, 2]) {
+    s.tap(`dot${n}`);
+    s.settle();
+    check(built(s).join() === `p${n}`, `pages_sonos: a tap on dot ${n} builds page ${n} and only it (${built(s)})`);
+  }
 }
 
 if (fail.length) {

@@ -181,6 +181,13 @@ static esp_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
 
     p->pool_bytes = cost_doc(doc, p->scopes, &p->node_count);
     p->depth = s_cost_most;
+    p->all_pages_bytes = p->pool_bytes;
+    p->all_pages_nodes = p->node_count;
+    if (s_cost_paged) {
+        s_cost_summed = true;
+        p->all_pages_bytes = cost_doc(doc, p->scopes, &p->all_pages_nodes);
+        s_cost_summed = false;
+    }
     if (s_cost_deep) {
         LUMILOG(E, 108, "refusing the document: its widgets nest more than %d deep. "
                      "Nothing was drawn and the screen that is up stays up.",
@@ -255,6 +262,10 @@ static lumiv_t parsed_state(const parsed_t *p)
 static esp_err_t mem_verdict(unsigned mark, int nodes)
 {
     if (s_mem_refused == mark) return ESP_OK;
+    if (s_page_refused) {
+        s_page_refused = false;
+        return ESP_ERR_NO_MEM;
+    }
     LUMILOG(E, 110, "refusing a %d-node document: %u more bytes would cut into the %u B reserve kept where "
                  "documents live (%u free). Nothing of it stays; the screen that was up stays up.",
          nodes, (unsigned) s_mem_refused_need, (unsigned) LUMINODE_HEAP_RESERVE, (unsigned) luminode_mem_free());

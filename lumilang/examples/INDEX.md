@@ -329,11 +329,9 @@ On the docs site's own page, `?page=ha`, grouped by `docs/src/groups.js`'s
   tappable dots set it. `measure.py` takes `NOTES.md`'s memory table (wasm32
   heap and pool, host Ir, the CAP-1 charge) for each page alone and every
   variant; `test_pages.mjs` switches pages and works one control a page in
-  every variant. **Over budget on purpose:** `over_budget/pages_sonos` puts
-  `sonos_mixer/` on page 2 and is refused on every board (241 widgets, 119.5 KB
-  charged against 86.9 KB) because the budget charges hidden pages (#1445);
-  `generate.py --check` holds it to that refusal and `test_pages.mjs` to the
-  panel's logged one. Mechanisms and limits: `research/page-navigation.md`.
+  every variant. `pages_sonos/` puts `sonos_mixer/` on page 2; it was refused on every board (238 widgets, 117,165 B charged against 90,976 free) until the budget charged the dearest page rather than all four (#1445), and now opens at 154 widgets, 70,818 B. Mechanisms and limits: `research/page-navigation.md`.
+- `pages_sonos/` — `pages/` with `sonos_mixer/` as page 2; refused on every board until the budget charged
+  the page a key shows rather than all four (#1445).
 - `pages_carousel/` — the four pages in a `scroll: x` + `scroll_snap: child`
   row: follows the finger, builds every page, dots inside each page because
   the scroll position is not state (#1446); a fast flick skips pages (#1460).

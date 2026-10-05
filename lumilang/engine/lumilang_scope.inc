@@ -125,10 +125,13 @@ static uint16_t lumis_text_compile(lumilang_scopes_t *t, uint16_t off, const cha
     return t->n_u++;
 }
 
+/* An `{"expr": ...}`'s source as written, before any scope. */
+static lumiv_t lumis_expr_src(lumiv_t v) { return lumiv_get(v, LUMIK_EXPR); }
+
 static const lumiexpr_t *lumis_expr_compile_new(const lumilang_scopes_t *ct, lumiv_t v)
 {
     unsigned len = 0;
-    lumiv_t sv = lumiv_get(v, LUMIK_EXPR);
+    lumiv_t sv = lumis_expr_src(v);
     const char *src = lumiv_span(sv, &len);
     if (!src) return NULL;
     lumilang_scopes_t *t = (lumilang_scopes_t *) ct;   /* the shared table only grows */

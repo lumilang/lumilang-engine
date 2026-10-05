@@ -205,6 +205,9 @@ static bool build_copies(ctx_t *c, lv_obj_t *o, lumiv_t rep, flow_t flow, bool c
  * anything - and it is what lets hours, minutes and seconds be three rings on
  * one dial instead of five bordered boxes per ring. The same lv_obj_center()
  * the `text` label has always used. @req UI-26 */
+typedef struct { const char *key; unsigned len; long n; } page_t;   /* a page's KEY and N: page_of() */
+static bool page_room(ctx_t *c, lumiv_t kids, lumiv_t k);
+
 static void build_children_inner(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow)
 {
     if (flow == FLOW_SHAPES) { shapes_build(c, o, node); return; }
@@ -217,6 +220,7 @@ static void build_children_inner(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flo
             if (!build_copies(c, o, k, flow, centred)) build_repeat(c, o, k, flow, centred);
             continue;
         }
+        if (!page_room(c, kids, k)) continue;
         lv_obj_t *k_obj = build(c, o, k, flow);
         if (centred && k_obj) lv_obj_center(k_obj);
     }
