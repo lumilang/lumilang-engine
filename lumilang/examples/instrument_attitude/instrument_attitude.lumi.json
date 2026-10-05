@@ -1,0 +1,950 @@
+{
+  "lumilang": 1,
+  "id": "instrument_attitude",
+  "classes": {
+    "rung": { "stroke_color": "#ffffff", "stroke_width": "0.25mm" },
+    "mask": { "fill_color": "bg" },
+    "bezel": { "stroke_color": "outline", "stroke_width": "0.6mm" },
+    "mark": { "stroke_color": "fg", "stroke_width": "0.25mm" },
+    "mark_major": { "stroke_color": "fg", "stroke_width": "0.5mm" },
+    "plane": { "stroke_color": "warn", "stroke_width": "0.8mm" },
+    "cap": { "font": "caption", "color": "muted" }
+  },
+  "root": {
+    "type": "row",
+    "width": "fill",
+    "height": "fill",
+    "gap": 0,
+    "when": { "portrait": { "type": "col" } },
+    "children": [
+      {
+        "type": "box",
+        "width": "fill",
+        "height": "fill",
+        "children": [
+          {
+            "type": "shapes",
+            "id": "dial",
+            "width": "fill",
+            "height": "fill",
+            "binding": {
+              "pitch": { "$": "pitch", "ease": "follow" },
+              "roll": { "$": "roll", "ease": "follow" }
+            },
+            "children": [
+              { "type": "box", "style": { "background_color": "#2f6fae" } },
+              {
+                "type": "polygon",
+                "rotate": { "expr": "-roll" },
+                "points": [
+                  {
+                    "x": { "expr": "50 + -80 * min(vh, vw)" },
+                    "y": { "expr": "50 + (pitch * 1.5) * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 80 * min(vh, vw)" },
+                    "y": { "expr": "50 + (pitch * 1.5) * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 80 * min(vh, vw)" },
+                    "y": { "expr": "50 + (90) * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -80 * min(vh, vw)" },
+                    "y": { "expr": "50 + (90) * min(vh, vw)" }
+                  }
+                ],
+                "style": { "fill_color": "#7a4a22" }
+              },
+              {
+                "type": "line",
+                "rotate": { "expr": "-roll" },
+                "points": [
+                  {
+                    "x": { "expr": "50 + -80 * min(vh, vw)" },
+                    "y": { "expr": "50 + (pitch * 1.5) * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 80 * min(vh, vw)" },
+                    "y": { "expr": "50 + (pitch * 1.5) * min(vh, vw)" }
+                  }
+                ],
+                "style": { "stroke_color": "#ffffff", "stroke_width": "0.4mm" }
+              },
+              {
+                "type": "line",
+                "class": "rung",
+                "rotate": { "expr": "-roll" },
+                "hidden": { "expr": "abs(pitch - -20) > 18" },
+                "points": [
+                  {
+                    "x": { "expr": "50 + -11 * min(vh, vw)" },
+                    "y": { "expr": "50 + ((pitch - -20) * 1.5) * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 11 * min(vh, vw)" },
+                    "y": { "expr": "50 + ((pitch - -20) * 1.5) * min(vh, vw)" }
+                  }
+                ]
+              },
+              {
+                "type": "line",
+                "class": "rung",
+                "rotate": { "expr": "-roll" },
+                "hidden": { "expr": "abs(pitch - -15) > 18" },
+                "points": [
+                  {
+                    "x": { "expr": "50 + -6 * min(vh, vw)" },
+                    "y": { "expr": "50 + ((pitch - -15) * 1.5) * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 6 * min(vh, vw)" },
+                    "y": { "expr": "50 + ((pitch - -15) * 1.5) * min(vh, vw)" }
+                  }
+                ]
+              },
+              {
+                "type": "line",
+                "class": "rung",
+                "rotate": { "expr": "-roll" },
+                "hidden": { "expr": "abs(pitch - -10) > 18" },
+                "points": [
+                  {
+                    "x": { "expr": "50 + -11 * min(vh, vw)" },
+                    "y": { "expr": "50 + ((pitch - -10) * 1.5) * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 11 * min(vh, vw)" },
+                    "y": { "expr": "50 + ((pitch - -10) * 1.5) * min(vh, vw)" }
+                  }
+                ]
+              },
+              {
+                "type": "line",
+                "class": "rung",
+                "rotate": { "expr": "-roll" },
+                "hidden": { "expr": "abs(pitch - -5) > 18" },
+                "points": [
+                  {
+                    "x": { "expr": "50 + -6 * min(vh, vw)" },
+                    "y": { "expr": "50 + ((pitch - -5) * 1.5) * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 6 * min(vh, vw)" },
+                    "y": { "expr": "50 + ((pitch - -5) * 1.5) * min(vh, vw)" }
+                  }
+                ]
+              },
+              {
+                "type": "line",
+                "class": "rung",
+                "rotate": { "expr": "-roll" },
+                "hidden": { "expr": "abs(pitch - 5) > 18" },
+                "points": [
+                  {
+                    "x": { "expr": "50 + -6 * min(vh, vw)" },
+                    "y": { "expr": "50 + ((pitch - 5) * 1.5) * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 6 * min(vh, vw)" },
+                    "y": { "expr": "50 + ((pitch - 5) * 1.5) * min(vh, vw)" }
+                  }
+                ]
+              },
+              {
+                "type": "line",
+                "class": "rung",
+                "rotate": { "expr": "-roll" },
+                "hidden": { "expr": "abs(pitch - 10) > 18" },
+                "points": [
+                  {
+                    "x": { "expr": "50 + -11 * min(vh, vw)" },
+                    "y": { "expr": "50 + ((pitch - 10) * 1.5) * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 11 * min(vh, vw)" },
+                    "y": { "expr": "50 + ((pitch - 10) * 1.5) * min(vh, vw)" }
+                  }
+                ]
+              },
+              {
+                "type": "line",
+                "class": "rung",
+                "rotate": { "expr": "-roll" },
+                "hidden": { "expr": "abs(pitch - 15) > 18" },
+                "points": [
+                  {
+                    "x": { "expr": "50 + -6 * min(vh, vw)" },
+                    "y": { "expr": "50 + ((pitch - 15) * 1.5) * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 6 * min(vh, vw)" },
+                    "y": { "expr": "50 + ((pitch - 15) * 1.5) * min(vh, vw)" }
+                  }
+                ]
+              },
+              {
+                "type": "line",
+                "class": "rung",
+                "rotate": { "expr": "-roll" },
+                "hidden": { "expr": "abs(pitch - 20) > 18" },
+                "points": [
+                  {
+                    "x": { "expr": "50 + -11 * min(vh, vw)" },
+                    "y": { "expr": "50 + ((pitch - 20) * 1.5) * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 11 * min(vh, vw)" },
+                    "y": { "expr": "50 + ((pitch - 20) * 1.5) * min(vh, vw)" }
+                  }
+                ]
+              },
+              {
+                "type": "polygon",
+                "rotate": { "expr": "-roll" },
+                "points": [
+                  {
+                    "x": { "expr": "50 + 0.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + -40.0 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -2.2 * min(vh, vw)" },
+                    "y": { "expr": "50 + -35.93 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 2.2 * min(vh, vw)" },
+                    "y": { "expr": "50 + -35.93 * min(vh, vw)" }
+                  }
+                ],
+                "style": { "fill_color": "warn" }
+              },
+              {
+                "type": "polygon",
+                "class": "mask",
+                "points": [
+                  [100, 100],
+                  { "x": 100, "y": { "expr": "50 + 0.0 * min(vh, vw)" } },
+                  {
+                    "x": { "expr": "50 + 45.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + 0.0 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 44.62 * min(vh, vw)" },
+                    "y": { "expr": "50 + 5.87 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 43.47 * min(vh, vw)" },
+                    "y": { "expr": "50 + 11.65 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 41.57 * min(vh, vw)" },
+                    "y": { "expr": "50 + 17.22 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 38.97 * min(vh, vw)" },
+                    "y": { "expr": "50 + 22.5 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 35.7 * min(vh, vw)" },
+                    "y": { "expr": "50 + 27.39 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 31.82 * min(vh, vw)" },
+                    "y": { "expr": "50 + 31.82 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 27.39 * min(vh, vw)" },
+                    "y": { "expr": "50 + 35.7 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 22.5 * min(vh, vw)" },
+                    "y": { "expr": "50 + 38.97 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 17.22 * min(vh, vw)" },
+                    "y": { "expr": "50 + 41.57 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 11.65 * min(vh, vw)" },
+                    "y": { "expr": "50 + 43.47 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 5.87 * min(vh, vw)" },
+                    "y": { "expr": "50 + 44.62 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 0.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + 45.0 * min(vh, vw)" }
+                  },
+                  { "x": { "expr": "50 + 0.0 * min(vh, vw)" }, "y": 100 }
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "mask",
+                "points": [
+                  [0, 100],
+                  { "x": { "expr": "50 + 0.0 * min(vh, vw)" }, "y": 100 },
+                  {
+                    "x": { "expr": "50 + 0.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + 45.0 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -5.87 * min(vh, vw)" },
+                    "y": { "expr": "50 + 44.62 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -11.65 * min(vh, vw)" },
+                    "y": { "expr": "50 + 43.47 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -17.22 * min(vh, vw)" },
+                    "y": { "expr": "50 + 41.57 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -22.5 * min(vh, vw)" },
+                    "y": { "expr": "50 + 38.97 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -27.39 * min(vh, vw)" },
+                    "y": { "expr": "50 + 35.7 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -31.82 * min(vh, vw)" },
+                    "y": { "expr": "50 + 31.82 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -35.7 * min(vh, vw)" },
+                    "y": { "expr": "50 + 27.39 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -38.97 * min(vh, vw)" },
+                    "y": { "expr": "50 + 22.5 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -41.57 * min(vh, vw)" },
+                    "y": { "expr": "50 + 17.22 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -43.47 * min(vh, vw)" },
+                    "y": { "expr": "50 + 11.65 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -44.62 * min(vh, vw)" },
+                    "y": { "expr": "50 + 5.87 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -45.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + 0.0 * min(vh, vw)" }
+                  },
+                  { "x": 0, "y": { "expr": "50 + 0.0 * min(vh, vw)" } }
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "mask",
+                "points": [
+                  [0, 0],
+                  { "x": 0, "y": { "expr": "50 + 0.0 * min(vh, vw)" } },
+                  {
+                    "x": { "expr": "50 + -45.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + 0.0 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -44.62 * min(vh, vw)" },
+                    "y": { "expr": "50 + -5.87 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -43.47 * min(vh, vw)" },
+                    "y": { "expr": "50 + -11.65 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -41.57 * min(vh, vw)" },
+                    "y": { "expr": "50 + -17.22 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -38.97 * min(vh, vw)" },
+                    "y": { "expr": "50 + -22.5 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -35.7 * min(vh, vw)" },
+                    "y": { "expr": "50 + -27.39 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -31.82 * min(vh, vw)" },
+                    "y": { "expr": "50 + -31.82 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -27.39 * min(vh, vw)" },
+                    "y": { "expr": "50 + -35.7 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -22.5 * min(vh, vw)" },
+                    "y": { "expr": "50 + -38.97 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -17.22 * min(vh, vw)" },
+                    "y": { "expr": "50 + -41.57 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -11.65 * min(vh, vw)" },
+                    "y": { "expr": "50 + -43.47 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -5.87 * min(vh, vw)" },
+                    "y": { "expr": "50 + -44.62 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -0.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + -45.0 * min(vh, vw)" }
+                  },
+                  { "x": { "expr": "50 + -0.0 * min(vh, vw)" }, "y": 0 }
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "mask",
+                "points": [
+                  [100, 0],
+                  { "x": { "expr": "50 + -0.0 * min(vh, vw)" }, "y": 0 },
+                  {
+                    "x": { "expr": "50 + -0.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + -45.0 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 5.87 * min(vh, vw)" },
+                    "y": { "expr": "50 + -44.62 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 11.65 * min(vh, vw)" },
+                    "y": { "expr": "50 + -43.47 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 17.22 * min(vh, vw)" },
+                    "y": { "expr": "50 + -41.57 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 22.5 * min(vh, vw)" },
+                    "y": { "expr": "50 + -38.97 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 27.39 * min(vh, vw)" },
+                    "y": { "expr": "50 + -35.7 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 31.82 * min(vh, vw)" },
+                    "y": { "expr": "50 + -31.82 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 35.7 * min(vh, vw)" },
+                    "y": { "expr": "50 + -27.39 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 38.97 * min(vh, vw)" },
+                    "y": { "expr": "50 + -22.5 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 41.57 * min(vh, vw)" },
+                    "y": { "expr": "50 + -17.22 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 43.47 * min(vh, vw)" },
+                    "y": { "expr": "50 + -11.65 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 44.62 * min(vh, vw)" },
+                    "y": { "expr": "50 + -5.87 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 45.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + -0.0 * min(vh, vw)" }
+                  },
+                  { "x": 100, "y": { "expr": "50 + -0.0 * min(vh, vw)" } }
+                ]
+              },
+              {
+                "type": "line",
+                "class": "bezel",
+                "points": [
+                  {
+                    "x": { "expr": "50 + 45.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + 0.0 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 44.56 * min(vh, vw)" },
+                    "y": { "expr": "50 + 6.26 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 43.26 * min(vh, vw)" },
+                    "y": { "expr": "50 + 12.4 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 41.11 * min(vh, vw)" },
+                    "y": { "expr": "50 + 18.3 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 38.16 * min(vh, vw)" },
+                    "y": { "expr": "50 + 23.85 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 34.47 * min(vh, vw)" },
+                    "y": { "expr": "50 + 28.93 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 30.11 * min(vh, vw)" },
+                    "y": { "expr": "50 + 33.44 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 25.16 * min(vh, vw)" },
+                    "y": { "expr": "50 + 37.31 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 19.73 * min(vh, vw)" },
+                    "y": { "expr": "50 + 40.45 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 13.91 * min(vh, vw)" },
+                    "y": { "expr": "50 + 42.8 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 7.81 * min(vh, vw)" },
+                    "y": { "expr": "50 + 44.32 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 1.57 * min(vh, vw)" },
+                    "y": { "expr": "50 + 44.97 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -4.7 * min(vh, vw)" },
+                    "y": { "expr": "50 + 44.75 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -10.89 * min(vh, vw)" },
+                    "y": { "expr": "50 + 43.66 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -16.86 * min(vh, vw)" },
+                    "y": { "expr": "50 + 41.72 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -22.5 * min(vh, vw)" },
+                    "y": { "expr": "50 + 38.97 * min(vh, vw)" }
+                  }
+                ]
+              },
+              {
+                "type": "line",
+                "class": "bezel",
+                "points": [
+                  {
+                    "x": { "expr": "50 + -22.5 * min(vh, vw)" },
+                    "y": { "expr": "50 + 38.97 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -27.7 * min(vh, vw)" },
+                    "y": { "expr": "50 + 35.46 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -32.37 * min(vh, vw)" },
+                    "y": { "expr": "50 + 31.26 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -36.41 * min(vh, vw)" },
+                    "y": { "expr": "50 + 26.45 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -39.73 * min(vh, vw)" },
+                    "y": { "expr": "50 + 21.13 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -42.29 * min(vh, vw)" },
+                    "y": { "expr": "50 + 15.39 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -44.02 * min(vh, vw)" },
+                    "y": { "expr": "50 + 9.36 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -44.89 * min(vh, vw)" },
+                    "y": { "expr": "50 + 3.14 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -44.89 * min(vh, vw)" },
+                    "y": { "expr": "50 + -3.14 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -44.02 * min(vh, vw)" },
+                    "y": { "expr": "50 + -9.36 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -42.29 * min(vh, vw)" },
+                    "y": { "expr": "50 + -15.39 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -39.73 * min(vh, vw)" },
+                    "y": { "expr": "50 + -21.13 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -36.41 * min(vh, vw)" },
+                    "y": { "expr": "50 + -26.45 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -32.37 * min(vh, vw)" },
+                    "y": { "expr": "50 + -31.26 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -27.7 * min(vh, vw)" },
+                    "y": { "expr": "50 + -35.46 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -22.5 * min(vh, vw)" },
+                    "y": { "expr": "50 + -38.97 * min(vh, vw)" }
+                  }
+                ]
+              },
+              {
+                "type": "line",
+                "class": "bezel",
+                "points": [
+                  {
+                    "x": { "expr": "50 + -22.5 * min(vh, vw)" },
+                    "y": { "expr": "50 + -38.97 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -16.86 * min(vh, vw)" },
+                    "y": { "expr": "50 + -41.72 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -10.89 * min(vh, vw)" },
+                    "y": { "expr": "50 + -43.66 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -4.7 * min(vh, vw)" },
+                    "y": { "expr": "50 + -44.75 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 1.57 * min(vh, vw)" },
+                    "y": { "expr": "50 + -44.97 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 7.81 * min(vh, vw)" },
+                    "y": { "expr": "50 + -44.32 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 13.91 * min(vh, vw)" },
+                    "y": { "expr": "50 + -42.8 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 19.73 * min(vh, vw)" },
+                    "y": { "expr": "50 + -40.45 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 25.16 * min(vh, vw)" },
+                    "y": { "expr": "50 + -37.31 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 30.11 * min(vh, vw)" },
+                    "y": { "expr": "50 + -33.44 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 34.47 * min(vh, vw)" },
+                    "y": { "expr": "50 + -28.93 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 38.16 * min(vh, vw)" },
+                    "y": { "expr": "50 + -23.85 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 41.11 * min(vh, vw)" },
+                    "y": { "expr": "50 + -18.3 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 43.26 * min(vh, vw)" },
+                    "y": { "expr": "50 + -12.4 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 44.56 * min(vh, vw)" },
+                    "y": { "expr": "50 + -6.26 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 45.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + -0.0 * min(vh, vw)" }
+                  }
+                ]
+              },
+              {
+                "type": "line",
+                "class": "mark_major",
+                "rotate": -60,
+                "points": [
+                  {
+                    "x": { "expr": "50 + 0.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + -40.0 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 0.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + -45.0 * min(vh, vw)" }
+                  }
+                ]
+              },
+              {
+                "type": "line",
+                "class": "mark",
+                "rotate": -45,
+                "points": [
+                  {
+                    "x": { "expr": "50 + 0.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + -42.0 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 0.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + -45.0 * min(vh, vw)" }
+                  }
+                ]
+              },
+              {
+                "type": "line",
+                "class": "mark_major",
+                "rotate": -30,
+                "points": [
+                  {
+                    "x": { "expr": "50 + 0.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + -40.0 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 0.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + -45.0 * min(vh, vw)" }
+                  }
+                ]
+              },
+              {
+                "type": "line",
+                "class": "mark",
+                "rotate": -20,
+                "points": [
+                  {
+                    "x": { "expr": "50 + 0.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + -42.0 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 0.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + -45.0 * min(vh, vw)" }
+                  }
+                ]
+              },
+              {
+                "type": "line",
+                "class": "mark",
+                "rotate": -10,
+                "points": [
+                  {
+                    "x": { "expr": "50 + 0.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + -42.0 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 0.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + -45.0 * min(vh, vw)" }
+                  }
+                ]
+              },
+              {
+                "type": "line",
+                "class": "mark_major",
+                "rotate": 0,
+                "points": [
+                  {
+                    "x": { "expr": "50 + 0.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + -40.0 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 0.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + -45.0 * min(vh, vw)" }
+                  }
+                ]
+              },
+              {
+                "type": "line",
+                "class": "mark",
+                "rotate": 10,
+                "points": [
+                  {
+                    "x": { "expr": "50 + 0.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + -42.0 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 0.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + -45.0 * min(vh, vw)" }
+                  }
+                ]
+              },
+              {
+                "type": "line",
+                "class": "mark",
+                "rotate": 20,
+                "points": [
+                  {
+                    "x": { "expr": "50 + 0.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + -42.0 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 0.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + -45.0 * min(vh, vw)" }
+                  }
+                ]
+              },
+              {
+                "type": "line",
+                "class": "mark_major",
+                "rotate": 30,
+                "points": [
+                  {
+                    "x": { "expr": "50 + 0.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + -40.0 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 0.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + -45.0 * min(vh, vw)" }
+                  }
+                ]
+              },
+              {
+                "type": "line",
+                "class": "mark",
+                "rotate": 45,
+                "points": [
+                  {
+                    "x": { "expr": "50 + 0.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + -42.0 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 0.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + -45.0 * min(vh, vw)" }
+                  }
+                ]
+              },
+              {
+                "type": "line",
+                "class": "mark_major",
+                "rotate": 60,
+                "points": [
+                  {
+                    "x": { "expr": "50 + 0.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + -40.0 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 0.0 * min(vh, vw)" },
+                    "y": { "expr": "50 + -45.0 * min(vh, vw)" }
+                  }
+                ]
+              },
+              {
+                "type": "line",
+                "class": "plane",
+                "points": [
+                  {
+                    "x": { "expr": "50 + -22 * min(vh, vw)" },
+                    "y": { "expr": "50 + (0) * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -8 * min(vh, vw)" },
+                    "y": { "expr": "50 + (0) * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -5 * min(vh, vw)" },
+                    "y": { "expr": "50 + (3) * min(vh, vw)" }
+                  }
+                ]
+              },
+              {
+                "type": "line",
+                "class": "plane",
+                "points": [
+                  {
+                    "x": { "expr": "50 + 22 * min(vh, vw)" },
+                    "y": { "expr": "50 + (0) * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 8 * min(vh, vw)" },
+                    "y": { "expr": "50 + (0) * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 5 * min(vh, vw)" },
+                    "y": { "expr": "50 + (3) * min(vh, vw)" }
+                  }
+                ]
+              },
+              {
+                "type": "box",
+                "width": "1.6mm",
+                "height": "1.6mm",
+                "style": { "background_color": "warn", "border_radius": "1mm" }
+              }
+            ]
+          },
+          {
+            "type": "label",
+            "id": "overlay",
+            "class": "cap",
+            "text": { "$": "summary_txt" },
+            "at": [50, 72],
+            "hidden": true,
+            "when": { "round": { "hidden": false } }
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "id": "side",
+        "width": "36%",
+        "height": "fill",
+        "gap": "2mm",
+        "padding": "3mm",
+        "align": "start",
+        "justify": "center",
+        "when": { "portrait": { "width": "fill", "height": "hug" }, "round": { "hidden": true } },
+        "children": [
+          { "type": "label", "style": { "font": "title" }, "text": { "$": "title" } },
+          {
+            "type": "row",
+            "gap": "4mm",
+            "children": [
+              {
+                "type": "col",
+                "gap": "0.5mm",
+                "align": "start",
+                "children": [
+                  { "type": "label", "class": "cap", "text": "Pitch" },
+                  { "type": "label", "style": { "font": "title" }, "text": { "$": "pitch_txt" } }
+                ]
+              },
+              {
+                "type": "col",
+                "gap": "0.5mm",
+                "align": "start",
+                "children": [
+                  { "type": "label", "class": "cap", "text": "Roll" },
+                  { "type": "label", "style": { "font": "title" }, "text": { "$": "roll_txt" } }
+                ]
+              }
+            ]
+          },
+          { "type": "label", "class": "cap", "text": "To level" },
+          {
+            "type": "repeat",
+            "count": 2,
+            "binding": { "line": { "$": "lift_txt" } },
+            "children": [
+              {
+                "type": "label",
+                "style": { "font": "body" },
+                "width": "fill",
+                "text_overflow": "wrap",
+                "text": { "$": "line" }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

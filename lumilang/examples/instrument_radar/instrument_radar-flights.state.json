@@ -1,0 +1,33 @@
+{
+  "title": "Overhead",
+  "range": 40,
+  "fov": 180,
+  "count_txt": "6 flights",
+  "ring_txt": "10 km",
+  "tgt_brg": [
+    12,
+    75,
+    141,
+    199,
+    262,
+    318,
+    0,
+    0
+  ],
+  "tgt_rng": [
+    8.5,
+    31,
+    17.2,
+    36.5,
+    24,
+    12.8,
+    -1,
+    -1
+  ],
+  "tgt_txt": [
+    "DLH4KM 8 km FL120",
+    "RYR81QP 13 km FL340",
+    "EWG7TA 17 km FL80",
+    "KLM67P 24 km FL360"
+  ]
+}

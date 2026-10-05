@@ -199,6 +199,22 @@ this and see what it looks like".
   percentage height stood on the floor with `at`.
 - `xy-pad/` — a camera aim pad: `drag.x` and `drag.y` write `pan` and `tilt`
   from one finger over their own ranges, and the puck's `at` inverts them.
+- `instrument_radar/` — a sweep radar scope in one `shapes` group: a beam
+  and a twelve-wedge trail whose `rotate` reads `tick`, range rings and a
+  field-of-view sector drawn in units of the box's shorter side
+  (`min(vh,vw)`) so it is round on every panel, and eight targets from
+  bearing and range arrays that flare by a class pick as the beam passes.
+  Fed by a presence radar or, in its `flights` state, by aircraft around
+  the house. Redraws every frame; at 480x320 and above a frame is at or
+  past a 30 fps budget on an esp32s3 (`NOTES.md`).
+- `instrument_attitude/` — an attitude indicator for caravan levelling or a
+  boat's heel: `pitch` slides and `roll` turns the ground, horizon and
+  ladder, four corner masks in the page colour make the circular window,
+  and the levelling advice sits beside the dial as upright labels.
+- `instrument_ais/` — a chart plotter: AIS targets from bearing, range,
+  course, speed and kind arrays drawn as course-turned triangles with
+  six-minute vectors, a coastline and rings that one `range` key rescales,
+  and one `up` key turning the chart between head-up and north-up.
 - `thermostat/` — a thermostat: `drag.angle` over a 270-degree gesture range
   onto 16-30 °C in 0.5 steps, the ring an `arc`, the dot's `at` the inverse
   mapping, a dead zone at the centre; + and - keys whose `set` computes

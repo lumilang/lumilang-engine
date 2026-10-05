@@ -1,0 +1,33 @@
+{
+  "title": "Living room",
+  "range": 6,
+  "fov": 60,
+  "count_txt": "3 people",
+  "ring_txt": "1.5 m",
+  "tgt_brg": [
+    -28,
+    6,
+    41,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "tgt_rng": [
+    1.9,
+    3.3,
+    4.6,
+    -1,
+    -1,
+    -1,
+    -1,
+    -1
+  ],
+  "tgt_txt": [
+    "1 · 1.9 m · 28° left",
+    "2 · 3.3 m · 6° right",
+    "3 · 4.6 m · 41° right",
+    ""
+  ]
+}

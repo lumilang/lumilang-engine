@@ -1,0 +1,12 @@
+{
+  "title": "Caravan",
+  "pitch": 2.4,
+  "roll": -0.4,
+  "pitch_txt": "+2.4°",
+  "roll_txt": "-0.4°",
+  "lift_txt": [
+    "Left wheel within 1.5 cm",
+    "Lower the jockey wheel 17.2 cm"
+  ],
+  "summary_txt": "Lower jockey 17.2 cm"
+}

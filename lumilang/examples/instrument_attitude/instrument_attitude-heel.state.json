@@ -1,0 +1,12 @@
+{
+  "title": "Heel",
+  "pitch": -1.5,
+  "roll": 18,
+  "pitch_txt": "-1.5°",
+  "roll_txt": "+18°",
+  "lift_txt": [
+    "Heeling to starboard",
+    "Pitching 1.5° down"
+  ],
+  "summary_txt": "18° starboard"
+}
