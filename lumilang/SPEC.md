@@ -567,6 +567,11 @@ has the guidance.
 
 A `shapes` node is one widget. It draws its children itself, in document
 order: rectangles, polygons and lines that take no touch and join no layout.
+A later child paints over an earlier one, as a box's children do, so a scene
+is built back to front: wall and floor, what lies on the floor, then a
+translucent overlay (light, shadow, a reflection) on that surface, then what
+stands on it, then the foreground. An overlay that cannot sit there is
+clipped or split.
 A meter's cells cost the pool one object rather than one each (`UI-59`):
 
 ```json

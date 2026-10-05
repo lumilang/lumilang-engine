@@ -1,7 +1,7 @@
 /* living_room follows the panel's clock (g.time.hour) through render.wasm, as a panel's firmware feeds it: at 8, 13, 19 and 23 o'clock
  * on 480x320 and 800x480, in a light, a dark and the night theme, a change of hour moves only the planned nodes (sky through the glass,
  * the sun on the floor, the floor lamp and its glow, the thing on the table), every hour step patches in place with no rebuild, the
- * sun through each opening is as deep as its blind is open and gone at night, and the layer stays inside its heap budget.
+ * sun through each opening is as deep as its blind is open, under the furniture and gone at night, and the layer stays inside its heap budget.
  *
  *   node lumilang/examples/living_room/test_daynight.mjs [render.wasm]
  */
@@ -59,6 +59,20 @@ function changed(a, b) {
 }
 const inside = ([x, y], [x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
 const stray = (pts) => pts.filter((p) => !Object.values(PLANNED).some((r) => inside(p, r)));
+// What the sun may light, in stage percent: the rug, a zigzag on it, the floor, the door's mat.
+const SURFACES = [[15, 58], [4.5, 73], [5, 90], [46.5, 63]];
+
+/* Pixels in `area` the sun changes whose unlit colour is none of the floor surfaces (read with both blinds shut): it painted over
+ * something standing there. Edge pixels are skipped, as anti-aliasing blends a surface into what stands on it. */
+function onFurniture(unlit, dark, sunlit, area) {
+  const { w, h } = dark, rgb = (f, x, y) => { const i = (y * w + x) * 3; return (f.px[i] << 16) | (f.px[i + 1] << 8) | f.px[i + 2]; };
+  const floor = new Set(SURFACES.map(([x, y]) => rgb(unlit, Math.floor(x * w / 100), Math.floor(y * h / 100)))), at = (x, y) => rgb(dark, x, y);
+  return changed(dark, sunlit).filter((p) => inside(p, area) && p[1] > 55.5).filter(([sx, sy]) => {
+    const x = Math.floor(sx * w / 100), y = Math.floor(sy * h / 100), c = at(x, y);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (at(x + dx, y + dy) !== c) return false;
+    return !floor.has(c);
+  });
+}
 
 for (const board of BOARDS) {
   const name = `${board[0]}x${board[1]}`;
@@ -78,12 +92,15 @@ for (const board of BOARDS) {
     check(morning.every((p) => !inside(p, BEAMS.blind_w) && !inside(p, BEAMS.blind_d)), `${name} ${mode}: the sun stays put from morning to noon`);
   }
   // The sun on the floor follows each blind: deeper the more it is open, none when it is shut, none at night whatever the blind.
+  const unlit = await render(board, 13, { state: { ...START, blind_w: 100, blind_d: 100 } });
   for (const [key, area] of Object.entries(BEAMS)) {
     const at = (hour, closed) => render(board, hour, { state: { ...START, [key]: closed } });
     const shut = await at(13, 100), lit = (f) => changed(shut, f).filter((p) => inside(p, area));
     const deep = (f) => { const pts = lit(f); return pts.length ? Math.max(...pts.map((p) => p[1])) : 0; };
     const half = await at(13, 50), open = await at(13, 0);
     check(lit(half).length > 0 && deep(open) > deep(half), `${name}: the sun under ${key} reaches ${deep(half).toFixed(1)}% half open, ${deep(open).toFixed(1)}% open`);
+    const over = onFurniture(unlit, shut, open, area);
+    check(over.length === 0, `${name}: the sun under ${key} lies under the furniture${over.length ? ` (${over.length} px over it, first at ${over[0].map(Math.round)})` : ""}`);
     check(changed(await at(23, 0), await at(23, 100)).filter((p) => inside(p, area) && p[1] > 55.5).length === 0, `${name}: no sun under ${key} at night, open or shut`);
   }
   for (let hour = 0; hour < 24; hour++) {

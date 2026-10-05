@@ -41,7 +41,7 @@ const blob = (cls, cx, cy, w, h, extra) => ({ type: "box", class: cls, at: [r2(c
 // A class that depends on a lamp: `on` while it is 1, `off` otherwise.
 const lit = (key, on, off) => [{ $: key, eq: 1, then: on, else: off }];
 
-// ---- the room: ceiling, walls, floor ----
+// ---- the room: ceiling, walls, floor, what lies on the floor, and the sun on it ----
 function shell(S) {
   S.push(rect("ceiling", 0, 0, 100, 8));
   S.push(rect("wall", 0, 7, 100, 56));
@@ -49,8 +49,12 @@ function shell(S) {
   S.push(poly("wall_side", [[0, 6], [4.5, 7], [4.5, 56], [0, 58]]));
   S.push(poly("floor", [[0, 55], [82, 55], [100, 72], [100, 100], [0, 100]]));
   S.push(line("skirting", [[4.5, 55.3], [82, 55.3]]));
-  // a mat in front of the glazed door, so the sun through it has a surface it shows on in every theme
+  // a zigzag rug under the sofa corner, and a mat in front of the glazed door: surfaces the sun shows on in every theme
+  S.push(poly("rug", [[0, 54], [24, 54], [30, 77], [0, 77]]));
+  for (let x = 2; x < 26; x += 5) S.push(poly("rug_mark", [[x, 74], [x + 2.5, 70], [x + 5, 74]]));
   S.push(poly("rug", [[DOOR.x0 - 1, 55.6], [DOOR.x1 + 1, 55.6], [DOOR.x1 + 3, 66], [DOOR.x0 - 3, 66]]));
+  // Paint order: light on the floor after the rugs, before anything standing on them, or it covers the furniture.
+  S.push(beam(WINDOW, "blind_w", 55.5, 20));
   S.push(beam(DOOR, "blind_d", 55.5, 10));
 }
 
@@ -118,10 +122,8 @@ function beam(o, key, top, deep) {
     height: { expr: `${open} * ${r2(deep / 100)}%` } };
 }
 
-// ---- left of the room: rug with a zigzag, sofa with a blanket, coffee table, dog bed ----
+// ---- left of the room: sofa with a blanket, coffee table, dog bed ----
 function sofaCorner(S) {
-  S.push(poly("rug", [[0, 54], [24, 54], [30, 77], [0, 77]]));
-  for (let x = 2; x < 26; x += 5) S.push(poly("rug_mark", [[x, 74], [x + 2.5, 70], [x + 5, 74]]));
   S.push(poly("sofa", [[0, 37], [6, 37.5], [22, 40.5], [22, 46.5], [0, 46.5]]));
   S.push(poly("blanket", [[4, 38.5], [8, 34], [12, 37], [11, 43], [5, 43]]));
   S.push(poly("sofa_seat", [[0, 46], [23, 46], [23, 51.5], [0, 54]]));
@@ -131,7 +133,6 @@ function sofaCorner(S) {
   S.push(rect("leg", 21.4, 52, 22.2, 64));
   S.push(rect("shelf", 6, 61, 21.5, 62.4));
   S.push(blob("pink_box", 9, 51.6, 3.5, 4.8));
-  S.push(beam(WINDOW, "blind_w", 55.5, 20));
   S.push(poly("dog_bed", [[30.5, 52], [46, 52.5], [46, 61], [31, 60]]));
   S.push(poly("dog_bed_in", [[33, 52.6], [44.5, 53], [44.5, 55.6], [33.2, 55.2]]));
 }

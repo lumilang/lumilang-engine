@@ -135,7 +135,37 @@
               {
                 "type": "polygon",
                 "class": "rug",
+                "points": [[0, 54], [24, 54], [30, 77], [0, 77]]
+              },
+              { "type": "polygon", "class": "rug_mark", "points": [[2, 74], [4.5, 70], [7, 74]] },
+              { "type": "polygon", "class": "rug_mark", "points": [[7, 74], [9.5, 70], [12, 74]] },
+              {
+                "type": "polygon",
+                "class": "rug_mark",
+                "points": [[12, 74], [14.5, 70], [17, 74]]
+              },
+              {
+                "type": "polygon",
+                "class": "rug_mark",
+                "points": [[17, 74], [19.5, 70], [22, 74]]
+              },
+              {
+                "type": "polygon",
+                "class": "rug_mark",
+                "points": [[22, 74], [24.5, 70], [27, 74]]
+              },
+              {
+                "type": "polygon",
+                "class": "rug",
                 "points": [[46.6, 55.6], [71, 55.6], [73, 66], [44.6, 66]]
+              },
+              {
+                "type": "box",
+                "class": ["beam", { "$": "slot", "eq": 2, "then": "beam_low" }],
+                "hidden": { "$": "slot", "eq": 3 },
+                "at": { "x": 21.4, "y": { "expr": "55.5 + (100 - blind_w) * 0.1" } },
+                "width": "23%",
+                "height": { "expr": "(100 - blind_w) * 0.2%" }
               },
               {
                 "type": "box",
@@ -345,28 +375,6 @@
               },
               {
                 "type": "polygon",
-                "class": "rug",
-                "points": [[0, 54], [24, 54], [30, 77], [0, 77]]
-              },
-              { "type": "polygon", "class": "rug_mark", "points": [[2, 74], [4.5, 70], [7, 74]] },
-              { "type": "polygon", "class": "rug_mark", "points": [[7, 74], [9.5, 70], [12, 74]] },
-              {
-                "type": "polygon",
-                "class": "rug_mark",
-                "points": [[12, 74], [14.5, 70], [17, 74]]
-              },
-              {
-                "type": "polygon",
-                "class": "rug_mark",
-                "points": [[17, 74], [19.5, 70], [22, 74]]
-              },
-              {
-                "type": "polygon",
-                "class": "rug_mark",
-                "points": [[22, 74], [24.5, 70], [27, 74]]
-              },
-              {
-                "type": "polygon",
                 "class": "sofa",
                 "points": [[0, 37], [6, 37.5], [22, 40.5], [22, 46.5], [0, 46.5]]
               },
@@ -415,14 +423,6 @@
                 "at": [9, 51.6],
                 "width": "4%",
                 "height": "5%"
-              },
-              {
-                "type": "box",
-                "class": ["beam", { "$": "slot", "eq": 2, "then": "beam_low" }],
-                "hidden": { "$": "slot", "eq": 3 },
-                "at": { "x": 21.4, "y": { "expr": "55.5 + (100 - blind_w) * 0.1" } },
-                "width": "23%",
-                "height": { "expr": "(100 - blind_w) * 0.2%" }
               },
               {
                 "type": "polygon",
