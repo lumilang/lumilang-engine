@@ -256,7 +256,7 @@ static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
 {
     const double rad = LUMIEXPR_PI / 180.0;
     double turn = (double) ld->rot + ld->spin;
-    double cr = turn != 0.0 ? cos(turn * rad) : 1.0, sr = turn != 0.0 ? sin(turn * rad) : 0.0, cx = w / 2.0, cy = h / 2.0;
+    double cr = cos(turn * rad), sr = sin(turn * rad), cx = w / 2.0, cy = h / 2.0;
     const float *src = line_src(ld);
     bool moved = false;
     for (int k = 0; k < ld->n; k++) {
