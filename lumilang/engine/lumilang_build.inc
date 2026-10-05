@@ -67,14 +67,9 @@ static __attribute__((noinline)) void build_each(ctx_t *c, lv_obj_t *o, lumiv_t 
     vt->styles = c->styles.h;
     vt->state = c->state;
     vt->names = c->names;
-    vt->fs = tmpl.s;
-    vt->tmpl = tmpl.h;
     vt->arr = arr;
     memcpy(vt->active, c->active, sizeof(vt->active));
-    vt->flow = flow;
-    vt->hug_w = c->hug_w;
-    vt->hug_h = c->hug_h;
-    vt->depth = c->depth;
+    vt->at = later_of(c, tmpl, flow);
     lumiv_t wrapv = P(c, node, LUMIK_WRAP);
     vt->wrap = lumiv_is_true(wrapv);
     vt->keyed = c->record;
@@ -1406,22 +1401,26 @@ static void size_place(lv_obj_t *o, size_val_t s, bool w, int *moved)
     if (moved) (*moved)++;
 }
 
+/* `o`'s `at` and `%` sizes against its box as it is now. */
+static void box_child_placed(lv_obj_t *o, lv_obj_t *box)
+{
+    lv_event_dsc_t *d = event_dsc_of(o, at_carrier);
+    if (d) at_place(o, box, (uintptr_t) lv_event_dsc_get_user_data(d));
+    if ((d = event_dsc_of(o, w_carrier)))
+        size_place(o, carried_size(d), true, NULL);
+    if ((d = event_dsc_of(o, h_carrier)))
+        size_place(o, carried_size(d), false, NULL);
+}
+
 /* A box's SIZE_CHANGED: its `at` children and `%` sizes move before LVGL lays
  * them out again, which it does after every such event anyway - no pass of
- * its own. @req UI-51 @req UI-55 */
+ * its own. A child built into a box already sized has no such event: its
+ * builder places it (gate_flip()). @req UI-51 @req UI-55 */
 static void box_resized(lv_event_t *e)
 {
     lv_obj_t *box = lv_event_get_target_obj(e);
     s_layouts++;
-    for (uint32_t k = 0; k < lv_obj_get_child_count(box); k++) {
-        lv_obj_t *o = lv_obj_get_child(box, (int32_t) k);
-        lv_event_dsc_t *d = event_dsc_of(o, at_carrier);
-        if (d) at_place(o, box, (uintptr_t) lv_event_dsc_get_user_data(d));
-        if ((d = event_dsc_of(o, w_carrier)))
-            size_place(o, carried_size(d), true, NULL);
-        if ((d = event_dsc_of(o, h_carrier)))
-            size_place(o, carried_size(d), false, NULL);
-    }
+    for (uint32_t k = 0; k < lv_obj_get_child_count(box); k++) box_child_placed(lv_obj_get_child(box, (int32_t) k), box);
 }
 
 /* A carrier's value, replaced: LVGL publishes no setter for a descriptor's
@@ -2148,14 +2147,19 @@ static lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pfl
 static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
 {
     if (c->depth >= LUMILANG_MAX_DEPTH) return NULL;   /* adopt_doc() refused this deep @req DEV-21 */
+    gate_mark_t m, *outer = s_mark;
+    bool gated = gate_open(c, parent, pflow, &m);
     c->depth++;
     uint16_t was = c->fs;
     c->fs = LUMIS_INDEX(node.s);
     bool instance = false;
+    s_mark = gated ? &m : NULL;
     lv_obj_t *o = build_instance(c, parent, node, pflow, &instance);
     if (!instance) o = build_node(c, parent, node, pflow);
+    s_mark = outer;
     c->fs = was;
     c->depth--;
+    if (gated) gate_close(c, &m, parent, node, pflow, o);
     return o;
 }
 
@@ -2251,6 +2255,7 @@ static lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pfl
     bool hug_w = c->hug_w, hug_h = c->hug_h;
     c->hug_w = b.hug[0];
     c->hug_h = b.hug[1];
+    gate_swap(node, b.flow != FLOW_SHAPES && (!sized_alone(o) || (b.flow != FLOW_NONE && b.flow != FLOW_ROW && b.flow != FLOW_COL)));
     build_children(c, o, node, b.flow);
     c->hug_w = hug_w;
     c->hug_h = hug_h;

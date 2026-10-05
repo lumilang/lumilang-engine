@@ -20,7 +20,10 @@ static void ease_track(uint16_t binding, int32_t inst, double v, bool name)
         return;
     }
     /* Moves every slot, an animation's var: only a recording build, after lumip_anims_stop(). */
-    if (s_ease_mode != EASE_TRACK) return;
+    if (s_ease_mode != EASE_TRACK) {
+        s_ease_missed = true;   /* a gate built in a patch cannot have it: gate_flip() refuses */
+        return;
+    }
     ease_slot_t *grown = lumilang_realloc(s_ease, (s_n_ease + 1u) * sizeof *s_ease);
     if (!grown) {
         LUMILOG(W, 48, "no memory for an eased binding: it snaps");
@@ -200,22 +203,20 @@ static void anim_exec_cb(void *var, int32_t v)
  * entry: the entry stays twelve bytes. A third such value gets the value
  * role, which is a shorter sweep and not a wrong one. */
 #define LUMILANG_FOLLOW_SLOTS 2
-static struct { uint8_t idx, used; uint16_t interval_ms; uint32_t last_ms; }
+static struct { const lumip_entry_t *e; uint16_t interval_ms; uint32_t last_ms; }
     s_follow[LUMILANG_FOLLOW_SLOTS];
 
 static uint32_t follow_period_of(const lumip_entry_t *e)
 {
-    uint8_t idx = (uint8_t) (e - s_fp);
     uint32_t now = lv_tick_get();
     int slot = -1;
     for (int i = 0; i < LUMILANG_FOLLOW_SLOTS; i++) {
-        if (s_follow[i].used && s_follow[i].idx == idx) { slot = i; break; }
-        if (!s_follow[i].used && slot < 0) slot = i;
+        if (s_follow[i].e == e) { slot = i; break; }
+        if (!s_follow[i].e && slot < 0) slot = i;
     }
     if (slot < 0) return 0;
-    if (!s_follow[slot].used) {
-        s_follow[slot].used = 1;
-        s_follow[slot].idx = idx;
+    if (!s_follow[slot].e) {
+        s_follow[slot].e = e;
         s_follow[slot].interval_ms = 0;
         s_follow[slot].last_ms = now;
         return 0;
@@ -239,15 +240,27 @@ static void anim_retarget(lumip_entry_t *e, int32_t v)
 }
 
 /* The var is the entry, not the widget, so LVGL does not stop these when a
- * widget goes: stop them before a rebuild can free what a frame would touch. */
+ * widget goes: stop them before a rebuild can free what a frame would touch.
+ * Every gate under `t` goes too; its widgets are the caller's. */
+static void lumip_drop(lumip_entry_t *t, int n)
+{
+    for (lumip_entry_t *e = t; e < t + n; e++) {
+        lv_anim_delete(e, anim_exec_cb);
+        s_lumip_live--;
+        if (!lumip_gated(e)) continue;
+        lumip_drop(e->gate->e, e->gate->n);
+        free(e->gate);
+    }
+}
+
 static void lumip_anims_stop(void)
 {
-    for (int i = 0; i < s_n_fp; i++) lv_anim_delete(&s_fp[i], anim_exec_cb);
+    lumip_drop(s_fp, s_n_fp);
     free(s_fp);
     free(s_lumip_scope);
     s_fp = NULL;
     s_lumip_scope = NULL;
-    s_n_fp = s_cap_fp = 0;
+    s_n_fp = s_cap_fp = s_n_cond = s_lumip_live = 0;
     for (int i = 0; i < s_n_ease; i++) lv_anim_delete(&s_ease[i], ease_exec_cb);
     free(s_ease);
     s_ease = NULL;

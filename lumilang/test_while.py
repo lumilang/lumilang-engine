@@ -225,6 +225,16 @@ def check_rebuild(r):
             fail(f"rebuild: a rebuild at 150 ms draws a different frame at {t} ms ({a} against {b})")
     if (r.builds(box_doc(PULSE, children=extra), "--state", rb, "--step-ms", 150, "--tick", 450) or 0) < 2:
         fail("rebuild: the `hidden` flip did build again (the check above would prove nothing)")
+    # In a column sized by itself the box's own conditional class builds the box alone again (#1604, UI-15).
+    own = box_doc(PULSE, extra={"class": {"$": "gone", "eq": 1, "then": "k"}})
+    own["classes"] = {"k": {"border_width": 0}}
+    own["root"].update(width="fill", height="fill")
+    for t in (450, 650):
+        a, b = (r.px(own, "--state", s, "--step-ms", 150, "--tick", t) for s in (rb, same))
+        if a != b:
+            fail(f"rebuild: the box built again alone at 150 ms draws a different frame at {t} ms ({a} against {b})")
+    if r.builds(own, "--state", rb, "--step-ms", 150, "--tick", 450) != 1:
+        fail("rebuild: the class flip built the screen again (the check above would prove nothing)")
     # A held look mid-move across a rebuild keeps moving from where it was drawn.
     look = [{"$": "on", "background_color": "danger", "duration": 400, "timing_function": "linear"}]
     moved = r.state("mv", [{"on": 0, "gone": 0}, {"on": 1, "gone": 0}, {"on": 1, "gone": 1}])

@@ -65,7 +65,7 @@ edit its entry in the same commit.
   - fade-through of picked content (`pick`, swap)
   - the clock every look runs on and `lumilang_look.inc`'s build hooks
 - `lumilang_look.inc` — `while` looks layered in list order and `on` motions; not a style class or the drag gesture.
-- `lumilang_virt.inc` — a container bound to a list realises only its viewport; not a static `each`.
+- `lumilang_virt.inc` — what is built after the screen: a list's viewport, and a gate (a subtree its own condition builds or removes); not a static `each`.
 - `lumilang_build.inc` — mixed: split pending
   - one widget per node: children, `each`, `repeat`
   - size, `at` and cell placement

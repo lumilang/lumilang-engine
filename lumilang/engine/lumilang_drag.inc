@@ -28,6 +28,8 @@ typedef struct {
     double      emitted[2];
 } drag_live_t;
 static drag_live_t s_drag;
+
+static lv_obj_t *drag_obj(void) { return s_drag.obj; }
 /* A press on tap-only `tap` over `target`'s drawn area: `tap`'s press events reach `target`'s drag as a container's child's reach
  * it by bubbling, and the drag's claim silences `tap`'s click and hold (press_answer). @req UI-57 */
 static struct { lv_obj_t *tap, *target; } s_ho;

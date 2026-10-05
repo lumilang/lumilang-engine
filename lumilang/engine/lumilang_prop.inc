@@ -266,16 +266,16 @@ static bool expr_reads(const ctx_t *c, lumiv_t v)
  * value out of the state; a second traversal mirroring build() would have to
  * agree with it forever, and this cannot drift because build() populates it.
  *
- * A VALUE entry can be patched. A COND entry cannot - a different answer means
- * a different tree - so every COND is re-resolved FIRST and any movement forces
- * the full rebuild with nothing touched. @req DEV-3 */
+ * A COND entry cannot be patched - a different answer is a different tree - so
+ * every COND is re-resolved FIRST: a moved one builds its gate again, or the
+ * screen. @req DEV-3 @req UI-15 */
 
 /* Heap, sized to the screen as its build records it and freed with it. A cap
  * or a failed grow turns the whole build's recording off rather than
  * truncating (a partial table would leave widgets stale): the screen rebuilds
- * on each state change and a drag on it repaints only on release. 256 keeps
- * follow_period_of()'s uint8_t index whole; lumilangcheck's FAST_PATCH_ENTRIES
- * matches it (test_lumilangcheck.mjs). @req UI-57 */
+ * on each state change and a drag on it repaints only on release. It caps the
+ * entries live on the screen, every gate's counted; lumilangcheck's
+ * FAST_PATCH_ENTRIES matches it (test_lumilangcheck.mjs). @req UI-57 */
 #define LUMILANG_FAST_ENTRIES 256
 #define LUMILANG_FAST_GROW    16
 
@@ -314,10 +314,15 @@ typedef enum {
  * @req DEV-3 */
 #define LUMIP_BUILT_AS 1u
 #define LUMIP_SNAP     2u   /* `motion: {"kind": "none"}` - this value never eases */
+#define LUMIP_GATED    4u   /* a COND anchoring a gate (`gate`): its subtree's entries are the gate's, @req UI-15 */
+#define LUMIP_DIRTY    8u   /* a gate whose COND moved: the patch pass builds it again */
 
 /* Twelve bytes on the target, held there by the CAP-3 ratchet. */
 typedef struct {
-    lv_obj_t    *obj;    /* NULL for a COND on a node that was not built */
+    union {
+        lv_obj_t *obj;           /* unused by a COND */
+        struct gate_s *gate;     /* LUMIP_GATED's */
+    };
     uint16_t     binding;
     uint8_t      kind;
     uint8_t      flags;
@@ -398,12 +403,65 @@ static void anim_run(void *var, lv_anim_exec_xcb_t cb, int32_t from, int32_t to,
     lv_anim_start(&a);
 }
 
+/* What builds a node again outside the recursion that first built it: a list's item, a gate. @req UI-15 */
+typedef struct {
+    uint16_t node, fs;     /* the node, and the scope it is read in */
+    uint8_t flow, depth;   /* its parent's flow; build()'s depth at it */
+    bool hug_w, hug_h;
+} later_t;
+
+/* A subtree its conditions build or remove alone (#1604): what builds it again and the entries it recorded, but
+ * the COND anchoring it in its parent's table; 20 B on the target. @req UI-15 */
+#define GATE_FLOW   3u    /* bits: its parent's flow_t */
+#define GATE_HUG_W  4u
+#define GATE_HUG_H  8u
+#define GATE_DRAG   16u   /* inside a `drag` node */
+#define GATE_UP     32u   /* built: `obj` is its root, else the parent it is built into */
+#define GATE_SCOPED 64u   /* a scope per entry follows `e` */
+typedef struct gate_s {
+    lv_obj_t *obj;
+    uint16_t node, fs;    /* the node, and the scope it is read in */
+    uint16_t base;        /* the parent's children before it that no gate builds */
+    uint16_t n, nodes;    /* entries; widgets its build counted */
+    int16_t route_gap;
+    uint8_t depth, bits;
+    lumip_entry_t e[];
+} gate_t;
+
+static lv_obj_t *gate_parent(const gate_t *g) { return g->bits & GATE_UP ? lv_obj_get_parent(g->obj) : g->obj; }
+static uint16_t *gate_scope(gate_t *g) { return g->bits & GATE_SCOPED ? (uint16_t *) (g->e + g->n) : NULL; }
+static bool lumip_gated(const lumip_entry_t *e) { return e->flags & LUMIP_GATED; }
+
+/* The table being recorded into: the screen's, or a gate's while it builds. */
 static lumip_entry_t *s_fp;
 static int  s_n_fp, s_cap_fp;
 /* The scope each entry reads in, beside `s_fp`; only a document with scopes has one. @req UI-58 */
 static uint16_t *s_lumip_scope;
+static int s_n_cond;     /* COND entries in s_fp not yet inside a gate */
+static int s_lumip_live;    /* entries on the screen, every gate's included */
 
-static uint16_t lumip_scope_of(const lumip_entry_t *e) { return s_lumip_scope ? s_lumip_scope[e - s_fp] : 0; }
+/* The table a pass walks, for lumip_scope_of(). */
+static const lumip_entry_t *s_walk_e;
+static const uint16_t *s_walk_scope;
+
+static uint16_t lumip_scope_of(const lumip_entry_t *e) { return s_walk_scope ? s_walk_scope[e - s_walk_e] : 0; }
+
+typedef struct { const lumip_entry_t *e; const uint16_t *scope; } lumip_walk_t;
+
+/* `t` the table lumip_scope_of() reads until lumip_walk_end() puts the one before back. */
+static lumip_walk_t lumip_walk(const lumip_entry_t *t, const uint16_t *scope)
+{
+    lumip_walk_t was = { s_walk_e, s_walk_scope };
+    s_walk_e = t;
+    s_walk_scope = scope;
+    return was;
+}
+
+static void lumip_walk_end(lumip_walk_t was)
+{
+    s_walk_e = was.e;
+    s_walk_scope = was.scope;
+}
 
 /* One slot per eased binding per `repeat` instance, heap-allocated as a build
  * tracks it so a document without `ease` pays nothing; past LUMILANG_EASE_SLOTS
@@ -423,6 +481,7 @@ static uint8_t s_n_ease;
 /* A sheet's handles index another document: its build must not touch the screen's slots. */
 enum { EASE_READ, EASE_TRACK, EASE_OFF, EASE_FRAME };
 static uint8_t s_ease_mode;
+static bool s_ease_missed;   /* an eased binding a build could not track */
 /* A patch for a value the device wrote itself (a drag, a `set`): what it moves lands now, past any role. @req UI-57 */
 static bool s_local_pass;
 /* ... and past an `ease` too when a finger writes it; a tap's `set` is timed by the `ease` it names. */
@@ -494,10 +553,30 @@ static bool lumip_kind_scoped(lumip_kind_t k)
         || k == LUMIP_COND || k == LUMIP_VERB || k == LUMIP_TINT || k == LUMIP_PICK;
 }
 
+/* The gate block being recorded into (gate_swap()): its `n` holds the capacity, its scopes follow it. Blocks are
+ * many and open at once while they build, so they grow by little. */
+#define GATE_GROW 4
+static gate_t *s_rec;
+
+/* A recording gate block grown; its scopes moved up past the new capacity. */
+static bool gate_grow(int cap)
+{
+    gate_t *g = lumilang_realloc(s_rec, sizeof *g + (size_t) cap * (sizeof *g->e + sizeof *s_lumip_scope));
+    if (!g) return false;
+    uint16_t *sc = (uint16_t *) (g->e + cap);
+    memmove(sc, g->e + s_cap_fp, (size_t) s_cap_fp * sizeof *sc);
+    memset(sc + s_cap_fp, 0, (size_t) (cap - s_cap_fp) * sizeof *sc);
+    s_rec = g;
+    s_fp = g->e;
+    s_lumip_scope = sc;
+    s_cap_fp = g->n = (uint16_t) cap;
+    return true;
+}
+
 /* Moves every entry, an animation's var: only a recording build, after lumip_anims_stop(). */
 static bool lumip_grow(void)
 {
-    if (s_cap_fp >= LUMILANG_FAST_ENTRIES) return false;
+    if (s_rec) return gate_grow(s_cap_fp + GATE_GROW);
     int cap = s_cap_fp + LUMILANG_FAST_GROW;
     uint16_t *sc = s_lumip_scope ? lumilang_realloc(s_lumip_scope, (size_t) cap * sizeof *sc) : NULL;
     if (s_lumip_scope && !sc) return false;
@@ -517,10 +596,15 @@ static bool lumip_scoped(void)
     return s_lumip_scope != NULL;
 }
 
+static void lumip_drop(lumip_entry_t *t, int n);
+
 /* The built screen keeps what it recorded and no slack; a refused recording keeps nothing. */
 static void lumip_fit(void)
 {
-    if (s_lumip_unpatchable) s_n_fp = 0;
+    if (s_lumip_unpatchable) {
+        lumip_drop(s_fp, s_n_fp);
+        s_n_fp = 0;
+    }
     if (s_n_fp == s_cap_fp) return;
     lumip_entry_t *fit = s_n_fp ? lumilang_trim(s_fp, (size_t) s_n_fp * sizeof *fit) : NULL;
     if (s_n_fp && !fit) return;
@@ -547,9 +631,9 @@ static lumip_entry_t *lumip_add(ctx_t *c, lv_obj_t *o, lumiv_t binding, lumip_ki
         lumip_stop_recording();
         return NULL;
     }
-    if ((s_n_fp == s_cap_fp && !lumip_grow()) || (binding.s && !lumip_scoped())) {
+    if (s_lumip_live >= LUMILANG_FAST_ENTRIES || (s_n_fp == s_cap_fp && !lumip_grow()) || (binding.s && !lumip_scoped())) {
         LUMILOG(W, 52, "no room to record past %d bound properties (the cap, or no heap): this document rebuilds",
-             s_n_fp);
+             s_lumip_live);
         lumip_stop_recording();
         return NULL;
     }
@@ -560,6 +644,8 @@ static lumip_entry_t *lumip_add(ctx_t *c, lv_obj_t *o, lumiv_t binding, lumip_ki
     e->binding = binding.h;
     e->kind = (uint8_t) kind;
     e->flags = built_as ? LUMIP_BUILT_AS : 0;
+    s_lumip_live++;
+    s_n_cond += kind == LUMIP_COND;
     if (scoped && lumip_kind_scoped(kind))
         e->anim_target = lumip_repeat_pack(c->repeat_i, c->repeat_total, c->repeat_binding.h);
     return e;

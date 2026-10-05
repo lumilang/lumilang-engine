@@ -158,24 +158,37 @@ static bool local_due(const local_t *l, uint32_t now)
     return !l->held && l->moved && now - l->wrote >= LUMILANG_SETTLE_MS;
 }
 
-/* Redraw what local state moved: the patch pass, or - when the screen cannot
- * be patched and no finger is down - a rebuild, deferred out of the event.
- * A finger's value snaps (an eased value restarting its sweep on every move
- * trails the finger); a tap's `set` lands past any role but keeps its `ease`. */
-static void local_repaint(bool live, bool finger)
+/* The patch pass over what local state moved; a gate built in place only with `flips`. */
+static bool local_patch(bool finger, bool flips)
 {
-    if (!s_doc_owned || !s_tracked_scr || s_tracked_scr != lv_screen_active()) return;
     int moved = 0;
     s_local_pass = true;
     s_local_finger = finger;
-    bool patched = s_lumip_describes_screen && fast_patch(s_state_owned, &moved);
+    bool patched = s_lumip_describes_screen && fast_patch(s_state_owned, &moved, flips);
     s_local_pass = s_local_finger = false;
     if (patched) {
         if (moved) lv_obj_update_layout(s_tracked_scr);
         trig_restate(screen_ctx(0));
-        return;
     }
-    if (!live) lv_async_call(local_rebuild, NULL);
+    return patched;
+}
+
+/* Out of the event that wrote it: the gates the write flipped built in place, else the screen. */
+static void local_flip(void *unused)
+{
+    (void) unused;
+    if (s_doc_owned && s_tracked_scr && s_tracked_scr == lv_screen_active() && !local_patch(false, true))
+        local_rebuild(NULL);
+}
+
+/* Redraw what local state moved: the patch pass, a held finger's gates built
+ * in place, or the rest deferred out of the event. A finger's value snaps (an
+ * eased value restarting its sweep on every move trails the finger); a tap's
+ * `set` lands past any role but keeps its `ease`. @req UI-15 */
+static void local_repaint(bool live, bool finger)
+{
+    if (!s_doc_owned || !s_tracked_scr || s_tracked_scr != lv_screen_active()) return;
+    if (!local_patch(finger, live) && !live) lv_async_call(local_flip, NULL);
 }
 
 /* A released key waits on a server that has moved: the settle timer has work. */

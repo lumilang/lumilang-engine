@@ -833,6 +833,17 @@ static bool ease_feeds(const ease_slot_t *s, const lumip_entry_t *e)
     return e->binding == s->binding && here;
 }
 
+/* Every entry `s` feeds, in `t` and the gates under it, patched. */
+static void ease_feed(const ease_slot_t *s, lumip_entry_t *t, const uint16_t *scope, int n, ctx_t *c, int *moved)
+{
+    lumip_walk_t was = lumip_walk(t, scope);
+    for (lumip_entry_t *e = t; e < t + n; e++) {
+        if (lumip_gated(e)) ease_feed(s, e->gate->e, gate_scope(e->gate), e->gate->n, c, moved);
+        else if (ease_feeds(s, e)) patch_one(e, c, moved);
+    }
+    lumip_walk_end(was);
+}
+
 static void ease_exec_cb(void *var, int32_t p)
 {
     ease_slot_t *s = (ease_slot_t *) var;
@@ -844,8 +855,7 @@ static void ease_exec_cb(void *var, int32_t p)
     int moved = 0;
     uint8_t was = s_ease_mode;
     s_ease_mode = EASE_FRAME;
-    for (lumip_entry_t *e = s_fp; e < s_fp + s_n_fp; e++)
-        if (ease_feeds(s, e)) patch_one(e, &c, &moved);
+    ease_feed(s, s_fp, s_lumip_scope, s_n_fp, &c, &moved);
     s_ease_mode = was;
 }
 
@@ -862,14 +872,209 @@ static bool verb_unchanged(lv_obj_t *o, lumiv_t v)
     return false;
 }
 
+/* A structural entry read again: whether the widgets it was built into still say it. */
+static bool entry_holds(const lumip_entry_t *e, ctx_t *c)
+{
+    lumiv_t binding = lumiv_at_scope(s_doc_owned, e->binding, lumip_scope_of(e));
+    c->fs = lumiv_scope(binding);
+    if (e->kind == LUMIP_COND) return entry_truthy(e, c, binding) == !!(e->flags & LUMIP_BUILT_AS);
+    if (e->kind == LUMIP_VERB) return verb_unchanged(e->obj, entry_bound(e, c, binding));
+    /* If the text is not a string now, a rebuild would not make this label at
+     * all - and a patch cannot delete a widget it was told to write to. */
+    if (e->kind == LUMIP_TEXT_SUB) return lumiv_is_str(entry_bound(e, c, binding));
+    return true;
+}
+
+enum { LUMIPC_OK, LUMIPC_FLIP, LUMIPC_REBUILD };
+static int s_n_dirty;   /* gates lumip_check() marked LUMIP_DIRTY */
+
+/* Pass one: LUMIPC_FLIP when a COND of this table's own moved, LUMIPC_REBUILD when only a rebuild follows; dirty gates marked. */
+static int lumip_check(lumip_entry_t *t, const uint16_t *scope, int n, ctx_t *c)
+{
+    lumip_walk_t was = lumip_walk(t, scope);
+    int r = LUMIPC_OK;
+    for (lumip_entry_t *e = t; r == LUMIPC_OK && e < t + n; e++)
+        if (e->kind == LUMIP_COND && !lumip_gated(e) && !entry_holds(e, c)) r = LUMIPC_FLIP;
+    for (lumip_entry_t *e = t; r == LUMIPC_OK && e < t + n; e++) {
+        if (!lumip_gated(e)) {
+            if (e->kind != LUMIP_COND && !entry_holds(e, c)) r = LUMIPC_REBUILD;
+            continue;
+        }
+        int g = entry_holds(e, c) ? lumip_check(e->gate->e, gate_scope(e->gate), e->gate->n, c) : LUMIPC_FLIP;
+        e->flags = (uint8_t) (g == LUMIPC_FLIP ? e->flags | LUMIP_DIRTY : e->flags & ~LUMIP_DIRTY);
+        s_n_dirty += g == LUMIPC_FLIP;
+        if (g == LUMIPC_REBUILD) r = LUMIPC_REBUILD;
+    }
+    lumip_walk_end(was);
+    return r;
+}
+
+static lv_obj_t *drag_obj(void);
+
+/* A widget under `o` that a finger holds or whose event is running: removing it is a rebuild's call. */
+static bool held_within(lv_obj_t *o, const lv_obj_t *pressed)
+{
+    if (o == drag_obj() || o == pressed) return true;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++)
+        if (held_within(lv_obj_get_child(o, i), pressed)) return true;
+    return false;
+}
+
+static bool scrolls_within(lv_obj_t *o)
+{
+    if (lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE)) return true;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++)
+        if (scrolls_within(lv_obj_get_child(o, i))) return true;
+    return false;
+}
+
+static void let_go_within(lv_obj_t *o)
+{
+    trig_let_go(o);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) let_go_within(lv_obj_get_child(o, i));
+}
+
+/* The pool a hidden `g`'s subtree costs, as budget_check() charges a document, is free beside what is up. @req CAP-1 */
+static bool gate_fits(const gate_t *g)
+{
+    cost_ctx_t cc = { .t = s_scopes_owned, .fs = LUMIS_INDEX(g->fs) };
+    cost_ctx_init(&cc, lumiv_of(s_doc_owned, luminode_root(s_doc_owned)));
+    int nodes = 0;
+    size_t want = cost_walk(&cc, lumiv_at_scope(s_doc_owned, g->node, g->fs), &nodes) + LUMILANG_POOL_RESERVE;
+    lv_mem_monitor_t m;
+    lv_mem_monitor(&m);
+    return want <= m.free_size;
+}
+
+/* `g`'s widgets, entries and the picks and looks that name them let go of, as a screen build does; returns where it stood. */
+static int32_t gate_unbuild(lumip_entry_t *t, int i, gate_t *g)
+{
+    if (!(g->bits & GATE_UP)) return (int32_t) g->base + (int32_t) gate_built_before(t, i, g->obj);
+    int32_t at = lv_obj_get_index(g->obj);
+    s_n_keep = 0;
+    if (scrolls_within(g->obj)) collect_scroll(s_tracked_scr);   /* comes back where it was, as across a rebuild */
+    let_go_within(g->obj);
+    lumip_drop(g->e, g->n);
+    g->n = 0;
+    lv_obj_t *parent = gate_parent(g);
+    lv_obj_delete(g->obj);
+    g->obj = parent;
+    g->bits &= (uint8_t) ~(GATE_UP | GATE_SCOPED);
+    return at;
+}
+
+enum { GB_FAIL, GB_GATE, GB_UNPATCHABLE };
+
+/* `g`'s node, built against `state` into its parent while hidden (`obj`), into a table of its own: GB_GATE with
+ * its new `*anchor`, GB_UNPATCHABLE with only `*o` (a screen build would record no more), or GB_FAIL with nothing of it. */
+static int gate_build(const gate_t *g, lumiv_t state, lv_obj_t **o, lumip_entry_t *anchor, int *nodes)
+{
+    lumilang_report_t rep = {0};
+    ctx_t c = { .doc = s_doc_owned, .scopes = s_scopes_owned, .state = state, .names = s_names_owned,
+                .styles = lumiv_get(lumiv_of(s_doc_owned, luminode_root(s_doc_owned)), LUMIK_CLASSES), .rep = &rep,
+                .record = true, .route_gap = g->route_gap, .in_drag = (g->bits & GATE_DRAG) != 0 };
+    later_t at = { .node = g->node, .fs = g->fs, .flow = g->bits & GATE_FLOW, .depth = g->depth,
+                   .hug_w = (g->bits & GATE_HUG_W) != 0, .hug_h = (g->bits & GATE_HUG_H) != 0 };
+    classes_of(lv_display_get_horizontal_resolution(NULL), lv_display_get_vertical_resolution(NULL), c.active);
+    lumip_entry_t *was_fp = s_fp;
+    uint16_t *was_scope = s_lumip_scope;
+    int was_n = s_n_fp, was_cap = s_cap_fp, was_cond = s_n_cond;
+    s_fp = NULL;
+    s_lumip_scope = NULL;
+    s_n_fp = s_cap_fp = s_n_cond = 0;
+    unsigned mark = s_mem_refused;
+    s_ease_missed = false;
+    s_trig_building = true;   /* a swap it starts reads its base at the first frame, as in a screen build */
+    batch_begin();
+    *o = later_build(&c, &at, g->obj);
+    batch_end();
+    s_trig_building = false;
+    int st = s_rt || s_ease_missed || s_mem_refused != mark ? GB_FAIL : s_lumip_unpatchable ? GB_UNPATCHABLE : GB_GATE;
+    bool one = st == GB_GATE && s_n_fp == 1 && lumip_gated(&s_fp[0]);
+    if (one) *anchor = s_fp[0];
+    else lumip_drop(s_fp, s_n_fp);
+    if (st == GB_GATE && !one) st = GB_FAIL;
+    if (st == GB_FAIL && *o) lv_obj_delete(*o);
+    free(s_fp);
+    free(s_lumip_scope);
+    s_fp = was_fp;
+    s_lumip_scope = was_scope;
+    s_n_fp = was_n;
+    s_cap_fp = was_cap;
+    s_n_cond = was_cond;
+    s_lumip_unpatchable = false;
+    *nodes = rep.nodes;
+    return st;
+}
+
+/* Old subtree gone before the new is built (#47); a route's cached anchors, an untracked ease or a refusal leave it to a rebuild. @req UI-15 @req CAP-1 */
+static bool gate_flip(lumip_entry_t *t, int i, lumiv_t state, int *moved)
+{
+    gate_t *g = t[i].gate;
+    bool up = g->bits & GATE_UP;
+    if (s_rt || (up ? held_within(g->obj, lv_indev_get_active_obj()) : !gate_fits(g))) return false;
+    int was = g->nodes, nodes = 0;
+    int32_t at = gate_unbuild(t, i, g);
+    lv_obj_t *o = NULL;
+    lumip_entry_t anchor;
+    int st = gate_build(g, state, &o, &anchor, &nodes);
+    if (st == GB_FAIL) {
+        s_lumip_describes_screen = false;   /* the glass lacks what `g` held: the next change rebuilds */
+        s_n_keep = 0;
+        return false;
+    }
+    if (o) {
+        lv_obj_move_to_index(o, at);
+        box_child_placed(o, g->obj);
+    }
+    if (s_n_keep) {
+        lv_obj_update_layout(s_tracked_scr);
+        restore_scroll(s_tracked_scr);
+        s_n_keep = 0;
+    }
+    s_last_report.nodes += nodes - was;
+    (*moved)++;
+    if (st == GB_UNPATCHABLE) {   /* up as a rebuild draws it, and no longer patchable, as after one */
+        g->obj = o;
+        g->bits |= GATE_UP;
+        g->nodes = (uint16_t) nodes;
+        s_lumip_describes_screen = false;
+        return true;
+    }
+    anchor.gate->base = g->base;
+    lumip_drop(g->e, g->n);
+    free(g);
+    s_lumip_live--;   /* the anchor it replaces */
+    t[i] = anchor;
+    return true;
+}
+
+/* Pass two: what goes gives its pool back before `shows` builds what appears; false leaves the rest to a rebuild. */
+static bool lumip_patch(lumip_entry_t *t, const uint16_t *scope, int n, ctx_t *c, int *moved, bool shows)
+{
+    lumip_walk_t was = lumip_walk(t, scope);
+    bool ok = true;
+    for (int i = 0; ok && i < n; i++) {
+        lumip_entry_t *e = &t[i];
+        if (!lumip_gated(e)) {
+            if (!shows) patch_one(e, c, moved);
+        } else if (!(e->flags & LUMIP_DIRTY)) {
+            ok = lumip_patch(e->gate->e, gate_scope(e->gate), e->gate->n, c, moved, shows);
+        } else if (shows == !(e->gate->bits & GATE_UP)) {
+            ok = gate_flip(t, i, c->state, moved);
+        }
+    }
+    lumip_walk_end(was);
+    return ok;
+}
+
 /* Re-resolve what the last build read out of the state and move only what
- * moved. Returns false having changed NOTHING, so the caller can fall back with
- * the glass as it found it - which is why it is TWO PASSES.
- *
- * The previous value is read off the WIDGET, not kept in the entry: a second
- * copy can disagree, and a slider a finger has dragged has moved away from what
- * the state says - a rebuild would snap it back, so this does too. */
-static bool fast_patch(luminode_doc_t *state, int *moved)
+ * moved; a gate is built again only with `flips` (an event's own widget may be
+ * in it). A false first pass has changed NOTHING, so the caller can fall back
+ * with the glass as it found it. The previous value is read off the WIDGET: a
+ * slider a finger has dragged has moved away from what the state says, and a
+ * rebuild would snap it back, so this does too. */
+static bool fast_patch(luminode_doc_t *state, int *moved, bool flips)
 {
     /* The document is the RETAINED one, whose text the caller has just checked
      * is byte-identical. Two fields and not one, which is what makes `binding`
@@ -877,25 +1082,10 @@ static bool fast_patch(luminode_doc_t *state, int *moved)
     ctx_t c = { .doc = s_doc_owned, .scopes = s_scopes_owned,
                 .state = state ? lumiv_of(state, luminode_root(state)) : lumiv_none() };
     *moved = 0;
-
-    for (int i = 0; i < s_n_fp; i++) {
-        const lumip_entry_t *e = &s_fp[i];
-        lumiv_t binding = lumiv_at_scope(s_doc_owned, e->binding, lumip_scope_of(e));
-        c.fs = lumiv_scope(binding);
-        if (e->kind == LUMIP_COND) {
-            if (entry_truthy(e, &c, binding) != !!(e->flags & LUMIP_BUILT_AS)) return false;
-        } else if (e->kind == LUMIP_VERB) {
-            if (!verb_unchanged(e->obj, entry_bound(e, &c, binding))) return false;
-        } else if (e->kind == LUMIP_TEXT_SUB) {
-            /* If the text is not a string now, a rebuild would not make this
-             * label at all - and a patch cannot delete a widget it was told to
-             * write to. */
-            if (!lumiv_is_str(entry_bound(e, &c, binding))) return false;
-        }
-    }
-
-    for (int i = 0; i < s_n_fp; i++) patch_one(&s_fp[i], &c, moved);
-    return true;
+    s_n_dirty = 0;
+    return lumip_check(s_fp, s_lumip_scope, s_n_fp, &c) == LUMIPC_OK && (flips || !s_n_dirty)
+        && lumip_patch(s_fp, s_lumip_scope, s_n_fp, &c, moved, false)
+        && (!s_n_dirty || lumip_patch(s_fp, s_lumip_scope, s_n_fp, &c, moved, true));
 }
 
 /* Test-only introspection (UI-44 part 2) - see lumilang.h's own comment. */
@@ -973,7 +1163,7 @@ bool lumilang_line_flow_state(lv_obj_t *line, uint32_t *phase_ms, uint32_t *loop
 int lumilang_fast_debug(int *eases)
 {
     *eases = s_n_ease;
-    return s_lumip_describes_screen ? s_n_fp : -1;
+    return s_lumip_describes_screen ? s_lumip_live : -1;
 }
 
 /* Test-only (test_lumilang_algo): the tick the first running look's timeline started at, and whether a build is open; -1 with none. @req UI-66 */
@@ -1060,7 +1250,7 @@ static bool patch_screen(const char *state_json, lumilang_report_t *report)
         return true;
     }
     if (st || !state_json) local_on_server(st);
-    if (s_lumip_describes_screen && (st || !state_json) && fast_patch(st, &moved)) {
+    if (s_lumip_describes_screen && (st || !state_json) && fast_patch(st, &moved, true)) {
         luminode_free(s_state_owned);
         s_state_owned = st;
         trig_restate(screen_ctx(0));

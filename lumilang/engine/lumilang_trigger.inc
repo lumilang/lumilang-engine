@@ -303,6 +303,17 @@ static void trig_pick_turn(trig_mem_t *m, lv_obj_t *o, lumiv_t pick, bool now, u
     m->from_branch = glass;
 }
 
+/* `o` is going: its swaps go, and a pick's memory lets go of it as trig_begin() does, keeping its phase. */
+static void trig_let_go(const lv_obj_t *o)
+{
+    for (uint16_t i = s_n_trig; i-- > 0;) {
+        if (s_trig[i].obj != o) continue;
+        free(s_trig[i].swap_text);
+        s_trig[i] = s_trig[--s_n_trig];
+    }
+    for (uint16_t i = 0; i < s_n_trig_mem; i++) if (s_trig_mem[i].obj == o) s_trig_mem[i].obj = NULL;
+}
+
 /* A pick's memory, where its swaps are drawn: the screen's own label or image. */
 static trig_mem_t *trig_pick_mem(const ctx_t *c, lumiv_t node, bool swaps)
 {

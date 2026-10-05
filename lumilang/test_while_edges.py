@@ -134,19 +134,19 @@ def keypad_doc():
     return {"lumilang": 1, "id": "keys", "root": {"type": "col", "width": "fill", "height": "fill", "padding": "3mm",
                                                "gap": "1mm", "children": [
         {"type": "row", "width": "fill", "height": "6mm", "gap": "1mm", "children": [{"type": "repeat", "count": 3, "children": [key]}]},
-        {"type": "label", "text": "x", "hidden": {"$": "gone"}}]}}
+        {"type": "button", "text": {"$": "gone"}}]}}
 
 
 def check_keys(r):
     """Keys by instance: a key's motion carried across a rebuild lands on that key, not its siblings."""
-    rb = r.state("k-rb", [{"gone": 0}, {"gone": 1}])
-    same = r.state("k-same", [{"gone": 0}, {"gone": 0}])
+    rb = r.state("k-rb", [{"gone": "x"}, {"gone": 1}])   # a bound text turning into a number: no patch follows it
+    same = r.state("k-same", [{"gone": "x"}, {"gone": "x"}])
     a = r.png(keypad_doc(), "--state", rb, "--step-ms", 150, "--tap", "k_1@100", "--tick", 300)
     b = r.png(keypad_doc(), "--state", same, "--step-ms", 150, "--tap", "k_1@100", "--tick", 300)
     if not (a and b):
         return
     if (r.builds(keypad_doc(), "--state", rb, "--step-ms", 150, "--tick", 300) or 0) < 2:
-        fail("keys: the `hidden` flip did build again (the check would prove nothing)")
+        fail("keys: the text change did build the screen again (the check would prove nothing)")
     pa, pb = tw.read_png(a)[2], tw.read_png(b)[2]
     keys = [(30 + 41 * i, 30) for i in range(3)]
     got = [tuple(pa[y][x * 3:x * 3 + 3]) for x, y in keys]

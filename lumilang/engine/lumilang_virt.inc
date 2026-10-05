@@ -1,5 +1,5 @@
-/* A container bound to a list realises only what its viewport shows. A part of
- * lumilang.c. */
+/* What is built later than the screen: the items a list's viewport shows, and
+ * a subtree a condition builds or removes. A part of lumilang.c. */
 #ifndef LUMILANG_AMALGAMATION
 #error "lumilang_virt.inc is a part of lumilang.c, not a unit of its own"
 #endif
@@ -12,23 +12,21 @@
 typedef struct {
     lumilang_virt_t pub;
 
-    /* `classes` and `tmpl` are the DOCUMENT's, `arr` the STATE's. Handles, not
+    /* `classes` and `at.node` are the DOCUMENT's, `arr` the STATE's. Handles, not
       * pointers, because virt_build_item() re-runs build() at an arbitrary
       * index at an arbitrary later time - a freed document is a NULL `doc`. */
     const luminode_doc_t *doc;
     uint16_t styles;
-    uint16_t tmpl;               /* the each's one template child */
     lumiv_t state;
     lumiv_t arr;                    /* the bound array, in the state */
     struct names_s *names;
     bool active[N_CLASSES];
-    uint16_t fs;                  /* the component scope it was built in, UI-58: in padding */
+    /* The each's one template child, at the list's own depth (LUMILANG_MAX_DEPTH); a hugging list's
+     * items stretch as build() would (#1117). */
+    later_t at;
 
-    flow_t flow;
     bool wrap;
     bool keyed;                   /* the screen's list, not a sheet's: its items' looks carry across a rebuild */
-    uint8_t depth;                /* its items' build() depth: the list's own (LUMILANG_MAX_DEPTH) */
-    bool hug_w, hug_h;            /* the list hugs that axis: its items' stretch is built as build() would (#1117) */
     bool scroll_x;                /* which axis the container scrolls on */
     int max;
 
@@ -112,12 +110,30 @@ int lumilang_node_item(lv_obj_t *obj)
 static void virt_ctx(ctx_t *c, lumilang_virt_state_t *vt, int i)
 {
     *c = (ctx_t) { .doc = vt->doc, .styles = lumiv_of(vt->doc, vt->styles), .scopes = lumis_table_of(vt->doc),
-                   .fs = LUMIS_INDEX(vt->fs), .state = vt->state, .names = vt->names,
-                   .rep = &vt->rep_scratch, .hug_w = vt->hug_w, .hug_h = vt->hug_h,
-                   .depth = vt->depth };
+                   .fs = LUMIS_INDEX(vt->at.fs), .state = vt->state, .names = vt->names,
+                   .rep = &vt->rep_scratch, .hug_w = vt->at.hug_w, .hug_h = vt->at.hug_h,
+                   .depth = vt->at.depth };
     memcpy(c->active, vt->active, sizeof(c->active));
     c->scope = lumiv_at(vt->arr, (unsigned) i);
     c->scope_idx = i;
+}
+
+/* `at` built into `parent` as build() first would have, the rest of `c` the caller's. */
+static lv_obj_t *later_build(ctx_t *c, const later_t *at, lv_obj_t *parent)
+{
+    c->depth = at->depth;
+    c->hug_w = at->hug_w;
+    c->hug_h = at->hug_h;
+    lv_obj_t *root = build(c, parent, lumiv_at_scope(c->doc, at->node, at->fs), (flow_t) at->flow);
+    look_first_frames(lv_tick_get());   /* @req UI-66: its looks on before the frame that shows it */
+    look_stop();
+    return root;
+}
+
+static later_t later_of(const ctx_t *c, lumiv_t node, flow_t flow)
+{
+    return (later_t) { .node = node.h, .fs = node.s, .flow = (uint8_t) flow, .depth = c->depth,
+                       .hug_w = c->hug_w, .hug_h = c->hug_h };
 }
 
 /* `i` is the item's LOGICAL index, never the slot. */
@@ -126,10 +142,8 @@ static lv_obj_t *virt_build_item(lumilang_virt_state_t *vt, lv_obj_t *parent, in
     ctx_t c;
     virt_ctx(&c, vt, i);
     c.keyed = vt->keyed;
-    lv_obj_t *root = build(&c, parent, lumiv_at_scope(vt->doc, vt->tmpl, vt->fs), vt->flow);
+    lv_obj_t *root = later_build(&c, &vt->at, parent);
     if (root) mark_item(root, i);
-    look_first_frames(lv_tick_get());   /* @req UI-66: its looks on before the frame that shows it */
-    look_stop();
     return root;
 }
 
@@ -167,7 +181,7 @@ static lv_obj_t *virt_template(lumilang_virt_state_t *vt, lv_obj_t *holder)
     virt_ctx(&c, vt, 0);
     c.template_mode = true;
     batch_begin();
-    lv_obj_t *item = build(&c, holder, lumiv_at_scope(vt->doc, vt->tmpl, vt->fs), vt->flow);
+    lv_obj_t *item = build(&c, holder, lumiv_at_scope(vt->doc, vt->at.node, vt->at.fs), (flow_t) vt->at.flow);
     batch_end();
     return item;
 }
@@ -220,7 +234,7 @@ static void virt_measure(lv_obj_t *o, lumilang_virt_state_t *vt)
     vt->tmpl_root = item;
     lv_obj_update_layout(vt->holder);
 
-    bool row = vt->flow == FLOW_ROW;
+    bool row = vt->at.flow == FLOW_ROW;
     int32_t item_main, item_cross;
     virt_item_size(item, row, &item_main, &item_cross);
     int32_t gap = lv_obj_get_style_pad_row(o, LV_PART_MAIN);
@@ -388,3 +402,209 @@ static void settle_virt(void)
     }
 }
 
+/* ------------------------------------------------------------------ gates -- */
+/* A subtree holding a COND no gate below took is a gate, unless it is the root or sits in a grid, repeat, arc or box its children size. @req UI-15 */
+typedef struct { int at, conds, nodes; uint32_t kids; gate_t *prev; bool swapped; } gate_mark_t;
+
+/* The screen's table (or a gate build's) while the first gate below it records into a block of its own. */
+static lumip_entry_t *s_top_fp;
+static uint16_t *s_top_scope;
+static int s_top_cap;
+
+static bool sized_alone(const lv_obj_t *o)
+{
+    return lv_obj_get_style_width(o, LV_PART_MAIN) != LV_SIZE_CONTENT && lv_obj_get_style_height(o, LV_PART_MAIN) != LV_SIZE_CONTENT
+        && lv_obj_get_style_min_width(o, LV_PART_MAIN) != LV_SIZE_CONTENT && lv_obj_get_style_min_height(o, LV_PART_MAIN) != LV_SIZE_CONTENT;
+}
+
+static bool gate_open(const ctx_t *c, lv_obj_t *parent, flow_t pflow, gate_mark_t *m)
+{
+    if (!c->record || s_lumip_unpatchable || c->in_repeat || !c->depth || !sized_alone(parent)
+        || (pflow != FLOW_NONE && pflow != FLOW_ROW && pflow != FLOW_COL)) return false;
+    *m = (gate_mark_t) { s_n_fp, s_n_cond, c->rep->nodes, lv_obj_get_child_count(parent), NULL, false };
+    return true;
+}
+
+static gate_mark_t *s_mark;   /* build()'s for the node build_node() is building */
+
+/* Whether a child under `node` has a `hidden` or a `class` that can be a condition: one its CONDs may come from. */
+static bool conds_below(lumiv_t node)
+{
+    LUMIV_FOREACH(k, lumiv_get(node, LUMIK_CHILDREN)) {
+        lumiv_t cls = lumiv_get(k, LUMIK_CLASS);
+        if (lumiv_is_obj(lumiv_get(k, LUMIK_HIDDEN)) || (lumiv_ok(cls) && !lumiv_is_str(cls)) || conds_below(k)) return true;
+    }
+    return false;
+}
+
+/* A node that recorded a COND of its own, or that is `flat` (its children's CONDs are its own) with a condition below,
+ * records its children into a gate block, so a gate's entries are never held twice; one that ends no gate hands them back. */
+static void gate_swap(lumiv_t node, bool flat)
+{
+    gate_mark_t *m = s_mark;
+    if (!m || m->swapped || s_lumip_unpatchable || (s_n_cond == m->conds && !(flat && conds_below(node)))) return;
+    int own = s_n_fp - m->at, cap = own + GATE_GROW;
+    gate_t *g = lumilang_malloc(sizeof *g + (size_t) cap * (sizeof *g->e + sizeof *s_lumip_scope));
+    if (!g) return;   /* counted: the build is refused */
+    uint16_t *sc = (uint16_t *) (g->e + cap);
+    if (own) memcpy(g->e, s_fp + m->at, (size_t) own * sizeof *g->e);
+    for (int i = 0; i < cap; i++) sc[i] = s_lumip_scope && i < own ? s_lumip_scope[m->at + i] : 0;
+    if (!s_rec) {
+        s_top_fp = s_fp;
+        s_top_scope = s_lumip_scope;
+        s_top_cap = s_cap_fp;
+    }
+    g->n = (uint16_t) cap;
+    m->prev = s_rec;   /* now, not at gate_open(): the node's own entries may have moved the block since */
+    m->swapped = true;
+    s_rec = g;
+    s_fp = g->e;
+    s_lumip_scope = sc;
+    s_n_fp = own;
+    s_cap_fp = cap;
+}
+
+/* The table recording goes back to once `m`'s block is closed: its parent gate's block, else the top one. */
+static gate_t *gate_unswap(const gate_mark_t *m, int *n)
+{
+    gate_t *g = s_rec;
+    *n = s_n_fp;
+    s_rec = m->prev;
+    s_fp = s_rec ? s_rec->e : s_top_fp;
+    s_cap_fp = s_rec ? s_rec->n : s_top_cap;
+    s_lumip_scope = s_rec ? (uint16_t *) (s_rec->e + s_cap_fp) : s_top_scope;
+    s_n_fp = m->at;
+    return g;
+}
+
+/* A block that is no gate: its `n` entries appended to the table recording resumed in, as if never apart. */
+static void gate_hand_back(gate_t *g, int n)
+{
+    uint16_t *sc = (uint16_t *) (g->e + g->n);
+    bool scoped = false;
+    for (int i = 0; i < n; i++) scoped |= sc[i] != 0;
+    if (!n) {
+        free(g);
+        return;
+    }
+    while (s_n_fp + n > s_cap_fp && lumip_grow()) {}
+    if (s_n_fp + n > s_cap_fp || (scoped && !lumip_scoped())) {
+        lumip_drop(g->e, n);
+        lumip_stop_recording();   /* no room: the document rebuilds, as a full table does */
+    } else {
+        memcpy(s_fp + s_n_fp, g->e, (size_t) n * sizeof *g->e);
+        if (s_lumip_scope) memcpy(s_lumip_scope + s_n_fp, sc, (size_t) n * sizeof *sc);
+        s_n_fp += n;
+    }
+    free(g);
+}
+
+/* `g`'s own `n` entries, the anchor `a` taken out, the scopes kept beside them only when one is set, no slack. */
+static gate_t *gate_fit(gate_t *g, int n, int a, lumip_entry_t *anchor, uint16_t *anchor_scope)
+{
+    uint16_t *sc = (uint16_t *) (g->e + g->n);
+    *anchor = g->e[a];
+    *anchor_scope = sc[a];
+    memmove(g->e + a, g->e + a + 1, (size_t) (n - a - 1) * sizeof *g->e);
+    memmove(sc + a, sc + a + 1, (size_t) (n - a - 1) * sizeof *sc);
+    n--;
+    bool scoped = false;
+    for (int i = 0; i < n; i++) scoped |= sc[i] != 0;
+    if (scoped) memmove(g->e + n, sc, (size_t) n * sizeof *sc);
+    gate_t *t = lumilang_trim(g, sizeof *g + (size_t) n * sizeof *g->e + (scoped ? (size_t) n * sizeof *sc : 0));
+    if (t) g = t;
+    g->n = (uint16_t) n;
+    g->bits = scoped ? GATE_SCOPED : 0;
+    return g;
+}
+
+/* Gates in `t` built into `parent`: the siblings before one, as entries precede it. */
+static uint32_t gate_built_before(const lumip_entry_t *t, int n, const lv_obj_t *parent)
+{
+    uint32_t k = 0;
+    for (const lumip_entry_t *e = t; e < t + n; e++) k += lumip_gated(e) && (e->gate->bits & GATE_UP) && gate_parent(e->gate) == parent;
+    return k;
+}
+
+/* The entries [`from`, `to`) of the table but `skip`, into `e` and (when there are scopes) after it. */
+static void gate_take(lumip_entry_t *e, uint16_t *scope, int from, int to, int skip)
+{
+    for (int i = from, k = 0; i < to; i++) {
+        if (i == skip) continue;
+        if (scope) scope[k] = s_lumip_scope[i];
+        e[k++] = s_fp[i];
+    }
+}
+
+static void gate_head(const ctx_t *c, const gate_mark_t *m, gate_t *g, lv_obj_t *parent, lumiv_t node, flow_t pflow, lv_obj_t *o)
+{
+    g->obj = o ? o : parent;
+    g->node = node.h;
+    g->fs = node.s;
+    g->base = (uint16_t) (m->kids - gate_built_before(s_fp, m->at, parent));
+    g->nodes = (uint16_t) (c->rep->nodes - m->nodes);
+    g->route_gap = (int16_t) c->route_gap;
+    g->depth = c->depth;
+    g->bits |= (uint8_t) (pflow | (c->hug_w ? GATE_HUG_W : 0) | (c->hug_h ? GATE_HUG_H : 0) | (c->in_drag ? GATE_DRAG : 0) | (o ? GATE_UP : 0));
+}
+
+static void gate_anchor(const gate_mark_t *m, gate_t *g, lumip_entry_t anchor, uint16_t anchor_scope)
+{
+    anchor.gate = g;
+    anchor.flags |= LUMIP_GATED;
+    s_fp[m->at] = anchor;
+    if (s_lumip_scope) s_lumip_scope[m->at] = anchor_scope;
+    s_n_fp = m->at + 1;
+    s_n_cond = m->conds;
+}
+
+/* After build() of `node`: what it recorded becomes a gate when a COND no gate below took is among it. */
+static void gate_close_swapped(const ctx_t *c, const gate_mark_t *m, lv_obj_t *parent, lumiv_t node, flow_t pflow, lv_obj_t *o)
+{
+    int n, a = 0;
+    gate_t *g = gate_unswap(m, &n);
+    if (s_lumip_unpatchable) {   /* a refused recording keeps nothing */
+        lumip_drop(g->e, n);
+        free(g);
+        s_n_cond = m->conds;
+        return;
+    }
+    if (s_n_cond == m->conds) {   /* no gate: its entries back where they would have been */
+        gate_hand_back(g, n);
+        return;
+    }
+    while (g->e[a].kind != LUMIP_COND || lumip_gated(&g->e[a])) a++;   /* the anchor: a COND no gate below took */
+    bool scoped = ((uint16_t *) (g->e + g->n))[a] != 0;
+    if ((s_n_fp == s_cap_fp && !lumip_grow()) || (scoped && !lumip_scoped())) {   /* no slot for the anchor, or its scope */
+        lumip_drop(g->e, n);
+        free(g);
+        lumip_stop_recording();
+        return;
+    }
+    lumip_entry_t anchor;
+    uint16_t anchor_scope;
+    g = gate_fit(g, n, a, &anchor, &anchor_scope);
+    gate_head(c, m, g, parent, node, pflow, o);
+    gate_anchor(m, g, anchor, anchor_scope);
+}
+
+static void gate_close(const ctx_t *c, const gate_mark_t *m, lv_obj_t *parent, lumiv_t node, flow_t pflow, lv_obj_t *o)
+{
+    if (m->swapped) {
+        gate_close_swapped(c, m, parent, node, pflow, o);
+        return;
+    }
+    if (s_n_cond == m->conds || s_lumip_unpatchable) return;
+    int a = m->at;
+    while (s_fp[a].kind != LUMIP_COND || lumip_gated(&s_fp[a])) a++;   /* the anchor: a COND no gate below took */
+    int n = s_n_fp - m->at - 1;
+    size_t scope = s_lumip_scope ? (size_t) n * sizeof *s_lumip_scope : 0;
+    gate_t *g = lumilang_malloc(sizeof *g + (size_t) n * sizeof *g->e + scope);
+    if (!g) return;   /* counted: the build is refused */
+    *g = (gate_t) { .n = (uint16_t) n, .bits = scope ? GATE_SCOPED : 0 };
+    gate_head(c, m, g, parent, node, pflow, o);
+    lumip_entry_t anchor = s_fp[a];
+    uint16_t anchor_scope = s_lumip_scope ? s_lumip_scope[a] : 0;
+    gate_take(g->e, gate_scope(g), m->at, s_n_fp, a);
+    gate_anchor(m, g, anchor, anchor_scope);
+}
