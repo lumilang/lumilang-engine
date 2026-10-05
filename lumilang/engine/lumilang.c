@@ -181,13 +181,6 @@ static esp_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
 
     p->pool_bytes = cost_doc(doc, p->scopes, &p->node_count);
     p->depth = s_cost_most;
-    p->all_pages_bytes = p->pool_bytes;
-    p->all_pages_nodes = p->node_count;
-    if (s_cost_paged) {
-        s_cost_summed = true;
-        p->all_pages_bytes = cost_doc(doc, p->scopes, &p->all_pages_nodes);
-        s_cost_summed = false;
-    }
     if (s_cost_deep) {
         LUMILOG(E, 108, "refusing the document: its widgets nest more than %d deep. "
                      "Nothing was drawn and the screen that is up stays up.",

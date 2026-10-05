@@ -268,8 +268,8 @@ static bool page_n(const char *s, const char *end, long *out)
     return digits && spaces(s, end) == end;
 }
 
-/* A page was charged its dearest; with s_cost_summed every page is charged, as if none were one. @req CAP-1 */
-static bool s_cost_paged, s_cost_summed;
+/* While set, every page is charged, as if none were one. @req CAP-1 */
+static bool s_cost_summed;
 
 /* The `hidden` expr text of a node that may be a page: no `when`, not a repeat. */
 static lumiv_t page_expr(lumiv_t node)
@@ -336,7 +336,6 @@ static size_t cost_pages(const cost_ctx_t *cc, lumiv_t kids, const page_t *pg, s
         if (bytes > most) most = bytes;
         if (n > most_n) most_n = n;
     }
-    s_cost_paged = s_cost_paged || distinct;
     *nodes += distinct ? most_n : sum_n;
     return distinct ? most : sum;
 }
@@ -404,7 +403,6 @@ static size_t cost_doc(lumiv_t doc, const lumilang_scopes_t *t, int *nodes)
 {
     *nodes = 0;
     s_cost_deep = false;
-    s_cost_paged = false;
     s_cost_most = 0;
     cost_ctx_t cc = { .t = t };
     cost_ctx_init(&cc, doc);
@@ -473,8 +471,8 @@ typedef struct {
     luminode_doc_t *doc, *state;
     names_t     *names;         /* the ids, notes and verbs the widgets keep */
     struct lumilang_scopes_s *scopes;   /* its scopes: the document's, then its instances'. @req UI-58 */
-    size_t pool_bytes, all_pages_bytes;   /* charged a page per KEY; charged every page */
-    int node_count, all_pages_nodes;
+    size_t pool_bytes;
+    int node_count;
     int depth;                  /* the widget levels cost_walk() counted, at most LUMILANG_MAX_DEPTH */
     uint64_t doc_fingerprint;
     size_t doc_len;
@@ -579,8 +577,9 @@ static esp_err_t budget_check(const parsed_t *p)
         return ESP_ERR_NO_MEM;
     }
     s_page_refused = false;
-    s_all_pages_bytes = p->all_pages_bytes;
-    s_all_pages_nodes = p->all_pages_nodes;
+    s_cost_summed = true;
+    s_all_pages_bytes = cost_doc(lumiv_of(p->doc, luminode_root(p->doc)), p->scopes, &s_all_pages_nodes);
+    s_cost_summed = false;
     s_all_pages_fit = s_all_pages_bytes + LUMILANG_POOL_RESERVE <= m.free_size && s_all_pages_nodes <= lumilang_max_nodes();
     if (evicted) {
         LUMILOG(I, 16, "eviction freed enough pool for the %d-node document: "
