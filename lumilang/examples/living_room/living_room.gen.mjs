@@ -3,8 +3,6 @@
  * State (the keys a Home Assistant light and cover would bind): lamp1..lamp3 are 1 (on) or 0 (off); blind_w (window) and blind_d (door)
  * are the percent closed, 0 open to 100 shut. A tap on a lamp reports `light.toggle` for its id; a drag on a blind reports `cover.set`.
  * The picture is 100 x 100 stage units, so it scales to any panel; the lamps' 8 mm touch boxes and the blinds' drag boxes are the controls.
- * Time of day comes from the panel's own clock, the global g.time.hour: a few existing shapes change class, nothing is swapped;
- * the sun on the floor follows the blinds.
  * Pure ES2020: no clock, randomness, file or environment, the same bytes on every call. */
 
 // Tunable layout: where the two blinds' openings are, and the three lamps (x, and the top of the cage), in stage units.
@@ -19,12 +17,6 @@ const CASES = {
   open: { lamp1: 0, lamp2: 0, lamp3: 0, blind_w: 0, blind_d: 0 },
   shut: { lamp1: 1, lamp2: 1, lamp3: 1, blind_w: 100, blind_d: 100 },
 };
-
-// The panel's clock: g.time.hour, default 13 (what a panel shows before its clock has synced). `slot` is the group's binding, computed once.
-const GLOBALS = { "g.time.hour": 13 };
-const SLOT = "floor((g.time.hour + 19) % 24 / 6)"; // 0 morning 5-10, 1 day 11-16, 2 evening 17-22, 3 night 23-4
-// A class list that adds `cls` while the slot compares so: later entries win on what they name.
-const bySlot = (base, ...picks) => [base, ...picks.map(([cmp, n, cls]) => ({ $: "slot", [cmp]: n, then: cls }))];
 
 export const id = "living_room";
 export const title = "Living room";
@@ -41,7 +33,7 @@ const blob = (cls, cx, cy, w, h, extra) => ({ type: "box", class: cls, at: [r2(c
 // A class that depends on a lamp: `on` while it is 1, `off` otherwise.
 const lit = (key, on, off) => [{ $: key, eq: 1, then: on, else: off }];
 
-// ---- the room: ceiling, walls, floor, what lies on the floor, and the sun on it ----
+// ---- the room: ceiling, walls, floor ----
 function shell(S) {
   S.push(rect("ceiling", 0, 0, 100, 8));
   S.push(rect("wall", 0, 7, 100, 56));
@@ -49,20 +41,13 @@ function shell(S) {
   S.push(poly("wall_side", [[0, 6], [4.5, 7], [4.5, 56], [0, 58]]));
   S.push(poly("floor", [[0, 55], [82, 55], [100, 72], [100, 100], [0, 100]]));
   S.push(line("skirting", [[4.5, 55.3], [82, 55.3]]));
-  // a zigzag rug under the sofa corner, and a mat in front of the glazed door: surfaces the sun shows on in every theme
-  S.push(poly("rug", [[0, 54], [24, 54], [30, 77], [0, 77]]));
-  for (let x = 2; x < 26; x += 5) S.push(poly("rug_mark", [[x, 74], [x + 2.5, 70], [x + 5, 74]]));
-  S.push(poly("rug", [[DOOR.x0 - 1, 55.6], [DOOR.x1 + 1, 55.6], [DOOR.x1 + 3, 66], [DOOR.x0 - 3, 66]]));
-  // Paint order: light on the floor after the rugs, before anything standing on them, or it covers the furniture.
-  S.push(beam(WINDOW, "blind_w", 55.5, 20));
-  S.push(beam(DOOR, "blind_d", 55.5, 10));
 }
 
 // ---- the window: frame, glass with a garden, a row of plants on the sill, a radiator below ----
 function windowWithPlants(S) {
   const W = WINDOW, mid = r2((W.x0 + W.x1) / 2);
   S.push(rect("frame", W.x0 - 1, W.y0 - 1.6, W.x1 + 1, W.y1 + 1.2));
-  S.push(rect(SKY, W.x0, W.y0, W.x1, W.y1));
+  S.push(rect("glass", W.x0, W.y0, W.x1, W.y1));
   S.push(poly("garden", [[W.x0, 31], [16, 28], [22, 30], [27, 27.5], [W.x1, 29], [W.x1, W.y1], [W.x0, W.y1]]));
   S.push(line("mullion", [[mid, W.y0], [mid, W.y1]]));
   // [x, leaf height] per plant; the pots alternate in two colours.
@@ -74,9 +59,6 @@ function windowWithPlants(S) {
   S.push(rect("radiator", 16, 42.2, 31, 49.6));
   for (let x = 17.5; x < 31; x += 1.5) S.push(line("rad_rib", [[r2(x), 42.8], [r2(x), 49]]));
 }
-
-// The sky through the glass: blue by day, warm at dusk, dusky at night.
-const SKY = bySlot("glass", ["eq", 2, "glass_dusk"], ["eq", 3, "glass_night"]);
 
 // ---- wall furniture between the two openings: a clock and a mirror ----
 function clockAndMirror(S) {
@@ -90,7 +72,7 @@ function clockAndMirror(S) {
 function door(S) {
   const D = DOOR;
   S.push(rect("frame", 45.9, 15.2, 71.6, 55.3));
-  S.push(rect(SKY, D.x0, D.y0, D.x1, D.y1));
+  S.push(rect("glass", D.x0, D.y0, D.x1, D.y1));
   S.push(poly("garden", [[D.x0, 42], [55, 40], [62, 41.5], [D.x1, 39.5], [D.x1, D.y1], [D.x0, D.y1]]));
   S.push(line("frame_bar", [[54.5, D.y0], [54.5, D.y1]]));
   S.push(line("frame_bar", [[62.3, D.y0], [62.3, D.y1]]));
@@ -104,26 +86,17 @@ function blind(S, key, b, roll) {
   S.push(rect("roller", b.x0 - 0.6, roll - 1.2, b.x1 + 0.6, roll + 0.4));
 }
 
-// ---- a floor lamp beside the window: not a control, it comes on by itself from the evening ----
+// ---- a floor lamp beside the window (decoration, not switchable) ----
 function floorLamp(S) {
-  S.push(blob("glow_far", 26.6, 31, 20, 30, { hidden: { $: "slot", lt: 2 } }));
   S.push(line("lamp_stand", [[26, 25], [26, 52]]));
   S.push(rect("lamp_foot", 24.5, 51.6, 27.5, 52.6));
-  S.push(poly(bySlot("lamp_hood", ["ge", 2, "hood_lit"]), [[25.4, 18.5], [27.6, 18.5], [29.6, 25], [23.6, 25]]));
+  S.push(poly("lamp_hood", [[25.4, 18.5], [27.6, 18.5], [29.6, 25], [23.6, 25]]));
 }
 
-// The sun through an opening, on the floor in front of it: as wide as the opening, as deep as its blind is open (`key` is percent
-// closed), fading into the floor; low and warm in the evening, gone at night; a shut blind leaves it no height. One box; a drag
-// on the blind moves its far edge.
-function beam(o, key, top, deep) {
-  const open = `(100 - ${key})`;
-  return { type: "box", class: bySlot("beam", ["eq", 2, "beam_low"]), hidden: { $: "slot", eq: 3 },
-    at: { x: r2((o.x0 + o.x1) / 2), y: { expr: `${top} + ${open} * ${r2(deep / 200)}` } }, width: `${Math.round(o.x1 - o.x0)}%`,
-    height: { expr: `${open} * ${r2(deep / 100)}%` } };
-}
-
-// ---- left of the room: sofa with a blanket, coffee table, dog bed ----
+// ---- left of the room: rug with a zigzag, sofa with a blanket, coffee table, dog bed ----
 function sofaCorner(S) {
+  S.push(poly("rug", [[0, 54], [24, 54], [30, 77], [0, 77]]));
+  for (let x = 2; x < 26; x += 5) S.push(poly("rug_mark", [[x, 74], [x + 2.5, 70], [x + 5, 74]]));
   S.push(poly("sofa", [[0, 37], [6, 37.5], [22, 40.5], [22, 46.5], [0, 46.5]]));
   S.push(poly("blanket", [[4, 38.5], [8, 34], [12, 37], [11, 43], [5, 43]]));
   S.push(poly("sofa_seat", [[0, 46], [23, 46], [23, 51.5], [0, 54]]));
@@ -154,8 +127,6 @@ function foreground(S) {
   S.push(rect("basket", 46.5, 59.5, 61.5, 69.5));
   S.push(poly("basket", [[72, 66], [87, 66], [89.5, 79], [74, 80.5]]));
   S.push(rect("bottle", 67.6, 59, 69.6, 67.6));
-  // one thing on the table that changes with the time: a cup in the morning, a book from the evening, nothing by day
-  S.push({ type: "box", class: bySlot("cup", ["ge", 2, "book"]), at: [56, 76], hidden: { $: "slot", eq: 1 } });
   S.push(poly("high_chair", [[24, 64], [29.5, 62], [33, 72], [35, 100], [27, 100], [26, 80]]));
   S.push(poly("jacket", [[19, 70], [21, 60], [27, 55], [35, 54.5], [39, 59], [40, 68], [35, 70], [29, 67], [24, 73]]));
 }
@@ -202,12 +173,6 @@ function classes() {
     ceiling: fill("surface_2"), wall: fill("surface_3"), wall_side: fill("surface_2"), floor: fill("accent_container"),
     skirting: { stroke_color: "outline", stroke_width: 1 },
     frame: fill("muted"), glass: fill("cool"), garden: fill("grass"), mullion: { stroke_color: "muted", stroke_width: 2 }, frame_bar: { stroke_color: "muted", stroke_width: 3 },
-    // time of day: the sky by slot, the sun through each opening (low and warm in the evening), the lit floor lamp, the cup that is a book from the evening
-    glass_dusk: fill("heat"), glass_night: fill("shade"),
-    beam: { background_color: "light", gradient_to: "outline", gradient_direction: "to_bottom", background_opacity: 55, border_width: 0 },
-    beam_low: { background_color: "heat" },
-    hood_lit: fill("light", edge),
-    cup: solid("fg", { width: "3%", height: "5%", border_radius: "0.8mm" }), book: solid("water", { width: "7%", height: "3%", border_radius: "0.3mm", border_color: "fg", border_width: 1 }),
     cloth: fill("on_accent_container"), rail: { stroke_color: "outline", stroke_width: 2 }, roller: fill("fg"),
     leaf: solid("grass", { border_radius: 256 }), pot_a: solid("danger", { border_radius: "0.5mm" }), pot_b: solid("muted", { border_radius: "0.5mm" }),
     sill: fill("muted"), radiator: fill("muted"), rad_rib: { stroke_color: "outline", stroke_width: 1 },
@@ -269,9 +234,8 @@ export function run() {
   // The door's drag box covers the whole door; the lamps hang in front of it and a drag that starts on one is the door's (UI-57).
   controls.unshift(dragBox("blind_w", WINDOW.x0, WINDOW.x1, WINDOW.y0, WINDOW.y1), dragBox("blind_d", DOOR.x0, DOOR.x1, DOOR.y0, DOOR.y1 + 2));
   controls.push(chip("blind_w", 29, 35.5), chip("blind_d", 66.3, 49.5));
-  // One shapes group (it takes 1024 shapes), so the slot is computed once for the whole room.
-  const groups = [{ _comment: "the room's shapes, back to front", _role: "scenery", type: "shapes", width: "100%", height: "100%", at: [50, 50], binding: { slot: { expr: SLOT } }, children: S }];
+  const groups = [{ _comment: "the room's shapes, back to front", _role: "scenery", type: "shapes", width: "100%", height: "100%", at: [50, 50], children: S }];
   const scene = { _comment: "living room, front view; nodes after the shapes are the controls", _role: "layout", type: "box", id: "room", at: [50, 50], width: "100%", height: "100%", children: groups.concat(controls) };
   const root = { _comment: "the stage the room fills", _role: "layout", type: "box", width: "fill", height: "fill", children: [scene] };
-  return { document: inlineSingleUse({ lumilang: 1, id, globals: GLOBALS, classes: classes(), root }), state: DEFAULT_STATE, cases: CASES };
+  return { document: inlineSingleUse({ lumilang: 1, id, classes: classes(), root }), state: DEFAULT_STATE, cases: CASES };
 }
