@@ -117,7 +117,8 @@ def _strays(styles, trees, where):
 
 
 # Paths every example's check reads: a change to one is a change to all of them.
-SHARED = ("lumilang-tools", "package.json", "package-lock.json", "lumilang/lib/", "lumilang/manifest.example.json",
+# "lumilang-tools/", not the bare path: a bumped submodule pointer is smoked on the representative examples; the daily run takes all.
+SHARED = ("lumilang-tools/", "package.json", "package-lock.json", "lumilang/lib/", "lumilang/manifest.example.json",
           "lumilang/state.example.json")
 
 
@@ -129,11 +130,16 @@ def moved(ref):
     return r.stdout.split() if r.returncode == 0 else None
 
 
+def shared_moved(paths):
+    """True when a path under SHARED moved; a note beside the code is not read by a check."""
+    return any(f.startswith(SHARED) and not f.endswith(".md") for f in paths)
+
+
 def everything_moved(paths):
     """True when a changed path is read by every example's check, not by one example alone."""
     own = lambda f: f.startswith("lumilang/examples/") and f.count("/") > 2
     mine = lambda f: own(f) or f.endswith(".md") or f.rsplit("/", 1)[-1].startswith("test_") or f in ("lumilang/examples/representative.json", "lumilang/examples/doclist.py", "lumilang/examples/check_examples.py")
-    return any(f.startswith(SHARED) or (not mine(f) and f.startswith(("lumilang/", "tools/lumilang"))) for f in paths)
+    return shared_moved(paths) or any(not mine(f) and f.startswith(("lumilang/", "tools/lumilang")) for f in paths)
 
 
 def chosen(a, dirs):
