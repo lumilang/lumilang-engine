@@ -303,6 +303,9 @@ typedef struct {
     int32_t repeat_i, repeat_total;
     uint32_t repeat_path;          /* every enclosing repeat instance, hashed: a node instance's key (node_key) */
     lumiv_t repeat_binding;
+    /* A shapes group's outer repeat: its `as` node (0 outside one), index and count. @req UI-59 */
+    uint16_t outer_as;
+    uint8_t outer_i, outer_total;
     /* Building the hidden `@@TEMPLATE` copy (lumilang/TREEDUMP.md). It binds item
      * 0; the template's ids do not. @req UI-15 */
     bool template_mode;
@@ -546,15 +549,30 @@ static inline bool ctx_memo_num(const ctx_t *c, const lumis_pm_t *pm, bool local
 #endif
 }
 
+/* Whether `name` is `<as>` or (`*total`) `<as>_total` of the outer repeat whose `as` is node `as`. @req UI-59 */
+static bool outer_name(const luminode_doc_t *d, uint16_t as, const char *name, unsigned len, bool *total)
+{
+    unsigned al = 0;
+    const char *s = as ? lumiv_span(lumiv_of(d, as), &al) : NULL;
+    if (!s || len < al || memcmp(name, s, al)) return false;
+    *total = len == al + 6 && !memcmp(name + al, "_total", 6);
+    return len == al || *total;
+}
+
 /* The shared lookup a build's or a patch's own `ctx_t` resolves an expr name
- * against, read in scope `s`: a param, this instance's own repeat.binding slot, a
+ * against, read in scope `s`: a shapes group's outer repeat index, a param, this instance's own repeat.binding slot, a
  * shapes binding, then state (lumis_state). A binding name is local only where it is
  * declared. `ctx_expr_lookup()` is the `lumiexpr_lookup_fn` (lumilang_expr.h) wrapping it;
- * `expr_binding_lookup()` wraps it too, adding an `unresolved` flag. @req UI-43 @req UI-51 @req UI-58 */
+ * `expr_binding_lookup()` wraps it too, adding an `unresolved` flag. @req UI-43 @req UI-51 @req UI-58 @req UI-59 */
 static double ctx_lookup_in(const ctx_t *c, uint16_t s, const char *name, unsigned len, bool *found,
                             const lumiexpr_t *tx)
 {
     double pv;
+    bool tot;
+    if (outer_name(c->doc, c->outer_as, name, len, &tot)) {   /* hides any other name */
+        *found = true;
+        return tot ? c->outer_total : c->outer_i;
+    }
     lumis_pm_t *pm = tx ? lumis_pm_slot(c->scopes, tx, s, name) : NULL;
     if ((!pm || pm->st != 2) && expr_param(c, s, name, len, &pv, found, pm)) return pv;   /* st 2: known not a param */
     bool local = false;

@@ -10,13 +10,15 @@ conditional class, a bordered, rounded, gradient and faded box, and rotated
 polygon petals with a stroked line. DIFFERENT: a state that relights cells
 changes the frame, so SAME cannot pass on a group that ignores its state.
 MOVING: a level read from `tick`, and one eased between two states, each
-draws at a given tick what a fixed level draws.
+draws at a given tick what a fixed level draws. NESTED: fixtures/shapes_nested_grid
+draws what its grid written out draws, colour, `at` and `hidden` from both indexes.
 Needs `python3 lumilang/render_harness/build.py`.
 """
 import argparse
 import copy
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -111,6 +113,46 @@ def cells(tmp, n):
                for x, y in ((i % 32 * 3 + 1.5, i // 32 * 3 + 1.5) for i in range(n)))
 
 
+def written_out(document):
+    """`document` with every repeat in its one group expanded, each index a literal in the expressions it reads."""
+    def put(v, names):
+        if isinstance(v, dict):
+            if isinstance(v.get("expr"), str):
+                v = dict(v, expr=re.sub(r"\b[a-z_]+\b", lambda m: str(names.get(m.group(), m.group())), v["expr"]))
+            return {k: put(x, names) for k, x in v.items()}
+        return [put(x, names) for x in v] if isinstance(v, list) else v
+
+    def expand(kids, names):
+        out = []
+        for k in kids:
+            if k.get("type") != "repeat":
+                out.append(put(k, names))
+                continue
+            for n in range(k["count"]):
+                inner = dict(names, i=n, total=k["count"])
+                if "as" in k:
+                    inner.update({k["as"]: n, k["as"] + "_total": k["count"]})
+                out += expand(k["children"], inner)
+        return out
+
+    document = copy.deepcopy(document)
+    group = document["root"]["children"][0]
+    group["children"] = expand(group["children"], {})
+    return document
+
+
+def nested_grid(tmp):
+    """UI-59: a repeat nested in a repeat draws its grid written out, here and after `lvl` hides cells."""
+    grid = json.loads((HERE / "fixtures" / "shapes_nested_grid.lumi.json").read_text())
+    flat = written_out(grid)
+    check(not json.dumps(flat).count('"repeat"') and len(flat["root"]["children"][0]["children"]) == 36, "the grid did not write out to 36 boxes")
+    for display in ("colour", "mono"):
+        nested = [render(tmp, f"nested-{n}", grid, {"lvl": n}, display) for n in (36, 20)]
+        check(None not in nested and nested == [render(tmp, f"written-{n}", flat, {"lvl": n}, display) for n in (36, 20)],
+              f"{display}: a nested grid draws other than its grid written out")
+        check(nested[0] != nested[1], f"{display}: hiding grid cells by state changed nothing")
+
+
 def check(ok, msg):
     if not ok:
         FAILS.append(msg)
@@ -161,6 +203,7 @@ def main():
     for n, drawn in ((100, 100), (1024, 1024), (1025, 0)):
         lit = cells(tmp, n)
         check(lit == drawn, f"a group of {n} polygons drew {lit}, expected {drawn}")
+    nested_grid(tmp)
     print(f"test_shapes: {len(FAILS)} failure(s)" if FAILS else "test_shapes: ok")
     return 1 if FAILS else 0
 

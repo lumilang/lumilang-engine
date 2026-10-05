@@ -579,18 +579,38 @@ A meter's cells cost the pool one object rather than one each (`UI-59`):
 
 | | |
 |---|---|
-| Children | `box`, a filled rectangle painted by its class (background, gradient, border, radius, `opacity`); `polygon` and `line` with `points` and `rotate`; `repeat` of these. |
+| Children | `box`, a filled rectangle painted by its class (background, gradient, border, radius, `opacity`); `polygon` and `line` with `points` and `rotate`; `repeat` of these, and of repeats one level deep (below). |
 | Box | `at`, the child's centre in the group (default `[50, 50]`), and `width`/`height` in pixels, millimetres, `%` of the group or `fill`, also from a class, default 100%. Any of them may be a binding. |
 | Paint | Only through `class` and `style`, conditions included; `hidden` hides a child. |
 | `binding` | Named values computed once per update and read by name in every expression inside, a `$` or an `expr`, each with its own `ease`. A repeat's own `binding` name wins. |
 | `tick` | Any expression inside may read it; the group then updates every frame. |
-| Size | At most 1024 shapes once repeats are expanded; a shape's storage is sized to the document, not to a fixed table. the schema's `children` cap is the same 1024, and lumilangcheck's count (repeats expanded) is the verdict past it; the device, which draws none of it, logs F102. |
-| Refused | An `id`, `on` or `drag` on a child, text, controls, rows, a nested group, a group inside a `repeat` or an `each`, and a class on a child that states `while`, `padding` or a layout key other than `width`/`height`. |
+| Size | At most 1024 shapes once every repeat, nested ones included, is expanded; a shape's storage is sized to the document, not to a fixed table. The schema's `children` cap is the same 1024, and lumilangcheck's count (repeats expanded) is the verdict past it; the device, which draws none of it, logs F102. A group also takes at most 255 repeat entries, one per repeat or, with `as`, one per outer instance of each inner repeat or run of shapes; past them both refuse it alike (F113). |
+| Refused | An `id`, `on` or `drag` on a child, text, controls, rows, a nested group, a group inside a `repeat` or an `each`, a repeat three deep (F112: not drawn), a repeat holding one without `as` or with a `binding`, an `ease` under one, and a class on a child that states `while`, `padding` or a layout key other than `width`/`height`. |
 
 A state change, an ease frame or a frame of `tick` re-reads what moves. A
 child whose box or paint changed repaints its old and new area, joined into
 at most four areas per group per update: LVGL keeps 32 invalid areas and
 redraws the whole screen past them, so a meter never tips it there.
+
+A repeat in a group may hold repeats, one level deep, which makes a grid. The
+outer repeat names its index with `as`, read in an expression by that name
+and its count as `<as>_total`; inside, `i` and `total` are the inner repeat's. Each level
+counts 0 to 16, so 32 rows take two outer repeats:
+
+```json
+{ "type": "repeat", "count": 16, "as": "row", "children": [
+  { "type": "repeat", "count": 16, "children": [
+    { "type": "box", "width": "6%", "height": "6%", "class": { "expr": "(row + i) % 2", "then": "lit", "else": "dim" },
+      "at": { "x": { "expr": "(i + 0.5) * 100 / total" }, "y": { "expr": "(row + 0.5) * 100 / row_total" } } } ] } ] }
+```
+
+`as` is a name no rule binds and no `binding` holds; inside the repeat it
+hides a state key of that name. The outer repeat takes no `binding`, and
+nothing under it eases: an ease slot is keyed by the inner index alone. A
+nested grid holds less heap than flat repeats (32x32 cells: 35,082 B against
+39,527), but every state change that re-reads its cells evaluates both
+indexes' expressions again (patch +14.8% Ir against +4.2% flat, each against
+the grid written out), and lumilangcheck notes that.
 
 ### A trend is a line whose points are a value's own recent history (POC)
 
@@ -1159,9 +1179,10 @@ A name read by an expression needs numbers in its array; a checker refuses a
 string there, and an array shorter than `count`. `lumilang/examples/watch-launcher/`
 is the worked example for strings and verbs.
 
-Two children give `count` pairs, in order. A repeat does not nest, in itself
-or inside an `each` container's row, and is never a root: it generates one
-flat run of siblings, never a grid. A templated `id` becomes `<id>_<i>`.
+Two children give `count` pairs, in order. Outside a `shapes` group a repeat
+does not nest, in itself or inside an `each` container's row: it generates one
+flat run of siblings; a group nests one level, a grid. A repeat is never a
+root. A templated `id` becomes `<id>_<i>`.
 
 `lumilang/examples/window-blinds/` is the worked example — nine slats stacked
 in a `box` so a lower slat can overlap the one above it; each instance is a

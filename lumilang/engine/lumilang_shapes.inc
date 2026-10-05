@@ -24,6 +24,7 @@ typedef struct {
     uint8_t i, total;
     bool hidden, vis;
     uint8_t box_dyn, paint_dyn, pts_dyn;   /* what each part reads: READ_STATE | READ_TICK */
+    uint8_t rep;                /* 1 + its entry in g->rep, which carries an outer repeat's index (0: none) */
     lv_area_t box, drawn;       /* in the group's content box; `drawn` what it paints, when `vis` */
     shape_paint_t paint;
     line_draw_t *ld;            /* a polygon's or line's points; NULL for a box */
@@ -48,8 +49,9 @@ enum { ST_CLOSED = 1, ST_STROKE = 2, ST_HIDDEN = 4, ST_BOX = 8 };
 
 static uint8_t st_rep(const shape_st_t *t) { return t->flags & ST_BOX ? t->b.rep : t->l.rep; }
 
-/* A repeat that records were built in: its `binding` and count, what shape_eval() re-reads them with. */
-typedef struct { uint16_t rbind; uint8_t total; } shapes_rep_t;
+/* A repeat that shapes were built in: its `binding` and count, and its outer repeat's `as`, index and count, what
+ * shape_eval() re-reads them with. */
+typedef struct { uint16_t rbind; uint8_t total, oi; uint16_t as; uint8_t ot; } shapes_rep_t;
 #define SHAPES_REPS_MAX 255
 
 /* g->ord[k]: the k-th shape is g->st[ord] or, with ORD_DYN, g->dyn[ord & ~ORD_DYN]. */
@@ -108,13 +110,21 @@ static void shapes_track(const ctx_t *c, lumiv_t v, double now)
 
 /* ---------------------------------------------------------- the walk --- */
 
-static unsigned shapes_count(lumiv_t kids)
+static bool is_repeat(lumiv_t v) { return lumiv_vocab(lumiv_get(v, LUMIK_TYPE)) == LUMIVV_REPEAT; }
+
+/* Shapes once every repeat is expanded, as lumilangcheck's shapesIn() counts them; `*reps` (top level only) at most the
+ * g->rep entries they take: one per repeat, or with `as` one per instance of each repeat or run of shapes inside. */
+static unsigned shapes_count(lumiv_t kids, unsigned *reps)
 {
     unsigned n = 0;
     LUMIV_FOREACH(k, kids) {
-        if (lumiv_vocab(lumiv_get(k, LUMIK_TYPE)) == LUMIVV_REPEAT)
-            n += (unsigned) repeat_count(k) * lumiv_len(lumiv_get(k, LUMIK_CHILDREN));
-        else n++;
+        if (!is_repeat(k)) { n++; continue; }
+        n += (unsigned) repeat_count(k) * shapes_count(lumiv_get(k, LUMIK_CHILDREN), NULL);
+        if (!reps) continue;
+        unsigned parts = 0;
+        bool shapes = false;
+        LUMIV_FOREACH(s, lumiv_get(k, LUMIK_CHILDREN)) is_repeat(s) ? parts++ : (shapes = true);
+        *reps += (lumiv_ok(lumiv_get(k, LUMIK_AS)) ? (unsigned) repeat_count(k) : 1u) * (parts + shapes);
     }
     return n;
 }
@@ -134,14 +144,27 @@ static void shapes_compile(shapes_t *g, lumiv_t v, bool *reads)
     LUMIV_FOREACH(k, v) if (lumiv_key(k) != LUMIK_POINTS) shapes_compile(g, k, reads);
 }
 
-/* What a value's bindings read: a `$` or an expression naming anything is state; `tick` is the clock. */
+static uint16_t s_build_as;   /* the outer repeat's `as` node while a group builds: its names are no state */
 
+/* Whether `e` names anything but the outer repeat's index and count. */
+static bool names_state(const luminode_doc_t *d, const lumiexpr_t *e)
+{
+    for (unsigned k = 0; k < e->n_names; k++) {
+        unsigned len = 0;
+        bool tot;
+        const char *n = lumiexpr_name(e, k, &len);
+        if (!outer_name(d, s_build_as, n, len, &tot)) return true;
+    }
+    return false;
+}
+
+/* What a value's bindings read: a `$` or an expression naming anything is state; `tick` is the clock. */
 static uint8_t value_reads(const shapes_t *g, lumiv_t v)
 {
     uint8_t r = 0;
     if (lumiv_is_obj(v) && lumiv_ok(lumiv_get(v, LUMIK__))) r |= READ_STATE;
     const lumiexpr_t *e = lumiv_is_obj(v) ? shapes_expr(g, v.h) : NULL;
-    if (e && e->n_names) r |= READ_STATE;
+    if (e && names_state(g->doc, e)) r |= READ_STATE;
     if (e && e->uses_tick) r |= READ_TICK;
     LUMIV_FOREACH(k, v) if (lumiv_key(k) != LUMIK_POINTS) r |= value_reads(g, k);
     return r;
@@ -288,7 +311,7 @@ static shape_t *shape_load(const shapes_t *g, uint16_t k, shape_t *one, shape_ld
     uint8_t rep = st_rep(t);
     *one = (shape_t) { .node = t->node, .hidden = t->flags & ST_HIDDEN, .box = { t->x1, t->y1, t->x2, t->y2 },
                        .box_dyn = t->reads & 3u, .paint_dyn = t->reads >> 2, .i = t->i,
-                       .total = rep ? g->rep[rep - 1].total : 0, .rbind = rep ? g->rep[rep - 1].rbind : 0 };
+                       .total = rep ? g->rep[rep - 1].total : 0, .rbind = rep ? g->rep[rep - 1].rbind : 0, .rep = rep };
     if (t->flags & ST_BOX) {
         one->paint = (shape_paint_t) { .bg = t->b.bg, .border = t->b.border, .bg_opa = t->b.bg_opa, .border_opa = t->b.border_opa,
                                        .opa = t->b.opa, .border_w = t->b.border_w, .radius = t->b.radius };
@@ -379,12 +402,22 @@ static bool shape_changed(const shape_t *was, const shape_t *sh, const ink_t *in
         || (!sh->ld && memcmp(&was->paint, &sh->paint, sizeof was->paint)) || memcmp(ink, &now, sizeof now);   /* a line paints its ink */
 }
 
+/* `sh`'s outer repeat index into `c`, a shapes ctx and the group's alone: nothing to restore. */
+static void shape_outer(ctx_t *c, const shapes_t *g, const shape_t *sh)
+{
+    shapes_rep_t re = sh->rep ? g->rep[sh->rep - 1] : (shapes_rep_t) { 0 };
+    c->outer_as = re.as;
+    c->outer_i = re.oi;
+    c->outer_total = re.ot;
+}
+
 /* One shape evaluated in its instance, only the parts that read something unless `all`; true if what it paints changed. */
 static bool shape_eval(ctx_t *c, const shapes_t *g, shape_t *sh, bool all, bool dyn)
 {
     lumiv_t node = lumiv_at_scope(g->doc, sh->node, g->scope);
     repeat_scope_t rs = { sh->total > 0, sh->i, sh->total, lumiv_at_scope(g->doc, sh->rbind, g->scope) };
     repeat_scope_swap(c, &rs);
+    shape_outer(c, g, sh);
     shape_t was = *sh;
     ink_t ink = ink_of(sh->ld);
     if (all || sh->box_dyn) {
@@ -682,17 +715,18 @@ static bool classes_size(const luminode_doc_t *d)
     return false;
 }
 
-/* Group `g`'s children, and its repeats', marked in `*bits`, allocated on the first: false with no memory for it. */
+/* Group `g`'s children, and every repeat's in it, marked in `*bits`, allocated on the first: false with no memory for it. */
 static bool group_defaults(const luminode_doc_t *d, uint16_t g, bool class_sized, uint8_t **bits)
 {
-    for (uint16_t k = luminode_first(d, luminode_get(d, g, LUMIK_CHILDREN)); k; k = luminode_next(d, k)) {
-        uint16_t kt = luminode_type(d, k) == LUMIN_OBJECT ? luminode_get(d, k, LUMIK_TYPE) : 0;
-        bool rep = kt && luminode_vocab(d, kt) == LUMIVV_REPEAT;
-        for (uint16_t s = rep ? luminode_first(d, luminode_get(d, k, LUMIK_CHILDREN)) : k; s; s = rep ? luminode_next(d, s) : 0) {
-            if (luminode_type(d, s) != LUMIN_OBJECT) continue;
-            if (!*bits && !(*bits = lumilang_calloc((d->n + 7u) / 8u, 1))) return false;
-            shape_defaults(d, s, class_sized, *bits);
+    for (uint16_t s = luminode_first(d, luminode_get(d, g, LUMIK_CHILDREN)); s; s = luminode_next(d, s)) {
+        if (luminode_type(d, s) != LUMIN_OBJECT) continue;
+        uint16_t kt = luminode_get(d, s, LUMIK_TYPE);
+        if (kt && luminode_vocab(d, kt) == LUMIVV_REPEAT) {
+            if (!group_defaults(d, s, class_sized, bits)) return false;
+            continue;
         }
+        if (!*bits && !(*bits = lumilang_calloc((d->n + 7u) / 8u, 1))) return false;
+        shape_defaults(d, s, class_sized, *bits);
     }
     return true;
 }
@@ -859,26 +893,30 @@ static bool shape_room(void **arr, uint16_t *cap, uint16_t n, size_t size)
 }
 
 /* 1 + the entry of `sh`'s repeat in g->rep, added if new; 0 if it is in none, or with no room for one. */
-static uint8_t shapes_rep_of(shapes_t *g, const shape_t *sh)
+static uint8_t shapes_rep_of(shapes_t *g, const shape_t *sh, const ctx_t *c)
 {
     if (!sh->total) return 0;
-    for (uint8_t k = 0; k < g->n_rep; k++)
-        if (g->rep[k].rbind == sh->rbind && g->rep[k].total == sh->total) return (uint8_t) (k + 1u);
+    shapes_rep_t e = { sh->rbind, sh->total, c->outer_i, c->outer_as, c->outer_total };
+    for (uint8_t k = 0; k < g->n_rep; k++) {
+        const shapes_rep_t *r = &g->rep[k];
+        if (r->rbind == e.rbind && r->total == e.total && r->oi == e.oi && r->as == e.as && r->ot == e.ot) return (uint8_t) (k + 1u);
+    }
     if (g->n_rep == SHAPES_REPS_MAX) return 0;
     shapes_rep_t *t = lumilang_realloc(g->rep, (g->n_rep + 1u) * sizeof *g->rep);
     if (!t) return 0;
     g->rep = t;
-    g->rep[g->n_rep++] = (shapes_rep_t) { sh->rbind, sh->total };
+    g->rep[g->n_rep++] = e;
     return g->n_rep;
 }
 
-/* Where a built shape lives: a record if what it reads fits one, else a shape_t. */
+/* Where a built shape lives: a record if what it reads fits one, else a shape_t; one that lost its outer index, nowhere. */
 static void shape_store(ctx_t *c, shapes_t *g, shape_t *sh)
 {
-    uint8_t rep = 0;
-    bool fixed = shape_recordable(sh) && (!sh->total || (rep = shapes_rep_of(g, sh)));
-    bool room = fixed ? shape_room((void **) &g->st, &g->cap_st, g->n_st, sizeof *g->st)
-                      : shape_room((void **) &g->dyn, &g->cap_dyn, g->n_dyn, sizeof *g->dyn);
+    bool recordable = shape_recordable(sh);
+    uint8_t rep = sh->rep = recordable || c->outer_as ? shapes_rep_of(g, sh, c) : 0;   /* a shape_t holds its own i, total */
+    bool fixed = recordable && (!sh->total || rep);
+    bool room = (rep || !c->outer_as) && (fixed ? shape_room((void **) &g->st, &g->cap_st, g->n_st, sizeof *g->st)
+                                                : shape_room((void **) &g->dyn, &g->cap_dyn, g->n_dyn, sizeof *g->dyn));
     if (!room) {
         LUMILOG(W, 103, "no memory for a shape; it is not drawn");
         c->rep->ignored_props++;
@@ -933,30 +971,49 @@ static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
     shape_store(c, g, sh);
 }
 
+/* A repeat's instances; inside a top-level one (`depth` 0) a repeat nests, its index read by the outer's `as`. */
+static void shapes_repeat(ctx_t *c, shapes_t *g, lumiv_t k, int depth)
+{
+    repeat_scope_t rs = { true, 0, repeat_count(k), lumiv_get(k, LUMIK_BINDING) };
+    rs.binding.s = c->fs;
+    lumiv_t as = depth ? lumiv_none() : lumiv_get(k, LUMIK_AS);
+    repeat_scope_swap(c, &rs);
+    if (lumiv_is_str(as)) {
+        s_build_as = c->outer_as = as.h;
+        c->outer_total = (uint8_t) c->repeat_total;
+    }
+    for (int32_t i = 0; i < c->repeat_total; i++) {
+        c->repeat_i = i;
+        if (lumiv_is_str(as)) c->outer_i = (uint8_t) i;
+        LUMIV_FOREACH(s, lumiv_get(k, LUMIK_CHILDREN)) {
+            if (!is_repeat(s)) shape_init(c, g, s);
+            else if (!depth) shapes_repeat(c, g, s, 1);
+            else if (!c->repeat_i && !c->outer_i) {   /* once, not per instance */
+                LUMILOG(W, 112, "a repeat nests one level deep in a shapes group; this one is not drawn");
+                c->rep->ignored_props++;
+            }
+        }
+    }
+    repeat_scope_swap(c, &rs);
+    if (lumiv_is_str(as)) s_build_as = c->outer_as = c->outer_i = c->outer_total = 0;
+}
+
 static void shapes_children(ctx_t *c, shapes_t *g, lumiv_t kids)
 {
-    LUMIV_FOREACH(k, kids) {
-        if (lumiv_vocab(lumiv_get(k, LUMIK_TYPE)) != LUMIVV_REPEAT) {
-            shape_init(c, g, k);
-            continue;
-        }
-        repeat_scope_t rs = { true, 0, repeat_count(k), lumiv_get(k, LUMIK_BINDING) };
-        rs.binding.s = c->fs;
-        repeat_scope_swap(c, &rs);
-        for (int32_t i = 0; i < c->repeat_total; i++) {
-            c->repeat_i = i;
-            LUMIV_FOREACH(s, lumiv_get(k, LUMIK_CHILDREN)) shape_init(c, g, s);
-        }
-        repeat_scope_swap(c, &rs);
-    }
+    LUMIV_FOREACH(k, kids) is_repeat(k) ? shapes_repeat(c, g, k, 0) : shape_init(c, g, k);
 }
 
 static shapes_t *shapes_new(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
-    unsigned n = shapes_count(lumiv_get(node, LUMIK_CHILDREN)), nb = 0;
+    unsigned reps = 0, n = shapes_count(lumiv_get(node, LUMIK_CHILDREN), &reps), nb = 0;
     LUMIV_FOREACH(b, lumiv_get(node, LUMIK_BINDING)) if (nb < LUMILANG_SHAPES_BINDINGS) nb++;
     if (n > LUMILANG_SHAPES_MAX) {
         LUMILOG(E, 102, "a shapes group of %u shapes is past the limit of %u; nothing inside it is drawn", n, (unsigned) LUMILANG_SHAPES_MAX);
+        c->rep->ignored_props++;
+        return NULL;
+    }
+    if (reps > SHAPES_REPS_MAX) {   /* a shape past the table would lose its outer index */
+        LUMILOG(E, 113, "a shapes group of %u repeat instances is past the limit of %u; nothing inside it is drawn", reps, (unsigned) SHAPES_REPS_MAX);
         c->rep->ignored_props++;
         return NULL;
     }
