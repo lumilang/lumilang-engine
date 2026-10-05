@@ -91,12 +91,9 @@ static void line_fill_span_clipped(lv_layer_t *layer, const lv_draw_rect_dsc_t *
     }
 }
 
-/* One row of an even-odd fill of `poly`, closing its last point to its first. @req UI-43 @req UI-48 */
-static void line_fill_scanline(lv_layer_t *layer, const lv_draw_rect_dsc_t *rdsc,
-                               const lv_point_precise_t *poly, uint8_t np, int32_t y,
-                               line_fill_clip_t *clip, const lv_area_t *win)
+/* Where row `y` crosses `poly`'s edges, closing its last point to its first, ascending: how many. */
+static uint8_t scan_xs(const lv_point_precise_t *poly, uint8_t np, int32_t y, int32_t *xs)
 {
-    int32_t xs[LUMILANG_LINE_MAX_POINTS];
     uint8_t nx = 0;
     for (uint8_t i = 0; i < np; i++) {
         const lv_point_precise_t *a = &poly[i], *b = &poly[(i + 1) % np];
@@ -109,6 +106,16 @@ static void line_fill_scanline(lv_layer_t *layer, const lv_draw_rect_dsc_t *rdsc
         while (j > 0 && xs[j - 1] > v) { xs[j] = xs[j - 1]; j--; }
         xs[j] = v;
     }
+    return nx;
+}
+
+/* One row of an even-odd fill of `poly`. @req UI-43 @req UI-48 */
+static void line_fill_scanline(lv_layer_t *layer, const lv_draw_rect_dsc_t *rdsc,
+                               const lv_point_precise_t *poly, uint8_t np, int32_t y,
+                               line_fill_clip_t *clip, const lv_area_t *win)
+{
+    int32_t xs[LUMILANG_LINE_MAX_POINTS];
+    uint8_t nx = scan_xs(poly, np, y, xs);
     bool in_band = clip && (y < clip->rect.y1 + clip->rout || y > clip->rect.y2 - clip->rout);
     for (uint8_t i = 0; i + 1 < nx; i += 2) {
         int32_t x0 = LV_MAX(xs[i], win->x1), x1 = LV_MIN(xs[i + 1], win->x2 + 1);
@@ -156,6 +163,27 @@ static void line_fill_clip_free(line_fill_clip_t *clip)
 }
 
 /* `clip` is the caller's, built once per draw and never freed here; NULL is unclipped. @req UI-48 */
+/* Unclipped, rows that cover the same one span are one rect: the same pixels, a draw task fewer a row. @req UI-59 */
+static void line_fill_runs(lv_layer_t *layer, const lv_draw_rect_dsc_t *rdsc, const lv_point_precise_t *pt, uint8_t n,
+                           const lv_area_t *win)
+{
+    lv_area_t run = { 0, 0, -1, -1 };
+    for (int32_t y = win->y1; y <= win->y2; y++) {
+        int32_t xs[LUMILANG_LINE_MAX_POINTS];
+        uint8_t nx = scan_xs(pt, n, y, xs);
+        int32_t x0 = nx == 2 ? LV_MAX(xs[0], win->x1) : 0, x1 = nx == 2 ? LV_MIN(xs[1], win->x2 + 1) : 0;
+        if (x1 > x0 && run.y2 == y - 1 && run.x1 == x0 && run.x2 == x1 - 1) {
+            run.y2 = y;
+            continue;
+        }
+        if (run.y2 >= run.y1) lv_draw_rect(layer, rdsc, &run);
+        run = (lv_area_t) { 0, 0, -1, -1 };
+        if (x1 > x0) run = (lv_area_t) { x0, y, x1 - 1, y };
+        else if (nx > 2) line_fill_scanline(layer, rdsc, pt, n, y, NULL, win);
+    }
+    if (run.y2 >= run.y1) lv_draw_rect(layer, rdsc, &run);
+}
+
 static void line_fill_polygon(lv_layer_t *layer, const lv_point_precise_t *pt,
                               uint8_t n, lv_color_t color, line_fill_clip_t *clip)
 {
@@ -174,8 +202,11 @@ static void line_fill_polygon(lv_layer_t *layer, const lv_point_precise_t *pt,
     rdsc.bg_color = color;
     rdsc.bg_opa = LV_OPA_COVER;
 
-    for (int32_t y = win.y1; y <= win.y2; y++)
-        line_fill_scanline(layer, &rdsc, pt, n, y, clip, &win);
+    if (!clip) {
+        line_fill_runs(layer, &rdsc, pt, n, &win);
+        return;
+    }
+    for (int32_t y = win.y1; y <= win.y2; y++) line_fill_scanline(layer, &rdsc, pt, n, y, clip, &win);
 }
 
 /* One stroke segment, clipped like the fill (@req UI-48): `lv_draw_line()`

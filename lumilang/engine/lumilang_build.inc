@@ -1788,23 +1788,33 @@ static double at_coord(const ctx_t *c, lumiv_t comp, int32_t i, int32_t total, b
     return lumiv_eased(comp) ? ease_live(comp.h, ease_of(comp, i), v) : v;
 }
 
+/* Coordinate `k` of `at`, clamped as the packed position holds it. */
+static inline __attribute__((always_inline)) double at_value(const ctx_t *c, lumiv_t comp, bool polar, int k, int32_t i, int32_t total, bool *reads)
+{
+    double v = at_coord(c, comp, i, total, reads);
+    if (lumiv_eased(comp) && s_ease_mode == EASE_TRACK) ease_track(comp.h, ease_of(comp, i), v, false);
+    return line_pt_clamp(polar, (uint8_t) k, v);
+}
+
 /* `at` as the packed position at_place() reads. @req UI-51 @req UI-55 */
 static uintptr_t at_pos(const ctx_t *c, lumiv_t at, int32_t i, int32_t total, bool *reads)
 {
     lumiv_t comp[2];
     bool polar = line_pt_comps(at, comp);
     double v[2];
-    for (int k = 0; k < 2; k++) {
-        v[k] = at_coord(c, comp[k], i, total, reads);
-        if (lumiv_eased(comp[k]) && s_ease_mode == EASE_TRACK) ease_track(comp[k].h, ease_of(comp[k], i), v[k], false);
-        v[k] = line_pt_clamp(polar, (uint8_t) k, v[k]);
-    }
+    for (int k = 0; k < 2; k++) v[k] = at_value(c, comp[k], polar, k, i, total, reads);
     double x = v[0], y = v[1];
     if (polar) {
         x = line_pt_clamp_pct(50.0 + v[0] * cos(v[1] * LUMIEXPR_PI / 180.0));
         y = line_pt_clamp_pct(50.0 + v[0] * sin(v[1] * LUMIEXPR_PI / 180.0));
     }
     return (uintptr_t) lround(x * AT_UNIT) << 16 | (uintptr_t) lround(y * AT_UNIT);
+}
+
+/* One axis of at_offset(): a non-polar `at` coordinate `v` as its offset from the centre of `side`. */
+static int32_t at_offset_axis(double v, int32_t side)
+{
+    return (int32_t) lround(((double) lround(v * AT_UNIT) / AT_UNIT - 50.0) * side / 100.0);
 }
 
 /* `at`: this widget's centre at a position of its parent box, offset from the
