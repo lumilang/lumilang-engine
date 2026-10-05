@@ -150,8 +150,9 @@ def _tidy(doc):
 
 def document(variant_id, layout, state=None, layers=None, mixer="mixer"):
     """Every page in one document. `layout(roots)` gets [(number, title, root)] and returns the root."""
-    cls, comps, st, roots = dict(CLASSES), {}, {}, []
+    cls, comps, st, glb, roots = dict(CLASSES), {}, {}, {}, []
     for number, title, doc, page_state in pages(mixer):
+        _merge_into(glb, doc.get("globals", {}), "global", number)
         _merge_into(cls, doc.get("classes", {}), "class", number)
         _merge_into(comps, doc.get("components", {}), "component", number)
         _merge_into(st, page_state, "state key", number)
@@ -160,7 +161,8 @@ def document(variant_id, layout, state=None, layers=None, mixer="mixer"):
                 raise SystemExit(f"_pages.py: page {number} carries `{k}`, which document() does not place")
         roots.append((number, title, doc["root"]))
     st.update(state or {})
-    out = {"lumilang": 1, "id": variant_id, "classes": cls, "components": comps, "root": layout(roots)}
+    out = {"lumilang": 1, "id": variant_id, **({"globals": glb} if glb else {}), "classes": cls, "components": comps,
+           "root": layout(roots)}
     if layers:
         out["layers"] = layers
     _tidy(out)

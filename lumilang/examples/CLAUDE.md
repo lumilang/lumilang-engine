@@ -53,6 +53,6 @@ A check only one example needs sits beside it and runs in CI's `os-e2e`
 (`espresso/test_corner.py`, `watch-launcher/test_launcher.py` and `test_tap.mjs`,
 `thermostat/test_thermostat.mjs`, `animations/test_animations.mjs`, `room_scene/test_room.mjs` and `test_room.py`,
 `room_iso/test_room.py`,
-`room_pixel/test_room_pixel.py`).
+`room_pixel/test_room_pixel.py`, `living_room/test_daynight.mjs` and `test_daynight_contrast.py`).
 
 CI's per-example checks run the examples in `representative.json` (one per kind of behaviour) and those a change touches; add an example there only when it exercises something no listed one does.
