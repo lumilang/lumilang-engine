@@ -121,10 +121,11 @@ def _strays(styles, trees, where):
     return out
 
 
-# Paths every example's check reads: a change to one is a change to all of them.
+# Paths every example's check reads: a change to one is a change to all of them. Outside lumilang/examples/ these are
+# all an --all run opened (traced 2026-10-05, Python and node); ci_classes holds every lumilang/ module a generator imports here.
 # "lumilang-tools/", not the bare path: a bumped submodule pointer is smoked on the representative examples; the daily run takes all.
 SHARED = ("lumilang-tools/", "package.json", "package-lock.json", "lumilang/lib/", "lumilang/manifest.example.json",
-          "lumilang/state.example.json")
+          "lumilang/state.example.json", "lumilang/theme.json", "lumilang/theme.py", "lumilang/components.py")
 
 
 def moved(ref):
@@ -146,14 +147,13 @@ CHECK_FILES = ("lumilang/examples/representative.json", "lumilang/examples/docli
 
 
 def everything_moved(paths):
-    """True when a changed path is read by every example's check, not by one example alone.
-    A shared generator helper (lumilang/examples/_*.py) is not: the scheduled run takes every example (CI-12)."""
+    """True when a changed path is read by every example's check, not by one example alone: SHARED, or a file at
+    the top of lumilang/examples/. A shared generator helper (lumilang/examples/_*.py) is not: the scheduled run takes
+    every example (CI-12). Nor is lumilang code no example check reads (a pixel test's helper, lumilang-lsp's fixtures)."""
     def narrow(f):
         name = f.rsplit("/", 1)[-1]
-        under = f.startswith("lumilang/examples/")
-        return ((under and (f.count("/") > 2 or name.startswith("_"))) or f.endswith(".md")
-                or name.startswith("test_") or f in CHECK_FILES)
-    return shared_moved(paths) or any(not narrow(f) and f.startswith(("lumilang/", "tools/lumilang")) for f in paths)
+        return f.count("/") > 2 or name.startswith(("_", "test_")) or f.endswith(".md") or f in CHECK_FILES
+    return shared_moved(paths) or any(f.startswith("lumilang/examples/") and not narrow(f) for f in paths)
 
 
 def chosen(a, dirs):
