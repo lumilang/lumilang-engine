@@ -10,6 +10,7 @@ typedef struct {
     uint32_t tick, period_ms;  /* `progress` = (tick % period_ms) / period_ms; 0 with no period */
     lumiexpr_lookup_fn inner;
     void *inner_user;
+    const lumiexpr_t *tx;         /* the expression being evaluated: a ctx_t lookup memoises its names through it */
 } pt_expr_lookup_ctx_t;
 
 /* Names an expression resolves itself, checked before any state key. The first four read the
@@ -141,6 +142,8 @@ static bool points_expr_desugar(const char *src, unsigned len, char *out, unsign
     return o.ok;
 }
 
+static uint32_t s_point_evals;   /* test-only: lumilang_eval_debug_counts() */
+
 static double pt_expr_lookup(void *user, const char *name, unsigned len, bool *found)
 {
     const pt_expr_lookup_ctx_t *lc = user;
@@ -148,6 +151,10 @@ static double pt_expr_lookup(void *user, const char *name, unsigned len, bool *f
     if (r >= 0) {
         *found = true;
         return pt_expr_reserved_value(r, lc);
+    }
+    if (lc->inner == ctx_expr_lookup) {   /* @req UI-84: the name memo, as a table expression's */
+        const ctx_t *c = (const ctx_t *) lc->inner_user;
+        return ctx_lookup_in(c, c->fs, name, len, found, lc->tx);
     }
     if (lc->inner) return lc->inner(lc->inner_user, name, len, found);
     *found = false;
@@ -193,12 +200,13 @@ static bool line_pt_expr_apply(line_draw_t *ld, int32_t w, int32_t h,
         if (eased_only && !pe->eased) continue;
         pt_expr_lookup_ctx_t lc = { .box_w = w, .box_h = h, .axis = pe->coord,
                                     .tick = tick, .period_ms = pe->period_ms,
-                                    .inner = lookup, .inner_user = user };
+                                    .inner = lookup, .inner_user = user, .tx = &pe->pool->expr };
         uint8_t n = pe->count ? pe->count : 1;
         for (uint8_t j = 0; j < n; j++) {
             int32_t i = (n == 1) ? pe->pt_idx : j;
             int32_t total = (n == 1) ? ld->n : n;
             double v = lumiexpr_eval(&pe->pool->expr, i, total, tick, pt_expr_lookup, &lc);
+            s_point_evals++;
             line_pt_put(ld, (uint8_t) (pe->pt_idx + j), pe->coord, v);
         }
     }

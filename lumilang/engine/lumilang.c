@@ -914,6 +914,12 @@ uint16_t lumilang_expr_pool_debug_refcount(const char *src, unsigned len)
 
 uint32_t lumilang_layout_debug_count(void) { return s_layouts; }
 
+void lumilang_eval_debug_counts(uint32_t *state_reads, uint32_t *point_evals)
+{
+    *state_reads = s_state_reads;
+    *point_evals = s_point_evals;
+}
+
 bool lumilang_display_classes(char *out, size_t n)
 {
     lv_display_t *d = lv_display_get_default();

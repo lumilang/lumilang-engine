@@ -34,7 +34,7 @@ static local_t *local_find(const char *name, unsigned len)
 }
 
 #ifndef LUMILANG_READ_TRACE
-static bool local_active(void) { return s_local_doc != NULL; }
+static const luminode_doc_t *local_doc(void) { return s_local_doc; }
 #endif
 
 static lumiv_t local_get(const char *name, unsigned len)

@@ -97,6 +97,9 @@ size_t lumilang_names_debug_cap(void);
 /* Test-only: this document's scope compiles - one per distinct text - and the template nodes that read them (UI-58). */
 void lumilang_scope_debug_compiles(int *texts, int *nodes);
 
+/* Test-only, since boot: state keys looked up past the name memo, and point coordinates evaluated (UI-84, UI-59). */
+void lumilang_eval_debug_counts(uint32_t *state_reads, uint32_t *point_evals);
+
 /* Read every routed line's anchors now and route again if one moved -
  * what the renderer does before each refresh (LV_EVENT_REFR_START); a
  * test or a harness may ask directly. Returns how many lines are routed.

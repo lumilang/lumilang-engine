@@ -361,8 +361,12 @@ static const char *lumis_prefix(const struct lumilang_scopes_s *t, uint16_t s, u
 static lumiv_t lumis_state(lumiv_t state, const struct lumilang_scopes_s *t, uint16_t s, const char *name, unsigned len, bool local);
 static const lumiexpr_t *lumis_expr_compile(const struct lumilang_scopes_s *ct, lumiv_t v);
 /* What a name of a compiled expression read in one scope resolved to (kept in the shared table, see lumilang_scope.inc):
- * `st` 0 not yet, 1 a param at `h`/`s`, 2 no param; `sh` the state key it read in the state document of serial `ss`. */
-typedef struct { uint32_t ss; uint16_t h, s, sh; uint8_t st; bool loc; } lumis_pm_t;
+ * `st` 0 not yet, 1 a param at `h`/`s`, 2 no param; `sh` the key it read in read epoch `ep` (lumis_read_epoch()), in the
+ * state document or, with `inl`, in the device keys' document. */
+typedef struct { uint32_t ep; uint16_t h, s, sh; uint8_t st; uint8_t loc : 1, inl : 1; } lumis_pm_t;
+_Static_assert(sizeof(lumis_pm_t) == 12, "a memo slot is 12 B");
+static bool lumiexpr_name_hold(uint16_t id);   /* lumilang_expr.inc: one more reference to a name's id */
+static void lumiexpr_name_drop(uint16_t id);
 static lumis_pm_t *lumis_pm_slot(const struct lumilang_scopes_s *t, const lumiexpr_t *x, uint16_t s, const char *name);
 /* Defined in lumilang_expr.inc: an expression's literals kept in its owner's block. */
 static unsigned lumiexpr_n_lit(const lumiexpr_t *e);
@@ -410,7 +414,7 @@ LUMIV_INLINE lumiv_t cls_node(const ctx_t *c, int i)
  * server's state. @req UI-57 */
 static lumiv_t local_get(const char *name, unsigned len);
 #ifndef LUMILANG_READ_TRACE
-static bool local_active(void);
+static const luminode_doc_t *local_doc(void);   /* the device's own keys as one document, NULL with none */
 #endif
 static void local_clear(void);
 static void local_on_server(const luminode_doc_t *st);
@@ -511,6 +515,21 @@ static bool expr_param(const ctx_t *c, uint16_t s, const char *name, unsigned le
 static bool lumis_counted(const struct lumilang_scopes_s *t, uint16_t s, int32_t *i, int32_t *total);
 #define LUMIS_EXPR_DEPTH 8   /* params within params, as components nest */
 
+#ifndef LUMILANG_READ_TRACE
+/* One number per run of reads against the same state and device-key parses: a new one whenever either changes. */
+static inline uint32_t lumis_read_epoch(const luminode_doc_t *state, const luminode_doc_t *ld)
+{
+    static uint32_t ss, ls, ep;
+    uint32_t s = state->serial, l = ld ? ld->serial : 0u;
+    if (s != ss || l != ls || !ep) {
+        ss = s;
+        ls = l;
+        if (!++ep) ep = 1;
+    }
+    return ep;
+}
+#endif
+
 /* A state name's memoised number, read in line (the hit of lumis_state_num), or false when the memo cannot say. @req UI-84 */
 static inline bool ctx_memo_num(const ctx_t *c, const lumis_pm_t *pm, bool local, bool *found, double *v)
 {
@@ -518,8 +537,9 @@ static inline bool ctx_memo_num(const ctx_t *c, const lumis_pm_t *pm, bool local
     (void) c; (void) pm; (void) local; (void) found; (void) v;
     return false;
 #else
-    if (!pm || !lumiv_ok(c->state) || local_active() || pm->ss != c->state.d->serial || pm->loc != local) return false;
-    lumiv_t n = pm->sh ? lumiv_of(c->state.d, pm->sh) : lumiv_none();
+    const luminode_doc_t *ld = local_doc();
+    if (!pm || !lumiv_ok(c->state) || pm->ep != lumis_read_epoch(c->state.d, ld) || pm->loc != local) return false;
+    lumiv_t n = pm->sh ? lumiv_of(pm->inl ? ld : c->state.d, pm->sh) : lumiv_none();
     *found = lumiv_is_num(n);
     *v = *found ? lumiv_dbl(n) : 0.0;
     return true;

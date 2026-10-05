@@ -446,6 +446,13 @@ static bool lumiexpr_name_take(const char *name, uint16_t *id)
     return true;
 }
 
+static bool lumiexpr_name_hold(uint16_t id)
+{
+    if (s_lumiexpr_names[id]->refs == UINT16_MAX) return false;
+    s_lumiexpr_names[id]->refs++;
+    return true;
+}
+
 /* One reference dropped; a name goes with its last, the table with the last name. */
 static void lumiexpr_name_drop(uint16_t id)
 {

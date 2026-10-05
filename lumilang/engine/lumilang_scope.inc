@@ -60,6 +60,7 @@ static void lumis_free(lumilang_scopes_t **t)
     }
     if (*t) free((*t)->u);
     lumis_memos_t *m = *t ? (*t)->memo : NULL;
+    for (uint16_t i = 0; m && i < m->n; i++) lumiexpr_name_drop(m->chunk[i / LUMIS_MEMO_CHUNK][i % LUMIS_MEMO_CHUNK].id);
     for (uint16_t i = 0; m && i < m->n_chunk; i++) free(m->chunk[i]);
     if (m) { free(m->chunk); free(m->idx); free(m); }
     if (*t) free((*t)->x);
@@ -177,6 +178,18 @@ static lumis_memo_t *lumis_memo_new(lumis_memos_t *m)
     return &m->chunk[m->n / LUMIS_MEMO_CHUNK][m->n % LUMIS_MEMO_CHUNK];
 }
 
+/* A new entry for (`s`, `id`), indexed; NULL when memory is short. */
+static lumis_pm_t *lumis_memo_add(lumis_memos_t *m, uint16_t s, uint16_t id)
+{
+    lumis_memo_t *e = m->n < UINT16_MAX - 1u && lumis_memo_room(m) ? lumis_memo_new(m) : NULL;
+    if (!e || !lumiexpr_name_hold(id)) return NULL;   /* a pool expression's name: its id stays this name's while the memo is */
+    *e = (lumis_memo_t) { .s = s, .id = id };
+    unsigned h = lumis_memo_hash(s, id) & (m->cap - 1u);
+    while (m->idx[h]) h = (h + 1u) & (m->cap - 1u);
+    m->idx[h] = (uint16_t) (++m->n);
+    return &e->pm;
+}
+
 /* The memo slot of name `name` of table expression `x` read in scope `s`, or NULL when `name` is not one of its
  * names or memory is short. @req UI-84 */
 static lumis_pm_t *lumis_pm_slot(const lumilang_scopes_t *ct, const lumiexpr_t *x, uint16_t s, const char *name)
@@ -192,13 +205,7 @@ static lumis_pm_t *lumis_pm_slot(const lumilang_scopes_t *ct, const lumiexpr_t *
         lumis_memo_t *e = &m->chunk[(m->idx[h] - 1u) / LUMIS_MEMO_CHUNK][(m->idx[h] - 1u) % LUMIS_MEMO_CHUNK];
         if (e->s == s && e->id == id) return &e->pm;
     }
-    lumis_memo_t *e = m->n < UINT16_MAX - 1u && lumis_memo_room(m) ? lumis_memo_new(m) : NULL;
-    if (!e) return NULL;
-    *e = (lumis_memo_t) { .s = s, .id = id };
-    unsigned h = lumis_memo_hash(s, id) & (m->cap - 1u);
-    while (m->idx[h]) h = (h + 1u) & (m->cap - 1u);
-    m->idx[h] = (uint16_t) (++m->n);
-    return &e->pm;
+    return lumis_memo_add(m, s, id);
 }
 
 /* The instance scope a copy was unrolled in, where its params are read; copies never nest. */
@@ -314,9 +321,12 @@ static lumiv_t lumis_globals(const lumilang_scopes_t *t) { return t ? t->globals
 /* THE reader of a state key: `name` read in scope `s` (a `/k`, `.k` or `local` name
  * takes the document's), as the written-out key: the device's own value, then the server's.
  * A declared global is neither, and never scoped: the host's (lumilang_global.inc). */
+static uint32_t s_state_reads;   /* test-only: lumilang_eval_debug_counts() */
+
 static lumiv_t lumis_state(lumiv_t state, const lumilang_scopes_t *t, uint16_t s, const char *name, unsigned len, bool local)
 {
     lumiv_t g;
+    s_state_reads++;
     if (global_of(lumis_globals(t), name, len, &g)) return g;
     s = lumis_name(t, LUMIS_INDEX(s), &name, &len, false, local);
     unsigned plen;
@@ -335,24 +345,27 @@ static lumiv_t lumis_state(lumiv_t state, const lumilang_scopes_t *t, uint16_t s
 }
 
 /* The state key read as a number for an expression: `*v` is 0.0 and false when it is not one. Through the
- * memo slot `pm` (NULL: none), the key's node in the state document is kept until another is read; not while
- * a device-written key is held, nor in a host test tracing reads. */
+ * memo slot `pm` (NULL: none), the key's node is kept until another state or device-key parse is read; not
+ * for a global, nor in a host test tracing reads. @req UI-84 */
 static bool lumis_state_num(lumiv_t state, const lumilang_scopes_t *t, uint16_t s, const char *name, unsigned len, bool local,
                          lumis_pm_t *pm, double *v)
 {
     lumiv_t n = lumiv_none();
 #ifndef LUMILANG_READ_TRACE
-    bool memo = pm && lumiv_ok(state) && !local_active() && !global_is(lumis_globals(t), name, len);   /* the memo holds a state node */
-    if (memo && pm->ss == state.d->serial && pm->loc == local) {
-        n = pm->sh ? lumiv_of(state.d, pm->sh) : lumiv_none();
+    bool memo = pm && lumiv_ok(state) && !global_is(lumis_globals(t), name, len);   /* the memo holds a state or device-key node */
+    const luminode_doc_t *ld = local_doc();
+    uint32_t ep = memo ? lumis_read_epoch(state.d, ld) : 0u;
+    if (memo && pm->ep == ep && pm->loc == local) {
+        n = pm->sh ? lumiv_of(pm->inl ? ld : state.d, pm->sh) : lumiv_none();
     } else
 #endif
     {
         n = lumis_state(state, t, s, name, len, local);
 #ifndef LUMILANG_READ_TRACE
         if (memo) {
-            pm->ss = state.d->serial;
+            pm->ep = ep;
             pm->loc = local;
+            pm->inl = lumiv_ok(n) && n.d != state.d;
             pm->sh = lumiv_ok(n) ? n.h : 0;
         }
 #else

@@ -371,28 +371,39 @@ static ink_t ink_of(const line_draw_t *ld)
     return k;
 }
 
+/* Whether what `sh` paints differs from `was`, whose line ink was `ink`. */
+static bool shape_changed(const shape_t *was, const shape_t *sh, const ink_t *ink)
+{
+    ink_t now = ink_of(sh->ld);
+    return was->hidden != sh->hidden || memcmp(&was->box, &sh->box, sizeof was->box)
+        || (!sh->ld && memcmp(&was->paint, &sh->paint, sizeof was->paint)) || memcmp(ink, &now, sizeof now);   /* a line paints its ink */
+}
+
 /* One shape evaluated in its instance, only the parts that read something unless `all`; true if what it paints changed. */
-static bool shape_eval(ctx_t *c, const shapes_t *g, shape_t *sh, bool all)
+static bool shape_eval(ctx_t *c, const shapes_t *g, shape_t *sh, bool all, bool dyn)
 {
     lumiv_t node = lumiv_at_scope(g->doc, sh->node, g->scope);
     repeat_scope_t rs = { sh->total > 0, sh->i, sh->total, lumiv_at_scope(g->doc, sh->rbind, g->scope) };
     repeat_scope_swap(c, &rs);
     shape_t was = *sh;
-    ink_t ink = ink_of(sh->ld), now;
+    ink_t ink = ink_of(sh->ld);
     if (all || sh->box_dyn) {
         lumiv_t hid = lumiv_get(node, LUMIK_HIDDEN);
         sh->hidden = lumiv_ok(hid) && truthy(c, hid);
-        shape_box(c, g, node, sh);
     }
+    if (sh->hidden && dyn) {   /* nothing more is drawn; its `hidden` reads state, so the box is read again once shown */
+        repeat_scope_swap(c, &rs);
+        sh->vis = false;
+        return !was.hidden;
+    }
+    if (all || sh->box_dyn) shape_box(c, g, node, sh);
     if (sh->paint_dyn) shape_paint(c, node, sh);
     bool resized = was.box.x2 - was.box.x1 != sh->box.x2 - sh->box.x1
                 || was.box.y2 - was.box.y1 != sh->box.y2 - sh->box.y1;
     bool moved = (all || sh->pts_dyn || resized) && shape_points(c, node, sh);
     repeat_scope_swap(c, &rs);
     shape_bounds(sh);
-    now = ink_of(sh->ld);
-    return moved || was.hidden != sh->hidden || memcmp(&was.box, &sh->box, sizeof was.box)
-        || (!sh->ld && memcmp(&was.paint, &sh->paint, sizeof was.paint)) || memcmp(&ink, &now, sizeof ink);   /* a line paints its ink */
+    return moved || shape_changed(&was, sh, &ink);
 }
 
 /* ------------------------------------------------------- invalidation --- */
@@ -540,7 +551,7 @@ static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame
     if (!is_dyn && !all) shape_place(sh);   /* what it painted, to invalidate */
     bool had = sh->vis;
     lv_area_t before = sh->drawn;
-    bool moved = shape_eval(c, g, sh, all);
+    bool moved = shape_eval(c, g, sh, all, is_dyn);
     if (!is_dyn) shape_keep(&g->st[g->ord[k]], sh, st_rep(&g->st[g->ord[k]]));
     if (!moved || all) return;
     if (had) dirty_add(d, &before);
