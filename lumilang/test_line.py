@@ -16,34 +16,22 @@ pixel.
     DIFFERENT  a class stating something else, or a document stating
                different `points`, must NOT draw the same framebuffer.
 
-Tier 2: LVGL and a compiler, so a tinylab or CI's host suite.
+Tier 2: LVGL and a compiler, so a tinylab or CI's host suite. One build and
+one lumilangcheck per run, then one render binary start per picture (CI-12).
 
     python3 lumilang/test_line.py
     python3 lumilang/test_line.py --keep DIR    # leave the PNGs to look at
 """
-import argparse
 import hashlib
 import json
-import subprocess
 import sys
-import tempfile
-from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent
-HARNESS = ROOT / "plugin" / "host" / "harness.py"
-MANIFEST = HERE / "manifest.example.json"
-LUMILANGCHECK = ["node", "--no-warnings", str(HERE.parent / "node_modules" / ".bin" / "lumilangcheck")]
+import pixelrun
+from pixelrun import FAILS, fail, sendable
+from displaysim import read_png
 
 CARRIER = "clock-face"
 SIZE = "320x240"
-
-FAILS = []
-
-
-def fail(msg):
-    FAILS.append(msg)
-    print(f"FAIL  {msg}")
 
 
 def doc(style=None, points=None):
@@ -65,14 +53,12 @@ def render(tmp, name, document, state=None, again=None):
     """The framebuffer's digest; `again` is a second state, patched in."""
     src = tmp / f"{name}.lumi.json"
     src.write_text(json.dumps(document, indent=1))
-    args = [sys.executable, str(HARNESS), "render", CARRIER,
-            "--doc", str(src), "--size", SIZE,
-            "--png", str(tmp / name), "--no-tree"]
+    args = ["--doc", str(src), "--png", str(tmp / name), "--no-tree"]
     if state is not None:
         args += ["--state", json.dumps(state)]
     if again is not None:
         args += ["--again-state", json.dumps(again)]
-    r = subprocess.run(args, capture_output=True, text=True)
+    r = pixelrun.draw(*args)
     if r.returncode != 0:
         fail(f"{name}: harness refused to render it:\n{r.stdout}\n{r.stderr}")
         return None
@@ -84,18 +70,6 @@ def render(tmp, name, document, state=None, again=None):
         return None
     return hashlib.sha256(png.read_bytes()).hexdigest()[:16]
 
-
-def sendable(tmp, name, document):
-    """lumilangcheck must accept it too: a property the renderer reads and the
-    validator refuses is a feature nobody can use."""
-    src = tmp / f"{name}.lumi.json"
-    src.write_text(json.dumps(document, indent=1))
-    r = subprocess.run(LUMILANGCHECK + [str(src),
-                        "--manifest", str(MANIFEST)],
-                       capture_output=True, text=True)
-    if r.returncode != 0:
-        fail(f"{name}: lumilangcheck refused a document the renderer draws:\n"
-             f"{r.stdout}")
 
 
 # (name, style class, SAME as the bare line?)
@@ -167,9 +141,7 @@ def test_ticks(tmp):
     for bad, why in ((1, "below the minimum"), (17, "above the maximum")):
         too = doc_ticks(count=bad)
         (tmp / f"ticks_bad{bad}.lumi.json").write_text(json.dumps(too))
-        r = subprocess.run(LUMILANGCHECK + [str(tmp / f"ticks_bad{bad}.lumi.json"),
-                            "--manifest", str(MANIFEST)],
-                           capture_output=True, text=True)
+        r = pixelrun.lumilangcheck(tmp / f"ticks_bad{bad}.lumi.json")
         if r.returncode != 1:
             fail(f"`ticks.count` {bad} is {why} (schema 2..16) and "
                  f"lumilangcheck must refuse it")
@@ -190,9 +162,7 @@ def test_points(tmp):
 
     too_few = doc(points=[[0, 0]])
     (tmp / "pts_toofew.lumi.json").write_text(json.dumps(too_few))
-    r = subprocess.run(LUMILANGCHECK + [str(tmp / "pts_toofew.lumi.json"),
-                        "--manifest", str(MANIFEST)],
-                       capture_output=True, text=True)
+    r = pixelrun.lumilangcheck(tmp / "pts_toofew.lumi.json")
     if r.returncode != 1:
         fail("a `points` array of one point is not a line and lumilangcheck "
              "must refuse it (schema minItems: 2)")
@@ -242,10 +212,7 @@ def test_trend(tmp):
         name = f"trend_{count}"
         src = tmp / f"{name}.lumi.json"
         src.write_text(json.dumps(doc_trend(count)))
-        r = subprocess.run([sys.executable, str(HARNESS), "render", CARRIER,
-                            "--doc", str(src), "--size", SIZE,
-                            "--png", str(tmp / name), "--no-tree"],
-                           capture_output=True, text=True)
+        r = pixelrun.draw("--doc", str(src), "--png", str(tmp / name), "--no-tree")
         if r.returncode != 0:
             fail(f"{name}: harness refused a schema-legal poc_trend.count:\n"
                  f"{r.stdout}\n{r.stderr}")
@@ -256,16 +223,11 @@ def test_trend(tmp):
 
     too_many = tmp / "trend_toomany.lumi.json"
     too_many.write_text(json.dumps(doc_trend(33)))
-    r = subprocess.run([sys.executable, str(HARNESS), "render", CARRIER,
-                        "--doc", str(too_many), "--size", SIZE,
-                        "--png", str(tmp / "trend_toomany"), "--no-tree"],
-                       capture_output=True, text=True)
+    r = pixelrun.draw("--doc", str(too_many), "--png", str(tmp / "trend_toomany"), "--no-tree")
     if "not drawn" not in r.stderr:
         fail("poc_trend.count 33 is above the schema maximum (32) and the "
              "renderer's own defensive clamp must refuse it too")
-    r = subprocess.run(LUMILANGCHECK + [str(too_many),
-                        "--manifest", str(MANIFEST)],
-                       capture_output=True, text=True)
+    r = pixelrun.lumilangcheck(too_many)
     if r.returncode != 1:
         fail("`poc_trend.count` 33 is above the maximum (schema 2..32) and "
              "lumilangcheck must refuse it")
@@ -437,7 +399,6 @@ def test_polygon(tmp):
 
 def colours(tmp, name):
     """The distinct RGB values of a render's pixels."""
-    from displaysim import read_png
     w, _, rows = read_png(tmp / f"{name}-{SIZE}.png")
     return {bytes(r[i:i + 3]) for r in rows for i in range(0, w * 3, 3)}
 
@@ -706,14 +667,7 @@ def test_decimal_coords(tmp):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--keep", help="write the renders here instead of a "
-                                   "temporary directory")
-    a = ap.parse_args()
-    with tempfile.TemporaryDirectory() as td:
-        tmp = Path(a.keep) if a.keep else Path(td)
-        tmp.mkdir(parents=True, exist_ok=True)
+    with pixelrun.session(__doc__, CARRIER, SIZE) as tmp:
         seen = test_paint(tmp)
         test_points(tmp)
         test_ticks(tmp)
@@ -737,8 +691,6 @@ def main():
         test_patched_height(tmp)
         test_at_late(tmp)
         test_decimal_coords(tmp)
-        if a.keep:
-            print(f"renders in {tmp}")
     print(f"\nline: {len(CASES)} paint case(s), "
           f"{len(set(seen.values()))} distinct framebuffer(s), "
           f"{len(FAILS)} failure(s)")

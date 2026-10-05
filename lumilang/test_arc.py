@@ -43,38 +43,24 @@ positions and not colours.
 
 ## What it costs
 
-Tier 2: LVGL and a compiler, so a tinylab or CI's host suite. One harness
-start per case, ~15 renders.
+Tier 2: LVGL and a compiler, so a tinylab or CI's host suite. One build and
+one lumilangcheck per run, then one render binary start per picture (CI-12).
 
     python3 lumilang/test_arc.py
     python3 lumilang/test_arc.py --keep DIR    # leave the PNGs to look at
 """
-import argparse
 import hashlib
 import json
-import subprocess
 import sys
-import tempfile
-from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent
-HARNESS = ROOT / "plugin" / "host" / "harness.py"
-MANIFEST = HERE / "manifest.example.json"
-LUMILANGCHECK = ["node", "--no-warnings", str(HERE.parent / "node_modules" / ".bin" / "lumilangcheck")]
+import pixelrun
+from pixelrun import FAILS, fail, sendable
 
 # The same carrier `test_layout.py` uses and for the same reason: `--doc`
 # replaces the document, so the plugin only supplies a set for plugc to
 # resolve and contributes nothing to the tree.
 CARRIER = "clock-face"
 SIZE = "320x240"
-
-FAILS = []
-
-
-def fail(msg):
-    FAILS.append(msg)
-    print(f"FAIL  {msg}")
 
 
 def doc(style=None, arc=None, root_extra=None):
@@ -98,14 +84,8 @@ def render(tmp, name, document, dump=False):
     """Draw one document and return the framebuffer's digest (and its dump)."""
     src = tmp / f"{name}.lumi.json"
     src.write_text(json.dumps(document, indent=1))
-    args = [sys.executable, str(HARNESS), "render", CARRIER,
-            "--doc", str(src), "--size", SIZE,
-            "--png", str(tmp / name)]
-    if not dump:
-        args.append("--no-tree")
-    else:
-        args += ["--dump", str(tmp / name)]
-    r = subprocess.run(args, capture_output=True, text=True)
+    r = pixelrun.draw("--doc", str(src), "--png", str(tmp / name),
+             *(("--dump", str(tmp / name)) if dump else ("--no-tree",)))
     if r.returncode != 0:
         fail(f"{name}: harness refused to render it:\n{r.stdout}\n{r.stderr}")
         return None, None
@@ -118,19 +98,6 @@ def render(tmp, name, document, dump=False):
         tree = json.loads((tmp / f"{name}-{SIZE}.json").read_text())
     return hashlib.sha256(png.read_bytes()).hexdigest()[:16], tree
 
-
-def sendable(tmp, name, document):
-    """lumilangcheck must accept it too: a property the renderer reads and the
-    validator refuses is a feature nobody can use, which is the other half of
-    the failure `test_lumilang.py` was written for."""
-    src = tmp / f"{name}.lumi.json"
-    src.write_text(json.dumps(document, indent=1))
-    r = subprocess.run(LUMILANGCHECK + [str(src),
-                        "--manifest", str(MANIFEST)],
-                       capture_output=True, text=True)
-    if r.returncode != 0:
-        fail(f"{name}: lumilangcheck refused a document the renderer draws:\n"
-             f"{r.stdout}")
 
 
 # (name, style class, SAME as the bare arc?)
@@ -242,8 +209,6 @@ def test_each_is_still_a_containers(tmp):
     reading it would be reading a key its own report calls unread."""
     d = doc(root_extra={"each": {"$": "rooms", "limit": 4},
                         "children": [{"type": "label", "text": "x"}]})
-    src = tmp / "arc_each.state.json"
-    src.write_text(json.dumps({"rooms": [{"n": 1}, {"n": 2}, {"n": 3}]}))
     _, tree = render(tmp, "arc_each", d, dump=True)
     if tree is None:
         return
@@ -254,19 +219,10 @@ def test_each_is_still_a_containers(tmp):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--keep", help="write the renders here instead of a "
-                                   "temporary directory")
-    a = ap.parse_args()
-    with tempfile.TemporaryDirectory() as td:
-        tmp = Path(a.keep) if a.keep else Path(td)
-        tmp.mkdir(parents=True, exist_ok=True)
+    with pixelrun.session(__doc__, CARRIER, SIZE) as tmp:
         seen = test_paint(tmp)
         test_children(tmp)
         test_each_is_still_a_containers(tmp)
-        if a.keep:
-            print(f"renders in {tmp}")
     print(f"\narc: {len(CASES)} paint case(s), "
           f"{len(set(seen.values()))} distinct framebuffer(s), "
           f"{len(FAILS)} failure(s)")
