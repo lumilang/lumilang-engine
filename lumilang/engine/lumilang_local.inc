@@ -206,15 +206,23 @@ static void local_settle_arm(void)
 }
 
 /* A new server state arrives: a held key keeps its local value and notes what the server said;
- * a released one gives way once the server reaches it, or when it is due. @req UI-57 */
+ * a released one gives way once the server reaches it, or when it is due; a shared one once a newer
+ * stamp is admitted. @req UI-57 @req PRO-7 */
 static void local_on_server(const luminode_doc_t *st)
 {
     lumiv_t root = st ? lumiv_of(st, luminode_root(st)) : lumiv_none();
+    uint32_t adopted = shared_adopted();
     for (uint8_t i = s_n_local; i-- > 0;) {
         local_t *l = &s_local[i];
         unsigned len = (unsigned) strlen(l->key);
         lumiv_t v = lumiv_get_name(root, l->key, len);
         uint32_t sig = local_sig(v);
+        int sh = shared_index(l->key, len);
+        if (sh >= 0) {   /* never settles: a late value must not win over the panel's newer stamp */
+            l->server = sig;
+            if (!l->held && (adopted >> sh) & 1u) local_drop(l);
+            continue;
+        }
         if (!l->held && sig != l->server) l->moved = true;
         l->server = sig;
         bool gives = local_equal(v, local_get(l->key, len)) || local_due(l, lv_tick_get());

@@ -503,6 +503,11 @@ bool lumilang_theme_view(struct plug_doc *msg, char *report, size_t cap);
  * that now differ, or with a hex literal, is built again from the retained
  * document instead; true when it was. @req UI-61 */
 bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n);
+/* PRO-7, the stamp rule for the keys a document lists in `shared`. Whether a dn/ state or patch (a parsed object)
+ * is to be applied: false for one naming a shared key older than this panel holds. Network task. */
+bool lumilang_stamp_admit(const struct luminode_doc *msg);
+/* The counter and origin ('p') an emit reporting `from` carries; 0 when `from` is no shared key. UI task. */
+unsigned lumilang_stamp_emit(const char *from, char *origin);
 /* lumilang_patch_state() for such a state. */
 esp_err_t lumilang_patch_view(const char *state_json, lumilang_report_t *report);
 

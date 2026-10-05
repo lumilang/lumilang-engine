@@ -1347,6 +1347,30 @@ lumilang-tools `globals.json` (shape: `contract.schema.json`; `version` and
 removed. A firmware that lacks a key shows the declared default and logs it
 once. The keys are listed in the appendix, "Global keys". @req UI-89
 
+### Shared state
+
+A **shared** key is a state key more than one party writes: a finger on the glass, the server, an editor open on the
+same document. A document lists up to four in a top-level `shared` array (additive; `"lumilang": 1` stays). For a listed
+key a change carries an **origin** and a **stamp**, and the newest wins:
+
+```json
+{ "lumilang": 1, "id": "pages", "shared": ["page"], "root": { "type": "col", "children": [
+  { "type": "label", "text": { "$": "page" } },
+  { "type": "button", "text": "next", "on": { "tap": { "set": { "page": 2 }, "emit": "page.next" } } } ] } }
+```
+
+- A tap that `set`s a shared key makes its `emit` carry `"o":"p","n":<counter>`. The counter is a Lamport clock
+  (uint16, compared modulo 2^16): the panel's passes every stamp it receives.
+- `dn/lumilang/patch` and `dn/lumilang/state` carry `~o`, `~n` (a message's own stamp) and, in a state, `~s`, each shared key's
+  stamp as `{"page":"h41"}`. `~` begins no state key. A message naming a shared key older than the panel's record is
+  dropped whole, so a late echo, a repeat or a reordered copy changes nothing; a newer one replaces the local value even
+  when the server's value for the key did not change. A shared key never gives way to a server value merely changing.
+  A tie goes editor, panel, mcp, ha.
+- A message naming no shared key, and one without a stamp, behave as before (an unstamped one that names a shared key
+  counts as the newest). A new document starts every record over.
+- Applying a remote change sends nothing. The panel announces capability `state_stamp`; a server stamps only for a
+  panel that does. A key not listed behaves as the local-key rule says (section 7, `set`). @req PRO-7
+
 ## 7. Actions
 
 ```json

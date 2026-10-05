@@ -1054,7 +1054,7 @@ static bool patch_screen(const char *state_json, lumilang_report_t *report)
     luminode_doc_t *st = given ? given_state()
                     : state_json ? luminode_parse(state_json, strlen(state_json), NULL) : NULL;
     int moved = 0;
-    if (st && s_state_owned && same_state(st, s_state_owned)) {
+    if (st && s_state_owned && same_state(st, s_state_owned) && !shared_pending()) {
         luminode_free(st);
         *report = s_last_report;
         return true;
@@ -1243,6 +1243,7 @@ static esp_err_t render_parsed(parsed_t *p, lumilang_report_t *report)
     if (!s_doc_owned || s_doc_fingerprint != p->doc_fingerprint) {
         drag_stop();
         local_clear();
+        shared_set(lumiv_get(parsed_doc(p), LUMIK_SHARED));
     }
     local_on_server(p->state);
 
@@ -1542,6 +1543,7 @@ static esp_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report_t *r
 }
 
 /* Last, in this order: they drive the patch pass defined above; a call to a later part goes through lumilang_internal.h. */
+#include "lumilang_stamp.inc"
 #include "lumilang_local.inc"
 #include "lumilang_global.inc"
 #include "lumilang_press.inc"

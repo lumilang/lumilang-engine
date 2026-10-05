@@ -421,6 +421,9 @@ static const luminode_doc_t *local_doc(void);   /* the device's own keys as one 
 #endif
 static void local_clear(void);
 static void local_on_server(const luminode_doc_t *st);
+/* Defined in lumilang_stamp.inc: the `shared` keys of the document on the glass and what was admitted for them. @req PRO-7 */
+static void shared_set(lumiv_t arr);
+static bool shared_pending(void);
 /* Defined in lumilang_global.inc: a name a document declares in `globals`, read from the host. @req UI-89 */
 static bool global_of(lumiv_t decl, const char *name, unsigned len, lumiv_t *out);
 static bool global_is(lumiv_t decl, const char *name, unsigned len);

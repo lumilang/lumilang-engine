@@ -82,6 +82,7 @@ edit its entry in the same commit.
 - `lumilang_layer.inc` — a document's overlays: sheet and scrim on the top layer; not a screen.
 - `lumilang_budget.inc` — what a document costs before it is built and what an over-budget pool does; not building.
 - `lumilang_motion.inc` — eased bindings and animated values (ease slots); not looks.
+- `lumilang_stamp.inc` — the stamp rule for a document's `shared` keys (PRO-7): the clock, one record per key, `lumilang_stamp_admit` / `lumilang_stamp_emit`; not the local store, which it tells when to give way.
 - `lumilang_local.inc` — keys the device wrote itself (`s_local`), read before the server's state; not the `set` action or a gesture.
 - `lumilang_global.inc` — keys the host feeds (`s_global`), read where a document declares them in `globals`, and the patch a moved one triggers; not a key a document writes.
 - `lumilang_press.inc` — press ownership: which one gesture a press is (a drag's, a hold's, a tap's) and which nodes answer one; not the drag, the tap or the grab area.
