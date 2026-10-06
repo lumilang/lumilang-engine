@@ -79,6 +79,8 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
 - `displaysim.py` — board simulation.
 - `tools/lumilanglog.py decode` — a device prints renderer warnings as `F<n>` and
   values; this puts the text back. `check` holds LUMILOG()'s numbering (DEV-15).
+- `tools/msgcheck.py check` — warnings and errors follow `lumilang-tools/MESSAGES.md`;
+  an over-length exception goes in `tools/msg-baseline.json` with its reason (BIZ-2).
 - `render_harness/` — build-once render tool for static documents (UI-27):
   `python3 render_harness/build.py` once, then any number of CLI renders or
   `--serve PORT` HTTP requests with no further compile; `--press ID` holds a

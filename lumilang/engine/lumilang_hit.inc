@@ -209,7 +209,7 @@ static void apply_hit(ctx_t *c, lv_obj_t *o, lumiv_t node)
     else if (lumiv_ok(lumiv_get(node, LUMIK_ZONE)) || lumiv_ok(lumiv_get(lumiv_get(node, LUMIK_DRAG), LUMIK_ZONE))) hit_fail(&f, 2, 0);
     else if ((words = hit_compile(hit, w, &f)) && !(blob = lv_malloc((size_t) words * 2))) hit_fail(&f, 7, 0);
     if (f.code || !words) {
-        LUMILOG(W, 100, "hit refused, the node keeps its box: code %d at piece %d (1 no press, 2 zone beside it, 3 pieces not 1 to 8, 4 points not 3 to 8, 5 a number out of -100 to 200 or a pair not [x, y] or a radius not above 0, 6 not a poly, circle or ellipse, 7 no pool)", f.code, f.piece);
+        LUMILOG(W, 100, "hit area refused (fault %d at piece %d), so the node keeps its box", f.code, f.piece);
         c->rep->ignored_props++;
         return;
     }

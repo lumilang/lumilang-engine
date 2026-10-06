@@ -1023,9 +1023,9 @@ def _overlap_finding(a, b, area):
                        f"every press there and {nlo} cannot be tapped in the overlap")
     if lo.drag != hi.drag:
         return Finding("advice", "TOUCH-2", a.name or "?", head + f"a tap there is {nhi}'s, a press that moves past the "
-                       f"slop is handed to {nlo}'s drag (UI-57)")
-    return Finding("advice", "TOUCH-2", a.name or "?", head + "a press there goes to the target whose centre is nearer, "
-                   f"a tie to {nhi} (drawn later), so a finger near the middle may get the other one (UI-57)")
+                       f"slop is handed to {nlo}'s drag")
+    return Finding("advice", "TOUCH-2", a.name or "?", head + "a press goes to the nearer centre, a tie to "
+                   f"{nhi}, so a finger near the middle gets either one")
 
 
 def check_reachable(s):
@@ -1480,10 +1480,9 @@ def check_scroll_affordance(s):
         if straddles:
             continue
         out.append(Finding("error", "TOUCH-20", box.name or box.type,
-                           "scrolls, hides content, and shows no sign of it: "
-                           "no scrollbar and nothing straddling the fold. On a "
-                           "panel with no hover and no wheel, content nobody "
-                           "can see continuing is content nobody finds"))
+                           "scrolls with no scrollbar and nothing across the "
+                           "fold, so with no hover or wheel nobody finds the "
+                           "hidden content. Show a scrollbar or let a row cross the fold."))
     return out
 
 
@@ -1602,11 +1601,9 @@ def check_exit(s, manifest=None):
                 continue
             if any(part in SYSTEM_VERBS for part in parts):
                 out.append(Finding("error", "TOUCH-18", w.name or "?",
-                                   f"emits `{verb}`: the exit is the system's "
-                                   f"(strips, bar or edge pill), and an app that "
-                                   f"draws its own home button spends a target "
-                                   f"on a thing that already exists in the same "
-                                   f"place on every screen"))
+                                   f"emits `{verb}`, a second home button: the "
+                                   f"system's exit is already on every screen. "
+                                   f"Remove it."))
     return out
 
 
@@ -1734,11 +1731,9 @@ def check_gesture_strips(s):
             if forbidden:
                 out.append(Finding(
                     "error", "TOUCH-21", w.name or w.type,
-                    f"claims the {'/'.join(sorted(forbidden))} gesture strip. "
-                    f"Only left, right and bottom may be claimed: the top "
-                    f"carries settings, and the runtime ignores this claim - "
-                    f"so the document says something about itself that is "
-                    f"not true"))
+                    f"claims the {'/'.join(sorted(forbidden))} gesture strip, "
+                    f"which the runtime ignores: the top carries settings. "
+                    f"Claim only left, right or bottom."))
             continue
 
         if w.type in DRAGGABLE or w.emit_change:
@@ -1746,10 +1741,8 @@ def check_gesture_strips(s):
             out.append(Finding(
                 level, "TOUCH-21", w.name or w.type,
                 f"is dragged, and overlaps the {'/'.join(sorted(hit))} gesture "
-                f"strip ({k} px, {s.panel.mm(k):.1f} mm). A drag starting "
-                f"there is taken by the system gesture. Move it inside the "
-                f"safe area, or claim it (`touch_action`, or a `drag`) if it "
-                f"is not the top"))
+                f"strip ({k} px, {s.panel.mm(k):.1f} mm), where the system "
+                f"takes the drag. Move it inside, or claim a side strip."))
     return out
 
 
@@ -2044,18 +2037,14 @@ def check_virtualised(s):
         # skipped.  @req UI-15
         if b.items > 0 and b.name not in have:
             out.append(Finding("error", "UI-15/dump", w,
-                               "virtualised and carries no item template: the "
-                               "per-item rules (size, contrast, a verb, text "
-                               "that fits) have nothing to grade, and the "
-                               "realised window is not a list. See "
-                               "lumilang/TREEDUMP.md"))
+                               "virtualised with no item template, so no "
+                               "per-item rule can grade it. Dump the template "
+                               "(lumilang/TREEDUMP.md)."))
         if not b.items_stated:
             out.append(Finding("error", "UI-15/dump", w,
-                               "virtualised and does not say how many items it "
-                               "has: a reader cannot tell a short list from a "
-                               "long one scrolled to the top, or either from an "
-                               "empty one. `items: 0` is an answer; no `items` "
-                               "field is not"))
+                               "virtualised without an item count, so short, "
+                               "long and empty lists read alike. Dump `items`, "
+                               "0 included."))
         elif b.items < 0:
             out.append(Finding("error", "UI-15/dump", w,
                                f"says it has {b.items} items: a count is what "
@@ -2111,20 +2100,16 @@ def check_virtualised(s):
             if k.item < 0 or k.item >= b.items or not (
                     b.real_first <= k.item < b.real_first + b.real_n):
                 out.append(Finding("error", "UI-15/id", k.name or k.type,
-                                   f"item {k.item}, but {w} has {b.items} "
-                                   f"item(s) and claims to realise "
-                                   f"[{b.real_first}, "
-                                   f"{b.real_first + b.real_n}): this is a "
-                                   f"slot, not a logical index, or the "
-                                   f"container's own window is wrong"))
+                                   f"item {k.item} is outside {w}'s {b.items} "
+                                   f"items or its window [{b.real_first}, "
+                                   f"{b.real_first + b.real_n}): a slot number, "
+                                   f"or a wrong window."))
             if k.item in seen_items:
                 out.append(Finding("error", "UI-15/id", k.name or k.type,
                                    f"item {k.item} realised twice in {w} "
                                    f"({seen_items[k.item]} and "
-                                   f"{k.name or k.type}): two slots claiming "
-                                   f"one list position, which is what a "
-                                   f"recycled object not deleted before its "
-                                   f"replacement looks like"))
+                                   f"{k.name or k.type}): a recycled object "
+                                   f"was not deleted before its replacement"))
             else:
                 seen_items[k.item] = k.name or k.type
         out.extend(_check_recycling(s, b, w))
@@ -2256,9 +2241,8 @@ def run_extremes(screens, manifest=None):
             if json.dumps(other, sort_keys=True) != first:
                 out.append(Finding(
                     "error", "UI-15/det", name,
-                    "the item template differs between two offsets of the "
-                    "same screen: it is laid out at its own origin and must "
-                    "not depend on where the list is scrolled"))
+                    "the item template changes with the scroll offset, so "
+                    "items are not laid out alike. Lay it out at its own origin."))
                 break
     # `items` is the logical count after `each.max` - a property of the list,
     # not of where it happens to be scrolled. Comparing it across the two
@@ -2296,9 +2280,8 @@ def run_extremes(screens, manifest=None):
             out.append(Finding(
                 "error", "UI-15/extremes", name,
                 f"graded at offset(s) {sorted(offs)} of "
-                f"{sorted(maxes) or ['?']}: both ends are needed. The end is "
-                f"where an item sits under the system bar, and the top is "
-                f"where nothing does"))
+                f"{sorted(maxes) or ['?']}, so one end goes unchecked. Grade "
+                f"offset 0 and the last offset."))
     out.extend(run(screens[0], manifest=manifest))
     for s in screens[1:]:
         for c in REQUIRED + OPTIONAL:

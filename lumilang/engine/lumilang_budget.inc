@@ -528,8 +528,8 @@ __attribute__((noinline)) static bool page_room(ctx_t *c, lumiv_t kids, lumiv_t 
         if (j.h == k.h) return true;
         if (page_of(j, &b) && same_key(&b, &pg) && page_shown(c, j)) break;
     }
-    LUMILOG(E, 111, "refusing the build: '%.*s' shows more than one page, and charged every page (%d widgets, about "
-                 "%u bytes of pool) the document did not fit when it was admitted. The screen that was up goes back.",
+    LUMILOG(E, 111, "refusing the build: page '%.*s' shows with the others, %d widgets and about %u B of pool "
+                 "in all. The screen that was up comes back.",
          (int) pg.len, pg.key, s_all_pages_nodes, (unsigned) s_all_pages_bytes);
     s_page_refused = true;
     s_mem_refused++;
@@ -566,11 +566,9 @@ static esp_err_t budget_check(const parsed_t *p)
         evicted = true;
     }
     if (want > m.free_size) {
-        LUMILOG(E, 15, "refusing a %d-node document: its widgets cost about %u "
-                      "bytes of pool and %u are free (%u%% used, largest block "
-                      "%u), of which %u is reserved for the draw. This panel "
-                      "has room for about %d more widgets right now. Nothing "
-                      "was drawn and the screen that is up stays up.",
+        LUMILOG(E, 15, "refusing a %d-node document: needs %u B of pool, %u B "
+                      "free (%u%% used, largest block %u B, %u B reserved). "
+                      "The screen stays; there is room for about %d more widgets.",
                  nodes, (unsigned) need, (unsigned) m.free_size,
                  (unsigned) m.used_pct, (unsigned) m.free_biggest_size,
                  (unsigned) LUMILANG_POOL_RESERVE, lumilang_fit_nodes());
