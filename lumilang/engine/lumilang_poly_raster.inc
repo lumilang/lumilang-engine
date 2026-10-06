@@ -18,6 +18,7 @@ typedef struct { int32_t x, y; } rast_pt_t;   /* 1/256 px */
 typedef struct {
     int32_t x, q, r, err, dy;   /* x where the current row's top crosses the edge's line; a row's floor step q, remainder r */
     int32_t x0, y0, x1, y1;     /* its ends, top first */
+    int32_t row0, row1;         /* the rows it crosses, [row0, row1) */
     int8_t d;                   /* +1 down, -1 up */
     bool snap;                  /* drawn hard and outward: a later polygon shares it and blends over it */
 } rast_edge_t;
@@ -102,6 +103,8 @@ static bool rast_edge_init(rast_edge_t *e, rast_pt_t p, rast_pt_t q, int32_t row
     }
     if (p.y == q.y) return false;
     e->x0 = p.x; e->y0 = p.y; e->x1 = q.x; e->y1 = q.y;
+    e->row0 = p.y >> RAST_FX;
+    e->row1 = (q.y + RAST_PX - 1) >> RAST_FX;
     e->dy = q.y - p.y;
     int32_t dx = q.x - p.x;
     e->q = (int32_t) rast_floordiv((int64_t) dx * RAST_PX, e->dy);
@@ -145,12 +148,17 @@ static inline uint16_t rast_mix565(uint16_t fg, uint16_t bg, lv_opa_t a)
     return (uint16_t) ((res >> 16) | res);
 }
 
+typedef uint32_t __attribute__((may_alias)) rast_u32_t;
+
 static void rast_span_565(uint8_t *row, int32_t n, uint16_t c, lv_opa_t a, bool swap)
 {
     uint16_t *p = (uint16_t *) row;
     if (a >= LV_OPA_MAX) {
         uint16_t cs = swap ? (uint16_t) ((c >> 8) | (c << 8)) : c;
-        for (int32_t i = 0; i < n; i++) p[i] = cs;
+        if (n > 2 && ((uintptr_t) p & 2)) { *p++ = cs; n--; }
+        rast_u32_t *q = (rast_u32_t *) p, c2 = cs | (uint32_t) cs << 16;   /* two pixels a store */
+        for (int32_t i = 0; i < n >> 1; i++) q[i] = c2;
+        if (n & 1) p[n - 1] = cs;
         return;
     }
     for (int32_t i = 0; i < n; i++) {
@@ -338,7 +346,7 @@ static bool rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_colo
         r.t1 = -1;
         r.nt = 0;
         for (uint8_t i = 0; i < ne; i++)
-            if (y >= e[i].y0 >> RAST_FX && (y << RAST_FX) < e[i].y1) rast_edge_at(&r, &e[i], y, in);
+            if (y >= e[i].row0 && y < e[i].row1) rast_edge_at(&r, &e[i], y, in);
         if (r.t1 >= 0) rast_flush_row(&r, &t, y);
     }
     return true;
