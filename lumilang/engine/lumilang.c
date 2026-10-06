@@ -1119,6 +1119,7 @@ uint32_t lumilang_layout_debug_count(void) { return s_layouts; }
 uint32_t lumilang_class_debug_count(void) { return s_class_resolves; }
 uint32_t lumilang_class_debug_probes(void) { return s_name_probes; }
 uint32_t lumilang_expr_pool_debug_probes(void) { return s_pool_probes; }
+uint32_t lumilang_eval_debug_parses(void) { return s_num_parses; }
 
 void lumilang_eval_debug_counts(uint32_t *state_reads, uint32_t *point_evals)
 {
