@@ -356,15 +356,80 @@ static void look_image_scale(lv_obj_t *o, int32_t scale)
     else lv_image_set_scale(o, (uint32_t) (scale * trig_dip_of(o) / LV_SCALE_NONE));
 }
 
+#ifndef LUMILANG_LVGL_MOCK   /* lvmock keeps no label text and no invalidation */
+static bool look_paints(lv_obj_t *o, lv_style_prop_t width, lv_style_prop_t opa)
+{
+    return (!width || lv_obj_get_style_prop(o, LV_PART_MAIN, width).num) && lv_obj_get_style_prop(o, LV_PART_MAIN, opa).num;
+}
+
+/* A label that paints nothing but its text, in a mode that neither moves nor shortens it. */
+static bool look_text_only(lv_obj_t *o)
+{
+    if (!lv_obj_check_type(o, &lv_label_class) || lv_obj_get_child_count(o)) return false;
+    const lv_label_t *l = (const lv_label_t *) o;
+    bool dotless = l->long_mode == LV_LABEL_LONG_MODE_DOTS && l->dot_begin == 0xFFFFFFFFu;   /* lv_label.c's LV_LABEL_DOT_BEGIN_INV */
+    bool still = l->long_mode == LV_LABEL_LONG_MODE_WRAP || l->long_mode == LV_LABEL_LONG_MODE_CLIP || dotless;
+    return still && !l->offset.x && !l->offset.y && !look_paints(o, 0, LV_STYLE_BG_OPA) && !lv_obj_get_style_bg_image_src(o, LV_PART_MAIN)
+           && !look_paints(o, LV_STYLE_BORDER_WIDTH, LV_STYLE_BORDER_OPA) && !look_paints(o, LV_STYLE_OUTLINE_WIDTH, LV_STYLE_OUTLINE_OPA)
+           && !look_paints(o, LV_STYLE_SHADOW_WIDTH, LV_STYLE_SHADOW_OPA);
+}
+
+/* Where such a label draws its text: the longest line where its align puts it, widened as LVGL's ext draw size widens a
+ * glyph, over its height. */
+static void look_text_area(lv_obj_t *o, lv_area_t *a)
+{
+    const lv_label_t *l = (const lv_label_t *) o;
+    lv_obj_get_content_coords(o, a);
+    int32_t w = lv_area_get_width(a), sx = l->text_size.x;
+    if (sx < w) {
+        lv_text_align_t al = lv_obj_calculate_style_text_align(o, LV_PART_MAIN, l->text);
+        if (al == LV_TEXT_ALIGN_CENTER) a->x1 += (w - sx) / 2;
+        else if (al == LV_TEXT_ALIGN_RIGHT) a->x1 = a->x2 - sx + 1;
+        a->x2 = a->x1 + sx - 1;
+    }
+    int32_t ext = lv_obj_get_ext_draw_size(o);
+    int32_t m = lv_font_get_line_height(lv_obj_get_style_text_font(o, LV_PART_MAIN)) / 4 + 1
+                + lv_obj_get_style_text_outline_stroke_width(o, LV_PART_MAIN);
+    a->x1 = LV_MAX(a->x1 - m, o->coords.x1 - ext);
+    a->x2 = LV_MIN(a->x2 + m, o->coords.x2 + ext);
+    a->y1 = o->coords.y1 - ext;
+    a->y2 = o->coords.y2 + ext;
+}
+#endif
+
+static void look_local(lv_obj_t *o, uint8_t lp, const lv_style_value_t *v, lv_state_t st)
+{
+    if (v) lv_obj_set_local_style_prop(o, LOOK_OF[lp].prop, *v, LOOK_OF[lp].part | st);
+    else lv_obj_remove_local_style_prop(o, LOOK_OF[lp].prop, LOOK_OF[lp].part | st);
+}
+
+/* LVGL repaints a widget's whole box for any style; a label's opacity or text colour repaints only its text. @req UI-92 */
+static void look_prop(lv_obj_t *o, uint8_t lp, const lv_style_value_t *v, lv_state_t st)
+{
+#ifndef LUMILANG_LVGL_MOCK
+    lv_display_t *d = lv_obj_get_display(o);
+    if ((lp == LP_OPA || lp == LP_TEXT) && d && lv_display_is_invalidation_enabled(d) && look_text_only(o)) {
+        lv_area_t a;
+        look_text_area(o, &a);
+        lv_display_enable_invalidation(d, false);
+        look_local(o, lp, v, st);
+        lv_display_enable_invalidation(d, true);
+        lv_obj_invalidate_area(o, &a);
+        return;
+    }
+#endif
+    look_local(o, lp, v, st);
+}
+
 static void look_style(lv_obj_t *o, uint8_t lp, lv_style_value_t v, lv_state_t st)
 {
-    lv_obj_set_local_style_prop(o, LOOK_OF[lp].prop, v, LOOK_OF[lp].part | st);
+    look_prop(o, lp, &v, st);
     if (lp == LP_SCALE) lv_obj_set_local_style_prop(o, LV_STYLE_TRANSFORM_SCALE_Y, v, LOOK_OF[lp].part | st);
 }
 
 static void look_unstyle(lv_obj_t *o, uint8_t lp, lv_state_t st)
 {
-    lv_obj_remove_local_style_prop(o, LOOK_OF[lp].prop, LOOK_OF[lp].part | st);
+    look_prop(o, lp, NULL, st);
     if (lp == LP_SCALE) lv_obj_remove_local_style_prop(o, LV_STYLE_TRANSFORM_SCALE_Y, LOOK_OF[lp].part | st);
 }
 

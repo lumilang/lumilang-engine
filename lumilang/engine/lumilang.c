@@ -34,7 +34,8 @@
 #include "draw/sw/lv_draw_sw_mask_private.h"
 #include "core/lv_obj_private.h"   /* a look's base read at rest: lumilang_look.inc look_rest_prop() */
 #include "core/lv_obj_event_private.h"   /* LV_EVENT_HIT_TEST's lv_hit_test_info_t: lumilang_hit.inc */
-#include "core/lv_obj_draw_private.h"    /* lv_obj_get_ext_draw_size(): lumilang_shapes.inc shapes_base() */
+#include "widgets/label/lv_label_private.h"   /* a label's text size and mode: lumilang_look.inc look_text_area() */
+#include "core/lv_obj_draw_private.h"    /* lv_obj_get_ext_draw_size(): lumilang_shapes.inc shapes_base(), lumilang_look.inc look_text_area() */
 #endif
 
 #include "theme/lumilang_fonts.h"
