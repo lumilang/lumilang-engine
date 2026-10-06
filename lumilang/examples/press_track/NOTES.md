@@ -56,39 +56,5 @@ its third colour and Tomorrow shows "14° / 6°". The second page held: the
 knob up and right of centre, the Nudge fill right of zero, "Unlocked" over a
 lit track with the thumb at its end, and the dial's dot at 210.
 
-## The cockpit page
-
-`press_track-flight` is a small flight display: an attitude indicator with
-sky and ground, a pitch ladder and a roll scale, an airspeed tape, an
-altimeter tape and a heading tape.
-
-- **The dial is the stick.** A press anywhere on the attitude indicator
-  writes `roll` from the finger's x and `pitch` from its y, from touch-down
-  (`start: press`): left of centre banks left, below it pulls the nose up.
-  The dial reads the two keys directly. On release, `release: spring` with
-  `rest: 0` sweeps the aircraft back to level over 700 ms.
-- **The same keys, let go differently.** The Snap pad below writes the same
-  two keys relatively, its 20 mm of travel the whole range, with `release:
-  restore`: the aircraft jumps back to the attitude the press found instead
-  of sweeping there. Its dot shows the stick wherever either control moved it.
-- **A bug that stays.** A drag along the heading tape moves the magenta bug
-  by the finger's own distance (`mode: relative`, a `travel` matching the
-  tape's fixed 36 mm width) and keeps it: `release: keep`, with no `on`, so
-  nothing is sent.
-- **Every instrument reads the stick.** The trend bars on the speed and
-  altitude tapes are `pitch` too: nose up, the speed trend runs down and the
-  altitude trend up.
-- **Nothing rebuilds under the finger.** The dial is one `shapes` group with
-  no `hidden`: a rung pitched past the dial is covered by its corner masks.
-  The flags (`stick_dn`, `snap_dn`) colour through `while` looks.
-
-What it costs: 34.0 KB live / 39.3 KB at its peak, plus 20.2 KB used /
-21.0 KB at the high-water mark of LVGL's pool. A step of the stick at
-480x320 applies in place in about 42 thousand instructions and repaints in
-about 5.6 million, because the whole dial turns; a step of the heading bug
-repaints in about 0.2 million.
-
-Look at, held: the horizon banked 25 degrees with the ground low on the
-right, "P 8 R 25" and an accent "Stick" over it, the speed trend bar below
-112 and the altitude one above 2450, the Snap dot right of and below centre,
-and the bug at 30 with "BUG 300".
+The cockpit flown by the same drags, an attitude indicator that is a stick
+springing back to level, is its own example: `flight_controls`.

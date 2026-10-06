@@ -92,10 +92,11 @@ ATTITUDE_CLASSES = {
 }
 
 
-def attitude_children(r, p, hide_far_rungs):
+def attitude_children(hide_far_rungs, r=45, p=1.5):
     """An attitude dial's shapes, back to front, read from `pitch` and `roll`: sky, ground and horizon,
     a ladder every 5 degrees, the roll pointer, four corner masks, the bezel, the roll scale and the
-    aircraft symbol. Rolling right turns the horizon anticlockwise; p is units per degree of pitch.
+    aircraft symbol. Rolling right turns the horizon anticlockwise; r is the radius in units of the box's shorter
+    side, p units per degree of pitch (1.5: the dial shows +-30 degrees).
     `hide_far_rungs` hides a rung 18 degrees off; a dial a finger pitches leaves them to the masks."""
     at, turn, horizon_y = dial_at, {"expr": "-roll"}, f"pitch*{p}"
     ground = {"type": "polygon", "class": "ground", "rotate": turn,

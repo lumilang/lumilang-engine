@@ -17,14 +17,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
 from _instrument import ATTITUDE_CLASSES, attitude_children, inline_single_use  # noqa: E402
 
-R = 45            # the dial's radius, in units of the box's shorter side
-P = 1.5           # pitch: units per degree, so the dial shows +-30 degrees
-
 
 def build_doc():
     dial = {"type": "shapes", "id": "dial", "width": "fill", "height": "fill",
             "binding": {"pitch": {"$": "pitch", "ease": "follow"}, "roll": {"$": "roll", "ease": "follow"}},
-            "children": attitude_children(R, P, hide_far_rungs=True)}
+            "children": attitude_children(hide_far_rungs=True)}
 
     def reading(label, key):
         return {"type": "col", "gap": "0.5mm", "align": "start", "children": [

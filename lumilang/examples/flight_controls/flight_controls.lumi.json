@@ -1,6 +1,6 @@
 {
   "lumilang": 1,
-  "id": "press_track_flight",
+  "id": "flight_controls",
   "classes": {
     "rung": { "stroke_color": "#ffffff", "stroke_width": "0.25mm" },
     "mask": { "fill_color": "bg" },
@@ -31,7 +31,7 @@
     "width": "fill",
     "height": "fill",
     "padding": "1.5mm",
-    "gap": "1.5mm",
+    "gap": "2mm",
     "when": { "round": { "padding": "11mm" } },
     "children": [
       {
@@ -982,7 +982,7 @@
                     "class": "fcap",
                     "text": "Stick",
                     "style": {
-                      "while": [{ "$": "stick_dn", "eq": 1, "color": "accent", "duration": 0 }]
+                      "while": [{ "$": "stick_dn", "eq": 1, "color": "fg", "duration": 0 }]
                     }
                   },
                   { "type": "label", "class": "fcap", "text": "springs" }
@@ -1098,7 +1098,7 @@
         "type": "row",
         "width": "fill",
         "height": "10mm",
-        "gap": "1.5mm",
+        "gap": "2mm",
         "justify": "center",
         "children": [
           {
@@ -1197,12 +1197,7 @@
                 "type": "row",
                 "gap": "1mm",
                 "children": [
-                  {
-                    "type": "label",
-                    "class": "fcap",
-                    "text": "BUG",
-                    "style": { "color": "#e04ad8" }
-                  },
+                  { "type": "label", "class": "fcap", "text": "BUG", "style": { "color": "fg" } },
                   {
                     "type": "label",
                     "class": "fnum",
@@ -1253,7 +1248,18 @@
                   }
                 ]
               },
-              { "type": "label", "class": "fcap", "text": "Snap", "at": [50, 18] }
+              {
+                "type": "label",
+                "class": "fcap",
+                "text": "Snap",
+                "at": [50, 18],
+                "style": {
+                  "color": "fg",
+                  "while": [
+                    { "$": "snap_dn", "eq": 1, "color": "on_accent_container", "duration": 0 }
+                  ]
+                }
+              }
             ]
           }
         ]
