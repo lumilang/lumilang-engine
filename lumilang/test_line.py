@@ -520,6 +520,18 @@ def test_convex_runs(tmp):
              f"a convex {name} drew differently from the same outline drawn as a non-convex one")
 
 
+
+def test_packed_tie(tmp):
+    """A packed point is placed in integers, except at an exact half pixel, where it rounds as the double projection
+    does: 64.6 % of 250 px (161.5) lands on 161, where 64.4 % does, not on 162. @req UI-50"""
+    def bar(x):
+        pts = [[0, 10], [x, 10], [x, 90], [0, 90]]
+        return {"lumilang": 1, "id": "tie_probe", "classes": {"f": {"fill_color": "danger"}},
+                "root": {"type": "box", "width": 250, "height": 100, "children": [
+                    {"type": "shapes", "width": 250, "height": 100, "children": [
+                        {"type": "polygon", "width": 250, "height": 100, "points": pts, "class": "f"}]}]}}
+    same(tmp, "packed_tie", bar(64.6), bar(64.4), "a packed point at an exact half pixel rounded away from the double path")
+
 def test_shape_opacity(tmp):
     """A group's polygon and line draw at their class's `opacity`: inside, the pixel is a blend of the fill and what
     lies beneath, not either. @req UI-59"""
@@ -804,6 +816,7 @@ def main():
         test_triangle(tmp)
         test_seam(tmp)
         test_convex_runs(tmp)
+        test_packed_tie(tmp)
         test_shape_opacity(tmp)
         test_polar(tmp)
         test_at(tmp)

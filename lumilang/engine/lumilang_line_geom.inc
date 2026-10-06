@@ -273,6 +273,21 @@ static void line_turn(double turn, double *cr, double *sr)
 
 uint32_t lumilang_line_debug_rot_runs(void) { return s_rot_runs; }
 
+/* `u` hundredths of a percent of `w` px as the double path rounds it (every u, w <= 4096 checked); false at a tie. */
+#define LINE_PX_EXACT 4096
+static inline bool line_px(uint16_t u, int32_t w, int32_t *px)
+{
+    uint32_t m = (uint32_t) u * (uint32_t) w;
+    *px = (int32_t) ((m + 5000u) / 10000u);
+    return m % 10000u != 5000u;
+}
+
+/* Whether line_px() places the points: a board has no double unit, and a record is projected each band. */
+static bool line_ints(const line_draw_t *ld, double turn, int32_t w, int32_t h)
+{
+    return ld->packed && turn == 0.0 && !ld->polar && w >= 0 && h >= 0 && w <= LINE_PX_EXACT && h <= LINE_PX_EXACT;
+}
+
 /* pt[] from src[]: a polar point measured from the box centre, then every
  * point turned by `rot` about it, in pixels so a turn is rigid in any box.
  * True if a pixel moved. @req UI-50 */
@@ -280,15 +295,22 @@ uint32_t lumilang_line_debug_rot_runs(void) { return s_rot_runs; }
 static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
 {
     const double rad = LUMIEXPR_PI / 180.0;
-    double cr, sr, cx = w / 2.0, cy = h / 2.0;
-    line_turn((double) ld->rot + ld->spin, &cr, &sr);
+    double turn = (double) ld->rot + ld->spin, cr, sr, cx = w / 2.0, cy = h / 2.0;
+    line_turn(turn, &cr, &sr);
     const float *src = line_src(ld);
     bool moved = false;
+    bool ints = line_ints(ld, turn, w, h);
     for (int k = 0; k < ld->n; k++) {
         double a, b, x, y;
         if (ld->packed) {
             uint16_t u, v;
             luminode_packed_pair(ld->packed_pts.d, ld->packed_pts.h, (unsigned) k, &u, &v);
+            int32_t px, py;
+            if (ints && line_px(u, w, &px) && line_px(v, h, &py)) {
+                moved |= px != ld->pt[k].x || py != ld->pt[k].y;
+                ld->pt[k] = (lv_point_precise_t) { px, py };
+                continue;
+            }
             a = u / 100.0;
             b = v / 100.0;
         } else {
