@@ -1017,6 +1017,17 @@ static int gate_build(const gate_t *g, lumiv_t state, lv_obj_t **o, lumip_entry_
     return st;
 }
 
+/* `o` to sibling index `at`: LVGL invalidates the whole parent, though only `o`'s own pixels change order. @req UI-92 */
+static void gate_restack(lv_obj_t *o, int32_t at)
+{
+    lv_display_t *d = lv_obj_get_display(o);
+    bool was = lv_display_is_invalidation_enabled(d);
+    lv_display_enable_invalidation(d, false);
+    lv_obj_move_to_index(o, at);
+    lv_display_enable_invalidation(d, was);
+    lv_obj_invalidate(o);
+}
+
 /* Old subtree gone before the new is built (#47); a route's cached anchors, an untracked ease or a refusal leave it to a rebuild. @req UI-15 @req CAP-1 */
 static bool gate_flip(lumip_entry_t *t, int i, lumiv_t state, int *moved)
 {
@@ -1034,7 +1045,7 @@ static bool gate_flip(lumip_entry_t *t, int i, lumiv_t state, int *moved)
         return false;
     }
     if (o) {
-        lv_obj_move_to_index(o, at);
+        gate_restack(o, at);
         box_child_placed(o, g->obj);
     }
     if (s_n_keep) {
