@@ -40,6 +40,7 @@ Not the alternatives it beat. Requirement IDs are fine here.
     node generate.mjs [--check]    # a ported example: the same two modes
     node generate.mjs --print      # a ported example's document with its `_comment` notes
     sh ../render.sh <name>         # every geometry in renders.conf
+    python3 ../renderlock.py update  # render.sh for every example, then renders.lock; CI fails a stale PNG
 
 A document kept past the device's budget on purpose (examples may exceed a
 board to show where the architecture has to grow) goes in the example's

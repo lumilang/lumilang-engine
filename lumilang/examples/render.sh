@@ -4,6 +4,7 @@
 #     variants per example: renders.conf, `size display tick [suffix [case [doc]]]`,
 #     size being WxH, or WxHr for a round panel; `case` draws <name>-<case>.state.json
 #     (`-`: the example's own), `doc` draws <name>-<doc>.lumi.json
+#     `# size WxH[r]` renders nothing: the docs page's opening geometry, kept where no PNG is committed
 set -e
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 BIN=${BIN:-$ROOT/lumilang/render_harness/build/render_harness}
