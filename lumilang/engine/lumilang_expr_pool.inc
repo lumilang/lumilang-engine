@@ -4,21 +4,103 @@
 #endif
 
 /* One refcounted entry per distinct compile, keyed on the compile (no text copy: an entry outlives its document);
- * `serial`/`off` (parse, pool offset) hit without a compile. Never reset: only expr_pool_release() frees. UI-44. */
+ * `serial`/`off` (parse, pool offset) hit without a compile. Both are hashed, so a lookup costs the same however
+ * many entries a document made (#1649). Never reset: only expr_pool_release() frees. UI-44. */
 typedef struct expr_pool_entry_s {
-    struct expr_pool_entry_s *next;
+    struct expr_pool_entry_s *next;      /* its bucket of s_pool.same: compiles hashing alike */
+    struct expr_pool_entry_s *next_at;   /* its bucket of s_pool.at: (serial, off) hashing alike */
     uint32_t    serial;    /* a parse's serial, never a pointer: unique per parse, so a freed document cannot match */
     uint16_t    off, refcount;
     lumiexpr_t     expr;      /* its code a shared template, its literals in `lit` */
     float       lit[];
 } expr_pool_entry_t;
 
-static expr_pool_entry_t *s_expr_pool;
+/* Two tables of mask + 1 buckets each, about two entries a bucket; freed when the last entry goes. */
+static struct { expr_pool_entry_t **same, **at; uint32_t mask, n; } s_pool;
+static uint32_t s_pool_probes;   /* test-only: entries a lookup compared, lumilang_expr_pool_debug_probes() */
+
+static uint32_t pool_mix(uint32_t h, uint32_t v) { return (h ^ v) * 16777619u; }
+
+/* Every input bit into the low ones a bucket mask keeps (murmur3's finaliser): a float's low bits are mostly 0. */
+static uint32_t pool_fin(uint32_t h)
+{
+    h ^= h >> 16;
+    h *= 0x85ebca6bu;
+    h ^= h >> 13;
+    h *= 0xc2b2ae35u;
+    return h ^ h >> 16;
+}
+
+static uint32_t same_hash(const lumiexpr_t *x)
+{
+    uint32_t h = pool_mix(pool_mix(2166136261u, (uint32_t) (uintptr_t) x->instr), x->valid);
+    unsigned n = lumiexpr_n_lit(x);
+    for (unsigned i = 0; i < n; i++) {
+        uint32_t v;
+        memcpy(&v, &x->lit[i], sizeof v);
+        h = pool_mix(h, v);
+    }
+    return pool_fin(h);
+}
+
+static uint32_t at_hash(uint32_t serial, uint16_t off) { return pool_fin(pool_mix(pool_mix(2166136261u, serial), off)); }
+
+static expr_pool_entry_t **at_bucket(uint32_t serial, uint16_t off) { return &s_pool.at[at_hash(serial, off) & s_pool.mask]; }
+
+static void at_unlink(expr_pool_entry_t *e)
+{
+    for (expr_pool_entry_t **p = at_bucket(e->serial, e->off); *p; p = &(*p)->next_at)
+        if (*p == e) { *p = e->next_at; return; }
+}
+
+/* Both tables at 2 * `buckets`, every entry rehashed; false (the old ones kept) when there is no memory. */
+static bool pool_grow(uint32_t buckets)
+{
+    expr_pool_entry_t **same = lumilang_calloc(buckets, sizeof *same), **at = lumilang_calloc(buckets, sizeof *at);
+    if (!same || !at) {
+        free(same);
+        free(at);
+        return false;
+    }
+    for (uint32_t b = 0; s_pool.same && b <= s_pool.mask; b++) {
+        for (expr_pool_entry_t *e = s_pool.same[b], *nx; e; e = nx) {
+            nx = e->next;
+            expr_pool_entry_t **q = &same[same_hash(&e->expr) & (buckets - 1u)];
+            e->next = *q;
+            *q = e;
+            q = &at[at_hash(e->serial, e->off) & (buckets - 1u)];
+            e->next_at = *q;
+            *q = e;
+        }
+    }
+    free(s_pool.same);
+    free(s_pool.at);
+    s_pool.same = same;
+    s_pool.at = at;
+    s_pool.mask = buckets - 1u;
+    return true;
+}
+
+static void pool_drop(void)
+{
+    free(s_pool.same);
+    free(s_pool.at);
+    s_pool.same = s_pool.at = NULL;
+    s_pool.mask = 0;
+}
+
+/* Tables to insert one more entry into: grown past two entries a bucket, kept as they are when that fails. */
+static bool pool_room(void)
+{
+    if (!s_pool.same) return pool_grow(4);
+    if (s_pool.n >= 2u * (s_pool.mask + 1u) && s_pool.mask < 0xFFFFu) pool_grow(2u * (s_pool.mask + 1u));
+    return true;
+}
 
 /* The entry that evaluates as `x` does: same template, same literals. */
 static expr_pool_entry_t *expr_pool_find_same(const lumiexpr_t *x)
 {
-    for (expr_pool_entry_t *e = s_expr_pool; e; e = e->next)
+    for (expr_pool_entry_t *e = s_pool.same ? s_pool.same[same_hash(x) & s_pool.mask] : NULL; e; e = e->next, s_pool_probes++)
         if (lumiexpr_same(&e->expr, x)) return e;
     return NULL;
 }
@@ -30,8 +112,8 @@ static expr_pool_entry_t *expr_pool_intern(uint32_t serial, uint16_t off, const 
                                            lumiexpr_err_t *err_out)
 {
     if (err_out) *err_out = LUMIEXPR_OK;
-    for (expr_pool_entry_t *e = s_expr_pool; e; e = e->next)
-        if (serial && e->serial == serial && e->off == off && e->refcount < UINT16_MAX) { e->refcount++; return e; }
+    for (expr_pool_entry_t *e = serial && s_pool.at ? *at_bucket(serial, off) : NULL; e; e = e->next_at, s_pool_probes++)
+        if (e->serial == serial && e->off == off && e->refcount < UINT16_MAX) { e->refcount++; return e; }
     lumiexpr_t x;
     lumiexpr_err_t err = lumiexpr_compile(desugared, desugared_len, &x);
     if (err_out) *err_out = err;
@@ -40,19 +122,26 @@ static expr_pool_entry_t *expr_pool_intern(uint32_t serial, uint16_t off, const 
     if (e && e->refcount < UINT16_MAX) {
         lumiexpr_free(&x);
         e->refcount++;
-    } else if ((e = lumilang_calloc(1, sizeof *e + lumiexpr_n_lit(&x) * sizeof(float)))) {
+        at_unlink(e);
+    } else if (pool_room() && (e = lumilang_calloc(1, sizeof *e + lumiexpr_n_lit(&x) * sizeof(float)))) {
         e->expr = x;
         lumiexpr_lit_inline(&e->expr, e->lit);
         e->refcount = 1;
-        e->next = s_expr_pool;
-        s_expr_pool = e;
+        expr_pool_entry_t **q = &s_pool.same[same_hash(&e->expr) & s_pool.mask];
+        e->next = *q;
+        *q = e;
+        s_pool.n++;
     } else {
         lumiexpr_free(&x);
+        if (!s_pool.n) pool_drop();
         if (err_out) *err_out = LUMIEXPR_E_NOMEM;
         return NULL;
     }
     e->serial = serial;   /* the newest parse to read it hits next time */
     e->off = off;
+    expr_pool_entry_t **q = at_bucket(serial, off);
+    e->next_at = *q;
+    *q = e;
     return e;
 }
 
@@ -63,11 +152,13 @@ static void expr_pool_release(expr_pool_entry_t *e)
 {
     if (!e) return;
     if (--e->refcount > 0) return;
-    for (expr_pool_entry_t **at = &s_expr_pool; *at; at = &(*at)->next) {
+    for (expr_pool_entry_t **at = &s_pool.same[same_hash(&e->expr) & s_pool.mask]; *at; at = &(*at)->next) {
         if (*at != e) continue;
         *at = e->next;
         break;
     }
+    at_unlink(e);
     lumiexpr_free(&e->expr);
     free(e);
+    if (!--s_pool.n) pool_drop();
 }
