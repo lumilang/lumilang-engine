@@ -101,6 +101,8 @@ void lumilang_scope_debug_compiles(int *texts, int *nodes);
 void lumilang_eval_debug_counts(uint32_t *state_reads, uint32_t *point_evals);
 /* Test-only: how many times a node's `class` was resolved. */
 uint32_t lumilang_class_debug_count(void);
+/* Test-only: members compared by lookups by name, a class's among them. */
+uint32_t lumilang_class_debug_probes(void);
 
 /* Read every routed line's anchors now and route again if one moved -
  * what the renderer does before each refresh (LV_EVENT_REFR_START); a

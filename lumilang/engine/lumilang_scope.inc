@@ -233,14 +233,76 @@ static lumiv_t lumis_member(const luminode_doc_t *d, const lumilang_scope_t *s, 
 }
 
 /* Style `ref` names in scope `s`: its component's own first, then the document's `styles`. @req UI-69 */
+/* A `classes` object's names hashed by their pooled span, so a lookup costs the same wherever the class stands (#1647).
+ * A few objects are kept, each for the parse it was built from; one of under 32 classes is walked. @req UI-8 */
+#define CLS_IX_N   4
+#define CLS_IX_MIN 32
+typedef struct { uint32_t serial; uint16_t obj, mask; uint16_t *slot; } cls_ix_t;
+static cls_ix_t s_cls_ix[CLS_IX_N];
+static uint8_t s_cls_ix_next;
+
+static uint32_t span_hash(const char *sp)
+{
+    uintptr_t p = (uintptr_t) sp;
+    return (uint32_t) (p ^ (p >> 9)) * 2654435761u;
+}
+
+/* The first member of `obj` named by pooled span `sp`, as lumiv_get_ref() walks to it: 0 when none. */
+static uint16_t cls_ix_find(const cls_ix_t *ix, const luminode_doc_t *d, const char *sp)
+{
+    for (uint32_t h = span_hash(sp) >> 16 & ix->mask; ix->slot[h]; h = (h + 1u) & ix->mask) {
+        s_name_probes++;
+        if (luminode_key_span(d, ix->slot[h], NULL) == sp) return ix->slot[h];
+    }
+    return 0;
+}
+
+/* `obj`'s index, built on its first lookup; one with no `slot` says the object is small enough to walk. */
+static const cls_ix_t *cls_ix_of(lumiv_t obj)
+{
+    for (int i = 0; i < CLS_IX_N; i++)
+        if (s_cls_ix[i].serial == obj.d->serial && s_cls_ix[i].obj == obj.h) return &s_cls_ix[i];
+    unsigned n = luminode_type(obj.d, obj.h) == LUMIN_OBJECT ? luminode_len(obj.d, obj.h) : 0, cap = 16;
+    while (cap < 2u * n) cap <<= 1;
+    cls_ix_t ix = { obj.d->serial, obj.h, (uint16_t) (cap - 1u), NULL };
+    if (n >= CLS_IX_MIN && n <= 0x7FFFu && (ix.slot = lumilang_calloc(cap, sizeof(uint16_t)))) {
+        for (uint16_t k = luminode_first(obj.d, obj.h); k; k = luminode_next(obj.d, k)) {
+            const char *sp = luminode_key(obj.d, k) == LUMIK_UNKNOWN ? luminode_key_span(obj.d, k, NULL) : NULL;
+            if (!sp || cls_ix_find(&ix, obj.d, sp)) continue;   /* a later duplicate: the walk stops at the first */
+            uint32_t h = span_hash(sp) >> 16 & ix.mask;
+            while (ix.slot[h]) h = (h + 1u) & ix.mask;
+            ix.slot[h] = k;
+        }
+    }
+    cls_ix_t *slot = &s_cls_ix[s_cls_ix_next];
+    s_cls_ix_next = (uint8_t) ((s_cls_ix_next + 1u) % CLS_IX_N);
+    free(slot->slot);
+    *slot = ix;
+    return slot;
+}
+
+/* lumiv_get_ref() for a `classes` object: the index holds its members not named like a format key, the first of each
+ * name, so a name it misses is walked for as lumiv_get_ref() does. */
+static lumiv_t class_get(lumiv_t obj, lumiv_t name)
+{
+    static const cls_ix_t *last;   /* most lookups are into the table the one before used */
+    if (!lumiv_ok(obj) || name.d != obj.d) return lumiv_get_ref(obj, name);
+    const cls_ix_t *ix = last && last->obj == obj.h && last->serial == obj.d->serial ? last : (last = cls_ix_of(obj));
+    if (!ix->slot) return lumiv_get_ref(obj, name);
+    unsigned len = 0;
+    const char *sp = lumiv_span(name, &len);
+    uint16_t k = sp && !(luminode_flags(name.d, name.h) & LUMINODE_F_ESCAPED) ? cls_ix_find(ix, obj.d, sp) : 0;
+    return k ? lumiv_in(obj, k) : lumiv_get_ref(obj, name);
+}
+
 static lumiv_t lumis_style_at(const lumilang_scopes_t *t, uint16_t s, lumiv_t styles, lumiv_t ref)
 {
     s = s < t->n ? lumis_owner(t->s, s) : 0;
     if (s && t->s[s].classes) {
-        lumiv_t own = lumiv_get_ref(lumiv_of(ref.d, t->s[s].classes), ref);
+        lumiv_t own = class_get(lumiv_of(ref.d, t->s[s].classes), ref);
         if (lumiv_ok(own)) return own;
     }
-    return lumiv_get_ref(styles, ref);
+    return class_get(styles, ref);
 }
 
 /* The prefix names in scope `s` take, `ch1.eq.`; "" at the document. */

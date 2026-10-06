@@ -150,6 +150,7 @@ static const char *lumiv_span(lumiv_t v, unsigned *len)
  * `classes`. The pool holds one copy of each string, so an unknown member
  * name matches by address and a known one by key id: no bytes compared.
  * @req CAP-5 */
+static uint32_t s_name_probes;   /* test-only: members a lookup by name compared, lumilang_class_debug_probes() */
 static lumiv_t lumiv_get_ref(lumiv_t obj, lumiv_t name)
 {
     unsigned len = 0;
@@ -159,6 +160,7 @@ static lumiv_t lumiv_get_ref(lumiv_t obj, lumiv_t name)
     if (!lumiv_ok(obj) || luminode_type(obj.d, obj.h) != LUMIN_OBJECT) return lumiv_none();
     int key = lumilang_key_id(sp, len);
     for (uint16_t k = luminode_first(obj.d, obj.h); k; k = luminode_next(obj.d, k)) {
+        s_name_probes++;
         if (luminode_key(obj.d, k) != key) continue;
         if (key != LUMIK_UNKNOWN || luminode_key_span(obj.d, k, NULL) == sp) return lumiv_in(obj, k);
     }

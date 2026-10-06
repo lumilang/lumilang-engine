@@ -1112,6 +1112,7 @@ uint16_t lumilang_expr_pool_debug_refcount(const char *src, unsigned len)
 
 uint32_t lumilang_layout_debug_count(void) { return s_layouts; }
 uint32_t lumilang_class_debug_count(void) { return s_class_resolves; }
+uint32_t lumilang_class_debug_probes(void) { return s_name_probes; }
 
 void lumilang_eval_debug_counts(uint32_t *state_reads, uint32_t *point_evals)
 {
