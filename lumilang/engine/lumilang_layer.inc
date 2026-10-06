@@ -20,20 +20,31 @@ static lv_obj_t *s_layer_objs[LUMILANG_MAX_LAYERS];
 static void style_ground(lv_obj_t *o);
 static int s_n_layers;
 
+static bool s_layers_clearing;
+
+/* Deleted by anything but layers_clear(): the patch table may still name its widgets, so the next change rebuilds. */
+/* @cost O(eases) per delete; eases <= 16 (LUMILANG_EASE_SLOTS) */
 static void on_layer_deleted(lv_event_t *e)
 {
     lv_obj_t *o = lv_event_get_target_obj(e);
     for (int i = 0; i < LUMILANG_MAX_LAYERS; i++) {
         if (s_layer_objs[i] == o) s_layer_objs[i] = NULL;
     }
+    if (!s_layers_clearing && s_lumip_describes_screen) {
+        lumip_anims_stop();
+        s_lumip_describes_screen = false;
+    }
 }
 
+/* Every caller rebuilds or forgets the screen next, so the patch table's layer entries go with it. */
 static void layers_clear(void)
 {
+    s_layers_clearing = true;
     for (int i = 0; i < LUMILANG_MAX_LAYERS; i++) {
         if (s_layer_objs[i]) { lv_obj_delete(s_layer_objs[i]); batch_rearm(NULL); }
         s_layer_objs[i] = NULL;
     }
+    s_layers_clearing = false;
     s_n_layers = 0;
 }
 
@@ -133,7 +144,10 @@ static lv_obj_t *layer_sheet(ctx_t *c, lv_obj_t *hold, int anchor, const char *l
 static void build_layer(ctx_t *c, lumiv_t l, int32_t disp_w, int32_t disp_h)
 {
     lumiv_t hid = lumiv_get(l, LUMIK_HIDDEN);
-    if (lumiv_ok(hid) && (lumiv_is_true(hid) || truthy(c, hid))) return;
+    bool hidden = lumiv_ok(hid) && (lumiv_is_true(hid) || truthy(c, hid));
+    /* Outside every gate: showing or dismissing a layer rebuilds, any other change patches. */
+    if (state_binding(hid) || expr_reads(c, hid)) lumip_add(c, NULL, hid, LUMIP_COND, hidden);
+    if (hidden) return;
     lumiv_t root = lumiv_get(l, LUMIK_ROOT);
     lumiv_t idv = lumiv_get(l, LUMIK_ID);
     if (!lumiv_is_obj(root) || !lumiv_is_str(idv)) {
@@ -163,9 +177,7 @@ static void build_layers(ctx_t *c, lumiv_t doc, int32_t disp_w, int32_t disp_h)
 {
     lumiv_t layers = lumiv_get(doc, LUMIK_LAYERS);
     if (!lumiv_is_arr(layers)) return;
-    /* Off the patch path: a layer's widgets are on lv_layer_top(), so "the
-     * screen we built is on the glass" says nothing about them. */
-    if (c->record) lumip_stop_recording();
+    /* Recorded like the screen's: the layers live and die with it (layers_clear()). @req UI-8 */
     LUMIV_FOREACH(l, layers) build_layer(c, l, disp_w, disp_h);
 }
 

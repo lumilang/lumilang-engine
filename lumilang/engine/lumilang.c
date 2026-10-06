@@ -1333,6 +1333,13 @@ static ctx_t screen_ctx(uint16_t fs)
                      .state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none() };
 }
 
+/* Settled now, so a dump straight after describes it; LVGL lays out only what was invalidated. The layers too. */
+static void settle_patched(void)
+{
+    lv_obj_update_layout(s_tracked_scr);
+    if (s_n_layers) lv_obj_update_layout(lv_layer_top());
+}
+
 /* The same document, a different state: patch what moved rather than build the
  * tree again, keeping every widget's `user_data` id valid. An identical state is
  * a skip even for an unpatchable document: a rebuild drops a press in flight.
@@ -1354,9 +1361,7 @@ static bool patch_screen(const char *state_json, lumilang_report_t *report)
         luminode_free(s_state_owned);
         s_state_owned = st;
         trig_restate(screen_ctx(0));
-        /* Settled now, so a dump straight after describes it; LVGL lays out only
-         * what was invalidated, and nothing when no setter fired. */
-        if (moved) lv_obj_update_layout(s_tracked_scr);
+        if (moved) settle_patched();
         *report = s_last_report;
         return true;
     }
