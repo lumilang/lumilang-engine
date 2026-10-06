@@ -22,18 +22,20 @@ the house, 40 km all round.
 - **Targets arrive as bearing and range.** Each is one slot of the
   `tgt_brg` and `tgt_rng` arrays; a negative range is an empty slot. The
   ranges ease, so a person walking closer slides rather than jumps.
-- **The fade is painted, not blended.** A polygon fills opaque, so the trail
-  is twelve thin wedges in four colours mixed against the scope by hand,
-  drawn under the rings and the targets.
+- **The fade is blended over the scope.** The trail is twelve thin wedges
+  of the beam's green at 70, 45, 25 and 12 % `opacity`, drawn over the rings
+  and spokes and under the targets.
+- **What does not move is drawn once.** The field of view, rings, spokes,
+  rim and marks read no `tick` and sit below the trail, so the group's
+  `"cache": true` keeps them in a PSRAM copy and each frame draws only the
+  trail, beam and targets over it.
 
 ## What it costs
 
 37.1 KB of memory live, 38.8 KB at its peak, plus 9.1 KB of LVGL's pool (10.7 KB at its high-water
-mark). Every frame redraws the area the beam and trail sweep: about
-4.2 million instructions a frame at 480x320 and 5.9 million at 800x480,
-which is at or past a 30 fps frame on an esp32s3. Without the trail a frame
-is 1.8 million; stepping the beam ten times a second instead of every frame
-averages 1.75 million.
+mark), and the cached layer's 2 bytes a pixel of the scope in PSRAM. Every
+frame redraws the area the beam and trail sweep: about 2.2 million x86
+instructions a frame at 480x320 and 3.3 million at 800x480.
 
 ## Look at
 

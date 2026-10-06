@@ -40,8 +40,8 @@ def build_doc():
     rings = [shape for k in (1, 2, 3) for shape in ring(R * k / 4, "ring")]
     spokes = {"type": "repeat", "count": 6, "children": [
         {"type": "line", "class": "ring", "points": [polar(R, 0), polar(R, 180)], "rotate": {"expr": "i * 30"}}]}
-    trail = {"_doc": "Wedge i trails the beam by i wedges. A polygon fills opaque, so the fade is four colours "
-                     "mixed against the scope by hand, and the trail is drawn under the rings and blips.",
+    trail = {"_doc": "Wedge i trails the beam by i wedges, fading by opacity over the rings and spokes, which then "
+                     "stay in the group's cached layer while the beam turns.",
              "type": "repeat", "count": N_TRAIL, "children": [
                  {"type": "polygon", "points": [[50, 50], polar(R, -90 - TRAIL_W), polar(R, -90)],
                   "rotate": {"expr": f"{BEAM} - i * {TRAIL_W}"},
@@ -60,8 +60,8 @@ def build_doc():
                                       for d, a in ((1.8, -90), (1.8, 0), (1.8, 90), (1.8, 180))]}]}
     marks = {"type": "repeat", "count": 12, "children": [
         {"type": "line", "class": "mark", "points": [polar(R, -90), polar(R + 3, -90)], "rotate": {"expr": "i * 30"}}]}
-    scope = {"type": "shapes", "id": "scope", "width": "fill", "height": "fill",
-             "children": [cover, trail, *rings, spokes, *ring(R, "rim", 3), marks, beam, blips]}
+    scope = {"type": "shapes", "id": "scope", "width": "fill", "height": "fill", "cache": True,
+             "children": [cover, *rings, spokes, *ring(R, "rim", 3), marks, trail, beam, blips]}
 
     def stat(label, key, numeral=False):
         return {"type": "col", "gap": "0.5mm", "align": "start", "children": [
@@ -87,10 +87,10 @@ def build_doc():
             "mark": {"stroke_color": "#2f9a55", "stroke_width": "0.3mm"},
             "cover": {"fill_color": "#0b2a17"},
             "beam": {"stroke_color": "#9dffbf", "stroke_width": "0.5mm"},
-            "trail0": {"fill_color": "#2d9a56"},
-            "trail1": {"fill_color": "#1f6a3b"},
-            "trail2": {"fill_color": "#134425"},
-            "trail3": {"fill_color": "#0d3019"},
+            "trail0": {"fill_color": "#3fd476", "opacity": 70},
+            "trail1": {"fill_color": "#3fd476", "opacity": 45},
+            "trail2": {"fill_color": "#3fd476", "opacity": 25},
+            "trail3": {"fill_color": "#3fd476", "opacity": 12},
             "blip_hot": {"fill_color": "#d9ffe6"},
             "blip_warm": {"fill_color": "#3fd476"},
             "blip_dim": {"fill_color": "#1f6b3a"},

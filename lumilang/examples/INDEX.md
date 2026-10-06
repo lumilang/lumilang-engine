@@ -199,13 +199,13 @@ this and see what it looks like".
 - `xy-pad/` — a camera aim pad: `drag.x` and `drag.y` write `pan` and `tilt`
   from one finger over their own ranges, and the puck's `at` inverts them.
 - `instrument_radar/` — a sweep radar scope in one `shapes` group: a beam
-  and a twelve-wedge trail whose `rotate` reads `tick`, range rings and a
+  and a twelve-wedge trail fading by `opacity` over the rings, whose `rotate` reads `tick`, range rings and a
   field-of-view sector drawn in units of the box's shorter side
   (`min(vh,vw)`) so it is round on every panel, and eight targets from
   bearing and range arrays that flare by a class pick as the beam passes.
   Fed by a presence radar or, in its `flights` state, by aircraft around
-  the house. Redraws every frame; at 480x320 and above a frame is at or
-  past a 30 fps budget on an esp32s3 (`NOTES.md`).
+  the house. Redraws every frame over a cached layer of what does not
+  move (`NOTES.md`).
 - `instrument_attitude/` — an attitude indicator for caravan levelling or a
   boat's heel: `pitch` slides and `roll` turns the ground, horizon and
   ladder, four corner masks in the page colour make the circular window,

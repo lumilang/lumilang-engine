@@ -4,10 +4,10 @@
   "classes": {
     "ring": { "stroke_color": "#2a8a4c", "stroke_width": 1 },
     "rim": { "stroke_color": "#2f9a55", "stroke_width": "0.4mm" },
-    "trail0": { "fill_color": "#2d9a56" },
-    "trail1": { "fill_color": "#1f6a3b" },
-    "trail2": { "fill_color": "#134425" },
-    "trail3": { "fill_color": "#0d3019" },
+    "trail0": { "fill_color": "#3fd476", "opacity": 70 },
+    "trail1": { "fill_color": "#3fd476", "opacity": 45 },
+    "trail2": { "fill_color": "#3fd476", "opacity": 25 },
+    "trail3": { "fill_color": "#3fd476", "opacity": 12 },
     "blip_hot": { "fill_color": "#d9ffe6" },
     "blip_warm": { "fill_color": "#3fd476" },
     "blip_dim": { "fill_color": "#1f6b3a" },
@@ -32,6 +32,7 @@
             "id": "scope",
             "width": "fill",
             "height": "fill",
+            "cache": true,
             "children": [
               {
                 "_doc": "The sensor's field of view: an LD2450 sees 120 degrees ahead, a flight feed all round.",
@@ -100,37 +101,6 @@
                   }
                 ],
                 "style": { "fill_color": "#0b2a17" }
-              },
-              {
-                "_doc": "Wedge i trails the beam by i wedges. A polygon fills opaque, so the fade is four colours mixed against the scope by hand, and the trail is drawn under the rings and blips.",
-                "type": "repeat",
-                "count": 12,
-                "children": [
-                  {
-                    "type": "polygon",
-                    "points": [
-                      [50, 50],
-                      {
-                        "x": { "expr": "50 + -3.21 * min(vh, vw)" },
-                        "y": { "expr": "50 + -45.89 * min(vh, vw)" }
-                      },
-                      {
-                        "x": { "expr": "50 + 0.0 * min(vh, vw)" },
-                        "y": { "expr": "50 + -46.0 * min(vh, vw)" }
-                      }
-                    ],
-                    "rotate": { "expr": "tick * 0.09 - i * 4" },
-                    "class": {
-                      "expr": "i < 2",
-                      "then": "trail0",
-                      "else": {
-                        "expr": "i < 5",
-                        "then": "trail1",
-                        "else": { "expr": "i < 8", "then": "trail2", "else": "trail3" }
-                      }
-                    }
-                  }
-                ]
               },
               {
                 "type": "line",
@@ -801,6 +771,37 @@
                     ],
                     "rotate": { "expr": "i * 30" },
                     "style": { "stroke_color": "#2f9a55", "stroke_width": "0.3mm" }
+                  }
+                ]
+              },
+              {
+                "_doc": "Wedge i trails the beam by i wedges, fading by opacity over the rings and spokes, which then stay in the group's cached layer while the beam turns.",
+                "type": "repeat",
+                "count": 12,
+                "children": [
+                  {
+                    "type": "polygon",
+                    "points": [
+                      [50, 50],
+                      {
+                        "x": { "expr": "50 + -3.21 * min(vh, vw)" },
+                        "y": { "expr": "50 + -45.89 * min(vh, vw)" }
+                      },
+                      {
+                        "x": { "expr": "50 + 0.0 * min(vh, vw)" },
+                        "y": { "expr": "50 + -46.0 * min(vh, vw)" }
+                      }
+                    ],
+                    "rotate": { "expr": "tick * 0.09 - i * 4" },
+                    "class": {
+                      "expr": "i < 2",
+                      "then": "trail0",
+                      "else": {
+                        "expr": "i < 5",
+                        "then": "trail1",
+                        "else": { "expr": "i < 8", "then": "trail2", "else": "trail3" }
+                      }
+                    }
                   }
                 ]
               },
