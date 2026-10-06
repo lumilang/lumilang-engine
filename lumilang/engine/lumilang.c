@@ -457,7 +457,7 @@ static void forget_document(void)
 /* The screen is the caller's - loaded or not, kept or deleted - and on failure
  * may hold whatever build() managed before it gave up. */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree */
-static esp_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_report_t *report)
+static esp_err_t build_screen_reads(lv_obj_t *scr, const parsed_t *p, lumilang_report_t *report)
 {
     unsigned mark = s_mem_refused;
     s_theme_literal = false;
@@ -470,6 +470,15 @@ static esp_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_report_
     if (s_n_keep) restore_scroll(scr);
     /* The layers and the realised windows count too; the layers are this document's. */
     if ((err = mem_verdict(mark, report->nodes)) != ESP_OK) layers_clear();
+    return err;
+}
+
+/* build_screen_reads(), the state's name index given back after: it lives for a pass, not between passes (UI-84). */
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree */
+static esp_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_report_t *report)
+{
+    esp_err_t err = build_screen_reads(scr, p, report);
+    luminode_names_release();
     return err;
 }
 
@@ -1158,9 +1167,11 @@ static bool fast_patch(luminode_doc_t *state, int *moved, bool flips)
                 .state = state ? lumiv_of(state, luminode_root(state)) : lumiv_none() };
     *moved = 0;
     s_n_dirty = 0;
-    return lumip_check(s_fp, s_lumip_scope, s_n_fp, &c) == LUMIPC_OK && (flips || !s_n_dirty)
-        && lumip_patch(s_fp, s_lumip_scope, s_n_fp, &c, moved, false)
-        && (!s_n_dirty || lumip_patch(s_fp, s_lumip_scope, s_n_fp, &c, moved, true));
+    bool ok = lumip_check(s_fp, s_lumip_scope, s_n_fp, &c) == LUMIPC_OK && (flips || !s_n_dirty)
+           && lumip_patch(s_fp, s_lumip_scope, s_n_fp, &c, moved, false)
+           && (!s_n_dirty || lumip_patch(s_fp, s_lumip_scope, s_n_fp, &c, moved, true));
+    luminode_names_release();   /* the state's name index lives for a pass */
+    return ok;
 }
 
 /* Test-only introspection (UI-44 part 2) - see lumilang.h's own comment. */

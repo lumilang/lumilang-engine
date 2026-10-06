@@ -382,15 +382,19 @@ static int lumis_compose(const lumilang_scopes_t *t, uint16_t s, lumis_kind_t ki
 }
 
 /* A member of object `obj` named prefix `pre` then `name`: two compares, no copy. */
-/* @cost O(1) per call; bounded: an instance's params, <= 11 in every example */
+/* @cost O(plen + len) per call at a root past LUMINODE_NAMES_MIN nodes (luminode_find_name()), else O(members); members < LUMINODE_NAMES_MIN, or an instance's params <= 11 */
 static lumiv_t lumiv_get_name2(lumiv_t obj, const char *pre, unsigned plen, const char *name, unsigned len)
 {
-    if (!lumiv_ok(obj) || luminode_type(obj.d, obj.h) != LUMIN_OBJECT || !name) return lumiv_none();
+    if (!lumiv_ok(obj) || !name) return lumiv_none();
+    if (obj.h == luminode_root(obj.d) && obj.d->n > LUMINODE_NAMES_MIN) {   /* a root that can be big enough to index */
+        uint16_t k = luminode_find_name(obj.d, obj.h, pre, plen, name, len);
+        return k ? lumiv_of(obj.d, k) : lumiv_none();
+    }
+    if (luminode_type(obj.d, obj.h) != LUMIN_OBJECT) return lumiv_none();
     for (uint16_t k = luminode_first(obj.d, obj.h); k; k = luminode_next(obj.d, k)) {
         unsigned klen = 0;
         const char *ks = luminode_key_span(obj.d, k, &klen);
-        if (ks && klen == plen + len && !memcmp(ks, pre, plen) && !memcmp(ks + plen, name, len))
-            return lumiv_of(obj.d, k);
+        if (ks && klen == plen + len && !memcmp(ks, pre, plen) && !memcmp(ks + plen, name, len)) return lumiv_of(obj.d, k);
     }
     return lumiv_none();
 }

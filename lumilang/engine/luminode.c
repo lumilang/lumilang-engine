@@ -929,6 +929,17 @@ luminode_doc_t *luminode_parse(const char *text, size_t len, luminode_err_t *err
     return luminode_parse_at(text, len, err, NULL);
 }
 
+/* The name hash of the last big root read: one at a time, keyed by the document and its parse. */
+static struct { const luminode_doc_t *doc; uint32_t serial; uint16_t *slot; uint16_t cap, have; } s_names;
+
+static void names_forget(const luminode_doc_t *d) { if (d == s_names.doc) s_names.doc = NULL; }
+
+void luminode_names_release(void)
+{
+    free(s_names.slot);
+    memset(&s_names, 0, sizeof s_names);
+}
+
 void luminode_free(luminode_doc_t *d)
 {
     if (!d) return;
@@ -989,6 +1000,7 @@ unsigned luminode_drop(luminode_doc_t *d, const uint8_t *drop)
         h += copy;
     }
     if (!gone) return 0;
+    names_forget(d);   /* the handles moved: the next lookup builds it again */
     d->n_unknown = (uint16_t) uw;
     d->n = (uint16_t) w;
     drop_chunks(d);
@@ -1059,6 +1071,79 @@ bool luminode_key_off(const luminode_doc_t *d, uint16_t h, uint16_t *off)
     const luminode_unknown_t *u = luminode_ky(luminode_at(d, h)) == LUMIK_UNKNOWN ? unknown_of(d, h) : NULL;
     if (u) *off = u->off;
     return u != NULL;
+}
+
+
+
+static uint32_t name_hash(uint32_t h, const char *s, unsigned n)
+{
+    for (unsigned i = 0; i < n; i++) h = (h ^ (uint8_t) s[i]) * 16777619u;
+    return h;
+}
+
+static bool name_is(const luminode_doc_t *d, uint16_t k, const char *pre, unsigned plen, const char *name, unsigned len)
+{
+    unsigned kl = 0;
+    const char *ks = luminode_key_span(d, k, &kl);
+    return ks && kl == plen + len && !memcmp(ks, pre, plen) && !memcmp(ks + plen, name, len);
+}
+
+/* s_names' `cap` slots, every member of `root` at its name's, a repeated name's first only. */
+/* @cost O(members) once a parse; members <= LUMINODE_MAX_NODES */
+static void names_fill(const luminode_doc_t *d, uint16_t root, unsigned cap)
+{
+    memset(s_names.slot, 0, cap * sizeof *s_names.slot);
+    for (uint16_t k = luminode_first(d, root); k; k = luminode_next(d, k)) {
+        unsigned kl = 0;
+        const char *ks = luminode_key_span(d, k, &kl);
+        if (!ks) continue;
+        unsigned i = name_hash(2166136261u, ks, kl) & (cap - 1u);
+        while (s_names.slot[i] && !name_is(d, s_names.slot[i], ks, kl, "", 0)) i = (i + 1u) & (cap - 1u);
+        if (!s_names.slot[i]) s_names.slot[i] = k;
+    }
+    s_names.cap = (uint16_t) cap;
+}
+
+/* `d`'s root in s_names: every member's handle at its slot, a repeated name's first only; false when it is too small
+ * to index or memory is short, and the caller walks. */
+/* @cost O(members) once a parse; members <= LUMINODE_MAX_NODES */
+static bool names_of(const luminode_doc_t *d)
+{
+    if (s_names.doc == d && s_names.serial == d->serial) return s_names.cap != 0;
+    unsigned n = 0, cap = 2;
+    uint16_t root = luminode_root(d);
+    for (uint16_t k = luminode_first(d, root); k; k = luminode_next(d, k)) n++;
+    while (cap < 2u * n) cap <<= 1;
+    s_names.doc = d;
+    s_names.serial = d->serial;
+    s_names.cap = 0;
+    if (n < LUMINODE_NAMES_MIN || cap > UINT16_MAX) return false;
+    if (cap > s_names.have) {
+        uint16_t *t = luminode_mem(s_names.slot, cap * sizeof *t, true);   /* where the documents live, past the reserve */
+        if (!t) return false;
+        s_names.slot = t;
+        s_names.have = (uint16_t) cap;
+    }
+    names_fill(d, root, cap);
+    return true;
+}
+
+/* @cost O(plen + len) per lookup at an indexed root, else O(members); members <= LUMINODE_MAX_NODES */
+uint16_t luminode_find_name(const luminode_doc_t *d, uint16_t obj, const char *pre, unsigned plen, const char *name, unsigned len)
+{
+    if (!d || !obj || luminode_type(d, obj) != LUMIN_OBJECT) return 0;
+    if (obj == luminode_root(d) && d->n > LUMINODE_NAMES_MIN && names_of(d)) {   /* fewer nodes hold fewer members */
+        unsigned m = s_names.cap - 1u, i = name_hash(name_hash(2166136261u, pre, plen), name, len) & m;
+        for (; s_names.slot[i]; i = (i + 1u) & m)
+            if (name_is(d, s_names.slot[i], pre, plen, name, len)) return s_names.slot[i];
+        return 0;
+    }
+    for (uint16_t k = luminode_first(d, obj); k; k = luminode_next(d, k)) {
+        unsigned kl = 0;
+        const char *ks = luminode_key_span(d, k, &kl);
+        if (ks && kl == plen + len && !memcmp(ks, pre, plen) && !memcmp(ks + plen, name, len)) return k;
+    }
+    return 0;
 }
 
 uint16_t luminode_get(const luminode_doc_t *d, uint16_t obj, int key)

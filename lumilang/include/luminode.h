@@ -355,6 +355,13 @@ int luminode_str_copy(const luminode_doc_t *d, uint16_t h, char *buf, size_t cap
  * the schema's spelling; for LUMIK_UNKNOWN it is the span the document used,
  * which is what section 10 has to print. */
 const char *luminode_key_span(const luminode_doc_t *d, uint16_t h, unsigned *len);
+#define LUMINODE_NAMES_MIN 16u   /* a root with fewer members is walked: its index would cost more than it saves */
+/* Member `pre` then `name` of object `obj`, the first a walk would find, 0 when none: a root of 16 or more members
+ * through a name hash built at its first lookup and kept for the last such root read until luminode_names_release(), so a state read costs the
+ * name, not the state's size (UI-84). Not thread-safe: the LVGL task's reads only. */
+uint16_t luminode_find_name(const luminode_doc_t *d, uint16_t obj, const char *pre, unsigned plen, const char *name, unsigned len);
+/* The name index given back; the next lookup of a big root builds it again. */
+void luminode_names_release(void);
 
 /* The pool offset of an LUMIK_UNKNOWN member's name, the span luminode_key_span() returns; false for any other. */
 bool luminode_key_off(const luminode_doc_t *d, uint16_t h, uint16_t *off);
