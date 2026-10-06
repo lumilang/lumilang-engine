@@ -227,7 +227,11 @@ this and see what it looks like".
   where the finger lands; a card held to peek, `pressed` alone. A second page
   lets go on its own: a joystick and a fader with `release: spring`, a
   slide-to-unlock with `threshold` and `on.threshold`, a dial with
-  `release: fling`. What a finger writes shows through `while` looks.
+  `release: fling`. What a finger writes shows through `while` looks. A
+  third page, `press_track-flight`, is a cockpit flown by the finger: the
+  attitude indicator is an `x`+`y` stick from touch-down that springs back to
+  level, a small pad on the same keys lets go with `restore` instead, and a
+  relative drag on the heading tape keeps its bug.
 - `mixer/` — a mixing desk's EQ knob and channel fader: `drag.angle` over
   300 degrees onto -12..+12 dB in 0.5 steps, read by an indicator `line`
   whose `rotate` binds the value, and `drag.y` placing a fader cap with

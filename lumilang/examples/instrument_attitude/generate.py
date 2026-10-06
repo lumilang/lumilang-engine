@@ -15,52 +15,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _common import main  # noqa: E402
-from _instrument import M, inline_single_use, polar, ring  # noqa: E402
+from _instrument import ATTITUDE_CLASSES, attitude_children, inline_single_use  # noqa: E402
 
 R = 45            # the dial's radius, in units of the box's shorter side
 P = 1.5           # pitch: units per degree, so the dial shows +-30 degrees
-TURN = {"expr": "-roll"}   # rolling right turns the horizon anticlockwise
-
-
-def at(dx, dy):
-    """A point dx, dy units from the centre (dy may be an expression)."""
-    return {"x": {"expr": f"50 + {dx}*{M}"}, "y": {"expr": f"50 + ({dy})*{M}"}}
-
-
-def corner_mask(qx, qy):
-    """The part of the box outside the dial in one quadrant: the box corner, the two edge midpoints and
-    a 13-point quarter arc between them (16 points, a polygon's limit)."""
-    a0 = {(1, 1): 0, (-1, 1): 90, (-1, -1): 180, (1, -1): 270}[(qx, qy)]
-    corner = [50 + 50 * qx, 50 + 50 * qy]
-    arc = [polar(R, a0 + k * 7.5) for k in range(13)]
-    edge_a = {"x": 100 if qx > 0 else 0, "y": arc[0]["y"]} if a0 in (0, 180) else {"x": arc[0]["x"], "y": 100 if qy > 0 else 0}
-    edge_b = {"x": arc[-1]["x"], "y": 100 if qy > 0 else 0} if a0 in (0, 180) else {"x": 100 if qx > 0 else 0, "y": arc[-1]["y"]}
-    return {"type": "polygon", "class": "mask", "points": [corner, edge_a, *arc, edge_b]}
 
 
 def build_doc():
-    horizon_y = f"pitch*{P}"
-    sky = {"type": "box", "class": "sky"}
-    ground = {"type": "polygon", "class": "ground", "rotate": TURN,
-              "points": [at(-80, horizon_y), at(80, horizon_y), at(80, 90), at(-80, 90)]}
-    line = {"type": "line", "class": "horizon", "rotate": TURN, "points": [at(-80, horizon_y), at(80, horizon_y)]}
-    # one line per rung: inside `points`, `i` is the point's own index, so a repeat cannot step them
-    ladder = [{"type": "line", "class": "rung", "rotate": TURN, "hidden": {"expr": f"abs(pitch - {v}) > 18"},
-               "points": [at(-half, f"(pitch - {v})*{P}"), at(half, f"(pitch - {v})*{P}")]}
-              for v in (-20, -15, -10, -5, 5, 10, 15, 20) for half in [11 if v % 10 == 0 else 6]]
-    roll_marks = [{"type": "line", "class": "mark" if a % 30 else "mark_major", "rotate": a,
-                   "points": [polar(R - (5 if a % 30 == 0 else 3), -90), polar(R, -90)]}
-                  for a in (-60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60)]
-    pointer = {"type": "polygon", "class": "pointer", "rotate": TURN,
-               "points": [polar(R - 5, -90), polar(R - 9, -93.5), polar(R - 9, -86.5)]}
-    plane = [{"type": "line", "class": "plane", "points": [at(-22, 0), at(-8, 0), at(-5, 3)]},
-             {"type": "line", "class": "plane", "points": [at(22, 0), at(8, 0), at(5, 3)]},
-             {"type": "box", "class": "dot", "width": "1.6mm", "height": "1.6mm"}]
     dial = {"type": "shapes", "id": "dial", "width": "fill", "height": "fill",
             "binding": {"pitch": {"$": "pitch", "ease": "follow"}, "roll": {"$": "roll", "ease": "follow"}},
-            "children": [sky, ground, line, *ladder, pointer,
-                         *[corner_mask(qx, qy) for qx, qy in ((1, 1), (-1, 1), (-1, -1), (1, -1))],
-                         *ring(R, "bezel", 3), *roll_marks, *plane]}
+            "children": attitude_children(R, P, hide_far_rungs=True)}
 
     def reading(label, key):
         return {"type": "col", "gap": "0.5mm", "align": "start", "children": [
@@ -82,17 +46,7 @@ def build_doc():
         "lumilang": 1,
         "id": "instrument_attitude",
         "classes": {
-            "sky": {"background_color": "#2f6fae"},
-            "ground": {"fill_color": "#7a4a22"},
-            "horizon": {"stroke_color": "#ffffff", "stroke_width": "0.4mm"},
-            "rung": {"stroke_color": "#ffffff", "stroke_width": "0.25mm"},
-            "mask": {"fill_color": "bg"},
-            "bezel": {"stroke_color": "outline", "stroke_width": "0.6mm"},
-            "mark": {"stroke_color": "fg", "stroke_width": "0.25mm"},
-            "mark_major": {"stroke_color": "fg", "stroke_width": "0.5mm"},
-            "pointer": {"fill_color": "warn"},
-            "plane": {"stroke_color": "warn", "stroke_width": "0.8mm"},
-            "dot": {"background_color": "warn", "border_radius": "1mm"},
+            **ATTITUDE_CLASSES,
             "cap": {"font": "caption", "color": "muted"},
         },
         "root": {"type": "row", "width": "fill", "height": "fill", "gap": 0,
