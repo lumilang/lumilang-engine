@@ -16,7 +16,7 @@ the house, 40 km all round.
   shorter side (`min(vh,vw)`) around its centre, so the scope stays a
   circle on a wide, a portrait and a round panel.
 - **The clock turns the beam.** The beam's and each trail wedge's `rotate`
-  read `tick`; the group then redraws every frame with no state traffic.
+  read `g.uptime`; the group then redraws every frame with no state traffic.
 - **A target's flare is a class pick.** Each target compares its own
   bearing with the beam's and picks a hot, warm or dim fill.
 - **Targets arrive as bearing and range.** Each is one slot of the
@@ -26,7 +26,7 @@ the house, 40 km all round.
   of the beam's green at 70, 45, 25 and 12 % `opacity`, drawn over the rings
   and spokes and under the targets.
 - **What does not move is drawn once.** The field of view, rings, spokes,
-  rim and marks read no `tick` and sit below the trail, so the group's
+  rim and marks read no `g.uptime` and sit below the trail, so the group's
   `"cache": true` keeps them in a PSRAM copy and each frame draws only the
   trail, beam and targets over it.
 

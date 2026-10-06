@@ -50,7 +50,7 @@ this and see what it looks like".
 - `tank-fill/` — `components.py`'s `tank()` (UI-43, issue #774) on its own:
   a `polygon` (UI-50) mixing two literal corner points with one `repeat`-generated
   wave, filled via `fill_color` (decoupled from the outline's `stroke_color`),
-  animating for real off `tick` rather than a frozen ripple. `espresso/`'s
+  animating for real off `g.uptime` rather than a frozen ripple. `espresso/`'s
   Water card is the only other real caller - both are POC
   (lumilang/CLAUDE.md's FMT-3).
 - `clock-face/` — a classical dial: twelve `line` ticks (`components.py`'s
@@ -114,7 +114,7 @@ this and see what it looks like".
   full reach, transport) and one with an alarm and a warning.
 - `energy_house/` — a home's solar, battery and grid as a cut-away house:
   line pictograms, each one `shapes` widget in a millimetre box, placed by
-  `at` on a stage; every link one `shapes` group whose dots read `tick` and
+  `at` on a stage; every link one `shapes` group whose dots read `g.uptime` and
   a signed power, so the sign of a Home Assistant reading turns the flow
   round on the panel. A state file per case (day, night, import, idle); the
   pictograms and links are `@lumilang/scenes`' house helpers (`generate.mjs`, a registry entry with bounded parameters), shared with `heatpump_house/`.
@@ -199,7 +199,7 @@ this and see what it looks like".
 - `xy-pad/` — a camera aim pad: `drag.x` and `drag.y` write `pan` and `tilt`
   from one finger over their own ranges, and the puck's `at` inverts them.
 - `instrument_radar/` — a sweep radar scope in one `shapes` group: a beam
-  and a twelve-wedge trail fading by `opacity` over the rings, whose `rotate` reads `tick`, range rings and a
+  and a twelve-wedge trail fading by `opacity` over the rings, whose `rotate` reads `g.uptime`, range rings and a
   field-of-view sector drawn in units of the box's shorter side
   (`min(vh,vw)`) so it is round on every panel, and eight targets from
   bearing and range arrays that flare by a class pick as the beam passes.
@@ -237,7 +237,7 @@ this and see what it looks like".
   `at`; both light through a `{"state": "dragging"}` look and emit on `on.drag_end`.
   The LED meter beside the fader is `_meter.py`'s `vu_meter` component,
   the one audio_mixer's strips show: one `shapes` group of ten cells whose
-  level reads `tick`, `rand` and the fader's own key, so it moves with no
+  level reads `g.uptime`, `rand` and the fader's own key, so it moves with no
   server at all.
 - `audio_mixer/` — a four-channel mixing desk on the 7" 800x480 board,
   built from components (UI-58): `channel_strip` is defined once and used

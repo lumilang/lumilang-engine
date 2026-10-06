@@ -14,7 +14,7 @@ outside the wall.
   proportions while the stage around it stretches.
 - **A link reads the sign.** Each link is one `shapes` group with a named
   value `p`, an expression over state. Its dots are placed from a second
-  named value that steps with `tick`, run one way while `p` is positive and
+  named value that steps with `g.uptime`, run one way while `p` is positive and
   the other while it is negative, and their count is the magnitude. A chevron turned by the same sign says the
   direction in a single frame.
 - **State is the readings as they come.** Signed power in kW, state of
@@ -32,7 +32,7 @@ own memory once parsed, plus 24,488 B used / 25,368 B at its own high-water
 mark of LVGL's shared pool. At noon, with all four links running, the dots
 cost 6.6% of a 160 MHz core, and 0.6% with every power at zero, where
 nothing moves: counted instructions on a desktop build at one per cycle, an
-estimate rather than a timing. The dots step every 150 ms; read from `tick`
+estimate rather than a timing. The dots step every 150 ms; read from `g.uptime`
 on every frame the same links cost 20.1% running and 3.0% at rest.
 
 ## Look at

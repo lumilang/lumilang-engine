@@ -42,7 +42,7 @@ under 7 mm centre to centre at 320 px, so their boxes would overlap.
 
 Counted, not timed: a 27,122 B document of 122 nodes - 4 `shapes` groups
 holding 52 polygons, 23 lines and about 30 ellipses, 5 controls and 2
-readouts - and 63 classes. Nothing reads `tick`, so the picture repaints
+readouts - and 63 classes. Nothing reads `g.uptime`, so the picture repaints
 only when a lamp's state or a blind's value changes.
 
 ## Look at

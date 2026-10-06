@@ -6,7 +6,7 @@ twelve o'clock, read by an indicator `line` whose `rotate` binds the value
 (UI-57, UI-50). The fader is a `drag.y` onto -60..+10 dB whose cap follows
 through `at` (UI-55). Both light through `states.dragging` (UI-54) and ease
 a server's value through `ease` (UI-49). The LED meter beside the fader is a
-simulated signal computed on the panel from `tick` and `rand`, scaled by
+simulated signal computed on the panel from `g.uptime` and `rand`, scaled by
 the fader, so it moves with no server at all: `_meter.py`'s `vu_meter`
 component, the one audio_mixer's strips show (UI-58), one `shapes` widget
 that relights only the cells that changed (UI-59).

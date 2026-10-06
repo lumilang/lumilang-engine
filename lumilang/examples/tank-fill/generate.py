@@ -2,7 +2,7 @@
 """Generate tank-fill.lumi.json - `components.tank()` on its own (issue
 #774, UI-43, UI-50): a `polygon` mixing two literal corner points with one
 `each`-generated wave, filled via `fill_color` (decoupled from the
-outline's `stroke_color`), animating for real off `tick`. Bare, not
+outline's `stroke_color`), animating for real off `g.uptime`. Bare, not
 espresso's card - the role `line-gauge/` plays for a bar-over-axis
 composite.
 """

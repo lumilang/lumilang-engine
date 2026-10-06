@@ -25,7 +25,7 @@
       "height": "20mm",
       "binding": {
        "level": {
-        "expr": "clamp(lvl + 2 * sin(tick / 4), 0, 14)",
+        "expr": "clamp(lvl + 2 * sin(g.uptime / 4), 0, 14)",
         "ease": "follow"
        }
       },
@@ -88,7 +88,7 @@
       "height": "20mm",
       "binding": {
        "level": {
-        "expr": "clamp(lvl + 2 * sin(tick / 4), 0, 14)",
+        "expr": "clamp(lvl + 2 * sin(g.uptime / 4), 0, 14)",
         "ease": "follow"
        }
       },
@@ -110,7 +110,7 @@
          ]
         ],
         "rotate": {
-         "expr": "tick / 10"
+         "expr": "g.uptime / 10"
         }
        },
        {
@@ -162,7 +162,7 @@
       "height": "20mm",
       "binding": {
        "level": {
-        "expr": "clamp(lvl + 2 * sin(tick / 4), 0, 14)",
+        "expr": "clamp(lvl + 2 * sin(g.uptime / 4), 0, 14)",
         "ease": "follow"
        }
       },
@@ -207,7 +207,7 @@
       "height": "20mm",
       "binding": {
        "level": {
-        "expr": "clamp(lvl + 2 * sin(tick / 4), 0, 14)",
+        "expr": "clamp(lvl + 2 * sin(g.uptime / 4), 0, 14)",
         "ease": "follow"
        }
       },
@@ -267,7 +267,7 @@
       "height": "20mm",
       "binding": {
        "level": {
-        "expr": "clamp(lvl + 2 * sin(tick / 4), 0, 14)",
+        "expr": "clamp(lvl + 2 * sin(g.uptime / 4), 0, 14)",
         "ease": "follow"
        }
       },
@@ -331,7 +331,7 @@
       "height": "20mm",
       "binding": {
        "level": {
-        "expr": "clamp(lvl + 2 * sin(tick / 4), 0, 14)",
+        "expr": "clamp(lvl + 2 * sin(g.uptime / 4), 0, 14)",
         "ease": "follow"
        }
       },
@@ -389,7 +389,7 @@
       "height": "20mm",
       "binding": {
        "level": {
-        "expr": "clamp(lvl + 2 * sin(tick / 4), 0, 14)",
+        "expr": "clamp(lvl + 2 * sin(g.uptime / 4), 0, 14)",
         "ease": "follow"
        }
       },
@@ -447,7 +447,7 @@
       "height": "20mm",
       "binding": {
        "level": {
-        "expr": "clamp(lvl + 2 * sin(tick / 4), 0, 14)",
+        "expr": "clamp(lvl + 2 * sin(g.uptime / 4), 0, 14)",
         "ease": "follow"
        }
       },
@@ -498,7 +498,7 @@
       "height": "20mm",
       "binding": {
        "level": {
-        "expr": "clamp(lvl + 2 * sin(tick / 4), 0, 14)",
+        "expr": "clamp(lvl + 2 * sin(g.uptime / 4), 0, 14)",
         "ease": "follow"
        }
       },
@@ -561,7 +561,7 @@
       "height": "20mm",
       "binding": {
        "level": {
-        "expr": "clamp(lvl + 2 * sin(tick / 4), 0, 14)",
+        "expr": "clamp(lvl + 2 * sin(g.uptime / 4), 0, 14)",
         "ease": "follow"
        }
       },
@@ -624,7 +624,7 @@
       "height": "20mm",
       "binding": {
        "level": {
-        "expr": "clamp(lvl + 2 * sin(tick / 4), 0, 14)",
+        "expr": "clamp(lvl + 2 * sin(g.uptime / 4), 0, 14)",
         "ease": "follow"
        }
       },
@@ -694,7 +694,7 @@
         "height": "20mm",
         "binding": {
          "level": {
-          "expr": "clamp(lvl + 2 * sin(tick / 4), 0, 14)",
+          "expr": "clamp(lvl + 2 * sin(g.uptime / 4), 0, 14)",
           "ease": "follow"
          }
         },
@@ -857,7 +857,7 @@
       "height": 10,
       "at": {
        "x": {
-        "expr": "tick % 100"
+        "expr": "g.uptime % 100"
        },
        "y": 50
       }
@@ -892,7 +892,7 @@
       "id": "g",
       "binding": {
        "level": {
-        "expr": "clamp(lvl + 2 * sin(tick / 4), 0, 14)",
+        "expr": "clamp(lvl + 2 * sin(g.uptime / 4), 0, 14)",
         "ease": "follow"
        }
       },

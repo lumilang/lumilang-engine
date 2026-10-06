@@ -411,7 +411,7 @@
         "height": "fill",
         "binding": {
           "level": {
-            "expr": "clamp(floor((db + 8 * rand(floor(tick / 100) + seed) + 22) / 4), 0, 10)"
+            "expr": "clamp(floor((db + 8 * rand(floor(g.uptime / 100) + seed) + 22) / 4), 0, 10)"
           }
         },
         "children": [

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Generate instrument_radar.lumi.json - a sweep radar scope: range rings, a
-beam turning on `tick` with a stepped fading trail, and up to eight blips that
+beam turning on `g.uptime` with a stepped fading trail, and up to eight blips that
 flare as the beam passes and dim until it comes round again.
 
 Every shape is one `shapes` group. A percentage box is not square on a
@@ -19,7 +19,7 @@ from _instrument import M, inline_single_use, polar, ring  # noqa: E402
 
 R = 46                    # the scope's radius, in those units
 DEG_MS = 0.09             # beam speed: 360 degrees in 4 s
-BEAM = f"tick * {DEG_MS}"  # the beam's compass bearing, unbounded; `wrap(x, 360)` where a phase is needed
+BEAM = f"g.uptime * {DEG_MS}"  # the beam's compass bearing, unbounded; `wrap(x, 360)` where a phase is needed
 N_TRAIL = 12              # trail wedges behind the beam
 TRAIL_W = 4               # each wedge's width in degrees
 N_BLIPS = 8

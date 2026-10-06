@@ -200,7 +200,7 @@ def link(id_, a, b, p, ink, steps=(0, 1.5, 3.5), ms=1800, beat=150, thick="3mm")
     count is the magnitude (one past each of `steps`), their direction its
     sign, and a chevron at the middle says the same on a panel that draws one
     frame. One `shapes` widget. The dots cross in `ms`, moved once per `beat`
-    ms: the group's named `ph` is the only reader of `tick`, so the dots are
+    ms: the group's named `ph` is the only reader of `g.uptime`, so the dots are
     read again when it steps and not on every frame, and not at all at rest."""
     (ax, ay), (bx, by) = a, b
     across = ay == by
@@ -223,7 +223,7 @@ def link(id_, a, b, p, ink, steps=(0, 1.5, 3.5), ms=1800, beat=150, thick="3mm")
                  rotate={"expr": f"{away} ? {turn[0]} : {turn[1]}"})
     return {"type": "shapes", "id": id_, "at": [round((ax + bx) / 2), round((ay + by) / 2)],
             "width": f"{span}%" if across else thick, "height": thick if across else f"{span}%",
-            "binding": {"p": {"expr": p}, "ph": {"expr": f"({p}) == 0 ? 0 : floor(tick / {beat})"}},
+            "binding": {"p": {"expr": p}, "ph": {"expr": f"({p}) == 0 ? 0 : floor(g.uptime / {beat})"}},
             "children": [track, chevron, {"type": "repeat", "count": n, "children": [dot]}]}
 
 
@@ -306,10 +306,10 @@ def cylinder(temp, lo, hi, charging):
 
 def heat_pump(running, thawed):
     """An outdoor unit, for a 4:3 box: `running` (an expression, 0 or 1) turns the fan
-    off `tick` in steps, and frost lies over it unless `thawed` (a flag) holds."""
+    off `g.uptime` in steps, and frost lies over it unless `thawed` (a flag) holds."""
     fan = {"at": [36, 46], "width": "48%", "height": "64%"}
     # a twelfth of a turn at a time: the group repaints when the blades move, not every frame
-    blade = ln([[50, 50], [50, 10]], rotate={"expr": f"i * 120 + ({running}) * floor(tick / 150) * 30"}, **fan)
+    blade = ln([[50, 50], [50, 10]], rotate={"expr": f"i * 120 + ({running}) * floor(g.uptime / 150) * 30"}, **fan)
     ice = ln([[50, 0], [50, 100]], ["h_ink", "h_s_cool"], rotate={"expr": "i * 60"}, hidden=thawed, **fan)
     ring = rect(fan["at"], fan["width"], fan["height"],
                 border_color="fg", border_width=STROKE["stroke_width"], border_radius="10mm")
@@ -341,5 +341,5 @@ def pipe(points, ink, rate, still, dots=3, steps=5):
     # its own millimetre, not h_dot's: a pipe's dot stays one size while the link's grows on the wide panel
     dot = rect({"x": place(0), "y": place(1)}, "1mm", "1mm", background_color="fg", border_radius="2mm")
     return {"type": "shapes", "width": "100%", "height": "100%", "hidden": still,
-            "binding": {"hop": {"expr": f"floor(tick * ({rate}) / 1000) % {steps} / {steps}"}},
+            "binding": {"hop": {"expr": f"floor(g.uptime * ({rate}) / 1000) % {steps} / {steps}"}},
             "children": [ln(points, ["h_pipe", ink]), {"type": "repeat", "count": dots, "children": [dot]}]}

@@ -314,7 +314,7 @@ for (fx, fy, c) in [(1.9, 11.4, "flower"), (23.4, 13.6, "flower2"), (24.0, 14.2,
 clouds = []
 
 # ------------------------------------------------------------------ flows: trains of cubes
-TK = "floor(tick / 150)"
+TK = "floor(g.uptime / 150)"
 CUBE_T, CUBE_L, CUBE_R = vox.cube_pts()
 STEP_PX, GAP_PX = 2.6, 15.0
 

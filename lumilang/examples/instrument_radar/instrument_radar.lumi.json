@@ -792,7 +792,7 @@
                         "y": { "expr": "50 + -46.0 * min(vh, vw)" }
                       }
                     ],
-                    "rotate": { "expr": "tick * 0.09 - i * 4" },
+                    "rotate": { "expr": "g.uptime * 0.09 - i * 4" },
                     "class": {
                       "expr": "i < 2",
                       "then": "trail0",
@@ -814,7 +814,7 @@
                     "y": { "expr": "50 + -46.0 * min(vh, vw)" }
                   }
                 ],
-                "rotate": { "expr": "tick * 0.09" },
+                "rotate": { "expr": "g.uptime * 0.09" },
                 "style": { "stroke_color": "#9dffbf", "stroke_width": "0.5mm" }
               },
               {
@@ -827,10 +827,10 @@
                     "type": "polygon",
                     "hidden": { "expr": "abs(r - range * 0.5) > range * 0.5" },
                     "class": {
-                      "expr": "wrap(tick * 0.09 - b, 360) < 30",
+                      "expr": "wrap(g.uptime * 0.09 - b, 360) < 30",
                       "then": "blip_hot",
                       "else": {
-                        "expr": "wrap(tick * 0.09 - b, 360) < 200",
+                        "expr": "wrap(g.uptime * 0.09 - b, 360) < 200",
                         "then": "blip_warm",
                         "else": "blip_dim"
                       }

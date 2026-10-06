@@ -9,7 +9,7 @@ noise steps every 100 ms and `seed` keeps two meters apart.
 
 CELLS, CELL_DB, HEADROOM = 10, 4, 22
 ZONES = (("ok", 7), ("warn", 2), ("danger", 1))
-PULSE = "8 * rand(floor(tick / 100) + seed)"
+PULSE = "8 * rand(floor(g.uptime / 100) + seed)"
 LIT = f"clamp(floor((db + {PULSE} + {HEADROOM}) / {CELL_DB}), 0, {CELLS})"
 
 # the meter's own styles: they travel with the component

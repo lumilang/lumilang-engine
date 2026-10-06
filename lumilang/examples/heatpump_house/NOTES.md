@@ -15,10 +15,10 @@ unit outside the wall, and a flow and a return pipe run under the floor.
   condition picks the radiator's ink while its room calls for heat; the
   cylinder's warm layer is a rectangle whose height and position are an
   expression over the water temperature, solid while it charges; the fan
-  turns off `tick` in twelfths of a turn while the unit runs, and frost
+  turns off `g.uptime` in twelfths of a turn while the unit runs, and frost
   lies over it while it defrosts.
 - **A pipe carries its dots.** Each pipe is one `shapes` group: the line
-  and a few dots placed along it by an expression of `tick` and the bound
+  and a few dots placed along it by an expression of `g.uptime` and the bound
   flow rate, so they hop a fifth of their spacing at a time and the group
   repaints a few times a second, not every frame. Which loop runs is a
   product of two keys - the pump and what the unit is doing - and the idle
