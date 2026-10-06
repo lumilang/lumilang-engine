@@ -54,7 +54,7 @@ def outputs(name):
     """The PNGs render.sh writes for `name`, from its renders.conf, relative to an examples directory."""
     rows = (HERE / name / "renders.conf").read_text().splitlines()
     sfx = [(r.split() + ["", "", "", ""])[3] for r in rows if r.strip() and not r.lstrip().startswith("#")]
-    return [f"{name}/{name}{s}.png" for s in sfx]
+    return [f"{name}/{name}{'' if s == '-' else s}.png" for s in sfx]   # `-`: no suffix
 
 
 def example_digest(name):

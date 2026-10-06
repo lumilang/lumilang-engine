@@ -1,0 +1,525 @@
+{
+  "lumilang": 1,
+  "id": "room_glass",
+  "components": {
+    "glow": {
+      "params": { "tint": null, "level": null },
+      "root": {
+        "type": "image",
+        "src": {
+          "data": "GQ4AAEAAQABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBAgMEBAQEBAQDAgEBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgMFBggJCwsMDAsLCQgGBQMCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACBAYJDA4RExUWFhYWFRMRDgwJBgQCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEBwoOEhYZHB8hIyMjIyEfHBkWEg4KBwQBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIFCQ4TGB0iJiouMDIzMzIwLiomIh0YEw4JBQIAAAAAAAAAAAAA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AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+        },
+        "alt": "glow",
+        "fit": "fill",
+        "tint": { "param": "tint" },
+        "style": { "opacity": 0 },
+        "while": [
+          { "expr": "level >= 1", "opacity": 30, "duration": 0 },
+          { "expr": "level >= 34", "opacity": 50, "duration": 0 },
+          { "expr": "level >= 67", "opacity": 70, "duration": 0 },
+          { "expr": "level >= 100", "opacity": 100, "duration": 0 }
+        ]
+      }
+    }
+  },
+  "classes": {
+    "hit": {
+      "background_color": "fg",
+      "background_opacity": 0,
+      "border_width": 0,
+      "border_radius": "1.5mm",
+      "while": [{ "state": "pressed", "background_opacity": 16, "duration": [0, 120] }]
+    },
+    "glass": {
+      "background_color": "surface_1",
+      "gradient_to": "bg",
+      "gradient_direction": "to_bottom",
+      "background_opacity": 55,
+      "border_width": 1,
+      "border_color": "outline",
+      "border_radius": "1.5mm"
+    },
+    "tinted": {
+      "background_color": "accent_container",
+      "gradient_to": "bg",
+      "gradient_direction": "to_bottom",
+      "background_opacity": 80,
+      "border_width": 1,
+      "border_color": "outline",
+      "border_radius": "2mm"
+    },
+    "shadow": { "background_color": "bg", "background_opacity": 45, "border_radius": 256 },
+    "wire": { "stroke_color": "outline", "stroke_width": "0.5mm" },
+    "rim": { "stroke_color": "outline", "stroke_width": 1 },
+    "leaf": { "fill_color": "grass", "opacity": 85 },
+    "lit": { "fill_color": "light", "background_color": "light" },
+    "unlit": {
+      "fill_color": "surface_3",
+      "background_color": "surface_3",
+      "stroke_color": "outline",
+      "stroke_width": 1
+    },
+    "day": {
+      "background_color": "cool",
+      "gradient_to": "water",
+      "gradient_direction": "to_bottom"
+    },
+    "night": {
+      "background_color": "bg",
+      "gradient_to": "accent_container",
+      "gradient_direction": "to_bottom"
+    },
+    "daylight": { "background_color": "cool", "background_opacity": 7, "border_radius": 256 },
+    "moonlight": { "background_color": "shade", "background_opacity": 6, "border_radius": 256 },
+    "pool": { "background_color": "light", "background_opacity": 10, "border_radius": 256 },
+    "sun": { "background_color": "light", "border_radius": 256, "width": "3mm", "height": "3mm" },
+    "moon": { "background_color": "muted", "border_radius": 256, "width": "3mm", "height": "3mm" }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "padding": 0 },
+    "children": [
+      {
+        "type": "box",
+        "id": "wall",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": 0,
+        "cache": true,
+        "style": {
+          "background_color": "accent_container",
+          "gradient_to": "bg",
+          "gradient_direction": "to_bottom"
+        },
+        "children": [
+          {
+            "type": "glow",
+            "id": "wa",
+            "tint": "accent",
+            "at": [20, 86],
+            "width": "40%",
+            "height": "28%",
+            "level": 50
+          },
+          {
+            "type": "glow",
+            "id": "wb",
+            "tint": "shade",
+            "at": [74, 30],
+            "width": "50%",
+            "height": "60%",
+            "level": 50
+          },
+          {
+            "type": "glow",
+            "id": "wc",
+            "tint": "water",
+            "at": [62, 86],
+            "width": "76%",
+            "height": "28%",
+            "level": 50
+          },
+          {
+            "type": "shapes",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "children": [
+              {
+                "type": "box",
+                "at": [50, 85],
+                "width": "100%",
+                "height": "30%",
+                "class": "glass",
+                "style": { "border_radius": 0 }
+              },
+              { "type": "line", "points": [[0, 70], [100, 70]], "class": "rim" },
+              { "type": "box", "at": [4, 78], "width": "8%", "height": "4%", "class": "shadow" },
+              {
+                "type": "box",
+                "at": [59, 76.5],
+                "width": "40%",
+                "height": "5%",
+                "class": "shadow"
+              },
+              {
+                "type": "box",
+                "at": [61, 92.5],
+                "width": "26%",
+                "height": "5%",
+                "class": "shadow"
+              },
+              {
+                "type": "box",
+                "at": [81, 78.5],
+                "width": "10%",
+                "height": "3%",
+                "class": "shadow"
+              },
+              {
+                "type": "box",
+                "at": [93.5, 76],
+                "width": "13%",
+                "height": "4%",
+                "class": "shadow"
+              },
+              { "type": "box", "at": [59, 57], "width": "28%", "height": "14%", "class": "tinted" },
+              {
+                "type": "box",
+                "at": [59, 67.5],
+                "width": "32%",
+                "height": "13%",
+                "class": "tinted"
+              },
+              {
+                "type": "box",
+                "at": [43.5, 65],
+                "width": "5%",
+                "height": "20%",
+                "class": "tinted"
+              },
+              {
+                "type": "box",
+                "at": [74.5, 65],
+                "width": "5%",
+                "height": "20%",
+                "class": "tinted"
+              },
+              { "type": "line", "points": [[52, 84], [52, 92]], "class": "wire" },
+              { "type": "line", "points": [[70, 84], [70, 92]], "class": "wire" },
+              { "type": "box", "at": [61, 83], "width": "24%", "height": "4%", "class": "glass" },
+              { "type": "box", "at": [63, 1.5], "width": "6%", "height": "3%", "class": "glass" },
+              { "type": "line", "points": [[63, 3], [63, 17]], "class": "wire" },
+              {
+                "type": "box",
+                "at": [93.5, 69],
+                "width": "13%",
+                "height": "14%",
+                "class": "glass"
+              },
+              { "type": "line", "points": [[93.5, 63], [93.5, 75]], "class": "rim" },
+              {
+                "type": "box",
+                "at": [93.5, 39],
+                "width": "11%",
+                "height": "16%",
+                "class": "glass",
+                "style": { "background_color": "bg", "background_opacity": 85 }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "glow",
+        "id": "gp",
+        "tint": "light",
+        "at": [63, 26],
+        "width": "34%",
+        "height": "46%",
+        "level": { "expr": "ceiling.on * ceiling.level * 0.7" }
+      },
+      {
+        "type": "glow",
+        "id": "gl",
+        "tint": "light",
+        "at": [81, 41],
+        "width": "24%",
+        "height": "36%",
+        "level": { "expr": "lamp.on * 70" }
+      },
+      {
+        "type": "glow",
+        "id": "gt",
+        "tint": "accent",
+        "at": [91.5, 38],
+        "width": "16%",
+        "height": "40%",
+        "level": { "expr": "tv.playing * 50" }
+      },
+      {
+        "type": "shapes",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "box",
+            "at": [23, 38],
+            "width": "42%",
+            "height": "64%",
+            "class": { "$": "sun.up", "eq": 1, "then": "daylight", "else": "moonlight" },
+            "hidden": { "expr": "blind.position <= 66" }
+          },
+          {
+            "type": "box",
+            "at": [23, 38],
+            "width": "36%",
+            "height": "55%",
+            "class": { "$": "sun.up", "eq": 1, "then": "daylight", "else": "moonlight" },
+            "hidden": { "expr": "blind.position <= 33" }
+          },
+          {
+            "type": "box",
+            "at": [23, 38],
+            "width": "30%",
+            "height": "46%",
+            "class": { "$": "sun.up", "eq": 1, "then": "daylight", "else": "moonlight" },
+            "hidden": { "expr": "blind.position <= 0" }
+          },
+          { "type": "box", "at": [23, 38], "width": "26%", "height": "40%", "class": "glass" },
+          {
+            "type": "box",
+            "at": [23, 38],
+            "width": "23%",
+            "height": "34%",
+            "class": { "$": "sun.up", "eq": 1, "then": "day", "else": "night" }
+          },
+          {
+            "type": "box",
+            "class": { "$": "sun.up", "eq": 1, "then": "sun", "else": "moon" },
+            "at": [29, 34]
+          },
+          { "type": "line", "points": [[23, 21], [23, 55]], "class": "rim" },
+          {
+            "type": "box",
+            "class": "glass",
+            "at": [23, { "expr": "18.0 + (8 + (100 - open) * 0.42) * 0.4" }],
+            "width": "23%",
+            "height": { "expr": "(100 - open) * 0.336%" },
+            "style": {
+              "background_color": "surface_1",
+              "gradient_to": "surface_3",
+              "background_opacity": 88,
+              "border_width": 0,
+              "border_radius": 0
+            }
+          },
+          {
+            "type": "repeat",
+            "count": 8,
+            "children": [
+              {
+                "type": "line",
+                "points": [[12, 0], [34, 0]],
+                "style": { "stroke_color": "surface_3", "stroke_width": 1 },
+                "at": [50, { "expr": "18.0 + (8 + (i + 1) * 84 / 9) * 0.4" }],
+                "height": "1%",
+                "hidden": { "expr": "8 + (i + 1) * 84 / 9 > 8 + (100 - open) * 0.84 - 3" }
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "class": "glass",
+            "at": [23, { "expr": "18.0 + (8 + (100 - open) * 0.84) * 0.4" }],
+            "width": "27%",
+            "height": "3%"
+          },
+          { "type": "polygon", "points": [[2, 56], [4, 68], [0, 68]], "class": "leaf" },
+          { "type": "polygon", "points": [[4, 52], [6, 68], [2, 68]], "class": "leaf" },
+          { "type": "polygon", "points": [[7, 57], [8, 68], [4, 68]], "class": "leaf" },
+          { "type": "box", "at": [4, 72.5], "width": "6%", "height": "11%", "class": "glass" },
+          {
+            "type": "box",
+            "at": [63, 82.5],
+            "width": { "expr": "18% * (0.5 + 0.5 * b / 100)" },
+            "height": "3%",
+            "style": {
+              "background_color": "light",
+              "background_opacity": 28,
+              "border_radius": 256
+            },
+            "hidden": { "expr": "ceiling.on == 0" }
+          },
+          {
+            "type": "polygon",
+            "points": [[60, 17], [66, 17], [70, 27], [56, 27]],
+            "class": { "$": "ceiling.on", "eq": 1, "then": "lit", "else": "unlit" }
+          },
+          {
+            "type": "box",
+            "class": { "$": "ceiling.on", "eq": 1, "then": "lit", "else": "unlit" },
+            "at": [63, 28],
+            "width": "1.6mm",
+            "height": "1.6mm",
+            "style": { "border_radius": 256 }
+          },
+          {
+            "type": "box",
+            "at": [81, 80],
+            "width": "16%",
+            "height": "6%",
+            "class": "pool",
+            "hidden": { "expr": "lamp.on == 0" }
+          },
+          {
+            "type": "box",
+            "at": [81, 80],
+            "width": "11%",
+            "height": "4%",
+            "class": "pool",
+            "hidden": { "expr": "lamp.on == 0" }
+          },
+          {
+            "type": "box",
+            "at": [81, 80],
+            "width": "6%",
+            "height": "2%",
+            "class": "pool",
+            "hidden": { "expr": "lamp.on == 0" }
+          },
+          {
+            "type": "box",
+            "at": [81, 88],
+            "width": "2%",
+            "height": "12%",
+            "hidden": { "expr": "lamp.on == 0" },
+            "style": {
+              "background_color": "light",
+              "gradient_to": "surface_1",
+              "gradient_direction": "to_bottom",
+              "background_opacity": 18,
+              "border_radius": 256
+            }
+          },
+          { "type": "line", "points": [[81, 44], [81, 77]], "class": "wire" },
+          { "type": "box", "at": [81, 77.5], "width": "7%", "height": "3%", "class": "glass" },
+          {
+            "type": "polygon",
+            "points": [[78, 36], [84, 36], [86, 45], [76, 45]],
+            "class": { "$": "lamp.on", "eq": 1, "then": "lit", "else": "unlit" }
+          },
+          {
+            "type": "box",
+            "at": [93.5, 39],
+            "width": "10%",
+            "height": "14%",
+            "hidden": { "$": "tv.playing", "eq": 0 },
+            "style": {
+              "background_color": "accent",
+              "gradient_to": "accent_container",
+              "gradient_direction": "to_bottom"
+            }
+          },
+          {
+            "type": "polygon",
+            "points": [[89, 46], [92.5, 38], [96, 46]],
+            "hidden": { "$": "tv.playing", "eq": 0 },
+            "style": { "fill_color": "accent_container" }
+          },
+          {
+            "type": "polygon",
+            "points": [[93.5, 46], [96, 36], [98.5, 46]],
+            "hidden": { "$": "tv.playing", "eq": 0 },
+            "style": { "fill_color": "on_accent_container" }
+          },
+          {
+            "type": "polygon",
+            "points": [[92, 35], [95.5, 39], [92, 43]],
+            "hidden": { "$": "tv.playing", "eq": 1 },
+            "style": { "fill_color": "muted" }
+          }
+        ],
+        "binding": {
+          "b": { "$": "ceiling.level", "ease": {} },
+          "open": { "$": "blind.position", "ease": { "duration": 600 } }
+        }
+      },
+      {
+        "type": "box",
+        "id": "blind",
+        "class": "hit",
+        "at": [23, 38],
+        "width": "24%",
+        "height": "34%",
+        "min_width": "7mm",
+        "min_height": "7mm",
+        "drag": {
+          "mode": "relative",
+          "y": { "set": "blind.position", "min": 0, "max": 100, "step": 1, "direction": "to_top" }
+        },
+        "on": { "drag_end": "cover.set", "hold": "cover.toggle" }
+      },
+      {
+        "type": "box",
+        "id": "dimmer",
+        "at": [63, 50],
+        "width": "14%",
+        "height": "18%",
+        "min_width": "7mm",
+        "min_height": "7mm",
+        "when": { "compact": { "hidden": true } },
+        "drag": {
+          "mode": "relative",
+          "y": {
+            "set": "ceiling.level",
+            "min": 1,
+            "max": 100,
+            "step": 1,
+            "direction": "to_top",
+            "travel": "20mm"
+          }
+        },
+        "on": { "drag_end": "light.set" }
+      },
+      {
+        "type": "box",
+        "id": "ceiling",
+        "class": "hit",
+        "at": [63, 25],
+        "width": "16%",
+        "height": "18%",
+        "min_width": "7mm",
+        "min_height": "7mm",
+        "checked": { "$": "ceiling.on", "eq": 1 },
+        "on": { "tap": "light.toggle" }
+      },
+      {
+        "type": "box",
+        "id": "lamp",
+        "class": "hit",
+        "at": [81, 60],
+        "width": "8%",
+        "height": "38%",
+        "min_width": "7mm",
+        "min_height": "7mm",
+        "checked": { "$": "lamp.on", "eq": 1 },
+        "on": { "tap": "light.toggle" },
+        "when": { "round": { "hidden": true } }
+      },
+      {
+        "type": "box",
+        "id": "tv",
+        "class": "hit",
+        "at": [93.5, 50],
+        "width": "10%",
+        "height": "50%",
+        "min_width": "7mm",
+        "min_height": "7mm",
+        "checked": { "$": "tv.playing", "eq": 1 },
+        "on": { "tap": "media.toggle" },
+        "when": { "compact": { "hidden": true } }
+      },
+      {
+        "type": "box",
+        "at": [16, 7],
+        "when": { "round": { "hidden": true } },
+        "class": "glass",
+        "style": {
+          "background_opacity": 75,
+          "border_radius": 256,
+          "padding": "1mm",
+          "width": "hug",
+          "height": "hug"
+        },
+        "children": [
+          { "type": "label", "text": "Living room", "style": { "font": "label", "color": "fg" } }
+        ]
+      }
+    ]
+  }
+}

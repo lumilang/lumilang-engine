@@ -676,6 +676,7 @@ static void usage(void)
         "                      [--dpi N] [--shape rect|round]\n"
         "                      [--display colour|grey|mono|palette]\n"
         "                      [--color rgb565|i1|l8]  (the board's colour format, rgb565)\n"
+        "                      [--theme DIRECTION-MODE]  (lumen-dark; the compiled default when unstated)\n"
         "                      [--assets DIR] [--tick MS] [--state FILE]\n"
         "                      [--step-ms MS]  (a --state array's steps MS apart)\n"
         "                      [--press ID[,ID...]]  (held down from the first frame)\n"
@@ -1113,6 +1114,14 @@ static int parse_arg_color(const char *a, int i, int argc, char **argv)
     exit(2);
 }
 
+/* --theme DIRECTION-MODE: set after main()'s unsets; hearth plus that direction's theme message draws the same. */
+static int parse_arg_theme(const char *a, int i, int argc, char **argv)
+{
+    if (strcmp(a, "--theme") || i + 1 >= argc) return -1;
+    setenv("LUMILANG_THEME", argv[i + 1], 1);
+    return i + 1;
+}
+
 /* @req UI-66 */
 static int parse_arg_touch(const char *a, int i, int argc, char **argv)
 {
@@ -1156,6 +1165,7 @@ int main(int argc, char **argv)
         if (j < 0) j = parse_arg_group2(a, i, argc, argv, &args);
         if (j < 0) j = parse_arg_touch(a, i, argc, argv);
         if (j < 0) j = parse_arg_color(a, i, argc, argv);
+        if (j < 0) j = parse_arg_theme(a, i, argc, argv);
         if (j < 0) j = parse_arg_cycle(a, i, argc, argv, &args);
         if (j < 0) { usage(); return 2; }
         i = j;

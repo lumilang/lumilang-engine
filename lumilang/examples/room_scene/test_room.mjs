@@ -5,6 +5,7 @@
  * to the picture that position draws.
  *
  *   node lumilang/examples/room_scene/test_room.mjs [render.wasm]
+ *   ROOM=room_glass node lumilang/examples/room_scene/test_room.mjs   (another room on the same contract and targets)
  *
  * @req UI-57
  * @req UI-64
@@ -19,16 +20,18 @@ if (process.argv.includes("--help") || process.argv.includes("-h")) {
     + "each report and picture; then a blind position sent by the server, and grey's single report.");
   process.exit(0);
 }
-const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOM = process.env.ROOM || "room_scene";
+const HERE = join(dirname(fileURLToPath(import.meta.url)), "..", ROOM);
 const ROOT = resolve(HERE, "..", "..", "..");
+const PICTURE = { room_scene: "window", room_glass: "blind" }[ROOM];   // a box holding the window and no other fixture
 const { resident } = await import(join(ROOT, "tools", "websim", "wasi.js"));
 const wasm = resolve(process.argv[2] || join(ROOT, "tools", "wasmsim", "build", "render.wasm"));
 if (!existsSync(wasm)) {
   console.error(`test_room: no renderer at ${wasm}\n  build one: python3 tools/wasmsim/wasmsim.py build`);
   process.exit(2);
 }
-const DOC = readFileSync(join(HERE, "room_scene.lumi.json"));
-const DAY = JSON.parse(readFileSync(join(HERE, "room_scene-day.state.json"), "utf8"));
+const DOC = readFileSync(join(HERE, `${ROOM}.lumi.json`));
+const DAY = JSON.parse(readFileSync(join(HERE, `${ROOM}-day.state.json`), "utf8"));
 const [W, H] = [480, 320];
 const enc = new TextEncoder();
 const module = await WebAssembly.compile(readFileSync(wasm));
@@ -81,7 +84,7 @@ async function panel(start = DAY, display = "colour") {
 }
 
 const p = await panel();
-for (const id of ["window", "blind", "dimmer", "ceiling", "lamp", "tv"]) check(!!p.w[id], `${id} is on the glass`);
+for (const id of [PICTURE, "blind", "dimmer", "ceiling", "lamp", "tv"]) check(!!p.w[id], `${id} is on the glass`);
 
 /* Taps: each light and the TV reports its contract verb from its entity's id, asking for !on. */
 for (const [id, verb, key] of [["ceiling", "light.toggle", "ceiling.on"], ["lamp", "light.toggle", "lamp.on"],
@@ -101,12 +104,12 @@ const g0 = p.w.blind, at = (pos) => [Math.round(g0.x + g0.w / 2), Math.round(g0.
 const near = (e, pos) => e.verb === "cover.set" && e.from === "blind.position" && Math.abs(e.value - pos) <= 2;
 const tap = (p.frame(50, `${at(25)},1`), p.frame(33, `${at(25)},0`));
 check(tap.fev.length === 0, `a tap on the glass reports nothing (${JSON.stringify(tap.fev)})`);
-const rest = p.box(p.settle(), "window");
+const rest = p.box(p.settle(), PICTURE);
 const { fev, mid } = p.drag(at(DAY["blind.position"]), at(50));
 const want = 50;
 check(fev.length === 1 && near(fev[0], want), `the rail dragged half-way down reports cover.set ~${want} once (${JSON.stringify(fev)})`);
-const dragged = p.box(p.settle(), "window");
-check(p.box(mid, "window") !== rest && p.box(mid, "window") !== dragged, "the blind moves under the finger before the lift");
+const dragged = p.box(p.settle(), PICTURE);
+check(p.box(mid, PICTURE) !== rest && p.box(mid, PICTURE) !== dragged, "the blind moves under the finger before the lift");
 /* A hold toggles it, and sends nothing else. */
 const held = [p.frame(33, `${p.centre("blind")},1`)];
 for (let t = 0; t < 900; t += 33) held.push(p.frame(33, `${p.centre("blind")},1`));
@@ -120,10 +123,10 @@ check(hf.length === 1 && hf[0].verb === "cover.toggle" && hf[0].from === "blind"
 p.serve({ "blind.position": fev[0].value });
 p.settle();
 p.serve({ "blind.position": 10 });
-const early = p.box(p.frame(100), "window");
-const served = p.box(p.settle(), "window");
+const early = p.box(p.frame(100), PICTURE);
+const served = p.box(p.settle(), PICTURE);
 const fresh = await panel({ ...DAY, "blind.position": 10 });
-check(served === fresh.box(fresh.settle(), "window"), "a position from the server draws what that position draws");
+check(served === fresh.box(fresh.settle(), PICTURE), "a position from the server draws what that position draws");
 check(early !== served, "the blind glides to a position the server sends");
 
 /* The light under the pendant: a drag up brightens, reported once from ceiling.level. */

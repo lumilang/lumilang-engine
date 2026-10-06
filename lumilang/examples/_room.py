@@ -49,3 +49,33 @@ PAINT = {"wall": "surface_1", "ceiling": "surface_2", "floor": "surface_2", "woo
 # a finger's width round a small part by default (UI-64). Its class, for a document's `classes`.
 HIT = {"background_color": "fg", "background_opacity": 0, "border_width": 0, "border_radius": "1.5mm",
        "while": [{"state": "pressed", "background_opacity": 16, "duration": [0, 120]}]}
+
+
+FINGER = {"min_width": "7mm", "min_height": "7mm"}   # a target's floor, grown round a small part (TOUCH.md 1)
+
+
+def lit(key):
+    """The class pair a fixture's glass switches between with its entity."""
+    return {"$": key, "eq": 1, "then": "lit", "else": "unlit"}
+
+
+def canvas(children, **kw):
+    """A `shapes` widget over the whole of its parent."""
+    return {"type": "shapes", "width": "100%", "height": "100%", "at": [50, 50], "children": children, **kw}
+
+
+def blind(x, y, w, h):
+    """The window's target: a relative drag as tall as the rail's travel moves the blind's edge as far as the finger,
+    and a hold toggles it (a relative drag's release below the slop moves and reports nothing)."""
+    return {"type": "box", "id": BLIND, "class": "hit", "at": [x, y], "width": w, "height": h, **FINGER,
+            "drag": {"mode": "relative", "y": {"set": POSITION, "min": 0, "max": 100, "step": 1, "direction": "to_top"}},
+            "on": {"drag_end": SET[POSITION], "hold": VERB[BLIND]}}
+
+
+def dimmer(x, y):
+    """A drag up or down in the light under the pendant dims it; none on a compact panel."""
+    return {"type": "box", "id": "dimmer", "at": [x, y], "width": "14%", "height": "18%", **FINGER,
+            "when": hides("compact"),
+            "drag": {"mode": "relative", "y": {"set": BRIGHTNESS, "min": 1, "max": 100, "step": 1,
+                                               "direction": "to_top", "travel": "20mm"}},
+            "on": {"drag_end": SET[BRIGHTNESS]}}

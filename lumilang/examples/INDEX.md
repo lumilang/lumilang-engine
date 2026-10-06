@@ -264,6 +264,14 @@ this and see what it looks like".
   `test_room.mjs` operates it through render.wasm; `test_room.py` holds it
   on five boards in four states through `_roomcheck.py` (lumilangcheck, clip,
   grab, targets, budget), which the other room examples share.
+- `room_glass/` — `room_scene/`'s room and controls in the Glass look: a
+  `cache`d wall holding a soft glow wallpaper (one A8 disc in a `glow`
+  component, tinted) and every part that never changes, frosted
+  translucent parts with an `outline` rim, and fixture glows whose `level`
+  picks a snapped `while` look instead of a rebuild. One document for dark
+  and light; renders.conf draws it in `lumen`, the theme message beside it.
+  `test_room.py` holds it on five boards in four states through
+  `_roomcheck.py`.
 - `room_iso/` — a living room as its own control surface, drawn in 2:1
   isometric projection by its generator (world coordinates through one
   `iso()`), polygons in one `shapes` widget shaded by face. Transparent

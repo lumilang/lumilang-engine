@@ -14,7 +14,7 @@ import sys
 sys.path.append(str(pathlib.Path(__file__).resolve().parent.parent))
 import _common  # noqa: E402
 import _room  # noqa: E402
-from _room import BLIND, BRIGHTNESS, CEILING, DAYLIGHT, LAMP, ON, PAINT, POSITION, SET, TV, VERB  # noqa: E402
+from _room import BRIGHTNESS, CEILING, DAYLIGHT, FINGER, LAMP, ON, PAINT, POSITION, TV, VERB, canvas, lit  # noqa: E402
 
 FLOOR = 76                 # the skirting's line, percent of the panel's height
 WX, WY = 23, 41            # the window's centre
@@ -22,7 +22,6 @@ PX, PY = 63, 25            # the pendant's shade
 LX = 81                    # the floor lamp
 EASE = {"duration": 600}   # a blind moved elsewhere glides; under a finger it lands at once (SPEC 9)
 OPEN = {"open": {"$": POSITION, "ease": EASE}}   # the blind's position as the drawing reads it
-FINGER = {"min_width": "7mm", "min_height": "7mm"}
 COMPACT_HIDES, ROUND_HIDES = _room.hides("compact"), _room.hides("round")
 BEAM = {"background_color": PAINT["lit"], "gradient_to": PAINT["floor"], "gradient_direction": "to_bottom",
         "background_opacity": 22}
@@ -75,16 +74,6 @@ def line(pts, cls, **kw):
 def sized(x, y, w, h, **kw):
     """A box whose place `y` and height `h` are expressions: it follows what they read."""
     return {"type": "box", "at": [x, {"expr": y}], "width": w, "height": {"expr": h}, **kw}
-
-
-def lit(key):
-    """The class pair a fixture's glass switches between with its entity."""
-    return {"$": key, "eq": 1, "then": "lit", "else": "unlit"}
-
-
-def canvas(children, **kw):
-    """A `shapes` widget over the whole of its parent."""
-    return {"type": "shapes", "width": "100%", "height": "100%", "at": [50, 50], "children": children, **kw}
 
 
 def glow(cx, cy, off, **size):
@@ -166,18 +155,9 @@ def window():
 def controls():
     """The targets, over what they operate: a drag on the glass moves the blind's edge as far as the finger (the drag
     is as tall as the rail's travel) and a hold toggles it; the pendant toggles and the light under it dims."""
-    # relative: a hold's release below the slop moves and reports nothing, so the hold sends its toggle alone
-    glass = {"type": "box", "id": BLIND, "class": "hit", "at": [WX, WY], "width": "22%", "height": "31%", **FINGER,
-             "drag": {"mode": "relative", "y": {"set": POSITION, "min": 0, "max": 100, "step": 1, "direction": "to_top"}},
-             "on": {"drag_end": SET[POSITION], "hold": VERB[BLIND]}}
-    dimmer = {"type": "box", "id": "dimmer", "at": [PX, 50], "width": "14%", "height": "18%", **FINGER,
-              "when": COMPACT_HIDES,
-              "drag": {"mode": "relative", "y": {"set": BRIGHTNESS, "min": 1, "max": 100, "step": 1,
-                                                 "direction": "to_top", "travel": "20mm"}},
-              "on": {"drag_end": SET[BRIGHTNESS]}}
     lights = [target(key, x, y, w, h, checked={"$": ON[key], "eq": 1}, on={"tap": VERB[key]}, **more)
               for key, x, y, w, h, more in ((CEILING, PX, PY, 16, 18, {}), (LAMP, LX, 60, 8, 38, {"when": ROUND_HIDES}))]
-    return [glass, dimmer, *lights]
+    return [_room.blind(WX, WY, "22%", "31%"), _room.dimmer(PX, 50), *lights]
 
 
 def television():

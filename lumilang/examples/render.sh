@@ -1,12 +1,13 @@
 #!/bin/sh
 # Render lumilang/examples/<name>/ documents to PNG with render_harness.
 #     sh lumilang/examples/render.sh [name...]    (no name: every example)
-#     variants per example: renders.conf, `size display tick [suffix [case [doc]]]`,
+#     variants per example: renders.conf, `size display tick [suffix [case [doc [theme]]]]` (`-`: none),
 #     size being WxH, or WxHr for a round panel; `case` draws <name>-<case>.state.json
-#     (`-`: the example's own), `doc` draws <name>-<doc>.lumi.json
+#     (`-`: the example's own), `doc` draws <name>-<doc>.lumi.json (`-`: <name>.lumi.json),
+#     `theme` is DIRECTION-MODE (lumen-dark), the theme a server sends with the document
 #     `# size WxH[r]` renders nothing: the docs page's opening geometry, kept where no PNG is committed
 set -e
-case ${1:-} in -h|--help) sed -n "2,7p" "$0"; exit 0 ;; esac
+case ${1:-} in -h|--help) sed -n "2,8p" "$0"; exit 0 ;; esac
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 BIN=${BIN:-$ROOT/lumilang/render_harness/build/render_harness}
 
@@ -33,11 +34,13 @@ for name in "$@"; do
     # <name>/press holds node ids down in every render (the pressed state).
     press=
     [ -f "$dir/press" ] && press="--press $(cat "$dir/press")"
-    while read -r size display tick suffix scene screen; do
+    while read -r size display tick suffix scene screen theme; do
         case $size in ''|'#'*) continue ;; esac
         drawn=$state
         case $scene in ''|-) ;; *) drawn="--state $dir/$name-$scene.state.json" ;; esac
         # A document with `use` is drawn as lumilanglib inlines it (FMT-5), once per document.
+        [ "$screen" = - ] && screen=
+        [ "$suffix" = - ] && suffix=
         src=$dir/$name${screen:+-$screen}.lumi.json
         if [ "$src" != "${last:-}" ]; then
             last=$src doc=$src
@@ -55,7 +58,7 @@ for name in "$@"; do
         # shellcheck disable=SC2086
         "$BIN" --doc "$doc" $drawn \
                --size "$size" --dpi 150 --shape "$shape" \
-               --display "$display" --tick "$tick" $press \
+               --display "$display" --tick "$tick" $press ${theme:+--theme "$theme"} \
                --out "$dir/$name$suffix.png"
     done < "$dir/renders.conf"
 done
