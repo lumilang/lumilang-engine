@@ -10,7 +10,11 @@ conditional class, a bordered, rounded, gradient and faded box, and rotated
 polygon petals with a stroked line. DIFFERENT: a state that relights cells
 changes the frame, so SAME cannot pass on a group that ignores its state.
 MOVING: a level read from `tick`, and one eased between two states, each
-draws at a given tick what a fixed level draws. NESTED: fixtures/shapes_nested_grid
+draws at a given tick what a fixed level draws. KEYS: random state sequences
+patched in, each moving a few keys (read ones and one nothing reads), draw
+what a fresh build of the last state draws, over the ways a shape reads state:
+`expr`, `$`, a conditional class, `hidden`, a repeat's `i` and `binding` array,
+the group's eased `binding`, a component's scoped keys and a `/` key (#1608). NESTED: fixtures/shapes_nested_grid
 draws what its grid written out draws, colour, `at` and `hidden` from both indexes.
 Needs `python3 lumilang/render_harness/build.py`.
 """
@@ -18,6 +22,7 @@ import argparse
 import copy
 import hashlib
 import json
+import random
 import re
 import subprocess
 import sys
@@ -55,6 +60,42 @@ PANELS = [
                 {"type": "line", "class": "rim", "width": "100%", "height": "100%",
                  "points": [[10, 90], [50, 10], [90, 90]]}]),
 ]
+
+
+KEY_CLASSES = {"lit": {"background_color": "ok"}, "dim": {"background_color": "surface_3"},
+               "p": {"fill_color": "accent"}, "s": {"stroke_color": "fg", "stroke_width": 2}}
+DIAL = {"root": {"type": "shapes", "width": 60, "height": 60, "binding": {"turn": {"expr": "v * 10"}}, "children": [
+    {"type": "box", "width": 8, "height": 8, "class": {"expr": "turn > 50", "then": "lit", "else": "dim"},
+     "at": {"x": {"expr": "turn / 4"}, "y": {"expr": "/g * 10"}}},
+    {"type": "polygon", "class": "p", "width": "100%", "height": "100%", "hidden": {"expr": "v > 8"},
+     "points": [[10, 10], [50, {"expr": "10 + v * 4"}], [90, 10]]}]}}
+MIXED = {"lumilang": 1, "id": "keys", "classes": KEY_CLASSES, "components": {"dial": DIAL},
+         "root": {"type": "box", "width": "fill", "height": "fill", "children": [
+             {"type": "shapes", "width": 200, "height": 120, "at": [35, 40],
+              "binding": {"spin": {"$": "s", "ease": {"duration": 200}}}, "children": [
+                 {"type": "repeat", "count": 6, "binding": {"h": {"$": "hs"}}, "children": [
+                     {"type": "box", "width": 10, "height": {"expr": "h * 3 + 2"}, "at": {"x": {"expr": "10 + i * 15"}, "y": 50},
+                      "class": {"expr": "a > i", "then": "lit", "else": "dim"}}]},
+                 {"type": "polygon", "class": "p", "width": "100%", "height": "100%", "rotate": {"expr": "spin"},
+                  "hidden": {"$": "hb", "eq": 1}, "points": [[60, 20], [80, {"expr": "20 + b * 5"}], [100, 20]]},
+                 {"type": "line", "class": "s", "width": "100%", "height": "100%",
+                  "points": [[{"expr": "c * 5"}, 90], [{"expr": "c * 5 + 30"}, 100]]}]},
+             {"type": "dial", "id": "d1", "at": [80, 25]},
+             {"type": "dial", "id": "d2", "at": [80, 75]}]}}
+GRID = {"lumilang": 1, "id": "grid", "classes": KEY_CLASSES, "root": {"type": "box", "width": "fill", "height": "fill", "children": [
+    {"type": "shapes", "width": 160, "height": 160, "at": [50, 50], "children": [
+        {"type": "repeat", "count": 64, "children": [
+            {"type": "box", "width": 2, "height": 40, "at": {"x": {"expr": "1 + i * 1.5"}, "y": 50},
+             "class": {"expr": "cell == i", "then": "lit", "else": "dim"}}]}]}]}}
+
+KEYS = {
+    "keys": {"a": lambda r: r.randint(0, 6), "b": lambda r: r.randint(0, 8), "c": lambda r: r.randint(0, 20),
+             "s": lambda r: r.choice([0, 30, 90]), "hs": lambda r: [r.randint(0, 9) for _ in range(6)],
+             "hb": lambda r: r.randint(0, 1), "g": lambda r: r.randint(0, 5), "d1.v": lambda r: r.randint(0, 10),
+             "d2.v": lambda r: r.randint(0, 10), "o": lambda r: r.randint(0, 99)},
+    "grid": {"cell": lambda r: r.randint(0, 63), "o": lambda r: r.randint(0, 99)},
+}
+DOCS = {"keys": MIXED, "grid": GRID}
 
 
 def doc(group):
@@ -113,6 +154,28 @@ def cells(tmp, n):
                for x, y in ((i % 32 * 3 + 1.5, i // 32 * 3 + 1.5) for i in range(n)))
 
 
+def sequence(rng, keys, steps):
+    state = {k: f(rng) for k, f in keys.items()}
+    seq = [dict(state)]
+    for _ in range(steps):
+        for k in rng.sample(sorted(keys), rng.randint(1, min(3, len(keys)))):
+            state[k] = keys[k](rng)
+        seq.append(dict(state))
+    return seq
+
+
+def keyed(tmp, rng, runs=12):
+    """KEYS: each document's patched sequences draw the fresh build of their last state, and the states differ."""
+    for name, document in DOCS.items():
+        same, frames = 0, set()
+        for run in range(runs):
+            seq = sequence(rng, KEYS[name], 6)
+            patched = render(tmp, f"{name}-{run}-p", document, seq, "colour")
+            fresh = render(tmp, f"{name}-{run}-f", document, seq[-1], "colour")
+            same += patched is not None and patched == fresh
+            frames.add(fresh)
+        check(same == runs, f"{name}: {runs - same} of {runs} patched sequences draw other than the fresh build")
+        check(len(frames) > 1, f"{name}: every state drew one frame")
 def written_out(document):
     """`document` with every repeat in its one group expanded, each index a literal in the expressions it reads."""
     def put(v, names):
@@ -203,6 +266,7 @@ def main():
     for n, drawn in ((100, 100), (1024, 1024), (1025, 0)):
         lit = cells(tmp, n)
         check(lit == drawn, f"a group of {n} polygons drew {lit}, expected {drawn}")
+    keyed(tmp, random.Random(1608))
     nested_grid(tmp)
     print(f"test_shapes: {len(FAILS)} failure(s)" if FAILS else "test_shapes: ok")
     return 1 if FAILS else 0

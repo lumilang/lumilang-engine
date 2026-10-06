@@ -330,6 +330,7 @@ static lumiv_t lumis_state(lumiv_t state, const lumilang_scopes_t *t, uint16_t s
 {
     lumiv_t g;
     s_state_reads++;
+    if (s_tr_g) shapes_trace(s, name, len, local);
     if (global_of(lumis_globals(t), name, len, &g)) return g;
     s = lumis_name(t, LUMIS_INDEX(s), &name, &len, false, local);
     unsigned plen;
@@ -359,6 +360,7 @@ static bool lumis_state_num(lumiv_t state, const lumilang_scopes_t *t, uint16_t 
     const luminode_doc_t *ld = local_doc();
     uint32_t ep = memo ? lumis_read_epoch(state.d, ld) : 0u;
     if (memo && pm->ep == ep && pm->loc == local) {
+        if (s_tr_g) shapes_trace(s, name, len, local);   /* a memo hit reads no key */
         n = pm->sh ? lumiv_of(pm->inl ? ld : state.d, pm->sh) : lumiv_none();
     } else
 #endif
