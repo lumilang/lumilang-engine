@@ -297,12 +297,46 @@ static int32_t shape_side(ctx_t *c, lumiv_t v, int32_t full, int32_t i, int32_t 
     return size_px(size_value(c, v, i, total), full);
 }
 
-/* at_place()'s arithmetic: LVGL's centre alignment plus the offset `at` asks for. */
-/* @cost O(1) per call; bounded: a node's keys */
-static void shape_box(ctx_t *c, const shapes_t *g, lumiv_t node, shape_t *sh)
+/* Whether an `expr` in `v` reads `tick`, as value_reads()'s READ_TICK, without its walk of the names. */
+/* @cost O(1) per call; bounded: a value's keys */
+static bool value_ticks(const shapes_t *g, lumiv_t v)
 {
-    int32_t w = shape_side(c, shape_size(c, node, LUMIK_WIDTH), g->lay_w, sh->i, sh->total);
-    int32_t h = shape_side(c, shape_size(c, node, LUMIK_HEIGHT), g->lay_h, sh->i, sh->total);
+    const lumiexpr_t *e = lumiv_is_obj(v) ? shapes_expr(g, v.h) : NULL;
+    if (e && e->uses_tick) return true;
+    LUMIV_FOREACH(k, v) if (lumiv_key(k) != LUMIK_POINTS && value_ticks(g, k)) return true;
+    return false;
+}
+
+/* A box shape_keep() clamped: its size cannot be read back from it. */
+static bool box_clamped(const lv_area_t *a)
+{
+    return a->x1 <= INT16_MIN || a->y1 <= INT16_MIN || a->x2 >= INT16_MAX || a->y2 >= INT16_MAX;
+}
+
+/* A side of `sh`'s box on a frame, where only `tick` moved: one reading no `tick` and easing nothing is the box's own.
+ * @req UI-59 */
+/* @cost O(1) per call; bounded: as shape_side */
+static int32_t shape_frame_side(ctx_t *c, const shapes_t *g, lumiv_t node, const shape_t *sh, int key)
+{
+    lumiv_t v = shape_size(c, node, key);
+    bool wide = key == LUMIK_WIDTH;
+    if (!value_ticks(g, v) && !lumiv_eased(v)) return wide ? sh->box.x2 - sh->box.x1 + 1 : sh->box.y2 - sh->box.y1 + 1;
+    return shape_side(c, v, wide ? g->lay_w : g->lay_h, sh->i, sh->total);
+}
+
+/* at_place()'s arithmetic: LVGL's centre alignment plus the offset `at` asks for. A `frame` re-reads the sides only
+ * where `tick` reaches them: no class condition reading it, no clamped box, none a hidden shape_t left stale. */
+/* @cost O(1) per call; bounded: a node's keys */
+static void shape_box(ctx_t *c, const shapes_t *g, lumiv_t node, shape_t *sh, bool frame, bool was_hidden)
+{
+    int32_t w, h;
+    if (frame && !was_hidden && !(sh->paint_dyn & READ_TICK) && !box_clamped(&sh->box)) {
+        w = shape_frame_side(c, g, node, sh, LUMIK_WIDTH);
+        h = shape_frame_side(c, g, node, sh, LUMIK_HEIGHT);
+    } else {
+        w = shape_side(c, shape_size(c, node, LUMIK_WIDTH), g->lay_w, sh->i, sh->total);
+        h = shape_side(c, shape_size(c, node, LUMIK_HEIGHT), g->lay_h, sh->i, sh->total);
+    }
     int32_t dx = 0, dy = 0;
     lumiv_t at = lumiv_get(node, LUMIK_AT);
     bool reads = false;
@@ -477,8 +511,9 @@ static void shape_paint_due(ctx_t *c, lumiv_t node, shape_t *sh, bool all, const
 }
 
 /* One shape evaluated in its instance, only the parts that read something unless `all`; true if what it paints changed.
- * `keys`: the keys a patch moved, so a class reading none of them is not resolved again; NULL resolves it. */
-static bool shape_eval(ctx_t *c, const shapes_t *g, shape_t *sh, bool all, bool dyn, const uint8_t *keys)
+ * `keys`: the keys a patch moved, so a class reading none of them is not resolved again; NULL resolves it. `frame`: only
+ * `tick` moved since the last read. */
+static bool shape_eval(ctx_t *c, const shapes_t *g, shape_t *sh, bool all, bool dyn, const uint8_t *keys, bool frame)
 {
     lumiv_t node = lumiv_at_scope(g->doc, sh->node, g->scope);
     repeat_scope_t rs = { sh->total > 0, sh->i, sh->total, lumiv_at_scope(g->doc, sh->rbind, g->scope) };
@@ -495,7 +530,7 @@ static bool shape_eval(ctx_t *c, const shapes_t *g, shape_t *sh, bool all, bool 
         sh->vis = false;
         return !was.hidden;
     }
-    if (all || sh->box_dyn) shape_box(c, g, node, sh);
+    if (all || sh->box_dyn) shape_box(c, g, node, sh, frame, was.hidden);
     if (sh->paint_dyn) shape_paint_due(c, node, sh, all, was.hidden ? NULL : keys);
     bool resized = was.box.x2 - was.box.x1 != sh->box.x2 - sh->box.x1
                 || was.box.y2 - was.box.y1 != sh->box.y2 - sh->box.y1;
@@ -754,6 +789,9 @@ static bool shape_due(const shape_t *sh, bool all, bool frame, bool named)
 
 static void shapes_cache_stale(shapes_t *g);
 
+/* A frame where only `tick` moved: no named value of the group's did, no relayout. */
+static bool tick_only(bool frame, bool named, bool all) { return frame && !named && !all; }
+
 /* Shape `k` re-read: one of the cached ones that moved, or a relayout, stales the layer. */
 static void shapes_cache_moved(shapes_t *g, uint16_t k, bool moved, bool all)
 {
@@ -778,7 +816,7 @@ static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame
     s_tr_g = frame ? NULL : g;   /* a frame reads what the last patch traced, but where `tick` or a name decides */
     s_tr_state = c->state;
     s_tr_bits = 0;
-    bool moved = shape_eval(c, g, sh, all, is_dyn, frame ? NULL : keys);
+    bool moved = shape_eval(c, g, sh, all, is_dyn, frame ? NULL : keys, tick_only(frame, named, all));
     s_tr_g = NULL;
     if (!frame) shape_traced(g, k, sh);
     if (!is_dyn) shape_keep(&g->st[g->ord[k]], sh, st_rep(&g->st[g->ord[k]]));
