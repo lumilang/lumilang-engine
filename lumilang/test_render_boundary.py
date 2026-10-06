@@ -390,6 +390,8 @@ BENCHMARK = [
     "panel/test/lvglcmp/arm_raw.c",
     # Measures nothing, but by the same argument: LVGL as patched (panel/main/patches/lvgl/) is its subject.
     "panel/test/test_lvgl_patches.c",
+    # LVGL's own invalidation and refresh are what it counts (UI-92).
+    "plugin/host/render/host_inval.inc",
 ]
 
 # --- the ratchet -----------------------------------------------------------
