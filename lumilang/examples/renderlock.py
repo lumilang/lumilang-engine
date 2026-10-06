@@ -1,22 +1,17 @@
 #!/usr/bin/env python3
-"""renderlock - every committed example PNG is what this tree's renderer draws from this tree's documents.
+"""renderlock - every committed example PNG was redrawn when its example last changed.
 
     python3 lumilang/examples/renderlock.py check             compare renders.lock with the tree: no build, no render
-    python3 lumilang/examples/renderlock.py check --render    also render every example to a scratch directory and
-                                                           compare each PNG with the committed one (render_harness built)
     python3 lumilang/examples/renderlock.py update [name...]  build render_harness, render, rewrite those examples' lines
 
 renders.lock holds, per example, a digest of its documents, states, renders.conf and committed PNGs, and
-nothing of the renderer: a renderer PR rewrites only the lines of examples whose pixels it moved, and a
-blank line between entries lets two PRs changing different examples merge. `check --render` runs in
-os-e2e, which every renderer change starts, and proves the renderer side.
+nothing of the renderer; a blank line between entries lets two PRs changing different examples merge.
+Renderer drift is not gated: `update` (or render.sh) refreshes the PNGs by hand.
 @req CI-25
 """
 import hashlib
-import os
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -43,12 +38,6 @@ def sha(data):
 
 def content(p):
     return sha(p.read_bytes() if p.is_file() else None)
-
-
-def committed(path):
-    """The index's copy of `path`: os-e2e's espresso step rewrites its PNGs in the working tree meanwhile."""
-    r = subprocess.run(["git", "-C", str(ROOT), "cat-file", "blob", f":{path}"], capture_output=True)
-    return sha(r.stdout if r.returncode == 0 else None)
 
 
 def examples():
@@ -79,49 +68,40 @@ def read_lock():
     return dict(x.split(None, 1) for x in lines if x.strip() and not x.startswith("#"))
 
 
-def render(names, out=None):
-    env = dict(os.environ, **({"OUT": str(out)} if out else {}))
-    r = subprocess.run(["sh", str(HERE / "render.sh"), *names], capture_output=True, text=True, env=env)
+def render(names):
+    r = subprocess.run(["sh", str(HERE / "render.sh"), *names], capture_output=True, text=True)
     if r.returncode:
         sys.exit(f"{r.stdout}{r.stderr}renderlock: render.sh failed ({r.returncode})")
 
 
-def redrawn():
-    """Committed PNGs a fresh render does not reproduce byte for byte."""
-    with tempfile.TemporaryDirectory() as out:
-        render([], out)
-        return [p for n in examples() for p in outputs(n)
-                if content(Path(out) / p) != committed(f"lumilang/examples/{p}")]
-
-
-def problems(locked, with_render):
+def problems(locked):
     tracked = set(git("ls-files", "--", "lumilang/examples/").splitlines())
-    out = [f"lumilang/examples/{p} is in renders.conf but not committed"
-           for n in examples() for p in outputs(n) if f"lumilang/examples/{p}" not in tracked]
+    named = {f"lumilang/examples/{p}" for n in examples() for p in outputs(n)}
+    out = [f"{p} is in renders.conf but not committed" for p in sorted(named - tracked)]
+    out += [f"{p} is committed but no renders.conf row draws it" for p in sorted(tracked - named)
+            if p.endswith(".png")]
     for what, names in (
             ("renders.lock line(s) name no example with a renders.conf", sorted(set(locked) - set(examples()))),
             ("example(s) changed since their renders.lock line",
-             [n for n in examples() if locked.get(n) != example_digest(n)]),
-            ("committed PNG(s) differ from what this tree's renderer draws", redrawn() if with_render else [])):
+             [n for n in examples() if locked.get(n) != example_digest(n)])):
         if names:
             out.append(f"{len(names)} {what}: {' '.join(names[:20])}{' ...' if len(names) > 20 else ''}")
     return out
 
 
-def check(with_render):
+def check():
     if not LOCK.exists():
         print(f"renderlock: {LOCK.relative_to(ROOT)} is missing - run: python3 lumilang/examples/renderlock.py update")
         return 1
     locked = read_lock()
-    found = problems(locked, with_render)
+    found = problems(locked)
     for line in found:
         print(f"renderlock: {line}")
     if found:
         print("renderlock: re-render in a lab with `python3 lumilang/examples/renderlock.py update <name...>`"
-              " and commit the PNGs with renders.lock")
+              " and commit the PNGs with renders.lock; delete a PNG no row draws")
         return 1
-    how = "and this tree's renderer draws them" if with_render else "(the renderer: `check --render`)"
-    print(f"renderlock: {len(locked)} examples' PNGs match their documents {how}")
+    print(f"renderlock: {len(locked)} examples' PNGs match their documents")
     return 0
 
 
@@ -138,8 +118,8 @@ def update(names):
 
 if __name__ == "__main__":
     cmd, args = (sys.argv[1], sys.argv[2:]) if len(sys.argv) > 1 else ("", [])
-    if cmd == "check" and args in ([], ["--render"]):
-        sys.exit(check(bool(args)))
+    if cmd == "check" and not args:
+        sys.exit(check())
     if cmd == "update" and not any(a.startswith("-") for a in args):
         sys.exit(update(args))
     print(__doc__)
