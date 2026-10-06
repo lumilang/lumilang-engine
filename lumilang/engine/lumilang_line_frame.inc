@@ -28,6 +28,7 @@ static void line_dirty_flush(void)
 }
 
 /* `was`: the points' bounds before the move; the new box alone leaves old pixels. @req UI-49 */
+/* @cost O(pts) per frame; pts <= 32 */
 static void line_repaint(line_draw_t *ld, const lv_area_t *was, bool moved_pts, int *moved)
 {
     if (!moved_pts) return;
@@ -49,6 +50,7 @@ static void line_repaint(line_draw_t *ld, const lv_area_t *was, bool moved_pts, 
 
 /* Once per frame, before LVGL reads its invalid areas: routes that moved are
  * re-taken, and this frame's moved lines become one invalid area. */
+/* @cost O(routes x pts^2 + groups x shapes x ptx x instr) per frame; routes = connector lines, groups pended this frame */
 static void line_frame_cb(lv_event_t *e)
 {
     (void) e;
@@ -83,6 +85,7 @@ static uint32_t s_layouts;
 /* pt[] against the box as laid out, into lay_w/lay_h: `points`, `needle`
  * and `ticks` resolve here, never at build, and again only once the box's
  * size has changed - however many passes LVGL took to settle it. @req UI-50 */
+/* @cost O(ptx x instr) per patch; as line_pt_expr_apply */
 static void line_layout(line_draw_t *ld)
 {
     int32_t w = lv_obj_get_width(ld->self), h = lv_obj_get_height(ld->self);
@@ -115,6 +118,7 @@ static int32_t line_turn_ext(const line_draw_t *ld, int32_t ext)
  * referencing) is simply recomputed together each frame, so a line with
  * any tick point never also gets an LUMIP_VALUE_LINE_POINTS patch entry
  * (lumilang_build.inc). */
+/* @cost O(ptx x instr) per frame; as line_pt_expr_apply */
 static void line_pt_expr_anim_exec_cb(void *var, int32_t v)
 {
     (void) v;
@@ -147,6 +151,7 @@ static void line_pt_expr_run(line_draw_t *ld)
 }
 
 /* pt[] as the box stands now: laid out, and a trend's samples placed on it. */
+/* @cost O(ptx x instr) per patch; as line_pt_expr_apply */
 static void line_settle(line_draw_t *ld)
 {
     line_layout(ld);
@@ -156,6 +161,7 @@ static void line_settle(line_draw_t *ld)
 /* One reading arrives: the oldest leaves. A repeated value is a real sample -
  * a flat trace means nothing changed, which is information. Never animated;
  * SPEC 9's `history` role is a step. @req UI-38 */
+/* @cost O(trend) per push; trend = a line's trend points <= 32 */
 static void line_trend_push(line_draw_t *ld, int32_t v)
 {
     if (!ld->trend_val || ld->x->trend_count < 2) return;
@@ -170,6 +176,7 @@ static void line_trend_push(line_draw_t *ld, int32_t v)
     lv_obj_invalidate(ld->self);
 }
 
+/* @cost O(ptx) per free; ptx <= 64 */
 static void line_draw_free(line_draw_t *ld)
 {
     if (!ld) return;
@@ -184,6 +191,7 @@ static void line_draw_free(line_draw_t *ld)
     free(ld);
 }
 
+/* @cost O(ptx) per delete; ptx <= 64 */
 static void line_draw_delete_cb(lv_event_t *e)
 {
     line_draw_free(lv_event_get_user_data(e));

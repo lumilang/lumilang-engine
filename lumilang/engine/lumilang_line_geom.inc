@@ -213,6 +213,7 @@ static double line_seg_len(const line_draw_t *ld, uint8_t i, double *dx, double 
 /* The polyline's own length, and the point a given distance along it - the
  * two halves of "by length, not by vertex", split so one paint can measure
  * once and place many particles against that one measurement. @req UI-36 */
+/* @cost O(pts) per call; pts <= 32 */
 static double line_path_len(const line_draw_t *ld)
 {
     double total = 0, dx, dy;
@@ -222,6 +223,7 @@ static double line_path_len(const line_draw_t *ld)
     return total;
 }
 
+/* @cost O(pts) per call; pts <= 32 */
 static void line_point_at(const line_draw_t *ld, double target, lv_point_precise_t *out)
 {
     *out = ld->pt[0];
@@ -274,6 +276,7 @@ uint32_t lumilang_line_debug_rot_runs(void) { return s_rot_runs; }
 /* pt[] from src[]: a polar point measured from the box centre, then every
  * point turned by `rot` about it, in pixels so a turn is rigid in any box.
  * True if a pixel moved. @req UI-50 */
+/* @cost O(pts) per patch; pts <= 32 */
 static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
 {
     const double rad = LUMIEXPR_PI / 180.0;
@@ -309,6 +312,7 @@ static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
 }
 
 /* The points' bounding box, inclusive of the last point. */
+/* @cost O(pts) per call; pts <= 32 */
 static void line_pts_bounds(const lv_point_precise_t *pt, uint8_t n, lv_area_t *b)
 {
     b->x1 = b->x2 = pt[0].x;
@@ -321,6 +325,7 @@ static void line_pts_bounds(const lv_point_precise_t *pt, uint8_t n, lv_area_t *
     }
 }
 
+/* @cost O(pts) per call; pts <= 32 */
 static lv_area_t line_bounds(const line_draw_t *ld)
 {
     lv_area_t b;
@@ -342,6 +347,7 @@ static bool line_area_clip(lv_area_t *a, const lv_area_t *b)
  * `grow` line's box is not known then. Recomputed here from the readings and
  * the live box - oldest at x=0, newest at the right edge, `min`..`max` onto
  * the full height (screen y grows downward). @req UI-38 */
+/* @cost O(trend) per call; trend <= 32 */
 static void line_trend_points(line_draw_t *ld, int32_t w, int32_t h)
 {
     int32_t range = ld->x->trend_max - ld->x->trend_min;

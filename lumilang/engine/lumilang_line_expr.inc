@@ -18,6 +18,7 @@ typedef struct {
 enum { PT_VW, PT_VH, PT_MM, PT_PCT, PT_PROGRESS, PT_N_RESERVED };
 static const char *const PT_EXPR_RESERVED[PT_N_RESERVED] = { "vw", "vh", "mm", "pct", "progress" };
 
+/* @cost O(1) per call; bounded: the reserved-name table is fixed */
 static int pt_expr_reserved(const char *name, unsigned len)
 {
     int k = PT_N_RESERVED;
@@ -42,6 +43,7 @@ static double pt_expr_reserved_value(int k, const pt_expr_lookup_ctx_t *lc)
 }
 
 /* The names `e` mentions: bit k for reserved name k, bit PT_N_RESERVED for a state key. */
+/* @cost O(xnames) per call; xnames <= 8 */
 static unsigned line_pt_expr_names(const lumiexpr_t *e)
 {
     unsigned names = 0;
@@ -96,6 +98,7 @@ static void pxd_write(pxd_out_t *o, const char *s, unsigned n)
 }
 
 /* The index after the digits of `p` that start at `i`, stopping at `end`. */
+/* @cost O(len) per call; len <= 200 (an expression's source) */
 static unsigned pxd_skip_digits(const char *p, unsigned end, unsigned i)
 {
     while (i < end && lumiexpr_is_digit(p[i])) i++;
@@ -104,6 +107,7 @@ static unsigned pxd_skip_digits(const char *p, unsigned end, unsigned i)
 
 /* One numeral at `text[*pos]`, plus an adjacent unit suffix - emits
  * `(N*ident)` when one matched, else the numeral unchanged. @req UI-43 */
+/* @cost O(len) per call; len <= 200 */
 static void points_expr_desugar_number(pxd_out_t *out, const char *text, unsigned tlen, unsigned *pos)
 {
     unsigned i = *pos, nstart = i;
@@ -123,6 +127,7 @@ static void points_expr_desugar_number(pxd_out_t *out, const char *text, unsigne
 
 /* `N%`/`Nmm`/`Nvw`/`Nvh` to `(N*pct)` etc. before lumiexpr sees the source; identifiers are copied
  * untouched, an unknown suffix is lumiexpr's to refuse; false when `out_cap` is too small. @req UI-43 */
+/* @cost O(len) per build; len <= 200; bounded: the inner scan advances the same cursor */
 static bool points_expr_desugar(const char *src, unsigned len, char *out, unsigned out_cap)
 {
     pxd_out_t o = { out, 0, out_cap, out_cap > 0 };
@@ -144,6 +149,7 @@ static bool points_expr_desugar(const char *src, unsigned len, char *out, unsign
 
 static uint32_t s_point_evals;   /* test-only: lumilang_eval_debug_counts() */
 
+/* @cost O(1) per lookup; bounded: the reserved-name table is fixed */
 static double pt_expr_lookup(void *user, const char *name, unsigned len, bool *found)
 {
     const pt_expr_lookup_ctx_t *lc = user;
@@ -176,6 +182,7 @@ static void line_pt_put(line_draw_t *ld, uint8_t idx, uint8_t coord, double v)
 }
 
 /* line_pt_expr_apply()'s lookup for the tick and resize triggers: `ld`'s repeat identity stands in for the ctx_t. */
+/* @cost O(1) per lookup; bounded: per-node members */
 static double line_pt_expr_tick_lookup(void *user, const char *name, unsigned len, bool *found)
 {
     const line_draw_t *ld = (const line_draw_t *) user;
@@ -189,6 +196,7 @@ static double line_pt_expr_tick_lookup(void *user, const char *name, unsigned le
  * true if any point moved - anim_apply()'s 4.2x arc guard
  * (lumilang_motion.inc) for the same reason: most frames round to pixels already on
  * screen, and invalidating is the expensive part. @req UI-43 */
+/* @cost O(ptx x instr) per patch; ptx = a line's point expressions (<= 2 x 32), instr <= 64; bounded: a pass evaluates each point expression once */
 static bool line_pt_expr_apply(line_draw_t *ld, int32_t w, int32_t h,
                                uint32_t tick, lumiexpr_lookup_fn lookup, void *user)
 {

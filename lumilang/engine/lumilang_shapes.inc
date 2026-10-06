@@ -103,6 +103,7 @@ typedef struct shapes_s shapes_t;
 static uint8_t s_tr_bits;   /* what the shape being read read, SHAPES_KEY_* */
 static lumiv_t s_tr_state;
 
+/* @cost O(binds) per lookup; binds <= 8 (the schema's shapes binding maxProperties) */
 static bool shapes_bind_lookup(const shapes_t *g, const char *name, unsigned len, double *v)
 {
     for (uint8_t k = 0; k < g->n_bind; k++) {
@@ -117,12 +118,14 @@ static bool shapes_bind_lookup(const shapes_t *g, const char *name, unsigned len
 
 static uint16_t shapes_scope_of(const shapes_t *g) { return LUMIS_INDEX(g->scope); }
 
+/* @cost O(log xrefs) per call; binary search */
 static const lumiexpr_t *shapes_expr(const shapes_t *g, uint16_t h)
 {
     return lumis_expr_find(lumis_table_of(g->doc), h);   /* compiled once for every instance, UI-58 */
 }
 
 /* An eased value a group re-reads: its slot, seeded by a recording build. */
+/* @cost O(1) per call; bounded: ease slots <= 16 */
 static void shapes_track(const ctx_t *c, lumiv_t v, double now)
 {
     if (lumiv_eased(v) && s_ease_mode == EASE_TRACK) ease_track(v.h, ease_of(v, repeat_i_of(c)), now, false);
@@ -150,6 +153,7 @@ static unsigned shapes_count(lumiv_t kids, unsigned *reps)
 }
 
 /* Every `expr` under `v`, compiled once for the group's updates; `points` stay the line's. */
+/* @cost O(texts + len) per expression; texts as expr_compiled, len <= 200 */
 static void shapes_compile(shapes_t *g, lumiv_t v, bool *reads)
 {
     if (lumiv_is_arr(v)) {
@@ -167,6 +171,7 @@ static void shapes_compile(shapes_t *g, lumiv_t v, bool *reads)
 static uint16_t s_build_as;   /* the outer repeat's `as` node while a group builds: its names are no state */
 
 /* Whether `e` names anything but the outer repeat's index and count. */
+/* @cost O(xnames x names) per call; xnames <= 8, names = state names (turntable 22); bounded: xnames <= 8 */
 static bool names_state(const luminode_doc_t *d, const lumiexpr_t *e)
 {
     for (unsigned k = 0; k < e->n_names; k++) {
@@ -179,6 +184,7 @@ static bool names_state(const luminode_doc_t *d, const lumiexpr_t *e)
 }
 
 /* What a value's bindings read: a `$` or an expression naming anything is state; `tick` is the clock. */
+/* @cost O(xnames x names) per call; xnames <= 8, names = state names */
 static uint8_t value_reads(const shapes_t *g, lumiv_t v)
 {
     uint8_t r = 0;
@@ -213,6 +219,7 @@ static void shape_hairline(ctx_t *c, lumiv_t st, lumiv_t when, lumiv_t bg, shape
     p->border_opa = LV_OPA_COVER;
 }
 
+/* @cost O(keys) per shape; keys <= 48 (a style's) */
 static void shape_paint_class(ctx_t *c, lumiv_t st, lumiv_t when, shape_paint_t *p)
 {
     lumiv_t v;
@@ -233,6 +240,7 @@ static void shape_paint_class(ctx_t *c, lumiv_t st, lumiv_t when, shape_paint_t 
 }
 
 /* apply_styles()'s answer, as values: the last `background_opacity` any class states holds. */
+/* @cost O(cls x keys) per shape; cls <= 8, keys a style's <= 48 */
 static void shape_paint(ctx_t *c, lumiv_t node, shape_t *sh)
 {
     shape_paint_t *p = &sh->paint;
@@ -261,6 +269,7 @@ static void shape_paint(ctx_t *c, lumiv_t node, shape_t *sh)
 /* ------------------------------------------------------------ the box --- */
 
 /* Whether any key in `h`'s subtree is `width` or `height`. */
+/* @cost O(keys) per call; keys of one state object */
 static bool states_size(const luminode_doc_t *d, uint16_t h)
 {
     for (uint16_t k = h, end = (uint16_t) (h + (luminode_container(luminode_meta(d, h)) ? luminode_at(d, h)->pl : 1u)); k < end; k = luminode_step(d, k))
@@ -270,6 +279,7 @@ static bool states_size(const luminode_doc_t *d, uint16_t h)
 
 /* A shape's `width`/`height` as P() reads it, past the class walk when no class of the document states a size: a
  * size the defaults pass dropped (shapes_drop_defaults()) then costs no walk to find absent. */
+/* @cost O(1) per call; bounded: a node's keys */
 static lumiv_t shape_size(ctx_t *c, lumiv_t node, int key)
 {
     lumiv_t own = lumiv_get(node, LUMIK_STYLE);   /* the nameless class P() reads last, `when` and all */
@@ -288,6 +298,7 @@ static int32_t shape_side(ctx_t *c, lumiv_t v, int32_t full, int32_t i, int32_t 
 }
 
 /* at_place()'s arithmetic: LVGL's centre alignment plus the offset `at` asks for. */
+/* @cost O(1) per call; bounded: a node's keys */
 static void shape_box(ctx_t *c, const shapes_t *g, lumiv_t node, shape_t *sh)
 {
     int32_t w = shape_side(c, shape_size(c, node, LUMIK_WIDTH), g->lay_w, sh->i, sh->total);
@@ -301,6 +312,7 @@ static void shape_box(ctx_t *c, const shapes_t *g, lumiv_t node, shape_t *sh)
 }
 
 /* A polygon's or line's points in its box; true if a pixel moved. */
+/* @cost O(ptx x instr) per shape; as line_pt_expr_apply */
 static bool shape_points(ctx_t *c, lumiv_t node, shape_t *sh)
 {
     line_draw_t *ld = sh->ld;
@@ -313,6 +325,7 @@ static bool shape_points(ctx_t *c, lumiv_t node, shape_t *sh)
 }
 
 /* What a shape paints, in the group's content box, into `drawn`; `vis` false if nothing. */
+/* @cost O(pts) per shape; pts <= 32 */
 static void shape_bounds(shape_t *sh)
 {
     sh->vis = !sh->hidden && (sh->ld ? sh->ld->n >= 2 : sh->box.x2 >= sh->box.x1 && sh->box.y2 >= sh->box.y1);
@@ -356,6 +369,7 @@ static shape_t *shape_load(const shapes_t *g, uint16_t k, shape_t *one, shape_ld
 }
 
 /* A record's pixels and bounds, from its packed points: what a draw or an update needs before it reads `vis`/`drawn`. */
+/* @cost O(pts) per shape; pts <= 32 */
 static void shape_place(shape_t *sh)
 {
     if (sh->ld) line_project(sh->ld, sh->box.x2 - sh->box.x1 + 1, sh->box.y2 - sh->box.y1 + 1);
@@ -501,6 +515,7 @@ static int64_t area_px(const lv_area_t *a)
 }
 
 /* Joined where the union costs little more than the two (a quarter), or when the list is full. */
+/* @cost O(areas) per call; areas <= 4 (LUMILANG_SHAPES_DIRTY) */
 static void dirty_add(shapes_dirty_t *d, const lv_area_t *r)
 {
     int best = -1;
@@ -522,6 +537,7 @@ static lv_area_t area_on_screen(const lv_area_t *a, const lv_area_t *cc)
     return (lv_area_t) { a->x1 + cc->x1, a->y1 + cc->y1, a->x2 + cc->x1, a->y2 + cc->y1 };
 }
 
+/* @cost O(areas) per patch; areas <= 4 (LUMILANG_SHAPES_DIRTY) */
 static void dirty_flush(const shapes_t *g, const shapes_dirty_t *d)
 {
     lv_area_t cc;
@@ -590,6 +606,7 @@ static double shapes_eased(shapes_ease_t *e, lumiv_t spec, double raw, uint32_t 
 }
 
 /* The group's named values, once per update, each through its own `ease`; true if one moved. */
+/* @cost O(binds x (texts + instr)) per patch; binds <= 8; bounded: binds <= 8 by the schema */
 static bool shapes_bindings(ctx_t *c, shapes_t *g)
 {
     bool moved = false;
@@ -621,6 +638,7 @@ static bool shapes_bindings(ctx_t *c, shapes_t *g)
 static uint32_t fnv(uint32_t h, const void *p, size_t n);   /* lumilang_screen.inc's */
 
 /* A hash of a state value: its kind and content, a container's members in order. */
+/* @cost O(keys) per call; keys = the group's read keys hashed */
 static uint32_t shapes_sig(lumiv_t v, uint32_t h)
 {
     unsigned len = 0;
@@ -641,6 +659,7 @@ static uint32_t shapes_sig(lumiv_t v, uint32_t h)
     return h;
 }
 
+/* @cost O(keys) per call; keys = the group's read keys hashed */
 static uint32_t key_sig(const shapes_t *g, const shapes_key_t *k, lumiv_t state)
 {
     struct shapes_s *tr = s_tr_g;
@@ -663,6 +682,7 @@ static bool key_is(const shapes_key_t *k, uint16_t s, const char *name, unsigned
 }
 
 /* `name`'s entry in the group's keys, added with the value it has now; n_key when there is no room. */
+/* @cost O(keys) per call; keys = the group's read keys (n_key) */
 static uint8_t shapes_key(shapes_t *g, uint16_t s, const char *name, unsigned len, bool local)
 {
     uint8_t i = 0;
@@ -689,6 +709,7 @@ static void shapes_trace(uint16_t s, const char *name, unsigned len, bool local)
 }
 
 /* The keys whose value moved since the group last looked, as SHAPES_KEY_* bits; the hashes kept. */
+/* @cost O(keys) per patch; keys = the group's read keys (n_key); bounded: key_sig is one hash */
 static uint8_t shapes_moved_keys(shapes_t *g, lumiv_t state)
 {
     uint8_t moved = 0;
@@ -702,6 +723,7 @@ static uint8_t shapes_moved_keys(shapes_t *g, lumiv_t state)
 }
 
 /* Whether a frame can move the group's `binding` names: `tick`, or a name eased. */
+/* @cost O(binds) per call; binds <= 8 */
 static bool binding_frames(const shapes_t *g)
 {
     if (g->tick) return true;
@@ -711,6 +733,7 @@ static bool binding_frames(const shapes_t *g)
 }
 
 /* What shape `k` read, kept: 0xFF, read on any patch, where `tick`, or a name a frame moves, decides what it reads. */
+/* @cost O(binds) per call; binds <= 8 */
 static void shape_traced(shapes_t *g, uint16_t k, const shape_t *sh)
 {
     if (((s_tr_bits & SHAPES_KEY_BIND) && binding_frames(g)) || ((sh->box_dyn | sh->paint_dyn | sh->pts_dyn) & READ_TICK)) {
@@ -767,6 +790,7 @@ static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame
 
 /* Re-reads what moves and invalidates what changed: everything after a resize (`all`), else a frame only reads `tick`
  * shapes unless a named value moved, and a patch (`keyed`) only the shapes that read a key or name that moved. */
+/* @cost O(shapes x (ptx x instr)) per patch; shapes <= 1024 a group, only those whose keys moved (#1665) */
 static int shapes_update(shapes_t *g, lumiv_t state, bool all, bool frame, bool keyed)
 {
     if (g->lay_w < 0) return 0;
@@ -799,6 +823,7 @@ static void shapes_pend(shapes_t *g)
 }
 
 /* Coalesced: ease slots and `tick` each run per frame, the group re-reads once at REFR_START. */
+/* @cost O(shapes x ptx x instr) per patch; shapes <= 1024, only those whose keys moved (#1665) */
 static void shapes_patch(lv_obj_t *o, lumiv_t state, int *moved)
 {
     shapes_t *g = shapes_of(o);
@@ -808,6 +833,7 @@ static void shapes_patch(lv_obj_t *o, lumiv_t state, int *moved)
 
 static lumiv_t shapes_state(const shapes_t *g);
 
+/* @cost O(groups x shapes x ptx x instr) per frame; groups pended this frame, shapes <= 1024 each */
 static void shapes_flush_pending(void)
 {
     while (s_shapes_pending) {
@@ -819,6 +845,7 @@ static void shapes_flush_pending(void)
     }
 }
 
+/* @cost O(groups) per call; groups = groups pended this frame, a linked list */
 static void shapes_unpend(shapes_t *g)
 {
     for (shapes_t **at = &s_shapes_pending; *at; at = &(*at)->next) {
@@ -829,6 +856,7 @@ static void shapes_unpend(shapes_t *g)
 }
 
 /* An ease slot inside the group's subtree, in its scope, moves it; one that is not a named value moves every shape. */
+/* @cost O(binds) per call; binds <= 8 */
 static bool shapes_feeds(lv_obj_t *o, uint16_t binding, uint16_t scope)
 {
     shapes_t *g = shapes_of(o);
@@ -874,6 +902,7 @@ static bool side_full(const luminode_doc_t *d, uint16_t v)
 
 /* What shape `s` keeps no node for: `at` [50, 50], and a full `width`/`height` unless a class or its own style could
  * state a size its own value would have hidden. */
+/* @cost O(keys) per call; keys of one state object */
 static void shape_defaults(const luminode_doc_t *d, uint16_t s, bool class_sized, uint8_t *bits)
 {
     uint16_t at = luminode_get(d, s, LUMIK_AT), own = luminode_get(d, s, LUMIK_STYLE);
@@ -885,6 +914,7 @@ static void shape_defaults(const luminode_doc_t *d, uint16_t s, bool class_sized
 }
 
 /* Whether any class of the document, or of one of its components, states a size. */
+/* @cost O(comps x keys) per build; comps = component definitions */
 static bool classes_size(const luminode_doc_t *d)
 {
     uint16_t root = luminode_root(d), cls = luminode_get(d, root, LUMIK_CLASSES);
@@ -895,6 +925,7 @@ static bool classes_size(const luminode_doc_t *d)
 }
 
 /* Group `g`'s children, and every repeat's in it, marked in `*bits`, allocated on the first: false with no memory for it. */
+/* @cost O(shapes x keys) per build; shapes <= 1024 a group */
 static bool group_defaults(const luminode_doc_t *d, uint16_t g, bool class_sized, uint8_t **bits)
 {
     for (uint16_t s = luminode_first(d, luminode_get(d, g, LUMIK_CHILDREN)); s; s = luminode_next(d, s)) {
@@ -915,6 +946,7 @@ static bool group_defaults(const luminode_doc_t *d, uint16_t g, bool class_sized
  * would go is too little to pay for moving the nodes after it. Whether any class states a size, which shape_size()
  * reads. @req UI-59 */
 /* Whether `bits` (n of them) marks at least `min`. */
+/* @cost O(n / 8) per call; n = shapes marked */
 static bool marks_reach(const uint8_t *bits, unsigned n, unsigned min)
 {
     unsigned marked = 0;
@@ -923,6 +955,7 @@ static bool marks_reach(const uint8_t *bits, unsigned n, unsigned min)
 }
 
 #define SHAPES_DROP_MIN 32   /* members: under it moving every node after the first costs more than it gives back */
+/* @cost O(groups x shapes x keys) per build; bounded: each group's children are walked once */
 static bool shapes_drop_defaults(luminode_doc_t *d)
 {
     uint16_t root = luminode_root(d), tree = root ? luminode_get(d, root, LUMIK_ROOT) : 0;
@@ -969,6 +1002,7 @@ static void shape_draw_box(lv_layer_t *layer, const shape_paint_t *p, const lv_a
     lv_draw_rect(layer, &d, a);
 }
 
+/* @cost O(pts x rows x w) per shape draw; as line_draw_cb */
 static void shape_draw(const shape_t *sh, lv_layer_t *layer, const lv_area_t *cc, uint32_t snap)
 {
     lv_area_t a = area_on_screen(&sh->box, cc);
@@ -991,6 +1025,7 @@ typedef struct { shared_edge_t *e; uint32_t cap; } shared_edges_t;
 #define EDGE_NONE UINT16_MAX   /* an empty slot's `last`, and a slot index for an edge not kept */
 
 /* Laid out against the group's content box, evaluating every child. */
+/* @cost O(shapes x ptx x instr) per layout; shapes <= 1024 */
 static bool shapes_layout(shapes_t *g)
 {
     int32_t w = lv_obj_get_content_width(g->obj), h = lv_obj_get_content_height(g->obj);
@@ -1011,6 +1046,7 @@ static bool shapes_layout(shapes_t *g)
 uint32_t lumilang_shapes_drawn;
 
 /* Shapes [0, pre) read no `tick`: a frame moves none of them. Worth a cache only with a shape above them that does. */
+/* @cost O(shapes) per call; shapes <= 1024 */
 static void shapes_prefix(shapes_t *g)
 {
     uint16_t k = 0;
@@ -1028,6 +1064,7 @@ static void shapes_prefix(shapes_t *g)
 }
 
 /* Shape `k` placed, if it paints inside `clip` (screen coordinates). */
+/* @cost O(pts) per shape; pts <= 32 */
 static shape_t *shape_in(const shapes_t *g, uint16_t k, shape_t *one, shape_ld_t *b, const lv_area_t *cc,
                          const lv_area_t *clip)
 {
@@ -1048,6 +1085,7 @@ static uint32_t edge_hash(const shared_edge_t *k)
 static bool fits16(lv_point_precise_t p) { return p.x >= INT16_MIN && p.x <= INT16_MAX && p.y >= INT16_MIN && p.y <= INT16_MAX; }
 
 /* The slot of edge p-q, ends ordered so both polygons find one key; EDGE_NONE past a full table or off any glass. */
+/* @cost O(1) per edge; bounded: open addressing, the table is sized to the edges */
 static uint16_t edge_slot(shared_edges_t *t, lv_point_precise_t p, lv_point_precise_t q)
 {
     if (!fits16(p) || !fits16(q)) return EDGE_NONE;
@@ -1069,6 +1107,7 @@ static lv_point_precise_t shape_pt(const shape_t *sh, uint8_t i)
 }
 
 /* What this refresh redraws: its invalid areas' bounds, or the whole screen when LVGL says nothing. */
+/* @cost O(areas) per call; areas <= 32 (LVGL's invalid areas) */
 static lv_area_t refresh_area(void)
 {
     lv_display_t *d = lv_refr_get_disp_refreshing();
@@ -1098,6 +1137,7 @@ static uint16_t s_n_held, s_cap_held;
 
 /* Every polygon this refresh draws, placed once: each edge noted in `t` as drawn last by it, its slots in `slot`, and
  * where they start and how many in g->snap[k] until snap_read() turns that into its mask. */
+/* @cost O(shapes x pts) per draw; shapes <= 1024, pts <= 32; bounded: edge_slot is a hash probe */
 static void snap_note(shapes_t *g, const lv_area_t *cc, shared_edges_t *t, uint16_t *slot)
 {
     lv_area_t clip = refresh_area();
@@ -1124,6 +1164,7 @@ static bool shares_later(const shapes_t *g, uint16_t k, uint16_t last)
 }
 
 /* Each polygon's mask: its edges a later shape drew last. */
+/* @cost O(shapes x pts) per draw; shapes <= 1024, pts <= 32 */
 static void snap_read(shapes_t *g, const shared_edges_t *t, const uint16_t *slot)
 {
     for (uint16_t k = 0; k < g->n; k++) {
@@ -1189,6 +1230,7 @@ static void shapes_snap_release(void) {}
 static void shapes_snap_forget(shapes_t *g) { (void) g; }
 #endif
 
+/* @cost O(shapes x pts x rows x w) per draw; shapes <= 1024, the rest as shape_draw */
 static void shapes_draw_range(shapes_t *g, lv_layer_t *layer, const lv_area_t *cc, uint16_t from, uint16_t to)
 {
     for (uint16_t k = from; k < to; k++) {
@@ -1206,6 +1248,7 @@ static void shapes_draw_range(shapes_t *g, lv_layer_t *layer, const lv_area_t *c
 
 #ifndef LUMILANG_LVGL_MOCK   /* lvmock has no draw buffers or image draw: its groups draw directly */
 /* lv_canvas_finish_layer()'s loop; shapes open no sub-layer. Drained per shape: the queued tasks live in LVGL's pool. */
+/* @cost O(tasks) per fill; tasks = draw tasks queued */
 static void cache_drain(lv_layer_t *layer)
 {
     while (layer->draw_task_head) {
@@ -1225,6 +1268,7 @@ static void shapes_cache_stale(shapes_t *g)
 static void shapes_cache_drop(shapes_t *g) { cache_px_drop(&g->cache); }
 
 /* Shapes [0, pre) drawn over `base` into the cache. */
+/* @cost O(w x h + shapes x pts x rows x w) per fill; bounded: each draw_range call draws one shape of the prefix */
 static bool shapes_cache_fill(shapes_t *g, const lv_area_t *at, lv_color_t base, const lv_area_t *cc)
 {
     uint32_t w = (uint32_t) lv_area_get_width(at), h = (uint32_t) lv_area_get_height(at);
@@ -1277,6 +1321,7 @@ static uint16_t shapes_cached(shapes_t *g, lv_layer_t *layer, const lv_area_t *c
 }
 #endif
 
+/* @cost O(shapes x pts x rows x w) per draw; as shapes_draw_range */
 static void shapes_draw(shapes_t *g, lv_layer_t *layer)
 {
     lv_area_t cc;
@@ -1284,6 +1329,7 @@ static void shapes_draw(shapes_t *g, lv_layer_t *layer)
     shapes_draw_range(g, layer, &cc, shapes_cached(g, layer, &cc), g->n);
 }
 
+/* @cost O(dyn x ptx) per free; dyn = shapes with expressions, ptx <= 64 */
 static void shapes_free(shapes_t *g)
 {
     if (!g) return;
@@ -1300,6 +1346,7 @@ static void shapes_free(shapes_t *g)
     free(g);
 }
 
+/* @cost O(shapes x pts x rows x w) per draw; as shapes_draw */
 static void shapes_cb(lv_event_t *e)
 {
     shapes_t *g = lv_event_get_user_data(e);
@@ -1312,6 +1359,7 @@ static void shapes_cb(lv_event_t *e)
     }
 }
 
+/* @cost O(1) per call; bounded: a widget's event callbacks */
 static shapes_t *shapes_of(lv_obj_t *o)
 {
     return o ? event_user_data(o, shapes_cb) : NULL;
@@ -1329,6 +1377,7 @@ static bool class_is_conditional(lumiv_t ref, int depth)
 }
 
 /* Whether a class a condition swaps in states a size, so the shape's box moves with it. */
+/* @cost O(1) per call; bounded: class_get is indexed */
 static bool swaps_size(ctx_t *c, lumiv_t ref, bool branch, int depth)
 {
     if (depth > LUMILANG_NODE_CLASSES) return false;
@@ -1354,6 +1403,7 @@ static bool shape_room(void **arr, uint16_t *cap, uint16_t n, size_t size)
 }
 
 /* 1 + the entry of `sh`'s repeat in g->rep, added if new; 0 if it is in none, or with no room for one. */
+/* @cost O(reps) per call; reps = a group's repeat records (<= 255 entries each) */
 static uint8_t shapes_rep_of(shapes_t *g, const shape_t *sh, const ctx_t *c)
 {
     if (!sh->total) return 0;
@@ -1371,6 +1421,7 @@ static uint8_t shapes_rep_of(shapes_t *g, const shape_t *sh, const ctx_t *c)
 }
 
 /* Where a built shape lives: a record if what it reads fits one, else a shape_t; one that lost its outer index, nowhere. */
+/* @cost O(ptx) per shape; ptx <= 64 */
 static void shape_store(ctx_t *c, shapes_t *g, shape_t *sh)
 {
     bool recordable = shape_recordable(sh);
@@ -1394,6 +1445,7 @@ static void shape_store(ctx_t *c, shapes_t *g, shape_t *sh)
     }
 }
 
+/* @cost O(pts x count x instr + ptx x len) per shape; pts <= 32, ptx <= 64, len <= 200 */
 static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
 {
     int t = lumiv_vocab(lumiv_get(node, LUMIK_TYPE));
@@ -1433,6 +1485,7 @@ static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
 }
 
 /* A repeat's instances; inside a top-level one (`depth` 0) a repeat nests, its index read by the outer's `as`. */
+/* @cost O(reps x (pts x count x instr + ptx x len)) per build; reps <= 255 */
 static void shapes_repeat(ctx_t *c, shapes_t *g, lumiv_t k, int depth)
 {
     repeat_scope_t rs = { true, 0, repeat_count(k), lumiv_get(k, LUMIK_BINDING) };
@@ -1459,11 +1512,13 @@ static void shapes_repeat(ctx_t *c, shapes_t *g, lumiv_t k, int depth)
     if (lumiv_is_str(as)) s_build_as = c->outer_as = c->outer_i = c->outer_total = 0;
 }
 
+/* @cost O(shapes x (pts x count x instr + ptx x len)) per build; shapes <= 1024 */
 static void shapes_children(ctx_t *c, shapes_t *g, lumiv_t kids)
 {
     LUMIV_FOREACH(k, kids) is_repeat(k) ? shapes_repeat(c, g, k, 0) : shape_init(c, g, k);
 }
 
+/* @cost O(1) per build; bounded: a node's keys */
 static shapes_t *shapes_new(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     unsigned reps = 0, n = shapes_count(lumiv_get(node, LUMIK_CHILDREN), &reps), nb = 0;
@@ -1495,6 +1550,7 @@ static shapes_t *shapes_new(ctx_t *c, lv_obj_t *o, lumiv_t node)
 }
 
 /* Whether any `expr` under `v`, points included, names `g.uptime`, `tick` or `progress`: known before the children compile. */
+/* @cost O(len) per call; len = the subtree's expression text; bounded: one cursor */
 static bool subtree_reads_tick(lumiv_t v)
 {
     lumiv_t e = lumiv_get(v, LUMIK_EXPR);
@@ -1513,6 +1569,7 @@ static bool subtree_reads_tick(lumiv_t v)
     return false;
 }
 
+/* @cost O(shapes x (pts x count x instr + ptx x len) + binds x (texts + instr)) per build; shapes <= 1024, binds <= 8 */
 static __attribute__((noinline)) void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     shapes_t *g = shapes_new(c, o, node);

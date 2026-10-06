@@ -68,6 +68,7 @@ static bool cache_px_get(cache_px_t **px, uint32_t w, uint32_t h)
     return true;
 }
 
+/* @cost O(w x h) per clear; a cached layer's pixels, w <= 800, h <= 480 */
 static void cache_px_clear(cache_px_t *px, lv_color_t base)
 {
     uint8_t *data = px->buf.data;
@@ -133,6 +134,7 @@ static bool style_paints(lv_obj_t *p)
         || (lv_obj_get_style_outline_width(p, m) && lv_obj_get_style_outline_opa(p, m) > LV_OPA_MIN);
 }
 
+/* @cost O(1) per call; bounded: a widget's event callbacks, a handful */
 static bool draw_hooked(lv_obj_t *p)
 {
     for (uint32_t i = 0, n = lv_obj_get_event_count(p); i < n; i++) {
@@ -143,6 +145,7 @@ static bool draw_hooked(lv_obj_t *p)
 }
 
 /* Whether `p` paints under the surface: its style, another class's drawing or a draw hook. `own`: the surface. */
+/* @cost O(1) per call; bounded: as draw_hooked */
 static bool draws_under(lv_obj_t *p, bool own)
 {
     return style_paints(p) || (!own && (!lv_obj_check_type(p, &lv_obj_class) || draw_hooked(p)));
@@ -159,6 +162,7 @@ static bool composited(lv_obj_t *p)
         || lv_obj_get_style_bitmap_mask_src(p, m) || lv_obj_get_style_blend_mode(p, m) != LV_BLEND_MODE_NORMAL;
 }
 
+/* @cost O(siblings) per call; siblings = a parent's children */
 static bool lower_sibling_over(lv_obj_t *parent, lv_obj_t *child, const lv_area_t *a)
 {
     for (uint32_t i = 0, n = lv_obj_get_child_count(parent); i < n; i++) {
@@ -188,6 +192,7 @@ static bool plain_over(lv_obj_t *p, const lv_area_t *a)
 
 /* The one colour under `a`, from `p` (whose child `child` is, NULL: `p` is the surface) up: the first opaque plain
  * background, with nothing drawn between. */
+/* @cost O(depth x siblings) per call; depth <= 14 (LUMILANG_MAX_DEPTH), siblings per parent */
 static bool cache_base(lv_obj_t *p, lv_obj_t *child, const lv_area_t *a, lv_color_t *out)
 {
     for (lv_obj_t *own = p; p; child = p, p = lv_obj_get_parent(p)) {
@@ -227,6 +232,7 @@ static bool s_surf_filling;  /* a surface's copy is being drawn: it and what cha
 extern bool (*lv_obj_redraw_hook)(lv_layer_t *layer, lv_obj_t *obj);   /* patches/lvgl/0003: asked by lv_obj_refr() */
 extern void (*lv_obj_invalidate_hook)(const lv_obj_t *obj);
 
+/* @cost O(surfs) per call; surfs = cached surfaces, a linked list (one per `cache` group) */
 static surf_t *surf_of(const lv_obj_t *o)
 {
     for (surf_t *s = s_surfs; s; s = s->next)
@@ -248,6 +254,7 @@ static void cache_touch(const lv_obj_t *o)
 }
 
 /* `s`'s subtree drawn into its copy, over `base` unless it covers its box itself. */
+/* @cost O(w x h + tasks) per fill; a cached layer's pixels (w <= 800, h <= 480) and its draw tasks */
 static bool surf_fill(surf_t *s, const lv_area_t *at, bool own, lv_color_t base)
 {
     uint32_t w = (uint32_t) lv_area_get_width(at), h = (uint32_t) lv_area_get_height(at);
@@ -276,6 +283,7 @@ static bool surf_fill(surf_t *s, const lv_area_t *at, bool own, lv_color_t base)
 }
 
 /* What `o`'s copy is drawn over: nothing when it covers its box (`*own`), else the one plain colour under it. */
+/* @cost O(depth x siblings) per call; as cache_base */
 static bool surf_ground(lv_obj_t *o, const lv_area_t *at, bool *own, lv_color_t *base)
 {
     *own = cache_opaque(o);
@@ -292,6 +300,7 @@ static bool surf_fresh(const cache_px_t *px, const lv_area_t *at, bool own, lv_c
 }
 
 /* lv_obj_refr()'s question: `o` drawn from its copy, made now if it is due. */
+/* @cost O(depth x siblings + tasks) per redraw; as cache_base and surf_fill */
 static bool surf_redraw(lv_layer_t *layer, lv_obj_t *o)
 {
     surf_t *s = s_surfs && !s_surf_filling ? surf_of(o) : NULL;
@@ -322,6 +331,7 @@ static void surf_hooks(void)
     lv_obj_invalidate_hook = s_surfs ? cache_touch : NULL;
 }
 
+/* @cost O(surfs) per delete; surfs = cached surfaces, a linked list */
 static void surf_deleted(lv_event_t *e)
 {
     surf_t *s = lv_event_get_user_data(e);

@@ -108,6 +108,7 @@ static inline lumiv_t lumiv_get(lumiv_t obj, int key)
 
 /* A member by NAME, for the two namespaces a schema cannot close: a style
  * name and a state key. CASE-SENSITIVE. */
+/* @cost O(keys) per call; keys <= 48 for a style, a document's state names for state (turntable 22) */
 static lumiv_t lumiv_get_name(lumiv_t obj, const char *name, unsigned len)
 {
     if (!lumiv_ok(obj) || luminode_type(obj.d, obj.h) != LUMIN_OBJECT || !name) return lumiv_none();
@@ -131,6 +132,7 @@ static inline lumiv_t lumiv_next(lumiv_t v)
 static unsigned lumiv_len(lumiv_t v)
 { return lumiv_ok(v) ? luminode_len(v.d, v.h) : 0u; }
 
+/* @cost O(i) per call; i < an array's length (points <= 32, a group's children <= 1024) */
 static lumiv_t lumiv_at(lumiv_t v, unsigned i)
 {
     if (!lumiv_ok(v)) return lumiv_none();
@@ -151,6 +153,7 @@ static const char *lumiv_span(lumiv_t v, unsigned *len)
  * name matches by address and a known one by key id: no bytes compared.
  * @req CAP-5 */
 static uint32_t s_name_probes;   /* test-only: members a lookup by name compared, lumilang_class_debug_probes() */
+/* @cost O(1) per call; bounded: a node's keys <= 48 (the schema's widest object) */
 static lumiv_t lumiv_get_ref(lumiv_t obj, lumiv_t name)
 {
     unsigned len = 0;
@@ -168,6 +171,7 @@ static lumiv_t lumiv_get_ref(lumiv_t obj, lumiv_t name)
 }
 
 /* Returns "" and not NULL for a non-string, so an LVGL caller needs no test. */
+/* @cost O(1) per call; bounded: backs over at most 3 UTF-8 continuation bytes */
 static const char *lumiv_text(lumiv_t v, char *buf, size_t cap)
 {
     if (cap == 0) return "";
@@ -498,6 +502,7 @@ static const char *binding_key(lumiv_t v, unsigned *len)
 
 /* A repeat's `binding` entry named `name`, and its `$` array's element at
  * `i`, of any type; `*entry` is lumiv_none() when no entry has that name. @req UI-51 */
+/* @cost O(1) per call; bounded: a repeat entry's members, small and per node */
 static lumiv_t repeat_binding_el(lumiv_t binding, const char *name, unsigned len,
                               lumiv_t state, const struct lumilang_scopes_s *t, int32_t i, lumiv_t *entry)
 {
@@ -511,6 +516,7 @@ static lumiv_t repeat_binding_el(lumiv_t binding, const char *name, unsigned len
 /* repeat_binding_el() as a number, for an expression. Fields, not a ctx_t,
  * so lumilang_live_state_lookup() can call it from a line's own build-time
  * capture. @req UI-51 */
+/* @cost O(1) per call; bounded: a repeat entry's members */
 static double repeat_binding_lookup(lumiv_t binding, int32_t repeat_i, lumiv_t state,
                                     const struct lumilang_scopes_s *t,
                                     const char *name, unsigned len, bool *found)
@@ -523,6 +529,7 @@ static double repeat_binding_lookup(lumiv_t binding, int32_t repeat_i, lumiv_t s
 }
 
 /* repeat_binding_el() in this build's instance; no entry outside a repeat. @req UI-51 */
+/* @cost O(1) per call; bounded: a repeat entry's members */
 static lumiv_t ctx_binding_el(const ctx_t *c, const char *name, unsigned len, lumiv_t *entry)
 {
     *entry = lumiv_none();
@@ -596,6 +603,7 @@ static bool outer_name(const luminode_doc_t *d, uint16_t as, const char *name, u
  * shapes binding, then state (lumis_state). A binding name is local only where it is
  * declared. `ctx_expr_lookup()` is the `lumiexpr_lookup_fn` (lumilang_expr.h) wrapping it;
  * `expr_binding_lookup()` wraps it too, adding an `unresolved` flag. @req UI-43 @req UI-51 @req UI-58 @req UI-59 */
+/* @cost O(1) per lookup; bounded: per-node members and one memo probe run */
 static double ctx_lookup_in(const ctx_t *c, uint16_t s, const char *name, unsigned len, bool *found,
                             const lumiexpr_t *tx)
 {
@@ -624,11 +632,13 @@ static double ctx_lookup_in(const ctx_t *c, uint16_t s, const char *name, unsign
 }
 
 /* `tx`: the table expression `name` is one of the names of, whose params memoise per scope; else NULL. */
+/* @cost O(1) per lookup; bounded: as ctx_lookup_in */
 static double ctx_or_binding_lookup(const ctx_t *c, uint16_t s, const char *name, unsigned len, bool *found)
 {
     return ctx_lookup_in(c, s, name, len, found, NULL);
 }
 
+/* @cost O(1) per lookup; bounded: as ctx_lookup_in */
 static double ctx_expr_lookup(void *user, const char *name, unsigned len, bool *found)
 {
     const ctx_t *c = (const ctx_t *) user;
@@ -668,6 +678,7 @@ static inline bool lumiv_is_expr_binding(lumiv_t v)
  * coincidence when `min` is 0. @req UI-41 */
 typedef struct { const ctx_t *c; uint16_t s; bool unresolved; const lumiexpr_t *tx; } expr_binding_lookup_t;
 
+/* @cost O(1) per lookup; bounded: as ctx_lookup_in */
 static double expr_binding_lookup(void *user, const char *name, unsigned len, bool *found)
 {
     expr_binding_lookup_t *lc = (expr_binding_lookup_t *) user;
@@ -684,6 +695,7 @@ static double expr_binding_lookup(void *user, const char *name, unsigned len, bo
 #define READ_TICK  2u
 static unsigned expr_reads_in(const ctx_t *c, const lumiexpr_t *x, uint16_t s, int depth);
 
+/* @cost O(texts) per call; texts = a scope table's compiled texts */
 static const lumiexpr_t *expr_compiled(const ctx_t *c, lumiv_t v, lumiexpr_t *scratch)
 {
     const lumiexpr_t *hit = c->shapes ? lumis_expr_compile(c->scopes, v) : NULL;   /* a group re-reads every frame: keep it */
@@ -701,6 +713,7 @@ static const lumiexpr_t *expr_compiled(const ctx_t *c, lumiv_t v, lumiexpr_t *sc
  * binding's `min`. `i`/`total` are 0 outside a `repeat`; `tick` is always 0.
  * `*reads` (may be NULL) whether it names anything, so a patch must re-read it.
  * @req UI-41 */
+/* @cost O(texts + instr) per eval; texts as expr_compiled, instr <= 64 */
 static bool expr_binding_eval(const ctx_t *c, lumiv_t v, int32_t i, int32_t total,
                               double *out, bool *reads)
 {
@@ -734,6 +747,7 @@ static inline double line_pt_clamp_pct(double pct)
 /* THE CALLBACK POINTER IS THE TAG: LVGL publishes no getter for an event
  * descriptor's filter, so which FUNCTION is registered is the only way to read
  * back a verb, a `note`, an item index or a line's draw state. */
+/* @cost O(1) per call; bounded: a widget's event callbacks, a handful lumilang adds */
 static inline lv_event_dsc_t *event_dsc_of(lv_obj_t *obj, lv_event_cb_t cb)
 {
     uint32_t n = obj ? lv_obj_get_event_count(obj) : 0;
@@ -744,6 +758,7 @@ static inline lv_event_dsc_t *event_dsc_of(lv_obj_t *obj, lv_event_cb_t cb)
     return NULL;
 }
 
+/* @cost O(1) per call; bounded: event_dsc_of's handful */
 static inline void *event_user_data(lv_obj_t *obj, lv_event_cb_t cb)
 {
     lv_event_dsc_t *d = event_dsc_of(obj, cb);

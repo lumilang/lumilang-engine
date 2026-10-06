@@ -45,6 +45,7 @@ static const char *SCRIM_NOTE_TAP    = "layer scrim: modal, tap outside emits th
 
 /* The glass a layer may use - the panel minus the navigation bar, not inset
  * for the gesture strips. Its id from the name arena: the dump reads it later. */
+/* @cost O(1) per call; bounded: a name lookup over a node's keys */
 static lv_obj_t *layer_hold(ctx_t *c, lumiv_t idv, int32_t disp_w, int32_t disp_h)
 {
     lv_obj_t *hold = batch_rearm(lv_obj_create(lv_layer_top()));
@@ -61,6 +62,7 @@ static lv_obj_t *layer_hold(ctx_t *c, lumiv_t idv, int32_t disp_w, int32_t disp_
 }
 
 /* The scrim's verb and its note for the dump, from `dismiss`. */
+/* @cost O(1) per call; bounded: a node's keys */
 static const char *layer_dismiss(ctx_t *c, lv_obj_t *scrim, lumiv_t l, int dismiss, const char *lid)
 {
     if (dismiss == LUMIVV_BUTTON) return SCRIM_NOTE_BUTTON;
@@ -76,6 +78,7 @@ static const char *layer_dismiss(ctx_t *c, lv_obj_t *scrim, lumiv_t l, int dismi
     return SCRIM_NOTE_NONE;
 }
 
+/* @cost O(1) per build; bounded: a node's keys */
 static void layer_scrim(ctx_t *c, lv_obj_t *hold, lumiv_t l, int dismiss, const char *lid,
                         int32_t disp_w, int32_t disp_h)
 {
@@ -96,6 +99,7 @@ static void layer_scrim(ctx_t *c, lv_obj_t *hold, lumiv_t l, int dismiss, const 
 
 /* A centred sheet takes 80% of the width: a hugging sheet with a filling root is
  * a circular size LVGL resolves to nothing. */
+/* @cost O(1) per build; bounded: a node's keys */
 static lv_obj_t *layer_sheet(ctx_t *c, lv_obj_t *hold, int anchor, const char *lid)
 {
     lv_obj_t *sheet = batch_rearm(lv_obj_create(hold));
@@ -125,6 +129,7 @@ static lv_obj_t *layer_sheet(ctx_t *c, lv_obj_t *hold, int anchor, const char *l
 }
 
 /* One layer, or a refusal: hidden, no id or root, or over LUMILANG_MAX_LAYERS. */
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; the layer's subtree, layers <= 4 */
 static void build_layer(ctx_t *c, lumiv_t l, int32_t disp_w, int32_t disp_h)
 {
     lumiv_t hid = lumiv_get(l, LUMIK_HIDDEN);
@@ -153,6 +158,7 @@ static void build_layer(ctx_t *c, lumiv_t l, int32_t disp_w, int32_t disp_h)
 }
 
 /* @req UI-8 */
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; layers <= 4 (LUMILANG_MAX_LAYERS) */
 static void build_layers(ctx_t *c, lumiv_t doc, int32_t disp_w, int32_t disp_h)
 {
     lumiv_t layers = lumiv_get(doc, LUMIK_LAYERS);

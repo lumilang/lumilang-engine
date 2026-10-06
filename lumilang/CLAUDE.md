@@ -45,6 +45,12 @@ part to `PANEL_SRCS`. Tools here that read the renderer's text —
 `glyphcheck.py`, `test_lumilang.py`, `test_render_boundary.py` — read the parts
 too; `panel/CLAUDE.md` says what happens to one that does not.
 
+**A renderer function that loops, or calls one that does, states its cost**
+in the comment above it: `/* @cost O(shapes) per patch; shapes <= 1024 */`,
+and `bounded: <why>` where an inner loop is small. `tools/loopscan.py check`
+holds it (CI-26); `tools/patsweep.py` measures it (MEA-7); method: skill
+`complexity-audit`.
+
 ## The checkers
 
 - `lumilangcheck <doc>` (node, `node_modules/.bin/lumilangcheck` after a root
@@ -86,10 +92,7 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
   `--serve PORT` HTTP requests with no further compile; `--press ID` holds a
   node down (`--release MS` lets go); `--dump FILE.json` writes the
   laid-out tree as a flat, parent-linked node array, for a verify-retry
-  loop - not the console `@@TREE` framing. Unlike
-  `plugin/host/harness.py render`: no plugin, no lifecycle, no dependency on
-  `plugc.py`'s set composition. `render_harness/render_harness.c`'s header
-  has the design; `dither.c` is the grey/mono/palette post-process.
+  loop - not the console `@@TREE` framing. Its header has the design.
 - `test_render_boundary.py` — UI-20: LVGL is the renderer's dependency, not
   the panel's. Five classes may name an `lv_*` symbol (the renderer, the
   port, the `lvmock` double and its test, generated/vendored code, the
@@ -139,13 +142,11 @@ One meaning each, here, in the docs and in the MCP guide (full text:
     python3 examples/check_examples.py     # every lumilang/examples/ generate.py / generate.mjs --check
     python3 glyphcheck.py                  # every document, OS screen, manifest icon; needs LVGL
 
-CI's `validate` job runs the ones needing no compiler; `test_layout.py` and
-`test_arc.py` run in `os-e2e`, which has LVGL. `test_lumilang.py` keeps schema,
-renderer reads and manifest from drifting apart (UI-7).
+`test_lumilang.py` keeps schema, renderer reads and manifest from drifting
+apart (UI-7).
 
 **A change touching `panel/main/lumilang_*.inc` or `lumilang_internal.h` needs
 `panel/CLAUDE.md`'s own `## Verifying` too** — `test_lumilang_algo.py` builds
 `lumilang.c` against `panel/test/lvmock/`'s faked LVGL, a distinct tier from
-every check above (which links real LVGL or none), and it is the one
-`os-e2e` runs first; a new LVGL call the renderer makes needs its `lvmock`
+every check above; a new LVGL call the renderer makes needs its `lvmock`
 symbol.

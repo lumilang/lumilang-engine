@@ -69,6 +69,7 @@ static void lumis_free(lumilang_scopes_t **t)
 }
 
 /* Where node `h` is, or would go, in the table's node index. */
+/* @cost O(log xrefs) per call; xrefs = a table's compiled expressions; bounded: binary search */
 static uint16_t lumis_xref_at(const lumilang_scopes_t *t, uint16_t h)
 {
     uint16_t lo = 0, hi = t->n_x;
@@ -81,6 +82,7 @@ static uint16_t lumis_xref_at(const lumilang_scopes_t *t, uint16_t h)
 }
 
 /* The compiled `expr` of template node `h`, or NULL when none was. */
+/* @cost O(log xrefs) per call; binary search */
 static const lumiexpr_t *lumis_expr_find(const lumilang_scopes_t *t, uint16_t h)
 {
     uint16_t i = lumis_xref_at(t, h);
@@ -89,6 +91,7 @@ static const lumiexpr_t *lumis_expr_find(const lumilang_scopes_t *t, uint16_t h)
 
 /* `v`'s `expr`, compiled once for every instance that reads it; NULL when it cannot be kept. @req UI-58 */
 static const lumiexpr_t *lumis_expr_compile_new(const lumilang_scopes_t *ct, lumiv_t v);
+/* @cost O(texts) per call; texts = a scope table's compiled texts */
 static const lumiexpr_t *lumis_expr_compile(const lumilang_scopes_t *ct, lumiv_t v)
 {
     const lumiexpr_t *hit = lumis_expr_find(ct, v.h);
@@ -108,6 +111,7 @@ static bool lumis_grow(void **arr, uint16_t n, size_t size, uint16_t step)
 }
 
 /* The compile of text `src` at pool offset `off`, made if this table has none; its index, or n_u when memory is short. */
+/* @cost O(texts) per call; texts = a scope table's compiled texts, a linear search (turntable <= 4065 expr sites) */
 static uint16_t lumis_text_compile(lumilang_scopes_t *t, uint16_t off, const char *src, unsigned len)
 {
     uint16_t k = 0;
@@ -128,6 +132,7 @@ static uint16_t lumis_text_compile(lumilang_scopes_t *t, uint16_t off, const cha
 /* An `{"expr": ...}`'s source as written, before any scope. */
 static lumiv_t lumis_expr_src(lumiv_t v) { return lumiv_get(v, LUMIK_EXPR); }
 
+/* @cost O(texts) per call; texts = a scope table's compiled texts */
 static const lumiexpr_t *lumis_expr_compile_new(const lumilang_scopes_t *ct, lumiv_t v)
 {
     unsigned len = 0;
@@ -149,6 +154,7 @@ static const lumiexpr_t *lumis_expr_compile_new(const lumilang_scopes_t *ct, lum
 static unsigned lumis_memo_hash(uint16_t s, uint16_t id) { return ((uint32_t) s << 16 | id) * 2654435761u >> 16; }
 
 /* Room for one more entry in the index, grown (and rebuilt) past three quarters full; false when memory is short. */
+/* @cost O(memos) per grow; memos <= 32768 (the cap); bounded: rehash, amortised O(1) per add */
 static bool lumis_memo_room(lumis_memos_t *m)
 {
     if ((unsigned) (m->n + 1) * 4u <= (unsigned) m->cap * 3u) return true;
@@ -182,6 +188,7 @@ static lumis_memo_t *lumis_memo_new(lumis_memos_t *m)
 }
 
 /* A new entry for (`s`, `id`), indexed; NULL when memory is short. */
+/* @cost O(1) per add; bounded: lumis_memo_room amortised and one probe run */
 static lumis_pm_t *lumis_memo_add(lumis_memos_t *m, uint16_t s, uint16_t id)
 {
     lumis_memo_t *e = m->n < UINT16_MAX - 1u && lumis_memo_room(m) ? lumis_memo_new(m) : NULL;
@@ -195,6 +202,7 @@ static lumis_pm_t *lumis_memo_add(lumis_memos_t *m, uint16_t s, uint16_t id)
 
 /* The memo slot of name `name` of table expression `x` read in scope `s`, or NULL when `name` is not one of its
  * names or memory is short. @req UI-84 */
+/* @cost O(1) per lookup; bounded: xnames <= 8 and one open-addressed probe run */
 static lumis_pm_t *lumis_pm_slot(const lumilang_scopes_t *ct, const lumiexpr_t *x, uint16_t s, const char *name)
 {
     unsigned k = 0;
@@ -220,6 +228,7 @@ static uint16_t lumis_owner(const lumilang_scope_t *s, uint16_t at)
 /* Param `p` of the instance owning scope `at`, and the scope it is read in:
  * the instance's own value in the instance's caller, else the definition's
  * default in `at`, which reads no other param (`*bare`). */
+/* @cost O(1) per call; bounded: an instance's params, <= 11 in every example (pages_sheet tile) */
 static lumiv_t lumis_member(const luminode_doc_t *d, const lumilang_scope_t *s, uint16_t at,
                       const char *p, unsigned n, uint16_t *in, bool *bare)
 {
@@ -245,6 +254,7 @@ static uint8_t s_cls_ix_next;
 static uint32_t off_hash(uint16_t off) { return (uint32_t) off * 2654435761u; }
 
 /* The first member of `obj` named by the pool string at `off`, as lumiv_get_ref() walks to it: 0 when none. */
+/* @cost O(1) per call; bounded: one probe run, the index is at most half full */
 static uint16_t cls_ix_find(const cls_ix_t *ix, const luminode_doc_t *d, uint16_t off)
 {
     for (uint32_t h = off_hash(off) >> 16 & ix->mask; ix->slot[h]; h = (h + 1u) & ix->mask) {
@@ -256,6 +266,7 @@ static uint16_t cls_ix_find(const cls_ix_t *ix, const luminode_doc_t *d, uint16_
 }
 
 /* `obj`'s index, built on its first lookup; one with no `slot` says the object is small enough to walk. */
+/* @cost O(classes) per document; classes = the classes table (voxel 130); bounded: built once, then a 4-slot cache */
 static const cls_ix_t *cls_ix_of(lumiv_t obj)
 {
     for (int i = 0; i < CLS_IX_N; i++)
@@ -281,6 +292,7 @@ static const cls_ix_t *cls_ix_of(lumiv_t obj)
 
 /* lumiv_get_ref() for a `classes` object: the index holds its members not named like a format key, the first of each
  * name, so a name it misses is walked for as lumiv_get_ref() does. */
+/* @cost O(1) per lookup; bounded: indexed (#1682), a miss walks a small table (< CLS_IX_MIN) */
 static lumiv_t class_get(lumiv_t obj, lumiv_t name)
 {
     static const cls_ix_t *last;   /* most lookups are into the table the one before used */
@@ -294,6 +306,7 @@ static lumiv_t class_get(lumiv_t obj, lumiv_t name)
     return k ? lumiv_in(obj, k) : lumiv_get_ref(obj, name);
 }
 
+/* @cost O(1) per lookup; bounded: class_get is indexed */
 static lumiv_t lumis_style_at(const lumilang_scopes_t *t, uint16_t s, lumiv_t styles, lumiv_t ref)
 {
     s = s < t->n ? lumis_owner(t->s, s) : 0;
@@ -312,6 +325,7 @@ static const char *lumis_prefix(const lumilang_scopes_t *t, uint16_t s, unsigned
 }
 
 /* The scope instance node `node` has, built in scope `caller`; 0 when it has none. */
+/* @cost O(scopes) per call; scopes = component instances in a document (<= 2047, LUMIS_MAX) */
 static uint16_t lumis_find(const lumilang_scopes_t *t, uint16_t node, uint16_t caller)
 {
     for (uint16_t i = 1; i < t->n; i++)
@@ -320,6 +334,7 @@ static uint16_t lumis_find(const lumilang_scopes_t *t, uint16_t node, uint16_t c
 }
 
 /* Copy `i` of repeat `rep` unrolled in scope `caller`; 0 when it has none. */
+/* @cost O(scopes) per call; scopes <= 2047 */
 static uint16_t lumis_copy(const lumilang_scopes_t *t, uint16_t rep, uint16_t caller, int32_t i)
 {
     for (uint16_t k = 1; k < t->n; k++)
@@ -367,6 +382,7 @@ static int lumis_compose(const lumilang_scopes_t *t, uint16_t s, lumis_kind_t ki
 }
 
 /* A member of object `obj` named prefix `pre` then `name`: two compares, no copy. */
+/* @cost O(1) per call; bounded: an instance's params, <= 11 in every example */
 static lumiv_t lumiv_get_name2(lumiv_t obj, const char *pre, unsigned plen, const char *name, unsigned len)
 {
     if (!lumiv_ok(obj) || luminode_type(obj.d, obj.h) != LUMIN_OBJECT || !name) return lumiv_none();
@@ -387,6 +403,7 @@ static lumiv_t lumis_globals(const lumilang_scopes_t *t) { return t ? t->globals
  * A declared global is neither, and never scoped: the host's (lumilang_global.inc). */
 static uint32_t s_state_reads;   /* test-only: lumilang_eval_debug_counts() */
 
+/* @cost O(names) per call; names = a document's state names (turntable 22) */
 static lumiv_t lumis_state(lumiv_t state, const lumilang_scopes_t *t, uint16_t s, const char *name, unsigned len, bool local)
 {
     lumiv_t g;
@@ -412,6 +429,7 @@ static lumiv_t lumis_state(lumiv_t state, const lumilang_scopes_t *t, uint16_t s
 /* The state key read as a number for an expression: `*v` is 0.0 and false when it is not one. Through the
  * memo slot `pm` (NULL: none), the key's node is kept until another state or device-key parse is read; not
  * for a global, nor in a host test tracing reads. @req UI-84 */
+/* @cost O(names) per call; names = a document's state names (turntable 22) */
 static bool lumis_state_num(lumiv_t state, const lumilang_scopes_t *t, uint16_t s, const char *name, unsigned len, bool local,
                          lumis_pm_t *pm, double *v)
 {
@@ -452,6 +470,7 @@ static const char *lumis_text(lumiv_t v, unsigned *len)
 }
 
 /* The definition in `comps` node `v` names; none for a core node. */
+/* @cost O(comps) per call; comps = a document's component definitions */
 static lumiv_t lumis_def_of(lumiv_t comps, lumiv_t v)
 {
     unsigned n;
@@ -460,6 +479,7 @@ static lumiv_t lumis_def_of(lumiv_t comps, lumiv_t v)
     return s ? lumiv_get_name(comps, s, n) : lumiv_none();
 }
 
+/* @cost O(comps) per call; comps = a document's component definitions */
 static bool lumis_holds(lumiv_t comps, lumiv_t v)
 {
     if (lumiv_ok(lumis_def_of(comps, v))) return true;
@@ -493,6 +513,7 @@ static bool lumis_placement(int k)
 /* The value `v` names when it is `{"param": name}` read in an instance: the
  * instance's own, read in its caller, else the default, which reads no other
  * param. @req UI-58 */
+/* @cost O(1) per call; bounded: hops <= 8 (XP_DEPTH) over an instance's <= 11 params */
 static lumiv_t lumis_param_in(const lumilang_scopes_t *t, lumiv_t v)
 {
     for (int hop = 0; t && hop < XP_DEPTH && !(v.s & LUMIS_BARE) && lumis_is_param_ref(v); hop++) {
@@ -509,6 +530,7 @@ static lumiv_t lumis_param_in(const lumilang_scopes_t *t, lumiv_t v)
 }
 
 /* lumis_param_in() the table of `v`'s document: the screen's or a sheet's. */
+/* @cost O(1) per call; bounded: as lumis_param_in */
 static lumiv_t lumis_param(lumiv_t v)
 {
     return lumis_param_in(lumis_table_of(v.d), v);
@@ -527,6 +549,7 @@ static lumiv_t lumis_placed(lumiv_t node, int key)
 
 /* Param `name` of the instance owning scope `s`, when its definition declares
  * it, into `*out` read in its own scope. */
+/* @cost O(1) per call; bounded: an instance's params */
 static bool lumis_expr_param_at(const lumilang_scopes_t *t, const luminode_doc_t *d, uint16_t s, const char *name,
                              unsigned len, lumiv_t *out)
 {
@@ -540,6 +563,7 @@ static bool lumis_expr_param_at(const lumilang_scopes_t *t, const luminode_doc_t
 }
 
 /* lumis_expr_param_at() through the memo slot `pm` (NULL: unmemoised). */
+/* @cost O(1) per call; bounded: scope hops <= 8 over an instance's params */
 static bool lumis_expr_param(const lumilang_scopes_t *t, const luminode_doc_t *d, uint16_t s, const char *name,
                           unsigned len, lumiv_t *out, lumis_pm_t *pm)
 {
@@ -556,6 +580,7 @@ static bool lumis_expr_param(const lumilang_scopes_t *t, const luminode_doc_t *d
 /* A param an expression names in scope `s`, as the written-out text spells it:
  * a number, a state key, a nested expression read in its own scope, else 0.
  * False when `name` is no param the definition declares. @req UI-58 */
+/* @cost O(texts + instr) per call; texts as expr_compiled, instr <= 64 */
 static bool expr_param(const ctx_t *c, uint16_t s, const char *name, unsigned len, double *v, bool *found,
                        lumis_pm_t *pm)
 {
@@ -581,6 +606,7 @@ static bool expr_param(const ctx_t *c, uint16_t s, const char *name, unsigned le
 }
 
 /* READ_STATE | READ_TICK for `x` read in scope `s`, as its written-out text reads. */
+/* @cost O(texts) per call; texts as expr_compiled; bounded: xnames <= 8, recursion <= 8 deep (LUMIS_EXPR_DEPTH) */
 static unsigned expr_reads_in(const ctx_t *c, const lumiexpr_t *x, uint16_t s, int depth)
 {
     unsigned r = x->uses_tick ? READ_TICK : 0u;

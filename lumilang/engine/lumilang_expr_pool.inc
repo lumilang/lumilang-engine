@@ -31,6 +31,7 @@ static uint32_t pool_fin(uint32_t h)
     return h ^ h >> 16;
 }
 
+/* @cost O(lits) per call; lits <= 64 (an expression's literals) */
 static uint32_t same_hash(const lumiexpr_t *x)
 {
     uint32_t h = pool_mix(pool_mix(2166136261u, (uint32_t) (uintptr_t) x->instr), x->valid);
@@ -47,6 +48,7 @@ static uint32_t at_hash(uint32_t serial, uint16_t off) { return pool_fin(pool_mi
 
 static expr_pool_entry_t **at_bucket(uint32_t serial, uint16_t off) { return &s_pool.at[at_hash(serial, off) & s_pool.mask]; }
 
+/* @cost O(1) per release; bounded: one hash bucket, the table doubles at load 1 */
 static void at_unlink(expr_pool_entry_t *e)
 {
     for (expr_pool_entry_t **p = at_bucket(e->serial, e->off); *p; p = &(*p)->next_at)
@@ -54,6 +56,7 @@ static void at_unlink(expr_pool_entry_t *e)
 }
 
 /* Both tables at 2 * `buckets`, every entry rehashed; false (the old ones kept) when there is no memory. */
+/* @cost O(exprs) per grow; exprs = pool entries (turntable 1033); bounded: rehash, amortised O(1) per intern */
 static bool pool_grow(uint32_t buckets)
 {
     expr_pool_entry_t **same = lumilang_calloc(buckets, sizeof *same), **at = lumilang_calloc(buckets, sizeof *at);
@@ -90,6 +93,7 @@ static void pool_drop(void)
 }
 
 /* Tables to insert one more entry into: grown past two entries a bucket, kept as they are when that fails. */
+/* @cost O(1) per intern; bounded: pool_grow amortised */
 static bool pool_room(void)
 {
     if (!s_pool.same) return pool_grow(4);
@@ -98,6 +102,7 @@ static bool pool_room(void)
 }
 
 /* The entry that evaluates as `x` does: same template, same literals. */
+/* @cost O(1) per intern; bounded: one hash bucket */
 static expr_pool_entry_t *expr_pool_find_same(const lumiexpr_t *x)
 {
     for (expr_pool_entry_t *e = s_pool.same ? s_pool.same[same_hash(x) & s_pool.mask] : NULL; e; e = e->next, s_pool_probes++)
@@ -108,6 +113,7 @@ static expr_pool_entry_t *expr_pool_find_same(const lumiexpr_t *x)
 /* Intern the compile of `desugared`, the text at pool offset `off` of the parse `serial`. A hit bumps refcount, a
  * miss inserts at refcount 1; every successful call hands the caller exactly one reference, released by
  * `expr_pool_release()`. NULL on a compile error or no memory, `*err_out` saying which. Serial 0: no text key. */
+/* @cost O(1) per intern; bounded: one hash bucket (#1687) */
 static expr_pool_entry_t *expr_pool_intern(uint32_t serial, uint16_t off, const char *desugared, unsigned desugared_len,
                                            lumiexpr_err_t *err_out)
 {
@@ -148,6 +154,7 @@ static expr_pool_entry_t *expr_pool_intern(uint32_t serial, uint16_t off, const 
 /* Drops one reference; frees the entry (unlinking it first) at zero. A
  * NULL entry is a no-op, matching lumiexpr_free()'s own "safe on nothing"
  * contract. */
+/* @cost O(1) per release; bounded: one hash bucket */
 static void expr_pool_release(expr_pool_entry_t *e)
 {
     if (!e) return;

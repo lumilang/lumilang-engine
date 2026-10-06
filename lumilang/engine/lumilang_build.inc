@@ -29,6 +29,7 @@ static int each_params(lumiv_t each, bool *paged, int *margin)
                          : LUMILANG_EACH_DEFAULT_MAX;
 }
 
+/* @cost O(items^2) per build; items = an `each` array's entries (<= 16 default, LUMILANG_EACH_DEFAULT_MAX); bounded: lumiv_at walks to item i, capped at 16 */
 static __attribute__((noinline)) void build_each(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow,
                        lumiv_t kids, lumiv_t each)
 {
@@ -87,6 +88,7 @@ static __attribute__((noinline)) void build_each(ctx_t *c, lv_obj_t *o, lumiv_t 
     s_n_virt++;
 }
 
+/* @cost O(1) per call; bounded: at most 10 digits */
 static unsigned decimal_digits(int32_t v)
 {
     unsigned d = 1;
@@ -96,6 +98,7 @@ static unsigned decimal_digits(int32_t v)
 
 /* The arena room instance_id_of() can take under `node`: inside `mult`
  * instances (0 outside any), every `id` numbered 0..mult-1, `*left` ids at most. */
+/* @cost O(mult) per call; mult = a repeat's count (<= 255) */
 static size_t numbered_walk(lumiv_t node, int32_t mult, int *left)
 {
     size_t n = 0;
@@ -121,6 +124,7 @@ static size_t numbered_walk(lumiv_t node, int32_t mult, int *left)
 
 /* Room for every numbered id a render of `doc` can make, however it scrolls;
  * each instance numbers its definition's own. */
+/* @cost O(scopes x mult) per build; scopes <= 2047, mult <= 255 */
 static size_t numbered_needed(lumiv_t doc, const lumilang_scopes_t *t)
 {
     int left = LUMILANG_INSTANCE_IDS;
@@ -157,6 +161,7 @@ static void build_kids(ctx_t *c, lv_obj_t *o, lumiv_t kids, flow_t flow, bool ce
 
 /* A `repeat` node draws nothing: its children are built `count` times into
  * its parent `o`, each instance's `i`/`total`/`binding` swapped into `c`. @req UI-51 */
+/* @cost O(count) per build; count <= 16 (LUMILANG_REPEAT_MAX_COUNT) per repeat node */
 static void build_repeat(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow, bool centred)
 {
     int32_t total = repeat_count(node);
@@ -175,6 +180,7 @@ static void build_repeat(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow, bool 
 
 /* A repeat of instances, built as the copies it unrolls into, each in its
  * own scope; false when `rep` is not one. @req UI-58 */
+/* @cost O(copies x scopes) per build; copies = a repeat's instances, scopes <= 2047 (lumis_copy searches linearly) */
 static bool build_copies(ctx_t *c, lv_obj_t *o, lumiv_t rep, flow_t flow, bool centred)
 {
     uint16_t at = LUMIS_INDEX(rep.s), copy = lumis_copy(c->scopes, rep.h, at, 0);
@@ -203,6 +209,7 @@ static bool build_copies(ctx_t *c, lv_obj_t *o, lumiv_t rep, flow_t flow, bool c
 typedef struct { const char *key; unsigned len; long n; } page_t;   /* a page's KEY and N: page_of() */
 static bool page_room(ctx_t *c, lumiv_t kids, lumiv_t k);
 
+/* @cost O(shapes x (pts x count x instr + ptx x len)) per node; a shapes node builds its group */
 static void build_children_inner(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow)
 {
     if (flow == FLOW_SHAPES) { shapes_build(c, o, node); return; }
@@ -383,6 +390,7 @@ static void resolve_bound_range(lumiv_t val, int32_t *min, int32_t *max)
  * the class draws it. A stated `value` that will not read as a number falls
  * to `min`, which bound_value() (lumilang.c) already does for every other bound
  * magnitude and which now means rest; it used to fall to `max`. */
+/* @cost O(names) per node; names = state names */
 static void apply_flow(ctx_t *c, lv_obj_t *o, line_draw_t *ld, lumiv_t mo, lumilang_display_t disp)
 {
     int32_t cnt = lumiv_int(lumiv_get(mo, LUMIK_COUNT), 3);
@@ -402,6 +410,7 @@ static void apply_flow(ctx_t *c, lv_obj_t *o, line_draw_t *ld, lumiv_t mo, lumil
 
 /* `motion: none` opts a value out; any other kind is ambient - drawn only
  * where the class draws it, and counted either way. */
+/* @cost O(fp) per node; fp = patch entries (lumip_mark_snap) */
 static void apply_ambient(ctx_t *c, lv_obj_t *o, lumiv_t mo, lumilang_display_t disp)
 {
     lumiv_t kind = lumiv_get(mo, LUMIK_KIND);
@@ -428,6 +437,7 @@ static void apply_ambient(ctx_t *c, lv_obj_t *o, lumiv_t mo, lumilang_display_t 
     c->rep->motion_declared++;
 }
 
+/* @cost O(fp) per node; as apply_ambient */
 static void apply_motion(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     lumilang_display_t disp = lumilang_theme_cfg()->display;
@@ -441,6 +451,7 @@ static void apply_motion(ctx_t *c, lv_obj_t *o, lumiv_t node)
 }
 
 /* A position item's two coordinates: x/y, or radius/angle (returns true). @req UI-50 */
+/* @cost O(1) per point; bounded: lumiv_at over a 2-element pair */
 static bool line_pt_comps(lumiv_t item, lumiv_t comp[2])
 {
     if (lumiv_is_arr(item)) {
@@ -607,6 +618,7 @@ static bool line_pt_expr_refuse(ctx_t *c, bool report, const char *why)
  * desugar-overflow) failure is reported unless `report` is false
  * (build_line_points() compiles twice; only the second pass's failure
  * counts). @req UI-43 */
+/* @cost O(len) per coordinate; len <= 200 */
 static expr_pool_entry_t *line_pt_coord_expr(ctx_t *c, lumiv_t coord, bool report)
 {
     if (!lumiv_is_obj(coord)) return NULL;
@@ -647,6 +659,7 @@ static bool line_pt_coord_dynamic(const lumiexpr_t *e)
 }
 
 /* `e` is dynamic (line_pt_coord_dynamic()): counts one more dynamic run and folds its tick use into `any_tick`. */
+/* @cost O(xnames) per point; xnames <= 8 */
 static uint8_t line_pt_note_dynamic(const lumiexpr_t *e, bool *any_tick, uint8_t runs)
 {
     /* `progress` needs the tick path a literal `tick` does, though `uses_tick` never saw it; else it freezes. @req UI-44 */
@@ -657,6 +670,7 @@ static uint8_t line_pt_note_dynamic(const lumiexpr_t *e, bool *any_tick, uint8_t
 /* One `repeat` block's own x or y (`key` is LUMIK_X or LUMIK_Y): compile-classify-
  * discard, the identical throwaway-compile shape both axes need - kept
  * once here rather than copy-pasted per axis in line_pt_classify() below. */
+/* @cost O(len) per point; len <= 200 */
 static uint8_t line_pt_classify_repeat_axis(ctx_t *c, lumiv_t rep, int key, bool *any_tick,
                                             uint8_t n_dyn)
 {
@@ -677,6 +691,7 @@ static uint8_t line_pt_classify_repeat_axis(ctx_t *c, lumiv_t rep, int key, bool
 /* Pass 1 of build_line_points(): how many dynamic runs the expanded points need (one per
  * dynamic axis; a `repeat` block's x or y counts 1 whatever its `count`, UI-43.md) and whether
  * any references `tick`, so the caller knows which trigger to wire. @req UI-43 */
+/* @cost O(len) per point; len <= 200 */
 static uint8_t line_pt_classify(ctx_t *c, lumiv_t pts, unsigned n_expanded, bool *any_tick)
 {
     uint8_t n_dyn = 0;
@@ -711,6 +726,7 @@ static uint8_t line_pt_classify(ctx_t *c, lumiv_t pts, unsigned n_expanded, bool
     return n_dyn;
 }
 
+/* @cost O(xnames x names) per point expression; xnames <= 8, names = state names */
 static bool line_pt_run_eased(const lumiexpr_t *e, lumiv_t binding)
 {
     if (e->uses_tick) return true;
@@ -726,6 +742,7 @@ static bool line_pt_run_eased(const lumiexpr_t *e, lumiv_t binding)
  * transferring the pool reference `entry` already holds; otherwise (a
  * static one-off, no room, or `entry` NULL) releases it. One shared
  * store-or-release site for every seed call. @req UI-43 @req UI-44 */
+/* @cost O(xnames x names) per point expression; as line_pt_run_eased */
 static uint8_t line_pt_expr_store(line_draw_t *ld, uint8_t pt_idx, uint8_t count, uint8_t coord,
                                   expr_pool_entry_t *entry, uint32_t period_ms,
                                   uint8_t n_dyn, uint8_t next_dyn)
@@ -756,6 +773,7 @@ static uint8_t line_pt_expr_store(line_draw_t *ld, uint8_t pt_idx, uint8_t count
 /* One literal `[x, y]` item's own two coordinates, into `ld->pt[seen]` and,
  * for any dynamic one, `ld->pt_expr[]`. Returns the updated `next_dyn`.
  * @req UI-43 */
+/* @cost O(xnames x names) per point; as line_pt_expr_store */
 static uint8_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, unsigned seen,
                                     unsigned n_expanded, uint8_t n_dyn, uint8_t next_dyn)
 {
@@ -794,6 +812,7 @@ static uint8_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, uns
  * that turned out dynamic, `ld->pt_expr[]`. One lookup context, its own
  * `axis` flipped between the x and y evaluation, rather than two
  * near-identical ones. Returns the updated `next_dyn`. @req UI-43 */
+/* @cost O(count x instr) per point; count <= 32 points, instr <= 64 */
 static uint8_t line_pt_seed_repeat(ctx_t *c, line_draw_t *ld, lumiv_t rep, unsigned seen,
                                    unsigned count, uint8_t n_dyn, uint8_t next_dyn)
 {
@@ -826,6 +845,7 @@ static uint8_t line_pt_seed_repeat(ctx_t *c, line_draw_t *ld, lumiv_t rep, unsig
  * `line_pt_seed_literal()`/`_repeat()` do the two item shapes. Returns how
  * many runs it actually stored - matches `n_dyn` unless `ld->pt_expr` is
  * NULL (the allocation failed). @req UI-43 */
+/* @cost O(count x instr + xnames x names) per point; as its two seeds */
 static uint8_t line_pt_seed(ctx_t *c, line_draw_t *ld, lumiv_t pts, unsigned n_expanded,
                             uint8_t n_dyn)
 {
@@ -850,6 +870,7 @@ static uint8_t line_pt_seed(ctx_t *c, line_draw_t *ld, lumiv_t pts, unsigned n_e
 
 /* `rotate`'s degrees now: a number, a `$` binding or an `expr`, through its own
  * `ease`. `*reads` (may be NULL): it reads state, so a patch must re-read it. @req UI-50 */
+/* @cost O(texts + instr) per node; as expr_binding_eval */
 static double rotate_value(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, bool *reads)
 {
     if (reads) *reads = state_binding(v);
@@ -866,6 +887,7 @@ static double rotate_value(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, 
 }
 
 /* A patch entry for a value read in this `repeat` instance; NULL if not recorded. */
+/* @cost O(1) per entry; bounded: a node's keys */
 static lumip_entry_t *lumip_add_in_scope(ctx_t *c, lv_obj_t *o, lumiv_t v, lumip_kind_t kind)
 {
     lumip_entry_t *e = lumip_add(c, o, v, kind, false);
@@ -875,6 +897,7 @@ static lumip_entry_t *lumip_add_in_scope(ctx_t *c, lv_obj_t *o, lumiv_t v, lumip
 }
 
 /* lumip_add_in_scope(), its ease slot seeded. */
+/* @cost O(1) per entry; bounded: a node's keys */
 static void lumip_add_scoped(ctx_t *c, lv_obj_t *o, lumiv_t v, lumip_kind_t kind, double now)
 {
     if (lumip_add_in_scope(c, o, v, kind) && lumiv_eased(v)) ease_track(v.h, ease_of(v, repeat_i_of(c)), now, false);
@@ -882,6 +905,7 @@ static void lumip_add_scoped(ctx_t *c, lv_obj_t *o, lumiv_t v, lumip_kind_t kind
 
 /* Sets `ld->rot`; one that reads state is recorded in its repeat instance's
  * scope, as resolve_size() records `height`. @req UI-50 */
+/* @cost O(texts + instr) per node; as rotate_value */
 static void build_line_rotate(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *ld)
 {
     lumiv_t rv = P(c, node, LUMIK_ROTATE);
@@ -898,6 +922,7 @@ static void build_line_rotate(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
  * A coordinate may also be `{"expr":...}` (UI-43), read on the same 0-100
  * scale - see line_pt_coord_expr()/line_pt_coord_dynamic() above for the
  * classification this function seeds ld->pt_expr[] from. @req UI-29 @req UI-50 */
+/* @cost O(pts x (count x instr + xnames x names)) per line; pts <= 32 */
 static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *ld)
 {
     lumiv_t pts = P(c, node, LUMIK_POINTS);
@@ -953,6 +978,7 @@ static void build_line_points(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *
  * build_line_needle() itself (tools/complexcheck.py's own CCN/length
  * gate) so that function stays the closed-parameter-parsing shell it
  * reads as, not a second place the value-binding shape is spelled out. */
+/* @cost O(names) per node; names = state names */
 static void build_line_needle_value(ctx_t *c, line_draw_t *ld, lumiv_t needle, lv_obj_t *o)
 {
     lumiv_t val = lumiv_get(needle, LUMIK_VALUE);
@@ -964,6 +990,7 @@ static void build_line_needle_value(ctx_t *c, line_draw_t *ld, lumiv_t needle, l
     if (state_binding(val)) lumip_add_value(c, o, val, LUMIP_VALUE_LINE_NEEDLE, v);
 }
 
+/* @cost O(names) per node; as build_line_needle_value */
 static void build_line_needle(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *ld)
 {
     lumiv_t needle = P(c, node, LUMIK_NEEDLE);
@@ -1020,6 +1047,7 @@ static void build_line_ticks(ctx_t *c, lumiv_t node, line_draw_t *ld)
  * seeds the ring with the reading the document arrived with (so the first
  * frame is a flat line at the current value, not a spike from zero) and
  * registers the one scalar binding that feeds it. @req UI-38 */
+/* @cost O(trend) per node; trend <= 32 */
 static void build_line_trend(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *ld)
 {
     lumiv_t trend = P(c, node, LUMIK_POC_TREND);
@@ -1051,6 +1079,7 @@ static void build_line_trend(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *l
 
 /* `house.n` -> the id span and a port; `house` alone -> the id and ANY; in a
  * component scope the ref takes its prefix, composed into the arena. @req UI-58 */
+/* @cost O(1) per end; bounded: a scoped name */
 static bool route_end(ctx_t *c, lumiv_t v, const char **id, uint8_t *len, uint8_t *port)
 {
     unsigned n = 0;
@@ -1075,6 +1104,7 @@ static bool route_end(ctx_t *c, lumiv_t v, const char **id, uint8_t *len, uint8_
  * are ids, found once the whole tree exists (a connector is listed before
  * its targets), and the line fills its parent outside the flex flow so it
  * never takes a cell. SPEC 5. @req UI-37 */
+/* @cost O(routes) per node; routes = connector lines, a sorted linked-list insert */
 static void build_line_route(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *ld)
 {
     lumiv_t r = P(c, node, LUMIK_ROUTE);
@@ -1102,6 +1132,7 @@ static void build_line_route(ctx_t *c, lv_obj_t *o, lumiv_t node, line_draw_t *l
     ld->routed = true;
 }
 
+/* @cost O(pts x (count x instr + xnames x names)) per line; as build_line_points */
 static void build_line_shape(ctx_t *c, lv_obj_t *o, lumiv_t node, bool closed)
 {
     line_draw_t *ld = line_draw_of(o);
@@ -1227,6 +1258,7 @@ static void num_text(double v, int dp, char *buf, size_t cap)
 
 /* A label's bound text: a string as it is, a number at its binding's `step` -
  * a dragged value reads snapped while the finger is down. @req UI-7 @req UI-57 */
+/* @cost O(1) per node; bounded: a node's keys */
 static const char *label_text(const ctx_t *c, lumiv_t v, lumiv_t binding, char *buf, size_t cap)
 {
     if (lumiv_is_str(v)) return lumiv_text(v, buf, cap);
@@ -1243,6 +1275,7 @@ static const char *label_text(const ctx_t *c, lumiv_t v, lumiv_t binding, char *
 
 /* The width a label keeps at every value: `reserve`, else the wider end of a
  * number bound with `min` and `max`. `buf` is free once LVGL copied the text. @req UI-7 */
+/* @cost O(1) per node; bounded: at most two ends */
 static void label_reserve(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t txt, char *buf, size_t cap)
 {
     lumiv_t r = P(c, node, LUMIK_RESERVE), lo = lumiv_get(txt, LUMIK_MIN), hi = lumiv_get(txt, LUMIK_MAX);
@@ -1261,6 +1294,7 @@ static void label_reserve(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t txt, char
     lv_obj_set_style_min_width(o, w + label_chrome(o, true), LV_PART_MAIN);
 }
 
+/* @cost O(1) per node; bounded: a node's keys */
 static void build_label_text(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t txt, const char *str)
 {
     lv_label_set_text(o, str ? str : "");
@@ -1292,6 +1326,7 @@ static void build_label_text(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t txt, c
 /* --- value and text --- everything build()'s own dispatch does with a
  * document's `text` property, split out of build() itself (its own CCN
  * gate, the same reasoning build_scale() above already follows). */
+/* @cost O(cls x keys) per node; cls <= 8, keys <= 48, apply_styles */
 static void build_text(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
 {
     lumiv_t txt = P(c, node, LUMIK_TEXT);
@@ -1416,6 +1451,7 @@ static void box_child_placed(lv_obj_t *o, lv_obj_t *box)
  * them out again, which it does after every such event anyway - no pass of
  * its own. A child built into a box already sized has no such event: its
  * builder places it (gate_flip()). @req UI-51 @req UI-55 */
+/* @cost O(children) per resize; children of one box */
 static void box_resized(lv_event_t *e)
 {
     lv_obj_t *box = lv_event_get_target_obj(e);
@@ -1439,6 +1475,7 @@ static void carrier_put(lv_obj_t *o, lv_event_cb_t cb, uintptr_t v)
 /* The EXPR arm, compiled once and read twice - with 100% as 0 px and as
  * 10000 - so a `%` enters as its own part (lumilangcheck refuses one inside a
  * function, where it would not). False on a compile error or an unresolved name. */
+/* @cost O(texts + instr) per size; as expr_compiled */
 static bool size_expr_eval(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, size_val_t *out)
 {
     lumiexpr_t e = {0};
@@ -1463,6 +1500,7 @@ static bool size_expr_eval(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, 
 /* A bound `width`/`height`, either arm, falling back to its `min` on an
  * absent value or an unresolved name. `ease` sweeps the part that moves: the
  * percent when there is one. Build and patch both read it here. @req UI-41 */
+/* @cost O(texts + instr) per size; as size_expr_eval */
 static size_val_t size_value(const ctx_t *c, lumiv_t v, int32_t i, int32_t total)
 {
     lumiv_t a = lumiv_get(v, LUMIK_MIN);
@@ -1509,6 +1547,7 @@ static void size_set(lv_obj_t *o, size_val_t s, bool w, int *moved)
  * and recorded in its repeat instance's scope - every instance's binding is
  * the one template node. A shape's points follow a patched `height`
  * (line_layout(), lumilang_line_frame.inc). @req UI-41 @req UI-55 */
+/* @cost O(texts + instr) per size; as size_value */
 static int32_t resolve_size(ctx_t *c, lv_obj_t *o, lumiv_t v, bool w, bool fill_flex, int32_t dflt)
 {
     if (!h_binding(v)) return fill_flex ? LV_SIZE_CONTENT : size_of(v, dflt);
@@ -1536,6 +1575,7 @@ static const char *id_text(const ctx_t *c, lumiv_t idv, const char *root, char *
     return full;
 }
 
+/* @cost O(1) per instance; bounded: a scoped name */
 static const char *instance_id_of(ctx_t *c, lumiv_t idv, const char *root)
 {
     if (!((c->scope.d || c->in_repeat) && !c->template_mode))
@@ -1577,6 +1617,7 @@ static void set_clip_flag(lv_obj_t *o, bool hosts_children, bool want)
     else lv_obj_remove_flag(o, LV_OBJ_FLAG_USER_3);
 }
 
+/* @cost O(rows) per node; rows <= 16 (LUMILANG_GRID_MAX_ROWS) */
 static void apply_cols(ctx_t *c, lumiv_t node, const char *tname, unsigned tlen,
                         flow_t *flow, int *grid_cols, int *grid_rows)
 {
@@ -1655,6 +1696,7 @@ static const struct {
 
 /* The kind's lv_*_create() and what it decides; NULL for a `type` the schema does
  * not know, which build() answers with a placeholder. */
+/* @cost O(rows) per node; bounded: NODE_KINDS is fixed; rows <= 16 */
 static lv_obj_t *create_node_obj(ctx_t *c, lv_obj_t *parent, lumiv_t node, int t,
                                   const char *tname, unsigned tlen, node_kind_t *k)
 {
@@ -1749,6 +1791,7 @@ static void apply_kind_part_styles(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
 /* SPEC.md section 2 gives arc/bar/slider/toggle one generic bound `value` -
  * `scale` is the one exception (build_scale(), called from build() - a dial
  * has a RANGE, not one number). @req UI-31 */
+/* @cost O(names) per node; names = state names */
 static void apply_bound_value(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
 {
     lumiv_t val = P(c, node, LUMIK_VALUE);
@@ -1770,6 +1813,7 @@ static void apply_bound_value(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
 
 /* One coordinate of `at`: a number, a `$` or an `expr`, through its own
  * `ease`; `*reads` is set when a state change must place it again. @req UI-55 */
+/* @cost O(texts + instr) per coordinate; as expr_binding_eval */
 static double at_coord(const ctx_t *c, lumiv_t comp, int32_t i, int32_t total, bool *reads)
 {
     double v = 0.0;
@@ -1788,6 +1832,7 @@ static double at_coord(const ctx_t *c, lumiv_t comp, int32_t i, int32_t total, b
 }
 
 /* `at` as the packed position at_place() reads. @req UI-51 @req UI-55 */
+/* @cost O(texts + instr) per node; bounded: two coordinates */
 static uintptr_t at_pos(const ctx_t *c, lumiv_t at, int32_t i, int32_t total, bool *reads)
 {
     lumiv_t comp[2];
@@ -1810,6 +1855,7 @@ static uintptr_t at_pos(const ctx_t *c, lumiv_t at, int32_t i, int32_t total, bo
  * box's content centre, out of flow so it never sizes the box. Placed now,
  * again whenever the box's size changes, and on a state change when it
  * reads one. @req UI-51 @req UI-55 */
+/* @cost O(texts + instr) per node; as at_pos */
 static void apply_at(ctx_t *c, lv_obj_t *o, lumiv_t node, lv_obj_t *parent, flow_t pflow)
 {
     lumiv_t at = P(c, node, LUMIK_AT);
@@ -1842,6 +1888,7 @@ static void apply_set(ctx_t *c, lv_obj_t *o, lumiv_t act, lv_event_code_t code)
     lv_obj_add_event_cb(o, on_set, code, (void *) (uintptr_t) (set.h | (uint32_t) set.s << 16));
 }
 
+/* @cost O(1) per node; bounded: a node's keys */
 static void apply_actions(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     lumiv_t on = P(c, node, LUMIK_ON);
@@ -1863,6 +1910,7 @@ static void apply_actions(ctx_t *c, lv_obj_t *o, lumiv_t node)
 
 /* Recorded BEFORE the early return: a node hidden right now builds nothing,
  * so a later state that unhides it is a widget appearing out of nothing. */
+/* @cost O(texts + instr) per node; as truthy */
 static bool build_hidden(ctx_t *c, lumiv_t node)
 {
     lumiv_t hid = P(c, node, LUMIK_HIDDEN);
@@ -1886,6 +1934,7 @@ static lv_obj_t *build_placeholder(ctx_t *c, lv_obj_t *parent, const char *tname
 
 /* Before anything else, so the log reads top-down like the document; a key
  * nobody reads is as unread inside a `when` patch. */
+/* @cost O(keys) per node; keys <= 48 */
 static void report_ignored(ctx_t *c, lumiv_t node, int t, const char *tstr)
 {
     unsigned kind = kind_of(t);
@@ -1911,6 +1960,7 @@ static void container_defaults(lv_obj_t *o)
     lv_obj_set_style_text_color(o, lumilang_token("fg"), LV_PART_MAIN);
 }
 
+/* @cost O(1) per node; bounded: a scoped name */
 static void apply_id(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     lumiv_t idv = P(c, node, LUMIK_ID);
@@ -1929,6 +1979,7 @@ static void apply_id(ctx_t *c, lv_obj_t *o, lumiv_t node)
 
 /* The dump reports `enabled:false`, so uicheck can tell a control that is off
  * from one that is broken. A value, not structure: patched, never rebuilt. */
+/* @cost O(texts + instr) per node; as truthy */
 static void apply_state_flag(ctx_t *c, lv_obj_t *o, lumiv_t v, lv_state_t state, lumip_kind_t k)
 {
     bool on = lumiv_ok(v) && (lumiv_is_true(v) || truthy(c, v));
@@ -1936,6 +1987,7 @@ static void apply_state_flag(ctx_t *c, lv_obj_t *o, lumiv_t v, lv_state_t state,
     if (state_binding(v) || expr_reads(c, v)) lumip_add(c, o, v, k, on);
 }
 
+/* @cost O(texts + instr) per node; as truthy */
 static void apply_disabled(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     apply_state_flag(c, o, P(c, node, LUMIK_DISABLED), LV_STATE_DISABLED, LUMIP_DISABLED);
@@ -1943,6 +1995,7 @@ static void apply_disabled(ctx_t *c, lv_obj_t *o, lumiv_t node)
 
 /* Never LV_OBJ_FLAG_CHECKABLE: the server sets it, a tap only asks
  * (USER_4 marks the node for on_tap). @req UI-56 */
+/* @cost O(texts + instr) per node; as truthy */
 static void apply_checked(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     lumiv_t v = P(c, node, LUMIK_CHECKED);
@@ -1978,6 +2031,7 @@ static void apply_layout(ctx_t *c, lv_obj_t *o, lumiv_t node, const node_kind_t 
 
 /* LENGTHS, so TOUCH.md rule 3's gap between two tappable edges is something a
  * document can express; a bare number is device pixels. @req UI-7 */
+/* @cost O(1) per node; bounded: a node's keys */
 static void apply_spacing(ctx_t *c, lv_obj_t *o, lumiv_t node, const char *tstr)
 {
     lumiv_t gap = P(c, node, LUMIK_GAP);
@@ -1993,6 +2047,7 @@ static void apply_spacing(ctx_t *c, lv_obj_t *o, lumiv_t node, const char *tstr)
 
 /* A floor under whatever the flow works out, for TOUCH.md rule 1, and a
  * ceiling: a minimum, not a fixed height that leaves dead space. @req UI-7 */
+/* @cost O(1) per node; bounded: a node's keys */
 static void apply_min_max(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     lumiv_t min_w = P(c, node, LUMIK_MIN_WIDTH), min_h = P(c, node, LUMIK_MIN_HEIGHT);
@@ -2061,6 +2116,7 @@ static void hug_of(ctx_t *c, lumiv_t node, flow_t pflow, int32_t w, int32_t h, b
     hug[1] = hugs_axis(h, (pflow == FLOW_COL && grows) || h_cell, c->hug_h, P(c, node, LUMIK_MIN_HEIGHT));
 }
 
+/* @cost O(pts x (count x instr + xnames x names)) per node; a line's points, else O(1) */
 static void apply_size(ctx_t *c, lv_obj_t *o, lumiv_t node, int t, const node_kind_t *k, flow_t pflow, bool hug[2])
 {
     lumiv_t wv = P(c, node, LUMIK_WIDTH), hv = P(c, node, LUMIK_HEIGHT);
@@ -2111,6 +2167,7 @@ static void apply_cell(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t pflow)
 
 /* Rule 17's stated exemption, read off `node` and not through P(): a `when`
  * swapping one class's reason for another's is harder to audit. @req UI-5 */
+/* @cost O(1) per node; bounded: a scoped name */
 static void apply_note(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     lumiv_t nt = lumiv_get(node, LUMIK_NOTE);
@@ -2134,6 +2191,7 @@ static void apply_gesture(ctx_t *c, lv_obj_t *o, lumiv_t node)
 
 /* An instance: its definition's root, built in the instance's scope;
  * `*was_one` false and nothing built when `node` has no scope. @req UI-58 */
+/* @cost O(scopes) per instance; scopes <= 2047 (lumis_find searches linearly) */
 static lv_obj_t *build_instance(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow, bool *was_one)
 {
     uint16_t s = lumis_find(c->scopes, node.h, LUMIS_INDEX(node.s));
@@ -2144,6 +2202,7 @@ static lv_obj_t *build_instance(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t
 static lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow);
 
 /* `node` built in the scope it is read in, which `c->fs` names while it builds. @req UI-58 */
+/* @cost O(scopes + pts x (count x instr + xnames x names)) per node; the recursion over children is the build's O(nodes) */
 static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
 {
     if (c->depth >= LUMILANG_MAX_DEPTH) return NULL;   /* adopt_doc() refused this deep @req DEV-21 */
@@ -2174,6 +2233,7 @@ typedef struct {
  * the apply_*() helpers inline into it and their locals are most of a frame,
  * which would otherwise sit on the stack once per level of the recursion
  * below. @req DEV-21 */
+/* @cost O(cls x keys + pts x (count x instr + xnames x names)) per node; cls <= 8, keys <= 48 */
 static __attribute__((noinline)) lv_obj_t *build_self(ctx_t *c, lv_obj_t *parent, lumiv_t node,
                                                       flow_t pflow, built_t *b)
 {
@@ -2244,6 +2304,7 @@ static __attribute__((noinline)) lv_obj_t *build_self(ctx_t *c, lv_obj_t *parent
     return o;
 }
 
+/* @cost O(cls x keys + pts x (count x instr + xnames x names)) per node; as build_self */
 static lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
 {
     built_t b = { .route_gap_outer = c->route_gap, .drag_outer = c->in_drag };

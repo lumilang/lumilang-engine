@@ -51,6 +51,7 @@ static inline void fill_span_opa(lv_layer_t *layer, lv_draw_rect_dsc_t *d,
  * contiguous opaque run, one 1px call per partially-covered edge pixel,
  * none for a transparent one. No hand-rolled antialiasing here, only
  * LVGL's own. @req UI-48 */
+/* @cost O(w) per span; w <= 800 px */
 static void line_fill_span_clipped(lv_layer_t *layer, const lv_draw_rect_dsc_t *rdsc,
                                    line_fill_clip_t *clip, int32_t x0, int32_t x1,
                                    int32_t y)
@@ -92,6 +93,7 @@ static void line_fill_span_clipped(lv_layer_t *layer, const lv_draw_rect_dsc_t *
 }
 
 /* One row of an even-odd fill of `poly`, closing its last point to its first. @req UI-43 @req UI-48 */
+/* @cost O(pts^2 + w) per row; pts <= 32 crossings sorted by insertion, w <= 800 px */
 static void line_fill_scanline(lv_layer_t *layer, const lv_draw_rect_dsc_t *rdsc,
                                const lv_point_precise_t *poly, uint8_t np, int32_t y,
                                line_fill_clip_t *clip, const lv_area_t *win)
@@ -156,6 +158,7 @@ static void line_fill_clip_free(line_fill_clip_t *clip)
 }
 
 /* `clip` is the caller's, built once per draw and never freed here; NULL is unclipped. @req UI-48 */
+/* @cost O(rows x (pts^2 + w)) per draw; rows <= 40 per band; bounded: pts <= 32 */
 static void line_fill_polygon(lv_layer_t *layer, const lv_point_precise_t *pt,
                               uint8_t n, lv_color_t color, lv_opa_t opa, line_fill_clip_t *clip)
 {
@@ -186,6 +189,7 @@ static void line_fill_polygon(lv_layer_t *layer, const lv_point_precise_t *pt,
  * fill's rounded edge at the tangent point. Square-capped (round caps
  * lost) - invisible for a closed polyline, whose segments already overlap
  * at shared points. `lv_draw_line()` is unchanged when `clip` is NULL. */
+/* @cost O(rows x w) per segment; rows <= 40 per band, w <= 800; bounded: a stroke is a 4-point polygon */
 static void line_stroke_clipped(lv_layer_t *layer, lv_value_precise_t x1, lv_value_precise_t y1,
                                 lv_value_precise_t x2, lv_value_precise_t y2,
                                 int32_t width, lv_color_t color, lv_opa_t opa, line_fill_clip_t *clip)
@@ -240,6 +244,7 @@ static void line_seg(lv_layer_t *layer, lv_point_precise_t a, lv_point_precise_t
 }
 
 /* One segment per `step`, through the caller's `clip` when the shape is closed. */
+/* @cost O(pts x rows x w) per draw; pts <= 32, rows <= 40, w <= 800; bounded: pts <= 32 per line */
 static void line_draw_segments(line_draw_t *ld, lv_layer_t *layer, const lv_area_t *area,
                                 lv_color_t track, lv_opa_t opa, uint8_t step, line_fill_clip_t *clip)
 {
@@ -288,6 +293,7 @@ static void line_fill_triangle(lv_layer_t *layer, const lv_point_precise_t *pt, 
 }
 
 /* Stopgap for the scanline fill's stair-steps; the fix is per-row coverage in a custom draw task, #859. @req UI-50 */
+/* @cost O(pts) per call; pts <= 32 */
 static void line_fill_edges(lv_layer_t *layer, const lv_point_precise_t *pt, uint8_t n, lv_color_t color, lv_opa_t opa)
 {
     lv_area_t keep = layer->_clip_area;
@@ -304,6 +310,7 @@ static void line_fill_edges(lv_layer_t *layer, const lv_point_precise_t *pt, uin
 }
 
 /* A clipped triangle stays on the scanline fill, the only path that honours `clip`. @req UI-43 @req UI-50 */
+/* @cost O(rows x w) per draw; rows <= 40, w <= 800; bounded: pts <= 32 per polygon */
 static void line_fill(const line_draw_t *ld, lv_layer_t *layer, const lv_area_t *area, line_fill_clip_t *clip,
                       lv_opa_t opa, uint32_t snap)
 {
@@ -321,6 +328,7 @@ static void line_fill(const line_draw_t *ld, lv_layer_t *layer, const lv_area_t 
 
 /* Does anything this line paints reach the pass's clip? A band that misses
  * the points' box, grown by the stroke, cap and flow dot, draws nothing. */
+/* @cost O(pts) per call; pts <= 32 */
 static bool line_in_pass(const line_draw_t *ld, const lv_layer_t *layer, const lv_area_t *box)
 {
     lv_area_t b = line_bounds(ld);
@@ -335,6 +343,7 @@ static int32_t line_ext_draw(const line_draw_t *line)
     return line->turns ? line_turn_ext(line, ext) : ext;
 }
 
+/* @cost O(pts x rows x w) per draw; as line_draw_segments */
 static void line_draw_cb(lv_event_t *e)
 {
     line_draw_t *ld = lv_event_get_user_data(e);
@@ -391,6 +400,7 @@ static line_draw_t *line_draw_of(lv_obj_t *o)
  * register line_draw_cb on it", exactly what line_draw_of() answers - the
  * label build() centres inside a `button` or `arc` carrying `text` runs
  * through this same apply_style_obj() call and finds none. @req UI-29 */
+/* @cost O(1) per call; bounded: a node's keys */
 static void apply_line_style_ld(ctx_t *c, line_draw_t *ld, lumiv_t st, lumiv_t when)
 {
     lumiv_t v;
@@ -403,6 +413,7 @@ static void apply_line_style_ld(ctx_t *c, line_draw_t *ld, lumiv_t st, lumiv_t w
         ld->fill_color = token_of(v);
 }
 
+/* @cost O(1) per call; bounded: a node's keys */
 static void apply_line_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
 {
     line_draw_t *ld = line_draw_of(o);

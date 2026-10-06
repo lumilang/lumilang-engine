@@ -153,6 +153,7 @@ static luminode_doc_t *parse_state(const char *state_json, bool *nomem)
     return st;
 }
 
+/* @cost O(len) per document; len = the document's bytes (kusama 498,713) */
 static uint64_t fingerprint(const char *text, size_t len)
 {
     uint64_t fp = 1469598103934665603ULL;
@@ -163,6 +164,7 @@ static uint64_t fingerprint(const char *text, size_t len)
 /* A parsed tree, however it arrived, checked and costed before anything is
  * drawn, its instances' scopes built first; `doc` is the parsed_t's from
  * here, freed on refusal. @req CAP-1 @req FMT-2 @req UI-58 */
+/* @cost O(groups x shapes x keys) per document; shapes <= 1024 a group (shapes_drop_defaults) */
 static esp_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
                            const char *state_json, parsed_t *p)
 {
@@ -227,6 +229,7 @@ static esp_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
 
 /* The text parsed, with the identity a streamed tree carries: its FNV-1a
  * fingerprint and length. NULL, `*err` and where it broke when refused. */
+/* @cost O(len) per document; len = the document's bytes */
 static luminode_doc_t *parse_text(const char *json, uint64_t *fp, size_t *len, esp_err_t *err,
                                luminode_pos_t *at)
 {
@@ -285,6 +288,7 @@ static esp_err_t built_verdict(const lv_obj_t *built, int nodes, unsigned mark)
 
 /* The parsed document stays the CALLER's: the widgets point into it for their
  * ids, so on success the caller keeps it alive as long as they are. */
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; nodes = the document's nodes (kusama 2301) */
 static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
                              lumilang_report_t *report,
                              bool with_layers, bool record)
@@ -452,6 +456,7 @@ static void forget_document(void)
 
 /* The screen is the caller's - loaded or not, kept or deleted - and on failure
  * may hold whatever build() managed before it gave up. */
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree */
 static esp_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_report_t *report)
 {
     unsigned mark = s_mem_refused;
@@ -544,6 +549,7 @@ static void reason_screen(lv_obj_t *scr, esp_err_t refused, esp_err_t restore)
 /* Exactly as build() computes it. The range is the document's and does not
  * move between two renders of the same text, so the patch never re-sets it.
  * A bound size's expression arm is size_value()'s (lumilang_build.inc). @req UI-41 */
+/* @cost O(names) per entry; names = state names */
 static int32_t bound_value(const ctx_t *c, lumiv_t val)
 {
     lumiv_t a = lumiv_get(val, LUMIK_MIN);
@@ -555,6 +561,7 @@ static int32_t bound_value(const ctx_t *c, lumiv_t val)
 
 /* anim_target is the last value asked for, so an unrelated field patching
  * mid-flight is not read as this value moving again. */
+/* @cost O(names) per entry; bounded: anim_retarget over a widget's few animations */
 static void patch_animated_value(lumip_entry_t *e, int32_t v, int *moved)
 {
     if (e->anim_target != v) {
@@ -566,6 +573,7 @@ static void patch_animated_value(lumip_entry_t *e, int32_t v, int *moved)
 
 /* An ambient loop is retuned, not animated: the dots keep their phase and
  * travel at the rate the new reading implies. @req UI-36 */
+/* @cost O(1) per patch; bounded: event callbacks */
 static void patch_line_flow(lumip_entry_t *e, int32_t v, int *moved)
 {
     line_draw_t *ld = line_draw_of(e->obj);
@@ -578,6 +586,7 @@ static void patch_line_flow(lumip_entry_t *e, int32_t v, int *moved)
 /* A reading arrives: the trace keeps it and drops its oldest. A repeated
  * value is a real sample, so this does NOT skip an unchanged one - a flat
  * stretch is what "nothing changed" looks like. @req UI-38 */
+/* @cost O(trend) per patch; trend <= 32 */
 static void patch_line_trend(lumip_entry_t *e, int32_t v, int *moved)
 {
     line_draw_t *ld = line_draw_of(e->obj);
@@ -593,6 +602,7 @@ static void patch_line_trend(lumip_entry_t *e, int32_t v, int *moved)
  * this line is cheap regardless of which name moved. Never registered for a
  * line that also references `tick` - line_pt_expr_run() already covers it.
  * @req UI-43 */
+/* @cost O(ptx x instr) per patch; as line_pt_expr_apply */
 static void patch_line_points_expr(lumip_entry_t *e, ctx_t *c, int *moved)
 {
     line_draw_t *ld = line_draw_of(e->obj);
@@ -656,6 +666,7 @@ static repeat_scope_t entry_enter(const lumip_entry_t *e, ctx_t *c)
 }
 
 /* An LUMIP_VALUE_LINE_ROTATE's value, in its instance. */
+/* @cost O(texts + instr) per entry; as rotate_value */
 static double entry_value(const lumip_entry_t *e, ctx_t *c, lumiv_t binding)
 {
     repeat_scope_t rs = entry_enter(e, c);
@@ -665,6 +676,7 @@ static double entry_value(const lumip_entry_t *e, ctx_t *c, lumiv_t binding)
 }
 
 /* A bound size, in its instance; eased only through its binding's own slot. @req UI-41 @req UI-55 */
+/* @cost O(texts + instr) per entry; as size_value */
 static void patch_size(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
 {
     repeat_scope_t rs = entry_enter(e, c);
@@ -673,6 +685,7 @@ static void patch_size(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
 }
 
 /* An `at` that reads state, placed again where its values now put it. @req UI-55 */
+/* @cost O(texts + instr) per entry; as at_pos */
 static void patch_at(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
 {
     repeat_scope_t rs = entry_enter(e, c);
@@ -686,6 +699,7 @@ static void patch_at(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
 }
 
 /* An image's bound `src`, or its bound or conditional `tint` in its instance. @req UI-60 */
+/* @cost O(keys) per entry; bounded: a node's keys and its looks */
 static void patch_picture(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
 {
     if (e->kind == LUMIP_IMAGE) {
@@ -700,6 +714,7 @@ static void patch_picture(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *move
 }
 
 /* The kinds that size, place or picture a widget. */
+/* @cost O(shapes x ptx x instr) per entry; a shapes entry re-reads its group (shapes <= 1024) */
 static void patch_geometry(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
 {
     if (e->kind == LUMIP_IMAGE || e->kind == LUMIP_TINT) patch_picture(e, c, binding, moved);
@@ -709,6 +724,7 @@ static void patch_geometry(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *mov
 }
 
 /* Only a turn that moved a pixel repaints. @req UI-50 */
+/* @cost O(ptx x instr) per entry; as line_layout */
 static void patch_line_rotate(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
 {
     line_draw_t *ld = line_draw_of(e->obj);
@@ -732,6 +748,7 @@ static void patch_text_value(lumip_entry_t *e, const ctx_t *c, lumiv_t v, int *m
     }
 }
 /* A label's or an image's picked content that flipped: faded through in place, or cut to. @req UI-66 */
+/* @cost O(texts + instr) per entry; as truthy */
 static void patch_pick(lumip_entry_t *e, ctx_t *c, lumiv_t pick, int *moved)
 {
     repeat_scope_t rs = entry_enter(e, c);
@@ -753,6 +770,7 @@ static void patch_pick(lumip_entry_t *e, ctx_t *c, lumiv_t pick, int *moved)
 }
 
 /* A scoped kind's bound() and truthy(), in its instance. @req UI-51 */
+/* @cost O(names) per entry; names = state names (turntable 22) */
 static lumiv_t entry_bound(const lumip_entry_t *e, ctx_t *c, lumiv_t binding)
 {
     repeat_scope_t rs = entry_enter(e, c);
@@ -761,6 +779,7 @@ static lumiv_t entry_bound(const lumip_entry_t *e, ctx_t *c, lumiv_t binding)
     return v;
 }
 
+/* @cost O(texts + instr) per entry; as truthy */
 static bool entry_truthy(const lumip_entry_t *e, ctx_t *c, lumiv_t binding)
 {
     repeat_scope_t rs = entry_enter(e, c);
@@ -772,6 +791,7 @@ static bool entry_truthy(const lumip_entry_t *e, ctx_t *c, lumiv_t binding)
 /* One recorded binding, patched. Its own function so fast_patch() stays a
  * statement about WHEN a patch is possible rather than a list of every kind
  * that can take one - the list grows with the format. */
+/* @cost O(names + shapes x ptx x instr) per entry; names = state names, shapes for a group's one LUMIP_SHAPES entry */
 static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
 {
     lumiv_t binding = lumiv_at_scope(s_doc_owned, e->binding, lumip_scope_of(e));
@@ -823,6 +843,7 @@ static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
 }
 
 /* A slot's readers: its bound widgets, or a name's lines in that instance. @req UI-49 */
+/* @cost O(binds) per call; binds <= 8 */
 static bool ease_feeds(const ease_slot_t *s, const lumip_entry_t *e)
 {
     int32_t ri = 0, rt;
@@ -844,6 +865,7 @@ static bool ease_feeds(const ease_slot_t *s, const lumip_entry_t *e)
 }
 
 /* Every entry `s` feeds, in `t` and the gates under it, patched. */
+/* @cost O(fp x names + groups x shapes x ptx x instr) per frame; bounded: only a group's one LUMIP_SHAPES entry reaches shapes_patch */
 static void ease_feed(const ease_slot_t *s, lumip_entry_t *t, const uint16_t *scope, int n, ctx_t *c, int *moved)
 {
     lumip_walk_t was = lumip_walk(t, scope);
@@ -854,6 +876,7 @@ static void ease_feed(const ease_slot_t *s, lumip_entry_t *t, const uint16_t *sc
     lumip_walk_end(was);
 }
 
+/* @cost O(fp x names + groups x shapes x ptx x instr) per frame; as ease_feed */
 static void ease_exec_cb(void *var, int32_t p)
 {
     ease_slot_t *s = (ease_slot_t *) var;
@@ -883,6 +906,7 @@ static bool verb_unchanged(lv_obj_t *o, lumiv_t v)
 }
 
 /* A structural entry read again: whether the widgets it was built into still say it. */
+/* @cost O(names + texts + instr) per entry; as entry_bound and entry_truthy */
 static bool entry_holds(const lumip_entry_t *e, ctx_t *c)
 {
     lumiv_t binding = lumiv_at_scope(s_doc_owned, e->binding, lumip_scope_of(e));
@@ -899,6 +923,7 @@ enum { LUMIPC_OK, LUMIPC_FLIP, LUMIPC_REBUILD };
 static int s_n_dirty;   /* gates lumip_check() marked LUMIP_DIRTY */
 
 /* Pass one: LUMIPC_FLIP when a COND of this table's own moved, LUMIPC_REBUILD when only a rebuild follows; dirty gates marked. */
+/* @cost O(fp x (names + texts + instr)) per patch; fp = patch entries */
 static int lumip_check(lumip_entry_t *t, const uint16_t *scope, int n, ctx_t *c)
 {
     lumip_walk_t was = lumip_walk(t, scope);
@@ -922,6 +947,7 @@ static int lumip_check(lumip_entry_t *t, const uint16_t *scope, int n, ctx_t *c)
 static lv_obj_t *drag_obj(void);
 
 /* A widget under `o` that a finger holds or whose event is running: removing it is a rebuild's call. */
+/* @cost O(widgets) per call; widgets under one gate, a recursive walk */
 static bool held_within(lv_obj_t *o, const lv_obj_t *pressed)
 {
     if (o == drag_obj() || o == pressed) return true;
@@ -930,6 +956,7 @@ static bool held_within(lv_obj_t *o, const lv_obj_t *pressed)
     return false;
 }
 
+/* @cost O(widgets) per call; widgets under one gate, a recursive walk */
 static bool scrolls_within(lv_obj_t *o)
 {
     if (lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE)) return true;
@@ -938,6 +965,7 @@ static bool scrolls_within(lv_obj_t *o)
     return false;
 }
 
+/* @cost O(widgets) per call; widgets under one gate, a recursive walk */
 static void let_go_within(lv_obj_t *o)
 {
     trig_let_go(o);
@@ -977,6 +1005,7 @@ enum { GB_FAIL, GB_GATE, GB_UNPATCHABLE };
 
 /* `g`'s node, built against `state` into its parent while hidden (`obj`), into a table of its own: GB_GATE with
  * its new `*anchor`, GB_UNPATCHABLE with only `*o` (a screen build would record no more), or GB_FAIL with nothing of it. */
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per flip; nodes = the gate's subtree */
 static int gate_build(const gate_t *g, lumiv_t state, lv_obj_t **o, lumip_entry_t *anchor, int *nodes)
 {
     lumilang_report_t rep = {0};
@@ -1029,6 +1058,7 @@ static void gate_restack(lv_obj_t *o, int32_t at)
 }
 
 /* Old subtree gone before the new is built (#47); a route's cached anchors, an untracked ease or a refusal leave it to a rebuild. @req UI-15 @req CAP-1 */
+/* @cost O(widgets + nodes x (cls x keys + pts x count x instr)) per flip; the gate's subtree */
 static bool gate_flip(lumip_entry_t *t, int i, lumiv_t state, int *moved)
 {
     gate_t *g = t[i].gate;
@@ -1071,6 +1101,7 @@ static bool gate_flip(lumip_entry_t *t, int i, lumiv_t state, int *moved)
 }
 
 /* Pass two: what goes gives its pool back before `shows` builds what appears; false leaves the rest to a rebuild. */
+/* @cost O(fp x names + groups x shapes x ptx x instr) per patch; fp = patch entries, names = state names (turntable 22); bounded: only a group's one LUMIP_SHAPES entry reaches shapes_patch */
 static bool lumip_patch(lumip_entry_t *t, const uint16_t *scope, int n, ctx_t *c, int *moved, bool shows)
 {
     lumip_walk_t was = lumip_walk(t, scope);
@@ -1095,6 +1126,7 @@ static bool lumip_patch(lumip_entry_t *t, const uint16_t *scope, int n, ctx_t *c
  * with the glass as it found it. The previous value is read off the WIDGET: a
  * slider a finger has dragged has moved away from what the state says, and a
  * rebuild would snap it back, so this does too. */
+/* @cost O(fp x names + groups x shapes x ptx x instr) per patch; as lumip_patch */
 static bool fast_patch(luminode_doc_t *state, int *moved, bool flips)
 {
     /* The document is the RETAINED one, whose text the caller has just checked
@@ -1235,6 +1267,7 @@ static bool same_identity(uint64_t fp, size_t len)
     return s_doc_owned && len == s_doc_len && fp == s_doc_fingerprint;
 }
 
+/* @cost O(len) per document; len = the document's bytes */
 static bool same_document(const char *json)
 {
     return json && same_identity(fingerprint(json, strlen(json)), strlen(json));
@@ -1263,6 +1296,7 @@ static ctx_t screen_ctx(uint16_t fs)
  * tree again, keeping every widget's `user_data` id valid. An identical state is
  * a skip even for an unpatchable document: a rebuild drops a press in flight.
  * True when `report` is answered. @req DEV-3 */
+/* @cost O(fp x names + groups x shapes x ptx x instr) per patch; as lumip_patch */
 static bool patch_screen(const char *state_json, lumilang_report_t *report)
 {
     bool given = state_json == lumilang_state_tree;
@@ -1291,6 +1325,7 @@ static bool patch_screen(const char *state_json, lumilang_report_t *report)
 }
 
 /* No state before or now is a skip; otherwise patch_screen(). */
+/* @cost O(fp x names + groups x shapes x ptx x instr) per patch; as lumip_patch */
 static bool patch_or_skip(const char *state_json, lumilang_report_t *report)
 {
     if (!state_json && !s_state_owned) {
@@ -1311,6 +1346,7 @@ static parsed_t retained_parsed(void)
 
 /* The previous compact tree back up in the refused replacement's place, laid out
  * and scrolled where the person left it, or the reason on the glass. @req DEV-9 */
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as build_screen */
 static void restore_screen(lv_obj_t *scr, esp_err_t err)
 {
     lv_obj_clean(scr);
@@ -1338,6 +1374,7 @@ static void restore_screen(lv_obj_t *scr, esp_err_t err)
 }
 
 /* Somebody else's screen: the replacement is built beside it, then swapped in. */
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as build_screen */
 static esp_err_t replace_beside(lv_obj_t *scr, lv_obj_t *old, parsed_t *p, lumilang_report_t *report)
 {
     esp_err_t err = build_screen(scr, p, report);
@@ -1367,6 +1404,7 @@ static void swap_out(lv_obj_t *scr, lv_obj_t *old)
 
 /* A screen this file built and can rebuild: its widgets go FIRST, the compact
  * tree stays only to put it back if the replacement is refused. */
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as build_screen */
 static esp_err_t replace_in_place(lv_obj_t *scr, lv_obj_t *old, parsed_t *p, lumilang_report_t *report)
 {
     swap_out(scr, old);
@@ -1379,6 +1417,7 @@ static esp_err_t replace_in_place(lv_obj_t *scr, lv_obj_t *old, parsed_t *p, lum
 }
 
 /* An empty themed screen; `old`'s scroll offsets kept for restore_scroll(). */
+/* @cost O(1) per build; bounded: scroll positions kept <= 8 (LUMILANG_MAX_SCROLL_KEEP) */
 static lv_obj_t *fresh_screen(lv_obj_t *old)
 {
     s_n_keep = 0;
@@ -1394,6 +1433,7 @@ static esp_err_t render_tree_doc(luminode_doc_t *doc, uint64_t fp, size_t len,
 
 /* The document arrives as a STRING this firmware did not compile in, and the
  * widget tree is instantiated from it. @req DEV-2 */
+/* @cost O(len + nodes x (cls x keys + pts x count x instr)) per build; len = the document's bytes */
 esp_err_t lumilang_render(const char *doc_json, const char *state_json,
                        lumilang_report_t *report)
 {
@@ -1422,6 +1462,7 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
 }
 
 /* A tree checked, costed and put on the glass; `doc` is taken. */
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree */
 static esp_err_t render_tree_doc(luminode_doc_t *doc, uint64_t fp, size_t len,
                                  const char *state_json, lumilang_report_t *report)
 {
@@ -1432,6 +1473,7 @@ static esp_err_t render_tree_doc(luminode_doc_t *doc, uint64_t fp, size_t len,
 
 /* As lumilang_render(), for a tree parsed as it arrived; `doc` is taken, and
  * freed when refused or when it is the document already up. @req CAP-6 */
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per build, or a patch's cost when the document is unchanged; as render_tree and lumilang_patch_state */
 esp_err_t lumilang_render_doc(luminode_doc_t *doc, uint64_t fp, size_t len,
                            const char *state_json, lumilang_report_t *report)
 {
@@ -1449,6 +1491,7 @@ esp_err_t lumilang_render_doc(luminode_doc_t *doc, uint64_t fp, size_t len,
 }
 
 /* The screen built from `p` goes up, or the one before stays. */
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree */
 static esp_err_t render_parsed(parsed_t *p, lumilang_report_t *report)
 {
     esp_err_t err;
@@ -1477,6 +1520,7 @@ static esp_err_t render_parsed(parsed_t *p, lumilang_report_t *report)
 /* The retained document against a new state: patched in place where only
  * bound values moved, else rebuilt from the parsed tree, whose text is long
  * gone. A refused rebuild puts the previous state's screen back. @req DEV-3 */
+/* @cost O(fp x names + groups x shapes x ptx x instr) per patch; fp = patch entries, shapes <= 1024 per group, only moved shapes (#1665) */
 esp_err_t lumilang_patch_state(const char *state_json, lumilang_report_t *report)
 {
     if (!report) return ESP_ERR_INVALID_ARG;
@@ -1509,6 +1553,7 @@ esp_err_t lumilang_patch_state(const char *state_json, lumilang_report_t *report
  * state built again, with the device's own values read first. Deferred out
  * of the event that wrote it (lv_async_call), which may be on a widget this
  * deletes. @req UI-57 */
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as build_screen */
 static void local_rebuild(void *unused)
 {
     (void) unused;

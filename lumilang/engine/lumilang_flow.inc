@@ -7,6 +7,7 @@
 
 /* A point at `t` (0..1) of the way along the polyline BY LENGTH, so a kinked
  * path spaces its dots by distance and not by vertex. @req UI-36 */
+/* @cost O(pts) per call; pts <= 32 (LUMILANG_LINE_MAX_POINTS) */
 static void line_flow_point(const line_draw_t *ld, double t, lv_point_precise_t *out)
 {
     out->x = 0;
@@ -87,6 +88,7 @@ static uint8_t line_flow_shown(const line_draw_t *ld, double len, int32_t r)
 /* What a flow paints this frame, or false for a flow that paints nothing -
  * the shared preamble of the paint and of the animation's own invalidation,
  * so the two read the same geometry rather than two copies of it. */
+/* @cost O(pts) per frame; pts <= 32 */
 static bool line_flow_geom(const line_draw_t *ld, double *len, int32_t *r, uint8_t *n)
 {
     if (!ld->flow_active || ld->paired || ld->x->flow_loop_ms == 0 || ld->n < 2) return false;
@@ -108,6 +110,7 @@ static double line_flow_at(const line_draw_t *ld, uint32_t phase_ms, uint8_t i, 
  * strongly, or false for a disc that is not on the path yet. THE ONE PLACE A
  * DISC IS PLACED - the paint fills what this returns and the animation marks
  * it, so the rectangle and the pixels cannot drift apart. @req UI-39 */
+/* @cost O(pts) per disc; pts <= 32 */
 static bool line_flow_disc(const line_draw_t *ld, double t, uint8_t j, double len,
                            int32_t r, lv_area_t *out, uint32_t *opa)
 {
@@ -128,6 +131,7 @@ static bool line_flow_disc(const line_draw_t *ld, double t, uint8_t j, double le
  * line's own coordinates. A superset of what the paint fills - a disc the
  * paint drops for being fully faded is still inside it - which is the side to
  * be wrong on. */
+/* @cost O(pts) per dot; pts <= 32; bounded: trail <= LUMILANG_FLOW_TRAIL discs */
 static bool line_flow_dot_rect(const line_draw_t *ld, uint32_t phase_ms, uint8_t i,
                                uint8_t n, double len, int32_t r, lv_area_t *out)
 {
@@ -143,6 +147,7 @@ static bool line_flow_dot_rect(const line_draw_t *ld, uint32_t phase_ms, uint8_t
     return any;
 }
 
+/* @cost O(dots x pts) per draw; dots <= 9 (LUMILANG_FLOW_DOT_MAX), pts <= 32; bounded: the trail loop is fixed */
 static void line_flow_draw(line_draw_t *ld, lv_layer_t *layer, const lv_area_t *area)
 {
     double len;
@@ -173,6 +178,7 @@ static void line_flow_draw(line_draw_t *ld, lv_layer_t *layer, const lv_area_t *
  * fraction of a percent that changed, so each dot marks only where it was
  * painted and where it is going. A line with no drawable flow keeps the
  * full invalidate. @req UI-36 @req UI-39 */
+/* @cost O(dots x pts) per frame; dots <= 9, pts <= 32 */
 static void line_flow_anim_exec_cb(void *var, int32_t v)
 {
     line_draw_t *ld = (line_draw_t *) var;

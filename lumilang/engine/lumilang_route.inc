@@ -42,6 +42,7 @@ static void route_registry_reset(void)
     s_rt = NULL;
 }
 
+/* @cost O(routes) per delete; routes = registered connector lines, a sorted linked list */
 static void route_unregister(line_draw_t *ld)
 {
     for (line_draw_t **at = &s_route_head; *at; at = &(*at)->x->r_next) {
@@ -64,6 +65,7 @@ static const char *route_id(const line_draw_t *ld)
 /* Insertion by id keeps the table in the order the router wants its input
  * (ascending id, ties by arrival), so its answer is a pure function of the
  * document and the layout. */
+/* @cost O(routes) per build; routes = registered connector lines, a sorted linked list */
 static bool route_register(line_draw_t *ld)
 {
     if (!s_rt && !(s_rt = lumilang_calloc(1, sizeof *s_rt))) return false;
@@ -77,6 +79,7 @@ static bool route_register(line_draw_t *ld)
     return true;
 }
 
+/* @cost O(widgets) per call; widgets on the screen (kusama 2301 nodes), a recursive search */
 static lv_obj_t *find_by_id(lv_obj_t *o, const char *id, unsigned len)
 {
     const char *mine = lv_obj_get_user_data(o);
@@ -92,6 +95,7 @@ static lv_obj_t *find_by_id(lv_obj_t *o, const char *id, unsigned len)
 /* An end that names nothing drops the whole route, once and loudly - the
  * checker refuses the document before it is sent, so this is the device's
  * own last word. */
+/* @cost O(widgets) per call; bounded: find_by_id runs once per end, then r_obj caches it */
 static lv_obj_t *route_anchor(line_draw_t *ld, int k)
 {
     if (!ld->x->r_obj[k]) {
@@ -123,6 +127,7 @@ static int32_t route_thickness(const line_draw_t *ld)
 
 /* One anchor per distinct element, so a node three routes meet at is one
  * rectangle with three ports spread along its side. */
+/* @cost O(anchors) per call; anchors <= LUMILANG_ROUTE_MAX_ANCHORS */
 static int anchor_index(lv_obj_t **objs, int *n, lv_obj_t *o)
 {
     for (int i = 0; i < *n; i++)
@@ -143,6 +148,7 @@ static int anchor_index(lv_obj_t **objs, int *n, lv_obj_t *o)
  * once per route refresh rather than per frame; the ranges left to split
  * live in an explicit stack because recursion's worst case is
  * LUMILANG_LINE_MAX_POINTS frames on the drawing task. @req UI-37 */
+/* @cost O(pts^2) per route; pts <= 32, Douglas-Peucker over a stack */
 static void route_simplify(line_draw_t *ld)
 {
     const uint8_t n = ld->n;
@@ -185,6 +191,7 @@ static void route_simplify(line_draw_t *ld)
     ld->n = w;
 }
 
+/* @cost O(pts^2) per route; pts <= 32 */
 static void route_take(line_draw_t *ld)
 {
     if (ld->x->r_slot < 0) { ld->n = 0; return; }
@@ -206,6 +213,7 @@ static void route_take(line_draw_t *ld)
 
 /* A line whose end names nothing drops out here: route_anchor() unregisters
  * it, so the table shifts down under the cursor and `i` does not advance. */
+/* @cost O(routes) per frame; routes = connector lines; bounded: each end resolves once (route_anchor) */
 static void route_gather(route_input_t *g)
 {
     line_draw_t *next = NULL;
@@ -235,6 +243,7 @@ static const char *route_short_id(int i)
     return id ? id : "?";
 }
 
+/* @cost O(findings) per refresh; findings = the router's findings */
 static void route_report(void)
 {
     for (int i = 0; i < s_rt->out.n_findings; i++) {
@@ -245,6 +254,7 @@ static void route_report(void)
     }
 }
 
+/* @cost O(routes x pts^2) per frame; routes = connector lines, pts <= 32; bounded: a fingerprint skips an unchanged layout */
 int lumilang_route_refresh(void)
 {
     if (!s_route_head || !s_rt) return 0;
@@ -271,6 +281,7 @@ int lumilang_route_refresh(void)
     return s_rt->n;
 }
 
+/* @cost O(n) per call; n <= cap, the caller's buffer */
 int lumilang_route_short(lumilang_route_short_t *out, int cap)
 {
     if (!s_rt) return 0;

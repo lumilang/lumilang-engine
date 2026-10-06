@@ -39,6 +39,7 @@ static bool lumiexpr_is_alpha(char c)
 static bool lumiexpr_is_alnum(char c) { return lumiexpr_is_digit(c) || lumiexpr_is_alpha(c); }
 /* A name's end: letters, digits, `_`, and a `.` before a letter, which joins
  * a component's scoped name (UI-58). */
+/* @cost O(len) per call; len <= 200 (an expression's source) */
 static const char *lumiexpr_name_end(const char *p, const char *end)
 {
     while (p < end && (lumiexpr_is_alnum(*p) || (*p == '.' && p + 1 < end && lumiexpr_is_alpha(p[1])))) p++;
@@ -52,6 +53,7 @@ static bool lumiexpr_is_space(char c)
 /* Manual digit accumulation, the same shape mm_of() (lumilang_layout.inc)
  * already uses - a span from the source string, never NUL-terminated, so
  * strtod() is not an option without a copy this file has no buffer for. */
+/* @cost O(len) per call; len <= 200 (an expression's source) */
 static double lumiexpr_accum(const char *start, const char *stop)
 {
     double whole = 0, frac = 0, scale = 1;
@@ -90,6 +92,7 @@ typedef struct {
     uint8_t           depth;   /* lumiexpr_parse_ternary() calls in flight */
 } lumiexpr_parser_t;
 
+/* @cost O(len) per call; len <= 200 (an expression's source) */
 static void lumiexpr_skip_ws(lumiexpr_parser_t *ps)
 {
     while (ps->p < ps->end && lumiexpr_is_space(*ps->p)) ps->p++;
@@ -98,6 +101,7 @@ static void lumiexpr_skip_ws(lumiexpr_parser_t *ps)
 /* Skips whitespace and returns the char now at ps->p without consuming it -
  * '\0' at end of input. Every caller that matches this char is responsible
  * for its own `ps->p++`. */
+/* @cost O(len) per call; len <= 200 (an expression's source) */
 static char lumiexpr_peek(lumiexpr_parser_t *ps)
 {
     lumiexpr_skip_ws(ps);
@@ -178,6 +182,7 @@ static bool lumiexpr_number_suffix(lumiexpr_parser_t *ps, uint8_t *op_out)
     return true;
 }
 
+/* @cost O(len) per call; len <= 200 (an expression's source) */
 static bool lumiexpr_parse_number(lumiexpr_parser_t *ps)
 {
     const char *start = ps->p;
@@ -237,6 +242,7 @@ static const lumiexpr_func_t *lumiexpr_find_func(const char *name, unsigned len)
 }
 
 /* `ps->p` is at the '(' of a call to the already-matched function `f`. */
+/* @cost O(len) per compile; len <= 200; bounded: the arguments and their whitespace share one cursor */
 static bool lumiexpr_parse_call(lumiexpr_parser_t *ps, const lumiexpr_func_t *f)
 {
     ps->p++;   /* '(' */
@@ -267,6 +273,7 @@ static bool lumiexpr_parse_call(lumiexpr_parser_t *ps, const lumiexpr_func_t *f)
 /* Find-or-add a named binding in the compiled expression's own table, and
  * emit a reference to it - the dedup means "gap+gap" (naming `gap` twice)
  * costs one table slot, not two. */
+/* @cost O(xnames) per call; xnames <= 8 (LUMIEXPR_MAX_NAMES) */
 static bool lumiexpr_intern_name(lumiexpr_parser_t *ps, const char *start, unsigned len)
 {
     if (len >= LUMIEXPR_NAME_LEN) {
@@ -287,6 +294,7 @@ static bool lumiexpr_intern_name(lumiexpr_parser_t *ps, const char *start, unsig
     return lumiexpr_emit_var(ps, idx);
 }
 
+/* @cost O(len) per call; len <= 200 */
 static bool lumiexpr_parse_ident(lumiexpr_parser_t *ps)
 {
     const char *start = ps->p;
@@ -311,6 +319,7 @@ static bool lumiexpr_parse_ident(lumiexpr_parser_t *ps)
     return lumiexpr_intern_name(ps, start, len);
 }
 
+/* @cost O(len) per call; len <= 200 */
 static bool lumiexpr_parse_primary(lumiexpr_parser_t *ps)
 {
     char c = lumiexpr_peek(ps);
@@ -348,6 +357,7 @@ static const lumiexpr_infix_t LUMIEXPR_INFIX[] = {
     { "+", 1, LUMIEXPR_OP_ADD, 3 }, { "-", 1, LUMIEXPR_OP_SUB, 3 }, { "<", 1, LUMIEXPR_OP_LT, 2 }, { ">", 1, LUMIEXPR_OP_GT, 2 },
 };
 
+/* @cost O(len) per call; len <= 200; bounded: the infix table is fixed */
 static const lumiexpr_infix_t *lumiexpr_match_infix(lumiexpr_parser_t *ps)
 {
     lumiexpr_skip_ws(ps);
@@ -359,6 +369,7 @@ static const lumiexpr_infix_t *lumiexpr_match_infix(lumiexpr_parser_t *ps)
 }
 
 /* Prefix signs, then a primary: a loop, so `- - - x` costs no stack; `-` emits NEG after its operand. */
+/* @cost O(len) per call; len <= 200; bounded: signs and operand share one cursor */
 static bool lumiexpr_parse_unary(lumiexpr_parser_t *ps)
 {
     unsigned negs = 0;
@@ -370,6 +381,7 @@ static bool lumiexpr_parse_unary(lumiexpr_parser_t *ps)
 
 /* Every binary level at once, by operator precedence: the pending operators rise strictly in `prec`, so at most
  * four wait. The same postfix the four-level recursive descent wrote, with no recursion. */
+/* @cost O(len) per compile; len <= 200; bounded: operands and the operator stack (<= 8) share one cursor */
 static bool lumiexpr_parse_binary(lumiexpr_parser_t *ps)
 {
     const lumiexpr_infix_t *wait[4];
@@ -389,6 +401,7 @@ static bool lumiexpr_parse_binary(lumiexpr_parser_t *ps)
 /* The one recursion: a parenthesis, a call's argument and a ternary's middle each nest one level, refused past
  * LUMIEXPR_MAX_DEPTH (DEV-21). Right-associative by a loop: `a?b:c?d:e` is `a?b:(c?d:e)`, emitting both TERNARYs
  * last. Both branches always evaluate (straight-line ops, lumilang_expr.h); each is pure arithmetic. */
+/* @cost O(len) per compile; len <= 200; bounded: one cursor over the source */
 static bool lumiexpr_parse_ternary(lumiexpr_parser_t *ps)
 {
     if (++ps->depth > LUMIEXPR_MAX_DEPTH) {
@@ -424,6 +437,7 @@ static uint16_t s_lumiexpr_name_cap, s_lumiexpr_names_live;
 static lumiexpr_name_t *lumiexpr_name_at(uint16_t id) { return s_lumiexpr_names[id]; }
 
 /* `name`'s id, one reference taken; false with no memory. */
+/* @cost O(names) per compile; names = distinct expression names live (turntable 18) */
 static bool lumiexpr_name_take(const char *name, uint16_t *id)
 {
     size_t len = strlen(name);
@@ -508,6 +522,7 @@ static lumiexpr_tmpl_t *lumiexpr_tmpl_of(const lumiexpr_instr_t *instr)
 
 /* The template holding `code`/`bytes` (its last `n_names` 16-bit words ids it holds a reference to each), made or
  * shared; NULL when there is no memory. A shared one keeps its own references, so the caller's are dropped. */
+/* @cost O(tmpls) per compile; tmpls = distinct compiled expressions live, a linked list (turntable <= 1033); bounded: the name loop runs once, on the match */
 static lumiexpr_tmpl_t *lumiexpr_tmpl_intern(const void *code, size_t bytes, uint8_t n_names, uint8_t n_lit)
 {
     const uint16_t *ids = (const uint16_t *) ((const char *) code + bytes) - n_names;
@@ -526,6 +541,7 @@ static lumiexpr_tmpl_t *lumiexpr_tmpl_intern(const void *code, size_t bytes, uin
     return t;
 }
 
+/* @cost O(tmpls) per release; tmpls = distinct compiled expressions live, a linked list */
 static void lumiexpr_tmpl_release(const lumiexpr_instr_t *instr)
 {
     if (!instr) return;
@@ -540,6 +556,7 @@ static void lumiexpr_tmpl_release(const lumiexpr_instr_t *instr)
 }
 
 /* `src` parsed into `scratch`: LUMIEXPR_OK, or why not. Touches nothing shared. */
+/* @cost O(len) per compile; len <= 200 */
 static lumiexpr_err_t lumiexpr_parse_src(const char *src, size_t len, lumiexpr_scratch_t *scratch)
 {
     lumiexpr_parser_t ps = { .p = src, .end = src + len, .out = scratch, .err = LUMIEXPR_OK };
@@ -555,6 +572,7 @@ static lumiexpr_err_t lumiexpr_parse_src(const char *src, size_t len, lumiexpr_s
 /* Parses into a fixed-size scratch, then keeps the code and names in a shared template and the literals in a
  * right-sized block of this expression's own (UI-44). `out` is `memset` to all-zero on every path, so it is always
  * safe to `lumiexpr_free()` regardless of the return value; a failure holds nothing. */
+/* @cost O(tmpls + names) per compile; tmpls <= 1033, names <= 18 on turntable; bounded: xnames <= 8 takes of O(names) each */
 static lumiexpr_err_t lumiexpr_compile_in(const char *src, size_t len, lumiexpr_t *out, lumiexpr_scratch_t *sc)
 {
     lumiexpr_err_t perr = lumiexpr_parse_src(src, len, sc);
@@ -586,6 +604,7 @@ static lumiexpr_err_t lumiexpr_compile_in(const char *src, size_t len, lumiexpr_
 
 /* The scratch is heap for the call: a compile can run at the bottom of a deep build on the LVGL task (DEV-21).
  * `out` is zeroed on every path, so it is always safe to `lumiexpr_free()`. */
+/* @cost O(tmpls + names) per compile; tmpls <= 1033, names <= 18 on turntable */
 lumiexpr_err_t lumiexpr_compile(const char *src, size_t len, lumiexpr_t *out)
 {
     memset(out, 0, sizeof(*out));
@@ -622,6 +641,7 @@ static void lumiexpr_lit_inline(lumiexpr_t *e, float *room)
     e->lit_inline = true;
 }
 
+/* @cost O(tmpls) per free; tmpls <= 1033 on turntable */
 void lumiexpr_free(lumiexpr_t *e)
 {
     if (!e) return;
@@ -807,6 +827,7 @@ static double fx_hypot(double x, double y)
  * expression is read against its parent's content box. @req UI-55 */
 static double s_lumiexpr_pct_full = 1.0;
 
+/* @cost O(instr) per call; instr <= 64 (LUMIEXPR_MAX_INSTR) */
 static bool lumiexpr_has_pct(const lumiexpr_t *e)
 {
     for (uint8_t k = 0; k < e->n_instr; k++)
@@ -980,6 +1001,7 @@ static double lumiexpr_clamp(double x, double lo, double hi)
 }
 
 /* `memo`: the UI task's own evaluation, which may use the trig memo. */
+/* @cost O(instr) per eval; instr <= 64 (LUMIEXPR_MAX_INSTR) */
 static double lumiexpr_run(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tick, lumiexpr_lookup_fn lookup, void *user,
                         bool memo)
 {
@@ -1033,6 +1055,7 @@ static double lumiexpr_run(const lumiexpr_t *e, int32_t i, int32_t total, uint32
 
 /* Whether `e` is the same number on every read: bare numbers, operators, `?:`, clamp and the pure
  * functions. A name, `i`/`total`, `tick`, `rand`, and an `mm` or `%` literal (dpi, box) are not. */
+/* @cost O(instr) per call; instr <= 64 */
 bool lumiexpr_is_const(const lumiexpr_t *e)
 {
     if (!e->valid || e->n_names || e->uses_tick) return false;
@@ -1049,11 +1072,13 @@ bool lumiexpr_is_const(const lumiexpr_t *e)
     return true;
 }
 
+/* @cost O(instr) per eval; instr <= 64 */
 double lumiexpr_eval(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tick, lumiexpr_lookup_fn lookup, void *user)
 {
     return lumiexpr_run(e, i, total, tick, lookup, user, true);
 }
 
+/* @cost O(len) per call; len <= 200 */
 bool lumiexpr_constant(const char *src, size_t len, double *v)
 {
     lumiexpr_scratch_t *sc = calloc(1, sizeof *sc);   /* heap, as lumiexpr_compile()'s */

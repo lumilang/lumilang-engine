@@ -19,6 +19,7 @@ static inline int class_key_index(int key)
 /* The most specific ACTIVE size class's patch of the key, else the
  * declaration's own value. A later class wins, so the walk is last-down.
  * @req UI-19 */
+/* @cost O(1) per lookup; bounded: N_CLASSES 6 fixed */
 static lumiv_t patched_in(const ctx_t *c, lumiv_t obj, lumiv_t when, int key)
 {
     if (lumiv_ok(when)) {
@@ -51,6 +52,7 @@ static bool is_cond_ref(lumiv_t ref)
 /* Flatten one `class` entry onto `out`, in application order: last named wins. A
  * style name stays a by-name lookup, because the document invents it.
  * @req UI-8 @req UI-19 */
+/* @cost O(1) per call; bounded: class_get indexed */
 static void flatten_ref(ctx_t *c, lumiv_t ref, uint16_t *out, int *n, int depth)
 {
     if (depth > LUMILANG_NODE_CLASSES) return;   /* a condition nested past reason */
@@ -81,6 +83,7 @@ static void flatten_ref(ctx_t *c, lumiv_t ref, uint16_t *out, int *n, int depth)
 
 /* The branch each condition in `ref` takes, in flatten_ref()'s order and as it records them in `cls_picks`, a bit each
  * under a leading 1: two equal answers flatten to the same classes. 0 past 15 conditions. @req UI-59 */
+/* @cost O(texts + instr) per call; as truthy */
 static uint16_t picks_of(ctx_t *c, lumiv_t ref, uint16_t sig, int depth)
 {
     if (!sig || depth > LUMILANG_NODE_CLASSES) return sig;
@@ -128,6 +131,7 @@ static uint32_t class_key_mask(const ctx_t *c, lumiv_t st)
 
 /* count_ignored_styles() fills the cache at the top of the render. A document
  * with more classes than it holds recomputes: slower, never wrong. */
+/* @cost O(masks) per call; masks = cached class-key masks */
 static uint32_t class_keys_cached(ctx_t *c, lumiv_t st)
 {
     for (int i = 0; i < c->n_masks; i++)
@@ -140,6 +144,7 @@ static uint32_t s_class_resolves;   /* test-only: lumilang_class_debug_count() *
 /* ONE resolution read by both halves: two walks of the same `class` could disagree
  * about which branch a condition picked, and a node painted by one class and
  * sized by another is a failure no check here would name. @req UI-19 */
+/* @cost O(cls) per call; cls <= 8 a node's classes (LUMILANG_NODE_CLASSES); bounded: class_get is indexed */
 static void resolve_node_classes(ctx_t *c, lumiv_t node)
 {
     int32_t inst = (c->in_repeat ? c->repeat_i : -1) + ((int32_t) node.s << 8);   /* per scope, UI-58 */
@@ -212,6 +217,7 @@ static lumiv_t patched_node(const ctx_t *c, lumiv_t node, int key)
 /* SPEC.md section 5's four levels: the node's `when` patch, its own value, then
  * each class it names - `when` then value - from the LAST name in `class` back.
  * Only the eighteen class keys reach the class walk. @req UI-19 */
+/* @cost O(1) per lookup; bounded: a node's classes <= 8 and class_get indexed (#1682) */
 static lumiv_t P(ctx_t *c, lumiv_t node, int key)
 {
     lumiv_t v = patched_node(c, node, key);
@@ -233,6 +239,7 @@ static lumiv_t P(ctx_t *c, lumiv_t node, int key)
  * naming an entry of the enclosing repeat's `binding` reads its array at `i`.
  * WHERE THE TWO DOCUMENTS MEET: every lookup returns a node of the STATE.
  * @req DEV-3 @req UI-51 */
+/* @cost O(keys) per call; keys = a state object's names (turntable 22) */
 static lumiv_t bound(const ctx_t *c, lumiv_t v)
 {
     if (!lumiv_is_obj(v)) return v;
@@ -255,6 +262,7 @@ static lumiv_t bound(const ctx_t *c, lumiv_t v)
 }
 
 /* A flag's value: a `$` binding or an `expr`, then its comparison if it has one. */
+/* @cost O(texts + instr) per eval; texts as expr_compiled, instr <= 64 */
 static bool truthy(const ctx_t *c, lumiv_t v)
 {
     if (lumiv_is_bool(v)) return lumiv_is_true(v);
@@ -281,6 +289,7 @@ static bool truthy(const ctx_t *c, lumiv_t v)
 }
 
 /* Whether an `expr` binding reads the state (or `tick`), so a patch must re-read it. */
+/* @cost O(texts + instr) per call; as truthy */
 static bool expr_reads(const ctx_t *c, lumiv_t v)
 {
     double r;
@@ -552,6 +561,7 @@ static void lumip_stop_recording(void)
 }
 
 /* Whether `v` is a `$` naming an entry of this build's repeat.binding. @req UI-51 */
+/* @cost O(keys) per call; keys <= 48 */
 static bool repeat_bound(const ctx_t *c, lumiv_t v)
 {
     if (lumiv_is_expr_binding(v)) return c->in_repeat;
@@ -563,6 +573,7 @@ static bool repeat_bound(const ctx_t *c, lumiv_t v)
 }
 
 /* A `$` naming the shapes group's `binding`, which bound() cannot return; a repeat's own name wins. @req UI-59 */
+/* @cost O(binds) per call; binds = a group's bindings (heatpump 10) */
 static bool bound_group(const ctx_t *c, lumiv_t v, double *out)
 {
     unsigned glen = 0;
@@ -630,6 +641,7 @@ static bool lumip_scoped(void)
 static void lumip_drop(lumip_entry_t *t, int n);
 
 /* The built screen keeps what it recorded and no slack; a refused recording keeps nothing. */
+/* @cost O(fp) per call; fp = patch entries (one per bound property) */
 static void lumip_fit(void)
 {
     if (s_lumip_unpatchable) {
@@ -684,6 +696,7 @@ static lumip_entry_t *lumip_add(ctx_t *c, lv_obj_t *o, lumiv_t binding, lumip_ki
 
 /* lumip_add() plus the bridge's seed for a bound value; an eased one snaps to
  * its slot, which does the easing. @req UI-28 @req UI-49 */
+/* @cost O(1) per call; bounded: ease slots <= 16 (LUMILANG_EASE_SLOTS) */
 static void lumip_add_value(ctx_t *c, lv_obj_t *o, lumiv_t val, lumip_kind_t k, int32_t v)
 {
     lumip_entry_t *e = lumip_add(c, o, val, k, false);
@@ -696,6 +709,7 @@ static void lumip_add_value(ctx_t *c, lv_obj_t *o, lumiv_t val, lumip_kind_t k, 
 }
 
 /* `motion: {"kind": "none"}` on a node: its bound value snaps from now on. */
+/* @cost O(fp) per call; fp = patch entries (one per bound property) */
 static void lumip_mark_snap(lv_obj_t *o)
 {
     for (int i = 0; i < s_n_fp; i++) {
