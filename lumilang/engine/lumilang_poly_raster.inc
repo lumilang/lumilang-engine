@@ -130,6 +130,7 @@ typedef struct {
     lv_area_t clip;
     lv_color_t color;
     uint16_t c16;     /* the colour as RGB565 */
+    lv_opa_t opa;     /* the shape's own `opacity`, over every pixel's coverage */
     int32_t bpp;
 } rast_target_t;
 
@@ -185,6 +186,7 @@ static void rast_span_888(uint8_t *p, int32_t n, lv_color_t c, lv_opa_t a, int32
 /* Pixels [x, x+n) of row y at one coverage `a`: a fill where it is whole. */
 static void rast_span(const rast_target_t *t, int32_t x, int32_t y, int32_t n, lv_opa_t a)
 {
+    if (t->opa < LV_OPA_MAX) a = LV_OPA_MIX2(a, t->opa);
     if (a <= LV_OPA_MIN || n <= 0) return;
     uint8_t *row = t->base + (size_t) (y - t->clip.y1) * t->stride + (size_t) (x - t->clip.x1) * t->bpp;
     if (t->bpp == 2) rast_span_565(row, n, t->c16, a, t->cf == LV_COLOR_FORMAT_RGB565_SWAPPED);
@@ -294,7 +296,8 @@ static void rast_flush_row(rast_row_t *r, const rast_target_t *t, int32_t y)
 }
 
 /* `pt` filled in `color`; `snap` marks edges a later polygon shares. False draws nothing: the caller falls back. */
-static bool rast_polygon(lv_layer_t *layer, const lv_point_precise_t *pt, uint8_t n, lv_color_t color, uint32_t snap)
+static bool rast_polygon(lv_layer_t *layer, const lv_point_precise_t *pt, uint8_t n, lv_color_t color, lv_opa_t opa,
+                         uint32_t snap)
 {
     lv_area_t box;
     line_pts_bounds(pt, n, &box);
@@ -304,6 +307,7 @@ static bool rast_polygon(lv_layer_t *layer, const lv_point_precise_t *pt, uint8_
     if (box.y2 < box.y1 || !line_area_clip(&on, &layer->_clip_area)) return true;   /* nothing of it in this pass */
     rast_target_t t;
     if (!rast_target(layer, &box, color, &t)) return false;
+    t.opa = opa;
     rast_row_t r = { .lo = t.clip.x1, .hi = t.clip.x2 };
     if (!rast_scratch(r.hi - r.lo + 1)) return false;
     r.acc = s_rast_acc;
@@ -330,9 +334,10 @@ static bool rast_polygon(lv_layer_t *layer, const lv_point_precise_t *pt, uint8_
 }
 #else
 /* lvmock has no layer buffer: every polygon takes UI-50's row fill there. */
-static bool rast_polygon(lv_layer_t *layer, const lv_point_precise_t *pt, uint8_t n, lv_color_t color, uint32_t snap)
+static bool rast_polygon(lv_layer_t *layer, const lv_point_precise_t *pt, uint8_t n, lv_color_t color, lv_opa_t opa,
+                         uint32_t snap)
 {
-    (void) layer; (void) pt; (void) n; (void) color; (void) snap;
+    (void) layer; (void) pt; (void) n; (void) color; (void) opa; (void) snap;
     return false;
 }
 

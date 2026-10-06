@@ -4,6 +4,7 @@
 # @req UI-50
 # @req UI-51
 # @req UI-93
+# @req UI-59
 # @req UI-41
 """Does a `line` node actually draw, and does its style reach the widget?
 
@@ -482,6 +483,30 @@ def test_seam(tmp):
         fail(f"two triangles sharing an edge let the background through {seam} px along it")
 
 
+
+def test_shape_opacity(tmp):
+    """A group's polygon and line draw at their class's `opacity`: inside, the pixel is a blend of the fill and what
+    lies beneath, not either. @req UI-59"""
+    styles = {"f": {"fill_color": "danger"}, "h": {"fill_color": "danger", "opacity": 50},
+              "s": {"stroke_color": "danger", "stroke_width": 12}, "sh": {"stroke_color": "danger", "stroke_width": 12, "opacity": 50}}
+    quad = [[20, 20], [80, 20], [80, 80], [20, 80]]
+    cases = {"opa_solid": shape("polygon", quad, "f"), "opa_half": shape("polygon", quad, "h"),
+             "opa_line": shape("line", [[10, 50], [90, 50]], "s"), "opa_line_half": shape("line", [[10, 50], [90, 50]], "sh")}
+    for name, node in cases.items():
+        d = shape_doc(group(node), styles=styles)
+        sendable(tmp, name, d)
+        if render(tmp, name, d) is None:
+            return
+    for whole, half in (("opa_solid", "opa_half"), ("opa_line", "opa_line_half")):
+        full = solid(tmp, whole)
+        w, _, rows = read_png(tmp / f"{half}-{SIZE}.png")
+        px = [tuple(r[i:i + 3]) for r in rows for i in range(0, w * 3, 3)]
+        bg = max(set(px), key=px.count)
+        part = sorted(set(px), key=px.count)[-2]
+        if part == full or not mixes(part, bg, full) or abs(sum(part) - (sum(bg) + sum(full)) / 2) > 30:
+            fail(f"{half}: drew {part}, not half way from {bg} to {full}: its `opacity` was not honoured")
+
+
 def test_polar(tmp):
     """{radius, angle} is measured from the box centre, 0 degrees at three
     o'clock and clockwise, and mixes with [x, y] and {x, y}. @req UI-50"""
@@ -742,6 +767,7 @@ def main():
         test_polygon(tmp)
         test_triangle(tmp)
         test_seam(tmp)
+        test_shape_opacity(tmp)
         test_polar(tmp)
         test_at(tmp)
         test_rotate(tmp)

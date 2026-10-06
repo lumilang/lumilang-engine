@@ -587,7 +587,7 @@ A meter's cells cost the pool one object rather than one each (`UI-59`):
 
 | | |
 |---|---|
-| Children | `box`, a filled rectangle painted by its class (background, gradient, border, radius, `opacity`); `polygon` and `line` with `points` and `rotate`; `repeat` of these, and of repeats one level deep (below). |
+| Children | `box`, a filled rectangle painted by its class (background, gradient, border, radius, `opacity`); `polygon` and `line` with `points` and `rotate`, filled and stroked at their class's `opacity`; `repeat` of these, and of repeats one level deep (below). |
 | Box | `at`, the child's centre in the group (default `[50, 50]`), and `width`/`height` in pixels, millimetres, `%` of the group or `fill`, also from a class, default 100%. Any of them may be a binding. |
 | Paint | Only through `class` and `style`, conditions included; `hidden` hides a child. |
 | `binding` | Named values computed once per update and read by name in every expression inside, a `$` or an `expr`, each with its own `ease`. A repeat's own `binding` name wins. |

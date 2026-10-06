@@ -42,7 +42,7 @@ typedef struct {
     uint8_t flags : 4, reads : 4;
     uint8_t i;
     union {
-        struct { uint16_t pts; int16_t width; uint8_t n; lv_color_t color, fill; uint8_t rep; float rot; } l;   /* packed `points` */
+        struct { uint16_t pts; uint8_t width, opa; uint8_t n; lv_color_t color, fill; uint8_t rep; float rot; } l;   /* packed `points` */
         struct { int16_t border_w, radius; lv_color_t bg, border; lv_opa_t bg_opa, border_opa, opa; uint8_t rep; } b;
     };
 } shape_st_t;
@@ -337,6 +337,7 @@ static shape_t *shape_load(const shapes_t *g, uint16_t k, shape_t *one, shape_ld
                                        .opa = t->b.opa, .border_w = t->b.border_w, .radius = t->b.radius };
         return one;
     }
+    one->paint.opa = t->l.opa;
     line_draw_t *ld = &b->ld;
     memset(b, 0, sizeof *b);
     ld->n = ld->n_alloc = t->l.n;
@@ -385,7 +386,8 @@ static void shape_keep(shape_st_t *s, const shape_t *sh, uint8_t rep)
     s->flags |= (uint8_t) ((ld->closed ? ST_CLOSED : 0) | (ld->stroke ? ST_STROKE : 0));
     s->l.rep = rep;
     s->l.pts = ld->packed_pts.h;
-    s->l.width = (int16_t) ld->width;
+    s->l.width = (uint8_t) ld->width;
+    s->l.opa = sh->paint.opa;
     s->l.n = ld->n;
     s->l.color = ld->color;
     s->l.fill = ld->fill_color;
@@ -397,7 +399,7 @@ static bool shape_recordable(const shape_t *sh)
 {
     if (sh->pts_dyn) return false;
     if (sh->ld) return sh->ld->packed && sh->ld->n >= 2 && !sh->ld->n_pt_expr && sh->ld->x == &line_ext_none
-                    && sh->ld->width >= INT16_MIN && sh->ld->width <= INT16_MAX;
+                    && sh->ld->width >= 0 && sh->ld->width <= UINT8_MAX;
     const shape_paint_t *p = &sh->paint;   /* a box: a class a condition swaps could bring a gradient, which no record holds */
     return !sh->paint_dyn && p->grad_dir == LV_GRAD_DIR_NONE && p->border_w >= INT16_MIN && p->border_w <= INT16_MAX
         && p->radius >= INT16_MIN && p->radius <= INT16_MAX;
@@ -426,7 +428,7 @@ static bool paint_differs(shape_paint_t a, const shape_paint_t *b)
 static bool shape_changed(const shape_t *was, const shape_t *sh, const ink_t *ink)
 {
     ink_t now = ink_of(sh->ld);
-    return was->hidden != sh->hidden || memcmp(&was->box, &sh->box, sizeof was->box)
+    return was->hidden != sh->hidden || memcmp(&was->box, &sh->box, sizeof was->box) || was->paint.opa != sh->paint.opa
         || (!sh->ld && paint_differs(was->paint, &sh->paint)) || memcmp(ink, &now, sizeof now);   /* a line paints its ink */
 }
 
@@ -974,8 +976,9 @@ static void shape_draw(const shape_t *sh, lv_layer_t *layer, const lv_area_t *cc
         shape_draw_box(layer, &sh->paint, &a);
         return;
     }
-    if (sh->ld->closed) line_fill(sh->ld, layer, &a, NULL, snap);
-    if (sh->ld->stroke) line_draw_segments(sh->ld, layer, &a, line_track_color(sh->ld), sh->ld->paired ? 2 : 1, NULL);
+    lv_opa_t opa = sh->paint.opa;   /* the class's `opacity`, on fill and stroke alike (#1658) */
+    if (sh->ld->closed) line_fill(sh->ld, layer, &a, NULL, opa, snap);
+    if (sh->ld->stroke) line_draw_segments(sh->ld, layer, &a, line_track_color(sh->ld), opa, sh->ld->paired ? 2 : 1, NULL);
 }
 
 /* ------------------------------------------------------- shared edges --- */
@@ -1105,7 +1108,7 @@ static void snap_note(shapes_t *g, const lv_area_t *cc, shared_edges_t *t, uint1
         shape_t one;
         shape_ld_t b;
         shape_t *sh = shape_poly_n(g, k) ? shape_in(g, k, &one, &b, cc, &clip) : NULL;
-        if (!sh || !sh->ld || !sh->ld->closed) continue;
+        if (!sh || !sh->ld || !sh->ld->closed || sh->paint.opa < LV_OPA_MAX) continue;   /* a translucent edge stays soft */
         g->snap[k] = used | (uint32_t) sh->ld->n << 24;
         for (uint8_t i = 0; i < sh->ld->n; i++) {
             uint16_t e = edge_slot(t, shape_pt(sh, i), shape_pt(sh, i + 1));
