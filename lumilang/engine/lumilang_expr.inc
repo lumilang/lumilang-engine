@@ -19,11 +19,14 @@ enum {
     LUMIEXPR_OP_VAR_NAMED,
     LUMIEXPR_OP_ADD, LUMIEXPR_OP_SUB, LUMIEXPR_OP_MUL, LUMIEXPR_OP_DIV, LUMIEXPR_OP_MOD,
     LUMIEXPR_OP_EQ, LUMIEXPR_OP_NE, LUMIEXPR_OP_LT, LUMIEXPR_OP_GT, LUMIEXPR_OP_LE, LUMIEXPR_OP_GE,
-    LUMIEXPR_OP_MIN, LUMIEXPR_OP_MAX, LUMIEXPR_OP_POW,                      /* binary range */
+    LUMIEXPR_OP_MIN, LUMIEXPR_OP_MAX, LUMIEXPR_OP_POW,
+    LUMIEXPR_OP_ATAN2, LUMIEXPR_OP_HYPOT, LUMIEXPR_OP_WRAP,                 /* binary range */
     LUMIEXPR_OP_NEG, LUMIEXPR_OP_COS, LUMIEXPR_OP_SIN, LUMIEXPR_OP_FLOOR, LUMIEXPR_OP_CEIL,
-    LUMIEXPR_OP_ROUND, LUMIEXPR_OP_ABS, LUMIEXPR_OP_RAND,                   /* unary range */
+    LUMIEXPR_OP_ROUND, LUMIEXPR_OP_ABS, LUMIEXPR_OP_SQRT, LUMIEXPR_OP_SIGN, LUMIEXPR_OP_LOG10,
+    LUMIEXPR_OP_RAND,                                                 /* unary range */
     LUMIEXPR_OP_TERNARY,
     LUMIEXPR_OP_CLAMP,
+    LUMIEXPR_OP_MAP,
 };
 
 /* ------------------------------------------------------- tokenizing ----- */
@@ -211,6 +214,13 @@ static const lumiexpr_func_t LUMIEXPR_FUNCS[] = {
     { "abs",   LUMIEXPR_OP_ABS,   1 },
     { "pow",   LUMIEXPR_OP_POW,   2 },
     { "rand",  LUMIEXPR_OP_RAND,  1 },
+    { "atan2", LUMIEXPR_OP_ATAN2, 2 },
+    { "hypot", LUMIEXPR_OP_HYPOT, 2 },
+    { "sqrt",  LUMIEXPR_OP_SQRT,  1 },
+    { "sign",  LUMIEXPR_OP_SIGN,  1 },
+    { "wrap",  LUMIEXPR_OP_WRAP,  2 },
+    { "map",   LUMIEXPR_OP_MAP,   5 },
+    { "log10", LUMIEXPR_OP_LOG10, 1 },
 };
 #define LUMIEXPR_N_FUNCS (sizeof(LUMIEXPR_FUNCS) / sizeof(LUMIEXPR_FUNCS[0]))
 
@@ -283,7 +293,7 @@ static bool lumiexpr_parse_ident(lumiexpr_parser_t *ps)
     if (lumiexpr_peek(ps) == '(') {
         const lumiexpr_func_t *f = lumiexpr_find_func(start, len);
         if (!f) {
-            ps->err = LUMIEXPR_E_SYNTAX;   /* not one of the eleven known functions */
+            ps->err = LUMIEXPR_E_SYNTAX;   /* not in LUMIEXPR_FUNCS */
             return false;
         }
         return lumiexpr_parse_call(ps, f);
@@ -724,17 +734,38 @@ static double lumiexpr_binop_cmp(uint8_t op, double a, double b)
     }
 }
 
+/* `x` mod `n` in [0, n); 0 for `n <= 0`, as `%` by zero is. */
+static double lumiexpr_wrap(double x, double n)
+{
+    if (!(n > 0.0)) return 0.0;
+    double r = fmod(x, n);
+    if (r < 0.0) r += n;
+    return r < n ? r : 0.0;   /* a tiny negative `r` plus `n` can round up to `n` */
+}
+
+/* The binary functions, MIN onward in the enum. */
+static double lumiexpr_binop_fn(uint8_t op, double a, double b)
+{
+    switch (op) {
+    case LUMIEXPR_OP_MIN:   return (a < b) ? a : b;
+    case LUMIEXPR_OP_MAX:   return (a > b) ? a : b;
+    case LUMIEXPR_OP_POW:   return pow(a, b);
+    /* `+ 0.0` turns a -0 into +0, so the half-turn reads 180, never -180. */
+    case LUMIEXPR_OP_ATAN2: return (a == 0.0 && b == 0.0) ? 0.0 : atan2(a + 0.0, b) * (180.0 / LUMIEXPR_PI);
+    case LUMIEXPR_OP_HYPOT: return hypot(a, b);
+    default:             return lumiexpr_wrap(a, b);   /* LUMIEXPR_OP_WRAP */
+    }
+}
+
 static double lumiexpr_binop(uint8_t op, double a, double b)
 {
+    if (op >= LUMIEXPR_OP_MIN) return lumiexpr_binop_fn(op, a, b);
     switch (op) {
     case LUMIEXPR_OP_ADD: return a + b;
     case LUMIEXPR_OP_SUB: return a - b;
     case LUMIEXPR_OP_MUL: return a * b;
     case LUMIEXPR_OP_DIV: return (b != 0.0) ? a / b : 0.0;
     case LUMIEXPR_OP_MOD: return (b != 0.0) ? fmod(a, b) : 0.0;
-    case LUMIEXPR_OP_MIN: return (a < b) ? a : b;
-    case LUMIEXPR_OP_MAX: return (a > b) ? a : b;
-    case LUMIEXPR_OP_POW: return pow(a, b);
     default:           return lumiexpr_binop_cmp(op, a, b);   /* EQ..GE */
     }
 }
@@ -749,6 +780,10 @@ static double lumiexpr_unop(uint8_t op, double a)
     case LUMIEXPR_OP_CEIL:  return ceil(a);
     case LUMIEXPR_OP_ROUND: return floor(a + 0.5);
     case LUMIEXPR_OP_ABS:   return fabs(a);
+    /* Out of the domain a stated 0, never NaN or -inf (UI-42). */
+    case LUMIEXPR_OP_SQRT:  return a > 0.0 ? sqrt(a) : 0.0;
+    case LUMIEXPR_OP_SIGN:  return (a > 0.0) - (a < 0.0);
+    case LUMIEXPR_OP_LOG10: return a > 0.0 ? log10(a) : 0.0;
     default:             return lumiexpr_rand01(a);   /* LUMIEXPR_OP_RAND */
     }
 }
@@ -768,11 +803,11 @@ static double lumiexpr_named_value(const lumiexpr_t *e, uint8_t name_idx,
  * so lumiexpr_eval() itself dispatches on a plain small-int switch instead of
  * a chain of compound range comparisons. Order-dependent on the enum's own
  * declaration order: a new opcode MUST be added inside its group's range,
- * never after CLAMP - this cascade does not re-check a lower bound, so a
+ * never after MAP - this cascade does not re-check a lower bound, so a
  * misplaced one is silently reclassified rather than a compile error. */
 typedef enum {
     LUMIEXPR_KIND_LIT, LUMIEXPR_KIND_VAR, LUMIEXPR_KIND_NAMED,
-    LUMIEXPR_KIND_BINOP, LUMIEXPR_KIND_UNOP, LUMIEXPR_KIND_TERNARY, LUMIEXPR_KIND_CLAMP,
+    LUMIEXPR_KIND_BINOP, LUMIEXPR_KIND_UNOP, LUMIEXPR_KIND_TERNARY, LUMIEXPR_KIND_CLAMP, LUMIEXPR_KIND_MAP,
 } lumiexpr_kind_t;
 
 static lumiexpr_kind_t lumiexpr_op_kind(uint8_t op)
@@ -780,9 +815,10 @@ static lumiexpr_kind_t lumiexpr_op_kind(uint8_t op)
     if (op <= LUMIEXPR_OP_LIT_PCT) return LUMIEXPR_KIND_LIT;
     if (op <= LUMIEXPR_OP_VAR_TICK) return LUMIEXPR_KIND_VAR;
     if (op == LUMIEXPR_OP_VAR_NAMED) return LUMIEXPR_KIND_NAMED;
-    if (op <= LUMIEXPR_OP_POW) return LUMIEXPR_KIND_BINOP;
+    if (op <= LUMIEXPR_OP_WRAP) return LUMIEXPR_KIND_BINOP;
     if (op <= LUMIEXPR_OP_RAND) return LUMIEXPR_KIND_UNOP;
-    return (op == LUMIEXPR_OP_TERNARY) ? LUMIEXPR_KIND_TERNARY : LUMIEXPR_KIND_CLAMP;
+    if (op == LUMIEXPR_OP_TERNARY) return LUMIEXPR_KIND_TERNARY;
+    return (op == LUMIEXPR_OP_CLAMP) ? LUMIEXPR_KIND_CLAMP : LUMIEXPR_KIND_MAP;
 }
 
 /* `x` clamped to `[lo, hi]`; `lo > hi` clamps to `lo` first, then `hi`,
@@ -833,6 +869,12 @@ double lumiexpr_eval(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tic
         case LUMIEXPR_KIND_CLAMP: {
             double hi = stack[--sp], lo = stack[--sp], x = stack[--sp];
             stack[sp++] = lumiexpr_clamp(x, lo, hi);
+            break;
+        }
+        case LUMIEXPR_KIND_MAP: {   /* c + (x-a)*(d-c)/(b-a), unclamped; `/` by zero is 0, so a == b gives c */
+            sp -= 5;
+            const double *v = &stack[sp];
+            stack[sp++] = v[1] == v[2] ? v[3] : v[3] + (v[0] - v[1]) * (v[4] - v[3]) / (v[2] - v[1]);
             break;
         }
         }

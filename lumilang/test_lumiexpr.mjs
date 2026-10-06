@@ -17,7 +17,8 @@ const kinds = (p) => new Set(p.map(fc.label));
 /* The strings panel/test/test_lumilang_expr.c's fixture_parity() compiles. @req UI-42 */
 const PARITY = [["1", 1], ["1+2", 3], ["1+2*3", 5], ["i % 5 == 0 ? 100 : 1", 8],
   ["clamp(cos(i*360/total)*0.5+0.5,0,1)", 13], ["rand(i)", 2], ["-5mm", 2], ["a+b+c+d", 7],
-  ["i % 5 == 0 ? clamp(cos(i * 360 / total) * 0.5 + 0.5, 0, 1) : 0", 20]];
+  ["i % 5 == 0 ? clamp(cos(i * 360 / total) * 0.5 + 0.5, 0, 1) : 0", 20],
+  ["clamp(map(level, 0, 100, 0, 1), 0, 1)", 9], ["wrap(atan2(ty, tx) - beam, 360)", 7]];
 /* points_expr_desugar()'s (lumilang_line_expr.inc) text and count. @req UI-43 */
 const POINTS_PARITY = [["8vw", "(8*vw)", 3], ["20vh", "(20*vh)", 3], ["10mm", "(10*mm)", 3],
   ["30%", "(30*pct)", 3], ["level + vw", "level + vw", 3], ["vh*(100 - level)", "vh*(100 - level)", 5],
@@ -67,6 +68,10 @@ function testExpr() {
   for (const name of Object.keys(EXPR_RULE_NAMES).filter((n) => !EXPR_CONTEXTS.bound.repeat.includes(n))) {
     if (!hKinds(name, true).has("schema")) fail(`'${name}' stays refused inside a repeat`);
   }
+  // lumilang_expr.inc's LUMIEXPR_FUNCS rows, name and arity, are this table. @req UI-42
+  const inc = fs.readFileSync(`${ROOT}/panel/main/lumilang_expr.inc`, "utf8");
+  const cFuncs = Object.fromEntries([...inc.matchAll(/\{\s*"(\w+)",\s*LUMIEXPR_OP_\w+,\s*(\d+)\s*\}/g)].map((m) => [m[1], Number(m[2])]));
+  if (JSON.stringify(cFuncs) !== JSON.stringify(EXPR_FUNCS)) fail(`LUMIEXPR_FUNCS ${JSON.stringify(cFuncs)} (lumilang_expr.inc) and EXPR_FUNCS ${JSON.stringify(EXPR_FUNCS)} differ`);
   for (const [name, arity] of Object.entries(EXPR_FUNCS)) {
     if (EXPR_FUNC_DOCS[name]?.params.length !== arity) fail(`EXPR_FUNC_DOCS.${name} names ${EXPR_FUNC_DOCS[name]?.params.length} parameter(s), the function takes ${arity}`);
   }

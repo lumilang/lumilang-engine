@@ -7,8 +7,8 @@ Every shape is one `shapes` group. A percentage box is not square on a
 rectangular panel, so every point is written in units of the box's shorter
 side (`min(vh,vw)`, a points-only unit) around its centre: round on any panel,
 portrait included. Blips come as bearing and range arrays (an HA template turns
-LD2450 x/y, a Bermuda distance or a flight's lat/lon into them), because the
-expression grammar has no atan2 to do it on the panel.
+LD2450 x/y, a Bermuda distance or a flight's lat/lon into them): one shape for
+every source, though `atan2(y, x)` and `hypot(x, y)` would read an x/y sensor here.
 """
 import sys
 from pathlib import Path
@@ -19,7 +19,7 @@ from _instrument import M, inline_single_use, polar, ring  # noqa: E402
 
 R = 46                    # the scope's radius, in those units
 DEG_MS = 0.09             # beam speed: 360 degrees in 4 s
-BEAM = f"tick * {DEG_MS}"  # the beam's compass bearing, unbounded; `% 360` where a phase is needed
+BEAM = f"tick * {DEG_MS}"  # the beam's compass bearing, unbounded; `wrap(x, 360)` where a phase is needed
 N_TRAIL = 12              # trail wedges behind the beam
 TRAIL_W = 4               # each wedge's width in degrees
 N_BLIPS = 8
@@ -48,7 +48,7 @@ def build_doc():
                   "class": {"expr": "i < 2", "then": "trail0", "else": {
                       "expr": "i < 5", "then": "trail1", "else": {"expr": "i < 8", "then": "trail2", "else": "trail3"}}}}]}
     beam = {"type": "line", "class": "beam", "points": [[50, 50], polar(R, -90)], "rotate": {"expr": BEAM}}
-    age = f"(({BEAM} - b) % 360 + 360) % 360"   # degrees since the beam last passed this blip
+    age = f"wrap({BEAM} - b, 360)"   # degrees since the beam last passed this blip
     blips = {"_doc": "A diamond per target; it flares as the beam passes, then dims for the rest of the turn.",
              "type": "repeat", "count": N_BLIPS,
              "binding": {"b": {"$": "tgt_brg"}, "r": {"$": "tgt_rng", "ease": "follow"}},

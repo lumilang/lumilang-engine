@@ -20,9 +20,11 @@ extern "C" {
 #endif
 
 /* Grammar: `+ - * / %`, `== != < > <= >=`, a right-associative `? :` at
- * the lowest precedence with mod/comparison beneath it, `cos`/`sin` in
- * degrees, `min`/`max`/`clamp`/`floor`/`ceil`/`round`/`abs`/`pow`, and a
- * deterministic `rand(seed)`. A numeric literal may carry this schema's
+ * the lowest precedence with mod/comparison beneath it, `cos`/`sin`/`atan2` in
+ * degrees, `min`/`max`/`clamp`/`floor`/`ceil`/`round`/`abs`/`pow`/`hypot`/
+ * `sqrt`/`sign`/`wrap`/`map`/`log10`, and a deterministic
+ * `rand(seed)`. Out of a function's domain the result is a stated finite number
+ * (UI-42), never NaN or infinity. A numeric literal may carry this schema's
  * `mm`/`%` size suffixes: `mm` resolves via `mm_to_px()` at eval time;
  * `%` becomes a plain fraction. See the PR description for the
  * unit-literal rationale. */

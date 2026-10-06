@@ -1062,8 +1062,14 @@ that box when it resizes; `%` inside a function is refused (`UI-55`):
 ```
 
 A small arithmetic grammar (`+ - * / %`, comparisons, `? :`,
-`min`/`max`/`clamp`/`floor`/`ceil`/`round`/`abs`/`pow`, `cos`/`sin` in
-degrees) re-evaluates it whenever a name it reads changes. A bare word
+`min`/`max`/`clamp`/`floor`/`ceil`/`round`/`abs`/`pow`, `cos`/`sin`/`atan2`
+in degrees, `hypot`/`sqrt`/`sign`/`wrap`/`map`/`log10`) re-evaluates it
+whenever a name it reads changes. Out of its domain a function gives a
+stated number, never NaN or infinity: `sqrt`/`log10` of 0 or less and
+`atan2(0, 0)` are 0. `atan2(y, x)` is the angle `cos`/`sin` take,
+in (-180, 180]. `wrap(x, n)` is `x` mod `n` in [0, `n`), 0 when `n` is 0 or
+less. `map(x, a, b, c, d)` moves `x` linearly from [`a`, `b`] to [`c`, `d`]
+unclamped (wrap it in `clamp`), and is `c` when `a` equals `b`. A bare word
 inside the expression is the same state-key binding the `$` form makes,
 usable in arithmetic; the reserved pair `i`/`total` is refused everywhere
 except under a `repeat` node — see below. An expression nests at most 8 deep (a
