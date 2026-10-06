@@ -249,14 +249,36 @@ static void area_join(lv_area_t *a, const lv_area_t *b)
     a->y2 = LV_MAX(a->y2, b->y2);
 }
 
+/* cos and sin of a turn in degrees, kept by its bits: most shapes turn by 0 or by last frame's angle. @req UI-42 */
+typedef struct { uint32_t t[2]; double c, s; } rot_memo_t;
+static rot_memo_t s_rot_memo[8];
+static uint32_t s_rot_runs;   /* test-only: libm cos/sin pairs computed, lumilang_line_debug_rot_runs() */
+
+static void line_turn(double turn, double *cr, double *sr)
+{
+    *cr = 1.0, *sr = 0.0;
+    if (turn == 0.0) return;   /* an empty entry's key is a zero turn, so a zero turn never reaches the table */
+    uint32_t w[2];
+    memcpy(w, &turn, sizeof w);
+    rot_memo_t *m = &s_rot_memo[((w[0] ^ w[1]) * 2654435761u) >> 29];
+    if (m->t[0] != w[0] || m->t[1] != w[1]) {
+        const double rad = LUMIEXPR_PI / 180.0;
+        *m = (rot_memo_t) { { w[0], w[1] }, cos(turn * rad), sin(turn * rad) };
+        s_rot_runs++;
+    }
+    *cr = m->c, *sr = m->s;
+}
+
+uint32_t lumilang_line_debug_rot_runs(void) { return s_rot_runs; }
+
 /* pt[] from src[]: a polar point measured from the box centre, then every
  * point turned by `rot` about it, in pixels so a turn is rigid in any box.
  * True if a pixel moved. @req UI-50 */
 static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
 {
     const double rad = LUMIEXPR_PI / 180.0;
-    double turn = (double) ld->rot + ld->spin;
-    double cr = cos(turn * rad), sr = sin(turn * rad), cx = w / 2.0, cy = h / 2.0;
+    double cr, sr, cx = w / 2.0, cy = h / 2.0;
+    line_turn((double) ld->rot + ld->spin, &cr, &sr);
     const float *src = line_src(ld);
     bool moved = false;
     for (int k = 0; k < ld->n; k++) {

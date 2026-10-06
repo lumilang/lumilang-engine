@@ -86,6 +86,9 @@ int lumilang_expr_pool_debug_count(void);
 uint16_t lumilang_expr_pool_debug_refcount(const char *src, unsigned len);
 /* Test-only: compiled-expression templates and names alive now, every document's and the pool's (UI-44). */
 void lumilang_expr_debug_counts(int *templates, int *names);
+/* Test-only: trig results the evaluator computed rather than recalled, and a shape's turns likewise. */
+uint32_t lumilang_expr_debug_trig_runs(void);
+uint32_t lumilang_line_debug_rot_runs(void);
 
 /* Test-only: how many times a shape or an `at` box has been laid out since
  * boot - one per change of its size, never more (UI-50, UI-51). */

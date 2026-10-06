@@ -898,9 +898,29 @@ static double lumiexpr_trig(uint8_t op, double a)
     }
 }
 
-static double lumiexpr_unop(uint8_t op, double a)
+/* Recent trig results by function and operand bits; the key is the whole input, so never stale. @req UI-42 */
+#define FX_MEMO_BITS 4
+typedef struct { uint32_t a[2]; double v; uint8_t op; } fx_memo_t;
+_Static_assert(sizeof(double) == 2 * sizeof(uint32_t), "the memo keys a double's two words");
+static fx_memo_t s_fx_memo[1u << FX_MEMO_BITS];
+static uint32_t s_fx_trig_runs;   /* test-only: trig results computed, lumilang_expr_debug_trig_runs() */
+
+static double lumiexpr_trig_memo(uint8_t op, double a)
 {
-    if (op >= LUMIEXPR_OP_COS && op <= LUMIEXPR_OP_ACOS) return lumiexpr_trig(op, a);
+    uint32_t w[2];
+    memcpy(w, &a, sizeof w);
+    fx_memo_t *m = &s_fx_memo[((w[0] ^ w[1] ^ op) * 2654435761u) >> (32 - FX_MEMO_BITS)];
+    if (m->op == op && m->a[0] == w[0] && m->a[1] == w[1]) return m->v;   /* op 0 is no function: an empty entry */
+    s_fx_trig_runs++;
+    *m = (fx_memo_t) { { w[0], w[1] }, lumiexpr_trig(op, a), op };
+    return m->v;
+}
+
+uint32_t lumilang_expr_debug_trig_runs(void) { return s_fx_trig_runs; }
+
+static double lumiexpr_unop(uint8_t op, double a, bool memo)
+{
+    if (op >= LUMIEXPR_OP_COS && op <= LUMIEXPR_OP_ACOS) return memo ? lumiexpr_trig_memo(op, a) : lumiexpr_trig(op, a);
     switch (op) {
     case LUMIEXPR_OP_NEG:   return -a;
     case LUMIEXPR_OP_FLOOR: return floor(a);
@@ -958,8 +978,9 @@ static double lumiexpr_clamp(double x, double lo, double hi)
     return x;
 }
 
-double lumiexpr_eval(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tick,
-                  lumiexpr_lookup_fn lookup, void *user)
+/* `memo`: the UI task's own evaluation, which may use the trig memo. */
+static double lumiexpr_run(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tick, lumiexpr_lookup_fn lookup, void *user,
+                        bool memo)
 {
     if (!e || !e->valid) return 0.0;
     const float *lit = e->lit;
@@ -985,7 +1006,7 @@ double lumiexpr_eval(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tic
         }
         case LUMIEXPR_KIND_UNOP: {
             double a = stack[--sp];
-            stack[sp++] = lumiexpr_unop(op, a);
+            stack[sp++] = lumiexpr_unop(op, a, memo);
             break;
         }
         case LUMIEXPR_KIND_TERNARY: {
@@ -1027,13 +1048,18 @@ bool lumiexpr_is_const(const lumiexpr_t *e)
     return true;
 }
 
+double lumiexpr_eval(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tick, lumiexpr_lookup_fn lookup, void *user)
+{
+    return lumiexpr_run(e, i, total, tick, lookup, user, true);
+}
+
 bool lumiexpr_constant(const char *src, size_t len, double *v)
 {
     lumiexpr_scratch_t *sc = calloc(1, sizeof *sc);   /* heap, as lumiexpr_compile()'s */
     bool is = sc && lumiexpr_parse_src(src, len, sc) == LUMIEXPR_OK && !sc->n_names;
     lumiexpr_t e = { .valid = true, .uses_tick = is && sc->uses_tick, .lit_inline = true, .n_instr = is ? sc->n_instr : 0,
                   .instr = is ? sc->instr : NULL, .lit = is ? sc->lit : NULL };   /* the scratch's own: no template, no name */
-    if ((is = is && lumiexpr_is_const(&e))) *v = lumiexpr_eval(&e, 0, 0, 0, NULL, NULL);
+    if ((is = is && lumiexpr_is_const(&e))) *v = lumiexpr_run(&e, 0, 0, 0, NULL, NULL, false);   /* the MQTT task folds: no memo */
     free(sc);
     return is;
 }
