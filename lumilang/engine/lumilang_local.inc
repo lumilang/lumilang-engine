@@ -115,6 +115,7 @@ static bool local_put(const char *key, unsigned klen, const char *lit, bool held
         }
         memcpy(l->key, key, klen);
         l->key[klen] = '\0';
+        l->val[0] = '\0';   /* a reused slot still holds a dropped key's value: an equal write would mark nothing moved */
         l->server = server_sig(l->key);
     }
     if (strcmp(l->val, lit)) local_moved(key, klen);
