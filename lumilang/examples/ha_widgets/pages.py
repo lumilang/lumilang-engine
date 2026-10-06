@@ -284,12 +284,20 @@ PAGES = {
     }, None),
 }
 
-# the picker the effects card's rows open, over the page: a tap outside closes it; the alert an automation raises
+# the picker the effects card's rows open, over the page: a tap outside closes it; the alert an automation raises.
+# A layer's root paints its own ground: the panel's sheet is transparent. A component's root takes no inline style.
+GROUND = {"background_color": "bg"}
+
+
+def grounded(node):
+    return {"type": "col", "width": "fill", "align": "start", "style": GROUND, "children": [node]}
+
+
 LAYERS = {"ha_widgets_effects": [{
     "id": "picker", "anchor": "center", "dismiss": "tap_outside", "hidden": {"$": "pick.open", "eq": 0},
-    "on": {"dismiss": {"set": {"pick.open": 0}, "emit": "pick.dismiss"}}, "root": {"type": "ha.picker", "id": "pick"}}],
+    "on": {"dismiss": {"set": {"pick.open": 0}, "emit": "pick.dismiss"}}, "root": grounded({"type": "ha.picker", "id": "pick"})}],
     "ha_widgets_header": [{"id": "notice", "anchor": "center", "dismiss": "button", "hidden": {"$": "alert.up", "eq": 0},
-                           "root": {"type": "ha.alert", "id": "alert"}}]}
+                           "root": grounded({"type": "ha.alert", "id": "alert"})}]}
 
 def more_sheets(rows):
     """A demo sheet per tile whose head opens `more`: shown while `<id>.more`, every key on it."""
@@ -306,8 +314,8 @@ def more_sheets(rows):
                     "on": {"tap": f"{node_id}.{k}"}} for k in keys]
         out.append({"id": f"{node_id}_more", "anchor": "center", "dismiss": "tap_outside",
                     "hidden": {"$": f"{node_id}.more", "eq": 0}, "on": {"dismiss": {"set": {f"{node_id}.more": 0}}},
-                    "root": {"type": "col", "gap": "2mm", "padding": "2mm", "children": [
-                        {"type": "label", "text": title}, *buttons]}})
+                    "root": grounded({"type": "col", "width": "hug", "gap": "2mm", "padding": "2mm", "children": [
+                        {"type": "label", "text": title}, *buttons]})})
     return out
 
 

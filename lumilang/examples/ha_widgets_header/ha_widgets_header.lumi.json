@@ -79,7 +79,13 @@
       "anchor": "center",
       "dismiss": "button",
       "hidden": { "$": "alert.up", "eq": 0 },
-      "root": { "type": "ha.alert", "id": "alert" }
+      "root": {
+        "type": "col",
+        "width": "fill",
+        "align": "start",
+        "style": { "background_color": "bg" },
+        "children": [{ "type": "ha.alert", "id": "alert" }]
+      }
     }
   ]
 }

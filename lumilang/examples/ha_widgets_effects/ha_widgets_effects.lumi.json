@@ -18,7 +18,13 @@
       "dismiss": "tap_outside",
       "hidden": { "$": "pick.open", "eq": 0 },
       "on": { "dismiss": { "set": { "pick.open": 0 }, "emit": "pick.dismiss" } },
-      "root": { "type": "ha.picker", "id": "pick" }
+      "root": {
+        "type": "col",
+        "width": "fill",
+        "align": "start",
+        "style": { "background_color": "bg" },
+        "children": [{ "type": "ha.picker", "id": "pick" }]
+      }
     }
   ]
 }

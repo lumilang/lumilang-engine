@@ -107,30 +107,39 @@
       "on": { "dismiss": { "set": { "robot.more": 0 } } },
       "root": {
         "type": "col",
-        "gap": "2mm",
-        "padding": "2mm",
+        "width": "fill",
+        "align": "start",
+        "style": { "background_color": "bg" },
         "children": [
-          { "type": "label", "text": "Robot" },
           {
-            "type": "button",
-            "id": "robot_all_start_pause",
-            "text": "start pause",
-            "height": "7mm",
-            "on": { "tap": "robot.start_pause" }
-          },
-          {
-            "type": "button",
-            "id": "robot_all_stop",
-            "text": "stop",
-            "height": "7mm",
-            "on": { "tap": "robot.stop" }
-          },
-          {
-            "type": "button",
-            "id": "robot_all_dock",
-            "text": "dock",
-            "height": "7mm",
-            "on": { "tap": "robot.dock" }
+            "type": "col",
+            "width": "hug",
+            "gap": "2mm",
+            "padding": "2mm",
+            "children": [
+              { "type": "label", "text": "Robot" },
+              {
+                "type": "button",
+                "id": "robot_all_start_pause",
+                "text": "start pause",
+                "height": "7mm",
+                "on": { "tap": "robot.start_pause" }
+              },
+              {
+                "type": "button",
+                "id": "robot_all_stop",
+                "text": "stop",
+                "height": "7mm",
+                "on": { "tap": "robot.stop" }
+              },
+              {
+                "type": "button",
+                "id": "robot_all_dock",
+                "text": "dock",
+                "height": "7mm",
+                "on": { "tap": "robot.dock" }
+              }
+            ]
           }
         ]
       }
@@ -143,30 +152,39 @@
       "on": { "dismiss": { "set": { "gate.more": 0 } } },
       "root": {
         "type": "col",
-        "gap": "2mm",
-        "padding": "2mm",
+        "width": "fill",
+        "align": "start",
+        "style": { "background_color": "bg" },
         "children": [
-          { "type": "label", "text": "Gate" },
           {
-            "type": "button",
-            "id": "gate_all_open",
-            "text": "open",
-            "height": "7mm",
-            "on": { "tap": "gate.open" }
-          },
-          {
-            "type": "button",
-            "id": "gate_all_stop",
-            "text": "stop",
-            "height": "7mm",
-            "on": { "tap": "gate.stop" }
-          },
-          {
-            "type": "button",
-            "id": "gate_all_close",
-            "text": "close",
-            "height": "7mm",
-            "on": { "tap": "gate.close" }
+            "type": "col",
+            "width": "hug",
+            "gap": "2mm",
+            "padding": "2mm",
+            "children": [
+              { "type": "label", "text": "Gate" },
+              {
+                "type": "button",
+                "id": "gate_all_open",
+                "text": "open",
+                "height": "7mm",
+                "on": { "tap": "gate.open" }
+              },
+              {
+                "type": "button",
+                "id": "gate_all_stop",
+                "text": "stop",
+                "height": "7mm",
+                "on": { "tap": "gate.stop" }
+              },
+              {
+                "type": "button",
+                "id": "gate_all_close",
+                "text": "close",
+                "height": "7mm",
+                "on": { "tap": "gate.close" }
+              }
+            ]
           }
         ]
       }

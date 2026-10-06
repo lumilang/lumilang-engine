@@ -14,7 +14,7 @@
     { "id": "sheet", "anchor": "bottom", "dismiss": "tap_outside",
       "hidden": { "$": "sheet_open", "eq": 0 },
       "on": { "dismiss": { "emit": "sheet.close" } },
-      "root": { "type": "col", "width": "fill", "height": "hug", "padding": "2mm", "gap": "2mm",
+      "root": { "type": "col", "width": "fill", "height": "hug", "padding": "2mm", "gap": "2mm", "style": { "background_color": "surface_1", "border_radius": "2mm" },
         "children": [
           { "type": "label", "class": "title", "text": "A bottom sheet" },
           { "type": "label", "class": "muted", "text": "tap outside to dismiss" },
@@ -22,7 +22,7 @@
         ] } },
     { "id": "confirm", "anchor": "center", "dismiss": "button",
       "hidden": { "$": "confirm_open", "eq": 0 },
-      "root": { "type": "col", "width": "fill", "height": "hug", "padding": "2mm", "gap": "2mm",
+      "root": { "type": "col", "width": "fill", "height": "hug", "padding": "2mm", "gap": "2mm", "style": { "background_color": "surface_1", "border_radius": "2mm" },
         "children": [
           { "type": "label", "class": "title", "text": "Really?" },
           { "type": "row", "width": "fill", "gap": "2mm", "children": [

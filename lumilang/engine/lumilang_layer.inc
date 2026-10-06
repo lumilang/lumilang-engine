@@ -100,6 +100,8 @@ static lv_obj_t *layer_sheet(ctx_t *c, lv_obj_t *hold, int anchor, const char *l
 {
     lv_obj_t *sheet = batch_rearm(lv_obj_create(hold));
     style_ground(sheet);
+    /* Paints nothing: the layer's root carries its own fill, radius and edge. */
+    lv_obj_set_style_bg_opa(sheet, LV_OPA_TRANSP, LV_PART_MAIN);
     /* Clickable, unlike every other container: a press on the sheet's padding
      * must stop AT the sheet, not fall through to the scrim and dismiss it. */
     lv_obj_add_flag(sheet, LV_OBJ_FLAG_CLICKABLE);

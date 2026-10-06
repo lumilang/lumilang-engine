@@ -1869,10 +1869,10 @@ Overlays — a confirmation, a bottom sheet — without coordinates:
   { "id": "sheet", "anchor": "bottom", "dismiss": "tap_outside",
     "hidden": { "$": "sheet_open", "eq": 0 },
     "on": { "dismiss": { "emit": "sheet.close" } },
-    "root": { "type": "col", "children": [ ... ] } },
+    "root": { "type": "col", "class": "card", "children": [ ... ] } },
   { "id": "confirm", "anchor": "center", "dismiss": "button",
     "hidden": { "$": "asking", "eq": 0 },
-    "root": { "type": "col", "children": [ ..., { "type": "button", "text": "Delete",
+    "root": { "type": "col", "class": "card", "children": [ ..., { "type": "button", "text": "Delete",
               "on": { "tap": { "emit": "confirm.yes" } } } ] } }
 ]
 ```
@@ -1887,8 +1887,10 @@ A layer is built on the display's top layer over a clickable **scrim**: it is
 modal, a press outside the sheet stops at the scrim, and the app beneath is
 untouched. Layers stack in document order (at most `max_layers`, 4), later on
 top. The sheet is clickable too, so a press on its padding stays in the
-sheet. `dismiss: none` is for a state the app must resolve — a pairing code —
-and traps nobody: the system gestures (§12) work over every layer, and a
+sheet. The sheet paints nothing: the `root` carries the layer's fill, radius
+and edge, so a root with no `background_color` sits straight on the scrim.
+`dismiss: none` is for a state the app must resolve — a pairing code — and
+traps nobody: the system gestures (§12) work over every layer, and a
 modal cannot stop `back` or `home`.
 
 The tree dump names `<id>`, `<id>.scrim` and `<id>.sheet`, so `uicheck`
