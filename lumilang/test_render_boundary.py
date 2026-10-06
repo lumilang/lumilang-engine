@@ -247,6 +247,7 @@ PORT = [
     "panel/main/board.h",
     "panel/main/board_qemu.c",
     "panel/main/panel_display.c",
+    "panel/main/epd_frame.h",   # panel_display.c's e-paper buffer layout, split out for its host test
     "panel/main/panel_gesture.h",
     "panel/main/lvhook/lv_assert_hook.c",
     "panel/main/lvhook/lv_assert_hook.h",
@@ -395,6 +396,8 @@ BENCHMARK = [
     "panel/test/lvglcmp/arm_raw.c",
     # Measures nothing, but by the same argument: LVGL as patched (panel/main/patches/lvgl/) is its subject.
     "panel/test/test_lvgl_patches.c",
+    # LVGL's own I1 draw buffer, palette first, is its subject (HW-23).
+    "panel/test/test_epd_frame.c",
     # LVGL's own invalidation and refresh are what it counts (UI-92).
     "plugin/host/render/host_inval.inc",
 ]
