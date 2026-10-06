@@ -1,5 +1,6 @@
 #pragma once
-/* The drag gesture: bound nodes follow the finger with no round trip and the server hears the snapped value on release. A part of lumilang.c. @req UI-57
+/* The drag gesture: bound nodes follow the finger with no round trip and the server hears the snapped value on release;
+ * `start: press` tracks it from touch-down, `pressed` flags the touch, `release` keeps or puts back. A part of lumilang.c. @req UI-57 @req UI-91
  * @lumilang-cap drag */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
@@ -15,19 +16,35 @@ typedef struct {
     int8_t      lock;       /* the one linear axis a 1-D drag reads, else -1 */
     bool        relative, claimed, live, dead;   /* dead: the last sample gave no anchor: pressed, or in the centre */
     bool        centred;    /* the unclaimed finger was in the dead zone: the claim re-anchors, the press no longer counts */
+    bool        early;      /* `start: press`: the parts write from touch-down; the slop decides only the scroll hand-off */
+    bool        wrote;      /* the press drew something: putting it back needs a repaint */
+    uint8_t     release;    /* DRAG_KEEP .. DRAG_FLING */
+    int32_t     fling_ms;   /* the fling's length */
+    bool        spring_back, flinging;   /* a sweep in flight: puts the press's values back / reports where it lands */
+    bool        has_rest[2], crossed;
+    int8_t      thr_part, thr_side;   /* the part with a threshold, else -1; the side the press began on */
+    double      rest[2], threshold, cur[2];   /* cur: where a release sweep stands */
+    uint32_t    hist_ms[4];   /* the last moves, for a fling's speed */
+    float       hist[4][2];
+    uint8_t     hist_n;
     int32_t     slop;       /* px the finger travels before the press is the drag's */
     drag_axis_t axis[2];
     const char *key[2];
     char        keys[2][LUMILANG_LOCAL_KEY];   /* `key`, composed in `fs` when it has a prefix @req UI-58 */
-    double      v[2], v0[2], to[2];   /* the release sweep runs v0 to `to` */
+    double      v[2], v0[2], to[2], from_press[2];   /* the release sweep runs v0 to `to` */
     double      run[2];   /* v unclamped: a finger past an end comes back across what it overran */
     char        before[2][LUMILANG_LOCAL_VAL];   /* a local value the press replaced, "" none */
+    char        flag[LUMILANG_LOCAL_KEY], flag_before[LUMILANG_LOCAL_VAL];   /* `pressed`, composed, "" none; and what it replaced */
+    char        past[LUMILANG_LOCAL_KEY], past_before[LUMILANG_LOCAL_VAL];   /* `past`, the same */
+    bool        past_on;
     float       prev[4];             /* the last sample's coordinates, by DRAG_X..DRAG_RADIUS */
     int32_t     px0, py0, py_prev;   /* px: where the press began; the finger's last height */
     uint32_t    emitted_ms;
     double      emitted[2];
 } drag_live_t;
 static drag_live_t s_drag;
+static void drag_put_back(const char *key, const char *before);
+enum { DRAG_KEEP, DRAG_RESTORE, DRAG_CLEAR, DRAG_SPRING, DRAG_FLING };
 
 static lv_obj_t *drag_obj(void) { return s_drag.obj; }
 /* A press on tap-only `tap` over `target`'s drawn area: `tap`'s press events reach `target`'s drag as a container's child's reach
@@ -60,7 +77,7 @@ static void drag_state(bool on)
 /* Whether the finger is in a polar drag's centre dead zone. */
 static bool drag_in_centre(float r)
 {
-    return s_drag.axis[0].kind >= DRAG_ANGLE && r < s_drag.axis[0].min_radius;
+    return s_drag.n && s_drag.axis[0].kind >= DRAG_ANGLE && r < s_drag.axis[0].min_radius;
 }
 
 static double num_or(lumiv_t v, double d)
@@ -115,8 +132,40 @@ static drag_box_t drag_area_of(lv_obj_t *o)
     return drag_area((drag_box_t) { c.x1, c.y1, c.x2, c.y2 }, (drag_box_t) { b.x1, b.y1, b.x2, b.y2 });
 }
 
+/* A flag key composed in its scope into `out`, "" when absent or too long. */
+static void drag_key_of(lumiv_t v, char *out, size_t cap)
+{
+    unsigned len = 0;
+    const char *p = lumiv_is_str(v) ? lumiv_span(v, &len) : NULL;
+    if (!p || !set_key(v.s, p, len, out, cap)) out[0] = '\0';
+}
+
+/* A part's `rest` and `threshold` (UI-91), part `k`. */
+static void drag_part_ends(lumiv_t part, int k)
+{
+    lumiv_t rest = lumiv_get(part, LUMIK_REST), thr = lumiv_get(part, LUMIK_THRESHOLD);
+    s_drag.has_rest[k] = lumiv_is_num(rest);
+    s_drag.rest[k] = num_or(rest, 0.0);
+    if (lumiv_is_num(thr) && s_drag.thr_part < 0) {
+        s_drag.thr_part = (int8_t) k;
+        s_drag.threshold = lumiv_dbl(thr);
+    }
+}
+
+/* How a press starts and ends: `start`, `release` and the `pressed` key, composed in its scope. @req UI-91 */
+static void drag_ends(lumiv_t cfg)
+{
+    lumiv_t start = lumiv_get(cfg, LUMIK_START), release = lumiv_get(cfg, LUMIK_RELEASE), flag = lumiv_get(cfg, LUMIK_PRESSED);
+    s_drag.early = lumiv_is_str(start) && lumiv_vocab(start) == LUMIVV_PRESS;
+    int r = lumiv_is_str(release) ? lumiv_vocab(release) : -1;
+    s_drag.release = r == LUMIVV_RESTORE ? DRAG_RESTORE : r == LUMIVV_CLEAR ? DRAG_CLEAR
+                   : r == LUMIVV_SPRING ? DRAG_SPRING : r == LUMIVV_FLING ? DRAG_FLING : DRAG_KEEP;
+    drag_key_of(flag, s_drag.flag, sizeof s_drag.flag);
+    drag_key_of(lumiv_get(cfg, LUMIK_PAST), s_drag.past, sizeof s_drag.past);
+}
+
 /* The node's drag parts, up to two, in s_drag, their lengths read against
- * `o`'s content box; false when it has none. */
+ * `o`'s content box, and how it starts and ends; false when it has no part and no `pressed`. */
 static bool drag_config(lumiv_t node, lv_obj_t *o)
 {
     static const struct { int key; unsigned char kind; } PARTS[] = {
@@ -129,6 +178,7 @@ static bool drag_config(lumiv_t node, lv_obj_t *o)
     double inner, outer;
     drag_ring(cfg, LV_MIN(w, h) / 100.0, &inner, &outer);
     s_drag.n = 0;
+    s_drag.thr_part = -1;
     for (size_t i = 0; i < sizeof PARTS / sizeof PARTS[0] && s_drag.n < 2; i++) {
         lumiv_t part = lumiv_get(cfg, PARTS[i].key);
         lumiv_t set = lumiv_get(part, LUMIK_SET);
@@ -144,11 +194,13 @@ static bool drag_config(lumiv_t node, lv_obj_t *o)
             continue;
         }
         s_drag.key[s_drag.n] = s_drag.keys[s_drag.n];
+        drag_part_ends(part, s_drag.n);
         s_drag.n++;
     }
     s_drag.lock = s_drag.n == 1 && s_drag.axis[0].kind <= DRAG_Y ? (int8_t) s_drag.axis[0].kind : -1;
     s_drag.slop = length_of(NULL, lumiv_get(cfg, LUMIK_SLOP), LUMIK_SLOP, "drag", mm_to_px(2.0));
-    return s_drag.n > 0;
+    drag_ends(cfg);
+    return s_drag.n > 0 || s_drag.flag[0];
 }
 
 /* Whether this class draws motion: one that does not tracks nothing live. */
@@ -225,6 +277,66 @@ static void drag_anchor(const drag_pt_t *f)
     s_drag.py_prev = f->py;
 }
 
+/* A move's values and time, the last four kept for a fling's speed. */
+static void drag_history(void)
+{
+    if (s_drag.hist_n == 4) {
+        memmove(s_drag.hist_ms, s_drag.hist_ms + 1, 3 * sizeof s_drag.hist_ms[0]);
+        memmove(s_drag.hist, s_drag.hist + 1, 3 * sizeof s_drag.hist[0]);
+        s_drag.hist_n = 3;
+    }
+    s_drag.hist_ms[s_drag.hist_n] = lv_tick_get();
+    for (int k = 0; k < s_drag.n; k++) s_drag.hist[s_drag.hist_n][k] = (float) s_drag.run[k];
+    s_drag.hist_n++;
+}
+
+/* Part `k`'s speed over the moves of the last 100 ms, value units a millisecond; 0 for a finger that stopped. */
+static double drag_speed(int k)
+{
+    if (s_drag.hist_n < 2) return 0.0;
+    uint8_t last = s_drag.hist_n - 1, i = 0;
+    while (i < last && s_drag.hist_ms[last] - s_drag.hist_ms[i] > 100) i++;
+    uint32_t dt = s_drag.hist_ms[last] - s_drag.hist_ms[i];
+    return dt ? (s_drag.hist[last][k] - s_drag.hist[i][k]) / dt : 0.0;
+}
+
+/* `past`: 1 while the threshold part is past it, back to what it was otherwise. */
+static void drag_past(bool on)
+{
+    if (!s_drag.past[0] || on == s_drag.past_on) return;
+    s_drag.past_on = on;
+    unsigned len = (unsigned) strlen(s_drag.past);
+    if (!on) {
+        drag_put_back(s_drag.past, s_drag.past_before);
+        return;
+    }
+    local_t *l = local_find(s_drag.past, len);
+    snprintf(s_drag.past_before, sizeof s_drag.past_before, "%s", l ? l->val : "");
+    local_put(s_drag.past, len, "1", true);
+}
+
+/* `on.threshold`, once a gesture: a `set` written, and an `emit` reporting it, or the verb alone `from` the part's key. */
+static void drag_threshold_fire(void)
+{
+    lumiv_t node = drag_node();
+    lumiv_t act = lumiv_get(lumiv_get(node, LUMIK_ON), LUMIK_THRESHOLD);
+    lumiv_t set = lumiv_is_obj(act) ? lumiv_get(act, LUMIK_SET) : lumiv_none();
+    if (lumiv_is_obj(set)) set_write(set.h, s_drag.fs);
+    const char *verb = drag_verb(node, LUMIK_THRESHOLD);
+    if (verb && !(lumiv_is_obj(set) && set_reported(set.h, s_drag.fs, verb))) lumiev_report(verb, s_drag.key[s_drag.thr_part], NULL);
+}
+
+/* The threshold part passing its threshold from the press's side fires once; `past` follows it both ways. @req UI-91 */
+static void drag_crossing(void)
+{
+    if (s_drag.thr_part < 0) return;
+    bool past = (s_drag.v[s_drag.thr_part] - s_drag.threshold) * s_drag.thr_side >= 0.0;
+    drag_past(past);
+    if (!past || s_drag.crossed) return;
+    s_drag.crossed = true;
+    drag_threshold_fire();
+}
+
 /* A move: every part follows the finger; `on.drag` at most every 250 ms. */
 static void drag_track(void)
 {
@@ -237,6 +349,8 @@ static void drag_track(void)
         s_drag.v[k] = v;
     }
     drag_anchor(&f);
+    drag_history();
+    drag_crossing();
     if (!s_drag.live) return;
     if (s_drag_probe) s_drag_probe(false, false);
     drag_write(true);
@@ -263,36 +377,74 @@ static void drag_part_start(int k, const ctx_t *c)
     snprintf(s_drag.before[k], sizeof s_drag.before[k], "%s", l ? l->val : "");
     bool found = false;
     double v = ctx_or_binding_lookup(c, c->fs, s_drag.key[k], len, &found);
-    s_drag.v[k] = s_drag.v0[k] = s_drag.run[k] = s_drag.emitted[k] = drag_keep(a, found ? v : a->min);
+    s_drag.v[k] = s_drag.v0[k] = s_drag.run[k] = s_drag.emitted[k] = s_drag.from_press[k] = drag_keep(a, found ? v : a->min);
     local_put_num(s_drag.key[k], s_drag.v[k], true);
 }
 
 /* An eased release: the value sweeps from where the finger left it to the
  * step, the short way round a wrapping part. */
+static void drag_landed(void);
+static void drag_fling_cb(void *var, int32_t t);
+
 static void drag_ease_cb(void *var, int32_t p)
 {
     (void) var;
     for (int k = 0; k < s_drag.n; k++) {
         const drag_axis_t *a = &s_drag.axis[k];
         double v = s_drag.v0[k] + (s_drag.to[k] - s_drag.v0[k]) * p / 1024.0;
-        local_put_num(s_drag.key[k], drag_keep(a, v), false);
+        s_drag.cur[k] = drag_keep(a, v);
+        local_put_num(s_drag.key[k], s_drag.cur[k], false);
+    }
+    if (p >= 1024) drag_landed();
+    local_repaint(true, true);
+}
+
+/* A fling `t` ms after the lift, on its friction decay; the last frame lands on the step. @req UI-91 */
+static void drag_fling_cb(void *var, int32_t t)
+{
+    if (t >= s_drag.fling_ms) {
+        drag_ease_cb(var, 1024);
+        return;
+    }
+    for (int k = 0; k < s_drag.n; k++) {
+        s_drag.cur[k] = drag_keep(&s_drag.axis[k], drag_fling_at((float) s_drag.v0[k], (float) s_drag.to[k], (float) t, (float) s_drag.fling_ms));
+        local_put_num(s_drag.key[k], s_drag.cur[k], false);
     }
     local_repaint(true, true);
+}
+
+/* A spring that went back to the press's values puts the local ones back; a fling reports where it rests. @req UI-91 */
+static void drag_landed(void)
+{
+    for (int k = 0; k < s_drag.n && s_drag.spring_back; k++)   /* a part with a `rest` keeps it */
+        if (!s_drag.has_rest[k]) drag_put_back(s_drag.key[k], s_drag.before[k]);
+    if (s_drag.flinging) {
+        const char *verb = drag_verb(drag_node(), LUMIK_DRAG_END);
+        for (int k = 0; k < s_drag.n; k++) {
+            double v = drag_snap(&s_drag.axis[k], s_drag.cur[k]);
+            local_put_num(s_drag.key[k], v, false);
+            drag_report(verb, s_drag.key[k], v);
+        }
+    }
+    s_drag.spring_back = s_drag.flinging = false;
 }
 
 /* Ends a release sweep where it stands. */
 static void drag_stop(void)
 {
     lv_anim_delete(&s_drag_anim_var, drag_ease_cb);
+    lv_anim_delete(&s_drag_anim_var, drag_fling_cb);
 }
 
-/* A new press ends a release sweep still running: its targets land first. */
+/* A new press ends a release sweep still running: its targets land first; a fling stops where it stands. */
 static void drag_settle(void)
 {
-    if (!lv_anim_get(&s_drag_anim_var, drag_ease_cb)) return;
+    if (!lv_anim_get(&s_drag_anim_var, drag_ease_cb) && !lv_anim_get(&s_drag_anim_var, drag_fling_cb)) return;
     drag_stop();
-    for (int k = 0; k < s_drag.n; k++)
+    for (int k = 0; k < s_drag.n && !s_drag.flinging; k++)
         local_put_num(s_drag.key[k], drag_keep(&s_drag.axis[k], s_drag.to[k]), false);
+    drag_landed();
+    local_repaint(true, true);
 }
 
 /* The gesture is over; the press's claim ends with this release's CLICKED. */
@@ -303,21 +455,42 @@ static void drag_let_go(bool was_dragging)
     press_unclaim_later();
 }
 
-/* Taken away - a scroll, a system gesture, a rebuild: the value goes back.
+/* `key` back to `before`, the local value the press replaced; "" drops it, so the server's or the default shows. */
+static void drag_put_back(const char *key, const char *before)
+{
+    unsigned len = (unsigned) strlen(key);
+    local_t *l = local_find(key, len);
+    if (before[0]) local_put(key, len, before, false);
+    else if (l) local_drop(l);
+}
+
+/* The `pressed` flag: 1 from touch-down, back to what it was when the press ends. @req UI-91 */
+static void drag_flag(bool down)
+{
+    if (!s_drag.flag[0]) return;
+    if (!down) {
+        drag_put_back(s_drag.flag, s_drag.flag_before);
+        return;
+    }
+    local_t *l = local_find(s_drag.flag, (unsigned) strlen(s_drag.flag));
+    snprintf(s_drag.flag_before, sizeof s_drag.flag_before, "%s", l ? l->val : "");
+    s_drag.wrote |= local_put(s_drag.flag, (unsigned) strlen(s_drag.flag), "1", true);
+}
+
+/* Taken away - a scroll, a system gesture, a rebuild: the value goes back, redrawn unless the node is going.
  * Unreported: a deletion, or a press that never became a drag. */
-static void drag_cancel(bool report)
+static void drag_cancel(bool report, bool redraw)
 {
     lumiv_t node = drag_node();
     const char *verb = report ? drag_verb(node, LUMIK_DRAG_CANCEL) : NULL;
     for (int k = 0; k < s_drag.n; k++) {
-        unsigned len = (unsigned) strlen(s_drag.key[k]);
-        local_t *l = local_find(s_drag.key[k], len);
-        if (s_drag.before[k][0]) local_put(s_drag.key[k], len, s_drag.before[k], false);
-        else if (l) local_drop(l);
+        drag_put_back(s_drag.key[k], s_drag.before[k]);
         drag_report(verb, s_drag.key[k], s_drag.v0[k]);
     }
-    drag_let_go(report);
-    if (report) local_repaint(false, true);
+    drag_flag(false);
+    drag_past(false);
+    drag_let_go(redraw);
+    if (redraw) local_repaint(false, true);
 }
 
 static void drag_own_press(void)
@@ -336,6 +509,7 @@ static void drag_claim(void)
     if (drag_in_centre(f.c[DRAG_RADIUS])) return;
     drag_own_press();
     drag_state(true);
+    s_drag.wrote |= s_drag.live;
     if (s_drag.relative) {
         drag_pt_t f0 = s_drag.centred ? f : drag_point_at(s_drag.obj, (lv_point_t) { s_drag.px0, s_drag.py0 });
         drag_anchor(&f0);
@@ -361,50 +535,127 @@ static void drag_press(lv_obj_t *o, uint16_t node, uint16_t fs)
     s_drag.py0 = f.py;
     s_drag.centred = false;
     for (int k = 0; k < s_drag.n; k++) drag_part_start(k, &c);
+    s_drag.crossed = s_drag.past_on = false;
+    s_drag.hist_n = 0;
+    if (s_drag.thr_part >= 0) s_drag.thr_side = s_drag.threshold >= s_drag.v[s_drag.thr_part] ? 1 : -1;
     s_drag.dead = true;   /* the first sample anchors: prev is read only after it */
-    if (o == s_ho.target) s_drag.slop = LV_MAX(s_drag.slop, mm_to_px(2.0));   /* a tap's tremor must not hand it over */
-    if (s_drag.slop <= 0) drag_claim();
+    s_drag.wrote = false;
+    if (o == s_ho.target) {   /* a tap's tremor must not hand it over */
+        s_drag.slop = LV_MAX(s_drag.slop, mm_to_px(2.0));
+        s_drag.early = false;
+    }
+    drag_flag(true);
+    if (s_drag.slop <= 0 || s_drag.early) drag_claim();
+    if (s_drag.early && s_drag.claimed && !s_drag.live) {   /* no motion: the touch-down value once, where it patches in place */
+        s_drag.wrote = true;
+        drag_write(true);
+    } else if (s_drag.wrote && !s_drag.claimed) local_repaint(true, true);   /* the flag alone */
 }
 
 /* Below the slop the press is a tap and moves nothing; past it the press is
  * the drag's, or - a 1-D slider moved across its axis - the scroll's. */
 static void drag_move(void)
 {
-    if (s_drag.claimed) {
+    if (s_drag.claimed && !s_drag.early) {
         drag_track();
         return;
     }
     drag_pt_t f = drag_point(s_drag.obj);
-    s_drag.centred |= drag_in_centre(f.c[DRAG_RADIUS]);
     int verdict = drag_slop(f.px - s_drag.px0, f.py - s_drag.py0, s_drag.slop, s_drag.lock);
-    if (verdict == DRAG_YIELD) drag_cancel(false);
+    if (s_drag.claimed) {   /* tracked from touch-down: the scroll still takes a cross start; past the slop it is any drag's */
+        if (verdict == DRAG_YIELD) {
+            drag_cancel(false, true);
+            return;
+        }
+        s_drag.early = verdict == DRAG_WAIT;
+        drag_track();
+        return;
+    }
+    s_drag.centred |= drag_in_centre(f.c[DRAG_RADIUS]);
+    if (verdict == DRAG_YIELD) drag_cancel(false, s_drag.wrote);
     else if (verdict == DRAG_TAKE) drag_claim();
+}
+
+/* The release snap's motion: the first part's `ease`, else none. */
+static lumilang_motion_t drag_release_motion(lumiv_t node)
+{
+    lumiv_t part0 = lumiv_get(lumiv_get(node, LUMIK_DRAG), s_drag.axis[0].kind == DRAG_X ? LUMIK_X
+                  : s_drag.axis[0].kind == DRAG_Y ? LUMIK_Y : s_drag.axis[0].kind == DRAG_ANGLE ? LUMIK_ANGLE : LUMIK_RADIUS);
+    lumiv_t ease = lumiv_get(part0, LUMIK_EASE);
+    if (!lumiv_is_obj(ease)) return (lumilang_motion_t) { 0, LUMILANG_CURVE_STEP };
+    char name[16];
+    lumilang_curve_t curve = LUMILANG_ROLE_VALUE_CURVE;
+    lumilang_curve_from(lumiv_text(lumiv_get(ease, LUMIK_TIMING_FUNCTION), name, sizeof name), &curve);
+    int32_t ms = lumiv_int(lumiv_get(ease, LUMIK_DURATION), LUMILANG_ROLE_VALUE_MS);
+    return lumilang_motion_eased(lumilang_theme_cfg()->display, curve, ms > 0 ? (uint32_t) ms : 0);
+}
+
+/* A release that sweeps on its own: a spring back to rest, reporting nothing, or a fling on with the finger's
+ * speed, reporting where it lands. Without motion the spring lands at once. @req UI-91 */
+static void drag_sweep_off(void)
+{
+    bool spring = s_drag.release == DRAG_SPRING;
+    lumiv_t node = drag_node();
+    lumilang_motion_t m = drag_release_motion(node);
+    if (spring && !m.ms) m = lumilang_motion_eased(lumilang_theme_cfg()->display, LUMILANG_ROLE_VALUE_CURVE, LUMILANG_ROLE_VALUE_MS);
+    float ms = 0.0f;
+    for (int k = 0; k < s_drag.n; k++) {
+        const drag_axis_t *a = &s_drag.axis[k];
+        double vel = drag_speed(k);
+        s_drag.v0[k] = s_drag.cur[k] = s_drag.run[k] = s_drag.v[k];
+        s_drag.to[k] = spring ? (s_drag.has_rest[k] ? s_drag.rest[k] : s_drag.from_press[k])
+                     : drag_fling_target(a, (float) s_drag.v[k], (float) vel);
+        if (!spring) ms = LV_MAX(ms, drag_fling_ms(a, (float) s_drag.v[k], (float) s_drag.to[k]));
+    }
+    if (!spring) m = (lumilang_motion_t) { (uint32_t) ms, LUMILANG_CURVE_LINEAR };   /* time: drag_fling_cb shapes it */
+    s_drag.spring_back = spring;
+    s_drag.flinging = !spring;
+    drag_flag(false);
+    drag_stop();
+    drag_let_go(true);
+    if (m.ms && s_drag.live) {
+        s_drag.fling_ms = (int32_t) m.ms;
+        if (spring) anim_run(&s_drag_anim_var, drag_ease_cb, 0, 1024, m, 0);
+        else anim_run(&s_drag_anim_var, drag_fling_cb, 0, (int32_t) m.ms, m, 0);
+        return;
+    }
+    drag_ease_cb(&s_drag_anim_var, 1024);
+}
+
+/* A release that keeps nothing: every key goes back, nothing is reported. @req UI-91 */
+static void drag_put_all_back(void)
+{
+    for (int k = 0; k < s_drag.n; k++)
+        drag_put_back(s_drag.key[k], s_drag.release == DRAG_RESTORE ? s_drag.before[k] : "");
+    drag_flag(false);
+    drag_past(false);
+    drag_let_go(true);
+    local_repaint(false, true);
 }
 
 static void drag_release(void)
 {
     if (!s_drag.claimed) {
-        if (s_drag.relative || s_drag.axis[0].kind > DRAG_Y || s_drag.obj == s_ho.target) {   /* a tap on a knob, or on a tap node over the drag, moves nothing */
-            drag_cancel(false);
+        if (!s_drag.n || s_drag.relative || s_drag.axis[0].kind > DRAG_Y || s_drag.obj == s_ho.target) {   /* a tap on a knob, or on a tap node over the drag, moves nothing */
+            drag_cancel(false, s_drag.wrote);
             return;
         }
         drag_own_press();   /* a tap on a slider: the value goes there */
     }
+    if (s_drag.release == DRAG_RESTORE || s_drag.release == DRAG_CLEAR || !s_drag.n) {
+        drag_put_all_back();
+        return;
+    }
     s_drag.emitted_ms = lv_tick_get();   /* the release sample is reported once, by on.drag_end */
     drag_track();   /* read where the finger left: a flick's last move may be in this sample alone */
+    drag_past(false);
+    if (s_drag.release == DRAG_SPRING || (s_drag.release == DRAG_FLING && s_drag.live)) {
+        drag_sweep_off();
+        return;
+    }
     lumiv_t node = drag_node();
     const char *verb = drag_verb(node, LUMIK_DRAG_END);
-    lumilang_motion_t m = { 0, LUMILANG_CURVE_STEP };
-    lumiv_t part0 = lumiv_get(lumiv_get(node, LUMIK_DRAG), s_drag.axis[0].kind == DRAG_X ? LUMIK_X
-                  : s_drag.axis[0].kind == DRAG_Y ? LUMIK_Y : s_drag.axis[0].kind == DRAG_ANGLE ? LUMIK_ANGLE : LUMIK_RADIUS);
-    lumiv_t ease = lumiv_get(part0, LUMIK_EASE);
-    if (lumiv_is_obj(ease)) {
-        char name[16];
-        lumilang_curve_t curve = LUMILANG_ROLE_VALUE_CURVE;
-        lumilang_curve_from(lumiv_text(lumiv_get(ease, LUMIK_TIMING_FUNCTION), name, sizeof name), &curve);
-        int32_t ms = lumiv_int(lumiv_get(ease, LUMIK_DURATION), LUMILANG_ROLE_VALUE_MS);
-        m = lumilang_motion_eased(lumilang_theme_cfg()->display, curve, ms > 0 ? (uint32_t) ms : 0);
-    }
+    lumilang_motion_t m = drag_release_motion(node);
     for (int k = 0; k < s_drag.n; k++) {
         const drag_axis_t *a = &s_drag.axis[k];
         double to = drag_snap(a, s_drag.v[k]);
@@ -413,6 +664,7 @@ static void drag_release(void)
         s_drag.v[k] = to;
         drag_report(verb, s_drag.key[k], to);
     }
+    drag_flag(false);
     drag_stop();
     drag_let_go(true);
     if (m.ms && s_drag.live) {
@@ -438,8 +690,8 @@ static void drag_on(lv_obj_t *o, lv_event_code_t code, void *ud)
     if (scrolled && (code == LV_EVENT_PRESSING || code == LV_EVENT_RELEASED)) code = LV_EVENT_PRESS_LOST;
     if (code == LV_EVENT_PRESSING) drag_move();
     else if (code == LV_EVENT_RELEASED) drag_release();
-    else if (code == LV_EVENT_PRESS_LOST) drag_cancel(s_drag.claimed);
-    else if (code == LV_EVENT_DELETE) drag_cancel(false);
+    else if (code == LV_EVENT_PRESS_LOST) drag_cancel(s_drag.claimed, s_drag.claimed || s_drag.wrote);
+    else if (code == LV_EVENT_DELETE) drag_cancel(false, false);
 }
 
 static void drag_cb(lv_event_t *e)
@@ -467,7 +719,7 @@ static bool apply_drag(ctx_t *c, lv_obj_t *o, lumiv_t node)
     lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_PRESS_LOCK | LV_OBJ_FLAG_USER_1);
     apply_zone(c, o, lumiv_get(cfg, LUMIK_ZONE));
     bool xs = lumiv_ok(lumiv_get(cfg, LUMIK_X)), ys = lumiv_ok(lumiv_get(cfg, LUMIK_Y));
-    bool polar = !xs && !ys;
+    bool polar = lumiv_ok(lumiv_get(cfg, LUMIK_ANGLE)) || lumiv_ok(lumiv_get(cfg, LUMIK_RADIUS));   /* `pressed` alone: the page still scrolls under it */
     if (xs || polar) lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
     if (ys || polar) lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLL_CHAIN_VER);
     press_add_drag(o, (void *) (uintptr_t) (node.h | (uint32_t) node.s << 16), drag_cb);
@@ -516,7 +768,7 @@ int lumilang_drag_debug(lv_obj_t *o, char *out, size_t cap)
     lumiv_t node = lumiv_at_scope(s_doc_owned, (uint16_t) ud, s_drag.fs);
     if (!drag_config(node, o)) return -1;
     const char *verb = drag_verb(node, LUMIK_DRAG_END);
-    return snprintf(out, cap, "%s %s %s", s_drag.key[0], s_drag.n > 1 ? s_drag.key[1] : "-", verb ? verb : "-");
+    return snprintf(out, cap, "%s %s %s", s_drag.n ? s_drag.key[0] : "-", s_drag.n > 1 ? s_drag.key[1] : "-", verb ? verb : "-");
 }
 
 /* A label bound to a key the finger is dragging reads the value a release

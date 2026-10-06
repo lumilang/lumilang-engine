@@ -184,6 +184,45 @@ static inline float drag_snap(const drag_axis_t *a, float v)
     return drag_keep(a, a->min + round((v - a->min) / a->step) * a->step);
 }
 
+/* A fling's time constant: the finger's speed decays as e^(-t/tau), as a platform scroll's does. @req UI-91 */
+#define DRAG_FLING_TAU_MS 325.0f
+/* The fastest fling, in ranges a second: 2.5 carries a part at most 0.81 of its range on. */
+#define DRAG_FLING_RANGES_PER_S 2.5f
+
+/* The speed a fling starts at, capped (value units a millisecond). */
+static inline float drag_fling_speed(const drag_axis_t *a, float vel)
+{
+    float cap = (a->max - a->min) * DRAG_FLING_RANGES_PER_S / 1000.0f;
+    return drag_clamp(vel, -cap, cap);
+}
+
+/* Where a fling from `v` at `vel` comes to rest, chosen up front: the decay's whole distance, speed times tau,
+ * snapped to `step`; an end stop on a bounded part (the decay then eases into it), unwrapped on a cyclic one. */
+static inline float drag_fling_target(const drag_axis_t *a, float v, float vel)
+{
+    float t = v + drag_fling_speed(a, vel) * DRAG_FLING_TAU_MS;
+    if (a->step > 0.0f) t = a->min + roundf((t - a->min) / a->step) * a->step;
+    return a->wrap ? t : drag_clamp(t, a->min, a->max);
+}
+
+/* The fling at `t` of its `len` ms: the friction decay 1 - e^(-t/tau), rescaled to reach `to` exactly at `len`, so
+ * every frame moves a fixed fraction less than the last and the final one is no jump. */
+static inline float drag_fling_at(float v, float to, float t, float len)
+{
+    if (!(t < len)) return to;
+    return v + (to - v) * (1.0f - expf(-t / DRAG_FLING_TAU_MS)) / (1.0f - expf(-len / DRAG_FLING_TAU_MS));
+}
+
+/* How long it runs: until what is left is a fiftieth of a step (a thousandth of the range when continuous),
+ * at least one tau and at most five, when the last move left is under 0.7 % of the fling. */
+static inline float drag_fling_ms(const drag_axis_t *a, float v, float to)
+{
+    float d = to > v ? to - v : v - to;
+    float eps = a->step > 0.0f ? a->step / 50.0f : (a->max - a->min) / 1000.0f;
+    if (!(d > eps) || !(eps > 0.0f)) return 0.0f;
+    return DRAG_FLING_TAU_MS * drag_clamp(logf(d / eps), 1.0f, 5.0f);
+}
+
 /* Where an ease from `live` to a snapped `to` should aim, so a wrapping part
  * goes the short way round rather than back across the whole range. */
 static inline float drag_ease_target(const drag_axis_t *a, float live, float to)

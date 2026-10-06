@@ -220,6 +220,14 @@ this and see what it looks like".
   mapping, a dead zone at the centre; + and - keys whose `set` computes
   `clamp(sp ± 0.5, 16, 30)` on the panel, an `emit` beside it reporting the
   value, and a `{"state": "pressed"}` look.
+- `press_track/` — a finger held on the glass, from touch-down to lift
+  (UI-91): a day of humidity scrubbed with `drag.start: press`, the hour's
+  reading in the header through `drag.pressed` and put back by
+  `release: restore`; a slider's value bubble; a colour strip answering
+  where the finger lands; a card held to peek, `pressed` alone. A second page
+  lets go on its own: a joystick and a fader with `release: spring`, a
+  slide-to-unlock with `threshold` and `on.threshold`, a dial with
+  `release: fling`. What a finger writes shows through `while` looks.
 - `mixer/` — a mixing desk's EQ knob and channel fader: `drag.angle` over
   300 degrees onto -12..+12 dB in 0.5 steps, read by an indicator `line`
   whose `rotate` binds the value, and `drag.y` placing a fader cap with

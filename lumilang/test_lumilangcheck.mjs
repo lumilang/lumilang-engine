@@ -690,6 +690,58 @@ function testDragRules() {
   }
 }
 
+/* A drag that follows the press from touch-down, flags it and puts its value back. @req UI-91 */
+function testPressTrackRules() {
+  const doc = (root) => ({ lumilang: 1, id: "p", root });
+  const scrub = (drag, on = {}) => ({ type: "box", id: "g", width: "fill", height: "20mm", on,
+    drag: { x: { set: "hr", min: 0, max: 23, step: 1 }, start: "press", pressed: "down", release: "restore", ...drag } });
+  const all = (d) => fc.check(d, { manifest: MANIFEST });
+  const errs = (d) => all(d).filter((f) => f.severity === "error");
+  if (errs(doc(scrub({}))).length) fail(`a scrub is sendable: ${JSON.stringify(errs(doc(scrub({}))))}`);
+  if (errs(doc(scrub({ release: "clear" }))).length) fail("release: clear is sendable");
+  if (errs(doc(scrub({ release: "keep" }, { drag_end: "hr.set" }))).length) fail("a kept press-tracked value reports on release");
+  const peek = { type: "box", id: "eye", width: "10mm", height: "10mm", drag: { pressed: "peek" } };
+  if (errs(doc(peek)).length) fail(`a drag of \`pressed\` alone is sendable: ${JSON.stringify(errs(doc(peek)))}`);
+  const refused = (d, rule, why) => { if (!kinds(all(d)).has(rule)) fail(`refused (${rule}): ${why}`); };
+  refused(doc(scrub({ start: "touch" })), "schema", "a start that is not slop or press");
+  refused(doc(scrub({ release: "drop" })), "schema", "a release that is not keep, restore or clear");
+  refused(doc(scrub({ pressed: "a_flag_far_too_long" })), "schema", "a pressed key past 15 bytes");
+  refused(doc(scrub({ pressed: "hr" })), "drag", "the flag and a part on one key");
+  refused(doc(scrub({}, { drag_end: "hr.set" })), "drag", "on.drag_end beside release: restore");
+  refused(doc(scrub({ release: "clear" }, { drag: "hr.live" })), "drag", "on.drag beside release: clear");
+  refused(doc(scrub({ release: "keep" }, { hold: "g.hold" })), "drag", "on.hold beside start: press");
+  refused(doc({ type: "box", id: "x", drag: { start: "press" } }), "schema", "a drag with neither a part nor pressed");
+  const hid = (hidden) => all(doc({ type: "col", children: [scrub({}), { type: "label", text: "Humidity", hidden }] }))
+    .some((f) => f.severity === "warning" && /which a finger writes while it is down/.test(f.message));
+  if (!hid({ $: "down", eq: 1 }) || !hid({ expr: "hr < 0" })) fail("a hidden that reads a key a finger writes is warned");
+  if (hid({ $: "other", eq: 1 })) fail("a hidden that reads another key is not warned");
+  const picked = (node) => all(doc({ type: "col", children: [scrub({}), node] }))
+    .some((f) => f.severity === "warning" && /class reads 'hr', which a finger writes/.test(f.message));
+  const cls = ["c", { expr: "round(hr) == 3", then: "on" }];
+  if (!picked({ type: "box", class: cls })) fail("a class picked by a key a finger writes is warned outside shapes");
+  if (picked({ type: "shapes", children: [{ type: "box", class: cls, at: [50, 50], width: 4, height: 4 }] })) fail("inside shapes a picked class patches: no warning");
+  const box = (drag, on = {}) => doc({ type: "box", id: "s", width: "40mm", height: "8mm", on, drag });
+  const part = (extra = {}) => ({ set: "s", min: 0, max: 100, step: 1, ...extra });
+  const ok = (d, why) => { const e = errs(d); if (e.length) fail(`${why} is sendable: ${JSON.stringify(e)}`); };
+  ok(box({ x: part({ rest: 0 }), release: "spring" }), "a spring with a rest");
+  ok(box({ x: { ...part(), set: "jx", rest: 0 }, y: { ...part(), set: "jy", rest: 0 }, start: "press", release: "spring" }), "a joystick");
+  ok(box({ x: part({ threshold: 90, rest: 0 }), past: "armed", release: "spring" }, { threshold: "door.open" }), "a slide-to-confirm");
+  ok(box({ x: part({ threshold: 50 }), release: "restore" }, { threshold: { set: { n: { expr: "n + 1" } }, emit: "count" } }), "a threshold's set and emit");
+  ok(box({ mode: "relative", x: part({ cyclic: true }), release: "fling" }, { drag_end: "s.set" }), "a fling that reports where it lands");
+  refused(box({ x: part({ rest: 0 }) }), "drag", "rest without release: spring");
+  refused(box({ x: part({ rest: 200 }), release: "spring" }), "drag", "a rest outside the range");
+  refused(box({ x: part({ threshold: 100 }) }, { threshold: "t" }), "drag", "a threshold no finger passes");
+  refused(box({ x: part({ threshold: 50 }) }), "drag", "a threshold with no on.threshold");
+  refused(box({ x: part() }, { threshold: "t" }), "drag", "on.threshold with no part threshold");
+  refused(doc({ type: "box", id: "b", on: { threshold: "t" } }), "drag", "on.threshold with no drag");
+  refused(box({ x: part({ threshold: 50 }), y: { ...part({ threshold: 50 }), set: "t" } }, { threshold: "t" }), "drag", "two thresholds");
+  refused(box({ x: part(), past: "armed" }), "drag", "past with no threshold");
+  refused(box({ x: part({ threshold: 50 }), past: "s" }, { threshold: "t" }), "drag", "past on a part's key");
+  refused(box({ x: part({ threshold: 50 }) }, { threshold: { nav: "home" } }), "drag", "a threshold that navigates");
+  refused(box({ x: part({ rest: 0 }), release: "spring" }, { drag_end: "s.set" }), "drag", "on.drag_end beside a spring");
+  refused(box({ x: part(), release: "bounce" }), "schema", "a release outside its words");
+}
+
 /* An expression `set`, and an `emit` beside it. @req UI-57 */
 function testSetRules() {
   const btn = (tap) => ({ lumilang: 1, id: "s", root: { type: "box", id: "up", style: { while: [{ state: "pressed", background_color: "surface_3" }] }, on: { tap } } });
@@ -1062,7 +1114,7 @@ function testPoolBudget() {
   if (list({ class: "flow" }, { flow: { wrap: true } }) !== list({ wrap: true })) fail("a class's `wrap` does not keep an each's whole limit");
 }
 
-const tests = [testNotesAreIgnored, testScopedClasses, testImageRules, testIconRules, testShapeRules, testComponentRules, testSetRules, testDragRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testShapesMax, testEachRules,
+const tests = [testNotesAreIgnored, testScopedClasses, testImageRules, testIconRules, testShapeRules, testComponentRules, testSetRules, testDragRules, testPressTrackRules, testCorpusIsSendable, testEveryFindingIsLocated, testRouteRules, testMotionFeedback, testDepthRule, testShapesMax, testEachRules,
   testRepeatRules, testPercentAndGrow, testStableText, testClassRules, testLayerRules, testStyleDupRule, testFontRoles, testLineShapes, testCaseFiles,
   testSchemaDepth, testNodeDispatchRefusesUnknownKind, testModels, testSwipeRules, testShorthandAndExpressionFlags,
   testStructuredFindings, testExpressionContexts, testNames, testStates, testMotionBudget, testLayerFits, testWhileRules, testPoolBudget, testBareExpr, testAtBoxClassSize, testHitShapes, testPolygonTouch];

@@ -1109,6 +1109,12 @@ bindings of that key:
 | `zone.pad` | `drag` | a length the grab area grows by beyond the drawn box, on every side; hit test only, nothing moves; the same as a tappable node's `zone.pad` (§7) |
 | `zone.ring.inner`, `.outer` | `drag` | lengths, polar only: the centre dead zone's radius and the ring's outer edge. Inside `inner` the value holds, and leaving it re-anchors the angle - a relative part moves only by the turn after it, an absolute one reads the finger afresh |
 | `min_radius`, `max_radius` | `drag` | `inner` and `outer` in the Coordinates' units (50 reaches the shorter side's edge), never beside `zone.ring` |
+| `start` | `drag` | `slop` or `press`: when the parts start writing (below) |
+| `pressed` | `drag` | a state key that is 1 while the finger is down; with no parts, the drag is this flag alone |
+| `release` | `drag` | `keep`, `restore`, `clear`, `spring` or `fling`: what the parts' keys do once the finger lifts (below) |
+| `rest` | part | `spring` only: the value the part springs back to; default the one it had before the press |
+| `threshold` | part | a value inside the range: passing it fires `on.threshold` (below); one part a drag |
+| `past` | `drag` | a state key that is 1 while the threshold part is past its threshold |
 
 A document that says nothing gets these; each key overrides its default,
 and 0 turns a length off:
@@ -1122,6 +1128,8 @@ and 0 turns a length off:
 | `zone.ring.inner` | max(`3mm`, 25% of the outer radius) |
 | `zone.ring.outer` | the box's edge |
 | `travel` | the node's own length |
+| `start` | `slop` |
+| `release` | `keep` |
 
 `on.drag` reports while dragging, at most every 250 ms and only when the
 snapped value moved; `on.drag_end` reports the snapped absolute value on
@@ -1149,6 +1157,56 @@ reports it; on an angle, radius or relative drag nothing moves or is
 reported, and a tappable child under it fires. A drag inside a drag, a list,
 a repeat or a layer is refused; so are `on.tap` and `on.change` beside
 one.
+
+**Tracking a press.** `start: press` makes the parts write from the moment
+the finger lands, a finger that stays still included, in that frame and on
+every move until it lifts; the slop then decides only whether a 1-D drag's
+first travel goes to the page scroll, which takes the value back. `pressed`
+names a key the device sets to 1 from touch-down until the finger lifts or
+the gesture is taken away, then back to what it was; a drag with `pressed`
+and no parts is a peek, and the page still scrolls under it. `release` says
+what the parts' keys hold afterwards: `keep` the drag's own snapped value and
+`on.drag_end` report; `restore` the value the press replaced (an earlier
+drag's pending one, else none); `clear` none, so the server's value or the
+declared default shows. `restore` and `clear` are the panel's alone: no
+`on.drag*` beside them, and nothing is reported. `on.hold` beside `start:
+press` is refused: the press is the drag's as it lands. A grey or 1-bit panel
+writes the touch-down value once and puts it back on release. Show and hide
+what a finger writes with a `while` look (`opacity`), which repaints in
+place; a `hidden`, or a class picked by it outside a `shapes` group, would
+rebuild the screen, which the device does not do under a finger, and
+`lumilangcheck` warns. A history scrub:
+
+```json
+{ "type": "box", "id": "graph", "width": "fill", "height": "fill",
+  "drag": { "x": { "set": "hr", "min": 0, "max": 23, "step": 1 },
+            "start": "press", "pressed": "scrub", "release": "restore" } }
+```
+
+A label `while` `{"$": "scrub", "eq": 1}` shows the reading under the finger,
+read with `round(hr)`; a slider's value bubble is `pressed` on an ordinary
+`keep` drag, a hue strip or an x+y pad `start: press` alone.
+
+**Springs, thresholds and flings.** `release: spring` sweeps each part from
+where the finger left it to its `rest` over the part's `ease` (the value role's
+300 ms ease-out when it has none), on the panel, reporting nothing; with no
+`rest` it goes back to the value the press found, and then the server's value
+shows again. A joystick is an `x`+`y` drag springing both to `rest: 0`, a
+momentary fader one part springing to its zero. A part's `threshold` fires
+`on.threshold` - an `emit`, or a `set` and an `emit` reporting what it wrote -
+once a gesture, the first time the value passes it from the side the press
+began on; `past` is 1 while it is past, a look for a slide-to-confirm, which
+is a relative `spring` slider with a threshold near its end (relative, so a tap at
+the end confirms nothing). `release: fling` carries
+the value on with the finger's speed over its last 100 ms, capped at 2.5
+ranges a second, under friction: the speed decays as e^(-t/325 ms), so the
+value comes to rest `speed x 325 ms` further on. That rest, snapped to `step`,
+is chosen when the finger lifts, and the decay is rescaled to land on it, so
+every frame moves less than the last and nothing stops abruptly; an end stop is
+eased into the same way (a `cyclic` part runs round). A finger that stopped
+before lifting stays where it lifted. `on.drag_end` reports
+where it lands, once; a touch stops it where it stands, snapped, and reports
+that. A panel that draws no motion springs and lands at once. @req UI-91
 
 An `angle` part is turned by the finger's angle and, once the finger leaves the
 knob, by its height: each move changes the value by `w` times the angular
