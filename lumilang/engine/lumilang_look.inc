@@ -51,6 +51,7 @@ typedef struct {
     int16_t repeat;               /* 0: held; N passes; -1 until it drops */
     uint8_t cond, dir, n_sets;
     bool alternate : 1, holds : 1, has_last : 1, wants : 1, split : 1;   /* wants: the condition itself; holds: the entry, kept on through `min` */
+    uint8_t keys;                 /* what its last restate read, as lumip_entry_t's (UI-57) */
     double last;                  /* a watched change: the value last seen */
     look_time_t tl;
 } look_entry_t;
@@ -1527,6 +1528,29 @@ static void look_node(ctx_t *c, lv_obj_t *o, lumiv_t node)
     trig_run();
 }
 
+/* look_eval() after a patch, as patch_keyed() reads an entry: passed over on a finger's write that moved none of its keys. */
+/* @cost O(sets) per entry; bounded: as look_eval, O(1) passed over */
+static bool look_eval_keyed(look_node_t *n, look_entry_t *en, const ctx_t *c, uint32_t now)
+{
+    if (s_wr_on && en->keys && !(en->keys & s_wr_mask)) {
+        s_keys_skipped++;
+        if (!s_keys_verify) return false;
+        look_entry_t was = *en;
+        bool any = look_eval(n, en, c, now);
+        s_keys_missed += any || memcmp(&was, en, sizeof was) != 0;
+        return any;
+    }
+    bool on = s_rd_on;
+    uint8_t outer = s_rd_keys;
+    s_rd_on = true;
+    s_rd_keys = 0;
+    bool any = look_eval(n, en, c, now);
+    en->keys = s_rd_keys;
+    s_rd_keys |= outer;
+    s_rd_on = on;
+    return any;
+}
+
 /* After a patch: each data condition and watched change, in its own scope and instance. */
 static void look_restate(ctx_t base)
 {
@@ -1540,7 +1564,7 @@ static void look_restate(ctx_t base)
             base.fs = en->fs;
             repeat_scope_t rs = en->rs;
             repeat_scope_swap(&base, &rs);
-            any |= look_eval(n, en, &base, now);
+            any |= look_eval_keyed(n, en, &base, now);
             repeat_scope_swap(&base, &rs);
         }
         if (any) look_changed(n, now);

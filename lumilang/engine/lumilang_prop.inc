@@ -364,8 +364,8 @@ typedef struct {
         struct gate_s *gate;     /* LUMIP_GATED's */
     };
     uint16_t     binding;
-    uint8_t      kind;
-    uint8_t      flags;
+    uint16_t     kind : 5, flags : 4;
+    uint16_t     keys : 7;       /* what its last patch read, as s_rd_keys; 0 unknown: read it again @req UI-57 */
     /* @req UI-28 - the value a sweep was asked to reach, so a patch of some
      * unrelated field mid-flight is not read as this value moving again. */
     /* The lumip_kind_in_scope() kinds repurpose these bytes (UI-51):
@@ -376,6 +376,8 @@ typedef struct {
      * unpacks to `i=total=0` and no binding, a plain bound `height`. */
     int32_t      anim_target;
 } lumip_entry_t;
+_Static_assert(LUMIP_PICK < 32 && LUMIP_DIRTY < 16, "a kind fits 5 bits, the flags 4");
+_Static_assert(sizeof(void *) != 4 || sizeof(lumip_entry_t) == 12, "an entry is 12 B on a 32-bit target");
 
 /* `i` and `total` fit a byte each ($defs/node_repeat caps count at 16); the
  * binding handle takes the top half. @req UI-49 @req UI-51 */
@@ -526,6 +528,11 @@ static bool s_ease_missed;   /* an eased binding a build could not track */
 static bool s_local_pass;
 /* ... and past an `ease` too when a finger writes it; a tap's `set` is timed by the `ease` it names. */
 static bool s_local_finger;
+/* A finger's pass (s_wr_on): the key buckets it moved; an entry whose `keys` miss them all is passed over. @req UI-57 */
+static bool s_wr_on;
+static uint8_t s_wr_mask;
+static uint32_t s_keys_skipped, s_keys_missed;   /* test-only: lumilang_keys_debug_counts() */
+static bool s_keys_verify;                       /* test-only: lumilang_keys_debug_verify() */
 static bool s_lumip_unpatchable;
 static bool s_lumip_describes_screen;
 static void lumip_anims_stop(void);

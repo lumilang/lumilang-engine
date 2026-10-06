@@ -396,7 +396,7 @@ static const lumiexpr_t *lumis_expr_compile(const struct lumilang_scopes_s *ct, 
 /* What a name of a compiled expression read in one scope resolved to (kept in the shared table, see lumilang_scope.inc):
  * `st` 0 not yet, 1 a param at `h`/`s`, 2 no param; `sh` the key it read in read epoch `ep` (lumis_read_epoch()), in the
  * state document or, with `inl`, in the device keys' document. */
-typedef struct { uint32_t ep; uint16_t h, s, sh; uint8_t st; uint8_t loc : 1, inl : 1; } lumis_pm_t;
+typedef struct { uint32_t ep; uint16_t h, s, sh; uint8_t st; uint8_t loc : 1, inl : 1, bk : 3; } lumis_pm_t;   /* bk: key_bucket(), KEY_NO_BUCKET unknown */
 _Static_assert(sizeof(lumis_pm_t) == 12, "a memo slot is 12 B");
 static bool lumiexpr_name_hold(uint16_t id);   /* lumilang_expr.inc: one more reference to a name's id */
 static void lumiexpr_name_drop(uint16_t id);
@@ -585,6 +585,16 @@ static inline bool ctx_memo_num(const ctx_t *c, const lumis_pm_t *pm, bool local
 #endif
 }
 
+/* The state keys an entry read, as one bit per key_bucket() (LUMIP_KEYS_ALL: anything, a global among them); noted while
+ * s_rd_on, so a finger's write passes over entries that read none of the keys it wrote. @req UI-57 */
+#define KEY_BUCKETS 7u
+#define KEY_NO_BUCKET 7u
+#define LUMIP_KEYS_ALL 0x7Fu
+static bool s_rd_on;
+static uint8_t s_rd_keys;
+
+static inline void rd_bucket(uint8_t bk) { s_rd_keys |= (uint8_t) (bk < KEY_BUCKETS ? 1u << bk : LUMIP_KEYS_ALL); }
+
 /* The shapes group whose shape is being read: every state key it reads is noted (lumilang_shapes.inc). @req UI-59 */
 static struct shapes_s *s_tr_g;
 static void shapes_trace(uint16_t s, const char *name, unsigned len, bool local);
@@ -625,6 +635,7 @@ static double ctx_lookup_in(const ctx_t *c, uint16_t s, const char *name, unsign
     if (ctx_group_local(c, s) && (*found = shapes_bind_lookup(c->shapes, name, len, &v))) return v;
     if (ctx_memo_num(c, pm, local, found, &v)) {
         if (s_tr_g) shapes_trace(s, name, len, local);   /* answered without a key read */
+        if (s_rd_on) rd_bucket(pm->bk);
         return v;
     }
     *found = lumis_state_num(c->state, c->scopes, s, name, len, local, pm, &v);

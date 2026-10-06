@@ -402,18 +402,34 @@ static lumiv_t lumis_globals(const lumilang_scopes_t *t) { return t ? t->globals
  * takes the document's), as the written-out key: the device's own value, then the server's.
  * A declared global is neither, and never scoped: the host's (lumilang_global.inc). */
 static uint32_t s_state_reads;   /* test-only: lumilang_eval_debug_counts() */
+static uint8_t s_rd_last = KEY_NO_BUCKET;   /* the bucket lumis_state() last read, for the memo slot it fills */
+
+/* Which of KEY_BUCKETS the written-out key `pre` then `name` falls in: a device key's write and its reads agree. */
+/* @cost O(plen + len) per read; a written-out key, < LUMILANG_LOCAL_KEY when it can be a device key */
+static uint8_t key_bucket(const char *pre, unsigned plen, const char *name, unsigned len)
+{
+    uint32_t h = 2166136261u;
+    for (unsigned i = 0; i < plen; i++) h = (h ^ (uint8_t) pre[i]) * 16777619u;
+    for (unsigned i = 0; i < len; i++) h = (h ^ (uint8_t) name[i]) * 16777619u;
+    return (uint8_t) (h % KEY_BUCKETS);
+}
 
 /* @cost O(names) per call; names = a document's state names (turntable 22) */
 static lumiv_t lumis_state(lumiv_t state, const lumilang_scopes_t *t, uint16_t s, const char *name, unsigned len, bool local)
 {
     lumiv_t g;
     s_state_reads++;
+    s_rd_last = KEY_NO_BUCKET;
     if (s_tr_g) shapes_trace(s, name, len, local);
-    if (global_of(lumis_globals(t), name, len, &g)) return g;
+    if (global_of(lumis_globals(t), name, len, &g)) {
+        if (s_rd_on) s_rd_keys = LUMIP_KEYS_ALL;   /* the host moves a global, never a finger: read every time */
+        return g;
+    }
     s = lumis_name(t, LUMIS_INDEX(s), &name, &len, false, local);
     unsigned plen;
     const char *pre = lumis_prefix(t, s, &plen);
     LUMILANG_TRACE_READ(pre, plen, name, len);
+    if (s_rd_on) rd_bucket(s_rd_last = key_bucket(pre, plen, name, len));
     lumiv_t v = lumiv_none();
     if (!plen) {
         v = local_get(name, len);
@@ -440,6 +456,7 @@ static bool lumis_state_num(lumiv_t state, const lumilang_scopes_t *t, uint16_t 
     uint32_t ep = memo ? lumis_read_epoch(state.d, ld) : 0u;
     if (memo && pm->ep == ep && pm->loc == local) {
         if (s_tr_g) shapes_trace(s, name, len, local);   /* a memo hit reads no key */
+        if (s_rd_on) rd_bucket(pm->bk);
         n = pm->sh ? lumiv_of(pm->inl ? ld : state.d, pm->sh) : lumiv_none();
     } else
 #endif
@@ -449,6 +466,7 @@ static bool lumis_state_num(lumiv_t state, const lumilang_scopes_t *t, uint16_t 
         if (memo) {
             pm->ep = ep;
             pm->loc = local;
+            pm->bk = s_rd_last;
             pm->inl = lumiv_ok(n) && n.d != state.d;
             pm->sh = lumiv_ok(n) ? n.h : 0;
         }

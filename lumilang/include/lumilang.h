@@ -102,6 +102,10 @@ void lumilang_scope_debug_compiles(int *texts, int *nodes);
 
 /* Test-only, since boot: state keys looked up past the name memo, and point coordinates evaluated (UI-84, UI-59). */
 void lumilang_eval_debug_counts(uint32_t *state_reads, uint32_t *point_evals);
+/* Test-only, since boot: bound properties and looks a finger's write passed over, and those that, verifying, read
+ * anyway would have moved: always 0 (UI-57). Verifying reads every passed-over one. */
+void lumilang_keys_debug_counts(uint32_t *skipped, uint32_t *missed);
+void lumilang_keys_debug_verify(bool on);
 /* Test-only: how many times a node's `class` was resolved. */
 uint32_t lumilang_class_debug_count(void);
 /* Test-only: members compared by lookups by name, a class's among them. */

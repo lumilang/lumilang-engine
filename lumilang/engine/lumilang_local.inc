@@ -26,6 +26,11 @@ static bool s_local_evicted;   /* the store gave a key way since boot: said once
 static luminode_doc_t *s_local_doc;
 static lv_timer_t *s_settle_timer;
 
+static uint8_t s_local_keys;   /* key_bucket()s written or dropped since the last local pass, as s_wr_mask reads them */
+
+/* @cost O(len) per write; len < LUMILANG_LOCAL_KEY */
+static void local_moved(const char *key, unsigned len) { s_local_keys |= (uint8_t) (1u << key_bucket("", 0, key, len)); }
+
 static local_t *local_find(const char *name, unsigned len)
 {
     for (local_t *l = s_local; l < s_local + s_n_local; l++)
@@ -112,6 +117,7 @@ static bool local_put(const char *key, unsigned klen, const char *lit, bool held
         l->key[klen] = '\0';
         l->server = server_sig(l->key);
     }
+    if (strcmp(l->val, lit)) local_moved(key, klen);
     snprintf(l->val, sizeof l->val, "%s", lit);
     l->held = held;
     l->moved = false;
@@ -122,6 +128,7 @@ static bool local_put(const char *key, unsigned klen, const char *lit, bool held
 
 static void local_drop(local_t *l)
 {
+    local_moved(l->key, (unsigned) strlen(l->key));
     *l = s_local[--s_n_local];
     local_reparse();
 }
@@ -164,12 +171,16 @@ static bool local_patch(bool finger, bool flips)
     int moved = 0;
     s_local_pass = true;
     s_local_finger = finger;
+    s_wr_on = finger;   /* a finger's keys are all its pass need read */
+    s_wr_mask = s_local_keys;
     bool patched = s_lumip_describes_screen && fast_patch(s_state_owned, &moved, flips);
     s_local_pass = s_local_finger = false;
     if (patched) {
         if (moved) lv_obj_update_layout(s_tracked_scr);
         trig_restate(screen_ctx(0));
+        s_local_keys = 0;
     }
+    s_wr_on = false;
     return patched;
 }
 

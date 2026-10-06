@@ -1100,6 +1100,28 @@ static bool gate_flip(lumip_entry_t *t, int i, lumiv_t state, int *moved)
     return true;
 }
 
+/* patch_one(), what it reads noted; passed over on a finger's write when what it last read misses every key moved.
+ * A `shapes` group sorts its own keys. Verifying (a test's), a passed-over one is read anyway and what it moved counted. @req UI-57 */
+/* @cost O(names + shapes x ptx x instr) per entry; as patch_one, O(1) passed over */
+static void patch_keyed(lumip_entry_t *e, ctx_t *c, int *moved)
+{
+    if (s_wr_on && e->keys && !(e->keys & s_wr_mask) && e->kind != LUMIP_SHAPES) {
+        s_keys_skipped++;
+        int was = *moved;
+        if (s_keys_verify) patch_one(e, c, moved);
+        s_keys_missed += *moved != was;
+        return;
+    }
+    bool on = s_rd_on;
+    uint8_t outer = s_rd_keys;
+    s_rd_on = true;
+    s_rd_keys = 0;
+    patch_one(e, c, moved);
+    e->keys = s_rd_keys;
+    s_rd_keys |= outer;
+    s_rd_on = on;
+}
+
 /* Pass two: what goes gives its pool back before `shows` builds what appears; false leaves the rest to a rebuild. */
 /* @cost O(fp x names + groups x shapes x ptx x instr) per patch; fp = patch entries, names = state names (turntable 22); bounded: only a group's one LUMIP_SHAPES entry reaches shapes_patch */
 static bool lumip_patch(lumip_entry_t *t, const uint16_t *scope, int n, ctx_t *c, int *moved, bool shows)
@@ -1109,7 +1131,7 @@ static bool lumip_patch(lumip_entry_t *t, const uint16_t *scope, int n, ctx_t *c
     for (int i = 0; ok && i < n; i++) {
         lumip_entry_t *e = &t[i];
         if (!lumip_gated(e)) {
-            if (!shows) patch_one(e, c, moved);
+            if (!shows) patch_keyed(e, c, moved);
         } else if (!(e->flags & LUMIP_DIRTY)) {
             ok = lumip_patch(e->gate->e, gate_scope(e->gate), e->gate->n, c, moved, shows);
         } else if (shows == !(e->gate->bits & GATE_UP)) {
@@ -1169,6 +1191,14 @@ void lumilang_eval_debug_counts(uint32_t *state_reads, uint32_t *point_evals)
 {
     *state_reads = s_state_reads;
     *point_evals = s_point_evals;
+}
+
+void lumilang_keys_debug_verify(bool on) { s_keys_verify = on; }
+
+void lumilang_keys_debug_counts(uint32_t *skipped, uint32_t *missed)
+{
+    *skipped = s_keys_skipped;
+    *missed = s_keys_missed;
 }
 
 bool lumilang_display_classes(char *out, size_t n)
