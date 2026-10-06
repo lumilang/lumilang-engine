@@ -485,8 +485,11 @@ static inline rast_pt_t rast_fx(float x, float y)
 static bool rast_stroke(lv_layer_t *layer, lv_point_precise_t a, lv_point_precise_t b, int32_t width, lv_color_t color,
                         lv_opa_t opa, bool round)
 {
+    int32_t m = width / 2 + 2;   /* past a and b its outline reaches half the width, the half-pixel offset and a ceil */
+    lv_area_t reach = { LV_MIN(a.x, b.x) - m, LV_MIN(a.y, b.y) - m, LV_MAX(a.x, b.x) + m, LV_MAX(a.y, b.y) + m };
+    if (width <= 0 || !line_area_clip(&reach, &layer->_clip_area)) return true;   /* this band: no outline to build */
     float dx = (float) (b.x - a.x), dy = (float) (b.y - a.y), len = sqrtf(dx * dx + dy * dy), r = (float) width * 0.5f;
-    if (width <= 0 || (!round && len == 0.0f)) return true;
+    if (!round && len == 0.0f) return true;
     float tx = len > 0.0f ? dx / len : 1.0f, ty = len > 0.0f ? dy / len : 0.0f, nx = -ty * r, ny = tx * r;
     float o = width & 1 ? 0.5f : 0.0f;   /* as lv_draw_line(): an odd width centres on the pixel, an even one between two */
     float ax = (float) a.x + o, ay = (float) a.y + o, bx = (float) b.x + o, by = (float) b.y + o;
