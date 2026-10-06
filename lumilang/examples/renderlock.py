@@ -1,72 +1,54 @@
 #!/usr/bin/env python3
-"""renderlock - every committed example PNG was drawn by the renderer and documents in this tree.
+"""renderlock - every committed example PNG is what this tree's renderer draws from this tree's documents.
 
-    python3 lumilang/examples/renderlock.py check     compare renders.lock with the tree: no build, no render
-    python3 lumilang/examples/renderlock.py update    build render_harness, regenerate with render.sh, rewrite renders.lock
+    python3 lumilang/examples/renderlock.py check             compare renders.lock with the tree: no build, no render
+    python3 lumilang/examples/renderlock.py check --render    also render every example to a scratch directory and
+                                                           compare each PNG with the committed one (render_harness built)
+    python3 lumilang/examples/renderlock.py update [name...]  build render_harness, render, rewrite those examples' lines
 
-renders.lock records the renderer's inputs (the repo files its objects' -MMD lists name, plus the pins
-and scripts that shape a render) and, per example, a digest of those inputs with the example's own
-documents, states and renders.conf. `check` re-hashes them as git blobs; any moved input names the
-examples whose committed PNGs are stale, and a renders.conf row with no tracked PNG is refused too.
+renders.lock holds, per example, a digest of its documents, states, renders.conf and committed PNGs, and
+nothing of the renderer: a renderer PR rewrites only the lines of examples whose pixels it moved, and a
+blank line between entries lets two PRs changing different examples merge. `check --render` runs in
+os-e2e, which every renderer change starts, and proves the renderer side.
 @req CI-25
 """
 import hashlib
+import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 LOCK = HERE / "renders.lock"
-# Inputs no -MMD list names: pins of the fetched LVGL/lwjson/MDI trees, the scripts, and (`path:PREFIX`,
-# only lines starting PREFIX) the sdkconfig LVGL is configured from; a whole-file pin there stales every PNG.
-FIXED = ("lumilang/examples/render.sh", "lumilang/render_harness/build.py", "plugin/host/harness.py",
-         "panel/main/idf_component.yml", "panel/main/deps", "panel/main/patches",
-         "panel/sdkconfig.defaults:CONFIG_LV_", "tools/fetchdep.py", "lumilang/lib", "lumilang-tools")
-DEPS = ("lumilang/render_harness/build/obj", "plugin/host/build/lvgl")
 SKIP = (".png", ".md", ".py", ".mjs")
+LFS = b"version https://git-lfs.github.com/spec/v1\n"
+HEADER = ("# renderlock.py update writes this; renderlock.py check compares it in CI. Do not edit.\n"
+          "# The blank lines let two PRs that change different examples merge.")
 
 
 def git(*args):
     return subprocess.run(["git", "-C", str(ROOT), *args], check=True, capture_output=True, text=True).stdout
 
 
-def _filtered(spec):
-    """`path:PREFIX`: a hash of only the lines of path that start with PREFIX."""
-    path, prefix = spec.split(":", 1)
-    f = ROOT / path
-    lines = [x for x in f.read_text().splitlines() if x.startswith(prefix)] if f.is_file() else ["missing"]
-    return hashlib.sha256("\n".join(lines).encode()).hexdigest()
-
-
-def _oid(path):
-    p = ROOT / path
-    if not p.is_file():
+def sha(data):
+    """sha256 of content, read from its LFS pointer when `data` is one."""
+    if data is None:
         return "missing"
-    data = p.read_bytes()
-    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+    if data.startswith(LFS):
+        return next((x[11:] for x in data.decode().splitlines() if x.startswith("oid sha256:")), "bad pointer")
+    return hashlib.sha256(data).hexdigest()
 
 
-def blobs(paths):
-    """{path: oid} for every file under `paths`, hashed from the working tree; a gitlink is its commit."""
-    out = {spec: _filtered(spec) for spec in paths if ":" in spec}
-    paths = [p for p in paths if ":" not in p]
-    if not paths:
-        return out
-    for line in git("ls-files", "-s", "--cached", "--", *paths).splitlines():
-        meta, path = line.split("\t", 1)
-        if meta.startswith("160000 "):
-            out[path] = meta.split()[1]
-    for path in git("ls-files", "--cached", "--others", "--exclude-standard", "--", *paths).splitlines():
-        out.setdefault(path, _oid(path))
-    for path in paths:
-        if not any(k == path or k.startswith(path.rstrip("/") + "/") for k in out):
-            out[path] = "missing"
-    return out
+def content(p):
+    return sha(p.read_bytes() if p.is_file() else None)
 
 
-def digest(*parts):
-    return hashlib.sha256("\n".join(parts).encode()).hexdigest()
+def committed(path):
+    """The index's copy of `path`: os-e2e's espresso step rewrites its PNGs in the working tree meanwhile."""
+    r = subprocess.run(["git", "-C", str(ROOT), "cat-file", "blob", f":{path}"], capture_output=True)
+    return sha(r.stdout if r.returncode == 0 else None)
 
 
 def examples():
@@ -79,95 +61,86 @@ def example_inputs(name):
     return sorted(f for f in files if "/" not in f[len(d):] and not f.endswith(SKIP))
 
 
-def example_digest(renderer, name):
-    b = blobs(example_inputs(name))
-    return digest(renderer, *(f"{p} {b[p]}" for p in sorted(b)))
-
-
-def renderer_digest(inputs):
-    b = blobs(inputs)
-    return digest(*(f"{p} {b[p]}" for p in sorted(b)))
-
-
 def outputs(name):
-    """The PNGs render.sh writes for `name`, from its renders.conf."""
+    """The PNGs render.sh writes for `name`, from its renders.conf, relative to an examples directory."""
     rows = (HERE / name / "renders.conf").read_text().splitlines()
     sfx = [(r.split() + ["", "", "", ""])[3] for r in rows if r.strip() and not r.lstrip().startswith("#")]
-    return [f"lumilang/examples/{name}/{name}{s}.png" for s in sfx]
+    return [f"{name}/{name}{s}.png" for s in sfx]
+
+
+def example_digest(name):
+    parts = [f"{p} {content(ROOT / p)}" for p in example_inputs(name)]
+    parts += [f"{p} {content(HERE / p)}" for p in outputs(name)]
+    return hashlib.sha256("\n".join(parts).encode()).hexdigest()
 
 
 def read_lock():
-    inputs, locked = [], {}
-    for line in LOCK.read_text().splitlines():
-        if line.startswith("#") or not line.strip():
-            continue
-        key, val = line.split(None, 1)
-        if key == "input":
-            inputs.append(val)
-        else:
-            locked[key] = val
-    return inputs, locked
+    lines = LOCK.read_text().splitlines() if LOCK.exists() else []
+    return dict(x.split(None, 1) for x in lines if x.strip() and not x.startswith("#"))
 
 
-def check():
+def render(names, out=None):
+    env = dict(os.environ, **({"OUT": str(out)} if out else {}))
+    r = subprocess.run(["sh", str(HERE / "render.sh"), *names], capture_output=True, text=True, env=env)
+    if r.returncode:
+        sys.exit(f"{r.stdout}{r.stderr}renderlock: render.sh failed ({r.returncode})")
+
+
+def redrawn():
+    """Committed PNGs a fresh render does not reproduce byte for byte."""
+    with tempfile.TemporaryDirectory() as out:
+        render([], out)
+        return [p for n in examples() for p in outputs(n)
+                if content(Path(out) / p) != committed(f"lumilang/examples/{p}")]
+
+
+def problems(locked, with_render):
+    tracked = set(git("ls-files", "--", "lumilang/examples/").splitlines())
+    out = [f"lumilang/examples/{p} is in renders.conf but not committed"
+           for n in examples() for p in outputs(n) if f"lumilang/examples/{p}" not in tracked]
+    for what, names in (
+            ("renders.lock line(s) name no example with a renders.conf", sorted(set(locked) - set(examples()))),
+            ("example(s) changed since their renders.lock line",
+             [n for n in examples() if locked.get(n) != example_digest(n)]),
+            ("committed PNG(s) differ from what this tree's renderer draws", redrawn() if with_render else [])):
+        if names:
+            out.append(f"{len(names)} {what}: {' '.join(names[:20])}{' ...' if len(names) > 20 else ''}")
+    return out
+
+
+def check(with_render):
     if not LOCK.exists():
         print(f"renderlock: {LOCK.relative_to(ROOT)} is missing - run: python3 lumilang/examples/renderlock.py update")
         return 1
-    inputs, locked = read_lock()
-    renderer = renderer_digest(inputs)
-    tracked = set(git("ls-files", "--", "lumilang/examples/").splitlines())
-    stale = [n for n in examples() if locked.get(n) != example_digest(renderer, n)]
-    gone = sorted(set(locked) - set(examples()) - {"renderer"})
-    untracked = [p for n in examples() for p in outputs(n) if p not in tracked]
-    for p in untracked:
-        print(f"renderlock: {p} is in renders.conf but not committed")
-    if gone:
-        print(f"renderlock: renders.lock names examples with no renders.conf: {' '.join(gone)}")
-    if stale:
-        why = "the renderer's inputs moved" if locked.get("renderer") != renderer else "their documents moved"
-        print(f"renderlock: {len(stale)} example(s) have PNGs older than the tree ({why}): {' '.join(stale[:20])}"
-              f"{' ...' if len(stale) > 20 else ''}")
-    if stale or gone or untracked:
-        print("renderlock: regenerate them in a lab with lumilang/examples/render.sh; `renderlock.py update` runs it"
-              " for every example and rewrites renders.lock - commit both")
+    locked = read_lock()
+    found = problems(locked, with_render)
+    for line in found:
+        print(f"renderlock: {line}")
+    if found:
+        print("renderlock: re-render in a lab with `python3 lumilang/examples/renderlock.py update <name...>`"
+              " and commit the PNGs with renders.lock")
         return 1
-    print(f"renderlock: {len(locked) - 1} examples' PNGs match the renderer and documents in this tree")
+    how = "and this tree's renderer draws them" if with_render else "(the renderer: `check --render`)"
+    print(f"renderlock: {len(locked)} examples' PNGs match their documents {how}")
     return 0
 
 
-def deps():
-    """Tracked repo files the renderer's objects were compiled from, read from their -MMD lists."""
-    paths = set()
-    for d in DEPS:
-        found = list((ROOT / d).glob("*.d"))
-        if not found:
-            sys.exit(f"renderlock: no -MMD lists under {d}: the build did not run")
-        for f in found:
-            for tok in f.read_text().replace("\\\n", " ").split():
-                if tok.endswith(":"):
-                    continue
-                p = (ROOT / d / tok).resolve() if not tok.startswith("/") else Path(tok).resolve()
-                if p.is_relative_to(ROOT):
-                    paths.add(str(p.relative_to(ROOT)))
-    tracked = set(git("ls-files", "--", *sorted(paths)).splitlines())
-    return sorted(tracked)
-
-
-def update():
+def update(names):
     subprocess.run([sys.executable, str(ROOT / "lumilang/render_harness/build.py")], check=True)
-    subprocess.run(["sh", str(HERE / "render.sh")], check=True, stdout=subprocess.DEVNULL)
-    inputs = sorted(set(deps()) | set(FIXED))
-    renderer = renderer_digest(inputs)
-    lines = ["# renderlock.py update writes this; renderlock.py check compares it in CI. Do not edit.",
-             f"renderer {renderer}"] + [f"input {p}" for p in inputs]
-    lines += [f"{n} {example_digest(renderer, n)}" for n in examples()]
-    LOCK.write_text("\n".join(lines) + "\n")
-    print(f"renderlock: {len(examples())} examples rendered, {len(inputs)} renderer inputs locked")
+    render(names)
+    locked = read_lock()
+    locked.update({n: example_digest(n) for n in names or examples()})
+    entries = [f"{n} {locked[n]}" for n in examples() if n in locked]
+    LOCK.write_text(HEADER + "\n\n" + "\n\n".join(entries) + "\n")
+    print(f"renderlock: {len(names or examples())} example(s) rendered and locked")
     return 0
 
 
 if __name__ == "__main__":
-    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
-    if cmd not in ("check", "update"):
-        sys.exit(__doc__)
-    sys.exit(check() if cmd == "check" else update())
+    cmd, args = (sys.argv[1], sys.argv[2:]) if len(sys.argv) > 1 else ("", [])
+    if cmd == "check" and args in ([], ["--render"]):
+        sys.exit(check(bool(args)))
+    if cmd == "update" and not any(a.startswith("-") for a in args):
+        sys.exit(update(args))
+    print(__doc__)
+    sys.exit(0 if cmd in ("-h", "--help") else 2)

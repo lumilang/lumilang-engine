@@ -1,11 +1,12 @@
 #!/bin/sh
 # Render lumilang/examples/<name>/ documents to PNG with render_harness.
-#     sh lumilang/examples/render.sh [name...]    (no name: every example)
+#     [OUT=dir] sh lumilang/examples/render.sh [name...]    (no name: every example; OUT: write dir/<name>/, not here)
 #     variants per example: renders.conf, `size display tick [suffix [case [doc]]]`,
 #     size being WxH, or WxHr for a round panel; `case` draws <name>-<case>.state.json
 #     (`-`: the example's own), `doc` draws <name>-<doc>.lumi.json
 #     `# size WxH[r]` renders nothing: the docs page's opening geometry, kept where no PNG is committed
 set -e
+case ${1:-} in -h|--help) sed -n "2,7p" "$0"; exit 0 ;; esac
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 BIN=${BIN:-$ROOT/lumilang/render_harness/build/render_harness}
 
@@ -22,6 +23,8 @@ trap 'rm -f "$inlined"' EXIT
 for name in "$@"; do
     dir=$ROOT/lumilang/examples/$name
     [ -f "$dir/renders.conf" ] || { echo "render.sh: no $name/renders.conf" >&2; exit 1; }
+    out=${OUT:-$ROOT/lumilang/examples}/$name
+    mkdir -p "$out"
     # <name>.sequence.json is a whole run of readings, applied in turn
     # before the screenshot; it wins over the one settled reading so an
     # example whose point is history renders one that happened.
@@ -55,6 +58,6 @@ for name in "$@"; do
         "$BIN" --doc "$doc" $drawn \
                --size "$size" --dpi 150 --shape "$shape" \
                --display "$display" --tick "$tick" $press \
-               --out "$dir/$name$suffix.png"
+               --out "$out/$name$suffix.png"
     done < "$dir/renders.conf"
 done
