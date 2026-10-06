@@ -303,7 +303,8 @@ static bool lumiexpr_parse_ident(lumiexpr_parser_t *ps)
     }
     if (len == 1 && start[0] == 'i') return lumiexpr_emit(ps, LUMIEXPR_OP_VAR_I);
     if (len == 5 && !strncmp(start, "total", 5)) return lumiexpr_emit(ps, LUMIEXPR_OP_VAR_TOTAL);
-    if (len == 4 && !strncmp(start, "tick", 4)) {
+    /* `g.uptime` is the panel's uptime in ms, never a state key; `tick` is its deprecated alias. @req UI-89 */
+    if ((len == 8 && !strncmp(start, "g.uptime", 8)) || (len == 4 && !strncmp(start, "tick", 4))) {
         ps->out->uses_tick = true;
         return lumiexpr_emit(ps, LUMIEXPR_OP_VAR_TICK);
     }

@@ -118,9 +118,9 @@ typedef double (*lumiexpr_lookup_fn)(void *user, const char *name, unsigned len,
                                   bool *found);
 
 /* Evaluate a compiled, `valid` expression. `i`/`total` bind the loop index
- * and count; `tick` binds the render clock (`lv_tick_get()`'s uint32_t,
+ * and count; the `tick` argument is the clock `g.uptime` reads (`lv_tick_get()`'s uint32_t,
  * wrapping at ~49.7 days) - reduce it with `%` before any trig, e.g.
- * `sin((tick % period) / period * 360)`, never raw `tick` unbounded, the
+ * `sin((g.uptime % period) / period * 360)`, never raw `g.uptime` unbounded, the
  * same convention lumilang_style.inc's own flow animation uses. `lookup`/
  * `user` resolve any other name (NULL is fine if none are used). Never
  * fails: division/modulo by zero and an unresolved name both produce a

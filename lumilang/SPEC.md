@@ -256,7 +256,7 @@ container's start to it when the finger lifts, immediately; the dump reports
 **`"cache": true`** on a `box`, `row`, `col` or `shapes` group asks the panel to
 draw it and its subtree once into a copy in PSRAM and blit that copy, so a still
 backdrop under a scrolling list costs a copy, not a redraw. A change inside it
-redraws the copy once the change rests; a `shapes` group reading `tick` keeps
+redraws the copy once the change rests; a `shapes` group reading `g.uptime` keeps
 the shapes under its first moving one. Best effort: the copy is RGB565, 2 bytes
 a pixel of the surface, taken only above a 1 MB PSRAM reserve and over an
 opaque surface or one plain colour; otherwise the surface draws directly and
@@ -600,11 +600,11 @@ A meter's cells cost the pool one object rather than one each (`UI-59`):
 | Box | `at`, the child's centre in the group (default `[50, 50]`), and `width`/`height` in pixels, millimetres, `%` of the group or `fill`, also from a class, default 100%. Any of them may be a binding. |
 | Paint | Only through `class` and `style`, conditions included; `hidden` hides a child. |
 | `binding` | Named values computed once per update and read by name in every expression inside, a `$` or an `expr`, each with its own `ease`. A repeat's own `binding` name wins. |
-| `tick` | Any expression inside may read it; the group then updates every frame. |
+| `g.uptime` | Any expression inside may read it; the group then updates every frame. |
 | Size | At most 1024 shapes once every repeat, nested ones included, is expanded; a shape's storage is sized to the document, not to a fixed table. The schema's `children` cap is the same 1024, and lumilangcheck's count (repeats expanded) is the verdict past it; the device, which draws none of it, logs F102. A group also takes at most 255 repeat entries, one per repeat or, with `as`, one per outer instance of each inner repeat or run of shapes; past them both refuse it alike (F113). |
 | Refused | An `id`, `on` or `drag` on a child, text, controls, rows, a nested group, a group inside a `repeat` or an `each`, a repeat three deep (F112: not drawn), a repeat holding one without `as` or with a `binding`, an `ease` under one, and a class on a child that states `while`, `padding` or a layout key other than `width`/`height`. |
 
-A state change, an ease frame or a frame of `tick` re-reads what moves. A
+A state change, an ease frame or a frame of `g.uptime` re-reads what moves. A
 child whose box or paint changed repaints its old and new area, joined into
 at most four areas per group per update: LVGL keeps 32 invalid areas and
 redraws the whole screen past them, so a meter never tips it there.
@@ -1377,7 +1377,7 @@ name:
   `ch1`, a `$`, a name in an `expr`, a drag part's or `set` action's key and
   a repeat's or `each`'s array are `ch1.gain`; an `emit` (and the string
   short form) is `ch1.gain.set`, so a drag report's `from` is `ch1.gain`.
-  Not scoped: `i`/`total`/`tick`, a repeat's `binding` names, an `each`
+  Not scoped: `i`/`total`/`g.uptime`, a repeat's `binding` names, an `each`
   item's `.key`, a `nav` target. **`/gain` is the global key**, in any of
   those places (`gain * /master`); outside a component it is refused.
 - **Ids are scoped the same way**: the root takes the instance's id (`ch1`),
@@ -1435,6 +1435,12 @@ lumilang-tools `globals.json` (shape: `contract.schema.json`; `version` and
 `changelog`): within `"lumilang": 1` a key is only added, never repurposed or
 removed. A firmware that lacks a key shows the declared default and logs it
 once. The keys are listed in the appendix, "Global keys". @req UI-89
+
+**`g.uptime`** is the one global no document declares: the panel's uptime in
+ms, a uint32 that wraps to 0 after 2^32 ms (about 49.7 days), so reduce it
+with `%` before any periodic maths. An expression reading it updates every
+frame; the evaluator reads the clock, never the state store. `tick` is its
+deprecated alias.
 
 ### Shared state
 

@@ -1494,7 +1494,7 @@ static shapes_t *shapes_new(ctx_t *c, lv_obj_t *o, lumiv_t node)
     return g;
 }
 
-/* Whether any `expr` under `v`, points included, names `tick` or `progress`: known before the children compile. */
+/* Whether any `expr` under `v`, points included, names `g.uptime`, `tick` or `progress`: known before the children compile. */
 static bool subtree_reads_tick(lumiv_t v)
 {
     lumiv_t e = lumiv_get(v, LUMIK_EXPR);
@@ -1502,11 +1502,11 @@ static bool subtree_reads_tick(lumiv_t v)
         unsigned len = 0;
         const char *s = lumiv_span(e, &len);
         for (unsigned i = 0; i < len; i++) {
-            if (i && (lumiexpr_is_alnum(s[i - 1]))) continue;
-            unsigned j = i;
-            while (j < len && lumiexpr_is_alnum(s[j])) j++;
-            unsigned n = j - i;
-            if ((n == 4 && !memcmp(s + i, "tick", 4)) || (n == 8 && !memcmp(s + i, "progress", 8))) return true;
+            if (!lumiexpr_is_alpha(s[i]) || (i && (lumiexpr_is_alnum(s[i - 1]) || s[i - 1] == '.'))) continue;
+            unsigned n = (unsigned) (lumiexpr_name_end(s + i, s + len) - (s + i));
+            if ((n == 4 && !memcmp(s + i, "tick", 4)) || (n == 8 && (!memcmp(s + i, "progress", 8) || !memcmp(s + i, "g.uptime", 8))))
+                return true;
+            i += n - 1;
         }
     }
     LUMIV_FOREACH(k, v) if (subtree_reads_tick(k)) return true;

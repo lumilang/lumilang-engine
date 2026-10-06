@@ -244,6 +244,8 @@ def main():
     ticked = render(tmp, "tick", meter({"expr": "floor(tick / 100) % 14"}), {}, "colour", at)
     check(ticked is not None and ticked == render(tmp, "tick-6", meter({"expr": "6"}), {}, "colour", at),
           "a level read from tick draws other than level 6 at 650 ms")
+    uptime = render(tmp, "uptime", meter({"expr": "floor(g.uptime / 100) % 14"}), {}, "colour", at)
+    check(uptime is not None and uptime == ticked, "a level read from g.uptime draws other than one read from tick")
     eased = meter({"$": "lvl", "ease": {"timing_function": "linear", "duration": 400}})
     steps = [{"lvl": 0}, {"lvl": 14}]
     mid = render(tmp, "eased", eased, steps, "colour", ("--step-ms", "400", "--tick", "600"))
