@@ -1066,8 +1066,10 @@ A small arithmetic grammar (`+ - * / %`, comparisons, `? :`,
 in degrees, `hypot`/`sqrt`/`sign`/`wrap`/`map`/`log10`) re-evaluates it
 whenever a name it reads changes. Out of its domain a function gives a
 stated number, never NaN or infinity: `sqrt`/`log10` of 0 or less and
-`atan2(0, 0)` are 0. `atan2(y, x)` is the angle `cos`/`sin` take,
-in (-180, 180]. `wrap(x, n)` is `x` mod `n` in [0, `n`), 0 when `n` is 0 or
+`atan2(0, 0)` are 0, and so is a `pow` whose result is not finite
+(`pow(-8, 1/3)`, `pow(0, -1)`, `pow(10, 400)`; `pow(-2, 2)` is 4). An
+expression whose result would still be NaN or infinite is 0. `atan2(y, x)`
+is the angle `cos`/`sin` take, in (-180, 180]. `wrap(x, n)` is `x` mod `n` in [0, `n`), 0 when `n` is 0 or
 less. `map(x, a, b, c, d)` moves `x` linearly from [`a`, `b`] to [`c`, `d`]
 unclamped (wrap it in `clamp`), and is `c` when `a` equals `b`. A bare word
 inside the expression is the same state-key binding the `$` form makes,

@@ -743,13 +743,16 @@ static double lumiexpr_wrap(double x, double n)
     return r < n ? r : 0.0;   /* a tiny negative `r` plus `n` can round up to `n` */
 }
 
+/* NaN or an infinity as 0: no non-finite number leaves pow() or the evaluator (UI-42). */
+static double lumiexpr_finite(double v) { return isfinite(v) ? v : 0.0; }
+
 /* The binary functions, MIN onward in the enum. */
 static double lumiexpr_binop_fn(uint8_t op, double a, double b)
 {
     switch (op) {
     case LUMIEXPR_OP_MIN:   return (a < b) ? a : b;
     case LUMIEXPR_OP_MAX:   return (a > b) ? a : b;
-    case LUMIEXPR_OP_POW:   return pow(a, b);
+    case LUMIEXPR_OP_POW:   return lumiexpr_finite(pow(a, b));   /* pow(-8, 1/3), pow(0, -1), an overflow: 0 */
     /* `+ 0.0` turns a -0 into +0, so the half-turn reads 180, never -180. */
     case LUMIEXPR_OP_ATAN2: return (a == 0.0 && b == 0.0) ? 0.0 : atan2(a + 0.0, b) * (180.0 / LUMIEXPR_PI);
     case LUMIEXPR_OP_HYPOT: return hypot(a, b);
@@ -879,7 +882,7 @@ double lumiexpr_eval(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tic
         }
         }
     }
-    return sp > 0 ? stack[sp - 1] : 0.0;
+    return sp > 0 ? lumiexpr_finite(stack[sp - 1]) : 0.0;   /* an overflow of + - * on huge state values */
 }
 
 /* Whether `e` is the same number on every read: bare numbers, operators, `?:`, clamp and the pure
