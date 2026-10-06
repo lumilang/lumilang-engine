@@ -58,7 +58,6 @@
               {
                 "type": "label",
                 "class": "note",
-                "width": "fill",
                 "text": { "param": "moving_txt" },
                 "hidden": { "$": "moving", "eq": 0 }
               }

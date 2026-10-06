@@ -86,7 +86,7 @@ function testSwipeRules() {
   const doc = (swipe) => ({ lumilang: 1, id: "s", on: { swipe }, root: { type: "label", text: "x" } });
   const ok = fc.check(doc({ left: { emit: "page.next" }, up: { emit: "drawer" } }), { manifest: MANIFEST });
   if (ok.some((f) => f.severity === "error")) fail(`a left/up swipe is sendable: ${JSON.stringify(ok)}`);
-  if (!says(ok, "takes system home", "info")) fail("a claimed up swipe says it takes home");
+  if (!says(ok, "replaces the panel's own home gesture", "info")) fail("a claimed up swipe says it takes home");
   for (const [swipe, why] of [[{ down: { emit: "x" } }, "down is the panel's"],
                               [{ left: { emit: { $: "v" } } }, "a swipe verb is literal"],
                               [{ left: { nav: "other" } }, "a swipe only emits"],
@@ -96,7 +96,7 @@ function testSwipeRules() {
   if (!kinds(problems(fc.checkSwipe, doc({ right: { emit: "sys.home" } }))).has("swipe")) fail("sys. swipe verb refused");
   if (!kinds(problems(fc.checkSwipe, doc({ up: { emit: "app.home" } }))).has("swipe")) fail("home swipe verb refused");
   const noFeature = { ...MANIFEST, features: MANIFEST.features.filter((f) => f !== "swipe") };
-  if (!says(fc.check(doc({ up: { emit: "d" } }), { manifest: noFeature }), "device has no swipe", "capability")) {
+  if (!says(fc.check(doc({ up: { emit: "d" } }), { manifest: noFeature }), "`on.swipe` needs swipes, and this panel has none", "capability")) {
     fail("a device without the swipe feature refuses on.swipe");
   }
 }
@@ -144,13 +144,13 @@ function testStructuredFindings() {
     { type: "label", text: "a", at: { x: { expr: "i * 3 +" }, y: 0 } },
     { type: "box", height: { expr: "4 + tick" } }] } };
   const found = fc.check(doc);
-  const at = found.find((f) => f.message === "unexpected end of expression");
+  const at = found.find((f) => f.data?.code === "end" && f.message.startsWith("the expression ends too early"));
   const want = { severity: "error", rule: "schema", where: "root/0.at.x", path: "root/0", property: ["at", "x"], token: { at: 7, end: 7 } };
   if (!at || Object.entries(want).some(([k, v]) => JSON.stringify(at[k]) !== JSON.stringify(v)) || at.data?.code !== "end") {
     fail(`an at expression's syntax error: ${JSON.stringify(at)}, want ${JSON.stringify(want)}`);
   }
-  const tick = found.find((f) => /references 'tick'/.test(f.message));
-  if (!tick || fc.line(tick) !== `root/1: ${tick.message}` || JSON.stringify(tick.property) !== '["height"]' || JSON.stringify(tick.token) !== '{"at":4,"end":8}') {
+  const tick = found.find((f) => /the `height` expression reads 'tick'/.test(f.message));
+  if (!tick || fc.line(tick) !== `root/1: ${tick.message}. ${tick.fix}.` || JSON.stringify(tick.property) !== '["height"]' || JSON.stringify(tick.token) !== '{"at":4,"end":8}') {
     fail(`a bound height reading tick is marked on the tick: ${JSON.stringify(tick)}`);
   }
   const typo = fc.check({ lumilang: 1, id: "t", root: { type: "label", txet: "a" } })[0];
@@ -159,7 +159,7 @@ function testStructuredFindings() {
     .find((f) => f.data?.code === "duplicate-id");
   if (dup?.path !== "root/1" || dup.related?.path !== "root/0") fail(`a duplicate id points at its first use: ${JSON.stringify(dup)}`);
   const inline = fc.check({ lumilang: 1, id: "t", root: { type: "box", style: { from: 10 } } }).find((f) => f.rule === "arc");
-  if (fc.line(inline || {}) !== `root.style: ${inline?.message}` || inline.path !== "root" || inline.property?.[0] !== "style") {
+  if (fc.line(inline || {}) !== `root.style: ${inline?.message}. ${inline?.fix}.` || inline.path !== "root" || inline.property?.[0] !== "style") {
     fail(`a class finding on an inline style is named by its node: ${JSON.stringify(inline)}`);
   }
 }
@@ -170,7 +170,7 @@ function testExpressionContexts() {
   const errs = (d) => fc.check(d).filter((f) => f.severity === "error").map(fc.line);
   const rep = { repeat: { count: 4, period: 1000, x: { expr: "i * 10 + progress * 5" }, y: { expr: "50% + 2vw" } } };
   if (errs(line([rep, [0, 0]])).length) fail(`\`progress\` in a points repeat block with a period is valid: ${errs(line([rep, [0, 0]]))}`);
-  if (!errs(line([[{ expr: "progress * 100" }, 0], [0, 0]])).some((m) => m.includes("only a `repeat` block's `period` binds"))) {
+  if (!errs(line([[{ expr: "progress * 100" }, 0], [0, 0]])).some((m) => m.includes("reads 'progress' outside a repeat block with a `period`"))) {
     fail("`progress` in a plain points coordinate is refused");
   }
   const bound = (expr) => errs({ lumilang: 1, id: "t", root: { type: "box", height: { expr } } });
@@ -205,7 +205,7 @@ function testRouteRules() {
   refused([{ type: "col", children: [link, a] }, b], "a target outside the connector's parent");
   refused([{ type: "box", id: "nb", route: { from: "a", to: "b" } }, a, b], "a route on a box");
   const p = run(doc([{ ...link, points: [[0, 0], [100, 100]] }, a, b]));
-  if (kinds(p).has("route") || !says(p, "wins", "info")) fail("points beside route must be information (points wins), not a refusal");
+  if (kinds(p).has("route") || !says(p, "the points are drawn and the route is ignored", "info")) fail("points beside route must be information (points wins), not a refusal");
   const many = [...Array(9).keys()].map((i) => ({ ...link, id: `l${i}` }));
   refused([...many, a, b], "nine routes on one screen");
 }
@@ -218,7 +218,7 @@ function testMotionFeedback() {
   const run = (doc, strict = false) => problems((d, out) => fc.checkMotion(d, null, out, strict), doc);
   const base = { lumilang: 1, id: "m", root: { type: "col", children: [flow] } };
   const p = run(base);
-  if (!says(p, "only thing on screen that reads $watts", "info")) fail("a flow carrying $watts alone is not summarised as information");
+  if (!says(p, "only motion 'flow' shows watts", "info")) fail("a flow carrying $watts alone is not summarised as information");
   if (kinds(p).has("motion")) fail("without the goal, a flow alone must not be a finding");
   if (!kinds(run({ ...base, still: true })).has("motion")) fail("with the goal, a flow that is the only reader of $watts must be a finding");
   if (kinds(run({ lumilang: 1, id: "m", still: true, root: { type: "col", children: [flow, label] } })).has("motion")) fail("a label reading the same key satisfies the goal");
@@ -252,19 +252,19 @@ function testShapesMax() {
   const reps = (n) => Array.from({ length: Math.ceil(n / 16) }, (_, i) => ({ type: "repeat", count: Math.min(16, n - i * 16), children: [box] }));
   if (problems(fc.checkShapes, group(reps(fc.SHAPES_MAX))).length) fail("a group of exactly SHAPES_MAX shapes must be accepted");
   const p = problems(fc.checkShapes, group(reps(fc.SHAPES_MAX + 1)));
-  if (!says(p, `${fc.SHAPES_MAX + 1} shapes (${3 * (fc.SHAPES_MAX + 1)} points`, "shapes") || !says(p, `limit of ${fc.SHAPES_MAX}`)) {
-    fail(`a group past SHAPES_MAX must be refused naming the count, the points and the limit; got ${JSON.stringify(p)}`);
+  if (!p.some((f) => f.severity === "error" && f.rule === "shapes" && f.message.startsWith(`this group draws ${fc.SHAPES_MAX + 1} shapes, past the panel's ${fc.SHAPES_MAX}`))) {
+    fail(`a group past SHAPES_MAX must be refused naming the count and the limit; got ${JSON.stringify(p)}`);
   }
 }
 
 function testEachRules() {
   const doc = { lumilang: 1, id: "t", root: { type: "col", each: { $: "rooms", limit: 4 },
     children: [{ type: "label", text: { $: ".name" } }, { type: "label", text: "second" }] } };
-  if (!says(problems(fc.checkBindings, doc, { rooms: [{ name: "a" }] }), "exactly one child")) fail("an each container with two children is not a template");
+  if (!says(problems(fc.checkBindings, doc, { rooms: [{ name: "a" }] }), "it takes exactly one, the template for every item")) fail("an each container with two children is not a template");
   doc.root.children.pop();
-  if (!says(problems(fc.checkBindings, doc, { rooms: 3 }), "not an array")) fail("each over a state key that is not a list must be refused");
+  if (!says(problems(fc.checkBindings, doc, { rooms: 3 }), "which is not a list in the state")) fail("each over a state key that is not a list must be refused");
   const stray = { lumilang: 1, id: "t", root: { type: "label", text: { $: ".name" } } };
-  if (!says(problems(fc.checkBindings, stray, {}), "outside an each")) fail("a `.field` binding outside an each reads nothing and must say so");
+  if (!says(problems(fc.checkBindings, stray, {}), "reads the list item field '.name' outside an `each`")) fail("a `.field` binding outside an each reads nothing and must say so");
   const n = fc.countNodes(doc.root);
   if (n !== 5) fail(`budget counts template x max: expected 5, got ${n}`);
 }
@@ -281,10 +281,10 @@ function testRepeatRules() {
   if (!kinds(fc.check(repeatDoc("three"))).has("schema")) fail("a non-integer repeat count must be refused");
   const inner = { type: "repeat", count: 2, children: [{ type: "box", width: 10, height: 5 }] };
   const nested = { lumilang: 1, id: "t", root: { type: "col", children: [{ type: "repeat", count: 2, children: [{ type: "col", children: [inner] }] }] } };
-  if (!says(problems(fc.checkRepeat, nested), "nested")) fail("a `repeat` inside another `repeat` must be refused by name");
-  if (!says(problems(fc.checkRepeat, { lumilang: 1, id: "t", root: inner }), "no parent")) fail("a `repeat` as the root must be refused by name");
+  if (!says(problems(fc.checkRepeat, nested), "this repeat is inside another repeat")) fail("a `repeat` inside another `repeat` must be refused by name");
+  if (!says(problems(fc.checkRepeat, { lumilang: 1, id: "t", root: inner }), "a repeat needs a parent")) fail("a `repeat` as the root must be refused by name");
   const inEach = { lumilang: 1, id: "t", root: { type: "col", each: { $: "rows" }, children: [{ type: "row", children: [inner] }] } };
-  if (!says(problems(fc.checkRepeat, inEach), "nested")) fail("a `repeat` inside an `each` row template must be refused by name");
+  if (!says(problems(fc.checkRepeat, inEach), "this repeat is inside an `each` list's template")) fail("a `repeat` inside an `each` row template must be refused by name");
   if (fc.countNodes(ok.root) !== 4) fail(`repeat budget counts template x count: expected 4, got ${fc.countNodes(ok.root)}`);
   const outside = { lumilang: 1, id: "t", root: { type: "col", children: [{ type: "box", id: "b", width: 10, height: { expr: "i" } }] } };
   if (!kinds(problems(fc.checkExprs, outside)).has("schema")) fail("an h-expr referencing `i` outside any repeat must be refused");
@@ -319,8 +319,8 @@ function testStableText() {
   const doc = { lumilang: 1, id: "t", root: { type: "box", drag: { x: { set: "sp", min: 16, max: 30, step: 0.5 } },
     children: [{ type: "row", children: [num, { type: "label", text: "°C" }] }] } };
   const p = () => problems(fc.checkStableText, doc);
-  if (!says(p(), "states no `step`")) fail("a text bound to a dragged key with no `step` must warn");
-  if (!says(p(), "width follows its value")) fail("a bound number beside a sibling with no reserve must warn");
+  if (!says(p(), "which a drag writes, with no `step`")) fail("a text bound to a dragged key with no `step` must warn");
+  if (!says(p(), "this number's width changes with its value")) fail("a bound number beside a sibling with no reserve must warn");
   num.text = { $: "sp", min: 16, max: 30, step: 0.5 };
   if (p().length) fail("a binding stating min, max and step is stable and must not warn");
   num.text = { $: "sp", step: 0.5 };
@@ -331,7 +331,7 @@ function testStableText() {
   if (p().length) fail("a label with a definite width must not warn");
   doc.root = { type: "row", on: { tap: { set: { n: { expr: "n + 1" } } } },
     children: [{ type: "label", text: { $: "n" } }, { type: "label", text: "x" }] };
-  if (!says(p(), "width follows its value")) fail("a key a `set` writes a number into is a bound number");
+  if (!says(p(), "this number's width changes with its value")) fail("a key a `set` writes a number into is a bound number");
   doc.root.children[0].text = { $: "name" };
   if (p().length) fail("a text nothing says is a number must not warn");
 }
@@ -353,11 +353,11 @@ function testClassRules() {
 function testLayerRules() {
   const doc = { lumilang: 1, id: "t", root: { type: "col" }, layers: [{ id: "ask", anchor: "center", dismiss: "button",
     root: { type: "col", children: [{ type: "label", text: "?" }] } }] };
-  if (!problems(fc.checkLayers, doc).some((f) => f.message.includes("dismiss") && f.severity !== "info")) fail("dismiss: button with no tap inside the sheet is a modal with no way out");
+  if (!problems(fc.checkLayers, doc).some((f) => f.message.includes("closes by a button, and nothing in it has on.tap") && f.severity !== "info")) fail("dismiss: button with no tap inside the sheet is a modal with no way out");
   doc.layers[0].root.children.push({ type: "button", text: "ok", on: { tap: { emit: "ask.ok" } } });
   if (problems(fc.checkLayers, doc).some((f) => f.severity === "error")) fail("a button in the sheet is the way out; the layer is fine");
   doc.layers[0].dismiss = "tap_outside";
-  if (!problems(fc.checkLayers, doc).some((f) => f.message.includes("dismiss") && f.severity !== "info")) fail("tap_outside with no on.dismiss verb: the tap would reach nothing");
+  if (!problems(fc.checkLayers, doc).some((f) => f.message.includes("closes by a tap outside it, and has no on.dismiss") && f.severity !== "info")) fail("tap_outside with no on.dismiss verb: the tap would reach nothing");
 }
 
 function testStyleDupRule() {
@@ -375,7 +375,7 @@ function testFontRoles() {
     root: { type: "col", children: [{ type: "label", class: "big", text: "21.5" }] } };
   if (problems(fc.checkFontRoles, doc).length) fail("digits and a decimal point are exactly what `display` carries");
   doc.root.children[0].text = "Kitchen 21.5";
-  if (!says(problems(fc.checkFontRoles, doc), "montserrat_14")) fail("letters at `display` fall back to a 14 px face");
+  if (!says(problems(fc.checkFontRoles, doc), "those letters fall back to a small 14 px font")) fail("letters at `display` fall back to a 14 px face");
   doc.root.children[0].text = { $: "reading" };
   if (problems(fc.checkFontRoles, doc).length) fail("a bound text is the server's; the check must not guess");
 }
@@ -449,7 +449,7 @@ function testShorthandAndExpressionFlags() {
     { type: "label", text: "y", disabled: { $: "n", ge: 1 } }] } };
   const found = problems(fc.checkSchema, doc);
   if (found.length) fail(`the shorthand and expression flags are valid: ${JSON.stringify(found)}`);
-  if (says(fc.check(doc, { manifest: MANIFEST }), "device has no action")) fail("a string trigger is the emit action");
+  if (says(fc.check(doc, { manifest: MANIFEST }), "is an action this panel does not do")) fail("a string trigger is the emit action");
   doc.root.children[1].hidden = { expr: "i > 1" };
   if (!kinds(problems(fc.checkExprs, doc)).has("schema")) fail("an expression flag reading `i` outside a repeat is refused");
 }
@@ -471,34 +471,36 @@ function testStates() {
     if (!kinds(fc.check(doc(key))).has("schema")) fail(`schema refuses ${why}`);
   }
   const retired = fc.check(doc({ states: { pressed: { color: "fg" } } }));
-  if (!says(retired, "`states` is now `while`", "while")) fail("`states` is refused, and pointed at `while`");
+  if (!says(retired, "uses `states`, which is now `while`", "while")) fail("`states` is refused, and pointed at `while`");
   const bare = fc.check(doc({ background_color: "surface_2" }));
-  if (!says(bare, "no `{\"state\": \"pressed\"}` look", "warn")) fail("a tap target without a pressed look warns");
+  if (!says(bare, "this tap target has no `pressed` look", "warn")) fail("a tap target without a pressed look warns");
   if (bare.some((f) => f.severity === "error")) fail("a tap target without a pressed look is still sendable");
   const inline = fc.check(doc({}, { class: undefined, style: { while: [{ state: "pressed", background_color: "surface_3" }] } }));
-  if (says(inline, "no `{\"state\": \"pressed\"}` look")) fail("an inline style's pressed look counts");
+  if (says(inline, "this tap target has no `pressed` look")) fail("an inline style's pressed look counts");
   const own = fc.check(doc({}, { class: undefined, while: [{ state: "pressed", background_color: "surface_3" }] }));
-  if (says(own, "no `{\"state\": \"pressed\"}` look")) fail("a node's own pressed look counts");
+  if (says(own, "this tap target has no `pressed` look")) fail("a node's own pressed look counts");
+  const child = fc.check(doc({}, { class: undefined, children: [{ type: "label", text: "K", while: [{ state: "pressed", color: "accent" }] }] }));
+  if (says(child, "this tap target has no `pressed` look")) fail("a child's pressed look counts");
   const opa = fc.check(doc({ while: [{ state: "pressed", opacity: 50 }] }, { transition_property: "opacity" }));
-  if (opa.some((f) => fc.line(f).includes("layer"))) {
+  if (opa.some((f) => /off-screen copy/.test(fc.line(f)))) {
     fail(`opacity draws no layer in LVGL 9.6, in a look or in transition_property: ${JSON.stringify(opa)}`);
   }
   if (opa.some((f) => f.severity === "error")) fail("whole-object opacity is warned, not refused");
   const old = { ...MANIFEST, states: ["pressed"] };
-  if (!says(fc.check(good, { manifest: old }), "device has no state 'checked'", "capability")) fail("a state the device lacks is refused");
+  if (!says(fc.check(good, { manifest: old }), "looks for the state 'checked', which this panel lacks", "capability")) fail("a state the device lacks is refused");
   // @req UI-56
   const chk = doc({ while: [{ state: "pressed", color: "fg" }, { state: "checked", color: "accent" }] }, { checked: { $: "on", eq: 1 } });
   if (fc.check(chk, { manifest: MANIFEST }).some((f) => f.severity === "error")) fail("a bound `checked` is sendable");
   const noChecked = { ...MANIFEST, features: MANIFEST.features.filter((f) => f !== "checked") };
-  if (!says(fc.check(chk, { manifest: noChecked }), "device has no 'checked'", "capability")) fail("a device without `checked` refuses it");
+  if (!says(fc.check(chk, { manifest: noChecked }), "this node uses checked, which this panel lacks", "capability")) fail("a device without `checked` refuses it");
   if (!kinds(fc.check({ lumilang: 1, id: "t", root: { type: "toggle", id: "t", checked: true } })).has("schema")) fail("`checked` on a toggle is refused (its value is its checked)");
-  if (!says(fc.check({ lumilang: 1, id: "s", root: { type: "slider", id: "s", checked: true, on: { change: "s.set" } } }), "beside `on.change`", "warn")) {
+  if (!says(fc.check({ lumilang: 1, id: "s", root: { type: "slider", id: "s", checked: true, on: { change: "s.set" } } }), "has `checked` and an on.change action", "warn")) {
     fail("`checked` beside `on.change` warns");
   }
   const frozen = fc.check({ lumilang: 1, id: "e", root: { type: "row", id: "r", checked: { expr: "tick % 2" } } });
-  if (!says(frozen, "bound 'checked' expression references 'tick'")) fail("a `checked` expression is checked like a `disabled` one");
+  if (!says(frozen, "the `checked` expression reads 'tick', which never changes here")) fail("a `checked` expression is checked like a `disabled` one");
   const older = { ...MANIFEST, style_keys: MANIFEST.style_keys.filter((k) => k !== "while") };
-  if (!says(fc.check(good, { manifest: older }), "device has no style key 'while'", "capability")) fail("a device without `while` is refused");
+  if (!says(fc.check(good, { manifest: older }), "has `while` looks, which this panel does not play", "capability")) fail("a device without `while` is refused");
 }
 
 /* @req UI-66 - what motion can run at once, against motion.json's budget; nothing is a fixed count. */
@@ -506,8 +508,8 @@ function testMotionBudget() {
   const spin = { type: "label", text: "x", style: { font: "icon" }, while: [{ $: "on", rotate: 360, repeat: -1 }] };
   const col = (n) => ({ lumilang: 1, id: "b", root: { type: "col", children: Array.from({ length: n }, () => ({ ...spin })) } });
   const over = fc.check(col(12), { state: { on: 1 } });
-  if (!says(over, "moving looks could run at once", "warn")) fail("twelve turning 24 px glyph layers pass the CPU budget");
-  if (says(fc.check(col(7), { state: { on: 1 } }), "moving looks could run at once")) fail("seven are inside it");
+  if (!says(over, "moving looks can run at once", "warn")) fail("twelve turning 24 px glyph layers pass the CPU budget");
+  if (says(fc.check(col(7), { state: { on: 1 } }), "moving looks can run at once")) fail("seven are inside it");
   const held = { type: "box", width: "5mm", height: "5mm", style: { background_color: "surface_2" }, while: [{ $: "on", background_color: "danger" }] };
   const many = { lumilang: 1, id: "m", root: { type: "col", children: Array.from({ length: 64 }, () => ({ ...held })) } };
   const found = fc.check(many, { state: { on: 1 } });
@@ -531,7 +533,7 @@ function testLayerFits() {
   }
   const limit = budget.colour.layer_max_bytes;
   if (limit >= budget.colour.pool_bytes || limit > budget.colour.layer_bytes) fail("one layer's limit is a share of the pool and of all motion's");
-  const warned = (doc, st = {}) => fc.check(doc, { state: st }).filter((f) => /for one layer/.test(f.message));
+  const warned = (doc, st = {}) => fc.check(doc, { state: st }).filter((f) => /^this look draws the node through .*off-screen copy.*, past \d+ KB: if memory is short/.test(f.message));
   const docOf = (n, classes = {}) => ({ lumilang: 1, id: "l", classes, root: { type: "col", id: "r", children: [n] } });
   const box = (side, extra = {}) => ({ type: "box", id: "b", width: side, height: side, while: [{ $: "on", scale: 90 }], ...extra });
   let under = 1;
@@ -540,7 +542,7 @@ function testLayerFits() {
   if (!warned(docOf(box(under + 1)), { on: 1 }).length) fail(`a ${under + 1} px box's layer, past the limit, is warned`);
   const tile = { type: "row", id: "t", width: "fill", on: { tap: "t.go" }, while: [{ state: "pressed", scale: 96 }],
                  children: [{ type: "label", id: "n", text: "Kitchen" }] };
-  if (!says(fc.check(docOf(tile)), "as big as layout makes this node", "warn")) fail("a held scale on a layout-sized tile is warned");
+  if (!says(fc.check(docOf(tile)), "off-screen copy whose size layout decides", "warn")) fail("a held scale on a layout-sized tile is warned");
   const ico = { ico: { width: "6.5mm", height: "6.5mm", while: [{ state: "pressed", scale: { to: 90, duration: 0 } }] } };
   const circle = { type: "box", id: "c", class: "ico", on: { tap: "c.go" } };
   if (warned(docOf(circle, ico)).length) fail("a class-sized 6.5 mm icon circle's layer fits");
@@ -569,27 +571,27 @@ function testWhileRules() {
   const watched = docOf(node({ on: { change: { $: "v", direction: "up", rotate: 20 } } }));
   if (errs(watched, { manifest: MANIFEST, state: { v: 1 } }).length) fail("a watched change's `$`/`direction`/`rotate` are no device actions");
   const noWarn = { ...MANIFEST, tokens: MANIFEST.tokens.filter((t) => t !== "warn") };
-  if (!says(fc.check(docOf(node({ ...pressed, on: { tap: { emit: "b.go", color: "warn" } } })), { manifest: noWarn }), "unknown colour token 'warn'", "capability")) {
+  if (!says(fc.check(docOf(node({ ...pressed, on: { tap: { emit: "b.go", color: "warn" } } })), { manifest: noWarn }), "uses the colour 'warn', which this panel's theme lacks", "capability")) {
     fail("a tap motion's colour token is checked against the device");
   }
   // 3: the action rule, motions only where they are read, a look-less entry, an action-less `on`
   if (!kinds(fc.check(docOf(node({ ...pressed, on: { tap: { emit: "b.go", nav: "x" } } })))).has("schema")) fail("`emit` beside `nav` is refused");
   const drag = { type: "slider", id: "s", on: { drag_end: { emit: "s.set", color: "fg" } } };
   if (!kinds(fc.check(docOf(drag))).has("schema")) fail("a motion on `drag_end` is refused: only tap, hold and change carry one");
-  if (!says(fc.check(docOf(node({ ...pressed, on: { tap: { rotate: 20 } } }))), "`on.tap` needs an action", "schema")) fail("a tap with a motion and no action is refused");
-  if (!says(fc.check(docOf(node({ while: [{ state: "pressed", duration: 100 }] }))), "needs a look to hold", "schema")) fail("a look-less entry is refused");
-  if (!says(fc.check(docOf(node({ while: [{ state: "pressed", $: "on", color: "fg" }] }))), "exactly one condition: `state`, `$` or `expr`, not `state` and `$`", "schema")) {
+  if (!says(fc.check(docOf(node({ ...pressed, on: { tap: { rotate: 20 } } }))), "on.tap has a motion and no action", "schema")) fail("a tap with a motion and no action is refused");
+  if (!says(fc.check(docOf(node({ while: [{ state: "pressed", duration: 100 }] }))), "this while entry changes nothing", "schema")) fail("a look-less entry is refused");
+  if (!says(fc.check(docOf(node({ while: [{ state: "pressed", $: "on", color: "fg" }] }))), "this while entry has 2 conditions, `state` and `$`", "schema")) {
     fail("an entry with two conditions is refused in the document's words");
   }
-  if (!says(fc.check(docOf(node({ while: [{ color: "fg" }] }))), "exactly one condition", "schema")) fail("an entry with none is refused in the document's words");
+  if (!says(fc.check(docOf(node({ while: [{ color: "fg" }] }))), "this while entry has no condition", "schema")) fail("an entry with none is refused in the document's words");
   // 3b: a screen built again on every change says so for its data looks, not for a pressed one (#1167 review 8)
   const list = (look) => ({ lumilang: 1, id: "l", root: { type: "col", scroll: "y", height: 100, each: { $: "rooms" },
     children: [node({ on: { tap: "b.go" }, while: [look] })] } });
-  const rebuilt = "every state change builds it again";
+  const rebuilt = "so every state change builds it again";
   if (!says(fc.check(list({ $: ".on", color: "fg" }), { state: { rooms: [] } }), rebuilt, "info")) fail("an `each` screen's data look is reported as rebuilt per change");
   if (says(fc.check(list({ state: "pressed", color: "fg" }), { state: { rooms: [] } }), rebuilt)) fail("a pressed look on an `each` screen is patched by LVGL, not reported");
   const both = { ...list({ $: ".on", color: "fg" }), layers: [{ id: "m", root: { type: "label", text: "x" } }] };
-  if (!says(fc.check(both, { state: { rooms: [] } }), "has an `each` list and `layers`")) fail("a screen with `each` and `layers` names both");
+  if (!says(fc.check(both, { state: { rooms: [] } }), "this screen has an `each` list and `layers`, so every state change builds it again")) fail("a screen with `each` and `layers` names both");
   const unused = { ...list({ state: "pressed", color: "fg" }), classes: { k: { while: [{ $: "on", color: "fg" }] } } };
   if (says(fc.check(unused, { state: { rooms: [], on: 1 } }), rebuilt)) fail("a class no node uses is never built, so its data look is not reported");
   unused.root.children[0].class = "k";
@@ -597,11 +599,11 @@ function testWhileRules() {
   // 4: a class's conditions are bindings
   const cls = docOf(node({ class: "k" }), { k: { while: [{ $: "nope", color: "fg" }, { expr: "on > 1", color: "ok" }] } });
   const bound = fc.check(cls, { state: { on: 1 } });
-  if (!says(bound, "binds undeclared state 'nope'", "binding")) fail("a class's `while` `$` is checked against the declared state");
-  if (says(bound, "state 'on' is declared but never bound")) fail("a class's `while` `expr` binds its names");
+  if (!says(bound, "style 'k' reads 'nope' in while.0, which the state does not declare", "binding")) fail("a class's `while` `$` is checked against the declared state");
+  if (says(bound, "state 'on' is declared and nothing reads it")) fail("a class's `while` `expr` binds its names");
   // 5: a node's own entries get the device checks a class's do
   const oldDevice = { ...MANIFEST, states: ["pressed"] };
-  if (!says(fc.check(docOf(node({ while: [{ state: "checked", color: "fg" }] })), { manifest: oldDevice }), "device has no state 'checked'", "capability")) {
+  if (!says(fc.check(docOf(node({ while: [{ state: "checked", color: "fg" }] })), { manifest: oldDevice }), "a look waits for the state 'checked', which this panel lacks", "capability")) {
     fail("a node's own entry on a state the device lacks is refused");
   }
   // 7: cost by the box, one layer per node, image and shape their own ways, watched changes counted
@@ -612,17 +614,17 @@ function testWhileRules() {
   if (img.layer_bytes !== 0) fail(`an image scales by its own transform, no layer: ${JSON.stringify(img)}`);
   const ch = fc.motionLoad(docOf(node({ width: 24, height: 24, on: { change: { $: "v", opacity: 40 } } })));
   if (ch.loops !== 1) fail(`a watched change's motion counts: ${JSON.stringify(ch)}`);
-  if (says(fc.check(docOf(node({ width: 24, height: 24, while: [{ $: "on", opacity: 40, repeat: -1 }] })), { state: { on: 1 }, manifest: { ...MANIFEST, display: "grey" } }), "could run at once")) {
+  if (says(fc.check(docOf(node({ width: 24, height: 24, while: [{ $: "on", opacity: 40, repeat: -1 }] })), { state: { on: 1 }, manifest: { ...MANIFEST, display: "grey" } }), "moving looks can run at once")) {
     fail("a class that does not animate has no motion budget");
   }
   // 8: `from` in a one-shot is read
-  if (says(fc.check(docOf(node({ ...pressed, on: { tap: { emit: "b.go", color: { from: "ok", to: "fg" } } } }))), "is read by a repeating entry's passes only")) {
+  if (says(fc.check(docOf(node({ ...pressed, on: { tap: { emit: "b.go", color: { from: "ok", to: "fg" } } } }))), "only a repeating look starts from `from`")) {
     fail("a one-shot's `from` is read: no warning");
   }
   // 9: warned only where lumilang-format folds, an expression by its tokens
   const twice = (a, b) => fc.check(docOf(node({ while: [a, b] })), { state: { on: 1 } });
-  if (!says(twice({ expr: "on+1", color: "fg" }, { expr: "on + 1", border_color: "warn" }), "lumilang-format writes them as one")) fail("spacing is no part of an expr condition");
-  if (says(twice({ $: "on", color: "fg", repeat: 2 }, { $: "on", border_color: "warn" }), "lumilang-format writes them as one")) fail("a held and a repeating entry are not folded, so not warned");
+  if (!says(twice({ expr: "on+1", color: "fg" }, { expr: "on + 1", border_color: "warn" }), "they act as one, the later keys winning")) fail("spacing is no part of an expr condition");
+  if (says(twice({ $: "on", color: "fg", repeat: 2 }, { $: "on", border_color: "warn" }), "they act as one, the later keys winning")) fail("a held and a repeating entry are not folded, so not warned");
 }
 
 function testModels() {
@@ -667,15 +669,15 @@ function testDragRules() {
   const cap = /#define LUMILANG_FAST_ENTRIES (\d+)/.exec(read(`${ROOT}/panel/main/lumilang_prop.inc`))?.[1];
   if (Number(cap) !== fc.FAST_PATCH_ENTRIES) fail(`lumilangcheck's table (${fc.FAST_PATCH_ENTRIES}) is the device's (${cap})`);
   const labels = (n) => ({ type: "col", children: [slider(x), ...Array.from({ length: n }, () => ({ type: "label", text: { $: "t" } }))] });
-  const table = (n) => fc.check(doc(labels(n))).find((f) => /can bind up to/.test(f.message));
+  const table = (n) => fc.check(doc(labels(n))).find((f) => /state-bound properties/.test(f.message));
   if (table(48)) fail("a screen of 48 bound properties gets no note");
   const note = table(49);
-  if (!note || note.severity !== "info" || !/screen 'd' can bind up to 49 .*about 588 B of heap/.test(note.message)) {
+  if (!note || note.severity !== "info" || note.where !== "root" || !/^this screen has up to 49 state-bound properties .*tracking them takes about 588 B of memory/.test(note.message)) {
     fail(`past 48 bound properties a note gives the table's heap: ${JSON.stringify(note)}`);
   }
   const landscape = { type: "col", children: [labels(fc.FAST_PATCH_ENTRIES + 1)], when: { portrait: { hidden: true } } };
-  const over = fc.check(doc(landscape)).find((f) => /can bind up to/.test(f.message));
-  if (!over || over.severity !== "warning" || !/up to 257 .* landscape panel.*a drag updates only on release/.test(over.message)) {
+  const over = fc.check(doc(landscape)).find((f) => /state-bound properties/.test(f.message));
+  if (!over || over.severity !== "warning" || over.where !== "root" || !/up to 257 state-bound properties on a compact landscape panel, past the panel's 256: .*a drag shows only on release/.test(over.message)) {
     fail(`past the device's cap a warning names the screen and the panel that builds it: ${JSON.stringify(over)}`);
   }
   const key = (extra) => ({ type: "box", id: "k", width: "4mm", height: "4mm", ...extra });
@@ -684,7 +686,7 @@ function testDragRules() {
   refused(doc(slider(x, undefined, { zone: { pad: "2mm" } })), "zone", "zone beside a drag, not in drag.zone");
   refused(doc(key({ on: { tap: "k.tap" }, zone: { pad: "2 mm" } })), "schema", "a tap pad that is not a length");
   const grey = fc.check(doc(slider(x)), { manifest: { ...MANIFEST, display: "grey" } });
-  if (!says(grey, "live tracking is dropped", "info")) fail("a grey class says the drag writes on release");
+  if (!says(grey, "this drag is on a grey panel: the value shows on release", "info")) fail("a grey class says the drag writes on release");
   if (!kinds(fc.check(doc(slider(x)), { manifest: { ...MANIFEST, features: MANIFEST.features.filter((f) => f !== "drag") } })).has("capability")) {
     fail("a device without drag refuses one");
   }
@@ -711,12 +713,13 @@ function testPressTrackRules() {
   refused(doc(scrub({ release: "clear" }, { drag: "hr.live" })), "drag", "on.drag beside release: clear");
   refused(doc(scrub({ release: "keep" }, { hold: "g.hold" })), "drag", "on.hold beside start: press");
   refused(doc({ type: "box", id: "x", drag: { start: "press" } }), "schema", "a drag with neither a part nor pressed");
-  const hid = (hidden) => all(doc({ type: "col", children: [scrub({}), { type: "label", text: "Humidity", hidden }] }))
-    .some((f) => f.severity === "warning" && /which a finger writes while it is down/.test(f.message));
+  const hid = (hidden, size = {}) => all(doc({ type: "col", ...size, children: [scrub({}), { type: "label", text: "Humidity", hidden }] }))
+    .some((f) => f.severity === "warning" && f.rule === "drag" && /^`hidden` reads '\w+', which a drag writes, and nothing around it has a size of its own: the change waits until the finger lifts$/.test(f.message));
   if (!hid({ $: "down", eq: 1 }) || !hid({ expr: "hr < 0" })) fail("a hidden that reads a key a finger writes is warned");
   if (hid({ $: "other", eq: 1 })) fail("a hidden that reads another key is not warned");
+  if (hid({ $: "down", eq: 1 }, { width: "40mm", height: "30mm" })) fail("a drag's sibling in a box of fixed width and height is rebuilt in place: no warning");
   const picked = (node) => all(doc({ type: "col", children: [scrub({}), node] }))
-    .some((f) => f.severity === "warning" && /class reads 'hr', which a finger writes/.test(f.message));
+    .some((f) => f.severity === "warning" && f.rule === "drag" && /^`class` reads 'hr', which a drag writes, and nothing around it has a size of its own/.test(f.message));
   const cls = ["c", { expr: "round(hr) == 3", then: "on" }];
   if (!picked({ type: "box", class: cls })) fail("a class picked by a key a finger writes is warned outside shapes");
   if (picked({ type: "shapes", children: [{ type: "box", class: cls, at: [50, 50], width: 4, height: 4 }] })) fail("inside shapes a picked class patches: no warning");
@@ -750,7 +753,7 @@ function testSetRules() {
   if (found(step).length) fail(`a set expression with an emit beside it is sendable: ${JSON.stringify(found(step))}`);
   if (!found({ set: { sp: 1 }, nav: "other" }).length) fail("set beside nav is refused");
   if (!found({ set: { sp: { expr: "sp +" } } }).length) fail("a set expression that does not compile is refused");
-  if (!found({ set: { sp: { expr: "sp + i" } } }).some((f) => /read once, at the tap/.test(f.message))) fail("a set expression reading `i` is refused");
+  if (!found({ set: { sp: { expr: "sp + i" } } }).some((f) => /this `set` reads 'i', which has no value at the tap/.test(f.message))) fail("a set expression reading `i` is refused");
 }
 
 /* @req UI-58 */
@@ -765,19 +768,19 @@ function testComponentRules() {
   if (errs(two).length) fail(`two instances are sendable: ${JSON.stringify(errs(two))}`);
   const refused = (d, text, why) => { if (!errs(d).some((f) => fc.line(f).includes(text))) fail(`refused: ${why}: ${JSON.stringify(errs(d))}`); };
   refused(doc(use({ colour: "red" })), "`colour` is not a parameter of 'strip'", "an unknown param");
-  refused(doc({ type: "strip", id: "ch1" }), "'strip' needs `label`", "a required param missing");
-  refused(doc({ type: "strip", label: "x" }), "an instance needs an `id`", "an instance without an id");
-  refused(doc(use(), { strip, label: strip }), "is a core node type", "a component named like a core type");
+  refused(doc({ type: "strip", id: "ch1" }), "this 'strip' has no `label`: the component requires it", "a required param missing");
+  refused(doc({ type: "strip", label: "x" }), "this component instance has no `id`", "an instance without an id");
+  refused(doc(use(), { strip, label: strip }), "the component 'label' has a core node type's name", "a component named like a core type");
   refused(doc(use(), { strip: { root: { type: "col", children: [{ type: "strip", id: "again" }] } } }), "uses itself", "recursion");
-  refused(doc(use(), { strip: { ...strip, root: { ...strip.root, id: "x" } } }), "states no id", "a definition's root with an id");
+  refused(doc(use(), { strip: { ...strip, root: { ...strip.root, id: "x" } } }), "a component's root has an `id`", "a definition's root with an id");
   refused(doc({ type: "row", children: [{ type: "repeat", count: 2, binding: { v: { $: "vs" } }, children: [use()] }] }),
-    "takes no `binding`", "binding on a repeat of an instance");
-  refused(doc({ type: "col", each: { $: "rows" }, children: [use()] }), "never an `each` template", "an instance as an each template");
+    "this repeat of a component has a `binding`", "binding on a repeat of an instance");
+  refused(doc({ type: "col", each: { $: "rows" }, children: [use()] }), "this component instance is an `each` template", "an instance as an each template");
   refused(doc({ type: "row", children: [{ type: "repeat", count: 2, children: [{ type: "col", children: [{ type: "repeat", count: 2, children: [use()] }] }] }] }),
-    "a repeat does not nest", "a repeat of an instance inside a repeat");
-  refused(doc({ type: "label", text: { $: "/master" } }), "names a global key from inside a component", "/key outside a component");
+    "this repeat is inside another repeat", "a repeat of an instance inside a repeat");
+  refused(doc({ type: "label", text: { $: "/master" } }), "'/master' starts with /, outside any component", "/key outside a component");
   if (!errs({ lumilang: 1, id: "p", root: { type: "label", text: { $: "/master" } } }).length) fail("refused: /key in a document without components");
-  refused(doc({ type: "label", text: { param: "label" } }), "outside every component", "param outside a component");
+  refused(doc({ type: "label", text: { param: "label" } }), "`param` is used outside a component", "param outside a component");
   refused(doc(use(), { strip: { ...strip, root: { ...strip.root, children: [{ type: "label", text: { param: "nope" } }] } } }),
     "has no parameter `nope`", "a param the component does not declare");
   // A finding inside a body lands on the definition and names the instance.
@@ -815,20 +818,20 @@ function testScopedClasses() {
 
   // Use outside: a document node, and another component's body, each an error naming the owner.
   const outside = doc({ type: "col", children: [inst("meter", "m"), cell("x", "dim")] }, { meter: comp(meter, "dim") });
-  const e = errs(outside).find((f) => f.message.includes("style 'dim' belongs to component meter"));
+  const e = errs(outside).find((f) => f.message.includes("the style 'dim' belongs to the component meter"));
   if (!e || e.data?.code !== "style-scope" || e.data.owner !== "meter" || e.path !== "root/1") fail(`a component style used in the document is an error naming the owner: ${JSON.stringify(errs(outside))}`);
-  if (e && !/define it in the document|move the use/.test(e.message)) fail(`the error offers both fixes: ${e.message}`);
+  if (e && !/^Define it in the document's `classes`/.test(e.fix)) fail(`the error offers the fix: ${e.fix}`);
   const other = doc({ type: "col", children: [inst("meter", "m"), inst("pad", "p")] }, { meter: comp(meter, "dim"), pad: comp(pad, "dim") });
-  if (!errs(other).some((f) => f.message.includes("style 'dim' belongs to component meter") && f.path.startsWith("components/pad/root"))) fail(`a component style used in another component is an error: ${JSON.stringify(errs(other))}`);
+  if (!errs(other).some((f) => f.message.includes("the style 'dim' belongs to the component meter") && f.path.startsWith("components/pad/root"))) fail(`a component style used in another component is an error: ${JSON.stringify(errs(other))}`);
   const shadow = doc({ type: "col", children: [inst("meter", "m"), cell("x", "dim")] }, { meter: comp(meter, "dim") }, { dim: {} });
   if (errs(shadow).length) fail(`a document style of that name makes the outside use the document's: ${JSON.stringify(errs(shadow))}`);
 
   const proto = doc({ type: "col", children: [inst("meter", "m"), cell("x", "constructor")] }, { meter: comp({ constructor: {} }, "constructor") });
-  if (!errs(proto).some((f) => f.message.includes("style 'constructor' belongs to component meter"))) fail(`an Object.prototype name is no document style: ${JSON.stringify(errs(proto))}`);
+  if (!errs(proto).some((f) => f.message.includes("the style 'constructor' belongs to the component meter"))) fail(`an Object.prototype name is no document style: ${JSON.stringify(errs(proto))}`);
 
   // A document style used in only one component: a warning naming it, no failure.
   const only = doc(inst("meter", "m"), { meter: comp(null, "moved") }, { moved: { background_color: "accent" } });
-  const w = all(only).find((f) => f.message.includes("style 'moved' is used only in meter; move it there"));
+  const w = all(only).find((f) => f.message.includes("style 'moved' is used only by the component meter") && f.fix === "Move it into meter's own `classes`");
   if (!w || w.severity !== "warning" || w.data?.code !== "style-only-in" || w.data.owner !== "meter" || w.style !== "moved") fail(`a document style used in one component warns: ${JSON.stringify(all(only))}`);
   if (errs(only).length) fail(`that warning is no failure: ${JSON.stringify(errs(only))}`);
   const twice = doc({ type: "col", children: [inst("meter", "m"), inst("pad", "p")] }, { meter: comp(null, "moved"), pad: comp(null, "moved") }, { moved: {} });
@@ -840,11 +843,11 @@ function testScopedClasses() {
 
   // The definition itself: names, length, shape; a bad style body is placed on the component.
   const named = (classes) => errs(doc(inst("meter", "m"), { meter: comp(classes, "cell") }));
-  if (!named({ "Not-Snake": {} }).some((f) => f.message.includes("is not a style name"))) fail("a component style name is snake_case");
-  if (!named({ [`x${"y".repeat(24)}`]: {} }).some((f) => f.message.includes("is not a style name"))) fail("a component style name is at most 24 characters");
+  if (!named({ "Not-Snake": {} }).some((f) => f.message.startsWith("'Not-Snake' is not a valid style name"))) fail("a component style name is snake_case");
+  if (!named({ [`x${"y".repeat(24)}`]: {} }).some((f) => f.message.startsWith(`'x${"y".repeat(24)}' is not a valid style name`))) fail("a component style name is at most 24 characters");
   const longName = { lumilang: 1, id: "s", components: { a_long_component_name_xx: comp({ a_long_style: {} }, "a_long_style") }, root: inst("a_long_component_name_xx", "m") };
   if (!errs(longName).some((f) => f.message.includes("32"))) fail(`component plus style name over 32 bytes is refused: ${JSON.stringify(errs(longName))}`);
-  if (!errs(doc(inst("meter", "m"), { meter: { classes: [], root: cell("a", "cell") } })).some((f) => f.message.includes("`classes` names each style"))) fail("classes is an object");
+  if (!errs(doc(inst("meter", "m"), { meter: { classes: [], root: cell("a", "cell") } })).some((f) => f.message.includes("this component's `classes` is not an object"))) fail("classes is an object");
   const dotted = doc(inst("meter", "m"), { meter: comp({ cell: {} }, "cell") }, { "meter.cell": {} });
   if (!errs(dotted).some((f) => f.message.includes("clashes with the document's style 'meter.cell'"))) fail(`a document style spelled like a qualified one clashes: ${JSON.stringify(errs(dotted))}`);
   const badBody = errs(doc(inst("meter", "m"), { meter: comp({ cell: { border_radius: "big" } }, "cell") }));
@@ -869,13 +872,13 @@ function testImageRules() {
   const refused = (img, text, kind, what, manifest = MANIFEST) => {
     if (!says(fc.check(doc(img), { manifest }), text, kind)) fail(`refused: ${what}`);
   };
-  refused({ src: "rain" }, "device has no built-in image 'rain'", "capability", "an unlisted built-in");
-  refused({ src: ARGB8888 }, "device does not take ARGB8888 images", "capability", "inline data in a format the manifest lacks");
-  refused({ src: "play" }, "device does not take A8 images", "capability", "a built-in in a format the manifest lacks",
+  refused({ src: "rain" }, "this panel has no built-in image 'rain'", "capability", "an unlisted built-in");
+  refused({ src: ARGB8888 }, "this is a ARGB8888 image, which this panel cannot draw", "capability", "inline data in a format the manifest lacks");
+  refused({ src: "play" }, "this is a A8 image, which this panel cannot draw", "capability", "a built-in in a format the manifest lacks",
     { ...MANIFEST, image_formats: MANIFEST.image_formats.filter((f) => f !== "A8") });
-  refused({ src: RGB565, tint: "accent" }, "`tint` colours an A8 image; this one is RGB565", "image", "`tint` on RGB565");
-  refused({ src: { data: "bm90IGFuIGltYWdlIGF0IGFsbA==" } }, "not an LVGL binary image", "image", "data that is no LVGL image");
-  refused({ src: "sha256:ABC" }, "64 lower-case hex digits", "image", "a malformed hash");
+  refused({ src: RGB565, tint: "accent" }, "`tint` is set on a RGB565 image: only an A8 (alpha-only) image takes a tint", "image", "`tint` on RGB565");
+  refused({ src: { data: "bm90IGFuIGltYWdlIGF0IGFsbA==" } }, "`data` is not a panel image file in base64", "image", "data that is no LVGL image");
+  refused({ src: "sha256:ABC" }, "this `sha256:` source is not 64 lower-case hex digits", "image", "a malformed hash");
   if (!kinds(fc.check(doc({ src: "play", tint: { $: "on", then: "lite" } }), { manifest: MANIFEST })).has("schema")) {
     fail("refused: a condition's unknown token");
   }
@@ -913,7 +916,7 @@ function testIconRules() {
     return each ? { type: "col", id: "rows", each: { $: "xs", limit: 4 }, children: imgs } : { type: "col", children: imgs };
   };
   const doc = (c) => ({ lumilang: 1, id: "ic", ...(c.icons ? { icons: expandData(c.icons) } : {}), root: tree(c.srcs, c.each),
-    layers: (c.layers ?? []).map((srcs, i) => ({ id: `l${i}`, anchor: "center", dismiss: "button", root: { type: "col",
+    layers: (c.layers ?? []).map((srcs, i) => ({ id: `l${i}`, anchor: "center", dismiss: "button", root: { type: "col", style: { background_color: "surface_1" },
       children: [{ type: "button", id: `ok${i}`, text: "ok", on: { tap: { emit: `l${i}.ok` } } }, ...srcs.map(image)] } })) });
   const manifest = (store) => (store === false ? null : { ...MANIFEST, ...(store === null ? {} : { icon_store: cases.stores[store] ?? store }) });
   for (const c of cases.cases) {
@@ -951,14 +954,14 @@ function testShapeRules() {
 function testAtBoxClassSize() {
   const doc = { lumilang: 1, id: "t", classes: { tile: { width: "20mm", height: "20mm" } }, root: { type: "col", children: [
     { type: "box", class: "tile", children: [{ type: "label", text: "a", at: [0, 0] }] }] } };
-  if (says(problems(fc.checkAt, doc), "hugs and holds only")) fail("a box sized by its class is warned that it hugs");
+  if (says(problems(fc.checkAt, doc), "this box sizes to its children, and they all use `at`")) fail("a box sized by its class is warned that it hugs");
 }
 
 /* #1142: an `expr` where only `$` or a pick is taken says so, not that `$` is missing. */
 function testBareExpr() {
   const doc = { lumilang: 1, id: "t", root: { type: "label", text: { expr: "on ? 'On' : 'Off'" } } };
   const found = problems(fc.checkSchema, doc);
-  if (!says(found, "takes no bare `expr`", "schema") || says(found, 'missing required property "$"')) fail(`a bare expr: ${JSON.stringify(found)}`);
+  if (!says(found, "a bare `expr` is not computed here", "schema") || found.some((f) => f.data?.code === "required" && f.data.name === "$")) fail(`a bare expr: ${JSON.stringify(found)}`);
 }
 
 /* @req UI-88 - a polygon takes a press where it is drawn: on, zone and drag are its own, concave and crossing rings included. */
@@ -1002,21 +1005,21 @@ function testHitShapes() {
   refused({ shape: "poly", points: [[0, 0], [100, 0], [0, 100], [100, 100]] }, "crosses itself", "a bow tie whose lobes cancel in area");
   refused({ shape: "poly", points: [[0, 0], [50, 0], [100, 0]] }, "no area", "three collinear points");
   refused({ shape: "poly", points: [[0, 0], [0, 0], [100, 100]] }, "no area", "a repeated point");
-  refused({ shape: "poly", points: [[0, 0], [100, 0]] }, "a poly takes 3 to 8", "two points");
+  refused({ shape: "poly", points: [[0, 0], [100, 0]] }, "hit piece 0 has 2 points, outside 3 to 8", "two points");
   refused({ shape: "poly", points: Array.from({ length: 9 }, (_, i) => [50 + 40 * Math.cos((i * 2 * Math.PI) / 9), 50 + 40 * Math.sin((i * 2 * Math.PI) / 9)]) },
-    "a poly takes 3 to 8", "nine vertices");
-  refused(Array.from({ length: 9 }, () => rect(0, 0, 10, 10)), "a node takes 1 to 8", "nine pieces");
-  refused([], "a node takes 1 to 8", "no pieces");
+    "hit piece 0 has 9 points, outside 3 to 8", "nine vertices");
+  refused(Array.from({ length: 9 }, () => rect(0, 0, 10, 10)), "`hit` has 9 pieces, outside 1 to 8", "nine pieces");
+  refused([], "`hit` has 0 pieces, outside 1 to 8", "no pieces");
   schemaRefused({ shape: "poly", points: [[0, 0], [100, 0], [{ expr: "x" }, 100]] }, "an expression coordinate");
   refused({ shape: "poly", points: [[0, 0], [100, 0], [250, 100]] }, "-100 to 200", "a coordinate out of range");
   schemaRefused({ shape: "poly", points: [[0, 0], ["10mm", 0], [50, 100]] }, "a unit");
   schemaRefused({ shape: "poly", points: [{ radius: 40, angle: 0 }, { radius: 40, angle: 120 }, { radius: 40, angle: 240 }] }, "a polar point");
-  refused({ shape: "circle", at: [50, 50], radius: 0 }, "a circle needs `radius`", "a circle of radius 0");
-  refused({ shape: "ellipse", at: [50, 50], radius: 30 }, "an ellipse needs `radius`", "an ellipse with one radius");
-  refused({ shape: "ellipse", radius: [30, 30] }, "needs `at`", "an ellipse with no centre");
+  refused({ shape: "circle", at: [50, 50], radius: 0 }, "hit piece 0, a circle, has no valid `radius`", "a circle of radius 0");
+  refused({ shape: "ellipse", at: [50, 50], radius: 30 }, "hit piece 0, an ellipse, has no valid `radius`", "an ellipse with one radius");
+  refused({ shape: "ellipse", radius: [30, 30] }, "hit piece 0 has no valid `at`", "an ellipse with no centre");
   schemaRefused({ shape: "star" }, "an unknown shape");
   refused(rect(0, 0, 100, 100), "takes no press", "a hit on a node with no on or drag", { on: { change: "k.change" } });
-  refused(rect(0, 0, 100, 100), "zone.pad has no meaning", "a hit beside zone.pad", { zone: { pad: "2mm" } });
+  refused(rect(0, 0, 100, 100), "has both a `hit` shape and a touch zone: the shape is its whole touch area", "a hit beside zone.pad", { zone: { pad: "2mm" } });
   const drag = { type: "box", id: "d", width: "20mm", height: "20mm", drag: { x: { set: "v", min: 0, max: 100 } }, on: { drag_end: "v.set" }, hit: rect(0, 0, 100, 100) };
   if (errs({ lumilang: 1, id: "h", root: drag }).length) fail(`a shaped drag is sendable: ${JSON.stringify(errs({ lumilang: 1, id: "h", root: drag }))}`);
   const zoned = { ...drag, drag: { ...drag.drag, zone: { pad: "2mm" } } };
@@ -1069,7 +1072,7 @@ function testHitShapes() {
   const inc = read(`${HERE}/../panel/main/lumilang_budget.inc`);
   if (Number((/#define LUMILANG_HIT_BYTES_BASE\s+(\d+)/.exec(inc) || [])[1]) !== HIT_BYTES_BASE) fail("HIT_BYTES_BASE is not LUMILANG_HIT_BYTES_BASE");
   if (Number((/#define LUMILANG_HIT_PIECE_BYTES\s+(\d+)/.exec(inc) || [])[1]) !== HIT_PIECE_BYTES) fail("HIT_PIECE_BYTES is not LUMILANG_HIT_PIECE_BYTES");
-  const cost = (hit) => Number(/about (\d+) bytes/.exec(fc.line(problems(fc.checkBudget, node(hit), { pool_bytes: 1 })[0]))[1]);
+  const cost = (hit) => problems(fc.checkBudget, node(hit), { pool_bytes: 1 }).find((f) => f.rule === "budget" && f.severity === "error").data.bytes;
   if (cost(pieces) - cost(undefined) !== hitBytes(pieces) || hitBytes(pieces) !== 48 + 3 * 36) fail(`a U's pool charge is ${cost(pieces) - cost(undefined)} / ${hitBytes(pieces)}, want 156`);
 }
 
@@ -1098,10 +1101,10 @@ function testPoolBudget() {
   // #1007: 40 labels fit the node limit and not the pool; the pool is what refuses.
   const labels = { lumilang: 1, id: "t", root: { type: "col", children: Array.from({ length: 40 }, (_, i) => ({ type: "label", text: `row ${i}` })) } };
   const over = problems(fc.checkBudget, labels, { max_nodes: 180, pool_bytes: 20000 });   // they cost 21,694 + 2,048
-  if (!says(over, "bytes of LVGL pool", "budget")) fail(`a document over pool_bytes is not refused: ${JSON.stringify(over)}`);
+  if (!over.some((f) => f.severity === "error" && f.rule === "budget" && f.message.startsWith("the widgets need") && f.data?.pool === 20000 && f.data.bytes > 20000)) fail(`a document over pool_bytes is not refused: ${JSON.stringify(over)}`);
   if (problems(fc.checkBudget, labels, { max_nodes: 180, pool_bytes: 40000 }).length) fail("a document within pool_bytes is refused");
-  const bytes = (root, classes) => Number(/about (\d+) bytes/.exec(fc.line(problems(fc.checkBudget, { lumilang: 1, id: "t", root, classes },
-    { pool_bytes: 1 })[0]))[1]);
+  const bytes = (root, classes) => problems(fc.checkBudget, { lumilang: 1, id: "t", root, classes },
+    { pool_bytes: 1 }).find((f) => f.rule === "budget" && f.severity === "error").data.bytes;
   const grid = (child, extra = {}) => bytes({ type: "row", columns: 2, children: [child], ...extra });
   const box = { type: "box" };
   if (grid({ type: "repeat", count: 4, children: [box] }) - grid(box) !== 3 * (416 + 64)) fail("a repeat in a grid is charged one cell, not one a copy");

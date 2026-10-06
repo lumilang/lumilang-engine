@@ -186,10 +186,7 @@
                 "children": [
                   {
                     "type": "box",
-                    "at": {
-                      "x": { "expr": "39" },
-                      "y": { "expr": "82 + ((i + hop) / total - 0) * -10" }
-                    },
+                    "at": { "x": 39, "y": { "expr": "82 + ((i + hop) / total - 0) * -10" } },
                     "width": "1mm",
                     "height": "1mm",
                     "style": { "background_color": "fg", "border_radius": "2mm" }
@@ -219,10 +216,7 @@
                 "children": [
                   {
                     "type": "box",
-                    "at": {
-                      "x": { "expr": "35" },
-                      "y": { "expr": "72 + ((i + hop) / total - 0) * 19" }
-                    },
+                    "at": { "x": 35, "y": { "expr": "72 + ((i + hop) / total - 0) * 19" } },
                     "width": "1mm",
                     "height": "1mm",
                     "style": { "background_color": "fg", "border_radius": "2mm" }
@@ -924,10 +918,7 @@
                 "children": [
                   {
                     "type": "box",
-                    "at": {
-                      "x": { "expr": "29" },
-                      "y": { "expr": "70 + ((i + hop) / total - 0) * -42" }
-                    },
+                    "at": { "x": 29, "y": { "expr": "70 + ((i + hop) / total - 0) * -42" } },
                     "width": "1mm",
                     "height": "1mm",
                     "style": { "background_color": "fg", "border_radius": "2mm" }
@@ -957,10 +948,7 @@
                 "children": [
                   {
                     "type": "box",
-                    "at": {
-                      "x": { "expr": "25" },
-                      "y": { "expr": "28 + ((i + hop) / total - 0) * 42" }
-                    },
+                    "at": { "x": 25, "y": { "expr": "28 + ((i + hop) / total - 0) * 42" } },
                     "width": "1mm",
                     "height": "1mm",
                     "style": { "background_color": "fg", "border_radius": "2mm" }
@@ -983,10 +971,7 @@
                 "children": [
                   {
                     "type": "box",
-                    "at": {
-                      "x": { "expr": "36 + ((i + hop) / total - 0) * 22" },
-                      "y": { "expr": "68" }
-                    },
+                    "at": { "x": { "expr": "36 + ((i + hop) / total - 0) * 22" }, "y": 68 },
                     "width": "1mm",
                     "height": "1mm",
                     "style": { "background_color": "fg", "border_radius": "2mm" }
@@ -1009,10 +994,7 @@
                 "children": [
                   {
                     "type": "box",
-                    "at": {
-                      "x": { "expr": "58 + ((i + hop) / total - 0) * -22" },
-                      "y": { "expr": "72" }
-                    },
+                    "at": { "x": { "expr": "58 + ((i + hop) / total - 0) * -22" }, "y": 72 },
                     "width": "1mm",
                     "height": "1mm",
                     "style": { "background_color": "fg", "border_radius": "2mm" }

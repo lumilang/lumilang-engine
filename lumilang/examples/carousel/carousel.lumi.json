@@ -10,7 +10,8 @@
       "height": "fill",
       "align": "center",
       "justify": "center",
-      "gap": "1mm"
+      "gap": "1mm",
+      "while": [{ "state": "pressed", "background_color": "surface_2" }]
     },
     "name": { "font": "title", "color": "fg" },
     "status": { "font": "label", "color": "muted" }

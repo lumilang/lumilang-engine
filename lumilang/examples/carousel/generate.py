@@ -45,7 +45,9 @@ def build_doc():
             # five-way overflow this implies is not a warning.
             "card": {"background_color": "surface_1", "border_radius": "2mm", "padding": "3mm",
                      "width": "100%", "height": "fill",
-                     "align": "center", "justify": "center", "gap": "1mm"},
+                     "align": "center", "justify": "center", "gap": "1mm",
+                     # a tap acknowledged as the finger lands, the only feedback on e-paper (TOUCH.md 6)
+                     "while": [{"state": "pressed", "background_color": "surface_2"}]},
             "name": {"font": "title", "color": "fg"},
             "status": {"font": "label", "color": "muted"},
         },

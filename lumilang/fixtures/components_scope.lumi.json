@@ -272,10 +272,18 @@
         }
       },
       "root": {
-        "type": "tag",
-        "id": "note",
-        "text": "Solo",
-        "height": "10mm"
+        "type": "box",
+        "style": {
+          "background_color": "surface_1"
+        },
+        "children": [
+          {
+            "type": "tag",
+            "id": "note",
+            "text": "Solo",
+            "height": "10mm"
+          }
+        ]
       }
     }
   ]

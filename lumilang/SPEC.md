@@ -1187,11 +1187,13 @@ drag's pending one, else none); `clear` none, so the server's value or the
 declared default shows. `restore` and `clear` are the panel's alone: no
 `on.drag*` beside them, and nothing is reported. `on.hold` beside `start:
 press` is refused: the press is the drag's as it lands. A grey or 1-bit panel
-writes the touch-down value once and puts it back on release. Show and hide
-what a finger writes with a `while` look (`opacity`), which repaints in
-place; a `hidden`, or a class picked by it outside a `shapes` group, would
-rebuild the screen, which the device does not do under a finger, and
-`lumilangcheck` warns. A history scrub:
+writes the touch-down value once and puts it back on release. A `while` look
+(`opacity`) on what a finger writes repaints in place. A `hidden`, or a class
+picked by it, builds or removes only the subtree it decides, in place as the
+finger moves (#1639), when a node at or above it has a size of its own and
+does not hold the dragged node; otherwise the change waits for the release
+and `lumilangcheck` warns. The live value is continuous, so a condition on it
+reads `floor()` or `<`, not `==`. A history scrub:
 
 ```json
 { "type": "box", "id": "graph", "width": "fill", "height": "fill",

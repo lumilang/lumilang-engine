@@ -17,6 +17,8 @@ millimetre frame around it, so a reading stays beside its pictogram.
     reading(value, unit, lo, hi)     a number and its unit; word(text) a caption
     tidy(doc)                        classes one node uses become its `style`
 """
+import re
+
 from check_examples import _class_uses, _refs
 
 STROKE = {"stroke_width": "0.35mm", "when": {"wide": {"stroke_width": "0.5mm"}}}
@@ -333,6 +335,8 @@ def pipe(points, ink, rate, still, dots=3, steps=5):
             a, b, start = points[k][axis], points[k + 1][axis], ([0] + ends)[k]
             arm = str(a) if a == b else f"{a} + ({along} - {start:.3g}) * {(b - a) / (ends[k] - start):.4g}"
             arms = arm if k == len(run) - 1 else f"{along} < {ends[k]:.3g} ? {arm} : {arms}"
+        if re.fullmatch(r"-?\d+(\.\d{1,2})?", arms):   # a straight run's fixed axis is a number, as house.js writes it
+            return int(float(arms)) if float(arms).is_integer() else float(arms)
         return {"expr": arms}
     # its own millimetre, not h_dot's: a pipe's dot stays one size while the link's grows on the wide panel
     dot = rect({"x": place(0), "y": place(1)}, "1mm", "1mm", background_color="fg", border_radius="2mm")

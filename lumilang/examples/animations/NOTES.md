@@ -45,6 +45,14 @@ own memory, plus 18,016 B used / 19,608 B at its high-water mark of LVGL's
 shared pool, at 480x320. A held look is a style value and costs nothing once
 it is on; only the loops and a one-shot mid-play are redrawn every frame.
 
+## Past a limit, on purpose
+
+The Change card's two keys scale to 92% on a tap. A key is `width: fill`, so
+on a 320 px panel each is about 150 x 47 px, and the scale draws it through
+an off-screen copy of about 38 KB, past the 24 KB motion.json allows one
+layer: lumilangcheck warns. It is kept to show a one-shot `scale`; where the
+pool is short, the panel plays the tap unscaled.
+
 ## Look at
 
 The colour render shows every card on its `on` side: switch on, Layers at 3

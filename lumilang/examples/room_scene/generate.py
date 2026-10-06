@@ -51,7 +51,8 @@ CLASSES = {
 
 
 def num(v):
-    return int(v) if float(v).is_integer() and 0 <= v <= 100 else {"expr": f"{v:g}"}
+    """A coordinate: a plain number when it is one the schema takes (0 to 100, two decimals), else an expression."""
+    return (int(v) if float(v).is_integer() else v) if 0 <= v <= 100 and round(v, 2) == v else {"expr": f"{v:g}"}
 
 
 def shape(kind, cls, kw, **geometry):
@@ -166,7 +167,7 @@ def controls():
     """The targets, over what they operate: a drag on the glass moves the blind's edge as far as the finger (the drag
     is as tall as the rail's travel) and a hold toggles it; the pendant toggles and the light under it dims."""
     # relative: a hold's release below the slop moves and reports nothing, so the hold sends its toggle alone
-    glass = {"type": "box", "id": BLIND, "at": [WX, WY], "width": "22%", "height": "31%", **FINGER,
+    glass = {"type": "box", "id": BLIND, "class": "hit", "at": [WX, WY], "width": "22%", "height": "31%", **FINGER,
              "drag": {"mode": "relative", "y": {"set": POSITION, "min": 0, "max": 100, "step": 1, "direction": "to_top"}},
              "on": {"drag_end": SET[POSITION], "hold": VERB[BLIND]}}
     dimmer = {"type": "box", "id": "dimmer", "at": [PX, 50], "width": "14%", "height": "18%", **FINGER,

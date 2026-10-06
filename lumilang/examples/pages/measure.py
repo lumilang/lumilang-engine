@@ -67,8 +67,8 @@ def budget(path):
     if r.returncode not in (0, 1):
         sys.exit(f"measure: lumilangcheck could not read {path}: {r.stderr[-300:]}")
     out = r.stdout
-    n = re.search(r"root: (\d+) nodes", out)
-    b = re.search(r"cost about (\d+) bytes", out)
+    n = re.search(r"root: the document has (\d+) widgets", out)
+    b = re.search(r"the widgets need (\d+) B of memory", out)
     return int(n.group(1)) if n else None, int(b.group(1)) if b else None
 
 

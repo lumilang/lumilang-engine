@@ -22,9 +22,8 @@ back, a slide confirms past a point, and a dial flings.
   slider and the colour strip keep the default, `keep`: the value stays and
   `on.drag_end` reports it once.
 - **Shown in place.** Everything a finger writes appears through a `while`
-  look (`opacity`, `background_color`), repainted in place. A `hidden`, or a
-  class picked by state outside a `shapes` group, would rebuild the screen,
-  which the panel does not do under a finger. The 24 bars are one `shapes`
+  look (`opacity`, `background_color`), repainted in place, with no subtree
+  built again under the finger (a `hidden` would build its own, #1639). The 24 bars are one `shapes`
   group that reads no key a finger writes, so a scrub never redraws them; a
   column behind them marks the hour, and every look a finger drives snaps
   (`duration: 0`) rather than fading frame after frame.

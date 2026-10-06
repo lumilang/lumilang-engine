@@ -72,7 +72,7 @@
         "children": [
           {
             "type": "box",
-            "at": [50, { "expr": "2.5" }],
+            "at": [50, 2.5],
             "width": "100%",
             "height": "5%",
             "style": { "background_color": "surface_2" }
@@ -130,48 +130,18 @@
             },
             "hidden": { "expr": "min(sun.up, open - 3) <= 0" }
           },
+          { "type": "box", "at": [23, 61.5], "width": "30%", "height": "3%", "class": "wood" },
           {
             "type": "box",
-            "at": [23, { "expr": "61.5" }],
-            "width": "30%",
-            "height": "3%",
-            "class": "wood"
-          },
-          {
-            "type": "box",
-            "at": [63, { "expr": "91.5" }],
+            "at": [63, 91.5],
             "width": "38%",
             "height": "11%",
             "style": { "background_color": "surface_3", "border_radius": 256 }
           },
-          {
-            "type": "box",
-            "at": [60, { "expr": "63.5" }],
-            "width": "28%",
-            "height": "13%",
-            "class": "sofa"
-          },
-          {
-            "type": "box",
-            "at": [60, { "expr": "71.5" }],
-            "width": "32%",
-            "height": "9%",
-            "class": "sofa"
-          },
-          {
-            "type": "box",
-            "at": [{ "expr": "44.5" }, 69],
-            "width": "5%",
-            "height": "14%",
-            "class": "sofa"
-          },
-          {
-            "type": "box",
-            "at": [{ "expr": "75.5" }, 69],
-            "width": "5%",
-            "height": "14%",
-            "class": "sofa"
-          },
+          { "type": "box", "at": [60, 63.5], "width": "28%", "height": "13%", "class": "sofa" },
+          { "type": "box", "at": [60, 71.5], "width": "32%", "height": "9%", "class": "sofa" },
+          { "type": "box", "at": [44.5, 69], "width": "5%", "height": "14%", "class": "sofa" },
+          { "type": "box", "at": [75.5, 69], "width": "5%", "height": "14%", "class": "sofa" },
           { "type": "line", "points": [[60, 58], [60, 67]], "class": "wire" },
           { "type": "box", "at": [63, 81], "width": "16%", "height": "2%", "class": "wood" },
           { "type": "line", "points": [[57, 82], [57, 89]], "class": "wire" },
@@ -304,13 +274,7 @@
               }
             ]
           },
-          {
-            "type": "box",
-            "at": [50, { "expr": "6.5" }],
-            "width": "92%",
-            "height": "7%",
-            "class": "wood"
-          },
+          { "type": "box", "at": [50, 6.5], "width": "92%", "height": "7%", "class": "wood" },
           {
             "type": "box",
             "class": "wood",
@@ -324,6 +288,7 @@
       {
         "type": "box",
         "id": "blind",
+        "class": "hit",
         "at": [23, 41],
         "width": "22%",
         "height": "31%",

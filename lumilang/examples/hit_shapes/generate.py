@@ -33,7 +33,9 @@ def shape(key, ring, pieces):
     return {"type": "box", "id": key, "width": "20mm", "height": "20mm", "hit": pieces,
             "on": {"tap": {"set": {key: {"expr": f"1 - {key}"}}}},
             "children": [{"type": "polygon", "class": {"$": key, "eq": 1, "then": "lit", "else": "dim"},
-                          "width": "100%", "height": "100%", "points": ring}]}
+                          "width": "100%", "height": "100%", "points": ring,
+                          # the press shows on the outline the finger is on (TOUCH.md 6)
+                          "while": [{"state": "pressed", "opacity": 70}]}]}
 
 
 def build_doc():

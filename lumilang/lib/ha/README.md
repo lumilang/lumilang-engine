@@ -88,6 +88,10 @@ no-PSRAM esp32c3's 39,252 B low-water mark under another screen
 (`benchmarks/camera-fetch-qemu-esp32c3.yml`); no board has run an HA page on
 glass with its heap read, so that is the open figure.
 
+## 2.5.1
+
+- `ctl_select`'s option label and `keys_cover`'s moving text no longer restate the `width` their class `note` sets.
+
 ## 2.5.0
 
 - On a compact glass (a 2.4"), `keys_cover`, `keys_media`, `keys_timer`, `keys_vacuum`, `ctl_modes` and `ctl_stepper`
