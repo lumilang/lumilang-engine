@@ -15,7 +15,7 @@
 
 #include "esp_log.h"
 #ifdef ESP_PLATFORM
-#include "esp_heap_caps.h"   /* the shapes cache in PSRAM: lumilang_shapes.inc */
+#include "esp_heap_caps.h"   /* `cache` in PSRAM: lumilang_cache.inc */
 #endif
 #include "luminode.h"
 
@@ -38,7 +38,7 @@
 #include "display/lv_display_private.h"
 #include "core/lv_obj_event_private.h"   /* LV_EVENT_HIT_TEST's lv_hit_test_info_t: lumilang_hit.inc */
 #include "widgets/label/lv_label_private.h"   /* a label's text size and mode: lumilang_look.inc look_text_area() */
-#include "core/lv_obj_draw_private.h"    /* lv_obj_get_ext_draw_size(): lumilang_shapes.inc shapes_base(), lumilang_look.inc look_text_area() */
+#include "core/lv_obj_draw_private.h"    /* lv_obj_get_ext_draw_size(): lumilang_cache.inc cache_base(), lumilang_look.inc look_text_area() */
 #endif
 
 #include "theme/lumilang_fonts.h"
@@ -71,6 +71,7 @@ static const char *TAG = "lumilang";
 #include "lumilang_flow.inc"
 #include "lumilang_route.inc"
 #include "lumilang_poly_raster.inc"
+#include "lumilang_cache.inc"
 #include "lumilang_line_frame.inc"
 #include "lumilang_line_draw.inc"
 #include "lumilang_style.inc"

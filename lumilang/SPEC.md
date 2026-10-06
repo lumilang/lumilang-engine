@@ -253,6 +253,15 @@ the design side. **`"scroll_snap": "child"`** aligns the child nearest the
 container's start to it when the finger lifts, immediately; the dump reports
 `scroll_snap` per widget.
 
+**`"cache": true`** on a `box`, `row`, `col` or `shapes` group asks the panel to
+draw it and its subtree once into a copy in PSRAM and blit that copy, so a still
+backdrop under a scrolling list costs a copy, not a redraw. A change inside it
+redraws the copy once the change rests; a `shapes` group reading `tick` keeps
+the shapes under its first moving one. Best effort: the copy is RGB565, 2 bytes
+a pixel of the surface, taken only above a 1 MB PSRAM reserve and over an
+opaque surface or one plain colour; otherwise the surface draws directly and
+the panel logs why once (F114, F115). Pixels are the same either way. @req UI-94
+
 `grow` weights how `fill` siblings divide space (default `1`). `gap` spaces
 children; `padding` insets them. `align` (cross axis) and `justify` (main axis)
 take `start` / `center` / `end` / `space_between`.

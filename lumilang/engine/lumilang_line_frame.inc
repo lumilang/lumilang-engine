@@ -32,6 +32,7 @@ static void line_repaint(line_draw_t *ld, const lv_area_t *was, bool moved_pts, 
 {
     if (!moved_pts) return;
     if (moved) (*moved)++;
+    cache_touch(ld->self);   /* invalidated on the screen below, so a surface holding it hears it here */
     lv_area_t box, a = line_bounds(ld);
     lv_obj_get_coords(ld->self, &box);
     area_join(&a, was);
@@ -52,6 +53,7 @@ static void line_frame_cb(lv_event_t *e)
 {
     (void) e;
     shapes_snap_release();   /* masks a draw outside a refresh left */
+    cache_refresh_start();
     lumilang_route_refresh();
     shapes_flush_pending();
     line_dirty_flush();

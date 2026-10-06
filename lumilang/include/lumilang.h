@@ -560,3 +560,11 @@ int  lumilang_global_set_json(const char *json);
 int  lumilang_global_debug(int *n_keys);
 /* Shapes a `shapes` group has rasterised since boot: what a cached static layer spares (#1660). */
 extern uint32_t lumilang_shapes_drawn;
+/* Test-only, since boot: `cache` copies drawn and blitted (UI-94). */
+extern uint32_t lumilang_cache_fills, lumilang_cache_blits;
+/* Test-only: the PSRAM every `cache` holds now, headers included (UI-94). */
+size_t lumilang_cache_debug_bytes(void);
+#ifndef ESP_PLATFORM
+/* The PSRAM a `cache` may take from on the host, which a test lowers to refuse one (UI-94). */
+extern size_t lumilang_cache_psram;
+#endif
