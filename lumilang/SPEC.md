@@ -1065,14 +1065,18 @@ that box when it resizes; `%` inside a function is refused (`UI-55`):
 ```
 
 A small arithmetic grammar (`+ - * / %`, comparisons, `? :`,
-`min`/`max`/`clamp`/`floor`/`ceil`/`round`/`abs`/`pow`, `cos`/`sin`/`atan2`
+`min`/`max`/`clamp`/`floor`/`ceil`/`round`/`abs`/`pow`, `cos`/`sin`/`tan`/`atan2`/`asin`/`acos`
 in degrees, `hypot`/`sqrt`/`sign`/`wrap`/`map`/`log10`) re-evaluates it
 whenever a name it reads changes. Out of its domain a function gives a
-stated number, never NaN or infinity: `sqrt`/`log10` of 0 or less and
+stated number, never NaN or infinity: `sqrt`/`log10` of 0 or less,
+`asin`/`acos` outside [-1, 1], `tan` where `cos` is 0 and
 `atan2(0, 0)` are 0, and so is a `pow` whose result is not finite
 (`pow(-8, 1/3)`, `pow(0, -1)`, `pow(10, 400)`; `pow(-2, 2)` is 4). An
 expression whose result would still be NaN or infinite is 0. `atan2(y, x)`
-is the angle `cos`/`sin` take, in (-180, 180]. `wrap(x, n)` is `x` mod `n` in [0, `n`), 0 when `n` is 0 or
+is the angle `cos`/`sin` take, in (-180, 180]. The trig is a panel's fast
+form, not libm's: `sin`/`cos` within 5.1e-5 of the exact value,
+`atan2`/`asin`/`acos` within 2e-5 degrees, `sqrt`/`hypot` in single
+precision. `wrap(x, n)` is `x` mod `n` in [0, `n`), 0 when `n` is 0 or
 less. `map(x, a, b, c, d)` moves `x` linearly from [`a`, `b`] to [`c`, `d`]
 unclamped (wrap it in `clamp`), and is `c` when `a` equals `b`. A bare word
 inside the expression is the same state-key binding the `$` form makes,

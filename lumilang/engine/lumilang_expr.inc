@@ -21,8 +21,8 @@ enum {
     LUMIEXPR_OP_EQ, LUMIEXPR_OP_NE, LUMIEXPR_OP_LT, LUMIEXPR_OP_GT, LUMIEXPR_OP_LE, LUMIEXPR_OP_GE,
     LUMIEXPR_OP_MIN, LUMIEXPR_OP_MAX, LUMIEXPR_OP_POW,
     LUMIEXPR_OP_ATAN2, LUMIEXPR_OP_HYPOT, LUMIEXPR_OP_WRAP,                 /* binary range */
-    LUMIEXPR_OP_NEG, LUMIEXPR_OP_COS, LUMIEXPR_OP_SIN, LUMIEXPR_OP_FLOOR, LUMIEXPR_OP_CEIL,
-    LUMIEXPR_OP_ROUND, LUMIEXPR_OP_ABS, LUMIEXPR_OP_SQRT, LUMIEXPR_OP_SIGN, LUMIEXPR_OP_LOG10,
+    LUMIEXPR_OP_NEG, LUMIEXPR_OP_COS, LUMIEXPR_OP_SIN, LUMIEXPR_OP_TAN, LUMIEXPR_OP_ASIN, LUMIEXPR_OP_ACOS,   /* the trig, COS..ACOS */
+    LUMIEXPR_OP_FLOOR, LUMIEXPR_OP_CEIL, LUMIEXPR_OP_ROUND, LUMIEXPR_OP_ABS, LUMIEXPR_OP_SQRT, LUMIEXPR_OP_SIGN, LUMIEXPR_OP_LOG10,
     LUMIEXPR_OP_RAND,                                                 /* unary range */
     LUMIEXPR_OP_TERNARY,
     LUMIEXPR_OP_CLAMP,
@@ -221,6 +221,9 @@ static const lumiexpr_func_t LUMIEXPR_FUNCS[] = {
     { "wrap",  LUMIEXPR_OP_WRAP,  2 },
     { "map",   LUMIEXPR_OP_MAP,   5 },
     { "log10", LUMIEXPR_OP_LOG10, 1 },
+    { "tan",   LUMIEXPR_OP_TAN,   1 },
+    { "asin",  LUMIEXPR_OP_ASIN,  1 },
+    { "acos",  LUMIEXPR_OP_ACOS,  1 },
 };
 #define LUMIEXPR_N_FUNCS (sizeof(LUMIEXPR_FUNCS) / sizeof(LUMIEXPR_FUNCS[0]))
 
@@ -676,10 +679,121 @@ static double lumiexpr_rand01(double seed)
     return (double) lumiexpr_hash_u32(x) / 4294967296.0;   /* / 2^32 */
 }
 
-/* Not M_PI: see line_polar_point() (lumilang_dial.inc) - glibc/POSIX, not
- * strict C99, and this file builds under ESP-IDF's newlib too. Restated
- * because this part cannot read that one's `static` constant. */
+
+/* Not M_PI: glibc/POSIX, not strict C99, and this file builds under ESP-IDF's newlib too. */
 #define LUMIEXPR_PI 3.14159265358979323846
+
+/* ------------------------------------------------------- fast math ---
+ *
+ * The trig and roots an expression calls, without libm's double precision, which an esp32c3 (no FPU) and an esp32s3
+ * (single precision only) pay about 3,000 instructions a cos for. sin and cos interpolate a whole-degree table at
+ * 1/4096 degree, within 5.1e-5; atan2, sqrt and hypot are single precision. Every result is finite (UI-42's edge
+ * rules). @req UI-42 */
+#define FX_STEPS 4096                               /* interpolation steps a degree */
+#define FX_TURN  (360 * FX_STEPS)
+
+/* round(sin(d degrees) * 32768), d 0..90: lv_trigo_sin()'s own table, restated so the evaluator needs no LVGL (UI-20). */
+static const uint16_t FX_SIN90[91] = {
+    0, 572, 1144, 1715, 2286, 2856, 3425, 3993, 4560, 5126, 5690, 6252, 6813, 7371, 7927, 8481, 9032, 9580, 10126,
+    10668, 11207, 11743, 12275, 12803, 13328, 13848, 14365, 14876, 15384, 15886, 16384, 16877, 17364, 17847, 18324,
+    18795, 19261, 19720, 20174, 20622, 21063, 21498, 21926, 22348, 22763, 23170, 23571, 23965, 24351, 24730, 25102,
+    25466, 25822, 26170, 26510, 26842, 27166, 27482, 27789, 28088, 28378, 28660, 28932, 29197, 29452, 29698, 29935,
+    30163, 30382, 30592, 30792, 30983, 31164, 31336, 31499, 31651, 31795, 31928, 32052, 32166, 32270, 32365, 32449,
+    32524, 32588, 32643, 32688, 32723, 32748, 32763, 32768,
+};
+
+/* sin(d degrees) * 32768 for a whole d in 0..360. */
+static int32_t fx_sin_deg(int32_t d)
+{
+    return d <= 90 ? FX_SIN90[d] : d <= 180 ? FX_SIN90[180 - d] : d <= 270 ? -FX_SIN90[d - 180] : -FX_SIN90[360 - d];
+}
+
+/* sin of `a` degrees: single precision below 2048 degrees, where it holds a 1/4096 step exactly, double up to 2^18,
+ * and past that (a `tick` not reduced first) the turn reduced in double first. */
+static double fx_sin(double a)
+{
+    if (!(a > -1e15 && a < 1e15)) return 0.0;   /* NaN and the infinities: a stated 0, never NaN */
+    int32_t u;
+    if (a > -2048.0 && a < 2048.0) {
+        float t = (float) a * FX_STEPS;
+        u = (int32_t) (t + (t >= 0.0f ? 0.5f : -0.5f));
+    } else {
+        if (!(a > -262144.0 && a < 262144.0)) a = fmod(a, 360.0);
+        double t = a * FX_STEPS;
+        u = (int32_t) (t + (t >= 0.0 ? 0.5 : -0.5));
+    }
+    u %= FX_TURN;
+    if (u < 0) u += FX_TURN;
+    int32_t d = u / FX_STEPS;
+    int32_t f = u % FX_STEPS, s0 = fx_sin_deg(d), s1 = fx_sin_deg(d + 1);
+    return (double) ((float) (s0 * FX_STEPS + (s1 - s0) * f) * (1.0f / (32768.0f * FX_STEPS)));
+}
+
+static double fx_cos(double a) { return fx_sin(a + 90.0); }
+
+/* sin over cos; 0 where cos is 0, as `/` by zero is. */
+static double fx_tan(double a)
+{
+    double c = fx_cos(a);
+    return c != 0.0 ? fx_sin(a) / c : 0.0;
+}
+
+/* atan(t) for t in [0, 1], radians: Cephes' atanf, one reduction about tan(pi/8). */
+static float fx_atan01(float t)
+{
+    float base = 0.0f;
+    if (t > 0.41421356f) {
+        base = 0.78539816f;
+        t = (t - 1.0f) / (t + 1.0f);
+    }
+    float z = t * t;
+    return base + (((8.05374449538e-2f * z - 1.38776856032e-1f) * z + 1.99777106478e-1f) * z - 3.33329491539e-1f) * z * t + t;
+}
+
+/* The smaller magnitude over the larger, in [0, 1]: 1 for two infinities, and where both are below single precision
+ * (0 there), 0 or 1 by which is the larger. */
+static float fx_ratio(double ay, double ax)
+{
+    double mx = ay > ax ? ay : ax, mn = ay > ax ? ax : ay;
+    if (isinf(mx)) return isinf(mn) ? 1.0f : 0.0f;
+    float fmx = (float) mx;
+    return fmx > 0.0f ? (float) mn / fmx : mn == mx ? 1.0f : 0.0f;
+}
+
+/* Degrees in (-180, 180]; 0 at the origin and for NaN; -0 reads as +0, so the half-turn is +180. Single precision
+ * but for the octant, placed in double so the axes and the half-turn are exact. */
+static double fx_atan2(double y, double x)
+{
+    if (y != y || x != x || (y == 0.0 && x == 0.0)) return 0.0;
+    double ay = fabs(y), ax = fabs(x);
+    double deg = (double) (fx_atan01(fx_ratio(ay, ax)) * 57.2957795f);
+    if (ay > ax) deg = 90.0 - deg;
+    if (x < 0.0) deg = 180.0 - deg;
+    return y < 0.0 ? -deg : deg;
+}
+
+/* Degrees, [-90, 90] and [0, 180]; 0 outside [-1, 1], as sqrt and log10 give 0 outside theirs. */
+static double fx_asin(double x)
+{
+    return x >= -1.0 && x <= 1.0 ? fx_atan2(x, (double) sqrtf((float) (1.0 - x * x))) : 0.0;
+}
+
+static double fx_acos(double x)
+{
+    return x >= -1.0 && x <= 1.0 ? fx_atan2((double) sqrtf((float) (1.0 - x * x)), x) : 0.0;
+}
+
+/* 0 for x <= 0 and NaN, as UI-42 states. */
+static double fx_sqrt(double x) { return x > 0.0 ? (double) sqrtf((float) x) : 0.0; }
+
+static double fx_hypot(double x, double y)
+{
+    double ax = fabs(x), ay = fabs(y), mx = ax > ay ? ax : ay, mn = ax > ay ? ay : ax;
+    if (!(mx > 0.0)) return 0.0;
+    if (isinf(mx)) return mx;
+    float r = (float) (mn / mx);
+    return mx * (double) sqrtf(1.0f + r * r);
+}
 
 /* ---------------------------------------------------------- evaluating ---
  *
@@ -754,8 +868,8 @@ static double lumiexpr_binop_fn(uint8_t op, double a, double b)
     case LUMIEXPR_OP_MAX:   return (a > b) ? a : b;
     case LUMIEXPR_OP_POW:   return lumiexpr_finite(pow(a, b));   /* pow(-8, 1/3), pow(0, -1), an overflow: 0 */
     /* `+ 0.0` turns a -0 into +0, so the half-turn reads 180, never -180. */
-    case LUMIEXPR_OP_ATAN2: return (a == 0.0 && b == 0.0) ? 0.0 : atan2(a + 0.0, b) * (180.0 / LUMIEXPR_PI);
-    case LUMIEXPR_OP_HYPOT: return hypot(a, b);
+    case LUMIEXPR_OP_ATAN2: return fx_atan2(a, b);
+    case LUMIEXPR_OP_HYPOT: return fx_hypot(a, b);
     default:             return lumiexpr_wrap(a, b);   /* LUMIEXPR_OP_WRAP */
     }
 }
@@ -773,18 +887,28 @@ static double lumiexpr_binop(uint8_t op, double a, double b)
     }
 }
 
-static double lumiexpr_unop(uint8_t op, double a)
+static double lumiexpr_trig(uint8_t op, double a)
 {
     switch (op) {
+    case LUMIEXPR_OP_COS:   return fx_cos(a);
+    case LUMIEXPR_OP_SIN:   return fx_sin(a);
+    case LUMIEXPR_OP_TAN:   return fx_tan(a);
+    case LUMIEXPR_OP_ASIN:  return fx_asin(a);
+    default:             return fx_acos(a);   /* LUMIEXPR_OP_ACOS */
+    }
+}
+
+static double lumiexpr_unop(uint8_t op, double a)
+{
+    if (op >= LUMIEXPR_OP_COS && op <= LUMIEXPR_OP_ACOS) return lumiexpr_trig(op, a);
+    switch (op) {
     case LUMIEXPR_OP_NEG:   return -a;
-    case LUMIEXPR_OP_COS:   return cos(a * (LUMIEXPR_PI / 180.0));
-    case LUMIEXPR_OP_SIN:   return sin(a * (LUMIEXPR_PI / 180.0));
     case LUMIEXPR_OP_FLOOR: return floor(a);
     case LUMIEXPR_OP_CEIL:  return ceil(a);
     case LUMIEXPR_OP_ROUND: return floor(a + 0.5);
     case LUMIEXPR_OP_ABS:   return fabs(a);
     /* Out of the domain a stated 0, never NaN or -inf (UI-42). */
-    case LUMIEXPR_OP_SQRT:  return a > 0.0 ? sqrt(a) : 0.0;
+    case LUMIEXPR_OP_SQRT:  return fx_sqrt(a);
     case LUMIEXPR_OP_SIGN:  return (a > 0.0) - (a < 0.0);
     case LUMIEXPR_OP_LOG10: return a > 0.0 ? log10(a) : 0.0;
     default:             return lumiexpr_rand01(a);   /* LUMIEXPR_OP_RAND */
