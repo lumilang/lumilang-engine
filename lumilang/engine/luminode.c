@@ -1146,12 +1146,19 @@ uint16_t luminode_find_name(const luminode_doc_t *d, uint16_t obj, const char *p
     return 0;
 }
 
+/* One loop over the members' nodes, no call a member: most lookups find their key, or miss, within two or three. */
+/* @cost O(members) per lookup; members <= 48 */
 uint16_t luminode_get(const luminode_doc_t *d, uint16_t obj, int key)
 {
-    if (luminode_type(d, obj) != LUMIN_OBJECT) return 0;
-    for (uint16_t k = luminode_first(d, obj); k; k = luminode_next(d, k))
-        if (luminode_key(d, k) == key) return k;
-    return 0;
+    const luminode_t *n = luminode_nd(d, obj);
+    if ((luminode_mt(n) & LUMINODE_TYPE_MASK) != LUMIN_OBJECT || n->pl <= 1u) return 0;
+    for (unsigned k = obj + 1u;;) {
+        const luminode_t *c = luminode_nd(d, (uint16_t) k);
+        unsigned m = luminode_mt(c);
+        if ((int) luminode_ky(c) == key) return (uint16_t) k;
+        if (m & LUMINODE_F_LAST) return 0;
+        k += luminode_container(m) ? c->pl : m & LUMINODE_F_WIDE ? 2u : 1u;
+    }
 }
 
 uint16_t luminode_first(const luminode_doc_t *d, uint16_t h)
