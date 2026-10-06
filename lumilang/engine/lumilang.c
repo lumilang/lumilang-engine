@@ -1591,6 +1591,7 @@ static void recolour_looks(const recolour_t *r)
 
 bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
 {
+    if (!memcmp(from, to, (size_t) n * sizeof *from)) return false;   /* a theme sent again: nothing to recolour or draw */
     /* Two tokens one colour before and two after cannot be told apart, nor a literal from a token. */
     bool split = s_theme_literal;
     for (int i = 0; i < n && !split; i++)
