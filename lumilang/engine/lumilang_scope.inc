@@ -241,18 +241,16 @@ typedef struct { uint32_t serial; uint16_t obj, mask; uint16_t *slot; } cls_ix_t
 static cls_ix_t s_cls_ix[CLS_IX_N];
 static uint8_t s_cls_ix_next;
 
-static uint32_t span_hash(const char *sp)
-{
-    uintptr_t p = (uintptr_t) sp;
-    return (uint32_t) (p ^ (p >> 9)) * 2654435761u;
-}
+/* A pool offset, not an address: the probe count then follows the document, not where the heap put it (#1710). */
+static uint32_t off_hash(uint16_t off) { return (uint32_t) off * 2654435761u; }
 
-/* The first member of `obj` named by pooled span `sp`, as lumiv_get_ref() walks to it: 0 when none. */
-static uint16_t cls_ix_find(const cls_ix_t *ix, const luminode_doc_t *d, const char *sp)
+/* The first member of `obj` named by the pool string at `off`, as lumiv_get_ref() walks to it: 0 when none. */
+static uint16_t cls_ix_find(const cls_ix_t *ix, const luminode_doc_t *d, uint16_t off)
 {
-    for (uint32_t h = span_hash(sp) >> 16 & ix->mask; ix->slot[h]; h = (h + 1u) & ix->mask) {
+    for (uint32_t h = off_hash(off) >> 16 & ix->mask; ix->slot[h]; h = (h + 1u) & ix->mask) {
         s_name_probes++;
-        if (luminode_key_span(d, ix->slot[h], NULL) == sp) return ix->slot[h];
+        uint16_t o;
+        if (luminode_key_off(d, ix->slot[h], &o) && o == off) return ix->slot[h];
     }
     return 0;
 }
@@ -267,9 +265,9 @@ static const cls_ix_t *cls_ix_of(lumiv_t obj)
     cls_ix_t ix = { obj.d->serial, obj.h, (uint16_t) (cap - 1u), NULL };
     if (n >= CLS_IX_MIN && n <= 0x7FFFu && (ix.slot = lumilang_calloc(cap, sizeof(uint16_t)))) {
         for (uint16_t k = luminode_first(obj.d, obj.h); k; k = luminode_next(obj.d, k)) {
-            const char *sp = luminode_key(obj.d, k) == LUMIK_UNKNOWN ? luminode_key_span(obj.d, k, NULL) : NULL;
-            if (!sp || cls_ix_find(&ix, obj.d, sp)) continue;   /* a later duplicate: the walk stops at the first */
-            uint32_t h = span_hash(sp) >> 16 & ix.mask;
+            uint16_t off;
+            if (!luminode_key_off(obj.d, k, &off) || cls_ix_find(&ix, obj.d, off)) continue;   /* a later duplicate: the walk stops at the first */
+            uint32_t h = off_hash(off) >> 16 & ix.mask;
             while (ix.slot[h]) h = (h + 1u) & ix.mask;
             ix.slot[h] = k;
         }
@@ -289,9 +287,10 @@ static lumiv_t class_get(lumiv_t obj, lumiv_t name)
     if (!lumiv_ok(obj) || name.d != obj.d) return lumiv_get_ref(obj, name);
     const cls_ix_t *ix = last && last->obj == obj.h && last->serial == obj.d->serial ? last : (last = cls_ix_of(obj));
     if (!ix->slot) return lumiv_get_ref(obj, name);
-    unsigned len = 0;
-    const char *sp = lumiv_span(name, &len);
-    uint16_t k = sp && !(luminode_flags(name.d, name.h) & LUMINODE_F_ESCAPED) ? cls_ix_find(ix, obj.d, sp) : 0;
+    /* A pooled name's payload is its pool offset; a vocabulary word's is not, and no member name is one. */
+    const luminode_t *n = luminode_at(name.d, name.h);
+    bool pooled = lumiv_span(name, NULL) && (luminode_mt(n) & LUMINODE_TYPE_MASK) != LUMINODE_STRING_WORD;
+    uint16_t k = pooled && !(luminode_flags(name.d, name.h) & LUMINODE_F_ESCAPED) ? cls_ix_find(ix, obj.d, n->pl) : 0;
     return k ? lumiv_in(obj, k) : lumiv_get_ref(obj, name);
 }
 

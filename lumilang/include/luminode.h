@@ -356,6 +356,9 @@ int luminode_str_copy(const luminode_doc_t *d, uint16_t h, char *buf, size_t cap
  * which is what section 10 has to print. */
 const char *luminode_key_span(const luminode_doc_t *d, uint16_t h, unsigned *len);
 
+/* The pool offset of an LUMIK_UNKNOWN member's name, the span luminode_key_span() returns; false for any other. */
+bool luminode_key_off(const luminode_doc_t *d, uint16_t h, uint16_t *off);
+
 /* The member's name, DECODED, into a caller's buffer. Same contract as
  * luminode_str_copy(). Needed only when LUMINODE_F_KEY_ESC is set; without it the
  * span is already the name. */

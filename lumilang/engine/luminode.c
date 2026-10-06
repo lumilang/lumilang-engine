@@ -1027,6 +1027,19 @@ const char *luminode_span(const luminode_doc_t *d, uint16_t h, unsigned *len)
     return s;
 }
 
+/* Member `h`'s entry in the sorted `unknown[]` table, or NULL. */
+static const luminode_unknown_t *unknown_of(const luminode_doc_t *d, uint16_t h)
+{
+    /* conv() appends in preorder, so the table is sorted by node. */
+    unsigned lo = 0, hi = d->n_unknown;
+    while (lo < hi) {
+        unsigned mid = (lo + hi) / 2u;
+        if (d->unknown[mid].node < h) lo = mid + 1u;
+        else hi = mid;
+    }
+    return lo < d->n_unknown && d->unknown[lo].node == h ? &d->unknown[lo] : NULL;
+}
+
 const char *luminode_key_span(const luminode_doc_t *d, uint16_t h, unsigned *len)
 {
     const luminode_t *n = luminode_at(d, h);
@@ -1036,19 +1049,16 @@ const char *luminode_key_span(const luminode_doc_t *d, uint16_t h, unsigned *len
         if (len) *len = s ? (unsigned) strlen(s) : 0u;
         return s;
     }
-    /* conv() appends in preorder, so the table is sorted by node. */
-    unsigned lo = 0, hi = d->n_unknown;
-    while (lo < hi) {
-        unsigned mid = (lo + hi) / 2u;
-        if (d->unknown[mid].node < h) lo = mid + 1u;
-        else hi = mid;
-    }
-    if (lo < d->n_unknown && d->unknown[lo].node == h) {
-        if (len) *len = d->unknown[lo].len;
-        return luminode_pool_at(d, d->unknown[lo].off);
-    }
-    if (len) *len = 0;
-    return NULL;
+    const luminode_unknown_t *u = unknown_of(d, h);
+    if (len) *len = u ? u->len : 0u;
+    return u ? luminode_pool_at(d, u->off) : NULL;
+}
+
+bool luminode_key_off(const luminode_doc_t *d, uint16_t h, uint16_t *off)
+{
+    const luminode_unknown_t *u = luminode_ky(luminode_at(d, h)) == LUMIK_UNKNOWN ? unknown_of(d, h) : NULL;
+    if (u) *off = u->off;
+    return u != NULL;
 }
 
 uint16_t luminode_get(const luminode_doc_t *d, uint16_t obj, int key)
