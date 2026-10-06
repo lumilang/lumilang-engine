@@ -549,3 +549,5 @@ void lumilang_global_on_want(void (*cb)(void));
 int  lumilang_global_set_json(const char *json);
 /* Test-only: patches lumilang_global_apply() made, and the keys registered. */
 int  lumilang_global_debug(int *n_keys);
+/* Shapes a `shapes` group has rasterised since boot: what a cached static layer spares (#1660). */
+extern uint32_t lumilang_shapes_drawn;

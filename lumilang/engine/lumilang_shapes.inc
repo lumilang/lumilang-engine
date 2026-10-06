@@ -90,9 +90,11 @@ struct shapes_s {
     shape_t *dyn;
     shapes_key_t *key;                /* what its shapes read, once a shape reads state */
     uint8_t *km;                      /* per shape (ord order) the keys it read: SHAPES_KEY_*; none while one key is read */
-    uint16_t n_st, n_dyn, cap_st, cap_dyn;
+    struct shapes_cache_s *cache;     /* shapes [0, pre) over the one colour under the group, in PSRAM (#1660) */
+    uint16_t n_st, n_dyn, cap_st, cap_dyn, pre;
     uint8_t n_key;
     bool fickle;                      /* a shape reads `tick` or a name a frame moves: what it reads moves between patches */
+    bool pre_moved;                   /* this update moved one of [0, pre): drawn directly till they rest */
     uint16_t ord[];
 };
 typedef struct shapes_s shapes_t;
@@ -724,6 +726,16 @@ static bool shape_due(const shape_t *sh, bool all, bool frame, bool named)
     return all || (reads && (!frame || named || (reads & READ_TICK)));
 }
 
+static void shapes_cache_stale(shapes_t *g);
+
+/* Shape `k` re-read: one of the cached ones that moved, or a relayout, stales the layer. */
+static void shapes_cache_moved(shapes_t *g, uint16_t k, bool moved, bool all)
+{
+    if (k >= g->pre || !(moved || all)) return;
+    shapes_cache_stale(g);
+    g->pre_moved |= !all;
+}
+
 /* Shape `k` re-read if what it reads moved (everything, after a resize), the areas it left and took added to `d`. */
 static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame, bool named, const uint8_t *keys,
                          shapes_dirty_t *d)
@@ -744,6 +756,7 @@ static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame
     s_tr_g = NULL;
     if (!frame) shape_traced(g, k, sh);
     if (!is_dyn) shape_keep(&g->st[g->ord[k]], sh, st_rep(&g->st[g->ord[k]]));
+    shapes_cache_moved(g, k, moved, all);
     if (!moved || all) return;
     if (had) dirty_add(d, &before);
     if (sh->vis) dirty_add(d, &sh->drawn);
@@ -757,6 +770,7 @@ static int shapes_update(shapes_t *g, lumiv_t state, bool all, bool frame, bool 
     ctx_t c;
     shapes_ctx(g, state, &c);
     bool named = shapes_bindings(&c, g);
+    g->pre_moved = false;
     uint8_t moved = keyed ? (uint8_t) (shapes_moved_keys(g, state) | (named || g->fickle ? SHAPES_KEY_BIND : 0u)) : 0xFF;
     if (!moved) return 0;
     shapes_dirty_t d = { .n = 0 };
@@ -974,19 +988,244 @@ static bool shapes_layout(shapes_t *g)
     return true;
 }
 
-static void shapes_draw(shapes_t *g, lv_layer_t *layer)
+/* ------------------------------------------------- the static layer --- */
+
+/* Shapes under a moving one are drawn once into a cache and blitted under it each frame, not rasterised again (#1660).
+ * Exact only over one flat colour, so the cache is made where nothing but an opaque ancestor's plain background lies
+ * under the group: a translucent, transformed or custom-drawn object between them, or a lower sibling over it, and the
+ * group draws directly. The cache is PSRAM's or nobody's: internal RAM never holds it (MEA-1). @req UI-59 */
+#define SHAPES_CACHE_MAX (2u << 20)
+#define SHAPES_CACHE_MIN 24   /* fewer cost less to draw than the blit: static_under_tick@16 +3.9 % wasm a frame */
+uint32_t lumilang_shapes_drawn;
+
+/* Shapes [0, pre) read no `tick`: a frame moves none of them. Worth a cache only with a shape above them that does. */
+static void shapes_prefix(shapes_t *g)
 {
-    lv_area_t cc;
-    lv_obj_get_content_coords(g->obj, &cc);
-    for (uint16_t k = 0; k < g->n; k++) {
+    uint16_t k = 0;
+    for (; k < g->n; k++) {
+        uint8_t reads;
+        if (g->ord[k] & ORD_DYN) {
+            const shape_t *sh = &g->dyn[g->ord[k] & ~ORD_DYN];
+            reads = sh->box_dyn | sh->paint_dyn | sh->pts_dyn;
+        } else {
+            reads = (uint8_t) (g->st[g->ord[k]].reads | g->st[g->ord[k]].reads >> 2);
+        }
+        if (reads & READ_TICK) break;
+    }
+    g->pre = g->tick && k < g->n && k >= SHAPES_CACHE_MIN ? k : 0;
+}
+
+static void shapes_draw_range(const shapes_t *g, lv_layer_t *layer, const lv_area_t *cc, uint16_t from, uint16_t to)
+{
+    for (uint16_t k = from; k < to; k++) {
         shape_t one, *sh;
         shape_ld_t b;
         sh = shape_load(g, k, &one, &b);
         if (!(g->ord[k] & ORD_DYN)) shape_place(sh);   /* a record: its pixels from the packed points, in this call's stack */
         if (!sh->vis) continue;
-        lv_area_t abs = area_on_screen(&sh->drawn, &cc);
-        if (line_area_clip(&abs, &layer->_clip_area)) shape_draw(sh, layer, &cc);
+        lv_area_t abs = area_on_screen(&sh->drawn, cc);
+        if (!line_area_clip(&abs, &layer->_clip_area)) continue;
+        shape_draw(sh, layer, cc);
+        lumilang_shapes_drawn++;
     }
+}
+
+#ifndef LUMILANG_LVGL_MOCK   /* lvmock has no draw buffers or image draw: its groups draw directly */
+/* The layer's pixels follow it in the same block; the whole block is PSRAM's. */
+struct shapes_cache_s {
+    lv_draw_buf_t buf;
+    lv_area_t at;
+    lv_color_t base;
+    bool ok;
+};
+static size_t s_cache_bytes;
+
+static void *shapes_cache_mem(size_t n)
+{
+#ifdef ESP_PLATFORM
+    return heap_caps_malloc(n, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+#else
+    return malloc(n);   /* the host renders as a PSRAM board */
+#endif
+}
+
+static void shapes_cache_stale(shapes_t *g)
+{
+    if (g->cache) g->cache->ok = false;
+}
+
+static void shapes_cache_drop(shapes_t *g)
+{
+    if (!g->cache) return;
+    lv_image_cache_drop(&g->cache->buf);
+    s_cache_bytes -= g->cache->buf.data_size;
+    free(g->cache);
+    g->cache = NULL;
+}
+
+static bool style_paints(lv_obj_t *p)
+{
+    const lv_part_t m = LV_PART_MAIN;
+    return lv_obj_get_style_bg_opa(p, m) > LV_OPA_MIN || lv_obj_get_style_bg_image_src(p, m)
+        || (lv_obj_get_style_border_width(p, m) && lv_obj_get_style_border_opa(p, m) > LV_OPA_MIN)
+        || (lv_obj_get_style_shadow_width(p, m) && lv_obj_get_style_shadow_opa(p, m) > LV_OPA_MIN)
+        || (lv_obj_get_style_outline_width(p, m) && lv_obj_get_style_outline_opa(p, m) > LV_OPA_MIN);
+}
+
+static bool draw_hooked(lv_obj_t *p)
+{
+    for (uint32_t i = 0, n = lv_obj_get_event_count(p); i < n; i++) {
+        uint32_t f = lv_obj_get_event_dsc(p, i)->filter & ~(uint32_t) LV_EVENT_PREPROCESS;
+        if (f == LV_EVENT_ALL || (f >= LV_EVENT_DRAW_MAIN_BEGIN && f <= LV_EVENT_DRAW_MAIN_END)) return true;
+    }
+    return false;
+}
+
+/* Whether `p` paints under the group: its style, another class's drawing or a draw hook. `own`: the group itself. */
+static bool draws_under(lv_obj_t *p, bool own)
+{
+    return style_paints(p) || (!own && (!lv_obj_check_type(p, &lv_obj_class) || draw_hooked(p)));
+}
+
+/* Drawn through a layer of its own (lv_obj_get_layer_type()'s reasons) or blended: not one flat colour beneath. */
+static bool composited(lv_obj_t *p)
+{
+    const lv_part_t m = LV_PART_MAIN;
+    return lv_obj_get_style_opa(p, m) < LV_OPA_MAX || lv_obj_get_style_opa_layered(p, m) < LV_OPA_MAX
+        || lv_obj_get_style_transform_rotation(p, m) || lv_obj_get_style_transform_skew_x(p, m)
+        || lv_obj_get_style_transform_skew_y(p, m) || lv_obj_get_style_transform_scale_x(p, m) != LV_SCALE_NONE
+        || lv_obj_get_style_transform_scale_y(p, m) != LV_SCALE_NONE || lv_obj_get_style_recolor_opa(p, m) > LV_OPA_MIN
+        || lv_obj_get_style_bitmap_mask_src(p, m) || lv_obj_get_style_blend_mode(p, m) != LV_BLEND_MODE_NORMAL;
+}
+
+static bool lower_sibling_over(lv_obj_t *parent, lv_obj_t *child, const lv_area_t *a)
+{
+    for (uint32_t i = 0, n = lv_obj_get_child_count(parent); i < n; i++) {
+        lv_obj_t *s = lv_obj_get_child(parent, (int32_t) i);
+        if (s == child) return false;
+        if (lv_obj_has_flag(s, LV_OBJ_FLAG_HIDDEN)) continue;
+        lv_area_t c;
+        lv_obj_get_coords(s, &c);
+        int32_t e = lv_obj_get_ext_draw_size(s);
+        lv_area_increase(&c, e, e);
+        if (line_area_clip(&c, a)) return true;
+    }
+    return false;
+}
+
+/* The one colour under `a`, the group's box: the first opaque plain background, with nothing drawn between. */
+static bool shapes_base(lv_obj_t *o, const lv_area_t *a, lv_color_t *out)
+{
+    for (lv_obj_t *p = o, *child = NULL; p; child = p, p = lv_obj_get_parent(p)) {
+        if (composited(p) || (child && lower_sibling_over(p, child, a))) return false;
+        lv_area_t in;
+        lv_obj_get_coords(p, &in);
+        int32_t inset = LV_MAX(lv_obj_get_style_radius(p, LV_PART_MAIN), lv_obj_get_style_border_width(p, LV_PART_MAIN));
+        lv_area_increase(&in, -inset, -inset);
+        if (lv_obj_get_style_bg_opa(p, LV_PART_MAIN) >= LV_OPA_MAX && !lv_obj_get_style_bg_image_src(p, LV_PART_MAIN)
+            && lv_obj_get_style_bg_grad_dir(p, LV_PART_MAIN) == LV_GRAD_DIR_NONE && a->x1 >= in.x1 && a->y1 >= in.y1 && a->x2 <= in.x2 && a->y2 <= in.y2
+            && (child || lv_obj_check_type(p, &lv_obj_class))) {
+            *out = lv_obj_get_style_bg_color(p, LV_PART_MAIN);
+            return true;
+        }
+        if (draws_under(p, p == o)) return false;
+    }
+    return false;
+}
+
+/* lv_canvas_finish_layer()'s loop; shapes open no sub-layer. Drained per shape: the queued tasks live in LVGL's pool. */
+static void cache_drain(lv_layer_t *layer)
+{
+    while (layer->draw_task_head) {
+        lv_draw_dispatch_wait_for_request();
+        if (!lv_draw_dispatch_layer(layer->display, layer)) {
+            lv_draw_wait_for_finish();
+            lv_draw_dispatch_request();
+        }
+    }
+}
+
+/* Shapes [0, pre) drawn over `base` into the cache, as LVGL's own layers draw: the same pixels a band would get. */
+static bool shapes_cache_fill(shapes_t *g, const lv_area_t *at, lv_color_t base, const lv_area_t *cc)
+{
+    uint32_t w = (uint32_t) lv_area_get_width(at), h = (uint32_t) lv_area_get_height(at);
+    uint32_t stride = lv_draw_buf_width_to_stride(w, LV_COLOR_FORMAT_RGB565);
+    size_t size = (size_t) stride * h;
+    if (!g->cache || g->cache->buf.header.w != w || g->cache->buf.header.h != h) {
+        shapes_cache_drop(g);
+        struct shapes_cache_s *b = s_cache_bytes + size <= SHAPES_CACHE_MAX ? shapes_cache_mem(sizeof *b + size) : NULL;
+        if (!b) {
+            g->pre = 0;   /* no PSRAM, or none left: this group draws directly from now on */
+            return false;
+        }
+        if (lv_draw_buf_init(&b->buf, w, h, LV_COLOR_FORMAT_RGB565, stride, b + 1, (uint32_t) size) != LV_RESULT_OK) {
+            free(b);
+            return false;
+        }
+        g->cache = b;
+        s_cache_bytes += size;
+    }
+    uint8_t *data = g->cache->buf.data;
+    uint16_t px = lv_color_to_u16(base), *row = (uint16_t *) data;
+    for (uint32_t x = 0; x < w; x++) row[x] = px;
+    for (uint32_t y = 1; y < h; y++) memcpy(data + (size_t) y * stride, row, (size_t) w * 2);
+    lv_layer_t layer;
+    lv_layer_init(&layer);
+    layer.draw_buf = &g->cache->buf;
+    layer.display = lv_obj_get_display(g->obj);
+    layer.color_format = LV_COLOR_FORMAT_RGB565;
+    layer.buf_area = layer._clip_area = layer.phy_clip_area = *at;
+    lv_draw_unit_send_event(NULL, LV_EVENT_CHILD_CREATED, &layer);
+    for (uint16_t k = 0; k < g->pre; k++) {
+        shapes_draw_range(g, &layer, cc, k, k + 1);
+        cache_drain(&layer);
+    }
+    layer.all_tasks_added = true;
+    cache_drain(&layer);
+    lv_draw_unit_send_event(NULL, LV_EVENT_CHILD_DELETED, &layer);
+    lv_image_cache_drop(&g->cache->buf);
+    g->cache->at = *at;
+    g->cache->base = base;
+    g->cache->ok = true;
+    return true;
+}
+
+/* The cache, current and blitted under this pass: shapes from `pre` on are left to draw. */
+static uint16_t shapes_cached(shapes_t *g, lv_layer_t *layer, const lv_area_t *cc)
+{
+    if (!g->pre) return 0;
+    lv_area_t at;
+    lv_color_t base;
+    lv_obj_get_coords(g->obj, &at);
+    if (!shapes_base(g->obj, &at, &base)) {
+        shapes_cache_drop(g);
+        return 0;
+    }
+    const struct shapes_cache_s *k = g->cache;
+    bool fresh = k && k->ok && !memcmp(&at, &k->at, sizeof at) && lv_color_eq(base, k->base);
+    if (!fresh && (g->pre_moved || !shapes_cache_fill(g, &at, base, cc))) return 0;
+    lv_draw_image_dsc_t d;
+    lv_draw_image_dsc_init(&d);
+    d.src = &g->cache->buf;
+    lv_draw_image(layer, &d, &at);
+    return g->pre;
+}
+
+#else
+static void shapes_cache_stale(shapes_t *g) { (void) g; }
+static void shapes_cache_drop(shapes_t *g) { (void) g; }
+static uint16_t shapes_cached(shapes_t *g, lv_layer_t *layer, const lv_area_t *cc)
+{
+    (void) g, (void) layer, (void) cc;
+    return 0;
+}
+#endif
+
+static void shapes_draw(shapes_t *g, lv_layer_t *layer)
+{
+    lv_area_t cc;
+    lv_obj_get_content_coords(g->obj, &cc);
+    shapes_draw_range(g, layer, &cc, shapes_cached(g, layer, &cc), g->n);
 }
 
 static void shapes_free(shapes_t *g)
@@ -994,6 +1233,7 @@ static void shapes_free(shapes_t *g)
     if (!g) return;
     if (g->tick) lv_anim_delete(g, shapes_frame_cb);
     if (g->pending) shapes_unpend(g);
+    shapes_cache_drop(g);
     for (uint16_t k = 0; k < g->n_dyn; k++) line_draw_free(g->dyn[k].ld);
     free(g->dyn);
     free(g->st);
@@ -1250,4 +1490,5 @@ static __attribute__((noinline)) void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_
     if (g->n_dyn < g->cap_dyn && (t = lumilang_trim(g->dyn, g->n_dyn * sizeof *g->dyn))) { g->dyn = t; g->cap_dyn = g->n_dyn; }
     if (dyn) lumip_add(c, o, node, LUMIP_SHAPES, false);
     if (g->tick) anim_every_frame(g, shapes_frame_cb);
+    shapes_prefix(g);
 }

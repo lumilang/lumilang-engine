@@ -14,6 +14,9 @@
 #include <strings.h>
 
 #include "esp_log.h"
+#ifdef ESP_PLATFORM
+#include "esp_heap_caps.h"   /* the shapes cache in PSRAM: lumilang_shapes.inc */
+#endif
 #include "luminode.h"
 
 /* `clip`'s own masked fill (lumilang_line_draw.inc's line_fill_span_clipped(),
@@ -31,6 +34,7 @@
 #include "draw/sw/lv_draw_sw_mask_private.h"
 #include "core/lv_obj_private.h"   /* a look's base read at rest: lumilang_look.inc look_rest_prop() */
 #include "core/lv_obj_event_private.h"   /* LV_EVENT_HIT_TEST's lv_hit_test_info_t: lumilang_hit.inc */
+#include "core/lv_obj_draw_private.h"    /* lv_obj_get_ext_draw_size(): lumilang_shapes.inc shapes_base() */
 #endif
 
 #include "theme/lumilang_fonts.h"
