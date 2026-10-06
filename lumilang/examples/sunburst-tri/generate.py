@@ -3,9 +3,8 @@
 3-point `polygon`, the shape LVGL's music demo draws its spectrum with
 (lv_demo_music_main.c, spectrum_draw_event_cb): a wedge from the centre,
 where the disc hides its tip, out to two polar points at the petal's reach,
-turned into place by `rotate` (UI-50) from one `repeat` (UI-51). A 3-point
-polygon draws as one native triangle where sunburst/'s quad fills row by
-row. Everything else - dial, disc, fill, readings - is sunburst/'s own.
+turned into place by `rotate` (UI-50) from one `repeat` (UI-51). Everything
+else - dial, disc, fill, readings - is sunburst/'s own.
 """
 import sys
 from pathlib import Path

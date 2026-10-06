@@ -53,6 +53,7 @@ edit its entry in the same commit.
 - `lumilang_dial.inc` — arc sweep, scale ticks and needle placement; not painting a line.
 - `lumilang_flow.inc` — `flow` particles along a line; not the line's own stroke.
 - `lumilang_route.inc` — glue between routed lines and `theme/lumilang_route.c`; not the router itself.
+- `lumilang_poly_raster.inc` — a polygon's one-pass fill by covered area, straight into the layer's buffer; not which edges it shares.
 - `lumilang_line_frame.inc` — a `line`'s layout, the repaint it marks, frame hook, settle, trend push and free; not pixels.
 - `lumilang_line_draw.inc` — a `line`'s fill and stroke pixels, clipping, draw callback and the style that sets them; not layout or repaint marking.
 - `lumilang_style.inc` — mixed: split pending

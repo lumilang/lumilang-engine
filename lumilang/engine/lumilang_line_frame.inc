@@ -51,9 +51,16 @@ static void line_repaint(line_draw_t *ld, const lv_area_t *was, bool moved_pts, 
 static void line_frame_cb(lv_event_t *e)
 {
     (void) e;
+    shapes_snap_release();   /* masks a draw outside a refresh left */
     lumilang_route_refresh();
     shapes_flush_pending();
     line_dirty_flush();
+}
+
+static void line_frame_ready_cb(lv_event_t *e)
+{
+    (void) e;
+    shapes_snap_release();
 }
 
 /* Hooked once per render (render_tree()), on the display, which outlives every
@@ -64,7 +71,9 @@ static void line_frame_hook(void)
     lv_display_t *disp = lv_display_get_default();
     if (!disp) return;
     lv_display_remove_event_cb_with_user_data(disp, line_frame_cb, NULL);
+    lv_display_remove_event_cb_with_user_data(disp, line_frame_ready_cb, NULL);
     lv_display_add_event_cb(disp, line_frame_cb, LV_EVENT_REFR_START, NULL);
+    lv_display_add_event_cb(disp, line_frame_ready_cb, LV_EVENT_REFR_READY, NULL);
 }
 
 static uint32_t s_layouts;

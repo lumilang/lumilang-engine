@@ -11,9 +11,9 @@ shape is the one LVGL's own music demo draws its spectrum with.
   centre, and two polar corners, `{"radius": {"expr": "29+value"}, "angle":
   ±10}`, in one list. Written once at three o'clock and turned into place by
   `"rotate": {"expr": "i*360/total"}`, all sixteen from one `repeat` node.
-- **Three points is one native triangle.** A polygon fills row by row, one
-  draw task per pixel row; a polygon of exactly three points, outside a
-  clipping box, is drawn as one antialiased triangle instead.
+- **Three points draw like any polygon.** Every polygon fills in one pass
+  with soft edges; what it costs follows the area it covers, the hidden tip
+  included.
 - **The disc hides what a triangle cannot shape.** A wedge from the centre
   has no flat inner edge; the disc, drawn after the petals, covers
   everything inside its rim, so the ring still reads as petals. Hidden is
@@ -31,10 +31,9 @@ decoded signal.
 8,169 B live / 8,169 B at its peak of this document's own memory, plus
 15,696 B used / 17,944 B at its own high-water mark of LVGL's shared pool.
 
-Animating, fed a reading every 240 ms and drawn every 33 ms: 62.3% of a
-160 MHz core, against 78.7% for `sunburst`, 146.2% for the same triangles
-filled row by row with an edge, and 40.9% with their tips moved out to just
-inside the disc. At rest, 0.14%. Counted instructions on a desktop build at
+Animating, fed a reading every 240 ms and drawn every 33 ms: 54.0% of a
+160 MHz core, against 38.0% for `sunburst`, whose petals start at the disc's
+rim and so cover less. At rest, 0.15%. Counted instructions on a desktop build at
 one per cycle, an estimate of a panel's load rather than a timing taken on
 one.
 

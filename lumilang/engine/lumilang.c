@@ -33,6 +33,9 @@
 #include "draw/sw/lv_draw_sw_mask.h"
 #include "draw/sw/lv_draw_sw_mask_private.h"
 #include "core/lv_obj_private.h"   /* a look's base read at rest: lumilang_look.inc look_rest_prop() */
+#include "draw/lv_draw_private.h"   /* a layer task's state: lumilang_poly_raster.inc rast_target() */
+#include "core/lv_refr_private.h"   /* the display refreshing and its invalid areas: lumilang_shapes.inc refresh_area() */
+#include "display/lv_display_private.h"
 #include "core/lv_obj_event_private.h"   /* LV_EVENT_HIT_TEST's lv_hit_test_info_t: lumilang_hit.inc */
 #include "widgets/label/lv_label_private.h"   /* a label's text size and mode: lumilang_look.inc look_text_area() */
 #include "core/lv_obj_draw_private.h"    /* lv_obj_get_ext_draw_size(): lumilang_shapes.inc shapes_base(), lumilang_look.inc look_text_area() */
@@ -67,6 +70,7 @@ static const char *TAG = "lumilang";
 #include "lumilang_dial.inc"
 #include "lumilang_flow.inc"
 #include "lumilang_route.inc"
+#include "lumilang_poly_raster.inc"
 #include "lumilang_line_frame.inc"
 #include "lumilang_line_draw.inc"
 #include "lumilang_style.inc"

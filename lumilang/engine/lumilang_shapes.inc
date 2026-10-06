@@ -95,6 +95,7 @@ struct shapes_s {
     uint8_t n_key;
     bool fickle;                      /* a shape reads `tick` or a name a frame moves: what it reads moves between patches */
     bool pre_moved;                   /* this update moved one of [0, pre): drawn directly till they rest */
+    uint32_t *snap;                   /* per shape, the edges a later shape shares: this refresh's, NULL between refreshes */
     uint16_t ord[];
 };
 typedef struct shapes_s shapes_t;
@@ -966,16 +967,25 @@ static void shape_draw_box(lv_layer_t *layer, const shape_paint_t *p, const lv_a
     lv_draw_rect(layer, &d, a);
 }
 
-static void shape_draw(const shape_t *sh, lv_layer_t *layer, const lv_area_t *cc)
+static void shape_draw(const shape_t *sh, lv_layer_t *layer, const lv_area_t *cc, uint32_t snap)
 {
     lv_area_t a = area_on_screen(&sh->box, cc);
     if (!sh->ld) {
         shape_draw_box(layer, &sh->paint, &a);
         return;
     }
-    if (sh->ld->closed) line_fill(sh->ld, layer, &a, NULL);
+    if (sh->ld->closed) line_fill(sh->ld, layer, &a, NULL, snap);
     if (sh->ld->stroke) line_draw_segments(sh->ld, layer, &a, line_track_color(sh->ld), sh->ld->paired ? 2 : 1, NULL);
 }
+
+/* ------------------------------------------------------- shared edges --- */
+
+/* An edge two polygons of one pass both have, keyed by its ends in either order: the last shape drawing it. A
+ * polygon whose edge a later one shares fills that edge hard and outward, and the later one's soft edge blends
+ * over it, not over the background: no seam. @req UI-93 */
+typedef struct { int16_t ax, ay, bx, by; uint16_t last; } shared_edge_t;
+typedef struct { shared_edge_t *e; uint32_t cap; } shared_edges_t;
+#define EDGE_NONE UINT16_MAX   /* an empty slot's `last`, and a slot index for an edge not kept */
 
 /* Laid out against the group's content box, evaluating every child. */
 static bool shapes_layout(shapes_t *g)
@@ -984,6 +994,7 @@ static bool shapes_layout(shapes_t *g)
     if (w == g->lay_w && h == g->lay_h) return false;
     g->lay_w = w;
     g->lay_h = h;
+    shapes_snap_forget(g);   /* laid out in a refresh: its shared edges are read again */
     shapes_update(g, shapes_state(g), true, false, false);
     return true;
 }
@@ -1015,19 +1026,181 @@ static void shapes_prefix(shapes_t *g)
     g->pre = g->tick && k < g->n && k >= SHAPES_CACHE_MIN ? k : 0;
 }
 
-static void shapes_draw_range(const shapes_t *g, lv_layer_t *layer, const lv_area_t *cc, uint16_t from, uint16_t to)
+/* Shape `k` placed, if it paints inside `clip` (screen coordinates). */
+static shape_t *shape_in(const shapes_t *g, uint16_t k, shape_t *one, shape_ld_t *b, const lv_area_t *cc,
+                         const lv_area_t *clip)
+{
+    shape_t *sh = shape_load(g, k, one, b);
+    if (!(g->ord[k] & ORD_DYN)) shape_place(sh);   /* a record: its pixels from the packed points, in this call's stack */
+    if (!sh->vis) return NULL;
+    lv_area_t abs = area_on_screen(&sh->drawn, cc);
+    return line_area_clip(&abs, clip) ? sh : NULL;
+}
+
+#ifndef LUMILANG_LVGL_MOCK
+static uint32_t edge_hash(const shared_edge_t *k)
+{
+    uint32_t h = (uint32_t) k->ax * 0x9E3779B1u ^ (uint32_t) k->ay * 0x85EBCA77u;
+    return h ^ (uint32_t) k->bx * 0xC2B2AE3Du ^ (uint32_t) k->by * 0x27D4EB2Fu;
+}
+
+static bool fits16(lv_point_precise_t p) { return p.x >= INT16_MIN && p.x <= INT16_MAX && p.y >= INT16_MIN && p.y <= INT16_MAX; }
+
+/* The slot of edge p-q, ends ordered so both polygons find one key; EDGE_NONE past a full table or off any glass. */
+static uint16_t edge_slot(shared_edges_t *t, lv_point_precise_t p, lv_point_precise_t q)
+{
+    if (!fits16(p) || !fits16(q)) return EDGE_NONE;
+    if (p.x > q.x || (p.x == q.x && p.y > q.y)) { lv_point_precise_t s = p; p = q; q = s; }
+    shared_edge_t k = { (int16_t) p.x, (int16_t) p.y, (int16_t) q.x, (int16_t) q.y, 0 };
+    for (uint32_t i = edge_hash(&k) % t->cap, n = 0; n < t->cap; i = i + 1 == t->cap ? 0 : i + 1, n++) {
+        shared_edge_t *e = &t->e[i];
+        if (e->last == EDGE_NONE) { *e = k; return (uint16_t) i; }
+        if (e->ax == k.ax && e->ay == k.ay && e->bx == k.bx && e->by == k.by) return (uint16_t) i;
+    }
+    return EDGE_NONE;
+}
+
+/* Point `i` of `sh`'s polygon in the group's content box. */
+static lv_point_precise_t shape_pt(const shape_t *sh, uint8_t i)
+{
+    const lv_point_precise_t *p = &sh->ld->pt[i % sh->ld->n];
+    return (lv_point_precise_t) { p->x + sh->box.x1, p->y + sh->box.y1 };
+}
+
+/* What this refresh redraws: its invalid areas' bounds, or the whole screen when LVGL says nothing. */
+static lv_area_t refresh_area(void)
+{
+    lv_display_t *d = lv_refr_get_disp_refreshing();
+    lv_area_t a = { 0, 0, -1, -1 };
+    for (uint32_t i = 0; d && i < d->inv_p; i++) {
+        if (d->inv_area_joined[i]) continue;
+        if (a.x2 < a.x1) a = d->inv_areas[i];
+        else area_join(&a, &d->inv_areas[i]);
+    }
+    if (a.x2 < a.x1) a = (lv_area_t) { INT16_MIN, INT16_MIN, INT16_MAX, INT16_MAX };
+    return a;
+}
+
+/* Shape `k`'s points if it is a filled polygon, read off its record without placing it; else 0. */
+static uint8_t shape_poly_n(const shapes_t *g, uint16_t k)
+{
+    if (g->ord[k] & ORD_DYN) {
+        const line_draw_t *ld = g->dyn[g->ord[k] & ~ORD_DYN].ld;
+        return ld && ld->closed ? ld->n : 0;
+    }
+    const shape_st_t *t = &g->st[g->ord[k]];
+    return (t->flags & (ST_BOX | ST_CLOSED)) == ST_CLOSED ? t->l.n : 0;
+}
+
+static shapes_t **s_snap_held;   /* the groups holding masks this refresh */
+static uint16_t s_n_held, s_cap_held;
+
+/* Every polygon this refresh draws, placed once: each edge noted in `t` as drawn last by it, its slots in `slot`, and
+ * where they start and how many in g->snap[k] until snap_read() turns that into its mask. */
+static void snap_note(shapes_t *g, const lv_area_t *cc, shared_edges_t *t, uint16_t *slot)
+{
+    lv_area_t clip = refresh_area();
+    uint32_t used = 0;
+    for (uint16_t k = 0; k < g->n; k++) {
+        shape_t one;
+        shape_ld_t b;
+        shape_t *sh = shape_poly_n(g, k) ? shape_in(g, k, &one, &b, cc, &clip) : NULL;
+        if (!sh || !sh->ld || !sh->ld->closed) continue;
+        g->snap[k] = used | (uint32_t) sh->ld->n << 24;
+        for (uint8_t i = 0; i < sh->ld->n; i++) {
+            uint16_t e = edge_slot(t, shape_pt(sh, i), shape_pt(sh, i + 1));
+            if (e != EDGE_NONE) t->e[e].last = k;
+            slot[used++] = e;
+        }
+    }
+}
+
+/* Whether `last`, the last shape with an edge of `k`, blends over it: a cached shape only under another cached one,
+ * since a moving one over the cache may have left that edge by the time it draws. */
+static bool shares_later(const shapes_t *g, uint16_t k, uint16_t last)
+{
+    return last > k && (k >= g->pre || last < g->pre);
+}
+
+/* Each polygon's mask: its edges a later shape drew last. */
+static void snap_read(shapes_t *g, const shared_edges_t *t, const uint16_t *slot)
+{
+    for (uint16_t k = 0; k < g->n; k++) {
+        uint32_t at = g->snap[k] & 0xFFFFFFu, m = 0;
+        for (uint8_t i = 0; i < g->snap[k] >> 24; i++)
+            if (slot[at + i] != EDGE_NONE && shares_later(g, k, t->e[slot[at + i]].last)) m |= 1u << i;
+        g->snap[k] = m;
+    }
+}
+
+/* Each shape's shared edges, once a refresh for every band, in a table at most three quarters full. */
+static void shapes_snap(shapes_t *g, const lv_area_t *cc)
+{
+    if (g->snap) return;
+    if (s_n_held == s_cap_held) {
+        uint16_t cap = s_cap_held ? 2 * s_cap_held : 4;
+        shapes_t **held = realloc(s_snap_held, cap * sizeof *held);
+        if (!held) return;
+        s_snap_held = held;
+        s_cap_held = cap;
+    }
+    g->snap = calloc(g->n, sizeof *g->snap);
+    if (!g->snap) return;
+    s_snap_held[s_n_held++] = g;
+    uint32_t n = 0;
+    for (uint16_t k = 0; k < g->n; k++) n += shape_poly_n(g, k);
+    uint32_t cap = n + n / 3 + 1;   /* at most three quarters full */
+    if (n < 2 || cap >= EDGE_NONE) return;   /* past 49 K points a slot no longer fits a uint16: no shared edges */
+    shared_edges_t t = { malloc(cap * sizeof *t.e), cap };
+    uint16_t *slot = malloc(n * sizeof *slot);
+    if (t.e && slot) {
+        for (uint32_t i = 0; i < cap; i++) t.e[i].last = EDGE_NONE;
+        snap_note(g, cc, &t, slot);
+        snap_read(g, &t, slot);
+    }
+    free(slot);
+    free(t.e);
+}
+/* At LV_EVENT_REFR_READY: masks live for the bands of one refresh, never between refreshes. */
+static void shapes_snap_release(void)
+{
+    for (uint16_t i = 0; i < s_n_held; i++) {
+        free(s_snap_held[i]->snap);
+        s_snap_held[i]->snap = NULL;
+    }
+    free(s_snap_held);
+    s_snap_held = NULL;
+    s_n_held = s_cap_held = 0;
+}
+
+/* `g`'s masks dropped before the refresh is ready: it is laid out again, or deleted. */
+static void shapes_snap_forget(shapes_t *g)
+{
+    if (!g->snap) return;
+    for (uint16_t i = 0; i < s_n_held; i++)
+        if (s_snap_held[i] == g) s_snap_held[i] = s_snap_held[--s_n_held];
+    free(g->snap);
+    g->snap = NULL;
+}
+#else
+static void shapes_snap(shapes_t *g, const lv_area_t *cc) { (void) g; (void) cc; }
+static void shapes_snap_release(void) {}
+static void shapes_snap_forget(shapes_t *g) { (void) g; }
+#endif
+
+static void shapes_draw_range(shapes_t *g, lv_layer_t *layer, const lv_area_t *cc, uint16_t from, uint16_t to)
 {
     for (uint16_t k = from; k < to; k++) {
-        shape_t one, *sh;
+        shape_t one;
         shape_ld_t b;
-        sh = shape_load(g, k, &one, &b);
-        if (!(g->ord[k] & ORD_DYN)) shape_place(sh);   /* a record: its pixels from the packed points, in this call's stack */
-        if (!sh->vis) continue;
-        lv_area_t abs = area_on_screen(&sh->drawn, cc);
-        if (!line_area_clip(&abs, &layer->_clip_area)) continue;
-        shape_draw(sh, layer, cc);
+        shape_t *sh = shape_in(g, k, &one, &b, cc, &layer->_clip_area);
+        if (!sh) continue;
+        bool fills = sh->ld && sh->ld->closed;
+        if (fills) shapes_snap(g, cc);   /* once a refresh, and only once a band fills a polygon */
+        shape_draw(sh, layer, cc, fills && g->snap ? g->snap[k] : 0);
         lumilang_shapes_drawn++;
     }
+    rast_release();
 }
 
 #ifndef LUMILANG_LVGL_MOCK   /* lvmock has no draw buffers or image draw: its groups draw directly */
@@ -1240,6 +1413,7 @@ static void shapes_free(shapes_t *g)
     free(g->rep);
     free(g->key);
     free(g->km);
+    shapes_snap_forget(g);
     free(g);
 }
 

@@ -182,6 +182,7 @@ RENDERER = [
     "panel/main/lumilang_dial.inc",
     "panel/main/lumilang_flow.inc",
     "panel/main/lumilang_route.inc",
+    "panel/main/lumilang_poly_raster.inc",
     "panel/main/lumilang_line_frame.inc",
     "panel/main/lumilang_line_draw.inc",
     "panel/main/lumilang_style.inc",

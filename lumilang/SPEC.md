@@ -552,16 +552,19 @@ states `stroke_color` or `stroke_width`:
   "rotate": 22.5 }
 ```
 
-**What a polygon costs animating.** A polygon fills row by row, one LVGL
-draw task per pixel row, on every frame it moves; one of exactly 3 points,
-outside a clipping box, is one native antialiased triangle instead. A moving
-polygon also redraws what lies around its points. Sixteen petals eased to a
-reading every 240 ms (`panel/test/lvglcmp/rate.py`, host instructions at the
-board's 33 ms cadence as a share of 160 MHz): `sunburst`'s 4-point petals
-from the disc's rim 78.7%, `sunburst-tri`'s triangles from the centre 62.3%
-(146.2% filled row by row with an edge, 40.9% with the tip just inside the
-disc); all 0.14% at rest. The docs site's polygons page (`?page=polygons`)
-has the guidance.
+**How a polygon draws, and what it costs animating.** A polygon fills in
+one pass, each pixel by the share of it the shape covers, so its edges are
+soft at any slant and any number of points. Two polygons of one `shapes`
+group that share an edge (the same two points) show no seam along it: the
+earlier fills the edge hard and the later blends over it. Inside a box that
+clips its children to a rounded corner a polygon fills row by row instead,
+with hard edges. A moving polygon redraws what lies around its points.
+Sixteen petals eased to a reading every 240 ms (`panel/test/lvglcmp/rate.py`,
+host instructions at the board's 33 ms cadence as a share of 160 MHz):
+`sunburst`'s 4-point petals from the disc's rim 38.0%, `sunburst-tri`'s
+triangles from the centre 54.0%; both 0.15% at rest. The cost follows the
+area a shape covers, not its number of points. The docs site's polygons page
+(`?page=polygons`) has the guidance.
 
 ### A group draws many shapes as one widget
 

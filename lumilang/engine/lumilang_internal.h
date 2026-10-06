@@ -359,6 +359,8 @@ static void shapes_track(const ctx_t *c, lumiv_t v, double now);
 static lumilang_motion_t ease_motion_of(lumiv_t spec, uint32_t *last_ms, uint16_t *interval_ms);
 static lumilang_curve_t ease_curve_of(lumiv_t spec);
 static void shapes_flush_pending(void);
+static void shapes_snap_release(void);
+static void shapes_snap_forget(struct shapes_s *g);
 /* lumilang.c's committed state when `doc` is the screen's document, else `fallback`. */
 static lumiv_t lumilang_live_state(const luminode_doc_t *doc, const luminode_doc_t *fallback);
 

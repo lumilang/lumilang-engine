@@ -302,13 +302,15 @@ static void line_fill_edges(lv_layer_t *layer, const lv_point_precise_t *pt, uin
 }
 
 /* A clipped triangle stays on the scanline fill, the only path that honours `clip`. @req UI-43 @req UI-50 */
-static void line_fill(const line_draw_t *ld, lv_layer_t *layer, const lv_area_t *area, line_fill_clip_t *clip)
+static void line_fill(const line_draw_t *ld, lv_layer_t *layer, const lv_area_t *area, line_fill_clip_t *clip,
+                      uint32_t snap)
 {
     lv_point_precise_t abs_pt[LUMILANG_LINE_MAX_POINTS];
     for (uint8_t i = 0; i < ld->n; i++) {
         abs_pt[i].x = ld->pt[i].x + area->x1;
         abs_pt[i].y = ld->pt[i].y + area->y1;
     }
+    if (!clip && rast_polygon(layer, abs_pt, ld->n, ld->fill_color, snap)) return;
     bool smooth = !clip && ld->n == 3;
     if (smooth) line_fill_triangle(layer, abs_pt, ld->fill_color);
     else line_fill_polygon(layer, abs_pt, ld->n, ld->fill_color, clip);
@@ -368,10 +370,11 @@ static void line_draw_cb(lv_event_t *e)
     line_fill_clip_t clip_storage;
     line_fill_clip_t *clip = line_fill_clip_build(&clip_storage, clip_r, clip_rect);
     /* Fill first, so the stroke draws on top of it. */
-    if (ld->closed) line_fill(ld, layer, &area, clip);
+    if (ld->closed) line_fill(ld, layer, &area, clip, 0);
     if (ld->stroke) line_draw_segments(ld, layer, &area, track, step, clip);
     line_flow_draw(ld, layer, &area);
     line_fill_clip_free(clip);
+    rast_release();
 }
 
 /* A line's draw state is its draw callback's user_data: the object's own user

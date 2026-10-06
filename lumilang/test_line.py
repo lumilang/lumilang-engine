@@ -3,6 +3,7 @@
 # @req UI-32
 # @req UI-50
 # @req UI-51
+# @req UI-93
 # @req UI-41
 """Does a `line` node actually draw, and does its style reach the widget?
 
@@ -425,6 +426,62 @@ def test_triangle(tmp):
             fail(f"{name}: an unclipped polygon drew no antialiased edge")
 
 
+
+SEAM_A = [[10, 10], [90, 22], [32, 90]]
+SEAM_B = [[90, 22], [78, 86], [32, 90]]
+
+
+def group(*kids):
+    return {"type": "shapes", "width": 100, "height": 100, "children": list(kids)}
+
+
+def mixes(px, c1, c2, tol=10):
+    """Whether `px` lies on the blend from c1 to c2, to `tol` per channel: RGB565 rounds a blend by up to 8."""
+    d = [b - a for a, b in zip(c1, c2)]
+    n = sum(v * v for v in d)
+    t = 0 if n == 0 else max(0.0, min(1.0, sum((p - a) * v for p, a, v in zip(px, c1, d)) / n))
+    return all(abs(p - (a + t * v)) <= tol for p, a, v in zip(px, c1, d))
+
+
+def three_way(tmp, name, fill_a, fill_b):
+    """Pixels that blend the background with both fills: a seam, apart from the shared edge's two ends."""
+    w, _, rows = read_png(tmp / f"{name}-{SIZE}.png")
+    px = [tuple(r[i:i + 3]) for r in rows for i in range(0, w * 3, 3)]
+    bg = max(set(px), key=px.count)
+    return sum(1 for p in px if not (mixes(p, bg, fill_a) or mixes(p, bg, fill_b) or mixes(p, fill_a, fill_b)))
+
+
+def solid(tmp, name):
+    """The colour a render paints most after its background."""
+    w, _, rows = read_png(tmp / f"{name}-{SIZE}.png")
+    px = [tuple(r[i:i + 3]) for r in rows for i in range(0, w * 3, 3)]
+    return sorted(set(px), key=px.count)[-2]
+
+
+def test_seam(tmp):
+    """Polygons of one group that share an edge show no seam: two same-coloured triangles draw the quad they make
+    but at the shared edge's two ends, and two coloured differently blend into each other, not the background,
+    along it. @req UI-93"""
+    styles = {"a": {"fill_color": "danger"}, "b": {"fill_color": "ok"}}
+    pair = shape_doc(group(shape("polygon", SEAM_A, "a"), shape("polygon", SEAM_B, "a")), styles=styles)
+    quad = shape_doc(group(shape("polygon", SEAM_A[:2] + SEAM_B[1:2] + SEAM_A[2:], "a")), styles=styles)
+    two = shape_doc(group(shape("polygon", SEAM_A, "a"), shape("polygon", SEAM_B, "b")), styles=styles)
+    alone_a = shape_doc(group(shape("polygon", SEAM_A, "a")), styles=styles)
+    alone_b = shape_doc(group(shape("polygon", SEAM_B, "b")), styles=styles)
+    for name, d in (("seam_pair", pair), ("seam_quad", quad), ("seam_two", two), ("seam_a", alone_a), ("seam_b", alone_b)):
+        sendable(tmp, name, d)
+        if render(tmp, name, d) is None:
+            return
+    _, _, pr = read_png(tmp / f"seam_pair-{SIZE}.png")
+    _, _, qr = read_png(tmp / f"seam_quad-{SIZE}.png")
+    differ = sum(1 for a, b in zip(pr, qr) for i in range(0, len(a), 3) if a[i:i + 3] != b[i:i + 3])
+    if differ > 6:
+        fail(f"two same-coloured triangles sharing an edge differ from their quad in {differ} px: a seam")
+    seam = three_way(tmp, "seam_two", solid(tmp, "seam_a"), solid(tmp, "seam_b"))
+    if seam > 4:
+        fail(f"two triangles sharing an edge let the background through {seam} px along it")
+
+
 def test_polar(tmp):
     """{radius, angle} is measured from the box centre, 0 degrees at three
     o'clock and clockwise, and mixes with [x, y] and {x, y}. @req UI-50"""
@@ -684,6 +741,7 @@ def main():
         test_state_and_geometry(tmp)
         test_polygon(tmp)
         test_triangle(tmp)
+        test_seam(tmp)
         test_polar(tmp)
         test_at(tmp)
         test_rotate(tmp)
