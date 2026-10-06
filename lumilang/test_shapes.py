@@ -13,7 +13,7 @@ MOVING: a level read from `tick`, and one eased between two states, each
 draws at a given tick what a fixed level draws. KEYS: random state sequences
 patched in, each moving a few keys (read ones and one nothing reads), draw
 what a fresh build of the last state draws, over the ways a shape reads state:
-`expr`, `$`, a conditional class, `hidden`, a repeat's `i` and `binding` array,
+`expr`, `$`, a conditional class (one whose branches read a key its points read too, #1648), `hidden`, a repeat's `i` and `binding` array,
 the group's eased `binding`, a component's scoped keys and a `/` key (#1608). NESTED: fixtures/shapes_nested_grid
 draws what its grid written out draws, colour, `at` and `hidden` from both indexes.
 Needs `python3 lumilang/render_harness/build.py`.
@@ -63,7 +63,7 @@ PANELS = [
 
 
 KEY_CLASSES = {"lit": {"background_color": "ok"}, "dim": {"background_color": "surface_3"},
-               "p": {"fill_color": "accent"}, "s": {"stroke_color": "fg", "stroke_width": 2}}
+               "p": {"fill_color": "accent"}, "s": {"stroke_color": "fg", "stroke_width": 2}, "q": {"fill_color": "danger"}}
 DIAL = {"root": {"type": "shapes", "width": 60, "height": 60, "binding": {"turn": {"expr": "v * 10"}}, "children": [
     {"type": "box", "width": 8, "height": 8, "class": {"expr": "turn > 50", "then": "lit", "else": "dim"},
      "at": {"x": {"expr": "turn / 4"}, "y": {"expr": "/g * 10"}}},
@@ -79,7 +79,10 @@ MIXED = {"lumilang": 1, "id": "keys", "classes": KEY_CLASSES, "components": {"di
                  {"type": "polygon", "class": "p", "width": "100%", "height": "100%", "rotate": {"expr": "spin"},
                   "hidden": {"$": "hb", "eq": 1}, "points": [[60, 20], [80, {"expr": "20 + b * 5"}], [100, 20]]},
                  {"type": "line", "class": "s", "width": "100%", "height": "100%",
-                  "points": [[{"expr": "c * 5"}, 90], [{"expr": "c * 5 + 30"}, 100]]}]},
+                  "points": [[{"expr": "c * 5"}, 90], [{"expr": "c * 5 + 30"}, 100]]},
+                 {"type": "polygon", "width": "100%", "height": "100%",
+                  "class": ["p", {"expr": "a > 3", "then": "q"}, {"expr": "c > 10", "then": "s"}],
+                  "points": [[{"expr": "c * 4"}, 60], [{"expr": "c * 4 + 20"}, 60], [{"expr": "c * 4 + 10"}, 75]]}]},
              {"type": "dial", "id": "d1", "at": [80, 25]},
              {"type": "dial", "id": "d2", "at": [80, 75]}]}}
 GRID = {"lumilang": 1, "id": "grid", "classes": KEY_CLASSES, "root": {"type": "box", "width": "fill", "height": "fill", "children": [

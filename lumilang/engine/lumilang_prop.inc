@@ -72,9 +72,36 @@ static void flatten_ref(ctx_t *c, lumiv_t ref, uint16_t *out, int *n, int depth)
     } else if (lumiv_is_arr(ref)) {
         LUMIV_FOREACH(r, ref) flatten_ref(c, r, out, n, depth + 1);
     } else if (is_cond_ref(ref)) {
-        lumiv_t branch = lumiv_get(ref, truthy(c, ref) ? LUMIK_THEN : LUMIK_ELSE);
+        bool t = truthy(c, ref);
+        c->cls_picks = c->cls_picks & 0x8000u ? 0 : (uint16_t) (c->cls_picks << 1 | t);
+        lumiv_t branch = lumiv_get(ref, t ? LUMIK_THEN : LUMIK_ELSE);
         if (lumiv_ok(branch)) flatten_ref(c, branch, out, n, depth + 1);
     }
+}
+
+/* The branch each condition in `ref` takes, in flatten_ref()'s order and as it records them in `cls_picks`, a bit each
+ * under a leading 1: two equal answers flatten to the same classes. 0 past 15 conditions. @req UI-59 */
+static uint16_t picks_of(ctx_t *c, lumiv_t ref, uint16_t sig, int depth)
+{
+    if (!sig || depth > LUMILANG_NODE_CLASSES) return sig;
+    ref = lumiv_val(ref);
+    if (lumiv_is_arr(ref)) {
+        LUMIV_FOREACH(r, ref) sig = picks_of(c, r, sig, depth + 1);
+        return sig;
+    }
+    if (!is_cond_ref(ref)) return sig;
+    if (sig & 0x8000u) return 0;
+    bool t = truthy(c, ref);
+    lumiv_t branch = lumiv_get(ref, t ? LUMIK_THEN : LUMIK_ELSE);
+    sig = (uint16_t) (sig << 1 | t);
+    return lumiv_ok(branch) ? picks_of(c, branch, sig, depth + 1) : sig;
+}
+
+/* resolve_node_classes()'s `class`, as picks_of() answers it. */
+static uint16_t class_picks(ctx_t *c, lumiv_t node)
+{
+    lumiv_t sref = lumiv_ok(c->styles) || c->scopes->rewrites ? patched(c, node, LUMIK_CLASS) : lumiv_none();
+    return picks_of(c, sref, 1, 0);
 }
 
 /* Which layout keys one class states. Inactive `when` patches are left out
@@ -108,6 +135,8 @@ static uint32_t class_keys_cached(ctx_t *c, lumiv_t st)
     return class_key_mask(c, st);
 }
 
+static uint32_t s_class_resolves;   /* test-only: lumilang_class_debug_count() */
+
 /* ONE resolution read by both halves: two walks of the same `class` could disagree
  * about which branch a condition picked, and a node painted by one class and
  * sized by another is a failure no check here would name. @req UI-19 */
@@ -120,7 +149,9 @@ static void resolve_node_classes(ctx_t *c, lumiv_t node)
     c->cls_inst = inst;
     c->cls_scope = c->scope;
     c->cls_valid = true;
+    s_class_resolves++;
     c->n_cls = 0;
+    c->cls_picks = 1;
     c->cls_keys = 0;
     c->cls_ref = 0;
     /* `class` is not a class key, so this cannot recurse. */

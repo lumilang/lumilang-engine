@@ -16,6 +16,8 @@ typedef struct {
     lv_color_t bg, grad, border;
     lv_opa_t bg_opa, border_opa, opa;
     uint8_t grad_dir;
+    uint8_t reads;     /* while `picks` is known, the keys its classes read (SHAPES_KEY_*); not what it paints */
+    uint16_t picks;    /* the branches its classes' conditions took (class_picks()), 0 unknown */
     int32_t border_w, radius;
 } shape_paint_t;
 
@@ -409,12 +411,20 @@ static ink_t ink_of(const line_draw_t *ld)
     return k;
 }
 
+/* Whether two paints paint differently: what a paint remembers about its classes is not paint. */
+static bool paint_differs(shape_paint_t a, const shape_paint_t *b)
+{
+    a.reads = b->reads;
+    a.picks = b->picks;
+    return memcmp(&a, b, sizeof a);
+}
+
 /* Whether what `sh` paints differs from `was`, whose line ink was `ink`. */
 static bool shape_changed(const shape_t *was, const shape_t *sh, const ink_t *ink)
 {
     ink_t now = ink_of(sh->ld);
     return was->hidden != sh->hidden || memcmp(&was->box, &sh->box, sizeof was->box)
-        || (!sh->ld && memcmp(&was->paint, &sh->paint, sizeof was->paint)) || memcmp(ink, &now, sizeof now);   /* a line paints its ink */
+        || (!sh->ld && paint_differs(was->paint, &sh->paint)) || memcmp(ink, &now, sizeof now);   /* a line paints its ink */
 }
 
 /* `sh`'s outer repeat index into `c`, a shapes ctx and the group's alone: nothing to restore. */
@@ -426,8 +436,30 @@ static void shape_outer(ctx_t *c, const shapes_t *g, const shape_t *sh)
     c->outer_total = re.ot;
 }
 
-/* One shape evaluated in its instance, only the parts that read something unless `all`; true if what it paints changed. */
-static bool shape_eval(ctx_t *c, const shapes_t *g, shape_t *sh, bool all, bool dyn)
+/* A conditional class resolved again unless a patch moved no key it read (`keys`, NULL: any) or its conditions take the
+ * branches the held paint was resolved with; a resolution records both. @req UI-59 */
+static void shape_paint_due(ctx_t *c, lumiv_t node, shape_t *sh, bool all, const uint8_t *keys)
+{
+    shape_paint_t *p = &sh->paint;
+    bool known = !all && p->picks && !(sh->paint_dyn & READ_TICK);
+    if (known && keys && !(p->reads & *keys)) {
+        s_tr_bits |= p->reads;   /* what it read still holds: the shape's trace keeps it */
+        return;
+    }
+    uint8_t outer = s_tr_bits;
+    s_tr_bits = 0;
+    if (!known || class_picks(c, node) != p->picks) {
+        shape_paint(c, node, sh);
+        p->picks = c->cls_picks;
+    }
+    if (!s_tr_g) p->picks = 0;   /* untraced, what it read is not known */
+    p->reads = s_tr_bits;
+    s_tr_bits |= outer;
+}
+
+/* One shape evaluated in its instance, only the parts that read something unless `all`; true if what it paints changed.
+ * `keys`: the keys a patch moved, so a class reading none of them is not resolved again; NULL resolves it. */
+static bool shape_eval(ctx_t *c, const shapes_t *g, shape_t *sh, bool all, bool dyn, const uint8_t *keys)
 {
     lumiv_t node = lumiv_at_scope(g->doc, sh->node, g->scope);
     repeat_scope_t rs = { sh->total > 0, sh->i, sh->total, lumiv_at_scope(g->doc, sh->rbind, g->scope) };
@@ -445,7 +477,7 @@ static bool shape_eval(ctx_t *c, const shapes_t *g, shape_t *sh, bool all, bool 
         return !was.hidden;
     }
     if (all || sh->box_dyn) shape_box(c, g, node, sh);
-    if (sh->paint_dyn) shape_paint(c, node, sh);
+    if (sh->paint_dyn) shape_paint_due(c, node, sh, all, was.hidden ? NULL : keys);
     bool resized = was.box.x2 - was.box.x1 != sh->box.x2 - sh->box.x1
                 || was.box.y2 - was.box.y1 != sh->box.y2 - sh->box.y1;
     bool moved = (all || sh->pts_dyn || resized) && shape_points(c, node, sh);
@@ -693,7 +725,8 @@ static bool shape_due(const shape_t *sh, bool all, bool frame, bool named)
 }
 
 /* Shape `k` re-read if what it reads moved (everything, after a resize), the areas it left and took added to `d`. */
-static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame, bool named, shapes_dirty_t *d)
+static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame, bool named, const uint8_t *keys,
+                         shapes_dirty_t *d)
 {
     bool is_dyn = g->ord[k] & ORD_DYN;
     if (!is_dyn && !all && !g->st[g->ord[k]].reads) return;   /* a record that reads nothing */
@@ -707,7 +740,7 @@ static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame
     s_tr_g = frame ? NULL : g;   /* a frame reads what the last patch traced, but where `tick` or a name decides */
     s_tr_state = c->state;
     s_tr_bits = 0;
-    bool moved = shape_eval(c, g, sh, all, is_dyn);
+    bool moved = shape_eval(c, g, sh, all, is_dyn, frame ? NULL : keys);
     s_tr_g = NULL;
     if (!frame) shape_traced(g, k, sh);
     if (!is_dyn) shape_keep(&g->st[g->ord[k]], sh, st_rep(&g->st[g->ord[k]]));
@@ -728,7 +761,7 @@ static int shapes_update(shapes_t *g, lumiv_t state, bool all, bool frame, bool 
     if (!moved) return 0;
     shapes_dirty_t d = { .n = 0 };
     for (uint16_t k = 0; k < g->n; k++)
-        if (!keyed || !g->km || (g->km[k] & moved)) shape_update(&c, g, k, all, frame, named, &d);
+        if (!keyed || !g->km || (g->km[k] & moved)) shape_update(&c, g, k, all, frame, named, keyed ? &moved : NULL, &d);
     dirty_flush(g, &d);
     return d.n;
 }

@@ -284,6 +284,7 @@ typedef struct {
     /* +1: the inline style, which the name limit does not crowd out. */
     uint16_t cls[LUMILANG_NODE_CLASSES + 1];
     int n_cls;
+    uint16_t cls_picks;   /* the branches that resolution's conditions took, as class_picks() answers */
     bool cls_valid;
     /* Which of the eighteen layout keys any of `cls` states, so P() can answer
      * "no class here carries `align`" with one test. @req CAP-3 @req UI-19 */
