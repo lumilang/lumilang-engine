@@ -18,6 +18,7 @@
  */
 #include "lvgl.h"
 #include "png_write.h"
+#include "fb_format.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -48,18 +49,7 @@ static double now_ms(void)
 
 static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px)
 {
-    int aw = (int)lv_area_get_width(area);
-    for (int y = area->y1; y <= area->y2; y++) {
-        const uint16_t *src = (const uint16_t *)px + (size_t)(y - area->y1) * aw;
-        for (int x = area->x1; x <= area->x2; x++) {
-            uint16_t v = src[x - area->x1];
-            uint8_t r = (v >> 11) & 0x1f, g = (v >> 5) & 0x3f, b = v & 0x1f;
-            uint8_t *o = s_rgb + ((size_t)y * W + x) * 3;
-            o[0] = (r << 3) | (r >> 2);
-            o[1] = (g << 2) | (g >> 4);
-            o[2] = (b << 3) | (b >> 2);
-        }
-    }
+    fb_flush(LV_COLOR_FORMAT_NATIVE, area, px, s_rgb, W, 3);
     lv_display_flush_ready(disp);
 }
 

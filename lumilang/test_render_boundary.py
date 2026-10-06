@@ -251,6 +251,7 @@ PORT = [
     "panel/main/lvhook/lv_assert_hook.h",
     "panel/main/lvhook/lv_pool_alloc.c",
     "plugin/host/board/host_board.c",
+    "plugin/host/render/fb_format.h",   # the host renderers' flush and draw buffer, in the board's format
 ]
 
 # What the port may name, and nothing else. Prefixes for the four families
@@ -275,6 +276,8 @@ PORT_NAMES = {
     # lv_display_set_buffers() and LV_COLOR_FORMAT_* above it, not a draw
     # call - nothing is rendered here.
     "lv_draw_buf_width_to_stride",
+    # A display's colour format and an indexed one's palette in front of the pixels a flush hands over.
+    "lv_color_format_t", "LV_COLOR_INDEXED_PALETTE_SIZE", "lv_color32_t",
     # lvhook/lv_assert_hook.c: how LVGL dies on a failed assert (restart, not a freeze), the pool it reports.
     "LV_ASSERT_HANDLER", "lv_mem_monitor", "lv_mem_monitor_t",
 }

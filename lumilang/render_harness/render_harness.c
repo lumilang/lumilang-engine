@@ -60,18 +60,12 @@
  * seeded PRNG: a server that answered the same request differently twice
  * would be exactly the nondeterminism this property depends on.
  *
- * THE COLOUR RENDER ITSELF IS UNCHANGED: LVGL is configured from
- * plugin/host/lv_target_config.h exactly as plugin/host/render/host_render.c
- * uses it (LV_COLOR_DEPTH=16, the panel's own depth), and this file's
- * flush_cb() below is a deliberate byte-for-byte duplicate of that file's
- * flush_cb() - see the comment there for why a host rendering at any other
- * depth would quietly invalidate every screenshot. It is copied rather than
- * shared because host_render.c's own mechanism is treated as stable and
- * not to be touched for this work; the function is ~15 lines and has not
- * changed since it was written. If it ever needs to change, both copies
- * need it, and each carries this note saying so.
+ * THE COLOUR RENDER: LVGL configured from plugin/host/lv_target_config.h
+ * (LV_COLOR_DEPTH=16), drawing in the board's colour format - RGB565, or
+ * `--color i1|l8` - and flushed through host_render.c's own fb_format.h.
  *
- * DISPLAY-CLASS POST-PROCESS: rendering only, not authoring. dither.c takes
+ * DISPLAY-CLASS POST-PROCESS: an illustration, not a board (`--color i1` is the
+ * e-paper board's own pixels). Rendering only, not authoring. dither.c takes
  * the already-drawn, already-RGB565-accurate colour image and approximates
  * grey/mono/palette e-paper on the *output pixels* - it never drives a
  * `when: {display: ...}` branch inside the document and never selects a
@@ -142,43 +136,19 @@
 #include "lumilang.h"
 #include "lumilang_dump.h"
 #include "png_write.h"
+#include "fb_format.h"
 #include "dither.h"
 
 /* ------------------------------------------------------------- display -- */
-/* Byte-for-byte the same as plugin/host/render/host_render.c's flush_cb() -
- * see this file's header comment for why it is duplicated rather than
- * shared. The LV_COLOR_DEPTH==32 arm is the full-colour-depth *reference*
- * build (--depth 32) - dead code on every real target, always 16. */
+/* host_render.c's flush, through the same fb_format.h, in the board's colour format (--color). */
 
 static uint8_t *s_rgb;
 static int s_w, s_h;
+static lv_color_format_t s_cf = LV_COLOR_FORMAT_NATIVE;
 
 static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px)
 {
-    int aw = (int) lv_area_get_width(area);
-    for (int y = area->y1; y <= area->y2; y++) {
-        for (int x = area->x1; x <= area->x2; x++) {
-            size_t i = (size_t) (y - area->y1) * aw + (x - area->x1);
-            uint8_t *o = s_rgb + ((size_t) y * s_w + x) * 3;
-#if LV_COLOR_DEPTH == 32
-            const uint8_t *p = px + i * 4;   /* lv_color32_t: B,G,R,A */
-            o[0] = p[2];
-            o[1] = p[1];
-            o[2] = p[0];
-#else
-            uint16_t v = ((const uint16_t *) px)[i];
-            uint8_t r = (uint8_t) ((v >> 11) & 0x1f);
-            uint8_t g = (uint8_t) ((v >> 5) & 0x3f);
-            uint8_t b = (uint8_t) (v & 0x1f);
-            /* 5/6-bit to 8-bit by replicating the high bits, which is what
-             * a panel's own expansion does; a plain shift would darken every
-             * screenshot by up to three levels. */
-            o[0] = (uint8_t) ((r << 3) | (r >> 2));
-            o[1] = (uint8_t) ((g << 2) | (g >> 4));
-            o[2] = (uint8_t) ((b << 3) | (b >> 2));
-#endif
-        }
-    }
+    fb_flush(s_cf, area, px, s_rgb, s_w, 3);
     lv_display_flush_ready(disp);
 }
 
@@ -208,7 +178,7 @@ static void display_open(int w, int h, int dpi, const char *shape)
     s_w = w;
     s_h = h;
     s_rgb = calloc((size_t) w * h, 3);
-    size_t bytes = (size_t) w * (s_partial ? 40 : h) * (LV_COLOR_DEPTH / 8);
+    size_t bytes = fb_band_bytes(s_cf, w, s_partial ? 40 : h);
     s_buf = malloc(bytes);
     s_buf2 = s_partial ? malloc(bytes) : NULL;
 
@@ -217,6 +187,7 @@ static void display_open(int w, int h, int dpi, const char *shape)
     lv_theme_default_deinit();   /* else lv_display_create() keeps the last display's theme paddings */
     s_ptr = NULL;
     s_disp = lv_display_create(w, h);
+    lv_display_set_color_format(s_disp, s_cf);
     lv_display_set_flush_cb(s_disp, flush_cb);
     lv_display_set_buffers(s_disp, s_buf, s_buf2, (uint32_t) bytes,
                            s_partial ? LV_DISPLAY_RENDER_MODE_PARTIAL : LV_DISPLAY_RENDER_MODE_FULL);
@@ -704,6 +675,7 @@ static void usage(void)
         "usage: render_harness --doc FILE|- --size WxH --out FILE.png\n"
         "                      [--dpi N] [--shape rect|round]\n"
         "                      [--display colour|grey|mono|palette]\n"
+        "                      [--color rgb565|i1|l8]  (the board's colour format, rgb565)\n"
         "                      [--assets DIR] [--tick MS] [--state FILE]\n"
         "                      [--step-ms MS]  (a --state array's steps MS apart)\n"
         "                      [--press ID[,ID...]]  (held down from the first frame)\n"
@@ -1132,6 +1104,15 @@ static int run_cycle(int n, const char *docs, const char *size, int dpi, const c
     return 0;
 }
 
+/* @req UI-27 - the board's colour format: fb_format.h. */
+static int parse_arg_color(const char *a, int i, int argc, char **argv)
+{
+    if (strcmp(a, "--color") || i + 1 >= argc) return -1;
+    if (fb_format_from(argv[i + 1], &s_cf)) return i + 1;
+    fprintf(stderr, "--color is rgb565, i1 or l8, not %s\n", argv[i + 1]);
+    exit(2);
+}
+
 /* @req UI-66 */
 static int parse_arg_touch(const char *a, int i, int argc, char **argv)
 {
@@ -1174,10 +1155,12 @@ int main(int argc, char **argv)
         int j = parse_arg_group1(a, i, argc, argv, &args);
         if (j < 0) j = parse_arg_group2(a, i, argc, argv, &args);
         if (j < 0) j = parse_arg_touch(a, i, argc, argv);
+        if (j < 0) j = parse_arg_color(a, i, argc, argv);
         if (j < 0) j = parse_arg_cycle(a, i, argc, argv, &args);
         if (j < 0) { usage(); return 2; }
         i = j;
     }
+    if (s_cf == LV_COLOR_FORMAT_I1) s_partial = false;   /* the e-paper board draws FULL */
 
     lv_init();
     lv_tick_set_cb(tick_cb);

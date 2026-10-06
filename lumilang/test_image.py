@@ -23,13 +23,12 @@ import struct
 import subprocess
 import sys
 import tempfile
-import zlib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT / "plugin" / "host" / "render"))
-from render_test_util import render_binary  # noqa: E402
+from render_test_util import png_rgb as png_rgb_of, render_binary  # noqa: E402
 sys.path[:0] = [str(ROOT / "plugin" / "host"), str(ROOT / "panel" / "main" / "images")]
 import harness  # noqa: E402
 import mdigen  # noqa: E402
@@ -95,19 +94,6 @@ def box(colour, w=16, h=16):
     return centred({"type": "box", "style": {"background_color": colour}, "width": w, "height": h})
 
 
-def png_rgb(path):
-    """The RGB888 rows of png_write.c's own PNG: 8-bit RGB, filter 0 on every row."""
-    data, idat, pos = path.read_bytes(), b"", 8
-    while pos < len(data):
-        n, kind = struct.unpack(">I4s", data[pos:pos + 8])
-        if kind == b"IDAT":
-            idat += data[pos + 8:pos + 8 + n]
-        pos += 12 + n
-    raw, row = zlib.decompress(idat), W * 3 + 1
-    assert all(raw[y * row] == 0 for y in range(H)), "png_write.c changed its filter"
-    return b"".join(raw[y * row + 1:(y + 1) * row] for y in range(H))
-
-
 class Renderers:
     def __init__(self, tmp):
         self.tmp, self.n, self.host = Path(tmp), 0, render_binary(ROOT, "clock-faces", f"{W}x{H}")
@@ -124,7 +110,7 @@ class Renderers:
                            capture_output=True, text=True)
         if r.returncode:
             sys.exit(f"render_harness: {r.returncode}\n{r.stderr}")
-        return png_rgb(out)
+        return png_rgb_of(out, W, H)
 
     def hosted(self, d, *args, theme=None):
         """The host renderer's frame and its @@ lines by tag, the last of each."""
