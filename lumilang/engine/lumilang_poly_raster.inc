@@ -5,16 +5,19 @@
 #endif
 
 /* Signed-area accumulation, as font rasterisers do: an edge leaves in each cell of a row the share of that row's
- * height it covers there, and a running sum along the row is each pixel's coverage. Vertices are whole pixels
- * (lv_value_precise_t is int32 here), so an edge crossing a row spans all of it. @req UI-93 */
+ * height it covers there, and a running sum along the row is each pixel's coverage. Vertices are in 1/256 px: a
+ * polygon's are whole pixels, a stroke's outline falls between them. @req UI-93 */
 #define RAST_FX 8                       /* x in 1/256 px */
 #define RAST_PX (1 << RAST_FX)
 #define RAST_ONE (RAST_PX * RAST_PX)    /* a whole pixel's area */
+#define RAST_MAX_POINTS LV_MAX(LUMILANG_LINE_MAX_POINTS, 18)   /* a polygon's, or a stroke's outline */
 #define RAST_TOUCH 48                   /* cells a row notes; past that it is read cell by cell */
 
+typedef struct { int32_t x, y; } rast_pt_t;   /* 1/256 px */
+
 typedef struct {
-    int32_t x, q, r, err, dy;   /* x at the current row's top, 1/256 px; floor step q, remainder r over dy */
-    int32_t y0, y1;             /* rows [y0, y1) */
+    int32_t x, q, r, err, dy;   /* x where the current row's top crosses the edge's line; a row's floor step q, remainder r */
+    int32_t x0, y0, x1, y1;     /* its ends, top first */
     int8_t d;                   /* +1 down, -1 up */
     bool snap;                  /* drawn hard and outward: a later polygon shares it and blends over it */
 } rast_edge_t;
@@ -55,30 +58,30 @@ static void rast_put_run(rast_row_t *r, int32_t a, int32_t b, int32_t v)
     for (b = LV_MIN(b, r->hi + 1); a < b; a++) rast_put(r, a, v);
 }
 
-/* One edge's share of one row, from `xt` (top) to `xb` (bottom), direction `d`. */
-static void rast_edge_row(rast_row_t *r, int32_t xt, int32_t xb, int32_t d)
+/* One edge's share of one row, from `xt` (top) to `xb` (bottom), direction `d`, over `h` of the row's 256. */
+static void rast_edge_row(rast_row_t *r, int32_t xt, int32_t xb, int32_t d, int32_t h)
 {
-    int32_t x0 = LV_MIN(xt, xb), x1 = LV_MAX(xt, xb);
+    int32_t x0 = LV_MIN(xt, xb), x1 = LV_MAX(xt, xb), tot = d * (RAST_ONE / RAST_PX) * h;
     int32_t c0 = x0 >> RAST_FX, c1 = (x1 + RAST_PX - 1) >> RAST_FX;   /* floor, ceil */
     if (c1 <= c0 + 1) {
-        int32_t xmf = ((xt + xb) >> 1) - (c0 << RAST_FX);
-        rast_put(r, c0, d * ((RAST_PX - xmf) << RAST_FX));
-        rast_put(r, c0 + 1, d * (xmf << RAST_FX));
+        int32_t xmf = ((xt + xb) >> 1) - (c0 << RAST_FX), v = d * (RAST_PX - xmf) * h;
+        rast_put(r, c0, v);
+        rast_put(r, c0 + 1, tot - v);
         return;
     }
     int32_t w = x1 - x0, x0f = x0 - (c0 << RAST_FX), x1f = x1 - ((c1 - 1) << RAST_FX);
     /* in RAST_ONE units: a0 = (1 - x0f)^2 / 2w and am = x1f^2 / 2w, the corners; s a whole cell's share */
-    int32_t a0 = (RAST_ONE / 2 / RAST_PX) * (RAST_PX - x0f) * (RAST_PX - x0f) / w;
-    int32_t am = (RAST_ONE / 2 / RAST_PX) * x1f * x1f / w;
+    int32_t a0 = ((RAST_ONE / 2 / RAST_PX) * (RAST_PX - x0f) * (RAST_PX - x0f) / w) * h >> RAST_FX;
+    int32_t am = ((RAST_ONE / 2 / RAST_PX) * x1f * x1f / w) * h >> RAST_FX;
     rast_put(r, c0, d * a0);
     if (c1 == c0 + 2) {
-        rast_put(r, c0 + 1, d * (RAST_ONE - a0 - am));
+        rast_put(r, c0 + 1, tot - d * (a0 + am));
     } else {
-        int32_t s = RAST_ONE * RAST_PX / w;
-        int32_t a1 = RAST_ONE * (RAST_PX * 3 / 2 - x0f) / w;
+        int32_t s = (RAST_ONE * RAST_PX / w) * h >> RAST_FX;
+        int32_t a1 = (RAST_ONE * (RAST_PX * 3 / 2 - x0f) / w) * h >> RAST_FX;
         rast_put(r, c0 + 1, d * (a1 - a0));
         rast_put_run(r, c0 + 2, c1 - 1, d * s);
-        rast_put(r, c1 - 1, d * (RAST_ONE - (a1 + (c1 - c0 - 3) * s) - am));
+        rast_put(r, c1 - 1, tot - d * (a1 + (c1 - c0 - 3) * s + am));
     }
     rast_put(r, c1, d * am);
 }
@@ -89,24 +92,22 @@ static inline int64_t rast_floordiv(int64_t n, int64_t d)
     return n >= 0 ? n / d : -((-n + d - 1) / d);
 }
 
-/* p to q as an edge, ordered top to bottom so two polygons sharing it step it alike, stood at row `y`. */
-static bool rast_edge_init(rast_edge_t *e, lv_point_precise_t p, lv_point_precise_t q, int32_t y)
+/* p to q as an edge, ordered top to bottom so two polygons sharing it step it alike, stood at row `row`'s top. */
+static bool rast_edge_init(rast_edge_t *e, rast_pt_t p, rast_pt_t q, int32_t row)
 {
     e->d = 1;
     if (p.y > q.y) {
-        lv_point_precise_t t = p; p = q; q = t;
+        rast_pt_t t = p; p = q; q = t;
         e->d = -1;
     }
-    e->y0 = (int32_t) p.y;
-    e->y1 = (int32_t) q.y;
-    if (e->y0 == e->y1) return false;
-    e->dy = e->y1 - e->y0;
-    int32_t dx = (int32_t) (q.x - p.x) * RAST_PX;
-    e->q = (int32_t) rast_floordiv(dx, e->dy);
-    e->r = dx - e->q * e->dy;
-    int32_t k = LV_MAX(y - e->y0, 0);
-    int64_t n = (int64_t) dx * k;
-    e->x = (int32_t) ((int64_t) p.x * RAST_PX + rast_floordiv(n, e->dy));
+    if (p.y == q.y) return false;
+    e->x0 = p.x; e->y0 = p.y; e->x1 = q.x; e->y1 = q.y;
+    e->dy = q.y - p.y;
+    int32_t dx = q.x - p.x;
+    e->q = (int32_t) rast_floordiv((int64_t) dx * RAST_PX, e->dy);
+    e->r = dx * RAST_PX - e->q * e->dy;
+    int64_t n = (int64_t) dx * (LV_MAX(row, p.y >> RAST_FX) * RAST_PX - p.y);
+    e->x = (int32_t) (p.x + rast_floordiv(n, e->dy));
     e->err = (int32_t) (n - rast_floordiv(n, e->dy) * e->dy);
     e->snap = false;
     return true;
@@ -242,11 +243,11 @@ static void rast_release(void)
 }
 
 /* Whether a polygon's inside sums negative: entering edges carry the inside's sign. */
-static int8_t rast_inside_sign(const lv_point_precise_t *pt, uint8_t n)
+static int8_t rast_inside_sign(const rast_pt_t *pt, uint8_t n)
 {
     int64_t a2 = 0;
     for (uint8_t i = 0; i < n; i++) {
-        const lv_point_precise_t *p = &pt[i], *q = &pt[(i + 1) % n];
+        const rast_pt_t *p = &pt[i], *q = &pt[(i + 1) % n];
         a2 += (int64_t) p->x * q->y - (int64_t) q->x * p->y;
     }
     return a2 > 0 ? -1 : 1;
@@ -295,14 +296,30 @@ static void rast_flush_row(rast_row_t *r, const rast_target_t *t, int32_t y)
     r->nt = 0;
 }
 
-/* `pt` filled in `color`; `snap` marks edges a later polygon shares. False draws nothing: the caller falls back. */
-static bool rast_polygon(lv_layer_t *layer, const lv_point_precise_t *pt, uint8_t n, lv_color_t color, lv_opa_t opa,
-                         uint32_t snap)
+/* Edge `k`'s share of row `y`: soft, or with `snap` hard at its outer pixel boundary. */
+static void rast_edge_at(rast_row_t *r, rast_edge_t *k, int32_t y, int8_t in)
 {
-    lv_area_t box;
-    line_pts_bounds(pt, n, &box);
-    box.x2 += 1;   /* the right edge's partial pixel */
-    box.y2 -= 1;   /* rows [y1, y2) */
+    int32_t top = y << RAST_FX, ya = LV_MAX(top, k->y0), yb = LV_MIN(top + RAST_PX, k->y1);
+    int32_t xt = k->x, xb = rast_edge_step(k);
+    if (ya == k->y0) xt = k->x0;
+    if (yb == k->y1) xb = k->x1;
+    int32_t h = yb - ya;
+    if (!k->snap) rast_edge_row(r, xt, xb, k->d, h);
+    else if (k->d == in) rast_put(r, LV_MIN(xt, xb) >> RAST_FX, k->d * (RAST_ONE / RAST_PX) * h);
+    else rast_put(r, (LV_MAX(xt, xb) + RAST_PX - 1) >> RAST_FX, k->d * (RAST_ONE / RAST_PX) * h);
+}
+
+/* `pt` (1/256 px) filled in `color`; `snap` marks edges a later polygon shares. False draws nothing: the caller falls back. */
+static bool rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_color_t color, lv_opa_t opa, uint32_t snap)
+{
+    if (n < 3) return true;
+    rast_pt_t lo = pt[0], hi = pt[0];
+    for (uint8_t i = 1; i < n; i++) {
+        lo.x = LV_MIN(lo.x, pt[i].x); lo.y = LV_MIN(lo.y, pt[i].y);
+        hi.x = LV_MAX(hi.x, pt[i].x); hi.y = LV_MAX(hi.y, pt[i].y);
+    }
+    /* the columns its cells reach, the right edge's closing cell included; rows [floor, ceil) */
+    lv_area_t box = { lo.x >> RAST_FX, lo.y >> RAST_FX, (hi.x + RAST_PX - 1) >> RAST_FX, ((hi.y + RAST_PX - 1) >> RAST_FX) - 1 };
     lv_area_t on = box;
     if (box.y2 < box.y1 || !line_area_clip(&on, &layer->_clip_area)) return true;   /* nothing of it in this pass */
     rast_target_t t;
@@ -311,7 +328,7 @@ static bool rast_polygon(lv_layer_t *layer, const lv_point_precise_t *pt, uint8_
     rast_row_t r = { .lo = t.clip.x1, .hi = t.clip.x2 };
     if (!rast_scratch(r.hi - r.lo + 1)) return false;
     r.acc = s_rast_acc;
-    rast_edge_t e[LUMILANG_LINE_MAX_POINTS];
+    rast_edge_t e[RAST_MAX_POINTS];
     uint8_t ne = 0;
     int8_t in = rast_inside_sign(pt, n);
     for (uint8_t i = 0; i < n; i++)
@@ -320,24 +337,81 @@ static bool rast_polygon(lv_layer_t *layer, const lv_point_precise_t *pt, uint8_
         r.t0 = INT32_MAX;
         r.t1 = -1;
         r.nt = 0;
-        for (uint8_t i = 0; i < ne; i++) {
-            rast_edge_t *k = &e[i];
-            if (y < k->y0 || y >= k->y1) continue;
-            int32_t xt = k->x, xb = rast_edge_step(k);
-            if (!k->snap) rast_edge_row(&r, xt, xb, k->d);
-            else if (k->d == in) rast_put(&r, LV_MIN(xt, xb) >> RAST_FX, k->d * RAST_ONE);
-            else rast_put(&r, (LV_MAX(xt, xb) + RAST_PX - 1) >> RAST_FX, k->d * RAST_ONE);
-        }
+        for (uint8_t i = 0; i < ne; i++)
+            if (y >= e[i].y0 >> RAST_FX && (y << RAST_FX) < e[i].y1) rast_edge_at(&r, &e[i], y, in);
         if (r.t1 >= 0) rast_flush_row(&r, &t, y);
     }
     return true;
 }
+
+/* A polygon of whole-pixel points, as rast_fill() takes it. */
+static bool rast_polygon(lv_layer_t *layer, const lv_point_precise_t *pt, uint8_t n, lv_color_t color, lv_opa_t opa,
+                         uint32_t snap)
+{
+    rast_pt_t fx[LUMILANG_LINE_MAX_POINTS];
+    for (uint8_t i = 0; i < n; i++) fx[i] = (rast_pt_t) { (int32_t) pt[i].x * RAST_PX, (int32_t) pt[i].y * RAST_PX };
+    return rast_fill(layer, fx, n, color, opa, snap);
+}
+
+/* cos and sin of k*pi/(K+1), k = 1..K: a round cap's points from one side of the stroke round to the other. */
+static const float RAST_CAP[7][7][2] = {
+    {{0.000000f, 1.000000f}},
+    {{0.500000f, 0.866025f}, {-0.500000f, 0.866025f}},
+    {{0.707107f, 0.707107f}, {0.000000f, 1.000000f}, {-0.707107f, 0.707107f}},
+    {{0.809017f, 0.587785f}, {0.309017f, 0.951057f}, {-0.309017f, 0.951057f}, {-0.809017f, 0.587785f}},
+    {{0.866025f, 0.500000f}, {0.500000f, 0.866025f}, {0.000000f, 1.000000f}, {-0.500000f, 0.866025f}, {-0.866025f, 0.500000f}},
+    {{0.900969f, 0.433884f}, {0.623490f, 0.781831f}, {0.222521f, 0.974928f}, {-0.222521f, 0.974928f}, {-0.623490f, 0.781831f},
+     {-0.900969f, 0.433884f}},
+    {{0.923880f, 0.382683f}, {0.707107f, 0.707107f}, {0.382683f, 0.923880f}, {0.000000f, 1.000000f}, {-0.382683f, 0.923880f},
+     {-0.707107f, 0.707107f}, {-0.923880f, 0.382683f}},
+};
+
+static inline rast_pt_t rast_fx(float x, float y)
+{
+    return (rast_pt_t) { (int32_t) lroundf(x * RAST_PX), (int32_t) lroundf(y * RAST_PX) };
+}
+
+/* A segment `width` px wide from a to b, round-capped or cut square at its ends, as one outline
+ * through rast_fill(): the same coverage wherever a band or clip edge falls (#1685). False: the caller draws it. */
+static bool rast_stroke(lv_layer_t *layer, lv_point_precise_t a, lv_point_precise_t b, int32_t width, lv_color_t color,
+                        lv_opa_t opa, bool round)
+{
+    float dx = (float) (b.x - a.x), dy = (float) (b.y - a.y), len = sqrtf(dx * dx + dy * dy), r = (float) width * 0.5f;
+    if (width <= 0 || (!round && len == 0.0f)) return true;
+    float tx = len > 0.0f ? dx / len : 1.0f, ty = len > 0.0f ? dy / len : 0.0f, nx = -ty * r, ny = tx * r;
+    float o = width & 1 ? 0.5f : 0.0f;   /* as lv_draw_line(): an odd width centres on the pixel, an even one between two */
+    float ax = (float) a.x + o, ay = (float) a.y + o, bx = (float) b.x + o, by = (float) b.y + o;
+    int k = !round ? 0 : r < 1.0f ? 1 : r < 2.0f ? 2 : r < 4.0f ? 3 : r < 8.0f ? 5 : 7;
+    rast_pt_t p[4 + 2 * 7];
+    uint8_t n = 0;
+    p[n++] = rast_fx(ax + nx, ay + ny);
+    for (int i = 0; i < k; i++) {
+        float c = RAST_CAP[k - 1][i][0], s = RAST_CAP[k - 1][i][1] * r;
+        p[n++] = rast_fx(ax + c * nx - s * tx, ay + c * ny - s * ty);
+    }
+    p[n++] = rast_fx(ax - nx, ay - ny);
+    p[n++] = rast_fx(bx - nx, by - ny);
+    for (int i = 0; i < k; i++) {
+        float c = RAST_CAP[k - 1][i][0], s = RAST_CAP[k - 1][i][1] * r;
+        p[n++] = rast_fx(bx - c * nx + s * tx, by - c * ny + s * ty);
+    }
+    p[n++] = rast_fx(bx + nx, by + ny);
+    return rast_fill(layer, p, n, color, opa, 0);
+}
+
 #else
 /* lvmock has no layer buffer: every polygon takes UI-50's row fill there. */
 static bool rast_polygon(lv_layer_t *layer, const lv_point_precise_t *pt, uint8_t n, lv_color_t color, lv_opa_t opa,
                          uint32_t snap)
 {
     (void) layer; (void) pt; (void) n; (void) color; (void) opa; (void) snap;
+    return false;
+}
+
+static bool rast_stroke(lv_layer_t *layer, lv_point_precise_t a, lv_point_precise_t b, int32_t width, lv_color_t color,
+                        lv_opa_t opa, bool round)
+{
+    (void) layer; (void) a; (void) b; (void) width; (void) color; (void) opa; (void) round;
     return false;
 }
 

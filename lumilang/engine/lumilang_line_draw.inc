@@ -226,6 +226,7 @@ static int32_t line_fill_clip_of(lv_obj_t *line_obj, lv_area_t *out_area,
 static void line_seg(lv_layer_t *layer, lv_point_precise_t a, lv_point_precise_t b,
                      lv_color_t color, lv_opa_t opa, int32_t width, bool round)
 {
+    if (rast_stroke(layer, a, b, width, color, opa, round)) return;
     lv_draw_line_dsc_t dsc;
     lv_draw_line_dsc_init(&dsc);
     dsc.p1 = a;
