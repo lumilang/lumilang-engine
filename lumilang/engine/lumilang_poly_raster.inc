@@ -124,6 +124,22 @@ static inline int64_t rast_floordiv(int64_t n, int64_t d)
     return n >= 0 ? n / d : -((-n + d - 1) / d);
 }
 
+static inline int32_t rast_floordiv32(int32_t n, int32_t d)
+{
+    return n >= 0 ? n / d : -((-n + d - 1) / d);
+}
+
+#define RAST_EDGE_32 (1 << 19)   /* an edge under 2048 px each way is stood in 32 bits: no 64-bit divide on a board */
+
+/* e stood at row `row` (clamped to its rows) from its top: k whole rows of q and r, all in 32 bits. */
+static void rast_edge_stand(rast_edge_t *e, int32_t dx, int32_t row)
+{
+    int32_t n = -dx * (e->y0 & (RAST_PX - 1)), f = rast_floordiv32(n, e->dy);
+    int32_t k = LV_MIN(LV_MAX(row, e->row0), e->row1) - e->row0, t = n - f * e->dy + k * e->r;
+    e->x = e->x0 + f + k * e->q + t / e->dy;
+    e->err = t % e->dy;
+}
+
 /* p to q as an edge, ordered top to bottom so two polygons sharing it step it alike, stood at row `row`'s top. */
 static bool rast_edge_init(rast_edge_t *e, rast_pt_t p, rast_pt_t q, int32_t row)
 {
@@ -138,12 +154,17 @@ static bool rast_edge_init(rast_edge_t *e, rast_pt_t p, rast_pt_t q, int32_t row
     e->row1 = (q.y + RAST_PX - 1) >> RAST_FX;
     e->dy = q.y - p.y;
     int32_t dx = q.x - p.x;
-    e->q = (int32_t) rast_floordiv((int64_t) dx * RAST_PX, e->dy);
+    bool narrow = dx > -RAST_EDGE_32 && dx < RAST_EDGE_32 && e->dy < RAST_EDGE_32;
+    e->q = narrow ? rast_floordiv32(dx * RAST_PX, e->dy) : (int32_t) rast_floordiv((int64_t) dx * RAST_PX, e->dy);
     e->r = dx * RAST_PX - e->q * e->dy;
+    e->snap = false;
+    if (narrow) {
+        rast_edge_stand(e, dx, row);
+        return true;
+    }
     int64_t n = (int64_t) dx * (LV_MAX(row, p.y >> RAST_FX) * RAST_PX - p.y);
     e->x = (int32_t) (p.x + rast_floordiv(n, e->dy));
     e->err = (int32_t) (n - rast_floordiv(n, e->dy) * e->dy);
-    e->snap = false;
     return true;
 }
 
