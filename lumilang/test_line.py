@@ -484,6 +484,42 @@ def test_seam(tmp):
 
 
 
+CONVEX = [[8, 30], [60, 6], [94, 40], [70, 92], [20, 80]]
+SLIVER = [[4, 50], [96, 44], [96, 47], [4, 53]]   # rows where its two sides touch the same pixels
+
+
+def spiked(pts):
+    """The outline with a zero-area spike out of its first vertex: the same pixels, but no longer convex."""
+    p, q = pts[0], pts[1]
+    return [p, [p[0] + (p[1] - q[1]) // 4 - 4, p[1] - (p[0] - q[0]) // 4], p] + pts[1:]
+
+
+def convex(pts):
+    """rast_convex()'s rule: every non-zero turn the same way."""
+    s = 0
+    for i in range(len(pts)):
+        a, b, c = pts[i], pts[(i + 1) % len(pts)], pts[(i + 2) % len(pts)]
+        cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
+        if cr and s and (cr > 0) != (s > 0):
+            return False
+        s = cr or s
+    return True
+
+
+def test_convex_runs(tmp):
+    """A convex outline's rows are read as two runs of cells and any other's through the sorted cells it touched;
+    both give a pixel the same coverage, so an outline draws as it does with a zero-area spike that makes it
+    non-convex. @req UI-93"""
+    styles = {"f": {"fill_color": "danger"}}
+    for name, pts in (("pentagon", CONVEX), ("sliver", SLIVER)):
+        if not convex(pts) or convex(spiked(pts)):
+            fail(f"runs_{name}: the test outline or its spike is not what the test needs")
+            continue
+        same(tmp, f"runs_{name}", shape_doc(shape("polygon", pts, "f"), styles=styles),
+             shape_doc(shape("polygon", spiked(pts), "f"), styles=styles),
+             f"a convex {name} drew differently from the same outline drawn as a non-convex one")
+
+
 def test_shape_opacity(tmp):
     """A group's polygon and line draw at their class's `opacity`: inside, the pixel is a blend of the fill and what
     lies beneath, not either. @req UI-59"""
@@ -767,6 +803,7 @@ def main():
         test_polygon(tmp)
         test_triangle(tmp)
         test_seam(tmp)
+        test_convex_runs(tmp)
         test_shape_opacity(tmp)
         test_polar(tmp)
         test_at(tmp)

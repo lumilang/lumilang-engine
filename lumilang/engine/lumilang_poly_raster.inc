@@ -28,6 +28,8 @@ typedef struct {
     int32_t lo, hi;   /* the clip's columns */
     int32_t t0, t1;   /* the cells this row touched */
     uint8_t nt;       /* how many in `tj`, RAST_TOUCH + 1 once it overflowed: then every cell in [t0, t1] is read */
+    bool runs;        /* a convex outline: no list, its entering and its leaving edges each touch one run of cells */
+    int32_t run[2][2];   /* [entering, leaving] cells, first and last */
     int32_t tj[RAST_TOUCH];
 } rast_row_t;
 
@@ -35,10 +37,17 @@ typedef struct {
 static int32_t *s_rast_acc;
 static int32_t s_rast_cap;
 
-static inline __attribute__((always_inline)) void rast_put(rast_row_t *r, int32_t x, int32_t v)
+/* `run`: a convex outline's run this cell widens, else NULL and the cell is noted in the list. */
+static inline __attribute__((always_inline)) void rast_put_in(rast_row_t *r, int32_t x, int32_t v, int32_t *run)
 {
     if (x > r->hi) return;
     int32_t j = x < r->lo ? 0 : x - r->lo + 1;
+    if (run) {
+        run[0] = LV_MIN(run[0], j);
+        run[1] = LV_MAX(run[1], j);
+        r->acc[j] += v;
+        return;
+    }
     if (!r->acc[j] && r->nt <= RAST_TOUCH) {
         if (r->nt < RAST_TOUCH) r->tj[r->nt] = j;
         r->nt++;
@@ -48,43 +57,61 @@ static inline __attribute__((always_inline)) void rast_put(rast_row_t *r, int32_
     r->t1 = LV_MAX(r->t1, j);
 }
 
+static inline __attribute__((always_inline)) void rast_put(rast_row_t *r, int32_t x, int32_t v)
+{
+    rast_put_in(r, x, v, NULL);
+}
+
 /* `v` in each of cells [a, b): left of the clip summed into its carry, right of it dropped. */
-static void rast_put_run(rast_row_t *r, int32_t a, int32_t b, int32_t v)
+static inline __attribute__((always_inline)) void rast_put_run(rast_row_t *r, int32_t a, int32_t b, int32_t v, int32_t *run)
 {
     if (a < r->lo) {
         int32_t k = LV_MIN(b, r->lo) - a;
-        rast_put(r, a, v * k);
+        rast_put_in(r, a, v * k, run);
         a += k;
     }
-    for (b = LV_MIN(b, r->hi + 1); a < b; a++) rast_put(r, a, v);
+    for (b = LV_MIN(b, r->hi + 1); a < b; a++) rast_put_in(r, a, v, run);
 }
 
 /* One edge's share of one row, from `xt` (top) to `xb` (bottom), direction `d`, over `h` of the row's 256. */
-static void rast_edge_row(rast_row_t *r, int32_t xt, int32_t xb, int32_t d, int32_t h)
+static inline __attribute__((always_inline)) void rast_edge_row_in(rast_row_t *r, int32_t xt, int32_t xb, int32_t d, int32_t h,
+                                                                     int32_t *run)
 {
     int32_t x0 = LV_MIN(xt, xb), x1 = LV_MAX(xt, xb), tot = d * (RAST_ONE / RAST_PX) * h;
     int32_t c0 = x0 >> RAST_FX, c1 = (x1 + RAST_PX - 1) >> RAST_FX;   /* floor, ceil */
     if (c1 <= c0 + 1) {
         int32_t xmf = ((xt + xb) >> 1) - (c0 << RAST_FX), v = d * (RAST_PX - xmf) * h;
-        rast_put(r, c0, v);
-        rast_put(r, c0 + 1, tot - v);
+        rast_put_in(r, c0, v, run);
+        rast_put_in(r, c0 + 1, tot - v, run);
         return;
     }
     int32_t w = x1 - x0, x0f = x0 - (c0 << RAST_FX), x1f = x1 - ((c1 - 1) << RAST_FX);
     /* in RAST_ONE units: a0 = (1 - x0f)^2 / 2w and am = x1f^2 / 2w, the corners; s a whole cell's share */
     int32_t a0 = ((RAST_ONE / 2 / RAST_PX) * (RAST_PX - x0f) * (RAST_PX - x0f) / w) * h >> RAST_FX;
     int32_t am = ((RAST_ONE / 2 / RAST_PX) * x1f * x1f / w) * h >> RAST_FX;
-    rast_put(r, c0, d * a0);
+    rast_put_in(r, c0, d * a0, run);
     if (c1 == c0 + 2) {
-        rast_put(r, c0 + 1, tot - d * (a0 + am));
+        rast_put_in(r, c0 + 1, tot - d * (a0 + am), run);
     } else {
         int32_t s = (RAST_ONE * RAST_PX / w) * h >> RAST_FX;
         int32_t a1 = (RAST_ONE * (RAST_PX * 3 / 2 - x0f) / w) * h >> RAST_FX;
-        rast_put(r, c0 + 1, d * (a1 - a0));
-        rast_put_run(r, c0 + 2, c1 - 1, d * s);
-        rast_put(r, c1 - 1, tot - d * (a1 + (c1 - c0 - 3) * s + am));
+        rast_put_in(r, c0 + 1, d * (a1 - a0), run);
+        rast_put_run(r, c0 + 2, c1 - 1, d * s, run);
+        rast_put_in(r, c1 - 1, tot - d * (a1 + (c1 - c0 - 3) * s + am), run);
     }
-    rast_put(r, c1, d * am);
+    rast_put_in(r, c1, d * am, run);
+}
+
+/* The two bodies the compiler makes of it: the noted list, and a convex outline's runs. */
+static void rast_edge_row(rast_row_t *r, int32_t xt, int32_t xb, int32_t d, int32_t h)
+{
+    rast_edge_row_in(r, xt, xb, d, h, NULL);
+}
+
+static void rast_edge_row_runs(rast_row_t *r, int32_t xt, int32_t xb, int32_t d, int32_t h, int32_t *run)
+{
+    if (!run) __builtin_unreachable();
+    rast_edge_row_in(r, xt, xb, d, h, run);
 }
 
 /* Floor division by a positive `d`. */
@@ -193,7 +220,7 @@ static void rast_span_888(uint8_t *p, int32_t n, lv_color_t c, lv_opa_t a, int32
 }
 
 /* Pixels [x, x+n) of row y at one coverage `a`: a fill where it is whole. */
-static void rast_span(const rast_target_t *t, int32_t x, int32_t y, int32_t n, lv_opa_t a)
+static inline __attribute__((always_inline)) void rast_span(const rast_target_t *t, int32_t x, int32_t y, int32_t n, lv_opa_t a)
 {
     if (t->opa < LV_OPA_MAX) a = LV_OPA_MIX2(a, t->opa);
     if (a <= LV_OPA_MIN || n <= 0) return;
@@ -261,6 +288,20 @@ static int8_t rast_inside_sign(const rast_pt_t *pt, uint8_t n)
     return a2 > 0 ? -1 : 1;
 }
 
+/* Whether every turn of the outline goes the same way: then a row meets it in one span. */
+static bool rast_convex(const rast_pt_t *pt, uint8_t n)
+{
+    int64_t s = 0;
+    for (uint8_t i = 0; i < n; i++) {
+        rast_pt_t a = pt[i], b = pt[(i + 1) % n], c = pt[(i + 2) % n];
+        int64_t cr = (int64_t) (b.x - a.x) * (c.y - b.y) - (int64_t) (b.y - a.y) * (c.x - b.x);
+        if (!cr) continue;
+        if (s && (cr > 0) != (s > 0)) return false;
+        s = cr;
+    }
+    return true;
+}
+
 static inline lv_opa_t rast_opa(int32_t sum)
 {
     int32_t v = sum < 0 ? -sum : sum;
@@ -304,6 +345,40 @@ static void rast_flush_row(rast_row_t *r, const rast_target_t *t, int32_t y)
     r->nt = 0;
 }
 
+/* Cells [j0, j1] read and cleared from `sum` on, each pixel at its running coverage, equal neighbours as one span. */
+static int32_t rast_walk(rast_row_t *r, const rast_target_t *t, int32_t y, int32_t j0, int32_t j1, int32_t sum)
+{
+    int32_t from = -1, *acc = r->acc, lo = r->lo;
+    lv_opa_t a = 0;
+    for (int32_t j = j0; j <= j1; j++) {
+        sum += acc[j];
+        acc[j] = 0;
+        lv_opa_t o = rast_opa(sum);
+        if (j == 0 || (from >= 0 && o == a)) continue;
+        if (from >= 0) rast_span(t, lo + from - 1, y, j - from, a);
+        from = j;
+        a = o;
+    }
+    if (from >= 0) rast_span(t, lo + from - 1, y, j1 + 1 - from, a);
+    return sum;
+}
+
+/* Row y of a convex outline: the entering run, the inside at one coverage, the leaving run, and a sum the clip cut
+ * open to its end; runs that meet (a row through a vertex) are read as one. */
+static void rast_flush_runs(rast_row_t *r, const rast_target_t *t, int32_t y)
+{
+    int32_t n = r->hi - r->lo + 1, la = r->run[0][0], lb = r->run[0][1], ra = r->run[1][0], rb = r->run[1][1], sum;
+    if (lb >= 0 && rb >= 0 && lb < ra) {
+        sum = rast_walk(r, t, y, la, lb, 0);
+        rast_span(t, r->lo + lb, y, ra - lb - 1, rast_opa(sum));
+        sum = rast_walk(r, t, y, ra, rb, sum);
+    } else {
+        sum = rast_walk(r, t, y, LV_MIN(la, ra), LV_MAX(lb, rb), 0);
+    }
+    int32_t end = LV_MAX(LV_MAX(lb, rb) + 1, 1);
+    if (sum) rast_span(t, r->lo + end - 1, y, n + 1 - end, rast_opa(sum));
+}
+
 /* Edge `k`'s share of row `y`: soft, or with `snap` hard at its outer pixel boundary. */
 static void rast_edge_at(rast_row_t *r, rast_edge_t *k, int32_t y, int8_t in)
 {
@@ -311,10 +386,25 @@ static void rast_edge_at(rast_row_t *r, rast_edge_t *k, int32_t y, int8_t in)
     int32_t xt = k->x, xb = rast_edge_step(k);
     if (ya == k->y0) xt = k->x0;
     if (yb == k->y1) xb = k->x1;
-    int32_t h = yb - ya;
-    if (!k->snap) rast_edge_row(r, xt, xb, k->d, h);
-    else if (k->d == in) rast_put(r, LV_MIN(xt, xb) >> RAST_FX, k->d * (RAST_ONE / RAST_PX) * h);
-    else rast_put(r, (LV_MAX(xt, xb) + RAST_PX - 1) >> RAST_FX, k->d * (RAST_ONE / RAST_PX) * h);
+    int32_t h = yb - ya, *run = r->runs ? r->run[k->d != in] : NULL;
+    if (!k->snap && run) rast_edge_row_runs(r, xt, xb, k->d, h, run);
+    else if (!k->snap) rast_edge_row(r, xt, xb, k->d, h);
+    else if (k->d == in) rast_put_in(r, LV_MIN(xt, xb) >> RAST_FX, k->d * (RAST_ONE / RAST_PX) * h, run);
+    else rast_put_in(r, (LV_MAX(xt, xb) + RAST_PX - 1) >> RAST_FX, k->d * (RAST_ONE / RAST_PX) * h, run);
+}
+
+/* Each row of the clip: its edges' cells, then the row's pixels from the runs or the sorted list. */
+static void rast_rows(rast_row_t *r, const rast_target_t *t, rast_edge_t *e, uint8_t ne, int8_t in)
+{
+    for (int32_t y = t->clip.y1; y <= t->clip.y2; y++) {
+        r->t0 = r->run[0][0] = r->run[1][0] = INT32_MAX;
+        r->t1 = r->run[0][1] = r->run[1][1] = -1;
+        r->nt = 0;
+        for (uint8_t i = 0; i < ne; i++)
+            if (y >= e[i].row0 && y < e[i].row1) rast_edge_at(r, &e[i], y, in);
+        if (r->runs && (r->run[0][1] >= 0 || r->run[1][1] >= 0)) rast_flush_runs(r, t, y);
+        else if (r->t1 >= 0) rast_flush_row(r, t, y);
+    }
 }
 
 /* `pt` (1/256 px) filled in `color`; `snap` marks edges a later polygon shares. False draws nothing: the caller falls back. */
@@ -333,7 +423,7 @@ static bool rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_colo
     rast_target_t t;
     if (!rast_target(layer, &box, color, &t)) return false;
     t.opa = opa;
-    rast_row_t r = { .lo = t.clip.x1, .hi = t.clip.x2 };
+    rast_row_t r = { .lo = t.clip.x1, .hi = t.clip.x2, .runs = rast_convex(pt, n) };
     if (!rast_scratch(r.hi - r.lo + 1)) return false;
     r.acc = s_rast_acc;
     rast_edge_t e[RAST_MAX_POINTS];
@@ -341,14 +431,7 @@ static bool rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_colo
     int8_t in = rast_inside_sign(pt, n);
     for (uint8_t i = 0; i < n; i++)
         if (rast_edge_init(&e[ne], pt[i], pt[(i + 1) % n], t.clip.y1)) e[ne++].snap = (snap >> i) & 1u;
-    for (int32_t y = t.clip.y1; y <= t.clip.y2; y++) {
-        r.t0 = INT32_MAX;
-        r.t1 = -1;
-        r.nt = 0;
-        for (uint8_t i = 0; i < ne; i++)
-            if (y >= e[i].row0 && y < e[i].row1) rast_edge_at(&r, &e[i], y, in);
-        if (r.t1 >= 0) rast_flush_row(&r, &t, y);
-    }
+    rast_rows(&r, &t, e, ne, in);
     return true;
 }
 
