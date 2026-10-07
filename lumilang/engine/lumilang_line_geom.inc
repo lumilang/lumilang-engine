@@ -275,26 +275,14 @@ static int edge_strips(const lv_area_t *from, const lv_area_t *to, int32_t reach
     return n;
 }
 
-/* cos and sin of a turn in degrees, kept by its bits: most shapes turn by 0 or by last frame's angle. @req UI-42 */
-typedef struct { uint32_t t; float c, s; } rot_memo_t;
-static rot_memo_t s_rot_memo[8];
-static uint32_t s_rot_runs;   /* test-only: cos/sin pairs computed, lumilang_line_debug_rot_runs() */
-
+/* cos and sin of a turn in degrees, from the expressions' trig memo: most shapes turn by 0 or by last frame's angle. */
 static void line_turn(float turn, float *cr, float *sr)
 {
     *cr = 1.0f, *sr = 0.0f;
-    if (turn == 0.0f) return;   /* an empty entry's key is a zero turn, so a zero turn never reaches the table */
-    uint32_t w;
-    memcpy(&w, &turn, sizeof w);
-    rot_memo_t *m = &s_rot_memo[(w * 2654435761u) >> 29];
-    if (m->t != w) {
-        *m = (rot_memo_t) { w, fx_sin_f(turn + 90.0f), fx_sin_f(turn) };
-        s_rot_runs++;
-    }
-    *cr = m->c, *sr = m->s;
+    if (turn == 0.0f) return;
+    *cr = (float) lumiexpr_trig_memo_narrow(LUMIEXPR_OP_COS, turn);
+    *sr = (float) lumiexpr_trig_memo_narrow(LUMIEXPR_OP_SIN, turn);
 }
-
-uint32_t lumilang_line_debug_rot_runs(void) { return s_rot_runs; }
 
 /* `u` hundredths of a percent of `w` px as the double path rounds it (every u, w <= 4096 checked); false at a tie. */
 #define LINE_PX_EXACT 4096

@@ -16,6 +16,7 @@
  * @req DEV-15 */
 #ifdef ESP_PLATFORM
 #include "lumilang_msgs.h"
+#include "lumilang_math.h"
 #define LUMILOG(lvl, n, text, ...) ESP_LOG##lvl(TAG, LUMILANG_MSG_##n, ##__VA_ARGS__)
 #else
 #define LUMILOG(lvl, n, text, ...) ESP_LOG##lvl(TAG, text, ##__VA_ARGS__)

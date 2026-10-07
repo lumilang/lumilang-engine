@@ -46,7 +46,7 @@ edit its entry in the same commit.
 - `lumilang_layout.inc` — mixed: split pending
   - lengths and mm, flex, grid tracks and cells, scroll limit
   - display shape and dpi settings
-- `lumilang_expr.inc` — the expression evaluator `lumilang_expr.h` describes; not property lookup or any widget.
+- `lumilang_expr.inc` — the expression evaluator `lumilang_expr.h` describes; not property lookup, any widget, or the maths (`lumilang_math.h`).
 - `lumilang_expr_num.inc` — the evaluator's arithmetic in one number type, included by `lumilang_expr.inc` once for float and once for double; not parsing.
 - `lumilang_expr_pool.inc` — the interning pool a line's point expressions share; not their desugar or evaluation.
 - `lumilang_line_geom.inc` — a `line`'s state, points, box and projection; not point expressions or painting.
@@ -97,6 +97,8 @@ edit its entry in the same commit.
 - `lumilang_zone_math.h` — a grab area's geometry, LVGL-free; not a drag's value.
 - `lumilang_hit_math.h` — a hit shape's integer arithmetic (convexity, point in a union), LVGL-free; not the document's syntax.
 - `lumilang_expr.h` — the expression evaluator's public API and ownership rule; not its opcodes.
+- `lumilang_math.h` — trig, atan2 and roots in float and double, LVGL-free, one copy for every caller; not a memo or the theme's colour maths.
+- `lumilang_imath.h` — integer maths (square root) for units that take no float; nothing with floating point.
 - `lumilang_icons.h` — the icon store a firmware sets: get, streamed put, release, hint, reclaim; not an icon.
 - `lumilang_dump.c` — the widget tree as one JSON line per widget; not rendering.
 - `lumilang_dump.h` — the dump's interface; not widget reads of its own.

@@ -310,7 +310,7 @@ static void look_image_place(look_node_t *n, int32_t scale)
     fy = (int32_t) (s * fy / LV_SCALE_NONE);
     int32_t px = (iw - 1) / 2, py = (ih - 1) / 2;
     double dx = ((iw - 1) / 2.0 - px) * fx / LV_SCALE_NONE, dy = ((ih - 1) / 2.0 - py) * fy / LV_SCALE_NONE;
-    double a = lv_image_get_rotation(o) * 3.14159265358979 / 1800.0, c = cos(a), sn = sin(a);
+    double a = lv_image_get_rotation(o) / 10.0, c = fx_sin_d(a + 90.0), sn = fx_sin_d(a);
     lv_image_set_pivot(o, px, py);
     lv_image_set_scale_x(o, (uint32_t) fx);
     lv_image_set_scale_y(o, (uint32_t) fy);

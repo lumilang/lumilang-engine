@@ -1864,8 +1864,8 @@ static uintptr_t at_pos(const ctx_t *c, lumiv_t at, int32_t i, int32_t total, bo
     }
     double x = v[0], y = v[1];
     if (polar) {
-        x = line_pt_clamp_pct(50.0 + v[0] * cos(v[1] * LUMIEXPR_PI / 180.0));
-        y = line_pt_clamp_pct(50.0 + v[0] * sin(v[1] * LUMIEXPR_PI / 180.0));
+        x = line_pt_clamp_pct(50.0 + v[0] * fx_sin_d(v[1] + 90.0));
+        y = line_pt_clamp_pct(50.0 + v[0] * fx_sin_d(v[1]));
     }
     return (uintptr_t) lround(x * AT_UNIT) << 16 | (uintptr_t) lround(y * AT_UNIT);
 }

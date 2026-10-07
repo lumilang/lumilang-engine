@@ -103,9 +103,7 @@ static void apply_scale_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
 static void line_polar_point(int32_t w, int32_t h, int32_t theta_deg,
                              int32_t radius_pct, lv_point_precise_t *out)
 {
-    /* Not M_PI: it is a glibc/POSIX extension, not strict C99, and this
-     * file builds under ESP-IDF's newlib too - a local constant is one
-     * fewer feature-test-macro question. */
+    /* libm's double, not lumilang_math.h's table: a tick's end truncates to a pixel, and the table's 1e-6 moves some. */
     double theta = theta_deg * (3.14159265358979323846 / 180.0);
     int32_t r_px = (box_short_side(w, h) / 2) * radius_pct / 100;
     out->x = (lv_value_precise_t) (w / 2 + (int32_t) (r_px * cos(theta)));

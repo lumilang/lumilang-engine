@@ -4,6 +4,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "lumilang_math.h"
+
 enum { DRAG_X, DRAG_Y, DRAG_ANGLE, DRAG_RADIUS };
 
 typedef struct {
@@ -238,8 +240,8 @@ static inline float drag_ease_target(const drag_axis_t *a, float live, float to)
 /* A finger's offset (dx, dy) px from a knob's centre, `diam` px across: its radius (50 = the rim) and angle. */
 static inline void drag_polar(float dx, float dy, float diam, float *r, float *angle)
 {
-    *r = sqrt(dx * dx + dy * dy) * 100.0f / diam;
-    *angle = drag_wrap360(atan2(dy, dx) * 180.0f / 3.14159265358979323846f);
+    *r = fx_hypot_f(dx, dy) * 100.0f / diam;
+    *angle = drag_wrap360(fx_atan2_f(dy, dx));
 }
 
 #include "lumilang_zone_math.h"
