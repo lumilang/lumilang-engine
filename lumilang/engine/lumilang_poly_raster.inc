@@ -208,7 +208,7 @@ static void rast_span_565(uint8_t *row, int32_t n, uint16_t c, lv_opa_t a, bool 
     uint16_t *p = (uint16_t *) row;
     if (a >= LV_OPA_MAX) {
         uint16_t cs = swap ? (uint16_t) ((c >> 8) | (c << 8)) : c;
-        if (n > 2 && ((uintptr_t) p & 2)) { *p++ = cs; n--; }
+        if (n > 0 && ((uintptr_t) p & 2)) { *p++ = cs; n--; }   /* a 32-bit store needs a 4-byte address */
         rast_u32_t *q = (rast_u32_t *) p, c2 = cs | (uint32_t) cs << 16;   /* two pixels a store */
         for (int32_t i = 0; i < n >> 1; i++) q[i] = c2;
         if (n & 1) p[n - 1] = cs;
