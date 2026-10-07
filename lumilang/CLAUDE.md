@@ -48,8 +48,8 @@ too; `panel/CLAUDE.md` says what happens to one that does not.
 **A renderer function that loops, or calls one that does, states its cost**
 in the comment above it: `/* @cost O(shapes) per patch; shapes <= 1024 */`,
 and `bounded: <why>` where an inner loop is small. `tools/loopscan.py check`
-holds it (CI-26); `tools/patsweep.py` measures it (MEA-7); method: skill
-`complexity-audit`.
+holds it (CI-26); `tools/patsweep.py` measures it (MEA-7), and `tools/stresscorpus.py`
+measures a fix on every example, pattern and stress document; method: skill `complexity-audit`.
 
 ## The checkers
 
