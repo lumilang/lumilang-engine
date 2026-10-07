@@ -29,6 +29,7 @@ typedef struct {
     int32_t t0, t1;   /* the cells this row touched */
     uint8_t nt;       /* how many in `tj`, RAST_TOUCH + 1 once it overflowed: then every cell in [t0, t1] is read */
     bool runs;        /* a convex outline: no list, its entering and its leaving edges each touch one run of cells */
+    bool open;        /* a convex outline whose columns the clip does not cut: every cell lands, unchecked */
     int32_t run[2][2];   /* [entering, leaving] cells, first and last */
     int32_t tj[RAST_TOUCH];
 } rast_row_t;
@@ -102,6 +103,39 @@ static inline __attribute__((always_inline)) void rast_edge_row_in(rast_row_t *r
         rast_put_in(r, c1 - 1, tot - d * (a1 + (c1 - c0 - 3) * s + am), run);
     }
     rast_put_in(r, c1, d * am, run);
+}
+
+/* rast_edge_row_in() for an open row: cells from c0 on, the run widened once. A vertical edge on its last column's
+ * right boundary adds 0 to the spare cell past the clip, which the run does not reach. */
+/* @cost O(w) per edge row; w <= 800 px */
+static void rast_edge_row_open(rast_row_t *r, int32_t xt, int32_t xb, int32_t d, int32_t h, int32_t *run)
+{
+    int32_t x0 = LV_MIN(xt, xb), x1 = LV_MAX(xt, xb), tot = d * (RAST_ONE / RAST_PX) * h;
+    int32_t c0 = x0 >> RAST_FX, c1 = (x1 + RAST_PX - 1) >> RAST_FX, j0 = c0 - r->lo + 1, *a = r->acc + j0, m;
+    if (c1 <= c0 + 1) {
+        int32_t v = d * (RAST_PX - (((xt + xb) >> 1) - (c0 << RAST_FX))) * h;
+        a[0] += v;
+        a[1] += tot - v;
+        m = 1;
+    } else {
+        int32_t w = x1 - x0, x0f = x0 - (c0 << RAST_FX), x1f = x1 - ((c1 - 1) << RAST_FX);
+        int32_t a0 = ((RAST_ONE / 2 / RAST_PX) * (RAST_PX - x0f) * (RAST_PX - x0f) / w) * h >> RAST_FX;
+        int32_t am = ((RAST_ONE / 2 / RAST_PX) * x1f * x1f / w) * h >> RAST_FX;
+        m = c1 - c0;
+        a[0] += d * a0;
+        if (m == 2) {
+            a[1] += tot - d * (a0 + am);
+        } else {
+            int32_t s = (RAST_ONE * RAST_PX / w) * h >> RAST_FX;
+            int32_t a1 = (RAST_ONE * (RAST_PX * 3 / 2 - x0f) / w) * h >> RAST_FX, ds = d * s;
+            a[1] += d * (a1 - a0);
+            for (int32_t i = 2; i < m - 1; i++) a[i] += ds;
+            a[m - 1] += tot - d * (a1 + (m - 3) * s + am);
+        }
+        a[m] += d * am;
+    }
+    run[0] = LV_MIN(run[0], j0);
+    run[1] = LV_MAX(run[1], LV_MIN(j0 + m, r->hi - r->lo + 1));
 }
 
 /* The two bodies the compiler makes of it: the noted list, and a convex outline's runs. */
@@ -423,7 +457,8 @@ static void rast_edge_at(rast_row_t *r, rast_edge_t *k, int32_t y, int8_t in)
     if (ya == k->y0) xt = k->x0;
     if (yb == k->y1) xb = k->x1;
     int32_t h = yb - ya, *run = r->runs ? r->run[k->d != in] : NULL;
-    if (!k->snap && run) rast_edge_row_runs(r, xt, xb, k->d, h, run);
+    if (!k->snap && r->open) rast_edge_row_open(r, xt, xb, k->d, h, run);
+    else if (!k->snap && run) rast_edge_row_runs(r, xt, xb, k->d, h, run);
     else if (!k->snap) rast_edge_row(r, xt, xb, k->d, h);
     else if (k->d == in) rast_put_in(r, LV_MIN(xt, xb) >> RAST_FX, k->d * (RAST_ONE / RAST_PX) * h, run);
     else rast_put_in(r, (LV_MAX(xt, xb) + RAST_PX - 1) >> RAST_FX, k->d * (RAST_ONE / RAST_PX) * h, run);
@@ -472,6 +507,7 @@ static bool rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_colo
     rast_row_t r = { .lo = t.clip.x1, .hi = t.clip.x2, .runs = rast_convex(pt, n) };
     if (!rast_scratch(r.hi - r.lo + 1)) return false;
     r.acc = s_rast_acc;
+    r.open = r.runs && t.clip.x1 == box.x1 && t.clip.x2 == box.x2;
     rast_edge_t e[RAST_MAX_POINTS];
     uint8_t ne = 0;
     int8_t in = rast_inside_sign(pt, n);

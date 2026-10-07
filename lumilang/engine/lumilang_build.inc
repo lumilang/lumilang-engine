@@ -169,10 +169,11 @@ static void build_repeat(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow, bool 
     rs.binding.s = c->fs;
     repeat_scope_swap(c, &rs);
     uint32_t outer = c->repeat_path;
+    lumiv_t kids = lumiv_get(node, LUMIK_CHILDREN);
     for (int32_t i = 0; i < total; i++) {
         c->repeat_i = i;
         c->repeat_path = ((outer ^ node.h) * 16777619u ^ (uint32_t) i) * 16777619u;
-        build_kids(c, o, lumiv_get(node, LUMIK_CHILDREN), flow, centred);
+        build_kids(c, o, kids, flow, centred);
     }
     c->repeat_path = outer;
     repeat_scope_swap(c, &rs);
