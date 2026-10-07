@@ -47,6 +47,7 @@ edit its entry in the same commit.
   - lengths and mm, flex, grid tracks and cells, scroll limit
   - display shape and dpi settings
 - `lumilang_expr.inc` — the expression evaluator `lumilang_expr.h` describes; not property lookup or any widget.
+- `lumilang_expr_num.inc` — the evaluator's arithmetic in one number type, included by `lumilang_expr.inc` once for float and once for double; not parsing.
 - `lumilang_expr_pool.inc` — the interning pool a line's point expressions share; not their desugar or evaluation.
 - `lumilang_line_geom.inc` — a `line`'s state, points, box and projection; not point expressions or painting.
 - `lumilang_line_expr.inc` — a `line`'s point expressions: unit desugar, name classes, lookup, apply; not the pool.

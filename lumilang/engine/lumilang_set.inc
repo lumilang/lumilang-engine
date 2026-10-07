@@ -32,7 +32,10 @@ static bool set_text(lumiv_t v, uint16_t fs, char *out, size_t cap)
     if (!lumiv_is_expr_binding(v)) return literal_text(v, out, cap);
     ctx_t c = screen_ctx(fs);
     double d = 0.0;
-    if (!expr_binding_eval(&c, v, 0, 0, &d, NULL) || !isfinite(d)) return false;
+    s_lumiexpr_wide = true;   /* float's cancellation would print: 299.4 - 300 reads -0.600006 */
+    bool known = expr_binding_eval(&c, v, 0, 0, &d, NULL);
+    s_lumiexpr_wide = false;
+    if (!known || !isfinite(d)) return false;
     snprintf(out, cap, "%.6g", d);
     return true;
 }

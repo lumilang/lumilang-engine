@@ -252,20 +252,19 @@ static void area_join(lv_area_t *a, const lv_area_t *b)
 }
 
 /* cos and sin of a turn in degrees, kept by its bits: most shapes turn by 0 or by last frame's angle. @req UI-42 */
-typedef struct { uint32_t t[2]; double c, s; } rot_memo_t;
+typedef struct { uint32_t t; float c, s; } rot_memo_t;
 static rot_memo_t s_rot_memo[8];
-static uint32_t s_rot_runs;   /* test-only: libm cos/sin pairs computed, lumilang_line_debug_rot_runs() */
+static uint32_t s_rot_runs;   /* test-only: cos/sin pairs computed, lumilang_line_debug_rot_runs() */
 
-static void line_turn(double turn, double *cr, double *sr)
+static void line_turn(float turn, float *cr, float *sr)
 {
-    *cr = 1.0, *sr = 0.0;
-    if (turn == 0.0) return;   /* an empty entry's key is a zero turn, so a zero turn never reaches the table */
-    uint32_t w[2];
-    memcpy(w, &turn, sizeof w);
-    rot_memo_t *m = &s_rot_memo[((w[0] ^ w[1]) * 2654435761u) >> 29];
-    if (m->t[0] != w[0] || m->t[1] != w[1]) {
-        const double rad = LUMIEXPR_PI / 180.0;
-        *m = (rot_memo_t) { { w[0], w[1] }, cos(turn * rad), sin(turn * rad) };
+    *cr = 1.0f, *sr = 0.0f;
+    if (turn == 0.0f) return;   /* an empty entry's key is a zero turn, so a zero turn never reaches the table */
+    uint32_t w;
+    memcpy(&w, &turn, sizeof w);
+    rot_memo_t *m = &s_rot_memo[(w * 2654435761u) >> 29];
+    if (m->t != w) {
+        *m = (rot_memo_t) { w, fx_sin_f(turn + 90.0f), fx_sin_f(turn) };
         s_rot_runs++;
     }
     *cr = m->c, *sr = m->s;
@@ -282,51 +281,62 @@ static inline bool line_px(uint16_t u, int32_t w, int32_t *px)
     return m % 10000u != 5000u;
 }
 
-/* Whether line_px() places the points: a board has no double unit, and a record is projected each band. */
-static bool line_ints(const line_draw_t *ld, double turn, int32_t w, int32_t h)
+/* Whether line_px() places the points: integers are exact and cheaper than an esp32c3's soft float, every band. */
+static bool line_ints(const line_draw_t *ld, float turn, int32_t w, int32_t h)
 {
-    return ld->packed && turn == 0.0 && !ld->polar && w >= 0 && h >= 0 && w <= LINE_PX_EXACT && h <= LINE_PX_EXACT;
+    return ld->packed && turn == 0.0f && !ld->polar && w >= 0 && h >= 0 && w <= LINE_PX_EXACT && h <= LINE_PX_EXACT;
 }
 
 /* pt[] from src[]: a polar point measured from the box centre, then every
  * point turned by `rot` about it, in pixels so a turn is rigid in any box.
- * True if a pixel moved. @req UI-50 */
+ * Single precision with the expressions' own trig (UI-42), as the points are. True if a pixel moved. @req UI-50 */
 /* @cost O(pts) per patch; pts <= 32 */
 static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
 {
-    const double rad = LUMIEXPR_PI / 180.0;
-    double turn = (double) ld->rot + ld->spin, cr, sr, cx = w / 2.0, cy = h / 2.0;
+    float turn = ld->rot + ld->spin, cr, sr, cx = (float) w / 2.0f, cy = (float) h / 2.0f;
     line_turn(turn, &cr, &sr);
+    bool turned = cr != 1.0f || sr != 0.0f;
     const float *src = line_src(ld);
     bool moved = false;
     bool ints = line_ints(ld, turn, w, h);
     for (int k = 0; k < ld->n; k++) {
-        double a, b, x, y;
+        float a, b, x, y;
+        uint16_t u = 0, v = 0;
         if (ld->packed) {
-            uint16_t u, v;
             luminode_packed_pair(ld->packed_pts.d, ld->packed_pts.h, (unsigned) k, &u, &v);
-            int32_t px, py;
-            if (ints && line_px(u, w, &px) && line_px(v, h, &py)) {
+            if (ints) {
+                int32_t px, py;
+                if (!(line_px(u, w, &px) & line_px(v, h, &py))) {   /* a tie rounds as the double path placed it */
+                    double xd = u / 100.0 * w / 100.0, yd = v / 100.0 * h / 100.0, cxd = w / 2.0, cyd = h / 2.0;
+                    px = (int32_t) lround(cxd + (xd - cxd));
+                    py = (int32_t) lround(cyd + (yd - cyd));
+                }
                 moved |= px != ld->pt[k].x || py != ld->pt[k].y;
                 ld->pt[k] = (lv_point_precise_t) { px, py };
                 continue;
             }
-            a = u / 100.0;
-            b = v / 100.0;
+            a = (float) u / 100.0f;
+            b = (float) v / 100.0f;
         } else {
             a = src[2 * k];
             b = src[2 * k + 1];
         }
         if (ld->polar >> k & 1u) {
-            x = (50.0 + a * cos(b * rad)) * w / 100.0;
-            y = (50.0 + a * sin(b * rad)) * h / 100.0;
+            x = (50.0f + a * fx_sin_f(b + 90.0f)) * (float) w / 100.0f;
+            y = (50.0f + a * fx_sin_f(b)) * (float) h / 100.0f;
+        } else if (ld->packed) {   /* hundredths of a percent: an exact product, one rounding */
+            x = (float) ((int32_t) u * w) / 10000.0f;
+            y = (float) ((int32_t) v * h) / 10000.0f;
         } else {
-            x = a * w / 100.0;
-            y = b * h / 100.0;
+            x = a * (float) w / 100.0f;
+            y = b * (float) h / 100.0f;
         }
-        lv_point_precise_t p = {
-            (lv_value_precise_t) lround(cx + (x - cx) * cr - (y - cy) * sr),
-            (lv_value_precise_t) lround(cy + (x - cx) * sr + (y - cy) * cr) };
+        if (turned) {
+            float dx = x - cx, dy = y - cy;
+            x = cx + dx * cr - dy * sr;
+            y = cy + dx * sr + dy * cr;
+        }
+        lv_point_precise_t p = { (lv_value_precise_t) lroundf(x), (lv_value_precise_t) lroundf(y) };
         if (p.x != ld->pt[k].x || p.y != ld->pt[k].y) moved = true;
         ld->pt[k] = p;
     }

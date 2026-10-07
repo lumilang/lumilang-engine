@@ -782,12 +782,12 @@ static uint8_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, uns
     for (uint8_t coord = 0; coord < 2; coord++) {
         lumiv_t raw = comp[coord];
         if (lumiv_is_num(raw)) {
-            line_pt_put(ld, (uint8_t) seen, coord, lumiv_dbl(raw));
+            line_pt_put(ld, (uint8_t) seen, coord, (lumiexpr_num_t) lumiv_dbl(raw));
             continue;
         }
         expr_pool_entry_t *entry = line_pt_coord_expr(c, raw, true);
         if (!entry) {
-            line_pt_put(ld, (uint8_t) seen, coord, 0.0);
+            line_pt_put(ld, (uint8_t) seen, coord, 0);
             continue;
         }
         /* A plain point's own `{"expr":...}` is never part of a `repeat`
@@ -800,8 +800,8 @@ static uint8_t line_pt_seed_literal(ctx_t *c, line_draw_t *ld, lumiv_t item, uns
         pt_expr_lookup_ctx_t lc = { .axis = coord, .tick = tick, .period_ms = 0,
                                     .inner = ctx_expr_lookup, .inner_user = (void *) c };
         line_pt_put(ld, (uint8_t) seen, coord,
-                    lumiexpr_eval(&entry->expr, (int32_t) seen, (int32_t) n_expanded,
-                               tick, pt_expr_lookup, &lc));
+                    lumiexpr_eval_num(&entry->expr, (int32_t) seen, (int32_t) n_expanded,
+                                   tick, pt_expr_lookup, &lc));
         next_dyn = line_pt_expr_store(ld, (uint8_t) seen, 1, coord, entry, 0, n_dyn, next_dyn);
     }
     return next_dyn;
@@ -829,11 +829,11 @@ static uint8_t line_pt_seed_repeat(ctx_t *c, line_draw_t *ld, lumiv_t rep, unsig
     for (unsigned k = 0; k < count; k++) {
         uint8_t idx = (uint8_t) (seen + k);
         lc.axis = 0;
-        line_pt_put(ld, idx, 0, ex ? lumiexpr_eval(&ex->expr, (int32_t) k, (int32_t) count,
-                                                 tick, pt_expr_lookup, &lc) : 0.0);
+        line_pt_put(ld, idx, 0, ex ? lumiexpr_eval_num(&ex->expr, (int32_t) k, (int32_t) count,
+                                                     tick, pt_expr_lookup, &lc) : 0);
         lc.axis = 1;
-        line_pt_put(ld, idx, 1, ey ? lumiexpr_eval(&ey->expr, (int32_t) k, (int32_t) count,
-                                                 tick, pt_expr_lookup, &lc) : 0.0);
+        line_pt_put(ld, idx, 1, ey ? lumiexpr_eval_num(&ey->expr, (int32_t) k, (int32_t) count,
+                                                     tick, pt_expr_lookup, &lc) : 0);
     }
     next_dyn = line_pt_expr_store(ld, (uint8_t) seen, (uint8_t) count, 0, ex, period_ms, n_dyn, next_dyn);
     next_dyn = line_pt_expr_store(ld, (uint8_t) seen, (uint8_t) count, 1, ey, period_ms, n_dyn, next_dyn);

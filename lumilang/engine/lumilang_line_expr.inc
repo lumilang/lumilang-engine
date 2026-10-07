@@ -175,10 +175,16 @@ static double line_pt_clamp(bool polar, uint8_t coord, double v)
     return polar && v > 50.0 ? 50.0 : v;
 }
 
-/* One coordinate of point `idx` into src[]. @req UI-50 */
-static void line_pt_put(line_draw_t *ld, uint8_t idx, uint8_t coord, double v)
+/* One coordinate of point `idx` into src[], clamped as line_pt_clamp() does (src[] is float, so clamping it is the
+ * same). @req UI-50 */
+static void line_pt_put(line_draw_t *ld, uint8_t idx, uint8_t coord, lumiexpr_num_t v)
 {
-    line_src(ld)[2 * idx + coord] = (float) line_pt_clamp(ld->polar >> idx & 1u, coord, v);
+    bool polar = ld->polar >> idx & 1u;
+    if (!(polar && coord)) {
+        v = !(v >= 0) ? 0 : !(v <= 100) ? 100 : v;
+        if (polar && v > 50) v = 50;
+    }
+    line_src(ld)[2 * idx + coord] = isfinite(v) ? (float) v : 0.0f;
 }
 
 /* line_pt_expr_apply()'s lookup for the tick and resize triggers: `ld`'s repeat identity stands in for the ctx_t. */
@@ -213,7 +219,7 @@ static bool line_pt_expr_apply(line_draw_t *ld, int32_t w, int32_t h,
         for (uint8_t j = 0; j < n; j++) {
             int32_t i = (n == 1) ? pe->pt_idx : j;
             int32_t total = (n == 1) ? ld->n : n;
-            double v = lumiexpr_eval(&pe->pool->expr, i, total, tick, pt_expr_lookup, &lc);
+            lumiexpr_num_t v = lumiexpr_eval_num(&pe->pool->expr, i, total, tick, pt_expr_lookup, &lc);
             s_point_evals++;
             line_pt_put(ld, (uint8_t) (pe->pt_idx + j), pe->coord, v);
         }

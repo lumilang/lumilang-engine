@@ -555,6 +555,23 @@ static void lumiexpr_tmpl_release(const lumiexpr_instr_t *instr)
     free(t);
 }
 
+/* Whether float holds `v` and every integer up to it: a magnitude under 2^24, read off the exponent, as a compare
+ * would be a soft-float call. NaN and the infinities are not. */
+static bool lumiexpr_narrow(double v)
+{
+    uint64_t b;
+    memcpy(&b, &v, sizeof b);
+    return (b >> 52 & 0x7FFu) < 1023u + 24u;
+}
+
+/* Whether a literal is too large for a narrow evaluation (lumiexpr_t.wide). */
+/* @cost O(lits) per compile; lits <= 64 (LUMIEXPR_MAX_INSTR) */
+static bool lumiexpr_lits_wide(const float *lit, unsigned n)
+{
+    while (n--) if (!lumiexpr_narrow(lit[n])) return true;
+    return false;
+}
+
 /* `src` parsed into `scratch`: LUMIEXPR_OK, or why not. Touches nothing shared. */
 /* @cost O(len) per compile; len <= 200 */
 static lumiexpr_err_t lumiexpr_parse_src(const char *src, size_t len, lumiexpr_scratch_t *scratch)
@@ -594,6 +611,7 @@ static lumiexpr_err_t lumiexpr_compile_in(const char *src, size_t len, lumiexpr_
     }
     if (lit) memcpy(lit, sc->lit, sc->n_lit * sizeof(float));
     out->uses_tick = sc->uses_tick;
+    out->wide = sc->uses_tick || lumiexpr_lits_wide(sc->lit, sc->n_lit);
     out->n_instr = sc->n_instr;
     out->n_names = sc->n_names;
     out->instr = (const lumiexpr_instr_t *) (t + 1);
@@ -700,7 +718,6 @@ static double lumiexpr_rand01(double seed)
     return (double) lumiexpr_hash_u32(x) / 4294967296.0;   /* / 2^32 */
 }
 
-
 /* Not M_PI: glibc/POSIX, not strict C99, and this file builds under ESP-IDF's newlib too. */
 #define LUMIEXPR_PI 3.14159265358979323846
 
@@ -708,8 +725,8 @@ static double lumiexpr_rand01(double seed)
  *
  * The trig and roots an expression calls, without libm's double precision, which an esp32c3 (no FPU) and an esp32s3
  * (single precision only) pay about 3,000 instructions a cos for. sin and cos interpolate a whole-degree table at
- * 1/4096 degree, within 5.1e-5; atan2, sqrt and hypot are single precision. Every result is finite (UI-42's edge
- * rules). @req UI-42 */
+ * 1/4096 degree, within 5.1e-5; atan2, sqrt and hypot are single precision. Each comes as _f (float, a narrow
+ * evaluation) and _d (double, a wide one); every result is finite (UI-42's edge rules). @req UI-42 */
 #define FX_STEPS 4096                               /* interpolation steps a degree */
 #define FX_TURN  (360 * FX_STEPS)
 
@@ -729,9 +746,19 @@ static int32_t fx_sin_deg(int32_t d)
     return d <= 90 ? FX_SIN90[d] : d <= 180 ? FX_SIN90[180 - d] : d <= 270 ? -FX_SIN90[d - 180] : -FX_SIN90[360 - d];
 }
 
+/* sin of `u` 1/4096 degrees, interpolated between whole degrees. */
+static float fx_sin_u(int32_t u)
+{
+    u %= FX_TURN;
+    if (u < 0) u += FX_TURN;
+    int32_t d = u / FX_STEPS;
+    int32_t f = u % FX_STEPS, s0 = fx_sin_deg(d), s1 = fx_sin_deg(d + 1);
+    return (float) (s0 * FX_STEPS + (s1 - s0) * f) * (1.0f / (32768.0f * FX_STEPS));
+}
+
 /* sin of `a` degrees: single precision below 2048 degrees, where it holds a 1/4096 step exactly, double up to 2^18,
  * and past that (a `tick` not reduced first) the turn reduced in double first. */
-static double fx_sin(double a)
+static double fx_sin_d(double a)
 {
     if (!(a > -1e15 && a < 1e15)) return 0.0;   /* NaN and the infinities: a stated 0, never NaN */
     int32_t u;
@@ -743,20 +770,22 @@ static double fx_sin(double a)
         double t = a * FX_STEPS;
         u = (int32_t) (t + (t >= 0.0 ? 0.5 : -0.5));
     }
-    u %= FX_TURN;
-    if (u < 0) u += FX_TURN;
-    int32_t d = u / FX_STEPS;
-    int32_t f = u % FX_STEPS, s0 = fx_sin_deg(d), s1 = fx_sin_deg(d + 1);
-    return (double) ((float) (s0 * FX_STEPS + (s1 - s0) * f) * (1.0f / (32768.0f * FX_STEPS)));
+    return (double) fx_sin_u(u);
 }
 
-static double fx_cos(double a) { return fx_sin(a + 90.0); }
+/* fx_sin_d() of a float: the same step for the same input, and its result. */
+static float fx_sin_f(float a)
+{
+    if (!(a > -2048.0f && a < 2048.0f)) return (float) fx_sin_d(a);
+    float t = a * FX_STEPS;
+    return fx_sin_u((int32_t) (t + (t >= 0.0f ? 0.5f : -0.5f)));
+}
 
 /* sin over cos; 0 where cos is 0, as `/` by zero is. */
-static double fx_tan(double a)
+static double fx_tan_d(double a)
 {
-    double c = fx_cos(a);
-    return c != 0.0 ? fx_sin(a) / c : 0.0;
+    double c = fx_sin_d(a + 90.0);
+    return c != 0.0 ? fx_sin_d(a) / c : 0.0;
 }
 
 /* atan(t) for t in [0, 1], radians: Cephes' atanf, one reduction about tan(pi/8). */
@@ -783,7 +812,7 @@ static float fx_ratio(double ay, double ax)
 
 /* Degrees in (-180, 180]; 0 at the origin and for NaN; -0 reads as +0, so the half-turn is +180. Single precision
  * but for the octant, placed in double so the axes and the half-turn are exact. */
-static double fx_atan2(double y, double x)
+static double fx_atan2_d(double y, double x)
 {
     if (y != y || x != x || (y == 0.0 && x == 0.0)) return 0.0;
     double ay = fabs(y), ax = fabs(x);
@@ -794,20 +823,20 @@ static double fx_atan2(double y, double x)
 }
 
 /* Degrees, [-90, 90] and [0, 180]; 0 outside [-1, 1], as sqrt and log10 give 0 outside theirs. */
-static double fx_asin(double x)
+static double fx_asin_d(double x)
 {
-    return x >= -1.0 && x <= 1.0 ? fx_atan2(x, (double) sqrtf((float) (1.0 - x * x))) : 0.0;
+    return x >= -1.0 && x <= 1.0 ? fx_atan2_d(x, (double) sqrtf((float) (1.0 - x * x))) : 0.0;
 }
 
-static double fx_acos(double x)
+static double fx_acos_d(double x)
 {
-    return x >= -1.0 && x <= 1.0 ? fx_atan2((double) sqrtf((float) (1.0 - x * x)), x) : 0.0;
+    return x >= -1.0 && x <= 1.0 ? fx_atan2_d((double) sqrtf((float) (1.0 - x * x)), x) : 0.0;
 }
 
 /* 0 for x <= 0 and NaN, as UI-42 states. */
-static double fx_sqrt(double x) { return x > 0.0 ? (double) sqrtf((float) x) : 0.0; }
+static double fx_sqrt_d(double x) { return x > 0.0 ? (double) sqrtf((float) x) : 0.0; }
 
-static double fx_hypot(double x, double y)
+static double fx_hypot_d(double x, double y)
 {
     double ax = fabs(x), ay = fabs(y), mx = ax > ay ? ax : ay, mn = ax > ay ? ay : ax;
     if (!(mx > 0.0)) return 0.0;
@@ -816,16 +845,59 @@ static double fx_hypot(double x, double y)
     return mx * (double) sqrtf(1.0f + r * r);
 }
 
+#ifndef LUMIEXPR_NUM_DOUBLE   /* the narrow evaluation's; fx_sin_f() is line_project()'s too */
+static float fx_tan_f(float a)
+{
+    float c = fx_sin_f(a + 90.0f);
+    return c != 0.0f ? fx_sin_f(a) / c : 0.0f;
+}
+
+static float fx_atan2_f(float y, float x)
+{
+    if (y != y || x != x || (y == 0.0f && x == 0.0f)) return 0.0f;
+    float ay = fabsf(y), ax = fabsf(x), mx = ay > ax ? ay : ax, mn = ay > ax ? ax : ay;
+    float deg = fx_atan01(isinf(mx) ? (isinf(mn) ? 1.0f : 0.0f) : mn / mx) * 57.2957795f;
+    if (ay > ax) deg = 90.0f - deg;
+    if (x < 0.0f) deg = 180.0f - deg;
+    return y < 0.0f ? -deg : deg;
+}
+
+/* (1-x)(1+x), not 1-x*x: near |x| = 1 a float's 1-x*x loses the digits the angle needs. */
+static float fx_asin_f(float x)
+{
+    return x >= -1.0f && x <= 1.0f ? fx_atan2_f(x, sqrtf((1.0f - x) * (1.0f + x))) : 0.0f;
+}
+
+static float fx_acos_f(float x)
+{
+    return x >= -1.0f && x <= 1.0f ? fx_atan2_f(sqrtf((1.0f - x) * (1.0f + x)), x) : 0.0f;
+}
+
+static float fx_sqrt_f(float x) { return x > 0.0f ? sqrtf(x) : 0.0f; }
+
+static float fx_hypot_f(float x, float y)
+{
+    float ax = fabsf(x), ay = fabsf(y), mx = ax > ay ? ax : ay, mn = ax > ay ? ay : ax;
+    if (!(mx > 0.0f)) return 0.0f;
+    if (isinf(mx)) return mx;
+    if (mx > 1e-18f && mx < 1e18f) return sqrtf(ax * ax + ay * ay);   /* no square over- or underflows here */
+    float r = mn / mx;
+    return mx * sqrtf(1.0f + r * r);
+}
+#endif
+
 /* ---------------------------------------------------------- evaluating ---
  *
- * One instruction, one stack effect. Grouped by the CONTIGUOUS opcode
- * ranges the enum above declares, and dispatched into three small
- * per-arity helpers below rather than one large per-op switch, so no one
- * function's complexity scales with the operator count. */
+ * One instruction, one stack effect, dispatched by the CONTIGUOUS opcode ranges the enum above declares into small
+ * per-arity helpers (lumilang_expr_num.inc), so no one function's complexity scales with the operator count. */
 
 /* What 100% is: 1 (a plain fraction), except while a `width`/`height`
  * expression is read against its parent's content box. @req UI-55 */
 static double s_lumiexpr_pct_full = 1.0;
+
+/* Set on the UI task while a result becomes text a state key keeps (a `set`): in double, it prints as double does.
+ * @req UI-42 */
+static bool s_lumiexpr_wide;
 
 /* @cost O(instr) per call; instr <= 64 (LUMIEXPR_MAX_INSTR) */
 static bool lumiexpr_has_pct(const lumiexpr_t *e)
@@ -833,128 +905,6 @@ static bool lumiexpr_has_pct(const lumiexpr_t *e)
     for (uint8_t k = 0; k < e->n_instr; k++)
         if (e->instr[k].op == LUMIEXPR_OP_LIT_PCT) return true;
     return false;
-}
-
-static double lumiexpr_lit_value(uint8_t op, float num)
-{
-    switch (op) {
-    case LUMIEXPR_OP_LIT_MM:  return (double) LUMILANG_UNPX(mm_to_px((double) num));   /* its destination scales */
-    case LUMIEXPR_OP_LIT_PCT: return (double) num / 100.0 * s_lumiexpr_pct_full;
-    default:               return (double) num;   /* LUMIEXPR_OP_LIT_PX */
-    }
-}
-
-static double lumiexpr_var_value(uint8_t op, int32_t i, int32_t total, uint32_t tick)
-{
-    switch (op) {
-    case LUMIEXPR_OP_VAR_TOTAL: return (double) total;
-    /* A uint32_t converts to double exactly, right up through UINT32_MAX -
-     * only the counter's own wrap loses continuity (lumilang_expr.h). */
-    case LUMIEXPR_OP_VAR_TICK:  return (double) tick;
-    default:                 return (double) i;   /* LUMIEXPR_OP_VAR_I */
-    }
-}
-
-/* Comparisons return the C comparison result directly (0/1, which converts
- * to 0.0/1.0 as a double) rather than through a ?: - the value already IS
- * the answer. */
-static double lumiexpr_binop_cmp(uint8_t op, double a, double b)
-{
-    switch (op) {
-    case LUMIEXPR_OP_EQ: return a == b;
-    case LUMIEXPR_OP_NE: return a != b;
-    case LUMIEXPR_OP_LT: return a <  b;
-    case LUMIEXPR_OP_GT: return a >  b;
-    case LUMIEXPR_OP_LE: return a <= b;
-    default:          return a >= b;   /* LUMIEXPR_OP_GE */
-    }
-}
-
-/* `x` mod `n` in [0, n); 0 for `n <= 0`, as `%` by zero is. */
-static double lumiexpr_wrap(double x, double n)
-{
-    if (!(n > 0.0)) return 0.0;
-    double r = fmod(x, n);
-    if (r < 0.0) r += n;
-    return r < n ? r : 0.0;   /* a tiny negative `r` plus `n` can round up to `n` */
-}
-
-/* NaN or an infinity as 0: no non-finite number leaves pow() or the evaluator (UI-42). */
-static double lumiexpr_finite(double v) { return isfinite(v) ? v : 0.0; }
-
-/* The binary functions, MIN onward in the enum. */
-static double lumiexpr_binop_fn(uint8_t op, double a, double b)
-{
-    switch (op) {
-    case LUMIEXPR_OP_MIN:   return (a < b) ? a : b;
-    case LUMIEXPR_OP_MAX:   return (a > b) ? a : b;
-    case LUMIEXPR_OP_POW:   return lumiexpr_finite(pow(a, b));   /* pow(-8, 1/3), pow(0, -1), an overflow: 0 */
-    /* `+ 0.0` turns a -0 into +0, so the half-turn reads 180, never -180. */
-    case LUMIEXPR_OP_ATAN2: return fx_atan2(a, b);
-    case LUMIEXPR_OP_HYPOT: return fx_hypot(a, b);
-    default:             return lumiexpr_wrap(a, b);   /* LUMIEXPR_OP_WRAP */
-    }
-}
-
-static double lumiexpr_binop(uint8_t op, double a, double b)
-{
-    if (op >= LUMIEXPR_OP_MIN) return lumiexpr_binop_fn(op, a, b);
-    switch (op) {
-    case LUMIEXPR_OP_ADD: return a + b;
-    case LUMIEXPR_OP_SUB: return a - b;
-    case LUMIEXPR_OP_MUL: return a * b;
-    case LUMIEXPR_OP_DIV: return (b != 0.0) ? a / b : 0.0;
-    case LUMIEXPR_OP_MOD: return (b != 0.0) ? fmod(a, b) : 0.0;
-    default:           return lumiexpr_binop_cmp(op, a, b);   /* EQ..GE */
-    }
-}
-
-static double lumiexpr_trig(uint8_t op, double a)
-{
-    switch (op) {
-    case LUMIEXPR_OP_COS:   return fx_cos(a);
-    case LUMIEXPR_OP_SIN:   return fx_sin(a);
-    case LUMIEXPR_OP_TAN:   return fx_tan(a);
-    case LUMIEXPR_OP_ASIN:  return fx_asin(a);
-    default:             return fx_acos(a);   /* LUMIEXPR_OP_ACOS */
-    }
-}
-
-/* Recent trig results by function and operand bits; the key is the whole input, so never stale. @req UI-42 */
-#define FX_MEMO_BITS 4
-typedef struct { uint32_t a[2]; double v; uint8_t op; } fx_memo_t;
-_Static_assert(sizeof(double) == 2 * sizeof(uint32_t), "the memo keys a double's two words");
-static fx_memo_t s_fx_memo[1u << FX_MEMO_BITS];
-static uint32_t s_fx_trig_runs;   /* test-only: trig results computed, lumilang_expr_debug_trig_runs() */
-
-static double lumiexpr_trig_memo(uint8_t op, double a)
-{
-    uint32_t w[2];
-    memcpy(w, &a, sizeof w);
-    fx_memo_t *m = &s_fx_memo[((w[0] ^ w[1] ^ op) * 2654435761u) >> (32 - FX_MEMO_BITS)];
-    if (m->op == op && m->a[0] == w[0] && m->a[1] == w[1]) return m->v;   /* op 0 is no function: an empty entry */
-    s_fx_trig_runs++;
-    *m = (fx_memo_t) { { w[0], w[1] }, lumiexpr_trig(op, a), op };
-    return m->v;
-}
-
-uint32_t lumilang_expr_debug_trig_runs(void) { return s_fx_trig_runs; }
-
-static double lumiexpr_unop(uint8_t op, double a, bool memo)
-{
-    if (op >= LUMIEXPR_OP_COS && op <= LUMIEXPR_OP_ACOS) return memo ? lumiexpr_trig_memo(op, a) : lumiexpr_trig(op, a);
-    switch (op) {
-    case LUMIEXPR_OP_NEG:   return -a;
-    case LUMIEXPR_OP_FLOOR: return floor(a);
-    case LUMIEXPR_OP_CEIL:  return ceil(a);
-    case LUMIEXPR_OP_ROUND: return floor(a + 0.5);
-    case LUMIEXPR_OP_ABS:   return fabs(a);
-    /* Out of the domain a stated 0, never NaN or -inf (UI-42). */
-    case LUMIEXPR_OP_SQRT:  return fx_sqrt(a);
-    case LUMIEXPR_OP_SIGN:  return (a > 0.0) - (a < 0.0);
-    case LUMIEXPR_OP_LOG10: return a > 0.0 ? log10(a) : 0.0;
-    default:             return lumiexpr_rand01(a);   /* LUMIEXPR_OP_RAND */
-    }
 }
 
 static double lumiexpr_named_value(const lumiexpr_t *e, uint8_t name_idx,
@@ -969,7 +919,7 @@ static double lumiexpr_named_value(const lumiexpr_t *e, uint8_t name_idx,
 }
 
 /* Which of the enum's contiguous ranges (above) `op` falls in - split out
- * so lumiexpr_eval() itself dispatches on a plain small-int switch instead of
+ * so the evaluator dispatches on a plain small-int switch instead of
  * a chain of compound range comparisons. Order-dependent on the enum's own
  * declaration order: a new opcode MUST be added inside its group's range,
  * never after MAP - this cascade does not re-check a lower bound, so a
@@ -990,67 +940,81 @@ static lumiexpr_kind_t lumiexpr_op_kind(uint8_t op)
     return (op == LUMIEXPR_OP_CLAMP) ? LUMIEXPR_KIND_CLAMP : LUMIEXPR_KIND_MAP;
 }
 
-/* `x` clamped to `[lo, hi]`; `lo > hi` clamps to `lo` first, then `hi`,
- * which always lands on `hi` - a stated, tested behaviour, not left to
- * fall out of the code. */
-static double lumiexpr_clamp(double x, double lo, double hi)
+#define FX_MEMO_BITS 4
+static uint32_t s_fx_trig_runs;   /* test-only: trig results computed, lumilang_expr_debug_trig_runs() */
+uint32_t lumilang_expr_debug_trig_runs(void) { return s_fx_trig_runs; }
+
+#define FXN double
+#define FXN_(n) n##_d
+#define FXM(fn) fn
+#include "lumilang_expr_num.inc"
+#undef FXN
+#undef FXN_
+#undef FXM
+#ifndef LUMIEXPR_NUM_DOUBLE
+#define FXN lumiexpr_num_t
+#define FXN_(n) n##_f
+#define FXM(fn) fn##f
+#include "lumilang_expr_num.inc"
+#undef FXN
+#undef FXN_
+#undef FXM
+#endif
+
+/* `e`'s names read into `named`, each once however often it is named; true when the evaluation must be wide. */
+/* @cost O(xnames) per eval; xnames <= 8 (LUMIEXPR_MAX_NAMES) */
+LUMIV_INLINE bool lumiexpr_read_names(const lumiexpr_t *e, int32_t i, int32_t total, lumiexpr_lookup_fn lookup, void *user,
+                                double *named)
 {
-    if (x < lo) x = lo;
-    if (x > hi) x = hi;
-    return x;
+    bool wide = e->wide || i <= -16777216 || i >= 16777216 || total <= -16777216 || total >= 16777216;
+    for (uint8_t k = 0; k < e->n_names; k++) {
+        named[k] = lumiexpr_named_value(e, k, lookup, user);
+        wide |= !lumiexpr_narrow(named[k]);
+    }
+    return wide;
 }
 
-/* `memo`: the UI task's own evaluation, which may use the trig memo. */
+#ifdef LUMIEXPR_NUM_DOUBLE
+#define lumiexpr_run_narrow lumiexpr_run_d
+#else
+/* @cost O(xnames + instr) per eval; xnames <= 8, instr <= 64 */
+static lumiexpr_num_t lumiexpr_run_narrow(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tick, const double *named,
+                                    bool memo)
+{
+    lumiexpr_num_t narrow[LUMIEXPR_MAX_NAMES];
+    for (uint8_t k = 0; k < e->n_names; k++) narrow[k] = (lumiexpr_num_t) named[k];
+    return lumiexpr_run_f(e, i, total, tick, narrow, memo);
+}
+#endif
+
+/* `memo`: the UI task's own evaluation, which may use the trig memo; constant folding runs on a transport's. */
 /* @cost O(instr) per eval; instr <= 64 (LUMIEXPR_MAX_INSTR) */
-static double lumiexpr_run(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tick, lumiexpr_lookup_fn lookup, void *user,
-                        bool memo)
+static double lumiexpr_eval_at(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tick, lumiexpr_lookup_fn lookup,
+                            void *user, bool memo)
 {
     if (!e || !e->valid) return 0.0;
-    const float *lit = e->lit;
-    double stack[LUMIEXPR_MAX_INSTR];
-    int sp = 0;
-    for (uint8_t k = 0; k < e->n_instr; k++) {
-        const lumiexpr_instr_t *ins = &e->instr[k];
-        uint8_t op = ins->op;
-        switch (lumiexpr_op_kind(op)) {
-        case LUMIEXPR_KIND_LIT:
-            stack[sp++] = lumiexpr_lit_value(op, lit[ins->arg]);
-            break;
-        case LUMIEXPR_KIND_VAR:
-            stack[sp++] = lumiexpr_var_value(op, i, total, tick);
-            break;
-        case LUMIEXPR_KIND_NAMED:
-            stack[sp++] = lumiexpr_named_value(e, ins->arg, lookup, user);
-            break;
-        case LUMIEXPR_KIND_BINOP: {
-            double b = stack[--sp], a = stack[--sp];
-            stack[sp++] = lumiexpr_binop(op, a, b);
-            break;
-        }
-        case LUMIEXPR_KIND_UNOP: {
-            double a = stack[--sp];
-            stack[sp++] = lumiexpr_unop(op, a, memo);
-            break;
-        }
-        case LUMIEXPR_KIND_TERNARY: {
-            double f = stack[--sp], t = stack[--sp], c = stack[--sp];
-            stack[sp++] = (c != 0.0) ? t : f;
-            break;
-        }
-        case LUMIEXPR_KIND_CLAMP: {
-            double hi = stack[--sp], lo = stack[--sp], x = stack[--sp];
-            stack[sp++] = lumiexpr_clamp(x, lo, hi);
-            break;
-        }
-        case LUMIEXPR_KIND_MAP: {   /* c + (x-a)*(d-c)/(b-a), unclamped; `/` by zero is 0, so a == b gives c */
-            sp -= 5;
-            const double *v = &stack[sp];
-            stack[sp++] = v[1] == v[2] ? v[3] : v[3] + (v[0] - v[1]) * (v[4] - v[3]) / (v[2] - v[1]);
-            break;
-        }
-        }
-    }
-    return sp > 0 ? lumiexpr_finite(stack[sp - 1]) : 0.0;   /* an overflow of + - * on huge state values */
+    double named[LUMIEXPR_MAX_NAMES];
+    bool wide = lumiexpr_read_names(e, i, total, lookup, user, named) || (memo && s_lumiexpr_wide);   /* UI task's flag */
+    if (wide) return lumiexpr_run_d(e, i, total, tick, named, memo);
+    return (double) lumiexpr_run_narrow(e, i, total, tick, named, memo);
+}
+
+/* @cost O(instr) per eval; instr <= 64 */
+double lumiexpr_eval(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tick,
+                  lumiexpr_lookup_fn lookup, void *user)
+{
+    return lumiexpr_eval_at(e, i, total, tick, lookup, user, true);
+}
+
+/* @cost O(instr) per eval; instr <= 64 */
+lumiexpr_num_t lumiexpr_eval_num(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tick,
+                           lumiexpr_lookup_fn lookup, void *user)
+{
+    if (!e || !e->valid) return 0;
+    double named[LUMIEXPR_MAX_NAMES];
+    if (lumiexpr_read_names(e, i, total, lookup, user, named))
+        return (lumiexpr_num_t) lumiexpr_run_d(e, i, total, tick, named, true);
+    return lumiexpr_run_narrow(e, i, total, tick, named, true);
 }
 
 /* Whether `e` is the same number on every read: bare numbers, operators, `?:`, clamp and the pure
@@ -1072,20 +1036,15 @@ bool lumiexpr_is_const(const lumiexpr_t *e)
     return true;
 }
 
-/* @cost O(instr) per eval; instr <= 64 */
-double lumiexpr_eval(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tick, lumiexpr_lookup_fn lookup, void *user)
-{
-    return lumiexpr_run(e, i, total, tick, lookup, user, true);
-}
-
 /* @cost O(len) per call; len <= 200 */
 bool lumiexpr_constant(const char *src, size_t len, double *v)
 {
     lumiexpr_scratch_t *sc = calloc(1, sizeof *sc);   /* heap, as lumiexpr_compile()'s */
     bool is = sc && lumiexpr_parse_src(src, len, sc) == LUMIEXPR_OK && !sc->n_names;
-    lumiexpr_t e = { .valid = true, .uses_tick = is && sc->uses_tick, .lit_inline = true, .n_instr = is ? sc->n_instr : 0,
-                  .instr = is ? sc->instr : NULL, .lit = is ? sc->lit : NULL };   /* the scratch's own: no template, no name */
-    if ((is = is && lumiexpr_is_const(&e))) *v = lumiexpr_run(&e, 0, 0, 0, NULL, NULL, false);   /* the MQTT task folds: no memo */
+    lumiexpr_t e = { .valid = true, .uses_tick = is && sc->uses_tick, .wide = is && lumiexpr_lits_wide(sc->lit, sc->n_lit),
+                  .lit_inline = true, .n_instr = is ? sc->n_instr : 0, .instr = is ? sc->instr : NULL,
+                  .lit = is ? sc->lit : NULL };   /* the scratch's own: no template, no name */
+    if ((is = is && lumiexpr_is_const(&e))) *v = lumiexpr_eval_at(&e, 0, 0, 0, NULL, NULL, false);   /* the MQTT task folds: no memo */
     free(sc);
     return is;
 }

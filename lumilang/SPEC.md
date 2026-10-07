@@ -1085,7 +1085,8 @@ expression whose result would still be NaN or infinite is 0. `atan2(y, x)`
 is the angle `cos`/`sin` take, in (-180, 180]. The trig is a panel's fast
 form, not libm's: `sin`/`cos` within 5.1e-5 of the exact value,
 `atan2`/`asin`/`acos` within 2e-5 degrees, `sqrt`/`hypot` in single
-precision. `wrap(x, n)` is `x` mod `n` in [0, `n`), 0 when `n` is 0 or
+precision. An expression computes in single precision, on a panel and a host alike; one that reads `g.uptime`
+or a value of magnitude 2^24 or more computes in double, so whole numbers stay exact, and so does a `set` value. `wrap(x, n)` is `x` mod `n` in [0, `n`), 0 when `n` is 0 or
 less. `map(x, a, b, c, d)` moves `x` linearly from [`a`, `b`] to [`c`, `d`]
 unclamped (wrap it in `clamp`), and is `c` when `a` equals `b`. A bare word
 inside the expression is the same state-key binding the `$` form makes,

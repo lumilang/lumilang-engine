@@ -75,6 +75,7 @@ typedef struct {
  * one may be freed. @req UI-44 */
 typedef struct {
     bool          valid : 1;          /* false: compile failed, do not eval */
+    bool          wide : 1;           /* reads `tick` or a literal past 2^24: evaluates in double (lumiexpr_eval()) */
     /* Set at compile time: a caller classifying a compiled expression (continuous per-frame re-evaluation vs. only
      * on a named binding's own change vs. genuinely static) needs it without re-walking `instr[]`. @req UI-43 */
     bool          uses_tick : 1;
@@ -117,16 +118,24 @@ bool lumiexpr_constant(const char *src, size_t len, double *v);
 typedef double (*lumiexpr_lookup_fn)(void *user, const char *name, unsigned len,
                                   bool *found);
 
-/* Evaluate a compiled, `valid` expression. `i`/`total` bind the loop index
- * and count; the `tick` argument is the clock `g.uptime` reads (`lv_tick_get()`'s uint32_t,
- * wrapping at ~49.7 days) - reduce it with `%` before any trig, e.g.
- * `sin((g.uptime % period) / period * 360)`, never raw `g.uptime` unbounded, the
- * same convention lumilang_style.inc's own flow animation uses. `lookup`/
- * `user` resolve any other name (NULL is fine if none are used). Never
- * fails: division/modulo by zero and an unresolved name both produce a
- * defined 0.0 rather than a crash. */
+/* The number an expression computes in: float on every tier, so a host render is a board's, and an esp32s3 does
+ * it in hardware. -DFEXPR_NUM_DOUBLE makes every evaluation double. @req UI-42 */
+#ifdef LUMIEXPR_NUM_DOUBLE
+typedef double lumiexpr_num_t;
+#else
+typedef float lumiexpr_num_t;
+#endif
+
+/* Evaluate a compiled, `valid` expression in lumiexpr_num_t, or in double when it reads `g.uptime` (`tick`) or a
+ * name, `i`, `total` or literal of magnitude 2^24 or more, past which a float skips integers. `tick` is the clock
+ * `g.uptime` reads (lv_tick_get()): reduce it with `%` before any trig. Each name resolves once through `lookup`
+ * (NULL if none). Never fails: a /0 or unknown name is 0. */
 double lumiexpr_eval(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tick,
                   lumiexpr_lookup_fn lookup, void *user);
+
+/* lumiexpr_eval() for a caller that keeps an lumiexpr_num_t (a point): no round trip through double. */
+lumiexpr_num_t lumiexpr_eval_num(const lumiexpr_t *e, int32_t i, int32_t total, uint32_t tick,
+                           lumiexpr_lookup_fn lookup, void *user);
 
 #ifdef __cplusplus
 }
