@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "luminode.h"
+#include "lumilang_imath.h"
 #if defined(ESP_PLATFORM) || __has_include("esp_heap_caps.h")
 #define LUMINODE_HEAP_CAPS 1   /* the device, or the host's shim and its settable heap */
 #include "esp_heap_caps.h"
@@ -346,18 +347,11 @@ static int grow(luminode_stream_t *b, void *tab, unsigned *cap, unsigned need, s
     return t != NULL;
 }
 
-static uint32_t span_hash(const char *p, unsigned n)
-{
-    uint32_t h = 2166136261u;
-    for (unsigned i = 0; i < n; i++) h = (h ^ (unsigned char) p[i]) * 16777619u;
-    return h;
-}
-
 /* The slot holding this span, or the empty one it would go in; NULL past a
  * short probe, so crafted collisions cost a missed dedup, not O(n^2) time. */
 static slot_t *slot_find(const luminode_doc_t *d, slot_t *tab, unsigned nslot, const char *p, unsigned n)
 {
-    unsigned at = span_hash(p, n) & (nslot - 1u);
+    unsigned at = lumim_fnv(LUMIM_FNV0, p, n) & (nslot - 1u);
     for (unsigned probe = 0; tab[at].len != 0xFFFF; at = (at + 1u) & (nslot - 1u)) {
         if (tab[at].len == n && !memcmp(luminode_pool_at(d, tab[at].off), p, n)) break;
         if (++probe == 32) return NULL;
@@ -1075,12 +1069,6 @@ bool luminode_key_off(const luminode_doc_t *d, uint16_t h, uint16_t *off)
 
 
 
-static uint32_t name_hash(uint32_t h, const char *s, unsigned n)
-{
-    for (unsigned i = 0; i < n; i++) h = (h ^ (uint8_t) s[i]) * 16777619u;
-    return h;
-}
-
 static bool name_is(const luminode_doc_t *d, uint16_t k, const char *pre, unsigned plen, const char *name, unsigned len)
 {
     unsigned kl = 0;
@@ -1097,7 +1085,7 @@ static void names_fill(const luminode_doc_t *d, uint16_t root, unsigned cap)
         unsigned kl = 0;
         const char *ks = luminode_key_span(d, k, &kl);
         if (!ks) continue;
-        unsigned i = name_hash(2166136261u, ks, kl) & (cap - 1u);
+        unsigned i = lumim_fnv(LUMIM_FNV0, ks, kl) & (cap - 1u);
         while (s_names.slot[i] && !name_is(d, s_names.slot[i], ks, kl, "", 0)) i = (i + 1u) & (cap - 1u);
         if (!s_names.slot[i]) s_names.slot[i] = k;
     }
@@ -1133,7 +1121,7 @@ uint16_t luminode_find_name(const luminode_doc_t *d, uint16_t obj, const char *p
 {
     if (!d || !obj || luminode_type(d, obj) != LUMIN_OBJECT) return 0;
     if (obj == luminode_root(d) && d->n > LUMINODE_NAMES_MIN && names_of(d)) {   /* fewer nodes hold fewer members */
-        unsigned m = s_names.cap - 1u, i = name_hash(name_hash(2166136261u, pre, plen), name, len) & m;
+        unsigned m = s_names.cap - 1u, i = lumim_fnv(lumim_fnv(LUMIM_FNV0, pre, plen), name, len) & m;
         for (; s_names.slot[i]; i = (i + 1u) & m)
             if (name_is(d, s_names.slot[i], pre, plen, name, len)) return s_names.slot[i];
         return 0;

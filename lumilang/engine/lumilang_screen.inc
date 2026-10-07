@@ -63,19 +63,13 @@ typedef struct { uint32_t box, item; int32_t idx, off, x, y; } scroll_pos_t;
 static scroll_pos_t s_keep[LUMILANG_MAX_SCROLL_KEEP];
 static int s_n_keep;
 
-static uint32_t fnv(uint32_t h, const void *p, size_t n)
-{
-    for (size_t i = 0; i < n; i++) h = (h ^ ((const uint8_t *) p)[i]) * 16777619u;
-    return h;
-}
-
 /* A node's id, else its place `at` under the parent keyed `up`, with its type. */
 static uint32_t scroll_key(lv_obj_t *o, uint32_t up, uint32_t at)
 {
     const char *id = (const char *) lv_obj_get_user_data(o);
-    if (id && *id) return fnv(2166136261u, id, strlen(id));
+    if (id && *id) return lumim_fnv(LUMIM_FNV0, id, strlen(id));
     const lv_obj_class_t *cls = lv_obj_get_class(o);
-    return fnv(fnv(up, &at, sizeof at), &cls, sizeof cls);
+    return lumim_fnv(lumim_fnv(up, &at, sizeof at), &cls, sizeof cls);
 }
 
 /* A list item's `key`, else `id`, in state; 0 for none. */
@@ -85,7 +79,7 @@ static uint32_t virt_key_at(lumiv_t item)
     if (!lumiv_ok(k)) k = lumiv_get_name(item, "id", 2);
     unsigned len = 0;
     const char *s = lumiv_span(k, &len);
-    return s && len ? fnv(2166136261u ^ 0x5a, s, len) | 2u : 0;
+    return s && len ? lumim_fnv(LUMIM_FNV0 ^ 0x5a, s, len) | 2u : 0;
 }
 
 static bool scrolls_x(lv_obj_t *o)

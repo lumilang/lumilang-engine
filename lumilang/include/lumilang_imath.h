@@ -1,7 +1,21 @@
-/* lumilang_math.h's integer part, for a unit that wants no float: gesture.c, the hit shapes. @req UI-42 */
+/* lumilang_math.h's integer part, for a unit that wants no float: gesture.c, the hit shapes, luminode. @req UI-42 */
 #ifndef LUMILANG_IMATH_H
 #define LUMILANG_IMATH_H
+#include <stddef.h>
 #include <stdint.h>
+
+#define LUMIM_FNV0 2166136261u   /* FNV-1a's offset basis: lumim_fnv()'s first `h` */
+
+/* FNV-1a over `n` bytes, from `h`: the one string and key hash (luminode's spans and names, a screen's keep keys, a
+ * shapes group's read keys). */
+/* One FNV-1a step over a whole word: a key folded from numbers, not bytes. */
+static inline uint32_t lumim_fnv_word(uint32_t h, uint32_t v) { return (h ^ v) * 16777619u; }
+
+static inline uint32_t lumim_fnv(uint32_t h, const void *p, size_t n)
+{
+    for (size_t i = 0; i < n; i++) h = (h ^ ((const uint8_t *) p)[i]) * 16777619u;
+    return h;
+}
 
 /* floor(sqrt(v)), bit by bit: no division, no 64 bits. */
 static inline uint32_t lumim_isqrt(uint32_t v)

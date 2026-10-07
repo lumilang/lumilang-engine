@@ -163,7 +163,7 @@ static __attribute__((noinline)) lumiv_t repeat_next(ctx_t *c, repeat_walk_t *w,
             repeat_scope_swap(c, &w->rs);
             return lumiv_none();
         }
-        c->repeat_path = (w->seed ^ (uint32_t) c->repeat_i) * 16777619u;
+        c->repeat_path = lumim_fnv_word(w->seed, (uint32_t) c->repeat_i);
     }
     return k;
 }
@@ -177,7 +177,7 @@ static __attribute__((noinline)) lumiv_t repeat_first(ctx_t *c, lumiv_t node, re
     repeat_scope_swap(c, &w->rs);
     w->kids = lumiv_get(node, LUMIK_CHILDREN);
     w->outer = c->repeat_path;
-    w->seed = (w->outer ^ node.h) * 16777619u;
+    w->seed = lumim_fnv_word(w->outer, node.h);
     return repeat_next(c, w, lumiv_none());
 }
 

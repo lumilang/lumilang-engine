@@ -61,9 +61,8 @@ static void look_layer_guard(void);
 /* A node instance's key, the same across a rebuild: its node, scope, item and every enclosing repeat instance. */
 static uint32_t node_key(const ctx_t *c, lumiv_t node, unsigned slot)
 {
-    uint32_t h = 2166136261u;
-    uint32_t parts[5] = { node.h, node.s, c->repeat_path, (uint32_t) c->scope_idx, slot };
-    for (int i = 0; i < 5; i++) h = (h ^ parts[i]) * 16777619u;
+    uint32_t h = LUMIM_FNV0, parts[5] = { node.h, node.s, c->repeat_path, (uint32_t) c->scope_idx, slot };
+    for (int i = 0; i < 5; i++) h = lumim_fnv_word(h, parts[i]);
     return h;
 }
 

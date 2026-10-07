@@ -412,10 +412,7 @@ static uint8_t s_rd_last = KEY_NO_BUCKET;   /* the bucket lumis_state() last rea
 /* @cost O(plen + len) per read; a written-out key, < LUMILANG_LOCAL_KEY when it can be a device key */
 static uint8_t key_bucket(const char *pre, unsigned plen, const char *name, unsigned len)
 {
-    uint32_t h = 2166136261u;
-    for (unsigned i = 0; i < plen; i++) h = (h ^ (uint8_t) pre[i]) * 16777619u;
-    for (unsigned i = 0; i < len; i++) h = (h ^ (uint8_t) name[i]) * 16777619u;
-    return (uint8_t) (h % KEY_BUCKETS);
+    return (uint8_t) (lumim_fnv(lumim_fnv(LUMIM_FNV0, pre, plen), name, len) % KEY_BUCKETS);
 }
 
 /* The state keys one evaluation has read and what each read, held on its outermost lumiexpr_read_names()'s stack

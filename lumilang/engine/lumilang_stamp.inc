@@ -17,13 +17,6 @@ static _Atomic uint32_t s_clock;   /* a Lamport counter, uint16 in the low bits 
 
 typedef struct { bool ok; char o; uint16_t n; } stamp_t;
 
-static uint32_t stamp_hash(const char *s, unsigned len)
-{
-    uint32_t h = 2166136261u;
-    for (unsigned i = 0; i < len; i++) h = (h ^ (unsigned char) s[i]) * 16777619u;
-    return h;
-}
-
 /* a is later than b on the wrapping counter */
 static bool stamp_after(uint16_t a, uint16_t b)
 {
@@ -64,7 +57,7 @@ static uint16_t clock_tick(void)
 
 static int shared_index(const char *name, unsigned len)
 {
-    uint32_t h = stamp_hash(name, len);
+    uint32_t h = lumim_fnv(LUMIM_FNV0, name, len);
     unsigned cnt = atomic_load(&s_n_shared);
     for (unsigned i = 0; i < cnt; i++)
         if (s_shared[i].h == h) return (int) i;
@@ -81,7 +74,7 @@ static void shared_set(lumiv_t arr)
         lumiv_t e = lumiv_at(arr, i);
         const char *s = lumiv_is_str(e) ? lumiv_span(e, &len) : NULL;
         if (!s || !len || len >= LUMILANG_LOCAL_KEY) continue;
-        s_shared[n].h = stamp_hash(s, len);
+        s_shared[n].h = lumim_fnv(LUMIM_FNV0, s, len);
         atomic_store(&s_shared[n].rec, 0);
         n++;
     }

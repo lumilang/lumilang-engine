@@ -670,25 +670,24 @@ static bool shapes_bindings(ctx_t *c, shapes_t *g)
 
 /* ------------------------------------------------- what a patch moved --- */
 
-static uint32_t fnv(uint32_t h, const void *p, size_t n);   /* lumilang_screen.inc's */
 
 /* A hash of a state value: its kind and content, a container's members in order. */
 /* @cost O(keys) per call; keys = the group's read keys hashed */
 static uint32_t shapes_sig(lumiv_t v, uint32_t h)
 {
     unsigned len = 0;
-    if (!lumiv_ok(v)) return fnv(h, "-", 1);
+    if (!lumiv_ok(v)) return lumim_fnv(h, "-", 1);
     if (lumiv_is_num(v)) {
         double d = lumiv_dbl(v);
-        return fnv(h, &d, sizeof d);
+        return lumim_fnv(h, &d, sizeof d);
     }
-    if (lumiv_is_bool(v)) return fnv(h, lumiv_is_true(v) ? "t" : "f", 1);
+    if (lumiv_is_bool(v)) return lumim_fnv(h, lumiv_is_true(v) ? "t" : "f", 1);
     const char *sp = lumiv_is_str(v) ? lumiv_span(v, &len) : NULL;
-    if (sp) return fnv(fnv(h, "s", 1), sp, len);
-    h = fnv(h, "[", 1);
+    if (sp) return lumim_fnv(lumim_fnv(h, "s", 1), sp, len);
+    h = lumim_fnv(h, "[", 1);
     LUMIV_FOREACH(k, v) {
         const char *ks = luminode_key_span(k.d, k.h, &len);
-        if (ks) h = fnv(h, ks, len);
+        if (ks) h = lumim_fnv(h, ks, len);
         h = shapes_sig(k, h);
     }
     return h;
@@ -699,7 +698,7 @@ static uint32_t key_sig(const shapes_t *g, const shapes_key_t *k, lumiv_t state)
 {
     struct shapes_s *tr = s_tr_g;
     s_tr_g = NULL;
-    uint32_t h = shapes_sig(lumis_state(state, lumis_table_of(g->doc), k->s, k->name, k->len, k->local), 2166136261u);
+    uint32_t h = shapes_sig(lumis_state(state, lumis_table_of(g->doc), k->s, k->name, k->len, k->local), LUMIM_FNV0);
     s_tr_g = tr;
     return h;
 }

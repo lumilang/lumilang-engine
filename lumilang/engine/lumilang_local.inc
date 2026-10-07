@@ -67,16 +67,11 @@ static uint32_t local_sig(lumiv_t v)
     if (!lumiv_ok(v)) return 0;
     if (lumiv_is_num(v)) {
         double d = lumiv_dbl(v);
-        uint32_t h = 2166136261u;
-        const unsigned char *p = (const unsigned char *) &d;
-        for (size_t i = 0; i < sizeof d; i++) h = (h ^ p[i]) * 16777619u;
-        return h | 1u;
+        return lumim_fnv(LUMIM_FNV0, &d, sizeof d) | 1u;
     }
     unsigned len = 0;
     const char *s = lumiv_is_str(v) ? lumiv_span(v, &len) : NULL;
-    uint32_t h = lumiv_is_true(v) ? 3u : 5u;
-    for (unsigned i = 0; s && i < len; i++) h = (h ^ (unsigned char) s[i]) * 16777619u;
-    return h | 1u;
+    return lumim_fnv(lumiv_is_true(v) ? 3u : 5u, s, s ? len : 0) | 1u;
 }
 
 static uint32_t server_sig(const char *key)

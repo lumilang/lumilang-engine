@@ -20,7 +20,6 @@ static struct { expr_pool_entry_t **same, **at; uint32_t mask, n; } s_pool;
 static uint32_t s_pool_probes;   /* test-only: entries a lookup compared, lumilang_expr_pool_debug_probes() */
 static uint8_t s_pool_hold;      /* > 0: an entry released to 0 stays, for the build under way to take again */
 
-static uint32_t pool_mix(uint32_t h, uint32_t v) { return (h ^ v) * 16777619u; }
 
 /* Every input bit into the low ones a bucket mask keeps (murmur3's finaliser): a float's low bits are mostly 0. */
 static uint32_t pool_fin(uint32_t h)
@@ -35,17 +34,17 @@ static uint32_t pool_fin(uint32_t h)
 /* @cost O(lits) per call; lits <= 64 (an expression's literals) */
 static uint32_t same_hash(const lumiexpr_t *x)
 {
-    uint32_t h = pool_mix(pool_mix(2166136261u, (uint32_t) (uintptr_t) x->instr), x->valid);
+    uint32_t h = lumim_fnv_word(lumim_fnv_word(LUMIM_FNV0, (uint32_t) (uintptr_t) x->instr), x->valid);
     unsigned n = lumiexpr_n_lit(x);
     for (unsigned i = 0; i < n; i++) {
         uint32_t v;
         memcpy(&v, &x->lit[i], sizeof v);
-        h = pool_mix(h, v);
+        h = lumim_fnv_word(h, v);
     }
     return pool_fin(h);
 }
 
-static uint32_t at_hash(uint32_t serial, uint16_t off) { return pool_fin(pool_mix(pool_mix(2166136261u, serial), off)); }
+static uint32_t at_hash(uint32_t serial, uint16_t off) { return pool_fin(lumim_fnv_word(lumim_fnv_word(LUMIM_FNV0, serial), off)); }
 
 static expr_pool_entry_t **at_bucket(uint32_t serial, uint16_t off) { return &s_pool.at[at_hash(serial, off) & s_pool.mask]; }
 
