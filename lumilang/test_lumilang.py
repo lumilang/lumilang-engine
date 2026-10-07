@@ -24,7 +24,7 @@ table is checked against `$defs/patch` as well, because the layout subset is
 defined as "what a patch takes, minus four" and a key added to a patch and
 not to a class is the `wrap` failure in its newest clothes.
 
-lumilangcheck.js's own rules are held by test_lumilangcheck.mjs, which this runs;
+lumilangcheck.js's own rules are held by test_lumilangcheck.mjs, a CI step of its own;
 what stays here is where the checker meets the renderer's text or luminode.c.
 
     python3 lumilang/test_lumilang.py
@@ -461,13 +461,6 @@ def test_log_numbers(fail):
         fail(f"tools/lumilanglog.py check:\n{r.stdout}{r.stderr}")
 
 
-def test_lumilangcheck_rules(fail):
-    """lumilangcheck.js's rules and corpus, in node."""
-    rc, out = node("test_lumilangcheck.mjs")
-    if rc:
-        fail(f"test_lumilangcheck.mjs:\n{out}")
-
-
 def _nodes(node):
     yield node
     for child in node.get("children", []):
@@ -591,7 +584,7 @@ def main():
              test_node_union_is_disjoint, test_style_ref_union_is_disjoint,
              test_line_point_unions_are_disjoint, test_images_agree, test_icons_agree, test_looks_agree,
              test_manifest_motion_kinds_follow_the_model, test_depth_rule,
-             test_ease_slots, test_shapes_max, test_lumilangcheck_rules, test_log_numbers,
+             test_ease_slots, test_shapes_max, test_log_numbers,
              test_missing_library_refused)
     for t in tests:
         t(fail)

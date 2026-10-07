@@ -1,6 +1,5 @@
 /* lumilangcheck.js's rules, each on the documents it was written for, plus the
- * corpus every caller ships. `node lumilang/test_lumilangcheck.mjs`; test_lumilang.py
- * runs it in CI. */
+ * corpus every caller ships. `node lumilang/test_lumilangcheck.mjs`, a validate step of its own. */
 import fs from "node:fs";
 import path from "node:path";
 import * as fc from "@lumilang/check";
