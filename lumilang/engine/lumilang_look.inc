@@ -550,7 +550,36 @@ static lv_style_value_t look_shows(look_node_t *n, const look_track_t *t, uint32
     return v;
 }
 
-/* A property's frame at `now`; whether it still moves. Set only when it differs from the last one set. */
+/* Whether `v` of `lp` draws nothing on `n`: an opacity LVGL skips (LV_OPA_MIN and under) on a widget LVGL draws. */
+static bool look_unseen(const look_node_t *n, uint8_t lp, lv_style_value_t v)
+{
+#ifdef LUMILANG_LVGL_MOCK
+    (void) n;
+    (void) lp;
+    (void) v;
+    return false;
+#else
+    return (lp == LP_BG_OPA || lp == LP_OPA) && v.num <= LV_OPA_MIN && !n->shape && !draw_hooked(n->obj);
+#endif
+}
+
+/* Whether the glass shows `a` and `b` of `lp` alike on `n`. */
+static bool look_shown_same(const look_node_t *n, uint8_t lp, lv_style_value_t a, lv_style_value_t b)
+{
+    return look_same(lp, a, b) || (look_unseen(n, lp, a) && look_unseen(n, lp, b));
+}
+
+/* Whether `t`'s move, at `v` now, draws nothing more: on a curve that does not overshoot, to a look that holds still
+ * and draws nothing either. */
+/* @cost O(entries) per call; entries <= 32 (LOOK_NODE_ENTRIES); bounded: look_target walks down the same entries */
+static bool look_move_unseen(look_node_t *n, const look_track_t *t, lv_style_value_t v, uint32_t now)
+{
+    return (t->flags & LT_TWEEN) && !t->tw_fin && t->tw_curve < LUMILANG_CURVE_OVERSHOOT && look_unseen(n, t->lp, v)
+           && (t->owner < 0 || !n->entry[t->owner].repeat) && look_unseen(n, t->lp, look_target(n, t->lp, t->owner, now));
+}
+
+/* A property's frame at `now`; whether it still moves. Set only when the glass would show it differently from the last
+ * one set; a move ends where it stops showing. */
 static bool look_frame(look_node_t *n, look_track_t *t, uint32_t now)
 {
     bool moving;
@@ -560,12 +589,16 @@ static bool look_frame(look_node_t *n, look_track_t *t, uint32_t now)
         if (t->tw_fin && t->tw_fin <= n->n) ((look_set_t *) look_set_of(n, &n->entry[t->tw_fin - 1], t->lp))->u0 = 0;   /* its pass is done: on again starts a new one */
         t->tw_fin = 0;
     }
+    if (look_move_unseen(n, t, v, now)) {
+        t->flags &= (uint8_t) ~LT_TWEEN;
+        v = look_shows(n, t, now, &moving);
+    }
     if (t->owner < 0 && !(t->flags & LT_TWEEN)) {
         if (t->flags & LT_DRAWN) look_settle(n, t);
         t->flags &= (uint8_t) ~(LT_DRAWN | LT_HELD);
         return false;
     }
-    if (!(t->flags & LT_DRAWN) || !look_same(t->lp, v, t->drawn)) {
+    if (!(t->flags & LT_DRAWN) || !look_shown_same(n, t->lp, v, t->drawn)) {
         look_put(n, t, v, false);
         t->drawn = v;
         t->flags = (uint8_t) ((t->flags | LT_DRAWN) & ~LT_HELD);
