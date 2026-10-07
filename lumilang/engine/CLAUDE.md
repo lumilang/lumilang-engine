@@ -76,6 +76,7 @@ edit its entry in the same commit.
   - label and text construction
   - transitions, reveal, ambient motion and press motion
 - `lumilang_shapes.inc` — a `shapes` group drawing its children itself; not a `line`.
+- `lumilang_ink.inc` — what a subtree paints, invalidated when a gate tears it down or builds it; not drawing it.
 - `lumilang_image_bin.inc` — an LVGL binary image: its header, the formats taken, the bytes a header promises; not a node or a store.
 - `lumilang_icons.inc` — the icon store a name is asked of, lumilang's own RAM store, reclaim on the UI task; not the `image` node.
 - `lumilang_image.inc` — the `image` node: blocks, inline images, icons by name, link slots, tint; not where an icon's bytes live.

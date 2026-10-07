@@ -249,7 +249,9 @@ static uint32_t s_refr;      /* refreshes started */
 static bool s_surf_filling;  /* a surface's copy is being drawn: it and what changes in it draw as ever */
 
 extern bool (*lv_obj_redraw_hook)(lv_layer_t *layer, lv_obj_t *obj);   /* patches/lvgl/0003: asked by lv_obj_refr() */
-extern void (*lv_obj_invalidate_hook)(const lv_obj_t *obj);
+extern bool (*lv_obj_invalidate_hook)(const lv_obj_t *obj);   /* false drops the invalidation */
+static bool s_cache_heard;          /* a surface or backdrop hears every invalidation */
+static void inval_hook_set(void);   /* lumilang_ink.inc */
 
 /* @cost O(surfs) per call; surfs = cached surfaces, a linked list (one per `cache` group) */
 static surf_t *surf_of(const lv_obj_t *o)
@@ -554,7 +556,8 @@ static void surf_hooks(void)
 {
     bool any = s_surfs || s_bds;
     lv_obj_redraw_hook = s_surfs ? surf_redraw : NULL;
-    lv_obj_invalidate_hook = any ? cache_inval : NULL;
+    s_cache_heard = any;
+    inval_hook_set();
     lv_refr_top_hook = s_bds ? bd_top : NULL;
 }
 

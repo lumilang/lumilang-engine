@@ -96,6 +96,7 @@ static int s_screen_builds;   /* lumilang_builds_debug() */
 #include "lumilang_virt.inc"
 #include "lumilang_build.inc"
 #include "lumilang_shapes.inc"
+#include "lumilang_ink.inc"
 #include "lumilang_image_bin.inc"
 #include "lumilang_icons.inc"
 #include "lumilang_image.inc"
@@ -1078,7 +1079,7 @@ static int32_t gate_unbuild(lumip_entry_t *t, int i, gate_t *g)
     lumip_drop(g->e, g->n);
     g->n = 0;
     lv_obj_t *parent = gate_parent(g);
-    lv_obj_delete(g->obj);
+    ink_delete(g->obj);
     g->obj = parent;
     g->bits &= (uint8_t) ~(GATE_UP | GATE_SCOPED);
     return at;
@@ -1129,7 +1130,8 @@ static int gate_build(const gate_t *g, lumiv_t state, lv_obj_t **o, lumip_entry_
     return st;
 }
 
-/* `o` to sibling index `at`: LVGL invalidates the whole parent, though only `o`'s own pixels change order. @req UI-92 */
+/* `o` to sibling index `at`: LVGL invalidates the whole parent, though only `o`'s own pixels change order, and those
+ * fresh_add() tells once laid out. @req UI-92 */
 static void gate_restack(lv_obj_t *o, int32_t at)
 {
     lv_display_t *d = lv_obj_get_display(o);
@@ -1137,7 +1139,6 @@ static void gate_restack(lv_obj_t *o, int32_t at)
     lv_display_enable_invalidation(d, false);
     lv_obj_move_to_index(o, at);
     lv_display_enable_invalidation(d, was);
-    lv_obj_invalidate(o);
 }
 
 /* Whether `g`'s node is a page (budget_check() charges only the dearest of its siblings), so parking it could
@@ -1152,13 +1153,13 @@ static bool gate_is_page(const gate_t *g)
 /* A gate its own `hidden` now hides: its widgets hidden by flag and kept, unread, so showing it again is no build
  * (#1769). Not one whose build started something that runs, nor a page: the document was admitted with its pool.
  * Nor with less than a second reserve free where documents live: what it holds is not charged to the heap (#1809). @req UI-15 @req CAP-1 @req CAP-6 */
-/* @cost O(widgets) per flip; held_within() over the gate's subtree */
+/* @cost O(widgets + shapes x pts) per flip; held_within() and the ink of the gate's subtree */
 static bool gate_park(lumip_entry_t *t, int i, ctx_t *c, int *moved)
 {
     gate_t *g = t[i].gate;
     if (!(g->park & PARK_OK) || !(g->bits & GATE_UP) || s_rt || s_park_short || luminode_mem_free() < 2 * LUMINODE_HEAP_RESERVE
         || entry_holds(&t[i], c) || held_within(g->obj, lv_indev_get_active_obj()) || gate_is_page(g)) return false;
-    lv_obj_add_flag(g->obj, LV_OBJ_FLAG_HIDDEN);
+    ink_set_hidden(g->obj, true);
     g->park |= PARK_ON;
     t[i].flags = (uint8_t) ((t[i].flags | LUMIP_BUILT_AS) & ~LUMIP_DIRTY);   /* built as hidden: holds while it stays so */
     (*moved)++;
@@ -1176,7 +1177,7 @@ static bool gate_show(lumip_entry_t *t, int i, ctx_t *c, int *moved)
     gate_t *g = t[i].gate;
     int dirty = s_n_dirty;
     g->park &= (uint8_t) ~PARK_ON;
-    lv_obj_remove_flag(g->obj, LV_OBJ_FLAG_HIDDEN);
+    ink_set_hidden(g->obj, false);
     if (lumip_check(g->e, gate_scope(g), g->n, c) != LUMIPC_OK) return gate_flip(t, i, c->state, moved);
     t[i].flags &= (uint8_t) ~(LUMIP_BUILT_AS | LUMIP_DIRTY);
     (*moved)++;
@@ -1246,6 +1247,7 @@ static bool gate_flip(lumip_entry_t *t, int i, lumiv_t state, int *moved)
         return false;
     }
     if (o) {
+        fresh_add(o);
         gate_restack(o, at);
         box_child_placed(o, g->obj);
     }
@@ -1498,10 +1500,12 @@ static ctx_t screen_ctx(uint16_t fs)
 }
 
 /* Settled now, so a dump straight after describes it; LVGL lays out only what was invalidated. The layers too. */
+/* @cost O(fresh x (nodes + shapes x pts)) per patch; as fresh_flush, fresh <= 16 */
 static void settle_patched(void)
 {
     lv_obj_update_layout(s_tracked_scr);
     if (s_n_layers) lv_obj_update_layout(lv_layer_top());
+    fresh_flush();
 }
 
 /* The same document, a different state: patch what moved rather than build the

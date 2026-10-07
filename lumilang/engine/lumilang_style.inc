@@ -325,13 +325,20 @@ static bool paints_across(lv_obj_t *o, const lv_area_t *a, const lv_area_t *b)
         || lv_obj_get_style_bitmap_mask_src(o, m);
 }
 
-/* Whether `o` is drawn through a transform, a layer or a blend, which spread a change past its edges. */
-static bool drawn_through(lv_obj_t *o)
+/* Whether `o` is rotated, scaled or skewed: drawn over LVGL's transformed area, not its box. */
+static bool transformed(lv_obj_t *o)
 {
     const lv_part_t m = LV_PART_MAIN;
     return lv_obj_get_style_transform_rotation(o, m) || lv_obj_get_style_transform_scale_x(o, m) != LV_SCALE_NONE
         || lv_obj_get_style_transform_scale_y(o, m) != LV_SCALE_NONE || lv_obj_get_style_transform_skew_x(o, m)
-        || lv_obj_get_style_transform_skew_y(o, m) || lv_obj_get_style_opa_layered(o, m) < LV_OPA_MAX
+        || lv_obj_get_style_transform_skew_y(o, m);
+}
+
+/* Whether `o` is drawn through a transform, a layer or a blend, which spread a change past its edges. */
+static bool drawn_through(lv_obj_t *o)
+{
+    const lv_part_t m = LV_PART_MAIN;
+    return transformed(o) || lv_obj_get_style_opa_layered(o, m) < LV_OPA_MAX
         || lv_obj_get_style_blend_mode(o, m) != LV_BLEND_MODE_NORMAL;
 }
 

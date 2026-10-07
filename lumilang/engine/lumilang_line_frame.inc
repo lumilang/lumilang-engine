@@ -133,12 +133,15 @@ static void line_repaint(line_draw_t *ld, const line_was_t *was, bool moved_pts,
     line_dirty_add(&a);
 }
 
+static void fresh_flush(void);   /* lumilang_ink.inc */
+
 /* Once per frame, before LVGL reads its invalid areas: routes that moved are
  * re-taken, and this frame's moved lines become one invalid area. */
 /* @cost O(routes x pts^2 + groups x shapes x ptx x instr) per frame; routes = connector lines, groups pended this frame */
 static void line_frame_cb(lv_event_t *e)
 {
     (void) e;
+    fresh_flush();   /* a gate built outside a patch's layout */
     shapes_snap_release();   /* masks a draw outside a refresh left */
     cache_refresh_start();
     lumilang_route_refresh();

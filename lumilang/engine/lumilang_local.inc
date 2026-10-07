@@ -173,6 +173,7 @@ static bool local_patch(bool finger, bool flips)
     s_local_pass = s_local_finger = false;
     if (patched) {
         if (moved) lv_obj_update_layout(s_tracked_scr);
+        fresh_flush();
         trig_restate(screen_ctx(0));
         s_local_keys = 0;
     }

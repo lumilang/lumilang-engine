@@ -168,6 +168,7 @@ int lumilang_global_apply(void)
     if (s_lumip_describes_screen && fast_patch(s_state_owned, &moved, true)) {
         s_g_patches++;
         if (moved) lv_obj_update_layout(s_tracked_scr);
+        fresh_flush();
         trig_restate(screen_ctx(0));
         return 1;
     }
