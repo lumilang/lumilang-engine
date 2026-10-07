@@ -332,7 +332,7 @@ static void line_fill(const line_draw_t *ld, lv_layer_t *layer, const lv_area_t 
 static bool line_in_pass(const line_draw_t *ld, const lv_layer_t *layer, const lv_area_t *box)
 {
     lv_area_t b = line_bounds(ld);
-    line_paint_box(ld, box, &b);
+    line_paint_box(ld, box, &b, false);
     return line_area_clip(&b, &layer->_clip_area);
 }
 

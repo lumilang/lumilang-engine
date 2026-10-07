@@ -4,10 +4,10 @@
 #error "lumilang_line_frame.inc is a part of lumilang.c, not a unit of its own"
 #endif
 
-/* Line-local bounds grown by stroke, cap and flow dot, in screen pixels. */
-static void line_paint_box(const line_draw_t *ld, const lv_area_t *box, lv_area_t *b)
+/* Line-local bounds grown by stroke, cap and flow dot (a fill's edge alone: its coverage pixel), in screen pixels. */
+static void line_paint_box(const line_draw_t *ld, const lv_area_t *box, lv_area_t *b, bool fill_edge)
 {
-    int32_t m = LV_MAX(LUMILANG_LINE_EXT_DRAW, ld->width / 2 + 2);
+    int32_t m = fill_edge ? 2 : LV_MAX(LUMILANG_LINE_EXT_DRAW, ld->width / 2 + 2);
     if (ld->flow_active) m = LV_MAX(m, line_flow_dot_r(ld) + 2);
     b->x1 += box->x1 - m;
     b->x2 += box->x1 + m;
@@ -15,37 +15,117 @@ static void line_paint_box(const line_draw_t *ld, const lv_area_t *box, lv_area_
     b->y2 += box->y1 + m;
 }
 
-/* This frame's moved lines, as one area: each invalid area is a whole render pass. */
-static lv_area_t s_line_dirty;
-static bool s_line_dirty_any;
+/* This frame's moved lines, as a few areas: each is a render pass, and one area round lines far apart redraws what lies
+ * between them. */
+#define LINE_DIRTY 4
+static lv_area_t s_line_dirty[LINE_DIRTY];
+static uint8_t s_n_line_dirty;
 
-/* At LV_EVENT_REFR_START, before LVGL reads its invalid areas. */
-static void line_dirty_flush(void)
+static int64_t line_area_px(const lv_area_t *a)
 {
-    if (!s_line_dirty_any) return;
-    s_line_dirty_any = false;
-    lv_obj_invalidate_area(lv_screen_active(), &s_line_dirty);
+    return (int64_t) (a->x2 - a->x1 + 1) * (a->y2 - a->y1 + 1);
 }
 
-/* `was`: the points' bounds before the move; the new box alone leaves old pixels. @req UI-49 */
+/* `a` joined to the area it costs least to grow, where the join draws no more than the two apart; else kept apart while
+ * there is room, else joined to the cheapest anyway. */
+/* @cost O(1) per call; bounded: LINE_DIRTY areas */
+static void line_dirty_add(const lv_area_t *a)
+{
+    int best = -1;
+    int64_t grow = INT64_MAX;
+    for (int i = 0; i < s_n_line_dirty; i++) {
+        lv_area_t u = s_line_dirty[i];
+        area_join(&u, a);
+        int64_t g = line_area_px(&u) - line_area_px(&s_line_dirty[i]) - line_area_px(a);
+        if (g < grow) { grow = g; best = i; }
+    }
+    if (best >= 0 && (grow <= 0 || s_n_line_dirty == LINE_DIRTY)) area_join(&s_line_dirty[best], a);
+    else s_line_dirty[s_n_line_dirty++] = *a;
+}
+
+/* At LV_EVENT_REFR_START, before LVGL reads its invalid areas. */
+/* @cost O(areas) per frame; areas <= 4 (LINE_DIRTY) */
+static void line_dirty_flush(void)
+{
+    for (uint8_t i = 0; i < s_n_line_dirty; i++) lv_obj_invalidate_area(lv_screen_active(), &s_line_dirty[i]);
+    s_n_line_dirty = 0;
+}
+
+/* A line's points before a move: its bounds, and the points themselves while they fit. */
+typedef struct {
+    lv_area_t bounds;
+    uint8_t n;   /* 0: too many to keep, the bounds alone say where it was */
+    lv_point_precise_t pt[LUMILANG_LINE_MAX_POINTS];
+} line_was_t;
+
+/* @cost O(pts) per call; pts <= 32 */
+static void line_was_take(const line_draw_t *ld, line_was_t *w)
+{
+    w->bounds = line_bounds(ld);
+    w->n = ld->n <= LUMILANG_LINE_MAX_POINTS ? ld->n : 0;
+    memcpy(w->pt, ld->pt, (size_t) w->n * sizeof w->pt[0]);
+}
+
+static void line_box_add(lv_area_t *a, bool *any, lv_point_precise_t p)
+{
+    lv_area_t q = { (int32_t) p.x, (int32_t) p.y, (int32_t) p.x, (int32_t) p.y };
+    if (*any) area_join(a, &q);
+    else *a = q;
+    *any = true;
+}
+
+/* Whether q lies on the line through a and b. */
+static bool line_on(lv_point_precise_t a, lv_point_precise_t b, lv_point_precise_t q)
+{
+    return (double) (b.x - a.x) * (double) (q.y - a.y) == (double) (b.y - a.y) * (double) (q.x - a.x);
+}
+
+/* Whether edge i-j moved; for a fill, along its own line sweeps nothing. */
+static bool line_edge_moved(const line_draw_t *ld, const line_was_t *w, uint8_t i, uint8_t j, bool fill)
+{
+    if (!memcmp(&w->pt[i], &ld->pt[i], sizeof ld->pt[i]) && !memcmp(&w->pt[j], &ld->pt[j], sizeof ld->pt[j])) return false;
+    return !fill || !line_on(w->pt[i], w->pt[j], ld->pt[i]) || !line_on(w->pt[i], w->pt[j], ld->pt[j]);
+}
+
+/* The edges whose ends moved, old and new. A fill's winding changes only inside the quads an edge sweeps (old edge,
+ * new edge), and a quad on one line sweeps nothing; a stroke's segment changes inside its old and new box. */
+/* @cost O(pts) per call; pts <= 32 */
+static bool line_moved_box(const line_draw_t *ld, const line_was_t *w, lv_area_t *a)
+{
+    if (w->n != ld->n || ld->n < 2 || ld->flow_active) return false;
+    uint8_t n = ld->n, edges = ld->paired ? n / 2 : ld->closed ? n : n - 1;
+    bool any = false, fill = ld->closed && !ld->stroke;
+    for (uint8_t e = 0; e < edges; e++) {
+        uint8_t i = ld->paired ? 2 * e : e, j = ld->paired ? 2 * e + 1 : (e + 1) % n;
+        if (!line_edge_moved(ld, w, i, j, fill)) continue;
+        line_box_add(a, &any, w->pt[i]);
+        line_box_add(a, &any, w->pt[j]);
+        line_box_add(a, &any, ld->pt[i]);
+        line_box_add(a, &any, ld->pt[j]);
+    }
+    return any || fill;   /* a fill whose every quad is flat: nothing of it moved */
+}
+
+/* `was`: the points before the move; the new box alone leaves old pixels. @req UI-49 @req UI-92 */
 /* @cost O(pts) per frame; pts <= 32 */
-static void line_repaint(line_draw_t *ld, const lv_area_t *was, bool moved_pts, int *moved)
+static void line_repaint(line_draw_t *ld, const line_was_t *was, bool moved_pts, int *moved)
 {
     if (!moved_pts) return;
     if (moved) (*moved)++;
     cache_touch(ld->self);   /* invalidated on the screen below, so a surface holding it hears it here */
-    lv_area_t box, a = line_bounds(ld);
-    lv_obj_get_coords(ld->self, &box);
-    area_join(&a, was);
-    line_paint_box(ld, &box, &a);
-    if (!lv_obj_area_is_visible(ld->self, &a)) return;
-    if (s_line_dirty_any) {
-        area_join(&s_line_dirty, &a);
-        return;
+    lv_area_t box, a = { 0, 0, -1, -1 };
+    bool narrow = line_moved_box(ld, was, &a);
+    if (narrow && a.x2 < a.x1) return;
+    if (!narrow) {
+        a = line_bounds(ld);
+        area_join(&a, &was->bounds);
     }
-    lv_obj_invalidate_area(lv_screen_active(), &a);
-    s_line_dirty = a;
-    s_line_dirty_any = true;
+    lv_obj_get_coords(ld->self, &box);
+    line_paint_box(ld, &box, &a, narrow && ld->closed && !ld->stroke);
+    if (!lv_obj_area_is_visible(ld->self, &a)) return;
+    /* Marked now as well, so a patch's own refresh draws it before the frame hook flushes the list. */
+    if (!s_n_line_dirty) lv_obj_invalidate_area(lv_screen_active(), &a);
+    line_dirty_add(&a);
 }
 
 /* Once per frame, before LVGL reads its invalid areas: routes that moved are
@@ -124,7 +204,8 @@ static void line_pt_expr_anim_exec_cb(void *var, int32_t v)
     (void) v;
     line_draw_t *ld = (line_draw_t *) var;
     line_layout(ld);
-    lv_area_t was = line_bounds(ld);
+    line_was_t was;
+    line_was_take(ld, &was);
     line_repaint(ld, &was, line_pt_expr_apply(ld, ld->lay_w, ld->lay_h, lv_tick_get(),
                                               line_pt_expr_tick_lookup, ld), NULL);
 }

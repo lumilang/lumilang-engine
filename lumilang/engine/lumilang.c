@@ -620,7 +620,8 @@ static void patch_line_points_expr(lumip_entry_t *e, ctx_t *c, int *moved)
     /* The pass shares one ctx_t: put this line's own repeat instance in it. */
     repeat_scope_t rs = { lumiv_ok(ld->repeat_binding), ld->repeat_i, 0, ld->repeat_binding };
     repeat_scope_swap(c, &rs);
-    lv_area_t was = line_bounds(ld);
+    line_was_t was;
+    line_was_take(ld, &was);
     bool moved_pts = line_pt_expr_apply(ld, ld->lay_w, ld->lay_h, lv_tick_get(),
                                         ctx_expr_lookup, (void *) c);
     repeat_scope_swap(c, &rs);
@@ -742,7 +743,8 @@ static void patch_line_rotate(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *
     if (rot == ld->rot) return;
     ld->rot = rot;
     line_layout(ld);
-    lv_area_t was = line_bounds(ld);
+    line_was_t was;
+    line_was_take(ld, &was);
     line_repaint(ld, &was, line_project(ld, ld->lay_w, ld->lay_h), moved);
 }
 

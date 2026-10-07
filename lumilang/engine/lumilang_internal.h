@@ -424,7 +424,8 @@ static int32_t repeat_total_of(const ctx_t *c);
 /* A `repeat` instance's identity, swapped into a patch pass's shared ctx_t and back. */
 typedef struct { bool in; int32_t i, total; lumiv_t binding; } repeat_scope_t;
 
-static inline void repeat_scope_swap(ctx_t *c, repeat_scope_t *s)
+/* Out of line: inlined into build() it holds a second instance on every level of the build recursion (tools/stackbound.json). */
+__attribute__((noinline)) static void repeat_scope_swap(ctx_t *c, repeat_scope_t *s)
 {
     repeat_scope_t was = { c->in_repeat, c->repeat_i, c->repeat_total, c->repeat_binding };
     c->in_repeat = s->in;

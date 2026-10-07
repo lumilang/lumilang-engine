@@ -451,7 +451,8 @@ static bool look_put_own(look_node_t *n, uint8_t lp, lv_style_value_t v, bool se
         int moved = 0;
         n->shape->spin = (float) v.num / 10.0f;
         line_layout(n->shape);
-        lv_area_t was = line_bounds(n->shape);
+        line_was_t was;
+        line_was_take(n->shape, &was);
         line_repaint(n->shape, &was, line_project(n->shape, n->shape->lay_w, n->shape->lay_h), &moved);
         return true;
     }

@@ -367,7 +367,7 @@ static void shape_bounds(shape_t *sh)
     sh->drawn = sh->box;
     if (!sh->ld) return;
     sh->drawn = line_bounds(sh->ld);
-    line_paint_box(sh->ld, &sh->box, &sh->drawn);
+    line_paint_box(sh->ld, &sh->box, &sh->drawn, false);
 }
 
 /* A static shape as a shape_t over a line_draw_t, for one layout or draw: `one` and `b` are the caller's. */
