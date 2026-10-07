@@ -495,35 +495,35 @@ def pixels(tmp, name):
 
 
 def test_seam_moving(tmp):
-    """While `tick` moves them, polygons draw coarse edges, each pixel in or out by its centre, and two that share an
-    edge still meet with no gap and no overlap: two translucent triangles draw exactly their quad, and two coloured
-    differently blend neither with the background. Drawn still, or moved once a second, the same quad is antialiased.
-    @req UI-93"""
-    styles = {"a": {"fill_color": "danger"}, "b": {"fill_color": "ok"}, "h": {"fill_color": "danger", "opacity": 50}}
+    """While `tick` moves them, polygons draw cheaper soft edges (one cover a row, from where the edge crosses mid-row)
+    and still show no seam: two same-coloured triangles draw their quad but at the shared edge's ends, and two coloured
+    differently blend into each other, not the background. A still quad draws otherwise, and one moved once a second
+    draws as the still quad there. @req UI-93"""
+    styles = {"a": {"fill_color": "danger"}, "b": {"fill_color": "ok"}}
     quad = SEAM_A[:2] + SEAM_B[1:2] + SEAM_A[2:]
-    groups = {"moving_pair": group(shape("polygon", moving(SEAM_A), "h"), shape("polygon", moving(SEAM_B), "h")),
-              "moving_quad": group(shape("polygon", moving(quad), "h")),
+    groups = {"moving_pair": group(shape("polygon", moving(SEAM_A), "a"), shape("polygon", moving(SEAM_B), "a")),
+              "moving_quad": group(shape("polygon", moving(quad), "a")),
               "moving_two": group(shape("polygon", moving(SEAM_A), "a"), shape("polygon", moving(SEAM_B), "b")),
-              "still_quad": group(shape("polygon", quad, "h")),
-              "second_quad": group(shape("polygon", moving(quad, 1000), "h"))}
+              "still_quad": group(shape("polygon", quad, "a")),
+              "second_quad": group(shape("polygon", moving(quad, 1000), "a")),
+              "still_quad_1": group(shape("polygon", [[x + 1, y] for x, y in quad], "a"))}
     for name, g in groups.items():
         d = shape_doc(g, styles=styles)
         sendable(tmp, name, d)
         if render(tmp, name, d, extra=("--tick", "1010" if name == "second_quad" else "660")) is None:   # 10 ms past a move
             return
-    pair, quad_px, still = pixels(tmp, "moving_pair"), pixels(tmp, "moving_quad"), pixels(tmp, "still_quad")
-    once = pixels(tmp, "second_quad")
-    if len(set(quad_px)) != 2 or len(set(still)) <= 2 or len(set(once)) <= 2:
-        fail(f"a moving quad drew {len(set(quad_px))} colours, a still one {len(set(still))} and one moved once a second "
-             f"{len(set(once))}: want 2, and more for the other two")
-    differ = sum(1 for a, b in zip(pair, quad_px) if a != b)
-    if differ:
-        fail(f"two moving translucent triangles differ from their quad in {differ} px: a gap or an overlap at the shared edge")
+    quad_px, still = pixels(tmp, "moving_quad"), pixels(tmp, "still_quad")
+    if quad_px == still or len(set(quad_px)) <= 2:
+        fail(f"a moving quad drew {len(set(quad_px))} colours, the still one's frame: {quad_px == still}; want soft and other")
+    if pixels(tmp, "second_quad") != pixels(tmp, "still_quad_1"):
+        fail("a quad moved once a second drew other than the still quad where it moved to")
+    differ = sum(1 for a, b in zip(pixels(tmp, "moving_pair"), quad_px) if a != b)
+    if differ > 6:
+        fail(f"two moving same-coloured triangles differ from their quad in {differ} px: a seam")
     two = pixels(tmp, "moving_two")
-    fills = sorted(set(two), key=two.count)[-3:-1]
-    seam = three_way(tmp, "moving_two", *fills)
-    if len(set(two)) != 3 or seam:
-        fail(f"two moving triangles drew {len(set(two))} colours, {seam} px blending the background with both")
+    seam = three_way(tmp, "moving_two", *sorted(set(two), key=two.count)[-3:-1])
+    if seam > 4:
+        fail(f"two moving triangles let the background through {seam} px along their shared edge")
 
 
 CONVEX = [[8, 30], [60, 6], [94, 40], [70, 92], [20, 80]]

@@ -586,7 +586,7 @@ static void dirty_flush(const shapes_t *g, const shapes_dirty_t *d)
 
 /* ------------------------------------------------------------ in motion --- */
 
-/* A shape a finger or `tick` moves again within LUMILANG_SHAPES_REST ms draws coarse edges (s_rast_coarse); a first move or
+/* A shape a finger or `tick` moves again within LUMILANG_SHAPES_REST ms draws cheaper soft edges (s_rast_coarse); a first move or
  * any other draws it whole at full quality, and a group LUMILANG_SHAPES_REST ms without a move repaints what is still coarse.
  * An ease is left out: its few frames saved less than that repaint cost (instrument_attitude +4.7 % host Ir). @req UI-93 */
 #define LUMILANG_SHAPES_REST 50u   /* a frame and a half: a finger pausing between two moves stays coarse */

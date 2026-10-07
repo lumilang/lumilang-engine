@@ -25,7 +25,7 @@ typedef struct {
 enum {
     RAST_SOFT,
     RAST_SNAP,     /* drawn hard and outward: a later polygon shares it and blends over it */
-    RAST_COARSE,   /* in motion: a pixel is in or out by its centre, so two polygons sharing it still meet */
+    RAST_COARSE,   /* in motion: each row's cover from where the line crosses mid-row, over that cell and the next */
 };
 
 typedef struct {
@@ -453,16 +453,26 @@ static int32_t rast_walk(rast_row_t *r, const rast_target_t *t, int32_t y, int32
 
 /* Row y of a convex outline: the entering run, the inside at one coverage, the leaving run, and a sum the clip cut
  * open to its end; runs that meet (a row through a vertex) are read as one. */
-/* @cost O(w) per row; w <= 800 px */
+/* @cost O(w) per row; w <= 800 px; bounded: the coarse path spans at most two leaving cells, one pixel each */
 static void rast_flush_runs(rast_row_t *r, const rast_target_t *t, int32_t y)
 {
     int32_t n = r->hi - r->lo + 1, la = r->run[0][0], lb = r->run[0][1], ra = r->run[1][0], rb = r->run[1][1], sum;
-    if (r->coarse && la == lb && ra == rb && lb < ra) {   /* a cell each side: the first joins the inside's span */
-        int32_t in = r->acc[la], from = LV_MAX(la, 1);
-        sum = in + r->acc[ra];
-        r->acc[la] = r->acc[ra] = 0;
-        rast_span(t, r->lo + from - 1, y, ra - from, rast_opa(in));
-        rast_span(t, r->lo + ra - 1, y, 1, rast_opa(sum));
+    if (r->coarse && lb >= 0 && rb >= 0 && lb - la <= 1 && rb - ra <= 1 && lb < ra) {   /* two cells a side at most: no walk */
+        int32_t *acc = r->acc, from = LV_MAX(la, 1);
+        sum = acc[la];
+        acc[la] = 0;
+        if (lb > la) {
+            if (la) rast_span(t, r->lo + la - 1, y, 1, rast_opa(sum));
+            sum += acc[lb];
+            acc[lb] = 0;
+            from = lb;
+        }
+        rast_span(t, r->lo + from - 1, y, ra - from, rast_opa(sum));
+        for (int32_t j = ra; j <= rb; j++) {
+            sum += acc[j];
+            acc[j] = 0;
+            rast_span(t, r->lo + j - 1, y, 1, rast_opa(sum));
+        }
     } else if (lb >= 0 && rb >= 0 && lb < ra) {
         sum = rast_walk(r, t, y, la, lb, 0);
         rast_span(t, r->lo + lb, y, ra - lb - 1, rast_opa(sum));
@@ -474,8 +484,8 @@ static void rast_flush_runs(rast_row_t *r, const rast_target_t *t, int32_t y)
     if (sum) rast_span(t, r->lo + end - 1, y, n + 1 - end, rast_opa(sum));
 }
 
-/* Edge `k`'s share of row `y`: soft, hard at its outer pixel boundary (RAST_SNAP), or whole in the first cell whose
- * centre it passes mid-row (RAST_COARSE). */
+/* Edge `k`'s share of row `y`: soft, hard at its outer pixel boundary (RAST_SNAP), or split by where it crosses
+ * mid-row over that cell and the next, its slope ignored (RAST_COARSE: soft on steep edges, stepped on shallow ones). */
 /* @cost O(w) per edge row; w <= 800 px */
 static void rast_edge_at(rast_row_t *r, rast_edge_t *k, int32_t y, int8_t in)
 {
@@ -483,12 +493,14 @@ static void rast_edge_at(rast_row_t *r, rast_edge_t *k, int32_t y, int8_t in)
     int32_t xt = k->x, xb = rast_edge_step(k);
     if (ya == k->y0) xt = k->x0;
     if (yb == k->y1) xb = k->x1;
-    int32_t h = yb - ya, *run = r->runs ? r->run[k->d != in] : NULL, mid = top + RAST_PX / 2;
+    int32_t h = yb - ya, *run = r->runs ? r->run[k->d != in] : NULL;
     if (!k->kind && r->open) rast_edge_row_open(r, xt, xb, k->d, h, run);
     else if (!k->kind && run) rast_edge_row_runs(r, xt, xb, k->d, h, run);
     else if (!k->kind) rast_edge_row(r, xt, xb, k->d, h);
     else if (k->kind == RAST_COARSE) {
-        if (mid >= k->y0 && mid < k->y1) rast_put_in(r, (((xt + xb) >> 1) + RAST_PX / 2 - 1) >> RAST_FX, k->d * RAST_ONE, run);
+        int32_t xm = (xt + xb) >> 1, c = xm >> RAST_FX, v = k->d * (RAST_PX - (xm & (RAST_PX - 1))) * h;
+        rast_put_in(r, c, v, run);
+        rast_put_in(r, c + 1, k->d * (RAST_ONE / RAST_PX) * h - v, run);
     }
     else if (k->d == in) rast_put_in(r, LV_MIN(xt, xb) >> RAST_FX, k->d * (RAST_ONE / RAST_PX) * h, run);
     else rast_put_in(r, (LV_MAX(xt, xb) + RAST_PX - 1) >> RAST_FX, k->d * (RAST_ONE / RAST_PX) * h, run);
