@@ -33,7 +33,7 @@ static uint32_t s_slot_ids;
 /* No node draws it any more: freed now, or by the fetch writing into it when that ends. UI task. */
 static void image_block_release(image_block_t *blk)
 {
-    lv_image_cache_drop(&blk->dsc);
+    image_dropped(&blk->dsc);
     if (!(atomic_fetch_or(&blk->lent, IMAGE_ORPHAN) & IMAGE_LENT)) free(blk);
 }
 
@@ -342,7 +342,7 @@ static bool image_put_in_place(image_slot_t *s, image_block_t *blk, size_t bytes
     if (!image_block_return(blk)) return false;
     lv_image_header_t h = header_of(blk->px);
     bool same = !memcmp(&h, &blk->dsc.header, sizeof h) && bytes == IMAGE_HEADER + blk->dsc.data_size;
-    lv_image_cache_drop(&blk->dsc);
+    image_dropped(&blk->dsc);
     if (same) lv_obj_invalidate(s->obj);
     else image_attach(s->obj, NULL, blk, NULL, lumiv_none());
     return same;

@@ -39,7 +39,7 @@ static size_t ram_icon_free(ram_icon_t *e)
     ram_icon_t **at = &s_ram_icons;
     while (*at != e) at = &(*at)->next;
     *at = e->next;
-    if (e->whole) lv_image_cache_drop(&e->dsc);
+    if (e->whole) image_dropped(&e->dsc);
     size_t bytes = sizeof *e + e->len + e->key_len;
     free(e);
     return bytes;

@@ -356,13 +356,89 @@ static void surf_add(lv_obj_t *o)
     lv_obj_add_event_cb(o, surf_deleted, LV_EVENT_DELETE, s);
     surf_hooks();
 }
+/* ---------------------------------------------------- kept masks --- */
+
+/* A scaled A8 picture's transformed mask, made once and blended from then on: a glow's every repaint was a transform. */
+typedef struct kept_s {
+    struct kept_s *next;
+    const void *src;              /* the picture's pixels, which image_dropped() forgets it by */
+    int32_t w, h;
+    lv_point_t pivot;
+    uint16_t sx, sy;
+    bool aa;
+    lv_area_t rel;                /* the mask, from the picture's top left */
+    size_t bytes;
+    uint8_t px[];
+} kept_t;
+static kept_t *s_kept;
+uint32_t lumilang_kept_masks;   /* test-only: masks made */
+extern const uint8_t *(*lv_draw_sw_mask_hook)(const lv_draw_image_dsc_t *dsc, const lv_area_t *img_coords,
+                                               const void *src, int32_t src_stride, lv_area_t *mask_area);   /* patches/lvgl/0005 */
+
+/* The masks of `src` let go; NULL: every one. */
+/* @cost O(masks) per call; masks = kept masks, one per scaled picture and size */
+static void kept_drop(const void *src)
+{
+    for (kept_t **p = &s_kept; *p;) {
+        kept_t *k = *p;
+        if (src && k->src != src) {
+            p = &k->next;
+            continue;
+        }
+        *p = k->next;
+        s_cache_bytes -= k->bytes;
+        free(k);
+    }
+}
+
+/* The mask lv_draw_sw_transform() makes of `src` scaled by `d`, kept in PSRAM under the cache's cap; NULL transforms as
+ * ever. The transform is exact whatever part it renders, so the mask holds what each repaint would compute. @req UI-94 */
+/* @cost O(masks + w x h) per draw; the w x h transform once per picture and scale, then the lookup */
+static const uint8_t *kept_mask(const lv_draw_image_dsc_t *d, const lv_area_t *img, const void *src, int32_t stride,
+                                lv_area_t *out)
+{
+    if (d->rotation || s_surf_filling) return NULL;   /* a surface's copy holds it already */
+    int32_t w = lv_area_get_width(img), h = lv_area_get_height(img);
+    kept_t *k = s_kept;
+    while (k && !(k->src == src && k->w == w && k->h == h && k->sx == d->scale_x && k->sy == d->scale_y
+                  && k->pivot.x == d->pivot.x && k->pivot.y == d->pivot.y && k->aa == (bool) d->antialias)) k = k->next;
+    if (!k) {
+        lv_area_t rel;
+        lv_image_buf_get_transformed_area(&rel, w, h, 0, d->scale_x, d->scale_y, &d->pivot);
+        size_t n = sizeof *k + (size_t) lv_area_get_width(&rel) * (size_t) lv_area_get_height(&rel);
+        if (!(k = cache_mem(n))) return NULL;
+        *k = (kept_t) { .next = s_kept, .src = src, .w = w, .h = h, .pivot = d->pivot, .sx = (uint16_t) d->scale_x,
+                        .sy = (uint16_t) d->scale_y, .aa = d->antialias, .rel = rel, .bytes = n };
+        lv_draw_sw_transform(&rel, src, w, h, stride, d, NULL, LV_COLOR_FORMAT_A8, k->px);
+        s_kept = k;
+        lumilang_kept_masks++;
+    }
+    *out = k->rel;
+    lv_area_move(out, img->x1, img->y1);
+    return k->px;
+}
+
+/* A picture's pixels about to go or change: LVGL's cache and the masks kept of them forget them. */
+static void image_dropped(const lv_image_dsc_t *dsc)
+{
+    lv_image_cache_drop(dsc);
+    kept_drop(dsc->data);
+}
+
 size_t lumilang_cache_debug_bytes(void) { return s_cache_bytes; }
 #else
+static void image_dropped(const lv_image_dsc_t *dsc) { lv_image_cache_drop(dsc); }
 size_t lumilang_cache_debug_bytes(void) { return 0; }
 static void cache_touch(const lv_obj_t *o) { (void) o; }
 static void surf_add(lv_obj_t *o) { (void) o; }
 static uint32_t s_refr;
 #endif
 
-/* At LV_EVENT_REFR_START. */
-static void cache_refresh_start(void) { s_refr++; }
+/* At LV_EVENT_REFR_START; the kept masks answer every scaled A8 picture drawn. */
+static void cache_refresh_start(void)
+{
+    s_refr++;
+#ifndef LUMILANG_LVGL_MOCK
+    lv_draw_sw_mask_hook = kept_mask;
+#endif
+}
