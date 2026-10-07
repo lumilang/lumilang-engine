@@ -18,6 +18,7 @@ typedef struct expr_pool_entry_s {
 /* Two tables of mask + 1 buckets each, about two entries a bucket; freed when the last entry goes. */
 static struct { expr_pool_entry_t **same, **at; uint32_t mask, n; } s_pool;
 static uint32_t s_pool_probes;   /* test-only: entries a lookup compared, lumilang_expr_pool_debug_probes() */
+static uint8_t s_pool_hold;      /* > 0: an entry released to 0 stays, for the build under way to take again */
 
 static uint32_t pool_mix(uint32_t h, uint32_t v) { return (h ^ v) * 16777619u; }
 
@@ -110,16 +111,23 @@ static expr_pool_entry_t *expr_pool_find_same(const lumiexpr_t *x)
     return NULL;
 }
 
-/* Intern the compile of `desugared`, the text at pool offset `off` of the parse `serial`. A hit bumps refcount, a
- * miss inserts at refcount 1; every successful call hands the caller exactly one reference, released by
- * `expr_pool_release()`. NULL on a compile error or no memory, `*err_out` saying which. Serial 0: no text key. */
+/* The entry the text at pool offset `off` of the parse `serial` last interned, one more reference taken; NULL when none. */
+/* @cost O(1) per call; bounded: one hash bucket */
+static expr_pool_entry_t *expr_pool_hit(uint32_t serial, uint16_t off)
+{
+    for (expr_pool_entry_t *e = serial && s_pool.at ? *at_bucket(serial, off) : NULL; e; e = e->next_at, s_pool_probes++)
+        if (e->serial == serial && e->off == off && e->refcount < UINT16_MAX) { e->refcount++; return e; }
+    return NULL;
+}
+
+/* Intern the compile of `desugared`, the text at pool offset `off` of the parse `serial`, after expr_pool_hit() missed.
+ * An equal compile bumps refcount, a new one inserts at refcount 1; every successful call hands the caller exactly one
+ * reference, released by `expr_pool_release()`. NULL on a compile error or no memory, `*err_out` saying which. Serial 0: no text key. */
 /* @cost O(1) per intern; bounded: one hash bucket (#1687) */
 static expr_pool_entry_t *expr_pool_intern(uint32_t serial, uint16_t off, const char *desugared, unsigned desugared_len,
                                            lumiexpr_err_t *err_out)
 {
     if (err_out) *err_out = LUMIEXPR_OK;
-    for (expr_pool_entry_t *e = serial && s_pool.at ? *at_bucket(serial, off) : NULL; e; e = e->next_at, s_pool_probes++)
-        if (e->serial == serial && e->off == off && e->refcount < UINT16_MAX) { e->refcount++; return e; }
     lumiexpr_t x;
     lumiexpr_err_t err = lumiexpr_compile(desugared, desugared_len, &x);
     if (err_out) *err_out = err;
@@ -151,21 +159,49 @@ static expr_pool_entry_t *expr_pool_intern(uint32_t serial, uint16_t off, const 
     return e;
 }
 
-/* Drops one reference; frees the entry (unlinking it first) at zero. A
+/* `e`, already out of its `same` bucket, out of `at` and freed; the tables too with the last entry. */
+/* @cost O(1) per release; bounded: one hash bucket and one compile's arrays */
+static void pool_free(expr_pool_entry_t *e)
+{
+    at_unlink(e);
+    lumiexpr_free(&e->expr);
+    free(e);
+    if (!--s_pool.n) pool_drop();
+}
+
+/* Drops one reference; frees the entry at zero unless a hold keeps it. A
  * NULL entry is a no-op, matching lumiexpr_free()'s own "safe on nothing"
  * contract. */
 /* @cost O(1) per release; bounded: one hash bucket */
 static void expr_pool_release(expr_pool_entry_t *e)
 {
     if (!e) return;
-    if (--e->refcount > 0) return;
+    if (--e->refcount > 0 || s_pool_hold) return;
     for (expr_pool_entry_t **at = &s_pool.same[same_hash(&e->expr) & s_pool.mask]; *at; at = &(*at)->next) {
         if (*at != e) continue;
         *at = e->next;
         break;
     }
-    at_unlink(e);
-    lumiexpr_free(&e->expr);
-    free(e);
-    if (!--s_pool.n) pool_drop();
+    pool_free(e);
+}
+
+/* A build, or a gate's teardown and build, takes again what it lets go of without a compile (a point is classified,
+ * then seeded; a quarter's corners are the next quarter's): released entries stay until the outer unhold. */
+static void expr_pool_hold(void) { s_pool_hold++; }
+
+/* @cost O(exprs) per build; exprs = pool entries (turntable 1033), once a build or gate flip; bounded: pool_free is O(1) */
+static __attribute__((noinline)) void expr_pool_unhold(void)
+{
+    if (--s_pool_hold) return;
+    for (uint32_t b = 0; s_pool.same && b <= s_pool.mask; b++) {
+        for (expr_pool_entry_t **p = &s_pool.same[b]; s_pool.same && *p;) {
+            expr_pool_entry_t *e = *p;
+            if (e->refcount) {
+                p = &e->next;
+                continue;
+            }
+            *p = e->next;
+            pool_free(e);
+        }
+    }
 }

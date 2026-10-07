@@ -617,7 +617,7 @@ static bool line_pt_expr_refuse(ctx_t *c, bool report, const char *why)
  * plain literal or a malformed object - `*out` uninitialized, the same
  * fall-back-to-0 cue a non-numeric literal already has. A compile (or
  * desugar-overflow) failure is reported unless `report` is false
- * (build_line_points() compiles twice; only the second pass's failure
+ * (build_line_points() looks each up twice; only the second pass's failure
  * counts). @req UI-43 */
 /* @cost O(len) per coordinate; len <= 200 */
 static expr_pool_entry_t *line_pt_coord_expr(ctx_t *c, lumiv_t coord, bool report)
@@ -625,9 +625,13 @@ static expr_pool_entry_t *line_pt_coord_expr(ctx_t *c, lumiv_t coord, bool repor
     if (!lumiv_is_obj(coord)) return NULL;
     lumiv_t e = lumiv_get(coord, LUMIK_EXPR);
     if (!lumiv_is_str(e)) return NULL;
+    bool pooled = (luminode_meta(e.d, e.h) & LUMINODE_TYPE_MASK) == LUMIN_STRING;   /* its payload a pool offset: the key */
+    uint32_t serial = pooled ? e.d->serial : 0;
+    uint16_t off = pooled ? luminode_at(e.d, e.h)->pl : 0;
+    expr_pool_entry_t *entry = expr_pool_hit(serial, off);
+    if (entry) return entry;
     unsigned len = 0;
     const char *src = lumiv_span(e, &len);
-    expr_pool_entry_t *entry;
     /* 4x the source: the most a suffix grows is "1%" to "(1*pct)", 3.5x. Heap, not stack, and only as
      * much as this expression needs: this runs at the bottom of a deep build (DEV-21). */
     unsigned cap = 4u * len + 1u;
@@ -642,8 +646,7 @@ static expr_pool_entry_t *line_pt_coord_expr(ctx_t *c, lumiv_t coord, bool repor
         return NULL;
     }
     lumiexpr_err_t err;
-    bool pooled = (luminode_meta(e.d, e.h) & LUMINODE_TYPE_MASK) == LUMIN_STRING;   /* its payload a pool offset: the key */
-    entry = expr_pool_intern(pooled ? e.d->serial : 0, pooled ? luminode_at(e.d, e.h)->pl : 0, buf, (unsigned) strlen(buf), &err);
+    entry = expr_pool_intern(serial, off, buf, (unsigned) strlen(buf), &err);
     free(buf);
     if (!entry) {
         line_pt_expr_refuse(c, report, lumiexpr_strerror(err));
@@ -675,13 +678,7 @@ static uint8_t line_pt_note_dynamic(const lumiexpr_t *e, bool *any_tick, uint8_t
 static uint8_t line_pt_classify_repeat_axis(ctx_t *c, lumiv_t rep, int key, bool *any_tick,
                                             uint8_t n_dyn)
 {
-    /* A pool HIT (another widget's SEED pass already persisted this
-     * source) costs a linear scan, no compile. A MISS still compiles: this
-     * call's own intern()+release() drops the entry back to 0 right away,
-     * so a formula's own first widget still pays two compiles (classify,
-     * then seed) - unchanged from before this PR. The saving is real but
-     * is only across repeated formulas (the 2nd+ widget naming one).
-     * @req UI-44 */
+    /* Released at once: the build's pool hold keeps the compile for the seed pass. @req UI-44 */
     expr_pool_entry_t *entry = line_pt_coord_expr(c, lumiv_get(rep, key), false);
     if (!entry) return n_dyn;
     if (line_pt_coord_dynamic(&entry->expr)) n_dyn = line_pt_note_dynamic(&entry->expr, any_tick, n_dyn);

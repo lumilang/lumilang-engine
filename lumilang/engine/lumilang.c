@@ -486,7 +486,9 @@ static esp_err_t build_screen_reads(lv_obj_t *scr, const parsed_t *p, lumilang_r
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree */
 static esp_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_report_t *report)
 {
+    expr_pool_hold();
     esp_err_t err = build_screen_reads(scr, p, report);
+    expr_pool_unhold();
     luminode_names_release();
     return err;
 }
@@ -1132,10 +1134,12 @@ static bool gate_flip(lumip_entry_t *t, int i, lumiv_t state, int *moved)
     bool up = g->bits & GATE_UP;
     if (s_rt || (up ? held_within(g->obj, lv_indev_get_active_obj()) : !gate_fits(g))) return false;
     int was = g->nodes, nodes = 0;
+    expr_pool_hold();   /* what the old subtree compiled, the new one takes again */
     int32_t at = gate_unbuild(t, i, g);
     lv_obj_t *o = NULL;
     lumip_entry_t anchor;
     int st = gate_build(g, state, &o, &anchor, &nodes);
+    expr_pool_unhold();
     if (st == GB_FAIL) {
         s_lumip_describes_screen = false;   /* the glass lacks what `g` held: the next change rebuilds */
         s_n_keep = 0;
@@ -1640,8 +1644,10 @@ esp_err_t lumilang_patch_state(const char *state_json, lumilang_report_t *report
     if (nomem) return ESP_ERR_NO_MEM;   /* before the screen up is touched */
     local_on_server(st);
     lv_obj_t *scr = fresh_screen(old);
+    expr_pool_hold();   /* the same document: what the old screen compiled, the new one takes again */
     swap_out(scr, old);
     esp_err_t err = build_screen(scr, &q, report);
+    expr_pool_unhold();
     if (err != ESP_OK) {
         luminode_free(st);
         restore_screen(scr, err);
@@ -1667,8 +1673,10 @@ static void local_rebuild(void *unused)
     lumilang_report_t report = {0};
     parsed_t q = retained_parsed();
     lv_obj_t *scr = fresh_screen(old);
+    expr_pool_hold();   /* the same document: what the old screen compiled, the new one takes again */
     swap_out(scr, old);
     esp_err_t err = build_screen(scr, &q, &report);
+    expr_pool_unhold();
     if (err != ESP_OK) {
         restore_screen(scr, err);
         return;

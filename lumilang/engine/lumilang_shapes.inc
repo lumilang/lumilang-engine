@@ -1621,8 +1621,8 @@ static bool subtree_reads_tick(lumiv_t v)
     if (lumiv_is_str(e)) {
         unsigned len = 0;
         const char *s = lumiv_span(e, &len);
-        for (unsigned i = 0; i < len; i++) {
-            if (!lumiexpr_is_alpha(s[i]) || (i && (lumiexpr_is_alnum(s[i - 1]) || s[i - 1] == '.'))) continue;
+        for (unsigned i = 0; i < len; i++) {   /* only a name's first letter can start one of the three */
+            if ((s[i] != 't' && s[i] != 'p' && s[i] != 'g') || (i && (lumiexpr_is_alnum(s[i - 1]) || s[i - 1] == '.'))) continue;
             unsigned n = (unsigned) (lumiexpr_name_end(s + i, s + len) - (s + i));
             if ((n == 4 && !memcmp(s + i, "tick", 4)) || (n == 8 && (!memcmp(s + i, "progress", 8) || !memcmp(s + i, "g.uptime", 8))))
                 return true;
