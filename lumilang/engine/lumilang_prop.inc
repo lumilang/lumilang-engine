@@ -422,7 +422,7 @@ typedef enum {
     LUMIP_VERB,        /* structural: a bound `emit` must resolve to the same verb, @req UI-57 */
     LUMIP_COND,        /* structural: this must resolve the same way again      */
     LUMIP_SHAPES,      /* a `shapes` group, updated as one, @req UI-59          */
-    LUMIP_IMAGE,       /* an image's bound `src`; anim_target holds `alt`, @req UI-60 */
+    LUMIP_IMAGE,       /* an image's bound `src`; anim_target holds `alt`, or in a repeat its instance and `alt` rides on the widget (alt_carrier), @req UI-60 */
     LUMIP_TINT,        /* an image's bound or conditional `tint`, @req UI-60 */
     LUMIP_PICK,        /* a label's `text` or an image's `src` a condition picks, faded in place, @req UI-66 */
     LUMIP_REPAINT,     /* a node's paint-only class pick, painted again in place; binding: the node, anim_target: its picks, @req UI-92 */
@@ -685,7 +685,7 @@ static bool lumip_kind_in_scope(lumip_kind_t k)
 static bool lumip_kind_scoped(lumip_kind_t k)
 {
     return k == LUMIP_TEXT || k == LUMIP_TEXT_SUB || k == LUMIP_DISABLED || k == LUMIP_CHECKED
-        || k == LUMIP_COND || k == LUMIP_VERB || k == LUMIP_TINT || k == LUMIP_PICK;
+        || k == LUMIP_COND || k == LUMIP_VERB || k == LUMIP_TINT || k == LUMIP_PICK || k == LUMIP_IMAGE;
 }
 
 /* The gate block being recorded into (gate_swap()): its `n` holds the capacity, its scopes follow it. Blocks are

@@ -435,6 +435,9 @@ static bool image_tint(ctx_t *c, lv_obj_t *o, lumiv_t node)
 #define PIC_SIDE(pic, f) (int32_t) (pic)->header.f
 #endif
 
+/* A repeat's bound image: its `alt` handle, its entry's anim_target being its instance. @req UI-60 */
+static void alt_carrier(lv_event_t *e) { (void) e; }
+
 static void image_build(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t wv, lumiv_t hv, int32_t *w, int32_t *h)
 {
     lumiv_t altv = P(c, node, LUMIK_ALT), src = P(c, node, LUMIK_SRC);
@@ -452,7 +455,8 @@ static void image_build(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t wv, lumiv_t
     size_default(wv, hv, LUMILANG_PX(pic ? PIC_SIDE(pic, w) : IMAGE_SIDE),
                  LUMILANG_PX(pic ? PIC_SIDE(pic, h) : IMAGE_SIDE), w, h);
     lumip_entry_t *e = !picked && state_binding(src) ? lumip_add(c, o, src, LUMIP_IMAGE, false) : NULL;
-    if (e) e->anim_target = altv.h;
+    if (e && !repeat_bound(c, src)) e->anim_target = altv.h;
+    else if (e) lv_obj_add_event_cb(o, alt_carrier, LV_EVENT_DELETE, (void *) (uintptr_t) altv.h);   /* anim_target: its instance */
 }
 
 /* 1 if the picture changed. */

@@ -735,13 +735,22 @@ static void patch_at(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
 /* @cost O(keys) per entry; bounded: a node's keys and its looks */
 static void patch_picture(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
 {
-    if (e->kind == LUMIP_IMAGE) {
+    lv_event_dsc_t *in_rep = e->kind == LUMIP_IMAGE ? event_dsc_of(e->obj, alt_carrier) : NULL;
+    if (e->kind == LUMIP_IMAGE && !in_rep) {
         lumiv_t src = image_src(c, binding), alt = lumiv_at_scope(s_doc_owned, (uint16_t) e->anim_target, lumip_scope_of(e));
         if (trig_swap_image(e->obj, src)) (*moved)++;   /* @req UI-66: a fade-through, retargeted */
         else *moved += image_patch(e->obj, src, alt);
         return;
     }
     repeat_scope_t rs = entry_enter(e, c);
+    if (in_rep) {
+        lumiv_t src = image_src(c, binding);
+        uint16_t alt = (uint16_t) (uintptr_t) lv_event_dsc_get_user_data(in_rep);
+        if (trig_swap_image(e->obj, src)) (*moved)++;
+        else *moved += image_patch(e->obj, src, lumiv_at_scope(s_doc_owned, alt, lumip_scope_of(e)));
+        repeat_scope_swap(c, &rs);
+        return;
+    }
     *moved += tint_set(c, e->obj, binding);
     repeat_scope_swap(c, &rs);
 }
