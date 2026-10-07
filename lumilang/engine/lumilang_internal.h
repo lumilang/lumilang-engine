@@ -68,6 +68,9 @@ _Static_assert(sizeof(void *) != 4 || sizeof(lumiv_t) == 8,
 
 /* Forced: -Os outlines them once the scope is set, +0.3 % build ir (lvglcmp). */
 #define LUMIV_INLINE static inline __attribute__((always_inline))
+/* Part of a stackbound.json level's frame, merged by decision: such a frame calls only these, noinline helpers
+ * and LUMIV_INLINE accessors, or what GCC inlines into it moves with lumilang.c's size (#1780). @req DEV-21 */
+#define LEVEL_PART static inline __attribute__((always_inline))
 LUMIV_INLINE lumiv_t lumiv_none(void) { lumiv_t v = { NULL, 0, 0 }; return v; }
 LUMIV_INLINE lumiv_t lumiv_of(const luminode_doc_t *d, uint16_t h)
 { lumiv_t v = { h ? d : NULL, h, 0 }; return v; }
@@ -106,6 +109,9 @@ static inline lumiv_t lumiv_get(lumiv_t obj, int key)
     return obj.s && luminode_type(obj.d, h) == LUMIN_OBJECT ? lumis_param(v) : v;
 }
 
+/* lumiv_get() for a level's frame (LEVEL_PART). */
+static __attribute__((noinline)) lumiv_t lumiv_get_out(lumiv_t obj, int key) { return lumiv_get(obj, key); }
+
 /* A member by NAME, for the two namespaces a schema cannot close: a style
  * name and a state key. CASE-SENSITIVE. */
 /* @cost O(keys) per call; keys <= 48 for a style, a document's state names for state (turntable 22) */
@@ -121,13 +127,18 @@ static lumiv_t lumiv_get_name(lumiv_t obj, const char *name, unsigned len)
 }
 
 /* A member or element with its own key, not yet resolved: lumiv_val() reads a param member's value. */
-static inline lumiv_t lumiv_first(lumiv_t v)
+LUMIV_INLINE lumiv_t lumiv_first_pinned(lumiv_t v)
 { return lumiv_ok(v) ? lumiv_in(v, luminode_first(v.d, v.h)) : lumiv_none(); }
-static inline lumiv_t lumiv_next(lumiv_t v)
+LUMIV_INLINE lumiv_t lumiv_next_pinned(lumiv_t v)
 { return lumiv_ok(v) ? lumiv_in(v, luminode_next(v.d, v.h)) : lumiv_none(); }
+static inline lumiv_t lumiv_first(lumiv_t v) { return lumiv_first_pinned(v); }
+static inline lumiv_t lumiv_next(lumiv_t v) { return lumiv_next_pinned(v); }
 
 #define LUMIV_FOREACH(it, parent) \
     for (lumiv_t it = lumiv_first(parent); lumiv_ok(it); it = lumiv_next(it))
+/* LUMIV_FOREACH in a level's frame (LEVEL_PART); forced inline everywhere, the two cost 4.3 KB of s3 text. */
+#define LEVEL_FOREACH(it, parent) \
+    for (lumiv_t it = lumiv_first_pinned(parent); lumiv_ok(it); it = lumiv_next_pinned(it))
 
 static unsigned lumiv_len(lumiv_t v)
 { return lumiv_ok(v) ? luminode_len(v.d, v.h) : 0u; }

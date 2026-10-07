@@ -150,46 +150,64 @@ static void repeat_numbers(const ctx_t *c, int32_t *i, int32_t *total)
 static int32_t repeat_i_of(const ctx_t *c) { int32_t i, t; repeat_numbers(c, &i, &t); return i; }
 static int32_t repeat_total_of(const ctx_t *c) { int32_t i, t; repeat_numbers(c, &i, &t); return t; }
 
-/* `kids` built into `o`, centred when the parent is an arc. */
-static void build_kids(ctx_t *c, lv_obj_t *o, lumiv_t kids, flow_t flow, bool centred)
+/* A repeat's walk: what `c` held before it, and its children; its instance is `c`'s own repeat_i. */
+typedef struct { repeat_scope_t rs; lumiv_t kids; uint32_t seed, outer; } repeat_walk_t;
+
+/* The child after `k` to build, instance by instance; none once `c` holds what it held before. */
+/* @cost O(count) per call; count <= 16 (LUMILANG_REPEAT_MAX_COUNT), the instances with no children it steps over */
+static __attribute__((noinline)) lumiv_t repeat_next(ctx_t *c, repeat_walk_t *w, lumiv_t k)
 {
-    LUMIV_FOREACH(k, kids) {
-        lv_obj_t *k_obj = build(c, o, k, flow);
-        if (centred && k_obj) lv_obj_center(k_obj);
+    for (k = lumiv_next(k); !lumiv_ok(k); k = lumiv_first(w->kids)) {
+        if (++c->repeat_i >= c->repeat_total) {
+            c->repeat_path = w->outer;
+            repeat_scope_swap(c, &w->rs);
+            return lumiv_none();
+        }
+        c->repeat_path = (w->seed ^ (uint32_t) c->repeat_i) * 16777619u;
     }
+    return k;
+}
+
+/* Repeat `node`'s walk begun, its first instance swapped into `c`; its first child to build. */
+/* @cost O(count) per repeat; count <= 16, as repeat_next */
+static __attribute__((noinline)) lumiv_t repeat_first(ctx_t *c, lumiv_t node, repeat_walk_t *w)
+{
+    w->rs = (repeat_scope_t) { true, -1, repeat_count(node), lumiv_get(node, LUMIK_BINDING) };
+    w->rs.binding.s = c->fs;
+    repeat_scope_swap(c, &w->rs);
+    w->kids = lumiv_get(node, LUMIK_CHILDREN);
+    w->outer = c->repeat_path;
+    w->seed = (w->outer ^ node.h) * 16777619u;
+    return repeat_next(c, w, lumiv_none());
 }
 
 /* A `repeat` node draws nothing: its children are built `count` times into
- * its parent `o`, each instance's `i`/`total`/`binding` swapped into `c`. @req UI-51 */
-/* @cost O(count) per build; count <= 16 (LUMILANG_REPEAT_MAX_COUNT) per repeat node */
-static void build_repeat(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow, bool centred)
+ * its parent `o`, each instance's `i`/`total`/`binding` swapped into `c`. The
+ * walk's state is one record, so this frame is the loop's alone. @req UI-51 */
+/* @cost O(count x kids) per build; count <= 16 (LUMILANG_REPEAT_MAX_COUNT), kids = the repeat's children */
+static __attribute__((noinline)) void build_repeat(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow)
 {
-    int32_t total = repeat_count(node);
-    repeat_scope_t rs = { true, 0, total, lumiv_get(node, LUMIK_BINDING) };
-    rs.binding.s = c->fs;
-    repeat_scope_swap(c, &rs);
-    uint32_t outer = c->repeat_path;
-    lumiv_t kids = lumiv_get(node, LUMIK_CHILDREN);
-    for (int32_t i = 0; i < total; i++) {
-        c->repeat_i = i;
-        c->repeat_path = ((outer ^ node.h) * 16777619u ^ (uint32_t) i) * 16777619u;
-        build_kids(c, o, kids, flow, centred);
+    repeat_walk_t w;
+    for (lumiv_t k = repeat_first(c, node, &w); lumiv_ok(k); k = repeat_next(c, &w, k)) {
+        lv_obj_t *k_obj = build(c, o, k, flow);
+        if (flow == FLOW_CENTER && k_obj) lv_obj_center(k_obj);
     }
-    c->repeat_path = outer;
-    repeat_scope_swap(c, &rs);
 }
 
 /* A repeat of instances, built as the copies it unrolls into, each in its
  * own scope; false when `rep` is not one. @req UI-58 */
 /* @cost O(copies x scopes) per build; copies = a repeat's instances, scopes <= 2047 (lumis_copy searches linearly) */
-static bool build_copies(ctx_t *c, lv_obj_t *o, lumiv_t rep, flow_t flow, bool centred)
+static __attribute__((noinline)) bool build_copies(ctx_t *c, lv_obj_t *o, lumiv_t rep, flow_t flow)
 {
     uint16_t at = LUMIS_INDEX(rep.s), copy = lumis_copy(c->scopes, rep.h, at, 0);
     if (!copy) return false;
     for (int32_t i = 0; copy; copy = lumis_copy(c->scopes, rep.h, at, ++i)) {
-        lumiv_t kids = lumiv_get(rep, LUMIK_CHILDREN);
+        lumiv_t kids = lumiv_get_out(rep, LUMIK_CHILDREN);
         kids.s = (uint16_t) (copy | (rep.s & LUMIS_BARE));
-        build_kids(c, o, kids, flow, centred);
+        LEVEL_FOREACH(k, kids) {
+            lv_obj_t *k_obj = build(c, o, k, flow);
+            if (flow == FLOW_CENTER && k_obj) lv_obj_center(k_obj);
+        }
     }
     return true;
 }
@@ -211,16 +229,16 @@ typedef struct { const char *key; unsigned len; long n; } page_t;   /* a page's 
 static bool page_room(ctx_t *c, lumiv_t kids, lumiv_t k);
 
 /* @cost O(shapes x (pts x count x instr + ptx x len)) per node; a shapes node builds its group */
-static void build_children_inner(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow)
+LEVEL_PART void build_children_inner(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow)
 {
     if (flow == FLOW_SHAPES) { shapes_build(c, o, node); return; }
-    lumiv_t kids = lumiv_get(node, LUMIK_CHILDREN);
+    lumiv_t kids = lumiv_get_out(node, LUMIK_CHILDREN);
     bool centred = flow == FLOW_CENTER;
-    lumiv_t each = centred ? lumiv_none() : lumiv_get(node, LUMIK_EACH);
+    lumiv_t each = centred ? lumiv_none() : lumiv_get_out(node, LUMIK_EACH);
     if (lumiv_is_obj(each)) { build_each(c, o, node, flow, kids, each); return; }
-    LUMIV_FOREACH(k, kids) {
-        if (lumiv_vocab(lumiv_get(k, LUMIK_TYPE)) == LUMIVV_REPEAT) {
-            if (!build_copies(c, o, k, flow, centred)) build_repeat(c, o, k, flow, centred);
+    LEVEL_FOREACH(k, kids) {
+        if (lumiv_vocab(lumiv_get_out(k, LUMIK_TYPE)) == LUMIVV_REPEAT) {
+            if (!build_copies(c, o, k, flow)) build_repeat(c, o, k, flow);
             continue;
         }
         if (!page_room(c, kids, k)) continue;
@@ -239,11 +257,8 @@ static void build_children_inner(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flo
  * undone on it - and turning it on for an arc would have moved every arc
  * already on a panel. `hosts_children` is only "does this node build the
  * document's children". @req UI-26 */
-static void build_children(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow)
+static __attribute__((noinline)) void grid_enter(ctx_t *c, lumiv_t node, flow_t flow)
 {
-    int s_cols = c->grid_cols, s_col = c->grid_col, s_row = c->grid_row;
-    lv_grid_align_t s_x = c->grid_x, s_y = c->grid_y;
-
     if (flow == FLOW_GRID) {
         c->grid_cols = lumiv_int(P(c, node, LUMIK_COLUMNS), 0);
         c->grid_col = 0;
@@ -253,7 +268,13 @@ static void build_children(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow)
     } else {
         c->grid_cols = 0;
     }
+}
 
+LEVEL_PART void build_children(ctx_t *c, lv_obj_t *o, lumiv_t node, flow_t flow)
+{
+    int s_cols = c->grid_cols, s_col = c->grid_col, s_row = c->grid_row;
+    lv_grid_align_t s_x = c->grid_x, s_y = c->grid_y;
+    grid_enter(c, node, flow);
     build_children_inner(c, o, node, flow);
 
     c->grid_cols = s_cols;
@@ -2190,14 +2211,14 @@ static void apply_gesture(ctx_t *c, lv_obj_t *o, lumiv_t node)
 /* An instance: its definition's root, built in the instance's scope;
  * `*was_one` false and nothing built when `node` has no scope. @req UI-58 */
 /* @cost O(scopes) per instance; scopes <= 2047 (lumis_find searches linearly) */
-static lv_obj_t *build_instance(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow, bool *was_one)
+LEVEL_PART lv_obj_t *build_instance(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow, bool *was_one)
 {
     uint16_t s = lumis_find(c->scopes, node.h, LUMIS_INDEX(node.s));
     *was_one = s != 0;
     return s ? build(c, parent, lumiv_at_scope(c->doc, c->scopes->s[s].def, s), pflow) : NULL;
 }
 
-static lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow);
+LEVEL_PART lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow);
 
 /* `node` built in the scope it is read in, which `c->fs` names while it builds. @req UI-58 */
 /* @cost O(scopes + pts x (count x instr + xnames x names)) per node; the recursion over children is the build's O(nodes) */
@@ -2303,7 +2324,7 @@ static __attribute__((noinline)) lv_obj_t *build_self(ctx_t *c, lv_obj_t *parent
 }
 
 /* @cost O(cls x keys + pts x (count x instr + xnames x names)) per node; as build_self */
-static lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
+LEVEL_PART lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow)
 {
     built_t b = { .route_gap_outer = c->route_gap, .drag_outer = c->in_drag };
     lv_obj_t *o = build_self(c, parent, node, pflow, &b);
@@ -2315,7 +2336,7 @@ static lv_obj_t *build_node(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pfl
     bool hug_w = c->hug_w, hug_h = c->hug_h;
     c->hug_w = b.hug[0];
     c->hug_h = b.hug[1];
-    gate_swap(node, b.flow != FLOW_SHAPES && (!sized_alone(o) || (b.flow != FLOW_NONE && b.flow != FLOW_ROW && b.flow != FLOW_COL)));
+    gate_swap(node, o, b.flow);
     build_children(c, o, node, b.flow);
     c->hug_w = hug_w;
     c->hug_h = hug_h;

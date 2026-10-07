@@ -326,7 +326,7 @@ static const char *lumis_prefix(const lumilang_scopes_t *t, uint16_t s, unsigned
 
 /* The scope instance node `node` has, built in scope `caller`; 0 when it has none. */
 /* @cost O(scopes) per call; scopes = component instances in a document (<= 2047, LUMIS_MAX) */
-static uint16_t lumis_find(const lumilang_scopes_t *t, uint16_t node, uint16_t caller)
+static __attribute__((noinline)) uint16_t lumis_find(const lumilang_scopes_t *t, uint16_t node, uint16_t caller)
 {
     for (uint16_t i = 1; i < t->n; i++)
         if (t->s[i].node == node && t->s[i].caller == caller && t->s[i].sub < 0) return i;
@@ -335,7 +335,7 @@ static uint16_t lumis_find(const lumilang_scopes_t *t, uint16_t node, uint16_t c
 
 /* Copy `i` of repeat `rep` unrolled in scope `caller`; 0 when it has none. */
 /* @cost O(scopes) per call; scopes <= 2047 */
-static uint16_t lumis_copy(const lumilang_scopes_t *t, uint16_t rep, uint16_t caller, int32_t i)
+static __attribute__((noinline)) uint16_t lumis_copy(const lumilang_scopes_t *t, uint16_t rep, uint16_t caller, int32_t i)
 {
     for (uint16_t k = 1; k < t->n; k++)
         if (t->s[k].node == rep && t->s[k].caller == caller && t->s[k].sub == i) return k;
@@ -554,7 +554,7 @@ static const char *lumis_text(lumiv_t v, unsigned *len)
 
 /* The definition in `comps` node `v` names; none for a core node. */
 /* @cost O(comps) per call; comps = a document's component definitions */
-static lumiv_t lumis_def_of(lumiv_t comps, lumiv_t v)
+static __attribute__((noinline)) lumiv_t lumis_def_of(lumiv_t comps, lumiv_t v)
 {
     unsigned n;
     lumiv_t t = lumiv_get(v, LUMIK_TYPE);
@@ -576,6 +576,9 @@ static bool lumis_is_param_ref(lumiv_t v)
     return lumiv_is_obj(v) && lumiv_key(k) == LUMIK_PARAM && !lumiv_ok(lumiv_next(k));
 }
 
+/* lumis_is_param_ref() for a level's frame (LEVEL_PART). */
+static __attribute__((noinline)) bool lumis_is_param_ref_out(lumiv_t v) { return lumis_is_param_ref(v); }
+
 /* --------------------------------------------------- params, resolved -- */
 
 /* Whether `node` is the definition root instance scope `s` builds: it takes the instance's id. */
@@ -585,7 +588,7 @@ static bool lumis_is_root(const lumilang_scopes_t *t, uint16_t s, uint16_t node)
 }
 
 /* An instance's keys that place its root rather than name a param. */
-static bool lumis_placement(int k)
+LUMIV_INLINE bool lumis_placement(int k)
 {
     return k == LUMIK_WIDTH || k == LUMIK_HEIGHT || k == LUMIK_MIN_WIDTH || k == LUMIK_MIN_HEIGHT
         || k == LUMIK_MAX_WIDTH || k == LUMIK_MAX_HEIGHT || k == LUMIK_GROW || k == LUMIK_SPAN
@@ -834,65 +837,99 @@ static uint16_t lumis_push(lumis_builder_t *b, lumilang_scope_t sc, const char *
 }
 
 /* Member `m` of an object under `pk`; a `set` action's keys are names, its values values. */
-static void lumis_visit(lumis_builder_t *b, lumis_at_t at, lumiv_t m, int pk)
+static __attribute__((noinline)) void lumis_visit(lumis_builder_t *b, lumis_at_t at, lumiv_t m, int pk)
 {
-    if (lumiv_key(m) == LUMIK_SET && lumiv_is_obj(m) && !lumis_is_param_ref(m)) {
+    if (lumiv_key(m) == LUMIK_SET && lumiv_is_obj(m) && !lumis_is_param_ref_out(m)) {
         if (b->level + 1 > LUMINODE_MAX_DEPTH) { b->err = LUMINODE_E_TOO_DEEP; return; }   /* the `set` object's own level */
         if (b->level + 1 > b->deepest) b->deepest = b->level + 1;
         b->level++;
-        LUMIV_FOREACH(e, m) lumis_value(b, at, e, LUMIK_NONE, LUMIK_SET);
+        LEVEL_FOREACH(e, m) lumis_value(b, at, e, LUMIK_NONE, LUMIK_SET);
         b->level--;
     } else {
         lumis_value(b, at, m, lumiv_key(m), pk);
     }
 }
 
-/* An instance: its definition's root walked in a scope of its own, its placement in the caller's. Out of
- * line: its scope record stays off lumis_value()'s frame, which the walk repeats once a JSON level. */
-static __attribute__((noinline)) void lumis_instance(lumis_builder_t *b, lumis_at_t at, lumiv_t v, lumiv_t def)
+/* Instance `v`'s scope pushed, `*root` its definition's root walked in `*in`; false when it has none and is
+ * drawn as the unknown type it is. */
+/* @cost O(defs x nodes) per instance; lumis_push(): defs = the definitions lumis_room() searches, nodes = one's, counted once */
+static __attribute__((noinline)) bool lumis_instance_scope(lumis_builder_t *b, lumis_at_t at, lumiv_t v, lumiv_t def,
+                                                        lumiv_t *root, lumis_at_t *in)
 {
     unsigned idn;
-    lumiv_t root = lumiv_get(def, LUMIK_ROOT), id = lumiv_get(v, LUMIK_ID);
+    lumiv_t id = lumiv_get(v, LUMIK_ID);
     const char *ids = lumis_text(id, &idn);
     const lumilang_scope_t up = b->s[at.s];
-    if (!lumiv_is_obj(root) || !ids || up.depth >= XP_DEPTH) {   /* drawn as the unknown type it is */
-        LUMIV_FOREACH(m, v) lumis_visit(b, at, m, LUMIK_NONE);
-        return;
-    }
-    if (up.plen + idn + 5u >= XP_PREFIX) { b->err = LUMINODE_E_TOO_BIG; return; }
+    *root = lumiv_get(def, LUMIK_ROOT);
+    if (!lumiv_is_obj(*root) || !ids || up.depth >= XP_DEPTH) return false;
+    if (up.plen + idn + 5u >= XP_PREFIX) { b->err = LUMINODE_E_TOO_BIG; return true; }
     char *seg = b->seg;
     int sn = snprintf(seg, sizeof b->seg, "%.*s", (int) idn, ids);
     if (up.sub >= 0) sn += snprintf(seg + sn, sizeof b->seg - (size_t) sn, "_%d", up.sub);
-    lumilang_scope_t sc = { .node = v.h, .def = root.h, .params = lumiv_get(def, LUMIK_PARAMS).h,
+    lumilang_scope_t sc = { .node = v.h, .def = root->h, .params = lumiv_get(def, LUMIK_PARAMS).h,
                          .classes = lumiv_get(def, LUMIK_CLASSES).h, .caller = at.s,
                          .sub = -1, .depth = (uint8_t) (up.depth + 1), .bare = at.bare };
-    lumis_at_t in = { lumis_push(b, sc, seg, (unsigned) sn), false };
-    if (b->err) return;
-    LUMIV_FOREACH(m, root) {
-        int k = lumiv_key(m);
-        if (k != LUMIK_ID && !(lumis_placement(k) && lumiv_ok(lumiv_get(v, k)))) lumis_visit(b, in, m, LUMIK_ROOT);
-    }
-    LUMIV_FOREACH(m, v) if (lumis_placement(lumiv_key(m))) lumis_value(b, at, m, lumiv_key(m), LUMIK_NONE);
+    *in = (lumis_at_t) { lumis_push(b, sc, seg, (unsigned) sn), false };
+    return true;
 }
 
-/* A repeat of instances: a copy scope per `i`, its instances' ids ending `_<i>`. Out of line, as lumis_instance(). */
-static __attribute__((noinline)) void lumis_unroll(lumis_builder_t *b, lumis_at_t at, lumiv_t rep)
+/* Whether the definition root's member `m` is walked: not its `id`, nor a placement instance `v` sets itself. */
+static __attribute__((noinline)) bool lumis_root_member(lumiv_t v, lumiv_t m)
+{
+    int k = lumiv_key(m);
+    return k != LUMIK_ID && !(lumis_placement(k) && lumiv_ok(lumiv_get(v, k)));
+}
+
+/* An instance: its definition's root walked in a scope of its own, its placement in the caller's. */
+static __attribute__((noinline)) void lumis_instance(lumis_builder_t *b, lumis_at_t at, lumiv_t v, lumiv_t def)
+{
+    lumiv_t root;
+    lumis_at_t in;
+    if (!lumis_instance_scope(b, at, v, def, &root, &in)) {
+        LEVEL_FOREACH(m, v) lumis_visit(b, at, m, LUMIK_NONE);
+        return;
+    }
+    if (b->err) return;
+    LEVEL_FOREACH(m, root) if (lumis_root_member(v, m)) lumis_visit(b, in, m, LUMIK_ROOT);
+    LEVEL_FOREACH(m, v) if (lumis_placement(lumiv_key(m))) lumis_value(b, at, m, lumiv_key(m), LUMIK_NONE);
+}
+
+/* Copy `i` of repeat `rep` pushed into `*at`, its children returned; false past its count or on a refusal. */
+/* @cost O(defs x nodes) per copy; as lumis_instance_scope */
+static __attribute__((noinline)) bool lumis_copy_scope(lumis_builder_t *b, lumis_at_t *at, lumiv_t rep, int32_t i, lumiv_t *kids)
 {
     int32_t total = repeat_count(rep);
-    for (int32_t i = 0; i < total && !b->err; i++) {
-        lumilang_scope_t sc = { .node = rep.h, .caller = at.s, .sub = (int8_t) i, .total = (int8_t) total,
-                             .depth = b->s[at.s].depth };
-        lumis_at_t copy = { lumis_push(b, sc, NULL, 0), at.bare };
-        if (!b->err) LUMIV_FOREACH(k, lumiv_get(rep, LUMIK_CHILDREN)) lumis_value(b, copy, k, LUMIK_NONE, LUMIK_CHILDREN);
+    if (i >= total || b->err) return false;
+    lumilang_scope_t sc = { .node = rep.h, .caller = at->s, .sub = (int8_t) i, .total = (int8_t) total,
+                         .depth = b->s[at->s].depth };
+    *at = (lumis_at_t) { lumis_push(b, sc, NULL, 0), at->bare };
+    *kids = b->err ? lumiv_none() : lumiv_get(rep, LUMIK_CHILDREN);
+    return true;
+}
+
+/* A repeat of instances: a copy scope per `i`, its instances' ids ending `_<i>`. */
+static __attribute__((noinline)) void lumis_unroll(lumis_builder_t *b, lumis_at_t at, lumiv_t rep)
+{
+    lumiv_t kids;
+    for (int32_t i = 0;; i++) {
+        lumis_at_t copy = at;
+        if (!lumis_copy_scope(b, &copy, rep, i, &kids)) return;
+        LEVEL_FOREACH(k, kids) lumis_value(b, copy, k, LUMIK_NONE, LUMIK_CHILDREN);
     }
+}
+
+/* Whether element `e` of children read in `at` is a repeat of instances, which unrolls. */
+/* @cost O(nodes) per repeat; nodes = the repeat's subtree, which lumis_holds() searches for an instance */
+static __attribute__((noinline)) bool lumis_unrolls(const lumis_builder_t *b, lumis_at_t at, lumiv_t e)
+{
+    return b->s[at.s].sub < 0 && lumiv_vocab(lumiv_get(e, LUMIK_TYPE)) == LUMIVV_REPEAT && lumis_holds(b->comps, lumiv_get(e, LUMIK_CHILDREN));
 }
 
 /* An array under `key`: a repeat of instances among children unrolls, outside a copy only. */
-static void lumis_array(lumis_builder_t *b, lumis_at_t at, lumiv_t v, int key, int pk)
+LEVEL_PART void lumis_array(lumis_builder_t *b, lumis_at_t at, lumiv_t v, int key, int pk)
 {
-    LUMIV_FOREACH(e, v) {
-        if (key == LUMIK_CHILDREN && b->s[at.s].sub < 0 && lumiv_vocab(lumiv_get(e, LUMIK_TYPE)) == LUMIVV_REPEAT
-            && lumis_holds(b->comps, lumiv_get(e, LUMIK_CHILDREN))) lumis_unroll(b, at, e);
+    LEVEL_FOREACH(e, v) {
+        if (key == LUMIK_CHILDREN && lumis_unrolls(b, at, e)) lumis_unroll(b, at, e);
         else lumis_value(b, at, e, LUMIK_NONE, key == LUMIK_NONE ? pk : key);
     }
 }
@@ -918,7 +955,7 @@ static void lumis_value(lumis_builder_t *b, lumis_at_t at, lumiv_t v, int key, i
     if (b->level + 1 > LUMINODE_MAX_DEPTH) { b->err = LUMINODE_E_TOO_DEEP; return; }
     if (b->level + 1 > b->deepest) b->deepest = b->level + 1;
     /* A param reads as its value, at the same level: a loop, so a chain of them costs no frames. */
-    while (!at.bare && lumis_owner(b->s, at.s) && lumis_is_param_ref(v))
+    while (!at.bare && lumis_owner(b->s, at.s) && lumis_is_param_ref_out(v))
         if (!lumiv_ok(v = lumis_param_value(b, &at, v))) return;
     if ((pk == LUMIK_CHILDREN || key == LUMIK_ROOT) && lumiv_ok(def = lumis_def_of(b->comps, v))) {
         b->level++;
@@ -926,7 +963,7 @@ static void lumis_value(lumis_builder_t *b, lumis_at_t at, lumiv_t v, int key, i
         b->level--;
     } else if (lumiv_is_obj(v)) {
         b->level++;
-        LUMIV_FOREACH(m, v) lumis_visit(b, at, m, key);
+        LEVEL_FOREACH(m, v) lumis_visit(b, at, m, key);
         b->level--;
     } else if (lumiv_is_arr(v)) {
         b->level++;

@@ -417,7 +417,7 @@ static bool sized_alone(const lv_obj_t *o)
         && lv_obj_get_style_min_width(o, LV_PART_MAIN) != LV_SIZE_CONTENT && lv_obj_get_style_min_height(o, LV_PART_MAIN) != LV_SIZE_CONTENT;
 }
 
-static bool gate_open(const ctx_t *c, lv_obj_t *parent, flow_t pflow, gate_mark_t *m)
+static __attribute__((noinline)) bool gate_open(const ctx_t *c, lv_obj_t *parent, flow_t pflow, gate_mark_t *m)
 {
     if (!c->record || s_lumip_unpatchable || c->in_repeat || !c->depth || !sized_alone(parent)
         || (pflow != FLOW_NONE && pflow != FLOW_ROW && pflow != FLOW_COL)) return false;
@@ -439,10 +439,15 @@ static bool conds_below(lumiv_t node)
 
 /* A node that recorded a COND of its own, or that is `flat` (its children's CONDs are its own) with a condition below,
  * records its children into a gate block, so a gate's entries are never held twice; one that ends no gate hands them back. */
-static void gate_swap(lumiv_t node, bool flat)
+static bool gate_flat(const lv_obj_t *o, flow_t flow)
+{
+    return flow != FLOW_SHAPES && (!sized_alone(o) || (flow != FLOW_NONE && flow != FLOW_ROW && flow != FLOW_COL));
+}
+
+static __attribute__((noinline)) void gate_swap(lumiv_t node, const lv_obj_t *o, flow_t flow)
 {
     gate_mark_t *m = s_mark;
-    if (!m || m->swapped || s_lumip_unpatchable || (s_n_cond == m->conds && !(flat && conds_below(node)))) return;
+    if (!m || m->swapped || s_lumip_unpatchable || (s_n_cond == m->conds && !(gate_flat(o, flow) && conds_below(node)))) return;
     int own = s_n_fp - m->at, cap = own + GATE_GROW;
     gate_t *g = lumilang_malloc(sizeof *g + (size_t) cap * (sizeof *g->e + sizeof *s_lumip_scope));
     if (!g) return;   /* counted: the build is refused */
@@ -588,7 +593,7 @@ static void gate_close_swapped(const ctx_t *c, const gate_mark_t *m, lv_obj_t *p
     gate_anchor(m, g, anchor, anchor_scope);
 }
 
-static void gate_close(const ctx_t *c, const gate_mark_t *m, lv_obj_t *parent, lumiv_t node, flow_t pflow, lv_obj_t *o)
+static __attribute__((noinline)) void gate_close(const ctx_t *c, const gate_mark_t *m, lv_obj_t *parent, lumiv_t node, flow_t pflow, lv_obj_t *o)
 {
     if (m->swapped) {
         gate_close_swapped(c, m, parent, node, pflow, o);
