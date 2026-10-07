@@ -66,6 +66,18 @@ typedef struct { const luminode_doc_t *d; uint16_t h, s; } lumiv_t;
 _Static_assert(sizeof(void *) != 4 || sizeof(lumiv_t) == 8,
                "lumiv_t is 8 B on a 32-bit target (esp32s3, wasm32): the scope fills what was padding");
 
+/* LUMILANG_LEAN (CMakeLists.txt, a board built -O2): lumilang.c is -Os after this header but for the parts a frame, a drag
+ * step or an evaluation runs, LUMILANG_HOT_BEGIN/END, and the functions marked LUMILANG_HOT. */
+#ifdef LUMILANG_LEAN
+#define LUMILANG_HOT __attribute__((optimize("O2")))
+#define LUMILANG_HOT_BEGIN _Pragma("GCC push_options") _Pragma("GCC reset_options")
+#define LUMILANG_HOT_END _Pragma("GCC pop_options")
+#else
+#define LUMILANG_HOT
+#define LUMILANG_HOT_BEGIN
+#define LUMILANG_HOT_END
+#endif
+
 /* Forced: -Os outlines them once the scope is set, +0.3 % build ir (lvglcmp). */
 #define LUMIV_INLINE static inline __attribute__((always_inline))
 /* Part of a stackbound.json level's frame, merged by decision: such a frame calls only these, noinline helpers

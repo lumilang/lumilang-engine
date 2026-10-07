@@ -31,7 +31,7 @@ static uint8_t s_local_keys;   /* key_bucket()s written or dropped since the las
 /* @cost O(len) per write; len < LUMILANG_LOCAL_KEY */
 static void local_moved(const char *key, unsigned len) { s_local_keys |= (uint8_t) (1u << key_bucket("", 0, key, len)); }
 
-static local_t *local_find(const char *name, unsigned len)
+LUMILANG_HOT static local_t *local_find(const char *name, unsigned len)
 {
     for (local_t *l = s_local; l < s_local + s_n_local; l++)
         if (strlen(l->key) == len && !memcmp(l->key, name, len)) return l;
@@ -42,7 +42,7 @@ static local_t *local_find(const char *name, unsigned len)
 static const luminode_doc_t *local_doc(void) { return s_local_doc; }
 #endif
 
-static lumiv_t local_get(const char *name, unsigned len)
+LUMILANG_HOT static lumiv_t local_get(const char *name, unsigned len)
 {
     if (!s_local_doc || !local_find(name, len)) return lumiv_none();
     return lumiv_get_name(lumiv_of(s_local_doc, luminode_root(s_local_doc)), name, len);

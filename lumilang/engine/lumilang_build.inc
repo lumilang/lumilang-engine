@@ -147,8 +147,8 @@ static void repeat_numbers(const ctx_t *c, int32_t *i, int32_t *total)
     }
 }
 
-static int32_t repeat_i_of(const ctx_t *c) { int32_t i, t; repeat_numbers(c, &i, &t); return i; }
-static int32_t repeat_total_of(const ctx_t *c) { int32_t i, t; repeat_numbers(c, &i, &t); return t; }
+LUMILANG_HOT static int32_t repeat_i_of(const ctx_t *c) { int32_t i, t; repeat_numbers(c, &i, &t); return i; }
+LUMILANG_HOT static int32_t repeat_total_of(const ctx_t *c) { int32_t i, t; repeat_numbers(c, &i, &t); return t; }
 
 /* A repeat's walk: what `c` held before it, and its children; its instance is `c`'s own repeat_i. */
 typedef struct { repeat_scope_t rs; lumiv_t kids; uint32_t seed, outer; } repeat_walk_t;

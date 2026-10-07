@@ -83,7 +83,7 @@ static uint16_t lumis_xref_at(const lumilang_scopes_t *t, uint16_t h)
 
 /* The compiled `expr` of template node `h`, or NULL when none was. */
 /* @cost O(log xrefs) per call; binary search */
-static const lumiexpr_t *lumis_expr_find(const lumilang_scopes_t *t, uint16_t h)
+LUMILANG_HOT static const lumiexpr_t *lumis_expr_find(const lumilang_scopes_t *t, uint16_t h)
 {
     uint16_t i = lumis_xref_at(t, h);
     return i < t->n_x && t->x[i].h == h ? &t->u[t->x[i].k]->e : NULL;
@@ -318,7 +318,7 @@ static lumiv_t lumis_style_at(const lumilang_scopes_t *t, uint16_t s, lumiv_t st
 }
 
 /* The prefix names in scope `s` take, `ch1.eq.`; "" at the document. */
-static const char *lumis_prefix(const lumilang_scopes_t *t, uint16_t s, unsigned *len)
+LUMILANG_HOT static const char *lumis_prefix(const lumilang_scopes_t *t, uint16_t s, unsigned *len)
 {
     *len = s < t->n ? t->s[s].plen : 0u;
     return *len ? (const char *) t + t->text + t->s[s].pre : "";
@@ -343,7 +343,7 @@ static __attribute__((noinline)) uint16_t lumis_copy(const lumilang_scopes_t *t,
 }
 
 /* Whether `s` is an unrolled copy, whose `i` and `total` are its own numbers. */
-static bool lumis_counted(const lumilang_scopes_t *t, uint16_t s, int32_t *i, int32_t *total)
+LUMILANG_HOT static bool lumis_counted(const lumilang_scopes_t *t, uint16_t s, int32_t *i, int32_t *total)
 {
     if (!s || t->s[s].sub < 0) return false;
     *i = t->s[s].sub;
@@ -458,7 +458,7 @@ static lumiv_t lumis_xr_put(const char *pre, unsigned plen, const char *name, un
 }
 
 /* @cost O(names) per call; names = a document's state names (turntable 22) */
-static lumiv_t lumis_state(lumiv_t state, const lumilang_scopes_t *t, uint16_t s, const char *name, unsigned len, bool local)
+LUMILANG_HOT static lumiv_t lumis_state(lumiv_t state, const lumilang_scopes_t *t, uint16_t s, const char *name, unsigned len, bool local)
 {
     lumiv_t g;
     s_state_reads++;
@@ -511,7 +511,7 @@ static __attribute__((noinline)) lumiv_t lumis_state_kept(lumiv_t state, const l
  * memo slot `pm` (NULL: none), the key's node is kept until another state or device-key parse is read; not
  * for a global, nor in a host test tracing reads. @req UI-84 */
 /* @cost O(names) per call; names = a document's state names (turntable 22) */
-static bool lumis_state_num(lumiv_t state, const lumilang_scopes_t *t, uint16_t s, const char *name, unsigned len, bool local,
+LUMILANG_HOT static bool lumis_state_num(lumiv_t state, const lumilang_scopes_t *t, uint16_t s, const char *name, unsigned len, bool local,
                          lumis_pm_t *pm, double *v)
 {
     lumiv_t n = lumiv_none();
@@ -636,7 +636,7 @@ static lumiv_t lumis_placed(lumiv_t node, int key)
 /* Param `name` of the instance owning scope `s`, when its definition declares
  * it, into `*out` read in its own scope. */
 /* @cost O(1) per call; bounded: an instance's params */
-static bool lumis_expr_param_at(const lumilang_scopes_t *t, const luminode_doc_t *d, uint16_t s, const char *name,
+LUMILANG_HOT static bool lumis_expr_param_at(const lumilang_scopes_t *t, const luminode_doc_t *d, uint16_t s, const char *name,
                              unsigned len, lumiv_t *out)
 {
     uint16_t at = LUMIS_INDEX(s), o, in;

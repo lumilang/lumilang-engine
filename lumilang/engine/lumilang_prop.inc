@@ -20,7 +20,7 @@ static inline int class_key_index(int key)
  * declaration's own value. A later class wins, so the walk is last-down.
  * @req UI-19 */
 /* @cost O(1) per lookup; bounded: N_CLASSES 6 fixed */
-static lumiv_t patched_in(const ctx_t *c, lumiv_t obj, lumiv_t when, int key)
+LUMILANG_HOT static lumiv_t patched_in(const ctx_t *c, lumiv_t obj, lumiv_t when, int key)
 {
     if (lumiv_ok(when)) {
         for (int i = N_CLASSES - 1; i >= 0; i--) {
@@ -44,7 +44,7 @@ static void lumip_stop_recording(void);
 static bool bound_group(const ctx_t *c, lumiv_t v, double *out);
 
 /* A conditional class: `$` or, since UI-59, `expr`. */
-static bool is_cond_ref(lumiv_t ref)
+LUMILANG_HOT static bool is_cond_ref(lumiv_t ref)
 {
     return lumiv_is_obj(ref) && (lumiv_ok(lumiv_get(ref, LUMIK__)) || lumiv_is_expr_binding(ref));
 }
@@ -84,7 +84,7 @@ static void flatten_ref(ctx_t *c, lumiv_t ref, uint16_t *out, int *n, int depth)
 /* The branch each condition in `ref` takes, in flatten_ref()'s order and as it records them in `cls_picks`, a bit each
  * under a leading 1: two equal answers flatten to the same classes. 0 past 15 conditions. @req UI-59 */
 /* @cost O(texts + instr) per call; as truthy */
-static uint16_t picks_of(ctx_t *c, lumiv_t ref, uint16_t sig, int depth)
+LUMILANG_HOT static uint16_t picks_of(ctx_t *c, lumiv_t ref, uint16_t sig, int depth)
 {
     if (!sig || depth > LUMILANG_NODE_CLASSES) return sig;
     ref = lumiv_val(ref);
@@ -275,7 +275,7 @@ LUMIV_INLINE lumiv_t node_member(lumiv_t node, int key)
     return lumiv_ok(v) ? v : lumiv_get(node, key);
 }
 
-static lumiv_t patched_node(const ctx_t *c, lumiv_t node, int key)
+LUMILANG_HOT static lumiv_t patched_node(const ctx_t *c, lumiv_t node, int key)
 {
     uint32_t key32 = node.h | (uint32_t) node.s << 16;
     if (node.d != s_when_memo_doc || key32 != s_when_memo_node) {
@@ -342,7 +342,7 @@ static lumiv_t bound(const ctx_t *c, lumiv_t v)
 
 /* A flag's value: a `$` binding or an `expr`, then its comparison if it has one. */
 /* @cost O(texts + instr) per eval; texts as expr_compiled, instr <= 64 */
-static bool truthy(const ctx_t *c, lumiv_t v)
+LUMILANG_HOT static bool truthy(const ctx_t *c, lumiv_t v)
 {
     if (lumiv_is_bool(v)) return lumiv_is_true(v);
     if (!lumiv_is_obj(v)) return false;
@@ -620,7 +620,7 @@ static void ease_exec_cb(void *var, int32_t p);
 
 /* Whether `v` reads the STATE rather than a literal or a `.item`. The one
  * predicate deciding what is recorded, and the same question bound() asks. */
-static bool state_binding(lumiv_t v)
+LUMILANG_HOT static bool state_binding(lumiv_t v)
 {
     if (!lumiv_is_obj(v)) return false;
     lumiv_t k = lumiv_get(v, LUMIK__);
@@ -661,7 +661,7 @@ static bool repeat_bound(const ctx_t *c, lumiv_t v)
 
 /* A `$` naming the shapes group's `binding`, which bound() cannot return; a repeat's own name wins. @req UI-59 */
 /* @cost O(binds) per call; binds = a group's bindings (heatpump 10) */
-static bool bound_group(const ctx_t *c, lumiv_t v, double *out)
+LUMILANG_HOT static bool bound_group(const ctx_t *c, lumiv_t v, double *out)
 {
     unsigned glen = 0;
     const char *name = state_binding(v) && ctx_group_local(c, v.s) && !repeat_bound(c, v) ? binding_key(v, &glen) : NULL;

@@ -104,7 +104,7 @@ static uint8_t s_tr_bits;   /* what the shape being read read, SHAPES_KEY_* */
 static lumiv_t s_tr_state;
 
 /* @cost O(binds) per lookup; binds <= 8 (the schema's shapes binding maxProperties) */
-static bool shapes_bind_lookup(const shapes_t *g, const char *name, unsigned len, double *v)
+LUMILANG_HOT static bool shapes_bind_lookup(const shapes_t *g, const char *name, unsigned len, double *v)
 {
     for (uint8_t k = 0; k < g->n_bind; k++) {
         if (g->bind[k].len == len && !memcmp(g->bind[k].name, name, len)) {
@@ -280,7 +280,7 @@ static bool states_size(const luminode_doc_t *d, uint16_t h)
 /* A shape's `width`/`height` as P() reads it, past the class walk when no class of the document states a size: a
  * size the defaults pass dropped (shapes_drop_defaults()) then costs no walk to find absent. */
 /* @cost O(1) per call; bounded: a node's keys */
-static lumiv_t shape_size(ctx_t *c, lumiv_t node, int key)
+LUMILANG_HOT static lumiv_t shape_size(ctx_t *c, lumiv_t node, int key)
 {
     lumiv_t own = lumiv_get(node, LUMIK_STYLE);   /* the nameless class P() reads last, `when` and all */
     if (!c->scopes->sizes_own || (lumiv_ok(own) && states_size(own.d, own.h))) return P(c, node, key);
@@ -360,7 +360,7 @@ static bool shape_points(ctx_t *c, lumiv_t node, shape_t *sh)
 
 /* What a shape paints, in the group's content box, into `drawn`; `vis` false if nothing. */
 /* @cost O(pts) per shape; pts <= 32 */
-static void shape_bounds(shape_t *sh)
+LUMILANG_HOT static void shape_bounds(shape_t *sh)
 {
     sh->vis = !sh->hidden && (sh->ld ? sh->ld->n >= 2 : sh->box.x2 >= sh->box.x1 && sh->box.y2 >= sh->box.y1);
     if (!sh->vis) return;
@@ -371,7 +371,7 @@ static void shape_bounds(shape_t *sh)
 }
 
 /* A static shape as a shape_t over a line_draw_t, for one layout or draw: `one` and `b` are the caller's. */
-static shape_t *shape_load(const shapes_t *g, uint16_t k, shape_t *one, shape_ld_t *b)
+LUMILANG_HOT static shape_t *shape_load(const shapes_t *g, uint16_t k, shape_t *one, shape_ld_t *b)
 {
     if (g->ord[k] & ORD_DYN) return &g->dyn[g->ord[k] & ~ORD_DYN];
     const shape_st_t *t = &g->st[g->ord[k]];
@@ -456,7 +456,7 @@ static bool shape_recordable(const shape_t *sh)
 /* A line's own paint, as shape_eval() compares it. */
 typedef struct { lv_color_t color, fill; int32_t width; bool stroke; } ink_t;
 
-static ink_t ink_of(const line_draw_t *ld)
+LUMILANG_HOT static ink_t ink_of(const line_draw_t *ld)
 {
     ink_t k;
     memset(&k, 0, sizeof k);
@@ -551,7 +551,7 @@ static int64_t area_px(const lv_area_t *a)
 
 /* Joined where the union costs little more than the two (a quarter), or when the list is full. */
 /* @cost O(areas) per call; areas <= 4 (LUMILANG_SHAPES_DIRTY) */
-static void dirty_add(shapes_dirty_t *d, const lv_area_t *r)
+LUMILANG_HOT static void dirty_add(shapes_dirty_t *d, const lv_area_t *r)
 {
     int best = -1;
     int64_t best_grow = INT64_MAX;
@@ -567,7 +567,7 @@ static void dirty_add(shapes_dirty_t *d, const lv_area_t *r)
 }
 
 /* `a`, from the group's content box to the screen's coordinates. */
-static lv_area_t area_on_screen(const lv_area_t *a, const lv_area_t *cc)
+LUMILANG_HOT static lv_area_t area_on_screen(const lv_area_t *a, const lv_area_t *cc)
 {
     return (lv_area_t) { a->x1 + cc->x1, a->y1 + cc->y1, a->x2 + cc->x1, a->y2 + cc->y1 };
 }
@@ -733,7 +733,7 @@ static uint8_t shapes_key(shapes_t *g, uint16_t s, const char *name, unsigned le
 }
 
 /* The key reader reading `name` for a shape of s_tr_g: its key noted, 0xFF when it cannot be kept. */
-static void shapes_trace(uint16_t s, const char *name, unsigned len, bool local)
+LUMILANG_HOT static void shapes_trace(uint16_t s, const char *name, unsigned len, bool local)
 {
     static uint8_t last;   /* the key the read before read: most reads repeat it */
     shapes_t *g = s_tr_g;
@@ -851,7 +851,7 @@ static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame
 /* Re-reads what moves and invalidates what changed: everything after a resize (`all`), else a frame only reads `tick`
  * shapes unless a named value moved, and a patch (`keyed`) only the shapes that read a key or name that moved. */
 /* @cost O(shapes x (ptx x instr)) per patch; shapes <= 1024 a group, only those whose keys moved (#1665) */
-static int shapes_update(shapes_t *g, lumiv_t state, bool all, bool frame, bool keyed)
+LUMILANG_HOT static int shapes_update(shapes_t *g, lumiv_t state, bool all, bool frame, bool keyed)
 {
     if (g->lay_w < 0) return 0;
     ctx_t c;
@@ -1063,7 +1063,7 @@ static void shape_draw_box(lv_layer_t *layer, const shape_paint_t *p, const lv_a
 }
 
 /* @cost O(pts x rows x w) per shape draw; as line_draw_cb */
-static void shape_draw(const shape_t *sh, lv_layer_t *layer, const lv_area_t *cc, uint32_t snap)
+LUMILANG_HOT static void shape_draw(const shape_t *sh, lv_layer_t *layer, const lv_area_t *cc, uint32_t snap)
 {
     lv_area_t a = area_on_screen(&sh->box, cc);
     if (!sh->ld) {
@@ -1125,7 +1125,7 @@ static void shapes_prefix(shapes_t *g)
 
 /* Shape `k` placed, if it paints inside `clip` (screen coordinates). */
 /* @cost O(pts) per shape; pts <= 32 */
-static shape_t *shape_in(const shapes_t *g, uint16_t k, shape_t *one, shape_ld_t *b, const lv_area_t *cc,
+LUMILANG_HOT static shape_t *shape_in(const shapes_t *g, uint16_t k, shape_t *one, shape_ld_t *b, const lv_area_t *cc,
                          const lv_area_t *clip)
 {
     shape_t *sh = shape_load(g, k, one, b);
@@ -1182,7 +1182,7 @@ static lv_area_t refresh_area(void)
 }
 
 /* Shape `k`'s points if it is a filled polygon, read off its record without placing it; else 0. */
-static uint8_t shape_poly_n(const shapes_t *g, uint16_t k)
+LUMILANG_HOT static uint8_t shape_poly_n(const shapes_t *g, uint16_t k)
 {
     if (g->ord[k] & ORD_DYN) {
         const line_draw_t *ld = g->dyn[g->ord[k] & ~ORD_DYN].ld;
@@ -1294,7 +1294,7 @@ static void shapes_snap_forget(shapes_t *g) { (void) g; }
 #endif
 
 /* @cost O(shapes x pts x rows x w) per draw; shapes <= 1024, the rest as shape_draw */
-static void shapes_draw_range(shapes_t *g, lv_layer_t *layer, const lv_area_t *cc, uint16_t from, uint16_t to)
+LUMILANG_HOT static void shapes_draw_range(shapes_t *g, lv_layer_t *layer, const lv_area_t *cc, uint16_t from, uint16_t to)
 {
     for (uint16_t k = from; k < to; k++) {
         shape_t one;
@@ -1615,7 +1615,7 @@ static shapes_t *shapes_new(ctx_t *c, lv_obj_t *o, lumiv_t node)
 
 /* Whether any `expr` under `v`, points included, names `g.uptime`, `tick` or `progress`: known before the children compile. */
 /* @cost O(len) per call; len = the subtree's expression text; bounded: one cursor */
-static bool subtree_reads_tick(lumiv_t v)
+LUMILANG_HOT static bool subtree_reads_tick(lumiv_t v)
 {
     lumiv_t e = lumiv_get(v, LUMIK_EXPR);
     if (lumiv_is_str(e)) {

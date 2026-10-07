@@ -60,22 +60,33 @@ static const char *TAG = "lumilang";
 
 #include "lumilang_internal.h"
 #include "generated/lumilang_tables.h"
+#ifdef LUMILANG_LEAN   /* -Os from here on, but for LUMILANG_HOT (lumilang_internal.h) */
+#pragma GCC optimize("Os")
+#endif
 #include "lumilang_scope.inc"
 
 #include "lumilang_theme.inc"
 #include "lumilang_prop.inc"
 #include "lumilang_layout.inc"
+LUMILANG_HOT_BEGIN
 #include "lumilang_expr.inc"
+LUMILANG_HOT_END
 #include "lumilang_expr_pool.inc"
+LUMILANG_HOT_BEGIN
 #include "lumilang_line_geom.inc"
 #include "lumilang_line_expr.inc"
+LUMILANG_HOT_END
 #include "lumilang_dial.inc"
 #include "lumilang_flow.inc"
 #include "lumilang_route.inc"
+LUMILANG_HOT_BEGIN
 #include "lumilang_poly_raster.inc"
+LUMILANG_HOT_END
 #include "lumilang_cache.inc"
 #include "lumilang_line_frame.inc"
+LUMILANG_HOT_BEGIN
 #include "lumilang_line_draw.inc"
+LUMILANG_HOT_END
 #include "lumilang_style.inc"
 #include "lumilang_action.inc"
 #include "lumilang_trigger.inc"
@@ -870,7 +881,7 @@ static void patch_other(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
 }
 
 /* @cost O(names + shapes x ptx x instr) per entry; as the kind's patch, shapes only for LUMIP_SHAPES */
-static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
+LUMILANG_HOT static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
 {
     lumiv_t binding = lumiv_at_scope(s_doc_owned, e->binding, lumip_scope_of(e));
     c->fs = lumiv_scope(binding);
@@ -976,7 +987,7 @@ static bool verb_unchanged(lv_obj_t *o, lumiv_t v)
 
 /* A structural entry read again: whether the widgets it was built into still say it. */
 /* @cost O(names + texts + instr) per entry; as entry_bound and entry_truthy */
-static bool entry_holds(const lumip_entry_t *e, ctx_t *c)
+LUMILANG_HOT static bool entry_holds(const lumip_entry_t *e, ctx_t *c)
 {
     lumiv_t binding = lumiv_at_scope(s_doc_owned, e->binding, lumip_scope_of(e));
     c->fs = lumiv_scope(binding);
@@ -1195,7 +1206,7 @@ static void patch_keyed(lumip_entry_t *e, ctx_t *c, int *moved)
 
 /* Pass two: what goes gives its pool back before `shows` builds what appears; false leaves the rest to a rebuild. */
 /* @cost O(fp x names + groups x shapes x ptx x instr) per patch; fp = patch entries, names = state names (turntable 22); bounded: only a group's one LUMIP_SHAPES entry reaches shapes_patch */
-static bool lumip_patch(lumip_entry_t *t, const uint16_t *scope, int n, ctx_t *c, int *moved, bool shows)
+LUMILANG_HOT static bool lumip_patch(lumip_entry_t *t, const uint16_t *scope, int n, ctx_t *c, int *moved, bool shows)
 {
     lumip_walk_t was = lumip_walk(t, scope);
     bool ok = true;
