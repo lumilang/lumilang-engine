@@ -96,6 +96,7 @@ struct shapes_s {
     bool fickle;                      /* a shape reads `tick` or a name a frame moves: what it reads moves between patches */
     bool pre_moved;                   /* this update moved one of [0, pre): drawn directly till they rest */
     uint32_t *snap;                   /* per shape, the edges a later shape shares: this refresh's, NULL between refreshes */
+    uint32_t *mov;                    /* in motion: [0] the last move's tick, then a bit per shape drawn coarse; NULL at rest */
     uint16_t ord[];
 };
 typedef struct shapes_s shapes_t;
@@ -583,6 +584,88 @@ static void dirty_flush(const shapes_t *g, const shapes_dirty_t *d)
     }
 }
 
+/* ------------------------------------------------------------ in motion --- */
+
+/* A shape a finger or `tick` moves again within LUMILANG_SHAPES_REST ms draws coarse edges (s_rast_coarse); a first move or
+ * any other draws it whole at full quality, and a group LUMILANG_SHAPES_REST ms without a move repaints what is still coarse.
+ * An ease is left out: its few frames saved less than that repaint cost (instrument_attitude +4.7 % host Ir). @req UI-93 */
+#define LUMILANG_SHAPES_REST 50u   /* a frame and a half: a finger pausing between two moves stays coarse */
+
+static bool s_shapes_frame;    /* a frame of a group reading `tick` */
+static bool s_shapes_moved;    /* this update moved a shape of the group by a finger or `tick` */
+static shapes_t **s_mov;       /* the groups in motion */
+static uint16_t s_n_mov, s_cap_mov;
+static lv_timer_t *s_mov_timer;
+
+static bool shape_coarse(const shapes_t *g, uint16_t k)
+{
+    return g->mov && (g->mov[1 + k / 32] >> (k % 32) & 1u);
+}
+
+/* `g` at rest: with `repaint`, what its coarse shapes cover is drawn again. */
+/* @cost O(shapes x pts) per rest; shapes <= 1024, only the coarse ones placed */
+static void shapes_rest(shapes_t *g, bool repaint)
+{
+    if (!g->mov) return;
+    for (uint16_t i = 0; i < s_n_mov; i++)
+        if (s_mov[i] == g) {
+            s_mov[i] = s_mov[--s_n_mov];
+            break;
+        }
+    shapes_dirty_t d = { .n = 0 };
+    for (uint16_t k = 0; repaint && k < g->n; k++) {
+        if (!shape_coarse(g, k)) continue;
+        shape_t one;
+        shape_ld_t b;
+        shape_t *sh = shape_load(g, k, &one, &b);
+        if (!(g->ord[k] & ORD_DYN)) shape_place(sh);
+        if (sh->vis) dirty_add(&d, &sh->drawn);
+    }
+    free(g->mov);
+    g->mov = NULL;
+    dirty_flush(g, &d);
+}
+
+/* @cost O(groups x shapes x pts) per tick; groups in motion, as shapes_rest */
+static void shapes_rest_cb(lv_timer_t *t)
+{
+    for (uint16_t i = s_n_mov; i-- > 0;)
+        if (lv_tick_get() - s_mov[i]->mov[0] >= LUMILANG_SHAPES_REST) shapes_rest(s_mov[i], true);
+    if (s_n_mov) return;
+    lv_timer_pause(t);   /* at rest no list is held */
+    free(s_mov);
+    s_mov = NULL;
+    s_cap_mov = 0;
+}
+
+/* Shape `k` moved, its whole area invalidated: a polygon or line is coarse while a finger or `tick` keeps moving its group. */
+/* @cost O(1) per move; amortised: the group list grows by doubling */
+static void shape_moving(shapes_t *g, uint16_t k, const shape_t *sh)
+{
+    if (!sh->ld) return;
+    if (!s_shapes_frame && !s_local_finger) {
+        if (g->mov) g->mov[1 + k / 32] &= ~(1u << (k % 32));
+        return;
+    }
+    s_shapes_moved = true;
+    if (!g->mov) {
+        if (s_n_mov == s_cap_mov) {
+            uint16_t cap = s_cap_mov ? 2 * s_cap_mov : 4;
+            shapes_t **m = realloc(s_mov, cap * sizeof *m);
+            if (!m) return;
+            s_mov = m;
+            s_cap_mov = cap;
+        }
+        g->mov = calloc(1 + (g->n + 31u) / 32, sizeof *g->mov);
+        if (!g->mov) return;
+        s_mov[s_n_mov++] = g;
+        if (!s_mov_timer) s_mov_timer = lv_timer_create(shapes_rest_cb, LV_DEF_REFR_PERIOD, NULL);
+        else lv_timer_resume(s_mov_timer);
+        g->mov[0] = lv_tick_get() - LUMILANG_SHAPES_REST;   /* a first move draws whole: a hand ticking once a second pays no rest */
+    }
+    if (lv_tick_get() - g->mov[0] < LUMILANG_SHAPES_REST) g->mov[1 + k / 32] |= 1u << (k % 32);
+}
+
 /* -------------------------------------------------------- the update --- */
 
 static void shapes_ctx(const shapes_t *g, lumiv_t state, ctx_t *c)
@@ -844,7 +927,9 @@ static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame
     if (!frame) shape_traced(g, k, sh);
     if (!is_dyn) shape_keep(&g->st[g->ord[k]], sh, st_rep(&g->st[g->ord[k]]));
     shapes_cache_moved(g, k, moved, all);
-    if (moved && !all) shape_dirty(d, sh, had, &before, &paint);
+    if (!moved || all) return;
+    shape_moving(g, k, sh);
+    shape_dirty(d, sh, had, &before, &paint);
 }
 
 /* Re-reads what moves and invalidates what changed: everything after a resize (`all`), else a frame only reads `tick`
@@ -860,8 +945,10 @@ LUMILANG_HOT static int shapes_update(shapes_t *g, lumiv_t state, bool all, bool
     uint8_t moved = keyed ? (uint8_t) (shapes_moved_keys(g, state) | (named || g->fickle ? SHAPES_KEY_BIND : 0u)) : 0xFF;
     if (!moved) return 0;
     shapes_dirty_t d = { .n = 0 };
+    s_shapes_moved = false;
     for (uint16_t k = 0; k < g->n; k++)
         if (!keyed || !g->km || (g->km[k] & moved)) shape_update(&c, g, k, all, frame, named, keyed ? &moved : NULL, &d);
+    if (s_shapes_moved && g->mov) g->mov[0] = lv_tick_get();
     dirty_flush(g, &d);
     return d.n;
 }
@@ -897,11 +984,13 @@ static void shapes_flush_pending(void)
 {
     while (s_shapes_pending) {
         shapes_t *g = s_shapes_pending;
+        s_shapes_frame = g->tick;
         s_shapes_pending = g->next;
         g->pending = false;
         shapes_update(g, shapes_state(g), false, !g->child_eased, false);
         g->child_eased = false;
     }
+    s_shapes_frame = false;
 }
 
 /* @cost O(groups) per call; groups = groups pended this frame, a linked list */
@@ -1302,9 +1391,11 @@ LUMILANG_HOT static void shapes_draw_range(shapes_t *g, lv_layer_t *layer, const
         if (!sh) continue;
         bool fills = sh->ld && sh->ld->closed;
         if (fills) shapes_snap(g, cc);   /* once a refresh, and only once a band fills a polygon */
+        s_rast_coarse = shape_coarse(g, k);
         shape_draw(sh, layer, cc, fills && g->snap ? g->snap[k] : 0);
         lumilang_shapes_drawn++;
     }
+    s_rast_coarse = false;
     rast_release();
 }
 
@@ -1342,10 +1433,13 @@ static bool shapes_cache_fill(shapes_t *g, const lv_area_t *at, lv_color_t base,
     cache_px_clear(g->cache, base);
     lv_layer_t layer;
     cache_layer_open(&layer, g->cache, at, g->obj);
+    uint32_t *mov = g->mov;
+    g->mov = NULL;   /* the cache outlives a rest's repaint: drawn at full quality */
     for (uint16_t k = 0; k < g->pre; k++) {
         shapes_draw_range(g, &layer, cc, k, k + 1);
         cache_drain(&layer);
     }
+    g->mov = mov;
     layer.all_tasks_added = true;
     cache_drain(&layer);
     cache_layer_close(&layer, g->cache, base);
@@ -1406,6 +1500,7 @@ static void shapes_free(shapes_t *g)
     free(g->key);
     free(g->km);
     shapes_snap_forget(g);
+    shapes_rest(g, false);
     free(g);
 }
 

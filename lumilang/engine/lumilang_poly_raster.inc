@@ -20,8 +20,13 @@ typedef struct {
     int32_t x0, y0, x1, y1;     /* its ends, top first */
     int32_t row0, row1;         /* the rows it crosses, [row0, row1) */
     int8_t d;                   /* +1 down, -1 up */
-    bool snap;                  /* drawn hard and outward: a later polygon shares it and blends over it */
+    uint8_t kind;               /* RAST_SOFT, or as below */
 } rast_edge_t;
+enum {
+    RAST_SOFT,
+    RAST_SNAP,     /* drawn hard and outward: a later polygon shares it and blends over it */
+    RAST_COARSE,   /* in motion: a pixel is in or out by its centre, so two polygons sharing it still meet */
+};
 
 typedef struct {
     int32_t *acc;     /* acc[0]: everything left of `lo`; acc[1 + x - lo]: pixel x */
@@ -30,9 +35,12 @@ typedef struct {
     uint8_t nt;       /* how many in `tj`, RAST_TOUCH + 1 once it overflowed: then every cell in [t0, t1] is read */
     bool runs;        /* a convex outline: no list, its entering and its leaving edges each touch one run of cells */
     bool open;        /* a convex outline whose columns the clip does not cut: every cell lands, unchecked */
+    bool coarse;      /* its edges RAST_COARSE but the ones it snaps */
     int32_t run[2][2];   /* [entering, leaving] cells, first and last */
     int32_t tj[RAST_TOUCH];
 } rast_row_t;
+
+static bool s_rast_coarse;   /* the next fills are in motion (UI-93) */
 
 #ifndef LUMILANG_LVGL_MOCK
 static int32_t *s_rast_acc;
@@ -191,7 +199,7 @@ static bool rast_edge_init(rast_edge_t *e, rast_pt_t p, rast_pt_t q, int32_t row
     bool narrow = dx > -RAST_EDGE_32 && dx < RAST_EDGE_32 && e->dy < RAST_EDGE_32;
     e->q = narrow ? rast_floordiv32(dx * RAST_PX, e->dy) : (int32_t) rast_floordiv((int64_t) dx * RAST_PX, e->dy);
     e->r = dx * RAST_PX - e->q * e->dy;
-    e->snap = false;
+    e->kind = RAST_SOFT;
     if (narrow) {
         rast_edge_stand(e, dx, row);
         return true;
@@ -449,7 +457,13 @@ static int32_t rast_walk(rast_row_t *r, const rast_target_t *t, int32_t y, int32
 static void rast_flush_runs(rast_row_t *r, const rast_target_t *t, int32_t y)
 {
     int32_t n = r->hi - r->lo + 1, la = r->run[0][0], lb = r->run[0][1], ra = r->run[1][0], rb = r->run[1][1], sum;
-    if (lb >= 0 && rb >= 0 && lb < ra) {
+    if (r->coarse && la == lb && ra == rb && lb < ra) {   /* a cell each side: the first joins the inside's span */
+        int32_t in = r->acc[la], from = LV_MAX(la, 1);
+        sum = in + r->acc[ra];
+        r->acc[la] = r->acc[ra] = 0;
+        rast_span(t, r->lo + from - 1, y, ra - from, rast_opa(in));
+        rast_span(t, r->lo + ra - 1, y, 1, rast_opa(sum));
+    } else if (lb >= 0 && rb >= 0 && lb < ra) {
         sum = rast_walk(r, t, y, la, lb, 0);
         rast_span(t, r->lo + lb, y, ra - lb - 1, rast_opa(sum));
         sum = rast_walk(r, t, y, ra, rb, sum);
@@ -460,7 +474,8 @@ static void rast_flush_runs(rast_row_t *r, const rast_target_t *t, int32_t y)
     if (sum) rast_span(t, r->lo + end - 1, y, n + 1 - end, rast_opa(sum));
 }
 
-/* Edge `k`'s share of row `y`: soft, or with `snap` hard at its outer pixel boundary. */
+/* Edge `k`'s share of row `y`: soft, hard at its outer pixel boundary (RAST_SNAP), or whole in the first cell whose
+ * centre it passes mid-row (RAST_COARSE). */
 /* @cost O(w) per edge row; w <= 800 px */
 static void rast_edge_at(rast_row_t *r, rast_edge_t *k, int32_t y, int8_t in)
 {
@@ -468,10 +483,13 @@ static void rast_edge_at(rast_row_t *r, rast_edge_t *k, int32_t y, int8_t in)
     int32_t xt = k->x, xb = rast_edge_step(k);
     if (ya == k->y0) xt = k->x0;
     if (yb == k->y1) xb = k->x1;
-    int32_t h = yb - ya, *run = r->runs ? r->run[k->d != in] : NULL;
-    if (!k->snap && r->open) rast_edge_row_open(r, xt, xb, k->d, h, run);
-    else if (!k->snap && run) rast_edge_row_runs(r, xt, xb, k->d, h, run);
-    else if (!k->snap) rast_edge_row(r, xt, xb, k->d, h);
+    int32_t h = yb - ya, *run = r->runs ? r->run[k->d != in] : NULL, mid = top + RAST_PX / 2;
+    if (!k->kind && r->open) rast_edge_row_open(r, xt, xb, k->d, h, run);
+    else if (!k->kind && run) rast_edge_row_runs(r, xt, xb, k->d, h, run);
+    else if (!k->kind) rast_edge_row(r, xt, xb, k->d, h);
+    else if (k->kind == RAST_COARSE) {
+        if (mid >= k->y0 && mid < k->y1) rast_put_in(r, (((xt + xb) >> 1) + RAST_PX / 2 - 1) >> RAST_FX, k->d * RAST_ONE, run);
+    }
     else if (k->d == in) rast_put_in(r, LV_MIN(xt, xb) >> RAST_FX, k->d * (RAST_ONE / RAST_PX) * h, run);
     else rast_put_in(r, (LV_MAX(xt, xb) + RAST_PX - 1) >> RAST_FX, k->d * (RAST_ONE / RAST_PX) * h, run);
 }
@@ -499,7 +517,6 @@ static RAST_OWN_FRAME void rast_rows(rast_row_t *r, const rast_target_t *t, rast
 }
 
 /* `pt` (1/256 px) filled in `color`; `snap` marks edges a later polygon shares. False draws nothing: the caller falls back. */
-/* @cost O(rows x (pts + w)) per draw; rows <= 40 per band, pts <= 32, w <= 800 */
 /* @cost O(rows x (pts + w)) per draw; rows <= 40 per band, pts <= 32, w <= 800; bounded: an edge row writes only the cells that edge crosses */
 static bool rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_color_t color, lv_opa_t opa, uint32_t snap)
 {
@@ -516,7 +533,7 @@ static bool rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_colo
     rast_target_t t;
     if (!rast_target(layer, &box, color, &t)) return false;
     t.opa = opa;
-    rast_row_t r = { .lo = t.clip.x1, .hi = t.clip.x2, .runs = rast_convex(pt, n) };
+    rast_row_t r = { .lo = t.clip.x1, .hi = t.clip.x2, .runs = rast_convex(pt, n), .coarse = s_rast_coarse };
     if (!rast_scratch(r.hi - r.lo + 1)) return false;
     r.acc = s_rast_acc;
     r.open = r.runs && t.clip.x1 == box.x1 && t.clip.x2 == box.x2;
@@ -524,7 +541,8 @@ static bool rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_colo
     uint8_t ne = 0;
     int8_t in = rast_inside_sign(pt, n);
     for (uint8_t i = 0; i < n; i++)
-        if (rast_edge_init(&e[ne], pt[i], pt[(i + 1) % n], t.clip.y1)) e[ne++].snap = (snap >> i) & 1u;
+        if (rast_edge_init(&e[ne], pt[i], pt[(i + 1) % n], t.clip.y1))
+            e[ne++].kind = (snap >> i) & 1u ? RAST_SNAP : r.coarse ? RAST_COARSE : RAST_SOFT;
     rast_rows(&r, &t, e, ne, in);
     return true;
 }
