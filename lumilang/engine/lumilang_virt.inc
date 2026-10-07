@@ -404,12 +404,25 @@ static void settle_virt(void)
 
 /* ------------------------------------------------------------------ gates -- */
 /* A subtree holding a COND no gate below took is a gate, unless it is the root or sits in a grid, repeat, arc or box its children size. @req UI-15 */
-typedef struct { int at, conds, nodes; uint32_t kids; gate_t *prev; bool swapped; } gate_mark_t;
+/* hid: build_hidden()'s COND is its first entry, the node built with `runs` animations running */
+typedef struct { int at, conds, nodes; uint16_t kids, runs; gate_t *prev; bool swapped, hid; } gate_mark_t;
 
 /* The screen's table (or a gate build's) while the first gate below it records into a block of its own. */
 static lumip_entry_t *s_top_fp;
 static uint16_t *s_top_scope;
 static int s_top_cap;
+
+/* LVGL's animations: a subtree whose build adds one has something that would run on while parked. LumiLang's timers
+ * (looks, settling) are one each per screen, never a subtree's. */
+/* @cost O(anims) per call; bounded: a screen's running animations */
+static uint32_t runs_now(void) { return lv_anim_count_running(); }
+
+/* Whether `m`'s gate, anchored at `a`, may be parked rather than torn down when its `hidden` hides it. */
+/* @cost O(anims) per gate; as runs_now */
+static uint8_t gate_parks(const gate_mark_t *m, int a, int first)
+{
+    return m->hid && a == first && (uint16_t) runs_now() == m->runs ? PARK_OK : 0;
+}
 
 static bool sized_alone(const lv_obj_t *o)
 {
@@ -421,7 +434,7 @@ static __attribute__((noinline)) bool gate_open(const ctx_t *c, lv_obj_t *parent
 {
     if (!c->record || s_lumip_unpatchable || c->in_repeat || !c->depth || !sized_alone(parent)
         || (pflow != FLOW_NONE && pflow != FLOW_ROW && pflow != FLOW_COL)) return false;
-    *m = (gate_mark_t) { s_n_fp, s_n_cond, c->rep->nodes, lv_obj_get_child_count(parent), NULL, false };
+    *m = (gate_mark_t) { s_n_fp, s_n_cond, c->rep->nodes, (uint16_t) lv_obj_get_child_count(parent), 0, NULL, false, false };
     return true;
 }
 
@@ -590,6 +603,7 @@ static void gate_close_swapped(const ctx_t *c, const gate_mark_t *m, lv_obj_t *p
     uint16_t anchor_scope;
     g = gate_fit(g, n, a, &anchor, &anchor_scope);
     gate_head(c, m, g, parent, node, pflow, o);
+    g->park = gate_parks(m, a, 0);
     gate_anchor(m, g, anchor, anchor_scope);
 }
 
@@ -608,6 +622,7 @@ static __attribute__((noinline)) void gate_close(const ctx_t *c, const gate_mark
     if (!g) return;   /* counted: the build is refused */
     *g = (gate_t) { .n = (uint16_t) n, .bits = scope ? GATE_SCOPED : 0 };
     gate_head(c, m, g, parent, node, pflow, o);
+    g->park = gate_parks(m, a, m->at);
     lumip_entry_t anchor = s_fp[a];
     uint16_t anchor_scope = s_lumip_scope ? s_lumip_scope[a] : 0;
     gate_take(g->e, gate_scope(g), m->at, s_n_fp, a);

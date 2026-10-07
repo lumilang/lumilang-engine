@@ -1934,7 +1934,12 @@ static bool build_hidden(ctx_t *c, lumiv_t node)
 {
     lumiv_t hid = P(c, node, LUMIK_HIDDEN);
     bool is_hidden = lumiv_ok(hid) && (lumiv_is_true(hid) || truthy(c, hid));
-    if (state_binding(hid) || expr_reads(c, hid)) lumip_add(c, NULL, hid, LUMIP_COND, is_hidden);
+    if (!state_binding(hid) && !expr_reads(c, hid)) return is_hidden;
+    lumip_entry_t *e = lumip_add(c, NULL, hid, LUMIP_COND, is_hidden);
+    if (e && s_mark && e == s_fp + s_mark->at && !is_hidden) {   /* the gate this node closes is its `hidden`'s */
+        s_mark->hid = true;
+        s_mark->runs = (uint16_t) runs_now();
+    }
     return is_hidden;
 }
 

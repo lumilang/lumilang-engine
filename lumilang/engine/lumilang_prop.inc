@@ -540,15 +540,19 @@ typedef struct {
 #define GATE_DRAG   16u   /* inside a `drag` node */
 #define GATE_UP     32u   /* built: `obj` is its root, else the parent it is built into */
 #define GATE_SCOPED 64u   /* a scope per entry follows `e` */
+/* `park` bits: a gate its own `hidden` hides keeps its widgets under LV_OBJ_FLAG_HIDDEN, unread, till it shows (#1769). */
+#define PARK_OK     1u    /* its anchor is its node's own `hidden`, and its build started no animation */
+#define PARK_ON     2u    /* parked: up, its root hidden by flag, its entries unread */
 typedef struct gate_s {
     lv_obj_t *obj;
     uint16_t node, fs;    /* the node, and the scope it is read in */
     uint16_t base;        /* the parent's children before it that no gate builds */
     uint16_t n, nodes;    /* entries; widgets its build counted */
     int16_t route_gap;
-    uint8_t depth, bits;
+    uint8_t depth, bits, park;
     lumip_entry_t e[];
 } gate_t;
+_Static_assert(sizeof(void *) != 4 || sizeof(gate_t) == 20, "a gate head is 20 B on a 32-bit target");
 
 static lv_obj_t *gate_parent(const gate_t *g) { return g->bits & GATE_UP ? lv_obj_get_parent(g->obj) : g->obj; }
 static uint16_t *gate_scope(gate_t *g) { return g->bits & GATE_SCOPED ? (uint16_t *) (g->e + g->n) : NULL; }

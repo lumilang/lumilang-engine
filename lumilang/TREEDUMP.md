@@ -48,7 +48,7 @@ shape), the inputs to rules 14 and 18. One file describes one whole case.
 | `x` `y` `w` `h` | yes | `lv_obj_get_coords`, **before** any ancestor clips it, and where the node is *now*: a scrolled node's `x` `y` already include its ancestors' scroll |
 | `cx` `cy` | yes | centre, convenience for `espsim click` |
 | `text` | yes | own label text, or the first label child's |
-| `hidden` | yes | `LV_OBJ_FLAG_HIDDEN` |
+| `hidden` | yes | `LV_OBJ_FLAG_HIDDEN`: a subtree its own `hidden` hid again is kept, so it is listed hidden (#1769) |
 | **`clickable`** | **no** | `LV_OBJ_FLAG_CLICKABLE` |
 | **`emit`** | **no** | the verb the node emits on tap, `""` for none |
 | **`emit_change`** | **no** | the verb it emits on value change |

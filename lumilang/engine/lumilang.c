@@ -950,8 +950,9 @@ static void ease_feed(const ease_slot_t *s, lumip_entry_t *t, const uint16_t *sc
 {
     lumip_walk_t was = lumip_walk(t, scope);
     for (lumip_entry_t *e = t; e < t + n; e++) {
-        if (lumip_gated(e)) ease_feed(s, e->gate->e, gate_scope(e->gate), e->gate->n, c, moved);
-        else if (ease_feeds(s, e)) patch_one(e, c, moved);
+        if (!lumip_gated(e)) {
+            if (ease_feeds(s, e)) patch_one(e, c, moved);
+        } else if (!(e->gate->park & PARK_ON)) ease_feed(s, e->gate->e, gate_scope(e->gate), e->gate->n, c, moved);
     }
     lumip_walk_end(was);
 }
@@ -1015,7 +1016,9 @@ static int lumip_check(lumip_entry_t *t, const uint16_t *scope, int n, ctx_t *c)
             if (e->kind != LUMIP_COND && !entry_holds(e, c)) r = LUMIPC_REBUILD;
             continue;
         }
-        int g = entry_holds(e, c) ? lumip_check(e->gate->e, gate_scope(e->gate), e->gate->n, c) : LUMIPC_FLIP;
+        int g = !entry_holds(e, c) ? LUMIPC_FLIP
+              : e->gate->park & PARK_ON ? LUMIPC_OK   /* parked: unread until it shows */
+              : lumip_check(e->gate->e, gate_scope(e->gate), e->gate->n, c);
         e->flags = (uint8_t) (g == LUMIPC_FLIP ? e->flags | LUMIP_DIRTY : e->flags & ~LUMIP_DIRTY);
         s_n_dirty += g == LUMIPC_FLIP;
         if (g == LUMIPC_REBUILD) r = LUMIPC_REBUILD;
@@ -1137,6 +1140,55 @@ static void gate_restack(lv_obj_t *o, int32_t at)
     lv_obj_invalidate(o);
 }
 
+/* Whether `g`'s node is a page (budget_check() charges only the dearest of its siblings), so parking it could
+ * hold more than the document was admitted with. @req CAP-1 */
+/* @cost O(len) per flip; len = its `hidden` expression's text */
+static bool gate_is_page(const gate_t *g)
+{
+    page_t pg;
+    return page_of(lumiv_at_scope(s_doc_owned, g->node, g->fs), &pg);
+}
+
+/* A gate its own `hidden` now hides: its widgets hidden by flag and kept, unread, so showing it again is no build
+ * (#1769). Not one whose build started something that runs, nor a page: the document was admitted with its pool. @req UI-15 @req CAP-1 */
+/* @cost O(widgets) per flip; held_within() over the gate's subtree */
+static bool gate_park(lumip_entry_t *t, int i, ctx_t *c, int *moved)
+{
+    gate_t *g = t[i].gate;
+    if (!(g->park & PARK_OK) || !(g->bits & GATE_UP) || s_rt
+        || entry_holds(&t[i], c) || held_within(g->obj, lv_indev_get_active_obj()) || gate_is_page(g)) return false;
+    lv_obj_add_flag(g->obj, LV_OBJ_FLAG_HIDDEN);
+    g->park |= PARK_ON;
+    t[i].flags = (uint8_t) ((t[i].flags | LUMIP_BUILT_AS) & ~LUMIP_DIRTY);   /* built as hidden: holds while it stays so */
+    (*moved)++;
+    return true;
+}
+
+static bool gate_flip(lumip_entry_t *t, int i, lumiv_t state, int *moved);
+static bool lumip_patch(lumip_entry_t *t, const uint16_t *scope, int n, ctx_t *c, int *moved, bool shows);
+
+/* A parked gate shown: back as it was, then every entry read and every value landed, as a build would place it;
+ * what reading cannot move (a COND of its own, a text gone) builds it again as any flip does. @req UI-15 */
+/* @cost O(widgets + nodes x (cls x keys + pts x count x instr)) per show; the gate's subtree, read whole or built as gate_flip */
+static bool gate_show(lumip_entry_t *t, int i, ctx_t *c, int *moved)
+{
+    gate_t *g = t[i].gate;
+    int dirty = s_n_dirty;
+    g->park &= (uint8_t) ~PARK_ON;
+    lv_obj_remove_flag(g->obj, LV_OBJ_FLAG_HIDDEN);
+    if (lumip_check(g->e, gate_scope(g), g->n, c) != LUMIPC_OK) return gate_flip(t, i, c->state, moved);
+    t[i].flags &= (uint8_t) ~(LUMIP_BUILT_AS | LUMIP_DIRTY);
+    (*moved)++;
+    bool wr = s_wr_on, pass = s_local_pass;
+    s_wr_on = false;     /* what moved while it was parked is unknown: all read */
+    s_local_pass = true; /* values set, not swept: its widgets appear as a build makes them */
+    bool ok = lumip_patch(g->e, gate_scope(g), g->n, c, moved, false)
+           && (s_n_dirty == dirty || lumip_patch(g->e, gate_scope(g), g->n, c, moved, true));
+    s_wr_on = wr;
+    s_local_pass = pass;
+    return ok;
+}
+
 /* Old subtree gone before the new is built (#47); a route's cached anchors, an untracked ease or a refusal leave it to a rebuild. @req UI-15 @req CAP-1 */
 /* @cost O(widgets + nodes x (cls x keys + pts x count x instr)) per flip; the gate's subtree */
 static bool gate_flip(lumip_entry_t *t, int i, lumiv_t state, int *moved)
@@ -1215,9 +1267,11 @@ LUMILANG_HOT static bool lumip_patch(lumip_entry_t *t, const uint16_t *scope, in
         if (!lumip_gated(e)) {
             if (!shows) patch_keyed(e, c, moved);
         } else if (!(e->flags & LUMIP_DIRTY)) {
-            ok = lumip_patch(e->gate->e, gate_scope(e->gate), e->gate->n, c, moved, shows);
+            if (!(e->gate->park & PARK_ON)) ok = lumip_patch(e->gate->e, gate_scope(e->gate), e->gate->n, c, moved, shows);
+        } else if (e->gate->park & PARK_ON) {
+            if (shows) ok = gate_show(t, i, c, moved);
         } else if (shows == !(e->gate->bits & GATE_UP)) {
-            ok = gate_flip(t, i, c->state, moved);
+            ok = gate_park(t, i, c, moved) || gate_flip(t, i, c->state, moved);
         }
     }
     lumip_walk_end(was);

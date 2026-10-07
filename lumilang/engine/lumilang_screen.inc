@@ -96,7 +96,8 @@ static bool scrolls_x(lv_obj_t *o)
 
 static bool keeps(lv_obj_t *o)
 {
-    return !lv_obj_has_flag(o, LV_OBJ_FLAG_USER_2);   /* a list's holder or sizer, not a node */
+    /* a list's holder or sizer, not a node; a parked gate's root, which a build would not make */
+    return !lv_obj_has_flag_any(o, LV_OBJ_FLAG_USER_2 | LV_OBJ_FLAG_HIDDEN);
 }
 
 /* The first child in view along the axis, its place and how far the view starts into it. */
@@ -111,7 +112,6 @@ static lv_obj_t *first_in_view(lv_obj_t *o, bool x, uint32_t *at, int32_t *off)
         lv_obj_t *ch = lv_obj_get_child(o, i);
         if (!keeps(ch)) continue;
         uint32_t here = k++;
-        if (lv_obj_has_flag(ch, LV_OBJ_FLAG_HIDDEN)) continue;
         lv_obj_get_coords(ch, &a);
         if ((x ? a.x2 : a.y2) < start || (x ? a.x1 : a.y1) >= best_at) continue;
         best = ch;

@@ -189,6 +189,10 @@ this and see what it looks like".
   writes `vol` on the panel as the finger moves (UI-57), a fill sized
   `vol * 1%` (UI-55) and a thumb placed with `at` follow, the thumb lights
   through a `{"state": "dragging"}` look, and `on.drag_end` reports the snapped value.
+- `light_detail/` — a ceiling light whose controls show only while it is on:
+  `drag.x` writes `lvl`, an "Off" badge and a detail panel each show by their
+  own `hidden`, flipped mid-drag; the detail panel, once built, is kept
+  hidden and shown again without a build (#1769).
 - `hit_shapes/` — a star and a U that take a press where they are drawn:
   `hit` lists the convex pieces each outline was cut into (a pentagon and five
   tips, three rectangles), a tap anywhere in their union flips the shape's key
