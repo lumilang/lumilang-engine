@@ -31,6 +31,7 @@ static image_slot_t *s_slots;
 static uint32_t s_slot_ids;
 
 /* No node draws it any more: freed now, or by the fetch writing into it when that ends. UI task. */
+/* @cost O(masks) per release; as image_dropped */
 static void image_block_release(image_block_t *blk)
 {
     image_dropped(&blk->dsc);
@@ -45,6 +46,7 @@ static bool image_block_return(image_block_t *blk)
     return false;
 }
 
+/* @cost O(masks) per delete; as image_block_release */
 static void image_block_free(lv_event_t *e)
 {
     image_block_release(lv_event_get_user_data(e));
@@ -245,6 +247,7 @@ static const lv_image_dsc_t *image_resolve(lumiv_t v, image_block_t *had, image_
 }
 
 /* `pic` on `o` in place of what it showed; the old block is freed only once LVGL lets go of it. */
+/* @cost O(masks) per picture shown; as image_block_release */
 static void image_attach(lv_obj_t *o, const lv_image_dsc_t *pic, image_block_t *had, image_block_t *blk,
                          lumiv_t altv)
 {
@@ -337,6 +340,7 @@ void lumilang_image_abandon(void *image)
 }
 
 /* A lent frame written in place: redrawn once whole, or dropped to the placeholder if it lies. */
+/* @cost O(masks) per fetched frame; as image_dropped */
 static bool image_put_in_place(image_slot_t *s, image_block_t *blk, size_t bytes)
 {
     if (!image_block_return(blk)) return false;

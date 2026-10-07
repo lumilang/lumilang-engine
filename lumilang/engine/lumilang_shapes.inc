@@ -1236,6 +1236,7 @@ static void snap_read(shapes_t *g, const shared_edges_t *t, const uint16_t *slot
 }
 
 /* Each shape's shared edges, once a refresh for every band, in a table at most three quarters full. */
+/* @cost O(shapes x pts) per refresh; shapes <= 1024, pts <= 32, as snap_note and snap_read */
 static void shapes_snap(shapes_t *g, const lv_area_t *cc)
 {
     if (g->snap) return;
@@ -1264,6 +1265,7 @@ static void shapes_snap(shapes_t *g, const lv_area_t *cc)
     free(t.e);
 }
 /* At LV_EVENT_REFR_READY: masks live for the bands of one refresh, never between refreshes. */
+/* @cost O(held) per refresh; held = groups holding masks this refresh */
 static void shapes_snap_release(void)
 {
     for (uint16_t i = 0; i < s_n_held; i++) {
@@ -1276,6 +1278,7 @@ static void shapes_snap_release(void)
 }
 
 /* `g`'s masks dropped before the refresh is ready: it is laid out again, or deleted. */
+/* @cost O(held) per relayout or delete; held as shapes_snap_release */
 static void shapes_snap_forget(shapes_t *g)
 {
     if (!g->snap) return;
@@ -1351,6 +1354,7 @@ static bool shapes_cache_fill(shapes_t *g, const lv_area_t *at, lv_color_t base,
 }
 
 /* The cache, current and blitted under this pass: shapes from `pre` on are left to draw. */
+/* @cost O(w x h + shapes x pts x rows x w) per draw while the cache is stale, else O(w x h); as shapes_cache_fill */
 static uint16_t shapes_cached(shapes_t *g, lv_layer_t *layer, const lv_area_t *cc)
 {
     if (!g->pre) return 0;

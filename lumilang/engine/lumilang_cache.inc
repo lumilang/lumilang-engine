@@ -241,6 +241,7 @@ static surf_t *surf_of(const lv_obj_t *o)
 }
 
 /* `o` asked to be redrawn: every surface holding it is stale. */
+/* @cost O(depth x surfs) per invalidate; depth <= 14 (LUMILANG_MAX_DEPTH), surfs = cached surfaces, as surf_of */
 static void cache_touch(const lv_obj_t *o)
 {
     if (s_surf_filling) return;
@@ -419,6 +420,7 @@ static const uint8_t *kept_mask(const lv_draw_image_dsc_t *d, const lv_area_t *i
 }
 
 /* A picture's pixels about to go or change: LVGL's cache and the masks kept of them forget them. */
+/* @cost O(masks) per call; as kept_drop */
 static void image_dropped(const lv_image_dsc_t *dsc)
 {
     lv_image_cache_drop(dsc);

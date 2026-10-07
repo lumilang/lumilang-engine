@@ -482,6 +482,7 @@ static bool rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_colo
 }
 
 /* A polygon of whole-pixel points, as rast_fill() takes it. */
+/* @cost O(rows x (pts + w)) per draw; as rast_fill, pts <= 32 */
 static bool rast_polygon(lv_layer_t *layer, const lv_point_precise_t *pt, uint8_t n, lv_color_t color, lv_opa_t opa,
                          uint32_t snap)
 {
@@ -510,6 +511,7 @@ static inline rast_pt_t rast_fx(float x, float y)
 
 /* A segment `width` px wide from a to b, round-capped or cut square at its ends, as one outline
  * through rast_fill(): the same coverage wherever a band or clip edge falls (#1685). False: the caller draws it. */
+/* @cost O(rows x w) per segment; rows <= 40 per band, w <= 800, pts <= 18 (two caps of 7), as rast_fill */
 static bool rast_stroke(lv_layer_t *layer, lv_point_precise_t a, lv_point_precise_t b, int32_t width, lv_color_t color,
                         lv_opa_t opa, bool round)
 {

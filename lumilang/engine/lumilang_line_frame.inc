@@ -107,7 +107,7 @@ static bool line_moved_box(const line_draw_t *ld, const line_was_t *w, lv_area_t
 }
 
 /* `was`: the points before the move; the new box alone leaves old pixels. @req UI-49 @req UI-92 */
-/* @cost O(pts) per frame; pts <= 32 */
+/* @cost O(pts + depth x surfs) per frame; pts <= 32, depth and surfs as cache_touch */
 static void line_repaint(line_draw_t *ld, const line_was_t *was, bool moved_pts, int *moved)
 {
     if (!moved_pts) return;
@@ -141,6 +141,7 @@ static void line_frame_cb(lv_event_t *e)
     line_dirty_flush();
 }
 
+/* @cost O(held) per refresh; as shapes_snap_release */
 static void line_frame_ready_cb(lv_event_t *e)
 {
     (void) e;

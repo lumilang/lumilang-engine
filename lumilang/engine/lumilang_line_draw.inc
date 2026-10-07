@@ -227,6 +227,7 @@ static int32_t line_fill_clip_of(lv_obj_t *line_obj, lv_area_t *out_area,
     return r;
 }
 
+/* @cost O(rows x w) per segment; as rast_stroke */
 static void line_seg(lv_layer_t *layer, lv_point_precise_t a, lv_point_precise_t b,
                      lv_color_t color, lv_opa_t opa, int32_t width, bool round)
 {
@@ -293,7 +294,7 @@ static void line_fill_triangle(lv_layer_t *layer, const lv_point_precise_t *pt, 
 }
 
 /* Stopgap for the scanline fill's stair-steps; the fix is per-row coverage in a custom draw task, #859. @req UI-50 */
-/* @cost O(pts) per call; pts <= 32 */
+/* @cost O(pts x rows x w) per call; pts <= 32, each edge a 1 px stroke clipped to its own box, rows <= 40 per band, w <= 800 */
 static void line_fill_edges(lv_layer_t *layer, const lv_point_precise_t *pt, uint8_t n, lv_color_t color, lv_opa_t opa)
 {
     lv_area_t keep = layer->_clip_area;
