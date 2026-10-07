@@ -286,6 +286,13 @@ static esp_err_t built_verdict(const lv_obj_t *built, int nodes, unsigned mark)
     return built && nodes ? mem_verdict(mark, nodes) : ESP_ERR_INVALID_RESPONSE;
 }
 
+/* What LumiLang asks of LVGL while a screen is up: the frame hook and the reshape hook. */
+static void lvgl_hooks(void)
+{
+    line_frame_hook();
+    reshape_hook();
+}
+
 /* The parsed document stays the CALLER's: the widgets point into it for their
  * ids, so on success the caller keeps it alive as long as they are. */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; nodes = the document's nodes (kusama 2301) */
@@ -303,7 +310,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
      * is still alive here. */
     when_memo_clear();
     route_registry_reset();
-    line_frame_hook();
+    lvgl_hooks();
     /* Screen path only. A sheet leaves the recording alone: clearing it here
      * would mean pulling down the settings sheet cost the screen its fast
      * path. */

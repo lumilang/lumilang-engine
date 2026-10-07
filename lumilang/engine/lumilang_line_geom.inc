@@ -251,6 +251,30 @@ static void area_join(lv_area_t *a, const lv_area_t *b)
     a->y2 = LV_MAX(a->y2, b->y2);
 }
 
+/* Whether a fill graded along `dir` is the same between `a` and `b`: none, or its axis's two edges where they were. */
+static bool grad_holds(uint8_t dir, const lv_area_t *a, const lv_area_t *b)
+{
+    if (dir == LV_GRAD_DIR_HOR) return a->x1 == b->x1 && a->x2 == b->x2;
+    if (dir == LV_GRAD_DIR_VER) return a->y1 == b->y1 && a->y2 == b->y2;
+    return dir == LV_GRAD_DIR_NONE;
+}
+
+/* A box from `from` to `to` whose fill holds (grad_holds()): its pixels differ only from each edge that moved to where it went, `reach` (its
+ * corner and border) in from it and `out` (an outline) beyond; the edges that did not move change nothing. Returns how
+ * many of `e` it filled. @req UI-92 */
+static int edge_strips(const lv_area_t *from, const lv_area_t *to, int32_t reach, int32_t out, lv_area_t e[4])
+{
+    lv_area_t u = *from;
+    area_join(&u, to);
+    u.x1 -= out; u.y1 -= out; u.x2 += out; u.y2 += out;
+    int n = 0;
+    if (from->x1 != to->x1) { e[n] = u; e[n++].x2 = LV_MAX(from->x1, to->x1) + reach; }
+    if (from->x2 != to->x2) { e[n] = u; e[n++].x1 = LV_MIN(from->x2, to->x2) - reach; }
+    if (from->y1 != to->y1) { e[n] = u; e[n++].y2 = LV_MAX(from->y1, to->y1) + reach; }
+    if (from->y2 != to->y2) { e[n] = u; e[n++].y1 = LV_MIN(from->y2, to->y2) - reach; }
+    return n;
+}
+
 /* cos and sin of a turn in degrees, kept by its bits: most shapes turn by 0 or by last frame's angle. @req UI-42 */
 typedef struct { uint32_t t; float c, s; } rot_memo_t;
 static rot_memo_t s_rot_memo[8];

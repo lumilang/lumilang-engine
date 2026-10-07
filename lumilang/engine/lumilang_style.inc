@@ -294,6 +294,66 @@ static void count_ignored_all(ctx_t *c, lumiv_t styles)
         if (lumiv_is_obj(comp)) count_ignored_styles(c, lumiv_get(comp, LUMIK_CLASSES));
 }
 
+/* ------------------------------------------------- reshaped boxes --- */
+
+#ifndef LUMILANG_LVGL_MOCK
+extern bool (*lv_obj_reshape_hook)(lv_obj_t *obj, const lv_area_t *from, const lv_area_t *to, bool after);   /* patches/lvgl/0004 */
+
+/* Whether `o` paints across its box: a gradient the change stretches, an image, a shadow, or its own drawing. */
+/* @cost O(1) per call; bounded: as draw_hooked */
+static bool paints_across(lv_obj_t *o, const lv_area_t *a, const lv_area_t *b)
+{
+    const lv_part_t m = LV_PART_MAIN;
+    return draw_hooked(o) || !grad_holds(lv_obj_get_style_bg_grad_dir(o, m), a, b) || lv_obj_get_style_bg_image_src(o, m)
+        || (lv_obj_get_style_shadow_width(o, m) && lv_obj_get_style_shadow_opa(o, m) > LV_OPA_MIN)
+        || lv_obj_get_style_bitmap_mask_src(o, m);
+}
+
+/* Whether `o` is drawn through a transform, a layer or a blend, which spread a change past its edges. */
+static bool drawn_through(lv_obj_t *o)
+{
+    const lv_part_t m = LV_PART_MAIN;
+    return lv_obj_get_style_transform_rotation(o, m) || lv_obj_get_style_transform_scale_x(o, m) != LV_SCALE_NONE
+        || lv_obj_get_style_transform_scale_y(o, m) != LV_SCALE_NONE || lv_obj_get_style_transform_skew_x(o, m)
+        || lv_obj_get_style_transform_skew_y(o, m) || lv_obj_get_style_opa_layered(o, m) < LV_OPA_MAX
+        || lv_obj_get_style_blend_mode(o, m) != LV_BLEND_MODE_NORMAL;
+}
+
+/* How far in from an edge a plain box's pixels depend on where that edge is: its corner and border. 0: not a plain
+ * box. */
+/* @cost O(1) per call; bounded: as draw_hooked */
+static int32_t plain_reach(lv_obj_t *o, const lv_area_t *a, const lv_area_t *b)
+{
+    if (!lv_obj_check_type(o, &lv_obj_class) || lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE) || paints_across(o, a, b)
+        || drawn_through(o)) return 0;
+    int32_t side = LV_MIN(LV_MIN(lv_area_get_width(a), lv_area_get_height(a)), LV_MIN(lv_area_get_width(b), lv_area_get_height(b)));
+    int32_t r = LV_MIN(lv_obj_get_style_radius(o, LV_PART_MAIN), side / 2);
+    return LV_MAX(r, lv_obj_get_style_border_width(o, LV_PART_MAIN)) + 1;
+}
+
+/* A plain box resized or moved repaints only along the edges that moved; each call's invalidation is clipped to the
+ * area the box holds then, so the two cover both sides. @req UI-92 */
+/* @cost O(1) per call; bounded: four edges */
+static bool reshape_box(lv_obj_t *o, const lv_area_t *from, const lv_area_t *to, bool after)
+{
+    (void) after;
+    if (lv_area_get_width(from) <= 1 || lv_area_get_height(from) <= 1) return false;   /* a first layout: nothing to save */
+    int32_t reach = plain_reach(o, from, to);
+    if (!reach) return false;
+    int32_t out = lv_obj_get_style_outline_width(o, LV_PART_MAIN) + LV_MAX(lv_obj_get_style_outline_pad(o, LV_PART_MAIN), 0) + 1;
+    lv_area_t e[4];
+    for (int i = 0, n = edge_strips(from, to, reach, out, e); i < n; i++) lv_obj_invalidate_area(o, &e[i]);
+    return true;
+}
+
+static void reshape_hook(void)
+{
+    lv_obj_reshape_hook = reshape_box;
+}
+#else
+static void reshape_hook(void) {}
+#endif
+
 /* ------------------------------------------------- one refresh per object --
  *
  * `lv_obj_set_style_*()` is a setter that is also a NOTIFICATION, and a build

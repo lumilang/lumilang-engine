@@ -800,6 +800,29 @@ static void shapes_cache_moved(shapes_t *g, uint16_t k, bool moved, bool all)
     g->pre_moved |= !all;
 }
 
+/* A box shape that only moved or resized, its paint unchanged: the strips its moved edges sweep. */
+/* @cost O(areas) per call; areas <= 4 (LUMILANG_SHAPES_DIRTY); bounded: four strips, one dirty_add() each */
+static bool box_reshaped(shapes_dirty_t *d, const shape_t *sh, const lv_area_t *before, const shape_paint_t *paint)
+{
+    if (sh->ld || paint->opa != sh->paint.opa || paint_differs(*paint, &sh->paint)
+        || !grad_holds(sh->paint.grad_dir, before, &sh->drawn)) return false;
+    int32_t w = LV_MIN(lv_area_get_width(before), lv_area_get_width(&sh->drawn));
+    int32_t h = LV_MIN(lv_area_get_height(before), lv_area_get_height(&sh->drawn));
+    int32_t reach = LV_MAX(LV_MIN(sh->paint.radius, LV_MIN(w, h) / 2), sh->paint.border_w) + 1;
+    lv_area_t e[4];
+    for (int i = 0, n = edge_strips(before, &sh->drawn, reach, 0, e); i < n; i++) dirty_add(d, &e[i]);
+    return true;
+}
+
+/* What a shape that moved repaints: the strips a box swept, else the area it left and the area it took. */
+/* @cost O(areas) per call; areas <= 4 (LUMILANG_SHAPES_DIRTY); bounded: at most four dirty_add() calls */
+static void shape_dirty(shapes_dirty_t *d, const shape_t *sh, bool had, const lv_area_t *before, const shape_paint_t *paint)
+{
+    if (had && sh->vis && box_reshaped(d, sh, before, paint)) return;
+    if (had) dirty_add(d, before);
+    if (sh->vis) dirty_add(d, &sh->drawn);
+}
+
 /* Shape `k` re-read if what it reads moved (everything, after a resize), the areas it left and took added to `d`. */
 static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame, bool named, const uint8_t *keys,
                          shapes_dirty_t *d)
@@ -813,6 +836,7 @@ static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame
     if (!is_dyn && !all) shape_place(sh);   /* what it painted, to invalidate */
     bool had = sh->vis;
     lv_area_t before = sh->drawn;
+    shape_paint_t paint = sh->paint;
     s_tr_g = frame ? NULL : g;   /* a frame reads what the last patch traced, but where `tick` or a name decides */
     s_tr_state = c->state;
     s_tr_bits = 0;
@@ -821,9 +845,7 @@ static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame
     if (!frame) shape_traced(g, k, sh);
     if (!is_dyn) shape_keep(&g->st[g->ord[k]], sh, st_rep(&g->st[g->ord[k]]));
     shapes_cache_moved(g, k, moved, all);
-    if (!moved || all) return;
-    if (had) dirty_add(d, &before);
-    if (sh->vis) dirty_add(d, &sh->drawn);
+    if (moved && !all) shape_dirty(d, sh, had, &before, &paint);
 }
 
 /* Re-reads what moves and invalidates what changed: everything after a resize (`all`), else a frame only reads `tick`
