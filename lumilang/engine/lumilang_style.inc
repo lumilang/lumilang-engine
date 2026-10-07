@@ -154,10 +154,26 @@ static void apply_style_obj(ctx_t *c, lv_obj_t *o, lumiv_t st)
     apply_line_style(c, o, st, when);
 }
 
+static void record_cond_refs(ctx_t *c, lv_obj_t *o, lumiv_t ref, int depth);
 /* Structural, not a value: swapping `lit` for `dim` in place would mean
- * unsetting what the outgoing branch set, and a style does not record that.
+ * unsetting what the outgoing branch set, and a style does not record that -
+ * unless every key a branch sets is set again by a class the node always has
+ * (repaint_pick()): then one LUMIP_REPAINT entry repaints it in place.
  * ONCE PER BUILT OBJECT, not inside flatten_ref(), which runs under a memo a
- * build evicts and refills. @req UI-8 @req DEV-3 */
+ * build evicts and refills. @req UI-8 @req DEV-3 @req UI-92 */
+/* @cost O(cls x keys) per node; as repaint_pick */
+static void record_class_pick(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t ref)
+{
+    uint16_t picks = lumiv_ok(ref) ? class_picks(c, node) : 0;
+    int keys = picks > 1 ? repaint_pick(c, node, ref) : 0;
+    if (!keys) {
+        record_cond_refs(c, o, ref, 0);
+        return;
+    }
+    lumip_entry_t *e = lumip_add(c, o, node, LUMIP_REPAINT, false);
+    if (e) e->anim_target = (int32_t) ((uint32_t) keys << 16 | picks);
+}
+
 static void record_cond_refs(ctx_t *c, lv_obj_t *o, lumiv_t ref, int depth)
 {
     if (!lumiv_ok(ref) || depth > LUMILANG_NODE_CLASSES) return;
@@ -198,7 +214,7 @@ static void apply_styles(ctx_t *c, lv_obj_t *o, lumiv_t node)
     c->clip_want = false;
     c->base_fill = false;
     resolve_node_classes(c, node);
-    record_cond_refs(c, o, lumiv_at_scope(c->doc, c->cls_ref, c->cls_ref_s), 0);
+    record_class_pick(c, o, node, c->cls_ref ? lumiv_at_scope(c->doc, c->cls_ref, c->cls_ref_s) : lumiv_none());
     lumiv_t opa = lumiv_none();
     for (int i = 0; i < c->n_cls; i++) {
         lumiv_t st = cls_node(c, i);

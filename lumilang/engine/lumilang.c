@@ -810,6 +810,62 @@ static bool entry_truthy(const lumip_entry_t *e, ctx_t *c, lumiv_t binding)
  * statement about WHEN a patch is possible rather than a list of every kind
  * that can take one - the list grows with the format. */
 /* @cost O(names + shapes x ptx x instr) per entry; names = state names, shapes for a group's one LUMIP_SHAPES entry */
+/* A paint-only class pick that moved (repaint_pick()): the node's classes painted again, in order, over the same keys,
+ * and a look on them rebased there. @req UI-92 */
+/* @cost O(cls x keys) per entry; cls <= 8 (LUMILANG_NODE_CLASSES) */
+static void patch_repaint(lumip_entry_t *e, ctx_t *c, lumiv_t node, int *moved)
+{
+    ctx_t r = *c;
+    r.styles = lumiv_get(lumiv_of(s_doc_owned, luminode_root(s_doc_owned)), LUMIK_CLASSES);
+    r.cls_valid = false;
+    classes_of(lv_display_get_horizontal_resolution(NULL), lv_display_get_vertical_resolution(NULL), r.active);
+    uint16_t picks = class_picks(&r, node);
+    uint32_t keys = (uint32_t) e->anim_target >> 16;
+    if (picks == (uint16_t) e->anim_target) return;
+    e->anim_target = (int32_t) (keys << 16 | picks);
+    resolve_node_classes(&r, node);
+    lumiv_t opa = lumiv_none();
+    for (int i = 0; i < r.n_cls; i++) {
+        lumiv_t st = cls_node(&r, i);
+        apply_paint_in(&r, e->obj, st, lumiv_get(st, LUMIK_WHEN));
+        lumiv_t v = patched(&r, st, LUMIK_BACKGROUND_OPACITY);
+        if (lumiv_ok(v)) opa = v;
+    }
+    if (lumiv_ok(opa)) lv_obj_set_style_bg_opa(e->obj, opa_of_percent(lumiv_int(opa, 100)), LV_PART_MAIN);   /* as apply_styles() */
+    static const uint8_t LP[] = { LP_BG, LP_BG_OPA, LP_TEXT, LP_TINT, LP_BORDER, LP_OPA };   /* REPAINT_KEY's order */
+    keys |= keys & 1u ? 2u : 0u;   /* a background colour writes its opacity too */
+    for (unsigned i = 0; i < sizeof LP; i++) {
+        lv_style_value_t v;
+        if ((keys >> i & 1u) && lv_obj_get_local_style_prop(e->obj, LOOK_OF[LP[i]].prop, &v, LOOK_OF[LP[i]].part) == LV_STYLE_RES_FOUND)
+            look_patched(e->obj, LP[i], v);
+    }
+    (*moved)++;
+}
+
+/* patch_one()'s state flags, picks and geometry. */
+/* @cost O(names + shapes x ptx x instr) per entry; as the kind's patch, shapes only for LUMIP_SHAPES */
+static void patch_other(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
+{
+    switch (e->kind) {
+    case LUMIP_DISABLED:
+        patch_state(e, LV_STATE_DISABLED, entry_truthy(e, c, binding), moved);
+        break;
+    case LUMIP_CHECKED:
+        patch_state(e, LV_STATE_CHECKED, entry_truthy(e, c, binding), moved);
+        break;
+    case LUMIP_PICK:
+        patch_pick(e, c, binding, moved);
+        break;
+    case LUMIP_REPAINT:
+        patch_repaint(e, c, binding, moved);
+        break;
+    default:
+        patch_geometry(e, c, binding, moved);
+        break;
+    }
+}
+
+/* @cost O(names + shapes x ptx x instr) per entry; as the kind's patch, shapes only for LUMIP_SHAPES */
 static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
 {
     lumiv_t binding = lumiv_at_scope(s_doc_owned, e->binding, lumip_scope_of(e));
@@ -845,17 +901,8 @@ static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
     case LUMIP_VALUE_LINE_ROTATE:
         patch_line_rotate(e, c, binding, moved);
         break;
-    case LUMIP_DISABLED:
-        patch_state(e, LV_STATE_DISABLED, entry_truthy(e, c, binding), moved);
-        break;
-    case LUMIP_CHECKED:
-        patch_state(e, LV_STATE_CHECKED, entry_truthy(e, c, binding), moved);
-        break;
-    case LUMIP_PICK:
-        patch_pick(e, c, binding, moved);
-        break;
     default:
-        patch_geometry(e, c, binding, moved);
+        patch_other(e, c, binding, moved);
         break;
     }
 }

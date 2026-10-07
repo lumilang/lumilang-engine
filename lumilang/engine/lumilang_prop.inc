@@ -107,6 +107,85 @@ static uint16_t class_picks(ctx_t *c, lumiv_t node)
     return picks_of(c, sref, 1, 0);
 }
 
+/* The paint keys a pick may swap in place (LUMIP_REPAINT), as bits; apply_paint_in() writes each. */
+static const unsigned char REPAINT_KEY[] = {
+    LUMIK_BACKGROUND_COLOR, LUMIK_BACKGROUND_OPACITY, LUMIK_COLOR, LUMIK_TINT, LUMIK_BORDER_COLOR, LUMIK_OPACITY,
+};
+#define N_REPAINT_KEY (sizeof REPAINT_KEY / sizeof REPAINT_KEY[0])
+
+/* The REPAINT_KEY bits `st` states; with `only`, -1 if it states any other key. */
+/* @cost O(keys) per class; keys <= 48 */
+static int repaint_bits(lumiv_t st, bool only)
+{
+    int m = 0;
+    LUMIV_FOREACH(v, st) {
+        int k = lumiv_key(v);
+        unsigned i = 0;
+        while (i < N_REPAINT_KEY && REPAINT_KEY[i] != k) i++;
+        if (i < N_REPAINT_KEY) m |= 1 << i;
+        else if (only) return -1;
+    }
+    return m;
+}
+
+/* What every class `ref` can name, down both branches of each condition, states; -1 past paint. */
+/* @cost O(cls) per call; cls <= 8 a node's classes (LUMILANG_NODE_CLASSES), each branch walked once */
+static int pick_bits(ctx_t *c, lumiv_t ref, int depth)
+{
+    if (depth > LUMILANG_NODE_CLASSES) return -1;
+    ref = lumiv_val(ref);
+    if (lumiv_is_str(ref)) {
+        lumiv_t st = lumis_style_at(c->scopes, lumiv_scope(ref), c->styles, ref);
+        return lumiv_ok(st) ? repaint_bits(st, true) : 0;
+    }
+    int m = 0;
+    if (lumiv_is_arr(ref)) {
+        LUMIV_FOREACH(r, ref) {
+            int k = pick_bits(c, r, depth + 1);
+            if (k < 0) return -1;
+            m |= k;
+        }
+    } else if (is_cond_ref(ref)) {
+        for (int b = 0; b < 2; b++) {
+            lumiv_t br = lumiv_get(ref, b ? LUMIK_ELSE : LUMIK_THEN);
+            int k = lumiv_ok(br) ? pick_bits(c, br, depth + 1) : 0;
+            if (k < 0) return -1;
+            m |= k;
+        }
+    }
+    return m;
+}
+
+/* Whether `node`'s conditions only pick paint that a class it always has (or its own `style`) states too: then
+ * either branch is painted over the same keys, and a pick is patched in place. The REPAINT_KEY bits it writes, or 0. */
+/* @cost O(cls x keys) per node; cls <= 8 (LUMILANG_NODE_CLASSES), keys <= 48 */
+static int repaint_pick(ctx_t *c, lumiv_t node, lumiv_t ref)
+{
+    if (c->in_repeat || c->template_mode || !lumilang_theme_has_ladder()) return 0;   /* the hairline is not a key */
+    int picked = 0, base = 0;
+    lumiv_t one = lumiv_val(ref);
+    bool arr = lumiv_is_arr(one);
+    LUMIV_FOREACH(r, arr ? one : lumiv_none()) {
+        lumiv_t v = lumiv_val(r);
+        if (lumiv_is_str(v)) {
+            lumiv_t st = lumis_style_at(c->scopes, lumiv_scope(v), c->styles, v);
+            if (lumiv_ok(st)) base |= repaint_bits(st, false);
+        } else {
+            int k = pick_bits(c, v, 1);
+            if (k < 0) return 0;
+            picked |= k;
+        }
+    }
+    if (!arr) {
+        int k = pick_bits(c, one, 0);
+        if (k < 0) return 0;
+        picked = k;
+    }
+    lumiv_t own = lumiv_get(node, LUMIK_STYLE);
+    if (lumiv_is_obj(own)) base |= repaint_bits(own, false);
+    return picked && !(picked & ~base) ? base : 0;
+}
+
 /* Which layout keys one class states. Inactive `when` patches are left out
  * because P() would not read them either. @req UI-19 */
 static uint32_t class_key_mask(const ctx_t *c, lumiv_t st)
@@ -346,6 +425,7 @@ typedef enum {
     LUMIP_IMAGE,       /* an image's bound `src`; anim_target holds `alt`, @req UI-60 */
     LUMIP_TINT,        /* an image's bound or conditional `tint`, @req UI-60 */
     LUMIP_PICK,        /* a label's `text` or an image's `src` a condition picks, faded in place, @req UI-66 */
+    LUMIP_REPAINT,     /* a node's paint-only class pick, painted again in place; binding: the node, anim_target: its picks, @req UI-92 */
 } lumip_kind_t;
 
 /* A BARE HANDLE, the one place a handle travels without its array, sound
@@ -376,7 +456,7 @@ typedef struct {
      * unpacks to `i=total=0` and no binding, a plain bound `height`. */
     int32_t      anim_target;
 } lumip_entry_t;
-_Static_assert(LUMIP_PICK < 32 && LUMIP_DIRTY < 16, "a kind fits 5 bits, the flags 4");
+_Static_assert(LUMIP_REPAINT < 32 && LUMIP_DIRTY < 16, "a kind fits 5 bits, the flags 4");
 _Static_assert(sizeof(void *) != 4 || sizeof(lumip_entry_t) == 12, "an entry is 12 B on a 32-bit target");
 
 /* `i` and `total` fit a byte each ($defs/node_repeat caps count at 16); the
