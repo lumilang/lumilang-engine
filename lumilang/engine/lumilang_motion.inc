@@ -261,6 +261,7 @@ static void lumip_anims_stop(void)
     s_fp = NULL;
     s_lumip_scope = NULL;
     s_n_fp = s_cap_fp = s_n_cond = s_lumip_live = 0;
+    s_park_short = false;
     for (int i = 0; i < s_n_ease; i++) lv_anim_delete(&s_ease[i], ease_exec_cb);
     free(s_ease);
     s_ease = NULL;

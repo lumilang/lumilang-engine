@@ -1150,12 +1150,13 @@ static bool gate_is_page(const gate_t *g)
 }
 
 /* A gate its own `hidden` now hides: its widgets hidden by flag and kept, unread, so showing it again is no build
- * (#1769). Not one whose build started something that runs, nor a page: the document was admitted with its pool. @req UI-15 @req CAP-1 */
+ * (#1769). Not one whose build started something that runs, nor a page: the document was admitted with its pool.
+ * Nor with less than a second reserve free where documents live: what it holds is not charged to the heap (#1809). @req UI-15 @req CAP-1 @req CAP-6 */
 /* @cost O(widgets) per flip; held_within() over the gate's subtree */
 static bool gate_park(lumip_entry_t *t, int i, ctx_t *c, int *moved)
 {
     gate_t *g = t[i].gate;
-    if (!(g->park & PARK_OK) || !(g->bits & GATE_UP) || s_rt
+    if (!(g->park & PARK_OK) || !(g->bits & GATE_UP) || s_rt || s_park_short || luminode_mem_free() < 2 * LUMINODE_HEAP_RESERVE
         || entry_holds(&t[i], c) || held_within(g->obj, lv_indev_get_active_obj()) || gate_is_page(g)) return false;
     lv_obj_add_flag(g->obj, LV_OBJ_FLAG_HIDDEN);
     g->park |= PARK_ON;
@@ -1189,20 +1190,56 @@ static bool gate_show(lumip_entry_t *t, int i, ctx_t *c, int *moved)
     return ok;
 }
 
-/* Old subtree gone before the new is built (#47); a route's cached anchors, an untracked ease or a refusal leave it to a rebuild. @req UI-15 @req CAP-1 */
-/* @cost O(widgets + nodes x (cls x keys + pts x count x instr)) per flip; the gate's subtree */
+/* Every parked gate under `t` torn down as a hide did before #1806, its memory given back; how many. @req UI-15 @req CAP-6 */
+/* @cost O(fp + widgets + nodes) per call; fp = patch entries, widgets and nodes the parked subtrees'; bounded: held_within() walks each parked subtree once */
+static int gate_unpark(lumip_entry_t *t, const uint16_t *scope, int n, lumiv_t state)
+{
+    int freed = 0, moved = 0;
+    lumip_walk_t was = lumip_walk(t, scope);
+    for (int i = 0; i < n; i++) {
+        gate_t *g = lumip_gated(&t[i]) ? t[i].gate : NULL;
+        if (!g || !(g->bits & GATE_UP)) continue;
+        if (!(g->park & PARK_ON)) freed += gate_unpark(g->e, gate_scope(g), g->n, state);
+        else if (!s_rt && !held_within(g->obj, lv_indev_get_active_obj())) {
+            g->park &= (uint8_t) ~PARK_ON;   /* hazard: a failed flip below leaves it down, never parked */
+            freed += gate_flip(t, i, state, &moved);
+        }
+    }
+    lumip_walk_end(was);
+    return freed;
+}
+
+/* Short of memory with gates parked: they go, and none parks till the next screen; whether one went. @req CAP-6 */
+static bool gate_yield(lumiv_t state)
+{
+    if (s_park_short) return false;   /* once: also no yield from inside gate_unpark()'s own flips */
+    s_park_short = true;
+    return gate_unpark(s_fp, s_lumip_scope, s_n_fp, state) > 0;
+}
+
+/* Old subtree gone before the new is built (#47); a route's cached anchors, an untracked ease or a refusal leave it to a rebuild.
+ * Short of memory, parked gates yield and the build is tried once more (#1809). @req UI-15 @req CAP-1 @req CAP-6 */
+/* @cost O(widgets + nodes x (cls x keys + pts x count x instr)) per flip; the gate's subtree, twice when parked gates yield */
 static bool gate_flip(lumip_entry_t *t, int i, lumiv_t state, int *moved)
 {
     gate_t *g = t[i].gate;
     bool up = g->bits & GATE_UP;
-    if (s_rt || (up ? held_within(g->obj, lv_indev_get_active_obj()) : !gate_fits(g))) return false;
+    if (s_rt || (up ? held_within(g->obj, lv_indev_get_active_obj()) : !gate_fits(g) && !(gate_yield(state) && gate_fits(g))))
+        return false;
     int was = g->nodes, nodes = 0;
     expr_pool_hold();   /* what the old subtree compiled, the new one takes again */
     int32_t at = gate_unbuild(t, i, g);
     lv_obj_t *o = NULL;
     lumip_entry_t anchor;
+    unsigned mark = s_mem_refused;
     int st = gate_build(g, state, &o, &anchor, &nodes);
     expr_pool_unhold();
+    if (st == GB_FAIL && s_mem_refused != mark && gate_yield(state)) {   /* the order before #1806: the hidden go first */
+        at = gate_unbuild(t, i, g);   /* down now: where it goes, siblings that yielded no longer counted */
+        expr_pool_hold();
+        st = gate_build(g, state, &o, &anchor, &nodes);
+        expr_pool_unhold();
+    }
     if (st == GB_FAIL) {
         s_lumip_describes_screen = false;   /* the glass lacks what `g` held: the next change rebuilds */
         s_n_keep = 0;
