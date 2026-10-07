@@ -1,0 +1,302 @@
+{
+  "lumilang": 1,
+  "id": "touch_arbitration",
+  "classes": {
+    "key": { "font": "caption", "color": "muted" },
+    "val": { "font": "label", "color": "fg" },
+    "plain": {
+      "background_color": "surface_1",
+      "border_radius": "2mm",
+      "padding": "1.5mm",
+      "width": "fill",
+      "height": "12mm"
+    },
+    "rail": { "background_color": "surface_2", "border_radius": "2mm" },
+    "fill": { "background_color": "accent", "border_radius": "2mm" }
+  },
+  "components": {
+    "dimmer": {
+      "params": {
+        "name": null,
+        "icon": null,
+        "lines": 1,
+        "lo": 0,
+        "hi": 100,
+        "step": 1,
+        "fill": "fill"
+      },
+      "root": {
+        "type": "col",
+        "gap": "2mm",
+        "style": {
+          "background_color": "surface_1",
+          "border_radius": "2.5mm",
+          "padding": "1.5mm",
+          "while": [{ "state": "pressed", "background_color": "surface_2" }]
+        },
+        "children": [
+          {
+            "type": "row",
+            "gap": "2mm",
+            "align": "center",
+            "width": "fill",
+            "id": "head",
+            "style": {
+              "border_radius": "2mm",
+              "while": [{ "state": "pressed", "background_color": "surface_2" }]
+            },
+            "checked": { "$": "on", "eq": 1 },
+            "on": { "tap": "tap" },
+            "children": [
+              {
+                "type": "col",
+                "style": {
+                  "background_color": "surface_2",
+                  "border_radius": "3.75mm",
+                  "width": "7.5mm",
+                  "height": "7.5mm"
+                },
+                "justify": "center",
+                "align": "center",
+                "children": [
+                  {
+                    "type": "label",
+                    "style": { "font": "icon", "color": "muted" },
+                    "text": { "param": "icon" }
+                  }
+                ]
+              },
+              {
+                "type": "col",
+                "width": "fill",
+                "justify": "center",
+                "gap": "0.5mm",
+                "children": [
+                  {
+                    "type": "label",
+                    "style": { "font": "label", "color": "fg" },
+                    "width": "fill",
+                    "max_lines": { "param": "lines" },
+                    "text_overflow": "ellipsis",
+                    "text": { "param": "name" }
+                  },
+                  {
+                    "type": "label",
+                    "style": { "font": "label", "color": "muted" },
+                    "width": "fill",
+                    "text": { "$": "txt" }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "lvl",
+            "class": "rail",
+            "width": "fill",
+            "height": "9mm",
+            "drag": {
+              "x": {
+                "set": "lvl",
+                "min": { "param": "lo" },
+                "max": { "param": "hi" },
+                "step": { "param": "step" }
+              }
+            },
+            "on": { "drag_end": "lvl" },
+            "children": [
+              {
+                "type": "box",
+                "class": { "param": "fill" },
+                "height": "fill",
+                "width": { "expr": "(lvl - lo) * 100 / (hi - lo) * 1%" }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "root": {
+    "type": "row",
+    "width": "fill",
+    "height": "fill",
+    "padding": "1.5mm",
+    "gap": "1.5mm",
+    "children": [
+      {
+        "type": "col",
+        "id": "register",
+        "style": {
+          "background_color": "surface_1",
+          "border_radius": "2mm",
+          "padding": "1.5mm",
+          "gap": "1mm"
+        },
+        "width": "40%",
+        "height": "fill",
+        "children": [
+          {
+            "type": "label",
+            "style": { "font": "label", "color": "fg" },
+            "text": "Touch register"
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "1mm",
+            "children": [
+              { "type": "label", "class": "key", "width": "fill", "text": "taps" },
+              { "type": "label", "id": "r_taps", "class": "val", "text": { "$": "taps" } }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "1mm",
+            "children": [
+              { "type": "label", "class": "key", "width": "fill", "text": "last tap" },
+              { "type": "label", "id": "r_last", "class": "val", "text": { "$": "last" } }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "1mm",
+            "children": [
+              { "type": "label", "class": "key", "width": "fill", "text": "blind" },
+              { "type": "label", "id": "r_blind", "class": "val", "text": { "$": "blind" } }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "1mm",
+            "children": [
+              { "type": "label", "class": "key", "width": "fill", "text": "slider" },
+              { "type": "label", "id": "r_h", "class": "val", "text": { "$": "h" } }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "1mm",
+            "children": [
+              { "type": "label", "class": "key", "width": "fill", "text": "cover" },
+              { "type": "label", "id": "r_cov", "class": "val", "text": { "$": "cov.lvl" } }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "1mm",
+            "children": [
+              { "type": "label", "class": "key", "width": "fill", "text": "blind held" },
+              { "type": "label", "id": "r_bon", "class": "val", "text": { "$": "blind_on" } }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "gap": "1mm",
+            "children": [
+              { "type": "label", "class": "key", "width": "fill", "text": "slider held" },
+              { "type": "label", "id": "r_hon", "class": "val", "text": { "$": "h_on" } }
+            ]
+          },
+          {
+            "type": "label",
+            "style": { "font": "caption", "color": "muted" },
+            "width": "fill",
+            "max_lines": 2,
+            "text": "scroll offset: not in state"
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "id": "page",
+        "scroll": "y",
+        "width": "fill",
+        "height": "fill",
+        "gap": "2mm",
+        "children": [
+          {
+            "type": "box",
+            "id": "blind",
+            "class": "rail",
+            "padding": 0,
+            "width": "fill",
+            "height": "24mm",
+            "drag": {
+              "y": { "set": "blind", "min": 0, "max": 100, "step": 1, "direction": "to_top" },
+              "pressed": "blind_on"
+            },
+            "children": [
+              {
+                "type": "box",
+                "class": "fill",
+                "width": "fill",
+                "height": { "expr": "blind * 1%" },
+                "at": { "x": 50, "y": 100 }
+              },
+              {
+                "type": "button",
+                "id": "stop",
+                "style": {
+                  "font": "label",
+                  "background_color": "surface_3",
+                  "border_radius": "2mm"
+                },
+                "text": "stop",
+                "width": "14mm",
+                "height": "9mm",
+                "at": { "x": 50, "y": 50 },
+                "on": { "tap": { "set": { "taps": { "expr": "taps + 1" }, "last": "stop" } } }
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "hdrag",
+            "class": "rail",
+            "padding": 0,
+            "width": "fill",
+            "height": "9mm",
+            "drag": { "x": { "set": "h", "min": 0, "max": 100, "step": 1 }, "pressed": "h_on" },
+            "children": [
+              { "type": "box", "class": "fill", "width": { "expr": "h * 1%" }, "height": "fill" }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "tile",
+            "class": "plain",
+            "on": { "tap": { "set": { "taps": { "expr": "taps + 1" }, "last": "tile" } } },
+            "children": [{ "type": "label", "text": "tap tile" }]
+          },
+          {
+            "type": "box",
+            "id": "plain0",
+            "class": "plain",
+            "children": [{ "type": "label", "text": "plain content" }]
+          },
+          { "type": "dimmer", "id": "cov", "name": "Living blind", "icon": "^" },
+          {
+            "type": "box",
+            "id": "plain1",
+            "class": "plain",
+            "children": [{ "type": "label", "text": "plain content" }]
+          },
+          {
+            "type": "box",
+            "id": "plain2",
+            "class": "plain",
+            "children": [{ "type": "label", "text": "plain content" }]
+          }
+        ]
+      }
+    ]
+  }
+}

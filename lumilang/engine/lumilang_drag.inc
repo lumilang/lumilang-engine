@@ -18,6 +18,8 @@ typedef struct {
     bool        centred;    /* the unclaimed finger was in the dead zone: the claim re-anchors, the press no longer counts */
     bool        early;      /* `start: press`: the parts write from touch-down; the slop decides only the scroll hand-off */
     bool        wrote;      /* the press drew something: putting it back needs a repaint */
+    bool        yielded;    /* moved across its axis: the press is the scroll's or nobody's, and still no tap's */
+    uint8_t     chain[2];   /* while claimed: the scroll-chain flags taken off the node and off a tap over it */
     uint8_t     release;    /* DRAG_KEEP .. DRAG_FLING */
     int32_t     fling_ms;   /* the fling's length */
     bool        spring_back, flinging;   /* a sweep in flight: puts the press's values back / reports where it lands */
@@ -51,6 +53,42 @@ static lv_obj_t *drag_obj(void) { return s_drag.obj; }
  * it by bubbling, and the drag's claim silences `tap`'s click and hold (press_answer). @req UI-57 */
 static struct { lv_obj_t *tap, *target; } s_ho;
 static char s_drag_anim_var;   /* the release sweep's lv_anim var */
+
+/* The press landed on a tap inside or over the drag, not on the drag itself. */
+static bool drag_on_tap(void)
+{
+    lv_obj_t *a = lv_indev_get_active_obj();
+    return a && a != s_drag.obj && press_answers(a);
+}
+
+static uint8_t chain_take(lv_obj_t *o)
+{
+    uint8_t had = (uint8_t) (lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLL_CHAIN_HOR) | lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLL_CHAIN_VER) << 1);
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLL_CHAIN);
+    return had;
+}
+
+static void chain_give(lv_obj_t *o, uint8_t had)
+{
+    if (had & 1) lv_obj_add_flag(o, LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
+    if (had & 2) lv_obj_add_flag(o, LV_OBJ_FLAG_SCROLL_CHAIN_VER);
+}
+
+/* A claimed drag holds the stroke to the lift: LVGL looks for a scroll on every move, from the summed travel, so a
+ * finger drifting across the axis later would hand it over. The walk starts at the pressed node: the drag, its child
+ * (which reaches the drag) or a tap over it. `pressed` alone claims nothing. @req UI-57 */
+static void drag_pin(bool on)
+{
+    lv_obj_t *tap = s_drag.obj == s_ho.target ? s_ho.tap : NULL;
+    if (on && s_drag.n) {
+        s_drag.chain[0] = (uint8_t) (chain_take(s_drag.obj) | 4);
+        s_drag.chain[1] = tap ? chain_take(tap) : 0;
+    } else if (!on && s_drag.chain[0]) {
+        chain_give(s_drag.obj, s_drag.chain[0]);
+        if (tap) chain_give(tap, s_drag.chain[1]);
+        s_drag.chain[0] = 0;
+    }
+}
 static lumilang_drag_probe_t s_drag_probe;   /* @req UI-90 */
 
 void lumilang_set_drag_probe(lumilang_drag_probe_t probe)
@@ -451,7 +489,9 @@ static void drag_settle(void)
 static void drag_let_go(bool was_dragging)
 {
     if (was_dragging) drag_state(false);
+    drag_pin(false);
     s_drag.obj = NULL;
+    s_drag.yielded = false;
     press_unclaim_later();
 }
 
@@ -477,9 +517,9 @@ static void drag_flag(bool down)
     s_drag.wrote |= local_put(s_drag.flag, (unsigned) strlen(s_drag.flag), "1", true);
 }
 
-/* Taken away - a scroll, a system gesture, a rebuild: the value goes back, redrawn unless the node is going.
- * Unreported: a deletion, or a press that never became a drag. */
-static void drag_cancel(bool report, bool redraw)
+/* The press's writes go back. */
+/* @cost O(n * locals) per cancel; n <= 2 parts, locals: the local-state table drag_put_back searches */
+static void drag_undo(bool report)
 {
     lumiv_t node = drag_node();
     const char *verb = report ? drag_verb(node, LUMIK_DRAG_CANCEL) : NULL;
@@ -489,6 +529,13 @@ static void drag_cancel(bool report, bool redraw)
     }
     drag_flag(false);
     drag_past(false);
+}
+
+/* Taken away - a scroll, a system gesture, a rebuild: the value goes back, redrawn unless the node is going.
+ * Unreported: a deletion, or a press that never became a drag. */
+static void drag_cancel(bool report, bool redraw)
+{
+    drag_undo(report);
     drag_let_go(redraw);
     if (redraw) local_repaint(false, true);
 }
@@ -497,6 +544,21 @@ static void drag_own_press(void)
 {
     s_drag.claimed = true;
     press_claim(true);
+    if (!s_drag.chain[0]) drag_pin(true);
+}
+
+/* A 1-D drag moved across its axis gives the press up, to the page scroll or to nothing; it hears the lift, so a
+ * tap under it, moved past the slop, stays silent until then. */
+/* @cost O(1) per yield; bounded: drag_undo over <= 2 parts and one local_repaint, as a cancel costs */
+static void drag_yield(void)
+{
+    bool redraw = s_drag.claimed || s_drag.wrote;
+    drag_undo(false);
+    if (s_drag.claimed) drag_state(false);
+    drag_pin(false);
+    s_drag.yielded = s_drag.claimed = true;
+    press_claim(true);
+    if (redraw) local_repaint(false, true);
 }
 
 /* The press becomes the drag's, unless the finger is in a polar drag's dead
@@ -515,7 +577,7 @@ static void drag_claim(void)
         drag_anchor(&f0);
     }
     drag_track();
-    if (s_drag.obj == s_ho.target && s_ho.tap) lv_obj_remove_state(s_ho.tap, LV_STATE_PRESSED);
+    if (drag_on_tap()) lv_obj_remove_state(lv_indev_get_active_obj(), LV_STATE_PRESSED);
 }
 
 static void drag_press(lv_obj_t *o, uint16_t node, uint16_t fs)
@@ -526,7 +588,8 @@ static void drag_press(lv_obj_t *o, uint16_t node, uint16_t fs)
     if (!s_doc_owned || !drag_config(lumiv_at_scope(s_doc_owned, node, fs), o)) return;
     s_drag.obj = o;
     s_drag.node = node;
-    s_drag.claimed = false;
+    s_drag.claimed = s_drag.yielded = false;
+    s_drag.chain[0] = 0;
     s_drag.live = drag_animates() && s_lumip_describes_screen;
     s_drag.emitted_ms = 0;
     ctx_t c = screen_ctx(0);   /* the keys are composed already */
@@ -540,7 +603,7 @@ static void drag_press(lv_obj_t *o, uint16_t node, uint16_t fs)
     if (s_drag.thr_part >= 0) s_drag.thr_side = s_drag.threshold >= s_drag.v[s_drag.thr_part] ? 1 : -1;
     s_drag.dead = true;   /* the first sample anchors: prev is read only after it */
     s_drag.wrote = false;
-    if (o == s_ho.target) {   /* a tap's tremor must not hand it over */
+    if (drag_on_tap()) {   /* a tap's tremor must not hand it over */
         s_drag.slop = LV_MAX(s_drag.slop, mm_to_px(2.0));
         s_drag.early = false;
     }
@@ -564,7 +627,7 @@ static void drag_move(void)
     int verdict = drag_slop(f.px - s_drag.px0, f.py - s_drag.py0, s_drag.slop, s_drag.lock);
     if (s_drag.claimed) {   /* tracked from touch-down: the scroll still takes a cross start; past the slop it is any drag's */
         if (verdict == DRAG_YIELD) {
-            drag_cancel(false, true);
+            drag_yield();
             return;
         }
         s_drag.early = verdict == DRAG_WAIT;
@@ -572,7 +635,7 @@ static void drag_move(void)
         return;
     }
     s_drag.centred |= drag_in_centre(f.c[DRAG_RADIUS]);
-    if (verdict == DRAG_YIELD) drag_cancel(false, s_drag.wrote);
+    if (verdict == DRAG_YIELD) drag_yield();
     else if (verdict == DRAG_TAKE) drag_claim();
 }
 
@@ -636,7 +699,7 @@ static void drag_put_all_back(void)
 static void drag_release(void)
 {
     if (!s_drag.claimed) {
-        if (!s_drag.n || s_drag.relative || s_drag.axis[0].kind > DRAG_Y || s_drag.obj == s_ho.target) {   /* a tap on a knob, or on a tap node over the drag, moves nothing */
+        if (!s_drag.n || s_drag.relative || s_drag.axis[0].kind > DRAG_Y || drag_on_tap()) {   /* a tap on a knob, or on a tap in or over the drag, moves nothing */
             drag_cancel(false, s_drag.wrote);
             return;
         }
@@ -674,6 +737,13 @@ static void drag_release(void)
     drag_write(false);
 }
 
+/* A yielded press ends with the lift, whoever took it. */
+/* @cost O(1) per event; bounded: drag_let_go, as a cancel's */
+static void drag_yielded_on(lv_event_code_t code)
+{
+    if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST || code == LV_EVENT_DELETE) drag_let_go(false);
+}
+
 /* One callback per drag node, its document handle the user_data: the
  * configuration is read from the held document at event time. A child's
  * press bubbles here (apply_drag() marks the subtree). @req UI-57 */
@@ -685,6 +755,10 @@ static void drag_on(lv_obj_t *o, lv_event_code_t code, void *ud)
         return;
     }
     if (s_drag.obj != o) return;
+    if (s_drag.yielded) {
+        drag_yielded_on(code);
+        return;
+    }
     /* A scroll took the stroke: LVGL goes on sending PRESSING, not PRESS_LOST. */
     bool scrolled = lv_indev_active() && lv_indev_get_scroll_obj(lv_indev_active());
     if (scrolled && (code == LV_EVENT_PRESSING || code == LV_EVENT_RELEASED)) code = LV_EVENT_PRESS_LOST;
@@ -783,7 +857,7 @@ static bool drag_readout(const ctx_t *c, lumiv_t binding, double v, char *buf, s
         k = full;
         len = (unsigned) strlen(full);
     }
-    for (int i = 0; k && s_drag.obj && i < s_drag.n; i++) {
+    for (int i = 0; k && s_drag.obj && !s_drag.yielded && i < s_drag.n; i++) {
         const drag_axis_t *a = &s_drag.axis[i];
         if (!(a->step > 0.0) || strlen(s_drag.key[i]) != len || memcmp(s_drag.key[i], k, len)) continue;
         snprintf(buf, cap, "%.6g", drag_snap(a, v));

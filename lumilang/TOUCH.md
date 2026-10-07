@@ -526,6 +526,18 @@ Each layer cancels the one below differently:
    on, silently. Hence `plugin/host/scenarios/stroke-precedence.yml`: correct
    by construction is exactly what nothing fails when it changes.
 
+### A drag sits between the scroll and the tap
+
+| The finger, from the press | On a drag | On a tap inside or over a drag |
+|---|---|---|
+| lifts under the slop (2 mm) | an `x`/`y` drag sets where it landed; others move nothing | the tap fires; the drag moves nothing |
+| passes the slop along a drag's axis | the drag takes the press to the lift: no scroll, no tap | the same |
+| passes it across a 1-D drag's axis first | the page scroll takes it, else nobody; nothing written | the same; the tap never fires |
+| drifts across the axis after the drag took it | still the drag's | still the drag's |
+
+Enforced in `panel/main/lumilang_drag.inc` (the claim takes the scroll chain off the pressed node until the lift);
+`panel/test/test_touch_arbitration.mjs` drives every row on `lumilang/examples/touch_arbitration`.
+
 ### Where the order and the numbers disagree
 
 Layer 2 claims at 4 mm and layer 3 at 2 mm, so on the numbers a list at the

@@ -1168,10 +1168,12 @@ default it keeps) keeps the local value. A value that reaches an end stays there
 moves again only once the finger comes back across what it overran; a
 cyclic part has no end. The node is in the `dragging` interaction state
 while the finger moves it. A reflective or 1-bit panel computes the value
-and writes it once, on release. A press released below the slop is a tap. On an
+and writes it once, on release. A press released below the slop is a tap. On a
+tappable node inside or over the drag it fires that node and moves nothing; on an
 absolute `x`/`y` drag it sets the value where it landed and `on.drag_end`
 reports it; on an angle, radius or relative drag nothing moves or is
-reported, and a tappable child under it fires. A drag inside a drag, a list,
+reported. Past the slop the drag keeps the press to the lift, a later
+travel across its axis included, and no tap under it fires (`TOUCH.md` §23). A drag inside a drag, a list,
 a repeat or a layer is refused; so are `on.tap` and `on.change` beside
 one.
 
