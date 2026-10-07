@@ -429,9 +429,16 @@ static void rast_edge_at(rast_row_t *r, rast_edge_t *k, int32_t y, int8_t in)
     else rast_put_in(r, (LV_MAX(xt, xb) + RAST_PX - 1) >> RAST_FX, k->d * (RAST_ONE / RAST_PX) * h, run);
 }
 
-/* Each row of the clip: its edges' cells, then the row's pixels from the runs or the sorted list. */
+#ifdef __XTENSA__
+#define RAST_OWN_FRAME __attribute__((noinline))   /* inlined, rast_rows()' spills sat past l32i's 1 KB reach: 3 instructions a load */
+#else
+#define RAST_OWN_FRAME
+#endif
+
+/* Each row of the clip: its edges' cells, then the row's pixels from the runs or the sorted list. Out of rast_fill() on
+ * an esp32s3, whose frame holds the edges. */
 /* @cost O(rows x (pts + w)) per draw; rows <= 40 per band, pts <= 32, w <= 800; bounded: an edge row writes only the cells that edge crosses */
-static void rast_rows(rast_row_t *r, const rast_target_t *t, rast_edge_t *e, uint8_t ne, int8_t in)
+static RAST_OWN_FRAME void rast_rows(rast_row_t *r, const rast_target_t *t, rast_edge_t *e, uint8_t ne, int8_t in)
 {
     for (int32_t y = t->clip.y1; y <= t->clip.y2; y++) {
         r->t0 = r->run[0][0] = r->run[1][0] = INT32_MAX;
