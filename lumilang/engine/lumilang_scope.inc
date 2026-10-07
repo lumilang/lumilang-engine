@@ -418,6 +418,45 @@ static uint8_t key_bucket(const char *pre, unsigned plen, const char *name, unsi
     return (uint8_t) (h % KEY_BUCKETS);
 }
 
+/* The state keys one evaluation has read and what each read, held on its outermost lumiexpr_read_names()'s stack
+ * (lumilang_expr.inc) while it reads its names, a param's own expression's among them; NULL outside one, and on any
+ * task but the UI's (a constant reads no name). A template can name one key twice where its written-out text names
+ * it once (`p0 + n`, p0 `$n`, is `i7.n + i7.n`): each is read once, as the written-out one reads it. @req UI-58 */
+#define LUMIS_XR_KEYS LUMIEXPR_MAX_NAMES   /* the written-out expression's own bound */
+#define LUMIS_XR_BYTES 160               /* the keys' text, copied: a param's expression frees its names before the
+                                       * evaluation ends; a key past it is read again */
+typedef struct { uint8_t n, used, off[LUMIS_XR_KEYS], len[LUMIS_XR_KEYS]; lumiv_t v[LUMIS_XR_KEYS]; char buf[LUMIS_XR_BYTES]; } lumis_xr_t;
+static lumis_xr_t *s_xr;
+
+/* The key `pre` then `name` as this evaluation already read it, into `*v`; false when it has not. */
+/* @cost O(keys x key) per read; keys <= 8 (LUMIS_XR_KEYS), a written-out key */
+static bool lumis_xr_get(const char *pre, unsigned plen, const char *name, unsigned len, lumiv_t *v)
+{
+    for (uint8_t i = 0; i < s_xr->n; i++) {
+        const char *k = s_xr->buf + s_xr->off[i];
+        if (s_xr->len[i] == plen + len && !memcmp(k, pre, plen) && !memcmp(k + plen, name, len)) {
+            *v = s_xr->v[i];
+            return true;
+        }
+    }
+    return false;
+}
+
+/* `v`, kept as what this evaluation read for the key. */
+/* @cost O(key) per read; a written-out key */
+static lumiv_t lumis_xr_put(const char *pre, unsigned plen, const char *name, unsigned len, lumiv_t v)
+{
+    if (s_xr->n >= LUMIS_XR_KEYS || plen + len > (unsigned) LUMIS_XR_BYTES - s_xr->used) return v;
+    char *k = s_xr->buf + s_xr->used;
+    memcpy(k, pre, plen);
+    memcpy(k + plen, name, len);
+    s_xr->off[s_xr->n] = s_xr->used;
+    s_xr->len[s_xr->n] = (uint8_t) (plen + len);
+    s_xr->v[s_xr->n++] = v;
+    s_xr->used = (uint8_t) (s_xr->used + plen + len);
+    return v;
+}
+
 /* @cost O(names) per call; names = a document's state names (turntable 22) */
 static lumiv_t lumis_state(lumiv_t state, const lumilang_scopes_t *t, uint16_t s, const char *name, unsigned len, bool local)
 {
@@ -446,6 +485,28 @@ static lumiv_t lumis_state(lumiv_t state, const lumilang_scopes_t *t, uint16_t s
     return lumiv_ok(v) ? v : lumiv_get_name2(state, pre, plen, name, len);
 }
 
+/* A state key read for an expression: inside an evaluation reading its names, a key it already read answers from
+ * s_xr, unread and untraced. Out of line, so a build level does not carry it (DEV-21). */
+/* @cost O(names) per call; as lumis_state; bounded: keys read <= 8 (LUMIS_XR_KEYS) */
+static __attribute__((noinline)) lumiv_t lumis_state_kept(lumiv_t state, const lumilang_scopes_t *t, uint16_t s, const char *name,
+                                                    unsigned len, bool local)
+{
+    lumiv_t v;
+    unsigned plen = 0, nlen = len;
+    const char *nm = name, *pre = NULL;
+    if (s_xr && !global_is(lumis_globals(t), name, len)) {
+        pre = lumis_prefix(t, lumis_name(t, LUMIS_INDEX(s), &nm, &nlen, false, local), &plen);
+        if (lumis_xr_get(pre, plen, nm, nlen, &v)) {
+            if (s_tr_g) shapes_trace(s, name, len, local);
+            s_rd_last = s_rd_on ? key_bucket(pre, plen, nm, nlen) : KEY_NO_BUCKET;
+            if (s_rd_on) rd_bucket(s_rd_last);
+            return v;
+        }
+    }
+    v = lumis_state(state, t, s, name, len, local);
+    return pre ? lumis_xr_put(pre, plen, nm, nlen, v) : v;
+}
+
 /* The state key read as a number for an expression: `*v` is 0.0 and false when it is not one. Through the
  * memo slot `pm` (NULL: none), the key's node is kept until another state or device-key parse is read; not
  * for a global, nor in a host test tracing reads. @req UI-84 */
@@ -465,7 +526,7 @@ static bool lumis_state_num(lumiv_t state, const lumilang_scopes_t *t, uint16_t 
     } else
 #endif
     {
-        n = lumis_state(state, t, s, name, len, local);
+        n = lumis_state_kept(state, t, s, name, len, local);
 #ifndef LUMILANG_READ_TRACE
         if (memo) {
             pm->ep = ep;

@@ -963,8 +963,8 @@ uint32_t lumilang_expr_debug_trig_runs(void) { return s_fx_trig_runs; }
 
 /* `e`'s names read into `named`, each once however often it is named; true when the evaluation must be wide. */
 /* @cost O(xnames) per eval; xnames <= 8 (LUMIEXPR_MAX_NAMES) */
-LUMIV_INLINE bool lumiexpr_read_names(const lumiexpr_t *e, int32_t i, int32_t total, lumiexpr_lookup_fn lookup, void *user,
-                                double *named)
+LUMIV_INLINE bool lumiexpr_read_names_in(const lumiexpr_t *e, int32_t i, int32_t total, lumiexpr_lookup_fn lookup, void *user,
+                                   double *named)
 {
     bool wide = e->wide || i <= -16777216 || i >= 16777216 || total <= -16777216 || total >= 16777216;
     for (uint8_t k = 0; k < e->n_names; k++) {
@@ -972,6 +972,29 @@ LUMIV_INLINE bool lumiexpr_read_names(const lumiexpr_t *e, int32_t i, int32_t to
         wide |= !lumiexpr_narrow(named[k]);
     }
     return wide;
+}
+
+/* The outermost evaluation's: it holds the keys read (s_xr), so each state key is read once. Out of line, so a
+ * nested one's frame does not carry them. @req UI-58 */
+/* @cost O(xnames) per eval; xnames <= 8 (LUMIEXPR_MAX_NAMES) */
+static __attribute__((noinline)) bool lumiexpr_read_names_outer(const lumiexpr_t *e, int32_t i, int32_t total,
+                                                             lumiexpr_lookup_fn lookup, void *user, double *named)
+{
+    lumis_xr_t xr;
+    xr.n = xr.used = 0;
+    s_xr = &xr;
+    bool wide = lumiexpr_read_names_in(e, i, total, lookup, user, named);
+    s_xr = NULL;
+    return wide;
+}
+
+/* lumiexpr_read_names_in(), each state key read once however many names read it (s_xr). */
+/* @cost O(xnames) per eval; xnames <= 8 (LUMIEXPR_MAX_NAMES) */
+LUMIV_INLINE bool lumiexpr_read_names(const lumiexpr_t *e, int32_t i, int32_t total, lumiexpr_lookup_fn lookup, void *user,
+                                double *named)
+{
+    if (e->n_names && !s_xr) return lumiexpr_read_names_outer(e, i, total, lookup, user, named);
+    return lumiexpr_read_names_in(e, i, total, lookup, user, named);
 }
 
 #ifdef LUMIEXPR_NUM_DOUBLE
