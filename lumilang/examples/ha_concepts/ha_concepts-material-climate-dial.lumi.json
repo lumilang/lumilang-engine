@@ -1,0 +1,506 @@
+{
+  "lumilang": 1,
+  "id": "hac_material_climate_dial",
+  "classes": {
+    "m_card": {
+      "background_color": "surface_1",
+      "border_radius": "6mm",
+      "padding": "2mm",
+      "align": "start"
+    },
+    "m_seg": {
+      "height": "9mm",
+      "width": "fill",
+      "border_radius": "2mm",
+      "align": "center",
+      "justify": "center",
+      "background_color": "surface_3",
+      "color": "fg",
+      "while": [
+        {
+          "state": "checked",
+          "background_color": "accent",
+          "color": "on_accent",
+          "border_radius": "4mm",
+          "duration": 200
+        },
+        {
+          "state": "pressed",
+          "background_color": "outline",
+          "border_radius": "1mm",
+          "duration": 0
+        }
+      ]
+    }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "padding": 0 },
+    "children": [
+      {
+        "type": "col",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": "3mm",
+        "gap": "2mm",
+        "children": [
+          {
+            "type": "label",
+            "text": "Climate: a large dial",
+            "style": { "font": "title", "color": "fg" }
+          },
+          {
+            "type": "label",
+            "text": "The thumb is a rounded square at rest and a heat-coloured circle while held; modes as a connected group.",
+            "style": { "font": "caption", "color": "fg" },
+            "width": "fill",
+            "max_lines": 2
+          },
+          {
+            "type": "row",
+            "gap": "4mm",
+            "children": [
+              {
+                "type": "col",
+                "gap": "1mm",
+                "children": [
+                  {
+                    "type": "label",
+                    "text": "Heat 21.5",
+                    "style": { "font": "caption", "color": "fg" }
+                  },
+                  {
+                    "type": "col",
+                    "width": "68.8mm",
+                    "height": "28.8mm",
+                    "children": [
+                      {
+                        "type": "row",
+                        "width": "fill",
+                        "height": "fill",
+                        "gap": "2mm",
+                        "class": "m_card",
+                        "align": "center",
+                        "children": [
+                          {
+                            "type": "box",
+                            "id": "dla_dial",
+                            "width": "24mm",
+                            "height": "24mm",
+                            "drag": {
+                              "angle": {
+                                "set": "dla.sp",
+                                "min": 16,
+                                "max": 28,
+                                "step": 0.5,
+                                "min_angle": 135,
+                                "max_angle": 45
+                              },
+                              "zone": { "ring": { "inner": "5mm" } },
+                              "pressed": "dla.held"
+                            },
+                            "on": { "drag_end": "dla.sp" },
+                            "children": [
+                              {
+                                "type": "arc",
+                                "width": "90%",
+                                "height": "90%",
+                                "at": [50, 50],
+                                "value": { "$": "dla.sp", "min": 16, "max": 28 },
+                                "style": {
+                                  "arc_width": "2.2mm",
+                                  "arc_color": "heat",
+                                  "track_color": "surface_3",
+                                  "from": 135,
+                                  "to": 45,
+                                  "arc_knob": false
+                                }
+                              },
+                              {
+                                "type": "box",
+                                "width": "4.6mm",
+                                "height": "4.6mm",
+                                "at": {
+                                  "radius": 40.4,
+                                  "angle": { "expr": "135 + (dla.sp - 16) / 12 * 270" }
+                                },
+                                "style": {
+                                  "background_color": "fg",
+                                  "border_radius": "1.6mm",
+                                  "border_width": 2,
+                                  "border_color": "surface_1",
+                                  "while": [
+                                    {
+                                      "$": "dla.held",
+                                      "eq": 1,
+                                      "background_color": "heat",
+                                      "border_radius": "2.3mm",
+                                      "duration": 200
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "type": "col",
+                                "at": [50, 60],
+                                "align": "center",
+                                "gap": 0,
+                                "children": [
+                                  {
+                                    "type": "row",
+                                    "gap": "0.5mm",
+                                    "align": "start",
+                                    "children": [
+                                      {
+                                        "type": "label",
+                                        "text": {
+                                          "$": "dla.sp",
+                                          "min": 16,
+                                          "max": 28,
+                                          "step": 0.5
+                                        },
+                                        "style": { "font": "numeral", "color": "fg" }
+                                      },
+                                      {
+                                        "type": "label",
+                                        "text": "°",
+                                        "style": { "font": "label", "color": "fg" }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "label",
+                                    "text": { "$": "dla.cur" },
+                                    "style": { "font": "caption", "color": "fg" }
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "col",
+                            "width": "fill",
+                            "height": "fill",
+                            "gap": "1mm",
+                            "align": "start",
+                            "children": [
+                              {
+                                "type": "label",
+                                "text": "Living room",
+                                "style": { "font": "title", "color": "fg" }
+                              },
+                              {
+                                "type": "label",
+                                "text": "Heating · 41 %",
+                                "style": { "font": "caption", "color": "fg" }
+                              },
+                              { "type": "spacer" },
+                              {
+                                "type": "row",
+                                "width": "fill",
+                                "gap": "2mm",
+                                "height": "hug",
+                                "children": [
+                                  {
+                                    "type": "row",
+                                    "id": "dlam_s0",
+                                    "class": "m_seg",
+                                    "gap": "1mm",
+                                    "checked": { "$": "dla.mode", "eq": 0 },
+                                    "on": {
+                                      "tap": { "set": { "dla.mode": 0 }, "emit": "dlam.mode" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "image",
+                                        "src": "mdi:fire",
+                                        "alt": "fire",
+                                        "tint": "fg",
+                                        "style": {
+                                          "while": [{ "state": "checked", "tint": "on_accent" }]
+                                        },
+                                        "checked": { "$": "dla.mode", "eq": 0 }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "row",
+                                    "id": "dlam_s1",
+                                    "class": "m_seg",
+                                    "gap": "1mm",
+                                    "checked": { "$": "dla.mode", "eq": 1 },
+                                    "on": {
+                                      "tap": { "set": { "dla.mode": 1 }, "emit": "dlam.mode" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "image",
+                                        "src": "mdi:thermostat-auto",
+                                        "alt": "thermostat-auto",
+                                        "tint": "fg",
+                                        "style": {
+                                          "while": [{ "state": "checked", "tint": "on_accent" }]
+                                        },
+                                        "checked": { "$": "dla.mode", "eq": 1 }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "row",
+                                    "id": "dlam_s2",
+                                    "class": "m_seg",
+                                    "gap": "1mm",
+                                    "checked": { "$": "dla.mode", "eq": 2 },
+                                    "on": {
+                                      "tap": { "set": { "dla.mode": 2 }, "emit": "dlam.mode" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "image",
+                                        "src": "mdi:power",
+                                        "alt": "power",
+                                        "tint": "fg",
+                                        "style": {
+                                          "while": [{ "state": "checked", "tint": "on_accent" }]
+                                        },
+                                        "checked": { "$": "dla.mode", "eq": 2 }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "col",
+                "gap": "1mm",
+                "children": [
+                  {
+                    "type": "label",
+                    "text": "Held at 23.5",
+                    "style": { "font": "caption", "color": "fg" }
+                  },
+                  {
+                    "type": "col",
+                    "width": "68.8mm",
+                    "height": "28.8mm",
+                    "children": [
+                      {
+                        "type": "row",
+                        "width": "fill",
+                        "height": "fill",
+                        "gap": "2mm",
+                        "class": "m_card",
+                        "align": "center",
+                        "children": [
+                          {
+                            "type": "box",
+                            "id": "dlb_dial",
+                            "width": "24mm",
+                            "height": "24mm",
+                            "drag": {
+                              "angle": {
+                                "set": "dlb.sp",
+                                "min": 16,
+                                "max": 28,
+                                "step": 0.5,
+                                "min_angle": 135,
+                                "max_angle": 45
+                              },
+                              "zone": { "ring": { "inner": "5mm" } },
+                              "pressed": "dlb.held"
+                            },
+                            "on": { "drag_end": "dlb.sp" },
+                            "children": [
+                              {
+                                "type": "arc",
+                                "width": "90%",
+                                "height": "90%",
+                                "at": [50, 50],
+                                "value": { "$": "dlb.sp", "min": 16, "max": 28 },
+                                "style": {
+                                  "arc_width": "2.2mm",
+                                  "arc_color": "heat",
+                                  "track_color": "surface_3",
+                                  "from": 135,
+                                  "to": 45,
+                                  "arc_knob": false
+                                }
+                              },
+                              {
+                                "type": "box",
+                                "width": "4.6mm",
+                                "height": "4.6mm",
+                                "at": {
+                                  "radius": 40.4,
+                                  "angle": { "expr": "135 + (dlb.sp - 16) / 12 * 270" }
+                                },
+                                "style": {
+                                  "background_color": "fg",
+                                  "border_radius": "1.6mm",
+                                  "border_width": 2,
+                                  "border_color": "surface_1",
+                                  "while": [
+                                    {
+                                      "$": "dlb.held",
+                                      "eq": 1,
+                                      "background_color": "heat",
+                                      "border_radius": "2.3mm",
+                                      "duration": 200
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "type": "col",
+                                "at": [50, 60],
+                                "align": "center",
+                                "gap": 0,
+                                "children": [
+                                  {
+                                    "type": "row",
+                                    "gap": "0.5mm",
+                                    "align": "start",
+                                    "children": [
+                                      {
+                                        "type": "label",
+                                        "text": {
+                                          "$": "dlb.sp",
+                                          "min": 16,
+                                          "max": 28,
+                                          "step": 0.5
+                                        },
+                                        "style": { "font": "numeral", "color": "fg" }
+                                      },
+                                      {
+                                        "type": "label",
+                                        "text": "°",
+                                        "style": { "font": "label", "color": "fg" }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "label",
+                                    "text": { "$": "dlb.cur" },
+                                    "style": { "font": "caption", "color": "fg" }
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "col",
+                            "width": "fill",
+                            "height": "fill",
+                            "gap": "1mm",
+                            "align": "start",
+                            "children": [
+                              {
+                                "type": "label",
+                                "text": "Living room",
+                                "style": { "font": "title", "color": "fg" }
+                              },
+                              {
+                                "type": "label",
+                                "text": "Heating · 41 %",
+                                "style": { "font": "caption", "color": "fg" }
+                              },
+                              { "type": "spacer" },
+                              {
+                                "type": "row",
+                                "width": "fill",
+                                "gap": "2mm",
+                                "height": "hug",
+                                "children": [
+                                  {
+                                    "type": "row",
+                                    "id": "dlbm_s0",
+                                    "class": "m_seg",
+                                    "gap": "1mm",
+                                    "checked": { "$": "dlb.mode", "eq": 0 },
+                                    "on": {
+                                      "tap": { "set": { "dlb.mode": 0 }, "emit": "dlbm.mode" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "image",
+                                        "src": "mdi:fire",
+                                        "alt": "fire",
+                                        "tint": "fg",
+                                        "style": {
+                                          "while": [{ "state": "checked", "tint": "on_accent" }]
+                                        },
+                                        "checked": { "$": "dlb.mode", "eq": 0 }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "row",
+                                    "id": "dlbm_s1",
+                                    "class": "m_seg",
+                                    "gap": "1mm",
+                                    "checked": { "$": "dlb.mode", "eq": 1 },
+                                    "on": {
+                                      "tap": { "set": { "dlb.mode": 1 }, "emit": "dlbm.mode" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "image",
+                                        "src": "mdi:thermostat-auto",
+                                        "alt": "thermostat-auto",
+                                        "tint": "fg",
+                                        "style": {
+                                          "while": [{ "state": "checked", "tint": "on_accent" }]
+                                        },
+                                        "checked": { "$": "dlb.mode", "eq": 1 }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "row",
+                                    "id": "dlbm_s2",
+                                    "class": "m_seg",
+                                    "gap": "1mm",
+                                    "checked": { "$": "dlb.mode", "eq": 2 },
+                                    "on": {
+                                      "tap": { "set": { "dlb.mode": 2 }, "emit": "dlbm.mode" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "image",
+                                        "src": "mdi:power",
+                                        "alt": "power",
+                                        "tint": "fg",
+                                        "style": {
+                                          "while": [{ "state": "checked", "tint": "on_accent" }]
+                                        },
+                                        "checked": { "$": "dlb.mode", "eq": 2 }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,140 @@
+{
+  "lumilang": 1,
+  "id": "hac_material_energy",
+  "classes": {},
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "padding": 0 },
+    "children": [
+      {
+        "type": "col",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": "3mm",
+        "gap": "2mm",
+        "children": [
+          {
+            "type": "label",
+            "text": "Energy: one big number",
+            "style": { "font": "title", "color": "fg" }
+          },
+          {
+            "type": "label",
+            "text": "Home use large, a tonal split bar of sun, battery and grid underneath.",
+            "style": { "font": "caption", "color": "fg" },
+            "width": "fill",
+            "max_lines": 2
+          },
+          {
+            "type": "row",
+            "gap": "4mm",
+            "children": [
+              {
+                "type": "col",
+                "gap": "1mm",
+                "children": [
+                  { "type": "label", "text": "Now", "style": { "font": "caption", "color": "fg" } },
+                  {
+                    "type": "col",
+                    "width": "33.4mm",
+                    "height": "28.8mm",
+                    "children": [
+                      {
+                        "type": "col",
+                        "width": "fill",
+                        "height": "fill",
+                        "gap": "1mm",
+                        "children": [
+                          {
+                            "type": "label",
+                            "text": "Home now",
+                            "style": { "font": "label", "color": "fg" }
+                          },
+                          {
+                            "type": "row",
+                            "gap": "0.5mm",
+                            "align": "end",
+                            "children": [
+                              {
+                                "type": "label",
+                                "text": { "$": "ena.use", "step": 0.1 },
+                                "style": { "font": "display", "color": "fg" }
+                              },
+                              {
+                                "type": "label",
+                                "text": "kW",
+                                "style": { "font": "title", "color": "fg" }
+                              }
+                            ]
+                          },
+                          { "type": "spacer" },
+                          {
+                            "type": "row",
+                            "width": "fill",
+                            "height": "3mm",
+                            "gap": "0.5mm",
+                            "children": [
+                              {
+                                "type": "box",
+                                "height": "fill",
+                                "width": { "expr": "ena.pv / ena.use * 94%" },
+                                "style": { "background_color": "light", "border_radius": "1mm" }
+                              },
+                              {
+                                "type": "box",
+                                "height": "fill",
+                                "width": { "expr": "ena.bat / ena.use * 94%" },
+                                "style": { "background_color": "grass", "border_radius": "1mm" }
+                              },
+                              {
+                                "type": "box",
+                                "height": "fill",
+                                "width": { "expr": "ena.grid / ena.use * 94%" },
+                                "style": { "background_color": "outline", "border_radius": "1mm" }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "row",
+                            "width": "fill",
+                            "gap": "1.5mm",
+                            "children": [
+                              {
+                                "type": "label",
+                                "text": { "$": "ena.pv_t" },
+                                "style": { "font": "caption", "color": "fg" }
+                              },
+                              {
+                                "type": "label",
+                                "text": { "$": "ena.bat_t" },
+                                "style": { "font": "caption", "color": "fg" }
+                              },
+                              {
+                                "type": "label",
+                                "text": { "$": "ena.grid_t" },
+                                "style": { "font": "caption", "color": "fg" }
+                              }
+                            ]
+                          }
+                        ],
+                        "style": {
+                          "background_color": "surface_1",
+                          "border_radius": "6mm",
+                          "padding": "2mm",
+                          "align": "start"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,345 @@
+{
+  "lumilang": 1,
+  "id": "hac_material_scenes",
+  "classes": {
+    "m_card": {
+      "background_color": "surface_1",
+      "border_radius": "6mm",
+      "padding": "2mm",
+      "align": "start"
+    },
+    "m_chip": {
+      "height": "8mm",
+      "border_radius": "2mm",
+      "padding": "1.5mm",
+      "gap": "1mm",
+      "align": "center",
+      "background_color": "surface_2",
+      "border_width": 1,
+      "border_color": "outline",
+      "color": "fg",
+      "while": [
+        {
+          "state": "checked",
+          "background_color": "accent_container",
+          "color": "on_accent_container",
+          "border_color": "accent_container",
+          "border_radius": "4mm",
+          "duration": 200
+        },
+        {
+          "state": "pressed",
+          "background_color": "surface_3",
+          "border_radius": "1mm",
+          "duration": 0
+        }
+      ]
+    },
+    "m_fab": {
+      "background_color": "accent",
+      "color": "on_accent",
+      "border_radius": "4.75mm",
+      "align": "center",
+      "justify": "center",
+      "while": [
+        { "state": "checked", "border_radius": "3mm", "duration": 250 },
+        {
+          "state": "pressed",
+          "background_color": "accent_container",
+          "border_radius": "2mm",
+          "duration": 0
+        }
+      ]
+    }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "padding": 0 },
+    "children": [
+      {
+        "type": "col",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": "3mm",
+        "gap": "2mm",
+        "children": [
+          {
+            "type": "label",
+            "text": "Scenes: chips + FAB",
+            "style": { "font": "title", "color": "fg" }
+          },
+          {
+            "type": "label",
+            "text": "Filter chips go pill-shaped and tonal when active; the primary action is an icon FAB.",
+            "style": { "font": "caption", "color": "fg" },
+            "width": "fill",
+            "max_lines": 2
+          },
+          {
+            "type": "row",
+            "gap": "4mm",
+            "children": [
+              {
+                "type": "col",
+                "gap": "1mm",
+                "children": [
+                  {
+                    "type": "label",
+                    "text": "Dinner active",
+                    "style": { "font": "caption", "color": "fg" }
+                  },
+                  {
+                    "type": "col",
+                    "width": "68.8mm",
+                    "height": "13.4mm",
+                    "children": [
+                      {
+                        "type": "row",
+                        "width": "fill",
+                        "height": "fill",
+                        "class": "m_card",
+                        "gap": "2mm",
+                        "align": "center",
+                        "children": [
+                          {
+                            "type": "row",
+                            "width": "fill",
+                            "gap": "2mm",
+                            "align": "center",
+                            "wrap": true,
+                            "children": [
+                              {
+                                "type": "row",
+                                "id": "cha_c0",
+                                "class": "m_chip",
+                                "checked": { "$": "cha.scene", "eq": 0 },
+                                "on": { "tap": { "set": { "cha.scene": 0 }, "emit": "cha.scene" } },
+                                "children": [
+                                  {
+                                    "type": "image",
+                                    "src": "mdi:television",
+                                    "alt": "television",
+                                    "tint": "fg",
+                                    "style": {
+                                      "while": [
+                                        { "state": "checked", "tint": "on_accent_container" }
+                                      ]
+                                    },
+                                    "checked": { "$": "cha.scene", "eq": 0 }
+                                  },
+                                  {
+                                    "type": "label",
+                                    "text": "Movie",
+                                    "style": { "font": "label" }
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "row",
+                                "id": "cha_c1",
+                                "class": "m_chip",
+                                "checked": { "$": "cha.scene", "eq": 1 },
+                                "on": { "tap": { "set": { "cha.scene": 1 }, "emit": "cha.scene" } },
+                                "children": [
+                                  {
+                                    "type": "image",
+                                    "src": "mdi:lamp",
+                                    "alt": "lamp",
+                                    "tint": "fg",
+                                    "style": {
+                                      "while": [
+                                        { "state": "checked", "tint": "on_accent_container" }
+                                      ]
+                                    },
+                                    "checked": { "$": "cha.scene", "eq": 1 }
+                                  },
+                                  {
+                                    "type": "label",
+                                    "text": "Dinner",
+                                    "style": { "font": "label" }
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "row",
+                                "id": "cha_c2",
+                                "class": "m_chip",
+                                "checked": { "$": "cha.scene", "eq": 2 },
+                                "on": { "tap": { "set": { "cha.scene": 2 }, "emit": "cha.scene" } },
+                                "children": [
+                                  {
+                                    "type": "image",
+                                    "src": "mdi:home-account",
+                                    "alt": "home-account",
+                                    "tint": "fg",
+                                    "style": {
+                                      "while": [
+                                        { "state": "checked", "tint": "on_accent_container" }
+                                      ]
+                                    },
+                                    "checked": { "$": "cha.scene", "eq": 2 }
+                                  },
+                                  { "type": "label", "text": "Away", "style": { "font": "label" } }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "row",
+                            "id": "cha_fab",
+                            "class": "m_fab",
+                            "width": "10mm",
+                            "height": "10mm",
+                            "on": { "tap": { "emit": "cha.all_off" } },
+                            "children": [
+                              {
+                                "type": "image",
+                                "src": "mdi:power",
+                                "alt": "power",
+                                "tint": "on_accent"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "col",
+                "gap": "1mm",
+                "children": [
+                  {
+                    "type": "label",
+                    "text": "None active",
+                    "style": { "font": "caption", "color": "fg" }
+                  },
+                  {
+                    "type": "col",
+                    "width": "68.8mm",
+                    "height": "13.4mm",
+                    "children": [
+                      {
+                        "type": "row",
+                        "width": "fill",
+                        "height": "fill",
+                        "class": "m_card",
+                        "gap": "2mm",
+                        "align": "center",
+                        "children": [
+                          {
+                            "type": "row",
+                            "width": "fill",
+                            "gap": "2mm",
+                            "align": "center",
+                            "wrap": true,
+                            "children": [
+                              {
+                                "type": "row",
+                                "id": "chb_c0",
+                                "class": "m_chip",
+                                "checked": { "$": "chb.scene", "eq": 0 },
+                                "on": { "tap": { "set": { "chb.scene": 0 }, "emit": "chb.scene" } },
+                                "children": [
+                                  {
+                                    "type": "image",
+                                    "src": "mdi:television",
+                                    "alt": "television",
+                                    "tint": "fg",
+                                    "style": {
+                                      "while": [
+                                        { "state": "checked", "tint": "on_accent_container" }
+                                      ]
+                                    },
+                                    "checked": { "$": "chb.scene", "eq": 0 }
+                                  },
+                                  {
+                                    "type": "label",
+                                    "text": "Movie",
+                                    "style": { "font": "label" }
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "row",
+                                "id": "chb_c1",
+                                "class": "m_chip",
+                                "checked": { "$": "chb.scene", "eq": 1 },
+                                "on": { "tap": { "set": { "chb.scene": 1 }, "emit": "chb.scene" } },
+                                "children": [
+                                  {
+                                    "type": "image",
+                                    "src": "mdi:lamp",
+                                    "alt": "lamp",
+                                    "tint": "fg",
+                                    "style": {
+                                      "while": [
+                                        { "state": "checked", "tint": "on_accent_container" }
+                                      ]
+                                    },
+                                    "checked": { "$": "chb.scene", "eq": 1 }
+                                  },
+                                  {
+                                    "type": "label",
+                                    "text": "Dinner",
+                                    "style": { "font": "label" }
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "row",
+                                "id": "chb_c2",
+                                "class": "m_chip",
+                                "checked": { "$": "chb.scene", "eq": 2 },
+                                "on": { "tap": { "set": { "chb.scene": 2 }, "emit": "chb.scene" } },
+                                "children": [
+                                  {
+                                    "type": "image",
+                                    "src": "mdi:home-account",
+                                    "alt": "home-account",
+                                    "tint": "fg",
+                                    "style": {
+                                      "while": [
+                                        { "state": "checked", "tint": "on_accent_container" }
+                                      ]
+                                    },
+                                    "checked": { "$": "chb.scene", "eq": 2 }
+                                  },
+                                  { "type": "label", "text": "Away", "style": { "font": "label" } }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "row",
+                            "id": "chb_fab",
+                            "class": "m_fab",
+                            "width": "10mm",
+                            "height": "10mm",
+                            "on": { "tap": { "emit": "chb.all_off" } },
+                            "children": [
+                              {
+                                "type": "image",
+                                "src": "mdi:power",
+                                "alt": "power",
+                                "tint": "on_accent"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

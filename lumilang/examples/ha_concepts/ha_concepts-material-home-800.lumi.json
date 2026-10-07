@@ -1,0 +1,1068 @@
+{
+  "lumilang": 1,
+  "id": "hac_material_home_800",
+  "classes": {
+    "m_tile": {
+      "background_color": "surface_1",
+      "border_radius": "3mm",
+      "while": [
+        {
+          "state": "checked",
+          "background_color": "surface_2",
+          "border_radius": "8mm",
+          "duration": 250
+        },
+        { "state": "pressed", "background_color": "surface_3" }
+      ]
+    },
+    "m_card": {
+      "background_color": "surface_1",
+      "border_radius": "6mm",
+      "padding": "2mm",
+      "align": "start"
+    },
+    "m_seg": {
+      "height": "9mm",
+      "width": "fill",
+      "border_radius": "2mm",
+      "align": "center",
+      "justify": "center",
+      "background_color": "surface_3",
+      "color": "fg",
+      "while": [
+        {
+          "state": "checked",
+          "background_color": "accent",
+          "color": "on_accent",
+          "border_radius": "4mm",
+          "duration": 200
+        },
+        {
+          "state": "pressed",
+          "background_color": "outline",
+          "border_radius": "1mm",
+          "duration": 0
+        }
+      ]
+    },
+    "m_chip": {
+      "height": "8mm",
+      "border_radius": "2mm",
+      "padding": "1.5mm",
+      "gap": "1mm",
+      "align": "center",
+      "background_color": "surface_2",
+      "border_width": 1,
+      "border_color": "outline",
+      "color": "fg",
+      "while": [
+        {
+          "state": "checked",
+          "background_color": "accent_container",
+          "color": "on_accent_container",
+          "border_color": "accent_container",
+          "border_radius": "4mm",
+          "duration": 200
+        },
+        {
+          "state": "pressed",
+          "background_color": "surface_3",
+          "border_radius": "1mm",
+          "duration": 0
+        }
+      ]
+    },
+    "m_fab": {
+      "background_color": "accent",
+      "color": "on_accent",
+      "border_radius": "4.75mm",
+      "align": "center",
+      "justify": "center",
+      "while": [
+        { "state": "checked", "border_radius": "3mm", "duration": 250 },
+        {
+          "state": "pressed",
+          "background_color": "accent_container",
+          "border_radius": "2mm",
+          "duration": 0
+        }
+      ]
+    },
+    "m_tonal": {
+      "background_color": "surface_3",
+      "border_radius": "4.5mm",
+      "align": "center",
+      "justify": "center",
+      "while": [
+        {
+          "state": "pressed",
+          "background_color": "outline",
+          "border_radius": "2.5mm",
+          "duration": 0
+        }
+      ]
+    }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "padding": 0 },
+    "children": [
+      {
+        "type": "col",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": "2.5mm",
+        "gap": "2mm",
+        "children": [
+          {
+            "type": "row",
+            "width": "fill",
+            "height": "fill",
+            "gap": "2mm",
+            "style": { "grow": 2 },
+            "children": [
+              {
+                "type": "col",
+                "width": "fill",
+                "height": "fill",
+                "style": { "grow": 2 },
+                "children": [
+                  {
+                    "type": "col",
+                    "width": "fill",
+                    "height": "fill",
+                    "class": "m_card",
+                    "gap": "1.5mm",
+                    "style": { "padding": "1.5mm" },
+                    "children": [
+                      {
+                        "type": "row",
+                        "width": "fill",
+                        "gap": "2mm",
+                        "children": [
+                          {
+                            "type": "image",
+                            "src": {
+                              "data": "GRIAAIAAgAAAAQAAy/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur+6v7q/ur86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzi+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9Ms0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNOv/q/+r/6v/q/+r/4s0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNOv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/izTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMsyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/4syyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/izLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMuv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/izLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMuv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+DMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMy6/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+DMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+DMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMOv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+DMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMw6/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+DMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+DMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMPswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+7Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/uy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/uy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/7suuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/7suuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67LrMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+zLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/syyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/syyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/7MssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+zKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/qyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/qyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6sqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+rKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/qyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6soqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyir/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+jKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMoq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/oyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6MooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyar/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+jJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyar/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6MmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+jJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/m2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2ar/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/5tmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2Sr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/m2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/5tkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/m2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/5Nkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/k2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2Kr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/5Nik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2Kr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/k2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2Kr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+TYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNiq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/k2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KLYotii2KLYotii2KLYotii2KLYotii2KLYotii2KLYotii2KLYotii2KLYotii2KLYotii2KLYotii2KLYotii2KLYotii2KLYotii2KLYotii2KLYotiq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+LYotii2KLYotii2KLYotii2KLYotii2KLYotii2KLYotii2KLYotii2KLYotii2KLYotii2KLYotii2KLYotii2KLYotii2KLYotii2KLYotii2KLYotii2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/4tgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/i2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2Cr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/i2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2Cr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+LYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+LYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CDXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/g16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16hxiHGIcYDXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXqHGIcYhxiHGIcYDXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXqqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGIcYhxiHGIcYhxiHGIcYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGIcYhxiHGIcYhxiHGIcYhxiHGIcYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhjtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XGHGIcY7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcY7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7WntaYcYhxiHGIcY7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7WntaYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxjtae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1phxiHGIcYhxiHGIcYhxjtae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1phxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxjtae1p7Wntae1p7Wntae1p7Wntae1p7WnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWmHGIcYhxiHGIcYhxiHGIcYhxjNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWmHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxjNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNaYcYhxiHGIcYhxiHGIcYhxiHGIcYhxjNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNaYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxjNac1pzWnNac1pzWnNac1pzWnNacsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyCHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsghxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxjLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsghxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxjLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsghxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyCHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGMsgyyDLIMsgyyDLIM1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGM1hzWHNYc1hzWGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGK5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGK5hrmGuYa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGK5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGK5ZDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCmHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGAwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwphxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGAwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGAwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCmHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxgMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwphxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGI5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiOUY5RjlGOUY5RjlGOUY5RjlGOUY5RhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGG5RblFuUW5RblFuUW5RblFuUW5RblFuUW5RblFuUW5RblFuUW5RblFuUYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGG5RblFuUW5RblFuUW5RblGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxgtMS0xLTEtMS0xLTEtMS0xLTEtMS0xLTEtMS0xLTEtMS0xLTEtMS0xLTGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGC0xLTEtMS0xLTGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYLTEtMS0xLTEtMS0xLTEtMS0xLTEtMS0xLTEtMS0xLTEtMS0xLTEtMYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGC0xLTEtMYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGC0xLTEtMS0xLTEtMS0xLTEtMS0xLTEtMS0xLTEtMS0xLTEtMS0xhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxhuSW5JbkluSW5JbkluSW5JbkluSW5JbkluSW5JbkluSW5JbkmHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYbkluSW5JbkluSW5JbkluSW5JbkluSW5JbkluSW5JbkluSYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGE5BTkFOQU5BTkFOQU5BTkFOQU5BTkFOQU5BTkFOQU5BhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxhOQU5BTkFOQU5BTkFOQU5BTkFOQU5BTkFOQU5BTkGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYTkFOQU5BTkFOQU5BTkFOQU5BTkFOQU5BTkFOQYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGG85bzlvOW85bzlvOW85bzlvOW85bzlvOW85bzmHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxhvOW85bzlvOW85bzlvOW85bzlvOW85bzlvOYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYbzlvOW85bzlvOW85bzlvOW85bzlvOW85hxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGC45LjkuOS45LjkuOS45LjkuOS45LjmHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxguOS45LjkuOS45LjkuOS45LjkuOYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYLjkuOS45LjkuOS45LjkuOS45hxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGC45LjkuOS45LjkuOS45LjmHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxguMS4xLjEuMS4xLjEuMYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYkEGQQZBBkEGQQZBBkEGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGJBBkEGQQZBBkEGQQYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiQQZBBkEGQQZBBhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYDikOKQ4pDimHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGA4pDikOKYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxgOKQ4phxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcY7yiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxg="
+                            },
+                            "alt": "album art",
+                            "width": 128,
+                            "height": 128,
+                            "radius": "3mm"
+                          },
+                          {
+                            "type": "col",
+                            "width": "fill",
+                            "gap": 0,
+                            "children": [
+                              {
+                                "type": "label",
+                                "text": { "$": "mp.title" },
+                                "style": { "font": "title", "color": "fg" },
+                                "width": "fill"
+                              },
+                              {
+                                "type": "label",
+                                "text": { "$": "mp.artist" },
+                                "style": { "font": "label", "color": "fg" },
+                                "width": "fill"
+                              },
+                              { "type": "spacer" },
+                              {
+                                "type": "box",
+                                "width": "fill",
+                                "height": "1.2mm",
+                                "style": {
+                                  "background_color": "surface_3",
+                                  "border_radius": "0.6mm"
+                                },
+                                "children": [
+                                  {
+                                    "type": "box",
+                                    "height": "100%",
+                                    "width": { "expr": "mp.pos * 1%" },
+                                    "at": { "x": { "expr": "mp.pos / 2" }, "y": 50 },
+                                    "style": {
+                                      "background_color": "accent",
+                                      "border_radius": "0.6mm"
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      { "type": "spacer" },
+                      {
+                        "type": "row",
+                        "width": "fill",
+                        "gap": "2mm",
+                        "align": "center",
+                        "children": [
+                          {
+                            "type": "row",
+                            "id": "mp_prev",
+                            "class": "m_tonal",
+                            "width": "9mm",
+                            "height": "9mm",
+                            "on": { "tap": { "emit": "mp.prev" } },
+                            "children": [
+                              {
+                                "type": "image",
+                                "src": "mdi:skip-previous",
+                                "alt": "skip-previous",
+                                "tint": "fg"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "row",
+                            "id": "mp_play",
+                            "class": "m_fab",
+                            "width": "13mm",
+                            "height": "9.5mm",
+                            "checked": { "$": "mp.playing", "eq": 1 },
+                            "on": {
+                              "tap": {
+                                "set": { "mp.playing": { "expr": "1 - mp.playing" } },
+                                "emit": "mp.play_pause"
+                              }
+                            },
+                            "children": [
+                              {
+                                "type": "image",
+                                "src": { "$": "mp.pp" },
+                                "alt": "play or pause",
+                                "tint": "on_accent"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "row",
+                            "id": "mp_next",
+                            "class": "m_tonal",
+                            "width": "9mm",
+                            "height": "9mm",
+                            "on": { "tap": { "emit": "mp.next" } },
+                            "children": [
+                              {
+                                "type": "image",
+                                "src": "mdi:skip-next",
+                                "alt": "skip-next",
+                                "tint": "fg"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "box",
+                            "id": "mp_vol",
+                            "width": "fill",
+                            "height": "9mm",
+                            "style": {
+                              "background_color": "surface_3",
+                              "border_radius": "3mm",
+                              "clip": true,
+                              "while": [{ "$": "mp.vheld", "eq": 1, "border_radius": "1.5mm" }]
+                            },
+                            "drag": {
+                              "x": { "set": "mp.vol", "min": 0, "max": 100, "step": 1 },
+                              "pressed": "mp.vheld"
+                            },
+                            "on": { "drag_end": "mp.vol" },
+                            "children": [
+                              {
+                                "type": "polygon",
+                                "width": "100%",
+                                "height": "100%",
+                                "at": [50, 50],
+                                "points": [
+                                  [0, 0],
+                                  [{ "expr": "mp.vol" }, 0],
+                                  [{ "expr": "mp.vol" }, 100],
+                                  [0, 100]
+                                ],
+                                "style": { "fill_color": "accent_container" }
+                              },
+                              {
+                                "type": "row",
+                                "width": "100%",
+                                "height": "100%",
+                                "at": [50, 50],
+                                "padding": "1.5mm",
+                                "gap": "1mm",
+                                "align": "center",
+                                "children": [
+                                  {
+                                    "type": "image",
+                                    "src": "mdi:volume-medium",
+                                    "alt": "volume-medium",
+                                    "tint": "on_accent_container"
+                                  },
+                                  { "type": "spacer" },
+                                  {
+                                    "type": "label",
+                                    "text": { "$": "mp.vol", "step": 1 },
+                                    "style": { "font": "label", "color": "on_accent_container" },
+                                    "hidden": { "$": "mp.vheld", "ne": 1 }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "col",
+                "width": "fill",
+                "height": "fill",
+                "style": { "grow": 1 },
+                "children": [
+                  {
+                    "type": "box",
+                    "id": "ml_lv",
+                    "class": "m_tile",
+                    "checked": { "$": "ml.on", "eq": 1 },
+                    "width": "fill",
+                    "height": "fill",
+                    "drag": {
+                      "y": {
+                        "set": "ml.lvl",
+                        "min": 1,
+                        "max": 100,
+                        "step": 1,
+                        "direction": "to_top",
+                        "travel": "24mm"
+                      },
+                      "mode": "relative",
+                      "pressed": "ml.held"
+                    },
+                    "on": { "drag_end": "ml.lvl" },
+                    "style": {
+                      "clip": true,
+                      "while": [
+                        { "$": "ml.held", "eq": 1, "border_radius": "5mm", "duration": 120 }
+                      ]
+                    },
+                    "children": [
+                      {
+                        "type": "polygon",
+                        "width": "100%",
+                        "height": "100%",
+                        "at": [50, 50],
+                        "points": [
+                          [0, 100],
+                          [0, { "expr": "100 - ml.lvl * ml.on" }],
+                          [100, { "expr": "100 - ml.lvl * ml.on" }],
+                          [100, 100]
+                        ],
+                        "style": { "fill_color": "light" }
+                      },
+                      {
+                        "type": "col",
+                        "width": "100%",
+                        "height": "100%",
+                        "at": [50, 50],
+                        "padding": "2mm",
+                        "gap": "0.5mm",
+                        "align": "start",
+                        "children": [
+                          {
+                            "type": "row",
+                            "id": "ml_pw",
+                            "checked": { "$": "ml.on", "eq": 1 },
+                            "on": {
+                              "tap": {
+                                "set": { "ml.on": { "expr": "1 - ml.on" } },
+                                "emit": "ml.toggle"
+                              }
+                            },
+                            "children": [
+                              {
+                                "type": "image",
+                                "src": "mdi:ceiling-light",
+                                "alt": "ceiling-light",
+                                "tint": "fg",
+                                "style": { "while": [{ "state": "checked", "tint": "light" }] },
+                                "checked": { "$": "ml.on", "eq": 1 }
+                              }
+                            ],
+                            "style": {
+                              "width": "9mm",
+                              "height": "9mm",
+                              "border_radius": "4.5mm",
+                              "align": "center",
+                              "justify": "center",
+                              "background_color": "surface_3",
+                              "while": [
+                                {
+                                  "state": "checked",
+                                  "background_color": "surface_1",
+                                  "border_radius": "3mm",
+                                  "duration": 250
+                                },
+                                {
+                                  "state": "pressed",
+                                  "background_color": "outline",
+                                  "border_radius": "2mm",
+                                  "duration": 0
+                                }
+                              ]
+                            }
+                          },
+                          { "type": "spacer" },
+                          {
+                            "type": "col",
+                            "gap": 0,
+                            "align": "start",
+                            "width": "hug",
+                            "style": {
+                              "background_color": "surface_1",
+                              "border_radius": "3mm",
+                              "padding": "1.5mm"
+                            },
+                            "children": [
+                              {
+                                "type": "row",
+                                "gap": "0.5mm",
+                                "align": "end",
+                                "hidden": { "$": "ml.on", "ne": 1 },
+                                "children": [
+                                  {
+                                    "type": "label",
+                                    "text": { "$": "ml.lvl", "step": 1 },
+                                    "style": { "font": "numeral", "color": "fg" }
+                                  },
+                                  {
+                                    "type": "label",
+                                    "text": "%",
+                                    "style": { "font": "label", "color": "fg" }
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "label",
+                                "text": "Off",
+                                "style": { "font": "title", "color": "fg" },
+                                "hidden": { "$": "ml.on", "eq": 1 }
+                              },
+                              {
+                                "type": "label",
+                                "text": "Ceiling",
+                                "style": { "font": "label", "color": "fg" }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "col",
+                "width": "fill",
+                "height": "fill",
+                "gap": "2mm",
+                "style": { "grow": 1 },
+                "children": [
+                  {
+                    "type": "row",
+                    "width": "fill",
+                    "height": "fill",
+                    "class": "m_card",
+                    "justify": "center",
+                    "children": [
+                      {
+                        "type": "box",
+                        "id": "md_dial",
+                        "width": "24mm",
+                        "height": "24mm",
+                        "drag": {
+                          "angle": {
+                            "set": "md.sp",
+                            "min": 16,
+                            "max": 28,
+                            "step": 0.5,
+                            "min_angle": 135,
+                            "max_angle": 45
+                          },
+                          "zone": { "ring": { "inner": "5mm" } },
+                          "pressed": "md.held"
+                        },
+                        "on": { "drag_end": "md.sp" },
+                        "children": [
+                          {
+                            "type": "arc",
+                            "width": "90%",
+                            "height": "90%",
+                            "at": [50, 50],
+                            "value": { "$": "md.sp", "min": 16, "max": 28 },
+                            "style": {
+                              "arc_width": "2.2mm",
+                              "arc_color": "heat",
+                              "track_color": "surface_3",
+                              "from": 135,
+                              "to": 45,
+                              "arc_knob": false
+                            }
+                          },
+                          {
+                            "type": "box",
+                            "width": "4.6mm",
+                            "height": "4.6mm",
+                            "at": {
+                              "radius": 40.4,
+                              "angle": { "expr": "135 + (md.sp - 16) / 12 * 270" }
+                            },
+                            "style": {
+                              "background_color": "fg",
+                              "border_radius": "1.6mm",
+                              "border_width": 2,
+                              "border_color": "surface_1",
+                              "while": [
+                                {
+                                  "$": "md.held",
+                                  "eq": 1,
+                                  "background_color": "heat",
+                                  "border_radius": "2.3mm",
+                                  "duration": 200
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "type": "col",
+                            "at": [50, 60],
+                            "align": "center",
+                            "gap": 0,
+                            "children": [
+                              {
+                                "type": "row",
+                                "gap": "0.5mm",
+                                "align": "start",
+                                "children": [
+                                  {
+                                    "type": "label",
+                                    "text": { "$": "md.sp", "min": 16, "max": 28, "step": 0.5 },
+                                    "style": { "font": "numeral", "color": "fg" }
+                                  },
+                                  {
+                                    "type": "label",
+                                    "text": "°",
+                                    "style": { "font": "label", "color": "fg" }
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "label",
+                                "text": { "$": "md.cur" },
+                                "style": { "font": "caption", "color": "fg" }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "row",
+                    "width": "fill",
+                    "height": "fill",
+                    "class": "m_card",
+                    "gap": "2mm",
+                    "align": "center",
+                    "children": [
+                      {
+                        "type": "row",
+                        "gap": 0,
+                        "align": "start",
+                        "children": [
+                          {
+                            "type": "label",
+                            "text": { "$": "mw.t", "step": 1 },
+                            "style": { "font": "display", "color": "fg" }
+                          },
+                          {
+                            "type": "label",
+                            "text": "°",
+                            "style": { "font": "title", "color": "fg" }
+                          }
+                        ]
+                      },
+                      {
+                        "type": "col",
+                        "width": "fill",
+                        "gap": 0,
+                        "align": "end",
+                        "children": [
+                          {
+                            "type": "image",
+                            "src": "mdi:weather-partly-cloudy",
+                            "alt": "weather-partly-cloudy",
+                            "tint": "light"
+                          },
+                          {
+                            "type": "label",
+                            "text": { "$": "mw.hl" },
+                            "style": { "font": "caption", "color": "fg" },
+                            "width": "fill"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "height": "fill",
+            "gap": "2mm",
+            "style": { "grow": 1 },
+            "children": [
+              {
+                "type": "col",
+                "width": "fill",
+                "height": "fill",
+                "style": { "grow": 2 },
+                "children": [
+                  {
+                    "type": "row",
+                    "width": "fill",
+                    "height": "fill",
+                    "class": "m_card",
+                    "gap": "2mm",
+                    "align": "center",
+                    "children": [
+                      {
+                        "type": "row",
+                        "width": "fill",
+                        "gap": "2mm",
+                        "align": "center",
+                        "wrap": true,
+                        "children": [
+                          {
+                            "type": "row",
+                            "id": "ms_c0",
+                            "class": "m_chip",
+                            "checked": { "$": "ms.scene", "eq": 0 },
+                            "on": { "tap": { "set": { "ms.scene": 0 }, "emit": "ms.scene" } },
+                            "children": [
+                              {
+                                "type": "image",
+                                "src": "mdi:television",
+                                "alt": "television",
+                                "tint": "fg",
+                                "style": {
+                                  "while": [{ "state": "checked", "tint": "on_accent_container" }]
+                                },
+                                "checked": { "$": "ms.scene", "eq": 0 }
+                              },
+                              { "type": "label", "text": "Movie", "style": { "font": "label" } }
+                            ]
+                          },
+                          {
+                            "type": "row",
+                            "id": "ms_c1",
+                            "class": "m_chip",
+                            "checked": { "$": "ms.scene", "eq": 1 },
+                            "on": { "tap": { "set": { "ms.scene": 1 }, "emit": "ms.scene" } },
+                            "children": [
+                              {
+                                "type": "image",
+                                "src": "mdi:lamp",
+                                "alt": "lamp",
+                                "tint": "fg",
+                                "style": {
+                                  "while": [{ "state": "checked", "tint": "on_accent_container" }]
+                                },
+                                "checked": { "$": "ms.scene", "eq": 1 }
+                              },
+                              { "type": "label", "text": "Dinner", "style": { "font": "label" } }
+                            ]
+                          },
+                          {
+                            "type": "row",
+                            "id": "ms_c2",
+                            "class": "m_chip",
+                            "checked": { "$": "ms.scene", "eq": 2 },
+                            "on": { "tap": { "set": { "ms.scene": 2 }, "emit": "ms.scene" } },
+                            "children": [
+                              {
+                                "type": "image",
+                                "src": "mdi:home-account",
+                                "alt": "home-account",
+                                "tint": "fg",
+                                "style": {
+                                  "while": [{ "state": "checked", "tint": "on_accent_container" }]
+                                },
+                                "checked": { "$": "ms.scene", "eq": 2 }
+                              },
+                              { "type": "label", "text": "Away", "style": { "font": "label" } }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "row",
+                        "id": "ms_fab",
+                        "class": "m_fab",
+                        "width": "10mm",
+                        "height": "10mm",
+                        "on": { "tap": { "emit": "ms.all_off" } },
+                        "children": [
+                          {
+                            "type": "image",
+                            "src": "mdi:power",
+                            "alt": "power",
+                            "tint": "on_accent"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "col",
+                "width": "fill",
+                "height": "fill",
+                "style": { "grow": 1 },
+                "children": [
+                  {
+                    "type": "col",
+                    "width": "fill",
+                    "height": "fill",
+                    "class": "m_card",
+                    "gap": "1mm",
+                    "children": [
+                      {
+                        "type": "label",
+                        "text": "Home now",
+                        "style": { "font": "label", "color": "fg" }
+                      },
+                      {
+                        "type": "row",
+                        "gap": "0.5mm",
+                        "align": "end",
+                        "children": [
+                          {
+                            "type": "label",
+                            "text": { "$": "me.use", "step": 0.1 },
+                            "style": { "font": "display", "color": "fg" }
+                          },
+                          {
+                            "type": "label",
+                            "text": "kW",
+                            "style": { "font": "title", "color": "fg" }
+                          }
+                        ]
+                      },
+                      { "type": "spacer" },
+                      {
+                        "type": "row",
+                        "width": "fill",
+                        "height": "3mm",
+                        "gap": "0.5mm",
+                        "children": [
+                          {
+                            "type": "box",
+                            "height": "fill",
+                            "width": { "expr": "me.pv / me.use * 94%" },
+                            "style": { "background_color": "light", "border_radius": "1mm" }
+                          },
+                          {
+                            "type": "box",
+                            "height": "fill",
+                            "width": { "expr": "me.bat / me.use * 94%" },
+                            "style": { "background_color": "grass", "border_radius": "1mm" }
+                          },
+                          {
+                            "type": "box",
+                            "height": "fill",
+                            "width": { "expr": "me.grid / me.use * 94%" },
+                            "style": { "background_color": "outline", "border_radius": "1mm" }
+                          }
+                        ]
+                      },
+                      {
+                        "type": "row",
+                        "width": "fill",
+                        "gap": "1.5mm",
+                        "children": [
+                          {
+                            "type": "label",
+                            "text": { "$": "me.pv_t" },
+                            "style": { "font": "caption", "color": "fg" }
+                          },
+                          {
+                            "type": "label",
+                            "text": { "$": "me.bat_t" },
+                            "style": { "font": "caption", "color": "fg" }
+                          },
+                          {
+                            "type": "label",
+                            "text": { "$": "me.grid_t" },
+                            "style": { "font": "caption", "color": "fg" }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "col",
+                "width": "fill",
+                "height": "fill",
+                "style": { "grow": 1 },
+                "children": [
+                  {
+                    "type": "box",
+                    "id": "mc_sh",
+                    "class": "m_tile",
+                    "checked": { "$": "mc.pos", "gt": 0 },
+                    "width": "fill",
+                    "height": "fill",
+                    "style": { "clip": true },
+                    "drag": {
+                      "y": {
+                        "set": "mc.pos",
+                        "min": 0,
+                        "max": 100,
+                        "step": 1,
+                        "direction": "to_top",
+                        "travel": "24mm"
+                      },
+                      "mode": "relative",
+                      "pressed": "mc.held"
+                    },
+                    "on": { "drag_end": "mc.pos" },
+                    "children": [
+                      {
+                        "type": "polygon",
+                        "width": "100%",
+                        "height": "100%",
+                        "at": [50, 50],
+                        "points": [
+                          [0, 0],
+                          [100, 0],
+                          [100, { "expr": "(100 - mc.pos) * 0.86" }],
+                          [0, { "expr": "(100 - mc.pos) * 0.86" }]
+                        ],
+                        "style": { "fill_color": "accent_container" }
+                      },
+                      {
+                        "type": "polygon",
+                        "width": "100%",
+                        "height": "100%",
+                        "at": [50, 50],
+                        "points": [
+                          [0, { "expr": "0.1433 * (100 - mc.pos)" }],
+                          [100, { "expr": "0.1433 * (100 - mc.pos)" }],
+                          [
+                            100,
+                            { "expr": "0.1433 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)" }
+                          ],
+                          [
+                            0,
+                            { "expr": "0.1433 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)" }
+                          ]
+                        ],
+                        "style": { "fill_color": "outline" }
+                      },
+                      {
+                        "type": "polygon",
+                        "width": "100%",
+                        "height": "100%",
+                        "at": [50, 50],
+                        "points": [
+                          [0, { "expr": "0.2867 * (100 - mc.pos)" }],
+                          [100, { "expr": "0.2867 * (100 - mc.pos)" }],
+                          [
+                            100,
+                            { "expr": "0.2867 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)" }
+                          ],
+                          [
+                            0,
+                            { "expr": "0.2867 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)" }
+                          ]
+                        ],
+                        "style": { "fill_color": "outline" }
+                      },
+                      {
+                        "type": "polygon",
+                        "width": "100%",
+                        "height": "100%",
+                        "at": [50, 50],
+                        "points": [
+                          [0, { "expr": "0.4300 * (100 - mc.pos)" }],
+                          [100, { "expr": "0.4300 * (100 - mc.pos)" }],
+                          [
+                            100,
+                            { "expr": "0.4300 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)" }
+                          ],
+                          [
+                            0,
+                            { "expr": "0.4300 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)" }
+                          ]
+                        ],
+                        "style": { "fill_color": "outline" }
+                      },
+                      {
+                        "type": "polygon",
+                        "width": "100%",
+                        "height": "100%",
+                        "at": [50, 50],
+                        "points": [
+                          [0, { "expr": "0.5733 * (100 - mc.pos)" }],
+                          [100, { "expr": "0.5733 * (100 - mc.pos)" }],
+                          [
+                            100,
+                            { "expr": "0.5733 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)" }
+                          ],
+                          [
+                            0,
+                            { "expr": "0.5733 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)" }
+                          ]
+                        ],
+                        "style": { "fill_color": "outline" }
+                      },
+                      {
+                        "type": "polygon",
+                        "width": "100%",
+                        "height": "100%",
+                        "at": [50, 50],
+                        "points": [
+                          [0, { "expr": "0.7167 * (100 - mc.pos)" }],
+                          [100, { "expr": "0.7167 * (100 - mc.pos)" }],
+                          [
+                            100,
+                            { "expr": "0.7167 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)" }
+                          ],
+                          [
+                            0,
+                            { "expr": "0.7167 * (100 - mc.pos) + clamp((100 - mc.pos), 0, 1.2)" }
+                          ]
+                        ],
+                        "style": { "fill_color": "outline" }
+                      },
+                      {
+                        "type": "col",
+                        "width": "100%",
+                        "height": "100%",
+                        "at": [50, 50],
+                        "padding": "2mm",
+                        "gap": "0.5mm",
+                        "align": "start",
+                        "children": [
+                          {
+                            "type": "row",
+                            "gap": "0.5mm",
+                            "align": "end",
+                            "children": [
+                              {
+                                "type": "label",
+                                "text": { "$": "mc.pos", "step": 1 },
+                                "style": { "font": "numeral", "color": "on_accent_container" }
+                              },
+                              {
+                                "type": "label",
+                                "text": "% open",
+                                "style": { "font": "label", "color": "on_accent_container" }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "label",
+                            "text": "Bedroom blind",
+                            "style": { "font": "label", "color": "on_accent_container" }
+                          },
+                          { "type": "spacer" },
+                          {
+                            "type": "row",
+                            "width": "fill",
+                            "gap": "2mm",
+                            "children": [
+                              {
+                                "type": "row",
+                                "id": "mc_b1",
+                                "class": "m_seg",
+                                "checked": { "$": "mc.moving", "eq": 1 },
+                                "on": { "tap": { "set": { "mc.moving": 1 }, "emit": "mc.open" } },
+                                "children": [
+                                  {
+                                    "type": "image",
+                                    "src": "mdi:arrow-up",
+                                    "alt": "arrow-up",
+                                    "tint": "fg",
+                                    "style": {
+                                      "while": [{ "state": "checked", "tint": "on_accent" }]
+                                    },
+                                    "checked": { "$": "mc.moving", "eq": 1 }
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "row",
+                                "id": "mc_b0",
+                                "class": "m_seg",
+                                "checked": { "$": "mc.moving", "eq": 0 },
+                                "on": { "tap": { "set": { "mc.moving": 0 }, "emit": "mc.stop" } },
+                                "children": [
+                                  {
+                                    "type": "image",
+                                    "src": "mdi:stop",
+                                    "alt": "stop",
+                                    "tint": "fg",
+                                    "style": {
+                                      "while": [{ "state": "checked", "tint": "on_accent" }]
+                                    },
+                                    "checked": { "$": "mc.moving", "eq": 0 }
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "row",
+                                "id": "mc_b2",
+                                "class": "m_seg",
+                                "checked": { "$": "mc.moving", "eq": 2 },
+                                "on": { "tap": { "set": { "mc.moving": 2 }, "emit": "mc.close" } },
+                                "children": [
+                                  {
+                                    "type": "image",
+                                    "src": "mdi:arrow-down",
+                                    "alt": "arrow-down",
+                                    "tint": "fg",
+                                    "style": {
+                                      "while": [{ "state": "checked", "tint": "on_accent" }]
+                                    },
+                                    "checked": { "$": "mc.moving", "eq": 2 }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

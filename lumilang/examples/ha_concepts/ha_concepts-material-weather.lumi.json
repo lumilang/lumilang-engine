@@ -1,0 +1,107 @@
+{
+  "lumilang": 1,
+  "id": "hac_material_weather",
+  "classes": {},
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "padding": 0 },
+    "children": [
+      {
+        "type": "col",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": "3mm",
+        "gap": "2mm",
+        "children": [
+          {
+            "type": "label",
+            "text": "Weather glance",
+            "style": { "font": "title", "color": "fg" }
+          },
+          {
+            "type": "label",
+            "text": "The reading large, its context small.",
+            "style": { "font": "caption", "color": "fg" },
+            "width": "fill",
+            "max_lines": 2
+          },
+          {
+            "type": "row",
+            "gap": "4mm",
+            "children": [
+              {
+                "type": "col",
+                "gap": "1mm",
+                "children": [
+                  { "type": "label", "text": "Now", "style": { "font": "caption", "color": "fg" } },
+                  {
+                    "type": "col",
+                    "width": "33.4mm",
+                    "height": "13.4mm",
+                    "children": [
+                      {
+                        "type": "row",
+                        "width": "fill",
+                        "height": "fill",
+                        "gap": "2mm",
+                        "align": "center",
+                        "children": [
+                          {
+                            "type": "row",
+                            "gap": 0,
+                            "align": "start",
+                            "children": [
+                              {
+                                "type": "label",
+                                "text": { "$": "wxa.t", "step": 1 },
+                                "style": { "font": "display", "color": "fg" }
+                              },
+                              {
+                                "type": "label",
+                                "text": "°",
+                                "style": { "font": "title", "color": "fg" }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "col",
+                            "width": "fill",
+                            "gap": 0,
+                            "align": "end",
+                            "children": [
+                              {
+                                "type": "image",
+                                "src": "mdi:weather-partly-cloudy",
+                                "alt": "weather-partly-cloudy",
+                                "tint": "light"
+                              },
+                              {
+                                "type": "label",
+                                "text": { "$": "wxa.hl" },
+                                "style": { "font": "caption", "color": "fg" },
+                                "width": "fill"
+                              }
+                            ]
+                          }
+                        ],
+                        "style": {
+                          "background_color": "surface_1",
+                          "border_radius": "6mm",
+                          "padding": "2mm",
+                          "align": "start"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "seed": "#0f8f96",
+  "mode": "light",
+  "colors": {
+    "bg": "#c6fbff",
+    "surface_1": "#efffff",
+    "surface_2": "#b5ebef",
+    "surface_3": "#a5d7de",
+    "outline": "#63bec6",
+    "muted": "#106d73",
+    "fg": "#001c21",
+    "accent": "#107984",
+    "on_accent": "#efffff",
+    "accent_container": "#ade7ef",
+    "on_accent_container": "#003031",
+    "ok": "#187d39",
+    "warn": "#b57908",
+    "danger": "#bd3839",
+    "heat": "#ce5908",
+    "cool": "#187dad",
+    "water": "#085d63",
+    "grass": "#394900",
+    "light": "#a57908",
+    "shade": "#8c61bd"
+  }
+}

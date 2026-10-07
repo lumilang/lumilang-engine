@@ -1,0 +1,448 @@
+{
+  "lumilang": 1,
+  "id": "ha_concepts",
+  "classes": {
+    "m_card": {
+      "background_color": "surface_1",
+      "border_radius": "6mm",
+      "padding": "2mm",
+      "align": "start"
+    },
+    "m_chip": {
+      "height": "8mm",
+      "border_radius": "2mm",
+      "padding": "1.5mm",
+      "gap": "1mm",
+      "align": "center",
+      "background_color": "surface_2",
+      "border_width": 1,
+      "border_color": "outline",
+      "color": "fg",
+      "while": [
+        {
+          "state": "checked",
+          "background_color": "accent_container",
+          "color": "on_accent_container",
+          "border_color": "accent_container",
+          "border_radius": "4mm",
+          "duration": 200
+        },
+        {
+          "state": "pressed",
+          "background_color": "surface_3",
+          "border_radius": "1mm",
+          "duration": 0
+        }
+      ]
+    }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "padding": 0 },
+    "children": [
+      {
+        "type": "col",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": "2.5mm",
+        "gap": "2mm",
+        "children": [
+          {
+            "type": "row",
+            "width": "fill",
+            "height": "fill",
+            "gap": "2mm",
+            "style": { "grow": 2 },
+            "children": [
+              {
+                "type": "col",
+                "width": "fill",
+                "height": "fill",
+                "style": { "grow": 1 },
+                "children": [
+                  {
+                    "type": "box",
+                    "id": "ml_lv",
+                    "checked": { "$": "ml.on", "eq": 1 },
+                    "width": "fill",
+                    "height": "fill",
+                    "drag": {
+                      "y": {
+                        "set": "ml.lvl",
+                        "min": 1,
+                        "max": 100,
+                        "step": 1,
+                        "direction": "to_top",
+                        "travel": "24mm"
+                      },
+                      "mode": "relative",
+                      "pressed": "ml.held"
+                    },
+                    "on": { "drag_end": "ml.lvl" },
+                    "style": {
+                      "background_color": "surface_1",
+                      "border_radius": "3mm",
+                      "while": [
+                        { "$": "ml.held", "eq": 1, "border_radius": "5mm", "duration": 120 }
+                      ],
+                      "clip": true
+                    },
+                    "children": [
+                      {
+                        "type": "polygon",
+                        "width": "100%",
+                        "height": "100%",
+                        "at": [50, 50],
+                        "points": [
+                          [0, 100],
+                          [0, { "expr": "100 - ml.lvl * ml.on" }],
+                          [100, { "expr": "100 - ml.lvl * ml.on" }],
+                          [100, 100]
+                        ],
+                        "style": { "fill_color": "light" }
+                      },
+                      {
+                        "type": "col",
+                        "width": "100%",
+                        "height": "100%",
+                        "at": [50, 50],
+                        "padding": "2mm",
+                        "gap": "0.5mm",
+                        "align": "start",
+                        "children": [
+                          {
+                            "type": "row",
+                            "id": "ml_pw",
+                            "checked": { "$": "ml.on", "eq": 1 },
+                            "on": {
+                              "tap": {
+                                "set": { "ml.on": { "expr": "1 - ml.on" } },
+                                "emit": "ml.toggle"
+                              }
+                            },
+                            "children": [
+                              {
+                                "type": "image",
+                                "src": "mdi:ceiling-light",
+                                "alt": "ceiling-light",
+                                "tint": "fg",
+                                "style": { "while": [{ "state": "checked", "tint": "light" }] },
+                                "checked": { "$": "ml.on", "eq": 1 }
+                              }
+                            ],
+                            "style": {
+                              "width": "9mm",
+                              "height": "9mm",
+                              "border_radius": "4.5mm",
+                              "align": "center",
+                              "justify": "center",
+                              "background_color": "surface_3",
+                              "while": [
+                                {
+                                  "state": "checked",
+                                  "background_color": "surface_1",
+                                  "border_radius": "3mm",
+                                  "duration": 250
+                                },
+                                {
+                                  "state": "pressed",
+                                  "background_color": "outline",
+                                  "border_radius": "2mm",
+                                  "duration": 0
+                                }
+                              ]
+                            }
+                          },
+                          { "type": "spacer" },
+                          {
+                            "type": "col",
+                            "gap": 0,
+                            "align": "start",
+                            "width": "hug",
+                            "style": {
+                              "background_color": "surface_1",
+                              "border_radius": "3mm",
+                              "padding": "1.5mm"
+                            },
+                            "children": [
+                              {
+                                "type": "row",
+                                "gap": "0.5mm",
+                                "align": "end",
+                                "hidden": { "$": "ml.on", "ne": 1 },
+                                "children": [
+                                  {
+                                    "type": "label",
+                                    "text": { "$": "ml.lvl", "step": 1 },
+                                    "style": { "font": "numeral", "color": "fg" }
+                                  },
+                                  {
+                                    "type": "label",
+                                    "text": "%",
+                                    "style": { "font": "label", "color": "fg" }
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "label",
+                                "text": "Off",
+                                "style": { "font": "title", "color": "fg" },
+                                "hidden": { "$": "ml.on", "eq": 1 }
+                              },
+                              {
+                                "type": "label",
+                                "text": "Ceiling",
+                                "style": { "font": "label", "color": "fg" }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "col",
+                "width": "fill",
+                "height": "fill",
+                "style": { "grow": 1 },
+                "children": [
+                  {
+                    "type": "row",
+                    "width": "fill",
+                    "height": "fill",
+                    "class": "m_card",
+                    "justify": "center",
+                    "children": [
+                      {
+                        "type": "box",
+                        "id": "md_dial",
+                        "width": "24mm",
+                        "height": "24mm",
+                        "drag": {
+                          "angle": {
+                            "set": "md.sp",
+                            "min": 16,
+                            "max": 28,
+                            "step": 0.5,
+                            "min_angle": 135,
+                            "max_angle": 45
+                          },
+                          "zone": { "ring": { "inner": "5mm" } },
+                          "pressed": "md.held"
+                        },
+                        "on": { "drag_end": "md.sp" },
+                        "children": [
+                          {
+                            "type": "arc",
+                            "width": "90%",
+                            "height": "90%",
+                            "at": [50, 50],
+                            "value": { "$": "md.sp", "min": 16, "max": 28 },
+                            "style": {
+                              "arc_width": "2.2mm",
+                              "arc_color": "heat",
+                              "track_color": "surface_3",
+                              "from": 135,
+                              "to": 45,
+                              "arc_knob": false
+                            }
+                          },
+                          {
+                            "type": "box",
+                            "width": "4.6mm",
+                            "height": "4.6mm",
+                            "at": {
+                              "radius": 40.4,
+                              "angle": { "expr": "135 + (md.sp - 16) / 12 * 270" }
+                            },
+                            "style": {
+                              "background_color": "fg",
+                              "border_radius": "1.6mm",
+                              "border_width": 2,
+                              "border_color": "surface_1",
+                              "while": [
+                                {
+                                  "$": "md.held",
+                                  "eq": 1,
+                                  "background_color": "heat",
+                                  "border_radius": "2.3mm",
+                                  "duration": 200
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "type": "col",
+                            "at": [50, 60],
+                            "align": "center",
+                            "gap": 0,
+                            "children": [
+                              {
+                                "type": "row",
+                                "gap": "0.5mm",
+                                "align": "start",
+                                "children": [
+                                  {
+                                    "type": "label",
+                                    "text": { "$": "md.sp", "min": 16, "max": 28, "step": 0.5 },
+                                    "style": { "font": "numeral", "color": "fg" }
+                                  },
+                                  {
+                                    "type": "label",
+                                    "text": "°",
+                                    "style": { "font": "label", "color": "fg" }
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "label",
+                                "text": { "$": "md.cur" },
+                                "style": { "font": "caption", "color": "fg" }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "width": "fill",
+            "height": "fill",
+            "gap": "2mm",
+            "style": { "grow": 1 },
+            "children": [
+              {
+                "type": "col",
+                "width": "fill",
+                "height": "fill",
+                "style": { "grow": 1 },
+                "children": [
+                  {
+                    "type": "row",
+                    "width": "fill",
+                    "height": "fill",
+                    "class": "m_card",
+                    "gap": "2mm",
+                    "align": "center",
+                    "children": [
+                      {
+                        "type": "row",
+                        "width": "fill",
+                        "gap": "2mm",
+                        "align": "center",
+                        "wrap": true,
+                        "children": [
+                          {
+                            "type": "row",
+                            "id": "ms_c0",
+                            "class": "m_chip",
+                            "checked": { "$": "ms.scene", "eq": 0 },
+                            "on": { "tap": { "set": { "ms.scene": 0 }, "emit": "ms.scene" } },
+                            "children": [
+                              {
+                                "type": "image",
+                                "src": "mdi:television",
+                                "alt": "television",
+                                "tint": "fg",
+                                "style": {
+                                  "while": [{ "state": "checked", "tint": "on_accent_container" }]
+                                },
+                                "checked": { "$": "ms.scene", "eq": 0 }
+                              },
+                              { "type": "label", "text": "Movie", "style": { "font": "label" } }
+                            ]
+                          },
+                          {
+                            "type": "row",
+                            "id": "ms_c1",
+                            "class": "m_chip",
+                            "checked": { "$": "ms.scene", "eq": 1 },
+                            "on": { "tap": { "set": { "ms.scene": 1 }, "emit": "ms.scene" } },
+                            "children": [
+                              {
+                                "type": "image",
+                                "src": "mdi:lamp",
+                                "alt": "lamp",
+                                "tint": "fg",
+                                "style": {
+                                  "while": [{ "state": "checked", "tint": "on_accent_container" }]
+                                },
+                                "checked": { "$": "ms.scene", "eq": 1 }
+                              },
+                              { "type": "label", "text": "Dinner", "style": { "font": "label" } }
+                            ]
+                          },
+                          {
+                            "type": "row",
+                            "id": "ms_c2",
+                            "class": "m_chip",
+                            "checked": { "$": "ms.scene", "eq": 2 },
+                            "on": { "tap": { "set": { "ms.scene": 2 }, "emit": "ms.scene" } },
+                            "children": [
+                              {
+                                "type": "image",
+                                "src": "mdi:home-account",
+                                "alt": "home-account",
+                                "tint": "fg",
+                                "style": {
+                                  "while": [{ "state": "checked", "tint": "on_accent_container" }]
+                                },
+                                "checked": { "$": "ms.scene", "eq": 2 }
+                              },
+                              { "type": "label", "text": "Away", "style": { "font": "label" } }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "row",
+                        "id": "ms_fab",
+                        "width": "10mm",
+                        "height": "10mm",
+                        "on": { "tap": { "emit": "ms.all_off" } },
+                        "children": [
+                          {
+                            "type": "image",
+                            "src": "mdi:power",
+                            "alt": "power",
+                            "tint": "on_accent"
+                          }
+                        ],
+                        "style": {
+                          "background_color": "accent",
+                          "color": "on_accent",
+                          "border_radius": "4.75mm",
+                          "align": "center",
+                          "justify": "center",
+                          "while": [
+                            { "state": "checked", "border_radius": "3mm", "duration": 250 },
+                            {
+                              "state": "pressed",
+                              "background_color": "accent_container",
+                              "border_radius": "2mm",
+                              "duration": 0
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

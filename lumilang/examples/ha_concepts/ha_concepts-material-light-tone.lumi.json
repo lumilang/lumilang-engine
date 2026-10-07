@@ -1,0 +1,755 @@
+{
+  "lumilang": 1,
+  "id": "hac_material_light_tone",
+  "classes": {
+    "m_tile": {
+      "background_color": "surface_1",
+      "border_radius": "3mm",
+      "while": [
+        {
+          "state": "checked",
+          "background_color": "surface_2",
+          "border_radius": "8mm",
+          "duration": 250
+        },
+        { "state": "pressed", "background_color": "surface_3" }
+      ]
+    },
+    "m_card": {
+      "background_color": "surface_1",
+      "border_radius": "6mm",
+      "padding": "2mm",
+      "align": "start"
+    },
+    "m_icobtn": {
+      "width": "9mm",
+      "height": "9mm",
+      "border_radius": "4.5mm",
+      "align": "center",
+      "justify": "center",
+      "background_color": "surface_3",
+      "while": [
+        {
+          "state": "checked",
+          "background_color": "surface_1",
+          "border_radius": "3mm",
+          "duration": 250
+        },
+        {
+          "state": "pressed",
+          "background_color": "outline",
+          "border_radius": "2mm",
+          "duration": 0
+        }
+      ]
+    },
+    "m_seg": {
+      "height": "9mm",
+      "width": "fill",
+      "border_radius": "2mm",
+      "align": "center",
+      "justify": "center",
+      "background_color": "surface_3",
+      "color": "fg",
+      "while": [
+        {
+          "state": "checked",
+          "background_color": "accent",
+          "color": "on_accent",
+          "border_radius": "4mm",
+          "duration": 200
+        },
+        {
+          "state": "pressed",
+          "background_color": "outline",
+          "border_radius": "1mm",
+          "duration": 0
+        }
+      ]
+    }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "padding": 0 },
+    "children": [
+      {
+        "type": "col",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": "3mm",
+        "gap": "2mm",
+        "children": [
+          {
+            "type": "label",
+            "text": "Light: level + white + colour",
+            "style": { "font": "title", "color": "fg" }
+          },
+          {
+            "type": "label",
+            "text": "The level tile beside a connected Warm/Day/Cool group and colour chips that square off when picked.",
+            "style": { "font": "caption", "color": "fg" },
+            "width": "fill",
+            "max_lines": 2
+          },
+          {
+            "type": "row",
+            "gap": "4mm",
+            "children": [
+              {
+                "type": "col",
+                "gap": "1mm",
+                "children": [
+                  {
+                    "type": "label",
+                    "text": "On, Day, yellow",
+                    "style": { "font": "caption", "color": "fg" }
+                  },
+                  {
+                    "type": "col",
+                    "width": "68.8mm",
+                    "height": "28.8mm",
+                    "children": [
+                      {
+                        "type": "row",
+                        "width": "fill",
+                        "height": "fill",
+                        "gap": "2mm",
+                        "children": [
+                          {
+                            "type": "col",
+                            "width": "45%",
+                            "height": "fill",
+                            "children": [
+                              {
+                                "type": "box",
+                                "id": "lta_lv",
+                                "class": "m_tile",
+                                "checked": { "$": "lta.on", "eq": 1 },
+                                "width": "fill",
+                                "height": "fill",
+                                "drag": {
+                                  "y": {
+                                    "set": "lta.lvl",
+                                    "min": 1,
+                                    "max": 100,
+                                    "step": 1,
+                                    "direction": "to_top",
+                                    "travel": "24mm"
+                                  },
+                                  "mode": "relative",
+                                  "pressed": "lta.held"
+                                },
+                                "on": { "drag_end": "lta.lvl" },
+                                "style": {
+                                  "clip": true,
+                                  "while": [
+                                    {
+                                      "$": "lta.held",
+                                      "eq": 1,
+                                      "border_radius": "5mm",
+                                      "duration": 120
+                                    }
+                                  ]
+                                },
+                                "children": [
+                                  {
+                                    "type": "polygon",
+                                    "width": "100%",
+                                    "height": "100%",
+                                    "at": [50, 50],
+                                    "points": [
+                                      [0, 100],
+                                      [0, { "expr": "100 - lta.lvl * lta.on" }],
+                                      [100, { "expr": "100 - lta.lvl * lta.on" }],
+                                      [100, 100]
+                                    ],
+                                    "style": { "fill_color": "light" }
+                                  },
+                                  {
+                                    "type": "col",
+                                    "width": "100%",
+                                    "height": "100%",
+                                    "at": [50, 50],
+                                    "padding": "2mm",
+                                    "gap": "0.5mm",
+                                    "align": "start",
+                                    "children": [
+                                      {
+                                        "type": "row",
+                                        "id": "lta_pw",
+                                        "class": "m_icobtn",
+                                        "checked": { "$": "lta.on", "eq": 1 },
+                                        "on": {
+                                          "tap": {
+                                            "set": { "lta.on": { "expr": "1 - lta.on" } },
+                                            "emit": "lta.toggle"
+                                          }
+                                        },
+                                        "children": [
+                                          {
+                                            "type": "image",
+                                            "src": "mdi:floor-lamp",
+                                            "alt": "floor-lamp",
+                                            "tint": "fg",
+                                            "style": {
+                                              "while": [{ "state": "checked", "tint": "light" }]
+                                            },
+                                            "checked": { "$": "lta.on", "eq": 1 }
+                                          }
+                                        ]
+                                      },
+                                      { "type": "spacer" },
+                                      {
+                                        "type": "col",
+                                        "gap": 0,
+                                        "align": "start",
+                                        "width": "hug",
+                                        "style": {
+                                          "background_color": "surface_1",
+                                          "border_radius": "3mm",
+                                          "padding": "1.5mm"
+                                        },
+                                        "children": [
+                                          {
+                                            "type": "row",
+                                            "gap": "0.5mm",
+                                            "align": "end",
+                                            "hidden": { "$": "lta.on", "ne": 1 },
+                                            "children": [
+                                              {
+                                                "type": "label",
+                                                "text": { "$": "lta.lvl", "step": 1 },
+                                                "style": { "font": "numeral", "color": "fg" }
+                                              },
+                                              {
+                                                "type": "label",
+                                                "text": "%",
+                                                "style": { "font": "label", "color": "fg" }
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "type": "label",
+                                            "text": "Off",
+                                            "style": { "font": "title", "color": "fg" },
+                                            "hidden": { "$": "lta.on", "eq": 1 }
+                                          },
+                                          {
+                                            "type": "label",
+                                            "text": "Living room",
+                                            "style": { "font": "label", "color": "fg" }
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "col",
+                            "width": "fill",
+                            "height": "fill",
+                            "gap": "2mm",
+                            "class": "m_card",
+                            "children": [
+                              {
+                                "type": "label",
+                                "text": "White",
+                                "style": { "font": "caption", "color": "fg" }
+                              },
+                              {
+                                "type": "row",
+                                "width": "fill",
+                                "gap": "2mm",
+                                "height": "hug",
+                                "children": [
+                                  {
+                                    "type": "row",
+                                    "id": "ltat_s0",
+                                    "class": "m_seg",
+                                    "gap": "1mm",
+                                    "checked": { "$": "lta.ct", "eq": 0 },
+                                    "on": {
+                                      "tap": { "set": { "lta.ct": 0 }, "emit": "ltat.mode" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "label",
+                                        "text": "Warm",
+                                        "style": { "font": "label" }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "row",
+                                    "id": "ltat_s1",
+                                    "class": "m_seg",
+                                    "gap": "1mm",
+                                    "checked": { "$": "lta.ct", "eq": 1 },
+                                    "on": {
+                                      "tap": { "set": { "lta.ct": 1 }, "emit": "ltat.mode" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "label",
+                                        "text": "Day",
+                                        "style": { "font": "label" }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "row",
+                                    "id": "ltat_s2",
+                                    "class": "m_seg",
+                                    "gap": "1mm",
+                                    "checked": { "$": "lta.ct", "eq": 2 },
+                                    "on": {
+                                      "tap": { "set": { "lta.ct": 2 }, "emit": "ltat.mode" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "label",
+                                        "text": "Cool",
+                                        "style": { "font": "label" }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "row",
+                                "gap": "2mm",
+                                "children": [
+                                  {
+                                    "type": "box",
+                                    "id": "lta_c0",
+                                    "width": "8mm",
+                                    "height": "8mm",
+                                    "checked": { "$": "lta.hue", "eq": 0 },
+                                    "on": {
+                                      "tap": { "set": { "lta.hue": 0 }, "emit": "lta.colour" }
+                                    },
+                                    "style": {
+                                      "background_color": "light",
+                                      "border_radius": "4mm",
+                                      "border_color": "fg",
+                                      "border_width": 0,
+                                      "while": [
+                                        {
+                                          "state": "checked",
+                                          "border_radius": "2mm",
+                                          "border_color": "fg",
+                                          "duration": 200
+                                        },
+                                        {
+                                          "state": "pressed",
+                                          "border_radius": "1mm",
+                                          "duration": 0
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "type": "box",
+                                    "id": "lta_c1",
+                                    "width": "8mm",
+                                    "height": "8mm",
+                                    "checked": { "$": "lta.hue", "eq": 1 },
+                                    "on": {
+                                      "tap": { "set": { "lta.hue": 1 }, "emit": "lta.colour" }
+                                    },
+                                    "style": {
+                                      "background_color": "heat",
+                                      "border_radius": "4mm",
+                                      "border_color": "fg",
+                                      "border_width": 0,
+                                      "while": [
+                                        {
+                                          "state": "checked",
+                                          "border_radius": "2mm",
+                                          "border_color": "fg",
+                                          "duration": 200
+                                        },
+                                        {
+                                          "state": "pressed",
+                                          "border_radius": "1mm",
+                                          "duration": 0
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "type": "box",
+                                    "id": "lta_c2",
+                                    "width": "8mm",
+                                    "height": "8mm",
+                                    "checked": { "$": "lta.hue", "eq": 2 },
+                                    "on": {
+                                      "tap": { "set": { "lta.hue": 2 }, "emit": "lta.colour" }
+                                    },
+                                    "style": {
+                                      "background_color": "cool",
+                                      "border_radius": "4mm",
+                                      "border_color": "fg",
+                                      "border_width": 0,
+                                      "while": [
+                                        {
+                                          "state": "checked",
+                                          "border_radius": "2mm",
+                                          "border_color": "fg",
+                                          "duration": 200
+                                        },
+                                        {
+                                          "state": "pressed",
+                                          "border_radius": "1mm",
+                                          "duration": 0
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "col",
+                "gap": "1mm",
+                "children": [
+                  {
+                    "type": "label",
+                    "text": "Held, Cool, blue",
+                    "style": { "font": "caption", "color": "fg" }
+                  },
+                  {
+                    "type": "col",
+                    "width": "68.8mm",
+                    "height": "28.8mm",
+                    "children": [
+                      {
+                        "type": "row",
+                        "width": "fill",
+                        "height": "fill",
+                        "gap": "2mm",
+                        "children": [
+                          {
+                            "type": "col",
+                            "width": "45%",
+                            "height": "fill",
+                            "children": [
+                              {
+                                "type": "box",
+                                "id": "ltb_lv",
+                                "class": "m_tile",
+                                "checked": { "$": "ltb.on", "eq": 1 },
+                                "width": "fill",
+                                "height": "fill",
+                                "drag": {
+                                  "y": {
+                                    "set": "ltb.lvl",
+                                    "min": 1,
+                                    "max": 100,
+                                    "step": 1,
+                                    "direction": "to_top",
+                                    "travel": "24mm"
+                                  },
+                                  "mode": "relative",
+                                  "pressed": "ltb.held"
+                                },
+                                "on": { "drag_end": "ltb.lvl" },
+                                "style": {
+                                  "clip": true,
+                                  "while": [
+                                    {
+                                      "$": "ltb.held",
+                                      "eq": 1,
+                                      "border_radius": "5mm",
+                                      "duration": 120
+                                    }
+                                  ]
+                                },
+                                "children": [
+                                  {
+                                    "type": "polygon",
+                                    "width": "100%",
+                                    "height": "100%",
+                                    "at": [50, 50],
+                                    "points": [
+                                      [0, 100],
+                                      [0, { "expr": "100 - ltb.lvl * ltb.on" }],
+                                      [100, { "expr": "100 - ltb.lvl * ltb.on" }],
+                                      [100, 100]
+                                    ],
+                                    "style": { "fill_color": "light" }
+                                  },
+                                  {
+                                    "type": "col",
+                                    "width": "100%",
+                                    "height": "100%",
+                                    "at": [50, 50],
+                                    "padding": "2mm",
+                                    "gap": "0.5mm",
+                                    "align": "start",
+                                    "children": [
+                                      {
+                                        "type": "row",
+                                        "id": "ltb_pw",
+                                        "class": "m_icobtn",
+                                        "checked": { "$": "ltb.on", "eq": 1 },
+                                        "on": {
+                                          "tap": {
+                                            "set": { "ltb.on": { "expr": "1 - ltb.on" } },
+                                            "emit": "ltb.toggle"
+                                          }
+                                        },
+                                        "children": [
+                                          {
+                                            "type": "image",
+                                            "src": "mdi:floor-lamp",
+                                            "alt": "floor-lamp",
+                                            "tint": "fg",
+                                            "style": {
+                                              "while": [{ "state": "checked", "tint": "light" }]
+                                            },
+                                            "checked": { "$": "ltb.on", "eq": 1 }
+                                          }
+                                        ]
+                                      },
+                                      { "type": "spacer" },
+                                      {
+                                        "type": "col",
+                                        "gap": 0,
+                                        "align": "start",
+                                        "width": "hug",
+                                        "style": {
+                                          "background_color": "surface_1",
+                                          "border_radius": "3mm",
+                                          "padding": "1.5mm"
+                                        },
+                                        "children": [
+                                          {
+                                            "type": "row",
+                                            "gap": "0.5mm",
+                                            "align": "end",
+                                            "hidden": { "$": "ltb.on", "ne": 1 },
+                                            "children": [
+                                              {
+                                                "type": "label",
+                                                "text": { "$": "ltb.lvl", "step": 1 },
+                                                "style": { "font": "numeral", "color": "fg" }
+                                              },
+                                              {
+                                                "type": "label",
+                                                "text": "%",
+                                                "style": { "font": "label", "color": "fg" }
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "type": "label",
+                                            "text": "Off",
+                                            "style": { "font": "title", "color": "fg" },
+                                            "hidden": { "$": "ltb.on", "eq": 1 }
+                                          },
+                                          {
+                                            "type": "label",
+                                            "text": "Living room",
+                                            "style": { "font": "label", "color": "fg" }
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "type": "col",
+                            "width": "fill",
+                            "height": "fill",
+                            "gap": "2mm",
+                            "class": "m_card",
+                            "children": [
+                              {
+                                "type": "label",
+                                "text": "White",
+                                "style": { "font": "caption", "color": "fg" }
+                              },
+                              {
+                                "type": "row",
+                                "width": "fill",
+                                "gap": "2mm",
+                                "height": "hug",
+                                "children": [
+                                  {
+                                    "type": "row",
+                                    "id": "ltbt_s0",
+                                    "class": "m_seg",
+                                    "gap": "1mm",
+                                    "checked": { "$": "ltb.ct", "eq": 0 },
+                                    "on": {
+                                      "tap": { "set": { "ltb.ct": 0 }, "emit": "ltbt.mode" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "label",
+                                        "text": "Warm",
+                                        "style": { "font": "label" }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "row",
+                                    "id": "ltbt_s1",
+                                    "class": "m_seg",
+                                    "gap": "1mm",
+                                    "checked": { "$": "ltb.ct", "eq": 1 },
+                                    "on": {
+                                      "tap": { "set": { "ltb.ct": 1 }, "emit": "ltbt.mode" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "label",
+                                        "text": "Day",
+                                        "style": { "font": "label" }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "row",
+                                    "id": "ltbt_s2",
+                                    "class": "m_seg",
+                                    "gap": "1mm",
+                                    "checked": { "$": "ltb.ct", "eq": 2 },
+                                    "on": {
+                                      "tap": { "set": { "ltb.ct": 2 }, "emit": "ltbt.mode" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "label",
+                                        "text": "Cool",
+                                        "style": { "font": "label" }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "row",
+                                "gap": "2mm",
+                                "children": [
+                                  {
+                                    "type": "box",
+                                    "id": "ltb_c0",
+                                    "width": "8mm",
+                                    "height": "8mm",
+                                    "checked": { "$": "ltb.hue", "eq": 0 },
+                                    "on": {
+                                      "tap": { "set": { "ltb.hue": 0 }, "emit": "ltb.colour" }
+                                    },
+                                    "style": {
+                                      "background_color": "light",
+                                      "border_radius": "4mm",
+                                      "border_color": "fg",
+                                      "border_width": 0,
+                                      "while": [
+                                        {
+                                          "state": "checked",
+                                          "border_radius": "2mm",
+                                          "border_color": "fg",
+                                          "duration": 200
+                                        },
+                                        {
+                                          "state": "pressed",
+                                          "border_radius": "1mm",
+                                          "duration": 0
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "type": "box",
+                                    "id": "ltb_c1",
+                                    "width": "8mm",
+                                    "height": "8mm",
+                                    "checked": { "$": "ltb.hue", "eq": 1 },
+                                    "on": {
+                                      "tap": { "set": { "ltb.hue": 1 }, "emit": "ltb.colour" }
+                                    },
+                                    "style": {
+                                      "background_color": "heat",
+                                      "border_radius": "4mm",
+                                      "border_color": "fg",
+                                      "border_width": 0,
+                                      "while": [
+                                        {
+                                          "state": "checked",
+                                          "border_radius": "2mm",
+                                          "border_color": "fg",
+                                          "duration": 200
+                                        },
+                                        {
+                                          "state": "pressed",
+                                          "border_radius": "1mm",
+                                          "duration": 0
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "type": "box",
+                                    "id": "ltb_c2",
+                                    "width": "8mm",
+                                    "height": "8mm",
+                                    "checked": { "$": "ltb.hue", "eq": 2 },
+                                    "on": {
+                                      "tap": { "set": { "ltb.hue": 2 }, "emit": "ltb.colour" }
+                                    },
+                                    "style": {
+                                      "background_color": "cool",
+                                      "border_radius": "4mm",
+                                      "border_color": "fg",
+                                      "border_width": 0,
+                                      "while": [
+                                        {
+                                          "state": "checked",
+                                          "border_radius": "2mm",
+                                          "border_color": "fg",
+                                          "duration": 200
+                                        },
+                                        {
+                                          "state": "pressed",
+                                          "border_radius": "1mm",
+                                          "duration": 0
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

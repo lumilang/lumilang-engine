@@ -1,0 +1,1175 @@
+{
+  "lumilang": 1,
+  "id": "hac_material_cover",
+  "classes": {
+    "m_tile": {
+      "background_color": "surface_1",
+      "border_radius": "3mm",
+      "while": [
+        {
+          "state": "checked",
+          "background_color": "surface_2",
+          "border_radius": "8mm",
+          "duration": 250
+        },
+        { "state": "pressed", "background_color": "surface_3" }
+      ]
+    },
+    "m_seg": {
+      "height": "9mm",
+      "width": "fill",
+      "border_radius": "2mm",
+      "align": "center",
+      "justify": "center",
+      "background_color": "surface_3",
+      "color": "fg",
+      "while": [
+        {
+          "state": "checked",
+          "background_color": "accent",
+          "color": "on_accent",
+          "border_radius": "4mm",
+          "duration": 200
+        },
+        {
+          "state": "pressed",
+          "background_color": "outline",
+          "border_radius": "1mm",
+          "duration": 0
+        }
+      ]
+    }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "padding": 0 },
+    "children": [
+      {
+        "type": "col",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": "3mm",
+        "gap": "2mm",
+        "children": [
+          {
+            "type": "label",
+            "text": "Cover: the fabric is the value",
+            "style": { "font": "title", "color": "fg" }
+          },
+          {
+            "type": "label",
+            "text": "The blind hangs from the top of the tile, slats closing up as it opens; drag anywhere; up/stop/down group.",
+            "style": { "font": "caption", "color": "fg" },
+            "width": "fill",
+            "max_lines": 2
+          },
+          {
+            "type": "row",
+            "gap": "4mm",
+            "children": [
+              {
+                "type": "col",
+                "gap": "1mm",
+                "children": [
+                  {
+                    "type": "label",
+                    "text": "40 % open",
+                    "style": { "font": "caption", "color": "fg" }
+                  },
+                  {
+                    "type": "col",
+                    "width": "33.4mm",
+                    "height": "28.8mm",
+                    "children": [
+                      {
+                        "type": "box",
+                        "id": "sha_sh",
+                        "class": "m_tile",
+                        "checked": { "$": "sha.pos", "gt": 0 },
+                        "width": "fill",
+                        "height": "fill",
+                        "style": { "clip": true },
+                        "drag": {
+                          "y": {
+                            "set": "sha.pos",
+                            "min": 0,
+                            "max": 100,
+                            "step": 1,
+                            "direction": "to_top",
+                            "travel": "24mm"
+                          },
+                          "mode": "relative",
+                          "pressed": "sha.held"
+                        },
+                        "on": { "drag_end": "sha.pos" },
+                        "children": [
+                          {
+                            "type": "polygon",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "points": [
+                              [0, 0],
+                              [100, 0],
+                              [100, { "expr": "(100 - sha.pos) * 0.86" }],
+                              [0, { "expr": "(100 - sha.pos) * 0.86" }]
+                            ],
+                            "style": { "fill_color": "accent_container" }
+                          },
+                          {
+                            "type": "polygon",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "points": [
+                              [0, { "expr": "0.1433 * (100 - sha.pos)" }],
+                              [100, { "expr": "0.1433 * (100 - sha.pos)" }],
+                              [
+                                100,
+                                {
+                                  "expr": "0.1433 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)"
+                                }
+                              ],
+                              [
+                                0,
+                                {
+                                  "expr": "0.1433 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)"
+                                }
+                              ]
+                            ],
+                            "style": { "fill_color": "outline" }
+                          },
+                          {
+                            "type": "polygon",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "points": [
+                              [0, { "expr": "0.2867 * (100 - sha.pos)" }],
+                              [100, { "expr": "0.2867 * (100 - sha.pos)" }],
+                              [
+                                100,
+                                {
+                                  "expr": "0.2867 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)"
+                                }
+                              ],
+                              [
+                                0,
+                                {
+                                  "expr": "0.2867 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)"
+                                }
+                              ]
+                            ],
+                            "style": { "fill_color": "outline" }
+                          },
+                          {
+                            "type": "polygon",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "points": [
+                              [0, { "expr": "0.4300 * (100 - sha.pos)" }],
+                              [100, { "expr": "0.4300 * (100 - sha.pos)" }],
+                              [
+                                100,
+                                {
+                                  "expr": "0.4300 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)"
+                                }
+                              ],
+                              [
+                                0,
+                                {
+                                  "expr": "0.4300 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)"
+                                }
+                              ]
+                            ],
+                            "style": { "fill_color": "outline" }
+                          },
+                          {
+                            "type": "polygon",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "points": [
+                              [0, { "expr": "0.5733 * (100 - sha.pos)" }],
+                              [100, { "expr": "0.5733 * (100 - sha.pos)" }],
+                              [
+                                100,
+                                {
+                                  "expr": "0.5733 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)"
+                                }
+                              ],
+                              [
+                                0,
+                                {
+                                  "expr": "0.5733 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)"
+                                }
+                              ]
+                            ],
+                            "style": { "fill_color": "outline" }
+                          },
+                          {
+                            "type": "polygon",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "points": [
+                              [0, { "expr": "0.7167 * (100 - sha.pos)" }],
+                              [100, { "expr": "0.7167 * (100 - sha.pos)" }],
+                              [
+                                100,
+                                {
+                                  "expr": "0.7167 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)"
+                                }
+                              ],
+                              [
+                                0,
+                                {
+                                  "expr": "0.7167 * (100 - sha.pos) + clamp((100 - sha.pos), 0, 1.2)"
+                                }
+                              ]
+                            ],
+                            "style": { "fill_color": "outline" }
+                          },
+                          {
+                            "type": "col",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "padding": "2mm",
+                            "gap": "0.5mm",
+                            "align": "start",
+                            "children": [
+                              {
+                                "type": "row",
+                                "gap": "0.5mm",
+                                "align": "end",
+                                "children": [
+                                  {
+                                    "type": "label",
+                                    "text": { "$": "sha.pos", "step": 1 },
+                                    "style": { "font": "numeral", "color": "on_accent_container" }
+                                  },
+                                  {
+                                    "type": "label",
+                                    "text": "% open",
+                                    "style": { "font": "label", "color": "on_accent_container" }
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "label",
+                                "text": "Bedroom blind",
+                                "style": { "font": "label", "color": "on_accent_container" }
+                              },
+                              { "type": "spacer" },
+                              {
+                                "type": "row",
+                                "width": "fill",
+                                "gap": "2mm",
+                                "children": [
+                                  {
+                                    "type": "row",
+                                    "id": "sha_b1",
+                                    "class": "m_seg",
+                                    "checked": { "$": "sha.moving", "eq": 1 },
+                                    "on": {
+                                      "tap": { "set": { "sha.moving": 1 }, "emit": "sha.open" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "image",
+                                        "src": "mdi:arrow-up",
+                                        "alt": "arrow-up",
+                                        "tint": "fg",
+                                        "style": {
+                                          "while": [{ "state": "checked", "tint": "on_accent" }]
+                                        },
+                                        "checked": { "$": "sha.moving", "eq": 1 }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "row",
+                                    "id": "sha_b0",
+                                    "class": "m_seg",
+                                    "checked": { "$": "sha.moving", "eq": 0 },
+                                    "on": {
+                                      "tap": { "set": { "sha.moving": 0 }, "emit": "sha.stop" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "image",
+                                        "src": "mdi:stop",
+                                        "alt": "stop",
+                                        "tint": "fg",
+                                        "style": {
+                                          "while": [{ "state": "checked", "tint": "on_accent" }]
+                                        },
+                                        "checked": { "$": "sha.moving", "eq": 0 }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "row",
+                                    "id": "sha_b2",
+                                    "class": "m_seg",
+                                    "checked": { "$": "sha.moving", "eq": 2 },
+                                    "on": {
+                                      "tap": { "set": { "sha.moving": 2 }, "emit": "sha.close" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "image",
+                                        "src": "mdi:arrow-down",
+                                        "alt": "arrow-down",
+                                        "tint": "fg",
+                                        "style": {
+                                          "while": [{ "state": "checked", "tint": "on_accent" }]
+                                        },
+                                        "checked": { "$": "sha.moving", "eq": 2 }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "col",
+                "gap": "1mm",
+                "children": [
+                  {
+                    "type": "label",
+                    "text": "Open",
+                    "style": { "font": "caption", "color": "fg" }
+                  },
+                  {
+                    "type": "col",
+                    "width": "33.4mm",
+                    "height": "28.8mm",
+                    "children": [
+                      {
+                        "type": "box",
+                        "id": "shb_sh",
+                        "class": "m_tile",
+                        "checked": { "$": "shb.pos", "gt": 0 },
+                        "width": "fill",
+                        "height": "fill",
+                        "style": { "clip": true },
+                        "drag": {
+                          "y": {
+                            "set": "shb.pos",
+                            "min": 0,
+                            "max": 100,
+                            "step": 1,
+                            "direction": "to_top",
+                            "travel": "24mm"
+                          },
+                          "mode": "relative",
+                          "pressed": "shb.held"
+                        },
+                        "on": { "drag_end": "shb.pos" },
+                        "children": [
+                          {
+                            "type": "polygon",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "points": [
+                              [0, 0],
+                              [100, 0],
+                              [100, { "expr": "(100 - shb.pos) * 0.86" }],
+                              [0, { "expr": "(100 - shb.pos) * 0.86" }]
+                            ],
+                            "style": { "fill_color": "accent_container" }
+                          },
+                          {
+                            "type": "polygon",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "points": [
+                              [0, { "expr": "0.1433 * (100 - shb.pos)" }],
+                              [100, { "expr": "0.1433 * (100 - shb.pos)" }],
+                              [
+                                100,
+                                {
+                                  "expr": "0.1433 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)"
+                                }
+                              ],
+                              [
+                                0,
+                                {
+                                  "expr": "0.1433 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)"
+                                }
+                              ]
+                            ],
+                            "style": { "fill_color": "outline" }
+                          },
+                          {
+                            "type": "polygon",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "points": [
+                              [0, { "expr": "0.2867 * (100 - shb.pos)" }],
+                              [100, { "expr": "0.2867 * (100 - shb.pos)" }],
+                              [
+                                100,
+                                {
+                                  "expr": "0.2867 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)"
+                                }
+                              ],
+                              [
+                                0,
+                                {
+                                  "expr": "0.2867 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)"
+                                }
+                              ]
+                            ],
+                            "style": { "fill_color": "outline" }
+                          },
+                          {
+                            "type": "polygon",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "points": [
+                              [0, { "expr": "0.4300 * (100 - shb.pos)" }],
+                              [100, { "expr": "0.4300 * (100 - shb.pos)" }],
+                              [
+                                100,
+                                {
+                                  "expr": "0.4300 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)"
+                                }
+                              ],
+                              [
+                                0,
+                                {
+                                  "expr": "0.4300 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)"
+                                }
+                              ]
+                            ],
+                            "style": { "fill_color": "outline" }
+                          },
+                          {
+                            "type": "polygon",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "points": [
+                              [0, { "expr": "0.5733 * (100 - shb.pos)" }],
+                              [100, { "expr": "0.5733 * (100 - shb.pos)" }],
+                              [
+                                100,
+                                {
+                                  "expr": "0.5733 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)"
+                                }
+                              ],
+                              [
+                                0,
+                                {
+                                  "expr": "0.5733 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)"
+                                }
+                              ]
+                            ],
+                            "style": { "fill_color": "outline" }
+                          },
+                          {
+                            "type": "polygon",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "points": [
+                              [0, { "expr": "0.7167 * (100 - shb.pos)" }],
+                              [100, { "expr": "0.7167 * (100 - shb.pos)" }],
+                              [
+                                100,
+                                {
+                                  "expr": "0.7167 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)"
+                                }
+                              ],
+                              [
+                                0,
+                                {
+                                  "expr": "0.7167 * (100 - shb.pos) + clamp((100 - shb.pos), 0, 1.2)"
+                                }
+                              ]
+                            ],
+                            "style": { "fill_color": "outline" }
+                          },
+                          {
+                            "type": "col",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "padding": "2mm",
+                            "gap": "0.5mm",
+                            "align": "start",
+                            "children": [
+                              {
+                                "type": "row",
+                                "gap": "0.5mm",
+                                "align": "end",
+                                "children": [
+                                  {
+                                    "type": "label",
+                                    "text": { "$": "shb.pos", "step": 1 },
+                                    "style": { "font": "numeral", "color": "on_accent_container" }
+                                  },
+                                  {
+                                    "type": "label",
+                                    "text": "% open",
+                                    "style": { "font": "label", "color": "on_accent_container" }
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "label",
+                                "text": "Bedroom blind",
+                                "style": { "font": "label", "color": "on_accent_container" }
+                              },
+                              { "type": "spacer" },
+                              {
+                                "type": "row",
+                                "width": "fill",
+                                "gap": "2mm",
+                                "children": [
+                                  {
+                                    "type": "row",
+                                    "id": "shb_b1",
+                                    "class": "m_seg",
+                                    "checked": { "$": "shb.moving", "eq": 1 },
+                                    "on": {
+                                      "tap": { "set": { "shb.moving": 1 }, "emit": "shb.open" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "image",
+                                        "src": "mdi:arrow-up",
+                                        "alt": "arrow-up",
+                                        "tint": "fg",
+                                        "style": {
+                                          "while": [{ "state": "checked", "tint": "on_accent" }]
+                                        },
+                                        "checked": { "$": "shb.moving", "eq": 1 }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "row",
+                                    "id": "shb_b0",
+                                    "class": "m_seg",
+                                    "checked": { "$": "shb.moving", "eq": 0 },
+                                    "on": {
+                                      "tap": { "set": { "shb.moving": 0 }, "emit": "shb.stop" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "image",
+                                        "src": "mdi:stop",
+                                        "alt": "stop",
+                                        "tint": "fg",
+                                        "style": {
+                                          "while": [{ "state": "checked", "tint": "on_accent" }]
+                                        },
+                                        "checked": { "$": "shb.moving", "eq": 0 }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "row",
+                                    "id": "shb_b2",
+                                    "class": "m_seg",
+                                    "checked": { "$": "shb.moving", "eq": 2 },
+                                    "on": {
+                                      "tap": { "set": { "shb.moving": 2 }, "emit": "shb.close" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "image",
+                                        "src": "mdi:arrow-down",
+                                        "alt": "arrow-down",
+                                        "tint": "fg",
+                                        "style": {
+                                          "while": [{ "state": "checked", "tint": "on_accent" }]
+                                        },
+                                        "checked": { "$": "shb.moving", "eq": 2 }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "col",
+                "gap": "1mm",
+                "children": [
+                  {
+                    "type": "label",
+                    "text": "Closing",
+                    "style": { "font": "caption", "color": "fg" }
+                  },
+                  {
+                    "type": "col",
+                    "width": "33.4mm",
+                    "height": "28.8mm",
+                    "children": [
+                      {
+                        "type": "box",
+                        "id": "shc_sh",
+                        "class": "m_tile",
+                        "checked": { "$": "shc.pos", "gt": 0 },
+                        "width": "fill",
+                        "height": "fill",
+                        "style": { "clip": true },
+                        "drag": {
+                          "y": {
+                            "set": "shc.pos",
+                            "min": 0,
+                            "max": 100,
+                            "step": 1,
+                            "direction": "to_top",
+                            "travel": "24mm"
+                          },
+                          "mode": "relative",
+                          "pressed": "shc.held"
+                        },
+                        "on": { "drag_end": "shc.pos" },
+                        "children": [
+                          {
+                            "type": "polygon",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "points": [
+                              [0, 0],
+                              [100, 0],
+                              [100, { "expr": "(100 - shc.pos) * 0.86" }],
+                              [0, { "expr": "(100 - shc.pos) * 0.86" }]
+                            ],
+                            "style": { "fill_color": "accent_container" }
+                          },
+                          {
+                            "type": "polygon",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "points": [
+                              [0, { "expr": "0.1433 * (100 - shc.pos)" }],
+                              [100, { "expr": "0.1433 * (100 - shc.pos)" }],
+                              [
+                                100,
+                                {
+                                  "expr": "0.1433 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)"
+                                }
+                              ],
+                              [
+                                0,
+                                {
+                                  "expr": "0.1433 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)"
+                                }
+                              ]
+                            ],
+                            "style": { "fill_color": "outline" }
+                          },
+                          {
+                            "type": "polygon",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "points": [
+                              [0, { "expr": "0.2867 * (100 - shc.pos)" }],
+                              [100, { "expr": "0.2867 * (100 - shc.pos)" }],
+                              [
+                                100,
+                                {
+                                  "expr": "0.2867 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)"
+                                }
+                              ],
+                              [
+                                0,
+                                {
+                                  "expr": "0.2867 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)"
+                                }
+                              ]
+                            ],
+                            "style": { "fill_color": "outline" }
+                          },
+                          {
+                            "type": "polygon",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "points": [
+                              [0, { "expr": "0.4300 * (100 - shc.pos)" }],
+                              [100, { "expr": "0.4300 * (100 - shc.pos)" }],
+                              [
+                                100,
+                                {
+                                  "expr": "0.4300 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)"
+                                }
+                              ],
+                              [
+                                0,
+                                {
+                                  "expr": "0.4300 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)"
+                                }
+                              ]
+                            ],
+                            "style": { "fill_color": "outline" }
+                          },
+                          {
+                            "type": "polygon",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "points": [
+                              [0, { "expr": "0.5733 * (100 - shc.pos)" }],
+                              [100, { "expr": "0.5733 * (100 - shc.pos)" }],
+                              [
+                                100,
+                                {
+                                  "expr": "0.5733 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)"
+                                }
+                              ],
+                              [
+                                0,
+                                {
+                                  "expr": "0.5733 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)"
+                                }
+                              ]
+                            ],
+                            "style": { "fill_color": "outline" }
+                          },
+                          {
+                            "type": "polygon",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "points": [
+                              [0, { "expr": "0.7167 * (100 - shc.pos)" }],
+                              [100, { "expr": "0.7167 * (100 - shc.pos)" }],
+                              [
+                                100,
+                                {
+                                  "expr": "0.7167 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)"
+                                }
+                              ],
+                              [
+                                0,
+                                {
+                                  "expr": "0.7167 * (100 - shc.pos) + clamp((100 - shc.pos), 0, 1.2)"
+                                }
+                              ]
+                            ],
+                            "style": { "fill_color": "outline" }
+                          },
+                          {
+                            "type": "col",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "padding": "2mm",
+                            "gap": "0.5mm",
+                            "align": "start",
+                            "children": [
+                              {
+                                "type": "row",
+                                "gap": "0.5mm",
+                                "align": "end",
+                                "children": [
+                                  {
+                                    "type": "label",
+                                    "text": { "$": "shc.pos", "step": 1 },
+                                    "style": { "font": "numeral", "color": "on_accent_container" }
+                                  },
+                                  {
+                                    "type": "label",
+                                    "text": "% open",
+                                    "style": { "font": "label", "color": "on_accent_container" }
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "label",
+                                "text": "Bedroom blind",
+                                "style": { "font": "label", "color": "on_accent_container" }
+                              },
+                              { "type": "spacer" },
+                              {
+                                "type": "row",
+                                "width": "fill",
+                                "gap": "2mm",
+                                "children": [
+                                  {
+                                    "type": "row",
+                                    "id": "shc_b1",
+                                    "class": "m_seg",
+                                    "checked": { "$": "shc.moving", "eq": 1 },
+                                    "on": {
+                                      "tap": { "set": { "shc.moving": 1 }, "emit": "shc.open" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "image",
+                                        "src": "mdi:arrow-up",
+                                        "alt": "arrow-up",
+                                        "tint": "fg",
+                                        "style": {
+                                          "while": [{ "state": "checked", "tint": "on_accent" }]
+                                        },
+                                        "checked": { "$": "shc.moving", "eq": 1 }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "row",
+                                    "id": "shc_b0",
+                                    "class": "m_seg",
+                                    "checked": { "$": "shc.moving", "eq": 0 },
+                                    "on": {
+                                      "tap": { "set": { "shc.moving": 0 }, "emit": "shc.stop" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "image",
+                                        "src": "mdi:stop",
+                                        "alt": "stop",
+                                        "tint": "fg",
+                                        "style": {
+                                          "while": [{ "state": "checked", "tint": "on_accent" }]
+                                        },
+                                        "checked": { "$": "shc.moving", "eq": 0 }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "row",
+                                    "id": "shc_b2",
+                                    "class": "m_seg",
+                                    "checked": { "$": "shc.moving", "eq": 2 },
+                                    "on": {
+                                      "tap": { "set": { "shc.moving": 2 }, "emit": "shc.close" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "image",
+                                        "src": "mdi:arrow-down",
+                                        "alt": "arrow-down",
+                                        "tint": "fg",
+                                        "style": {
+                                          "while": [{ "state": "checked", "tint": "on_accent" }]
+                                        },
+                                        "checked": { "$": "shc.moving", "eq": 2 }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "col",
+                "gap": "1mm",
+                "children": [
+                  {
+                    "type": "label",
+                    "text": "Held at 20 %",
+                    "style": { "font": "caption", "color": "fg" }
+                  },
+                  {
+                    "type": "col",
+                    "width": "33.4mm",
+                    "height": "28.8mm",
+                    "children": [
+                      {
+                        "type": "box",
+                        "id": "shd_sh",
+                        "class": "m_tile",
+                        "checked": { "$": "shd.pos", "gt": 0 },
+                        "width": "fill",
+                        "height": "fill",
+                        "style": { "clip": true },
+                        "drag": {
+                          "y": {
+                            "set": "shd.pos",
+                            "min": 0,
+                            "max": 100,
+                            "step": 1,
+                            "direction": "to_top",
+                            "travel": "24mm"
+                          },
+                          "mode": "relative",
+                          "pressed": "shd.held"
+                        },
+                        "on": { "drag_end": "shd.pos" },
+                        "children": [
+                          {
+                            "type": "polygon",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "points": [
+                              [0, 0],
+                              [100, 0],
+                              [100, { "expr": "(100 - shd.pos) * 0.86" }],
+                              [0, { "expr": "(100 - shd.pos) * 0.86" }]
+                            ],
+                            "style": { "fill_color": "accent_container" }
+                          },
+                          {
+                            "type": "polygon",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "points": [
+                              [0, { "expr": "0.1433 * (100 - shd.pos)" }],
+                              [100, { "expr": "0.1433 * (100 - shd.pos)" }],
+                              [
+                                100,
+                                {
+                                  "expr": "0.1433 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)"
+                                }
+                              ],
+                              [
+                                0,
+                                {
+                                  "expr": "0.1433 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)"
+                                }
+                              ]
+                            ],
+                            "style": { "fill_color": "outline" }
+                          },
+                          {
+                            "type": "polygon",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "points": [
+                              [0, { "expr": "0.2867 * (100 - shd.pos)" }],
+                              [100, { "expr": "0.2867 * (100 - shd.pos)" }],
+                              [
+                                100,
+                                {
+                                  "expr": "0.2867 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)"
+                                }
+                              ],
+                              [
+                                0,
+                                {
+                                  "expr": "0.2867 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)"
+                                }
+                              ]
+                            ],
+                            "style": { "fill_color": "outline" }
+                          },
+                          {
+                            "type": "polygon",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "points": [
+                              [0, { "expr": "0.4300 * (100 - shd.pos)" }],
+                              [100, { "expr": "0.4300 * (100 - shd.pos)" }],
+                              [
+                                100,
+                                {
+                                  "expr": "0.4300 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)"
+                                }
+                              ],
+                              [
+                                0,
+                                {
+                                  "expr": "0.4300 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)"
+                                }
+                              ]
+                            ],
+                            "style": { "fill_color": "outline" }
+                          },
+                          {
+                            "type": "polygon",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "points": [
+                              [0, { "expr": "0.5733 * (100 - shd.pos)" }],
+                              [100, { "expr": "0.5733 * (100 - shd.pos)" }],
+                              [
+                                100,
+                                {
+                                  "expr": "0.5733 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)"
+                                }
+                              ],
+                              [
+                                0,
+                                {
+                                  "expr": "0.5733 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)"
+                                }
+                              ]
+                            ],
+                            "style": { "fill_color": "outline" }
+                          },
+                          {
+                            "type": "polygon",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "points": [
+                              [0, { "expr": "0.7167 * (100 - shd.pos)" }],
+                              [100, { "expr": "0.7167 * (100 - shd.pos)" }],
+                              [
+                                100,
+                                {
+                                  "expr": "0.7167 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)"
+                                }
+                              ],
+                              [
+                                0,
+                                {
+                                  "expr": "0.7167 * (100 - shd.pos) + clamp((100 - shd.pos), 0, 1.2)"
+                                }
+                              ]
+                            ],
+                            "style": { "fill_color": "outline" }
+                          },
+                          {
+                            "type": "col",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "padding": "2mm",
+                            "gap": "0.5mm",
+                            "align": "start",
+                            "children": [
+                              {
+                                "type": "row",
+                                "gap": "0.5mm",
+                                "align": "end",
+                                "children": [
+                                  {
+                                    "type": "label",
+                                    "text": { "$": "shd.pos", "step": 1 },
+                                    "style": { "font": "numeral", "color": "on_accent_container" }
+                                  },
+                                  {
+                                    "type": "label",
+                                    "text": "% open",
+                                    "style": { "font": "label", "color": "on_accent_container" }
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "label",
+                                "text": "Bedroom blind",
+                                "style": { "font": "label", "color": "on_accent_container" }
+                              },
+                              { "type": "spacer" },
+                              {
+                                "type": "row",
+                                "width": "fill",
+                                "gap": "2mm",
+                                "children": [
+                                  {
+                                    "type": "row",
+                                    "id": "shd_b1",
+                                    "class": "m_seg",
+                                    "checked": { "$": "shd.moving", "eq": 1 },
+                                    "on": {
+                                      "tap": { "set": { "shd.moving": 1 }, "emit": "shd.open" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "image",
+                                        "src": "mdi:arrow-up",
+                                        "alt": "arrow-up",
+                                        "tint": "fg",
+                                        "style": {
+                                          "while": [{ "state": "checked", "tint": "on_accent" }]
+                                        },
+                                        "checked": { "$": "shd.moving", "eq": 1 }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "row",
+                                    "id": "shd_b0",
+                                    "class": "m_seg",
+                                    "checked": { "$": "shd.moving", "eq": 0 },
+                                    "on": {
+                                      "tap": { "set": { "shd.moving": 0 }, "emit": "shd.stop" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "image",
+                                        "src": "mdi:stop",
+                                        "alt": "stop",
+                                        "tint": "fg",
+                                        "style": {
+                                          "while": [{ "state": "checked", "tint": "on_accent" }]
+                                        },
+                                        "checked": { "$": "shd.moving", "eq": 0 }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "row",
+                                    "id": "shd_b2",
+                                    "class": "m_seg",
+                                    "checked": { "$": "shd.moving", "eq": 2 },
+                                    "on": {
+                                      "tap": { "set": { "shd.moving": 2 }, "emit": "shd.close" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "image",
+                                        "src": "mdi:arrow-down",
+                                        "alt": "arrow-down",
+                                        "tint": "fg",
+                                        "style": {
+                                          "while": [{ "state": "checked", "tint": "on_accent" }]
+                                        },
+                                        "checked": { "$": "shd.moving", "eq": 2 }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

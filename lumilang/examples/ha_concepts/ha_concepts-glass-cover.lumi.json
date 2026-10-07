@@ -1,0 +1,597 @@
+{
+  "lumilang": 1,
+  "id": "hac_glass_cover",
+  "classes": {
+    "g_plat": {
+      "background_color": "surface_3",
+      "background_opacity": 62,
+      "gradient_to": "surface_1",
+      "gradient_direction": "to_bottom",
+      "border_radius": "5mm",
+      "border_width": 1,
+      "border_color": "outline",
+      "padding": "2mm"
+    },
+    "g_cap": {
+      "background_color": "surface_1",
+      "background_opacity": 70,
+      "border_radius": "6mm",
+      "clip": true,
+      "border_width": 1,
+      "border_color": "outline",
+      "while": [{ "state": "pressed", "background_opacity": 90 }]
+    },
+    "g_disc": {
+      "width": "10mm",
+      "height": "10mm",
+      "border_radius": "5mm",
+      "align": "center",
+      "justify": "center",
+      "background_color": "surface_1",
+      "background_opacity": 60,
+      "while": [
+        { "state": "checked", "background_opacity": 100, "duration": 150 },
+        {
+          "state": "pressed",
+          "background_color": "outline",
+          "background_opacity": 100,
+          "duration": 0
+        }
+      ]
+    }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "padding": 0 },
+    "children": [
+      {
+        "type": "box",
+        "id": "wall",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": 0,
+        "cache": true,
+        "style": {
+          "background_color": "accent_container",
+          "gradient_to": "bg",
+          "gradient_direction": "to_bottom"
+        },
+        "children": [
+          {
+            "type": "glow",
+            "id": "glow0",
+            "tint": "accent",
+            "width": "90%",
+            "height": "90%",
+            "at": [12, 15]
+          },
+          {
+            "type": "glow",
+            "id": "glow1",
+            "tint": "accent",
+            "width": "80%",
+            "height": "80%",
+            "at": [88, 30]
+          },
+          {
+            "type": "glow",
+            "id": "glow2",
+            "tint": "accent_container",
+            "width": "100%",
+            "height": "100%",
+            "at": [40, 100]
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": "3mm",
+        "gap": "2mm",
+        "children": [
+          {
+            "type": "label",
+            "text": "Cover: hanging capsule",
+            "style": { "font": "title", "color": "fg" }
+          },
+          {
+            "type": "label",
+            "text": "A tall capsule whose fabric hangs from the top; value beside; round up/down.",
+            "style": { "font": "caption", "color": "fg" },
+            "width": "fill",
+            "max_lines": 2
+          },
+          {
+            "type": "row",
+            "gap": "4mm",
+            "children": [
+              {
+                "type": "col",
+                "gap": "1mm",
+                "children": [
+                  {
+                    "type": "label",
+                    "text": "40 % open",
+                    "style": { "font": "caption", "color": "fg" }
+                  },
+                  {
+                    "type": "col",
+                    "width": "33.4mm",
+                    "height": "28.8mm",
+                    "children": [
+                      {
+                        "type": "row",
+                        "class": "g_plat",
+                        "width": "fill",
+                        "height": "fill",
+                        "gap": "2mm",
+                        "children": [
+                          {
+                            "type": "box",
+                            "id": "hca_cap",
+                            "class": "g_cap",
+                            "width": "10.5mm",
+                            "height": "fill",
+                            "drag": {
+                              "y": {
+                                "set": "hca.pos",
+                                "min": 0,
+                                "max": 100,
+                                "step": 1,
+                                "direction": "to_top"
+                              },
+                              "pressed": "hca.held"
+                            },
+                            "on": { "drag_end": "hca.pos" },
+                            "style": {
+                              "while": [{ "$": "hca.held", "eq": 1, "border_radius": "4mm" }]
+                            },
+                            "children": [
+                              {
+                                "type": "polygon",
+                                "width": "100%",
+                                "height": "100%",
+                                "at": [50, 50],
+                                "points": [
+                                  [0, 0],
+                                  [100, 0],
+                                  [100, { "expr": "100 - hca.pos" }],
+                                  [0, { "expr": "100 - hca.pos" }]
+                                ],
+                                "style": { "fill_color": "shade" }
+                              },
+                              {
+                                "type": "polygon",
+                                "width": "100%",
+                                "height": "100%",
+                                "at": [50, 50],
+                                "points": [
+                                  [0, { "expr": "0.2000 * (100 - hca.pos)" }],
+                                  [100, { "expr": "0.2000 * (100 - hca.pos)" }],
+                                  [
+                                    100,
+                                    {
+                                      "expr": "0.2000 * (100 - hca.pos) + clamp((100 - hca.pos), 0, 1)"
+                                    }
+                                  ],
+                                  [
+                                    0,
+                                    {
+                                      "expr": "0.2000 * (100 - hca.pos) + clamp((100 - hca.pos), 0, 1)"
+                                    }
+                                  ]
+                                ],
+                                "style": { "fill_color": "bg", "opacity": 40 }
+                              },
+                              {
+                                "type": "polygon",
+                                "width": "100%",
+                                "height": "100%",
+                                "at": [50, 50],
+                                "points": [
+                                  [0, { "expr": "0.4000 * (100 - hca.pos)" }],
+                                  [100, { "expr": "0.4000 * (100 - hca.pos)" }],
+                                  [
+                                    100,
+                                    {
+                                      "expr": "0.4000 * (100 - hca.pos) + clamp((100 - hca.pos), 0, 1)"
+                                    }
+                                  ],
+                                  [
+                                    0,
+                                    {
+                                      "expr": "0.4000 * (100 - hca.pos) + clamp((100 - hca.pos), 0, 1)"
+                                    }
+                                  ]
+                                ],
+                                "style": { "fill_color": "bg", "opacity": 40 }
+                              },
+                              {
+                                "type": "polygon",
+                                "width": "100%",
+                                "height": "100%",
+                                "at": [50, 50],
+                                "points": [
+                                  [0, { "expr": "0.6000 * (100 - hca.pos)" }],
+                                  [100, { "expr": "0.6000 * (100 - hca.pos)" }],
+                                  [
+                                    100,
+                                    {
+                                      "expr": "0.6000 * (100 - hca.pos) + clamp((100 - hca.pos), 0, 1)"
+                                    }
+                                  ],
+                                  [
+                                    0,
+                                    {
+                                      "expr": "0.6000 * (100 - hca.pos) + clamp((100 - hca.pos), 0, 1)"
+                                    }
+                                  ]
+                                ],
+                                "style": { "fill_color": "bg", "opacity": 40 }
+                              },
+                              {
+                                "type": "polygon",
+                                "width": "100%",
+                                "height": "100%",
+                                "at": [50, 50],
+                                "points": [
+                                  [0, { "expr": "0.8000 * (100 - hca.pos)" }],
+                                  [100, { "expr": "0.8000 * (100 - hca.pos)" }],
+                                  [
+                                    100,
+                                    {
+                                      "expr": "0.8000 * (100 - hca.pos) + clamp((100 - hca.pos), 0, 1)"
+                                    }
+                                  ],
+                                  [
+                                    0,
+                                    {
+                                      "expr": "0.8000 * (100 - hca.pos) + clamp((100 - hca.pos), 0, 1)"
+                                    }
+                                  ]
+                                ],
+                                "style": { "fill_color": "bg", "opacity": 40 }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "col",
+                            "width": "fill",
+                            "height": "fill",
+                            "gap": 0,
+                            "children": [
+                              {
+                                "type": "label",
+                                "text": "Bedroom",
+                                "style": { "font": "label", "color": "fg" },
+                                "width": "fill"
+                              },
+                              {
+                                "type": "label",
+                                "text": "open",
+                                "style": { "font": "caption", "color": "fg" }
+                              },
+                              {
+                                "type": "row",
+                                "gap": 0,
+                                "align": "end",
+                                "children": [
+                                  {
+                                    "type": "label",
+                                    "text": { "$": "hca.pos", "step": 1 },
+                                    "style": { "font": "numeral", "color": "fg" }
+                                  },
+                                  {
+                                    "type": "label",
+                                    "text": "%",
+                                    "style": { "font": "label", "color": "fg" }
+                                  }
+                                ]
+                              },
+                              { "type": "spacer" },
+                              {
+                                "type": "row",
+                                "gap": "2mm",
+                                "children": [
+                                  {
+                                    "type": "row",
+                                    "id": "hca_up",
+                                    "class": "g_disc",
+                                    "style": { "width": "7mm", "height": "7mm" },
+                                    "on": {
+                                      "tap": { "set": { "hca.pos": 100 }, "emit": "hca.open" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "image",
+                                        "src": "mdi:arrow-up",
+                                        "alt": "arrow-up",
+                                        "tint": "fg"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "row",
+                                    "id": "hca_dn",
+                                    "class": "g_disc",
+                                    "style": { "width": "7mm", "height": "7mm" },
+                                    "on": {
+                                      "tap": { "set": { "hca.pos": 0 }, "emit": "hca.close" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "image",
+                                        "src": "mdi:arrow-down",
+                                        "alt": "arrow-down",
+                                        "tint": "fg"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "col",
+                "gap": "1mm",
+                "children": [
+                  {
+                    "type": "label",
+                    "text": "Held at 70 %",
+                    "style": { "font": "caption", "color": "fg" }
+                  },
+                  {
+                    "type": "col",
+                    "width": "33.4mm",
+                    "height": "28.8mm",
+                    "children": [
+                      {
+                        "type": "row",
+                        "class": "g_plat",
+                        "width": "fill",
+                        "height": "fill",
+                        "gap": "2mm",
+                        "children": [
+                          {
+                            "type": "box",
+                            "id": "hcb_cap",
+                            "class": "g_cap",
+                            "width": "10.5mm",
+                            "height": "fill",
+                            "drag": {
+                              "y": {
+                                "set": "hcb.pos",
+                                "min": 0,
+                                "max": 100,
+                                "step": 1,
+                                "direction": "to_top"
+                              },
+                              "pressed": "hcb.held"
+                            },
+                            "on": { "drag_end": "hcb.pos" },
+                            "style": {
+                              "while": [{ "$": "hcb.held", "eq": 1, "border_radius": "4mm" }]
+                            },
+                            "children": [
+                              {
+                                "type": "polygon",
+                                "width": "100%",
+                                "height": "100%",
+                                "at": [50, 50],
+                                "points": [
+                                  [0, 0],
+                                  [100, 0],
+                                  [100, { "expr": "100 - hcb.pos" }],
+                                  [0, { "expr": "100 - hcb.pos" }]
+                                ],
+                                "style": { "fill_color": "shade" }
+                              },
+                              {
+                                "type": "polygon",
+                                "width": "100%",
+                                "height": "100%",
+                                "at": [50, 50],
+                                "points": [
+                                  [0, { "expr": "0.2000 * (100 - hcb.pos)" }],
+                                  [100, { "expr": "0.2000 * (100 - hcb.pos)" }],
+                                  [
+                                    100,
+                                    {
+                                      "expr": "0.2000 * (100 - hcb.pos) + clamp((100 - hcb.pos), 0, 1)"
+                                    }
+                                  ],
+                                  [
+                                    0,
+                                    {
+                                      "expr": "0.2000 * (100 - hcb.pos) + clamp((100 - hcb.pos), 0, 1)"
+                                    }
+                                  ]
+                                ],
+                                "style": { "fill_color": "bg", "opacity": 40 }
+                              },
+                              {
+                                "type": "polygon",
+                                "width": "100%",
+                                "height": "100%",
+                                "at": [50, 50],
+                                "points": [
+                                  [0, { "expr": "0.4000 * (100 - hcb.pos)" }],
+                                  [100, { "expr": "0.4000 * (100 - hcb.pos)" }],
+                                  [
+                                    100,
+                                    {
+                                      "expr": "0.4000 * (100 - hcb.pos) + clamp((100 - hcb.pos), 0, 1)"
+                                    }
+                                  ],
+                                  [
+                                    0,
+                                    {
+                                      "expr": "0.4000 * (100 - hcb.pos) + clamp((100 - hcb.pos), 0, 1)"
+                                    }
+                                  ]
+                                ],
+                                "style": { "fill_color": "bg", "opacity": 40 }
+                              },
+                              {
+                                "type": "polygon",
+                                "width": "100%",
+                                "height": "100%",
+                                "at": [50, 50],
+                                "points": [
+                                  [0, { "expr": "0.6000 * (100 - hcb.pos)" }],
+                                  [100, { "expr": "0.6000 * (100 - hcb.pos)" }],
+                                  [
+                                    100,
+                                    {
+                                      "expr": "0.6000 * (100 - hcb.pos) + clamp((100 - hcb.pos), 0, 1)"
+                                    }
+                                  ],
+                                  [
+                                    0,
+                                    {
+                                      "expr": "0.6000 * (100 - hcb.pos) + clamp((100 - hcb.pos), 0, 1)"
+                                    }
+                                  ]
+                                ],
+                                "style": { "fill_color": "bg", "opacity": 40 }
+                              },
+                              {
+                                "type": "polygon",
+                                "width": "100%",
+                                "height": "100%",
+                                "at": [50, 50],
+                                "points": [
+                                  [0, { "expr": "0.8000 * (100 - hcb.pos)" }],
+                                  [100, { "expr": "0.8000 * (100 - hcb.pos)" }],
+                                  [
+                                    100,
+                                    {
+                                      "expr": "0.8000 * (100 - hcb.pos) + clamp((100 - hcb.pos), 0, 1)"
+                                    }
+                                  ],
+                                  [
+                                    0,
+                                    {
+                                      "expr": "0.8000 * (100 - hcb.pos) + clamp((100 - hcb.pos), 0, 1)"
+                                    }
+                                  ]
+                                ],
+                                "style": { "fill_color": "bg", "opacity": 40 }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "col",
+                            "width": "fill",
+                            "height": "fill",
+                            "gap": 0,
+                            "children": [
+                              {
+                                "type": "label",
+                                "text": "Bedroom",
+                                "style": { "font": "label", "color": "fg" },
+                                "width": "fill"
+                              },
+                              {
+                                "type": "label",
+                                "text": "open",
+                                "style": { "font": "caption", "color": "fg" }
+                              },
+                              {
+                                "type": "row",
+                                "gap": 0,
+                                "align": "end",
+                                "children": [
+                                  {
+                                    "type": "label",
+                                    "text": { "$": "hcb.pos", "step": 1 },
+                                    "style": { "font": "numeral", "color": "fg" }
+                                  },
+                                  {
+                                    "type": "label",
+                                    "text": "%",
+                                    "style": { "font": "label", "color": "fg" }
+                                  }
+                                ]
+                              },
+                              { "type": "spacer" },
+                              {
+                                "type": "row",
+                                "gap": "2mm",
+                                "children": [
+                                  {
+                                    "type": "row",
+                                    "id": "hcb_up",
+                                    "class": "g_disc",
+                                    "style": { "width": "7mm", "height": "7mm" },
+                                    "on": {
+                                      "tap": { "set": { "hcb.pos": 100 }, "emit": "hcb.open" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "image",
+                                        "src": "mdi:arrow-up",
+                                        "alt": "arrow-up",
+                                        "tint": "fg"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "row",
+                                    "id": "hcb_dn",
+                                    "class": "g_disc",
+                                    "style": { "width": "7mm", "height": "7mm" },
+                                    "on": {
+                                      "tap": { "set": { "hcb.pos": 0 }, "emit": "hcb.close" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "image",
+                                        "src": "mdi:arrow-down",
+                                        "alt": "arrow-down",
+                                        "tint": "fg"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "components": {
+    "glow": {
+      "params": { "tint": null },
+      "root": {
+        "type": "image",
+        "src": {
+          "data": "GQ4AAEAAQABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBAgMEBAQEBAQDAgEBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgMFBggJCwsMDAsLCQgGBQMCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACBAYJDA4RExUWFhYWFRMRDgwJBgQCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEBwoOEhYZHB8hIyMjIyEfHBkWEg4KBwQBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIFCQ4TGB0iJiouMDIzMzIwLiomIh0YEw4JBQIAAAAAAAAAAAAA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AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+        },
+        "alt": "glow",
+        "fit": "fill",
+        "tint": { "param": "tint" }
+      }
+    }
+  }
+}

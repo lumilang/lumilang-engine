@@ -1,0 +1,481 @@
+{
+  "lumilang": 1,
+  "id": "hac_material_light_level",
+  "classes": {
+    "m_tile": {
+      "background_color": "surface_1",
+      "border_radius": "3mm",
+      "while": [
+        {
+          "state": "checked",
+          "background_color": "surface_2",
+          "border_radius": "8mm",
+          "duration": 250
+        },
+        { "state": "pressed", "background_color": "surface_3" }
+      ]
+    },
+    "m_icobtn": {
+      "width": "9mm",
+      "height": "9mm",
+      "border_radius": "4.5mm",
+      "align": "center",
+      "justify": "center",
+      "background_color": "surface_3",
+      "while": [
+        {
+          "state": "checked",
+          "background_color": "surface_1",
+          "border_radius": "3mm",
+          "duration": 250
+        },
+        {
+          "state": "pressed",
+          "background_color": "outline",
+          "border_radius": "2mm",
+          "duration": 0
+        }
+      ]
+    }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "padding": 0 },
+    "children": [
+      {
+        "type": "col",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": "3mm",
+        "gap": "2mm",
+        "children": [
+          {
+            "type": "label",
+            "text": "Light: the tile is the dimmer",
+            "style": { "font": "title", "color": "fg" }
+          },
+          {
+            "type": "label",
+            "text": "A light-toned level rises from the bottom; drag anywhere, tap the icon to switch; corners soften when on.",
+            "style": { "font": "caption", "color": "fg" },
+            "width": "fill",
+            "max_lines": 2
+          },
+          {
+            "type": "row",
+            "gap": "4mm",
+            "children": [
+              {
+                "type": "col",
+                "gap": "1mm",
+                "children": [
+                  { "type": "label", "text": "Off", "style": { "font": "caption", "color": "fg" } },
+                  {
+                    "type": "col",
+                    "width": "33.4mm",
+                    "height": "28.8mm",
+                    "children": [
+                      {
+                        "type": "box",
+                        "id": "lva_lv",
+                        "class": "m_tile",
+                        "checked": { "$": "lva.on", "eq": 1 },
+                        "width": "fill",
+                        "height": "fill",
+                        "drag": {
+                          "y": {
+                            "set": "lva.lvl",
+                            "min": 1,
+                            "max": 100,
+                            "step": 1,
+                            "direction": "to_top",
+                            "travel": "24mm"
+                          },
+                          "mode": "relative",
+                          "pressed": "lva.held"
+                        },
+                        "on": { "drag_end": "lva.lvl" },
+                        "style": {
+                          "clip": true,
+                          "while": [
+                            { "$": "lva.held", "eq": 1, "border_radius": "5mm", "duration": 120 }
+                          ]
+                        },
+                        "children": [
+                          {
+                            "type": "polygon",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "points": [
+                              [0, 100],
+                              [0, { "expr": "100 - lva.lvl * lva.on" }],
+                              [100, { "expr": "100 - lva.lvl * lva.on" }],
+                              [100, 100]
+                            ],
+                            "style": { "fill_color": "light" }
+                          },
+                          {
+                            "type": "col",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "padding": "2mm",
+                            "gap": "0.5mm",
+                            "align": "start",
+                            "children": [
+                              {
+                                "type": "row",
+                                "id": "lva_pw",
+                                "class": "m_icobtn",
+                                "checked": { "$": "lva.on", "eq": 1 },
+                                "on": {
+                                  "tap": {
+                                    "set": { "lva.on": { "expr": "1 - lva.on" } },
+                                    "emit": "lva.toggle"
+                                  }
+                                },
+                                "children": [
+                                  {
+                                    "type": "image",
+                                    "src": "mdi:ceiling-light",
+                                    "alt": "ceiling-light",
+                                    "tint": "fg",
+                                    "style": { "while": [{ "state": "checked", "tint": "light" }] },
+                                    "checked": { "$": "lva.on", "eq": 1 }
+                                  }
+                                ]
+                              },
+                              { "type": "spacer" },
+                              {
+                                "type": "col",
+                                "gap": 0,
+                                "align": "start",
+                                "width": "hug",
+                                "style": {
+                                  "background_color": "surface_1",
+                                  "border_radius": "3mm",
+                                  "padding": "1.5mm"
+                                },
+                                "children": [
+                                  {
+                                    "type": "row",
+                                    "gap": "0.5mm",
+                                    "align": "end",
+                                    "hidden": { "$": "lva.on", "ne": 1 },
+                                    "children": [
+                                      {
+                                        "type": "label",
+                                        "text": { "$": "lva.lvl", "step": 1 },
+                                        "style": { "font": "numeral", "color": "fg" }
+                                      },
+                                      {
+                                        "type": "label",
+                                        "text": "%",
+                                        "style": { "font": "label", "color": "fg" }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "label",
+                                    "text": "Off",
+                                    "style": { "font": "title", "color": "fg" },
+                                    "hidden": { "$": "lva.on", "eq": 1 }
+                                  },
+                                  {
+                                    "type": "label",
+                                    "text": "Ceiling",
+                                    "style": { "font": "label", "color": "fg" }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "col",
+                "gap": "1mm",
+                "children": [
+                  {
+                    "type": "label",
+                    "text": "On 72 %",
+                    "style": { "font": "caption", "color": "fg" }
+                  },
+                  {
+                    "type": "col",
+                    "width": "33.4mm",
+                    "height": "28.8mm",
+                    "children": [
+                      {
+                        "type": "box",
+                        "id": "lvb_lv",
+                        "class": "m_tile",
+                        "checked": { "$": "lvb.on", "eq": 1 },
+                        "width": "fill",
+                        "height": "fill",
+                        "drag": {
+                          "y": {
+                            "set": "lvb.lvl",
+                            "min": 1,
+                            "max": 100,
+                            "step": 1,
+                            "direction": "to_top",
+                            "travel": "24mm"
+                          },
+                          "mode": "relative",
+                          "pressed": "lvb.held"
+                        },
+                        "on": { "drag_end": "lvb.lvl" },
+                        "style": {
+                          "clip": true,
+                          "while": [
+                            { "$": "lvb.held", "eq": 1, "border_radius": "5mm", "duration": 120 }
+                          ]
+                        },
+                        "children": [
+                          {
+                            "type": "polygon",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "points": [
+                              [0, 100],
+                              [0, { "expr": "100 - lvb.lvl * lvb.on" }],
+                              [100, { "expr": "100 - lvb.lvl * lvb.on" }],
+                              [100, 100]
+                            ],
+                            "style": { "fill_color": "light" }
+                          },
+                          {
+                            "type": "col",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "padding": "2mm",
+                            "gap": "0.5mm",
+                            "align": "start",
+                            "children": [
+                              {
+                                "type": "row",
+                                "id": "lvb_pw",
+                                "class": "m_icobtn",
+                                "checked": { "$": "lvb.on", "eq": 1 },
+                                "on": {
+                                  "tap": {
+                                    "set": { "lvb.on": { "expr": "1 - lvb.on" } },
+                                    "emit": "lvb.toggle"
+                                  }
+                                },
+                                "children": [
+                                  {
+                                    "type": "image",
+                                    "src": "mdi:ceiling-light",
+                                    "alt": "ceiling-light",
+                                    "tint": "fg",
+                                    "style": { "while": [{ "state": "checked", "tint": "light" }] },
+                                    "checked": { "$": "lvb.on", "eq": 1 }
+                                  }
+                                ]
+                              },
+                              { "type": "spacer" },
+                              {
+                                "type": "col",
+                                "gap": 0,
+                                "align": "start",
+                                "width": "hug",
+                                "style": {
+                                  "background_color": "surface_1",
+                                  "border_radius": "3mm",
+                                  "padding": "1.5mm"
+                                },
+                                "children": [
+                                  {
+                                    "type": "row",
+                                    "gap": "0.5mm",
+                                    "align": "end",
+                                    "hidden": { "$": "lvb.on", "ne": 1 },
+                                    "children": [
+                                      {
+                                        "type": "label",
+                                        "text": { "$": "lvb.lvl", "step": 1 },
+                                        "style": { "font": "numeral", "color": "fg" }
+                                      },
+                                      {
+                                        "type": "label",
+                                        "text": "%",
+                                        "style": { "font": "label", "color": "fg" }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "label",
+                                    "text": "Off",
+                                    "style": { "font": "title", "color": "fg" },
+                                    "hidden": { "$": "lvb.on", "eq": 1 }
+                                  },
+                                  {
+                                    "type": "label",
+                                    "text": "Ceiling",
+                                    "style": { "font": "label", "color": "fg" }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "col",
+                "gap": "1mm",
+                "children": [
+                  {
+                    "type": "label",
+                    "text": "Held at 35 %",
+                    "style": { "font": "caption", "color": "fg" }
+                  },
+                  {
+                    "type": "col",
+                    "width": "33.4mm",
+                    "height": "28.8mm",
+                    "children": [
+                      {
+                        "type": "box",
+                        "id": "lvc_lv",
+                        "class": "m_tile",
+                        "checked": { "$": "lvc.on", "eq": 1 },
+                        "width": "fill",
+                        "height": "fill",
+                        "drag": {
+                          "y": {
+                            "set": "lvc.lvl",
+                            "min": 1,
+                            "max": 100,
+                            "step": 1,
+                            "direction": "to_top",
+                            "travel": "24mm"
+                          },
+                          "mode": "relative",
+                          "pressed": "lvc.held"
+                        },
+                        "on": { "drag_end": "lvc.lvl" },
+                        "style": {
+                          "clip": true,
+                          "while": [
+                            { "$": "lvc.held", "eq": 1, "border_radius": "5mm", "duration": 120 }
+                          ]
+                        },
+                        "children": [
+                          {
+                            "type": "polygon",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "points": [
+                              [0, 100],
+                              [0, { "expr": "100 - lvc.lvl * lvc.on" }],
+                              [100, { "expr": "100 - lvc.lvl * lvc.on" }],
+                              [100, 100]
+                            ],
+                            "style": { "fill_color": "light" }
+                          },
+                          {
+                            "type": "col",
+                            "width": "100%",
+                            "height": "100%",
+                            "at": [50, 50],
+                            "padding": "2mm",
+                            "gap": "0.5mm",
+                            "align": "start",
+                            "children": [
+                              {
+                                "type": "row",
+                                "id": "lvc_pw",
+                                "class": "m_icobtn",
+                                "checked": { "$": "lvc.on", "eq": 1 },
+                                "on": {
+                                  "tap": {
+                                    "set": { "lvc.on": { "expr": "1 - lvc.on" } },
+                                    "emit": "lvc.toggle"
+                                  }
+                                },
+                                "children": [
+                                  {
+                                    "type": "image",
+                                    "src": "mdi:ceiling-light",
+                                    "alt": "ceiling-light",
+                                    "tint": "fg",
+                                    "style": { "while": [{ "state": "checked", "tint": "light" }] },
+                                    "checked": { "$": "lvc.on", "eq": 1 }
+                                  }
+                                ]
+                              },
+                              { "type": "spacer" },
+                              {
+                                "type": "col",
+                                "gap": 0,
+                                "align": "start",
+                                "width": "hug",
+                                "style": {
+                                  "background_color": "surface_1",
+                                  "border_radius": "3mm",
+                                  "padding": "1.5mm"
+                                },
+                                "children": [
+                                  {
+                                    "type": "row",
+                                    "gap": "0.5mm",
+                                    "align": "end",
+                                    "hidden": { "$": "lvc.on", "ne": 1 },
+                                    "children": [
+                                      {
+                                        "type": "label",
+                                        "text": { "$": "lvc.lvl", "step": 1 },
+                                        "style": { "font": "numeral", "color": "fg" }
+                                      },
+                                      {
+                                        "type": "label",
+                                        "text": "%",
+                                        "style": { "font": "label", "color": "fg" }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "label",
+                                    "text": "Off",
+                                    "style": { "font": "title", "color": "fg" },
+                                    "hidden": { "$": "lvc.on", "eq": 1 }
+                                  },
+                                  {
+                                    "type": "label",
+                                    "text": "Ceiling",
+                                    "style": { "font": "label", "color": "fg" }
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

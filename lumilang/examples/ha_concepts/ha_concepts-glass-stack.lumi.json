@@ -1,0 +1,210 @@
+{
+  "lumilang": 1,
+  "id": "hac_glass_stack",
+  "classes": {},
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "padding": 0 },
+    "children": [
+      {
+        "type": "box",
+        "id": "wall",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": 0,
+        "cache": true,
+        "style": {
+          "background_color": "accent_container",
+          "gradient_to": "bg",
+          "gradient_direction": "to_bottom"
+        },
+        "children": [
+          {
+            "type": "glow",
+            "id": "glow0",
+            "tint": "accent",
+            "width": "90%",
+            "height": "90%",
+            "at": [12, 15]
+          },
+          {
+            "type": "glow",
+            "id": "glow1",
+            "tint": "accent",
+            "width": "80%",
+            "height": "80%",
+            "at": [88, 30]
+          },
+          {
+            "type": "glow",
+            "id": "glow2",
+            "tint": "accent_container",
+            "width": "100%",
+            "height": "100%",
+            "at": [40, 100]
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": "3mm",
+        "gap": "2mm",
+        "children": [
+          {
+            "type": "label",
+            "text": "Weather: smart stack",
+            "style": { "font": "title", "color": "fg" }
+          },
+          {
+            "type": "label",
+            "text": "Weather and clock cards one vertical swipe apart; the scrollbar marks the stack.",
+            "style": { "font": "caption", "color": "fg" },
+            "width": "fill",
+            "max_lines": 2
+          },
+          {
+            "type": "row",
+            "gap": "4mm",
+            "children": [
+              {
+                "type": "col",
+                "gap": "1mm",
+                "children": [
+                  {
+                    "type": "label",
+                    "text": "Weather card",
+                    "style": { "font": "caption", "color": "fg" }
+                  },
+                  {
+                    "type": "col",
+                    "width": "33.4mm",
+                    "height": "28.8mm",
+                    "children": [
+                      {
+                        "type": "col",
+                        "id": "sta_st",
+                        "width": "fill",
+                        "height": "fill",
+                        "scroll": "y",
+                        "scroll_snap": "child",
+                        "gap": 0,
+                        "style": {
+                          "background_color": "surface_3",
+                          "background_opacity": 62,
+                          "gradient_to": "surface_1",
+                          "gradient_direction": "to_bottom",
+                          "border_radius": "5mm",
+                          "border_width": 1,
+                          "border_color": "outline",
+                          "padding": 0
+                        },
+                        "children": [
+                          {
+                            "type": "col",
+                            "width": "fill",
+                            "height": "100%",
+                            "gap": 0,
+                            "padding": "2mm",
+                            "children": [
+                              {
+                                "type": "row",
+                                "width": "fill",
+                                "align": "center",
+                                "children": [
+                                  {
+                                    "type": "label",
+                                    "text": "Garden",
+                                    "style": { "font": "label", "color": "fg" },
+                                    "width": "fill"
+                                  },
+                                  {
+                                    "type": "image",
+                                    "src": "mdi:weather-partly-cloudy",
+                                    "alt": "weather-partly-cloudy",
+                                    "tint": "light"
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "row",
+                                "gap": 0,
+                                "align": "start",
+                                "children": [
+                                  {
+                                    "type": "label",
+                                    "text": { "$": "sta.t", "step": 1 },
+                                    "style": { "font": "display", "color": "fg" }
+                                  },
+                                  {
+                                    "type": "label",
+                                    "text": "°",
+                                    "style": { "font": "title", "color": "fg" }
+                                  }
+                                ]
+                              },
+                              { "type": "spacer" },
+                              {
+                                "type": "label",
+                                "text": { "$": "sta.hl" },
+                                "style": { "font": "caption", "color": "fg" }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "col",
+                            "width": "fill",
+                            "height": "100%",
+                            "gap": 0,
+                            "padding": "2mm",
+                            "children": [
+                              {
+                                "type": "label",
+                                "text": "Tuesday 6",
+                                "style": { "font": "label", "color": "fg" }
+                              },
+                              {
+                                "type": "label",
+                                "text": { "$": "sta.time" },
+                                "style": { "font": "display", "color": "fg" }
+                              },
+                              { "type": "spacer" },
+                              {
+                                "type": "label",
+                                "text": "Bins out 19:00",
+                                "style": { "font": "caption", "color": "fg" }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "components": {
+    "glow": {
+      "params": { "tint": null },
+      "root": {
+        "type": "image",
+        "src": {
+          "data": "GQ4AAEAAQABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBAgMEBAQEBAQDAgEBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgMFBggJCwsMDAsLCQgGBQMCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACBAYJDA4RExUWFhYWFRMRDgwJBgQCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEBwoOEhYZHB8hIyMjIyEfHBkWEg4KBwQBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIFCQ4TGB0iJiouMDIzMzIwLiomIh0YEw4JBQIAAAAAAAAAAAAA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AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+        },
+        "alt": "glow",
+        "fit": "fill",
+        "tint": { "param": "tint" }
+      }
+    }
+  }
+}

@@ -1,0 +1,224 @@
+{
+  "lumilang": 1,
+  "id": "hac_glass_energy",
+  "classes": {},
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "padding": 0 },
+    "children": [
+      {
+        "type": "box",
+        "id": "wall",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": 0,
+        "cache": true,
+        "style": {
+          "background_color": "accent_container",
+          "gradient_to": "bg",
+          "gradient_direction": "to_bottom"
+        },
+        "children": [
+          {
+            "type": "glow",
+            "id": "glow0",
+            "tint": "accent",
+            "width": "90%",
+            "height": "90%",
+            "at": [12, 15]
+          },
+          {
+            "type": "glow",
+            "id": "glow1",
+            "tint": "accent",
+            "width": "80%",
+            "height": "80%",
+            "at": [88, 30]
+          },
+          {
+            "type": "glow",
+            "id": "glow2",
+            "tint": "accent_container",
+            "width": "100%",
+            "height": "100%",
+            "at": [40, 100]
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": "3mm",
+        "gap": "2mm",
+        "children": [
+          {
+            "type": "label",
+            "text": "Energy: numerals + rings",
+            "style": { "font": "title", "color": "fg" }
+          },
+          {
+            "type": "label",
+            "text": "Big numerals, three rings: sun, battery, grid share.",
+            "style": { "font": "caption", "color": "fg" },
+            "width": "fill",
+            "max_lines": 2
+          },
+          {
+            "type": "row",
+            "gap": "4mm",
+            "children": [
+              {
+                "type": "col",
+                "gap": "1mm",
+                "children": [
+                  { "type": "label", "text": "Now", "style": { "font": "caption", "color": "fg" } },
+                  {
+                    "type": "col",
+                    "width": "68.8mm",
+                    "height": "13.4mm",
+                    "children": [
+                      {
+                        "type": "row",
+                        "width": "fill",
+                        "height": "fill",
+                        "gap": "2mm",
+                        "align": "center",
+                        "children": [
+                          {
+                            "type": "col",
+                            "width": "fill",
+                            "gap": 0,
+                            "align": "start",
+                            "children": [
+                              {
+                                "type": "row",
+                                "gap": "0.5mm",
+                                "align": "end",
+                                "children": [
+                                  {
+                                    "type": "label",
+                                    "text": { "$": "rga.use", "step": 0.1 },
+                                    "style": { "font": "display", "color": "fg" }
+                                  },
+                                  {
+                                    "type": "label",
+                                    "text": "kW",
+                                    "style": { "font": "title", "color": "fg" }
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "label",
+                                "text": "Home now",
+                                "style": { "font": "caption", "color": "fg" }
+                              }
+                            ]
+                          },
+                          {
+                            "type": "arc",
+                            "width": "9.5mm",
+                            "height": "9.5mm",
+                            "value": { "$": "rga.pv_p", "min": 0, "max": 100 },
+                            "style": {
+                              "arc_width": "1.2mm",
+                              "arc_color": "light",
+                              "track_color": "surface_1",
+                              "from": 270,
+                              "to": 270,
+                              "arc_knob": false
+                            },
+                            "children": [
+                              {
+                                "type": "image",
+                                "src": "mdi:solar-power",
+                                "alt": "solar-power",
+                                "tint": "light"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "arc",
+                            "width": "9.5mm",
+                            "height": "9.5mm",
+                            "value": { "$": "rga.bat_p", "min": 0, "max": 100 },
+                            "style": {
+                              "arc_width": "1.2mm",
+                              "arc_color": "grass",
+                              "track_color": "surface_1",
+                              "from": 270,
+                              "to": 270,
+                              "arc_knob": false
+                            },
+                            "children": [
+                              {
+                                "type": "image",
+                                "src": "mdi:home-battery",
+                                "alt": "home-battery",
+                                "tint": "grass"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "arc",
+                            "width": "9.5mm",
+                            "height": "9.5mm",
+                            "value": { "$": "rga.grid_p", "min": 0, "max": 100 },
+                            "style": {
+                              "arc_width": "1.2mm",
+                              "arc_color": "cool",
+                              "track_color": "surface_1",
+                              "from": 270,
+                              "to": 270,
+                              "arc_knob": false
+                            },
+                            "children": [
+                              {
+                                "type": "image",
+                                "src": "mdi:transmission-tower",
+                                "alt": "transmission-tower",
+                                "tint": "cool"
+                              }
+                            ]
+                          }
+                        ],
+                        "style": {
+                          "background_color": "surface_3",
+                          "background_opacity": 62,
+                          "gradient_to": "surface_1",
+                          "gradient_direction": "to_bottom",
+                          "border_radius": "5mm",
+                          "border_width": 1,
+                          "border_color": "outline",
+                          "padding": "2mm"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "components": {
+    "glow": {
+      "params": { "tint": null },
+      "root": {
+        "type": "image",
+        "src": {
+          "data": "GQ4AAEAAQABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBAgMEBAQEBAQDAgEBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgMFBggJCwsMDAsLCQgGBQMCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACBAYJDA4RExUWFhYWFRMRDgwJBgQCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEBwoOEhYZHB8hIyMjIyEfHBkWEg4KBwQBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIFCQ4TGB0iJiouMDIzMzIwLiomIh0YEw4JBQIAAAAAAAAAAAAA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AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+        },
+        "alt": "glow",
+        "fit": "fill",
+        "tint": { "param": "tint" }
+      }
+    }
+  }
+}

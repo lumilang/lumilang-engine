@@ -1,0 +1,714 @@
+{
+  "lumilang": 1,
+  "id": "hac_material_media",
+  "classes": {
+    "m_card": {
+      "background_color": "surface_1",
+      "border_radius": "6mm",
+      "padding": "2mm",
+      "align": "start"
+    },
+    "m_fab": {
+      "background_color": "accent",
+      "color": "on_accent",
+      "border_radius": "4.75mm",
+      "align": "center",
+      "justify": "center",
+      "while": [
+        { "state": "checked", "border_radius": "3mm", "duration": 250 },
+        {
+          "state": "pressed",
+          "background_color": "accent_container",
+          "border_radius": "2mm",
+          "duration": 0
+        }
+      ]
+    },
+    "m_tonal": {
+      "background_color": "surface_3",
+      "border_radius": "4.5mm",
+      "align": "center",
+      "justify": "center",
+      "while": [
+        {
+          "state": "pressed",
+          "background_color": "outline",
+          "border_radius": "2.5mm",
+          "duration": 0
+        }
+      ]
+    }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "padding": 0 },
+    "children": [
+      {
+        "type": "col",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "padding": "3mm",
+        "gap": "2mm",
+        "children": [
+          {
+            "type": "label",
+            "text": "Media: expressive player",
+            "style": { "font": "title", "color": "fg" }
+          },
+          {
+            "type": "label",
+            "text": "Title large, artist small; the play FAB is round while paused and squares off while playing; tonal volume level.",
+            "style": { "font": "caption", "color": "fg" },
+            "width": "fill",
+            "max_lines": 2
+          },
+          {
+            "type": "row",
+            "gap": "4mm",
+            "children": [
+              {
+                "type": "col",
+                "gap": "1mm",
+                "children": [
+                  {
+                    "type": "label",
+                    "text": "Playing",
+                    "style": { "font": "caption", "color": "fg" }
+                  },
+                  {
+                    "type": "col",
+                    "width": "68.8mm",
+                    "height": "28.8mm",
+                    "children": [
+                      {
+                        "type": "col",
+                        "width": "fill",
+                        "height": "fill",
+                        "class": "m_card",
+                        "gap": "1.5mm",
+                        "style": { "padding": "1.5mm" },
+                        "children": [
+                          {
+                            "type": "row",
+                            "width": "fill",
+                            "gap": "2mm",
+                            "children": [
+                              {
+                                "type": "image",
+                                "src": {
+                                  "data": "GRIAAGAAYADAAAAAy/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7q/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzi+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTr/6v/q/+r/6v/q/+LNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssy6/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/4syyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+LMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMuv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/izLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+DMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMOv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/gzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+DMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+DMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzD7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/7swuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/uy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy6r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+7Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy6r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+7Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy6zLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMsq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/7MssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMsq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/7MssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMsq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/7MssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/syyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/syqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/qyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/qyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/qyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/qyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/oyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/oyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/oyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/oyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyabZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/m2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/5tmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/5tkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2Sr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+bZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2Sr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+TZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/k2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/k2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNiq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/5Nik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2Kr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+TYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/i2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/4tgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2Cr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+LYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/i2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CDXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXqv/q/+r/6v/g16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXqHGA16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16hxiHGIcYDXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16qhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGIcYhxiHGIcYhxiHGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiHGIcYhxiHGIcYhxiHGIcYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoY7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtcYcY7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1xhxiHGIcYhxiHGIcYhxiHGIcYhxjtce1x7XHtce1x7XHtce1x7XHtce1x7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7WmHGIcYhxiHGO1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7WmHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGO1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7WmHGIcYhxiHGIcY7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1phxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcY7Wntae1p7Wntae1p7Wntae1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1phxiHGIcYhxiHGIcYhxiHGM1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNaYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxjNac1pzWnNac1pzWnNac1pyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIIcYhxiHGIcYhxiHGIcYhxiHGIcYyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyCHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyCHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxjLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsghxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxjLIMsgyyDLIMsgzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGM1hzWHNYc1hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiuYa5hrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGK5ZDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwphxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGAwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwphxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxgMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGI5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiOUY5RjlGOUY5RjlGOUY5RjlGOUY5RhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGI5RjlGOUY5RjlGOUY5RjlGOUYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYblFuUW5RblFuUW5RblFuUW5RblFuUW5RblFuUW5RblGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYblFuUW5RblFuUW5RblGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYLTEtMS0xLTEtMS0xLTEtMS0xLTEtMS0xLTEtMS0xhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGC0xLTEtMYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYLTEtMS0xLTEtMS0xLTEtMS0xLTEtMS0xLTEtMYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYLTGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYbkluSW5JbkluSW5JbkluSW5JbkluSW5JbkluSYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYbkluSW5JbkluSW5JbkluSW5JbkluSW5JbkmHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYTkFOQU5BTkFOQU5BTkFOQU5BTkFOQU5BhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYTkFOQU5BTkFOQU5BTkFOQU5BTkFOQYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYbzlvOW85bzlvOW85bzlvOW85bzmHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYbzlvOW85bzlvOW85bzlvOW85hxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYLjkuOS45LjkuOS45LjkuOYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYLjkuOS45LjkuOS45LjmHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYLjkuOS45LjkuOS45LjmHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYLjEuMS4xLjEuMS4xhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYkEGQQZBBkEGQQYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYkEGQQZBBkEGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYDjEOMQ4xhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYDikOKYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcY7yiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcY"
+                                },
+                                "alt": "album art",
+                                "width": 96,
+                                "height": 96,
+                                "radius": "3mm"
+                              },
+                              {
+                                "type": "col",
+                                "width": "fill",
+                                "gap": 0,
+                                "children": [
+                                  {
+                                    "type": "label",
+                                    "text": { "$": "pla.title" },
+                                    "style": { "font": "title", "color": "fg" },
+                                    "width": "fill"
+                                  },
+                                  {
+                                    "type": "label",
+                                    "text": { "$": "pla.artist" },
+                                    "style": { "font": "label", "color": "fg" },
+                                    "width": "fill"
+                                  },
+                                  { "type": "spacer" },
+                                  {
+                                    "type": "box",
+                                    "width": "fill",
+                                    "height": "1.2mm",
+                                    "style": {
+                                      "background_color": "surface_3",
+                                      "border_radius": "0.6mm"
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "box",
+                                        "height": "100%",
+                                        "width": { "expr": "pla.pos * 1%" },
+                                        "at": { "x": { "expr": "pla.pos / 2" }, "y": 50 },
+                                        "style": {
+                                          "background_color": "accent",
+                                          "border_radius": "0.6mm"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          { "type": "spacer" },
+                          {
+                            "type": "row",
+                            "width": "fill",
+                            "gap": "2mm",
+                            "align": "center",
+                            "children": [
+                              {
+                                "type": "row",
+                                "id": "pla_prev",
+                                "class": "m_tonal",
+                                "width": "9mm",
+                                "height": "9mm",
+                                "on": { "tap": { "emit": "pla.prev" } },
+                                "children": [
+                                  {
+                                    "type": "image",
+                                    "src": "mdi:skip-previous",
+                                    "alt": "skip-previous",
+                                    "tint": "fg"
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "row",
+                                "id": "pla_play",
+                                "class": "m_fab",
+                                "width": "13mm",
+                                "height": "9.5mm",
+                                "checked": { "$": "pla.playing", "eq": 1 },
+                                "on": {
+                                  "tap": {
+                                    "set": { "pla.playing": { "expr": "1 - pla.playing" } },
+                                    "emit": "pla.play_pause"
+                                  }
+                                },
+                                "children": [
+                                  {
+                                    "type": "image",
+                                    "src": { "$": "pla.pp" },
+                                    "alt": "play or pause",
+                                    "tint": "on_accent"
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "row",
+                                "id": "pla_next",
+                                "class": "m_tonal",
+                                "width": "9mm",
+                                "height": "9mm",
+                                "on": { "tap": { "emit": "pla.next" } },
+                                "children": [
+                                  {
+                                    "type": "image",
+                                    "src": "mdi:skip-next",
+                                    "alt": "skip-next",
+                                    "tint": "fg"
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "box",
+                                "id": "pla_vol",
+                                "width": "fill",
+                                "height": "9mm",
+                                "style": {
+                                  "background_color": "surface_3",
+                                  "border_radius": "3mm",
+                                  "clip": true,
+                                  "while": [
+                                    { "$": "pla.vheld", "eq": 1, "border_radius": "1.5mm" }
+                                  ]
+                                },
+                                "drag": {
+                                  "x": { "set": "pla.vol", "min": 0, "max": 100, "step": 1 },
+                                  "pressed": "pla.vheld"
+                                },
+                                "on": { "drag_end": "pla.vol" },
+                                "children": [
+                                  {
+                                    "type": "polygon",
+                                    "width": "100%",
+                                    "height": "100%",
+                                    "at": [50, 50],
+                                    "points": [
+                                      [0, 0],
+                                      [{ "expr": "pla.vol" }, 0],
+                                      [{ "expr": "pla.vol" }, 100],
+                                      [0, 100]
+                                    ],
+                                    "style": { "fill_color": "accent_container" }
+                                  },
+                                  {
+                                    "type": "row",
+                                    "width": "100%",
+                                    "height": "100%",
+                                    "at": [50, 50],
+                                    "padding": "1.5mm",
+                                    "gap": "1mm",
+                                    "align": "center",
+                                    "children": [
+                                      {
+                                        "type": "image",
+                                        "src": "mdi:volume-medium",
+                                        "alt": "volume-medium",
+                                        "tint": "on_accent_container"
+                                      },
+                                      { "type": "spacer" },
+                                      {
+                                        "type": "label",
+                                        "text": { "$": "pla.vol", "step": 1 },
+                                        "style": {
+                                          "font": "label",
+                                          "color": "on_accent_container"
+                                        },
+                                        "hidden": { "$": "pla.vheld", "ne": 1 }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "col",
+                "gap": "1mm",
+                "children": [
+                  {
+                    "type": "label",
+                    "text": "Paused",
+                    "style": { "font": "caption", "color": "fg" }
+                  },
+                  {
+                    "type": "col",
+                    "width": "68.8mm",
+                    "height": "28.8mm",
+                    "children": [
+                      {
+                        "type": "col",
+                        "width": "fill",
+                        "height": "fill",
+                        "class": "m_card",
+                        "gap": "1.5mm",
+                        "style": { "padding": "1.5mm" },
+                        "children": [
+                          {
+                            "type": "row",
+                            "width": "fill",
+                            "gap": "2mm",
+                            "children": [
+                              {
+                                "type": "image",
+                                "src": {
+                                  "data": "GRIAAGAAYADAAAAAy/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7q/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzi+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTr/6v/q/+r/6v/q/+LNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssy6/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/4syyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+LMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMuv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/izLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+DMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMOv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/gzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+DMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+DMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzD7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/7swuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/uy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy6r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+7Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy6r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+7Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy6zLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMsq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/7MssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMsq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/7MssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMsq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/7MssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/syyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/syqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/qyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/qyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/qyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/qyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/oyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/oyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/oyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/oyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyabZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/m2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/5tmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/5tkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2Sr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+bZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2Sr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+TZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/k2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/k2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNiq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/5Nik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2Kr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+TYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/i2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/4tgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2Cr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+LYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/i2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CDXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXqv/q/+r/6v/g16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXqHGA16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16hxiHGIcYDXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16qhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGIcYhxiHGIcYhxiHGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiHGIcYhxiHGIcYhxiHGIcYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoY7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtcYcY7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1xhxiHGIcYhxiHGIcYhxiHGIcYhxjtce1x7XHtce1x7XHtce1x7XHtce1x7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7WmHGIcYhxiHGO1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7WmHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGO1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7WmHGIcYhxiHGIcY7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1phxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcY7Wntae1p7Wntae1p7Wntae1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1phxiHGIcYhxiHGIcYhxiHGM1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNaYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxjNac1pzWnNac1pzWnNac1pyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIIcYhxiHGIcYhxiHGIcYhxiHGIcYyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyCHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyCHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxjLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsghxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxjLIMsgyyDLIMsgzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGM1hzWHNYc1hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiuYa5hrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGK5ZDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwphxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGAwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwphxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxgMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGI5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiOUY5RjlGOUY5RjlGOUY5RjlGOUY5RhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGI5RjlGOUY5RjlGOUY5RjlGOUYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYblFuUW5RblFuUW5RblFuUW5RblFuUW5RblFuUW5RblGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYblFuUW5RblFuUW5RblGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYLTEtMS0xLTEtMS0xLTEtMS0xLTEtMS0xLTEtMS0xhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGC0xLTEtMYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYLTEtMS0xLTEtMS0xLTEtMS0xLTEtMS0xLTEtMYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYLTGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYbkluSW5JbkluSW5JbkluSW5JbkluSW5JbkluSYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYbkluSW5JbkluSW5JbkluSW5JbkluSW5JbkmHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYTkFOQU5BTkFOQU5BTkFOQU5BTkFOQU5BhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYTkFOQU5BTkFOQU5BTkFOQU5BTkFOQYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYbzlvOW85bzlvOW85bzlvOW85bzmHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYbzlvOW85bzlvOW85bzlvOW85hxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYLjkuOS45LjkuOS45LjkuOYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYLjkuOS45LjkuOS45LjmHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYLjkuOS45LjkuOS45LjmHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYLjEuMS4xLjEuMS4xhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYkEGQQZBBkEGQQYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYkEGQQZBBkEGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYDjEOMQ4xhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYDikOKYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcY7yiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcY"
+                                },
+                                "alt": "album art",
+                                "width": 96,
+                                "height": 96,
+                                "radius": "3mm"
+                              },
+                              {
+                                "type": "col",
+                                "width": "fill",
+                                "gap": 0,
+                                "children": [
+                                  {
+                                    "type": "label",
+                                    "text": { "$": "plb.title" },
+                                    "style": { "font": "title", "color": "fg" },
+                                    "width": "fill"
+                                  },
+                                  {
+                                    "type": "label",
+                                    "text": { "$": "plb.artist" },
+                                    "style": { "font": "label", "color": "fg" },
+                                    "width": "fill"
+                                  },
+                                  { "type": "spacer" },
+                                  {
+                                    "type": "box",
+                                    "width": "fill",
+                                    "height": "1.2mm",
+                                    "style": {
+                                      "background_color": "surface_3",
+                                      "border_radius": "0.6mm"
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "box",
+                                        "height": "100%",
+                                        "width": { "expr": "plb.pos * 1%" },
+                                        "at": { "x": { "expr": "plb.pos / 2" }, "y": 50 },
+                                        "style": {
+                                          "background_color": "accent",
+                                          "border_radius": "0.6mm"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          { "type": "spacer" },
+                          {
+                            "type": "row",
+                            "width": "fill",
+                            "gap": "2mm",
+                            "align": "center",
+                            "children": [
+                              {
+                                "type": "row",
+                                "id": "plb_prev",
+                                "class": "m_tonal",
+                                "width": "9mm",
+                                "height": "9mm",
+                                "on": { "tap": { "emit": "plb.prev" } },
+                                "children": [
+                                  {
+                                    "type": "image",
+                                    "src": "mdi:skip-previous",
+                                    "alt": "skip-previous",
+                                    "tint": "fg"
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "row",
+                                "id": "plb_play",
+                                "class": "m_fab",
+                                "width": "13mm",
+                                "height": "9.5mm",
+                                "checked": { "$": "plb.playing", "eq": 1 },
+                                "on": {
+                                  "tap": {
+                                    "set": { "plb.playing": { "expr": "1 - plb.playing" } },
+                                    "emit": "plb.play_pause"
+                                  }
+                                },
+                                "children": [
+                                  {
+                                    "type": "image",
+                                    "src": { "$": "plb.pp" },
+                                    "alt": "play or pause",
+                                    "tint": "on_accent"
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "row",
+                                "id": "plb_next",
+                                "class": "m_tonal",
+                                "width": "9mm",
+                                "height": "9mm",
+                                "on": { "tap": { "emit": "plb.next" } },
+                                "children": [
+                                  {
+                                    "type": "image",
+                                    "src": "mdi:skip-next",
+                                    "alt": "skip-next",
+                                    "tint": "fg"
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "box",
+                                "id": "plb_vol",
+                                "width": "fill",
+                                "height": "9mm",
+                                "style": {
+                                  "background_color": "surface_3",
+                                  "border_radius": "3mm",
+                                  "clip": true,
+                                  "while": [
+                                    { "$": "plb.vheld", "eq": 1, "border_radius": "1.5mm" }
+                                  ]
+                                },
+                                "drag": {
+                                  "x": { "set": "plb.vol", "min": 0, "max": 100, "step": 1 },
+                                  "pressed": "plb.vheld"
+                                },
+                                "on": { "drag_end": "plb.vol" },
+                                "children": [
+                                  {
+                                    "type": "polygon",
+                                    "width": "100%",
+                                    "height": "100%",
+                                    "at": [50, 50],
+                                    "points": [
+                                      [0, 0],
+                                      [{ "expr": "plb.vol" }, 0],
+                                      [{ "expr": "plb.vol" }, 100],
+                                      [0, 100]
+                                    ],
+                                    "style": { "fill_color": "accent_container" }
+                                  },
+                                  {
+                                    "type": "row",
+                                    "width": "100%",
+                                    "height": "100%",
+                                    "at": [50, 50],
+                                    "padding": "1.5mm",
+                                    "gap": "1mm",
+                                    "align": "center",
+                                    "children": [
+                                      {
+                                        "type": "image",
+                                        "src": "mdi:volume-medium",
+                                        "alt": "volume-medium",
+                                        "tint": "on_accent_container"
+                                      },
+                                      { "type": "spacer" },
+                                      {
+                                        "type": "label",
+                                        "text": { "$": "plb.vol", "step": 1 },
+                                        "style": {
+                                          "font": "label",
+                                          "color": "on_accent_container"
+                                        },
+                                        "hidden": { "$": "plb.vheld", "ne": 1 }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "row",
+            "gap": "4mm",
+            "children": [
+              {
+                "type": "col",
+                "gap": "1mm",
+                "children": [
+                  {
+                    "type": "label",
+                    "text": "Volume held",
+                    "style": { "font": "caption", "color": "fg" }
+                  },
+                  {
+                    "type": "col",
+                    "width": "68.8mm",
+                    "height": "28.8mm",
+                    "children": [
+                      {
+                        "type": "col",
+                        "width": "fill",
+                        "height": "fill",
+                        "class": "m_card",
+                        "gap": "1.5mm",
+                        "style": { "padding": "1.5mm" },
+                        "children": [
+                          {
+                            "type": "row",
+                            "width": "fill",
+                            "gap": "2mm",
+                            "children": [
+                              {
+                                "type": "image",
+                                "src": {
+                                  "data": "GRIAAGAAYADAAAAAy/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7y/vL+8v7q/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzq/Or86vzi+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+uL64vri+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vji+OL44vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja+Nr42vja9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vba9tr22vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9tL20vbS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTS9NL00vTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTr/6v/q/+r/6v/q/+LNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLNMs0yzTLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssy6/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/4syyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+LMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMuv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/izLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+DMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMsMywzLDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMOv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/gzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+DMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+DMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzDDMMMwwzD7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/7swuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7MLswuzC7Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/uy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy6r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+7Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy6r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+7Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy67Lrsuuy6zLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMsq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/7MssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMsq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/7MssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMsq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/7MssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/syyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzLLMssyyzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/syqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqzKrMqsyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/qyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/qyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/qyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKqsqqyqrKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/qyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyirKKsoqyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/oyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/oyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijKKMooyijJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/oyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/oyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyajJqMmoyabZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/m2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/5tmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZptmm2abZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/5tkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2Sr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+bZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2SbZJtkm2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2Sr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+TZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/k2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STZJNkk2STYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYqv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/k2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNiq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/5Nik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2Kr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+TYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KTYpNik2KLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/i2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgq/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/4tgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2Cr/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+LYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYKv/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/i2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CLYItgi2CDXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16r/6v/q/+r/6v/q/+r/6v/q/+r/6v/q/+DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXqv/q/+r/6v/g16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXqHGA16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16hxiHGIcYDXoNeg16DXoNeg16DXoNeg16DXoNeg16DXoNeg16qhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGIcYhxiHGIcYhxiHGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoYqhiHGIcYhxiHGIcYhxiHGIcYqhiqGKoYqhiqGKoYqhiqGKoYqhiqGKoY7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtcYcY7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1x7XHtce1xhxiHGIcYhxiHGIcYhxiHGIcYhxjtce1x7XHtce1x7XHtce1x7XHtce1x7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7WmHGIcYhxiHGO1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7WmHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGO1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7WmHGIcYhxiHGIcY7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1p7Wntae1phxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcY7Wntae1p7Wntae1p7Wntae1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1phxiHGIcYhxiHGIcYhxiHGM1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNac1pzWnNaYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxjNac1pzWnNac1pzWnNac1pyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIIcYhxiHGIcYhxiHGIcYhxiHGIcYyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyCHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyCHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxjLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsgyyDLIMsghxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxjLIMsgyyDLIMsgzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYc1hzWHNYYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGM1hzWHNYc1hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYa5hrmGuYYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiuYa5hrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmuWa5ZrlmHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGK5ZDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwphxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGAwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwphxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxgMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKQwpDCkMKYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGI5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiOUY5RjlGOUY5RjlGOUY5RjlGOUY5RhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUY5RjlGOUYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGI5RjlGOUY5RjlGOUY5RjlGOUYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYblFuUW5RblFuUW5RblFuUW5RblFuUW5RblFuUW5RblGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYblFuUW5RblFuUW5RblGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYLTEtMS0xLTEtMS0xLTEtMS0xLTEtMS0xLTEtMS0xhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGC0xLTEtMYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYLTEtMS0xLTEtMS0xLTEtMS0xLTEtMS0xLTEtMYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYLTGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYbkluSW5JbkluSW5JbkluSW5JbkluSW5JbkluSYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYbkluSW5JbkluSW5JbkluSW5JbkluSW5JbkmHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYTkFOQU5BTkFOQU5BTkFOQU5BTkFOQU5BhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYTkFOQU5BTkFOQU5BTkFOQU5BTkFOQYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYbzlvOW85bzlvOW85bzlvOW85bzmHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYbzlvOW85bzlvOW85bzlvOW85hxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYLjkuOS45LjkuOS45LjkuOYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYLjkuOS45LjkuOS45LjmHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYLjkuOS45LjkuOS45LjmHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYLjEuMS4xLjEuMS4xhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYkEGQQZBBkEGQQYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYkEGQQZBBkEGHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYDjEOMQ4xhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYDikOKYcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcY7yiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcYhxiHGIcY"
+                                },
+                                "alt": "album art",
+                                "width": 96,
+                                "height": 96,
+                                "radius": "3mm"
+                              },
+                              {
+                                "type": "col",
+                                "width": "fill",
+                                "gap": 0,
+                                "children": [
+                                  {
+                                    "type": "label",
+                                    "text": { "$": "plc.title" },
+                                    "style": { "font": "title", "color": "fg" },
+                                    "width": "fill"
+                                  },
+                                  {
+                                    "type": "label",
+                                    "text": { "$": "plc.artist" },
+                                    "style": { "font": "label", "color": "fg" },
+                                    "width": "fill"
+                                  },
+                                  { "type": "spacer" },
+                                  {
+                                    "type": "box",
+                                    "width": "fill",
+                                    "height": "1.2mm",
+                                    "style": {
+                                      "background_color": "surface_3",
+                                      "border_radius": "0.6mm"
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "box",
+                                        "height": "100%",
+                                        "width": { "expr": "plc.pos * 1%" },
+                                        "at": { "x": { "expr": "plc.pos / 2" }, "y": 50 },
+                                        "style": {
+                                          "background_color": "accent",
+                                          "border_radius": "0.6mm"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          { "type": "spacer" },
+                          {
+                            "type": "row",
+                            "width": "fill",
+                            "gap": "2mm",
+                            "align": "center",
+                            "children": [
+                              {
+                                "type": "row",
+                                "id": "plc_prev",
+                                "class": "m_tonal",
+                                "width": "9mm",
+                                "height": "9mm",
+                                "on": { "tap": { "emit": "plc.prev" } },
+                                "children": [
+                                  {
+                                    "type": "image",
+                                    "src": "mdi:skip-previous",
+                                    "alt": "skip-previous",
+                                    "tint": "fg"
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "row",
+                                "id": "plc_play",
+                                "class": "m_fab",
+                                "width": "13mm",
+                                "height": "9.5mm",
+                                "checked": { "$": "plc.playing", "eq": 1 },
+                                "on": {
+                                  "tap": {
+                                    "set": { "plc.playing": { "expr": "1 - plc.playing" } },
+                                    "emit": "plc.play_pause"
+                                  }
+                                },
+                                "children": [
+                                  {
+                                    "type": "image",
+                                    "src": { "$": "plc.pp" },
+                                    "alt": "play or pause",
+                                    "tint": "on_accent"
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "row",
+                                "id": "plc_next",
+                                "class": "m_tonal",
+                                "width": "9mm",
+                                "height": "9mm",
+                                "on": { "tap": { "emit": "plc.next" } },
+                                "children": [
+                                  {
+                                    "type": "image",
+                                    "src": "mdi:skip-next",
+                                    "alt": "skip-next",
+                                    "tint": "fg"
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "box",
+                                "id": "plc_vol",
+                                "width": "fill",
+                                "height": "9mm",
+                                "style": {
+                                  "background_color": "surface_3",
+                                  "border_radius": "3mm",
+                                  "clip": true,
+                                  "while": [
+                                    { "$": "plc.vheld", "eq": 1, "border_radius": "1.5mm" }
+                                  ]
+                                },
+                                "drag": {
+                                  "x": { "set": "plc.vol", "min": 0, "max": 100, "step": 1 },
+                                  "pressed": "plc.vheld"
+                                },
+                                "on": { "drag_end": "plc.vol" },
+                                "children": [
+                                  {
+                                    "type": "polygon",
+                                    "width": "100%",
+                                    "height": "100%",
+                                    "at": [50, 50],
+                                    "points": [
+                                      [0, 0],
+                                      [{ "expr": "plc.vol" }, 0],
+                                      [{ "expr": "plc.vol" }, 100],
+                                      [0, 100]
+                                    ],
+                                    "style": { "fill_color": "accent_container" }
+                                  },
+                                  {
+                                    "type": "row",
+                                    "width": "100%",
+                                    "height": "100%",
+                                    "at": [50, 50],
+                                    "padding": "1.5mm",
+                                    "gap": "1mm",
+                                    "align": "center",
+                                    "children": [
+                                      {
+                                        "type": "image",
+                                        "src": "mdi:volume-medium",
+                                        "alt": "volume-medium",
+                                        "tint": "on_accent_container"
+                                      },
+                                      { "type": "spacer" },
+                                      {
+                                        "type": "label",
+                                        "text": { "$": "plc.vol", "step": 1 },
+                                        "style": {
+                                          "font": "label",
+                                          "color": "on_accent_container"
+                                        },
+                                        "hidden": { "$": "plc.vheld", "ne": 1 }
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
