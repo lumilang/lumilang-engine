@@ -222,6 +222,10 @@ RENDERER = [
     "panel/main/lumilang_dump.h",
     "panel/main/theme/lumilang_fonts.h",
     "panel/main/theme/lumilang_fonts.c",
+    # LVGL's draw-sw RGB565 loops on the esp32s3's vector unit, which lumilang's spans call too (UI-95): below the
+    # renderer's drawing, through LVGL's own LV_DRAW_SW_ASM_CUSTOM hooks.
+    "panel/main/lvhook/lv_blend_pie.c",
+    "panel/main/lvhook/lv_blend_pie.h",
     # --density 2's LVGL theme (lumilang.h's LUMILANG_DENSITY): lumilang_fonts.c's
     # class, the same widgets' looks at twice the pixels. Host and wasm only.
     "plugin/host/render/hidpi/density_theme.h",
@@ -400,6 +404,8 @@ BENCHMARK = [
     "panel/test/test_epd_frame.c",
     # LVGL's own invalidation and refresh are what it counts (UI-92).
     "plugin/host/render/host_inval.inc",
+    # LVGL's own RGB565 blend loops are what it compares the vector ones against (UI-95).
+    "panel/test/blend_pie/main/test_blend_pie.c",
 ]
 
 # --- the ratchet -----------------------------------------------------------

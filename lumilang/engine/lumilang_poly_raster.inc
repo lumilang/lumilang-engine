@@ -236,10 +236,22 @@ static inline uint16_t rast_mix565(uint16_t fg, uint16_t bg, lv_opa_t a)
 
 typedef uint32_t __attribute__((may_alias)) rast_u32_t;
 
+/* An esp32s3 mixes a span 8 pixels a step (lvhook/lv_blend_pie.c) where that pays; an edge's short span, never. */
+static inline __attribute__((always_inline)) bool rast_pie(uint16_t *p, int32_t n, uint16_t c, lv_opa_t a, bool swap)
+{
+#if CONFIG_IDF_TARGET_ESP32S3
+    return n >= 16 && (a < LV_OPA_MAX || n >= 64) && !swap && lv_blend_pie_row(p, n, c, a);
+#else
+    (void) p; (void) n; (void) c; (void) a; (void) swap;
+    return false;
+#endif
+}
+
 /* @cost O(w) per span; w <= 800 px */
 static void rast_span_565(uint8_t *row, int32_t n, uint16_t c, lv_opa_t a, bool swap)
 {
     uint16_t *p = (uint16_t *) row;
+    if (rast_pie(p, n, c, a, swap)) return;
     if (a >= LV_OPA_MAX) {
         uint16_t cs = swap ? (uint16_t) ((c >> 8) | (c << 8)) : c;
         if (n > 0 && ((uintptr_t) p & 2)) { *p++ = cs; n--; }   /* a 32-bit store needs a 4-byte address */
