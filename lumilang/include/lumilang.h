@@ -566,6 +566,8 @@ int  lumilang_global_debug(int *n_keys);
 extern uint32_t lumilang_shapes_drawn;
 /* Test-only, since boot: `cache` copies drawn and blitted (UI-94). */
 extern uint32_t lumilang_cache_fills, lumilang_cache_blits;
+/* Test-only, since boot: copies of what lies under a moving look drawn and blitted (UI-94). */
+extern uint32_t lumilang_backdrop_fills, lumilang_backdrop_blits;
 /* Test-only: the PSRAM every `cache` holds now, headers included (UI-94). */
 size_t lumilang_cache_debug_bytes(void);
 #ifndef ESP_PLATFORM

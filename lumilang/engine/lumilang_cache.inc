@@ -95,7 +95,27 @@ static void cache_layer_close(lv_layer_t *layer, cache_px_t *px, lv_color_t base
     lv_image_cache_drop(&px->buf);
     px->base = base;
     px->ok = true;
-    lumilang_cache_fills++;
+}
+
+/* `draw(layer, o)` into `px` over `at`: a layer of its own, which alone the display dispatches meanwhile (lv_snapshot's
+ * way). Out of line: one copy for a surface and a backdrop, and its layer off a band's frame. */
+/* @cost O(w x h + tasks) per call; a copy's pixels (w <= 800, h <= 480) and the draw tasks `draw` makes */
+static __attribute__((noinline)) void cache_draw(cache_px_t *px, const lv_area_t *at, lv_obj_t *o,
+                                                void (*draw)(lv_layer_t *, lv_obj_t *), lv_color_t base)
+{
+    lv_layer_t layer;
+    cache_layer_open(&layer, px, at, o);
+    lv_display_t *disp = layer.display;
+    lv_layer_t *head = disp->layer_head;
+    disp->layer_head = &layer;
+    draw(&layer, o);
+    layer.all_tasks_added = true;
+    while (layer.draw_task_head) {
+        lv_draw_dispatch_wait_for_request();
+        lv_draw_dispatch();
+    }
+    disp->layer_head = head;
+    cache_layer_close(&layer, px, base);
 }
 
 static void cache_blit(lv_layer_t *layer, const cache_px_t *px, const lv_area_t *at)
@@ -104,7 +124,6 @@ static void cache_blit(lv_layer_t *layer, const cache_px_t *px, const lv_area_t 
     lv_draw_image_dsc_init(&d);
     d.src = &px->buf;
     lv_draw_image(layer, &d, at);
-    lumilang_cache_blits++;
 }
 
 static const char *cache_name(lv_obj_t *o)
@@ -265,21 +284,10 @@ static bool surf_fill(surf_t *s, const lv_area_t *at, bool own, lv_color_t base)
         return false;
     }
     if (!own) cache_px_clear(s->px, base);
-    lv_layer_t layer;
-    cache_layer_open(&layer, s->px, at, s->obj);
-    lv_display_t *disp = layer.display;
-    lv_layer_t *head = disp->layer_head;   /* lv_snapshot's way: only this layer and its own dispatch meanwhile */
-    disp->layer_head = &layer;
     s_surf_filling = true;
-    lv_obj_redraw(&layer, s->obj);
-    layer.all_tasks_added = true;
-    while (layer.draw_task_head) {
-        lv_draw_dispatch_wait_for_request();
-        lv_draw_dispatch();
-    }
+    cache_draw(s->px, at, s->obj, lv_obj_redraw, base);
     s_surf_filling = false;
-    disp->layer_head = head;
-    cache_layer_close(&layer, s->px, base);
+    lumilang_cache_fills++;
     return true;
 }
 
@@ -322,14 +330,283 @@ static bool surf_redraw(lv_layer_t *layer, lv_obj_t *o)
      * first draw draws it whole anyway */
     if (!surf_fresh(s->px, &at, own, base) && ((s->px && s->dirty_at + 1 >= s_refr) || !surf_fill(s, &at, own, base))) return false;
     cache_blit(layer, s->px, &at);
+    lumilang_cache_blits++;
     o->rendered = 1;   /* what lv_obj_redraw() would have marked */
     return true;
 }
 
+/* ------------------------------------------- a moving look's backdrop --- */
+
+/* What lies under a node whose look moves, drawn once into PSRAM: each frame of the move blits it and draws the node and
+ * what lies over it, not every translucent layer under the node again. Held while the node moves, in PSRAM alone. */
+typedef struct bd_s {
+    struct bd_s *next;
+    lv_obj_t *obj;
+    cache_px_t *px;
+    lv_area_t box;         /* the node's own draw area, as last seen */
+    lv_area_t at;          /* the copy's: that, cut to its ancestors' */
+    uint32_t dirty_at;     /* the refresh count when something under it last changed */
+    uint32_t until;        /* its move ended: kept through the refresh that draws the last frame; 0 while it moves */
+    bool off;              /* refused till something under it changes: see bd_area() and bd_fill() */
+} bd_t;
+static bd_t *s_bds;
+static bool s_bd_filling;
+static bool s_inval_owned;    /* the screen asked to repaint for an object told already (a line's moved edges) */
+uint32_t lumilang_backdrop_fills, lumilang_backdrop_blits;   /* test-only: copies drawn, and blitted */
+extern lv_obj_t *(*lv_refr_top_hook)(lv_layer_t *layer, lv_obj_t *top);   /* patches/lvgl/0006 */
+
+static void obj_draw_area(const lv_obj_t *o, lv_area_t *a)
+{
+    int32_t e = lv_obj_get_ext_draw_size(o);
+    lv_obj_get_coords(o, a);
+    lv_area_increase(a, e, e);
+}
+
+/* @cost O(depth) per call; depth <= 18 (lv_obj_refr's levels, tools/stackbound.json) */
+static int obj_depth(const lv_obj_t *o)
+{
+    int d = 0;
+    while ((o = lv_obj_get_parent(o))) d++;
+    return d;
+}
+
+/* Whether `o` is drawn before `n`: an ancestor of it, or inside an older sibling of it or of an ancestor of it. */
+/* @cost O(depth + siblings) per call; depth <= 14 (LUMILANG_MAX_DEPTH), siblings of the two where they part */
+static bool drawn_before(const lv_obj_t *o, const lv_obj_t *n)
+{
+    int a = obj_depth(o), b = obj_depth(n);
+    for (; a > b; a--) o = lv_obj_get_parent(o);
+    if (o == n) return false;   /* inside `n`: drawn with it */
+    for (; b > a; b--) n = lv_obj_get_parent(n);
+    if (o == n) return true;    /* an ancestor */
+    while (lv_obj_get_parent(o) != lv_obj_get_parent(n)) {
+        o = lv_obj_get_parent(o);
+        n = lv_obj_get_parent(n);
+    }
+    return lv_obj_get_parent(o) && lv_obj_get_index(o) < lv_obj_get_index(n);   /* two screens: a layer over the other */
+}
+
+static bool area_in(const lv_area_t *a, const lv_area_t *b)
+{
+    return a->x1 >= b->x1 && a->y1 >= b->y1 && a->x2 <= b->x2 && a->y2 <= b->y2;
+}
+
+/* @cost O(depth) per call; depth <= 18, as obj_depth */
+static bool holds(const lv_obj_t *a, const lv_obj_t *n)
+{
+    while (n && n != a) n = lv_obj_get_parent(n);
+    return n;
+}
+
+/* Where `n` draws, cut to what its ancestors let it; false when a band cannot start at `n` as LVGL starts at a top
+ * object: an ancestor blends its children or clips their corners. */
+/* @cost O(depth) per call; depth <= 14 (LUMILANG_MAX_DEPTH) */
+static bool bd_area(lv_obj_t *n, lv_area_t *at)
+{
+    obj_draw_area(n, at);
+    for (lv_obj_t *p = lv_obj_get_parent(n); p; p = lv_obj_get_parent(p)) {
+        lv_area_t c;
+        if (lv_obj_has_flag(p, LV_OBJ_FLAG_OVERFLOW_VISIBLE)) obj_draw_area(p, &c);
+        else lv_obj_get_coords(p, &c);
+        if (composited(p) || lv_obj_has_flag(p, LV_OBJ_FLAG_HIDDEN) || !line_area_clip(at, &c)
+            || (lv_obj_get_style_clip_corner(p, LV_PART_MAIN) && lv_obj_get_style_radius(p, LV_PART_MAIN))) return false;
+    }
+    lv_display_t *d = lv_obj_get_display(n);
+    lv_area_t scr = { 0, 0, lv_display_get_horizontal_resolution(d) - 1, lv_display_get_vertical_resolution(d) - 1 };
+    return line_area_clip(at, &scr);
+}
+
+static lv_obj_t *s_bd_node;   /* the node a copy is drawn under */
+
+/* What `a`, an ancestor of the node, and each ancestor below it draw under the node, as lv_obj_redraw() does: a main
+ * part, then the children before the one holding the node; their post parts lie over the node. */
+/* @cost O(depth x siblings + tasks) per call; the objects drawn before the node; bounded: holds() climbs <= 18 parents */
+static void bd_under_in(lv_layer_t *layer, lv_obj_t *a)
+{
+    lv_area_t keep = layer->_clip_area, c;
+    while (a && a != s_bd_node) {
+        obj_draw_area(a, &c);
+        if (!line_area_clip(&layer->_clip_area, &c)) break;
+        a->rendered = 1;
+        lv_obj_send_event(a, LV_EVENT_DRAW_MAIN_BEGIN, layer);
+        lv_obj_send_event(a, LV_EVENT_DRAW_MAIN, layer);
+        lv_obj_send_event(a, LV_EVENT_DRAW_MAIN_END, layer);
+        if (!lv_obj_has_flag(a, LV_OBJ_FLAG_OVERFLOW_VISIBLE)) lv_obj_get_coords(a, &c);
+        if (!line_area_clip(&layer->_clip_area, &c) || layer->opa <= LV_OPA_MIN) break;
+        lv_obj_t *in = NULL;
+        for (uint32_t i = 0, k = lv_obj_get_child_count(a); i < k && !in; i++) {
+            lv_obj_t *ch = lv_obj_get_child(a, (int32_t) i);
+            if (holds(ch, s_bd_node)) in = ch;
+            else lv_obj_refr(layer, ch);
+        }
+        a = in;
+    }
+    layer->_clip_area = keep;
+}
+
+/* What lies under the node, as LVGL draws a band from `top` (refr_obj_and_children()): `top`, then each younger
+ * sibling up the tree and each parent's post, till the ancestor holding the node. */
+/* @cost O(depth x siblings + tasks) per call; the objects drawn before the node; bounded: holds() climbs <= 18 parents */
+static void bd_draw_under(lv_layer_t *layer, lv_obj_t *top)
+{
+    if (holds(top, s_bd_node)) {
+        bd_under_in(layer, top);
+        return;
+    }
+    lv_obj_refr(layer, top);
+    for (lv_obj_t *done = top, *p = lv_obj_get_parent(top); p; done = p, p = lv_obj_get_parent(p)) {
+        bool go = false;
+        for (uint32_t i = 0, k = lv_obj_get_child_count(p); i < k; i++) {
+            lv_obj_t *c = lv_obj_get_child(p, (int32_t) i);
+            if (!go) {
+                go = c == done;
+            } else if (holds(c, s_bd_node)) {
+                bd_under_in(layer, c);
+                return;
+            } else {
+                lv_obj_refr(layer, c);
+            }
+        }
+        lv_obj_send_event(p, LV_EVENT_DRAW_POST_BEGIN, layer);
+        lv_obj_send_event(p, LV_EVENT_DRAW_POST, layer);
+        lv_obj_send_event(p, LV_EVENT_DRAW_POST_END, layer);
+    }
+}
+
+/* `b`'s copy drawn now, from the object LVGL would start its area at; false, and refused, when nothing lies under it. */
+/* @cost O(w x h + tasks) per fill; as cache_draw() */
+static bool bd_fill(bd_t *b)
+{
+    lv_area_t at;
+    lv_color_t plain;
+    lv_obj_t *scr = lv_obj_get_screen(b->obj), *top = NULL;
+    if (scr == lv_display_get_screen_active(lv_obj_get_display(b->obj)) && bd_area(b->obj, &at)
+        && !cache_base(lv_obj_get_parent(b->obj), b->obj, &at, &plain))   /* one plain colour: a copy spares nothing */
+        top = lv_refr_get_top_obj(&at, scr);
+    if (!top || top == b->obj || !drawn_before(top, b->obj)
+        || !cache_px_get(&b->px, (uint32_t) lv_area_get_width(&at), (uint32_t) lv_area_get_height(&at))) {
+        b->off = true;
+        cache_px_drop(&b->px);
+        return false;
+    }
+    b->at = at;
+    s_bd_node = b->obj;
+    s_bd_filling = true;
+    cache_draw(b->px, &at, top, bd_draw_under, lv_color_black());
+    s_bd_filling = false;
+    lumilang_backdrop_fills++;
+    return true;
+}
+
+/* LVGL's question each band (patches/lvgl/0006): the band started above a copy of what lies under a moving node, the
+ * latest such node drawn over `top` whose copy holds the whole band. A copy stale since the last refresh is not drawn
+ * again till it rests, as a surface's. */
+/* @cost O(backdrops x (depth + siblings)) per band; backdrops = moving looks PSRAM holds; bounded: a fill, once a move */
+static lv_obj_t *bd_top(lv_layer_t *layer, lv_obj_t *top)
+{
+    if (layer->color_format != LV_COLOR_FORMAT_RGB565) return top;
+    bd_t *use = NULL;
+    for (bd_t *b = s_bds; b; b = b->next) {
+        if (b->off || !area_in(&layer->_clip_area, &b->at) || top == b->obj || !drawn_before(top, b->obj)
+            || (use && drawn_before(b->obj, use->obj)))
+            continue;
+        if (!(b->px && b->px->ok) && (b->dirty_at + 1 >= s_refr || !bd_fill(b))) continue;
+        if (area_in(&layer->_clip_area, &b->at)) use = b;   /* the fill cut its area to the ancestors' */
+    }
+    if (!use) return top;
+    cache_blit(layer, use->px, &use->at);
+    lumilang_backdrop_blits++;
+    return use->obj;
+}
+
+/* `o` asked to repaint `a`: a copy it lies under is stale, and a node that moved or grew has its area again. */
+/* @cost O(backdrops x (depth + siblings)) per invalidation */
+static void bd_touch(const lv_obj_t *o, const lv_area_t *a)
+{
+    if (s_bd_filling) return;
+    for (bd_t *b = s_bds; b; b = b->next) {
+        lv_area_t on = *a;
+        if (o == b->obj) {
+            obj_draw_area(o, &on);
+            if (!memcmp(&on, &b->box, sizeof on)) continue;
+            b->box = b->at = on;
+        } else if ((b->dirty_at == s_refr && !(b->px && b->px->ok)) || !line_area_clip(&on, &b->at)
+                   || !drawn_before(o, b->obj)) {
+            continue;   /* stale already this refresh, or not under it */
+        }
+        if (b->px) b->px->ok = false;
+        b->dirty_at = s_refr;
+        b->off = false;
+    }
+}
+
+/* @cost O(depth x surfs + backdrops x (depth + siblings)) per invalidation; as cache_touch and bd_touch */
+static void cache_inval(const lv_obj_t *o)
+{
+    if (s_surfs) cache_touch(o);
+    if (!s_bds || s_inval_owned) return;
+    lv_area_t a;
+    obj_draw_area(o, &a);
+    bd_touch(o, &a);
+}
+
 static void surf_hooks(void)
 {
+    bool any = s_surfs || s_bds;
     lv_obj_redraw_hook = s_surfs ? surf_redraw : NULL;
-    lv_obj_invalidate_hook = s_surfs ? cache_touch : NULL;
+    lv_obj_invalidate_hook = any ? cache_inval : NULL;
+    lv_refr_top_hook = s_bds ? bd_top : NULL;
+}
+
+/* `o`'s look moves: a copy of what lies under it is kept while it does, where PSRAM holds one. @req UI-94 */
+/* @cost O(backdrops) per call; backdrops = moving looks PSRAM holds, a linked list */
+static void bd_want(lv_obj_t *o)
+{
+    for (bd_t *b = s_bds; b; b = b->next) {
+        if (b->obj != o) continue;
+        b->until = 0;
+        return;
+    }
+    bd_t *b = cache_mem(sizeof *b);
+    if (!b) return;
+    *b = (bd_t) { .next = s_bds, .obj = o };
+    obj_draw_area(o, &b->box);
+    b->at = b->box;
+    s_bds = b;
+    surf_hooks();
+}
+
+static void bd_free(bd_t **p)
+{
+    bd_t *b = *p;
+    *p = b->next;
+    cache_px_drop(&b->px);
+    s_cache_bytes -= sizeof *b;
+    free(b);
+}
+
+/* `o`'s look rests: its copy goes after the refresh that draws the last frame; `now`, `o` goes. */
+/* @cost O(backdrops) per call; as bd_want */
+static void bd_end(lv_obj_t *o, bool now)
+{
+    for (bd_t **p = &s_bds; *p; p = &(*p)->next) {
+        if ((*p)->obj != o) continue;
+        if (now) bd_free(p);
+        else (*p)->until = s_refr + 1;
+        break;
+    }
+    surf_hooks();
+}
+
+/* At a refresh's start: the copies of moves that rested a refresh ago go. */
+/* @cost O(backdrops) per refresh; as bd_want */
+static void bd_sweep(void)
+{
+    for (bd_t **p = &s_bds; *p;) {
+        if ((*p)->until && (*p)->until < s_refr) bd_free(p);
+        else p = &(*p)->next;
+    }
+    surf_hooks();
 }
 
 /* @cost O(surfs) per delete; surfs = cached surfaces, a linked list */
@@ -433,14 +710,21 @@ static void image_dropped(const lv_image_dsc_t *dsc) { lv_image_cache_drop(dsc);
 size_t lumilang_cache_debug_bytes(void) { return 0; }
 static void cache_touch(const lv_obj_t *o) { (void) o; }
 static void surf_add(lv_obj_t *o) { (void) o; }
+static void bd_want(lv_obj_t *o) { (void) o; }
+static void bd_end(lv_obj_t *o, bool now) { (void) o; (void) now; }
+static void bd_touch(const lv_obj_t *o, const lv_area_t *a) { (void) o; (void) a; }
+static bool s_inval_owned;
+uint32_t lumilang_backdrop_fills, lumilang_backdrop_blits;
 static uint32_t s_refr;
 #endif
 
 /* At LV_EVENT_REFR_START; the kept masks answer every scaled A8 picture drawn. */
+/* @cost O(backdrops) per refresh; as bd_sweep */
 static void cache_refresh_start(void)
 {
     s_refr++;
 #ifndef LUMILANG_LVGL_MOCK
     lv_draw_sw_mask_hook = kept_mask;
+    if (s_bds) bd_sweep();
 #endif
 }

@@ -65,7 +65,7 @@ designed:
 | Material level, one drag step | `ha_concepts` | 30,597 | 1.90 M |
 | Material dial, one drag step | `ha_concepts` | 7,436 | 1.90 M |
 | Material chip picked | `ha_concepts` | 66,612 | **5.90 M** |
-| Glass capsule light switched off | `ha_concepts-glass-home-480` | 387,000 | **27.2 M** |
+| Glass capsule light switched off | `ha_concepts-glass-home-480` | 397,110 | **18.4 M** |
 | Glass capsule, one drag step | `ha_concepts-glass-home-480` | 10,920 | 2.60 M |
 | Glass cluster disc switched on | `ha_concepts-glass-home-480` | 21,701 | 3.34 M |
 | Glass numerals, one drag step | `ha_concepts-glass-home-480` | 7,332 | 1.49 M |
@@ -73,7 +73,8 @@ designed:
 | Material volume, one drag step | `ha_concepts-material-home-800` | 3,984 | 1.60 M |
 
 The Glass switch is the most expensive. Its tone layer fades in over 300 ms across the whole platter, over the
-cached glow wall, and every frame of the fade repaints the translucent platter. The Material chip's radius
+cached glow wall; the renderer copies what lies under the tone layer once, so each frame blends the tone layer and
+what lies over it (26.6 M before that copy). The Material chip's radius
 morph runs 200 ms. A look with no duration would cost one frame. Opening a home costs 16.8 M (Material, 480x320),
 53.4 M (Glass, 480x320), 48.5 M (Material, 800x480) and 154 M (Glass, 800x480: the glow wall, the art and its
 bleed). LVGL's pool after drawing, used (high-water), 64-bit host: 26.4 KB (29.1 KB) and 30.5 KB (34.7 KB) at

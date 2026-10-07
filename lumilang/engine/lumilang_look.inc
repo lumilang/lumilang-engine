@@ -633,12 +633,14 @@ static void look_retime(look_node_t *n, look_track_t *t, int was, int now_owner,
 
 /* ----------------------------------------------------------- heartbeat --- */
 
+/* @cost O(backdrops) per call; as bd_want */
 static void look_move(look_node_t *n)
 {
     if (n->moving) return;
     n->moving = true;
     n->next_moving = s_moving;
     s_moving = n;
+    bd_want(n->obj);
     trig_run();
 }
 
@@ -840,6 +842,7 @@ static bool look_draw(uint32_t now)
         else for (uint8_t i = 0; i < n->n_tracks; i++) moving |= look_frame(n, &n->track[i], now);
         if (!moving) {
             n->moving = false;
+            bd_end(n->obj, false);
             *p = n->next_moving;
             continue;
         }
@@ -1359,6 +1362,7 @@ static void look_on_delete(lv_event_t *e)
     look_unlink(&s_looks, n, offsetof(look_node_t, next));
     look_unlink(&s_moving, n, offsetof(look_node_t, next_moving));
     look_unlink(&s_pending, n, offsetof(look_node_t, next_pending));
+    bd_end(n->obj, true);   /* a copy kept for its last frame, too */
     s_look_bytes -= look_bytes(n);
     if (n->layered) {
         s_n_layered--;

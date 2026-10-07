@@ -47,7 +47,9 @@ static void line_dirty_add(const lv_area_t *a)
 /* @cost O(areas) per frame; areas <= 4 (LINE_DIRTY) */
 static void line_dirty_flush(void)
 {
+    s_inval_owned = true;   /* each line was told to a backdrop with its own area */
     for (uint8_t i = 0; i < s_n_line_dirty; i++) lv_obj_invalidate_area(lv_screen_active(), &s_line_dirty[i]);
+    s_inval_owned = false;
     s_n_line_dirty = 0;
 }
 
@@ -123,8 +125,11 @@ static void line_repaint(line_draw_t *ld, const line_was_t *was, bool moved_pts,
     lv_obj_get_coords(ld->self, &box);
     line_paint_box(ld, &box, &a, narrow && ld->closed && !ld->stroke);
     if (!lv_obj_area_is_visible(ld->self, &a)) return;
+    bd_touch(ld->self, &a);
     /* Marked now as well, so a patch's own refresh draws it before the frame hook flushes the list. */
+    s_inval_owned = true;
     if (!s_n_line_dirty) lv_obj_invalidate_area(lv_screen_active(), &a);
+    s_inval_owned = false;
     line_dirty_add(&a);
 }
 
