@@ -467,6 +467,11 @@ ALLOW = {
     "panel/main/ctrl_channel.c": (MIGRATE,
         "walks the built tree and injects synthetic input for the control "
         "channel, rather than asking lumilang_dump for either"),
+    "panel/main/panel_proof.c": (MIGRATE,
+        "the setup's QR proof (HW-39) draws its modules as whole-pixel rectangles straight onto "
+        "lv_layer_top(): as a document it would be one widget per run of modules, about 330 "
+        "objects against the round board's 32 KB pool; migrates once lumilang has a node that "
+        "draws a 1-bit bitmap 1:1"),
     "panel/main/net_console.c": (MIGRATE,
         "draws the on-glass console overlay directly on lv_layer_top()"),
     "panel/main/ui_recycler.c": (MIGRATE,
@@ -537,7 +542,7 @@ ALLOW = {
 # cannot move until the work is finished says nothing about whether the work is
 # happening. Names per file, summed rather than unioned, so one file dropping a
 # name another still uses reads as the progress it is.
-EXPECTED_MIGRATE = 16
+EXPECTED_MIGRATE = 17
 EXPECTED_DELETE = 1
 
 INCLUDE = re.compile(r'^\s*#\s*include\s+[<"]([^>"]+)[>"]', re.M)
