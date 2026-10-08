@@ -262,6 +262,15 @@ static bool grad_holds(uint8_t dir, const lv_area_t *a, const lv_area_t *b)
 /* A box from `from` to `to` whose fill holds (grad_holds()): its pixels differ only from each edge that moved to where it went, `reach` (its
  * corner and border) in from it and `out` (an outline) beyond; the edges that did not move change nothing. Returns how
  * many of `e` it filled. @req UI-92 */
+/* `r` as LVGL draws a box's corners, clamped to half its shorter side; -1 when `a` and `b` clamp it differently, which
+ * reshapes the corners of an edge that held too. */
+static int32_t held_radius(int32_t r, const lv_area_t *a, const lv_area_t *b)
+{
+    int32_t ra = LV_MIN(r, LV_MIN(lv_area_get_width(a), lv_area_get_height(a)) / 2);
+    int32_t rb = LV_MIN(r, LV_MIN(lv_area_get_width(b), lv_area_get_height(b)) / 2);
+    return ra == rb ? ra : -1;
+}
+
 static int edge_strips(const lv_area_t *from, const lv_area_t *to, int32_t reach, int32_t out, lv_area_t e[4])
 {
     lv_area_t u = *from;

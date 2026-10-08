@@ -888,9 +888,9 @@ static bool box_reshaped(shapes_dirty_t *d, const shape_t *sh, const lv_area_t *
 {
     if (sh->ld || paint->opa != sh->paint.opa || paint_differs(*paint, &sh->paint)
         || !grad_holds(sh->paint.grad_dir, before, &sh->drawn)) return false;
-    int32_t w = LV_MIN(lv_area_get_width(before), lv_area_get_width(&sh->drawn));
-    int32_t h = LV_MIN(lv_area_get_height(before), lv_area_get_height(&sh->drawn));
-    int32_t reach = LV_MAX(LV_MIN(sh->paint.radius, LV_MIN(w, h) / 2), sh->paint.border_w) + 1;
+    int32_t r = held_radius(sh->paint.radius, before, &sh->drawn);
+    if (r < 0) return false;
+    int32_t reach = LV_MAX(r, sh->paint.border_w) + 1;
     lv_area_t e[4];
     for (int i = 0, n = edge_strips(before, &sh->drawn, reach, 0, e); i < n; i++) dirty_add(d, &e[i]);
     return true;

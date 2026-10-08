@@ -349,9 +349,8 @@ static int32_t plain_reach(lv_obj_t *o, const lv_area_t *a, const lv_area_t *b)
 {
     if (!lv_obj_check_type(o, &lv_obj_class) || lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE) || paints_across(o, a, b)
         || drawn_through(o)) return 0;
-    int32_t side = LV_MIN(LV_MIN(lv_area_get_width(a), lv_area_get_height(a)), LV_MIN(lv_area_get_width(b), lv_area_get_height(b)));
-    int32_t r = LV_MIN(lv_obj_get_style_radius(o, LV_PART_MAIN), side / 2);
-    return LV_MAX(r, lv_obj_get_style_border_width(o, LV_PART_MAIN)) + 1;
+    int32_t r = held_radius(lv_obj_get_style_radius(o, LV_PART_MAIN), a, b);
+    return r < 0 ? 0 : LV_MAX(r, lv_obj_get_style_border_width(o, LV_PART_MAIN)) + 1;
 }
 
 /* A plain box resized or moved repaints only along the edges that moved; each call's invalidation is clipped to the
