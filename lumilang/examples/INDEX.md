@@ -353,6 +353,7 @@ On the docs site's own page, `?page=ha`, grouped by `docs/src/groups.js`'s
   choice, its check key and a tap outside set it closed.
 - `ha_widgets_group/` — a light group's lamps, one `lamp` component each,
   whose ellipsis key reveals a hue row by a `set` the panel keeps.
+- `weather-epaper/` — a full-screen weather panel for 1-bit e-paper: fourteen conditions drawn as whole-pixel shapes from one code, five days, the next 24 hours as a temperature line over rain bars, the place, and yellow on a glass that has it.
 - `ha_widgets_weather/` — the weather tile's day columns and the weather
   card's hours and day rows, `repeat`s over the server's arrays; each day's
   range is a bar placed by `at` and sized by expressions over two numeric

@@ -8,7 +8,8 @@ author which document they wrote. **The audience is whoever writes a
 `?page=efficient` sums it per screen.
 
 **What binds.** **36–47 KB of free internal DRAM** with Wi-Fi up `[esp32s3,
-measured]`, plus a separate **96 KB LVGL pool**, also internal DRAM, with a
+measured]`, plus a separate **96 KB LVGL pool** (internal DRAM on a board without PSRAM, PSRAM
+on one with it, HW-28), with a
 hard ceiling `budget_check()` refuses documents against. Flash is **46%
 free** `[esp32s3 link, measured]` and not the constraint. Internal DRAM
 outranks flash; of the two DRAM arenas the pool has the ceiling and the heap
