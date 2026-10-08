@@ -230,6 +230,7 @@ typedef struct {
     uint16_t c16;     /* the colour as RGB565 */
     lv_opa_t opa;     /* the shape's own `opacity`, over every pixel's coverage */
     int32_t bpp;
+    bool whole;       /* a 1-bit panel's: a pixel is the shape's when its centre is inside, no coverage (UI-96) */
 } rast_target_t;
 
 /* RGB565 mixing as LVGL's own blend does it (lv_draw_sw_blend_to_rgb565.c). */
@@ -280,10 +281,16 @@ static inline uint8_t rast_mix8(uint8_t f, uint8_t b, lv_opa_t a)
     return (uint8_t) ((f * a + b * (255 - a)) / 255);
 }
 
-/* 3 or 4 bytes a pixel, B G R [A]; an alpha layer composites over what it holds. */
+/* 1 byte a pixel (L8, the e-paper frame: the colour's luminance), or 3 or 4 bytes, B G R [A]; an alpha layer composites
+ * over what it holds. L8 rides this call, not a branch of the inlined rast_span: that is copied into every edge walk. */
 /* @cost O(w) per span; w <= 800 px */
 static void rast_span_888(uint8_t *p, int32_t n, lv_color_t c, lv_opa_t a, int32_t bpp, bool alpha)
 {
+    if (bpp == 1) {
+        uint8_t l = lv_color_luminance(c);
+        for (int32_t i = 0; i < n; i++) p[i] = a >= LV_OPA_MAX ? l : rast_mix8(l, p[i], a);
+        return;
+    }
     for (int32_t i = 0; i < n; i++, p += bpp) {
         uint8_t da = alpha ? p[3] : 255;
         if (a >= LV_OPA_MAX || da == 0) {
@@ -329,7 +336,8 @@ static bool rast_target(lv_layer_t *layer, const lv_area_t *box, lv_color_t colo
     if (!lv_draw_layer_alloc_buf(layer)) return false;
     t->cf = layer->draw_buf->header.cf;
     if (t->cf != LV_COLOR_FORMAT_RGB565 && t->cf != LV_COLOR_FORMAT_RGB565_SWAPPED && t->cf != LV_COLOR_FORMAT_RGB888
-        && t->cf != LV_COLOR_FORMAT_XRGB8888 && t->cf != LV_COLOR_FORMAT_ARGB8888) return false;
+        && t->cf != LV_COLOR_FORMAT_XRGB8888 && t->cf != LV_COLOR_FORMAT_ARGB8888 && t->cf != LV_COLOR_FORMAT_L8) return false;
+    t->whole = lumilang_theme_cfg()->display == LUMILANG_DISPLAY_MONO;
     t->stride = (int32_t) layer->draw_buf->header.stride;
     t->base = lv_draw_layer_go_to_xy(layer, t->clip.x1 - layer->buf_area.x1, t->clip.y1 - layer->buf_area.y1);
     t->color = color;
@@ -528,6 +536,40 @@ static RAST_OWN_FRAME void rast_rows(rast_row_t *r, const rast_target_t *t, rast
     }
 }
 
+/* A row's crossings at its pixel centres, sorted, each with its edge's direction. */
+typedef struct { int32_t x; int8_t d; } rast_cross_t;
+
+/* @req UI-96. `pt` on a 1-bit panel: a pixel is ink when its centre is inside (nonzero winding). Ties: a centre on a
+ * top or left edge is in, on a bottom or right edge out, so two polygons sharing an edge neither overlap nor gap. */
+/* @cost O(rows x pts^2) per draw; rows <= 40 per band, pts <= 32, insertion sort of a row's crossings */
+static void rast_fill_whole(const rast_target_t *t, const rast_pt_t *pt, uint8_t n)
+{
+    rast_cross_t c[RAST_MAX_POINTS];
+    for (int32_t y = t->clip.y1; y <= t->clip.y2; y++) {
+        int32_t yc = (y << RAST_FX) + RAST_PX / 2;
+        uint8_t m = 0;
+        for (uint8_t i = 0; i < n; i++) {
+            rast_pt_t p = pt[i], q = pt[(i + 1) % n];
+            int8_t d = p.y < q.y ? 1 : -1;
+            if (d < 0) { rast_pt_t s = p; p = q; q = s; }
+            if (yc < p.y || yc >= q.y) continue;   /* top in, bottom out */
+            int32_t x = p.x + (int32_t) rast_floordiv((int64_t) (q.x - p.x) * (yc - p.y), q.y - p.y);
+            uint8_t k = m++;
+            while (k > 0 && c[k - 1].x > x) { c[k] = c[k - 1]; k--; }
+            c[k] = (rast_cross_t) { x, d };
+        }
+        int32_t wind = 0;
+        for (uint8_t i = 0; i + 1 < m; i++) {
+            wind += c[i].d;
+            if (!wind) continue;
+            /* pixels whose centre px*256+128 is in [c[i].x, c[i+1].x) */
+            int32_t a = LV_MAX((c[i].x + RAST_PX / 2 - 1) >> RAST_FX, t->clip.x1);   /* the first centre at or past x */
+            int32_t b = LV_MIN((c[i + 1].x + RAST_PX / 2 - 1) >> RAST_FX, t->clip.x2 + 1);
+            rast_span(t, a, y, b - a, LV_OPA_COVER);
+        }
+    }
+}
+
 /* `pt` (1/256 px) filled in `color`; `snap` marks edges a later polygon shares. False draws nothing: the caller falls back. */
 /* @cost O(rows x (pts + w)) per draw; rows <= 40 per band, pts <= 32, w <= 800; bounded: an edge row writes only the cells that edge crosses */
 static bool rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_color_t color, lv_opa_t opa, uint32_t snap)
@@ -545,6 +587,10 @@ static bool rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_colo
     rast_target_t t;
     if (!rast_target(layer, &box, color, &t)) return false;
     t.opa = opa;
+    if (t.whole) {
+        rast_fill_whole(&t, pt, n);
+        return true;
+    }
     rast_row_t r = { .lo = t.clip.x1, .hi = t.clip.x2, .runs = rast_convex(pt, n), .coarse = s_rast_coarse };
     if (!rast_scratch(r.hi - r.lo + 1)) return false;
     r.acc = s_rast_acc;
