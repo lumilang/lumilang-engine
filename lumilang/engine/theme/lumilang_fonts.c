@@ -33,29 +33,15 @@
  */
 
 #include "lumilang_fonts.h"
+#include "lumilang_theme.h"
 
 /* Every text face falls back to montserrat_14, and only to montserrat_14.
  *
- * The obvious rule would be "the largest Montserrat whose line_height does not
- * exceed the face's", so a fallback glyph never grows the row it lands in, and
- * it would put montserrat_20 behind the title face and montserrat_28 behind the
- * numeral. It is the wrong rule here, and the reason is the opposite of what
- * this comment used to give. Montserrat 20, 28 and 48 are enabled in
- * sdkconfig.defaults and are compiled, but nothing references them, so the
- * linker never extracts those archive members and not one byte of them reaches
- * the image: on a real esp32s3 / IDF v6.1 link of the shipped set, `nm
- * panel.elf` finds only montserrat_14 and panel.map does not mention the other
- * three at all (~/research/reports/flash-font-audit.md). Naming 20 or 28 in
- * the chain below would therefore *pull them in* - it would add about 59 KB of
- * flash to buy a better-looking error path, not spend a saving already lying
- * there.
- *
- * This comment used to cite UI-11's "58 942 bytes waiting to be reclaimed",
- * and that figure is the same number seen from the wrong side: it is `size -A`
- * over the host-compiled montserrat_20 and _28 objects, an object-level
- * measurement that was never checked against a link. Turning the four Kconfig
- * lines off saves build time and disk, and zero bytes of image. UI-11's note
- * carries the correction.
+ * Montserrat 20, 28 and 48 are enabled in sdkconfig.defaults but referenced by
+ * nothing, so the linker never extracts them: `nm panel.elf` of the shipped
+ * esp32s3 set finds only montserrat_14 (~/research/reports/flash-font-audit.md).
+ * Naming 20 or 28 in the chain below would pull in about 59 KB of flash to buy
+ * a better-looking error path (UI-11's note).
  *
  * montserrat_14 is the one face that is linked either way: it is what
  * net_console.c draws with and what LV_FONT_DEFAULT resolves to, so the whole
@@ -161,25 +147,62 @@ static void fonts_2x(void)
 }
 #endif
 
-/* Lazy rather than called from app_main, because the ordering bug this would
- * otherwise introduce - a face used before it is filled, which is a font with
- * a NULL get_glyph_dsc and an immediate crash - is worse than the branch. It
- * runs on the LVGL task like everything else that draws, so the flag needs no
- * lock. */
+/* @req UI-96. A 1-bit panel's faces: each glyph's coverage is cut to ink or
+ * paper here, at LUMILANG_MONO_INK of 255, so no grey edge is ever drawn. */
+#define LUMILANG_MONO_INK 96
+
+static const void *glyph_mono(lv_font_glyph_dsc_t *g, lv_draw_buf_t *buf)
+{
+    /* Every face here is lv_font_conv's fmt_txt; another kind would need its own reader. */
+    const void *drawn = lv_font_get_bitmap_fmt_txt(g, buf);
+    if (!drawn || drawn != buf) return drawn;
+    uint32_t stride = lv_draw_buf_width_to_stride(g->box_w, LV_COLOR_FORMAT_A8);
+    for (uint32_t y = 0; y < g->box_h; y++) {
+        uint8_t *row = buf->data + y * stride;
+        for (uint32_t x = 0; x < g->box_w; x++) row[x] = row[x] >= LUMILANG_MONO_INK ? 0xff : 0x00;
+    }
+    return drawn;
+}
+
+static void fonts_mono(void)
+{
+    static lv_font_t montserrat;   /* the Montserrat the chain ends in, cut the same way */
+    for (unsigned i = 0; i < sizeof(CHAIN) / sizeof(CHAIN[0]); i++) {
+        CHAIN[i].wrapper->get_glyph_bitmap = glyph_mono;
+        CHAIN[i].wrapper->static_bitmap = 0;   /* else LVGL blends the raw coverage, skipping glyph_mono */
+    }
+    for (unsigned i = 0; i < sizeof(CHAIN) / sizeof(CHAIN[0]); i++) {
+        lv_font_t *w = CHAIN[i].wrapper;
+        if (w->fallback->get_glyph_bitmap == glyph_mono) continue;
+        montserrat = *w->fallback;
+        montserrat.get_glyph_bitmap = glyph_mono;
+        montserrat.static_bitmap = 0;
+        w->fallback = &montserrat;
+    }
+}
+
+/* Lazy, on the LVGL task: a face used before it is filled has a NULL
+ * get_glyph_dsc. Refilled when the density or the display class moves. */
 void lumilang_fonts_ready(void)
 {
+    bool mono = lumilang_theme_cfg()->display == LUMILANG_DISPLAY_MONO;
+    int key = mono;
 #if LUMILANG_DENSITY
-    static int done_d;
-    if (done_d == lumilang_density_d) return;
-    done_d = lumilang_density_d;
-    if (done_d == 2) { fonts_2x(); return; }
-#else
-    static bool done;
-    if (done) return;
-    done = true;
+    key |= lumilang_density_d << 1;
 #endif
-    for (unsigned i = 0; i < sizeof(CHAIN) / sizeof(CHAIN[0]); i++) {
-        *CHAIN[i].wrapper = *CHAIN[i].base;
-        CHAIN[i].wrapper->fallback = CHAIN[i].behind;
+    static int done = -1;
+    if (done == key) return;
+    done = key;
+#if LUMILANG_DENSITY
+    if (lumilang_density_d == 2) {
+        fonts_2x();
+    } else
+#endif
+    {
+        for (unsigned i = 0; i < sizeof(CHAIN) / sizeof(CHAIN[0]); i++) {
+            *CHAIN[i].wrapper = *CHAIN[i].base;
+            CHAIN[i].wrapper->fallback = CHAIN[i].behind;
+        }
     }
+    if (mono) fonts_mono();
 }
