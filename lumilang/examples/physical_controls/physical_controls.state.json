@@ -1,0 +1,23 @@
+{
+  "push.press": 0,
+  "lamp.on": 1,
+  "tog.on": 1,
+  "rock.on": 1,
+  "arm.open": 0,
+  "arm.on": 0,
+  "sel.v": 2,
+  "vol.v": 62,
+  "fad.v": 70,
+  "psi": 64,
+  "vu": -3,
+  "hdg": 245,
+  "t": 21.5,
+  "vu_l": -4,
+  "vu_r": -1,
+  "bass.v": 55,
+  "treb.v": 45,
+  "in.v": 1,
+  "pwr.on": 1,
+  "mute.on": 0,
+  "loud.on": 1
+}

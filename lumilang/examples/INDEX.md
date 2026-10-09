@@ -266,6 +266,15 @@ this and see what it looks like".
   unavailable speaker is `disabled`: greyed, and its fader takes no finger.
   `test_sonos_mixer.py` holds it clean on every board with 3, 6 and 12
   speakers.
+- `physical_controls/` — hardware drawn on glass as thirteen components
+  (UI-58): push dome, jewel lamp, bat toggle, rocker, flip-guarded toggle,
+  key, chicken-head selector, knob, fader, gauge, compass, VU meter and
+  seven-segment readout, every part a `shapes` child (UI-59). Materials
+  (black plastic, aluminium, ivory faces, one amber accent) are fixed
+  colours and only the faceplate follows the theme, lit from the upper left
+  in both modes; a press swaps two drawings by a `while pressed` opacity
+  look, no transform layer. `-amp` composes an amplifier front panel;
+  `-instruments` the four instruments.
 - `room_scene/` — a living room drawn in two `shapes` widgets whose
   fixtures are the controls: transparent targets over the pendant, lamp,
   TV and window, each reporting `_room.py`'s shared verbs from its
