@@ -1,33 +1,10 @@
-/*
- * The drawable faces: the generated tables, each with a fallback behind it.
- *
- * A glyph that is not in a face is not a blank. LVGL sets is_placeholder and
- * draws a hollow rectangle line_height/2 wide (lv_font.c, LV_USE_FONT_PLACEHOLDER,
- * which is on by default and on in both sdkconfig.defaults and the host tier).
- * That rectangle is byte-identical between runs, has the node type, the box and
- * the colours a tree dump grades, and passes uicheck - so the panel shipped with
- * every LV_SYMBOL_* in the navigation bar, the Wi-Fi screen, the lock screen and
- * four plugin documents drawn as boxes, and nothing in the suite could see it.
- * lumilang/glyphcheck.py is the check that now can; this file is what makes the
- * failure impossible to reintroduce silently rather than merely visible.
- *
- * Why a fallback and not a bigger subset. The Hearth faces are lv_font_conv
- * output from static/Figtree-500.ttf over 0x20-0x7E, 0xA0-0xFF and a handful of
- * punctuation. Figtree has no Font Awesome glyphs at all, so "add 0xF0xx to the
- * subset" is not a range the generator could have filled even if the TTF and
- * lv_font_conv were in this tree, which they are not - only their output is.
- * The faces that do carry those codepoints are LVGL's own Montserrat, which
- * sdkconfig.defaults has been compiling into the image at four sizes the whole
- * time. So the glyphs were already paid for and simply unreachable.
- *
- * Why a wrapper and not an edit to the generated tables. lv_font_t.fallback is
- * a field on the font, and the generated fonts are `const lv_font_t` - .rodata,
- * which on the target is flash. Writing to one is a fault, not an assignment.
- * Editing eight generated files to add a designated initializer would work and
- * would be lost by the next regeneration, and it would put the chain in eight
- * places. One RAM copy per face costs sizeof(lv_font_t) each - a few hundred
- * bytes of .bss against 61 KB of LVGL heap - and keeps the chain in the single
- * table below, which is also the table lumilang/glyphcheck.py reads.
+/* The drawable faces: each generated table copied to RAM (the tables are const,
+ * in flash) with a fallback, so a codepoint a subset lacks resolves instead of
+ * drawing LVGL's hollow placeholder box; lumilang/glyphcheck.py reads CHAIN.
+ * Text falls back to montserrat_14 only: it is linked anyway (LV_FONT_DEFAULT),
+ * while naming Montserrat 20/28 would pull ~59 KB into the image (UI-11's note).
+ * display and numeral carry digits and `: . , - % ° +` only; letters there land
+ * on montserrat_14. Icons fall back to body text, which a word in `icon` wants.
  * @req UI-11
  * @req UI-14
  */
@@ -35,41 +12,9 @@
 #include "lumilang_fonts.h"
 #include "lumilang_theme.h"
 
-/* Every text face falls back to montserrat_14, and only to montserrat_14.
- *
- * Montserrat 20, 28 and 48 are enabled in sdkconfig.defaults but referenced by
- * nothing, so the linker never extracts them: `nm panel.elf` of the shipped
- * esp32s3 set finds only montserrat_14 (~/research/reports/flash-font-audit.md).
- * Naming 20 or 28 in the chain below would pull in about 59 KB of flash to buy
- * a better-looking error path (UI-11's note).
- *
- * montserrat_14 is the one face that is linked either way: it is what
- * net_console.c draws with and what LV_FONT_DEFAULT resolves to, so the whole
- * chain below costs zero bytes of image. What it buys is that a symbol in a
- * 22 px title renders at 14 px instead of as a hollow box - small, legible, and
- * a great deal better than the rectangle a person photographed and sent in.
- *
- * Two of the faces this chain covers are digit-only, which is not obvious from
- * their names and changes what a document may ask of them. hearth_display_62
- * and hearth_numeral_44 are generated over 0x30-0x39 plus `: . , - %` and a
- * few others - twenty glyphs each, not a Latin set - because the `display` and
- * `numeral` roles exist for clocks, dials and readouts. So a document that
- * puts letters in either role does not get big letters: every letter misses
- * the face, arrives here, and montserrat_14 draws it at 14 px inside a 62 px
- * line. That is the fallback working as designed rather than a bug, but it
- * means those two roles are usable for numbers and very little else - worth
- * knowing before anyone titles a screen with `display`.
- *
- * That it looks slightly small is the honest signal that this is a safety net
- * and not the design. The design is Phosphor through the `icon` role, which is
- * what the two icon faces in this directory are for and what nothing uses yet;
- * choosing those codepoints needs the Phosphor name table, which is not in this
- * tree. lumilang/glyphcheck.py is what makes that a deliberate change rather than
- * a discovery on somebody's desk.
- *
- * The icon faces fall back to body text rather than to Montserrat: a document
- * that puts words in the `icon` role wants the words. From there the chain
- * continues, so `icon` reaches Montserrat too. */
+#include <stdlib.h>
+#include <string.h>
+
 #define LUMILANG_FALLBACK(wrapper, base, behind) { &wrapper, &base, &behind },
 
 static const struct {
@@ -147,9 +92,33 @@ static void fonts_2x(void)
 }
 #endif
 
-/* @req UI-96. A 1-bit panel's faces: each glyph's coverage is cut to ink or
- * paper here, at LUMILANG_MONO_INK of 255, so no grey edge is ever drawn. */
+/* @req UI-96. A 1-bit panel's faces. Option D, the default, is 1 bpp bitmap faces (tools/monofonts.py):
+ * Terminus-DF text, Spleen digits. Option T cuts each Hearth glyph's coverage to ink or paper at
+ * LUMILANG_MONO_INK of 255. Icons and the Montserrat fallback are always cut. */
 #define LUMILANG_MONO_INK 96
+
+/* Role order: display, numeral, title, body, label, caption; NULL is T's cut. */
+#define MONO_ROW_0 { 0 }
+#define MONO_ROW_1 { &mono_d_display_64, &mono_d_numeral_32, &mono_d_title_22, \
+                     &mono_d_body_18, &mono_d_label_14, &mono_d_caption_12 }
+#define MONO_ROWX(n) MONO_ROW_##n
+#define MONO_ROW(n) MONO_ROWX(n)
+
+/* Only the configured row is referenced, so only its faces are linked. */
+static const lv_font_t *const MONO[LUMILANG_MONO_N][6] = {
+#if LUMILANG_MONO_ALL
+    MONO_ROW_0, MONO_ROW_1,
+#else
+    [LUMILANG_MONO_FACES] = MONO_ROW(LUMILANG_MONO_FACES),
+#endif
+};
+
+static const char *const MONO_TAG[LUMILANG_MONO_N] = { "T", "D" };
+
+const char *lumilang_mono_tag(int opt)
+{
+    return opt >= 0 && opt < LUMILANG_MONO_N ? MONO_TAG[opt] : "?";
+}
 
 static const void *glyph_mono(lv_font_glyph_dsc_t *g, lv_draw_buf_t *buf)
 {
@@ -164,20 +133,64 @@ static const void *glyph_mono(lv_font_glyph_dsc_t *g, lv_draw_buf_t *buf)
     return drawn;
 }
 
-static void fonts_mono(void)
+static void cut(lv_font_t *f)
 {
-    static lv_font_t montserrat;   /* the Montserrat the chain ends in, cut the same way */
-    for (unsigned i = 0; i < sizeof(CHAIN) / sizeof(CHAIN[0]); i++) {
-        CHAIN[i].wrapper->get_glyph_bitmap = glyph_mono;
-        CHAIN[i].wrapper->static_bitmap = 0;   /* else LVGL blends the raw coverage, skipping glyph_mono */
+    f->get_glyph_bitmap = glyph_mono;
+    f->static_bitmap = 0;   /* else LVGL blends the raw coverage, skipping glyph_mono */
+}
+
+static lv_font_t s_cut14;
+#if LUMILANG_DENSITY
+static lv_font_t s_cut28;
+#endif
+
+/* A chain's Montserrat, cut; a fallback that is one of CHAIN's wrappers is cut where it is filled. */
+static const lv_font_t *fallback_cut(const lv_font_t *f)
+{
+    lv_font_t *c = f == &lv_font_montserrat_14 ? &s_cut14 : NULL;
+#if LUMILANG_DENSITY
+    if (f == &lv_font_montserrat_28) c = &s_cut28;
+#endif
+    if (!c) return f;
+    *c = *f;
+    cut(c);
+    return c;
+}
+
+bool lumilang_mono_face(lv_font_t *out, int opt, int i)
+{
+    if (opt < 0 || opt >= LUMILANG_MONO_N || i < 0 || i >= (int) (sizeof(CHAIN) / sizeof(CHAIN[0]))) return false;
+    const lv_font_t *own = i < 6 ? MONO[opt][i] : NULL;
+    *out = own ? *own : *CHAIN[i].base;
+    if (!own) cut(out);
+    out->fallback = fallback_cut(CHAIN[i].behind);
+    return true;
+}
+
+/* LUMILANG_MONO_FACES at build time; a host build (LUMILANG_MONO_ALL) also takes $LUMILANG_MONO_FACES. */
+static int mono_option(void)
+{
+#if LUMILANG_MONO_ALL && !defined(ESP_PLATFORM)
+    const char *e = getenv("LUMILANG_MONO_FACES");
+    for (int i = 0; e && i < LUMILANG_MONO_N; i++) {
+        if (!strcmp(e, MONO_TAG[i])) return i;
     }
+#endif
+    return LUMILANG_MONO_FACES;
+}
+
+/* At d = 2 the wrappers hold the 2x faces, which have no 1 bpp twin: those are cut. */
+static void fonts_mono(bool twice)
+{
+    int opt = mono_option();
     for (unsigned i = 0; i < sizeof(CHAIN) / sizeof(CHAIN[0]); i++) {
         lv_font_t *w = CHAIN[i].wrapper;
-        if (w->fallback->get_glyph_bitmap == glyph_mono) continue;
-        montserrat = *w->fallback;
-        montserrat.get_glyph_bitmap = glyph_mono;
-        montserrat.static_bitmap = 0;
-        w->fallback = &montserrat;
+        if (twice) {
+            cut(w);
+            w->fallback = fallback_cut(w->fallback);
+        } else {
+            lumilang_mono_face(w, opt, (int) i);
+        }
     }
 }
 
@@ -204,5 +217,5 @@ void lumilang_fonts_ready(void)
             CHAIN[i].wrapper->fallback = CHAIN[i].behind;
         }
     }
-    if (mono) fonts_mono();
+    if (mono) fonts_mono(key >> 1 == 2);
 }

@@ -565,6 +565,12 @@ def os_screen_sources():
     return out
 
 
+# A screen that picks its faces itself: its runtime strings are graded against the face it
+# means them for. font_test.c's comparison line shows the candidate's coverage (UI-96); the
+# boxes the other options draw there are what it compares.
+OWN_FACE = {"panel/main/font_test.c": "mono_d_body_18"}
+
+
 class Check:
     def __init__(self):
         # The chain is read first, because it says which of LVGL's own faces are
@@ -624,6 +630,14 @@ class Check:
                         f"      LVGL draws a {self.faces[self.chains[face][0]]['line_height'] // 2} px "
                         f"hollow box (LV_USE_FONT_PLACEHOLDER).")
 
+    def in_face(self, s, face, where, what):
+        """One string, drawn in one named face and nothing behind it."""
+        for ch in s:
+            self.checked += 1
+            if ord(ch) not in (0x0A, 0x0D, 0x09) and ord(ch) not in self.faces[face]["cps"]:
+                self.bad.append(f"{what}\n      {where}\n      U+{ord(ch):04X} {describe(ord(ch), self.symbols)}\n"
+                                f"      {face} has no glyph there; LVGL draws a hollow box.")
+
     def tabular(self, face):
         """A face whose ten digits do not share one advance: a changing number moves its row. @req UI-11"""
         adv = {self.faces[face]["cps"].get(0x30 + d) for d in range(10)}
@@ -682,6 +696,9 @@ class Check:
             # and hands to the state or straight to a label.
             for ln, text in loose:
                 if all(ord(c) < 0x80 for c in text):
+                    continue
+                if str(rel) in OWN_FACE:
+                    self.in_face(text, OWN_FACE[str(rel)], f"{rel}:{ln}  text {text!r}", f"  {rel} (runtime string)")
                     continue
                 self.text(text, sinks or {"body"}, f"{rel}:{ln}  text {text!r}",
                           f"  {rel} (runtime string)")

@@ -45,3 +45,26 @@ extern lv_font_t lumilang_icon_24;
 extern lv_font_t lumilang_icon_fill_24;
 
 void lumilang_fonts_ready(void);
+
+/* @req UI-96. The faces a mono panel draws text with: D (1), the default, is 1 bpp Terminus-DF text with
+ * Spleen digits; T (0) cuts Hearth's coverage at 96/255. LUMILANG_MONO_ALL (harness.py's host builds)
+ * links both and lets $LUMILANG_MONO_FACES pick. */
+enum { LUMILANG_MONO_T, LUMILANG_MONO_D, LUMILANG_MONO_N };
+#ifndef LUMILANG_MONO_FACES
+#define LUMILANG_MONO_FACES 1   /* LUMILANG_MONO_D; a number, for the token paste in lumilang_fonts.c */
+#endif
+#ifndef LUMILANG_MONO_ALL
+#define LUMILANG_MONO_ALL 0
+#endif
+
+LV_FONT_DECLARE(mono_d_display_64)
+LV_FONT_DECLARE(mono_d_numeral_32)
+LV_FONT_DECLARE(mono_d_title_22)
+LV_FONT_DECLARE(mono_d_body_18)
+LV_FONT_DECLARE(mono_d_label_14)
+LV_FONT_DECLARE(mono_d_caption_12)
+
+/* Fills `out` with option `opt`'s face for CHAIN role `role` (0 display .. 5
+ * caption, 6/7 icons), its fallback cut too; false for an index out of range. */
+bool lumilang_mono_face(lv_font_t *out, int opt, int role);
+const char *lumilang_mono_tag(int opt);
