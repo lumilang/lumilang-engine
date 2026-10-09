@@ -460,24 +460,27 @@ def solid(tmp, name):
 
 
 def test_seam(tmp):
-    """Polygons of one group that share an edge show no seam: two same-coloured triangles draw the quad they make
-    but at the shared edge's two ends, and two coloured differently blend into each other, not the background,
-    along it. @req UI-93"""
-    styles = {"a": {"fill_color": "danger"}, "b": {"fill_color": "ok"}}
-    pair = shape_doc(group(shape("polygon", SEAM_A, "a"), shape("polygon", SEAM_B, "a")), styles=styles)
-    quad = shape_doc(group(shape("polygon", SEAM_A[:2] + SEAM_B[1:2] + SEAM_A[2:], "a")), styles=styles)
-    two = shape_doc(group(shape("polygon", SEAM_A, "a"), shape("polygon", SEAM_B, "b")), styles=styles)
-    alone_a = shape_doc(group(shape("polygon", SEAM_A, "a")), styles=styles)
-    alone_b = shape_doc(group(shape("polygon", SEAM_B, "b")), styles=styles)
-    for name, d in (("seam_pair", pair), ("seam_quad", quad), ("seam_two", two), ("seam_a", alone_a), ("seam_b", alone_b)):
+    """Polygons of one group that share an edge show no seam: two same-coloured triangles, opaque or translucent,
+    draw exactly the quad they make, and two coloured differently blend into each other, not the background, along
+    it. @req UI-93"""
+    styles = {"a": {"fill_color": "danger"}, "b": {"fill_color": "ok"}, "h": {"fill_color": "danger", "opacity": 50}}
+    quad_pts = SEAM_A[:2] + SEAM_B[1:2] + SEAM_A[2:]
+    docs = {"seam_two": shape_doc(group(shape("polygon", SEAM_A, "a"), shape("polygon", SEAM_B, "b")), styles=styles),
+            "seam_a": shape_doc(group(shape("polygon", SEAM_A, "a")), styles=styles),
+            "seam_b": shape_doc(group(shape("polygon", SEAM_B, "b")), styles=styles)}
+    for c in ("a", "h"):
+        docs[f"seam_pair_{c}"] = shape_doc(group(shape("polygon", SEAM_A, c), shape("polygon", SEAM_B, c)), styles=styles)
+        docs[f"seam_quad_{c}"] = shape_doc(group(shape("polygon", quad_pts, c)), styles=styles)
+    for name, d in docs.items():
         sendable(tmp, name, d)
         if render(tmp, name, d) is None:
             return
-    _, _, pr = read_png(tmp / f"seam_pair-{SIZE}.png")
-    _, _, qr = read_png(tmp / f"seam_quad-{SIZE}.png")
-    differ = sum(1 for a, b in zip(pr, qr) for i in range(0, len(a), 3) if a[i:i + 3] != b[i:i + 3])
-    if differ > 6:
-        fail(f"two same-coloured triangles sharing an edge differ from their quad in {differ} px: a seam")
+    for c in ("a", "h"):
+        _, _, pr = read_png(tmp / f"seam_pair_{c}-{SIZE}.png")
+        _, _, qr = read_png(tmp / f"seam_quad_{c}-{SIZE}.png")
+        differ = sum(1 for a, b in zip(pr, qr) for i in range(0, len(a), 3) if a[i:i + 3] != b[i:i + 3])
+        if differ:
+            fail(f"two same-coloured triangles ({c}) sharing an edge differ from their quad in {differ} px: a seam")
     seam = three_way(tmp, "seam_two", solid(tmp, "seam_a"), solid(tmp, "seam_b"))
     if seam > 4:
         fail(f"two triangles sharing an edge let the background through {seam} px along it")

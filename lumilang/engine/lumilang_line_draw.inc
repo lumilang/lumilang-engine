@@ -106,15 +106,26 @@ static void line_draw_segments(line_draw_t *ld, lv_layer_t *layer, const lv_area
     }
 }
 
-/* A closed shape's fill, in one pass with soft edges, under its box's `clip` if any. @req UI-48 @req UI-93 */
+/* A closed outline of whole-pixel points, in one pass with soft edges, under its box's `clip` if any. @req UI-48 @req UI-93 */
 /* @cost O(rows x (pts + w)) per draw; rows <= 40, w <= 800; bounded: pts <= 32 per polygon */
+static void line_fill_abs(lv_layer_t *layer, const lv_point_precise_t *pt, uint8_t n, lv_color_t color, lv_opa_t opa,
+                          rast_clip_t *clip, uint32_t snap)
+{
+    rast_pt_t fx[LUMILANG_LINE_MAX_POINTS];
+    for (uint8_t i = 0; i < n; i++) fx[i] = (rast_pt_t) { (int32_t) pt[i].x * RAST_PX, (int32_t) pt[i].y * RAST_PX };
+    rast_fill(layer, fx, n, color, opa, snap, clip);
+}
+
+/* @cost O(rows x (pts + w)) per draw; as line_fill_abs */
 static void line_fill(const line_draw_t *ld, lv_layer_t *layer, const lv_area_t *area, rast_clip_t *clip,
                       lv_opa_t opa, uint32_t snap)
 {
-    rast_pt_t fx[LUMILANG_LINE_MAX_POINTS];
-    for (uint8_t i = 0; i < ld->n; i++)
-        fx[i] = (rast_pt_t) { (int32_t) (ld->pt[i].x + area->x1) * RAST_PX, (int32_t) (ld->pt[i].y + area->y1) * RAST_PX };
-    rast_fill(layer, fx, ld->n, ld->fill_color, opa, snap, clip);
+    lv_point_precise_t abs_pt[LUMILANG_LINE_MAX_POINTS];
+    for (uint8_t i = 0; i < ld->n; i++) {
+        abs_pt[i].x = ld->pt[i].x + area->x1;
+        abs_pt[i].y = ld->pt[i].y + area->y1;
+    }
+    line_fill_abs(layer, abs_pt, ld->n, ld->fill_color, opa, clip, snap);
 }
 
 /* Does anything this line paints reach the pass's clip? A band that misses

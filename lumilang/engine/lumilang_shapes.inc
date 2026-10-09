@@ -1375,15 +1375,119 @@ static void shapes_snap_forget(shapes_t *g)
     free(g->snap);
     g->snap = NULL;
 }
+
+/* A fill held back so that the next drawn, of its colour and opacity and running one of its edges backwards, joins it:
+ * one outline whose shared edge is gone, its cells and rows no longer walked twice, and no seam left where two
+ * translucent fills each blended it. Whole pixels on screen. @req UI-93 */
+typedef struct { int16_t x, y; } held_pt_t;
+typedef struct { held_pt_t pt[LUMILANG_LINE_MAX_POINTS]; uint32_t snap; lv_color_t color; lv_opa_t opa; uint8_t n; } held_fill_t;
+
+/* @cost O(rows x w) per draw; as line_fill_abs */
+static void held_draw(held_fill_t *h, lv_layer_t *layer)
+{
+    if (h->n < 3) return;
+    lv_point_precise_t p[LUMILANG_LINE_MAX_POINTS];
+    for (uint8_t i = 0; i < h->n; i++) p[i] = (lv_point_precise_t) { h->pt[i].x, h->pt[i].y };
+    line_fill_abs(layer, p, h->n, h->color, h->opa, NULL, h->snap);
+    h->n = 0;
+}
+
+/* Point `i` of `ld` placed at `a`. */
+static held_pt_t held_at(const line_draw_t *ld, const lv_area_t *a, uint8_t i)
+{
+    return (held_pt_t) { (int16_t) (ld->pt[i].x + a->x1), (int16_t) (ld->pt[i].y + a->y1) };
+}
+
+/* The one edge `later` marks in the held outline that ld runs backwards: its index there in *i and in ld in *j. */
+/* @cost O(pts^2) per call; pts <= 32 */
+static bool held_shared(const held_fill_t *h, uint32_t later, const line_draw_t *ld, const lv_area_t *at, uint8_t *i,
+                        uint8_t *j)
+{
+    uint8_t m = h->n, n = ld->n, found = 0;
+    for (; later; later &= later - 1) {
+        uint8_t e = (uint8_t) __builtin_ctz(later);
+        held_pt_t a = h->pt[e], b = h->pt[e + 1 < m ? e + 1 : 0];
+        for (uint8_t f = 0; f < n; f++) {
+            held_pt_t c = held_at(ld, at, f), d = held_at(ld, at, f + 1 < n ? f + 1 : 0);
+            if (c.x != b.x || c.y != b.y || d.x != a.x || d.y != a.y) continue;
+            if (found++) return false;
+            *i = e;
+            *j = f;
+        }
+    }
+    return found;
+}
+
+/* ld's outline after the held one's, from the shared edge's end round to its start and on round ld. An opaque one looks
+ * only where the seam pass found a later shape sharing an edge; two shared edges would leave a slit, one side hard, and
+ * translucent ones stay convex so that no part is covered twice: neither is joined. */
+/* @cost O(pts^2) per call; pts <= 32. Out of line: its outlines stay off the stack the draws below run on. */
+static __attribute__((noinline)) bool held_join(held_fill_t *h, const line_draw_t *ld, const lv_area_t *at, uint32_t snap)
+{
+    uint8_t m = h->n, n = ld->n, i = 0, j = 0;
+    bool opaque = h->opa >= LV_OPA_MAX;
+    if (m + n - 2 > LUMILANG_LINE_MAX_POINTS || !held_shared(h, opaque ? h->snap : m < 32 ? (1u << m) - 1u : ~0u, ld, at, &i, &j))
+        return false;
+    held_pt_t u[LUMILANG_LINE_MAX_POINTS];
+    uint32_t us = 0;
+    uint8_t k = 0;
+    for (uint8_t t = 1; t <= m; t++, k++) {   /* each point's outgoing edge: the held one's, then ld's from the shared start */
+        uint8_t v = (uint8_t) ((i + t) % m);
+        u[k] = h->pt[v];
+        us |= ((t < m ? h->snap >> v : snap >> (j + 1) % n) & 1u) << k;
+    }
+    for (uint8_t t = 2; t < n; t++, k++) {
+        uint8_t v = (uint8_t) ((j + t) % n);
+        u[k] = held_at(ld, at, v);
+        us |= ((snap >> v) & 1u) << k;
+    }
+    if (!opaque) {
+        rast_pt_t r[LUMILANG_LINE_MAX_POINTS];
+        for (uint8_t t = 0; t < k; t++) r[t] = (rast_pt_t) { u[t].x, u[t].y };
+        if (!rast_convex(r, k)) return false;
+    }
+    memcpy(h->pt, u, k * sizeof *u);
+    h->n = k;
+    h->snap = us;
+    return true;
+}
+
+/* `sh` held, joined to what is held, or (false) left to draw as it is: only a fill alone, on 16-bit glass. */
+/* @cost O(pts^2 + rows x w) per shape; pts <= 32, as held_join and held_draw */
+static bool held_take(held_fill_t *h, const shape_t *sh, lv_layer_t *layer, const lv_area_t *cc, uint32_t snap)
+{
+    const line_draw_t *ld = sh->ld;
+    lv_area_t a = area_on_screen(&sh->box, cc);
+    bool fill = ld && ld->closed && !ld->stroke && ld->n >= 3;
+    for (uint8_t i = 0; fill && i < ld->n; i++) fill = fits16((lv_point_precise_t) { ld->pt[i].x + a.x1, ld->pt[i].y + a.y1 });
+    if (fill && h->n && lv_color_eq(h->color, ld->fill_color) && h->opa == sh->paint.opa && held_join(h, ld, &a, snap))
+        return true;
+    held_draw(h, layer);
+    if (!fill) return false;
+    for (uint8_t i = 0; i < ld->n; i++) h->pt[i] = held_at(ld, &a, i);
+    h->snap = snap;
+    h->color = ld->fill_color;
+    h->opa = sh->paint.opa;
+    h->n = ld->n;
+    return true;
+}
 #else
 static void shapes_snap(shapes_t *g, const lv_area_t *cc) { (void) g; (void) cc; }
 static void shapes_snap_release(void) {}
 static void shapes_snap_forget(shapes_t *g) { (void) g; }
+typedef struct { uint8_t n; } held_fill_t;
+static void held_draw(held_fill_t *h, lv_layer_t *layer) { (void) h; (void) layer; }
+static bool held_take(held_fill_t *h, const shape_t *sh, lv_layer_t *layer, const lv_area_t *cc, uint32_t snap)
+{
+    (void) h; (void) sh; (void) layer; (void) cc; (void) snap;
+    return false;
+}
 #endif
 
 /* @cost O(shapes x pts x rows x w) per draw; shapes <= 1024, the rest as shape_draw */
 LUMILANG_HOT static void shapes_draw_range(shapes_t *g, lv_layer_t *layer, const lv_area_t *cc, uint16_t from, uint16_t to)
 {
+    held_fill_t held = { .n = 0 };
     for (uint16_t k = from; k < to; k++) {
         shape_t one;
         shape_ld_t b;
@@ -1391,10 +1495,13 @@ LUMILANG_HOT static void shapes_draw_range(shapes_t *g, lv_layer_t *layer, const
         if (!sh) continue;
         bool fills = sh->ld && sh->ld->closed;
         if (fills) shapes_snap(g, cc);   /* once a refresh, and only once a band fills a polygon */
-        s_rast_coarse = shape_coarse(g, k);
-        shape_draw(sh, layer, cc, fills && g->snap ? g->snap[k] : 0);
+        uint32_t snap = fills && g->snap ? g->snap[k] : 0;
+        bool coarse = shape_coarse(g, k);
+        if (coarse != s_rast_coarse) { held_draw(&held, layer); s_rast_coarse = coarse; }   /* a held outline draws in its own edge quality */
+        if (!held_take(&held, sh, layer, cc, snap)) shape_draw(sh, layer, cc, snap);
         lumilang_shapes_drawn++;
     }
+    held_draw(&held, layer);
     s_rast_coarse = false;
     rast_release();
 }
