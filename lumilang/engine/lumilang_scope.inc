@@ -408,11 +408,13 @@ static lumiv_t lumis_globals(const lumilang_scopes_t *t) { return t ? t->globals
 static uint32_t s_state_reads;   /* test-only: lumilang_eval_debug_counts() */
 static uint8_t s_rd_last = KEY_NO_BUCKET;   /* the bucket lumis_state() last read, for the memo slot it fills */
 
-/* Which of KEY_BUCKETS the written-out key `pre` then `name` falls in: a device key's write and its reads agree. */
-/* @cost O(plen + len) per read; a written-out key, < LUMILANG_LOCAL_KEY when it can be a device key */
-static uint8_t key_bucket(const char *pre, unsigned plen, const char *name, unsigned len)
+/* Which of KEY_BUCKETS a read key falls in: 0 for one the device wrote itself (`v` came from the local document, a finger's
+ * among them), else a hash of the written-out key `pre` then `name`, so a finger's step reads again only what reads a device
+ * key. A key becoming or ceasing to be one is a write of every bucket (local_put, local_drop). */
+/* @cost O(plen + len) per read; a written-out key */
+static uint8_t key_bucket(lumiv_t state, lumiv_t v, const char *pre, unsigned plen, const char *name, unsigned len)
 {
-    return (uint8_t) (lumim_fnv(lumim_fnv(LUMIM_FNV0, pre, plen), name, len) % KEY_BUCKETS);
+    return v.d && v.d != state.d ? 0 : (uint8_t) (1 + lumim_fnv(lumim_fnv(LUMIM_FNV0, pre, plen), name, len) % (KEY_BUCKETS - 1));
 }
 
 /* The state keys one evaluation has read and what each read, held on its outermost lumiexpr_read_names()'s stack
@@ -469,7 +471,6 @@ LUMILANG_HOT static lumiv_t lumis_state(lumiv_t state, const lumilang_scopes_t *
     unsigned plen;
     const char *pre = lumis_prefix(t, s, &plen);
     LUMILANG_TRACE_READ(pre, plen, name, len);
-    if (s_rd_on) rd_bucket(s_rd_last = key_bucket(pre, plen, name, len));
     lumiv_t v = lumiv_none();
     if (!plen) {
         v = local_get(name, len);
@@ -479,7 +480,9 @@ LUMILANG_HOT static lumiv_t lumis_state(lumiv_t state, const lumilang_scopes_t *
         memcpy(k + plen, name, len);
         v = local_get(k, plen + len);
     }
-    return lumiv_ok(v) ? v : lumiv_get_name2(state, pre, plen, name, len);
+    if (!lumiv_ok(v)) v = lumiv_get_name2(state, pre, plen, name, len);
+    if (s_rd_on) rd_bucket(s_rd_last = key_bucket(state, v, pre, plen, name, len));
+    return v;
 }
 
 /* A state key read for an expression: inside an evaluation reading its names, a key it already read answers from
@@ -495,7 +498,7 @@ static __attribute__((noinline)) lumiv_t lumis_state_kept(lumiv_t state, const l
         pre = lumis_prefix(t, lumis_name(t, LUMIS_INDEX(s), &nm, &nlen, false, local), &plen);
         if (lumis_xr_get(pre, plen, nm, nlen, &v)) {
             if (s_tr_g) shapes_trace(s, name, len, local);
-            s_rd_last = s_rd_on ? key_bucket(pre, plen, nm, nlen) : KEY_NO_BUCKET;
+            s_rd_last = s_rd_on ? key_bucket(state, v, pre, plen, nm, nlen) : KEY_NO_BUCKET;
             if (s_rd_on) rd_bucket(s_rd_last);
             return v;
         }

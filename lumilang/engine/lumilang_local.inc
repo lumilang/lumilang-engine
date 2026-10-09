@@ -26,10 +26,7 @@ static bool s_local_evicted;   /* the store gave a key way since boot: said once
 static luminode_doc_t *s_local_doc;
 static lv_timer_t *s_settle_timer;
 
-static uint8_t s_local_keys;   /* key_bucket()s written or dropped since the last local pass, as s_wr_mask reads them */
-
-/* @cost O(len) per write; len < LUMILANG_LOCAL_KEY */
-static void local_moved(const char *key, unsigned len) { s_local_keys |= (uint8_t) (1u << key_bucket("", 0, key, len)); }
+static uint8_t s_local_keys;   /* key_bucket()s written since the last local pass, as s_wr_mask reads them: 1, or all for a key made or dropped */
 
 LUMILANG_HOT static local_t *local_find(const char *name, unsigned len)
 {
@@ -112,8 +109,9 @@ static bool local_put(const char *key, unsigned klen, const char *lit, bool held
         l->key[klen] = '\0';
         l->val[0] = '\0';   /* a reused slot still holds a dropped key's value: an equal write would mark nothing moved */
         l->server = server_sig(l->key);
+        s_local_keys = LUMIP_KEYS_ALL;
     }
-    if (strcmp(l->val, lit)) local_moved(key, klen);
+    if (strcmp(l->val, lit)) s_local_keys |= 1;
     snprintf(l->val, sizeof l->val, "%s", lit);
     l->held = held;
     l->moved = false;
@@ -124,7 +122,7 @@ static bool local_put(const char *key, unsigned klen, const char *lit, bool held
 
 static void local_drop(local_t *l)
 {
-    local_moved(l->key, (unsigned) strlen(l->key));
+    s_local_keys = LUMIP_KEYS_ALL;
     *l = s_local[--s_n_local];
     local_reparse();
 }

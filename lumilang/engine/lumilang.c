@@ -1013,6 +1013,29 @@ LUMILANG_HOT static bool entry_holds(const lumip_entry_t *e, ctx_t *c)
 enum { LUMIPC_OK, LUMIPC_FLIP, LUMIPC_REBUILD };
 static int s_n_dirty;   /* gates lumip_check() marked LUMIP_DIRTY */
 
+/* entry_holds(), passed over on a finger's write as patch_keyed() is when what the entry last read misses every key moved;
+ * a condition (a gate's, which no patch_one() reads) notes its own reads. @req UI-57 */
+/* @cost O(names + texts + instr) per entry; as entry_holds, O(1) passed over */
+static bool entry_holds_keyed(lumip_entry_t *e, ctx_t *c)
+{
+    if (s_wr_on && e->keys && !(e->keys & s_wr_mask)) {
+        s_keys_skipped++;
+        bool h = !s_keys_verify || entry_holds(e, c);
+        s_keys_missed += !h;
+        return h;
+    }
+    if (!lumip_gated(e) && e->kind != LUMIP_COND) return entry_holds(e, c);
+    bool on = s_rd_on;
+    uint8_t outer = s_rd_keys;
+    s_rd_on = true;
+    s_rd_keys = 0;
+    bool h = entry_holds(e, c);
+    e->keys = s_rd_keys;
+    s_rd_keys |= outer;
+    s_rd_on = on;
+    return h;
+}
+
 /* Pass one: LUMIPC_FLIP when a COND of this table's own moved, LUMIPC_REBUILD when only a rebuild follows; dirty gates marked. */
 /* @cost O(fp x (names + texts + instr)) per patch; fp = patch entries */
 static int lumip_check(lumip_entry_t *t, const uint16_t *scope, int n, ctx_t *c)
@@ -1020,13 +1043,13 @@ static int lumip_check(lumip_entry_t *t, const uint16_t *scope, int n, ctx_t *c)
     lumip_walk_t was = lumip_walk(t, scope);
     int r = LUMIPC_OK;
     for (lumip_entry_t *e = t; r == LUMIPC_OK && e < t + n; e++)
-        if (e->kind == LUMIP_COND && !lumip_gated(e) && !entry_holds(e, c)) r = LUMIPC_FLIP;
+        if (e->kind == LUMIP_COND && !lumip_gated(e) && !entry_holds_keyed(e, c)) r = LUMIPC_FLIP;
     for (lumip_entry_t *e = t; r == LUMIPC_OK && e < t + n; e++) {
         if (!lumip_gated(e)) {
-            if (e->kind != LUMIP_COND && !entry_holds(e, c)) r = LUMIPC_REBUILD;
+            if (e->kind != LUMIP_COND && !entry_holds_keyed(e, c)) r = LUMIPC_REBUILD;
             continue;
         }
-        int g = !entry_holds(e, c) ? LUMIPC_FLIP
+        int g = !entry_holds_keyed(e, c) ? LUMIPC_FLIP
               : e->gate->park & PARK_ON ? LUMIPC_OK   /* parked: unread until it shows */
               : lumip_check(e->gate->e, gate_scope(e->gate), e->gate->n, c);
         e->flags = (uint8_t) (g == LUMIPC_FLIP ? e->flags | LUMIP_DIRTY : e->flags & ~LUMIP_DIRTY);
@@ -1299,7 +1322,7 @@ static void patch_keyed(lumip_entry_t *e, ctx_t *c, int *moved)
     s_rd_on = true;
     s_rd_keys = 0;
     patch_one(e, c, moved);
-    e->keys = s_rd_keys;
+    e->keys = (uint8_t) (s_rd_keys | (e->kind == LUMIP_COND ? e->keys : 0));   /* and what its condition read */
     s_rd_keys |= outer;
     s_rd_on = on;
 }
