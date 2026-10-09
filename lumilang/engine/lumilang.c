@@ -1062,11 +1062,11 @@ static int lumip_check(lumip_entry_t *t, const uint16_t *scope, int n, ctx_t *c)
 
 static lv_obj_t *drag_obj(void);
 
-/* A widget under `o` that a finger holds or whose event is running: removing it is a rebuild's call. */
+/* A widget under `o` that a finger holds (pressed) or whose event is running: removing it is a rebuild's call. */
 /* @cost O(widgets) per call; widgets under one gate, a recursive walk */
 static bool held_within(lv_obj_t *o, const lv_obj_t *pressed)
 {
-    if (o == drag_obj() || o == pressed) return true;
+    if (o == drag_obj() || o == pressed || lv_obj_has_state(o, LV_STATE_PRESSED)) return true;
     for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++)
         if (held_within(lv_obj_get_child(o, i), pressed)) return true;
     return false;
@@ -1185,12 +1185,12 @@ static bool gate_is_page(const gate_t *g)
 /* A gate its own `hidden` now hides: its widgets hidden by flag and kept, unread, so showing it again is no build
  * (#1769). Not one whose build started something that runs, nor a page: the document was admitted with its pool.
  * Nor with less than a second reserve free where documents live: what it holds is not charged to the heap (#1809). @req UI-15 @req CAP-1 @req CAP-6 */
-/* @cost O(widgets + shapes x pts) per flip; held_within() and the ink of the gate's subtree */
+/* @cost O(widgets + shapes x pts) per flip; the ink of the gate's subtree */
 static bool gate_park(lumip_entry_t *t, int i, ctx_t *c, int *moved)
 {
     gate_t *g = t[i].gate;
     if (!(g->park & PARK_OK) || !(g->bits & GATE_UP) || s_rt || s_park_short || luminode_mem_free() < 2 * LUMINODE_HEAP_RESERVE
-        || entry_holds(&t[i], c) || held_within(g->obj, lv_indev_get_active_obj()) || gate_is_page(g)) return false;
+        || entry_holds(&t[i], c) || gate_is_page(g)) return false;
     ink_set_hidden(g->obj, true);
     g->park |= PARK_ON;
     t[i].flags = (uint8_t) ((t[i].flags | LUMIP_BUILT_AS) & ~LUMIP_DIRTY);   /* built as hidden: holds while it stays so */
@@ -1329,7 +1329,7 @@ static void patch_keyed(lumip_entry_t *e, ctx_t *c, int *moved)
 }
 
 /* Pass two: what goes gives its pool back before `shows` builds what appears; false leaves the rest to a rebuild. */
-/* @cost O(fp x names + groups x shapes x ptx x instr) per patch; fp = patch entries, names = state names (turntable 22); bounded: only a group's one LUMIP_SHAPES entry reaches shapes_patch */
+/* @cost O(fp x names + groups x shapes x ptx x instr) per patch; fp = patch entries, names = state names (turntable 22); bounded: only a group's one LUMIP_SHAPES entry reaches shapes_patch; held_within() walks a flipping gate once */
 LUMILANG_HOT static bool lumip_patch(lumip_entry_t *t, const uint16_t *scope, int n, ctx_t *c, int *moved, bool shows)
 {
     lumip_walk_t was = lumip_walk(t, scope);
@@ -1343,7 +1343,8 @@ LUMILANG_HOT static bool lumip_patch(lumip_entry_t *t, const uint16_t *scope, in
         } else if (e->gate->park & PARK_ON) {
             if (shows) ok = gate_show(t, i, c, moved);
         } else if (shows == !(e->gate->bits & GATE_UP)) {
-            ok = gate_park(t, i, c, moved) || gate_flip(t, i, c->state, moved);
+            if ((e->gate->bits & GATE_UP) && held_within(e->gate->obj, lv_indev_get_active_obj())) s_flip_held = true;   /* a rebuild would drop the press: the lift flips it */
+            else ok = gate_park(t, i, c, moved) || gate_flip(t, i, c->state, moved);
         }
     }
     lumip_walk_end(was);

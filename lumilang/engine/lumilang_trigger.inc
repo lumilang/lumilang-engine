@@ -296,7 +296,7 @@ static void trig_pick_turn(trig_mem_t *m, lv_obj_t *o, lumiv_t pick, bool now, u
     uint32_t e = t - m->t0;
     bool playing = m->phase == TM_PLAY && e < fm.ms;
     bool glass = playing && e < fm.ms / 2 ? m->from_branch : m->last != 0;
-    bool fades = glass != now && fm.ms > 1 && trig_pick_fades(o, pick);
+    bool fades = glass != now && fm.ms > 1 && !s_local_finger && trig_pick_fades(o, pick);   /* a finger's write lands now */
     m->phase = fades ? TM_PLAY : TM_IDLE;
     m->t0 = t;
     m->from_branch = glass;

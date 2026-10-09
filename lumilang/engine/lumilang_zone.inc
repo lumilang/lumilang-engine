@@ -235,7 +235,11 @@ static void zone_read(lv_indev_t *in, lv_indev_data_t *d)
         d->point.x += s_zone_move.x;
         d->point.y += s_zone_move.y;
     }
-    if (!down && s_zone_down) zone_restore();
+    if (!down && s_zone_down) {
+        zone_restore();
+        if (s_flip_held) lv_async_call(local_flip, NULL);
+        s_flip_held = false;
+    }
     s_zone_down = down;
 }
 
