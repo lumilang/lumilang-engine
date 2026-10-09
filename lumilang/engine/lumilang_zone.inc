@@ -59,29 +59,33 @@ static struct {
     uint8_t  nsup;
 } s_arb;
 
-/* A drawn area holds p: the hit shape's pieces, a polygon target's outline, else the box. */
-static bool zone_exact(lv_obj_t *o, const lv_area_t *a, lv_point_t p)
+/* A drawn area holds p: `vis` (the box `a` cut by every ancestor's clip) and the hit shape's pieces or a polygon target's outline. */
+static bool zone_exact(lv_obj_t *o, const lv_area_t *a, const lv_area_t *vis, lv_point_t p)
 {
+    bool in = zone_holds(zone_box(vis), 0, p.x, p.y);
 #if LUMILANG_HIT_SHAPES
     const int16_t *blob = hit_blob_of(o);
-    if (blob) return zone_holds(zone_box(a), 0, p.x, p.y) && hit_test(blob, lv_area_get_width(a), lv_area_get_height(a), p.x - a->x1, p.y - a->y1);
-    if (hit_is_polygon(o)) return zone_holds(zone_box(a), 0, p.x, p.y) && polygon_covers(o, p.x - a->x1, p.y - a->y1, 0);
+    if (blob) return in && hit_test(blob, lv_area_get_width(a), lv_area_get_height(a), p.x - a->x1, p.y - a->y1);
+    if (hit_is_polygon(o)) return in && polygon_covers(o, p.x - a->x1, p.y - a->y1, 0);
 #else
     (void) o;
+    (void) a;
 #endif
-    return zone_holds(zone_box(a), 0, p.x, p.y);
+    return in;
 }
 
-/* Every visible node under `o` that answers a press and whose drawn area or grab pad holds p, in draw order (a later one is above). */
+/* Every node under `o` that answers a press and whose drawn area (cut by every ancestor's clip) or grab pad holds p, in draw order (a later one is above). */
 static void zone_walk(lv_obj_t *o, lv_point_t p)
 {
     if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return;
-    lv_area_t area;
+    lv_area_t area, vis;
     lv_obj_get_coords(o, &area);
-    if (press_answers(o) && lv_obj_is_visible(o)) {
-        bool exact = zone_exact(o, &area, p);
-        if (exact || (!hit_blob_of(o) && zone_holds(zone_box(&area), zone_pad(o), p.x, p.y)
-                      && (!hit_is_polygon(o) || polygon_covers(o, p.x - area.x1, p.y - area.y1, zone_pad(o))))) {
+    vis = area;
+    if (press_answers(o) && lv_obj_area_is_visible(o, &vis)) {
+        int32_t pad = zone_pad(o);
+        bool exact = zone_exact(o, &area, &vis, p);
+        if (exact || (!hit_blob_of(o) && zone_holds(zone_box(&vis), pad, p.x, p.y)
+                      && (!hit_is_polygon(o) || polygon_covers(o, p.x - area.x1, p.y - area.y1, pad)))) {
             if (s_arb.n == ARB_MAX) s_arb.full = true;
             else s_arb.c[s_arb.n++] = (arb_t) { o, exact, lumilang_node_is_drag(o) };
         }
