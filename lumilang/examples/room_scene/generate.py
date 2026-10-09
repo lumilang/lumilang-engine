@@ -14,6 +14,7 @@ import sys
 sys.path.append(str(pathlib.Path(__file__).resolve().parent.parent))
 import _common  # noqa: E402
 import _room  # noqa: E402
+from _scenery import line, poly, rect  # noqa: E402
 from _room import BRIGHTNESS, CEILING, DAYLIGHT, FINGER, LAMP, ON, PAINT, POSITION, TV, VERB, canvas, lit  # noqa: E402
 
 FLOOR = 76                 # the skirting's line, percent of the panel's height
@@ -47,28 +48,6 @@ CLASSES = {
     "sun": {"background_color": PAINT["lit"], **ORB},
     "moon": {"background_color": "muted", **ORB},
 }
-
-
-def num(v):
-    """A coordinate: a plain number when it is one the schema takes (0 to 100, two decimals), else an expression."""
-    return (int(v) if float(v).is_integer() else v) if 0 <= v <= 100 and round(v, 2) == v else {"expr": f"{v:g}"}
-
-
-def shape(kind, cls, kw, **geometry):
-    return {"type": kind, **geometry, **({"class": cls} if cls else {}), **kw}
-
-
-def rect(x0, y0, x1, y1, cls=None, **kw):
-    """A shape box by its corners, in percent of its group."""
-    return shape("box", cls, kw, at=[num((x0 + x1) / 2), num((y0 + y1) / 2)], width=f"{x1 - x0}%", height=f"{y1 - y0}%")
-
-
-def poly(pts, cls=None, kind="polygon", **kw):
-    return shape(kind, cls, kw, points=[list(p) for p in pts])
-
-
-def line(pts, cls, **kw):
-    return poly(pts, cls, "line", **kw)
 
 
 def sized(x, y, w, h, **kw):

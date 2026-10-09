@@ -1,0 +1,12 @@
+{
+  "z1.on": 1,
+  "z2.on": 0,
+  "z3.on": 0,
+  "z1.moist": 70,
+  "z2.moist": 45,
+  "z3.moist": 20,
+  "sun.up": 1,
+  "cloud": 30,
+  "rain": 0,
+  "lamp.on": 0
+}

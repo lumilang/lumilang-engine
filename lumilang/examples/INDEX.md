@@ -292,6 +292,12 @@ this and see what it looks like".
   and light; renders.conf draws it in `lumen`, the theme message beside it.
   `test_room.py` holds it on five boards in four states through
   `_roomcheck.py`.
+- `garden/` — a garden whose beds are its irrigation valves: soil coloured
+  by moisture, plants that droop when dry, sprinklers stepped on `g.uptime`
+  while a valve is open, a sky of flat bands with clouds by cover and rain
+  from the rain sensor, and a lamp that lights the lawn. The outdoor pieces
+  are `_scenery.py`'s; `test_garden.py` holds it on five boards through
+  `_roomcheck.py`.
 - `room_iso/` — a living room as its own control surface, drawn in 2:1
   isometric projection by its generator (world coordinates through one
   `iso()`), polygons in one `shapes` widget shaded by face. Transparent

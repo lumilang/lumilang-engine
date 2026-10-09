@@ -1,0 +1,740 @@
+{
+  "lumilang": 1,
+  "id": "garden",
+  "classes": {
+    "sky_d0": { "background_color": "cool", "background_opacity": 62 },
+    "sky_d1": { "background_color": "cool", "background_opacity": 74 },
+    "sky_d2": { "background_color": "cool", "background_opacity": 87 },
+    "sky_d3": { "background_color": "cool", "background_opacity": 100 },
+    "sky_n0": { "background_color": "bg" },
+    "sky_n1": { "background_color": "surface_1" },
+    "sky_n2": { "background_color": "surface_2" },
+    "sky_n3": { "background_color": "surface_3" },
+    "crater": { "background_color": "outline", "background_opacity": 45, "border_radius": 256 },
+    "puff": { "background_color": "fg", "background_opacity": 92, "border_radius": 256 },
+    "puff_lo": { "background_color": "muted", "background_opacity": 80, "border_radius": 256 },
+    "dusk": { "background_color": "surface_3", "border_radius": 256 },
+    "dusk_lo": { "background_color": "surface_2", "border_radius": 256 },
+    "storm": { "background_color": "outline", "border_radius": 256 },
+    "storm_lo": { "background_color": "surface_3", "border_radius": 256 },
+    "hill_far": { "fill_color": "water" },
+    "hill_near": { "fill_color": "ok" },
+    "hill_far_n": { "fill_color": "surface_1" },
+    "hill_near_n": { "fill_color": "bg" },
+    "lawn": { "fill_color": "grass", "background_color": "grass" },
+    "hit": {
+      "background_color": "fg",
+      "background_opacity": 0,
+      "border_width": 0,
+      "border_radius": "1.5mm",
+      "while": [{ "state": "pressed", "background_opacity": 16, "duration": [0, 120] }]
+    },
+    "roof": { "fill_color": "surface_3" },
+    "pane_day": { "background_color": "cool", "background_opacity": 50 },
+    "pane_lit": { "background_color": "light" },
+    "fence": { "background_color": "muted", "border_radius": "0.6mm" },
+    "fence_n": { "background_color": "surface_2", "border_radius": "0.6mm" },
+    "rail": { "background_color": "muted" },
+    "rail_n": { "background_color": "surface_2" },
+    "bark": { "background_color": "surface_3" },
+    "bark_n": { "background_color": "bg" },
+    "crown": { "background_color": "grass", "border_radius": 256 },
+    "crown_hi": { "background_color": "ok", "border_radius": 256 },
+    "crown_n": { "background_color": "surface_1", "border_radius": 256 },
+    "plank": { "background_color": "surface_3", "border_radius": "0.5mm" },
+    "plank_n": { "background_color": "surface_2", "border_radius": "0.5mm" },
+    "wet": { "background_color": "surface_1", "border_radius": 256 },
+    "damp": { "background_color": "accent_container", "border_radius": 256 },
+    "dry": { "background_color": "heat", "background_opacity": 55, "border_radius": 256 },
+    "rose": { "background_color": "danger" },
+    "herb": { "background_color": "shade" },
+    "veg": { "background_color": "heat" },
+    "wilted": { "background_color": "muted" },
+    "lantern_on": { "background_color": "light", "border_radius": "0.4mm" },
+    "lantern_off": { "background_color": "surface_3", "border_radius": "0.4mm" },
+    "pool": { "background_color": "light", "background_opacity": 14, "border_radius": 256 },
+    "name": { "font": "caption", "color": "muted" },
+    "reading": { "font": "caption", "color": "fg" }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "background_color": "bg", "padding": 0 },
+    "children": [
+      {
+        "type": "shapes",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "box",
+            "at": [50, 25],
+            "width": "100%",
+            "height": "50%",
+            "class": { "$": "sun.up", "eq": 1, "then": "sky_d0", "else": "sky_n0" }
+          },
+          {
+            "type": "box",
+            "at": [50, 31],
+            "width": "100%",
+            "height": "38%",
+            "class": { "$": "sun.up", "eq": 1, "then": "sky_d1", "else": "sky_n1" }
+          },
+          {
+            "type": "box",
+            "at": [50, 37],
+            "width": "100%",
+            "height": "26%",
+            "class": { "$": "sun.up", "eq": 1, "then": "sky_d2", "else": "sky_n2" }
+          },
+          {
+            "type": "box",
+            "at": [50, 42.5],
+            "width": "100%",
+            "height": "15%",
+            "class": { "$": "sun.up", "eq": 1, "then": "sky_d3", "else": "sky_n3" }
+          },
+          {
+            "type": "repeat",
+            "count": 8,
+            "children": [
+              {
+                "type": "box",
+                "hidden": { "$": "sun.up", "eq": 1 },
+                "at": [{ "expr": "(i * 37 + 23) % 100" }, { "expr": "(i * 53 + 5) % 30 + 2" }],
+                "style": {
+                  "background_color": "fg",
+                  "border_radius": 256,
+                  "width": "0.6mm",
+                  "height": "0.6mm",
+                  "when": { "round": { "width": "0.3mm", "height": "0.3mm" } }
+                }
+              }
+            ]
+          },
+          {
+            "type": "repeat",
+            "count": 9,
+            "children": [
+              {
+                "type": "box",
+                "class": {
+                  "$": "rain",
+                  "eq": 1,
+                  "then": { "expr": "i % 3 == 0", "then": "storm_lo", "else": "storm" },
+                  "else": {
+                    "$": "sun.up",
+                    "eq": 1,
+                    "then": { "expr": "i % 3 == 0", "then": "puff_lo", "else": "puff" },
+                    "else": { "expr": "i % 3 == 0", "then": "dusk_lo", "else": "dusk" }
+                  }
+                },
+                "at": [
+                  {
+                    "expr": "(floor(i / 3) == 0 ? 24 : floor(i / 3) == 1 ? 52 : 36) + (i % 3 == 1 ? -2.5 : i % 3 == 2 ? 2.5 : 0)"
+                  },
+                  {
+                    "expr": "(floor(i / 3) == 0 ? 12 : floor(i / 3) == 1 ? 7 : 22) + (i % 3 == 0 ? 2 : i % 3 == 1 ? -0.5 : -1.5)"
+                  }
+                ],
+                "width": { "expr": "i % 3 == 0 ? 14% : 8%" },
+                "height": { "expr": "i % 3 == 0 ? 5% : i % 3 == 1 ? 7% : 9%" },
+                "hidden": { "expr": "cloud <= floor(i / 3) * 25 + 5" }
+              }
+            ]
+          },
+          {
+            "type": "repeat",
+            "count": 2,
+            "children": [
+              {
+                "type": "line",
+                "points": [[0, 0], [50, 70], [100, 0]],
+                "width": "3%",
+                "height": "2%",
+                "hidden": { "expr": "sun.up == 0 ? 1 : rain" },
+                "at": [{ "expr": "57 + i * 5" }, { "expr": "9 + i * 3" }],
+                "style": {
+                  "stroke_color": "surface_3",
+                  "stroke_width": "0.4mm",
+                  "when": { "round": { "stroke_width": "0.15mm" } }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "style": { "padding": 0 },
+        "when": { "round": { "width": "70%", "height": "70%" } },
+        "children": [
+          {
+            "type": "shapes",
+            "at": [74, 20],
+            "children": [
+              {
+                "type": "repeat",
+                "count": 4,
+                "children": [
+                  {
+                    "type": "line",
+                    "points": [[50, 0], [50, 100]],
+                    "rotate": { "expr": "i * 45" },
+                    "height": { "expr": "(100 - cloud) * 0.45% + 55%" },
+                    "hidden": { "expr": "sun.up == 0 ? 1 : rain == 1" },
+                    "style": {
+                      "stroke_color": "light",
+                      "stroke_width": "0.5mm",
+                      "when": { "round": { "stroke_width": "0.3mm" } }
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "box",
+                "at": [50, 50],
+                "width": "50%",
+                "height": "50%",
+                "hidden": { "expr": "sun.up == 0 ? 1 : rain == 1" },
+                "style": { "background_color": "light", "border_radius": 256 }
+              },
+              {
+                "type": "box",
+                "at": [50, 50],
+                "width": "56%",
+                "height": "56%",
+                "hidden": { "$": "sun.up", "eq": 1 },
+                "style": { "background_color": "muted", "border_radius": 256 }
+              },
+              {
+                "type": "box",
+                "at": [41, 41],
+                "width": "14%",
+                "height": "14%",
+                "class": "crater",
+                "hidden": { "$": "sun.up", "eq": 1 }
+              },
+              {
+                "type": "box",
+                "at": [57, 59],
+                "width": "10%",
+                "height": "10%",
+                "class": "crater",
+                "hidden": { "$": "sun.up", "eq": 1 }
+              }
+            ],
+            "style": {
+              "width": "10mm",
+              "height": "10mm",
+              "when": {
+                "compact": { "width": "6mm", "height": "6mm" },
+                "wide": { "width": "14mm", "height": "14mm" },
+                "round": { "width": "5mm", "height": "5mm" }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "polygon",
+            "points": [
+              [0, 36],
+              [12, 31],
+              [24, 29],
+              [36, 33],
+              [50, 36],
+              [63, 30],
+              [78, 27],
+              [90, 31],
+              [100, 34],
+              [100, 50],
+              [0, 50]
+            ],
+            "class": { "$": "sun.up", "eq": 1, "then": "hill_far", "else": "hill_far_n" }
+          },
+          {
+            "type": "polygon",
+            "points": [
+              [0, 44],
+              [14, 40],
+              [30, 42],
+              [46, 45],
+              [60, 41],
+              [76, 39],
+              [92, 42],
+              [100, 44],
+              [100, 57],
+              [0, 57]
+            ],
+            "class": { "$": "sun.up", "eq": 1, "then": "hill_near", "else": "hill_near_n" }
+          },
+          {
+            "type": "box",
+            "at": [50, 59],
+            "width": "100%",
+            "height": "6%",
+            "style": { "background_color": "bg" }
+          },
+          {
+            "type": "box",
+            "at": [50, 59],
+            "width": "100%",
+            "height": "6%",
+            "style": { "background_color": "grass", "background_opacity": 55 }
+          },
+          { "type": "box", "at": [50, 81], "width": "100%", "height": "38%", "class": "lawn" },
+          {
+            "type": "polygon",
+            "points": [
+              [0, 62],
+              [7, 58],
+              [14, 62],
+              [21, 58],
+              [29, 62],
+              [36, 58],
+              [43, 62],
+              [50, 58],
+              [57, 62],
+              [64, 58],
+              [71, 62],
+              [79, 58],
+              [86, 62],
+              [93, 58],
+              [100, 62]
+            ],
+            "class": "lawn"
+          },
+          {
+            "type": "box",
+            "at": [50, 78],
+            "width": "100%",
+            "height": "44%",
+            "hidden": { "$": "sun.up", "eq": 1 },
+            "style": { "background_color": "bg", "background_opacity": 55 }
+          },
+          {
+            "type": "repeat",
+            "count": 16,
+            "children": [
+              {
+                "type": "box",
+                "at": [{ "expr": "i * 6.25 + 3" }, 53],
+                "width": "3%",
+                "height": "10%",
+                "class": { "$": "sun.up", "eq": 1, "then": "fence", "else": "fence_n" }
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "at": [50, 50.5],
+            "width": "100%",
+            "height": "1%",
+            "class": { "$": "sun.up", "eq": 1, "then": "rail", "else": "rail_n" }
+          },
+          {
+            "type": "box",
+            "at": [50, 54.5],
+            "width": "100%",
+            "height": "1%",
+            "class": { "$": "sun.up", "eq": 1, "then": "rail", "else": "rail_n" }
+          },
+          {
+            "type": "box",
+            "at": [42, 38.5],
+            "width": "2%",
+            "height": "17%",
+            "class": { "$": "sun.up", "eq": 1, "then": "bark", "else": "bark_n" }
+          },
+          {
+            "type": "box",
+            "at": [42, 26],
+            "width": "12%",
+            "height": "16%",
+            "class": { "$": "sun.up", "eq": 1, "then": "crown", "else": "crown_n" }
+          },
+          {
+            "type": "box",
+            "at": [38, 31.5],
+            "width": "8%",
+            "height": "11%",
+            "class": { "$": "sun.up", "eq": 1, "then": "crown", "else": "crown_n" }
+          },
+          {
+            "type": "box",
+            "at": [42.5, 24.5],
+            "width": "5%",
+            "height": "7%",
+            "class": { "$": "sun.up", "eq": 1, "then": "crown_hi", "else": "crown_n" }
+          },
+          {
+            "type": "box",
+            "at": [4.5, 39],
+            "width": "9%",
+            "height": "38%",
+            "style": { "background_color": "surface_2" }
+          },
+          { "type": "polygon", "points": [[0, 13], [12, 22], [0, 22]], "class": "roof" },
+          {
+            "type": "box",
+            "at": [5, 33],
+            "width": "4%",
+            "height": "10%",
+            "class": { "$": "sun.up", "eq": 1, "then": "pane_day", "else": "pane_lit" }
+          },
+          {
+            "type": "box",
+            "at": [6, 50.5],
+            "width": "4%",
+            "height": "13%",
+            "style": { "background_color": "surface_3", "border_radius": "0.4mm" }
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "width": "100%",
+        "height": "20%",
+        "at": [50, 37],
+        "children": [
+          {
+            "type": "repeat",
+            "count": 10,
+            "children": [
+              {
+                "type": "line",
+                "points": [[100, 0], [0, 100]],
+                "width": "2%",
+                "height": "22%",
+                "at": [{ "expr": "i * 10 + 5" }, { "expr": "(i * 37 + ph * 11) % 100" }],
+                "style": { "stroke_color": "fg", "stroke_width": "0.3mm", "opacity": 70 }
+              }
+            ]
+          }
+        ],
+        "binding": { "ph": { "expr": "(rain == 1) ? floor(g.uptime / 250) : 0" } },
+        "hidden": { "$": "rain", "eq": 0 }
+      },
+      {
+        "type": "shapes",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "children": [
+          {
+            "type": "box",
+            "at": [90, 45],
+            "width": "20%",
+            "height": "30%",
+            "class": "pool",
+            "hidden": { "$": "lamp.on", "eq": 0 }
+          },
+          {
+            "type": "box",
+            "at": [92, 75],
+            "width": "16%",
+            "height": "10%",
+            "class": "pool",
+            "hidden": { "$": "lamp.on", "eq": 0 }
+          },
+          {
+            "type": "line",
+            "points": [[92, 42], [92, 76]],
+            "style": { "stroke_color": "surface_3", "stroke_width": "0.8mm" }
+          },
+          { "type": "polygon", "points": [[89, 36], [95, 36], [92, 33]], "class": "roof" },
+          {
+            "type": "box",
+            "at": [92, 39.5],
+            "width": "4%",
+            "height": "7%",
+            "class": { "$": "lamp.on", "eq": 1, "then": "lantern_on", "else": "lantern_off" }
+          }
+        ],
+        "when": { "round": { "hidden": true } }
+      },
+      {
+        "type": "box",
+        "width": "100%",
+        "height": "100%",
+        "at": [50, 50],
+        "style": { "padding": 0 },
+        "when": { "round": { "width": "80%", "height": "88%" } },
+        "children": [
+          {
+            "type": "shapes",
+            "width": "100%",
+            "height": "40%",
+            "at": [50, 80],
+            "children": [
+              {
+                "type": "repeat",
+                "count": 3,
+                "children": [
+                  {
+                    "type": "box",
+                    "at": [{ "expr": "20 + i * 30" }, 51],
+                    "width": "22%",
+                    "height": "13%",
+                    "class": {
+                      "expr": "(i == 0 ? w1 : i == 1 ? w2 : w3) == 0",
+                      "then": "dry",
+                      "else": {
+                        "expr": "(i == 0 ? w1 : i == 1 ? w2 : w3) == 2",
+                        "then": "wet",
+                        "else": "damp"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "repeat",
+                "count": 15,
+                "children": [
+                  {
+                    "type": "box",
+                    "at": [
+                      { "expr": "i % 5 * 4 + floor(i / 5) * 30 + 12" },
+                      {
+                        "expr": "(floor(i / 5) == 0 ? w1 : floor(i / 5) == 1 ? w2 : w3) == 0 ? 45 : 37.5"
+                      }
+                    ],
+                    "height": {
+                      "expr": "(floor(i / 5) == 0 ? w1 : floor(i / 5) == 1 ? w2 : w3) == 0 ? 10% : 25%"
+                    },
+                    "style": {
+                      "background_color": "ok",
+                      "width": "0.5mm",
+                      "when": { "round": { "width": "0.25mm" } }
+                    }
+                  },
+                  {
+                    "type": "box",
+                    "at": [
+                      { "expr": "i % 5 * 4 + floor(i / 5) * 30 + 12" },
+                      {
+                        "expr": "(floor(i / 5) == 0 ? w1 : floor(i / 5) == 1 ? w2 : w3) == 0 ? 40 : 25"
+                      }
+                    ],
+                    "style": {
+                      "border_radius": 256,
+                      "width": "1.4mm",
+                      "height": "1.4mm",
+                      "when": {
+                        "wide": { "width": "2mm", "height": "2mm" },
+                        "round": { "width": "0.6mm", "height": "0.6mm" }
+                      }
+                    },
+                    "class": {
+                      "expr": "(floor(i / 5) == 0 ? w1 : floor(i / 5) == 1 ? w2 : w3) == 0",
+                      "then": "wilted",
+                      "else": {
+                        "expr": "i < 5",
+                        "then": "rose",
+                        "else": { "expr": "i < 10", "then": "herb", "else": "veg" }
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "repeat",
+                "count": 3,
+                "children": [
+                  {
+                    "type": "box",
+                    "at": [{ "expr": "20 + i * 30 + 2" }, 45],
+                    "width": "1%",
+                    "height": "15%",
+                    "style": { "background_color": "outline", "width": "0.6mm" }
+                  }
+                ]
+              },
+              {
+                "type": "repeat",
+                "count": 3,
+                "children": [
+                  {
+                    "type": "box",
+                    "at": [{ "expr": "20 + i * 30" }, 66],
+                    "width": "24%",
+                    "height": "28%",
+                    "class": { "$": "sun.up", "eq": 1, "then": "plank", "else": "plank_n" }
+                  }
+                ]
+              }
+            ],
+            "binding": {
+              "w1": { "expr": "z1.moist < 30 ? 0 : z1.moist > 65 ? 2 : 1" },
+              "w2": { "expr": "z2.moist < 30 ? 0 : z2.moist > 65 ? 2 : 1" },
+              "w3": { "expr": "z3.moist < 30 ? 0 : z3.moist > 65 ? 2 : 1" }
+            }
+          },
+          {
+            "type": "shapes",
+            "width": "100%",
+            "height": "18%",
+            "at": [50, 66],
+            "children": [
+              {
+                "type": "repeat",
+                "count": 15,
+                "children": [
+                  {
+                    "type": "box",
+                    "hidden": {
+                      "expr": "(floor(i / 5) == 0 ? z1.on : floor(i / 5) == 1 ? z2.on : z3.on) == 0"
+                    },
+                    "at": [
+                      {
+                        "expr": "10 + floor(i / 5) * 30 + 24 * ((ph + i % 5 * 2) % 10 + 0.5) / 10"
+                      },
+                      {
+                        "expr": "100 - 360 * ((ph + i % 5 * 2) % 10 + 0.5) / 10 * (1 - ((ph + i % 5 * 2) % 10 + 0.5) / 10)"
+                      }
+                    ],
+                    "style": {
+                      "background_color": "water",
+                      "border_radius": 256,
+                      "width": "1mm",
+                      "height": "1mm",
+                      "when": {
+                        "wide": { "width": "1.4mm", "height": "1.4mm" },
+                        "round": { "width": "0.5mm", "height": "0.5mm" }
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "binding": {
+              "ph": { "expr": "(z1.on + z2.on + z3.on > 0) ? floor(g.uptime / 200) : 0" }
+            },
+            "hidden": { "expr": "z1.on + z2.on + z3.on == 0" }
+          },
+          {
+            "type": "box",
+            "id": "z1",
+            "class": "hit",
+            "at": [20, 80],
+            "width": "24%",
+            "height": "22%",
+            "min_width": "7mm",
+            "min_height": "7mm",
+            "checked": { "$": "z1.on", "eq": 1 },
+            "on": { "tap": "valve.toggle" }
+          },
+          {
+            "type": "row",
+            "at": [20, 96],
+            "width": "hug",
+            "height": "hug",
+            "gap": "0.6mm",
+            "when": { "compact": { "hidden": true } },
+            "children": [
+              { "type": "label", "class": "name", "text": "Roses" },
+              {
+                "type": "label",
+                "class": "reading",
+                "text": { "$": "z1.moist", "min": 0, "max": 100, "step": 1 }
+              },
+              { "type": "label", "class": "name", "text": "%" }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "z2",
+            "class": "hit",
+            "at": [50, 80],
+            "width": "24%",
+            "height": "22%",
+            "min_width": "7mm",
+            "min_height": "7mm",
+            "checked": { "$": "z2.on", "eq": 1 },
+            "on": { "tap": "valve.toggle" },
+            "when": { "round": { "hidden": true } }
+          },
+          {
+            "type": "row",
+            "at": [50, 96],
+            "width": "hug",
+            "height": "hug",
+            "gap": "0.6mm",
+            "when": { "compact": { "hidden": true } },
+            "children": [
+              { "type": "label", "class": "name", "text": "Herbs" },
+              {
+                "type": "label",
+                "class": "reading",
+                "text": { "$": "z2.moist", "min": 0, "max": 100, "step": 1 }
+              },
+              { "type": "label", "class": "name", "text": "%" }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "z3",
+            "class": "hit",
+            "at": [80, 80],
+            "width": "24%",
+            "height": "22%",
+            "min_width": "7mm",
+            "min_height": "7mm",
+            "checked": { "$": "z3.on", "eq": 1 },
+            "on": { "tap": "valve.toggle" }
+          },
+          {
+            "type": "row",
+            "at": [80, 96],
+            "width": "hug",
+            "height": "hug",
+            "gap": "0.6mm",
+            "when": { "compact": { "hidden": true } },
+            "children": [
+              { "type": "label", "class": "name", "text": "Veg" },
+              {
+                "type": "label",
+                "class": "reading",
+                "text": { "$": "z3.moist", "min": 0, "max": 100, "step": 1 }
+              },
+              { "type": "label", "class": "name", "text": "%" }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "id": "lamp",
+        "class": "hit",
+        "at": [92, 57],
+        "width": "7%",
+        "height": "44%",
+        "min_width": "7mm",
+        "min_height": "7mm",
+        "checked": { "$": "lamp.on", "eq": 1 },
+        "on": { "tap": "light.toggle" },
+        "when": { "round": { "hidden": true } }
+      },
+      {
+        "type": "label",
+        "at": [13, 6],
+        "text": "Garden",
+        "when": { "round": { "hidden": true } },
+        "style": { "font": "caption", "color": "fg" }
+      }
+    ]
+  }
+}

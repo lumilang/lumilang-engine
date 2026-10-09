@@ -19,7 +19,7 @@ millimetre frame around it, so a reading stays beside its pictogram.
 """
 import re
 
-from check_examples import _class_uses, _refs
+from _common import tidy
 
 STROKE = {"stroke_width": "0.35mm", "when": {"wide": {"stroke_width": "0.5mm"}}}
 
@@ -239,35 +239,6 @@ def reading(value, unit, lo, hi, step=0.1, at=None, **extra):
 def word(text, cls="h_unit", at=None, **extra):
     """A caption."""
     return dict(type="label", text=text, **({"at": at} if at else {}), **{"class": cls}, **extra)
-
-
-# ------------------------------------------------------------------ tidy ---
-
-def _inline(classes, name, node):
-    """Writes class `name` into `node`'s own `style`; false when a later class
-    of the node states one of its keys, which a `style` would then beat."""
-    ref = node["class"]
-    refs = ref if isinstance(ref, list) else [ref]
-    after = [r for r, _ in _refs(refs[refs.index(name) + 1:])]
-    if any(set(classes[name]) & set(classes.get(r, {})) for r in after):
-        return False
-    node["style"] = {**classes[name], **node.get("style", {})}
-    keep = [r for r in refs if r != name]
-    node.pop("class")
-    if keep:
-        node["class"] = keep[0] if len(keep) == 1 else keep
-    return True
-
-
-def tidy(doc):
-    """Drops the classes nothing names and writes a class one node names plainly
-    into that node's `style` (UI-52), so a helper may name classes freely."""
-    classes = doc["classes"]
-    uses, held = _class_uses([doc["root"]])
-    for name in [n for n in classes if n not in held and len(uses.get(n, [])) < 2]:
-        if all(_inline(classes, name, node) for node in uses.get(name, [])):
-            del classes[name]
-    return doc
 
 
 # ---------------------------------------------------------------- heating ---

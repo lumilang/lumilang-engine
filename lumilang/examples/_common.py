@@ -16,6 +16,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from check_examples import _class_uses, _refs
+
 ROOT = Path(__file__).resolve().parent.parent.parent
 # FMT-5: lumilangcheck resolves a document's `use` against lumilang/lib/, once it exists.
 LIBS = ["--lib", str(ROOT / "lumilang" / "lib")] if (ROOT / "lumilang" / "lib").is_dir() else []
@@ -148,6 +150,33 @@ def _refused(doc, variants):
             print(f"DRIFT: lumilangcheck.js refuses {doc.name}{suffix}")
             return True
     return False
+
+
+def _inline(classes, name, node):
+    """Writes class `name` into `node`'s own `style`; false when a later class
+    of the node states one of its keys, which a `style` would then beat."""
+    ref = node["class"]
+    refs = ref if isinstance(ref, list) else [ref]
+    after = [r for r, _ in _refs(refs[refs.index(name) + 1:])]
+    if any(set(classes[name]) & set(classes.get(r, {})) for r in after):
+        return False
+    node["style"] = {**classes[name], **node.get("style", {})}
+    keep = [r for r in refs if r != name]
+    node.pop("class")
+    if keep:
+        node["class"] = keep[0] if len(keep) == 1 else keep
+    return True
+
+
+def tidy(doc):
+    """Drops the classes nothing names and writes a class one node names plainly
+    into that node's `style` (UI-52), so a generator may name classes freely."""
+    classes = doc["classes"]
+    uses, held = _class_uses([doc["root"]])
+    for name in [n for n in classes if n not in held and len(uses.get(n, [])) < 2]:
+        if all(_inline(classes, name, node) for node in uses.get(name, [])):
+            del classes[name]
+    return doc
 
 
 def main(gen_file, build_doc, state=None, sequence=None, argv=None, extra=None, docs=None, over_budget=None):
