@@ -32,6 +32,7 @@ sys.path.insert(0, str(HERE))
 import libdoc  # noqa: E402
 
 SIZE, DPI = "320x240", 167
+BUSY_SIZE = "452x340"   # the 68.8 mm the busy_*.json grids are laid out for; rendered at 320x240 they do not pulse
 FAILS = []
 
 
@@ -233,8 +234,9 @@ def check_busy(tmp):
             continue
         for lit in (0, 1):
             base = {**rec["state"], "t0.on": lit, **({"t0.tone": lit} if "t0.tone" in rec["state"] else {})}
-            rest, one, two = (p.render({**base, "t0.busy": v}, "--tick", 350 if v == 1 else 1000)[0] for v in (0, 1, 2))
-            start = p.render({**base, "t0.busy": 1}, "--tick", 0)[0]   # the pulse moves: another tick, another frame
+            rest, one, two = (p.render({**base, "t0.busy": v}, "--tick", 350 if v == 1 else 1000, size=BUSY_SIZE)[0]
+                              for v in (0, 1, 2))
+            start = p.render({**base, "t0.busy": 1}, "--tick", 0, size=BUSY_SIZE)[0]   # the pulse moves: another tick, another frame
             if len({rest, one, two}) < 3 or one == start:
                 fail(f"{name} lit={lit}: the wait does not draw: rest, busy 1, busy 2 differ, busy 1 pulses")
             rendered += 1
