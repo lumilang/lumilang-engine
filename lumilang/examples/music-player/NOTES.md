@@ -1,7 +1,8 @@
 # music-player
 
 **Not the house style — an unconstrained design, paired with an honest
-capability audit.** a remark of the owner that is not kept Two explicit
+capability audit.** The brief was to start fresh and design it without
+constraints at all, with no colours or design rules. Two explicit
 deliverables followed: the best original design LumiLang's current
 capabilities can build with every effects-policy restraint other
 examples are held to switched off, and an honest, itemized account of

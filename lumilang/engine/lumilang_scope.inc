@@ -408,9 +408,9 @@ static lumiv_t lumis_globals(const lumilang_scopes_t *t) { return t ? t->globals
 static uint32_t s_state_reads;   /* test-only: lumilang_eval_debug_counts() */
 static uint8_t s_rd_last = KEY_NO_BUCKET;   /* the bucket lumis_state() last read, for the memo slot it fills */
 
-/* Which of KEY_BUCKETS a read key falls in: 0 for one the device wrote itself (`v` came from the local document, a finger's
- * among them), else a hash of the written-out key `pre` then `name`, so a finger's step reads again only what reads a device
- * key. A key becoming or ceasing to be one is a write of every bucket (local_put, local_drop). */
+/* A read key falls in bucket 0 when the device wrote it itself (`v` came from the local document, a finger's among them),
+ * and otherwise in a hash of the written-out key `pre` then `name`, so a finger's step reads again only what reads a device
+ * key. A key becoming or ceasing to be a device key counts as a write of every bucket (local_put, local_drop). */
 /* @cost O(plen + len) per read; a written-out key */
 static uint8_t key_bucket(lumiv_t state, lumiv_t v, const char *pre, unsigned plen, const char *name, unsigned len)
 {

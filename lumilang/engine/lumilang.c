@@ -1013,8 +1013,8 @@ LUMILANG_HOT static bool entry_holds(const lumip_entry_t *e, ctx_t *c)
 enum { LUMIPC_OK, LUMIPC_FLIP, LUMIPC_REBUILD };
 static int s_n_dirty;   /* gates lumip_check() marked LUMIP_DIRTY */
 
-/* entry_holds(), passed over on a finger's write as patch_keyed() is when what the entry last read misses every key moved;
- * a condition (a gate's, which no patch_one() reads) notes its own reads. @req UI-57 */
+/* Like entry_holds(), but a finger's write skips an entry that read none of the keys it moved, and a gate's condition is
+ * read with tracking on so the next write can skip it. @req UI-57 */
 /* @cost O(names + texts + instr) per entry; as entry_holds, O(1) passed over */
 static bool entry_holds_keyed(lumip_entry_t *e, ctx_t *c)
 {
@@ -1305,8 +1305,9 @@ static bool gate_flip(lumip_entry_t *t, int i, lumiv_t state, int *moved)
     return true;
 }
 
-/* patch_one(), what it reads noted; passed over on a finger's write when what it last read misses every key moved.
- * A `shapes` group sorts its own keys. Verifying (a test's), a passed-over one is read anyway and what it moved counted. @req UI-57 */
+/* Like patch_one(), but a finger's write skips an entry that read none of the keys it moved, and the keys each entry reads
+ * are recorded for the next write. A shapes group sorts its own keys. When verifying (a test), a skipped entry is read
+ * anyway and what it moved is counted. @req UI-57 */
 /* @cost O(names + shapes x ptx x instr) per entry; as patch_one, O(1) passed over */
 static void patch_keyed(lumip_entry_t *e, ctx_t *c, int *moved)
 {
@@ -1322,7 +1323,7 @@ static void patch_keyed(lumip_entry_t *e, ctx_t *c, int *moved)
     s_rd_on = true;
     s_rd_keys = 0;
     patch_one(e, c, moved);
-    e->keys = (uint8_t) (s_rd_keys | (e->kind == LUMIP_COND ? e->keys : 0));   /* and what its condition read */
+    e->keys = (uint8_t) (s_rd_keys | (e->kind == LUMIP_COND ? e->keys : 0));   /* a condition keeps the keys it read before */
     s_rd_keys |= outer;
     s_rd_on = on;
 }

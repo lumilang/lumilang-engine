@@ -2,7 +2,7 @@
  *
  * Three effects, on purpose kept as three separate passes rather than folded
  * into one clever loop, because they approximate three different physical
- * causes and the owner asked for them to stay legible as such:
+ * causes and each should stay legible as such:
  *
  *  1. CONTRAST LIFT - real e-paper's black state is a dark pigment, not an
  *     absence of light, and its usable contrast ratio is far below an
