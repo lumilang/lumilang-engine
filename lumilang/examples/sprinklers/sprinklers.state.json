@@ -1,0 +1,11 @@
+{
+  "valve.rotors": 1,
+  "valve.sprays": 1,
+  "valve.drip": 0,
+  "switch.rotor_w": 1,
+  "switch.rotor_e": 1,
+  "switch.popup_n": 0,
+  "switch.popup_c": 1,
+  "switch.drip_w": 1,
+  "switch.drip_e": 0
+}

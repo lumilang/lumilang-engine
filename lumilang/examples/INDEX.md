@@ -67,6 +67,11 @@ this and see what it looks like".
   (UI-36) whose speed is the wattage it is bound to. `route_gap` set once
   on the root, kept between painted edges of three different stroke
   weights.
+- `sprinklers/` — a garden plan whose valves and sprinklers a finger turns on
+  with no server: each valve and head is one panel-local key (`valve.*`,
+  `switch.*`), a head runs only while its zone valve is open, flow dots run
+  along an open valves pipe and a running heads throw, and lawn, beds and
+  wet patches are one cached shapes group.
 - `espresso/` — an espresso machine's screen, and the motion model's worked
   example (UI-35): a boiler arc and a pressure needle that sweep because
   they are bound values, a pill whose colour eases because of one

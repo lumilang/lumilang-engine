@@ -1,0 +1,1106 @@
+{
+  "lumilang": 1,
+  "id": "sprinklers",
+  "classes": {
+    "joint": { "stroke_color": "surface_3", "stroke_width": 1 },
+    "tree": { "background_color": "grass", "opacity": 34, "border_radius": 512 },
+    "tree_core": { "background_color": "grass", "opacity": 30, "border_radius": 512 },
+    "shrub": { "background_color": "grass", "opacity": 30, "border_radius": 512 },
+    "bed": { "fill_color": "surface_3", "stroke_color": "outline", "stroke_width": 1 },
+    "tube": { "stroke_color": "outline", "stroke_width": "0.35mm" },
+    "plant": { "background_color": "grass", "border_radius": 512 },
+    "flower_a": { "background_color": "light", "border_radius": 512 },
+    "flower_b": { "background_color": "shade", "border_radius": 512 },
+    "stone": { "background_color": "outline", "border_radius": "0.8mm" },
+    "wet_fan": { "fill_color": "water", "opacity": 24 },
+    "spray": { "stroke_color": "water", "stroke_width": "0.4mm" },
+    "damp": { "fill_color": "water", "opacity": 30 },
+    "pipe": { "stroke_color": "water", "stroke_width": "0.5mm" },
+    "drip": { "stroke_color": "water", "stroke_width": "0.45mm" },
+    "head": {
+      "width": "7.5mm",
+      "height": "7.5mm",
+      "border_radius": 512,
+      "background_color": "surface_2",
+      "border_color": "outline",
+      "border_width": "0.4mm",
+      "when": {
+        "regular": { "width": "8mm", "height": "8mm" },
+        "wide": { "width": "9mm", "height": "9mm" }
+      },
+      "while": [{ "state": "pressed", "background_color": "surface_3" }]
+    },
+    "h_armed": { "border_color": "water", "border_width": "0.8mm" },
+    "h_run": { "background_color": "water" },
+    "gl": { "background_color": "muted", "border_radius": 512, "stroke_color": "muted" },
+    "gl_run": { "background_color": "bg", "stroke_color": "bg" },
+    "valve": {
+      "width": "84%",
+      "height": "7mm",
+      "gap": "1mm",
+      "padding": "1mm",
+      "align": "center",
+      "background_color": "surface_2",
+      "border_radius": "1.5mm",
+      "border_color": "outline",
+      "border_width": "0.3mm",
+      "when": { "regular": { "height": "8mm" } },
+      "while": [{ "state": "pressed", "background_color": "surface_3" }]
+    },
+    "v_open": { "border_color": "water" },
+    "bow": { "fill_color": "surface_2", "stroke_color": "outline", "stroke_width": 1 },
+    "bow_open": { "fill_color": "water", "stroke_color": "water" },
+    "vname": { "font": "label", "color": "fg", "when": { "wide": { "font": "body" } } }
+  },
+  "root": {
+    "type": "row",
+    "width": "fill",
+    "height": "fill",
+    "children": [
+      {
+        "type": "box",
+        "id": "plan",
+        "width": "fill",
+        "height": "fill",
+        "children": [
+          {
+            "type": "shapes",
+            "id": "garden",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "cache": true,
+            "children": [
+              {
+                "type": "box",
+                "at": [50, 50],
+                "width": "100%",
+                "height": "100%",
+                "style": { "background_color": "surface_1" }
+              },
+              {
+                "type": "box",
+                "at": [50, 3.5],
+                "width": "100%",
+                "height": "7%",
+                "style": { "background_color": "outline" }
+              },
+              {
+                "type": "box",
+                "at": [50, 11],
+                "width": "64%",
+                "height": "8%",
+                "style": { "background_color": "surface_2" }
+              },
+              { "type": "line", "class": "joint", "points": [[26, 7], [26, 15]] },
+              { "type": "line", "class": "joint", "points": [[34, 7], [34, 15]] },
+              { "type": "line", "class": "joint", "points": [[42, 7], [42, 15]] },
+              { "type": "line", "class": "joint", "points": [[50, 7], [50, 15]] },
+              { "type": "line", "class": "joint", "points": [[58, 7], [58, 15]] },
+              { "type": "line", "class": "joint", "points": [[66, 7], [66, 15]] },
+              { "type": "line", "class": "joint", "points": [[74, 7], [74, 15]] },
+              { "type": "box", "class": "tree", "at": [9, 22], "width": "16%", "height": "16%" },
+              { "type": "box", "class": "tree_core", "at": [9, 22], "width": "6%", "height": "6%" },
+              { "type": "box", "class": "tree", "at": [91, 22], "width": "16%", "height": "16%" },
+              {
+                "type": "box",
+                "class": "tree_core",
+                "at": [91, 22],
+                "width": "6%",
+                "height": "6%"
+              },
+              { "type": "box", "class": "shrub", "at": [8, 90], "width": "10%", "height": "10%" },
+              { "type": "box", "class": "shrub", "at": [92, 90], "width": "10%", "height": "10%" },
+              {
+                "type": "box",
+                "at": [50, 47],
+                "width": "58%",
+                "height": "58%",
+                "style": { "background_color": "grass", "opacity": 42, "border_radius": 512 }
+              },
+              {
+                "type": "box",
+                "at": [50, 47],
+                "width": "40%",
+                "height": "40%",
+                "style": { "background_color": "grass", "opacity": 10, "border_radius": 512 }
+              },
+              {
+                "type": "polygon",
+                "class": "bed",
+                "points": [
+                  [44.76, 89.68],
+                  [36.71, 87.9],
+                  [29.15, 84.61],
+                  [22.36, 79.94],
+                  [16.58, 74.06],
+                  [12.03, 67.19],
+                  [8.88, 59.57],
+                  [19.4, 56.36],
+                  [21.75, 62.02],
+                  [25.13, 67.14],
+                  [29.43, 71.51],
+                  [34.49, 74.99],
+                  [40.11, 77.43],
+                  [46.1, 78.76]
+                ]
+              },
+              {
+                "type": "polygon",
+                "class": "bed",
+                "points": [
+                  [91.12, 59.57],
+                  [87.97, 67.19],
+                  [83.42, 74.06],
+                  [77.64, 79.94],
+                  [70.85, 84.61],
+                  [63.29, 87.9],
+                  [55.24, 89.68],
+                  [53.9, 78.76],
+                  [59.89, 77.43],
+                  [65.51, 74.99],
+                  [70.57, 71.51],
+                  [74.87, 67.14],
+                  [78.25, 62.02],
+                  [80.6, 56.36]
+                ]
+              },
+              {
+                "type": "line",
+                "class": "tube",
+                "points": [
+                  [20, 64],
+                  [18.82, 65],
+                  [17.83, 63.16],
+                  [16.94, 61.26],
+                  [16.17, 59.31],
+                  [11.94, 60.85],
+                  [14.08, 65.7],
+                  [16.82, 70.23],
+                  [20.14, 74.36],
+                  [23.97, 78.02],
+                  [28.24, 81.16],
+                  [32.88, 83.71],
+                  [37.82, 85.63],
+                  [42.97, 86.88]
+                ]
+              },
+              {
+                "type": "line",
+                "class": "tube",
+                "points": [
+                  [80, 64],
+                  [81.18, 65],
+                  [82.17, 63.16],
+                  [83.06, 61.26],
+                  [83.83, 59.31],
+                  [88.06, 60.85],
+                  [85.92, 65.7],
+                  [83.18, 70.23],
+                  [79.86, 74.36],
+                  [76.03, 78.02],
+                  [71.76, 81.16],
+                  [67.12, 83.71],
+                  [62.18, 85.63],
+                  [57.03, 86.88]
+                ]
+              },
+              {
+                "type": "box",
+                "class": "plant",
+                "at": [40.44, 85.33],
+                "width": "3%",
+                "height": "3%"
+              },
+              {
+                "type": "box",
+                "class": "plant",
+                "at": [29.07, 80.5],
+                "width": "3%",
+                "height": "3%"
+              },
+              {
+                "type": "box",
+                "class": "plant",
+                "at": [19.74, 72.39],
+                "width": "3%",
+                "height": "3%"
+              },
+              {
+                "type": "box",
+                "class": "plant",
+                "at": [13.38, 61.8],
+                "width": "3%",
+                "height": "3%"
+              },
+              {
+                "type": "box",
+                "class": "plant",
+                "at": [86.62, 61.8],
+                "width": "3%",
+                "height": "3%"
+              },
+              {
+                "type": "box",
+                "class": "plant",
+                "at": [80.26, 72.39],
+                "width": "3%",
+                "height": "3%"
+              },
+              {
+                "type": "box",
+                "class": "plant",
+                "at": [70.93, 80.5],
+                "width": "3%",
+                "height": "3%"
+              },
+              {
+                "type": "box",
+                "class": "plant",
+                "at": [59.56, 85.33],
+                "width": "3%",
+                "height": "3%"
+              },
+              {
+                "type": "box",
+                "class": "flower_a",
+                "at": [37.08, 78.99],
+                "width": "3%",
+                "height": "3%"
+              },
+              {
+                "type": "box",
+                "class": "flower_a",
+                "at": [20.12, 64.25],
+                "width": "3%",
+                "height": "3%"
+              },
+              {
+                "type": "box",
+                "class": "flower_a",
+                "at": [79.26, 65.28],
+                "width": "3%",
+                "height": "3%"
+              },
+              {
+                "type": "box",
+                "class": "flower_a",
+                "at": [62.92, 78.99],
+                "width": "3%",
+                "height": "3%"
+              },
+              {
+                "type": "box",
+                "class": "flower_b",
+                "at": [23.43, 77.57],
+                "width": "3%",
+                "height": "3%"
+              },
+              {
+                "type": "box",
+                "class": "flower_b",
+                "at": [76.57, 77.57],
+                "width": "3%",
+                "height": "3%"
+              },
+              { "type": "box", "class": "stone", "at": [50, 80], "width": "5%", "height": "4%" },
+              { "type": "box", "class": "stone", "at": [50, 87], "width": "5%", "height": "4%" },
+              { "type": "box", "class": "stone", "at": [50, 94], "width": "5%", "height": "4%" },
+              {
+                "type": "polygon",
+                "class": "wet_fan",
+                "points": [
+                  [24, 30],
+                  [39.56, 14.44],
+                  [41.45, 16.61],
+                  [43.05, 19],
+                  [44.33, 21.58],
+                  [45.25, 24.31],
+                  [45.81, 27.13],
+                  [46, 30],
+                  [45.81, 32.87],
+                  [45.25, 35.69],
+                  [44.33, 38.42],
+                  [43.05, 41],
+                  [41.45, 43.39],
+                  [39.56, 45.56]
+                ],
+                "hidden": { "expr": "valve.rotors * switch.rotor_w == 0" }
+              },
+              {
+                "type": "polygon",
+                "class": "wet_fan",
+                "points": [
+                  [76, 30],
+                  [60.44, 45.56],
+                  [58.55, 43.39],
+                  [56.95, 41],
+                  [55.67, 38.42],
+                  [54.75, 35.69],
+                  [54.19, 32.87],
+                  [54, 30],
+                  [54.19, 27.13],
+                  [54.75, 24.31],
+                  [55.67, 21.58],
+                  [56.95, 19],
+                  [58.55, 16.61],
+                  [60.44, 14.44]
+                ],
+                "hidden": { "expr": "valve.rotors * switch.rotor_e == 0" }
+              },
+              {
+                "type": "polygon",
+                "class": "wet_fan",
+                "points": [
+                  [50, 14],
+                  [65, 14],
+                  [64.49, 17.88],
+                  [62.99, 21.5],
+                  [60.61, 24.61],
+                  [57.5, 26.99],
+                  [53.88, 28.49],
+                  [50, 29],
+                  [46.12, 28.49],
+                  [42.5, 26.99],
+                  [39.39, 24.61],
+                  [37.01, 21.5],
+                  [35.51, 17.88],
+                  [35, 14]
+                ],
+                "hidden": { "expr": "valve.sprays * switch.popup_n == 0" }
+              },
+              {
+                "type": "box",
+                "at": [50, 50],
+                "width": "26%",
+                "height": "26%",
+                "hidden": { "expr": "valve.sprays * switch.popup_c == 0" },
+                "style": { "background_color": "water", "opacity": 24, "border_radius": 512 }
+              },
+              {
+                "type": "polygon",
+                "class": "damp",
+                "points": [
+                  [44.76, 89.68],
+                  [36.71, 87.9],
+                  [29.15, 84.61],
+                  [22.36, 79.94],
+                  [16.58, 74.06],
+                  [12.03, 67.19],
+                  [8.88, 59.57],
+                  [19.4, 56.36],
+                  [21.75, 62.02],
+                  [25.13, 67.14],
+                  [29.43, 71.51],
+                  [34.49, 74.99],
+                  [40.11, 77.43],
+                  [46.1, 78.76]
+                ],
+                "hidden": { "expr": "valve.drip * switch.drip_w == 0" }
+              },
+              {
+                "type": "polygon",
+                "class": "damp",
+                "points": [
+                  [91.12, 59.57],
+                  [87.97, 67.19],
+                  [83.42, 74.06],
+                  [77.64, 79.94],
+                  [70.85, 84.61],
+                  [63.29, 87.9],
+                  [55.24, 89.68],
+                  [53.9, 78.76],
+                  [59.89, 77.43],
+                  [65.51, 74.99],
+                  [70.57, 71.51],
+                  [74.87, 67.14],
+                  [78.25, 62.02],
+                  [80.6, 56.36]
+                ],
+                "hidden": { "expr": "valve.drip * switch.drip_e == 0" }
+              }
+            ]
+          },
+          {
+            "type": "line",
+            "class": "pipe",
+            "points": [[100, 50], [1.3, 50]],
+            "at": { "x": 61.5, "y": 30 },
+            "width": "77%",
+            "height": "2%",
+            "motion": {
+              "kind": "flow",
+              "count": 3,
+              "value": { "$": "valve.rotors", "min": 0, "max": 2 }
+            }
+          },
+          {
+            "type": "line",
+            "class": "pipe",
+            "points": [[100, 97.78], [13.73, 97.78], [1.96, 82.22], [1.96, 2.22]],
+            "at": { "x": 74.5, "y": 35.5 },
+            "width": "51%",
+            "height": "45%",
+            "motion": {
+              "kind": "flow",
+              "count": 3,
+              "value": { "$": "valve.sprays", "min": 0, "max": 2 }
+            }
+          },
+          {
+            "type": "line",
+            "class": "pipe",
+            "points": [[100, 95], [80.25, 95], [75.31, 5], [70.37, 95], [6.17, 95], [1.23, 5]],
+            "at": { "x": 59.5, "y": 73 },
+            "width": "81%",
+            "height": "20%",
+            "motion": {
+              "kind": "flow",
+              "count": 3,
+              "value": { "$": "valve.drip", "min": 0, "max": 2 }
+            }
+          },
+          {
+            "type": "shapes",
+            "width": "100%",
+            "height": "100%",
+            "at": [50, 50],
+            "hidden": true,
+            "when": { "compact": { "hidden": false } },
+            "children": [
+              {
+                "type": "polygon",
+                "class": ["bow", { "$": "valve.rotors", "eq": 1, "then": "bow_open" }],
+                "points": [[0, 0], [100, 100], [100, 0], [0, 100]],
+                "at": [90, 30],
+                "width": "5%",
+                "height": "4%"
+              },
+              {
+                "type": "polygon",
+                "class": ["bow", { "$": "valve.sprays", "eq": 1, "then": "bow_open" }],
+                "points": [[0, 0], [100, 100], [100, 0], [0, 100]],
+                "at": [88, 57],
+                "width": "5%",
+                "height": "4%"
+              },
+              {
+                "type": "polygon",
+                "class": ["bow", { "$": "valve.drip", "eq": 1, "then": "bow_open" }],
+                "points": [[0, 0], [100, 100], [100, 0], [0, 100]],
+                "at": [85, 82],
+                "width": "5%",
+                "height": "4%"
+              }
+            ]
+          },
+          {
+            "type": "line",
+            "class": "drip",
+            "points": [
+              [29.41, 20],
+              [25.94, 23.33],
+              [23.03, 17.2],
+              [20.41, 10.87],
+              [18.15, 4.37],
+              [5.71, 9.5],
+              [12, 25.67],
+              [20.06, 40.77],
+              [29.82, 54.53],
+              [41.09, 66.73],
+              [53.65, 77.2],
+              [67.29, 85.7],
+              [81.82, 92.1],
+              [96.97, 96.27]
+            ],
+            "at": { "x": 27, "y": 73 },
+            "width": "34%",
+            "height": "30%",
+            "hidden": { "expr": "valve.drip * switch.drip_w == 0" },
+            "motion": {
+              "kind": "flow",
+              "count": 4,
+              "value": { "$": "valve.drip", "min": 0, "max": 1 }
+            }
+          },
+          {
+            "type": "line",
+            "class": "drip",
+            "points": [
+              [70.59, 20],
+              [74.06, 23.33],
+              [76.97, 17.2],
+              [79.59, 10.87],
+              [81.85, 4.37],
+              [94.29, 9.5],
+              [88, 25.67],
+              [79.94, 40.77],
+              [70.18, 54.53],
+              [58.91, 66.73],
+              [46.35, 77.2],
+              [32.71, 85.7],
+              [18.18, 92.1],
+              [3.03, 96.27]
+            ],
+            "at": { "x": 73, "y": 73 },
+            "width": "34%",
+            "height": "30%",
+            "hidden": { "expr": "valve.drip * switch.drip_e == 0" },
+            "motion": {
+              "kind": "flow",
+              "count": 4,
+              "value": { "$": "valve.drip", "min": 0, "max": 1 }
+            }
+          },
+          {
+            "type": "line",
+            "class": "spray",
+            "points": [
+              [17.33, 4.24],
+              [34.44, 9.26],
+              [49.44, 14.76],
+              [62.22, 20.62],
+              [72.67, 26.82],
+              [80.56, 33.26],
+              [85.89, 39.88],
+              [88.56, 46.62],
+              [88.56, 53.38],
+              [85.89, 60.12],
+              [80.56, 66.74],
+              [72.67, 73.18],
+              [62.22, 79.38],
+              [49.44, 85.24],
+              [34.44, 90.74],
+              [17.33, 95.76]
+            ],
+            "at": { "x": 42.5, "y": 30 },
+            "width": "9%",
+            "height": "34%",
+            "hidden": { "expr": "valve.rotors * switch.rotor_w == 0" },
+            "motion": {
+              "kind": "flow",
+              "count": 3,
+              "value": { "$": "valve.rotors", "min": 0, "max": 2 }
+            }
+          },
+          {
+            "type": "line",
+            "class": "spray",
+            "points": [
+              [82.67, 95.76],
+              [65.56, 90.74],
+              [50.56, 85.24],
+              [37.78, 79.38],
+              [27.33, 73.18],
+              [19.44, 66.74],
+              [14.11, 60.12],
+              [11.44, 53.38],
+              [11.44, 46.62],
+              [14.11, 39.88],
+              [19.44, 33.26],
+              [27.33, 26.82],
+              [37.78, 20.62],
+              [50.56, 14.76],
+              [65.56, 9.26],
+              [82.67, 4.24]
+            ],
+            "at": { "x": 57.5, "y": 30 },
+            "width": "9%",
+            "height": "34%",
+            "hidden": { "expr": "valve.rotors * switch.rotor_e == 0" },
+            "motion": {
+              "kind": "flow",
+              "count": 3,
+              "value": { "$": "valve.rotors", "min": 0, "max": 2 }
+            }
+          },
+          {
+            "type": "line",
+            "class": "spray",
+            "points": [
+              [96.88, 5.88],
+              [95.84, 24.24],
+              [92.81, 41.76],
+              [87.94, 57.76],
+              [81.38, 71.47],
+              [73.44, 82.29],
+              [64.5, 89.82],
+              [54.91, 93.65],
+              [45.09, 93.65],
+              [35.5, 89.82],
+              [26.56, 82.29],
+              [18.63, 71.47],
+              [12.06, 57.76],
+              [7.19, 41.76],
+              [4.16, 24.24],
+              [3.12, 5.88]
+            ],
+            "at": { "x": 50, "y": 21.5 },
+            "width": "32%",
+            "height": "17%",
+            "hidden": { "expr": "valve.sprays * switch.popup_n == 0" },
+            "motion": {
+              "kind": "flow",
+              "count": 3,
+              "value": { "$": "valve.sprays", "min": 0, "max": 2 }
+            }
+          },
+          {
+            "type": "line",
+            "class": "spray",
+            "points": [
+              [96.43, 50],
+              [92.43, 68.89],
+              [81.07, 84.5],
+              [64.36, 94.14],
+              [45.14, 96.18],
+              [26.79, 90.21],
+              [12.43, 77.29],
+              [4.57, 59.64],
+              [4.57, 40.36],
+              [12.43, 22.71],
+              [26.79, 9.79],
+              [45.14, 3.82],
+              [64.36, 5.86],
+              [81.07, 15.5],
+              [92.43, 31.11],
+              [96.43, 50]
+            ],
+            "at": { "x": 50, "y": 50 },
+            "width": "28%",
+            "height": "28%",
+            "hidden": { "expr": "valve.sprays * switch.popup_c == 0" },
+            "motion": {
+              "kind": "flow",
+              "count": 3,
+              "value": { "$": "valve.sprays", "min": 0, "max": 2 }
+            }
+          },
+          {
+            "type": "box",
+            "id": "rotor_w",
+            "class": [
+              "head",
+              { "expr": "switch.rotor_w > 0", "then": "h_armed" },
+              { "expr": "valve.rotors * switch.rotor_w > 0", "then": "h_run" }
+            ],
+            "at": { "x": 24, "y": 30 },
+            "on": {
+              "tap": {
+                "set": {
+                  "valve.rotors": {
+                    "expr": "switch.rotor_w ? (switch.rotor_e ? valve.rotors : 0) : 1"
+                  },
+                  "switch.rotor_w": { "expr": "1 - switch.rotor_w" }
+                },
+                "emit": "rotor_w.set"
+              }
+            },
+            "hit": { "shape": "circle", "at": [50, 50], "radius": 50 },
+            "children": [
+              {
+                "type": "shapes",
+                "width": "100%",
+                "height": "100%",
+                "at": [50, 50],
+                "children": [
+                  {
+                    "type": "box",
+                    "class": [
+                      "gl",
+                      { "expr": "valve.rotors * switch.rotor_w > 0", "then": "gl_run" }
+                    ],
+                    "at": [50, 50],
+                    "width": "26%",
+                    "height": "26%"
+                  },
+                  {
+                    "type": "line",
+                    "class": [
+                      "gl",
+                      { "expr": "valve.rotors * switch.rotor_w > 0", "then": "gl_run" }
+                    ],
+                    "points": [[50, 50], [78, 50]],
+                    "style": { "stroke_width": "0.6mm" },
+                    "rotate": 0
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "rotor_e",
+            "class": [
+              "head",
+              { "expr": "switch.rotor_e > 0", "then": "h_armed" },
+              { "expr": "valve.rotors * switch.rotor_e > 0", "then": "h_run" }
+            ],
+            "at": { "x": 76, "y": 30 },
+            "on": {
+              "tap": {
+                "set": {
+                  "valve.rotors": {
+                    "expr": "switch.rotor_e ? (switch.rotor_w ? valve.rotors : 0) : 1"
+                  },
+                  "switch.rotor_e": { "expr": "1 - switch.rotor_e" }
+                },
+                "emit": "rotor_e.set"
+              }
+            },
+            "hit": { "shape": "circle", "at": [50, 50], "radius": 50 },
+            "children": [
+              {
+                "type": "shapes",
+                "width": "100%",
+                "height": "100%",
+                "at": [50, 50],
+                "children": [
+                  {
+                    "type": "box",
+                    "class": [
+                      "gl",
+                      { "expr": "valve.rotors * switch.rotor_e > 0", "then": "gl_run" }
+                    ],
+                    "at": [50, 50],
+                    "width": "26%",
+                    "height": "26%"
+                  },
+                  {
+                    "type": "line",
+                    "class": [
+                      "gl",
+                      { "expr": "valve.rotors * switch.rotor_e > 0", "then": "gl_run" }
+                    ],
+                    "points": [[50, 50], [78, 50]],
+                    "style": { "stroke_width": "0.6mm" },
+                    "rotate": 180
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "popup_n",
+            "class": [
+              "head",
+              { "expr": "switch.popup_n > 0", "then": "h_armed" },
+              { "expr": "valve.sprays * switch.popup_n > 0", "then": "h_run" }
+            ],
+            "at": { "x": 50, "y": 14 },
+            "on": {
+              "tap": {
+                "set": {
+                  "valve.sprays": {
+                    "expr": "switch.popup_n ? (switch.popup_c ? valve.sprays : 0) : 1"
+                  },
+                  "switch.popup_n": { "expr": "1 - switch.popup_n" }
+                },
+                "emit": "popup_n.set"
+              }
+            },
+            "hit": { "shape": "circle", "at": [50, 50], "radius": 50 },
+            "children": [
+              {
+                "type": "shapes",
+                "width": "100%",
+                "height": "100%",
+                "at": [50, 50],
+                "children": [
+                  {
+                    "type": "box",
+                    "class": [
+                      "gl",
+                      { "expr": "valve.sprays * switch.popup_n > 0", "then": "gl_run" }
+                    ],
+                    "at": [50, 50],
+                    "width": "34%",
+                    "height": "34%"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "popup_c",
+            "class": [
+              "head",
+              { "expr": "switch.popup_c > 0", "then": "h_armed" },
+              { "expr": "valve.sprays * switch.popup_c > 0", "then": "h_run" }
+            ],
+            "at": { "x": 50, "y": 50 },
+            "on": {
+              "tap": {
+                "set": {
+                  "valve.sprays": {
+                    "expr": "switch.popup_c ? (switch.popup_n ? valve.sprays : 0) : 1"
+                  },
+                  "switch.popup_c": { "expr": "1 - switch.popup_c" }
+                },
+                "emit": "popup_c.set"
+              }
+            },
+            "hit": { "shape": "circle", "at": [50, 50], "radius": 50 },
+            "children": [
+              {
+                "type": "shapes",
+                "width": "100%",
+                "height": "100%",
+                "at": [50, 50],
+                "children": [
+                  {
+                    "type": "box",
+                    "class": [
+                      "gl",
+                      { "expr": "valve.sprays * switch.popup_c > 0", "then": "gl_run" }
+                    ],
+                    "at": [50, 50],
+                    "width": "34%",
+                    "height": "34%"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "drip_w",
+            "class": [
+              "head",
+              { "expr": "switch.drip_w > 0", "then": "h_armed" },
+              { "expr": "valve.drip * switch.drip_w > 0", "then": "h_run" }
+            ],
+            "at": { "x": 20, "y": 64 },
+            "on": {
+              "tap": {
+                "set": {
+                  "valve.drip": { "expr": "switch.drip_w ? (switch.drip_e ? valve.drip : 0) : 1" },
+                  "switch.drip_w": { "expr": "1 - switch.drip_w" }
+                },
+                "emit": "drip_w.set"
+              }
+            },
+            "hit": { "shape": "circle", "at": [50, 50], "radius": 50 },
+            "children": [
+              {
+                "type": "shapes",
+                "width": "100%",
+                "height": "100%",
+                "at": [50, 50],
+                "children": [
+                  {
+                    "type": "box",
+                    "class": ["gl", { "expr": "valve.drip * switch.drip_w > 0", "then": "gl_run" }],
+                    "at": [28, 50],
+                    "width": "16%",
+                    "height": "16%"
+                  },
+                  {
+                    "type": "box",
+                    "class": ["gl", { "expr": "valve.drip * switch.drip_w > 0", "then": "gl_run" }],
+                    "at": [50, 50],
+                    "width": "16%",
+                    "height": "16%"
+                  },
+                  {
+                    "type": "box",
+                    "class": ["gl", { "expr": "valve.drip * switch.drip_w > 0", "then": "gl_run" }],
+                    "at": [72, 50],
+                    "width": "16%",
+                    "height": "16%"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "id": "drip_e",
+            "class": [
+              "head",
+              { "expr": "switch.drip_e > 0", "then": "h_armed" },
+              { "expr": "valve.drip * switch.drip_e > 0", "then": "h_run" }
+            ],
+            "at": { "x": 80, "y": 64 },
+            "on": {
+              "tap": {
+                "set": {
+                  "valve.drip": { "expr": "switch.drip_e ? (switch.drip_w ? valve.drip : 0) : 1" },
+                  "switch.drip_e": { "expr": "1 - switch.drip_e" }
+                },
+                "emit": "drip_e.set"
+              }
+            },
+            "hit": { "shape": "circle", "at": [50, 50], "radius": 50 },
+            "children": [
+              {
+                "type": "shapes",
+                "width": "100%",
+                "height": "100%",
+                "at": [50, 50],
+                "children": [
+                  {
+                    "type": "box",
+                    "class": ["gl", { "expr": "valve.drip * switch.drip_e > 0", "then": "gl_run" }],
+                    "at": [28, 50],
+                    "width": "16%",
+                    "height": "16%"
+                  },
+                  {
+                    "type": "box",
+                    "class": ["gl", { "expr": "valve.drip * switch.drip_e > 0", "then": "gl_run" }],
+                    "at": [50, 50],
+                    "width": "16%",
+                    "height": "16%"
+                  },
+                  {
+                    "type": "box",
+                    "class": ["gl", { "expr": "valve.drip * switch.drip_e > 0", "then": "gl_run" }],
+                    "at": [72, 50],
+                    "width": "16%",
+                    "height": "16%"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "style": { "background_color": "surface_1" }
+      },
+      {
+        "type": "box",
+        "id": "manifold",
+        "height": "fill",
+        "when": { "compact": { "hidden": true }, "wide": { "width": "32%" } },
+        "children": [
+          {
+            "type": "line",
+            "class": "pipe",
+            "points": [[88.89, 5.56], [88.89, 94.44], [11.11, 94.44]],
+            "at": { "x": 90.5, "y": 22 },
+            "width": "9%",
+            "height": "18%",
+            "motion": {
+              "kind": "flow",
+              "count": 2,
+              "value": { "$": "valve.rotors", "min": 0, "max": 2 }
+            }
+          },
+          {
+            "type": "line",
+            "class": "pipe",
+            "points": [[88.89, 2.22], [88.89, 97.78], [11.11, 97.78]],
+            "at": { "x": 90.5, "y": 35.5 },
+            "width": "9%",
+            "height": "45%",
+            "motion": {
+              "kind": "flow",
+              "count": 2,
+              "value": { "$": "valve.sprays", "min": 0, "max": 2 }
+            }
+          },
+          {
+            "type": "line",
+            "class": "pipe",
+            "points": [[88.89, 1.43], [88.89, 98.57], [11.11, 98.57]],
+            "at": { "x": 90.5, "y": 48 },
+            "width": "9%",
+            "height": "70%",
+            "motion": {
+              "kind": "flow",
+              "count": 2,
+              "value": { "$": "valve.drip", "min": 0, "max": 2 }
+            }
+          },
+          {
+            "type": "box",
+            "at": { "x": 94, "y": 11 },
+            "width": "2.4mm",
+            "height": "2.4mm",
+            "style": {
+              "background_color": "surface_3",
+              "border_color": "water",
+              "border_width": "0.3mm",
+              "border_radius": 512
+            }
+          },
+          {
+            "type": "label",
+            "text": "Mains",
+            "at": { "x": 42, "y": 11 },
+            "style": { "font": "caption", "color": "fg" }
+          },
+          {
+            "type": "row",
+            "id": "v_rotors",
+            "class": ["valve", { "$": "valve.rotors", "eq": 1, "then": "v_open" }],
+            "at": { "x": 45, "y": 30 },
+            "on": {
+              "tap": {
+                "set": { "valve.rotors": { "expr": "1 - valve.rotors" } },
+                "emit": "valve.rotors.set"
+              }
+            },
+            "children": [
+              {
+                "type": "polygon",
+                "class": ["bow", { "$": "valve.rotors", "eq": 1, "then": "bow_open" }],
+                "points": [[0, 0], [100, 100], [100, 0], [0, 100]],
+                "width": "3.5mm",
+                "height": "2.6mm"
+              },
+              { "type": "label", "class": "vname", "text": "Rotors" }
+            ]
+          },
+          {
+            "type": "row",
+            "id": "v_sprays",
+            "class": ["valve", { "$": "valve.sprays", "eq": 1, "then": "v_open" }],
+            "at": { "x": 45, "y": 57 },
+            "on": {
+              "tap": {
+                "set": { "valve.sprays": { "expr": "1 - valve.sprays" } },
+                "emit": "valve.sprays.set"
+              }
+            },
+            "children": [
+              {
+                "type": "polygon",
+                "class": ["bow", { "$": "valve.sprays", "eq": 1, "then": "bow_open" }],
+                "points": [[0, 0], [100, 100], [100, 0], [0, 100]],
+                "width": "3.5mm",
+                "height": "2.6mm"
+              },
+              { "type": "label", "class": "vname", "text": "Sprays" }
+            ]
+          },
+          {
+            "type": "row",
+            "id": "v_drip",
+            "class": ["valve", { "$": "valve.drip", "eq": 1, "then": "v_open" }],
+            "at": { "x": 45, "y": 82 },
+            "on": {
+              "tap": {
+                "set": { "valve.drip": { "expr": "1 - valve.drip" } },
+                "emit": "valve.drip.set"
+              }
+            },
+            "children": [
+              {
+                "type": "polygon",
+                "class": ["bow", { "$": "valve.drip", "eq": 1, "then": "bow_open" }],
+                "points": [[0, 0], [100, 100], [100, 0], [0, 100]],
+                "width": "3.5mm",
+                "height": "2.6mm"
+              },
+              { "type": "label", "class": "vname", "text": "Drip" }
+            ]
+          }
+        ],
+        "style": { "width": "24mm" }
+      }
+    ]
+  }
+}
