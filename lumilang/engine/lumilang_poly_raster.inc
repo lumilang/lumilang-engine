@@ -633,14 +633,6 @@ static inline rast_pt_t rast_fx(float x, float y)
     return (rast_pt_t) { (int32_t) lroundf(x * RAST_PX), (int32_t) lroundf(y * RAST_PX) };
 }
 
-/* A round cap's points: mono samples pixel centres, so a coarse cap inside the circle drops corner pixels (UI-96). */
-static int rast_cap_k(float r)
-{
-    if (r < 1.0f) return 1;
-    if (lumilang_theme_cfg()->display == LUMILANG_DISPLAY_MONO) return r < 1.5f ? 2 : 7;
-    return r < 2.0f ? 2 : r < 4.0f ? 3 : r < 8.0f ? 5 : 7;
-}
-
 /* A segment `width` px wide from a to b, round-capped or cut square at its ends, as one outline
  * through rast_fill(): the same coverage wherever a band or clip edge falls (#1685). False: the caller draws it. */
 /* @cost O(rows x w) per segment; rows <= 40 per band, w <= 800, pts <= 18 (two caps of 7), as rast_fill */
@@ -655,7 +647,7 @@ static bool rast_stroke(lv_layer_t *layer, lv_point_precise_t a, lv_point_precis
     float tx = len > 0.0f ? dx / len : 1.0f, ty = len > 0.0f ? dy / len : 0.0f, nx = -ty * r, ny = tx * r;
     float o = width & 1 ? 0.5f : 0.0f;   /* as lv_draw_line(): an odd width centres on the pixel, an even one between two */
     float ax = (float) a.x + o, ay = (float) a.y + o, bx = (float) b.x + o, by = (float) b.y + o;
-    int k = round ? rast_cap_k(r) : 0;
+    int k = !round ? 0 : r < 1.0f ? 1 : r < 2.0f ? 2 : r < 4.0f ? 3 : r < 8.0f ? 5 : 7;
     rast_pt_t p[4 + 2 * 7];
     uint8_t n = 0;
     p[n++] = rast_fx(ax + nx, ay + ny);
