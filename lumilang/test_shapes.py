@@ -15,7 +15,8 @@ patched in, each moving a few keys (read ones and one nothing reads), draw
 what a fresh build of the last state draws, over the ways a shape reads state:
 `expr`, `$`, a conditional class (one whose branches read a key its points read too, #1648), `hidden`, a repeat's `i` and `binding` array,
 the group's eased `binding`, a component's scoped keys and a `/` key (#1608). NESTED: fixtures/shapes_nested_grid
-draws what its grid written out draws, colour, `at` and `hidden` from both indexes.
+draws what its grid written out draws, colour, `at` and `hidden` from both indexes. INREPEAT: a group inside a repeat of cells, hidden by
+the repeat's own binding, draws what its box twin draws, built fresh and patched.
 Needs `python3 lumilang/render_harness/build.py`.
 """
 import argparse
@@ -219,6 +220,30 @@ def nested_grid(tmp):
         check(nested[0] != nested[1], f"{display}: hiding grid cells by state changed nothing")
 
 
+def in_repeat(tmp):
+    """UI-59: a group per cell of a repeat, each shape hidden by the cell's `code`, draws its box twin, fresh and patched."""
+    def mk(group):
+        disc = {"type": "box", "class": "lit", "at": [50, 50], "width": "60%", "height": "60%"}
+        petal = {"type": "polygon", "class": "petal", "width": "100%", "height": "100%", "points": [[50, 10], [90, 90], [10, 90]]}
+        dots = {"type": "repeat", "count": 3, "children": [
+            {"type": "box", "class": "lit", "at": {"x": {"expr": "20 + 30*i"}, "y": 50}, "width": "16%", "height": "16%"}]}
+        gates = [(2, [disc]), (3, [petal]), (4, [dots])]
+        kids = [{"type": group, "width": "100%", "height": "100%", "hidden": {"expr": f"code != {c}"}, "children": k}
+                for c, k in copy.deepcopy(gates)]
+        return {"lumilang": 1, "id": "in_repeat", "classes": CLASSES,
+                "root": {"type": "row", "width": "fill", "height": "30mm", "children": [
+                    {"type": "repeat", "count": 4, "binding": {"code": {"$": "codes"}}, "children": [
+                        {"type": "box", "width": "fill", "height": "100%", "children": kids}]}]}}
+    first, last = {"codes": [2, 3, 4, 1]}, {"codes": [4, 2, 3, 3]}
+    for display in ("colour", "mono"):
+        twin = [render(tmp, f"twin-{n}", mk("box"), st, display) for n, st in enumerate((first, last))]
+        group = [render(tmp, f"rep-{n}", mk("shapes"), st, display) for n, st in enumerate((first, last))]
+        check(None not in group and group == twin, f"{display}: a group inside a repeat draws other than its box twin")
+        check(group[0] != group[1], f"{display}: a group inside a repeat ignored the repeat's binding")
+        patched = render(tmp, "rep-patched", mk("shapes"), [first, last], display, ("--step-ms", "100", "--tick", "800"))
+        check(patched is not None and patched == group[1], f"{display}: a patched group inside a repeat draws other than a fresh build")
+
+
 def check(ok, msg):
     if not ok:
         FAILS.append(msg)
@@ -273,6 +298,7 @@ def main():
         check(lit == drawn, f"a group of {n} polygons drew {lit}, expected {drawn}")
     keyed(tmp, random.Random(1608))
     nested_grid(tmp)
+    in_repeat(tmp)
     print(f"test_shapes: {len(FAILS)} failure(s)" if FAILS else "test_shapes: ok")
     return 1 if FAILS else 0
 

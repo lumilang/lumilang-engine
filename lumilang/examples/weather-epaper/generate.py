@@ -4,7 +4,8 @@
 @req UI-99
 
 One condition code (`cond`, 1..14; 0 is a day with no forecast) picks the art: every part of every picture is a `shapes`
-child hidden unless its condition is current, so the screen changes only when the code does.
+group hidden unless its condition is current (its shapes are static records, and the strip draws five pictures from one
+`repeat` of cells), so the screen changes only when the code does.
 The art is boxes and polygons in whole-panel percentages, never a bitmap or an icon font, so
 one drawing is crisp at any density. The ink is `fg` and the paper `bg`; `light` is the third
 ink and is black on a 1-bit panel, so the sun, the moon's rim and the bolt are solid there and
@@ -47,151 +48,197 @@ def pts(ps):
     return [[num(min(max(x, 0), 100)), num(min(max(y, 0), 100))] for x, y in ps]
 
 
-class Canvas:
-    """One picture's shapes. `strip` draws into a five-cell group read through `repeat`: the
-    picture is a 100x100 cell and cell `i` of five sits at 20*i; else the group is the picture."""
 
-    def __init__(self, cv, strip, s):
-        self.cv, self.strip, self.s, self.out = cv, strip, s, []
+
+def _outline(parts, grow, n=360, limit=16):
+    """The silhouette of `parts` (circles `("c", x, y, r)` and a pill `("p", x, y, w, h)`) grown by `grow`, in at most
+    `limit` vertices (a polygon takes 16): rays from the centre meet the edge, then Douglas-Peucker with the least
+    tolerance that fits."""
+    def f(px, py):
+        d = []
+        for p in parts:
+            if p[0] == "c":
+                d.append(math.hypot(px - p[1], py - p[2]) - p[3])
+            else:
+                _, x, y, w, h = p
+                qx, qy = abs(px - x) - (w - h) / 2, abs(py - y)
+                d.append(math.hypot(max(qx, 0), qy) - h / 2 if qx > 0 else qy - h / 2)
+        return min(d) - grow
+    cx = sum(p[1] for p in parts) / len(parts)
+    cy = sum(p[2] for p in parts) / len(parts)
+    ring = []
+    for k in range(n):
+        a = 2 * math.pi * k / n
+        lo, hi = 0.0, 200.0
+        for _ in range(40):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if f(cx + mid * math.cos(a), cy + mid * math.sin(a)) <= 0 else (lo, mid)
+        ring.append((cx + lo * math.cos(a), cy + lo * math.sin(a)))
+
+    def dp(pts, i, j, out, keep):
+        (x1, y1), (x2, y2) = pts[i], pts[j % len(pts)]
+        dx, dy = x2 - x1, y2 - y1
+        norm = math.hypot(dx, dy) or 1e-9
+        far, at = 0.0, -1
+        for k in range(i + 1, j):
+            px, py = pts[k % len(pts)]
+            e = abs(dy * (px - x1) - dx * (py - y1)) / norm
+            if e > far:
+                far, at = e, k
+        if far > keep:
+            dp(pts, i, at, out, keep)
+            out.append(at)
+            dp(pts, at, j, out, keep)
+
+    # split the closed ring at its two extreme points so each half is an open curve
+    i0 = max(range(n), key=lambda k: ring[k][0])
+    i1 = min(range(n), key=lambda k: ring[k][0])
+    seq = ring[i0:] + ring[:i0]
+    mid = (i1 - i0) % n
+    for keep in [0.2 * 1.15 ** q for q in range(60)]:
+        out = [0]
+        dp(seq, 0, mid, out, keep)
+        out.append(mid)
+        dp(seq, mid, n, out, keep)
+        if len(out) <= limit:
+            return [seq[k] for k in out]
+
+
+class Pic:
+    """One picture in a 100x100 cell, as gates: a `shapes` group per condition, built only while its code is current,
+    so its shapes are static records. The strip draws five of them from one repeat of cell boxes. Outlines are strokes
+    of a class (a ring, a cloud, a triangle, a bolt), not an ink shape under a paper one."""
+
+    def __init__(self, cv, s):
+        self.cv, self.s, self.gates = cv, s, []
 
     def show(self, codes):
-        """`hidden` for a child shown only on `codes`; None when a part is always shown."""
+        """`hidden` of a part shown only on `codes`: outside their span, or in a gap of it."""
         codes = sorted(codes)
-        cv = self.cv
-        if codes == list(range(codes[0], codes[-1] + 1)):
-            lo, hi = codes[0], codes[-1]
-            if lo == hi:
-                return {"$": cv, "ne": lo}
-            return {"expr": f"({cv} < {lo}) + ({cv} > {hi}) > 0"}
-        return {"expr": " + ".join(f"({cv} == {c})" for c in codes) + " < 1"}
+        cv, lo, hi = self.cv, codes[0], codes[-1]
+        if lo == hi:
+            return {"expr": f"{cv} != {lo}"}
+        terms = [f"({cv} < {lo})", f"({cv} > {hi})"]
+        gap = [c for c in range(lo, hi + 1) if c not in codes]
+        while gap:
+            run = [gap.pop(0)]
+            while gap and gap[0] == run[-1] + 1:
+                run.append(gap.pop(0))
+            terms.append(f"({cv} == {run[0]})" if len(run) == 1 else f"({cv} > {run[0] - 1}) * ({cv} < {run[-1] + 1})")
+        return {"expr": " + ".join(terms) + " > 0"}
 
-    def at(self, x, y):
-        if not self.strip:
-            return [num(x), num(y)]
-        return {"x": {"expr": f"20*i + {num(x * 0.2)}"}, "y": num(y)}
+    def gate(self, codes, shapes):
+        self.gates.append({"type": "shapes", "width": "100%", "height": "100%", "hidden": self.show(codes),
+                           "children": shapes})
 
-    def disc(self, codes, cls, x, y, d):
-        w, h = (d * 0.2, d) if self.strip else (d, d)
-        self.out.append({"type": "box", "class": cls, "at": self.at(x, y), "width": size(w),
-                         "height": size(h), "hidden": self.show(codes)})
+    # --- shapes -------------------------------------------------------------------------
 
-    def pill(self, codes, cls, x, y, w, h):
-        self.out.append({"type": "box", "class": cls, "at": self.at(x, y),
-                         "width": size(w * 0.2 if self.strip else w), "height": size(h),
-                         "hidden": self.show(codes)})
+    def disc(self, cls, x, y, d):
+        return self.pill(cls, x, y, d, d)
 
-    def poly(self, codes, cls, points):
-        """A polygon whose own box is the picture (a cell of the strip), so its points are the picture's."""
-        node = {"type": "polygon", "class": cls, "points": pts(points), "hidden": self.show(codes)}
-        if self.strip:
-            node.update(at={"x": {"expr": "(i + 0.5) * 20"}, "y": 50}, width="20%", height="100%")
-        self.out.append(node)
+    def pill(self, cls, x, y, w, h):
+        return {"type": "box", "class": cls, "at": [num(x), num(y)], "width": size(w), "height": size(h)}
 
-    def bar(self, codes, cls, x, y, length, t, deg):
+    def poly(self, cls, points):
+        return {"type": "polygon", "class": cls, "points": pts(points)}
+
+    def bar(self, x, y, length, t, deg):
         """A straight stroke of thickness t, centred on (x, y), turned `deg` clockwise from vertical."""
         a = math.radians(deg)
         dx, dy = math.sin(a) * length / 2, -math.cos(a) * length / 2
         nx, ny = math.cos(a) * t / 2, math.sin(a) * t / 2
-        self.poly(codes, cls, [(x - dx - nx, y - dy - ny), (x - dx + nx, y - dy + ny),
-                               (x + dx + nx, y + dy + ny), (x + dx - nx, y + dy - ny)])
+        return self.poly("pink", [(x - dx - nx, y - dy - ny), (x - dx + nx, y - dy + ny),
+                                  (x + dx + nx, y + dy + ny), (x + dx - nx, y + dy - ny)])
 
-    # --- parts -------------------------------------------------------------------------
+    # --- parts: each returns the shapes back to front ------------------------------------
 
-    def cloud(self, codes, x, y, k):
-        """An outlined cloud, wholly opaque: an inked silhouette grown by the stroke, then the paper one."""
-        for grow, cls in ((self.s * 2, "ink"), (0, "paper")):
-            g = grow
-            self.pill(codes, cls, x, y + 9 * k, 84 * k + g, 26 * k + g)
-            self.disc(codes, cls, x - 17 * k, y - 2 * k, 34 * k + g)
-            self.disc(codes, cls, x + 3 * k, y - 10 * k, 44 * k + g)
-            self.disc(codes, cls, x + 25 * k, y + 2 * k, 28 * k + g)
+    def cloud(self, x, y, k):
+        """An outlined cloud, wholly opaque: one polygon, paper inside and inked at the edge by its class."""
+        parts = [("p", x, y + 9 * k, 84 * k, 26 * k), ("c", x - 17 * k, y - 2 * k, 17 * k),
+                 ("c", x + 3 * k, y - 10 * k, 22 * k), ("c", x + 25 * k, y + 2 * k, 14 * k)]
+        return [self.poly("cloud", _outline(parts, 0.0))]
 
-    def sun(self, codes, x, y, r, ray0, ray1, skip=()):
+    def sun(self, x, y, r, ray0, ray1, skip=()):
         t = self.s * 1.15
-        for n in (n for n in range(8) if n not in skip):
-            a = math.radians(n * 45)
-            m = (ray0 + ray1) / 2
-            self.bar(codes, "pink", x + math.sin(a) * m, y - math.cos(a) * m, ray1 - ray0, t, n * 45)
-        self.disc(codes, "ink", x, y, 2 * r + 2 * self.s)
-        self.disc(codes, "sun", x, y, 2 * r)
+        # one ray drawn upright about the sun's centre, turned into each place
+        rays = [{"type": "repeat", "count": 8 - len(skip), "children": [{
+            "type": "polygon", "class": "pink", "at": [num(x), num(y)],
+            "points": pts([(50 - t / 2, 50 - ray1), (50 + t / 2, 50 - ray1),
+                           (50 + t / 2, 50 - ray0), (50 - t / 2, 50 - ray0)]),
+            "rotate": {"expr": "(i + 3*(i > 1))*45" if skip else "i*45"}}]}]
+        return rays + [self.disc("sunring", x, y, 2 * r + 2 * self.s)]
 
-    def drops(self, codes, xs, y0, length, t):
-        for x in xs:
-            self.bar(codes, "pink", x, y0 + length / 2, length, t, -18)
+    def drops(self, xs, y0, length, t):
+        n = len(xs)
+        if n > 2:
+            # one drop drawn at the middle, its box moved to each place
+            step = (xs[-1] - xs[0]) / (n - 1)
+            drop = self.bar(50, y0 + length / 2, length, t, -18)
+            drop["at"] = {"x": {"expr": f"{num(xs[0])} + {num(step)}*i"}, "y": 50}
+            return [{"type": "repeat", "count": n, "children": [drop]}]
+        return [self.bar(x, y0 + length / 2, length, t, -18) for x in xs]
 
-    def flake(self, codes, x, y, r, t):
-        for deg in (0, 60, 120):
-            self.bar(codes, "pink", x, y, 2 * r, t, deg)
+    def flakes(self, xs, y, r, t):
+        """An asterisk of three strokes at each x, one stroke turned into place."""
+        stroke = self.poly("pink", [(50 - t / 2, 50 - r), (50 + t / 2, 50 - r), (50 + t / 2, 50 + r), (50 - t / 2, 50 + r)])
+        stroke["rotate"] = {"expr": "i*60"}
+        if len(xs) == 1:
+            return [{"type": "repeat", "count": 3, "children": [dict(stroke, at=[num(xs[0]), y])]}]
+        stroke["at"] = {"x": {"expr": f"{num(xs[0])} + {num((xs[-1] - xs[0]) / (len(xs) - 1))}*k"}, "y": y}
+        return [{"type": "repeat", "count": len(xs), "as": "k", "children": [
+            {"type": "repeat", "count": 3, "children": [stroke]}]}]
 
-    def bolt(self, codes, x, y, h):
+    def bolt(self, x, y, h):
         w = h * 0.52
-        p = [(0.62, 0), (0.08, 0.56), (0.46, 0.56), (0.30, 1.0), (0.94, 0.38), (0.54, 0.38), (1.0, 0)]
-        pp = [(x - w / 2 + u * w, y - h / 2 + v * h) for u, v in p[:6]]
         pp = [(x - w / 2 + u * w, y - h / 2 + v * h) for u, v in
               [(0.58, 0.0), (0.0, 0.58), (0.42, 0.58), (0.30, 1.0), (1.0, 0.36), (0.58, 0.36)]]
-        cx = sum(a for a, _ in pp) / len(pp)
-        cy = sum(b for _, b in pp) / len(pp)
-        grow = 1 + self.s * 0.075
-        self.poly(codes, "pink", [(cx + (a - cx) * grow, cy + (b - cy) * grow) for a, b in pp])
-        self.poly(codes, "psun", pp)
+        return [self.poly("pbolt", pp)]
 
 
-def picture(cv, strip, s):
+def picture(cv, s):
     """Every condition's art, back to front, in a 100x100 cell."""
-    c = Canvas(cv, strip, s)
+    c = Pic(cv, s)
     t = s * 1.2   # a rain stroke, a bar
-    # sunny: the sun, large; partly cloudy: a smaller one behind a cloud
-    c.sun([SUN], 50, 50, 21, 31, 45)
-    c.sun([PARTLY], 36, 35, 15, 22, 33, skip=(2, 3, 4))
-    c.cloud([PARTLY], 60, 62, 0.8)
+    c.gate([SUN], c.sun(50, 50, 21, 31, 45))
+    # partly cloudy: a smaller sun behind a cloud
+    c.gate([PARTLY], c.sun(36, 35, 15, 22, 33, skip=(2, 3, 4)))
     # clear night: a crescent, three stars
-    c.disc([MOON], "ink", 46, 50, 58)
-    c.disc([MOON], "paper", 62, 38, 50)
-    for sx, sy, sr in ((76, 26, 7), (86, 50, 4.5), (72, 72, 5.5)):
-        c.poly([MOON], "pink", [(sx, sy - sr), (sx + sr * 0.35, sy - sr * 0.35), (sx + sr, sy),
-                                (sx + sr * 0.35, sy + sr * 0.35), (sx, sy + sr),
-                                (sx - sr * 0.35, sy + sr * 0.35), (sx - sr, sy), (sx - sr * 0.35, sy - sr * 0.35)])
+    stars = [c.poly("pink", [(sx, sy - sr), (sx + sr * 0.65, sy), (sx, sy + sr), (sx - sr * 0.65, sy)])
+             for sx, sy, sr in ((76, 26, 8), (86, 50, 5.5), (72, 72, 6.5))]
+    c.gate([MOON], [c.disc("ink", 46, 50, 58), c.disc("paper", 62, 38, 50)] + stars)
     # cloudy: a second cloud behind
-    c.cloud([CLOUDY], 32, 38, 0.62)
-    c.cloud([CLOUDY], 56, 60, 0.9)
-    # a cloud over every kind of weather that falls
-    c.cloud([FOG, RAIN, POUR, STORM, STORMRAIN, SNOW, SLEET, HAIL], 50, 38 if strip else 36, 0.8)
-    for y, w in ((66, 62), (77, 50), (88, 60)):
-        c.pill([FOG], "ink", 46 + (w - 56) * 0.3, y, w, t * 1.1)
-    c.drops([RAIN], (30, 50, 70), 64, 24, t)
-    c.drops([POUR], (28, 43, 57, 72) if strip else (24, 37, 50, 63, 76), 62, 28, t * (0.85 if strip else 1.15))
-    c.drops([STORMRAIN], (24, 76), 66, 20, t)
-    c.bolt([STORM], 50, 72, 40)
-    c.bolt([STORMRAIN], 50, 72, 38)
-    for x in (30, 50, 70):
-        c.flake([SNOW], x, 80, 9.5, t * 0.75)
-    c.flake([SLEET], 50, 80, 9.5, t * 0.75)
-    c.drops([SLEET], (28, 72), 66, 20, t)
-    for x, y in ((32, 76), (50, 88), (68, 76)):
-        c.disc([HAIL], "ink", x, y, 9 + s)
+    c.gate([CLOUDY], c.cloud(32, 38, 0.62) + c.cloud(56, 60, 0.9))
+    # a cloud over every kind of weather that falls; partly cloudy's is the cloudy cloud, lower and to the right
+    y = 38 if cv == "code" else 36
+    cl = c.cloud(50, y, 0.8)
+    cl[0]["at"] = {"x": {"expr": f"50 + 10*({cv} == {PARTLY})"}, "y": {"expr": f"50 + {62 - y}*({cv} == {PARTLY})"}}
+    c.gate([PARTLY, FOG, RAIN, POUR, STORM, STORMRAIN, SNOW, SLEET, HAIL], cl)
+    c.gate([FOG], [c.pill("ink", 46 + (w - 56) * 0.3, y, w, t * 1.1) for y, w in ((66, 62), (77, 50), (88, 60))])
+    c.gate([RAIN], c.drops((30, 50, 70), 64, 24, t))
+    c.gate([POUR], c.drops((28, 43, 57, 72) if cv == "code" else (24, 37, 50, 63, 76), 62, 28, t * (0.85 if cv == "code" else 1.15)))
+    c.gate([STORM], c.bolt(50, 72, 40))
+    c.gate([STORMRAIN], c.bolt(50, 72, 38) + c.drops((24, 76), 66, 20, t))
+    c.gate([SNOW], c.flakes((30, 50, 70), 80, 9.5, t * 0.75))
+    c.gate([SLEET], c.flakes((50,), 80, 9.5, t * 0.75) + c.drops((28, 72), 66, 20, t))
+    c.gate([HAIL], [c.disc("ink", x, y, 9 + s) for x, y in ((32, 76), (50, 88), (68, 76))])
     # windy: three strokes, two with a curl
-    c.disc([WIND], "ink", 78, 33, 20 + s * 2)
-    c.disc([WIND], "paper", 78, 33, 20 - s * 2)
-    c.disc([WIND], "ink", 68, 74, 18 + s * 2)
-    c.disc([WIND], "paper", 68, 74, 18 - s * 2)
-    c.pill([WIND], "ink", 42, 40, 66, t * 1.2)
-    c.pill([WIND], "ink", 40, 56, 72, t * 1.2)
-    c.pill([WIND], "ink", 36, 68 + 1, 54, t * 1.2)
+    c.gate([WIND], [c.disc("ring", 78, 33, 20 + s * 2), c.disc("ring", 68, 74, 18 + s * 2),
+                    c.pill("ink", 42, 40, 66, t * 1.2), c.pill("ink", 40, 56, 72, t * 1.2),
+                    c.pill("ink", 36, 69, 54, t * 1.2)])
     # exceptional: a warning triangle
-    c.poly([EXC], "pink", [(50, 8), (95, 88), (5, 88)])
-    c.poly([EXC], "ppaper", [(50, 8 + s * 2.6), (95 - s * 2.9, 88 - s * 1.2), (5 + s * 2.9, 88 - s * 1.2)])
-    c.pill([EXC], "ink", 50, 55, t * 1.5, 26)
-    c.disc([EXC], "ink", 50, 76, t * 1.9)
-    return c.out
+    c.gate([EXC], [c.poly("cloud", [(50, 14), (92, 86), (8, 86)]),
+                   c.pill("ink", 50, 55, t * 1.5, 26), c.disc("ink", 50, 76, t * 1.9)])
+    return c.gates
 
 
 CLASSES = {
     "ink": {"background_color": "fg", "border_radius": "100mm"},
     "paper": {"background_color": "bg", "border_radius": "100mm"},
-    "sun": {"background_color": "light", "border_radius": "100mm"},
     "pink": {"fill_color": "fg"},
-    "ppaper": {"fill_color": "bg"},
-    "psun": {"fill_color": "light"},
+    "ring": {"background_color": "bg", "border_color": "fg", "border_width": "0.8mm", "border_radius": "100mm"},
+    "sunring": {"background_color": "light", "border_color": "fg", "border_width": "0.8mm", "border_radius": "100mm"},
+    "cloud": {"fill_color": "bg", "stroke_color": "fg", "stroke_width": "0.8mm"},
+    "pbolt": {"fill_color": "light", "stroke_color": "fg", "stroke_width": "0.5mm"},
     "word": {"font": "title"},
     "small": {"font": "label"},
     "cell": {"width": "fill", "text_align": "center"},
@@ -205,10 +252,6 @@ CLASSES = {
 CELL, HERO = (12.5, 27), (25, 40)
 
 
-def group(gid, size, shapes):
-    return {"type": "shapes", "id": gid, "width": f"{size[0]}mm", "height": f"{size[1]}mm", "children": shapes}
-
-
 # the day chart, millimetres: regular and `wide` panels
 CHART = {"w": (66, 52), "h": (16, 34), "axis": (6.5, 8)}
 HOURS, HALF = 24, 12
@@ -220,25 +263,31 @@ def chart(gid, wide, hidden):
     half = (w - ax) / 2
     step = 100 / HALF
 
-    def group(side):
-        k = "ab"[side]
-        seg = {"type": "box", "class": "sq", "at": {"x": {"expr": f"(i + 0.5)*{num(step)}"}, "y": {"expr": "4 + p*0.5"}},
-               "width": size(step + 0.1), "height": {"expr": "2.5*1%"}, "hidden": {"expr": "h < 1"}}
-        join = {"type": "box", "class": "sq", "at": {"x": {"expr": f"i*{num(step)}"}, "y": {
-            "expr": "4 + p*0.5 + j*0.25"}}, "width": size(1.4), "height": {"expr": "(max(j, -j)*0.5 + 2.5)*1%"},
-            "hidden": {"expr": "j == 0"}}
-        bar = {"type": "box", "class": "sq", "at": {"x": {"expr": f"(i + 0.5)*{num(step)}"},
-                    "y": {"expr": "100 - r*0.17"}}, "width": size(step * 0.6),
-                    "height": {"expr": "r*0.34*1%"}, "hidden": {"expr": "w < 1"}}
-        paper = {"type": "box", "class": "paper_sq", "at": {"x": {"expr": f"(i + 0.5)*{num(step)}"},
-                 "y": {"expr": "100 - r*0.17 + 1.25"}}, "width": size(step * 0.6 - 2.4),
-                 "height": {"expr": "max(r*0.34 - 2.5, 0)*1%"}, "hidden": {"expr": "w != 1"}}
+    def group():
+        """Both halves in one group: the rules once, then a repeat of twelve hours for each half."""
+        step = 100 / HOURS
+
+        def hours(side):
+            k, off = "ab"[side], side * HALF
+            x = {"expr": f"(i + {num(off + 0.5)})*{num(step)}"}
+            seg = {"type": "box", "class": "sq", "at": {"x": x, "y": {"expr": "4 + p*0.5"}},
+                   "width": size(step + 0.1), "height": {"expr": "2.5*1%"}, "hidden": {"expr": "h < 1"}}
+            join = {"type": "box", "class": "sq", "at": {"x": {"expr": f"(i + {off})*{num(step)}"}, "y": {
+                "expr": "4 + p*0.5 + j*0.25"}}, "width": size(0.7), "height": {"expr": "(max(j, -j)*0.5 + 2.5)*1%"},
+                "hidden": {"expr": "j == 0"}}
+            bar = {"type": "box", "class": "sq", "at": {"x": x, "y": {"expr": "100 - r*0.17"}},
+                   "width": size(step * 0.6), "height": {"expr": "r*0.34*1%"}, "hidden": {"expr": "w < 1"}}
+            paper = {"type": "box", "class": "paper_sq", "at": {"x": x, "y": {"expr": "100 - r*0.17 + 1.25"}},
+                     "width": size(step * 0.6 - 1.2), "height": {"expr": "max(r*0.34 - 2.5, 0)*1%"},
+                     "hidden": {"expr": "w != 1"}}
+            return {"type": "repeat", "count": HALF, "binding": {
+                "p": {"$": f"hp_{k}"}, "j": {"$": f"hj_{k}"}, "h": {"$": f"hh_{k}"}, "r": {"$": f"hr_{k}"},
+                "w": {"$": f"hw_{k}"}}, "children": [seg, join, bar, paper]}
+
         base = {"type": "box", "class": "sq", "at": [50, 98.4], "width": "100%", "height": {"expr": "1.6*1%"}}
         div = {"type": "box", "class": "sq", "at": [50, 62], "width": "100%", "height": {"expr": "1.6*1%"}}
-        return {"type": "shapes", "id": f"{gid}_{k}", "width": f"{num(half)}mm", "height": f"{h}mm", "children": [
-            div, base, {"type": "repeat", "count": HALF, "binding": {
-                "p": {"$": f"hp_{k}"}, "j": {"$": f"hj_{k}"}, "h": {"$": f"hh_{k}"}, "r": {"$": f"hr_{k}"}, "w": {"$": f"hw_{k}"}},
-                "children": [seg, join, bar, paper]}]}
+        return {"type": "shapes", "id": f"{gid}_h", "width": f"{num(half * 2)}mm", "height": f"{h}mm",
+                "children": [div, base, hours(0), hours(1)]}
 
     def ticks(k):
         """A label three columns wide centred on each hour, so two digits fit where one column holds one."""
@@ -260,20 +309,19 @@ def chart(gid, wide, hidden):
                 {"type": "col", "width": f"{ax}mm", "height": f"{num(h * 0.62)}mm", "justify": "space_between", "children": [
                     {"type": "label", "class": ["small", "right"], "width": "fill", "text": {"$": "htop"}},
                     {"type": "label", "class": ["small", "right"], "width": "fill", "text": {"$": "hbot"}}]},
-                group(0), group(1)]},
+                group()]},
             {"type": "row", "width": "fill", "gap": 0, "children": [spacer, ticks("a"), ticks("b")]},
         ]}
 
 
 def build_doc():
-    big = group("art", (HERO[0], HERO[0]), picture("cond", False, 2.6))
-    big["when"] = {"wide": {"width": f"{HERO[1]}mm", "height": f"{HERO[1]}mm"}}
-    big["binding"] = {}
-    del big["binding"]
-    strip_art = group("fart", (CELL[0] * 5, CELL[0]), [{
-        "type": "repeat", "count": 5, "binding": {"code": {"$": "codes"}},
-        "children": picture("code", True, 5.5)}])
-    strip_art["when"] = {"wide": {"width": f"{CELL[1] * 5}mm", "height": f"{CELL[1]}mm"}}
+    big = {"type": "box", "id": "art", "width": f"{HERO[0]}mm", "height": f"{HERO[0]}mm",
+           "when": {"wide": {"width": f"{HERO[1]}mm", "height": f"{HERO[1]}mm"}},
+           "children": picture("cond", 2.6)}
+    strip_art = {"type": "row", "id": "fart", "width": f"{CELL[0] * 5}mm", "height": f"{CELL[0]}mm", "gap": 0,
+                 "when": {"wide": {"width": f"{CELL[1] * 5}mm", "height": f"{CELL[1]}mm"}}, "children": [{
+                     "type": "repeat", "count": 5, "binding": {"code": {"$": "codes"}}, "children": [{
+                         "type": "box", "width": "fill", "height": "100%", "children": picture("code", 5.5)}]}]}
 
     def cells(text, cls, gid):
         return {"type": "row", "id": gid, "width": f"{CELL[0] * 5}mm", "gap": 0, "when": {

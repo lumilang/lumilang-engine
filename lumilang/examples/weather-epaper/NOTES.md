@@ -7,15 +7,18 @@ and the next 24 hours as a temperature line over rain bars.
 ## What this demonstrates
 
 - **One code picks the picture.** `cond` (1 sunny ... 14 exceptional) is the
-  only key the art reads; every part of every picture is a `shapes` child
-  hidden unless its code is current. Fourteen conditions are one document.
+  only key the art reads. Each part (sun, moon, the cloud every falling weather
+  shares, rain...) is a `shapes` group hidden unless its code is current, so
+  its shapes are static records. Fourteen conditions are one document.
 - **The art is boxes and polygons in percent of a square group**, never a
   bitmap, so it is drawn on the pixel grid at any density and stays crisp
-  in two inks. Clouds are an inked silhouette with the paper silhouette over
-  it; rain, rays and snowflakes are thin quadrilaterals.
-- **Five small pictures, one group.** The forecast strip is one `shapes`
-  group whose `repeat` of five reads the `codes` array; each picture sits in
-  a fifth of the group by an `at` of `i`.
+  in two inks. A cloud, the warning triangle and the bolt are one polygon each,
+  paper inside and an inked stroke at the edge by their class; rays, rain
+  strokes and snowflake arms are one quadrilateral turned or moved into place
+  by a `repeat`.
+- **Five small pictures, one repeat.** The forecast strip is a `repeat` of five
+  cells reading the `codes` array, each holding the same gated groups as the
+  hero (a `shapes` group may sit inside a repeat, UI-59).
 - **A third ink without a second document.** The sun, the bolt and the
   moon's rim are painted `light`, which is black on a 1-bit panel and yellow
   on a glass with a yellow ink; everything else is `fg` and `bg`.
@@ -34,11 +37,12 @@ and the next 24 hours as a temperature line over rain bars.
 
 ## What it costs
 
-About 2,800 values in the document (roughly 22 KB of its own memory at 8 B a
-value); the pool was 20,728 B used / 22,576 B at its high-water mark before the
-day chart, not re-measured. Over the examples' budget on purpose; the breach
-is recorded in the issue named in the pull request.
-The art is most of it: 197 shapes, the strip's repeated five times at draw.
+2,295 values in the document (4,333 before; 21.4 KB minified, 3.0 KB gzipped,
+508 objects against 1,071). Over the examples' budget on purpose; the breach
+is recorded in the issue named in the pull request. The art is still most of
+it: the hero and each strip cell draw the same fourteen pictures, and the
+day chart exists twice (regular and wide), because a node cannot move between
+the two layouts.
 
 ## Look at
 
