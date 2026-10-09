@@ -16,7 +16,7 @@ import sys
 
 EXAMPLES = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(EXAMPLES))
-from _common import KNOB_TOUCH, main  # noqa: E402
+from _common import knob_drag, main  # noqa: E402
 from _meter import vu_meter  # noqa: E402
 
 # Knob: clockwise from 120 to 60 degrees, so its middle, 0 dB, is 270 - twelve o'clock.
@@ -64,8 +64,7 @@ def channel(key, lo, hi, control, legend):
 
 def knob():
     return channel("gain", EQ_LO, EQ_HI, {"type": "box", "id": "eq_low", "width": "25mm", "height": "25mm", "padding": 0,
-         "drag": {**KNOB_TOUCH, "angle": {"set": "gain", "min": EQ_LO, "max": EQ_HI, "step": 0.5,
-                            "min_angle": EQ_FROM, "max_angle": EQ_TO}},
+         "drag": knob_drag("gain", EQ_LO, EQ_HI, 0.5, "25mm"),
          "on": {"drag_end": "eq.low"},
          "children": [
              full({"type": "line", "id": "minor", "style": {"stroke_color": "muted", "stroke_width": 1},

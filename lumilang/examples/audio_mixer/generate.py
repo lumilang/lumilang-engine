@@ -13,7 +13,7 @@ import sys
 
 EXAMPLES = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(EXAMPLES))
-from _common import KNOB_TOUCH, main  # noqa: E402
+from _common import knob_drag, main  # noqa: E402
 from _meter import vu_meter  # noqa: E402
 
 F_LO, F_HI = -60, 10
@@ -54,8 +54,7 @@ def knob():
              "type": "line", "width": "fill", "height": "fill", "style": {"stroke_color": "muted", "stroke_width": 1},
              "ticks": {"count": 11, "from": K_FROM, "to": K_TO, "inner": 44, "outer": 50}}
     box = {"type": "box", "id": "k", "width": "12mm", "height": "12mm", "padding": 0,
-           "drag": {**KNOB_TOUCH, "angle": {"set": "v", "min": {"param": "lo"}, "max": {"param": "hi"}, "step": 0.5,
-                              "min_angle": K_FROM, "max_angle": K_TO}},
+           "drag": knob_drag("v", {"param": "lo"}, {"param": "hi"}, 0.5),
            "on": {"drag_end": "v.set"}, "children": [scale, dial]}
     root = {"type": "col", "gap": "0.3mm", "align": "center",
             "children": [box, {"type": "label", "text": {"param": "label"},

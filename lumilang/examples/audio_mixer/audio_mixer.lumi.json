@@ -30,14 +30,15 @@
             "padding": 0,
             "drag": {
               "mode": "relative",
-              "zone": { "pad": "2mm", "ring": { "inner": "3.5mm" } },
-              "angle": {
+              "slop": "2mm",
+              "zone": { "pad": "2mm" },
+              "y": {
                 "set": "v",
                 "min": { "param": "lo" },
                 "max": { "param": "hi" },
                 "step": 0.5,
-                "min_angle": 120,
-                "max_angle": 60
+                "direction": "to_top",
+                "travel": "30mm"
               }
             },
             "on": { "drag_end": "v.set" },

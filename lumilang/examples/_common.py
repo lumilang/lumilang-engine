@@ -20,8 +20,12 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 # FMT-5: lumilangcheck resolves a document's `use` against lumilang/lib/, once it exists.
 LIBS = ["--lib", str(ROOT / "lumilang" / "lib")] if (ROOT / "lumilang" / "lib").is_dir() else []
 
-# A knob a finger covers turns by the angle travelled; its middle holds the value (UI-57).
-KNOB_TOUCH = {"mode": "relative", "zone": {"pad": "2mm", "ring": {"inner": "3.5mm"}}}
+
+
+def knob_drag(key, lo, hi, step, travel="30mm"):
+    """A knob is turned by a vertical drag, up raising the value: `travel` of finger sweeps lo..hi, never jumping (#1377)."""
+    return {"mode": "relative", "slop": "2mm", "zone": {"pad": "2mm"},
+            "y": {"set": key, "min": lo, "max": hi, "step": step, "direction": "to_top", "travel": travel}}
 
 
 def _text(obj):
