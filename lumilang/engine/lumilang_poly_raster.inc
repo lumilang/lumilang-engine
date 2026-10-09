@@ -42,7 +42,16 @@ typedef struct {
 
 static bool s_rast_coarse;   /* the next fills are in motion (UI-93) */
 
-#ifndef LUMILANG_LVGL_MOCK
+/* A box's rounded `clip` over its line children (UI-48), built once a draw: its rect, clamped radius, LVGL's radius
+ * mask and a row of mask coverage as wide as the rect. */
+typedef struct {
+    lv_area_t rect;
+    int32_t rout;
+    lv_draw_sw_mask_radius_param_t mp;
+    void *masks[2];
+    lv_opa_t *buf;
+} rast_clip_t;
+
 static int32_t *s_rast_acc;
 static int32_t s_rast_cap;
 
@@ -229,10 +238,14 @@ typedef struct {
     lv_color_t color;
     uint16_t c16;     /* the colour as RGB565 */
     lv_opa_t opa;     /* the shape's own `opacity`, over every pixel's coverage */
-    int32_t bpp;
+    int32_t bpp;      /* 0: through rast_span_slow(), with no buffer to write or under a rounded clip */
     bool whole;       /* a 1-bit panel's: a pixel is the shape's when its centre is inside, no coverage (UI-96) */
+    lv_layer_t *layer;
+    rast_clip_t *mask;
+    struct rast_pend *pend;   /* the span LVGL is yet to draw */
 } rast_target_t;
 
+#ifndef LUMILANG_LVGL_MOCK
 /* RGB565 mixing as LVGL's own blend does it (lv_draw_sw_blend_to_rgb565.c). */
 static inline uint16_t rast_mix565(uint16_t fg, uint16_t bg, lv_opa_t a)
 {
@@ -307,27 +320,106 @@ static void rast_span_888(uint8_t *p, int32_t n, lv_color_t c, lv_opa_t a, int32
     }
 }
 
+/* Pixels [x, x+n) of row y at coverage `a`, in the layer's buffer at `bpp` bytes a pixel. */
+/* @cost O(w) per span; w <= 800 px */
+static void rast_span_put(const rast_target_t *t, int32_t x, int32_t y, int32_t n, lv_opa_t a, int32_t bpp)
+{
+    uint8_t *row = t->base + (size_t) (y - t->clip.y1) * t->stride + (size_t) (x - t->clip.x1) * bpp;
+    if (bpp == 2) rast_span_565(row, n, t->c16, a, t->cf == LV_COLOR_FORMAT_RGB565_SWAPPED);
+    else rast_span_888(row, n, t->color, a, bpp, t->cf == LV_COLOR_FORMAT_ARGB8888);
+}
+#endif
+
+/* A span LVGL draws, joined to the one before when it continues it at the same coverage. */
+struct rast_pend { int32_t x, y, n; lv_opa_t a; };
+
+static void rast_pend_flush(const rast_target_t *t)
+{
+    struct rast_pend *p = t->pend;
+    if (!p->n) return;
+    lv_draw_rect_dsc_t d;
+    lv_draw_rect_dsc_init(&d);
+    d.bg_color = t->color;
+    d.bg_opa = p->a;
+    lv_area_t r = { p->x, p->y, p->x + p->n - 1, p->y };
+    lv_draw_rect(t->layer, &d, &r);
+    p->n = 0;
+}
+
+/* @cost O(w) per span; w <= 800 px */
+static void rast_emit(const rast_target_t *t, int32_t x, int32_t y, int32_t n, lv_opa_t a)
+{
+#ifndef LUMILANG_LVGL_MOCK
+    if (t->base) {
+        rast_span_put(t, x, y, n, a, lv_color_format_get_size(t->cf));
+        return;
+    }
+#endif
+    struct rast_pend *p = t->pend;
+    if (p->n && p->y == y && p->x + p->n == x && p->a == a) {
+        p->n += n;
+        return;
+    }
+    rast_pend_flush(t);
+    *p = (struct rast_pend) { x, y, n, a };
+}
+
+/* A span not RGB565 in the buffer: 3 or 4 bytes a pixel, under a rounded clip cut into runs of the clip's own coverage
+ * (LVGL's radius mask), or one LVGL draws. */
+/* @cost O(w) per span; w <= 800 px; bounded: the run loop and its scan share one sweep of the span */
+static void rast_span_slow(const rast_target_t *t, int32_t x, int32_t y, int32_t n, lv_opa_t a)
+{
+#ifndef LUMILANG_LVGL_MOCK
+    if (t->bpp) {
+        rast_span_put(t, x, y, n, a, t->bpp);
+        return;
+    }
+#endif
+    rast_clip_t *c = t->mask;
+    if (!c || (y >= c->rect.y1 + c->rout && y <= c->rect.y2 - c->rout)) {
+        rast_emit(t, x, y, n, a);
+        return;
+    }
+    memset(c->buf, LV_OPA_COVER, (size_t) n);   /* the mask composites into what the buffer holds */
+    lv_draw_sw_mask_res_t res = lv_draw_sw_mask_apply(c->masks, c->buf, x, y, n);
+    if (res == LV_DRAW_SW_MASK_RES_TRANSP) return;
+    if (res != LV_DRAW_SW_MASK_RES_CHANGED) {
+        rast_emit(t, x, y, n, a);
+        return;
+    }
+    for (int32_t i = 0, j; i < n; i = j) {
+        lv_opa_t m = c->buf[i];
+        for (j = i + 1; j < n && c->buf[j] == m; j++) {}
+        if (m) rast_emit(t, x + i, y, j - i, m >= LV_OPA_MAX ? a : LV_OPA_MIX2(m, a));
+    }
+}
+
 /* Pixels [x, x+n) of row y at one coverage `a`: a fill where it is whole. */
 /* @cost O(w) per span; w <= 800 px */
 static inline __attribute__((always_inline)) void rast_span(const rast_target_t *t, int32_t x, int32_t y, int32_t n, lv_opa_t a)
 {
     if (t->opa < LV_OPA_MAX) a = LV_OPA_MIX2(a, t->opa);
     if (a <= LV_OPA_MIN || n <= 0) return;
-    uint8_t *row = t->base + (size_t) (y - t->clip.y1) * t->stride + (size_t) (x - t->clip.x1) * t->bpp;
-    if (t->bpp == 2) rast_span_565(row, n, t->c16, a, t->cf == LV_COLOR_FORMAT_RGB565_SWAPPED);
-    else rast_span_888(row, n, t->color, a, t->bpp, t->cf == LV_COLOR_FORMAT_ARGB8888);
+#ifndef LUMILANG_LVGL_MOCK
+    if (t->bpp == 2) {
+        uint8_t *row = t->base + (size_t) (y - t->clip.y1) * t->stride + (size_t) (x - t->clip.x1) * 2;
+        rast_span_565(row, n, t->c16, a, t->cf == LV_COLOR_FORMAT_RGB565_SWAPPED);
+        return;
+    }
+#endif
+    rast_span_slow(t, x, y, n, a);
 }
 
-/* The layer's own buffer under `box`, if every task drawn before is: without an OS (LV_USE_OS 0) a task runs
- * as it is added, but one waiting on a layer could still land after these pixels. */
+/* The layer's own buffer under the target's clip, if every task drawn before is: without an OS (LV_USE_OS 0) a task
+ * runs as it is added, but one waiting on a layer could still land after these pixels. */
 /* @cost O(tasks) per fill; tasks = draw tasks queued on the layer this band */
-static bool rast_target(lv_layer_t *layer, const lv_area_t *box, lv_color_t color, rast_target_t *t)
+static bool rast_direct(lv_layer_t *layer, rast_target_t *t)
 {
-#if LV_USE_OS
+#if LV_USE_OS || defined(LUMILANG_LVGL_MOCK)
+    (void) layer; (void) t;
     return false;
 #else
-    t->clip = *box;
-    if (!line_area_clip(&t->clip, &layer->_clip_area) || !line_area_clip(&t->clip, &layer->buf_area)) return false;
+    if (!line_area_clip(&t->clip, &layer->buf_area)) return false;
     for (lv_draw_task_t *k = layer->draw_task_head; k; k = k->next) {
         lv_area_t a = k->area;
         bool done = k->state == LV_DRAW_TASK_STATE_FINISHED || k->state == LV_DRAW_TASK_STATE_FAILED;
@@ -337,14 +429,30 @@ static bool rast_target(lv_layer_t *layer, const lv_area_t *box, lv_color_t colo
     t->cf = layer->draw_buf->header.cf;
     if (t->cf != LV_COLOR_FORMAT_RGB565 && t->cf != LV_COLOR_FORMAT_RGB565_SWAPPED && t->cf != LV_COLOR_FORMAT_RGB888
         && t->cf != LV_COLOR_FORMAT_XRGB8888 && t->cf != LV_COLOR_FORMAT_ARGB8888 && t->cf != LV_COLOR_FORMAT_L8) return false;
-    t->whole = lumilang_theme_cfg()->display == LUMILANG_DISPLAY_MONO;
     t->stride = (int32_t) layer->draw_buf->header.stride;
     t->base = lv_draw_layer_go_to_xy(layer, t->clip.x1 - layer->buf_area.x1, t->clip.y1 - layer->buf_area.y1);
-    t->color = color;
-    t->c16 = lv_color_to_u16(color);
+    t->c16 = lv_color_to_u16(t->color);
     t->bpp = lv_color_format_get_size(t->cf);
     return t->base != NULL;
 #endif
+}
+
+/* `box` in this pass and under `mask`'s rect; false: nothing of it is. */
+/* @cost O(tasks) per fill; tasks = draw tasks queued on the layer this band */
+static bool rast_target(lv_layer_t *layer, const lv_area_t *box, lv_color_t color, lv_opa_t opa, rast_clip_t *mask,
+                        rast_target_t *t)
+{
+    t->clip = *box;
+    t->color = color;
+    t->opa = opa;
+    t->layer = layer;
+    t->mask = mask;
+    t->base = NULL;
+    t->whole = lumilang_theme_cfg()->display == LUMILANG_DISPLAY_MONO;
+    if (!line_area_clip(&t->clip, &layer->_clip_area) || (mask && !line_area_clip(&t->clip, &mask->rect))) return false;
+    if (!rast_direct(layer, t)) t->base = NULL;
+    if (!t->base || mask) t->bpp = 0;
+    return true;
 }
 
 /* --------------------------------------------------------------- a polygon --- */
@@ -570,11 +678,12 @@ static void rast_fill_whole(const rast_target_t *t, const rast_pt_t *pt, uint8_t
     }
 }
 
-/* `pt` (1/256 px) filled in `color`; `snap` marks edges a later polygon shares. False draws nothing: the caller falls back. */
+/* `pt` (1/256 px) filled in `color`, under `mask` if not NULL; `snap` marks edges a later polygon shares. */
 /* @cost O(rows x (pts + w)) per draw; rows <= 40 per band, pts <= 32, w <= 800; bounded: an edge row writes only the cells that edge crosses */
-static bool rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_color_t color, lv_opa_t opa, uint32_t snap)
+static void rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_color_t color, lv_opa_t opa, uint32_t snap,
+                      rast_clip_t *mask)
 {
-    if (n < 3) return true;
+    if (n < 3) return;
     rast_pt_t lo = pt[0], hi = pt[0];
     for (uint8_t i = 1; i < n; i++) {
         lo.x = LV_MIN(lo.x, pt[i].x); lo.y = LV_MIN(lo.y, pt[i].y);
@@ -582,17 +691,17 @@ static bool rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_colo
     }
     /* the columns its cells reach, the right edge's closing cell included; rows [floor, ceil) */
     lv_area_t box = { lo.x >> RAST_FX, lo.y >> RAST_FX, (hi.x + RAST_PX - 1) >> RAST_FX, ((hi.y + RAST_PX - 1) >> RAST_FX) - 1 };
-    lv_area_t on = box;
-    if (box.y2 < box.y1 || !line_area_clip(&on, &layer->_clip_area)) return true;   /* nothing of it in this pass */
     rast_target_t t;
-    if (!rast_target(layer, &box, color, &t)) return false;
-    t.opa = opa;
+    struct rast_pend pend = { 0 };
+    if (box.y2 < box.y1 || !rast_target(layer, &box, color, opa, mask, &t)) return;   /* nothing of it in this pass */
+    t.pend = &pend;
     if (t.whole) {
         rast_fill_whole(&t, pt, n);
-        return true;
+        if (!t.bpp) rast_pend_flush(&t);
+        return;
     }
     rast_row_t r = { .lo = t.clip.x1, .hi = t.clip.x2, .runs = rast_convex(pt, n), .coarse = s_rast_coarse };
-    if (!rast_scratch(r.hi - r.lo + 1)) return false;
+    if (!rast_scratch(r.hi - r.lo + 1)) return;   /* out of memory: not drawn */
     r.acc = s_rast_acc;
     r.open = r.runs && t.clip.x1 == box.x1 && t.clip.x2 == box.x2;
     rast_edge_t e[RAST_MAX_POINTS];
@@ -602,19 +711,10 @@ static bool rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_colo
         if (rast_edge_init(&e[ne], pt[i], pt[(i + 1) % n], t.clip.y1))
             e[ne++].kind = (snap >> i) & 1u ? RAST_SNAP : r.coarse ? RAST_COARSE : RAST_SOFT;
     rast_rows(&r, &t, e, ne, in);
-    return true;
+    if (!t.bpp) rast_pend_flush(&t);
 }
 
-/* A polygon of whole-pixel points, as rast_fill() takes it. */
-/* @cost O(rows x (pts + w)) per draw; as rast_fill, pts <= 32 */
-static bool rast_polygon(lv_layer_t *layer, const lv_point_precise_t *pt, uint8_t n, lv_color_t color, lv_opa_t opa,
-                         uint32_t snap)
-{
-    rast_pt_t fx[LUMILANG_LINE_MAX_POINTS];
-    for (uint8_t i = 0; i < n; i++) fx[i] = (rast_pt_t) { (int32_t) pt[i].x * RAST_PX, (int32_t) pt[i].y * RAST_PX };
-    return rast_fill(layer, fx, n, color, opa, snap);
-}
-
+#ifndef LUMILANG_LVGL_MOCK   /* lvmock records a stroke as LVGL's line: line_seg() */
 /* cos and sin of k*pi/(K+1), k = 1..K: a round cap's points from one side of the stroke round to the other. */
 static const float RAST_CAP[7][7][2] = {
     {{0.000000f, 1.000000f}},
@@ -634,16 +734,16 @@ static inline rast_pt_t rast_fx(float x, float y)
 }
 
 /* A segment `width` px wide from a to b, round-capped or cut square at its ends, as one outline
- * through rast_fill(): the same coverage wherever a band or clip edge falls (#1685). False: the caller draws it. */
-/* @cost O(rows x w) per segment; rows <= 40 per band, w <= 800, pts <= 18 (two caps of 7), as rast_fill */
-static bool rast_stroke(lv_layer_t *layer, lv_point_precise_t a, lv_point_precise_t b, int32_t width, lv_color_t color,
-                        lv_opa_t opa, bool round)
+ * through rast_fill(): the same coverage wherever a band or clip edge falls (#1685). */
+/* @cost O(rows x (pts + w)) per segment; rows <= 40 per band, pts <= 18, w <= 800 px */
+static void rast_stroke(lv_layer_t *layer, lv_point_precise_t a, lv_point_precise_t b, int32_t width, lv_color_t color,
+                        lv_opa_t opa, bool round, rast_clip_t *mask)
 {
     int32_t m = width / 2 + 2;   /* past a and b its outline reaches half the width, the half-pixel offset and a ceil */
     lv_area_t reach = { LV_MIN(a.x, b.x) - m, LV_MIN(a.y, b.y) - m, LV_MAX(a.x, b.x) + m, LV_MAX(a.y, b.y) + m };
-    if (width <= 0 || !line_area_clip(&reach, &layer->_clip_area)) return true;   /* this band: no outline to build */
+    if (width <= 0 || !line_area_clip(&reach, &layer->_clip_area)) return;   /* this band: no outline to build */
     float dx = (float) (b.x - a.x), dy = (float) (b.y - a.y), len = sqrtf(dx * dx + dy * dy), r = (float) width * 0.5f;
-    if (!round && len == 0.0f) return true;
+    if (!round && len == 0.0f) return;
     float tx = len > 0.0f ? dx / len : 1.0f, ty = len > 0.0f ? dy / len : 0.0f, nx = -ty * r, ny = tx * r;
     float o = width & 1 ? 0.5f : 0.0f;   /* as lv_draw_line(): an odd width centres on the pixel, an even one between two */
     float ax = (float) a.x + o, ay = (float) a.y + o, bx = (float) b.x + o, by = (float) b.y + o;
@@ -662,24 +762,6 @@ static bool rast_stroke(lv_layer_t *layer, lv_point_precise_t a, lv_point_precis
         p[n++] = rast_fx(bx - c * nx + s * tx, by - c * ny + s * ty);
     }
     p[n++] = rast_fx(bx + nx, by + ny);
-    return rast_fill(layer, p, n, color, opa, 0);
+    rast_fill(layer, p, n, color, opa, 0, mask);
 }
-
-#else
-/* lvmock has no layer buffer: every polygon takes UI-50's row fill there. */
-static bool rast_polygon(lv_layer_t *layer, const lv_point_precise_t *pt, uint8_t n, lv_color_t color, lv_opa_t opa,
-                         uint32_t snap)
-{
-    (void) layer; (void) pt; (void) n; (void) color; (void) opa; (void) snap;
-    return false;
-}
-
-static bool rast_stroke(lv_layer_t *layer, lv_point_precise_t a, lv_point_precise_t b, int32_t width, lv_color_t color,
-                        lv_opa_t opa, bool round)
-{
-    (void) layer; (void) a; (void) b; (void) width; (void) color; (void) opa; (void) round;
-    return false;
-}
-
-static void rast_release(void) {}
 #endif

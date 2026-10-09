@@ -30,6 +30,9 @@ PNG = Path(__file__).resolve().parent / "espresso-480.png"
 # double-composite bug measured ~1.07 on the same pixel - margin both ways.
 SPREAD_THRESHOLD = 0.9
 
+# A pixel holding less border than this is the water's soft surface against the empty tank, not the border's edge.
+BORDER_SHARE_MIN = 0.1
+
 # The tank's own quadrant: loose enough for a layout tweak, tight enough to
 # exclude the "Stop" button and shot trend trace (see sample_reference_colours).
 TANK_SEARCH_X, TANK_SEARCH_Y = range(0, 100), range(110, 200)
@@ -57,6 +60,18 @@ def coverage_spread(px_colour, bg, border):
         span = o - b
         ts.append((p - b) / span if span else 0.0)
     return max(ts) - min(ts)
+
+
+def border_share(px_colour, bg, border, fill):
+    """How much `border` a pixel holds when it is read as bg + a*(border-bg) + b*(fill-bg), solved over its three
+    channels: a pixel where the water's soft edge meets the empty tank (bg and fill alone) holds none."""
+    u = [o - b for o, b in zip(border, bg)]
+    v = [f - b for f, b in zip(fill, bg)]
+    d = [p - b for p, b in zip(px_colour, bg)]
+    uu, vv, uv = sum(x * x for x in u), sum(x * x for x in v), sum(x * y for x, y in zip(u, v))
+    du, dv = sum(x * y for x, y in zip(d, u)), sum(x * y for x, y in zip(d, v))
+    det = uu * vv - uv * uv
+    return (du * vv - dv * uv) / det if det else 0.0
 
 
 def find_box(rows, colour, x_range, y_range):
@@ -134,6 +149,8 @@ def scan_for_contamination(px, w, box, bg, border, fill):
                     or dist2(colour, fill) < 400
                     or dist2(colour, bg) >= dist2(colour, fill)):
                 continue
+            if border_share(colour, bg, border, fill) < BORDER_SHARE_MIN:
+                continue   # the water's own soft edge against the empty tank: a clean bg<->fill blend
             checks += 1
             spread = coverage_spread(colour, bg, border)
             if spread > SPREAD_THRESHOLD:

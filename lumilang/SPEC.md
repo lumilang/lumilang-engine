@@ -566,8 +566,8 @@ one pass, each pixel by the share of it the shape covers, so its edges are
 soft at any slant and any number of points. Two polygons of one `shapes`
 group that share an edge (the same two points) show no seam along it: the
 earlier fills the edge hard and the later blends over it. Inside a box that
-clips its children to a rounded corner a polygon fills row by row instead,
-with hard edges. A stroke is drawn the same way, as its round-capped outline. A moving polygon redraws what lies around its points.
+clips its children to a rounded corner the same fill is cut by the corner.
+A stroke is drawn the same way, as its round-capped outline. A moving polygon redraws what lies around its points.
 Sixteen petals eased to a reading every 240 ms (`panel/test/lvglcmp/rate.py`,
 host instructions at the board's 33 ms cadence as a share of 160 MHz):
 `sunburst`'s 4-point petals from the disc's rim 38.0%, `sunburst-tri`'s

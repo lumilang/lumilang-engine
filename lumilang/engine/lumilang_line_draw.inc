@@ -4,135 +4,8 @@
 #error "lumilang_line_draw.inc is a part of lumilang.c, not a unit of its own"
 #endif
 
-/* A box's own `clip` (@req UI-48), built once per line redraw
- * (line_fill_clip_build()) and threaded through every fill/stroke call
- * that redraw issues: the box's own absolute rect and CLAMPED radius
- * (never past half the shorter side, LVGL's own lv_draw_sw_fill() clamp),
- * one already-`_init()`-ed lv_draw_sw_mask_radius_param_t (real LVGL builds
- * one exactly like this, once per rect - not per row or per call), and a
- * row-width `lv_opa_t` scratch buffer reused by every row every call draws,
- * freed once via line_fill_clip_free(). NULL: no clip, the unmasked path. */
-/* LV_STYLE_CLIP_CORNER could replace this mask (-944 B esp32s3, -1320 B arm, CPU unmeasured; docs' cost claim unverified) */
-typedef struct {
-    lv_area_t rect;
-    /* Same clamped value `mp` was `_init()`-ed with (line_fill_polygon()
-     * sets both from one local `rout`, together) - kept as its own field
-     * rather than read back off `mp` so line_fill_scanline()'s in-band test
-     * never has to know `mp`'s real (LVGL-private) layout. */
-    int32_t rout;
-    lv_draw_sw_mask_radius_param_t mp;
-    void *masks[2];
-    lv_opa_t *buf;
-} line_fill_clip_t;
-
-/* [x0,x1) at row `y`, opaque - the one primitive both the masked and the
- * unmasked span-fill paths below draw a row through. */
-static inline void fill_span(lv_layer_t *layer, const lv_draw_rect_dsc_t *rdsc,
-                             int32_t x0, int32_t x1, int32_t y)
-{
-    lv_area_t r = { x0, y, x1 - 1, y };
-    lv_draw_rect(layer, rdsc, &r);
-}
-
-/* Same, at a given opacity - `d` is the caller's own mutable copy of the
- * fill's descriptor, so an unmasked row (line_fill_scanline's `rdsc`, shared
- * and read-only) never takes this arm. */
-static inline void fill_span_opa(lv_layer_t *layer, lv_draw_rect_dsc_t *d,
-                                 int32_t x0, int32_t x1, int32_t y, lv_opa_t opa)
-{
-    d->bg_opa = opa;
-    fill_span(layer, d, x0, x1, y);
-}
-
-/* One span inside the clip's corner band. `lv_draw_sw_mask_apply()` is
- * LVGL's own per-scanline antialiasing (verified against real LVGL 9.4.0
- * source); this draws its result back out through the ordinary public
- * `lv_draw_rect()` this file already uses elsewhere - one call per
- * contiguous opaque run, one 1px call per partially-covered edge pixel,
- * none for a transparent one. No hand-rolled antialiasing here, only
- * LVGL's own. @req UI-48 */
-/* @cost O(w) per span; w <= 800 px */
-static void line_fill_span_clipped(lv_layer_t *layer, const lv_draw_rect_dsc_t *rdsc,
-                                   line_fill_clip_t *clip, int32_t x0, int32_t x1,
-                                   int32_t y)
-{
-    /* `clip->buf` is malloc'd to the clip rect's own width (line_fill_polygon
-     * below); [x0,x1) is the FILL polygon's own scanline span, never
-     * required to sit inside that rect - clamp before it ever becomes a
-     * buffer length, or a wave whose points reach outside its own box
-     * overruns the mask row. */
-    if (x0 < clip->rect.x1) x0 = clip->rect.x1;
-    if (x1 > clip->rect.x2 + 1) x1 = clip->rect.x2 + 1;
-    if (x1 <= x0) return;
-    int32_t len = x1 - x0;
-    /* lv_draw_sw_mask_apply()'s own contract (lv_draw_sw_mask.h): the buffer
-     * it fills is composited INTO whatever is already there, not started
-     * fresh - "should be initialized with 0xFF" - the same LV_OPA_COVER seed
-     * real LVGL's own lv_draw_sw_fill() writes before every such call. */
-    memset(clip->buf, LV_OPA_COVER, (size_t) len);
-    lv_draw_sw_mask_res_t res = lv_draw_sw_mask_apply(clip->masks, clip->buf, x0, y, len);
-    if (res == LV_DRAW_SW_MASK_RES_TRANSP) return;
-    if (res != LV_DRAW_SW_MASK_RES_CHANGED) {
-        fill_span(layer, rdsc, x0, x1, y);
-        return;
-    }
-    lv_draw_rect_dsc_t d = *rdsc;
-    int32_t run_start = -1;
-    for (int32_t i = 0; i <= len; i++) {
-        lv_opa_t o = i < len ? clip->buf[i] : 0;
-        if (o >= LV_OPA_COVER) {
-            if (run_start < 0) run_start = i;
-            continue;
-        }
-        if (run_start >= 0) {
-            fill_span_opa(layer, &d, x0 + run_start, x0 + i, y, rdsc->bg_opa);
-            run_start = -1;
-        }
-        if (o > 0) fill_span_opa(layer, &d, x0 + i, x0 + i + 1, y, LV_OPA_MIX2(o, rdsc->bg_opa));
-    }
-}
-
-/* One row of an even-odd fill of `poly`, closing its last point to its first. @req UI-43 @req UI-48 */
-/* @cost O(pts^2 + w) per row; pts <= 32 crossings sorted by insertion, w <= 800 px */
-static void line_fill_scanline(lv_layer_t *layer, const lv_draw_rect_dsc_t *rdsc,
-                               const lv_point_precise_t *poly, uint8_t np, int32_t y,
-                               line_fill_clip_t *clip, const lv_area_t *win)
-{
-    int32_t xs[LUMILANG_LINE_MAX_POINTS];
-    uint8_t nx = 0;
-    for (uint8_t i = 0; i < np; i++) {
-        const lv_point_precise_t *a = &poly[i], *b = &poly[(i + 1) % np];
-        if ((a->y <= y && b->y > y) || (b->y <= y && a->y > y))
-            xs[nx++] = (int32_t) lround(a->x + (double) (y - a->y)
-                                        / (b->y - a->y) * (b->x - a->x));
-    }
-    for (uint8_t i = 1; i < nx; i++) {
-        int32_t v = xs[i]; uint8_t j = i;
-        while (j > 0 && xs[j - 1] > v) { xs[j] = xs[j - 1]; j--; }
-        xs[j] = v;
-    }
-    bool in_band = clip && (y < clip->rect.y1 + clip->rout || y > clip->rect.y2 - clip->rout);
-    for (uint8_t i = 0; i + 1 < nx; i += 2) {
-        int32_t x0 = LV_MAX(xs[i], win->x1), x1 = LV_MIN(xs[i + 1], win->x2 + 1);
-        if (x1 <= x0) continue;
-        if (!in_band) {
-            fill_span(layer, rdsc, x0, x1, y);
-            continue;
-        }
-        line_fill_span_clipped(layer, rdsc, clip, x0, x1, y);
-    }
-}
-
-/* Builds a line_fill_clip_t once from a box's own `clip` radius/area
- * (line_draw_cb below), into caller-owned `storage` - NULL if `clip_r`<=0,
- * `clip_rect` is NULL, or the scratch row buffer can't be had (degrades to
- * unclipped, the same report-and-degrade shape build_line_points() uses).
- * One clipped line's own redraw issues several fill/stroke calls sharing
- * the identical `clip_r`/`clip_rect` - built ONCE here, not per call, the
- * same "once per rect" real LVGL itself pays. Free via
- * line_fill_clip_free() once the caller's whole draw is done. @req UI-48 */
-static line_fill_clip_t *line_fill_clip_build(line_fill_clip_t *storage, int32_t clip_r,
-                                              const lv_area_t *clip_rect)
+/* A box's `clip` for one draw of its line, into `storage`; NULL when it has none or no row buffer (drawn unclipped). @req UI-48 */
+static rast_clip_t *line_fill_clip_build(rast_clip_t *storage, int32_t clip_r, const lv_area_t *clip_rect)
 {
     if (clip_r <= 0 || !clip_rect) return NULL;
     int32_t cw = clip_rect->x2 - clip_rect->x1 + 1;
@@ -150,62 +23,11 @@ static line_fill_clip_t *line_fill_clip_build(line_fill_clip_t *storage, int32_t
     return storage;
 }
 
-static void line_fill_clip_free(line_fill_clip_t *clip)
+static void line_fill_clip_free(rast_clip_t *clip)
 {
     if (!clip) return;
     lv_draw_sw_mask_free_param(&clip->mp);
     lv_free(clip->buf);
-}
-
-/* `clip` is the caller's, built once per draw and never freed here; NULL is unclipped. @req UI-48 */
-/* @cost O(rows x (pts^2 + w)) per draw; rows <= 40 per band; bounded: pts <= 32 */
-static void line_fill_polygon(lv_layer_t *layer, const lv_point_precise_t *pt,
-                              uint8_t n, lv_color_t color, lv_opa_t opa, line_fill_clip_t *clip)
-{
-    if (n < 3) return;    /* nothing closes into an area below a line/point */
-    lv_area_t win;
-    line_pts_bounds(pt, n, &win);
-    if (win.y2 <= win.y1) return;
-    /* Spans are [x0,x1) over rows [y1,y2): the last column and row are exclusive. */
-    win.x2--;
-    win.y2--;
-    /* `_clip_area` is lv_layer_t's field, not API: an LVGL bump may rename it. */
-    if (!line_area_clip(&win, &layer->_clip_area)) return;
-
-    lv_draw_rect_dsc_t rdsc;
-    lv_draw_rect_dsc_init(&rdsc);
-    rdsc.bg_color = color;
-    rdsc.bg_opa = opa;
-
-    for (int32_t y = win.y1; y <= win.y2; y++)
-        line_fill_scanline(layer, &rdsc, pt, n, y, clip, &win);
-}
-
-/* One stroke segment, clipped like the fill (@req UI-48): `lv_draw_line()`
- * has no mask hook, so a clipped segment draws as its own thin rectangle
- * through line_fill_polygon()'s existing clip, not a second masking
- * mechanism. Fixes a real render defect: tank's wave stroke ran straight
- * to the box's own sharp corner regardless of `clip`, poking past the
- * fill's rounded edge at the tangent point. Square-capped (round caps
- * lost) - invisible for a closed polyline, whose segments already overlap
- * at shared points. `lv_draw_line()` is unchanged when `clip` is NULL. */
-/* @cost O(rows x w) per segment; rows <= 40 per band, w <= 800; bounded: a stroke is a 4-point polygon */
-static void line_stroke_clipped(lv_layer_t *layer, lv_value_precise_t x1, lv_value_precise_t y1,
-                                lv_value_precise_t x2, lv_value_precise_t y2,
-                                int32_t width, lv_color_t color, lv_opa_t opa, line_fill_clip_t *clip)
-{
-    double dx = (double) (x2 - x1), dy = (double) (y2 - y1);
-    double len = vec_len(dx, dy);
-    if (len < 0.5) return;   /* a degenerate/zero-length segment draws nothing */
-    double hw = width / 2.0;
-    double ox = -dy / len * hw, oy = dx / len * hw;
-    lv_point_precise_t quad[4] = {
-        { (lv_value_precise_t) lround(x1 + ox), (lv_value_precise_t) lround(y1 + oy) },
-        { (lv_value_precise_t) lround(x2 + ox), (lv_value_precise_t) lround(y2 + oy) },
-        { (lv_value_precise_t) lround(x2 - ox), (lv_value_precise_t) lround(y2 - oy) },
-        { (lv_value_precise_t) lround(x1 - ox), (lv_value_precise_t) lround(y1 - oy) },
-    };
-    line_fill_polygon(layer, quad, 4, color, opa, clip);
 }
 
 /* `clip` lives on the PARENT box (LV_OBJ_FLAG_USER_3, set_clip_flag()) -
@@ -227,11 +49,13 @@ static int32_t line_fill_clip_of(lv_obj_t *line_obj, lv_area_t *out_area,
     return r;
 }
 
-/* @cost O(rows x w) per segment; as rast_stroke */
+/* lvmock has no layer buffer: it records a stroke as the line LVGL would draw. */
+/* @cost O(rows x w) per segment; rows <= 40 per band, w <= 800 px */
 static void line_seg(lv_layer_t *layer, lv_point_precise_t a, lv_point_precise_t b,
-                     lv_color_t color, lv_opa_t opa, int32_t width, bool round)
+                     lv_color_t color, lv_opa_t opa, int32_t width, bool round, rast_clip_t *clip)
 {
-    if (rast_stroke(layer, a, b, width, color, opa, round)) return;
+#ifdef LUMILANG_LVGL_MOCK
+    (void) clip;
     lv_draw_line_dsc_t dsc;
     lv_draw_line_dsc_init(&dsc);
     dsc.p1 = a;
@@ -242,12 +66,15 @@ static void line_seg(lv_layer_t *layer, lv_point_precise_t a, lv_point_precise_t
     dsc.round_start = round;
     dsc.round_end = round;
     lv_draw_line(layer, &dsc);
+#else
+    rast_stroke(layer, a, b, width, color, opa, round, clip);
+#endif
 }
 
 /* One segment per `step`, through the caller's `clip` when the shape is closed. */
 /* @cost O(pts x rows x w) per draw; pts <= 32, rows <= 40, w <= 800; bounded: pts <= 32 per line */
 static void line_draw_segments(line_draw_t *ld, lv_layer_t *layer, const lv_area_t *area,
-                                lv_color_t track, lv_opa_t opa, uint8_t step, line_fill_clip_t *clip)
+                                lv_color_t track, lv_opa_t opa, uint8_t step, rast_clip_t *clip)
 {
     bool clip_strokes = clip && ld->closed;
     int32_t local_w = area->x2 - area->x1, local_h = area->y2 - area->y1;
@@ -269,62 +96,25 @@ static void line_draw_segments(line_draw_t *ld, lv_layer_t *layer, const lv_area
              * traced numbers. @req UI-48 */
             bool on_left_or_right = p->x == q->x && (p->x == 0 || p->x == local_w);
             bool on_top_or_bottom = p->y == q->y && (p->y == 0 || p->y == local_h);
-            if (!on_left_or_right && !on_top_or_bottom) {
-                line_stroke_clipped(layer, x1, y1, x2, y2, ld->width, track, opa, clip);
-            }
+            if (!on_left_or_right && !on_top_or_bottom)
+                line_seg(layer, (lv_point_precise_t) { x1, y1 }, (lv_point_precise_t) { x2, y2 },
+                         track, opa, ld->width, false, clip);
             continue;
         }
         line_seg(layer, (lv_point_precise_t) { x1, y1 }, (lv_point_precise_t) { x2, y2 },
-                 track, opa, ld->width, true);
+                 track, opa, ld->width, true, NULL);
     }
 }
 
-/* One antialiased draw task where the scanline fill issues a row each. @req UI-50 */
-static void line_fill_triangle(lv_layer_t *layer, const lv_point_precise_t *pt, lv_color_t color, lv_opa_t opa)
-{
-    /* Zero area still paints an antialiased hairline; the scanline fill paints nothing. */
-    if ((int64_t) (pt[1].x - pt[0].x) * (pt[2].y - pt[0].y)
-        == (int64_t) (pt[1].y - pt[0].y) * (pt[2].x - pt[0].x)) return;
-    lv_draw_triangle_dsc_t d;
-    lv_draw_triangle_dsc_init(&d);
-    memcpy(d.p, pt, sizeof d.p);
-    d.color = color;
-    d.opa = opa;
-    lv_draw_triangle(layer, &d);
-}
-
-/* Stopgap for the scanline fill's stair-steps; the fix is per-row coverage in a custom draw task, #859. @req UI-50 */
-/* @cost O(pts x rows x w) per call; pts <= 32, each edge a 1 px stroke clipped to its own box, rows <= 40 per band, w <= 800 */
-static void line_fill_edges(lv_layer_t *layer, const lv_point_precise_t *pt, uint8_t n, lv_color_t color, lv_opa_t opa)
-{
-    lv_area_t keep = layer->_clip_area;
-    for (uint8_t i = 0; i < n; i++) {
-        lv_point_precise_t a = pt[i], b = pt[(i + 1) % n];
-        lv_area_t seg = { (int32_t) LV_MIN(a.x, b.x), (int32_t) LV_MIN(a.y, b.y),
-                          (int32_t) LV_MAX(a.x, b.x), (int32_t) LV_MAX(a.y, b.y) };
-        if (!line_area_clip(&seg, &keep)) continue;
-        /* LVGL 9.6 culls a 1 px line on this box but paints past it, so unclipped a band seam differs from a full redraw. */
-        layer->_clip_area = seg;
-        line_seg(layer, a, b, color, opa, 1, false);
-    }
-    layer->_clip_area = keep;
-}
-
-/* A clipped triangle stays on the scanline fill, the only path that honours `clip`. @req UI-43 @req UI-50 */
-/* @cost O(rows x w) per draw; rows <= 40, w <= 800; bounded: pts <= 32 per polygon */
-static void line_fill(const line_draw_t *ld, lv_layer_t *layer, const lv_area_t *area, line_fill_clip_t *clip,
+/* A closed shape's fill, in one pass with soft edges, under its box's `clip` if any. @req UI-48 @req UI-93 */
+/* @cost O(rows x (pts + w)) per draw; rows <= 40, w <= 800; bounded: pts <= 32 per polygon */
+static void line_fill(const line_draw_t *ld, lv_layer_t *layer, const lv_area_t *area, rast_clip_t *clip,
                       lv_opa_t opa, uint32_t snap)
 {
-    lv_point_precise_t abs_pt[LUMILANG_LINE_MAX_POINTS];
-    for (uint8_t i = 0; i < ld->n; i++) {
-        abs_pt[i].x = ld->pt[i].x + area->x1;
-        abs_pt[i].y = ld->pt[i].y + area->y1;
-    }
-    if (!clip && rast_polygon(layer, abs_pt, ld->n, ld->fill_color, opa, snap)) return;
-    bool smooth = !clip && ld->n == 3;
-    if (smooth) line_fill_triangle(layer, abs_pt, ld->fill_color, opa);
-    else line_fill_polygon(layer, abs_pt, ld->n, ld->fill_color, opa, clip);
-    if (!smooth && !clip && !ld->stroke) line_fill_edges(layer, abs_pt, ld->n, ld->fill_color, opa);
+    rast_pt_t fx[LUMILANG_LINE_MAX_POINTS];
+    for (uint8_t i = 0; i < ld->n; i++)
+        fx[i] = (rast_pt_t) { (int32_t) (ld->pt[i].x + area->x1) * RAST_PX, (int32_t) (ld->pt[i].y + area->y1) * RAST_PX };
+    rast_fill(layer, fx, ld->n, ld->fill_color, opa, snap, clip);
 }
 
 /* Does anything this line paints reach the pass's clip? A band that misses
@@ -379,8 +169,8 @@ static void line_draw_cb(lv_event_t *e)
     lv_area_t clip_area;
     const lv_area_t *clip_rect;
     int32_t clip_r = line_fill_clip_of(lv_event_get_target_obj(e), &clip_area, &clip_rect);
-    line_fill_clip_t clip_storage;
-    line_fill_clip_t *clip = line_fill_clip_build(&clip_storage, clip_r, clip_rect);
+    rast_clip_t clip_storage;
+    rast_clip_t *clip = line_fill_clip_build(&clip_storage, clip_r, clip_rect);
     /* Fill first, so the stroke draws on top of it. */
     if (ld->closed) line_fill(ld, layer, &area, clip, LV_OPA_COVER, 0);
     if (ld->stroke) line_draw_segments(ld, layer, &area, track, LV_OPA_COVER, step, clip);

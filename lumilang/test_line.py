@@ -406,25 +406,25 @@ def colours(tmp, name):
 
 
 def test_triangle(tmp):
-    """Three points fill as one antialiased triangle; any other unclipped
-    polygon with no outline is edged in its fill colour; a clipping box
-    keeps both on the plain scanline fill. @req UI-50"""
+    """Every polygon fills in one pass with soft edges, inside a clipping box too, which still cuts its corners;
+    a repeated fourth point draws the same. @req UI-48 @req UI-50 @req UI-93"""
     styles = {"f": {"fill_color": "danger"}, "round": {"border_radius": 20, "clip": True}}
     quad = TRI + TRI[-1:]
-    render(tmp, "tri", shape_doc(shape("polygon", TRI, "f"), styles=styles))
-    render(tmp, "tri_quad", shape_doc(shape("polygon", quad, "f"), styles=styles))
+    square = [[0, 0], [100, 0], [100, 100], [0, 100]]
     boxed = {"type": "box", "width": 100, "height": 100, "class": "round"}
+    same(tmp, "tri", shape_doc(shape("polygon", TRI, "f"), styles=styles),
+         shape_doc(shape("polygon", quad, "f"), styles=styles), "a repeated fourth point changed the fill")
     _, clipped = same(tmp, "tri_clipped",
                       shape_doc(dict(boxed, children=[shape("polygon", TRI, "f")]), styles=styles),
                       shape_doc(dict(boxed, children=[shape("polygon", quad, "f")]), styles=styles),
-                      "a clipped 3-point polygon left the scanline fill")
-    if clipped is None:
-        return
-    if len(colours(tmp, "tri_clipped_b")) != 2:
-        fail("a clipped polygon drew a colour besides its fill and the background")
-    for name in ("tri", "tri_quad"):
-        if len(colours(tmp, name)) <= 2:
-            fail(f"{name}: an unclipped polygon drew no antialiased edge")
+                      "a clipped polygon's repeated fourth point changed the fill")
+    for name in ("tri_a", "tri_clipped_b"):
+        if clipped is not None and len(colours(tmp, name)) <= 2:
+            fail(f"{name}: a polygon drew no antialiased edge")
+    open_sq = render(tmp, "sq", shape_doc(shape("polygon", square, "f"), styles=styles))
+    cut_sq = render(tmp, "sq_clipped", shape_doc(dict(boxed, children=[shape("polygon", square, "f")]), styles=styles))
+    if open_sq is not None and open_sq == cut_sq:
+        fail("a clipping box did not cut its polygon's corners")
 
 
 

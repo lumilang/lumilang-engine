@@ -182,9 +182,7 @@ static inline float *line_src(const line_draw_t *ld)
     return ld->projects && !ld->packed ? (float *) (ld->pt + ld->n_alloc) : NULL;
 }
 
-/* "Half the box's own shorter side" - the same bound `line_polar_point()`'s
- * own `radius_pct` and `clip`'s own mask radius (line_fill_polygon() below)
- * both clamp against, one shared place for the idiom rather than two. */
+/* The shorter side, which a polar point's radius and a clip's corner (line_fill_clip_build()) are clamped by. */
 static inline int32_t box_short_side(int32_t w, int32_t h) { return w < h ? w : h; }
 
 /* A plain lv_obj clips a custom draw to its own declared box unless told
