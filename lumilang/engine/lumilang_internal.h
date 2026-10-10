@@ -613,7 +613,9 @@ static inline void rd_bucket(uint8_t bk) { s_rd_keys |= (uint8_t) (bk < KEY_BUCK
 
 /* The shapes group whose shape is being read: every state key it reads is noted (lumilang_shapes.inc). @req UI-59 */
 static struct shapes_s *s_tr_g;
-static void shapes_trace(uint16_t s, const char *name, unsigned len, bool local);
+/* How a key read notes itself into s_tr_g: set by the shapes part, which this layer may not call (a read of the key
+ * it hashes is the cycle this breaks). @req CI-31 */
+static void (*s_trace_key_read)(uint16_t s, const char *name, unsigned len, bool local);
 /* Whether `name` is `<as>` or (`*total`) `<as>_total` of the outer repeat whose `as` is node `as`. @req UI-59 */
 static bool outer_name(const luminode_doc_t *d, uint16_t as, const char *name, unsigned len, bool *total)
 {
@@ -650,7 +652,7 @@ static double ctx_lookup_in(const ctx_t *c, uint16_t s, const char *name, unsign
     double v;
     if (ctx_group_local(c, s) && (*found = shapes_bind_lookup(c->shapes, name, len, &v))) return v;
     if (ctx_memo_num(c, pm, local, found, &v)) {
-        if (s_tr_g) shapes_trace(s, name, len, local);   /* answered without a key read */
+        if (s_tr_g) s_trace_key_read(s, name, len, local);   /* answered without a key read */
         if (s_rd_on) rd_bucket(pm->bk);
         return v;
     }

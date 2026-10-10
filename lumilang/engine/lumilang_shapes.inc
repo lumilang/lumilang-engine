@@ -780,7 +780,7 @@ static uint32_t shapes_sig(lumiv_t v, uint32_t h)
 static uint32_t key_sig(const shapes_t *g, const shapes_key_t *k, lumiv_t state)
 {
     struct shapes_s *tr = s_tr_g;
-    s_tr_g = NULL;
+    s_tr_g = NULL;   /* hashing a key reads it: untraced, or the read would add the key it is hashing */
     uint32_t h = shapes_sig(lumis_state(state, lumis_table_of(g->doc), k->s, k->name, k->len, k->local), LUMIM_FNV0);
     s_tr_g = tr;
     return h;
@@ -815,6 +815,7 @@ static uint8_t shapes_key(shapes_t *g, uint16_t s, const char *name, unsigned le
 }
 
 /* The key reader reading `name` for a shape of s_tr_g: its key noted, 0xFF when it cannot be kept. */
+/* @cost O(keys) per call; keys = the group's read keys (n_key); as shapes_key */
 LUMILANG_HOT static void shapes_trace(uint16_t s, const char *name, unsigned len, bool local)
 {
     static uint8_t last;   /* the key the read before read: most reads repeat it */
@@ -919,6 +920,7 @@ static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame
     bool had = sh->vis;
     lv_area_t before = sh->drawn;
     shape_paint_t paint = sh->paint;
+    s_trace_key_read = shapes_trace;
     s_tr_g = frame ? NULL : g;   /* a frame reads what the last patch traced, but where `tick` or a name decides */
     s_tr_state = c->state;
     s_tr_bits = 0;
