@@ -113,7 +113,7 @@ class TestSameAnswer(unittest.TestCase):
                     if T.effective_mode(mode, display) != mode:
                         continue        # the C refuses to pretend, and so do we
                     for seed in SEEDS:
-                        for palette in (["bwr", "spectra6", "acep7"]
+                        for palette in (["bwr", "bwy", "bwry", "spectra6", "acep7"]
                                         if display == "palette" else ["bwr"]):
                             n += 1
                             c = run(self.exe, direction, seed, mode, display, palette)
@@ -176,8 +176,22 @@ class TestSameAnswer(unittest.TestCase):
                 for mode in T.MODES:
                     if T.effective_mode(mode, display) != mode:
                         continue
-                    c = run(self.exe, direction, "-", mode, display)
-                    self.assertEqual(c["id"], T.theme_id(direction, mode, display))
+                    for palette in ("bwr", "bwy") if display == "palette" else ("bwr",):
+                        c = run(self.exe, direction, "-", mode, display, palette)
+                        self.assertEqual(c["id"], T.theme_id(direction, mode, display, palette))
+
+    def test_palette_tokens_are_inks(self):
+        """@req UI-102 Every token of a palette theme is one of its inks, and `light` is the colour ink on bwy."""
+        for palette in ("bwr", "bwy"):
+            inks = {T.hexs(T.unhex(h)) for h in T.DATA["palettes"][palette]}
+            tok, _ = T.derive("hearth", "", "light", "palette", palette)
+            self.assertEqual({T.hexs(v) for v in tok.values()} - inks, set(), palette)
+        tok, _ = T.derive("hearth", "", "light", "palette", "bwy")
+        self.assertEqual(T.hexs(tok["light"]), "#d8b020")
+        self.assertEqual(T.hexs(tok["danger"]), "#000000")   # bwy: danger keeps the ink, the yellow stays the accent's
+        red, _ = T.derive("hearth", "", "light", "palette", "bwr")
+        self.assertEqual((T.hexs(red["light"]), T.hexs(red["danger"])), ("#c02020", "#c02020"))   # one colour ink: shared
+        self.assertEqual(T.hexs(T.derive("hearth", "", "light", "mono")[0]["light"]), "#000000")
 
 
 class TestClosedSet(unittest.TestCase):

@@ -233,7 +233,7 @@ static void shape_paint_class(ctx_t *c, lumiv_t st, lumiv_t when, shape_paint_t 
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_OPACITY))) p->opa = opa_of_percent(lumiv_int(v, 100));
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_WIDTH))) p->border_w = length_of(c, v, LUMIK_BORDER_WIDTH, "style", 0);
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_RADIUS))) p->radius = length_of(c, v, LUMIK_BORDER_RADIUS, "style", 0);
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_GRADIENT_TO)) && lumilang_theme_cfg()->display != LUMILANG_DISPLAY_MONO) {
+    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_GRADIENT_TO)) && !lumilang_theme_inks_only()) {
         lumiv_t ax = patched_in(c, st, when, LUMIK_GRADIENT_DIRECTION);
         p->grad = token_of(v);
         p->grad_dir = lumiv_ok(ax) && lumiv_vocab(ax) == LUMIVV_TO_BOTTOM ? LV_GRAD_DIR_VER : LV_GRAD_DIR_HOR;

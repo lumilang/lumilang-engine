@@ -98,6 +98,7 @@ static const uint8_t LUMILANG_MONO_INK_DARK[LUMILANG_N_TOKENS] = {0,0,0,0,1,1,1,
 
 static const struct { const char *name; int n; uint32_t c[8]; } LUMILANG_PALETTES[] = {
   {"bwr", 3, {((uint32_t)0xffffffu),((uint32_t)0x000000u),((uint32_t)0xc02020u)}},
+  {"bwy", 3, {((uint32_t)0xffffffu),((uint32_t)0x000000u),((uint32_t)0xd8b020u)}},
   {"bwry", 4, {((uint32_t)0xffffffu),((uint32_t)0x000000u),((uint32_t)0xc02020u),((uint32_t)0xd8b020u)}},
   {"spectra6", 6, {((uint32_t)0xffffffu),((uint32_t)0x000000u),((uint32_t)0xc02020u),((uint32_t)0xd8b020u),((uint32_t)0x2050a0u),((uint32_t)0x308040u)}},
   {"acep7", 7, {((uint32_t)0xffffffu),((uint32_t)0x000000u),((uint32_t)0xc02020u),((uint32_t)0xd8b020u),((uint32_t)0x2050a0u),((uint32_t)0x308040u),((uint32_t)0xc06010u)}},

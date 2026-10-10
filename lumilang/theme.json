@@ -96,6 +96,7 @@
   "palettes": {
     "_": "Colour e-paper. Each token is derived as colour/light and then snapped to the nearest entry in OKLab. The seed still chooses a hue where the palette can express one; on B/W/R it cannot, and the accent lands on red or on ink.",
     "bwr":      ["#ffffff", "#000000", "#c02020"],
+    "bwy":      ["#ffffff", "#000000", "#d8b020"],
     "bwry":     ["#ffffff", "#000000", "#c02020", "#d8b020"],
     "spectra6": ["#ffffff", "#000000", "#c02020", "#d8b020", "#2050a0", "#308040"],
     "acep7":    ["#ffffff", "#000000", "#c02020", "#d8b020", "#2050a0", "#308040", "#c06010"]

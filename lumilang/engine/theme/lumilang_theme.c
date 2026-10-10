@@ -783,7 +783,8 @@ static void derive_palette(uint32_t *tok, const lumilang_dir_t *d, uint32_t seed
     uint32_t danger = snap_palette(base[tok_index("danger")], marks, nm);
     uint32_t free_[8] = {0};
     int nf = 0;
-    for (int i = 0; i < nm; i++) if (marks[i] != danger) free_[nf++] = marks[i];
+    /* One colour ink and the ink: nothing to leave, so `danger` claims none of it. @req UI-102 */
+    for (int i = 0; i < nm; i++) if ((nm == 2 && danger != ink) || marks[i] != danger) free_[nf++] = marks[i];
     if (nf == 0) free_[nf++] = ink;
 
     static const char *const PAPER_T[] = {"bg", "surface_1", "surface_2", "surface_3"};
@@ -856,7 +857,7 @@ static bool theme_derive(const char *direction, uint32_t seed, lumilang_mode_t m
         snprintf(s_id, sizeof(s_id), "%s-%s", d->id, lumilang_theme_mode_name(eff));
     else
         snprintf(s_id, sizeof(s_id), "%s-%s-%s", d->id, lumilang_theme_mode_name(eff),
-                 lumilang_theme_display_name(display));
+                 display == LUMILANG_DISPLAY_PALETTE ? palette : lumilang_theme_display_name(display));   /* hearth-light-bwy */
     s_ready = true;
     return true;
 }

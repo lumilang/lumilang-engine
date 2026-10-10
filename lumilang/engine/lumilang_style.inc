@@ -117,11 +117,11 @@ static void apply_grad_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
     lumiv_t v = patched_in(c, st, when, LUMIK_GRADIENT_TO);
     if (!lumiv_ok(v)) return;
 
-    /* A 1-bit panel has no value between its inks, so the ramp is a flat fill
+    /* A panel with only its inks (1-bit, fixed palette) has no value between them, so the ramp is a flat fill
      * there and SPEC.md section 10 requires that be named, not taken quietly.
-     * `grey` and `palette` keep it - they have levels to spend. @req UI-40 */
-    if (lumilang_theme_cfg()->display == LUMILANG_DISPLAY_MONO) {
-        LUMILOG(W, 55, "gradient_to: a mono panel has no ramp to draw; "
+     * `grey` keeps it - it has levels to spend. @req UI-40 */
+    if (lumilang_theme_inks_only()) {
+        LUMILOG(W, 55, "gradient_to: this panel has no ramp to draw; "
                       "the fill is flat");
         c->rep->ignored_props++;
         return;

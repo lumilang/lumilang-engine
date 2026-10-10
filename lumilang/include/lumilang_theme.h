@@ -105,6 +105,14 @@ void lumilang_theme_init(void);
 
 const lumilang_theme_cfg_t *lumilang_theme_cfg(void);
 
+/* The glass has its inks and nothing between: mono, or a fixed-ink palette. Faces, edges and fills are whole
+ * there. @req UI-96 @req UI-102 */
+static inline bool lumilang_theme_inks_only(void)
+{
+    lumilang_display_t d = lumilang_theme_cfg()->display;
+    return d == LUMILANG_DISPLAY_MONO || d == LUMILANG_DISPLAY_PALETTE;
+}
+
 /* "hearth-dark", "hearth-light-mono": direction, effective mode, and the
  * display class when it is not the plain colour one. */
 const char *lumilang_theme_id(void);

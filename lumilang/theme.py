@@ -527,6 +527,8 @@ def _palette_tokens(direction, seed_hex, palette):
     mean one thing, and a warning that shares a colour with an alarm is worse
     than a warning with no colour: everything else picks from the inks that
     are left, which always include the ink, so there is always an answer.
+    A panel with a single colour ink (black/white/red) has none to leave, so
+    its accent and `light` may take that ink too.
     """
     pal = [unhex(h) for h in DATA["palettes"][palette]]
     paper = max(pal, key=lambda c: rgb_to_oklch(c)[0])
@@ -539,7 +541,8 @@ def _palette_tokens(direction, seed_hex, palette):
     base, meta = _colour_tokens(direction, seed_hex, "light", constrain=False)
     marks = [c for c in pal if c != paper]
     danger_ink = snap_palette(base["danger"], marks)
-    free = [c for c in marks if c != danger_ink] or [ink]
+    # One colour ink and the ink: red or yellow has no second to give, so it is shared and `danger` claims nothing. @req UI-102
+    free = marks if len(marks) == 2 and danger_ink != ink else [c for c in marks if c != danger_ink] or [ink]
     t = {k: paper for k in ("bg", "surface_1", "surface_2", "surface_3")}
     t.update({k: ink for k in ("outline", "muted", "fg")})
     t["danger"] = danger_ink
@@ -613,7 +616,9 @@ def effective_mode(mode, display):
     return mode
 
 
-def theme_id(direction, mode, display="colour"):
+def theme_id(direction, mode, display="colour", palette=None):
+    if display == "palette":
+        display = palette or "bwr"   # the palette names the class: hearth-light-bwy
     return f"{direction}-{mode}" if display == "colour" else f"{direction}-{mode}-{display}"
 
 
@@ -665,7 +670,7 @@ def check(tok, mode="dark", display="colour"):
 def graded(direction, seed="", mode="dark", display="colour", palette="bwr"):
     tok, meta = derive(direction, seed, mode, display, palette)
     rows, ladder, bands = check(tok, meta["mode"], display)
-    return dict(id=theme_id(direction, meta["mode"], display), tokens=tok, meta=meta,
+    return dict(id=theme_id(direction, meta["mode"], display, palette), tokens=tok, meta=meta,
                 contrast=rows, ladder=ladder, gradient_565_steps_240px=bands,
                 fails=[r for r in rows if not r["ok"]] + [l for l in ladder if not l["distinct"]])
 

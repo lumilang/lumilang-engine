@@ -535,8 +535,9 @@ void  lumilang_image_abandon(void *image);
 struct plug_doc;
 bool lumilang_theme_view(struct plug_doc *msg, char *report, size_t cap);
 
-/* E-paper: mono and light from here on, a server's dark or night ignored and reported. @req UI-97 */
-void lumilang_theme_for_paper(void);
+/* E-paper: light from here on, a server's dark or night ignored and reported. Mono, or the palette class in
+ * `palette` ("bwr", "bwy") when the glass carries a colour ink; NULL is mono. @req UI-97 @req UI-102 */
+void lumilang_theme_for_paper(const char *palette);
 
 /* Every colour a widget took from token i's `from[i]` becomes `to[i]`, in place:
  * no widget built, no layout run. A screen where two tokens shared a colour

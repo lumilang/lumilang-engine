@@ -448,7 +448,7 @@ static bool rast_target(lv_layer_t *layer, const lv_area_t *box, lv_color_t colo
     t->layer = layer;
     t->mask = mask;
     t->base = NULL;
-    t->whole = lumilang_theme_cfg()->display == LUMILANG_DISPLAY_MONO;
+    t->whole = lumilang_theme_inks_only();   /* UI-102: a palette's inks are whole too */
     if (!line_area_clip(&t->clip, &layer->_clip_area) || (mask && !line_area_clip(&t->clip, &mask->rect))) return false;
     if (!rast_direct(layer, t)) t->base = NULL;
     if (!t->base || mask) t->bpp = 0;

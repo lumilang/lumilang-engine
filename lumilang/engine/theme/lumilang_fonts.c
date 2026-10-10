@@ -198,7 +198,7 @@ static void fonts_mono(bool twice)
  * get_glyph_dsc. Refilled when the density or the display class moves. */
 void lumilang_fonts_ready(void)
 {
-    bool mono = lumilang_theme_cfg()->display == LUMILANG_DISPLAY_MONO;
+    bool mono = lumilang_theme_inks_only();
     int key = mono;
 #if LUMILANG_DENSITY
     key |= lumilang_density_d << 1;
