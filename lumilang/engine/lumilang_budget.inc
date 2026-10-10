@@ -463,21 +463,6 @@ int lumilang_fit_nodes(void)
     return (int) (free_now / LUMILANG_NODE_BYTES_TYPICAL);
 }
 
-/* An luminode document owns its compact strings, so a parsed_t is self-contained.
- * Everything that can refuse a document without looking at the pool happens in
- * adopt_doc(), because lumilang_render() has to know before it has given anything
- * up; the live check stays in budget_check(). */
-typedef struct {
-    luminode_doc_t *doc, *state;
-    names_t     *names;         /* the ids, notes and verbs the widgets keep */
-    struct lumilang_scopes_s *scopes;   /* its scopes: the document's, then its instances'. @req UI-58 */
-    size_t pool_bytes;
-    int node_count;
-    int depth;                  /* the widget levels cost_walk() counted, at most LUMILANG_MAX_DEPTH */
-    uint64_t doc_fingerprint;
-    size_t doc_len;
-} parsed_t;
-
 /* plug.c and lumilang_render() leave nothing cached; the exception is a container
  * a screen builds once and only ever HIDES, a real resident cost this file has
  * no business naming. A screen that owns one registers an evictor here. The

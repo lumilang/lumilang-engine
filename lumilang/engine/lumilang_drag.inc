@@ -422,7 +422,6 @@ static void drag_part_start(int k, const ctx_t *c)
 /* An eased release: the value sweeps from where the finger left it to the
  * step, the short way round a wrapping part. */
 static void drag_landed(void);
-static void drag_fling_cb(void *var, int32_t t);
 
 static void drag_ease_cb(void *var, int32_t p)
 {

@@ -205,6 +205,7 @@ RENDERER = [
     "panel/main/images/lumilang_img_play.c",
     "panel/main/images/lumilang_img_skip_back.c",
     "panel/main/images/lumilang_img_skip_forward.c",
+    "panel/main/lumilang_document.inc",
     "panel/main/lumilang_screen.inc",
     "panel/main/lumilang_layer.inc",
     "panel/main/lumilang_focus.inc",

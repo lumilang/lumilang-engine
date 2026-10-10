@@ -135,21 +135,6 @@ static size_t numbered_needed(lumiv_t doc, const lumilang_scopes_t *t)
     return n;
 }
 
-/* This build's `repeat` instance and count, or the unrolled copy's; 0 and 0 outside both. */
-static void repeat_numbers(const ctx_t *c, int32_t *i, int32_t *total)
-{
-    *i = *total = 0;
-    if (c->in_repeat) {
-        *i = c->repeat_i;
-        *total = c->repeat_total;
-    } else {
-        lumis_counted(c->scopes, c->fs, i, total);
-    }
-}
-
-LUMILANG_HOT static int32_t repeat_i_of(const ctx_t *c) { int32_t i, t; repeat_numbers(c, &i, &t); return i; }
-LUMILANG_HOT static int32_t repeat_total_of(const ctx_t *c) { int32_t i, t; repeat_numbers(c, &i, &t); return t; }
-
 /* A repeat's walk: what `c` held before it, and its children; its instance is `c`'s own repeat_i. */
 typedef struct { repeat_scope_t rs; lumiv_t kids; uint32_t seed, outer; } repeat_walk_t;
 
@@ -470,22 +455,6 @@ static void apply_motion(ctx_t *c, lv_obj_t *o, lumiv_t node)
     lumiv_t mo = P(c, node, LUMIK_MOTION);
     if (lumiv_is_obj(mo)) apply_ambient(c, o, mo, disp);
     else if (lumiv_ok(mo)) c->rep->ignored_props++;
-}
-
-/* A position item's two coordinates: x/y, or radius/angle (returns true). @req UI-50 */
-/* @cost O(1) per point; bounded: lumiv_at over a 2-element pair */
-static bool line_pt_comps(lumiv_t item, lumiv_t comp[2])
-{
-    if (lumiv_is_arr(item)) {
-        comp[0] = lumiv_at(item, 0);
-        comp[1] = lumiv_at(item, 1);
-        return false;
-    }
-    lumiv_t r = lumiv_get(item, LUMIK_RADIUS);
-    bool polar = lumiv_ok(r);
-    comp[0] = polar ? r : lumiv_get(item, LUMIK_X);
-    comp[1] = lumiv_get(item, polar ? LUMIK_ANGLE : LUMIK_Y);
-    return polar;
 }
 
 /* `[x, y]`, `{x, y}` or `{radius, angle}` - one point, not a `repeat`. @req UI-50 */

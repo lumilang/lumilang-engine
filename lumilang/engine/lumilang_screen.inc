@@ -293,3 +293,8 @@ const char *lumilang_nav(void)
     return NAV_MODES[s_nav];
 }
 
+uint64_t lumilang_doc_id(void)
+{
+    return s_doc_owned && s_tracked_scr && s_tracked_scr == lv_screen_active()
+         ? s_doc_fingerprint : 0;
+}

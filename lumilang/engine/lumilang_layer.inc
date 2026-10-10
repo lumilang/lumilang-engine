@@ -17,7 +17,6 @@
  * holds by CONSTRUCTION: the recogniser wraps the pointer BELOW LVGL. */
 #define LUMILANG_MAX_LAYERS 4
 static lv_obj_t *s_layer_objs[LUMILANG_MAX_LAYERS];
-static void style_ground(lv_obj_t *o);
 static int s_n_layers;
 
 static bool s_layers_clearing;

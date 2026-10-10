@@ -421,7 +421,6 @@ static bool trig_swap_image(lv_obj_t *o, lumiv_t src)
 }
 
 /* The looks, lumilang_look.inc, after this part's clock. */
-static void look_node(ctx_t *c, lv_obj_t *o, lumiv_t node);
 static void look_restate(ctx_t base);
 static void look_stop(void);
 static void look_begin(bool fresh);

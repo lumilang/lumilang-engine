@@ -351,6 +351,21 @@ LUMILANG_HOT static bool lumis_counted(const lumilang_scopes_t *t, uint16_t s, i
     return true;
 }
 
+/* This build's `repeat` instance and count, or the unrolled copy's; 0 and 0 outside both. */
+static void repeat_numbers(const ctx_t *c, int32_t *i, int32_t *total)
+{
+    *i = *total = 0;
+    if (c->in_repeat) {
+        *i = c->repeat_i;
+        *total = c->repeat_total;
+    } else {
+        lumis_counted(c->scopes, c->fs, i, total);
+    }
+}
+
+LUMILANG_HOT static int32_t repeat_i_of(const ctx_t *c) { int32_t i, t; repeat_numbers(c, &i, &t); return i; }
+LUMILANG_HOT static int32_t repeat_total_of(const ctx_t *c) { int32_t i, t; repeat_numbers(c, &i, &t); return t; }
+
 /* The scope a state key or verb `*p` read in scope `s` takes its prefix from:
  * the document for `/k` (the slash dropped), `.k` (an item's) and a `local`
  * binding name, neither of which a verb is. Without `components`, `s` as written. */

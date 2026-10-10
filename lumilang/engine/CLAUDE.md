@@ -12,8 +12,8 @@ edit its entry in the same commit.
 ## How the parts relate
 
 - `lumilang.c` is one translation unit: the `.inc` parts are `#include`d in
-  dependency order (a part uses only earlier ones), `lumilang.c`'s own entry
-  points come after them, `lumilang_motion.inc` mid-file, `lumilang_zone.inc` last.
+  roughly dependency order (a use before its definition has a forward declaration, see Layers),
+  `lumilang.c`'s own entry points come after them, `lumilang_motion.inc` mid-file, `lumilang_zone.inc` last.
 - A document goes `luminode` (parse) → `lumilang_scope` (components)
   → `lumilang_build` (widgets) → the patch pass in `lumilang.c` (state to widgets);
   `lumilang_look`, `lumilang_trigger`, `lumilang_motion`, `lumilang_drag` animate what it built;
@@ -23,10 +23,27 @@ edit its entry in the same commit.
 - lwjson is fetched (`deps/lwjson.json`, REG-7), never committed; only `luminode.c` calls it.
 - Callers outside this list: `plug_view.c`, `plug_doc.c`, `ctrl_channel.c`, `sim_control.c`.
 
+## Layers
+
+A part calls its own layer and the ones above this table's rows (lower numbers). A call to a higher number is
+upward and needs a forward declaration; `python3 tools/partgraph.py check` holds the upward calls and every
+forward declaration of a part's static function to `tools/partgraph-baseline.txt`, which only shrinks (CI-31).
+`partgraph.py layers|show` prints the map and the upward calls. A new part is added to a row here in its commit.
+
+| # | layer | parts |
+|---|---|---|
+| 0 | base | `lumilang_theme.inc` `lumilang_line_geom.inc` `lumilang_image_bin.inc` `lumilang_stamp.inc` |
+| 1 | value | `lumilang_expr.inc` `lumilang_expr_num.inc` `lumilang_expr_pool.inc` `lumilang_scope.inc` `lumilang_document.inc` `lumilang_prop.inc` `lumilang_layout.inc` `lumilang_local.inc` `lumilang_global.inc` |
+| 2 | raster | `lumilang_flow.inc` `lumilang_route.inc` `lumilang_dial.inc` `lumilang_line_expr.inc` `lumilang_poly_raster.inc` `lumilang_cache.inc` `lumilang_line_frame.inc` `lumilang_line_draw.inc` `lumilang_icons.inc` |
+| 3 | look | `lumilang_style.inc` `lumilang_motion.inc` `lumilang_trigger.inc` `lumilang_look.inc` |
+| 4 | input | `lumilang_press.inc` `lumilang_action.inc` `lumilang_set.inc` `lumilang_hit.inc` `lumilang_zone.inc` `lumilang_drag.inc` |
+| 5 | build | `lumilang_build.inc` `lumilang_shapes.inc` `lumilang_ink.inc` `lumilang_image.inc` `lumilang_virt.inc` `lumilang_budget.inc` `lumilang_focus.inc` `lumilang_layer.inc` `lumilang_screen.inc` |
+| 6 | entry | `lumilang.c` |
+
 ## Files
 
 - `lumilang.c` — mixed: split pending
-  - document parse, fingerprint, adoption, retained and given state
+  - document parse, adoption, given state
   - screen build/replace and sheet slots: the `lumilang_render*` entry points
   - the patch pass: a state change walked into widgets (`patch_*`, `fast_patch`)
   - retheme (`recolour_*`)
@@ -35,6 +52,7 @@ edit its entry in the same commit.
 - `lumilang_internal.h` — types shared by the parts (`lumiv_t`, `ctx_t`, patch-entry and scope types, `LUMILOG`) and the checked allocator they all use (`lumilang_malloc`); not public API.
 - `generated/lumilang_tables.h` — generated key/class tables; not edited by hand (`tools/lumilanggen.py`).
 - `lumilang_scope.inc` — component scopes: building an instance from its definition and reading a name through its scope; not a widget.
+- `lumilang_document.inc` — the documents held: the screen's with its state and scopes, the one being built, a sheet's, and `parsed_t`; the live-state reads over them and the document fingerprint; not building or patching one.
 - `lumilang_theme.inc` — mixed: split pending
   - colour token, font role, display scale
   - per-device seed and its random source

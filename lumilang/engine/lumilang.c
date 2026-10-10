@@ -54,8 +54,8 @@ static const char *TAG = "lumilang";
 /* THE FILE IS AN AMALGAMATION: one translation unit built from the `.inc`
  * parts below, so every `static` stays static, inlinable and droppable. `.inc`,
  * not `.c`, so no build glob compiles one; each part #errors unless this is
- * defined. Dependency order: a part uses only earlier parts, and lumilang.c's own
- * entry points come last. */
+ * defined. A use before its definition has a forward declaration (tools/partgraph.py
+ * holds them, and the calls up the layers, to a baseline); lumilang.c's own entry points come last. */
 #define LUMILANG_AMALGAMATION 1
 
 #include "lumilang_internal.h"
@@ -64,6 +64,7 @@ static const char *TAG = "lumilang";
 #pragma GCC optimize("Os")
 #endif
 #include "lumilang_scope.inc"
+#include "lumilang_document.inc"
 
 #include "lumilang_theme.inc"
 #include "lumilang_prop.inc"
@@ -105,24 +106,7 @@ static int s_screen_builds;   /* lumilang_builds_debug() */
 #include "lumilang_focus.inc"
 #include "lumilang_budget.inc"
 
-/* A sheet's container is themed exactly like a screen. */
-static void style_ground(lv_obj_t *o)
-{
-    lv_obj_set_style_bg_color(o, lumilang_token("bg"), LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
-    /* LVGL's theme grey would otherwise win, and a label that named no style
-     * rendered dim - which reads as a bug in the document. */
-    lv_obj_set_style_text_color(o, lumilang_token("fg"), LV_PART_MAIN);
-    lv_obj_set_style_text_font(o, font_role_v(scaled_role_v(LUMIVV_BODY)), LV_PART_MAIN);
-    lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
-    lv_obj_set_style_radius(o, 0, LV_PART_MAIN);
-    lv_obj_set_style_pad_all(o, 0, LV_PART_MAIN);
-    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
-}
 
-/* The document being built and its table, until adopted: a group laid out before then reads through it. */
-static const luminode_doc_t *s_doc_building;
-static const lumilang_scopes_t *s_scopes_building;
 
 static void parsed_free(parsed_t *p)
 {
@@ -168,13 +152,6 @@ static luminode_doc_t *parse_state(const char *state_json, bool *nomem)
     return st;
 }
 
-/* @cost O(len) per document; len = the document's bytes (kusama 498,713) */
-static uint64_t fingerprint(const char *text, size_t len)
-{
-    uint64_t fp = 1469598103934665603ULL;
-    for (size_t i = 0; i < len; i++) fp = (fp ^ (unsigned char) text[i]) * 1099511628211ULL;
-    return fp;
-}
 
 /* A parsed tree, however it arrived, checked and costed before anything is
  * drawn, its instances' scopes built first; `doc` is the parsed_t's from
@@ -409,45 +386,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     return ESP_OK;
 }
 
-/* A verb bound from an each item points into the state, so the state lives as
- * long as the widgets that can emit it. */
-static luminode_doc_t *s_doc_owned, *s_state_owned;
-static names_t *s_names_owned;   /* one lifetime with the trees: parsed_t */
-static lumilang_scopes_t *s_scopes_owned;
-/* The globals the document on the glass declares (UI-89). */
-static lumiv_t owned_globals(void) { return lumis_globals(s_scopes_owned); }
-static size_t s_pool_bytes;
-static int s_node_count;
-static uint64_t s_doc_fingerprint;
-static size_t s_doc_len;
 
-/* lumilang_internal.h's forward declaration, defined here now that
- * s_state_owned exists. A `line`'s tick/resize re-evaluation
- * (lumilang_line_frame.inc) has no ctx_t of its own and reads whatever state last
- * committed instead. Safe: neither runs nested inside fast_patch()'s own
- * synchronous call, so neither observes a state mid-commit. @req UI-43 */
-static double lumilang_live_state_lookup(lumiv_t binding, int32_t repeat_i,
-                                      const char *name, unsigned len, bool *found)
-{
-    lumiv_t state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none();
-    bool local = false;
-    *found = false;
-    if (!s_scopes_owned) return 0.0;   /* no screen: nothing to read */
-    if (lumiv_ok(binding)) {
-        double v = repeat_binding_lookup(binding, repeat_i, state, s_scopes_owned, name, len, found);
-        if (*found) return v;
-        local = lumiv_ok(lumiv_get_name(binding, name, len));
-    }
-    double v;
-    *found = lumis_state_num(state, s_scopes_owned, binding.s, name, len, local, NULL, &v);
-    return v;
-}
-
-static lumiv_t lumilang_live_state(const luminode_doc_t *doc, const luminode_doc_t *fallback)
-{
-    const luminode_doc_t *st = doc == s_doc_owned ? s_state_owned : fallback;
-    return st ? lumiv_of(st, luminode_root(st)) : lumiv_none();
-}
 
 /* Ease slots and animated values: after the retained document ease_motion() reads. */
 #include "lumilang_motion.inc"
@@ -1525,12 +1464,6 @@ static bool same_keys(void)
         s_key_round == s_round;
 }
 
-/* The screen document read against its state, in scope `fs`; the local-state parts below use it. */
-static ctx_t screen_ctx(uint16_t fs)
-{
-    return (ctx_t) { .doc = s_doc_owned, .scopes = s_scopes_owned, .fs = fs, .names = s_names_owned,
-                     .state = s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none() };
-}
 
 /* Settled now, so a dump straight after describes it; LVGL lays out only what was invalidated. The layers too. */
 /* @cost O(fresh x (nodes + shapes x pts)) per patch; as fresh_flush, fresh <= 16 */
@@ -1930,26 +1863,7 @@ bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
     return false;
 }
 
-uint64_t lumilang_doc_id(void)
-{
-    return s_doc_owned && s_tracked_scr && s_tracked_scr == lv_screen_active()
-         ? s_doc_fingerprint : 0;
-}
 
-/* Documents rendered into somebody else's container. Keyed by the CONTAINER,
- * because a container is reused across renders where a screen is not. */
-#define LUMILANG_SHEETS 3
-static struct { lv_obj_t *at; parsed_t p; } s_sheets[LUMILANG_SHEETS];
-
-/* The table that indexes `doc`: the screen's, or a sheet's. @req UI-58 */
-static const lumilang_scopes_t *lumis_table_of(const luminode_doc_t *doc)
-{
-    if (doc == s_doc_owned) return s_scopes_owned;
-    if (doc == s_doc_building) return s_scopes_building;
-    for (int i = 0; i < LUMILANG_SHEETS; i++)
-        if (s_sheets[i].at && s_sheets[i].p.doc == doc) return s_sheets[i].p.scopes;
-    return NULL;
-}
 
 static void on_sheet_deleted(lv_event_t *e)
 {

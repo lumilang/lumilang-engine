@@ -277,7 +277,6 @@ static void look_read_base(look_node_t *n, look_track_t *t)
     t->base = look_rest_prop(n->obj, LOOK_OF[t->lp].part, LOOK_OF[t->lp].prop);
 }
 
-static int32_t look_scale_of(lv_obj_t *o);
 
 /* A freed image's fit, of LV_SCALE_NONE on each axis: what its `fit` drew it at in its box. */
 static void look_image_fit(const look_node_t *n, int32_t w, int32_t h, int32_t iw, int32_t ih, int32_t *fx, int32_t *fy)

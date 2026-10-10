@@ -412,3 +412,19 @@ static void line_trend_points(line_draw_t *ld, int32_t w, int32_t h)
     }
     ld->n = ld->x->trend_count;
 }
+
+/* A position item's two coordinates: x/y, or radius/angle (returns true). @req UI-50 */
+/* @cost O(1) per point; bounded: lumiv_at over a 2-element pair */
+static bool line_pt_comps(lumiv_t item, lumiv_t comp[2])
+{
+    if (lumiv_is_arr(item)) {
+        comp[0] = lumiv_at(item, 0);
+        comp[1] = lumiv_at(item, 1);
+        return false;
+    }
+    lumiv_t r = lumiv_get(item, LUMIK_RADIUS);
+    bool polar = lumiv_ok(r);
+    comp[0] = polar ? r : lumiv_get(item, LUMIK_X);
+    comp[1] = lumiv_get(item, polar ? LUMIK_ANGLE : LUMIK_Y);
+    return polar;
+}

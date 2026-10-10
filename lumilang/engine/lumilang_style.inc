@@ -486,3 +486,17 @@ static void batch_end(void)
 
 static lv_obj_t *build(ctx_t *c, lv_obj_t *parent, lumiv_t node, flow_t pflow);
 
+/* A sheet's container is themed exactly like a screen. */
+static void style_ground(lv_obj_t *o)
+{
+    lv_obj_set_style_bg_color(o, lumilang_token("bg"), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
+    /* LVGL's theme grey would otherwise win, and a label that named no style
+     * rendered dim - which reads as a bug in the document. */
+    lv_obj_set_style_text_color(o, lumilang_token("fg"), LV_PART_MAIN);
+    lv_obj_set_style_text_font(o, font_role_v(scaled_role_v(LUMIVV_BODY)), LV_PART_MAIN);
+    lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
+    lv_obj_set_style_radius(o, 0, LV_PART_MAIN);
+    lv_obj_set_style_pad_all(o, 0, LV_PART_MAIN);
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+}

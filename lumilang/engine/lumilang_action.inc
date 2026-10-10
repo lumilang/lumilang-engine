@@ -110,14 +110,6 @@ void lumilang_node_verbs(lv_obj_t *obj, const char **tap, const char **change)
 
 /* ------------------------------------------------------- names that stay -- */
 
-/* The strings a widget keeps OUTLIVE THE BUILD - an `id`, a `note`, an `emit`,
- * a `nav.` verb, a numbered instance id, a layer's scrim and sheet ids. A
- * plain document string is already one NUL-terminated copy in the document's
- * pool and is kept by pointer; only what the document does not spell - an
- * escaped string, decoded, and the formatted names - goes in this per-document
- * arena. @req CAP-5 */
-typedef struct names_s { char *buf; size_t cap, at; unsigned numbered; } names_t;
-
 /* At most this many numbered ids (instance_id_of()) per document, each at most
  * LUMILANG_INSTANCE_ID_LEN bytes; numbered_needed() sizes them. @req UI-8 */
 #define LUMILANG_INSTANCE_IDS 64

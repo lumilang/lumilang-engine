@@ -40,7 +40,6 @@ static lumiv_t patched(const ctx_t *c, lumiv_t obj, int key)
 }
 
 static bool truthy(const ctx_t *c, lumiv_t v);
-static void lumip_stop_recording(void);
 static bool bound_group(const ctx_t *c, lumiv_t v, double *out);
 
 /* A conditional class: `$` or, since UI-59, `expr`. */

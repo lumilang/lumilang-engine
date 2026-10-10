@@ -389,8 +389,6 @@ typedef struct {
 
 /* Defined in lumilang_image.inc, and in lumilang.c. @req UI-60 */
 static void image_build(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t wv, lumiv_t hv, int32_t *w, int32_t *h);
-static int tint_set(ctx_t *c, lv_obj_t *o, lumiv_t tint);
-static uint64_t fingerprint(const char *, size_t);
 
 /* Defined in lumilang_scope.inc; test-only. @req UI-58 */
 int lumilang_scope_debug(const luminode_doc_t *d, const luminode_doc_t *state, unsigned at,
@@ -401,7 +399,6 @@ int lumilang_drag_debug(lv_obj_t *o, char *out, size_t cap);
 
 /* Defined in lumilang_shapes.inc. @req UI-59 */
 static bool shapes_bind_lookup(const struct shapes_s *g, const char *name, unsigned len, double *v);
-static const lumiexpr_t *shapes_expr(const struct shapes_s *g, uint16_t h);
 static void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_t node);
 static void shapes_track(const ctx_t *c, lumiv_t v, double now);
 /* Defined in lumilang_motion.inc: a binding's `ease` as a motion, its follow period stepped. @req UI-49 */
@@ -410,8 +407,6 @@ static lumilang_curve_t ease_curve_of(lumiv_t spec);
 static void shapes_flush_pending(void);
 static void shapes_snap_release(void);
 static void shapes_snap_forget(struct shapes_s *g);
-/* lumilang.c's committed state when `doc` is the screen's document, else `fallback`. */
-static lumiv_t lumilang_live_state(const luminode_doc_t *doc, const luminode_doc_t *fallback);
 
 /* Defined in lumilang_scope.inc: a name read in a component scope. @req UI-58 */
 static const char *lumis_prefix(const struct lumilang_scopes_s *t, uint16_t s, unsigned *len);
@@ -441,9 +436,6 @@ static inline int32_t ease_key(uint16_t s, int32_t i) { return (int32_t) ((uint3
 static inline int32_t ease_inst(const ctx_t *c, int32_t i) { return ease_key(c->fs, i); }
 /* The slot key of eased binding `v`, read in its own scope. */
 static inline int32_t ease_of(lumiv_t v, int32_t i) { return ease_key(lumiv_scope(v), i); }
-/* Defined in lumilang_build.inc: the repeat instance or unrolled copy being built. */
-static int32_t repeat_i_of(const ctx_t *c);
-static int32_t repeat_total_of(const ctx_t *c);
 
 /* A `repeat` instance's identity, swapped into a patch pass's shared ctx_t and back. */
 typedef struct { bool in; int32_t i, total; lumiv_t binding; } repeat_scope_t;
@@ -493,7 +485,6 @@ static bool apply_drag(ctx_t *c, lv_obj_t *o, lumiv_t node);
 static bool drag_readout(const ctx_t *c, lumiv_t binding, double v, char *buf, size_t cap);
 /* Defined in lumilang_hit.inc. @req UI-88 */
 static void apply_hit(ctx_t *c, lv_obj_t *o, lumiv_t node);
-static const int16_t *hit_blob_of(lv_obj_t *o);
 static int32_t zone_pad(lv_obj_t *o);
 /* Defined in lumilang_zone.inc. */
 static void apply_zone(ctx_t *c, lv_obj_t *o, lumiv_t zone);
@@ -680,18 +671,6 @@ static double ctx_expr_lookup(void *user, const char *name, unsigned len, bool *
     const ctx_t *c = (const ctx_t *) user;
     return ctx_or_binding_lookup(c, c->fs, name, len, found);
 }
-
-/* ctx_or_binding_lookup() for a caller with no `ctx_t` - a `line`'s tick
- * and resize re-evaluation (lumilang_line_draw.inc), passing the line's own
- * captured repeat identity (`binding` lumiv_none() outside a `repeat`).
- * Defined in lumilang.c once `s_state_owned` exists.
- *
- * Both triggers recompute EVERY dynamic run on the line; through a flat
- * state lookup, a binding name (no top-level key) read 0 on every frame
- * once any other point on the line used `progress` or a geometry name.
- * @req UI-43 @req UI-51 */
-static double lumilang_live_state_lookup(lumiv_t binding, int32_t repeat_i,
-                                      const char *name, unsigned len, bool *found);
 
 /* $defs/binding's EXPR arm - {"expr": "...", min, max, eq, ne, gt, lt, ge, le}.
  * Schema-scoped to $defs/bound_size (a box's own `height`) and $defs/flag
