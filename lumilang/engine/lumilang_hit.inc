@@ -8,47 +8,6 @@
 
 static lv_obj_t *s_poly_pad;   /* the polygon the pad redirect chose for this press (lumilang_zone.inc) */
 
-#if !LUMILANG_HIT_SHAPES
-static void apply_hit(ctx_t *c, lv_obj_t *o, lumiv_t node)
-{
-    (void) c;
-    (void) o;
-    (void) node;
-}
-
-static const int16_t *hit_blob_of(lv_obj_t *o)
-{
-    (void) o;
-    return NULL;
-}
-
-static bool hit_is_polygon(lv_obj_t *o)
-{
-    (void) o;
-    return false;
-}
-
-static bool polygon_covers(lv_obj_t *o, int32_t x, int32_t y, int32_t pad)
-{
-    (void) o;
-    (void) x;
-    (void) y;
-    (void) pad;
-    return false;
-}
-
-static void polygon_pad_for(lv_obj_t *o)
-{
-    (void) o;
-}
-
-void lumilang_node_hit_json(lv_obj_t *obj, FILE *out)
-{
-    (void) obj;
-    (void) out;
-}
-#else
-
 #define HIT_WORDS_MAX (1 + HIT_MAX_PIECES * (1 + 2 * HIT_MAX_VERTS))
 
 /* LVGL asks whether a point is on this node; the blob is the user data. HIT_TEST never bubbles, so it is the node's own. */
@@ -236,4 +195,3 @@ void lumilang_node_hit_json(lv_obj_t *obj, FILE *out)
     }
     fputc(']', out);
 }
-#endif /* LUMILANG_HIT_SHAPES */

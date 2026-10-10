@@ -63,14 +63,9 @@ static struct {
 static bool zone_exact(lv_obj_t *o, const lv_area_t *a, const lv_area_t *vis, lv_point_t p)
 {
     bool in = zone_holds(zone_box(vis), 0, p.x, p.y);
-#if LUMILANG_HIT_SHAPES
     const int16_t *blob = hit_blob_of(o);
     if (blob) return in && hit_test(blob, lv_area_get_width(a), lv_area_get_height(a), p.x - a->x1, p.y - a->y1);
     if (hit_is_polygon(o)) return in && polygon_covers(o, p.x - a->x1, p.y - a->y1, 0);
-#else
-    (void) o;
-    (void) a;
-#endif
     return in;
 }
 

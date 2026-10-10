@@ -199,7 +199,6 @@ static size_t own_cost(int type, lumiv_t text, int *nodes)
 #define LUMILANG_HIT_PIECE_BYTES 36
 static size_t hit_bytes(lumiv_t hit)
 {
-    if (!LUMILANG_HIT_SHAPES) return 0;
     return lumiv_ok(hit) ? LUMILANG_HIT_BYTES_BASE + LUMILANG_HIT_PIECE_BYTES * (lumiv_is_arr(hit) ? lumiv_len(hit) : 1) : 0;
 }
 

@@ -1,7 +1,8 @@
 """A node's hit shape in a tree dump (UI-88): the panel's own pixel test, and the geometry uicheck grades it by.
 
 `contains` is panel/main/lumilang_hit_math.h's hit_test() in Python integers, so the model resolves a press where the
-device does. Units are 1/100 % of the node's box; a dumped `hit` is a list of one-key objects
+device does (test_hit_golden.py holds it and outline_contains to the C on a grid, UI-103). Units are 1/100 % of the
+node's box; a dumped `hit` is a list of one-key objects
 `{"poly": [x, y, ...]}`, `{"circle": [cx, cy, r]}`, `{"ellipse": [cx, cy, rx, ry]}`.
 """
 
@@ -11,8 +12,12 @@ ONE = 10000
 SIDES = 48   # a circle or ellipse as a polygon for overlap and gap: inscribed, so never larger than the shape
 
 
+def _toward_zero(value, box_size):
+    return value // box_size if value >= 0 else -(-value // box_size)
+
+
 def _unit(px, py, w, h):
-    return ((2 * px + 1) * (ONE // 2)) // w, ((2 * py + 1) * (ONE // 2)) // h
+    return _toward_zero((2 * px + 1) * (ONE // 2), w), _toward_zero((2 * py + 1) * (ONE // 2), h)
 
 
 def _cross(o, a, b):
