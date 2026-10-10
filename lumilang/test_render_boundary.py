@@ -412,6 +412,8 @@ BENCHMARK = [
     "plugin/host/render/host_inval.inc",
     # LVGL's own RGB565 blend loops are what it compares the vector ones against (UI-95).
     "panel/test/blend_pie/main/test_blend_pie.c",
+    # LVGL's own pool, as patched, is what it sizes and reads back with lv_mem_monitor (HW-55).
+    "panel/test/pool_s3/main/test_pool_s3.c",
 ]
 
 # --- the ratchet -----------------------------------------------------------
