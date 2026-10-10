@@ -881,7 +881,7 @@ and state data is another:
 
 | | |
 |---|---|
-| Condition | Exactly one: `{"state": ...}` - `pressed` (a finger holds the node's control: itself, or its nearest tappable ancestor; a scrolling container, clickable only to scroll, is no node's control), `checked`, `disabled` (the node's `disabled` is true), `focused` (keypad or encoder focus; never on a touch-only panel), `dragging` (a finger moves the drag node it sits in, §6 Drag), each LVGL's own state - or `{"$": key}` or `{"expr": ...}`, with `eq`/`ne`/`gt`/`lt`/`ge`/`le` as a flag takes them. |
+| Condition | Exactly one: `{"state": ...}` - `pressed` (a finger holds the node's control: itself, or its nearest tappable ancestor; a scrolling container, clickable only to scroll, is no node's control), `checked`, `disabled` (the node's `disabled` is true), `focused` (keypad or encoder focus, §12 Keys; never on a touch-only panel), `edited` (the focused node is in edit mode, §12 Keys; not yet built), `dragging` (a finger moves the drag node it sits in, §6 Drag), each LVGL's own state - or `{"$": key}` or `{"expr": ...}`, with `eq`/`ne`/`gt`/`lt`/`ge`/`le` as a flag takes them. |
 | Look | **Paint and layout-free properties**: `background_color`, `background_opacity`, `color`, `tint`, `border_color`, `border_radius`, `opacity`, `arc_color`, `track_color`, `rotate`, `scale` (motion.json `while.props`). A size, padding, gap or border width would reflow the siblings under a finger and is refused. An entry holds at least one. `rotate` and `scale` pivot on the node's centre, and an image keeps its `fit`: `scale: 90` is 90% of the fitted picture, still centred in its box. |
 | Layering | Every entry whose condition holds applies, in list order - a class's entries first, in `class` order, then the node's own: a later entry overrides an earlier one only on the properties it names. No kind of condition ranks above another; the author orders them. So in the example a disabled key is muted even while pressed, and a pressed one dims its checked fill. |
 | Where | A class's top level, a `style`, or a node - never inside `when`. |
@@ -1950,6 +1950,63 @@ fits `touch_action` is a finding. On a round panel `buttons` becomes `edge` (a b
 across a chord leaves a crescent that is neither content nor bar). The dump's
 `@@PANEL` line carries `nav` and `bar` so a checker grades clipping and the
 fold against the viewport the document actually got.
+
+**Keys (`HW-33`, `UI-100`, `UI-101`).** A board with keys or an encoder declares
+them with roles (`boards/README.md`); documents do not change. Built today: the
+key table below for every class but the encoder (whose driver is parked); a
+`button`, `on.tap`, `on.hold`, `set`, or a `slider`, `arc` or `toggle` with an
+`on.change`, is a stop, in tree order (screen, then sheets, then the nav bar),
+wrapping (spatial moves do not wrap); a built document focuses its first stop, or
+the node with the focused `id` when the same document or sheet is built again;
+the focused node takes the `focused` state (§5 Looks) and scrolls into view; the
+top shown sheet confines focus (the bar stays reachable) and gives it back to its
+opener; act on a `slider` or `arc` is edit mode; the nav bar is one group and a
+keypad board forces `buttons`. Not yet built: scroller and carousel stops, a
+virtualised list realising its next row, `on.hold` alone as an act, `drag` nodes in
+edit mode, `focus_order`, `focus_group`, `autofocus` and `focusable` (the schema),
+dismissing a layer by back, the ring (UI-101).
+
+A key is a **short** (under 600 ms, acts on release) or a **hold** (acts once at
+600 ms; the release does nothing). No double press, chord, repeat or second hold
+tier; two keys down never combine; a key on an off panel only wakes it.
+
+| Roles declared | Short | Hold |
+|---|---|---|
+| `scan` (1 key) | next | act |
+| `step`, `act` | step: next; act: act | step: previous; act: back |
+| `prev`, `next`, `act` | previous, next, act | prev/next: 5 stops, no wrap; act: back |
+| + `back` | + back | + back: home |
+| `up down left right act` | move spatially (Android's weighting; no wrap), act | act: back, unless a `back` key |
+| encoder | rotate: next, previous; press: act | press: back |
+| `system` (touch board, 1 key) | back | home; no ring |
+
+A **stop** is a node with `on.tap`, `on.hold` or `set`, a `slider`, a `drag`
+node, a `toggle`, or a scroller or carousel with no stop inside (its stop pages
+it). Not a stop: `disabled`, hidden, `"focusable": false`, under a scrim. Act
+performs `on.tap`, or the `on.hold` of a node that has only that. `focus_order`
+(number >= 1) sorts a stop before every stop without one, the HTML `tabindex`
+rule; `autofocus` picks the first focus; `focus_group` makes a container one
+stop that act enters and back leaves (one level; a one-key board's group ends
+in a leave stop). Focus scrolls its scroller by whole rows, a virtualised list
+realises the next row, the top shown layer confines focus and gives it back to
+its opener, and the nav bar of a keyed board (`buttons`, `edge` on a round
+panel) is one group, last.
+
+**Edit mode.** Act on a slider or drag node doubles its ring and sets the state
+`edited`; next/previous (or rotation) step by `step`, else a twentieth of the
+range; act commits, once; back restores the entry value; going idle cancels. A
+one-key board steps up and wraps, a hold commits.
+
+**Back** is, in order: leave edit mode, leave a group, dismiss a dismissible
+layer, pop the app's stack, leave the app; at the launcher nothing (an e-paper
+panel draws nothing).
+
+**The ring** is 0.6 mm of `fg` inside the box (at least 2 px), 1.2 mm in edit
+mode, `bg` inside a 1 px `fg` rim on an `fg`-filled node. A 1-bit panel draws
+no pressed state and no hold cue, keeps the ring until a key moves it, and
+draws one refresh per key burst. A colour panel grows the ring over a hold
+(300 to 600 ms), hides it on a touch or after 10 s, and the next key shows it
+and does nothing else.
 
 ## 13. Authoring for the budget
 

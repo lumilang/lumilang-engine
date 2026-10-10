@@ -114,8 +114,10 @@ of contact is invisible by construction.
 
 ## 5. There is no hover, no cursor, and no right-click
 
-No tooltips, hover-reveal, focus ring or second button: what is not visible
-before the touch is not visible. Long-press and double-tap are
+No tooltips, hover-reveal or second button: what is not visible before the
+touch is not visible. A focus ring exists only where keys do: a board with
+keys or an encoder draws one on the focused node, and a touch hides it
+(`SPEC.md` §12 Keys). Long-press and double-tap are
 undiscoverable — a *shortcut*, never the only route. The system gestures
 (rule 21) are shortcuts under this rule and discharge nothing: back does not
 excuse rule 18's drawn way out (`buttons`/`edge` mode; gesture-only in
@@ -135,6 +137,10 @@ tap lands on whatever the first navigated to. Paid for twice here:
 
 Acknowledge the press first, do the slow thing after — `plugin-manager` shows
 "asking the store..." before the socket opens.
+
+A 1-bit e-paper panel cannot meet the 100 ms: a partial refresh is 0.3-0.5 s.
+There the key's own click is the acknowledgement, nothing is drawn on the
+press, and the result lands in one refresh (`UI-101`).
 
 ## 7. Say what happened, where they are looking
 
@@ -568,6 +574,7 @@ a panel where half the presses do nothing, and nobody reports that.
 - [ ] At least 2 mm between adjacent targets; 3 mm near destructive ones
 - [ ] Feedback is outside the contact area
 - [ ] Nothing depends on hover, long-press or double-tap alone
+- [ ] On a keyed board every action has a key route (stops, `SPEC.md` §12 Keys); a screen has at most 8 stops on one key, 12 on two or three
 - [ ] Something visible changes within 100 ms of every tap
 - [ ] Destructive actions are not adjacent to common ones
 - [ ] Nothing critical in the bottom 10 px

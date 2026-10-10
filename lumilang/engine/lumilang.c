@@ -102,6 +102,7 @@ static int s_screen_builds;   /* lumilang_builds_debug() */
 #include "lumilang_image.inc"
 #include "lumilang_screen.inc"
 #include "lumilang_layer.inc"
+#include "lumilang_focus.inc"
 #include "lumilang_budget.inc"
 
 /* A sheet's container is themed exactly like a screen. */
@@ -364,12 +365,8 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
      * REGISTERS a container, and settle_virt() realises it after this. */
     batch_begin();
 
-    /* Nothing is ever inset for the (transparent) system gesture strips any
-     * more - style_ground() already zeroed every side's padding before every
-     * caller of render_tree() reaches here. Only the opaque navigation bar
-     * still takes space off the bottom, and only that needs setting; before
-     * the children, so the flow lays out inside it rather than being pushed
-     * around by one that arrived afterwards. @req UI-4 */
+    /* Only the opaque bar is inset (style_ground() zeroed the rest), and before the children so
+     * the flow lays out inside it. @req UI-4 */
     lv_obj_set_style_pad_bottom(parent, s_bar_inset, LV_PART_MAIN);
     /* The parent has no children yet, so this is its batch_finish() and costs a
      * childless refresh rather than a walk of the finished tree. */
@@ -377,6 +374,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
 
     lumiv_t root = lumiv_get(doc, LUMIK_ROOT);
     s_ease_mode = record ? EASE_TRACK : EASE_OFF;
+    focus_begin(parent, p->doc_fingerprint, record);   /* @req HW-33 */
     lv_obj_t *built = lumiv_ok(root) ? build(&c, parent, root, FLOW_NONE) : NULL;
     s_ease_mode = EASE_READ;
     if (record) trig_end();
@@ -491,6 +489,7 @@ static esp_err_t build_screen_reads(lv_obj_t *scr, const parsed_t *p, lumilang_r
     if (s_n_keep) restore_scroll(scr);
     /* The layers and the realised windows count too; the layers are this document's. */
     if ((err = mem_verdict(mark, report->nodes)) != ESP_OK) layers_clear();
+    else focus_end(scr, true);   /* after the windows: a list's rows are stops too */
     return err;
 }
 
@@ -2019,6 +2018,7 @@ static esp_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report_t *r
         lv_obj_update_layout(parent);
         settle_virt();
         err = mem_verdict(mark, report->nodes);
+        if (err == ESP_OK) focus_end(parent, false);
     }
     if (err != ESP_OK) {
         /* Empty, never widgets pointing into the document freed next. */

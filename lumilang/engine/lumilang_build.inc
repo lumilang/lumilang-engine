@@ -1907,6 +1907,9 @@ static void apply_set(ctx_t *c, lv_obj_t *o, lumiv_t act, lv_event_code_t code)
     lv_obj_add_event_cb(o, on_set, code, (void *) (uintptr_t) (set.h | (uint32_t) set.s << 16));
 }
 
+/* The keypad's focus lives in lumilang_focus.inc, which comes after the sheets it reads. */
+static void focus_join(ctx_t *c, lv_obj_t *o);
+
 /* @cost O(1) per node; bounded: a node's keys */
 static void apply_actions(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
@@ -1919,12 +1922,19 @@ static void apply_actions(ctx_t *c, lv_obj_t *o, lumiv_t node)
         /* Including a bare row or box the document hung an action on. */
         lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
     }
-    if (lumiv_ok(lumiv_get(on, LUMIK_TAP)) || lumiv_ok(lumiv_get(on, LUMIK_HOLD))) apply_zone(c, o, P(c, node, LUMIK_ZONE));
+    if (lumiv_ok(lumiv_get(on, LUMIK_TAP)) || lumiv_ok(lumiv_get(on, LUMIK_HOLD))) {
+        apply_zone(c, o, P(c, node, LUMIK_ZONE));
+        focus_join(c, o);
+    }
     apply_set(c, o, lumiv_get(on, LUMIK_TAP), LV_EVENT_CLICKED);
     apply_set(c, o, lumiv_get(on, LUMIK_HOLD), LV_EVENT_LONG_PRESSED);
     if (tap)  lv_obj_add_event_cb(o, on_tap, LV_EVENT_CLICKED, (void *) tap);
     if (hold) lv_obj_add_event_cb(o, on_hold, LV_EVENT_LONG_PRESSED, (void *) hold);
     if (chg)  lv_obj_add_event_cb(o, on_change, LV_EVENT_VALUE_CHANGED, (void *) chg);
+    if (chg && (lv_obj_check_type(o, &lv_slider_class) || lv_obj_check_type(o, &lv_arc_class)
+                || lv_obj_check_type(o, &lv_switch_class))) {
+        focus_join(c, o);   /* a control the person sets is a stop whether or not it also has a tap */
+    }
 }
 
 /* Recorded BEFORE the early return: a node hidden right now builds nothing,

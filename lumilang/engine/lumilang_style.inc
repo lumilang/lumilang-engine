@@ -7,6 +7,53 @@
 
 /* --------------------------------------------------------------- styles --- */
 
+/* @req HW-33 @req UI-101. The keypad's focus ring, `fg`, opaque, drawn inside the node's own box so no clip cuts it:
+ * 0.6 mm and at least 2 px (whole pixels: no grey on e-paper), 1.2 mm while a slider is edited or a key is held. */
+static lv_style_t s_ring, s_ring_edit;
+static bool s_ring_ready, s_ring_seen = true, s_ring_hold;
+
+static int32_t ring_px(double mm)
+{
+    int32_t w = mm_to_px(mm);
+    return w < 2 ? 2 : w;
+}
+
+static void ring_set(lv_style_t *st, int32_t w, lv_color_t c)
+{
+    lv_style_set_outline_width(st, w);
+    lv_style_set_outline_pad(st, -w);
+    lv_style_set_outline_opa(st, s_ring_seen ? LV_OPA_COVER : LV_OPA_TRANSP);
+    lv_style_set_outline_color(st, c);
+}
+
+static void ring_values(void)
+{
+    lv_color_t fg = lumilang_token("fg");   /* the theme of the document being built */
+    ring_set(&s_ring, ring_px(s_ring_hold ? 1.2 : 0.6), fg);
+    ring_set(&s_ring_edit, ring_px(1.2), fg);
+}
+
+/* Restyles every node wearing the ring: for a change after the build, not once per node. */
+static void ring_paint(void)
+{
+    ring_values();
+    lv_obj_report_style_change(&s_ring);
+    lv_obj_report_style_change(&s_ring_edit);
+}
+
+static void focus_ring(lv_obj_t *o)
+{
+    if (!s_ring_ready) {
+        s_ring_ready = true;
+        lv_style_init(&s_ring);
+        lv_style_init(&s_ring_edit);
+    }
+    ring_values();
+    /* FOCUS_KEY too: the theme's blue ring sits there, and a more specific selector is what outranks it. */
+    lv_obj_add_style(o, &s_ring, LV_PART_MAIN | LV_STATE_FOCUSED | LV_STATE_FOCUS_KEY);
+    lv_obj_add_style(o, &s_ring_edit, LV_PART_MAIN | LV_STATE_FOCUSED | LV_STATE_FOCUS_KEY | LV_STATE_EDITED);
+}
+
 /* Depth is a tint, and a panel with no `surface_2` has none. The substitute is a
  * hairline, put on HERE because a document that had to know its panel would not
  * be a LumiLang document. Skipped if the document set a border. @req UI-11 */

@@ -84,6 +84,7 @@ edit its entry in the same commit.
   - size classes a resolution resolves to; what survives a screen replacement
   - screen chrome settings: safe and bar inset, nav mode, last report
 - `lumilang_layer.inc` — a document's overlays: sheet and scrim on the top layer; not a screen.
+- `lumilang_focus.inc` — the keypad's focus: stops, tree order, sheet and group confinement, scroll into view, slider edit mode, a key role's move; not the ring's paint (`lumilang_style.inc`) or the keys' scheme (`keyscheme.c`).
 - `lumilang_budget.inc` — what a document costs before it is built and what an over-budget pool does; not building.
 - `lumilang_motion.inc` — eased bindings and animated values (ease slots); not looks.
 - `lumilang_stamp.inc` — the stamp rule for a document's `shared` keys (PRO-7): the clock, one record per key, `lumilang_stamp_admit` / `lumilang_stamp_emit`; not the local store, which it tells when to give way.

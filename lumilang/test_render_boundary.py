@@ -207,6 +207,7 @@ RENDERER = [
     "panel/main/images/lumilang_img_skip_forward.c",
     "panel/main/lumilang_screen.inc",
     "panel/main/lumilang_layer.inc",
+    "panel/main/lumilang_focus.inc",
     "panel/main/lumilang_budget.inc",
     "panel/main/lumilang_motion.inc",
     "panel/main/lumilang_local.inc",
@@ -256,6 +257,7 @@ PORT = [
     "panel/main/panel_display.c",
     "panel/main/epd_frame.h",   # panel_display.c's e-paper buffer layout, split out for its host test
     "panel/main/panel_gesture.h",
+    "panel/main/panel_keys.c",   # HW-33: the board keys' input device; focus itself is lumilang's
     "panel/main/lvhook/lv_assert_hook.c",
     "panel/main/lvhook/lv_assert_hook.h",
     "panel/main/lvhook/lv_pool_alloc.c",

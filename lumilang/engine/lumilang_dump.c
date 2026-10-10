@@ -37,6 +37,11 @@ static lv_obj_t *text_owner_of(lv_obj_t *obj)
  * browser meter counts @@W lines by its calls (tools/wasmsim/wasmmeter.py). */
 __attribute__((noinline)) static const char *widget_text(lv_obj_t *obj)
 {
+    static char val[12];
+    if (lv_obj_check_type(obj, &lv_slider_class)) {   /* a slider has no text; its value stands for it */
+        snprintf(val, sizeof val, "%d", (int) lv_slider_get_value(obj));
+        return val;
+    }
     lv_obj_t *owner = text_owner_of(obj);
     return owner ? lv_label_get_text(owner) : "";
 }
@@ -72,7 +77,7 @@ static const char *state_list(lv_obj_t *obj, char *out, size_t cap)
 {
     static const struct { lv_state_t bit; const char *name; } STATES[] = {
         {LV_STATE_PRESSED, "pressed"}, {LV_STATE_FOCUSED, "focused"},
-        {LV_STATE_CHECKED, "checked"}, {LV_STATE_USER_1, "dragging"},
+        {LV_STATE_CHECKED, "checked"}, {LV_STATE_USER_1, "dragging"}, {LV_STATE_EDITED, "edited"},
     };
     size_t o = 0;
     out[0] = '\0';
@@ -153,6 +158,9 @@ static void live_fields(lv_obj_t *obj, char *out, size_t cap)
     o += strlen(out + o);
     out[o++] = ']';
     out[o] = '\0';
+    if (lv_obj_has_state(obj, LV_STATE_FOCUSED)) {   /* @req UI-101 */
+        o += (size_t) snprintf(out + o, cap - o, ",\"ring\":%d", (int) lv_obj_get_style_outline_width(obj, LV_PART_MAIN));
+    }
     const lumilang_virt_t *virt = lumilang_node_virt(obj);
     if (virt) {
         o += (size_t) snprintf(out + o, cap - o, ",\"virt\":\"%s\",\"items\":%d,\"real_first\":%d,\"real_n\":%d,"

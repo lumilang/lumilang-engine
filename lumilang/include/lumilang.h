@@ -22,6 +22,7 @@
 #include "esp_err.h"
 #include "lvgl.h"
 #include "lumilang_expr.h"   /* @req UI-42 - the expression evaluator's public API */
+#include "keyscheme.h"
 
 /* @req CAP-1 - lumilang_report_t used to carry a second copy of every node id
  * (ids[48][24], 1152 bytes) alongside n_ids. Nothing read it: the ids are
@@ -134,6 +135,28 @@ int lumilang_route_short(lumilang_route_short_t *out, int cap);
  * the value is the document's own number, 22.5 as written. @req PLG-92 @req UI-57 */
 typedef void (*lumilang_value_cb_t)(const char *verb, const char *from, double value);
 void lumilang_set_value_cb(lumilang_value_cb_t cb);
+
+/* @req HW-33 @req UI-100. Keypad focus. Once started, every node with a tap, hold or set joins the keypad's
+ * group in build order, and a built document takes focus: its first such node, or the one with the focused
+ * id. Started on no board without keys. lumilang_focus_key moves focus by a key's role (keyscheme.h) and
+ * returns the LVGL key to deliver (ENTER for act), or 0 when focus moved here or was under a sheet. */
+bool lumilang_focus_start(lv_indev_t *keypad, bool animate, bool can_back);
+uint32_t lumilang_focus_key(ks_role_t role);
+/* BACK's first rungs: leave slider edit mode (restoring the value), then a focus group. False: use the system's back. */
+bool lumilang_focus_back(void);
+/* A slider or arc being edited goes back to its value; the panel calls this as it goes off. */
+void lumilang_focus_cancel_edit(void);
+
+/* The focus ring shown (a key) or hidden (a touch). @req UI-101 */
+void lumilang_focus_ring(bool show);
+
+/* Whether the ring also hides after ten idle seconds: a board with a touch screen that is not e-paper. @req UI-101 */
+void lumilang_focus_ring_idles(bool on);
+
+/* A key is down: from 300 ms the ring thickens until it is released. Not on e-paper. @req UI-101 */
+void lumilang_focus_hold(bool held);
+/* The navigation bar's holder is one stop: act enters it, back leaves. Idempotent. */
+void lumilang_focus_group(lv_obj_t *holder);
 /* A value-bearing widget's current value: arc, bar, slider. False otherwise. */
 bool lumilang_node_value(lv_obj_t *obj, int32_t *out);
 
