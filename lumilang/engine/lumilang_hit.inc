@@ -151,9 +151,46 @@ static int hit_compile(lumiv_t hit, int16_t *w, hit_fault_t *f)
     return at;
 }
 
+#ifndef LUMILANG_LVGL_MOCK
+/* A target on 3D items (`hit_items`: an id or a list): the press lands where one shows. @req UI-104 */
+/* @cost O(scenes x items x faces x pts) per press; as s3_hit; bounded: each face once a scene */
+static void s3_hit_cb(lv_event_t *e)
+{
+    lv_hit_test_info_t *info = lv_event_get_param(e);
+    info->res = s_scene_hit && s_scene_hit(*(lumiv_t *) lv_event_get_user_data(e), info->point->x, info->point->y);
+}
+
+/* Whether `o` is a 3D item's target, and then whether screen point p lands on the item. */
+/* @cost O(scenes x items x faces x pts) per press; as s3_hit; bounded: each face once a scene */
+static bool hit3d(lv_obj_t *o, lv_point_t p, bool *on)
+{
+    lv_event_dsc_t *d = event_dsc_of(o, s3_hit_cb);
+    *on = d && s_scene_hit && s_scene_hit(*(lumiv_t *) lv_event_dsc_get_user_data(d), p.x, p.y);
+    return d != NULL;
+}
+#else
+/* @cost O(scenes x items x faces x pts) per press; as s3_hit; bounded: each face once a scene */
+static bool hit3d(lv_obj_t *o, lv_point_t p, bool *on)
+{
+    (void) o; (void) p;
+    *on = false;
+    return false;
+}
+#endif
+
 static void apply_hit(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     lumiv_t hit = lumiv_get(node, LUMIK_HIT);
+#ifndef LUMILANG_LVGL_MOCK
+    lumiv_t on3d = lumiv_get(node, LUMIK_HIT_ITEMS), *keep = (lumiv_is_str(on3d) || lumiv_is_arr(on3d)) && press_answers(o) ? lv_malloc(sizeof *keep) : NULL;
+    if (keep) {
+        *keep = on3d;
+        lv_obj_add_flag(o, LV_OBJ_FLAG_ADV_HITTEST);
+        lv_obj_add_event_cb(o, s3_hit_cb, LV_EVENT_HIT_TEST, keep);
+        lv_obj_add_event_cb(o, hit_free_cb, LV_EVENT_DELETE, keep);
+        return;
+    }
+#endif
     if (!lumiv_ok(hit)) {
         if (lumiv_vocab(lumiv_get(node, LUMIK_TYPE)) == LUMIVV_POLYGON && press_answers(o) && line_draw_of(o)) {
             lv_obj_add_flag(o, LV_OBJ_FLAG_ADV_HITTEST);

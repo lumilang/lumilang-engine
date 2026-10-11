@@ -184,7 +184,21 @@ enum lumilang_key {
     LUMIK_THRESHOLD                 = 170,   /* "threshold" */
     LUMIK_PAST                      = 171,   /* "past" */
     LUMIK_CACHE                     = 172,   /* "cache" */
-    LUMIK__COUNT = 173,
+    LUMIK_CAMERA                    = 173,   /* "camera" */
+    LUMIK_PITCH                     = 174,   /* "pitch" */
+    LUMIK_LIGHT                     = 175,   /* "light" */
+    LUMIK_LEVELS                    = 176,   /* "levels" */
+    LUMIK_RAMPS                     = 177,   /* "ramps" */
+    LUMIK_SHADOW                    = 178,   /* "shadow" */
+    LUMIK_POSITION                  = 179,   /* "position" */
+    LUMIK_SIZE                      = 180,   /* "size" */
+    LUMIK_ON_FACE                   = 181,   /* "on_face" */
+    LUMIK_OPEN                      = 182,   /* "open" */
+    LUMIK_CAST                      = 183,   /* "cast" */
+    LUMIK_LEAD                      = 184,   /* "lead" */
+    LUMIK_SIDE                      = 185,   /* "side" */
+    LUMIK_HIT_ITEMS                 = 186,   /* "hit_items" */
+    LUMIK__COUNT = 187,
 };
 
 /* A value drawn from a closed vocabulary the schema states, or
@@ -317,14 +331,19 @@ enum lumilang_value {
     LUMIVV_CLEAR                    = 123,   /* "clear" */
     LUMIVV_SPRING                   = 124,   /* "spring" */
     LUMIVV_FLING                    = 125,   /* "fling" */
+    LUMIVV_CUBOID                   = 126,   /* "cuboid" */
+    LUMIVV_PRISM                    = 127,   /* "prism" */
+    LUMIVV_EXTRUSION                = 128,   /* "extrusion" */
+    LUMIVV_FACE                     = 129,   /* "face" */
+    LUMIVV_POLYLINE                 = 130,   /* "polyline" */
 
     /* The value syntaxes that are not words. `luminode.c` decodes
      * these by hand; there is no generated automaton. */
-    LUMIVV_PX                       = 126,   /* a bare integer: device pixels */
-    LUMIVV_MM                       = 127,   /* millimetres, "14mm" or "1.5mm" */
-    LUMIVV_PCT                      = 128,   /* per cent of the parent, 1..100 */
-    LUMIVV_HEX                      = 129,   /* #rrggbb */
-    LUMIVV__COUNT = 130,
+    LUMIVV_PX                       = 131,   /* a bare integer: device pixels */
+    LUMIVV_MM                       = 132,   /* millimetres, "14mm" or "1.5mm" */
+    LUMIVV_PCT                      = 133,   /* per cent of the parent, 1..100 */
+    LUMIVV_HEX                      = 134,   /* #rrggbb */
+    LUMIVV__COUNT = 135,
 };
 
 /* What a key's value syntax may be, beyond its vocabulary of words.
@@ -337,8 +356,8 @@ enum lumilang_value {
 
 /* What the generator found in the schema. A test asserts these, so
  * a schema that grows a key without a regeneration is caught. */
-#define LUMILANG_N_KEYS      171
-#define LUMILANG_N_VALUES    125
+#define LUMILANG_N_KEYS      185
+#define LUMILANG_N_VALUES    130
 #define LUMILANG_N_PATTERNS  7
 #define LUMILANG_N_VOCABS    32
 /* The value syntaxes that are not words: LUMIVV_PX/MM/PCT/HEX. */

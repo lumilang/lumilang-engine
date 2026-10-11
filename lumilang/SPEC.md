@@ -69,7 +69,7 @@ Core types in v1:
 | `polygon` | A closed, filled shape through its own `points` (§5), the last point joined back to the first; its outline strokes only when a class states one. |
 | `image` | A picture in the panel's own pixel format, blitted as it is, or a placeholder naming `alt` while it is not there (§5). |
 | `repeat` | Draws nothing: its children are built `count` times in its place (§6). |
-| `shapes` | One widget that draws its `box`, `polygon`, `line` and `repeat` children itself; none of them is a widget (§5). |
+| `shapes` | One widget that draws its `box`, `polygon`, `line` and `repeat` children itself, or with a `camera` a 3D scene; none of them is a widget (§5). |
 
 A device declares the types it understands in its capability manifest; the
 server must not send an undeclared one. One that arrives anyway renders a
@@ -602,7 +602,7 @@ A meter's cells cost the pool one object rather than one each (`UI-59`):
 | `binding` | Named values computed once per update and read by name in every expression inside, a `$` or an `expr`, each with its own `ease`. A repeat's own `binding` name wins. |
 | `g.uptime` | Any expression inside may read it; the group then updates every frame. |
 | Size | At most 1024 shapes once every repeat, nested ones included, is expanded; a shape's storage is sized to the document, not to a fixed table. The schema's `children` cap is the same 1024, and lumilangcheck's count (repeats expanded) is the verdict past it; the device, which draws none of it, logs F102. A group also takes at most 255 repeat entries, one per repeat or, with `as`, one per outer instance of each inner repeat or run of shapes; past them both refuse it alike (F113). |
-| Refused | An `id`, `on` or `drag` on a child, text, controls, rows, a nested group, a group inside an `each`, a repeat three deep (F112: not drawn), a repeat holding one without `as` or with a `binding`, an `ease` under one, and a class on a child that states `while`, `padding` or a layout key other than `width`/`height`. |
+| Refused | An `id` on a child outside a camera group, `on` or `drag` on a child, text, controls, rows, a nested group, a group inside an `each`, a repeat three deep (F112: not drawn), a repeat holding one without `as` or with a `binding`, an `ease` under one, and a class on a child that states `while`, `padding` or a layout key other than `width`/`height`. |
 | In a repeat | A group may sit inside a `repeat` of boxes (one group per copy, built only while shown), reading that repeat's `binding` names in its own shapes: a `hidden` of `code != 3` hides the group. A repeat or `binding` of the group itself cannot read the outer repeat's names (lumilangcheck refuses it). |
 
 A state change, an ease frame or a frame of `g.uptime` re-reads what moves. A
@@ -629,6 +629,36 @@ nested grid holds less heap than flat repeats (32x32 cells: 35,082 B against
 39,527), but every state change that re-reads its cells evaluates both
 indexes' expressions again (patch +14.8% Ir against +4.2% flat, each against
 the grid written out), and lumilangcheck notes that.
+
+### A group with a camera is a 3D scene (`UI-104`)
+
+A `shapes` group with a `camera` holds a scene in world units (x east, y
+north, z up) that the panel projects, culls, shades and sorts itself, so a
+document states a house once and the panel turns it (feature `scene3d`).
+
+```json
+{ "type": "shapes", "width": "100%", "height": "100%",
+  "camera": { "angle": {"expr": "yaw + 30"}, "pitch": 30, "scale": [3, 4], "at": [50, 60],
+              "light": [-0.3, 0.55, 0.78], "levels": [0.3, 0.6], "shadow": 0.5 },
+  "children": [
+    { "type": "cuboid", "id": "walls", "class": "wall", "position": [0, 0, 0], "size": [8, 6, 4], "children": [
+      { "type": "face", "class": "door", "on_face": 1, "points": [[-1, 3, 0], [1, 3, 0], [1, 3, 2], [-1, 3, 2]] } ] },
+    { "type": "prism", "class": "roof", "position": [0, 0, 4], "size": [8, 6, 4, 6, 0.5] } ] }
+```
+
+| | |
+|---|---|
+| Camera | `angle` (degrees about z; a number or a binding), `pitch` (degrees above the ground, default 30), `scale` (% of the group's width and height one unit spans), `at` (where the origin lands, % of the group); `light` toward the light in the camera's frame, `levels` a ramp's thresholds, `ramps` a ramp's own, `shadow` a cast shadow's length per unit of height. Orthographic. |
+| Solids | `cuboid` [width, depth, height, top width, top depth] at `position`, its bottom centre; `prism`, a gable roof along x [length, depth, eave, ridge, overhang]; `extrusion`, a `points` profile of (y, z) pairs along x [length]. Axis-aligned. `open` leaves faces undrawn (a cuboid's -y, +y, -x, +x, top); `cast` draws only the solid's shadow. A solid's back faces are not drawn. |
+| Faces and polylines | `face` and `polyline` through world `points`, each coordinate a number or a binding. As a solid's child with `on_face`, drawn just after that face and only while it shows. A polyline may carry `motion: {kind: flow}` (§9), and a `lead`: a line on from its last point to a screen point, % of the group, the one on the side that point projects to ([left, right]), that side written to its `side.set` key (1 left) for a label to read. |
+| Boxes | A `box` with `position` is centred on that projected world point (a coordinate may be a binding) at its own pixel size; its child boxes draw right after it, each at its own `position`. |
+| Shade | A class `wall` with classes `wall0`..`wall7` is a ramp: each face blends between them by its normal against the light. Any other class paints flat. |
+| Order | Top-level solids and boxes draw back to front by a plane between their world boxes, else by centroid depth; children in document order after their parent. |
+| Press | A node with `hit_items` (an id or a list) takes a press only where a named solid, face or box (or a face on it) is what shows. |
+| Limits | 4096 items, 32,768 corners and 18,432 faces; 16 ramps; 16 points a face; past a limit the panel draws none of the scene (F117) or draws the extra ramps flat (F118), and lumilangcheck refuses the document. |
+
+A turn re-reads the camera alone; a state change re-reads only the items whose
+keys moved, and each changed item repaints its old and new area.
 
 ### A trend is a line whose points are a value's own recent history (POC)
 

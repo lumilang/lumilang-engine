@@ -974,6 +974,7 @@ static void shapes_pend(shapes_t *g)
 /* @cost O(shapes x ptx x instr) per patch; shapes <= 1024, only those whose keys moved (#1665) */
 static void shapes_patch(lv_obj_t *o, lumiv_t state, int *moved)
 {
+    if (s3_patch(o, state, moved)) return;
     shapes_t *g = shapes_of(o);
     if (g && s_ease_mode == EASE_FRAME) shapes_pend(g);
     else if (g && shapes_update(g, state, false, false, true) && moved) (*moved)++;
@@ -1174,14 +1175,21 @@ typedef struct { int16_t ax, ay, bx, by; uint16_t last; } shared_edge_t;
 typedef struct { shared_edge_t *e; uint32_t cap; } shared_edges_t;
 #define EDGE_NONE UINT16_MAX   /* an empty slot's `last`, and a slot index for an edge not kept */
 
+/* Whether `o`'s content box is not the size last kept in `lay_w`/`lay_h`, which then keep the new one. */
+static bool shapes_resized(lv_obj_t *o, int32_t *lay_w, int32_t *lay_h)
+{
+    int32_t w = lv_obj_get_content_width(o), h = lv_obj_get_content_height(o);
+    if (w == *lay_w && h == *lay_h) return false;
+    *lay_w = w;
+    *lay_h = h;
+    return true;
+}
+
 /* Laid out against the group's content box, evaluating every child. */
 /* @cost O(shapes x ptx x instr) per layout; shapes <= 1024 */
 static bool shapes_layout(shapes_t *g)
 {
-    int32_t w = lv_obj_get_content_width(g->obj), h = lv_obj_get_content_height(g->obj);
-    if (w == g->lay_w && h == g->lay_h) return false;
-    g->lay_w = w;
-    g->lay_h = h;
+    if (!shapes_resized(g->obj, &g->lay_w, &g->lay_h)) return false;
     shapes_snap_forget(g);   /* laid out in a refresh: its shared edges are read again */
     shapes_update(g, shapes_state(g), true, false, false);
     return true;
@@ -1230,6 +1238,24 @@ static uint32_t edge_hash(const shared_edge_t *k)
 {
     uint32_t h = (uint32_t) k->ax * 0x9E3779B1u ^ (uint32_t) k->ay * 0x85EBCA77u;
     return h ^ (uint32_t) k->bx * 0xC2B2AE3Du ^ (uint32_t) k->by * 0x27D4EB2Fu;
+}
+
+/* A table for `n` edges, at most three quarters full, and `n` slots; false holding nothing (past 49 K points a slot no
+ * longer fits a uint16: no shared edges). */
+/* @cost O(n) per table; n <= 49 K edges */
+static bool shared_edges_new(shared_edges_t *t, uint16_t **slot, uint32_t n)
+{
+    uint32_t cap = n + n / 3 + 1;
+    if (n < 2 || cap >= EDGE_NONE) return false;
+    *t = (shared_edges_t) { malloc(cap * sizeof *t->e), cap };
+    *slot = malloc(n * sizeof **slot);
+    if (t->e && *slot) {
+        for (uint32_t i = 0; i < cap; i++) t->e[i].last = EDGE_NONE;
+        return true;
+    }
+    free(*slot);
+    free(t->e);
+    return false;
 }
 
 static bool fits16(lv_point_precise_t p) { return p.x >= INT16_MIN && p.x <= INT16_MAX && p.y >= INT16_MIN && p.y <= INT16_MAX; }
@@ -1342,15 +1368,11 @@ static void shapes_snap(shapes_t *g, const lv_area_t *cc)
     s_snap_held[s_n_held++] = g;
     uint32_t n = 0;
     for (uint16_t k = 0; k < g->n; k++) n += shape_poly_n(g, k);
-    uint32_t cap = n + n / 3 + 1;   /* at most three quarters full */
-    if (n < 2 || cap >= EDGE_NONE) return;   /* past 49 K points a slot no longer fits a uint16: no shared edges */
-    shared_edges_t t = { malloc(cap * sizeof *t.e), cap };
-    uint16_t *slot = malloc(n * sizeof *slot);
-    if (t.e && slot) {
-        for (uint32_t i = 0; i < cap; i++) t.e[i].last = EDGE_NONE;
-        snap_note(g, cc, &t, slot);
-        snap_read(g, &t, slot);
-    }
+    shared_edges_t t;
+    uint16_t *slot;
+    if (!shared_edges_new(&t, &slot, n)) return;
+    snap_note(g, cc, &t, slot);
+    snap_read(g, &t, slot);
     free(slot);
     free(t.e);
 }
@@ -1839,6 +1861,7 @@ LUMILANG_HOT static bool subtree_reads_tick(lumiv_t v)
 /* @cost O(shapes x (pts x count x instr + ptx x len) + binds x (texts + instr)) per build; shapes <= 1024, binds <= 8 */
 static __attribute__((noinline)) void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
+    if (lumiv_ok(lumiv_get(node, LUMIK_CAMERA))) { s3_build(c, o, node); return; }
     shapes_t *g = shapes_new(c, o, node);
     if (!g) return;
     lv_obj_add_event_cb(o, shapes_cb, LV_EVENT_DELETE, g);

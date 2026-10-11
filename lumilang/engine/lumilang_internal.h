@@ -400,6 +400,12 @@ int lumilang_drag_debug(lv_obj_t *o, char *out, size_t cap);
 /* Defined in lumilang_shapes.inc. @req UI-59 */
 static bool shapes_bind_lookup(const struct shapes_s *g, const char *name, unsigned len, double *v);
 static void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_t node);
+static void s3_build(ctx_t *c, lv_obj_t *o, lumiv_t node);   /* lumilang_scene3d.inc: a group with a `camera` */
+/* lumilang_scene3d.inc's press test, set once a scene is built: whether (x, y) lands on a 3D item `names` lists. */
+static __attribute__((unused)) bool (*s_scene_hit)(lumiv_t names, int32_t x, int32_t y);
+/* lumilang_scene3d.inc's retheme, set once a scene is built: whether `o` is a scene, its paint then resolved again. */
+static bool (*s_scene_retheme)(lv_obj_t *o);
+static bool s3_patch(lv_obj_t *o, lumiv_t state, int *moved);
 static void shapes_track(const ctx_t *c, lumiv_t v, double now);
 /* Defined in lumilang_motion.inc: a binding's `ease` as a motion, its follow period stepped. @req UI-49 */
 static lumilang_motion_t ease_motion_of(lumiv_t spec, uint32_t *last_ms, uint16_t *interval_ms);

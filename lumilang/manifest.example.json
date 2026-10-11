@@ -27,7 +27,12 @@
     "polygon",
     "image",
     "repeat",
-    "shapes"
+    "shapes",
+    "cuboid",
+    "prism",
+    "extrusion",
+    "face",
+    "polyline"
   ],
   "actions": [
     "emit",
@@ -49,7 +54,8 @@
     "swipe",
     "swipe_set",
     "checked",
-    "drag"
+    "drag",
+    "scene3d"
   ],
   "fonts": [
     "caption",

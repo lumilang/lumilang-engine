@@ -462,8 +462,9 @@ def test_log_numbers(fail):
 
 
 def _nodes(node):
+    """A document's nodes; a `shapes` group's children are shapes (`$defs/shape`), which the group draws itself."""
     yield node
-    for child in node.get("children", []):
+    for child in [] if node.get("type") == "shapes" else node.get("children", []):
         yield from _nodes(child)
 
 

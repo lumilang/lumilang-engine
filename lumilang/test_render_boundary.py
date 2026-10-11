@@ -193,6 +193,7 @@ RENDERER = [
     "panel/main/lumilang_virt.inc",
     "panel/main/lumilang_build.inc",
     "panel/main/lumilang_shapes.inc",
+    "panel/main/lumilang_scene3d.inc",
     "panel/main/lumilang_ink.inc",
     "panel/main/lumilang_image_bin.inc",
     "panel/main/lumilang_icons.h",

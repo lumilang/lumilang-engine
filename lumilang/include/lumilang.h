@@ -594,4 +594,6 @@ size_t lumilang_cache_debug_bytes(void);
 #ifndef ESP_PLATFORM
 /* The PSRAM a `cache` may take from on the host, which a test lowers to refuse one (UI-94). */
 extern size_t lumilang_cache_psram;
+/* Test: each 3D face a ramp shades, by index, as it is shaded (UI-104). */
+extern void (*lumilang_s3_shade_hook)(unsigned face, uint16_t rgb565);
 #endif

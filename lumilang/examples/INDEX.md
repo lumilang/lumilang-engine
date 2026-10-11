@@ -466,6 +466,7 @@ painter's own builder.
 - `lowpoly_house/` — 3D: flat-shaded low poly, flows as tubes routed in 3D.
 - `turntable_house/` — 3D: every corner projected by an expression of a local `yaw` that a drag on the stage writes, so the panel turns the house itself.
 - `turntable_house_v2/` — the same turntable written down to cost less: one shapes group per quarter of the turn holds only the faces that quarter sees, already back to front, so the panel decides almost nothing while it turns.
+- `turntable_house_3d/` — the same turntable as a 3D scene (UI-104): one `shapes` group with a `camera` holds the house as solids, faces and polylines in world units, and the panel turns, culls, shades and sorts them itself; chips follow leads to points it projects.
 - `excavator_hokusai/` — an excavator's telemetry over a woodblock wave:
   boom, arm and bucket posed by expressions of three angle keys, each a
   relative drag on a handle at its joint.

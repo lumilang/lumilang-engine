@@ -128,12 +128,15 @@ def shadow_level():
 
 RECEIVERS = []       # (layer tag, y, [(x,z) convex], mat)
 
+def shadow_on_y(caster_faces, y, poly_xz):
+    """The caster's shadow on the plane at height y, clipped to a convex (x, z) polygon; [] for none."""
+    sp = shadow_poly(caster_faces, SUN, y)
+    return clip(sp, poly_xz) if len(sp) >= 3 else []
+
 def cast(caster_faces, receivers, hidden=None):
     lv = shadow_level()
     for y, poly_xz, mat in receivers:
-        sp = shadow_poly(caster_faces, SUN, y)
-        if len(sp) < 3: continue
-        c = clip(sp, poly_xz)
+        c = shadow_on_y(caster_faces, y, poly_xz)
         if len(c) < 3: continue
         pts = [CAM.proj((x, y + 0.002, z)) for x, z in c]
         # drop slivers
@@ -219,15 +222,19 @@ emit_sheet(ridge(55, 80, 3, 7, 9, ["hill_a", "hill_b", "hill_c"], 0.30, 2))
 emit_sheet(ridge(35, 52, 1.5, 4, 7, ["hill_a", "hill_b", "hill_c", "lawn_a"], 0.10, 3))
 
 # ---- ground: flat lawn in jittered triangles
-lawn_tris = []
 gu = list(range(-42, 43, 7)); gd = list(range(-17, 42, 6))
 def _g2(u, d):
     p = G(u, d); return (p[0], p[2])
-for i in range(len(gu) - 1):
-    for j in range(len(gd) - 1):
-        a, b, c, d = _g2(gu[i], gd[j]), _g2(gu[i + 1], gd[j]), _g2(gu[i + 1], gd[j + 1]), _g2(gu[i], gd[j + 1])
-        for tri in ([a, b, c], [a, c, d]) if (i + j) % 2 else ([a, b, d], [b, c, d]):
-            lawn_tris.append((tri, rnd.choice(["lawn_a", "lawn_b", "lawn_c"])))
+def lawn_grid(us, ds, r):
+    """((x, z) triangle, lawn material) over the ground grid us x ds, materials drawn from r."""
+    out = []
+    for i in range(len(us) - 1):
+        for j in range(len(ds) - 1):
+            a, b, c, d = _g2(us[i], ds[j]), _g2(us[i + 1], ds[j]), _g2(us[i + 1], ds[j + 1]), _g2(us[i], ds[j + 1])
+            for tri in ([a, b, c], [a, c, d]) if (i + j) % 2 else ([a, b, d], [b, c, d]):
+                out.append((tri, r.choice(["lawn_a", "lawn_b", "lawn_c"])))
+    return out
+lawn_tris = lawn_grid(gu, gd, rnd)
 lawn_faces = [Face([(x, 0, z) for x, z in t], m, (0, 1, 0), cull=False) for t, m in lawn_tris]
 emit_sheet(lawn_faces)
 GROUND_RX = [(0.0, t, m) for t, m in lawn_tris]
@@ -352,19 +359,22 @@ for t in BACK_TREES:
 emit(pole); emit(pole_arm)
 emit(roof_back)
 emit(chimney)
+def shadow_on_z(caster_faces, z0, recv):
+    """The caster's shadow on a wall facing -z at z = z0, clipped to a convex (x, y) polygon; [] for none."""
+    pts = []
+    for f in caster_faces:
+        for p in f.pts:
+            if p[2] > z0: p = (p[0], p[1], z0)
+            t = (p[2] - z0) / SUN[2]
+            pts.append((p[0] - SUN[0] * t, p[1] - SUN[1] * t))
+    h = hull(pts)
+    return clip(h, recv) if len(h) >= 3 else []
+
 def cast_z(casters, z0, recv, mat, n=(0, 0, -1), hidden=None):
     """shadows on a wall facing -z at z = z0; recv is a convex (x, y) polygon."""
     lv = SH.level_shadow(n)
     for c in casters:
-        pts = []
-        for f in c:
-            for p in f.pts:
-                if p[2] > z0: p = (p[0], p[1], z0)
-                t = (p[2] - z0) / SUN[2]
-                pts.append((p[0] - SUN[0] * t, p[1] - SUN[1] * t))
-        h = hull(pts)
-        if len(h) < 3: continue
-        cpoly = clip(h, recv)
+        cpoly = shadow_on_z(c, z0, recv)
         if len(cpoly) < 3: continue
         sp = [CAM.proj((x, y, z0 - 0.004)) for x, y in cpoly]
         ar = abs(sum(sp[i][0] * sp[(i + 1) % len(sp)][1] - sp[(i + 1) % len(sp)][0] * sp[i][1] for i in range(len(sp)))) / 2
@@ -578,6 +588,7 @@ def cone_head(tip, frm, w, col, hidden=None):
            poly2([tip, mid, right], b if lit_left else a, hidden)]
     return out
 
+TUBES = []   # (path3, col, key, heads, nodes) of every tube: lowpoly_house_3d reads the routes
 def tube(path3, col, key, heads, extra=None):
     """path3: 3D points; heads: [(index of tip point, index of the point before, hidden)]"""
     pts = [CAM.proj(p) for p in path3]
@@ -598,6 +609,7 @@ def tube(path3, col, key, heads, extra=None):
             e = hexpr.format(k=key)
             hid = {"expr": e} if hh is None else {"expr": f"({e}) + ({hh})"}
             out += cone_head(tip, frm, w, col, hid)
+    TUBES.append((path3, col, key, heads, out))
     return out
 
 def put(nodes, hidden):
@@ -691,14 +703,19 @@ def card(cid, at, w, h, rows, hidden=None):
         sh["hidden"] = hidden; c["hidden"] = hidden
     return [sh, c]
 
+LEADS = []   # (world anchor, card corner, hidden) of every leader, for lowpoly_house_3d
 def leader(frm, to, hidden=None):
+    LEADS.append((ANCHOR[0], to, hidden))
     x, y = frm
     d = 2.2
     return [line2([frm, to], "lead", hidden), poly2([(x - d, y), (x, y - d), (x + d, y), (x, y + d)], "lead_dot", hidden)]
 
 LBL_E, LBL_H = [], []
 LEAD_E, LEAD_H = [], []
-A = lambda p: CAM.proj(p)
+ANCHOR = [None]   # the world point A() projected last: leader()'s anchor
+def A(p):
+    ANCHOR[0] = p
+    return CAM.proj(p)
 
 # ---- energy readings
 LEAD_E += leader(A((4.2, 6.4, 1.2)), (196, 80))

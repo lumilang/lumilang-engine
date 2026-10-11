@@ -1815,6 +1815,7 @@ static void recolour_tree(lv_obj_t *o, const recolour_t *r)
         if (sh->ld) moved |= recolour(r, &sh->ld->color) | recolour(r, &sh->ld->fill_color);
     }
     if (g) moved |= recolour(r, &g->outline);
+    if (!g && s_scene_retheme) moved |= s_scene_retheme(o);
     if (moved) lv_obj_invalidate(o);
     for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) recolour_tree(lv_obj_get_child(o, i), r);
 }
@@ -1978,3 +1979,4 @@ static esp_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report_t *r
 #include "lumilang_hit.inc"
 #include "lumilang_zone.inc"
 #include "lumilang_drag.inc"
+#include "lumilang_scene3d.inc"   /* after lumilang_local.inc, whose keys a lead writes; lumilang_shapes.inc reaches it through lumilang_internal.h */

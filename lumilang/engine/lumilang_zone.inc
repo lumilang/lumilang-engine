@@ -59,10 +59,12 @@ static struct {
     uint8_t  nsup;
 } s_arb;
 
-/* A drawn area holds p: `vis` (the box `a` cut by every ancestor's clip) and the hit shape's pieces or a polygon target's outline. */
+/* A drawn area holds p: `vis` (the box `a` cut by every ancestor's clip) and a 3D item where it shows, the hit shape's
+ * pieces or a polygon target's outline. */
 static bool zone_exact(lv_obj_t *o, const lv_area_t *a, const lv_area_t *vis, lv_point_t p)
 {
-    bool in = zone_holds(zone_box(vis), 0, p.x, p.y);
+    bool in = zone_holds(zone_box(vis), 0, p.x, p.y), on3d;
+    if (hit3d(o, p, &on3d)) return in && on3d;   /* a 3D item's target: where the item shows, no pad */
     const int16_t *blob = hit_blob_of(o);
     if (blob) return in && hit_test(blob, lv_area_get_width(a), lv_area_get_height(a), p.x - a->x1, p.y - a->y1);
     if (hit_is_polygon(o)) return in && polygon_covers(o, p.x - a->x1, p.y - a->y1, 0);
@@ -78,8 +80,8 @@ static void zone_walk(lv_obj_t *o, lv_point_t p)
     vis = area;
     if (press_answers(o) && lv_obj_area_is_visible(o, &vis)) {
         int32_t pad = zone_pad(o);
-        bool exact = zone_exact(o, &area, &vis, p);
-        if (exact || (!hit_blob_of(o) && zone_holds(zone_box(&vis), pad, p.x, p.y)
+        bool exact = zone_exact(o, &area, &vis, p), on3d;
+        if (exact || (!hit_blob_of(o) && !hit3d(o, p, &on3d) && zone_holds(zone_box(&vis), pad, p.x, p.y)
                       && (!hit_is_polygon(o) || polygon_covers(o, p.x - area.x1, p.y - area.y1, pad)))) {
             if (s_arb.n == ARB_MAX) s_arb.full = true;
             else s_arb.c[s_arb.n++] = (arb_t) { o, exact, lumilang_node_is_drag(o) };

@@ -109,7 +109,8 @@ def _strays(styles, trees, where):
     out = []
     for name, body in styles.items():
         users = uses.get(name, [])
-        if name in named or len(users) > 1:
+        ramp = name.rstrip("0123456789")   # a 3D scene's shade ramp: `wall` names `wall0`, `wall1`, ... (UI-104)
+        if name in named or len(users) > 1 or (ramp != name and (ramp in uses or ramp in named)):
             continue
         if not users:
             out.append(f"{where}class '{name}' is referenced by no node - delete it")

@@ -209,15 +209,10 @@ static void line_flow_anim_exec_cb(void *var, int32_t v)
     }
 }
 
-/* One loop of `loop_ms`, forever - SPEC 9's ambient class never settles.
- * The phase carries over as a fraction of the loop, rounded to the
- * nearest new tick rather than floor()'d - flooring only ever loses time,
- * and a live bound value (WEB-10) retunes often enough for that to
- * compound (~300ms/200 retunes, test_flow_continuity.js). @req UI-36
- *
- * Also skip the teardown below when the magnitude didn't actually move
- * the loop - a no-op retune, not a speed change. */
-static void line_flow_run(line_draw_t *ld, uint32_t loop_ms)
+/* One loop of `loop_ms`, forever (SPEC 9's ambient class never settles); an unchanged loop is no retune. The phase
+ * carries over as a fraction of the loop, rounded, not floored: a live value retunes often enough for flooring to lose
+ * ~300 ms in 200 retunes (test_flow_continuity.js). `whole` false: the caller repaints the line's own box. @req UI-36 */
+static void line_flow_retime(line_draw_t *ld, uint32_t loop_ms, bool whole)
 {
     if (loop_ms == ld->x->flow_loop_ms) return;
     uint32_t phase = ld->x->flow_loop_ms
@@ -230,7 +225,7 @@ static void line_flow_run(line_draw_t *ld, uint32_t loop_ms)
     /* Retuning changes the scale flow_painted_ms is expressed in, so the
      * next frame's erase rectangle would be read off a stale phase. One
      * full invalidate settles it - a retune is a state patch, not a frame. */
-    lv_obj_invalidate(ld->self);
+    if (whole) lv_obj_invalidate(ld->self);
     ld->x->flow_painted_ms = ld->x->flow_phase_ms;
     if (!loop_ms) return;
     lv_anim_t a;
@@ -242,6 +237,8 @@ static void line_flow_run(line_draw_t *ld, uint32_t loop_ms)
     lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
     lv_anim_start(&a);
 }
+
+static void line_flow_run(line_draw_t *ld, uint32_t loop_ms) { line_flow_retime(ld, loop_ms, true); }
 
 /* The loop for a magnitude `v` inside the bound value's own range, and the
  * magnitude itself kept for the paint. Zero is a state, not a slow speed:
