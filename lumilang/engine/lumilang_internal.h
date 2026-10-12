@@ -9,17 +9,31 @@
  * there and not here.
  */
 #include "lumilang.h"
+#include "lumilang_assets.h"
+#include "lumilang_colors.h"
+#include "lumilang_debug.h"
+#include "lumilang_doc.h"
+#include "lumilang_expr.h"
+#include "lumilang_input.h"
 #include "lumilang_math.h"
 #include "luminode.h"
 
-/* LUMILOG(W, n, "text", ...): a device prints `F<n>` and the values, a host the
+#if LUMILANG_DENSITY   /* the engine reads the variable, not lumilang_density(): LUMILANG_PX sits in every layout path */
+extern int lumilang_density_d;
+#undef LUMILANG_PX
+#undef LUMILANG_UNPX
+#define LUMILANG_PX(v)   ((v) * lumilang_density_d)
+#define LUMILANG_UNPX(v) ((v) / lumilang_density_d)
+#endif
+
+/* LUMILOG(W, n, "text", ...): a numbered port (LUMILANG_LOG_NUMBERED) prints `F<n>` and the values, others the
  * text; tools/lumilanglog.py decodes a device log and checks n is used once.
  * @req DEV-15 */
-#ifdef ESP_PLATFORM
+#if LUMILANG_LOG_NUMBERED
 #include "lumilang_msgs.h"
-#define LUMILOG(lvl, n, text, ...) ESP_LOG##lvl(TAG, LUMILANG_MSG_##n, ##__VA_ARGS__)
+#define LUMILOG(lvl, n, text, ...) LUMILANG_LOG(lvl, TAG, LUMILANG_MSG_##n, ##__VA_ARGS__)
 #else
-#define LUMILOG(lvl, n, text, ...) ESP_LOG##lvl(TAG, text, ##__VA_ARGS__)
+#define LUMILOG(lvl, n, text, ...) LUMILANG_LOG(lvl, TAG, text, ##__VA_ARGS__)
 #endif
 
 /* The renderer's per-document memory, as malloc/calloc/realloc, where the

@@ -8,15 +8,18 @@
 /* --------------------------------------------------------------- actions -- */
 
 /* NULL in lumilang-render/, where the harness reads @@FEV off the console. */
-static lumilang_emit_cb_t s_emit_cb;
+static lumilang_event_cb_t s_event_cb;
 
-void lumilang_set_emit_cb(lumilang_emit_cb_t cb)
+void lumilang_on_event(lumilang_event_cb_t cb)
 {
-    s_emit_cb = cb;
+    s_event_cb = cb;
 }
 
-/* The callback pointer is the tag (event_user_data(), lumilang_internal.h). */
-static lumilang_value_cb_t s_value_cb;
+/* A verb's event, to lumilang_on_event()'s listener. */
+static void verb_report(const char *verb, const char *from)
+{
+    if (s_event_cb) s_event_cb(&(lumilang_event_t) { .kind = LUMILANG_EVENT_VERB, .verb = verb, .from = from });
+}
 
 /* One gesture, one callback: a valued report never also calls the verb one,
  * or a plugin publishes the gesture twice. @req PLG-92 */
@@ -26,8 +29,11 @@ static void lumiev_report(const char *verb, const char *from, const double *valu
     if (value) snprintf(val, sizeof val, ",\"value\":%.6g", *value);
     printf("@@FEV {\"verb\":\"%s\",\"from\":\"%s\"%s}\n", verb, from, val);
     fflush(stdout);
-    if (value && s_value_cb) s_value_cb(verb, from, *value);
-    else if (s_emit_cb) s_emit_cb(verb, from);
+    if (!value) {
+        verb_report(verb, from);
+        return;
+    }
+    if (s_event_cb) s_event_cb(&(lumilang_event_t) { .kind = LUMILANG_EVENT_VALUE, .verb = verb, .from = from, .value = *value });
 }
 
 static const char *node_id(lv_obj_t *obj)
@@ -50,10 +56,6 @@ static void on_tap(lv_event_t *e)
     lumiev_report(emit ? emit : "", node_id(obj), asks ? &want : NULL);
 }
 
-void lumilang_set_value_cb(lumilang_value_cb_t cb)
-{
-    s_value_cb = cb;
-}
 
 /* @req PLG-92 - one accessor per kind; LVGL has no common one. */
 bool lumilang_node_value(lv_obj_t *o, int32_t *out)
@@ -150,7 +152,7 @@ static void names_free(names_t **n)
 
 /* THE ARENA IS ITS OWN HEAP BLOCK and not a member of parsed_t, which is
  * correctness: lumilang_virt_state_t holds a pointer for the container's life, and
- * parsed_t is a STACK LOCAL of lumilang_render() - a pointer into that dangles on
+ * parsed_t is a STACK LOCAL of lumilang_load() - a pointer into that dangles on
  * return, and the first scroll writes a name through a garbage `buf`. */
 static names_t *names_new(size_t cap)
 {
@@ -335,7 +337,7 @@ bool lumilang_swipe(const char *travel)
     if (!lumilang_swipe_verb(travel)) return false;
     int i = swipe_at(travel);
     bool reported = s_swipe[i].set && swipe_set(s_swipe[i].set, s_swipe[i].verb);
-    if (!reported && s_swipe[i].verb && s_emit_cb) s_emit_cb(s_swipe[i].verb, SWIPE_FROM[i]);
+    if (!reported && s_swipe[i].verb) verb_report(s_swipe[i].verb, SWIPE_FROM[i]);
     return true;
 }
 

@@ -5,7 +5,7 @@
 """
 The two derivations have to agree, so this compiles one and runs the other.
 
-`lumilang/theme.py` derives the token model on a host; `panel/main/theme/
+`lumilang/theme.py` derives the token model on a host; `lumilang/engine/theme/
 lumilang_theme.c` derives it on the panel. They share numbers (lumilang/theme.json,
 through the generated lumilang_theme_data.h) and share no code, because the bug
 worth catching is a panel that quietly themes itself differently from the
@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "lumilang"))
 import theme as T                                          # noqa: E402
 
-PANEL = ROOT / "panel" / "main"
+PANEL = ROOT / "lumilang" / "engine"
 SEEDS = ["-", "#c9743a", "#e8632b", "#5b8def", "#808080", "#ffff00", "#00ffff",
          "#3cb371", "#ff0000", "#000000", "#ffffff", "#101010", "#7f7f80"]
 
@@ -42,7 +42,7 @@ def build(tmp):
     exe = Path(tmp) / "theme_probe"
     cc = shutil.which("cc") or shutil.which("gcc") or "cc"
     cmd = [cc, "-std=c99", "-O1", "-Wall", "-Wextra", "-Werror",
-           "-I", str(PANEL),
+           "-I", str(PANEL), "-I", str(PANEL.parent / "include"),
            str(PANEL / "theme" / "lumilang_theme.c"),
            str(PANEL / "theme" / "lumilang_theme_probe.c"),
            "-lm", "-o", str(exe)]
@@ -91,7 +91,7 @@ class TestGeneratedHeaderIsCurrent(unittest.TestCase):
             out = Path(tmp) / "h.h"
             T.header(str(out))
             self.assertEqual(cur, out.read_text(),
-                             "panel/main/theme/lumilang_theme_data.h is stale; "
+                             "lumilang/engine/theme/lumilang_theme_data.h is stale; "
                              "run: python3 lumilang/theme.py header")
 
 
@@ -323,7 +323,7 @@ class TestRefusalIsVisible(unittest.TestCase):
                 cc = shutil.which("cc") or shutil.which("gcc") or "cc"
                 r = subprocess.run(
                     [cc, "-std=c99", "-O1", "-Wall", "-Wextra", "-Werror",
-                     "-I", tmp, "-I", str(PANEL),
+                     "-I", tmp, "-I", str(PANEL), "-I", str(PANEL.parent / "include"),
                      str(PANEL / "theme" / "lumilang_theme.c"),
                      str(PANEL / "theme" / "lumilang_theme_probe.c"),
                      "-lm", "-o", str(exe)], capture_output=True, text=True)

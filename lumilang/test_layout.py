@@ -10,7 +10,7 @@ document can satisfy both and still have moved 73 pixels: that is exactly what
 output was byte-identical across both sixty-document runs. Geometry is a third
 question and it needs a third test.
 
-It matters because `panel/main/lumilang.c` has produced four layout defects and no
+It matters because `lumilang/engine/lumilang.c` has produced four layout defects and no
 test found any of them - `align` never placing its track, `wrap` accepted and
 never implemented, `%` plus `gap` overflowing the parent, `resolve_classes()`
 never setting `round`. Each was found by a person reading code or looking at a

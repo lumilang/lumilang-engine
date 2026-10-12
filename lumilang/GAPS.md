@@ -9,7 +9,7 @@ so the same gap does not get re-investigated from nothing next time it is
 raised.
 
 Evidence: `research/lvgl-lumilang-gap-analysis.md` (2026-09-08, LVGL 9.4 read
-against `panel/main/lumilang_*.inc`) found the gaps; `research/lumilang-widget-expansion-design.md`
+against `lumilang/engine/lumilang_*.inc`) found the gaps; `research/lumilang-widget-expansion-design.md`
 (2026-09-08, same day) corrected the priority it weighed them under —
 **UX and visual quality outrank physical constraints, because a physical
 constraint can usually be engineered around** — and re-decided every
@@ -72,10 +72,10 @@ own `type`, and `test_lumilang.py`'s `$defs/style`/`style_patch` cross-checks
 would need the same per-kind treatment `test_node_kind_gating` just added.
 Left as a flat bag, unwidened by this change; a real gap, not a hidden one.
 
-**`build_text()` (`panel/main/lumilang_build.inc`) reads `text` off every node
+**`build_text()` (`lumilang/engine/lumilang_build.inc`) reads `text` off every node
 kind, not just `label`/`button`/`arc`.** `SPEC.md` §2 and `lumilang.schema.json`
 both say `text` is those three kinds' alone, and `KNOWN_KINDS`
-(`panel/main/lumilang_action.inc`) agrees - but the function itself has no
+(`lumilang/engine/lumilang_action.inc`) agrees - but the function itself has no
 kind check: `text` on a `bar`, a `spacer`, a `line`, anything, resolves to a
 string and gets a centred label child drawn on it regardless, while
 `count_ignored()` still reports it as unread. `panel/test/test_lumilang_action.py`

@@ -13,7 +13,7 @@ point of this example.
 ## Gap list — capability by capability
 
 - **A real photographic album-art image.** Cannot be built on-device at
-  all. Checked `lumilang.schema.json`/`panel/main/lumilang_build.inc`/
+  all. Checked `lumilang.schema.json`/`lumilang/engine/lumilang_build.inc`/
   `lumilang_internal.h` directly: there is no image or bitmap node kind
   anywhere. The one place LumiLang *can* show a real photo is
   `render_harness`'s own preview tool — its own source header says so
@@ -58,7 +58,7 @@ point of this example.
   on a circle.
 - **The icon row (heart, stats, download, comment).** Checked by
   rendering all 70 codepoints this build's icon font actually carries
-  (`panel/main/theme/icons_regular_24.c`'s own header: a curated Phosphor
+  (`lumilang/engine/theme/icons_regular_24.c`'s own header: a curated Phosphor
   Regular subset, `lv_font_conv -r 0xe2c2,0xe2dc,...`) and reading each
   glyph directly, not guessing from the codepoint list. None of the four
   exist in that subset — no heart, no bar-chart/stats glyph, no download

@@ -1,7 +1,7 @@
 /* The token model on the panel. Header first: lumilang_theme.h says why this
  * exists twice. @req UI-11
  * @req UI-45 */
-#include "theme/lumilang_theme.h"
+#include "lumilang_theme.h"
 
 #include <math.h>
 #include <stdio.h>

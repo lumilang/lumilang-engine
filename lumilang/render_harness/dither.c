@@ -38,7 +38,7 @@
  * per-process state - and Floyd-Steinberg's raster-order error diffusion is
  * itself already deterministic.
  *
- * Rendering only, not authoring: this runs after lumilang_render() has already
+ * Rendering only, not authoring: this runs after lumilang_load() has already
  * built and drawn the document through the one real renderer, at the one
  * compiled-in theme. Nothing here reads `when: {display: ...}` or picks a
  * different theme per display class - that branch-selection mechanism does

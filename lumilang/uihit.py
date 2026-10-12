@@ -1,6 +1,6 @@
 """A node's hit shape in a tree dump (UI-88): the panel's own pixel test, and the geometry uicheck grades it by.
 
-`contains` is panel/main/lumilang_hit_math.h's hit_test() in Python integers, so the model resolves a press where the
+`contains` is lumilang/engine/lumilang_hit_math.h's hit_test() in Python integers, so the model resolves a press where the
 device does (test_hit_golden.py holds it and outline_contains to the C on a grid, UI-103). Units are 1/100 % of the
 node's box; a dumped `hit` is a list of one-key objects
 `{"poly": [x, y, ...]}`, `{"circle": [cx, cy, r]}`, `{"ellipse": [cx, cy, rx, ry]}`.

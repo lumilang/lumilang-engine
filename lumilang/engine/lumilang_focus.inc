@@ -132,19 +132,19 @@ static lv_obj_t *stop_from(lv_obj_t *f, int dir, int want, bool wrap)
 
 /* Android's FocusFinder weighting: the nearest stop in the half-plane of `r`, 13 * major^2 + minor^2
  * between rectangles; no wrap. @cost O(group * depth) per key; a group of a few dozen */
-static lv_obj_t *stop_toward(lv_obj_t *f, ks_role_t r)
+static lv_obj_t *stop_toward(lv_obj_t *f, lumilang_key_role_t r)
 {
     lv_area_t a, b;
     lv_obj_get_coords(f, &a);
     lv_obj_t *best = NULL;
     int64_t best_score = 0;
-    bool horiz = r == KR_LEFT || r == KR_RIGHT;
+    bool horiz = r == LUMILANG_KEY_LEFT || r == LUMILANG_KEY_RIGHT;
     for (uint32_t i = 0, n = lv_group_get_obj_count(s_focus); i < n; i++) {
         lv_obj_t *o = lv_group_get_obj_by_index(s_focus, i);
         if (o == f || !is_stop(o)) continue;
         lv_obj_get_coords(o, &b);
-        int32_t major = r == KR_RIGHT ? b.x1 - a.x2 : r == KR_LEFT ? a.x1 - b.x2
-                      : r == KR_DOWN ? b.y1 - a.y2 : a.y1 - b.y2;
+        int32_t major = r == LUMILANG_KEY_RIGHT ? b.x1 - a.x2 : r == LUMILANG_KEY_LEFT ? a.x1 - b.x2
+                      : r == LUMILANG_KEY_DOWN ? b.y1 - a.y2 : a.y1 - b.y2;
         if (major < 0) continue;
         int32_t minor = horiz ? (b.y1 + b.y2 - a.y1 - a.y2) / 2 : (b.x1 + b.x2 - a.x1 - a.x2) / 2;
         int64_t score = 13 * (int64_t) major * major + (int64_t) minor * minor;
@@ -401,19 +401,19 @@ void lumilang_focus_cancel_edit(void)
 
 /* One key in edit mode: next and up add a step, previous and down take one, a jump is five; with no previous
  * key (one key) next wraps at the top. */
-static int edit_dir(ks_role_t r)
+static int edit_dir(lumilang_key_role_t r)
 {
-    if (r == KR_NEXT || r == KR_JUMP_NEXT || r == KR_UP || r == KR_RIGHT) return 1;
-    return r == KR_PREV || r == KR_JUMP_PREV || r == KR_DOWN || r == KR_LEFT ? -1 : 0;
+    if (r == LUMILANG_KEY_NEXT || r == LUMILANG_KEY_JUMP_NEXT || r == LUMILANG_KEY_UP || r == LUMILANG_KEY_RIGHT) return 1;
+    return r == LUMILANG_KEY_PREV || r == LUMILANG_KEY_JUMP_PREV || r == LUMILANG_KEY_DOWN || r == LUMILANG_KEY_LEFT ? -1 : 0;
 }
 
-static void edit_key(ks_role_t r)
+static void edit_key(lumilang_key_role_t r)
 {
     int dir = edit_dir(r);
     if (!dir) return;
     int32_t min, max, v = edit_get(s_edit.o);
     edit_range(s_edit.o, &min, &max);
-    int32_t to = v + dir * s_edit.step * (r == KR_JUMP_NEXT || r == KR_JUMP_PREV ? 5 : 1);
+    int32_t to = v + dir * s_edit.step * (r == LUMILANG_KEY_JUMP_NEXT || r == LUMILANG_KEY_JUMP_PREV ? 5 : 1);
     if (to > max) to = !s_can_back && v == max ? min : max;
     if (to < min) to = min;
     edit_set(s_edit.o, to);
@@ -477,19 +477,19 @@ static uint32_t act_on(lv_obj_t *f)
 
 /* The stop a key moves focus to from `f`, or NULL. */
 /* @cost O(want x group x depth x siblings) per key; want <= 5, group a few dozen */
-static lv_obj_t *key_target(lv_obj_t *f, ks_role_t role)
+static lv_obj_t *key_target(lv_obj_t *f, lumilang_key_role_t role)
 {
     if (!is_stop(f)) {
         /* Focus under a sheet or out of its group: the key lands on what is reachable and acts on nothing hidden. */
         return stop_from(f, 1, 1, true);
     }
-    if (role == KR_NEXT || role == KR_PREV) return stop_from(f, role == KR_NEXT ? 1 : -1, 1, true);
-    if (role == KR_JUMP_NEXT || role == KR_JUMP_PREV) return stop_from(f, role == KR_JUMP_NEXT ? 1 : -1, 5, false);
-    return role >= KR_UP ? stop_toward(f, role) : NULL;
+    if (role == LUMILANG_KEY_NEXT || role == LUMILANG_KEY_PREV) return stop_from(f, role == LUMILANG_KEY_NEXT ? 1 : -1, 1, true);
+    if (role == LUMILANG_KEY_JUMP_NEXT || role == LUMILANG_KEY_JUMP_PREV) return stop_from(f, role == LUMILANG_KEY_JUMP_NEXT ? 1 : -1, 5, false);
+    return role >= LUMILANG_KEY_UP ? stop_toward(f, role) : NULL;
 }
 
 /* @cost O(want x group x depth x siblings) per key; want <= 5, group a few dozen */
-uint32_t lumilang_focus_key(ks_role_t role)
+uint32_t lumilang_focus_key(lumilang_key_role_t role)
 {
     lv_obj_t *f = s_focus ? lv_group_get_focused(s_focus) : NULL;
     if (!f) return 0;
@@ -498,11 +498,11 @@ uint32_t lumilang_focus_key(ks_role_t role)
     s_lost.valid = false;                             /* a deletion with no render after it is over by the next key */
     scope_update(f);
     if (s_edit.o) {
-        if (role == KR_ACT) edit_end(true);
+        if (role == LUMILANG_KEY_ACT) edit_end(true);
         else edit_key(role);
         return 0;
     }
-    if (role == KR_ACT && is_stop(f)) return act_on(f);
+    if (role == LUMILANG_KEY_ACT && is_stop(f)) return act_on(f);
     lv_obj_t *to = key_target(f, role);
     if (to && to != f) lv_group_focus_obj(to);
     if (s_lost.valid) focus_return(NULL);             /* showing the stop scrolled a list, which built its rows again */

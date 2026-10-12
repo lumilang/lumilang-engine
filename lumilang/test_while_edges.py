@@ -348,7 +348,7 @@ def check_states_named(r):
 def check_caps():
     """The panel announces `while`: display-fleet-ha sends a `while` look only to a panel that draws it."""
     root = tw.ROOT
-    header = (root / "panel" / "main" / "lumilang_caps.h").read_text()
+    header = (root / "lumilang" / "engine" / "lumilang_caps.h").read_text()
     js = next((ln for ln in (root / "tools" / "websim" / "panel.js").read_text().splitlines() if "LUMILANG_CAPS" in ln), "")
     if '\\"while\\"' not in header or '"while"' not in js:
         fail("caps: the announced LUMILANG_CAPS (lumilang_caps.h, panel.js) name `while`")

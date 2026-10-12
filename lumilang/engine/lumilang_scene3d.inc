@@ -129,7 +129,7 @@ typedef struct s3_s {
 static s3_t *s_s3;
 
 uint32_t lumilang_s3_faces_drawn;     /* test and bench: faces filled */
-#ifndef ESP_PLATFORM
+#if LUMILANG_TEST_HOOKS
 void (*lumilang_s3_shade_hook)(unsigned face, uint16_t rgb565);   /* test: each shaded face's colour */
 #endif
 
@@ -933,7 +933,7 @@ static void s3_shade(const s3_t *g, const s3_item_t *it, s3_face_t *f, const s3_
     f->flags = (uint8_t) ((f->flags & ~S3F_VIS) | (vis ? S3F_VIS : 0));
     if (!vis || !it->ramp) return;
     f->col = s3_ramp_col(&g->ramp[it->ramp - 1], nu * g->lu + nd * g->ld + nz * g->lz);
-#ifndef ESP_PLATFORM
+#if LUMILANG_TEST_HOOKS
     if (lumilang_s3_shade_hook) lumilang_s3_shade_hook((unsigned) (f - g->face), lv_color_to_u16(f->col));
 #endif
 }

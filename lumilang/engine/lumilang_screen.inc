@@ -226,7 +226,7 @@ static void layers_clear(void);
 
 static void forget_document(void);
 
-/* The tracked screen was deleted by somebody who is not lumilang_render(); a
+/* The tracked screen was deleted by somebody who is not lumilang_load(); a
  * render never reaches this body, because both orderings clear s_tracked_scr
  * before deleting the old screen.
  *

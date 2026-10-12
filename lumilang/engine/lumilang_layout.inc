@@ -57,6 +57,16 @@ void lumilang_set_density(int d)
 {
     if (d == 1 || d == 2) lumilang_density_d = d;
 }
+
+int lumilang_density(void)
+{
+    return lumilang_density_d;
+}
+#else
+int lumilang_density(void)
+{
+    return 1;
+}
 #endif
 
 /* LUMIVV_MM means the span already matched the schema's regex, so this reads

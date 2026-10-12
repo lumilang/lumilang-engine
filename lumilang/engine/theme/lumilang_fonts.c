@@ -170,7 +170,7 @@ bool lumilang_mono_face(lv_font_t *out, int opt, int i)
 /* LUMILANG_MONO_FACES at build time; a host build (LUMILANG_MONO_ALL) also takes $LUMILANG_MONO_FACES. */
 static int mono_option(void)
 {
-#if LUMILANG_MONO_ALL && !defined(ESP_PLATFORM)
+#if LUMILANG_MONO_ALL
     const char *e = getenv("LUMILANG_MONO_FACES");
     for (int i = 0; e && i < LUMILANG_MONO_N; i++) {
         if (!strcmp(e, MONO_TAG[i])) return i;

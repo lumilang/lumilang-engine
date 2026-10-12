@@ -719,7 +719,7 @@ orthogonal edge style, d3-shape's link curve.
   its target; `points` beside `route` wins.
 - Routes never move elements and never path-find around unrelated ones;
   crossings are counted by `lumilang/route.py`, never promised away. The router
-  is `lumilang/route.py` and `panel/main/theme/lumilang_route.c`, held to one
+  is `lumilang/route.py` and `lumilang/engine/theme/lumilang_route.c`, held to one
   output by `lumilang/test_route.py`; the numbers are `lumilang-tools/packages/lumilangcheck/route.json`.
 
 `motion: {"kind": "flow"}` composes unchanged: the dots follow the routed

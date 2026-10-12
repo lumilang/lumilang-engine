@@ -6,7 +6,7 @@
     motion.py header [out.h]           regenerate lumilang_motion_data.h
 
 `lumilang-tools/packages/lumilangcheck/motion.json` is the numbers; this file answers from them on a host,
-`panel/main/theme/lumilang_motion.c` answers from the generated header on the
+`lumilang/engine/theme/lumilang_motion.c` answers from the generated header on the
 panel, and `lumilang/test_motion.py` holds the two to the same answer - the
 same arrangement as theme.py / lumilang_theme.c, for the same reason: a device
 that quietly moved differently from what the server was told would not be
@@ -139,7 +139,7 @@ def table():
 
 
 def header(out=None):
-    """Emit panel/main/theme/lumilang_motion_data.h - the same numbers, in C."""
+    """Emit lumilang/engine/theme/lumilang_motion_data.h - the same numbers, in C."""
     def names(xs):
         return ", ".join('"%s"' % x for x in xs)
     rows = "\n".join('  {"%s", %d, %d},' % (role, DATA["roles"][role].get("ms", 0),
@@ -182,7 +182,7 @@ def main(argv=None):
     sub.add_parser("check", help="the model's own invariants")
     s = sub.add_parser("header", help="regenerate lumilang_motion_data.h")
     s.add_argument("out", nargs="?",
-                   default=str(HERE.parent / "panel" / "main" / "theme"
+                   default=str(HERE.parent / "lumilang" / "engine" / "theme"
                                / "lumilang_motion_data.h"))
     a = ap.parse_args(argv)
     if a.cmd == "table":

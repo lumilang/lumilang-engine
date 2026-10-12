@@ -462,7 +462,7 @@ int lumilang_fit_nodes(void)
     return (int) (free_now / LUMILANG_NODE_BYTES_TYPICAL);
 }
 
-/* plug.c and lumilang_render() leave nothing cached; the exception is a container
+/* plug.c and lumilang_load() leave nothing cached; the exception is a container
  * a screen builds once and only ever HIDES, a real resident cost this file has
  * no business naming. A screen that owns one registers an evictor here. The
  * callback must free only what it can without disturbing a view in front of the
@@ -525,7 +525,7 @@ __attribute__((noinline)) static bool page_room(ctx_t *c, lumiv_t kids, lumiv_t 
  * THE RESERVE IS NOT PADDING: this returns with the widgets built and the frame
  * not yet drawn, so a document admitted with nothing to spare would build and
  * then halt in the draw. @req CAP-1 */
-static esp_err_t budget_check(const parsed_t *p)
+static lumilang_err_t budget_check(const parsed_t *p)
 {
     int nodes = p->node_count;
     size_t need = p->pool_bytes, want = need + LUMILANG_POOL_RESERVE;
@@ -556,7 +556,7 @@ static esp_err_t budget_check(const parsed_t *p)
                  nodes, (unsigned) need, (unsigned) m.free_size,
                  (unsigned) m.used_pct, (unsigned) m.free_biggest_size,
                  (unsigned) LUMILANG_POOL_RESERVE, lumilang_fit_nodes());
-        return ESP_ERR_NO_MEM;
+        return LUMILANG_ERR_NO_MEM;
     }
     s_page_refused = false;
     s_cost_summed = true;
@@ -567,5 +567,5 @@ static esp_err_t budget_check(const parsed_t *p)
         LUMILOG(I, 16, "eviction freed enough pool for the %d-node document: "
                       "%u now free", nodes, (unsigned) m.free_size);
     }
-    return ESP_OK;
+    return LUMILANG_OK;
 }

@@ -14,7 +14,7 @@ check, and it reached a person's board as "the icons are just rectangles".
 This closes that gap, and it needs neither a board nor a render. Both halves are
 in the tree and both are exact:
 
-  * the faces      panel/main/theme/*.c are lv_font_conv output, and their
+  * the faces      lumilang/engine/theme/*.c are lv_font_conv output, and their
                    `lv_font_fmt_txt_cmap_t` tables say precisely which
                    codepoints they carry. Parsed, not assumed - the generator
                    line at the top of the file is a comment and comments drift.
@@ -37,7 +37,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PANEL_MAIN = ROOT / "panel" / "main"
-THEME = PANEL_MAIN / "theme"
+ENGINE = ROOT / "lumilang" / "engine"
+THEME = ENGINE / "theme"
 PLUGINS = ROOT / "plugin" / "plugins"
 
 
@@ -172,17 +173,17 @@ def parse_font(path):
 def load_faces(wanted):
     """Every face this build compiles, by its linker symbol.
 
-    panel/main/CMakeLists.txt is the list, because that is what decides what is
+    lumilang/engine/sources.cmake is the list, because that is what decides what is
     in the image; a .c in theme/ that nobody compiles is not a face you can draw
     with, and one compiled from elsewhere still is.
     """
-    cml = (PANEL_MAIN / "CMakeLists.txt").read_text()
+    cml = (ENGINE / "sources.cmake").read_text()
     names = re.findall(r'"(theme/[A-Za-z0-9_]+\.c)"', cml)
     faces = {}
     for rel in names:
-        p = PANEL_MAIN / rel
+        p = ENGINE / rel
         if not p.exists():
-            raise Refused(f"CMakeLists.txt compiles {rel}, which is not in the tree")
+            raise Refused(f"sources.cmake compiles {rel}, which is not in the tree")
         try:
             sym, cps, lh = parse_font(p)
         except Refused:
@@ -250,8 +251,8 @@ def load_roles():
     # lumilang.c is an amalgamation, so the whole unit is read. This check fails
     # CLOSED when it cannot find the function.
     src = strip_c_comments("\n".join(
-        p.read_text() for p in [PANEL_MAIN / "lumilang.c"]
-        + sorted(PANEL_MAIN.glob("lumilang_*.inc"))))
+        p.read_text() for p in [ENGINE / "lumilang.c"]
+        + sorted(ENGINE.glob("lumilang_*.inc"))))
     m = re.search(r"static\s+const\s+lv_font_t\s*\*font_role_v\(int\s+voc\)\s*\{(.*?)\n\}",
                   src, re.S)
     if not m:
@@ -275,7 +276,7 @@ def chain_rows():
     """LUMILANG_FALLBACK(wrapper, base, behind), as written in lumilang_fonts.c."""
     src_path = THEME / "lumilang_fonts.c"
     if not src_path.exists():
-        raise Refused("panel/main/theme/lumilang_fonts.c is missing: the fallback "
+        raise Refused("lumilang/engine/theme/lumilang_fonts.c is missing: the fallback "
                       "chain cannot be read, and without it this check would "
                       "grade every role against a face LVGL may not stop at")
     src = strip_c_comments(src_path.read_text())
@@ -298,7 +299,7 @@ def load_fallbacks(faces):
     lv_font_t.fallback is resolved recursively (lv_font.c walks `f = f->fallback`
     until a face has the glyph), so what a role can actually draw is the union
     along its chain. The chain is one table - LUMILANG_FALLBACK(wrapper, base,
-    behind) in panel/main/theme/lumilang_fonts.c - and this reads that table rather
+    behind) in lumilang/engine/theme/lumilang_fonts.c - and this reads that table rather
     than restating it, because a check that carries its own copy of the thing it
     is checking is a check that can agree with itself while the panel disagrees.
     """
@@ -545,7 +546,7 @@ def os_screen_sources():
 
     Discovered, not listed. A hand-kept list is a list that a new screen is not
     added to, and the failure mode of forgetting is silent - which is the exact
-    shape of the bug this file exists to catch. Anything under panel/main that
+    shape of the bug this file exists to catch. Anything under panel/main or lumilang/engine that
     builds a lumilang document, or that carries a string literal with a codepoint
     outside ASCII in it, is text somebody will see.
     """
@@ -554,7 +555,8 @@ def os_screen_sources():
     # renderer draws - LV_SYMBOL_*, the em dash in "unknown node type" - are in
     # the lumilang_*.inc parts it #includes. On `*.c` alone the count silently fell
     # from 617 codepoints to 579 the day that split landed.
-    for p in sorted(list(PANEL_MAIN.glob("*.c")) + list(PANEL_MAIN.glob("*.inc"))):
+    for p in sorted(list(PANEL_MAIN.glob("*.c")) + list(PANEL_MAIN.glob("*.inc"))
+                    + list(ENGINE.glob("*.c")) + list(ENGINE.glob("*.inc"))):
         src = strip_c_comments(p.read_text(errors="replace"))
         if '{\\"lumilang\\"' in src or "LV_SYMBOL_" in src or \
            any(ord(c) > 0x7F for c in "".join(_LITERAL.findall(src))):

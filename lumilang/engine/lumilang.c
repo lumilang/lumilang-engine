@@ -13,10 +13,6 @@
 #include <string.h>
 #include <strings.h>
 
-#include "esp_log.h"
-#ifdef ESP_PLATFORM
-#include "esp_heap_caps.h"   /* `cache` in PSRAM: lumilang_cache.inc */
-#endif
 #include "luminode.h"
 
 /* `clip`'s own masked fill (lumilang_line_draw.inc's line_fill_span_clipped(),
@@ -43,8 +39,8 @@
 #include "draw/sw/lv_draw_sw.h"   /* lv_draw_sw_transform(): lumilang_cache.inc kept_mask() */
 #endif
 
-#include "theme/lumilang_fonts.h"
-#include "theme/lumilang_theme.h"
+#include "lumilang_fonts.h"
+#include "lumilang_theme.h"
 #include "theme/lumilang_motion.h"
 #include "theme/lumilang_route.h"
 #include "theme/lumilang_motion_data.h"
@@ -59,6 +55,7 @@ static const char *TAG = "lumilang";
 #define LUMILANG_AMALGAMATION 1
 
 #include "lumilang_internal.h"
+#include "lumilang_caps.h"
 #include "generated/lumilang_tables.h"
 #ifdef LUMILANG_LEAN   /* -Os from here on, but for LUMILANG_HOT (lumilang_internal.h) */
 #pragma GCC optimize("Os")
@@ -138,7 +135,7 @@ static luminode_doc_t *given_state(void)
 }
 
 /* A state that will not parse is an ABSENT state, decided in exactly one
- * place because lumilang_render() and lumilang_patch_state() lean on that; one
+ * place because lumilang_load() and lumilang_patch() lean on that; one
  * refused for memory sets *nomem, and no screen is built without it. @req DEV-24 */
 static luminode_doc_t *parse_state(const char *state_json, bool *nomem)
 {
@@ -157,7 +154,7 @@ static luminode_doc_t *parse_state(const char *state_json, bool *nomem)
  * drawn, its instances' scopes built first; `doc` is the parsed_t's from
  * here, freed on refusal. @req CAP-1 @req FMT-2 @req UI-58 */
 /* @cost O(groups x shapes x keys) per document; shapes <= 1024 a group (shapes_drop_defaults) */
-static esp_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
+static lumilang_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
                            const char *state_json, parsed_t *p)
 {
     memset(p, 0, sizeof(*p));
@@ -168,7 +165,7 @@ static esp_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
         LUMILOG(E, 66, "refusing the document: its components were refused: %s",
              luminode_strerror((luminode_err_t) xerr));
         luminode_free(tree);
-        return xerr == LUMINODE_E_NOMEM ? ESP_ERR_NO_MEM : ESP_ERR_INVALID_SIZE;
+        return xerr == LUMINODE_E_NOMEM ? LUMILANG_ERR_NO_MEM : LUMILANG_ERR_INVALID_SIZE;
     }
     p->scopes->sizes_own = !class_sized;
     p->doc = tree;
@@ -180,7 +177,7 @@ static esp_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
     if (lumiv_type(ver) != LUMIN_INT || lumiv_int(ver, 0) != 1) {
         LUMILOG(E, 2, "unsupported document version");
         parsed_free(p);
-        return ESP_ERR_NOT_SUPPORTED;
+        return LUMILANG_ERR_NOT_SUPPORTED;
     }
 
     p->pool_bytes = cost_doc(doc, p->scopes, &p->node_count);
@@ -190,7 +187,7 @@ static esp_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
                      "Nothing was drawn and the screen that is up stays up.",
              LUMILANG_MAX_DEPTH);
         parsed_free(p);
-        return ESP_ERR_INVALID_SIZE;
+        return LUMILANG_ERR_INVALID_SIZE;
     }
     int limit = lumilang_max_nodes();
     if (p->node_count > limit) {
@@ -199,7 +196,7 @@ static esp_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
                       "screen that is up stays up.",
                  p->node_count, limit);
         parsed_free(p);
-        return ESP_ERR_NO_MEM;
+        return LUMILANG_ERR_NO_MEM;
     }
 
     /* Sized after the ceiling check, so a document refused outright never
@@ -209,24 +206,24 @@ static esp_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
                     + numbered_needed(lumiv_of(p->doc, luminode_root(p->doc)), p->scopes);
         if (want) {
             p->names = names_new(want);
-            if (!p->names) { parsed_free(p); return ESP_ERR_NO_MEM; }
+            if (!p->names) { parsed_free(p); return LUMILANG_ERR_NO_MEM; }
         }
     }
 
     bool nomem;
     p->state = parse_state(state_json, &nomem);
-    if (nomem) { parsed_free(p); return ESP_ERR_NO_MEM; }
-    return ESP_OK;
+    if (nomem) { parsed_free(p); return LUMILANG_ERR_NO_MEM; }
+    return LUMILANG_OK;
 }
 
 /* The text parsed, with the identity a streamed tree carries: its FNV-1a
  * fingerprint and length. NULL, `*err` and where it broke when refused. */
 /* @cost O(len) per document; len = the document's bytes */
-static luminode_doc_t *parse_text(const char *json, uint64_t *fp, size_t *len, esp_err_t *err,
+static luminode_doc_t *parse_text(const char *json, uint64_t *fp, size_t *len, lumilang_err_t *err,
                                luminode_pos_t *at)
 {
     luminode_err_t ferr = LUMINODE_OK;
-    *err = ESP_ERR_INVALID_ARG;
+    *err = LUMILANG_ERR_INVALID_ARG;
     *at = (luminode_pos_t) { 0, 0, 0 };
     if (!json) return NULL;
     *len = strlen(json);
@@ -236,7 +233,7 @@ static luminode_doc_t *parse_text(const char *json, uint64_t *fp, size_t *len, e
      * document that is valid JSON and simply too large says which, and where. */
     if (!doc) LUMILOG(E, 1, "document refused at line %u, column %u: %s", at->line, at->col,
                    luminode_strerror(ferr));
-    if (ferr == LUMINODE_E_NOMEM) *err = ESP_ERR_NO_MEM;
+    if (ferr == LUMINODE_E_NOMEM) *err = LUMILANG_ERR_NO_MEM;
     return doc;
 }
 
@@ -254,28 +251,28 @@ static lumiv_t parsed_doc(const parsed_t *p)
 static lumiv_t parsed_state(const parsed_t *p)
 { return p->state ? lumiv_of(p->state, luminode_root(p->state)) : lumiv_none(); }
 
-/* ESP_ERR_NO_MEM when an allocation was refused since `mark` (lumilang_mem()):
+/* LUMILANG_ERR_NO_MEM when an allocation was refused since `mark` (lumilang_mem()):
  * a build that is short anywhere is refused whole, never shown half built.
  * @req DEV-24 */
-static esp_err_t mem_verdict(unsigned mark, int nodes)
+static lumilang_err_t mem_verdict(unsigned mark, int nodes)
 {
-    if (s_mem_refused == mark) return ESP_OK;
+    if (s_mem_refused == mark) return LUMILANG_OK;
     if (s_page_refused) {
         s_page_refused = false;
-        return ESP_ERR_NO_MEM;
+        return LUMILANG_ERR_NO_MEM;
     }
     LUMILOG(E, 110, "refusing a %d-node document: %u more bytes would cut into the %u B reserve kept where "
                  "documents live (%u free). Nothing of it stays; the screen that was up stays up.",
          nodes, (unsigned) s_mem_refused_need, (unsigned) LUMINODE_HEAP_RESERVE, (unsigned) luminode_mem_free());
-    return ESP_ERR_NO_MEM;
+    return LUMILANG_ERR_NO_MEM;
 }
 
 /* A payload that produced no nodes is what a silently-rejected document looks
  * like, refused rather than replacing a working screen with a blank one (DEV-5);
  * so is one an allocation failed in. */
-static esp_err_t built_verdict(const lv_obj_t *built, int nodes, unsigned mark)
+static lumilang_err_t built_verdict(const lv_obj_t *built, int nodes, unsigned mark)
 {
-    return built && nodes ? mem_verdict(mark, nodes) : ESP_ERR_INVALID_RESPONSE;
+    return built && nodes ? mem_verdict(mark, nodes) : LUMILANG_ERR_INVALID_RESPONSE;
 }
 
 /* What LumiLang asks of LVGL while a screen is up: the frame hook and the reshape hook. */
@@ -288,7 +285,7 @@ static void lvgl_hooks(void)
 /* The parsed document stays the CALLER's: the widgets point into it for their
  * ids, so on success the caller keeps it alive as long as they are. */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; nodes = the document's nodes (kusama 2301) */
-static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
+static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
                              lumilang_report_t *report,
                              bool with_layers, bool record)
 {
@@ -315,10 +312,10 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     int32_t disp_h = lv_display_get_vertical_resolution(NULL);
 
     /* Before anything is built, so a refusal costs a log line. Whether the
-     * screen on the glass is still up here is lumilang_render()'s decision.
+     * screen on the glass is still up here is lumilang_load()'s decision.
      * @req CAP-1 */
-    esp_err_t fit = budget_check(p);
-    if (fit != ESP_OK) {
+    lumilang_err_t fit = budget_check(p);
+    if (fit != LUMILANG_OK) {
         if (record) trig_stop();   /* the widgets may go; the memory stays with the screen that stays */
         look_stop();
         return fit;
@@ -358,8 +355,8 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     if (record) s_screen_builds++;
 
     /* @req DEV-5 */
-    esp_err_t refused = built_verdict(built, report->nodes, mark);
-    if (refused != ESP_OK) {
+    lumilang_err_t refused = built_verdict(built, report->nodes, mark);
+    if (refused != LUMILANG_OK) {
         /* The refusal path still closes the batch: what build() managed before
          * giving up must not be handed back with refreshing switched off.
          * @req DEV-9 */
@@ -383,7 +380,7 @@ static esp_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
     /* Every held look on at once off the committed styles, so a dump or still frame straight after shows it - a sheet's too. @req UI-66 */
     look_first_frames(lv_tick_get());
     look_stop();
-    return ESP_OK;
+    return LUMILANG_OK;
 }
 
 
@@ -415,29 +412,29 @@ static void forget_document(void)
 /* The screen is the caller's - loaded or not, kept or deleted - and on failure
  * may hold whatever build() managed before it gave up. */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree */
-static esp_err_t build_screen_reads(lv_obj_t *scr, const parsed_t *p, lumilang_report_t *report)
+static lumilang_err_t build_screen_reads(lv_obj_t *scr, const parsed_t *p, lumilang_report_t *report)
 {
     unsigned mark = s_mem_refused;
     s_theme_literal = false;
-    esp_err_t err = render_tree(scr, p, report, true, true);
-    if (err != ESP_OK) return err;
+    lumilang_err_t err = render_tree(scr, p, report, true, true);
+    if (err != LUMILANG_OK) return err;
     /* Layout first: scrolling to an offset means nothing until the content has
      * a height. */
     lv_obj_update_layout(scr);
     settle_virt();
     if (s_n_keep) restore_scroll(scr);
     /* The layers and the realised windows count too; the layers are this document's. */
-    if ((err = mem_verdict(mark, report->nodes)) != ESP_OK) layers_clear();
+    if ((err = mem_verdict(mark, report->nodes)) != LUMILANG_OK) layers_clear();
     else focus_end(scr, true);   /* after the windows: a list's rows are stops too */
     return err;
 }
 
 /* build_screen_reads(), the state's name index given back after: it lives for a pass, not between passes (UI-84). */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree */
-static esp_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_report_t *report)
+static lumilang_err_t build_screen(lv_obj_t *scr, const parsed_t *p, lumilang_report_t *report)
 {
     expr_pool_hold();
-    esp_err_t err = build_screen_reads(scr, p, report);
+    lumilang_err_t err = build_screen_reads(scr, p, report);
     expr_pool_unhold();
     luminode_names_release();
     return err;
@@ -498,11 +495,25 @@ static void adopt_screen(lv_obj_t *scr, parsed_t *p, const lumilang_report_t *re
     track_screen(scr, report);
 }
 
+const char *lumilang_err_name(lumilang_err_t code)
+{
+    switch (code) {
+    case LUMILANG_OK:                   return "ESP_OK";
+    case LUMILANG_ERR_NO_MEM:           return "ESP_ERR_NO_MEM";
+    case LUMILANG_ERR_INVALID_ARG:      return "ESP_ERR_INVALID_ARG";
+    case LUMILANG_ERR_INVALID_STATE:    return "ESP_ERR_INVALID_STATE";
+    case LUMILANG_ERR_INVALID_SIZE:     return "ESP_ERR_INVALID_SIZE";
+    case LUMILANG_ERR_NOT_SUPPORTED:    return "ESP_ERR_NOT_SUPPORTED";
+    case LUMILANG_ERR_INVALID_RESPONSE: return "ESP_ERR_INVALID_RESPONSE";
+    default:                         return "UNKNOWN ERROR";
+    }
+}
+
 /* The floor under DEV-9: the screen that was up is gone, its replacement was
  * refused, and the previous document would not go back up either. Two objects,
  * which is what an all-but-empty pool can still afford. What a technician reads
  * instead of a dead device. */
-static void reason_screen(lv_obj_t *scr, esp_err_t refused, esp_err_t restore)
+static void reason_screen(lv_obj_t *scr, lumilang_err_t refused, lumilang_err_t restore)
 {
     lv_obj_clean(scr);
     layers_clear();
@@ -512,7 +523,7 @@ static void reason_screen(lv_obj_t *scr, esp_err_t refused, esp_err_t restore)
     lv_obj_set_width(l, LV_PCT(90));
     lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     lv_label_set_text_fmt(l, "Screen refused: %s\nPrevious screen not restored: %s",
-                          esp_err_to_name(refused), esp_err_to_name(restore));
+                          lumilang_err_name(refused), lumilang_err_name(restore));
     lv_obj_center(l);
 }
 
@@ -1527,23 +1538,23 @@ static parsed_t retained_parsed(void)
 /* The previous compact tree back up in the refused replacement's place, laid out
  * and scrolled where the person left it, or the reason on the glass. @req DEV-9 */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as build_screen */
-static void restore_screen(lv_obj_t *scr, esp_err_t err)
+static void restore_screen(lv_obj_t *scr, lumilang_err_t err)
 {
     lv_obj_clean(scr);
     layers_clear();
     style_ground(scr);
     parsed_t q = retained_parsed();
     lumilang_report_t back;
-    esp_err_t restore = build_screen(scr, &q, &back);
-    if (restore == ESP_OK) {
+    lumilang_err_t restore = build_screen(scr, &q, &back);
+    if (restore == LUMILANG_OK) {
         LUMILOG(W, 6, "the previous screen is back up (%d nodes) after "
                       "its replacement was refused (%s)",
-                 back.nodes, esp_err_to_name(err));
+                 back.nodes, lumilang_err_name(err));
         track_screen(scr, &back);
         return;
     }
     LUMILOG(E, 7, "the previous screen would not go back up either "
-                  "(%s); saying so on the glass", esp_err_to_name(restore));
+                  "(%s); saying so on the glass", lumilang_err_name(restore));
     reason_screen(scr, err, restore);
     /* The held tree no longer describes a screen that fits, and the report no
      * longer describes the glass. */
@@ -1555,10 +1566,10 @@ static void restore_screen(lv_obj_t *scr, esp_err_t err)
 
 /* Somebody else's screen: the replacement is built beside it, then swapped in. */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as build_screen */
-static esp_err_t replace_beside(lv_obj_t *scr, lv_obj_t *old, parsed_t *p, lumilang_report_t *report)
+static lumilang_err_t replace_beside(lv_obj_t *scr, lv_obj_t *old, parsed_t *p, lumilang_report_t *report)
 {
-    esp_err_t err = build_screen(scr, p, report);
-    if (err != ESP_OK) {
+    lumilang_err_t err = build_screen(scr, p, report);
+    if (err != LUMILANG_OK) {
         parsed_free(p);
         lv_obj_delete(scr);
         return err;
@@ -1569,7 +1580,7 @@ static esp_err_t replace_beside(lv_obj_t *scr, lv_obj_t *old, parsed_t *p, lumil
     s_tracked_scr = NULL;
     lv_screen_load(scr);
     if (old && old != scr) lv_obj_delete(old);
-    return ESP_OK;
+    return LUMILANG_OK;
 }
 
 /* Loaded before the old screen goes: LVGL answers a deleted active screen with
@@ -1585,11 +1596,11 @@ static void swap_out(lv_obj_t *scr, lv_obj_t *old)
 /* A screen this file built and can rebuild: its widgets go FIRST, the compact
  * tree stays only to put it back if the replacement is refused. */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as build_screen */
-static esp_err_t replace_in_place(lv_obj_t *scr, lv_obj_t *old, parsed_t *p, lumilang_report_t *report)
+static lumilang_err_t replace_in_place(lv_obj_t *scr, lv_obj_t *old, parsed_t *p, lumilang_report_t *report)
 {
     swap_out(scr, old);
-    esp_err_t err = build_screen(scr, p, report);
-    if (err != ESP_OK) {
+    lumilang_err_t err = build_screen(scr, p, report);
+    if (err != LUMILANG_OK) {
         parsed_free(p);
         restore_screen(scr, err);
     }
@@ -1607,33 +1618,33 @@ static lv_obj_t *fresh_screen(lv_obj_t *old)
     return scr;
 }
 
-static esp_err_t render_parsed(parsed_t *p, lumilang_report_t *report);
-static esp_err_t render_tree_doc(luminode_doc_t *doc, uint64_t fp, size_t len,
+static lumilang_err_t render_parsed(parsed_t *p, lumilang_report_t *report);
+static lumilang_err_t render_tree_doc(luminode_doc_t *doc, uint64_t fp, size_t len,
                                  const char *state_json, lumilang_report_t *report);
 
 /* The document arrives as a STRING this firmware did not compile in, and the
  * widget tree is instantiated from it. @req DEV-2 */
 /* @cost O(len + nodes x (cls x keys + pts x count x instr)) per build; len = the document's bytes */
-esp_err_t lumilang_render(const char *doc_json, const char *state_json,
+lumilang_err_t lumilang_load(const char *doc_json, const char *state_json,
                        lumilang_report_t *report)
 {
     /* A public entry point that writes through `report` from its first line
      * says so rather than dereferencing NULL. @req DEV-2 */
     if (!report) {
-        return ESP_ERR_INVALID_ARG;
+        return LUMILANG_ERR_INVALID_ARG;
     }
     memset(report, 0, sizeof(*report));
     /* A patch or a skip never reaches render_tree(), so the memo is cleared here. */
     when_memo_clear();
 
     if (same_keys() && same_document(doc_json) && patch_or_skip(state_json, report))
-        return ESP_OK;
+        return LUMILANG_OK;
 
     /* Before anything on the glass is touched, so a document that fits no panel
      * costs a log line in either ordering below. */
     uint64_t fp = 0;
     size_t len = 0;
-    esp_err_t err;
+    lumilang_err_t err;
     luminode_pos_t at;
     luminode_doc_t *doc = parse_text(doc_json, &fp, &len, &err, &at);
     if (doc) return render_tree_doc(doc, fp, len, state_json, report);
@@ -1643,38 +1654,38 @@ esp_err_t lumilang_render(const char *doc_json, const char *state_json,
 
 /* A tree checked, costed and put on the glass; `doc` is taken. */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree */
-static esp_err_t render_tree_doc(luminode_doc_t *doc, uint64_t fp, size_t len,
+static lumilang_err_t render_tree_doc(luminode_doc_t *doc, uint64_t fp, size_t len,
                                  const char *state_json, lumilang_report_t *report)
 {
     parsed_t p;
-    esp_err_t err = adopt_doc(doc, fp, len, state_json, &p);
-    return err != ESP_OK ? err : render_parsed(&p, report);
+    lumilang_err_t err = adopt_doc(doc, fp, len, state_json, &p);
+    return err != LUMILANG_OK ? err : render_parsed(&p, report);
 }
 
-/* As lumilang_render(), for a tree parsed as it arrived; `doc` is taken, and
+/* As lumilang_load(), for a tree parsed as it arrived; `doc` is taken, and
  * freed when refused or when it is the document already up. @req CAP-6 */
-/* @cost O(nodes x (cls x keys + pts x count x instr)) per build, or a patch's cost when the document is unchanged; as render_tree and lumilang_patch_state */
-esp_err_t lumilang_render_doc(luminode_doc_t *doc, uint64_t fp, size_t len,
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per build, or a patch's cost when the document is unchanged; as render_tree and lumilang_patch */
+lumilang_err_t lumilang_load_parsed(luminode_doc_t *doc, uint64_t fp, size_t len,
                            const char *state_json, lumilang_report_t *report)
 {
     if (!report || !doc) {
         luminode_free(doc);
-        return ESP_ERR_INVALID_ARG;
+        return LUMILANG_ERR_INVALID_ARG;
     }
     memset(report, 0, sizeof(*report));
     when_memo_clear();
     if (same_keys() && same_identity(fp, len) && patch_or_skip(state_json, report)) {
         luminode_free(doc);
-        return ESP_OK;
+        return LUMILANG_OK;
     }
     return render_tree_doc(doc, fp, len, state_json, report);
 }
 
 /* The screen built from `p` goes up, or the one before stays. */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree */
-static esp_err_t render_parsed(parsed_t *p, lumilang_report_t *report)
+static lumilang_err_t render_parsed(parsed_t *p, lumilang_report_t *report)
 {
-    esp_err_t err;
+    lumilang_err_t err;
     lv_obj_t *old = lv_screen_active();
     lv_obj_t *scr = fresh_screen(old);
     /* Local state is the document's: another document starts without it. */
@@ -1690,37 +1701,37 @@ static esp_err_t render_parsed(parsed_t *p, lumilang_report_t *report)
     bool restorable = old && old == s_tracked_scr && s_doc_owned;
     err = restorable ? replace_in_place(scr, old, p, report)
                      : replace_beside(scr, old, p, report);
-    if (err != ESP_OK) return err;
+    if (err != LUMILANG_OK) return err;
 
     adopt_screen(scr, p, report);
     zone_install();
-    return ESP_OK;
+    return LUMILANG_OK;
 }
 
 /* The retained document against a new state: patched in place where only
  * bound values moved, else rebuilt from the parsed tree, whose text is long
  * gone. A refused rebuild puts the previous state's screen back. @req DEV-3 */
 /* @cost O(fp x names + groups x shapes x ptx x instr) per patch; fp = patch entries, shapes <= 1024 per group, only moved shapes (#1665) */
-esp_err_t lumilang_patch_state(const char *state_json, lumilang_report_t *report)
+lumilang_err_t lumilang_patch(const char *state_json, lumilang_report_t *report)
 {
-    if (!report) return ESP_ERR_INVALID_ARG;
+    if (!report) return LUMILANG_ERR_INVALID_ARG;
     memset(report, 0, sizeof(*report));
     lv_obj_t *old = lv_screen_active();
-    if (!s_doc_owned || !old || old != s_tracked_scr) return ESP_ERR_INVALID_STATE;
+    if (!s_doc_owned || !old || old != s_tracked_scr) return LUMILANG_ERR_INVALID_STATE;
     when_memo_clear();
-    if (same_keys() && patch_or_skip(state_json, report)) return ESP_OK;
+    if (same_keys() && patch_or_skip(state_json, report)) return LUMILANG_OK;
 
     parsed_t q = retained_parsed();
     bool nomem;
     luminode_doc_t *st = q.state = parse_state(state_json, &nomem);
-    if (nomem) return ESP_ERR_NO_MEM;   /* before the screen up is touched */
+    if (nomem) return LUMILANG_ERR_NO_MEM;   /* before the screen up is touched */
     local_on_server(st);
     lv_obj_t *scr = fresh_screen(old);
     expr_pool_hold();   /* the same document: what the old screen compiled, the new one takes again */
     swap_out(scr, old);
-    esp_err_t err = build_screen(scr, &q, report);
+    lumilang_err_t err = build_screen(scr, &q, report);
     expr_pool_unhold();
-    if (err != ESP_OK) {
+    if (err != LUMILANG_OK) {
         luminode_free(st);
         restore_screen(scr, err);
         return err;
@@ -1728,7 +1739,7 @@ esp_err_t lumilang_patch_state(const char *state_json, lumilang_report_t *report
     luminode_free(s_state_owned);
     s_state_owned = st;
     track_screen(scr, report);
-    return ESP_OK;
+    return LUMILANG_OK;
 }
 
 /* A local write the patch pass could not follow: the retained document and
@@ -1747,9 +1758,9 @@ static void local_rebuild(void *unused)
     lv_obj_t *scr = fresh_screen(old);
     expr_pool_hold();   /* the same document: what the old screen compiled, the new one takes again */
     swap_out(scr, old);
-    esp_err_t err = build_screen(scr, &q, &report);
+    lumilang_err_t err = build_screen(scr, &q, &report);
     expr_pool_unhold();
-    if (err != ESP_OK) {
+    if (err != LUMILANG_OK) {
         restore_screen(scr, err);
         return;
     }
@@ -1877,22 +1888,22 @@ static void on_sheet_deleted(lv_event_t *e)
     }
 }
 
-static esp_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report_t *report);
+static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report_t *report);
 
-esp_err_t lumilang_render_into(lv_obj_t *parent, const char *doc_json,
+lumilang_err_t lumilang_load_into(lv_obj_t *parent, const char *doc_json,
                             const char *state_json, lumilang_report_t *report)
 {
     /* render_tree() memsets `report` first and every counter writes through it,
      * so a NULL here is an error rather than a crash in somebody's plugin. */
     if (!parent || !report) {
-        return ESP_ERR_INVALID_ARG;
+        return LUMILANG_ERR_INVALID_ARG;
     }
     uint64_t fp = 0;
     size_t len = 0;
-    esp_err_t err;
+    lumilang_err_t err;
     luminode_pos_t at;
     luminode_doc_t *doc = parse_text(doc_json, &fp, &len, &err, &at);
-    if (doc) return lumilang_render_into_doc(parent, doc, fp, len, state_json, report);
+    if (doc) return lumilang_load_parsed_into(parent, doc, fp, len, state_json, report);
     /* A sheet that fails leaves an empty container, never widgets pointing
      * into a freed document. */
     lv_obj_clean(parent);
@@ -1902,20 +1913,20 @@ esp_err_t lumilang_render_into(lv_obj_t *parent, const char *doc_json,
     return err;
 }
 
-/* As lumilang_render_into(), for a tree parsed as it arrived; `doc` is taken.
+/* As lumilang_load_into(), for a tree parsed as it arrived; `doc` is taken.
  * @req CAP-6 */
-esp_err_t lumilang_render_into_doc(lv_obj_t *parent, luminode_doc_t *doc, uint64_t fp, size_t len,
+lumilang_err_t lumilang_load_parsed_into(lv_obj_t *parent, luminode_doc_t *doc, uint64_t fp, size_t len,
                                 const char *state_json, lumilang_report_t *report)
 {
     if (!parent || !report || !doc) {
         luminode_free(doc);
-        return ESP_ERR_INVALID_ARG;
+        return LUMILANG_ERR_INVALID_ARG;
     }
     lv_obj_clean(parent);
     style_ground(parent);
     parsed_t p;
-    esp_err_t err = adopt_doc(doc, fp, len, state_json, &p);
-    if (err != ESP_OK) {
+    lumilang_err_t err = adopt_doc(doc, fp, len, state_json, &p);
+    if (err != LUMILANG_OK) {
         memset(report, 0, sizeof(*report));
         return err;
     }
@@ -1923,19 +1934,19 @@ esp_err_t lumilang_render_into_doc(lv_obj_t *parent, luminode_doc_t *doc, uint64
 }
 
 /* `p` built into `parent` and kept against it as a sheet; freed if refused. */
-static esp_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report_t *report)
+static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report_t *report)
 {
     unsigned mark = s_mem_refused;
-    esp_err_t err = render_tree(parent, p, report, false, false);
-    if (err == ESP_OK) {
+    lumilang_err_t err = render_tree(parent, p, report, false, false);
+    if (err == LUMILANG_OK) {
         /* A virtualised container's own box has to be a real number before its
          * window can be realised. */
         lv_obj_update_layout(parent);
         settle_virt();
         err = mem_verdict(mark, report->nodes);
-        if (err == ESP_OK) focus_end(parent, false);
+        if (err == LUMILANG_OK) focus_end(parent, false);
     }
-    if (err != ESP_OK) {
+    if (err != LUMILANG_OK) {
         /* Empty, never widgets pointing into the document freed next. */
         lv_obj_clean(parent);
         style_ground(parent);
@@ -1959,7 +1970,7 @@ static esp_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report_t *r
             s_sheets[i].p = *p;
             s_doc_building = NULL;   /* kept as a sheet: found there */
             s_scopes_building = NULL;
-            return ESP_OK;
+            return LUMILANG_OK;
         }
     }
     /* Rendering anyway would leave widgets pointing into a document nothing
@@ -1967,7 +1978,7 @@ static esp_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report_t *r
     LUMILOG(E, 8, "no sheet slot left; %d is the bound", LUMILANG_SHEETS);
     lv_obj_clean(parent);
     parsed_free(p);
-    return ESP_ERR_NO_MEM;
+    return LUMILANG_ERR_NO_MEM;
 }
 
 /* Last, in this order: they drive the patch pass defined above; a call to a later part goes through lumilang_internal.h. */
@@ -1980,3 +1991,37 @@ static esp_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report_t *r
 #include "lumilang_zone.inc"
 #include "lumilang_drag.inc"
 #include "lumilang_scene3d.inc"   /* after lumilang_local.inc, whose keys a lead writes; lumilang_shapes.inc reaches it through lumilang_internal.h */
+
+lumilang_err_t lumilang_init(const lumilang_config_t *config)
+{
+    if (!config) return LUMILANG_ERR_INVALID_ARG;
+    lumilang_set_screen(&config->screen);
+    lumilang_set_seed(config->seed);
+    lumilang_set_max_nodes(config->max_nodes);
+#if LUMILANG_DENSITY
+    lumilang_set_density(config->density);
+#endif
+    return LUMILANG_OK;
+}
+
+void lumilang_set_screen(const lumilang_screen_t *screen)
+{
+    if (!screen) return;
+    lumilang_set_dpi(screen->dpi);
+    lumilang_set_shape(screen->shape);
+    lumilang_set_scale(screen->scale);
+    lumilang_set_safe_inset(screen->safe_inset);
+    lumilang_set_bar_inset(screen->bar_inset);
+    lumilang_set_nav(screen->nav);
+}
+
+lumilang_screen_t lumilang_screen(void)
+{
+    return (lumilang_screen_t) { .dpi = lumilang_dpi(), .shape = lumilang_shape(), .scale = lumilang_scale(),
+                               .safe_inset = lumilang_safe_inset(), .bar_inset = lumilang_bar_inset(), .nav = lumilang_nav() };
+}
+
+const char *lumilang_capabilities(void)
+{
+    return LUMILANG_CAPS;
+}

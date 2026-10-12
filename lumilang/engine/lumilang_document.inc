@@ -15,7 +15,7 @@ typedef struct names_s { char *buf; size_t cap, at; unsigned numbered; } names_t
 
 /* An luminode document owns its compact strings, so a parsed_t is self-contained.
  * Everything that can refuse a document without looking at the pool happens in
- * adopt_doc(), because lumilang_render() has to know before it has given anything
+ * adopt_doc(), because lumilang_load() has to know before it has given anything
  * up; the live check stays in budget_check(). */
 typedef struct {
     luminode_doc_t *doc, *state;

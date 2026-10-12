@@ -24,7 +24,7 @@ import theme as T
 ROOT = Path(T.__file__).resolve().parent.parent
 CONTRACT = ROOT / "lumilang-tools" / "packages" / "lumilangcheck" / "theme-contract.json"
 SPEC = ROOT / "lumilang" / "SPEC.md"
-MAIN = ROOT / "panel" / "main"
+MAIN = ROOT / "lumilang" / "engine"
 BEGIN, END = "<!-- theme-contract:begin -->", "<!-- theme-contract:end -->"
 # A literal that is no token draws `fg`; this list may only shrink. Each names its fix.
 NOT_TOKENS = {}
@@ -64,7 +64,7 @@ def colour_problems(c):
 
 def font_problems(c):
     fonts = of_type(c, "font")
-    faces = dict(re.findall(r"extern lv_font_t lumilang_([a-z_]+)_(\d+);", (MAIN / "theme" / "lumilang_fonts.h").read_text()))
+    faces = dict(re.findall(r"extern lv_font_t lumilang_([a-z_]+)_(\d+);", (MAIN.parent / "include" / "lumilang_fonts.h").read_text()))
     if sorted(faces) != sorted(fonts):
         yield f"lumilang_fonts.h's faces {sorted(faces)} are not the contract's fonts {sorted(fonts)}"
     for k in set(fonts) & set(faces):
@@ -92,7 +92,7 @@ def literal_problems(c):
 
 
 def problems(c):
-    h = (MAIN / "theme" / "lumilang_theme.h").read_text()
+    h = (MAIN.parent / "include" / "lumilang_theme.h").read_text()
     said = re.search(r'LUMILANG_THEME_CONTRACT "([^"]*)"', h), re.search(r"LUMILANG_THEME_CONTRACT_VERSION (\d+)", h)
     if not all(said) or (said[0][1], int(said[1][1])) != (c["name"], c["version"]):
         yield f"lumilang_theme.h's LUMILANG_THEME_CONTRACT/_VERSION are not {c['name']} v{c['version']}"

@@ -665,7 +665,7 @@ function testDragRules() {
   refused(doc(slider({ ...x, zone: { pad: -1 } })), "schema", "a pad that is not a length");
   refused(doc(ring({ inner: "3cm" })), "schema", "an inner that is not a length");
   refused(doc(slider({ ...knob, angle: { ...knob.angle, travel: "40mm" }, mode: "relative" })), "schema", "travel on an angle part");
-  const cap = /#define LUMILANG_FAST_ENTRIES (\d+)/.exec(read(`${ROOT}/panel/main/lumilang_prop.inc`))?.[1];
+  const cap = /#define LUMILANG_FAST_ENTRIES (\d+)/.exec(read(`${ROOT}/lumilang/engine/lumilang_prop.inc`))?.[1];
   if (Number(cap) !== fc.FAST_PATCH_ENTRIES) fail(`lumilangcheck's table (${fc.FAST_PATCH_ENTRIES}) is the device's (${cap})`);
   const labels = (n) => ({ type: "col", children: [slider(x), ...Array.from({ length: n }, () => ({ type: "label", text: { $: "t" } }))] });
   const table = (n) => fc.check(doc(labels(n))).find((f) => /state-bound properties/.test(f.message));
@@ -1068,7 +1068,7 @@ function testHitShapes() {
   if (hitContains({ shape: "circle", at: [50, 50], radius: 50 }, 160, 60, 20, 30) || !hitContains({ shape: "circle", at: [50, 50], radius: 50 }, 160, 60, 80, 30)) fail("a circle is round in a wide box");
 
   /* the pool: lumilangcheck charges the panel's own base, and a shaped node costs more than a plain one */
-  const inc = read(`${HERE}/../panel/main/lumilang_budget.inc`);
+  const inc = read(`${HERE}/../lumilang/engine/lumilang_budget.inc`);
   if (Number((/#define LUMILANG_HIT_BYTES_BASE\s+(\d+)/.exec(inc) || [])[1]) !== HIT_BYTES_BASE) fail("HIT_BYTES_BASE is not LUMILANG_HIT_BYTES_BASE");
   if (Number((/#define LUMILANG_HIT_PIECE_BYTES\s+(\d+)/.exec(inc) || [])[1]) !== HIT_PIECE_BYTES) fail("HIT_PIECE_BYTES is not LUMILANG_HIT_PIECE_BYTES");
   const cost = (hit) => problems(fc.checkBudget, node(hit), { pool_bytes: 1 }).find((f) => f.rule === "budget" && f.severity === "error").data.bytes;
@@ -1077,8 +1077,7 @@ function testHitShapes() {
 
 /* @req CAP-1 - the pool bytes lumilangcheck charges are the panel's own: node_bytes() and lumilang.h's constants. */
 function testPoolBudget() {
-  const main = `${HERE}/../panel/main`;
-  const h = read(`${main}/lumilang.h`), inc = read(`${main}/lumilang_budget.inc`);
+  const h = read(`${HERE}/include/lumilang.h`), inc = read(`${HERE}/engine/lumilang_budget.inc`);
   const def = (src, name) => Number((new RegExp(`#define ${name}\\s+(\\d+)`).exec(src) || [])[1]);
   const want = { node_max: def(h, "LUMILANG_NODE_BYTES_MAX"), screen: def(h, "LUMILANG_SCREEN_BYTES"),
     reserve: def(h, "LUMILANG_POOL_RESERVE"), grid_cell: def(inc, "LUMILANG_GRID_CELL_BYTES"),

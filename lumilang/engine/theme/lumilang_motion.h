@@ -7,7 +7,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "theme/lumilang_theme.h"
+#include "lumilang_theme.h"
 
 typedef enum {
     LUMILANG_MOTION_VALUE = 0,     /* a bound scalar moved */

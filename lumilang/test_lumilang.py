@@ -41,16 +41,17 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 PANEL_MAIN = ROOT / "panel" / "main"
+ENGINE = ROOT / "lumilang" / "engine"
 sys.path.insert(0, str(ROOT / "tools"))
 import fetchdep  # noqa: E402
-LUMILANG_C = ROOT / "panel" / "main" / "lumilang.c"
-# lumilang.c is an amalgamation: it #includes panel/main/lumilang_*.inc, and most of
+LUMILANG_C = ROOT / "lumilang" / "engine" / "lumilang.c"
+# lumilang.c is an amalgamation: it #includes lumilang/engine/lumilang_*.inc, and most of
 # what this test greps for - apply_style_obj(), the two paint tables, CLASS_IDX1
 # - now sits in a part rather than in lumilang.c itself. Reading lumilang.c alone
 # would leave the greps finding nothing, which here is a silent pass.
-TABLES_H = ROOT / "panel" / "main" / "generated" / "lumilang_tables.h"
-LUMILANG_SRC = ([LUMILANG_C, ROOT / "panel" / "main" / "lumilang_internal.h", TABLES_H]
-             + sorted((ROOT / "panel" / "main").glob("lumilang_*.inc")))
+TABLES_H = ROOT / "lumilang" / "engine" / "generated" / "lumilang_tables.h"
+LUMILANG_SRC = ([LUMILANG_C, ROOT / "lumilang" / "engine" / "lumilang_internal.h", TABLES_H]
+             + sorted(ENGINE.glob("lumilang_*.inc")))
 SCHEMA = ROOT / "lumilang-tools/packages/lumilangcheck" / "lumilang.schema.json"
 FIXTURES = sorted((HERE / "fixtures").glob("*.lumi.json"))
 MANIFEST = HERE / "manifest.example.json"
@@ -80,7 +81,7 @@ def lumilangcheck_value(expr):
 # is checking the renderer against - so a mistranslation here would be a
 # generator bug and shows up in panel/test/test_luminode.py, not silently as a
 # pass. @req FMT-2
-IDS_H = ROOT / "panel" / "main" / "generated" / "lumilang_ids.h"
+IDS_H = ROOT / "lumilang" / "engine" / "generated" / "lumilang_ids.h"
 
 
 def key_names():
@@ -302,8 +303,8 @@ def test_looks_agree(fail):
 
 def test_images_agree(fail):
     """@req UI-60 - the panel's compiled icons and the renderer's formats are the manifest's, and `fit` is the schema's."""
-    src = (PANEL_MAIN / "lumilang_image.inc").read_text()
-    formats_src = (PANEL_MAIN / "lumilang_image_bin.inc").read_text()
+    src = (ENGINE / "lumilang_image.inc").read_text()
+    formats_src = (ENGINE / "lumilang_image_bin.inc").read_text()
     icons = (PANEL_MAIN / "images" / "icons_compiled.c").read_text()
     images, formats = (json.loads(MANIFEST.read_text()).get(k) for k in ("images", "image_formats"))
     have = {}
@@ -367,26 +368,28 @@ def _nest(n):
 
 
 def build_depth_probe(tmp):
-    """Compile panel/main/luminode_depth_probe.c around the real luminode.c, the
+    """Compile lumilang/engine/luminode_depth_probe.c around the real luminode.c, the
     same shape lumilang_theme_probe.c already uses to hold lumilang/theme.py to
-    panel/main/theme/'s derivation (lumilang/CLAUDE.md, UI-11). Only luminode.c and
+    lumilang/engine/theme/'s derivation (lumilang/CLAUDE.md, UI-11). Only luminode.c and
     the generated key/value tables link - no cJSON - so this is a tinylab
     check like test_theme.py's build, not test_luminode.py's (which needs
     cJSON and runs only where os-e2e fetches it)."""
     exe = Path(tmp) / "luminode_depth_probe"
     cc = shutil.which("cc") or shutil.which("gcc") or "cc"
-    generated = PANEL_MAIN / "generated"
+    generated = ENGINE / "generated"
     cmd = [cc, "-std=c99", "-O1", "-Wall", "-Wextra", "-Werror",
-           "-I", str(PANEL_MAIN), "-I", str(generated),
-           "-I", str(fetchdep.source_dir(PANEL_MAIN / "deps" / "lwjson.json") / "lwjson" / "src" / "include"),
-           str(PANEL_MAIN / "luminode.c"),
+           "-I", str(ENGINE), "-I", str(generated), "-I", str(ROOT / "lumilang" / "include"),
+           "-I", str(ROOT / "plugin" / "host" / "shim"),
+           "-I", str(fetchdep.source_dir(ENGINE / "deps" / "lwjson.json") / "lwjson" / "src" / "include"),
+           str(ENGINE / "luminode.c"),
            str(generated / "lumilang_words.c"),
            str(generated / "lumilang_value.c"),
-           str(PANEL_MAIN / "luminode_depth_probe.c"),
+           str(ENGINE / "luminode_depth_probe.c"),
+           str(ROOT / "lumilang" / "ports" / "host" / "lumilang_port_host.c"),
            "-o", str(exe)]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode:
-        raise AssertionError("panel/main/luminode.c does not compile on host:\n" + r.stderr)
+        raise AssertionError("lumilang/engine/luminode.c does not compile on host:\n" + r.stderr)
     return exe
 
 
@@ -403,14 +406,14 @@ def test_depth_rule(fail):
     exactly that deep is one the real luminode_parse() accepts and one level
     more one it refuses; test_lumilangcheck.mjs holds jsonDepth() to the same
     two documents."""
-    text = (ROOT / "panel" / "main" / "luminode.h").read_text()
+    text = (ROOT / "lumilang" / "include" / "luminode.h").read_text()
     m = re.search(r'#define\s+LUMINODE_MAX_DEPTH\s+(\d+)', text)
     assert m, "luminode.h no longer defines LUMINODE_MAX_DEPTH the way this test reads"
     limit = int(m.group(1))
     checked = lumilangcheck_value("fc.LUMINODE_MAX_DEPTH")
     if checked != limit:
         fail(f"lumilangcheck.js says LUMINODE_MAX_DEPTH is {checked}, luminode.h {limit}")
-    widgets = int(re.search(r'#define\s+LUMILANG_MAX_DEPTH\s+(\d+)', (ROOT / "panel" / "main" / "lumilang.h").read_text())[1])
+    widgets = int(re.search(r'#define\s+LUMILANG_MAX_DEPTH\s+(\d+)', (ROOT / "lumilang" / "include" / "lumilang.h").read_text())[1])
     if lumilangcheck_value("fc.LUMILANG_MAX_DEPTH") != widgets:   # DEV-21: the widget depth F108 refuses past
         fail(f"lumilangcheck.js says LUMILANG_MAX_DEPTH is {lumilangcheck_value('fc.LUMILANG_MAX_DEPTH')}, lumilang.h {widgets}")
     with tempfile.TemporaryDirectory() as tmp:
@@ -446,7 +449,7 @@ def test_shapes_max(fail):
 
 def test_look_faces(fail):
     """UI-66 - the glyph sizes lumilangcheck costs a turn by are the panel's faces."""
-    fonts = ROOT / "panel" / "main" / "theme" / "lumilang_fonts.h"
+    fonts = ROOT / "lumilang" / "include" / "lumilang_fonts.h"
     faces = {r: int(px) for r, px in re.findall(r"extern lv_font_t lumilang_([a-z_]+)_(\d+);", fonts.read_text())}
     font_px = json.loads((SCHEMA.parent / "motion.json").read_text())["while"]["font_px"]
     if faces != font_px:

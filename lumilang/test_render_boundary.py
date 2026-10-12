@@ -143,7 +143,7 @@ SUFFIXES = {".c", ".h", ".inc", ".cpp", ".hpp", ".cc"}
 # 1. The renderer. The thing the contract exists to protect, and the reason
 #    it is a file list rather than a directory: the renderer is NOT in
 #    lumilang/. lumilang/ is the format and its validators; the renderer that a
-#    panel actually runs is panel/main/lumilang.c, 157 KB of it, and
+#    panel actually runs is lumilang/engine/lumilang.c, 157 KB of it, and
 #    lumilang/renderer/ was a 17 KB reference copy of it until that duplicate
 #    was deleted on 2026-09-04. Writing the rule as "only lumilang/ may import
 #    LVGL" would have been false on the day it was written.
@@ -164,41 +164,45 @@ SUFFIXES = {".c", ".h", ".inc", ".cpp", ".hpp", ".cc"}
 #    LVGL at all, which is the evidence that the split is real: only the
 #    faces touch LVGL.
 #
-#    lumilang.c is an amalgamation since the split: panel/main/lumilang_internal.h
+#    lumilang.c is an amalgamation since the split: lumilang/engine/lumilang_internal.h
 #    and the lumilang_*.inc parts below are #included by it and compiled only as
 #    part of it, so they are the same translation unit and the same class. They
 #    are named one by one rather than globbed, because this list is meant to be
 #    a diff when the rendering boundary moves.
 RENDERER = [
-    "panel/main/lumilang.c",
-    "panel/main/lumilang.h",
-    "panel/main/lumilang_internal.h",
-    "panel/main/lumilang_theme.inc",
-    "panel/main/lumilang_prop.inc",
-    "panel/main/lumilang_layout.inc",
-    "panel/main/lumilang_expr_pool.inc",
-    "panel/main/lumilang_line_geom.inc",
-    "panel/main/lumilang_line_expr.inc",
-    "panel/main/lumilang_dial.inc",
-    "panel/main/lumilang_flow.inc",
-    "panel/main/lumilang_route.inc",
-    "panel/main/lumilang_poly_raster.inc",
-    "panel/main/lumilang_cache.inc",
-    "panel/main/lumilang_line_frame.inc",
-    "panel/main/lumilang_line_draw.inc",
-    "panel/main/lumilang_style.inc",
-    "panel/main/lumilang_action.inc",
-    "panel/main/lumilang_trigger.inc",
-    "panel/main/lumilang_look.inc",
-    "panel/main/lumilang_virt.inc",
-    "panel/main/lumilang_build.inc",
-    "panel/main/lumilang_shapes.inc",
-    "panel/main/lumilang_scene3d.inc",
-    "panel/main/lumilang_ink.inc",
-    "panel/main/lumilang_image_bin.inc",
-    "panel/main/lumilang_icons.h",
-    "panel/main/lumilang_icons.inc",
-    "panel/main/lumilang_image.inc",
+    "lumilang/engine/lumilang.c",
+    "lumilang/include/lumilang.h",
+    "lumilang/include/lumilang_colors.h",   # the integration API's groups: an LVGL engine's contract names LVGL (UI-20)
+    "lumilang/include/lumilang_debug.h",
+    "lumilang/include/lumilang_doc.h",
+    "lumilang/include/lumilang_input.h",
+    "lumilang/engine/lumilang_internal.h",
+    "lumilang/engine/lumilang_theme.inc",
+    "lumilang/engine/lumilang_prop.inc",
+    "lumilang/engine/lumilang_layout.inc",
+    "lumilang/engine/lumilang_expr_pool.inc",
+    "lumilang/engine/lumilang_line_geom.inc",
+    "lumilang/engine/lumilang_line_expr.inc",
+    "lumilang/engine/lumilang_dial.inc",
+    "lumilang/engine/lumilang_flow.inc",
+    "lumilang/engine/lumilang_route.inc",
+    "lumilang/engine/lumilang_poly_raster.inc",
+    "lumilang/engine/lumilang_cache.inc",
+    "lumilang/engine/lumilang_line_frame.inc",
+    "lumilang/engine/lumilang_line_draw.inc",
+    "lumilang/engine/lumilang_style.inc",
+    "lumilang/engine/lumilang_action.inc",
+    "lumilang/engine/lumilang_trigger.inc",
+    "lumilang/engine/lumilang_look.inc",
+    "lumilang/engine/lumilang_virt.inc",
+    "lumilang/engine/lumilang_build.inc",
+    "lumilang/engine/lumilang_shapes.inc",
+    "lumilang/engine/lumilang_scene3d.inc",
+    "lumilang/engine/lumilang_ink.inc",
+    "lumilang/engine/lumilang_image_bin.inc",
+    "lumilang/include/lumilang_icons.h",
+    "lumilang/engine/lumilang_icons.inc",
+    "lumilang/engine/lumilang_image.inc",
     # The icons compiled in, as the store lumilang_icons.h describes (UI-71), and
     # LVGLImage.py's tables it #includes (UI-60).
     "panel/main/images/icons_compiled.c",
@@ -206,28 +210,28 @@ RENDERER = [
     "panel/main/images/lumilang_img_play.c",
     "panel/main/images/lumilang_img_skip_back.c",
     "panel/main/images/lumilang_img_skip_forward.c",
-    "panel/main/lumilang_document.inc",
-    "panel/main/lumilang_screen.inc",
-    "panel/main/lumilang_layer.inc",
-    "panel/main/lumilang_focus.inc",
-    "panel/main/lumilang_budget.inc",
-    "panel/main/lumilang_motion.inc",
-    "panel/main/lumilang_local.inc",
-    "panel/main/lumilang_global.inc",
-    "panel/main/lumilang_press.inc",
-    "panel/main/lumilang_set.inc",
-    "panel/main/lumilang_drag.inc",
-    "panel/main/lumilang_hit.inc",
-    "panel/main/lumilang_hit_math.h",
-    "panel/main/lumilang_math.h",
-    "panel/main/lumilang_imath.h",
-    "panel/main/lumilang_drag_math.h",
-    "panel/main/lumilang_zone.inc",
-    "panel/main/lumilang_zone_math.h",
-    "panel/main/lumilang_dump.c",
-    "panel/main/lumilang_dump.h",
-    "panel/main/theme/lumilang_fonts.h",
-    "panel/main/theme/lumilang_fonts.c",
+    "lumilang/engine/lumilang_document.inc",
+    "lumilang/engine/lumilang_screen.inc",
+    "lumilang/engine/lumilang_layer.inc",
+    "lumilang/engine/lumilang_focus.inc",
+    "lumilang/engine/lumilang_budget.inc",
+    "lumilang/engine/lumilang_motion.inc",
+    "lumilang/engine/lumilang_local.inc",
+    "lumilang/engine/lumilang_global.inc",
+    "lumilang/engine/lumilang_press.inc",
+    "lumilang/engine/lumilang_set.inc",
+    "lumilang/engine/lumilang_drag.inc",
+    "lumilang/engine/lumilang_hit.inc",
+    "lumilang/engine/lumilang_hit_math.h",
+    "lumilang/engine/lumilang_math.h",
+    "lumilang/include/lumilang_imath.h",
+    "lumilang/engine/lumilang_drag_math.h",
+    "lumilang/engine/lumilang_zone.inc",
+    "lumilang/engine/lumilang_zone_math.h",
+    "lumilang/engine/lumilang_dump.c",
+    "lumilang/include/lumilang_dump.h",
+    "lumilang/include/lumilang_fonts.h",
+    "lumilang/engine/theme/lumilang_fonts.c",
     # LVGL's draw-sw RGB565 loops on the esp32s3's vector unit, which lumilang's spans call too (UI-95): below the
     # renderer's drawing, through LVGL's own LV_DRAW_SW_ASM_CUSTOM hooks.
     "panel/main/lvhook/lv_blend_pie.c",
@@ -310,7 +314,7 @@ PORT_NAMES = {
 #
 #    panel/test/lumilangprof/bench_lumilang.c is in this class for the same reason
 #    and by the same argument its own header makes: it is a driver that calls
-#    lumilang_render() in a loop so a profiler has something to measure, and it
+#    lumilang_load() in a loop so a profiler has something to measure, and it
 #    links what test_lumilang_algo.c links - lumilang.c, and the fake LVGL standing
 #    where LVGL would be. Its one LVGL name is the double's own lvmock_*
 #    boot, not an LVGL call. It is not a benchmark of LVGL the way
@@ -487,7 +491,7 @@ ALLOW = {
         "strip is already expressible as a lumilang document - SPEC.md's "
         "`scroll: x` with `snap: child` on a `row`, whose children are "
         "full-size pages - and what stands in the way is two additions to "
-        "lumilang.h. One is a node lookup by id, so lumilang_render_into() can be "
+        "lumilang.h. One is a node lookup by id, so lumilang_load_into() can be "
         "pointed at a page; ctrl_channel.c hand-walks the tree for exactly "
         "that and is on this list one line up for it, so the lookup retires "
         "part of two entries. The other is a settle notification saying which "

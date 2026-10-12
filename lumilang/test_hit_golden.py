@@ -26,7 +26,7 @@ def generate():
     with tempfile.TemporaryDirectory() as directory:
         probe = Path(directory) / "hit_grid"
         compiler = shutil.which("cc") or shutil.which("gcc") or "cc"
-        result = subprocess.run([compiler, "-std=c99", "-O1", "-Wall", "-Wextra", "-Werror", "-I", str(ROOT / "panel" / "main"),
+        result = subprocess.run([compiler, "-std=c99", "-O1", "-Wall", "-Wextra", "-Werror", "-I", str(ROOT / "lumilang" / "engine"), "-I", str(ROOT / "lumilang" / "include"),
                             str(ROOT / "panel" / "test" / "hit_grid.c"), "-o", str(probe)], capture_output=True, text=True)
         if result.returncode:
             raise SystemExit("panel/test/hit_grid.c does not compile:\n" + result.stderr)

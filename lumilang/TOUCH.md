@@ -541,7 +541,7 @@ Each layer cancels the one below differently:
 | passes it across a 1-D drag's axis first | the page scroll takes it, else nobody; nothing written | the same; the tap never fires |
 | drifts across the axis after the drag took it | still the drag's | still the drag's |
 
-Enforced in `panel/main/lumilang_drag.inc` (the claim takes the scroll chain off the pressed node until the lift);
+Enforced in `lumilang/engine/lumilang_drag.inc` (the claim takes the scroll chain off the pressed node until the lift);
 `panel/test/test_touch_arbitration.mjs` drives every row on `lumilang/examples/touch_arbitration`.
 
 ### Where the order and the numbers disagree

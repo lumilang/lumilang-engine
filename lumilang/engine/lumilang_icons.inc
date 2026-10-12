@@ -4,10 +4,6 @@
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
-#ifdef ESP_PLATFORM
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
-#endif
 
 /* ------------------------------------------------------------ the RAM store --- */
 
@@ -180,22 +176,16 @@ static void icon_release(lumilang_icon_t h)
 /* ------------------------------------------------------------- reclaim --- */
 
 /* The task that builds widgets; a worker short of memory is refused, never reclaimed for. */
-#ifdef ESP_PLATFORM
-static void *task_self(void) { return xTaskGetCurrentTaskHandle(); }
-#else
-static _Thread_local char t_task;
-static void *task_self(void) { return &t_task; }
-#endif
 static void *s_ui_task;
 
 static size_t icons_reclaim(size_t need)
 {
-    return s_icons->reclaim && s_ui_task == task_self() ? s_icons->reclaim(need) : 0;
+    return s_icons->reclaim && s_ui_task == lumilang_port_thread_id() ? s_icons->reclaim(need) : 0;
 }
 
 /* Called by each build: this task is the UI task, and luminode's reserve checks reclaim through it. */
 static void icons_on_ui_task(void)
 {
-    s_ui_task = task_self();
+    s_ui_task = lumilang_port_thread_id();
     luminode_heap_reclaim = icons_reclaim;
 }

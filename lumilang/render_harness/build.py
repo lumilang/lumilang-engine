@@ -18,7 +18,7 @@ compiled once into one .so, configured from plugin/host/lv_target_config.h -
 this project's derived-from-the-target-sdkconfig LV_COLOR_DEPTH=16 - so a
 render here shows the same RGB565 rounding a real panel would) and
 theme_sources() (the compiled default theme's own six faces and derivation,
-read out of panel/main/CMakeLists.txt's PANEL_SRCS rather than re-listed).
+read out of lumilang/engine/sources.cmake rather than re-listed).
 Imported from harness.py, not copied - and harness.py itself is untouched;
 this file only reads functions off it.
 
@@ -61,11 +61,12 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant=""):
     lib = harness.build_lvgl(depth=depth)
 
     srcs = [
-        harness.PANEL_MAIN / "lumilang.c",
-        harness.PANEL_MAIN / "lumilang_dump.c",
-        harness.PANEL_MAIN / "luminode.c",
-        harness.PANEL_MAIN / "generated" / "lumilang_words.c",
-        harness.PANEL_MAIN / "generated" / "lumilang_value.c",
+        harness.ENGINE / "lumilang.c",
+        harness.ENGINE / "lumilang_dump.c",
+        harness.ENGINE / "luminode.c",
+        harness.PORT_HOST_SRC,
+        harness.ENGINE / "generated" / "lumilang_words.c",
+        harness.ENGINE / "generated" / "lumilang_value.c",
         harness.LVGL / "src" / "libs" / "lodepng" / "lodepng.c",
         PLUGIN_HOST / "render" / "png_write.c",
         HERE / "shim.c",
@@ -73,7 +74,7 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant=""):
         HERE / "render_harness.c",
     ] + harness.theme_sources() + list(extra_srcs)   # a caller's own additions, e.g. an internal tool
 
-    incs = [harness.HOST / "shim", harness.PANEL_MAIN, harness.lwjson_dir(), harness.mdi_dir(),
+    incs = [harness.HOST / "shim", harness.PANEL_MAIN, *harness.ENGINE_INCS, harness.lwjson_dir(), harness.mdi_dir(),
            PLUGIN_HOST / "render", HERE,
            harness.LVGL / "src" / "libs" / "lodepng"]
     flags = ([harness.OPT, "-std=gnu17", "-g"] + harness.WARN

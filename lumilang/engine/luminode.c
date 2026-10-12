@@ -12,10 +12,7 @@
 
 #include "luminode.h"
 #include "lumilang_imath.h"
-#if defined(ESP_PLATFORM) || __has_include("esp_heap_caps.h")
-#define LUMINODE_HEAP_CAPS 1   /* the device, or the host's shim and its settable heap */
-#include "esp_heap_caps.h"
-#endif
+#include "lumilang_port.h"
 
 /* LwJSON's stream parser is one file with no other dependency, compiled into
  * this translation unit so a recipe that builds luminode.c needs only its
@@ -264,36 +261,15 @@ static int text_ok(luminode_stream_t *b, const char *p, unsigned n)
 
 static size_t heap_free_now(void)
 {
-#ifdef LUMINODE_HEAP_CAPS
-    return heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-#else
-    return SIZE_MAX;
-#endif
+    return lumilang_port_mem_free(LUMILANG_MEM_INTERNAL);
 }
 
 size_t (*luminode_heap_free)(void) = heap_free_now;
 size_t (*luminode_heap_reclaim)(size_t need);
 
-#ifdef LUMINODE_HEAP_CAPS
-/* None on a PSRAM-tier board missing the part (SPIRAM_IGNORE_NOTFOUND). Fixed
- * from boot on a device, so asked once there; a host test changes it. */
-static bool psram_there(void)
-{
-#ifdef ESP_PLATFORM
-    static int8_t there = -1;
-    if (there < 0) there = heap_caps_get_total_size(MALLOC_CAP_SPIRAM) > 0;
-    return there;
-#else
-    return heap_caps_get_total_size(MALLOC_CAP_SPIRAM) > 0;
-#endif
-}
-#endif
-
 size_t luminode_mem_free(void)
 {
-#ifdef LUMINODE_HEAP_CAPS
-    if (psram_there()) return heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
-#endif
+    if (lumilang_port_has_external_ram()) return lumilang_port_mem_free(LUMILANG_MEM_DOCUMENT);
     return luminode_heap_free();
 }
 
@@ -310,11 +286,8 @@ static bool room(size_t n)
 void *luminode_mem(void *p, size_t n, bool checked)
 {
     if (!n || n > SIZE_MAX - LUMINODE_HEAP_RESERVE) return NULL;
-#ifdef LUMINODE_HEAP_CAPS
-    /* Plain realloc would move a block under CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL back inside. */
-    if (psram_there()) return room(n) ? heap_caps_realloc(p, n, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) : NULL;
-#endif
-    return !checked || room(n) ? realloc(p, n) : NULL;
+    if (lumilang_port_has_external_ram()) return room(n) ? lumilang_port_realloc(p, n, LUMILANG_MEM_DOCUMENT) : NULL;
+    return !checked || room(n) ? lumilang_port_realloc(p, n, LUMILANG_MEM_DOCUMENT) : NULL;
 }
 
 void *luminode_mem_zero(size_t k, size_t n, bool checked)

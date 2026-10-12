@@ -5,14 +5,34 @@
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
 
-#define LUMILANG_CACHE_MAX (2u << 20)       /* every cache together */
-#define LUMILANG_CACHE_RESERVE (1u << 20)   /* PSRAM a cache never takes: documents, images, TLS */
+#define LUMILANG_CACHE_RESERVE (1u << 20)   /* memory a cache never takes: documents, images, TLS */
 uint32_t lumilang_cache_fills, lumilang_cache_blits;   /* test-only: layers drawn, and blitted */
-#ifndef ESP_PLATFORM
-size_t lumilang_cache_psram = SIZE_MAX;   /* the host's PSRAM free, as a test sets it */
-#endif
 
 typedef struct cache_px_s cache_px_t;
+static lumilang_cache_policy_t s_cache_policy;
+static bool s_cache_policy_read;
+
+/* The port's policy until lumilang_set_cache_policy() sets one. */
+static const lumilang_cache_policy_t *cache_policy(void)
+{
+    if (!s_cache_policy_read) {
+        s_cache_policy = lumilang_port_cache_policy();
+        s_cache_policy_read = true;
+    }
+    return &s_cache_policy;
+}
+
+void lumilang_set_cache_policy(const lumilang_cache_policy_t *policy)
+{
+    if (!policy) return;
+    s_cache_policy = *policy;
+    s_cache_policy_read = true;
+}
+
+void lumilang_get_cache_policy(lumilang_cache_policy_t *policy)
+{
+    *policy = *cache_policy();
+}
 
 #ifndef LUMILANG_LVGL_MOCK   /* lvmock has no draw buffers or image draw: its surfaces draw directly */
 /* An RGB565 copy of what a surface draws; its pixels follow it in the same PSRAM block. */
@@ -24,17 +44,14 @@ struct cache_px_s {
 };
 static size_t s_cache_bytes;
 
-/* `n` bytes of PSRAM, the reserve left free and the cap kept; NULL else, and never internal RAM (MEA-1). */
+/* `n` bytes where the cache policy says, the reserve left free and its budget kept; NULL else (MEA-1). */
 static void *cache_mem(size_t n)
 {
-    if (n > LUMILANG_CACHE_MAX - s_cache_bytes) return NULL;
-#ifdef ESP_PLATFORM
-    if (heap_caps_get_free_size(MALLOC_CAP_SPIRAM) < n + LUMILANG_CACHE_RESERVE
-        || heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) < n) return NULL;
-    void *p = heap_caps_malloc(n, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-#else
-    void *p = lumilang_cache_psram >= n + LUMILANG_CACHE_RESERVE ? malloc(n) : NULL;
-#endif
+    const lumilang_cache_policy_t *policy = cache_policy();
+    if (!policy->enabled || s_cache_bytes > policy->budget_bytes || n > policy->budget_bytes - s_cache_bytes) return NULL;
+    if (lumilang_port_mem_free(policy->memory_class) < n + LUMILANG_CACHE_RESERVE
+        || lumilang_port_mem_largest(policy->memory_class) < n) return NULL;
+    void *p = lumilang_port_realloc(NULL, n, policy->memory_class);
     if (p) s_cache_bytes += n;
     return p;
 }

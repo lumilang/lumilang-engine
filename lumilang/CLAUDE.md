@@ -34,14 +34,15 @@ worked example.
 
 ## Where the renderer is
 
-**The renderer is `panel/main/lumilang.c`, and it is the only one.** This
-directory owns the format (spec, schema, checkers); the code that reads a
-document lives in the panel.
+**The renderer is `lumilang/engine/lumilang.c`, and it is the only one.** This
+directory owns the format (spec, schema, checkers) and the engine that reads a
+document: `engine/` (sources, listed once in `engine/sources.cmake`; its file
+map is `engine/CLAUDE.md`) and `include/` (the headers integrations include).
 
-`lumilang.c` is an **amalgamation**: the domains live in `panel/main/lumilang_*.inc`
+`lumilang.c` is an **amalgamation**: the domains live in `lumilang/engine/lumilang_*.inc`
 and `lumilang_internal.h`, `#include`d and compiled only through it, so the
 renderer is one translation unit and every definition `static`. Never add a
-part to `PANEL_SRCS`. Tools here that read the renderer's text —
+part to a source list. Tools here that read the renderer's text —
 `glyphcheck.py`, `test_lumilang.py`, `test_render_boundary.py` — read the parts
 too; `panel/CLAUDE.md` says what happens to one that does not.
 
@@ -60,7 +61,7 @@ measures a fix on every example, pattern and stress document; method: skill `com
   (grammar, and which names an expression reads where), `lumilangwalk.js` (the
   document walk) and `lumilangnames.js` with `@lumilang/lsp`.
 - `lumilangexpand.js` (in the lumilangcheck package) — writes a document's components out per instance, the
-  oracle for what `panel/main/lumilang_scope.inc` builds from a definition;
+  oracle for what `lumilang/engine/lumilang_scope.inc` builds from a definition;
   lumilangcheck checks the written-out document and places each finding on its
   source (`panel/test/test_lumilang_expand.py` holds the two equal, UI-58).
 - `lumilanglib resolve <doc> --lib lib` (FMT-5) inlines a document's `use` from `lib/`; the Python renderers and
@@ -77,7 +78,7 @@ measures a fix on every example, pattern and stress document; method: skill `com
   LVGL's cmaps (`LVGL_DIR`, seeded in every tinylab) and fails closed
   without them. CI runs it in `os-e2e`.
 - `theme.py` — the host half of the UI-11 colour derivation, byte-for-byte
-  equal to `panel/main/theme/`: two implementations on purpose, shared
+  equal to `lumilang/engine/theme/`: two implementations on purpose, shared
   numbers and shared test, no shared code.
 - `theme_js.py check` — lumilang-tools' `@lumilang/theme` (the derivation in JavaScript, UI-46)
   carries this theme.json and a fixture of theme.py's answers; `write` regenerates both into the submodule.
@@ -147,7 +148,7 @@ One meaning each, here, in the docs and in the MCP guide (full text:
 `test_lumilang.py` keeps schema, renderer reads and manifest from drifting
 apart (UI-7).
 
-**A change touching `panel/main/lumilang_*.inc` or `lumilang_internal.h` needs
+**A change touching `lumilang/engine/lumilang_*.inc` or `lumilang_internal.h` needs
 `panel/CLAUDE.md`'s own `## Verifying` too** — `test_lumilang_algo.py` builds
 `lumilang.c` against `panel/test/lvmock/`'s faked LVGL, a distinct tier from
 every check above; a new LVGL call the renderer makes needs its `lvmock`

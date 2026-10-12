@@ -94,7 +94,7 @@
 #include <stddef.h>
 #include <stdbool.h>
 #include <stdint.h>
-#include "generated/lumilang_ids.h"
+#include "lumilang_ids.h"   /* lumilang/engine/generated: the format's key and value ids */
 
 typedef enum {
     LUMIN_NONE = 0,   /* the index-0 sentinel; never a real value */

@@ -26,7 +26,7 @@ const POINTS_PARITY = [["8vw", "(8*vw)", 3], ["20vh", "(20*vh)", 3], ["10mm", "(
   ["-5mm", "-(5*mm)", 4], ["50 % 3", "50 % 3", 3]];
 
 function testExpr() {
-  const h = fs.readFileSync(`${ROOT}/panel/main/lumilang_expr.h`, "utf8");
+  const h = fs.readFileSync(`${ROOT}/lumilang/engine/lumilang_expr.h`, "utf8");
   for (const [c, js] of [["LUMIEXPR_MAX_INSTR", EXPR_MAX_NODES], ["LUMIEXPR_MAX_NAMES", EXPR_MAX_NAMES], ["LUMIEXPR_MAX_DEPTH", EXPR_MAX_DEPTH]]) {
     const v = Number(h.match(new RegExp(`#define ${c}\\s+(\\d+)`))[1]);
     if (v !== js) fail(`${c}=${v} (lumilang_expr.h) and lumiexpr.js says ${js}`);
@@ -69,7 +69,7 @@ function testExpr() {
     if (!hKinds(name, true).has("schema")) fail(`'${name}' stays refused inside a repeat`);
   }
   // lumilang_expr.inc's LUMIEXPR_FUNCS rows, name and arity, are this table. @req UI-42
-  const inc = fs.readFileSync(`${ROOT}/panel/main/lumilang_expr.inc`, "utf8");
+  const inc = fs.readFileSync(`${ROOT}/lumilang/engine/lumilang_expr.inc`, "utf8");
   const cFuncs = Object.fromEntries([...inc.matchAll(/\{\s*"(\w+)",\s*LUMIEXPR_OP_\w+,\s*(\d+)\s*\}/g)].map((m) => [m[1], Number(m[2])]));
   if (JSON.stringify(cFuncs) !== JSON.stringify(EXPR_FUNCS)) fail(`LUMIEXPR_FUNCS ${JSON.stringify(cFuncs)} (lumilang_expr.inc) and EXPR_FUNCS ${JSON.stringify(EXPR_FUNCS)} differ`);
   for (const [name, arity] of Object.entries(EXPR_FUNCS)) {

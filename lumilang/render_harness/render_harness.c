@@ -10,8 +10,8 @@
  * `cc` compile_all()/link() against a freshly composed plugin set, because it
  * is built to test real plugin C code with real event handling. This tool
  * has no plugin, no lifecycle, no `hostplug.h`, no capability fakes and no
- * event handling - it only ever calls luminode_parse() (inside lumilang_render())
- * -> lumilang_render() -> screenshot -> PNG, and it is compiled and linked
+ * event handling - it only ever calls luminode_parse() (inside lumilang_load())
+ * -> lumilang_load() -> screenshot -> PNG, and it is compiled and linked
  * exactly ONCE, by lumilang/render_harness/build.py. Every later invocation, in
  * either mode below, only changes the input data (the document, the assets
  * directory, the geometry) and never triggers a rebuild.
@@ -90,7 +90,7 @@
  * "logo.png"}` - which is already a legal `id` today: lumilang.schema.json's
  * `name` pattern (`^[a-z][a-z0-9_.]{0,31}$`) already permits dots and never
  * permits `/`, so there is no path-traversal surface to close. After
- * lumilang_render() lays the document out, overlay_images() below walks the
+ * lumilang_load() lays the document out, overlay_images() below walks the
  * built tree exactly the way host_render.c's own find_by_id() already does
  * for `--scroll`, and for every node whose id names a file that exists in
  * `--assets`/`?assets=`, decodes it and drops a real LVGL image object in as
@@ -133,7 +133,10 @@
 
 #include "esp_timer.h"
 
+#include "esp_err.h"
 #include "lumilang.h"
+#include "lumilang_debug.h"
+#include "lumilang_icons.h"
 #include "lumilang_dump.h"
 #include "png_write.h"
 #include "fb_format.h"
@@ -236,7 +239,7 @@ static int64_t s_step_ms;
 static int s_n_images;
 
 /* Called at the START of the next render, not the end of this one - see
- * render_document()'s call site for why. lumilang_render() legitimately skips
+ * render_document()'s call site for why. lumilang_load() legitimately skips
  * rebuilding when asked for the same document, state and geometry twice in
  * a row (its own doc_same/state_same fast path), and on that path the
  * screen this function attached last render's image widgets to is still
@@ -247,7 +250,7 @@ static int s_n_images;
  * determinism this tool exists to have none of a version of. Deleting the
  * widget (when it is still attached - always true here, since nothing
  * between one render_document() call and the next can have destroyed it
- * except a *later* call, which has not happened yet) before lumilang_render()
+ * except a *later* call, which has not happened yet) before lumilang_load()
  * runs again removes the stale overlay whether or not the tree underneath
  * it gets rebuilt. */
 static void clear_images(void)
@@ -607,7 +610,7 @@ static int64_t touch_all(int64_t now)
 static esp_err_t render_step(const char *doc_json, int i, lumilang_report_t *rep, int64_t *now)
 {
     *now = pump_ms(*now, (i + 1) * s_step_ms);
-    return lumilang_render(doc_json, s_state_step[i], rep);
+    return lumilang_load(doc_json, s_state_step[i], rep);
 }
 
 /* One document, one PNG, deterministically: called by both modes so a proof
@@ -632,11 +635,11 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
 
     lumilang_report_t rep;
     int64_t now = 0;
-    esp_err_t err = lumilang_render(doc_json, s_state_json, &rep);
+    esp_err_t err = lumilang_load(doc_json, s_state_json, &rep);
     for (int i = 0; err == ESP_OK && i < s_n_state_steps; i++)
         err = render_step(doc_json, i, &rep, &now);
     if (err != ESP_OK) {
-        fprintf(stderr, "render_harness: lumilang_render: %s\n", esp_err_to_name(err));
+        fprintf(stderr, "render_harness: lumilang_load: %s\n", esp_err_to_name(err));
         return false;
     }
 
@@ -1092,7 +1095,7 @@ static int run_cycle(int n, const char *docs, const char *size, int dpi, const c
     for (int c = 1; c <= n; c++) {
         lumilang_report_t rep;
         for (int i = 0; i < k; i++) {
-            esp_err_t err = lumilang_render(text[i], NULL, &rep);
+            esp_err_t err = lumilang_load(text[i], NULL, &rep);
             char stage[16];
             snprintf(stage, sizeof(stage), err == ESP_OK ? "doc%d" : "doc%d-%s", i, esp_err_to_name(err));
             mem_line(c, stage);

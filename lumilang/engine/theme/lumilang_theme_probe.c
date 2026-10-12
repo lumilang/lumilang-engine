@@ -16,7 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "theme/lumilang_theme.h"
+#include "lumilang_theme.h"
 
 int main(int argc, char **argv)
 {

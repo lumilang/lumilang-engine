@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-PANEL = HERE.parent / "panel" / "main"
+PANEL = HERE / "engine"
 sys.path.insert(0, str(HERE))
 import route as R  # noqa: E402
 
@@ -27,7 +27,7 @@ BOUNDS = (0, 0, 320, 260)
 def build(tmp):
     exe = Path(tmp) / "route_probe"
     cc = shutil.which("cc") or shutil.which("gcc") or "cc"
-    cmd = [cc, "-std=c99", "-O1", "-Wall", "-Wextra", "-Werror", "-I", str(PANEL),
+    cmd = [cc, "-std=c99", "-O1", "-Wall", "-Wextra", "-Werror", "-I", str(PANEL), "-I", str(PANEL.parent / "include"),
            str(PANEL / "theme" / "lumilang_route.c"),
            str(PANEL / "theme" / "lumilang_route_probe.c"), "-o", str(exe)]
     r = subprocess.run(cmd, capture_output=True, text=True)

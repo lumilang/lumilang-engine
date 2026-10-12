@@ -22,7 +22,7 @@ static bool     s_g_stale, s_g_moved; /* the values tree is behind; a wanted val
 static luminode_doc_t *s_g_doc;
 static void   (*s_g_want_cb)(void);
 static uint64_t s_g_noted;            /* the document whose missing keys were last logged */
-static int      s_g_patches;          /* lumilang_global_debug() */
+static int      s_g_patches;          /* lumilang_values_debug() */
 
 _Static_assert(LUMILANG_GLOBAL_MAX <= 16, "s_g_want is one bit per slot");
 
@@ -146,19 +146,29 @@ static bool global_store(const char *key, uint8_t kind, double num, const char *
     return true;
 }
 
-bool lumilang_global_set_num(const char *key, double v) { return global_store(key, G_NUM, v, NULL); }
-bool lumilang_global_set_str(const char *key, const char *s) { return s ? global_store(key, G_STR, 0, s) : false; }
-bool lumilang_global_clear(const char *key) { return global_store(key, G_UNSET, 0, NULL); }
+bool lumilang_value_set_number(const char *key, double v) { return global_store(key, G_NUM, v, NULL); }
+bool lumilang_value_set_string(const char *key, const char *s) { return s ? global_store(key, G_STR, 0, s) : false; }
+bool lumilang_value_clear(const char *key) { return global_store(key, G_UNSET, 0, NULL); }
 
-bool lumilang_global_wanted(const char *key)
+/* @cost O(LUMILANG_GLOBAL_MAX) per call; bounded: 12 slots */
+bool lumilang_value_get(const char *key, double *number, const char **text)
+{
+    const global_t *g = key ? global_slot(key, (unsigned) strlen(key)) : NULL;
+    if (!g || g->kind == G_UNSET) return false;
+    if (number) *number = g->kind == G_NUM ? g->v.num : 0;
+    if (text) *text = g->kind == G_STR ? g->v.str : NULL;
+    return true;
+}
+
+bool lumilang_value_wanted(const char *key)
 {
     global_t *g = key ? global_slot(key, (unsigned) strlen(key)) : NULL;
     return g && (s_g_want & (1u << (g - s_global)));
 }
 
-void lumilang_global_on_want(void (*cb)(void)) { s_g_want_cb = cb; }
+void lumilang_values_on_want(void (*cb)(void)) { s_g_want_cb = cb; }
 
-int lumilang_global_apply(void)
+int lumilang_values_apply(void)
 {
     if (!s_g_moved) return 0;
     s_g_moved = false;
@@ -176,7 +186,7 @@ int lumilang_global_apply(void)
     return 2;
 }
 
-int lumilang_global_set_json(const char *json)
+int lumilang_values_set_json(const char *json)
 {
     luminode_doc_t *d = json ? luminode_parse(json, strlen(json), NULL) : NULL;
     lumiv_t root = d ? lumiv_of(d, luminode_root(d)) : lumiv_none();
@@ -191,15 +201,15 @@ int lumilang_global_set_json(const char *json)
         char key[2 * LUMIEXPR_NAME_LEN], str[2 * LUMILANG_GLOBAL_STR];   /* room to be refused by name */
         snprintf(key, sizeof key, "%.*s", (int) kl, k ? k : "");
         snprintf(str, sizeof str, "%.*s", (int) sl, sp ? sp : "");
-        n += lumiv_is_num(m) ? lumilang_global_set_num(key, lumiv_dbl(m))
-           : lumiv_is_bool(m) ? lumilang_global_set_num(key, lumiv_is_true(m))
-           : sp ? lumilang_global_set_str(key, str) : lumilang_global_clear(key);
+        n += lumiv_is_num(m) ? lumilang_value_set_number(key, lumiv_dbl(m))
+           : lumiv_is_bool(m) ? lumilang_value_set_number(key, lumiv_is_true(m))
+           : sp ? lumilang_value_set_string(key, str) : lumilang_value_clear(key);
     }
     luminode_free(d);
     return n;
 }
 
-int lumilang_global_debug(int *n_keys)
+int lumilang_values_debug(int *n_keys)
 {
     *n_keys = s_n_global;
     return s_g_patches;

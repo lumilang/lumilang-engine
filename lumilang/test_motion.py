@@ -15,7 +15,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SCHEMA = json.loads((HERE.parent / "lumilang-tools/packages/lumilangcheck/lumilang.schema.json").read_text())
-PANEL = HERE.parent / "panel" / "main"
+PANEL = HERE / "engine"
 sys.path.insert(0, str(HERE))
 import motion as M  # noqa: E402
 
@@ -23,7 +23,7 @@ import motion as M  # noqa: E402
 def build(tmp):
     exe = Path(tmp) / "motion_probe"
     cc = shutil.which("cc") or shutil.which("gcc") or "cc"
-    cmd = [cc, "-std=c99", "-O1", "-Wall", "-Wextra", "-Werror", "-I", str(PANEL),
+    cmd = [cc, "-std=c99", "-O1", "-Wall", "-Wextra", "-Werror", "-I", str(PANEL), "-I", str(PANEL.parent / "include"),
            str(PANEL / "theme" / "lumilang_motion.c"),
            str(PANEL / "theme" / "lumilang_motion_probe.c"), "-o", str(exe)]
     r = subprocess.run(cmd, capture_output=True, text=True)
@@ -45,7 +45,7 @@ class TestGeneratedHeaderIsCurrent(unittest.TestCase):
             out = Path(tmp) / "h.h"
             M.header(str(out))
             self.assertEqual(cur, out.read_text(),
-                             "panel/main/theme/lumilang_motion_data.h is stale; "
+                             "lumilang/engine/theme/lumilang_motion_data.h is stale; "
                              "run: python3 lumilang/motion.py header")
 
 

@@ -3,7 +3,10 @@
 #include "lumilang_dump.h"
 
 #include "lumilang.h"
-#include "theme/lumilang_theme.h"
+#include "lumilang_colors.h"
+#include "lumilang_debug.h"
+#include "lumilang_input.h"
+#include "lumilang_theme.h"
 
 #include <stdio.h>
 #include <string.h>

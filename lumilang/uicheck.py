@@ -537,7 +537,7 @@ class Panel:
 #
 # The figure comes from the renderer half of UI-15 (issue #52), which is what
 # can time a realisation; until it lands this is a stated starting point and
-# not a justified one. `panel/main/lumilang.c` must define
+# not a justified one. `lumilang/engine/lumilang.c` must define
 # LUMILANG_LAZY_MARGIN_ROWS to the same number, and `lumilang.schema.json`'s default
 # for `each.margin` is asserted equal to it in `test_uicheck.py` so the two
 # copies cannot drift.  @req UI-15

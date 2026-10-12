@@ -100,7 +100,7 @@ const char *lumilang_theme_error(void);
  * LUMILANG_THEME_DISPLAY / LUMILANG_THEME_PALETTE from the environment if they are
  * set. On the panel getenv() returns NULL for all four and this is exactly the
  * default; in the host harness it is how a render says which theme it wants.
- * One code path, no #ifdef HOST - see PLG-30. Idempotent. */
+ * One code path, no host conditional - see PLG-30. Idempotent. */
 void lumilang_theme_init(void);
 
 const lumilang_theme_cfg_t *lumilang_theme_cfg(void);

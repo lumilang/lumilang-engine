@@ -6,7 +6,7 @@
 
 A route names two elements (and optionally a side of each: n e s w); the
 router turns the elements' rectangles into a polyline. Everything here is
-integer pixel arithmetic, on purpose: panel/main/theme/lumilang_route.c is the
+integer pixel arithmetic, on purpose: lumilang/engine/theme/lumilang_route.c is the
 same derivation in C and lumilang/test_route.py holds the two to identical
 output for every case. Prior art, adopted rather than reinvented: Graphviz's
 compass ports (the vocabulary), ELK's orthogonal router and edge spacing,
@@ -31,7 +31,7 @@ MAX_ROUTES = DATA["max_routes"]
 
 # How far a curve's own flattening may miss the true Bezier, as a percentage
 # of the resolved stroke/flow width - never a pixel constant. The same
-# number and the same rationale as panel/main/lumilang_style.inc's
+# number and the same rationale as lumilang/engine/lumilang_style.inc's
 # LUMILANG_ROUTE_SIMPLIFY_PCT (research/lvgl-polyline.md): 10%, not 25%, holds
 # the worst corner-cut sub-pixel for nine tenths of the point-count saving.
 LUMILANG_ROUTE_SIMPLIFY_PCT = 10
@@ -139,7 +139,7 @@ def ortho_channel(pts, s0):
 def _flatness_d_sq(chord0, chord1, p):
     """(perpendicular distance from p to the chord0-chord1 line, times 16)
     squared - route_simplify()'s own Douglas-Peucker distance test
-    (panel/main/lumilang_style.inc), reused as-is so both the C twin's
+    (lumilang/engine/lumilang_style.inc), reused as-is so both the C twin's
     Douglas-Peucker pass and this adaptive builder read one convention."""
     dx, dy = chord1[0] - chord0[0], chord1[1] - chord0[1]
     len_sq = dx * dx + dy * dy
@@ -370,7 +370,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check")
     s = sub.add_parser("header")
-    s.add_argument("out", nargs="?", default=str(HERE.parent / "panel" / "main" / "theme" / "lumilang_route_data.h"))
+    s.add_argument("out", nargs="?", default=str(HERE.parent / "lumilang" / "engine" / "theme" / "lumilang_route_data.h"))
     a = ap.parse_args(argv)
     if a.cmd == "check":
         return report("route", check())

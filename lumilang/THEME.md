@@ -6,7 +6,7 @@ This is the design language display-fleet's panel implements behind its
 contract - what its twenty colour tokens mean and how it derives them. Another
 firmware may publish other tokens; a document written against this one is
 checked with `lumilangcheck` and renders with these. The numbers are
-`theme.json`, derived by `theme.py` on a host, `panel/main/theme/` on the
+`theme.json`, derived by `theme.py` on a host, `lumilang/engine/theme/` on the
 panel and lumilang-tools' `@lumilang/theme` in a browser; `python3 lumilang/theme_contract.py check` holds the firmware to the
 contract.
 
@@ -21,7 +21,7 @@ what a thing is (UI-45, UI-62).
 
 **The device derives tokens rather than looking them up.** One seed colour
 becomes all twenty in OKLCH, gamut mapped into sRGB by shrinking chroma,
-never lightness — `panel/main/theme/lumilang_theme.c` on the device,
+never lightness — `lumilang/engine/theme/lumilang_theme.c` on the device,
 `lumilang/theme.py` on a host, `lumilang/test_theme.py` holds them to the same
 bytes. The derivation happens **on the panel's lattice**: each token's floors
 are evaluated on the *representable* value, walking lightness a fixed count

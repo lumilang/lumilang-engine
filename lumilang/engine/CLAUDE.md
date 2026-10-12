@@ -1,4 +1,4 @@
-# panel/main — the lumilang renderer's files
+# lumilang/engine — the lumilang renderer's files
 
 Each line: what the file owns; after "not", what it must not. A file that
 carries several scopes is written as it is, one line per scope, marked
@@ -48,7 +48,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
   - the patch pass: a state change walked into widgets (`patch_*`, `fast_patch`)
   - retheme (`recolour_*`)
   - test-only `lumilang_*_debug` counters
-- `lumilang.h` — the public surface of the renderer and nothing internal; not a declaration only `lumilang.c` needs.
+- `../include/lumilang.h` — the public surface of the renderer and nothing internal; not a declaration only `lumilang.c` needs.
 - `lumilang_internal.h` — types shared by the parts (`lumiv_t`, `ctx_t`, patch-entry and scope types, `LUMILOG`) and the checked allocator they all use (`lumilang_malloc`); not public API.
 - `generated/lumilang_tables.h` — generated key/class tables; not edited by hand (`tools/lumilanggen.py`).
 - `lumilang_scope.inc` — component scopes: building an instance from its definition and reading a name through its scope; not a widget.
@@ -119,24 +119,24 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 - `lumilang_hit_math.h` — a hit shape's integer arithmetic (convexity, point in a union), LVGL-free; not the document's syntax.
 - `lumilang_expr.h` — the expression evaluator's public API and ownership rule; not its opcodes.
 - `lumilang_math.h` — trig, atan2 and roots in float and double, LVGL-free, one copy for every caller; not a memo or the theme's colour maths.
-- `lumilang_imath.h` — integer maths (square root) for units that take no float; nothing with floating point.
-- `lumilang_icons.h` — the icon store a firmware sets: get, streamed put, release, hint, reclaim; not an icon.
+- `../include/lumilang_imath.h` — integer maths (square root) for units that take no float; nothing with floating point.
+- `../include/lumilang_icons.h` — the icon store a firmware sets: get, streamed put, release, hint, reclaim; not an icon.
 - `lumilang_dump.c` — the widget tree as one JSON line per widget; not rendering.
-- `lumilang_dump.h` — the dump's interface; not widget reads of its own.
+- `../include/lumilang_dump.h` — the dump's interface; not widget reads of its own.
 - `lumilang_caps.h` — generated capability list (`tools/lumilangcaps.py`); not edited by hand.
 - `lumilang_msgs.h` — generated log-message table (`tools/lumilanglog.py`); not edited by hand.
-- `luminode.h` — the flat node array, string pool and stream-parser API; not rendering.
+- `../include/luminode.h` — the flat node array, string pool and stream-parser API; not rendering.
 - `luminode.c` — lwjson's stream to node array, with the limits lwjson lacks (SEC-7); not the renderer's meaning of a node.
 - `luminode_merge.c` — a document written back as JSON and two merged; not parsing, linked only where `plug_doc.c` is.
 - `luminode_depth_probe.c` — a host test main over the parser's depth counter; not shipped.
 - `generated/lumilang_ids.h` — generated key and value ids (`tools/lumilanggen.py`); not edited by hand.
 - `generated/lumilang_value.c` — generated value lookup; not edited by hand.
 - `generated/lumilang_words.c` — generated word tables; not edited by hand.
-- `theme/lumilang_theme.h` — the token model's interface and its reason; not LVGL.
+- `../include/lumilang_theme.h` — the token model's interface and its reason; not LVGL.
 - `theme/lumilang_theme.c` — token to colour derivation for a display class; not fonts or motion.
 - `theme/lumilang_theme_data.h` — generated numbers behind the tokens (`lumilang/theme.py header`); not edited by hand.
 - `theme/lumilang_theme_probe.c` — host test main over `lumilang_theme.c`; not shipped.
-- `theme/lumilang_fonts.h` — the faces this build carries and the six roles; not glyph data.
+- `../include/lumilang_fonts.h` — the faces this build carries and the six roles; not glyph data.
 - `theme/lumilang_fonts.c` — generated face tables each with a fallback; not role choice.
 - `theme/lumilang_motion.h` — the motion model: timing and curve by role and class, no LVGL; not an animation.
 - `theme/lumilang_motion.c` — motion derivation over the data table; not LVGL animation.
