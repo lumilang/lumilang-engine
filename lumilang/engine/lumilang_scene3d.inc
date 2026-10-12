@@ -20,8 +20,10 @@
 #define S3_RAMPS 16              /* distinct shade ramps a scene names; past it an item draws flat (F118) */
 #define S3_STEPS 8               /* colours a ramp holds, `name0`..`name7`; `levels` holds one fewer */
 #define S3_PTS 16                /* a face's, a line's or a profile's points */
-#define S3_RUN 32                /* solids and boxes ordered by separating planes at once; a longer run in overlapping windows */
+#define S3_RUN 32                /* solids, faces and boxes ordered by separating planes at once; a longer run in overlapping windows */
 #define S3_STRIDE (S3_RUN / 2)   /* a long run's windows start this far apart, so each pair near in depth shares one */
+#define S3_DEEP 32               /* a long run's items deeper than a stride of it, placed against all of it after the windows */
+#define S3_APART 2               /* s3_sep: two planes between a pair disagree, so it cannot overlap on screen */
 /* Items, corners and faces a scene holds, past one it is not drawn (F117): corners and faces follow the group's own cap on
  * children (LUMILANG_SHAPES_MAX), an extrusion being at most 2 x S3_PTS corners and S3_PTS + 2 faces. */
 #define S3_ITEMS_MAX 4096
@@ -32,7 +34,7 @@
 enum { S3_SOLID, S3_FACE, S3_LINE, S3_BILL, S3_CAST };
 enum { S3T_NONE, S3T_BOX, S3T_PRISM, S3T_EXTRUDE, S3T_FACE, S3T_LINE, S3T_BILL };
 
-enum { S3F_OPEN = 1, S3F_VIS = 2 };
+enum { S3F_OPEN = 1, S3F_VIS = 2, S3F_UNDER = 4 };   /* UNDER: a decal covers all of it, so it is not filled */
 
 typedef struct { int16_t x, y; } s3_pt_t;
 
@@ -41,9 +43,13 @@ typedef struct {
     uint16_t i0;
     uint8_t n, flags;
     lv_color_t col;            /* a ramp's face: its shade now */
+    uint8_t tee;               /* a box face's edges other solids' faces in its plane cover in a T (s3_tee_edges) */
     int16_t nx, ny, nz;        /* Q14 */
     uint32_t snap;             /* edges a later polygon of this update shares (UI-93's seam rule) */
 } s3_face_t;
+
+/* A face this update fills: seen, and not wholly under a decal. */
+static inline bool s3_filled(const s3_face_t *f) { return (f->flags & (S3F_VIS | S3F_UNDER)) == S3F_VIS; }
 
 /* A coordinate of a decal's point that reads state: re-read on every update that moves a key. */
 typedef struct { uint16_t v, node; uint8_t axis; } s3_dyn_t;
@@ -58,12 +64,14 @@ typedef struct {
     bool dyn_pts : 1;              /* a point reads state: its bounds, centre and normal follow it */
     bool lead : 1, left : 1, pub : 1, pub_ok : 1;   /* a lead; its anchor projects left of the camera; that side published */
     bool flow : 1;                 /* dots ride it (`motion: {kind: flow}`) */
+    bool decals_inside : 1;        /* its decals are fixed faces within its world box: they draw nowhere it does not */
     uint8_t km;                    /* the keys its hidden, class and points read (SHAPES_KEY_*), 0xFF unknown */
     lv_color_t col;                /* flat fill or stroke */
     int16_t width;                 /* a line's stroke, px */
     int16_t cx, cy, cz;            /* centroid, for the sort */
     int16_t lo[3], hi[3];          /* its corners' world box, for the sort's separating planes */
     int32_t depth;
+    s3_pt_t screen_lo, screen_hi;  /* the pixels it and its decals may cover this update, a top-level item's, for the sort */
     uint32_t sig;                  /* what it painted last: faces drawn, steps, colour */
     lv_area_t drawn;               /* x2 < x1: nothing */
     uint16_t bill;                 /* a box's entry in g->bill, S3_NONE otherwise */
@@ -99,12 +107,13 @@ typedef struct s3_s {
     s3_flow_t *flow;
     uint16_t n_flow;
     s3_ramp_t ramp[S3_RAMPS];
-    uint8_t n_ramp, n_flat, cam_km;
+    uint8_t n_ramp, n_flat, cam_km, view_km;   /* the keys the angle, and pitch, scale and at, read */
     struct { const char *name; uint8_t len; } flat[S3_RAMPS * 2];   /* names known to be no ramp */
     /* the camera */
-    lumiv_t angle;                    /* its binding, or a number */
+    lumiv_t cam, angle;               /* the camera node; its angle, a binding or a number */
     int32_t turn;                  /* last angle, 1/4096 degree; INT32_MIN before the first */
-    int32_t sp, cp;                /* pitch sin/cos, Q15 */
+    int32_t pitch, sp, cp;         /* last pitch, 1/4096 degree, and its sin/cos, Q15 */
+    int32_t shift[3];              /* `position`: every item moved by it, 1/256 unit (a floor raised) */
     int32_t lu, ld, lz;            /* toward the light, Q14 */
     int32_t su, sd;                /* a shadow's offset per unit of height, 1/256 */
     int32_t lv[S3_STEPS - 1];
@@ -349,16 +358,24 @@ static void s3_count(lumiv_t k, unsigned n[S3N_ALL])
     LUMIV_FOREACH(d, lumiv_get(k, LUMIK_CHILDREN)) s3_count(d, n);
 }
 
-/* A world coordinate: a number, or a binding read now (and again each update, through g->dyn). */
+/* A number, a binding or an expression, read now; `missing` when `v` is absent, 0 when it reads no number. */
 /* @cost O(instr) per call; instr <= 64, as expr_binding_eval */
-static float s3_coord(ctx_t *c, lumiv_t v, bool *dyn)
+static double s3_number(ctx_t *c, lumiv_t v, double missing)
 {
-    if (lumiv_is_num(v)) return (float) lumiv_dbl(v);
     double n = 0;
-    *dyn = true;
+    if (!lumiv_ok(v)) return missing;
+    if (lumiv_is_num(v)) return lumiv_dbl(v);
     if (lumiv_is_expr_binding(v)) expr_binding_eval(c, v, 0, 0, &n, NULL);
     else if (lumiv_is_num(bound(c, v))) n = lumiv_dbl(bound(c, v));
-    return (float) n;
+    return n > -1e6 && n < 1e6 ? n : 0;   /* NaN or past any scene: 0 */
+}
+
+/* A world coordinate: a number, or a binding read now (and again each update, through g->dyn). */
+/* @cost O(instr) per call; as s3_number */
+static float s3_coord(ctx_t *c, lumiv_t v, bool *dyn)
+{
+    *dyn |= !lumiv_is_num(v);
+    return (float) s3_number(c, v, 0);
 }
 
 /* @cost O(1) per call; bounded: three members */
@@ -643,7 +660,37 @@ static void s3_bounds(s3_t *g, uint16_t k, bool centre)
     it->cz = (int16_t) ((it->lo[2] + it->hi[2]) / 2);
 }
 
-/* @cost O(kids x pts) per child; kids <= 64, pts <= 32 */
+/* Whether decal `d` is face `f`'s own outline: as many corners, each on one of the face's. */
+/* @cost O(pts^2) per decal; pts <= 16 */
+static bool s3_decal_is_face(const s3_t *g, const s3_item_t *d, const s3_face_t *f)
+{
+    if (d->kind != S3_FACE || d->dyn_pts || d->nv != f->n) return false;
+    for (uint16_t corner = d->v0; corner < d->v0 + d->nv; corner++) {
+        bool on = false;
+        for (uint8_t i = 0; i < f->n && !on; i++) {
+            const int16_t *w = g->wv[g->idx[f->i0 + i]];
+            on = LV_ABS(w[0] - g->wv[corner][0]) <= S3_TOUCH && LV_ABS(w[1] - g->wv[corner][1]) <= S3_TOUCH &&
+                 LV_ABS(w[2] - g->wv[corner][2]) <= S3_TOUCH;
+        }
+        if (!on) return false;
+    }
+    return true;
+}
+
+/* A solid's face a decal covers whole is not filled: under the decal's soft edge it would show as a fringe of its own
+ * colour where the face round it should. */
+/* @cost O(kids x pts^2) per solid; kids <= 64, pts <= 16 */
+static void s3_cover_faces(s3_t *g, uint16_t self)
+{
+    s3_item_t *it = &g->item[self];
+    if (it->kind != S3_SOLID) return;
+    for (uint16_t decal = (uint16_t) (self + 1); decal <= self + it->kids; decal = (uint16_t) (decal + 1 + g->item[decal].kids)) {
+        const s3_item_t *d = &g->item[decal];
+        if (d->on >= 0 && d->on < it->nf && s3_decal_is_face(g, d, &g->face[it->f0 + d->on])) g->face[it->f0 + d->on].flags |= S3F_UNDER;
+    }
+}
+
+/* @cost O(kids x pts x pts) per child; kids <= 64, pts <= 32: a decal is matched corner by corner to the face it names */
 static void s3_child(s3_t *g, ctx_t *c, lumiv_t k, uint16_t parent)
 {
     int t = s3_type(k);
@@ -676,17 +723,111 @@ static void s3_child(s3_t *g, ctx_t *c, lumiv_t k, uint16_t parent)
     LUMIV_FOREACH(d, lumiv_get(k, LUMIK_CHILDREN)) s3_child(g, c, d, self);
     g->item[self].kids = (uint16_t) (g->n_item - self - 1);
     s3_bounds(g, self, false);
+    bool inside = true;
+    for (uint16_t decal = (uint16_t) (self + 1); decal <= self + g->item[self].kids && inside; decal++) {
+        const s3_item_t *d = &g->item[decal];
+        inside = d->kind == S3_FACE && !d->dyn_pts;
+        for (int axis = 0; axis < 3 && inside; axis++)
+            inside = d->lo[axis] >= g->item[self].lo[axis] - S3_TOUCH && d->hi[axis] <= g->item[self].hi[axis] + S3_TOUCH;
+    }
+    g->item[self].decals_inside = inside;
+    s3_cover_faces(g, self);
 }
 
-/* The camera's fixed parts: pitch, light, levels, the shadow's direction. */
-/* @cost O(levels) per build; levels <= 7 */
-static void s3_camera(s3_t *g, lumiv_t cam)
+/* Whether item `it` is an untapered cuboid that always shows: every corner on its world box's, no `hidden`. */
+/* @cost O(1) per item; bounded: 8 corners by 3 axes */
+static bool s3_is_block(const s3_t *g, const s3_item_t *it)
 {
+    if (it->kind != S3_SOLID || it->nv != 8 || it->nf != 5 || it->hidden || it->dyn_hidden) return false;
+    for (uint16_t corner = it->v0; corner < it->v0 + 8; corner++)
+        for (int axis = 0; axis < 3; axis++)
+            if (g->wv[corner][axis] != it->lo[axis] && g->wv[corner][axis] != it->hi[axis]) return false;
+    return true;
+}
+
+#define S3_COVERERS 32   /* blocks one face may be found covered by; past it the face is drawn */
+
+/* Whether rectangle `r` overlaps one of the first `count` of `rect` by more than S3_TOUCH both ways. */
+/* @cost O(count) per rectangle; count < S3_COVERERS */
+static bool s3_rect_overlaps(int16_t rect[][4], uint8_t count, const int16_t *r)
+{
+    for (uint8_t k = 0; k < count; k++)
+        if (r[0] < rect[k][1] - S3_TOUCH && rect[k][0] < r[1] - S3_TOUCH && r[2] < rect[k][3] - S3_TOUCH && rect[k][2] < r[3] - S3_TOUCH)
+            return true;
+    return false;
+}
+
+/* Whether block `self`'s side on `axis` (`upper`: its high side) lies wholly against other blocks: inside their union,
+ * where it never shows, yet its edge would show as a seam of its own colour where the solids meet. The blocks against
+ * it, clipped to it, must not overlap one another (then their areas sum to its own), else it is drawn. */
+/* @cost O(blocks + S3_COVERERS^2) per face; blocks <= 1024 */
+static bool s3_side_covered(const s3_t *g, uint16_t self, int axis, bool upper)
+{
+    const s3_item_t *a = &g->item[self];
+    int across = (axis + 1) % 3, along = (axis + 2) % 3;
+    int16_t plane = upper ? a->hi[axis] : a->lo[axis], rect[S3_COVERERS][4];
+    int64_t covered = 0, area = (int64_t) (a->hi[across] - a->lo[across]) * (a->hi[along] - a->lo[along]);
+    uint8_t count = 0;
+    for (uint16_t o = 0; o < g->n_ord; o++) {
+        const s3_item_t *b = &g->item[g->ord[o]];
+        if (b == a || LV_ABS((upper ? b->lo[axis] : b->hi[axis]) - plane) > S3_TOUCH || !s3_is_block(g, b)) continue;
+        int16_t *r = rect[count];
+        r[0] = LV_MAX(b->lo[across], a->lo[across]); r[1] = LV_MIN(b->hi[across], a->hi[across]);
+        r[2] = LV_MAX(b->lo[along], a->lo[along]); r[3] = LV_MIN(b->hi[along], a->hi[along]);
+        if (r[1] - r[0] <= S3_TOUCH || r[3] - r[2] <= S3_TOUCH) continue;   /* beside it, or touching an edge */
+        if (s3_rect_overlaps(rect, count, r) || ++count == S3_COVERERS) return false;
+        covered += (int64_t) (r[1] - r[0]) * (r[3] - r[2]);
+    }
+    /* every gap a corner's rounding leaves is under S3_TOUCH wide: allow that much along the whole perimeter */
+    return count && covered + (int64_t) S3_TOUCH * 2 * ((a->hi[across] - a->lo[across]) + (a->hi[along] - a->lo[along])) >= area;
+}
+
+/* Every top-level block's sides that lie wholly against other blocks are open: two cuboids stacked or side by side
+ * draw as one solid, with no seam where they meet. */
+/* @cost O(blocks^2) per build; blocks <= 1024; bounded: five sides each, s3_side_covered per side */
+static void s3_inner_sides(s3_t *g)
+{
+    static const int8_t SIDE[5][2] = { { 1, 0 }, { 1, 1 }, { 0, 0 }, { 0, 1 }, { 2, 1 } };   /* a box face: axis, high side */
+    for (uint16_t o = 0; o < g->n_ord; o++) {
+        uint16_t k = g->ord[o];
+        if (!s3_is_block(g, &g->item[k])) continue;
+        for (int side = 0; side < 5; side++)
+            if (s3_side_covered(g, k, SIDE[side][0], SIDE[side][1])) g->face[g->item[k].f0 + side].flags |= S3F_OPEN;
+    }
+}
+
+/* The camera's pitch, scale, at and position, each a number or a binding read now; whether one changed. */
+/* @cost O(instr) per read; five reads, as s3_number */
+static bool s3_view(s3_t *g, ctx_t *c)
+{
+    int32_t pitch = s3_fix((float) s3_number(c, lumiv_get(g->cam, LUMIK_PITCH), 30), FX_STEPS);
+    bool changed = pitch != g->pitch;
+    g->pitch = pitch;
+    g->sp = s3_sin(pitch);
+    g->cp = s3_sin(pitch + 90 * FX_STEPS);
+    lumiv_t scale = lumiv_get(g->cam, LUMIK_SCALE), at = lumiv_get(g->cam, LUMIK_AT);
+    for (unsigned axis = 0; axis < 2; axis++) {
+        float s = (float) s3_number(c, lumiv_at(scale, axis), 0), a = (float) s3_number(c, lumiv_at(at, axis), 0);
+        changed |= s != g->scale[axis] || a != g->at[axis];
+        g->scale[axis] = s;
+        g->at[axis] = a;
+    }
+    lumiv_t shift = lumiv_get(g->cam, LUMIK_POSITION);
+    for (unsigned axis = 0; axis < 3; axis++) {
+        int32_t q = s3_q8((float) s3_number(c, lumiv_at(shift, axis), 0));
+        changed |= q != g->shift[axis];
+        g->shift[axis] = q;
+    }
+    return changed;
+}
+
+/* The camera's fixed parts: light, levels, the shadow's direction; its pitch, scale and at as they read now. */
+/* @cost O(levels) per build; levels <= 7 */
+static void s3_camera(s3_t *g, ctx_t *c, lumiv_t cam)
+{
+    g->cam = cam;
     g->angle = lumiv_get(cam, LUMIK_ANGLE);
-    float p = lumiv_ok(lumiv_get(cam, LUMIK_PITCH)) ? (float) lumiv_dbl(lumiv_get(cam, LUMIK_PITCH)) : 30;
-    int32_t pu = s3_fix(p, FX_STEPS);
-    g->sp = s3_sin(pu);
-    g->cp = s3_sin(pu + 90 * FX_STEPS);
+    s3_view(g, c);
     float l[3] = { -0.7f, 0.45f, 0.6f };
     if (lumiv_ok(lumiv_get(cam, LUMIK_LIGHT))) s3_xyz(lumiv_get(cam, LUMIK_LIGHT), l);
     float n = sqrtf(l[0] * l[0] + l[1] * l[1] + l[2] * l[2]);
@@ -698,11 +839,6 @@ static void s3_camera(s3_t *g, lumiv_t cam)
     g->su = l[2] > 0 ? s3_fix(-l[0] / l[2] * k, S3_ONE) : 0;
     g->sd = l[2] > 0 ? s3_fix(-l[1] / l[2] * k, S3_ONE) : 0;
     LUMIV_FOREACH(t, lumiv_get(cam, LUMIK_LEVELS)) if (g->nl < S3_STEPS - 1) g->lv[g->nl++] = s3_fix((float) lumiv_dbl(t), (float) (1 << 28));
-    lumiv_t sc = lumiv_get(cam, LUMIK_SCALE), at = lumiv_get(cam, LUMIK_AT);
-    for (int i = 0; i < 2; i++) {
-        g->scale[i] = (float) lumiv_dbl(lumiv_at(sc, (unsigned) i));
-        g->at[i] = (float) lumiv_dbl(lumiv_at(at, (unsigned) i));
-    }
     g->turn = INT32_MIN;
 }
 
@@ -714,19 +850,16 @@ static void s3_pub_arm(s3_t *g);   /* also ends the marker for tools that read d
 /* @cost O(instr) per update; instr <= 64, as expr_binding_eval */
 static S3_ONCE int32_t s3_turn(const s3_t *g, ctx_t *c)
 {
-    double a = 0;
-    if (lumiv_is_num(g->angle)) a = lumiv_dbl(g->angle);
-    else if (lumiv_is_expr_binding(g->angle)) expr_binding_eval(c, g->angle, 0, 0, &a, NULL);
-    else if (lumiv_ok(g->angle) && lumiv_is_num(bound(c, g->angle))) a = lumiv_dbl(bound(c, g->angle));
-    float f = (float) a;
-    if (!(f > -1e6f && f < 1e6f)) f = 0;
-    return s3_fix(fmodf(f, 360.0f), FX_STEPS);
+    return s3_fix(fmodf((float) s3_number(c, g->angle, 0), 360.0f), FX_STEPS);
 }
 
 /* Every vertex's pixel at turn (cs, sn); a shadow's moved along the light by its height. */
 /* @cost O(verts) per update; verts <= 4096; bounded: the inner loop walks one item's own vertices */
 static void s3_project(s3_t *g, int32_t cs, int32_t sn)
 {
+    const int32_t *w = g->shift;   /* the camera's `position`: one offset for the whole scene */
+    int32_t su = (w[0] * cs + w[1] * sn) >> 15, sd = (w[1] * cs - w[0] * sn) >> 15;
+    int32_t ox = g->ox + ((su * g->kx) >> S3_FX), oy = g->oy + ((sd * g->kd - w[2] * g->kz) >> S3_FX);
     for (uint16_t k = 0; k < g->n_item; k++) {
         const s3_item_t *it = &g->item[k];
         bool cast = it->kind == S3_CAST;
@@ -738,7 +871,7 @@ static void s3_project(s3_t *g, int32_t cs, int32_t sn)
                 d += (z * g->sd) >> S3_FX;
                 z = 0;
             }
-            int32_t px = g->ox + ((u * g->kx) >> S3_FX), py = g->oy + ((d * g->kd - z * g->kz) >> S3_FX);
+            int32_t px = ox + ((u * g->kx) >> S3_FX), py = oy + ((d * g->kd - z * g->kz) >> S3_FX);
             px = (px + S3_ONE / 2) >> S3_FX;
             py = (py + S3_ONE / 2) >> S3_FX;
             g->sv[i] = (s3_pt_t) { (int16_t) LV_MAX(INT16_MIN, LV_MIN(px, INT16_MAX)), (int16_t) LV_MAX(INT16_MIN, LV_MIN(py, INT16_MAX)) };   /* off any glass */
@@ -881,18 +1014,65 @@ static void s3_item_frame(s3_t *g, uint16_t k, bool parent_hidden, int32_t cs, i
     *sig = lumim_fnv_word(*sig, (uint32_t) lv_color_to_u16(it->col) ^ (uint32_t) it->ramp << 16 ^ (uint32_t) it->width << 24);
 }
 
-/* 1 when `a` draws before `b`, -1 after, 0 undecided: a plane between their world boxes, square to the axis the
- * viewer (`v`, toward the camera) looks along most steeply, and the one on the viewer's side drawn last. */
-static int s3_sep(const s3_item_t *a, const s3_item_t *b, const int32_t v[3])
+/* 1 when item `b`'s corners all lie on the viewer's side of face `a`'s plane, -1 all behind it, 0 across it or none. */
+/* @cost O(pts) per pair; pts <= 32 */
+static int s3_plane_side(const s3_t *g, const s3_item_t *a, const s3_item_t *b, const int32_t v[3])
+{
+    if (a->kind != S3_FACE || !a->nf) return 0;
+    const s3_face_t *f = &g->face[a->f0];
+    const int16_t *o = g->wv[g->idx[f->i0]];
+    int64_t facing = (int64_t) f->nx * v[0] + (int64_t) f->ny * v[1] + (int64_t) f->nz * v[2];
+    unsigned sides = 0;
+    for (uint16_t i = b->v0; facing && i < b->v0 + b->nv; i++) {
+        const int16_t *w = g->wv[i];
+        int64_t d = (int64_t) f->nx * (w[0] - o[0]) + (int64_t) f->ny * (w[1] - o[1]) + (int64_t) f->nz * (w[2] - o[2]);
+        sides |= d > S3_TOUCH * 16384 ? 1u : d < -S3_TOUCH * 16384 ? 2u : 0u;
+    }
+    return sides == 1 || sides == 2 ? ((sides == 1) == (facing > 0) ? 1 : -1) : 0;
+}
+
+/* Whether faces `a` and `b` lie in one axis-aligned plane. */
+/* @cost O(1) per pair; bounded: three axes */
+static bool s3_coplanar(const s3_item_t *a, const s3_item_t *b)
+{
+    for (int k = 0; a->kind == S3_FACE && b->kind == S3_FACE && k < 3; k++)
+        if (a->hi[k] - a->lo[k] <= S3_TOUCH && b->hi[k] - b->lo[k] <= S3_TOUCH && LV_ABS(a->lo[k] - b->lo[k]) <= S3_TOUCH) return true;
+    return false;
+}
+
+/* s3_sep's box test: the verdict of the plane between the world boxes square to the steepest view axis, 0 if none;
+ * `apart` gathers each axis's verdict where the boxes do not even touch (1u: `a` first, 2u: `b` first). */
+/* @cost O(1) per pair; bounded: three axes */
+static int s3_box_order(const s3_item_t *a, const s3_item_t *b, const int32_t v[3], unsigned *apart)
 {
     int best = 0;
     int32_t mag = 0;
-    for (int k = 0; k < 3; k++) {
-        int side = a->hi[k] <= b->lo[k] + S3_TOUCH ? 1 : b->hi[k] <= a->lo[k] + S3_TOUCH ? -1 : 0;   /* a below b, or above */
-        if (!side || LV_ABS(v[k]) <= mag) continue;
-        mag = LV_ABS(v[k]);
-        best = (v[k] > 0) == (side > 0) ? 1 : -1;
+    for (int axis = 0; axis < 3; axis++) {
+        int side = a->hi[axis] <= b->lo[axis] + S3_TOUCH ? 1 : b->hi[axis] <= a->lo[axis] + S3_TOUCH ? -1 : 0;   /* a below b, or above */
+        if (!side || !v[axis]) continue;
+        int verdict = (v[axis] > 0) == (side > 0) ? 1 : -1;
+        if (a->hi[axis] <= b->lo[axis] || b->hi[axis] <= a->lo[axis]) *apart |= verdict > 0 ? 1u : 2u;
+        if (LV_ABS(v[axis]) <= mag) continue;
+        mag = LV_ABS(v[axis]);
+        best = verdict;
     }
+    return best;
+}
+
+/* 1 when `a` draws before `b`, -1 after, 0 undecided: two faces in one axis-aligned plane by document order, else a
+ * plane between their world boxes, square to the axis the viewer (`v`, toward the camera) looks along most steeply,
+ * the one on the viewer's side drawn last; else a face's own plane with the other wholly on one side of it.
+ * S3_APART when two separating planes put different ones on the viewer's side and neither has a decal outside its
+ * box: no view ray meets both; an order would close a cycle. */
+/* @cost O(pts) per pair; as s3_plane_side */
+static int s3_sep(const s3_t *g, const s3_item_t *a, const s3_item_t *b, const int32_t v[3])
+{
+    if (s3_coplanar(a, b)) return a < b ? 1 : -1;   /* items are stored in document order */
+    unsigned verdicts = 0;
+    int best = s3_box_order(a, b, v, &verdicts);
+    if (verdicts == 3u && a->decals_inside && b->decals_inside) return S3_APART;   /* a decal may reach past its item's box */
+    if (!best) best = s3_plane_side(g, a, b, v);
+    if (!best) best = -s3_plane_side(g, b, a, v);
     return best;
 }
 
@@ -923,19 +1103,27 @@ static S3_ONCE lv_area_t s3_screen_box(const s3_t *g, uint16_t k)
     return a;
 }
 
-/* For each of run `a`'s `n` solids, the ones that must draw before it: of two whose pixels may overlap, the one a
+/* Top-level item `k`'s screen box, as s3_sort noted it. */
+static lv_area_t s3_screen_of(const s3_t *g, uint16_t k)
+{
+    const s3_item_t *it = &g->item[k];
+    return (lv_area_t) { it->screen_lo.x, it->screen_lo.y, it->screen_hi.x, it->screen_hi.y };
+}
+
+/* For each of run `a`'s `n` solids, faces and boxes, the ones that must draw before it: of two whose pixels may overlap, the one a
  * separating plane puts on the viewer's side, else the nearer centroid, draws last. */
-/* @cost O(run^2 x kids x pts) per run; run <= 32 (S3_RUN); bounded: s3_screen_box walks one item's own decals once a run */
+/* @cost O(run^2 x pts) per run; run <= 32 (S3_RUN), pts <= 32; bounded: s3_sep per overlapping pair */
 static S3_ONCE void s3_constraints(const s3_t *g, uint16_t a, uint16_t n, const int32_t v[3], uint32_t *before)
 {
     lv_area_t box[S3_RUN];
-    for (uint16_t i = 0; i < n; i++) box[i] = s3_screen_box(g, g->ord[a + i]);
+    for (uint16_t i = 0; i < n; i++) box[i] = s3_screen_of(g, g->ord[a + i]);
     for (uint16_t i = 0; i < n; i++)
         for (uint16_t j = (uint16_t) (i + 1); j < n; j++) {
             lv_area_t x = box[i];
             if (!line_area_clip(&x, &box[j])) continue;
             const s3_item_t *p = &g->item[g->ord[a + i]], *q = &g->item[g->ord[a + j]];
-            int r = s3_sep(p, q, v);
+            int r = s3_sep(g, p, q, v);
+            if (r == S3_APART) continue;
             if (!r) r = s3_farther(g, g->ord[a + i], g->ord[a + j]) ? 1 : -1;   /* no plane between them: the farther centroid first */
             if (r > 0) before[j] |= 1u << i;
             else before[i] |= 1u << j;
@@ -970,35 +1158,147 @@ static void s3_order_run(s3_t *g, uint16_t a, uint16_t b, const int32_t v[3])
     memcpy(&g->ord[a], out, n * sizeof *out);
 }
 
-/* Each run of consecutive top-level solids and boxes, back to front: by separating planes, then centroid depth. */
-/* @cost O(items^2 + items x run) per update; items <= 4096, run <= 32 (S3_RUN); bounded: the insertion sort is near-linear on the
- * last update's order, and a longer run is ordered in windows of S3_RUN, S3_STRIDE apart */
+/* Whether an item takes part in the sort: a solid, a face or a box; lines and shadows keep document order. */
+static bool s3_sorted(const s3_item_t *it) { return it->kind == S3_SOLID || it->kind == S3_FACE || it->kind == S3_BILL; }
+
+/* How deep item `k` reaches along the view `v` (Q15): its world box's extent toward the camera, in `depth`'s units. */
+static int64_t s3_reach(const s3_t *g, uint16_t k, const int32_t v[3])
+{
+    const s3_item_t *it = &g->item[k];
+    int64_t reach = 0;
+    for (int axis = 0; axis < 3; axis++) reach += (int64_t) LV_ABS(v[axis]) * (it->hi[axis] - it->lo[axis]);
+    return reach;
+}
+
+/* Of run [a, b), sorted by depth, the up to S3_DEEP items reaching deeper than a stride of the run spans, deepest
+ * first, moved out of it into `deep`: a window holds only items near in centroid depth, and one of these overlaps
+ * items whole windows away (an 8 m wall face and a slab beside its foot). The run left closes up; how many. */
+/* @cost O(run x S3_DEEP) per long run; bounded: an insertion into a list of at most S3_DEEP */
+static S3_ONCE uint16_t s3_take_deep(s3_t *g, uint16_t a, uint16_t b, const int32_t v[3], uint16_t *deep)
+{
+    int64_t span = ((int64_t) g->item[g->ord[b - 1]].depth - g->item[g->ord[a]].depth) * S3_STRIDE / (b - a);
+    int64_t reach[S3_DEEP];
+    uint16_t count = 0;
+    for (uint16_t position = a; position < b; position++) {
+        int64_t own = s3_reach(g, g->ord[position], v);
+        if (own <= span || (count == S3_DEEP && own <= reach[S3_DEEP - 1])) continue;
+        uint16_t slot = count < S3_DEEP ? count++ : S3_DEEP - 1;
+        while (slot > 0 && reach[slot - 1] < own) { reach[slot] = reach[slot - 1]; deep[slot] = deep[slot - 1]; slot--; }
+        reach[slot] = own;
+        deep[slot] = g->ord[position];
+    }
+    uint16_t kept = a;
+    for (uint16_t position = a; position < b; position++) {
+        bool taken = false;
+        for (uint16_t index = 0; index < count && !taken; index++) taken = deep[index] == g->ord[position];
+        if (!taken) g->ord[kept++] = g->ord[position];
+    }
+    return count;
+}
+
+/* Item `k` into run [a, b) of `ord` (which grows by one) right after the last item a plane says it must follow; the
+ * items it must precede that stand earlier move after it, with every item between that must follow one of them, in
+ * order: unless one of those must precede `k`, or more than S3_RUN would move. Whether it was placed. Windows order
+ * near items only, so a long wall's predecessors and successors (frames far along it) can stand in either order. */
+/* @cost O(run x S3_RUN) per item; run <= 4096; bounded: s3_sep where screen boxes overlap */
+static S3_ONCE bool s3_lift_deep(s3_t *g, uint16_t a, uint16_t b, uint16_t k, uint16_t slot, const int32_t v[3])
+{
+    const lv_area_t own = s3_screen_of(g, k);
+    uint16_t moving[S3_RUN], moved[S3_RUN], count = 0;
+    for (uint16_t position = a; position < slot; position++) {
+        const s3_item_t *it = &g->item[g->ord[position]];
+        lv_area_t here = s3_screen_of(g, g->ord[position]), overlap = own;
+        int toward = line_area_clip(&overlap, &here) ? s3_sep(g, it, &g->item[k], v) : 0;
+        bool follows = toward == -1;   /* `k` must precede it */
+        for (uint16_t index = 0; index < count && !follows; index++) {
+            lv_area_t mover = s3_screen_of(g, g->ord[moving[index]]);
+            follows = line_area_clip(&mover, &here) && s3_sep(g, &g->item[g->ord[moving[index]]], it, v) == 1;
+        }
+        if (!follows) continue;
+        if (toward == 1 || count == S3_RUN) return false;   /* it must also precede `k`, or too many move */
+        moving[count++] = position;
+    }
+    for (uint16_t index = 0; index < count; index++) moved[index] = g->ord[moving[index]];
+    memmove(&g->ord[slot + 1], &g->ord[slot], (size_t) (b - slot) * sizeof g->ord[0]);
+    uint16_t write = a;
+    for (uint16_t position = a, next = 0; position < slot; position++) {
+        if (next < count && moving[next] == position) { next++; continue; }
+        g->ord[write++] = g->ord[position];
+    }
+    g->ord[write++] = k;
+    memcpy(&g->ord[write], moved, count * sizeof moved[0]);
+    return true;
+}
+
+/* Item `k` into run [a, b) of `ord` (which grows by one): by s3_lift_deep if it can, else where it breaks the least of
+ * the orders a separating plane gives it against the items its screen box overlaps, each weighed by that overlap's
+ * area; the farthest such place. */
+/* @cost O(run x pts) per item; run <= 4096, pts <= 32; bounded: one box test, and s3_sep where boxes overlap */
+static S3_ONCE void s3_place_deep(s3_t *g, uint16_t a, uint16_t b, uint16_t k, const int32_t v[3])
+{
+    const lv_area_t own = s3_screen_of(g, k);
+    int64_t broken = 0, fewest = 0;
+    uint16_t at = a, after_last = a;   /* just after the last item it must follow */
+    for (uint16_t position = a; position < b; position++) {
+        lv_area_t overlap = own, other = s3_screen_of(g, g->ord[position]);
+        if (!line_area_clip(&overlap, &other)) continue;
+        int r = s3_sep(g, &g->item[g->ord[position]], &g->item[k], v);
+        if (r != 1 && r != -1) continue;   /* no plane says: the windows' order stands */
+        if (r == 1) after_last = (uint16_t) (position + 1);
+        int64_t weight = (int64_t) lv_area_get_width(&overlap) * lv_area_get_height(&overlap);
+        broken += r == 1 ? -weight : weight;   /* past an item it must follow, less broken; past one it must precede, more */
+        if (broken < fewest) { fewest = broken; at = (uint16_t) (position + 1); }
+    }
+    if (s3_lift_deep(g, a, b, k, after_last, v)) return;
+    memmove(&g->ord[at + 1], &g->ord[at], (size_t) (b - at) * sizeof g->ord[0]);
+    g->ord[at] = k;
+}
+
+/* A run longer than S3_RUN, back to front by depth, then each window of S3_RUN solids, S3_STRIDE apart, by its
+ * separating planes: two solids near in depth share a window, and a far pair rarely overlaps on screen. */
+/* @cost O(run^2 + run x (S3_RUN + S3_DEEP)) per run; run <= 4096; bounded: the insertion sort is near-linear on the
+ * last update's order, and at most S3_DEEP items are placed against all of it */
+static void s3_order_long_run(s3_t *g, uint16_t a, uint16_t b, const int32_t v[3])
+{
+    for (uint16_t i = (uint16_t) (a + 1); i < b; i++) {
+        uint16_t x = g->ord[i], j = i;
+        while (j > a && s3_farther(g, x, g->ord[j - 1])) { g->ord[j] = g->ord[j - 1]; j--; }
+        g->ord[j] = x;
+    }
+    uint16_t deep[S3_DEEP], deep_count = s3_take_deep(g, a, b, v, deep), end = (uint16_t) (b - deep_count);
+    for (uint16_t w = a; w + 1 < end; w = (uint16_t) (w + S3_STRIDE)) {
+        s3_order_run(g, w, (uint16_t) LV_MIN(end, w + S3_RUN), v);
+        if (w + S3_RUN >= end) break;
+    }
+    for (uint16_t taken = deep_count; taken-- > 0;) {   /* the farthest centroid first, as the windows went */
+        uint16_t farthest = 0;
+        for (uint16_t index = 1; index <= taken; index++)
+            if (s3_farther(g, deep[index], deep[farthest])) farthest = index;
+        s3_place_deep(g, a, end++, deep[farthest], v);
+        deep[farthest] = deep[taken];
+    }
+}
+
+/* Each run of consecutive top-level solids, faces and boxes, back to front: by separating planes, then centroid depth. */
+/* @cost O(items^2 + items x (run + S3_DEEP + kids x pts)) per update; items <= 4096, run <= 32 (S3_RUN); bounded: the
+ * insertion sort is near-linear on the last update's order, a longer run is ordered in windows of S3_RUN, S3_STRIDE
+ * apart, and at most S3_DEEP of its items are placed against all of it */
 static S3_ONCE void s3_sort(s3_t *g, int32_t cs, int32_t sn)
 {
     for (uint16_t o = 0; o < g->n_ord; o++) {   /* only top-level items are ordered */
         s3_item_t *it = &g->item[g->ord[o]];
         int32_t d = (it->cy * cs - it->cx * sn) >> 15;
         it->depth = d * g->cp + it->cz * g->sp;
+        lv_area_t screen = s3_screen_box(g, g->ord[o]);   /* within int16: projected points are clamped to it */
+        it->screen_lo = (s3_pt_t) { (int16_t) screen.x1, (int16_t) screen.y1 };
+        it->screen_hi = (s3_pt_t) { (int16_t) screen.x2, (int16_t) screen.y2 };
     }
     int32_t v[3] = { -((sn * g->cp) >> 15), (cs * g->cp) >> 15, g->sp };   /* toward the camera, in the world */
     for (uint16_t a = 0; a < g->n_ord;) {
         uint16_t b = a;
-        while (b < g->n_ord && (g->item[g->ord[b]].kind == S3_SOLID || g->item[g->ord[b]].kind == S3_BILL)) b++;
-        if (b - a > 1 && b - a <= S3_RUN) {
-            s3_order_run(g, a, b, v);
-        } else if (b - a > S3_RUN) {
-            /* back to front by depth, then each window of S3_RUN solids, S3_STRIDE apart, by its separating planes:
-             * two solids near in depth share a window, and a far pair rarely overlaps on screen */
-            for (uint16_t i = (uint16_t) (a + 1); i < b; i++) {
-                uint16_t x = g->ord[i], j = i;
-                while (j > a && s3_farther(g, x, g->ord[j - 1])) { g->ord[j] = g->ord[j - 1]; j--; }
-                g->ord[j] = x;
-            }
-            for (uint16_t w = a; w + 1 < b; w = (uint16_t) (w + S3_STRIDE)) {
-                s3_order_run(g, w, (uint16_t) LV_MIN(b, w + S3_RUN), v);
-                if (w + S3_RUN >= b) break;
-            }
-        }
+        while (b < g->n_ord && s3_sorted(&g->item[g->ord[b]])) b++;
+        if (b - a > 1 && b - a <= S3_RUN) s3_order_run(g, a, b, v);
+        else if (b - a > S3_RUN) s3_order_long_run(g, a, b, v);
         a = b > a ? b : (uint16_t) (a + 1);
     }
 }
@@ -1034,10 +1334,99 @@ static void s3_snap_walk(s3_t *g, shared_edges_t *t, uint16_t *slot, bool read)
             if (it->kind == S3_LINE || it->kind == S3_BILL || it->hidden) continue;
             for (uint8_t fi = 0; fi < it->nf; fi++) {
                 s3_face_t *f = &g->face[it->f0 + fi];
-                if (f->flags & S3F_VIS) s3_snap_face(g, f, t, slot, &used, seq++, read);
+                if (s3_filled(f)) s3_snap_face(g, f, t, slot, &used, seq++, read);
             }
         }
     }
+}
+
+/* One edge of a drawn solid face along a world axis: the line it lies on (`axis`, the other two coordinates), its
+ * span along it, and its face's plane (`normal` axis, `plane` there) and item. */
+typedef struct { int16_t across, along, from, to, plane; uint16_t face, item; uint8_t axis, edge, normal; } s3_line_edge_t;
+
+static int s3_line_order(const void *a, const void *b)
+{
+    const s3_line_edge_t *p = a, *q = b;
+    if (p->axis != q->axis) return p->axis - q->axis;
+    if (p->across != q->across) return p->across - q->across;
+    if (p->along != q->along) return p->along - q->along;
+    return p->from - q->from;
+}
+
+/* Whether the edges [first, last) of one world line that other items' faces in `e`'s face's plane own cover all of
+ * `e`'s span. */
+/* @cost O(line^2) per edge; bounded: the edges of one line, each extending the reach once */
+static bool s3_line_covered(const s3_line_edge_t *list, uint32_t first, uint32_t last, const s3_line_edge_t *e)
+{
+    int32_t reach = e->from;
+    for (bool grew = true; grew && reach < e->to - S3_TOUCH;) {
+        grew = false;
+        for (uint32_t i = first; i < last; i++)
+            if (list[i].item != e->item && list[i].normal == e->normal && LV_ABS(list[i].plane - e->plane) <= S3_TOUCH &&
+                list[i].from <= reach + S3_TOUCH && list[i].to > reach) {
+                reach = list[i].to;
+                grew = true;
+            }
+    }
+    return reach >= e->to - S3_TOUCH;
+}
+
+/* The end of the line `first` starts in the sorted `list`: the same axis, its two other coordinates within a touch. */
+/* @cost O(line) per line; bounded: lines are short */
+static uint32_t s3_line_end(const s3_line_edge_t *list, uint32_t first, uint32_t count)
+{
+    uint32_t last = first + 1;
+    while (last < count && list[last].axis == list[first].axis && LV_ABS(list[last].across - list[first].across) <= S3_TOUCH
+           && LV_ABS(list[last].along - list[first].along) <= S3_TOUCH)
+        last++;
+    return last;
+}
+
+/* Face `fi` of solid `k`'s axis-aligned edges into `out` (four at most); how many. A face of one plane shows when the
+ * others do, so an open or covered one gives none. */
+/* @cost O(1) per face; bounded: four edges */
+static uint32_t s3_face_line_edges(const s3_t *g, uint16_t k, uint8_t fi, s3_line_edge_t *out)
+{
+    const s3_item_t *it = &g->item[k];
+    const s3_face_t *f = &g->face[it->f0 + fi];
+    if ((f->flags & (S3F_OPEN | S3F_UNDER)) || f->n != 4) return 0;
+    const int16_t *corner = g->wv[g->idx[f->i0]], *opposite = g->wv[g->idx[f->i0 + 2]];
+    uint8_t normal = corner[0] == opposite[0] ? 0 : corner[1] == opposite[1] ? 1 : 2;   /* the axis it is flat on */
+    uint32_t count = 0;
+    for (uint8_t i = 0; i < 4; i++) {
+        const int16_t *a = g->wv[g->idx[f->i0 + i]], *b = g->wv[g->idx[f->i0 + (i + 1) % 4]];
+        int axis = a[0] != b[0] ? 0 : a[1] != b[1] ? 1 : 2;
+        if (a[(axis + 1) % 3] != b[(axis + 1) % 3] || a[(axis + 2) % 3] != b[(axis + 2) % 3]) continue;
+        out[count++] = (s3_line_edge_t) { a[(axis + 1) % 3], a[(axis + 2) % 3], LV_MIN(a[axis], b[axis]), LV_MAX(a[axis], b[axis]),
+                                          corner[normal], (uint16_t) (it->f0 + fi), k, (uint8_t) axis, i, normal };
+    }
+    return count;
+}
+
+/* At the build, the seam rule where solids meet in a T: an edge of a solid's face that other faces' edges on its world line cover
+ * between them, faces of other solids in its face's plane (boxes in a row on a long one), is filled hard, whichever
+ * draws first. Corners round to whole pixels each on its own, so without it the line between them cracks; a hard edge
+ * reaches at most a pixel past its line, onto a face in the same plane. */
+/* @cost O(edges log edges + edges x line^2) per build; edges <= 4 x 4096 solid faces; bounded: lines are short */
+static void s3_tee_edges(s3_t *g)
+{
+    uint32_t n = 0, count = 0;
+    for (uint16_t k = 0; k < g->n_item; k++)
+        if (g->item[k].kind == S3_SOLID) n += 4u * g->item[k].nf;
+    s3_line_edge_t *list = n ? malloc(n * sizeof *list) : NULL;
+    if (!list) return;
+    for (uint16_t k = 0; k < g->n_item; k++) {
+        const s3_item_t *it = &g->item[k];
+        for (uint8_t fi = 0; it->kind == S3_SOLID && !it->hidden && !it->dyn_hidden && fi < it->nf; fi++)
+            count += s3_face_line_edges(g, k, fi, &list[count]);
+    }
+    qsort(list, count, sizeof *list, s3_line_order);
+    for (uint32_t first = 0, last; first < count; first = last) {
+        last = s3_line_end(list, first, count);
+        for (uint32_t i = first; last - first >= 2 && i < last; i++)
+            if (s3_line_covered(list, first, last, &list[i])) g->face[list[i].face].tee |= (uint8_t) (1u << list[i].edge);
+    }
+    free(list);
 }
 
 /* UI-93's seam rule over the scene's polygons in draw order: an edge a later polygon shares is filled hard. */
@@ -1047,7 +1436,7 @@ static void s3_snaps(s3_t *g)
     uint32_t n = 0;
     for (uint16_t f = 0; f < g->n_face; f++) {
         g->face[f].snap = 0;
-        if (g->face[f].flags & S3F_VIS) n += g->face[f].n;
+        if (s3_filled(&g->face[f])) n += g->face[f].n;
     }
     shared_edges_t t;
     uint16_t *slot;
@@ -1056,6 +1445,7 @@ static void s3_snaps(s3_t *g)
     s3_snap_walk(g, &t, slot, true);
     free(slot);
     free(t.e);
+    for (uint16_t f = 0; f < g->n_face; f++) g->face[f].snap |= g->face[f].tee;
 }
 #else
 static void s3_snaps(s3_t *g) { (void) g; }
@@ -1111,6 +1501,14 @@ static S3_ONCE bool s3_read(s3_t *g, ctx_t *c, uint8_t keys, bool all, bool *mov
         g->cam_km = s_tr_bits;
         *moved |= turn != g->turn;
         g->turn = turn;
+    }
+    if (all || (g->view_km & keys)) {   /* a new pitch, scale, at or position: laid out once, not each turn */
+        s_tr_bits = 0;
+        if (s3_view(g, c)) {
+            s3_layout(g);
+            *moved = true;
+        }
+        g->view_km = s_tr_bits;
     }
     *moved |= s3_read_points(g, c);
     bool changed = *moved;
@@ -1365,7 +1763,7 @@ static void s3_draw_item(s3_t *g, lv_layer_t *layer, const lv_area_t *cc, uint16
         return;
     }
     for (uint8_t fi = 0; fi < it->nf; fi++) {
-        if (in && (g->face[it->f0 + fi].flags & S3F_VIS)) s3_fill(g, layer, cc, it, &g->face[it->f0 + fi]);
+        if (in && s3_filled(&g->face[it->f0 + fi])) s3_fill(g, layer, cc, it, &g->face[it->f0 + fi]);
         for (uint16_t d = s3_next_kid(g, k, k, fi); d; d = s3_next_kid(g, k, d, fi)) s3_draw_item(g, layer, cc, d);
     }
     for (uint16_t d = s3_next_kid(g, k, k, -1); d; d = s3_next_kid(g, k, d, -1)) s3_draw_item(g, layer, cc, d);
@@ -1588,7 +1986,7 @@ static __attribute__((noinline)) void s3_build(ctx_t *c, lv_obj_t *o, lumiv_t no
     g->node = node.h;
     g->scope = node.s;
     g->lay_w = g->lay_h = -1;
-    s3_camera(g, lumiv_get(node, LUMIK_CAMERA));
+    s3_camera(g, c, lumiv_get(node, LUMIK_CAMERA));
     const shapes_t *outer = c->shapes;
     c->shapes = g->host;
     LUMIV_FOREACH(k, lumiv_get(node, LUMIK_CHILDREN)) {
@@ -1597,6 +1995,10 @@ static __attribute__((noinline)) void s3_build(ctx_t *c, lv_obj_t *o, lumiv_t no
         if (g->n_item > at) g->ord[g->n_ord++] = at;
     }
     c->shapes = outer;
+    s3_inner_sides(g);
+#ifndef LUMILANG_LVGL_MOCK
+    s3_tee_edges(g);
+#endif
     s3_sides_now(g, c);
     g->next = s_s3;
     s_s3 = g;

@@ -648,17 +648,18 @@ document states a house once and the panel turns it (feature `scene3d`).
 
 | | |
 |---|---|
-| Camera | `angle` (degrees about z; a number or a binding), `pitch` (degrees above the ground, default 30), `scale` (% of the group's width and height one unit spans), `at` (where the origin lands, % of the group); `light` toward the light in the camera's frame, `levels` a ramp's thresholds, `ramps` a ramp's own, `shadow` a cast shadow's length per unit of height. Orthographic. |
-| Solids | `cuboid` [width, depth, height, top width, top depth] at `position`, its bottom centre; `prism`, a gable roof along x [length, depth, eave, ridge, overhang]; `extrusion`, a `points` profile of (y, z) pairs along x [length]. Axis-aligned. `open` leaves faces undrawn (a cuboid's -y, +y, -x, +x, top); `cast` draws only the solid's shadow. A solid's back faces are not drawn. |
+| Camera | `angle` (degrees about z), `pitch` (degrees above the ground, default 30), `scale` (% of the group's width and height one unit spans), `at` (where the origin lands, % of the group), `position` (the whole scene moved by [x, y, z] units: a floor raised); each a number or a binding, and a new pitch, scale, at or position lays the scene out once; `light` toward the light in the camera's frame, `levels` a ramp's thresholds, `ramps` a ramp's own, `shadow` a cast shadow's length per unit of height. Orthographic. |
+| Solids | `cuboid` [width, depth, height, top width, top depth] at `position`, its bottom centre; `prism`, a gable roof along x [length, depth, eave, ridge, overhang]; `extrusion`, a `points` profile of (y, z) pairs along x [length]. Axis-aligned. `open` leaves faces undrawn (a cuboid's -y, +y, -x, +x, top); `cast` draws only the solid's shadow. A solid's back faces are not drawn; cuboids that meet draw as one solid (a side lying wholly against others is not drawn, an edge they cover in a T is filled hard), and a decal covering its whole face replaces it. |
 | Faces and polylines | `face` and `polyline` through world `points`, each coordinate a number or a binding. As a solid's child with `on_face`, drawn just after that face and only while it shows. A polyline may carry `motion: {kind: flow}` (§9), and a `lead`: a line on from its last point to a screen point, % of the group, the one on the side that point projects to ([left, right]), that side written to its `side.set` key (1 left) for a label to read. |
 | Boxes | A `box` with `position` is centred on that projected world point (a coordinate may be a binding) at its own pixel size; its child boxes draw right after it, each at its own `position`. |
 | Shade | A class `wall` with classes `wall0`..`wall7` is a ramp: each face blends between them by its normal against the light. Any other class paints flat. |
-| Order | Top-level solids and boxes draw back to front by a plane between their world boxes, else by centroid depth; children in document order after their parent. |
+| Order | Top-level solids, faces and boxes draw back to front by a plane between their world boxes, else by a face's own plane when the other lies wholly on one side, else by centroid depth, and never a pair that two planes put each on the viewer's side (they cannot overlap); a run past 32 is ordered in windows, its items deeper than a window placed against all of it (after every item a plane says each must follow, the ones it must precede moved after it, with every item between that must follow one of them, unless such an item must precede it); two faces in one axis-aligned plane, and polylines and shadows, in document order; children in document order after their parent. |
 | Press | A node with `hit_items` (an id or a list) takes a press only where a named solid, face or box (or a face on it) is what shows. |
 | Limits | 4096 items, 32,768 corners and 18,432 faces; 16 ramps; 16 points a face; past a limit the panel draws none of the scene (F117) or draws the extra ramps flat (F118), and lumilangcheck refuses the document. |
 
 A turn re-reads the camera alone; a state change re-reads only the items whose
-keys moved, and each changed item repaints its old and new area.
+keys moved, and each changed item repaints its old and new area. One group per
+floor, each with `hidden` and a bound `position`, shows or raises a floor.
 
 ### A trend is a line whose points are a value's own recent history (POC)
 
