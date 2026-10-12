@@ -37,6 +37,7 @@ enum { S3T_NONE, S3T_BOX, S3T_PRISM, S3T_EXTRUDE, S3T_FACE, S3T_LINE, S3T_BILL }
 enum { S3F_OPEN = 1, S3F_VIS = 2, S3F_UNDER = 4 };   /* UNDER: a decal covers all of it, so it is not filled */
 
 typedef struct { int16_t x, y; } s3_pt_t;
+typedef struct { int16_t x1, y1, x2, y2; } s3_box_t;   /* content px, x2 < x1: nothing */
 
 /* One face of a solid, or a decal's only face: its vertices in g->idx, its outward normal in the item's frame. */
 typedef struct {
@@ -102,6 +103,8 @@ typedef struct s3_s {
     s3_pt_t *sv;                   /* their pixels in the content box */
     s3_face_t *face;
     uint16_t *idx, *ord;           /* ord: top-level items in draw order */
+    uint16_t *sort_tmp;            /* the depth sort's merge buffer, as long as ord */
+    s3_box_t *reach;               /* beside ord: what ord[o] and its decals paint, so a band skips them whole */
     s3_dyn_t *dyn;
     s3_bill_t *bill;
     s3_flow_t *flow;
@@ -122,6 +125,10 @@ typedef struct s3_s {
     int32_t kx, kd, kz, ox, oy;    /* px per unit and origin, 1/256 px */
     int32_t lay_w, lay_h;
     lv_timer_t *hold;              /* lets the copy of what lies under the scene go once the scene rests */
+    lv_timer_t *settle;            /* S3_MOVING_WHOLE: the full-quality repaint S3_SETTLE_MS after the last turn */
+    uint32_t turned_at, turn_drawn_at;   /* the last turn's tick; when the frame after a turn was drawn */
+    bool turn_pending;             /* a turn not drawn yet */
+    bool turned_once, moving;      /* a turn seen; turns under S3_SETTLE_MS apart: faces drawn whole */
     struct s3_s *next;             /* every scene shown, for a press to ask */
     bool pub_due;                  /* a lead's side changed: published after the update */
     bool ramp_full;                /* F118 said once */
@@ -130,6 +137,8 @@ static s3_t *s_s3;
 
 uint32_t lumilang_s3_faces_drawn;     /* test and bench: faces filled */
 #if LUMILANG_TEST_HOOKS
+uint32_t lumilang_s3_settles, lumilang_s3_moving_fills;   /* test: settle repaints; faces filled at less than full quality */
+int lumilang_s3_moving = -1;          /* test: -1 as its turns come, else the edge quality always: 0 full, 1 whole, 2 cheap */
 void (*lumilang_s3_shade_hook)(unsigned face, uint16_t rgb565);   /* test: each shaded face's colour */
 #endif
 
@@ -1084,6 +1093,9 @@ static bool s3_farther(const s3_t *g, uint16_t a, uint16_t b)
     return da < db || (da == db && a < b);
 }
 
+/* s3_farther() as one number: `a` is farther than `b` when its key is smaller. */
+static int64_t s3_depth_key(const s3_t *scene, uint16_t item) { return (int64_t) scene->item[item].depth * 65536 + item; }
+
 /* The pixels item `k` and its decals may cover, as a box. */
 /* @cost O(kids x pts) per item; kids <= 64, pts <= 32 */
 static S3_ONCE lv_area_t s3_screen_box(const s3_t *g, uint16_t k)
@@ -1103,6 +1115,13 @@ static S3_ONCE lv_area_t s3_screen_box(const s3_t *g, uint16_t k)
     return a;
 }
 
+/* Whether two boxes share a pixel. */
+static inline bool s3_boxes_meet(const lv_area_t *first, const lv_area_t *second)
+{
+    return LV_MAX(first->x1, second->x1) <= LV_MIN(first->x2, second->x2)
+           && LV_MAX(first->y1, second->y1) <= LV_MIN(first->y2, second->y2);
+}
+
 /* Top-level item `k`'s screen box, as s3_sort noted it. */
 static lv_area_t s3_screen_of(const s3_t *g, uint16_t k)
 {
@@ -1113,32 +1132,32 @@ static lv_area_t s3_screen_of(const s3_t *g, uint16_t k)
 /* For each of run `a`'s `n` solids, faces and boxes, the ones that must draw before it: of two whose pixels may overlap, the one a
  * separating plane puts on the viewer's side, else the nearer centroid, draws last. */
 /* @cost O(run^2 x pts) per run; run <= 32 (S3_RUN), pts <= 32; bounded: s3_sep per overlapping pair */
-static S3_ONCE void s3_constraints(const s3_t *g, uint16_t a, uint16_t n, const int32_t v[3], uint32_t *before)
+static S3_ONCE void s3_constraints(const s3_t *g, uint16_t a, uint16_t n, const int32_t v[3], const int64_t *key,
+                                   uint32_t *before)
 {
     lv_area_t box[S3_RUN];
     for (uint16_t i = 0; i < n; i++) box[i] = s3_screen_of(g, g->ord[a + i]);
     for (uint16_t i = 0; i < n; i++)
         for (uint16_t j = (uint16_t) (i + 1); j < n; j++) {
-            lv_area_t x = box[i];
-            if (!line_area_clip(&x, &box[j])) continue;
+            if (!s3_boxes_meet(&box[i], &box[j])) continue;
             const s3_item_t *p = &g->item[g->ord[a + i]], *q = &g->item[g->ord[a + j]];
             int r = s3_sep(g, p, q, v);
             if (r == S3_APART) continue;
-            if (!r) r = s3_farther(g, g->ord[a + i], g->ord[a + j]) ? 1 : -1;   /* no plane between them: the farther centroid first */
+            if (!r) r = key[i] < key[j] ? 1 : -1;   /* no plane between them: the farther centroid first */
             if (r > 0) before[j] |= 1u << i;
             else before[i] |= 1u << j;
         }
 }
 
-/* The next of run `a` to draw: the farthest whose `before` are all placed; in a cycle, the farthest left. */
+/* The next of a run's `n` to draw: the farthest (smallest `key`) whose `before` are all placed; in a cycle, the farthest left. */
 /* @cost O(run) per pick; run <= 32 (S3_RUN) */
-static int s3_pick(const s3_t *g, uint16_t a, uint16_t n, const uint32_t *before, uint32_t placed)
+static int s3_pick(uint16_t n, const int64_t *key, const uint32_t *before, uint32_t placed)
 {
     int pick = -1, free_pick = -1;
-    for (uint16_t i = 0; i < n; i++) {
-        if (placed & (1u << i)) continue;
-        if (free_pick < 0 || s3_farther(g, g->ord[a + i], g->ord[a + free_pick])) free_pick = i;
-        if (!(before[i] & ~placed) && (pick < 0 || s3_farther(g, g->ord[a + i], g->ord[a + pick]))) pick = i;
+    for (uint32_t left = (n >= 32 ? ~0u : (1u << n) - 1) & ~placed; left; left &= left - 1) {   /* the unplaced, in order */
+        int slot = __builtin_ctz(left);
+        if (free_pick < 0 || key[slot] < key[free_pick]) free_pick = slot;
+        if (!(before[slot] & ~placed) && (pick < 0 || key[slot] < key[pick])) pick = slot;
     }
     return pick < 0 ? free_pick : pick;
 }
@@ -1149,13 +1168,34 @@ static void s3_order_run(s3_t *g, uint16_t a, uint16_t b, const int32_t v[3])
 {
     uint16_t n = (uint16_t) (b - a), out[S3_RUN];
     uint32_t before[S3_RUN] = { 0 }, placed = 0;
-    s3_constraints(g, a, n, v, before);
+    int64_t key[S3_RUN] = { 0 };   /* read once a run: the picks compare each pair many times */
+    for (uint16_t slot = 0; slot < n; slot++) key[slot] = s3_depth_key(g, g->ord[a + slot]);
+    s3_constraints(g, a, n, v, key, before);
     for (uint16_t k = 0; k < n; k++) {
-        int pick = s3_pick(g, a, n, before, placed);
+        int pick = s3_pick(n, key, before, placed);
         placed |= 1u << pick;
         out[k] = g->ord[a + pick];
     }
     memcpy(&g->ord[a], out, n * sizeof *out);
+}
+
+/* Run [a, b) of `ord` by depth alone (s3_farther(): every pair has an order, so any sort gives this one), merged
+ * bottom up: a turn reshuffles a long run far more than an insertion sort's near-sorted case allows. */
+/* @cost O(run x log run) per run; run <= items <= 4096; bounded: the merge width doubles, so log run passes of one sweep each */
+static void s3_depth_sort(s3_t *g, uint16_t a, uint16_t b)
+{
+    uint16_t n = (uint16_t) (b - a), *src = &g->ord[a], *tmp = g->sort_tmp;
+    uint16_t *from = src, *to = tmp;
+    for (uint32_t width = 1; width < n; width *= 2) {
+        for (uint32_t lo = 0; lo < n; lo += 2 * width) {
+            uint32_t mid = LV_MIN(lo + width, n), hi = LV_MIN(lo + 2 * width, n), i = lo, j = mid, k = lo;
+            while (i < mid && j < hi) to[k++] = s3_farther(g, from[j], from[i]) ? from[j++] : from[i++];
+            while (i < mid) to[k++] = from[i++];
+            while (j < hi) to[k++] = from[j++];
+        }
+        uint16_t *swap = from; from = to; to = swap;
+    }
+    if (from != src) memcpy(src, from, n * sizeof *src);
 }
 
 /* Whether an item takes part in the sort: a solid, a face or a box; lines and shadows keep document order. */
@@ -1256,15 +1296,11 @@ static S3_ONCE void s3_place_deep(s3_t *g, uint16_t a, uint16_t b, uint16_t k, c
 
 /* A run longer than S3_RUN, back to front by depth, then each window of S3_RUN solids, S3_STRIDE apart, by its
  * separating planes: two solids near in depth share a window, and a far pair rarely overlaps on screen. */
-/* @cost O(run^2 + run x (S3_RUN + S3_DEEP)) per run; run <= 4096; bounded: the insertion sort is near-linear on the
- * last update's order, and at most S3_DEEP items are placed against all of it */
+/* @cost O(run x (log run + S3_RUN + S3_DEEP)) per run; run <= 4096; bounded: at most S3_DEEP items are placed against
+ * all of it */
 static void s3_order_long_run(s3_t *g, uint16_t a, uint16_t b, const int32_t v[3])
 {
-    for (uint16_t i = (uint16_t) (a + 1); i < b; i++) {
-        uint16_t x = g->ord[i], j = i;
-        while (j > a && s3_farther(g, x, g->ord[j - 1])) { g->ord[j] = g->ord[j - 1]; j--; }
-        g->ord[j] = x;
-    }
+    s3_depth_sort(g, a, b);
     uint16_t deep[S3_DEEP], deep_count = s3_take_deep(g, a, b, v, deep), end = (uint16_t) (b - deep_count);
     for (uint16_t w = a; w + 1 < end; w = (uint16_t) (w + S3_STRIDE)) {
         s3_order_run(g, w, (uint16_t) LV_MIN(end, w + S3_RUN), v);
@@ -1537,13 +1573,26 @@ static void s3_side(s3_t *g, s3_item_t *it)
     g->pub_due |= !it->pub_ok || it->pub != it->left;
 }
 
-/* Every item framed in draw order; what changed added to `dirty`. */
+/* `box` joined to `reach`, clamped to int16 (a point off any glass is clamped there already, a margin may pass it). */
+static void s3_reach_add(s3_box_t *reach, const lv_area_t *box)
+{
+    int32_t x1 = LV_MAX(box->x1, INT16_MIN), y1 = LV_MAX(box->y1, INT16_MIN);
+    int32_t x2 = LV_MIN(box->x2, INT16_MAX), y2 = LV_MIN(box->y2, INT16_MAX);
+    if (reach->x2 >= reach->x1) {
+        x1 = LV_MIN(x1, reach->x1); y1 = LV_MIN(y1, reach->y1);
+        x2 = LV_MAX(x2, reach->x2); y2 = LV_MAX(y2, reach->y2);
+    }
+    *reach = (s3_box_t) { (int16_t) x1, (int16_t) y1, (int16_t) x2, (int16_t) y2 };
+}
+
+/* Every item framed in draw order; what changed added to `dirty`, and each top item's reach. */
 /* @cost O(items x faces x pts) per update; as s3_item_frame; bounded: each item once */
 static S3_ONCE void s3_frame_all(s3_t *g, bool all, int32_t cs, int32_t sn, shapes_dirty_t *dirty)
 {
     for (uint16_t o = 0; o < g->n_ord; o++) {
         uint16_t top = g->ord[o];
         bool hid = g->item[top].hidden;
+        g->reach[o] = (s3_box_t) { 0, 0, -1, -1 };
         for (uint16_t k = top; k <= top + g->item[top].kids; k++) {
             s3_item_t *it = &g->item[k];
             uint32_t sig;
@@ -1556,6 +1605,7 @@ static S3_ONCE void s3_frame_all(s3_t *g, bool all, int32_t cs, int32_t sn, shap
             }
             it->sig = sig;
             it->drawn = box;
+            if (box.x2 >= box.x1) s3_reach_add(&g->reach[o], &box);
         }
     }
 }
@@ -1668,6 +1718,67 @@ static void s3_under(s3_t *g, bool turned)
     else if (g->hold && lv_timer_get_paused(g->hold)) bd_end(g->obj, true);
 }
 
+#ifndef S3_MOVING_WHOLE
+#define S3_MOVING_WHOLE RAST_CHEAP   /* a turning scene's edges: RAST_FULL every frame, RAST_WHOLE pixels, RAST_CHEAP blends */
+#endif
+#define S3_SETTLE_MS 120    /* a scene turned again within this is moving: its faces' edges drawn cheaply */
+
+#ifndef LUMILANG_LVGL_MOCK
+/* The edge quality faces draw in now (RAST_*). @req UI-104 */
+static uint8_t s3_whole(const s3_t *g)
+{
+#if LUMILANG_TEST_HOOKS
+    if (lumilang_s3_moving >= 0) return (uint8_t) lumilang_s3_moving;
+#endif
+    return g->moving ? S3_MOVING_WHOLE : RAST_FULL;
+}
+
+#if S3_MOVING_WHOLE
+/* S3_SETTLE_MS after the last turn: what was drawn whole is drawn again at full quality, once. */
+/* @cost O(items) per settle; items <= 4096; bounded: dirty_add merges into LUMILANG_SHAPES_DIRTY areas */
+static void s3_settle_cb(lv_timer_t *t)
+{
+    s3_t *g = lv_timer_get_user_data(t);
+    /* rest: S3_SETTLE_MS since the last turn, and that turn's frame drawn a while ago (a slow drag draws back to back) */
+    if (lv_tick_elaps(g->turned_at) < S3_SETTLE_MS || g->turn_pending || lv_tick_elaps(g->turn_drawn_at) < S3_SETTLE_MS / 3) return;
+    lv_timer_pause(t);
+    g->turned_once = false;
+    if (!g->moving) return;
+    g->moving = false;
+#if LUMILANG_TEST_HOOKS
+    lumilang_s3_settles++;
+#endif
+    shapes_dirty_t d = { .n = 0 };
+    for (uint16_t k = 0; k < g->n_item; k++) {   /* what drew faces: lines and boxes drew as ever */
+        const s3_item_t *it = &g->item[k];
+        if (it->kind != S3_LINE && it->kind != S3_BILL && !it->hidden && it->drawn.x2 >= it->drawn.x1) dirty_add(&d, &it->drawn);
+    }
+    dirty_flush(g->host, &d);
+}
+#endif
+#endif
+
+/* The scene turned: a turn under S3_SETTLE_MS after the frame of the last one makes it moving, and its settle repaint
+ * is put off. */
+static void s3_turned(s3_t *g)
+{
+#if S3_MOVING_WHOLE && !defined(LUMILANG_LVGL_MOCK)
+    const char *const *kinds;
+    if (!lumilang_motion_kinds(lumilang_theme_cfg()->display, &kinds)) return;   /* a panel that snaps paints every turn final */
+    uint32_t now = lv_tick_get();
+    /* only a turn in progress moves: a finger's drag, or turns under S3_SETTLE_MS apart; the first is drawn final */
+    g->moving = g->turned_once && (s_local_finger || now - g->turned_at < S3_SETTLE_MS);
+    g->turned_once = true;
+    g->turn_pending = true;
+    g->turned_at = now;
+    if (!g->settle) g->settle = lv_timer_create(s3_settle_cb, S3_SETTLE_MS / 3, g);
+    lv_timer_reset(g->settle);
+    lv_timer_resume(g->settle);
+#else
+    (void) g;
+#endif
+}
+
 /* Re-reads what the state moves and repaints what changed: the turn, hidden flags, picked classes, bound points. */
 /* @cost O(items x (cls + faces) + verts + faces x pts) per update; items, verts, faces <= 4096; bounded: as s3_read and s3_frame_all */
 static int s3_update(s3_t *g, lumiv_t state, bool all)
@@ -1691,6 +1802,7 @@ static int s3_update(s3_t *g, lumiv_t state, bool all)
     }
     if (moved || all) s3_flow_pts(g);
     s3_under(g, !all && turn != g->turn);
+    if (!all && turn != g->turn) s3_turned(g);
     shapes_dirty_t dirty = { .n = 0 };
     s3_frame_all(g, all, cs, sn, &dirty);
     if (g->pub_due) s3_pub_arm(g);
@@ -1712,7 +1824,12 @@ static void s3_fill(s3_t *g, lv_layer_t *layer, const lv_area_t *cc, const s3_it
         p[i] = (rast_pt_t) { (v->x + cc->x1) * RAST_PX, (v->y + cc->y1) * RAST_PX };
     }
     lv_color_t col = it->ramp ? f->col : it->col;
+    s_rast_whole = s3_whole(g);
+#if LUMILANG_TEST_HOOKS
+    lumilang_s3_moving_fills += s_rast_whole != RAST_FULL;
+#endif
     rast_fill(layer, p, n, col, LV_OPA_COVER, f->snap, NULL);
+    s_rast_whole = RAST_FULL;
     lumilang_s3_faces_drawn++;
 }
 
@@ -1776,7 +1893,17 @@ static void s3_draw(s3_t *g, lv_layer_t *layer)
 #ifndef LUMILANG_LVGL_MOCK
     lv_area_t cc;
     lv_obj_get_content_coords(g->obj, &cc);
-    for (uint16_t o = 0; o < g->n_ord; o++) s3_draw_item(g, layer, &cc, g->ord[o]);
+    const lv_area_t *clip = &layer->_clip_area;
+    for (uint16_t o = 0; o < g->n_ord; o++) {
+        const s3_box_t *reach = &g->reach[o];
+        if (reach->x2 < reach->x1 || reach->x1 + cc.x1 > clip->x2 || reach->x2 + cc.x1 < clip->x1
+            || reach->y1 + cc.y1 > clip->y2 || reach->y2 + cc.y1 < clip->y1) continue;   /* nothing of it in this band */
+        s3_draw_item(g, layer, &cc, g->ord[o]);
+    }
+    if (g->turn_pending) {
+        g->turn_pending = false;
+        g->turn_drawn_at = lv_tick_get();
+    }
     rast_release();
 #else
     (void) g; (void) layer;
@@ -1880,6 +2007,7 @@ static void s3_free(s3_t *g)
         lv_timer_delete(g->hold);
         bd_end(g->obj, true);
     }
+    if (g->settle) lv_timer_delete(g->settle);
 #ifndef LUMILANG_LVGL_MOCK
     lv_async_call_cancel(s3_publish, g);
 #endif
@@ -1940,7 +2068,7 @@ static s3_t *s3_new(const unsigned n[S3N_ALL])
     const size_t sz[] = { sizeof(s3_t), sizeof(shapes_t), n[S3N_ITEMS] * sizeof(s3_item_t), n[S3N_VERTS] * sizeof(int16_t[3]),
                           n[S3N_VERTS] * sizeof(s3_pt_t), n[S3N_FACES] * sizeof(s3_face_t), n[S3N_IDX] * sizeof(uint16_t),
                           n[S3N_TOPS] * sizeof(uint16_t), n[S3N_DYN] * sizeof(s3_dyn_t), n[S3N_BILLS] * sizeof(s3_bill_t),
-                          n[S3N_FLOWS] * sizeof(s3_flow_t) };
+                          n[S3N_FLOWS] * sizeof(s3_flow_t), n[S3N_TOPS] * sizeof(s3_box_t), n[S3N_TOPS] * sizeof(uint16_t) };
     size_t off[sizeof sz / sizeof sz[0]], at = 0;
     for (unsigned i = 0; i < sizeof sz / sizeof sz[0]; i++) {
         off[i] = at;
@@ -1959,6 +2087,8 @@ static s3_t *s3_new(const unsigned n[S3N_ALL])
     g->dyn = (s3_dyn_t *) (b + off[8]);
     g->bill = (s3_bill_t *) (b + off[9]);
     g->flow = (s3_flow_t *) (b + off[10]);
+    g->reach = (s3_box_t *) (b + off[11]);
+    g->sort_tmp = (uint16_t *) (b + off[12]);
     return g;
 }
 

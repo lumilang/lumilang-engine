@@ -21,6 +21,7 @@ typedef struct {
     int32_t row0, row1;         /* the rows it crosses, [row0, row1) */
     int8_t d;                   /* +1 down, -1 up */
     uint8_t kind;               /* RAST_SOFT, or as below */
+    int32_t *run;               /* a convex outline's: the row's run of cells it widens (entering or leaving), else NULL */
 } rast_edge_t;
 enum {
     RAST_SOFT,
@@ -31,6 +32,7 @@ enum {
 typedef struct {
     int32_t *acc;     /* acc[0]: everything left of `lo`; acc[1 + x - lo]: pixel x */
     int32_t lo, hi;   /* the clip's columns */
+    int32_t cells;    /* hi - lo + 1 */
     int32_t t0, t1;   /* the cells this row touched */
     uint8_t nt;       /* how many in `tj`, RAST_TOUCH + 1 once it overflowed: then every cell in [t0, t1] is read */
     bool runs;        /* a convex outline: no list, its entering and its leaving edges each touch one run of cells */
@@ -41,6 +43,10 @@ typedef struct {
 } rast_row_t;
 
 static bool s_rast_coarse;   /* the next fills are in motion (UI-93) */
+#define RAST_FULL 0    /* edge quality: exact coverage */
+#define RAST_WHOLE 1   /* whole pixels */
+#define RAST_CHEAP 2   /* a quarter-step blend an edge */
+static uint8_t s_rast_whole;   /* the next fills' edge quality while a 3D scene turns (S3_MOVING_WHOLE) */
 
 /* A box's rounded `clip` over its line children (UI-48), built once a draw: its rect, clamped radius, LVGL's radius
  * mask and a row of mask coverage as wide as the rect. */
@@ -152,7 +158,7 @@ static void rast_edge_row_open(rast_row_t *r, int32_t xt, int32_t xb, int32_t d,
         a[m] += d * am;
     }
     run[0] = LV_MIN(run[0], j0);
-    run[1] = LV_MAX(run[1], LV_MIN(j0 + m, r->hi - r->lo + 1));
+    run[1] = LV_MAX(run[1], LV_MIN(j0 + m, r->cells));
 }
 
 /* The two bodies the compiler makes of it: the noted list, and a convex outline's runs. */
@@ -240,9 +246,11 @@ typedef struct {
     lv_opa_t opa;     /* the shape's own `opacity`, over every pixel's coverage */
     int32_t bpp;      /* 0: through rast_span_slow(), with no buffer to write or under a rounded clip */
     bool whole;       /* a 1-bit panel's: a pixel is the shape's when its centre is inside, no coverage (UI-96) */
+    bool cheap;       /* whole, but each edge's pixel blended a quarter step by where the edge crosses its row's centre */
     lv_layer_t *layer;
     rast_clip_t *mask;
     struct rast_pend *pend;   /* the span LVGL is yet to draw */
+    uint16_t *row565;         /* plain RGB565 at full opacity: the row's first pixel, its spans need no address or opacity work */
 } rast_target_t;
 
 #ifndef LUMILANG_LVGL_MOCK
@@ -394,10 +402,48 @@ static void rast_span_slow(const rast_target_t *t, int32_t x, int32_t y, int32_t
     }
 }
 
+#ifndef LUMILANG_LVGL_MOCK
+/* Whether `t` is plain RGB565 (either byte order) in the layer's buffer at full opacity: rows written through t->row565. */
+static inline bool rast_plain(const rast_target_t *t)
+{
+    return t->bpp == 2 && (t->cf == LV_COLOR_FORMAT_RGB565 || t->cf == LV_COLOR_FORMAT_RGB565_SWAPPED) && t->opa >= LV_OPA_MAX;
+}
+
+/* t->row565 on row y. */
+static inline void rast_row_at(rast_target_t *t, int32_t y)
+{
+    t->row565 = (uint16_t *) (t->base + (size_t) (y - t->clip.y1) * t->stride);
+}
+#endif
+
+/* Pixels [x, x+n) of the current row from the clip's left (x 0), n > 0, on a plain RGB565 target (t->row565). */
+/* @cost O(w) per span; w <= 800 px */
+static inline __attribute__((always_inline)) void rast_span_plain(const rast_target_t *t, int32_t x, int32_t n, lv_opa_t a)
+{
+#ifndef LUMILANG_LVGL_MOCK
+    if (a <= LV_OPA_MIN) return;
+    uint16_t *pixels = t->row565 + x;
+    bool swap = t->cf == LV_COLOR_FORMAT_RGB565_SWAPPED;
+    if (n >= 16 || swap) {   /* as rast_span_565() writes it: a byte-swapped panel's pixels too */
+        rast_span_565((uint8_t *) pixels, n, t->c16, a, swap);
+        return;
+    }
+    for (int32_t pixel = 0; pixel < n; pixel++) pixels[pixel] = a >= LV_OPA_MAX ? t->c16 : rast_mix565(t->c16, pixels[pixel], a);
+#else
+    (void) t; (void) x; (void) n; (void) a;
+#endif
+}
+
 /* Pixels [x, x+n) of row y at one coverage `a`: a fill where it is whole. */
 /* @cost O(w) per span; w <= 800 px */
 static inline __attribute__((always_inline)) void rast_span(const rast_target_t *t, int32_t x, int32_t y, int32_t n, lv_opa_t a)
 {
+#ifndef LUMILANG_LVGL_MOCK
+    if (t->row565) {
+        if (n > 0) rast_span_plain(t, x - t->clip.x1, n, a);
+        return;
+    }
+#endif
     if (t->opa < LV_OPA_MAX) a = LV_OPA_MIX2(a, t->opa);
     if (a <= LV_OPA_MIN || n <= 0) return;
 #ifndef LUMILANG_LVGL_MOCK
@@ -448,7 +494,9 @@ static bool rast_target(lv_layer_t *layer, const lv_area_t *box, lv_color_t colo
     t->layer = layer;
     t->mask = mask;
     t->base = NULL;
-    t->whole = lumilang_theme_inks_only();   /* UI-102: a palette's inks are whole too */
+    t->row565 = NULL;
+    t->whole = s_rast_whole || lumilang_theme_inks_only();   /* UI-102: a palette's inks are whole too */
+    t->cheap = s_rast_whole == RAST_CHEAP && !lumilang_theme_inks_only();
     if (!line_area_clip(&t->clip, &layer->_clip_area) || (mask && !line_area_clip(&t->clip, &mask->rect))) return false;
     if (!rast_direct(layer, t)) t->base = NULL;
     if (!t->base || mask) t->bpp = 0;
@@ -550,21 +598,44 @@ static void rast_flush_row(rast_row_t *r, const rast_target_t *t, int32_t y)
 
 /* Cells [j0, j1] read and cleared from `sum` on, each pixel at its running coverage, equal neighbours as one span. */
 /* @cost O(w) per row; w <= 800 px; bounded: equal neighbours join one span, so the spans cover each cell once */
-static int32_t rast_walk(rast_row_t *r, const rast_target_t *t, int32_t y, int32_t j0, int32_t j1, int32_t sum)
+static inline __attribute__((always_inline)) int32_t rast_walk_in(rast_row_t *r, const rast_target_t *t, int32_t y, int32_t j0,
+                                                                     int32_t j1, int32_t sum, bool plain)
 {
-    int32_t from = -1, *acc = r->acc, lo = r->lo;
-    lv_opa_t a = 0;
-    for (int32_t j = j0; j <= j1; j++) {
-        sum += acc[j];
-        acc[j] = 0;
+    int32_t *acc = r->acc, lo = r->lo, cell = j0;
+    if (cell == 0 && cell <= j1) {   /* cell 0 carries what lies left of the clip: summed, never drawn */
+        sum += acc[0];
+        acc[0] = 0;
+        cell = 1;
+    }
+    if (cell > j1) return sum;
+    sum += acc[cell];
+    acc[cell] = 0;
+    int32_t from = cell;
+    lv_opa_t a = rast_opa(sum);
+    for (cell++; cell <= j1; cell++) {
+        sum += acc[cell];
+        acc[cell] = 0;
         lv_opa_t o = rast_opa(sum);
-        if (j == 0 || (from >= 0 && o == a)) continue;
-        if (from >= 0) rast_span(t, lo + from - 1, y, j - from, a);
-        from = j;
+        if (o == a) continue;
+        if (plain) rast_span_plain(t, from - 1, cell - from, a);
+        else rast_span(t, lo + from - 1, y, cell - from, a);
+        from = cell;
         a = o;
     }
-    if (from >= 0) rast_span(t, lo + from - 1, y, j1 + 1 - from, a);
+    if (plain) rast_span_plain(t, from - 1, j1 + 1 - from, a);
+    else rast_span(t, lo + from - 1, y, j1 + 1 - from, a);
     return sum;
+}
+
+/* The two bodies: plain RGB565 at full opacity, and every other target. */
+/* @cost O(w) per row; as rast_walk_in */
+static inline __attribute__((always_inline)) int32_t rast_walk(rast_row_t *r, const rast_target_t *t, int32_t y, int32_t j0,
+                                                                  int32_t j1, int32_t sum)
+{
+#ifndef LUMILANG_LVGL_MOCK
+    if (t->row565) return rast_walk_in(r, t, y, j0, j1, sum, true);
+#endif
+    return rast_walk_in(r, t, y, j0, j1, sum, false);
 }
 
 /* Row y of a convex outline: the entering run, the inside at one coverage, the leaving run, and a sum the clip cut
@@ -605,11 +676,14 @@ static void rast_flush_runs(rast_row_t *r, const rast_target_t *t, int32_t y)
 /* @cost O(w) per edge row; w <= 800 px */
 static void rast_edge_at(rast_row_t *r, rast_edge_t *k, int32_t y, int8_t in)
 {
-    int32_t top = y << RAST_FX, ya = LV_MAX(top, k->y0), yb = LV_MIN(top + RAST_PX, k->y1);
-    int32_t xt = k->x, xb = rast_edge_step(k);
-    if (ya == k->y0) xt = k->x0;
-    if (yb == k->y1) xb = k->x1;
-    int32_t h = yb - ya, *run = r->runs ? r->run[k->d != in] : NULL;
+    int32_t xt = k->x, xb = rast_edge_step(k), h = RAST_PX;
+    if (y == k->row0 || y + 1 >= k->row1) {   /* its first or last row: it may start or end inside it, elsewhere the row is whole */
+        int32_t top = y << RAST_FX, ya = LV_MAX(top, k->y0), yb = LV_MIN(top + RAST_PX, k->y1);
+        if (ya == k->y0) xt = k->x0;
+        if (yb == k->y1) xb = k->x1;
+        h = yb - ya;
+    }
+    int32_t *run = k->run;
     if (!k->kind && r->open) rast_edge_row_open(r, xt, xb, k->d, h, run);
     else if (!k->kind && run) rast_edge_row_runs(r, xt, xb, k->d, h, run);
     else if (!k->kind) rast_edge_row(r, xt, xb, k->d, h);
@@ -631,51 +705,156 @@ static void rast_edge_at(rast_row_t *r, rast_edge_t *k, int32_t y, int8_t in)
 /* Each row of the clip: its edges' cells, then the row's pixels from the runs or the sorted list. Out of rast_fill() on
  * an esp32s3, whose frame holds the edges. */
 /* @cost O(rows x (pts + w)) per draw; rows <= 40 per band, pts <= 32, w <= 800; bounded: an edge row writes only the cells that edge crosses */
-static RAST_OWN_FRAME void rast_rows(rast_row_t *r, const rast_target_t *t, rast_edge_t *e, uint8_t ne, int8_t in)
+static RAST_OWN_FRAME void rast_rows(rast_row_t *r, rast_target_t *t, rast_edge_t *e, uint8_t ne, int8_t in)
 {
+#ifndef LUMILANG_LVGL_MOCK
+    bool plain = rast_plain(t);
+#endif
     for (int32_t y = t->clip.y1; y <= t->clip.y2; y++) {
+#ifndef LUMILANG_LVGL_MOCK
+        if (plain) rast_row_at(t, y);
+#endif
         r->t0 = r->run[0][0] = r->run[1][0] = INT32_MAX;
         r->t1 = r->run[0][1] = r->run[1][1] = -1;
         r->nt = 0;
-        for (uint8_t i = 0; i < ne; i++)
-            if (y >= e[i].row0 && y < e[i].row1) rast_edge_at(r, &e[i], y, in);
+        for (uint8_t edge = 0; edge < ne; edge++)
+            if (y >= e[edge].row0 && y < e[edge].row1) rast_edge_at(r, &e[edge], y, in);
         if (r->runs && (r->run[0][1] >= 0 || r->run[1][1] >= 0)) rast_flush_runs(r, t, y);
         else if (r->t1 >= 0) rast_flush_row(r, t, y);
     }
 }
 
 /* A row's crossings at its pixel centres, sorted, each with its edge's direction. */
-typedef struct { int32_t x; int8_t d; } rast_cross_t;
+typedef struct { int32_t x; int8_t d; bool hard; } rast_cross_t;   /* hard: its edge a later polygon shares */
+
+#ifndef LUMILANG_LVGL_MOCK
+/* fg over bg at `level` quarters, by halving: (a & 0xF7DE) drops each channel's low bit so two add without a carry. */
+static inline uint16_t rast_quarter(uint16_t fg, uint16_t bg, int32_t level)
+{
+    uint16_t half = (uint16_t) (((fg & 0xF7DEu) + (bg & 0xF7DEu)) >> 1);
+    if (level == 2) return half;
+    return (uint16_t) ((((level == 1 ? bg : fg) & 0xF7DEu) + (half & 0xF7DEu)) >> 1);
+}
+
+/* Pixel x of the current row at `level` quarters of the fill's colour (0 none, 4 whole). */
+static inline void rast_put_quarter(const rast_target_t *t, int32_t x, int32_t level)
+{
+    if (level <= 0 || x < t->clip.x1 || x > t->clip.x2) return;
+    uint16_t *p = t->row565 + (x - t->clip.x1);
+    bool swap = t->cf == LV_COLOR_FORMAT_RGB565_SWAPPED;
+    uint16_t bg = swap ? (uint16_t) ((*p >> 8) | (*p << 8)) : *p, v = level >= 4 ? t->c16 : rast_quarter(t->c16, bg, level);
+    *p = swap ? (uint16_t) ((v >> 8) | (v << 8)) : v;
+}
+
+/* The span [xl, xr) (1/256 px) of the current row, cheaply: whole pixels inside, and each end's pixel blended by
+ * how much of it the span holds at the row's centre, in quarters; a span inside one pixel still marks it. An end on
+ * an edge a later polygon shares (`hard_l`, `hard_r`) is whole, so the neighbour blends over it and no seam shows. */
+/* @cost O(w) per span; w <= 800 px */
+static void rast_span_cheap(const rast_target_t *t, int32_t xl, int32_t xr, bool hard_l, bool hard_r)
+{
+    int32_t pl = xl >> RAST_FX, pr = xr >> RAST_FX;
+    if (pl == pr) {
+        int32_t level = LV_MAX(((xr - xl) + RAST_PX / 8) >> (RAST_FX - 2), xr > xl ? 1 : 0);
+        rast_put_quarter(t, pl, hard_l || hard_r ? 4 : level);
+        return;
+    }
+    rast_put_quarter(t, pl, hard_l ? 4 : ((RAST_PX - (xl & (RAST_PX - 1))) + RAST_PX / 8) >> (RAST_FX - 2));
+    int32_t a = LV_MAX(pl + 1, t->clip.x1), b = LV_MIN(pr - 1, t->clip.x2);
+    if (b >= a) rast_span_plain(t, a - t->clip.x1, b - a + 1, LV_OPA_COVER);
+    rast_put_quarter(t, pr, hard_r && (xr & (RAST_PX - 1)) ? 4 : ((xr & (RAST_PX - 1)) + RAST_PX / 8) >> (RAST_FX - 2));
+}
+#endif
+
+typedef struct { int32_t x, rem, dq, dr, dy, y0, y1; int8_t d; bool hard; } rast_whole_edge_t;
+
+/* `pt`'s edges stepped down the pixel centres from the clip's first row: x = p.x + floor(dx (yc - p.y) / dy). */
+/* @cost O(pts) per fill; pts <= 32 */
+static void rast_whole_edges(const rast_target_t *t, const rast_pt_t *pt, uint8_t n, uint32_t snap, rast_whole_edge_t *e)
+{
+    for (uint8_t i = 0; i < n; i++) {
+        rast_pt_t p = pt[i], q = pt[(i + 1) % n];
+        e[i].hard = (snap >> i) & 1u;
+        e[i].d = p.y < q.y ? 1 : -1;
+        if (e[i].d < 0) { rast_pt_t s = p; p = q; q = s; }
+        e[i].y0 = rast_floordiv32(p.y - RAST_PX / 2 + RAST_PX - 1, RAST_PX);   /* the first centre at or below p */
+        e[i].y1 = rast_floordiv32(q.y - RAST_PX / 2 + RAST_PX - 1, RAST_PX);   /* the first centre at or below q: out */
+        e[i].y0 = LV_MAX(e[i].y0, t->clip.y1);
+        if (e[i].y0 >= e[i].y1) continue;
+        int64_t dx = q.x - p.x, num = dx * ((e[i].y0 << RAST_FX) + RAST_PX / 2 - p.y), step = dx * RAST_PX;
+        e[i].dy = q.y - p.y;
+        int64_t f = rast_floordiv(num, e[i].dy), fs = rast_floordiv(step, e[i].dy);
+        e[i].x = p.x + (int32_t) f;
+        e[i].rem = (int32_t) (num - f * e[i].dy);
+        e[i].dq = (int32_t) fs;
+        e[i].dr = (int32_t) (step - fs * e[i].dy);
+    }
+}
+
+/* Row y's crossings at its pixel centres into `c`, sorted, each with its edge's direction; how many. */
+/* @cost O(pts^2) per row; pts <= 32, an insertion sort */
+static uint8_t rast_whole_row(rast_whole_edge_t *e, uint8_t n, int32_t y, rast_cross_t *c)
+{
+    uint8_t m = 0;
+    for (uint8_t i = 0; i < n; i++) {   /* top in, bottom out; in outline order, as the crossings sort stably */
+        if (y < e[i].y0 || y >= e[i].y1) continue;
+        int32_t x = e[i].x;
+        e[i].x += e[i].dq;
+        e[i].rem += e[i].dr;
+        if (e[i].rem >= e[i].dy) { e[i].x++; e[i].rem -= e[i].dy; }
+        uint8_t k = m++;
+        while (k > 0 && c[k - 1].x > x) { c[k] = c[k - 1]; k--; }
+        c[k] = (rast_cross_t) { x, e[i].d, e[i].hard };
+    }
+    return m;
+}
 
 /* @req UI-96. `pt` on a 1-bit panel: a pixel is ink when its centre is inside (nonzero winding). Ties: a centre on a
  * top or left edge is in, on a bottom or right edge out, so two polygons sharing an edge neither overlap nor gap. */
 /* @cost O(rows x pts^2) per draw; rows <= 40 per band, pts <= 32, insertion sort of a row's crossings */
-static void rast_fill_whole(const rast_target_t *t, const rast_pt_t *pt, uint8_t n)
+static void rast_fill_whole(rast_target_t *t, const rast_pt_t *pt, uint8_t n, uint32_t snap)
 {
+    rast_whole_edge_t e[RAST_MAX_POINTS];
+    rast_whole_edges(t, pt, n, snap, e);
+#ifndef LUMILANG_LVGL_MOCK
+    bool plain = rast_plain(t);
+#endif
     rast_cross_t c[RAST_MAX_POINTS];
     for (int32_t y = t->clip.y1; y <= t->clip.y2; y++) {
-        int32_t yc = (y << RAST_FX) + RAST_PX / 2;
-        uint8_t m = 0;
-        for (uint8_t i = 0; i < n; i++) {
-            rast_pt_t p = pt[i], q = pt[(i + 1) % n];
-            int8_t d = p.y < q.y ? 1 : -1;
-            if (d < 0) { rast_pt_t s = p; p = q; q = s; }
-            if (yc < p.y || yc >= q.y) continue;   /* top in, bottom out */
-            int32_t x = p.x + (int32_t) rast_floordiv((int64_t) (q.x - p.x) * (yc - p.y), q.y - p.y);
-            uint8_t k = m++;
-            while (k > 0 && c[k - 1].x > x) { c[k] = c[k - 1]; k--; }
-            c[k] = (rast_cross_t) { x, d };
-        }
+#ifndef LUMILANG_LVGL_MOCK
+        if (plain) rast_row_at(t, y);
+#endif
+        uint8_t m = rast_whole_row(e, n, y, c);
         int32_t wind = 0;
         for (uint8_t i = 0; i + 1 < m; i++) {
             wind += c[i].d;
             if (!wind) continue;
+#ifndef LUMILANG_LVGL_MOCK
+            if (t->cheap && t->row565) {
+                rast_span_cheap(t, c[i].x, c[i + 1].x, c[i].hard, c[i + 1].hard);
+                continue;
+            }
+#endif
             /* pixels whose centre px*256+128 is in [c[i].x, c[i+1].x) */
             int32_t a = LV_MAX((c[i].x + RAST_PX / 2 - 1) >> RAST_FX, t->clip.x1);   /* the first centre at or past x */
             int32_t b = LV_MIN((c[i + 1].x + RAST_PX / 2 - 1) >> RAST_FX, t->clip.x2 + 1);
             rast_span(t, a, y, b - a, LV_OPA_COVER);
         }
     }
+    t->row565 = NULL;
+}
+
+/* `pt`'s edges stood at row `row`, each with its kind and its run; how many (a level edge has none). */
+/* @cost O(pts) per fill; pts <= 32 */
+static uint8_t rast_edges(rast_row_t *r, rast_edge_t *e, const rast_pt_t *pt, uint8_t n, uint32_t snap, int8_t in, int32_t row)
+{
+    uint8_t ne = 0;
+    for (uint8_t i = 0; i < n; i++)
+        if (rast_edge_init(&e[ne], pt[i], pt[(i + 1) % n], row)) {
+            e[ne].kind = (snap >> i) & 1u ? RAST_SNAP : r->coarse ? RAST_COARSE : RAST_SOFT;
+            e[ne].run = r->runs ? r->run[e[ne].d != in] : NULL;
+            ne++;
+        }
+    return ne;
 }
 
 /* `pt` (1/256 px) filled in `color`, under `mask` if not NULL; `snap` marks edges a later polygon shares. */
@@ -696,20 +875,18 @@ static void rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_colo
     if (box.y2 < box.y1 || !rast_target(layer, &box, color, opa, mask, &t)) return;   /* nothing of it in this pass */
     t.pend = &pend;
     if (t.whole) {
-        rast_fill_whole(&t, pt, n);
+        rast_fill_whole(&t, pt, n, snap);
         if (!t.bpp) rast_pend_flush(&t);
         return;
     }
-    rast_row_t r = { .lo = t.clip.x1, .hi = t.clip.x2, .runs = rast_convex(pt, n), .coarse = s_rast_coarse };
+    rast_row_t r = { .lo = t.clip.x1, .hi = t.clip.x2, .cells = t.clip.x2 - t.clip.x1 + 1, .runs = rast_convex(pt, n),
+                     .coarse = s_rast_coarse };
     if (!rast_scratch(r.hi - r.lo + 1)) return;   /* out of memory: not drawn */
     r.acc = s_rast_acc;
     r.open = r.runs && t.clip.x1 == box.x1 && t.clip.x2 == box.x2;
     rast_edge_t e[RAST_MAX_POINTS];
-    uint8_t ne = 0;
     int8_t in = rast_inside_sign(pt, n);
-    for (uint8_t i = 0; i < n; i++)
-        if (rast_edge_init(&e[ne], pt[i], pt[(i + 1) % n], t.clip.y1))
-            e[ne++].kind = (snap >> i) & 1u ? RAST_SNAP : r.coarse ? RAST_COARSE : RAST_SOFT;
+    uint8_t ne = rast_edges(&r, e, pt, n, snap, in, t.clip.y1);
     rast_rows(&r, &t, e, ne, in);
     if (!t.bpp) rast_pend_flush(&t);
 }

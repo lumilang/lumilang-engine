@@ -175,4 +175,8 @@ void lumilang_scaled_stats(lumilang_scaled_stats_t *stats);
 #if LUMILANG_TEST_HOOKS
 /* Test: each 3D face a ramp shades, by index, as it is shaded (UI-104). */
 extern void (*lumilang_s3_shade_hook)(unsigned face, uint16_t rgb565);
+/* Test: -1 a 3D scene draws cheap edges while it turns and full quality once it rests; always 0 full, 1 whole, 2 cheap. */
+extern int lumilang_s3_moving;
+/* Test: a 3D scene's settle repaints, and its faces filled at less than full quality, since boot. */
+extern uint32_t lumilang_s3_settles, lumilang_s3_moving_fills;
 #endif
