@@ -828,6 +828,7 @@ where the contrast reaches zero however well the two ends grade.
 | `fit` | `contain` (the default: all of it, letterboxed), `cover` (all of the box, cropped), `fill` (stretched) or `none` (its own size, centred). |
 | `tint` | a colour for an `A8` image, which is a mask; `fg` when unstated. Any other format is refused a `tint`. It is paint, as `color` is a label's: a class and a `while` look (`checked`, `pressed`, ...) may set it, and the node's own beats its classes'. On the node it may be a binding (`{"$": "t0.tint"}`) or a condition (`{"$": "on", "eq": 1, "then": "light", "else": "muted"}`, `expr` in place of `$`), repainted in place when the state changes (UI-60). |
 | `radius` | rounds the corners, clipping the picture, as `border_radius` rounds a box. |
+| `cache` | `false` draws the picture through LVGL's scaling every time. By default a still picture drawn at another size than its own (a `fit`, a box unlike it), unrotated and unrounded, is scaled once into a copy the panel keeps and drawn 1:1 after, the same pixels; whether, how much and in which memory is the platform's cache policy (PSRAM on a board that has it, none without), and a copy the policy has no room for is left to LVGL and logged once (F119). A size in motion is left to LVGL until it rests. @req UI-94 |
 
 The panel decodes nothing: a server converts to the size and format the
 manifest's `image_formats` lists (`RGB565`, `RGB565A8`, `A8`, `I1`, `I2`, `I4`,

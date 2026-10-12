@@ -208,8 +208,9 @@ typedef struct {
 typedef void (*lumilang_event_cb_t)(const lumilang_event_t *event);
 void lumilang_on_event(lumilang_event_cb_t cb);
 
-/* The caches of drawn pixels, at runtime: what the port's lumilang_port_cache_policy() said until now. A cache
- * already held past a smaller budget is kept until its screen goes. */
+/* The caches of drawn pixels, at runtime: what the port's lumilang_port_cache_policy() said until now. A surface
+ * already held past a smaller budget is kept until its screen goes; a scaled image's copy is let go, same pixels.
+ * @req UI-94 */
 void lumilang_set_cache_policy(const lumilang_cache_policy_t *policy);
 void lumilang_get_cache_policy(lumilang_cache_policy_t *policy);
 

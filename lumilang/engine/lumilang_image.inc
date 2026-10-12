@@ -438,6 +438,21 @@ static bool image_tint(ctx_t *c, lv_obj_t *o, lumiv_t node)
 /* A repeat's bound image: its `alt` handle, its entry's anim_target being its instance. @req UI-60 */
 static void alt_carrier(lv_event_t *e) { (void) e; }
 
+/* Whether LVGL may draw this image at a scale, so its draws are worth a scaled copy's two event handlers (LVGL pool):
+ * not with the cache policy off, `"cache": false` or `fit: none`, nor in a box of fixed pixels its picture's own size
+ * (one still coming arrives converted to its box). A box that grows or is clamped later is missed: LVGL scales it.
+ * @req UI-94 */
+static bool image_may_scale(ctx_t *context, lumiv_t node, lumiv_t width_value, lumiv_t height_value,
+                            const lv_image_dsc_t *picture, int32_t width, int32_t height)
+{
+    lumiv_t cache = P(context, node, LUMIK_CACHE), fit = P(context, node, LUMIK_FIT);
+    if (!cache_policy()->enabled || (lumiv_is_bool(cache) && !lumiv_is_true(cache)) || (lumiv_ok(fit) && lumiv_vocab(fit) == LUMIVV_NONE))
+        return false;
+    if (width == LV_SIZE_CONTENT && height == LV_SIZE_CONTENT) return false;   /* its picture's own size */
+    if (LV_COORD_IS_SPEC(width) || LV_COORD_IS_SPEC(height) || lumiv_is_obj(width_value) || lumiv_is_obj(height_value)) return true;
+    return picture && (width != (int32_t) picture->header.w || height != (int32_t) picture->header.h);
+}
+
 static void image_build(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t wv, lumiv_t hv, int32_t *w, int32_t *h)
 {
     lumiv_t altv = P(c, node, LUMIK_ALT), src = P(c, node, LUMIK_SRC);
@@ -454,6 +469,7 @@ static void image_build(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t wv, lumiv_t
     /* Fixed now, so an arrival moves no sibling. */
     size_default(wv, hv, LUMILANG_PX(pic ? PIC_SIDE(pic, w) : IMAGE_SIDE),
                  LUMILANG_PX(pic ? PIC_SIDE(pic, h) : IMAGE_SIDE), w, h);
+    if (image_may_scale(c, node, wv, hv, pic, *w, *h)) scaled_watch(o);   /* @req UI-94 */
     lumip_entry_t *e = !picked && state_binding(src) ? lumip_add(c, o, src, LUMIP_IMAGE, false) : NULL;
     if (e && !repeat_bound(c, src)) e->anim_target = altv.h;
     else if (e) lv_obj_add_event_cb(o, alt_carrier, LV_EVENT_DELETE, (void *) (uintptr_t) altv.h);   /* anim_target: its instance */
