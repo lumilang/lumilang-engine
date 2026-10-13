@@ -426,6 +426,13 @@ On the docs site's own page, `?page=ha`, grouped by `docs/src/groups.js`'s
 - `pages_sheet/` — `pages/` plus a `layers` sheet raised by a key, its list an
   `each` (only the rows in view built), closed by a key inside it because a
   layer's `on.dismiss` drops `set` (#1459).
+- `torture_home/` — a stress document: six pages of existing examples in one 258 KB document (ha_widgets tiles
+  and climate card, energy_house beside a 14-breaker fuse box built from one `breaker` component, the
+  turntable house, audio_mixer, flight_controls, weather-epaper), every imported document a component used once so
+  its ids, keys and classes are scoped by its instance; a header menu `set`s `/page` from inside a `menu_key`
+  component. Its dearest page is charged 77.9 KB of the 84.8 KB pool. `over_budget/torture_home_full` puts every
+  ha_widgets_* card on the overview and is refused on its budget (390 widgets, 213 KB). `measure.mjs` takes each
+  page's figures on five board classes, a menu tap and a turntable drag from a pinned render.wasm bundle.
 
 ## Art
 
