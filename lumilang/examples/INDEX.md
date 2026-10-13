@@ -221,6 +221,9 @@ this and see what it looks like".
   a network name bound to state, a password drawn as bullets and refused a
   `value`, a door code from the number pad that keeps its leading zero;
   `min_length` holds enter back, `on.submit` reports the text.
+- `number-entry/` — three `kind: "number"` fields on the number pad: a bound
+  setpoint with one place (a point key), a whole-minute timer, an offset below
+  zero (a sign key); enter reports a number inside `min`..`max` or nothing.
 - `xy-pad/` — a camera aim pad: `drag.x` and `drag.y` write `pan` and `tilt`
   from one finger over their own ranges, and the puck's `at` inverts them.
 - `instrument_radar/` — a sweep radar scope in one `shapes` group: a beam

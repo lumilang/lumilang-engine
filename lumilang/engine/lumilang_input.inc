@@ -11,11 +11,14 @@
 #define LUMILANG_INPUT_CHARS     64                                   /* $defs/node_input max_length's maximum */
 #define LUMILANG_INPUT_BYTES     (LUMILANG_INPUT_CHARS * KEYBOARD_CHAR_MAX + 1)
 #define LUMILANG_INPUT_DEFAULT   32
+#define LUMILANG_NUMBER_DEFAULT  12                                   /* a number field's characters unless max_length says */
 #define LUMILANG_PLACEHOLDER_MAX 48
 
 typedef struct {
-    uint8_t kind;              /* LUMIVV_TEXT, LUMIVV_PASSWORD or LUMIVV_PIN */
+    uint8_t kind;              /* LUMIVV_TEXT, LUMIVV_PASSWORD, LUMIVV_PIN or LUMIVV_NUMBER */
     uint8_t max_chars, min_chars;
+    uint8_t decimals;          /* a number's places after the point */
+    double min, max;           /* a number's range: enter outside it does nothing */
     bool typed;                /* typed into since the server's value: a server change waits for submit */
     const char *verb;          /* on.submit's emit or nav verb, or NULL */
     char placeholder[LUMILANG_PLACEHOLDER_MAX + 1];
@@ -54,13 +57,19 @@ void lumilang_set_keyboard_language(const char *tag)
 
 /* -------------------------------------------------------------- the field */
 
+/* A password's and a pin's characters are never drawn, printed or kept past enter. */
+static bool input_secret(const input_field_t *field)
+{
+    return field->kind == LUMIVV_PASSWORD || field->kind == LUMIVV_PIN;
+}
+
 /* What the field shows: the text, a bullet a character for a password or pin, else the placeholder (`*placeholder`). */
 /* @cost O(chars) per call; chars <= LUMILANG_INPUT_CHARS */
 static const char *input_shown(const input_field_t *field, char *out, size_t cap, bool *placeholder)
 {
     *placeholder = !field->text[0];
     if (*placeholder) return field->placeholder;
-    if (field->kind == LUMIVV_TEXT) return field->text;   /* a password's and a pin's characters are never drawn */
+    if (!input_secret(field)) return field->text;
     size_t at = 0;
     for (unsigned count = keyboard_char_count(field->text); count-- && at + 4 <= cap; at += 3) memcpy(out + at, "\xe2\x80\xa2", 3);
     out[at] = '\0';
@@ -215,6 +224,18 @@ static void input_clean(const input_field_t *field, char *text)
     while (keyboard_char_count(text) > field->max_chars) keyboard_delete_last(text);
 }
 
+/* A number field's value as it types (@req UI-107): `decimals` places, or nothing (logged) for a value that is no number. */
+static void input_number_text(const input_field_t *field, lumiv_t now, char *text, size_t cap)
+{
+    double value;
+    bool number = lumiv_is_num(now) ? (value = lumiv_dbl(now), true) : keyboard_number_parse(text, &value);
+    if (number) snprintf(text, cap, "%.*f", field->decimals, value);
+    else if (text[0]) {
+        LUMILOG(W, 155, "input: a number field's value is not a number; it shows empty");
+        text[0] = '\0';
+    }
+}
+
 /* The server's value, bound: shown unless the person has typed since. True when the text changed. */
 /* @cost O(chars) per call; chars <= LUMILANG_INPUT_CHARS */
 static bool input_value(input_field_t *field, lumiv_t now)
@@ -222,7 +243,8 @@ static bool input_value(input_field_t *field, lumiv_t now)
     if (field->typed) return false;
     char text[LUMILANG_INPUT_BYTES];
     lumiv_text(now, text, sizeof text);   /* JSON's escapes decoded; a longer value cut on a whole character */
-    input_clean(field, text);
+    if (field->kind == LUMIVV_NUMBER) input_number_text(field, now, text, sizeof text);
+    else input_clean(field, text);
     if (!strcmp(field->text, text)) return false;
     memcpy(field->text, text, sizeof text);
     return true;
@@ -230,7 +252,7 @@ static bool input_value(input_field_t *field, lumiv_t now)
 
 /* ----------------------------------------------------------- the keyboard */
 
-static const char *const KEYBOARD_PAGE_NAMES[4] = { "letters", "accents", "symbols", "digits" };
+static const char *const KEYBOARD_PAGE_NAMES[5] = { "letters", "accents", "symbols", "digits", "number" };
 
 /* What a key shows: its character in the shift's case, a cycle's letters, or a word for a special key. */
 static const char *key_caption(const keyboard_key_t *key, char out[24])
@@ -248,6 +270,7 @@ static const char *key_caption(const keyboard_key_t *key, char out[24])
     }
     case KEY_SHIFT: return s_live->shift == 2 ? "AA" : "Aa";
     case KEY_DELETE: return "\xc2\xab";   /* « */
+    case KEY_SIGN: return "\xc2\xb1";     /* ± */
     case KEY_ENTER: return "OK";
     case KEY_SPACE: return "";
     default: return key->text;
@@ -257,7 +280,8 @@ static const char *key_caption(const keyboard_key_t *key, char out[24])
 /* A key's name in the tree dump: its character, a cycle's text, or its role. */
 static const char *key_name(const keyboard_key_t *key, char out[32])
 {
-    static const char *const ROLES[] = { [KEY_SHIFT] = "shift", [KEY_DELETE] = "delete", [KEY_ENTER] = "enter", [KEY_SPACE] = "space" };
+    static const char *const ROLES[] = { [KEY_SHIFT] = "shift", [KEY_DELETE] = "delete", [KEY_ENTER] = "enter", [KEY_SPACE] = "space",
+                                         [KEY_SIGN] = "sign" };
     if (key->action == KEY_TYPE) snprintf(out, 32, "sys_kb.%.*s", (int) keyboard_char_bytes(key->text), key->text);
     else if (key->action == KEY_CYCLE) snprintf(out, 32, "sys_kb.%s", key->text);
     else if (key->action == KEY_PAGE) snprintf(out, 32, "sys_kb.%s", KEYBOARD_PAGE_NAMES[key->page]);
@@ -350,8 +374,9 @@ static void keyboard_draw_preview(lv_layer_t *layer, const lv_area_t *sheet)
     lv_area_t row = { sheet->x1, sheet->y1, sheet->x2, sheet->y1 + s_live->preview_height - 1 };
     const lv_font_t *font = font_role_v(LUMIVV_BODY), *small = font_role_v(LUMIVV_CAPTION);
     int32_t pad = mm_to_px(1.5);
-    char count[16];
-    snprintf(count, sizeof count, "%u/%u", keyboard_char_count(field->text), field->max_chars);
+    char count[40];
+    if (field->kind == LUMIVV_NUMBER) snprintf(count, sizeof count, "%.*f \xe2\x80\x93 %.*f", field->decimals, field->min, field->decimals, field->max);
+    else snprintf(count, sizeof count, "%u/%u", keyboard_char_count(field->text), field->max_chars);
     int32_t count_width = text_width(count, small);
     lv_area_t count_box = { row.x2 - pad - count_width, row.y1, row.x2 - pad, row.y2 };
     draw_text_line(layer, &count_box, count, small, lumilang_token(s_live->short_of_min ? "danger" : "muted"), false);
@@ -375,6 +400,18 @@ static void keyboard_draw(lv_event_t *e)
     keyboard_draw_keys(layer);
 }
 
+/* The pad a pin or a number types on, and which of the number pad's optional keys its range asks for. */
+static keyboard_page_t keyboard_pad_of(const input_field_t *field)
+{
+    return field->kind == LUMIVV_NUMBER ? KEYBOARD_NUMBER : KEYBOARD_DIGITS;
+}
+
+static unsigned keyboard_number_keys(const input_field_t *field)
+{
+    if (field->kind != LUMIVV_NUMBER) return 0;
+    return (field->min < 0 ? KEYBOARD_NUMBER_SIGN : 0u) | (field->decimals ? KEYBOARD_NUMBER_POINT : 0u);
+}
+
 static void keyboard_layout(void)
 {
     input_field_t *field = input_of(s_kb.field);
@@ -383,9 +420,10 @@ static void keyboard_layout(void)
     int16_t width = (int16_t) lv_area_get_width(&sheet), height = (int16_t) lv_area_get_height(&sheet);
     int16_t gap = (int16_t) LV_MAX(2, mm_to_px(0.8));
     s_live->form = width * 25.4 / lumilang_dpi() / 10 >= 6.0 ? KEYBOARD_FULL : KEYBOARD_COMPACT;
-    if (field && field->kind == LUMIVV_PIN) s_live->page = KEYBOARD_DIGITS;
+    if (field && (field->kind == LUMIVV_PIN || field->kind == LUMIVV_NUMBER)) s_live->page = keyboard_pad_of(field);
     keyboard_plan(&s_live->plan, s_live->form, (keyboard_page_t) s_live->page, s_kb.language, &s_live->cycles, 0,
-                  s_live->preview_height, width, (int16_t) ((height - s_live->preview_height) / KEYBOARD_MAX_ROWS), gap);
+                  s_live->preview_height, width, (int16_t) ((height - s_live->preview_height) / KEYBOARD_MAX_ROWS), gap,
+                  field ? keyboard_number_keys(field) : 0);
     if (s_live->cursor >= s_live->plan.count) s_live->cursor = s_live->plan.count - 1;
 }
 
@@ -416,6 +454,7 @@ static void keyboard_type(const char *character)
 {
     input_field_t *field = input_of(s_kb.field);
     char upper[KEYBOARD_CHAR_MAX + 1];
+    if (field->kind == LUMIVV_NUMBER && !keyboard_number_takes(field->text, character[0], field->decimals)) return;
     if (s_live->shift) keyboard_upper(character, upper);
     else snprintf(upper, sizeof upper, "%.*s", (int) keyboard_char_bytes(character), character);
     if (!keyboard_append(field->text, sizeof field->text, field->max_chars, upper)) return;
@@ -449,16 +488,25 @@ static void keyboard_cycle(int index)
     s_live->cycle_at = now;
 }
 
+/* Whether enter may report the field: enough characters, and a number inside min..max (@req UI-107). */
+static bool input_complete(const input_field_t *field)
+{
+    double value;
+    if (field->kind == LUMIVV_NUMBER) return keyboard_number_parse(field->text, &value) && value >= field->min && value <= field->max;
+    return keyboard_char_count(field->text) >= field->min_chars;
+}
+
 static void keyboard_submit(void)
 {
     input_field_t *field = input_of(s_kb.field);
-    if (keyboard_char_count(field->text) < field->min_chars) {
+    if (!input_complete(field)) {
         s_live->short_of_min = true;
+        keyboard_invalidate_preview();   /* the count or range turns `danger` now, not at the next key */
         return;
     }
     lv_obj_send_event(s_kb.field, LV_EVENT_READY, NULL);
     field = input_of(s_kb.field);   /* a `set` that rebuilt the screen moved the keys to the successor, or none */
-    if (field && field->kind != LUMIVV_TEXT) memset(field->text, 0, sizeof field->text);
+    if (field && input_secret(field)) memset(field->text, 0, sizeof field->text);
     if (field) field->typed = false;
     keyboard_close();                /* and wipes a draft the rebuild left */
 }
@@ -478,6 +526,7 @@ static void keyboard_edit(int index, const keyboard_key_t *key, bool hold)
     if (key->action == KEY_TYPE || key->action == KEY_SPACE) keyboard_type(key->action == KEY_SPACE ? " " : key->text);
     else if (key->action == KEY_CYCLE) keyboard_cycle(index);
     else if (key->action == KEY_SHIFT) s_live->shift = hold ? 2 : s_live->shift ? 0 : 1;
+    else if (key->action == KEY_SIGN) field->typed |= keyboard_number_negate(field->text, sizeof field->text, field->max_chars);
     else if (key->action == KEY_DELETE) {
         if (hold) field->text[0] = '\0';
         else keyboard_delete_last(field->text);
@@ -590,7 +639,9 @@ static void keyboard_show(lv_obj_t *field)
         lv_obj_add_event_cb(s_kb.sheet, keyboard_pressed, LV_EVENT_ALL, NULL);
         keyboard_place();
     }
-    s_live->page = input_of(field)->kind == LUMIVV_PIN ? KEYBOARD_DIGITS : s_live->page == KEYBOARD_DIGITS ? KEYBOARD_LETTERS : s_live->page;
+    const input_field_t *typed = input_of(field);
+    bool pad = typed->kind == LUMIVV_PIN || typed->kind == LUMIVV_NUMBER;
+    s_live->page = pad ? keyboard_pad_of(typed) : s_live->page >= KEYBOARD_DIGITS ? KEYBOARD_LETTERS : s_live->page;
     s_live->cursor = -1;
     keyboard_layout();
     lv_obj_invalidate(s_kb.sheet);
@@ -664,11 +715,13 @@ static void input_submitted(lv_event_t *e)
     input_field_t *field = input_of(o);
     if (!field || !field->verb) return;
     const char *from = node_id(o);
-    if (!strncmp(field->verb, "nav.", 4)) {
-        lumiev_report(o, field->verb, from, NULL);
+    double number;
+    if (!strncmp(field->verb, "nav.", 4) || field->kind == LUMIVV_NUMBER) {   /* a number goes as a number, UI-107 */
+        bool valued = field->kind == LUMIVV_NUMBER && keyboard_number_parse(field->text, &number);
+        lumiev_report(o, field->verb, from, valued ? &number : NULL);
         return;
     }
-    bool secret = field->kind != LUMIVV_TEXT;
+    bool secret = input_secret(field);
     if (secret) printf("@@FEV {\"verb\":\"%s\",\"from\":\"%s\",\"length\":%u}\n", field->verb, from, keyboard_char_count(field->text));
     else {
         char escaped[LUMILANG_INPUT_BYTES * 2];
@@ -681,13 +734,30 @@ static void input_submitted(lv_event_t *e)
                                       .local = built_locally(o) });
 }
 
+/* A number field's range and places: min 0, max 100, no places unless the document says; a range that holds
+ * nothing is logged and opened to the default's. */
+static void input_number_options(ctx_t *c, lumiv_t node, input_field_t *field)
+{
+    lumiv_t least = P(c, node, LUMIK_MIN), most = P(c, node, LUMIK_MAX);
+    field->min = lumiv_is_num(least) ? lumiv_dbl(least) : 0;
+    field->max = lumiv_is_num(most) ? lumiv_dbl(most) : 100;
+    field->decimals = (uint8_t) clampi(lumiv_int(P(c, node, LUMIK_DECIMALS), 0), 0, 3);
+    if (field->min < field->max) return;
+    LUMILOG(W, 156, "input: a number field's min is not below its max; it takes 0 to 100");
+    field->min = 0;
+    field->max = 100;
+}
+
 /* What the document says of the field: its kind, its lengths and its placeholder. */
 static void input_options(ctx_t *c, lumiv_t node, input_field_t *field)
 {
     lumiv_t kind = P(c, node, LUMIK_KIND);
-    field->kind = (uint8_t) (lumiv_is_str(kind) && (lumiv_vocab(kind) == LUMIVV_PASSWORD || lumiv_vocab(kind) == LUMIVV_PIN) ? lumiv_vocab(kind) : LUMIVV_TEXT);
+    int vocab = lumiv_is_str(kind) ? lumiv_vocab(kind) : LUMIVV_TEXT;
+    field->kind = (uint8_t) (vocab == LUMIVV_PASSWORD || vocab == LUMIVV_PIN || vocab == LUMIVV_NUMBER ? vocab : LUMIVV_TEXT);
     lumiv_t most = P(c, node, LUMIK_MAX_LENGTH), least = P(c, node, LUMIK_MIN_LENGTH);
-    field->max_chars = (uint8_t) LV_MAX(1, LV_MIN(lumiv_is_num(most) ? lumiv_int(most, LUMILANG_INPUT_DEFAULT) : LUMILANG_INPUT_DEFAULT, LUMILANG_INPUT_CHARS));
+    int32_t default_chars = field->kind == LUMIVV_NUMBER ? LUMILANG_NUMBER_DEFAULT : LUMILANG_INPUT_DEFAULT;
+    field->max_chars = (uint8_t) LV_MAX(1, LV_MIN(lumiv_is_num(most) ? lumiv_int(most, default_chars) : default_chars, LUMILANG_INPUT_CHARS));
+    if (field->kind == LUMIVV_NUMBER) input_number_options(c, node, field);
     field->min_chars = (uint8_t) LV_MAX(0, LV_MIN(lumiv_is_num(least) ? lumiv_int(least, 0) : 0, field->max_chars));
     unsigned length = 0;
     lumiv_t hint = P(c, node, LUMIK_PLACEHOLDER);

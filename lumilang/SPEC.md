@@ -1683,12 +1683,21 @@ keyboard is up (§5 Looks).
 | Property | Values | Meaning |
 |---|---|---|
 | `id` | required | Typing survives a rebuild of the same document; a key board focuses it by it |
-| `kind` | `text` (default), `password`, `pin` | `password` and `pin` draw a bullet a character and are reported as secret; `pin` types from a number pad and is text, so `0420` keeps its zero |
+| `kind` | `text` (default), `password`, `pin`, `number` | `password` and `pin` draw a bullet a character and are reported as secret; `pin` types from a number pad and is text, so `0420` keeps its zero; `number` is below |
 | `value` | text up to 64, or a `$` key | Shown until someone types; a server change shows again after enter. Refused on a `password` |
 | `placeholder` | text up to 48 | Shown, muted, while the field is empty |
 | `max_length` | 1..64, default 32 | Characters it holds; a key past it does nothing and the keyboard's count says so |
 | `min_length` | 0..64, default 0 | Characters enter needs; short of it, enter does nothing and the count turns `danger` |
 | `on.submit` | action | An `emit` reports the verb with `value` the text, a JSON string; `nav` navigates; a `set` of literals writes locally. `set` with `emit` is refused |
+| `min`, `max` | numbers, default 0 and 100 | A `number` field's range: enter outside it does nothing and the keyboard shows the range in `danger` |
+| `decimals` | 0..3, default 0 | A `number` field's places after the point |
+
+**A number field** (`UI-107`) types on the number pad: digits, delete, a wide 0 and enter, a
+point key only where `decimals` is above 0 and a sign key only where `min` is below 0. It
+takes one point and no more places than `decimals`. Its `value` is a number, shown with
+`decimals` places. Enter reports the number itself - the same emit a slider makes, `value`
+a JSON number - when it lies in `min`..`max`, and nothing otherwise. The point is `.` in
+every language.
 
 **The keyboard is the device's.** Its language is a device setting (`en` QWERTY, `de`
 QWERTZ, `fr` AZERTY, `it`, `es`), never a document's; each has its accented letters on a

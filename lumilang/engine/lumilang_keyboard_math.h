@@ -11,7 +11,11 @@ typedef enum {
     KEYBOARD_ENGLISH, KEYBOARD_GERMAN, KEYBOARD_FRENCH, KEYBOARD_ITALIAN, KEYBOARD_SPANISH, KEYBOARD_LANGUAGES
 } keyboard_language_t;
 
-typedef enum { KEYBOARD_LETTERS, KEYBOARD_ACCENTS, KEYBOARD_SYMBOLS, KEYBOARD_DIGITS } keyboard_page_t;
+typedef enum { KEYBOARD_LETTERS, KEYBOARD_ACCENTS, KEYBOARD_SYMBOLS, KEYBOARD_DIGITS, KEYBOARD_NUMBER } keyboard_page_t;
+
+/* The number pad's optional keys (KEYBOARD_NUMBER): a sign key where the range goes below zero, a point where it has places. */
+#define KEYBOARD_NUMBER_SIGN  1u
+#define KEYBOARD_NUMBER_POINT 2u
 
 /* FULL: a row of ten letters, from about 6 mm a key; COMPACT: a phone's multi-tap pad, four keys across. */
 typedef enum { KEYBOARD_FULL, KEYBOARD_COMPACT } keyboard_form_t;
@@ -20,6 +24,7 @@ typedef enum {
     KEY_TYPE,      /* types `text`, one character */
     KEY_CYCLE,     /* multi-tap: each tap within KEYBOARD_CYCLE_MS steps through `text` in place */
     KEY_SHIFT, KEY_DELETE, KEY_ENTER, KEY_SPACE,
+    KEY_SIGN,      /* a number's leading minus, on and off */
     KEY_PAGE,      /* shows page `page` */
 } keyboard_action_t;
 
@@ -325,16 +330,31 @@ static inline void keyboard_plan_digits(keyboard_builder_t *builder)
     keyboard_put(builder, KEYBOARD_SPECIAL(KEY_ENTER, "enter", 1));
 }
 
+/* The number pad (@req UI-107): the digits, delete, the sign and point keys `keys` asks for, a wide 0 and enter. */
+static inline void keyboard_plan_number(keyboard_builder_t *builder, unsigned keys)
+{
+    static const char *const ROWS[3] = { "123", "456", "789" };
+    static const keyboard_key_t ENDS[3] = { { "delete", KEY_DELETE, 0, 1, 0 }, { "sign", KEY_SIGN, 0, 1, 0 }, { ".", KEY_TYPE, 0, 1, 0 } };
+    static const unsigned WANTS[3] = { 0, KEYBOARD_NUMBER_SIGN, KEYBOARD_NUMBER_POINT };
+    for (int row = 0; row < 3; row++, keyboard_next_row(builder)) {
+        keyboard_put_chars(builder, ROWS[row], 1, 0, 3, false);
+        if ((keys & WANTS[row]) == WANTS[row]) keyboard_put(builder, ENDS[row]);
+    }
+    keyboard_put(builder, (keyboard_key_t) { .text = "0", .action = KEY_TYPE, .span = 3 });
+    keyboard_put(builder, KEYBOARD_SPECIAL(KEY_ENTER, "enter", 1));
+}
+
 /* Where every key of `page` sits in a `width` x (4 x `key_height`) area at (`left`, `top`), `gap` between keys. */
 static inline void keyboard_plan(keyboard_plan_t *plan, keyboard_form_t form, keyboard_page_t page,
                                  keyboard_language_t language, const keyboard_cycles_t *cycles,
-                                 int16_t left, int16_t top, int16_t width, int16_t key_height, int16_t gap)
+                                 int16_t left, int16_t top, int16_t width, int16_t key_height, int16_t gap, unsigned number_keys)
 {
     memset(plan, 0, sizeof *plan);
     plan->rows = KEYBOARD_MAX_ROWS;
-    plan->columns = page == KEYBOARD_DIGITS ? 3 : form == KEYBOARD_FULL ? 20 : 4;
+    plan->columns = page == KEYBOARD_DIGITS ? 3 : page == KEYBOARD_NUMBER || form == KEYBOARD_COMPACT ? 4 : 20;
     keyboard_builder_t builder = { plan, left, top, width, key_height, gap, 0, 0 };
-    if (page == KEYBOARD_DIGITS) keyboard_plan_digits(&builder);
+    if (page == KEYBOARD_NUMBER) keyboard_plan_number(&builder, number_keys);
+    else if (page == KEYBOARD_DIGITS) keyboard_plan_digits(&builder);
     else if (form == KEYBOARD_FULL) keyboard_plan_full(&builder, page, language);
     else keyboard_plan_compact(&builder, page, cycles);
 }
@@ -380,4 +400,55 @@ static inline int keyboard_key_toward(const keyboard_plan_t *plan, int from, int
         }
     }
     return best;
+}
+
+/* ------------------------------------------------------------- numbers */
+
+/* Whether a number field takes `character` after `text`: a digit while the places allow it, one point where
+ * `decimals` is above 0. */
+/* @cost O(bytes) per key; bytes <= 257 */
+static inline bool keyboard_number_takes(const char *text, char character, unsigned decimals)
+{
+    const char *point = strchr(text, '.');
+    if (character == '.') return decimals > 0 && !point;
+    if (character < '0' || character > '9') return false;
+    return !point || strlen(point + 1) < decimals;
+}
+
+/* A number field's leading minus, added or taken away in place; false when `room` characters leave none for it. */
+/* @cost O(bytes) per key; bytes <= 257 */
+static inline bool keyboard_number_negate(char *text, size_t cap, unsigned room)
+{
+    size_t length = strlen(text);
+    if (text[0] == '-') {
+        memmove(text, text + 1, length);
+        return true;
+    }
+    if (length + 2 > cap || keyboard_char_count(text) + 1 > room) return false;
+    memmove(text + 1, text, length + 1);
+    text[0] = '-';
+    return true;
+}
+
+/* A number field's text as a number: a minus, digits, a point and digits, each but one digit optional; false for
+ * anything else, a lone sign or point among it. */
+/* @cost O(bytes) per call; bytes <= 257 */
+static inline bool keyboard_number_parse(const char *text, double *out)
+{
+    bool negative = *text == '-', point = false;
+    double whole = 0, scale = 1;
+    unsigned digits = 0;
+    for (text += negative; *text; text++) {
+        if (*text == '.' && !point) {
+            point = true;
+            continue;
+        }
+        if (*text < '0' || *text > '9') return false;
+        whole = whole * 10 + (*text - '0');
+        if (point) scale *= 10;
+        digits++;
+    }
+    if (!digits) return false;
+    *out = (negative ? -whole : whole) / scale;
+    return true;
 }
