@@ -168,6 +168,11 @@ extern uint32_t lumilang_cache_fills, lumilang_cache_blits;
 extern uint32_t lumilang_backdrop_fills, lumilang_backdrop_blits;
 /* Test-only, since boot: backdrops the cache policy had no room for, drawn without one (UI-94). */
 extern uint32_t lumilang_backdrop_refused;
+/* Spike: a 3D scene's order and fill (1: a tree built once orders it, 2: covered rows are not filled); 0 as ever. */
+extern int lumilang_s3_structures;
+/* Spike: every 3D tree built since boot - nodes, parts, cuts, crossings drawn uncut, parts no plane parts, its
+ * bytes, the bytes its parts add to the scene arrays. */
+extern uint32_t lumilang_s3_bsp_stats[7];
 /* Test-only: the PSRAM every `cache` holds now, headers included (UI-94). */
 size_t lumilang_cache_debug_bytes(void);
 /* Test-only: what the scaled copies of still images hold now, and since boot the draws from a copy, the copies made,

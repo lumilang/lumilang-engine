@@ -47,6 +47,7 @@ typedef struct {
     uint8_t tee;               /* a box face's edges other solids' faces in its plane cover in a T (s3_tee_edges) */
     int16_t nx, ny, nz;        /* Q14 */
     uint32_t snap;             /* edges a later polygon of this update shares (UI-93's seam rule) */
+    int16_t show0, show1;      /* the rows of it no later face covers (s3_occlude); show1 < show0: none */
 } s3_face_t;
 
 /* A face this update fills: seen, and not wholly under a decal. */
@@ -92,6 +93,29 @@ typedef struct {
     int32_t kn[S3_STEPS];       /* where each colour is reached, normal·light Q28: the middle of its level's span */
 } s3_ramp_t;
 
+/* A run of solids, faces and boxes ordered by a binary space partition built once: each node a plane, what lies behind
+ * it drawn before what lies in it, and that before what lies in front, as the camera stands. A cuttable item a plane
+ * crosses is cut in two at the build; then any view's order is one walk, with no sort and no window. */
+#define S3_BSP_SLACK 13          /* 1/256 unit a solid may reach across a plane and count as one side (walls overlap at corners) */
+#define S3_BSP_TRY 8             /* parts whose planes a node tries */
+#define S3_BSP_DEPTH 48          /* past it a node is a leaf, its parts ordered by depth */
+#define S3_BSP_CUT 128           /* a cut costs this many parts of imbalance (NeonPlan: 183 cuts at 128, 200 at 32, 273 at 8) */
+#define S3_BSP_WHOLE 1000        /* an item drawn whole across a plane (it cannot be cut) costs this many */
+
+typedef struct { int16_t n[3], o[3]; uint16_t front, back, on0, on_n; } s3_node_t;   /* n Q14 (0: a leaf), o a point on it */
+
+typedef struct s3_cut_s { uint16_t v, a, b, t; } s3_cut_t;   /* corner `v` lies `t` (Q16) of the way from `a` to `b` */
+
+typedef struct s3_bsp_s {
+    s3_node_t *node;
+    uint16_t *on;                  /* the parts in a node's plane in document order, or a leaf's */
+    int32_t *seg;                  /* the top level: >= 0 an item drawn where it stands, < 0 -(root + 1) */
+    s3_cut_t *cut;                 /* the cut corners, in order: each projected from two before it */
+    int32_t (*sub)[2];             /* a cut corner's pixel, 1/256 px: on its edge exactly, where sv rounds */
+    uint32_t *is_cut;              /* a bit a corner: a cut */
+    uint16_t n_node, n_on, n_seg, cap_node, cap_on, n_cut;
+} s3_bsp_t;
+
 typedef struct s3_s {
     lv_obj_t *obj;
     const luminode_doc_t *doc, *state;
@@ -130,12 +154,18 @@ typedef struct s3_s {
     bool turn_pending;             /* a turn not drawn yet */
     bool turned_once, moving;      /* a turn seen; turns under S3_SETTLE_MS apart: faces drawn whole */
     struct s3_s *next;             /* every scene shown, for a press to ask */
+    struct s3_bsp_s *bsp;          /* S3_BSP: the scene's trees, NULL sorted as ever */
     bool pub_due;                  /* a lead's side changed: published after the update */
     bool ramp_full;                /* F118 said once */
 } s3_t;
 static s3_t *s_s3;
 
 uint32_t lumilang_s3_faces_drawn;     /* test and bench: faces filled */
+enum { S3_BSP = 1, S3_OCCLUDE = 2, S3_SMALL = 8 };   /* 4 was band skip, which `reach` does always */
+#define S3_BSP_STATS 7
+int lumilang_s3_structures;           /* spike: S3_BSP orders by a tree built once, S3_OCCLUDE skips covered rows,
+                                    * S3_SMALL fills no face under S3_SMALL_PX2; 0 as ever */
+#define S3_SMALL_PX2 12              /* S3_SMALL: a face smaller than this many px^2 on the glass is not filled */
 #if LUMILANG_TEST_HOOKS
 uint32_t lumilang_s3_settles, lumilang_s3_moving_fills;   /* test: settle repaints; faces filled at less than full quality */
 int lumilang_s3_moving = -1;          /* test: -1 as its turns come, else the edge quality always: 0 full, 1 whole, 2 cheap */
@@ -862,6 +892,38 @@ static S3_ONCE int32_t s3_turn(const s3_t *g, ctx_t *c)
     return s3_fix(fmodf((float) s3_number(c, g->angle, 0), 360.0f), FX_STEPS);
 }
 
+/* Corner `v`'s pixel in 1/256 px: a cut's exact place on its edge, else its own whole pixel. */
+static inline void s3_sub_of(const s3_t *g, uint16_t v, int32_t *x, int32_t *y)
+{
+    const s3_bsp_t *b = g->bsp;
+    if (b && b->n_cut && (b->is_cut[v >> 5] >> (v & 31) & 1u)) {
+        *x = b->sub[v][0];
+        *y = b->sub[v][1];
+        return;
+    }
+    *x = g->sv[v].x * RAST_PX;
+    *y = g->sv[v].y * RAST_PX;
+}
+
+/* Each cut corner's pixel from its edge's two ends as they project (a cut of a cut after it), so a cut edge stays on
+ * the line the uncut one drew; its whole pixel too. */
+/* @cost O(cuts) per update; cuts <= 4096 */
+static void s3_bsp_cuts(s3_t *g)
+{
+    s3_bsp_t *b = g->bsp;
+    for (uint16_t c = 0; c < b->n_cut; c++) {
+        const s3_cut_t *cut = &b->cut[c];
+        int32_t ax, ay, bx, by;
+        s3_sub_of(g, cut->a, &ax, &ay);
+        s3_sub_of(g, cut->b, &bx, &by);
+        int32_t x = ax + (int32_t) (((int64_t) (bx - ax) * cut->t + 32768) >> 16);
+        int32_t y = ay + (int32_t) (((int64_t) (by - ay) * cut->t + 32768) >> 16);
+        b->sub[cut->v][0] = x;
+        b->sub[cut->v][1] = y;
+        g->sv[cut->v] = (s3_pt_t) { (int16_t) ((x + RAST_PX / 2) >> RAST_FX), (int16_t) ((y + RAST_PX / 2) >> RAST_FX) };
+    }
+}
+
 /* Every vertex's pixel at turn (cs, sn); a shadow's moved along the light by its height. */
 /* @cost O(verts) per update; verts <= 4096; bounded: the inner loop walks one item's own vertices */
 static void s3_project(s3_t *g, int32_t cs, int32_t sn)
@@ -886,6 +948,7 @@ static void s3_project(s3_t *g, int32_t cs, int32_t sn)
             g->sv[i] = (s3_pt_t) { (int16_t) LV_MAX(INT16_MIN, LV_MIN(px, INT16_MAX)), (int16_t) LV_MAX(INT16_MIN, LV_MIN(py, INT16_MAX)) };   /* off any glass */
         }
     }
+    if (g->bsp && g->bsp->n_cut) s3_bsp_cuts(g);
 }
 
 /* Indices of the convex hull of `p`, counter-clockwise; its count. */
@@ -1401,6 +1464,71 @@ static S3_ONCE void s3_sort(s3_t *g, int32_t cs, int32_t sn)
     }
 }
 
+
+/* A leaf's parts, in `ord` from `at`, farther centroid first (a leaf holds more than one only where no plane parts them). */
+/* @cost O(leaf^2) per leaf; leaf: the parts no plane parts, a handful */
+static void s3_bsp_leaf(s3_t *g, uint16_t at, uint16_t n, int32_t cs, int32_t sn)
+{
+    for (uint16_t i = at; i < at + n; i++) {
+        s3_item_t *it = &g->item[g->ord[i]];
+        it->depth = ((it->cy * cs - it->cx * sn) >> 15) * g->cp + it->cz * g->sp;
+    }
+    for (uint16_t i = (uint16_t) (at + 1); i < at + n; i++)
+        for (uint16_t j = i; j > at && s3_farther(g, g->ord[j], g->ord[j - 1]); j--) {
+            uint16_t t = g->ord[j]; g->ord[j] = g->ord[j - 1]; g->ord[j - 1] = t;
+        }
+}
+
+/* The tree from `root` into `ord` back to front: at each node what lies on the far side of its plane, then in it, then
+ * on the near side. */
+/* @cost O(nodes + parts) per walk; bounded: each node once, its stack S3_BSP_DEPTH deep */
+static void s3_bsp_walk(s3_t *g, const s3_bsp_t *b, uint16_t root, const int32_t v[3], int32_t cs, int32_t sn)
+{
+    struct { uint16_t node; uint8_t stage; } stack[S3_BSP_DEPTH + 2];
+    int top = 0;
+    stack[0].node = root;
+    stack[0].stage = 0;
+    while (top >= 0) {
+        const s3_node_t *node = &b->node[stack[top].node];
+        bool near_front = (int64_t) node->n[0] * v[0] + (int64_t) node->n[1] * v[1] + (int64_t) node->n[2] * v[2] >= 0;
+        uint16_t far = near_front ? node->back : node->front, near = near_front ? node->front : node->back;
+        if (stack[top].stage == 0) {
+            stack[top].stage = 1;
+            if (far != S3_NONE) stack[++top] = (typeof(stack[0])) { far, 0 };
+            continue;
+        }
+        if (stack[top].stage == 1) {
+            stack[top].stage = 2;
+            uint16_t at = g->n_ord;
+            for (uint16_t i = 0; i < node->on_n; i++) g->ord[g->n_ord++] = b->on[node->on0 + i];
+            if (!node->n[0] && !node->n[1] && !node->n[2] && node->on_n > 1) s3_bsp_leaf(g, at, node->on_n, cs, sn);
+            if (near != S3_NONE) stack[++top] = (typeof(stack[0])) { near, 0 };
+            continue;
+        }
+        top--;
+    }
+}
+
+/* S3_BSP: `ord` from the scene's trees, back to front as the camera looks; items outside a run where they stand. */
+/* @cost O(nodes + parts) per update; nodes, parts <= 4096; bounded: each tree walked once, each node once */
+static S3_ONCE void s3_bsp_order(s3_t *g, int32_t cs, int32_t sn)
+{
+    int32_t v[3] = { -((sn * g->cp) >> 15), (cs * g->cp) >> 15, g->sp };   /* toward the camera, as s3_sort's */
+    const s3_bsp_t *b = g->bsp;
+    g->n_ord = 0;
+    for (uint16_t i = 0; i < b->n_seg; i++) {
+        if (b->seg[i] >= 0) g->ord[g->n_ord++] = (uint16_t) b->seg[i];
+        else s3_bsp_walk(g, b, (uint16_t) (-b->seg[i] - 1), v, cs, sn);
+    }
+}
+
+/* `ord` back to front at turn (cs, sn): by the scene's trees, or sorted. */
+/* @cost O(items^2) per update; as s3_sort, or O(nodes + parts) as s3_bsp_order; bounded: s3_sort's windows */
+static void s3_order(s3_t *g, int32_t cs, int32_t sn)
+{
+    if (g->bsp) s3_bsp_order(g, cs, sn);
+    else s3_sort(g, cs, sn);
+}
 #ifndef LUMILANG_LVGL_MOCK
 /* One face's edges: noted as drawn last by sequence `seq`, or, when `read`, the ones a later polygon drew last snapped. */
 /* @cost O(pts) per face; pts <= 32; bounded: edge_slot is a hash probe */
@@ -1545,8 +1673,205 @@ static void s3_snaps(s3_t *g)
     free(t.e);
     for (uint16_t f = 0; f < g->n_face; f++) g->face[f].snap |= g->face[f].tee;
 }
+
+/* Item `k`'s next decal after `d` on its face `fi` (-1: on none of them), 0 past the last: paint and press walk alike. */
+/* @cost O(kids) per call; kids <= 64 */
+static uint16_t s3_next_kid(const s3_t *g, uint16_t k, uint16_t d, int fi)
+{
+    const s3_item_t *it = &g->item[k];
+    for (d = (uint16_t) (d == k ? k + 1 : d + 1 + g->item[d].kids); d <= k + it->kids; d += (uint16_t) (1 + g->item[d].kids)) {
+        int on = g->item[d].on;
+        if (on == fi || (fi < 0 && (on < 0 || on >= it->nf))) return d;
+    }
+    return 0;
+}
+
+/* Every face s3_draw() fills of item `k` and its decals, in draw order, appended to `out` from `n`; the new count. */
+/* @cost O(kids x faces) per item; kids <= 64, faces <= 18; bounded: s3_next_kid walks this item's own decals */
+static uint32_t s3_draw_faces(const s3_t *g, uint16_t k, uint32_t *out, uint32_t n)
+{
+    const s3_item_t *it = &g->item[k];
+    if (it->hidden || it->drawn.x2 < it->drawn.x1 || it->kind == S3_LINE) return n;
+    for (uint8_t fi = 0; it->kind != S3_BILL && fi < it->nf; fi++) {
+        if (s3_filled(&g->face[it->f0 + fi])) out[n++] = it->f0 + fi;
+        for (uint16_t d = s3_next_kid(g, k, k, fi); d; d = s3_next_kid(g, k, d, fi)) n = s3_draw_faces(g, d, out, n);
+    }
+    for (uint16_t d = s3_next_kid(g, k, k, -1); d; d = s3_next_kid(g, k, d, -1)) n = s3_draw_faces(g, d, out, n);
+    return n;
+}
+
+/* Whether face `f` turns one way at every corner on the glass. */
+/* @cost O(pts) per face; pts <= 32 */
+static bool s3_convex(const s3_t *g, const s3_face_t *f)
+{
+    int32_t turn = 0;
+    for (uint8_t i = 0; i < f->n; i++) {
+        const s3_pt_t *a = &g->sv[g->idx[f->i0 + i]], *b = &g->sv[g->idx[f->i0 + (i + 1) % f->n]], *c = &g->sv[g->idx[f->i0 + (i + 2) % f->n]];
+        int32_t cross = (int32_t) (b->x - a->x) * (c->y - b->y) - (int32_t) (b->y - a->y) * (c->x - b->x);
+        if (cross && turn && (cross > 0) != (turn > 0)) return false;
+        if (cross) turn = cross;
+    }
+    return true;
+}
+
+/* Whether bits [a, b] of a coverage row are all set. */
+/* @cost O(w/32) per row; w <= 800 px */
+static bool s3_row_full(const uint32_t *row, int32_t a, int32_t b)
+{
+    for (int32_t x = a; x <= b;) {
+        uint32_t word = row[x >> 5], from = (uint32_t) x & 31u, to = (uint32_t) LV_MIN(31, b - (x & ~31));
+        uint32_t mask = (to == 31 ? ~0u : ((1u << (to + 1)) - 1)) & ~((1u << from) - 1);
+        if ((word & mask) != mask) return false;
+        x = (x & ~31) + 32;
+    }
+    return true;
+}
+
+/* Bits [a, b) of a coverage row set. */
+/* @cost O(w/32) per row; w <= 800 px */
+static void s3_row_mark(uint32_t *row, int32_t a, int32_t b)
+{
+    for (int32_t x = a; x < b;) {
+        uint32_t from = (uint32_t) x & 31u, to = (uint32_t) LV_MIN(31, b - 1 - (x & ~31));
+        row[x >> 5] |= (to == 31 ? ~0u : ((1u << (to + 1)) - 1)) & ~((1u << from) - 1);
+        x = (x & ~31) + 32;
+    }
+}
+
+#define S3_OCCLUDE_ROWS 2   /* a face this few rows high is drawn whole and covers nothing: testing it costs what drawing does */
+static uint32_t *s_s3_cover, *s_s3_order;   /* s3_occlude's scratch: a bit a pixel, the faces in draw order */
+static int32_t *s_s3_span;                    /* a face's least and greatest x at each row boundary, 1/256 px */
+static size_t s_s3_cover_cap, s_s3_order_cap, s_s3_span_cap;
+
+/* `*buf` holds at least `n` items of `size`, else false. */
+static bool s3_scratch(void **buf, size_t *cap, size_t n, size_t size)
+{
+    if (n <= *cap) return true;
+    void *p = lumilang_realloc(*buf, n * size);
+    if (!p) return false;
+    *buf = p;
+    *cap = n;
+    return true;
+}
+
+/* A face's rows for s3_occlude: per row the cells it touches, [touch_lo, touch_hi), and those it fills whole,
+ * [full_lo, full_hi) (a convex face's). */
+typedef struct { int32_t *touch_lo, *touch_hi, *full_lo, *full_hi; int32_t ymin, ymax, area; } s3_rows_t;
+
+/* Face `f`'s rows on the glass and its doubled signed area (y grows down: > 0 turns clockwise); false when one of its
+ * corners is a cut (between whole pixels), it is flat, too few rows to be worth it or far off the glass. */
+/* @cost O(pts) per face; pts <= 32 */
+static bool s3_rows_span(const s3_t *g, const s3_face_t *f, int32_t h, s3_rows_t *r)
+{
+    r->ymin = INT32_MAX;
+    r->ymax = INT32_MIN;
+    r->area = 0;
+    for (uint8_t i = 0; i < f->n; i++) {
+        uint16_t v = g->idx[f->i0 + i], u = g->idx[f->i0 + (i + 1) % f->n];
+        if (g->bsp && g->bsp->n_cut && (g->bsp->is_cut[v >> 5] >> (v & 31) & 1u)) return false;
+        r->ymin = LV_MIN(r->ymin, g->sv[v].y);
+        r->ymax = LV_MAX(r->ymax, g->sv[v].y);
+        r->area += (int32_t) g->sv[v].x * g->sv[u].y - (int32_t) g->sv[u].x * g->sv[v].y;
+    }
+    int32_t rows = r->ymax - r->ymin;
+    return r->area && rows > S3_OCCLUDE_ROWS && rows <= 4 * h
+           && s3_scratch((void **) &s_s3_span, &s_s3_span_cap, 4u * (uint32_t) rows, sizeof *s_s3_span);
+}
+
+/* One edge's share of each row it spans: the cells it touches, and where it bounds the cells filled whole (a hard
+ * edge, UI-93's seam rule, fills its own cells whole). x within a 1/256 px of the rasteriser's, so a pixel either way. */
+/* @cost O(rows) per edge; rows <= h */
+static void s3_rows_edge(s3_rows_t *r, const s3_pt_t *a, const s3_pt_t *c, bool hard)
+{
+    const s3_pt_t *top = a->y < c->y ? a : c, *bottom = a->y < c->y ? c : a;
+    bool right = (c->y > a->y) == (r->area > 0);
+    int32_t dy = bottom->y - top->y, dx = (bottom->x - top->x) * RAST_PX;
+    int32_t step = dx >= 0 ? dx / dy : -((-dx + dy - 1) / dy), rest = dx - step * dy, err = 0, xt = top->x * RAST_PX;
+    for (int32_t y = top->y; y < bottom->y; y++) {
+        int32_t xb = xt + step, row = y - r->ymin;
+        err += rest;
+        if (err >= dy) { xb++; err -= dy; }
+        int32_t lo = LV_MIN(xt, xb), hi = LV_MAX(xt, xb);
+        r->touch_lo[row] = LV_MIN(r->touch_lo[row], (lo - 1) >> RAST_FX);
+        r->touch_hi[row] = LV_MAX(r->touch_hi[row], (hi + RAST_PX) >> RAST_FX);
+        if (right) r->full_hi[row] = LV_MIN(r->full_hi[row], hard ? (hi + RAST_PX - 2) >> RAST_FX : (lo - 1) >> RAST_FX);
+        else r->full_lo[row] = LV_MAX(r->full_lo[row], hard ? (lo + 1) >> RAST_FX : (hi + RAST_PX) >> RAST_FX);
+        xt = xb;
+    }
+}
+
+/* Face `f`'s rows with a cell `cover` lacks, the first and last into show0/show1; none: show1 < show0. */
+/* @cost O(rows x w/32) per face; rows <= h, w <= 800 */
+static void s3_rows_shown(const s3_rows_t *r, s3_face_t *f, const uint32_t *cover, int32_t stride, int32_t w, int32_t h)
+{
+    int32_t first = INT32_MAX, last = INT32_MIN;
+    for (int32_t y = r->ymin; y < r->ymax; y++) {
+        int32_t lo = r->touch_lo[y - r->ymin], hi = r->touch_hi[y - r->ymin];
+        if (y >= 0 && y < h && lo >= 0 && hi <= w && lo < hi && s3_row_full(&cover[y * stride], lo, hi - 1)) continue;
+        first = LV_MIN(first, y);
+        last = LV_MAX(last, y);
+    }
+    f->show0 = (int16_t) (first == INT32_MAX ? 1 : first);
+    f->show1 = (int16_t) (first == INT32_MAX ? 0 : last);
+}
+
+/* The cells a convex face fills whole, marked in `cover`. */
+/* @cost O(rows x w/32) per face; rows <= h, w <= 800 */
+static void s3_rows_cover(const s3_rows_t *r, uint32_t *cover, int32_t stride, int32_t w, int32_t h)
+{
+    for (int32_t y = LV_MAX(r->ymin, 0); y < LV_MIN(r->ymax, h); y++) {
+        int32_t lo = LV_MAX(r->full_lo[y - r->ymin], 0), hi = LV_MIN(r->full_hi[y - r->ymin], w);
+        if (r->full_lo[y - r->ymin] != INT32_MIN && r->full_hi[y - r->ymin] != INT32_MAX && lo < hi) s3_row_mark(&cover[y * stride], lo, hi);
+    }
+}
+
+/* The rows of face `f` with a pixel no later face covers whole, into show0/show1; then, a convex face, the pixels it
+ * fills whole marked covered: inside its soft edges, and up to and over each hard one, so a seam between two later
+ * faces covers too. A face s3_rows_span() declines is drawn whole and covers nothing. */
+/* @cost O(pts x rows + rows x w/32) per face; pts <= 32, rows <= h, w <= 800 */
+static void s3_occlude_face(const s3_t *g, s3_face_t *f, uint32_t *cover, int32_t stride, int32_t w, int32_t h)
+{
+    s3_rows_t r;
+    f->show0 = INT16_MIN;
+    f->show1 = INT16_MAX;
+    if (!s3_rows_span(g, f, h, &r)) return;
+    int32_t rows = r.ymax - r.ymin;
+    r.touch_lo = s_s3_span;
+    r.touch_hi = r.touch_lo + rows;
+    r.full_lo = r.touch_hi + rows;
+    r.full_hi = r.full_lo + rows;
+    for (int32_t row = 0; row < rows; row++) {
+        r.touch_lo[row] = r.full_hi[row] = INT32_MAX;
+        r.touch_hi[row] = r.full_lo[row] = INT32_MIN;
+    }
+    for (uint8_t i = 0; i < f->n; i++) {
+        const s3_pt_t *a = &g->sv[g->idx[f->i0 + i]], *c = &g->sv[g->idx[f->i0 + (i + 1) % f->n]];
+        if (a->y != c->y) s3_rows_edge(&r, a, c, (f->snap >> i) & 1u);   /* a level edge lies on a row boundary */
+    }
+    s3_rows_shown(&r, f, cover, stride, w, h);
+    if (s3_convex(g, f)) s3_rows_cover(&r, cover, stride, w, h);
+}
+
+/* Each filled face's rows a later face's interior does not cover, from the last drawn back: a face no row of which
+ * shows is not filled, and one is filled only over the rows that show. Every face is opaque, so no pixel changes. */
+/* @cost O(faces x (pts x rows + rows x w/32)) per update; faces <= 4096, as s3_occlude_face */
+static void s3_occlude(s3_t *g)
+{
+    if (!(lumilang_s3_structures & S3_OCCLUDE)) return;
+    int32_t w = g->lay_w, h = g->lay_h, stride = (w + 31) / 32;
+    if (w <= 0 || h <= 0 || !s3_scratch((void **) &s_s3_cover, &s_s3_cover_cap, (size_t) stride * h, sizeof *s_s3_cover)
+        || !s3_scratch((void **) &s_s3_order, &s_s3_order_cap, g->n_face, sizeof *s_s3_order)) {
+        for (uint16_t f = 0; f < g->n_face; f++) { g->face[f].show0 = INT16_MIN; g->face[f].show1 = INT16_MAX; }
+        return;
+    }
+    memset(s_s3_cover, 0, (size_t) stride * h * sizeof *s_s3_cover);
+    uint32_t n = 0;
+    for (uint16_t o = 0; o < g->n_ord; o++) n = s3_draw_faces(g, g->ord[o], s_s3_order, n);
+    while (n-- > 0) s3_occlude_face(g, &g->face[s_s3_order[n]], s_s3_cover, stride, w, h);
+}
 #else
 static void s3_snaps(s3_t *g) { (void) g; }
+static void s3_occlude(s3_t *g) { (void) g; }
 #endif
 
 /* The layout's scale and origin, 1/256 px. */
@@ -1860,7 +2185,7 @@ static int s3_update(s3_t *g, lumiv_t state, bool all)
     int32_t cs = s3_sin(g->turn + 90 * FX_STEPS), sn = s3_sin(g->turn);
     if (moved) {
         s3_project(g, cs, sn);
-        s3_sort(g, cs, sn);
+        s3_order(g, cs, sn);
     }
     if (moved || all) s3_flow_pts(g);
     s3_under(g, !all && turn != g->turn);
@@ -1868,7 +2193,10 @@ static int s3_update(s3_t *g, lumiv_t state, bool all)
     shapes_dirty_t dirty = { .n = 0 };
     s3_frame_all(g, all, cs, sn, &dirty);
     if (g->pub_due) s3_pub_arm(g);
-    if (all || dirty.n) s3_snaps(g);   /* the seams only a repaint reads */
+    if (all || dirty.n) {   /* the seams and covered rows only a repaint reads */
+        s3_snaps(g);
+        s3_occlude(g);
+    }
     dirty_flush(g->host, &dirty);
     return dirty.n;
 }
@@ -1882,29 +2210,34 @@ static void s3_fill(s3_t *g, lv_layer_t *layer, const lv_area_t *cc, const s3_it
     rast_pt_t p[S3_PTS * 2];
     uint8_t n = (uint8_t) LV_MIN(f->n, S3_PTS * 2);
     for (uint8_t i = 0; i < n; i++) {
-        const s3_pt_t *v = &g->sv[g->idx[f->i0 + i]];
-        p[i] = (rast_pt_t) { (v->x + cc->x1) * RAST_PX, (v->y + cc->y1) * RAST_PX };
+        int32_t x, y;
+        s3_sub_of(g, g->idx[f->i0 + i], &x, &y);
+        p[i] = (rast_pt_t) { x + cc->x1 * RAST_PX, y + cc->y1 * RAST_PX };
+    }
+    if (lumilang_s3_structures & S3_SMALL) {   /* a sliver: its area, doubled, under twice the floor */
+        int32_t twice = 0;
+        for (uint8_t i = 0; i < n; i++)
+            twice += (p[i].x >> RAST_FX) * (p[(i + 1) % n].y >> RAST_FX) - (p[(i + 1) % n].x >> RAST_FX) * (p[i].y >> RAST_FX);
+        if (LV_ABS(twice) < 2 * S3_SMALL_PX2) return;
     }
     lv_color_t col = it->ramp ? f->col : it->col;
+    lv_area_t clip = layer->_clip_area;
+    if ((lumilang_s3_structures & S3_OCCLUDE) && !s_rast_coarse && !lumilang_theme_inks_only()) {   /* the rows no later face covers */
+        layer->_clip_area.y1 = LV_MAX(clip.y1, cc->y1 + f->show0);
+        layer->_clip_area.y2 = LV_MIN(clip.y2, cc->y1 + f->show1);
+        if (layer->_clip_area.y2 < layer->_clip_area.y1) {
+            layer->_clip_area = clip;
+            return;
+        }
+    }
     s_rast_whole = s3_whole(g);
 #if LUMILANG_TEST_HOOKS
     lumilang_s3_moving_fills += s_rast_whole != RAST_FULL;
 #endif
     rast_fill(layer, p, n, col, LV_OPA_COVER, f->snap, NULL);
     s_rast_whole = RAST_FULL;
+    layer->_clip_area = clip;
     lumilang_s3_faces_drawn++;
-}
-
-/* Item `k`'s next decal after `d` on its face `fi` (-1: on none of them), 0 past the last: paint and press walk alike. */
-/* @cost O(kids) per call; kids <= 64 */
-static uint16_t s3_next_kid(const s3_t *g, uint16_t k, uint16_t d, int fi)
-{
-    const s3_item_t *it = &g->item[k];
-    for (d = (uint16_t) (d == k ? k + 1 : d + 1 + g->item[d].kids); d <= k + it->kids; d += (uint16_t) (1 + g->item[d].kids)) {
-        int on = g->item[d].on;
-        if (on == fi || (fi < 0 && (on < 0 || on >= it->nf))) return d;
-    }
-    return 0;
 }
 
 /* A line's segments, round-capped. */
@@ -1986,6 +2319,443 @@ static void s3_draw(s3_t *g, lv_layer_t *layer)
 
 LUMILANG_HOT_END
 static void s3_free(s3_t *g);
+/* ------------------------------------------------------------ a tree (spike, S3_BSP) --- */
+
+uint32_t lumilang_s3_bsp_stats[S3_BSP_STATS];
+int lumilang_s3_bsp_tune[2] = { S3_BSP_CUT, 0 };   /* spike: a cut's cost in parts, and per unit of height an upright cut repeats */   /* bench, every tree since boot: nodes, parts, cuts, uncut crossings, stuck, bytes */
+
+typedef struct { uint16_t item, key; } s3_part_t;   /* key: the document order of the item it is a part of */
+
+/* Point `w`'s signed distance from the plane through `o` along `n`, Q14 x 1/256 unit. */
+static inline int64_t s3_bsp_dist(const int16_t n[3], const int16_t o[3], const int16_t *w)
+{
+    return (int64_t) n[0] * (w[0] - o[0]) + (int64_t) n[1] * (w[1] - o[1]) + (int64_t) n[2] * (w[2] - o[2]);
+}
+
+/* Whether item `k` may be cut: a solid or a face whose decals are faces, no point of either reading state. */
+/* @cost O(kids) per item; kids <= 64 */
+static bool s3_bsp_cuttable(const s3_t *g, uint16_t k)
+{
+    const s3_item_t *it = &g->item[k];
+    if ((it->kind != S3_SOLID && it->kind != S3_FACE) || it->dyn_pts) return false;
+    for (uint16_t d = (uint16_t) (k + 1); d <= k + it->kids; d++)
+        if (g->item[d].kind != S3_FACE || g->item[d].kids || g->item[d].dyn_pts) return false;
+    return true;
+}
+
+/* Which side of the plane item `k` and its decals lie: 1 in front, -1 behind, 0 in it, 2 across it. */
+/* @cost O(kids x pts) per item; kids <= 64, pts <= 48 */
+static int s3_bsp_side(const s3_t *g, uint16_t k, const int16_t n[3], const int16_t o[3])
+{
+    const s3_item_t *it = &g->item[k];
+    int64_t lo = INT64_MAX, hi = INT64_MIN;
+    for (uint16_t d = k; d <= k + it->kids; d++)
+        for (uint16_t i = g->item[d].v0; i < g->item[d].v0 + g->item[d].nv; i++) {
+            int64_t x = s3_bsp_dist(n, o, g->wv[i]);
+            lo = LV_MIN(lo, x);
+            hi = LV_MAX(hi, x);
+        }
+    const int64_t touch = (int64_t) S3_TOUCH * 16384, slack = it->kind == S3_SOLID ? (int64_t) S3_BSP_SLACK * 16384 : touch;
+    if (lo > hi) return 1;
+    if (lo >= -touch && hi <= touch) return it->kind == S3_SOLID ? 1 : 0;
+    if (lo >= -slack) return 1;
+    if (hi <= slack) return -1;
+    if (it->kind == S3_SOLID && LV_MIN(hi, -lo) <= slack) return hi > -lo ? 1 : -1;
+    return 2;
+}
+
+/* A corner of a cut polygon: its world point, and where it comes from: corner `a` (a == b), or the point `t` (Q16) of the
+ * way from corner `a` to corner `b`, so it projects onto their edge exactly. */
+typedef struct { int16_t w[3]; uint16_t a, b, t; } s3_cut_pt_t;
+
+/* Polygon `in` (`n` corners, by index) cut by the plane: its part on side `s` (1 front, -1 back) into `out`; its count,
+ * 0 for none or past 2 x S3_PTS corners. */
+/* @cost O(pts) per polygon; pts <= 32 */
+static uint8_t s3_bsp_clip(const s3_t *g, const uint16_t *in, uint8_t n, const int16_t pn[3], const int16_t po[3], int s,
+                           s3_cut_pt_t *out)
+{
+    const int64_t touch = (int64_t) S3_TOUCH * 16384;
+    uint8_t m = 0;
+    for (uint8_t i = 0; i < n; i++) {
+        uint16_t ia = in[i], ib = in[(i + 1) % n];
+        const int16_t *a = g->wv[ia], *b = g->wv[ib];
+        int64_t da = s * s3_bsp_dist(pn, po, a), db = s * s3_bsp_dist(pn, po, b);
+        if (da >= -touch) {
+            if (m == 2 * S3_PTS) return 0;
+            out[m++] = (s3_cut_pt_t) { { a[0], a[1], a[2] }, ia, ia, 0 };
+        }
+        if ((da > touch && db < -touch) || (da < -touch && db > touch)) {
+            if (m == 2 * S3_PTS) return 0;
+            int64_t den = da - db;   /* the sign of da: t = da / den lies in (0, 1) */
+            for (int axis = 0; axis < 3; axis++) {
+                int64_t num = (int64_t) (b[axis] - a[axis]) * da, half = LV_ABS(den) / 2;
+                int64_t q = (LV_ABS(num) + half) / LV_ABS(den);
+                out[m].w[axis] = (int16_t) (a[axis] + ((num < 0) != (den < 0) ? -q : q));
+            }
+            out[m].a = ia;
+            out[m].b = ib;
+            out[m].t = (uint16_t) LV_MIN(65535, (LV_ABS(da) * 65536 + LV_ABS(den) / 2) / LV_ABS(den));
+            m++;
+        }
+    }
+    return m >= 3 ? m : 0;
+}
+
+
+typedef struct { uint32_t item, vert, face, idx; } s3_caps_t;   /* the room each array has */
+#define S3_FULL (S3_NONE - 1)   /* s3_bsp_part: the arrays are full */
+
+typedef struct {
+    s3_caps_t cap;
+    uint16_t *cut_of;      /* a corner's cut, S3_NONE for a corner as the document wrote it */
+    s3_cut_t *cut;
+    uint32_t n_cut, cap_cut;
+} s3_bsp_ctx_t;
+
+/* Point `p` as one of item `it`'s corners: an equal one it has, else a new one, a cut noted; its index, S3_NONE past
+ * the room or out of memory. A corner copied from a cut is the same cut. */
+/* @cost O(pts) per point; pts <= 255 */
+static uint16_t s3_bsp_corner(s3_t *g, s3_item_t *it, const s3_cut_pt_t *p, s3_bsp_ctx_t *x)
+{
+    for (uint16_t i = it->v0; i < it->v0 + it->nv; i++)
+        if (!memcmp(g->wv[i], p->w, sizeof g->wv[0])) return i;
+    if (g->n_vert >= x->cap.vert || it->nv == UINT8_MAX) return S3_NONE;
+    s3_cut_t cut = { g->n_vert, p->a, p->b, p->t };
+    if (p->a == p->b && x->cut_of[p->a] != S3_NONE) {
+        cut = x->cut[x->cut_of[p->a]];
+        cut.v = g->n_vert;
+    }
+    if (cut.a != cut.b) {
+        if (x->n_cut == x->cap_cut) {
+            uint32_t grown = x->cap_cut ? 2 * x->cap_cut : 256;
+            s3_cut_t *q = grown < S3_NONE ? lumilang_realloc(x->cut, grown * sizeof *q) : NULL;
+            if (!q) return S3_NONE;
+            x->cut = q;
+            x->cap_cut = grown;
+        }
+        x->cut_of[g->n_vert] = (uint16_t) x->n_cut;
+        x->cut[x->n_cut++] = cut;
+    }
+    memcpy(g->wv[g->n_vert], p->w, sizeof g->wv[0]);
+    it->nv++;
+    return g->n_vert++;
+}
+
+/* The arrays back to their counts before a part: its items, corners, faces, indices and cuts let go. */
+/* @cost O(cuts) per undo; cuts: the part's own, <= 2 x S3_PTS a face */
+static void s3_bsp_undo(s3_t *g, s3_bsp_ctx_t *x, const uint16_t was[4], uint32_t cuts)
+{
+    g->n_item = was[0]; g->n_vert = was[1]; g->n_face = was[2]; g->n_idx = was[3];
+    while (x->n_cut > cuts) x->cut_of[x->cut[--x->n_cut].v] = S3_NONE;
+}
+
+/* Face `f`'s part on side `s` of the plane, appended to item `it`'s faces (open and empty when none lies there);
+ * whether it has corners, or `*full` when the arrays ran out of room. */
+/* @cost O(pts^2) per face; pts <= 32; bounded: s3_bsp_corner scans the part's own corners */
+static bool s3_bsp_part_face(s3_t *g, s3_item_t *it, const s3_face_t *f, const int16_t pn[3], const int16_t po[3], int s,
+                             s3_bsp_ctx_t *x, bool *full)
+{
+    s3_cut_pt_t part[2 * S3_PTS];
+    uint8_t n = (uint8_t) LV_MIN(f->n, 2 * S3_PTS), m = n >= 3 ? s3_bsp_clip(g, &g->idx[f->i0], n, pn, po, s, part) : 0;
+    s3_face_t *out = &g->face[g->n_face++];
+    *out = *f;
+    out->i0 = g->n_idx;
+    out->snap = 0;
+    out->tee = 0;
+    *full = g->n_idx + m > x->cap.idx;
+    for (uint8_t i = 0; i < m && !*full; i++) {
+        uint16_t v = s3_bsp_corner(g, it, &part[i], x);
+        *full = v == S3_NONE;
+        if (!*full) g->idx[g->n_idx++] = v;
+    }
+    out->n = *full ? 0 : m;
+    if (!out->n) out->flags |= S3F_OPEN;
+    it->nf++;
+    return out->n != 0;
+}
+
+/* The part of item `k` and its decals on side `s` of the plane, appended as a new item (a decal of `parent`, or top
+ * level for S3_NONE) with its decals; its index, S3_NONE when nothing of it lies there, S3_FULL when the arrays are
+ * full. A face with nothing on that side stays, open, so decals still name their face by its place. */
+/* @cost O((kids + faces) x pts^2) per part; kids <= 64, faces <= 18, pts <= 32; bounded: as s3_bsp_part_face */
+static uint16_t s3_bsp_part(s3_t *g, uint16_t k, const int16_t pn[3], const int16_t po[3], int s, uint16_t parent,
+                            s3_bsp_ctx_t *x)
+{
+    const uint16_t was[4] = { g->n_item, g->n_vert, g->n_face, g->n_idx };
+    const uint32_t cuts = x->n_cut;
+    const s3_item_t *src = &g->item[k];
+    if (g->n_item >= x->cap.item || g->n_face + src->nf > x->cap.face) return S3_FULL;
+    uint16_t self = g->n_item++;
+    s3_item_t *it = &g->item[self];
+    *it = (s3_item_t) { .node = src->node, .v0 = g->n_vert, .f0 = g->n_face, .parent = parent, .kind = src->kind,
+                        .ramp = src->ramp, .on = src->on, .bill = S3_NONE, .drawn = { 0, 0, -1, -1 } };
+    it->hidden = src->hidden; it->dyn_hidden = src->dyn_hidden; it->dyn_class = src->dyn_class;
+    it->decals_inside = src->decals_inside; it->km = src->km; it->col = src->col; it->width = src->width;
+    it->name = src->name;
+    bool any = false, full = false;
+    for (uint8_t fi = 0; fi < src->nf && !full; fi++) any |= s3_bsp_part_face(g, it, &g->face[src->f0 + fi], pn, po, s, x, &full);
+    for (uint16_t d = (uint16_t) (k + 1); d <= k + src->kids && !full; d++) {
+        uint16_t kid = s3_bsp_part(g, d, pn, po, s, self, x);
+        full = kid == S3_FULL;
+        any |= kid < S3_FULL;
+    }
+    if (full || !any) {   /* no room, or nothing of it on this side: undone */
+        s3_bsp_undo(g, x, was, cuts);
+        return full ? S3_FULL : S3_NONE;
+    }
+    it->kids = (uint16_t) (g->n_item - self - 1);
+    for (uint16_t d = self; d <= self + it->kids; d++) s3_bounds(g, d, true);
+    return self;
+}
+
+/* Item `k` and its decals drawn no more: a part of each is instead. Their corners still project: cuts are read off them. */
+/* @cost O(kids) per item; kids <= 64 */
+static void s3_bsp_retire(s3_t *g, uint16_t k)
+{
+    for (uint16_t d = k; d <= k + g->item[k].kids; d++) g->item[d].nf = 0;
+}
+
+/* A new node of `b`, its arrays grown as needed; S3_NONE out of memory. */
+static uint16_t s3_bsp_node_new(s3_bsp_t *b)
+{
+    if (b->n_node == b->cap_node) {
+        uint32_t cap = b->cap_node ? 2u * b->cap_node : 64u;
+        s3_node_t *p = cap < S3_NONE ? lumilang_realloc(b->node, cap * sizeof *p) : NULL;
+        if (!p) return S3_NONE;
+        b->node = p;
+        b->cap_node = (uint16_t) cap;
+    }
+    b->node[b->n_node] = (s3_node_t) { .front = S3_NONE, .back = S3_NONE };
+    return b->n_node++;
+}
+
+/* `n` parts appended to the node lists in document order; false out of memory. */
+/* @cost O(n^2) per node; n: the parts in one plane, a handful (an insertion sort) */
+static bool s3_bsp_on(s3_bsp_t *b, s3_node_t *node, s3_part_t *list, uint16_t n)
+{
+    if (b->n_on + n > b->cap_on) {
+        uint32_t cap = LV_MAX(2u * b->cap_on, b->n_on + n + 64u);
+        uint16_t *p = cap < S3_NONE ? lumilang_realloc(b->on, cap * sizeof *p) : NULL;
+        if (!p) return false;
+        b->on = p;
+        b->cap_on = (uint16_t) cap;
+    }
+    for (uint16_t i = 1; i < n; i++)
+        for (uint16_t j = i; j > 0 && list[j - 1].key > list[j].key; j--) { s3_part_t t = list[j]; list[j] = list[j - 1]; list[j - 1] = t; }
+    node->on0 = b->n_on;
+    node->on_n = n;
+    for (uint16_t i = 0; i < n; i++) b->on[b->n_on++] = list[i].item;
+    return true;
+}
+
+/* Item `it`'s planes into `planes` (normal, a point): a face's own, then its box's six sides; how many. */
+/* @cost O(1) per item; bounded: seven planes */
+static uint8_t s3_bsp_planes(const s3_t *g, const s3_item_t *it, int16_t planes[7][2][3])
+{
+    uint8_t count = 0;
+    if (it->kind == S3_FACE && it->nf && g->face[it->f0].n >= 3) {
+        const s3_face_t *f = &g->face[it->f0];
+        int16_t pn[3] = { f->nx, f->ny, f->nz };
+        memcpy(planes[count][0], pn, sizeof pn);
+        memcpy(planes[count++][1], g->wv[g->idx[f->i0]], sizeof pn);
+    }
+    for (int axis = 0; axis < 3; axis++)
+        for (int end = 0; end < 2; end++) {
+            memset(planes[count], 0, sizeof planes[0]);
+            planes[count][0][axis] = 16384;
+            planes[count++][1][axis] = end ? it->hi[axis] : it->lo[axis];
+        }
+    return count;
+}
+
+/* What splitting `list` by `plane` costs: its cuts, items drawn whole across it and imbalance; INT64_MAX when every
+ * part falls on one side (no progress). */
+/* @cost O(list x kids x pts) per plane; as s3_bsp_side */
+static int64_t s3_bsp_score(const s3_t *g, const s3_part_t *list, uint16_t count, int16_t plane[2][3])
+{
+    uint32_t on = 0, front = 0, back = 0, across = 0, whole = 0;
+    for (uint16_t i = 0; i < count; i++) {
+        int side = s3_bsp_side(g, list[i].item, plane[0], plane[1]);
+        const s3_item_t *it = &g->item[list[i].item];
+        if (side == 2 && !s3_bsp_cuttable(g, list[i].item)) {   /* drawn whole on the side its centre lies */
+            whole++;
+            side = s3_bsp_dist(plane[0], plane[1], (int16_t[3]) { it->cx, it->cy, it->cz }) >= 0 ? 1 : -1;
+        }
+        on += side == 0; front += side == 1; back += side == -1; across += side == 2;
+    }
+    if (!on && !across && (!front || !back)) return INT64_MAX;
+    bool axis = (plane[0][0] != 0) + (plane[0][1] != 0) + (plane[0][2] != 0) == 1;
+    return (int64_t) across * S3_BSP_CUT + (int64_t) whole * S3_BSP_WHOLE + LV_ABS((int32_t) front - (int32_t) back) + !axis;
+}
+
+/* Of S3_BSP_TRY parts' planes (a face's own, a box's six sides), the one that splits `list` best into `n`/`o`: fewest
+ * cuts, then the most even halves, then square to an axis; whether one makes progress. */
+/* @cost O(planes x list x kids x pts) per node; planes <= S3_BSP_TRY x 7 */
+static bool s3_bsp_choose(const s3_t *g, const s3_part_t *list, uint16_t count, int16_t n[3], int16_t o[3])
+{
+    int64_t best = INT64_MAX;
+    for (uint16_t t = 0; t < S3_BSP_TRY && t < count; t++) {
+        int16_t planes[7][2][3];
+        uint8_t np = s3_bsp_planes(g, &g->item[list[(uint32_t) t * count / LV_MIN(count, S3_BSP_TRY)].item], planes);
+        for (uint8_t p = 0; p < np; p++) {
+            int64_t score = s3_bsp_score(g, list, count, planes[p]);
+            if (score >= best) continue;
+            best = score;
+            memcpy(n, planes[p][0], 3 * sizeof n[0]);
+            memcpy(o, planes[p][1], 3 * sizeof o[0]);
+        }
+    }
+    return best != INT64_MAX;
+}
+
+/* Part `p`, crossing the plane, cut into a part in front and one behind, appended to `front` and `back`; drawn
+ * whole on one side when it cannot be cut, room ran out, or nothing of it lies on the other. */
+/* @cost O((kids + faces) x pts^2) per part; as s3_bsp_part */
+static void s3_bsp_cut(s3_t *g, s3_part_t p, const int16_t n[3], const int16_t o[3], s3_bsp_ctx_t *x, s3_part_t *front,
+                       uint16_t *nf, s3_part_t *back, uint16_t *nb)
+{
+    const uint16_t was[4] = { g->n_item, g->n_vert, g->n_face, g->n_idx };
+    const uint32_t cuts = x->n_cut;
+    uint16_t ahead = s3_bsp_cuttable(g, p.item) ? s3_bsp_part(g, p.item, n, o, 1, S3_NONE, x) : S3_FULL;
+    uint16_t behind = ahead != S3_FULL ? s3_bsp_part(g, p.item, n, o, -1, S3_NONE, x) : S3_FULL;
+    if (ahead < S3_FULL && behind < S3_FULL) {
+        lumilang_s3_bsp_stats[2]++;
+        s3_bsp_retire(g, p.item);
+        front[(*nf)++] = (s3_part_t) { ahead, p.key };
+        back[(*nb)++] = (s3_part_t) { behind, p.key };
+        return;
+    }
+    s3_bsp_undo(g, x, was, cuts);
+    const s3_item_t *it = &g->item[p.item];
+    bool whole = ahead == S3_FULL || behind == S3_FULL;
+    lumilang_s3_bsp_stats[3] += whole;
+    if (whole ? s3_bsp_dist(n, o, (int16_t[3]) { it->cx, it->cy, it->cz }) >= 0 : behind == S3_NONE) front[(*nf)++] = p;
+    else back[(*nb)++] = p;
+}
+
+/* `list` by the plane: the parts in it kept at its start (their count returned), those in front and behind appended to
+ * `front` and `back`, a crossing one cut. */
+/* @cost O(count x (kids + faces) x pts^2) per node; as s3_bsp_cut; bounded: s3_bsp_side walks one part's own corners */
+static uint16_t s3_bsp_partition(s3_t *g, s3_part_t *list, uint16_t count, const int16_t n[3], const int16_t o[3],
+                                 s3_bsp_ctx_t *x, s3_part_t *front, uint16_t *nf, s3_part_t *back, uint16_t *nb)
+{
+    uint16_t on = 0;
+    for (uint16_t i = 0; i < count; i++) {
+        int side = s3_bsp_side(g, list[i].item, n, o);
+        if (side == 0) list[on++] = list[i];   /* in its plane: kept in `list`, whose rest is read already */
+        else if (side == 1) front[(*nf)++] = list[i];
+        else if (side == -1) back[(*nb)++] = list[i];
+        else s3_bsp_cut(g, list[i], n, o, x, front, nf, back, nb);
+    }
+    return on;
+}
+
+/* The tree over `list` (`count` parts), its root; S3_NONE out of memory. */
+/* @cost O(depth x count x planes x pts) per build; depth <= S3_BSP_DEPTH */
+static uint16_t s3_bsp_build(s3_t *g, s3_bsp_t *b, s3_part_t *list, uint16_t count, unsigned depth, s3_bsp_ctx_t *x)
+{
+    uint16_t id = s3_bsp_node_new(b);
+    int16_t n[3] = { 0, 0, 0 }, o[3] = { 0, 0, 0 };
+    if (id == S3_NONE) return S3_NONE;
+    if (count <= 1 || depth >= S3_BSP_DEPTH || !s3_bsp_choose(g, list, count, n, o)) {
+        lumilang_s3_bsp_stats[4] += count > 1 ? count : 0;
+        return s3_bsp_on(b, &b->node[id], list, count) ? id : S3_NONE;
+    }
+    memcpy(b->node[id].n, n, sizeof n);
+    memcpy(b->node[id].o, o, sizeof o);
+    s3_part_t *front = malloc(2u * count * sizeof *front), *back = front + count;
+    uint16_t nf = 0, nb = 0, non = front ? s3_bsp_partition(g, list, count, n, o, x, front, &nf, back, &nb) : 0;
+    uint16_t behind = S3_NONE, ahead = S3_NONE;
+    bool ok = front && s3_bsp_on(b, &b->node[id], list, non);
+    if (ok && nb) ok = (behind = s3_bsp_build(g, b, back, nb, depth + 1, x)) != S3_NONE;
+    if (ok && nf) ok = (ahead = s3_bsp_build(g, b, front, nf, depth + 1, x)) != S3_NONE;
+    b->node[id].back = behind;
+    b->node[id].front = ahead;
+    free(front);
+    return ok ? id : S3_NONE;
+}
+
+/* A scene's trees let go. */
+static void s3_bsp_free(s3_bsp_t *b)
+{
+    if (!b) return;
+    free(b->cut);
+    free(b->sub);
+    free(b->is_cut);
+    free(b->node);
+    free(b->on);
+    free(b->seg);
+    free(b);
+}
+
+/* Each run of two or more top-level solids, faces and boxes in `ord` a tree, the rest segments of their own; false
+ * out of memory. */
+/* @cost O(runs x depth x run x planes x pts) per build; as s3_bsp_build */
+static bool s3_bsp_runs(s3_t *g, s3_bsp_t *b, s3_bsp_ctx_t *x)
+{
+    s3_part_t *list = malloc(g->n_ord * sizeof *list);
+    bool ok = list != NULL;
+    for (uint16_t a = 0; a < g->n_ord && ok;) {
+        uint16_t e = a;
+        while (e < g->n_ord && s3_sorted(&g->item[g->ord[e]])) e++;
+        if (e - a < 2) {
+            b->seg[b->n_seg++] = g->ord[a++];
+            continue;
+        }
+        for (uint16_t i = a; i < e; i++) list[i - a] = (s3_part_t) { g->ord[i], g->ord[i] };
+        uint16_t root = s3_bsp_build(g, b, list, (uint16_t) (e - a), 0, x);
+        ok = root != S3_NONE;
+        b->seg[b->n_seg++] = -(int32_t) root - 1;
+        a = e;
+    }
+    free(list);
+    return ok;
+}
+
+/* The cut corners kept with the trees, and the room their exact pixels take each update; false out of memory. */
+/* @cost O(cuts + verts) per build; cuts, verts <= 32768 */
+static bool s3_bsp_cut_table(const s3_t *g, s3_bsp_t *b, s3_bsp_ctx_t *x)
+{
+    b->cut = x->cut;
+    b->n_cut = (uint16_t) x->n_cut;
+    if (!x->n_cut) return true;
+    b->sub = lumilang_malloc(g->n_vert * sizeof b->sub[0]);
+    b->is_cut = lumilang_calloc((g->n_vert + 31u) / 32u, sizeof b->is_cut[0]);
+    if (!b->sub || !b->is_cut) return false;
+    for (uint32_t c = 0; c < x->n_cut; c++) b->is_cut[x->cut[c].v >> 5] |= 1u << (x->cut[c].v & 31);
+    return true;
+}
+
+/* At the build: each run of two or more top-level solids, faces and boxes (none reading a point from state) a tree, the
+ * rest drawn where they stand. False, the scene sorted as ever: a point reads state, or memory or room ran out. */
+/* @cost O(runs x depth x run x planes x pts) per build; as s3_bsp_runs */
+static bool s3_bsp_new(s3_t *g, const s3_caps_t *cap)
+{
+    for (uint16_t o = 0; o < g->n_ord; o++)
+        if (s3_sorted(&g->item[g->ord[o]]) && (g->item[g->ord[o]].dyn_pts || g->item[g->ord[o]].dyn_size)) return false;
+    const uint32_t was[4] = { g->n_item, g->n_vert, g->n_face, g->n_idx };
+    s3_bsp_t *b = lumilang_calloc(1, sizeof *b);
+    s3_bsp_ctx_t x = { .cap = *cap, .cut_of = malloc(cap->vert * sizeof(uint16_t)) };
+    bool ok = b && x.cut_of && (b->seg = malloc(g->n_ord * sizeof *b->seg)) != NULL;
+    if (ok) memset(x.cut_of, 0xFF, cap->vert * sizeof(uint16_t));
+    ok = ok && s3_bsp_runs(g, b, &x);
+    free(x.cut_of);
+    if (b) ok = s3_bsp_cut_table(g, b, &x) && ok;
+    else free(x.cut);
+    if (!ok) {
+        s3_bsp_free(b);
+        return false;
+    }
+    g->bsp = b;
+    lumilang_s3_bsp_stats[6] += (g->n_item - was[0]) * (sizeof(s3_item_t) + sizeof(uint16_t)) + (g->n_face - was[2]) * sizeof(s3_face_t)
+                             + (g->n_vert - was[1]) * (sizeof(int16_t[3]) + sizeof(s3_pt_t)) + (g->n_idx - was[3]) * sizeof(uint16_t);
+    lumilang_s3_bsp_stats[0] += b->n_node;
+    lumilang_s3_bsp_stats[1] += b->n_on;
+    lumilang_s3_bsp_stats[5] += b->n_node * sizeof(s3_node_t) + b->n_on * sizeof(uint16_t) + b->n_seg * sizeof(int32_t)
+                             + b->n_cut * (sizeof(s3_cut_t) + sizeof b->sub[0]) + (g->n_vert + 31u) / 32u * 4u;
+    return true;
+}
+
 /* ------------------------------------------------------------ a press --- */
 
 #ifndef LUMILANG_LVGL_MOCK
@@ -2089,6 +2859,7 @@ static void s3_free(s3_t *g)
         lv_anim_delete(g->flow[f].ld, line_flow_anim_exec_cb);
         free(g->flow[f].ld);
     }
+    s3_bsp_free(g->bsp);
     for (s3_t **p = &s_s3; *p; p = &(*p)->next)
         if (*p == g) {
             *p = g->next;
@@ -2166,13 +2937,20 @@ static s3_t *s3_new(const unsigned n[S3N_ALL])
     return g;
 }
 
-/* @cost O(children x kids x pts + items x cls) per build; children <= 1024 */
+/* @cost O(children x kids x pts + items x cls) per build; children <= 1024; bounded: S3_BSP adds s3_bsp_new's tree, its own @cost */
 static __attribute__((noinline)) void s3_build(ctx_t *c, lv_obj_t *o, lumiv_t node)
 {
     unsigned n[S3N_ALL] = { 0 };
     LUMIV_FOREACH(k, lumiv_get(node, LUMIK_CHILDREN)) {
         s3_count(k, n);
         n[S3N_TOPS]++;
+    }
+    s3_caps_t cap = { n[S3N_ITEMS], n[S3N_VERTS], n[S3N_FACES], n[S3N_IDX] };
+    if (lumilang_s3_structures & S3_BSP) {   /* room for the parts a tree cuts: the spike sizes by a guess, a converter would know */
+        cap = (s3_caps_t) { LV_MIN(3u * n[S3N_ITEMS], S3_ITEMS_MAX), LV_MIN(4u * n[S3N_VERTS], S3_VERTS_MAX),
+                            LV_MIN(3u * n[S3N_FACES], S3_FACES_MAX), LV_MIN(4u * n[S3N_IDX], S3_IDX_MAX) };
+        n[S3N_ITEMS] = cap.item; n[S3N_VERTS] = cap.vert; n[S3N_FACES] = cap.face; n[S3N_IDX] = cap.idx;
+        n[S3N_TOPS] = cap.item;
     }
     s3_t *g = s3_new(n);
     if (!g) {
@@ -2200,6 +2978,7 @@ static __attribute__((noinline)) void s3_build(ctx_t *c, lv_obj_t *o, lumiv_t no
     }
     c->shapes = outer;
     s3_inner_sides(g);
+    if ((lumilang_s3_structures & S3_BSP) && !s3_bsp_new(g, &cap)) LUMILOG(W, 124, "a 3D group's tree could not be built; it is sorted");
 #ifndef LUMILANG_LVGL_MOCK
     s3_tee_edges(g);
 #endif
