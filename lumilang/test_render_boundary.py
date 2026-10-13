@@ -263,6 +263,8 @@ PORT = [
     "panel/main/board.h",
     "panel/main/board_qemu.c",
     "panel/main/panel_display.c",
+    "panel/main/panel_rotation.c",   # HW-70: the display's rotation and its flush turn, for every backend above
+    "panel/main/panel_rotation.h",
     "panel/main/epd_frame.h",   # panel_display.c's e-paper buffer layout, split out for its host test
     "panel/main/panel_gesture.h",
     "panel/main/panel_keys.c",   # HW-33: the board keys' input device; focus itself is lumilang's
