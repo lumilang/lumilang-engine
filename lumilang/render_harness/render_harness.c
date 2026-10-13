@@ -138,6 +138,8 @@
 #include "lumilang_debug.h"
 #include "lumilang_icons.h"
 #include "lumilang_dump.h"
+#include "lumibundle.h"
+#include "lumilazy.h"
 #include "png_write.h"
 #include "fb_format.h"
 #include "dither.h"
@@ -606,11 +608,48 @@ static int64_t touch_all(int64_t now)
     }
 }
 
+/* --split: --doc is a bundle `lumilangpack pack --screens` wrote, loaded through lumilazy.h (--lazy: a screen at a time,
+ * --budget: bytes of screen text kept), read with the host port's sha256 and inflate. @req FMT-15 */
+static bool s_split;
+static lumilazy_config_t s_lazy_config;
+static lumibundle_t s_bundle;
+
+static bool split_open(const char *bytes, size_t len)
+{
+    const lumibundle_ops_t *ops = lumibundle_port_ops();   /* lumilang/ports/host/lumibundle_host.c */
+    if (!ops || !ops->inflate) { fprintf(stderr, "render_harness: --split needs libcrypto and zlib\n"); return false; }
+    lumibundle_err_t err = lumibundle_open(&s_bundle, bytes, len, ops, NULL);
+    if (err) fprintf(stderr, "render_harness: --split: %s\n", lumibundle_err_name(err));
+    return err == LUMIBUNDLE_OK;
+}
+
+static void split_report(void)
+{
+    lumilazy_stats_t st;
+    lumilazy_stats(&st);
+    fprintf(stderr, "@@LAZY joins=%u pieces=%u failed=%u evicted=%u text=%u resident=%u\n", (unsigned) st.joins,
+            (unsigned) st.pieces, (unsigned) st.failed, (unsigned) st.evicted, (unsigned) st.text_bytes,
+            (unsigned) st.resident);
+}
+
+/* --doc's bytes (stdin for "-"), opened as a bundle under --split; NULL and the exit status when it cannot be. */
+static char *read_doc(const char *doc_path, int *status)
+{
+    FILE *f = (!doc_path || !strcmp(doc_path, "-")) ? stdin : fopen(doc_path, "rb");
+    if (!f) { fprintf(stderr, "render_harness: cannot read %s\n", doc_path); *status = 2; return NULL; }
+    char *doc = slurp_file(f);
+    long len = f != stdin ? ftell(f) : 0;   /* a bundle holds NULs: its length, not strlen() */
+    if (f != stdin) fclose(f);
+    if (!doc) { fprintf(stderr, "render_harness: out of memory reading document\n"); *status = 1; return NULL; }
+    if (s_split && (len <= 0 || !split_open(doc, (size_t) len))) { free(doc); *status = 2; return NULL; }
+    return doc;
+}
+
 /* --state array step `i`, --step-ms after the one before it. */
 static esp_err_t render_step(const char *doc_json, int i, lumilang_report_t *rep, int64_t *now)
 {
     *now = pump_ms(*now, (i + 1) * s_step_ms);
-    return lumilang_load(doc_json, s_state_step[i], rep);
+    return s_split ? lumilang_patch(s_state_step[i], rep) : lumilang_load(doc_json, s_state_step[i], rep);
 }
 
 /* One document, one PNG, deterministically: called by both modes so a proof
@@ -635,7 +674,8 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
 
     lumilang_report_t rep;
     int64_t now = 0;
-    esp_err_t err = lumilang_load(doc_json, s_state_json, &rep);
+    esp_err_t err = s_split ? lumilazy_load(&s_bundle, s_state_json, &s_lazy_config, &rep)
+                            : lumilang_load(doc_json, s_state_json, &rep);
     for (int i = 0; err == ESP_OK && i < s_n_state_steps; i++)
         err = render_step(doc_json, i, &rep, &now);
     if (err != ESP_OK) {
@@ -654,6 +694,7 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
     pump_ms(touch_all(press_and_release(now)), s_tick_ms);
     lv_refr_now(s_disp);
     if (s_builds) fprintf(stderr, "@@BUILDS %d\n", lumilang_builds_debug());
+    if (s_split) split_report();
     if (s_looks) looks_report(frames0, visits0);
 
     dither_apply(s_rgb, w, h, display);
@@ -692,6 +733,7 @@ static void usage(void)
         "                      [--down ID@MS]  (a finger down at MS and kept there: a live press after the build)\n"
         "                      [--up ID@MS]  (the finger lifted off that node at MS: a press of a given length)\n"
         "                      [--dump FILE.json]  (the laid-out tree, flat, parent-linked)\n"
+        "                      [--split [--lazy] [--budget BYTES]]  (--doc is a split bundle: lumilazy.h)\n"
         "       render_harness --serve PORT [--assets DIR]\n");
 }
 
@@ -720,11 +762,9 @@ static int run_cli(const char *doc_path, const char *size, int dpi,
         fprintf(stderr, "render_harness: not a geometry: %s\n", size);
         return 2;
     }
-    FILE *f = (!doc_path || !strcmp(doc_path, "-")) ? stdin : fopen(doc_path, "rb");
-    if (!f) { fprintf(stderr, "render_harness: cannot read %s\n", doc_path); return 2; }
-    char *doc = slurp_file(f);
-    if (f != stdin) fclose(f);
-    if (!doc) { fprintf(stderr, "render_harness: out of memory reading document\n"); return 1; }
+    int status = 0;
+    char *doc = read_doc(doc_path, &status);
+    if (!doc) return status;
 
     bool ok = render_document(doc, w, h, dpi, shape, display, assets, out, NULL, NULL);
     free(doc);
@@ -1140,6 +1180,14 @@ static int parse_arg_touch(const char *a, int i, int argc, char **argv)
 }
 
 /* @req MEA-4 */
+static int parse_arg_split(const char *a, int i, int argc, char **argv)
+{
+    if (!strcmp(a, "--split"))                  { s_split = true; return i; }
+    if (!strcmp(a, "--lazy"))                   { s_lazy_config.lazy = true; return i; }
+    if (!strcmp(a, "--budget") && i + 1 < argc) { s_lazy_config.budget = (uint32_t) atol(argv[i + 1]); return i + 1; }
+    return -1;
+}
+
 static int parse_arg_cycle(const char *a, int i, int argc, char **argv, struct cli_args *o)
 {
     if (!strcmp(a, "--cycle") && i + 1 < argc)   { o->cycle = atoi(argv[i + 1]); return i + 1; }
@@ -1170,6 +1218,7 @@ int main(int argc, char **argv)
         if (j < 0) j = parse_arg_color(a, i, argc, argv);
         if (j < 0) j = parse_arg_theme(a, i, argc, argv);
         if (j < 0) j = parse_arg_cycle(a, i, argc, argv, &args);
+        if (j < 0) j = parse_arg_split(a, i, argc, argv);
         if (j < 0) { usage(); return 2; }
         i = j;
     }

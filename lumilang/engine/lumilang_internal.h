@@ -67,6 +67,11 @@ static inline void *lumilang_mem_zero(size_t k, size_t n)
 #define lumilang_calloc(k, n)  lumilang_mem_zero((k), (n))
 #define lumilang_trim(p, n)    luminode_mem((p), (n), false)
 
+/* lumilazy.h's hooks (lumilang.c): told the id of every document-scope node a build builds, run after that build when it
+ * asked, and set while a split document's grown version is adopted. @req FMT-15 */
+static bool (*s_reach_hook)(const char *id, unsigned len);
+static bool s_grown;
+
 /* --------------------------------------------------------- a value ------- */
 
 /* A document AND an index into it: a handle indexes one particular node array,

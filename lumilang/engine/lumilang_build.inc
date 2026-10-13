@@ -1936,6 +1936,33 @@ static bool build_hidden(ctx_t *c, lumiv_t node)
     return is_hidden;
 }
 
+static void (*s_reach_after)(void);
+static bool s_reach_pending;
+
+static void reach_after(void *unused)
+{
+    (void) unused;
+    s_reach_pending = false;
+    if (s_reach_after) s_reach_after();
+}
+
+/* After the build that reached it, before the next frame: lv_async_call() runs ahead of the refresh timer. A call
+ * left over from a hook since cleared finds `after` gone, or runs the new one, which has nothing to join. */
+static void reach_due(void)
+{
+    if (s_reach_pending || !s_reach_after) return;
+    s_reach_pending = true;
+    lv_async_call(reach_after, NULL);
+}
+
+/* A document-scope node with an id, built: a split document's screen reached (lumilazy.h). @req FMT-15 */
+static void reach(lumiv_t node)
+{
+    unsigned len = 0;
+    const char *id = lumis_document_id(node, &len);
+    if (id && len && s_reach_hook(id, len)) reach_due();
+}
+
 /* A `type` the schema does not know arrives as LUMIVV_FREE: a visible placeholder,
  * named, rather than dropped. */
 static lv_obj_t *build_placeholder(ctx_t *c, lv_obj_t *parent, const char *tname, unsigned tlen)
@@ -2260,6 +2287,7 @@ static __attribute__((noinline)) lv_obj_t *build_self(ctx_t *c, lv_obj_t *parent
     unsigned tlen = 0;
     const char *tname = lumiv_span(tv, &tlen);
     if (build_hidden(c, node)) return NULL;
+    if (s_reach_hook) reach(node);
 
     node_kind_t k = { .flow = FLOW_NONE };
     lv_obj_t *o = create_node_obj(c, parent, node, t, tname, tlen, &k);

@@ -64,7 +64,11 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant=""):
         harness.ENGINE / "lumilang.c",
         harness.ENGINE / "lumilang_dump.c",
         harness.ENGINE / "luminode.c",
+        harness.ENGINE / "luminode_merge.c",
+        harness.ENGINE / "lumibundle.c",
+        harness.ENGINE / "lumilazy.c",
         harness.PORT_HOST_SRC,
+        harness.PORT_HOST / "lumibundle_host.c",
         harness.ENGINE / "generated" / "lumilang_words.c",
         harness.ENGINE / "generated" / "lumilang_value.c",
         harness.LVGL / "src" / "libs" / "lodepng" / "lodepng.c",
@@ -94,7 +98,7 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant=""):
 
     units = [(s, s.stem, per_src.get(s, [])) for s in srcs]
     objs, built = harness.compile_all(units, flags, BUILD / f"obj{suffix}", "render_harness")
-    harness.link(objs, exe, extra=[str(lib), f"-Wl,-rpath,{lib.parent}"] + san)
+    harness.link(objs, exe, extra=[str(lib), f"-Wl,-rpath,{lib.parent}", "-ldl"] + san)   # -ldl: --split's libcrypto, zlib
     print(f"render_harness{suffix}: {len(objs)} objects, {built} compiled -> "
          f"{exe.relative_to(ROOT)}")
     return 0

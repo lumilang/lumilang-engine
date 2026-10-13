@@ -1056,3 +1056,10 @@ int lumilang_scope_debug(const luminode_doc_t *d, const luminode_doc_t *state, u
     lumis_free(&t);
     return (size_t) w < cap ? w : (int) cap - 1;   /* snprintf counts what a full buffer cut */
 }
+
+/* A node's own `id` when it is in document scope, where an id is the document's (lumilazy.h's screens); NULL in a
+ * component's scope, whose ids are the instance's. @req FMT-15 */
+static const char *lumis_document_id(lumiv_t node, unsigned *len)
+{
+    return LUMIS_INDEX(node.s) ? NULL : lumiv_span(lumiv_get(node, LUMIK_ID), len);
+}

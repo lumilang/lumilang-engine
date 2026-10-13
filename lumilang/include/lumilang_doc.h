@@ -17,6 +17,15 @@ lumilang_err_t lumilang_load_parsed_into(lv_obj_t *parent, struct luminode_doc *
 /* As lumilang_load_into_local(), for a tree parsed as it arrived; `doc` is taken. @req SEC-20 */
 lumilang_err_t lumilang_load_parsed_into_local(lv_obj_t *parent, struct luminode_doc *doc, uint64_t doc_fingerprint, size_t length,
                                           const char *state_json, lumilang_report_t *report);
+/* The document up replaced by `doc`, a version of it grown or shrunk by lumilazy.h: its identity and local state kept,
+ * `state_json` (lumilang_state_tree after giving a copy of lumilang_state_up()) not news to the local keys.
+ * LUMILANG_ERR_INVALID_STATE when no document is up. `doc` is taken. @req FMT-15 */
+lumilang_err_t lumilang_load_grown(struct luminode_doc *doc, size_t len, const char *state_json, lumilang_report_t *report);
+/* The server state the document up was built with; NULL when none. Read only. */
+const struct luminode_doc *lumilang_state_up(void);
+/* While set, `reached` is told the id of every node in document scope a build builds (one not hidden); when it answers
+ * true, `after` runs once that build is done, before the next frame. NULL clears both. */
+void lumilang_reach_hook(bool (*reached)(const char *id, unsigned len), void (*after)(void));
 /* A state parsed already: given here, then taken by the next entry point whose `state_json` is lumilang_state_tree, in
  * place of parsing text. A new one replaces (and frees) one not yet taken; NULL drops it. */
 extern const char lumilang_state_tree[];

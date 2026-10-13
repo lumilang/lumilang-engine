@@ -1720,7 +1720,7 @@ static lumilang_err_t render_parsed(parsed_t *p, lumilang_report_t *report)
         local_clear();
         shared_set(lumiv_get(parsed_doc(p), LUMIK_SHARED));
     }
-    local_on_server(p->state);
+    if (!s_grown) local_on_server(p->state);   /* a grown document's state is the one up, not news */
 
     /* ONE QUESTION picks the ordering: can this file put the screen on the glass
      * back if the replacement is refused? @req CAP-1 @req DEV-9 */
@@ -2081,6 +2081,36 @@ lumilang_err_t lumilang_load_parsed_into_local(lv_obj_t *parent, luminode_doc_t 
     return result;
 }
 
+
+/* A split document grown or shrunk (lumilazy.h): the same identity, so the panel's local state stays; `state_json`
+ * is the server state up, given back (lumilang_state_up()). @req FMT-15 */
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as render_tree */
+lumilang_err_t lumilang_load_grown(luminode_doc_t *doc, size_t len, const char *state_json, lumilang_report_t *report)
+{
+    if (!report || !doc) {
+        luminode_free(doc);
+        return LUMILANG_ERR_INVALID_ARG;
+    }
+    memset(report, 0, sizeof(*report));
+    if (s_unloaded || !s_doc_owned) {
+        luminode_free(doc);
+        return LUMILANG_ERR_INVALID_STATE;
+    }
+    when_memo_clear();
+    s_grown = true;
+    lumilang_err_t err = render_tree_doc(doc, s_doc_fingerprint, len, state_json, report);
+    s_grown = false;
+    if (err != LUMILANG_OK) lumilang_state_give(NULL);   /* a state given and not taken by the refused build */
+    return err;
+}
+
+const luminode_doc_t *lumilang_state_up(void) { return s_doc_owned ? s_state_owned : NULL; }
+
+void lumilang_reach_hook(bool (*reached)(const char *id, unsigned len), void (*after)(void))
+{
+    s_reach_hook = reached;
+    s_reach_after = after;
+}
 
 /* Last, in this order: they drive the patch pass defined above; a call to a later part goes through lumilang_internal.h. */
 #include "lumilang_stamp.inc"
