@@ -171,8 +171,9 @@ extern uint32_t lumilang_backdrop_refused;
 /* Test-only: the PSRAM every `cache` holds now, headers included (UI-94). */
 size_t lumilang_cache_debug_bytes(void);
 /* Test-only: what the scaled copies of still images hold now, and since boot the draws from a copy, the copies made,
- * let go and refused for want of room (F119) (UI-94). */
-typedef struct { uint32_t bytes, hits, misses, dropped, refused; } lumilang_scaled_stats_t;
+ * let go and refused for want of room (F119), the sources changed again too soon to keep, and the copies over a
+ * quarter of the budget (F120) (UI-94). */
+typedef struct { uint32_t bytes, hits, misses, dropped, refused, unsteady, oversized; } lumilang_scaled_stats_t;
 void lumilang_scaled_stats(lumilang_scaled_stats_t *stats);
 #if LUMILANG_TEST_HOOKS
 /* Test: each 3D face a ramp shades, by index, as it is shaded (UI-104). */
