@@ -905,6 +905,24 @@ static uint8_t rast_edges(rast_row_t *r, rast_edge_t *e, const rast_pt_t *pt, ui
     return ne;
 }
 
+/* rast_fill()'s coverage path: its edges (1.7 KB on an esp32s3) in a frame of their own, so the whole-pixel path does not
+ * carry them under rast_fill_whole()'s: together they were 3.4 KB of the LVGL task's 12 KB below a 3D scene's draw. */
+/* @cost O(rows x (pts + w)) per draw; as rast_rows */
+static __attribute__((noinline)) bool rast_fill_soft(rast_target_t *t, const lv_area_t *box, const rast_pt_t *pt, uint8_t n,
+                                                     uint32_t snap)
+{
+    rast_row_t r = { .lo = t->clip.x1, .hi = t->clip.x2, .cells = t->clip.x2 - t->clip.x1 + 1, .runs = rast_convex(pt, n),
+                     .coarse = s_rast_coarse };
+    if (!rast_scratch(r.hi - r.lo + 1)) return false;
+    r.acc = s_rast_acc;
+    r.open = r.runs && t->clip.x1 == box->x1 && t->clip.x2 == box->x2;
+    rast_edge_t e[RAST_MAX_POINTS];
+    int8_t in = rast_inside_sign(pt, n);
+    uint8_t ne = rast_edges(&r, e, pt, n, snap, in, t->clip.y1, t->clip.y2);
+    rast_rows(&r, t, e, ne, in);
+    return true;
+}
+
 /* `pt` (1/256 px) filled in `color`, under `mask` if not NULL; `snap` marks edges a later polygon shares. */
 /* @cost O(rows x (pts + w)) per draw; rows <= 40 per band, pts <= 32, w <= 800; bounded: an edge row writes only the cells that edge crosses */
 static void rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_color_t color, lv_opa_t opa, uint32_t snap,
@@ -922,20 +940,8 @@ static void rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_colo
     struct rast_pend pend = { 0 };
     if (box.y2 < box.y1 || !rast_target(layer, &box, color, opa, mask, &t)) return;   /* nothing of it in this pass */
     t.pend = &pend;
-    if (t.whole) {
-        rast_fill_whole(&t, pt, n, snap);
-        if (!t.bpp) rast_pend_flush(&t);
-        return;
-    }
-    rast_row_t r = { .lo = t.clip.x1, .hi = t.clip.x2, .cells = t.clip.x2 - t.clip.x1 + 1, .runs = rast_convex(pt, n),
-                     .coarse = s_rast_coarse };
-    if (!rast_scratch(r.hi - r.lo + 1)) return;   /* out of memory: not drawn */
-    r.acc = s_rast_acc;
-    r.open = r.runs && t.clip.x1 == box.x1 && t.clip.x2 == box.x2;
-    rast_edge_t e[RAST_MAX_POINTS];
-    int8_t in = rast_inside_sign(pt, n);
-    uint8_t ne = rast_edges(&r, e, pt, n, snap, in, t.clip.y1, t.clip.y2);
-    rast_rows(&r, &t, e, ne, in);
+    if (t.whole) rast_fill_whole(&t, pt, n, snap);
+    else if (!rast_fill_soft(&t, &box, pt, n, snap)) return;   /* out of memory: not drawn */
     if (!t.bpp) rast_pend_flush(&t);
 }
 
