@@ -20,6 +20,7 @@ static const char *widget_type(lv_obj_t *obj)
     if (lv_obj_check_type(obj, &lv_bar_class))    return "bar";
     if (lv_obj_check_type(obj, &lv_switch_class)) return "switch";
     if (lv_obj_check_type(obj, &lv_chart_class))  return "chart";
+    if (lumilang_input_is(obj))                       return "input";   /* @req UI-106 */
     return "obj";
 }
 
@@ -40,7 +41,9 @@ static lv_obj_t *text_owner_of(lv_obj_t *obj)
  * browser meter counts @@W lines by its calls (tools/wasmsim/wasmmeter.py). */
 __attribute__((noinline)) static const char *widget_text(lv_obj_t *obj)
 {
-    static char val[12];
+    static char val[12], field_text[260];
+    const char *typed = lumilang_input_text(obj, field_text, sizeof field_text);   /* a password's bullets, never its text */
+    if (typed) return typed;
     if (lv_obj_check_type(obj, &lv_slider_class)) {   /* a slider has no text; its value stands for it */
         snprintf(val, sizeof val, "%d", (int) lv_slider_get_value(obj));
         return val;
@@ -292,6 +295,22 @@ static bool dump_node_skip(lv_obj_t *obj, bool tmpl)
     return !tmpl && lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_2);
 }
 
+/* The keyboard's keys, which draw themselves: one target each, a child of the sheet, so a scenario taps `sys_kb.q`
+ * and uicheck grades every key; each carries rule 17's note for its size and its gap. @req UI-106 */
+static void dump_key_body(lv_obj_t *sheet, int index, FILE *out)
+{
+    lv_area_t a;
+    char name[32], esc[96];
+    lumilang_keyboard_key(sheet, index, &a, name);
+    lumilang_json_escape(esc, sizeof esc, name);
+    fprintf(out, "\"name\":\"%s\",\"type\":\"key\",\"x\":%d,\"y\":%d,\"w\":%d,\"h\":%d,\"cx\":%d,\"cy\":%d,"
+            "\"text\":\"\",\"hidden\":false,\"clickable\":true,\"enabled\":true,\"emit\":\"key\",\"emit_change\":\"\","
+            "\"scroll\":\"\",\"scrollbar\":false,\"gesture\":\"\",\"layer\":\"%s\",\"note\":\"%s\",\"snap\":\"\",\"emit_hold\":\"\"",
+            esc, (int) a.x1, (int) a.y1, (int) lv_area_get_width(&a), (int) lv_area_get_height(&a),
+            (int) ((a.x1 + a.x2) / 2), (int) ((a.y1 + a.y2) / 2), s_layer,
+            "an on-screen keyboard key: ten letters across with a 0.8 mm gap is the row people type on, and a press in a gap goes to the nearer key");
+}
+
 /* One `@@W` line (with `tmpl`, a template's `@@TW`), then the children in
  * z-order: TREEDUMP.md makes that order the format, so never sort it. */
 static void dump_node(lv_obj_t *obj, int depth, bool tmpl)
@@ -307,6 +326,11 @@ static void dump_node(lv_obj_t *obj, int depth, bool tmpl)
     uint32_t n = lv_obj_get_child_count(obj);
     for (uint32_t i = 0; i < n; i++) {
         dump_node(lv_obj_get_child(obj, i), depth + 1, tmpl);
+    }
+    for (int key = 0, keys = tmpl ? 0 : lumilang_keyboard_keys(obj); key < keys; key++) {
+        printf("@@W {");
+        dump_key_body(obj, key, stdout);
+        printf(",\"depth\":%d}\n", depth + 1);
     }
 }
 
@@ -331,6 +355,12 @@ static void dump_node_json(lv_obj_t *obj, int parent, int *n, FILE *out)
     uint32_t k = lv_obj_get_child_count(obj);
     for (uint32_t i = 0; i < k; i++) {
         dump_node_json(lv_obj_get_child(obj, i), me, n, out);
+    }
+    for (int key = 0, keys = lumilang_keyboard_keys(obj); key < keys; key++) {
+        fprintf(out, ",{\"parent\":%d,", me);
+        dump_key_body(obj, key, out);
+        fputc('}', out);
+        (*n)++;
     }
 }
 

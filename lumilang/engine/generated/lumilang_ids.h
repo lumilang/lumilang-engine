@@ -198,7 +198,11 @@ enum lumilang_key {
     LUMIK_LEAD                      = 184,   /* "lead" */
     LUMIK_SIDE                      = 185,   /* "side" */
     LUMIK_HIT_ITEMS                 = 186,   /* "hit_items" */
-    LUMIK__COUNT = 187,
+    LUMIK_PLACEHOLDER               = 187,   /* "placeholder" */
+    LUMIK_MAX_LENGTH                = 188,   /* "max_length" */
+    LUMIK_MIN_LENGTH                = 189,   /* "min_length" */
+    LUMIK_SUBMIT                    = 190,   /* "submit" */
+    LUMIK__COUNT = 191,
 };
 
 /* A value drawn from a closed vocabulary the schema states, or
@@ -336,14 +340,19 @@ enum lumilang_value {
     LUMIVV_EXTRUSION                = 128,   /* "extrusion" */
     LUMIVV_FACE                     = 129,   /* "face" */
     LUMIVV_POLYLINE                 = 130,   /* "polyline" */
+    LUMIVV_INPUT                    = 131,   /* "input" */
+    LUMIVV_TEXT                     = 132,   /* "text" */
+    LUMIVV_PASSWORD                 = 133,   /* "password" */
+    LUMIVV_PIN                      = 134,   /* "pin" */
+    LUMIVV_EDITED                   = 135,   /* "edited" */
 
     /* The value syntaxes that are not words. `luminode.c` decodes
      * these by hand; there is no generated automaton. */
-    LUMIVV_PX                       = 131,   /* a bare integer: device pixels */
-    LUMIVV_MM                       = 132,   /* millimetres, "14mm" or "1.5mm" */
-    LUMIVV_PCT                      = 133,   /* per cent of the parent, 1..100 */
-    LUMIVV_HEX                      = 134,   /* #rrggbb */
-    LUMIVV__COUNT = 135,
+    LUMIVV_PX                       = 136,   /* a bare integer: device pixels */
+    LUMIVV_MM                       = 137,   /* millimetres, "14mm" or "1.5mm" */
+    LUMIVV_PCT                      = 138,   /* per cent of the parent, 1..100 */
+    LUMIVV_HEX                      = 139,   /* #rrggbb */
+    LUMIVV__COUNT = 140,
 };
 
 /* What a key's value syntax may be, beyond its vocabulary of words.
@@ -356,10 +365,10 @@ enum lumilang_value {
 
 /* What the generator found in the schema. A test asserts these, so
  * a schema that grows a key without a regeneration is caught. */
-#define LUMILANG_N_KEYS      185
-#define LUMILANG_N_VALUES    130
+#define LUMILANG_N_KEYS      189
+#define LUMILANG_N_VALUES    135
 #define LUMILANG_N_PATTERNS  7
-#define LUMILANG_N_VOCABS    32
+#define LUMILANG_N_VOCABS    33
 /* The value syntaxes that are not words: LUMIVV_PX/MM/PCT/HEX. */
 #define LUMILANG_N_SYNTAXES  4
 

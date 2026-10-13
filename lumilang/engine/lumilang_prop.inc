@@ -425,6 +425,7 @@ typedef enum {
     LUMIP_TINT,        /* an image's bound or conditional `tint`, @req UI-60 */
     LUMIP_PICK,        /* a label's `text` or an image's `src` a condition picks, faded in place, @req UI-66 */
     LUMIP_REPAINT,     /* a node's paint-only class pick, painted again in place; binding: the node, anim_target: its picks, @req UI-92 */
+    LUMIP_INPUT,       /* a text field's bound `value`, shown while nobody types, @req UI-106 */
 } lumip_kind_t;
 
 /* A BARE HANDLE, the one place a handle travels without its array, sound
@@ -455,7 +456,7 @@ typedef struct {
      * unpacks to `i=total=0` and no binding, a plain bound `height`. */
     int32_t      anim_target;
 } lumip_entry_t;
-_Static_assert(LUMIP_REPAINT < 32 && LUMIP_DIRTY < 16, "a kind fits 5 bits, the flags 4");
+_Static_assert(LUMIP_INPUT < 32 && LUMIP_DIRTY < 16, "a kind fits 5 bits, the flags 4");
 _Static_assert(sizeof(void *) != 4 || sizeof(lumip_entry_t) == 12, "an entry is 12 B on a 32-bit target");
 
 /* `i` and `total` fit a byte each ($defs/node_repeat caps count at 16); the
@@ -686,7 +687,7 @@ static bool lumip_kind_in_scope(lumip_kind_t k)
 static bool lumip_kind_scoped(lumip_kind_t k)
 {
     return k == LUMIP_TEXT || k == LUMIP_TEXT_SUB || k == LUMIP_DISABLED || k == LUMIP_CHECKED
-        || k == LUMIP_COND || k == LUMIP_VERB || k == LUMIP_TINT || k == LUMIP_PICK || k == LUMIP_IMAGE;
+        || k == LUMIP_COND || k == LUMIP_VERB || k == LUMIP_TINT || k == LUMIP_PICK || k == LUMIP_IMAGE || k == LUMIP_INPUT;
 }
 
 /* The gate block being recorded into (gate_swap()): its `n` holds the capacity, its scopes follow it. Blocks are

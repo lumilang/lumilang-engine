@@ -324,6 +324,11 @@ keypad: yes; destructive action: no)? Never shrink the target hit most, never
 a destructive one. `round` panels have a standing exemption from the
 rectangular grid: the corner is not there.
 
+The system keyboard (`SPEC.md` §7, Text entry) is that trade made once for every
+document: ten letters across from 6 mm a key, since the row people type on beats a
+bigger key they must learn, and a multi-tap pad below that. Each key under 7 mm says so
+in its dump line, and a press in a gap goes to the nearer key.
+
 ## 18. The way out belongs to the system, and an app never draws it
 
 No window chrome, no hardware home button; an app with no way back needs a

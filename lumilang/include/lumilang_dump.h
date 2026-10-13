@@ -31,6 +31,13 @@ void lumilang_dump_panel(void);
  * walk, same as lumilang_dump_tree(). @req UI-27 */
 void lumilang_dump_json(lv_obj_t *root, FILE *out);
 
+/* A text field and the keyboard's keys, which draw themselves and have no widget each: whether `obj` is a field and
+ * what it shows (a password's bullets); the keys of the keyboard's sheet, each one's area and name. @req UI-106 */
+bool lumilang_input_is(lv_obj_t *widget);
+const char *lumilang_input_text(lv_obj_t *widget, char *out, size_t cap);
+int lumilang_keyboard_keys(lv_obj_t *sheet);
+bool lumilang_keyboard_key(lv_obj_t *sheet, int index, lv_area_t *area, char name[32]);
+
 /* Extra fields appended to every non-template node, set by a tool that links one
  * (tools/lumilangdump); NULL in a shipped image. */
 extern void (*lumilang_dump_extra_fn)(lv_obj_t *obj, const lv_area_t *a, const char *text,

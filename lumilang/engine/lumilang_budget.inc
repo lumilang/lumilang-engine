@@ -39,6 +39,7 @@ static size_t node_bytes(int t)
     case LUMIVV_TOGGLE: return 800;   /* 735 */
     case LUMIVV_SLIDER: return LUMILANG_NODE_BYTES_MAX;   /* 804 */
     case LUMIVV_SCALE:  return 896;   /* @req UI-31 */
+    case LUMIVV_INPUT:  return 448;   /* @req UI-106: one box that draws its own text; the text is on the lumilang heap */
     default:
         /* A document written against a newer renderer is exactly the case where
          * guessing low is unaffordable. */

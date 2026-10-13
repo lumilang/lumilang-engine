@@ -49,7 +49,9 @@ widget `research/lumilang-widget-expansion-design.md` §1 considered (1,493
 lines). Flagged with a `UI-*` id, landing last in the order (#342), or not
 in this cycle at all.
 
-**`buttonmatrix`** (single-object keypad). `SPEC.md` §3's calculator example
+**`buttonmatrix`** (single-object keypad). The system keyboard (`SPEC.md` §7, Text entry) is
+that one object for text: up to 44 keys drawn by two widgets, built only while it is up. What
+follows still holds for a keypad a document composes itself. `SPEC.md` §3's calculator example
 already covers the exact use case by composing individual `button` children
 — the open question is whether that costs more widget-pool RAM than LVGL's
 own one-object `buttonmatrix` would, for a 16-27 key pad. **Not yet

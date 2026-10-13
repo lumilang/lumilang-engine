@@ -1648,6 +1648,7 @@ static void kind_size_default(int t, lumiv_t wv, lumiv_t hv, int32_t *w, int32_t
     if ((t == LUMIVV_SLIDER || t == LUMIVV_BAR) && !lumiv_ok(hv)) *h = LUMILANG_PX(14);
     if (t == LUMIVV_TOGGLE) size_default(wv, hv, LUMILANG_PX(52), LUMILANG_PX(28), w, h);
     if (is_shape(t)) size_default(wv, hv, LUMILANG_PX(24), LUMILANG_PX(24), w, h);
+    if (t == LUMIVV_INPUT) size_default(wv, hv, mm_to_px(40), mm_to_px(9), w, h);   /* @req UI-106 */
 }
 
 /* What a node's kind decides at construction: build() reads these after. */
@@ -1680,6 +1681,7 @@ static const struct {
     { LUMIVV_POLYGON, NK_VALUE, FLOW_NONE, lv_obj_create },
     { LUMIVV_IMAGE, NK_VALUE, FLOW_NONE, lv_image_create },   /* @req UI-60 */
     { LUMIVV_SHAPES, NK_CONTAINER | NK_HOSTS, FLOW_SHAPES, lv_obj_create },
+    { LUMIVV_INPUT, 0, FLOW_NONE, lv_obj_create },   /* @req UI-106 */
 };
 
 /* The kind's lv_*_create() and what it decides; NULL for a `type` the schema does
@@ -1763,6 +1765,18 @@ static void apply_kind_part_styles(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
         lv_obj_set_style_text_color(o, lumilang_token("fg"), LV_PART_MAIN);
         lv_obj_set_style_shadow_width(o, 0, LV_PART_MAIN);
         button_pressed_styles(c, o);
+    } else if (t == LUMIVV_INPUT) {   /* a field: a box with an edge, the accent's while it types @req UI-106 */
+        lv_obj_set_style_bg_color(o, lumilang_token("surface_2"), LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
+        lv_obj_set_style_border_color(o, lumilang_token("outline"), LV_PART_MAIN);
+        lv_obj_set_style_border_width(o, 1, LV_PART_MAIN);
+        lv_obj_set_style_border_color(o, lumilang_token("accent"), LV_PART_MAIN | LV_STATE_EDITED);
+        lv_obj_set_style_border_width(o, LV_MAX(2, mm_to_px(0.5)), LV_PART_MAIN | LV_STATE_EDITED);
+        lv_obj_set_style_radius(o, mm_to_px(1), LV_PART_MAIN);
+        lv_obj_set_style_pad_all(o, mm_to_px(1.5), LV_PART_MAIN);
+        lv_obj_set_style_text_color(o, lumilang_token("fg"), LV_PART_MAIN);
+        lv_obj_set_style_text_font(o, font_role_v(LUMIVV_BODY), LV_PART_MAIN);
+        lv_obj_set_style_shadow_width(o, 0, LV_PART_MAIN);
     } else if (t == LUMIVV_SCALE) {
         /* No unlit/lit split (apply_scale_style()'s own comment says why),
          * so one default per part: the ring/track dim like an unswept arc,
@@ -2286,6 +2300,11 @@ static __attribute__((noinline)) lv_obj_t *build_self(ctx_t *c, lv_obj_t *parent
     build_text(c, o, node, t);
 
     apply_actions(c, o, node);
+    if (t == LUMIVV_INPUT) {   /* @req UI-106 */
+        build_input(c, o, node);
+        apply_set(c, o, lumiv_get(P(c, node, LUMIK_ON), LUMIK_SUBMIT), LV_EVENT_READY);   /* after the report: a `set` may rebuild */
+        focus_join(c, o);
+    }
     b->drag_outer = apply_drag(c, o, node);
     apply_hit(c, o, node);
     apply_at(c, o, node, parent, pflow);

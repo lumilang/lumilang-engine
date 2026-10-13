@@ -29,6 +29,11 @@ void lumilang_focus_hold(bool held);
 /* The navigation bar's holder is one stop: act enters it, back leaves. Idempotent. */
 void lumilang_focus_group(lv_obj_t *holder);
 
+/* The on-screen keyboard a text field opened (lumilang/SPEC.md 7, Text entry): whether it is up, and the system's
+ * back closing it first; false when there was none. @req UI-106 */
+bool lumilang_keyboard_open(void);
+bool lumilang_keyboard_back(void);
+
 /* Whether a finger is on the glass: a screen that redraws on a timer waits for it to lift, or the press is lost
  * with the widget it landed on (lumilang/TOUCH.md rule 6). */
 bool lumilang_touch_down(void);

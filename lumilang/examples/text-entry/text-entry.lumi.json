@@ -1,0 +1,78 @@
+{
+  "lumilang": 1,
+  "id": "text_entry",
+  "root": {
+    "type": "col",
+    "width": "fill",
+    "height": "fill",
+    "padding": "3mm",
+    "gap": "2.5mm",
+    "children": [
+      { "type": "label", "style": { "font": "title" }, "text": "Join a network" },
+      {
+        "type": "col",
+        "width": "fill",
+        "gap": "1mm",
+        "align": "start",
+        "children": [
+          { "type": "label", "style": { "font": "caption", "color": "muted" }, "text": "Network" },
+          {
+            "type": "input",
+            "id": "ssid",
+            "width": "fill",
+            "height": "10mm",
+            "placeholder": "Network name",
+            "value": { "$": "ssid" },
+            "max_length": 32,
+            "on": { "submit": "wifi.ssid" }
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "width": "fill",
+        "gap": "1mm",
+        "align": "start",
+        "children": [
+          { "type": "label", "style": { "font": "caption", "color": "muted" }, "text": "Password" },
+          {
+            "type": "input",
+            "id": "password",
+            "width": "fill",
+            "height": "10mm",
+            "kind": "password",
+            "placeholder": "8 characters or more",
+            "min_length": 8,
+            "max_length": 63,
+            "on": { "submit": "wifi.join" }
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "width": "fill",
+        "gap": "1mm",
+        "align": "start",
+        "children": [
+          {
+            "type": "label",
+            "style": { "font": "caption", "color": "muted" },
+            "text": "Door code"
+          },
+          {
+            "type": "input",
+            "id": "code",
+            "width": "fill",
+            "height": "10mm",
+            "kind": "pin",
+            "placeholder": "4 to 8 digits",
+            "min_length": 4,
+            "max_length": 8,
+            "on": { "submit": "door.code" }
+          }
+        ]
+      },
+      { "type": "label", "id": "status", "style": { "color": "muted" }, "text": { "$": "status" } }
+    ]
+  }
+}

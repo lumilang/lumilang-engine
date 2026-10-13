@@ -426,6 +426,7 @@ static void edit_key(lumilang_key_role_t r)
 bool lumilang_focus_back(void)
 {
     lv_obj_t *f = s_focus ? lv_group_get_focused(s_focus) : NULL;
+    if (lumilang_keyboard_back()) return true;   /* @req UI-106 */
     if (s_edit.o) {
         edit_end(false);
         return true;
@@ -492,6 +493,11 @@ static lv_obj_t *key_target(lv_obj_t *f, lumilang_key_role_t role)
 uint32_t lumilang_focus_key(lumilang_key_role_t role)
 {
     lv_obj_t *f = s_focus ? lv_group_get_focused(s_focus) : NULL;
+    if (s_kb.sheet) {   /* the keyboard is up: the keys type @req UI-106 */
+        lumilang_focus_ring(true);
+        keyboard_key_role(role);
+        return 0;
+    }
     if (!f) return 0;
     lumilang_focus_ring(true);
     epd_hold_refresh();

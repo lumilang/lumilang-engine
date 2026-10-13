@@ -70,6 +70,7 @@ Core types in v1:
 | `image` | A picture in the panel's own pixel format, blitted as it is, or a placeholder naming `alt` while it is not there (§5). |
 | `repeat` | Draws nothing: its children are built `count` times in its place (§6). |
 | `shapes` | One widget that draws its `box`, `polygon`, `line` and `repeat` children itself, or with a `camera` a 3D scene; none of them is a widget (§5). |
+| `input` | A single line of text the panel's own keyboard types into: text, password or PIN (§7, Text entry). |
 
 A device declares the types it understands in its capability manifest; the
 server must not send an undeclared one. One that arrives anyway renders a
@@ -912,7 +913,7 @@ and state data is another:
 
 | | |
 |---|---|
-| Condition | Exactly one: `{"state": ...}` - `pressed` (a finger holds the node's control: itself, or its nearest tappable ancestor; a scrolling container, clickable only to scroll, is no node's control), `checked`, `disabled` (the node's `disabled` is true), `focused` (keypad or encoder focus, §12 Keys; never on a touch-only panel), `edited` (the focused node is in edit mode, §12 Keys; not yet built), `dragging` (a finger moves the drag node it sits in, §6 Drag), each LVGL's own state - or `{"$": key}` or `{"expr": ...}`, with `eq`/`ne`/`gt`/`lt`/`ge`/`le` as a flag takes them. |
+| Condition | Exactly one: `{"state": ...}` - `pressed` (a finger holds the node's control: itself, or its nearest tappable ancestor; a scrolling container, clickable only to scroll, is no node's control), `checked`, `disabled` (the node's `disabled` is true), `focused` (keypad or encoder focus, §12 Keys; never on a touch-only panel), `edited` (a text field while its keyboard is up, §7 Text entry; a slider in key edit mode, §12 Keys), `dragging` (a finger moves the drag node it sits in, §6 Drag), each LVGL's own state - or `{"$": key}` or `{"expr": ...}`, with `eq`/`ne`/`gt`/`lt`/`ge`/`le` as a flag takes them. |
 | Look | **Paint and layout-free properties**: `background_color`, `background_opacity`, `color`, `tint`, `border_color`, `border_radius`, `opacity`, `arc_color`, `track_color`, `rotate`, `scale` (motion.json `while.props`). A size, padding, gap or border width would reflow the siblings under a finger and is refused. An entry holds at least one. `rotate` and `scale` pivot on the node's centre, and an image keeps its `fit`: `scale: 90` is 90% of the fitted picture, still centred in its box. |
 | Layering | Every entry whose condition holds applies, in list order - a class's entries first, in `class` order, then the node's own: a later entry overrides an earlier one only on the properties it names. No kind of condition ranks above another; the author orders them. So in the example a disabled key is muted even while pressed, and a pressed one dims its checked fill. |
 | Where | A class's top level, a `style`, or a node - never inside `when`. |
@@ -1667,6 +1668,45 @@ system recogniser claims are forwarded; a stroke inside the screen stays a
 scroll. The manifest feature is `swipe`; the tree dump's `@@PANEL` line
 carries the claimed map as `swipe`.
 
+### Text entry (`UI-106`)
+
+An `input` is one line of text. A tap opens the panel's keyboard over the screen; enter
+submits and closes it, a tap on the dimmed rest of the screen, its close key or system back
+closes it and keeps what was typed, unsent. The field takes the `edited` state while its
+keyboard is up (§5 Looks).
+
+```json
+{ "type": "input", "id": "ssid", "placeholder": "Network name", "value": { "$": "ssid" },
+  "max_length": 32, "on": { "submit": "wifi.ssid" } }
+```
+
+| Property | Values | Meaning |
+|---|---|---|
+| `id` | required | Typing survives a rebuild of the same document; a key board focuses it by it |
+| `kind` | `text` (default), `password`, `pin` | `password` and `pin` draw a bullet a character and are reported as secret; `pin` types from a number pad and is text, so `0420` keeps its zero |
+| `value` | text up to 64, or a `$` key | Shown until someone types; a server change shows again after enter. Refused on a `password` |
+| `placeholder` | text up to 48 | Shown, muted, while the field is empty |
+| `max_length` | 1..64, default 32 | Characters it holds; a key past it does nothing and the keyboard's count says so |
+| `min_length` | 0..64, default 0 | Characters enter needs; short of it, enter does nothing and the count turns `danger` |
+| `on.submit` | action | An `emit` reports the verb with `value` the text, a JSON string; `nav` navigates; a `set` of literals writes locally. `set` with `emit` is refused |
+
+**The keyboard is the device's.** Its language is a device setting (`en` QWERTY, `de`
+QWERTZ, `fr` AZERTY, `it`, `es`), never a document's; each has its accented letters on a
+page of their own, and all of them are in the faces every panel carries. Where ten keys
+across leave at least 6 mm a key, the keyboard has the familiar rows (letters, accents,
+symbols; shift for one capital, held for all; delete, held to clear); narrower, it is a
+phone's multi-tap pad, four keys across, whose taps within a second step through `abc2`
+and the language's letters. A PIN gets the number pad on every panel. The keys sit at the
+bottom, above a navigation bar, 7 to 10 mm tall; on a round panel the keyboard fills the
+inscribed square. Its top line shows the field's text, a close key and the count.
+
+**Limits, said.** The field holds at most 64 characters; a server value is cut at
+`max_length` and cleaned of control characters, each logged. A document holds at most 8
+fields. The text is never part of a verb, a state key or an expression. A password's or
+PIN's text is reported once, with `secret`, is printed nowhere (`@@FEV` gives its length),
+draws as bullets in every dump, and is wiped from the panel after enter and when its
+field goes. The manifest type is `input`, the feature `text_input`, the state `edited`.
+
 Actions are a closed vocabulary the firmware declares: a document selects
 behaviour, it cannot ship it. A hostile server can rearrange a panel but not
 make it do anything new.
@@ -2012,7 +2052,9 @@ tier; two keys down never combine; a key on an off panel only wakes it.
 | `system` (touch board, 1 key) | back | home; no ring |
 
 A **stop** is a node with `on.tap`, `on.hold` or `set`, a `slider`, a `drag`
-node, a `toggle`, or a scroller or carousel with no stop inside (its stop pages
+node, a `toggle`, an `input` (act opens its keyboard, whose keys the ring then walks: the
+direction keys spatially, next and previous through every key, act types the key, back
+closes it), or a scroller or carousel with no stop inside (its stop pages
 it). Not a stop: `disabled`, hidden, `"focusable": false`, under a scrim. Act
 performs `on.tap`, or the `on.hold` of a node that has only that. `focus_order`
 (number >= 1) sorts a stop before every stop without one, the HTML `tabindex`

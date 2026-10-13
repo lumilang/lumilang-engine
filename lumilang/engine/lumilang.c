@@ -91,6 +91,7 @@ LUMILANG_HOT_END
 #include "lumilang_look.inc"
 
 static int s_screen_builds;   /* lumilang_builds_debug() */
+#include "lumilang_input.inc"
 #include "lumilang_virt.inc"
 #include "lumilang_build.inc"
 #include "lumilang_shapes.inc"
@@ -845,6 +846,9 @@ static void patch_other(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
         break;
     case LUMIP_REPAINT:
         patch_repaint(e, c, binding, moved);
+        break;
+    case LUMIP_INPUT:
+        input_patch(e, entry_bound(e, c, binding), moved);
         break;
     default:
         patch_geometry(e, c, binding, moved);

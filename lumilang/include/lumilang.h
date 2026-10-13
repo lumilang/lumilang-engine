@@ -204,18 +204,26 @@ void lumilang_values_on_want(void (*cb)(void));
  * -1 when it is not an object. Then lumilang_values_apply(), as after any set. */
 int  lumilang_values_set_json(const char *json);
 
-/* What a document reports: a tap's or hold's verb (LUMILANG_EVENT_VERB), or a change carrying a number
- * (LUMILANG_EVENT_VALUE: `value` is the document's own, 22.5 as written). `from` is the node id, or a drag's `set`
- * key. One gesture is one event. Called on the UI task. @req PLG-92 */
-typedef enum { LUMILANG_EVENT_VERB, LUMILANG_EVENT_VALUE } lumilang_event_kind_t;
+/* What a document reports: a tap's or hold's verb (LUMILANG_EVENT_VERB), a change carrying a number
+ * (LUMILANG_EVENT_VALUE: `value` is the document's own, 22.5 as written), or a field's submitted text
+ * (LUMILANG_EVENT_TEXT: `text`, UTF-8, at most 64 characters; `secret` for a password or PIN, which nothing may log or
+ * keep). `from` is the node id, or a drag's `set` key. One gesture is one event. Called on the UI task.
+ * @req PLG-92 @req UI-106 */
+typedef enum { LUMILANG_EVENT_VERB, LUMILANG_EVENT_VALUE, LUMILANG_EVENT_TEXT } lumilang_event_kind_t;
 typedef struct {
     lumilang_event_kind_t kind;
     const char *verb, *from;
     double value;
+    const char *text;
+    bool secret;
     bool local;   /* the emitting document shipped with the host (lumilang_load_local()); which verbs that allows is the host's. @req SEC-20 */
 } lumilang_event_t;
 typedef void (*lumilang_event_cb_t)(const lumilang_event_t *event);
 void lumilang_on_event(lumilang_event_cb_t cb);
+
+/* The on-screen keyboard's language, a tag (`en`, `de`, `fr`, `it`, `es`; others type English): the letter rows
+ * (QWERTY, QWERTZ, AZERTY) and the accented letters it offers. A device setting, never a document's. @req UI-106 */
+void lumilang_set_keyboard_language(const char *tag);
 
 /* The caches of drawn pixels, at runtime: what the port's lumilang_port_cache_policy() said until now. A surface
  * already held past a smaller budget is kept until its screen goes; a scaled image's copy is let go, same pixels.

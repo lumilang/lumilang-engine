@@ -1216,9 +1216,9 @@ static int16_t look_repeat(ctx_t *c, lumiv_t v, bool once_only)
     return once_only ? 1 : 0;
 }
 
-static const unsigned char STATE_KEY[] = { LUMIVV_PRESSED, LUMIVV_CHECKED, LUMIVV_DISABLED, LUMIVV_FOCUSED, LUMIVV_DRAGGING };
+static const unsigned char STATE_KEY[] = { LUMIVV_PRESSED, LUMIVV_CHECKED, LUMIVV_DISABLED, LUMIVV_FOCUSED, LUMIVV_DRAGGING, LUMIVV_EDITED };
 static const lv_state_t STATE_LV[] = { LV_STATE_PRESSED, LV_STATE_CHECKED, LV_STATE_DISABLED, LV_STATE_FOCUSED,
-                                       LUMILANG_STATE_DRAGGING };
+                                       LUMILANG_STATE_DRAGGING, LV_STATE_EDITED };
 /* The keys an entry reads besides its look: the rest are named, never applied. */
 static const unsigned char LOOK_KEYS[] = { LUMIK_STATE, LUMIK__, LUMIK_EXPR, LUMIK_EQ, LUMIK_NE, LUMIK_GT, LUMIK_LT, LUMIK_GE, LUMIK_LE, LUMIK_DURATION, LUMIK_MIN,
                                            LUMIK_TIMING_FUNCTION, LUMIK_REPEAT, LUMIK_ALTERNATE, LUMIK_DIRECTION, LUMIK_EMIT, LUMIK_NAV, LUMIK_SET };
@@ -1230,7 +1230,7 @@ static bool look_state_of(ctx_t *c, look_entry_t *en, lumiv_t obj)
     for (unsigned i = 0; i < sizeof STATE_KEY; i++)
         if (lumiv_is_str(st) && lumiv_vocab(st) == STATE_KEY[i]) en->state = STATE_LV[i];
     if (en->state) return true;
-    LUMILOG(W, 61, "a while entry's state is not one of pressed, checked, disabled, focused, dragging");
+    LUMILOG(W, 61, "a while entry's state is not one of pressed, checked, disabled, focused, dragging, edited");
     if (c->rep) c->rep->ignored_props++;
     return false;
 }

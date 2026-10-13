@@ -37,7 +37,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 | 2 | raster | `lumilang_flow.inc` `lumilang_route.inc` `lumilang_dial.inc` `lumilang_line_expr.inc` `lumilang_poly_raster.inc` `lumilang_cache.inc` `lumilang_line_frame.inc` `lumilang_line_draw.inc` `lumilang_icons.inc` |
 | 3 | look | `lumilang_style.inc` `lumilang_motion.inc` `lumilang_trigger.inc` `lumilang_look.inc` |
 | 4 | input | `lumilang_press.inc` `lumilang_action.inc` `lumilang_set.inc` `lumilang_hit.inc` `lumilang_zone.inc` `lumilang_drag.inc` `lumilang_python.inc` |
-| 5 | build | `lumilang_build.inc` `lumilang_shapes.inc` `lumilang_scene3d.inc` `lumilang_ink.inc` `lumilang_image.inc` `lumilang_virt.inc` `lumilang_budget.inc` `lumilang_focus.inc` `lumilang_layer.inc` `lumilang_screen.inc` |
+| 5 | build | `lumilang_input.inc` `lumilang_build.inc` `lumilang_shapes.inc` `lumilang_scene3d.inc` `lumilang_ink.inc` `lumilang_image.inc` `lumilang_virt.inc` `lumilang_budget.inc` `lumilang_focus.inc` `lumilang_layer.inc` `lumilang_screen.inc` |
 | 6 | entry | `lumilang.c` |
 
 ## Files
@@ -86,6 +86,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
   - fade-through of picked content (`pick`, swap)
   - the clock every look runs on and `lumilang_look.inc`'s build hooks
 - `lumilang_look.inc` — `while` looks layered in list order and `on` motions; not a style class or the drag gesture.
+- `lumilang_input.inc` — a text field (`input`) and the system keyboard it opens: the field's text, mask and caret, which field the keys type into, the keyboard's draw, press and key roles, submit; not the layouts or UTF-8 edits (`lumilang_keyboard_math.h`).
 - `lumilang_virt.inc` — what is built after the screen: a list's viewport, and a gate (a subtree its own condition builds or removes); not a static `each`.
 - `lumilang_build.inc` — mixed: split pending
   - one widget per node: children, `each`, `repeat`
@@ -117,6 +118,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 - `lumilang_python.inc` — a document's `script` (PLG-102, only under PANEL_PYTHON): its start, stop, frame timer and the state it reads and writes; not the interpreter (`plugin/caps/cap_python`).
 - `lumilang_drag_math.h` — a drag's arithmetic, LVGL-free; not gesture state or a grab area.
 - `lumilang_zone_math.h` — a grab area's geometry, LVGL-free; not a drag's value.
+- `lumilang_keyboard_math.h` — the keyboard's model, LVGL-free: layouts per language, pages, key geometry, multi-tap, the UTF-8 edits a key makes; not drawing or pressing.
 - `lumilang_hit_math.h` — a hit shape's integer arithmetic (convexity, point in a union), LVGL-free; not the document's syntax.
 - `lumilang_expr.h` — the expression evaluator's public API and ownership rule; not its opcodes.
 - `lumilang_math.h` — trig, atan2 and roots in float and double, LVGL-free, one copy for every caller; not a memo or the theme's colour maths.

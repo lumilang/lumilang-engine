@@ -203,6 +203,7 @@ RENDERER = [
     "lumilang/include/lumilang_icons.h",
     "lumilang/engine/lumilang_icons.inc",
     "lumilang/engine/lumilang_image.inc",
+    "lumilang/engine/lumilang_input.inc",
     # The icons compiled in, as the store lumilang_icons.h describes (UI-71), and
     # LVGLImage.py's tables it #includes (UI-60).
     "panel/main/images/icons_compiled.c",
@@ -365,6 +366,7 @@ DOUBLE = [
     "panel/test/test_lumilang_stamp.c",  # PRO-7: the same fake-LVGL class, a tap and a patch on a shared key
     "panel/test/test_lumilang_guard.c",  # SEC-20: the same fake-LVGL class, a hostile document's taps on the faked tree
     "panel/test/test_ota_screen.c",  # OTA-14: the same fake-LVGL class, the notice read off the faked tree
+    "panel/test/test_lumilang_input.c",  # UI-106: test_lumilang_swipe.c's class, a field tapped and its keyboard read off the faked tree
     # start()/broke()/passed()/world()/by_id()/render()/rebuilt() - the
     # harness test_lumilang_dev3.c and test_lumilang_repeat.c share rather than
     # each carrying its own copy (copycheck/jscpd caught the duplicate).

@@ -32,7 +32,8 @@
     "prism",
     "extrusion",
     "face",
-    "polyline"
+    "polyline",
+    "input"
   ],
   "actions": [
     "emit",
@@ -55,7 +56,8 @@
     "swipe_set",
     "checked",
     "drag",
-    "scene3d"
+    "scene3d",
+    "text_input"
   ],
   "fonts": [
     "caption",
@@ -1058,7 +1060,8 @@
     "checked",
     "disabled",
     "focused",
-    "dragging"
+    "dragging",
+    "edited"
   ],
   "max_nodes": 180,
   "max_layers": 4,
