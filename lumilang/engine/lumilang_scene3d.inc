@@ -1129,11 +1129,12 @@ static lv_area_t s3_screen_of(const s3_t *g, uint16_t k)
     return (lv_area_t) { it->screen_lo.x, it->screen_lo.y, it->screen_hi.x, it->screen_hi.y };
 }
 
-/* For each of run `a`'s `n` solids, faces and boxes, the ones that must draw before it: of two whose pixels may overlap, the one a
- * separating plane puts on the viewer's side, else the nearer centroid, draws last. */
+/* For each of run `a`'s `n` solids, faces and boxes, the ones that must draw before it, and the ones it must draw before
+ * (`after`): of two whose pixels may overlap, the one a separating plane puts on the viewer's side, else the nearer
+ * centroid, draws last. */
 /* @cost O(run^2 x pts) per run; run <= 32 (S3_RUN), pts <= 32; bounded: s3_sep per overlapping pair */
 static S3_ONCE void s3_constraints(const s3_t *g, uint16_t a, uint16_t n, const int32_t v[3], const int64_t *key,
-                                   uint32_t *before)
+                                   uint32_t *before, uint32_t *after)
 {
     lv_area_t box[S3_RUN];
     for (uint16_t i = 0; i < n; i++) box[i] = s3_screen_of(g, g->ord[a + i]);
@@ -1144,36 +1145,46 @@ static S3_ONCE void s3_constraints(const s3_t *g, uint16_t a, uint16_t n, const 
             int r = s3_sep(g, p, q, v);
             if (r == S3_APART) continue;
             if (!r) r = key[i] < key[j] ? 1 : -1;   /* no plane between them: the farther centroid first */
-            if (r > 0) before[j] |= 1u << i;
-            else before[i] |= 1u << j;
+            if (r > 0) {
+                before[j] |= 1u << i;
+                after[i] |= 1u << j;
+            } else {
+                before[i] |= 1u << j;
+                after[j] |= 1u << i;
+            }
         }
 }
 
-/* The next of a run's `n` to draw: the farthest (smallest `key`) whose `before` are all placed; in a cycle, the farthest left. */
-/* @cost O(run) per pick; run <= 32 (S3_RUN) */
-static int s3_pick(uint16_t n, const int64_t *key, const uint32_t *before, uint32_t placed)
-{
-    int pick = -1, free_pick = -1;
-    for (uint32_t left = (n >= 32 ? ~0u : (1u << n) - 1) & ~placed; left; left &= left - 1) {   /* the unplaced, in order */
-        int slot = __builtin_ctz(left);
-        if (free_pick < 0 || key[slot] < key[free_pick]) free_pick = slot;
-        if (!(before[slot] & ~placed) && (pick < 0 || key[slot] < key[pick])) pick = slot;
-    }
-    return pick < 0 ? free_pick : pick;
-}
-
-/* Run [a, b) of `ord` back to front, as s3_constraints() orders it. */
-/* @cost O(run^2) per run; run <= 32 (S3_RUN); bounded: each pick scans the run once */
+/* Run [a, b) of `ord` back to front, as s3_constraints() orders it: each pick the farthest (smallest `key`) whose `before`
+ * are all placed, in a cycle the farthest left. Ranks by key make each pick a bit scan, not a pass over the run. */
+/* @cost O(run^2) per run; run <= 32 (S3_RUN); bounded: the constraints' pairs, then one insertion sort of the keys */
 static void s3_order_run(s3_t *g, uint16_t a, uint16_t b, const int32_t v[3])
 {
     uint16_t n = (uint16_t) (b - a), out[S3_RUN];
-    uint32_t before[S3_RUN] = { 0 }, placed = 0;
-    int64_t key[S3_RUN] = { 0 };   /* read once a run: the picks compare each pair many times */
-    for (uint16_t slot = 0; slot < n; slot++) key[slot] = s3_depth_key(g, g->ord[a + slot]);
-    s3_constraints(g, a, n, v, key, before);
+    uint32_t before[S3_RUN] = { 0 }, after[S3_RUN] = { 0 }, placed = 0, ready = 0;   /* ready: by rank */
+    int64_t key[S3_RUN] = { 0 };
+    uint8_t by_rank[S3_RUN], rank[S3_RUN];
+    for (uint16_t slot = 0; slot < n; slot++) {
+        key[slot] = s3_depth_key(g, g->ord[a + slot]);
+        uint16_t at = slot;   /* a window is near depth order already: the insertion moves few */
+        for (; at > 0 && key[by_rank[at - 1]] > key[slot]; at--) by_rank[at] = by_rank[at - 1];
+        by_rank[at] = (uint8_t) slot;
+    }
+    for (uint16_t at = 0; at < n; at++) rank[by_rank[at]] = (uint8_t) at;
+    s3_constraints(g, a, n, v, key, before, after);
+    for (uint16_t slot = 0; slot < n; slot++)
+        if (!before[slot]) ready |= 1u << rank[slot];
+    uint32_t left = n >= 32 ? ~0u : (1u << n) - 1;   /* unplaced, by rank */
     for (uint16_t k = 0; k < n; k++) {
-        int pick = s3_pick(n, key, before, placed);
+        int pick = by_rank[__builtin_ctz(ready ? ready : left)];
         placed |= 1u << pick;
+        left &= ~(1u << rank[pick]);
+        ready &= ~(1u << rank[pick]);
+        for (uint32_t later = after[pick] & ~placed; later; later &= later - 1) {
+            int slot = __builtin_ctz(later);
+            before[slot] &= ~(1u << pick);
+            if (!before[slot]) ready |= 1u << rank[slot];
+        }
         out[k] = g->ord[a + pick];
     }
     memcpy(&g->ord[a], out, n * sizeof *out);

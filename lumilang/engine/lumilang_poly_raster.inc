@@ -769,7 +769,7 @@ typedef struct { int32_t x, rem, dq, dr, dy, y0, y1; int8_t d; bool hard; } rast
 
 /* `pt`'s edges stepped down the pixel centres from the clip's first row: x = p.x + floor(dx (yc - p.y) / dy). */
 /* @cost O(pts) per fill; pts <= 32 */
-static void rast_whole_edges(const rast_target_t *t, const rast_pt_t *pt, uint8_t n, uint32_t snap, rast_whole_edge_t *e)
+static RAST_OWN_FRAME void rast_whole_edges(const rast_target_t *t, const rast_pt_t *pt, uint8_t n, uint32_t snap, rast_whole_edge_t *e)
 {
     for (uint8_t i = 0; i < n; i++) {
         rast_pt_t p = pt[i], q = pt[(i + 1) % n];
@@ -779,9 +779,20 @@ static void rast_whole_edges(const rast_target_t *t, const rast_pt_t *pt, uint8_
         e[i].y0 = rast_floordiv32(p.y - RAST_PX / 2 + RAST_PX - 1, RAST_PX);   /* the first centre at or below p */
         e[i].y1 = rast_floordiv32(q.y - RAST_PX / 2 + RAST_PX - 1, RAST_PX);   /* the first centre at or below q: out */
         e[i].y0 = LV_MAX(e[i].y0, t->clip.y1);
-        if (e[i].y0 >= e[i].y1) continue;
-        int64_t dx = q.x - p.x, num = dx * ((e[i].y0 << RAST_FX) + RAST_PX / 2 - p.y), step = dx * RAST_PX;
+        if (e[i].y0 >= e[i].y1 || e[i].y0 > t->clip.y2) continue;   /* no centre of it in this band */
         e[i].dy = q.y - p.y;
+        int32_t dx32 = q.x - p.x, below = (e[i].y0 << RAST_FX) + RAST_PX / 2 - p.y;   /* 0 <= below < dy */
+        if (dx32 > -RAST_EDGE_32 && dx32 < RAST_EDGE_32 && e[i].dy < RAST_EDGE_32) {   /* no 64-bit divide on a board */
+            /* dx * below / dy as `rows` whole steps of dx * 256 / dy, then the rest: each product under 2^31 */
+            int32_t step32 = dx32 * RAST_PX, rows = below >> RAST_FX;
+            e[i].dq = rast_floordiv32(step32, e[i].dy);
+            e[i].dr = step32 - e[i].dq * e[i].dy;
+            int32_t rest = rows * e[i].dr + dx32 * (below & (RAST_PX - 1)), whole = rast_floordiv32(rest, e[i].dy);
+            e[i].x = p.x + rows * e[i].dq + whole;
+            e[i].rem = rest - whole * e[i].dy;
+            continue;
+        }
+        int64_t dx = dx32, num = dx * below, step = dx * RAST_PX;
         int64_t f = rast_floordiv(num, e[i].dy), fs = rast_floordiv(step, e[i].dy);
         e[i].x = p.x + (int32_t) f;
         e[i].rem = (int32_t) (num - f * e[i].dy);
