@@ -1716,6 +1716,7 @@ keyboard is up (§5 Looks).
 | `max_length` | 1..64, default 32 | Characters it holds; a key past it does nothing and the keyboard's count says so |
 | `min_length` | 0..64, default 0 | Characters enter needs; short of it, enter does nothing and the count turns `danger` |
 | `on.submit` | action | An `emit` reports the verb with `value` the text, a JSON string; `nav` navigates; a `set` of literals writes locally. `set` with `emit` is refused |
+| `pattern` | `email`, `digits`, `hostname`, `hexadecimal` | A `text` field's shape, checked before enter (`UI-112`): short of it, enter does nothing and the keyboard's top line shows the shape (`name@host.tld`, `0-9`, `a-z 0-9 . -`, `0-9 a-f`) in `danger`. A closed set, not a regular expression |
 | `min`, `max` | numbers, default 0 and 100 | A `number` field's range: enter outside it does nothing and the keyboard shows the range in `danger` |
 | `decimals` | 0..3, default 0 | A `number` field's places after the point |
 | `options` | 2..12 values, or `{value, label}` | A choice field's options (`segmented`: at most 5); a value up to 32 characters, a label up to 24 |

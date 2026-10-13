@@ -478,3 +478,51 @@ static inline bool keyboard_number_parse(const char *text, double *out)
     *out = (negative ? -whole : whole) / scale;
     return true;
 }
+
+/* ------------------------------------------------------------ patterns */
+
+/* A text field's pattern (@req UI-112): a closed set the panel checks before enter, the same rules as lumilangcheck's
+ * INPUT_PATTERNS; no regular expressions on the device. */
+typedef enum { KEYBOARD_PATTERN_NONE, KEYBOARD_PATTERN_EMAIL, KEYBOARD_PATTERN_DIGITS, KEYBOARD_PATTERN_HOSTNAME,
+               KEYBOARD_PATTERN_HEX } keyboard_pattern_t;
+
+/* What the keyboard shows in `danger` when enter finds the text off its pattern: the shape, not words to translate. */
+static const char *const KEYBOARD_PATTERN_HINT[] = { "", "name@host.tld", "0-9", "a-z 0-9 . -", "0-9 a-f" };
+
+static inline bool keyboard_pattern_char(keyboard_pattern_t pattern, char character)
+{
+    bool digit = character >= '0' && character <= '9', lower = character >= 'a' && character <= 'z', upper = character >= 'A' && character <= 'Z';
+    if (pattern == KEYBOARD_PATTERN_DIGITS) return digit;
+    if (pattern == KEYBOARD_PATTERN_HEX) return digit || (character >= 'a' && character <= 'f') || (character >= 'A' && character <= 'F');
+    return digit || lower || upper || character == '.' || character == '-';   /* hostname */
+}
+
+/* name@label.label[...]: a local part with no @ or space, then two or more non-empty labels. */
+/* @cost O(bytes) per call; bytes <= 257 */
+static inline bool keyboard_email(const char *text)
+{
+    const char *at = strchr(text, '@');
+    if (!at || at == text || strchr(at + 1, '@')) return false;
+    unsigned labels = 0, length = 0;
+    for (const char *cursor = text; *cursor; cursor++)
+        if (*cursor == ' ') return false;
+    for (const char *cursor = at + 1;; cursor++) {
+        if (*cursor == '.' || !*cursor) {
+            if (!length) return false;
+            labels++;
+            length = 0;
+            if (!*cursor) break;
+        } else length++;
+    }
+    return labels >= 2;
+}
+
+/* @cost O(bytes) per call; bytes <= 257 */
+static inline bool keyboard_pattern_matches(const char *text, keyboard_pattern_t pattern)
+{
+    if (pattern == KEYBOARD_PATTERN_NONE) return true;
+    if (pattern == KEYBOARD_PATTERN_EMAIL) return keyboard_email(text);
+    for (; *text; text++)
+        if (!keyboard_pattern_char(pattern, *text)) return false;
+    return true;
+}

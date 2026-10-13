@@ -31,6 +31,7 @@ typedef struct {
     uint8_t kind;              /* LUMIVV_TEXT, LUMIVV_PASSWORD, LUMIVV_PIN, LUMIVV_NUMBER, LUMIVV_SELECT or LUMIVV_SEGMENTED */
     uint8_t max_chars, min_chars;
     uint8_t decimals;          /* a number's places after the point */
+    uint8_t pattern;           /* a text field's keyboard_pattern_t, checked before enter */
     double min, max;           /* a number's range: enter outside it does nothing */
     bool typed;                /* typed into since the server's value: a server change waits for submit */
     const char *verb;          /* on.submit's emit or nav verb, or NULL */
@@ -516,6 +517,8 @@ static void keyboard_draw_preview(lv_layer_t *layer, const lv_area_t *sheet)
     int32_t pad = mm_to_px(1.5);
     char count[40];
     if (input_choice(field)) count[0] = '\0';
+    else if (s_live->short_of_min && !keyboard_pattern_matches(field->text, field->pattern))
+        snprintf(count, sizeof count, "%s", KEYBOARD_PATTERN_HINT[field->pattern]);   /* @req UI-112 */
     else if (field->kind == LUMIVV_NUMBER) snprintf(count, sizeof count, "%.*f \xe2\x80\x93 %.*f", field->decimals, field->min, field->decimals, field->max);
     else snprintf(count, sizeof count, "%u/%u", keyboard_char_count(field->text), field->max_chars);
     int32_t count_width = text_width(count, small);
@@ -645,7 +648,7 @@ static bool input_complete(const input_field_t *field)
     if (field->kind == LUMIVV_MULTISELECT) return true;   /* none ticked is an answer too */
     if (input_choice(field)) return input_chosen(field) >= 0;
     if (field->kind == LUMIVV_NUMBER) return keyboard_number_parse(field->text, &value) && value >= field->min && value <= field->max;
-    return keyboard_char_count(field->text) >= field->min_chars;
+    return keyboard_char_count(field->text) >= field->min_chars && keyboard_pattern_matches(field->text, field->pattern);
 }
 
 /* A choice field takes option `index` as its value; false past its options. */
@@ -999,6 +1002,14 @@ static void input_number_options(ctx_t *c, lumiv_t node, input_field_t *field)
     field->max = 100;
 }
 
+/* A text field's pattern from the document's word; none for any other. @req UI-112 */
+static keyboard_pattern_t input_pattern_of(lumiv_t word)
+{
+    int vocab = lumiv_is_str(word) ? lumiv_vocab(word) : -1;
+    return vocab == LUMIVV_EMAIL ? KEYBOARD_PATTERN_EMAIL : vocab == LUMIVV_DIGITS ? KEYBOARD_PATTERN_DIGITS
+         : vocab == LUMIVV_HOSTNAME ? KEYBOARD_PATTERN_HOSTNAME : vocab == LUMIVV_HEXADECIMAL ? KEYBOARD_PATTERN_HEX : KEYBOARD_PATTERN_NONE;
+}
+
 /* A field's kind from the document's word: text for any word the panel does not know as a kind. */
 static uint8_t input_kind_of(int vocab)
 {
@@ -1020,6 +1031,7 @@ static void input_options(ctx_t *c, lumiv_t node, input_field_t *field)
     lumiv_t kind = P(c, node, LUMIK_KIND);
     field->kind = input_kind_of(lumiv_is_str(kind) ? lumiv_vocab(kind) : LUMIVV_TEXT);
     if (input_kind_chooses(field->kind)) input_choice_options(c, node, field);
+    if (field->kind == LUMIVV_TEXT) field->pattern = (uint8_t) input_pattern_of(P(c, node, LUMIK_PATTERN));
     lumiv_t most = P(c, node, LUMIK_MAX_LENGTH), least = P(c, node, LUMIK_MIN_LENGTH);
     int32_t default_chars = field->kind == LUMIVV_NUMBER ? LUMILANG_NUMBER_DEFAULT : LUMILANG_INPUT_DEFAULT;
     field->max_chars = (uint8_t) LV_MAX(1, LV_MIN(lumiv_is_num(most) ? lumiv_int(most, default_chars) : default_chars, LUMILANG_INPUT_CHARS));
