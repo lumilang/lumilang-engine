@@ -1,0 +1,26 @@
+{
+ "lumilang": 1,
+ "id": "t",
+ "root": {
+  "type": "box",
+  "width": "fill",
+  "height": "fill",
+  "children": [
+   {
+    "type": "repeat",
+    "count": 4,
+    "children": [
+     {
+      "type": "box",
+      "width": {
+       "expr": "i*0+2000000000"
+      },
+      "height": {
+       "expr": "i*0+2000000000"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

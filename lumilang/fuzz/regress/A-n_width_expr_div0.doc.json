@@ -1,0 +1,20 @@
+{
+ "lumilang": 1,
+ "id": "t",
+ "root": {
+  "type": "box",
+  "width": "fill",
+  "height": "fill",
+  "children": [
+   {
+    "type": "box",
+    "width": {
+     "expr": "100/0"
+    },
+    "height": {
+     "expr": "0/0"
+    }
+   }
+  ]
+ }
+}

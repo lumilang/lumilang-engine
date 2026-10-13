@@ -426,6 +426,10 @@ BENCHMARK = [
     "panel/test/blend_pie/main/test_blend_pie.c",
     # LVGL's own pool, as patched, is what it sizes and reads back with lv_mem_monitor (HW-55).
     "panel/test/pool_s3/main/test_pool_s3.c",
+    # The renderer's fuzz targets (DEV-21): real LVGL under ASan is half of what a hostile document reaches.
+    "lumilang/fuzz/fuzz_lumilang.c",
+    # LVGL's pool for them, a malloc per block so ASan sees each, the board's 96 KB still its limit.
+    "lumilang/fuzz/lv_mem_core_fuzz.c",
 ]
 
 # --- the ratchet -----------------------------------------------------------
