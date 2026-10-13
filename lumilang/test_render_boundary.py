@@ -493,6 +493,10 @@ ALLOW = {
         "lv_layer_top(): as a document it would be one widget per run of modules, about 330 "
         "objects against the round board's 32 KB pool; migrates once lumilang has a node that "
         "draws a 1-bit bitmap 1:1"),
+    "panel/main/panel_confirm.c": (MIGRATE,
+        "the board-settings test (HW-73) shows one target at a time on lv_layer_top() and reads every pointer "
+        "press, hit or miss, with its time and place, from the input device; migrates once lumilang has a named "
+        "system layer and a press event carrying its point"),
     "panel/main/net_console.c": (MIGRATE,
         "draws the on-glass console overlay directly on lv_layer_top()"),
     "panel/main/ui_recycler.c": (MIGRATE,
@@ -563,7 +567,7 @@ ALLOW = {
 # cannot move until the work is finished says nothing about whether the work is
 # happening. Names per file, summed rather than unioned, so one file dropping a
 # name another still uses reads as the progress it is.
-EXPECTED_MIGRATE = 17
+EXPECTED_MIGRATE = 18
 EXPECTED_DELETE = 1
 
 INCLUDE = re.compile(r'^\s*#\s*include\s+[<"]([^>"]+)[>"]', re.M)
