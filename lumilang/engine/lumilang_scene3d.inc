@@ -843,18 +843,34 @@ static void s3_inner_sides(s3_t *g)
     }
 }
 
+/* A camera's scale (percent of the group one world unit spans) and where its origin lands (percent of the box), held to
+ * what SPEC.md allows, as its pitch: past them the layout's fixed point overflows (A-crafted finding F6). Counted and
+ * logged. @req SEC-22 */
+#define S3_SCALE_MAX 1000.0
+#define S3_AT_MAX    1000.0
+
+static double s3_held(double v, double lo, double hi, const char *what)
+{
+    if (v >= lo && v <= hi) return v;
+    double held = v > hi ? hi : lo;
+    s_guard.camera_held++;
+    LUMILOG(W, 131, "a camera's %s of %.0f is outside %.0f..%.0f: %.0f used", what, v, lo, hi, held);
+    return held;
+}
+
 /* The camera's pitch, scale, at and position, each a number or a binding read now; whether one changed. */
 /* @cost O(instr) per read; five reads, as s3_number */
 static bool s3_view(s3_t *g, ctx_t *c)
 {
-    int32_t pitch = s3_fix((float) s3_number(c, lumiv_get(g->cam, LUMIK_PITCH), 30), FX_STEPS);
+    int32_t pitch = s3_fix((float) s3_held(s3_number(c, lumiv_get(g->cam, LUMIK_PITCH), 30), 0, 90, "pitch"), FX_STEPS);
     bool changed = pitch != g->pitch;
     g->pitch = pitch;
     g->sp = s3_sin(pitch);
     g->cp = s3_sin(pitch + 90 * FX_STEPS);
     lumiv_t scale = lumiv_get(g->cam, LUMIK_SCALE), at = lumiv_get(g->cam, LUMIK_AT);
     for (unsigned axis = 0; axis < 2; axis++) {
-        float s = (float) s3_number(c, lumiv_at(scale, axis), 0), a = (float) s3_number(c, lumiv_at(at, axis), 0);
+        float s = (float) s3_held(s3_number(c, lumiv_at(scale, axis), 0), 0, S3_SCALE_MAX, "scale");
+        float a = (float) s3_held(s3_number(c, lumiv_at(at, axis), 0), -S3_AT_MAX, S3_AT_MAX, "at");
         changed |= s != g->scale[axis] || a != g->at[axis];
         g->scale[axis] = s;
         g->at[axis] = a;
@@ -937,8 +953,9 @@ static void s3_bsp_cuts(s3_t *g)
 static void s3_project(s3_t *g, int32_t cs, int32_t sn)
 {
     const int32_t *w = g->shift;   /* the camera's `position`: one offset for the whole scene */
-    int32_t su = (w[0] * cs + w[1] * sn) >> 15, sd = (w[1] * cs - w[0] * sn) >> 15;
-    int32_t ox = g->ox + ((su * g->kx) >> S3_FX), oy = g->oy + ((sd * g->kd - w[2] * g->kz) >> S3_FX);
+    /* 64-bit: a far `position` or vertex times a wide layout's scale passes int32 (A-crafted F6, fuzz #2037) */
+    int64_t su = ((int64_t) w[0] * cs + (int64_t) w[1] * sn) >> 15, sd = ((int64_t) w[1] * cs - (int64_t) w[0] * sn) >> 15;
+    int64_t ox = g->ox + ((su * g->kx) >> S3_FX), oy = g->oy + ((sd * g->kd - (int64_t) w[2] * g->kz) >> S3_FX);
     for (uint16_t k = 0; k < g->n_item; k++) {
         const s3_item_t *it = &g->item[k];
         bool cast = it->kind == S3_CAST;
@@ -950,7 +967,7 @@ static void s3_project(s3_t *g, int32_t cs, int32_t sn)
                 d += (z * g->sd) >> S3_FX;
                 z = 0;
             }
-            int32_t px = ox + ((u * g->kx) >> S3_FX), py = oy + ((d * g->kd - z * g->kz) >> S3_FX);
+            int64_t px = ox + (((int64_t) u * g->kx) >> S3_FX), py = oy + (((int64_t) d * g->kd - (int64_t) z * g->kz) >> S3_FX);
             px = (px + S3_ONE / 2) >> S3_FX;
             py = (py + S3_ONE / 2) >> S3_FX;
             g->sv[i] = (s3_pt_t) { (int16_t) LV_MAX(INT16_MIN, LV_MIN(px, INT16_MAX)), (int16_t) LV_MAX(INT16_MIN, LV_MIN(py, INT16_MAX)) };   /* off any glass */
