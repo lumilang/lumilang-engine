@@ -1,0 +1,2970 @@
+{
+  "lumilang": 1,
+  "id": "meadow_cats_clock",
+  "globals": { "g.time.hour": 10, "g.time.minute": 48, "g.time.valid": 1 },
+  "classes": {
+    "dusk": { "background_color": "#e0785a", "background_opacity": 28 },
+    "night": { "background_color": "#0c1638", "background_opacity": 58 },
+    "m0": { "fill_color": "#8cc03a" },
+    "m1": { "fill_color": "#73aa2e" },
+    "m2": { "fill_color": "#5f9e3a" },
+    "m3": {
+      "width": "3.2mm",
+      "height": "3.2mm",
+      "when": {
+        "regular": { "width": "5.12mm", "height": "5.12mm" },
+        "wide": { "width": "7.68mm", "height": "7.68mm" }
+      },
+      "background_color": "#f07a9a",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m4": {
+      "width": "1.92mm",
+      "height": "1.92mm",
+      "when": {
+        "regular": { "width": "3.07mm", "height": "3.07mm" },
+        "wide": { "width": "4.61mm", "height": "4.61mm" }
+      },
+      "background_color": "#ffe27a",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m5": {
+      "width": "2.6mm",
+      "height": "2.6mm",
+      "when": {
+        "regular": { "width": "4.16mm", "height": "4.16mm" },
+        "wide": { "width": "6.24mm", "height": "6.24mm" }
+      },
+      "background_color": "#e8505b",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m6": {
+      "width": "1.56mm",
+      "height": "1.56mm",
+      "when": {
+        "regular": { "width": "2.5mm", "height": "2.5mm" },
+        "wide": { "width": "3.74mm", "height": "3.74mm" }
+      },
+      "background_color": "#ffe27a",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m7": {
+      "width": "2.4mm",
+      "height": "2.4mm",
+      "when": {
+        "regular": { "width": "3.84mm", "height": "3.84mm" },
+        "wide": { "width": "5.76mm", "height": "5.76mm" }
+      },
+      "background_color": "#f9b3c8",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m8": {
+      "width": "1.44mm",
+      "height": "1.44mm",
+      "when": {
+        "regular": { "width": "2.3mm", "height": "2.3mm" },
+        "wide": { "width": "3.46mm", "height": "3.46mm" }
+      },
+      "background_color": "#ffe27a",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m9": {
+      "width": "2.8mm",
+      "height": "2.8mm",
+      "when": {
+        "regular": { "width": "4.48mm", "height": "4.48mm" },
+        "wide": { "width": "6.72mm", "height": "6.72mm" }
+      },
+      "background_color": "#f49ac1",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m10": {
+      "width": "1.68mm",
+      "height": "1.68mm",
+      "when": {
+        "regular": { "width": "2.69mm", "height": "2.69mm" },
+        "wide": { "width": "4.03mm", "height": "4.03mm" }
+      },
+      "background_color": "#ffe27a",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m11": {
+      "width": "2mm",
+      "height": "2mm",
+      "when": {
+        "regular": { "width": "3.2mm", "height": "3.2mm" },
+        "wide": { "width": "4.8mm", "height": "4.8mm" }
+      },
+      "background_color": "#ffffff",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m12": {
+      "width": "1.2mm",
+      "height": "1.2mm",
+      "when": {
+        "regular": { "width": "1.92mm", "height": "1.92mm" },
+        "wide": { "width": "2.88mm", "height": "2.88mm" }
+      },
+      "background_color": "#ffe27a",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m13": {
+      "width": "3.2mm",
+      "height": "3.2mm",
+      "when": {
+        "regular": { "width": "5.12mm", "height": "5.12mm" },
+        "wide": { "width": "7.68mm", "height": "7.68mm" }
+      },
+      "background_color": "#e8505b",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m14": {
+      "width": "2.6mm",
+      "height": "2.6mm",
+      "when": {
+        "regular": { "width": "4.16mm", "height": "4.16mm" },
+        "wide": { "width": "6.24mm", "height": "6.24mm" }
+      },
+      "background_color": "#f49ac1",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m15": {
+      "width": "2.4mm",
+      "height": "2.4mm",
+      "when": {
+        "regular": { "width": "3.84mm", "height": "3.84mm" },
+        "wide": { "width": "5.76mm", "height": "5.76mm" }
+      },
+      "background_color": "#f9c6d8",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m16": {
+      "width": "2.8mm",
+      "height": "2.8mm",
+      "when": {
+        "regular": { "width": "4.48mm", "height": "4.48mm" },
+        "wide": { "width": "6.72mm", "height": "6.72mm" }
+      },
+      "background_color": "#f07a9a",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m17": {
+      "width": "2mm",
+      "height": "2mm",
+      "when": {
+        "regular": { "width": "3.2mm", "height": "3.2mm" },
+        "wide": { "width": "4.8mm", "height": "4.8mm" }
+      },
+      "background_color": "#ffe27a",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m18": { "fill_color": "#2a2523" },
+    "m19": {
+      "width": "2.09mm",
+      "height": "6.16mm",
+      "when": {
+        "regular": { "width": "3.34mm", "height": "9.86mm" },
+        "wide": { "width": "5.02mm", "height": "14.78mm" }
+      },
+      "background_color": "#2a2523",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m20": {
+      "width": "2.42mm",
+      "height": "1.43mm",
+      "when": {
+        "regular": { "width": "3.87mm", "height": "2.29mm" },
+        "wide": { "width": "5.81mm", "height": "3.43mm" }
+      },
+      "background_color": "#2a2523",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m21": { "fill_color": "#b9787a" },
+    "m22": {
+      "width": "3.3mm",
+      "height": "3.3mm",
+      "when": {
+        "regular": { "width": "5.28mm", "height": "5.28mm" },
+        "wide": { "width": "7.92mm", "height": "7.92mm" }
+      },
+      "background_color": "#120f0e",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m23": {
+      "width": "2.97mm",
+      "height": "2.97mm",
+      "when": {
+        "regular": { "width": "4.75mm", "height": "4.75mm" },
+        "wide": { "width": "7.13mm", "height": "7.13mm" }
+      },
+      "background_color": "#f5c21b",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m24": {
+      "width": "1.84mm",
+      "height": "2.08mm",
+      "when": {
+        "regular": { "width": "2.95mm", "height": "3.33mm" },
+        "wide": { "width": "4.42mm", "height": "4.99mm" }
+      },
+      "background_color": "#141010",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m25": {
+      "width": "0.95mm",
+      "height": "0.95mm",
+      "when": {
+        "regular": { "width": "1.52mm", "height": "1.52mm" },
+        "wide": { "width": "2.28mm", "height": "2.28mm" }
+      },
+      "background_color": "#ffffff",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m26": {
+      "width": "0.42mm",
+      "height": "0.42mm",
+      "when": {
+        "regular": { "width": "0.67mm", "height": "0.67mm" },
+        "wide": { "width": "1mm", "height": "1mm" }
+      },
+      "background_color": "#ffffff",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m27": {
+      "width": "3.52mm",
+      "height": "3.52mm",
+      "when": {
+        "regular": { "width": "5.63mm", "height": "5.63mm" },
+        "wide": { "width": "8.45mm", "height": "8.45mm" }
+      },
+      "background_color": "#2a2523",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m28": {
+      "stroke_color": "#120f0e",
+      "stroke_width": "0.28mm",
+      "when": { "regular": { "stroke_width": "0.44mm" }, "wide": { "stroke_width": "0.66mm" } }
+    },
+    "m29": {
+      "stroke_color": "#f4efe9",
+      "stroke_width": "0.11mm",
+      "when": { "regular": { "stroke_width": "0.18mm" }, "wide": { "stroke_width": "0.26mm" } }
+    },
+    "m30": { "fill_color": "#f8cf94" },
+    "m31": {
+      "stroke_color": "#ec9440",
+      "stroke_width": "0.77mm",
+      "when": {
+        "regular": { "stroke_width": "1.23mm" },
+        "wide": { "stroke_width": "1.85mm" },
+        "round": { "stroke_width": "0.63mm" }
+      }
+    },
+    "m32": { "fill_color": "#fff1da" },
+    "m33": {
+      "width": "2.09mm",
+      "height": "6.16mm",
+      "when": {
+        "regular": { "width": "3.34mm", "height": "9.86mm" },
+        "wide": { "width": "5.02mm", "height": "14.78mm" },
+        "round": { "width": "1.71mm", "height": "5.04mm" }
+      },
+      "background_color": "#f8cf94",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m34": {
+      "width": "2.42mm",
+      "height": "1.43mm",
+      "when": {
+        "regular": { "width": "3.87mm", "height": "2.29mm" },
+        "wide": { "width": "5.81mm", "height": "3.43mm" },
+        "round": { "width": "1.98mm", "height": "1.17mm" }
+      },
+      "background_color": "#fff1da",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m35": { "fill_color": "#f6a9ae" },
+    "m36": {
+      "stroke_color": "#ec9440",
+      "stroke_width": "0.66mm",
+      "when": {
+        "regular": { "stroke_width": "1.06mm" },
+        "wide": { "stroke_width": "1.58mm" },
+        "round": { "stroke_width": "0.54mm" }
+      }
+    },
+    "m37": {
+      "width": "1.65mm",
+      "height": "0.88mm",
+      "when": {
+        "regular": { "width": "2.64mm", "height": "1.41mm" },
+        "wide": { "width": "3.96mm", "height": "2.11mm" },
+        "round": { "width": "1.35mm", "height": "0.72mm" }
+      },
+      "background_color": "#f59aae",
+      "border_radius": "50mm",
+      "border_width": 0,
+      "background_opacity": 60
+    },
+    "m38": {
+      "width": "3.3mm",
+      "height": "3.3mm",
+      "when": {
+        "regular": { "width": "5.28mm", "height": "5.28mm" },
+        "wide": { "width": "7.92mm", "height": "7.92mm" },
+        "round": { "width": "2.7mm", "height": "2.7mm" }
+      },
+      "background_color": "#5a3a2a",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m39": {
+      "width": "2.97mm",
+      "height": "2.97mm",
+      "when": {
+        "regular": { "width": "4.75mm", "height": "4.75mm" },
+        "wide": { "width": "7.13mm", "height": "7.13mm" },
+        "round": { "width": "2.43mm", "height": "2.43mm" }
+      },
+      "background_color": "#8cc63e",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m40": {
+      "width": "1.84mm",
+      "height": "2.08mm",
+      "when": {
+        "regular": { "width": "2.95mm", "height": "3.33mm" },
+        "wide": { "width": "4.42mm", "height": "4.99mm" },
+        "round": { "width": "1.51mm", "height": "1.7mm" }
+      },
+      "background_color": "#141010",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m41": {
+      "width": "0.95mm",
+      "height": "0.95mm",
+      "when": {
+        "regular": { "width": "1.52mm", "height": "1.52mm" },
+        "wide": { "width": "2.28mm", "height": "2.28mm" },
+        "round": { "width": "0.78mm", "height": "0.78mm" }
+      },
+      "background_color": "#ffffff",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m42": {
+      "width": "0.42mm",
+      "height": "0.42mm",
+      "when": {
+        "regular": { "width": "0.67mm", "height": "0.67mm" },
+        "wide": { "width": "1mm", "height": "1mm" },
+        "round": { "width": "0.34mm", "height": "0.34mm" }
+      },
+      "background_color": "#ffffff",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m43": {
+      "width": "3.52mm",
+      "height": "3.52mm",
+      "when": {
+        "regular": { "width": "5.63mm", "height": "5.63mm" },
+        "wide": { "width": "8.45mm", "height": "8.45mm" },
+        "round": { "width": "2.88mm", "height": "2.88mm" }
+      },
+      "background_color": "#f8cf94",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m44": {
+      "stroke_color": "#5a3a2a",
+      "stroke_width": "0.28mm",
+      "when": {
+        "regular": { "stroke_width": "0.44mm" },
+        "wide": { "stroke_width": "0.66mm" },
+        "round": { "stroke_width": "0.23mm" }
+      }
+    },
+    "m45": { "fill_color": "#f28c9e" },
+    "m46": {
+      "stroke_color": "#ffffff",
+      "stroke_width": "0.11mm",
+      "when": {
+        "regular": { "stroke_width": "0.18mm" },
+        "wide": { "stroke_width": "0.26mm" },
+        "round": { "stroke_width": "0.09mm" }
+      }
+    },
+    "m47": { "fill_color": "#fbf7f2" },
+    "m48": { "fill_color": "#7d7876" },
+    "m49": { "fill_color": "#ffffff" },
+    "m50": {
+      "width": "2.09mm",
+      "height": "6.16mm",
+      "when": {
+        "regular": { "width": "3.34mm", "height": "9.86mm" },
+        "wide": { "width": "5.02mm", "height": "14.78mm" }
+      },
+      "background_color": "#fbf7f2",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m51": {
+      "width": "2.42mm",
+      "height": "1.43mm",
+      "when": {
+        "regular": { "width": "3.87mm", "height": "2.29mm" },
+        "wide": { "width": "5.81mm", "height": "3.43mm" }
+      },
+      "background_color": "#ffffff",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m52": {
+      "stroke_color": "#3d3836",
+      "stroke_width": "0.44mm",
+      "when": { "regular": { "stroke_width": "0.7mm" }, "wide": { "stroke_width": "1.06mm" } }
+    },
+    "m53": {
+      "width": "1.65mm",
+      "height": "0.88mm",
+      "when": {
+        "regular": { "width": "2.64mm", "height": "1.41mm" },
+        "wide": { "width": "3.96mm", "height": "2.11mm" }
+      },
+      "background_color": "#f59aae",
+      "border_radius": "50mm",
+      "border_width": 0,
+      "background_opacity": 60
+    },
+    "m54": {
+      "width": "3.3mm",
+      "height": "3.3mm",
+      "when": {
+        "regular": { "width": "5.28mm", "height": "5.28mm" },
+        "wide": { "width": "7.92mm", "height": "7.92mm" }
+      },
+      "background_color": "#3d3836",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m55": {
+      "width": "2.97mm",
+      "height": "2.97mm",
+      "when": {
+        "regular": { "width": "4.75mm", "height": "4.75mm" },
+        "wide": { "width": "7.13mm", "height": "7.13mm" }
+      },
+      "background_color": "#29b3b0",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m56": {
+      "width": "3.52mm",
+      "height": "3.52mm",
+      "when": {
+        "regular": { "width": "5.63mm", "height": "5.63mm" },
+        "wide": { "width": "8.45mm", "height": "8.45mm" }
+      },
+      "background_color": "#fbf7f2",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m57": {
+      "stroke_color": "#3d3836",
+      "stroke_width": "0.28mm",
+      "when": { "regular": { "stroke_width": "0.44mm" }, "wide": { "stroke_width": "0.66mm" } }
+    },
+    "m58": {
+      "stroke_color": "#b9b3ae",
+      "stroke_width": "0.11mm",
+      "when": { "regular": { "stroke_width": "0.18mm" }, "wide": { "stroke_width": "0.26mm" } }
+    },
+    "m59": {
+      "width": "0.5mm",
+      "height": "0.5mm",
+      "when": {
+        "regular": { "width": "0.8mm", "height": "0.8mm" },
+        "wide": { "width": "1.2mm", "height": "1.2mm" },
+        "round": { "width": "0.35mm", "height": "0.35mm" }
+      },
+      "background_color": "#fffbe6",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m60": {
+      "width": "2.2mm",
+      "height": "2.2mm",
+      "when": {
+        "regular": { "width": "3.52mm", "height": "3.52mm" },
+        "wide": { "width": "5.28mm", "height": "5.28mm" },
+        "round": { "width": "1.32mm", "height": "1.32mm" }
+      },
+      "background_color": "#eaff7a",
+      "border_radius": "50mm",
+      "border_width": 0,
+      "background_opacity": 35
+    },
+    "m61": {
+      "width": "0.8mm",
+      "height": "0.8mm",
+      "when": {
+        "regular": { "width": "1.28mm", "height": "1.28mm" },
+        "wide": { "width": "1.92mm", "height": "1.92mm" },
+        "round": { "width": "0.48mm", "height": "0.48mm" }
+      },
+      "background_color": "#eaff7a",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m62": {
+      "stroke_color": "fg",
+      "stroke_width": "3.33mm",
+      "when": {
+        "regular": { "stroke_width": "5.32mm" },
+        "wide": { "stroke_width": "7.98mm" },
+        "round": { "stroke_width": "1.66mm" }
+      }
+    },
+    "m63": {
+      "width": "3.33mm",
+      "height": "3.33mm",
+      "when": {
+        "regular": { "width": "5.32mm", "height": "5.32mm" },
+        "wide": { "width": "7.98mm", "height": "7.98mm" },
+        "round": { "width": "1.66mm", "height": "1.66mm" }
+      },
+      "background_color": "fg",
+      "border_radius": "50mm",
+      "border_width": 0
+    },
+    "m64": {
+      "stroke_color": "#f07070",
+      "stroke_width": "1.9mm",
+      "when": {
+        "regular": { "stroke_width": "3.04mm" },
+        "wide": { "stroke_width": "4.56mm" },
+        "round": { "stroke_width": "0.95mm" }
+      }
+    },
+    "m65": {
+      "width": "1.9mm",
+      "height": "1.9mm",
+      "when": {
+        "regular": { "width": "3.04mm", "height": "3.04mm" },
+        "wide": { "width": "4.56mm", "height": "4.56mm" },
+        "round": { "width": "0.95mm", "height": "0.95mm" }
+      },
+      "background_color": "#f07070",
+      "border_radius": "50mm",
+      "border_width": 0
+    }
+  },
+  "root": {
+    "type": "box",
+    "width": "fill",
+    "height": "fill",
+    "style": { "background_color": "#b8d63c" },
+    "children": [
+      {
+        "type": "shapes",
+        "width": "100%",
+        "height": "100%",
+        "children": [
+          {
+            "type": "polygon",
+            "width": "100%",
+            "height": "100%",
+            "points": [
+              [50, 14],
+              [68.75, 16.59],
+              [84.65, 23.96],
+              [95.27, 34.99],
+              [99, 48],
+              [95.27, 61.01],
+              [84.65, 72.04],
+              [68.75, 79.41],
+              [50, 82],
+              [31.25, 79.41],
+              [15.35, 72.04],
+              [4.73, 61.01],
+              [1, 48],
+              [4.73, 34.99],
+              [15.35, 23.96],
+              [31.25, 16.59]
+            ],
+            "style": { "fill_color": "#c4dc4f" }
+          },
+          {
+            "type": "polygon",
+            "width": "100%",
+            "height": "100%",
+            "points": [
+              [54.34, 17.65],
+              [70.96, 21.1],
+              [84.39, 28.64],
+              [92.58, 39.13],
+              [94.29, 50.98],
+              [89.25, 62.37],
+              [78.25, 71.57],
+              [62.94, 77.18],
+              [45.66, 78.35],
+              [29.04, 74.9],
+              [15.61, 67.36],
+              [7.42, 56.87],
+              [5.71, 45.02],
+              [10.75, 33.63],
+              [21.75, 24.43],
+              [37.06, 18.82]
+            ],
+            "style": { "fill_color": "#d0e363" }
+          },
+          {
+            "type": "polygon",
+            "width": "100%",
+            "height": "100%",
+            "points": [
+              [57.77, 21.51],
+              [72.19, 25.54],
+              [83.24, 32.98],
+              [89.22, 42.71],
+              [89.24, 53.24],
+              [83.28, 62.98],
+              [72.25, 70.44],
+              [57.84, 74.48],
+              [42.23, 74.49],
+              [27.81, 70.46],
+              [16.76, 63.02],
+              [10.78, 53.29],
+              [10.76, 42.76],
+              [16.72, 33.02],
+              [27.75, 25.56],
+              [42.16, 21.52]
+            ],
+            "style": { "fill_color": "#dbe976" }
+          },
+          {
+            "type": "polygon",
+            "width": "100%",
+            "height": "100%",
+            "points": [
+              [60.26, 25.5],
+              [72.49, 29.81],
+              [81.29, 36.9],
+              [85.32, 45.67],
+              [83.98, 54.79],
+              [77.47, 62.88],
+              [66.78, 68.71],
+              [53.53, 71.38],
+              [39.74, 70.5],
+              [27.51, 66.19],
+              [18.71, 59.1],
+              [14.68, 50.33],
+              [16.02, 41.21],
+              [22.53, 33.12],
+              [33.22, 27.29],
+              [46.47, 24.62]
+            ],
+            "style": { "fill_color": "#e5ee88" }
+          },
+          {
+            "type": "polygon",
+            "width": "100%",
+            "height": "100%",
+            "points": [
+              [0, 0],
+              [100, 0],
+              [100, 16],
+              [86, 22],
+              [70, 17],
+              [52, 23],
+              [34, 18],
+              [18, 24],
+              [0, 19]
+            ],
+            "style": { "fill_color": "#7fb43a" }
+          },
+          {
+            "type": "polygon",
+            "width": "100%",
+            "height": "100%",
+            "points": [
+              [0, 100],
+              [0, 70],
+              [7.69, 73.38],
+              [15.38, 70],
+              [23.08, 73.55],
+              [30.77, 70],
+              [38.46, 73.08],
+              [46.15, 70],
+              [53.85, 73.99],
+              [61.54, 70],
+              [69.23, 73.13],
+              [76.92, 70],
+              [84.62, 73.18],
+              [92.31, 70],
+              [100, 72.62],
+              [100, 100]
+            ],
+            "style": { "fill_color": "#a5cc3a" }
+          },
+          {
+            "type": "polygon",
+            "width": "100%",
+            "height": "100%",
+            "points": [
+              [0, 100],
+              [0, 84],
+              [7.69, 87.81],
+              [15.38, 84],
+              [23.08, 87.5],
+              [30.77, 84],
+              [38.46, 87.31],
+              [46.15, 84],
+              [53.85, 87.98],
+              [61.54, 84],
+              [69.23, 87.13],
+              [76.92, 84],
+              [84.62, 87.79],
+              [92.31, 84],
+              [100, 88.53],
+              [100, 100]
+            ],
+            "class": "m0"
+          },
+          {
+            "type": "polygon",
+            "width": "100%",
+            "height": "100%",
+            "points": [
+              [0, 100],
+              [0, 94],
+              [8.33, 96.14],
+              [16.67, 94],
+              [25, 96.03],
+              [33.33, 94],
+              [41.67, 95.85],
+              [50, 94],
+              [58.33, 96.31],
+              [66.67, 94],
+              [75, 96.51],
+              [83.33, 94],
+              [91.67, 96.76],
+              [100, 94],
+              [100, 100]
+            ],
+            "class": "m1"
+          },
+          {
+            "type": "repeat",
+            "count": 14,
+            "children": [
+              {
+                "type": "line",
+                "width": "3%",
+                "height": "7%",
+                "points": [[50, 100], [{ "expr": "50 + (wrap(i * 7, 5) - 2) * 6" }, 0]],
+                "style": {
+                  "stroke_color": "#6a9f2a",
+                  "stroke_width": "0.5mm",
+                  "when": {
+                    "regular": { "stroke_width": "0.8mm" },
+                    "wide": { "stroke_width": "1.2mm" },
+                    "round": { "stroke_width": "0.3mm" }
+                  }
+                },
+                "at": {
+                  "x": { "expr": "wrap(i * 37 + 5, 100)" },
+                  "y": { "expr": "84 + wrap(i * 13, 14)" }
+                }
+              }
+            ]
+          },
+          {
+            "type": "repeat",
+            "count": 6,
+            "children": [
+              {
+                "type": "box",
+                "at": {
+                  "x": { "expr": "wrap(i * 29 + 56.44, 96) + 2" },
+                  "y": { "expr": "wrap(i * 17 + 0.11, 60) + 36" }
+                },
+                "style": {
+                  "width": "0.9mm",
+                  "height": "0.9mm",
+                  "when": {
+                    "regular": { "width": "1.44mm", "height": "1.44mm" },
+                    "wide": { "width": "2.16mm", "height": "2.16mm" },
+                    "round": { "width": "0.63mm", "height": "0.63mm" }
+                  },
+                  "background_color": "#ffffff",
+                  "border_radius": "50mm",
+                  "border_width": 0
+                }
+              }
+            ]
+          },
+          {
+            "type": "repeat",
+            "count": 6,
+            "children": [
+              {
+                "type": "box",
+                "at": {
+                  "x": { "expr": "wrap(i * 41 + 47.47, 96) + 2" },
+                  "y": { "expr": "wrap(i * 22 + 39.24, 52) + 40" }
+                },
+                "style": {
+                  "width": "0.9mm",
+                  "height": "0.9mm",
+                  "when": {
+                    "regular": { "width": "1.44mm", "height": "1.44mm" },
+                    "wide": { "width": "2.16mm", "height": "2.16mm" },
+                    "round": { "width": "0.63mm", "height": "0.63mm" }
+                  },
+                  "background_color": "#9ccaf2",
+                  "border_radius": "50mm",
+                  "border_width": 0
+                }
+              }
+            ]
+          },
+          {
+            "type": "repeat",
+            "count": 6,
+            "children": [
+              {
+                "type": "box",
+                "at": {
+                  "x": { "expr": "wrap(i * 53 + 87.15, 96) + 2" },
+                  "y": { "expr": "wrap(i * 27 + 11.24, 44) + 44" }
+                },
+                "style": {
+                  "width": "0.9mm",
+                  "height": "0.9mm",
+                  "when": {
+                    "regular": { "width": "1.44mm", "height": "1.44mm" },
+                    "wide": { "width": "2.16mm", "height": "2.16mm" },
+                    "round": { "width": "0.63mm", "height": "0.63mm" }
+                  },
+                  "background_color": "#fff6b0",
+                  "border_radius": "50mm",
+                  "border_width": 0
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "shapes",
+        "at": [9, 13],
+        "width": "22mm",
+        "height": "22mm",
+        "when": {
+          "regular": { "width": "35.2mm", "height": "35.2mm" },
+          "wide": { "width": "52.8mm", "height": "52.8mm" },
+          "round": { "hidden": true }
+        },
+        "children": [
+          {
+            "type": "polygon",
+            "width": "24%",
+            "height": "11%",
+            "points": [
+              [50, 6],
+              [83.94, 18.89],
+              [98, 50],
+              [83.94, 81.11],
+              [50, 94],
+              [16.06, 81.11],
+              [2, 50],
+              [16.06, 18.89]
+            ],
+            "at": [21, 43],
+            "rotate": -30,
+            "class": "m2"
+          },
+          {
+            "type": "polygon",
+            "width": "24%",
+            "height": "11%",
+            "points": [
+              [50, 6],
+              [83.94, 18.89],
+              [98, 50],
+              [83.94, 81.11],
+              [50, 94],
+              [16.06, 81.11],
+              [2, 50],
+              [16.06, 18.89]
+            ],
+            "at": [71, 31],
+            "rotate": 30,
+            "class": "m2"
+          },
+          {
+            "type": "polygon",
+            "width": "24%",
+            "height": "11%",
+            "points": [
+              [50, 6],
+              [83.94, 18.89],
+              [98, 50],
+              [83.94, 81.11],
+              [50, 94],
+              [16.06, 81.11],
+              [2, 50],
+              [16.06, 18.89]
+            ],
+            "at": [15, 79],
+            "rotate": -30,
+            "class": "m2"
+          },
+          {
+            "type": "polygon",
+            "width": "24%",
+            "height": "11%",
+            "points": [
+              [50, 6],
+              [83.94, 18.89],
+              [98, 50],
+              [83.94, 81.11],
+              [50, 94],
+              [16.06, 81.11],
+              [2, 50],
+              [16.06, 18.89]
+            ],
+            "at": [79, 67],
+            "rotate": 30,
+            "class": "m2"
+          },
+          {
+            "type": "polygon",
+            "width": "24%",
+            "height": "11%",
+            "points": [
+              [50, 6],
+              [83.94, 18.89],
+              [98, 50],
+              [83.94, 81.11],
+              [50, 94],
+              [16.06, 81.11],
+              [2, 50],
+              [16.06, 18.89]
+            ],
+            "at": [37, 59],
+            "rotate": -30,
+            "class": "m2"
+          },
+          { "type": "box", "at": [30, 24.98], "class": "m3" },
+          { "type": "box", "at": [38.58, 31.21], "class": "m3" },
+          { "type": "box", "at": [35.3, 41.3], "class": "m3" },
+          { "type": "box", "at": [24.7, 41.3], "class": "m3" },
+          { "type": "box", "at": [21.42, 31.21], "class": "m3" },
+          { "type": "box", "at": [30, 34], "class": "m4" },
+          { "type": "box", "at": [62, 14.67], "class": "m5" },
+          { "type": "box", "at": [68.97, 19.74], "class": "m5" },
+          { "type": "box", "at": [66.31, 27.93], "class": "m5" },
+          { "type": "box", "at": [57.69, 27.93], "class": "m5" },
+          { "type": "box", "at": [55.03, 19.74], "class": "m5" },
+          { "type": "box", "at": [62, 22], "class": "m6" },
+          { "type": "box", "at": [24, 63.24], "class": "m7" },
+          { "type": "box", "at": [30.43, 67.91], "class": "m7" },
+          { "type": "box", "at": [27.98, 75.47], "class": "m7" },
+          { "type": "box", "at": [20.02, 75.47], "class": "m7" },
+          { "type": "box", "at": [17.57, 67.91], "class": "m7" },
+          { "type": "box", "at": [24, 70], "class": "m8" },
+          { "type": "box", "at": [70, 50.11], "class": "m9" },
+          { "type": "box", "at": [77.5, 55.56], "class": "m9" },
+          { "type": "box", "at": [74.64, 64.38], "class": "m9" },
+          { "type": "box", "at": [65.36, 64.38], "class": "m9" },
+          { "type": "box", "at": [62.5, 55.56], "class": "m9" },
+          { "type": "box", "at": [70, 58], "class": "m10" },
+          { "type": "box", "at": [46, 44.36], "class": "m11" },
+          { "type": "box", "at": [51.36, 48.26], "class": "m11" },
+          { "type": "box", "at": [49.31, 54.56], "class": "m11" },
+          { "type": "box", "at": [42.69, 54.56], "class": "m11" },
+          { "type": "box", "at": [40.64, 48.26], "class": "m11" },
+          { "type": "box", "at": [46, 50], "class": "m12" }
+        ]
+      },
+      {
+        "type": "shapes",
+        "at": [91, 12],
+        "width": "22mm",
+        "height": "22mm",
+        "when": {
+          "regular": { "width": "35.2mm", "height": "35.2mm" },
+          "wide": { "width": "52.8mm", "height": "52.8mm" },
+          "round": { "hidden": true }
+        },
+        "children": [
+          {
+            "type": "polygon",
+            "width": "24%",
+            "height": "11%",
+            "points": [
+              [50, 6],
+              [83.94, 18.89],
+              [98, 50],
+              [83.94, 81.11],
+              [50, 94],
+              [16.06, 81.11],
+              [2, 50],
+              [16.06, 18.89]
+            ],
+            "at": [57, 49],
+            "rotate": -30,
+            "class": "m2"
+          },
+          {
+            "type": "polygon",
+            "width": "24%",
+            "height": "11%",
+            "points": [
+              [50, 6],
+              [83.94, 18.89],
+              [98, 50],
+              [83.94, 81.11],
+              [50, 94],
+              [16.06, 81.11],
+              [2, 50],
+              [16.06, 18.89]
+            ],
+            "at": [43, 33],
+            "rotate": 30,
+            "class": "m2"
+          },
+          {
+            "type": "polygon",
+            "width": "24%",
+            "height": "11%",
+            "points": [
+              [50, 6],
+              [83.94, 18.89],
+              [98, 50],
+              [83.94, 81.11],
+              [50, 94],
+              [16.06, 81.11],
+              [2, 50],
+              [16.06, 18.89]
+            ],
+            "at": [67, 81],
+            "rotate": -30,
+            "class": "m2"
+          },
+          {
+            "type": "polygon",
+            "width": "24%",
+            "height": "11%",
+            "points": [
+              [50, 6],
+              [83.94, 18.89],
+              [98, 50],
+              [83.94, 81.11],
+              [50, 94],
+              [16.06, 81.11],
+              [2, 50],
+              [16.06, 18.89]
+            ],
+            "at": [45, 71],
+            "rotate": 30,
+            "class": "m2"
+          },
+          {
+            "type": "polygon",
+            "width": "24%",
+            "height": "11%",
+            "points": [
+              [50, 6],
+              [83.94, 18.89],
+              [98, 50],
+              [83.94, 81.11],
+              [50, 94],
+              [16.06, 81.11],
+              [2, 50],
+              [16.06, 18.89]
+            ],
+            "at": [47, 25],
+            "rotate": -30,
+            "class": "m2"
+          },
+          { "type": "box", "at": [66, 30.98], "class": "m13" },
+          { "type": "box", "at": [74.58, 37.21], "class": "m13" },
+          { "type": "box", "at": [71.3, 47.3], "class": "m13" },
+          { "type": "box", "at": [60.7, 47.3], "class": "m13" },
+          { "type": "box", "at": [57.42, 37.21], "class": "m13" },
+          { "type": "box", "at": [66, 40], "class": "m4" },
+          { "type": "box", "at": [34, 16.67], "class": "m14" },
+          { "type": "box", "at": [40.97, 21.74], "class": "m14" },
+          { "type": "box", "at": [38.31, 29.93], "class": "m14" },
+          { "type": "box", "at": [29.69, 29.93], "class": "m14" },
+          { "type": "box", "at": [27.03, 21.74], "class": "m14" },
+          { "type": "box", "at": [34, 24], "class": "m6" },
+          { "type": "box", "at": [76, 65.24], "class": "m15" },
+          { "type": "box", "at": [82.43, 69.91], "class": "m15" },
+          { "type": "box", "at": [79.98, 77.47], "class": "m15" },
+          { "type": "box", "at": [72.02, 77.47], "class": "m15" },
+          { "type": "box", "at": [69.57, 69.91], "class": "m15" },
+          { "type": "box", "at": [76, 72], "class": "m8" },
+          { "type": "box", "at": [36, 54.11], "class": "m16" },
+          { "type": "box", "at": [43.5, 59.56], "class": "m16" },
+          { "type": "box", "at": [40.64, 68.38], "class": "m16" },
+          { "type": "box", "at": [31.36, 68.38], "class": "m16" },
+          { "type": "box", "at": [28.5, 59.56], "class": "m16" },
+          { "type": "box", "at": [36, 62], "class": "m10" },
+          { "type": "box", "at": [56, 10.36], "class": "m17" },
+          { "type": "box", "at": [61.36, 14.26], "class": "m17" },
+          { "type": "box", "at": [59.31, 20.56], "class": "m17" },
+          { "type": "box", "at": [52.69, 20.56], "class": "m17" },
+          { "type": "box", "at": [50.64, 14.26], "class": "m17" },
+          { "type": "box", "at": [56, 16], "class": "m12" }
+        ]
+      },
+      {
+        "type": "col",
+        "width": "100%",
+        "height": "100%",
+        "align": "center",
+        "children": [
+          {
+            "type": "box",
+            "width": "1mm",
+            "height": "14mm",
+            "when": {
+              "regular": { "height": "22.4mm" },
+              "wide": { "height": "33.6mm" },
+              "round": { "height": "10mm" }
+            }
+          },
+          { "type": "spacer" },
+          {
+            "type": "row",
+            "width": "hug",
+            "height": "hug",
+            "align": "end",
+            "justify": "center",
+            "gap": "1mm",
+            "when": { "regular": { "gap": "1.6mm" }, "wide": { "gap": "2.4mm" } },
+            "children": [
+              {
+                "type": "shapes",
+                "width": "12.98mm",
+                "height": "22mm",
+                "when": {
+                  "regular": { "width": "20.77mm", "height": "35.2mm" },
+                  "wide": { "width": "31.15mm", "height": "52.8mm" },
+                  "round": { "hidden": true }
+                },
+                "children": [
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [
+                      [50, 44],
+                      [61.03, 45.6],
+                      [70.37, 50.15],
+                      [76.62, 56.97],
+                      [78.81, 65],
+                      [76.62, 73.04],
+                      [70.37, 79.85],
+                      [61.03, 84.4],
+                      [50, 86],
+                      [38.97, 84.4],
+                      [29.63, 79.85],
+                      [23.38, 73.04],
+                      [21.19, 65],
+                      [23.38, 56.97],
+                      [29.63, 50.15],
+                      [38.97, 45.6]
+                    ],
+                    "class": "m18"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [
+                      [50, 60],
+                      [66.21, 61.52],
+                      [79.97, 65.86],
+                      [89.14, 72.35],
+                      [92.37, 80],
+                      [89.14, 87.66],
+                      [79.97, 94.14],
+                      [66.21, 98.48],
+                      [50, 100],
+                      [33.79, 98.48],
+                      [20.03, 94.14],
+                      [10.86, 87.66],
+                      [7.63, 80],
+                      [10.86, 72.35],
+                      [20.03, 65.86],
+                      [33.79, 61.52]
+                    ],
+                    "class": "m18"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[16.1, 71], [2.54, 85], [7.63, 96], [21.19, 97], [34.75, 97]],
+                    "style": {
+                      "stroke_color": "#2a2523",
+                      "stroke_width": "1.43mm",
+                      "when": {
+                        "regular": { "stroke_width": "2.29mm" },
+                        "wide": { "stroke_width": "3.43mm" }
+                      }
+                    }
+                  },
+                  { "type": "box", "at": [38.98, 83], "class": "m19" },
+                  { "type": "box", "at": [61.02, 83], "class": "m19" },
+                  { "type": "box", "at": [38.14, 96], "class": "m20" },
+                  { "type": "box", "at": [61.86, 96], "class": "m20" },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[50, 74], [50, 98.5]],
+                    "style": {
+                      "stroke_color": "#1b1716",
+                      "stroke_width": "0.22mm",
+                      "when": {
+                        "regular": { "stroke_width": "0.35mm" },
+                        "wide": { "stroke_width": "0.53mm" }
+                      }
+                    }
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[8.47, 28], [10.17, 6], [13.56, 3.5], [18.64, 4], [41.53, 14]],
+                    "class": "m18"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[91.53, 28], [89.83, 6], [86.44, 3.5], [81.36, 4], [58.47, 14]],
+                    "class": "m18"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[14.41, 25], [14.41, 7.5], [18.64, 6.5], [34.75, 15.5]],
+                    "class": "m21"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[85.59, 25], [85.59, 7.5], [81.36, 6.5], [65.25, 15.5]],
+                    "class": "m21"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[12.71, 34], [5.08, 40], [14.41, 41], [7.63, 45], [19.49, 44]],
+                    "class": "m18"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[87.29, 34], [94.92, 40], [85.59, 41], [92.37, 45], [80.51, 44]],
+                    "class": "m18"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [
+                      [50, 10],
+                      [65.25, 11.45],
+                      [78.16, 15.56],
+                      [86.8, 21.73],
+                      [89.83, 29],
+                      [86.8, 36.27],
+                      [78.16, 42.44],
+                      [65.25, 46.56],
+                      [50, 48],
+                      [34.75, 46.56],
+                      [21.84, 42.44],
+                      [13.2, 36.27],
+                      [10.17, 29],
+                      [13.2, 21.73],
+                      [21.84, 15.56],
+                      [34.75, 11.45]
+                    ],
+                    "class": "m18"
+                  },
+                  { "type": "box", "at": [30.51, 32], "class": "m22" },
+                  { "type": "box", "at": [30.51, 32], "class": "m23" },
+                  { "type": "box", "at": [30.51, 32.5], "class": "m24" },
+                  { "type": "box", "at": [25.93, 29.3], "class": "m25" },
+                  { "type": "box", "at": [34.63, 34.43], "class": "m26" },
+                  { "type": "box", "at": [69.49, 32], "class": "m22" },
+                  { "type": "box", "at": [69.49, 32], "class": "m23" },
+                  { "type": "box", "at": [69.49, 32.5], "class": "m24" },
+                  { "type": "box", "at": [64.92, 29.3], "class": "m25" },
+                  { "type": "box", "at": [73.61, 34.43], "class": "m26" },
+                  {
+                    "type": "box",
+                    "at": [30.51, 32],
+                    "hidden": { "expr": "bl == 0" },
+                    "class": "m27"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[19.07, 32], [30.51, 34], [41.95, 32]],
+                    "hidden": { "expr": "bl == 0" },
+                    "class": "m28"
+                  },
+                  {
+                    "type": "box",
+                    "at": [69.49, 32],
+                    "hidden": { "expr": "bl == 0" },
+                    "class": "m27"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[58.05, 32], [69.49, 34], [80.93, 32]],
+                    "hidden": { "expr": "bl == 0" },
+                    "class": "m28"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[47.03, 40.75], [52.97, 40.75], [50, 42.5]],
+                    "style": { "fill_color": "#e98b9a" }
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [
+                      [44.92, 43.75],
+                      [47.46, 44.75],
+                      [50, 43.5],
+                      [52.54, 44.75],
+                      [55.08, 43.75]
+                    ],
+                    "style": {
+                      "stroke_color": "#120f0e",
+                      "stroke_width": "0.18mm",
+                      "when": {
+                        "regular": { "stroke_width": "0.28mm" },
+                        "wide": { "stroke_width": "0.42mm" }
+                      }
+                    }
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[2.54, 40.25], [26.27, 42.5]],
+                    "class": "m29"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[73.73, 42.5], [97.46, 40.25]],
+                    "class": "m29"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[2.54, 43.75], [26.27, 43.75]],
+                    "class": "m29"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[73.73, 43.75], [97.46, 43.75]],
+                    "class": "m29"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[2.54, 47.25], [26.27, 45]],
+                    "class": "m29"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[73.73, 45], [97.46, 47.25]],
+                    "class": "m29"
+                  }
+                ],
+                "binding": { "bl": { "expr": "wrap(floor(g.uptime / 150) + 0, 40) == 0" } }
+              },
+              {
+                "type": "shapes",
+                "width": "12.98mm",
+                "height": "22mm",
+                "when": {
+                  "regular": { "width": "20.77mm", "height": "35.2mm" },
+                  "wide": { "width": "31.15mm", "height": "52.8mm" },
+                  "round": { "width": "10.62mm", "height": "18mm" }
+                },
+                "children": [
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [
+                      [50, 44],
+                      [61.03, 45.6],
+                      [70.37, 50.15],
+                      [76.62, 56.97],
+                      [78.81, 65],
+                      [76.62, 73.04],
+                      [70.37, 79.85],
+                      [61.03, 84.4],
+                      [50, 86],
+                      [38.97, 84.4],
+                      [29.63, 79.85],
+                      [23.38, 73.04],
+                      [21.19, 65],
+                      [23.38, 56.97],
+                      [29.63, 50.15],
+                      [38.97, 45.6]
+                    ],
+                    "class": "m30"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [
+                      [50, 60],
+                      [66.21, 61.52],
+                      [79.97, 65.86],
+                      [89.14, 72.35],
+                      [92.37, 80],
+                      [89.14, 87.66],
+                      [79.97, 94.14],
+                      [66.21, 98.48],
+                      [50, 100],
+                      [33.79, 98.48],
+                      [20.03, 94.14],
+                      [10.86, 87.66],
+                      [7.63, 80],
+                      [10.86, 72.35],
+                      [20.03, 65.86],
+                      [33.79, 61.52]
+                    ],
+                    "class": "m30"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[10.17, 69], [19.49, 71.5]],
+                    "class": "m31"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[89.83, 69], [80.51, 71.5]],
+                    "class": "m31"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[10.17, 78], [19.49, 80.5]],
+                    "class": "m31"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[89.83, 78], [80.51, 80.5]],
+                    "class": "m31"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[10.17, 87], [19.49, 89.5]],
+                    "class": "m31"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[89.83, 87], [80.51, 89.5]],
+                    "class": "m31"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[83.9, 71], [97.46, 85], [92.37, 96], [78.81, 97], [65.25, 97]],
+                    "style": {
+                      "stroke_color": "#ec9440",
+                      "stroke_width": "1.43mm",
+                      "when": {
+                        "regular": { "stroke_width": "2.29mm" },
+                        "wide": { "stroke_width": "3.43mm" },
+                        "round": { "stroke_width": "1.17mm" }
+                      }
+                    }
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [
+                      [50, 48],
+                      [58.47, 50.21],
+                      [64.68, 56.25],
+                      [66.95, 64.5],
+                      [64.68, 72.75],
+                      [58.47, 78.79],
+                      [50, 81],
+                      [41.53, 78.79],
+                      [35.32, 72.75],
+                      [33.05, 64.5],
+                      [35.32, 56.25],
+                      [41.53, 50.21]
+                    ],
+                    "class": "m32"
+                  },
+                  { "type": "box", "at": [38.98, 83], "class": "m33" },
+                  { "type": "box", "at": [61.02, 83], "class": "m33" },
+                  { "type": "box", "at": [38.14, 96], "class": "m34" },
+                  { "type": "box", "at": [61.86, 96], "class": "m34" },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[50, 74], [50, 98.5]],
+                    "style": {
+                      "stroke_color": "#5a3a2a",
+                      "stroke_width": "0.22mm",
+                      "when": {
+                        "regular": { "stroke_width": "0.35mm" },
+                        "wide": { "stroke_width": "0.53mm" },
+                        "round": { "stroke_width": "0.18mm" }
+                      }
+                    }
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[8.47, 28], [10.17, 6], [13.56, 3.5], [18.64, 4], [41.53, 14]],
+                    "class": "m30"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[91.53, 28], [89.83, 6], [86.44, 3.5], [81.36, 4], [58.47, 14]],
+                    "class": "m30"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[14.41, 25], [14.41, 7.5], [18.64, 6.5], [34.75, 15.5]],
+                    "class": "m35"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[85.59, 25], [85.59, 7.5], [81.36, 6.5], [65.25, 15.5]],
+                    "class": "m35"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[12.71, 34], [5.08, 40], [14.41, 41], [7.63, 45], [19.49, 44]],
+                    "class": "m30"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[87.29, 34], [94.92, 40], [85.59, 41], [92.37, 45], [80.51, 44]],
+                    "class": "m30"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [
+                      [50, 10],
+                      [65.25, 11.45],
+                      [78.16, 15.56],
+                      [86.8, 21.73],
+                      [89.83, 29],
+                      [86.8, 36.27],
+                      [78.16, 42.44],
+                      [65.25, 46.56],
+                      [50, 48],
+                      [34.75, 46.56],
+                      [21.84, 42.44],
+                      [13.2, 36.27],
+                      [10.17, 29],
+                      [13.2, 21.73],
+                      [21.84, 15.56],
+                      [34.75, 11.45]
+                    ],
+                    "class": "m30"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [
+                      [50, 35.5],
+                      [58.05, 36.24],
+                      [63.94, 38.25],
+                      [66.1, 41],
+                      [63.94, 43.75],
+                      [58.05, 45.77],
+                      [50, 46.5],
+                      [41.95, 45.77],
+                      [36.06, 43.75],
+                      [33.9, 41],
+                      [36.06, 38.25],
+                      [41.95, 36.24]
+                    ],
+                    "class": "m32"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[42.37, 12], [43.9, 17]],
+                    "class": "m36"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[50, 12], [50, 17]],
+                    "class": "m36"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[57.63, 12], [56.1, 17]],
+                    "class": "m36"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[11.86, 32], [18.64, 32.5]],
+                    "class": "m36"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[88.14, 32], [81.36, 32.5]],
+                    "class": "m36"
+                  },
+                  { "type": "box", "at": [19.49, 41.75], "class": "m37" },
+                  { "type": "box", "at": [80.51, 41.75], "class": "m37" },
+                  { "type": "box", "at": [30.51, 32], "class": "m38" },
+                  { "type": "box", "at": [30.51, 32], "class": "m39" },
+                  { "type": "box", "at": [30.51, 32.5], "class": "m40" },
+                  { "type": "box", "at": [25.93, 29.3], "class": "m41" },
+                  { "type": "box", "at": [34.63, 34.43], "class": "m42" },
+                  { "type": "box", "at": [69.49, 32], "class": "m38" },
+                  { "type": "box", "at": [69.49, 32], "class": "m39" },
+                  { "type": "box", "at": [69.49, 32.5], "class": "m40" },
+                  { "type": "box", "at": [64.92, 29.3], "class": "m41" },
+                  { "type": "box", "at": [73.61, 34.43], "class": "m42" },
+                  {
+                    "type": "box",
+                    "at": [30.51, 32],
+                    "hidden": { "expr": "bl == 0" },
+                    "class": "m43"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[19.07, 32], [30.51, 34], [41.95, 32]],
+                    "hidden": { "expr": "bl == 0" },
+                    "class": "m44"
+                  },
+                  {
+                    "type": "box",
+                    "at": [69.49, 32],
+                    "hidden": { "expr": "bl == 0" },
+                    "class": "m43"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[58.05, 32], [69.49, 34], [80.93, 32]],
+                    "hidden": { "expr": "bl == 0" },
+                    "class": "m44"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[47.03, 40.75], [52.97, 40.75], [50, 42.5]],
+                    "class": "m45"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [
+                      [44.92, 43.75],
+                      [47.46, 44.75],
+                      [50, 43.5],
+                      [52.54, 44.75],
+                      [55.08, 43.75]
+                    ],
+                    "style": {
+                      "stroke_color": "#5a3a2a",
+                      "stroke_width": "0.18mm",
+                      "when": {
+                        "regular": { "stroke_width": "0.28mm" },
+                        "wide": { "stroke_width": "0.42mm" },
+                        "round": { "stroke_width": "0.14mm" }
+                      }
+                    }
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[2.54, 40.25], [26.27, 42.5]],
+                    "class": "m46"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[73.73, 42.5], [97.46, 40.25]],
+                    "class": "m46"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[2.54, 43.75], [26.27, 43.75]],
+                    "class": "m46"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[73.73, 43.75], [97.46, 43.75]],
+                    "class": "m46"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[2.54, 47.25], [26.27, 45]],
+                    "class": "m46"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[73.73, 45], [97.46, 47.25]],
+                    "class": "m46"
+                  }
+                ],
+                "binding": { "bl": { "expr": "wrap(floor(g.uptime / 150) + 13, 47) == 0" } }
+              },
+              {
+                "type": "shapes",
+                "width": "12.98mm",
+                "height": "22mm",
+                "when": {
+                  "regular": { "width": "20.77mm", "height": "35.2mm" },
+                  "wide": { "width": "31.15mm", "height": "52.8mm" },
+                  "round": { "hidden": true }
+                },
+                "children": [
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [
+                      [50, 44],
+                      [61.03, 45.6],
+                      [70.37, 50.15],
+                      [76.62, 56.97],
+                      [78.81, 65],
+                      [76.62, 73.04],
+                      [70.37, 79.85],
+                      [61.03, 84.4],
+                      [50, 86],
+                      [38.97, 84.4],
+                      [29.63, 79.85],
+                      [23.38, 73.04],
+                      [21.19, 65],
+                      [23.38, 56.97],
+                      [29.63, 50.15],
+                      [38.97, 45.6]
+                    ],
+                    "class": "m47"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [
+                      [50, 60],
+                      [66.21, 61.52],
+                      [79.97, 65.86],
+                      [89.14, 72.35],
+                      [92.37, 80],
+                      [89.14, 87.66],
+                      [79.97, 94.14],
+                      [66.21, 98.48],
+                      [50, 100],
+                      [33.79, 98.48],
+                      [20.03, 94.14],
+                      [10.86, 87.66],
+                      [7.63, 80],
+                      [10.86, 72.35],
+                      [20.03, 65.86],
+                      [33.79, 61.52]
+                    ],
+                    "class": "m47"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[75.42, 65], [92.37, 77], [88.98, 91], [73.73, 82]],
+                    "class": "m48"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [
+                      [83.9, 71],
+                      [97.46, 85],
+                      [92.37, 96],
+                      [78.81, 97],
+                      [65.25, { "expr": "97 - fl * 11" }]
+                    ],
+                    "style": {
+                      "stroke_color": "#7d7876",
+                      "stroke_width": "1.43mm",
+                      "when": {
+                        "regular": { "stroke_width": "2.29mm" },
+                        "wide": { "stroke_width": "3.43mm" }
+                      }
+                    }
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [
+                      [50, 48],
+                      [58.47, 50.21],
+                      [64.68, 56.25],
+                      [66.95, 64.5],
+                      [64.68, 72.75],
+                      [58.47, 78.79],
+                      [50, 81],
+                      [41.53, 78.79],
+                      [35.32, 72.75],
+                      [33.05, 64.5],
+                      [35.32, 56.25],
+                      [41.53, 50.21]
+                    ],
+                    "class": "m49"
+                  },
+                  { "type": "box", "at": [38.98, 83], "class": "m50" },
+                  { "type": "box", "at": [61.02, 83], "class": "m50" },
+                  { "type": "box", "at": [38.14, 96], "class": "m51" },
+                  { "type": "box", "at": [61.86, 96], "class": "m51" },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[50, 74], [50, 98.5]],
+                    "style": {
+                      "stroke_color": "#3d3836",
+                      "stroke_width": "0.22mm",
+                      "when": {
+                        "regular": { "stroke_width": "0.35mm" },
+                        "wide": { "stroke_width": "0.53mm" }
+                      }
+                    }
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[8.47, 28], [10.17, 6], [13.56, 3.5], [18.64, 4], [41.53, 14]],
+                    "class": "m48"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[91.53, 28], [89.83, 6], [86.44, 3.5], [81.36, 4], [58.47, 14]],
+                    "class": "m47"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[14.41, 25], [14.41, 7.5], [18.64, 6.5], [34.75, 15.5]],
+                    "class": "m35"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[85.59, 25], [85.59, 7.5], [81.36, 6.5], [65.25, 15.5]],
+                    "class": "m35"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[12.71, 34], [5.08, 40], [14.41, 41], [7.63, 45], [19.49, 44]],
+                    "class": "m47"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[87.29, 34], [94.92, 40], [85.59, 41], [92.37, 45], [80.51, 44]],
+                    "class": "m47"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [
+                      [50, 10],
+                      [65.25, 11.45],
+                      [78.16, 15.56],
+                      [86.8, 21.73],
+                      [89.83, 29],
+                      [86.8, 36.27],
+                      [78.16, 42.44],
+                      [65.25, 46.56],
+                      [50, 48],
+                      [34.75, 46.56],
+                      [21.84, 42.44],
+                      [13.2, 36.27],
+                      [10.17, 29],
+                      [13.2, 21.73],
+                      [21.84, 15.56],
+                      [34.75, 11.45]
+                    ],
+                    "class": "m47"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [
+                      [11.02, 31],
+                      [14.41, 20],
+                      [27.97, 13],
+                      [43.22, 10.5],
+                      [46.61, 19],
+                      [42.37, 28],
+                      [31.36, 35],
+                      [16.1, 36]
+                    ],
+                    "class": "m48"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [
+                      [88.98, 31],
+                      [85.59, 20],
+                      [72.03, 13],
+                      [56.78, 10.5],
+                      [53.39, 19],
+                      [57.63, 28],
+                      [68.64, 35],
+                      [83.9, 36]
+                    ],
+                    "class": "m48"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [
+                      [50, 35.5],
+                      [58.05, 36.24],
+                      [63.94, 38.25],
+                      [66.1, 41],
+                      [63.94, 43.75],
+                      [58.05, 45.77],
+                      [50, 46.5],
+                      [41.95, 45.77],
+                      [36.06, 43.75],
+                      [33.9, 41],
+                      [36.06, 38.25],
+                      [41.95, 36.24]
+                    ],
+                    "class": "m49"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[42.37, 12], [43.9, 17]],
+                    "class": "m52"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[50, 12], [50, 17]],
+                    "class": "m52"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[57.63, 12], [56.1, 17]],
+                    "class": "m52"
+                  },
+                  { "type": "box", "at": [19.49, 41.75], "class": "m53" },
+                  { "type": "box", "at": [80.51, 41.75], "class": "m53" },
+                  { "type": "box", "at": [30.51, 32], "class": "m54" },
+                  { "type": "box", "at": [30.51, 32], "class": "m55" },
+                  { "type": "box", "at": [30.51, 32.5], "class": "m24" },
+                  { "type": "box", "at": [25.93, 29.3], "class": "m25" },
+                  { "type": "box", "at": [34.63, 34.43], "class": "m26" },
+                  { "type": "box", "at": [69.49, 32], "class": "m54" },
+                  { "type": "box", "at": [69.49, 32], "class": "m55" },
+                  { "type": "box", "at": [69.49, 32.5], "class": "m24" },
+                  { "type": "box", "at": [64.92, 29.3], "class": "m25" },
+                  { "type": "box", "at": [73.61, 34.43], "class": "m26" },
+                  {
+                    "type": "box",
+                    "at": [30.51, 32],
+                    "hidden": { "expr": "bl == 0" },
+                    "class": "m56"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[19.07, 32], [30.51, 34], [41.95, 32]],
+                    "hidden": { "expr": "bl == 0" },
+                    "class": "m57"
+                  },
+                  {
+                    "type": "box",
+                    "at": [69.49, 32],
+                    "hidden": { "expr": "bl == 0" },
+                    "class": "m56"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[58.05, 32], [69.49, 34], [80.93, 32]],
+                    "hidden": { "expr": "bl == 0" },
+                    "class": "m57"
+                  },
+                  {
+                    "type": "polygon",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[47.03, 40.75], [52.97, 40.75], [50, 42.5]],
+                    "class": "m45"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [
+                      [44.92, 43.75],
+                      [47.46, 44.75],
+                      [50, 43.5],
+                      [52.54, 44.75],
+                      [55.08, 43.75]
+                    ],
+                    "style": {
+                      "stroke_color": "#3d3836",
+                      "stroke_width": "0.18mm",
+                      "when": {
+                        "regular": { "stroke_width": "0.28mm" },
+                        "wide": { "stroke_width": "0.42mm" }
+                      }
+                    }
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[2.54, 40.25], [26.27, 42.5]],
+                    "class": "m58"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[73.73, 42.5], [97.46, 40.25]],
+                    "class": "m58"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[2.54, 43.75], [26.27, 43.75]],
+                    "class": "m58"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[73.73, 43.75], [97.46, 43.75]],
+                    "class": "m58"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[2.54, 47.25], [26.27, 45]],
+                    "class": "m58"
+                  },
+                  {
+                    "type": "line",
+                    "width": "100%",
+                    "height": "100%",
+                    "points": [[73.73, 45], [97.46, 47.25]],
+                    "class": "m58"
+                  }
+                ],
+                "binding": {
+                  "bl": { "expr": "wrap(floor(g.uptime / 150) + 27, 53) == 0" },
+                  "fl": { "expr": "wrap(floor(g.uptime / 300), 20) < 2" }
+                }
+              }
+            ]
+          },
+          {
+            "type": "box",
+            "width": "1mm",
+            "height": "1.5mm",
+            "when": {
+              "regular": { "height": "2.4mm" },
+              "wide": { "height": "3.6mm" },
+              "round": { "height": "0.15mm" }
+            }
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "width": "100%",
+        "height": "100%",
+        "justify": "end",
+        "children": [
+          {
+            "type": "shapes",
+            "width": "100%",
+            "height": "3mm",
+            "when": {
+              "regular": { "height": "4.8mm" },
+              "wide": { "height": "7.2mm" },
+              "round": { "height": "3.6mm" }
+            },
+            "children": [
+              {
+                "type": "polygon",
+                "width": "100%",
+                "height": "100%",
+                "points": [
+                  [0, 100],
+                  [0, 45],
+                  [9.09, 0],
+                  [18.18, 45],
+                  [27.27, 0],
+                  [36.36, 45],
+                  [45.45, 0],
+                  [54.55, 45],
+                  [63.64, 0],
+                  [72.73, 45],
+                  [81.82, 0],
+                  [90.91, 45],
+                  [100, 0],
+                  [100, 100]
+                ],
+                "class": "m0"
+              },
+              {
+                "type": "polygon",
+                "width": "100%",
+                "height": "100%",
+                "points": [[0, 100], [0, 70], [25, 52], [50, 72], [75, 50], [100, 68], [100, 100]],
+                "class": "m1"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "box",
+        "width": "100%",
+        "height": "100%",
+        "class": { "expr": "wrap(g.time.hour - 21, 24) < 9", "then": "night", "else": "dusk" },
+        "hidden": { "expr": "wrap(g.time.hour - 18, 24) < 13 == 0" }
+      },
+      {
+        "type": "shapes",
+        "width": "100%",
+        "height": "100%",
+        "hidden": { "expr": "wrap(g.time.hour - 21, 24) < 9 == 0" },
+        "children": [
+          {
+            "type": "polygon",
+            "width": "100%",
+            "height": "100%",
+            "points": [
+              [0, 0],
+              [100, 0],
+              [100, 13],
+              [84, 18],
+              [68, 14],
+              [50, 19],
+              [32, 14],
+              [16, 18],
+              [0, 13]
+            ],
+            "style": { "fill_color": "#1a2552" }
+          },
+          { "type": "box", "at": [16.69, 2.62], "class": "m59" },
+          { "type": "box", "at": [30.71, 10.69], "class": "m59" },
+          { "type": "box", "at": [65.51, 7.15], "class": "m59" },
+          { "type": "box", "at": [80.98, 1.79], "class": "m59" },
+          { "type": "box", "at": [13.63, 7.57], "class": "m59" },
+          { "type": "box", "at": [36.72, 4.01], "class": "m59" },
+          { "type": "box", "at": [52.48, 3.17], "class": "m59" },
+          { "type": "box", "at": [78.63, 6.71], "class": "m59" },
+          { "type": "box", "at": [7.44, 3.83], "class": "m59" },
+          {
+            "type": "box",
+            "at": [84, 7],
+            "style": {
+              "width": "3mm",
+              "height": "3mm",
+              "when": {
+                "regular": { "width": "4.8mm", "height": "4.8mm" },
+                "wide": { "width": "7.2mm", "height": "7.2mm" },
+                "round": { "width": "1.8mm", "height": "1.8mm" }
+              },
+              "background_color": "#fff3c4",
+              "border_radius": "50mm",
+              "border_width": 0
+            }
+          },
+          {
+            "type": "box",
+            "at": [85.6, 5.6],
+            "style": {
+              "width": "2.6mm",
+              "height": "2.6mm",
+              "when": {
+                "regular": { "width": "4.16mm", "height": "4.16mm" },
+                "wide": { "width": "6.24mm", "height": "6.24mm" },
+                "round": { "width": "1.56mm", "height": "1.56mm" }
+              },
+              "background_color": "#1a2552",
+              "border_radius": "50mm",
+              "border_width": 0
+            }
+          },
+          {
+            "type": "box",
+            "at": [14, 34],
+            "hidden": { "expr": "wrap(ff + 0, 5) > 2" },
+            "class": "m60"
+          },
+          {
+            "type": "box",
+            "at": [14, 34],
+            "hidden": { "expr": "wrap(ff + 0, 5) > 2" },
+            "class": "m61"
+          },
+          {
+            "type": "box",
+            "at": [55, 41],
+            "hidden": { "expr": "wrap(ff + 2, 5) > 2" },
+            "class": "m60"
+          },
+          {
+            "type": "box",
+            "at": [55, 41],
+            "hidden": { "expr": "wrap(ff + 2, 5) > 2" },
+            "class": "m61"
+          },
+          {
+            "type": "box",
+            "at": [6, 48],
+            "hidden": { "expr": "wrap(ff + 4, 5) > 2" },
+            "class": "m60"
+          },
+          {
+            "type": "box",
+            "at": [6, 48],
+            "hidden": { "expr": "wrap(ff + 4, 5) > 2" },
+            "class": "m61"
+          },
+          {
+            "type": "box",
+            "at": [47, 33],
+            "hidden": { "expr": "wrap(ff + 6, 5) > 2" },
+            "class": "m60"
+          },
+          {
+            "type": "box",
+            "at": [47, 33],
+            "hidden": { "expr": "wrap(ff + 6, 5) > 2" },
+            "class": "m61"
+          },
+          {
+            "type": "box",
+            "at": [88, 40],
+            "hidden": { "expr": "wrap(ff + 8, 5) > 2" },
+            "class": "m60"
+          },
+          {
+            "type": "box",
+            "at": [88, 40],
+            "hidden": { "expr": "wrap(ff + 8, 5) > 2" },
+            "class": "m61"
+          }
+        ],
+        "binding": { "ff": { "expr": "floor(g.uptime / 600)" } }
+      },
+      {
+        "type": "col",
+        "width": "100%",
+        "height": "100%",
+        "align": "center",
+        "children": [
+          {
+            "type": "box",
+            "width": "1mm",
+            "height": "3mm",
+            "when": {
+              "regular": { "height": "4.8mm" },
+              "wide": { "height": "7.2mm" },
+              "round": { "height": "4.5mm" }
+            }
+          },
+          {
+            "type": "shapes",
+            "width": "34mm",
+            "height": "9.5mm",
+            "when": {
+              "regular": { "width": "54.4mm", "height": "15.2mm" },
+              "wide": { "width": "81.6mm", "height": "22.8mm" },
+              "round": { "width": "17mm", "height": "4.75mm" }
+            },
+            "hidden": { "expr": "g.time.valid == 0" },
+            "binding": {
+              "d0": { "expr": "floor(g.time.hour / 10)" },
+              "d1": { "expr": "wrap(g.time.hour, 10)" },
+              "d2": { "expr": "floor(g.time.minute / 10)" },
+              "d3": { "expr": "wrap(g.time.minute, 10)" }
+            },
+            "children": [
+              {
+                "type": "repeat",
+                "count": 4,
+                "children": [
+                  {
+                    "type": "line",
+                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "width": "21%",
+                    "height": "100%",
+                    "points": [
+                      [50, 17.5],
+                      [68.17, 22.05],
+                      [76.72, 37],
+                      [76.72, 63],
+                      [68.17, 77.95],
+                      [50, 82.5],
+                      [31.83, 77.95],
+                      [23.28, 63],
+                      [23.28, 37],
+                      [31.83, 22.05],
+                      [50, 17.5]
+                    ],
+                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 0" },
+                    "class": "m62"
+                  }
+                ]
+              },
+              {
+                "type": "repeat",
+                "count": 4,
+                "children": [
+                  {
+                    "type": "line",
+                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "width": "21%",
+                    "height": "100%",
+                    "points": [[32.9, 30.5], [55.34, 17.5], [55.34, 82.5]],
+                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 1" },
+                    "class": "m62"
+                  }
+                ]
+              },
+              {
+                "type": "repeat",
+                "count": 4,
+                "children": [
+                  {
+                    "type": "line",
+                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "width": "21%",
+                    "height": "100%",
+                    "points": [
+                      [24.35, 31.8],
+                      [33.97, 20.1],
+                      [50, 17.5],
+                      [66.03, 20.1],
+                      [76.72, 33.75],
+                      [71.37, 47.4],
+                      [23.28, 82.5],
+                      [76.72, 82.5]
+                    ],
+                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 2" },
+                    "class": "m62"
+                  }
+                ]
+              },
+              {
+                "type": "repeat",
+                "count": 4,
+                "children": [
+                  {
+                    "type": "line",
+                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "width": "21%",
+                    "height": "100%",
+                    "points": [
+                      [25.42, 24],
+                      [42.52, 17.5],
+                      [62.82, 18.8],
+                      [74.04, 29.2],
+                      [72.44, 40.9],
+                      [58.01, 48.7],
+                      [43.59, 48.7],
+                      [58.01, 48.7],
+                      [74.58, 56.5],
+                      [76.72, 69.5],
+                      [68.7, 79.25],
+                      [50, 82.5],
+                      [31.83, 80.55],
+                      [23.28, 73.4]
+                    ],
+                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 3" },
+                    "class": "m62"
+                  }
+                ]
+              },
+              {
+                "type": "repeat",
+                "count": 4,
+                "children": [
+                  {
+                    "type": "line",
+                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "width": "21%",
+                    "height": "100%",
+                    "points": [[62.82, 82.5], [62.82, 17.5], [23.28, 61.7], [76.72, 61.7]],
+                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 4" },
+                    "class": "m62"
+                  }
+                ]
+              },
+              {
+                "type": "repeat",
+                "count": 4,
+                "children": [
+                  {
+                    "type": "line",
+                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "width": "21%",
+                    "height": "100%",
+                    "points": [
+                      [73.51, 17.5],
+                      [29.7, 17.5],
+                      [26.49, 47.4],
+                      [44.66, 42.2],
+                      [63.89, 44.8],
+                      [76.72, 58.45],
+                      [72.44, 74.7],
+                      [55.34, 82.5],
+                      [36.64, 81.2],
+                      [23.28, 73.4]
+                    ],
+                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 5" },
+                    "class": "m62"
+                  }
+                ]
+              },
+              {
+                "type": "repeat",
+                "count": 4,
+                "children": [
+                  {
+                    "type": "line",
+                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "width": "21%",
+                    "height": "100%",
+                    "points": [
+                      [70.3, 21.4],
+                      [52.67, 17.5],
+                      [33.97, 24],
+                      [24.35, 43.5],
+                      [24.35, 63],
+                      [31.3, 77.3],
+                      [50, 82.5],
+                      [68.7, 77.3],
+                      [76.72, 63],
+                      [70.3, 48.7],
+                      [52.67, 43.5],
+                      [33.97, 47.4],
+                      [24.35, 57.8]
+                    ],
+                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 6" },
+                    "class": "m62"
+                  }
+                ]
+              },
+              {
+                "type": "repeat",
+                "count": 4,
+                "children": [
+                  {
+                    "type": "line",
+                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "width": "21%",
+                    "height": "100%",
+                    "points": [[23.28, 17.5], [76.72, 17.5], [57.48, 46.75], [45.73, 82.5]],
+                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 7" },
+                    "class": "m62"
+                  }
+                ]
+              },
+              {
+                "type": "repeat",
+                "count": 4,
+                "children": [
+                  {
+                    "type": "line",
+                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "width": "21%",
+                    "height": "100%",
+                    "points": [
+                      [50, 47.4],
+                      [31.3, 42.2],
+                      [27.56, 30.5],
+                      [36.64, 19.45],
+                      [50, 17.5],
+                      [63.36, 19.45],
+                      [72.44, 30.5],
+                      [68.7, 42.2],
+                      [50, 47.4]
+                    ],
+                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 8" },
+                    "class": "m62"
+                  }
+                ]
+              },
+              {
+                "type": "repeat",
+                "count": 4,
+                "children": [
+                  {
+                    "type": "line",
+                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "width": "21%",
+                    "height": "100%",
+                    "points": [
+                      [50, 47.4],
+                      [28.63, 54.55],
+                      [23.28, 67.55],
+                      [31.3, 79.25],
+                      [50, 82.5],
+                      [68.7, 79.25],
+                      [76.72, 67.55],
+                      [71.37, 54.55],
+                      [50, 47.4]
+                    ],
+                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 8" },
+                    "class": "m62"
+                  }
+                ]
+              },
+              {
+                "type": "repeat",
+                "count": 4,
+                "children": [
+                  {
+                    "type": "line",
+                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "width": "21%",
+                    "height": "100%",
+                    "points": [
+                      [29.7, 78.6],
+                      [47.33, 82.5],
+                      [66.03, 76],
+                      [75.65, 56.5],
+                      [75.65, 37],
+                      [68.7, 22.7],
+                      [50, 17.5],
+                      [31.3, 22.7],
+                      [23.28, 37],
+                      [29.7, 51.3],
+                      [47.33, 56.5],
+                      [66.03, 52.6],
+                      [75.65, 42.2]
+                    ],
+                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 9" },
+                    "class": "m62"
+                  }
+                ]
+              },
+              { "type": "box", "at": [50, 32], "class": "m63" },
+              { "type": "box", "at": [50, 72], "class": "m63" },
+              {
+                "type": "repeat",
+                "count": 4,
+                "children": [
+                  {
+                    "type": "line",
+                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "width": "21%",
+                    "height": "100%",
+                    "points": [
+                      [50, 17.5],
+                      [68.17, 22.05],
+                      [76.72, 37],
+                      [76.72, 63],
+                      [68.17, 77.95],
+                      [50, 82.5],
+                      [31.83, 77.95],
+                      [23.28, 63],
+                      [23.28, 37],
+                      [31.83, 22.05],
+                      [50, 17.5]
+                    ],
+                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 0" },
+                    "class": "m64"
+                  }
+                ]
+              },
+              {
+                "type": "repeat",
+                "count": 4,
+                "children": [
+                  {
+                    "type": "line",
+                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "width": "21%",
+                    "height": "100%",
+                    "points": [[32.9, 30.5], [55.34, 17.5], [55.34, 82.5]],
+                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 1" },
+                    "class": "m64"
+                  }
+                ]
+              },
+              {
+                "type": "repeat",
+                "count": 4,
+                "children": [
+                  {
+                    "type": "line",
+                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "width": "21%",
+                    "height": "100%",
+                    "points": [
+                      [24.35, 31.8],
+                      [33.97, 20.1],
+                      [50, 17.5],
+                      [66.03, 20.1],
+                      [76.72, 33.75],
+                      [71.37, 47.4],
+                      [23.28, 82.5],
+                      [76.72, 82.5]
+                    ],
+                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 2" },
+                    "class": "m64"
+                  }
+                ]
+              },
+              {
+                "type": "repeat",
+                "count": 4,
+                "children": [
+                  {
+                    "type": "line",
+                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "width": "21%",
+                    "height": "100%",
+                    "points": [
+                      [25.42, 24],
+                      [42.52, 17.5],
+                      [62.82, 18.8],
+                      [74.04, 29.2],
+                      [72.44, 40.9],
+                      [58.01, 48.7],
+                      [43.59, 48.7],
+                      [58.01, 48.7],
+                      [74.58, 56.5],
+                      [76.72, 69.5],
+                      [68.7, 79.25],
+                      [50, 82.5],
+                      [31.83, 80.55],
+                      [23.28, 73.4]
+                    ],
+                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 3" },
+                    "class": "m64"
+                  }
+                ]
+              },
+              {
+                "type": "repeat",
+                "count": 4,
+                "children": [
+                  {
+                    "type": "line",
+                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "width": "21%",
+                    "height": "100%",
+                    "points": [[62.82, 82.5], [62.82, 17.5], [23.28, 61.7], [76.72, 61.7]],
+                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 4" },
+                    "class": "m64"
+                  }
+                ]
+              },
+              {
+                "type": "repeat",
+                "count": 4,
+                "children": [
+                  {
+                    "type": "line",
+                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "width": "21%",
+                    "height": "100%",
+                    "points": [
+                      [73.51, 17.5],
+                      [29.7, 17.5],
+                      [26.49, 47.4],
+                      [44.66, 42.2],
+                      [63.89, 44.8],
+                      [76.72, 58.45],
+                      [72.44, 74.7],
+                      [55.34, 82.5],
+                      [36.64, 81.2],
+                      [23.28, 73.4]
+                    ],
+                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 5" },
+                    "class": "m64"
+                  }
+                ]
+              },
+              {
+                "type": "repeat",
+                "count": 4,
+                "children": [
+                  {
+                    "type": "line",
+                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "width": "21%",
+                    "height": "100%",
+                    "points": [
+                      [70.3, 21.4],
+                      [52.67, 17.5],
+                      [33.97, 24],
+                      [24.35, 43.5],
+                      [24.35, 63],
+                      [31.3, 77.3],
+                      [50, 82.5],
+                      [68.7, 77.3],
+                      [76.72, 63],
+                      [70.3, 48.7],
+                      [52.67, 43.5],
+                      [33.97, 47.4],
+                      [24.35, 57.8]
+                    ],
+                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 6" },
+                    "class": "m64"
+                  }
+                ]
+              },
+              {
+                "type": "repeat",
+                "count": 4,
+                "children": [
+                  {
+                    "type": "line",
+                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "width": "21%",
+                    "height": "100%",
+                    "points": [[23.28, 17.5], [76.72, 17.5], [57.48, 46.75], [45.73, 82.5]],
+                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 7" },
+                    "class": "m64"
+                  }
+                ]
+              },
+              {
+                "type": "repeat",
+                "count": 4,
+                "children": [
+                  {
+                    "type": "line",
+                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "width": "21%",
+                    "height": "100%",
+                    "points": [
+                      [50, 47.4],
+                      [31.3, 42.2],
+                      [27.56, 30.5],
+                      [36.64, 19.45],
+                      [50, 17.5],
+                      [63.36, 19.45],
+                      [72.44, 30.5],
+                      [68.7, 42.2],
+                      [50, 47.4]
+                    ],
+                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 8" },
+                    "class": "m64"
+                  }
+                ]
+              },
+              {
+                "type": "repeat",
+                "count": 4,
+                "children": [
+                  {
+                    "type": "line",
+                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "width": "21%",
+                    "height": "100%",
+                    "points": [
+                      [50, 47.4],
+                      [28.63, 54.55],
+                      [23.28, 67.55],
+                      [31.3, 79.25],
+                      [50, 82.5],
+                      [68.7, 79.25],
+                      [76.72, 67.55],
+                      [71.37, 54.55],
+                      [50, 47.4]
+                    ],
+                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 8" },
+                    "class": "m64"
+                  }
+                ]
+              },
+              {
+                "type": "repeat",
+                "count": 4,
+                "children": [
+                  {
+                    "type": "line",
+                    "at": [{ "expr": "12 + i * 21 + (i > 1) * 13" }, 50],
+                    "width": "21%",
+                    "height": "100%",
+                    "points": [
+                      [29.7, 78.6],
+                      [47.33, 82.5],
+                      [66.03, 76],
+                      [75.65, 56.5],
+                      [75.65, 37],
+                      [68.7, 22.7],
+                      [50, 17.5],
+                      [31.3, 22.7],
+                      [23.28, 37],
+                      [29.7, 51.3],
+                      [47.33, 56.5],
+                      [66.03, 52.6],
+                      [75.65, 42.2]
+                    ],
+                    "hidden": { "expr": "(i == 0 ? d0 : (i == 1 ? d1 : (i == 2 ? d2 : d3))) != 9" },
+                    "class": "m64"
+                  }
+                ]
+              },
+              { "type": "box", "at": [50, 32], "class": "m65" },
+              { "type": "box", "at": [50, 72], "class": "m65" }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
