@@ -351,14 +351,15 @@ enum lumilang_value {
     LUMIVV_NUMBER                   = 136,   /* "number" */
     LUMIVV_SELECT                   = 137,   /* "select" */
     LUMIVV_SEGMENTED                = 138,   /* "segmented" */
+    LUMIVV_MULTISELECT              = 139,   /* "multiselect" */
 
     /* The value syntaxes that are not words. `luminode.c` decodes
      * these by hand; there is no generated automaton. */
-    LUMIVV_PX                       = 139,   /* a bare integer: device pixels */
-    LUMIVV_MM                       = 140,   /* millimetres, "14mm" or "1.5mm" */
-    LUMIVV_PCT                      = 141,   /* per cent of the parent, 1..100 */
-    LUMIVV_HEX                      = 142,   /* #rrggbb */
-    LUMIVV__COUNT = 143,
+    LUMIVV_PX                       = 140,   /* a bare integer: device pixels */
+    LUMIVV_MM                       = 141,   /* millimetres, "14mm" or "1.5mm" */
+    LUMIVV_PCT                      = 142,   /* per cent of the parent, 1..100 */
+    LUMIVV_HEX                      = 143,   /* #rrggbb */
+    LUMIVV__COUNT = 144,
 };
 
 /* What a key's value syntax may be, beyond its vocabulary of words.
@@ -372,7 +373,7 @@ enum lumilang_value {
 /* What the generator found in the schema. A test asserts these, so
  * a schema that grows a key without a regeneration is caught. */
 #define LUMILANG_N_KEYS      192
-#define LUMILANG_N_VALUES    138
+#define LUMILANG_N_VALUES    139
 #define LUMILANG_N_PATTERNS  7
 #define LUMILANG_N_VOCABS    33
 /* The value syntaxes that are not words: LUMIVV_PX/MM/PCT/HEX. */

@@ -1710,7 +1710,7 @@ keyboard is up (§5 Looks).
 | Property | Values | Meaning |
 |---|---|---|
 | `id` | required | Typing survives a rebuild of the same document; a key board focuses it by it |
-| `kind` | `text` (default), `password`, `pin`, `number`, `select`, `segmented` | `password` and `pin` draw a bullet a character and are reported as secret; `pin` types from a number pad and is text, so `0420` keeps its zero; `number`, `select` and `segmented` are below |
+| `kind` | `text` (default), `password`, `pin`, `number`, `select`, `segmented`, `multiselect` | `password` and `pin` draw a bullet a character and are reported as secret; `pin` types from a number pad and is text, so `0420` keeps its zero; `number` and the choice kinds are below |
 | `value` | text up to 64, or a `$` key | Shown until someone types; a server change shows again after enter. Refused on a `password` |
 | `placeholder` | text up to 48 | Shown, muted, while the field is empty |
 | `max_length` | 1..64, default 32 | Characters it holds; a key past it does nothing and the keyboard's count says so |
@@ -1718,7 +1718,7 @@ keyboard is up (§5 Looks).
 | `on.submit` | action | An `emit` reports the verb with `value` the text, a JSON string; `nav` navigates; a `set` of literals writes locally. `set` with `emit` is refused |
 | `min`, `max` | numbers, default 0 and 100 | A `number` field's range: enter outside it does nothing and the keyboard shows the range in `danger` |
 | `decimals` | 0..3, default 0 | A `number` field's places after the point |
-| `options` | 2..12 values, or `{value, label}` | A `select`'s or `segmented` field's choices (`segmented`: at most 5); a value up to 32 characters, a label up to 24 |
+| `options` | 2..12 values, or `{value, label}` | A choice field's options (`segmented`: at most 5); a value up to 32 characters, a label up to 24 |
 
 **A number field** (`UI-107`) types on the number pad: digits, delete, a wide 0 and enter, a
 point key only where `decimals` is above 0 and a sign key only where `min` is below 0. It
@@ -1735,6 +1735,12 @@ the list. A `segmented` field draws every option side by side in itself, the cho
 filled with the accent (outlined on e-paper); a tap on a segment, or act on a key board
 (the next option), reports at once and opens nothing. A server value that is none of the
 options shows nothing chosen and is logged; more than 12 options are cut and logged.
+
+A `multiselect` (`UI-110`) holds any of its options: its value is the ticked values joined
+by commas, in the options' order (an option value with a comma is refused), and the field
+shows their labels joined by ", ". Its list ticks and unticks an option per tap, lit while
+ticked, and ends in an OK key that reports the joined values as text - none ticked is an
+answer too. Ticked values that would pass 256 bytes are refused and logged.
 
 **The keyboard is the device's.** Its language is a device setting (`en` QWERTY, `de`
 QWERTZ, `fr` AZERTY, `it`, `es`), never a document's; each has its accented letters on a

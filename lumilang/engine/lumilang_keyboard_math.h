@@ -347,19 +347,25 @@ static inline void keyboard_plan_number(keyboard_builder_t *builder, unsigned ke
 
 /* A choice field's list (@req UI-109): one key per option, in reading order, one column up to 4 options, two up to 8,
  * three up to 12. */
+#define KEYBOARD_CHOICES_ENTER 0x100u   /* with the option count: a multiselect's list ends in an OK key (@req UI-110) */
+
 static inline unsigned keyboard_choice_columns(unsigned options)
 {
+    options = (options & 0xFFu) + ((options & KEYBOARD_CHOICES_ENTER) ? 1u : 0u);
     return options <= KEYBOARD_MAX_ROWS ? 1 : options <= 2 * KEYBOARD_MAX_ROWS ? 2 : 3;
 }
 
 /* @cost O(options) per layout; options <= 12 */
 static inline void keyboard_plan_choices(keyboard_builder_t *builder, unsigned options)
 {
-    unsigned columns = keyboard_choice_columns(options);
-    for (unsigned index = 0; index < options && index < 3 * KEYBOARD_MAX_ROWS; index++) {
+    unsigned columns = keyboard_choice_columns(options), count = options & 0xFFu, index = 0;
+    for (; index < count && index < 3 * KEYBOARD_MAX_ROWS; index++) {
         if (index && index % columns == 0) keyboard_next_row(builder);
         keyboard_put(builder, (keyboard_key_t) { .text = "", .action = KEY_OPTION, .page = (uint8_t) index, .span = 1 });
     }
+    if (!(options & KEYBOARD_CHOICES_ENTER)) return;
+    if (index % columns == 0) keyboard_next_row(builder);
+    keyboard_put(builder, KEYBOARD_SPECIAL(KEY_ENTER, "enter", 1));
 }
 
 /* Where every key of `page` sits in a `width` x (4 x `key_height`) area at (`left`, `top`), `gap` between keys. */

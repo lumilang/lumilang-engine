@@ -9,6 +9,8 @@ A climate panel's two choices (UI-109): the mode as a `select`, the fan as a `se
   (`climate.hvac_mode` with `"heat_cool"`) and closes the list.
 - **A segmented row picks in place.** `kind: "segmented"` draws its four options side by side in the
   field; a tap on one reports it at once. On a key board, act steps to the next.
+- **A multiselect ticks.** `kind: "multiselect"` lists the seven days; a tap ticks or unticks one, OK
+  reports the ticked values joined by commas (`"mon,tue,wed,thu,fri"`), and the field shows their labels.
 - **Labels are the panel's, values the server's.** `{"value": "heat_cool", "label": "Auto"}` shows `Auto`
   and reports `heat_cool`.
 
@@ -19,4 +21,4 @@ One widget per field, as a text field; the options sit beside it on the lumilang
 
 ## Look at
 
-At 480x480: the heading, the mode field showing `Heat`, and the fan row with `Auto` filled.
+At 480x480: the heading, the mode field showing `Heat`, the fan row with `Auto` filled, and the days field listing Mon to Fri.

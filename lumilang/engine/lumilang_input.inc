@@ -97,14 +97,41 @@ static const char *input_option_label(const input_field_t *field, int index)
     return option->label[0] ? option->label : option->value;
 }
 
+/* Whether a multiselect's comma-joined text holds option `index`'s value. @req UI-110 */
+/* @cost O(chars) per call; chars <= LUMILANG_INPUT_BYTES */
+static bool input_ticked(const input_field_t *field, int index)
+{
+    const char *value = field->choices->option[index].value;
+    size_t length = strlen(value);
+    for (const char *at = field->text; *at; at = strchr(at, ',') ? strchr(at, ',') + 1 : at + strlen(at))
+        if (!strncmp(at, value, length) && (at[length] == ',' || !at[length])) return true;
+    return false;
+}
+
+/* A multiselect's ticked labels joined by ", " into `out`, cut at `cap`. */
+/* @cost O(options x chars) per call; options <= LUMILANG_CHOICES_MAX, chars <= LUMILANG_INPUT_BYTES */
+static const char *input_ticked_labels(const input_field_t *field, char *out, size_t cap)
+{
+    size_t at = 0;
+    out[0] = '\0';
+    for (int index = 0; index < field->choices->count && at < cap; index++) {
+        if (!input_ticked(field, index)) continue;
+        int wrote = snprintf(out + at, cap - at, "%s%s", at ? ", " : "", input_option_label(field, index));
+        at += wrote > 0 ? (size_t) wrote : 0;
+    }
+    return out;
+}
+
 /* What the field shows: the text, a bullet a character for a password or pin, else the placeholder (`*placeholder`). */
-/* @cost O(chars) per call; chars <= LUMILANG_INPUT_CHARS */
+/* @cost O(options x chars) per call; options <= LUMILANG_CHOICES_MAX, chars <= LUMILANG_INPUT_BYTES */
 static const char *input_shown(const input_field_t *field, char *out, size_t cap, bool *placeholder)
 {
     int chosen = input_chosen(field);
-    *placeholder = input_choice(field) ? chosen < 0 : !field->text[0];
+    bool single = input_choice(field) && field->kind != LUMIVV_MULTISELECT;
+    *placeholder = single ? chosen < 0 : !field->text[0];
     if (*placeholder) return field->placeholder;
-    if (input_choice(field)) return input_option_label(field, chosen);
+    if (field->kind == LUMIVV_MULTISELECT) return input_ticked_labels(field, out, cap);
+    if (single) return input_option_label(field, chosen);
     if (!input_secret(field)) return field->text;
     size_t at = 0;
     for (unsigned count = keyboard_char_count(field->text); count-- && at + 4 <= cap; at += 3) memcpy(out + at, "\xe2\x80\xa2", 3);
@@ -201,7 +228,7 @@ static void input_draw_chevron(lv_layer_t *layer, lv_area_t *area, lv_color_t co
     area->x2 -= 3 * half;
 }
 
-/* @cost O(chars) per call; chars <= LUMILANG_INPUT_CHARS */
+/* @cost O(options x chars) per draw; as input_shown */
 static void input_draw(lv_event_t *e)
 {
     lv_obj_t *o = lv_event_get_target_obj(e);
@@ -216,7 +243,7 @@ static void input_draw(lv_event_t *e)
     bool placeholder;
     const char *shown = input_shown(field, mask, sizeof mask, &placeholder);
     lv_color_t colour = placeholder ? lumilang_token("muted") : lv_obj_get_style_text_color(o, LV_PART_MAIN);
-    if (field->kind == LUMIVV_SELECT) input_draw_chevron(lv_event_get_layer(e), &area, lumilang_token("muted"));
+    if (field->kind == LUMIVV_SELECT || field->kind == LUMIVV_MULTISELECT) input_draw_chevron(lv_event_get_layer(e), &area, lumilang_token("muted"));
     draw_text_line(lv_event_get_layer(e), &area, shown, lv_obj_get_style_text_font(o, LV_PART_MAIN), colour,
                    s_kb.field == o && !placeholder && !input_choice(field));
 }
@@ -226,7 +253,7 @@ static input_field_t *input_of(lv_obj_t *o)
     return o ? event_user_data(o, input_draw) : NULL;
 }
 
-/* @cost O(chars) per call; chars <= LUMILANG_INPUT_CHARS */
+/* @cost O(options x chars) per call; as input_shown */
 const char *lumilang_input_text(lv_obj_t *o, char *out, size_t cap)
 {
     input_field_t *field = input_of(o);
@@ -346,7 +373,7 @@ static bool input_value(input_field_t *field, lumiv_t now)
     else input_clean(field, text);
     if (!strcmp(field->text, text)) return false;
     memcpy(field->text, text, sizeof text);
-    if (input_choice(field) && text[0] && input_chosen(field) < 0)
+    if (input_choice(field) && field->kind != LUMIVV_MULTISELECT && text[0] && input_chosen(field) < 0)
         LUMILOG(W, 158, "input: a choice field's value is not one of its options; none shows chosen");
     return true;
 }
@@ -448,18 +475,20 @@ static bool key_face(int index, const keyboard_key_t *key, bool paper, bool chos
     return lit;
 }
 
-/* @cost O(keys + options) per draw; keys <= KEYBOARD_MAX_KEYS, options <= LUMILANG_CHOICES_MAX */
+/* @cost O(keys x chars) per draw; keys <= KEYBOARD_MAX_KEYS, chars <= LUMILANG_INPUT_BYTES */
 static void keyboard_draw_keys(lv_layer_t *layer)
 {
     bool paper = keyboard_epaper();
     const input_field_t *field = input_of(s_kb.field);
     int chosen = field ? input_chosen(field) : -1;   /* the option a list shows lit */
+    bool multi = field && field->kind == LUMIVV_MULTISELECT;
     for (int index = 0; index < s_live->plan.count; index++) {
         const keyboard_key_t *key = &s_live->plan.keys[index].key;
         lv_area_t area;
         keyboard_key_area(index, &area);
         lv_draw_rect_dsc_t face;
-        bool lit = key_face(index, key, paper, key->action == KEY_OPTION && key->page == chosen, &face);
+        bool ticked = key->action == KEY_OPTION && (multi ? input_ticked(field, key->page) : key->page == chosen);
+        bool lit = key_face(index, key, paper, ticked, &face);
         lv_draw_rect(layer, &face, &area);
         char caption[24];
         const char *text = key_caption(key, caption);
@@ -477,7 +506,7 @@ static void keyboard_draw_keys(lv_layer_t *layer)
 }
 
 /* The keyboard's top line: a close key at the start, what the field holds, and its count at the end. */
-/* @cost O(chars) per draw; chars <= LUMILANG_INPUT_CHARS */
+/* @cost O(options x chars) per draw; as input_shown */
 static void keyboard_draw_preview(lv_layer_t *layer, const lv_area_t *sheet)
 {
     input_field_t *field = input_of(s_kb.field);
@@ -501,7 +530,7 @@ static void keyboard_draw_preview(lv_layer_t *layer, const lv_area_t *sheet)
     draw_text_line(layer, &text, shown, font, lumilang_token(placeholder ? "muted" : "fg"), !placeholder && !input_choice(field));
 }
 
-/* @cost O(keys + chars) per draw; keys <= KEYBOARD_MAX_KEYS, chars <= LUMILANG_INPUT_CHARS */
+/* @cost O(keys x chars) per draw; as keyboard_draw_keys */
 static void keyboard_draw(lv_event_t *e)
 {
     if (!s_live || lv_event_get_target_obj(e) != s_kb.sheet) return;   /* a closed sheet waits for its async delete */
@@ -527,7 +556,7 @@ static bool keyboard_is_pad(const input_field_t *field)
 /* The number pad's optional keys, or a choice list's option count. */
 static unsigned keyboard_number_keys(const input_field_t *field)
 {
-    if (input_choice(field)) return field->choices->count;
+    if (input_choice(field)) return field->choices->count | (field->kind == LUMIVV_MULTISELECT ? KEYBOARD_CHOICES_ENTER : 0u);
     if (field->kind != LUMIVV_NUMBER) return 0;
     return (field->min < 0 ? KEYBOARD_NUMBER_SIGN : 0u) | (field->decimals ? KEYBOARD_NUMBER_POINT : 0u);
 }
@@ -613,6 +642,7 @@ static void keyboard_cycle(int index)
 static bool input_complete(const input_field_t *field)
 {
     double value;
+    if (field->kind == LUMIVV_MULTISELECT) return true;   /* none ticked is an answer too */
     if (input_choice(field)) return input_chosen(field) >= 0;
     if (field->kind == LUMIVV_NUMBER) return keyboard_number_parse(field->text, &value) && value >= field->min && value <= field->max;
     return keyboard_char_count(field->text) >= field->min_chars;
@@ -625,6 +655,28 @@ static bool input_pick(input_field_t *field, int index)
     snprintf(field->text, sizeof field->text, "%s", field->choices->option[index].value);
     field->typed = true;
     return true;
+}
+
+/* A multiselect's option `index` ticked or unticked: the text is rebuilt in the options' order, so it never holds a
+ * value twice; one that would not fit is refused and logged. @req UI-110 */
+/* @cost O(options x chars) per key; as input_ticked_labels */
+static void input_toggle(input_field_t *field, int index)
+{
+    char text[LUMILANG_INPUT_BYTES];
+    size_t at = 0;
+    text[0] = '\0';
+    for (int option = 0; option < field->choices->count; option++) {
+        if (input_ticked(field, option) == (option != index)) {
+            int wrote = snprintf(text + at, sizeof text - at, "%s%s", at ? "," : "", field->choices->option[option].value);
+            if (wrote < 0 || (size_t) wrote >= sizeof text - at) {
+                LUMILOG(W, 162, "input: a multiselect's ticked values do not fit %u bytes; the tick is refused", (unsigned) sizeof text);
+                return;
+            }
+            at += (size_t) wrote;
+        }
+    }
+    memcpy(field->text, text, sizeof text);
+    field->typed = true;
 }
 
 /* @cost O(chars + options) per enter; as input_complete */
@@ -667,7 +719,7 @@ static void keyboard_edit(int index, const keyboard_key_t *key, bool hold)
 }
 
 /* What one key does to the field and the keyboard. */
-/* @cost O(chars + options) per key; as input_complete */
+/* @cost O(options x chars) per key; options <= LUMILANG_CHOICES_MAX, chars <= LUMILANG_INPUT_BYTES */
 static void keyboard_act(int index, bool hold)
 {
     if (index < 0 || index >= s_live->plan.count || !input_of(s_kb.field)) return;
@@ -681,6 +733,12 @@ static void keyboard_act(int index, bool hold)
     }
     if (key->action == KEY_PAGE) {
         keyboard_page(key->page);
+        return;
+    }
+    if (key->action == KEY_OPTION && input_of(s_kb.field)->kind == LUMIVV_MULTISELECT) {
+        input_toggle(input_of(s_kb.field), key->page);
+        keyboard_invalidate_key(index);
+        keyboard_invalidate_preview();
         return;
     }
     if (key->action == KEY_OPTION) {
@@ -710,7 +768,7 @@ static int keyboard_point_key(void)
     return keyboard_key_at(&s_live->plan, x, y, mm_to_px(3));
 }
 
-/* @cost O(chars + options) per key; as keyboard_act */
+/* @cost O(options x chars) per key; as keyboard_act */
 static void keyboard_pressed(lv_event_t *e)
 {
     if (!s_live || lv_event_get_target_obj(e) != s_kb.sheet) return;
@@ -795,7 +853,7 @@ bool lumilang_keyboard_back(void)
 
 /* A key board's role while the keyboard is up: the ring walks the keys (no wrap across, next/previous wrap), act
  * presses the key under it, back closes. */
-/* @cost O(chars + options) per key; as keyboard_act */
+/* @cost O(options x chars) per key; as keyboard_act */
 static void keyboard_key_role(lumilang_key_role_t role)
 {
     if (role == LUMILANG_KEY_BACK) {
@@ -941,15 +999,27 @@ static void input_number_options(ctx_t *c, lumiv_t node, input_field_t *field)
     field->max = 100;
 }
 
+/* A field's kind from the document's word: text for any word the panel does not know as a kind. */
+static uint8_t input_kind_of(int vocab)
+{
+    static const int KINDS[] = { LUMIVV_PASSWORD, LUMIVV_PIN, LUMIVV_NUMBER, LUMIVV_SELECT, LUMIVV_SEGMENTED, LUMIVV_MULTISELECT };
+    for (size_t index = 0; index < sizeof KINDS / sizeof KINDS[0]; index++)
+        if (vocab == KINDS[index]) return (uint8_t) vocab;
+    return LUMIVV_TEXT;
+}
+
+static bool input_kind_chooses(uint8_t kind)
+{
+    return kind == LUMIVV_SELECT || kind == LUMIVV_SEGMENTED || kind == LUMIVV_MULTISELECT;
+}
+
 /* What the document says of the field: its kind, its lengths and its placeholder. */
 /* @cost O(options) per node; options <= LUMILANG_CHOICES_MAX */
 static void input_options(ctx_t *c, lumiv_t node, input_field_t *field)
 {
     lumiv_t kind = P(c, node, LUMIK_KIND);
-    int vocab = lumiv_is_str(kind) ? lumiv_vocab(kind) : LUMIVV_TEXT;
-    bool known = vocab == LUMIVV_PASSWORD || vocab == LUMIVV_PIN || vocab == LUMIVV_NUMBER || vocab == LUMIVV_SELECT || vocab == LUMIVV_SEGMENTED;
-    field->kind = (uint8_t) (known ? vocab : LUMIVV_TEXT);
-    if (field->kind == LUMIVV_SELECT || field->kind == LUMIVV_SEGMENTED) input_choice_options(c, node, field);
+    field->kind = input_kind_of(lumiv_is_str(kind) ? lumiv_vocab(kind) : LUMIVV_TEXT);
+    if (input_kind_chooses(field->kind)) input_choice_options(c, node, field);
     lumiv_t most = P(c, node, LUMIK_MAX_LENGTH), least = P(c, node, LUMIK_MIN_LENGTH);
     int32_t default_chars = field->kind == LUMIVV_NUMBER ? LUMILANG_NUMBER_DEFAULT : LUMILANG_INPUT_DEFAULT;
     field->max_chars = (uint8_t) LV_MAX(1, LV_MIN(lumiv_is_num(most) ? lumiv_int(most, default_chars) : default_chars, LUMILANG_INPUT_CHARS));

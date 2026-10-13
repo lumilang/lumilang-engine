@@ -1,4 +1,5 @@
 {
   "mode": "heat",
-  "fan": "auto"
+  "fan": "auto",
+  "days": "mon,tue,wed,thu,fri"
 }

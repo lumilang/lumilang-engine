@@ -59,6 +59,34 @@
             "on": { "submit": "climate.fan_mode" }
           }
         ]
+      },
+      {
+        "type": "col",
+        "width": "fill",
+        "gap": "1mm",
+        "align": "start",
+        "children": [
+          { "type": "label", "style": { "font": "caption", "color": "muted" }, "text": "Heats on" },
+          {
+            "type": "input",
+            "id": "days",
+            "width": "fill",
+            "height": "10mm",
+            "kind": "multiselect",
+            "options": [
+              { "value": "mon", "label": "Mon" },
+              { "value": "tue", "label": "Tue" },
+              { "value": "wed", "label": "Wed" },
+              { "value": "thu", "label": "Thu" },
+              { "value": "fri", "label": "Fri" },
+              { "value": "sat", "label": "Sat" },
+              { "value": "sun", "label": "Sun" }
+            ],
+            "value": { "$": "days" },
+            "placeholder": "No days",
+            "on": { "submit": "schedule.days" }
+          }
+        ]
       }
     ]
   }
