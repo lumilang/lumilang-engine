@@ -29,11 +29,11 @@ static void lumiev_report(const char *verb, const char *from, const double *valu
     if (value) snprintf(val, sizeof val, ",\"value\":%.6g", *value);
     printf("@@FEV {\"verb\":\"%s\",\"from\":\"%s\"%s}\n", verb, from, val);
     fflush(stdout);
-    if (!value) {
-        verb_report(verb, from);
-        return;
-    }
-    if (s_event_cb) s_event_cb(&(lumilang_event_t) { .kind = LUMILANG_EVENT_VALUE, .verb = verb, .from = from, .value = *value });
+    if (!value) verb_report(verb, from);
+    else if (s_event_cb) s_event_cb(&(lumilang_event_t) { .kind = LUMILANG_EVENT_VALUE, .verb = verb, .from = from, .value = *value });
+#if PANEL_PYTHON
+    if (s_python_hook && !s_python_emitting && verb[0]) s_python_hook(PYTHON_VERB, verb);   /* its writes redraw inside this event, as a tap's `set` does */
+#endif
 }
 
 static const char *node_id(lv_obj_t *obj)

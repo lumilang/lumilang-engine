@@ -396,6 +396,9 @@ static void forget_document(void)
     lumip_anims_stop();
     trig_forget();
     drag_stop();
+#if PANEL_PYTHON
+    if (s_python_hook) s_python_hook(PYTHON_STOP, NULL);
+#endif
     local_clear();
     luminode_free(s_doc_owned);
     luminode_free(s_state_owned);
@@ -1704,6 +1707,10 @@ static lumilang_err_t render_parsed(parsed_t *p, lumilang_report_t *report)
     /* Local state is the document's: another document starts without it. */
     if (!s_doc_owned || s_doc_fingerprint != p->doc_fingerprint) {
         drag_stop();
+#if PANEL_PYTHON
+        if (s_python_hook) s_python_hook(PYTHON_STOP, NULL);
+        s_python_pending = true;
+#endif
         local_clear();
         shared_set(lumiv_get(parsed_doc(p), LUMIK_SHARED));
     }
@@ -1718,6 +1725,9 @@ static lumilang_err_t render_parsed(parsed_t *p, lumilang_report_t *report)
 
     adopt_screen(scr, p, report);
     zone_install();
+#if PANEL_PYTHON
+    if (s_python_hook) s_python_hook(PYTHON_START, NULL);
+#endif
     return LUMILANG_OK;
 }
 
@@ -2076,5 +2086,12 @@ lumilang_screen_t lumilang_screen(void)
 
 const char *lumilang_capabilities(void)
 {
+#if PANEL_PYTHON
+    if (lumilang_python_ready()) return LUMILANG_CAPS_PANEL_PYTHON;   /* @req PLG-102 */
+#endif
     return LUMILANG_CAPS;
 }
+
+#if PANEL_PYTHON
+#include "lumilang_python.inc"
+#endif

@@ -495,6 +495,13 @@ static bool shared_pending(void);
 static bool global_of(lumiv_t decl, const char *name, unsigned len, lumiv_t *out);
 static bool global_is(lumiv_t decl, const char *name, unsigned len);
 static void global_before_build(lumiv_t decl, uint64_t fp, bool screen);
+#if PANEL_PYTHON
+/* The document's `script` (lumilang_python.inc), passed in by lumilang_python_up(); NULL until then. @req PLG-102 */
+typedef enum { PYTHON_STOP, PYTHON_START, PYTHON_VERB } python_event_t;
+static void (*s_python_hook)(python_event_t event, const char *verb);
+static bool s_python_emitting;   /* a script's own emit: never dispatched back to it */
+static bool s_python_pending;    /* a new document is going up: its script starts once it is adopted */
+#endif
 /* Defined in lumilang_set.inc. @req UI-57 */
 static void on_set(lv_event_t *e);
 static bool set_report(lv_obj_t *obj, lv_event_code_t code, const char *verb);

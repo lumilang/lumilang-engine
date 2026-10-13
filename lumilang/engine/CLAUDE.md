@@ -36,7 +36,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 | 1 | value | `lumilang_expr.inc` `lumilang_expr_num.inc` `lumilang_expr_pool.inc` `lumilang_scope.inc` `lumilang_document.inc` `lumilang_prop.inc` `lumilang_layout.inc` `lumilang_local.inc` `lumilang_global.inc` |
 | 2 | raster | `lumilang_flow.inc` `lumilang_route.inc` `lumilang_dial.inc` `lumilang_line_expr.inc` `lumilang_poly_raster.inc` `lumilang_cache.inc` `lumilang_line_frame.inc` `lumilang_line_draw.inc` `lumilang_icons.inc` |
 | 3 | look | `lumilang_style.inc` `lumilang_motion.inc` `lumilang_trigger.inc` `lumilang_look.inc` |
-| 4 | input | `lumilang_press.inc` `lumilang_action.inc` `lumilang_set.inc` `lumilang_hit.inc` `lumilang_zone.inc` `lumilang_drag.inc` |
+| 4 | input | `lumilang_press.inc` `lumilang_action.inc` `lumilang_set.inc` `lumilang_hit.inc` `lumilang_zone.inc` `lumilang_drag.inc` `lumilang_python.inc` |
 | 5 | build | `lumilang_build.inc` `lumilang_shapes.inc` `lumilang_scene3d.inc` `lumilang_ink.inc` `lumilang_image.inc` `lumilang_virt.inc` `lumilang_budget.inc` `lumilang_focus.inc` `lumilang_layer.inc` `lumilang_screen.inc` |
 | 6 | entry | `lumilang.c` |
 
@@ -114,6 +114,7 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 - `lumilang_zone.inc` — a widget's pressable area: `grab`, `zone.pad`, exclusions, the pad redirect; not the drag itself.
 - `lumilang_drag.inc` — the drag gesture: press, move, release, its ease and readout; not a grab area or local storage.
 - `lumilang_scene3d.inc` — a `shapes` group with a `camera`: its 3D items projected, culled, shaded, sorted, drawn and pressed on the panel, and the scene limits; not a 2D shape.
+- `lumilang_python.inc` — a document's `script` (PLG-102, only under PANEL_PYTHON): its start, stop, frame timer and the state it reads and writes; not the interpreter (`plugin/caps/cap_python`).
 - `lumilang_drag_math.h` — a drag's arithmetic, LVGL-free; not gesture state or a grab area.
 - `lumilang_zone_math.h` — a grab area's geometry, LVGL-free; not a drag's value.
 - `lumilang_hit_math.h` — a hit shape's integer arithmetic (convexity, point in a union), LVGL-free; not the document's syntax.

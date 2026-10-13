@@ -217,6 +217,13 @@ void lumilang_get_cache_policy(lumilang_cache_policy_t *policy);
 /* The features this build carries, as a JSON array of names ("[\"drag\",...]"), for an announce. @req DEV-18 */
 const char *lumilang_capabilities(void);
 
+#if PANEL_PYTHON
+/* A document's `script` (PLG-102): up() takes the python capability's heap and stack once, before the first
+ * announce; ready() says whether `python` is among lumilang_capabilities(). */
+bool lumilang_python_up(void);
+bool lumilang_python_ready(void);
+#endif
+
 /* The widget budget, and the device's own refusal to build past it. @req CAP-1
  *
  * `lumilangcheck` has counted a document's nodes against a manifest since CAP-1

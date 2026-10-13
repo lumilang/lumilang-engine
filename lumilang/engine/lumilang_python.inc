@@ -1,0 +1,129 @@
+#pragma once
+/* A document's top-level `script`, run by the python capability: started once its document is up,
+ * stopped when another replaces it; its writes are a tap's `set`, its verbs a tap's emits. Experimental.
+ * A part of lumilang.c. @req PLG-102 @lumilang-cap python if PANEL_PYTHON */
+#ifndef LUMILANG_AMALGAMATION
+#error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
+#endif
+
+#include "cap_python.h"
+
+static lv_timer_t *s_python_timer;
+
+/* A top-level key as the script reads it: the device's own value first, then the server's. */
+/* @cost O(keys) per get; keys = local keys (<= LUMILANG_LOCAL_MAX) and the state's top-level names */
+static bool python_get(const char *key, cap_python_value_t *out)
+{
+    unsigned key_length = (unsigned) strlen(key);
+    lumiv_t value = local_get(key, key_length);
+    if (!lumiv_ok(value))
+        value = lumiv_get_name(s_state_owned ? lumiv_of(s_state_owned, luminode_root(s_state_owned)) : lumiv_none(), key, key_length);
+    memset(out, 0, sizeof *out);
+    if (lumiv_is_num(value)) {
+        out->kind = CAP_PYTHON_NUMBER;
+        out->number = lumiv_dbl(value);
+    } else if (lumiv_is_bool(value)) {
+        out->kind = CAP_PYTHON_TRUTH;
+        out->truth = lumiv_is_true(value);
+    } else if (lumiv_is_str(value) && luminode_str_copy(value.d, value.h, out->text, sizeof out->text) >= 0) {
+        out->kind = CAP_PYTHON_TEXT;
+    } else if (lumiv_ok(value)) {
+        out->kind = CAP_PYTHON_UNREADABLE;
+    }
+    return out->kind != CAP_PYTHON_NONE;
+}
+
+/* @cost O(local) per write; local <= LUMILANG_LOCAL_MAX, plus local_put's reparse */
+static bool python_set(const char *key, const char *literal)
+{
+    return s_doc_owned && local_put(key, (unsigned) strlen(key), literal, false);
+}
+
+/* @cost O(fp x names + groups x shapes x ptx x instr) per handler; as local_patch */
+static void python_redraw(void)
+{
+    local_repaint(false, false);
+}
+
+/* Upstream as a tap's emit, from "script"; never back into the script. */
+static void python_emit(const char *verb, const double *value)
+{
+    s_python_emitting = true;
+    lumiev_report(verb, "script", value);
+    s_python_emitting = false;
+}
+
+static uint32_t python_now(void)
+{
+    return lv_tick_get();
+}
+
+static const cap_python_host_t PYTHON_HOST = { python_get, python_set, python_redraw, python_emit, python_now };
+
+bool lumilang_python_ready(void)
+{
+    return cap_python_ready();
+}
+
+static void python_tick(lv_timer_t *timer)
+{
+    if (!cap_python_tick(lv_tick_get())) lv_timer_pause(timer);
+}
+
+/* The frame timer runs while the script does; its first tick pauses it when there is no every(). */
+static void python_arm(void)
+{
+    if (!cap_python_running()) return;
+    if (!s_python_timer) s_python_timer = lv_timer_create(python_tick, CAP_PYTHON_FRAME_MS, NULL);
+    lv_timer_resume(s_python_timer);
+}
+
+static void python_stop(void)
+{
+    cap_python_stop();
+    if (s_python_timer) lv_timer_pause(s_python_timer);
+}
+
+/* The new document's script, read out of its tree and decoded; nothing when it has none. */
+/* @cost O(len + members) per document; len = the script's bytes (<= CAP_PYTHON_SOURCE_MAX), members = the root's */
+static void python_start_pending(void)
+{
+    if (!s_python_pending) return;
+    s_python_pending = false;
+    lumiv_t script = lumiv_get_name(lumiv_of(s_doc_owned, luminode_root(s_doc_owned)), "script", 6);
+    if (!lumiv_ok(script)) return;
+    unsigned raw = 0;
+    if (!lumiv_is_str(script) || !lumiv_span(script, &raw)) {
+        LUMILOG(W, 121, "script: not a string, not run");
+        return;
+    }
+    if (!cap_python_ready()) {
+        LUMILOG(W, 122, "script: no python heap on this panel, not run");
+        return;
+    }
+    char *source = luminode_mem(NULL, (size_t) raw + 1, true);
+    int length = source ? luminode_str_copy(script.d, script.h, source, (size_t) raw + 1) : -1;
+    if (length < 0) LUMILOG(W, 123, "script: %u bytes found no memory to decode into, not run", raw);
+    else if (cap_python_start(source, (size_t) length)) python_arm();
+    free(source);
+}
+
+static void python_verb(const char *verb)
+{
+    if (cap_python_verb(verb)) python_arm();
+}
+
+/* @cost O(len + members) per document, as python_start_pending */
+static void python_event(python_event_t event, const char *verb)
+{
+    if (event == PYTHON_STOP) python_stop();
+    else if (event == PYTHON_START) python_start_pending();
+    else python_verb(verb);
+}
+
+/* Before the first announce; false leaves `python` out of it. */
+bool lumilang_python_up(void)
+{
+    s_python_hook = python_event;
+    return cap_python_up(&PYTHON_HOST);
+}

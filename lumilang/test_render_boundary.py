@@ -221,6 +221,7 @@ RENDERER = [
     "lumilang/engine/lumilang_press.inc",
     "lumilang/engine/lumilang_set.inc",
     "lumilang/engine/lumilang_drag.inc",
+    "lumilang/engine/lumilang_python.inc",
     "lumilang/engine/lumilang_hit.inc",
     "lumilang/engine/lumilang_hit_math.h",
     "lumilang/engine/lumilang_math.h",

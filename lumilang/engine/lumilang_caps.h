@@ -2,3 +2,4 @@
 #pragma once
 
 #define LUMILANG_CAPS "[\"drag\",\"drag_zones\",\"image\",\"mdi\",\"scene3d\",\"state_stamp\",\"swipe_set\",\"theme\",\"tint_state\",\"while\"]"
+#define LUMILANG_CAPS_PANEL_PYTHON "[\"drag\",\"drag_zones\",\"image\",\"mdi\",\"python\",\"scene3d\",\"state_stamp\",\"swipe_set\",\"theme\",\"tint_state\",\"while\"]"
