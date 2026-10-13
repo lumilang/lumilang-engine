@@ -217,6 +217,9 @@ this and see what it looks like".
   taps, drag values and `pressed` flags on local state beside a scroller
   holding a blind with a tap inside it, a slider, a tap tile and Home
   Assistant's cover tile; `panel/test/test_touch_arbitration.mjs` drives it.
+- `stepper-hold/` — a setpoint stepped by two 16 mm keys: a tap steps half a
+  degree, a hold runs (`on.repeat`, every 200 ms, at most 50 steps), clamped by
+  the `set`'s expression; only the Set key reports.
 - `text-entry/` — three `input` fields the panel's own keyboard types into:
   a network name bound to state, a password drawn as bullets and refused a
   `value`, a door code from the number pad that keeps its leading zero;

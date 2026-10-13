@@ -107,6 +107,43 @@ static void on_hold(lv_event_t *e)
     on_tap(e);
 }
 
+/* A held node's run (`on.repeat`, UI-108): LVGL's repeat let through every LUMILANG_REPEAT_MS, three times that on
+ * e-paper, at most LUMILANG_REPEAT_MAX steps a hold (the cap that bites is logged once); a release after a run is no
+ * tap. Registered before the node's tap and repeat listeners, so a stop here stops them. */
+#define LUMILANG_REPEAT_MS  200u
+#define LUMILANG_REPEAT_MAX 50u
+static struct {
+    uint32_t at;
+    uint8_t steps;
+} s_repeat;
+
+static void repeat_gate(lv_event_t *e)
+{
+    lv_event_code_t code = lv_event_get_code(e);
+    uint32_t now = lv_tick_get();
+    if (code == LV_EVENT_PRESSED) {
+        s_repeat.at = now;
+        s_repeat.steps = 0;
+        return;
+    }
+    if (code == LV_EVENT_CLICKED) {
+        if (s_repeat.steps) lv_event_stop_processing(e);   /* the run stepped already */
+        return;
+    }
+    lumilang_display_t display = lumilang_theme_cfg()->display;
+    uint32_t period = display == LUMILANG_DISPLAY_MONO || display == LUMILANG_DISPLAY_GREY ? 3 * LUMILANG_REPEAT_MS : LUMILANG_REPEAT_MS;
+    if (now - s_repeat.at >= period && s_repeat.steps < LUMILANG_REPEAT_MAX) {
+        s_repeat.at = now;
+        s_repeat.steps++;
+        return;
+    }
+    if (s_repeat.steps == LUMILANG_REPEAT_MAX) {
+        LUMILOG(W, 157, "repeat: a hold stopped after %u steps", (unsigned) LUMILANG_REPEAT_MAX);
+        s_repeat.steps++;
+    }
+    lv_event_stop_processing(e);
+}
+
 const char *lumilang_node_hold_verb(lv_obj_t *obj)
 {
     return event_user_data(obj, on_hold);

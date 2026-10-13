@@ -2115,6 +2115,13 @@ static void apply_actions(ctx_t *c, lv_obj_t *o, lumiv_t node)
     const char *tap = action_verb(c, o, lumiv_get(on, LUMIK_TAP));
     const char *hold = action_verb(c, o, lumiv_get(on, LUMIK_HOLD));
     const char *chg = action_verb(c, o, lumiv_get(on, LUMIK_CHANGE));
+    lumiv_t run = lumiv_get(on, LUMIK_REPEAT);
+    const char *repeat = action_verb(c, o, run);
+    if (lumiv_ok(run)) {   /* first: its gate stops what it holds back (repeat_gate, lumilang_action.inc) @req UI-108 */
+        lv_obj_add_event_cb(o, repeat_gate, LV_EVENT_PRESSED, NULL);
+        lv_obj_add_event_cb(o, repeat_gate, LV_EVENT_CLICKED, NULL);
+        lv_obj_add_event_cb(o, repeat_gate, LV_EVENT_LONG_PRESSED_REPEAT, NULL);
+    }
     if (tap || hold) {
         /* Including a bare row or box the document hung an action on. */
         lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
@@ -2125,8 +2132,10 @@ static void apply_actions(ctx_t *c, lv_obj_t *o, lumiv_t node)
     }
     apply_set(c, o, lumiv_get(on, LUMIK_TAP), LV_EVENT_CLICKED);
     apply_set(c, o, lumiv_get(on, LUMIK_HOLD), LV_EVENT_LONG_PRESSED);
+    apply_set(c, o, run, LV_EVENT_LONG_PRESSED_REPEAT);
     if (tap)  lv_obj_add_event_cb(o, on_tap, LV_EVENT_CLICKED, (void *) tap);
     if (hold) lv_obj_add_event_cb(o, on_hold, LV_EVENT_LONG_PRESSED, (void *) hold);
+    if (repeat) lv_obj_add_event_cb(o, on_hold, LV_EVENT_LONG_PRESSED_REPEAT, (void *) repeat);
     if (chg)  lv_obj_add_event_cb(o, on_change, LV_EVENT_VALUE_CHANGED, (void *) chg);
     if (chg && (lv_obj_check_type(o, &lv_slider_class) || lv_obj_check_type(o, &lv_arc_class)
                 || lv_obj_check_type(o, &lv_switch_class))) {

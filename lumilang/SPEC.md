@@ -1551,6 +1551,19 @@ step is not built (#887 gap 6).
 node with only `hold` is still a target. `drag`, `drag_end` and
 `drag_cancel` are a drag node's own (§6, Drag).
 
+`repeat` (`UI-108`) is a stepper's run: while the node is held past a long
+press, its action again every 200 ms (600 ms on e-paper), at most 50 times a
+hold - the cap that bites is logged. It needs an `on.tap` beside it (a short
+press steps once) and refuses `on.hold` (the hold would end the press); the
+release after a run is not a tap. The rate is the device's, never the
+document's, so a held key cannot flood the server.
+
+```json
+{ "type": "button", "id": "up", "text": "+",
+  "on": { "tap":    { "set": { "t": { "expr": "clamp(t + 0.5, 5, 30)" } } },
+          "repeat": { "set": { "t": { "expr": "clamp(t + 0.5, 5, 30)" } } } } }
+```
+
 A node with `on.tap` or `on.hold` takes a press a finger's width round it
 (`UI-64`): `"zone": {"pad": "2mm"}` grows its grab area that far beyond the
 drawn box on every side, past its parent's box too; by default a node drawn
