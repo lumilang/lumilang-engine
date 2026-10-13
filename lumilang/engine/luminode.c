@@ -39,6 +39,7 @@ const char *luminode_strerror(luminode_err_t e)
     case LUMINODE_E_TOO_BIG: return "over a documented limit (text or value count)";
     case LUMINODE_E_TOO_DEEP:return "nested deeper than LUMINODE_MAX_DEPTH";
     case LUMINODE_E_NOMEM:   return "out of memory";
+    case LUMINODE_E_DUPLICATE: return "a member name appears twice in one object";
     }
     return "?";
 }
@@ -204,11 +205,15 @@ static int held_in_node(int vkey, const char *p, unsigned len, unsigned *type, u
 
 /* ------------------------------------------------------------ the builder */
 
-/* An open object or array. */
+/* An open object or array; an object's member names are members[base..]. */
 typedef struct {
-    uint16_t h, prev;
+    uint16_t h, prev, base;
     uint8_t  obj, vkey;
 } frame_t;
+
+/* One member name of an open object, decoded: a known key's id with MEMBER_KNOWN, else its text's pool offset. */
+typedef uint32_t member_t;
+#define MEMBER_KNOWN 0x10000u
 
 typedef struct { uint16_t off, len; } slot_t;   /* len == 0xFFFF: empty */
 
@@ -231,6 +236,8 @@ struct luminode_stream {
     int            depth, root_seen, have_key, key_id, key_esc, cur_vkey;
     int            skip;                 /* a `_` member's value: 1 awaited, then 1 + its open containers */
     uint16_t       key_pool, key_len;
+    member_t      *members;              /* the names of every open object, innermost last */
+    unsigned       n_members, members_cap;
     frame_t        st[LUMINODE_MAX_DEPTH];
 };
 
@@ -484,7 +491,7 @@ static void on_container(luminode_stream_t *b, int obj)
     uint16_t h = value_begin(b);
     if (!h) return;
     luminode_set_mt(luminode_nd(b->doc, h), luminode_mt(luminode_nd(b->doc, h)) | (obj ? LUMIN_OBJECT : LUMIN_ARRAY));
-    b->st[b->depth++] = (frame_t) { h, 0, (uint8_t) obj, (uint8_t) b->cur_vkey };
+    b->st[b->depth++] = (frame_t) { h, 0, (uint16_t) b->n_members, (uint8_t) obj, (uint8_t) b->cur_vkey };
 }
 
 int (*luminode_fold)(const char *src, unsigned len, int32_t *iv);
@@ -620,11 +627,85 @@ static void fold_expr(luminode_stream_t *b, const frame_t *f)
     drop_chunks(b->doc);
 }
 
+/* ------------------------------------------------- a member name once */
+
+unsigned luminode_duplicates_refused;
+
+static int decode(const char *p, unsigned len, char *buf, size_t cap);
+
+static const char *member_text(const luminode_doc_t *d, const member_t *m)
+{
+    return *m & MEMBER_KNOWN ? lumilang_key_name((int) (*m & 0xFFFFu)) : luminode_pool_at(d, (uint16_t) *m);
+}
+
+static int member_order(const luminode_doc_t *d, const member_t *a, const member_t *b)
+{
+    if ((*a & MEMBER_KNOWN) && (*b & MEMBER_KNOWN)) return *a < *b ? -1 : *a > *b;
+    return strcmp(member_text(d, a), member_text(d, b));
+}
+
+static void member_sift(const luminode_doc_t *d, member_t *m, unsigned at, unsigned n)
+{
+    for (unsigned child; (child = 2u * at + 1u) < n; at = child) {
+        if (child + 1u < n && member_order(d, &m[child], &m[child + 1u]) < 0) child++;
+        if (member_order(d, &m[at], &m[child]) >= 0) return;
+        member_t t = m[at];
+        m[at] = m[child];
+        m[child] = t;
+    }
+}
+
+/* Whether no two of `n` names are equal: heapsorted, O(n log n) compares however the names are chosen. */
+/* @cost O(n log n) per object; n = its members */
+static bool members_unique(const luminode_doc_t *d, member_t *m, unsigned n)
+{
+    for (unsigned at = n / 2u; at-- > 0;) member_sift(d, m, at, n);
+    for (unsigned end = n; end-- > 1;) {
+        member_t t = m[0];
+        m[0] = m[end];
+        m[end] = t;
+        member_sift(d, m, 0, end);
+    }
+    for (unsigned at = 1; at < n; at++)
+        if (!member_order(d, &m[at - 1u], &m[at])) return false;
+    return true;
+}
+
+/* The member name just read, decoded, among its object's: `"ty\u0070e"` is a second `type`. @req SEC-7 */
+static void member_add(luminode_stream_t *b, const char *p, unsigned n)
+{
+    char *text = NULL;
+    int id = b->key_id;
+    uint16_t off = b->key_pool;
+    if (b->key_esc) {
+        if (!(text = mem(b, NULL, n + 1u))) return;
+        int len = decode(p, n, text, n + 1u);
+        if (len < 0) { free(text); fail(b, LUMINODE_E_SYNTAX); return; }
+        p = text;
+        n = (unsigned) len;
+        if ((id = lumilang_key_id(p, n)) == LUMIK_UNKNOWN && !pool_ref(b, p, n, &off)) { free(text); return; }
+    }
+    member_t m = id != LUMIK_UNKNOWN ? MEMBER_KNOWN | (uint32_t) id : off;
+    free(text);
+    if (grow(b, &b->members, &b->members_cap, b->n_members + 1u, sizeof *b->members)) b->members[b->n_members++] = m;
+}
+
+/* An object's names checked as it closes, then let go. */
+static void members_close(luminode_stream_t *b, const frame_t *f)
+{
+    unsigned n = b->n_members - f->base;
+    b->n_members = f->base;
+    if (n < 2u || members_unique(b->doc, b->members + f->base, n)) return;
+    __atomic_add_fetch(&luminode_duplicates_refused, 1u, __ATOMIC_RELAXED);
+    fail(b, LUMINODE_E_DUPLICATE);
+}
+
 static void on_end(luminode_stream_t *b)
 {
     if (!b->depth || b->have_key) { fail(b, LUMINODE_E_SYNTAX); return; }
     b->depth--;
     const frame_t *f = &b->st[b->depth];
+    if (f->obj) members_close(b, f);
     if (f->prev) luminode_set_mt(luminode_nd(b->doc, f->prev), luminode_mt(luminode_nd(b->doc, f->prev)) | LUMINODE_F_LAST);
     luminode_nd(b->doc, f->h)->pl = (uint16_t) (b->doc->n - f->h);   /* its subtree: the next sibling is that far on */
     fold_expr(b, f);
@@ -643,6 +724,7 @@ static void on_key(luminode_stream_t *b, const char *p, unsigned n)
     b->key_esc = memchr(p, '\\', n) != NULL;
     b->key_len = (uint16_t) n;
     if (b->key_id == LUMIK_UNKNOWN && !pool_ref(b, p, n, &b->key_pool)) return;
+    member_add(b, p, n);
     b->have_key = 1;
 }
 
@@ -862,6 +944,7 @@ luminode_doc_t *luminode_stream_finish_at(luminode_stream_t *b, luminode_err_t *
     if (b->err) *at = b->err_at;
     free(b->slot);
     free(b->s);
+    free(b->members);
     free(b);
     if (*err) { luminode_free(d); return NULL; }
     trim(d);

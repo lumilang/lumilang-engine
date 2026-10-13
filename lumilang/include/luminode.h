@@ -205,7 +205,11 @@ typedef enum {
     LUMINODE_E_TOO_BIG,     /* over a documented limit */
     LUMINODE_E_TOO_DEEP,
     LUMINODE_E_NOMEM,
+    LUMINODE_E_DUPLICATE,   /* a member name twice in one object: readers would disagree on which one counts (SEC-7) */
 } luminode_err_t;
+
+/* Documents refused for a repeated member name since boot, each also a parse refusal its caller logs. @req SEC-7 */
+extern unsigned luminode_duplicates_refused;
 
 /* A document read in pieces, as they arrive - an MQTT message, a writer's
  * buffer - with no copy of the text held, so its length is not limited. Its

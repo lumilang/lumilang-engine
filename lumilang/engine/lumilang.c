@@ -2091,6 +2091,7 @@ lumilang_err_t lumilang_load_parsed_into_local(lv_obj_t *parent, luminode_doc_t 
 lumilang_guard_t lumilang_guard(void)
 {
     lumilang_guard_t guard = s_guard;
+    guard.duplicate_keys = __atomic_load_n(&luminode_duplicates_refused, __ATOMIC_RELAXED);
     guard.seeds_held = lumiexpr_seeds_held;
     return guard;
 }
