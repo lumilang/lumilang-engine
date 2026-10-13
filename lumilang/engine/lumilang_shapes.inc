@@ -1260,19 +1260,24 @@ static bool shared_edges_new(shared_edges_t *t, uint16_t **slot, uint32_t n)
 
 static bool fits16(lv_point_precise_t p) { return p.x >= INT16_MIN && p.x <= INT16_MAX && p.y >= INT16_MIN && p.y <= INT16_MAX; }
 
-/* The slot of edge p-q, ends ordered so both polygons find one key; EDGE_NONE past a full table or off any glass. */
+/* The slot of edge (ax, ay)-(bx, by), ends ordered so both polygons find one key; EDGE_NONE past a full table. */
 /* @cost O(1) per edge; bounded: open addressing, the table is sized to the edges */
-static uint16_t edge_slot(shared_edges_t *t, lv_point_precise_t p, lv_point_precise_t q)
+static uint16_t edge_slot_of(shared_edges_t *t, int16_t ax, int16_t ay, int16_t bx, int16_t by)
 {
-    if (!fits16(p) || !fits16(q)) return EDGE_NONE;
-    if (p.x > q.x || (p.x == q.x && p.y > q.y)) { lv_point_precise_t s = p; p = q; q = s; }
-    shared_edge_t k = { (int16_t) p.x, (int16_t) p.y, (int16_t) q.x, (int16_t) q.y, 0 };
+    shared_edge_t k = ax > bx || (ax == bx && ay > by) ? (shared_edge_t) { bx, by, ax, ay, 0 } : (shared_edge_t) { ax, ay, bx, by, 0 };
     for (uint32_t i = edge_hash(&k) % t->cap, n = 0; n < t->cap; i = i + 1 == t->cap ? 0 : i + 1, n++) {
         shared_edge_t *e = &t->e[i];
         if (e->last == EDGE_NONE) { *e = k; return (uint16_t) i; }
         if (e->ax == k.ax && e->ay == k.ay && e->bx == k.bx && e->by == k.by) return (uint16_t) i;
     }
     return EDGE_NONE;
+}
+
+/* edge_slot_of() for edge p-q; EDGE_NONE off any glass. */
+static uint16_t edge_slot(shared_edges_t *t, lv_point_precise_t p, lv_point_precise_t q)
+{
+    if (!fits16(p) || !fits16(q)) return EDGE_NONE;
+    return edge_slot_of(t, (int16_t) p.x, (int16_t) p.y, (int16_t) q.x, (int16_t) q.y);
 }
 
 /* Point `i` of `sh`'s polygon in the group's content box. */

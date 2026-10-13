@@ -456,6 +456,15 @@ static inline __attribute__((always_inline)) void rast_span(const rast_target_t 
     rast_span_slow(t, x, y, n, a);
 }
 
+#if !LV_USE_OS && !defined(LUMILANG_LVGL_MOCK)
+/* Whether a fill writes pixels of format `cf` itself: none of them has a palette. */
+static bool rast_format_direct(lv_color_format_t cf)
+{
+    return cf == LV_COLOR_FORMAT_RGB565 || cf == LV_COLOR_FORMAT_RGB565_SWAPPED || cf == LV_COLOR_FORMAT_RGB888
+           || cf == LV_COLOR_FORMAT_XRGB8888 || cf == LV_COLOR_FORMAT_ARGB8888 || cf == LV_COLOR_FORMAT_L8;
+}
+#endif
+
 /* The layer's own buffer under the target's clip, if every task drawn before is: without an OS (LV_USE_OS 0) a task
  * runs as it is added, but one waiting on a layer could still land after these pixels. */
 /* @cost O(tasks) per fill; tasks = draw tasks queued on the layer this band */
@@ -471,15 +480,16 @@ static bool rast_direct(lv_layer_t *layer, rast_target_t *t)
         bool done = k->state == LV_DRAW_TASK_STATE_FINISHED || k->state == LV_DRAW_TASK_STATE_FAILED;
         if (!done && line_area_clip(&a, &t->clip)) return false;
     }
-    if (!lv_draw_layer_alloc_buf(layer)) return false;
-    t->cf = layer->draw_buf->header.cf;
-    if (t->cf != LV_COLOR_FORMAT_RGB565 && t->cf != LV_COLOR_FORMAT_RGB565_SWAPPED && t->cf != LV_COLOR_FORMAT_RGB888
-        && t->cf != LV_COLOR_FORMAT_XRGB8888 && t->cf != LV_COLOR_FORMAT_ARGB8888 && t->cf != LV_COLOR_FORMAT_L8) return false;
-    t->stride = (int32_t) layer->draw_buf->header.stride;
-    t->base = lv_draw_layer_go_to_xy(layer, t->clip.x1 - layer->buf_area.x1, t->clip.y1 - layer->buf_area.y1);
-    t->c16 = lv_color_to_u16(t->color);
+    if (!layer->draw_buf && !lv_draw_layer_alloc_buf(layer)) return false;
+    const lv_draw_buf_t *draw_buffer = layer->draw_buf;
+    t->cf = draw_buffer->header.cf;
+    if (!rast_format_direct(t->cf)) return false;
+    t->stride = (int32_t) draw_buffer->header.stride;
     t->bpp = lv_color_format_get_size(t->cf);
-    return t->base != NULL;
+    t->c16 = lv_color_to_u16(t->color);
+    if (!draw_buffer->data) return false;   /* lv_draw_buf_goto_xy() without its checks: no palette to skip */
+    t->base = draw_buffer->data + (size_t) (t->clip.y1 - layer->buf_area.y1) * t->stride + (size_t) (t->clip.x1 - layer->buf_area.x1) * t->bpp;
+    return true;
 #endif
 }
 
@@ -495,8 +505,9 @@ static bool rast_target(lv_layer_t *layer, const lv_area_t *box, lv_color_t colo
     t->mask = mask;
     t->base = NULL;
     t->row565 = NULL;
-    t->whole = s_rast_whole || lumilang_theme_inks_only();   /* UI-102: a palette's inks are whole too */
-    t->cheap = s_rast_whole == RAST_CHEAP && !lumilang_theme_inks_only();
+    bool inks = lumilang_theme_inks_only();
+    t->whole = s_rast_whole || inks;   /* UI-102: a palette's inks are whole too */
+    t->cheap = s_rast_whole == RAST_CHEAP && !inks;
     if (!line_area_clip(&t->clip, &layer->_clip_area) || (mask && !line_area_clip(&t->clip, &mask->rect))) return false;
     if (!rast_direct(layer, t)) t->base = NULL;
     if (!t->base || mask) t->bpp = 0;
@@ -697,7 +708,7 @@ static void rast_edge_at(rast_row_t *r, rast_edge_t *k, int32_t y, int8_t in)
 }
 
 #ifdef __XTENSA__
-#define RAST_OWN_FRAME __attribute__((noinline))   /* inlined, rast_rows()' spills sat past l32i's 1 KB reach: 3 instructions a load */
+#define RAST_OWN_FRAME __attribute__((noinline))   /* inlined into rast_fill(), a row loop's spills sat past l32i's 1 KB reach: 3 instructions a load */
 #else
 #define RAST_OWN_FRAME
 #endif
@@ -767,54 +778,74 @@ static void rast_span_cheap(const rast_target_t *t, int32_t xl, int32_t xr, bool
 
 typedef struct { int32_t x, rem, dq, dr, dy, y0, y1; int8_t d; bool hard; } rast_whole_edge_t;
 
-/* `pt`'s edges stepped down the pixel centres from the clip's first row: x = p.x + floor(dx (yc - p.y) / dy). */
+/* `pt`'s edges that cross a row of the clip, in outline order, stepped down the pixel centres from its first row:
+ * x = p.x + floor(dx (yc - p.y) / dy); how many. */
 /* @cost O(pts) per fill; pts <= 32 */
-static RAST_OWN_FRAME void rast_whole_edges(const rast_target_t *t, const rast_pt_t *pt, uint8_t n, uint32_t snap, rast_whole_edge_t *e)
+static uint8_t rast_whole_edges(const rast_target_t *t, const rast_pt_t *pt, uint8_t n, uint32_t snap, rast_whole_edge_t *e)
 {
+    uint8_t live = 0;
     for (uint8_t i = 0; i < n; i++) {
         rast_pt_t p = pt[i], q = pt[(i + 1) % n];
-        e[i].hard = (snap >> i) & 1u;
-        e[i].d = p.y < q.y ? 1 : -1;
-        if (e[i].d < 0) { rast_pt_t s = p; p = q; q = s; }
-        e[i].y0 = rast_floordiv32(p.y - RAST_PX / 2 + RAST_PX - 1, RAST_PX);   /* the first centre at or below p */
-        e[i].y1 = rast_floordiv32(q.y - RAST_PX / 2 + RAST_PX - 1, RAST_PX);   /* the first centre at or below q: out */
-        e[i].y0 = LV_MAX(e[i].y0, t->clip.y1);
-        if (e[i].y0 >= e[i].y1 || e[i].y0 > t->clip.y2) continue;   /* no centre of it in this band */
-        e[i].dy = q.y - p.y;
-        int32_t dx32 = q.x - p.x, below = (e[i].y0 << RAST_FX) + RAST_PX / 2 - p.y;   /* 0 <= below < dy */
-        if (dx32 > -RAST_EDGE_32 && dx32 < RAST_EDGE_32 && e[i].dy < RAST_EDGE_32) {   /* no 64-bit divide on a board */
-            /* dx * below / dy as `rows` whole steps of dx * 256 / dy, then the rest: each product under 2^31 */
-            int32_t step32 = dx32 * RAST_PX, rows = below >> RAST_FX;
-            e[i].dq = rast_floordiv32(step32, e[i].dy);
-            e[i].dr = step32 - e[i].dq * e[i].dy;
-            int32_t rest = rows * e[i].dr + dx32 * (below & (RAST_PX - 1)), whole = rast_floordiv32(rest, e[i].dy);
-            e[i].x = p.x + rows * e[i].dq + whole;
-            e[i].rem = rest - whole * e[i].dy;
+        rast_whole_edge_t *edge = &e[live];
+        edge->hard = (snap >> i) & 1u;
+        edge->d = p.y < q.y ? 1 : -1;
+        if (edge->d < 0) { rast_pt_t s = p; p = q; q = s; }
+        int32_t first = rast_floordiv32(p.y - RAST_PX / 2 + RAST_PX - 1, RAST_PX);   /* the first centre at or below p */
+        edge->y1 = rast_floordiv32(q.y - RAST_PX / 2 + RAST_PX - 1, RAST_PX);   /* the first centre at or below q: out */
+        edge->y0 = LV_MAX(first, t->clip.y1);
+        if (edge->y0 >= edge->y1 || edge->y0 > t->clip.y2) continue;
+        live++;
+        int32_t dx = q.x - p.x;
+        edge->dy = q.y - p.y;
+        if (dx > -RAST_EDGE_32 && dx < RAST_EDGE_32 && edge->dy < RAST_EDGE_32) {   /* as rast_edge_stand(): no 64-bit divide */
+            int32_t lead = dx * ((first << RAST_FX) + RAST_PX / 2 - p.y), whole = rast_floordiv32(lead, edge->dy);
+            edge->dq = rast_floordiv32(dx * RAST_PX, edge->dy);
+            edge->dr = dx * RAST_PX - edge->dq * edge->dy;
+            int32_t rows = edge->y0 - first, rest = lead - whole * edge->dy + rows * edge->dr;
+            edge->x = p.x + whole + rows * edge->dq + rest / edge->dy;
+            edge->rem = rest % edge->dy;
             continue;
         }
-        int64_t dx = dx32, num = dx * below, step = dx * RAST_PX;
-        int64_t f = rast_floordiv(num, e[i].dy), fs = rast_floordiv(step, e[i].dy);
-        e[i].x = p.x + (int32_t) f;
-        e[i].rem = (int32_t) (num - f * e[i].dy);
-        e[i].dq = (int32_t) fs;
-        e[i].dr = (int32_t) (step - fs * e[i].dy);
+        int64_t num = (int64_t) dx * ((edge->y0 << RAST_FX) + RAST_PX / 2 - p.y), step = (int64_t) dx * RAST_PX;
+        int64_t f = rast_floordiv(num, edge->dy), fs = rast_floordiv(step, edge->dy);
+        edge->x = p.x + (int32_t) f;
+        edge->rem = (int32_t) (num - f * edge->dy);
+        edge->dq = (int32_t) fs;
+        edge->dr = (int32_t) (step - fs * edge->dy);
     }
+    return live;
+}
+
+/* The edges of `e` crossing row y into `act`, in their order; the next row where that changes. */
+/* @cost O(pts) per call; pts <= 32 */
+static int32_t rast_whole_active(const rast_whole_edge_t *e, uint8_t n, int32_t y, uint8_t *active, uint8_t *active_count)
+{
+    int32_t change = INT32_MAX;
+    *active_count = 0;
+    for (uint8_t edge_index = 0; edge_index < n; edge_index++) {
+        if (y < e[edge_index].y0) change = LV_MIN(change, e[edge_index].y0);
+        else if (y < e[edge_index].y1) {
+            active[(*active_count)++] = edge_index;
+            change = LV_MIN(change, e[edge_index].y1);
+        }
+    }
+    return change;
 }
 
 /* Row y's crossings at its pixel centres into `c`, sorted, each with its edge's direction; how many. */
 /* @cost O(pts^2) per row; pts <= 32, an insertion sort */
-static uint8_t rast_whole_row(rast_whole_edge_t *e, uint8_t n, int32_t y, rast_cross_t *c)
+static uint8_t rast_whole_row(rast_whole_edge_t *e, const uint8_t *active, uint8_t active_count, rast_cross_t *c)
 {
     uint8_t m = 0;
-    for (uint8_t i = 0; i < n; i++) {   /* top in, bottom out; in outline order, as the crossings sort stably */
-        if (y < e[i].y0 || y >= e[i].y1) continue;
-        int32_t x = e[i].x;
-        e[i].x += e[i].dq;
-        e[i].rem += e[i].dr;
-        if (e[i].rem >= e[i].dy) { e[i].x++; e[i].rem -= e[i].dy; }
+    for (uint8_t rank = 0; rank < active_count; rank++) {   /* top in, bottom out; in outline order, as the crossings sort stably */
+        rast_whole_edge_t *edge = &e[active[rank]];
+        int32_t x = edge->x;
+        edge->x += edge->dq;
+        edge->rem += edge->dr;
+        if (edge->rem >= edge->dy) { edge->x++; edge->rem -= edge->dy; }
         uint8_t k = m++;
         while (k > 0 && c[k - 1].x > x) { c[k] = c[k - 1]; k--; }
-        c[k] = (rast_cross_t) { x, e[i].d, e[i].hard };
+        c[k] = (rast_cross_t) { x, edge->d, edge->hard };
     }
     return m;
 }
@@ -822,19 +853,21 @@ static uint8_t rast_whole_row(rast_whole_edge_t *e, uint8_t n, int32_t y, rast_c
 /* @req UI-96. `pt` on a 1-bit panel: a pixel is ink when its centre is inside (nonzero winding). Ties: a centre on a
  * top or left edge is in, on a bottom or right edge out, so two polygons sharing an edge neither overlap nor gap. */
 /* @cost O(rows x pts^2) per draw; rows <= 40 per band, pts <= 32, insertion sort of a row's crossings */
-static void rast_fill_whole(rast_target_t *t, const rast_pt_t *pt, uint8_t n, uint32_t snap)
+static RAST_OWN_FRAME void rast_fill_whole(rast_target_t *t, const rast_pt_t *pt, uint8_t n, uint32_t snap)
 {
     rast_whole_edge_t e[RAST_MAX_POINTS];
-    rast_whole_edges(t, pt, n, snap, e);
+    uint8_t live = rast_whole_edges(t, pt, n, snap, e), active[RAST_MAX_POINTS], active_count = 0;
 #ifndef LUMILANG_LVGL_MOCK
     bool plain = rast_plain(t);
 #endif
     rast_cross_t c[RAST_MAX_POINTS];
+    int32_t change = INT32_MIN;   /* the row where the edges crossing a row next change */
     for (int32_t y = t->clip.y1; y <= t->clip.y2; y++) {
 #ifndef LUMILANG_LVGL_MOCK
         if (plain) rast_row_at(t, y);
 #endif
-        uint8_t m = rast_whole_row(e, n, y, c);
+        if (y >= change) change = rast_whole_active(e, live, y, active, &active_count);
+        uint8_t m = rast_whole_row(e, active, active_count, c);
         int32_t wind = 0;
         for (uint8_t i = 0; i + 1 < m; i++) {
             wind += c[i].d;
@@ -854,17 +887,21 @@ static void rast_fill_whole(rast_target_t *t, const rast_pt_t *pt, uint8_t n, ui
     t->row565 = NULL;
 }
 
-/* `pt`'s edges stood at row `row`, each with its kind and its run; how many (a level edge has none). */
+/* `pt`'s edges that cross rows [row, last], stood at row `row`, each with its kind and its run; how many (a level edge has none). */
 /* @cost O(pts) per fill; pts <= 32 */
-static uint8_t rast_edges(rast_row_t *r, rast_edge_t *e, const rast_pt_t *pt, uint8_t n, uint32_t snap, int8_t in, int32_t row)
+static uint8_t rast_edges(rast_row_t *r, rast_edge_t *e, const rast_pt_t *pt, uint8_t n, uint32_t snap, int8_t in, int32_t row,
+                          int32_t last)
 {
     uint8_t ne = 0;
-    for (uint8_t i = 0; i < n; i++)
-        if (rast_edge_init(&e[ne], pt[i], pt[(i + 1) % n], row)) {
+    for (uint8_t i = 0; i < n; i++) {
+        rast_pt_t a = pt[i], b = pt[(i + 1) % n];
+        if ((LV_MAX(a.y, b.y) + RAST_PX - 1) >> RAST_FX <= row || LV_MIN(a.y, b.y) >> RAST_FX > last) continue;   /* no row of the clip */
+        if (rast_edge_init(&e[ne], a, b, row)) {
             e[ne].kind = (snap >> i) & 1u ? RAST_SNAP : r->coarse ? RAST_COARSE : RAST_SOFT;
             e[ne].run = r->runs ? r->run[e[ne].d != in] : NULL;
             ne++;
         }
+    }
     return ne;
 }
 
@@ -897,7 +934,7 @@ static void rast_fill(lv_layer_t *layer, const rast_pt_t *pt, uint8_t n, lv_colo
     r.open = r.runs && t.clip.x1 == box.x1 && t.clip.x2 == box.x2;
     rast_edge_t e[RAST_MAX_POINTS];
     int8_t in = rast_inside_sign(pt, n);
-    uint8_t ne = rast_edges(&r, e, pt, n, snap, in, t.clip.y1);
+    uint8_t ne = rast_edges(&r, e, pt, n, snap, in, t.clip.y1, t.clip.y2);
     rast_rows(&r, &t, e, ne, in);
     if (!t.bpp) rast_pend_flush(&t);
 }

@@ -1362,7 +1362,7 @@ static void s3_snap_face(const s3_t *g, s3_face_t *f, shared_edges_t *t, uint16_
             continue;
         }
         const s3_pt_t *a = &g->sv[g->idx[f->i0 + i]], *b = &g->sv[g->idx[f->i0 + (i + 1) % f->n]];
-        uint16_t e = edge_slot(t, (lv_point_precise_t) { a->x, a->y }, (lv_point_precise_t) { b->x, b->y });
+        uint16_t e = edge_slot_of(t, a->x, a->y, b->x, b->y);   /* a projected point is an int16 already */
         if (e != EDGE_NONE) t->e[e].last = seq;
         slot[*used] = e;
     }
@@ -1873,6 +1873,14 @@ static void s3_draw_line(const s3_t *g, lv_layer_t *layer, const lv_area_t *cc, 
     line_flow_draw(ld, layer, &o);
 }
 
+/* An item's shown faces, when `in` this band. */
+/* @cost O(faces x pts x rows x w) per item; as s3_fill */
+static void s3_fill_faces(s3_t *g, lv_layer_t *layer, const lv_area_t *cc, const s3_item_t *it, bool in)
+{
+    for (uint8_t fi = 0; in && fi < it->nf; fi++)
+        if (g->face[it->f0 + fi].flags & S3F_VIS) s3_fill(g, layer, cc, it, &g->face[it->f0 + fi]);
+}
+
 /* @cost O(kids x faces x pts x rows x w) per item; as s3_fill */
 static void s3_draw_item(s3_t *g, lv_layer_t *layer, const lv_area_t *cc, uint16_t k)
 {
@@ -1888,6 +1896,10 @@ static void s3_draw_item(s3_t *g, lv_layer_t *layer, const lv_area_t *cc, uint16
         lv_area_t box = area_on_screen(&it->drawn, cc);
         if (in) shape_draw_box(layer, &g->bill[it->bill].paint, &box);
         for (uint16_t d = s3_next_kid(g, k, k, -1); d; d = s3_next_kid(g, k, d, -1)) s3_draw_item(g, layer, cc, d);
+        return;
+    }
+    if (!it->kids) {   /* no decals to place between its faces */
+        s3_fill_faces(g, layer, cc, it, in);
         return;
     }
     for (uint8_t fi = 0; fi < it->nf; fi++) {
