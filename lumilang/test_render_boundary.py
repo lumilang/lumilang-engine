@@ -362,6 +362,7 @@ DOUBLE = [
     "panel/test/test_panel_globals.c",  # UI-89: the injector on a fake clock, reading the faked tree
     "panel/test/test_lumilang_oom.c",  # DEV-24: test_lumilang_algo.c's class, a build refused for memory
     "panel/test/test_lumilang_stamp.c",  # PRO-7: the same fake-LVGL class, a tap and a patch on a shared key
+    "panel/test/test_ota_screen.c",  # OTA-14: the same fake-LVGL class, the notice read off the faked tree
     # start()/broke()/passed()/world()/by_id()/render()/rebuilt() - the
     # harness test_lumilang_dev3.c and test_lumilang_repeat.c share rather than
     # each carrying its own copy (copycheck/jscpd caught the duplicate).

@@ -119,6 +119,7 @@ static void parsed_free(parsed_t *p)
 }
 
 static luminode_doc_t *s_given_state;
+static bool s_unloaded;   /* lumilang_unload() until lumilang_resume(): OTA-14 */
 const char lumilang_state_tree[] = "";
 
 void lumilang_state_give(luminode_doc_t *state)
@@ -509,22 +510,29 @@ const char *lumilang_err_name(lumilang_err_t code)
     }
 }
 
+/* The ground with one centred, wrapping label: what a screen says with no document on it. */
+/* @cost O(1) per call; bounded: style_ground()'s one font lookup */
+static lv_obj_t *ground_label(lv_obj_t *screen)
+{
+    style_ground(screen);
+    lv_obj_t *label = lv_label_create(screen);
+    lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(label, LV_PCT(90));
+    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+    lv_obj_center(label);
+    return label;
+}
+
 /* The floor under DEV-9: the screen that was up is gone, its replacement was
  * refused, and the previous document would not go back up either. Two objects,
  * which is what an all-but-empty pool can still afford. What a technician reads
  * instead of a dead device. */
-static void reason_screen(lv_obj_t *scr, lumilang_err_t refused, lumilang_err_t restore)
+static void reason_screen(lv_obj_t *screen, lumilang_err_t refused, lumilang_err_t restore)
 {
-    lv_obj_clean(scr);
+    lv_obj_clean(screen);
     layers_clear();
-    style_ground(scr);
-    lv_obj_t *l = lv_label_create(scr);
-    lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(l, LV_PCT(90));
-    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-    lv_label_set_text_fmt(l, "Screen refused: %s\nPrevious screen not restored: %s",
+    lv_label_set_text_fmt(ground_label(screen), "Screen refused: %s\nPrevious screen not restored: %s",
                           lumilang_err_name(refused), lumilang_err_name(restore));
-    lv_obj_center(l);
 }
 
 /* Exactly as build() computes it. The range is the document's and does not
@@ -1634,6 +1642,7 @@ lumilang_err_t lumilang_load(const char *doc_json, const char *state_json,
         return LUMILANG_ERR_INVALID_ARG;
     }
     memset(report, 0, sizeof(*report));
+    if (s_unloaded) return LUMILANG_ERR_INVALID_STATE;
     /* A patch or a skip never reaches render_tree(), so the memo is cleared here. */
     when_memo_clear();
 
@@ -1673,6 +1682,10 @@ lumilang_err_t lumilang_load_parsed(luminode_doc_t *doc, uint64_t fp, size_t len
         return LUMILANG_ERR_INVALID_ARG;
     }
     memset(report, 0, sizeof(*report));
+    if (s_unloaded) {
+        luminode_free(doc);
+        return LUMILANG_ERR_INVALID_STATE;
+    }
     when_memo_clear();
     if (same_keys() && same_identity(fp, len) && patch_or_skip(state_json, report)) {
         luminode_free(doc);
@@ -1876,6 +1889,41 @@ bool lumilang_retheme(const uint32_t *from, const uint32_t *to, int n)
 }
 
 
+static bool s_hid_top;   /* lumilang_unload() hid the top layer, so lumilang_resume() shows it */
+
+/* @req OTA-14 */
+/* @cost O(icons + masks + evictables) per update; each as its own reclaim, images_drop_all and evictables_run */
+void lumilang_unload(void)
+{
+    lv_obj_t *old = lv_screen_active(), *screen = lv_obj_create(NULL);   /* within LUMILANG_POOL_RESERVE */
+    lv_screen_load(screen);
+    if (old) lv_obj_delete(old);   /* ours: on_screen_deleted() forgets the document */
+    if (s_tracked_scr) lv_obj_delete(s_tracked_scr);   /* ours, not up: nothing can show it again */
+    layers_clear();
+    lumilang_state_give(NULL);
+    if (s_icons->reclaim) s_icons->reclaim(SIZE_MAX);
+    images_drop_all();
+    evictables_run();
+    s_hid_top = !lv_obj_has_flag(lv_layer_top(), LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(lv_layer_top(), LV_OBJ_FLAG_HIDDEN);
+    ground_label(screen);   /* after the document's widgets went, so not between them in the pool */
+    s_unloaded = true;
+}
+
+void lumilang_unload_notice(const char *notice)
+{
+    lv_obj_t *label = s_unloaded ? lv_obj_get_child(lv_screen_active(), 0) : NULL;
+    if (label && strcmp(lv_label_get_text(label), notice)) lv_label_set_text(label, notice);
+}
+
+void lumilang_resume(void)
+{
+    s_unloaded = false;
+    if (s_hid_top) lv_obj_remove_flag(lv_layer_top(), LV_OBJ_FLAG_HIDDEN);
+    s_hid_top = false;
+}
+
+bool lumilang_unloaded(void) { return s_unloaded; }
 
 static void on_sheet_deleted(lv_event_t *e)
 {
@@ -1898,6 +1946,10 @@ lumilang_err_t lumilang_load_into(lv_obj_t *parent, const char *doc_json,
     if (!parent || !report) {
         return LUMILANG_ERR_INVALID_ARG;
     }
+    if (s_unloaded) {
+        memset(report, 0, sizeof(*report));
+        return LUMILANG_ERR_INVALID_STATE;
+    }
     uint64_t fp = 0;
     size_t len = 0;
     lumilang_err_t err;
@@ -1918,9 +1970,10 @@ lumilang_err_t lumilang_load_into(lv_obj_t *parent, const char *doc_json,
 lumilang_err_t lumilang_load_parsed_into(lv_obj_t *parent, luminode_doc_t *doc, uint64_t fp, size_t len,
                                 const char *state_json, lumilang_report_t *report)
 {
-    if (!parent || !report || !doc) {
+    if (!parent || !report || !doc || s_unloaded) {
+        if (report) memset(report, 0, sizeof(*report));
         luminode_free(doc);
-        return LUMILANG_ERR_INVALID_ARG;
+        return parent && report && doc ? LUMILANG_ERR_INVALID_STATE : LUMILANG_ERR_INVALID_ARG;
     }
     lv_obj_clean(parent);
     style_ground(parent);

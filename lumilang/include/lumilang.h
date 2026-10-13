@@ -285,6 +285,13 @@ int  lumilang_fit_nodes(void);
  * fixed bound is logged and dropped. */
 void lumilang_register_evictable(const char *name, void (*evict)(void));
 
+/* An update about to write (OTA-14): the screen and everything retained for documents go, one label (set by
+ * lumilang_unload_notice()) is the screen, the top layer hides, and every load is refused until lumilang_resume(). */
+void lumilang_unload(void);
+void lumilang_unload_notice(const char *notice);
+void lumilang_resume(void);
+bool lumilang_unloaded(void);
+
 
 /* Copy `in` into `out` as the body of a JSON string - `"` and `\` escaped, control characters as \u00XX -
  * truncating rather than overrunning: a state built from an SSID or a version must still parse. */

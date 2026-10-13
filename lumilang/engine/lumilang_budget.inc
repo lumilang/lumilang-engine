@@ -487,6 +487,12 @@ void lumilang_register_evictable(const char *name, void (*evict)(void))
     s_n_evictable++;
 }
 
+/* @cost O(evictables) per call; evictables <= LUMILANG_EVICTABLE_MAX (4) */
+static void evictables_run(void)
+{
+    for (int slot = 0; slot < s_n_evictable; slot++) s_evictable[slot].evict();
+}
+
 /* A build about to show `k`, a page, when an earlier sibling page on its KEY shows too (KEY absent or
  * not a number): the pages are not exclusive, so the document gets the verdict budget_check() gave it
  * charged every page, and short of that the build is refused whole and the previous screen goes back.
@@ -543,9 +549,7 @@ static lumilang_err_t budget_check(const parsed_t *p)
                       "refusing",
                  nodes, (unsigned) need, (unsigned) m.free_size,
                  s_n_evictable);
-        for (int i = 0; i < s_n_evictable; i++) {
-            s_evictable[i].evict();
-        }
+        evictables_run();
         lv_mem_monitor(&m);
         evicted = true;
     }

@@ -964,9 +964,19 @@ static void image_dropped(const lv_image_dsc_t *dsc)
     scaled_drop(dsc->data);
 }
 
+/* Every picture's pixels about to go: LVGL's cache, every kept mask and every scaled copy. */
+/* @cost O(masks + pictures) per call; as kept_drop and scaled_drop */
+static void images_drop_all(void)
+{
+    lv_image_cache_drop(NULL);
+    kept_drop(NULL);
+    scaled_drop(NULL);
+}
+
 size_t lumilang_cache_debug_bytes(void) { return s_cache_bytes; }
 #else
 static void image_dropped(const lv_image_dsc_t *dsc) { lv_image_cache_drop(dsc); }
+static void images_drop_all(void) { lv_image_cache_drop(NULL); }
 static void scaled_watch(lv_obj_t *object) { (void) object; }
 void lumilang_scaled_stats(lumilang_scaled_stats_t *stats) { memset(stats, 0, sizeof *stats); }
 static void scaled_drop(const void *data) { (void) data; }
