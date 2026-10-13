@@ -19,17 +19,21 @@ WRONG = ["/".join(p) + "/" for p in (("tools", "lumilang-lsp", "fixtures"), ("re
 OUTSIDE = ("*.lumi.json", ":!:lumilang/examples/", *(":!:" + w for w in WRONG))
 
 
-def main():
-    a = scope_parser(__doc__).parse_args()
-    run = chosen(a, example_dirs())
+def documents(args):
+    """The documents an --all / --changed choice `args` covers, paths relative to the repository."""
+    run = chosen(args, example_dirs())
     docs = [str(p.relative_to(ROOT)) for d in run for p in sorted(d.glob("*.lumi.json"))]
     others = subprocess.run(["git", "ls-files", "--", *OUTSIDE], capture_output=True, text=True, check=True, cwd=ROOT).stdout.split()
-    paths = moved(a.changed) if a.changed is not None and not a.all else []
-    if a.all or paths is None or shared_moved(paths):
+    paths = moved(args.changed) if args.changed is not None and not args.all else []
+    if args.all or paths is None or shared_moved(paths):
         docs += others
     else:
         docs += [f for f in others if f in paths]
-    print("\n".join(docs))
+    return docs
+
+
+def main():
+    print("\n".join(documents(scope_parser(__doc__).parse_args())))
 
 
 if __name__ == "__main__":

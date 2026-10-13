@@ -143,7 +143,7 @@ def shared_moved(paths):
 
 
 # Read by this check alone; a change to one runs the representative set.
-CHECK_FILES = ("lumilang/examples/representative.json", "lumilang/examples/doclist.py",
+CHECK_FILES = ("lumilang/examples/representative.json", "lumilang/examples/doclist.py", "lumilang/examples/check_docs.py",
                "lumilang/examples/check_examples.py", "lumilang/examples/lumilangcheck_server.mjs")
 
 
