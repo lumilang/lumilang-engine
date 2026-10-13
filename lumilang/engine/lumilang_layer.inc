@@ -170,6 +170,22 @@ static void build_layer(ctx_t *c, lumiv_t l, int32_t disp_w, int32_t disp_h)
     c->rep->layers++;
 }
 
+/* Back on a layer (UI-111): the topmost one shown goes as a tap on its scrim would - its `on.dismiss` reported - when
+ * its `dismiss` is `tap_outside`; false for any other, whose way out is the app's, and for none up. */
+/* @cost O(layers) per back; layers <= LUMILANG_MAX_LAYERS */
+static bool layers_back(void)
+{
+    for (int index = LUMILANG_MAX_LAYERS - 1; index >= 0; index--) {
+        lv_obj_t *hold = s_layer_objs[index];
+        if (!hold || lv_obj_has_flag(hold, LV_OBJ_FLAG_HIDDEN)) continue;
+        lv_obj_t *scrim = lv_obj_get_child_count(hold) ? lv_obj_get_child(hold, 0) : NULL;
+        if (!scrim || !event_dsc_of(scrim, on_tap)) return false;
+        lv_obj_send_event(scrim, LV_EVENT_CLICKED, NULL);
+        return true;
+    }
+    return false;
+}
+
 /* @req UI-8 */
 /* @cost O(nodes x (cls x keys + pts x count x instr)) per build; layers <= 4 (LUMILANG_MAX_LAYERS) */
 static void build_layers(ctx_t *c, lumiv_t doc, int32_t disp_w, int32_t disp_h)

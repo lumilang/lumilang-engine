@@ -2015,6 +2015,13 @@ and edge, so a root with no `background_color` sits straight on the scrim.
 traps nobody: the system gestures (§12) work over every layer, and a
 modal cannot stop `back` or `home`.
 
+**Back on a layer** (`UI-111`): system back - the gesture on a touch panel,
+the key on a key board - dismisses the topmost layer shown when its
+`dismiss` is `tap_outside`, exactly as a tap on its scrim would: `on.dismiss`
+is reported and the state hides it. A `button` or `none` layer is not back's
+to close; back goes on to the app, as it always could. An open keyboard
+(§7, Text entry) closes before any of this.
+
 The tree dump names `<id>`, `<id>.scrim` and `<id>.sheet`, so `uicheck`
 hit-tests overlays like anything else; an app target under a scrim is
 *blocked while the layer is up*, not a fault. `lumilangcheck` insists on the way
@@ -2071,7 +2078,7 @@ opener; act on a `slider` or `arc` is edit mode; the nav bar is one group and a
 keypad board forces `buttons`. Not yet built: scroller and carousel stops, a
 virtualised list realising its next row, `on.hold` alone as an act, `drag` nodes in
 edit mode, `focus_order`, `focus_group`, `autofocus` and `focusable` (the schema),
-dismissing a layer by back, the ring (UI-101).
+the ring (UI-101).
 
 A key is a **short** (under 600 ms, acts on release) or a **hold** (acts once at
 600 ms; the release does nothing). No double press, chord, repeat or second hold

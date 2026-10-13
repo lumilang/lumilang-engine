@@ -423,6 +423,7 @@ static void edit_key(lumilang_key_role_t r)
 
 /* BACK's first two rungs (edit mode, then a group); false leaves the rest to the system's back. */
 /* @cost O(depth) per key; depth <= LUMILANG_MAX_DEPTH */
+/* @cost O(layers) per back; as layers_back */
 bool lumilang_focus_back(void)
 {
     lv_obj_t *f = s_focus ? lv_group_get_focused(s_focus) : NULL;
@@ -437,7 +438,13 @@ bool lumilang_focus_back(void)
         lv_group_focus_obj(h);
         return true;
     }
-    return false;
+    return layers_back();   /* @req UI-111 */
+}
+
+/* @cost O(layers) per back; as layers_back */
+bool lumilang_back(void)
+{
+    return lumilang_keyboard_back() || layers_back();
 }
 
 /* The shown sheet nearest the top that holds a member, which confines the keys; the group walked, only while focus is in it. */

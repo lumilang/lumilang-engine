@@ -17,8 +17,12 @@ bool lumilang_swipe(const char *dir);
  * key to deliver (ENTER for act), or 0 when focus moved here or was under a sheet. */
 bool lumilang_focus_start(lv_indev_t *keypad, bool animate, bool can_back);
 uint32_t lumilang_focus_key(lumilang_key_role_t role);
-/* BACK's first rungs: leave slider edit mode (restoring the value), then a focus group. False: the system's back. */
+/* BACK's first rungs: the keyboard, slider edit mode (restoring the value), a focus group, then the topmost layer
+ * shown when its `dismiss` is `tap_outside`. False: the system's back. */
 bool lumilang_focus_back(void);
+/* A touch panel's back gesture, first: the keyboard closes, else the topmost tap_outside layer is dismissed as a tap
+ * on its scrim. False: the app's back. @req UI-111 */
+bool lumilang_back(void);
 /* A slider or arc being edited goes back to its value; the panel calls this as it goes off. */
 void lumilang_focus_cancel_edit(void);
 /* The focus ring shown (a key) or hidden (a touch); whether it also hides after ten idle seconds (a touch screen
