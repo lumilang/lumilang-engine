@@ -1,11 +1,3 @@
 # UBSan suppressions for lumilang/fuzz (UBSAN_OPTIONS=suppressions=...). Each line is a finding already filed in
 # research/lumilang-hardening-2026-10/B-fuzz.md, held here only so it does not stop every input. Remove a line
 # with its fix.
-#
-# B-F01: `p + n` on a null array with n == 0 (an empty table's loop bound), on ordinary documents.
-pointer-overflow:lumip_drop
-pointer-overflow:ease_find
-pointer-overflow:lumip_check
-# B-F02: `-1 << n` floors in the rasteriser's fixed point; the fuzz build turns shift-base off altogether, the
-# gcc regression build (test_regress.py) holds it here by function.
-shift-base:rast_edge_row_in

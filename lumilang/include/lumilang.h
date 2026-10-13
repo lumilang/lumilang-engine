@@ -170,6 +170,11 @@ lumilang_err_t lumilang_load_local(const char *doc_json, const char *state_json,
 lumilang_err_t lumilang_load_into_local(lv_obj_t *parent, const char *doc_json, const char *state_json,
                                   lumilang_report_t *report);
 
+/* What the renderer refused or held of a document since boot, each also logged. */
+typedef struct {
+    unsigned percent_of_content;   /* a `%` size of a parent sized by its content, resolved parent first (SEC-22) */
+} lumilang_guard_t;
+lumilang_guard_t lumilang_guard(void);
 
 /* A new state for the document on the glass, with no document text: the
  * renderer patches against the parsed tree it retained from the last

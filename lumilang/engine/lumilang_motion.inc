@@ -7,8 +7,10 @@
 
 static ease_slot_t *ease_find(uint16_t binding, int32_t inst)
 {
-    for (ease_slot_t *s = s_ease; s < s_ease + s_n_ease; s++)
+    for (int slot = 0; slot < s_n_ease; slot++) {   /* indexed: s_ease is NULL while none is held */
+        ease_slot_t *s = &s_ease[slot];
         if (s->binding == binding && (s->inst & ~EASE_NAME) == (uint16_t) inst) return s;
+    }
     return NULL;
 }
 
@@ -244,7 +246,8 @@ static void anim_retarget(lumip_entry_t *e, int32_t v)
  * Every gate under `t` goes too; its widgets are the caller's. */
 static void lumip_drop(lumip_entry_t *t, int n)
 {
-    for (lumip_entry_t *e = t; e < t + n; e++) {
+    for (int at = 0; at < n; at++) {   /* indexed: `t` is NULL when there are none */
+        lumip_entry_t *e = &t[at];
         lv_anim_delete(e, anim_exec_cb);
         s_lumip_live--;
         if (!lumip_gated(e)) continue;

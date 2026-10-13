@@ -1367,6 +1367,7 @@ static void at_carrier(lv_event_t *e) { (void) e; }
 static void w_carrier(lv_event_t *e) { (void) e; }
 static void h_carrier(lv_event_t *e) { (void) e; }
 static void floor_carrier(lv_event_t *e) { (void) e; }   /* a bound `%` stretched into a hugging parent: axis 1 w / 2 h, plus 4 while floored */
+static void wrap_carrier(lv_event_t *e) { (void) e; }   /* on a wrapping flex parent: a `%` in it is its own content */
 
 /* A packed `at` as its offset from the centre of a `w` x `h` content box. */
 static void at_offset(uintptr_t pos, int32_t w, int32_t h, int32_t *dx, int32_t *dy)
@@ -1412,6 +1413,38 @@ static int32_t size_px(size_val_t s, int32_t base)
     return s.pct ? LV_MAX(0, s.px + (int32_t) lround((double) s.pct100 * base / 10000.0)) : s.px;
 }
 
+/* Layout resolution order (SPEC.md): a box that hugs is measured without its `%` children (its shares, written or
+ * bound), fixed, and each share gets its part in pixels, so LVGL never gets a size that asks for itself (B-F03: an
+ * assert and a restart; bound ones grew without end). 100% across a flow is floor_axis()'s; in a wrapping row a `%` is
+ * content (B-F03b). The
+ * pass runs after a build and after a patch that moved a share, never from a resize. @req SEC-22 */
+static void pct_box_carrier(lv_event_t *e) { (void) e; }   /* axis 1 w / 2 h holds shares, 4 / 8 hugs it, 32 / 64 its main; 16 moved */
+
+/* A `%` that asks `box` for a part of itself: 100% does only along a flow's main axis (`main`) - across it, it is
+ * floor_axis()'s stretch, and LVGL leaves a box with no flow out of its own measure (B-F03c: a line 100% wide in a
+ * hugging row). In a wrapping box a `%` is content (percent_of_hug()). */
+static bool share_of(size_val_t s, lv_obj_t *box, bool main)
+{
+    bool whole = s.px == 0 && s.pct100 == 10000;
+    return s.pct && (!whole || main) && !event_dsc_of(box, wrap_carrier);
+}
+
+/* `o`'s size on one axis, as carried, when it is a share of `box`. */
+static bool share_in(lv_obj_t *o, lv_obj_t *box, bool w, size_val_t *s)
+{
+    lv_event_dsc_t *d = event_dsc_of(o, w ? w_carrier : h_carrier);
+    if (!d) return false;
+    *s = carried_size(d);
+    uintptr_t m = (uintptr_t) event_user_data(box, pct_box_carrier);
+    return share_of(*s, box, m & (w ? 32u : 64u));
+}
+
+/* Whether `box` resolves its shares on that axis itself. */
+static bool percent_box_of(lv_obj_t *box, bool w)
+{
+    return box && ((uintptr_t) event_user_data(box, pct_box_carrier) & (w ? 1u : 2u));
+}
+
 static void size_place(lv_obj_t *o, size_val_t s, bool w, int *moved)
 {
     int32_t px = s.px;
@@ -1424,14 +1457,22 @@ static void size_place(lv_obj_t *o, size_val_t s, bool w, int *moved)
     if (moved) (*moved)++;
 }
 
+static void size_place_px(lv_obj_t *o, int32_t px, bool w)
+{
+    if ((w ? lv_obj_get_style_width(o, LV_PART_MAIN) : lv_obj_get_style_height(o, LV_PART_MAIN)) == px) return;
+    if (w) lv_obj_set_width(o, px);
+    else lv_obj_set_height(o, px);
+}
+
 /* `o`'s `at` and `%` sizes against its box as it is now. */
 static void box_child_placed(lv_obj_t *o, lv_obj_t *box)
 {
     lv_event_dsc_t *d = event_dsc_of(o, at_carrier);
     if (d) at_place(o, box, (uintptr_t) lv_event_dsc_get_user_data(d));
-    if ((d = event_dsc_of(o, w_carrier)))
+    size_val_t s;
+    if ((d = event_dsc_of(o, w_carrier)) && !(percent_box_of(box, true) && share_in(o, box, true, &s)))
         size_place(o, carried_size(d), true, NULL);
-    if ((d = event_dsc_of(o, h_carrier)))
+    if ((d = event_dsc_of(o, h_carrier)) && !(percent_box_of(box, false) && share_in(o, box, false, &s)))
         size_place(o, carried_size(d), false, NULL);
 }
 
@@ -1458,6 +1499,172 @@ static void carrier_put(lv_obj_t *o, lv_event_cb_t cb, uintptr_t v)
     lv_obj_t *box = lv_obj_get_parent(o);
     if (box && !event_dsc_of(box, box_resized))
         lv_obj_add_event_cb(box, box_resized, LV_EVENT_SIZE_CHANGED, NULL);
+}
+
+static int s_n_percent;        /* shares made by this build, for its log line */
+static bool s_percent_open;    /* render_tree()'s build, until percent_resolve() or a refusal closes it */
+static bool s_percent_moved;   /* a patch moved a share: some box is marked 16 */
+
+static void percent_open(bool open)
+{
+    s_percent_open = open;
+    s_n_percent = 0;
+}
+
+static void percent_flags(lv_obj_t *box, uintptr_t was, uintptr_t now)
+{
+    if (now == was) return;
+    if (was) lv_obj_remove_event_cb(box, pct_box_carrier);
+    lv_obj_add_event_cb(box, pct_box_carrier, LV_EVENT_DELETE, (void *) now);
+}
+
+/* `box` resolves its shares on one axis from now on; the first mark says whether it hugs that axis. */
+static void percent_mark(lv_obj_t *box, bool w, bool main)
+{
+    uintptr_t was = (uintptr_t) event_user_data(box, pct_box_carrier), axis = w ? 1u : 2u;
+    int32_t side = w ? lv_obj_get_style_width(box, LV_PART_MAIN) : lv_obj_get_style_height(box, LV_PART_MAIN);
+    if (!(was & axis))
+        percent_flags(box, was, was | axis | (side == LV_SIZE_CONTENT ? axis << 2 : 0) | (main ? axis << 5 : 0));
+}
+
+/* `box`'s visible shares hidden, the first 512 (`ours` marks them, to be shown again); how many shares it has. */
+/* @cost O(children) per box */
+static unsigned percent_hide(lv_obj_t *box, bool w, uint8_t ours[64])
+{
+    unsigned shares = 0;
+    size_val_t s;
+    for (uint32_t k = 0; k < lv_obj_get_child_count(box); k++) {
+        lv_obj_t *o = lv_obj_get_child(box, (int32_t) k);
+        if (!share_in(o, box, w, &s)) continue;
+        shares++;
+        if (k >= 512 || lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) continue;   /* hidden by the document: left so */
+        ours[k >> 3] |= (uint8_t) (1u << (k & 7));
+        lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+    }
+    return shares;
+}
+
+/* `box` on one axis: when it hugs, measured without its shares (they and their gaps count as nothing) and fixed at
+ * that size; then every `%` child its part of it in pixels. With no share left it hugs again. */
+/* @cost O(children + 2 layouts) per box */
+static void percent_box(lv_obj_t *box, bool w, bool hugs)
+{
+    uint8_t ours[64] = { 0 };
+    if (hugs) {
+        if (w) lv_obj_set_width(box, LV_SIZE_CONTENT);
+        else lv_obj_set_height(box, LV_SIZE_CONTENT);
+        if (percent_hide(box, w, ours)) {
+            lv_obj_update_layout(box);   /* its screen: a layer's is the top layer */
+            if (w) lv_obj_set_width(box, lv_obj_get_width(box));
+            else lv_obj_set_height(box, lv_obj_get_height(box));
+            for (uint32_t k = 0; k < 512 && k < lv_obj_get_child_count(box); k++)
+                if (ours[k >> 3] & (1u << (k & 7))) lv_obj_remove_flag(lv_obj_get_child(box, (int32_t) k), LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+    lv_obj_update_layout(box);
+    int32_t base = w ? lv_obj_get_content_width(box) : lv_obj_get_content_height(box);
+    if (base < 0 || LV_COORD_IS_SPEC(base)) base = 0;
+    for (uint32_t k = 0; k < lv_obj_get_child_count(box); k++) {
+        lv_obj_t *o = lv_obj_get_child(box, (int32_t) k);
+        lv_event_dsc_t *d = event_dsc_of(o, w ? w_carrier : h_carrier);
+        if (d) size_place_px(o, size_px(carried_size(d), base), w);
+    }
+}
+
+/* Phase one: every box that hugs an axis it has shares on, its children's first - a box is measured with its
+ * descendants settled. A moved mark is cleared here. */
+/* @cost O(nodes) per walk, + 2 layouts a hugging box */
+static void percent_measure(lv_obj_t *o)
+{
+    for (uint32_t k = 0; k < lv_obj_get_child_count(o); k++) percent_measure(lv_obj_get_child(o, (int32_t) k));
+    uintptr_t m = (uintptr_t) event_user_data(o, pct_box_carrier);
+    if (m & 16u) percent_flags(o, m, m & ~(uintptr_t) 16u);
+    if ((m & 5u) == 5u) percent_box(o, true, true);
+    if ((m & 10u) == 10u) percent_box(o, false, true);
+}
+
+/* Phase two: every resolving box, its parent's first, its shares placed against the size it has now. */
+/* @cost O(nodes) per walk, + 1 layout a resolving box */
+static void percent_place(lv_obj_t *o)
+{
+    uintptr_t m = (uintptr_t) event_user_data(o, pct_box_carrier);
+    if (m & 1u) percent_box(o, true, false);
+    if (m & 2u) percent_box(o, false, false);
+    for (uint32_t k = 0; k < lv_obj_get_child_count(o); k++) percent_place(lv_obj_get_child(o, (int32_t) k));
+}
+
+/* @cost O(nodes) per pass, + 3 layouts a resolving box; resolving boxes <= the shares a document has */
+static void percent_pass(lv_obj_t *root)
+{
+    percent_measure(root);
+    percent_place(root);
+}
+
+/* After a build: every share it made, placed. */
+/* @cost O(nodes) per build with a share, as percent_pass */
+static void percent_resolve(lv_obj_t *parent, bool layers)
+{
+    if (s_n_percent) {
+        percent_pass(parent);
+        if (layers) percent_pass(lv_layer_top());
+        LUMILOG(I, 128, "%d %% size(s) resolved against parents sized by their content", s_n_percent);
+    }
+    percent_open(false);
+}
+
+/* After a patch that moved a share: the screen's boxes resolved again. */
+/* @cost O(nodes) per patch that moved a share, as percent_pass */
+static void percent_settle(void)
+{
+    if (!s_percent_moved) return;
+    s_percent_moved = false;
+    percent_pass(lv_screen_active());
+    percent_pass(lv_layer_top());
+}
+
+/* A share of `box` moved: placed by the next percent_settle(). */
+static void percent_dirty(lv_obj_t *box)
+{
+    uintptr_t m = (uintptr_t) event_user_data(box, pct_box_carrier);
+    percent_flags(box, m, m | 16u);
+    s_percent_moved = true;
+}
+
+/* A `%` size, written or bound, of a parent that hugs it on this axis (`hugs`): a share, 0 until the pass places it,
+ * the parent marked and the share counted; in a wrapping parent, whose lines it would otherwise size (B-F03b), its own
+ * content. Any other size comes back as it went in. */
+/* `v` as a size that asks for a part of its parent, written (lv_pct()) or as `o` carries it bound; false when neither. */
+static bool percent_asked(lv_obj_t *o, int32_t v, bool w, size_val_t *s)
+{
+    lv_event_dsc_t *d = event_dsc_of(o, w ? w_carrier : h_carrier);   /* a bound `%`, as resolve_size() left it */
+    int32_t plain = v & ~LV_COORD_TYPE_SPEC;
+    if (LV_COORD_IS_SPEC(v) && plain <= 2000 && v != LV_SIZE_CONTENT)
+        *s = (size_val_t) { 0, to_i16((plain > 1000 ? 1000 - plain : plain) * 100), true };
+    else if (d) *s = carried_size(d);
+    else return false;
+    return true;
+}
+
+static int32_t percent_of_hug(lv_obj_t *o, int32_t v, bool hugs, bool w, bool main)
+{
+    lv_obj_t *box = lv_obj_get_parent(o);
+    lv_event_cb_t carrier = w ? w_carrier : h_carrier;
+    bool bound = event_dsc_of(o, carrier) != NULL;
+    size_val_t s;
+    if (!hugs || !box || !percent_asked(o, v, w, &s)) return v;
+    if (event_dsc_of(box, wrap_carrier)) {
+        lv_obj_remove_event_cb(o, carrier);   /* size_set() keeps it content */
+        s_guard.percent_of_content++;
+        return LV_SIZE_CONTENT;
+    }
+    if (bound) percent_mark(box, w, main);   /* a bound one may become a share at a patch */
+    if (!share_of(s, box, main)) return v;
+    if (!bound) carrier_put(o, carrier, size_pack(s));
+    percent_mark(box, w, main);
+    s_guard.percent_of_content++;
+    s_n_percent++;
+    if (!s_percent_open) percent_dirty(box);   /* a subtree built in a patch (a gate, a list row): its settle places it */
+    return 0;
 }
 
 /* The EXPR arm, compiled once and read twice - with 100% as 0 px and as
@@ -1525,10 +1732,17 @@ static void floor_bound(lv_obj_t *o, bool w, size_val_t s)
 static void size_set(lv_obj_t *o, size_val_t s, bool w, int *moved)
 {
     lv_event_cb_t carrier = w ? w_carrier : h_carrier;
+    lv_obj_t *box = lv_obj_get_parent(o);
+    if (s.pct && box && event_dsc_of(box, wrap_carrier)) return;   /* its own content, as percent_of_hug() set it */
     if (s.pct) carrier_put(o, carrier, size_pack(s));
     else lv_obj_remove_event_cb(o, carrier);
     floor_bound(o, w, s);
-    size_place(o, s, w, moved);
+    if (!percent_box_of(box, w)) {
+        size_place(o, s, w, moved);
+        return;
+    }
+    percent_dirty(box);   /* placed with its siblings, its box resolved first */
+    if (moved) (*moved)++;
 }
 
 /* `width`/`height` may be a binding (SPEC.md section 6), resolved once here
@@ -2063,6 +2277,7 @@ static void apply_layout(ctx_t *c, lv_obj_t *o, lumiv_t node, const node_kind_t 
         /* LVGL SPLITS THE CROSS AXIS IN TWO - within the track and the track
          * itself - and one `align` drives both, with different fallbacks. */
         bool wraps = lumiv_is_true(P(c, node, LUMIK_WRAP));
+        if (wraps && !event_dsc_of(o, wrap_carrier)) lv_obj_add_event_cb(o, wrap_carrier, LV_EVENT_DELETE, NULL);
         lv_obj_set_flex_flow(o, k->flow == FLOW_ROW
             ? (wraps ? LV_FLEX_FLOW_ROW_WRAP : LV_FLEX_FLOW_ROW)
             : (wraps ? LV_FLEX_FLOW_COLUMN_WRAP : LV_FLEX_FLOW_COLUMN));
@@ -2181,6 +2396,8 @@ static void apply_size(ctx_t *c, lv_obj_t *o, lumiv_t node, int t, const node_ki
     int32_t h = resolve_size(c, o, hv, false, h_fill && (h_is_main || fill_is_cell), hd);
     kind_size_default(t, wv, hv, &w, &h);
     if (t == LUMIVV_IMAGE) image_build(c, o, node, wv, hv, &w, &h);
+    w = percent_of_hug(o, w, c->hug_w, true, w_is_main);
+    h = percent_of_hug(o, h, c->hug_h, false, h_is_main);
     lv_obj_set_size(o, w, h);
     if (is_shape(t)) build_line_shape(c, o, node, t == LUMIVV_POLYGON);
 

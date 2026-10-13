@@ -106,12 +106,12 @@ static inline __attribute__((always_inline)) void rast_edge_row_in(rast_row_t *r
     int32_t x0 = LV_MIN(xt, xb), x1 = LV_MAX(xt, xb), tot = d * (RAST_ONE / RAST_PX) * h;
     int32_t c0 = x0 >> RAST_FX, c1 = (x1 + RAST_PX - 1) >> RAST_FX;   /* floor, ceil */
     if (c1 <= c0 + 1) {
-        int32_t xmf = ((xt + xb) >> 1) - (c0 << RAST_FX), v = d * (RAST_PX - xmf) * h;
+        int32_t xmf = ((xt + xb) >> 1) - c0 * RAST_PX, v = d * (RAST_PX - xmf) * h;
         rast_put_in(r, c0, v, run);
         rast_put_in(r, c0 + 1, tot - v, run);
         return;
     }
-    int32_t w = x1 - x0, x0f = x0 - (c0 << RAST_FX), x1f = x1 - ((c1 - 1) << RAST_FX);
+    int32_t w = x1 - x0, x0f = x0 - c0 * RAST_PX, x1f = x1 - (c1 - 1) * RAST_PX;   /* a product: c0 may be negative */
     /* in RAST_ONE units: a0 = (1 - x0f)^2 / 2w and am = x1f^2 / 2w, the corners; s a whole cell's share */
     int32_t a0 = ((RAST_ONE / 2 / RAST_PX) * (RAST_PX - x0f) * (RAST_PX - x0f) / w) * h >> RAST_FX;
     int32_t am = ((RAST_ONE / 2 / RAST_PX) * x1f * x1f / w) * h >> RAST_FX;
@@ -136,12 +136,12 @@ static void rast_edge_row_open(rast_row_t *r, int32_t xt, int32_t xb, int32_t d,
     int32_t x0 = LV_MIN(xt, xb), x1 = LV_MAX(xt, xb), tot = d * (RAST_ONE / RAST_PX) * h;
     int32_t c0 = x0 >> RAST_FX, c1 = (x1 + RAST_PX - 1) >> RAST_FX, j0 = c0 - r->lo + 1, *a = r->acc + j0, m;
     if (c1 <= c0 + 1) {
-        int32_t v = d * (RAST_PX - (((xt + xb) >> 1) - (c0 << RAST_FX))) * h;
+        int32_t v = d * (RAST_PX - (((xt + xb) >> 1) - c0 * RAST_PX)) * h;
         a[0] += v;
         a[1] += tot - v;
         m = 1;
     } else {
-        int32_t w = x1 - x0, x0f = x0 - (c0 << RAST_FX), x1f = x1 - ((c1 - 1) << RAST_FX);
+        int32_t w = x1 - x0, x0f = x0 - c0 * RAST_PX, x1f = x1 - (c1 - 1) * RAST_PX;   /* a product: c0 may be negative */
         int32_t a0 = ((RAST_ONE / 2 / RAST_PX) * (RAST_PX - x0f) * (RAST_PX - x0f) / w) * h >> RAST_FX;
         int32_t am = ((RAST_ONE / 2 / RAST_PX) * x1f * x1f / w) * h >> RAST_FX;
         m = c1 - c0;

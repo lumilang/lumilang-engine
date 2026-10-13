@@ -324,6 +324,7 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
         return fit;
     }
     if (record) trig_begin(p->doc_fingerprint);
+    percent_open(true);
     unsigned mark = s_mem_refused;
 
     global_before_build(lumis_globals(p->scopes), p->doc_fingerprint, record);
@@ -365,6 +366,7 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
          * @req DEV-9 */
         batch_end();
         look_stop();
+        percent_open(false);   /* their widgets go with the refusal */
         return refused;
     }
     if (with_layers) {
@@ -380,6 +382,7 @@ static lumilang_err_t render_tree(lv_obj_t *parent, const parsed_t *p,
         report->ignored_props++;
     }
     batch_end();
+    percent_resolve(parent, with_layers);   /* before any layout LVGL runs on its own: no size it is given asks for itself */
     /* Every held look on at once off the committed styles, so a dump or still frame straight after shows it - a sheet's too. @req UI-66 */
     look_first_frames(lv_tick_get());
     look_stop();
@@ -946,6 +949,7 @@ static void ease_exec_cb(void *var, int32_t p)
     uint8_t was = s_ease_mode;
     s_ease_mode = EASE_FRAME;
     ease_feed(s, s_fp, s_lumip_scope, s_n_fp, &c, &moved);
+    percent_settle();   /* an eased share, placed with its box (SEC-22) */
     s_ease_mode = was;
 }
 
@@ -1008,9 +1012,10 @@ static int lumip_check(lumip_entry_t *t, const uint16_t *scope, int n, ctx_t *c)
 {
     lumip_walk_t was = lumip_walk(t, scope);
     int r = LUMIPC_OK;
-    for (lumip_entry_t *e = t; r == LUMIPC_OK && e < t + n; e++)
-        if (e->kind == LUMIP_COND && !lumip_gated(e) && !entry_holds_keyed(e, c)) r = LUMIPC_FLIP;
-    for (lumip_entry_t *e = t; r == LUMIPC_OK && e < t + n; e++) {
+    for (int at = 0; r == LUMIPC_OK && at < n; at++)   /* indexed: `t` is NULL when there are none */
+        if (t[at].kind == LUMIP_COND && !lumip_gated(&t[at]) && !entry_holds_keyed(&t[at], c)) r = LUMIPC_FLIP;
+    for (int at = 0; r == LUMIPC_OK && at < n; at++) {
+        lumip_entry_t *e = &t[at];
         if (!lumip_gated(e)) {
             if (e->kind != LUMIP_COND && !entry_holds_keyed(e, c)) r = LUMIPC_REBUILD;
             continue;
@@ -1337,6 +1342,7 @@ static bool fast_patch(luminode_doc_t *state, int *moved, bool flips)
            && lumip_patch(s_fp, s_lumip_scope, s_n_fp, &c, moved, false)
            && (!s_n_dirty || lumip_patch(s_fp, s_lumip_scope, s_n_fp, &c, moved, true));
     luminode_names_release();   /* the state's name index lives for a pass */
+    percent_settle();   /* the shares it moved, placed with their boxes resolved first (SEC-22) */
     return ok;
 }
 
@@ -2081,6 +2087,11 @@ lumilang_err_t lumilang_load_parsed_into_local(lv_obj_t *parent, luminode_doc_t 
     return result;
 }
 
+
+lumilang_guard_t lumilang_guard(void)
+{
+    return s_guard;
+}
 
 /* A split document grown or shrunk (lumilazy.h): the same identity, so the panel's local state stays; `state_json`
  * is the server state up, given back (lumilang_state_up()). @req FMT-15 */

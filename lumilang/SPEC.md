@@ -285,6 +285,20 @@ centred in their track, the track at the start.
 
 That row is correct at any width.
 
+### Layout resolution order
+
+A `%` asks for a share of its parent; a parent that hugs asks its children.
+When both happen on one axis the parent is resolved first: it is measured
+without its `%` children (they and their gaps count as nothing), that size is
+fixed, and then each `%` child takes its share of it. Nothing flows back, so
+a layout can never ask for itself. Two `"50%"` boxes alone in a hugging
+`col` are 0 px high; beside a 100 px sibling they are 50 px each (and
+overflow the col, which stays 100 px). A bound `%` (`{"expr": "60%"}`) is
+such a share too, at every value a patch gives it. In a wrapping row or col
+that hugs, a `%` child - `"fill"` across its lines among them - is its own
+content instead: its lines are what the parent is measured by. lumilangcheck warns on a `%` child of a hugging
+parent; the panel resolves it this way and counts it (`SEC-22`).
+
 ## 4. Size classes
 
 For a round 240×240 that needs a genuinely different arrangement from a wide
