@@ -1068,6 +1068,42 @@ static int s3_box_order(const s3_item_t *a, const s3_item_t *b, const int32_t v[
     return best;
 }
 
+/* Item `k`'s and its decals' screen points projected on the normal of edge (start, end): their least and greatest. */
+/* @cost O(kids x pts) per call; kids <= 64, pts <= 32 */
+static void s3_span(const s3_t *g, uint16_t k, s3_pt_t start, s3_pt_t end, int64_t *least, int64_t *greatest)
+{
+    *least = INT64_MAX;
+    *greatest = INT64_MIN;
+    for (uint16_t part = k; part <= k + g->item[k].kids; part++)
+        for (uint16_t point = g->item[part].v0; point < g->item[part].v0 + g->item[part].nv; point++) {
+            int64_t offset = (int64_t) (end.y - start.y) * (g->sv[point].x - start.x)
+                           - (int64_t) (end.x - start.x) * (g->sv[point].y - start.y);
+            *least = LV_MIN(*least, offset);
+            *greatest = LV_MAX(*greatest, offset);
+        }
+}
+
+/* Whether faces `a` and `b` cover no pixel in common though their screen boxes may: an edge of either is a line on
+ * screen with all of one on its one side and all of the other beyond it. Any edge that separates is proof, so a
+ * concave face or a decal does no harm. */
+/* @cost O(pts x kids x pts) per pair; pts <= 16, kids <= 64 */
+static bool s3_faces_apart(const s3_t *g, const s3_item_t *a, const s3_item_t *b)
+{
+    if (a->kind != S3_FACE || b->kind != S3_FACE || !a->nf || !b->nf) return false;
+    for (int side = 0; side < 2; side++) {
+        const s3_face_t *face = &g->face[(side ? b : a)->f0];
+        for (uint8_t edge = 0; edge < face->n; edge++) {
+            s3_pt_t start = g->sv[g->idx[face->i0 + edge]], end = g->sv[g->idx[face->i0 + (edge + 1) % face->n]];
+            if (start.x == end.x && start.y == end.y) continue;
+            int64_t a_least, a_greatest, b_least, b_greatest;
+            s3_span(g, (uint16_t) (a - g->item), start, end, &a_least, &a_greatest);
+            s3_span(g, (uint16_t) (b - g->item), start, end, &b_least, &b_greatest);
+            if (a_greatest < b_least || b_greatest < a_least) return true;
+        }
+    }
+    return false;
+}
+
 /* 1 when `a` draws before `b`, -1 after, 0 undecided: two faces in one axis-aligned plane by document order, else a
  * plane between their world boxes, square to the axis the viewer (`v`, toward the camera) looks along most steeply,
  * the one on the viewer's side drawn last; else a face's own plane with the other wholly on one side of it.
@@ -1247,11 +1283,27 @@ static S3_ONCE uint16_t s3_take_deep(s3_t *g, uint16_t a, uint16_t b, const int3
     return count;
 }
 
+/* Whether item `it` (screen box `here`) must follow one of the `count` items at `moving` in `ord`; `meeting`: only
+ * one whose pixels it may share. */
+/* @cost O(S3_RUN x pts^2) per call; S3_RUN movers; bounded: s3_sep per mover, and s3_faces_apart (pts <= 16,
+ * kids <= 64) only when meeting */
+static bool s3_follows_one(const s3_t *g, const uint16_t *moving, uint16_t count, const s3_item_t *it, lv_area_t here,
+                           const int32_t v[3], bool meeting)
+{
+    for (uint16_t index = 0; index < count; index++) {
+        const s3_item_t *mover = &g->item[g->ord[moving[index]]];
+        lv_area_t box = s3_screen_of(g, g->ord[moving[index]]);
+        if (line_area_clip(&box, &here) && s3_sep(g, mover, it, v) == 1 && !(meeting && s3_faces_apart(g, mover, it))) return true;
+    }
+    return false;
+}
+
 /* Item `k` into run [a, b) of `ord` (which grows by one) right after the last item a plane says it must follow; the
  * items it must precede that stand earlier move after it, with every item between that must follow one of them, in
  * order: unless one of those must precede `k`, or more than S3_RUN would move. Whether it was placed. Windows order
  * near items only, so a long wall's predecessors and successors (frames far along it) can stand in either order. */
-/* @cost O(run x S3_RUN) per item; run <= 4096; bounded: s3_sep where screen boxes overlap */
+/* @cost O(run x S3_RUN x pts^2) per item; run <= 4096, pts <= 16; bounded: s3_sep where screen boxes overlap, and
+ * s3_faces_apart only for an item that must precede `k` */
 static S3_ONCE bool s3_lift_deep(s3_t *g, uint16_t a, uint16_t b, uint16_t k, uint16_t slot, const int32_t v[3])
 {
     const lv_area_t own = s3_screen_of(g, k);
@@ -1260,13 +1312,12 @@ static S3_ONCE bool s3_lift_deep(s3_t *g, uint16_t a, uint16_t b, uint16_t k, ui
         const s3_item_t *it = &g->item[g->ord[position]];
         lv_area_t here = s3_screen_of(g, g->ord[position]), overlap = own;
         int toward = line_area_clip(&overlap, &here) ? s3_sep(g, it, &g->item[k], v) : 0;
-        bool follows = toward == -1;   /* `k` must precede it */
-        for (uint16_t index = 0; index < count && !follows; index++) {
-            lv_area_t mover = s3_screen_of(g, g->ord[moving[index]]);
-            follows = line_area_clip(&mover, &here) && s3_sep(g, &g->item[g->ord[moving[index]]], it, v) == 1;
-        }
+        bool follows = toward == -1 || s3_follows_one(g, moving, count, it, here, v, false);   /* `k` must precede it */
         if (!follows) continue;
-        if (toward == 1 || count == S3_RUN) return false;   /* it must also precede `k`, or too many move */
+        /* It must also precede `k`: a cycle, unless it follows only faces no view ray meets with it (a lid on a roof
+         * slope and the gable under the roof's end, ordered by a plane between their boxes). Then it stays. */
+        if (toward == 1 && !s3_follows_one(g, moving, count, it, here, v, true)) continue;
+        if (toward == 1 || count == S3_RUN) return false;   /* or too many move */
         moving[count++] = position;
     }
     for (uint16_t index = 0; index < count; index++) moved[index] = g->ord[moving[index]];
