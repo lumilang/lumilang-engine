@@ -136,18 +136,55 @@ static luminode_doc_t *given_state(void)
     return st;
 }
 
+/* What one state may hold of the heap luminode_mem() draws on (internal RAM on a board without PSRAM), as text and as its
+ * parsed tree. Over it a push is refused whole, counted and logged, and the screen up keeps its own. @req SEC-22 */
+#ifndef LUMILANG_STATE_MAX_BYTES
+#define LUMILANG_STATE_MAX_BYTES 32768u
+#endif
+
+static size_t state_tree_bytes(const luminode_doc_t *st)
+{
+    return st ? (size_t) st->node_chunks * LUMINODE_NODE_CHUNK * sizeof(luminode_t) + (size_t) st->pool_chunks * LUMINODE_POOL_CHUNK
+              : 0;
+}
+
+/* The bytes the state `state_json` names, as text or as the tree given; nothing taken. */
+/* @cost O(len) per state */
+static size_t state_bytes(const char *state_json)
+{
+    if (state_json == lumilang_state_tree) return state_tree_bytes(s_given_state);
+    return state_json ? strlen(state_json) : 0;
+}
+
+/* Whether a state of `bytes` is refused; one that is, counted and logged. */
+static bool state_refused(size_t bytes)
+{
+    if (bytes <= LUMILANG_STATE_MAX_BYTES) return false;
+    s_guard.states_refused++;
+    LUMILOG(E, 130, "refusing a state of %u B: one may hold %u B; the screen keeps its own (%u refused)", (unsigned) bytes,
+         (unsigned) LUMILANG_STATE_MAX_BYTES, s_guard.states_refused);
+    return true;
+}
+
 /* A state that will not parse is an ABSENT state, decided in exactly one
  * place because lumilang_load() and lumilang_patch() lean on that; one
  * refused for memory sets *nomem, and no screen is built without it. @req DEV-24 */
+/* @cost O(len) per state; as luminode_parse */
 static luminode_doc_t *parse_state(const char *state_json, bool *nomem)
 {
-    *nomem = false;
+    *nomem = state_refused(state_bytes(state_json));   /* refused as one that does not fit: the screen up stays */
+    if (*nomem && state_json == lumilang_state_tree) lumilang_state_give(NULL);
+    if (*nomem) return NULL;
     if (state_json == lumilang_state_tree) return given_state();
     if (!state_json) return NULL;
     luminode_err_t serr = LUMINODE_OK;
     luminode_doc_t *st = luminode_parse(state_json, strlen(state_json), &serr);
     if (!st) LUMILOG(W, 4, "state not read: %s", luminode_strerror(serr));
-    *nomem = serr == LUMINODE_E_NOMEM;
+    *nomem = serr == LUMINODE_E_NOMEM || state_refused(state_tree_bytes(st));
+    if (st && *nomem) {
+        luminode_free(st);
+        st = NULL;
+    }
     return st;
 }
 
@@ -1512,12 +1549,30 @@ static void settle_patched(void)
  * tree again, keeping every widget's `user_data` id valid. An identical state is
  * a skip even for an unpatchable document: a rebuild drops a press in flight.
  * True when `report` is answered. @req DEV-3 */
+/* The state a patch reads, or false with nothing taken when it is over LUMILANG_STATE_MAX_BYTES: parse_state() refuses
+ * it then, once. */
+/* @cost O(len) per state; as luminode_parse */
+static bool patch_state_read(const char *state_json, luminode_doc_t **out)
+{
+    bool given = state_json == lumilang_state_tree;
+    *out = NULL;
+    if (state_bytes(state_json) > LUMILANG_STATE_MAX_BYTES) return false;
+    luminode_doc_t *st = given ? given_state() : state_json ? luminode_parse(state_json, strlen(state_json), NULL) : NULL;
+    if (state_tree_bytes(st) <= LUMILANG_STATE_MAX_BYTES) {
+        *out = st;
+        return true;
+    }
+    if (given) lumilang_state_give(st);
+    else luminode_free(st);
+    return false;
+}
+
 /* @cost O(fp x names + groups x shapes x ptx x instr) per patch; as lumip_patch */
 static bool patch_screen(const char *state_json, lumilang_report_t *report)
 {
     bool given = state_json == lumilang_state_tree;
-    luminode_doc_t *st = given ? given_state()
-                    : state_json ? luminode_parse(state_json, strlen(state_json), NULL) : NULL;
+    luminode_doc_t *st;
+    if (!patch_state_read(state_json, &st)) return false;
     int moved = 0;
     if (st && s_state_owned && same_state(st, s_state_owned) && !shared_pending()) {
         luminode_free(st);
