@@ -281,8 +281,9 @@ static void line_draw_free(line_draw_t *ld)
     free(ld);
 }
 
-/* @cost O(ptx) per delete; ptx <= 64 */
+/* @cost O(ptx + backdrops) per delete; ptx <= 64 */
 static void line_draw_delete_cb(lv_event_t *e)
 {
+    bd_end(lv_event_get_current_target_obj(e), true);   /* a flow's copy names this line: it goes with it */
     line_draw_free(lv_event_get_user_data(e));
 }

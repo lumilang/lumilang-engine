@@ -1470,7 +1470,7 @@ static bool size_expr_eval(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, 
     const lumiexpr_t *x = expr_compiled(c, v, &e);
     bool ok = x != NULL;
     if (!c->in_repeat) lumis_counted(c->scopes, lumiv_scope(v), &i, &total);   /* read in a copy: its own numbers, UI-58 */
-    expr_binding_lookup_t lc = { c, v.s, false, NULL };
+    expr_binding_lookup_t lc = { c, v.s, false, x == &e ? NULL : x };   /* a kept compile memoises its names */
     if (ok) {
         out->pct = lumiexpr_has_pct(x);
         s_lumiexpr_pct_full = 0.0;

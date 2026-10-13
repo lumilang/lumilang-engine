@@ -28,8 +28,8 @@ typedef struct {
     size_t doc_len;
 } parsed_t;
 
-/* The document being built and its table, until adopted: a group laid out before then reads through it. */
-static const luminode_doc_t *s_doc_building;
+/* The document being built (s_doc_building, lumilang_internal.h) and its table, until adopted: a group laid out before
+ * then reads through it. */
 static const lumilang_scopes_t *s_scopes_building;
 
 /* A verb bound from an each item points into the state, so the state lives as

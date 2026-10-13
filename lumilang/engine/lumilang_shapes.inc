@@ -25,7 +25,7 @@ typedef struct {
     uint16_t node, rbind;       /* the template, and its repeat's `binding` */
     uint8_t i, total;
     bool hidden, vis;
-    uint8_t box_dyn, paint_dyn, pts_dyn;   /* what each part reads: READ_STATE | READ_TICK */
+    uint8_t box_dyn, paint_dyn, pts_dyn;   /* what each part reads: READ_STATE | READ_TICK, the box's with BOX_STILL */
     uint8_t rep;                /* 1 + its entry in g->rep, which carries an outer repeat's index (0: none) */
     lv_area_t box, drawn;       /* in the group's content box; `drawn` what it paints, when `vis` */
     shape_paint_t paint;
@@ -43,11 +43,12 @@ typedef struct {
     uint8_t i;
     union {
         struct { uint16_t pts; uint8_t width, opa; uint8_t n; lv_color_t color, fill; uint8_t rep; float rot; } l;   /* packed `points` */
-        struct { int16_t border_w, radius; lv_color_t bg, border; lv_opa_t bg_opa, border_opa, opa; uint8_t rep; } b;
+        struct { int16_t border_w, radius; lv_color_t bg, border; lv_opa_t bg_opa, border_opa, opa; uint8_t rep, still; } b;
     };
 } shape_st_t;
 _Static_assert(sizeof(void *) != 4 || sizeof(shape_st_t) == 28, "shape_st_t is 28 B on a 32-bit target");
 enum { ST_CLOSED = 1, ST_STROKE = 2, ST_HIDDEN = 4, ST_BOX = 8 };
+#define BOX_STILL 4u   /* in box_dyn: only `hidden` reads; `at`, `width` and `height` read nothing, so the box holds */
 
 static uint8_t st_rep(const shape_st_t *t) { return t->flags & ST_BOX ? t->b.rep : t->l.rep; }
 
@@ -90,6 +91,8 @@ struct shapes_s {
     shape_t *dyn;
     shapes_key_t *key;                /* what its shapes read, once a shape reads state */
     uint8_t *km;                      /* per shape (ord order) the keys it read: SHAPES_KEY_*; none while one key is read */
+    uint8_t *name_mask;               /* after km in its block, per shape the `binding` names it read, a bit each; NULL
+                                       * unless the group names two or more */
     cache_px_t *cache;                /* `cache`: shapes [0, pre) over the one colour under the group, in PSRAM (#1660) */
     uint16_t n_st, n_dyn, cap_st, cap_dyn, pre;
     uint8_t n_key;
@@ -102,6 +105,9 @@ struct shapes_s {
 typedef struct shapes_s shapes_t;
 
 static uint8_t s_tr_bits;   /* what the shape being read read, SHAPES_KEY_* */
+static uint8_t s_names_read;  /* which of its group's `binding` names it read, a bit each (0xFF: unknown) */
+
+static uint8_t bind_bit(uint8_t index) { return index < 8 ? (uint8_t) (1u << index) : 0xFFu; }
 static lumiv_t s_tr_state;
 
 /* @cost O(binds) per lookup; binds <= 8 (the schema's shapes binding maxProperties) */
@@ -110,7 +116,10 @@ LUMILANG_HOT static bool shapes_bind_lookup(const shapes_t *g, const char *name,
     for (uint8_t k = 0; k < g->n_bind; k++) {
         if (g->bind[k].len == len && !memcmp(g->bind[k].name, name, len)) {
             *v = g->bind[k].v;
-            if (s_tr_g == g) s_tr_bits |= SHAPES_KEY_BIND;
+            if (s_tr_g == g) {
+                s_tr_bits |= SHAPES_KEY_BIND;
+                s_names_read |= bind_bit(k);
+            }
             return true;
         }
     }
@@ -378,7 +387,8 @@ LUMILANG_HOT static shape_t *shape_load(const shapes_t *g, uint16_t k, shape_t *
     const shape_st_t *t = &g->st[g->ord[k]];
     uint8_t rep = st_rep(t);
     *one = (shape_t) { .node = t->node, .hidden = t->flags & ST_HIDDEN, .box = { t->x1, t->y1, t->x2, t->y2 },
-                       .box_dyn = t->reads & 3u, .paint_dyn = t->reads >> 2, .i = t->i,
+                       .box_dyn = (uint8_t) ((t->reads & 3u) | (t->flags & ST_BOX && t->b.still ? BOX_STILL : 0u)),
+                       .paint_dyn = t->reads >> 2, .i = t->i,
                        .total = rep ? g->rep[rep - 1].total : 0, .rbind = rep ? g->rep[rep - 1].rbind : 0, .rep = rep };
     if (t->flags & ST_BOX) {
         one->paint = (shape_paint_t) { .bg = t->b.bg, .border = t->b.border, .bg_opa = t->b.bg_opa, .border_opa = t->b.border_opa,
@@ -417,10 +427,11 @@ static void shape_keep(shape_st_t *s, const shape_t *sh, uint8_t rep)
 {
     const line_draw_t *ld = sh->ld;
     *s = (shape_st_t) { .node = sh->node, .x1 = to_i16(sh->box.x1), .y1 = to_i16(sh->box.y1), .x2 = to_i16(sh->box.x2),
-                        .y2 = to_i16(sh->box.y2), .reads = (uint8_t) (sh->box_dyn | sh->paint_dyn << 2),
+                        .y2 = to_i16(sh->box.y2), .reads = (uint8_t) ((sh->box_dyn & 3u) | sh->paint_dyn << 2),
                         .flags = (uint8_t) (sh->hidden ? ST_HIDDEN : 0), .i = sh->i };
     if (!ld) {
         s->b.rep = rep;
+        s->b.still = (sh->box_dyn & BOX_STILL) != 0;
         const shape_paint_t *p = &sh->paint;
         s->flags |= ST_BOX;
         s->b.border_w = (int16_t) p->border_w;
@@ -498,6 +509,7 @@ static void shape_paint_due(ctx_t *c, lumiv_t node, shape_t *sh, bool all, const
     bool known = !all && p->picks && !(sh->paint_dyn & READ_TICK);
     if (known && keys && !(p->reads & *keys)) {
         s_tr_bits |= p->reads;   /* what it read still holds: the shape's trace keeps it */
+        if (p->reads & SHAPES_KEY_BIND) s_names_read = 0xFF;   /* which names is not kept */
         return;
     }
     uint8_t outer = s_tr_bits;
@@ -509,6 +521,13 @@ static void shape_paint_due(ctx_t *c, lumiv_t node, shape_t *sh, bool all, const
     if (!s_tr_g) p->picks = 0;   /* untraced, what it read is not known */
     p->reads = s_tr_bits;
     s_tr_bits |= outer;
+}
+
+/* Whether shape_eval() reads the box again: after a resize, or where it reads something other than `hidden`, or a
+ * dynamic shape coming out of hiding (its box was not read while hidden). */
+static bool box_due(const shape_t *sh, bool all, bool dyn, bool was_hidden)
+{
+    return all || (sh->box_dyn && (!(sh->box_dyn & BOX_STILL) || (dyn && was_hidden)));
 }
 
 /* One shape evaluated in its instance, only the parts that read something unless `all`; true if what it paints changed.
@@ -531,7 +550,7 @@ static bool shape_eval(ctx_t *c, const shapes_t *g, shape_t *sh, bool all, bool 
         sh->vis = false;
         return !was.hidden;
     }
-    if (all || sh->box_dyn) shape_box(c, g, node, sh, frame, was.hidden);
+    if (box_due(sh, all, dyn, was.hidden)) shape_box(c, g, node, sh, frame, was.hidden);
     if (sh->paint_dyn) shape_paint_due(c, node, sh, all, was.hidden ? NULL : keys);
     bool resized = was.box.x2 - was.box.x1 != sh->box.x2 - sh->box.x1
                 || was.box.y2 - was.box.y1 != sh->box.y2 - sh->box.y1;
@@ -723,31 +742,31 @@ static double shapes_eased(shapes_ease_t *e, lumiv_t spec, double raw, uint32_t 
     return m.ms ? cur : raw;   /* a snap lands now, as ease_retarget() does */
 }
 
-/* The group's named values, once per update, each through its own `ease`; true if one moved. */
+/* The group's named values, once per update, each through its own `ease`; the ones that moved, a bit each. */
 /* @cost O(binds x (texts + instr)) per patch; binds <= 8; bounded: binds <= 8 by the schema */
-static bool shapes_bindings(ctx_t *c, shapes_t *g)
+static uint8_t shapes_bindings(ctx_t *context, shapes_t *group)
 {
-    bool moved = false;
-    c->group_own = true;
-    for (uint8_t k = 0; k < g->n_bind; k++) {
-        shapes_bind_t *b = &g->bind[k];
-        lumiv_t v = lumiv_val(lumiv_at_scope(g->doc, b->h, g->scope));   /* a param binding reads its value */
+    uint8_t moved = 0;
+    context->group_own = true;
+    for (uint8_t index = 0; index < group->n_bind; index++) {
+        shapes_bind_t *named = &group->bind[index];
+        lumiv_t value = lumiv_val(lumiv_at_scope(group->doc, named->h, group->scope));   /* a param binding reads its value */
         double raw = 0.0;
-        lumiv_t n = lumiv_is_expr_binding(v) ? lumiv_none() : bound(c, v);
-        bool ok = lumiv_is_expr_binding(v) ? expr_binding_eval(c, v, 0, 0, &raw, NULL) : lumiv_is_num(n);
-        if (lumiv_is_num(n)) raw = lumiv_dbl(n);
-        if (!ok) raw = lumiv_int(lumiv_get(v, LUMIK_MIN), 0);
+        lumiv_t number = lumiv_is_expr_binding(value) ? lumiv_none() : bound(context, value);
+        bool ok = lumiv_is_expr_binding(value) ? expr_binding_eval(context, value, 0, 0, &raw, NULL) : lumiv_is_num(number);
+        if (lumiv_is_num(number)) raw = lumiv_dbl(number);
+        if (!ok) raw = lumiv_int(lumiv_get(value, LUMIK_MIN), 0);
         double now = raw;
-        if (b->ease.self) {
-            now = shapes_eased(&b->ease, lumiv_get(v, LUMIK_EASE), raw, c->tick);
-        } else if (lumiv_eased(v)) {
-            shapes_track(c, v, raw);
-            now = ease_live(v.h, ease_of(v, 0), raw);
+        if (named->ease.self) {
+            now = shapes_eased(&named->ease, lumiv_get(value, LUMIK_EASE), raw, context->tick);
+        } else if (lumiv_eased(value)) {
+            shapes_track(context, value, raw);
+            now = ease_live(value.h, ease_of(value, 0), raw);
         }
-        moved |= now != b->v;
-        b->v = now;
+        if (now != named->v) moved |= bind_bit(index);
+        named->v = now;
     }
-    c->group_own = false;
+    context->group_own = false;
     return moved;
 }
 
@@ -786,11 +805,20 @@ static uint32_t key_sig(const shapes_t *g, const shapes_key_t *k, lumiv_t state)
     return h;
 }
 
-/* A second key: from now on each shape keeps which it read, unknown (all) until it is read again. */
+/* A second key, or a second `binding` name: from now on each shape keeps which it read, unknown (all) until it is read
+ * again. */
 static void shapes_masks(shapes_t *g)
 {
-    if (g->km || !(g->km = lumilang_malloc(g->n))) return;
-    memset(g->km, 0xFF, g->n);
+    size_t bytes = (size_t) g->n * (g->n_bind > 1 ? 2u : 1u);
+    if (g->km || !(g->km = lumilang_malloc(bytes))) return;
+    memset(g->km, 0xFF, bytes);
+    g->name_mask = g->n_bind > 1 ? g->km + g->n : NULL;
+}
+
+/* Two or more `binding` names: a patch re-reads only the shapes that read a name that moved. */
+static void shapes_name_masks(shapes_t *g)
+{
+    if (g->n_bind > 1) shapes_masks(g);
 }
 
 static bool key_is(const shapes_key_t *k, uint16_t s, const char *name, unsigned len, bool local)
@@ -860,6 +888,7 @@ static void shape_traced(shapes_t *g, uint16_t k, const shape_t *sh)
         shapes_masks(g);
     }
     if (g->km) g->km[k] = s_tr_bits;
+    if (g->name_mask) g->name_mask[k] = s_tr_bits == 0xFF ? 0xFF : s_names_read;
 }
 
 /* Whether an update re-reads `sh`: every shape after a resize, else one that reads; a frame only `tick` ones unless a
@@ -924,6 +953,7 @@ static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame
     s_tr_g = frame ? NULL : g;   /* a frame reads what the last patch traced, but where `tick` or a name decides */
     s_tr_state = c->state;
     s_tr_bits = 0;
+    s_names_read = 0;
     bool moved = shape_eval(c, g, sh, all, is_dyn, frame ? NULL : keys, tick_only(frame, named, all));
     s_tr_g = NULL;
     if (!frame) shape_traced(g, k, sh);
@@ -934,6 +964,16 @@ static void shape_update(ctx_t *c, shapes_t *g, uint16_t k, bool all, bool frame
     shape_dirty(d, sh, had, &before, &paint);
 }
 
+/* Whether a patch re-reads `shape`: it read a key that `moved`, or a `binding` name of `names` (any, unless the group
+ * keeps which). */
+static bool shape_keyed(const shapes_t *group, uint16_t shape, uint8_t moved, uint8_t names)
+{
+    if (!group->km) return true;
+    uint8_t read = group->km[shape] & moved;
+    return (read & (uint8_t) ~SHAPES_KEY_BIND)
+        || ((read & SHAPES_KEY_BIND) && (!group->name_mask || (group->name_mask[shape] & names)));
+}
+
 /* Re-reads what moves and invalidates what changed: everything after a resize (`all`), else a frame only reads `tick`
  * shapes unless a named value moved, and a patch (`keyed`) only the shapes that read a key or name that moved. */
 /* @cost O(shapes x (ptx x instr)) per patch; shapes <= 1024 a group, only those whose keys moved (#1665) */
@@ -942,14 +982,15 @@ LUMILANG_HOT static int shapes_update(shapes_t *g, lumiv_t state, bool all, bool
     if (g->lay_w < 0) return 0;
     ctx_t c;
     shapes_ctx(g, state, &c);
-    bool named = shapes_bindings(&c, g);
+    uint8_t names = shapes_bindings(&c, g);
+    bool named = names;
     g->pre_moved = false;
     uint8_t moved = keyed ? (uint8_t) (shapes_moved_keys(g, state) | (named || g->fickle ? SHAPES_KEY_BIND : 0u)) : 0xFF;
     if (!moved) return 0;
     shapes_dirty_t d = { .n = 0 };
     s_shapes_moved = false;
     for (uint16_t k = 0; k < g->n; k++)
-        if (!keyed || !g->km || (g->km[k] & moved)) shape_update(&c, g, k, all, frame, named, keyed ? &moved : NULL, &d);
+        if (!keyed || shape_keyed(g, k, moved, g->fickle ? 0xFF : names)) shape_update(&c, g, k, all, frame, named, keyed ? &moved : NULL, &d);
     if (s_shapes_moved && g->mov) g->mov[0] = lv_tick_get();
     dirty_flush(g, &d);
     return d.n;
@@ -982,6 +1023,19 @@ static void shapes_patch(lv_obj_t *o, lumiv_t state, int *moved)
 
 static lumiv_t shapes_state(const shapes_t *g);
 
+/* Refreshes a group's copy outlives its last move: 1.5 s, so a reading patched each second eases over a copy kept. */
+#define LUMILANG_SHAPES_BD_LINGER 45
+
+/* A group an ease moves keeps a copy of what lies under it, as a moving look does (UI-94): each frame of the move blits
+ * that and draws the group, not every layer under it again; dropped LUMILANG_SHAPES_BD_LINGER refreshes after its last
+ * move. */
+/* @cost O(backdrops) per call; as bd_want */
+static void shapes_backdrop(const shapes_t *g)
+{
+    bd_want(g->obj);
+    bd_linger(g->obj, LUMILANG_SHAPES_BD_LINGER);
+}
+
 /* @cost O(groups x shapes x ptx x instr) per frame; groups pended this frame, shapes <= 1024 each */
 static void shapes_flush_pending(void)
 {
@@ -990,7 +1044,7 @@ static void shapes_flush_pending(void)
         s_shapes_frame = g->tick;
         s_shapes_pending = g->next;
         g->pending = false;
-        shapes_update(g, shapes_state(g), false, !g->child_eased, false);
+        if (shapes_update(g, shapes_state(g), false, !g->child_eased, false) && !g->tick) shapes_backdrop(g);
         g->child_eased = false;
     }
     s_shapes_frame = false;
@@ -1645,7 +1699,10 @@ static void shapes_cb(lv_event_t *e)
 {
     shapes_t *g = lv_event_get_user_data(e);
     lv_event_code_t code = lv_event_get_code(e);
-    if (code == LV_EVENT_DELETE) shapes_free(g);
+    if (code == LV_EVENT_DELETE) {
+        if (g) bd_end(g->obj, true);   /* a lingering copy names this object: it goes with it */
+        shapes_free(g);
+    }
     else if (code == LV_EVENT_SIZE_CHANGED) shapes_layout(g);
     else if (code == LV_EVENT_DRAW_MAIN) {
         shapes_layout(g);
@@ -1739,6 +1796,18 @@ static void shape_store(ctx_t *c, shapes_t *g, shape_t *sh)
     }
 }
 
+/* What the box and the paint of `sh` read; BOX_STILL where only `hidden` does. */
+/* @cost O(xnames x names) per shape; as value_reads */
+static void shape_box_reads(ctx_t *c, const shapes_t *g, lumiv_t node, shape_t *sh, const lumiv_t *sides)
+{
+    lumiv_t cls = lumiv_get(node, LUMIK_CLASS);
+    uint8_t geometry = value_reads(g, lumiv_get(node, LUMIK_AT)) | value_reads(g, sides[0]) | value_reads(g, sides[1]);
+    sh->box_dyn = geometry | value_reads(g, lumiv_get(node, LUMIK_HIDDEN));
+    sh->paint_dyn = class_is_conditional(cls, 0) ? value_reads(g, cls) : 0;
+    if (swaps_size(c, cls, false, 0)) geometry = sh->box_dyn |= sh->paint_dyn;
+    if (sh->box_dyn && !geometry) sh->box_dyn |= BOX_STILL;
+}
+
 /* @cost O(pts x count x instr + ptx x len) per shape; pts <= 32, ptx <= 64, len <= 200 */
 static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
 {
@@ -1753,12 +1822,9 @@ static void shape_init(ctx_t *c, shapes_t *g, lumiv_t node)
                       .total = (uint8_t) repeat_total_of(c), .rbind = c->in_repeat ? c->repeat_binding.h : 0 };
     bool reads = false;   /* shapes_compile() ORs into it: UBSan read an uninitialised bool */
     shapes_compile(g, node, &reads);
-    lumiv_t at = lumiv_get(node, LUMIK_AT), cls = lumiv_get(node, LUMIK_CLASS);
+    lumiv_t at = lumiv_get(node, LUMIK_AT);
     lumiv_t sides[2] = { shape_size(c, node, LUMIK_WIDTH), shape_size(c, node, LUMIK_HEIGHT) };
-    sh->box_dyn = value_reads(g, at) | value_reads(g, sides[0]) | value_reads(g, sides[1])
-                | value_reads(g, lumiv_get(node, LUMIK_HIDDEN));
-    sh->paint_dyn = class_is_conditional(cls, 0) ? value_reads(g, cls) : 0;
-    if (swaps_size(c, cls, false, 0)) sh->box_dyn |= sh->paint_dyn;
+    shape_box_reads(c, g, node, sh, sides);
     if (t != LUMIVV_BOX && !(sh->ld = line_draw_alloc(c, node, g->obj, t == LUMIVV_POLYGON)))
         LUMILOG(W, 101, "no memory for a shape's points; it is not drawn");
     if (sh->ld) {
@@ -1889,6 +1955,7 @@ static __attribute__((noinline)) void shapes_build(ctx_t *c, lv_obj_t *o, lumiv_
     c->tick = lv_tick_get();
     shapes_bindings(c, g);
     shapes_children(c, g, lumiv_get(node, LUMIK_CHILDREN));
+    shapes_name_masks(g);
     c->shapes = outer;
     c->tick = tick;
     bool dyn = reads;

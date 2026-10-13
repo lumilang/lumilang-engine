@@ -85,18 +85,65 @@ static uint8_t line_flow_shown(const line_draw_t *ld, double len, int32_t r)
     return (uint8_t) (n > cap ? cap : n);
 }
 
+/* A polyline's length and each segment's, measured once for every disc a paint or a frame places: line_point_at()
+ * measures each segment again per disc, a square root apiece (soft double on an esp32s3). */
+typedef struct {
+    double length, seg[LUMILANG_LINE_MAX_POINTS - 1];
+    bool kept;   /* seg[] holds every segment */
+} flow_path_t;
+
+/* @cost O(pts) per call; pts <= 32 */
+static void flow_path_measure(const line_draw_t *line, flow_path_t *path)
+{
+    path->kept = line->n <= LUMILANG_LINE_MAX_POINTS;
+    if (!path->kept) {
+        path->length = line_path_len(line);
+        return;
+    }
+    double total = 0, across, down;
+    for (uint8_t segment = 0; segment + 1 < line->n; segment++)
+        total += path->seg[segment] = line_seg_len(line, segment, &across, &down);
+    path->length = total;
+}
+
+/* line_point_at() over the measured segments: the same arithmetic in the same order. */
+/* @cost O(pts) per call; pts <= 32 */
+static void flow_path_point(const line_draw_t *line, const flow_path_t *path, double target, lv_point_precise_t *out)
+{
+    if (!path->kept) {
+        line_point_at(line, target, out);
+        return;
+    }
+    *out = line->pt[0];
+    double walked = 0;
+    for (uint8_t segment = 0; segment + 1 < line->n; segment++) {
+        double length = path->seg[segment];
+        if (length <= 0) continue;
+        if (walked + length >= target || segment + 2 >= line->n) {
+            const lv_point_precise_t *from = &line->pt[segment], *to = &line->pt[segment + 1];
+            double across = to->x - from->x, down = to->y - from->y;
+            double fraction = (target - walked) / length;
+            fraction = fraction < 0 ? 0 : fraction > 1 ? 1 : fraction;
+            out->x = (lv_value_precise_t) (from->x + across * fraction);
+            out->y = (lv_value_precise_t) (from->y + down * fraction);
+            return;
+        }
+        walked += length;
+    }
+}
+
 /* What a flow paints this frame, or false for a flow that paints nothing -
  * the shared preamble of the paint and of the animation's own invalidation,
  * so the two read the same geometry rather than two copies of it. */
 /* @cost O(pts) per frame; pts <= 32 */
-static bool line_flow_geom(const line_draw_t *ld, double *len, int32_t *r, uint8_t *n)
+static bool line_flow_geom(const line_draw_t *line, flow_path_t *path, int32_t *radius, uint8_t *count)
 {
-    if (!ld->flow_active || ld->paired || ld->x->flow_loop_ms == 0 || ld->n < 2) return false;
-    *len = line_path_len(ld);
-    if (*len <= 0) return false;
-    *r = line_flow_dot_r(ld);
-    *n = line_flow_shown(ld, *len, *r);
-    return *n != 0;
+    if (!line->flow_active || line->paired || line->x->flow_loop_ms == 0 || line->n < 2) return false;
+    flow_path_measure(line, path);
+    if (path->length <= 0) return false;
+    *radius = line_flow_dot_r(line);
+    *count = line_flow_shown(line, path->length, *radius);
+    return *count != 0;
 }
 
 /* Particle `i` of `n` at `phase_ms`, as a fraction of the path. */
@@ -111,14 +158,14 @@ static double line_flow_at(const line_draw_t *ld, uint32_t phase_ms, uint8_t i, 
  * DISC IS PLACED - the paint fills what this returns and the animation marks
  * it, so the rectangle and the pixels cannot drift apart. @req UI-39 */
 /* @cost O(pts) per disc; pts <= 32 */
-static bool line_flow_disc(const line_draw_t *ld, double t, uint8_t j, double len,
+static bool line_flow_disc(const line_draw_t *ld, double t, uint8_t j, const flow_path_t *path,
                            int32_t r, lv_area_t *out, uint32_t *opa)
 {
-    double d = t * len - (double) (j * r);
+    double len = path->length, d = t * len - (double) (j * r);
     int32_t rj = (r * LUMILANG_FLOW_TRAIL_PCT[j] + 50) / 100;
     if (d < 0 || rj < 1) return false;
     lv_point_precise_t p;
-    line_point_at(ld, d, &p);
+    flow_path_point(ld, path, d, &p);
     *opa = (uint32_t) LUMILANG_FLOW_TRAIL_OPA[j] * line_flow_fade(d / len) / 255u;
     out->x1 = (int32_t) p.x - rj;
     out->y1 = (int32_t) p.y - rj;
@@ -133,14 +180,14 @@ static bool line_flow_disc(const line_draw_t *ld, double t, uint8_t j, double le
  * be wrong on. */
 /* @cost O(pts) per dot; pts <= 32; bounded: trail <= LUMILANG_FLOW_TRAIL discs */
 static bool line_flow_dot_rect(const line_draw_t *ld, uint32_t phase_ms, uint8_t i,
-                               uint8_t n, double len, int32_t r, lv_area_t *out)
+                               uint8_t n, const flow_path_t *path, int32_t r, lv_area_t *out)
 {
     double t = line_flow_at(ld, phase_ms, i, n);
     bool any = false;
     for (uint8_t j = 0; j < LUMILANG_FLOW_TRAIL; j++) {
         lv_area_t a;
         uint32_t opa;
-        if (!line_flow_disc(ld, t, j, len, r, &a, &opa)) continue;
+        if (!line_flow_disc(ld, t, j, path, r, &a, &opa)) continue;
         if (!any) { *out = a; any = true; continue; }
         area_join(out, &a);
     }
@@ -150,10 +197,10 @@ static bool line_flow_dot_rect(const line_draw_t *ld, uint32_t phase_ms, uint8_t
 /* @cost O(dots x pts) per draw; dots <= 9 (LUMILANG_FLOW_DOT_MAX), pts <= 32; bounded: the trail loop is fixed */
 static void line_flow_draw(line_draw_t *ld, lv_layer_t *layer, const lv_area_t *area)
 {
-    double len;
+    flow_path_t path;
     int32_t r;
     uint8_t n;
-    if (!line_flow_geom(ld, &len, &r, &n)) return;
+    if (!line_flow_geom(ld, &path, &r, &n)) return;
     lv_draw_rect_dsc_t rdsc;
     lv_draw_rect_dsc_init(&rdsc);
     rdsc.bg_color = ld->color;
@@ -163,7 +210,7 @@ static void line_flow_draw(line_draw_t *ld, lv_layer_t *layer, const lv_area_t *
         for (uint8_t j = 0; j < LUMILANG_FLOW_TRAIL; j++) {
             lv_area_t a;
             uint32_t opa;
-            if (!line_flow_disc(ld, t, j, len, r, &a, &opa) || opa == 0) continue;
+            if (!line_flow_disc(ld, t, j, &path, r, &a, &opa) || opa == 0) continue;
             rdsc.bg_opa = (lv_opa_t) opa;
             a.x1 += area->x1; a.x2 += area->x1;
             a.y1 += area->y1; a.y2 += area->y1;
@@ -172,6 +219,9 @@ static void line_flow_draw(line_draw_t *ld, lv_layer_t *layer, const lv_area_t *
     }
     ld->x->flow_painted_ms = ld->x->flow_phase_ms;
 }
+
+/* What keeps a copy of what lies under a line whose dots move (lumilang_cache.inc sets it); NULL keeps none. */
+static void (*s_flow_moving)(lv_obj_t *line);
 
 /* The rail does not move; the dots do. Invalidating the line's own box -
  * which a routed connector fills - repainted most of the screen for the
@@ -184,16 +234,17 @@ static void line_flow_anim_exec_cb(void *var, int32_t v)
     line_draw_t *ld = (line_draw_t *) var;
     uint32_t painted = ld->x->flow_painted_ms;
     ld->x->flow_phase_ms = (uint32_t) v;
-    double len;
+    flow_path_t path;
     int32_t r;
     uint8_t n;
-    if (!line_flow_geom(ld, &len, &r, &n)) { lv_obj_invalidate(ld->self); return; }
+    if (!line_flow_geom(ld, &path, &r, &n)) { lv_obj_invalidate(ld->self); return; }
+    if (s_flow_moving) s_flow_moving(ld->self);   /* a dot's area blits what lies under the line */
     lv_area_t box;
     lv_obj_get_coords(ld->self, &box);
     for (uint8_t i = 0; i < n; i++) {
         lv_area_t was, now;
-        bool a = line_flow_dot_rect(ld, painted, i, n, len, r, &was);
-        bool b = line_flow_dot_rect(ld, ld->x->flow_phase_ms, i, n, len, r, &now);
+        bool a = line_flow_dot_rect(ld, painted, i, n, &path, r, &was);
+        bool b = line_flow_dot_rect(ld, ld->x->flow_phase_ms, i, n, &path, r, &now);
         if (!a && !b) continue;
         if (!a) {
             was = now;

@@ -733,9 +733,15 @@ static double expr_binding_lookup(void *user, const char *name, unsigned len, bo
 static unsigned expr_reads_in(const ctx_t *c, const lumiexpr_t *x, uint16_t s, int depth);
 
 /* @cost O(texts) per call; texts = a scope table's compiled texts */
+static const luminode_doc_t *s_doc_building;   /* lumilang_document.inc */
+
+/* @cost O(log xrefs + texts) per call; as lumis_expr_compile */
 static const lumiexpr_t *expr_compiled(const ctx_t *c, lumiv_t v, lumiexpr_t *scratch)
 {
-    const lumiexpr_t *hit = c->shapes ? lumis_expr_compile(c->scopes, v) : NULL;   /* a group re-reads every frame: keep it */
+    /* Kept where it is read again: a group every frame, a patch, an ease or a drag step each time (and its names'
+     * memo with it); a build reads most expressions once. */
+    bool keep = c->shapes || c->doc != s_doc_building;
+    const lumiexpr_t *hit = keep ? lumis_expr_compile(c->scopes, v) : NULL;
     if (hit) return hit->valid ? hit : NULL;
     unsigned len = 0;
     const char *src = lumiv_span(lumiv_get(v, LUMIK_EXPR), &len);
@@ -744,10 +750,9 @@ static const lumiexpr_t *expr_compiled(const ctx_t *c, lumiv_t v, lumiexpr_t *sc
     return NULL;
 }
 
-/* The EXPR arm as a double, compiled fresh and freed at once (a binding is
- * re-read only on a state change, so nothing amortises a cached compile);
- * false on a compile error or an unresolved name, which falls back to the
- * binding's `min`. `i`/`total` are 0 outside a `repeat`; `tick` is always 0.
+/* The EXPR arm as a double, through expr_compiled(); false on a compile
+ * error or an unresolved name, which falls back to the binding's `min`.
+ * `i`/`total` are 0 outside a `repeat`; `tick` is always 0.
  * `*reads` (may be NULL) whether it names anything, so a patch must re-read it.
  * @req UI-41 */
 /* @cost O(texts + instr) per eval; texts as expr_compiled, instr <= 64 */

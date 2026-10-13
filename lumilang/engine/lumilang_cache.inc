@@ -366,6 +366,7 @@ static bd_t *s_bds;
 static bool s_bd_filling;
 static bool s_inval_owned;    /* the screen asked to repaint for an object told already (a line's moved edges) */
 uint32_t lumilang_backdrop_fills, lumilang_backdrop_blits;   /* test-only: copies drawn, and blitted */
+uint32_t lumilang_backdrop_refused;   /* copies the cache policy had no room for: the node drew over its layers */
 extern lv_obj_t *(*lv_refr_top_hook)(lv_layer_t *layer, lv_obj_t *top);   /* patches/lvgl/0006 */
 
 static void obj_draw_area(const lv_obj_t *o, lv_area_t *a)
@@ -498,6 +499,7 @@ static bool bd_fill(bd_t *b)
         top = lv_refr_get_top_obj(&at, scr);
     if (!top || top == b->obj || !drawn_before(top, b->obj)
         || !cache_px_get(&b->px, (uint32_t) lv_area_get_width(&at), (uint32_t) lv_area_get_height(&at))) {
+        lumilang_backdrop_refused += top && top != b->obj && drawn_before(top, b->obj);   /* no room, not no need */
         b->off = true;
         cache_px_drop(&b->px);
         return false;
@@ -582,7 +584,10 @@ static void bd_want(lv_obj_t *o)
         return;
     }
     bd_t *b = cache_mem(sizeof *b);
-    if (!b) return;
+    if (!b) {
+        lumilang_backdrop_refused++;
+        return;
+    }
     *b = (bd_t) { .next = s_bds, .obj = o };
     obj_draw_area(o, &b->box);
     b->at = b->box;
@@ -610,6 +615,14 @@ static void bd_end(lv_obj_t *o, bool now)
         break;
     }
     surf_hooks();
+}
+
+/* `o`'s copy kept `refreshes` past this one, so a move that comes back within them finds it filled. */
+/* @cost O(backdrops) per call; as bd_want */
+static void bd_linger(lv_obj_t *o, uint32_t refreshes)
+{
+    for (bd_t *b = s_bds; b; b = b->next)
+        if (b->obj == o) b->until = s_refr + refreshes;
 }
 
 /* At a refresh's start: the copies of moves that rested a refresh ago go. */
@@ -963,17 +976,27 @@ static void cache_touch(const lv_obj_t *o) { (void) o; }
 static void surf_add(lv_obj_t *o) { (void) o; }
 static void bd_want(lv_obj_t *o) { (void) o; }
 static void bd_end(lv_obj_t *o, bool now) { (void) o; (void) now; }
+static void bd_linger(lv_obj_t *o, uint32_t refreshes) { (void) o; (void) refreshes; }
 static void bd_touch(const lv_obj_t *o, const lv_area_t *a) { (void) o; (void) a; }
 static bool s_inval_owned;
-uint32_t lumilang_backdrop_fills, lumilang_backdrop_blits;
+uint32_t lumilang_backdrop_fills, lumilang_backdrop_blits, lumilang_backdrop_refused;
 static uint32_t s_refr;
 #endif
+
+/* A line's dots moved: what lies under it kept a refresh past this one. */
+/* @cost O(backdrops) per frame; as bd_want */
+static void flow_backdrop(lv_obj_t *line)
+{
+    bd_want(line);
+    bd_end(line, false);
+}
 
 /* At LV_EVENT_REFR_START; the kept masks answer every scaled A8 picture drawn. */
 /* @cost O(backdrops) per refresh; as bd_sweep */
 static void cache_refresh_start(void)
 {
     s_refr++;
+    s_flow_moving = flow_backdrop;
 #ifndef LUMILANG_LVGL_MOCK
     lv_draw_sw_mask_hook = kept_mask;
     if (s_bds) bd_sweep();

@@ -47,6 +47,23 @@ static uint16_t global_want_of(lumiv_t decl)
     return m;
 }
 
+/* `g` as a member of the values tree, at `out`; a whole number under 1e9 as %.9g spells it, past the soft-double
+ * formatter (the clock's, each second). */
+/* @cost O(len) per member; len <= LUMILANG_GLOBAL_STR */
+static int global_member(char *out, size_t cap, const global_t *g, bool first)
+{
+    const char *sep = first ? "" : ",";
+    if (g->kind == G_STR) {
+        char esc[2 * LUMILANG_GLOBAL_STR];
+        lumilang_json_escape(esc, sizeof esc, g->v.str);
+        return snprintf(out, cap, "%s\"%s\":\"%s\"", sep, g->key, esc);
+    }
+    double num = g->v.num;
+    if (num > -1e9 && num < 1e9 && num == (double) (long) num && !(num == 0 && signbit(num)))
+        return snprintf(out, cap, "%s\"%s\":%ld", sep, g->key, (long) num);
+    return snprintf(out, cap, "%s\"%s\":%.9g", sep, g->key, num);
+}
+
 /* The values tree, parsed again when a value moved; never mid-read: only here and before a build. */
 static void global_refresh(void)
 {
@@ -57,11 +74,7 @@ static void global_refresh(void)
     for (uint8_t i = 0; i < s_n_global; i++) {
         const global_t *g = &s_global[i];
         if (g->kind == G_UNSET) continue;
-        char esc[2 * LUMILANG_GLOBAL_STR];
-        if (g->kind == G_STR) lumilang_json_escape(esc, sizeof esc, g->v.str);
-        at += (size_t) (g->kind == G_NUM
-            ? snprintf(buf + at, sizeof buf - at, "%s\"%s\":%.9g", at > 1 ? "," : "", g->key, g->v.num)
-            : snprintf(buf + at, sizeof buf - at, "%s\"%s\":\"%s\"", at > 1 ? "," : "", g->key, esc));
+        at += (size_t) global_member(buf + at, sizeof buf - at, g, at == 1);
     }
     buf[at++] = '}';
     luminode_free(s_g_doc);
