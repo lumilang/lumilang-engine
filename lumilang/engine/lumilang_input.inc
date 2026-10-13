@@ -14,13 +14,27 @@
 #define LUMILANG_NUMBER_DEFAULT  12                                   /* a number field's characters unless max_length says */
 #define LUMILANG_PLACEHOLDER_MAX 48
 
+#define LUMILANG_CHOICES_MAX     12                                   /* $defs/node_input options' maxItems */
+
+/* A select's or segmented field's options, on the lumilang heap beside its field. @req UI-109 */
 typedef struct {
-    uint8_t kind;              /* LUMIVV_TEXT, LUMIVV_PASSWORD, LUMIVV_PIN or LUMIVV_NUMBER */
+    char value[33];
+    char label[25];
+} input_option_t;
+
+typedef struct {
+    uint8_t count;
+    input_option_t option[LUMILANG_CHOICES_MAX];
+} input_choices_t;
+
+typedef struct {
+    uint8_t kind;              /* LUMIVV_TEXT, LUMIVV_PASSWORD, LUMIVV_PIN, LUMIVV_NUMBER, LUMIVV_SELECT or LUMIVV_SEGMENTED */
     uint8_t max_chars, min_chars;
     uint8_t decimals;          /* a number's places after the point */
     double min, max;           /* a number's range: enter outside it does nothing */
     bool typed;                /* typed into since the server's value: a server change waits for submit */
     const char *verb;          /* on.submit's emit or nav verb, or NULL */
+    input_choices_t *choices;  /* a choice field's options, else NULL */
     char placeholder[LUMILANG_PLACEHOLDER_MAX + 1];
     char text[LUMILANG_INPUT_BYTES];
 } input_field_t;
@@ -63,12 +77,34 @@ static bool input_secret(const input_field_t *field)
     return field->kind == LUMIVV_PASSWORD || field->kind == LUMIVV_PIN;
 }
 
+static bool input_choice(const input_field_t *field)
+{
+    return field->choices != NULL;
+}
+
+/* The option whose value the field holds, or -1. */
+/* @cost O(options) per call; options <= LUMILANG_CHOICES_MAX */
+static int input_chosen(const input_field_t *field)
+{
+    for (int index = 0; field->choices && index < field->choices->count; index++)
+        if (!strcmp(field->choices->option[index].value, field->text)) return index;
+    return -1;
+}
+
+static const char *input_option_label(const input_field_t *field, int index)
+{
+    const input_option_t *option = &field->choices->option[index];
+    return option->label[0] ? option->label : option->value;
+}
+
 /* What the field shows: the text, a bullet a character for a password or pin, else the placeholder (`*placeholder`). */
 /* @cost O(chars) per call; chars <= LUMILANG_INPUT_CHARS */
 static const char *input_shown(const input_field_t *field, char *out, size_t cap, bool *placeholder)
 {
-    *placeholder = !field->text[0];
+    int chosen = input_chosen(field);
+    *placeholder = input_choice(field) ? chosen < 0 : !field->text[0];
     if (*placeholder) return field->placeholder;
+    if (input_choice(field)) return input_option_label(field, chosen);
     if (!input_secret(field)) return field->text;
     size_t at = 0;
     for (unsigned count = keyboard_char_count(field->text); count-- && at + 4 <= cap; at += 3) memcpy(out + at, "\xe2\x80\xa2", 3);
@@ -113,6 +149,58 @@ static void draw_text_line(lv_layer_t *layer, const lv_area_t *area, const char 
     layer->_clip_area = clip_was;
 }
 
+/* Segment `index` of a segmented field drawn across `area`. */
+static void input_segment_area(const lv_area_t *area, int index, int count, lv_area_t *out)
+{
+    int32_t width = lv_area_get_width(area);
+    *out = *area;
+    out->x1 = area->x1 + width * index / count;
+    out->x2 = area->x1 + width * (index + 1) / count - 1;
+}
+
+/* A segmented field: every option side by side, the chosen one filled with the accent (outlined on paper). */
+/* @cost O(options) per draw; options <= LUMILANG_CHOICES_MAX */
+static void input_draw_segments(lv_layer_t *layer, lv_obj_t *o, const input_field_t *field, const lv_area_t *area)
+{
+    const lv_font_t *font = lv_obj_get_style_text_font(o, LV_PART_MAIN);
+    int chosen = input_chosen(field), count = field->choices->count;
+    bool paper = lumilang_theme_cfg()->display == LUMILANG_DISPLAY_MONO || lumilang_theme_cfg()->display == LUMILANG_DISPLAY_GREY;
+    for (int index = 0; index < count; index++) {
+        lv_area_t segment;
+        input_segment_area(area, index, count, &segment);
+        if (index == chosen) {
+            lv_draw_rect_dsc_t fill;
+            lv_draw_rect_dsc_init(&fill);
+            fill.radius = mm_to_px(0.8);
+            fill.bg_color = lumilang_token(paper ? "bg" : "accent");
+            fill.border_color = lumilang_token("fg");
+            fill.border_width = paper ? LV_MAX(2, mm_to_px(0.5)) : 0;
+            lv_draw_rect(layer, &fill, &segment);
+        }
+        const char *label = input_option_label(field, index);
+        int32_t inset = LV_MAX(0, (lv_area_get_width(&segment) - text_width(label, font)) / 2);
+        lv_area_t text = { segment.x1 + inset, segment.y1, segment.x2, segment.y2 };
+        draw_text_line(layer, &text, label, font, lumilang_token(index == chosen && !paper ? "on_accent" : "fg"), false);
+    }
+}
+
+/* A select's chevron at the end of `area`, which it takes out of the text's room. */
+static void input_draw_chevron(lv_layer_t *layer, lv_area_t *area, lv_color_t colour)
+{
+    int32_t half = LV_MAX(3, mm_to_px(1.2)), mid_y = (area->y1 + area->y2) / 2, mid_x = area->x2 - half;
+    lv_draw_line_dsc_t line;
+    lv_draw_line_dsc_init(&line);
+    line.color = colour;
+    line.width = LV_MAX(2, mm_to_px(0.35));
+    line.round_start = line.round_end = 1;
+    line.p1 = (lv_point_precise_t) { mid_x - half, mid_y - half / 2 };
+    line.p2 = (lv_point_precise_t) { mid_x, mid_y + half / 2 };
+    lv_draw_line(layer, &line);
+    line.p1 = (lv_point_precise_t) { mid_x + half, mid_y - half / 2 };
+    lv_draw_line(layer, &line);
+    area->x2 -= 3 * half;
+}
+
 /* @cost O(chars) per call; chars <= LUMILANG_INPUT_CHARS */
 static void input_draw(lv_event_t *e)
 {
@@ -120,12 +208,17 @@ static void input_draw(lv_event_t *e)
     input_field_t *field = lv_event_get_user_data(e);
     lv_area_t area;
     lv_obj_get_content_coords(o, &area);
+    if (field->kind == LUMIVV_SEGMENTED) {
+        input_draw_segments(lv_event_get_layer(e), o, field, &area);
+        return;
+    }
     char mask[LUMILANG_INPUT_BYTES];
     bool placeholder;
     const char *shown = input_shown(field, mask, sizeof mask, &placeholder);
     lv_color_t colour = placeholder ? lumilang_token("muted") : lv_obj_get_style_text_color(o, LV_PART_MAIN);
+    if (field->kind == LUMIVV_SELECT) input_draw_chevron(lv_event_get_layer(e), &area, lumilang_token("muted"));
     draw_text_line(lv_event_get_layer(e), &area, shown, lv_obj_get_style_text_font(o, LV_PART_MAIN), colour,
-                   s_kb.field == o && !placeholder);
+                   s_kb.field == o && !placeholder && !input_choice(field));
 }
 
 static input_field_t *input_of(lv_obj_t *o)
@@ -151,11 +244,18 @@ bool lumilang_keyboard_open(void)
     return s_kb.sheet != NULL;
 }
 
+/* A field's memory, wiped where it lay and given back, its options with it. */
+static void input_free(input_field_t *field)
+{
+    free(field->choices);
+    memset(field, 0, sizeof *field);
+    free(field);
+}
+
 static void draft_drop(void)
 {
     if (!s_kb.draft) return;
-    memset(s_kb.draft, 0, sizeof *s_kb.draft);
-    free(s_kb.draft);
+    input_free(s_kb.draft);
     s_kb.draft = NULL;
 }
 
@@ -199,8 +299,7 @@ static void input_deleted(lv_event_t *e)
         lv_async_call(keyboard_orphaned, NULL);
         return;
     }
-    memset(field, 0, sizeof *field);
-    free(field);
+    input_free(field);
 }
 
 /* A server's text as the field may hold it, in place: cleaned of what no keyboard types, a pin's digits only, cut
@@ -247,12 +346,21 @@ static bool input_value(input_field_t *field, lumiv_t now)
     else input_clean(field, text);
     if (!strcmp(field->text, text)) return false;
     memcpy(field->text, text, sizeof text);
+    if (input_choice(field) && text[0] && input_chosen(field) < 0)
+        LUMILOG(W, 158, "input: a choice field's value is not one of its options; none shows chosen");
     return true;
 }
 
 /* ----------------------------------------------------------- the keyboard */
 
-static const char *const KEYBOARD_PAGE_NAMES[5] = { "letters", "accents", "symbols", "digits", "number" };
+static const char *const KEYBOARD_PAGE_NAMES[6] = { "letters", "accents", "symbols", "digits", "number", "choices" };
+
+/* An option key's label, read from the field the list is up for (a rebuild may have replaced it). */
+static const char *key_option_caption(const keyboard_key_t *key)
+{
+    input_field_t *field = input_of(s_kb.field);
+    return field && input_choice(field) && key->page < field->choices->count ? input_option_label(field, key->page) : "";
+}
 
 /* What a key shows: its character in the shift's case, a cycle's letters, or a word for a special key. */
 static const char *key_caption(const keyboard_key_t *key, char out[24])
@@ -271,8 +379,8 @@ static const char *key_caption(const keyboard_key_t *key, char out[24])
     case KEY_SHIFT: return s_live->shift == 2 ? "AA" : "Aa";
     case KEY_DELETE: return "\xc2\xab";   /* « */
     case KEY_SIGN: return "\xc2\xb1";     /* ± */
+    case KEY_OPTION: return key_option_caption(key);
     case KEY_ENTER: return "OK";
-    case KEY_SPACE: return "";
     default: return key->text;
     }
 }
@@ -285,6 +393,7 @@ static const char *key_name(const keyboard_key_t *key, char out[32])
     if (key->action == KEY_TYPE) snprintf(out, 32, "sys_kb.%.*s", (int) keyboard_char_bytes(key->text), key->text);
     else if (key->action == KEY_CYCLE) snprintf(out, 32, "sys_kb.%s", key->text);
     else if (key->action == KEY_PAGE) snprintf(out, 32, "sys_kb.%s", KEYBOARD_PAGE_NAMES[key->page]);
+    else if (key->action == KEY_OPTION) snprintf(out, 32, "sys_kb.option.%u", key->page);
     else snprintf(out, 32, "sys_kb.%s", ROLES[key->action]);
     return out;
 }
@@ -325,9 +434,9 @@ static void keyboard_invalidate_preview(void)
 }
 
 /* A key's face: accent while pressed (never on paper) and for enter; shift shows once and locked; the ring. */
-static bool key_face(int index, const keyboard_key_t *key, bool paper, lv_draw_rect_dsc_t *face)
+static bool key_face(int index, const keyboard_key_t *key, bool paper, bool chosen, lv_draw_rect_dsc_t *face)
 {
-    bool lit = (index == s_live->pressed || key->action == KEY_ENTER) && !paper;
+    bool lit = (index == s_live->pressed || key->action == KEY_ENTER || chosen) && !paper;
     bool special = key->action != KEY_TYPE && key->action != KEY_CYCLE && key->action != KEY_SPACE;
     lv_draw_rect_dsc_init(face);
     face->radius = mm_to_px(0.8);
@@ -339,16 +448,18 @@ static bool key_face(int index, const keyboard_key_t *key, bool paper, lv_draw_r
     return lit;
 }
 
-/* @cost O(keys) per draw; keys <= KEYBOARD_MAX_KEYS */
+/* @cost O(keys + options) per draw; keys <= KEYBOARD_MAX_KEYS, options <= LUMILANG_CHOICES_MAX */
 static void keyboard_draw_keys(lv_layer_t *layer)
 {
     bool paper = keyboard_epaper();
+    const input_field_t *field = input_of(s_kb.field);
+    int chosen = field ? input_chosen(field) : -1;   /* the option a list shows lit */
     for (int index = 0; index < s_live->plan.count; index++) {
         const keyboard_key_t *key = &s_live->plan.keys[index].key;
         lv_area_t area;
         keyboard_key_area(index, &area);
         lv_draw_rect_dsc_t face;
-        bool lit = key_face(index, key, paper, &face);
+        bool lit = key_face(index, key, paper, key->action == KEY_OPTION && key->page == chosen, &face);
         lv_draw_rect(layer, &face, &area);
         char caption[24];
         const char *text = key_caption(key, caption);
@@ -375,7 +486,8 @@ static void keyboard_draw_preview(lv_layer_t *layer, const lv_area_t *sheet)
     const lv_font_t *font = font_role_v(LUMIVV_BODY), *small = font_role_v(LUMIVV_CAPTION);
     int32_t pad = mm_to_px(1.5);
     char count[40];
-    if (field->kind == LUMIVV_NUMBER) snprintf(count, sizeof count, "%.*f \xe2\x80\x93 %.*f", field->decimals, field->min, field->decimals, field->max);
+    if (input_choice(field)) count[0] = '\0';
+    else if (field->kind == LUMIVV_NUMBER) snprintf(count, sizeof count, "%.*f \xe2\x80\x93 %.*f", field->decimals, field->min, field->decimals, field->max);
     else snprintf(count, sizeof count, "%u/%u", keyboard_char_count(field->text), field->max_chars);
     int32_t count_width = text_width(count, small);
     lv_area_t count_box = { row.x2 - pad - count_width, row.y1, row.x2 - pad, row.y2 };
@@ -386,7 +498,7 @@ static void keyboard_draw_preview(lv_layer_t *layer, const lv_area_t *sheet)
     bool placeholder;
     const char *shown = input_shown(field, mask, sizeof mask, &placeholder);
     lv_area_t text = { close.x2 + 1, row.y1, count_box.x1 - pad, row.y2 };
-    draw_text_line(layer, &text, shown, font, lumilang_token(placeholder ? "muted" : "fg"), !placeholder);
+    draw_text_line(layer, &text, shown, font, lumilang_token(placeholder ? "muted" : "fg"), !placeholder && !input_choice(field));
 }
 
 /* @cost O(keys + chars) per draw; keys <= KEYBOARD_MAX_KEYS, chars <= LUMILANG_INPUT_CHARS */
@@ -403,11 +515,19 @@ static void keyboard_draw(lv_event_t *e)
 /* The pad a pin or a number types on, and which of the number pad's optional keys its range asks for. */
 static keyboard_page_t keyboard_pad_of(const input_field_t *field)
 {
-    return field->kind == LUMIVV_NUMBER ? KEYBOARD_NUMBER : KEYBOARD_DIGITS;
+    return input_choice(field) ? KEYBOARD_CHOICES : field->kind == LUMIVV_NUMBER ? KEYBOARD_NUMBER : KEYBOARD_DIGITS;
 }
 
+/* A pad that is not the text keyboard: a pin's, a number's or a choice field's list. */
+static bool keyboard_is_pad(const input_field_t *field)
+{
+    return field->kind == LUMIVV_PIN || field->kind == LUMIVV_NUMBER || input_choice(field);
+}
+
+/* The number pad's optional keys, or a choice list's option count. */
 static unsigned keyboard_number_keys(const input_field_t *field)
 {
+    if (input_choice(field)) return field->choices->count;
     if (field->kind != LUMIVV_NUMBER) return 0;
     return (field->min < 0 ? KEYBOARD_NUMBER_SIGN : 0u) | (field->decimals ? KEYBOARD_NUMBER_POINT : 0u);
 }
@@ -420,7 +540,7 @@ static void keyboard_layout(void)
     int16_t width = (int16_t) lv_area_get_width(&sheet), height = (int16_t) lv_area_get_height(&sheet);
     int16_t gap = (int16_t) LV_MAX(2, mm_to_px(0.8));
     s_live->form = width * 25.4 / lumilang_dpi() / 10 >= 6.0 ? KEYBOARD_FULL : KEYBOARD_COMPACT;
-    if (field && (field->kind == LUMIVV_PIN || field->kind == LUMIVV_NUMBER)) s_live->page = keyboard_pad_of(field);
+    if (field && keyboard_is_pad(field)) s_live->page = keyboard_pad_of(field);
     keyboard_plan(&s_live->plan, s_live->form, (keyboard_page_t) s_live->page, s_kb.language, &s_live->cycles, 0,
                   s_live->preview_height, width, (int16_t) ((height - s_live->preview_height) / KEYBOARD_MAX_ROWS), gap,
                   field ? keyboard_number_keys(field) : 0);
@@ -489,13 +609,25 @@ static void keyboard_cycle(int index)
 }
 
 /* Whether enter may report the field: enough characters, and a number inside min..max (@req UI-107). */
+/* @cost O(chars + options) per enter; chars <= LUMILANG_INPUT_CHARS, options <= LUMILANG_CHOICES_MAX */
 static bool input_complete(const input_field_t *field)
 {
     double value;
+    if (input_choice(field)) return input_chosen(field) >= 0;
     if (field->kind == LUMIVV_NUMBER) return keyboard_number_parse(field->text, &value) && value >= field->min && value <= field->max;
     return keyboard_char_count(field->text) >= field->min_chars;
 }
 
+/* A choice field takes option `index` as its value; false past its options. */
+static bool input_pick(input_field_t *field, int index)
+{
+    if (!input_choice(field) || index < 0 || index >= field->choices->count) return false;
+    snprintf(field->text, sizeof field->text, "%s", field->choices->option[index].value);
+    field->typed = true;
+    return true;
+}
+
+/* @cost O(chars + options) per enter; as input_complete */
 static void keyboard_submit(void)
 {
     input_field_t *field = input_of(s_kb.field);
@@ -535,6 +667,7 @@ static void keyboard_edit(int index, const keyboard_key_t *key, bool hold)
 }
 
 /* What one key does to the field and the keyboard. */
+/* @cost O(chars + options) per key; as input_complete */
 static void keyboard_act(int index, bool hold)
 {
     if (index < 0 || index >= s_live->plan.count || !input_of(s_kb.field)) return;
@@ -548,6 +681,11 @@ static void keyboard_act(int index, bool hold)
     }
     if (key->action == KEY_PAGE) {
         keyboard_page(key->page);
+        return;
+    }
+    if (key->action == KEY_OPTION) {
+        input_pick(input_of(s_kb.field), key->page);
+        keyboard_submit();
         return;
     }
     keyboard_edit(index, key, hold);
@@ -572,6 +710,7 @@ static int keyboard_point_key(void)
     return keyboard_key_at(&s_live->plan, x, y, mm_to_px(3));
 }
 
+/* @cost O(chars + options) per key; as keyboard_act */
 static void keyboard_pressed(lv_event_t *e)
 {
     if (!s_live || lv_event_get_target_obj(e) != s_kb.sheet) return;
@@ -640,7 +779,7 @@ static void keyboard_show(lv_obj_t *field)
         keyboard_place();
     }
     const input_field_t *typed = input_of(field);
-    bool pad = typed->kind == LUMIVV_PIN || typed->kind == LUMIVV_NUMBER;
+    bool pad = keyboard_is_pad(typed);
     s_live->page = pad ? keyboard_pad_of(typed) : s_live->page >= KEYBOARD_DIGITS ? KEYBOARD_LETTERS : s_live->page;
     s_live->cursor = -1;
     keyboard_layout();
@@ -656,6 +795,7 @@ bool lumilang_keyboard_back(void)
 
 /* A key board's role while the keyboard is up: the ring walks the keys (no wrap across, next/previous wrap), act
  * presses the key under it, back closes. */
+/* @cost O(chars + options) per key; as keyboard_act */
 static void keyboard_key_role(lumilang_key_role_t role)
 {
     if (role == LUMILANG_KEY_BACK) {
@@ -701,10 +841,35 @@ bool lumilang_keyboard_key(lv_obj_t *sheet, int index, lv_area_t *area, char nam
 
 /* ------------------------------------------------- the field's own events */
 
+/* A segmented field's tap: the segment under the finger, or the next option for a key's act; reported at once. */
+/* @cost O(options) per tap; options <= LUMILANG_CHOICES_MAX */
+static void input_segment_tapped(lv_obj_t *o, input_field_t *field)
+{
+    lv_indev_t *indev = lv_indev_active();
+    int index = (input_chosen(field) + 1) % field->choices->count;
+    if (indev && lv_indev_get_type(indev) == LV_INDEV_TYPE_POINTER) {
+        lv_point_t point;
+        lv_area_t area;
+        lv_indev_get_point(indev, &point);
+        lv_obj_get_content_coords(o, &area);
+        index = clampi((int32_t) ((point.x - area.x1) * field->choices->count / LV_MAX(1, lv_area_get_width(&area))), 0,
+                         field->choices->count - 1);
+    }
+    input_pick(field, index);
+    lv_obj_invalidate(o);
+    lv_obj_send_event(o, LV_EVENT_READY, NULL);
+    field = input_of(o);   /* a `set` may have rebuilt the screen */
+    if (field) field->typed = false;
+}
+
+/* @cost O(options) per tap; as input_segment_tapped */
 static void input_tapped(lv_event_t *e)
 {
     if (!press_answer(e)) return;
-    keyboard_show(lv_event_get_target_obj(e));
+    lv_obj_t *o = lv_event_get_target_obj(e);
+    input_field_t *field = input_of(o);
+    if (field && field->kind == LUMIVV_SEGMENTED) input_segment_tapped(o, field);
+    else keyboard_show(o);
 }
 
 /* What enter reports: the verb with the text, a password's as its length alone wherever it is printed. */
@@ -734,6 +899,34 @@ static void input_submitted(lv_event_t *e)
                                       .local = built_locally(o) });
 }
 
+/* A choice field's options: each a value, or a value and its label; past LUMILANG_CHOICES_MAX, or fewer than two, or
+ * no memory for them, logged, and a field short of two options types text instead. @req UI-109 */
+/* @cost O(options) per node; options <= LUMILANG_CHOICES_MAX */
+static void input_choice_options(ctx_t *c, lumiv_t node, input_field_t *field)
+{
+    input_choices_t *choices = lumilang_calloc(1, sizeof *choices);
+    if (!choices) LUMILOG(W, 159, "input: no memory for a choice field's options; it types text");
+    LUMIV_FOREACH(item, choices ? P(c, node, LUMIK_OPTIONS) : lumiv_none()) {
+        if (choices->count == LUMILANG_CHOICES_MAX) {
+            LUMILOG(W, 160, "input: a choice field keeps its first %u options", (unsigned) LUMILANG_CHOICES_MAX);
+            break;
+        }
+        input_option_t *option = &choices->option[choices->count];
+        lumiv_t value = lumiv_is_obj(item) ? lumiv_get(item, LUMIK_VALUE) : item, label = lumiv_is_obj(item) ? lumiv_get(item, LUMIK_LABEL) : lumiv_none();
+        if (!lumiv_is_str(value)) continue;
+        lumiv_text(value, option->value, sizeof option->value);
+        if (lumiv_is_str(label)) lumiv_text(label, option->label, sizeof option->label);
+        choices->count++;
+    }
+    if (choices && choices->count >= 2) {
+        field->choices = choices;
+        return;
+    }
+    if (choices) LUMILOG(W, 161, "input: a choice field has fewer than two options; it types text");
+    free(choices);
+    field->kind = LUMIVV_TEXT;
+}
+
 /* A number field's range and places: min 0, max 100, no places unless the document says; a range that holds
  * nothing is logged and opened to the default's. */
 static void input_number_options(ctx_t *c, lumiv_t node, input_field_t *field)
@@ -749,11 +942,14 @@ static void input_number_options(ctx_t *c, lumiv_t node, input_field_t *field)
 }
 
 /* What the document says of the field: its kind, its lengths and its placeholder. */
+/* @cost O(options) per node; options <= LUMILANG_CHOICES_MAX */
 static void input_options(ctx_t *c, lumiv_t node, input_field_t *field)
 {
     lumiv_t kind = P(c, node, LUMIK_KIND);
     int vocab = lumiv_is_str(kind) ? lumiv_vocab(kind) : LUMIVV_TEXT;
-    field->kind = (uint8_t) (vocab == LUMIVV_PASSWORD || vocab == LUMIVV_PIN || vocab == LUMIVV_NUMBER ? vocab : LUMIVV_TEXT);
+    bool known = vocab == LUMIVV_PASSWORD || vocab == LUMIVV_PIN || vocab == LUMIVV_NUMBER || vocab == LUMIVV_SELECT || vocab == LUMIVV_SEGMENTED;
+    field->kind = (uint8_t) (known ? vocab : LUMIVV_TEXT);
+    if (field->kind == LUMIVV_SELECT || field->kind == LUMIVV_SEGMENTED) input_choice_options(c, node, field);
     lumiv_t most = P(c, node, LUMIK_MAX_LENGTH), least = P(c, node, LUMIK_MIN_LENGTH);
     int32_t default_chars = field->kind == LUMIVV_NUMBER ? LUMILANG_NUMBER_DEFAULT : LUMILANG_INPUT_DEFAULT;
     field->max_chars = (uint8_t) LV_MAX(1, LV_MIN(lumiv_is_num(most) ? lumiv_int(most, default_chars) : default_chars, LUMILANG_INPUT_CHARS));

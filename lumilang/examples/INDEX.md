@@ -224,6 +224,9 @@ this and see what it looks like".
   a network name bound to state, a password drawn as bullets and refused a
   `value`, a door code from the number pad that keeps its leading zero;
   `min_length` holds enter back, `on.submit` reports the text.
+- `choice-fields/` — a `select` (the mode: a list the field opens, two
+  columns for six options) and a `segmented` row (the fan, picked in place);
+  each reports the option's value, shows its label.
 - `number-entry/` — three `kind: "number"` fields on the number pad: a bound
   setpoint with one place (a point key), a whole-minute timer, an offset below
   zero (a sign key); enter reports a number inside `min`..`max` or nothing.

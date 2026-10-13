@@ -4,18 +4,14 @@ thermostat setpoint the server knows, with one place (the pad gets a point key);
 minutes (no point, no sign); a freezer offset that may go below zero (the pad gets a sign key).
 Enter reports a number inside min..max; outside it the range turns red and nothing is sent.
 """
-import importlib.util
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from _common import main  # noqa: E402
+from _common import example_module, main  # noqa: E402
 
-# The labelled field is text-entry's, so the two examples keep one shape.
-_spec = importlib.util.spec_from_file_location("text_entry_generate", HERE.parent / "text-entry" / "generate.py")
-_text_entry = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(_text_entry)
+_text_entry = example_module("text-entry")   # the labelled field is text-entry's: one shape
 
 
 def field(id_, label, **props):

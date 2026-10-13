@@ -11,7 +11,7 @@ typedef enum {
     KEYBOARD_ENGLISH, KEYBOARD_GERMAN, KEYBOARD_FRENCH, KEYBOARD_ITALIAN, KEYBOARD_SPANISH, KEYBOARD_LANGUAGES
 } keyboard_language_t;
 
-typedef enum { KEYBOARD_LETTERS, KEYBOARD_ACCENTS, KEYBOARD_SYMBOLS, KEYBOARD_DIGITS, KEYBOARD_NUMBER } keyboard_page_t;
+typedef enum { KEYBOARD_LETTERS, KEYBOARD_ACCENTS, KEYBOARD_SYMBOLS, KEYBOARD_DIGITS, KEYBOARD_NUMBER, KEYBOARD_CHOICES } keyboard_page_t;
 
 /* The number pad's optional keys (KEYBOARD_NUMBER): a sign key where the range goes below zero, a point where it has places. */
 #define KEYBOARD_NUMBER_SIGN  1u
@@ -25,6 +25,7 @@ typedef enum {
     KEY_CYCLE,     /* multi-tap: each tap within KEYBOARD_CYCLE_MS steps through `text` in place */
     KEY_SHIFT, KEY_DELETE, KEY_ENTER, KEY_SPACE,
     KEY_SIGN,      /* a number's leading minus, on and off */
+    KEY_OPTION,    /* a choice field's option `page` (its index): picks it and reports it */
     KEY_PAGE,      /* shows page `page` */
 } keyboard_action_t;
 
@@ -344,6 +345,23 @@ static inline void keyboard_plan_number(keyboard_builder_t *builder, unsigned ke
     keyboard_put(builder, KEYBOARD_SPECIAL(KEY_ENTER, "enter", 1));
 }
 
+/* A choice field's list (@req UI-109): one key per option, in reading order, one column up to 4 options, two up to 8,
+ * three up to 12. */
+static inline unsigned keyboard_choice_columns(unsigned options)
+{
+    return options <= KEYBOARD_MAX_ROWS ? 1 : options <= 2 * KEYBOARD_MAX_ROWS ? 2 : 3;
+}
+
+/* @cost O(options) per layout; options <= 12 */
+static inline void keyboard_plan_choices(keyboard_builder_t *builder, unsigned options)
+{
+    unsigned columns = keyboard_choice_columns(options);
+    for (unsigned index = 0; index < options && index < 3 * KEYBOARD_MAX_ROWS; index++) {
+        if (index && index % columns == 0) keyboard_next_row(builder);
+        keyboard_put(builder, (keyboard_key_t) { .text = "", .action = KEY_OPTION, .page = (uint8_t) index, .span = 1 });
+    }
+}
+
 /* Where every key of `page` sits in a `width` x (4 x `key_height`) area at (`left`, `top`), `gap` between keys. */
 static inline void keyboard_plan(keyboard_plan_t *plan, keyboard_form_t form, keyboard_page_t page,
                                  keyboard_language_t language, const keyboard_cycles_t *cycles,
@@ -352,8 +370,10 @@ static inline void keyboard_plan(keyboard_plan_t *plan, keyboard_form_t form, ke
     memset(plan, 0, sizeof *plan);
     plan->rows = KEYBOARD_MAX_ROWS;
     plan->columns = page == KEYBOARD_DIGITS ? 3 : page == KEYBOARD_NUMBER || form == KEYBOARD_COMPACT ? 4 : 20;
+    if (page == KEYBOARD_CHOICES) plan->columns = (uint8_t) keyboard_choice_columns(number_keys);
     keyboard_builder_t builder = { plan, left, top, width, key_height, gap, 0, 0 };
-    if (page == KEYBOARD_NUMBER) keyboard_plan_number(&builder, number_keys);
+    if (page == KEYBOARD_CHOICES) keyboard_plan_choices(&builder, number_keys);
+    else if (page == KEYBOARD_NUMBER) keyboard_plan_number(&builder, number_keys);
     else if (page == KEYBOARD_DIGITS) keyboard_plan_digits(&builder);
     else if (form == KEYBOARD_FULL) keyboard_plan_full(&builder, page, language);
     else keyboard_plan_compact(&builder, page, cycles);

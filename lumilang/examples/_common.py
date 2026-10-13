@@ -208,3 +208,13 @@ def main(gen_file, build_doc, state=None, sequence=None, argv=None, extra=None, 
     for doc in paths:
         print(f"{doc.relative_to(ROOT)}: matches, and lumilangcheck accepts it")
     return 0
+
+
+def example_module(name):
+    """Another example's generate.py, loaded as a module, so examples share a helper instead of a copy."""
+    import importlib.util
+    location = importlib.util.spec_from_file_location(name.replace("-", "_") + "_generate",
+                                                      Path(__file__).resolve().parent / name / "generate.py")
+    module = importlib.util.module_from_spec(location)
+    location.loader.exec_module(module)
+    return module

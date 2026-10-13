@@ -203,7 +203,9 @@ enum lumilang_key {
     LUMIK_MIN_LENGTH                = 189,   /* "min_length" */
     LUMIK_SUBMIT                    = 190,   /* "submit" */
     LUMIK_DECIMALS                  = 191,   /* "decimals" */
-    LUMIK__COUNT = 192,
+    LUMIK_OPTIONS                   = 192,   /* "options" */
+    LUMIK_LABEL                     = 193,   /* "label" */
+    LUMIK__COUNT = 194,
 };
 
 /* A value drawn from a closed vocabulary the schema states, or
@@ -347,14 +349,16 @@ enum lumilang_value {
     LUMIVV_PIN                      = 134,   /* "pin" */
     LUMIVV_EDITED                   = 135,   /* "edited" */
     LUMIVV_NUMBER                   = 136,   /* "number" */
+    LUMIVV_SELECT                   = 137,   /* "select" */
+    LUMIVV_SEGMENTED                = 138,   /* "segmented" */
 
     /* The value syntaxes that are not words. `luminode.c` decodes
      * these by hand; there is no generated automaton. */
-    LUMIVV_PX                       = 137,   /* a bare integer: device pixels */
-    LUMIVV_MM                       = 138,   /* millimetres, "14mm" or "1.5mm" */
-    LUMIVV_PCT                      = 139,   /* per cent of the parent, 1..100 */
-    LUMIVV_HEX                      = 140,   /* #rrggbb */
-    LUMIVV__COUNT = 141,
+    LUMIVV_PX                       = 139,   /* a bare integer: device pixels */
+    LUMIVV_MM                       = 140,   /* millimetres, "14mm" or "1.5mm" */
+    LUMIVV_PCT                      = 141,   /* per cent of the parent, 1..100 */
+    LUMIVV_HEX                      = 142,   /* #rrggbb */
+    LUMIVV__COUNT = 143,
 };
 
 /* What a key's value syntax may be, beyond its vocabulary of words.
@@ -367,8 +371,8 @@ enum lumilang_value {
 
 /* What the generator found in the schema. A test asserts these, so
  * a schema that grows a key without a regeneration is caught. */
-#define LUMILANG_N_KEYS      190
-#define LUMILANG_N_VALUES    136
+#define LUMILANG_N_KEYS      192
+#define LUMILANG_N_VALUES    138
 #define LUMILANG_N_PATTERNS  7
 #define LUMILANG_N_VOCABS    33
 /* The value syntaxes that are not words: LUMIVV_PX/MM/PCT/HEX. */
