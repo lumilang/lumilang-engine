@@ -9,11 +9,12 @@ include("${lumilang_dir}/../tools/fetchdep.cmake")
 fetchdep("${LUMILANG_ENGINE_DIR}/deps/lwjson.json")
 
 idf_component_register(SRCS ${lumilang_sources} "${CMAKE_CURRENT_LIST_DIR}/../lumilang_port_esp.c"
+                            "${CMAKE_CURRENT_LIST_DIR}/../lumibundle_esp.c"
                        INCLUDE_DIRS "${lumilang_dir}/include" "${LUMILANG_ENGINE_DIR}/generated"
                        PRIV_INCLUDE_DIRS "${LUMILANG_ENGINE_DIR}" "${CMAKE_CURRENT_LIST_DIR}/.."
                                          "${lwjson_SOURCE_DIR}/lwjson/src/include"
                        REQUIRES lvgl
-                       PRIV_REQUIRES heap freertos log esp_common)
+                       PRIV_REQUIRES heap freertos log esp_common esp_rom mbedtls)
 
 # The port logs through ESP_LOGx itself, numbered (lumilang_port_esp_config.h).
 target_compile_definitions(${COMPONENT_LIB} PRIVATE "LUMILANG_PORT_CONFIG=\"lumilang_port_esp_config.h\"")
