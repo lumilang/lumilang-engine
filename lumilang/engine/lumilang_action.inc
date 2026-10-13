@@ -15,22 +15,39 @@ void lumilang_on_event(lumilang_event_cb_t cb)
     s_event_cb = cb;
 }
 
-/* A verb's event, to lumilang_on_event()'s listener. */
-static void verb_report(const char *verb, const char *from)
+/* Whether the document `object` was built from (NULL: the screen's) shipped with the host (lumilang_load_local());
+ * a sheet is the nearest container that holds one. Every event says so; what a verb may do is the host's. @req SEC-20 */
+/* @cost O(depth x sheets) per emit; depth <= LUMILANG_MAX_DEPTH, sheets = LUMILANG_SHEETS */
+static bool built_locally(const lv_obj_t *object)
 {
-    if (s_event_cb) s_event_cb(&(lumilang_event_t) { .kind = LUMILANG_EVENT_VERB, .verb = verb, .from = from });
+    for (const lv_obj_t *at = object; at; at = lv_obj_get_parent(at))
+        for (int slot = 0; slot < LUMILANG_SHEETS; slot++)
+            if (s_sheets[slot].at == at) return s_sheets[slot].p.local;
+    return s_doc_local;
+}
+
+/* A verb's event, to lumilang_on_event()'s listener. */
+/* @cost O(depth x sheets) per emit; as built_locally */
+static void verb_report(const lv_obj_t *object, const char *verb, const char *from)
+{
+    if (s_event_cb)
+        s_event_cb(&(lumilang_event_t) { .kind = LUMILANG_EVENT_VERB, .verb = verb, .from = from, .local = built_locally(object) });
 }
 
 /* One gesture, one callback: a valued report never also calls the verb one,
  * or a plugin publishes the gesture twice. @req PLG-92 */
-static void lumiev_report(const char *verb, const char *from, const double *value)
+/* @cost O(depth x sheets) per emit; as built_locally */
+static void lumiev_report(const lv_obj_t *object, const char *verb, const char *from, const double *value)
 {
     char val[32] = "";
     if (value) snprintf(val, sizeof val, ",\"value\":%.6g", *value);
     printf("@@FEV {\"verb\":\"%s\",\"from\":\"%s\"%s}\n", verb, from, val);
     fflush(stdout);
-    if (!value) verb_report(verb, from);
-    else if (s_event_cb) s_event_cb(&(lumilang_event_t) { .kind = LUMILANG_EVENT_VALUE, .verb = verb, .from = from, .value = *value });
+    if (s_event_cb) {
+        lumilang_event_t event = { .kind = value ? LUMILANG_EVENT_VALUE : LUMILANG_EVENT_VERB, .verb = verb, .from = from,
+                                .value = value ? *value : 0.0, .local = built_locally(object) };
+        s_event_cb(&event);
+    }
 #if PANEL_PYTHON
     if (s_python_hook && !s_python_emitting && verb[0]) s_python_hook(PYTHON_VERB, verb);   /* its writes redraw inside this event, as a tap's `set` does */
 #endif
@@ -44,6 +61,7 @@ static const char *node_id(lv_obj_t *obj)
 
 /* A node with `checked` reports the value it asks for, !checked, and
  * leaves the flip to the server's next state. @req UI-56 */
+/* @cost O(depth x sheets) per tap; as lumiev_report */
 static void on_tap(lv_event_t *e)
 {
     bool clicked = lv_event_get_code(e) == LV_EVENT_CLICKED;
@@ -53,7 +71,7 @@ static void on_tap(lv_event_t *e)
     if (set_report(obj, lv_event_get_code(e), emit)) return;
     bool asks = clicked && lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_4);
     double want = !lv_obj_has_state(obj, LV_STATE_CHECKED);
-    lumiev_report(emit ? emit : "", node_id(obj), asks ? &want : NULL);
+    lumiev_report(obj, emit ? emit : "", node_id(obj), asks ? &want : NULL);
 }
 
 
@@ -67,6 +85,7 @@ bool lumilang_node_value(lv_obj_t *o, int32_t *out)
     return false;
 }
 
+/* @cost O(depth x sheets) per change; as lumiev_report */
 static void on_change(lv_event_t *e)
 {
     int32_t v;
@@ -77,11 +96,12 @@ static void on_change(lv_event_t *e)
     }
     const char *emit = lv_event_get_user_data(e);
     double value = v;
-    lumiev_report(emit ? emit : "", node_id(obj), &value);
+    lumiev_report(obj, emit ? emit : "", node_id(obj), &value);
 }
 
 /* One registration, because a document cannot say how often it wants to be
  * told. panel/test/test_lumilang_action.c is where that is held. */
+/* @cost O(depth x sheets) per hold; as on_tap */
 static void on_hold(lv_event_t *e)
 {
     on_tap(e);
@@ -332,12 +352,13 @@ const char *lumilang_swipe_verb(const char *dir)
 }
 
 /* main.c's callback says a bare emit as @@VERB, so no @@FEV of its own. */
+/* @cost O(depth x sheets) per swipe; as verb_report */
 bool lumilang_swipe(const char *travel)
 {
     if (!lumilang_swipe_verb(travel)) return false;
     int i = swipe_at(travel);
     bool reported = s_swipe[i].set && swipe_set(s_swipe[i].set, s_swipe[i].verb);
-    if (!reported && s_swipe[i].verb) verb_report(s_swipe[i].verb, SWIPE_FROM[i]);
+    if (!reported && s_swipe[i].verb) verb_report(NULL, s_swipe[i].verb, SWIPE_FROM[i]);
     return true;
 }
 

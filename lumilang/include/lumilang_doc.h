@@ -14,6 +14,9 @@ lumilang_err_t lumilang_load_parsed(struct luminode_doc *doc, uint64_t fp, size_
 /* As lumilang_load_into(), for a tree parsed as it arrived; `doc` is taken. */
 lumilang_err_t lumilang_load_parsed_into(lv_obj_t *parent, struct luminode_doc *doc, uint64_t fp, size_t len,
                                    const char *state_json, lumilang_report_t *report);
+/* As lumilang_load_into_local(), for a tree parsed as it arrived; `doc` is taken. @req SEC-20 */
+lumilang_err_t lumilang_load_parsed_into_local(lv_obj_t *parent, struct luminode_doc *doc, uint64_t doc_fingerprint, size_t length,
+                                          const char *state_json, lumilang_report_t *report);
 /* A state parsed already: given here, then taken by the next entry point whose `state_json` is lumilang_state_tree, in
  * place of parsing text. A new one replaces (and frees) one not yet taken; NULL drops it. */
 extern const char lumilang_state_tree[];

@@ -163,12 +163,20 @@ lumilang_err_t lumilang_load_into(lv_obj_t *parent, const char *doc_json,
 lumilang_err_t lumilang_load(const char *doc_json, const char *state_json,
                        lumilang_report_t *report);
 
+/* A document that shipped with the host - compiled into its firmware - loaded as lumilang_load() and lumilang_load_into()
+ * load any other; every event it emits says so (lumilang_event_t.local). LumiLang gives no verb a meaning: which verbs a
+ * host acts on, and from which documents, is the host's decision. @req SEC-20 */
+lumilang_err_t lumilang_load_local(const char *doc_json, const char *state_json, lumilang_report_t *report);
+lumilang_err_t lumilang_load_into_local(lv_obj_t *parent, const char *doc_json, const char *state_json,
+                                  lumilang_report_t *report);
+
+
 /* A new state for the document on the glass, with no document text: the
  * renderer patches against the parsed tree it retained from the last
  * lumilang_load(), in place where only bound values moved, else rebuilt from
  * that tree (DEV-9 as above). A caller holding no copy of its document
  * redraws with this. LUMILANG_ERR_INVALID_STATE when the screen up is not one a
- * lumilang_load() built; `report` as lumilang_load(). @req DEV-3 */
+ * lumilang_load() built, or is a local one (lumilang_load_local()); `report` as lumilang_load(). @req DEV-3 */
 lumilang_err_t lumilang_patch(const char *state_json, lumilang_report_t *report);
 
 /* Which document the screen up was built from, as a number that changes with
@@ -204,6 +212,7 @@ typedef struct {
     lumilang_event_kind_t kind;
     const char *verb, *from;
     double value;
+    bool local;   /* the emitting document shipped with the host (lumilang_load_local()); which verbs that allows is the host's. @req SEC-20 */
 } lumilang_event_t;
 typedef void (*lumilang_event_cb_t)(const lumilang_event_t *event);
 void lumilang_on_event(lumilang_event_cb_t cb);

@@ -26,6 +26,7 @@ typedef struct {
     int depth;                  /* the widget levels cost_walk() counted, at most LUMILANG_MAX_DEPTH */
     uint64_t doc_fingerprint;
     size_t doc_len;
+    bool local;                 /* shipped with the host: lumilang_load_local(). @req SEC-20 */
 } parsed_t;
 
 /* The document being built (s_doc_building, lumilang_internal.h) and its table, until adopted: a group laid out before
@@ -43,6 +44,8 @@ static size_t s_pool_bytes;
 static int s_node_count;
 static uint64_t s_doc_fingerprint;
 static size_t s_doc_len;
+/* The screen's document shipped with the host, and so does the one being loaded now. @req SEC-20 */
+static bool s_doc_local, s_loading_local;
 
 /* @cost O(len) per document; len = the document's bytes (kusama 498,713) */
 static uint64_t fingerprint(const char *text, size_t len)

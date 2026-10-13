@@ -172,6 +172,7 @@ static lumilang_err_t adopt_doc(luminode_doc_t *tree, uint64_t fp, size_t len,
     p->doc = tree;
     p->doc_len = len;
     p->doc_fingerprint = fp;
+    p->local = s_loading_local;
 
     lumiv_t doc = lumiv_of(p->doc, luminode_root(p->doc));
     lumiv_t ver = lumiv_get(doc, LUMIK_LUMILANG);
@@ -494,6 +495,7 @@ static void adopt_screen(lv_obj_t *scr, parsed_t *p, const lumilang_report_t *re
     s_node_count  = p->node_count;
     s_doc_fingerprint = p->doc_fingerprint;
     s_doc_len = p->doc_len;
+    s_doc_local = p->local;
     memset(p, 0, sizeof(*p));
     swipes_adopt(lumiv_of(s_doc_owned, luminode_root(s_doc_owned)), s_names_owned, s_scopes_owned);
     track_screen(scr, report);
@@ -1465,7 +1467,7 @@ static bool same_state(const luminode_doc_t *a, const luminode_doc_t *b)
  * for trusted static documents, not hostile input. */
 static bool same_identity(uint64_t fp, size_t len)
 {
-    return s_doc_owned && len == s_doc_len && fp == s_doc_fingerprint;
+    return s_doc_owned && len == s_doc_len && fp == s_doc_fingerprint && s_doc_local == s_loading_local;
 }
 
 /* @cost O(len) per document; len = the document's bytes */
@@ -1543,7 +1545,7 @@ static parsed_t retained_parsed(void)
     return (parsed_t) { .doc = s_doc_owned, .state = s_state_owned,
                         .names = s_names_owned, .scopes = s_scopes_owned, .pool_bytes = s_pool_bytes,
                         .node_count = s_node_count, .doc_fingerprint = s_doc_fingerprint,
-                        .doc_len = s_doc_len };
+                        .doc_len = s_doc_len, .local = s_doc_local };
 }
 
 /* The previous compact tree back up in the refused replacement's place, laid out
@@ -1740,7 +1742,8 @@ lumilang_err_t lumilang_patch(const char *state_json, lumilang_report_t *report)
     if (!report) return LUMILANG_ERR_INVALID_ARG;
     memset(report, 0, sizeof(*report));
     lv_obj_t *old = lv_screen_active();
-    if (!s_doc_owned || !old || old != s_tracked_scr) return LUMILANG_ERR_INVALID_STATE;
+    /* An app's state never reaches a local screen, whose bound verbs its host trusts. @req SEC-20 */
+    if (!s_doc_owned || !old || old != s_tracked_scr || s_doc_local) return LUMILANG_ERR_INVALID_STATE;
     when_memo_clear();
     if (same_keys() && patch_or_skip(state_json, report)) return LUMILANG_OK;
 
@@ -2043,6 +2046,37 @@ static lumilang_err_t render_into(lv_obj_t *parent, parsed_t *p, lumilang_report
     parsed_free(p);
     return LUMILANG_ERR_NO_MEM;
 }
+
+/* A document that shipped with the host: as the entry point each wraps, its events marked local. @req SEC-20 */
+/* @cost O(len + nodes x (cls x keys + pts x count x instr)) per build; as lumilang_load */
+lumilang_err_t lumilang_load_local(const char *doc_json, const char *state_json, lumilang_report_t *report)
+{
+    s_loading_local = true;
+    lumilang_err_t result = lumilang_load(doc_json, state_json, report);
+    s_loading_local = false;
+    return result;
+}
+
+/* @cost O(len + nodes x (cls x keys + pts x count x instr)) per build; as lumilang_load_into */
+lumilang_err_t lumilang_load_into_local(lv_obj_t *parent, const char *doc_json, const char *state_json,
+                                   lumilang_report_t *report)
+{
+    s_loading_local = true;
+    lumilang_err_t result = lumilang_load_into(parent, doc_json, state_json, report);
+    s_loading_local = false;
+    return result;
+}
+
+/* @cost O(nodes x (cls x keys + pts x count x instr)) per build; as lumilang_load_parsed_into */
+lumilang_err_t lumilang_load_parsed_into_local(lv_obj_t *parent, luminode_doc_t *doc, uint64_t doc_fingerprint, size_t length,
+                                          const char *state_json, lumilang_report_t *report)
+{
+    s_loading_local = true;
+    lumilang_err_t result = lumilang_load_parsed_into(parent, doc, doc_fingerprint, length, state_json, report);
+    s_loading_local = false;
+    return result;
+}
+
 
 /* Last, in this order: they drive the patch pass defined above; a call to a later part goes through lumilang_internal.h. */
 #include "lumilang_stamp.inc"

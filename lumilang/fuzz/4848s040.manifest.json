@@ -1,0 +1,1084 @@
+{
+ "lumilang": 1,
+ "device": "4848s040test",
+ "panel": {
+  "w": 480,
+  "h": 480,
+  "dpi": 163,
+  "shape": "rect"
+ },
+ "classes": [
+  "compact",
+  "portrait"
+ ],
+ "types": [
+  "box",
+  "row",
+  "col",
+  "spacer",
+  "label",
+  "button",
+  "arc",
+  "bar",
+  "slider",
+  "toggle",
+  "scale",
+  "line",
+  "polygon",
+  "image",
+  "repeat",
+  "shapes",
+  "cuboid",
+  "prism",
+  "extrusion",
+  "face",
+  "polyline"
+ ],
+ "actions": [
+  "emit",
+  "nav",
+  "set"
+ ],
+ "features": [
+  "mm",
+  "wrap",
+  "grid",
+  "snap",
+  "overflow",
+  "each",
+  "style_if",
+  "hold",
+  "layers",
+  "scale",
+  "transition",
+  "swipe",
+  "swipe_set",
+  "checked",
+  "drag",
+  "scene3d"
+ ],
+ "fonts": [
+  "caption",
+  "label",
+  "body",
+  "title",
+  "numeral",
+  "display",
+  "icon",
+  "icon_fill"
+ ],
+ "tokens": [
+  "bg",
+  "surface_1",
+  "surface_2",
+  "surface_3",
+  "outline",
+  "muted",
+  "fg",
+  "accent",
+  "on_accent",
+  "accent_container",
+  "on_accent_container",
+  "ok",
+  "warn",
+  "danger",
+  "heat",
+  "cool",
+  "water",
+  "grass",
+  "light",
+  "shade"
+ ],
+ "images": {
+  "pause": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "play": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "skip_back": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "skip_forward": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:lightbulb": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:lightbulb-off": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:lightbulb-group": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:ceiling-light": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:floor-lamp": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:lamp": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:led-strip-variant": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:toggle-switch-variant": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:toggle-switch-variant-off": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:toggle-switch-outline": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:toggle-switch-off-outline": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:power-plug": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:power-plug-off": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:power": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:fan": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:fan-off": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:window-shutter": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:window-shutter-open": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:blinds": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:blinds-open": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:blinds-horizontal": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:blinds-horizontal-closed": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:curtains": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:curtains-closed": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:roller-shade": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:roller-shade-closed": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:awning-outline": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:garage": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:garage-open": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:gate": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:gate-open": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:door-open": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:door-closed": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:window-open": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:window-closed": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:valve": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:valve-open": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:valve-closed": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:arrow-up": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:arrow-down": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:stop": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:lock": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:lock-open": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:lock-open-variant": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:lock-alert": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:lock-clock": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:thermostat": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:thermostat-auto": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:fire": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:snowflake": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:sun-snowflake-variant": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:water-percent": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:air-conditioner": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:radiator": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:water-boiler": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:air-humidifier": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:leaf": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:home": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:bed": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:sofa": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:cast": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:cast-connected": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:speaker": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:television": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:play": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:pause": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:skip-next": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:skip-previous": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:volume-high": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:volume-medium": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:volume-low": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:volume-off": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:shuffle-variant": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:repeat": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:music": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:shield": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:shield-off": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:shield-home": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:shield-lock": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:shield-moon": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:shield-airplane": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:shield-outline": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:shield-sync": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:security": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:bell-ring": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:robot-vacuum": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:robot-mower": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:account": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:account-arrow-right": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:home-account": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:palette": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:script-text": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:gesture-tap-button": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:robot": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:cctv": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:video": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:video-off": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:thermometer": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:gauge": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:flash": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:lightning-bolt": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:current-ac": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:sine-wave": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:battery": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:battery-50": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:battery-10": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:battery-charging": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:battery-alert": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:molecule-co2": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:molecule-co": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:air-filter": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:blur": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:brightness-5": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:clock-outline": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:signal": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:wifi": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:wifi-off": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:water": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:cash": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:counter": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:speedometer": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:meter-gas": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:solar-power": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:home-battery": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:transmission-tower": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:motion-sensor": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:motion-sensor-off": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:smoke-detector": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:smoke-detector-alert": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:water-alert": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:water-off": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:check-circle": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:alert-circle": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:check-network-outline": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:close-network-outline": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:vibrate": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:weather-sunny": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:weather-night": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:weather-cloudy": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:weather-partly-cloudy": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:weather-rainy": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:weather-pouring": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:weather-snowy": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:weather-snowy-rainy": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:weather-fog": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:weather-hail": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:weather-lightning": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:weather-lightning-rainy": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:weather-windy": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:weather-windy-variant": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:alert-circle-outline": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:cog": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:chevron-left": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:chevron-right": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:chevron-up": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:chevron-down": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:close": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:check": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:plus": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:minus": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:dots-horizontal": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:menu": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:information-outline": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:alert": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:bell": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:bell-off": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:timer-outline": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:calendar": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:image": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:format-list-bulleted": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:ray-vertex": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:map-marker-radius": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:form-textbox": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:eye-check": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:calendar-clock": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:home-assistant": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  },
+  "mdi:view-grid-plus": {
+   "w": 24,
+   "h": 24,
+   "cf": "A8"
+  }
+ },
+ "image_formats": [
+  "RGB565",
+  "RGB565A8",
+  "A8",
+  "I1",
+  "I2",
+  "I4"
+ ],
+ "style_keys": [
+  "background_color",
+  "background_opacity",
+  "gradient_to",
+  "gradient_direction",
+  "color",
+  "tint",
+  "border_color",
+  "border_width",
+  "border_radius",
+  "padding",
+  "font",
+  "opacity",
+  "arc_color",
+  "track_color",
+  "arc_width",
+  "from",
+  "to",
+  "arc_knob",
+  "arc_mode",
+  "scale_color",
+  "scale_width",
+  "scale_tick_length",
+  "stroke_color",
+  "stroke_width",
+  "fill_color",
+  "route_gap",
+  "clip",
+  "width",
+  "height",
+  "min_width",
+  "min_height",
+  "max_width",
+  "max_height",
+  "grow",
+  "span",
+  "gap",
+  "align",
+  "justify",
+  "wrap",
+  "columns",
+  "max_lines",
+  "text_align",
+  "text_overflow",
+  "reserve",
+  "scroll",
+  "scroll_snap",
+  "while"
+ ],
+ "states": [
+  "pressed",
+  "checked",
+  "disabled",
+  "focused",
+  "dragging"
+ ],
+ "max_nodes": 300,
+ "max_layers": 4,
+ "each_max": 64,
+ "pool_bytes": 98304,
+ "nav": {
+  "mode": "gesture",
+  "modes": [
+   "gesture",
+   "buttons",
+   "edge"
+  ],
+  "bar_mm": 8,
+  "edge_mm": [
+   12,
+   7
+  ]
+ },
+ "display": "colour",
+ "motion_kinds": [
+  "flow"
+ ]
+}

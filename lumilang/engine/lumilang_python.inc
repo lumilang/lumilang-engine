@@ -46,10 +46,11 @@ static void python_redraw(void)
 }
 
 /* Upstream as a tap's emit, from "script"; never back into the script. */
+/* @cost O(depth x sheets) per emit; as lumiev_report */
 static void python_emit(const char *verb, const double *value)
 {
     s_python_emitting = true;
-    lumiev_report(verb, "script", value);
+    lumiev_report(NULL, verb, "script", value);
     s_python_emitting = false;
 }
 

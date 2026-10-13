@@ -296,9 +296,10 @@ static const char *drag_verb(lumiv_t node, int which)
 }
 
 /* One value report per part, `from` its key. @req UI-57 @req PLG-92 */
+/* @cost O(depth x sheets) per report; as lumiev_report */
 static void drag_report(const char *verb, const char *key, double v)
 {
-    if (verb) lumiev_report(verb, key, &v);
+    if (verb) lumiev_report(NULL, verb, key, &v);
 }
 
 static void drag_write(bool held)
@@ -361,7 +362,7 @@ static void drag_threshold_fire(void)
     lumiv_t set = lumiv_is_obj(act) ? lumiv_get(act, LUMIK_SET) : lumiv_none();
     if (lumiv_is_obj(set)) set_write(set.h, s_drag.fs);
     const char *verb = drag_verb(node, LUMIK_THRESHOLD);
-    if (verb && !(lumiv_is_obj(set) && set_reported(set.h, s_drag.fs, verb))) lumiev_report(verb, s_drag.key[s_drag.thr_part], NULL);
+    if (verb && !(lumiv_is_obj(set) && set_reported(set.h, s_drag.fs, verb))) lumiev_report(NULL, verb, s_drag.key[s_drag.thr_part], NULL);
 }
 
 /* The threshold part passing its threshold from the press's side fires once; `past` follows it both ways. @req UI-91 */
@@ -517,7 +518,7 @@ static void drag_flag(bool down)
 }
 
 /* The press's writes go back. */
-/* @cost O(n * locals) per cancel; n <= 2 parts, locals: the local-state table drag_put_back searches */
+/* @cost O(n * locals) per cancel; n <= 2 parts, locals: the local-state table drag_put_back searches; bounded: the report walks a widget's ancestors and LUMILANG_SHEETS */
 static void drag_undo(bool report)
 {
     lumiv_t node = drag_node();

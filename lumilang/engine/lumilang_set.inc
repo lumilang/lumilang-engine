@@ -88,7 +88,7 @@ static bool set_reported(uint16_t h, uint16_t fs, const char *verb)
         lumiv_t now = k && set_key(fs, k, klen, key, sizeof key) ? local_get(key, (unsigned) strlen(key)) : lumiv_none();
         if (!lumiv_is_num(now)) continue;
         double num = lumiv_dbl(now);
-        if (verb) lumiev_report(verb, key, &num);
+        if (verb) lumiev_report(NULL, verb, key, &num);
         any = true;
     }
     return any;
