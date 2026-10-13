@@ -163,8 +163,16 @@ static s3_t *s_s3;
 uint32_t lumilang_s3_faces_drawn;     /* test and bench: faces filled */
 enum { S3_BSP = 1, S3_OCCLUDE = 2, S3_SMALL = 8 };   /* 4 was band skip, which `reach` does always */
 #define S3_BSP_STATS 7
+#if LUMILANG_S3_SPIKE   /* the 3D structures spike, compiled in only for the host and an experiment image */
 int lumilang_s3_structures;           /* spike: S3_BSP orders by a tree built once, S3_OCCLUDE skips covered rows,
                                     * S3_SMALL fills no face under S3_SMALL_PX2; 0 as ever */
+uint32_t lumilang_s3_bsp_stats[S3_BSP_STATS];
+#define S3_TREE(g) ((g)->bsp)
+#else
+#define lumilang_s3_structures 0      /* every spike test folds away, and with it the code only they reach */
+static uint32_t lumilang_s3_bsp_stats[S3_BSP_STATS];
+#define S3_TREE(g) ((void) (g), (s3_bsp_t *) NULL)   /* no trees without the spike */
+#endif
 #define S3_SMALL_PX2 12              /* S3_SMALL: a face smaller than this many px^2 on the glass is not filled */
 #if LUMILANG_TEST_HOOKS
 uint32_t lumilang_s3_settles, lumilang_s3_moving_fills;   /* test: settle repaints; faces filled at less than full quality */
@@ -895,7 +903,7 @@ static S3_ONCE int32_t s3_turn(const s3_t *g, ctx_t *c)
 /* Corner `v`'s pixel in 1/256 px: a cut's exact place on its edge, else its own whole pixel. */
 static inline void s3_sub_of(const s3_t *g, uint16_t v, int32_t *x, int32_t *y)
 {
-    const s3_bsp_t *b = g->bsp;
+    const s3_bsp_t *b = S3_TREE(g);
     if (b && b->n_cut && (b->is_cut[v >> 5] >> (v & 31) & 1u)) {
         *x = b->sub[v][0];
         *y = b->sub[v][1];
@@ -948,7 +956,7 @@ static void s3_project(s3_t *g, int32_t cs, int32_t sn)
             g->sv[i] = (s3_pt_t) { (int16_t) LV_MAX(INT16_MIN, LV_MIN(px, INT16_MAX)), (int16_t) LV_MAX(INT16_MIN, LV_MIN(py, INT16_MAX)) };   /* off any glass */
         }
     }
-    if (g->bsp && g->bsp->n_cut) s3_bsp_cuts(g);
+    if (S3_TREE(g) && g->bsp->n_cut) s3_bsp_cuts(g);
 }
 
 /* Indices of the convex hull of `p`, counter-clockwise; its count. */
@@ -1526,7 +1534,7 @@ static S3_ONCE void s3_bsp_order(s3_t *g, int32_t cs, int32_t sn)
 /* @cost O(items^2) per update; as s3_sort, or O(nodes + parts) as s3_bsp_order; bounded: s3_sort's windows */
 static void s3_order(s3_t *g, int32_t cs, int32_t sn)
 {
-    if (g->bsp) s3_bsp_order(g, cs, sn);
+    if (S3_TREE(g)) s3_bsp_order(g, cs, sn);
     else s3_sort(g, cs, sn);
 }
 #ifndef LUMILANG_LVGL_MOCK
@@ -1768,7 +1776,7 @@ static bool s3_rows_span(const s3_t *g, const s3_face_t *f, int32_t h, s3_rows_t
     r->area = 0;
     for (uint8_t i = 0; i < f->n; i++) {
         uint16_t v = g->idx[f->i0 + i], u = g->idx[f->i0 + (i + 1) % f->n];
-        if (g->bsp && g->bsp->n_cut && (g->bsp->is_cut[v >> 5] >> (v & 31) & 1u)) return false;
+        if (S3_TREE(g) && g->bsp->n_cut && (g->bsp->is_cut[v >> 5] >> (v & 31) & 1u)) return false;
         r->ymin = LV_MIN(r->ymin, g->sv[v].y);
         r->ymax = LV_MAX(r->ymax, g->sv[v].y);
         r->area += (int32_t) g->sv[v].x * g->sv[u].y - (int32_t) g->sv[u].x * g->sv[v].y;
@@ -2321,8 +2329,6 @@ LUMILANG_HOT_END
 static void s3_free(s3_t *g);
 /* ------------------------------------------------------------ a tree (spike, S3_BSP) --- */
 
-uint32_t lumilang_s3_bsp_stats[S3_BSP_STATS];
-int lumilang_s3_bsp_tune[2] = { S3_BSP_CUT, 0 };   /* spike: a cut's cost in parts, and per unit of height an upright cut repeats */   /* bench, every tree since boot: nodes, parts, cuts, uncut crossings, stuck, bytes */
 
 typedef struct { uint16_t item, key; } s3_part_t;   /* key: the document order of the item it is a part of */
 
@@ -2859,7 +2865,7 @@ static void s3_free(s3_t *g)
         lv_anim_delete(g->flow[f].ld, line_flow_anim_exec_cb);
         free(g->flow[f].ld);
     }
-    s3_bsp_free(g->bsp);
+    s3_bsp_free(S3_TREE(g));
     for (s3_t **p = &s_s3; *p; p = &(*p)->next)
         if (*p == g) {
             *p = g->next;
