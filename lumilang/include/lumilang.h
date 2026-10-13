@@ -173,6 +173,8 @@ lumilang_err_t lumilang_load_into_local(lv_obj_t *parent, const char *doc_json, 
 /* What the renderer refused or held of a document since boot, each also logged. */
 typedef struct {
     unsigned percent_of_content;   /* a `%` size of a parent sized by its content, resolved parent first (SEC-22) */
+    unsigned sizes_clamped;        /* a size or length outside the schema's range, held at its edge (SEC-22) */
+    unsigned seeds_held;           /* a rand() seed that is not a finite number, read as 0 (SEC-22) */
 } lumilang_guard_t;
 lumilang_guard_t lumilang_guard(void);
 

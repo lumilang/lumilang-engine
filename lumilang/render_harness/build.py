@@ -56,7 +56,8 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant=""):
     the worked example.
     """
     suffix = harness.depth_suffix(depth) + ("-san" if sanitize else "") + variant
-    san = ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"] if sanitize else []
+    # float-cast-overflow: gcc's undefined leaves it out, and a cast past an int's range is UB all the same (B-F04/B-F05)
+    san = ["-fsanitize=address,undefined,float-cast-overflow", "-fno-omit-frame-pointer"] if sanitize else []
     exe = BUILD / f"render_harness{suffix}"
     lib = harness.build_lvgl(depth=depth)
 

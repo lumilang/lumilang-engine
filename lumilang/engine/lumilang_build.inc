@@ -1685,8 +1685,9 @@ static bool size_expr_eval(const ctx_t *c, lumiv_t v, int32_t i, int32_t total, 
         s_lumiexpr_pct_full = 10000.0;
         double full = out->pct ? lumiexpr_eval(x, i, total, c->tick, expr_binding_lookup, &lc) : px;
         s_lumiexpr_pct_full = 1.0;
-        out->px = (int32_t) lround(px);
-        out->pct100 = (int32_t) lround(full - px);
+        out->px = (int32_t) lround(size_in_range(px, out->pct ? -LUMILANG_SIZE_MAX : 0));   /* `100% - 8` takes some away */
+        double pct = full - px;
+        out->pct100 = pct == pct ? (int32_t) lround(LV_MAX(-INT16_MAX, LV_MIN(pct, INT16_MAX))) : 0;   /* as size_pack holds it */
     }
     lumiexpr_free(&e);
     return ok && !lc.unresolved;
@@ -1707,7 +1708,7 @@ static size_val_t size_value(const ctx_t *c, lumiv_t v, int32_t i, int32_t total
         lumiv_t n = bound(c, v);
         s.px = lumiv_is_num(n) ? lumiv_int(n, min) : min;
     }
-    s.px = LUMILANG_PX(s.px);
+    s.px = LUMILANG_PX((int32_t) size_in_range(s.px, s.pct ? -LUMILANG_SIZE_MAX : 0));
     if (!lumiv_eased(v)) return s;
     int32_t *moving = s.pct ? &s.pct100 : &s.px;
     *moving = (int32_t) lround(ease_live(v.h, ease_of(v, i), *moving));

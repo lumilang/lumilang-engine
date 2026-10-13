@@ -40,12 +40,27 @@ int lumilang_dpi(void)
     return s_dpi;
 }
 
+/* The schema's `size` maximum, restated: a bound or computed size, a millimetre count, or a document that skipped
+ * lumilangcheck may say anything, and LUMILANG_PX's multiply must never overflow. @req SEC-22 */
+#define LUMILANG_SIZE_MAX 4096
+
+/* `v` held in [lo, LUMILANG_SIZE_MAX] (NaN is lo), counted and logged when it had to be. */
+static double size_in_range(double v, int32_t lo)
+{
+    if (v >= lo && v <= LUMILANG_SIZE_MAX) return v;
+    double held = v > LUMILANG_SIZE_MAX ? LUMILANG_SIZE_MAX : lo;
+    s_guard.sizes_clamped++;
+    LUMILOG(W, 129, "a size or length of %.0f px is outside %d..%d: %d used", v != v ? 0.0 : v, (int) lo, LUMILANG_SIZE_MAX,
+         (int) held);
+    return held;
+}
+
 /* Rounded UP past a slack, so a stated floor is never under it. THE HAZARD IS
  * THE SECOND COPY: uicheck.py's Panel.px rounds the same way, so both can be
  * wrong in the same direction and agree. @req UI-7 */
 static int32_t mm_to_px(double mm)
 {
-    double px = mm * s_dpi / 25.4;
+    double px = size_in_range(mm * s_dpi / 25.4, 0);
     int32_t down = (int32_t) px;
     return LUMILANG_PX((px - down <= 0.05) ? down : down + 1);   /* d x the rounded, so d=2 is exactly 2x */
 }
@@ -99,7 +114,7 @@ static double mm_of(lumiv_t v)
  * takes length_of(). Issue #65. @req UI-7 */
 static int32_t size_of(lumiv_t v, int32_t dflt)
 {
-    if (lumiv_type(v) == LUMIN_INT) return LUMILANG_PX(luminode_int(v.d, v.h));   /* px */
+    if (lumiv_type(v) == LUMIN_INT) return LUMILANG_PX((int32_t) size_in_range(luminode_int(v.d, v.h), 0));   /* px */
     if (lumiv_is_str(v)) {
         switch (lumiv_vocab(v)) {
         case LUMIVV_FILL: return lv_pct(100);
@@ -117,7 +132,7 @@ static int32_t size_of(lumiv_t v, int32_t dflt)
 static int32_t length_of(ctx_t *c, lumiv_t v, int key, const char *what,
                          int32_t dflt)
 {
-    if (lumiv_type(v) == LUMIN_INT) return LUMILANG_PX(luminode_int(v.d, v.h));   /* px */
+    if (lumiv_type(v) == LUMIN_INT) return LUMILANG_PX((int32_t) size_in_range(luminode_int(v.d, v.h), -LUMILANG_SIZE_MAX));   /* px */
     if (lumiv_is_str(v)) {
         if (lumiv_vocab(v) == LUMIVV_MM) return mm_to_px(mm_of(v));
         unsigned len = 0;

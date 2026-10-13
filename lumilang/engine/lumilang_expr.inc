@@ -711,10 +711,16 @@ static uint32_t lumiexpr_hash_u32(uint32_t x)
  * casting an out-of-range double straight to an integer type is undefined
  * behaviour in C - reducing mod 2^32 keeps the later cast always in range,
  * whatever `seed` itself evaluated to. */
+static unsigned lumiexpr_seeds_held;   /* lumilang_guard().seeds_held */
+
 static double lumiexpr_rand01(double seed)
 {
     double m = fmod(seed, 4294967296.0);
     if (m < 0) m += 4294967296.0;
+    if (!(m >= 0 && m < 4294967296.0)) {   /* NaN or inf, or -1e-300 rounding up to 2^32 (fuzz finding B-F05) */
+        lumiexpr_seeds_held++;
+        m = 0;
+    }
     uint32_t x = (uint32_t) m;
     return (double) lumiexpr_hash_u32(x) / 4294967296.0;   /* / 2^32 */
 }

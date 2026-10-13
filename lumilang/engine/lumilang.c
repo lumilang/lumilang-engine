@@ -2090,7 +2090,9 @@ lumilang_err_t lumilang_load_parsed_into_local(lv_obj_t *parent, luminode_doc_t 
 
 lumilang_guard_t lumilang_guard(void)
 {
-    return s_guard;
+    lumilang_guard_t guard = s_guard;
+    guard.seeds_held = lumiexpr_seeds_held;
+    return guard;
 }
 
 /* A split document grown or shrunk (lumilazy.h): the same identity, so the panel's local state stays; `state_json`
