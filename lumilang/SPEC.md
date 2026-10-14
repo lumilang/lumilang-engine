@@ -291,7 +291,8 @@ A `%` asks for a share of its parent; a parent that hugs asks its children.
 When both happen on one axis the parent is resolved first: it is measured
 without its `%` children (they and their gaps count as nothing), that size is
 fixed, and then each `%` child takes its share of it. Nothing flows back, so
-a layout can never ask for itself. Two `"50%"` boxes alone in a hugging
+a layout can never ask for itself; a patch that resizes anything in such a
+parent (a text that grows, at any depth) resolves it again the same way. Two `"50%"` boxes alone in a hugging
 `col` are 0 px high; beside a 100 px sibling they are 50 px each (and
 overflow the col, which stays 100 px). A bound `%` (`{"expr": "60%"}`) is
 such a share too, at every value a patch gives it. In a wrapping row or col

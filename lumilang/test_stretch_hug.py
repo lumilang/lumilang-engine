@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # @req UI-7
+# @req SEC-22
 """A row stretched across a col that hugs its width is never 0 wide, and still matches its siblings (#1117, #1230).
 
     python3 lumilang/test_stretch_hug.py
@@ -8,7 +9,8 @@ Alone in the col, the row was pct(100) of a width that did not count it: 0 wide,
 so a tap on a child fired nothing. Beside a wider sibling it must still take that
 width, and beside a narrower one keep its own. A `max_width` or a scroll changes
 none of that; a fixed length is what its children stretch into, `grow` or not; and
-a bound `%` is the written one at its value, built or patched. Needs
+a bound `%` is the written one at its value, built or patched; a patch that grows a
+text in a hugging col resizes it and its shares. Needs
 `python3 lumilang/render_harness/build.py`.
 """
 import json
@@ -128,6 +130,30 @@ def check_bound(r):
                     fail(f"a bound % {what} {now}% {where} is not the written {now}% (px, written): {off}")
 
 
+def content_doc():
+    """A col that hugs, with a `%` share, a bound text in it and one a row deeper."""
+    return {"lumilang": 1, "id": "grows", "root": {"type": "col", "padding": 10, "children": [
+        {"type": "col", "id": "o", "width": "hug", "children": [
+            {"type": "label", "id": "t", "text": {"$": "t"}},
+            {"type": "row", "id": "n", "children": [{"type": "label", "id": "u", "text": {"$": "u"}}]},
+            {"type": "box", "id": "half", "width": "50%", "height": "2mm"}]}]}}
+
+
+def check_content_patch(run):
+    """A hugging col with a `%` share follows a patch that lengthens a text in it, directly or a row deeper, as a build
+    at that text does."""
+    short, now = {"t": "ab", "u": "cd"}, "a much longer line of text"
+    for key in ("t", "u"):
+        built, _ = boxes(run, content_doc(), [{**short, key: now}])
+        patched, builds = boxes(run, content_doc(), [short, {**short, key: now}])
+        if builds != 1:
+            fail(f"a hugging col patched at {key} was built {builds} times, not patched")
+        off = {name: (patched[name]["w"], built[name]["w"]) for name in ("o", "half")
+               if abs(patched[name]["w"] - built[name]["w"]) > 1}
+        if off:
+            fail(f"a hugging col patched at {key} keeps its old size (px, as built): {off}")
+
+
 def main():
     if not tw.BIN.exists():
         print(f"test_stretch_hug: {tw.BIN} is not built - run python3 lumilang/render_harness/build.py")
@@ -147,6 +173,7 @@ def main():
         check_fixed_with_grow(r)
         check_max_and_scroll(r)
         check_bound(r)
+        check_content_patch(r)
     print(f"stretch into hug: {len(tw.FAILS)} failure(s)")
     return 1 if tw.FAILS else 0
 

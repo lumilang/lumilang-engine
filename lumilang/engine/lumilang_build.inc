@@ -1416,8 +1416,8 @@ static int32_t size_px(size_val_t s, int32_t base)
 /* Layout resolution order (SPEC.md): a box that hugs is measured without its `%` children (its shares, written or
  * bound), fixed, and each share gets its part in pixels, so LVGL never gets a size that asks for itself (B-F03: an
  * assert and a restart; bound ones grew without end). 100% across a flow is floor_axis()'s; in a wrapping row a `%` is
- * content (B-F03b). The
- * pass runs after a build and after a patch that moved a share, never from a resize. @req SEC-22 */
+ * content (B-F03b). The pass runs after a build and after a patch that moved a share or resized a widget in a hugging
+ * box, never from a resize. @req SEC-22 */
 static void pct_box_carrier(lv_event_t *e) { (void) e; }   /* axis 1 w / 2 h holds shares, 4 / 8 hugs it, 32 / 64 its main; 16 moved */
 
 /* A `%` that asks `box` for a part of itself: 100% does only along a flow's main axis (`main`) - across it, it is
@@ -1628,6 +1628,19 @@ static void percent_dirty(lv_obj_t *box)
     uintptr_t m = (uintptr_t) event_user_data(box, pct_box_carrier);
     percent_flags(box, m, m | 16u);
     s_percent_moved = true;
+}
+
+/* A patch changed `widget`'s size (a text, an image, a bound size): the nearest box above it that hugs with shares is
+ * measured again by the next percent_settle(), or it keeps the size its old content had. @req SEC-22 */
+/* @cost O(depth) per changed entry */
+static void percent_content_moved(lv_obj_t *widget)
+{
+    for (lv_obj_t *box = lv_obj_get_parent(widget); box; box = lv_obj_get_parent(box)) {
+        if ((uintptr_t) event_user_data(box, pct_box_carrier) & 12u) {
+            percent_dirty(box);
+            return;
+        }
+    }
 }
 
 /* A `%` size, written or bound, of a parent that hugs it on this axis (`hugs`): a share, 0 until the pass places it,

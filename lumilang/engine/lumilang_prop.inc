@@ -682,6 +682,13 @@ static bool lumip_kind_in_scope(lumip_kind_t k)
     return k == LUMIP_HEIGHT || k == LUMIP_WIDTH || k == LUMIP_AT || k == LUMIP_VALUE_LINE_ROTATE;
 }
 
+/* The kinds whose patch can change a widget's own measured size. */
+static bool kind_resizes_widget(lumip_kind_t kind)
+{
+    return kind == LUMIP_TEXT || kind == LUMIP_TEXT_SUB || kind == LUMIP_HEIGHT || kind == LUMIP_WIDTH || kind == LUMIP_IMAGE
+        || kind == LUMIP_PICK || kind == LUMIP_INPUT;
+}
+
 /* The kinds patch_one() re-reads through bound()/truthy() in their instance
  * (entry_enter() in lumilang.c); anim_target is theirs to pack it in. */
 static bool lumip_kind_scoped(lumip_kind_t k)

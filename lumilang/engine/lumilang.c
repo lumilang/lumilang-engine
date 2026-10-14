@@ -900,6 +900,7 @@ static void patch_other(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
 LUMILANG_HOT static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
 {
     lumiv_t binding = lumiv_at_scope(s_doc_owned, e->binding, lumip_scope_of(e));
+    int was = *moved;
     c->fs = lumiv_scope(binding);
     switch (e->kind) {
     case LUMIP_TEXT:
@@ -936,6 +937,7 @@ LUMILANG_HOT static void patch_one(lumip_entry_t *e, ctx_t *c, int *moved)
         patch_other(e, c, binding, moved);
         break;
     }
+    if (*moved != was && kind_resizes_widget(e->kind)) percent_content_moved(e->obj);
 }
 
 /* A slot's readers: its bound widgets, or a name's lines in that instance. @req UI-49 */
