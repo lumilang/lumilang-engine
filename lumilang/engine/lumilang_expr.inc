@@ -734,6 +734,9 @@ static double lumiexpr_rand01(double seed)
  * expression is read against its parent's content box. @req UI-55 */
 static double s_lumiexpr_pct_full = 1.0;
 
+/* The axis an `mm` literal converts on: the mean, except while a size, a point or a coordinate is read. @req HW-95 */
+static length_axis_t s_lumiexpr_length_axis = LENGTH_MEAN;
+
 /* Set on the UI task while a result becomes text a state key keeps (a `set`): in double, it prints as double does.
  * @req UI-42 */
 static bool s_lumiexpr_wide;

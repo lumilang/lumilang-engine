@@ -603,6 +603,13 @@ def test_millimetres_agree(fail):
         if uicheck.Panel({"w": 320, "h": 240, "dpi": dpi}).mm(got) < 6.99:
             fail(f"{got} px at {dpi} dpi is under 7 mm: a floor that rounds "
                  f"down is not a floor")
+    # Per axis, as lumilang.c's mm_to_px(mm, axis): test_layout.py's check_axes renders the same figures. @req HW-95
+    seven_inch = uicheck.Panel({"w": 1024, "h": 600, "dpi": 177, "dpi_x": 168.66, "dpi_y": 177.37})
+    for axis, want in (("x", 133), ("y", 140), ("mean", 137)):
+        if seven_inch.px(20.0, axis) != want:
+            fail(f"20 mm on {axis} at 168.66 x 177.37 dpi should be {want} px, got {seven_inch.px(20.0, axis)}")
+    if uicheck.Panel({"w": 320, "h": 240, "dpi": 167}).px(7.0, "x") != 46:
+        fail("a dump with no dpi_x/dpi_y is square: 7 mm across at 167 dpi is 46 px")
 
 
 def test_derived_documents(fail):

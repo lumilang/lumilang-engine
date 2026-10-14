@@ -136,7 +136,9 @@ own box, and the pad in px round them (`UI-88`). `uicheck` resolves a press by t
 rule on the outline and grades the area it, and its pad, make; `grab` is still the box.
 
 **`panel.dpi`.** Without it every millimetre is a guess, wrong by a factor of
-three between panels this project owns. **`panel.safe`**: the system gesture
+three between panels this project owns. **`panel.dpi_x`, `panel.dpi_y`**: present only
+when the pixels are not square, `dpi` then the vertical one; `uicheck` grades each side
+on its own axis (`HW-95`). **`panel.safe`**: the system gesture
 strips' width in device pixels (`TOUCH.md` rule 21), also the inset the
 renderer applies to every root; without it a slider ending inside a back
 strip is invisible to everything but a finger. Absent or `0` means no system

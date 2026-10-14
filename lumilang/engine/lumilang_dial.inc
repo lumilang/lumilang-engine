@@ -44,9 +44,9 @@ static void apply_arc_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
     lumiv_t v;
     /* arc_color/track_color: apply_paint_in(), which states share. */
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_WIDTH))) {
-        int32_t aw = length_of(c, v, LUMIK_ARC_WIDTH, "style", 0);
-        lv_obj_set_style_arc_width(o, aw, LV_PART_MAIN);
-        lv_obj_set_style_arc_width(o, aw, LV_PART_INDICATOR);
+        int32_t arc_width = length_of(c, v, LUMIK_ARC_WIDTH, "style", 0, LENGTH_MEAN);
+        lv_obj_set_style_arc_width(o, arc_width, LV_PART_MAIN);
+        lv_obj_set_style_arc_width(o, arc_width, LV_PART_INDICATOR);
     }
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ARC_KNOB)) && !lumiv_is_true(v))
         lv_obj_set_style_bg_opa(o, LV_OPA_TRANSP, LV_PART_KNOB);
@@ -82,32 +82,35 @@ static void apply_scale_style(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
         lv_obj_set_style_line_color(o, col, LV_PART_ITEMS);
     }
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_SCALE_WIDTH))) {
-        int32_t w = length_of(c, v, LUMIK_SCALE_WIDTH, "style", 0);
-        lv_obj_set_style_arc_width(o, w, LV_PART_MAIN);
-        lv_obj_set_style_line_width(o, w, LV_PART_MAIN);
-        lv_obj_set_style_line_width(o, w, LV_PART_INDICATOR);
-        lv_obj_set_style_line_width(o, w, LV_PART_ITEMS);
+        int32_t scale_width = length_of(c, v, LUMIK_SCALE_WIDTH, "style", 0, LENGTH_MEAN);
+        lv_obj_set_style_arc_width(o, scale_width, LV_PART_MAIN);
+        lv_obj_set_style_line_width(o, scale_width, LV_PART_MAIN);
+        lv_obj_set_style_line_width(o, scale_width, LV_PART_INDICATOR);
+        lv_obj_set_style_line_width(o, scale_width, LV_PART_ITEMS);
     }
     /* Minor ticks at three fifths of the major length - a fixed ratio, not a
      * second document property, so the parameter set the budget prices stays
      * closed (SPEC.md's scale section). */
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_SCALE_TICK_LENGTH))) {
-        int32_t len = length_of(c, v, LUMIK_SCALE_TICK_LENGTH, "style", 0);
-        lv_obj_set_style_length(o, len, LV_PART_INDICATOR);
-        lv_obj_set_style_length(o, len * 3 / 5, LV_PART_ITEMS);
+        int32_t tick_length = length_of(c, v, LUMIK_SCALE_TICK_LENGTH, "style", 0, LENGTH_MEAN);
+        lv_obj_set_style_length(o, tick_length, LV_PART_INDICATOR);
+        lv_obj_set_style_length(o, tick_length * 3 / 5, LV_PART_ITEMS);
     }
 }
 
 /* The one placement for a needle's tip and a tick's ends: degrees clockwise from
- * three o'clock, radius as % of half the box's shorter side, centre-relative. @req UI-32 */
+ * three o'clock, radius as % of half the box's shorter side in mm, centre-relative. @req UI-32 @req HW-95 */
 static void line_polar_point(int32_t w, int32_t h, int32_t theta_deg,
                              int32_t radius_pct, lv_point_precise_t *out)
 {
     /* libm's double, not lumilang_math.h's table: a tick's end truncates to a pixel, and the table's 1e-6 moves some. */
     double theta = theta_deg * (3.14159265358979323846 / 180.0);
-    int32_t r_px = (box_short_side(w, h) / 2) * radius_pct / 100;
-    out->x = (lv_value_precise_t) (w / 2 + (int32_t) (r_px * cos(theta)));
-    out->y = (lv_value_precise_t) (h / 2 + (int32_t) (r_px * sin(theta)));
+    float aspect = s_pixel_aspect;
+    int32_t short_x = box_short_side(w, (int32_t) lroundf((float) h * aspect));   /* in x pixels */
+    int32_t short_y = (int32_t) lroundf((float) short_x / aspect);
+    int32_t radius_x = (short_x / 2) * radius_pct / 100, radius_y = (short_y / 2) * radius_pct / 100;
+    out->x = (lv_value_precise_t) (w / 2 + (int32_t) (radius_x * cos(theta)));
+    out->y = (lv_value_precise_t) (h / 2 + (int32_t) (radius_y * sin(theta)));
 }
 
 /* `from`/`to` wrap the same way arc's own `from`/`to` do (SPEC.md):

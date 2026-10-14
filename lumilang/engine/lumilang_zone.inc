@@ -18,7 +18,7 @@ static void apply_zone(ctx_t *c, lv_obj_t *o, lumiv_t zone)
 {
     lumiv_t grow = lumiv_get(zone, LUMIK_PAD);
     if (!lumiv_ok(grow)) return;
-    intptr_t px = length_of(c, grow, LUMIK_PAD, "zone", 0);
+    intptr_t px = length_of(c, grow, LUMIK_PAD, "zone", 0, LENGTH_MEAN);
     lv_obj_add_event_cb(o, zone_pad_mark, LV_EVENT_DELETE, (void *) (px + 1));
 }
 
@@ -34,7 +34,7 @@ static int32_t zone_pad(lv_obj_t *o)
     if (hit_blob_of(o)) return 0;   /* the shape is its whole area */
     if (mark) return (int32_t) ((intptr_t) lv_event_dsc_get_user_data(mark) - 1);
     if (hit_is_polygon(o)) return 0;   /* a polygon grows only by a stated pad */
-    return (int32_t) zone_pad_auto(lv_obj_get_width(o), lv_obj_get_height(o), mm_to_px(7.0));
+    return (int32_t) zone_pad_auto(lv_obj_get_width(o), lv_obj_get_height(o), mm_to_px(7.0, LENGTH_MEAN));
 }
 
 /* The pad zone_walk() grows a press target by; not zone.ring, which reshapes a drag's value. @req UI-65 */

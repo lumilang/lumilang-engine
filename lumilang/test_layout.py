@@ -84,6 +84,7 @@ Tier 2: LVGL and a compiler, so a tinylab or the host-suite CI job - not the
 23.6s from an empty `plugin/host/build`, of which 7.8s is host LVGL that the
 host suite has already paid for by the time this runs, and 15-17s warm. The
 render itself is 11 ms x 40; the rest is starting `harness.py` 32 times.
+`check_axes` (HW-95) adds two `render_harness` renders at non-square densities, 0.3 s.
 
     python3 lumilang/test_layout.py                 # check
     python3 lumilang/test_layout.py --regen         # accept
@@ -465,6 +466,69 @@ def check_stable_text():
     return len(STABLE_SWEEP), report
 
 
+# Pixels that are not square: the Waveshare P4 7B's densities, 1024 columns over 154.21 mm and 600 rows over 85.92 mm.
+# A 20 mm square is 133 x 140 px, and turned 90 degrees in millimetres it still is (in pixels it would be 140 x 133).
+# render_harness, not harness.py: it alone takes --dpi-x/--dpi-y. @req HW-95
+RENDER_HARNESS = HERE / "render_harness" / "build" / "render_harness"
+AXES = ("--size", "1024x600", "--dpi", "177", "--dpi-x", "168.66", "--dpi-y", "177.37")
+
+
+def axes_render(scratch, name, node):
+    """`node` alone at the P4 7B's densities: the dump's panel and `node`'s box, and the PNG's drawn span."""
+    from displaysim import read_png
+    doc = {"lumilang": 1, "id": f"fx_{name}", "classes": {"cell": {"background_color": "accent"}, "petal": {"fill_color": "accent"}},
+           "root": {"type": "col", "width": "fill", "height": "fill", "padding": 0, "align": "center",
+                    "justify": "center", "children": [node]}}
+    path = Path(scratch) / f"{name}.lumi.json"
+    path.write_text(json.dumps(doc))
+    result = subprocess.run([str(RENDER_HARNESS), "--doc", str(path), *AXES, "--out", str(path.with_suffix(".png")),
+                             "--dump", str(path.with_suffix(".dump"))], capture_output=True, text=True)
+    if result.returncode:
+        return None, None, None, f"{name}: render_harness exited {result.returncode}\n{result.stderr.strip()[-400:]}"
+    dump = json.loads(path.with_suffix(".dump").read_text())
+    box = next((entry for entry in dump["nodes"] if entry.get("name") == node["id"]), None)
+    width, height, rows = read_png(path.with_suffix(".png"))
+    ground = rows[0][0:3]
+    # Two bands through the centre: the row band finds the span across, the column band the span down.
+    drawn = [(x, y) for y in range(250, 350) for x in range(width) if rows[y][3 * x:3 * x + 3] != ground] + \
+            [(x, y) for y in range(height) for x in range(462, 562) if rows[y][3 * x:3 * x + 3] != ground]
+    span = (max(x for x, _ in drawn) - min(x for x, _ in drawn) + 1,
+            max(y for _, y in drawn) - min(y for _, y in drawn) + 1) if drawn else (0, 0)
+    return dump["panel"], box, span, None
+
+
+def check_axes():
+    """A millimetre is one on both axes: a box, its uicheck twin, and a turn. @req HW-95 @req UI-7 @req UI-50"""
+    import uicheck
+    if not RENDER_HARNESS.exists():
+        return 0, [f"{RENDER_HARNESS} is not built: python3 lumilang/render_harness/build.py"]
+    report = []
+    with tempfile.TemporaryDirectory() as scratch:
+        for name, node in (("axes_box", {"type": "box", "id": "mm_box", "width": "20mm", "height": "20mm",
+                                         "class": "cell"}),
+                           ("axes_turn", {"type": "polygon", "id": "mm_turn", "width": "20mm", "height": "20mm",
+                                          "class": "petal", "points": [[0, 0], [100, 0], [100, 100], [0, 100]],
+                                          "rotate": 90})):
+            panel, box, span, bad = axes_render(scratch, name, node)
+            if bad:
+                report.append(bad)
+                continue
+            twin = uicheck.Panel(panel)
+            want = (twin.px(20, "x"), twin.px(20, "y"))
+            if want != (133, 140):
+                report.append(f"{name}: uicheck makes 20 mm {want} px from the dump's panel {panel}, wanted (133, 140)")
+            if not box or (box["w"], box["h"]) != want:
+                report.append(f"{name}: the box is {box and (box['w'], box['h'])} px, uicheck's twin says {want}")
+            if span != want:
+                report.append(f"{name}: {span[0]} x {span[1]} px drawn, wanted {want[0]} x {want[1]}")
+    return 2, report
+
+
+def whole_run_checks(scratch):
+    """The checks beyond the recorded dumps, each (renders, faults)."""
+    return check_equivalence(scratch), check_scrolled_each(), check_stable_text(), check_axes()
+
+
 def compare_all(docs, rendered):
     """Every render against its committed dump: (changed, missing, report lines)."""
     changed = missing = 0
@@ -509,11 +573,8 @@ def main(argv=None):
         # Only on a full run: `test_layout.py align` is somebody narrowing to
         # one document, and a pair check that ran anyway would make the narrow
         # run slower than the whole suite.
-        if a.pattern:
-            (n_eq, eq_bad), (n_each, each_bad), (n_stable, stable_bad) = (0, []), (0, []), (0, [])
-        else:
-            (n_eq, eq_bad), (n_each, each_bad), (n_stable, stable_bad) = \
-                check_equivalence(tmp), check_scrolled_each(), check_stable_text()
+        (n_eq, eq_bad), (n_each, each_bad), (n_stable, stable_bad), (n_axes, axes_bad) = \
+            ((0, []),) * 4 if a.pattern else whole_run_checks(tmp)
     took = time.time() - t0
     changed, missing, report = compare_all(docs, rendered)
 
@@ -522,7 +583,7 @@ def main(argv=None):
           f"= {n} render(s), {sum(len(v[1]) for v in rendered.values())} "
           f"nodes, {len(EQUIVALENT) if n_eq else 0} hoisted pair(s) over "
           f"{n_eq} geometry render(s), {n_each} scrolled each render(s), "
-          f"{n_stable} stable-text sweep render(s), "
+          f"{n_stable} stable-text sweep render(s), {n_axes} non-square render(s), "
           f"{took:.1f}s")
 
     if a.regen:
@@ -541,13 +602,14 @@ def main(argv=None):
         print("commit them beside the change that moved them.")
         return 1 if bad else 0
 
-    for line in report + bad + eq_bad + each_bad + stable_bad:
+    faults = bad + eq_bad + each_bad + stable_bad + axes_bad
+    for line in report + faults:
         print("\nFAIL " + line)
-    if changed or missing or bad or eq_bad or each_bad or stable_bad:
+    if changed or missing or faults:
         print(f"\n{changed} dump(s) differ, {missing} not committed, "
               f"{len(bad)} render(s) failed, {len(eq_bad)} hoisted-pair "
               f"difference(s), {len(each_bad)} scrolled-each fault(s), "
-              f"{len(stable_bad)} stable-text fault(s). If the "
+              f"{len(stable_bad)} stable-text fault(s), {len(axes_bad)} non-square fault(s). If the "
               f"move is intended, `python3 lumilang/test_layout.py --regen` and "
               f"commit the diff — but a hoisted pair that differs is never "
               f"intended (the two documents are meant to be the same screen), "

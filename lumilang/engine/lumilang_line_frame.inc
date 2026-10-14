@@ -188,7 +188,7 @@ static void line_layout(line_draw_t *ld)
     else if (ld->projects && ld->pt_expr_resize)
         line_pt_expr_apply(ld, w, h, lv_tick_get(), line_pt_expr_tick_lookup, ld);
     else if (ld->projects)
-        line_project(ld, w, h);
+        line_project(ld, w, h, s_pixel_aspect);
     else if (ld->paired && !ld->routed)
         line_ticks_place(ld, ld->lay_w, h);
 }
@@ -197,7 +197,9 @@ static void line_layout(line_draw_t *ld)
 static int32_t line_turn_ext(const line_draw_t *ld, int32_t ext)
 {
     int32_t w = lv_obj_get_width(ld->self), h = lv_obj_get_height(ld->self);
-    int32_t over = (int32_t) (vec_len(w, h) / 2) - box_short_side(w, h) / 2 + LUMILANG_LINE_EXT_DRAW;
+    double aspect = s_pixel_aspect;   /* a turn in mm reaches further on the axis of the longer pixel */
+    int32_t over = (int32_t) (vec_len(w, h * aspect) / 2 / (aspect < 1 ? aspect : 1)) - box_short_side(w, h) / 2
+                 + LUMILANG_LINE_EXT_DRAW;
     return LV_MAX(over, ext);
 }
 

@@ -510,7 +510,8 @@ static void track_screen(lv_obj_t *scr, const lumilang_report_t *report)
 
     s_key_w = lv_display_get_horizontal_resolution(NULL);
     s_key_h = lv_display_get_vertical_resolution(NULL);
-    s_key_dpi = s_dpi;
+    s_key_dpi_x = s_dpi_x;
+    s_key_dpi_y = s_dpi_y;
     s_key_bar = s_bar_inset;
     s_key_scale = s_scale;
     s_key_round = s_round;
@@ -716,7 +717,8 @@ static double entry_value(const lumip_entry_t *e, ctx_t *c, lumiv_t binding)
 static void patch_size(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *moved)
 {
     repeat_scope_t rs = entry_enter(e, c);
-    size_set(e->obj, size_value(c, binding, c->repeat_i, c->repeat_total), e->kind == LUMIP_WIDTH, moved);
+    size_set(e->obj, size_value(c, binding, c->repeat_i, c->repeat_total, e->kind == LUMIP_WIDTH ? LENGTH_X : LENGTH_Y),
+             e->kind == LUMIP_WIDTH, moved);
     repeat_scope_swap(c, &rs);
 }
 
@@ -780,7 +782,7 @@ static void patch_line_rotate(lumip_entry_t *e, ctx_t *c, lumiv_t binding, int *
     line_layout(ld);
     line_was_t was;
     line_was_take(ld, &was);
-    line_repaint(ld, &was, line_project(ld, ld->lay_w, ld->lay_h), moved);
+    line_repaint(ld, &was, line_project(ld, ld->lay_w, ld->lay_h, s_pixel_aspect), moved);
 }
 
 static void patch_text_value(lumip_entry_t *e, const ctx_t *c, lumiv_t v, int *moved)
@@ -1539,7 +1541,8 @@ static bool same_keys(void)
 {
     return s_tracked_scr && s_tracked_scr == lv_screen_active() && s_have_last_report &&
         s_key_w == lv_display_get_horizontal_resolution(NULL) &&
-        s_key_h == lv_display_get_vertical_resolution(NULL) && s_key_dpi == s_dpi &&
+        s_key_h == lv_display_get_vertical_resolution(NULL) && s_key_dpi_x == s_dpi_x &&
+        s_key_dpi_y == s_dpi_y &&
         s_key_bar == s_bar_inset && s_key_scale == s_scale &&
         s_key_round == s_round;
 }
@@ -2216,7 +2219,7 @@ lumilang_err_t lumilang_init(const lumilang_config_t *config)
 void lumilang_set_screen(const lumilang_screen_t *screen)
 {
     if (!screen) return;
-    lumilang_set_dpi(screen->dpi);
+    if (screen->dpi != lumilang_dpi()) lumilang_set_dpi(screen->dpi);   /* the same dpi keeps both axes */
     lumilang_set_shape(screen->shape);
     lumilang_set_scale(screen->scale);
     lumilang_set_safe_inset(screen->safe_inset);

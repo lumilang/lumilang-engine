@@ -306,11 +306,27 @@ static bool line_ints(const line_draw_t *ld, float turn, int32_t w, int32_t h)
     return ld->packed && turn == 0.0f && !ld->polar && w >= 0 && h >= 0 && w <= LINE_PX_EXACT && h <= LINE_PX_EXACT;
 }
 
+/* (x, y) turned about the centre in millimetres: `aspect` is s_pixel_aspect. Square takes the plain turn, so
+ * an FMA target rounds it as before. @req HW-95 */
+static inline void line_turn_point(float *x, float *y, float centre_x, float centre_y, float cosine, float sine,
+                                   float aspect)
+{
+    float dx = *x - centre_x, dy = *y - centre_y;
+    if (aspect == 1.0f) {
+        *x = centre_x + dx * cosine - dy * sine;
+        *y = centre_y + dx * sine + dy * cosine;
+        return;
+    }
+    dy *= aspect;   /* in x pixels, which measure the same millimetres */
+    *x = centre_x + dx * cosine - dy * sine;
+    *y = centre_y + (dx * sine + dy * cosine) / aspect;
+}
+
 /* pt[] from src[]: a polar point measured from the box centre, then every
- * point turned by `rot` about it, in pixels so a turn is rigid in any box.
- * Single precision with the expressions' own trig (UI-42), as the points are. True if a pixel moved. @req UI-50 */
+ * point turned by `rot` about it, in millimetres so a turn is rigid in any box.
+ * Single precision with the expressions' own trig (UI-42), as the points are. True if a pixel moved. @req UI-50 @req HW-95 */
 /* @cost O(pts) per patch; pts <= 32 */
-static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
+static bool line_project(line_draw_t *ld, int32_t w, int32_t h, float aspect)
 {
     float turn = ld->rot + ld->spin, cr, sr, cx = (float) w / 2.0f, cy = (float) h / 2.0f;
     line_turn(turn, &cr, &sr);
@@ -350,11 +366,7 @@ static bool line_project(line_draw_t *ld, int32_t w, int32_t h)
             x = a * (float) w / 100.0f;
             y = b * (float) h / 100.0f;
         }
-        if (turned) {
-            float dx = x - cx, dy = y - cy;
-            x = cx + dx * cr - dy * sr;
-            y = cy + dx * sr + dy * cr;
-        }
+        if (turned) line_turn_point(&x, &y, cx, cy, cr, sr, aspect);
         lv_point_precise_t p = { (lv_value_precise_t) lroundf(x), (lv_value_precise_t) lroundf(y) };
         if (p.x != ld->pt[k].x || p.y != ld->pt[k].y) moved = true;
         ld->pt[k] = p;

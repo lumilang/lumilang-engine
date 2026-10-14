@@ -14,8 +14,8 @@ static bool s_ring_ready, s_ring_seen = true, s_ring_hold;
 
 static int32_t ring_px(double mm)
 {
-    int32_t w = mm_to_px(mm);
-    return w < 2 ? 2 : w;
+    int32_t width = mm_to_px(mm, LENGTH_MEAN);
+    return width < 2 ? 2 : width;
 }
 
 static void ring_set(lv_style_t *st, int32_t w, lv_color_t c)
@@ -183,11 +183,14 @@ static void apply_box_shape(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)   /
 {
     lumiv_t value;
     if (lumiv_ok(value = patched_in(c, st, when, LUMIK_BORDER_WIDTH)))
-        lv_obj_set_style_border_width(o, length_of(c, value, LUMIK_BORDER_WIDTH, "style", 0), LV_PART_MAIN);
+        lv_obj_set_style_border_width(o, length_of(c, value, LUMIK_BORDER_WIDTH, "style", 0, LENGTH_MEAN), LV_PART_MAIN);
     if (lumiv_ok(value = patched_in(c, st, when, LUMIK_BORDER_RADIUS)))
-        lv_obj_set_style_radius(o, length_of(c, value, LUMIK_BORDER_RADIUS, "style", 0), LV_PART_MAIN);
-    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_PADDING)))
-        lv_obj_set_style_pad_all(o, length_of(c, value, LUMIK_PADDING, "style", 0), LV_PART_MAIN);
+        lv_obj_set_style_radius(o, length_of(c, value, LUMIK_BORDER_RADIUS, "style", 0, LENGTH_MEAN), LV_PART_MAIN);
+    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_PADDING))) {
+        int32_t x, y;
+        length_axes(c, value, LUMIK_PADDING, "style", &x, &y);
+        pad_axes(o, x, y);
+    }
     apply_grad_style(c, o, st, when);
 }
 
@@ -250,7 +253,7 @@ static void apply_style_ctx(ctx_t *c, lumiv_t st)
 {
     lumiv_t when = lumiv_get(st, LUMIK_WHEN), v;
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_ROUTE_GAP)))
-        c->route_gap = length_of(c, v, LUMIK_ROUTE_GAP, "style", c->route_gap);
+        c->route_gap = length_of(c, v, LUMIK_ROUTE_GAP, "style", c->route_gap, LENGTH_MEAN);
     /* `clip_want` alone - no lv_style_t property, no `o` needed here; build()
      * reads it back once every class in this node's own `class` list has
      * applied, and turns it into a flag on `o` (set_clip_flag()). @req

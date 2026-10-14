@@ -462,6 +462,10 @@ class Panel:
         # using, and the disagreement would show up as mm numbers that do not
         # match the ones on the glass.
         self.dpi = int(d.get("dpi", 150))
+        # Across and down, for pixels that are not square; a dump states them
+        # only then, and `dpi` is the vertical one. @req HW-95
+        self.dpi_x = float(d.get("dpi_x", self.dpi))
+        self.dpi_y = float(d.get("dpi_y", self.dpi))
         self.shape = d.get("shape", "rect")
         self.classes = list(d.get("classes", []))
         # The system gesture strips, in device pixels: the inset lumilang.c
@@ -499,8 +503,12 @@ class Panel:
         """The height a document actually gets: the glass less the bar."""
         return self.h - self.bar
 
-    def px(self, mm):
-        """Millimetres to device pixels, rounded up, as lumilang.c rounds them.
+    def axis_dpi(self, axis="mean"):
+        """The density a length on `axis` ("x", "y", or "mean" for one with none) converts with, as lumilang.c's."""
+        return self.dpi_x if axis == "x" else self.dpi_y if axis == "y" else (self.dpi_x + self.dpi_y) / 2
+
+    def px(self, mm, axis="mean"):
+        """Millimetres to device pixels on `axis`, rounded up, as lumilang.c rounds them.
 
         The two have to agree, and they have to agree *deliberately*. They
         used to agree by both rounding to nearest, which meant they were both
@@ -516,12 +524,12 @@ class Panel:
         it, this reproduces TOUCH.md rule 1's table exactly, and
         test_uicheck.py asserts that against the table itself.
         """
-        raw = mm * self.dpi / 25.4
+        raw = mm * self.axis_dpi(axis) / 25.4
         down = int(raw)
         return down if raw - down <= 0.05 else down + 1
 
-    def mm(self, px):
-        return px * 25.4 / self.dpi
+    def mm(self, px, axis="mean"):
+        return px * 25.4 / self.axis_dpi(axis)
 
 
 # How many items either side of the viewport a virtualised container realises,
@@ -926,7 +934,6 @@ def check_ids(s):
 def check_size_floor(s, floor_mm=7.0):
     """TOUCH.md rule 1: a target is at least 7 mm on the glass."""
     out = []
-    floor = s.panel.px(floor_mm)
     for w in s.targets:
         if w.realiser is not None:
             continue        # graded once against the template. @req UI-15
@@ -936,15 +943,19 @@ def check_size_floor(s, floor_mm=7.0):
         _, _, vw, vh = w.reachable_rect(s.panel)
         # A shaped target is measured by the widest disc it holds (UI-88): the same number as the short side of a
         # rectangle, and a star's thin arm adds nothing to it.
-        small = w.pole(s.panel)[2] if w.shaped else min(vw, vh)
+        # Each side on its own axis: the short side is the one shorter in mm (HW-95).
+        small, axis = (w.pole(s.panel)[2], "mean") if w.shaped else \
+            min((vw, "x"), (vh, "y"), key=lambda side: s.panel.mm(*side))
+        floor = s.panel.px(floor_mm, axis)
         if small >= floor:
             continue
-        got = s.panel.mm(small)
+        got = s.panel.mm(small, axis)
+        dpi = f"{s.panel.axis_dpi(axis):g}"
         msg = (f"{vw}x{vh} px is {got:.1f} mm on its short side; the floor is "
-               f"{floor_mm} mm ({floor} px at {s.panel.dpi} dpi)")
+               f"{floor_mm} mm ({floor} px at {dpi} dpi)")
         if w.shaped:
             msg = (f"the widest disc its hit shape holds is {small:.0f} px, {got:.1f} mm; the floor is "
-                   f"{floor_mm} mm ({floor} px at {s.panel.dpi} dpi)")
+                   f"{floor_mm} mm ({floor} px at {dpi} dpi)")
         if w.outline:
             # A polygon has no default pad (UI-88): a warning that names the size and the way out, not an error.
             out.append(Finding("advice", "TOUCH-1", w.name,
@@ -1913,7 +1924,7 @@ def check_contrast(s):
         if not fg or not bg:
             continue
         ground, lc, crossed = _worst_ground(w, fg, bg)
-        mm = s.panel.mm(w.h)
+        mm = s.panel.mm(w.h, "y")
         if w.font in ROLE_FLOORS:
             floor, what = ROLE_FLOORS[w.font], f"the {w.font} role"
         else:

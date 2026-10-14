@@ -23,21 +23,44 @@ const char *lumilang_shape(void)
     return s_round ? "round" : "rect";
 }
 
-/* See lumilang.h: a stated default rather than a silent one. */
-static int s_dpi = 150;
+/* See lumilang.h: a stated default rather than a silent one. Two, because a
+ * pixel need not be square. @req HW-95 */
+static double s_dpi_x = 150, s_dpi_y = 150, s_dpi_mean = 150;
+static float s_pixel_aspect = 1.0f;   /* a pixel's height over its width, 1.0f exactly when square */
 
-void lumilang_set_dpi(int dpi)
+/* The axis a length measures; one with none (a stroke, a radius) takes the mean. @req HW-95 */
+typedef enum { LENGTH_X, LENGTH_Y, LENGTH_MEAN } length_axis_t;
+
+void lumilang_set_dpi_axes(double dpi_x, double dpi_y)
 {
     /* Outside this range is a measurement gone wrong, not an unusual panel;
      * refusing keeps one bad board file from shrinking every target. */
-    if (dpi >= 60 && dpi <= 700) {
-        s_dpi = dpi;
+    if (dpi_x >= 60 && dpi_x <= 700 && dpi_y >= 60 && dpi_y <= 700) {
+        s_dpi_x = dpi_x;
+        s_dpi_y = dpi_y;
+        s_dpi_mean = (dpi_x + dpi_y) / 2;
+        s_pixel_aspect = (float) (dpi_x / dpi_y);
     }
+}
+
+void lumilang_set_dpi(int dpi)
+{
+    lumilang_set_dpi_axes(dpi, dpi);
 }
 
 int lumilang_dpi(void)
 {
-    return s_dpi;
+    return (int) lround(s_dpi_y);
+}
+
+double lumilang_dpi_x(void)
+{
+    return s_dpi_x;
+}
+
+double lumilang_dpi_y(void)
+{
+    return s_dpi_y;
 }
 
 /* The schema's `size` maximum, restated: a bound or computed size, a millimetre count, or a document that skipped
@@ -58,9 +81,10 @@ static double size_in_range(double v, int32_t lo)
 /* Rounded UP past a slack, so a stated floor is never under it. THE HAZARD IS
  * THE SECOND COPY: uicheck.py's Panel.px rounds the same way, so both can be
  * wrong in the same direction and agree. @req UI-7 */
-static int32_t mm_to_px(double mm)
+static int32_t mm_to_px(double mm, length_axis_t axis)
 {
-    double px = size_in_range(mm * s_dpi / 25.4, 0);
+    double dpi = axis == LENGTH_X ? s_dpi_x : axis == LENGTH_Y ? s_dpi_y : s_dpi_mean;
+    double px = size_in_range(mm * dpi / 25.4, 0);
     int32_t down = (int32_t) px;
     return LUMILANG_PX((px - down <= 0.05) ? down : down + 1);   /* d x the rounded, so d=2 is exactly 2x */
 }
@@ -112,7 +136,7 @@ static double mm_of(lumiv_t v)
 /* An LVGL *coordinate*, not a pixel count: LVGL decodes those bits for w/h,
  * x/y, translate, min/max and pivot AND NOWHERE ELSE, so every other caller
  * takes length_of(). Issue #65. @req UI-7 */
-static int32_t size_of(lumiv_t v, int32_t dflt)
+static int32_t size_of(lumiv_t v, int32_t fallback, length_axis_t axis)
 {
     if (lumiv_type(v) == LUMIN_INT) return LUMILANG_PX((int32_t) size_in_range(luminode_int(v.d, v.h), 0));   /* px */
     if (lumiv_is_str(v)) {
@@ -120,38 +144,52 @@ static int32_t size_of(lumiv_t v, int32_t dflt)
         case LUMIVV_FILL: return lv_pct(100);
         case LUMIVV_HUG:  return LV_SIZE_CONTENT;
         case LUMIVV_PCT:  return lv_pct(luminode_int(v.d, v.h));
-        case LUMIVV_MM:   return mm_to_px(mm_of(v));
+        case LUMIVV_MM:   return mm_to_px(mm_of(v), axis);
         default: break;
         }
     }
-    return dflt;
+    return fallback;
 }
 
 /* A LENGTH: pixels or millimetres. Every caller whose destination is a raw
  * int32_t takes this one, never size_of(). @req UI-7 */
 static int32_t length_of(ctx_t *c, lumiv_t v, int key, const char *what,
-                         int32_t dflt)
+                         int32_t fallback, length_axis_t axis)
 {
     if (lumiv_type(v) == LUMIN_INT) return LUMILANG_PX((int32_t) size_in_range(luminode_int(v.d, v.h), -LUMILANG_SIZE_MAX));   /* px */
     if (lumiv_is_str(v)) {
-        if (lumiv_vocab(v) == LUMIVV_MM) return mm_to_px(mm_of(v));
+        if (lumiv_vocab(v) == LUMIVV_MM) return mm_to_px(mm_of(v), axis);
         unsigned len = 0;
         const char *p = lumiv_span(v, &len);
         /* Named, because the alternative is issue #65's silent inset. */
         LUMILOG(W, 44, "'%s' on a %s is a length - device pixels or \"Nmm\" - "
                       "and '%.*s' is neither; %d used instead",
                  lumilang_key_name(key) ? lumilang_key_name(key) : "?",
-                 what, (int) len, p, (int) dflt);
+                 what, (int) len, p, (int) fallback);
         if (c && c->rep) c->rep->ignored_props++;
-        return dflt;
+        return fallback;
     }
     if (lumiv_ok(v)) {
         LUMILOG(W, 45, "'%s' on a %s is not a length; %d used instead",
                  lumilang_key_name(key) ? lumilang_key_name(key) : "?", what,
-                 (int) dflt);
+                 (int) fallback);
         if (c && c->rep) c->rep->ignored_props++;
     }
-    return dflt;
+    return fallback;
+}
+
+/* A length on both axes, a bad one reported once. @req HW-95 */
+/* @cost O(1) per call; bounded: one length_of() and one mm_to_px() */
+static void length_axes(ctx_t *c, lumiv_t v, int key, const char *what, int32_t *x, int32_t *y)
+{
+    *x = length_of(c, v, key, what, 0, LENGTH_X);
+    *y = lumiv_is_str(v) && lumiv_vocab(v) == LUMIVV_MM ? mm_to_px(mm_of(v), LENGTH_Y) : *x;
+}
+
+static void pad_axes(lv_obj_t *widget, int32_t x, int32_t y)
+{
+    lv_obj_set_style_pad_hor(widget, x, LV_PART_MAIN);
+    lv_obj_set_style_pad_ver(widget, y, LV_PART_MAIN);
 }
 
 static lv_flex_align_t flex_align(lumiv_t v, lv_flex_align_t dflt)
@@ -318,7 +356,7 @@ static lv_grid_align_t grid_cell_align(lumiv_t size, lv_grid_align_t stated)
 
 static void apply_scroll_threshold(void)
 {
-    int32_t px = mm_to_px(SCROLL_LIMIT_MM);
+    int32_t px = mm_to_px(SCROLL_LIMIT_MM, LENGTH_MEAN);
     if (px < 1)   px = 1;
     if (px > 255) px = 255;                 /* LVGL keeps it in a uint8_t */
     lv_indev_t *indev = NULL;
@@ -353,7 +391,6 @@ static void apply_scroll(ctx_t *c, lv_obj_t *o, lumiv_t node)
                           LV_OBJ_FLAG_SCROLL_ELASTIC |
                           LV_OBJ_FLAG_SCROLL_CHAIN);
 
-    int32_t bar = mm_to_px(1.5), clear = mm_to_px(1.0);
     lv_obj_set_scrollbar_mode(o, LV_SCROLLBAR_MODE_AUTO);
     lv_obj_set_style_bg_color(o, lumilang_token("muted"), LV_PART_SCROLLBAR);
     /* @req UI-96. A 1-bit panel has no 70 %: there the bar is solid. */
@@ -361,15 +398,17 @@ static void apply_scroll(ctx_t *c, lv_obj_t *o, lumiv_t node)
                             LV_PART_SCROLLBAR);
     lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, LV_PART_SCROLLBAR);
     if (dir & LV_DIR_VER) {
+        int32_t bar = mm_to_px(1.5, LENGTH_X);
         lv_obj_set_style_width(o, bar, LV_PART_SCROLLBAR);
         lv_obj_set_style_pad_right(o,
-            lv_obj_get_style_pad_right(o, LV_PART_MAIN) + bar + clear,
+            lv_obj_get_style_pad_right(o, LV_PART_MAIN) + bar + mm_to_px(1.0, LENGTH_X),
             LV_PART_MAIN);
     }
     if (dir & LV_DIR_HOR) {
+        int32_t bar = mm_to_px(1.5, LENGTH_Y);
         lv_obj_set_style_height(o, bar, LV_PART_SCROLLBAR);
         lv_obj_set_style_pad_bottom(o,
-            lv_obj_get_style_pad_bottom(o, LV_PART_MAIN) + bar + clear,
+            lv_obj_get_style_pad_bottom(o, LV_PART_MAIN) + bar + mm_to_px(1.0, LENGTH_Y),
             LV_PART_MAIN);
     }
 

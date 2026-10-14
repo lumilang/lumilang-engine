@@ -391,8 +391,8 @@ static void image_fit(ctx_t *c, lv_obj_t *img, lumiv_t node)
                                 : voc == LUMIVV_FILL ? LV_IMAGE_ALIGN_STRETCH
                                 : voc == LUMIVV_NONE ? LV_IMAGE_ALIGN_CENTER
                                 : LV_IMAGE_ALIGN_CONTAIN);
-    int32_t r = lumiv_ok(corner) ? length_of(c, corner, LUMIK_RADIUS, "image", 0) : 0;
-    if (r) lv_obj_set_style_radius(img, r, LV_PART_MAIN);
+    int32_t radius = lumiv_ok(corner) ? length_of(c, corner, LUMIK_RADIUS, "image", 0, LENGTH_MEAN) : 0;
+    if (radius) lv_obj_set_style_radius(img, radius, LV_PART_MAIN);
 }
 
 /* A `tint`'s colour now: a condition's branch, else the literal or the bound value. */
