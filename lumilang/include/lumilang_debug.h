@@ -56,6 +56,8 @@ void lumilang_keys_debug_counts(uint32_t *skipped, uint32_t *missed);
 void lumilang_keys_debug_verify(bool on);
 /* Test-only: how many times a node's `class` was resolved. */
 uint32_t lumilang_class_debug_count(void);
+/* Test-only, since boot: keys a `set` action wrote (a tap's, a swipe's) (CI-35). */
+uint32_t lumilang_set_debug_writes(void);
 /* Test-only: members compared by lookups by name, a class's among them. */
 uint32_t lumilang_class_debug_probes(void);
 /* Test-only: expression pool entries compared by lookups (UI-44). */

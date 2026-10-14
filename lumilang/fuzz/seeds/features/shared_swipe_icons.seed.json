@@ -1,0 +1,115 @@
+{
+ "lumilang": 1,
+ "id": "features_shared",
+ "shared": [
+  "page",
+  "level"
+ ],
+ "still": true,
+ "icons": {
+  "provider": "https://icons.invalid/mdi/",
+  "pushed": {
+   "dot": {
+    "data": "GQ4AAAgACAAIAAAAACVKb5S53gMoTXKXvOEGK1B1mr/kCS5TeJ3C5wwxVnugxeoPNFl+o8jtEjdcgabL8BU6X4SpzvMYPWKHrNH2Gw=="
+   }
+  }
+ },
+ "on": {
+  "swipe": {
+   "left": {
+    "set": {
+     "page": {
+      "expr": "page + 1"
+     }
+    },
+    "emit": "page.next"
+   },
+   "right": {
+    "emit": "page.back"
+   }
+  }
+ },
+ "root": {
+  "type": "col",
+  "width": "fill",
+  "height": "fill",
+  "gap": "1mm",
+  "children": [
+   {
+    "type": "label",
+    "id": "page_label",
+    "text": {
+     "$": "page"
+    },
+    "motion": {
+     "kind": "reveal"
+    }
+   },
+   {
+    "type": "row",
+    "gap": "1mm",
+    "children": [
+     {
+      "type": "image",
+      "id": "dot",
+      "src": "dot",
+      "alt": "dot",
+      "motion": {
+       "kind": "reveal"
+      }
+     },
+     {
+      "type": "image",
+      "id": "fetched",
+      "src": "mdi:fan-speed-1",
+      "alt": "fan",
+      "motion": {
+       "kind": "reveal"
+      }
+     }
+    ]
+   },
+   {
+    "type": "toggle",
+    "id": "power",
+    "value": {
+     "$": "on"
+    },
+    "on": {
+     "change": {
+      "emit": "power.set"
+     }
+    }
+   },
+   {
+    "type": "slider",
+    "id": "level",
+    "value": {
+     "$": "level",
+     "min": 0,
+     "max": 100
+    },
+    "on": {
+     "change": {
+      "emit": "level.set"
+     }
+    }
+   },
+   {
+    "type": "button",
+    "id": "next",
+    "text": "next",
+    "on": {
+     "tap": {
+      "set": {
+       "page": {
+        "expr": "page + 1"
+       }
+      },
+      "emit": "page.next"
+     }
+    }
+   }
+  ]
+ }
+}

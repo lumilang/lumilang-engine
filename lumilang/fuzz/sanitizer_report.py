@@ -16,9 +16,10 @@ import urllib.request
 RUNTIME = re.compile(r"__sanitizer|__asan|__ubsan|__interceptor|fuzzer::|libc\.so|LLVMFuzzerTestOneInput|"
                      r"^_start|__libc_|abort$|raise$|pthread_kill|panel_lv_assert_fail")
 FRAME = re.compile(r"^\s*#\d+ 0x[0-9a-f]+ in (\S+) (\S+)")
+SOURCE_LINE = re.compile(r":\d+(?::\d+)?$")   # a frame of code built with -g; an interceptor's or libc's has none
 INLINE_MAX = 30000
 NUMBER = re.compile(r"[-+]?(?:\b\d[\w.+-]*|\b(?:nan|inf)\b)", re.I)
-ERRORS = (r"ERROR: (lumilang-estimate: \w+)", r"ERROR: AddressSanitizer: ([\w-]+)",
+ERRORS = (r"ERROR: (lumilang-estimate: \w+)", r"ERROR: (lumilang-seq: [\w-]+)", r"ERROR: AddressSanitizer: ([\w-]+)",
           r"runtime error: ([^:\n]+?)(?: of| for| at|:|\n|$)", r"(LVGL assert) at \S*?([\w.]+):\d+",
           r"ERROR: libFuzzer: ([\w-]+)", r"ERROR: LeakSanitizer")
 
@@ -37,7 +38,8 @@ def frames(trace, count=3):
     found = []
     for line in trace.splitlines():
         match = FRAME.match(line)
-        if not match or RUNTIME.search(match.group(1)) or "/fuzz/fuzz_lumilang.c" in match.group(2):
+        if (not match or RUNTIME.search(match.group(1)) or "/fuzz/fuzz_lumilang.c" in match.group(2)
+                or not SOURCE_LINE.search(line.strip())):
             continue
         if match.group(1) not in found:
             found.append(match.group(1))

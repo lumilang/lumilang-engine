@@ -44,6 +44,9 @@ static bool set_text(lumiv_t v, uint16_t fs, char *out, size_t cap)
  * runs after on_set(), both on the same event). */
 static struct { lv_obj_t *obj; uint16_t set, fs; lv_event_code_t code; } s_set_done;
 
+static uint32_t s_set_writes;
+uint32_t lumilang_set_debug_writes(void) { return s_set_writes; }
+
 /* Each key of the screen document's `set` at `h`, scope `fs`, written locally, the screen redrawn. */
 static lumiv_t set_write(uint16_t h, uint16_t fs)
 {
@@ -53,7 +56,7 @@ static lumiv_t set_write(uint16_t h, uint16_t fs)
         unsigned klen = 0;
         const char *k = luminode_key_span(v.d, v.h, &klen);
         if (k && set_key(fs, k, klen, key, sizeof key) && set_text(v, fs, lit, sizeof lit))
-            local_put(key, (unsigned) strlen(key), lit, false);
+            s_set_writes += local_put(key, (unsigned) strlen(key), lit, false);
         else LUMILOG(W, 64, "set: '%.*s' is not a number, a boolean, a short plain string or an expression that resolves",
                   (int) klen, k ? k : "");
     }

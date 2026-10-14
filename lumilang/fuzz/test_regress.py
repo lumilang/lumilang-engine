@@ -6,10 +6,13 @@
     python3 lumilang/fuzz/test_regress.py --list     each case and what it is expected to do
 
 lumilang/fuzz/regress/NAME.doc.json (and NAME.state.json beside it, when there is one) is rendered by
-render_harness-san at 480x480; NAME.args beside it holds more of its arguments, whitespace-separated (`--key jump_next@100`). A case passes when the render exits 0, or 3 (refused), with no sanitizer report, inside
-TIMEOUT seconds. regress.json names the cases a finding still breaks: {"NAME": "B-F03"}. Such a case is
-expected to fail and is reported as `xfail B-F03`; once it passes it fails this test as `XPASS`, so the fix
-that cured it removes its line in the same change. Under 2 minutes for the whole set.
+render_harness-san at 480x480; NAME.args beside it holds more of its arguments, whitespace-separated
+(`--key jump_next@100`). NAME.seq, a seq input (a document, its state and a script, CI-35), is run once by the seq
+target built with the host's cc (fuzz_lumilang.py replay_build(), objects in $FUZZ_LUMILANG_BUILD). A case passes when it
+exits 0, or 3 (refused), with no sanitizer report, inside TIMEOUT seconds. regress.json names the cases a finding
+still breaks: {"NAME": "B-F03"}. Such a case is expected to fail and is reported as `xfail B-F03`; once it passes it
+fails this test as `XPASS`, so the fix that cured it removes its line in the same change. Under 2 minutes for the
+whole set once the seq build's LVGL objects are kept.
 """
 import json
 import os
@@ -23,17 +26,24 @@ CASES = HERE / "regress"
 EXPECT = HERE / "regress.json"
 BIN = ROOT / "lumilang" / "render_harness" / "build" / "render_harness-san"
 TIMEOUT = 30
-SAN = ("ERROR: AddressSanitizer", "runtime error:", "LVGL assert", "ERROR: LeakSanitizer")
+REPORTS = ("ERROR: AddressSanitizer", "runtime error:", "LVGL assert", "ERROR: LeakSanitizer", "ERROR: lumilang-seq")
 
 
-def run(case):
-    state = case.with_name(case.name.replace(".doc.json", ".state.json"))
-    command = [str(BIN), "--doc", str(case), "--size", "480x480", "--dpi", "160", "--out", os.devnull]
-    if state.exists():
-        command += ["--state", str(state)]
-    more = case.with_name(case.name.replace(".doc.json", ".args"))
-    if more.exists():
-        command += more.read_text().split()
+def name_of(case):
+    return case.name.removesuffix(".doc.json").removesuffix(".seq")
+
+
+def run(case, sequence_binary=None):
+    if case.suffix == ".seq":
+        command = [str(sequence_binary), str(case)]
+    else:
+        state = case.with_name(case.name.replace(".doc.json", ".state.json"))
+        command = [str(BIN), "--doc", str(case), "--size", "480x480", "--dpi", "160", "--out", os.devnull]
+        if state.exists():
+            command += ["--state", str(state)]
+        more = case.with_name(case.name.replace(".doc.json", ".args"))
+        if more.exists():
+            command += more.read_text().split()
     env = dict(os.environ, DEBUGINFOD_URLS="", ASAN_OPTIONS="detect_leaks=0",
                UBSAN_OPTIONS=f"halt_on_error=1:print_stacktrace=1:suppressions={HERE / 'ubsan.supp'}")
     try:
@@ -41,40 +51,46 @@ def run(case):
     except subprocess.TimeoutExpired:
         return False, f"no answer in {TIMEOUT} s"
     out = result.stdout + result.stderr
-    hit = next((line for line in out.splitlines() if any(s in line for s in SAN)), None)
+    hit = next((line for line in out.splitlines() if any(report in line for report in REPORTS)), None)
     if result.returncode in (0, 3) and not hit:   # 3: lumilang_load refused it, which is a hostile document handled
         return True, ""
     return False, hit or f"exit {result.returncode}"
 
 
-def check(cases, expect):
+def check(cases, expect, sequence_binary=None):
     """Each case's line printed; the wrong ones returned."""
     bad = []
-    for c in cases:
-        n = c.name[: -len(".doc.json")]
-        ok, why = run(c)
-        finding = expect.get(n)
+    for case in cases:
+        name = name_of(case)
+        ok, why = run(case, sequence_binary)
+        finding = expect.get(name)
         if ok and finding:
-            bad.append(f"XPASS {n}: {finding} no longer breaks it - remove its line from regress.json")
+            bad.append(f"XPASS {name}: {finding} no longer breaks it - remove its line from regress.json")
         elif not ok and not finding:
-            bad.append(f"FAIL  {n}: {why}")
+            bad.append(f"FAIL  {name}: {why}")
         mark = "pass " if ok else "xfail" if finding else "FAIL "
-        print(f"{mark} {n}" + (f"  ({finding}: {why})" if finding else ""))
+        print(f"{mark} {name}" + (f"  ({finding}: {why})" if finding else ""))
     return bad
 
 
 def main():
     expect = json.loads(EXPECT.read_text())
-    cases = sorted(CASES.glob("*.doc.json"))
-    names = [c.name[: -len(".doc.json")] for c in cases]
+    cases = sorted(CASES.glob("*.doc.json")) + sorted(CASES.glob("*.seq"))
+    names = [name_of(case) for case in cases]
     if "--list" in sys.argv:
-        for n in names:
-            print(f"{n:40} {'xfail ' + expect[n] if n in expect else 'pass'}")
+        for name in names:
+            print(f"{name:40} {'xfail ' + expect[name] if name in expect else 'pass'}")
         return 0
     if not BIN.exists():
         sys.exit(f"test_regress: {BIN.relative_to(ROOT)} is missing: python3 lumilang/render_harness/build.py --sanitize")
-    bad = [f"regress.json names {n}, which has no case" for n in sorted(set(expect) - set(names))]
-    bad += check(cases, expect)
+    sequence_binary = None
+    if any(case.suffix == ".seq" for case in cases):
+        sys.path.insert(0, str(HERE))
+        import fuzz_lumilang
+        sequence_binary = fuzz_lumilang.replay_build("seq")
+    bad = [f"regress.json names {name}, which has no case" for name in sorted(set(expect) - set(names))]
+    bad += [f"two cases are named {name}" for name in sorted({name for name in names if names.count(name) > 1})]
+    bad += check(cases, expect, sequence_binary)
     for b in bad:
         print(b)
     print(f"test_regress: {len(cases)} cases, {len(bad)} wrong")

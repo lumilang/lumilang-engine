@@ -2,7 +2,8 @@
  * @req DEV-23
  *
  * libFuzzer targets: the real lumilang.c on the real host LVGL at 480x480 under ASan+UBSan, one per
- * -DFUZZ_TARGET_<NAME> (fuzz_lumilang.py). doc: a document. state: a document, then NUL-separated patches.
+ * -DFUZZ_TARGET_<NAME> (fuzz_lumilang.py). doc: a document, and after a NUL the state it loads with. state: a
+ * document, then NUL-separated patches. seq: a document, its state, then NUL-separated script steps (below).
  * image: byte 0 route (bit 0 inline, else lumilang_image_put()), fit (bits 1-2), second box (bit 3); bytes 1-2
  * the box; then an LVGL binary image. scene3d: a document and one drag. expr: an expression.
  */
@@ -178,11 +179,13 @@ static __attribute__((unused)) void drag(int x0, int y0, int dx, int dy, int ste
 }
 
 #if defined(FUZZ_TARGET_DOC)
-int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
+int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)   // namecheck: ok libFuzzer's entry point
 {
     setup();
-    char *doc = text_of(data, n);
-    render(doc, NULL);
+    char *doc = text_of(data, size);
+    size_t doc_length = strlen(doc);
+    const char *state = doc_length + 1 < size ? doc + doc_length + 1 : NULL;
+    render(doc, state);
     free(doc);
     return 0;
 }
@@ -213,6 +216,474 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
         lv_refr_now(s_disp);
     }
     stages_count(result, &rep, flushes_before);
+    free(all);
+    return 0;
+}
+
+#elif defined(FUZZ_TARGET_SEQ)
+/* @req CI-35
+ *
+ * A document loaded with its state, then a script, one step a part: `{...}` a patch, `values {...}`, `shared {...}`
+ * (stamped), `echo`, `time MS`, `tap T`, `hold T MS`, `drag T DX DY MOVES` (T an id, `#N` the n-th touchable widget,
+ * `@X,Y` in thousandths), `key ROLE`, `turn N`, `type TEXT`, `back`, `keyback`, `swipe DIR`, `reload`, `unload`
+ * (lumilang/fuzz/README.md). A rule a script must never break aborts as `lumilang-seq: RULE`.
+ */
+#include <math.h>
+#include <stdarg.h>
+#include <time.h>
+#include "lumilang_doc.h"
+#include "lumilang_input.h"
+#include "luminode.h"
+
+#define SCRIPT_STEPS     64
+#define FRAMES_MAX       300    /* lv_timer_handler calls an input may spend */
+#define SCRIPT_SECONDS   2.5    /* then the rest is skipped: a turning 3D scene costs 65 ms a frame under ASan */
+#define TAP_EVENTS_MAX   16     /* a set's emit reports each key it wrote */
+#define TAP_SETS_MAX     64
+#define HOLD_STEPS_MAX   (50 + 3)   /* reads that emitted or set: LUMILANG_REPEAT_MAX repeats, the press and the hold */
+#define PATCH_EVALUATIONS_MAX  200000u    /* state reads and points one patch and its frame evaluate */
+#define FRAME_LAYOUTS    256u       /* boxes one frame lays out past four per widget */
+#define TARGETS_MAX      256
+
+static lv_indev_t *s_keypad;
+static uint32_t s_key;
+static bool s_key_down;
+static int s_frames_left, s_widgets;
+static struct timespec s_started;
+static unsigned s_events;
+static bool s_dragged;   /* a drag's fling may land, and report, steps later */
+static struct { char from[LUMILANG_LOCAL_KEY]; double value; bool valued; unsigned stamp; } s_emitted;
+
+static void violation(const char *rule, const char *format, ...) __attribute__((format(printf, 2, 3), noreturn));
+static void violation(const char *rule, const char *format, ...)
+{
+    va_list arguments;
+    va_start(arguments, format);
+    fprintf(stderr, "ERROR: lumilang-seq: %s: ", rule);
+    vfprintf(stderr, format, arguments);
+    fputc('\n', stderr);
+    va_end(arguments);
+    abort();
+}
+
+static void keypad_read(lv_indev_t *indev, lv_indev_data_t *data)
+{
+    (void) indev;
+    data->key = s_key;
+    data->state = s_key_down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+}
+
+/* As the panel publishes an emit: a shared key's gets its stamp, kept for `echo`. */
+static void event_seen(const lumilang_event_t *event)
+{
+    s_events++;
+    s_emitted.valued = event->kind == LUMILANG_EVENT_VALUE && event->from;
+    if (!s_emitted.valued) return;
+    snprintf(s_emitted.from, sizeof s_emitted.from, "%s", event->from);
+    s_emitted.value = event->value;
+    char origin;
+    s_emitted.stamp = lumilang_stamp_emit(event->from, &origin);
+}
+
+static void sequence_setup(void)
+{
+    static bool done;
+    if (done) return;
+    done = true;
+    s_keypad = lv_indev_create();
+    lv_indev_set_type(s_keypad, LV_INDEV_TYPE_KEYPAD);
+    lv_indev_set_read_cb(s_keypad, keypad_read);
+    lv_indev_set_mode(s_keypad, LV_INDEV_MODE_EVENT);
+    lv_indev_set_display(s_keypad, s_disp);
+    lumilang_focus_start(s_keypad, false, true);
+    lumilang_on_event(event_seen);
+    lv_timer_pause(lv_display_get_refr_timer(s_disp));   /* drawn once a step, by refresh(): a 3D scene is slow */
+}
+
+static void layouts_bounded(uint32_t before)
+{
+    uint32_t laid = lumilang_layout_debug_count() - before;
+    if (laid > 4u * (uint32_t) s_widgets + FRAME_LAYOUTS)
+        violation("layout-unsettled", "%u boxes laid out in one frame of %d widgets", laid, s_widgets);
+}
+
+static double seconds_spent(void)
+{
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (double) (now.tv_sec - s_started.tv_sec) + (double) (now.tv_nsec - s_started.tv_nsec) / 1e9;
+}
+
+/* `count` frames `ms` apart, each laying out a bounded number of boxes; none once the input's time is spent. */
+static void advance(int count, int ms)
+{
+    for (; count > 0 && s_frames_left > 0; count--, s_frames_left--) {
+        if (seconds_spent() > SCRIPT_SECONDS) {
+            s_frames_left = 0;
+            return;
+        }
+        uint32_t before = lumilang_layout_debug_count();
+        s_ms += ms;
+        host_clock_set_us(s_ms * 1000);
+        lv_timer_handler();
+        layouts_bounded(before);
+    }
+}
+
+static void refresh(void)
+{
+    uint32_t before = lumilang_layout_debug_count();
+    lv_refr_now(s_disp);
+    layouts_bounded(before);
+}
+
+static bool load(const char *doc, const char *state)
+{
+    lumilang_report_t report;
+    unsigned flushes_before = s_flushes;
+    lumilang_err_t result = lumilang_load(doc, state, &report);
+    if (result == LUMILANG_OK) {
+        s_widgets = report.nodes;
+        if (report.depth > LUMILANG_MAX_DEPTH)
+            violation("depth-unbounded", "a document nesting %d deep was built", report.depth);
+        advance(2, 16);
+        refresh();
+    }
+    stages_count(result, &report, flushes_before);
+    return result == LUMILANG_OK;
+}
+
+typedef struct {
+    lv_obj_t *widgets[TARGETS_MAX];
+    int count;
+} targets_t;
+
+/* Every visible clickable widget under `widget`, depth first: what `#N` counts. */
+static void targets_collect(lv_obj_t *widget, targets_t *targets)
+{
+    if (!widget || lv_obj_has_flag(widget, LV_OBJ_FLAG_HIDDEN)) return;
+    if (lv_obj_has_flag(widget, LV_OBJ_FLAG_CLICKABLE) && targets->count < TARGETS_MAX)
+        targets->widgets[targets->count++] = widget;
+    for (uint32_t child = 0; child < lv_obj_get_child_count(widget); child++)
+        targets_collect(lv_obj_get_child(widget, (int32_t) child), targets);
+}
+
+static lv_obj_t *widget_named(lv_obj_t *widget, const char *name, size_t length)
+{
+    const char *id = widget ? lv_obj_get_user_data(widget) : NULL;
+    if (id && !strncmp(id, name, length) && !id[length]) return widget;
+    for (uint32_t child = 0; widget && child < lv_obj_get_child_count(widget); child++) {
+        lv_obj_t *found = widget_named(lv_obj_get_child(widget, (int32_t) child), name, length);
+        if (found) return found;
+    }
+    return NULL;
+}
+
+static int32_t clamped(int32_t value, int32_t limit) { return value < 0 ? 0 : value >= limit ? limit - 1 : value; }
+
+static lv_point_t centre_of(lv_obj_t *widget)
+{
+    lv_area_t area;
+    lv_obj_get_coords(widget, &area);
+    return (lv_point_t) { clamped((area.x1 + area.x2) / 2, W), clamped((area.y1 + area.y2) / 2, H) };
+}
+
+/* Where a target token points, read past it; false when it names nothing on the glass. */
+static bool aim(const char **text, lv_point_t *point)
+{
+    const char *start = *text + strspn(*text, " ");
+    size_t length = strcspn(start, " ");
+    *text = start + length;
+    if (*start == '@') {
+        const char *comma = memchr(start, ',', length);
+        long x = strtol(start + 1, NULL, 10) % 1000, y = comma ? strtol(comma + 1, NULL, 10) % 1000 : x;
+        *point = (lv_point_t) { (int32_t) ((x + 1000) % 1000 * W / 1000), (int32_t) ((y + 1000) % 1000 * H / 1000) };
+        return true;
+    }
+    lv_obj_t *widget = NULL;
+    if (*start == '#') {
+        static targets_t targets;
+        targets.count = 0;
+        targets_collect(lv_screen_active(), &targets);
+        targets_collect(lv_layer_top(), &targets);
+        unsigned long index = (unsigned long) strtol(start + 1, NULL, 10);
+        if (targets.count) widget = targets.widgets[index % (unsigned) targets.count];
+    } else if (length) {
+        widget = widget_named(lv_screen_active(), start, length);
+        if (!widget) widget = widget_named(lv_layer_top(), start, length);
+    }
+    if (widget) *point = centre_of(widget);
+    return widget != NULL;
+}
+
+static void finger(lv_point_t point, bool down)
+{
+    s_at = point;
+    s_down = down;
+    lv_indev_read(s_ptr);
+}
+
+static void tap_at(lv_point_t point)
+{
+    finger(point, true);
+    advance(1, 16);
+    finger(point, false);
+    advance(2, 16);
+}
+
+static long number_after(const char **text, long low, long high)
+{
+    char *end;
+    long value = strtol(*text, &end, 10);
+    *text = end;
+    return value < low ? low : value > high ? high : value;
+}
+
+static void tap(const char *text)
+{
+    lv_point_t point;
+    if (!aim(&text, &point)) return;
+    unsigned events = s_events;
+    uint32_t sets = lumilang_set_debug_writes();
+    tap_at(point);
+    if (s_events - events > TAP_EVENTS_MAX || lumilang_set_debug_writes() - sets > TAP_SETS_MAX)
+        violation("tap-flood", "one tap emitted %u events and set %u keys", s_events - events,
+                  (unsigned) (lumilang_set_debug_writes() - sets));
+}
+
+/* A press held `ms`, read every 200 ms: once a repeat period (LUMILANG_REPEAT_MS), so a run can reach its cap. */
+static void hold(const char *text)
+{
+    lv_point_t point;
+    if (!aim(&text, &point)) return;
+    long ms = number_after(&text, 100, 12000);
+    int acted = 0;
+    finger(point, true);
+    for (long held = 0; held < ms && s_frames_left > 0; held += 200) {
+        unsigned before = s_events + lumilang_set_debug_writes();
+        advance(1, 200);
+        lv_indev_read(s_ptr);
+        acted += s_events + lumilang_set_debug_writes() != before;
+    }
+    finger(point, false);
+    advance(2, 16);
+    if (acted > HOLD_STEPS_MAX) violation("hold-flood", "one hold emitted or set on %d reads", acted);
+}
+
+static void drag_by(const char *text)
+{
+    lv_point_t from;
+    if (!aim(&text, &from)) return;
+    long dx = number_after(&text, -W, W), dy = number_after(&text, -H, H), moves = number_after(&text, 1, 16);
+    s_dragged = true;
+    finger(from, true);
+    advance(1, 16);
+    for (long move = 1; move <= moves; move++) {
+        finger((lv_point_t) { clamped(from.x + (int32_t) (dx * move / moves), W),
+                              clamped(from.y + (int32_t) (dy * move / moves), H) }, true);
+        advance(1, 16);
+    }
+    finger(s_at, false);
+    advance(2, 16);
+}
+
+static const char *const ROLES[] = { "NONE", "NEXT", "PREV", "JUMP_NEXT", "JUMP_PREV", "ACT", "BACK", "HOME",
+                                     "UP", "DOWN", "LEFT", "RIGHT" };
+
+static void key_role(lumilang_key_role_t role)
+{
+    uint32_t key = lumilang_focus_key(role);
+    advance(1, 16);
+    if (!key) return;
+    s_key = key;
+    s_key_down = true;
+    lv_indev_read(s_keypad);
+    s_key_down = false;
+    lv_indev_read(s_keypad);
+    advance(2, 16);
+}
+
+static void key(const char *text)
+{
+    for (size_t role = 0; role < sizeof ROLES / sizeof ROLES[0]; role++)
+        if (!strcmp(text, ROLES[role])) key_role((lumilang_key_role_t) role);
+}
+
+/* An encoder's notches, as the panel turns them into focus moves. */
+static void turn(const char *text)
+{
+    long notches = number_after(&text, -24, 24);
+    for (long notch = 0; notch < labs(notches); notch++) key_role(notches > 0 ? LUMILANG_KEY_NEXT : LUMILANG_KEY_PREV);
+}
+
+/* Each character a tap on the open keyboard's key of that name, else on the key it counts to. */
+static void type(const char *text)
+{
+    for (size_t at = 0; text[at] && at < 32; at++) {
+        lv_obj_t *sheet = widget_named(lv_layer_top(), "sys_kb.sheet", strlen("sys_kb.sheet"));
+        int keys = lumilang_keyboard_keys(sheet);
+        if (!keys) return;
+        int chosen = (unsigned char) text[at] % keys;
+        lv_area_t area;
+        char name[32];
+        for (int index = 0; index < keys; index++)
+            if (lumilang_keyboard_key(sheet, index, &area, name) && name[0] == text[at] && !name[1]) chosen = index;
+        if (!lumilang_keyboard_key(sheet, chosen, &area, name)) return;
+        tap_at((lv_point_t) { clamped((area.x1 + area.x2) / 2, W), clamped((area.y1 + area.y2) / 2, H) });
+        refresh();   /* the next key's place: a page or a shift redraws the sheet */
+    }
+}
+
+static void patch(const char *json)
+{
+    uint32_t reads, points, reads_after, points_after;
+    lumilang_eval_debug_counts(&reads, &points);
+    lumilang_report_t report;
+    stage_add(STAGE_PATCHES, 1);
+    if (lumilang_patch(json, &report) == LUMILANG_OK) stage_add(STAGE_PATCHED, 1);
+    advance(1, 16);
+    lumilang_eval_debug_counts(&reads_after, &points_after);
+    uint32_t evaluated = (reads_after - reads) + (points_after - points);
+    if (evaluated > PATCH_EVALUATIONS_MAX)
+        violation("patch-unbounded", "one patch evaluated %u reads and points", evaluated);
+}
+
+/* A message the network task would admit or drop by its stamps, then the patch it is. */
+static void message(const char *json)
+{
+    luminode_err_t error;
+    luminode_doc_t *parsed = luminode_parse(json, strlen(json), &error);
+    bool admitted = parsed && lumilang_stamp_admit(parsed);
+    if (parsed) luminode_free(parsed);
+    unsigned events = s_events;
+    uint32_t sets = lumilang_set_debug_writes();
+    if (admitted) patch(json);
+    if (!s_dragged && (s_events != events || lumilang_set_debug_writes() != sets))
+        violation("shared-echoed", "a shared message emitted %u events and set %u keys", s_events - events,
+                  (unsigned) (lumilang_set_debug_writes() - sets));
+}
+
+/* The server sending the panel's own last emit back, stamped as it was sent. */
+static void echo(const char *text)
+{
+    (void) text;
+    if (!s_emitted.stamp || !isfinite(s_emitted.value)) return;
+    char key[2 * LUMILANG_LOCAL_KEY], json[3 * LUMILANG_LOCAL_KEY + 64];
+    lumilang_json_escape(key, sizeof key, s_emitted.from);
+    snprintf(json, sizeof json, "{\"%s\":%.17g,\"~o\":\"p\",\"~n\":%u}", key, s_emitted.value, s_emitted.stamp);
+    message(json);
+}
+
+static const char *s_doc, *s_state;
+
+static void values(const char *json)
+{
+    lumilang_values_set_json(json);
+    lumilang_values_apply();
+    advance(1, 16);
+}
+
+static void elapse(const char *text)
+{
+    long ms = number_after(&text, 16, 10000), count = ms / 16 < 12 ? ms / 16 : 12;
+    advance((int) count, (int) (ms / count));
+}
+
+static void reload(const char *text)
+{
+    (void) text;
+    load(s_doc, s_state);
+}
+
+static void unload(const char *text)
+{
+    (void) text;
+    lumilang_unload();
+    lumilang_resume();
+    advance(1, 16);
+}
+
+static void swiped(const char *direction)
+{
+    lumilang_swipe(direction);
+    advance(2, 16);
+}
+
+static void backed(const char *text)
+{
+    (void) text;
+    lumilang_back();
+    advance(2, 16);
+}
+
+static void key_backed(const char *text)
+{
+    (void) text;
+    lumilang_focus_back();
+    advance(2, 16);
+}
+
+/* A gesture's step may begin what a later step reports: a fling lands, a field submits. */
+static const struct {
+    const char *word;
+    void (*run)(const char *rest);
+    bool gesture;
+} STEPS[] = {
+    { "values", values, false }, { "shared", message, false }, { "echo", echo, false }, { "time", elapse, false },
+    { "reload", reload, false }, { "unload", unload, false }, { "tap", tap, true }, { "hold", hold, true },
+    { "drag", drag_by, true }, { "key", key, true }, { "turn", turn, true }, { "type", type, true },
+    { "swipe", swiped, true }, { "back", backed, true }, { "keyback", key_backed, true },
+};
+
+/* One step run; whether it was a gesture. */
+static bool step(const char *text)
+{
+    if (*text == '{') {
+        patch(text);
+        return false;
+    }
+    for (size_t kind = 0; kind < sizeof STEPS / sizeof STEPS[0]; kind++) {
+        size_t length = strlen(STEPS[kind].word);
+        if (strncmp(text, STEPS[kind].word, length) || (text[length] && text[length] != ' ')) continue;
+        STEPS[kind].run(text[length] ? text + length + 1 : text + length);
+        return STEPS[kind].gesture;
+    }
+    return false;
+}
+
+int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)   // namecheck: ok libFuzzer's entry point
+{
+    setup();
+    sequence_setup();
+    char *all = text_of(data, size), *end = all + size;
+    size_t doc_length = strlen(all);
+    char *state = doc_length < size ? all + doc_length + 1 : end;
+    char *script = state < end ? state + strlen(state) + 1 : end;
+    s_doc = all;
+    s_state = state < end && *state ? state : NULL;
+    s_frames_left = FRAMES_MAX;
+    clock_gettime(CLOCK_MONOTONIC, &s_started);
+    s_events = 0;
+    s_emitted.stamp = 0;
+    s_dragged = false;
+    lumilang_unload();   /* each input on a blank screen, as a fresh process would see it */
+    lumilang_resume();
+    lumilang_set_seed(1);
+    uint32_t sets = lumilang_set_debug_writes();
+    bool gestured = false;
+    if (load(s_doc, s_state)) {
+        for (int index = 0; script < end && index < SCRIPT_STEPS && s_frames_left; index++) {
+            gestured |= step(script);
+            refresh();
+            if (getenv("FUZZ_LUMILANG_LOG")) fprintf(stderr, "seq: %.3f s after %.60s\n", seconds_spent(), script);
+            if (!gestured && (s_events || lumilang_set_debug_writes() != sets))
+                violation("emit-without-gesture", "%u events and %u keys set with no finger or key yet", s_events,
+                          (unsigned) (lumilang_set_debug_writes() - sets));
+            script += strlen(script) + 1;
+        }
+    }
+    if (s_down) finger(s_at, false);
+    lumilang_keyboard_back();
     free(all);
     return 0;
 }
@@ -480,5 +951,32 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)   // namecheck: ok 
 #endif
 
 #else
-#error "build with one -DFUZZ_TARGET_<DOC|STATE|IMAGE|SCENE3D|EXPR|PERF|ESTIMATE>"
+#error "build with one -DFUZZ_TARGET_<DOC|STATE|SEQ|IMAGE|SCENE3D|EXPR|PERF|ESTIMATE>"
+#endif
+
+#if FUZZ_LUMILANG_REPLAY
+/* Without libFuzzer, for a compiler that has none (test_regress.py's seq cases): each named file run once. */
+int main(int argc, char **argv)
+{
+    for (int index = 1; index < argc; index++) {
+        FILE *file = fopen(argv[index], "rb");
+        if (!file) {
+            perror(argv[index]);
+            return 2;
+        }
+        uint8_t *data = NULL;
+        size_t size = 0, read;
+        char chunk[65536];
+        while ((read = fread(chunk, 1, sizeof chunk, file)) > 0) {
+            if (!(data = realloc(data, size + read))) abort();
+            memcpy(data + size, chunk, read);
+            size += read;
+        }
+        fclose(file);
+        fprintf(stderr, "Running: %s\n", argv[index]);
+        LLVMFuzzerTestOneInput(data, size);
+        free(data);
+    }
+    return 0;
+}
 #endif

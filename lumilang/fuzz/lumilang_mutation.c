@@ -1,10 +1,9 @@
-/* @req CI-32
+/* @req CI-32 @req CI-35
  *
- * The doc and state targets' mutator: an input that parses as JSON is changed as a LumiLang document (nodes deleted,
- * copied, swapped, nested, moved and retyped; values inside and past the schema's ranges; expressions from lumiexpr's
- * grammar; components made and transplanted) or, for state, as patches over the names the document reads, then
- * written back. A share of calls, and every input that does not parse, take libFuzzer's byte mutation so the parser
- * stays fuzzed. Deterministic under libFuzzer's seed; fuzz_lumilang.py links it into doc and state, not TARGET-bytes.
+ * The doc, state and seq targets' mutator (not TARGET-bytes'): a parsed input is changed as a LumiLang document (nodes,
+ * values past the schema's ranges, lumiexpr expressions, components), its state and patches typed by how the document
+ * reads each name, or its script's steps (inserted, dropped, swapped, copied, retargeted, retimed), then written back.
+ * A fifth of calls, and every input that does not parse, take libFuzzer's byte mutation. Deterministic per seed.
  */
 #include <stdbool.h>
 #include <stddef.h>
@@ -17,7 +16,7 @@ size_t LLVMFuzzerMutate(uint8_t *data, size_t size, size_t max_size);   // namec
 
 #define BYTES_PERCENT  20   /* calls left to libFuzzer's own mutation: the parser's share */
 #define PARSE_DEPTH    96
-#define MAX_PARTS      64   /* fuzz_lumilang.c's state target reads no more */
+#define MAX_PARTS      66   /* fuzz_lumilang.c reads a document and 64 patches (state), or a state and 64 steps (seq) */
 #define MAX_NAMES      64
 #define ARENA_BLOCK    65536
 
@@ -369,13 +368,20 @@ typedef struct {
     size_t count, capacity;
 } slots_t;
 
-/* What one walk of a document found: every value's place, the nodes', the child lists, the names it reads. */
+/* How a document reads a state name: a number, text, a flag, a list (`each`), or not known. */
+typedef enum { READ_ANY, READ_NUMBER, READ_TEXT, READ_FLAG, READ_LIST } read_kind_t;
+
+/* What one walk of a document found: every value's place, the nodes', the child lists, the names it reads and how,
+ * the node ids a script aims at. */
 typedef struct {
     slots_t values, nodes, expressions;
     value_t **child_lists;
     size_t child_list_count, child_list_capacity;
     const char *names[MAX_NAMES];
+    read_kind_t name_kinds[MAX_NAMES];
     size_t name_count;
+    const char *ids[MAX_NAMES];
+    size_t id_count;
     value_t *root;
 } survey_t;
 
@@ -394,11 +400,12 @@ static void slots_add(slots_t *slots, value_t *container, size_t index)
 static value_t *slot_value(slot_t slot) { return slot.container->items[slot.index]; }
 static const char *slot_key(slot_t slot) { return slot.container->keys[slot.index]; }
 
-static void names_add(survey_t *survey, const char *name, size_t length)
+static void names_add(survey_t *survey, const char *name, size_t length, read_kind_t kind)
 {
     if (!length || length > 24 || survey->name_count == MAX_NAMES) return;
     for (size_t index = 0; index < survey->name_count; index++)
         if (strlen(survey->names[index]) == length && !memcmp(survey->names[index], name, length)) return;
+    survey->name_kinds[survey->name_count] = kind;
     survey->names[survey->name_count++] = arena_text(name, length);
 }
 
@@ -423,7 +430,7 @@ static void names_from_expression(survey_t *survey, const char *text, size_t len
         }
         size_t start = at;
         while (at < length && is_name_part(text[at])) at++;
-        if (at >= length || text[at] != '(') names_add(survey, text + start, at - start);
+        if (at >= length || text[at] != '(') names_add(survey, text + start, at - start, READ_NUMBER);
     }
 }
 
@@ -439,7 +446,39 @@ static void child_lists_add(survey_t *survey, value_t *list)
     survey->child_lists[survey->child_list_count++] = list;
 }
 
-static void survey_member(survey_t *survey, value_t *container, size_t index)
+/* How a `{"$": name}` under `key` is read: as text, a flag or (any other property) a number. */
+static read_kind_t read_kind_under(const char *key)
+{
+    static const char *const TEXTS[] = { "text", "alt", "placeholder", "src", "label", "verb", "emit" };
+    static const char *const FLAGS[] = { "hidden", "disabled", "checked" };
+    if (!key) return READ_ANY;
+    for (size_t index = 0; index < sizeof TEXTS / sizeof TEXTS[0]; index++)
+        if (!strcmp(key, TEXTS[index])) return READ_TEXT;
+    for (size_t index = 0; index < sizeof FLAGS / sizeof FLAGS[0]; index++)
+        if (!strcmp(key, FLAGS[index])) return READ_FLAG;
+    return READ_NUMBER;
+}
+
+/* A string member: an expression's names, a binding's or list's name typed by how it is read, a node's id. */
+static void survey_string(survey_t *survey, value_t *container, size_t index, const char *outer)
+{
+    value_t *item = container->items[index];
+    const char *key = container->keys[index];
+    if (!strcmp(key, "expr")) {
+        slots_add(&survey->expressions, container, index);
+        names_from_expression(survey, item->text, item->length);
+    } else if (!strcmp(key, "$")) {
+        names_add(survey, item->text, item->length, read_kind_under(outer));
+    } else if (!strcmp(key, "set") || !strcmp(key, "each")) {
+        names_add(survey, item->text, item->length, *key == 'e' ? READ_LIST : READ_NUMBER);
+    } else if (!strcmp(key, "id") && value_member(container, "type") && survey->id_count < MAX_NAMES
+               && item->length && item->length < 32 && !strpbrk(item->text, " \\\"")) {
+        survey->ids[survey->id_count++] = item->text;
+    }
+}
+
+/* `outer` is the key `container` sits under in its own parent: what a `$` binding in it is read as. */
+static void survey_member(survey_t *survey, value_t *container, size_t index, const char *outer)
 {
     value_t *item = container->items[index];
     const char *key = container->keys[index];
@@ -447,21 +486,15 @@ static void survey_member(survey_t *survey, value_t *container, size_t index)
     if (item->kind == VALUE_OBJECT && value_member(item, "type")) slots_add(&survey->nodes, container, index);
     if (!key) return;
     if (item->kind == VALUE_ARRAY && !strcmp(key, "children")) child_lists_add(survey, item);
-    if (item->kind != VALUE_STRING) return;
-    if (!strcmp(key, "expr")) {
-        slots_add(&survey->expressions, container, index);
-        names_from_expression(survey, item->text, item->length);
-    } else if (!strcmp(key, "$") || !strcmp(key, "set") || !strcmp(key, "each")) {
-        names_add(survey, item->text, item->length);
-    }
+    if (item->kind == VALUE_STRING) survey_string(survey, container, index, outer);
 }
 
-static void survey_walk(survey_t *survey, value_t *value)
+static void survey_walk(survey_t *survey, value_t *value, const char *outer)
 {
     if (value->kind != VALUE_ARRAY && value->kind != VALUE_OBJECT) return;
     for (size_t index = 0; index < value->count; index++) {
-        survey_member(survey, value, index);
-        survey_walk(survey, value->items[index]);
+        survey_member(survey, value, index, outer);
+        survey_walk(survey, value->items[index], value->keys[index]);
     }
 }
 
@@ -469,10 +502,10 @@ static void survey_document(survey_t *survey, value_t *root)
 {
     memset(survey, 0, sizeof *survey);
     survey->root = root;
-    survey_walk(survey, root);
+    survey_walk(survey, root, NULL);
     static const char *const FALLBACK[] = { "level", "on", "value", "items", "name" };
     for (size_t index = 0; survey->name_count < 3 && index < 5; index++)
-        names_add(survey, FALLBACK[index], strlen(FALLBACK[index]));
+        names_add(survey, FALLBACK[index], strlen(FALLBACK[index]), READ_ANY);
 }
 
 /* -------------------------------------------------------------- generating -- */
@@ -1138,7 +1171,6 @@ static const char *value_render(const value_t *value, size_t *length)
     return (const char *) writer.out;
 }
 
-#if defined(FUZZ_TARGET_STATE)
 /* A state value of any shape a patch may carry: numbers at their edges, text, flags, lists, objects, null. */
 static value_t *generate_state_value(const survey_t *survey)
 {
@@ -1156,13 +1188,48 @@ static value_t *generate_state_value(const survey_t *survey)
     }
 }
 
+/* A list an `each` walks: items with the fields templates read, empty, short, or past a virtual list's window. */
+static value_t *generate_state_list(const survey_t *survey)
+{
+    value_t *list = value_new(VALUE_ARRAY);
+    size_t count = PICK(((const size_t[]) { 0, 1, 2, 3, 5, 8, 12, 40, 120, 300 }));
+    for (size_t index = 0; index < count; index++) {
+        value_t *item = value_new(VALUE_OBJECT);
+        char name[24];
+        snprintf(name, sizeof name, "item %zu", index);
+        value_append(item, "name", value_text(VALUE_STRING, name));
+        value_append(item, "label", value_text(VALUE_STRING, name));
+        value_append(item, "value", value_number((double) random_below(101)));
+        if (random_percent(30)) value_append(item, generate_name(survey), generate_state_value(survey));
+        value_append(list, NULL, item);
+    }
+    return list;
+}
+
+/* A value for `name` of the kind the document reads it as, mostly; any shape otherwise. */
+static value_t *generate_state_for(const survey_t *survey, const char *name)
+{
+    read_kind_t kind = READ_ANY;
+    for (size_t index = 0; index < survey->name_count; index++)
+        if (!strcmp(survey->names[index], name)) kind = survey->name_kinds[index];
+    if (random_percent(20)) kind = READ_ANY;
+    switch (kind) {
+    case READ_NUMBER:
+        return random_percent(70) ? value_number((double) random_below(201) - 50) : generate_edge_number();
+    case READ_TEXT: return generate_text(survey, 0);
+    case READ_FLAG: return value_new(random_percent(50) ? VALUE_TRUE : VALUE_FALSE);
+    case READ_LIST: return generate_state_list(survey);
+    default: return generate_state_value(survey);
+    }
+}
+
 static value_t *generate_patch(const survey_t *survey)
 {
     value_t *patch = value_new(VALUE_OBJECT);
     for (size_t count = 1 + random_below(4); count; count--) {
         const char *name = generate_name(survey);
         if (*name == '/') name++;
-        value_set(patch, name, generate_state_value(survey));
+        value_set(patch, name, generate_state_for(survey, name));
     }
     return patch;
 }
@@ -1176,32 +1243,214 @@ static void mutate_state_part(parts_t *parts, const survey_t *survey, size_t par
     } else if (patch->count && random_percent(25)) {
         value_remove(patch, random_below(patch->count));
     } else if (patch->count && random_percent(60)) {
-        patch->items[random_below(patch->count)] = generate_state_value(survey);
+        size_t member = random_below(patch->count);
+        patch->items[member] = generate_state_for(survey, patch->keys[member]);
     } else {
-        value_set(patch, generate_name(survey), generate_state_value(survey));
+        const char *name = generate_name(survey);
+        value_set(patch, name, generate_state_for(survey, name));
     }
     parts->text[part] = value_render(patch, &parts->length[part]);
 }
 
+#if !defined(FUZZ_TARGET_DOC)
+/* A part inserted at `at`, the rest moved up; false when the parts are full. */
+static bool parts_insert(parts_t *parts, size_t at, const char *text, size_t length)
+{
+    if (parts->count >= MAX_PARTS) return false;
+    memmove(parts->text + at + 1, parts->text + at, (parts->count - at) * sizeof parts->text[0]);
+    memmove(parts->length + at + 1, parts->length + at, (parts->count - at) * sizeof parts->length[0]);
+    parts->count++;
+    parts->text[at] = text;
+    parts->length[at] = length;
+    return true;
+}
+
+static void parts_remove(parts_t *parts, size_t at)
+{
+    memmove(parts->text + at, parts->text + at + 1, (parts->count - at - 1) * sizeof parts->text[0]);
+    memmove(parts->length + at, parts->length + at + 1, (parts->count - at - 1) * sizeof parts->length[0]);
+    parts->count--;
+}
+
+#endif
+
+#if defined(FUZZ_TARGET_STATE)
 static void mutate_parts(parts_t *parts, const survey_t *survey)
 {
     size_t choice = random_below(6);
     if (choice <= 1 && parts->count < MAX_PARTS) {   /* a new patch, anywhere after the document */
-        size_t at = 1 + random_below(parts->count);
-        memmove(parts->text + at + 1, parts->text + at, (parts->count - at) * sizeof parts->text[0]);
-        memmove(parts->length + at + 1, parts->length + at, (parts->count - at) * sizeof parts->length[0]);
-        parts->count++;
-        parts->text[at] = value_render(generate_patch(survey), &parts->length[at]);
+        size_t length;
+        const char *text = value_render(generate_patch(survey), &length);
+        parts_insert(parts, 1 + random_below(parts->count), text, length);
     } else if (choice == 2 && parts->count > 1) {   /* one dropped */
-        size_t at = 1 + random_below(parts->count - 1);
-        memmove(parts->text + at, parts->text + at + 1, (parts->count - at - 1) * sizeof parts->text[0]);
-        memmove(parts->length + at, parts->length + at + 1, (parts->count - at - 1) * sizeof parts->length[0]);
-        parts->count--;
+        parts_remove(parts, 1 + random_below(parts->count - 1));
     } else if (parts->count > 1) {
         mutate_state_part(parts, survey, 1 + random_below(parts->count - 1));
     } else {
         parts->text[1] = value_render(generate_patch(survey), &parts->length[1]);
         parts->count = 2;
+    }
+}
+#endif
+
+/* ------------------------------------------------------------------ script -- */
+
+#if defined(FUZZ_TARGET_SEQ)
+#define SCRIPT_FIRST 2   /* parts 0 and 1: the document and its state */
+
+static const char *const KEY_ROLES[] = { "NEXT", "PREV", "JUMP_NEXT", "JUMP_PREV", "ACT", "BACK", "HOME", "UP",
+                                         "DOWN", "LEFT", "RIGHT" };
+
+/* A gesture's target: a node id of this document, the n-th touchable widget, or a point in thousandths. */
+static void write_target(const survey_t *survey, writer_t *writer)
+{
+    char text[40];
+    size_t choice = random_below(100);
+    if (survey->id_count && choice < 55) {
+        const char *id = survey->ids[random_below(survey->id_count)];
+        write_bytes(writer, id, strlen(id));
+        return;
+    }
+    if (choice < 85) snprintf(text, sizeof text, "#%u", (unsigned) random_below(random_percent(80) ? 12 : 300));
+    else snprintf(text, sizeof text, "@%u,%u", (unsigned) random_below(1000), (unsigned) random_below(1000));
+    write_bytes(writer, text, strlen(text));
+}
+
+static unsigned generate_ms(void)
+{
+    return (unsigned) PICK(((const unsigned[]) { 16, 50, 120, 250, 400, 600, 1000, 2000, 3500, 6000, 10000 }));
+}
+
+/* A stamped message: the patch with `~o`, `~n` and sometimes a key's own stamp in `~s`, counters at their wrap. */
+static void write_shared(const survey_t *survey, writer_t *writer)
+{
+    value_t *message = generate_patch(survey);
+    char origin[2] = { PICK(((const char[]) { 'h', 'p', 'm', 'e', 'x' })), 0 };
+    static const double COUNTERS[] = { 0, 1, 2, 7, 100, 32767, 32768, 65534, 65535, 65536, -1 };
+    double counter = random_percent(60) ? COUNTERS[random_below(sizeof COUNTERS / sizeof COUNTERS[0])]
+                                        : (double) random_below(70000);
+    if (random_percent(90)) value_set(message, "~o", value_text(VALUE_STRING, origin));
+    if (random_percent(90)) value_set(message, "~n", value_number(counter));
+    if (random_percent(30) && message->count) {
+        char stamp[16];
+        snprintf(stamp, sizeof stamp, "%c%u", origin[0], (unsigned) random_below(70000));
+        value_set(message, "~s", generate_wrapped(message->keys[0], value_text(VALUE_STRING, stamp)));
+    }
+    size_t length;
+    const char *text = value_render(message, &length);
+    write_bytes(writer, "shared ", 7);
+    write_bytes(writer, text, length);
+}
+
+static void write_step(const survey_t *survey, writer_t *writer)
+{
+    char text[80];
+    size_t length;
+    size_t choice = random_below(100);
+    if (choice < 20) {
+        const char *patch = value_render(generate_patch(survey), &length);
+        write_bytes(writer, patch, length);
+    } else if (choice < 38) {
+        write_bytes(writer, "tap ", 4);
+        write_target(survey, writer);
+    } else if (choice < 44) {
+        write_bytes(writer, "hold ", 5);
+        write_target(survey, writer);
+        snprintf(text, sizeof text, " %u", random_percent(30) ? 11000 : generate_ms());
+        write_bytes(writer, text, strlen(text));
+    } else if (choice < 52) {
+        write_bytes(writer, "drag ", 5);
+        write_target(survey, writer);
+        snprintf(text, sizeof text, " %d %d %u", (int) random_below(481) - 240, (int) random_below(481) - 240,
+                 1 + (unsigned) random_below(12));
+        write_bytes(writer, text, strlen(text));
+    } else if (choice < 62) {
+        snprintf(text, sizeof text, "key %s", PICK(KEY_ROLES));
+        write_bytes(writer, text, strlen(text));
+    } else if (choice < 65) {
+        snprintf(text, sizeof text, "turn %d", (int) random_below(13) - 6);
+        write_bytes(writer, text, strlen(text));
+    } else if (choice < 70) {
+        snprintf(text, sizeof text, "type %s", PICK(((const char *const[]) { "a", "ab1", "Hello", "0", "-12.5", "\n",
+                                                                               "zzzzzzzzzzzzzzzzzzzz", "a@b.c" })));
+        write_bytes(writer, text, strlen(text));
+    } else if (choice < 80) {
+        snprintf(text, sizeof text, "time %u", generate_ms());
+        write_bytes(writer, text, strlen(text));
+    } else if (choice < 83) {
+        const char *patch = value_render(generate_patch(survey), &length);
+        write_bytes(writer, "values ", 7);
+        write_bytes(writer, patch, length);
+    } else if (choice < 88) {
+        write_shared(survey, writer);
+    } else {
+        const char *word = PICK(((const char *const[]) { "echo", "echo", "swipe left", "swipe right", "swipe up",
+                                                         "back", "keyback", "reload", "reload", "unload" }));
+        write_bytes(writer, word, strlen(word));
+    }
+}
+
+static const char *generate_step(const survey_t *survey, size_t *length)
+{
+    writer_t writer = { NULL, 0, 0 };
+    uint64_t saved = s_random;
+    write_step(survey, &writer);   /* measured, then written from the same draws */
+    s_random = saved;
+    writer.out = arena_allocate(writer.length + 1);
+    writer.capacity = writer.length;
+    writer.length = 0;
+    write_step(survey, &writer);
+    *length = writer.length;
+    return (const char *) writer.out;
+}
+
+/* A gesture step aimed elsewhere, or its times and distances drawn again: the same kind of step either way. */
+static bool step_varied(parts_t *parts, const survey_t *survey, size_t at)
+{
+    static const char *const AIMED[] = { "tap ", "hold ", "drag " };
+    const char *text = parts->text[at];
+    for (size_t kind = 0; kind < sizeof AIMED / sizeof AIMED[0]; kind++) {
+        size_t word = strlen(AIMED[kind]);
+        if (parts->length[at] < word || memcmp(text, AIMED[kind], word)) continue;
+        for (int attempt = 0; attempt < 16; attempt++) {
+            size_t length;
+            const char *made = generate_step(survey, &length);
+            if (length < word || memcmp(made, AIMED[kind], word)) continue;
+            parts->text[at] = made;
+            parts->length[at] = length;
+            return true;
+        }
+    }
+    if (parts->length[at] && text[0] == '{') {
+        mutate_state_part(parts, survey, at);
+        return true;
+    }
+    return false;
+}
+
+static void mutate_script(parts_t *parts, const survey_t *survey)
+{
+    size_t steps = parts->count - SCRIPT_FIRST, length;
+    size_t at = SCRIPT_FIRST + random_below(steps), other = SCRIPT_FIRST + random_below(steps);
+    switch (steps ? random_below(6) : 0) {
+    case 0: {
+        const char *text = generate_step(survey, &length);
+        parts_insert(parts, SCRIPT_FIRST + random_below(steps + 1), text, length);
+        return;
+    }
+    case 1: parts_remove(parts, at); return;
+    case 2: {   /* two swapped */
+        const char *text = parts->text[at];
+        length = parts->length[at];
+        parts->text[at] = parts->text[other];
+        parts->length[at] = parts->length[other];
+        parts->text[other] = text;
+        parts->length[other] = length;
+        return;
+    }
+    case 3: parts_insert(parts, other, parts->text[at], parts->length[at]); return;
+    default:
+        if (!step_varied(parts, survey, at)) parts->text[at] = generate_step(survey, &parts->length[at]);
     }
 }
 #endif
@@ -1228,25 +1477,60 @@ static value_t *document_mutated(value_t *root)
     return root;
 }
 
+#if defined(FUZZ_TARGET_DOC)
+#define DOCUMENT_PERCENT 85   /* else the state it loads with */
+#define OWN_PARTS 1           /* parts a crossing keeps of its own: the rest may come from the other input */
+#elif defined(FUZZ_TARGET_STATE)
+#define DOCUMENT_PERCENT 40
+#define OWN_PARTS 1
+#else
+#define DOCUMENT_PERCENT 35   /* else the state, or the script */
+#define OWN_PARTS 2
+#endif
+
+/* What follows the document changed: the state it loads with (doc), its patches (state), its state or script (seq). */
+static void mutate_after_document(parts_t *parts, const survey_t *survey)
+{
+#if defined(FUZZ_TARGET_STATE)
+    mutate_parts(parts, survey);
+#else
+#if defined(FUZZ_TARGET_SEQ)
+    if (random_percent(75)) {
+        for (size_t count = 1 + random_below(3); count; count--) mutate_script(parts, survey);
+        return;
+    }
+#endif
+    if (parts->count < 2) {
+        parts->text[1] = value_render(generate_patch(survey), &parts->length[1]);
+        parts->count = 2;
+    } else {
+        mutate_state_part(parts, survey, 1);
+    }
+#endif
+}
+
 static size_t mutate_structured(uint8_t *data, size_t size, size_t max_size)
 {
     parts_t parts;
     parts_split(&parts, data, size);
-#if defined(FUZZ_TARGET_STATE)
-    bool state_only = parts.count > 1 && random_percent(60);
-#else
-    bool state_only = false;
-    parts.count = 1;   /* the doc target reads up to its first NUL */
-#endif
-    if (!state_only && !rewrite_document(&parts, max_size, document_mutated)) return 0;
-#if defined(FUZZ_TARGET_STATE)
-    value_t *root = parse_document(parts.text[0], parts.length[0]);
-    if (root && (state_only || random_percent(30))) {
-        survey_t survey;
-        survey_document(&survey, root);
-        mutate_parts(&parts, &survey);
+#if defined(FUZZ_TARGET_DOC)
+    if (parts.count > 2) parts.count = 2;   /* the doc target reads a document and the state it loads with */
+#elif defined(FUZZ_TARGET_SEQ)
+    if (parts.count < 2) {
+        parts.text[1] = "";
+        parts.length[1] = 0;
+        parts.count = 2;
     }
 #endif
+    bool document = random_percent(DOCUMENT_PERCENT);
+    if (document && !rewrite_document(&parts, max_size, document_mutated)) return 0;
+    if (!document || random_percent(30)) {
+        value_t *root = parse_document(parts.text[0], parts.length[0]);
+        if (!root) return 0;
+        survey_t survey;
+        survey_document(&survey, root);
+        mutate_after_document(&parts, &survey);
+    }
     uint8_t *joined = arena_allocate(max_size);
     size_t length = parts_join(&parts, joined, max_size);
     if (length) memcpy(data, joined, length);
@@ -1300,15 +1584,15 @@ size_t LLVMFuzzerCustomCrossOver(const uint8_t *first, size_t first_size, const 
     parts_split(&own, first, first_size);
     parts_split(&other, second, second_size);
     bool crossed = false;
-#if defined(FUZZ_TARGET_STATE)
-    if (other.count > 1 && random_percent(30)) {   /* this document with the other's patches */
-        memcpy(own.text + 1, other.text + 1, (other.count - 1) * sizeof own.text[0]);
-        memcpy(own.length + 1, other.length + 1, (other.count - 1) * sizeof own.length[0]);
+#if defined(FUZZ_TARGET_DOC)
+    if (own.count > 2) own.count = 2;
+#else
+    if (own.count >= OWN_PARTS && other.count > OWN_PARTS && random_percent(30)) {   /* the other's patches or script */
+        memcpy(own.text + OWN_PARTS, other.text + OWN_PARTS, (other.count - OWN_PARTS) * sizeof own.text[0]);
+        memcpy(own.length + OWN_PARTS, other.length + OWN_PARTS, (other.count - OWN_PARTS) * sizeof own.length[0]);
         own.count = other.count;
         crossed = true;
     }
-#else
-    own.count = 1;
 #endif
     s_donor = crossed ? NULL : parse_document(other.text[0], other.length[0]);
     if (s_donor) crossed = rewrite_document(&own, max_out_size, document_crossed);

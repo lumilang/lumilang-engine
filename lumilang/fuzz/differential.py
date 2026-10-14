@@ -3,7 +3,7 @@
 """lumilangcheck against the renderer: every input of a fuzz corpus judged by both, on two boards, and each
 disagreement classed, deduplicated and filed once.
 
-    python3 lumilang/fuzz/differential.py run doc CORPUS... --out DIR      judge a doc corpus; DIR/differential.json
+    python3 lumilang/fuzz/differential.py run doc CORPUS... --out DIR      judge a doc corpus (doc, NUL, its state)
     python3 lumilang/fuzz/differential.py run state CORPUS... --out DIR    the same for state inputs (doc, NUL, state)
     python3 lumilang/fuzz/differential.py file DIR...                      one issue per class no issue carries yet
     python3 lumilang/fuzz/differential.py keep DIR SIG NAME --issue N      a class's input into the per-PR set
@@ -12,7 +12,7 @@ disagreement classed, deduplicated and filed once.
 The renderer is render_harness-san (`python3 lumilang/render_harness/build.py --sanitize`) with --verdict, at the
 board's screen and LVGL pool; lumilangcheck is node_modules' (`npm ci`), with the board's manifest:
 lumilang/manifest.example.json given the board's panel and size classes, and the max_nodes and pool_bytes the
-renderer itself reports at that pool. A state input is its document and its first state part.
+renderer itself reports at that pool. A doc or state input is its document and its first state part.
 
 A disagreement: lumilangcheck accepts and the renderer refuses (`accept/refuse`), crashes or runs out of time
 (`accept/crash`), or holds, drops or ignores part of it (`accept/hold`: a lumilang_guard() counter, an unknown type,
@@ -193,14 +193,14 @@ def manifest_for(board, scratch):
     return path
 
 
-def split_input(path, target, scratch, index):
-    """The input as a document file and, for state, a state file: what both judges read."""
+def split_input(path, scratch, index):
+    """The input as a document file and a state file when it carries one: what both judges read."""
     data = path.read_bytes()
     parts = data.split(b"\0")
     document = scratch / f"{index}.doc.json"
     document.write_bytes(parts[0])
     state = None
-    if target == "state" and len(parts) > 1:
+    if len(parts) > 1:
         try:
             if isinstance(json.loads(parts[1]), dict):
                 state = scratch / f"{index}.state.json"
@@ -254,7 +254,7 @@ def classify(server, board, manifest, document, state=None):
 
 
 def judge_one(servers, manifests, target, path, scratch, index):
-    document, state = split_input(path, target, scratch, index)
+    document, state = split_input(path, scratch, index)
     found = []
     server = servers.get()
     try:
@@ -413,7 +413,7 @@ def merge_class(classes, entry):
 def keep_example(entry, target, scratch, out, manifests):
     where = out / entry["sig"]
     where.mkdir(exist_ok=True)
-    document, state = split_input(Path(entry["input"]), target, scratch, f"keep-{entry['sig']}")
+    document, state = split_input(Path(entry["input"]), scratch, f"keep-{entry['sig']}")
     shutil.copyfile(document, where / "doc.json")
     if state:
         shutil.copyfile(state, where / "state.json")

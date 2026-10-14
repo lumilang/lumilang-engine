@@ -1,12 +1,13 @@
 # lumilang/fuzz — fuzzing the renderer
 
-Seven libFuzzer targets drive the real `lumilang.c` on the real host LVGL at 480x480, under ASan and UBSan
-(CI-32, CI-33). Run them in a lab, never on the orchestrator pod.
+Eight libFuzzer targets drive the real `lumilang.c` on the real host LVGL at 480x480, under ASan and UBSan
+(CI-32, CI-33, CI-35). Run them in a lab, never on the orchestrator pod.
 
 | target | input |
 |---|---|
-| `doc` | a document: parsed, laid out, drawn; mutated as a document (`lumilang_mutation.c`) |
+| `doc` | a document and, after a NUL, the state it loads with: parsed, laid out, drawn; mutated as a document (`lumilang_mutation.c`) |
 | `state` | a document, then state patches, NUL-separated; mutated as a document and patches over its names |
+| `seq` | a document, its state, then a script, a step a part (below); mutated as a document, a state and a script |
 | `image` | a flags byte, a box size, an LVGL binary image (inline or delivered to a link slot) |
 | `scene3d` | a 3D document, loaded and dragged once |
 | `expr` | an expression, compiled and evaluated |
@@ -17,19 +18,35 @@ Seven libFuzzer targets drive the real `lumilang.c` on the real host LVGL at 480
 
 ```bash
 apt-get install -y clang llvm g++-multilib        # once per lab; estimate is built 32-bit
-python3 lumilang/fuzz/fuzz_lumilang.py --build          # all seven, objects kept in lumilang/fuzz/build/
+python3 lumilang/fuzz/fuzz_lumilang.py --build          # all eight, objects kept in lumilang/fuzz/build/
 python3 lumilang/fuzz/fuzz_lumilang.py doc --time 600 --keep-going --artifacts /tmp/art
 python3 lumilang/fuzz/triage.py doc /tmp/art         # minimised, one directory per unique stack
 ```
 
-`--jobs 2` forks two workers; `--corpus-dir DIR` keeps what a run learns; `--merge DIR` cuts a kept corpus
-down. `fuzz_lumilang.py --help` has the rest. `doc` and `state` link `lumilang_mutation.c`, which mutates most inputs as
-LumiLang (nodes, values past the schema's ranges, expressions, components, patches) and leaves a fifth to libFuzzer;
-`doc-bytes` and `state-bytes` are the same targets without it. `measure.py TARGET --seconds 1200` runs one campaign
+`--jobs 2` forks two workers; `--corpus-dir DIR` keeps what a run learns; `--merge DIR [MORE...]` cuts a kept
+corpus, with others merged in, down. `fuzz_lumilang.py --help` has the rest. `doc`, `state` and `seq` link
+`lumilang_mutation.c`, which mutates most inputs as LumiLang (nodes, values past the schema's ranges, expressions,
+components, patches typed by how the document reads each name, script steps) and leaves a fifth to libFuzzer;
+`doc-bytes`, `state-bytes` and `seq-bytes` are the same targets without it. `measure.py TARGET --seconds 1200` runs one campaign
 from the seeds and reports speed, how far inputs got and lumilang/engine's llvm-cov coverage
 (`.github/workflows/lumilang-fuzz-measure.yml` on the pool; research/lumilang-fuzz-ast-2026-10/BASELINE.md the first).
 The dictionary `lumilang.dict` is generated: `python3 lumilang/fuzz/mkdict.py` after a schema or SPEC.md change
 (`--check` says whether it is stale).
+
+## Scripts (`seq`, CI-35)
+
+Each step is one NUL-separated part: `{...}` a patch, `values {...}` global values, `shared {...}` a message with
+`~o`/`~n` through `lumilang_stamp_admit()`, `echo` the panel's last emit sent back with its stamp, `time MS`,
+`tap T`, `hold T MS`, `drag T DX DY MOVES`, `key ROLE` (`NEXT`, `ACT`, `BACK`, ...), `turn N`, `type TEXT` (the
+open keyboard's keys), `back`, `keyback`, `swipe DIR`, `reload`, `unload`. A target `T` is a node id, `#N` the n-th
+touchable widget, or `@X,Y` in thousandths of the screen, so a script keeps its aim when the document changes. The
+screen is drawn once a step, and an input stops after 300 frames or 2.5 s. A broken rule aborts as `lumilang-seq:
+RULE`, which triage signs by the rule: `emit-without-gesture` (an event or a `set` before any finger or key),
+`tap-flood` (over 16 events or 64 keys from one tap), `hold-flood` (over 53 acting reads in one hold, the repeat
+cap being 50), `patch-unbounded` (over 200,000 state reads and points for one patch), `layout-unsettled` (over four
+shape and `at` boxes a widget, plus 256, in one frame), `depth-unbounded` (a built document past LUMILANG_MAX_DEPTH),
+`shared-echoed` (a shared message or an echo that emits or sets, until a drag's fling may still land).
+`FUZZ_LUMILANG_LOG=1` prints each step and its time.
 
 ## What a render costs (MEA-8)
 
@@ -61,8 +78,9 @@ FUZZ_LUMILANG_COUNTERS=1 FUZZ_LUMILANG_HOT=1 lumilang/fuzz/build/fuzz_perf -runs
 ## Every night
 
 `.github/workflows/lumilang-fuzz.yml` runs at 02:17 UTC on the fuzz pool (`k8s/ci-runners/fuzz-runner.yml`),
-two targets at a time, 25 minutes each. The corpus lives on the pool's volume at
-`/runner/fuzz-corpus/lumilang_<target>`. A finding is minimised, deduplicated by stack and filed as an issue
+two targets at a time, 25 minutes each (a dispatch may name `targets`). The corpus lives on each runner's volume at
+`/runner/fuzz-corpus/lumilang_<target>` and is uploaded after each run as `lumilang-fuzz-corpus-<target>`; the next run,
+on either runner, merges the newest one in before it starts. A finding is minimised, deduplicated by stack and filed as an issue
 labelled `fuzz` carrying `fuzz-signature: <sig>`; a stack already filed is not filed again. A new one turns
 the run red. An estimate finding is deduplicated by its counter and the widget kinds of the minimised document
 and labelled `fuzz` and `perf`; `perf`'s worst cases, deduplicated by counter and hottest engine function, go
@@ -86,9 +104,10 @@ python3 research/lumilang-hardening-2026-10/s3confirm.py doc:case       # on an 
 
 ## Keeping a finding found
 
-Add the minimised document to `regress/` as `NAME.doc.json` (a `NAME.state.json` beside it is applied, a `NAME.args` holds more
-render_harness arguments: keys, taps), and,
-while the finding is open, `"NAME": "<finding id>"` to `regress.json`. `python3 lumilang/fuzz/test_regress.py`
+Add the minimised document to `regress/` as `NAME.doc.json` (a `NAME.state.json` beside it is applied, a
+`NAME.args` holds more render_harness arguments: keys, taps), or a seq input as `NAME.seq`, and, while the finding is
+open, `"NAME": "<finding id>"` to `regress.json`. `.seq` cases run through the seq target built by the host's cc
+without libFuzzer (`fuzz_lumilang.py seq --replay FILE`), its objects in `$FUZZ_LUMILANG_BUILD`. `python3 lumilang/fuzz/test_regress.py`
 runs on every pull request; when a fix makes such a case pass, the test fails until its line goes.
 `ubsan.supp` holds UB that is filed but too common to stop every input; each line names its finding.
 

@@ -18,7 +18,8 @@ target, the trace and the input (as text when it is UTF-8 and small, else base64
 is new, so the nightly job goes red on a new finding and stays green on known ones. The token is read from
 the environment and never printed.
 
-An `estimate` finding (a document costing more than budget_check() charged it, CAP-1) is kept only when
+A seq finding that broke one of the target's rules (`lumilang-seq: RULE`, CI-35) is signed by its rule and the frames,
+as a crash is. An `estimate` finding (a document costing more than budget_check() charged it, CAP-1) is kept only when
 lumilangcheck accepts it against the 4848S040 manifest; its signature is the counter and the widget kinds the
 minimised document holds, and its issue is labelled `fuzz` and `perf`. `perf` measures every corpus input in a
 process of its own, keeps the TOP worst per counter by count per input byte, minimises the worst (a floor at its
@@ -144,7 +145,7 @@ def estimate_signature(binary, found, artifact, small, trace):
 
 
 def triage(target, art, out, seconds):   # namecheck: ok an English word
-    binary = fuzz_lumilang.build()[target]
+    binary = fuzz_lumilang.build((target,))[target]
     found = {}
     for artifact in sorted(Path(art).iterdir()):
         kind = kind_of(artifact.name)
@@ -221,7 +222,7 @@ def worst_case(binary, rows, counter, out, seconds):
 
 def rank_worst(corpus, out, seconds):
     """Every corpus input measured, a process each; the worst per counter, deduplicated by counter and function."""
-    binary = fuzz_lumilang.build()["perf"]
+    binary = fuzz_lumilang.build(("perf",))["perf"]
     files = sorted(path for path in Path(corpus).iterdir() if path.is_file())
     with concurrent.futures.ThreadPoolExecutor(2) as pool:   # the fuzz runner's two cores
         rows = [row for part in pool.map(lambda path: fuzz_lumilang.counters(binary, [path]), files) for row in part]

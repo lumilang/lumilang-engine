@@ -9,9 +9,10 @@
 A fresh corpus from fuzz_lumilang.py's seeds, one worker past every crash (-fork=1, as the nightly), for a fixed
 wall-clock budget. Reported: executions and executions a second (libFuzzer's last status line); the share of
 executions whose document parsed, was built (lumilang_load() LUMILANG_OK) and was drawn (a band flushed), and of state's
-patches the share lumilang_patch() took, counted by fuzz_lumilang.c through FUZZ_LUMILANG_STATS (image, scene3d and expr
-count none); libFuzzer's edges (`cov`) and features (`ft`); then the kept corpus and the seeds replayed through a
-llvm-cov build, and the line, branch and function coverage of lumilang/engine alone (LVGL is not instrumented).
+and seq's patches the share lumilang_patch() took, counted by fuzz_lumilang.c through FUZZ_LUMILANG_STATS (image, scene3d
+and expr count none); libFuzzer's edges (`cov`) and features (`ft`); then the kept corpus and the seeds replayed
+through a llvm-cov build, and the line, branch and function coverage of lumilang/engine alone (LVGL is not
+instrumented).
 Needs clang and llvm (llvm-cov, llvm-profdata). Run it on a fuzz runner or in a lab, never on the orchestrator pod.
 """
 import argparse
@@ -50,7 +51,7 @@ def campaign(name, seconds, work):
     result = {"name": name, "seconds": seconds, "executions": runs, "exec_per_s": round(runs / max(elapsed, 1), 1),
               "edges": edges, "features": features, "corpus": kept,
               "findings": sum(1 for _ in (work / "artifacts").glob("*-*"))}
-    if name.split("-")[0] in ("doc", "state"):   # the others load documents of the harness's own making
+    if name.split("-")[0] in ("doc", "state", "seq"):   # the others load documents of the harness's own making
         raw = stages.read_bytes()
         counts = {stage: int.from_bytes(raw[index * 8:index * 8 + 8], "little") for index, stage in enumerate(STAGES)}
         total = counts["runs"] or 1

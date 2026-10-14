@@ -3,16 +3,18 @@
 """Build and run the LumiLang renderer's libFuzzer targets under ASan+UBSan.
 
     python3 lumilang/fuzz/fuzz_lumilang.py doc --time 1800      one target, a wall-clock budget
-    python3 lumilang/fuzz/fuzz_lumilang.py --build               build all five, run nothing
+    python3 lumilang/fuzz/fuzz_lumilang.py --build               build all eight, run nothing
     python3 lumilang/fuzz/fuzz_lumilang.py expr --runs 200000    an iteration count instead
     python3 lumilang/fuzz/fuzz_lumilang.py doc --corpus-dir DIR  keep what a run finds in DIR
     python3 lumilang/fuzz/fuzz_lumilang.py doc --artifacts DIR   crashes, timeouts and OOMs written to DIR
     python3 lumilang/fuzz/fuzz_lumilang.py doc --jobs 2          libFuzzer -fork, on past each finding
     python3 lumilang/fuzz/fuzz_lumilang.py doc --keep-going      the same with one worker (-fork=1)
-    python3 lumilang/fuzz/fuzz_lumilang.py doc --merge DIR       cut a kept corpus to what still adds coverage
+    python3 lumilang/fuzz/fuzz_lumilang.py doc --merge DIR [MORE...]  cut a kept corpus, and others merged in, to what
+                                                           still adds coverage
     python3 lumilang/fuzz/fuzz_lumilang.py doc --repro FILE...   run inputs once (a crash's, a corpus')
     python3 lumilang/fuzz/fuzz_lumilang.py doc --prime DIR       the target's seeds into DIR, nothing run
     python3 lumilang/fuzz/fuzz_lumilang.py perf --rank DIR       each input's counters (MEA-8), a process each, as JSON
+    python3 lumilang/fuzz/fuzz_lumilang.py seq --replay FILE...  seq built by the host's cc, no libFuzzer (test_regress.py)
     python3 lumilang/fuzz/fuzz_lumilang.py --where               the plan, nothing built
 
 Also runnable through `tools/fuzzcheck.py lumilang_doc lumilang_state ...` - named only, not in its default set, so
@@ -20,8 +22,11 @@ the nightly fuzz job's budget does not grow until someone chooses to.
 
 Targets (fuzz_lumilang.c has what each input is):
 
-    doc      a document: parse, layout, first render at 480x480; lumilang_mutation.c mutates it as a document
+    doc      a document, and after a NUL the state it loads with: parse, layout, first render at 480x480;
+             lumilang_mutation.c mutates it as a document
     state    a document then state patches, NUL-separated: lumilang_patch() / lumilang_values_set_json(); the same
+    seq      a document, its state, then a script of steps (patches, time, taps, holds, drags, keys, typing, back,
+             reload) with rules a script must never break (CI-35); mutated as a document, a state and a script
     image    an LVGL binary image, inline (base64 `src.data`) or delivered to a link slot; scaled in two boxes
     scene3d  a 3D document, loaded and dragged once through a real pointer
     expr     an expression: lumiexpr_compile() and lumiexpr_eval()
@@ -34,9 +39,11 @@ LVGL's allocator is lv_mem_core_fuzz.c - a malloc per block so ASan sees each on
 still the limit. LVGL's own UB is reported and recovered from; the engine's aborts.
 
 Seeds: lumilang/examples, lumilang/fixtures, the plugins' documents, lumilang/fuzz/seeds/ (small 3D scenes - the tree has
-one 3D example), and research/'s generated 3D scenes and hardening corpora where present; `use` resolved when
-node_modules is there (lumilang/libdoc.py), as written otherwise; states from the examples' *.state.json; images made here, one of
-each format the manifest takes; expressions every `expr` the tree's documents hold. Dictionaries:
+one 3D example - and documents for features no other seed has), the differential cases, and research/'s hardening
+corpora where present; `use` resolved when node_modules is there (lumilang/libdoc.py), as written
+otherwise; each byte-identical seed once. States from the documents' *.state.json: doc carries the first, seq one seed
+per state with a script written from the document's touchable ids; images made here, one of each format the manifest
+takes; expressions every `expr` the tree's documents hold. Dictionaries:
 lumilang/fuzz/lumilang.dict (mkdict.py; schema property names and SPEC.md keywords) and expr.dict.
 
 Findings replay on an esp32s3 with PSRAM under QEMU through research/lumilang-hardening-2026-10/s3confirm.py.
@@ -59,8 +66,8 @@ sys.path.insert(0, str(ROOT / "lumilang"))
 import build as rh  # noqa: E402  - render_harness/build.py: imports plugin/host/harness.py once
 harness = rh.harness
 
-TARGETS = ("doc", "state", "image", "scene3d", "expr", "perf", "estimate")
-MUTATED = ("doc", "state")   # lumilang_mutation.c linked: research/lumilang-fuzz-ast-2026-10/BASELINE.md measured it better
+TARGETS = ("doc", "state", "seq", "image", "scene3d", "expr", "perf", "estimate")
+MUTATED = ("doc", "state", "seq")   # lumilang_mutation.c linked: research/lumilang-fuzz-ast-2026-10/BASELINE.md measured it better
 COVERAGE = ["-fprofile-instr-generate", "-fcoverage-mapping"]   # measure.py's llvm-cov build
 # Edges counted: engine and LVGL with trace-pc, each call renamed to cost_probe.c's hook (libFuzzer has the original).
 EDGE_COUNT = ["-fsanitize-coverage=trace-pc"]
@@ -74,6 +81,8 @@ LV_SAN = ["-fsanitize=address", "-fno-omit-frame-pointer"]
 # shift-base off: `-1 << n` is how the fixed-point code (rasteriser, scene3d) floors, all through it (B-F02).
 ENGINE_SAN = ["-fsanitize=address,undefined,fuzzer-no-link", "-fno-sanitize=shift-base", "-fno-omit-frame-pointer"]
 SUPP = HERE / "ubsan.supp"
+# The replay build's, any compiler's: no libFuzzer coverage, every target linked against its own main().
+REPLAY_SANITIZERS = ["-fsanitize=address,undefined", "-fno-sanitize=shift-base", "-fno-omit-frame-pointer"]
 
 
 def clang():
@@ -141,14 +150,14 @@ def kind_of(target):
     return {"perf": "edges", "estimate": "narrow"}.get(target, "plain")
 
 
-def compile_settings():
-    """LVGL's units and flags, then the engine's."""
-    harness.CC = clang()
+def compile_settings(compiler=None, sanitizers=ENGINE_SAN):
+    """LVGL's units and flags, then the engine's; clang's with libFuzzer's coverage unless another compiler is named."""
+    harness.CC = compiler or clang()
     lv = lv_flags()
     lv_units = harness.lvgl_units(harness.LVGL_DEP.require()) + [(HERE / "lv_mem_core_fuzz.c", "lv_mem_core_fuzz", [])]
     incs = [harness.HOST / "shim", harness.PANEL_MAIN, *harness.ENGINE_INCS, harness.lwjson_dir(),
             harness.mdi_dir(), rh.HERE]
-    flags = ["-O1", "-g", "-std=gnu17", *harness.WARN, "-Wno-deprecated-declarations", *[f"-I{p}" for p in incs], *lv, *ENGINE_SAN]
+    flags = ["-O1", "-g", "-std=gnu17", *harness.WARN, "-Wno-deprecated-declarations", *[f"-I{path}" for path in incs], *lv, *sanitizers]
     return lv_units, ["-O1", "-g", "-std=gnu17", "-w", *lv, *LV_SAN], flags
 
 
@@ -209,16 +218,31 @@ def build(names=TARGETS, coverage=False):
     return binaries
 
 
+def replay_build(target):
+    """`target` built by the host's cc ($HOSTCC) with its own main() and no libFuzzer, under ASan and UBSan, LVGL's
+    blocks a malloc each: what test_regress.py replays seq cases with on a runner that has no clang."""
+    lv_units, lv_cflags, flags = compile_settings(os.environ.get("HOSTCC", "cc"), REPLAY_SANITIZERS)
+    flags = ["-O0" if flag == "-O1" else flag for flag in flags]   # lumilang.c: 20 s at -O0, 70 at -O1, per pull request
+    units = [(source, source.stem, []) for source in engine_sources()]
+    harness_unit = (HERE / "fuzz_lumilang.c", f"fuzz_{target}",
+                    [f"-DFUZZ_TARGET_{target.upper()}", "-DFUZZ_LUMILANG_REPLAY=1"])
+    objects = (compiled("targets-replay", [harness_unit], flags) + compiled("engine-replay", units, flags)
+               + compiled("lvgl-replay", lv_units, lv_cflags))
+    binary = BUILD / f"fuzz_{target}-replay"
+    harness.link(objects, binary, extra=REPLAY_SANITIZERS)
+    return binary
+
+
 # ---------------------------------------------------------------- seeds --
 
 def documents():
-    """The tree's documents; research/'s generated 3D scenes and hardening corpora too, where they are."""
+    """The tree's documents; research/'s hardening corpora too, where they are."""
     docs = sorted(set((ROOT / "lumilang" / "examples").rglob("*.lumi.json"))
                   | set((ROOT / "lumilang" / "fixtures").glob("*.lumi.json"))
                   | set((ROOT / "plugin" / "plugins").rglob("*.lumi.json"))
-                  | set((ROOT / "research" / "shapes3d-poc").glob("*/*.lumi.json"))
                   | set((ROOT / "research").glob("lumilang-hardening-*/corpus/*.lumi.json"))
                   | set((HERE / "seeds").glob("*/*.seed.json"))
+                  | set((HERE / "differential").glob("*.doc.json"))
                   | set((HERE / "regress").glob("*.doc.json"))
                   | set((HERE / "worst").glob("*.doc.json")))
     return [d for d in docs if "node_modules" not in d.parts]
@@ -232,10 +256,10 @@ def resolved(docs, into):
         return docs
     import libdoc
     out = []
-    for d in docs:   # one at a time: a document lumilanglib refuses is still a seed, as written
+    for d in docs:   # one at a time: a document lumilanglib refuses, or that is no JSON, is still a seed, as written
         try:
             out += libdoc.resolved_paths([d], into)
-        except SystemExit:
+        except (SystemExit, ValueError):
             out.append(d)
     return out
 
@@ -284,38 +308,102 @@ def image_seeds():
     return out
 
 
+def states_of(document):
+    """The states written beside `document`: its name's, without the document's suffix, then any suffix."""
+    stem = document.name
+    for suffix in (".lumi.json", ".doc.json", ".seed.json"):
+        stem = stem.removesuffix(suffix)
+    return sorted(document.parent.glob(stem + "*.state.json"))
+
+
+TOUCHED = {"button", "slider", "toggle", "arc", "input", "select"}
+
+
+def nodes_of(value):
+    """Every node of a parsed document, depth first."""
+    if isinstance(value, dict):
+        if isinstance(value.get("type"), str):
+            yield value
+        for item in value.values():
+            yield from nodes_of(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from nodes_of(item)
+
+
+def ids_where(nodes, wanted):
+    """The ids a script can name (no space in them) of the nodes `wanted` keeps."""
+    return [node["id"] for node in nodes if isinstance(node.get("id"), str) and " " not in node["id"] and wanted(node)]
+
+
+def script_for(text, patches):
+    """A seq seed's script: the document's touchable ids tapped, held and dragged, keys, typing, its other states as
+    patches, time, back and a reload - the steps fuzz_lumilang.c's seq target reads, which the mutator then varies."""
+    try:
+        doc = json.loads(text)
+    except ValueError:
+        doc = {}
+    nodes = list(nodes_of(doc))
+    touched = ids_where(nodes, lambda node: node.get("on") or node.get("drag") or node["type"] in TOUCHED)
+    fields = ids_where(nodes, lambda node: node["type"] == "input")
+    repeated = ids_where(nodes, lambda node: isinstance(node.get("on"), dict) and "repeat" in node["on"])
+    steps = ["time 1000"] + [f"tap {target}" for target in touched[:8]] + ["tap #0", "tap #3", "tap @500,500"]
+    steps += [f"hold {target} 1200" for target in touched[:1]] + [f"hold {target} 11000" for target in repeated[:1]]
+    steps += [f"drag {target} 120 0 6" for target in touched[:2]] + ["drag #1 0 -120 6"]
+    steps += [f"tap {fields[0]}", "type ab1", "type \n"] if fields else []
+    steps += ["key NEXT", "key NEXT", "key ACT", "key RIGHT", "key DOWN", "key PREV", "key JUMP_NEXT", "key BACK",
+              "turn 3"]
+    shared = doc.get("shared") if isinstance(doc, dict) else None
+    if isinstance(shared, list) and shared and isinstance(shared[0], str):
+        steps += [f'shared {{"{shared[0]}":2,"~o":"h","~n":7}}', "echo"]
+    steps += [patch.decode("utf-8", "replace") for patch in patches[:6]]
+    steps += ["swipe left", "back", "time 3000", "reload", "time 500", "unload", "reload"]
+    return "\0".join(steps).encode()
+
+
+def seeds_of(target, path, text, states):
+    """The (name, bytes) seeds one document gives `target`: with its states where the target reads one."""
+    if target == "scene3d" and b'"camera"' not in text:
+        return []
+    if target == "state":
+        return [(path.stem, text + b"".join(b"\0" + state for state in states[:8]))] if states else []
+    if target == "seq":
+        return [(f"{path.stem}_{index}",
+                 text + b"\0" + state + b"\0" + script_for(text, states[:index] + states[index + 1:]))
+                for index, state in enumerate(states or [b""])]
+    if target == "doc":
+        return [(path.stem, text + (b"\0" + states[0] if states else b""))]
+    return [(path.stem, text)]
+
+
 def prime(target, scratch):
-    """The target's seed corpus, written into `scratch`."""
+    """The target's seed corpus, written into `scratch`; a byte-identical seed once."""
     scratch.mkdir(parents=True, exist_ok=True)
-    n = 0
+    written = set()
 
     def put(name, data):
-        nonlocal n
-        (scratch / f"{n:05d}_{name}"[:120]).write_bytes(data)
-        n += 1
+        if data not in written:
+            (scratch / f"{len(written):05d}_{name}"[:120]).write_bytes(data)
+            written.add(data)
 
     if target == "image":
         for name, data in image_seeds():
             put(name, data)
-        return n
-    docs = resolved(documents(), scratch.parent / "resolved")
-    texts = {d: d.read_bytes() for d in docs}
+        return len(written)
+    documents_found = documents()
+    texts = {(document, path): path.read_bytes()
+             for document, path in zip(documents_found, resolved(documents_found, scratch.parent / "resolved"))}
     if target == "expr":
-        for e in exprs(t.decode("utf-8", "replace") for t in texts.values()):
-            put("expr", e.encode())
-        return n
-    for d, t in texts.items():
-        if target == "scene3d" and b'"camera"' not in t:
-            continue
-        if target == "state":
-            stem = d.name.replace(".lumi.json", "").replace(".doc.json", "")
-            states = sorted(d.parent.glob(stem + "*.state.json"))
-            if not states:
-                continue
-            put(d.stem, t + b"".join(b"\0" + s.read_bytes() for s in states[:8]))
-        else:
-            put(d.stem, t)
-    return n
+        for expression in exprs(text.decode("utf-8", "replace") for text in texts.values()):
+            put("expr", expression.encode())
+        return len(written)
+    for (document, path), text in texts.items():
+        for name, data in seeds_of(target, path, text, [state.read_bytes() for state in states_of(document)]):
+            put(name, data)
+    if target == "seq":   # the kept findings' scripts too
+        for case in sorted((HERE / "regress").glob("*.seq")):
+            put(case.stem, case.read_bytes())
+    return len(written)
 
 
 # ------------------------------------------------------------------ run --
@@ -360,8 +448,9 @@ def run(target, exe, budget, corpus_dir=None, jobs=1, extra=(), artifacts=None, 
         return 1 if found else returncode
 
 
-def merge(target, exe, corpus):
-    """`corpus` cut to the inputs that still add coverage, the seeds' included: libFuzzer's -merge=1."""
+def merge(target, binary, corpus, more=()):
+    """`corpus` cut to the inputs that still add coverage, the seeds' and those of `more` (another runner's corpus,
+    where it exists) included: libFuzzer's -merge=1."""
     import tempfile
     with tempfile.TemporaryDirectory(prefix=f"fuzz-lumilang-merge-{target}-") as tmp:
         seeds, out = Path(tmp) / "seeds", Path(tmp) / "out"
@@ -369,8 +458,9 @@ def merge(target, exe, corpus):
         out.mkdir()
         corpus.mkdir(parents=True, exist_ok=True)
         before = sum(1 for _ in corpus.iterdir())
-        rc = subprocess.run([str(exe), "-merge=1", "-timeout=5", "-rss_limit_mb=1024",
-                             f"-max_len={MAX_LEN.get(target, 131072)}", str(out), str(corpus), str(seeds)],
+        others = [str(path) for path in map(Path, more) if path.is_dir()]
+        rc = subprocess.run([str(binary), "-merge=1", "-timeout=5", "-rss_limit_mb=1024",
+                             f"-max_len={MAX_LEN.get(target, 131072)}", str(out), str(corpus), str(seeds), *others],
                             env=sanitizer_env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
         if rc:
             print(f"{target}: merge failed ({rc}); corpus kept as it was")
@@ -422,7 +512,10 @@ def main(argv):
         out = Path(argv[argv.index("--prime") + 1])
         print(f"{argv[0]}: {prime(argv[0], out)} seeds -> {out}")
         return 0
-    exes = build()
+    if "--replay" in argv:
+        binary = replay_build(argv[0])
+        return subprocess.run([str(binary), *argv[argv.index("--replay") + 1:]], env=sanitizer_env()).returncode
+    binaries = build()
     if "--build" in argv:
         return 0
     target = argv[0]
@@ -430,19 +523,19 @@ def main(argv):
         sys.exit(f"unknown target {target!r}; one of {', '.join(TARGETS)}")
     if "--repro" in argv:
         files = argv[argv.index("--repro") + 1:]
-        return subprocess.run([str(exes[target]), "-timeout=5", "-rss_limit_mb=1024", *files], env=sanitizer_env()).returncode
+        return subprocess.run([str(binaries[target]), "-timeout=5", "-rss_limit_mb=1024", *files], env=sanitizer_env()).returncode
 
     def opt(name, default=None):
         return argv[argv.index(name) + 1] if name in argv else default
     if "--rank" in argv:
         files = sorted(path for path in Path(opt("--rank")).iterdir() if path.is_file())
-        for row in counters(exes[target], files):
+        for row in counters(binaries[target], files):
             print(json.dumps(row))
         return 0
     if "--merge" in argv:
-        return merge(target, exes[target], Path(opt("--merge")))
+        return merge(target, binaries[target], Path(opt("--merge")), argv[argv.index("--merge") + 2:])
     budget = [f"-max_total_time={opt('--time')}"] if "--time" in argv else [f"-runs={opt('--runs', 100000)}"]
-    return run(target, exes[target], budget, opt("--corpus-dir"), int(opt("--jobs", 1)), artifacts=opt("--artifacts"),
+    return run(target, binaries[target], budget, opt("--corpus-dir"), int(opt("--jobs", 1)), artifacts=opt("--artifacts"),
                keep_going="--keep-going" in argv)
 
 

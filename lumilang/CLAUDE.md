@@ -97,8 +97,9 @@ measures a fix on every example, pattern and stress document; method: skill `com
   laid-out tree as a flat, parent-linked node array, for a verify-retry
   loop - not the console `@@TREE` framing; `--verdict --pool BYTES` prints what a
   load made of it at another board's pool (CI-34). Its header has the design.
-- `fuzz/` — the renderer's libFuzzer targets (CI-32), `measure.py` a campaign's
-  numbers, `differential.py` lumilangcheck against the renderer (CI-34); `fuzz/README.md`.
+- `fuzz/` — the renderer's libFuzzer targets and triage (CI-32; `seq` runs scripts of state, time, touch and
+  keys under rules, CI-35), `measure.py` a campaign's numbers, `differential.py` lumilangcheck against the renderer
+  (CI-34), `test_worst.py` the perf fuzzing's worst cases under per-counter bounds (CI-33, MEA-8); `fuzz/README.md`.
 - `test_render_boundary.py` — UI-20: LVGL is the renderer's dependency, not
   the panel's. Five classes may name an `lv_*` symbol (the renderer, the
   port, the `lvmock` double and its test, generated/vendored code, the
@@ -108,8 +109,6 @@ measures a fix on every example, pattern and stress document; method: skill `com
   stops naming LVGL) or `delete` (the file goes once lumilang covers its work);
   counted and failed separately, because a `delete` line is a lumilang coverage
   gap, not the file owner's debt.
-- `fuzz/` — the renderer's libFuzzer targets and triage (`fuzz/README.md`); `fuzz/test_worst.py` holds the perf
-  fuzzing's worst cases under per-counter bounds, which `render_harness --counters` measures (CI-33, MEA-8).
 - `examples/` — one directory per capability, regenerated and re-rendered
   rather than hand-typed: `generate.py --check` (or `generate.mjs --check`), a
   `renders.conf` the shared `examples/render.sh` draws it from, a
