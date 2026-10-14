@@ -1643,9 +1643,6 @@ static void percent_content_moved(lv_obj_t *widget)
     }
 }
 
-/* A `%` size, written or bound, of a parent that hugs it on this axis (`hugs`): a share, 0 until the pass places it,
- * the parent marked and the share counted; in a wrapping parent, whose lines it would otherwise size (B-F03b), its own
- * content. Any other size comes back as it went in. */
 /* `v` as a size that asks for a part of its parent, written (lv_pct()) or as `o` carries it bound; false when neither. */
 static bool percent_asked(lv_obj_t *o, int32_t v, bool w, size_val_t *s)
 {
@@ -1658,22 +1655,26 @@ static bool percent_asked(lv_obj_t *o, int32_t v, bool w, size_val_t *s)
     return true;
 }
 
-static int32_t percent_of_hug(lv_obj_t *o, int32_t v, bool hugs, bool w, bool main)
+/* A `%` size, written or bound, of a parent that hugs it on this axis (`hugs`): a share, 0 until the pass places it,
+ * the parent marked and the share counted; in a wrapping parent, whose lines it would otherwise size (B-F03b), its own
+ * content. Any other size comes back as it went in. A grid stretches nothing, so 100% asks along both axes. */
+static int32_t percent_of_hug(lv_obj_t *widget, int32_t size, bool hugs, bool wide, flow_t parent_flow)
 {
-    lv_obj_t *box = lv_obj_get_parent(o);
-    lv_event_cb_t carrier = w ? w_carrier : h_carrier;
-    bool bound = event_dsc_of(o, carrier) != NULL;
+    bool main = parent_flow == FLOW_GRID || parent_flow == (wide ? FLOW_ROW : FLOW_COL);
+    lv_obj_t *box = lv_obj_get_parent(widget);
+    lv_event_cb_t carrier = wide ? w_carrier : h_carrier;
+    bool bound = event_dsc_of(widget, carrier) != NULL;
     size_val_t s;
-    if (!hugs || !box || !percent_asked(o, v, w, &s)) return v;
+    if (!hugs || !box || !percent_asked(widget, size, wide, &s)) return size;
     if (event_dsc_of(box, wrap_carrier)) {
-        lv_obj_remove_event_cb(o, carrier);   /* size_set() keeps it content */
+        lv_obj_remove_event_cb(widget, carrier);   /* size_set() keeps it content */
         s_guard.percent_of_content++;
         return LV_SIZE_CONTENT;
     }
-    if (bound) percent_mark(box, w, main);   /* a bound one may become a share at a patch */
-    if (!share_of(s, box, main)) return v;
-    if (!bound) carrier_put(o, carrier, size_pack(s));
-    percent_mark(box, w, main);
+    if (bound) percent_mark(box, wide, main);   /* a bound one may become a share at a patch */
+    if (!share_of(s, box, main)) return size;
+    if (!bound) carrier_put(widget, carrier, size_pack(s));
+    percent_mark(box, wide, main);
     s_guard.percent_of_content++;
     s_n_percent++;
     if (!s_percent_open) percent_dirty(box);   /* a subtree built in a patch (a gate, a list row): its settle places it */
@@ -2352,12 +2353,11 @@ static void apply_grow(ctx_t *c, lv_obj_t *o, lumiv_t node, bool from_fill, bool
  * or 100% would let the first child consume the row. */
 /* Whether a size leaves this node hugging its content: content, or a percent, share
  * or grid cell of a parent that hugs. A stated length is never hugging, `grow` or not:
- * its children stretch into that length. A minimum is a floor, never nothing. */
-static bool hugs_axis(int32_t v, bool shares, bool parent_hugs, lumiv_t min)
+ * its children stretch into that length. A minimum or maximum only bounds a hugging size. */
+static bool hugs_axis(int32_t size, bool shares, bool parent_hugs)
 {
-    if (lumiv_ok(min)) return false;
-    if (LV_COORD_IS_SPEC(v) && v != LV_SIZE_CONTENT) return parent_hugs;   /* a percent */
-    return v == LV_SIZE_CONTENT && (parent_hugs || !shares);
+    if (LV_COORD_IS_SPEC(size) && size != LV_SIZE_CONTENT) return parent_hugs;   /* a percent */
+    return size == LV_SIZE_CONTENT && (parent_hugs || !shares);
 }
 
 /* A cross-axis stretch into a parent that hugs it is pct(100) of a size that does
@@ -2394,8 +2394,8 @@ static void hug_of(ctx_t *c, lumiv_t node, flow_t pflow, int32_t w, int32_t h, b
     bool h_cell = cell && (h_fill || !lumiv_ok(P(c, node, LUMIK_HEIGHT)));
     lumiv_t gv = P(c, node, LUMIK_GROW);
     bool grows = lumiv_ok(gv) ? lumiv_int(gv, 0) > 0 : grow_from_fill;
-    hug[0] = hugs_axis(w, (pflow == FLOW_ROW && grows) || w_cell, c->hug_w, P(c, node, LUMIK_MIN_WIDTH));
-    hug[1] = hugs_axis(h, (pflow == FLOW_COL && grows) || h_cell, c->hug_h, P(c, node, LUMIK_MIN_HEIGHT));
+    hug[0] = hugs_axis(w, (pflow == FLOW_ROW && grows) || w_cell, c->hug_w);
+    hug[1] = hugs_axis(h, (pflow == FLOW_COL && grows) || h_cell, c->hug_h);
 }
 
 /* @cost O(pts x (count x instr + xnames x names)) per node; a line's points, else O(1) */
@@ -2419,8 +2419,8 @@ static void apply_size(ctx_t *c, lv_obj_t *o, lumiv_t node, int t, const node_ki
     int32_t h = resolve_size(c, o, hv, false, h_fill && (h_is_main || fill_is_cell), hd);
     kind_size_default(t, wv, hv, &w, &h);
     if (t == LUMIVV_IMAGE) image_build(c, o, node, wv, hv, &w, &h);
-    w = percent_of_hug(o, w, c->hug_w, true, w_is_main);
-    h = percent_of_hug(o, h, c->hug_h, false, h_is_main);
+    w = percent_of_hug(o, w, c->hug_w, true, pflow);
+    h = percent_of_hug(o, h, c->hug_h, false, pflow);
     lv_obj_set_size(o, w, h);
     if (is_shape(t)) build_line_shape(c, o, node, t == LUMIVV_POLYGON);
 
