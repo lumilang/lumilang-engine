@@ -386,11 +386,38 @@ static void virt_resync(lv_obj_t *o, lumilang_virt_state_t *vt)
     virt_rebuild(o, vt, v.first, real_first, real_n);
 }
 
+/* The lists a scroll moved while focus shows its node, resynced after: a rebuild mid-scroll frees that node. */
+static struct { bool held; int count; lv_obj_t *lists[LUMILANG_VIRT_MAX]; } s_held_lists;
+
+/* @cost O(LUMILANG_VIRT_MAX) per scroll event; bounded: 8 slots */
 static void virt_scroll_cb(lv_event_t *e)
 {
     lv_obj_t *o = lv_event_get_target_obj(e);
     lumilang_virt_state_t *vt = (lumilang_virt_state_t *) lv_event_get_user_data(e);
+    if (s_held_lists.held) {
+        int at = 0;
+        while (at < s_held_lists.count && s_held_lists.lists[at] != o) at++;
+        if (at < LUMILANG_VIRT_MAX) {
+            s_held_lists.lists[at] = o;
+            if (at == s_held_lists.count) s_held_lists.count++;
+            return;
+        }
+    }
     virt_resync(o, vt);
+}
+
+static void list_resync_hold(void) { s_held_lists.held = true; }
+
+/* Innermost first, as the scroll reached them: a list's rebuild deletes the lists inside it, never one outside. */
+/* @cost O(LUMILANG_VIRT_MAX) resyncs per focus move; bounded: 8 slots */
+static void list_resync_release(void)
+{
+    int count = s_held_lists.count;
+    lv_obj_t *lists[LUMILANG_VIRT_MAX];
+    memcpy(lists, s_held_lists.lists, sizeof lists);
+    s_held_lists.held = false;
+    s_held_lists.count = 0;
+    for (int slot = 0; slot < count; slot++) virt_resync(lists[slot], event_user_data(lists[slot], virt_scroll_cb));
 }
 
 /* After the whole tree has one layout pass, so every virtualised container's

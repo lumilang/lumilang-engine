@@ -23,7 +23,7 @@ static struct { lv_obj_t *o; int32_t entry, step; } s_edit;   /* the slider or a
 static char s_opener[48], s_prev_id[48]; /* the node that opened the sheet, and the one focused before this move */
 static bool s_prev_layer;
 static lv_obj_t *s_cur;                  /* the focused node, which says what it was when it is deleted */
-static struct { bool valid, layer, queued; lv_obj_t *holder; char id[48]; } s_lost;   /* the focused node a rebuild deleted */
+static struct { bool valid, layer, queued, back; lv_obj_t *holder; char id[48]; } s_lost;   /* the focused node a rebuild deleted */
 /* @cost O(depth) per key; depth <= LUMILANG_MAX_DEPTH */
 static bool shown(lv_obj_t *o)
 {
@@ -157,25 +157,44 @@ static lv_obj_t *stop_toward(lv_obj_t *f, lumilang_key_role_t r)
 }
 
 /* Focus shows its node whole, and the start of the next row so a list reads as one: LVGL's minimal scroll, then
- * a sliver more. False when a scroll rebuilt a list's rows and deleted `focused` (on_focused_deleted() saw it).
+ * a sliver more. A list it scrolled rebuilds its rows after, which may delete `focused` (on_focused_deleted() sees it).
  * @cost O(depth) per move */
-static bool focus_show(lv_obj_t *focused)
+static void focus_show(lv_obj_t *focused)
 {
     lv_anim_enable_t anim = s_focus_anim ? LV_ANIM_ON : LV_ANIM_OFF;
+    list_resync_hold();                             /* LVGL's scroll reads `focused` after each level @req UI-100 */
     lv_obj_scroll_to_view_recursive(focused, anim);
     lv_obj_t *row = focused, *a;
     for (; !s_lost.valid && (a = lv_obj_get_parent(row)); row = a) {
         if (!lv_obj_has_flag(a, LV_OBJ_FLAG_SCROLLABLE)) continue;
         lv_area_t r, v;
+        lv_point_t end;
         lv_obj_get_coords(row, &r);
         lv_obj_get_content_coords(a, &v);
+        lv_obj_get_scroll_end(a, &end);
+        int32_t ahead = end.y - lv_obj_get_scroll_y(a);   /* a running scroll's rest: a new one replaces it */
+        r.y1 -= ahead;
+        r.y2 -= ahead;
+        int32_t bottom = lv_obj_get_scroll_bottom(a) - ahead, top = lv_obj_get_scroll_top(a) + ahead;
         int32_t cue = LV_MIN(lv_obj_get_height(row) / 3, mm_to_px(2.0));
         int32_t dy = 0;
-        if (r.y2 >= v.y2 && lv_obj_get_scroll_bottom(a) > 0) dy = -LV_MIN(cue, lv_obj_get_scroll_bottom(a));
-        else if (r.y1 <= v.y1 && lv_obj_get_scroll_top(a) > 0) dy = LV_MIN(cue, lv_obj_get_scroll_top(a));
-        if (dy) lv_obj_scroll_by_bounded(a, 0, dy, anim);
+        if (r.y2 >= v.y2 && bottom > 0) dy = -LV_MIN(cue, bottom);
+        else if (r.y1 <= v.y1 && top > 0) dy = LV_MIN(cue, top);
+        if (dy) lv_obj_scroll_by_bounded(a, 0, dy - ahead, anim);
     }
-    return !s_lost.valid;
+    list_resync_release();
+}
+
+static struct { bool due, moving; } s_show;   /* focus moved and is not shown yet; a move of this file's is under way */
+
+/* Never inside LVGL's focus change: it reads the focused node after its callback, and a rebuild frees it. */
+/* @cost O(depth) per move; as focus_show */
+static void focus_show_pending(void *unused)
+{
+    (void) unused;
+    lv_obj_t *focused = s_show.due && s_focus ? lv_group_get_focused(s_focus) : NULL;
+    s_show.due = false;
+    if (focused) focus_show(focused);
 }
 
 /* The group member whose id is `id`, or NULL; a stop only if `stop`, else also a bar button not entered yet. */
@@ -213,13 +232,45 @@ static void on_focused_deleted(lv_event_t *e)
     }
 }
 
+/* A sheet takes focus from its opener, remembered here; closing gives it back (focus_end, focus_return). */
+/* @cost O(depth) per move; depth <= LUMILANG_MAX_DEPTH */
+static void focus_changed(lv_group_t *g)
+{
+    lv_obj_t *f = lv_group_get_focused(g);
+    if (!f || s_fb.placing) return;                 /* focus_end() shows it: a scroll mid-build rebuilds a list @req UI-100 */
+    if (s_lost.valid) return;                       /* handed on by a deletion, maybe to a node whose DELETE was sent: untracked @req UI-100 */
+    if (s_cur && s_cur != f) lv_obj_remove_event_cb(s_cur, on_focused_deleted);
+    if (s_cur != f) lv_obj_add_event_cb(f, on_focused_deleted, LV_EVENT_DELETE, NULL);
+    s_cur = f;
+    lv_obj_t *h = layer_holder(f);
+    if (!is_group_holder(h)) {                      /* the bar is beside the sheet and the screen, not a place the opener lives */
+        if (h && !s_prev_layer) strlcpy(s_opener, s_prev_id, sizeof s_opener);
+        s_prev_layer = h != NULL;
+    }
+    strlcpy(s_prev_id, node_id(f), sizeof s_prev_id);
+    if (s_lost.back) return;                        /* not shown: that scroll would rebuild the rows again @req UI-100 */
+    if (!s_show.due && !s_show.moving) lv_async_call(focus_show_pending, NULL);   /* LVGL's own move: a click, a refocus */
+    s_show.due = true;
+}
+
+/* Focus on `node`, shown once LVGL's focus change is over. */
+/* @cost O(depth) per move; as focus_show */
+static void focus_move(lv_obj_t *node)
+{
+    s_show.moving = true;
+    if (node != lv_group_get_focused(s_focus)) lv_group_focus_obj(node);
+    else if (s_cur != node) focus_changed(s_focus);   /* it took focus unseen, in a build or a deletion */
+    s_show.moving = false;
+    focus_show_pending(NULL);
+}
+
 /* Focus back on a node, inside its group when it has one. */
 /* @cost O(depth) per move; depth <= LUMILANG_MAX_DEPTH */
 static void focus_on(lv_obj_t *o)
 {
     lv_obj_t *h = layer_holder(o);
     if (is_group_holder(h) && h != o) s_enter = h;
-    if (o != lv_group_get_focused(s_focus)) lv_group_focus_obj(o);
+    focus_move(o);
 }
 
 /* The focused node was deleted and nothing rebuilt the screen after it (a list built its rows again, a sheet closed):
@@ -233,27 +284,10 @@ static void focus_return(void *unused)
     s_lost.valid = false;
     lv_obj_update_layout(lv_screen_active());          /* a list scrolled to the stop builds its rows on the layout after */
     lv_obj_t *o = stop_by_id(s_lost.id);
+    s_lost.back = o != NULL;                           /* the scroll that rebuilt its rows showed it */
     if (!o && s_lost.layer) o = member_by_id(s_opener, false);
     if (o) focus_on(o);
-}
-
-/* A sheet takes focus from its opener, remembered here; closing gives it back (focus_end, focus_return). */
-/* @cost O(depth) per move; depth <= LUMILANG_MAX_DEPTH */
-static void focus_changed(lv_group_t *g)
-{
-    lv_obj_t *f = lv_group_get_focused(g);
-    if (!f) return;
-    if (s_cur && s_cur != f) lv_obj_remove_event_cb(s_cur, on_focused_deleted);
-    if (s_cur != f) lv_obj_add_event_cb(f, on_focused_deleted, LV_EVENT_DELETE, NULL);
-    s_cur = f;
-    if (s_lost.valid) return;                       /* LVGL moved focus off a deleted node: not a move to remember or to scroll to */
-    if (!focus_show(f)) return;                     /* `f` is freed: focus_return() finds its id in the rebuilt rows */
-    lv_obj_t *h = layer_holder(f);
-    if (!is_group_holder(h)) {                      /* the bar is beside the sheet and the screen, not a place the opener lives */
-        if (h && !s_prev_layer) strlcpy(s_opener, s_prev_id, sizeof s_opener);
-        s_prev_layer = h != NULL;
-    }
-    strlcpy(s_prev_id, node_id(f), sizeof s_prev_id);
+    s_lost.back = false;
 }
 
 /* The ring is shown by a key and hidden by a touch; where a finger can also point it hides after ten idle seconds. */
@@ -437,7 +471,7 @@ bool lumilang_focus_back(void)
     if (s_enter && f && under(f, s_enter)) {
         lv_obj_t *h = s_enter;
         s_enter = NULL;
-        lv_group_focus_obj(h);
+        focus_move(h);
         return true;
     }
     return layers_back();   /* @req UI-111 */
@@ -475,7 +509,7 @@ static uint32_t act_on(lv_obj_t *f)
     if (layer_holder(f) == f && is_group_holder(f)) { /* a group: walk into it */
         s_enter = f;
         lv_obj_t *to = stop_from(f, 1, 1, true);
-        if (to && to != f) lv_group_focus_obj(to);
+        if (to && to != f) focus_move(to);
         return 0;
     }
     if (editable(f)) {
@@ -519,7 +553,7 @@ uint32_t lumilang_focus_key(lumilang_key_role_t role)
     }
     if (role == LUMILANG_KEY_ACT && is_stop(f)) return act_on(f);
     lv_obj_t *to = key_target(f, role);
-    if (to && to != f) lv_group_focus_obj(to);
+    if (to && to != f) focus_move(to);
     if (s_lost.valid) focus_return(NULL);             /* showing the stop scrolled a list, which built its rows again */
     return 0;
 }
@@ -572,12 +606,23 @@ static void focus_note(lv_obj_t *o)
 static void focus_join(ctx_t *c, lv_obj_t *o)
 {
     if (!s_focus || c->template_mode || lv_obj_get_group(o)) return;
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLL_ON_FOCUS);   /* focus_show() scrolls: LVGL's own reads `o` after a list rebuild @req UI-100 */
     lv_group_add_obj(s_focus, o);
     focus_ring(o);
     if (s_fb.placing) focus_note(o);
 }
 
 static void focus_prune(lv_obj_t *parent);
+
+/* `node` if the group still holds it, else NULL: a scroll since it was noted may have deleted it; compared, never read. */
+/* @cost O(group) per call; a group of a few dozen */
+static lv_obj_t *kept(lv_obj_t *node)
+{
+    for (uint32_t member = 0, count = lv_group_get_obj_count(s_focus); node && member < count; member++) {
+        if (lv_group_get_obj_by_index(s_focus, member) == node) return node;
+    }
+    return NULL;
+}
 
 /* A built screen takes focus and drops the old screen's nodes, so they never churn focus as they are deleted.
  * A sheet that is up takes it (the one that had it, else its first stop); one that closed gives it back to its opener. */
@@ -587,10 +632,12 @@ static void focus_end(lv_obj_t *parent, bool record)
     s_lost.valid = false;
     if (!s_fb.placing) return;
     s_fb.placing = false;
-    lv_obj_t *to = s_fb.match ? s_fb.match : s_fb.first;
-    if (record && s_fb.lay_first) to = s_fb.lay_match ? s_fb.lay_match : s_fb.lay_first;
-    else if (record && s_fb.was_layer && s_fb.op_match) to = s_fb.op_match;
+    lv_obj_t *match = kept(s_fb.match), *lay_first = kept(s_fb.lay_first), *op_match = kept(s_fb.op_match);
+    lv_obj_t *to = match ? match : kept(s_fb.first);
+    if (record && lay_first) to = kept(s_fb.lay_match) ? s_fb.lay_match : lay_first;
+    else if (record && s_fb.was_layer && op_match) to = op_match;
     if (to && (s_fb.want[0] || !is_group_holder(parent))) focus_on(to);   /* the bar drawn again takes focus only to give it back */
+    else if (lv_group_get_focused(s_focus)) focus_move(lv_group_get_focused(s_focus));
     if (record) focus_prune(parent);
 }
 

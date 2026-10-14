@@ -44,7 +44,7 @@ static struct {
     lv_obj_t *holder, *sheet, *field;   /* the keyboard's scrim and keys, and the field it types into */
     lv_obj_t *successor;                /* the same field built again under a rebuild: the keys move to it */
     input_field_t *draft;               /* the typed field a rebuild deleted, until its successor takes it */
-    char draft_id[48];
+    char field_id[48];                  /* `field`'s id: its document is freed before it is @req UI-106 */
     keyboard_language_t language;
 } s_kb;
 
@@ -322,7 +322,6 @@ static void input_deleted(lv_event_t *e)
     } else if (s_kb.field == o) {
         s_kb.field = NULL;
         draft_drop();
-        snprintf(s_kb.draft_id, sizeof s_kb.draft_id, "%s", node_id(o));
         s_kb.draft = field;   /* kept, not freed: the successor copies it */
         lv_async_call(keyboard_orphaned, NULL);
         return;
@@ -810,6 +809,7 @@ static void keyboard_show(lv_obj_t *field)
     }
     if (s_kb.field && s_kb.field != field) lv_obj_remove_state(s_kb.field, LV_STATE_EDITED);
     s_kb.field = field;
+    snprintf(s_kb.field_id, sizeof s_kb.field_id, "%s", node_id(field));
     s_live->short_of_min = false;
     s_live->cycle_key = -1;
     s_live->pressed = -1;
@@ -1048,11 +1048,11 @@ static void input_options(ctx_t *c, lumiv_t node, input_field_t *field)
 static void input_carry_over(lv_obj_t *o, input_field_t *field)
 {
     input_field_t *before = input_of(s_kb.field);
-    if (before && s_kb.field != o && !strcmp(node_id(s_kb.field), node_id(o))) {
+    if (before && s_kb.field != o && !strcmp(s_kb.field_id, node_id(o))) {
         memcpy(field->text, before->text, sizeof field->text);
         field->typed = before->typed;
         s_kb.successor = o;
-    } else if (s_kb.draft && !strcmp(s_kb.draft_id, node_id(o))) {
+    } else if (s_kb.draft && !strcmp(s_kb.field_id, node_id(o))) {
         memcpy(field->text, s_kb.draft->text, sizeof field->text);
         field->typed = s_kb.draft->typed;
         draft_drop();
