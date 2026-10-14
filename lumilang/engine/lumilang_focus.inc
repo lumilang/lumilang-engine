@@ -157,13 +157,14 @@ static lv_obj_t *stop_toward(lv_obj_t *f, lumilang_key_role_t r)
 }
 
 /* Focus shows its node whole, and the start of the next row so a list reads as one: LVGL's minimal scroll, then
- * a sliver more. @cost O(depth) per move */
-static void focus_show(lv_obj_t *f)
+ * a sliver more. False when a scroll rebuilt a list's rows and deleted `focused` (on_focused_deleted() saw it).
+ * @cost O(depth) per move */
+static bool focus_show(lv_obj_t *focused)
 {
     lv_anim_enable_t anim = s_focus_anim ? LV_ANIM_ON : LV_ANIM_OFF;
-    lv_obj_scroll_to_view_recursive(f, anim);
-    lv_obj_t *row = f, *a;
-    for (; (a = lv_obj_get_parent(row)); row = a) {
+    lv_obj_scroll_to_view_recursive(focused, anim);
+    lv_obj_t *row = focused, *a;
+    for (; !s_lost.valid && (a = lv_obj_get_parent(row)); row = a) {
         if (!lv_obj_has_flag(a, LV_OBJ_FLAG_SCROLLABLE)) continue;
         lv_area_t r, v;
         lv_obj_get_coords(row, &r);
@@ -174,6 +175,7 @@ static void focus_show(lv_obj_t *f)
         else if (r.y1 <= v.y1 && lv_obj_get_scroll_top(a) > 0) dy = LV_MIN(cue, lv_obj_get_scroll_top(a));
         if (dy) lv_obj_scroll_by_bounded(a, 0, dy, anim);
     }
+    return !s_lost.valid;
 }
 
 /* The group member whose id is `id`, or NULL; a stop only if `stop`, else also a bar button not entered yet. */
@@ -245,7 +247,7 @@ static void focus_changed(lv_group_t *g)
     if (s_cur != f) lv_obj_add_event_cb(f, on_focused_deleted, LV_EVENT_DELETE, NULL);
     s_cur = f;
     if (s_lost.valid) return;                       /* LVGL moved focus off a deleted node: not a move to remember or to scroll to */
-    focus_show(f);
+    if (!focus_show(f)) return;                     /* `f` is freed: focus_return() finds its id in the rebuilt rows */
     lv_obj_t *h = layer_holder(f);
     if (!is_group_holder(h)) {                      /* the bar is beside the sheet and the screen, not a place the opener lives */
         if (h && !s_prev_layer) strlcpy(s_opener, s_prev_id, sizeof s_opener);

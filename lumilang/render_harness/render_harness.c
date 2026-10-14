@@ -139,6 +139,7 @@
 #include "lumilang.h"
 #include "lumilang_debug.h"
 #include "lumilang_icons.h"
+#include "lumilang_input.h"
 #include "lumilang_dump.h"
 #include "lumibundle.h"
 #include "lumilazy.h"
@@ -547,18 +548,23 @@ static int64_t press_and_release(int64_t now)
 }
 
 /* --tap / --hold / --down / --up ID@MS[,ID@MS...]: a finger on that node's centre at that tick through a real pointer indev, LVGL's hit test picking what takes it - a tap's click at MS, a hold's long press LONG_PRESS later, a down's kept until an --up lifts it. @req UI-66 */
-#define MAX_TOUCHES 8
+#define MAX_TOUCHES 16
 static struct touch { const char *id; size_t len; int64_t ms; lv_event_code_t code; } s_touch[MAX_TOUCHES];
 static int s_n_touch;
 
+static bool s_keys;   /* a --key was asked for: focus starts before the build */
+
 static void touch_parse(const char *spec, lv_event_code_t code)
 {
-    for (const char *p = spec; p && *p && s_n_touch < MAX_TOUCHES; ) {
-        const char *at = strchr(p, '@'), *comma = strchr(p, ',');
+    const char *rest = spec;
+    for (; rest && *rest && s_n_touch < MAX_TOUCHES; ) {
+        const char *at = strchr(rest, '@'), *comma = strchr(rest, ',');
         if (!at) break;
-        s_touch[s_n_touch++] = (struct touch) { p, (size_t) (at - p), atoll(at + 1), code };
-        p = comma ? comma + 1 : NULL;
+        s_touch[s_n_touch++] = (struct touch) { rest, (size_t) (at - rest), atoll(at + 1), code };
+        rest = comma ? comma + 1 : NULL;
     }
+    if (rest && *rest) fprintf(stderr, "render_harness: more than %d touches and keys; '%s' and after not sent\n", MAX_TOUCHES, rest);
+    s_keys |= code == LV_EVENT_KEY;
 }
 
 static lv_obj_t *find_id(lv_obj_t *o, const char *id, size_t len)
@@ -595,8 +601,47 @@ static void ptr_open(void)
     lv_indev_set_display(s_ptr, s_disp);
 }
 
+/* --key ROLE@MS[,ROLE@MS...]: a keypad key by its role at that tick, in the touches' timeline; focus starts before the
+ * build, as a keypad board's does. @req HW-33 */
+static const char *const s_key_roles[] = {
+    [LUMILANG_KEY_NEXT] = "next", [LUMILANG_KEY_PREV] = "prev", [LUMILANG_KEY_JUMP_NEXT] = "jump_next",
+    [LUMILANG_KEY_JUMP_PREV] = "jump_prev", [LUMILANG_KEY_ACT] = "act", [LUMILANG_KEY_BACK] = "back", [LUMILANG_KEY_HOME] = "home",
+    [LUMILANG_KEY_UP] = "up", [LUMILANG_KEY_DOWN] = "down", [LUMILANG_KEY_LEFT] = "left", [LUMILANG_KEY_RIGHT] = "right",
+};
+static lv_indev_t *s_keypad;
+
+static void keypad_read(lv_indev_t *indev, lv_indev_data_t *data)
+{
+    (void) indev;
+    data->state = LV_INDEV_STATE_RELEASED;
+}
+
+static void keypad_open(void)
+{
+    if (!s_keypad) {
+        s_keypad = lv_indev_create();
+        lv_indev_set_type(s_keypad, LV_INDEV_TYPE_KEYPAD);
+        lv_indev_set_read_cb(s_keypad, keypad_read);
+        lumilang_focus_start(s_keypad, false, true);
+    }
+    lv_indev_set_display(s_keypad, s_disp);
+}
+
+static int64_t key_one(int64_t now, const struct touch *key)
+{
+    for (int role = LUMILANG_KEY_NEXT; role <= LUMILANG_KEY_RIGHT; role++) {
+        if (strlen(s_key_roles[role]) == key->len && !strncmp(s_key_roles[role], key->id, key->len)) {
+            lumilang_focus_key((lumilang_key_role_t) role);
+            return now;
+        }
+    }
+    fprintf(stderr, "render_harness: no key role '%.*s'\n", (int) key->len, key->id);
+    return now;
+}
+
 static int64_t touch_one(int64_t now, const struct touch *t)
 {
+    if (t->code == LV_EVENT_KEY) return key_one(now, t);
     lv_obj_t *o = find_id(lv_screen_active(), t->id, t->len);
     if (!o) {
         fprintf(stderr, "render_harness: no node '%.*s' to touch\n", (int) t->len, t->id);
@@ -713,6 +758,7 @@ static esp_err_t load_document(const char *doc_json, lumilang_report_t *report, 
     lumilang_guard_t guard_before = lumilang_guard();
     lv_mem_monitor_t pool_before;
     lv_mem_monitor(&pool_before);
+    if (s_keys) keypad_open();
     esp_err_t result = s_split ? lumilazy_load(&s_bundle, s_state_json, &s_lazy_config, report)
                                : lumilang_load(doc_json, s_state_json, report);
     for (int step = 0; result == ESP_OK && step < s_n_state_steps; step++)
@@ -801,6 +847,7 @@ static void usage(void)
         "                      [--tap ID@MS[,...]] [--hold ID@MS[,...]]  (a click / long press at MS)\n"
         "                      [--down ID@MS]  (a finger down at MS and kept there: a live press after the build)\n"
         "                      [--up ID@MS]  (the finger lifted off that node at MS: a press of a given length)\n"
+        "                      [--key ROLE@MS[,...]]  (a keypad key at MS: next prev jump_next jump_prev act back home up down left right)\n"
         "                      [--dump FILE.json]  (the laid-out tree, flat, parent-linked)\n"
         "                      [--split [--lazy] [--budget BYTES]]  (--doc is a split bundle: lumilazy.h)\n"
         "                      [--verdict]  (@@VERDICT {...} on stderr: the load's result, report and guard counts)\n"
@@ -1244,10 +1291,16 @@ static int parse_arg_touch(const char *a, int i, int argc, char **argv)
     if (!strcmp(a, "--looks"))                   { s_looks = true; return i; }
     if (!strcmp(a, "--counters"))                { s_counters = true; return i; }
     if (!strcmp(a, "--epoch") && i + 1 < argc)   { s_epoch_ms = (uint32_t) strtoul(argv[i + 1], NULL, 0); return i + 1; }
-    if (!strcmp(a, "--tap") && i + 1 < argc)     { touch_parse(argv[i + 1], LV_EVENT_CLICKED); return i + 1; }
-    if (!strcmp(a, "--hold") && i + 1 < argc)    { touch_parse(argv[i + 1], LV_EVENT_LONG_PRESSED); return i + 1; }
-    if (!strcmp(a, "--down") && i + 1 < argc)    { touch_parse(argv[i + 1], LV_EVENT_PRESSED); return i + 1; }
-    if (!strcmp(a, "--up") && i + 1 < argc)      { touch_parse(argv[i + 1], LV_EVENT_RELEASED); return i + 1; }
+    static const struct { const char *name; lv_event_code_t code; } touches[] = {
+        { "--tap", LV_EVENT_CLICKED }, { "--hold", LV_EVENT_LONG_PRESSED }, { "--down", LV_EVENT_PRESSED },
+        { "--up", LV_EVENT_RELEASED }, { "--key", LV_EVENT_KEY },
+    };
+    for (size_t flag = 0; flag < sizeof touches / sizeof touches[0]; flag++) {
+        if (!strcmp(a, touches[flag].name) && i + 1 < argc) {
+            touch_parse(argv[i + 1], touches[flag].code);
+            return i + 1;
+        }
+    }
     return -1;
 }
 

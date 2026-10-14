@@ -93,7 +93,7 @@ measures a fix on every example, pattern and stress document; method: skill `com
 - `render_harness/` — build-once render tool for static documents (UI-27):
   `python3 render_harness/build.py` once, then any number of CLI renders or
   `--serve PORT` HTTP requests with no further compile; `--press ID` holds a
-  node down (`--release MS` lets go); `--dump FILE.json` writes the
+  node down (`--release MS` lets go); `--key ROLE@MS` presses a keypad key, focus started; `--dump FILE.json` writes the
   laid-out tree as a flat, parent-linked node array, for a verify-retry
   loop - not the console `@@TREE` framing; `--verdict --pool BYTES` prints what a
   load made of it at another board's pool (CI-34). Its header has the design.

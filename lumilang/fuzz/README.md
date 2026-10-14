@@ -86,7 +86,8 @@ python3 research/lumilang-hardening-2026-10/s3confirm.py doc:case       # on an 
 
 ## Keeping a finding found
 
-Add the minimised document to `regress/` as `NAME.doc.json` (a `NAME.state.json` beside it is applied), and,
+Add the minimised document to `regress/` as `NAME.doc.json` (a `NAME.state.json` beside it is applied, a `NAME.args` holds more
+render_harness arguments: keys, taps), and,
 while the finding is open, `"NAME": "<finding id>"` to `regress.json`. `python3 lumilang/fuzz/test_regress.py`
 runs on every pull request; when a fix makes such a case pass, the test fails until its line goes.
 `ubsan.supp` holds UB that is filed but too common to stop every input; each line names its finding.

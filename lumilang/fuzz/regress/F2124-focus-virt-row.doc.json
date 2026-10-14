@@ -1,0 +1,36 @@
+{
+  "lumilang": 1,
+  "id": "fx_each_names",
+  "root": {
+    "type": "col",
+    "children": [
+      {
+        "type": "col",
+        "scroll": "y",
+        "height": 180,
+        "id": "lst",
+        "each": {
+          "$": "rooms",
+          "limit": 40,
+          "overscan": 1
+        },
+        "children": [
+          {
+            "type": "button",
+            "id": "row",
+            "note": "an exemption a checker reads",
+            "on": {
+              "tap": {
+                "emit": "pick"
+              }
+            },
+            "text": {
+              "$": ".name"
+            },
+            "height": 30
+          }
+        ]
+      }
+    ]
+  }
+}

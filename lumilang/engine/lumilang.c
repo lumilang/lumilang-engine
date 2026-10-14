@@ -967,10 +967,11 @@ static bool ease_feeds(const ease_slot_t *s, const lumip_entry_t *e)
 static void ease_feed(const ease_slot_t *s, lumip_entry_t *t, const uint16_t *scope, int n, ctx_t *c, int *moved)
 {
     lumip_walk_t was = lumip_walk(t, scope);
-    for (lumip_entry_t *e = t; e < t + n; e++) {
-        if (!lumip_gated(e)) {
-            if (ease_feeds(s, e)) patch_one(e, c, moved);
-        } else if (!(e->gate->park & PARK_ON)) ease_feed(s, e->gate->e, gate_scope(e->gate), e->gate->n, c, moved);
+    for (int at = 0; at < n; at++) {   /* indexed: `t` is NULL when there are none */
+        lumip_entry_t *entry = &t[at];
+        if (!lumip_gated(entry)) {
+            if (ease_feeds(s, entry)) patch_one(entry, c, moved);
+        } else if (!(entry->gate->park & PARK_ON)) ease_feed(s, entry->gate->e, gate_scope(entry->gate), entry->gate->n, c, moved);
     }
     lumip_walk_end(was);
 }
