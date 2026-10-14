@@ -398,6 +398,8 @@ typedef struct {
     bool clip_want;
     /* A class gives this node a fill (colour or opacity). @req UI-54 */
     bool base_fill;
+    /* Styling the label a node made for its `text`: it takes the class's text paint and no box. @req UI-19 */
+    bool text_label;
     /* Inside a `drag` node: a press on any of it bubbles to the drag. @req UI-57 */
     bool in_drag;
     /* The `shapes` group being built or updated: its named values and compiled expressions. @req UI-59 */

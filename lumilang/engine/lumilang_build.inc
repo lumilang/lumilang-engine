@@ -1347,7 +1347,9 @@ static void build_text(ctx_t *c, lv_obj_t *o, lumiv_t node, int t)
         lv_obj_t *l = batch_rearm(lv_label_create(o));
         lv_label_set_text(l, str);
         lv_obj_center(l);
+        c->text_label = true;
         apply_styles(c, l, node);
+        c->text_label = false;
         batch_finish(l);
         c->rep->nodes++;
         /* This label exists only because the text resolved to a string, and

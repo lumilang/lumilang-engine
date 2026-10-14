@@ -852,6 +852,7 @@ static void patch_repaint(lumip_entry_t *e, ctx_t *c, lumiv_t node, int *moved)
     if (picks == (uint16_t) e->anim_target) return;
     e->anim_target = (int32_t) (keys << 16 | picks);
     resolve_node_classes(&r, node);
+    r.text_label = lv_obj_check_type(e->obj, &lv_label_class) && lumiv_vocab(P(&r, node, LUMIK_TYPE)) != LUMIVV_LABEL;   /* @req UI-19 */
     lumiv_t opa = lumiv_none();
     for (int i = 0; i < r.n_cls; i++) {
         lumiv_t st = cls_node(&r, i);
@@ -859,7 +860,7 @@ static void patch_repaint(lumip_entry_t *e, ctx_t *c, lumiv_t node, int *moved)
         lumiv_t v = patched(&r, st, LUMIK_BACKGROUND_OPACITY);
         if (lumiv_ok(v)) opa = v;
     }
-    if (lumiv_ok(opa)) lv_obj_set_style_bg_opa(e->obj, opa_of_percent(lumiv_int(opa, 100)), LV_PART_MAIN);   /* as apply_styles() */
+    if (lumiv_ok(opa) && !r.text_label) lv_obj_set_style_bg_opa(e->obj, opa_of_percent(lumiv_int(opa, 100)), LV_PART_MAIN);   /* as apply_styles() */
     static const uint8_t LP[] = { LP_BG, LP_BG_OPA, LP_TEXT, LP_TINT, LP_BORDER, LP_OPA };   /* REPAINT_KEY's order */
     keys |= keys & 1u ? 2u : 0u;   /* a background colour writes its opacity too */
     for (unsigned i = 0; i < sizeof LP; i++) {

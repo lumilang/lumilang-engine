@@ -63,10 +63,7 @@ static void hairline_if_no_ladder(const ctx_t *c, lv_obj_t *o, lumiv_t st,
     if (lumilang_theme_has_ladder()) return;
     if (bg_vocab == LUMIVV_FREE || bg_vocab == LUMIVV_HEX) return;
     if (bg_vocab == LUMIVV_BG) return;                  /* the page is not a card */
-    /* A button with `text` gets its style applied twice, to the button and to
-     * the label build() makes for it - so without this every digit gets a
-     * frame. */
-    if (lv_obj_check_type(o, &lv_label_class)) return;
+    if (lv_obj_check_type(o, &lv_label_class)) return;   /* a label node is text, not a card */
     if (lumiv_ok(st) && lumiv_ok(patched_in(c, st, when, LUMIK_BORDER_WIDTH))) return;
     lv_obj_set_style_border_width(o, LUMILANG_PX(1), LV_PART_MAIN);
     lv_obj_set_style_border_color(o, lumilang_token("outline"), LV_PART_MAIN);
@@ -142,26 +139,34 @@ static lv_opa_t opa_of_percent(int32_t pct)
     return (lv_opa_t) (((pct < 0 ? 0 : pct > 100 ? 100 : pct) * 255 + 50) / 100);
 }
 
+/* A class's box colours: its fill and border colour. */
+static void apply_box_paint(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
+{
+    lumiv_t value;
+    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_BACKGROUND_COLOR))) {
+        lv_obj_set_style_bg_color(o, token_of(value), LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
+        hairline_if_no_ladder(c, o, st, when, lumiv_vocab(value));
+    }
+    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_BACKGROUND_OPACITY)))
+        lv_obj_set_style_bg_opa(o, opa_of_percent(lumiv_int(value, 100)), LV_PART_MAIN);
+    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_BORDER_COLOR)))
+        lv_obj_set_style_border_color(o, token_of(value), LV_PART_MAIN);
+}
+
 /* A class's paint, onto the object's own look; `while` looks move it from
- * there (lumilang_look.inc). */
+ * there (lumilang_look.inc). A node's text label takes none of the box, which
+ * would cover the node's border and focus ring. @req UI-19 */
 static void apply_paint_in(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
 {
     lv_style_selector_t sel = LV_PART_MAIN;
     lumiv_t v;
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BACKGROUND_COLOR))) {
-        lv_obj_set_style_bg_color(o, token_of(v), sel);
-        lv_obj_set_style_bg_opa(o, LV_OPA_COVER, sel);
-        hairline_if_no_ladder(c, o, st, when, lumiv_vocab(v));
-    }
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BACKGROUND_OPACITY)))
-        lv_obj_set_style_bg_opa(o, opa_of_percent(lumiv_int(v, 100)), sel);
+    if (!c->text_label) apply_box_paint(c, o, st, when);
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_COLOR)))
         lv_obj_set_style_text_color(o, token_of(v), sel);
     /* An image's only: a label sharing the class would carry a property it never draws. @req UI-60 */
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_TINT)) && lv_obj_check_type(o, &lv_image_class))
         lv_obj_set_style_image_recolor(o, token_of(v), sel);
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_COLOR)))
-        lv_obj_set_style_border_color(o, token_of(v), sel);
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_OPACITY)))
         lv_obj_set_style_opa(o, opa_of_percent(lumiv_int(v, 100)), sel);
     /* Guarded on the class: the label an `arc` centres takes the same class. @req UI-26 */
@@ -172,6 +177,20 @@ static void apply_paint_in(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)
         lv_obj_set_style_arc_color(o, token_of(v), sel);
 }
 
+/* A class's box shape. length_of(): device pixels or millimetres, never a percentage. #65. */
+/* @cost O(1) per class; bounded: length_of reads one value */
+static void apply_box_shape(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)   // namecheck: ok lumilang/test_lumilang.py reads the paint path in this shape
+{
+    lumiv_t value;
+    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_BORDER_WIDTH)))
+        lv_obj_set_style_border_width(o, length_of(c, value, LUMIK_BORDER_WIDTH, "style", 0), LV_PART_MAIN);
+    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_BORDER_RADIUS)))
+        lv_obj_set_style_radius(o, length_of(c, value, LUMIK_BORDER_RADIUS, "style", 0), LV_PART_MAIN);
+    if (lumiv_ok(value = patched_in(c, st, when, LUMIK_PADDING)))
+        lv_obj_set_style_pad_all(o, length_of(c, value, LUMIK_PADDING, "style", 0), LV_PART_MAIN);
+    apply_grad_style(c, o, st, when);
+}
+
 /* Every read goes through patched(), so a class carries its own breakpoints as
  * a node does. The LAYOUT half of a class reaches the object through P()
  * instead. @req UI-19 */
@@ -180,22 +199,11 @@ static void apply_style_obj(ctx_t *c, lv_obj_t *o, lumiv_t st)
     lumiv_t when = lumiv_get(st, LUMIK_WHEN);
     lumiv_t v;
     apply_paint_in(c, o, st, when);
-    /* length_of(): device pixels or millimetres, never a percentage. #65. */
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_WIDTH)))
-        lv_obj_set_style_border_width(o, length_of(c, v, LUMIK_BORDER_WIDTH, "style", 0),
-                                      LV_PART_MAIN);
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_BORDER_RADIUS)))
-        lv_obj_set_style_radius(o, length_of(c, v, LUMIK_BORDER_RADIUS, "style", 0),
-                                LV_PART_MAIN);
-    if (lumiv_ok(v = patched_in(c, st, when, LUMIK_PADDING)))
-        lv_obj_set_style_pad_all(o, length_of(c, v, LUMIK_PADDING, "style", 0),
-                                 LV_PART_MAIN);
+    if (!c->text_label) apply_box_shape(c, o, st, when);
     if (lumiv_ok(v = patched_in(c, st, when, LUMIK_FONT))) {
         const lv_font_t *f = font_role_v(scaled_role_v(lumiv_vocab(v)));
         if (f) lv_obj_set_style_text_font(o, f, LV_PART_MAIN);
     }
-
-    apply_grad_style(c, o, st, when);
     apply_arc_style(c, o, st, when);
     apply_scale_style(c, o, st, when);
     apply_line_style(c, o, st, when);
@@ -272,7 +280,7 @@ static void apply_styles(ctx_t *c, lv_obj_t *o, lumiv_t node)
         c->base_fill |= lumiv_ok(v) || lumiv_ok(patched(c, st, LUMIK_BACKGROUND_COLOR));
     }
     /* A later class's background_color paints opaque; an earlier opacity still holds. @req UI-54 */
-    if (lumiv_ok(opa)) lv_obj_set_style_bg_opa(o, opa_of_percent(lumiv_int(opa, 100)), LV_PART_MAIN);
+    if (lumiv_ok(opa) && !c->text_label) lv_obj_set_style_bg_opa(o, opa_of_percent(lumiv_int(opa, 100)), LV_PART_MAIN);
 }
 
 /* A class is where an unread key is least visible: nothing in the schema stands
