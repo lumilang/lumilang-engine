@@ -1,0 +1,32 @@
+{
+ "c3-pool-underestimate": {
+  "board": "esp32-2424s012",
+  "class": "accept/refuse ESP_ERR_NO_MEM",
+  "issue": 2085
+ },
+ "hang-nested-components-size": {
+  "board": "esp32-4848s040c",
+  "class": "hang/refuse ESP_ERR_INVALID_SIZE",
+  "issue": 2098
+ },
+ "hang-unterminated-string": {
+  "board": "esp32-4848s040c",
+  "class": "hang/refuse ESP_ERR_INVALID_ARG",
+  "issue": 2096
+ },
+ "pages-past-pool": {
+  "board": "esp32-2424s012",
+  "class": "accept/refuse ESP_ERR_NO_MEM",
+  "issue": 2083
+ },
+ "parse-value-limit": {
+  "board": "esp32-4848s040c",
+  "class": "accept/refuse ESP_ERR_INVALID_ARG",
+  "issue": 2084
+ },
+ "refuse-widget-depth": {
+  "board": "esp32-2424s012",
+  "class": "refuse/render depth",
+  "issue": 2105
+ }
+}

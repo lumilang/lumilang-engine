@@ -675,6 +675,52 @@ static esp_err_t render_step(const char *doc_json, int i, lumilang_report_t *rep
     return s_split ? lumilang_patch(s_state_step[i], rep) : lumilang_load(doc_json, s_state_step[i], rep);
 }
 
+/* --verdict: what the renderer made of the document, one line on stderr for lumilang/fuzz/differential.py. @req CI-34 */
+static bool s_verdict;
+static size_t s_pool_limit;   /* --pool: the LVGL pool another board has, held from a larger one */
+
+static void verdict_print(esp_err_t result, const lumilang_report_t *report, const lumilang_guard_t *before, size_t pool_free)
+{
+    lumilang_guard_t after = lumilang_guard();
+    fprintf(stderr,
+            "@@VERDICT {\"result\":\"%s\",\"parsed\":%s,\"nodes\":%d,\"unknown_types\":%d,\"ignored_props\":%d,"
+            "\"truncated\":%d,\"percent_of_content\":%u,\"states_refused\":%u,\"duplicate_keys\":%u,"
+            "\"sizes_clamped\":%u,\"seeds_held\":%u,\"max_nodes\":%d,\"pool_free\":%zu}\n",
+            esp_err_to_name(result), report->err_line || report->err_col ? "false" : "true", report->nodes,
+            report->unknown_types, report->ignored_props, report->truncated,
+            after.percent_of_content - before->percent_of_content, after.states_refused - before->states_refused,
+            after.duplicate_keys - before->duplicate_keys, after.sizes_clamped - before->sizes_clamped,
+            after.seeds_held - before->seeds_held, lumilang_max_nodes(), pool_free);
+}
+
+/* The pool cut to `limit` bytes as a board with that pool has it: the rest held, the node ceiling scaled alike. */
+static void pool_hold(size_t limit)
+{
+    lv_mem_monitor_t monitor;
+    lv_mem_monitor(&monitor);
+    if (!limit || limit >= monitor.total_size) return;
+    int ceiling = lumilang_max_nodes();   /* derived from the whole pool, once */
+    if (!lv_malloc(monitor.total_size - limit)) {
+        fprintf(stderr, "render_harness: --pool %zu: could not hold the rest of the pool\n", limit);
+        exit(2);
+    }
+    lumilang_set_max_nodes((int) ((uint64_t) ceiling * limit / monitor.total_size));
+}
+
+/* The document and its --state steps loaded; with --verdict, what the load made of it on stderr. */
+static esp_err_t load_document(const char *doc_json, lumilang_report_t *report, int64_t *now)
+{
+    lumilang_guard_t guard_before = lumilang_guard();
+    lv_mem_monitor_t pool_before;
+    lv_mem_monitor(&pool_before);
+    esp_err_t result = s_split ? lumilazy_load(&s_bundle, s_state_json, &s_lazy_config, report)
+                               : lumilang_load(doc_json, s_state_json, report);
+    for (int step = 0; result == ESP_OK && step < s_n_state_steps; step++)
+        result = render_step(doc_json, step, report, now);
+    if (s_verdict) verdict_print(result, report, &guard_before, pool_before.free_size);
+    return result;
+}
+
 /* One document, one PNG, deterministically: called by both modes so a proof
  * that they agree is a proof about this one function rather than about two
  * that might drift. Settles to tick 1000 ms - past the end of any
@@ -698,12 +744,9 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
     lumilang_report_t rep;
     int64_t now = 0;
     counters_start();
-    esp_err_t err = s_split ? lumilazy_load(&s_bundle, s_state_json, &s_lazy_config, &rep)
-                            : lumilang_load(doc_json, s_state_json, &rep);
-    for (int i = 0; err == ESP_OK && i < s_n_state_steps; i++)
-        err = render_step(doc_json, i, &rep, &now);
-    if (err != ESP_OK) {
-        fprintf(stderr, "render_harness: lumilang_load: %s\n", esp_err_to_name(err));
+    esp_err_t result = load_document(doc_json, &rep, &now);
+    if (result != ESP_OK) {
+        fprintf(stderr, "render_harness: lumilang_load: %s\n", esp_err_to_name(result));
         return false;
     }
 
@@ -760,6 +803,8 @@ static void usage(void)
         "                      [--up ID@MS]  (the finger lifted off that node at MS: a press of a given length)\n"
         "                      [--dump FILE.json]  (the laid-out tree, flat, parent-linked)\n"
         "                      [--split [--lazy] [--budget BYTES]]  (--doc is a split bundle: lumilazy.h)\n"
+        "                      [--verdict]  (@@VERDICT {...} on stderr: the load's result, report and guard counts)\n"
+        "                      [--pool BYTES]  (an LVGL pool of BYTES, as a board with that pool has, e.g. 32768)\n"
         "       render_harness --serve PORT [--assets DIR]\n");
 }
 
@@ -1215,6 +1260,14 @@ static int parse_arg_split(const char *a, int i, int argc, char **argv)
     return -1;
 }
 
+/* @req CI-34 */
+static int parse_arg_verdict(const char *a, int i, int argc, char **argv)   // namecheck: ok the parse_arg_* signature
+{
+    if (!strcmp(a, "--verdict"))              { s_verdict = true; return i; }
+    if (!strcmp(a, "--pool") && i + 1 < argc) { s_pool_limit = (size_t) atol(argv[i + 1]); return i + 1; }
+    return -1;
+}
+
 static int parse_arg_cycle(const char *a, int i, int argc, char **argv, struct cli_args *o)
 {
     if (!strcmp(a, "--cycle") && i + 1 < argc)   { o->cycle = atoi(argv[i + 1]); return i + 1; }
@@ -1246,6 +1299,7 @@ int main(int argc, char **argv)
         if (j < 0) j = parse_arg_theme(a, i, argc, argv);
         if (j < 0) j = parse_arg_cycle(a, i, argc, argv, &args);
         if (j < 0) j = parse_arg_split(a, i, argc, argv);
+        if (j < 0) j = parse_arg_verdict(a, i, argc, argv);
         if (j < 0) { usage(); return 2; }
         i = j;
     }
@@ -1253,6 +1307,7 @@ int main(int argc, char **argv)
 
     lv_init();
     lv_tick_set_cb(tick_cb);
+    pool_hold(s_pool_limit);
 
     if (args.cycle > 0) return run_cycle(args.cycle, args.doc, args.size, args.dpi, args.shape);
     if (args.serve_port >= 0) return run_server(args.serve_port, args.assets);

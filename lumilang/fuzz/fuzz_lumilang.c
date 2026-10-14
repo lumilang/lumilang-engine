@@ -6,11 +6,14 @@
  * image: byte 0 route (bit 0 inline, else lumilang_image_put()), fit (bits 1-2), second box (bit 3); bytes 1-2
  * the box; then an LVGL binary image. scene3d: a document and one drag. expr: an expression.
  */
+#include <fcntl.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
+#include <unistd.h>
 
 #include "lvgl.h"
 #include "images/icons_compiled.h"
@@ -34,12 +37,58 @@ static lv_indev_t *s_ptr;
 static lv_point_t s_at;
 static bool s_down;
 static uint8_t *s_buf;
+static unsigned s_flushes;
+
+/* How far inputs got, shared by every -fork worker through one mapped FILE: what measure.py reports. */
+enum { STAGE_RUNS, STAGE_PARSED, STAGE_BUILT, STAGE_DRAWN, STAGE_WIDGETS, STAGE_PATCHES, STAGE_PATCHED, STAGE_COUNT };
+static uint64_t *s_stage_counts;
+
+static void stage_add(int stage, uint64_t amount)
+{
+#if __SIZEOF_POINTER__ == 8   /* estimate's 32-bit build has no 8-byte atomics without libatomic; it counts none */
+    if (s_stage_counts) __atomic_add_fetch(&s_stage_counts[stage], amount, __ATOMIC_RELAXED);
+#else
+    (void) stage, (void) amount;
+#endif
+}
+
+static void stages_open(void)
+{
+    const char *path = getenv("FUZZ_LUMILANG_STATS");
+    if (!path) return;
+    int descriptor = open(path, O_RDWR | O_CREAT, 0644);
+    size_t bytes = STAGE_COUNT * sizeof(uint64_t);
+    if (descriptor < 0 || ftruncate(descriptor, (off_t) bytes) != 0) {
+        perror("FUZZ_LUMILANG_STATS");
+        exit(2);
+    }
+    void *mapped = mmap(NULL, bytes, PROT_READ | PROT_WRITE, MAP_SHARED, descriptor, 0);
+    close(descriptor);
+    if (mapped == MAP_FAILED) {
+        perror("FUZZ_LUMILANG_STATS");
+        exit(2);
+    }
+    s_stage_counts = mapped;
+}
+
+/* What a load reached: parsed (no parse position in the report), built (LUMILANG_OK), drawn (a band flushed). */
+static void stages_count(lumilang_err_t result, const lumilang_report_t *report, unsigned flushes_before)
+{
+    stage_add(STAGE_RUNS, 1);
+    if (report->err_line || report->err_col) return;
+    stage_add(STAGE_PARSED, 1);
+    if (result != LUMILANG_OK) return;
+    stage_add(STAGE_BUILT, 1);
+    stage_add(STAGE_WIDGETS, (uint64_t) report->nodes);
+    if (s_flushes != flushes_before) stage_add(STAGE_DRAWN, 1);
+}
 
 static uint32_t tick_cb(void) { return (uint32_t) s_ms; }
 static void flush_ready(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
 {
     (void) area;
     (void) pixels;
+    s_flushes++;
     lv_display_flush_ready(display);
 }
 
@@ -68,6 +117,7 @@ static void setup(void)
     unsetenv("LUMILANG_THEME_SEED");
     unsetenv("LUMILANG_THEME_DISPLAY");
     unsetenv("LUMILANG_THEME_PALETTE");
+    stages_open();
     lv_init();
     lv_tick_set_cb(tick_cb);
     /* Partial, two 40-line bands: the board's own buffers (panel_display.c DRAW_BUFFER_LINES). */
@@ -102,9 +152,13 @@ static __attribute__((unused)) char *text_of(const uint8_t *data, size_t size)
 static __attribute__((unused)) void render(const char *doc, const char *state)
 {
     lumilang_report_t report;
-    if (lumilang_load(doc, state, &report) != LUMILANG_OK) return;
-    frames(3);
-    lv_refr_now(s_disp);
+    unsigned flushes_before = s_flushes;
+    lumilang_err_t result = lumilang_load(doc, state, &report);
+    if (result == LUMILANG_OK) {
+        frames(3);
+        lv_refr_now(s_disp);
+    }
+    stages_count(result, &report, flushes_before);
 }
 
 static __attribute__((unused)) void drag(int x0, int y0, int dx, int dy, int steps)
@@ -140,20 +194,25 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
     char *all = text_of(data, n);
     char *end = all + n, *doc = all, *p = all + strlen(all) + 1;
     lumilang_report_t rep;
-    if (lumilang_load(doc, NULL, &rep) == LUMILANG_OK) {
+    unsigned flushes_before = s_flushes;
+    lumilang_err_t result = lumilang_load(doc, NULL, &rep);
+    if (result == LUMILANG_OK) {
         frames(1);
         for (int k = 0; p < end && k < 64; k++) {
             if (k & 1) {
                 lumilang_values_set_json(p);
                 lumilang_values_apply();
             } else {
-                lumilang_patch(p, &rep);
+                lumilang_report_t patch_report;
+                stage_add(STAGE_PATCHES, 1);
+                if (lumilang_patch(p, &patch_report) == LUMILANG_OK) stage_add(STAGE_PATCHED, 1);
             }
             frames(1);
             p += strlen(p) + 1;
         }
         lv_refr_now(s_disp);
     }
+    stages_count(result, &rep, flushes_before);
     free(all);
     return 0;
 }

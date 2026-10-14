@@ -95,7 +95,10 @@ measures a fix on every example, pattern and stress document; method: skill `com
   `--serve PORT` HTTP requests with no further compile; `--press ID` holds a
   node down (`--release MS` lets go); `--dump FILE.json` writes the
   laid-out tree as a flat, parent-linked node array, for a verify-retry
-  loop - not the console `@@TREE` framing. Its header has the design.
+  loop - not the console `@@TREE` framing; `--verdict --pool BYTES` prints what a
+  load made of it at another board's pool (CI-34). Its header has the design.
+- `fuzz/` — the renderer's libFuzzer targets (CI-32), `measure.py` a campaign's
+  numbers, `differential.py` lumilangcheck against the renderer (CI-34); `fuzz/README.md`.
 - `test_render_boundary.py` — UI-20: LVGL is the renderer's dependency, not
   the panel's. Five classes may name an `lv_*` symbol (the renderer, the
   port, the `lvmock` double and its test, generated/vendored code, the

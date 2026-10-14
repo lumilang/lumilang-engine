@@ -20,8 +20,8 @@ the nightly fuzz job's budget does not grow until someone chooses to.
 
 Targets (fuzz_lumilang.c has what each input is):
 
-    doc      a document: parse, layout, first render at 480x480
-    state    a document then state patches, NUL-separated: lumilang_patch() / lumilang_values_set_json()
+    doc      a document: parse, layout, first render at 480x480; lumilang_mutation.c mutates it as a document
+    state    a document then state patches, NUL-separated: lumilang_patch() / lumilang_values_set_json(); the same
     image    an LVGL binary image, inline (base64 `src.data`) or delivered to a link slot; scaled in two boxes
     scene3d  a 3D document, loaded and dragged once through a real pointer
     expr     an expression: lumiexpr_compile() and lumiexpr_eval()
@@ -43,6 +43,7 @@ Findings replay on an esp32s3 with PSRAM under QEMU through research/lumilang-ha
 
 Needs clang with libFuzzer (`apt-get install -y clang llvm g++-multilib`; estimate is 32-bit). Run it in a lab, never on the orchestrator pod.
 """
+import contextlib
 import json
 import os
 import shutil
@@ -59,6 +60,8 @@ import build as rh  # noqa: E402  - render_harness/build.py: imports plugin/host
 harness = rh.harness
 
 TARGETS = ("doc", "state", "image", "scene3d", "expr", "perf", "estimate")
+MUTATED = ("doc", "state")   # lumilang_mutation.c linked: research/lumilang-fuzz-ast-2026-10/BASELINE.md measured it better
+COVERAGE = ["-fprofile-instr-generate", "-fcoverage-mapping"]   # measure.py's llvm-cov build
 # Edges counted: engine and LVGL with trace-pc, each call renamed to cost_probe.c's hook (libFuzzer has the original).
 EDGE_COUNT = ["-fsanitize-coverage=trace-pc"]
 EDGE_HOOK = "__sanitizer_cov_trace_pc=cost_probe_edge"
@@ -133,37 +136,76 @@ def compiled(name, units, flags, edges=False):
     return objects
 
 
-def build():
-    """The seven binaries; objects kept under lumilang/fuzz/build/ between runs. perf's engine and LVGL count edges;
-    estimate's are 32-bit, the target's pointer width, so its pool bytes are a panel's and not a 64-bit host's."""
+def kind_of(target):
+    """Which engine and LVGL objects a target links: perf's count edges, estimate's are 32-bit."""
+    return {"perf": "edges", "estimate": "narrow"}.get(target, "plain")
+
+
+def compile_settings():
+    """LVGL's units and flags, then the engine's."""
     harness.CC = clang()
-    root = harness.LVGL_DEP.require()
     lv = lv_flags()
-    lv_units = harness.lvgl_units(root) + [(HERE / "lv_mem_core_fuzz.c", "lv_mem_core_fuzz", [])]
-    lv_cflags = ["-O1", "-g", "-std=gnu17", "-w", *lv, *LV_SAN]
+    lv_units = harness.lvgl_units(harness.LVGL_DEP.require()) + [(HERE / "lv_mem_core_fuzz.c", "lv_mem_core_fuzz", [])]
     incs = [harness.HOST / "shim", harness.PANEL_MAIN, *harness.ENGINE_INCS, harness.lwjson_dir(),
             harness.mdi_dir(), rh.HERE]
     flags = ["-O1", "-g", "-std=gnu17", *harness.WARN, "-Wno-deprecated-declarations", *[f"-I{p}" for p in incs], *lv, *ENGINE_SAN]
+    return lv_units, ["-O1", "-g", "-std=gnu17", "-w", *lv, *LV_SAN], flags
+
+
+def engine_and_lvgl(kinds, coverage):
+    """The engine's and LVGL's objects for each kind asked for; the plain engine's with llvm-cov's flags when
+    `coverage`."""
+    lv_units, lv_cflags, flags = compile_settings()
     units = [(source, source.stem, []) for source in engine_sources()]
+    linked = {}
+    if "plain" in kinds:
+        linked["plain"] = (compiled("engine-cov" if coverage else "engine", units, flags + (COVERAGE if coverage else []))
+                           + compiled("lvgl", lv_units, lv_cflags))
+    if "edges" in kinds:
+        linked["edges"] = (compiled("engine-edges", units, flags, edges=True)
+                           + compiled("lvgl-edges", lv_units, lv_cflags, edges=True))
+    if "narrow" in kinds:
+        linked["narrow"] = compiled("engine-32", units, flags + NARROW) + compiled("lvgl-32", lv_units, lv_cflags + NARROW)
+    return linked
+
+
+def target_objects(targets, mutated, coverage):
+    """Each target's harness object, lumilang_mutation.c's for the mutated ones and cost_probe.c's, by unit name."""
+    flags = compile_settings()[2]
     probe = (HERE / "cost_probe.c", "cost_probe", [])
 
-    def target_unit(target):
-        return HERE / "fuzz_lumilang.c", f"fuzz_{target}", [f"-DFUZZ_TARGET_{target.upper()}"]
-    wide = [target for target in TARGETS if target != "estimate"]
-    linked = {"plain": compiled("engine", units, flags) + compiled("lvgl", lv_units, lv_cflags),
-              "edges": (compiled("engine-edges", units, flags, edges=True)
-                        + compiled("lvgl-edges", lv_units, lv_cflags, edges=True)),
-              "narrow": compiled("engine-32", units, flags + NARROW) + compiled("lvgl-32", lv_units, lv_cflags + NARROW)}
-    *wide_objects, wide_probe = compiled("targets", [target_unit(target) for target in wide] + [probe], flags)
-    narrow_object, narrow_probe = compiled("targets-32", [target_unit("estimate"), probe], flags + NARROW)
-    plan = {target: (object_file, [], "plain") for target, object_file in zip(wide, wide_objects)}
-    plan["perf"] = (plan["perf"][0], [wide_probe], "edges")
-    plan["estimate"] = (narrow_object, [narrow_probe], "narrow")
+    def unit(target, source="fuzz_lumilang.c", stem="fuzz"):
+        return HERE / source, f"{stem}_{target}", [f"-DFUZZ_TARGET_{target.upper()}"]
+    wide = [unit(target) for target in targets if target != "estimate"]
+    wide += [unit(target, "lumilang_mutation.c", "mutation") for target in mutated] + [probe]
+    suffix = "-cov" if coverage else ""
+    objects = dict(zip((name for _, name, _ in wide),
+                       compiled("targets" + suffix, wide, flags + (COVERAGE if coverage else []))))
+    if "estimate" in targets:
+        objects["fuzz_estimate"], objects["cost_probe_32"] = compiled("targets-32", [unit("estimate"), probe],
+                                                                      flags + NARROW)
+    return objects
+
+
+def build(names=TARGETS, coverage=False):
+    """Each binary `names` lists, objects kept under BUILD between runs: a target, or doc's and state's twin without
+    lumilang_mutation.c ("doc-bytes"). perf's engine and LVGL count edges; estimate's are 32-bit, the target's pointer
+    width, so its pool bytes are a panel's and not a 64-bit host's. `coverage`: plain targets for llvm-cov besides
+    (measure.py). Only the objects a name needs are compiled."""
+    targets = sorted({name.split("-")[0] for name in names})
+    mutated = [target for target in targets if target in MUTATED and target in names]
+    linked = engine_and_lvgl({kind_of(target) for target in targets}, coverage)
+    objects = target_objects(targets, mutated, coverage)
     binaries = {}
-    for target, (object_file, extra, kind) in plan.items():
-        binaries[target] = BUILD / f"fuzz_{target}"
-        harness.link([object_file, *extra, *linked[kind]], binaries[target],
-                     extra=["-fsanitize=fuzzer,address,undefined", *(NARROW if kind == "narrow" else [])])
+    for name in names:
+        target = name.split("-")[0]
+        kind = kind_of(target)
+        extra = [objects[{"edges": "cost_probe", "narrow": "cost_probe_32"}[kind]]] if kind != "plain" else []
+        extra += [objects[f"mutation_{target}"]] if name in mutated else []
+        binaries[name] = BUILD / f"fuzz_{name}{'-cov' if coverage else ''}"
+        harness.link([objects[f"fuzz_{target}"], *extra, *linked[kind]], binaries[name],
+                     extra=["-fsanitize=fuzzer,address,undefined", *(NARROW if kind == "narrow" else []),
+                            *(COVERAGE if coverage else [])])
     return binaries
 
 
@@ -287,7 +329,8 @@ def sanitizer_env():
                                              f"halt_on_error=1:print_stacktrace=1:suppressions={SUPP}"))
 
 
-def run(target, exe, budget, corpus_dir=None, jobs=1, extra=(), artifacts=None, keep_going=False):
+def run(target, exe, budget, corpus_dir=None, jobs=1, extra=(), artifacts=None, keep_going=False, log=None):  # namecheck: ok its callers' keywords
+    """libFuzzer on `exe`; its output into the file `log` when one is named (measure.py reads it)."""
     import tempfile
     with tempfile.TemporaryDirectory(prefix=f"fuzz-lumilang-{target}-") as tmp:
         seeds = Path(tmp) / "seeds"
@@ -309,11 +352,12 @@ def run(target, exe, budget, corpus_dir=None, jobs=1, extra=(), artifacts=None, 
         args.append(f"-artifact_prefix={art.resolve()}/")
         if jobs > 1 or keep_going:   # fork mode, past every crash: a campaign finds them all, not the first one
             args += [f"-fork={jobs}", "-ignore_crashes=1", "-ignore_timeouts=1", "-ignore_ooms=1"]
-        rc = subprocess.run(args + corp, env=sanitizer_env()).returncode
+        with open(log, "w") if log else contextlib.nullcontext() as out:
+            returncode = subprocess.run(args + corp, env=sanitizer_env(), stdout=out, stderr=out).returncode
         found = sorted(p.name for p in set(art.iterdir()) - before)
         for name in found:
             print(f"{target}: finding {art / name}")
-        return 1 if found else rc
+        return 1 if found else returncode
 
 
 def merge(target, exe, corpus):

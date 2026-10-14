@@ -25,7 +25,6 @@ process of its own, keeps the TOP worst per counter by count per input byte, min
 ratio made a crash, FUZZ_LUMILANG_PERF_FLOOR) and names its hottest engine function: perf.json and perf.md in DIR,
 deduplicated by counter and function. Not filed: a worst case is a ranking, not a defect (CI-33).
 """
-import base64
 import concurrent.futures
 import hashlib
 import json
@@ -34,21 +33,16 @@ import re
 import shutil
 import subprocess
 import sys
-import urllib.error
 import urllib.parse
-import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 import fuzz_lumilang  # noqa: E402
+from sanitizer_report import api, ensure_label, error_type, frames, shown  # noqa: E402
 
 KINDS = ("crash", "timeout", "oom", "leak", "slow-unit")
-RUNTIME = re.compile(r"__sanitizer|__asan|__ubsan|__interceptor|fuzzer::|libc\.so|LLVMFuzzerTestOneInput|"
-                     r"^_start|__libc_|abort$|raise$|pthread_kill|panel_lv_assert_fail")
-FRAME = re.compile(r"^\s*#\d+ 0x[0-9a-f]+ in (\S+) (\S+)")
-INLINE_MAX = 30000
 MANIFEST = HERE / "4848s040.manifest.json"   # the 4848S040 panel estimate findings are judged on (CI-33)
 LUMILANGCHECK = ROOT / "node_modules" / ".bin" / "lumilangcheck"
 TOP = 3
@@ -65,7 +59,6 @@ const bytes = problems.find((p) => p.data?.bytes)?.data.bytes ?? 0;
 const nodes = Number(problems.map((p) => /has (\\d+) widgets/.exec(p.message)?.[1]).find(Boolean) ?? 0);
 console.log(JSON.stringify({ bytes, nodes }));
 """
-NUMBER = re.compile(r"[-+]?(?:\b\d[\w.+-]*|\b(?:nan|inf)\b)", re.I)
 
 
 def replay(binary, path):
@@ -73,30 +66,6 @@ def replay(binary, path):
                             capture_output=True, text=True, errors="replace", env=fuzz_lumilang.sanitizer_env(),
                             timeout=300)
     return f"exit {result.returncode}\n{result.stdout}{result.stderr}"   # a finding exits nonzero; its report is the data
-
-
-def error_type(trace):
-    for pattern in (r"ERROR: (lumilang-estimate: \w+)", r"ERROR: AddressSanitizer: ([\w-]+)",
-                    r"runtime error: ([^:\n]+?)(?: of| for| at|:|\n|$)",
-                    r"(LVGL assert) at \S*?([\w.]+):\d+", r"ERROR: libFuzzer: ([\w-]+)", r"ERROR: LeakSanitizer"):
-        match = re.search(pattern, trace)
-        if match:   # a value in the message (4.6e+09, -nan, 1280) is the input's, not the bug's: one stack, one kind
-            kind = " ".join(group for group in match.groups() if group) if match.groups() else match.group(0)
-            return NUMBER.sub("N", kind)
-    return "unknown"
-
-
-def frames(trace, n=3):
-    out = []
-    for line in trace.splitlines():
-        m = FRAME.match(line)
-        if not m or RUNTIME.search(m.group(1)) or "/fuzz/fuzz_lumilang.c" in m.group(2):
-            continue
-        if m.group(1) not in out:
-            out.append(m.group(1))
-        if len(out) == n:
-            break
-    return out
 
 
 def signature(kind, trace):
@@ -190,6 +159,11 @@ def triage(target, art, out, seconds):   # namecheck: ok an English word
         small = minimise(binary, artifact, out / f"min-{artifact.name}", seconds) \
             if kind in ("crash", "timeout", "oom") else artifact
         trace = replay(binary, small)
+        if not over:   # two inputs of one bug reach it by different paths; minimised, their stacks meet
+            signature_id, key = signature(kind, trace)
+            if signature_id in found:
+                found[signature_id]["count"] += 1
+                continue
         finding = {"kind": kind, "target": target, "error": error_type(trace), "frames": frames(trace), "count": 1,
                    "bytes": small.stat().st_size}
         if over:   # one estimate signature per counter and widget kinds
@@ -275,21 +249,14 @@ def rank_worst(corpus, out, seconds):
 
 # ------------------------------------------------------------- issues --
 
-def api(method, path, body=None):
-    req = urllib.request.Request(f"https://api.github.com{path}", method=method,
-                                 data=json.dumps(body).encode() if body is not None else None,
-                                 headers={"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
-                                          "Accept": "application/vnd.github+json"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return json.loads(r.read() or b"null")
+def known(repository, signature_hash):
+    """Whether an issue labelled `fuzz`, open or closed, carries `fuzz-signature: signature_hash`."""
+    # is:issue: the search API refuses (422) a query that names neither issues nor pull requests
+    query = urllib.parse.quote(f'repo:{repository} is:issue label:fuzz in:body "fuzz-signature: {signature_hash}"')
+    return api("GET", f"/search/issues?q={query}&per_page=1")["total_count"] > 0
 
 
-def known(repo, sig):
-    q = urllib.parse.quote(f'repo:{repo} label:fuzz in:body "fuzz-signature: {sig}"')
-    return api("GET", f"/search/issues?q={q}&per_page=1")["total_count"] > 0
-
-
-def estimate_body(finding, shown, run_url):
+def estimate_body(finding, input_text, run_url):
     """An estimate finding's issue: CAP-1's promise broken, not a crash."""
     check = finding["lumilangcheck"]
     return (f"A nightly lumilang fuzz run found a document lumilangcheck accepts on the 4848S040 whose "
@@ -297,7 +264,7 @@ def estimate_body(finding, shown, run_url):
             f"{finding['estimate']} (lumilangcheck: {check['bytes']} B, {check['nodes']} widgets). An under-estimate "
             f"lets a panel run its pool out (CAP-1).\n\nfuzz-signature: {finding['sig']}\n\n"
             f"Widget kinds: `{', '.join(finding['kinds'])}`\n\n"
-            f"Input{', minimised' if finding.get('minimised', True) else ''}:\n{shown}\n\n"
+            f"Input{', minimised' if finding.get('minimised', True) else ''}:\n{input_text}\n\n"
             f"Reproduce: save it as `case` and run\n`python3 lumilang/fuzz/fuzz_lumilang.py estimate --repro case`\n\n"
             f"Run: {run_url}\n")
 
@@ -305,20 +272,14 @@ def estimate_body(finding, shown, run_url):
 def body_of(finding, run_url):
     data = (Path(finding["dir"]) / "input").read_bytes()
     trace = (Path(finding["dir"]) / "trace.txt").read_text()
-    try:
-        text = data.decode("utf-8")
-        shown = f"```json\n{text}\n```" if len(data) <= INLINE_MAX and "```" not in text else None
-    except UnicodeDecodeError:
-        shown = None
-    if shown is None:
-        shown = f"base64 ({len(data)} bytes):\n```\n{base64.b64encode(data[:INLINE_MAX]).decode()}\n```"
+    input_text = shown(data)
     tail = "\n".join(trace.splitlines()[-60:])
     if finding.get("kinds"):
-        return estimate_body(finding, shown, run_url)
+        return estimate_body(finding, input_text, run_url)
     return (f"A nightly lumilang fuzz run found a {finding['kind']} in target `{finding['target']}`: "
             f"{finding['error']}.\n\nfuzz-signature: {finding['sig']}\n\n"
             f"Stack (the tree's own frames): `{' > '.join(finding['frames']) or '-'}`\n\n"
-            f"Input, minimised:\n{shown}\n\nReproduce: save it as `case` and run\n"
+            f"Input, minimised:\n{input_text}\n\nReproduce: save it as `case` and run\n"
             f"`python3 lumilang/fuzz/fuzz_lumilang.py {finding['target']} --repro case`\n\n"
             f"Run: {run_url}\n\n<details><summary>Sanitizer output</summary>\n\n```\n{tail}\n```\n</details>\n")
 
@@ -328,11 +289,7 @@ def file_issues(findings):
     run_url = f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{repo}/actions/runs/" \
               f"{os.environ.get('GITHUB_RUN_ID', '')}"
     for name, description in (("fuzz", "found by lumilang/fuzz"), ("perf", "a cost lumilang/fuzz measured (CI-33)")):
-        try:
-            api("POST", f"/repos/{repo}/labels", {"name": name, "color": "b60205", "description": description})
-        except urllib.error.HTTPError as e:
-            if e.code != 422:   # 422: it exists
-                raise
+        ensure_label(repo, name, description)
     new = 0
     for finding in findings:
         if known(repo, finding["sig"]):

@@ -5,8 +5,8 @@ Seven libFuzzer targets drive the real `lumilang.c` on the real host LVGL at 480
 
 | target | input |
 |---|---|
-| `doc` | a document: parsed, laid out, drawn |
-| `state` | a document, then state patches, NUL-separated |
+| `doc` | a document: parsed, laid out, drawn; mutated as a document (`lumilang_mutation.c`) |
+| `state` | a document, then state patches, NUL-separated; mutated as a document and patches over its names |
 | `image` | a flags byte, a box size, an LVGL binary image (inline or delivered to a link slot) |
 | `scene3d` | a 3D document, loaded and dragged once |
 | `expr` | an expression, compiled and evaluated |
@@ -23,8 +23,13 @@ python3 lumilang/fuzz/triage.py doc /tmp/art         # minimised, one directory 
 ```
 
 `--jobs 2` forks two workers; `--corpus-dir DIR` keeps what a run learns; `--merge DIR` cuts a kept corpus
-down. `fuzz_lumilang.py --help` has the rest. The dictionary `lumilang.dict` is generated:
-`python3 lumilang/fuzz/mkdict.py` after a schema or SPEC.md change (`--check` says whether it is stale).
+down. `fuzz_lumilang.py --help` has the rest. `doc` and `state` link `lumilang_mutation.c`, which mutates most inputs as
+LumiLang (nodes, values past the schema's ranges, expressions, components, patches) and leaves a fifth to libFuzzer;
+`doc-bytes` and `state-bytes` are the same targets without it. `measure.py TARGET --seconds 1200` runs one campaign
+from the seeds and reports speed, how far inputs got and lumilang/engine's llvm-cov coverage
+(`.github/workflows/lumilang-fuzz-measure.yml` on the pool; research/lumilang-fuzz-ast-2026-10/BASELINE.md the first).
+The dictionary `lumilang.dict` is generated: `python3 lumilang/fuzz/mkdict.py` after a schema or SPEC.md change
+(`--check` says whether it is stale).
 
 ## What a render costs (MEA-8)
 
@@ -63,6 +68,12 @@ the run red. An estimate finding is deduplicated by its counter and the widget k
 and labelled `fuzz` and `perf`; `perf`'s worst cases, deduplicated by counter and hottest engine function, go
 to the run's summary and artifact, not to issues.
 
+After `doc` and `state`, `differential.py run` judges their corpus with lumilangcheck and the sanitised renderer
+(`render_harness-san --verdict --pool`) on the ESP32-4848S040C and the ESP32-2424S012 C3, classes each
+disagreement, minimises its input and files a new class as an issue labelled `fuzz` and `differential` (CI-34).
+A difference the design explains (`expected_reason()`: a counted guard, or lumilangcheck stricter than the panel) is
+reported in the run's `differential.json` and log and never filed.
+
 ## Reproducing a nightly finding
 
 The issue holds the minimised input (the `lumilang-fuzz-<target>-<run>` artifact too). Save it as `case`, then:
@@ -83,3 +94,7 @@ runs on every pull request; when a fix makes such a case pass, the test fails un
 A worst case goes in `worst/` as `NAME.doc.json` with the counters it bounds in `worst.json`;
 `python3 lumilang/fuzz/test_worst.py --write` sets each bound 10 % over its count. `test_worst.py` runs on every pull
 request and fails a case over a bound; raise one in the change that explains why.
+
+A differential class is kept with `differential.py keep DIR SIG NAME --issue N` (DIR the run's `differential/doc`
+artifact): `differential/NAME.doc.json` and its line in `differential.json`, which `test_differential.py` judges on
+every pull request. A fix that makes the two agree deletes the line's `issue`.
