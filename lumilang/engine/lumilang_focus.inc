@@ -232,16 +232,24 @@ static void on_focused_deleted(lv_event_t *e)
     }
 }
 
+/* The focused node says when it is deleted; never called while a deletion hands focus on (its DELETE may be sent). */
+static void focus_track(void)
+{
+    lv_obj_t *focused = s_focus ? lv_group_get_focused(s_focus) : NULL;
+    if (focused == s_cur) return;
+    if (s_cur) lv_obj_remove_event_cb(s_cur, on_focused_deleted);
+    if (focused) lv_obj_add_event_cb(focused, on_focused_deleted, LV_EVENT_DELETE, NULL);
+    s_cur = focused;
+}
+
 /* A sheet takes focus from its opener, remembered here; closing gives it back (focus_end, focus_return). */
 /* @cost O(depth) per move; depth <= LUMILANG_MAX_DEPTH */
 static void focus_changed(lv_group_t *g)
 {
     lv_obj_t *f = lv_group_get_focused(g);
     if (!f || s_fb.placing) return;                 /* focus_end() shows it: a scroll mid-build rebuilds a list @req UI-100 */
-    if (s_lost.valid) return;                       /* handed on by a deletion, maybe to a node whose DELETE was sent: untracked @req UI-100 */
-    if (s_cur && s_cur != f) lv_obj_remove_event_cb(s_cur, on_focused_deleted);
-    if (s_cur != f) lv_obj_add_event_cb(f, on_focused_deleted, LV_EVENT_DELETE, NULL);
-    s_cur = f;
+    if (s_lost.valid) return;                       /* handed on by a deletion, maybe to a node whose DELETE was sent: tracked after @req UI-100 */
+    focus_track();
     lv_obj_t *h = layer_holder(f);
     if (!is_group_holder(h)) {                      /* the bar is beside the sheet and the screen, not a place the opener lives */
         if (h && !s_prev_layer) strlcpy(s_opener, s_prev_id, sizeof s_opener);
@@ -288,6 +296,7 @@ static void focus_return(void *unused)
     if (!o && s_lost.layer) o = member_by_id(s_opener, false);
     if (o) focus_on(o);
     s_lost.back = false;
+    focus_track();                                     /* what the deletion handed focus to, if nothing took it back */
 }
 
 /* The ring is shown by a key and hidden by a touch; where a finger can also point it hides after ten idle seconds. */
@@ -545,6 +554,7 @@ uint32_t lumilang_focus_key(lumilang_key_role_t role)
     lumilang_focus_ring(true);
     epd_hold_refresh();
     s_lost.valid = false;                             /* a deletion with no render after it is over by the next key */
+    focus_track();
     scope_update(f);
     if (s_edit.o) {
         if (role == LUMILANG_KEY_ACT) edit_end(true);
