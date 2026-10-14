@@ -152,6 +152,9 @@ def triage(target, art, out, seconds):   # namecheck: ok an English word
         if not kind:
             continue
         trace = replay(binary, artifact)
+        if trace.startswith("exit 0\n"):   # it failed in a long-running worker only; nothing to file or keep
+            print(f"triage: {artifact.name}: passes in a fresh process, not a finding")
+            continue
         signature_id, key = signature(kind, trace)
         over = error_type(trace).startswith("lumilang-estimate")
         if signature_id in found and not over:   # deduped on the input as found: only a stack's first is minimised

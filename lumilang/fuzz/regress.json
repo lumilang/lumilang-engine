@@ -1,5 +1,7 @@
 {
   "F2124-focus-virt-each-load": "#2124",
   "F2124-focus-virt-each-pool": "#2124",
-  "F2128-unload-keyboard-open": "#2128"
+  "F2128-unload-keyboard-open": "#2128",
+  "F2152-focus-component-turn": "#2152",
+  "F2153-needle-sweep": "#2153"
 }
