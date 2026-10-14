@@ -176,7 +176,7 @@ typedef struct {
     unsigned camera_held;          /* a 3D camera's scale, at or pitch outside SPEC.md's range, held at its edge (SEC-22) */
     unsigned states_refused;       /* a state over LUMILANG_STATE_MAX_BYTES, refused whole (SEC-22) */
     unsigned duplicate_keys;    /* a document or state with a member name twice in one object (SEC-7) */
-    unsigned sizes_clamped;        /* a size or length outside the schema's range, held at its edge (SEC-22) */
+    unsigned sizes_clamped;        /* a size, length or line count outside the schema's range, held at its edge (SEC-22) */
     unsigned seeds_held;           /* a rand() seed that is not a finite number, read as 0 (SEC-22) */
 } lumilang_guard_t;
 lumilang_guard_t lumilang_guard(void);

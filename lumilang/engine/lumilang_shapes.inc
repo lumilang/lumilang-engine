@@ -297,11 +297,17 @@ LUMILANG_HOT static lumiv_t shape_size(ctx_t *c, lumiv_t node, int key)
     return patched_node(c, node, key);
 }
 
-/* A side of a shape's box in px: its `width`/`height` against the group's content side `full`. */
+/* A side of a shape's box in px: its `width`/`height` against the group's content side `full`. `hug` is held at `full`:
+ * size_of() would hand back LVGL's content code, 2^30 - 1 read as pixels (fuzz #2095). @req SEC-22 */
 static int32_t shape_side(ctx_t *c, lumiv_t v, int32_t full, int32_t i, int32_t total)
 {
     if (!lumiv_ok(v)) return full;
     if (lumiv_is_str(v) && lumiv_vocab(v) == LUMIVV_FILL) return full;
+    if (lumiv_is_str(v) && lumiv_vocab(v) == LUMIVV_HUG) {
+        s_guard.sizes_clamped++;
+        LUMILOG(W, 132, "a shape's size is 'hug', which a shape cannot take: %d px used", (int) full);
+        return full;
+    }
     if (lumiv_is_str(v) && lumiv_vocab(v) == LUMIVV_PCT) return full * luminode_int(v.d, v.h) / 100;
     if (!lumiv_is_obj(v)) return size_of(v, full);
     return size_px(size_value(c, v, i, total), full);

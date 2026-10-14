@@ -1216,6 +1216,19 @@ static int32_t label_chrome(lv_obj_t *o, bool across)
          + 2 * lv_obj_get_style_border_width(o, LV_PART_MAIN);
 }
 
+/* The schema's `max_lines` maximum, restated: more lines times a line height overflowed int32 (fuzz #2078). @req SEC-22 */
+#define LABEL_LINES_MAX 16
+
+/* `max_lines` as a count, 0 when unset; past LABEL_LINES_MAX held there, counted and logged. */
+static int label_lines_of(lumiv_t written)
+{
+    int lines = lumiv_is_num(written) && lumiv_int(written, 0) >= 1 ? lumiv_int(written, 0) : 0;
+    if (lines <= LABEL_LINES_MAX) return lines;
+    s_guard.sizes_clamped++;
+    LUMILOG(W, 133, "max_lines %d is outside 1..%d: %d used", lines, LABEL_LINES_MAX, LABEL_LINES_MAX);
+    return LABEL_LINES_MAX;
+}
+
 /* `n` lines as the OBJECT's max height, chrome included: capped at a bare line
  * height, a padded label left DOTS no room and drew nothing. */
 static void label_max_lines(lv_obj_t *o, int32_t n)
@@ -1295,7 +1308,7 @@ static void build_label_text(ctx_t *c, lv_obj_t *o, lumiv_t node, lumiv_t txt, c
      * no line count: DOTS truncates to the height the object has, so a
      * max height of N lines is exactly "N lines, then dots". */
     lumiv_t ov = P(c, node, LUMIK_TEXT_OVERFLOW), ln = P(c, node, LUMIK_MAX_LINES);
-    int lines = lumiv_is_num(ln) && lumiv_int(ln, 0) >= 1 ? lumiv_int(ln, 0) : 0;
+    int lines = label_lines_of(ln);
     int mode = lumiv_is_str(ov) ? lumiv_vocab(ov)
              : (lines > 1 ? (int) LUMIVV_WRAP : (int) LUMIVV_ELLIPSIS);
     if (mode == LUMIVV_CLIP)      lv_label_set_long_mode(o, LV_LABEL_LONG_MODE_CLIP);
