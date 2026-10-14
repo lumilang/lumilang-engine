@@ -1,0 +1,224 @@
+{
+  "lumilang": 1,
+  "id": "instrument_ais",
+  "classes": {
+    "ring": { "stroke_color": "#3d6a8a", "stroke_width": 1 },
+    "cargo": { "fill_color": "grass" },
+    "tanker": { "fill_color": "danger" },
+    "passenger": { "fill_color": "cool" },
+    "pleasure": { "fill_color": "#d36bd8" },
+    "other": { "fill_color": "heat" },
+    "selected": { "stroke_color": "#ffffff", "stroke_width": "0.4mm" },
+    "plain": {},
+    "cap": { "font": "caption", "color": "muted" },
+    "alert": { "color": "danger" },
+    "calm": { "color": "fg" }
+  },
+  "root": {
+    "type": "row",
+    "width": "fill",
+    "height": "fill",
+    "gap": 0,
+    "when": { "portrait": { "type": "col" } },
+    "children": [
+      {
+        "type": "box",
+        "width": "fill",
+        "height": "fill",
+        "children": [
+          {
+            "type": "shapes",
+            "id": "chart",
+            "width": "fill",
+            "height": "fill",
+            "children": [
+              { "type": "box", "style": { "background_color": "#0e2a40" } },
+              {
+                "_doc": "Coastline in nautical miles from the boat: scaled by range, turned for head-up.",
+                "type": "polygon",
+                "rotate": { "expr": "-up" },
+                "points": [
+                  {
+                    "x": { "expr": "50 + -9 / range * 46 * min(vh, vw)" },
+                    "y": { "expr": "50 + -9 / range * 46 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -1.9 / range * 46 * min(vh, vw)" },
+                    "y": { "expr": "50 + -9 / range * 46 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -1.7 / range * 46 * min(vh, vw)" },
+                    "y": { "expr": "50 + -2.4 / range * 46 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -1.1 / range * 46 * min(vh, vw)" },
+                    "y": { "expr": "50 + -1.6 / range * 46 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -1.4 / range * 46 * min(vh, vw)" },
+                    "y": { "expr": "50 + -0.4 / range * 46 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -0.9 / range * 46 * min(vh, vw)" }
+                  },
+                  {
+                           },
+                  {
+                    "x": { "expr": "50 + -2.01 * min(vh, vw)" },
+                    "y": { "expr": "50 + -45.96 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 2.01 * min(vhe * 0.5) - range * 0.5, 0.3 - s) > 0" },
+                    "points": [
+                      {
+                        "x": {
+                          "expr": "50 + (r / range * 46 * cos(b - 90 - up) + 0 * cos(c - 90 - up + 0)) * min(vh, vw)"
+                        },
+                        "y": {
+                          "expr": "50 + (r / range * 46 * sin(b - 90 - up) + 0 * sin(c - 90 - up + 0)) * min(vh, vw)"
+                        }
+                      },
+                      {
+                        "x": {
+                          "expr": "50 + (r / range * 46 * cos(b - 90 - up) + s / 10 / range * 46 * cos(c - 90 - up + 0)) * min(vh, vw)"
+                        },
+                        "y": {
+                          "expr": "50 + (r / range * 46 * sin(b - 90 - up) + s / 10 / range * 46 * sin(c - 90 - up + 0)) * min(vh, vw)"
+                        }
+                      }
+                    ],
+                    "style": { "stroke_color": "#cfe3f0", "stroke_width": "0.25mm" }
+                  }
+                ]
+              },
+              {
+                "type": "repeat",
+                "count": 12,
+                "binding": {
+                  "b": { "$": "ais_brg" },
+                  "r": { "$": "ais_rng" },
+                  "c": { "$": "ais_cog" },
+                  "s": { "$": "ais_sog" },
+                  "k": { "$": "ais_kind" }
+                },
+                "children": [
+                  {
+                    "type": "polygon",
+                    "hidden": { "expr": "abs(r - range * 0.5) > range * 0.5" },
+                    "class": [
+                      {
+                        "expr": "k == 0",
+                        "then": "cargo",
+                        "else": {
+                          "expr": "k == 1",
+                          "then": "tanker",
+                          "else": {
+                            "expr": "k == 2",
+                            "then": "passenger",
+                            "else": { "expr": "k == 3", "then": "pleasure", "else": "other" }
+                          }
+                        }
+                      },
+                      { "expr": "i == sel", "then": "selected", "else": "plain" }
+                    ],
+                    "points": [
+                      {
+                        "x": {
+                          "expr": "50 + (r / range * 46 * cos(b - 90 - up) + 2.8 * cos(c - 90 - up + 0)) * min(vh, vw)"
+                        },
+                        "y": {
+                          "expr": "50 + (r / range * 46 * sin(b - 90 - up) + 2.8 * sin(c - 90 - up + 0)) * min(vh, vw)"
+                        }
+                      },
+                      {
+                        "x": {
+                          "expr": "50 + (r / range * 46 * cos(b - 90 - up) + 2 * cos(c - 90 - up + 140)) * min(vh, vw)"
+                        },
+                        "y": {
+                          "expr": "50 + (r / range * 46 * sin(b - 90 - up) + 2 * sin(c - 90 - up + 140)) * min(vh, vw)"
+                        }
+                      },
+                      {
+                        "x": {
+                          "expr": "50 + (r / range * 46 * cos(b - 90 - up) + 2 * cos(c - 90 - up + -140)) * min(vh, vw)"
+                        },
+                        "y": {
+                          "expr": "50 + (r / range * 46 * sin(b - 90 - up) + 2 * sin(c - 90 - up + -140)) * min(vh, vw)"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "polygon",
+                "rotate": { "expr": "hdg - up" },
+                "points": [
+                  {
+                    "x": { "expr": "50 + 0 * min(vh, vw)" },
+                    "y": { "expr": "50 + -3.6 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 1.5 * min(vh, vw)" },
+                    "y": { "expr": "50 + -0.8 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + 12.6 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -1.5 * min(vh, vw)" },
+                    "y": { "expr": "50 + 2.6 * min(vh, vw)" }
+                  },
+                  {
+                    "x": { "expr": "50 + -1.5 * min(vh, vw)" },
+                    "y": { "expr": "50 + -0.8 * min(vh, vw)" }
+                  }
+                ],
+                "style": { "fill_color": "warn" }
+              }
+            ]
+          },
+          {
+            "type": "label",
+            "id": "overlay",
+            "class": "cap",
+            "text": { "$": "range_txt" },
+            "at": [50, 90],
+            "hidden": true,
+            "when": { "round": { "hidden": false } }
+          }
+        ]
+      },
+      {
+        "type": "col",
+        "id": "side",
+        "width": "38%",
+        "height": "fill",
+        "gap": "1.5mm",
+        "padding": "3mm",
+        "align": "start",
+        "when": { "portrait": { "width": "fill", "height": "hug" }, "round": { "hidden": true } },
+        "children": [
+          { "type": "label", "style": { "font": "label" }, "text": { "$": "mode_txt" } },
+          { "type": "label", "class": "cap", "text": { "$": "range_txt" } },
+          { "type": "label", "style": { "font": "title" }, "text": { "$": "sel_name" } },
+          { "type": "label", "class": "cap", "text": { "$": "sel_type" } },
+          { "type": "label", "style": { "font": "label" }, "text": { "$": "sel_motion" } },
+          {
+            "type": "label",
+            "style": { "font": "label" },
+            "class": { "$": "sel_danger", "eq": 1, "then": "alert", "else": "calm" },
+            "text": { "$": "sel_cpa" }
+          },
+          { "type": "label", "class": "cap", "text": "Nearest" },
+          {
+            "type": "repeat",
+            "count": 3,
+            "binding": { "line": { "$": "near_txt" } },
+            "children": [{ "type": "label", "class": "cap", "text": { "$": "line" } }]
+          }
+        ]
+      }
+    ]
+  }
+}

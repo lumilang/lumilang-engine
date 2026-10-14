@@ -12,6 +12,7 @@
     python3 lumilang/fuzz/fuzz_lumilang.py doc --merge DIR       cut a kept corpus to what still adds coverage
     python3 lumilang/fuzz/fuzz_lumilang.py doc --repro FILE...   run inputs once (a crash's, a corpus')
     python3 lumilang/fuzz/fuzz_lumilang.py doc --prime DIR       the target's seeds into DIR, nothing run
+    python3 lumilang/fuzz/fuzz_lumilang.py perf --rank DIR       each input's counters (MEA-8), a process each, as JSON
     python3 lumilang/fuzz/fuzz_lumilang.py --where               the plan, nothing built
 
 Also runnable through `tools/fuzzcheck.py lumilang_doc lumilang_state ...` - named only, not in its default set, so
@@ -24,6 +25,8 @@ Targets (fuzz_lumilang.c has what each input is):
     image    an LVGL binary image, inline (base64 `src.data`) or delivered to a link slot; scaled in two boxes
     scene3d  a 3D document, loaded and dragged once through a real pointer
     expr     an expression: lumiexpr_compile() and lumiexpr_eval()
+    perf     a document, kept when it raises a cost_probe.h counter per input byte past every input before (CI-33)
+    estimate a document, kept when real cost over budget_check()'s estimate rises; one over its estimate aborts
 
 The real lumilang.c and the real host LVGL (plugin/host/harness.py's LVGL, at its patches), compiled with clang:
 the engine with libFuzzer's coverage, LVGL without it (coverage of its draw code would drown the engine's).
@@ -38,7 +41,7 @@ lumilang/fuzz/lumilang.dict (mkdict.py; schema property names and SPEC.md keywor
 
 Findings replay on an esp32s3 with PSRAM under QEMU through research/lumilang-hardening-2026-10/s3confirm.py.
 
-Needs clang with libFuzzer (`apt-get install -y clang llvm`). Run it in a lab, never on the orchestrator pod.
+Needs clang with libFuzzer (`apt-get install -y clang llvm g++-multilib`; estimate is 32-bit). Run it in a lab, never on the orchestrator pod.
 """
 import json
 import os
@@ -55,7 +58,11 @@ sys.path.insert(0, str(ROOT / "lumilang"))
 import build as rh  # noqa: E402  - render_harness/build.py: imports plugin/host/harness.py once
 harness = rh.harness
 
-TARGETS = ("doc", "state", "image", "scene3d", "expr")
+TARGETS = ("doc", "state", "image", "scene3d", "expr", "perf", "estimate")
+# Edges counted: engine and LVGL with trace-pc, each call renamed to cost_probe.c's hook (libFuzzer has the original).
+EDGE_COUNT = ["-fsanitize-coverage=trace-pc"]
+EDGE_HOOK = "__sanitizer_cov_trace_pc=cost_probe_edge"
+NARROW = ["-m32"]   # estimate: an esp32s3's pointer width (needs g++-multilib)
 BUILD = Path(os.environ.get("FUZZ_LUMILANG_BUILD", HERE / "build"))   # a runner keeps it off the checkout
 DICT = {"expr": HERE / "expr.dict"}
 MAX_LEN = {"image": 65536, "expr": 1024}
@@ -69,7 +76,7 @@ SUPP = HERE / "ubsan.supp"
 def clang():
     cc = shutil.which("clang")
     if not cc:
-        sys.exit("fuzz_lumilang needs clang with libFuzzer:\n    apt-get install -y clang llvm")
+        sys.exit("fuzz_lumilang needs clang with libFuzzer:\n    apt-get install -y clang llvm g++-multilib")
     return cc
 
 
@@ -111,29 +118,53 @@ def objdir(name, flags):
     return d
 
 
+def compiled(name, units, flags, edges=False):
+    """Objects for `units` in BUILD/name; with `edges`, each edge executed calls cost_probe_edge() (MEA-8)."""
+    flags = flags + (EDGE_COUNT if edges else [])
+    directory = objdir(name, flags + ([EDGE_HOOK] if edges else []))
+    objects, count = harness.compile_all(units, flags, directory, name)
+    renamed = directory / ".renamed"   # a build stopped between compiling and renaming leaves no stamp
+    if edges and (count or not renamed.exists()):   # renaming an already renamed object changes nothing
+        rename = shutil.which("llvm-objcopy") or sys.exit("fuzz_lumilang needs llvm-objcopy: apt-get install -y llvm")
+        for object_file in objects:
+            subprocess.run([rename, "--redefine-sym", EDGE_HOOK, str(object_file)], check=True)
+        renamed.touch()
+    print(f"{name}: {len(objects)} objects, {count} compiled")
+    return objects
+
+
 def build():
-    """The five binaries; objects kept under lumilang/fuzz/build/ between runs."""
+    """The seven binaries; objects kept under lumilang/fuzz/build/ between runs. perf's engine and LVGL count edges;
+    estimate's are 32-bit, the target's pointer width, so its pool bytes are a panel's and not a 64-bit host's."""
     harness.CC = clang()
     root = harness.LVGL_DEP.require()
     lv = lv_flags()
     lv_units = harness.lvgl_units(root) + [(HERE / "lv_mem_core_fuzz.c", "lv_mem_core_fuzz", [])]
     lv_cflags = ["-O1", "-g", "-std=gnu17", "-w", *lv, *LV_SAN]
-    lv_objs, n = harness.compile_all(lv_units, lv_cflags, objdir("lvgl", lv_cflags), "lvgl")
-    print(f"lvgl: {len(lv_objs)} objects, {n} compiled")
     incs = [harness.HOST / "shim", harness.PANEL_MAIN, *harness.ENGINE_INCS, harness.lwjson_dir(),
             harness.mdi_dir(), rh.HERE]
     flags = ["-O1", "-g", "-std=gnu17", *harness.WARN, "-Wno-deprecated-declarations", *[f"-I{p}" for p in incs], *lv, *ENGINE_SAN]
-    units = [(s, s.stem, []) for s in engine_sources()]
-    objs, n = harness.compile_all(units, flags, objdir("engine", flags), "lumilang")
-    print(f"engine: {len(objs)} objects, {n} compiled")
-    tunits = [(HERE / "fuzz_lumilang.c", f"fuzz_{t}", [f"-DFUZZ_TARGET_{t.upper()}"]) for t in TARGETS]
-    tobjs, _ = harness.compile_all(tunits, flags, objdir("targets", flags), "fuzz_lumilang")
-    exes = {}
-    for t, o in zip(TARGETS, tobjs):
-        exe = BUILD / f"fuzz_{t}"
-        harness.link([o, *objs, *lv_objs], exe, extra=["-fsanitize=fuzzer,address,undefined"])
-        exes[t] = exe
-    return exes
+    units = [(source, source.stem, []) for source in engine_sources()]
+    probe = (HERE / "cost_probe.c", "cost_probe", [])
+
+    def target_unit(target):
+        return HERE / "fuzz_lumilang.c", f"fuzz_{target}", [f"-DFUZZ_TARGET_{target.upper()}"]
+    wide = [target for target in TARGETS if target != "estimate"]
+    linked = {"plain": compiled("engine", units, flags) + compiled("lvgl", lv_units, lv_cflags),
+              "edges": (compiled("engine-edges", units, flags, edges=True)
+                        + compiled("lvgl-edges", lv_units, lv_cflags, edges=True)),
+              "narrow": compiled("engine-32", units, flags + NARROW) + compiled("lvgl-32", lv_units, lv_cflags + NARROW)}
+    *wide_objects, wide_probe = compiled("targets", [target_unit(target) for target in wide] + [probe], flags)
+    narrow_object, narrow_probe = compiled("targets-32", [target_unit("estimate"), probe], flags + NARROW)
+    plan = {target: (object_file, [], "plain") for target, object_file in zip(wide, wide_objects)}
+    plan["perf"] = (plan["perf"][0], [wide_probe], "edges")
+    plan["estimate"] = (narrow_object, [narrow_probe], "narrow")
+    binaries = {}
+    for target, (object_file, extra, kind) in plan.items():
+        binaries[target] = BUILD / f"fuzz_{target}"
+        harness.link([object_file, *extra, *linked[kind]], binaries[target],
+                     extra=["-fsanitize=fuzzer,address,undefined", *(NARROW if kind == "narrow" else [])])
+    return binaries
 
 
 # ---------------------------------------------------------------- seeds --
@@ -146,7 +177,8 @@ def documents():
                   | set((ROOT / "research" / "shapes3d-poc").glob("*/*.lumi.json"))
                   | set((ROOT / "research").glob("lumilang-hardening-*/corpus/*.lumi.json"))
                   | set((HERE / "seeds").glob("*/*.seed.json"))
-                  | set((HERE / "regress").glob("*.doc.json")))
+                  | set((HERE / "regress").glob("*.doc.json"))
+                  | set((HERE / "worst").glob("*.doc.json")))
     return [d for d in docs if "node_modules" not in d.parts]
 
 
@@ -307,9 +339,33 @@ def merge(target, exe, corpus):
         return 0
 
 
+def counters(binary, files, hot=False):
+    """Each file's cost_probe.h counts, measured in a process of its own: equal on every run (MEA-8)."""
+    environment = dict(sanitizer_env(), FUZZ_LUMILANG_COUNTERS="1", **({"FUZZ_LUMILANG_HOT": "1"} if hot else {}))
+    measured = []
+    for path in files:
+        result = subprocess.run([str(binary), "-runs=1", "-timeout=30", "-rss_limit_mb=1024", str(path)],
+                                capture_output=True, text=True, errors="replace", env=environment, timeout=300)
+        line = next((line for line in result.stderr.splitlines() if line.startswith("@@COUNTERS ")), None)
+        if line:
+            measured.append(dict(json.loads(line[len("@@COUNTERS "):]), file=str(path)))
+        else:   # a crash or timeout: no counts, said rather than dropped
+            print(f"fuzz_lumilang: {path}: no counts (exit {result.returncode})", file=sys.stderr)
+    return measured
+
+
 def build_and_run(tmp, budget, corpus_dir=None, target="doc"):
     """tools/fuzzcheck.py's entry point: `budget` a list of libFuzzer flags."""
     return run(target, build()[target], budget, corpus_dir)
+
+
+def where():
+    print(f"clang   {shutil.which('clang') or 'MISSING'}")
+    print(f"lvgl    {harness.LVGL}")
+    for source in engine_sources():
+        print(f"src     {source}")
+    print(f"docs    {len(documents())}")
+    return 0
 
 
 def main(argv):
@@ -317,12 +373,7 @@ def main(argv):
         print(__doc__)
         return 0
     if "--where" in argv:
-        print(f"clang   {shutil.which('clang') or 'MISSING'}")
-        print(f"lvgl    {harness.LVGL}")
-        for s in engine_sources():
-            print(f"src     {s}")
-        print(f"docs    {len(documents())}")
-        return 0
+        return where()
     if "--prime" in argv:   # the seeds alone, into a directory: to time or replay them
         out = Path(argv[argv.index("--prime") + 1])
         print(f"{argv[0]}: {prime(argv[0], out)} seeds -> {out}")
@@ -339,6 +390,11 @@ def main(argv):
 
     def opt(name, default=None):
         return argv[argv.index(name) + 1] if name in argv else default
+    if "--rank" in argv:
+        files = sorted(path for path in Path(opt("--rank")).iterdir() if path.is_file())
+        for row in counters(exes[target], files):
+            print(json.dumps(row))
+        return 0
     if "--merge" in argv:
         return merge(target, exes[target], Path(opt("--merge")))
     budget = [f"-max_total_time={opt('--time')}"] if "--time" in argv else [f"-runs={opt('--runs', 100000)}"]

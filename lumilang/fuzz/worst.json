@@ -1,0 +1,36 @@
+{
+ "class_probes": {
+  "class_probes": 179,
+  "pool_built": 1320
+ },
+ "expr_pool_probes": {
+  "expr_pool_probes": 200,
+  "pool_built": 1901
+ },
+ "image_huge_icon": {
+  "pool_built": 1250
+ },
+ "layouts_repeat": {
+  "layouts": 20,
+  "pool_built": 9047
+ },
+ "number_parses_sunburst": {
+  "number_parses": 53,
+  "pool_built": 8642
+ },
+ "point_evals_radar": {
+  "point_evals": 2808,
+  "pool_built": 6935
+ },
+ "pool_built_nested_rows": {
+  "pool_built": 3037
+ },
+ "state_reads_ais": {
+  "pool_built": 6037,
+  "state_reads": 1335
+ },
+ "trig_runs_tank": {
+  "pool_built": 2376,
+  "trig_runs": 205
+ }
+}

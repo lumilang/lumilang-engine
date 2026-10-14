@@ -36,27 +36,27 @@ static bool s_down;
 static uint8_t *s_buf;
 
 static uint32_t tick_cb(void) { return (uint32_t) s_ms; }
-static void flush_cb(lv_display_t *d, const lv_area_t *a, uint8_t *px)
+static void flush_ready(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
 {
-    (void) a;
-    (void) px;
-    lv_display_flush_ready(d);
+    (void) area;
+    (void) pixels;
+    lv_display_flush_ready(display);
 }
 
-static void frames(int n)
+static void frames(int count)
 {
-    for (int i = 0; i < n; i++) {
+    for (int frame = 0; frame < count; frame++) {
         s_ms += 16;
         host_clock_set_us(s_ms * 1000);
         lv_timer_handler();
     }
 }
 
-static void ptr_read(lv_indev_t *indev, lv_indev_data_t *d)
+static void pointer_read(lv_indev_t *indev, lv_indev_data_t *data)
 {
     (void) indev;
-    d->point = s_at;
-    d->state = s_down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    data->point = s_at;
+    data->state = s_down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
 
 static void setup(void)
@@ -74,12 +74,12 @@ static void setup(void)
     size_t band = (size_t) W * 40 * 2;
     s_buf = malloc(band * 2);
     s_disp = lv_display_create(W, H);
-    lv_display_set_flush_cb(s_disp, flush_cb);
+    lv_display_set_flush_cb(s_disp, flush_ready);
     lv_display_set_buffers(s_disp, s_buf, s_buf + band, (uint32_t) band, LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_default(s_disp);
     s_ptr = lv_indev_create();
     lv_indev_set_type(s_ptr, LV_INDEV_TYPE_POINTER);
-    lv_indev_set_read_cb(s_ptr, ptr_read);
+    lv_indev_set_read_cb(s_ptr, pointer_read);
     lv_indev_set_mode(s_ptr, LV_INDEV_MODE_EVENT);
     lv_indev_set_display(s_ptr, s_disp);
     lumilang_icons_set(&icons_compiled);
@@ -91,18 +91,18 @@ static void setup(void)
 }
 
 /* `data` as a NUL-terminated string the caller frees. */
-static __attribute__((unused)) char *cstr(const uint8_t *data, size_t n)
+static __attribute__((unused)) char *text_of(const uint8_t *data, size_t size)
 {
-    char *s = malloc(n + 1);
-    memcpy(s, data, n);
-    s[n] = 0;
-    return s;
+    char *text = malloc(size + 1);
+    memcpy(text, data, size);
+    text[size] = 0;
+    return text;
 }
 
 static __attribute__((unused)) void render(const char *doc, const char *state)
 {
-    lumilang_report_t rep;
-    if (lumilang_load(doc, state, &rep) != LUMILANG_OK) return;
+    lumilang_report_t report;
+    if (lumilang_load(doc, state, &report) != LUMILANG_OK) return;
     frames(3);
     lv_refr_now(s_disp);
 }
@@ -112,8 +112,8 @@ static __attribute__((unused)) void drag(int x0, int y0, int dx, int dy, int ste
     s_at = (lv_point_t) { x0, y0 };
     s_down = true;
     lv_indev_read(s_ptr);
-    for (int i = 1; i <= steps; i++) {
-        s_at = (lv_point_t) { x0 + dx * i / steps, y0 + dy * i / steps };
+    for (int step = 1; step <= steps; step++) {
+        s_at = (lv_point_t) { x0 + dx * step / steps, y0 + dy * step / steps };
         lv_indev_read(s_ptr);
         frames(1);
     }
@@ -127,7 +127,7 @@ static __attribute__((unused)) void drag(int x0, int y0, int dx, int dy, int ste
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
 {
     setup();
-    char *doc = cstr(data, n);
+    char *doc = text_of(data, n);
     render(doc, NULL);
     free(doc);
     return 0;
@@ -137,7 +137,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
 {
     setup();
-    char *all = cstr(data, n);
+    char *all = text_of(data, n);
     char *end = all + n, *doc = all, *p = all + strlen(all) + 1;
     lumilang_report_t rep;
     if (lumilang_load(doc, NULL, &rep) == LUMILANG_OK) {
@@ -237,7 +237,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
 {
     setup();
-    char *doc = cstr(data, n);
+    char *doc = text_of(data, n);
     lumilang_report_t rep;
     if (lumilang_load(doc, NULL, &rep) == LUMILANG_OK) {
         frames(2);
@@ -262,7 +262,7 @@ static double lookup(void *user, const char *name, unsigned len, bool *found)
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
 {
     setup();
-    char *src = cstr(data, n);
+    char *src = text_of(data, n);
     lumiexpr_t e = { 0 };
     if (lumiexpr_compile(src, n, &e) == LUMIEXPR_OK) {
         static const int32_t I[][2] = { { 0, 1 }, { 3, 10 }, { -1, 0 }, { INT32_MAX, INT32_MAX }, { INT32_MIN, -1 } };
@@ -286,6 +286,140 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t n)
     return 0;
 }
 
+#elif defined(FUZZ_TARGET_PERF) || defined(FUZZ_TARGET_ESTIMATE)
+/* @req CI-33
+ *
+ * perf keeps an input that raises a cost_probe.h counter per byte past every earlier input; estimate one that
+ * raises real cost over budget_check()'s, and aborts on a document costing more than it (CAP-1). Feedback is
+ * libFuzzer's extra counters: a row of LEVELS bytes a counter, every level up to the input's set, so a new
+ * feature is a new maximum.
+ */
+#include <math.h>
+#include "cost_probe.h"
+
+#define LEVELS 160   /* 2^20 per byte at 8 levels a doubling */
+__attribute__((section("__libfuzzer_extra_counters"))) static uint8_t s_levels[COST_COUNTERS][LEVELS];
+
+static void raise_level(int counter, double ratio, double steps_per_doubling)
+{
+    int level = (int) (steps_per_doubling * log2(1.0 + ratio));
+    for (int index = 0; index <= level && index < LEVELS; index++) s_levels[counter][index] = 1;
+}
+
+/* Every widget kind once, drawn before a process's first measurement: what the first of each allocates for good
+ * (theme styles, classes) is then nobody's cost. */
+static const char WARM[] =
+    "{\"lumilang\":1,\"root\":{\"type\":\"col\",\"children\":[{\"type\":\"label\",\"text\":\"a\"},"
+    "{\"type\":\"button\",\"text\":\"b\"},{\"type\":\"bar\",\"value\":1},{\"type\":\"arc\",\"value\":1},"
+    "{\"type\":\"toggle\"},{\"type\":\"slider\",\"value\":1},{\"type\":\"scale\"},{\"type\":\"spacer\"},"
+    "{\"type\":\"row\",\"children\":[{\"type\":\"box\"}]}]}}";
+
+/* Measured as in a fresh process: after WARM, the device's unload and the same blank screen, so what an earlier
+ * input left is not counted against this one. In one long run an engine buffer kept at an earlier input's size can
+ * still move pool and work by about 1 %; fuzz_lumilang.py --rank measures each input in a process of its own. */
+static bool measure(const char *doc, uint64_t counts[COST_COUNTERS])
+{
+    static bool warmed;
+    if (!warmed) {
+        cost_probe_attach(s_disp);
+        render(WARM, NULL);
+        warmed = true;
+    }
+    lumilang_unload();   /* the device's own reset: icons, images and evictable caches go */
+    lumilang_resume();
+    render("{\"lumilang\":1,\"root\":{\"type\":\"col\"}}", NULL);
+    cost_probe_begin();
+    lumilang_report_t report;
+    bool loaded = lumilang_load(doc, NULL, &report) == LUMILANG_OK;
+    if (loaded) {
+        frames(3);
+        lv_refr_now(s_disp);
+    }
+    cost_probe_end(counts);
+    counts[COST_NODES] = loaded ? (uint64_t) report.nodes : 0;
+    return loaded;
+}
+
+/* FUZZ_LUMILANG_COUNTERS=1: one @@COUNTERS line an input, for fuzz_lumilang.py's counters(). */
+static void print_counts(const uint64_t counts[COST_COUNTERS], size_t bytes)
+{
+    if (!getenv("FUZZ_LUMILANG_COUNTERS")) return;
+    fprintf(stderr, "@@COUNTERS {\"bytes\":%zu,\"counts\":", bytes);
+    cost_probe_print(stderr, counts);
+    if (getenv("FUZZ_LUMILANG_HOT")) {
+        fputs(",\"hot\":", stderr);
+        cost_probe_print_hot(stderr, 40);
+    }
+    fputs("}\n", stderr);
+}
+
+#if defined(FUZZ_TARGET_PERF)
+/* FUZZ_LUMILANG_PERF_FLOOR=COUNTER:RATIO aborts an input at or past RATIO of COUNTER per byte: triage.py minimises
+ * a worst case with it as it would a crash. */
+static void abort_past_floor(const uint64_t counts[COST_COUNTERS], size_t bytes)
+{
+    const char *floor_text = getenv("FUZZ_LUMILANG_PERF_FLOOR");
+    const char *colon = floor_text ? strchr(floor_text, ':') : NULL;
+    if (!colon) return;
+    for (int counter = 0; counter < COST_COUNTERS; counter++) {
+        const char *name = cost_counter_names[counter];
+        if (strlen(name) != (size_t) (colon - floor_text) || strncmp(floor_text, name, strlen(name))) continue;
+        if ((double) counts[counter] / (double) bytes >= atof(colon + 1)) {
+            fprintf(stderr, "ERROR: lumilang-perf: %s %llu in %zu bytes\n", cost_counter_names[counter],
+                    (unsigned long long) counts[counter], bytes);
+            abort();
+        }
+    }
+}
+
+int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)   // namecheck: ok libFuzzer's entry point
+{
+    setup();
+    char *doc = text_of(data, size);
+    uint64_t counts[COST_COUNTERS];
+    measure(doc, counts);
+    free(doc);
+    size_t bytes = size ? size : 1;
+    for (int counter = 0; counter < COST_COUNTERS; counter++)
+        if (counter != COST_POOL_ESTIMATE && counter != COST_NODES_ESTIMATE)
+            raise_level(counter, (double) counts[counter] / (double) bytes, 8);
+    print_counts(counts, size);
+    abort_past_floor(counts, bytes);
+    return 0;
+}
+
 #else
-#error "build with one -DFUZZ_TARGET_<DOC|STATE|IMAGE|SCENE3D|EXPR>"
+static void over_estimate(const char *what, uint64_t real, uint64_t estimate, const uint64_t counts[COST_COUNTERS])
+{
+    fprintf(stderr, "ERROR: lumilang-estimate: %s %llu over %llu estimated\n", what, (unsigned long long) real,
+            (unsigned long long) estimate);
+    cost_probe_print(stderr, counts);
+    fputc('\n', stderr);
+    abort();
+}
+
+int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)   // namecheck: ok libFuzzer's entry point
+{
+    setup();
+    char *doc = text_of(data, size);
+    uint64_t counts[COST_COUNTERS];
+    bool loaded = measure(doc, counts);
+    free(doc);
+    print_counts(counts, size);
+    if (!loaded) return 0;
+    uint64_t estimate = counts[COST_POOL_ESTIMATE], drawing = estimate + LUMILANG_POOL_RESERVE;
+    raise_level(COST_POOL_BUILT, (double) counts[COST_POOL_BUILT] / (double) (estimate ? estimate : 1), 32);
+    raise_level(COST_POOL_PEAK, (double) counts[COST_POOL_PEAK] / (double) drawing, 32);
+    uint64_t nodes_estimate = counts[COST_NODES_ESTIMATE] ? counts[COST_NODES_ESTIMATE] : 1;
+    raise_level(COST_NODES, (double) counts[COST_NODES] / (double) nodes_estimate, 32);
+    if (counts[COST_POOL_BUILT] > estimate) over_estimate("pool", counts[COST_POOL_BUILT], estimate, counts);
+    if (counts[COST_POOL_PEAK] > drawing) over_estimate("peak", counts[COST_POOL_PEAK], drawing, counts);
+    if (counts[COST_NODES] > counts[COST_NODES_ESTIMATE])
+        over_estimate("nodes", counts[COST_NODES], counts[COST_NODES_ESTIMATE], counts);
+    return 0;
+}
+#endif
+
+#else
+#error "build with one -DFUZZ_TARGET_<DOC|STATE|IMAGE|SCENE3D|EXPR|PERF|ESTIMATE>"
 #endif

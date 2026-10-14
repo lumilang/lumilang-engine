@@ -1404,6 +1404,11 @@ uint16_t lumilang_expr_pool_debug_refcount(const char *src, unsigned len)
 }
 
 uint32_t lumilang_layout_debug_count(void) { return s_layouts; }
+void lumilang_budget_debug_estimate(size_t *pool_bytes, int *nodes)   /* @req MEA-8 */
+{
+    *pool_bytes = s_all_pages_fit ? s_all_pages_bytes : s_pool_bytes;   /* page_room() builds every page then */
+    *nodes = s_all_pages_fit ? s_all_pages_nodes : s_node_count;
+}
 uint32_t lumilang_class_debug_count(void) { return s_class_resolves; }
 uint32_t lumilang_class_debug_probes(void) { return s_name_probes; }
 uint32_t lumilang_expr_pool_debug_probes(void) { return s_pool_probes; }

@@ -2,7 +2,9 @@
  *
  * A genuinely tiny render harness for static LumiLang documents.
  *
- * a remark of the owner that is not kept This is that binary.
+ * The spec: a render harness smaller than the host harness that renders static
+ * documents with the given parameters and no compilation, once from the CLI or
+ * as a server that takes JSON over HTTP and answers with a PNG.
  *
  * WHAT THIS IS NOT: plugin/host/harness.py's `render` command already draws
  * an arbitrary document (`--doc`) - it was never "can it render arbitrary
@@ -143,6 +145,7 @@
 #include "png_write.h"
 #include "fb_format.h"
 #include "dither.h"
+#include "cost_probe.h"
 
 /* ------------------------------------------------------------- display -- */
 /* host_render.c's flush, through the same fb_format.h, in the board's colour format (--color). */
@@ -477,6 +480,7 @@ int lumilang_builds_debug(void);
 static bool s_builds;   /* --builds: say on stderr how many times the screen was built */
 size_t lumilang_looks_debug(int *nodes, int *moving, uint32_t *frames, uint32_t *visits, int *carried);
 static bool s_looks;    /* --looks: the looks' heap and frame work on stderr */
+static bool s_counters; /* --counters: @@COUNTERS, cost_probe.h's render cost, on stderr */
 
 /* @@LOOKS: the looks' heap and nodes, and what the frames since `mark` visited. @req UI-66 */
 static void looks_report(uint32_t frames0, uint32_t visits0)
@@ -486,6 +490,25 @@ static void looks_report(uint32_t frames0, uint32_t visits0)
     size_t bytes = lumilang_looks_debug(&nodes, &moving, &frames, &visits, &carried);
     fprintf(stderr, "@@LOOKS nodes=%d bytes=%zu moving=%d frames=%u visits=%u\n", nodes, bytes, moving,
             frames - frames0, visits - visits0);
+}
+
+/* --counters, from the display's first frame of this document. @req MEA-8 */
+static void counters_start(void)
+{
+    if (!s_counters) return;
+    cost_probe_attach(s_disp);
+    cost_probe_begin();
+}
+
+static void counters_report(int nodes)
+{
+    if (!s_counters) return;
+    uint64_t counts[COST_COUNTERS];
+    cost_probe_end(counts);
+    counts[COST_NODES] = (uint64_t) nodes;
+    fputs("@@COUNTERS ", stderr);
+    cost_probe_print(stderr, counts);
+    fputc('\n', stderr);
 }
 
 /* --press ID[,ID...] holds those nodes down from the first frame, the state
@@ -674,6 +697,7 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
 
     lumilang_report_t rep;
     int64_t now = 0;
+    counters_start();
     esp_err_t err = s_split ? lumilazy_load(&s_bundle, s_state_json, &s_lazy_config, &rep)
                             : lumilang_load(doc_json, s_state_json, &rep);
     for (int i = 0; err == ESP_OK && i < s_n_state_steps; i++)
@@ -696,6 +720,7 @@ static bool render_document(const char *doc_json, int w, int h, int dpi,
     if (s_builds) fprintf(stderr, "@@BUILDS %d\n", lumilang_builds_debug());
     if (s_split) split_report();
     if (s_looks) looks_report(frames0, visits0);
+    counters_report(rep.nodes);
 
     dither_apply(s_rgb, w, h, display);
 
@@ -726,6 +751,7 @@ static void usage(void)
         "                      [--press ID[,ID...]]  (held down from the first frame)\n"
         "                      [--builds]  (@@BUILDS n on stderr: screen builds, a patch is none)\n"
         "                      [--looks]  (@@LOOKS on stderr: the looks' heap, nodes, and the frames' visits)\n"
+        "                      [--counters]  (@@COUNTERS on stderr: pixels, pool and engine counts, MEA-8)\n"
         "                      [--epoch MS]  (the ms tick starts at MS: 4294966296 is 1 s short of its wrap)\n"
         "                      [--partial]  (the board's two 40-line bands, RENDER_MODE_PARTIAL)\n"
         "                      [--release MS]  (the pressed ids let go at MS)\n"
@@ -1171,6 +1197,7 @@ static int parse_arg_touch(const char *a, int i, int argc, char **argv)
     if (!strcmp(a, "--builds"))                  { s_builds = true; return i; }
     if (!strcmp(a, "--partial"))                 { s_partial = true; return i; }
     if (!strcmp(a, "--looks"))                   { s_looks = true; return i; }
+    if (!strcmp(a, "--counters"))                { s_counters = true; return i; }
     if (!strcmp(a, "--epoch") && i + 1 < argc)   { s_epoch_ms = (uint32_t) strtoul(argv[i + 1], NULL, 0); return i + 1; }
     if (!strcmp(a, "--tap") && i + 1 < argc)     { touch_parse(argv[i + 1], LV_EVENT_CLICKED); return i + 1; }
     if (!strcmp(a, "--hold") && i + 1 < argc)    { touch_parse(argv[i + 1], LV_EVENT_LONG_PRESSED); return i + 1; }

@@ -4,6 +4,7 @@
 
     python3 lumilang/fuzz/triage.py TARGET ART_DIR [--out DIR] [--minimise-secs 120]
     python3 lumilang/fuzz/triage.py file DIR...     every findings.json under DIR..., deduped, filed as issues
+    python3 lumilang/fuzz/triage.py perf CORPUS [--out DIR] [--minimise-secs 120]   the worst documents per counter
 
 Each crash-/timeout-/oom-/leak- file in ART_DIR is replayed on TARGET's binary (fuzz_lumilang.py builds it),
 given a signature: its kind, the sanitizer's error type (its numbers dropped) and the first three frames of
@@ -16,8 +17,16 @@ labelled `fuzz` whose body carries `fuzz-signature: <sig>`, and opens one for a 
 target, the trace and the input (as text when it is UTF-8 and small, else base64). Exit 1 when a signature
 is new, so the nightly job goes red on a new finding and stays green on known ones. The token is read from
 the environment and never printed.
+
+An `estimate` finding (a document costing more than budget_check() charged it, CAP-1) is kept only when
+lumilangcheck accepts it against the 4848S040 manifest; its signature is the counter and the widget kinds the
+minimised document holds, and its issue is labelled `fuzz` and `perf`. `perf` measures every corpus input in a
+process of its own, keeps the TOP worst per counter by count per input byte, minimises the worst (a floor at its
+ratio made a crash, FUZZ_LUMILANG_PERF_FLOOR) and names its hottest engine function: perf.json and perf.md in DIR,
+deduplicated by counter and function. Not filed: a worst case is a ranking, not a defect (CI-33).
 """
 import base64
+import concurrent.futures
 import hashlib
 import json
 import os
@@ -40,21 +49,39 @@ RUNTIME = re.compile(r"__sanitizer|__asan|__ubsan|__interceptor|fuzzer::|libc\.s
                      r"^_start|__libc_|abort$|raise$|pthread_kill|panel_lv_assert_fail")
 FRAME = re.compile(r"^\s*#\d+ 0x[0-9a-f]+ in (\S+) (\S+)")
 INLINE_MAX = 30000
+MANIFEST = HERE / "4848s040.manifest.json"   # the 4848S040 panel estimate findings are judged on (CI-33)
+LUMILANGCHECK = ROOT / "node_modules" / ".bin" / "lumilangcheck"
+TOP = 3
+UNRANKED = ("pool_estimate", "nodes_estimate", "frames")
+# lumilangcheck's own charge on the written-out document: budget findings on a 1-byte, 1-widget panel carry it.
+LUMILANGCHECK_COST = """
+import { readFileSync } from "node:fs";
+import { checkBudget, NODE_TYPES } from "@lumilang/check";
+import { expand } from "@lumilang/check/lumilangexpand";
+const doc = JSON.parse(readFileSync(process.argv[1], "utf8"));
+const problems = [];
+checkBudget(doc.components ? expand(doc, NODE_TYPES).doc : doc, { pool_bytes: 1, max_nodes: 1 }, problems);
+const bytes = problems.find((p) => p.data?.bytes)?.data.bytes ?? 0;
+const nodes = Number(problems.map((p) => /has (\\d+) widgets/.exec(p.message)?.[1]).find(Boolean) ?? 0);
+console.log(JSON.stringify({ bytes, nodes }));
+"""
 NUMBER = re.compile(r"[-+]?(?:\b\d[\w.+-]*|\b(?:nan|inf)\b)", re.I)
 
 
-def replay(exe, path):
-    r = subprocess.run([str(exe), "-timeout=5", "-rss_limit_mb=1024", "-runs=1", str(path)], capture_output=True,
-                       text=True, errors="replace", env=fuzz_lumilang.sanitizer_env(), timeout=300)
-    return f"exit {r.returncode}\n{r.stdout}{r.stderr}"   # a finding exits nonzero; its report is the data
+def replay(binary, path):
+    result = subprocess.run([str(binary), "-timeout=5", "-rss_limit_mb=1024", "-runs=1", str(path)],
+                            capture_output=True, text=True, errors="replace", env=fuzz_lumilang.sanitizer_env(),
+                            timeout=300)
+    return f"exit {result.returncode}\n{result.stdout}{result.stderr}"   # a finding exits nonzero; its report is the data
 
 
 def error_type(trace):
-    for rx in (r"ERROR: AddressSanitizer: ([\w-]+)", r"runtime error: ([^:\n]+?)(?: of| for| at|:|\n|$)",
-               r"(LVGL assert) at \S*?([\w.]+):\d+", r"ERROR: libFuzzer: ([\w-]+)", r"ERROR: LeakSanitizer"):
-        m = re.search(rx, trace)
-        if m:   # a value in the message (4.6e+09, -nan, 1280) is the input's, not the bug's: one stack, one kind
-            kind = " ".join(g for g in m.groups() if g) if m.groups() else m.group(0)
+    for pattern in (r"ERROR: (lumilang-estimate: \w+)", r"ERROR: AddressSanitizer: ([\w-]+)",
+                    r"runtime error: ([^:\n]+?)(?: of| for| at|:|\n|$)",
+                    r"(LVGL assert) at \S*?([\w.]+):\d+", r"ERROR: libFuzzer: ([\w-]+)", r"ERROR: LeakSanitizer"):
+        match = re.search(pattern, trace)
+        if match:   # a value in the message (4.6e+09, -nan, 1280) is the input's, not the bug's: one stack, one kind
+            kind = " ".join(group for group in match.groups() if group) if match.groups() else match.group(0)
             return NUMBER.sub("N", kind)
     return "unknown"
 
@@ -78,12 +105,12 @@ def signature(kind, trace):
     return hashlib.sha1(key.encode()).hexdigest()[:12], key
 
 
-def minimise(exe, path, out, secs):
-    """The smallest input libFuzzer finds in `secs` that still fails; the original when it finds none."""
+def minimise(binary, path, out, seconds, environment=None):
+    """The smallest input libFuzzer finds in `seconds` that still fails; the original when it finds none."""
     try:   # -max_total_time binds each child, not the whole minimisation: the deadline is ours
-        subprocess.run([str(exe), "-minimize_crash=1", f"-max_total_time={secs}", "-timeout=5", "-rss_limit_mb=1024",
-                        f"-exact_artifact_path={out}", str(path)], capture_output=True, env=fuzz_lumilang.sanitizer_env(),
-                       timeout=secs, cwd=out.parent)
+        subprocess.run([str(binary), "-minimize_crash=1", f"-max_total_time={seconds}", "-timeout=5",
+                        "-rss_limit_mb=1024", f"-exact_artifact_path={out}", str(path)], capture_output=True,
+                       env=environment or fuzz_lumilang.sanitizer_env(), timeout=seconds, cwd=out.parent)
     except subprocess.TimeoutExpired:
         pass
     if not out.exists() or out.stat().st_size == 0:
@@ -91,33 +118,159 @@ def minimise(exe, path, out, secs):
     return out
 
 
+def widget_kinds(path):
+    """The `type`s a document holds, sorted: an estimate finding's cause."""
+    try:
+        doc = json.loads(Path(path).read_bytes())
+    except (ValueError, UnicodeDecodeError):
+        return ["unparsed"]
+    kinds, todo = set(), [doc]
+    while todo:
+        value = todo.pop()
+        if isinstance(value, dict):
+            if isinstance(value.get("type"), str):
+                kinds.add(value["type"])
+            todo += value.values()
+        elif isinstance(value, list):
+            todo += value
+    return sorted(kinds)
+
+
+def lumilangcheck(path):
+    """lumilangcheck's verdict on `path` against MANIFEST, and its own charge; refuses to guess without it (CI-14)."""
+    if not LUMILANGCHECK.exists():
+        sys.exit("triage: lumilangcheck is missing: npm ci --prefix lumilang-tools && npm ci")
+    accepted = subprocess.run([str(LUMILANGCHECK), str(path), "--manifest", str(MANIFEST)], capture_output=True,
+                              timeout=120).returncode == 0
+    cost = subprocess.run(["node", "--input-type=module", "-e", LUMILANGCHECK_COST, str(path)], capture_output=True,
+                          text=True, cwd=ROOT, timeout=120)
+    return accepted, json.loads(cost.stdout) if cost.returncode == 0 else {"bytes": 0, "nodes": 0}
+
+
+def estimate_finding(found, small, trace):
+    """Cause and lumilangcheck's view of an estimate finding; None when lumilangcheck refuses the document."""
+    accepted, cost = lumilangcheck(small)
+    if not accepted:
+        return None
+    measured = re.search(r"ERROR: lumilang-estimate: (\w+) (\d+) over (\d+)", trace)
+    found.update(kinds=widget_kinds(small), lumilangcheck=cost, counter=measured[1] if measured else "?",
+                 real=int(measured[2]) if measured else 0, estimate=int(measured[3]) if measured else 0)
+    return found
+
+
 def kind_of(name):
     return next((k for k in KINDS if name.startswith(k + "-")), None)
 
 
-def triage(target, art, out, secs):
-    exe = fuzz_lumilang.build()[target]
+def estimate_signature(binary, found, artifact, small, trace):
+    """An estimate finding's signature and the input it keeps; None when lumilangcheck refuses it (CAP-1)."""
+    if not estimate_finding(found, small, trace):   # minimising keeps the engine's yes, not lumilangcheck's
+        small, trace = artifact, replay(binary, artifact)
+        found.update(error=error_type(trace), bytes=small.stat().st_size, minimised=False)
+        if not error_type(trace).startswith("lumilang-estimate") or not estimate_finding(found, small, trace):
+            print(f"triage: {artifact.name}: over its estimate, but lumilangcheck refuses it: not a finding")
+            return None
+    key = f"estimate|{found['counter']}|{','.join(found['kinds'])}"
+    return hashlib.sha1(key.encode()).hexdigest()[:12], key, small, trace
+
+
+def triage(target, art, out, seconds):   # namecheck: ok an English word
+    binary = fuzz_lumilang.build()[target]
     found = {}
-    for f in sorted(Path(art).iterdir()):
-        kind = kind_of(f.name)
+    for artifact in sorted(Path(art).iterdir()):
+        kind = kind_of(artifact.name)
         if not kind:
             continue
-        sig, key = signature(kind, replay(exe, f))
-        if sig in found:   # deduped on the input as found: only a stack's first input is minimised
-            found[sig]["count"] += 1
+        trace = replay(binary, artifact)
+        signature_id, key = signature(kind, trace)
+        over = error_type(trace).startswith("lumilang-estimate")
+        if signature_id in found and not over:   # deduped on the input as found: only a stack's first is minimised
+            found[signature_id]["count"] += 1
             continue
-        small = minimise(exe, f, out / f"min-{f.name}", secs) if kind in ("crash", "timeout", "oom") else f
-        trace = replay(exe, small)
-        d = out / sig
-        d.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(small, d / "input")
-        (d / "trace.txt").write_text(trace[-20000:])
-        found[sig] = {"sig": sig, "key": key, "kind": kind, "target": target, "error": error_type(trace),
-                      "frames": frames(trace), "dir": str(d), "count": 1, "bytes": small.stat().st_size}
-        (d / "finding.json").write_text(json.dumps(found[sig], indent=1))
-    for p in out.glob("min-*"):
-        p.unlink()
+        small = minimise(binary, artifact, out / f"min-{artifact.name}", seconds) \
+            if kind in ("crash", "timeout", "oom") else artifact
+        trace = replay(binary, small)
+        finding = {"kind": kind, "target": target, "error": error_type(trace), "frames": frames(trace), "count": 1,
+                   "bytes": small.stat().st_size}
+        if over:   # one estimate signature per counter and widget kinds
+            kept = estimate_signature(binary, finding, artifact, small, trace)
+            if not kept:
+                continue
+            signature_id, key, small, trace = kept
+            if signature_id in found:
+                found[signature_id]["count"] += 1
+                continue
+        directory = out / signature_id
+        directory.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(small, directory / "input")
+        (directory / "trace.txt").write_text(trace[-20000:])
+        found[signature_id] = dict(finding, sig=signature_id, key=key, dir=str(directory))
+        (directory / "finding.json").write_text(json.dumps(found[signature_id], indent=1))
+    for leftover in out.glob("min-*"):
+        leftover.unlink()
     return list(found.values())
+
+
+# --------------------------------------------------------------- perf --
+
+def hottest(row):
+    """The engine function that ran the most edges, else the hottest one at all."""
+    hot = row.get("hot") or []
+    engine = [entry for entry in hot if "/lumilang/engine/" in entry["file"]]
+    return (engine or hot or [{"function": "?"}])[0]["function"]
+
+
+def per_byte(row, counter):
+    return row["counts"][counter] / max(row["bytes"], 1)
+
+
+def worst_case(binary, rows, counter, out, seconds):
+    """`counter`'s TOP rows by count per byte, the worst minimised at its own ratio and its hottest function."""
+    ranked = sorted(rows, key=lambda row: per_byte(row, counter), reverse=True)[:TOP]
+    if not ranked[0]["counts"][counter]:
+        return None
+    environment = dict(fuzz_lumilang.sanitizer_env(), FUZZ_LUMILANG_PERF_FLOOR=f"{counter}:{per_byte(ranked[0], counter)}")
+    small = minimise(binary, Path(ranked[0]["file"]), out / f"min-{counter}", seconds, environment)
+    measured = (fuzz_lumilang.counters(binary, [small], hot=True)   # minimising may have kept a crash instead
+                or fuzz_lumilang.counters(binary, [Path(ranked[0]["file"])], hot=True))[0]
+    function = hottest(measured)
+    signature_id = hashlib.sha1(f"perf|{counter}|{function}".encode()).hexdigest()[:12]
+    directory = out / signature_id
+    directory.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(small, directory / "input")
+    small.unlink()
+    return {"sig": signature_id, "function": function, "dir": str(directory), "input": measured,
+            "minimised": {"bytes": measured["bytes"], "count": measured["counts"][counter]},
+            "top": [{"file": Path(row["file"]).name, "bytes": row["bytes"], "count": row["counts"][counter],
+                     "per_byte": float(f"{per_byte(row, counter):.4g}")} for row in ranked]}
+
+
+def rank_worst(corpus, out, seconds):
+    """Every corpus input measured, a process each; the worst per counter, deduplicated by counter and function."""
+    binary = fuzz_lumilang.build()["perf"]
+    files = sorted(path for path in Path(corpus).iterdir() if path.is_file())
+    with concurrent.futures.ThreadPoolExecutor(2) as pool:   # the fuzz runner's two cores
+        rows = [row for part in pool.map(lambda path: fuzz_lumilang.counters(binary, [path]), files) for row in part]
+    if not rows:
+        sys.exit(f"triage: perf: nothing measured in {corpus}")   # an empty ranking is not a clean one (CI-14)
+    worst = {counter: worst_case(binary, rows, counter, out, seconds) for counter in rows[0]["counts"]
+             if counter not in UNRANKED}
+    worst = {counter: case for counter, case in worst.items() if case}
+    causes = {}
+    for counter, case in worst.items():
+        causes.setdefault(case["sig"], {"sig": case["sig"], "function": case["function"], "counters": []})
+        causes[case["sig"]]["counters"].append(counter)
+    (out / "perf.json").write_text(json.dumps({"inputs": len(rows), "worst": worst, "causes": list(causes.values())},
+                                              indent=1))
+    lines = [f"lumilang perf: {len(rows)} inputs, {len(causes)} distinct worst cases (counter + hottest engine function)",
+             "", "| counter | worst per byte | its count | minimised | hottest function |", "|---|---|---|---|---|"]
+    for counter, case in worst.items():
+        top = case["top"][0]
+        lines.append(f"| {counter} | {top['per_byte']} | {top['count']} ({top['bytes']} B) | "
+                     f"{case['minimised']['count']} ({case['minimised']['bytes']} B) | `{case['function']}` |")
+    (out / "perf.md").write_text("\n".join(lines) + "\n")
+    print("\n".join(lines))
+    return 0
 
 
 # ------------------------------------------------------------- issues --
@@ -136,9 +289,22 @@ def known(repo, sig):
     return api("GET", f"/search/issues?q={q}&per_page=1")["total_count"] > 0
 
 
-def body_of(f, run_url):
-    data = (Path(f["dir"]) / "input").read_bytes()
-    trace = (Path(f["dir"]) / "trace.txt").read_text()
+def estimate_body(finding, shown, run_url):
+    """An estimate finding's issue: CAP-1's promise broken, not a crash."""
+    check = finding["lumilangcheck"]
+    return (f"A nightly lumilang fuzz run found a document lumilangcheck accepts on the 4848S040 whose "
+            f"{finding['counter']} costs more than budget_check() charged it: {finding['real']} over "
+            f"{finding['estimate']} (lumilangcheck: {check['bytes']} B, {check['nodes']} widgets). An under-estimate "
+            f"lets a panel run its pool out (CAP-1).\n\nfuzz-signature: {finding['sig']}\n\n"
+            f"Widget kinds: `{', '.join(finding['kinds'])}`\n\n"
+            f"Input{', minimised' if finding.get('minimised', True) else ''}:\n{shown}\n\n"
+            f"Reproduce: save it as `case` and run\n`python3 lumilang/fuzz/fuzz_lumilang.py estimate --repro case`\n\n"
+            f"Run: {run_url}\n")
+
+
+def body_of(finding, run_url):
+    data = (Path(finding["dir"]) / "input").read_bytes()
+    trace = (Path(finding["dir"]) / "trace.txt").read_text()
     try:
         text = data.decode("utf-8")
         shown = f"```json\n{text}\n```" if len(data) <= INLINE_MAX and "```" not in text else None
@@ -147,10 +313,13 @@ def body_of(f, run_url):
     if shown is None:
         shown = f"base64 ({len(data)} bytes):\n```\n{base64.b64encode(data[:INLINE_MAX]).decode()}\n```"
     tail = "\n".join(trace.splitlines()[-60:])
-    return (f"A nightly lumilang fuzz run found a {f['kind']} in target `{f['target']}`: {f['error']}.\n\n"
-            f"fuzz-signature: {f['sig']}\n\nStack (the tree's own frames): `{' > '.join(f['frames']) or '-'}`\n\n"
+    if finding.get("kinds"):
+        return estimate_body(finding, shown, run_url)
+    return (f"A nightly lumilang fuzz run found a {finding['kind']} in target `{finding['target']}`: "
+            f"{finding['error']}.\n\nfuzz-signature: {finding['sig']}\n\n"
+            f"Stack (the tree's own frames): `{' > '.join(finding['frames']) or '-'}`\n\n"
             f"Input, minimised:\n{shown}\n\nReproduce: save it as `case` and run\n"
-            f"`python3 lumilang/fuzz/fuzz_lumilang.py {f['target']} --repro case`\n\n"
+            f"`python3 lumilang/fuzz/fuzz_lumilang.py {finding['target']} --repro case`\n\n"
             f"Run: {run_url}\n\n<details><summary>Sanitizer output</summary>\n\n```\n{tail}\n```\n</details>\n")
 
 
@@ -158,19 +327,25 @@ def file_issues(findings):
     repo = os.environ["GITHUB_REPOSITORY"]
     run_url = f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{repo}/actions/runs/" \
               f"{os.environ.get('GITHUB_RUN_ID', '')}"
-    try:
-        api("POST", f"/repos/{repo}/labels", {"name": "fuzz", "color": "b60205", "description": "found by lumilang/fuzz"})
-    except urllib.error.HTTPError as e:
-        if e.code != 422:   # 422: it exists
-            raise
+    for name, description in (("fuzz", "found by lumilang/fuzz"), ("perf", "a cost lumilang/fuzz measured (CI-33)")):
+        try:
+            api("POST", f"/repos/{repo}/labels", {"name": name, "color": "b60205", "description": description})
+        except urllib.error.HTTPError as e:
+            if e.code != 422:   # 422: it exists
+                raise
     new = 0
-    for f in findings:
-        if known(repo, f["sig"]):
-            print(f"triage: {f['sig']} {f['target']} {f['error']}: known, not filed again")
+    for finding in findings:
+        if known(repo, finding["sig"]):
+            print(f"triage: {finding['sig']} {finding['target']} {finding['error']}: known, not filed again")
             continue
-        title = f"fuzz: {f['target']} {f['kind']}, {f['error']} in {(f['frames'] or ['?'])[0]}"[:200]
-        r = api("POST", f"/repos/{repo}/issues", {"title": title, "body": body_of(f, run_url), "labels": ["fuzz"]})
-        print(f"triage: {f['sig']} NEW, filed #{r['number']}")
+        title = f"fuzz: {finding['target']} {finding['kind']}, {finding['error']} in {(finding['frames'] or ['?'])[0]}"
+        labels = ["fuzz"]
+        if finding.get("kinds"):
+            title = f"fuzz: {finding['counter']} over budget_check's estimate for {', '.join(finding['kinds'])} (CAP-1)"
+            labels.append("perf")
+        response = api("POST", f"/repos/{repo}/issues",
+                       {"title": title[:200], "body": body_of(finding, run_url), "labels": labels})
+        print(f"triage: {finding['sig']} NEW, filed #{response['number']}")
         new += 1
     return new
 
@@ -194,6 +369,8 @@ def main(argv):
         return argv[argv.index(name) + 1] if name in argv else default
     out = Path(opt("--out", art / "triaged"))
     out.mkdir(parents=True, exist_ok=True)
+    if target == "perf":
+        return rank_worst(art, out, int(opt("--minimise-secs", 120)))
     findings = triage(target, art, out, int(opt("--minimise-secs", 120)))
     for f in findings:
         print(f"triage: {f['sig']} {f['kind']} x{f['count']} {f['error']} :: {' > '.join(f['frames'])}")

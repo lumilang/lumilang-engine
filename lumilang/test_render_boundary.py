@@ -430,6 +430,9 @@ BENCHMARK = [
     "lumilang/fuzz/fuzz_lumilang.c",
     # LVGL's pool for them, a malloc per block so ASan sees each, the board's 96 KB still its limit.
     "lumilang/fuzz/lv_mem_core_fuzz.c",
+    # LVGL's own invalidations, flushes and pool are what it counts for them and render_harness (MEA-8).
+    "lumilang/fuzz/cost_probe.c",
+    "lumilang/fuzz/cost_probe.h",
 ]
 
 # --- the ratchet -----------------------------------------------------------

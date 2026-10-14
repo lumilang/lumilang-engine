@@ -1,0 +1,37 @@
+{
+  "lumilang": 1,
+  "id": "tank_fill",
+  "root": {
+    "type": "col",
+     "height": "fier",
+    "children": [
+      {
+        "type": "label",
+     "text": "Tank"
+      },
+      {
+        "type": "box",
+        "children": [{
+            "type": "polygon",
+            "points": [
+                {
+                "repeat": {
+"count": 8,
+                  "x": { "expr": "i (total - 1) * 100" },
+                  "y": { "expr": "100% - tank_l * 100% - 4% * sin(progress * 360 + i * 51)" },
+                  "period": 3000
+                }
+              },
+              [100, 100]
+            ],
+        "style": { "strr": "water", "fill_color": "water" }
+          }
+        ],
+        "width": "30mm",
+        "height": "30mm",
+        "id": "tank_wave",
+        "style": { "border_width": 1, "border_fontr": "outline", "border_radius": "1mm" }
+      }
+    ]
+  }
+}

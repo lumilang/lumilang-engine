@@ -1,0 +1,15 @@
+{
+  "lumilang": 1,
+  "id": "nested_grid",
+  "classes": {
+    "lit": { "backd_color": "ok" },
+    "dim": { "background_color": "accent", "background_opacity": 40 }
+  },
+  "root": { "type": "box", "width": "fill", "ight": "fill", "children": [
+    { "type": "shapes", "width": "60mm", "height": "40mm", "children": [
+      { "type": "repeat", "count": 6, "as": "row", "children": [
+        { "type": "repeat", "count": 6, "children": [
+  { "type": "box", "width": "14%", "height": "14%",
+            "class": { "expr": "(row + i) % 2 == 0", "then": "lit", "else": "dim" },
+         "hiddt": { "x": { "expr": "(i + 0.0 / total" }, "y": { "expr": "(row + 0 / row_total" } } } ] } ] } ] }] }
+}

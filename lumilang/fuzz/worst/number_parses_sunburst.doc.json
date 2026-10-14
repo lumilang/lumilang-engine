@@ -1,0 +1,34 @@
+{
+  "lumilang": 1,
+  "id": "sunburst",
+  "root": {
+    "type": "col",
+       "children": [
+      {
+        "type": "box",
+        "id": "sunburst_box",
+        "width": "66%",
+        "height": "88%",
+        "children": [
+          {
+            "type": "repeat",
+            "count": 16,
+            "binding": { "value": { "$": "levels", "ease": "follow" } },
+            "children": [
+              {
+                "type": "polygon",
+                "style": { "fill_color": "#a6baff" },
+                  "points": [
+                     { "radius": { "expr": "29 ue" }, "angle": -10.7 },
+                  { "radius": { "expr": "29 + value" }, "angle": 10.7 },
+                  { "radius": 26, "angle": 9.5 }
+                ],
+                "rotate": { "expr": "i * 360  total" }
+              }
+            ]
+     }
+        ]
+      }
+    ]
+  }
+}

@@ -38,6 +38,10 @@ uint32_t lumilang_expr_debug_trig_runs(void);
  * boot - one per change of its size, never more (UI-50, UI-51). */
 uint32_t lumilang_layout_debug_count(void);
 
+/* Test-only: what budget_check() charged the document on screen before building it, every page when all fit (CAP-1).
+ * @req MEA-8 */
+void lumilang_budget_debug_estimate(size_t *pool_bytes, int *nodes);
+
 /* Test-only: the bytes this document's names arena was sized for (CAP-5); 0 when it has none. */
 size_t lumilang_names_debug_cap(void);
 

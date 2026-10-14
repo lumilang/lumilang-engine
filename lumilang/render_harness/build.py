@@ -3,9 +3,8 @@
 """
 build.py — compile and link render_harness, exactly once.
 
-This is the "compilation" step the owner's spec asks the *tool itself* to have
-none of: run this script once, and the resulting binary (build/render_harness)
-answers any number of CLI renders or HTTP requests, for any document, without
+This is the compilation step the tool itself has none of: run this script
+once, and the resulting binary (build/render_harness) answers any number of CLI renders or HTTP requests, for any document, without
 ever invoking `cc` again. Re-run this script by hand after editing one of
 this directory's own .c files, or after LVGL/lumilang.c change underneath it -
 there is no watcher and no implicit rebuild, on purpose: a render tool that
@@ -77,10 +76,11 @@ def main(depth=None, sanitize=False, extra_srcs=(), variant=""):
         HERE / "shim.c",
         HERE / "dither.c",
         HERE / "render_harness.c",
+        ROOT / "lumilang" / "fuzz" / "cost_probe.c",   # --counters (MEA-8)
     ] + harness.theme_sources() + list(extra_srcs)   # a caller's own additions, e.g. an internal tool
 
     incs = [harness.HOST / "shim", harness.PANEL_MAIN, *harness.ENGINE_INCS, harness.lwjson_dir(), harness.mdi_dir(),
-           PLUGIN_HOST / "render", HERE,
+           PLUGIN_HOST / "render", HERE, ROOT / "lumilang" / "fuzz",
            harness.LVGL / "src" / "libs" / "lodepng"]
     flags = ([harness.OPT, "-std=gnu17", "-g"] + harness.WARN
             + [f"-I{p}" for p in incs] + harness.lv_flags(depth) + san

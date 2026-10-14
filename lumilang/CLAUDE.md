@@ -105,6 +105,8 @@ measures a fix on every example, pattern and stress document; method: skill `com
   stops naming LVGL) or `delete` (the file goes once lumilang covers its work);
   counted and failed separately, because a `delete` line is a lumilang coverage
   gap, not the file owner's debt.
+- `fuzz/` — the renderer's libFuzzer targets and triage (`fuzz/README.md`); `fuzz/test_worst.py` holds the perf
+  fuzzing's worst cases under per-counter bounds, which `render_harness --counters` measures (CI-33, MEA-8).
 - `examples/` — one directory per capability, regenerated and re-rendered
   rather than hand-typed: `generate.py --check` (or `generate.mjs --check`), a
   `renders.conf` the shared `examples/render.sh` draws it from, a
