@@ -368,6 +368,80 @@ static void apply_scroll_threshold(void)
     }
 }
 
+/* One pointer drags one scroller at a time, so one record serves every carousel. */
+static struct { bool armed; lv_point_t start; } s_snap_drag;
+
+/* The scroll offset at which `child` is a START snap's rest position; false if it is no page. */
+static bool page_offset(lv_obj_t *scroller, lv_obj_t *child, bool horizontal, int32_t *offset)
+{
+    if (lv_obj_has_flag(child, LV_OBJ_FLAG_HIDDEN) || lv_obj_has_flag(child, LV_OBJ_FLAG_FLOATING) ||
+        !lv_obj_has_flag(child, LV_OBJ_FLAG_SNAPPABLE)) return false;
+    lv_area_t box, at;
+    lv_obj_get_coords(scroller, &box);
+    lv_obj_get_coords(child, &at);
+    *offset = horizontal
+        ? lv_obj_get_scroll_x(scroller) + at.x1 - box.x1 - lv_obj_get_style_pad_left(scroller, LV_PART_MAIN)
+        : lv_obj_get_scroll_y(scroller) + at.y1 - box.y1 - lv_obj_get_style_pad_top(scroller, LV_PART_MAIN);
+    return true;
+}
+
+/* `target`, held to the page nearest `start` and its two neighbours.
+ * @cost O(children) per swipe; children are the pages */
+static int32_t snap_one_page(lv_obj_t *scroller, bool horizontal, int32_t start, int32_t target)
+{
+    uint32_t count = lv_obj_get_child_count(scroller);
+    int32_t page = start, nearest = INT32_MAX, below = INT32_MIN, above = INT32_MAX, offset;
+    for (uint32_t index = 0; index < count; index++) {
+        if (page_offset(scroller, lv_obj_get_child(scroller, (int32_t) index), horizontal, &offset) &&
+            LV_ABS(offset - start) < nearest) {
+            nearest = LV_ABS(offset - start);
+            page = offset;
+        }
+    }
+    for (uint32_t index = 0; index < count; index++) {
+        if (!page_offset(scroller, lv_obj_get_child(scroller, (int32_t) index), horizontal, &offset)) continue;
+        if (offset < page && offset > below) below = offset;
+        if (offset > page && offset < above) above = offset;
+    }
+    if (target < below) return below;
+    if (target > above) return above;
+    return target;
+}
+
+/* LVGL snaps where the release speed predicts and SCROLL_ONE leaves x unbounded (#1460). @req UI-5
+ * @cost O(children) per swipe end, in snap_one_page */
+static void snap_drag_event(lv_event_t *event)
+{
+    lv_obj_t *scroller = lv_event_get_current_target_obj(event);
+    lv_indev_t *indev = lv_indev_active();
+    bool dragging = indev && lv_indev_get_scroll_obj(indev) == scroller;
+    if (lv_event_get_code(event) == LV_EVENT_SCROLL_BEGIN) {
+        /* A rebuild mid-drag restores the position and begins again: the press's first begin wins. */
+        if (dragging && !lv_event_get_param(event) && !s_snap_drag.armed) {
+            s_snap_drag.armed = true;
+            lv_obj_get_scroll_end(scroller, &s_snap_drag.start);
+        }
+        return;
+    }
+    /* Only the throw handler's SCROLL_END carries the indev; an animation's carries NULL. */
+    if (!s_snap_drag.armed) return;
+    if (!lv_event_get_param(event)) {
+        if (!dragging) s_snap_drag.armed = false;   /* a drag LVGL reset never reaches its throw */
+        return;
+    }
+    s_snap_drag.armed = false;
+    lv_point_t end;
+    lv_obj_get_scroll_end(scroller, &end);
+    if (lv_obj_get_scroll_dir(scroller) & LV_DIR_HOR) {   /* apply_scroll() snaps every axis it scrolls */
+        int32_t x = snap_one_page(scroller, true, s_snap_drag.start.x, end.x);
+        if (x != end.x) lv_obj_scroll_to_x(scroller, x, LV_ANIM_ON);
+    }
+    if (lv_obj_get_scroll_dir(scroller) & LV_DIR_VER) {
+        int32_t y = snap_one_page(scroller, false, s_snap_drag.start.y, end.y);
+        if (y != end.y) lv_obj_scroll_to_y(scroller, y, LV_ANIM_ON);
+    }
+}
+
 /* Opt-in per node, and what a node gets is fixed; UI-5's `need` is why. The
  * scrollbar's lane is RESERVED out of the padding, and momentum, elastic and
  * chaining go together - without that there is no settled state to screenshot.
@@ -420,6 +494,8 @@ static void apply_scroll(ctx_t *c, lv_obj_t *o, lumiv_t node)
         if (dir & LV_DIR_VER) lv_obj_set_scroll_snap_y(o, LV_SCROLL_SNAP_START);
         if (dir & LV_DIR_HOR) lv_obj_set_scroll_snap_x(o, LV_SCROLL_SNAP_START);
         lv_obj_add_flag(o, LV_OBJ_FLAG_SCROLL_ONE);
+        lv_obj_add_event_cb(o, snap_drag_event, LV_EVENT_SCROLL_BEGIN, NULL);
+        lv_obj_add_event_cb(o, snap_drag_event, LV_EVENT_SCROLL_END, NULL);
     }
 
     apply_scroll_threshold();
