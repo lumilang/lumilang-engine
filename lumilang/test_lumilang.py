@@ -503,14 +503,14 @@ def test_node_union_is_disjoint(fail):
         return
 
     corpus = FIXTURES + sorted((HERE / "examples").glob("*/*.lumi.json"))
-    for path in corpus:
-        doc = json.loads(path.read_text())
-        doc = json.loads(libdoc.resolved_text(path)) if "use" in doc else doc
-        unknown = [n.get("type") for n in document_nodes(doc)
-                   if n.get("type") not in kinds and n.get("type") not in doc.get("components", {})]
-        if unknown:
-            fail(f"{path.relative_to(ROOT)} has node kinds outside dispatch: "
-                 f"{unknown}")
+    with tempfile.TemporaryDirectory() as scratch:
+        for path, resolved in zip(corpus, libdoc.resolved_paths(corpus, scratch)):
+            doc = json.loads(resolved.read_text())
+            unknown = [n.get("type") for n in document_nodes(doc)
+                       if n.get("type") not in kinds and n.get("type") not in doc.get("components", {})]
+            if unknown:
+                fail(f"{path.relative_to(ROOT)} has node kinds outside dispatch: "
+                     f"{unknown}")
 
 
 def test_missing_library_refused(fail):
