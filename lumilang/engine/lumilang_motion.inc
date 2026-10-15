@@ -175,7 +175,7 @@ static void anim_apply(lumip_entry_t *e, int32_t v)
     case LUMIP_VALUE_ARC:
         /* research/arc-glow-options.md 5's 4.2x guard: most frames of a slow
          * sweep round to the value already on screen. */
-        if (lv_arc_get_value(e->obj) != out) lv_arc_set_value(e->obj, out);
+        if (lv_arc_get_value(e->obj) != out) arc_value_set(e->obj, out);
         break;
     case LUMIP_VALUE_LINE_NEEDLE: {
         line_draw_t *ld = entry_line(e);

@@ -74,11 +74,11 @@ LUMILANG_HOT_BEGIN
 #include "lumilang_line_geom.inc"
 #include "lumilang_line_expr.inc"
 LUMILANG_HOT_END
-#include "lumilang_dial.inc"
 #include "lumilang_flow.inc"
 #include "lumilang_route.inc"
 LUMILANG_HOT_BEGIN
 #include "lumilang_poly_raster.inc"
+#include "lumilang_dial.inc"
 LUMILANG_HOT_END
 #include "lumilang_cache.inc"
 #include "lumilang_line_frame.inc"

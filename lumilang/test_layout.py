@@ -521,7 +521,77 @@ def check_axes():
                 report.append(f"{name}: the box is {box and (box['w'], box['h'])} px, uicheck's twin says {want}")
             if span != want:
                 report.append(f"{name}: {span[0]} x {span[1]} px drawn, wanted {want[0]} x {want[1]}")
-    return 2, report
+        rounds, round_bad = check_round(scratch)
+    return 2 + rounds, report + round_bad
+
+
+# A pixel aspect of 0.95: 30 mm is 199.0 px across and 209.5 px down, so a circle a single radius draws misses by 10 px.
+ROUND_AXES = ("--size", "1024x600", "--dpi", "177", "--dpi-x", "168.50", "--dpi-y", "177.37")
+ROUND_DPI = (168.50, 177.37)
+ROUND_ROWS, ROUND_COLUMNS = range(150, 450), range(350, 680)   # the 30 mm node, centred, with room
+ROUND_CLASSES = {"ring": {"from": 0, "to": 0, "arc_width": "3mm", "arc_knob": False, "arc_color": "accent",
+                          "track_color": "accent"},
+                 "sweep": {"from": 0, "to": 270, "arc_width": "3mm", "arc_knob": False, "arc_color": "accent",
+                           "track_color": "accent"},
+                 "dial": {"from": 0, "to": 0, "scale_width": "1mm", "scale_tick_length": "3mm", "scale_color": "accent"},
+                 "disc": {"background_color": "accent", "border_radius": "15mm"}}
+ROUND_NODES = (("ring", {"type": "arc", "value": {"$": "v", "min": 0, "max": 100}}, True),
+               ("sweep", {"type": "arc", "value": {"$": "v", "min": 0, "max": 100}}, False),
+               ("dial", {"type": "scale", "scale_mode": "round_inner", "scale_ticks": 13, "scale_labels": False}, False),
+               ("disc", {"type": "box"}, True))
+
+
+def round_ink(scratch, name, node):
+    """`node` 30 mm square at ROUND_AXES: whether pixel (x, y) is nearer its colour than the ground, or an error."""
+    from displaysim import read_png
+    doc = {"lumilang": 1, "id": f"fx_round_{name}", "classes": ROUND_CLASSES,
+           "root": {"type": "col", "width": "fill", "height": "fill", "padding": 0, "align": "center", "justify": "center",
+                    "children": [dict(node, id=name, width="30mm", height="30mm", **{"class": name})]}}
+    path = Path(scratch) / f"round_{name}.lumi.json"
+    path.write_text(json.dumps(doc))
+    path.with_suffix(".state").write_text(json.dumps({"v": 60}))
+    result = subprocess.run([str(RENDER_HARNESS), "--doc", str(path), "--state", str(path.with_suffix(".state")), *ROUND_AXES,
+                             "--out", str(path.with_suffix(".png"))], capture_output=True, text=True)
+    if result.returncode:
+        return None, f"round {name}: render_harness exited {result.returncode}\n{result.stderr.strip()[-400:]}"
+    _, _, rows = read_png(path.with_suffix(".png"))
+    ground = rows[0][0:3]
+    def distance(x, y):
+        return sum((channel - floor) ** 2 for channel, floor in zip(rows[y][3 * x:3 * x + 3], ground))
+    far = max(distance(x, y) for y in ROUND_ROWS for x in ROUND_COLUMNS)
+    return (lambda x, y: distance(x, y) * 4 > far), None
+
+
+def round_faults(name, inked, closed, want):
+    """What is wrong with one round node's ink: its span on either axis, and for a closed one its 45-degree chord."""
+    if not inked:
+        return [f"round {name}: nothing drawn"]
+    left, right = min(x for x, _ in inked), max(x for x, _ in inked) + 1
+    top, bottom = min(y for _, y in inked), max(y for _, y in inked) + 1
+    faults = []
+    if abs(right - left - want[0]) > 1 or abs(bottom - top - want[1]) > 1:
+        faults.append(f"round {name}: {right - left} x {bottom - top} px, wanted {want[0]:.1f} x {want[1]:.1f}")
+    if closed:
+        centre_y, radius_x, radius_y = (top + bottom) / 2, want[0] / 2, want[1] / 2
+        row = round(centre_y - radius_y / 2 ** 0.5 - 0.5)
+        chord = 2 * radius_x * (1 - ((row + 0.5 - centre_y) / radius_y) ** 2) ** 0.5
+        across = [x for x, y in inked if y == row]
+        if not across or abs(max(across) + 1 - min(across) - chord) > 1:
+            faults.append(f"round {name}: row {row} is {across and max(across) + 1 - min(across)} px across, "
+                          f"the ellipse's {chord:.1f}")
+    return faults
+
+
+def check_round(scratch):
+    """A 30 mm ring, arc, scale and disc are 30 mm on both axes at a pixel aspect of 0.95, and the ring and the disc an
+    ellipse: their chord 45 degrees off the centre is the ellipse's, within 1 px. @req HW-95 @req UI-26 @req UI-93"""
+    want = (30 * ROUND_DPI[0] / 25.4, 30 * ROUND_DPI[1] / 25.4)
+    report = []
+    for name, node, closed in ROUND_NODES:
+        ink, bad = round_ink(scratch, name, node)
+        report += [bad] if bad else round_faults(name, [(x, y) for y in ROUND_ROWS for x in ROUND_COLUMNS if ink(x, y)],
+                                                 closed, want)
+    return len(ROUND_NODES), report
 
 
 def whole_run_checks(scratch):

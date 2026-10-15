@@ -1,6 +1,7 @@
 #pragma once
-/* Arcs, scales and needles: a sweep between two angles, its wrap, and tick and
- * needle placement. A part of lumilang.c. */
+/* Arcs, scales and needles: a sweep between two angles, its wrap, tick and needle
+ * placement, and a widget's round parts on its millimetre ellipse where pixels are
+ * not square. A part of lumilang.c. */
 #ifndef LUMILANG_AMALGAMATION
 #error "a lumilang_*.inc part is #included by lumilang.c, not compiled on its own"
 #endif
@@ -219,4 +220,176 @@ static bool arc_is_full_circle(lv_obj_t *obj)
 static bool line_needle_is_full_circle(const line_draw_t *ld)
 {
     return ld->x->n_from == ld->x->n_to;
+}
+
+/* lv_arc_set_value(), the whole arc repainted where pixels are not square: LVGL marks only its circle's changed part. @req UI-26 */
+static void arc_value_set(lv_obj_t *arc, int32_t value)
+{
+    lv_arc_set_value(arc, value);
+    if (s_pixel_aspect != 1.0f) lv_obj_invalidate(arc);
+}
+
+#ifndef LUMILANG_LVGL_MOCK   /* lvmock queues no draw tasks */
+/* An arc's or round scale's circle as LVGL places it (its centre off the content's top-left square) and the millimetre
+ * circle it stands for: that one's centre, and the stretch from one to the other on each axis. @req HW-95 */
+typedef struct { float lvgl_x, lvgl_y, centre_x, centre_y, stretch_x, stretch_y; } dial_frame_t;
+
+static bool dial_frame_of(lv_obj_t *widget, dial_frame_t *frame)
+{
+    bool scale = lv_obj_check_type(widget, &lv_scale_class);
+    if (!scale && !lv_obj_check_type(widget, &lv_arc_class)) return false;
+    lv_scale_mode_t mode = scale ? lv_scale_get_mode(widget) : LV_SCALE_MODE_ROUND_INNER;
+    if (mode != LV_SCALE_MODE_ROUND_INNER && mode != LV_SCALE_MODE_ROUND_OUTER) return false;
+    int32_t left = lv_obj_get_style_pad_left(widget, LV_PART_MAIN), top = lv_obj_get_style_pad_top(widget, LV_PART_MAIN);
+    int32_t width = lv_obj_get_width(widget) - left - lv_obj_get_style_pad_right(widget, LV_PART_MAIN);
+    int32_t height = lv_obj_get_height(widget) - top - lv_obj_get_style_pad_bottom(widget, LV_PART_MAIN);
+    int32_t radius = LV_MIN(width, height) / 2;   /* lv_arc.c's and lv_scale.c's get_center() */
+    if (radius <= 0) return false;
+    float aspect = s_pixel_aspect, radius_x = LV_MIN((float) width, (float) height * aspect) / 2, radius_y = radius_x / aspect;
+    float x = (float) (widget->coords.x1 + left), y = (float) (widget->coords.y1 + top);
+    *frame = (dial_frame_t) { x + (float) radius, y + (float) radius, x + radius_x, y + radius_y, radius_x / (float) radius,
+                              radius_y / (float) radius };
+    return true;
+}
+
+static float_point_t dial_map(const dial_frame_t *frame, float x, float y)
+{
+    return (float_point_t) { frame->centre_x + (x - frame->lvgl_x) * frame->stretch_x,
+                             frame->centre_y + (y - frame->lvgl_y) * frame->stretch_y };
+}
+
+/* After `task`'s pixels were drawn here, straight into its layer (tasks before it have run): LVGL's own draws nothing. */
+static void round_task_done(bool drawn, lv_opa_t *opacity)
+{
+    if (drawn) *opacity = LV_OPA_TRANSP;
+    s_skipped_task = NULL;
+    rast_release();
+}
+
+/* An arc's track or indicator on its millimetre ellipse. */
+/* @cost O(rows x (pts + w)) per task; as ellipse_arc_fill */
+static void round_arc(lv_draw_task_t *task, const dial_frame_t *frame)
+{
+    lv_draw_arc_dsc_t *arc = task->draw_dsc;
+    float sweep = (float) (arc->end_angle - arc->start_angle);
+    if (arc->img_src || sweep == 0.0f) return;
+    sweep = fabsf(sweep) >= 360.0f ? 360.0f : fmodf(sweep + 360.0f, 360.0f);
+    float width = (float) LV_MIN(arc->width, (int32_t) arc->radius);
+    float_point_t radius = { arc->radius * frame->stretch_x, arc->radius * frame->stretch_y };
+    float_point_t band = { width * (float) (s_dpi_x / s_dpi_mean), width * (float) (s_dpi_y / s_dpi_mean) };
+    s_skipped_task = task;
+    bool drawn = ellipse_arc_fill(task->target_layer, dial_map(frame, (float) arc->center.x, (float) arc->center.y), radius,
+                                  band, (float) arc->start_angle, sweep, arc->rounded, arc->color, arc->opa);
+    round_task_done(drawn, &arc->opa);
+}
+
+/* A scale's tick, from its millimetre circle, stroked as a `line`'s is. */
+/* @cost O(rows x (pts + w)) per task; as rast_stroke */
+static void dial_tick(lv_draw_task_t *task, const dial_frame_t *frame)
+{
+    lv_draw_line_dsc_t *line = task->draw_dsc;
+    if (line->points || line->dash_width) return;
+    float_point_t from = dial_map(frame, (float) line->p1.x, (float) line->p1.y);
+    float_point_t to = dial_map(frame, (float) line->p2.x, (float) line->p2.y);
+    s_skipped_task = task;
+    bool drawn = rast_stroke(task->target_layer, (lv_point_precise_t) { (lv_value_precise_t) from.x, (lv_value_precise_t) from.y },
+                             (lv_point_precise_t) { (lv_value_precise_t) to.x, (lv_value_precise_t) to.y }, line->width,
+                             line->color, line->opa, line->round_start || line->round_end, NULL);
+    round_task_done(drawn, &line->opa);
+}
+
+/* A scale's label or an arc's knob moved to where its millimetre circle puts its centre; a knob, round on the mean,
+ * also takes its size per axis. */
+static void dial_move(lv_draw_task_t *task, const dial_frame_t *frame, bool knob)
+{
+    lv_area_t *area = &task->area;
+    float width = (float) lv_area_get_width(area), height = (float) lv_area_get_height(area);
+    float_point_t centre = dial_map(frame, (float) area->x1 + width / 2, (float) area->y1 + height / 2);
+    if (knob) {
+        width *= (float) (s_dpi_x / s_dpi_mean);
+        height *= (float) (s_dpi_y / s_dpi_mean);
+    }
+    area->x1 = (int32_t) lroundf(centre.x - width / 2);
+    area->y1 = (int32_t) lroundf(centre.y - height / 2);
+    area->x2 = area->x1 + (int32_t) lroundf(width) - 1;
+    area->y2 = area->y1 + (int32_t) lroundf(height) - 1;
+    task->_real_area = *area;
+}
+
+/* A fill or border with a corner wide enough to show one radius, as millimetre ellipses. */
+/* @cost O(rows x (pts + w)) per task; as ellipse_box_fill */
+static void round_box(lv_draw_task_t *task)
+{
+    int32_t half = LV_MIN(lv_area_get_width(&task->area), lv_area_get_height(&task->area)) / 2, border = 0, radius;
+    lv_color_t color;
+    lv_opa_t *opacity;
+    if (task->type == LV_DRAW_TASK_TYPE_FILL) {
+        lv_draw_fill_dsc_t *fill = task->draw_dsc;
+        if (fill->grad.dir != LV_GRAD_DIR_NONE) return;
+        radius = fill->radius, color = fill->color, opacity = &fill->opa;
+    } else {
+        lv_draw_border_dsc_t *edge = task->draw_dsc;
+        if (edge->side != LV_BORDER_SIDE_FULL) return;
+        radius = edge->radius, color = edge->color, opacity = &edge->opa, border = edge->width;
+    }
+    if (!corner_too_wide(LV_MIN(radius, half))) return;
+    s_skipped_task = task;
+    round_task_done(ellipse_box_fill(task->target_layer, &task->area, radius, border, color, *opacity), opacity);
+}
+
+/* A task LVGL queued for a widget while pixels are not square: a dial's parts onto its millimetre circle, and a ring, an
+ * arc or a corner one radius cannot draw drawn here as polygons, LVGL's own task left empty. @req HW-95 @req UI-26 */
+/* @cost O(rows x (pts + w)) per task; as ellipse_outline_fill */
+static void round_task_added(lv_event_t *event)
+{
+    lv_draw_task_t *task = lv_event_get_draw_task(event);
+    const lv_draw_dsc_base_t *base = task->draw_dsc;
+    dial_frame_t frame;
+    bool dial = dial_frame_of(lv_event_get_current_target(event), &frame);
+    switch (task->type) {
+    case LV_DRAW_TASK_TYPE_ARC:
+        if (dial) round_arc(task, &frame);
+        break;
+    case LV_DRAW_TASK_TYPE_LINE:
+        if (dial) dial_tick(task, &frame);
+        break;
+    case LV_DRAW_TASK_TYPE_LABEL:
+        if (dial) dial_move(task, &frame, false);
+        break;
+    case LV_DRAW_TASK_TYPE_FILL:
+        if (dial && base->part == LV_PART_KNOB) dial_move(task, &frame, true);
+        round_box(task);
+        break;
+    case LV_DRAW_TASK_TYPE_BORDER:
+        round_box(task);
+        break;
+    default:
+        break;
+    }
+}
+
+/* A finger's turn of an arc, which LVGL marks as lv_arc_set_value() does. */
+static void arc_value_changed(lv_event_t *event)
+{
+    lv_obj_invalidate(lv_event_get_current_target(event));
+}
+#endif
+
+/* Where pixels are not square, a widget one radius would draw wrong takes round_task_added(): a dial, a toggle, a
+ * slider, a bar, or anything whose own corner is wide enough to show it. @req HW-95 */
+static void round_hook(lv_obj_t *widget)
+{
+#ifdef LUMILANG_LVGL_MOCK
+    (void) widget;
+#else
+    if (s_pixel_aspect == 1.0f) return;
+    bool arc = lv_obj_check_type(widget, &lv_arc_class);
+    if (!arc && !lv_obj_check_type(widget, &lv_scale_class) && !lv_obj_check_type(widget, &lv_switch_class)
+        && !lv_obj_check_type(widget, &lv_slider_class) && !lv_obj_check_type(widget, &lv_bar_class)
+        && !corner_too_wide(lv_obj_get_style_radius(widget, LV_PART_MAIN)))
+        return;
+    lv_obj_set_send_draw_task_events(widget, true);
+    lv_obj_add_event_cb(widget, round_task_added, LV_EVENT_DRAW_TASK_ADDED, NULL);
+    if (arc) lv_obj_add_event_cb(widget, arc_value_changed, LV_EVENT_VALUE_CHANGED, NULL);
+#endif
 }

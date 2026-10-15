@@ -69,10 +69,10 @@ forward declaration of a part's static function to `tools/partgraph-baseline.txt
 - `lumilang_expr_pool.inc` — the interning pool a line's point expressions share; not their desugar or evaluation.
 - `lumilang_line_geom.inc` — a `line`'s state, points, box and projection; not point expressions or painting.
 - `lumilang_line_expr.inc` — a `line`'s point expressions: unit desugar, name classes, lookup, apply; not the pool.
-- `lumilang_dial.inc` — arc sweep, scale ticks and needle placement; not painting a line.
 - `lumilang_flow.inc` — `flow` particles along a line; not the line's own stroke.
 - `lumilang_route.inc` — glue between routed lines and `theme/lumilang_route.c`; not the router itself.
-- `lumilang_poly_raster.inc` — a polygon's one-pass fill by covered area, straight into the layer's buffer; not which edges it shares.
+- `lumilang_poly_raster.inc` — a polygon's one-pass fill by covered area, straight into the layer's buffer, and the outlines of round shapes where pixels are not square; not which edges it shares.
+- `lumilang_dial.inc` — arc sweep, scale ticks and needle placement, and a widget's round parts redrawn on its millimetre ellipse where pixels are not square; not painting a line.
 - `lumilang_cache.inc` — `cache`: a surface copied once into PSRAM and blitted, and the copies shapes groups keep; not drawing a node.
 - `lumilang_line_frame.inc` — a `line`'s layout, the repaint it marks, frame hook, settle, trend push and free; not pixels.
 - `lumilang_line_draw.inc` — a `line`'s fill and stroke pixels, clipping, draw callback and the style that sets them; not layout or repaint marking.

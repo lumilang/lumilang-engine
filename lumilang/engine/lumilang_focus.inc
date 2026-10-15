@@ -410,7 +410,7 @@ static int32_t edit_get(lv_obj_t *o)
 static void edit_set(lv_obj_t *o, int32_t v)
 {
     if (lv_obj_check_type(o, &lv_slider_class)) lv_slider_set_value(o, v, LV_ANIM_OFF);
-    else lv_arc_set_value(o, v);
+    else arc_value_set(o, v);
 }
 
 /* @req UI-100: a step is a twentieth of the range. */

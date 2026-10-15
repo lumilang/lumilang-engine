@@ -1186,6 +1186,7 @@ static bool shapes_drop_defaults(luminode_doc_t *d)
 
 /* ------------------------------------------------------------ drawing --- */
 
+/* @cost O(rows x (pts + w)) per draw; as ellipse_box_fill */
 static void shape_draw_box(lv_layer_t *layer, const shape_paint_t *p, const lv_area_t *a)
 {
     lv_draw_rect_dsc_t d;
@@ -1210,6 +1211,13 @@ static void shape_draw_box(lv_layer_t *layer, const shape_paint_t *p, const lv_a
         d.bg_opa = LV_OPA_MIX2(d.bg_opa, p->opa);
         d.border_opa = LV_OPA_MIX2(d.border_opa, p->opa);
     }
+#ifndef LUMILANG_LVGL_MOCK
+    int32_t half = LV_MIN(lv_area_get_width(a), lv_area_get_height(a)) / 2;
+    if (p->grad_dir == LV_GRAD_DIR_NONE && corner_too_wide(LV_MIN(d.radius, half))   /* corners as millimetre ellipses @req HW-95 */
+        && (d.bg_opa <= LV_OPA_MIN || ellipse_box_fill(layer, a, d.radius, 0, d.bg_color, d.bg_opa))
+        && (d.border_opa <= LV_OPA_MIN || ellipse_box_fill(layer, a, d.radius, d.border_width, d.border_color, d.border_opa)))
+        return;
+#endif
     lv_draw_rect(layer, &d, a);
 }
 

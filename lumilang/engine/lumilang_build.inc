@@ -2607,6 +2607,7 @@ static __attribute__((noinline)) lv_obj_t *build_self(ctx_t *c, lv_obj_t *parent
     apply_motion(c, o, node);
     look_node(c, o, node);
     if (k.container && t != LUMIVV_SHAPES && lumiv_is_true(P(c, node, LUMIK_CACHE))) surf_add(o);   /* a group: shapes_build() */
+    round_hook(o);   /* after its classes: their radius decides */
 
     /* NOTHING BELOW MAY WRITE A STYLE TO `o`. */
     batch_finish(o);
