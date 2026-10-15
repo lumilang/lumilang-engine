@@ -43,8 +43,20 @@ static void press_add_drag(lv_obj_t *o, void *user_data, lv_event_cb_t cb)
     lv_obj_add_event_cb(o, cb, LV_EVENT_ALL, user_data);
 }
 
-/* A node that answers a press: a tap, a hold, a `set` or a drag. */
+/* A press listener's tag: a tap, a hold, a `set` or a drag (drag_cb is NULL until a drag is built). */
+static bool press_listener(lv_event_cb_t cb)
+{
+    return cb == s_press.drag_cb || cb == on_tap || cb == on_hold || cb == on_set;
+}
+
+/* A node that answers a press, in one pass over its event list. */
+/* @cost O(1) per call; bounded: a node's event callbacks, a handful lumilang adds */
 static bool press_answers(lv_obj_t *o)
 {
-    return event_dsc_of(o, on_tap) || event_dsc_of(o, on_hold) || event_dsc_of(o, on_set) || event_dsc_of(o, s_press.drag_cb);
+    uint32_t count = event_dsc_count(o);
+    for (uint32_t index = 0; index < count; index++) {
+        lv_event_dsc_t *d = event_dsc_at(o, index);
+        if (d && press_listener(event_dsc_cb(d))) return true;
+    }
+    return false;
 }

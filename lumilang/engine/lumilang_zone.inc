@@ -12,6 +12,22 @@ static void zone_pad_mark(lv_event_t *e)
     (void) e;
 }
 
+/* One node whose area holds the press: `exact` its drawn box or hit shape, else only its grab pad. */
+typedef struct { lv_obj_t *o; bool exact, drag; } arb_t;
+
+#define ARB_MAX 12
+/* Past ARB_MAX nodes holding one point the press is left to LVGL's z-order, as it was before arbitration. */
+static struct {
+    arb_t    c[ARB_MAX];
+    lv_point_t p;             /* the press */
+    uint8_t  n;
+    bool     full;
+    int16_t  floor[2];        /* the 7 mm grab floor in px across and down, 0 until zone_floor() works it out */
+    int16_t  stated;          /* the largest pad any node has stated on either axis, never shrunk: zone_walk()'s span */
+    lv_obj_t *sup[ARB_MAX];   /* losers whose CLICKABLE this press cleared; restored at its release */
+    uint8_t  nsup;
+} s_arb;
+
 /* A tap or drag node's stated grab area; the default costs nothing until a
  * press asks zone_pad(). @req UI-64 */
 static void apply_zone(ctx_t *c, lv_obj_t *o, lumiv_t zone)
@@ -20,6 +36,7 @@ static void apply_zone(ctx_t *c, lv_obj_t *o, lumiv_t zone)
     if (!lumiv_ok(grow)) return;
     int32_t x, y;
     length_axes(c, grow, LUMIK_PAD, "zone", 0, &x, &y);
+    s_arb.stated = (int16_t) LV_MAX(s_arb.stated, LV_MAX((int16_t) x, (int16_t) y));   /* as zone_pad() unpacks it */
     lv_obj_add_event_cb(o, zone_pad_mark, LV_EVENT_DELETE, (void *) ((uintptr_t) (uint16_t) x | (uintptr_t) (uint16_t) y << 16));
 }
 
@@ -28,18 +45,77 @@ static zone_box_t zone_box(const lv_area_t *a)
     return (zone_box_t) { a->x1, a->y1, a->x2, a->y2 };
 }
 
+/* What one pass over a node's event list says of its press: the first descriptor of each tag event_dsc_of() would find. */
+typedef struct {
+    bool answers, drag, polygon;
+    lv_event_dsc_t *mark, *blob, *on3d;
+} zone_kind_t;
+
+/* One descriptor into k, the first of each tag kept. */
+static void zone_tag(zone_kind_t *k, lv_event_dsc_t *d)
+{
+    lv_event_cb_t cb = event_dsc_cb(d);
+    if (press_listener(cb)) {
+        k->answers = true;
+        k->drag = k->drag || (cb && cb == s_press.drag_cb);
+    } else if (cb == zone_pad_mark) {
+        if (!k->mark) k->mark = d;
+    } else if (cb == hit_cb) {
+        if (!k->blob) k->blob = d;
+    } else if (cb == polygon_hit_cb) {
+        k->polygon = true;
+#ifndef LUMILANG_LVGL_MOCK
+    } else if (cb == s3_hit_cb) {
+        if (!k->on3d) k->on3d = d;
+#endif
+    }
+}
+
+/* @cost O(1) per call; bounded: a node's event callbacks, a handful lumilang adds */
+static zone_kind_t zone_kind(lv_obj_t *o)
+{
+    zone_kind_t k = { false, false, false, NULL, NULL, NULL };
+    uint32_t count = event_dsc_count(o);
+    for (uint32_t index = 0; index < count; index++) {
+        lv_event_dsc_t *d = event_dsc_at(o, index);
+        if (d) zone_tag(&k, d);
+    }
+    return k;
+}
+
+/* The 7 mm floor in px on each axis: mm_to_px() is soft double on a board, so it is kept until the dpi or density moves. */
+/* A new load may have a new dpi or density: the next press works the floor out again. */
+static void zone_floor_forget(void)
+{
+    s_arb.floor[0] = 0;
+}
+
+static zone_pad_t zone_floor(void)
+{
+    if (!s_arb.floor[0]) {
+        s_arb.floor[0] = (int16_t) mm_to_px(7.0, LENGTH_X);
+        s_arb.floor[1] = (int16_t) mm_to_px(7.0, LENGTH_Y);
+    }
+    return (zone_pad_t) { s_arb.floor[0], s_arb.floor[1] };
+}
+
 /* A target's pad in px on each axis: the stated one, else enough to grow its side shorter in mm to 7 mm. @req HW-95 */
-static zone_pad_t zone_pad(lv_obj_t *o)
+static zone_pad_t zone_pad_of(lv_obj_t *o, const zone_kind_t *k, zone_pad_t floor)
 {
     zone_pad_t none = { 0, 0 };
-    lv_event_dsc_t *mark = event_dsc_of(o, zone_pad_mark);
-    if (hit_blob_of(o)) return none;   /* the shape is its whole area */
-    if (mark) {
-        uintptr_t packed = (uintptr_t) lv_event_dsc_get_user_data(mark);
+    if (k->blob) return none;   /* the shape is its whole area */
+    if (k->mark) {
+        uintptr_t packed = (uintptr_t) lv_event_dsc_get_user_data(k->mark);
         return (zone_pad_t) { (int16_t) (packed & 0xffff), (int16_t) (packed >> 16 & 0xffff) };
     }
-    if (hit_is_polygon(o)) return none;   /* a polygon grows only by a stated pad */
-    return zone_pad_axes(lv_obj_get_width(o), lv_obj_get_height(o), mm_to_px(7.0, LENGTH_X), mm_to_px(7.0, LENGTH_Y));
+    if (k->polygon) return none;   /* a polygon grows only by a stated pad */
+    return zone_pad_axes(lv_obj_get_width(o), lv_obj_get_height(o), floor.x, floor.y);
+}
+
+static zone_pad_t zone_pad(lv_obj_t *o)
+{
+    zone_kind_t k = zone_kind(o);
+    return zone_pad_of(o, &k, zone_floor());
 }
 
 /* The pad zone_walk() grows a press target by; not zone.ring, which reshapes a drag's value. @req UI-65 */
@@ -52,50 +128,102 @@ bool lumilang_node_grab_area(lv_obj_t *obj, int32_t *pad_x, int32_t *pad_y)
     return true;
 }
 
-/* One node whose area holds the press: `exact` its drawn box or hit shape, else only its grab pad. */
-typedef struct { lv_obj_t *o; bool exact, drag; } arb_t;
-
-#define ARB_MAX 12
-/* Past ARB_MAX nodes holding one point the press is left to LVGL's z-order, as it was before arbitration. */
-static struct {
-    arb_t    c[ARB_MAX];
-    lv_point_t p;             /* the press */
-    uint8_t  n;
-    bool     full;
-    lv_obj_t *sup[ARB_MAX];   /* losers whose CLICKABLE this press cleared; restored at its release */
-    uint8_t  nsup;
-} s_arb;
+/* Whether a 3D item's target shows its item at p. */
+static bool zone_on3d(const zone_kind_t *k, lv_point_t p)
+{
+#ifndef LUMILANG_LVGL_MOCK
+    return k->on3d && s_scene_hit && s_scene_hit(*(lumiv_t *) lv_event_dsc_get_user_data(k->on3d), p.x, p.y);
+#else
+    (void) k; (void) p;
+    return false;
+#endif
+}
 
 /* A drawn area holds p: `vis` (the box `a` cut by every ancestor's clip) and a 3D item where it shows, the hit shape's
  * pieces or a polygon target's outline. */
-static bool zone_exact(lv_obj_t *o, const lv_area_t *a, const lv_area_t *vis, lv_point_t p)
+static bool zone_exact(lv_obj_t *o, const zone_kind_t *k, const lv_area_t *a, const lv_area_t *vis, lv_point_t p, bool on3d)
 {
     zone_pad_t none = { 0, 0 };
-    bool in = zone_holds(zone_box(vis), none, p.x, p.y), on3d;
-    if (hit3d(o, p, &on3d)) return in && on3d;   /* a 3D item's target: where the item shows, no pad */
-    const int16_t *blob = hit_blob_of(o);
-    if (blob) return in && hit_test_aspect(blob, lv_area_get_width(a), lv_area_get_height(a), p.x - a->x1, p.y - a->y1, hit_aspect());
-    if (hit_is_polygon(o)) return in && polygon_covers(o, p.x - a->x1, p.y - a->y1, none);
+    bool in = zone_holds(zone_box(vis), none, p.x, p.y);
+    if (k->on3d) return in && on3d;   /* a 3D item's target: where the item shows, no pad */
+    if (k->blob) return in && hit_test_aspect(lv_event_dsc_get_user_data(k->blob), lv_area_get_width(a), lv_area_get_height(a), p.x - a->x1, p.y - a->y1, hit_aspect());
+    if (k->polygon) return in && polygon_covers(o, p.x - a->x1, p.y - a->y1, none);
     return in;
 }
 
-/* Every node under `o` that answers a press and whose drawn area (cut by every ancestor's clip) or grab pad holds p, in draw order (a later one is above). */
-static void zone_walk(lv_obj_t *o, lv_point_t p)
+#ifndef LUMILANG_LVGL_MOCK
+/* LVGL's own fields, read in place: a press asks them of every node it may land on. */
+static bool zone_hidden(const lv_obj_t *o)
 {
-    if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return;
+    return o->hidden;
+}
+
+static uint32_t zone_child_count(const lv_obj_t *o)
+{
+    return o->spec_attr ? o->spec_attr->child_cnt : 0;
+}
+
+static lv_obj_t *zone_child(const lv_obj_t *o, uint32_t index)
+{
+    return o->spec_attr->children[index];
+}
+
+/* Whether o draws through a transform layer, which moves what lv_obj_area_is_visible() cuts away. */
+static bool zone_transformed(const lv_obj_t *o)
+{
+    return o->spec_attr && o->spec_attr->layer_type == LV_LAYER_TYPE_TRANSFORM;
+}
+
+/* The area o cuts its descendants' visible areas to, as lv_obj_area_is_visible() does. */
+static zone_box_t zone_clip(const lv_obj_t *o)
+{
+    int32_t grow = o->overflow_visible && o->spec_attr ? o->spec_attr->ext_draw_size : 0;
+    return (zone_box_t) { o->coords.x1 - grow, o->coords.y1 - grow, o->coords.x2 + grow, o->coords.y2 + grow };
+}
+#else
+static bool zone_hidden(lv_obj_t *o) { return lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN); }
+static uint32_t zone_child_count(lv_obj_t *o) { return lv_obj_get_child_count(o); }
+static lv_obj_t *zone_child(lv_obj_t *o, uint32_t index) { return lv_obj_get_child(o, (int32_t) index); }
+static bool zone_transformed(lv_obj_t *o) { (void) o; return true; }   /* the mock keeps no layers: never prune */
+static zone_box_t zone_clip(lv_obj_t *o) { (void) o; return (zone_box_t) { 0, 0, -1, -1 }; }
+#endif
+
+/* One press's walk: the point, the 7 mm floor, and the pad no target exceeds (the largest stated one, or the floor). */
+typedef struct { lv_point_t p; zone_pad_t floor, span; } zone_press_t;
+
+/* @cost O(pieces x vertices) per candidate; <= HIT_MAX_PIECES x HIT_MAX_VERTS, or a polygon target's points */
+/* o, which answers a press, joins the candidates if its drawn area or grab pad holds p; `cut` as zone_walk()'s. */
+static void zone_consider(lv_obj_t *o, const zone_kind_t *k, lv_point_t p, zone_pad_t floor, const zone_box_t *cut)
+{
     lv_area_t area, vis;
     lv_obj_get_coords(o, &area);
     vis = area;
-    if (press_answers(o) && lv_obj_area_is_visible(o, &vis)) {
-        zone_pad_t pad = zone_pad(o);
-        bool exact = zone_exact(o, &area, &vis, p), on3d;
-        if (exact || (!hit_blob_of(o) && !hit3d(o, p, &on3d) && zone_holds(zone_box(&vis), pad, p.x, p.y)
-                      && (!hit_is_polygon(o) || polygon_covers(o, p.x - area.x1, p.y - area.y1, pad)))) {
-            if (s_arb.n == ARB_MAX) s_arb.full = true;
-            else s_arb.c[s_arb.n++] = (arb_t) { o, exact, lumilang_node_is_drag(o) };
-        }
-    }
-    for (uint32_t k = 0; k < lv_obj_get_child_count(o); k++) zone_walk(lv_obj_get_child(o, (int32_t) k), p);
+    zone_box_t seen;
+    if (cut ? !zone_meet(zone_box(&area), *cut, &seen) : !lv_obj_area_is_visible(o, &vis)) return;
+    if (cut) vis = (lv_area_t) { seen.x1, seen.y1, seen.x2, seen.y2 };
+    zone_pad_t pad = zone_pad_of(o, k, floor);
+    bool on3d = zone_on3d(k, p), exact = zone_exact(o, k, &area, &vis, p, on3d);
+    if (!exact && (k->blob || k->on3d || !zone_holds(zone_box(&vis), pad, p.x, p.y)
+                   || (k->polygon && !polygon_covers(o, p.x - area.x1, p.y - area.y1, pad)))) return;
+    if (s_arb.n == ARB_MAX) s_arb.full = true;
+    else s_arb.c[s_arb.n++] = (arb_t) { o, exact, k->drag };
+}
+
+/* Every node under `o` that answers a press and whose drawn area (cut by every ancestor's clip) or grab pad holds p, in draw
+ * order (a later one is above). `cut` is the ancestors' clips met, NULL under a transform layer: a subtree whose cut grown by
+ * `span` misses p is skipped, so `cut` must stay what lv_obj_area_is_visible() would cut. */
+/* @cost O(nodes whose ancestors' clips grown by span hold p) per press; bounded: zone_consider runs only on a node whose clip holds the press; @req UI-114 */
+static void zone_walk(lv_obj_t *o, const zone_press_t *press, const zone_box_t *cut)
+{
+    if (zone_hidden(o)) return;
+    lv_point_t p = press->p;
+    zone_box_t inside;
+    if (cut && zone_transformed(o)) cut = NULL;
+    if (cut && (!zone_meet(*cut, zone_clip(o), &inside) || !zone_holds(inside, press->span, p.x, p.y))) return;
+    zone_kind_t k = zone_kind(o);
+    if (k.answers) zone_consider(o, &k, p, press->floor, cut);
+    uint32_t count = zone_child_count(o);
+    for (uint32_t index = 0; index < count; index++) zone_walk(zone_child(o, index), press, cut ? &inside : NULL);
 }
 
 static bool zone_is_above(lv_obj_t *anc, lv_obj_t *o)
@@ -163,18 +291,28 @@ static void zone_suppress(lv_obj_t *o)
 
 static void drag_handover_arm(lv_obj_t *tap, lv_obj_t *target);
 
-/* The press's candidates, gathered in the top-level node LVGL found (a sheet keeps its own), or on the screen. */
+/* The press's candidates, gathered in the top-level node LVGL found (a sheet keeps its own), or on the screen; a screen of
+ * one child that does not answer gathers the same either way, so it skips LVGL's search. */
 static void zone_gather(lv_point_t p)
 {
     s_poly_pad = NULL;
+    lv_obj_t *screen = lv_screen_active();
     lv_obj_t *found = lv_indev_search_obj(lv_layer_top(), &p);
-    if (!found) found = lv_indev_search_obj(lv_screen_active(), &p);
-    lv_obj_t *root = found ? found : lv_screen_active();
+    if (!found && screen && (lv_obj_get_child_count(screen) > 1 || zone_kind(screen).answers)) found = lv_indev_search_obj(screen, &p);
+    lv_obj_t *root = found ? found : screen;
     while (root && lv_obj_get_parent(root) && lv_obj_get_parent(lv_obj_get_parent(root))) root = lv_obj_get_parent(root);
     s_arb.n = 0;
     s_arb.full = false;
     s_arb.p = p;
-    if (root) zone_walk(root, p);
+    if (!root) return;
+    zone_box_t cut = { INT32_MIN / 2, INT32_MIN / 2, INT32_MAX / 2, INT32_MAX / 2 }, *clip = &cut;
+    for (lv_obj_t *above = lv_obj_get_parent(root); above; above = lv_obj_get_parent(above)) {
+        if (zone_hidden(above)) return;   /* nothing under it shows */
+        if (clip && (zone_transformed(above) || !zone_meet(cut, zone_clip(above), &cut))) clip = NULL;   /* lv_obj_area_is_visible() answers */
+    }
+    zone_pad_t floor = zone_floor();   /* zone_pad_axes() grows a side by less */
+    zone_press_t press = { p, floor, { LV_MAX(s_arb.stated, floor.x), LV_MAX(s_arb.stated, floor.y) } };
+    zone_walk(root, &press, clip);
 }
 
 /* A drawn-area owner: the other drawn candidates lose the press until release, and a tap owner arms the handover to a drag
@@ -251,6 +389,7 @@ static void zone_read(lv_indev_t *in, lv_indev_data_t *d)
 /* Wraps the first pointer's read once, outermost of whatever wrapped it before. */
 static void zone_install(void)
 {
+    zone_floor_forget();
     lv_indev_t *in = NULL;
     while ((in = lv_indev_get_next(in)) && lv_indev_get_type(in) != LV_INDEV_TYPE_POINTER) {}
     if (!in || s_zone_inner || !lv_indev_get_read_cb(in)) return;

@@ -173,22 +173,6 @@ static void s3_hit_cb(lv_event_t *e)
     info->res = s_scene_hit && s_scene_hit(*(lumiv_t *) lv_event_get_user_data(e), info->point->x, info->point->y);
 }
 
-/* Whether `o` is a 3D item's target, and then whether screen point p lands on the item. */
-/* @cost O(scenes x items x faces x pts) per press; as s3_hit; bounded: each face once a scene */
-static bool hit3d(lv_obj_t *o, lv_point_t p, bool *on)
-{
-    lv_event_dsc_t *d = event_dsc_of(o, s3_hit_cb);
-    *on = d && s_scene_hit && s_scene_hit(*(lumiv_t *) lv_event_dsc_get_user_data(d), p.x, p.y);
-    return d != NULL;
-}
-#else
-/* @cost O(scenes x items x faces x pts) per press; as s3_hit; bounded: each face once a scene */
-static bool hit3d(lv_obj_t *o, lv_point_t p, bool *on)
-{
-    (void) o; (void) p;
-    *on = false;
-    return false;
-}
 #endif
 
 static void apply_hit(ctx_t *c, lv_obj_t *o, lumiv_t node)
