@@ -168,12 +168,15 @@ static inline float drag_dead_default(float outer, float mm3)
 
 enum { DRAG_WAIT, DRAG_TAKE, DRAG_YIELD };
 
-/* Whether a press that moved (dx, dy) is a drag yet: below `slop` it waits;
+/* Whether a press that moved (dx, dy) is a drag yet: inside the ellipse `slop_x` across and `slop_y` down it waits;
  * past it a part locked to one linear axis (`lock` DRAG_X or DRAG_Y, else -1)
- * whose travel runs along the other gives the press up to the scroll. */
-static inline int drag_slop(float dx, float dy, float slop, int lock)
+ * whose travel runs along the other, compared in mm, gives the press up to the scroll. @req HW-95 */
+static inline int drag_slop(float dx, float dy, float slop_x, float slop_y, int lock)
 {
-    if (slop > 0.0f && dx * dx + dy * dy < slop * slop) return DRAG_WAIT;
+    if (slop_x > 0.0f && slop_y > 0.0f) {
+        dy = dy * slop_x / slop_y;
+        if (dx * dx + dy * dy < slop_x * slop_x) return DRAG_WAIT;
+    }
     if (lock == DRAG_X && dy * dy > dx * dx) return DRAG_YIELD;
     if (lock == DRAG_Y && dx * dx > dy * dy) return DRAG_YIELD;
     return DRAG_TAKE;
@@ -256,14 +259,15 @@ static inline drag_box_t drag_area(drag_box_t content, drag_box_t box)
     return content;
 }
 
-/* The pointer at (px, py) over `a`: `c` by DRAG_X..DRAG_RADIUS (0-100 of the box; the radius and angle about its centre), and the shorter side and centre height in px. An empty box is all centre. */
-static inline void drag_coords(drag_box_t a, int32_t px, int32_t py, float c[4], float *diam, float *cy)
+/* The pointer at (px, py) over `a`: `c` by DRAG_X..DRAG_RADIUS (0-100 of the box; radius and angle about its centre in mm, `aspect` a pixel's height over its width), the side shorter in mm in pixel widths, the centre height in px; an empty box is all centre. @req HW-95 */
+static inline void drag_coords(drag_box_t a, int32_t px, int32_t py, float aspect, float c[4], float *diam, float *cy)
 {
     int32_t w = a.x2 - a.x1 + 1, h = a.y2 - a.y1 + 1;
-    *diam = w < h ? (w > 1 ? (float) w : 1.0f) : (h > 1 ? (float) h : 1.0f);
+    float tall = h * aspect;
+    *diam = w < tall ? (w > 1 ? (float) w : 1.0f) : (tall > 1 ? tall : 1.0f);
     *cy = a.y1 + h / 2.0f;
     c[DRAG_X] = (px - a.x1) * 100.0f / (w > 1 ? (float) w : 1.0f);
     c[DRAG_Y] = (py - a.y1) * 100.0f / (h > 1 ? (float) h : 1.0f);
-    drag_polar(px - (a.x1 + w / 2.0f), py - *cy, *diam, &c[DRAG_RADIUS], &c[DRAG_ANGLE]);
+    drag_polar(px - (a.x1 + w / 2.0f), (py - *cy) * aspect, *diam, &c[DRAG_RADIUS], &c[DRAG_ANGLE]);
     if (w <= 0 || h <= 0) c[DRAG_X] = c[DRAG_Y] = 50, c[DRAG_RADIUS] = 0;
 }

@@ -2338,13 +2338,13 @@ static void apply_spacing(ctx_t *c, lv_obj_t *o, lumiv_t node, const char *tstr)
     lumiv_t gap = P(c, node, LUMIK_GAP);
     int32_t x, y;
     if (lumiv_ok(gap)) {
-        length_axes(c, gap, LUMIK_GAP, tstr, &x, &y);
+        length_axes(c, gap, LUMIK_GAP, tstr, 0, &x, &y);
         lv_obj_set_style_pad_column(o, x, LV_PART_MAIN);
         lv_obj_set_style_pad_row(o, y, LV_PART_MAIN);
     }
     lumiv_t pad = P(c, node, LUMIK_PADDING);
     if (lumiv_ok(pad)) {
-        length_axes(c, pad, LUMIK_PADDING, tstr, &x, &y);
+        length_axes(c, pad, LUMIK_PADDING, tstr, 0, &x, &y);
         pad_axes(o, x, y);
     }
 }

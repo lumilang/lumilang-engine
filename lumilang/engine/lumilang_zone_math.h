@@ -4,20 +4,25 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* The pad that grows a w x h box's shorter side to `floor`, all three in one unit. */
-static inline double zone_pad_auto(double w, double h, double floor)
+/* A grab pad in px on each axis. @req HW-95 */
+typedef struct { int32_t x, y; } zone_pad_t;
+
+/* The pads that grow a width x height px box's side shorter in mm to a floor that is `floor_x` px across and `floor_y` down. */
+static inline zone_pad_t zone_pad_axes(double width, double height, double floor_x, double floor_y)
 {
-    double side = w < h ? w : h;
-    return side < floor ? ceil((floor - side) / 2.0) : 0.0;
+    bool across = width * floor_y < height * floor_x;
+    double half = (across ? floor_x - width : floor_y - height) / 2.0;
+    if (half <= 0) return (zone_pad_t) { 0, 0 };
+    return (zone_pad_t) { (int32_t) ceil(across ? half : half * floor_x / floor_y), (int32_t) ceil(across ? half * floor_y / floor_x : half) };
 }
 
 /* A drawn box in px, inclusive, as LVGL's areas are. */
 typedef struct { int32_t x1, y1, x2, y2; } zone_box_t;
 
-/* Whether the box grown by `pad` on every side holds (x, y). */
-static inline bool zone_holds(zone_box_t b, int32_t pad, int32_t x, int32_t y)
+/* Whether the box grown by `pad` on each axis holds (x, y). */
+static inline bool zone_holds(zone_box_t b, zone_pad_t pad, int32_t x, int32_t y)
 {
-    return x >= b.x1 - pad && x <= b.x2 + pad && y >= b.y1 - pad && y <= b.y2 + pad;
+    return x >= b.x1 - pad.x && x <= b.x2 + pad.x && y >= b.y1 - pad.y && y <= b.y2 + pad.y;
 }
 
 /* Four times the squared distance from (x, y) to the box's centre: whole numbers, compared only. */

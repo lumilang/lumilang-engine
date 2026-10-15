@@ -188,7 +188,7 @@ static void apply_box_shape(ctx_t *c, lv_obj_t *o, lumiv_t st, lumiv_t when)   /
         lv_obj_set_style_radius(o, length_of(c, value, LUMIK_BORDER_RADIUS, "style", 0, LENGTH_MEAN), LV_PART_MAIN);
     if (lumiv_ok(value = patched_in(c, st, when, LUMIK_PADDING))) {
         int32_t x, y;
-        length_axes(c, value, LUMIK_PADDING, "style", &x, &y);
+        length_axes(c, value, LUMIK_PADDING, "style", 0, &x, &y);
         pad_axes(o, x, y);
     }
     apply_grad_style(c, o, st, when);

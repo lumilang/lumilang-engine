@@ -6,7 +6,7 @@
 
 #include "lumilang_zone_math.h"
 
-/* Never called: its user_data carries a stated `zone.pad` + 1, px. */
+/* Never called: its user_data carries a stated `zone.pad` in px, across in the low 16 bits and down in the next 16. */
 static void zone_pad_mark(lv_event_t *e)
 {
     (void) e;
@@ -18,8 +18,9 @@ static void apply_zone(ctx_t *c, lv_obj_t *o, lumiv_t zone)
 {
     lumiv_t grow = lumiv_get(zone, LUMIK_PAD);
     if (!lumiv_ok(grow)) return;
-    intptr_t px = length_of(c, grow, LUMIK_PAD, "zone", 0, LENGTH_MEAN);
-    lv_obj_add_event_cb(o, zone_pad_mark, LV_EVENT_DELETE, (void *) (px + 1));
+    int32_t x, y;
+    length_axes(c, grow, LUMIK_PAD, "zone", 0, &x, &y);
+    lv_obj_add_event_cb(o, zone_pad_mark, LV_EVENT_DELETE, (void *) ((uintptr_t) (uint16_t) x | (uintptr_t) (uint16_t) y << 16));
 }
 
 static zone_box_t zone_box(const lv_area_t *a)
@@ -27,21 +28,27 @@ static zone_box_t zone_box(const lv_area_t *a)
     return (zone_box_t) { a->x1, a->y1, a->x2, a->y2 };
 }
 
-/* A target's pad in px: the stated one, else enough to grow its shorter side to 7 mm. */
-static int32_t zone_pad(lv_obj_t *o)
+/* A target's pad in px on each axis: the stated one, else enough to grow its side shorter in mm to 7 mm. @req HW-95 */
+static zone_pad_t zone_pad(lv_obj_t *o)
 {
+    zone_pad_t none = { 0, 0 };
     lv_event_dsc_t *mark = event_dsc_of(o, zone_pad_mark);
-    if (hit_blob_of(o)) return 0;   /* the shape is its whole area */
-    if (mark) return (int32_t) ((intptr_t) lv_event_dsc_get_user_data(mark) - 1);
-    if (hit_is_polygon(o)) return 0;   /* a polygon grows only by a stated pad */
-    return (int32_t) zone_pad_auto(lv_obj_get_width(o), lv_obj_get_height(o), mm_to_px(7.0, LENGTH_MEAN));
+    if (hit_blob_of(o)) return none;   /* the shape is its whole area */
+    if (mark) {
+        uintptr_t packed = (uintptr_t) lv_event_dsc_get_user_data(mark);
+        return (zone_pad_t) { (int16_t) (packed & 0xffff), (int16_t) (packed >> 16 & 0xffff) };
+    }
+    if (hit_is_polygon(o)) return none;   /* a polygon grows only by a stated pad */
+    return zone_pad_axes(lv_obj_get_width(o), lv_obj_get_height(o), mm_to_px(7.0, LENGTH_X), mm_to_px(7.0, LENGTH_Y));
 }
 
 /* The pad zone_walk() grows a press target by; not zone.ring, which reshapes a drag's value. @req UI-65 */
-bool lumilang_node_grab_area(lv_obj_t *obj, int32_t *pad)
+bool lumilang_node_grab_area(lv_obj_t *obj, int32_t *pad_x, int32_t *pad_y)
 {
     if (!press_answers(obj)) return false;
-    *pad = zone_pad(obj);
+    zone_pad_t pad = zone_pad(obj);
+    *pad_x = pad.x;
+    *pad_y = pad.y;
     return true;
 }
 
@@ -63,11 +70,12 @@ static struct {
  * pieces or a polygon target's outline. */
 static bool zone_exact(lv_obj_t *o, const lv_area_t *a, const lv_area_t *vis, lv_point_t p)
 {
-    bool in = zone_holds(zone_box(vis), 0, p.x, p.y), on3d;
+    zone_pad_t none = { 0, 0 };
+    bool in = zone_holds(zone_box(vis), none, p.x, p.y), on3d;
     if (hit3d(o, p, &on3d)) return in && on3d;   /* a 3D item's target: where the item shows, no pad */
     const int16_t *blob = hit_blob_of(o);
-    if (blob) return in && hit_test(blob, lv_area_get_width(a), lv_area_get_height(a), p.x - a->x1, p.y - a->y1);
-    if (hit_is_polygon(o)) return in && polygon_covers(o, p.x - a->x1, p.y - a->y1, 0);
+    if (blob) return in && hit_test_aspect(blob, lv_area_get_width(a), lv_area_get_height(a), p.x - a->x1, p.y - a->y1, hit_aspect());
+    if (hit_is_polygon(o)) return in && polygon_covers(o, p.x - a->x1, p.y - a->y1, none);
     return in;
 }
 
@@ -79,7 +87,7 @@ static void zone_walk(lv_obj_t *o, lv_point_t p)
     lv_obj_get_coords(o, &area);
     vis = area;
     if (press_answers(o) && lv_obj_area_is_visible(o, &vis)) {
-        int32_t pad = zone_pad(o);
+        zone_pad_t pad = zone_pad(o);
         bool exact = zone_exact(o, &area, &vis, p), on3d;
         if (exact || (!hit_blob_of(o) && !hit3d(o, p, &on3d) && zone_holds(zone_box(&vis), pad, p.x, p.y)
                       && (!hit_is_polygon(o) || polygon_covers(o, p.x - area.x1, p.y - area.y1, pad)))) {

@@ -178,12 +178,13 @@ static int32_t length_of(ctx_t *c, lumiv_t v, int key, const char *what,
     return fallback;
 }
 
-/* A length on both axes, a bad one reported once. @req HW-95 */
-/* @cost O(1) per call; bounded: one length_of() and one mm_to_px() */
-static void length_axes(ctx_t *c, lumiv_t v, int key, const char *what, int32_t *x, int32_t *y)
+/* A length on both axes, `fallback_millimetres` where it is absent or bad, a bad one reported once. @req HW-95 */
+/* @cost O(1) per call; bounded: one length_of() and two mm_to_px() */
+static void length_axes(ctx_t *c, lumiv_t v, int key, const char *what, double fallback_millimetres, int32_t *x, int32_t *y)
 {
-    *x = length_of(c, v, key, what, 0, LENGTH_X);
-    *y = lumiv_is_str(v) && lumiv_vocab(v) == LUMIVV_MM ? mm_to_px(mm_of(v), LENGTH_Y) : *x;
+    *x = length_of(c, v, key, what, mm_to_px(fallback_millimetres, LENGTH_X), LENGTH_X);
+    *y = lumiv_is_str(v) && lumiv_vocab(v) == LUMIVV_MM ? mm_to_px(mm_of(v), LENGTH_Y)
+       : lumiv_type(v) == LUMIN_INT ? *x : mm_to_px(fallback_millimetres, LENGTH_Y);
 }
 
 static void pad_axes(lv_obj_t *widget, int32_t x, int32_t y)
