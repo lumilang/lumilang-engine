@@ -123,6 +123,7 @@
 
 #include <arpa/inet.h>
 #include <netinet/in.h>
+#include <signal.h>   /* the server's SIGPIPE */
 #include <sys/socket.h>
 
 #include "lvgl.h"
@@ -170,7 +171,8 @@ static uint32_t tick_cb(void)
 }
 
 static lv_display_t *s_disp;
-static lv_indev_t *s_ptr;   /* --tap/--hold's finger, below */
+static lv_indev_t *s_pointer;   /* --tap/--hold's finger, below */
+static void pointer_open(void);
 static void *s_buf, *s_buf2;
 static bool s_partial;      /* --partial: the board's two 40-line bands (panel_display.c DRAW_BUFFER_LINES), not one full buffer */
 static double s_dpi_x, s_dpi_y;   /* --dpi-x/--dpi-y, 0 for --dpi's; @req HW-95 */
@@ -194,10 +196,8 @@ static void display_open(int w, int h, int dpi, const char *shape)
     s_buf = malloc(bytes);
     s_buf2 = s_partial ? malloc(bytes) : NULL;
 
-    if (s_ptr) lv_indev_delete(s_ptr);   /* bound to the display that goes next */
     if (s_disp) lv_display_delete(s_disp);
     lv_theme_default_deinit();   /* else lv_display_create() keeps the last display's theme paddings */
-    s_ptr = NULL;
     s_disp = lv_display_create(w, h);
     lv_display_set_color_format(s_disp, s_cf);
     lv_display_set_flush_cb(s_disp, flush_cb);
@@ -214,6 +214,7 @@ static void display_open(int w, int h, int dpi, const char *shape)
     if (s_dpi_x || s_dpi_y) lumilang_set_dpi_axes(s_dpi_x ? s_dpi_x : dpi, s_dpi_y ? s_dpi_y : dpi);
     lumilang_set_shape(shape ? shape : "rect");
     lumilang_set_scale(1.0f);
+    pointer_open();   /* before the load: LumiLang wraps the one pointer for grab areas, as a board's */
 }
 
 /* ------------------------------------------------------ runtime images -- */
@@ -551,7 +552,7 @@ static int64_t press_and_release(int64_t now)
     return now;
 }
 
-/* --tap / --hold / --down / --up ID@MS[,ID@MS...]: a finger on that node's centre at that tick through a real pointer indev, LVGL's hit test picking what takes it - a tap's click at MS, a hold's long press LONG_PRESS later, a down's kept until an --up lifts it. @req UI-66 */
+/* --tap / --hold / --down / --up ID@MS[,ID@MS...]: a finger on that node's centre (X:Y: that point, display px) at that tick through a real pointer indev, LVGL's hit test picking what takes it - a tap's click at MS, a hold's long press LONG_PRESS later, a down's kept until an --up lifts it. @req UI-66 */
 #define MAX_TOUCHES 16
 static struct touch { const char *id; size_t len; int64_t ms; lv_event_code_t code; } s_touch[MAX_TOUCHES];
 static int s_n_touch;
@@ -583,26 +584,28 @@ static lv_obj_t *find_id(lv_obj_t *o, const char *id, size_t len)
 }
 
 #define LONG_PRESS (CONFIG_LV_INDEV_DEF_LONG_PRESS_TIME + 16)
-static lv_point_t s_ptr_at;
-static bool s_ptr_down;
+static lv_point_t s_pointer_at;
+static bool s_pointer_down, s_pointer_touched;
 
-static void ptr_read(lv_indev_t *indev, lv_indev_data_t *d)
+static void pointer_read(lv_indev_t *indev, lv_indev_data_t *data)
 {
     (void) indev;
-    d->point = s_ptr_at;
-    d->state = s_ptr_down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    lumilang_touch_sample(s_pointer_at.x, s_pointer_at.y, s_pointer_down, lv_tick_get());   /* @req UI-113 */
+    data->point = s_pointer_at;
+    data->state = s_pointer_down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
 
-/* Read only when a touch says so, never on LVGL's own timer: the tick of every event is ours. */
-static void ptr_open(void)
+/* One for the process, as a board has: read when a touch says so, and by LVGL's timer only while pressed. */
+static void pointer_open(void)
 {
-    if (!s_ptr) {
-        s_ptr = lv_indev_create();
-        lv_indev_set_type(s_ptr, LV_INDEV_TYPE_POINTER);
-        lv_indev_set_read_cb(s_ptr, ptr_read);
-        lv_indev_set_mode(s_ptr, LV_INDEV_MODE_EVENT);
+    if (!s_pointer) {
+        s_pointer = lv_indev_create();
+        lv_indev_set_type(s_pointer, LV_INDEV_TYPE_POINTER);
+        lv_indev_set_read_cb(s_pointer, pointer_read);
+        lv_indev_set_mode(s_pointer, LV_INDEV_MODE_EVENT);
     }
-    lv_indev_set_display(s_ptr, s_disp);
+    lv_indev_set_display(s_pointer, s_disp);
+    s_pointer_touched = false;
 }
 
 /* --key ROLE@MS[,ROLE@MS...]: a keypad key by its role at that tick, in the touches' timeline; focus starts before the
@@ -643,27 +646,40 @@ static int64_t key_one(int64_t now, const struct touch *key)
     return now;
 }
 
+/* Where a touch lands: X:Y as given, else its node's centre; false when there is no such node. */
+static bool touch_point(const struct touch *touch, lv_point_t *at)
+{
+    int x, y;
+    if (touch->len && touch->id[0] >= '0' && touch->id[0] <= '9' && sscanf(touch->id, "%d:%d", &x, &y) == 2) {
+        *at = (lv_point_t) { x, y };
+        return true;
+    }
+    lv_obj_t *node = find_id(lv_screen_active(), touch->id, touch->len);
+    if (!node) return false;
+    lv_area_t box;
+    lv_obj_get_coords(node, &box);
+    *at = (lv_point_t) { (box.x1 + box.x2) / 2, (box.y1 + box.y2) / 2 };
+    return true;
+}
+
 static int64_t touch_one(int64_t now, const struct touch *t)
 {
     if (t->code == LV_EVENT_KEY) return key_one(now, t);
-    lv_obj_t *o = find_id(lv_screen_active(), t->id, t->len);
-    if (!o) {
+    if (!touch_point(t, &s_pointer_at)) {
         fprintf(stderr, "render_harness: no node '%.*s' to touch\n", (int) t->len, t->id);
         return now;
     }
-    lv_area_t a;
-    lv_obj_get_coords(o, &a);
-    s_ptr_at = (lv_point_t) { (a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2 };
-    ptr_open();
-    s_ptr_down = t->code != LV_EVENT_RELEASED;
-    lv_indev_read(s_ptr);
+    if (!s_pointer_touched) lv_timer_reset(lv_indev_get_read_timer(s_pointer));   /* a held press's reads keep their phase from the first touch */
+    s_pointer_touched = true;
+    s_pointer_down = t->code != LV_EVENT_RELEASED;
+    lv_indev_read(s_pointer);
     if (t->code == LV_EVENT_PRESSED || t->code == LV_EVENT_RELEASED) return now;   /* --down: the finger stays, the frame drawn under it; --up: lifted */
     if (t->code == LV_EVENT_LONG_PRESSED) {
         now = pump_ms(now, now + LONG_PRESS);
-        lv_indev_read(s_ptr);
+        lv_indev_read(s_pointer);
     }
-    s_ptr_down = false;
-    lv_indev_read(s_ptr);
+    s_pointer_down = false;
+    lv_indev_read(s_pointer);
     return now;
 }
 
@@ -883,7 +899,7 @@ static void usage(void)
         "                      [--epoch MS]  (the ms tick starts at MS: 4294966296 is 1 s short of its wrap)\n"
         "                      [--partial]  (the board's two 40-line bands, RENDER_MODE_PARTIAL)\n"
         "                      [--release MS]  (the pressed ids let go at MS)\n"
-        "                      [--tap ID@MS[,...]] [--hold ID@MS[,...]]  (a click / long press at MS)\n"
+        "                      [--tap ID@MS[,...]] [--hold ID@MS[,...]]  (a click / long press at MS; ID or X:Y in px)\n"
         "                      [--down ID@MS]  (a finger down at MS and kept there: a live press after the build)\n"
         "                      [--up ID@MS]  (the finger lifted off that node at MS: a press of a given length)\n"
         "                      [--key ROLE@MS[,...]]  (a keypad key at MS: next prev jump_next jump_prev act back home up down left right)\n"
@@ -1164,6 +1180,7 @@ static void handle_conn(int fd, const char *default_assets)
 
 static int run_server(int port, const char *default_assets)
 {
+    signal(SIGPIPE, SIG_IGN);   /* a client gone before the reply would end the server */
     int srv = socket(AF_INET, SOCK_STREAM, 0);
     if (srv < 0) { perror("socket"); return 1; }
     int one = 1;

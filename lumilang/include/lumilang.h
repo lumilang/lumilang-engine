@@ -240,6 +240,10 @@ void lumilang_on_event(lumilang_event_cb_t cb);
  * (QWERTY, QWERTZ, AZERTY) and the accented letters it offers. A device setting, never a document's. @req UI-106 */
 void lumilang_set_keyboard_language(const char *tag);
 
+/* Every pointer sample a port's read reports to LVGL, at that read, on the UI task: the point in display px, the
+ * finger down, lv_tick_get() milliseconds. @req UI-113 */
+void lumilang_touch_sample(int32_t x, int32_t y, bool down, uint32_t ms);
+
 /* The caches of drawn pixels, at runtime: what the port's lumilang_port_cache_policy() said until now. A surface
  * already held past a smaller budget is kept until its screen goes; a scaled image's copy is let go, same pixels.
  * @req UI-94 */

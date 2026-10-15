@@ -257,3 +257,15 @@ static void zone_install(void)
     s_zone_inner = lv_indev_get_read_cb(in);
     lv_indev_set_read_cb(in, zone_read);
 }
+
+/* The last sample a port's pointer read handed over; nothing reads it until LumiLang dispatches its own presses. */
+static struct { int32_t x, y; uint32_t ms; bool down; } s_touch_sample;
+
+/* @req UI-113 */
+void lumilang_touch_sample(int32_t x, int32_t y, bool down, uint32_t ms)
+{
+    s_touch_sample.x = x;
+    s_touch_sample.y = y;
+    s_touch_sample.ms = ms;
+    s_touch_sample.down = down;
+}
