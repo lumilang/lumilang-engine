@@ -612,6 +612,30 @@ def test_millimetres_agree(fail):
         fail("a dump with no dpi_x/dpi_y is square: 7 mm across at 167 dpi is 46 px")
 
 
+def test_gap_and_spread_per_axis(fail):
+    """A gap and a contact patch convert on the axis they lie along, at the P4 7B's densities. @req HW-95"""
+    panel = {"w": 1024, "h": 600, "dpi": 177, "dpi_x": 168.66, "dpi_y": 177.37, "shape": "rect"}
+
+    def pair(x, y):
+        def button(name, left, top):
+            return {"name": name, "type": "button", "depth": 1, "x": left, "y": top, "w": 100, "h": 100,
+                    "cx": left + 50, "cy": top + 50, "text": "", "hidden": False, "clickable": True,
+                    "enabled": True, "emit": name, "emit_change": ""}
+        screen = {"name": "scr", "type": "obj", "depth": 0, "x": 0, "y": 0, "w": 1024, "h": 600, "cx": 512,
+                  "cy": 300, "text": "", "hidden": False, "clickable": False, "enabled": True, "emit": "",
+                  "emit_change": ""}
+        return uicheck.load({"panel": panel, "doc": "axes", "widgets": [screen, button("one", 100, 100),
+                                                                        button("two", x, y)]})
+    # 10 mm is 67 px across, 70 down and 69 on the mean.
+    if uicheck.check_separation(pair(268, 100), gap_mm=10.0):
+        fail("68 px across is over 10 mm at 168.66 dpi: no finding")
+    if not uicheck.check_separation(pair(100, 269), gap_mm=10.0):
+        fail("69 px down is under 10 mm at 177.37 dpi: a finding")
+    spread = uicheck._disc(0, 0, 27, radius_y=28)
+    if (0, 28) not in spread or (27, 0) not in spread or (0, 27) in spread:
+        fail("an 8 mm contact patch reaches 27 px across and 28 down")
+
+
 def test_derived_documents(fail):
     """The two documents this project ships, at bench size.
 
@@ -1058,7 +1082,8 @@ def main():
               test_virtualised_dump_is_about_the_list,
               test_empty_list_is_not_a_silent_producer,
               test_identity_does_not_travel, test_extremes,
-              test_paged_is_the_same_mechanism, test_margin_is_one_number):
+              test_paged_is_the_same_mechanism, test_margin_is_one_number,
+              test_gap_and_spread_per_axis):
         t(fail)
 
     n = len(list(TREES.glob("*.json")))

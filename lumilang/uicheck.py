@@ -840,32 +840,34 @@ def _inter(a, b):
     return max(0, x2 - x1) * max(0, y2 - y1)
 
 
-def _gap(a, b):
-    """Shortest distance between two rectangles' edges; 0 if they touch."""
-    ax, ay, aw, ah = a
-    bx, by, bw, bh = b
-    dx = max(bx - (ax + aw), ax - (bx + bw), 0)
-    dy = max(by - (ay + ah), ay - (by + bh), 0)
-    return math.hypot(dx, dy)
+def _gap(first, second, across=1.0):
+    """Shortest distance between two rectangles' edges, a column `across` rows wide; 0 if they touch."""
+    first_x, first_y, first_width, first_height = first
+    second_x, second_y, second_width, second_height = second
+    dx = max(second_x - (first_x + first_width), first_x - (second_x + second_width), 0)
+    dy = max(second_y - (first_y + first_height), first_y - (second_y + second_height), 0)
+    return math.hypot(dx * across, dy)
 
 
-def _disc(cx, cy, r, rings=(1.0, 0.66, 0.33), n=24):
-    """Sample points of a contact patch: the centre, then rings out to r.
+def _disc(centre_x, centre_y, radius, rings=(1.0, 0.66, 0.33), count=24, radius_y=None):
+    """Sample points of a contact patch: the centre, then rings out to `radius` (`radius_y` down where pixels are not
+    square).
 
     The inner ring is not padding. A hostile widget entirely inside a large
     target touches no perimeter sample, and a perimeter-only spread would call
     that target reachable while a real finger lands on the intruder.
     """
-    pts = [(cx, cy)]
-    for frac in rings:
-        rr = r * frac
-        if rr < 1:
+    radius_y = radius if radius_y is None else radius_y
+    points = [(centre_x, centre_y)]
+    for fraction in rings:
+        ring = radius * fraction
+        if ring < 1:
             continue
-        for i in range(n):
-            a = 2 * math.pi * i / n
-            pts.append((int(round(cx + rr * math.cos(a))),
-                        int(round(cy + rr * math.sin(a)))))
-    return pts
+        for step in range(count):
+            angle = 2 * math.pi * step / count
+            points.append((int(round(centre_x + ring * math.cos(angle))),
+                           int(round(centre_y + radius_y * fraction * math.sin(angle)))))
+    return points
 
 
 def _excused(w, rule):
@@ -979,12 +981,13 @@ def _shared(s, a, b):
 
 
 def _distance(s, a, b):
-    """The shortest distance between two targets' touchable areas, in the same terms."""
+    """The shortest distance between two targets' touchable areas and the axis it is in: rectangles in rows (a column
+    counted at dpi_y / dpi_x of one, HW-95), shapes in pixels of the mean density."""
     if a.outline or b.outline:
-        return uihit.raster_gap(a.area(s.panel), b.area(s.panel))
+        return uihit.raster_gap(a.area(s.panel), b.area(s.panel)), "mean"
     if a.shaped or b.shaped:
-        return uihit.gap(a.region(s.panel), b.region(s.panel))
-    return _gap(a.visible_rect(s.panel), b.visible_rect(s.panel))
+        return uihit.gap(a.region(s.panel), b.region(s.panel)), "mean"
+    return _gap(a.visible_rect(s.panel), b.visible_rect(s.panel), s.panel.dpi_y / s.panel.dpi_x), "y"
 
 
 def check_overlap(s):
@@ -1227,15 +1230,15 @@ def check_hit_spread(s, finger_mm=8.0, misfire_frac=0.05, miss_advice=0.34):
     instead.
     """
     out = []
-    r = s.panel.px(finger_mm) / 2.0
+    across, down = s.panel.px(finger_mm, "x") / 2.0, s.panel.px(finger_mm, "y") / 2.0
     for w in s.targets:
         vx, vy, vw, vh = w.visible_rect(s.panel)
         if vw <= 0 or vh <= 0:
             continue
-        pts = _disc(*w.anchor(s.panel), r)
+        points = _disc(*w.anchor(s.panel), across, radius_y=down)
         wrong, miss = {}, 0
-        for (px_, py_) in pts:
-            hit = s.resolve(px_, py_)
+        for (point_x, point_y) in points:
+            hit = s.resolve(point_x, point_y)
             if hit is w:
                 continue
             if hit is not None and (hit.chrome or hit.overlay) != (w.chrome or w.overlay):
@@ -1261,10 +1264,10 @@ def check_hit_spread(s, finger_mm=8.0, misfire_frac=0.05, miss_advice=0.34):
             else:
                 k = hit.name or hit.type
                 wrong[k] = wrong.get(k, 0) + 1
-        n = len(pts)
+        count = len(points)
         if wrong:
-            worst = max(wrong.values()) / n
-            who = ", ".join(f"{k} ({v * 100 // n}% of the spread)"
+            worst = max(wrong.values()) / count
+            who = ", ".join(f"{k} ({v * 100 // count}% of the spread)"
                             for k, v in sorted(wrong.items(), key=lambda kv: -kv[1]))
             msg = (f"an {finger_mm:.0f} mm contact aimed at its centre also "
                    f"reaches {who}: a mis-aim does the wrong thing, not nothing")
@@ -1291,11 +1294,11 @@ def check_hit_spread(s, finger_mm=8.0, misfire_frac=0.05, miss_advice=0.34):
             if level == "error" and _excused(w, "TOUCH-3"):
                 level, msg = "advice", msg + f" — excused: {w.note}"
             out.append(Finding(level, "TOUCH-3", w.name or "?", msg))
-        frac = miss / n
+        missed = miss / count
         reached = s.resolve(*w.anchor(s.panel)) is w
-        if frac > miss_advice and not wrong and reached:
+        if missed > miss_advice and not wrong and reached:
             out.append(Finding("advice", "TOUCH-1", w.name or "?",
-                               f"{frac:.0%} of an {finger_mm:.0f} mm contact "
+                               f"{missed:.0%} of an {finger_mm:.0f} mm contact "
                                f"falls outside it; a mis-aim costs a repeat"))
     return out
 
@@ -1329,7 +1332,6 @@ def check_separation(s, gap_mm=2.0):
     is a checker nobody reads to the end of.
     """
     out = []
-    need = s.panel.px(gap_mm)
     acts = s.on_glass
     close = []
     for i, a in enumerate(acts):
@@ -1338,19 +1340,19 @@ def check_separation(s, gap_mm=2.0):
                 continue
             if _shared(s, a, b) > 0:
                 continue                      # check_overlap owns this one
-            d = _distance(s, a, b)
-            if d < need:
-                close.append((d, a, b))
+            distance, axis = _distance(s, a, b)
+            if distance < s.panel.px(gap_mm, axis):
+                close.append((s.panel.mm(distance, axis), distance, axis, a, b))
     if not close:
         return out
     close.sort(key=lambda c: c[0])
-    d, a, b = close[0]
-    excused = all(_excused(x, "TOUCH-3") for _, x, _ in close)
+    gap, distance, axis, first, second = close[0]
+    excused = all(_excused(x, "TOUCH-3") for *_, x, _ in close)
     out.append(Finding("advice" if excused else "error", "TOUCH-3", "",
                        f"{len(close)} pair(s) of targets are closer than "
-                       f"{gap_mm} mm ({need} px); the tightest is "
-                       f"{a.name or '?'}/{b.name or '?'} at {d:.0f} px "
-                       f"({s.panel.mm(d):.1f} mm)"))
+                       f"{gap_mm} mm ({s.panel.px(gap_mm, axis)} px); the tightest is "
+                       f"{first.name or '?'}/{second.name or '?'} at {distance:.0f} px "
+                       f"({gap:.1f} mm)"))
     return out
 
 
