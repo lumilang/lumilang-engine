@@ -235,12 +235,13 @@ def test_hit_outline(fail):
     u = [0, 0, 25, 0, 25, 50, 75, 50, 75, 0, 100, 0, 100, 100, 0, 100]
     arm = [0, 0, 100, 0, 100, 100, 0, 100]
 
-    def tgt(name, x, y, w, h, pts, pad=0):
-        return _target(name, x, y, w, h, outline=[round(v * (w if i % 2 == 0 else h) / 100) for i, v in enumerate(pts)], pad=pad)
+    def tgt(name, x, y, w, h, pts, **pads):
+        return _target(name, x, y, w, h, outline=[round(v * (w if i % 2 == 0 else h) / 100) for i, v in enumerate(pts)], **pads)
 
     if errs(_shaped([tgt("star", 20, 20, 150, 150, star)])):
         fail("a star polygon with a 7 mm body is a fine target")
     test_outline_warning(fail, tgt, arm)
+    test_outline_pad_axes(fail, tgt, arm)
     test_outline_neighbours(fail, tgt, u)
     test_outline_reference(fail, star)
 
@@ -258,6 +259,15 @@ def test_outline_warning(fail, tgt, arm):
         fail("the area is the outline and 16 px round it")
 
 
+def test_outline_pad_axes(fail, tgt, arm):
+    """A pad of 8 px across and 16 down, as a dump states it where pixels are not square. @req HW-95"""
+    tall = _shaped([tgt("arm", 20, 20, 14, 100, arm, pad=8, pad_y=16)])
+    area = tall.widgets[1].area(tall.panel)
+    reach = [area.has(20 - 7, 60), area.has(20 - 10, 60), area.has(25, 120 + 14), area.has(25, 120 + 20)]
+    if reach != [True, False, True, False] or area.bbox != (12, 4, 42, 136):
+        fail(f"the pad is 8 px across and 16 down round the outline: {reach}, {area.bbox}")
+
+
 def test_outline_neighbours(fail, tgt, u):
     """A key beside a polygon U: in the notch, over an arm, too close. @req UI-88"""
     def key(x, w):
@@ -273,26 +283,28 @@ def test_outline_neighbours(fail, tgt, u):
 
 
 def test_outline_reference(fail, star):
-    """uihit.outline_contains against a float reference, the pad ring included. @req UI-88"""
+    """uihit.outline_contains against a float reference, the pad ring included, round and per axis. @req UI-88 @req HW-95"""
     pts = [round(v * 150 / 100) for v in star]
-    P = [(pts[i], pts[i + 1]) for i in range(0, len(pts), 2)]
-    seed, wrong = 3, 0
-    for _ in range(1000):
-        seed = (seed * 1103515245 + 12345) & 0xFFFFFFFF
-        px, py = (seed >> 8) % 150, (seed >> 14) % 150
-        x, y, inside, near = px + 0.5, py + 0.5, False, 1e9
-        for i in range(len(P)):
-            (ax, ay), (bx, by) = P[i], P[i - 1]
-            if (ay > y) != (by > y) and x < ax + (y - ay) * (bx - ax) / (by - ay):
-                inside = not inside
-            dx, dy = bx - ax, by - ay
-            t = max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)))
-            near = min(near, ((x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2) ** 0.5)
-        if abs(near - 8) < 0.3:
-            continue
-        wrong += uicheck.uihit.outline_contains(pts, px, py, 8) != (inside or near <= 8)
-    if wrong:
-        fail(f"uihit.outline_contains disagrees with a float reference on {wrong} of 1000 random pixels")
+    for pad_y in (8, 12):
+        stretch = 8 / pad_y   # the pad's ellipse as a circle of 8 px, y scaled as the panel's polygon_covers() does
+        P = [(pts[i], pts[i + 1] * stretch) for i in range(0, len(pts), 2)]
+        seed, wrong = 3, 0
+        for _ in range(1000):
+            seed = (seed * 1103515245 + 12345) & 0xFFFFFFFF
+            px, py = (seed >> 8) % 150, (seed >> 14) % 150
+            x, y, inside, near = px + 0.5, (py + 0.5) * stretch, False, 1e9
+            for i in range(len(P)):
+                (ax, ay), (bx, by) = P[i], P[i - 1]
+                if (ay > y) != (by > y) and x < ax + (y - ay) * (bx - ax) / (by - ay):
+                    inside = not inside
+                dx, dy = bx - ax, by - ay
+                t = max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)))
+                near = min(near, ((x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2) ** 0.5)
+            if abs(near - 8) < 0.3:
+                continue
+            wrong += uicheck.uihit.outline_contains(pts, px, py, 8, pad_y) != (inside or near <= 8)
+        if wrong:
+            fail(f"uihit.outline_contains with pad 8 x {pad_y} disagrees with a float reference on {wrong} of 1000 random pixels")
 
 
 def uihit_contains(hit, w, h, px, py):

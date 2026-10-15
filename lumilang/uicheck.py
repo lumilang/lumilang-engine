@@ -65,8 +65,8 @@ class Finding:
 
 class Widget:
     hit = []        # the union of convex pieces a press lands in, in place of the box (UI-88); set by _widget()
-    outline = []    # a polygon target's vertices, flat px of its box: touchable inside it (even-odd) and within `pad` of it
-    pad = 0
+    outline = []    # a polygon target's vertices, flat px of its box: touchable inside it (even-odd) and within `pad` across, `pad_y` down
+    pad = pad_y = 0
     grip = None     # the drag node a press on this clickable child bubbles to (UI-57); set by _grips()
     off_glass = False   # a shaped drag node with none of its shape on the glass, reached through its grips alone
     _pole = None
@@ -297,9 +297,9 @@ class Widget:
         on = lambda x, y: vx <= x < vx + vw and vy <= y < vy + vh   # noqa: E731
         if self.outline:
             on = lambda x, y: 0 <= x < panel.w and 0 <= y < panel.h   # noqa: E731  a pad reaches past its parent's box
-            p = self.pad
-            return uihit.Region((self.x - p, self.y - p, self.x + self.w + p, self.y + self.h + p),
-                                lambda x, y: on(x, y) and uihit.outline_contains(self.outline, x - self.x, y - self.y, p))
+            across, down = self.pad, self.pad_y
+            return uihit.Region((self.x - across, self.y - down, self.x + self.w + across, self.y + self.h + down),
+                                lambda x, y: on(x, y) and uihit.outline_contains(self.outline, x - self.x, y - self.y, across, down))
         if self.hit:
             return uihit.Region((self.x, self.y, self.x + self.w, self.y + self.h), lambda x, y: on(x, y) and self.hit_at(x, y))
         return uihit.Region((vx, vy, vx + vw, vy + vh), on)
@@ -315,10 +315,10 @@ class Widget:
     def pole(self, panel):
         """(x, y, diameter): the pixel at the heart of the widest disc the touchable area holds, and that disc's width in px."""
         if self._pole is None:
-            p = self.pad if self.outline else 0
+            across, down = (self.pad, self.pad_y) if self.outline else (0, 0)
             has = self.area(panel).has if self.outline else None
             rect = (0, 0, panel.w, panel.h) if self.outline else self.reachable_rect(panel)
-            self._pole = (uihit.pole_of(has, self.x - p, self.y - p, self.w + 2 * p, self.h + 2 * p, rect) if has
+            self._pole = (uihit.pole_of(has, self.x - across, self.y - down, self.w + 2 * across, self.h + 2 * down, rect) if has
                           else uihit.pole(self.hit, self.x, self.y, self.w, self.h, rect))
         return self._pole
 
@@ -664,6 +664,7 @@ def _widget(d, index):
     w = Widget(d, index)
     w.hit = d.get("hit", [])
     w.outline, w.pad = d.get("outline", []), d.get("pad", 0)
+    w.pad_y = d.get("pad_y", w.pad)
     return w
 
 

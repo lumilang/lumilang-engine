@@ -7,6 +7,7 @@ node's box; a dumped `hit` is a list of one-key objects
 """
 
 import math
+import struct
 
 ONE = 10000
 SIDES = 48   # a circle or ellipse as a polygon for overlap and gap: inscribed, so never larger than the shape
@@ -202,11 +203,21 @@ def pole_of(inside, x, y, w, h, rect):
     return x1 + ai - 1, y1 + aj - 1, 2 * _widest(cols, nx, ny)
 
 
-def outline_contains(pts, px, py, pad):
-    """Whether pixel (px, py) of the box is inside the ring `pts` (flat x, y px of the box, even-odd) or within `pad` px of
-    its outline: lumilang_hit_math.h's hit_outline() on doubled coordinates, a pixel by its centre, integer for integer."""
-    ring = [(2 * pts[i], 2 * pts[i + 1]) for i in range(0, len(pts), 2)]
-    ux0, uy0, r, inside = 2 * px + 1, 2 * py + 1, 2 * pad, False
+def _float32(value):
+    return struct.unpack("f", struct.pack("f", value))[0]
+
+
+def outline_contains(pts, px, py, pad, pad_y=None):
+    """Whether pixel (px, py) of the box is inside the ring `pts` (flat x, y px of the box, even-odd) or within `pad` px
+    across and `pad_y` (default `pad`) down of its outline: lumilang_hit_math.h's hit_outline() on doubled coordinates, a
+    pixel by its centre, with y stretched in float as lumilang_hit.inc's polygon_covers() does, integer for integer."""
+    stretch = _float32(pad / pad_y) if pad_y and pad_y != pad else None
+
+    def down(length):   # lroundf(length * stretch): half away from zero
+        return length if stretch is None else int(math.copysign(math.floor(abs(_float32(length * stretch)) + 0.5), length))
+
+    ring = [(2 * pts[i], down(2 * pts[i + 1])) for i in range(0, len(pts), 2)]
+    ux0, uy0, r, inside = 2 * px + 1, down(2 * py + 1), 2 * pad, False
     for i, (bx, by) in enumerate(ring):
         ax, ay = ring[i - 1]
         dx, dy, ux, uy = bx - ax, by - ay, ux0 - ax, uy0 - ay

@@ -385,19 +385,20 @@ static inline void keyboard_plan(keyboard_plan_t *plan, keyboard_form_t form, ke
     else keyboard_plan_compact(&builder, page, cycles);
 }
 
-/* The key under (x, y), else the one whose centre is nearest within `reach` px (a gap belongs to the nearer key,
- * SPEC 7); -1 for none. */
+/* The key under (x, y), else the one whose centre is nearest in mm within the ellipse `reach_x` px across and
+ * `reach_y` px down (a gap belongs to the nearer key, SPEC 7); -1 for none. @req HW-95 */
 /* @cost O(keys) per press; keys <= KEYBOARD_MAX_KEYS */
-static inline int keyboard_key_at(const keyboard_plan_t *plan, int32_t x, int32_t y, int32_t reach)
+static inline int keyboard_key_at(const keyboard_plan_t *plan, int32_t x, int32_t y, int32_t reach_x, int32_t reach_y)
 {
     int best = -1;
-    int64_t best_distance = (int64_t) reach * reach;
+    int64_t weight_x = (int64_t) reach_y * reach_y, weight_y = (int64_t) reach_x * reach_x, best_distance = weight_x * weight_y;
     for (int index = 0; index < plan->count; index++) {
         const keyboard_place_t *place = &plan->keys[index];
         if (x >= place->x && x < place->x + place->w && y >= place->y && y < place->y + place->h) return index;
         int64_t dx = x - (place->x + place->w / 2), dy = y - (place->y + place->h / 2);
-        if (dx * dx + dy * dy <= best_distance) {
-            best_distance = dx * dx + dy * dy;
+        int64_t distance = dx * dx * weight_x + dy * dy * weight_y;   /* mm squared, scaled by reach_x^2 * reach_y^2 */
+        if (distance <= best_distance) {
+            best_distance = distance;
             best = index;
         }
     }

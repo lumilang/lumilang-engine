@@ -767,7 +767,7 @@ static int keyboard_point_key(void)
     lv_obj_get_coords(s_kb.sheet, &sheet);
     int32_t x = point.x - sheet.x1, y = point.y - sheet.y1;
     if (y < s_live->preview_height) return x < s_live->preview_height ? KEYBOARD_CLOSE_KEY : -1;
-    return keyboard_key_at(&s_live->plan, x, y, mm_to_px(3, LENGTH_MEAN));
+    return keyboard_key_at(&s_live->plan, x, y, mm_to_px(3, LENGTH_X), mm_to_px(3, LENGTH_Y));
 }
 
 /* @cost O(options x chars) per key; as keyboard_act */
